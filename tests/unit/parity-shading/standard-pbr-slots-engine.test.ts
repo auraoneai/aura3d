@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PBRMaterial, TextureBinding, type Material, type RenderItem } from "../../../packages/rendering/src";
+import { PBRMaterial, TexturedPBRMaterial, TextureBinding, type Material, type RenderItem } from "../../../packages/rendering/src";
 import { camera } from "../../../packages/engine/src/agent-api/nodes/camera";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
@@ -182,5 +182,64 @@ describe("material.pbr texture slots: imported models", () => {
 
   it("adds no override for a model material without the slots", () => {
     expect(lowerModelMaterialOverrides(material.pbr({ roughness: 0.4 }), undefined).some((override) => override.standardSlots !== undefined)).toBe(false);
+  });
+});
+
+describe("R187 material slot composition", () => {
+  it("replaces AO and base color independently and restores imported bindings", () => {
+    const original = handle(180), base = handle(128), ao = handle(120);
+    base.colorSpace = "srgb";
+    const body = new TexturedPBRMaterial({ name: "body", baseColorTexture: original.texture });
+    const snapshot = snapshotMaterials([body]);
+    const authored = body.getParameter("u_baseColorTexture");
+    try {
+      const overrides = lowerModelMaterialOverrides({ texture: base, texTransforms: { baseColor: { offset: [0.25, 0] } } },
+        [{ target: "body", occlusionMap: ao, occlusionStrength: 0.5, texCoords: { occlusion: 1 } }]);
+      applyMaterialOverrides(snapshot, [body], overrides);
+      const replaced = body.getParameter("u_baseColorTexture") as TextureBinding;
+      expect(replaced.texture).toBe(base.texture);
+      expect(replaced.texture?.colorSpace).toBe("srgb");
+      expect(replaced.offset).toEqual([0.25, 0]);
+      expect((body.getParameter("u_occlusionTexture") as TextureBinding).texture).toBe(ao.texture);
+      expect(body.getParameter("u_occlusionTextureTexCoord")).toBe(1);
+      expect(body.getParameter("u_occlusionStrength")).toBe(0.5);
+      applyMaterialOverrides(snapshot, [body], []);
+      expect(body.getParameter("u_baseColorTexture")).toBe(authored);
+      expect(body.getParameter("u_occlusionTextureEnabled")).toBe(0);
+      expect(ao.texture.disposed).toBe(false);
+    } finally {
+      body.dispose(); original.dispose(); base.dispose(); ao.dispose();
+    }
+  });
+
+  it("uses the green channel on the requested matcap UV set and broadcasts a red toon ramp", () => {
+    const mask = handle(160), map = handle();
+    mask.channel = 1;
+    try {
+      const matcap = material.matcap({ map, alphaMap: mask, alphaTest: 0.4 }).custom!;
+      expect(matcap.glsl.vertex).toContain("vMaskUv = a_uv1");
+      expect(matcap.glsl.fragment).toContain("texture(alphaMapTexture, maskUv).g");
+      expect(matcap.wgsl?.fragment).toContain("u_alphaMapTextureSampler, maskUv).g");
+      expect(matcap.uniforms?.alphaCutoff).toEqual({ type: "f32", value: 0.4 });
+      const toon = material.toon({ gradientMap: map, gradientMapMode: "red" }).custom!;
+      expect(toon.glsl.fragment).toContain(".rrr;");
+      expect(toon.wgsl?.fragment).toContain(".rrr;");
+    } finally { map.dispose(); mask.dispose(); }
+  });
+
+  it("shares the same cube across two independent rotations and samples a cube in classic shading", () => {
+    const cube = texture.cube(Array.from({ length: 6 }, (_, i) => new Uint8Array([i * 40, 0, 0, 255])));
+    const first = new PBRMaterial(), second = new PBRMaterial();
+    try {
+      applyMaterialStandardSlots(first, { envMap: { texture: cube }, envMapRotation: 0 });
+      applyMaterialStandardSlots(second, { envMap: { texture: cube }, envMapRotation: Math.PI / 2 });
+      for (const draw of [first, second]) expect((draw.getParameter("u_surfaceEnvironment") as TextureBinding).texture).toBe(cube.texture);
+      expect(first.getParameter("u_surfaceYaw")).toBe(0);
+      expect(second.getParameter("u_surfaceYaw")).toBe(Math.PI / 2);
+      const classic = material.phong({ envMap: cube, envMapRotation: 0.5 }).custom!;
+      expect(classic.uniforms?.clEnvMap).toMatchObject({ type: "textureCube" });
+      expect(classic.glsl.fragment).toContain("textureLod(u_clEnvMap, clEnvDir, 0.0)");
+      expect(classic.wgsl?.fragment).toContain("u_clEnvMapSampler, clEnvDir, 0.0)");
+    } finally { first.dispose(); second.dispose(); cube.dispose(); }
   });
 });

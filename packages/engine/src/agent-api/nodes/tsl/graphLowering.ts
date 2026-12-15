@@ -200,8 +200,6 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
   return resolve(input, memo);
 }
 
-const NODE_SLOTS = ["colorNode", "emissiveNode", "opacityNode", "positionNode", "normalNode", "roughnessNode", "metalnessNode", "pointSizeNode", "spriteRotationNode", "shadowVisibilityNode"] as const;
-
 /**
  * The options of a node material with every slot rewritten for the shader graph adapter (see the module comment).
  *
@@ -214,8 +212,8 @@ const NODE_SLOTS = ["colorNode", "emissiveNode", "opacityNode", "positionNode", 
 export function lowerTslOptionsForShaderGraph(options: TslMaterialNodeOptions): TslMaterialNodeOptions {
   const memo = new Map<TslNode, TslNode>();
   const lowered: Record<string, unknown> = { ...options };
-  for (const slot of NODE_SLOTS) {
-    if (options[slot] !== undefined) lowered[slot] = lowerTslNodeForShaderGraph(options[slot]!, memo);
+  for (const [slot, value] of Object.entries(options)) {
+    if (slot.endsWith("Node") && value instanceof TslNode) lowered[slot] = lowerTslNodeForShaderGraph(value, memo);
   }
   return lowered as TslMaterialNodeOptions;
 }

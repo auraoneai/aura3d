@@ -359,9 +359,9 @@ describe("depth preview fail-closed boundaries", () => {
         mode: "reversed", requestedMode: "reversed", clipRange: "minus-one-to-one",
         clearValue: 0, compare: "greater-equal", biasSign: -1
       }) });
-      expect(() => new ForwardPass({ items: [{ geometry, material }] })
-        .execute({ device, width: 8, height: 8 })).toThrow(/standard depth/i);
       expect(device.drawCommands).toHaveLength(0);
+      new ForwardPass({ items: [{ geometry, material }] }).execute({ device, width: 8, height: 8 });
+      expect(device.drawCommands).toHaveLength(1);
     } finally { geometry.dispose(); material.dispose(); device.dispose(); }
   });
 });

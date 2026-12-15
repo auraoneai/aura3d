@@ -4697,6 +4697,7 @@ export class Renderer {
     const needsTransmission = (item: RenderItem): boolean => {
       if (!transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") || !item.material || !itemReportsTransmissionLobe(item)) return false;
       const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+      if (material instanceof PortableShaderMaterial && material.graphTransmission) return true;
       const features = withLivePhysicalMapFeatures(material.programFeatures(transmissionMaterialContext), item.material, transmissionMaterialContext);
       return materialRoutesToGeneratedProgram(material, generatedRoute, transmissionMaterialContext, features.extensions) && features.lighting === "lit";
     };
@@ -5698,6 +5699,7 @@ export class Renderer {
     const needsTransmission = (item: RenderItem): boolean => {
       if (!transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") || !item.material || !itemReportsTransmissionLobe(item)) return false;
       const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+      if (material instanceof PortableShaderMaterial && material.graphTransmission) return true;
       const features = withLivePhysicalMapFeatures(material.programFeatures(transmissionMaterialContext), item.material, transmissionMaterialContext);
       return materialRoutesToGeneratedProgram(material, generatedRoute, transmissionMaterialContext, features.extensions) && features.lighting === "lit";
     };

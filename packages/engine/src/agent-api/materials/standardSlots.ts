@@ -12,7 +12,7 @@ export const MATERIAL_LIGHT_MAP_INTENSITY_PARAM = "u_lightMapIntensity";
 /** The spec options this module lowers. */
 export const MATERIAL_STANDARD_SLOT_OPTIONS = ["displacementMap", "displacementScale", "displacementBias", "alphaMap", "lightMap", "lightMapIntensity"] as const;
 
-export type SlotSpec = Pick<AuraMaterialSpec, "displacementMap" | "displacementScale" | "displacementBias" | "alphaMap" | "lightMap" | "lightMapIntensity" | "texCoords" | "unlit">;
+export type SlotSpec = Pick<AuraMaterialSpec, "displacementMap" | "displacementScale" | "displacementBias" | "alphaMap" | "lightMap" | "lightMapIntensity" | "texCoords" | "unlit" | "envMap" | "envMapRotation" | "envMapIntensity">;
 
 export const MAPS: readonly { readonly option: "displacementMap" | "alphaMap" | "lightMap"; readonly param: string; readonly defaultUvSet: 0 | 1 }[] = [
   { option: "displacementMap", param: MATERIAL_DISPLACEMENT_TEXTURE_PARAM, defaultUvSet: 0 },
@@ -21,9 +21,9 @@ export const MAPS: readonly { readonly option: "displacementMap" | "alphaMap" | 
   { option: "lightMap", param: MATERIAL_LIGHT_MAP_TEXTURE_PARAM, defaultUvSet: 1 }
 ];
 
-/** True when the spec sets one of the three maps. */
+/** True when a standard map or per-material environment binding is needed. */
 export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
-  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined);
+  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined || spec.envMap?.texture !== undefined || spec.envMapRotation !== undefined);
 }
 
 /**
@@ -32,6 +32,8 @@ export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
  */
 export function assertMaterialStandardSlots(builder: string, spec: SlotSpec | undefined): void {
   if (!spec) return;
+  if (spec.envMap?.texture !== undefined && !isAuraTextureRef(spec.envMap.texture)) throw new TypeError("envMap.texture requires a texture handle");
+  if (spec.envMapRotation !== undefined && !Number.isFinite(spec.envMapRotation)) throw new RangeError("envMapRotation must be finite");
   for (const { option } of MAPS) {
     const value = spec[option] as unknown;
     if (value === undefined || isAuraTextureRef(value)) continue;

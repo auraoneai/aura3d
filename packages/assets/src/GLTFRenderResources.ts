@@ -2691,6 +2691,9 @@ export function renderStateForGLTFMaterial(
   }
   const patch = matching.reduceRight((result, entry) => Object.assign(result, entry), {} as Partial<RenderState>);
   const state = { ...baseState, ...patch };
+  if (inherit && (patch.blend === false || (patch.alphaHash && patch.blend === undefined))) {
+    return { ...state, blend: false, blendMode: "opaque", depthWrite: patch.depthWrite ?? true };
+  }
   const translucent = modelOpacity !== undefined && modelOpacity < 1;
   if (translucent || (inherit && patch.blend === true)) {
     return { ...state, blend: true, depthWrite: patch.depthWrite ?? false,

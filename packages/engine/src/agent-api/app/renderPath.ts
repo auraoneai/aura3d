@@ -315,9 +315,9 @@ export function plainLookDirectPathBlockers(nodes: AuraSceneSnapshot["nodes"]): 
  */
 export function materialNeedsHdrTarget(material: unknown): boolean {
   if (material === null || typeof material !== "object") return false;
-  const m = material as { readonly kind?: unknown; readonly shader?: unknown; readonly transmission?: unknown; readonly alphaMode?: unknown; readonly blend?: unknown; readonly opacity?: unknown };
+  const m = material as { readonly kind?: unknown; readonly shader?: unknown; readonly transmission?: unknown; readonly alphaMode?: unknown; readonly transparent?: unknown; readonly blendEquation?: unknown; readonly blend?: unknown; readonly opacity?: unknown };
   return m.kind !== undefined || m.shader !== undefined || (typeof m.transmission === "number" && m.transmission > 0)
-    || m.alphaMode === "blend" || m.blend !== undefined || (typeof m.opacity === "number" && m.opacity < 1);
+    || m.transparent === true || m.blendEquation !== undefined || m.alphaMode === "blend" || m.blend !== undefined || (typeof m.opacity === "number" && m.opacity < 1);
 }
 
 /**
@@ -352,7 +352,7 @@ export function nodeDirectPathBlockers(nodes: AuraSceneSnapshot["nodes"]): strin
     if (material.shader !== undefined) note(`shader material "${material.shader}"`);
     if (typeof material.transmission === "number" && material.transmission > 0) note("transmission material");
     // Blending happens after the in-shader encode on the direct path (display space) but before it on the HDR path (linear).
-    if (material.alphaMode === "blend" || material.blend !== undefined || (typeof material.opacity === "number" && material.opacity < 1)) note("transparent material");
+    if (material.transparent === true || material.blendEquation !== undefined || material.alphaMode === "blend" || material.blend !== undefined || (typeof material.opacity === "number" && material.opacity < 1)) note("transparent material");
   }
   return blockers;
 }
@@ -372,7 +372,7 @@ function modelAssetBlockers(node: AuraModelNode): string[] {
       && (typeof fact.alphaMode === "string" ? fact.alphaMode.toUpperCase() === "BLEND" : typeof fact.opacity === "number" && fact.opacity < 1));
     if (transparent) reasons.push("model asset has a transparent (BLEND) material");
   }
-  if (node.materialOverrides?.some((override) => typeof override.opacity === "number" && override.opacity < 1)) reasons.push("transparent material override");
+  if (node.materialOverrides?.some((override) => override.transparent === true || override.blendEquation !== undefined || (typeof override.opacity === "number" && override.opacity < 1))) reasons.push("transparent material override");
   return reasons;
 }
 

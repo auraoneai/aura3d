@@ -1,9 +1,11 @@
+import { FORWARD_SHADOW_PCSS_WGSL } from "../shadows/GraphPcss";
 import { TEXTURE_MAPPING_WGSL } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverWgsl } from "../shadows/CascadeReceiver";
 import { applyOutputWgsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
 import { localFilterWgsl } from "../program/chunks/local_filter";
 import { VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
+import { ALPHA_HASH, ALPHA_HASH_WGSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "../program/alphaHash";
 import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_WGSL } from "../output/materialOutput";
 /**
  * Native generated forward PBR variants. ProgramGenerator supplies the resolved
@@ -247,7 +249,7 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "csmMatrices", type: { kind: "array", element: mat4, length: 4 }, wgsl: "array<mat4x4f, 4>" },
   { name: "envOrientation", type: mat4, wgsl: "mat4x4f" },
   { name: "envBlend", type: vec4, wgsl: "vec4f" },
-  ...["skinShape", "skinDepth", "skinTint", "hairStrands", "characterLayers"].map((name) => ({ name, type: vec4, wgsl: "vec4f" }))
+  ...["skinShape", "skinDepth", "skinTint", "hairStrands", "characterLayers", "normalAxes"].map((name) => ({ name, type: vec4, wgsl: "vec4f" }))
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
   kind: "struct", fields: MATERIAL_FIELDS.map(({ name, type }) => ({ name, type }))
@@ -391,7 +393,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set([OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -787,61 +789,6 @@ const FORWARD_SHADOW_WGSL = `fn generatedForwardShadow(world: vec3f, normal: vec
   var occlusion = 0.0;
   if (totalWeight > 0.0) { occlusion = shadowed / totalWeight; }
   return mix(1.0, 1.0 - occlusion, clamp(material.shadowParams.y, 0.0, 1.0));
-}`;
-
-// Contact-hardening sun shadow (PCSS), the WGSL form of `a3dForwardShadowFactorPcss` (shadow_forward.glsl.ts).
-// Emitted only for a program with the `a3d.shadowContactHardening` feature. material.localShadowTexel.z is the radius
-// in texels per unit of map depth between occluder and receiver, .w the smallest radius; the largest is 32 texels.
-const FORWARD_SHADOW_PCSS_WGSL = `fn generatedShadowDiskTap(index: i32, count: f32, rotation: f32) -> vec2f {
-  let angle = f32(index) * 2.39996323 + rotation;
-  return sqrt((f32(index) + 0.5) / count) * vec2f(cos(angle), sin(angle));
-}
-fn generatedShadowPlaneDepthGradient(normal: vec3f) -> vec2f {
-  let m = material.shadowMatrix;
-  let rowU = vec3f(m[0][0], m[1][0], m[2][0]); let rowV = vec3f(m[0][1], m[1][1], m[2][1]); let rowD = vec3f(m[0][2], m[1][2], m[2][2]);
-  let vCrossN = cross(rowV, normal);
-  let det = dot(rowU, vCrossN);
-  if (abs(det) < 0.0001 * length(rowU) * length(rowV)) { return vec2f(0.0); }
-  let gradient = vec2f(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
-  let cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
-  let magnitude = length(gradient);
-  if (magnitude > cap) { return gradient * (cap / magnitude); }
-  return gradient;
-}
-fn generatedShadowMapDepth(uv: vec2f) -> f32 {
-  return textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
-}
-fn generatedForwardShadowPcss(world: vec3f, normal: vec3f, fragCoord: vec2f) -> f32 {
-  if (material.shadowParams.x < 0.5) { return 1.0; }
-  let receiverNormal = normalize(normal);
-  let lightPosition = material.shadowMatrix * vec4f(world + receiverNormal * material.shadowTexel.z, 1.0);
-  let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
-  let uv = projected.xy * 0.5 + vec2f(0.5);
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
-  let receiver = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  let gradient = generatedShadowPlaneDepthGradient(receiverNormal);
-  let texel = material.shadowTexel.xy;
-  let bias = material.shadowParams.z + abs(gradient.x) * texel.x + abs(gradient.y) * texel.y;
-  let rotation = 6.2831853 * fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
-  let signedCap = material.shadowSamples[0].w;
-  let blockers = select(16, 8, signedCap < 0.0);
-  let taps = blockers * 2;
-  let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, abs(signedCap));
-  let searchRadius = clamp(receiver * limits.x, limits.y, limits.z);
-  var occluderDistance = 0.0; var occluders = 0.0;
-  for (var i = 0; i < blockers; i += 1) {
-    let tap = generatedShadowDiskTap(i, f32(blockers), rotation) * searchRadius * texel;
-    let gap = receiver + dot(gradient, tap) - bias - generatedShadowMapDepth(uv + tap);
-    if (gap > 0.0) { occluderDistance += gap; occluders += 1.0; }
-  }
-  if (occluders < 0.5) { return 1.0; }
-  let radius = clamp(occluderDistance / occluders * limits.x, limits.y, limits.z);
-  var shadowed = 0.0;
-  for (var i = 0; i < taps; i += 1) {
-    let tap = generatedShadowDiskTap(i, f32(taps), rotation) * radius * texel;
-    shadowed += select(0.0, 1.0, receiver + dot(gradient, tap) - bias > generatedShadowMapDepth(uv + tap));
-  }
-  return mix(1.0, 1.0 - shadowed / f32(taps), clamp(material.shadowParams.y, 0.0, 1.0));
 }`;
 
 // Standalone point and spot maps are color-encoded depth with GL-origin
@@ -1253,8 +1200,9 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   return ${mode.localProbe ? "lobeGlobalRadiance * material.localWeights.z + generatedLocalProbeRadiance(world, direction, roughness) * material.controls.y" : "lobeGlobalRadiance"};
 }` : "";
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
+  const mapBasis = mode.normalMap ? "@location(13) normalX: vec3f, @location(14) normalY: vec3f, @location(15) normalZ: vec3f," : "";
   const vertex = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
-struct VertexOutput { @builtin(position) position: vec4f, @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
+struct VertexOutput { @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
 fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   let a = transform[0].xyz; let b = transform[1].xyz; let c = transform[2].xyz;
   let crossBC = cross(b, c); let det = dot(a, crossBC);
@@ -1272,7 +1220,8 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   var deformedPosition = position; var deformedNormal = normal;
   ${mode.tangent ? "var deformedTangent = tangent;" : ""}
   ${f.vertexColors ? "var deformedColor = color;" : ""}
-  ${deformationBody(mode, f.vertexColors, true)}
+  ${mode.normalMap && mode.skinning ? "var normalSkin = mat3x3f(vec3f(1,0,0),vec3f(0,1,0),vec3f(0,0,1));" : ""}
+  ${deformationBody(mode, f.vertexColors, true).replace("deformedNormal = (skin", mode.normalMap ? "normalSkin = mat3x3f(skin[0].xyz,skin[1].xyz,skin[2].xyz); deformedNormal = (skin" : "deformedNormal = (skin")}
   ${mode.wind ? `deformedPosition += generatedWindOffset(deformedPosition, ${f.instancing ? "instance3.xyz" : "vec3f(0.0)"}, ${f.vertexColors ? "color" : "vec4f(1.0, 1.0, 0.5, 1.0)"}, max(material.windParams.x, 0.01));` : ""}${standardSlotVertexBodyWgsl(slots)}
   let instanceMatrix = ${f.instancing ? "mat4x4f(instance0, instance1, instance2, instance3)" : "mat4x4f(vec4f(1.0, 0.0, 0.0, 0.0), vec4f(0.0, 1.0, 0.0, 0.0), vec4f(0.0, 0.0, 1.0, 0.0), vec4f(0.0, 0.0, 0.0, 1.0))"};
   let localTransform = instanceMatrix * material.geometry;
@@ -1282,6 +1231,11 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   output.worldPosition = world.xyz;
   ${clipping ? "output.clipLocal = (material.geometry * vec4f(deformedPosition, 1.0)).xyz;" : ""}
   output.normal = generatedWorldNormal(deformedNormal, localTransform);
+  ${mode.normalMap ? `let linear = mat3x3f(localTransform[0].xyz,localTransform[1].xyz,localTransform[2].xyz)${mode.skinning ? " * normalSkin" : ""};
+  let det = determinant(linear);
+  let cof = mat3x3f(cross(linear[1],linear[2]),cross(linear[2],linear[0]),cross(linear[0],linear[1]));
+  let basis = mat3x3f(material.normal[0].xyz,material.normal[1].xyz,material.normal[2].xyz) * cof * select(1.0, 1.0/det, abs(det) > 1e-8);
+  output.normalX = basis[0]; output.normalY = basis[1]; output.normalZ = basis[2];` : ""}
   ${mode.uv0 ? "output.uv = uv;" : ""} ${mode.uv1 ? "output.uv1 = uv1;" : ""} ${mode.uv2 ? "output.uv2 = uv2;" : ""} ${mode.uv3 ? "output.uv3 = uv3;" : ""}
   ${f.vertexColors ? "output.color = deformedColor;" : ""}
   ${instanceStream ? "output.instanceColor = instanceColor;" : ""}
@@ -1354,7 +1308,9 @@ fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> ve
 }` : "";
   // WebGPU framebuffer Y grows down, so its world-position dpdy reverses the
   // GLSL derivative. Swap the cross operands to retain the same flat normal.
-  const fragment = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
+  const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
+  const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
+${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
 ${packedLoopColor ? PACKED_LOOP_PHYSICAL_WGSL : ""}
 ${burley}
 ${mode.sheen ? independentPhysicalPreview ? A3D_PRD04_SHEEN_FAST_WGSL : SHEEN_WGSL : ""}
@@ -1389,7 +1345,7 @@ ${mode.uv0 || mode.uv1 || mode.uv2 || mode.uv3 ? MAP_UV_WGSL : ""}${standardSlot
 ${mode.outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT_WGSL) : ""}
 ${mode.outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}
 ${mode.baseMap ? TEXTURE_MAPPING_WGSL : ""}
-struct FragmentInput { @builtin(position) position: vec4f, @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
+struct FragmentInput { @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
 ${writesSsrGuides ? `struct GeneratedSsrOutput { @location(0) color: vec4f, @location(1) normalDepth: vec4f, @location(2) specular: vec4f, ${logDepth ? "@builtin(frag_depth) depth: f32," : ""} };` : ""}
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}
@@ -1402,16 +1358,21 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${mode.coat ? "let coatNormalDx = dpdx(geometryNormal); let coatNormalDy = dpdy(geometryNormal); let coatGeometryRoughness = min(sqrt(max(dot(coatNormalDx, coatNormalDx), dot(coatNormalDy, coatNormalDy))), 1.0);" : ""}
   ${authoredFrame}
   ${mode.normalMap ? `let normalUv = generatedMapUv(${uv("normal")}, material.normalUv, material.normalControls.x);
-  let normalTexel = textureSample(u_normalMapTexture, u_normalMapSampler, normalUv).xyz * 2.0 - vec3f(1.0);
+  let objectTexel = textureSample(u_normalMapTexture, u_normalMapSampler, normalUv).xyz * 2.0 - vec3f(1.0);
+  let normalTexel = objectTexel * vec3f(material.normalControls.y, select(material.normalControls.y, material.normalAxes.x, material.normalAxes.y > 0.5), 1.0);
   let positionDx = dpdx(input.worldPosition); let positionDy = dpdy(input.worldPosition);
   let uvDx = dpdx(normalUv); let uvDy = dpdy(normalUv); let uvDeterminant = uvDx.x * uvDy.y - uvDx.y * uvDy.x;
   let tangent = (positionDx * uvDy.y - positionDy * uvDx.y) * sign(uvDeterminant);
   let bitangent = (positionDy * uvDx.x - positionDx * uvDy.x) * sign(uvDeterminant);
   if (uvDeterminant != 0.0 && dot(tangent, tangent) > 0.0 && dot(bitangent, bitangent) > 0.0) {
-    let mapped = normalize(tangent) * normalTexel.x * material.normalControls.y + normalize(bitangent) * normalTexel.y * material.normalControls.y + geometryNormal * normalTexel.z;
+    let mapped = normalize(tangent) * normalTexel.x + normalize(bitangent) * normalTexel.y + geometryNormal * normalTexel.z;
     if (dot(mapped, mapped) > 0.000000000001) { n = normalize(mapped); }
   }
-  ${mode.tangent ? "if (authoredTangentPresent) { n = a3dAuthoredMapNormal(authoredFrame, normalTexel, material.normalControls.y); }" : ""}` : ""}
+  ${mode.tangent ? "if (authoredTangentPresent) { n = a3dAuthoredMapNormal(authoredFrame, normalTexel, 1.0); }" : ""}
+  if (material.normalAxes.z > 0.5) {
+    let objectMapped = mat3x3f(input.normalX, input.normalY, input.normalZ) * objectTexel;
+    if (dot(objectMapped, objectMapped) > 1e-12) { n = normalize(objectMapped)${f.doubleSided ? " * select(-1.0, 1.0, frontFacing)" : ""}; }
+  }` : ""}
   ${mode.bumpMap ? `let bumpUv = generatedMapUv(${uv("bump")}, material.bumpUv, material.mapControls.z);
   let height = textureSample(u_bumpTextureTexture, u_bumpTextureSampler, bumpUv).r * material.mapControls.w * clamp(material.detailControls.y, 0.0, 1.0);
   let dx = dpdx(input.worldPosition); let dy = dpdy(input.worldPosition); let dhdx = dpdx(height); let dhdy = dpdy(height);
@@ -1462,7 +1423,9 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let irisMask = 1.0 - smoothstep(material.characterLayers.y * 0.9, material.characterLayers.y, length(irisUv - vec2f(0.5)));
     if (abs(area) > 1e-16) { irisUv -= offset * irisMask * material.characterLayers.x / (area * max(0.25, dot(view, geometryNormal))); }
   }` : ""}
-  let ${mode.wetness ? "dryBase" : "base"} = material.baseColor${f.vertexColors ? " * input.color" : ""}${mode.baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, ${mode.coat ? "irisUv" : `generatedMapUv(mappedUv(${uv("baseColor")}, -view, geometryNormal), material.baseUv, material.mapControls.x)`})` : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${packedLoopColor ? " * vec4f(1.0, 1.0, 1.0, material.packedLoopColor.a)" : ""}${standardSlotAlphaFactorWgsl(slots)};
+  ${premultiplied ? "var" : "let"} ${mode.wetness ? "dryBase" : "base"} = material.baseColor${f.vertexColors ? " * input.color" : ""}${mode.baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, ${mode.coat ? "irisUv" : `generatedMapUv(mappedUv(${uv("baseColor")}, -view, geometryNormal), material.baseUv, material.mapControls.x)`})` : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${packedLoopColor ? " * vec4f(1.0, 1.0, 1.0, material.packedLoopColor.a)" : ""}${standardSlotAlphaFactorWgsl(slots)};
+  ${premultiplied ? `${mode.wetness ? "dryBase" : "base"} = vec4f(select(vec3f(0.0), ${mode.wetness ? "dryBase" : "base"}.rgb / max(${mode.wetness ? "dryBase" : "base"}.a, 1e-20), ${mode.wetness ? "dryBase" : "base"}.a > 0.0), ${mode.wetness ? "dryBase" : "base"}.a);` : ""}
+  ${f.features[ALPHA_HASH] ? `if (${mode.wetness ? "dryBase" : "base"}.a <= a3dAlphaHash(input.worldPosition)) { discard; }` : ""}
   ${mode.alphaToCoverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL(`${mode.wetness ? "dryBase" : "base"}.a`, "material.controls.x") : f.alphaMode === "mask" ? `if (${mode.wetness ? "dryBase" : "base"}.a < material.controls.x) { discard; }` : ""}
   ${mode.wetness ? "let base = vec4f(a3dWetAlbedo(max(dryBase.rgb, vec3f(0.0)), 1.0), dryBase.a);" : ""}
   let metallic = material.surface.x${mode.metalRoughMap ? " * metalRoughSample.x" : ""};
@@ -1808,7 +1771,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let transReflectance = clamp(transF0 * transDfg.x + vec3f(transF90 * transDfg.y), vec3f(0.0), vec3f(1.0));
   let transmitted = (vec3f(1.0) - transReflectance) * diffuseColor * transmittedScene${sheenView};
   indirectDiffuse = mix(directDiffuse + indirectDiffuse, transmitted, clamp(material.transmission.x${mode.lobeMaps.transmission !== undefined ? " * transmissionSample" : ""}, 0.0, 1.0));
-  directDiffuse = vec3f(0.0);` : ""}${standardSlotLightMapWgsl(slots, physicalIndirect, packedArgument, mode.occlusionMap)}
+  directDiffuse = vec3f(0.0);` : ""}${mode.advanced === "lightmap" ? "" : standardSlotLightMapWgsl(slots, physicalIndirect, packedArgument, mode.occlusionMap)}
   let linearEmission = material.emissive.rgb * material.emissive.a${mode.emissiveMap ? " * emissiveSample" : ""};
   let ${f.fog === "none" && !mode.prd07Fog ? "litColor" : "unfoggedColor"} = clamp(directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + ${mode.instanceEmissive ? "(" : ""}linearEmission${mode.rim ? " + material.rim.rgb * (material.rim.a * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), max(material.rimParams.x, 0.01)))" : ""}${mode.instanceEmissive ? ") * input.instanceColor.rgb" : ""}, vec3f(0.0), vec3f(65504.0));
   ${mode.prd07Fog ? "let litColor = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));" : ""}
@@ -1830,8 +1793,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   return GeneratedSsrOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(ssrNormal, ssrDepth), vec4f(ssrF0, roughness)${logDepth ? ", generatedLogFragmentDepth(input.worldPosition)" : ""});` : writesDepthCoverage
     ? `return GeneratedDepthCoverageOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(1.0, 0.0, 0.0, 0.0));` /* depth coverage rejects logarithmic depth (depthCoverageUnsupportedReason) */
     : logDepth
-      ? `return GeneratedLogDepthOutput(vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}, alpha), generatedLogFragmentDepth(input.worldPosition));`
-      : `return vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}, alpha);`}
+      ? `return GeneratedLogDepthOutput(vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha), generatedLogFragmentDepth(input.worldPosition));`
+      : `return vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha);`}
 }`;
   return Object.freeze<GeneratedPbrProgram>({
     vertex, fragment: applyOutputWgsl(fragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl")),
@@ -2189,6 +2152,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     metalRoughUv: mapTransform(uniforms, "u_metallicRoughnessTexture"), occlusionUv: mapTransform(uniforms, "u_occlusionTexture"), emissiveUv: mapTransform(uniforms, "u_emissiveTexture"),
     mapControls: [scalar(uniforms, "u_baseColorTextureRotation", 0), scalar(uniforms, "u_diffuseRoughnessTextureRotation", 0), scalar(uniforms, "u_bumpTextureRotation", 0), scalar(uniforms, "u_bumpFactor", 0)],
     detailControls: [scalar(uniforms, "u_diffuseRoughnessTextureEnabled", 0), scalar(uniforms, "u_bumpTextureEnabled", 0), slotValues.displacementOffset[0]!, slotValues.displacementOffset[1]!],
+    normalAxes: numbers(uniforms, "u_normalAxes", 4, [0, 0, 0, 0]),
     normalControls: [scalar(uniforms, "u_normalTextureRotation", 0), scalar(uniforms, "u_normalScale", 1), slotValues.displacementScaleUv[0]!, slotValues.displacementScaleUv[1]!],
     coreMapControls: [scalar(uniforms, "u_metallicRoughnessTextureRotation", 0), scalar(uniforms, "u_occlusionTextureRotation", 0), scalar(uniforms, "u_emissiveTextureRotation", 0), scalar(uniforms, "u_occlusionStrength", 1)],
     coat: [scalar(uniforms, "u_clearcoatFactor", 0), scalar(uniforms, "u_clearcoatRoughnessFactor", 0), scalar(uniforms, "u_clearcoatNormalScale", 1), scalar(uniforms, "u_generatedTangentUv", 0)],

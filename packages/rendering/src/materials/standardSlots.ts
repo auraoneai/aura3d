@@ -142,7 +142,9 @@ const LIGHT_MAP_CALL: ShaderChunk = {
 #ifdef USE_OCCLUSION_MAP
   a3dStdLightMapDiffuse *= a3dAo;
 #endif
+#ifndef A3D_NATIVE_BAKED_LIGHTMAP
   indirectDiffuse += a3dStdLightMapDiffuse;
+#endif
 }`
 };
 
@@ -273,11 +275,11 @@ const DISPLACEMENT_DEPTH: ShaderChunk = {
   glsl: /* glsl */ `
 layout(location = 1) in vec3 a_normal;
 #ifdef A3D_STD_DISPLACEMENT_MAP_UV1
-#if !(A3D_DEPTH_ALPHA_MAP && A3D_DEPTH_ALPHA_UV1)
+#if !(A3D_DEPTH_ALPHA_MAP && A3D_DEPTH_ALPHA_UV1) && !(A3D_DEPTH_GREEN_MASK && A3D_DEPTH_MASK_UV1)
 layout(location = 7) in vec2 a_uv1;
 #endif
 #else
-#if !(A3D_DEPTH_ALPHA_MAP && !A3D_DEPTH_ALPHA_UV1)
+#if !(A3D_DEPTH_ALPHA_MAP && !A3D_DEPTH_ALPHA_UV1) && !(A3D_DEPTH_GREEN_MASK && !A3D_DEPTH_MASK_UV1)
 layout(location = 2) in vec2 a_uv;
 #endif
 #endif
@@ -291,18 +293,17 @@ void a3dDeform(inout vec4 localPos, inout vec3 localNormal, inout vec4 localTang
 #else
   vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv);
 #endif
-  float a3dStdNormalLength = length(a_normal);
+  float a3dStdNormalLength = length(localNormal);
   if (a3dStdNormalLength > 1e-4) {
-    localPos.xyz += a_normal / a3dStdNormalLength * (textureLod(${STANDARD_DISPLACEMENT_TEXTURE_PARAM}, a3dStdDisplacementCoord, 0.0).r * ${STANDARD_DISPLACEMENT_SCALE_PARAM} + ${STANDARD_DISPLACEMENT_BIAS_PARAM});
+    localPos.xyz += localNormal / a3dStdNormalLength * (textureLod(${STANDARD_DISPLACEMENT_TEXTURE_PARAM}, a3dStdDisplacementCoord, 0.0).r * ${STANDARD_DISPLACEMENT_SCALE_PARAM} + ${STANDARD_DISPLACEMENT_BIAS_PARAM});
   }
 }
 `
 };
 
 /**
- * Depth-pass twin of `parity.displacementMap`. A skinned or wind-bent caster keeps its own depth deformation (the
- * depth program has one `a3dDeform` entry), and a caster drawn through a shadow proxy keeps the proxy: the shadow of
- * those follows the undisplaced shape.
+ * Depth-pass twin of parity.displacementMap. Runs after skinning and wind.
+ * A shadow proxy retains its own geometry.
  */
 export const displacementMapDepthFeature: DepthVariantFeature = {
   id: STANDARD_DISPLACEMENT_FEATURE,
@@ -313,7 +314,7 @@ export const displacementMapDepthFeature: DepthVariantFeature = {
   chunks: [DISPLACEMENT_DEPTH.name],
   select(input: ShaderFeatureSelectInput) {
     // A shadow proxy (a coarser stand-in geometry) has no normals or texture coordinates to displace with.
-    if (input.item.skinning || input.item.shadowGeometry !== undefined || input.item.label?.startsWith("prd10.wind:") || !displacementApplies(input)) return undefined;
+    if (input.item.shadowGeometry !== undefined || !displacementApplies(input)) return undefined;
     return standardSlotUvSet(input, STANDARD_DISPLACEMENT_TEXTURE_PARAM);
   },
   defines(value): Readonly<Record<string, string | number | true>> {

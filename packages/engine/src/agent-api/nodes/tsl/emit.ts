@@ -26,7 +26,7 @@ import type { Renderer } from "@aura3d/rendering";
 import { applyNodesHandler } from "./nodesCompiler.js";
 import { assertRegisteredCall } from "./operations.js";
 import { isGraphFailure } from "../../materials/graphAdapter.js";
-import { migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
+import { validateNodeSlots, hasLightingSlots, migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
 import { pairedExpression } from "./stageFunctions.js";
@@ -34,6 +34,32 @@ import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../materials/customSpec.js";
 
 export interface TslMaterialNodeOptions {
+  readonly lightingModel?: import("@aura3d/rendering/shader-graph").ShaderGraphDocument["lightingModel"];
+  readonly specularNode?: TslInput;
+  readonly shininessNode?: TslInput;
+  readonly rampNode?: TslInput;
+  readonly thicknessNode?: TslInput;
+  readonly distortionNode?: TslInput;
+  readonly scaleNode?: TslInput;
+  readonly powerNode?: TslInput;
+  readonly attenuationNode?: TslInput;
+  readonly scatteringColorNode?: TslInput;
+  readonly clearcoatNode?: TslInput;
+  readonly clearcoatRoughnessNode?: TslInput;
+  readonly transmissionNode?: TslInput;
+  readonly iorNode?: TslInput;
+  readonly sheenNode?: TslInput;
+  readonly sheenColorNode?: TslInput;
+  readonly sheenRoughnessNode?: TslInput;
+  readonly iridescenceNode?: TslInput;
+  readonly iridescenceThicknessNode?: TslInput;
+  readonly anisotropyNode?: TslInput;
+  readonly specularIntensityNode?: TslInput;
+  readonly specularColorNode?: TslInput;
+  readonly diffuseTransmissionNode?: TslInput;
+  readonly diffuseTransmissionColorNode?: TslInput;
+  readonly attenuationColorNode?: TslInput;
+  readonly attenuationDistanceNode?: TslInput;
   /** Diameter in CSS pixels before attenuation, evaluated once per points draw. */
   readonly pointSizeNode?: TslInput;
   /** Billboard angle in radians, evaluated once per sprite draw. */
@@ -481,13 +507,13 @@ export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: R
   if (options.backend !== undefined && options.backend !== "glsl" && options.backend !== "wgsl") {
     tslError("invalid-tsl-graph", `Unknown nodes compiler backend ${String(options.backend)}`);
   }
+  validateNodeSlots(options);
   if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
     tslError("tsl-unsupported-output", "Use material.node for native points and sprite draw controls");
   }
   const transformed = applyNodesHandler(options, renderer);
   if (transformed) return graphStages(options, transformed);
-  const native = options.normalNode !== undefined || options.roughnessNode !== undefined ||
-    options.metalnessNode !== undefined || options.shadowVisibilityNode !== undefined;
+  const native = options.lightingModel !== undefined || hasLightingSlots(options);
   if (!native) {
     // Preserve existing WebGPU graph keys. Unsupported unlit expressions such as
     // dynamic loops still have a paired direct emitter.

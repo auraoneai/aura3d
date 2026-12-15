@@ -12,6 +12,8 @@
  * Flag: A3D_QR_LIGHTING.
  */
 
+import { GENERATED_ALPHA_TO_COVERAGE_WGSL } from "../webgpu/GeneratedAlphaToCoverage";
+import { ALPHA_HASH_GLSL, ALPHA_HASH_WGSL } from "../program/alphaHash";
 import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
 import type { RenderItem } from "../contracts/renderItem";
@@ -120,6 +122,16 @@ layout(location = 2) in vec2 a_uv;
 #endif
 out vec2 v_depthUv;
 #endif
+#if A3D_DEPTH_GREEN_MASK
+#if A3D_DEPTH_MASK_OWN_UV
+#if A3D_DEPTH_MASK_UV1
+layout(location = 7) in vec2 a_uv1;
+#else
+layout(location = 2) in vec2 a_uv;
+#endif
+#endif
+out vec2 v_maskUv;
+#endif
 #if A3D_DEPTH_ALPHA_VERTEX
 layout(location = 4) in vec4 a_color;
 out vec4 v_depthColor;
@@ -128,6 +140,13 @@ uniform mat4 u_modelViewProjection;
 uniform mat4 u_geometryMatrix;
 #if A3D_DEPTH_WORLD
 uniform mat4 u_a3dClipModel;
+#endif
+#if A3D_DEPTH_HASH
+out vec3 v_hashWorld;
+#endif
+#if A3D_DEPTH_INSTANCE_ALPHA
+uniform vec4 u_depthInstanceColors[${PRD02_DEPTH_MAX_INSTANCES}];
+flat out float v_instanceAlpha;
 #endif
 #if A3D_DEPTH_CLIPPING
 out vec3 v_a3dClipLocal;
@@ -164,6 +183,13 @@ void main() {
   v_depthUv = a_uv1;
 #else
   v_depthUv = a_uv;
+#endif
+#endif
+#if A3D_DEPTH_GREEN_MASK
+#if A3D_DEPTH_MASK_UV1
+  v_maskUv = a_uv1;
+#else
+  v_maskUv = a_uv;
 #endif
 #endif
 #if A3D_DEPTH_ALPHA_VERTEX
@@ -231,6 +257,12 @@ void main() {
 #if A3D_DEPTH_WORLD
   vec4 a3dDepthWorld = u_a3dClipModel * a3dDepthPosition;
 #endif
+#if A3D_DEPTH_HASH
+  v_hashWorld = a3dDepthWorld.xyz;
+#endif
+#if A3D_DEPTH_INSTANCE_ALPHA
+  v_instanceAlpha = u_depthInstanceColors[instanceIndex].a;
+#endif
 #if A3D_DEPTH_CLIPPING
   v_a3dClipLocal = a3dGeometryLocal.xyz;
   v_a3dClipWorld = a3dDepthWorld.xyz;
@@ -247,11 +279,25 @@ precision highp float;
 #if A3D_DEPTH_ALPHA
 uniform vec4 u_baseColor;
 uniform float u_alphaCutoff;
+#if A3D_DEPTH_HASH
+in vec3 v_hashWorld;
+${ALPHA_HASH_GLSL}
+#endif
+#if A3D_DEPTH_INSTANCE_ALPHA
+flat in float v_instanceAlpha;
+#endif
 #if A3D_DEPTH_ALPHA_MEMBER
 uniform vec4 u_a3dPackedLoopColor;
 #endif
 #if A3D_DEPTH_ALPHA_VERTEX
 in vec4 v_depthColor;
+#endif
+#if A3D_DEPTH_GREEN_MASK
+in vec2 v_maskUv;
+uniform sampler2D u_alphaMapTexture;
+uniform vec2 u_alphaMapTextureOffset;
+uniform vec2 u_alphaMapTextureScale;
+uniform float u_alphaMapTextureRotation;
 #endif
 #if A3D_DEPTH_ALPHA_MAP
 in vec2 v_depthUv;
@@ -287,10 +333,27 @@ void main() {
     a3dUvSin * a3dScaledUv.x + a3dUvCos * a3dScaledUv.y) + u_baseColorTextureOffset;
   a3dDepthAlpha *= texture(u_baseColorTexture, a3dDepthUv).a;
 #endif
+#if A3D_DEPTH_GREEN_MASK
+  vec2 maskScaled = v_maskUv * u_alphaMapTextureScale;
+  float maskCos = cos(u_alphaMapTextureRotation), maskSin = sin(u_alphaMapTextureRotation);
+  vec2 maskUv = mat2(maskCos, maskSin, -maskSin, maskCos) * maskScaled + u_alphaMapTextureOffset;
+  a3dDepthAlpha *= texture(u_alphaMapTexture, maskUv).g;
+#endif
 #if A3D_DEPTH_ALPHA_MEMBER
   a3dDepthAlpha *= u_a3dPackedLoopColor.a;
 #endif
+#if A3D_DEPTH_INSTANCE_ALPHA
+  a3dDepthAlpha *= v_instanceAlpha;
+#endif
+#if A3D_DEPTH_COVERAGE
+  float coverage = clamp((a3dDepthAlpha - u_alphaCutoff) / max(fwidth(a3dDepthAlpha), 0.0001) + 0.5, 0.0, 1.0);
+  if (coverage <= 0.0) discard;
+#else
   if (a3dDepthAlpha < u_alphaCutoff) discard;
+#endif
+#if A3D_DEPTH_HASH
+  if (a3dDepthAlpha <= a3dAlphaHash(v_hashWorld)) discard;
+#endif
 #endif
 #if A3D_DEPTH_CLIPPING
   // Each group keeps all (intersection) or any (union) of its retained
@@ -317,6 +380,9 @@ void main() {
   outColor = vec4(vec3(gl_FragDepth), 1.0);
 #else
   outColor = vec4(vec3(gl_FragCoord.z), 1.0);
+#endif
+#if A3D_DEPTH_COVERAGE
+  outColor.a = coverage;
 #endif
 }
 `
@@ -487,12 +553,24 @@ export function composeDepthDeformVertex(
   const chunks: ShaderChunk[] = [];
   const seen = new Set<string>();
   for (const feature of deform) chunkClosure(feature.chunks, chunks, seen);
-  const decls = chunks.map((chunk) => chunk.glsl).join("\n");
+  const displacement = deform.find(isStandardDisplacementDepthFeature);
+  const hasDeform = deform.some(feature => feature !== displacement);
+  // The displacement helper runs last and consumes the same normal that was
+  // transformed by skinning. Declare the attribute ahead of the skin entry.
+  const decls = [
+    ...(displacement ? ["layout(location = 1) in vec3 a_normal;"] : []),
+    ...chunks.map(chunk => displacement?.chunks.includes(chunk.name)
+      ? chunk.glsl.replace("layout(location = 1) in vec3 a_normal;", "").replace("void a3dDeform(", "void a3dDisplaceDepth(")
+      : chunk.glsl)
+  ].join("\n");
+  const normal = !displacement ? "vec3(0.0, 0.0, 1.0)" : key.skinning
+    ? "(a3dWeightSum > 0.0001 ? mat3(a3dSkin) * a_normal : a_normal)" : "a_normal";
   const call = [
     "  // C-18 deform (02-DEPTH): registered vertex:deform features own object space.",
-    "  vec3 a3dDeformNormal = vec3(0.0, 0.0, 1.0);",
+    `  vec3 a3dDeformNormal = ${normal};`,
     "  vec4 a3dDeformTangent = vec4(0.0);",
-    "  a3dDeform(local, a3dDeformNormal, a3dDeformTangent);"
+    ...(hasDeform ? ["  a3dDeform(local, a3dDeformNormal, a3dDeformTangent);"] : []),
+    ...(displacement ? ["  a3dDisplaceDepth(local, a3dDeformNormal, a3dDeformTangent);"] : [])
   ].join("\n");
   const mainAt = vertex.indexOf("void main() {");
   if (mainAt < 0) throw new Error("PRD02_DEPTH_DEFORM_ANCHOR_MISSING:main");
@@ -523,21 +601,19 @@ type DepthJointInput = "float" | "uint" | "sint";
 const DEPTH_JOINT_INPUT = "prd02.depthJointInput";
 const DEPTH_JOINT1_INPUT = "prd02.depthJoint1Input";
 
-interface DepthAlphaOptions { readonly map: 0 | 1 | undefined; readonly vertex: boolean; readonly member: boolean }
+interface DepthAlphaOptions { readonly mask?: 0 | 1; readonly map: 0 | 1 | undefined; readonly vertex: boolean; readonly member: boolean }
 
 function depthAlphaOptions(key: ShadowCasterVariantKey): DepthAlphaOptions {
-  if (key.alphaHash) {
-    throw new RenderDeviceError("Alpha-hashed depth requires a shared forward and shadow coverage contract", "DEPTH_ALPHA_HASH_UNSUPPORTED");
-  }
+  const mask = key.features["prd02.depthGreenMask"];
   const map = key.features["prd02.depthAlphaMap"];
   const vertex = key.features["prd02.depthAlphaVertex"];
   const member = key.features["prd02.depthAlphaMember"];
-  if ((map !== undefined && map !== 0 && map !== 1) ||
+  if ((mask !== undefined && mask !== 0 && mask !== 1) || (map !== undefined && map !== 0 && map !== 1) ||
       (vertex !== undefined && typeof vertex !== "boolean") ||
       (member !== undefined && typeof member !== "boolean")) {
     throw new RenderDeviceError("Invalid depth alpha feature metadata", "DEPTH_ALPHA_FEATURE_INVALID", { map, vertex, member });
   }
-  return key.alphaTest ? { map, vertex: vertex === true, member: member === true } : { map: undefined, vertex: false, member: false };
+  return key.alphaTest || key.alphaHash ? { map, mask, vertex: vertex === true, member: member === true } : { map: undefined, vertex: false, member: false };
 }
 
 function jointInput(attribute: VertexAttribute | undefined): DepthJointInput {
@@ -598,12 +674,15 @@ export function prd02DepthVariantForVertexFormat(
   if (alpha.map !== undefined) required.push(alpha.map === 1
     ? { semantic: "uv1", location: 7, components: 2, integerAllowed: false }
     : { semantic: "uv", location: 2, components: 2, integerAllowed: false });
+  if (alpha.mask !== undefined && alpha.mask !== alpha.map) required.push(alpha.mask === 1
+    ? { semantic: "uv1", location: 7, components: 2, integerAllowed: false }
+    : { semantic: "uv", location: 2, components: 2, integerAllowed: false });
   if (alpha.vertex) required.push({ semantic: "color", location: 4, components: 4, integerAllowed: false });
   // r187 parity (s08): a displaced caster reads its normal and the displacement map's UV set.
   const displacementUv = key.features[STANDARD_DISPLACEMENT_FEATURE];
   if (displacementUv !== undefined) {
     required.push({ semantic: "normal", location: 1, components: 3, integerAllowed: false });
-    if (alpha.map !== (displacementUv === "uv1" ? 1 : 0)) required.push(displacementUv === "uv1"
+    if (alpha.mask !== (displacementUv === "uv1" ? 1 : 0) && alpha.map !== (displacementUv === "uv1" ? 1 : 0)) required.push(displacementUv === "uv1"
       ? { semantic: "uv1", location: 7, components: 2, integerAllowed: false }
       : { semantic: "uv", location: 2, components: 2, integerAllowed: false });
   }
@@ -682,8 +761,6 @@ export function resolvePrd02ShadowCasterVariant(
     if (value !== undefined) features[feature.id] = value;
   }
   const base = item.material ? baseOf(item.material) : null;
-  const blended = base?.renderState.blend === true ||
-    (base?.renderState.blendMode !== undefined && base.renderState.blendMode !== "opaque");
   // "batched" = produced by `batchStaticRenderItems` (SceneOptimization.ts):
   // it stamps a multi-instance `instanceTransforms` chunk under a
   // `static-batch-*` label. Authored instancing may share the field, so the
@@ -699,7 +776,7 @@ export function resolvePrd02ShadowCasterVariant(
     (feature) =>
       features[feature.id] !== undefined &&
       feature.hooks.includes("vertex:deform") &&
-      !isStockPrd10WindDeform(feature) &&
+      !isStockPrd10WindDeform(feature) && !isStandardDisplacementDepthFeature(feature) &&
       depthDeformIncompatibility(feature) === null
   );
   const key: ShadowCasterVariantKey = {
@@ -709,9 +786,7 @@ export function resolvePrd02ShadowCasterVariant(
     instanced,
     batched,
     alphaTest: casterAlphaCutoff(item) !== null,
-    // BLEND + explicit castShadow requires the alpha-hash variant. Program
-    // generation rejects it until forward and shadow coverage are aligned.
-    alphaHash: blended && item.castShadow === true,
+    alphaHash: casterAlphaHash(item),
     doubleSided: item.geometry?.topology !== "triangles" || (base ? base.renderState.cullMode === "none" : false),
     features
   };
@@ -720,9 +795,15 @@ export function resolvePrd02ShadowCasterVariant(
   return (key.skinning || prd06DepthSkinInfluences(key)) ? withDepthJointInputs(key, item.geometry.vertexBuffer.format) : key;
 }
 
+/** Explicit false requests an opaque cast for a blended surface. */
+export function casterAlphaHash(item: RenderItem, shadow = true): boolean {
+  const state = item.material && baseOf(item.material).renderState;
+  return state?.alphaHash ?? (shadow && item.castShadow === true &&
+    (state?.blend === true || (state?.blendMode !== undefined && state.blendMode !== "opaque")));
+}
+
 /** §6.4 caster rule: BLEND and point-cloud items are excluded unless `castShadow === true`.
- * Explicit blended casters still require the currently unsupported alpha-hash
- * variant; `castShadow === false` always excludes. Everything else casts. */
+ * `castShadow === false` always excludes. Everything else casts. */
 export function prd02ShadowCasterEligible(item: RenderItem): boolean {
   if (item.castShadow === false) return false;
   if (item.geometry?.topology === "points" && item.castShadow !== true) return false;
@@ -754,6 +835,12 @@ export function prd02DepthVariantDefines(
     A3D_DEPTH_JOINTS1_SINT: secondaryJointInput === "sint" ? 1 : 0,
     A3D_DEPTH_TYPED_JOINTS: primaryJointInput !== "float" || secondaryJointInput !== "float" ? 1 : 0,
     A3D_DEPTH_ALPHA: 0,
+    A3D_DEPTH_COVERAGE: key.features["prd02.depthCoverage"] ? 1 : 0,
+    A3D_DEPTH_HASH: key.alphaHash ? 1 : 0,
+    A3D_DEPTH_INSTANCE_ALPHA: key.features["prd02.depthInstanceAlpha"] === true ? 1 : 0,
+    A3D_DEPTH_GREEN_MASK: alpha.mask !== undefined ? 1 : 0,
+    A3D_DEPTH_MASK_OWN_UV: alpha.mask !== alpha.map ? 1 : 0,
+    A3D_DEPTH_MASK_UV1: alpha.mask === 1 ? 1 : 0,
     A3D_DEPTH_ALPHA_MAP: alpha.map !== undefined ? 1 : 0,
     A3D_DEPTH_ALPHA_UV1: alpha.map === 1 ? 1 : 0,
     A3D_DEPTH_ALPHA_VERTEX: alpha.vertex ? 1 : 0,
@@ -761,7 +848,7 @@ export function prd02DepthVariantDefines(
     A3D_DEPTH_INSTANCE_ATTR: key.instanced && key.features["prd02.depthInstanceAttr"] !== undefined ? 1 : 0,
     A3D_DEPTH_CLIPPING: clipping ? 1 : 0,
     A3D_DEPTH_LOGARITHMIC: logarithmic ? 1 : 0,
-    A3D_DEPTH_WORLD: clipping || logarithmic ? 1 : 0
+    A3D_DEPTH_WORLD: clipping || logarithmic || key.alphaHash ? 1 : 0
   };
   if (key.instanced) defines.A3D_DEPTH_INSTANCED = 1;
   if (key.skinning > 0) defines.A3D_DEPTH_SKINNED = 1;
@@ -775,7 +862,7 @@ export function prd02DepthVariantDefines(
       else if (secondaryJointInput === "sint") defines.A3D_JOINT1_SINT = 1;
     }
   }
-  if (key.alphaTest) defines.A3D_DEPTH_ALPHA = 1;
+  if (key.alphaTest || key.alphaHash) defines.A3D_DEPTH_ALPHA = 1;
   for (const feature of depthFeatures) {
     const value = key.features[feature.id];
     if (value !== undefined) Object.assign(defines, feature.defines(value));
@@ -805,10 +892,12 @@ export function prd02DepthWgsl(
   const effectiveSkin = key.skinning || prd06Skin;
   const clipping = key.features["a3d.clipping"] === true;
   const logarithmic = key.features["a3d.logarithmicDepth"] === true;
-  const alpha = key.alphaTest;
+  const alpha = key.alphaTest || key.alphaHash;
+  const coverage = key.features["prd02.depthCoverage"] === true;
+  const instanceAlpha = key.features["prd02.depthInstanceAlpha"] === true;
   const alphaOptions = depthAlphaOptions(key);
   const attrInstancing = key.instanced && key.features["prd02.depthInstanceAttr"] !== undefined;
-  const world = clipping || logarithmic;
+  const world = clipping || logarithmic || key.alphaHash;
   const primaryJointInput = effectiveSkin ? jointInputForKey(key, DEPTH_JOINT_INPUT) : "float";
   const secondaryJointInput = effectiveSkin === 8 ? jointInputForKey(key, DEPTH_JOINT1_INPUT) : "float";
   const bindings: PortableShaderBinding[] = [
@@ -844,7 +933,14 @@ export function prd02DepthWgsl(
   if (displaced) bindings.push(...STANDARD_DISPLACEMENT_DEPTH_BINDINGS);
   if (alpha) {
     bindings.push({ name: "u_baseColor", kind: "vec4" }, { name: "u_alphaCutoff", kind: "float" });
+    if (instanceAlpha) bindings.push({ name: "u_depthInstanceColors", kind: "vec4", arrayLength: PRD02_DEPTH_MAX_INSTANCES });
     if (alphaOptions.member) bindings.push({ name: "u_a3dPackedLoopColor", kind: "vec4" });
+    if (alphaOptions.mask !== undefined) bindings.push(
+      { name: "u_alphaMapTexture", kind: "texture2d" },
+      { name: "u_alphaMapTextureOffset", kind: "vec2" },
+      { name: "u_alphaMapTextureScale", kind: "vec2" },
+      { name: "u_alphaMapTextureRotation", kind: "float" }
+    );
     if (alphaOptions.map !== undefined) bindings.push(
       { name: "u_baseColorTexture", kind: "texture2d", required: false },
       { name: "u_baseColorTextureOffset", kind: "vec2" },
@@ -890,19 +986,25 @@ fn a3dSkin4(j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
   // The displacement stage reads the alpha-test UV input when both use the same set, and its own input otherwise.
   const displacementSharesAlphaUv = displaced !== undefined && alphaOptions.map === (displacementUv1 ? 1 : 0);
   const displacementInputs = !displaced ? "" : `, @location(1) normal: vec3<f32>${displacementSharesAlphaUv ? "" : `, @location(${displacementUv1 ? 7 : 2}) displacementUv: vec2<f32>`}`;
+  const maskSource = alphaOptions.mask === alphaOptions.map ? "uv"
+    : displaced && alphaOptions.mask === (displacementUv1 ? 1 : 0) ? "displacementUv" : "maskUv";
+  const maskInput = alphaOptions.mask !== undefined && maskSource === "maskUv"
+    ? `, @location(${alphaOptions.mask === 1 ? 7 : 2}) maskUv: vec2<f32>` : "";
   const vertex = `// ${PRD02_DEPTH_SHADER_MARKER}
 /* @aura3d-bindings */
 struct DepthOutput {
   @builtin(position) position: vec4<f32>,
+  ${alphaOptions.mask !== undefined ? "@location(6) maskUv: vec2<f32>," : ""}
   ${alphaOptions.map !== undefined ? "@location(0) uv: vec2<f32>," : ""}
-  ${clipping ? "@location(1) localPosition: vec3<f32>,\n  @location(2) worldPosition: vec3<f32>," : ""}
+  ${instanceAlpha ? "@location(5) @interpolate(flat) instanceAlpha: f32," : ""}
+  ${clipping || key.alphaHash ? "@location(1) localPosition: vec3<f32>,\n  @location(2) worldPosition: vec3<f32>," : ""}
   ${logarithmic ? "@location(3) viewDistance: f32," : ""}
   ${alphaOptions.vertex ? "@location(4) color: vec4<f32>," : ""}
 };
 ${skinDeclarations}
 ${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
 @vertex fn vs_main(
-  @location(0) position: vec3<f32>${alphaOptions.map !== undefined ? `, @location(${alphaOptions.map === 1 ? 7 : 2}) uv: vec2<f32>` : ""}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${displacementInputs}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocation}) instance0: vec4<f32>, @location(${instanceLocation + 1}) instance1: vec4<f32>, @location(${instanceLocation + 2}) instance2: vec4<f32>, @location(${instanceLocation + 3}) instance3: vec4<f32>` : ""}
+  @location(0) position: vec3<f32>${alphaOptions.map !== undefined ? `, @location(${alphaOptions.map === 1 ? 7 : 2}) uv: vec2<f32>` : ""}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${maskInput}${displacementInputs}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocation}) instance0: vec4<f32>, @location(${instanceLocation + 1}) instance1: vec4<f32>, @location(${instanceLocation + 2}) instance2: vec4<f32>, @location(${instanceLocation + 3}) instance3: vec4<f32>` : ""}
 ) -> DepthOutput {
   var output: DepthOutput;
   var local = vec4<f32>(position, 1.0);
@@ -911,7 +1013,7 @@ ${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
   ${effectiveSkin === 8 ? `weightSum += dot(weights1, vec4<f32>(1.0));\n  skin += a3dSkin4(${unsignedJointExpr("joints1", secondaryJointInput)}, weights1);` : ""}
   if (weightSum > 0.0001) { local = vec4<f32>((skin * local).xyz, 1.0); }` : ""}
   ${wind ? "local = vec4<f32>(local.xyz + a3dDepthWindOffset(local.xyz, max(aura.u_windAssetHeight, 0.01)), local.w);" : ""}
-  ${displaced ? standardDisplacementDepthWgsl(displacementSharesAlphaUv ? "uv" : "displacementUv") : ""}
+  ${displaced ? standardDisplacementDepthWgsl(displacementSharesAlphaUv ? "uv" : "displacementUv", !!effectiveSkin) : ""}
   let geometryLocal = aura.u_geometryMatrix * vec4<f32>(local.xyz, 1.0);
   var placed = geometryLocal;
   ${key.instanced ? `let safeIndex = min(instanceIndex, u32(max(aura.u_instanceCount - 1.0, 0.0)));
@@ -919,8 +1021,10 @@ ${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
   ${attrInstancing ? "if (aura.u_instanceAttributeMode > 0.5) { instance = mat4x4<f32>(instance0, instance1, instance2, instance3); }" : ""}
   placed = instance * geometryLocal;` : ""}
   ${world ? "let worldPosition = aura.u_a3dClipModel * placed;" : ""}
-  ${clipping ? "output.localPosition = geometryLocal.xyz;\n  output.worldPosition = worldPosition.xyz;" : ""}
+  ${instanceAlpha ? "output.instanceAlpha = aura.u_depthInstanceColors[safeIndex].a;" : ""}
+  ${clipping || key.alphaHash ? "output.localPosition = geometryLocal.xyz;\n  output.worldPosition = worldPosition.xyz;" : ""}
   ${logarithmic ? "output.viewDistance = -(aura.u_a3dLogDepthView * worldPosition).z;" : ""}
+  ${alphaOptions.mask !== undefined ? `output.maskUv = ${maskSource};` : ""}
   ${alphaOptions.map !== undefined ? "output.uv = uv;" : ""}
   ${alphaOptions.vertex ? "output.color = color;" : ""}
   let clip = aura.u_modelViewProjection * placed;
@@ -931,10 +1035,13 @@ ${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
 }`;
   const fragment = `// ${PRD02_DEPTH_SHADER_MARKER}
 /* @aura3d-bindings */
+${key.alphaHash ? ALPHA_HASH_WGSL : ""}
 struct DepthInput {
   @builtin(position) position: vec4<f32>,
+  ${alphaOptions.mask !== undefined ? "@location(6) maskUv: vec2<f32>," : ""}
   ${alphaOptions.map !== undefined ? "@location(0) uv: vec2<f32>," : ""}
-  ${clipping ? "@location(1) localPosition: vec3<f32>,\n  @location(2) worldPosition: vec3<f32>," : ""}
+  ${instanceAlpha ? "@location(5) @interpolate(flat) instanceAlpha: f32," : ""}
+  ${clipping || key.alphaHash ? "@location(1) localPosition: vec3<f32>,\n  @location(2) worldPosition: vec3<f32>," : ""}
   ${logarithmic ? "@location(3) viewDistance: f32," : ""}
   ${alphaOptions.vertex ? "@location(4) color: vec4<f32>," : ""}
 };
@@ -947,8 +1054,15 @@ ${logarithmic ? "struct FragmentOutput { @location(0) color: vec4<f32>, @builtin
   let uvSin = sin(aura.u_baseColorTextureRotation);
   let depthUv = vec2<f32>(uvCos * scaledUv.x - uvSin * scaledUv.y, uvSin * scaledUv.x + uvCos * scaledUv.y) + aura.u_baseColorTextureOffset;
   depthAlpha *= textureSample(u_baseColorTextureTexture, u_baseColorTextureSampler, depthUv).a;` : ""}
+  ${alphaOptions.mask !== undefined ? `let maskScaled = input.maskUv * aura.u_alphaMapTextureScale;
+  let maskCos = cos(aura.u_alphaMapTextureRotation);
+  let maskSin = sin(aura.u_alphaMapTextureRotation);
+  let maskUv = mat2x2f(maskCos, maskSin, -maskSin, maskCos) * maskScaled + aura.u_alphaMapTextureOffset;
+  depthAlpha *= textureSample(u_alphaMapTextureTexture, u_alphaMapTextureSampler, maskUv).g;` : ""}
   ${alphaOptions.member ? "depthAlpha *= aura.u_a3dPackedLoopColor.a;" : ""}
-  if (depthAlpha < aura.u_alphaCutoff) { discard; }` : ""}
+  ${instanceAlpha ? "depthAlpha *= input.instanceAlpha;" : ""}
+  ${coverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL("depthAlpha", "aura.u_alphaCutoff") : "if (depthAlpha < aura.u_alphaCutoff) { discard; }"}
+  ${key.alphaHash ? "if (depthAlpha <= a3dAlphaHash(input.worldPosition)) { discard; }" : ""}` : ""}
   ${clipping ? `for (var g = 0u; g < 8u; g++) {
     if (f32(g) >= aura.u_a3dClipGroupCount) { break; }
     let group = aura.u_a3dClipGroups[g];
@@ -965,8 +1079,8 @@ ${logarithmic ? "struct FragmentOutput { @location(0) color: vec4<f32>, @builtin
   ${logarithmic ? `let logNear = log(aura.u_a3dLogDepthRange.x);
   let depth = clamp((log(max(input.viewDistance, aura.u_a3dLogDepthRange.x)) - logNear) /
     (log(aura.u_a3dLogDepthRange.y) - logNear), 0.0, 1.0);
-  return FragmentOutput(vec4<f32>(depth, depth, depth, 1.0), depth);`
-    : "return vec4<f32>(input.position.z, input.position.z, input.position.z, 1.0);"}
+  return FragmentOutput(vec4<f32>(depth, depth, depth, ${coverage ? "a3dCoverage" : "1.0"}), depth);`
+    : `return vec4<f32>(input.position.z, input.position.z, input.position.z, ${coverage ? "a3dCoverage" : "1.0"});`}
 }`;
   return { webgpu: { vertex, fragment }, portableBindings: bindings };
 }

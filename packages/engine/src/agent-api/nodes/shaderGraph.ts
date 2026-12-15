@@ -23,7 +23,7 @@ import {
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 import { cloneMaterialUniformValue, Texture, type NativeShaderStorageLayout, type NativeStorageBinding, type RenderBuffer, type ShaderDataType, type UniformDataValue } from "@aura3d/rendering";
-import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../materials/customSpec.js";
+import { assertAuraCustomMaterialSpec, isCertifiedGraphSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../materials/customSpec.js";
 import { SCENE_INPUT_TYPES, TslNode, parseHexColor, toNode, type TslInput, type TslOpName, type TslType } from "./tsl/ir.js";
 import { lowerTslNodeForShaderGraph, lowerTslOptionsForShaderGraph } from "./tsl/graphLowering.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
@@ -246,6 +246,31 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
 /** TSL built-ins that map onto a graph input of the same meaning. */
 const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "instanceIndex", "depth", "time", "cameraPosition"]);
 const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
+  ["specularNode", "specular"],
+  ["shininessNode", "shininess"],
+  ["rampNode", "ramp"],
+  ["thicknessNode", "thickness"],
+  ["distortionNode", "distortion"],
+  ["scaleNode", "scale"],
+  ["powerNode", "power"],
+  ["attenuationNode", "attenuation"],
+  ["scatteringColorNode", "scatteringColor"],
+  ["clearcoatNode", "clearcoat"],
+  ["clearcoatRoughnessNode", "clearcoatRoughness"],
+  ["transmissionNode", "transmission"],
+  ["iorNode", "ior"],
+  ["sheenNode", "sheen"],
+  ["sheenColorNode", "sheenColor"],
+  ["sheenRoughnessNode", "sheenRoughness"],
+  ["iridescenceNode", "iridescence"],
+  ["iridescenceThicknessNode", "iridescenceThickness"],
+  ["anisotropyNode", "anisotropy"],
+  ["specularIntensityNode", "specularIntensity"],
+  ["specularColorNode", "specularColor"],
+  ["diffuseTransmissionNode", "diffuseTransmission"],
+  ["diffuseTransmissionColorNode", "diffuseTransmissionColor"],
+  ["attenuationColorNode", "attenuationColor"],
+  ["attenuationDistanceNode", "attenuationDistance"],
   ["pointSizeNode", "pointSize"], ["spriteRotationNode", "spriteRotation"], ["shadowVisibilityNode", "shadowVisibility"],
   ["colorNode", "color"], ["normalNode", "normal"], ["roughnessNode", "roughness"],
   ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"]
@@ -420,6 +445,19 @@ function fromTslExpression(input: TslInput, options: { prefix?: string; bindings
   return { id, nodes, resources, uniforms };
 }
 
+export function hasLightingSlots(options: TslMaterialNodeOptions): boolean {
+  return LEGACY_OUTPUTS.some(([key, channel]) =>
+    !["color", "position", "emissive", "opacity"].includes(channel) && options[key] !== undefined);
+}
+
+const commonKeys = ["backend", "transparent", "depthWrite", "depthTest", "side", "blending", "fog", "depthFunc",
+  "polygonOffset", "colorWrite", "stencil", "blendEquation", "shadowSide", "defines", "wireframe", "forceSinglePass"];
+export function validateNodeSlots(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): void {
+  const allowed = new Set([...commonKeys, ...("graph" in options ? ["graph", "uniforms", "storage"] :
+    ["lightingModel", "alphaTest", "castShadow", ...LEGACY_OUTPUTS.map(([key]) => key)])]);
+  for (const key of Object.keys(options)) if (!allowed.has(key)) graphFailure("invalid-output", "Unknown node material option " + key);
+}
+
 export function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGraphMigration {
   const { convert, nodes, resources, uniforms } = createTslConverter();
   const outputs: Partial<Record<ShaderGraphMaterialOutput, string>> = {};
@@ -428,6 +466,7 @@ export function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGra
     if (input !== undefined) outputs[channel] = convert(toNode(input as TslInput));
   }
   const graph: ShaderGraphDocument = { version: 1, stage: "material", nodes, resources, outputs,
+    ...(options.lightingModel !== undefined ? { lightingModel: options.lightingModel } : {}),
     ...(options.alphaTest !== undefined ? { alphaTest: options.alphaTest } : {}) };
   const diagnostics = validateShaderGraph(graph);
   if (diagnostics.length) throw new ShaderGraphError(diagnostics);
@@ -742,9 +781,40 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   return { kind: "custom", custom: spec };
 }
 
+/** Share stages and storage bindings while snapshotting each instance's numeric properties. */
+export function nodeInstance(base: AuraMaterialSpec, properties: Readonly<Record<string, UniformDataValue>> = {}): AuraMaterialSpec {
+  const source = base.custom;
+  if (!source || base.kind !== "custom" || !source.wgsl) return graphFailure("invalid-graph", "nodeInstance requires a compiled node material");
+  const uniforms: Record<string, AuraCustomUniformSpec> = Object.create(null);
+  const overrides = new Map<string, UniformDataValue>();
+  for (const [key, value] of Object.entries(properties)) {
+    const name = source.uniformAliases && Object.hasOwn(source.uniformAliases, key) ? source.uniformAliases[key]! : key;
+    if (!Object.hasOwn(source.uniforms ?? {}, name) || overrides.has(name)) return graphFailure("unknown-resource", "Unknown or duplicate node property " + key);
+    if (value === undefined || typeof value === "string") return graphFailure("invalid-resource", "Expected numeric property " + key);
+    overrides.set(name, value);
+  }
+  for (const [name, descriptor] of Object.entries(source.uniforms ?? {})) {
+    const uniform = typeof descriptor === "string" ? { type: descriptor } : descriptor;
+    const value = overrides.has(name) ? overrides.get(name) : uniform.value;
+    if (uniform.type.startsWith("texture") || uniform.type.startsWith("depth")) {
+      if (overrides.has(name)) return graphFailure("invalid-resource", "Instance properties cannot replace a texture binding");
+      uniforms[name] = descriptor;
+    } else if (value === undefined || typeof value === "string") {
+      uniforms[name] = descriptor;
+    } else {
+      const copy = cloneMaterialUniformValue(value as UniformDataValue);
+      uniforms[name] = { ...uniform, value: copy };
+    }
+  }
+  const custom = { ...source, uniforms };
+  assertAuraCustomMaterialSpec(custom, "material.nodeInstance");
+  if (isCertifiedGraphSpec(source)) certifyCompiledGraphMaterialSpec(custom);
+  return { ...base, custom };
+}
+
 type GraphOutputValueType<Output extends ShaderGraphMaterialOutput> =
   Output extends "color" ? "vec3" | "vec4"
-    : Output extends "opacity" | "roughness" | "metalness" ? "f32" : "vec3";
+    : Output extends "normal" | "emissive" | "position" | "specular" | "scatteringColor" | "sheenColor" | "specularColor" | "diffuseTransmissionColor" | "attenuationColor" ? "vec3" : "f32";
 
 /** Namespace for graph persistence, validation, compilation and material creation. */
 export const shaderGraph = {

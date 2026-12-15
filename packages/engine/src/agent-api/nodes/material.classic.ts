@@ -11,6 +11,7 @@
 
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialRimSpec, AuraMaterialSpec, AuraTextureRef } from "./types.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
+import { auraTextureRefTexture } from "./texture.js";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
 
 /**
@@ -147,6 +148,8 @@ export interface AuraClassicMaterialOptions {
   readonly lightMapIntensity?: number;
   /** Per-material environment map, an equirectangular texture. */
   readonly envMap?: AuraClassicTexture;
+  /** Environment yaw in radians, independent of the camera. */
+  readonly envMapRotation?: number;
   /** How the environment combines with the surface colour, default "multiply". */
   readonly combine?: "multiply" | "mix" | "add";
   /** 0..1 weight of the environment map, default 1. */
@@ -234,6 +237,8 @@ export interface AuraClassicToonOptions extends AuraLambertMaterialOptions {
   /** One-row gradient read left (facing away) to right (facing the light). */
   readonly gradientMap?: AuraClassicTexture;
   /** "nearest" (default) gives hard bands whatever the texture's own filter is; "linear" uses the texture's sampler. */
+  /** Red broadcasts the first channel to all diffuse components. */
+  readonly gradientMapMode?: "red" | "rgb";
   readonly gradientMapFilter?: "nearest" | "linear";
   /** Fresnel rim added to the emitted light. */
   readonly rim?: AuraMaterialRimSpec;
@@ -261,9 +266,11 @@ interface Plan {
   readonly normalMap?: Slot;
   readonly bumpMap?: Slot;
   readonly envMap?: Slot;
+  readonly cubeEnvironment: boolean;
   readonly displacementMap?: Slot;
   readonly gradientMap?: Slot;
   readonly softThreshold: boolean;
+  readonly gradientSwizzle: "rrr" | "rgb";
   readonly gradientNearest: boolean;
   readonly objectNormals: boolean;
   readonly combine: "multiply" | "mix" | "add";
@@ -520,8 +527,8 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     const accumulate = plan.model === "toon"
       ? [plan.gradientMap
         ? (plan.gradientNearest
-          ? `ivec2 clSize = textureSize(u_${plan.gradientMap.key}, 0); clDirectDiffuse += radiance * texelFetch(u_${plan.gradientMap.key}, ivec2(clamp(int((dot(N, L) * 0.5 + 0.5) * float(clSize.x)), 0, clSize.x - 1), clSize.y / 2), 0).rgb;`
-          : `clDirectDiffuse += radiance * textureLod(u_${plan.gradientMap.key}, vec2(dot(N, L) * 0.5 + 0.5, 0.5), 0.0).rgb;`)
+          ? `ivec2 clSize = textureSize(u_${plan.gradientMap.key}, 0); clDirectDiffuse += radiance * texelFetch(u_${plan.gradientMap.key}, ivec2(clamp(int((dot(N, L) * 0.5 + 0.5) * float(clSize.x)), 0, clSize.x - 1), clSize.y / 2), 0).${plan.gradientSwizzle};`
+          : `clDirectDiffuse += radiance * textureLod(u_${plan.gradientMap.key}, vec2(dot(N, L) * 0.5 + 0.5, 0.5), 0.0).${plan.gradientSwizzle};`)
         : plan.softThreshold ? "clDirectDiffuse += radiance * clSoftThreshold(dot(N, L) * 0.5 + 0.5);"
         : "clDirectDiffuse += radiance * clToonBand(dot(N, L) * 0.5 + 0.5, u_clToonSteps);"]
       : [
@@ -548,7 +555,9 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.envMap) {
     lighting.push(
       `  vec3 clEnvDir = ${plan.refraction ? "refract(-V, N, u_clRefractionRatio)" : "reflect(-V, N)"};`,
-      `  vec3 clEnv = textureLod(u_${plan.envMap.key}, clEquirectUv(clEnvDir), 0.0).rgb;`,
+      "  float clCos = cos(u_clEnvRotation), clSin = sin(u_clEnvRotation);",
+      "  clEnvDir = vec3(clCos * clEnvDir.x - clSin * clEnvDir.z, clEnvDir.y, clSin * clEnvDir.x + clCos * clEnvDir.z);",
+      `  vec3 clEnv = textureLod(u_${plan.envMap.key}, ${plan.cubeEnvironment ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
       `  float clEnvWeight = clamp(u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight += clEnv * clEnvWeight;"
@@ -901,9 +910,9 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
         ? (plan.gradientNearest
           ? [
             `let clSize = vec2<i32>(textureDimensions(u_${plan.gradientMap.key}Texture));`,
-            `clDirectDiffuse = clDirectDiffuse + radiance * textureLoad(u_${plan.gradientMap.key}Texture, vec2<i32>(clamp(i32((dot(N, L) * 0.5 + 0.5) * f32(clSize.x)), 0, clSize.x - 1), clSize.y / 2), 0).rgb;`
+            `clDirectDiffuse = clDirectDiffuse + radiance * textureLoad(u_${plan.gradientMap.key}Texture, vec2<i32>(clamp(i32((dot(N, L) * 0.5 + 0.5) * f32(clSize.x)), 0, clSize.x - 1), clSize.y / 2), 0).${plan.gradientSwizzle};`
           ]
-          : [`clDirectDiffuse = clDirectDiffuse + radiance * textureSampleLevel(u_${plan.gradientMap.key}Texture, u_${plan.gradientMap.key}Sampler, vec2<f32>(dot(N, L) * 0.5 + 0.5, 0.5), 0.0).rgb;`])
+          : [`clDirectDiffuse = clDirectDiffuse + radiance * textureSampleLevel(u_${plan.gradientMap.key}Texture, u_${plan.gradientMap.key}Sampler, vec2<f32>(dot(N, L) * 0.5 + 0.5, 0.5), 0.0).${plan.gradientSwizzle};`])
         : plan.softThreshold ? ["clDirectDiffuse = clDirectDiffuse + radiance * clSoftThreshold(dot(N, L) * 0.5 + 0.5);"]
         : ["clDirectDiffuse = clDirectDiffuse + radiance * clToonBand(dot(N, L) * 0.5 + 0.5, aura.u_clToonSteps);"])
       : [
@@ -929,8 +938,10 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   }
   if (plan.envMap) {
     lighting.push(
-      `  let clEnvDir = ${plan.refraction ? "refract(-V, N, aura.u_clRefractionRatio)" : "reflect(-V, N)"};`,
-      `  let clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, clEquirectUv(clEnvDir), 0.0).rgb;`,
+      `  var clEnvDir = ${plan.refraction ? "refract(-V, N, aura.u_clRefractionRatio)" : "reflect(-V, N)"};`,
+      "  let clCos = cos(aura.u_clEnvRotation); let clSin = sin(aura.u_clEnvRotation);",
+      "  clEnvDir = vec3<f32>(clCos * clEnvDir.x - clSin * clEnvDir.z, clEnvDir.y, clSin * clEnvDir.x + clCos * clEnvDir.z);",
+      `  let clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, ${plan.cubeEnvironment ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
       `  let clEnvWeight = clamp(aura.u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight = outgoingLight + clEnv * clEnvWeight;"
@@ -995,6 +1006,8 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const bumpMap = lit ? slot("bumpMap", "clBumpMap", false) : undefined;
   const displacementMap = slot("displacementMap", "clDisplacementMap", false);
   const envMap = slot("envMap", "clEnvMap", true);
+  const cubeEnvironment = options.envMap?.kind === "aura-texture-ref" && auraTextureRefTexture(options.envMap)?.dimension === "cube";
+  if (cubeEnvironment && envMap) uniforms[envMap.key] = { type: "textureCube", value: options.envMap! };
   const gradientMap = model === "toon" ? slot("gradientMap", "clGradientMap", false) : undefined;
 
   if (alphaTestValue > 0) scalar("clAlphaTest", "alphaTest", alphaTestValue);
@@ -1014,6 +1027,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   if (envMapMode !== "reflection" && envMapMode !== "refraction") throw new RangeError(`${owner}: envMapMode must be reflection or refraction`);
   if (envMap) {
     scalar("clReflectivity", "reflectivity", finite(options.reflectivity, 1, 0, 1, owner, "reflectivity"));
+    scalar("clEnvRotation", "envMapRotation", finite(options.envMapRotation, 0, -1e6, 1e6, owner, "envMapRotation"));
     if (envMapMode === "refraction") scalar("clRefractionRatio", "refractionRatio", finite(options.refractionRatio, 0.98, 0, 1, owner, "refractionRatio"));
   }
   const emissive = lit && (options.emissive !== undefined || emissiveMap !== undefined);
@@ -1025,6 +1039,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     colour("clSpecular", "specular", options.specular ?? "#111111");
     scalar("clShininess", "shininess", finite(options.shininess, 30, 1, 2048, owner, "shininess"));
   }
+  if (options.gradientMapMode !== undefined && options.gradientMapMode !== "red" && options.gradientMapMode !== "rgb") throw new RangeError(`${owner}: gradientMapMode must be red or rgb`);
   const gradientFilter = options.gradientMapFilter ?? "nearest";
   if (gradientFilter !== "nearest" && gradientFilter !== "linear") throw new RangeError(`${owner}: gradientMapFilter must be nearest or linear`);
   const softThreshold = options.toonCurve === "softThreshold";
@@ -1052,8 +1067,9 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const fragmentSlots = [map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap];
   const allSlots = [...fragmentSlots, displacementMap];
   const plan: Plan = {
-    model, lit, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
+    model, lit, owner, cubeEnvironment, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
     softThreshold,
+    gradientSwizzle: options.gradientMapMode === "red" ? "rrr" : "rgb",
     gradientNearest: gradientFilter === "nearest",
     objectNormals: normalMapType === "object",
     combine,
@@ -1127,7 +1143,7 @@ export function phongMaterial(options: AuraPhongMaterialOptions = {}): AuraMater
  * do not switch forms on their own, so a scene written against the banded form draws exactly as before.
  */
 const CLASSIC_TOON_KEYS: readonly string[] = [
-  "toonCurve", "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
+  "toonCurve", "gradientMapMode", "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
   "emissiveMap", "normalMap", "bumpMap", "shader"
 ];
 

@@ -67,7 +67,7 @@ import {
   setMaterialWireframe
 } from "@aura3d/rendering";
 import type { BlendMode } from "@aura3d/rendering/contracts";
-import { shaderGraphGlslFieldNames } from "@aura3d/rendering/shader-graph";
+import { shaderGraphGlslFieldNames, portableLightVisibility } from "@aura3d/rendering/shader-graph";
 import { AuraRuntimeError } from "./errors.js";
 import { applyMaterialRenderOptions } from "./materialRenderState.js";
 import { assertCustomAttributeName } from "../RootGeometry.js";
@@ -98,7 +98,7 @@ import {
   DEPTH_REMAPPED_WGSL_VERTEX,
   DEPTH_REMAPPED_WORLD_WGSL_VERTEX
 } from "../materials/customSpec.js";
-export { certifyCompiledGraphMaterialSpec, assertAuraCustomMaterialSpec, normalizeCustomUniformValue, DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../materials/customSpec.js";
+export { isCertifiedGraphSpec, certifyCompiledGraphMaterialSpec, assertAuraCustomMaterialSpec, normalizeCustomUniformValue, DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../materials/customSpec.js";
 
 /* ------------------------------------------------------------------------- */
 /* Uniform lowering                                                           */
@@ -126,6 +126,7 @@ const LOWERED_TYPES: Record<SupportedCustomUniformType, { kind: MaterialUniformK
   mat4: { kind: "mat4", glsl: "mat4" },
   texture2d: { kind: "texture2d", glsl: "sampler2D" },
   "texture2d-array": { kind: "texture2d-array", glsl: "sampler2DArray" },
+  textureCube: { kind: "textureCube", glsl: "samplerCube" },
   texture3d: { kind: "texture3d", glsl: "sampler3D" },
   depth2d: { kind: "depth2d", glsl: depthBindings.depth2d.glsl },
   "depth2d-array": { kind: "depth2d-array", glsl: depthBindings["depth2d-array"].glsl },
@@ -173,7 +174,7 @@ function lowerUniforms(spec: AuraCustomMaterialSpec): readonly LoweredUniform[] 
     const value = isRecord(uniform) && uniform.value !== undefined
       ? normalizeCustomUniformValue(auraType, uniform.value, publicName)
       : isCustomTextureUniformType(auraType)
-        ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: isDepthBindingKind(auraType) ? depthBindings[auraType].dimension : auraType === "texture3d" ? "3d" : auraType === "texture2d-array" ? "2d-array" : "2d" })
+        ? new TextureBinding({ name: uniformName, texture: null, required: auraType !== "texture2d", expectedDimension: isDepthBindingKind(auraType) ? depthBindings[auraType].dimension : auraType === "textureCube" ? "cube" : auraType === "texture3d" ? "3d" : auraType === "texture2d-array" ? "2d-array" : "2d" })
         : DEFAULT_VALUES[auraType];
     out.push({
       name: uniformName,
@@ -374,7 +375,7 @@ function withShadowInclude(spec: AuraCustomMaterialSpec): string {
 }
 
 /** Splits `#version` off the authored stage so the prelude lands legally after it. */
-function injectPreamble(source: string, preamble: string, stage: "vertex" | "fragment"): string {
+function injectPreamble(source: string, preamble: string, stage: "vertex" | "fragment", precision: AuraCustomMaterialSpec["precision"] = "highp"): string {
   let head = "";
   let body = source;
   const version = body.match(/^\s*#version[^\n]*\n?/);
@@ -386,7 +387,7 @@ function injectPreamble(source: string, preamble: string, stage: "vertex" | "fra
   }
   // Always declared: the prelude below uses `float` before the author's code, so an author-written `precision` line alone
   // (placed after the prelude) left it without a default and the shader failed to compile. A later author declaration wins.
-  if (stage === "fragment") head += "precision highp float;\n";
+  if (stage === "fragment") head += `precision ${precision} float;\n`;
   head += "precision highp int;\n";
   return `${head}${preamble}\n${body}`;
 }
@@ -505,7 +506,10 @@ function customRenderState(spec: AuraCustomMaterialSpec): Partial<RenderState> {
   const blendMode: BlendMode = !transparent ? "opaque"
     : spec.blending === "additive" ? "additive"
       : spec.blending === "multiply" ? "multiply"
-        : "alpha"; // "normal"/"subtractive"→alpha (documented limit: no subtractive blend mode)
+        : spec.blending === "subtractive"
+          ? { kind: "custom", color: { equation: "add", src: "zero", dst: "one-minus-src-color" },
+              alpha: { equation: "add", src: "zero", dst: "one" } }
+          : "alpha";
   // r187 parity (s04): the shared render-state options (and a custom blend equation) ride on top.
   return applyMaterialRenderOptions({
     blend: transparent,
@@ -527,29 +531,25 @@ export function stableSpecStringify(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-const normalizeHashableValue = (value: unknown): unknown => {
-  if (isTextureBinding(value)) return { kind: "texture-binding", name: value.name };
-  if (isTextureRef(value)) return { kind: "texture-ref", id: value.id };
-  if (value instanceof Texture) return { kind: "texture", label: value.label };
-  if (isAssetTextureRef(value)) return { kind: "asset-texture-ref", id: value.id };
-  return numericArray(value) ?? value;
-};
-
 /** FNV-1a over the canonical spec — identical specs share one program cache entry. */
 export function customMaterialCacheKey(spec: AuraCustomMaterialSpec): string {
   const canonical = stableSpecStringify({
     ...(spec.rawAttributes ? { rawAttributes: spec.rawAttributes } : {}),
     glsl: spec.glsl,
     wgsl: spec.wgsl ?? null,
+    lightVisibility: spec.lightVisibility,
+    shadowDepth: spec.shadowDepth,
+    shadowDistance: spec.shadowDistance,
     graphDepth: graphDepthOf(spec) ?? null,
     graphSkinning: graphSkinningOf(spec) ?? null,
     graphStorageLayouts: graphStorageOf(spec) ? { forward: graphStorageOf(spec)!.forwardLayouts, depth: graphStorageOf(spec)!.depthLayouts } : null,
     defines: spec.defines ?? {},
+    precision: spec.precision ?? "highp",
     uniforms: Object.fromEntries(Object.entries(spec.uniforms ?? {}).map(([name, uniform]) => [
       name,
       typeof uniform !== "string" && uniform.type === "data"
-        ? { type: uniform.type, dataType: uniform.dataType, value: uniform.value }
-        : isRecord(uniform) ? { type: uniform.type, value: normalizeHashableValue(uniform.value) } : uniform
+        ? { type: uniform.type, dataType: uniform.dataType }
+        : typeof uniform === "string" ? uniform : uniform.type
     ])),
     patch: spec.patch ?? {},
     ...(spec.wgslPatch ? { wgslPatch: spec.wgslPatch } : {}),
@@ -773,6 +773,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
    * depth-only fragment). `DepthPass` draws shadow casters with it, so vertex displacement moves the shadow too.
    */
   readonly customDepthShaderKey: string | undefined;
+  readonly customDistanceShaderKey: string | undefined;
   override readonly graphSkinningShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   override readonly graphSkinningDepthShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   private readonly typedGraphSkinningKeys = new Map<string, string>();
@@ -803,12 +804,13 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       vertexPreamble(uniforms, vertexSource),
       "vertex"
     );
+    const visibility = spec.lightVisibility ? portableLightVisibility() : undefined;
     const fogged = raw ? { source: spec.glsl.fragment, applied: false } : withSceneFog(spec, withShadowInclude(spec), graphAttributes.length > 0);
     const fragmentSource = fogged.source;
     const glslFragment = raw ? fragmentSource : injectPreamble(
       adapterPreprocessor.preprocess(fragmentSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
-      fragmentPreamble(uniforms, fragmentSource),
-      "fragment"
+      fragmentPreamble(uniforms, fragmentSource) + (visibility ? "\n" + visibility.glsl : ""),
+      "fragment", spec.precision
     );
     const fullSources: PortableShaderSources = {
       glsl: { vertex: glslVertex, fragment: glslFragment },
@@ -816,13 +818,28 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
         ? {
           wgsl: raw ? { raw: true, vertex: spec.wgsl.vertex!, fragment: spec.wgsl.fragment! } : {
             vertex: wgslStage(spec.wgsl.vertex, DEFAULT_WGSL_VERTEX, spec.wgslPatch),
-            fragment: wgslStage(spec.wgsl.fragment, "", spec.wgslPatch),
+            fragment: (visibility ? visibility.wgsl + "\n" : "") + wgslStage(spec.wgsl.fragment, "", spec.wgslPatch),
             ...(graphStorage ? { storageBindings: graphStorage.forwardLayouts } : {})
           }
         }
         : {})
     };
-    const sources = graphAttributes.length ? graphEnvironmentSources(graphShadowSources(fullSources, 0), 0) : fullSources;
+    // Bake both pairs before super registers any shader. Deformation and
+    // author bindings are shared, including live texture and clock writes.
+    const casterPair = (pair: AuraCustomMaterialSpec["shadowDepth"], point = false): PortableShaderSources | undefined => {
+      if (!pair || !fullSources.wgsl) return undefined;
+      const preamble = fragmentPreamble(uniforms, pair.glsl);
+      const fragment = injectPreamble(adapterPreprocessor.preprocess(pair.glsl,
+        { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
+        point ? preamble + "\nuniform vec4 u_shadowPoint;" : preamble, "fragment", spec.precision);
+      return {
+        glsl: { vertex: glslVertex, fragment },
+        wgsl: { vertex: fullSources.wgsl.vertex, fragment: wgslStage(pair.wgsl, "", spec.wgslPatch) }
+      };
+    };
+    const customDepth = casterPair(spec.shadowDepth);
+    const customDistance = casterPair(spec.shadowDistance, true);
+    const sources = graphAttributes.length || visibility ? graphEnvironmentSources(graphShadowSources(fullSources, 0), 0) : fullSources;
     const shaderLibrary = adapterLibraryFor(name);
     super({
       name,
@@ -834,9 +851,9 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
       ...(graphAttributes.length && graphDepthOf(spec) ? { graphDisplaced: true } : {}),
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
-      ...(!raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
+      ...(visibility || !raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
     });
-    this.graphShadowTemplate = graphAttributes.length ? fullSources : undefined;
+    this.graphShadowTemplate = graphAttributes.length || visibility ? fullSources : undefined;
     this.fogUnapplied = spec.fog === true && !fogged.applied;
     const depth = graphDepthOf(spec);
     if (graphAttributes.length && spec.castShadow === true && !depth) invalidSpec("material.node", "displaced graph is missing its paired shadow stages");
@@ -845,9 +862,9 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     // textures as the forward fragment. Existing opaque depth fragments need
     // no added declarations, preserving their established reflection surface.
     const bakeDepthFragment = (source: string): string => source.includes("// @aura3d-graph-alpha-test")
-      ? injectPreamble(adapterPreprocessor.preprocess(source, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, fragmentPreamble(uniforms, source), "fragment")
+      ? injectPreamble(adapterPreprocessor.preprocess(source, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, fragmentPreamble(uniforms, source), "fragment", spec.precision)
       : source;
-    const graphDepthSources: PortableShaderSources | undefined = depth && depthVertexSource
+    const graphDepthSources: PortableShaderSources | undefined = customDepth ?? (depth && depthVertexSource
       ? {
         glsl: {
           vertex: injectPreamble(adapterPreprocessor.preprocess(depthVertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, vertexPreamble(uniforms, depthVertexSource), "vertex"),
@@ -855,7 +872,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
         },
         wgsl: { vertex: wgslStage(depth.wgsl.vertex, "", spec.wgslPatch), fragment: wgslStage(depth.wgsl.fragment, "", spec.wgslPatch), ...(graphStorage ? { storageBindings: graphStorage.depthLayouts } : {}) }
       }
-      : undefined;
+      : undefined);
     // A hand-written WGSL twin casts through its own vertex stage plus the native depth encoding (WebGPU only: the GLSL
     // depth program below is unchanged). Without it the WebGPU shadow pass has no program for the caster.
     const twinDepthSources: PortableShaderSources | undefined = spec.castShadow === true && !graphDepthSources && sources.wgsl
@@ -864,6 +881,9 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     this.customDepthShaderKey = spec.castShadow === true
       ? acquireCustomDepthSource(this.shaderKey, graphDepthSources?.glsl.vertex ?? glslVertex, graphDepthSources ? this.sourcePair(graphDepthSources, this.bindingsForSources(graphDepthSources)) : undefined,
         twinDepthSources ? this.sourcePair(twinDepthSources, this.bindingsForSources(twinDepthSources)) : undefined)
+      : undefined;
+    this.customDistanceShaderKey = customDistance
+      ? acquirePortableVariant(`${this.shaderKey}/distance`, customDistance, this.bindingsForSources(customDistance))
       : undefined;
     const graphSkinning = graphSkinningOf(spec);
     if (graphSkinning) {
@@ -943,6 +963,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     super.dispose();
     releaseGlobalSource(this.shaderKey);
     if (this.customDepthShaderKey) releaseGlobalSource(this.customDepthShaderKey);
+    if (this.customDistanceShaderKey) releaseGlobalSource(this.customDistanceShaderKey);
     if (this.graphSkinningShaderKeys) for (const key of Object.values(this.graphSkinningShaderKeys)) releaseGlobalSource(key);
     if (this.graphSkinningDepthShaderKeys) for (const key of Object.values(this.graphSkinningDepthShaderKeys)) releaseGlobalSource(key);
     for (const key of this.typedGraphSkinningKeys.values()) releaseGlobalSource(key);
@@ -1084,6 +1105,7 @@ function graphShadowSources(sources: PortableShaderSources, features: number): P
     if (cascadeCount > 0) {
       source = withSourceMarker(source, `@aura3d-graph-cascades:${cascadeCount}`);
       source = source.replace("uniform mat4 u_graphCascadeMatrices[4];", `uniform mat4 u_graphCascadeMatrices[${cascadeCount}];`)
+        .replace("uniform vec4 u_graphCascadePcss[4];", `uniform vec4 u_graphCascadePcss[${cascadeCount}];`)
         .replace("uniform vec4 u_graphCascadeParams[4];", `uniform vec4 u_graphCascadeParams[${cascadeCount}];`)
         .replace("uniform vec4 u_graphCascadeTexels[4];", `uniform vec4 u_graphCascadeTexels[${cascadeCount}];`)
         .replace("uniform vec4 u_graphCascadeSamples[128];", `uniform vec4 u_graphCascadeSamples[${cascadeCount * 32}];`);

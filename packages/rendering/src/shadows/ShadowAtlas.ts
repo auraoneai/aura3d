@@ -32,7 +32,7 @@ export interface PlannedShadowAtlas {
   readonly plan: ShadowAtlasPlan;
 }
 
-const POINT_FACES: readonly { readonly dir: readonly [number, number, number]; readonly up: readonly [number, number, number] }[] = [
+export const POINT_FACES: readonly { readonly dir: readonly [number, number, number]; readonly up: readonly [number, number, number] }[] = [
   { dir: [1, 0, 0], up: [0, -1, 0] },
   { dir: [-1, 0, 0], up: [0, -1, 0] },
   { dir: [0, 1, 0], up: [0, 0, 1] },

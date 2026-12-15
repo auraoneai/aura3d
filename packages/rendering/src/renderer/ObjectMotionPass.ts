@@ -19,6 +19,7 @@
  * ray (rotation and, for orthographic cameras, translation).
  */
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
+import { ALPHA_HASH_GLSL } from "../program/alphaHash";
 import { batchMembersFor } from "../batching/BatchMembers";
 import { ForwardPass, type RenderItem } from "../ForwardPass";
 import { Geometry } from "../Geometry";
@@ -44,6 +45,8 @@ const SHADER_NAME = "renderer-object-motion";
 const MARKER = "AURA_RENDERER_OBJECT_MOTION";
 
 const UNIFORMS = [
+  { name: "u_a3dMotionAlpha", kind: "float" },
+  { name: "u_a3dMotionModel", kind: "mat4" },
   { name: "u_a3dMotionPass", kind: "float" },
   { name: "u_a3dMotionDeformed", kind: "float" },
   { name: "u_a3dMotionReactive", kind: "float" },
@@ -85,11 +88,14 @@ uniform mat4 u_a3dMotionCurrent;
 uniform mat4 u_a3dMotionPrevious;
 uniform mat4 u_a3dMotionPreviousView;
 uniform mat4 u_a3dMotionGeometry;
+uniform mat4 u_a3dMotionModel;
+out vec3 v_motionWorld;
 out vec4 v_current;
 out vec4 v_previous;
 out vec4 v_previousView;
 void main() {
   if (u_a3dMotionPass > 1.5) {
+    v_motionWorld = vec3(0.0);
     v_current = vec4(0.0); v_previous = vec4(0.0); v_previousView = vec4(0.0);
     gl_Position = vec4(a_position.xy, 0.0, 1.0);
     return;
@@ -102,6 +108,7 @@ void main() {
   vec4 local = instance * (u_a3dMotionGeometry * vec4(a_position, 1.0));
   vec3 previousSource = u_a3dMotionDeformed > 0.5 ? a_previousPosition : a_position;
   vec4 previousLocal = previousInstance * (u_a3dMotionGeometry * vec4(previousSource, 1.0));
+  v_motionWorld = (u_a3dMotionModel * local).xyz;
   v_current = u_a3dMotionCurrent * local;
   v_previous = u_a3dMotionPrevious * previousLocal;
   v_previousView = u_a3dMotionPreviousView * previousLocal;
@@ -110,6 +117,9 @@ void main() {
   fragment: `#version 300 es
 // ${MARKER}
 precision highp float;
+${ALPHA_HASH_GLSL}
+in vec3 v_motionWorld;
+uniform float u_a3dMotionAlpha;
 in vec4 v_current;
 in vec4 v_previous;
 in vec4 v_previousView;
@@ -123,6 +133,7 @@ uniform vec2 u_a3dMotionJitter;
 out vec4 outColor;
 const float NO_PREVIOUS_DEPTH = 3.0e38;
 void main() {
+  if (u_a3dMotionAlpha >= 0.0 && u_a3dMotionAlpha <= a3dAlphaHash(v_motionWorld)) discard;
   if (u_a3dMotionPass > 0.5 && u_a3dMotionPass < 1.5) {
     outColor = vec4(clamp(u_a3dMotionReactive, 0.0, 1.0), 0.0, 0.0, 1.0);
     return;
@@ -317,6 +328,7 @@ function drawParameters(inputs: VelocityMotionInputs, frame: ObjectMotionFrame, 
   geometryMatrix: ArrayLike<number> | undefined, deformed: boolean, reactive: number): Record<string, Float32Array | number> {
   const model = mat(inputs.model), previousModel = mat(inputs.previousModel);
   return {
+    u_a3dMotionModel: f32(model),
     u_a3dMotionDeformed: deformed ? 1 : 0,
     u_a3dMotionReactive: reactive,
     u_a3dMotionExactDepth: previousView ? 1 : 0,
@@ -336,6 +348,7 @@ function motionMaterial(pass: number, parameters: Record<string, Float32Array | 
     requiredAttributes: ["a_position"],
     uniformSchema: UNIFORMS,
     parameters: {
+      u_a3dMotionAlpha: -1, u_a3dMotionModel: f32(IDENTITY),
       u_a3dMotionDeformed: 0, u_a3dMotionReactive: 0, u_a3dMotionExactDepth: 0,
       u_a3dMotionRaster: f32(IDENTITY), u_a3dMotionCurrent: f32(IDENTITY), u_a3dMotionPrevious: f32(IDENTITY),
       u_a3dMotionPreviousView: f32(IDENTITY), u_a3dMotionGeometry: f32(IDENTITY),
@@ -409,8 +422,16 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
         ...(instances ? { instanceTransforms: instances, instanceAttributes: instanceColumns(previousInstances!) } : {}),
         ...(item.instanceCount !== undefined ? { instanceCount: item.instanceCount } : {})
       };
-      draws.push({ item: motionItem, transparent, reactive: reactiveValue,
-        parameters: drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue) });
+      const parameters = drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue);
+      const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+      if (base?.renderState.alphaHash) {
+        const color = item.material?.getParameter("u_baseColor");
+        parameters.u_a3dMotionAlpha = Array.isArray(color) || color instanceof Float32Array ? color[3] ?? 1 : 1;
+        if (item.material?.getParameter("u_baseColorTexture") || item.material?.getParameter("u_alphaMapTexture") || item.instanceColors) {
+          unsupported.add("motion-alpha-modulation");
+        }
+      }
+      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters });
     }
     const execute = (items: readonly RenderItem[]): void => {
       if (items.length === 0) return;

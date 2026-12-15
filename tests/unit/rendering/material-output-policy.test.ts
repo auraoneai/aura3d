@@ -98,3 +98,21 @@ describe("material display and face policies", () => {
     }
   });
 });
+
+describe("world-space alpha coverage", () => {
+  it.each(["lit", "unlit"] as const)("emits one deterministic %s threshold in both shader languages", lighting => {
+    const generated = generateProgramImpl(normalizeProgramFeatures({ lighting, features: {
+      "a3d.alphaHash": true, "a3d.sourcePremultiplied": true,
+      ...(lighting === "unlit" ? { "a3d.nativePrimitive": "triangles" } : {})
+    } }));
+    const native = lighting === "unlit" ? createGeneratedUnlitProgram(generated.descriptor!) : createGeneratedPbrProgram(generated.descriptor!);
+    expect(generated.fragment).toContain("a3dAlpha <= a3dAlphaHash(v_worldPosition)");
+    expect(generated.fragment).toContain("a3dBaseColor.rgb / a3dBaseColor.a");
+    expect(native.fragment).toContain("base.a <= a3dAlphaHash(input.world");
+    expect(native.fragment).toContain("base.rgb / max(base.a, 1e-20)");
+    for (const source of [native.fragment, generated.fragment]) {
+      expect(source).toContain("floor(worldPosition * 256.0)");
+      expect(source).toContain("0.06711056, 0.00583715, 0.03452843");
+    }
+  });
+});

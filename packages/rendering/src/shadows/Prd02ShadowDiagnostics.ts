@@ -52,6 +52,8 @@ export interface Prd02ShadowDiagnostics {
     readonly blurSamples?: number;
     readonly casterVariants: readonly string[];
     readonly sampled: boolean;
+    /** Per-face submissions in +X, -X, +Y, -Y, +Z, -Z order, or one entry for a spot. */
+    readonly faceDrawCounts?: readonly number[];
     readonly receiver?: ReturnType<typeof localReceiver>;
     readonly camera?: { readonly near?: number; readonly far?: number; readonly fov?: number; readonly width: number; readonly height: number; readonly clamped?: boolean };
     /** Sun row only: cascades fitted this frame. */
@@ -112,11 +114,12 @@ export function prd02ShadowSystemDiagnostics(
         get cascadeFrame() { return snapshot ??= cascadeSnapshot(fits); },
         skippedCascades: [...diag.skippedCascades]
       },
-      ...Array.from({ length: diag.localLights }, (_, i) => {
-        const light = localLights.get(system)?.[diag.slots[i]?.lightIndex ?? i];
+      ...[...new Set(diag.tileDraws.map(tile => tile.lightIndex))].map((index, i) => {
+        const light = localLights.get(system)?.[index];
         const { code: _code, ...kernel } = localShadowFilter(light?.localShadow);
         return {
           light: `local-${i}`,
+          faceDrawCounts: diag.tileDraws.filter(tile => tile.lightIndex === index).map(tile => reused ? 0 : tile.draws),
           receiver: localReceiver(light),
           ...(diag.slots[i] ? { camera: localCamera(diag.slots[i]!) } : {}),
           filterVersion: "6.1" as const,

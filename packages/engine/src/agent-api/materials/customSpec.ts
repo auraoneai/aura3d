@@ -34,14 +34,14 @@ const RESERVED_UNIFORM_NAMES = new Set([
 ]);
 
 const CUSTOM_UNIFORM_TYPES = [
-  "f32", "i32", "u32", "bool", "vec2", "vec3", "vec4", "color3", "mat3", "mat4", "texture2d", "texture2d-array", "texture3d", ...Object.keys(depthBindings) as DepthBindingKind[]
+  "f32", "i32", "u32", "bool", "vec2", "vec3", "vec4", "color3", "mat3", "mat4", "texture2d", "texture2d-array", "texture3d", "textureCube", ...Object.keys(depthBindings) as DepthBindingKind[]
 ] as const satisfies readonly AuraCustomUniformType[];
 export type SupportedCustomUniformType = typeof CUSTOM_UNIFORM_TYPES[number];
-export type CustomTextureUniformType = "texture2d" | "texture2d-array" | "texture3d" | DepthBindingKind;
+export type CustomTextureUniformType = "texture2d" | "texture2d-array" | "texture3d" | "textureCube" | DepthBindingKind;
 export const isSupportedCustomUniformType = (type: string): type is SupportedCustomUniformType =>
   (CUSTOM_UNIFORM_TYPES as readonly string[]).includes(type);
 export const isCustomTextureUniformType = (type: string): type is CustomTextureUniformType =>
-  type === "texture2d" || type === "texture2d-array" || type === "texture3d" || isDepthBindingKind(type);
+  type === "texture2d" || type === "texture2d-array" || type === "texture3d" || type === "textureCube" || isDepthBindingKind(type);
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -72,7 +72,7 @@ function graphSpecFingerprint(spec: AuraCustomMaterialSpec): string {
       typeof uniform !== "string" && uniform.type === "data" ? uniform.dataType : undefined]);
   const storage = graphStorageOf(spec);
   return JSON.stringify({ glsl: spec.glsl, wgsl: spec.wgsl, depth: graphDepthOf(spec), skinning: graphSkinningOf(spec),
-    defines: spec.defines, patch: spec.patch, wgslPatch: spec.wgslPatch, uniforms, aliases: spec.uniformAliases,
+    defines: spec.defines, precision: spec.precision, patch: spec.patch, wgslPatch: spec.wgslPatch, uniforms, aliases: spec.uniformAliases,
     fog: spec.fog, receiveShadow: spec.receiveShadow, castShadow: spec.castShadow,
     storageLayouts: storage ? [storage.forwardLayouts, storage.depthLayouts] : undefined });
 }
@@ -130,6 +130,25 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
     if (wgsl.vertex !== undefined && typeof wgsl.vertex !== "string") invalidSpec(owner, "spec.wgsl.vertex must be a string");
     if (wgsl.fragment !== undefined && typeof wgsl.fragment !== "string") invalidSpec(owner, "spec.wgsl.fragment must be a string");
     if (wgsl.vertex === undefined && wgsl.fragment === undefined) invalidSpec(owner, "spec.wgsl must contain at least one stage");
+  }
+  if (spec.lightVisibility !== undefined && typeof spec.lightVisibility !== "boolean") invalidSpec(owner, "lightVisibility must be boolean");
+  if (spec.lightVisibility && (spec.rawAttributes || spec.receiveShadow || spec.fog || spec.graphDepth ||
+      !isRecord(wgsl) || typeof wgsl.fragment !== "string" ||
+      ![glsl.fragment, wgsl.fragment].every(stage => /\ba3dLightVisibility\s*\(/.test(stage)) ||
+      /#include\s*<a3d_(shadow|lights)>/.test(glsl.fragment))) {
+    invalidSpec(owner, "lightVisibility requires paired GLSL/WGSL calls to a3dLightVisibility without legacy shadow, fog or raw stages");
+  }
+  for (const name of ["shadowDepth", "shadowDistance"] as const) {
+    const pair = spec[name];
+    if (pair === undefined) continue;
+    if (spec.castShadow !== true || !isRecord(wgsl) || !wgsl.fragment || spec.rawAttributes || spec.graphDepth || spec.graphSkinning) {
+      invalidSpec(owner, `${name} requires castShadow, paired portable forward stages and shared vertex deformation`);
+    }
+    if (!isRecord(pair) || typeof pair.glsl !== "string" || typeof pair.wgsl !== "string" ||
+        !/\bvoid\s+main\s*\(/.test(pair.glsl) || !/@fragment\s+fn\s+fs_main\s*\(/.test(pair.wgsl) ||
+        pair.vertex !== undefined) {
+      invalidSpec(owner, `${name} requires paired GLSL main and WGSL fs_main fragments`);
+    }
   }
   const graphDepth = spec.graphDepth;
   if (graphDepth !== undefined && !isGraphStagePair(graphDepth)) {
@@ -199,6 +218,9 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
     if (!/^[A-Za-z_]\w*$/.test(name) || typeof target !== "string" || !Object.prototype.hasOwnProperty.call(uniforms, target)) {
       invalidSpec(owner, `uniform alias "${name}" must name a declared uniform`);
     }
+  }
+  if (spec.precision !== undefined && (spec.rawAttributes || typeof spec.precision !== "string" || !["highp", "mediump", "lowp"].includes(spec.precision))) {
+    invalidSpec(owner, "precision must be highp, mediump or lowp on a non-raw GLSL material");
   }
   const defines = spec.defines ?? {};
   if (!isRecord(defines)) invalidSpec(owner, "spec.defines must be a record");
@@ -319,6 +341,7 @@ export function normalizeCustomUniformValue(type: AuraCustomUniformType, value: 
     if (texture && (texture.disposed || !texture.usage.includes("sampled"))) invalidSpec("material.custom", `uniform "${name}" requires a live texture with sampled usage`);
     if (texture && type === "texture2d" && (texture.dimension !== "2d" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 2d color texture`);
     if (texture && type === "texture2d-array" && (texture.dimension !== "2d-array" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 2d-array texture`);
+    if (texture && type === "textureCube" && (texture.dimension !== "cube" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a color cube texture`);
     if (texture && type === "texture3d" && (texture.dimension !== "3d" || texture.format === "depth24")) invalidSpec("material.custom", `uniform "${name}" expects a 3d texture`);
     if (isDepthBindingKind(type)) {
       const error = depthBindingError(type, binding);

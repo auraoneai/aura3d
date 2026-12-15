@@ -26,7 +26,7 @@ function handleSignature(ref: AuraTextureRef): string {
 }
 
 function slotSignature(spec: SlotSpec): string {
-  let signature = "";
+  let signature = `${spec.envMap?.texture ? handleSignature(spec.envMap.texture) : "-"};${spec.envMapRotation ?? "-"};${spec.envMapIntensity ?? 1};`;
   for (const { option, defaultUvSet } of MAPS) {
     const ref = spec[option];
     signature += ref === undefined ? "-;" : `${handleSignature(ref)}@${spec.texCoords?.[option] ?? defaultUvSet};`;
@@ -52,10 +52,23 @@ export function applyMaterialStandardSlots(material: Material | undefined, spec:
   if (wanted) assertMaterialStandardSlots("material", spec);
   const signature = wanted ? slotSignature(spec) : "";
   if (previous === signature) return false;
+  const envRef = wanted ? spec.envMap?.texture : undefined;
+  if (envRef) {
+    const { texture, sampler } = resolveAuraTextureRef(envRef);
+    if (texture.dimension !== "cube" && texture.dimension !== "2d") throw new TypeError("envMap.texture requires a cube or equirectangular texture");
+    material.setParameter("u_surfaceEnvironment", new TextureBinding({ name: "u_surfaceEnvironment", texture, sampler }));
+    material.setParameter("u_materialEnvironmentIntensity", spec?.envMapIntensity ?? 1);
+  } else if (material.getParameter("u_surfaceEnvironment")) {
+    material.setParameter("u_surfaceEnvironment", new TextureBinding({ name: "u_surfaceEnvironment" }));
+  }
+  if (spec?.envMapRotation !== undefined || material.getParameter("u_surfaceYaw") !== undefined) {
+    material.setParameter("u_surfaceYaw", wanted ? spec.envMapRotation ?? 0 : 0);
+  }
   for (const { option, param, defaultUvSet } of MAPS) {
     const ref = wanted ? spec[option] : undefined;
     if (ref !== undefined) {
       const binding = resolveAuraTextureRef(ref);
+      if (binding.texture.colorSpace !== "linear") throw new TypeError(`${option} requires a linear texture`);
       material.setParameter(param, new TextureBinding({ name: param, texture: binding.texture, sampler: binding.sampler, transform: binding.transform }));
       material.setParameter(`${param}TexCoord`, spec!.texCoords?.[option] ?? ref.channel ?? defaultUvSet);
     } else if (previous !== undefined && previous !== "") {

@@ -230,7 +230,7 @@ export interface LegacyPhysicalMaterialOptions {
   readonly roughness?: number;
   readonly emissiveColor?: readonly [number, number, number];
   readonly emissiveStrength?: number;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
   readonly occlusionStrength?: number;
   readonly ior?: number;
   readonly specularFactor?: number;
@@ -544,7 +544,7 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
     roughnessFactor: options.roughness ?? 0.5,
     emissiveFactor: options.emissiveColor ?? [0, 0, 0],
     emissiveStrength: options.emissiveStrength ?? 1,
-    normalScale: options.normalScale ?? 1,
+    normalScale: typeof options.normalScale === "number" ? options.normalScale : options.normalScale?.[0] ?? 1,
     occlusionStrength: options.occlusionStrength ?? 1,
     ior: options.ior ?? 1.5,
     ...(options.specularFactor !== undefined || options.specularColorFactor !== undefined

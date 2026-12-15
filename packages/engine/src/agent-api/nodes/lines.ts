@@ -25,6 +25,12 @@ export interface AuraLineNodes {
   readonly widthNode?: TslNode;
   /** Linear RGB or RGBA multiplier for interpolated vertex and material color. */
   readonly fragmentNode?: TslNode;
+  /** RGB or RGBA tint, mutually exclusive with fragmentNode. */
+  readonly colorNode?: TslNode;
+  readonly dashSizeNode?: TslNode;
+  readonly gapSizeNode?: TslNode;
+  readonly dashScaleNode?: TslNode;
+  readonly dashOffsetNode?: TslNode;
   /** Float alpha multiplier. */
   readonly opacityNode?: TslNode;
   readonly alphaTest?: number;

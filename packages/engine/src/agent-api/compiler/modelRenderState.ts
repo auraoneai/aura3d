@@ -14,7 +14,7 @@ import type { AuraMaterialSpec } from "../nodes/types.js";
 import { lowerMaterialRenderOptions, materialCullMode, type MaterialRenderOptionSource } from "./materialRenderState.js";
 
 /** The override fields this module reads; `AuraModelMaterialOverride` and `AuraMaterialSpec` both carry them. */
-export const MODEL_RENDER_STATE_KEYS = ["forceSinglePass", "dithering", "toneMapped", "depthTest", "depthFunc", "depthWrite", "polygonOffset", "colorWrite", "stencil", "blendEquation", "side"] as const;
+export const MODEL_RENDER_STATE_KEYS = ["transparent", "doubleSided", "shadowSide", "alphaHash", "premultipliedAlpha", "forceSinglePass", "dithering", "toneMapped", "depthTest", "depthFunc", "depthWrite", "polygonOffset", "colorWrite", "stencil", "blendEquation", "side"] as const;
 
 /** A preset builder records the options it filled in itself here; only authored options reach an imported model. */
 const PRESET_DEFAULTS = Symbol.for("aura3d.presetDefaults");
@@ -24,7 +24,7 @@ const OPTION_REASON = "model material render-state option";
 const EVERY_MATERIAL = /^/;
 
 /** A source of render-state options: an entry of `materialOverrides`, or the model's own `material` spec. */
-type ModelRenderOptionSource = MaterialRenderOptionSource & Pick<AuraMaterialSpec, "opacity" | "alphaMap" | "unlit">;
+type ModelRenderOptionSource = MaterialRenderOptionSource & Pick<AuraMaterialSpec, "opacity" | "alphaMap" | "unlit" | "transparent" | "blend" | "alphaMode">;
 
 /**
  * Lower the explicitly authored state. Opacity remains separate until the
@@ -42,7 +42,12 @@ function modelRenderStateFor(
     : authored;
   const patch = lowerMaterialRenderOptions(source, owner, "triangles", true);
   const state: Record<string, unknown> = { ...patch };
-  if (patch.blendMode !== undefined || (source.alphaMap !== undefined && source.unlit !== true)) state.blend = true;
+  if (source.transparent !== undefined && typeof source.transparent !== "boolean") throw new RangeError(`${owner}: transparent must be a boolean`);
+  if (patch.blendMode !== undefined) state.blend = true;
+  else if (source.blend !== undefined || source.transparent !== undefined || source.alphaMode !== undefined) {
+    state.blend = source.blend !== undefined ? source.blend !== "opaque" : source.transparent ?? (source.alphaMode === "blend");
+    state.blendMode = source.blend ?? (state.blend ? "alpha" : "opaque");
+  } else if (source.alphaMap !== undefined && source.unlit !== true && !source.alphaHash) state.blend = true;
   if (source.depthWrite !== undefined) {
     if (typeof source.depthWrite !== "boolean") throw new RangeError(`${owner}: depthWrite must be a boolean`);
     state.depthWrite = source.depthWrite;
@@ -50,8 +55,9 @@ function modelRenderStateFor(
   if (source.side !== undefined && source.side !== "front" && source.side !== "back" && source.side !== "double") {
     throw new RangeError(`${owner}: side must be front, back, or double`);
   }
-  if (source.doubleSided === true || source.side === "double") state.cullMode = "none";
-  else if (source.side !== undefined) state.cullMode = materialCullMode(source, "back");
+  if (source.doubleSided !== undefined && typeof source.doubleSided !== "boolean") throw new RangeError(`${owner}: doubleSided must be a boolean`);
+  if (source.doubleSided === true || (source.doubleSided === undefined && source.side === "double")) state.cullMode = "none";
+  else if (source.side !== undefined || source.doubleSided === false) state.cullMode = materialCullMode(source, "back");
   return {
     renderState: state as Partial<RenderState>,
     ...(typeof source.opacity === "number" && Number.isFinite(source.opacity) ? { modelOpacity: source.opacity } : {})

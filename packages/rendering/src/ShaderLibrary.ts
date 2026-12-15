@@ -649,6 +649,8 @@ uniform float u_baseColorTextureEnabled;
 uniform sampler2D u_normalTexture;
 uniform float u_normalTextureEnabled;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform float u_wrinkleStrength;
 uniform sampler2D u_metallicRoughnessTexture;
 uniform float u_metallicRoughnessTextureEnabled;
@@ -825,7 +827,9 @@ vec3 a3dSkinnedPbrNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * u_normalScale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale;
+  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
@@ -1202,6 +1206,8 @@ uniform float u_baseColorTextureEnabled;
 uniform sampler2D u_normalTexture;
 uniform float u_normalTextureEnabled;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform float u_wrinkleStrength;
 uniform sampler2D u_metallicRoughnessTexture;
 uniform float u_metallicRoughnessTextureEnabled;
@@ -1378,7 +1384,9 @@ vec3 a3dSkinnedPbrNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * u_normalScale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale;
+  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
@@ -1827,6 +1835,8 @@ uniform sampler2D u_clusterLightData;
 uniform sampler2D u_clusterLightIndices;
 uniform sampler2D u_normalTexture;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform sampler2D u_shadowMapTexture;
 uniform float u_shadowMapEnabled;
 uniform mat4 u_shadowMapMatrix;
@@ -1888,7 +1898,9 @@ vec3 a3dNormalMappedNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * u_normalScale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale;
+  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
@@ -2511,6 +2523,8 @@ uniform float u_iridescenceThicknessTextureTexCoord;
 uniform vec2 u_iridescenceThicknessTextureWrap;
 #endif
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform float u_outputColorSpace;
 uniform vec3 u_cameraPosition;
 uniform float u_environmentFogEnabled;
@@ -2606,7 +2620,9 @@ vec3 a3dTexturedPbrApplyNormalSample(vec3 baseNormal, vec4 tangentFrame, vec3 sa
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * scale + bitangent * sampled.y * scale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : scale;
+  return normalize(tangent * sampled.x * scale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 vec3 a3dTexturedPbrNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 sampled = texture(u_normalTexture, uv).xyz * 2.0 - 1.0;

@@ -58,6 +58,7 @@ import { isStockPrd10WindDeform } from "../world/vegetation/shaders/wind.js";
 import { BRDF_CHUNK_GLSL } from "./chunks/brdf.glsl";
 import { NORMAL_CHUNK_GLSL } from "./chunks/normal.glsl";
 import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL, INSTANCING_VERTEX_BODY_GLSL } from "./chunks/instancing.glsl";
+import { ALPHA_HASH, ALPHA_HASH_GLSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./alphaHash";
 import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
@@ -523,6 +524,7 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
       ? declaration.replace("in vec4 a_a3dInstanceEmissive;", "layout(location = 14) in vec4 a_a3dInstanceEmissive;")
       : declaration),
     "out vec3 v_worldPosition;",
+    "#ifdef USE_NORMAL_MAP\nout mat3 v_objectNormalBasis;\n#endif",
     "#ifdef A3D_CLIPPING\nout vec3 v_a3dClipLocal;\nout vec3 v_a3dClipWorld;\n#endif",
     ...(graphFor(f)?.material?.varyings.includes("positionLocal") ? ["out vec3 v_a3dGraphLocalPosition;"] : []),
     ...(graphFor(f)?.material?.varyings.includes("normalLocal") ? ["out vec3 v_a3dGraphLocalNormal;"] : []),
@@ -549,6 +551,13 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     deformCall,
     "  transformed = a3dDeformPos.xyz;",
     INSTANCING_VERTEX_BODY_GLSL,
+    `#ifdef USE_NORMAL_MAP
+  mat3 normalLinear = mat3(instanceMatrix) * mat3(u_geometryMatrix);
+#ifdef A3D_SKINNING
+  normalLinear *= a3dMapSkin;
+#endif
+  v_objectNormalBasis = mat3(u_normalMatrix) * (abs(determinant(normalLinear)) > 1e-8 ? transpose(inverse(normalLinear)) : mat3(1.0));
+#endif`,
     "#ifdef A3D_INSTANCE_VOLUME_TRANSFORM\n  mat3 a3dVolumeLinear = mat3(u_modelMatrix * instanceMatrix * u_geometryMatrix);\n  v_a3dVolumeColumn0 = a3dVolumeLinear[0];\n  v_a3dVolumeColumn1 = a3dVolumeLinear[1];\n  v_a3dVolumeColumn2 = a3dVolumeLinear[2];\n#endif",
     ...graphVertexBody(f),
     ...worldHooks,
@@ -1101,9 +1110,14 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       // WP-04 authored-tangent identity: with a TANGENT attribute the map is
       // applied in the authored frame (materials/authoredTangent.ts); the
       // derivative frame above remains the fallback for untangented geometry.
-      body.push("#ifdef A3D_PRD04_TANGENT_FRAME");
       body.push(`  vec3 a3dNormalTexel = texture(u_normalMap, ${uvExpr(f, "normal")}).xyz * 2.0 - 1.0;`);
-      body.push("  if (dot(v_prd04Tangent.xyz, v_prd04Tangent.xyz) > 0.0) N = a3dAuthoredMapNormal(a3dAuthoredTangentFrame(geometryNormal, v_prd04Tangent, a3dPrd04FaceDirection()), a3dNormalTexel, u_normalScale);");
+      body.push(`  if (u_normalAxes.z > 0.5) {
+    vec3 objectMapped = v_objectNormalBasis * a3dNormalTexel;
+    if (dot(objectMapped, objectMapped) > 1e-12) N = normalize(objectMapped)${f.doubleSided ? " * (gl_FrontFacing ? 1.0 : -1.0)" : ""};
+  }
+#ifdef A3D_PRD04_TANGENT_FRAME
+  else`);
+      body.push("  if (dot(v_prd04Tangent.xyz, v_prd04Tangent.xyz) > 0.0) N = a3dAuthoredMapNormal(a3dAuthoredTangentFrame(geometryNormal, v_prd04Tangent, a3dPrd04FaceDirection()), vec3(a3dNormalTexel.xy * a3dNormalGains(), a3dNormalTexel.z), 1.0);");
       body.push("#endif");
     } else {
       body.push("  vec3 N = geometryNormal;");
@@ -1136,6 +1150,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   }
   a3dBaseColor *= texture(u_baseColorMap, irisUv);`);
   } else body.push(`#ifdef USE_BASE_COLOR_MAP\n  a3dBaseColor *= texture(u_baseColorMap, ${uvExpr(f, "baseColor")});\n#endif`);
+  if (f.features[SOURCE_PREMULTIPLIED]) body.push("  a3dBaseColor.rgb = a3dBaseColor.a > 0.0 ? a3dBaseColor.rgb / a3dBaseColor.a : vec3(0.0);");
   body.push("  float a3dMetallic = u_metallic;");
   body.push("  float a3dRoughness = u_roughness;");
   body.push(`#ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
@@ -1229,6 +1244,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   if (graph?.fragment.outputs.opacity) body.push(`  a3dAlpha *= ${graph.fragment.outputs.opacity};`);
   if (alphaHooks.length > 0) body.push(...alphaHooks.map((s) => indent(s)));
   body.push("  a3dAlpha = a3dApplyAlpha(a3dAlpha);");
+  if (f.features[ALPHA_HASH]) body.push("  if (a3dAlpha <= a3dAlphaHash(v_worldPosition)) discard;");
   // C-05 coverage: HDR alpha marks drawn pixels for OutputPass. Opaque and
   // (non-A2C) masked surfaces are fully covering; A2C needs the real alpha.
   if (f.alphaMode === "opaque") body.push("  a3dAlpha = 1.0;");
@@ -1262,6 +1278,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   // Derivative-based normal, bump and anisotropy shading must run before
   // divergent clipping discards so derivatives remain defined at cut edges.
   body.push("#ifdef A3D_CLIPPING\n  if (a3dClipped) discard;\n#endif");
+  if (f.features[OUTPUT_PREMULTIPLIED]) body.push("  a3dColor *= a3dAlpha;");
   if (weighted === "accumulation") body.push("  outColor = a3dWeightedAccumulation(a3dColor, a3dAlpha, a3dFragmentDepth);");
   else if (weighted === "revealage") body.push("  outColor = vec4(0.0, 0.0, 0.0, clamp(a3dAlpha, 0.0, 1.0));");
   else body.push("  outColor = vec4(a3dColor, a3dAlpha);");
@@ -1296,6 +1313,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(withBrdf ? [BRDF_CHUNK_GLSL] : []),
     ...(lit || f.maps.normal ? [NORMAL_CHUNK_GLSL] : []),
     ALPHA_CHUNK_GLSL,
+    ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),
     ...(lit && defines.A3D_PHOTOMETRIC_PROFILE ? [PHOTOMETRIC_PROFILE_GLSL] : []),
     ...(lit && defines.A3D_PROJECTED_SPOT ? [projectorDeclarationsGLSL(projectorSuffixes(f.features)), PROJECTED_SPOT_GLSL] : []),
     ...(lit ? [defines.LIGHTS_CLUSTERED && defines.A3D_PHOTOMETRIC_PROFILE
@@ -1351,9 +1369,10 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
 function depthFragmentSource(f: ProgramFeatures, defines: Record<string, string | number | true>, marker: string): string {
   const body: string[] = ["void main() {"];
   body.push(FRAGMENT_VISIBILITY_BODY_GLSL);
-  if (f.alphaMode === "mask") {
+  if (f.alphaMode === "mask" || f.features[ALPHA_HASH]) {
     body.push(`#ifdef USE_BASE_COLOR_MAP\n  float a3dAlpha = texture(u_baseColorMap, ${uvExpr(f, "baseColor")}).a * u_baseColor.a;\n#else\n  float a3dAlpha = u_baseColor.a;\n#endif`);
     body.push("  a3dApplyAlpha(a3dAlpha);");
+    if (f.features[ALPHA_HASH]) body.push("  if (a3dAlpha <= a3dAlphaHash(v_worldPosition)) discard;");
   }
   body.push("#ifdef A3D_CLIPPING\n  if (a3dClipped) discard;\n#endif");
   if (f.pass === "distance") {
@@ -1374,6 +1393,7 @@ function depthFragmentSource(f: ProgramFeatures, defines: Record<string, string 
     "uniform vec4 u_baseColor;",
     CORE_MAP_TRANSFORMS_GLSL,
     ALPHA_CHUNK_GLSL,
+    ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),
     DEPTH_CHUNK_GLSL,
     ...(f.pass === "distance" ? [DISTANCE_CHUNK_PARS_GLSL] : []),
     "layout(location = 0) out vec4 outColor;",

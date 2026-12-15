@@ -42,6 +42,8 @@ export function isTrustedTransmissionCapturePass(pass: RenderPass): boolean {
 export function itemReportsTransmissionLobe(item: RenderItem): boolean {
   const material = item.material;
   if (!material) return false;
+  const base = "baseMaterial" in material ? material.baseMaterial : material;
+  if ("graphTransmission" in base && base.graphTransmission === true) return true;
   // Diffuse transmission is a backlit diffuse lobe and volume thickness only
   // modifies an existing refractive path. Neither needs a backdrop by itself.
   const factor = material.getParameter("u_transmissionFactor");

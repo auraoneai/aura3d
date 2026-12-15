@@ -43,10 +43,10 @@ function customMaterialError(message: string): never {
   throw error;
 }
 
-// The imported-material bridge does not replace existing glTF texture slots.
+// Base colour and AO accept loaded texture handles.
 const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
-  "texture", "normal", "normalScale", "roughnessMap", "diffuseRoughnessMap", "bumpMap", "bumpFactor",
-  "metalnessMap", "occlusionMap", "occlusionStrength", "emissiveMap", "clearcoatMap",
+  "normal", "normalScale", "roughnessMap", "diffuseRoughnessMap", "bumpMap", "bumpFactor",
+  "metalnessMap", "emissiveMap", "clearcoatMap",
   "clearcoatRoughnessMap", "clearcoatNormalMap", "clearcoatNormalScale", "sheenColorMap",
   "sheenRoughnessMap", "iridescenceMap", "iridescenceThicknessMap", "anisotropyMap",
   "specularIntensityMap", "specularColorMap", "transmissionMap", "thicknessMap",
@@ -54,6 +54,7 @@ const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
 ];
 
 const MODEL_OVERRIDE_KEYS = new Set([
+  "texture", "occlusionMap", "occlusionStrength", "texCoords", "texTransforms",
   "target", "color", "colorMode", "replaceTextures", "roughness", "metallic", "emissive",
   "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMapIntensity", "opacity", "rim",
   "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness",
@@ -62,12 +63,12 @@ const MODEL_OVERRIDE_KEYS = new Set([
 ]);
 
 const CUSTOM_MODEL_SHADER_KEYS = new Set([
-  "glsl", "wgsl", "uniforms", "uniformAliases", "defines", "transparent", "depthWrite",
+  "glsl", "wgsl", "uniforms", "uniformAliases", "defines", "precision", "transparent", "depthWrite",
   "depthTest", "side", "blending", "fog", "patch", "receiveShadow", "castShadow",
   // The graph adapter supplies these paired programs internally.
   "graphDepth", "graphSkinning", "graphStorage",
   // r187 parity (s04): per-material render state.
-  "forceSinglePass", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
+  "forceSinglePass", "shadowSide", "dithering", "toneMapped", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
   // r187 parity (s04b): the wireframe flag, set on the material the actor creates.
   "wireframe"
 ]);
@@ -105,7 +106,10 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
   const material = node.material;
   for (const key of UNSUPPORTED_MODEL_TEXTURE_OPTIONS) {
     // r187 parity (s08): the UV sets of displacementMap, alphaMap and lightMap are applied to imported materials.
-    if (key === "texCoords" && material?.texCoords !== undefined && Object.keys(material.texCoords).every((slot) => slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap")) continue;
+    if (key === "envMap" && material?.envMap?.texture) continue;
+    if (key === "texCoords" && material?.texCoords !== undefined && Object.keys(material.texCoords).every((slot) => slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap" || (slot === "baseColor" && material.texture) || (slot === "occlusion" && material.occlusionMap))) continue;
+    if (key === "texTransforms" && material?.texTransforms && Object.keys(material.texTransforms).every(slot =>
+      (slot === "baseColor" && material.texture) || (slot === "occlusion" && material.occlusionMap))) continue;
     if (material?.[key] !== undefined) {
       modelOptionError(`model.material.${key} cannot replace or configure imported texture slots`);
     }
@@ -153,9 +157,6 @@ function customModelMaterialFactory(materialSpec: AuraMaterialSpec, name: string
     if (value !== undefined && !CUSTOM_MODEL_SHADER_KEYS.has(key)) {
       customMaterialError(`custom shader field '${key}' is not supported on imported models`);
     }
-  }
-  if (spec.blending === "subtractive") {
-    customMaterialError("subtractive custom blending is not supported; the portable shader currently falls back to alpha blending");
   }
   for (const [key, value] of Object.entries(materialSpec)) {
     // Whole-model clipping is attached to the render item separately; a slot
