@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PBRMaterial, TexturedPBRMaterial, TextureBinding, type Material, type RenderItem } from "../../../packages/rendering/src";
+import { Geometry, PBRMaterial, TexturedPBRMaterial, TextureBinding, type Material, type RenderItem } from "../../../packages/rendering/src";
 import { applyGeneratedEnvironmentMapUniforms, applyPrd02EnvironmentUniforms, prd02IblEnvironmentAvailable } from "../../../packages/rendering/src/ForwardPass";
 import type { RenderShaderProgram, UniformValue } from "../../../packages/rendering/src/RenderDevice";
 import { camera } from "../../../packages/engine/src/agent-api/nodes/camera";
@@ -252,7 +252,7 @@ describe("material environment packets", () => {
     const cube = texture.cube({ faces: Array.from({ length: 6 }, () => new Uint8Array([128, 0, 0, 255])), colorSpace: "linear" });
     const hdr = texture.data({ width: 2, height: 1, data: new Float32Array([2, 0, 0, 1, 0, 5, 0, 1]), format: "rgba32f", colorSpace: "linear" });
     const target = new PBRMaterial();
-    const item = { material: target } as RenderItem;
+    const item: RenderItem = { geometry: Geometry.box(), material: target };
     const packet = new Map<string, UniformValue>();
     const probe = { kind: "environment-probe", specularCube: cube.texture!, mipCount: 1, faceSize: 64,
       sh9: new Float32Array(27).fill(0.1), shTexture: null, background: null, source: "hdri", dispose() {} } as const;
@@ -285,7 +285,7 @@ describe("material environment packets", () => {
       applyMaterialStandardSlots(target, undefined);
       expect(target.getParameter("u_materialEnvironmentIntensity")).toBe(1);
       expect(target.getParameter("u_surfaceYawEnabled")).toBe(0);
-    } finally { target.dispose(); cube.dispose(); hdr.dispose(); }
+    } finally { item.geometry.dispose(); target.dispose(); cube.dispose(); hdr.dispose(); }
   });
 });
 

@@ -16,7 +16,9 @@ function scene(): NativeDrawingScene {
     materials: [{ baseColor: [1, 0, 0, 1], shading: "unlit" }, { baseColor: [0, 1, 0, 1], emissive: [.1, 0, 0], shading: "lambert" }]
   };
 }
-function frame(): NativeDrawingFrame { return { scene: scene(), surface: { view: {}, width: 8, height: 8 }, viewProjection: identity }; }
+function frame() {
+  return { scene: scene(), surface: { view: {}, width: 8, height: 8 }, viewProjection: identity } satisfies NativeDrawingFrame;
+}
 function device(limits: Record<string, number> = {}) {
   const resources: { descriptor: Record<string, unknown>; destroy: ReturnType<typeof vi.fn> }[] = [];
   const pipelines: Record<string, unknown>[] = [];

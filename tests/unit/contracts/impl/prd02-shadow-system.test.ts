@@ -192,7 +192,7 @@ describe("Prd02ShadowSystem", () => {
       };
       const axes = [[4,0,0], [-4,0,0], [0,4,0], [0,-4,0], [0,0,4], [0,0,-4]] as const;
       for (const [i, axis] of axes.entries()) {
-        expect(draw(...axis)).toEqual(axes.map((_, j) => Number(j === i)));
+        expect(draw(axis[0], axis[1], axis[2])).toEqual(axes.map((_, j) => Number(j === i)));
         for (const [j, other] of axes.entries()) {
           if (Math.floor(i / 2) === Math.floor(j / 2)) continue;
           expect(draw(axis[0]+other[0], axis[1]+other[1], axis[2]+other[2])).toEqual(axes.map((_, k) => Number(i === k || j === k)));

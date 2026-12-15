@@ -154,7 +154,7 @@ describe("graph lighting and draw properties", () => {
       dashScaleNode: tsl.float(2), dashOffsetNode: tsl.time, colorNode: tsl.vec3(tsl.time.sin(), 0, 1) };
     const line = lines.fat({ points: [[0, 0, 0], [1, 0, 0]], width: 8, nodes });
     const program = compileLineNodes(JSON.parse(JSON.stringify(line.toJSON())).nodes);
-    const source = applyLineNodes(createDefaultShaderLibrary().get(DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME)!, program);
+    const source = applyLineNodes(createDefaultShaderLibrary().compileSource(DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME), program);
     for (const shader of [source, source.webgpu!]) {
       expect(shader.vertex).toContain("nodeWidth = mix(lineWidth(");
       expect(shader.fragment).toContain("nodeDashScale + nodeDashOffset");
