@@ -235,12 +235,16 @@ describe("T0-05 review fixes (#877)", () => {
     bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, CORE_MATERIALS, item, (k, v) => uniforms.set(k, v), frame);
     expect((uniforms.get("a3d_prd04_transmissionSampler") as { texture?: unknown } | undefined)?.texture).toBe(texture);
     expect(Array.from(uniforms.get("a3d_prd04_transmissionSamplerSize") as Float32Array)).toEqual([640, 360]);
-    // No frame, or a released frame, never falls back to a stale capture.
-    expect(() => bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, CORE_MATERIALS, item, () => {}))
-      .toThrow(/transmission capture is unavailable/);
+    // No frame, or a released frame, never falls back to a stale capture. 6.0: it binds the 1x1 neutral backdrop
+    // instead of throwing (a throw failed the whole frame: probe faces in scenes with glass drew black).
+    const fallback = new Map<string, unknown>();
+    bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, CORE_MATERIALS, item, (k, v) => fallback.set(k, v));
+    expect((fallback.get("a3d_prd04_transmissionSampler") as { texture?: { label?: string } }).texture?.label).toBe("prd04-transmission-fallback");
     releaseTransmissionFrame(frame);
-    expect(() => bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, CORE_MATERIALS, item, () => {}, frame))
-      .toThrow(/transmission capture is unavailable/);
+    const released = new Map<string, unknown>();
+    bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, CORE_MATERIALS, item, (k, v) => released.set(k, v), frame);
+    expect((released.get("a3d_prd04_transmissionSampler") as { texture?: unknown }).texture).not.toBe(texture);
+    expect(Array.from(released.get("a3d_prd04_transmissionSamplerSize") as Float32Array)).toEqual([1, 1]);
   });
 
   it("features whose body-hook chunks are not call chunks are not selected on the generated path", async () => {
