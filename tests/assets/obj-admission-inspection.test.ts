@@ -16,9 +16,9 @@ describe("bounded OBJ admission inspection", () => {
   it("uses the runtime MTL parser and resolves maps relative to the material library", () => {
     const materials = new OBJLoader().inspectMaterialLibrary("newmtl painted\nKd 1 0 0\nmap_Kd textures/red.png\nmap_d alpha.png\n", "https://example.test/models/materials/test.mtl");
     expect(materials).toEqual([{
-      name: "painted", textures: ["https://example.test/models/materials/textures/red.png"],
-      textureReferences: ["textures/red.png"],
-      diagnostics: [expect.stringContaining("map_d")]
+      name: "painted", textures: ["https://example.test/models/materials/textures/red.png", "https://example.test/models/materials/alpha.png"],
+      textureReferences: ["textures/red.png", "alpha.png"],
+      diagnostics: []
     }]);
     expect(() => new OBJLoader().inspectMaterialLibrary("newmtl painted\nmap_Kd -unknown red.png\n", "https://example.test/test.mtl")).toThrow(/unsupported texture option/);
   });

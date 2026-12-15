@@ -1,7 +1,9 @@
 import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } from "../AssetLoader.js";
-import type { LoadContext } from "../LoadContext.js";
+import { LoadContext } from "../LoadContext.js";
 import { fetchBytes } from "../LoaderFetch.js";
-import { parseMTL as parseMTLDefinitions } from "../OBJLoader.js";
+import { GLTFLoader } from "../GLTFLoader.js";
+import type { GLTFRenderResourceOptions, GLTFRenderResources } from "../GLTFRenderResources.js";
+import { bindOpacityMaps, buildMTLMaterials, embedOBJTextures, parseMTL as parseMTLDefinitions } from "../OBJLoader.js";
 
 /** A texture statement of an MTL material (`map_Kd`, `map_Ke` or `norm`). */
 export interface MTLTexture {
@@ -15,6 +17,7 @@ export interface MTLTexture {
   readonly scale: readonly [number, number];
   /** `-clamp on` */
   readonly clamp: boolean;
+  readonly bumpScale?: number;
 }
 
 /** One `newmtl` block, mapped onto the core PBR factors Aura3D renders. */
@@ -26,7 +29,7 @@ export interface MTLMaterial {
   readonly metallic: number;
   /** Derived from the `Ns` specular exponent: `sqrt(2 / (Ns + 2))`, clamped to [0, 1]. */
   readonly roughness: number;
-  /** `BLEND` when alpha is below 1. */
+  /** `BLEND` when alpha is below 1 or map_d is present. */
   readonly alphaMode: "OPAQUE" | "BLEND";
   /** `Ke` emissive colour. */
   readonly emissive?: readonly [number, number, number];
@@ -36,7 +39,9 @@ export interface MTLMaterial {
   readonly emissiveTexture?: MTLTexture;
   /** `norm` */
   readonly normalTexture?: MTLTexture;
-  /** Statements that were read but have no faithful mapping (for example `map_Bump`, `Ks`, `illum`). */
+  readonly bumpTexture?: MTLTexture;
+  readonly alphaTexture?: MTLTexture;
+  /** Statements that were read but have no faithful mapping (for example `Ks`, `illum`). */
   readonly unsupported: readonly string[];
 }
 
@@ -48,12 +53,14 @@ export interface MTLLibrary {
   readonly textures: readonly string[];
   /** Look a material up by its `newmtl` name. */
   get(name: string): MTLMaterial | undefined;
+  /** Acquire the materialLibrary and its texture leases. Dispose the returned resources when finished. */
+  acquire(options?: GLTFRenderResourceOptions, context?: LoadContext): Promise<GLTFRenderResources>;
 }
 
 /**
  * Parse a Wavefront MTL material library from text. It runs in the browser and
  * in Node and performs no I/O. Supported statements: `newmtl`, `Kd`, `d`, `Tr`,
- * `Ns`, `Ke`, `map_Kd`, `map_Ke` and `norm`, with the `-o`, `-s` and `-clamp`
+ * `Ns`, `Ke`, `map_Kd`, `map_Ke`, `map_d`, `bump`, `map_Bump` and `norm`, with the `-o`, `-s` and `-clamp`
  * texture options. Other statements are listed in each material's `unsupported`.
  *
  * `baseUrl` is the library's own URL; relative texture paths resolve against
@@ -69,6 +76,10 @@ export interface MTLLibrary {
  * ```
  */
 export function parseMTL(source: string, baseUrl = "data:text/plain,"): MTLLibrary {
+  return createLibrary(source, baseUrl, new LoadContext().child(baseUrl));
+}
+
+function createLibrary(source: string, baseUrl: string, dependencies: LoadContext): MTLLibrary {
   const definitions = parseMTLDefinitions(source, baseUrl);
   const materials: MTLMaterial[] = [...definitions.values()].map((definition) => Object.freeze({
     name: definition.name,
@@ -79,13 +90,32 @@ export function parseMTL(source: string, baseUrl = "data:text/plain,"): MTLLibra
     ...(definition.emissiveFactor ? { emissive: definition.emissiveFactor } : {}),
     ...(definition.diffuseTexture ? { baseColorTexture: definition.diffuseTexture } : {}),
     ...(definition.emissiveTexture ? { emissiveTexture: definition.emissiveTexture } : {}),
+    ...(definition.alphaTexture ? { alphaTexture: definition.alphaTexture } : {}),
+    ...(definition.bumpTexture ? { bumpTexture: definition.bumpTexture } : {}),
     ...(definition.normalTexture ? { normalTexture: definition.normalTexture } : {}),
     unsupported: Object.freeze([...(definition.unsupportedFeatures ?? [])])
   }));
   const byName = new Map(materials.map((material) => [material.name, material]));
-  const textures = [...new Set(materials.flatMap((material) => [material.baseColorTexture, material.emissiveTexture, material.normalTexture])
+  const textures = [...new Set(materials.flatMap((material) => [material.baseColorTexture, material.emissiveTexture, material.normalTexture, material.alphaTexture, material.bumpTexture])
     .filter((texture): texture is MTLTexture => texture !== undefined).map((texture) => texture.uri))];
-  return Object.freeze({ materials: Object.freeze(materials), textures: Object.freeze(textures), get: (name: string) => byName.get(name) });
+  const acquire = async (options: GLTFRenderResourceOptions = {}, context = dependencies): Promise<GLTFRenderResources> => {
+    const signal = context.signalFor(options.signal);
+    signal?.throwIfAborted();
+    const embedded = await embedOBJTextures(definitions, undefined, { url: baseUrl, signal }, context);
+    const maps = buildMTLMaterials([...embedded.keys()], embedded);
+    const document = { asset: { version: "2.0" }, ...maps.document, scenes: [{ nodes: [] }], scene: 0 };
+    const loader = new GLTFLoader();
+    const url = `data:model/gltf+json,${encodeURIComponent(JSON.stringify(document))}`;
+    const inner = await loader.load({ url, signal }, new LoadContext({ signal }));
+    try {
+      const { createGLTFRenderResources } = await import("../GLTFRenderResources.js");
+      return await createGLTFRenderResources({ ...inner, materials: bindOpacityMaps(inner, maps.alpha) },
+        { failOnMissingTexture: true, ...options, signal });
+    } finally {
+      loader.dispose(inner);
+    }
+  };
+  return Object.freeze({ acquire, materials: Object.freeze(materials), textures: Object.freeze(textures), get: (name: string) => byName.get(name) });
 }
 
 /** The size limit of an MTL library, in bytes. */
@@ -129,7 +159,7 @@ export class MTLLoader implements AssetLoader<MTLLibrary> {
       request.onProgress?.({ url: request.url, phase: "document", loadedBytes: loaded, ...(total === undefined ? {} : { totalBytes: total }) });
     }, { ...policy, maxBytes: Math.min(MTL_MAX_BYTES, policy.maxBytes ?? MTL_MAX_BYTES) });
     context.throwIfAborted(request.url);
-    const library = parseMTL(new TextDecoder("utf-8", { fatal: true }).decode(bytes), url);
+    const library = createLibrary(new TextDecoder("utf-8", { fatal: true }).decode(bytes), url, context.child(request.url, undefined, policy));
     request.onProgress?.({ url: request.url, phase: "complete", loadedBytes: bytes.byteLength, totalBytes: bytes.byteLength });
     return library;
   }

@@ -1,5 +1,5 @@
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";
-import { GLTFLoader, type GLTFAsset } from "../GLTFLoader";
+import { GLTFLoader, type GLTFAsset, type GLTFMeshAsset } from "../GLTFLoader";
 import { LoadContext } from "../LoadContext";
 import { fetchBytes } from "../LoaderFetch";
 
@@ -9,6 +9,13 @@ export interface MeshImportLimits {
   readonly maxElements?: number;
   readonly maxListItems?: number;
   readonly maxOutputBytes?: number;
+}
+
+export interface PlyImportOptions extends MeshImportLimits {
+  /** Source vertex property name to canonical name, e.g. { px: "x", r: "red" }. */
+  readonly propertyNameMapping?: Readonly<Record<string, string>>;
+  /** Shader name to one to four scalar properties in component order. */
+  readonly customPropertyMapping?: Readonly<Record<string, readonly string[]>>;
 }
 
 export type MeshNumericArray = Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array;
@@ -32,6 +39,7 @@ export interface PlyElementData {
 
 /** Native, indexed triangles or points. Coordinates and units are retained from the file. */
 export interface NativeMeshData {
+  readonly customAttributes?: GLTFMeshAsset["customAttributes"];
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
   readonly texcoords?: Float32Array;
@@ -48,6 +56,7 @@ export interface NativeMeshData {
  * `elements` keeps every declared property of every element, including ones the render arrays do not use.
  */
 export interface PlyMeshData extends NativeMeshData {
+  readonly customAttributes: NonNullable<GLTFMeshAsset["customAttributes"]>;
   readonly format: "ascii" | "binary_little_endian" | "binary_big_endian";
   readonly version: "1.0";
   /** All declared scalar and list properties, including unknown elements. */
@@ -194,7 +203,7 @@ function readBinary(view: DataView, offset: number, type: ScalarType, little: bo
  * if (mesh.colors) console.log("first vertex colour", mesh.colors.subarray(0, 4));
  * for (const note of mesh.diagnostics) console.warn(note);
  */
-export function parsePLY(input: ArrayBuffer | Uint8Array | string, options: MeshImportLimits = {}): PlyMeshData {
+export function parsePLY(input: ArrayBuffer | Uint8Array | string, options: PlyImportOptions = {}): PlyMeshData {
   const limits = limitsWithDefaults(options);
   const bytes = bytesOf(input, limits.maxFileBytes);
   const header = headerLines(bytes);
@@ -265,8 +274,14 @@ export function parsePLY(input: ArrayBuffer | Uint8Array | string, options: Mesh
   if (format === "ascii" ? asciiToken() !== undefined : byteOffset !== body.byteLength) throw new Error("PLY_TRAILING_DATA: unexpected body data");
   const vertex = elements.vertex;
   if (!vertex || vertex.count === 0) throw new Error("PLY_GEOMETRY: vertices are required");
+  const sourceNames = new Map<string, string>();
+  for (const source of Object.keys(vertex.properties)) {
+    const name = Object.hasOwn(options.propertyNameMapping ?? {}, source) ? options.propertyNameMapping![source]! : source;
+    if (!name || sourceNames.has(name)) throw new Error(`PLY_MAPPING: duplicate or empty property ${name}`);
+    sourceNames.set(name, source);
+  }
   const scalar = (name: string): PlyScalarProperty | undefined => {
-    const prop = vertex.properties[name];
+    const prop = vertex.properties[sourceNames.get(name) ?? ""];
     if (prop && prop.kind !== "scalar" && ["x", "y", "z", "nx", "ny", "nz", "u", "v", "s", "t", "texture_u", "texture_v", "red", "green", "blue", "alpha"].includes(name)) throw new Error(`PLY_GEOMETRY: ${name} must be scalar`);
     return prop?.kind === "scalar" ? prop : undefined;
   };
@@ -348,14 +363,27 @@ export function parsePLY(input: ArrayBuffer | Uint8Array | string, options: Mesh
     indices = Uint32Array.from({ length: vertex.count }, (_, i) => i);
   }
   const mapped = new Set(["x", "y", "z", "nx", "ny", "nz", ...uvNames, "red", "green", "blue", "alpha"]);
-  const diagnostics = Object.keys(vertex.properties).filter((name) => !mapped.has(name)).map((name) => `PLY attribute ${name} is available in parsePLY elements but not mapped to the render asset`);
+  const customAttributes: Record<string, { components: 1 | 2 | 3 | 4; values: Float32Array }> = Object.create(null);
+  const mappings = Object.entries(options.customPropertyMapping ?? {});
+  if (mappings.length > 11) throw new Error("PLY_MAPPING: too many custom attributes");
+  for (const [name, properties] of mappings) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || /^(?:gl_|a_(?:position|normal|uv|color)$)/.test(name) ||
+        !Array.isArray(properties) || properties.length < 1 || properties.length > 4 ||
+        properties.some((property) => typeof property !== "string" || !scalar(property))) {
+      throw new Error(`PLY_MAPPING: invalid shader name or scalar components for ${name}`);
+    }
+    const components = properties.length as 1 | 2 | 3 | 4;
+    customAttributes[name] = { components, values: componentArray(properties, components)! };
+    for (const property of properties) mapped.add(property);
+  }
+  const diagnostics = [...sourceNames].filter(([name]) => !mapped.has(name)).map(([, name]) => `PLY attribute ${name} is available in parsePLY elements but not mapped to the render asset`);
   if (face && Object.keys(face.properties).some((name) => name !== "vertex_indices" && name !== "vertex_index")) diagnostics.push("PLY face properties are available in parsePLY elements but not mapped to the render asset");
   for (const [name, element] of Object.entries(elements)) {
     if (name !== "vertex" && name !== "face" && element.count > 0) diagnostics.push(`PLY element ${name} is available in parsePLY elements but not mapped to the render asset`);
   }
   if (header.lines.some((line) => /^(?:comment|obj_info)(?:\s|$)/.test(line.trim()))) diagnostics.push("PLY header comments and obj_info are not retained");
   if (alternateTriangulation) diagnostics.push("PLY polygon used non-fan triangulation; indexed attribute interpolation can differ from a triangle fan");
-  return { format, version: "1.0", elements, positions, normals, texcoords, colors, indices, topology: face && face.count > 0 ? "triangles" : "points", diagnostics };
+  return { format, version: "1.0", elements, customAttributes, positions, normals, texcoords, colors, indices, topology: face && face.count > 0 ? "triangles" : "points", diagnostics };
 }
 
 /** Prefer the PLY triangle fan; use diagnosed ear clipping for other simple polygons. */
@@ -436,7 +464,7 @@ function normalizeNormal(normal: readonly number[], vertices: readonly (readonly
 /**
  * Parses binary STL, recognised when the file is exactly 84 bytes plus 50 per declared facet, and otherwise
  * ASCII STL with one or more `solid` blocks. A zero facet normal is recomputed from the vertices and noted in
- * `diagnostics`. Binary attribute words are returned but not interpreted as colour. Bad syntax, a non-finite
+ * `diagnostics`. Magics COLOR= headers enable linear RGBA facet colours. Bad syntax, a non-finite
  * number, a file with no facets or a breached limit throws an `Error` whose message starts with an `STL_` or
  * `MESH_` code. Synchronous. Coordinates keep the file's units.
  *
@@ -454,6 +482,11 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
   const binaryCount = bytes.length >= 84 ? view.getUint32(80, true) : -1;
   const isBinary = binaryCount >= 0 && 84 + binaryCount * 50 === bytes.length;
   const positions: number[] = [], normals: number[] = [], attributes: number[] = [];
+  // Magics stores raw RGBA bytes immediately after the ASCII marker.
+  const marker = isBinary ? String.fromCharCode(...bytes.subarray(0, 80)).indexOf("COLOR=") : -1;
+  const hasColor = marker >= 0 && marker + 10 <= 80;
+  const facetBytes = STL_FACET_ACCOUNTED_BYTES + (hasColor ? 3 * 4 * 4 : 0);
+  let colors: Float32Array | undefined;
   const groups: Array<{ name: string; start: number; count: number }> = [];
   const diagnostics: string[] = [];
   let repairedNormals = false;
@@ -462,11 +495,11 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
   const group = (name: string, start: number, count: number): void => {
     if (name.length > MAX_GROUP_NAME_LENGTH || groups.length >= limits.maxElements) throw new Error("STL_GROUP_LIMIT: too many solids or solid name exceeds 1024 characters");
     groupBytes += 64 + name.length * 2;
-    if (groupBytes + attributes.length * STL_FACET_ACCOUNTED_BYTES > limits.maxOutputBytes) throw new Error("STL_ALLOCATION_LIMIT: solids exceed maxOutputBytes");
+    if (groupBytes + attributes.length * facetBytes > limits.maxOutputBytes) throw new Error("STL_ALLOCATION_LIMIT: solids exceed maxOutputBytes");
     groups.push({ name, start, count });
   };
   const add = (normal: readonly number[], vertices: readonly (readonly number[])[], attr: number): void => {
-    if ((attributes.length + 1) * 3 > limits.maxElements || (attributes.length + 1) * 3 > limits.maxListItems || groupBytes + (attributes.length + 1) * STL_FACET_ACCOUNTED_BYTES > limits.maxOutputBytes) {
+    if ((attributes.length + 1) * 3 > limits.maxElements || (attributes.length + 1) * 3 > limits.maxListItems || groupBytes + (attributes.length + 1) * facetBytes > limits.maxOutputBytes) {
       throw new Error("STL_ALLOCATION_LIMIT: facets exceed import limits");
     }
     const n = normalizeNormal(normal, vertices);
@@ -489,8 +522,20 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
       if (normal.some((value) => !Number.isFinite(value))) throw new Error("STL_VALUE: non-finite normal");
       add(normal, [vector(offset + 12), vector(offset + 24), vector(offset + 36)], view.getUint16(offset + 48, true));
     }
-    const header = new TextDecoder().decode(bytes.subarray(0, 80));
-    if (attributes.some((attribute) => attribute !== 0) || header.includes("COLOR=")) diagnostics.push("STL binary attribute words are available in parseSTL but not mapped to the render asset; nonstandard color encodings are not interpreted");
+    if (hasColor) {
+      const linear = (v: number): number => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      const rgba = bytes.subarray(marker + 6, marker + 10);
+      const inherited = [linear(rgba[0]! / 255), linear(rgba[1]! / 255), linear(rgba[2]! / 255), rgba[3]! / 255];
+      const channel = Array.from({ length: 32 }, (_, i) => linear(i / 31));
+      colors = new Float32Array(binaryCount * 12);
+      for (let i = 0; i < binaryCount; i++) {
+        const word = attributes[i]!;
+        const color = word & 0x8000 ? inherited : [channel[word & 31]!, channel[(word >> 5) & 31]!, channel[(word >> 10) & 31]!, inherited[3]!];
+        for (let j = 0; j < 3; j++) colors.set(color, i * 12 + j * 4);
+      }
+    } else if (attributes.some((attribute) => attribute !== 0) || marker >= 0) {
+      diagnostics.push("STL binary attribute words without a complete Magics COLOR= header are not interpreted");
+    }
     group("binary", 0, positions.length / 3);
   } else {
     const text = new TextDecoder().decode(bytes);
@@ -522,7 +567,7 @@ export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: Mesh
   return {
     format: isBinary ? "binary" : "ascii", positions: Float32Array.from(positions), normals: Float32Array.from(normals),
     indices: Uint32Array.from({ length: positions.length / 3 }, (_, index) => index),
-    topology: "triangles", groups, attributes: Uint16Array.from(attributes), diagnostics
+    topology: "triangles", groups, colors, attributes: Uint16Array.from(attributes), diagnostics
   };
 }
 
@@ -548,11 +593,20 @@ export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, ur
   const chunks: Uint8Array[] = [];
   const views: Array<{ buffer: number; byteOffset: number; byteLength: number }> = [];
   const accessors: Array<Record<string, unknown>> = [];
+  const custom = Object.entries(mesh.customAttributes ?? {});
+  let customBytes = 0;
+  const customByMesh: GLTFMeshAsset["customAttributes"][] = [];
+  for (const [, { components, values }] of custom) {
+    if (![1, 2, 3, 4].includes(components) || values.length !== count * components || !values.every(Number.isFinite)) {
+      throw new Error("MESH_GEOMETRY: invalid custom attribute");
+    }
+  }
+  const customStride = custom.reduce((sum, [, attr]) => sum + attr.components * 4, 0);
   let length = 0;
   const append = (data: Float32Array | Uint32Array, type: string, min?: readonly number[], max?: readonly number[]): number => {
     const padding = (4 - length % 4) % 4;
     if (padding) { chunks.push(new Uint8Array(padding)); length += padding; }
-    if (length + data.length * 4 > 32 * 1024 * 1024) throw new Error("MESH_ADAPTER_LIMIT: glTF buffer exceeds 32 MiB");
+    if (length + customBytes + data.length * 4 > 32 * 1024 * 1024) throw new Error("MESH_ADAPTER_LIMIT: glTF buffer exceeds 32 MiB");
     const bytes = new Uint8Array(data.length * 4);
     const view = new DataView(bytes.buffer);
     for (let i = 0; i < data.length; i += 1) {
@@ -587,6 +641,7 @@ export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, ur
     if (groupName !== group.name) adapterDiagnostics.push(`Native mesh group ${JSON.stringify(group.name)} renamed ${JSON.stringify(groupName)} for a unique render geometry key`);
     names.add(groupName);
     let positions = mesh.positions, normals = mesh.normals, texcoords = mesh.texcoords, colors = mesh.colors;
+    let streams = mesh.customAttributes;
     let indices = mesh.indices.subarray(group.start, group.start + group.count);
     if (referenced) {
       // Each glTF mesh is decoded separately. Remap groups to their referenced
@@ -601,7 +656,7 @@ export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, ur
         remapped[i] = local;
       }
       const bytesPerVertex = 4 * (3 + (normals ? 3 : 0) + (texcoords ? 2 : 0) + (colors ? 4 : 0));
-      if (length + originals.length * bytesPerVertex + remapped.byteLength > 32 * 1024 * 1024) throw new Error("MESH_ADAPTER_LIMIT: glTF buffer exceeds 32 MiB");
+      if (length + customBytes + originals.length * (bytesPerVertex + customStride) + remapped.byteLength > 32 * 1024 * 1024) throw new Error("MESH_ADAPTER_LIMIT: glTF buffer exceeds 32 MiB");
       const remap = (source: Float32Array, width: number): Float32Array => {
         const output = new Float32Array(originals.length * width);
         for (let i = 0; i < originals.length; i += 1) for (let j = 0; j < width; j += 1) output[i * width + j] = source[originals[i]! * width + j]!;
@@ -611,8 +666,12 @@ export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, ur
       if (normals) normals = remap(normals, 3);
       if (texcoords) texcoords = remap(texcoords, 2);
       if (colors) colors = remap(colors, 4);
+      if (custom.length) streams = Object.fromEntries(custom.map(([name, { components, values }]) =>
+        [name, { components, values: remap(values, components) }]));
       indices = remapped;
     }
+    customByMesh.push(streams);
+    customBytes += positions.length / 3 * customStride;
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < positions.length; i += 3) for (let axis = 0; axis < 3; axis += 1) { min[axis] = Math.min(min[axis]!, positions[i + axis]!); max[axis] = Math.max(max[axis]!, positions[i + axis]!); }
     const attributes: Record<string, number> = { POSITION: append(positions, "VEC3", min, max) };
@@ -638,7 +697,8 @@ export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, ur
   const inner = await loader.load({ url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(document))}`, type: "gltf", signal: internalSignal }, new LoadContext({ signal: internalSignal }));
   if (internalSignal?.aborted) { loader.dispose(inner); throw internalSignal.reason ?? new Error("Asset load aborted"); }
   const diagnostics = { ...inner.loaderDiagnostics, features: [...new Set([...inner.loaderDiagnostics.features, `native-${name}`])], unsupportedFeatures: [...inner.loaderDiagnostics.unsupportedFeatures, ...mesh.diagnostics, ...adapterDiagnostics] };
-  return { ...inner, url, loaderDiagnostics: diagnostics, get disposed() { return inner.disposed; }, createScene: (options) => inner.createScene(options), toJSON: () => ({ ...inner.toJSON(), url, loaderDiagnostics: diagnostics }) };
+  const renderMeshes = custom.length ? inner.meshes.map((part, i) => ({ ...part, customAttributes: customByMesh[i] })) : inner.meshes;
+  return { ...inner, meshes: renderMeshes, url, loaderDiagnostics: diagnostics, get disposed() { return inner.disposed; }, createScene: (options) => inner.createScene(options), toJSON: () => ({ ...inner.toJSON(), url, loaderDiagnostics: diagnostics }) };
 }
 
 abstract class NativeMeshLoader implements AssetLoader<GLTFAsset> {
@@ -682,8 +742,9 @@ abstract class NativeMeshLoader implements AssetLoader<GLTFAsset> {
  * await scan.release();
  */
 export class PLYLoader extends NativeMeshLoader {
+  constructor(loader?: GLTFLoader, private readonly options: PlyImportOptions = {}) { super(loader, options); }
   readonly type = "ply";
-  parse(bytes: ArrayBuffer | Uint8Array | string): PlyMeshData { return parsePLY(bytes, this.limits); }
+  parse(bytes: ArrayBuffer | Uint8Array | string): PlyMeshData { return parsePLY(bytes, this.options); }
 }
 /**
  * Asset loader of type `"stl"` for URLs ending in `.stl`. It downloads the file (64 MiB by default), runs

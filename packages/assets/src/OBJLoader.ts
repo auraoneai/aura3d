@@ -1,5 +1,5 @@
 import { mergeAssetRequestOptions, type AssetLoadProgress, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
-import { GLTFLoader, type GLTFAsset, type GLTFLoaderDiagnostics } from "./GLTFLoader";
+import { GLTFLoader, type GLTFAsset, type GLTFResolvedTextureInfo, type GLTFLoaderDiagnostics } from "./GLTFLoader";
 import { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 import { resolveAbsoluteAssetBase } from "./gltf/ImageDecode";
@@ -56,6 +56,8 @@ export interface OBJMaterialDefinition {
   readonly diffuseTexture?: OBJTexture;
   readonly emissiveTexture?: OBJTexture;
   readonly normalTexture?: OBJTexture;
+  readonly alphaTexture?: OBJTexture;
+  readonly bumpTexture?: OBJTexture;
   readonly emissiveFactor?: Vec3;
   readonly unsupportedFeatures?: readonly string[];
 }
@@ -68,9 +70,18 @@ export interface OBJTexture {
   readonly offset: Vec2;
   readonly scale: Vec2;
   readonly clamp: boolean;
+  readonly bumpScale?: number;
+}
+
+export interface OBJImportLimits {
+  readonly maxSourceBytes?: number;
+  readonly maxVertices?: number;
+  readonly maxOutputVertices?: number;
+  readonly maxTextureBytes?: number;
 }
 
 export interface OBJLoadRequest extends AssetLoadRequest {
+  readonly limits?: OBJImportLimits;
   readonly mtl?: string;
   readonly materialLibraries?: Readonly<Record<string, string>>;
 }
@@ -101,7 +112,7 @@ interface WrappedOBJAsset extends GLTFAsset {
 /**
  * Asset loader of type `"obj"` for Wavefront OBJ text. It reads `v` (with optional RGB vertex colours), `vn`,
  * `vt`, `f` (polygons are fan-triangulated), `l`, `p`, `o`, `g`, `s`, `mtllib` and `usemtl`, including
- * negative indices, and from MTL files `Kd`, `d`, `Tr`, `Ns`, `Ke`, `map_Kd`, `map_Ke` and `norm`. Other
+ * negative indices, and from MTL files `Kd`, `d`, `Tr`, `Ns`, `Ke`, `map_Kd`, `map_Ke`, `map_d`, `bump`, `map_Bump` and `norm`. Other
  * statements are skipped and listed in `loaderDiagnostics.unsupportedFeatures`. Malformed statements, files
  * over 64 MiB, or more than 2 million source vertices throw. The result is a {@link GLTFAsset}.
  *
@@ -120,7 +131,7 @@ export class OBJLoader implements AssetLoader<GLTFAsset> {
   private readonly gltfLoader: GLTFLoader;
   private readonly innerAssets = new WeakMap<GLTFAsset, GLTFAsset>();
 
-  constructor(gltfLoader = new GLTFLoader()) {
+  constructor(gltfLoader = new GLTFLoader(), private readonly limits: OBJImportLimits = {}) {
     this.gltfLoader = gltfLoader;
   }
 
@@ -129,8 +140,8 @@ export class OBJLoader implements AssetLoader<GLTFAsset> {
   }
 
   /** Use the same bounded geometry parser as load(), without performing I/O. */
-  inspect(source: string, name = "obj"): OBJInspection {
-    const parsed = parseOBJ(source, name);
+  inspect(source: string, name = "obj", limits: OBJImportLimits = {}): OBJInspection {
+    const parsed = parseOBJ(source, name, objLimits(this.limits, limits));
     return {
       materialLibraries: parsed.materialLibraries,
       materialNames: parsed.materialNames,
@@ -146,23 +157,25 @@ export class OBJLoader implements AssetLoader<GLTFAsset> {
   /** Inspect MTL with the runtime parser; returned texture URLs are resolved against its URL. */
   inspectMaterialLibrary(source: string, baseUrl: string): readonly OBJMaterialInspection[] {
     return [...parseMTL(source, baseUrl)].map(([name, material]) => {
-      const textures = [material.diffuseTexture, material.emissiveTexture, material.normalTexture].filter((value): value is OBJTexture => value !== undefined);
+      const textures = [material.diffuseTexture, material.emissiveTexture, material.normalTexture, material.alphaTexture, material.bumpTexture].filter((value): value is OBJTexture => value !== undefined);
       return { name, textures: textures.map((value) => value.uri), textureReferences: textures.map((value) => value.reference), diagnostics: material.unsupportedFeatures ?? [] };
     });
   }
 
   async load(request: OBJLoadRequest, context: LoadContext): Promise<GLTFAsset> {
     context.throwIfAborted(request.url);
-    const source = await loadOBJText(request, context);
+    const limits = objLimits(this.limits, request.limits);
+    const source = await loadOBJText(request, context, limits.maxSourceBytes);
     context.throwIfAborted(request.url);
-    const parsed = parseOBJ(source, objNameFromUrl(request.url));
+    const parsed = parseOBJ(source, objNameFromUrl(request.url), limits);
     const dependencyContext = context.child(request.url, undefined, mergeAssetRequestOptions(context.requestOptionsFor(request.url), request));
-    const materials = await embedOBJTextures(await loadOBJMaterialDefinitions(request, parsed, dependencyContext), parsed, request, dependencyContext);
-    const gltfUrl = createGLTFDataUrl(parsed, materials);
+    const materials = await embedOBJTextures(await loadOBJMaterialDefinitions(request, parsed, dependencyContext), parsed, request, dependencyContext, limits.maxTextureBytes);
+    const maps = buildMTLMaterials(parsed.materialNames, materials);
+    const gltfUrl = createGLTFDataUrl(parsed, maps.document);
     const signal = context.signalFor(request.signal);
     const inner = await this.gltfLoader.load({ url: gltfUrl, type: "gltf", signal }, new LoadContext({ signal }));
     if (signal?.aborted) { this.gltfLoader.dispose(inner); throw signal.reason ?? new Error("OBJ load aborted"); }
-    const wrapped = wrapOBJAsset(request.url, inner, parsed, materials);
+    const wrapped = wrapOBJAsset(request.url, inner, parsed, materials, maps.alpha);
     this.innerAssets.set(wrapped, inner);
     return wrapped;
   }
@@ -172,7 +185,7 @@ export class OBJLoader implements AssetLoader<GLTFAsset> {
   }
 }
 
-function wrapOBJAsset(url: string, inner: GLTFAsset, parsed: ParsedOBJ, materials: ReadonlyMap<string, OBJMaterialDefinition>): GLTFAsset {
+function wrapOBJAsset(url: string, inner: GLTFAsset, parsed: ParsedOBJ, materials: ReadonlyMap<string, OBJMaterialDefinition>, alpha: readonly (GLTFResolvedTextureInfo | undefined)[]): GLTFAsset {
   const loaderDiagnostics = augmentDiagnostics(inner.loaderDiagnostics, parsed, materials);
   const wrapped: WrappedOBJAsset = {
     url,
@@ -182,7 +195,7 @@ function wrapOBJAsset(url: string, inner: GLTFAsset, parsed: ParsedOBJ, material
     loaderDiagnostics,
     images: inner.images,
     textures: inner.textures,
-    materials: inner.materials,
+    materials: bindOpacityMaps(inner, alpha),
     materialVariants: inner.materialVariants,
     scenes: inner.scenes,
     defaultScene: inner.defaultScene,
@@ -224,11 +237,11 @@ function augmentDiagnostics(diagnostics: GLTFLoaderDiagnostics, parsed: ParsedOB
   };
 }
 
-async function loadOBJText(request: AssetLoadRequest, context: LoadContext): Promise<string> {
+async function loadOBJText(request: AssetLoadRequest, context: LoadContext, maximum: number): Promise<string> {
   const options = mergeAssetRequestOptions(context.requestOptionsFor(request.url), request);
   const bytes = new Uint8Array(await fetchBytes(context.resolve(request.url), context.signalFor(request.signal),
     ({ loaded, total }) => reportProgress(request, "document", loaded, total),
-    { ...options, maxBytes: Math.min(options.maxBytes ?? OBJ_MAX_SOURCE_BYTES, OBJ_MAX_SOURCE_BYTES) }));
+    { ...options, maxBytes: Math.min(options.maxBytes ?? maximum, maximum) }));
   context.throwIfAborted(request.url);
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
@@ -242,6 +255,16 @@ const OBJ_MAX_SOURCE_BYTES = 64 * 1024 * 1024;
 const OBJ_MAX_VERTICES = 2_000_000;
 const OBJ_MAX_OUTPUT_VERTICES = 6_000_000;
 
+function objLimits(defaults: OBJImportLimits, overrides?: OBJImportLimits): Required<OBJImportLimits> {
+  const bound = (name: keyof OBJImportLimits, ceiling: number): number => {
+    const value = overrides?.[name] ?? defaults[name] ?? ceiling;
+    if (!Number.isSafeInteger(value) || value < 1 || value > ceiling) throw new RangeError(`OBJ ${name} must be an integer in [1, ${ceiling}]`);
+    return value;
+  };
+  return { maxSourceBytes: bound("maxSourceBytes", OBJ_MAX_SOURCE_BYTES), maxVertices: bound("maxVertices", OBJ_MAX_VERTICES),
+    maxOutputVertices: bound("maxOutputVertices", OBJ_MAX_OUTPUT_VERTICES), maxTextureBytes: bound("maxTextureBytes", OBJ_MAX_SOURCE_BYTES) };
+}
+
 type OBJElement = {
   readonly mode: 0 | 1 | 4;
   readonly refs: readonly OBJFaceRef[];
@@ -250,9 +273,9 @@ type OBJElement = {
   readonly smoothing: string | undefined;
 };
 
-function parseOBJ(source: string, name: string): ParsedOBJ {
-  if (source.length > OBJ_MAX_SOURCE_BYTES || new TextEncoder().encode(source).byteLength > OBJ_MAX_SOURCE_BYTES) {
-    throw new RangeError("OBJ source exceeds the 64 MiB limit.");
+function parseOBJ(source: string, name: string, limits: Required<OBJImportLimits>): ParsedOBJ {
+  if (source.length > limits.maxSourceBytes || new TextEncoder().encode(source).byteLength > limits.maxSourceBytes) {
+    throw new RangeError(`OBJ source exceeds the ${limits.maxSourceBytes} byte limit.`);
   }
   const sourcePositions: Vec3[] = [];
   const sourceColors: Array<Vec3 | undefined> = [];
@@ -314,14 +337,14 @@ function parseOBJ(source: string, name: string): ParsedOBJ {
       if (fields.length < minimum) throw new Error(`${label} ${keyword} requires at least ${minimum} vertices`);
       const contribution = keyword === "f" ? (fields.length - 2) * 3 : keyword === "l" ? (fields.length - 1) * 2 : fields.length;
       outputCount += contribution;
-      if (outputCount > OBJ_MAX_OUTPUT_VERTICES) throw new RangeError("OBJ output exceeds the vertex limit.");
+      if (outputCount > limits.maxOutputVertices) throw new RangeError("OBJ output exceeds the vertex limit.");
       const refs = fields.map((field) => parseFaceRef(field, sourcePositions.length, sourceTexcoords.length, sourceNormals.length, lineIndex + 1));
       elements.push({ mode: keyword === "f" ? 4 : keyword === "l" ? 1 : 0, refs, material: activeMaterial, group: [object, group].filter(Boolean).join("/") || name, smoothing });
       if (keyword === "f") faceCount += 1;
       else if (keyword === "l") lineCount += 1;
       else pointCount += fields.length;
     } else if (keyword && unsupportedDirectives.size < 128) unsupportedDirectives.add(keyword);
-    if (sourcePositions.length > OBJ_MAX_VERTICES || sourceNormals.length > OBJ_MAX_VERTICES || sourceTexcoords.length > OBJ_MAX_VERTICES) {
+    if (sourcePositions.length > limits.maxVertices || sourceNormals.length > limits.maxVertices || sourceTexcoords.length > limits.maxVertices) {
       throw new RangeError("OBJ source exceeds the attribute limit.");
     }
   }
@@ -424,8 +447,9 @@ async function loadOBJMaterialDefinitions(request: OBJLoadRequest, parsed: Parse
   return materials;
 }
 
-async function embedOBJTextures(
-  materials: ReadonlyMap<string, OBJMaterialDefinition>, parsed: ParsedOBJ, request: OBJLoadRequest, context: LoadContext
+/** @internal Shared dependency acquisition for standalone libraries and OBJ imports. */
+export async function embedOBJTextures(
+  materials: ReadonlyMap<string, OBJMaterialDefinition>, parsed: ParsedOBJ | undefined, request: AssetLoadRequest, context: LoadContext, maximum = OBJ_MAX_SOURCE_BYTES
 ): Promise<ReadonlyMap<string, OBJMaterialDefinition>> {
   const output = new Map<string, OBJMaterialDefinition>();
   const images = new Map<string, string>();
@@ -435,8 +459,8 @@ async function embedOBJTextures(
     let uri = images.get(texture.uri);
     if (!uri) {
       const policy = context.requestOptionsFor(texture.uri);
-      const remaining = OBJ_MAX_SOURCE_BYTES - totalBytes;
-      if (remaining <= 0) throw new RangeError("OBJ texture dependencies exceed the 64 MiB limit.");
+      const remaining = maximum - totalBytes;
+      if (remaining <= 0) throw new RangeError(`OBJ texture dependencies exceed the ${maximum} byte limit.`);
       const bytes = new Uint8Array(await fetchBytes(texture.uri, context.signalFor(request.signal), undefined,
         { ...policy, maxBytes: Math.min(policy.maxBytes ?? remaining, remaining) }));
       totalBytes += bytes.byteLength;
@@ -449,15 +473,18 @@ async function embedOBJTextures(
     }
     return { ...texture, uri };
   };
+  const used = parsed && new Set(parsed.materialNames);
   for (const [name, material] of materials) {
-    if (!parsed.materialNames.includes(name)) continue;
-    if (!parsed.texcoords.length && (material.diffuseTexture || material.emissiveTexture || material.normalTexture)) {
+    if (used && !used.has(name)) continue;
+    if (parsed && !parsed.texcoords.length && (material.diffuseTexture || material.emissiveTexture || material.normalTexture || material.bumpTexture || material.alphaTexture)) {
       throw new Error(`OBJ material ${name} uses a texture but the mesh has no texture coordinates.`);
     }
     const diffuseTexture = await embed(material.diffuseTexture);
     const emissiveTexture = await embed(material.emissiveTexture);
     const normalTexture = await embed(material.normalTexture);
-    output.set(name, { ...material, diffuseTexture, emissiveTexture, normalTexture });
+    const alphaTexture = await embed(material.alphaTexture);
+    const bumpTexture = await embed(material.bumpTexture);
+    output.set(name, { ...material, diffuseTexture, emissiveTexture, normalTexture, alphaTexture, bumpTexture });
   }
   return output;
 }
@@ -479,13 +506,15 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
   let current: {
     name: string; kd: [number, number, number]; alpha: number; roughness: number;
     emissiveFactor?: Vec3; unsupportedFeatures: string[];
-    diffuseTexture?: OBJTexture; emissiveTexture?: OBJTexture; normalTexture?: OBJTexture;
+    diffuseTexture?: OBJTexture; emissiveTexture?: OBJTexture; normalTexture?: OBJTexture; alphaTexture?: OBJTexture; bumpTexture?: OBJTexture;
   } | undefined;
   const flush = (): void => {
     if (!current) return;
     materials.set(current.name, {
       name: current.name, baseColorFactor: [current.kd[0], current.kd[1], current.kd[2], current.alpha],
-      metallicFactor: 0, roughnessFactor: current.roughness, alphaMode: current.alpha < 0.999 ? "BLEND" : "OPAQUE",
+      metallicFactor: 0, roughnessFactor: current.roughness, alphaMode: current.alphaTexture || current.alpha < 1 ? "BLEND" : "OPAQUE",
+      ...(current.alphaTexture ? { alphaTexture: current.alphaTexture } : {}),
+      ...(current.bumpTexture ? { bumpTexture: current.bumpTexture } : {}),
       ...(current.diffuseTexture ? { diffuseTexture: current.diffuseTexture } : {}),
       ...(current.emissiveTexture ? { emissiveTexture: current.emissiveTexture } : {}),
       ...(current.normalTexture ? { normalTexture: current.normalTexture } : {}),
@@ -507,9 +536,11 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
     else if (current && keyword === "Tr") current.alpha = 1 - clamp01(parseFinite(fields[0], `${label} Tr`));
     else if (current && keyword === "Ns") current.roughness = clamp01(Math.sqrt(2 / (Math.max(0, parseFinite(fields[0], `${label} Ns`)) + 2)));
     else if (current && keyword === "Ke") current.emissiveFactor = parseColor3(fields, `${label} Ke`);
-    else if (current && (keyword === "map_Bump" || keyword === "map_bump" || keyword === "bump" || keyword === "disp" || keyword === "map_d" || keyword === "map_Ks")) {
+    else if (current && (keyword === "disp" || keyword === "map_Ks")) {
       current.unsupportedFeatures.push(`MTL ${keyword} cannot be translated faithfully`);
     }
+    else if (current && keyword === "map_d") current.alphaTexture = parseMTLTexture(fields, baseUrl, label);
+    else if (current && keyword && /^(?:map_)?bump$/i.test(keyword)) current.bumpTexture = parseMTLTexture(fields, baseUrl, label, true);
     else if (current && (keyword === "map_Kd" || keyword === "map_Ke" || keyword === "norm")) {
       const texture = parseMTLTexture(fields, baseUrl, label);
       if (keyword === "map_Kd") current.diffuseTexture = texture;
@@ -524,7 +555,8 @@ export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, O
   return materials;
 }
 
-function parseMTLTexture(fields: readonly string[], baseUrl: string, label: string): OBJTexture {
+function parseMTLTexture(fields: readonly string[], baseUrl: string, label: string, bump = false): OBJTexture {
+  let bumpScale = 1;
   let index = 0;
   let offset: Vec2 = [0, 0];
   let scale: Vec2 = [1, 1];
@@ -543,16 +575,17 @@ function parseMTLTexture(fields: readonly string[], baseUrl: string, label: stri
       if (value !== "on" && value !== "off") throw new Error(`${label} -clamp requires on or off.`);
       clamp = value === "on";
     } else if (option === "-bm") {
-      // A bump magnitude cannot be applied as a normal-map scale faithfully.
-      throw new Error(`${label} bump-map multiplier is unsupported.`);
+      if (!bump) throw new Error(`${label} bump-map multiplier requires a height map.`);
+      bumpScale = parseFinite(fields[index++], `${label} -bm`);
+      if (bumpScale < 0 || bumpScale > 100) throw new RangeError(`${label} bump-map multiplier must be in [0, 100].`);
     } else throw new Error(`${label} unsupported texture option ${option}.`);
   }
   const path = fields.slice(index).join(" ");
   if (!path) throw new Error(`${label} texture requires a path.`);
-  return { uri: resolveOBJDependency(path, baseUrl), reference: path, offset, scale, clamp };
+  return { uri: resolveOBJDependency(path, baseUrl), reference: path, offset, scale, clamp, ...(bump ? { bumpScale } : {}) };
 }
 
-function createGLTFDataUrl(parsed: ParsedOBJ, materialDefinitions: ReadonlyMap<string, OBJMaterialDefinition> = new Map()): string {
+function createGLTFDataUrl(parsed: ParsedOBJ, materialDocument: ReturnType<typeof buildMTLMaterials>["document"]): string {
   const buffer = new BinaryBufferBuilder();
   const positionView = buffer.appendFloat32(parsed.positions.flatMap((position) => [...position]));
   const normalView = buffer.appendFloat32(parsed.normals.flatMap((normal) => [...normal]));
@@ -595,15 +628,37 @@ function createGLTFDataUrl(parsed: ParsedOBJ, materialDefinitions: ReadonlyMap<s
     accessors.push({ bufferView: indexView, componentType: indicesUseUint32 ? 5125 : 5123, count: primitive.indices.length, type: "SCALAR" });
     return { name: meshName, primitives: [{ attributes, indices: indexAccessor, material: materialIndexByName.get(primitive.material), mode: primitive.mode }] };
   });
+  const bytes = buffer.bytes();
+  const gltf = {
+    asset: { version: "2.0", generator: "Aura3D OBJLoader geometry and MTL importer" },
+    buffers: [{ uri: `data:application/octet-stream;base64,${bytesToBase64(bytes)}`, byteLength: bytes.byteLength }],
+    bufferViews: buffer.views,
+    accessors,
+    ...materialDocument, meshes,
+    nodes: meshes.map((_, index) => ({ name: parsed.primitives[index]!.group, mesh: index })),
+    scenes: [{ name: `${parsed.name}-scene`, nodes: meshes.map((_, index) => index) }],
+    scene: 0
+  };
+  return `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`;
+}
+
+/** @internal Emit native glTF slots and retain separate opacity bindings. */
+export function buildMTLMaterials(materialNames: readonly string[], materialDefinitions: ReadonlyMap<string, OBJMaterialDefinition>) {
   const images: Array<{ uri: string }> = [];
   const textures: Array<{ source: number; sampler: number }> = [];
   const samplers: Array<{ wrapS: number; wrapT: number }> = [];
+  const sources = new Map<string, number>();
   let hasTransform = false;
-  const textureInfo = (texture: OBJTexture | undefined): unknown => {
+  const textureInfo = (texture: OBJTexture | undefined) => {
     if (!texture) return undefined;
     const index = textures.length;
-    images.push({ uri: texture.uri });
-    textures.push({ source: index, sampler: index });
+    let source = sources.get(texture.uri);
+    if (source === undefined) {
+      source = images.length;
+      sources.set(texture.uri, source);
+      images.push({ uri: texture.uri });
+    }
+    textures.push({ source, sampler: index });
     const wrap = texture.clamp ? 33071 : 10497;
     samplers.push({ wrapS: wrap, wrapT: wrap });
     const transformed = texture.offset[0] !== 0 || texture.offset[1] !== 0 || texture.scale[0] !== 1 || texture.scale[1] !== 1;
@@ -611,19 +666,20 @@ function createGLTFDataUrl(parsed: ParsedOBJ, materialDefinitions: ReadonlyMap<s
     return { index, ...(transformed ? { extensions: { KHR_texture_transform: { offset: texture.offset, scale: texture.scale } } } : {}) };
   };
   const materials = materialNames.map((name) => gltfMaterialFromOBJ(name, materialDefinitions.get(name), textureInfo));
-  const bytes = buffer.bytes();
-  const gltf = {
-    asset: { version: "2.0", generator: "Aura3D OBJLoader geometry and MTL importer" },
-    buffers: [{ uri: `data:application/octet-stream;base64,${bytesToBase64(bytes)}`, byteLength: bytes.byteLength }],
-    bufferViews: buffer.views,
-    accessors,
-    ...(hasTransform ? { extensionsUsed: ["KHR_texture_transform"] } : {}),
-    images, textures, samplers, materials, meshes,
-    nodes: meshes.map((_, index) => ({ name: parsed.primitives[index]!.group, mesh: index })),
-    scenes: [{ name: `${parsed.name}-scene`, nodes: meshes.map((_, index) => index) }],
-    scene: 0
-  };
-  return `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`;
+  const alpha = materialNames.map((name): GLTFResolvedTextureInfo | undefined => {
+    const map = materialDefinitions.get(name)?.alphaTexture;
+    if (!map) return undefined;
+    const { index } = textureInfo(map)!;
+    return { texture: index, image: textures[index]!.source, texCoord: 0, transform: { offset: map.offset, scale: map.scale, rotation: 0 } };
+  });
+  const extensionsUsed = [...(hasTransform ? ["KHR_texture_transform"] : []),
+    ...(materialNames.some((name) => materialDefinitions.get(name)?.bumpTexture) ? ["EXT_materials_bump"] : [])];
+  return { document: { images, textures, samplers, materials, ...(extensionsUsed.length ? { extensionsUsed } : {}) }, alpha };
+}
+
+/** @internal */
+export function bindOpacityMaps(asset: GLTFAsset, alpha: readonly (GLTFResolvedTextureInfo | undefined)[]): GLTFAsset["materials"] {
+  return asset.materials.map((material, i) => alpha[i] ? { ...material, alphaTexture: alpha[i] } : material);
 }
 
 function gltfMaterialFromOBJ(name: string, material: OBJMaterialDefinition | undefined, textureInfo: (texture: OBJTexture | undefined) => unknown): unknown {
@@ -640,6 +696,9 @@ function gltfMaterialFromOBJ(name: string, material: OBJMaterialDefinition | und
       baseColorFactor: resolved.baseColorFactor, metallicFactor: resolved.metallicFactor, roughnessFactor: resolved.roughnessFactor,
       ...(baseColorTexture ? { baseColorTexture } : {})
     },
+    ...(resolved.bumpTexture ? { extensions: { EXT_materials_bump: {
+      bumpFactor: resolved.bumpTexture.bumpScale ?? 1, bumpTexture: textureInfo(resolved.bumpTexture)
+    } } } : {}),
     ...(normalTexture ? { normalTexture } : {}),
     ...(emissiveTexture ? { emissiveTexture } : {}),
     ...((emissiveTexture || resolved.emissiveFactor) ? { emissiveFactor: resolved.emissiveFactor ?? [1, 1, 1] } : {})

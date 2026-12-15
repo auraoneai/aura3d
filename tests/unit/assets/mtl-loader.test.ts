@@ -40,13 +40,13 @@ describe("MTL material libraries", () => {
     // A path may contain spaces; it is the rest of the statement.
     expect(paint.normalTexture?.reference).toBe("textures/paint normal.png");
     expect(paint.normalTexture?.uri).toBe("https://assets.test/models/textures/paint%20normal.png");
-    expect(paint.unsupported).toEqual(["MTL illum is not mapped by the native loader", "MTL map_Bump cannot be translated faithfully"]);
+    expect(paint.unsupported).toEqual(["MTL illum is not mapped by the native loader"]);
     const glass = library.get("glass")!;
     // Tr is transparency: alpha = 1 - Tr.
     expect(glass.baseColor).toEqual([0.2, 0.4, 0.6, 0.25]);
     expect(glass.alphaMode).toBe("BLEND");
     expect(glass.unsupported).toEqual([]);
-    expect(library.textures).toEqual(["https://assets.test/models/textures/paint.png", "https://assets.test/models/textures/paint%20normal.png"]);
+    expect(library.textures).toEqual(["https://assets.test/models/textures/paint.png", "https://assets.test/models/textures/paint%20normal.png", "https://assets.test/models/textures/bump.png"]);
     expect(library.get("missing")).toBeUndefined();
   });
 

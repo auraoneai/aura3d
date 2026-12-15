@@ -26,6 +26,8 @@ import {
   type PerspectiveCameraFrameOptions,
   type VertexAttributeDescriptor,
   VertexFormat,
+  assignCustomAttributeLocations,
+  customAttributeSemantic,
   DEFAULT_PBR_ENVIRONMENT_INTENSITY,
   type MorphTargetDelta,
   type RenderItem,
@@ -1822,11 +1824,23 @@ async function createGeometry(
   const needsUv = usedTexCoordSets.size > 0 || texcoords.length > 0;
   const needsUv1 = texcoords1.length > 0;
   const needsNormal = mesh.normals.length > 0 || needsUv || materials.some(materialNeedsNormals);
-  const needsTangent = mesh.tangents.length > 0 || (needsUv && materials.some((candidate) => materialNeedsTangents(candidate) || (candidate !== undefined && !candidate.unlit)));
+  const custom = Object.entries(mesh.customAttributes ?? {});
+  const needsTangent = mesh.tangents.length > 0 || (needsUv && materials.some((candidate) => materialNeedsTangents(candidate) || (!custom.length && candidate !== undefined && !candidate.unlit)));
   const needsColor = mesh.colors.length > 0;
   const needsSkinning = mesh.skinIndex !== undefined || mesh.joints.length > 0 || mesh.weights.length > 0;
   const extraInfluences = needsSkinning && Boolean(mesh.weights1?.length);
-  const format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsUv1, needsColor, needsSkinning, extraInfluences);
+  let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsUv1, needsColor, needsSkinning, extraInfluences);
+  if (custom.length) {
+    const locations = assignCustomAttributeLocations(custom.map(([name]) => name));
+    const descriptors: VertexAttributeDescriptor[] = [...format.attributes];
+    let offset = format.stride;
+    for (const [name, { components, values }] of custom) {
+      if (values.length !== mesh.positions.length * components) throw new Error(`Invalid vertex count for ${name}`);
+      descriptors.push({ semantic: customAttributeSemantic(name), shaderName: name, shaderLocation: locations.get(name)!, components, offset });
+      offset += components * 4;
+    }
+    format = new VertexFormat(descriptors, offset);
+  }
   const renderNormals = needsNormal && mesh.normals.length === 0
     ? generateMeshNormals(mesh.positions, mesh.indices, mesh.topology)
     : mesh.normals;
@@ -1854,6 +1868,9 @@ async function createGeometry(
   const vertices = new VertexBuffer(format, mesh.positions.length);
   for (let index = 0; index < mesh.positions.length; index += 1) {
     vertices.setAttribute(index, "position", mesh.positions[index]!);
+    for (const [name, { values, components }] of custom) {
+      vertices.setAttribute(index, customAttributeSemantic(name), Array.from(values.subarray(index * components, (index + 1) * components)));
+    }
     if (format.hasAttribute("normal")) {
       vertices.setAttribute(index, "normal", renderNormals[index] ?? [0, 0, 1]);
     }
@@ -2277,6 +2294,7 @@ async function createMaterial(
   const finishMaterial = async (runtimeMaterial: Material): Promise<Material> => {
     try {
       applyAlphaCutoff(runtimeMaterial, material);
+      if (material.alphaTexture) await setTextureParameter(asset, runtimeMaterial, "u_alphaMapTexture", material.alphaTexture, "linear", getTexture);
       await applyPBRExtensionParameters(asset, runtimeMaterial, material, getTexture, qr);
       return runtimeMaterial;
     } catch (error) {
@@ -3070,6 +3088,7 @@ function textureFallbackForUniform(name: string): GLTFTextureFallback {
 
 function requiresTexturedPBRMaterial(material: GLTFMaterialAsset, includeDetailTextures = true): boolean {
   return Boolean(
+    material.alphaTexture ||
     material.baseColorTexture ||
     material.normalTexture ||
     material.metallicRoughnessTexture ||

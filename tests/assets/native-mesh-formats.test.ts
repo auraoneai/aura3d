@@ -177,16 +177,16 @@ describe("independent STL fixtures", () => {
     expect(mesh.diagnostics.join(" ")).toContain("empty solids"); expect(mesh.diagnostics.join(" ")).toContain("recomputed");
   });
 
-  it("recognizes binary even with a solid header, retaining uninterpreted attribute words", () => {
+  it("recognizes binary even with a solid header, retaining Magics attribute words", () => {
     const mesh = parseSTL(binaryStl());
     expect(mesh.format).toBe("binary");
     expect(Array.from(mesh.attributes)).toEqual([0x801f, 0]);
     expect(Array.from(mesh.positions.subarray(9))).toEqual([0, 0, 1, 1, 0, 1, 0, 1, 1]);
     expect(Array.from(mesh.normals!)).toEqual(Array(6).fill([0, 0, 1]).flat());
-    expect(mesh.diagnostics.join(" ")).toContain("not interpreted");
+    expect(mesh.colors).toEqual(new Float32Array(24));
     expect(mesh.diagnostics.join(" ")).toContain("recomputed");
     const headerColorOnly = binaryStl(); new DataView(headerColorOnly.buffer).setUint16(132, 0, true);
-    expect(parseSTL(headerColorOnly).diagnostics.join(" ")).toContain("not interpreted");
+    expect(parseSTL(headerColorOnly).colors).toEqual(new Float32Array(24));
   });
 
   it("reports zero normals for degenerate faces instead of inventing a direction", () => {

@@ -404,6 +404,8 @@ export interface GLTFJson {
  * An attribute the primitive does not have is an empty array.
  */
 export interface GLTFMeshAsset {
+  /** Native importers may attach named shader attributes in vertex order. */
+  readonly customAttributes?: Readonly<Record<string, { readonly components: 1 | 2 | 3 | 4; readonly values: Float32Array }>>;
   /**
    * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
    * authored glTF mesh name, except for a mesh that repeats an earlier mesh's name, which is suffixed with `#<mesh index>`.
@@ -762,6 +764,8 @@ export interface GLTFSamplerAsset {
  * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
  */
 export interface GLTFMaterialAsset {
+  /** Native opacity map, sampled separately from base color. */
+  readonly alphaTexture?: GLTFResolvedTextureInfo;
   /**
    * Unique within the asset. glTF material names are not unique (the Khronos
    * MaterialsVariantsShoe gives every variant material the same name), and
