@@ -56,7 +56,7 @@ const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
 const MODEL_OVERRIDE_KEYS = new Set([
   "texture", "occlusionMap", "occlusionStrength", "texCoords", "texTransforms",
   "target", "color", "colorMode", "replaceTextures", "roughness", "metallic", "emissive",
-  "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMapIntensity", "opacity", "rim",
+  "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMap", "envMapRotation", "envMapIntensity", "opacity", "rim",
   "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness",
   // r187 parity (s04b): per-material render state and flat shading on imported materials.
   ...MODEL_RENDER_STATE_KEYS, "flatShading", "wireframe", "fog"
@@ -111,7 +111,7 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
     (slot === "anisotropy" && material?.anisotropyMap !== undefined);
   for (const key of UNSUPPORTED_MODEL_TEXTURE_OPTIONS) {
     // r187 parity (s08): the UV sets of displacementMap, alphaMap and lightMap are applied to imported materials.
-    if (key === "envMap" && material?.envMap?.texture) continue;
+    if (key === "envMap" && (material?.envMap?.texture || material?.envMap?.probe)) continue;
     if (key === "texCoords" && material?.texCoords && Object.keys(material.texCoords).every(slot =>
       slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap" || hasReplacement(slot))) continue;
     if (key === "texTransforms" && material?.texTransforms && Object.keys(material.texTransforms).every(hasReplacement)) continue;

@@ -264,7 +264,11 @@ function mergeOverride(
   for (const override of overrides) {
     if (override.target && !override.target(materialName)) continue;
     const previous: ImportedSlots | undefined = resolved?.importedSlots;
+    const priorSlots: AuraMaterialSpec | undefined = resolved?.standardSlots;
     resolved = { ...(resolved ?? {}), ...override };
+    if (priorSlots && override.standardSlots) {
+      resolved = { ...resolved, standardSlots: { ...priorSlots, ...override.standardSlots } };
+    }
     if (previous && override.importedSlots) {
       resolved = { ...resolved, importedSlots: { ...previous, ...override.importedSlots,
         texCoords: { ...previous.texCoords, ...override.importedSlots.texCoords },
@@ -493,6 +497,7 @@ export function lowerModelMaterialOverrides(
     ...(thicknessMinimum !== undefined ? { iridescenceThicknessMinimum: thicknessMinimum } : {}),
     ...(thicknessMaximum !== undefined ? { iridescenceThicknessMaximum: thicknessMaximum } : {})
   };
+  if (spec?.envMapIntensity !== undefined && authored("envMapIntensity")) lowered.push({ envMapIntensity: spec.envMapIntensity });
   if (Object.keys(surface).length > 0) lowered.push(surface);
   // r187 parity (s04b): `model(asset, { material: material.pbr({ flatShading }) })`.
   if (spec?.flatShading !== undefined && authored("flatShading")) lowered.push({ flatShading: spec.flatShading === true });
@@ -512,6 +517,10 @@ export function lowerModelMaterialOverrides(
     const slots = importedSlots(override);
     lowered.push({
       ...(slots ? { importedSlots: slots } : {}),
+      ...(override.envMap || override.envMapRotation !== undefined ? { standardSlots: {
+        ...(override.envMap ? { envMap: override.envMap } : {}),
+        ...(override.envMapRotation !== undefined ? { envMapRotation: override.envMapRotation } : {})
+      } } : {}),
       ...(override.target !== undefined ? { target: targetPredicate(override.target) } : {}),
       ...(override.color !== undefined
         ? override.colorMode === "replace"

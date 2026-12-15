@@ -76,6 +76,8 @@ export interface PostPassDescriptor extends RegistryEntry {
    * under `saveAs`, each entry under its own name, and the chain's colour is left as it was. Up to 3 entries.
    */
   readonly outputs?: readonly PostPassOutput[];
+  /** Live scene planes owned by the scene registration, valid only during this frame. */
+  readonly scenePlanes?: () => readonly { name: string; target: import("../RenderDevice").RenderTarget; index: number }[];
 }
 
 /** One extra colour output of a pass: a name, or a name with a format (default: the format of the pass's space). */

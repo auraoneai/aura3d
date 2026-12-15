@@ -57,6 +57,7 @@ import { auraTextureRefTexture } from "./nodes/texture.js";
 import { createSceneOutputs } from "./post/sceneOutputs.js";
 import { createSceneTransition } from "./post/sceneTransition.js";
 import { drawScenePass, snapshotScenePass } from "./post/scenePass.js";
+import { createPostStack } from "./post/postStack.js";
 import { createPostChainHandle, lowerPostPassMask, type AuraPostChain, type AuraPostChainHandle } from "./post/postChain.js";
 import { resolveAppOutputColorPolicy } from "./app/colorManagement.js";
 
@@ -640,6 +641,7 @@ export class Prd03PostSurface implements AuraPostSurface {
   private readonly scopeOwner = {};
   private readonly scopedPassNames = new Set<string>();
   private readonly livePasses = new Set<AuraCustomPostPass>();
+  private readonly replaceStack = createPostStack(pass => this.addPostPass(pass));
   private readonly scopedUniformOverrides = new Map<string, Map<string, number | readonly number[]>>();
   private readonly scopedTextureOverrides = new Map<string, Map<string, AuraTextureRef | null>>();
   private authoredPostContext: MutableAuthoredPostContext | undefined;
@@ -649,7 +651,8 @@ export class Prd03PostSurface implements AuraPostSurface {
   constructor(
     private readonly flags: QrFlags,
     private readonly canvas?: PostCanvas,
-    private readonly app?: AuraApp
+    private readonly app?: AuraApp,
+    private readonly onWorkerFrame?: (render: () => void) => () => void
   ) {
     this.runtimeOverrides = adoptRuntimePostOverrides(canvas);
     if (canvas) {
@@ -684,12 +687,18 @@ export class Prd03PostSurface implements AuraPostSurface {
     if (variants.size) await customPostPassProgramsSettled(undefined, variants);
   }
 
+  setChain(chain: AuraPostChain | null): void {
+    if (this.disposed) throw new Error("POST_SURFACE_DISPOSED");
+    this.replaceStack(chain);
+  }
+
   /** Add an ordered chain of passes (`effects.chain`); the handle edits it while the app runs. */
   addChain(chain: AuraPostChain): AuraPostChainHandle {
     return createPostChainHandle(chain, (pass) => this.addPostPass(pass));
   }
 
   addPostPass(authored: AuraCustomPostPass): () => void {
+    if (this.disposed) throw new Error("POST_SURFACE_DISPOSED");
     if (!this.flags.on("A3D_QR_POST")) return () => { /* stub chain: release is a no-op */ };
     if (authored.outputRole === "tone-map" && (authored.insertAt !== "before-tonemap" || authored.mask
       || authored.swap === false || authored.source || authored.destination)) {
@@ -707,6 +716,16 @@ export class Prd03PostSurface implements AuraPostSurface {
     }
     const outputs = scene?.outputs && scene.renderer.device
       ? createSceneOutputs({ device: scene.renderer.device }, scene.outputs, !!scene.viewport) : undefined;
+    // Publish the original planes, preserving integer bytes and signed values across scale changes.
+    // The fullscreen draw copies only scene colour, so no fifth attachment is required.
+    if (outputs && descriptor.outputs) {
+      const names = descriptor.outputs.map(output => typeof output === "string" ? output : output.name);
+      Object.assign(descriptor, {
+        fragment: { glsl: "uniform sampler2D a3d_scene; void main() { outColor = texture(a3d_scene, v_uv); }" },
+        outputs: undefined, swap: false,
+        scenePlanes: () => outputs.planes().map((plane, index) => ({ ...plane, name: names[index]! }))
+      });
+    }
     let planes: Record<string, Texture> = {};
     let sceneTexture: Texture | null = null;
     if (scene || transition) {
@@ -732,12 +751,13 @@ export class Prd03PostSurface implements AuraPostSurface {
           if (!scene) return;
           const frame = outputs ? snapshotScenePass(scene) : scene;
           const target = drawScenePass(frame);
-          if (outputs) planes = outputs.draw(frame, target, drawScenePass);
+          outputs?.draw(frame, target, drawScenePass);
           sceneTexture = target.colorTexture;
-        }
+        } else outputs?.reset();
       };
       try {
-        if (this.app) stopScene = this.app.onFrame(render);
+        if (this.onWorkerFrame) stopScene = this.onWorkerFrame(render);
+        else if (this.app) stopScene = this.app.onFrame(render);
         else render();
       } catch (error) { unregister(); outputs?.dispose(); transition?.dispose(); throw error; }
     }
@@ -776,6 +796,7 @@ export class Prd03PostSurface implements AuraPostSurface {
     if (this.disposed) return;
     this.disposed = true;
     const failures: unknown[] = [];
+    try { this.replaceStack(null); } catch (error) { failures.push(error); }
     for (const release of [...this.releases]) {
       try { release(); } catch (error) { failures.push(error); }
     }

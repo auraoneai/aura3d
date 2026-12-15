@@ -471,6 +471,11 @@ export const postEffectBuilders = {
     if (options.vertex && (!/\bvoid\s+main\s*\(/.test(options.vertex.glsl) || !/@vertex\s+fn\s+vs_post\s*\(/.test(options.vertex.wgsl))) {
       throw new AuraRuntimeError("invalid-material-spec", "shaderPass.vertex needs both GLSL main and WGSL @vertex fn vs_post");
     }
+    if ((options.loadOp !== undefined && options.loadOp !== "load" && options.loadOp !== "clear") ||
+        (options.storeOp !== undefined && options.storeOp !== "store") ||
+        ((options.loadOp !== undefined || options.storeOp !== undefined) && !options.destination)) {
+      throw new AuraRuntimeError("invalid-material-spec", "shaderPass loadOp and storeOp require a destination and supported operations");
+    }
     if (options.viewport && !options.destination || options.destination && (options.outputs || options.swap === true)) {
       throw new AuraRuntimeError("invalid-material-spec", "shaderPass viewport requires a single side destination");
     }

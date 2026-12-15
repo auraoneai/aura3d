@@ -135,6 +135,31 @@ function fixture(options: { autoStart?: boolean; bridgeEvents?: boolean; timeout
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("worker-backed root-app integration contracts", () => {
+  it("commits cloned post stack patches and retires worker registrations on shutdown", async () => {
+    const { createPostChain } = await import("../../../packages/engine/src/agent-api/post/postChain");
+    const { registeredPostPasses } = await import("../../../packages/rendering/src/contracts/post");
+    const f = fixture();
+    const ids = () => registeredPostPasses().map(p => p.id).filter(id => id.startsWith("prd03.custom.workerStack."));
+    const stack = (names: string[]) => createPostChain({ name: "workerStack", passes: names.map(name => ({
+      name, insertAt: "after-tonemap" as const, fragment: { glsl: "void main(){outColor=texture(u_color,v_uv);}" }
+    })) });
+    try {
+      await f.app.ready;
+      await f.app.patch!([{ app: "post.setChain", args: [structuredClone(stack(["first", "last"]))] }]);
+      expect(ids()).toHaveLength(2);
+      await f.app.patch!([{ app: "post.setChain", args: [structuredClone(stack(["last"]))] }]);
+      expect(ids()).toEqual(["prd03.custom.workerStack.last"]);
+      await f.app.patch!([{ app: "post.addChain", args: [7, structuredClone(createPostChain({ name: "independent", passes: stack(["added"]).passes }))] }]);
+      await f.app.patch!([{ app: "post.editChain", args: [7, { op: "enable", name: "added", enabled: false }] }]);
+      expect(registeredPostPasses().find(p => p.id === "prd03.custom.independent.added")?.enabled?.({} as never)).toBe(false);
+    } finally {
+      await f.app.dispose();
+      await f.stop();
+    }
+    expect(ids()).toEqual([]);
+    expect(registeredPostPasses().some(p => p.id === "prd03.custom.independent.added")).toBe(false);
+  });
+
   it("reports the actual backend after the initial mount and each successful replacement", async () => {
     const f = fixture();
     expect(f.app.backend).toBeUndefined();

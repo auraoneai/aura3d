@@ -1,3 +1,4 @@
+import { timedPass } from "../webgpu/PassTimestamps";
 import { createEffectsParticleComputeShader, encodeGPUParticleEffects, type GPUParticleEffectsInput } from "./GPUParticleBackend.js";
 
 /** Fixed authored camera, shared by clipping, billboard orientation and ground-ray fade. */
@@ -260,10 +261,10 @@ export class ResidentGPUParticleRenderer {
       const encoder = this.device.createCommandEncoder({ label: "resident-particles-simulate-lifecycle-draw" });
       encoder.clearBuffer(this.requests); encoder.clearBuffer(this.counters);
       const groups = this.auxiliaryGroup as { collect: unknown; recycle: unknown; reduce: unknown };
-      const dispatch = (pipeline: Pipeline, group: unknown) => { const pass=encoder.beginComputePass(timestampWrites());pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(this.options.count/64));pass.end(); };
+      const dispatch = (pipeline: Pipeline, group: unknown) => { const pass=encoder.beginComputePass(timedPass(this.device, "compute", timestampWrites(), "ResidentGPUParticleRenderer.pass"));pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(this.options.count/64));pass.end(); };
       if (dt > 0) { dispatch(this.effectsPipeline,this.effectsGroup);dispatch(this.collect,groups.collect);dispatch(this.lifecycle,groups.recycle); }
       dispatch(this.reduce,groups.reduce);
-      const draw=encoder.beginRenderPass({...timestampWrites(),colorAttachments:[{view:this.context.getCurrentTexture().createView(),loadOp:"clear",storeOp:"store",clearValue:{r:.018,g:.028,b:.05,a:1}}]});
+      const draw=encoder.beginRenderPass(timedPass(this.device, "render", {...timestampWrites(),colorAttachments:[{view:this.context.getCurrentTexture().createView(),loadOp:"clear",storeOp:"store",clearValue:{r:.018,g:.028,b:.05,a:1}}]}, "ResidentGPUParticleRenderer.draw"));
       if(this.visualFlags&1){draw.setPipeline(this.ribbon);draw.setBindGroup(0,this.ribbonGroup);draw.draw(6*(this.trailDepth-1),Math.ceil(this.options.count/4));}
       draw.setPipeline(this.sprite);draw.setBindGroup(0,this.spriteGroup);draw.draw(6,this.options.count);draw.end();
       encoder.copyBufferToBuffer(this.counters,0,readback,0,completionReadbackBytes);
@@ -316,10 +317,10 @@ export class ResidentGPUParticleRenderer {
     let scopePending = true;
     try {
       const encoder = this.device.createCommandEncoder({ label: "resident-particle-diagnostic-clear-map-only" });
-      const clear = encoder.beginRenderPass({ colorAttachments: [{
+      const clear = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{
         view: this.context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store",
         clearValue: { r: .018, g: .028, b: .05, a: 1 },
-      }] });
+      }] }, "ResidentGPUParticleRenderer.clear"));
       clear.end();
       encoder.copyBufferToBuffer(this.counters, 0, this.readback, 0, 128);
       this.device.queue.submit([encoder.finish()]); this.submissions++;

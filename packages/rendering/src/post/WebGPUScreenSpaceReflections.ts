@@ -1,4 +1,4 @@
-import type { SsrReceivers } from "./SsrReceivers";
+import type { SsrHistory, SsrReceivers } from "./SsrReceivers";
 import { RenderDeviceError } from "../RenderDevice";
 import { SSR_TRACE_UNIFORM_BYTES } from "./shaders/ssr.wgsl";
 
@@ -85,13 +85,17 @@ export function validateWebGPUSsrFrame(frame: unknown): WebGPUSsrFrame {
 }
 
 /** Packed `SsrTraceUniforms` for a full-resolution `width` x `height` source. */
-export function webgpuSsrTraceUniforms(frame: WebGPUSsrFrame, options: WebGPUSsrOptions, width: number, height: number, receivers?: SsrReceivers): Float32Array {
+export function webgpuSsrTraceUniforms(frame: WebGPUSsrFrame, options: WebGPUSsrOptions, width: number, height: number, receivers?: SsrReceivers, history?: SsrHistory): Float32Array {
   const data = new Float32Array(SSR_TRACE_UNIFORM_BYTES / 4);
   data.set(frame.projection, 0);
   data.set(frame.inverseProjection, 16);
   data.set([width, height, frame.far, options.maxDistance, options.thickness, options.roughness, options.steps,
     frame.orthographic ? 1 : 0, frame.clipRange === "zero-to-one" ? 1 : 0, frame.clearDepth, 0, 0], 32);
   data.set([receivers?.falloff ?? 1, receivers?.fresnel === false ? 0 : 1, receivers?.masked ? receivers.count : -1, receivers?.stochastic ? 1 : 0], 44);
+  if (history) {
+    data.set([0.5 * history.jitter[0], -0.5 * history.jitter[1]], 42);
+    data.set(history.viewToPrevClip, data.length - 16);
+  }
   if (receivers?.inverseView) {
     data.set(receivers.inverseView, 48);
     data.set(receivers.bounds, 64);
@@ -100,6 +104,6 @@ export function webgpuSsrTraceUniforms(frame: WebGPUSsrFrame, options: WebGPUSsr
 }
 
 /** Packed `SsrCompositeUniforms`. */
-export function webgpuSsrCompositeUniforms(options: WebGPUSsrOptions, receivers?: SsrReceivers): Float32Array {
-  return new Float32Array([options.intensity * (receivers?.opacity ?? 1), receivers?.masked ? 1 : 0, 0, 0]);
+export function webgpuSsrCompositeUniforms(options: WebGPUSsrOptions, receivers?: SsrReceivers, guided = false): Float32Array {
+  return new Float32Array([options.intensity * (receivers?.opacity ?? 1), receivers?.masked || guided ? 1 : 0, 0, 0]);
 }

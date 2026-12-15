@@ -758,6 +758,7 @@ export function staticForwardFeatureInputs(
   const bindings = (input ?? material).textureBindingsSnapshot();
   return [device.generation, flags, features, lobes, material, material.getFeatureRevision(),
     input instanceof MaterialInstance ? input.getFeatureOverrideRevision() : 0,
+    surfaceEnvironment(item)?.texture?.dimension, surfaceProbeSH(item) !== undefined,
     bindings.reduce((count, binding) => count + Number(binding.texture?.disposed === true), 0),
     material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
     item.label?.startsWith("prd10.wind:") === true,
@@ -2421,7 +2422,7 @@ export class ForwardPass extends BaseRenderPass {
           : bindMaterial(shader);
       } else {
       if (combined && error instanceof MaterialBindingError) return false;
-      if (item.depthOutput || this.options.weightedTransparency || !(error instanceof MaterialBindingError) || rendererQrFlags(device).on("A3D_QR_STRICT") || advancedLighting || clipping.groups.length > 0
+      if (item.sceneGuide || item.depthOutput || this.options.weightedTransparency || !(error instanceof MaterialBindingError) || rendererQrFlags(device).on("A3D_QR_STRICT") || advancedLighting || clipping.groups.length > 0
         || (generated && (device.kind === "webgpu" || (this.lastProgramFeatures && requiresGeneratedEffectsProgram(this.lastProgramFeatures))))) throw error;
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "material-binding");
       warnBindingOnce(item, baseMaterial, error, generated);
@@ -2582,6 +2583,11 @@ export class ForwardPass extends BaseRenderPass {
     const rawStages = baseMaterial instanceof PortableShaderMaterial && baseMaterial.sources.wgsl?.raw;
     if (!rawStages) applyCameraUniforms(this.options.cameraPosition, item, shader, uniforms);
     applyAlphaCutoffUniform(item, shader, uniforms);
+    if (item.sceneGuide?.channel === "id") uniforms.set("u_sceneId", item.sceneGuide.bytes);
+    if (item.sceneGuide?.channel === "velocity") {
+      uniforms.set("u_scenePrevious", item.sceneGuide.previousClip);
+      uniforms.set("u_sceneHalfSize", item.sceneGuide.halfSize);
+    }
     applyWrinkleUniform(item, shader, uniforms);
     if (this.options.weightedTransparency) {
       const { phase, bindings } = this.options.weightedTransparency;
@@ -3259,6 +3265,7 @@ export class ForwardPass extends BaseRenderPass {
         throw new RenderDeviceError("Skinned render item geometry requires joint and weight attributes", "SKINNING_GEOMETRY_CONTRACT", { material: material.name });
       }
       if (item?.skinning && geometryHasSkin((a) => geometryHasAttribute(item.geometry, a)) && this.lastProgramFeatures.features["prd06.deform"] === undefined) {
+        if (item.sceneGuide) throw new RenderDeviceError("Scene guides require generated skinning", "POST_SCENE_SKINNING_UNSUPPORTED");
         if (photometric?.active) {
           this.photometricUnsupported("skinning-unsupported", "The generated profile shader cannot skin this draw; scalar lighting is used.");
           photometric.active = false;
@@ -3338,6 +3345,7 @@ export class ForwardPass extends BaseRenderPass {
         return undefined;
       }
     }
+    if (item?.sceneGuide) throw new RenderDeviceError("Scene guides require a generated surface", "POST_SCENE_PROGRAM_UNSUPPORTED");
     if (item?.depthOutput) throw new RenderDeviceError("Depth output requires the generated surface program", "DEPTH_OUTPUT_UNSUPPORTED");
     if (staticCapture?.generatedRequested) return undefined;
     if (this.options.nativeDepthCoverage) throw new RenderDeviceError("Native depth coverage requires a generated forward program", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
@@ -3409,12 +3417,12 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
     const options = this.options;
-    const input = !material.renderState.alphaHash && material.renderState.premultipliedAlpha === undefined
+    const input = !item?.sceneGuide && !material.renderState.alphaHash && material.renderState.premultipliedAlpha === undefined
       && !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
-    const outputHook = item?.depthOutput ? depthOutputHook(item.depthOutput) : this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
+    const outputHook = item?.sceneGuide ? undefined : item?.depthOutput ? depthOutputHook(item.depthOutput) : this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
     const key = input && [...input, outputHook, item?.depthOutput?.alphaCutoff, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
       forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
       options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
@@ -3427,6 +3435,12 @@ export class ForwardPass extends BaseRenderPass {
       if (cached && sameForwardFeatureInputs(cached.key, key)) return cached.features;
     }
     let base = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    if (item?.sceneGuide) {
+      if (base.lighting !== "lit" || base.alphaMode === "blend" || item.depthOutput) {
+        throw new RenderDeviceError("Scene guides require opaque or masked PBR surfaces", "POST_SCENE_PROGRAM_UNSUPPORTED");
+      }
+      base = { ...base, features: { ...base.features, "a3d.sceneGuide": item.sceneGuide.channel } };
+    }
     if (item?.depthOutput?.alphaCutoff !== undefined) base = { ...base, alphaMode: "mask" };
     const features = outputHook ? { ...base, features: { ...base.features, [OUTPUT_HOOK_FEATURE]: outputHook } } : base;
     if (key && effective) {
@@ -5228,6 +5242,7 @@ export function applyEnvironmentLightingUniforms(
   uniforms: Map<string, UniformValue>,
   e3: { readonly conjunction?: boolean; readonly generated?: boolean } = {}
 ): void {
+  if (!environment && surfaceEnvironment(item)) environment = { color: [0, 0, 0], intensity: 0 };
   const generatedE3Conjunction = e3.conjunction === true && e3.generated === true;
   const frozenE3Conjunction = e3.conjunction === true && e3.generated !== true;
   if (!environment) {
@@ -5260,7 +5275,7 @@ export function applyEnvironmentLightingUniforms(
   }
   uniforms.set("u_environmentColor", color);
   uniforms.set("u_environmentIntensity", environment.intensity);
-  applyProceduralEnvironmentMapUniforms(environment.proceduralMap, item, shader, uniforms, generatedE3Conjunction);
+  applyProceduralEnvironmentMapUniforms(surfaceEnvironment(item) ? undefined : environment.proceduralMap, item, shader, uniforms, generatedE3Conjunction);
   const sampledEnvironment = withItemEnvironmentCube(environment, item);
   applySampledEnvironmentMapUniforms(sampledEnvironment, item, shader, uniforms, frozenE3Conjunction);
   if (frozenE3Conjunction) {
@@ -5346,7 +5361,10 @@ export function applyGeneratedEnvironmentMapUniforms(
     expectedColorSpace: binding.expectedColorSpace,
     expectedDimension: dimension
   }));
-  uniforms.set("u_environmentMapIntensity", intensity);
+  // Generated sampled shaders consume a single combined multiplier. Frozen
+  // shaders and the probe path multiply by the material gain separately.
+  const gain = item.material?.getParameter?.("u_materialEnvironmentIntensity");
+  uniforms.set("u_environmentMapIntensity", intensity * (typeof gain === "number" ? gain : 1));
   uniforms.set("u_environmentMapRotation", rotation);
   uniforms.set("u_environmentMapMaxLod", Math.max(mipCount - 1, 0));
   uniforms.set("u_environmentMapEncoding", encoding === "rgbe" ? 1 : encoding === "linear" ? 2 : 0);
@@ -5413,7 +5431,7 @@ export function prd02IblEnvironmentAvailable(
   environment: EnvironmentLightingOptions | undefined,
   _item?: RenderItem
 ): boolean {
-  return !surfaceEnvironment(_item) && environment?.environmentProbe?.sh9?.length === 27;
+  return surfaceEnvironment(_item) ? surfaceProbeSH(_item) !== undefined : environment?.environmentProbe?.sh9?.length === 27;
 }
 
 /**
@@ -5446,7 +5464,8 @@ export function applyPrd02EnvironmentUniforms(
   material: Material | MaterialInstance,
   uniforms: Map<string, UniformValue>
 ): void {
-  const env = environment ? withItemEnvironmentCube(environment, item) : undefined;
+  const env = environment || surfaceEnvironment(item)
+    ? withItemEnvironmentCube(environment ?? { color: [0, 0, 0], intensity: 0 }, item) : undefined;
   const cubeTexture = env?.environmentCubeMapTexture?.texture ?? undefined;
   const sceneProbe = env?.environmentProbe ?? null;
   // A selected per-item cube (`withItemEnvironmentCube` already folded it
@@ -5468,7 +5487,7 @@ export function applyPrd02EnvironmentUniforms(
         ? {
             specularCube: cubeTexture,
             mipCount: env?.environmentMapMipCount ?? Math.max(1, cubeTexture.cubeFaces[0]?.mipLevels.length ?? 1),
-            sh9: new Float32Array(0)
+            sh9: surfaceProbeSH(item) ?? new Float32Array(0)
           }
         : null);
   const knobDiffuse = env?.environmentMapIntensity ?? 0;
@@ -5616,24 +5635,32 @@ function surfaceEnvironment(item?: RenderItem): TextureBinding | undefined {
   return isTextureBinding(binding) && binding.texture ? binding : undefined;
 }
 
+function surfaceProbeSH(item?: RenderItem): Float32Array | undefined {
+  const sh = item?.material?.getParameter?.("u_surfaceSH");
+  if (sh instanceof Float32Array && sh.length === 27) return sh;
+  return Array.isArray(sh) && sh.length === 27 ? new Float32Array(sh) : undefined;
+}
+
 function withItemEnvironmentCube(environment: EnvironmentLightingOptions, item: RenderItem): EnvironmentLightingOptions {
   const surface = surfaceEnvironment(item);
-  const yaw = item.material?.getParameter?.("u_surfaceYaw");
+  const yaw = item.material?.getParameter?.("u_surfaceYawEnabled") === 1
+    ? item.material.getParameter("u_surfaceYaw") : undefined;
+  // The material API uses radians while the sampled-lighting packet uses turns.
+  const turns = typeof yaw === "number" ? yaw / (2 * Math.PI) : undefined;
   if (surface?.texture) {
     const cube = surface.texture.dimension === "cube";
-    const intensity = item.material?.getParameter("u_materialEnvironmentIntensity");
+    const mips = item.material?.getParameter("u_surfaceMips");
     return {
-      ...environment, environmentProbe: undefined,
+      ...environment, environmentProbe: undefined, environmentProbeBlend: undefined, environmentOrientation: undefined,
       environmentMapTexture: cube ? undefined : surface,
       environmentCubeMapTexture: cube ? surface : undefined,
       environmentMapEncoding: surface.texture.colorSpace === "srgb" ? "srgb" : "linear",
-      environmentMapIntensity: typeof intensity === "number" ? intensity : 1,
-      environmentMapSpecularIntensity: typeof intensity === "number" ? intensity : 1,
-      environmentMapRotation: typeof yaw === "number" ? yaw : 0,
-      environmentMapMipCount: Math.max(1, surface.texture.cubeFaces[0]?.mipLevels.length ?? surface.texture.mipLevels.length)
+      environmentMapIntensity: 1, environmentMapSpecularIntensity: 1,
+      environmentMapRotation: turns ?? 0,
+      environmentMapMipCount: typeof mips === "number" ? mips : surface.texture.mipLevelCount
     };
   }
-  if (typeof yaw === "number") environment = { ...environment, environmentMapRotation: yaw };
+  if (turns !== undefined) environment = { ...environment, environmentMapRotation: turns, environmentOrientation: undefined };
   if (!item.environmentCube) return environment;
   // threejs-parity SC-01: the scene's sampled-environment knobs describe the
   // scene environment map, not a draw's own cube. three's `material.envMap`

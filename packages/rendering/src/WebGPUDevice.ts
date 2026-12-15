@@ -1,3 +1,4 @@
+import { timedPass } from "./webgpu/PassTimestamps";
 import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { CUSTOM_TONE_WGSL } from "./shaders/CustomToneCurve";
 import { toneCurveUniform } from "./output/customToneCurve";
@@ -14,7 +15,7 @@ import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
 import { reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor } from "./ShaderFailures";
 import { registerFrameTimer, retireFrameTimer } from "./webgpu/FrameTimestamps";
 import { WEBGPU_EXTENSION_ATLAS_WGSL, webgpuExtensionAtlasUniforms } from "./WebGPUExtensionAtlas";
-import { ssrReceivers } from "./post/SsrReceivers";
+import { ssrHistory, ssrReceivers } from "./post/SsrReceivers";
 import { resolveAoKernel } from "./post/AoKernel";
 import { hasSsrGuides, isSsrTarget } from "./post/SsrMaterialGuides";
 import {
@@ -151,7 +152,7 @@ import { WebGPULinearDepth, linearizeWebGPUDepthSample, type WebGPULinearDepthDr
 import { NATIVE_DOF_CA_WGSL, NATIVE_DOF_FINALIZE_WGSL, NATIVE_DOF_VIGNETTE_WGSL, nativeDofCustomAnchorPrecedesDof, type NativeDofDisplayStages } from "./webgpu/NativeDofDisplayStages";
 import { WebGPUDepthOfField, nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions, type WebGPUDepthOfFieldDraw } from "./post/WebGPUDepthOfField";
 import { resolveWebGPUSsrOptions, validateWebGPUSsrFrame, webgpuSsrCompositeUniforms, webgpuSsrTraceUniforms } from "./post/WebGPUScreenSpaceReflections";
-import { SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
+import { ssrHistoryTrace, SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
 import { nativeScreenControls, validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
 import { NATIVE_EFFECT_WGSL } from "./webgpu/NativeEffectShaders.wgsl";
 import { invertMat4, type Mat4 } from "@aura3d/scene";
@@ -4320,12 +4321,12 @@ export class WebGPUDevice implements RenderDevice {
     const group = this.device.createBindGroup({ label: "native-dof-msaa-resolve-bind", layout: bindLayout, entries: [
       { binding: 0, resource: producer.nativeView }, { binding: 1, resource: coverage.view }, { binding: 2, resource: depthView }] });
     const encoder = this.device.createCommandEncoder({ label: "native-dof-msaa-resolve-encoder" });
-    const pass = encoder.beginRenderPass({ label: "native-dof-msaa-resolve-pass",
+    const pass = encoder.beginRenderPass(timedPass(this.device, "render", { label: "native-dof-msaa-resolve-pass",
       colorAttachments: [
         { view: target.nativeView, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" },
         { view: target.nativeExtraColors[0]!.view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" }],
       depthStencilAttachment: { view: target.nativeDepthView, depthClearValue: clearDepth, depthLoadOp: "clear", depthStoreOp: "store",
-        ...(hasStencil ? { stencilClearValue: 0, stencilLoadOp: "clear" as const, stencilStoreOp: "store" as const } : {}) } } as WebGPURenderPassDescriptorLike);
+        ...(hasStencil ? { stencilClearValue: 0, stencilLoadOp: "clear" as const, stencilStoreOp: "store" as const } : {}) } } as WebGPURenderPassDescriptorLike, "WebGPUDevice.pass"));
     if (!pass.setBindGroup) throw new RenderDeviceError("Native depth-of-field resolve cannot bind resources", "WEBGPU_DOF_HOST_UNAVAILABLE");
     pass.setPipeline(pipeline); pass.setBindGroup(0, group); pass.draw(3, 1, 0); pass.end();
     const finished = encoder.finish();
@@ -5528,10 +5529,10 @@ export class WebGPUDevice implements RenderDevice {
       this.flushNativeRenderTargetClear(target);
       if (target.nativeNeedsClear) throw new RenderDeviceError("Render-target initialization could not be submitted", "WEBGPU_TARGET_CLEAR_UNAVAILABLE");
       const encoder = this.device.createCommandEncoder({ label: `${target.label}-color-${attachment}-clear` });
-      const pass = encoder.beginRenderPass({ label: `${target.label}-color-${attachment}-clear-pass`, colorAttachments: views.map((view, index) => ({
+      const pass = encoder.beginRenderPass(timedPass(this.device, "render", { label: `${target.label}-color-${attachment}-clear-pass`, colorAttachments: views.map((view, index) => ({
         view, ...(index === 0 ? nativeColorSlice(target) : {}), ...(target.sampleCount > 1 ? { resolveTarget: resolveViews[index] } : {}),
         ...(index === attachment ? { clearValue: webgpuClearValue((target.colorTextures ?? [target.colorTexture])[index]?.format ?? "rgba8", clearColor) } : {}), loadOp: index === attachment ? "clear" as const : "load" as const, storeOp: "store" as const
-      })) });
+      })) }, "WebGPUDevice.pass"));
       pass.end();
       const resources = [...colors, target.nativeMultisampleTexture, ...target.nativeExtraColors.map((entry) => entry.multisampleNative)]
         .filter((resource): resource is WebGPUTextureLike => resource !== null);
@@ -6388,7 +6389,7 @@ export class WebGPUDevice implements RenderDevice {
    * source's format. `options.webgpuFrame` is the renderer-attached
    * `WebGPUSsrFrame`; the other fields follow the v2 S3 options.
    */
-  executeWebGPUSsr(source: RenderTarget, options: Readonly<Record<string, unknown>> = {}, depthSource: RenderTarget = source): RenderTarget {
+  executeWebGPUSsr(source: RenderTarget, options: Readonly<Record<string, unknown>> = {}, depthSource: RenderTarget = source, temporal?: WebGPUTemporalInputs): RenderTarget {
     const src = this.requireRenderTarget(source);
     // `depthSource` is the scene target when an earlier native stage (S2 AO) already replaced the color with a depthless target.
     const dsrc = this.requireRenderTarget(depthSource);
@@ -6410,22 +6411,25 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("WebGPU SSR of rgba32f requires float32-filterable", "WEBGPU_FLOAT32_FILTERABLE_REQUIRED");
     }
     const depthView = this.depthOnlyView(dsrc.nativeDepthTexture);
-    const trace = this.transientPostTarget({ width: receivers.masked ? src.width : Math.max(1, Math.ceil(src.width / 2)),
-      height: receivers.masked ? src.height : Math.max(1, Math.ceil(src.height / 2)),
+    const history = ssrHistory(temporal, frame.view, frame.orthographic);
+    const guided = !receivers.masked && hasSsrGuides(dsrc);
+    const fullTrace = receivers.masked || guided;
+    const trace = this.transientPostTarget({ width: fullTrace ? src.width : Math.max(1, Math.ceil(src.width / 2)),
+      height: fullTrace ? src.height : Math.max(1, Math.ceil(src.height / 2)),
       format: "rgba16f", depth: false, label: "a3d-webgpu-ssr-trace" });
     let out: RenderTarget | undefined;
     try {
-      const guided = !receivers.masked && hasSsrGuides(dsrc);
-      const fragment = guided ? (multisampled ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL)
+      const fragment = history ? ssrHistoryTrace(guided, multisampled) : guided ? (multisampled ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL)
         : multisampled ? SSR_TRACE_MSAA_WGSL : SSR_TRACE_WGSL;
       const views = [src.nativeView, depthView];
       if (guided) views.push(dsrc.nativeExtraColors[0]!.view, dsrc.nativeExtraColors[1]!.view);
-      this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}${guided ? "-material" : ""}`, fragment, entryPoint: "fs_ssr_trace",
-        uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height, receivers), views, target: trace });
+      if (history) views.push(this.requireRenderTarget(history.color).nativeView, this.requireRenderTarget(history.depth).nativeView);
+      this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}${guided ? "-material" : ""}${history ? "-history" : ""}`, fragment, entryPoint: "fs_ssr_trace",
+        uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height, receivers, history), views, target: trace });
       out = this.transientPostTarget({ width: src.width, height: src.height, format, depth: false, label: "a3d-webgpu-ssr" });
       const traceView = this.requireRenderTarget(trace).nativeView;
       this.runWebGPUFullscreenPass({ label: "webgpu-ssr-composite", fragment: SSR_COMPOSITE_WGSL, entryPoint: "fs_ssr_composite",
-        uniforms: webgpuSsrCompositeUniforms(ssr, receivers), views: [src.nativeView, traceView], target: out });
+        uniforms: webgpuSsrCompositeUniforms(ssr, receivers, guided), views: [src.nativeView, traceView], target: out });
       this.nativeSsrPasses += 1;
       return out;
     } catch (error) {
@@ -7417,7 +7421,7 @@ export class WebGPUDevice implements RenderDevice {
       const ssrPass = options.passes.find(pass => pass.name === "ssr");
       if (ssrPass) {
         if (!hasSsrGuides(source) && ssrPass.options["mirrorIds"] === undefined) recordPostSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE", diagnosticToken);
-        track(this.executeWebGPUSsr(current, ssrPass.options, source));
+        track(this.executeWebGPUSsr(current, ssrPass.options, source, options.postFrameContext?.cameraCut ? undefined : options.nativeTaa?.inputs));
         if (diagnosticToken) recordPostStage(`S3:ssr-${resolveWebGPUSsrOptions(ssrPass.options).steps}`, diagnosticToken);
       }
       // v2 S4: god rays precede TAA and depth of field.
@@ -7856,7 +7860,7 @@ export class WebGPUDevice implements RenderDevice {
         return;
       }
       const encoder = this.device.createCommandEncoder({ label: `${args.label}-encoder` });
-      const pass = encoder.beginRenderPass(passDescriptor());
+      const pass = encoder.beginRenderPass(timedPass(this.device, "render", passDescriptor(), "WebGPUDevice.pass"));
       if (!pass.setBindGroup) throw new RenderDeviceError("Native depth-of-field pass cannot bind resources", "WEBGPU_DOF_HOST_UNAVAILABLE");
       pass.setPipeline(pipeline); pass.setBindGroup(0, group); pass.draw(3, 1, 0); pass.end();
       const finished = encoder.finish();
@@ -8667,6 +8671,13 @@ export class WebGPUDevice implements RenderDevice {
       recordPostStage(`custom:${pass.id}@${pass.insertAt}`, diagnosticToken);
       const saveNames = postPassSaveNames(pass);
       const written = this.requireRenderTarget(target);
+      for (const plane of pass.scenePlanes?.() ?? []) {
+        const owned = this.requireRenderTarget(plane.target);
+        const extra = owned.nativeExtraColors[plane.index - 1];
+        const view = plane.index === 0 ? owned.nativeView : extra?.sampledView ?? extra?.view;
+        if (!view || plane.target.disposed) throw new Error(`POST_SCENE_PLANE_INVALID:${plane.name}`);
+        savedBuffers.set(plane.name, { target: plane.target, view });
+      }
       for (const name of saveNames) savedBuffers.set(name, { target, view: written.nativeView });
       if (extraOutputs.length > 0) {
         // Location 0 is saved above; each extra output is saved under its own name. The chain's colour is unchanged.
@@ -8858,7 +8869,7 @@ export class WebGPUDevice implements RenderDevice {
         return;
       }
       const encoder = this.device.createCommandEncoder({ label: `${args.label}-encoder` });
-      const pass = encoder.beginRenderPass(passDescriptor());
+      const pass = encoder.beginRenderPass(timedPass(this.device, "render", passDescriptor(), "WebGPUDevice.pass"));
       pass.setPipeline(pipeline);
       pass.setBindGroup?.(0, group);
       if (args.viewport && target) pass.setViewport?.(args.viewport.x, target.height - args.viewport.y - args.viewport.height, args.viewport.width, args.viewport.height, 0, 1);
@@ -10367,7 +10378,7 @@ export class WebGPUDevice implements RenderDevice {
       assertCurrent();
       const encoder = native.createCommandEncoder({ label: `${command.label ?? "draw"}-encoder` });
       assertCurrent();
-      const pass = encoder.beginRenderPass({
+      const pass = encoder.beginRenderPass(timedPass(this.device, "render", {
         label: `${command.label ?? "draw"}-pass`,
         colorAttachments: [{
           view: nativeView,
@@ -10383,7 +10394,7 @@ export class WebGPUDevice implements RenderDevice {
           ...(webgpuDepthFormatHasStencil(target?.nativeDepthFormat ?? DEPTH_TEXTURE_FORMAT)
             ? { stencilClearValue: 0, stencilLoadOp: shouldClear ? "clear" as const : "load" as const, stencilStoreOp: "store" as const } : {})
         } } : {})
-      });
+      }, "WebGPUDevice.pass"));
       assertCurrent();
       if (!pass.executeBundles || !pass.setBindGroup || (index && (!pass.setIndexBuffer || !pass.drawIndexed))) {
         pass.end();
@@ -11331,7 +11342,7 @@ export class WebGPUDevice implements RenderDevice {
       };
       let pass: WebGPURenderPassEncoderLike;
       if (encoder) {
-        pass = encoder.beginRenderPass(passDescriptor());
+        pass = encoder.beginRenderPass(timedPass(this.device, "render", passDescriptor(), "WebGPUDevice.render"));
         this.nativeRenderPasses += 1;
       } else {
         const depthSlice = this.activeRenderTarget?.nativeDepthSlice;
@@ -11610,7 +11621,7 @@ export class WebGPUDevice implements RenderDevice {
       ]
     });
     const encoder = this.device.createCommandEncoder({ label: `${target.label}-msaa-reseed-encoder` });
-    const pass = encoder.beginRenderPass({
+    const pass = encoder.beginRenderPass(timedPass(this.device, "render", {
       label: `${target.label}-msaa-reseed-pass`,
       colorAttachments: [{
         view: target.nativeMultisampleView,
@@ -11618,7 +11629,7 @@ export class WebGPUDevice implements RenderDevice {
         loadOp: "clear",
         storeOp: "store"
       }]
-    });
+    }, "WebGPUDevice.pass"));
     pass.setPipeline(pipeline);
     pass.setBindGroup?.(0, group);
     pass.draw(3, 1, 0);
@@ -11650,7 +11661,7 @@ export class WebGPUDevice implements RenderDevice {
     assertCurrent();
     const encoder = this.device.createCommandEncoder({ label: `${target.label}-native-clear` });
     assertCurrent();
-    const pass = encoder.beginRenderPass({
+    const pass = encoder.beginRenderPass(timedPass(this.device, "render", {
       label: `${target.label}-native-clear-pass`,
       colorAttachments: [...(drawView ? [{
         view: drawView,
@@ -11677,7 +11688,7 @@ export class WebGPUDevice implements RenderDevice {
             }
           }
         : {})
-    });
+    }, "WebGPUDevice.pass"));
     this.nativeRenderPasses += 1;
     pass.end();
     assertCurrent();
@@ -11785,7 +11796,7 @@ export class WebGPUDevice implements RenderDevice {
     batch.pass?.end();
     batch.pass = null;
     batch.bound = emptyBatchPassBindings();
-    batch.pass = batch.encoder.beginRenderPass(descriptor());
+    batch.pass = batch.encoder.beginRenderPass(timedPass(this.device, "render", descriptor(), "WebGPUDevice.render"));
     batch.passKey = key;
     this.nativeRenderPasses += 1;
     return batch.pass;

@@ -7,6 +7,7 @@ import type { AuraWorkerEndpoint, AuraWorkerFrameResult, AuraWorkerHostEndpoint,
 import { applyWorkerNodePatch, collectWorkerPatchTransferables, type AuraWorkerAppCall } from "./workerPatch.js";
 import { isCoarsePointerDevice, setWorkerCoarsePointer } from "../platform.js";
 import { bindWorkerAtmosphere, type WorkerAtmosphereBinding } from "./workerAtmosphere.js";
+import { createWorkerChainReceiver } from "./workerPostChains.js";
 import { createWorkerEffectsReplayer } from "./workerEffects.js";
 import type { AuraRuntimeNodeRegistry } from "../nodes/types.js";
 import type { AuraAssetsOption } from "../../contracts/assets.js";
@@ -680,6 +681,8 @@ type WorkerRendererFactory = (canvas: OffscreenCanvas, scene: AuraSceneSnapshot,
  * keeps the current scene.
  */
 export interface AuraWorkerRuntimeOptions {
+  /** Resolve device-bound scenes, history, targets and texture IDs inside the worker. */
+  readonly postResources?: () => import("../post/postDag.js").PostGraphResources;
   /**
    * Override for custom devices or browser-shaped source tests. The default
    * compiles Aura3D scenes. Custom renderers own their asset acquisitions and
@@ -755,7 +758,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   let postBridge: typeof import("../postBridge.js") | undefined;
   let outputBridge: typeof import("../../lanes/prd01/outputSurface.js") | undefined;
   let flagsModule: typeof import("../../contracts/flags.js") | undefined;
-  let postSurface: import("../../contracts/post.js").AuraPostSurface | undefined;
+  let postSurface: import("../postBridge.js").Prd03PostSurface | undefined;
+  const chainReceiver = createWorkerChainReceiver(options.postResources);
+  const postFrames = new Set<() => void>();
   const postPassReleases = new Map<number, () => void>();
   // 5.4 `app.atmosphere` calls: the live worker atmospheres (one per mounted renderer) and the merged state that a
   // new mount replays without a transition (a remount rebuilds the atmosphere).
@@ -1025,13 +1030,22 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     // compiler reads for this canvas, and custom passes register under its scope. Same flags as the worker renderer.
     if (!postSurface) {
       const flags = flagsModule!.qrFlagsWithAnimationMixer(flagsModule!.resolveQrFlags({ ...(renderFlags?.qualityRebuild === undefined ? {} : { options: renderFlags.qualityRebuild }), ...(renderFlags?.url === undefined ? {} : { url: renderFlags.url }) }), renderFlags?.animationMixer);
-      postSurface = new postBridge.Prd03PostSurface(flags, canvas as unknown as ConstructorParameters<typeof postBridge.Prd03PostSurface>[1]);
+      postSurface = new postBridge.Prd03PostSurface(flags, canvas as unknown as ConstructorParameters<typeof postBridge.Prd03PostSurface>[1],
+        undefined, render => {
+          postFrames.add(render);
+          return () => { postFrames.delete(render); };
+        });
     }
     switch (call) {
       case "post.setEffect": postSurface.setEffect(args[0] as string, args[1] as Record<string, number | string | boolean | number[]>); break;
       case "post.setEffectEnabled": postSurface.setEffectEnabled(args[0] as string, args[1] as boolean); break;
       case "post.setQualityTier": postSurface.setQualityTier(args[0] as Parameters<NonNullable<typeof postSurface>["setQualityTier"]>[0]); break;
       case "post.setPassUniform": postSurface.setPassUniform?.(args[0] as string, args[1] as string, args[2] as number | readonly number[]); break;
+      case "post.setChain":
+      case "post.addChain":
+      case "post.editChain":
+        chainReceiver.apply(postSurface, call, args);
+        break;
       case "post.addPostPass": {
         const token = args[0] as number;
         postPassReleases.get(token)?.();
@@ -1239,6 +1253,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (suspended()) return;
       if (!renderer) throw new AuraWorkerError("Worker renderer is not initialized.", "not-initialized");
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
+      for (const render of postFrames) render();
       const drawCalls = renderer.renderAsync ? await renderer.renderAsync(frame.time) : renderer.render(frame.time);
       if (suspended()) return;
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
@@ -1271,6 +1286,10 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       }
       try { await scheduler.dispose(); } catch (error) { failures.push(error); }
       try { await tail; } catch (error) { failures.push(error); }
+      try { chainReceiver.dispose(); } catch (error) { failures.push(error); }
+      try { postSurface?.dispose(); } catch (error) { failures.push(error); }
+      postFrames.clear();
+      postPassReleases.clear();
       try { await disposeRenderer(); } catch (error) { failures.push(error); }
       for (const handle of sceneTextures) { try { handle.dispose(); } catch (error) { failures.push(error); } }
       sceneTextures.clear();
@@ -1429,6 +1448,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
             if (typeof canvas.convertToBlob !== "function") throw new AuraWorkerError("OffscreenCanvas PNG capture is unavailable.", "screenshot-unavailable", "recoverable");
             const time = lastFrame?.time ?? 0;
+            for (const render of postFrames) render();
             const drawCalls = renderer.renderAsync ? await renderer.renderAsync(time) : renderer.render(time);
             if (closing || controller.signal.aborted) throw cancelled();
             if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device was lost while capturing.", "device-lost", "recoverable");

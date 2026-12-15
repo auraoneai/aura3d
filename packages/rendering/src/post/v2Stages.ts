@@ -27,7 +27,7 @@
  * RenderDevice::resolveRenderTargetFormat).
  */
 
-import { ssrReceivers } from "./SsrReceivers";
+import { ssrHistory, ssrReceivers } from "./SsrReceivers";
 import { resolveAoKernel } from "./AoKernel";
 import { hasSsrGuides } from "./SsrMaterialGuides";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
@@ -1119,6 +1119,11 @@ function runCustomPassOnTexture(
         if (sideOnlyLeases.has(stale)) scratch.release(stale);
       }
     };
+    for (const plane of pass.scenePlanes?.() ?? []) {
+      const texture = plane.target.colorTextures?.[plane.index] ?? (plane.index === 0 ? plane.target.colorTexture : undefined);
+      if (!texture || texture.disposed || plane.target.disposed) throw new Error(`POST_SCENE_PLANE_INVALID:${plane.name}`);
+      save(plane.name, { colorHandle: host.textureRegistry.getTextureHandle(texture), width: plane.target.width, height: plane.target.height });
+    }
     const glTarget = asGlTarget(target);
     if (!lease) {
       // Several outputs: location 0 under the pass's saved names, each extra output under its own name.
@@ -1720,21 +1725,21 @@ export function runV2HdrStages(
     // Reprojected previous colour: the TAA history (last frame's resolved
     // HDR) through prevViewProj · inv(view); without TAA history the trace
     // samples this frame's HDR at the hit.
-    const history = taaActive && temporal?.v2 && temporalCanAccumulate(temporal.historyValid, temporal.v2.unsupportedMotion)
-      ? temporal : undefined;
-    const viewToPrevClip = history
-      ? Float32Array.from(multiplyMat4(Array.from(history.v2!.previous) as unknown as Mat4, invertMat4(Array.from(camera.viewMatrix) as unknown as Mat4)))
-      : IDENTITY_MAT4_F32;
-    // Full-resolution masked trace prevents bilinear spreading over mirror edges.
-    const traceLease = scratch.acquire({ width: receivers.masked ? w : hw, height: receivers.masked ? h : hh, format: "rgba16f", samples: 1, depth: false });
-    const trace = traceLease.target;
+    const history = ssrHistory(taaActive && !frameContext?.cameraCut ? temporal : undefined, camera.viewMatrix, ortho);
+    const viewToPrevClip = history?.viewToPrevClip ?? IDENTITY_MAT4_F32;
     const colors = !receivers.masked && hasSsrGuides(source) ? source.colorTextures : undefined;
     const normalDepth = colors?.[1] && host.textureRegistry.textures.get(colors[1]);
     const specular = colors?.[2] && host.textureRegistry.textures.get(colors[2]);
     const guided = Boolean(normalDepth && specular);
-    const inputs = [asGlTarget(history ? history.history : hdr).colorHandle, asGlTarget(linZFull).colorHandle, asGlTarget(hdr).colorHandle];
+    // Never upsample one material's filtered reflection onto a neighbour.
+    const fullTrace = receivers.masked || guided;
+    const traceLease = scratch.acquire({ width: fullTrace ? w : hw, height: fullTrace ? h : hh, format: "rgba16f", samples: 1, depth: false });
+    const trace = traceLease.target;
+    const inputs = [asGlTarget(history ? history.color : hdr).colorHandle, asGlTarget(linZFull).colorHandle, asGlTarget(hdr).colorHandle];
     if (normalDepth && specular) inputs.push(normalDepth, specular);
     else if (!receivers.masked) recordSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
+    const previousDepthUnit = inputs.length;
+    if (history) inputs.push(asGlTarget(history.depth).colorHandle);
     const traceProg = program(state, gl, `ssr-trace-${ssr.steps}${guided ? "-material" : ""}`, withDefines(SSR_TRACE_GLSL, {
       AURA_SSR_STEPS: ssr.steps, ...(guided ? { AURA_SSR_MATERIAL: 1 } : {})
     }));
@@ -1749,6 +1754,8 @@ export function runV2HdrStages(
       g.uniform1i(g.getUniformLocation(traceProg, "u_linearDepth"), 1);
       g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_projection"), false, camera.projectionMatrix);
       g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_viewToPrevClip"), false, viewToPrevClip);
+      g.uniform1i(g.getUniformLocation(traceProg, "u_historyDepth"), history ? previousDepthUnit : 1);
+      g.uniform2f(g.getUniformLocation(traceProg, "u_historyJitter"), (history?.jitter[0] ?? 0) * 0.5, (history?.jitter[1] ?? 0) * 0.5);
       g.uniform1i(g.getUniformLocation(traceProg, "u_reproject"), history ? 1 : 0);
       g.uniform1i(g.getUniformLocation(traceProg, "u_ortho"), ortho ? 1 : 0);
       g.uniform1f(g.getUniformLocation(traceProg, "u_far"), far);

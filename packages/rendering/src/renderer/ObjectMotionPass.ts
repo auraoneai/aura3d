@@ -27,7 +27,8 @@ import { IndexBuffer } from "../IndexBuffer";
 import { objectMotionStages } from "../webgpu/ObjectMotion";
 import { Material } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
-import type { RenderDevice, RenderTarget } from "../RenderDevice";
+import { motionCoverage, motionCoverageBindings, motionCoverageCode, type MotionCoverage } from "./MotionCoverage";
+import type { RenderDevice, RenderTarget, UniformValue } from "../RenderDevice";
 import type { ShaderLibrary, ShaderSourcePair } from "../ShaderLibraryCore";
 import { VertexBuffer } from "../VertexBuffer";
 import { VertexFormat } from "../VertexFormat";
@@ -45,6 +46,8 @@ const SHADER_NAME = "renderer-object-motion";
 const MARKER = "AURA_RENDERER_OBJECT_MOTION";
 
 const UNIFORMS = [
+  { name: "u_a3dMotionHash", kind: "float" },
+  { name: "u_a3dMotionCutoff", kind: "float" },
   { name: "u_a3dMotionAlpha", kind: "float" },
   { name: "u_a3dMotionModel", kind: "mat4" },
   { name: "u_a3dMotionPass", kind: "float" },
@@ -62,15 +65,17 @@ const UNIFORMS = [
   { name: "u_a3dMotionJitter", kind: "vec2" }
 ] as const;
 
-export const OBJECT_MOTION_SHADER: ShaderSourcePair = {
-  name: SHADER_NAME,
-  marker: MARKER,
-  portableBindings: UNIFORMS,
-  webgpu: objectMotionStages(false, false),
-  vertex: `#version 300 es
+export function objectMotionShader(name: string, deformed: boolean, instanced: boolean, coverage?: MotionCoverage): ShaderSourcePair {
+  const code = motionCoverageCode(coverage, false, instanced);
+  return {
+    name,
+    marker: MARKER,
+    portableBindings: [...UNIFORMS, ...motionCoverageBindings(coverage)],
+    webgpu: objectMotionStages(deformed, instanced, coverage),
+    vertex: `#version 300 es
 // ${MARKER}
 precision highp float;
-in vec3 a_position;
+${code.inputs}${code.outputs}in vec3 a_position;
 in vec3 a_previousPosition;
 in vec4 a_instanceMatrix0;
 in vec4 a_instanceMatrix1;
@@ -108,18 +113,21 @@ void main() {
   vec4 local = instance * (u_a3dMotionGeometry * vec4(a_position, 1.0));
   vec3 previousSource = u_a3dMotionDeformed > 0.5 ? a_previousPosition : a_position;
   vec4 previousLocal = previousInstance * (u_a3dMotionGeometry * vec4(previousSource, 1.0));
+  ${code.assign}
   v_motionWorld = (u_a3dMotionModel * local).xyz;
   v_current = u_a3dMotionCurrent * local;
   v_previous = u_a3dMotionPrevious * previousLocal;
   v_previousView = u_a3dMotionPreviousView * previousLocal;
   gl_Position = u_a3dMotionRaster * local;
 }`,
-  fragment: `#version 300 es
+    fragment: `#version 300 es
 // ${MARKER}
 precision highp float;
 ${ALPHA_HASH_GLSL}
 in vec3 v_motionWorld;
-uniform float u_a3dMotionAlpha;
+${code.uniforms}${code.varyings}uniform float u_a3dMotionAlpha;
+uniform float u_a3dMotionHash;
+uniform float u_a3dMotionCutoff;
 in vec4 v_current;
 in vec4 v_previous;
 in vec4 v_previousView;
@@ -133,7 +141,7 @@ uniform vec2 u_a3dMotionJitter;
 out vec4 outColor;
 const float NO_PREVIOUS_DEPTH = 3.0e38;
 void main() {
-  if (u_a3dMotionAlpha >= 0.0 && u_a3dMotionAlpha <= a3dAlphaHash(v_motionWorld)) discard;
+  ${code.sample}
   if (u_a3dMotionPass > 0.5 && u_a3dMotionPass < 1.5) {
     outColor = vec4(clamp(u_a3dMotionReactive, 0.0, 1.0), 0.0, 0.0, 1.0);
     return;
@@ -165,7 +173,10 @@ void main() {
   }
   outColor = vec4(velocity, 0.0, previousDepth);
 }`
-};
+  };
+}
+
+export const OBJECT_MOTION_SHADER = objectMotionShader(SHADER_NAME, false, false);
 
 const MOTION_FORMAT = new VertexFormat([
   { semantic: "position", components: 3, offset: 0 },
@@ -257,7 +268,19 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
   }
   const palette = skin?.matrices;
   const previousPalette = skin && inputs.previousJointMatrices?.length === palette!.length ? inputs.previousJointMatrices : palette;
-  const buffer = new VertexBuffer(MOTION_FORMAT, count);
+  // Keep the original sample coordinates and color alpha through CPU skinning and morphing.
+  const coverage = motionCoverage(item, {});
+  const attributes = [...new Set(coverage?.maps.map(map => map.uv))] as ("uv" | "uv1" | "uv2" | "uv3" | "color")[];
+  if (coverage?.vertex) attributes.push("color");
+  let stride = MOTION_FORMAT.stride;
+  const carried = attributes.map(semantic => {
+    const offset = stride;
+    const components = semantic === "color" ? 4 as const : 2 as const;
+    stride += components * 4;
+    return { semantic, offset, components };
+  });
+  const layout = carried.length ? new VertexFormat([...MOTION_FORMAT.attributes, ...carried], stride) : MOTION_FORMAT;
+  const buffer = new VertexBuffer(layout, count);
   const out = buffer.floats;
   const current = [0, 0, 0], previous = [0, 0, 0];
   for (let vertex = 0; vertex < count; vertex += 1) {
@@ -300,7 +323,11 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
       cx = now[0]!; cy = now[1]!; cz = now[2]!;
       px = before[0]!; py = before[1]!; pz = before[2]!;
     }
-    const offset = vertex * 6;
+    const offset = vertex * stride / 4;
+    for (const attribute of carried) {
+      const data = source.getAttributeBuffer(attribute.semantic).getDecodedAttribute(vertex, attribute.semantic);
+      out.set(data, offset + attribute.offset / 4);
+    }
     out[offset] = cx; out[offset + 1] = cy; out[offset + 2] = cz;
     out[offset + 3] = px; out[offset + 4] = py; out[offset + 5] = pz;
   }
@@ -326,12 +353,13 @@ interface MotionDraw {
   readonly item: RenderItem;
   readonly transparent: boolean;
   readonly reactive: number;
-  readonly parameters: Record<string, Float32Array | number>;
+  readonly coverage?: MotionCoverage;
+  readonly parameters: Record<string, UniformValue>;
 }
 
 /** Fold the per-draw clip and previous-view transforms in double precision. */
 function drawParameters(inputs: VelocityMotionInputs, frame: ObjectMotionFrame, previousView: Mat4 | undefined,
-  geometryMatrix: ArrayLike<number> | undefined, deformed: boolean, reactive: number): Record<string, Float32Array | number> {
+  geometryMatrix: ArrayLike<number> | undefined, deformed: boolean, reactive: number): Record<string, UniformValue> {
   const model = mat(inputs.model), previousModel = mat(inputs.previousModel);
   return {
     u_a3dMotionModel: f32(model),
@@ -346,15 +374,15 @@ function drawParameters(inputs: VelocityMotionInputs, frame: ObjectMotionFrame, 
   };
 }
 
-function motionMaterial(pass: number, parameters: Record<string, Float32Array | number>, depthWrite: boolean,
-  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME): Material {
+function motionMaterial(pass: number, parameters: Record<string, UniformValue>, depthWrite: boolean,
+  depthTest: boolean, frame: ObjectMotionFrame, width: number, height: number, inverseCurrent: Float32Array, shaderKey = SHADER_NAME, coverage?: MotionCoverage): Material {
   return new Material({
     name: SHADER_NAME,
     shaderKey,
     requiredAttributes: ["a_position"],
-    uniformSchema: UNIFORMS,
+    uniformSchema: coverage ? [...UNIFORMS, ...motionCoverageBindings(coverage)] : UNIFORMS,
     parameters: {
-      u_a3dMotionAlpha: -1, u_a3dMotionModel: f32(IDENTITY),
+      u_a3dMotionAlpha: 1, u_a3dMotionHash: 0, u_a3dMotionCutoff: 0, u_a3dMotionModel: f32(IDENTITY),
       u_a3dMotionDeformed: 0, u_a3dMotionReactive: 0, u_a3dMotionExactDepth: 0,
       u_a3dMotionRaster: f32(IDENTITY), u_a3dMotionCurrent: f32(IDENTITY), u_a3dMotionPrevious: f32(IDENTITY),
       u_a3dMotionPreviousView: f32(IDENTITY), u_a3dMotionGeometry: f32(IDENTITY),
@@ -418,6 +446,9 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const instances = item.instanceTransforms?.length ? Float32Array.from(item.instanceTransforms) : undefined;
       const previousInstances = instances && inputs.previousInstanceTransforms?.length === instances.length
         ? inputs.previousInstanceTransforms : instances;
+      const parameters = drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue);
+      const coverage = motionCoverage(item, parameters);
+      const columns = previousInstances ? instanceColumns(previousInstances)! : [];
       const motionItem: RenderItem = {
         geometry,
         // Distinct from the forward draw it shadows (diagnostics key on labels).
@@ -425,19 +456,10 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
         temporalObjectKey: inputs.objectKey,
         ...(item.drawRange ? { drawRange: item.drawRange } : {}),
         ...(item.modelMatrix ? { modelMatrix: item.modelMatrix } : {}),
-        ...(instances ? { instanceTransforms: instances, instanceAttributes: instanceColumns(previousInstances!) } : {}),
+        ...(instances ? { instanceTransforms: instances, instanceAttributes: coverage?.instance ? [...columns, coverage.instance] : columns } : {}),
         ...(item.instanceCount !== undefined ? { instanceCount: item.instanceCount } : {})
       };
-      const parameters = drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue);
-      const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-      if (base?.renderState.alphaHash) {
-        const color = item.material?.getParameter("u_baseColor");
-        parameters.u_a3dMotionAlpha = Array.isArray(color) || color instanceof Float32Array ? color[3] ?? 1 : 1;
-        if (item.material?.getParameter("u_baseColorTexture") || item.material?.getParameter("u_alphaMapTexture") || item.instanceColors) {
-          unsupported.add("motion-alpha-modulation");
-        }
-      }
-      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters });
+      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters, coverage });
     }
     const execute = (items: readonly RenderItem[]): void => {
       if (items.length === 0) return;
@@ -445,17 +467,16 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
     };
     const withMaterial = (draw: MotionDraw, pass: number, depthWrite: boolean): RenderItem => {
       let shaderKey = SHADER_NAME;
-      if (device.kind === "webgpu") {
-        const deformed = draw.parameters.u_a3dMotionDeformed === 1;
-        const instanced = Boolean(draw.item.instanceTransforms);
-        if (deformed || instanced) {
-          shaderKey += `-${Number(deformed)}-${Number(instanced)}`;
-          if (!library.has(shaderKey)) library.register({
-            ...OBJECT_MOTION_SHADER, name: shaderKey, webgpu: objectMotionStages(deformed, instanced)
-          });
-        }
+      const deformed = draw.parameters.u_a3dMotionDeformed === 1;
+      const instanced = Boolean(draw.item.instanceTransforms);
+      const coverage = draw.coverage;
+      if ((device.kind === "webgpu" && (deformed || instanced)) || coverage) {
+        shaderKey += `-${Number(deformed)}-${Number(instanced)}`;
+        if (coverage) shaderKey += `-alpha${Number(coverage.vertex)}${Number(!!coverage.instance)}` +
+          coverage.maps.map(map => `-${map.channel}${map.uv}`).join("");
+        if (!library.has(shaderKey)) library.register(objectMotionShader(shaderKey, deformed, instanced, coverage));
       }
-      const material = motionMaterial(pass, draw.parameters, depthWrite, true, frame, width, height, inverseCurrent, shaderKey);
+      const material = motionMaterial(pass, draw.parameters, depthWrite, true, frame, width, height, inverseCurrent, shaderKey, coverage);
       materials.push(material);
       return { ...draw.item, material };
     };

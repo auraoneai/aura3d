@@ -9,7 +9,7 @@
 // The slots take a texture handle (`texture.data`, `texture.canvas`, `await texture.load(url)`), which resolves to a
 // device texture at once. A typed asset reference (`assets.x`) is refused with an error that says so.
 
-import { PortableShaderMaterial, TextureBinding, type Material } from "@aura3d/rendering";
+import { PortableShaderMaterial, Sampler, TextureBinding, type Material } from "@aura3d/rendering";
 import type { AuraTextureRef } from "../nodes/types.js";
 import { resolveAuraTextureRef } from "./textures.js";
 
@@ -36,6 +36,8 @@ function slotSignature(spec: SlotSpec): string {
 
 /** What each material was last given, so a frame without a change writes nothing. */
 const applied = new WeakMap<Material, string>();
+const activeProbes = new WeakMap<Material, NonNullable<SlotSpec["envMap"]>["probe"]>();
+const priorIntensity = new WeakMap<Material, number>();
 
 /**
  * Writes the spec's `displacementMap`, `alphaMap` and `lightMap` (with their scalars and UV sets) onto `material`, or
@@ -51,18 +53,39 @@ export function applyMaterialStandardSlots(material: Material | undefined, spec:
   if (material.disposed || material instanceof PortableShaderMaterial) return false;
   if (wanted) assertMaterialStandardSlots("material", spec);
   const signature = wanted ? slotSignature(spec) : "";
-  if (previous === signature) return false;
+  const probe = wanted ? spec.envMap?.probe : undefined;
+  if (previous === signature && activeProbes.get(material) === probe) {
+    // Imported models restore authored values before reapplying their overrides.
+    if (priorIntensity.has(material) && material.getParameter("u_materialEnvironmentIntensity") !== (spec?.envMapIntensity ?? 1)) {
+      material.setParameter("u_materialEnvironmentIntensity", spec?.envMapIntensity ?? 1);
+      return true;
+    }
+    return false;
+  }
   const envRef = wanted ? spec.envMap?.texture : undefined;
-  if (envRef) {
-    const { texture, sampler } = resolveAuraTextureRef(envRef);
+  if (envRef || probe) {
+    const { texture, sampler } = probe
+      ? { texture: probe.specularCube, sampler: Sampler.trilinear({ wrap: "clamp" }) }
+      : resolveAuraTextureRef(envRef!);
     if (texture.dimension !== "cube" && texture.dimension !== "2d") throw new TypeError("envMap.texture requires a cube or equirectangular texture");
+    if (!priorIntensity.has(material)) priorIntensity.set(material, Number(material.getParameter("u_materialEnvironmentIntensity") ?? 1));
     material.setParameter("u_surfaceEnvironment", new TextureBinding({ name: "u_surfaceEnvironment", texture, sampler }));
+    material.setParameter("u_surfaceMips", probe?.mipCount ?? texture.mipLevelCount);
     material.setParameter("u_materialEnvironmentIntensity", spec?.envMapIntensity ?? 1);
-  } else if (material.getParameter("u_surfaceEnvironment")) {
+  } else if (priorIntensity.has(material)) {
     material.setParameter("u_surfaceEnvironment", new TextureBinding({ name: "u_surfaceEnvironment" }));
+    material.setParameter("u_materialEnvironmentIntensity", priorIntensity.get(material)!);
+    priorIntensity.delete(material);
+  }
+  if (probe) {
+    activeProbes.set(material, probe);
+    material.setParameter("u_surfaceSH", probe.sh9);
+  } else if (activeProbes.delete(material)) {
+    material.setParameter("u_surfaceSH", 0);
   }
   if (spec?.envMapRotation !== undefined || material.getParameter("u_surfaceYaw") !== undefined) {
     material.setParameter("u_surfaceYaw", wanted ? spec.envMapRotation ?? 0 : 0);
+    material.setParameter("u_surfaceYawEnabled", spec?.envMapRotation !== undefined ? 1 : 0);
   }
   for (const { option, param, defaultUvSet } of MAPS) {
     const ref = wanted ? spec[option] : undefined;

@@ -44,3 +44,23 @@ export function mirrorReceiver(matrix: Float32Array): number[] {
   return [matrix[12]!, matrix[13]!, matrix[14]!, w / 2, h / 2,
     ...u.map((a, i) => (a - c * v[i]!) / d), ...v.map((a, i) => (a - c * u[i]!) / d)];
 }
+
+/** For a custom cutout, test barycentric coordinates for each actual triangle.
+ * The final scalar distinguishes a triangle from the default centred rectangle. */
+export function mirrorFootprint(matrix: Float32Array, geometry?: readonly (readonly [number, number])[]): number[][] {
+  if (!geometry) return [mirrorReceiver(matrix)];
+  const result: number[][] = [];
+  for (let i = 0; i < geometry.length; i += 3) {
+    const [ax, ay] = geometry[i]!, [bx, by] = geometry[i + 1]!, [cx, cy] = geometry[i + 2]!;
+    if (Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) < 1e-10) continue;
+    const triangle = matrix.slice();
+    for (let j = 0; j < 3; j++) {
+      const x = matrix[j]!, y = matrix[j + 4]!;
+      triangle[j] = x * (bx - ax) + y * (by - ay);
+      triangle[j + 4] = x * (cx - ax) + y * (cy - ay);
+      triangle[j + 12] = matrix[j + 12]! + x * (ax - 0.5) + y * (ay - 0.5);
+    }
+    result.push([...mirrorReceiver(triangle), 1]);
+  }
+  return result;
+}

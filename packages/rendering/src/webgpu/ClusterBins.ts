@@ -1,3 +1,4 @@
+import { beginTimedCompute } from "./PassTimestamps";
 import type { Texture } from "../Texture";
 
 interface Bounds { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number }
@@ -90,7 +91,7 @@ export function dispatchClusterBins(device: object, texture: Texture, native: ob
       { binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } }
     ] });
     const encoder = gpu.createCommandEncoder();
-    const pass = encoder.beginComputePass();
+    const pass = beginTimedCompute(gpu, encoder, "ClusterBins.pass");
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
     pass.dispatchWorkgroups(Math.ceil(texture.height / 64));

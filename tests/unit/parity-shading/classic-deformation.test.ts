@@ -12,9 +12,11 @@ const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const validator = spawnSync("glslangValidator", ["--version"]).status === 0;
 
 describe("classic portable surface programs", () => {
-  it("draws 100 unlit cube reflections in a single call", () => {
-    const cube = texture.cube(Array.from({ length: 6 }, () => new Uint8Array(4).fill(255)));
-    const spec = material.basic({ envMap: cube }).custom!;
+  it.each(["cube", "probe"])("draws 100 unlit %s reflections in a single call", source => {
+    const cube = texture.cube({ faces: Array.from({ length: 6 }, () => new Uint8Array(4).fill(255)), colorSpace: "linear" });
+    const probe = { kind: "environment-probe", specularCube: cube.texture, mipCount: 1, faceSize: 64,
+      sh9: new Float32Array(27), shTexture: null, background: null, source: "hdri", dispose() {} } as const;
+    const spec = material.basic({ envMap: source === "cube" ? cube : { probe }, envMapRotation: Math.PI / 2, envMapIntensity: 0.6 }).custom!;
     const shader = createCustomShaderMaterial(spec);
     const device = new MockRenderDevice();
     const geometry = Geometry.litCube(1);
@@ -29,6 +31,8 @@ describe("classic portable surface programs", () => {
       expect(device.drawCommands).toHaveLength(1);
       expect(device.drawCommands[0]!.instanceCount).toBe(100);
       expect(device.drawCommands[0]!.uniforms!.get("u_clEnvMap")).toMatchObject({ texture: cube.texture });
+      expect(device.drawCommands[0]!.uniforms!.get("u_clEnvIntensity")).toBeCloseTo(0.6);
+      expect(device.drawCommands[0]!.uniforms!.get("u_clEnvRotation")).toBeCloseTo(Math.PI / 2);
       expect(shader.sources.glsl.fragment).not.toContain("u_lightData");
     } finally {
       geometry.dispose(); shader.dispose(); cube.dispose(); device.dispose();

@@ -1,3 +1,4 @@
+import { timedPass } from "../webgpu/PassTimestamps";
 import {
   COMPUTE_BUFFER_USAGE,
   COMPUTE_MAP_MODE_READ,
@@ -1187,7 +1188,7 @@ export class ComputeContext {
       entries: groupEntries
     }) }));
     const encoder = this.device.createCommandEncoder({ label: "aura3d-compute-dispatch" });
-    const pass = encoder.beginComputePass({ label: pipeline.label ?? "aura3d-compute" });
+    const pass = encoder.beginComputePass(timedPass(this.device, "compute", { label: pipeline.label ?? "aura3d-compute" }, "ComputeContext.pass"));
     pass.setPipeline(pipeline.native);
     for (const group of bindGroups) pass.setBindGroup(group.index, group.native);
     if (indirect) {

@@ -13,8 +13,7 @@
  *     frames write clip z, minus-one-to-one frames write (z + 1) / 2);
  *     pixels at `clearDepth` are background (sky) and read as `far`;
  *   - texture space: WebGPU texture v grows downward, so uv <-> NDC flips y;
- *   - no history reprojection: the hit colour is always this frame's HDR
- *     colour (the GLSL `u_reproject = 0` branch).
+ *   - history reads use the same view’s resolved HDR color and jittered linear depth.
  *
  * `SSR_TRACE_MSAA_WGSL` is the same trace over a 4x depth attachment
  * (`texture_depth_multisampled_2d`, sample 0): WebGPU cannot resolve depth,
@@ -25,10 +24,10 @@
  * layout strips unreferenced bindings and invalidates the bind group).
  */
 
-/** Byte size of `SsrTraceUniforms` (three mat4, 16 scalars, 16 triples of vec4). */
-export const SSR_TRACE_UNIFORM_BYTES = 1024;
+/** Byte size of `SsrTraceUniforms` (four mat4, 16 scalars, 48 triples of vec4). */
+export const SSR_TRACE_UNIFORM_BYTES = 2624;
 
-function traceShader(guided: boolean): string {
+function traceShader(guided: boolean, history = false): string {
   return /* wgsl */ `
 struct SsrTraceUniforms {
   projection: mat4x4<f32>,
@@ -42,14 +41,14 @@ struct SsrTraceUniforms {
   ortho: f32,
   depthZeroToOne: f32,
   clearDepth: f32,
-  _pad0: f32,
-  _pad1: f32,
+  historyJitter: vec2f,
   falloff: f32,
   fresnelEnabled: f32,
   receiverCount: f32,
   stochastic: f32,
   inverseView: mat4x4f,
-  receivers: array<vec4f, 48>,
+  receivers: array<vec4f, 144>,
+  viewToPrevClip: mat4x4f,
 };
 
 @group(0) @binding(0) var<uniform> u_ssr: SsrTraceUniforms;
@@ -58,6 +57,9 @@ struct SsrTraceUniforms {
 @group(0) @binding(3) var u_depth: texture_depth_2d;
 ${guided ? `@group(0) @binding(4) var u_ssrNormalDepth: texture_2d<f32>;
 @group(0) @binding(5) var u_ssrSpecular: texture_2d<f32>;` : ""}
+
+${history ? `@group(0) @binding(${guided ? 6 : 4}) var u_history: texture_2d<f32>;
+@group(0) @binding(${guided ? 7 : 5}) var u_historyDepth: texture_2d<f32>;` : ""}
 
 fn ssrNdc(uv: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
@@ -99,7 +101,7 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   // The full-res pixel under this half-res texel, and its +x / +y neighbours, at exact pixel centres: the GLSL
   // gl_FragCoord / halfSize lands on a pixel boundary, and the nearest-pixel lookup then picks either side by
   // rounding, which flips the reconstructed normal on whole rows (the trace dropped those rows: horizontal stripes).
-  let pixel = select(min(floor(fragCoord.xy * 2.0), u_ssr.size - vec2f(1.0)), floor(fragCoord.xy), u_ssr.receiverCount >= 0.0);
+  let pixel = select(min(floor(fragCoord.xy * 2.0), u_ssr.size - vec2f(1.0)), floor(fragCoord.xy), ${guided ? "true" : "u_ssr.receiverCount >= 0.0"});
   let uv = (pixel + vec2<f32>(0.5)) / u_ssr.size;
   let z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_ssr.far * 0.999) { return NOT_RECEIVER; }
@@ -113,8 +115,11 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
       let axisV = u_ssr.receivers[3 * i + 2].xyz;
       let delta = world - receiver.xyz;
       let planeN = normalize(cross(extent.yzw, axisV));
-      selected = selected || (abs(dot(delta, extent.yzw)) <= receiver.w && abs(dot(delta, axisV)) <= extent.x
-        && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
+      let coord = vec2f(dot(delta, extent.yzw), dot(delta, axisV)) / vec2f(receiver.w, extent.x);
+      let triangular = u_ssr.receivers[3 * i + 2].w > 0.5;
+      let within = (!triangular && max(abs(coord.x), abs(coord.y)) <= 1.0)
+        || (triangular && min(coord.x, coord.y) >= 0.0 && coord.x + coord.y <= 2.0);
+      selected = selected || (within && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
     }
     if (!selected) { return NOT_RECEIVER; }
   }
@@ -147,6 +152,7 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   var n = surface.xyz / normalLength;
   let metallic = clamp(normalLength - 1.0, 0.0, 1.0);
   let f0 = specular.rgb;
+  if (max(f0.r, max(f0.g, f0.b)) <= 0.0) { return NOT_RECEIVER; }
   let roughness = clamp(specular.a, 0.0, 1.0);` : `var n = normalize(cross(dx, dy));
   let f0 = vec3f(0.04);
   let roughness = u_ssr.roughness;
@@ -217,7 +223,19 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let cosTheta = clamp(dot(-v, n), 0.0, 1.0);
   let fresnel = select(vec3f(1.0), mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0)), u_ssr.fresnelEnabled > 0.5);
   let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
-  let current = textureSampleLevel(u_color, u_sampler, hitUv, 0.0).rgb;
+  var current = textureSampleLevel(u_color, u_sampler, hitUv, 0.0).rgb;
+  ${history ? `let prevClip = u_ssr.viewToPrevClip * vec4f(hitPos, 1.0);
+  if (prevClip.w > 0.0) {
+    let sourceUv = prevClip.xy / prevClip.w * vec2f(0.5, -0.5) + vec2f(0.5);
+    let depthUv = sourceUv + u_ssr.historyJitter;
+    if (all(min(sourceUv, depthUv) >= vec2f(0.0)) && all(max(sourceUv, depthUv) < vec2f(1.0))) {
+      let prevZ = textureLoad(u_historyDepth, vec2i(depthUv * vec2f(textureDimensions(u_historyDepth))), 0).r;
+      if (prevZ > 0.0 && abs(prevZ - prevClip.w) <= max(0.001, 0.01 * prevClip.w)) {
+        let prior = textureSampleLevel(u_history, u_sampler, sourceUv, 0.0).rgb;
+        if (length(prior - current) <= 0.15 + length(current) * 0.35) { current = prior; }
+      }
+    }
+  }` : ""}
   // Reconstruct the first two box-filtered mip levels at the hit. Scratch
   // HDR attachments have one physical level, so never sample an absent LOD.
   let lod = clamp(log2(1.0 + roughness * roughness * mix(18.0, 14.0, metallic)), 0.0, 2.0);
@@ -291,3 +309,12 @@ fn fs_ssr_composite(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec
 export const SSR_TRACE_MSAA_WGSL = SSR_TRACE_WGSL.replace("var u_depth: texture_depth_2d;", "var u_depth: texture_depth_multisampled_2d;");
 
 export const SSR_GUIDED_TRACE_MSAA_WGSL = SSR_GUIDED_TRACE_WGSL.replace("var u_depth: texture_depth_2d;", "var u_depth: texture_depth_multisampled_2d;");
+
+/** Only valid history variants declare the two extra resources. */
+const historyTraces = [false, true].map(guided => {
+  const single = traceShader(guided, true);
+  return [single, single.replace("var u_depth: texture_depth_2d;", "var u_depth: texture_depth_multisampled_2d;")] as const;
+});
+export function ssrHistoryTrace(guided: boolean, multisampled: boolean): string {
+  return historyTraces[Number(guided)]![multisampled ? 1 : 0];
+}

@@ -280,13 +280,10 @@ export interface AuraMaterialSpec {
   /** P3 physical-extension bounded warnings, stamped by `material.physical` (muse3jsparity-PRD): surfaced by capability diagnostics, never silent. */
   readonly physicalWarnings?: readonly string[];
   readonly envMapIntensity?: number;
-  /**
-   * threejs-parity L7/SC-01: bind a `cameras.cube` capture as this material's
-   * environment map (three's `material.envMap = cubeRenderTarget.texture`).
-   * `cubeCamera` names the authored `cameras.cube` node.
-   */
-  readonly envMap?: { readonly cubeCamera: string; readonly texture?: never }
-    | { readonly texture: AuraTextureRef; readonly cubeCamera?: never };
+  /** Borrow a camera capture, linear HDR equirectangular/cube handle or prefiltered probe. */
+  readonly envMap?: { readonly cubeCamera: string; readonly texture?: never; readonly probe?: never }
+    | { readonly texture: AuraTextureRef; readonly cubeCamera?: never; readonly probe?: never }
+    | { readonly probe: NonNullable<import("@aura3d/rendering").EnvironmentLightingOptions["environmentProbe"]>; readonly texture?: never; readonly cubeCamera?: never };
   /** Environment yaw in radians. The same source and mip chain can be shared by many materials. */
   readonly envMapRotation?: number;
   readonly normal?: AuraMaterialTextureInput;
@@ -1673,6 +1670,8 @@ export interface AuraBackendSelectionDiagnostics {
  * it is null with `gpuReason` when unsupported, pending or discarded.
  */
 export interface AuraRendererFrameTiming {
+  /** WebGPU render and compute timestamps for this exact inspected device frame. */
+  readonly nativePasses?: NonNullable<ReturnType<import("@aura3d/rendering").Renderer["getFrameInspectionHistory"]>[number]["gpuViewTiming"]>["nativePasses"];
   readonly frameNumber: number;
   readonly cpuMs: number | null;
   readonly gpuMs: number | null;

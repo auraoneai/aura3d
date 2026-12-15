@@ -54,7 +54,7 @@ describe("parity: classic shading models", () => {
     const spec = custom(material.basic({ ...everySlot, aoMapIntensity: 0.4, lightMapIntensity: 2, displacementScale: 0.5, displacementBias: -0.1, reflectivity: 0.3 }));
     expect(uniformNames(spec)).toEqual([
       "clAlphaMap", "clAlphaTest", "clAoMap", "clAoMapIntensity", "clColor", "clDisplacementBias", "clDisplacementMap",
-      "clDisplacementScale", "clEnvMap", "clLightMap", "clLightMapIntensity", "clMap", "clOpacity", "clReflectivity", "clSpecularMap"
+      "clDisplacementScale", "clEnvIntensity", "clEnvMap", "clEnvRotation", "clLightMap", "clLightMapIntensity", "clMap", "clOpacity", "clReflectivity", "clSpecularMap"
     ]);
     expect(value(spec, "clAoMapIntensity")).toBe(0.4);
     expect(value(spec, "clLightMapIntensity")).toBe(2);

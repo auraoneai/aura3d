@@ -308,6 +308,9 @@ interface LivePass {
 /** Sort key base of chains without an `order`: after the named slots (10 to 40), before passes with no order. */
 const CHAIN_ORDER_BASE = 1_000_000;
 let handleSequence = 0;
+export function allocatePostChainOrder(): number {
+  return CHAIN_ORDER_BASE + (handleSequence++) * 4096;
+}
 
 /**
  * Register a chain's passes through `addPass` and return the handle that edits them. `addPass` is the app's
@@ -317,7 +320,7 @@ let handleSequence = 0;
 export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: AuraCustomPostPass) => () => void): AuraPostChainHandle {
   if (!chain || chain.kind !== "aura-post-chain") fail("addChain expects a chain built by effects.chain(...)");
   const insertAt = resolveChainAnchor(chain.name, chain.passes, chain.insertAt);
-  const baseOrder = chain.order ?? CHAIN_ORDER_BASE + (handleSequence++) * 4096;
+  const baseOrder = chain.order ?? allocatePostChainOrder();
   const live: LivePass[] = chain.passes.map(toLive);
   let chainEnabled = chain.enabled;
   let releases: Array<() => void> = [];

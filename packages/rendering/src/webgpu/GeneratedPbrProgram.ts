@@ -249,6 +249,8 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "csmMatrices", type: { kind: "array", element: mat4, length: 4 }, wgsl: "array<mat4x4f, 4>" },
   { name: "envOrientation", type: mat4, wgsl: "mat4x4f" },
   { name: "envBlend", type: vec4, wgsl: "vec4f" },
+  { name: "scenePrevious", type: mat4, wgsl: "mat4x4f" },
+  { name: "sceneGuide", type: vec4, wgsl: "vec4f" },
   ...["skinShape", "skinDepth", "skinTint", "hairStrands", "characterLayers", "normalAxes"].map((name) => ({ name, type: vec4, wgsl: "vec4f" }))
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
@@ -393,7 +395,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, MATERIAL_OUTPUT, SSR_GUIDES, "a3d.sceneGuide", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "a3d.projectedSpot", "a3d.projectedSpotCount", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -1112,6 +1114,10 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const packedLoopColor = f.features["a3d.packedLoopColor"] === true;
   const photometricProfile = f.features[PHOTOMETRIC_PROFILE_FEATURE] === true;
   const writesDepthCoverage = f.features[DEPTH_COVERAGE_FEATURE] === true;
+  const guide = f.features["a3d.sceneGuide"];
+  const guideReturn = (value: string) => logDepth
+    ? `return GeneratedLogDepthOutput(${value}, generatedLogFragmentDepth(input.worldPosition));`
+    : `return ${value};`;
   const writesSsrGuides = f.features[SSR_GUIDES] === true;
   const logDepth = f.features[PROGRAM_LOG_DEPTH_FEATURE] === true;
   // Contact-hardening sun shadow (PCSS): a program variant, so every other program keeps its text.
@@ -1786,13 +1792,19 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let color = select(litColor, linearEmission${mode.instanceEmissive ? " * input.instanceColor.rgb" : ""}, material.direct.w > 0.5);
   ${fraction ? "let luma = vec3f(0.2126, 0.7152, 0.0722); let alpha = 2.0 + clamp(dot(indirectDiffuse + indirectSpecular, luma) / max(dot(clamp(color, vec3f(0.0), vec3f(65504.0)), luma), 0.0001), 0.0, 1.0)" + tag + ";" : `let alpha = ${f.alphaMode === "blend" ? "base.a" : mode.alphaToCoverage ? "a3dCoverage" : "1.0"}${tag};`}
   ${clipping ? "if (!generatedClipRetains(input.worldPosition, input.clipLocal)) { discard; }" : ""}
-  ${writesSsrGuides ? `let ssrRatio = (max(pbr.ior, 0.0001) - 1.0) / (max(pbr.ior, 0.0001) + 1.0);
+  ${guide === "id" ? guideReturn("material.sceneGuide") : guide === "velocity" ? `
+  let nowClip = frame.viewProjection * vec4f(input.worldPosition, 1.0);
+  let prevClip = material.scenePrevious * vec4f(input.worldPosition, 1.0);
+  let velocity = (nowClip.xy / nowClip.w - prevClip.xy / max(prevClip.w, 1e-6)) * material.sceneGuide.xy;
+  ${guideReturn("select(vec4f(0.0), vec4f(velocity, 0.0, 1.0), prevClip.w > 1e-6)")}`
+    : writesSsrGuides || guide === "normal" || guide === "material" ? `let ssrRatio = (max(pbr.ior, 0.0001) - 1.0) / (max(pbr.ior, 0.0001) + 1.0);
   let ssrMetallic = clamp(metallic, 0.0, 1.0);
   let ssrDielectric = clamp(ssrRatio * ssrRatio * pbr.specularColorFactor, vec3f(0.0), vec3f(1.0)) * clamp(pbr.specularIntensity, 0.0, 1.0);
   let ssrF0 = mix(ssrDielectric, clamp(base.rgb, vec3f(0.0), vec3f(1.0)), ssrMetallic);
   let ssrNormal = normalize((frame.view * vec4f(n, 0.0)).xyz) * (1.0 + ssrMetallic);
   let ssrDepth = clamp(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0, 65504.0);
-  return GeneratedSsrOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(ssrNormal, ssrDepth), vec4f(ssrF0, roughness)${logDepth ? ", generatedLogFragmentDepth(input.worldPosition)" : ""});` : writesDepthCoverage
+  ${guide === "normal" ? guideReturn("vec4f(ssrNormal, ssrDepth)") : guide === "material" ? guideReturn("vec4f(ssrF0, roughness)")
+    : `return GeneratedSsrOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(ssrNormal, ssrDepth), vec4f(ssrF0, roughness)${logDepth ? ", generatedLogFragmentDepth(input.worldPosition)" : ""});`}` : writesDepthCoverage
     ? `return GeneratedDepthCoverageOutput(vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), alpha), vec4f(1.0, 0.0, 0.0, 0.0));` /* depth coverage rejects logarithmic depth (depthCoverageUnsupportedReason) */
     : logDepth
       ? `return GeneratedLogDepthOutput(vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha), generatedLogFragmentDepth(input.worldPosition));`
@@ -2125,6 +2137,8 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
   }
   const slotValues = standardSlotBlockValues(uniforms, numbers, scalar); // all zero unless a slot feature marked the draw
   return writeShaderData(GENERATED_PBR_MATERIAL_LAYOUT, {
+    scenePrevious: numbers(uniforms, "u_scenePrevious", 16, IDENTITY),
+    sceneGuide: uniforms.has("u_sceneHalfSize") ? [...numbers(uniforms, "u_sceneHalfSize", 2, [0, 0]), 0, 0] : numbers(uniforms, "u_sceneId", 4, [0, 0, 0, 0]),
     model: numbers(uniforms, "u_modelMatrix", 16, IDENTITY), geometry: numbers(uniforms, "u_geometryMatrix", 16, IDENTITY),
     normal: numbers(uniforms, "u_normalMatrix", 16, IDENTITY), shadowMatrix: numbers(uniforms, "u_shadowMapMatrix", 16, IDENTITY), baseColor: numbers(uniforms, "u_baseColor", 4, [1, 1, 1, 1]),
     emissive: [...vec3(uniforms, "u_emissiveColor"), scalar(uniforms, "u_emissiveStrength", 0)],

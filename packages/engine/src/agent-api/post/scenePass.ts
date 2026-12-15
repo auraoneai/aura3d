@@ -6,7 +6,7 @@ import { withDefaultPostPassAnchor } from "./postChain.js";
 export interface ScenePassOptions {
   readonly name?: string;
   readonly viewKey: string;
-  readonly renderer: Pick<Renderer, "render"> & Partial<Pick<Renderer, "device">>;
+  readonly renderer: Pick<Renderer, "render"> & Partial<Pick<Renderer, "device" | "collectSceneGuideItems">>;
   readonly outputs?: SceneOutputOptions;
   /** A colour-disabled stencil writer before the alpha resolve draw. */
   readonly stencilWriter?: RenderMaterial;
@@ -94,9 +94,10 @@ export function scenePass(options: ScenePassOptions): AuraCustomPostPass {
   }
   const attachments = options.outputs ? sceneAttachments(options.outputs) : [];
   if (attachments.length && !options.renderer.device) throw new Error("POST_SCENE_DEVICE");
-  const declarations = attachments.map(({ channel }, i) =>
+  const copy = attachments.length > 3 || !options.outputs?.material ? [] : attachments;
+  const declarations = copy.map(({ channel }, i) =>
     `uniform sampler2D a3d_scene_${channel}; layout(location=${i + 1}) out vec4 a3d_out_${channel};`).join("\n");
-  const stores = attachments.map(({ channel }) =>
+  const stores = copy.map(({ channel }) =>
     `a3d_out_${channel} = texture(a3d_scene_${channel}, v_uv);`).join("\n");
   return withDefaultPostPassAnchor({
     name: options.name ?? options.viewKey, insertAt: "after-tonemap",

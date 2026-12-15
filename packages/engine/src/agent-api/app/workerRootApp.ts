@@ -30,6 +30,7 @@ import { normalizeOutputToneMapping } from "./toneMappingNames.js";
 import type { AuraPostSurface } from "../../contracts/post.js";
 import { StubAppAtmosphere, type AuraAppAtmosphere } from "../../contracts/atmosphere.js";
 import { StubLightingRuntime, type AuraLightingRuntime } from "../../contracts/lighting.js";
+import { createWorkerHostChains } from "./workerPostChains.js";
 import { createWorkerHostEffects } from "./workerEffects.js";
 import { builtInEffectPresets } from "../vfx/effects-api.js";
 import { createWorkerNodeMirror, type AuraWorkerNodeMirror } from "./workerNodes.js";
@@ -989,6 +990,7 @@ export function createWorkerRootApp(
       try { labelLayer?.dispose(); } catch (error) { cleanupFailures.push(error); }
       labelLayer = undefined;
       frameCallbacks.clear();
+      workerChains.dispose();
       for (const release of extensionDisposers.splice(0)) { try { release(); } catch (error) { cleanupFailures.push(error); } }
       mirror.dispose();
       readiness.settle({ state: "disposed" });
@@ -1015,7 +1017,10 @@ export function createWorkerRootApp(
   };
   // 5.4: `app.post` (runtime effect overrides, custom passes, uniforms) is replayed in the worker's post surface.
   let postPassToken = 0;
+  const workerChains = createWorkerHostChains(queueAppCall);
   const post: AuraPostSurface = {
+    setChain: workerChains.setChain,
+    addChain: workerChains.addChain,
     setEffect(name, patch) { queueAppCall("post.setEffect", [name, patch]); },
     setEffectEnabled(name, enabled) { queueAppCall("post.setEffectEnabled", [name, enabled]); },
     setQualityTier(tier) { queueAppCall("post.setQualityTier", [tier]); },

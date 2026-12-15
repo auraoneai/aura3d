@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DeferredPipeline, nativeDrawingSceneFromRenderItems, prepareNativeDrawing, type NativeDrawingFrame, type NativeDrawingScene } from "../../../packages/rendering/src/webgpu/DeferredPipeline";
+import { createPassRing } from "../../../packages/rendering/src/webgpu/PassTimestamps";
 import { buildMeshlets, meshletIntersectsFrustum, MeshletPipeline } from "../../../packages/rendering/src/webgpu/MeshletPipeline";
 import { buildMeshletHierarchy, selectVisibleMeshlets } from "../../../packages/rendering/src/webgpu/MeshletHierarchy";
 import { VisibilityBufferPipeline } from "../../../packages/rendering/src/webgpu/VisibilityBufferPipeline";
@@ -23,6 +24,7 @@ function device(limits: Record<string, number> = {}) {
   const uploads: Uint8Array[] = [];
   const passes: { descriptor: Record<string, unknown>; draws: number[][]; groups: unknown[]; indirect: number[] }[] = [];
   const computeDispatches: number[] = [];
+  const computeDescriptors: object[] = [];
   const commandOrder: string[] = [];
   let finish!: () => void;
   const completion = new Promise<void>(resolve => { finish = resolve; });
@@ -38,15 +40,35 @@ function device(limits: Record<string, number> = {}) {
     createRenderPipeline(descriptor: Record<string, unknown>) { pipelines.push(descriptor); return { getBindGroupLayout: () => ({}) }; },
     createComputePipeline(descriptor: Record<string, unknown>) { pipelines.push(descriptor); return { getBindGroupLayout: () => ({}) }; },
     createBindGroup(descriptor: Record<string, unknown>) { return descriptor; },
-    createCommandEncoder() { return { beginComputePass() { return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups(count: number) { computeDispatches.push(count); commandOrder.push("dispatch"); }, end() { commandOrder.push("end-compute"); } }; }, beginRenderPass(descriptor: Record<string, unknown>) {
+    createCommandEncoder() { return { beginComputePass(descriptor: object = {}) { computeDescriptors.push(descriptor); return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups(count: number) { computeDispatches.push(count); commandOrder.push("dispatch"); }, end() { commandOrder.push("end-compute"); } }; }, beginRenderPass(descriptor: Record<string, unknown>) {
       const trace: { descriptor: Record<string, unknown>; draws: number[][]; groups: unknown[]; indirect: number[] } = { descriptor, draws: [], groups: [], indirect: [] }; passes.push(trace);
       return { setPipeline() {}, setBindGroup(_index: number, group: unknown) { trace.groups.push(group); }, setVertexBuffer() {}, draw(...args: number[]) { trace.draws.push(args); }, drawIndirect(_buffer: unknown, offset: number) { trace.indirect.push(offset); commandOrder.push("draw-indirect"); }, end() {} };
     }, finish: () => ({}) }; }
   };
-  return { native, resources, pipelines, modules, uploads, passes, computeDispatches, commandOrder, finish };
+  return { native, resources, pipelines, modules, uploads, passes, computeDescriptors, computeDispatches, commandOrder, finish };
 }
 
 describe("native drawing paths", () => {
+  it("writes consecutive native timestamp pairs on the actual meshlet cull and raster descriptors", () => {
+    const mock = device();
+    const queries = { destroy: vi.fn() };
+    Object.assign(mock.native, { createQuerySet: () => queries });
+    const pipeline = new MeshletPipeline(mock.native, { outputFormat: "rgba8unorm", maxVertices: 3, maxTriangles: 1 });
+    const ring = createPassRing(mock.native, 1, 2);
+    const capture = ring.begin(9);
+    try {
+      pipeline.render(frame());
+      expect(mock.computeDescriptors[0]).toMatchObject({ timestampWrites: {
+        querySet: queries, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1
+      } });
+      expect(mock.passes[0]?.descriptor).toMatchObject({ timestampWrites: {
+        querySet: queries, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3
+      } });
+      expect(capture.snapshot().passes.map(pass => pass.kind)).toEqual(["compute", "render"]);
+    } finally { ring.dispose(); pipeline.dispose(); mock.finish(); }
+    expect(queries.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it("executes a real deferred G-buffer and resolve and retires every GPU allocation after the fence", async () => {
     const mock = device(); const pipeline = new DeferredPipeline(mock.native, { outputFormat: "rgba8unorm" });
     expect(pipeline.render(frame())).toMatchObject({ requested: "deferred", active: "deferred", drawCalls: 2, triangles: 2 });

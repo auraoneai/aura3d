@@ -1,3 +1,4 @@
+import { timedPass } from "./PassTimestamps";
 import { RenderDeviceError } from "../RenderDevice";
 import { DFG_LUT_SIZE } from "../program/DFGLutData";
 import { deferredProbeWgsl, packDeferredProbe } from "./DeferredProbe";
@@ -125,15 +126,15 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
       const normals = make("rgba16float", 0x10 | 0x04);
       const depth = shared?.depthAttachmentView ?? make("depth32float", 0x10);
       const encoder = this.device.createCommandEncoder({ label: "aura-visibility" });
-      const geometry = encoder.beginRenderPass({ colorAttachments: [ids, normals].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store",
-        ...(stencil ? { stencilClearValue: shared!.stencilClearValue, stencilLoadOp: "clear", stencilStoreOp: "store" } : {}) } });
+      const geometry = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [ids, normals].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store",
+        ...(stencil ? { stencilClearValue: shared!.stencilClearValue, stencilLoadOp: "clear", stencilStoreOp: "store" } : {}) } }, "VisibilityBufferPipeline.geometry"));
       geometry.setPipeline(pipeline);
       // Only the frame uniform is statically used in the visibility raster pass.
       geometry.setBindGroup(0, this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }] }));
       geometry.setVertexBuffer(0, buffers.vertices);
       if (prepared.triangleCount) geometry.draw(prepared.triangleCount * 3);
       geometry.end();
-      const resolve = encoder.beginRenderPass({ colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }] });
+      const resolve = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }] }, "VisibilityBufferPipeline.resolve"));
       resolve.setPipeline(this.resolvePipeline!);
       resolve.setBindGroup(0, this.device.createBindGroup({ layout: this.resolvePipeline!.getBindGroupLayout(0), entries: [
         { binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } },
@@ -192,11 +193,11 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
       };
       const ids = primitiveIdView ?? make("r32uint"), normals = make("rgba16float");
       const encoder = this.device.createCommandEncoder({ label: "aura-visibility-physical" });
-      const geometry = encoder.beginRenderPass({
+      const geometry = encoder.beginRenderPass(timedPass(this.device, "render", {
         colorAttachments: [ids, normals].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })),
         depthStencilAttachment: { view: shared.depthAttachmentView, depthClearValue: shared.depthClearValue, depthLoadOp: shared.loadOp, depthStoreOp: "store",
           ...(stencil ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) }
-      });
+      }, "VisibilityBufferPipeline.geometry"));
       geometry.setPipeline(geometryPipeline);
       geometry.setBindGroup(0, this.device.createBindGroup({ layout: geometryPipeline.getBindGroupLayout(0), entries: [
         { binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }
@@ -204,7 +205,7 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
       geometry.setVertexBuffer(0, buffers.vertices);
       if (prepared.triangleCount) geometry.draw(prepared.triangleCount * 3);
       geometry.end();
-      const resolve = encoder.beginRenderPass({ colorAttachments: [{ view: shared.colorView, loadOp: shared.loadOp, clearValue: shared.clearColor, storeOp: "store" }] });
+      const resolve = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: shared.colorView, loadOp: shared.loadOp, clearValue: shared.clearColor, storeOp: "store" }] }, "VisibilityBufferPipeline.resolve"));
       resolve.setPipeline(resolvePipeline);
       resolve.setBindGroup(0, this.device.createBindGroup({ layout: resolvePipeline.getBindGroupLayout(0), entries: [
         { binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } },

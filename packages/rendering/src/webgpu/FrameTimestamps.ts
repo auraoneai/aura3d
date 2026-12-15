@@ -1,3 +1,4 @@
+import { createPassRing } from "./PassTimestamps";
 import type { RendererGpuScopedResult, RendererGpuScopedTimingBackend, RendererGpuTimingToken } from "../RendererTiming";
 
 interface Resource { destroy(): void }
@@ -51,6 +52,7 @@ export function registerFrameTimer(owner: object, native: object, generation: nu
   retireFrameTimer(owner);
   const device = native as TimestampDevice;
   if (!device.features?.has("timestamp-query") || typeof device.createQuerySet !== "function") return;
+  const passRing = createPassRing(device, generation, Math.min(capacity, 8));
   const slots: Slot[] = [];
   const settled: RendererGpuScopedResult[] = [];
   let disposed = false;
@@ -125,12 +127,14 @@ export function registerFrameTimer(owner: object, native: object, generation: nu
   const poll = (): RendererGpuScopedResult[] => settled.splice(0);
   const backend: RendererGpuScopedTimingBackend = {
     get supported() { return !disposed; },
+    beginPassFrame: passRing.begin,
     beginScope, endScope, poll, pollWithoutAging: poll, begin: beginScope,
     end(token) { endScope(token); return undefined; },
     collectAvailable: () => poll().flatMap(result => result.durationMs === null ? [] : [{ ...result, durationMs: result.durationMs }]),
     dispose() {
       if (disposed) return;
       disposed = true;
+      passRing.dispose();
       for (const slot of slots) {
         if (slot.token) settle(slot, slot.token, null, "GPU timestamp device retired");
         release(slot.queries);

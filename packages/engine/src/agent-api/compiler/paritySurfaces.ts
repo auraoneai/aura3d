@@ -18,7 +18,7 @@
  * produced items/bindings are fresh for the frame that consumes them.
  */
 
-import { mirrorReceiver, type MirrorReflectionOptions } from "../ssrSelection.js";
+import { mirrorFootprint, type MirrorReflectionOptions } from "../ssrSelection.js";
 import type { CubeCameraReflectionFaceRenderer, Renderer, RenderItem, RenderSource, RendererView, TextureBinding } from "@aura3d/rendering";
 import { CubeCameraReflectionCapture, Geometry, VertexBuffer, VertexFormat, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe, runtimeQualityDeviceStateFor } from "@aura3d/rendering";
 import type { AuraCameraSpec, AuraRuntimeNodeRegistry, AuraSceneSnapshot } from "../nodes/types.js";
@@ -394,7 +394,7 @@ export function createProductionParitySurfaces(
       const post = typeof source.postprocess === "object" ? source.postprocess : undefined;
       const pipeline = post?.pipeline as { ssr?: MirrorReflectionOptions } | undefined;
       const ids = pipeline?.ssr?.mirrorIds;
-      const receivers = new Map<string, number[]>();
+      const receivers = new Map<string, number[][]>();
       const captureEye = (eye: readonly [number, number, number], viewId: string | number | null): RenderItem[] => {
         const items: RenderItem[] = [];
         const occurrences = new Map<string, number>();
@@ -430,7 +430,7 @@ export function createProductionParitySurfaces(
                   projectionMatrix: frame.oblique.projectionMatrix
                 });
               }, eye, pane.target, pane.vertical, pane.projectionMatrix, { point: pane.centre, normal: pane.normal });
-              if (ids?.includes(name)) receivers.set(name, mirrorReceiver(pane.modelMatrix));
+              if (ids?.includes(name)) receivers.set(name, mirrorFootprint(pane.modelMatrix, node.geometry));
             } else {
               const resolution = direct ? Math.max(1, Math.round(node.resolution / (1 + 8 * node.roughness))) : node.resolution;
               let state = glasses.get(key);
@@ -498,10 +498,12 @@ export function createProductionParitySurfaces(
       }
       if (!extraItems.length && !cubeBindings.size && !receivers.size) return withViews(source);
       const bindings = cubeBindings;
+      const footprints = [...receivers.values()].flat();
+      if (footprints.length > 48) warn("SSR selection exceeds 48 planar primitives. Keeping planar captures only.");
       return withViews({
         ...source,
         ...(ids && post ? { postprocess: {
-          ...post, pipeline: { ...pipeline, ssr: { ...pipeline?.ssr, mirrorReceivers: [...receivers.values()] } }
+          ...post, pipeline: { ...pipeline, ssr: { ...pipeline?.ssr, mirrorReceivers: footprints.length > 48 ? [] : footprints } }
         } } : {}),
         renderItems: undefined,
         collectRenderItems: () => [

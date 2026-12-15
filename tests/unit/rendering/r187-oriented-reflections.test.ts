@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { surfaceFrame } from "../../../packages/engine/src/agent-api/compiler/paneProjection";
-import { mirrorReceiver, reflectionFields } from "../../../packages/engine/src/agent-api/ssrSelection";
-import { ssrReceivers } from "../../../packages/rendering/src/post/SsrReceivers";
-import { webgpuSsrTraceUniforms, resolveWebGPUSsrOptions } from "../../../packages/rendering/src/post/WebGPUScreenSpaceReflections";
+import { mirrorFootprint, mirrorReceiver, reflectionFields } from "../../../packages/engine/src/agent-api/ssrSelection";
+import { ssrHistoryTrace, SSR_GUIDED_TRACE_WGSL } from "../../../packages/rendering/src/post/shaders/ssr.wgsl";
+import { ssrHistory, ssrReceivers } from "../../../packages/rendering/src/post/SsrReceivers";
+import { webgpuSsrCompositeUniforms, webgpuSsrTraceUniforms, resolveWebGPUSsrOptions } from "../../../packages/rendering/src/post/WebGPUScreenSpaceReflections";
 import { PlanarReflectionCapture, GlassRefractionCapture } from "../../../packages/rendering/src/PlanarReflection";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { planReflection, reflectionKey } from "../../../packages/rendering/src/world/water/ReflectionViewPass";
@@ -101,6 +102,66 @@ describe("R187 oriented planar captures", () => {
       expect(body).toContain("1.0 - suv.x");
       expect(body).toContain("a3dWaterTrace");
       expect(body).toContain("a3dDirectSpecularGGX");
+    }
+  });
+});
+
+describe("R187 receiver isolation and temporal rejection", () => {
+  it("packs triangle coordinates for cutouts instead of selecting the pane rectangle", () => {
+    const matrix = new Float32Array([2,0,0,0, 1,3,0,0, 0,0,1,0, 1,1,2,1]);
+    const triangles = mirrorFootprint(matrix, [[0,0], [1,0], [0,1], [0,0], [0,0], [1,1]]);
+    const { bounds, count } = ssrReceivers({ mirrorIds: ["cutout"], mirrorReceivers: triangles }, identity);
+    expect(count).toBe(1);
+    expect(bounds[11]).toBe(1);
+    const selected = (u: number, v: number) => {
+      const dx = 1 + 2*(u-0.5) + v-0.5 - bounds[0]!;
+      const dy = 1 + 3*(v-0.5) - bounds[1]!;
+      const a = (dx*bounds[5]! + dy*bounds[6]!) / bounds[3]!;
+      const b = (dx*bounds[8]! + dy*bounds[9]!) / bounds[4]!;
+      return Math.min(a,b) >= 0 && a+b <= 2;
+    };
+    expect(selected(0.2,0.3)).toBe(true);
+    expect(selected(0.8,0.6)).toBe(false);
+    expect(selected(-0.1,0.3)).toBe(false);
+  });
+
+  it("reprojects valid history with top-left depth jitter and discards cuts, unsupported motion and stale targets", () => {
+    const device = new MockRenderDevice();
+    const color = device.createRenderTarget({ width: 4, height: 4, format: "rgba16f" });
+    const depth = device.createRenderTarget({ width: 4, height: 4, format: "rgba32f" });
+    const temporal = {
+      history: color, historyValid: true,
+      v2: { linZ: depth, previous: Float32Array.from(identity), previousJitterClip: [0.25, -0.5], unsupportedMotion: [] }
+    } as unknown as NonNullable<Parameters<typeof ssrHistory>[0]>;
+    const view = lookAtMat4([0,0,5], [0,0,0], [0,1,0]);
+    const history = ssrHistory(temporal, view, false);
+    expect(history?.color).toBe(color);
+    expect(history?.depth).toBe(depth);
+    const values = webgpuSsrTraceUniforms({ projection: identity, inverseProjection: identity, far: 100,
+      orthographic: false, clipRange: "minus-one-to-one", clearDepth: 1 }, resolveWebGPUSsrOptions({}), 4, 4, undefined, history);
+    expect([...values.slice(42,44)]).toEqual([0.125,0.25]);
+    expect(values.at(-2)).toBeCloseTo(5);
+    expect(ssrHistory({ ...temporal, historyValid: false }, view, false)).toBeUndefined();
+    expect(ssrHistory({ ...temporal, v2: { ...temporal.v2!, resetReason: "camera-cut" } }, view, false)).toBeUndefined();
+    expect(ssrHistory({ ...temporal, v2: { ...temporal.v2!, unsupportedMotion: ["unknown"] } }, view, false)).toBeUndefined();
+    expect(ssrHistory(temporal, view, true)).toBeUndefined();
+    depth.dispose();
+    expect(ssrHistory(temporal, view, false)).toBeUndefined();
+    color.dispose();
+  });
+
+  it("uses a sharp per-pixel composite and appends history after guide bindings in both depth variants", () => {
+    expect(webgpuSsrCompositeUniforms(resolveWebGPUSsrOptions({}), undefined, true)[1]).toBe(1);
+    expect(SSR_GUIDED_TRACE_WGSL).not.toContain("var u_history:");
+    for (const msaa of [true, false]) {
+      for (const guided of [true, false]) {
+        const shader = ssrHistoryTrace(guided, msaa);
+        expect(shader).toContain(`@binding(${guided ? 6 : 4}) var u_history:`);
+        expect(shader).toContain(`@binding(${guided ? 7 : 5}) var u_historyDepth:`);
+        expect(shader).toContain("abs(prevZ - prevClip.w)");
+        expect(shader.includes("texture_depth_multisampled_2d")).toBe(msaa);
+        expect(shader.includes("max(f0.r, max(f0.g, f0.b)) <= 0.0")).toBe(guided);
+      }
     }
   });
 });

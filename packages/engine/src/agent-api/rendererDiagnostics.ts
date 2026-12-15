@@ -380,7 +380,7 @@ interface InspectedFrameTimingLike {
   readonly cpuTimeMs: number | null;
   readonly gpuTimeMs: number | null;
   readonly gpuTimeReason?: string;
-  readonly gpuViewTiming?: { readonly views: readonly { readonly viewId: string | number; readonly gpuTimeMs: number | null }[] } | null;
+  readonly gpuViewTiming?: { readonly nativePasses?: AuraRendererFrameTiming["nativePasses"]; readonly views: readonly { readonly viewId: string | number; readonly gpuTimeMs: number | null }[] } | null;
 }
 
 /**
@@ -400,6 +400,7 @@ export function rendererFrameTimingFromInspection(history: readonly InspectedFra
     cpuMs: frame.cpuTimeMs,
     gpuMs,
     ...(gpuMs === null ? { gpuReason: frame.gpuTimeReason ?? "GPU frame timing unavailable" } : {}),
+    ...(frame.gpuViewTiming?.nativePasses ? { nativePasses: frame.gpuViewTiming.nativePasses } : {}),
     views: (frame.gpuViewTiming?.views ?? []).map((view) => ({ viewId: view.viewId, gpuMs: view.gpuTimeMs }))
   };
 }

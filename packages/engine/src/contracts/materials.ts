@@ -21,6 +21,8 @@ export type AuraMaterialTextureSlot =
   | "transmission" | "thickness" | "iridescence" | "iridescenceThickness" | "anisotropy";
 
 export interface AuraModelMaterialOverride {
+  readonly envMap?: Exclude<NonNullable<AuraMaterialSpec["envMap"]>, { readonly cubeCamera: string }>;
+  readonly envMapRotation?: number;
   /** Replace individual glTF slots with loaded handles. The caller retains ownership. */
   readonly texture?: AuraTextureRef;
   readonly occlusionMap?: AuraTextureRef;

@@ -55,7 +55,7 @@ export type AuraWorkerNodePatchOp =
 export const WORKER_APP_CALLS = [
   "setOutput", "post.setEffect", "post.setEffectEnabled", "post.setQualityTier", "post.setPassUniform",
   // `post.addPostPass` carries [token, pass]; the host's release posts `post.removePostPass` [token].
-  "post.addPostPass", "post.removePostPass",
+  "post.addPostPass", "post.removePostPass", "post.setChain", "post.addChain", "post.editChain",
   // `app.atmosphere` fog/sky/wetness: replayed into the worker's PRD-07 atmosphere (and again after a remount).
   "atmosphere.setFog", "atmosphere.setSky", "atmosphere.setWetness",
   // `app.effects`: starts carry a host token first ([token, ...args]); `effects.handle` is [token, method, ...args].

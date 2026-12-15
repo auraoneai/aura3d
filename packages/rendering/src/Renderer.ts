@@ -1143,6 +1143,11 @@ export interface NodesHandler {
  * ```
  */
 export class Renderer {
+  /** @internal Collect logical scene members before batching so each guide keeps its own identity. */
+  collectSceneGuideItems(source: RenderSource, camera: CameraLike): readonly RenderItem[] {
+    return collectRenderItemsWithDiagnostics(source, undefined, undefined, false, camera.layerMask, this).logicalItems;
+  }
+
   /** @internal Bind a materialized, compiler-owned frame to the existing collector contract. */
   static bindCompilerFrameItems(source: RenderSource, items: readonly RenderItem[]): void {
     const collect = () => items;
@@ -6474,6 +6479,7 @@ export class Renderer {
       const fmtInfo = warmupVertexFormatInfo(item.geometry.vertexBuffer.format);
       const has = fmtInfo.has;
       const selectedFeatures = { ...mf.features, ...selected };
+      if (item.sceneGuide) selectedFeatures["a3d.sceneGuide"] = item.sceneGuide.channel;
       if (item.depthOutput) selectedFeatures[OUTPUT_HOOK_FEATURE] = depthOutputHook(item.depthOutput);
       // Warm the variant ForwardPass selects from the active frame convention.
       delete selectedFeatures["a3d.logarithmicDepth"];

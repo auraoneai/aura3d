@@ -11,6 +11,8 @@ export interface PostGraphResources {
   readonly targets?: Readonly<Record<string, RenderTarget | (() => RenderTarget)>>;
   readonly textures?: Readonly<Record<string, AuraTextureRef>>;
   readonly history?: Readonly<Record<string, RenderTarget | (() => RenderTarget)>>;
+  /** Invalidate caller-owned previous frames whose producer or dependencies changed on setChain. */
+  readonly resetHistory?: (output: string) => void;
 }
 
 interface PostDagInputs {
@@ -31,6 +33,9 @@ export interface PostDag extends Omit<AuraPostChainOptions, "passes"> {
   readonly nodes: readonly PostDagNode[];
   readonly output: string;
 }
+
+/** Retain the cloneable recipe separately from worker-local render resources. */
+export const postGraphRecipes = new WeakMap<AuraPostChain, { graph: PostDag; resources: PostGraphResources }>();
 
 /** Lower a DAG into the existing per-device saved-buffer and scratch-lease paths. */
 export function compilePostDag(graph: PostDag, resources: PostGraphResources): AuraPostChain {
@@ -113,7 +118,9 @@ export function compilePostDag(graph: PostDag, resources: PostGraphResources): A
     name: `history-${source}`, insertAt: anchor, source, destination, swap: false, fragment: copy
   });
   passes.push({ name: "graph-output", insertAt: anchor, source: graph.output, fragment: copy });
-  return createPostChain({ ...graph, passes });
+  const chain = createPostChain({ ...graph, passes });
+  postGraphRecipes.set(chain, { graph: { ...graph, name: chain.name }, resources });
+  return chain;
 }
 
 export type PostChainEdit =

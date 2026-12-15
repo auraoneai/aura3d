@@ -23,7 +23,7 @@ export const MAPS: readonly { readonly option: "displacementMap" | "alphaMap" | 
 
 /** True when a standard map or per-material environment binding is needed. */
 export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
-  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined || spec.envMap?.texture !== undefined || spec.envMapRotation !== undefined);
+  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined || spec.envMap?.texture !== undefined || spec.envMap?.probe !== undefined || spec.envMapRotation !== undefined);
 }
 
 /**
@@ -33,6 +33,15 @@ export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
 export function assertMaterialStandardSlots(builder: string, spec: SlotSpec | undefined): void {
   if (!spec) return;
   if (spec.envMap?.texture !== undefined && !isAuraTextureRef(spec.envMap.texture)) throw new TypeError("envMap.texture requires a texture handle");
+  if (spec.envMap?.probe !== undefined) {
+    const probe = spec.envMap.probe;
+    if (probe?.kind !== "environment-probe" || probe.specularCube?.dimension !== "cube" || probe.specularCube.disposed ||
+      probe.specularCube.colorSpace !== "linear" || probe.sh9?.length !== 27 || !probe.sh9.every(Number.isFinite) ||
+      !Number.isInteger(probe.mipCount) || probe.mipCount < 1) {
+      throw new TypeError("envMap.probe requires a live linear cube, positive mip count and 27 finite SH coefficients");
+    }
+  }
+  if (spec.envMapIntensity !== undefined && (!Number.isFinite(spec.envMapIntensity) || spec.envMapIntensity < 0)) throw new RangeError("envMapIntensity must be finite and non-negative");
   if (spec.envMapRotation !== undefined && !Number.isFinite(spec.envMapRotation)) throw new RangeError("envMapRotation must be finite");
   for (const { option } of MAPS) {
     const value = spec[option] as unknown;

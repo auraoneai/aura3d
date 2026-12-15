@@ -177,7 +177,7 @@ describe("Background and ForwardPass carry the pair to the PRD-02 chunk", () => 
   });
 
   it("the chunk applies the pair as a Lambert term outside the probe's multiscatter irradiance", () => {
-    expect(LIGHTING_IBL_CALL_GLSL).toContain("vec3 a3dHemiIrradiance = mix(u_hemiGround, u_hemiSky, dot(N, u_hemiDirection) * 0.5 + 0.5);");
+    expect(LIGHTING_IBL_CALL_GLSL).toContain("vec3 a3dHemiIrradiance = a3dFoldedSH9(N, u_lightSH) + mix(u_hemiGround, u_hemiSky, dot(N, u_hemiDirection) * 0.5 + 0.5);");
     expect(LIGHTING_IBL_CALL_GLSL).toContain("a3dPrd02Irradiance - u_ambientIrradiance - a3dHemiIrradiance");
     expect(LIGHTING_IBL_CALL_GLSL).toContain("(u_ambientIrradiance + a3dHemiIrradiance * 0.31830989) * material.diffuseContribution");
   });

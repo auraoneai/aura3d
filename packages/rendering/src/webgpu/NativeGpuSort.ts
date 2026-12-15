@@ -1,3 +1,4 @@
+import { timedPass } from "./PassTimestamps";
 /**
  * Stable bounded WebGPU index sorting for depth-ordered draws and compute.
  *
@@ -505,7 +506,7 @@ export class NativeGpuSort {
         entries.push({ binding: 2, resource: { buffer: parameters, offset: i * parameterStride, size: PARAMETER_SIZE } });
         if (needsBoth || stage.name === "write_indices") entries.push({ binding: 3, resource: { buffer: indices, size: count * 4 } });
         const bindGroup = this.device.createBindGroup({ label: `aura3d-sort-${stage.name}`, layout: stage.pipeline.getBindGroupLayout(0), entries });
-        const pass = encoder.beginComputePass({ label: `aura3d-sort-${stage.name}` });
+        const pass = encoder.beginComputePass(timedPass(this.device, "compute", { label: `aura3d-sort-${stage.name}` }, "NativeGpuSort.pass"));
         pass.setPipeline(stage.pipeline);
         pass.setBindGroup(0, bindGroup);
         pass.dispatchWorkgroups(stage.name === "prefix_counts" ? prefixGroups : groups);

@@ -1,3 +1,4 @@
+import { beginTimedCompute } from "./PassTimestamps";
 import type { GaussianSplatCloud } from "../GaussianSplatRenderer";
 import type { NativeGpuSortDevice, NativeGpuSortBuffer } from "./NativeGpuSort";
 import type { GaussianSplatGpuOrderDevice } from "./GaussianSplatGpuOrder";
@@ -73,7 +74,7 @@ export async function projectGaussianCloud(native: GaussianSplatGpuOrderDevice, 
       const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
         entries: [source, target, camera].map((buffer, binding) => ({ binding, resource: { buffer } })) });
       const encoder = native.createCommandEncoder() as ReturnType<NativeGpuSortDevice["createCommandEncoder"]> & ReturnType<GaussianSplatGpuOrderDevice["createCommandEncoder"]>;
-      const pass = encoder.beginComputePass();
+      const pass = beginTimedCompute(native, encoder, "GaussianSplatGpuProjection.pass");
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, group);
       pass.dispatchWorkgroups(Math.ceil(count / 64));

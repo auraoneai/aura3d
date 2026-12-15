@@ -1,16 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { tsl as display } from "../../../packages/engine/src/agent-api/nodes/tsl/index";
 import { evaluateTsl } from "../../../packages/engine/src/agent-api/nodes/tsl/interpret";
 import { compileTslMaterial } from "../../../packages/engine/src/agent-api/nodes/tsl/emit";
 import { TslNode, construct } from "../../../packages/engine/src/agent-api/nodes/tsl/ir";
 import { convertManagedColor, transformColorForOutput } from "../../../packages/rendering/src/ColorManagement";
 import { translatePostFragmentToWgsl } from "../../../packages/rendering/src/post/PostGlslToWgsl";
-
-// The fullscreen and unlit expression paths need neither a scene compiler nor a device.
-vi.mock("../../../packages/engine/src/agent-api/nodes/shaderGraph", () => ({}));
-vi.mock("../../../packages/engine/src/agent-api/compiler/customMaterial", () => ({
-  DEPTH_REMAPPED_WGSL_VERTEX: "", DEPTH_REMAPPED_WORLD_WGSL_VERTEX: ""
-}));
 
 describe("linear scene attachments and output", () => {
   it("borrows only the inputs referenced by the depth edge pass and translates to WebGPU", () => {
@@ -33,6 +27,16 @@ describe("linear scene attachments and output", () => {
       }).value;
       expect(pixel).toEqual(x === 0.375 ? [2, 0.18, 0.003, 0.8] : [0, 0, 0, 0.8]);
     }
+  });
+
+  it("samples current and previous depth as independent scalar textures", () => {
+    const pass = display.pass("depth-delta", ({ depth, previousDepth }) => {
+      expect(previousDepth.type).toBe("float");
+      return construct("vec4", [depth, previousDepth, depth.sub(previousDepth), 1]);
+    });
+    expect(pass.inputs?.slice().sort()).toEqual(["depth", "previousDepth"]);
+    const translation = translatePostFragmentToWgsl(pass.fragment.glsl);
+    expect(translation.textures.map(t => t.name).sort()).toEqual(["u_color", "u_depthLinear", "u_previousDepth"]);
   });
 
   it("binds the scene normal, motion and reactive mask only when referenced", () => {

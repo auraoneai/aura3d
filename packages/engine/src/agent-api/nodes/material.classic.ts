@@ -150,7 +150,9 @@ export interface AuraClassicMaterialOptions {
   /** Scale of `lightMap`, default 1. */
   readonly lightMapIntensity?: number;
   /** Per-material environment map, an equirectangular texture or live cube handle. */
-  readonly envMap?: AuraClassicTexture;
+  readonly envMap?: AuraClassicTexture | { readonly probe: NonNullable<NonNullable<AuraMaterialSpec["envMap"]>["probe"]> };
+  /** Linear radiance multiplier, independent of the reflectivity blend weight. */
+  readonly envMapIntensity?: number;
   /** Environment yaw in radians, independent of the camera. */
   readonly envMapRotation?: number;
   /** How the environment combines with the surface colour, default "multiply". */
@@ -583,6 +585,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth 
       "  float clCos = cos(u_clEnvRotation), clSin = sin(u_clEnvRotation);",
       "  clEnvDir = vec3(clCos * clEnvDir.x - clSin * clEnvDir.z, clEnvDir.y, clSin * clEnvDir.x + clCos * clEnvDir.z);",
       `  vec3 clEnv = textureLod(u_${plan.envMap.key}, ${plan.envMap.cube ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
+      "  clEnv *= u_clEnvIntensity;",
       `  float clEnvWeight = clamp(u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight += clEnv * clEnvWeight;"
@@ -982,7 +985,8 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth 
       `  var clEnvDir = ${plan.refraction ? "refract(-V, N, aura.u_clRefractionRatio)" : "reflect(-V, N)"};`,
       "  let clCos = cos(aura.u_clEnvRotation); let clSin = sin(aura.u_clEnvRotation);",
       "  clEnvDir = vec3<f32>(clCos * clEnvDir.x - clSin * clEnvDir.z, clEnvDir.y, clSin * clEnvDir.x + clCos * clEnvDir.z);",
-      `  let clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, ${plan.envMap.cube ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
+      `  var clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, ${plan.envMap.cube ? "clEnvDir" : "clEquirectUv(clEnvDir)"}, 0.0).rgb;`,
+      "  clEnv *= aura.u_clEnvIntensity;",
       `  let clEnvWeight = clamp(aura.u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight = outgoingLight + clEnv * clEnvWeight;"
@@ -1024,6 +1028,12 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const slot = (field: keyof AuraClassicTexCoords | "envMap" | "gradientMap", key: string, srgb: boolean, defaultUv: 0 | 1 = 0): Slot | undefined => {
     const value = (options as Record<string, unknown>)[field];
     if (value === undefined) return undefined;
+    if (field === "envMap" && options.envMap && typeof options.envMap === "object" && "probe" in options.envMap) {
+      const cube = options.envMap.probe?.specularCube;
+      if (!cube || cube.disposed || cube.dimension !== "cube" || cube.colorSpace !== "linear") throw new TypeError(`${owner}: envMap.probe requires a live linear cube`);
+      uniforms[key] = { type: "textureCube", value: cube };
+      return { key, uvSet: 0, cube: true };
+    }
     if (!isTexture(value)) throw new TypeError(`${owner}: ${field} must be a texture handle or a typed texture asset`);
     const requested = field === "envMap" || field === "gradientMap" ? undefined : options.texCoords?.[field];
     if (requested !== undefined && requested !== 0 && requested !== 1) throw new RangeError(`${owner}: texCoords.${field} must be 0 or 1`);
@@ -1085,6 +1095,8 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   if (envMapMode !== "reflection" && envMapMode !== "refraction") throw new RangeError(`${owner}: envMapMode must be reflection or refraction`);
   if (envMap) {
     scalar("clReflectivity", "reflectivity", finite(options.reflectivity, 1, 0, 1, owner, "reflectivity"));
+    if (options.envMapIntensity !== undefined && options.envMapIntensity < 0) throw new RangeError(`${owner}: envMapIntensity must be non-negative`);
+    scalar("clEnvIntensity", "envMapIntensity", finite(options.envMapIntensity, 1, 0, Number.MAX_VALUE, owner, "envMapIntensity"));
     scalar("clEnvRotation", "envMapRotation", finite(options.envMapRotation, 0, -1e6, 1e6, owner, "envMapRotation"));
     if (envMapMode === "refraction") scalar("clRefractionRatio", "refractionRatio", finite(options.refractionRatio, 0.98, 0, 1, owner, "refractionRatio"));
   }

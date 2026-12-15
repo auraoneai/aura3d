@@ -1,3 +1,4 @@
+import { timedPass } from "./PassTimestamps";
 import { RenderDeviceError } from "../RenderDevice";
 import type { RenderItem } from "../contracts/renderItem";
 import { PBRMaterial } from "../PBRMaterial";
@@ -749,7 +750,7 @@ export class NativeForwardPipeline extends NativeDrawingOwner {
     try {
       depth = this.device.createTexture({ label: "aura-native-forward-depth", size: [frame.surface.width, frame.surface.height, 1], format: "depth32float", usage: RENDER_ATTACHMENT });
       const encoder = this.device.createCommandEncoder({ label: "aura-native-forward" });
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
+      const pass = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } }, "DeferredPipeline.pass"));
       pass.setPipeline(this.pipeline);
       pass.setBindGroup(0, this.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }] }));
       pass.setVertexBuffer(0, buffers.vertices);
@@ -914,7 +915,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
       const encoder = this.device.createCommandEncoder({ label: "aura-deferred" });
       if (meshlets?.count) {
         if (!encoder.beginComputePass) throw new RenderDeviceError("meshlet drawing requires compute passes", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "compute" });
-        const compute = encoder.beginComputePass({ label: "aura-meshlet-culling" });
+        const compute = encoder.beginComputePass(timedPass(this.device, "compute", { label: "aura-meshlet-culling" }, "DeferredPipeline.compute"));
         compute.setPipeline(meshlets.computePipeline);
         compute.setBindGroup(0, this.device.createBindGroup({ layout: meshlets.computePipeline.getBindGroupLayout(0), entries: [
           { binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: meshletBounds! } }, { binding: 2, resource: { buffer: meshletIndirect! } }
@@ -922,7 +923,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
         compute.dispatchWorkgroups(meshlets.workgroups);
         compute.end();
       }
-      const geometry = encoder.beginRenderPass({ colorAttachments: [albedo, normal, emissive].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: shared?.depthClearValue ?? 1, depthLoadOp: shared?.loadOp ?? "clear", depthStoreOp: "store", ...(shared?.depthFormat === "depth24plus-stencil8" ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) } });
+      const geometry = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [albedo, normal, emissive].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: shared?.depthClearValue ?? 1, depthLoadOp: shared?.loadOp ?? "clear", depthStoreOp: "store", ...(shared?.depthFormat === "depth24plus-stencil8" ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) } }, "DeferredPipeline.geometry"));
       const geometryPipeline = shared?.depthFormat === "depth24plus-stencil8" ? this.sharedDepthGeometryPipeline! : this.geometryPipeline!;
       geometry.setPipeline(geometryPipeline);
       geometry.setBindGroup(0, this.device.createBindGroup({ layout: geometryPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }] }));
@@ -933,7 +934,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
       } else if (!meshlets && prepared.triangleCount) geometry.draw(prepared.triangleCount * 3);
       geometry.end();
       const resolveTarget = shared?.resolveView ?? (this.sampleCount === 4 ? frame.surface.view : undefined);
-      const resolve = encoder.beginRenderPass({ colorAttachments: [{ view: multisampleOutput ?? frame.surface.view, ...(resolveTarget ? { resolveTarget } : {}), loadOp: shared?.loadOp ?? "clear", clearValue: shared?.clearColor ?? frame.clearColor ?? [0, 0, 0, 1], storeOp: shared || !multisampleOutput ? "store" : "discard" }] });
+      const resolve = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: multisampleOutput ?? frame.surface.view, ...(resolveTarget ? { resolveTarget } : {}), loadOp: shared?.loadOp ?? "clear", clearValue: shared?.clearColor ?? frame.clearColor ?? [0, 0, 0, 1], storeOp: shared || !multisampleOutput ? "store" : "discard" }] }, "DeferredPipeline.resolve"));
       const resolvePipeline = probe ? this.probeResolvePipeline! : prepared.usesPhysical ? this.physicalResolvePipeline! : this.resolvePipeline!;
       resolve.setPipeline(resolvePipeline);
       resolve.setBindGroup(0, this.device.createBindGroup({ layout: resolvePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: albedo }, { binding: 2, resource: normal }, { binding: 3, resource: emissive }, ...(prepared.usesPhysical ? [{ binding: 4, resource: sampledDepth }, { binding: 5, resource: { buffer: buffers.dfg! } }] : []), ...(probe ? [{ binding: 6, resource: { buffer: probeBuffer! } }, { binding: 7, resource: probe.lease.sampler }, { binding: 8, resource: probe.lease.view }] : [])] }));

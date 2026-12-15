@@ -1,3 +1,4 @@
+import { beginTimedCompute } from "../webgpu/PassTimestamps";
 /** Each dependency is exposed as a texture named after its field. Expressions
  * return a vec4 at integer coordinates "cell". For example, "texelFetch(a,
  * cell, 0)" on GL and "textureLoad(a, cell, 0)" on WebGPU. */
@@ -159,7 +160,7 @@ fn main(@builtin(global_invocation_id) invocation: vec3u) {
       pairs, dispose,
       advance(side) {
         const encoder = device.createCommandEncoder();
-        const pass = encoder.beginComputePass();
+        const pass = beginTimedCompute(device, encoder, "TextureSimulation.pass");
         for (const { pipeline, groups } of passes) {
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, groups[side]);

@@ -59,6 +59,9 @@ describe("composer draws", () => {
     expect(postDestination(descriptor, target)).toBe(target);
     expect(() => postDestination(descriptor, { width: 9, height: 4 })).toThrow(/resize/);
     expect(() => postDestination({ ...descriptor, space: "linear-hdr" }, target)).toThrow(/format/);
+    expect(() => postDestination({ ...descriptor, loadOp: "discard" as never }, target)).toThrow(/loadOp/);
+    expect(() => postDestination({ ...descriptor, storeOp: "discard" as never }, target)).toThrow(/storeOp/);
+    expect(() => pass.fullscreen({ glsl: "void main(){outColor=vec4(1.0);}", loadOp: "load" })).toThrow(/destination/);
     expect(target.dispose).not.toHaveBeenCalled();
   });
 

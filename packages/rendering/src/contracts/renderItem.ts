@@ -42,6 +42,13 @@ export interface RenderItem {
   readonly conditionalLine?: import("../forward/ConditionalLine").ConditionalLine;
   readonly geometry: Geometry;
   readonly material?: RenderMaterial;
+  /** Auxiliary generated PBR draw, after deformation and all coverage tests. */
+  readonly sceneGuide?: {
+    readonly channel: "id" | "velocity" | "normal" | "material";
+    readonly bytes: Float32Array;
+    readonly previousClip: Float32Array;
+    readonly halfSize: Float32Array;
+  };
   /** Use the regular surface vertex and discard stages, then emit linear view depth. */
   readonly depthOutput?: { readonly near: number; readonly far: number; readonly packing: "normalized" | "packed"; readonly alphaCutoff?: number };
   readonly shadowLightIds?: readonly string[];

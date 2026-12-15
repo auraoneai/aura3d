@@ -1,3 +1,4 @@
+import { beginTimedCompute } from "../webgpu/PassTimestamps";
 interface SumBuffer {
   destroy(): void;
   mapAsync(mode: number): Promise<void>;
@@ -78,7 +79,7 @@ export class LightmapSums {
     });
     this.device.queue.writeBuffer(this.sample, 0, sample);
     const encoder = this.device.createCommandEncoder();
-    const pass = encoder.beginComputePass();
+    const pass = beginTimedCompute(this.device, encoder, "LightmapSums.pass");
     pass.setPipeline(this.pipeline);
     pass.setBindGroup(0, group);
     pass.dispatchWorkgroups(Math.ceil(sample.length / (4 * 128)));

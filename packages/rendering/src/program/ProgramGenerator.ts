@@ -1282,6 +1282,14 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   if (weighted === "accumulation") body.push("  outColor = a3dWeightedAccumulation(a3dColor, a3dAlpha, a3dFragmentDepth);");
   else if (weighted === "revealage") body.push("  outColor = vec4(0.0, 0.0, 0.0, clamp(a3dAlpha, 0.0, 1.0));");
   else body.push("  outColor = vec4(a3dColor, a3dAlpha);");
+  const guide = f.features["a3d.sceneGuide"];
+  if (guide === "id") body.push("  outColor = u_sceneId;");
+  if (guide === "velocity") body.push(`
+    vec4 nowClip = u_viewProjection * vec4(v_worldPosition, 1.0);
+    vec4 prevClip = u_scenePrevious * vec4(v_worldPosition, 1.0);
+    outColor = prevClip.w > 1e-6 ? vec4((nowClip.xy / nowClip.w - prevClip.xy / prevClip.w) * u_sceneHalfSize, 0.0, 1.0) : vec4(0.0);`);
+  if (guide === "normal") body.push("  outColor = vec4(normalize(mat3(u_view) * N) * (1.0 + clamp(material.metallic, 0.0, 1.0)), clamp(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0, 65504.0));");
+  if (guide === "material") body.push("  outColor = vec4(clamp(material.specularColorBlended, 0.0, 1.0), material.roughness);");
   if (f.features[SSR_GUIDES] === true) {
     body.push("  a3dSsrNormalDepth = vec4(normalize(mat3(u_view) * N) * (1.0 + clamp(material.metallic, 0.0, 1.0)), clamp(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0, 65504.0));");
     body.push("  a3dSsrSpecular = vec4(clamp(material.specularColorBlended, 0.0, 1.0), material.roughness);");
@@ -1353,6 +1361,8 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
 }`] : []),
     "layout(location = 0) out vec4 outColor;",
     "#if defined(BACKGROUND_COVERAGE) || defined(A3D_DEPTH_COVERAGE)\nlayout(location = 1) out vec4 outCoverage;\n#endif",
+    ...(guide === "id" ? ["uniform vec4 u_sceneId;"] : []),
+    ...(guide === "velocity" ? ["uniform mat4 u_scenePrevious;", "uniform vec2 u_sceneHalfSize;"] : []),
     ...(f.features[SSR_GUIDES] === true ? [
       "layout(location = 1) out vec4 a3dSsrNormalDepth;",
       "layout(location = 2) out vec4 a3dSsrSpecular;"
@@ -1566,6 +1576,11 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     && normalized.features["a3d.nativePrimitive"] === undefined
     ? { ...normalized, features: { ...normalized.features, "a3d.nativePrimitive": "triangles" } }
     : normalized;
+  const sceneGuide = f.features["a3d.sceneGuide"];
+  if (sceneGuide !== undefined && (!["id", "normal", "velocity", "material"].includes(String(sceneGuide)) ||
+      f.pass !== "forward" || f.lighting !== "lit" || f.alphaMode === "blend" || f.backgroundCoverage ||
+      f.features[SSR_GUIDES] || f.features[DEPTH_COVERAGE_FEATURE] || f.features[SELECTIVE_BLOOM_FEATURE] ||
+      f.features[OUTPUT_HOOK_FEATURE] || f.features[PROGRAM_TRANSPARENCY_FEATURE])) throw new Error("POST_SCENE_PROGRAM_UNSUPPORTED");
   if (f.features[SSR_GUIDES] && (f.pass !== "forward" || f.lighting !== "lit" || f.alphaMode === "blend" || f.backgroundCoverage ||
       f.features[DEPTH_COVERAGE_FEATURE] || f.features[SELECTIVE_BLOOM_FEATURE] || f.features[PROGRAM_TRANSPARENCY_FEATURE])) {
     throw new Error("SSR_GUIDE_OUTPUTS_CONFLICT");

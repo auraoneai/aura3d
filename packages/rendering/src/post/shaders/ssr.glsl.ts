@@ -39,6 +39,8 @@ uniform highp sampler2D u_linearDepth; // full-res S1 linear depth (.r, metres)
 uniform mat4 u_projection;           // this frame's projection
 uniform mat4 u_viewToPrevClip;       // prevViewProj · inv(view); used when u_reproject = 1
 uniform int u_reproject;
+uniform highp sampler2D u_historyDepth;
+uniform vec2 u_historyJitter;
 uniform sampler2D u_currentHdr;
 #ifdef AURA_SSR_MATERIAL
 uniform highp sampler2D u_ssrNormalDepth;
@@ -49,7 +51,7 @@ uniform float u_far;
 uniform float u_maxDistance;         // metres along the reflected ray
 uniform float u_thickness;           // metres behind the depth buffer that still count as a hit
 uniform int u_receiverCount;
-uniform vec4 u_receivers[48];
+uniform vec4 u_receivers[144];
 uniform int u_stochastic;
 uniform mat4 u_inverseView;
 uniform float u_distanceFalloff;
@@ -85,7 +87,11 @@ vec2 projectToUv(vec3 viewPos) {
 
 void main() {
   vec2 fullSize = vec2(textureSize(u_linearDepth, 0));
+#ifdef AURA_SSR_MATERIAL
+  vec2 pixel = floor(gl_FragCoord.xy);
+#else
   vec2 pixel = u_receiverCount >= 0 ? floor(gl_FragCoord.xy) : min(floor(gl_FragCoord.xy * 2.0), fullSize - 1.0);
+#endif
   vec2 uv = (pixel + vec2(0.5)) / fullSize;
   float z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_far * 0.999) { o_color = AURA_SSR_NOT_RECEIVER; return; }
@@ -99,8 +105,11 @@ void main() {
       vec3 axisV = u_receivers[3 * i + 2].xyz;
       vec3 delta = world - receiver.xyz;
       vec3 planeN = normalize(cross(extent.yzw, axisV));
-      selected = selected || (abs(dot(delta, extent.yzw)) <= receiver.w && abs(dot(delta, axisV)) <= extent.x
-        && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
+      vec2 coord = vec2(dot(delta, extent.yzw), dot(delta, axisV)) / vec2(receiver.w, extent.x);
+      bool triangular = u_receivers[3 * i + 2].w > 0.5;
+      bool within = (!triangular && max(abs(coord.x), abs(coord.y)) <= 1.0)
+        || (triangular && min(coord.x, coord.y) >= 0.0 && coord.x + coord.y <= 2.0);
+      selected = selected || (within && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
     }
     if (!selected) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   }
@@ -137,6 +146,7 @@ void main() {
   n = surface.xyz / normalLength;
   metallic = clamp(normalLength - 1.0, 0.0, 1.0);
   f0 = specular.rgb;
+  if (max(f0.r, max(f0.g, f0.b)) <= 0.0) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   roughness = clamp(specular.a, 0.0, 1.0);
 #endif
   vec3 v = u_ortho == 1 ? vec3(0.0, 0.0, -1.0) : normalize(p);
@@ -215,7 +225,12 @@ void main() {
   if (u_reproject == 1) {
     vec4 prevClip = u_viewToPrevClip * vec4(hitPos, 1.0);
     sourceUv = prevClip.w > 0.0 ? prevClip.xy / prevClip.w * 0.5 + 0.5 : hitUv;
-    historyValid = prevClip.w > 0.0 && all(greaterThanEqual(sourceUv, vec2(0.0))) && all(lessThanEqual(sourceUv, vec2(1.0)));
+    vec2 depthUv = sourceUv + u_historyJitter;
+    if (prevClip.w > 0.0 && all(greaterThanEqual(min(sourceUv, depthUv), vec2(0.0))) &&
+        all(lessThan(max(sourceUv, depthUv), vec2(1.0)))) {
+      float prevZ = texelFetch(u_historyDepth, ivec2(depthUv * vec2(textureSize(u_historyDepth, 0))), 0).r;
+      historyValid = prevZ > 0.0 && abs(prevZ - prevClip.w) <= max(0.001, 0.01 * prevClip.w);
+    }
   }
   vec2 edge = abs(hitUv * 2.0 - 1.0);
   float edgeFade = 1.0 - smoothstep(0.85, 1.0, max(edge.x, edge.y));

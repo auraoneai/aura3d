@@ -215,6 +215,8 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
    * app.post?.setPassTexture?.("tint", "u_noise", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) }));
    */
   setPassTexture?(passName: string, key: string, texture: AuraTextureRef | null): void;
+  /** Atomically replace the app's ordered stack. Passing null removes it. Independent addChain handles stay live. */
+  setChain(chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void;
   /**
    * Add an ordered chain of passes built with `effects.chain(...)`. The returned handle enables, reorders, inserts
    * and removes passes and changes their uniforms and textures while the app runs. Optional on surfaces without a
@@ -262,6 +264,7 @@ export interface AuraPostDiagnostics { readonly tier: AuraQualityTier; readonly 
 
 /** PR 0a stub surface: addPostPass maps to registerPostPass; setQualityTier records. */
 export class StubPostSurface implements AuraPostSurface {
+  setChain(_chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void { /* legacy renderer has no programmable post stack */ }
   addPostPass(p: AuraCustomPostPass): () => void {
     return () => { /* pass release on the stub chain is a no-op */ void p; };
   }
