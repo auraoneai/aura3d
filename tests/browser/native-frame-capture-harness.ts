@@ -26,7 +26,7 @@ async function run(backend: Backend, physical: boolean) {
   const box = (id: string, y: number, emissive: string, emissiveIntensity: number) =>
     primitives.box({ name: id, size: [1, 1, 1], material: material.pbr({
       color: "#000000", roughness: 1, metallic: 0, emissive, emissiveIntensity
-    }) }).position(0, y, 0).runtime({ id });
+    }) }).position(0, y, 0).rotation(0, y < 0 ? -Math.PI / 6 : 0, 0).runtime({ id });
   const app = createAuraApp(canvas, {
     scene: scene().background("#000000")
       .camera(camera.perspective({ position: [0, 0, 5], target: [0, 0, 0], fov: 45, near: 0.1, far: 20 }))
