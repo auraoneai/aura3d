@@ -18,7 +18,13 @@ test.describe("native drawing pipelines", () => {
       // libraries do not yet include all WebGPU declarations.
       const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<any> } }).gpu;
       if (!gpu) return { unsupported: "navigator.gpu is unavailable", results: [], adapter: "", errors: [] as string[] };
-      const adapter = await gpu.requestAdapter();
+      let adapter = await gpu.requestAdapter();
+      // A cold Chromium GPU process can briefly report no adapter. Only retry
+      // discovery. Never repeat a failed device request or draw.
+      for (let attempt = 0; !adapter && attempt < 4; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+        adapter = await gpu.requestAdapter();
+      }
       if (!adapter) return { unsupported: "WebGPU adapter unavailable", results: [], adapter: "", errors: [] as string[] };
       const device = await adapter.requestDevice();
       // This source barrel corresponds to the public @aura3d/rendering/webgpu subpath.
@@ -92,7 +98,8 @@ test.describe("native drawing pipelines", () => {
         return { unsupported: "", results, cullMilliseconds, gpuStorageBytes, adapter: adapter.info?.description || adapter.info?.device || "adapter available (identity withheld)", errors: nativeErrors };
       } finally { ids.destroy(); texture.destroy(); device.destroy(); }
     });
-    test.skip(Boolean(report.unsupported), report.unsupported);
+    if (process.env.AURA3D_WEBGPU_VENDOR) expect(report.unsupported).toBe("");
+    else test.skip(Boolean(report.unsupported), report.unsupported);
     await testInfo.attach("native-drawing-pipeline-report", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
     expect(errors).toEqual([]);
     expect(report.errors).toEqual([]);
