@@ -8,7 +8,62 @@ const sportsLabs = new Map([
   ["/apps/showcase-aura-diamond-3d/", { button: "#tb-derby", mode: "derby" }]
 ]);
 
+async function activate(page: Page, button: string) {
+  const control = page.locator(button);
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    await control.tap({ timeout: 10_000 });
+  } else {
+    await control.click({ timeout: 10_000 });
+  }
+}
+
+const demos = new Map([
+  ["/apps/relay-workcell/", { button: "#run", action: "run cycle" }],
+  ["/apps/ember-courier/", { button: "#launch", action: "start run" }],
+  ["/apps/vesper-gt/", { button: '[data-view="wheel"]', action: "inspect front wheel" }]
+]);
+
 export async function selectRouteMode(page: Page, source: string): Promise<string | undefined> {
+  const demo = demos.get(source);
+  if (demo) {
+    await activate(page, demo.button);
+    const ready = await page.waitForFunction(route => {
+      const host = window as Window & { __auraShowcase?:
+        | { appId: "relay-workcell"; cycleState: string; phase: string; cycleTime: number }
+        | { appId: "ember-courier"; gameState: string; elapsed: number }
+        | { appId: "vesper-gt"; camera: { view: string } }
+      };
+      const state = host.__auraShowcase;
+      if (!state || route !== "/apps/" + state.appId + "/") return false;
+      switch (state.appId) {
+        case "relay-workcell":
+          // The click changes the label immediately. Require a sampled pose.
+          return state.cycleState === "running" && state.cycleTime >= 0.5 && !!state.phase && state.phase !== "Ready";
+        case "ember-courier": return state.gameState === "running" && state.elapsed > 0;
+        case "vesper-gt": return state.camera.view === "wheel";
+      }
+    }, source, { timeout: 15_000 });
+    await ready.dispose();
+    return demo.action;
+  }
+
+  if (source === "/apps/showcase-pips-big-leap/") {
+    await activate(page, "#aura-btn-trial");
+    await page.keyboard.down("ArrowUp");
+    try {
+      // The trial clock stays at zero until Pip receives a gameplay input.
+      const ready = await page.waitForFunction(() => {
+        const host = window as Window & {
+          __AURA3D_SHOWCASE_PIPS_BIG_LEAP__?: { status: string; mode: string; levelTime: number; autopilot: boolean };
+        };
+        const game = host.__AURA3D_SHOWCASE_PIPS_BIG_LEAP__;
+        return game?.status === "running" && game.mode === "trial" && !game.autopilot && game.levelTime > 0;
+      }, undefined, { timeout: 15_000 });
+      await ready.dispose();
+    } finally { await page.keyboard.up("ArrowUp"); }
+    return "start time trial and move forward";
+  }
+
   if (source === "/apps/showcase-cross-hop/") {
     // The compact layout replaces individual world buttons with a select.
     const themes = page.locator("#ch-theme-select");
@@ -30,12 +85,7 @@ export async function selectRouteMode(page: Page, source: string): Promise<strin
 
   const lab = sportsLabs.get(source);
   if (!lab) return undefined;
-  const control = page.locator(lab.button);
-  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
-    await control.tap({ timeout: 10_000 });
-  } else {
-    await control.click({ timeout: 10_000 });
-  }
+  await activate(page, lab.button);
   // A highlighted button alone is insufficient. Wait for the renderer to
   // publish the selected mode before the lifecycle test samples its canvas.
   const ready = await page.waitForFunction(mode => {

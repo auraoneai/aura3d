@@ -74,3 +74,59 @@ describe("F8 Cross Hop input", () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 });
+
+describe("F8 showcase controls", () => {
+  it.each([
+    { appId: "relay-workcell", button: "#run", initial: { cycleState: "running", cycleTime: 0, phase: "Approach" }, next: { cycleTime: 0.6 } },
+    { appId: "ember-courier", button: "#launch", initial: { gameState: "running", elapsed: 0 }, next: { elapsed: 0.1 } },
+    { appId: "vesper-gt", button: '[data-view="wheel"]', initial: { camera: { view: "body" } }, next: { camera: { view: "wheel" } } }
+  ])("checks the actual state after activating $appId", async ({ appId, button, initial, next }) => {
+    const click = vi.fn();
+    const page = {
+      locator: vi.fn(() => ({ click })),
+      evaluate: () => false,
+      waitForFunction: async (ready: (source: string) => boolean, source: string) => {
+        expect(click).toHaveBeenCalledOnce();
+        const game = { appId, ...initial };
+        vi.stubGlobal("window", { __auraShowcase: game });
+        try {
+          expect(ready(source)).toBe(false);
+          Object.assign(game, next);
+          expect(ready(source)).toBe(true);
+          expect(ready("/apps/another/")).toBe(false);
+        } finally { vi.unstubAllGlobals(); }
+        return { dispose: vi.fn() };
+      }
+    };
+    await selectRouteMode(page as unknown as Page, "/apps/" + appId + "/");
+    expect(page.locator).toHaveBeenCalledWith(button);
+  });
+
+  it.each([false, true])("releases Pip's movement key even on timeout (timeout %s)", async timeout => {
+    const keyboard = { down: vi.fn(), up: vi.fn() };
+    const page = {
+      keyboard,
+      locator: vi.fn(() => ({ click: vi.fn() })),
+      evaluate: () => false,
+      waitForFunction: async (ready: () => boolean) => {
+        expect(keyboard.down).toHaveBeenCalledWith("ArrowUp");
+        const game = { status: "running", mode: "trial", levelTime: 0, autopilot: false };
+        vi.stubGlobal("window", { __AURA3D_SHOWCASE_PIPS_BIG_LEAP__: game });
+        try {
+          expect(ready()).toBe(false);
+          if (timeout) throw new Error("trial stalled");
+          game.levelTime = 0.1;
+          expect(ready()).toBe(true);
+          game.autopilot = true;
+          expect(ready()).toBe(false);
+        } finally { vi.unstubAllGlobals(); }
+        return { dispose: vi.fn() };
+      }
+    };
+    const action = selectRouteMode(page as unknown as Page, "/apps/showcase-pips-big-leap/");
+    if (timeout) await expect(action).rejects.toThrow("trial stalled");
+    else await expect(action).resolves.toBe("start time trial and move forward");
+    expect(page.locator).toHaveBeenCalledWith("#aura-btn-trial");
+    expect(keyboard.up).toHaveBeenCalledWith("ArrowUp");
+  });
+});

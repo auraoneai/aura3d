@@ -1911,7 +1911,7 @@ function buildFish() {
     model(MESHY_EXTRA.tbMeshyFishGlow, {
       name: "fish meshy specimen",
       targetMaxDimension: 1.55,
-      role: "character",
+      role: "primaryCharacter",
       castShadow: true,
       receiveShadow: true
     }).position(0, -0.35, 0).rotation(0, Math.PI / 2, 0)

@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, expectTypeOf, it, vi } from "vitest";
 import { createRenderDevice, webGL2MaxTextureSize } from "../../../packages/rendering/src/RenderBackend";
 import { isWebGL2Device, webgl2Identity } from "../../../packages/rendering/src/webgl2/DeviceIdentity";
 import { combinedWebGLDevice } from "../../../packages/rendering/src/batching/CombinedWebGLDevice";
@@ -27,4 +27,14 @@ it("defers GL for probes and mock rendering, then snapshots the selected device 
     override.mockRestore();
     mock.dispose();
   }
+});
+
+it("retains the synchronous public constructor and its exact instance and static types", async () => {
+  const direct = await import("../../../packages/rendering/src/WebGL2Device");
+  const api = await import("@aura3d/rendering");
+  expect(api.WebGL2Device).toBe(direct.WebGL2Device);
+  expect(api.WebGL2Device.create).toBe(direct.WebGL2Device.create);
+  expectTypeOf(api.WebGL2Device).toEqualTypeOf<typeof direct.WebGL2Device>();
+  expectTypeOf<import("@aura3d/rendering").WebGL2Device>()
+    .toEqualTypeOf<import("../../../packages/rendering/src/WebGL2Device").WebGL2Device>();
 });
