@@ -1,4 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { ForwardPass } from "../../../packages/rendering/src/ForwardPass";
+import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
+import { dfgLutTexture } from "../../../packages/rendering/src/program/DFGLut";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { describe, expect, it } from "vitest";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
@@ -85,11 +88,59 @@ describe("graph lighting and draw properties", () => {
     }
   });
 
+  it("binds the generated physical DFG texture for standard and layered graph draws", () => {
+    const device = new MockRenderDevice();
+    const geometry = Geometry.litCube(1);
+    const materials = [material.node({ lightingModel: "standard", roughnessNode: 0.4 }),
+      material.node({ lightingModel: "physical", clearcoatNode: tsl.time.sin(), sheenNode: 0.3 })]
+      .map(spec => createCustomShaderMaterial(spec.custom!));
+    try {
+      device.beginFrame(16, 16);
+      new ForwardPass({ items: materials.map(material => ({ geometry, material })), cameraPosition: [0, 0, 2] })
+        .execute({ device, width: 16, height: 16 });
+      device.endFrame();
+      expect(device.drawCommands).toHaveLength(2);
+      for (const draw of device.drawCommands) {
+        expect((draw.uniforms?.get("u_dfgLut") as { texture: unknown }).texture).toBe(dfgLutTexture());
+      }
+    } finally {
+      for (const instance of materials) instance.dispose();
+      geometry.dispose();
+      device.dispose();
+    }
+  });
+
+  it("uses paired physical functions for each animated lobe, with a single portable binding set", () => {
+    const weight = tsl.uniform(0.45, { name: "weight" });
+    const spec = material.node({ lightingModel: "physical", colorNode: [0.9, 0.4, 0.2],
+      clearcoatNode: weight, clearcoatNormalNode: [0, 1, 0], clearcoatRoughnessNode: weight,
+      anisotropyNode: weight, anisotropyTangentNode: [1, 0, 0], anisotropyRotationNode: tsl.time,
+      iridescenceNode: weight, iridescenceIORNode: 1.3, iridescenceThicknessNode: 270,
+      sheenNode: weight, sheenRoughnessNode: weight, specularIntensityNode: weight,
+      transmissionNode: weight, thicknessNode: 0.4, attenuationDistanceNode: 2,
+      attenuationColorNode: [0.5, 0.8, 0.9], dispersionNode: weight }).custom!;
+    for (const stage of [spec.glsl.fragment, spec.wgsl!.fragment!]) {
+      for (const fn of ["a3dPrd04AnisotropyDirect", "a3dPrd04SheenDirect", "a3dPrd04ComposeClearcoat",
+        "a3dPrd04IridescenceInit", "a3dGetIBLVolumeRefractionDispersion", "a3dVolumeAttenuation"]) {
+        expect(stage.split(fn + "(").length).toBeGreaterThanOrEqual(3);
+      }
+      expect(stage).toContain("surfaceDiffuse = mix(surfaceDiffuse, surfaceRefracted");
+      expect(stage).toContain("u_dfgLut");
+      expect(stage).not.toContain("a3d_prd04_transmissionTex");
+    }
+    expect(spec.glsl.fragment).toContain("a3dDirectLight(surfaceLight.direction");
+    expect(spec.wgsl?.fragment).toContain("a3dPhysicalDirect(auraGraph_normal");
+    expect(spec.wgsl?.fragment).not.toContain("@group(1)");
+    expect(() => material.node({ clearcoatNormalNode: 1 })).toThrow(/clearcoatNormal/);
+    expect(() => material.node({ anisotropyRotationNode: [0, 1, 0] })).toThrow(/anisotropyRotation/);
+  });
+
   it.runIf(spawnSync("glslangValidator", ["--version"]).status === 0)("compiles the baked GLSL surface models", () => {
     for (const lightingModel of ["phong", "lambert", "toon", "sss", "physical"] as const) {
       const custom = material.node({ lightingModel, colorNode: tsl.vec3(0.3, 0.4, 0.5),
         ...(lightingModel === "physical" ? { transmissionNode: 0.5, clearcoatNode: 0.1, iridescenceNode: 0.8,
-          anisotropyNode: 0.5, sheenNode: 0.2, diffuseTransmissionNode: 0.4 } : {}) }).custom!;
+          anisotropyNode: 0.5, anisotropyRotationNode: 0.3, clearcoatNormalNode: [0, 1, 0],
+          sheenNode: 0.2, dispersionNode: 0.3, diffuseTransmissionNode: 0.4 } : {}) }).custom!;
       const instance = createCustomShaderMaterial(custom);
       try {
         const result = spawnSync("glslangValidator", ["--stdin", "-S", "frag"], { input: instance.sources.glsl.fragment, encoding: "utf8" });

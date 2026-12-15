@@ -17,6 +17,7 @@ import { compilePostDag, replayPostChainEdit, type PostDagNode } from "../post/p
 import { denoise, depthAwareBlend, contactShadowMask } from "../post/denoise.js";
 import { upscale, reproject } from "../post/reconstruction.js";
 import { sceneTransition } from "../post/sceneTransition.js";
+import { withPostTarget } from "../post/targetScope.js";
 import { geometryMask, scenePass } from "../post/scenePass.js";
 import { createPostChain, validatedPostChainFields, withDefaultPostPassAnchor, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
 import type { AuraColor, AuraTextureRef } from "./types.js";
@@ -661,7 +662,11 @@ export const postPassLibrary = {
   },
 
   fullscreen: (options: AuraShaderPassOptions): AuraCustomPostPass => postEffectBuilders.shaderPass(options),
+  /** Draw scene geometry with optional material override into a borrowed target. */
+  draw: scenePass,
   scene: scenePass,
+  /** Issue geometry or fullscreen commands inside an active device frame. */
+  withTarget: withPostTarget,
   transition: sceneTransition,
   geometryMask,
   /**

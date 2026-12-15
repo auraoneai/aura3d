@@ -88,6 +88,7 @@ describe("glTF sparse, tangent and draw fidelity", () => {
           expect(vertices.getAttribute(4,attr)).toEqual(vertices.getAttribute(0,attr));
         }
         const positions = resources.morphTargetLibrary.get("QuadMesh")![0]!.positions;
+        if (!positions) throw new Error("QuadMesh lost its position morph target");
         expect(positions[4]).toEqual(positions[0]);
         expect(positions[5]).toEqual(positions[2]);
         const report = inspectGLTFAsset(asset, resources);

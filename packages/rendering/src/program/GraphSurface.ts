@@ -1,3 +1,4 @@
+import { graphPhysical } from "./GraphPhysical";
 import type { ShaderGraphDocument, ShaderGraphMaterialOutput } from "./ShaderGraphCompiler";
 
 type Slots = Partial<Record<ShaderGraphMaterialOutput, string>>;
@@ -34,13 +35,13 @@ export function graphSurface(graph: ShaderGraphDocument, o: Slots, gpu: boolean)
   const scalar = gpu ? "let" : "float";
   const vec = gpu ? "let" : "vec3";
   const white = v + "(1.0)";
-  const unit = (x: string) => "clamp(" + x + ", 0.0, 1.0)";
   const isClassic = classic.has(model);
-  const specialized = isClassic || model === "sss" || Object.keys(o).some(k => !unlit.has(k) && !["normal","roughness","metalness"].includes(k));
-  const ior = `max(1.0, ${o.ior ?? "1.5"})`;
-  const dielectric = `${o.specularColor ?? white} * ${unit(o.specularIntensity ?? "1.0")} * pow((${ior} - 1.0) / (${ior} + 1.0), 2.0)`;
-  const f0 = specialized ? `mix(${dielectric}, auraGraph_baseColor, auraGraph_metalness)` : `mix(${v}(0.04), auraGraph_baseColor, auraGraph_metalness)`;
+  const specialized = isClassic || model === "sss" || graph.lightingModel === "standard" || graph.lightingModel === "physical" ||
+    Object.keys(o).some(k => !unlit.has(k) && !["normal", "roughness", "metalness"].includes(k));
+  const physical = specialized && !isClassic ? graphPhysical(graph, o, gpu) : undefined;
+  const f0 = physical?.f0 ?? `mix(${v}(0.04), auraGraph_baseColor, auraGraph_metalness)`;
   const direct = [
+    ...(physical?.before ?? []),
     `  ${gpu ? "var" : "vec3"} auraGraph_direct = ${v}(0.0);`,
     gpu ? "  let surfaceList = auraGraphLightList(vec3<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y, input.position.z));" :
       "  ivec2 surfaceList = auraGraphLightList();",
@@ -65,17 +66,7 @@ export function graphSurface(graph: ShaderGraphDocument, o: Slots, gpu: boolean)
       `    ${vec} surfaceFresnel = mix(surfaceSpecular, ${white}, pow(1.0 - clamp(dot(auraGraph_view, surfaceHalf), 0.0, 1.0), 5.0));`,
       "    auraGraph_direct += surfaceRadiance * max(0.0, surfaceNL) * surfaceFresnel * (0.0795775 * (surfaceShininess * 0.5 + 1.0) * pow(max(0.000001, dot(auraGraph_normal, surfaceHalf)), surfaceShininess));");
   } else {
-    const roughness = o.anisotropy ? `mix(auraGraph_roughness, 1.0, ${unit(o.anisotropy)} * pow(abs(surfaceHalf.x), 2.0))` : "auraGraph_roughness";
-    direct.push(`    ${vec} surfaceF0 = auraGraph_f0;`);
-    const film = o.iridescence ? `mix(surfaceF0, ${v}(0.5) + 0.5 * cos(${v}(0.025, 0.030, 0.035) * ${o.iridescenceThickness ?? "400.0"} * abs(dot(surfaceHalf, auraGraph_view))), ${unit(o.iridescence)})` : "surfaceF0";
-    direct.push(`    ${vec} surfaceBase = auraGraphSurfaceLight(auraGraph_normal, auraGraph_view, surfaceLight.direction, surfaceRadiance, auraGraph_baseColor, ${roughness}, auraGraph_metalness, ${film});`);
-    if (o.clearcoat) {
-      direct.push(`    ${scalar} surfaceCoat = ${unit(o.clearcoat)};`,
-        `    ${vec} surfaceGloss = auraGraphDirectLight(auraGraph_normal, auraGraph_view, surfaceLight.direction, surfaceRadiance, ${v}(0.0), ${unit(o.clearcoatRoughness ?? "0.0")}, 0.0);`,
-        "    auraGraph_direct += surfaceBase * (1.0 - surfaceCoat * (0.04 + 0.96 * pow(1.0 - clamp(dot(auraGraph_normal, auraGraph_view), 0.0, 1.0), 5.0))) + surfaceGloss * surfaceCoat;");
-    } else direct.push("    auraGraph_direct += surfaceBase;");
-    if (o.sheen || o.sheenColor) direct.push(`    auraGraph_direct += surfaceRadiance * max(0.0, surfaceNL) * ${o.sheenColor ?? white} * ${unit(o.sheen ?? "1.0")} * pow(1.0 - clamp(dot(surfaceHalf, auraGraph_view), 0.0, 1.0), 1.0 + 4.0 * ${unit(o.sheenRoughness ?? "0.5")});`);
-    if (o.diffuseTransmission) direct.push(`    auraGraph_direct += surfaceRadiance * max(0.0, -surfaceNL) * ${o.diffuseTransmissionColor ?? white} * ${unit(o.diffuseTransmission)} * 0.318309886;`);
+    direct.push(...(physical?.perLight ?? []));
     if (model === "sss") direct.push(
       `    ${vec} scatterAxis = surfaceLight.direction + auraGraph_normal * ${o.distortion ?? "0.1"};`,
       `    ${scalar} scatterFacing = clamp(dot(auraGraph_view, -scatterAxis) / max(length(scatterAxis), 0.0001), 0.0, 1.0);`,
@@ -85,17 +76,11 @@ export function graphSurface(graph: ShaderGraphDocument, o: Slots, gpu: boolean)
   direct.push("  }");
   const indirect = model === "toon" ? (gpu ? "auraGraph_hemi" : "a3dHemiLight(auraGraph_normal)") + " * 0.25 * auraGraph_baseColor" : isClassic ? "(auraGraph_ambient + auraGraph_envDiffuse) * auraGraph_baseColor" :
     `(auraGraph_ambient + auraGraph_envDiffuse) * auraGraph_baseColor * (1.0 - auraGraph_metalness) * (${white} - auraGraph_fresnel) + auraGraph_envSpecular * auraGraph_fresnel`;
-  let color = "auraGraph_direct + auraGraph_indirect";
-  const transmission = graph.nodes.find(node => node.id === graph.outputs?.transmission);
-  const constantZero = !graph.statements?.length && transmission?.op === "constant" && transmission.value === 0;
-  if (o.transmission && !constantZero) {
-    const uv = gpu ? "input.position.xy / aura.u_graphBackdropSize" : "gl_FragCoord.xy / u_graphBackdropSize";
-    const offset = `auraGraph_normal.xy * ((1.0 / ${ior} - 1.0) * ${o.thickness ?? "0.0"})`;
-    const sample = gpu ? `textureSampleLevel(u_graphBackdropTexture, u_graphBackdropSampler, ${uv} + ${offset}, auraGraph_roughness * 5.0)` :
-      `textureLod(u_graphBackdrop, ${uv} + ${offset}, auraGraph_roughness * 5.0)`;
-    const tint = `pow(max(${o.attenuationColor ?? white}, ${v}(0.00001)), ${v}(max(0.0, ${o.thickness ?? "0.0"}) / max(0.00001, ${o.attenuationDistance ?? "1.0"})))`;
-    color = `mix(${color}, ${sample}.rgb * auraGraph_baseColor * ${tint}, ${unit(o.transmission)} * (1.0 - auraGraph_metalness))`;
-  }
-  const declarations = o.transmission && !constantZero && !gpu ? ["uniform sampler2D u_graphBackdrop;", "uniform vec2 u_graphBackdropSize;"] : [];
-  return { direct, specialized, f0, indirect, color, declarations };
+  return {
+    direct, specialized, f0, indirect, color: "auraGraph_direct + auraGraph_indirect",
+    reflectionNormal: physical?.reflectionNormal ?? "auraGraph_normal",
+    finish: physical?.finish ?? [],
+    declarations: physical?.declarations ?? [],
+    physical: physical !== undefined
+  };
 }

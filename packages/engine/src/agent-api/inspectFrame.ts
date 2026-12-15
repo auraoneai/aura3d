@@ -5,7 +5,11 @@ export interface FrameInspectionOptions {
   readonly outputs?: readonly "color"[];
 }
 
-export async function inspectFrame(renderer: Renderer, options: FrameInspectionOptions = {}) {
+export async function inspectFrame(
+  renderer: Renderer,
+  options: FrameInspectionOptions = {},
+  frameCapture?: import("./nodes/types.js").AuraRendererDiagnosticReport["frameCapture"]
+) {
   const frame = renderer.getFrameInspection();
   const views = frame?.resourceViews;
   const selected = options.view ?? (views?.length === 1 ? views[0]!.view : undefined);
@@ -20,6 +24,7 @@ export async function inspectFrame(renderer: Renderer, options: FrameInspectionO
   })));
   const color = options.outputs?.includes("color") ? await renderer.copyInspectedOutput(view.view) : undefined;
   return Object.freeze({
+    ...(frameCapture ? { frameCapture } : {}),
     frameNumber: frame.frameNumber, complete: frame.complete, submitted: frame.submitted === true,
     view: view.view, width: view.width, height: view.height, resources, framePasses: passes,
     cpuTimeMs: frame.cpuTimeMs, gpuTimeMs: frame.gpuTimeMs, gpuTimeReason: frame.gpuTimeReason,

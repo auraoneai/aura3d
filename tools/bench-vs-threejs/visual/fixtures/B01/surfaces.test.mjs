@@ -115,3 +115,122 @@ test("plane-parallel slab oracle separates RGB only when transmission path and i
   }
   assert.throws(()=>product.slab(product.sampleFrame(0),90),/incidence/);
 });
+
+test("material masks reserve zero for occluders, unsupported regions and unselected trim", () => {
+  const key = name => "coupe#material:" + name;
+  const { objectIds, unsupportedMasks } = automotive.carMasks(automotive.sampleFrame(180));
+  assert.deepEqual(automotive.slots.map(name => objectIds.get(key(name))), [0,2,3,4]);
+  assert.deepEqual(unsupportedMasks, ["hood-coat"]);
+  for (const index of [143,144]) {
+    const mobileMasks = automotive.carMasks(mobile.sampleFrame(index));
+    assert.deepEqual(mobileMasks.unsupportedMasks, mobile.fixture.masks.slice(0,3));
+    assert.equal(mobileMasks.objectIds.get(key(mobile.fixture.pickTarget)) ?? 0, index === 144 ? 4 : 0);
+    assert.equal(mobileMasks.objectIds.get("floor"), 0);
+    assert.equal(mobileMasks.objectIds.get("coupe"), 0);
+  }
+});
+
+test("projected walls preserve every optical triangle and attribute in both arms", () => {
+  const frame = product.sampleFrame(0);
+  const original = product.objects(frame);
+  assert.deepEqual(product.projectedObjects(frame, {}).pieces, original);
+  const control = product.projectedObjects(frame, { captureMasks: true });
+  assert.deepEqual(control, product.projectedObjects(frame, { requestTargets() {} }));
+  assert.deepEqual(control.pieces.filter(p => control.objectIds.get(p.name)).map(p => [p.name, control.objectIds.get(p.name)]),
+    [["gem",1], ["ring",3], ["vessel",2], ["inner",4]]);
+  const walls = control.pieces.slice(original.length - 1);
+  const whole = original.at(-1).geometry;
+  for (const field of ["positions", "normals", "uvs"]) {
+    assert.deepEqual(walls.flatMap(p => p.geometry[field]), whole[field]);
+  }
+  let offset = 0;
+  const indices = walls.flatMap(({ geometry }) => {
+    assert.ok(geometry.indices.every(i => i >= 0 && i < geometry.positions.length / 3));
+    const result = geometry.indices.map(i => i + offset);
+    offset += geometry.positions.length / 3;
+    return result;
+  });
+  assert.deepEqual(indices, whole.indices);
+  const sphere = product.projectedObjects(product.sampleFrame(0, { sphere: true }), { captureMasks: true });
+  assert.deepEqual([...sphere.objectIds].filter(([,id]) => id), [["test",1]]);
+  assert.deepEqual(sphere.unsupportedMasks, product.fixture.masks.slice(1));
+});
+
+test("Aura requests native projected IDs after posing and before each step", async () => {
+  const { stepAura } = await import("./studio.mjs");
+  const log = [];
+  const app = { canvas: {}, camera: { setPose() { log.push("pose"); } }, step() { log.push("step"); } };
+  for (const i of [0,1,120,180,239]) {
+    const frame = automotive.sampleFrame(i, { loop: "reset" });
+    const { objectIds } = automotive.carMasks(frame);
+    stepAura(app, frame, { requestTargets(a, f, ids) {
+      assert.equal(a, app);
+      assert.equal(f, frame);
+      assert.equal(ids, objectIds);
+      assert.equal(app.canvas.width, frame.width);
+      log.push("request");
+    } }, objectIds);
+    assert.deepEqual(log.splice(0), ["pose", "request", "step"]);
+  }
+});
+
+test("paired optical loaders submit matching IDs and expose the final composer pass", async () => {
+  const runtimeIds = new Set();
+  const node = () => ({ runtime({ id }) { runtimeIds.add(id); return this; } });
+  const world = { background() { return this; }, camera() { return this; }, add() {} };
+  const canvas = {};
+  let request;
+  const app = {
+    canvas, camera: { setPose() {} }, post: { setEffect() {} }, ready() {}, dispose() {},
+    step() { assert.ok(request); }
+  };
+  const aura = {
+    createAuraApp: () => app, scene: () => world, camera: { perspective() {} },
+    defineAuraAssets: a => a, environments: { hdri() {} }, lights: { rectArea: node, ambient() {} },
+    primitives: { box: node }, geometry: { custom: node, define: x => x },
+    effects: { depthOfField() {} }, material: { physical() {}, basic() {} }
+  };
+  const runner = await product.loadAura({ canvas, aura, requestTargets(owner, frame, ids) {
+    assert.equal(owner, app);
+    assert.equal(frame.index, 0);
+    request = ids;
+  } });
+  runner.frame(0);
+  for (const key of request.keys()) assert.ok(runtimeIds.has(key), key);
+  runner.dispose();
+
+  const axes = { fromArray() {}, set() {} };
+  class Resource {
+    position = axes;
+    rotation = axes;
+    userData = {};
+    lookAt() {}
+    dispose() {}
+    setIndex() {}
+    setAttribute() {}
+  }
+  const actual = new Map();
+  class Mesh extends Resource {}
+  const three = {
+    REVISION: "187", WebGLRenderer: class extends Resource { domElement = canvas; setSize() {} },
+    Scene: class { add(item) { if (item instanceof Mesh) actual.set(item.name, item.userData.maskId); } traverse() {} },
+    DataTexture: Resource, Color: Resource, PerspectiveCamera: Resource, RectAreaLight: Resource,
+    AmbientLight: Resource, BoxGeometry: Resource, MeshBasicMaterial: Resource, MeshPhysicalMaterial: Resource,
+    BufferGeometry: Resource, Float32BufferAttribute: Resource, Mesh
+  };
+  const control = await product.loadComparator({
+    canvas, three, captureMasks: true, RectAreaLightUniformsLib: { init() {} },
+    EffectComposer: class extends Resource {
+      passes = [];
+      addPass(pass) { this.passes.push(pass); }
+      setSize() {}
+      render() {}
+    },
+    BokehPass: class extends Resource { uniforms = { focus: {} }; }, RenderPass: Resource, OutputPass: Resource
+  });
+  control.frame(0);
+  assert.deepEqual(actual, request);
+  const { composer, output } = control.context();
+  assert.ok(output && output === composer.passes.at(-1));
+  control.dispose();
+});

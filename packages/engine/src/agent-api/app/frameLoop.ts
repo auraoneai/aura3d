@@ -913,6 +913,14 @@ export async function startProductionRender(
       }
       renderer.resetTemporalHistory?.("performance-quality");
     },
+    requestFrameCapture(frame, objectIds) {
+      if (disposed || pendingFrames || !renderer.requestFrameCapture) throw new Error("Frame capture unavailable");
+      renderer.requestFrameCapture(frame, objectIds);
+    },
+    getFrameCapture(frame) {
+      if (disposed || pendingFrames || !renderer.getFrameCapture) throw new Error("Frame capture unavailable");
+      return renderer.getFrameCapture(frame);
+    },
     async inspectFrame(options) {
       if (disposed || pendingFrames || !renderer.inspectFrame) throw new Error("Frame inspection unavailable");
       return renderer.inspectFrame(options);

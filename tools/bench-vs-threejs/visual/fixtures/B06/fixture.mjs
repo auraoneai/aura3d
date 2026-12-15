@@ -1,8 +1,8 @@
-import { batch, box, compare, distance, frameInfo, list, loaders, number, pose } from "./paired.mjs";
+import { projectedIds, batch, box, compare, distance, frameInfo, list, loaders, number, pose } from "./paired.mjs";
 import { channels, bustBytes } from "./bust.mjs";
 
 const angler = {
-  key: "angler", path: "apps/showcase-tidebound/assets/meshy/tbMeshyAngler.glb",
+  key: "angler", partition:partitionFeet, path: "apps/showcase-tidebound/assets/meshy/tbMeshyAngler.glb",
   sha256: "0c58409eac4bec9b754c9dca80fd8647dfce53c491c25dad387afe68ed2e3b91",
   license: "CC0-1.0", transform: "Native upright, uniform scale 0.36", animations: ["Walk", "Run", "Idle"]
 };
@@ -63,7 +63,17 @@ export function buildScene(options={}) {
     return { landmarks:[rotate(-0.05,0.49,0.106),rotate(0.05,0.49,0.106),
       rotate(-0.13,0.46,0),rotate(0.13,0.46,0)], planted:state.index>=75, expectedBlurPx:10 };
   }
-  return { assets:fixture.assets,batches:[floor,target],actors,update,controls,
+  const sides = prefix => [prefix + "-1", prefix + "1"];
+  const cards = prefix => Array.from({length:17}, (_,i) => prefix + (i-8));
+  const bustParts = parts => parts.map(part => "bust#material:" + part);
+  const objectIds = projectedIds(fixture, {
+    "ear-transmission": bustParts(sides("ear")),
+    eyes: bustParts([...sides("eye"), ...sides("iris")]),
+    "hair-edge": bustParts(cards("hair")),
+    ...(options.captureMasks === true ? {"planted-foot":["angler#material:Feet"]} : {}),
+    cloth: bustParts(["weave","collar",...cards("thread")])
+  });
+  return { objectIds, masks:fixture.masks, assets:fixture.assets,batches:[floor,target],actors,update,controls,
     light:[-2,3,2],ambient:0.18,intensity:1,background:"#454545",extent:1.4,depth:10 };
 }
 
@@ -86,3 +96,51 @@ export function measureGates(o) {
 }
 
 export const {loadAura,loadComparator,loadReference,loadPair}=loaders(buildScene);
+
+// Only for visual captures of the hash-checked angler GLB. Partition the same
+// triangle list by majority aggregate skin weight. All vertex streams, rig,
+// animation, textures and material parameters are shared unchanged.
+function partitionFeet(bytes) {
+  const data = new Uint8Array(bytes);
+  const header = new DataView(data.buffer);
+  const end = 20 + header.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(data.subarray(20, end)));
+  const primitive = gltf.meshes[0].primitives[0];
+  const binary = data.slice(end);
+  function stream(id, Type, size) {
+    const accessor = gltf.accessors[id];
+    return new Type(binary.buffer, 8 + gltf.bufferViews[accessor.bufferView].byteOffset, accessor.count * size);
+  }
+  const joints = stream(primitive.attributes.JOINTS_0, Uint8Array, 4);
+  const weights = stream(primitive.attributes.WEIGHTS_0, Float32Array, 4);
+  const indices = stream(primitive.indices, Uint16Array, 1);
+  const feet = gltf.skins[0].joints.map(i => /^(Left|Right)(Foot|ToeBase)$/.test(gltf.nodes[i].name));
+  const body = [], foot = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    let weight = 0;
+    for (let v = i; v < i + 3; v++) {
+      const base = indices[v] * 4;
+      for (let k = base; k < base + 4; k++) if (feet[joints[k]]) weight += weights[k];
+    }
+    (weight > 1.5 ? foot : body).push(indices[i], indices[i+1], indices[i+2]);
+  }
+  if (!foot.length || !body.length) throw new Error("Empty B06 skin partition");
+  indices.set(body);
+  indices.set(foot, body.length);
+  const original = gltf.accessors[primitive.indices];
+  original.count = body.length;
+  const footIndices = gltf.accessors.push({...original, byteOffset: body.length * 2, count: foot.length}) - 1;
+  const material = gltf.materials.push({...gltf.materials[primitive.material], name:"Feet"}) - 1;
+  gltf.meshes[0].primitives.push({...primitive, indices:footIndices, material});
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const padded = Math.ceil(json.length / 4) * 4;
+  const output = new Uint8Array(20 + padded + binary.length);
+  output.set(data.subarray(0,20));
+  const view = new DataView(output.buffer);
+  view.setUint32(8,output.length,true);
+  view.setUint32(12,padded,true);
+  output.fill(32,20,20+padded);
+  output.set(json,20);
+  output.set(binary,20+padded);
+  return output;
+}

@@ -250,18 +250,37 @@ test("visual capture snapshots the rendered canvas before resolving its own time
       callback(new Blob([Uint8Array.of(137, 80, 78, 71)], { type }));
     }
   };
+  let requested;
+  const app = {
+    canvas,
+    requestFrameCapture(value, ids) { assert.equal(ids.get("item"), 1); requested = value; },
+    getFrameCapture(value) {
+      assert.equal(value, requested);
+      return { frame: value, gpu: gl, radiance: { framebuffer: {} }, ids: { framebuffer: {} } };
+    }
+  };
   const graph = {
-    metadata: { arm: job.arm, id: job.id }, runtime: { aura: {} },
+    metadata: { arm: job.arm, id: job.id }, runtime: { aura: {} }, fixture: { masks: ["item"] },
     load: options => ({
-      frame(index) { return frame = { index, time: index / 60, width: 1, height: 2, camera: {}, historyReset: true }; },
-      capture: () => options.captureAttachments({ canvas, frame }),
+      context: () => ({ app }),
+      frame(index) {
+        frame = { index, time: index / 60, width: 1, height: 2, camera: {}, historyReset: true };
+        assert.equal(options.captureMasks, true);
+        options.requestTargets(app, frame, new Map([["item", 1]]));
+        return frame;
+      },
+      capture: () => options.captureAttachments({ canvas, frame, app }),
       dispose() {}
     })
   };
   const device = await connectDevice(visual, graph, canvas, {
     inspect: () => ({ ...job, renderer: "mock", workload: { actual: 1 } }),
     sample: () => ({ gpuBytes: 15 }),
-    attachments: () => ({ radiance: { framebuffer: {} }, ids: { framebuffer: {} } })
+    attachments: context => {
+      assert.equal(context.targets.frame, frame);
+      assert.equal(context.targets.gpu, gl);
+      return context.targets;
+    }
   });
   const scene = await mountArm(visual, device.options);
   await assert.rejects(scene.capture(1), /order/);

@@ -2806,6 +2806,16 @@ export function createAuraAppWithPhysicsWorldAccess(
         retirementObservers.delete(observe);
       }
     },
+    requestFrameCapture(frame, objectIds) {
+      const controller = productionController;
+      if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.requestFrameCapture) throw new Error("No idle renderer available for frame capture");
+      controller.requestFrameCapture(frame, objectIds);
+    },
+    getFrameCapture(frame) {
+      const controller = productionController;
+      if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
+      return controller.getFrameCapture(frame);
+    },
     async inspectFrame(options) {
       const controller = productionController;
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.inspectFrame) throw new Error("No idle renderer available for inspection");
@@ -2843,10 +2853,13 @@ export function createAuraAppWithPhysicsWorldAccess(
         } } : {})
       } : snapshot;
       // The rest of the report intentionally keeps the last completed frame
-      // while busy or disposed. Its old canvas color is not an active value.
+      // while busy or disposed. Canvas color and borrowed capture availability are live values.
       const outputUnavailable = disposed || rendererBusy || !productionController || Boolean(currentRenderTermination);
       const currentReport = outputUnavailable && report.renderer
-        ? { ...report, renderer: { ...report.renderer, outputColorSpace: "unknown" as const } }
+        ? { ...report, renderer: {
+            ...report.renderer, outputColorSpace: "unknown" as const,
+            ...(report.renderer.frameCapture ? { frameCapture: "unavailable" as const } : {})
+          } }
         : report;
       for (const section of diagnosticsSectionsAll()) {
         const collected = sanitizeDiagnosticValue(section.collect(app, outputUnavailable || rendererSnapshot.backendSelection?.deviceLost ? undefined : rendererSnapshot));

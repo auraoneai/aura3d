@@ -112,3 +112,110 @@ test("B05 current reversal is continuous and isolation disables just the raised 
     assert.throws(() => ocean.measureGates(observations.reverse()));
   }
 });
+
+test("Only authored, draw-addressable surfaces receive projected mask IDs", async () => {
+  const { projectedIds } = await import("./mount.mjs");
+  for (const scene of [room.buildScene(), room.buildScene({ variant: "direct" }),
+    forest.buildScene(), ocean.buildScene()]) {
+    const ids = projectedIds(scene);
+    assert.equal(ids.size, scene.nodes.length + Number(!!scene.backgroundMask));
+    const labels = new Set(ids.values());
+    assert.ok(labels.has(0));
+    assert.deepEqual(Object.keys(scene.maskGaps).sort(),
+      scene.masks.filter((_, i) => !labels.has(i + 1)).sort());
+    if (scene.id === "B03") {
+      assert.equal(ids.get("door"), 0);
+      assert.equal(ids.get("portal-end"), 6);
+      assert.equal(ids.get("virtual-floor"), scene.variant === "reflection" ? 0 : undefined);
+      assert.equal(ids.get("virtual-seat"), scene.variant === "reflection" ? 3 : undefined);
+      assert.equal(ids.get("chair-seat"), 0);
+    } else if (scene.id === "B04") {
+      assert.equal(ids.get("$background"), 5);
+      assert.deepEqual([...labels], [0, 5]);
+    } else {
+      assert.equal(ids.get("buoy"), 2);
+      assert.equal(ids.get("skiff"), 0);
+      assert.equal([...ids.values()].filter(id => id === 5).length, 156);
+    }
+  }
+  assert.throws(() => projectedIds({ nodes: [{ name: "x", mask: "typo" }], masks: [] }), /Unknown/);
+  assert.throws(() => projectedIds({ nodes: [{ name: "x" }, { name: "x" }] }), /Duplicate/);
+});
+
+test("Aura requests targets after updating transforms and before every step", async () => {
+  const events = [];
+  const mounted = new Set();
+  const scene = { background() { return this; }, camera() { return this; }, add() {} };
+  const app = {
+    camera: { setPose() {} }, readyStrict() {}, dispose() {},
+    nodes: { require: name => ({ setTransform() { events.push(name); } }) },
+    step() { events.push("step"); }
+  };
+  const session = await room.loadAura({
+    canvas: {}, loop: "reset", captureMasks: true,
+    aura: {
+      scene: () => scene, camera: { perspective() {} }, lights: { point() {} },
+      primitives: { box: () => ({ runtime({ id }) { mounted.add(id); return this; } }) },
+      material: { pbr() {} }, createAuraApp: () => app
+    },
+    requestTargets(owner, frame, ids) {
+      assert.equal(owner, app);
+      assert.deepEqual(new Set(ids.keys()), mounted);
+      assert.equal(ids.get("virtual-back"), 3);
+      assert.equal(ids.get("door"), 0);
+      events.push(frame.index);
+    }
+  });
+  try {
+    assert.deepEqual(session.context().unsupportedMasks, ["corners", "contact", "red-bounce", "window"]);
+    for (const index of [0, 90, 120, 180, 239]) {
+      events.length = 0;
+      session.frame(index);
+      assert.equal(events[0], "door");
+      assert.deepEqual(events.slice(-2), [index, "step"]);
+    }
+  } finally {
+    session.dispose();
+  }
+});
+
+test("Comparator tags the reflected chair independently of the back wall and physical chair", async () => {
+  class Scene {
+    children = [];
+    add(node) { this.children.push(node); }
+    traverse(visit) { this.children.forEach(visit); }
+  }
+  class Object3D {
+    position = { fromArray() {} };
+    rotation = { set() {} };
+  }
+  class Mesh extends Object3D {
+    isMesh = true;
+    userData = {};
+    traverse(visit) { visit(this); }
+  }
+  class Renderer {
+    shadowMap = {};
+    setSize() {}
+    dispose() {}
+  }
+  const session = await room.loadComparator({
+    captureMasks: true,
+    three: {
+      REVISION: "187", Scene, Mesh, WebGLRenderer: Renderer, PerspectiveCamera: Object3D,
+      Color: Object3D, PointLight: Object3D, MeshStandardMaterial: Object3D, BoxGeometry: Object3D
+    }
+  });
+  try {
+    const meshes = session.context().scene.children.filter(node => node.isMesh);
+    const expected = room.buildScene();
+    assert.equal(meshes.length, expected.nodes.length);
+    for (const [index, mesh] of meshes.entries()) {
+      const { name, mask } = expected.nodes[index];
+      assert.equal(mesh.name, name);
+      assert.equal(mesh.userData.maskId, expected.masks.indexOf(mask) + 1);
+    }
+  } finally {
+    session.dispose();
+  }
+});

@@ -187,6 +187,18 @@ export class WebGL2ContextLifecycle {
     this.applyViewState();
   }
 
+  captureFrameView(): () => void {
+    const { viewStateTarget, viewportOverride, persistentViewportRect, scissorOverride, scissorTestOn } = this;
+    return () => {
+      this.viewStateTarget = viewStateTarget;
+      this.viewportOverride = viewportOverride;
+      this.persistentViewportRect = persistentViewportRect;
+      this.scissorOverride = scissorOverride;
+      this.scissorTestOn = scissorTestOn;
+      this.applyViewState();
+    };
+  }
+
   resetFrameView(): void {
     if (!this.viewportOverride && !this.scissorOverride && !this.scissorTestOn) return;
     this.viewportOverride = this.scissorOverride = null;

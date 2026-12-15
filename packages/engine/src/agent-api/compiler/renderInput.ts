@@ -903,6 +903,7 @@ function createProductionRuntimeRendererInputOwned(
       if (nativeMatrices && !localItem) throw new Error("Instanced GLB mesh collection changed within one frame");
       return withAdvancedLightingOrigin({ ...item, label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`, castShadow: currentNode.castShadow,
         diagnosticNodeId: currentNode.runtime?.id,
+        diagnosticMaterialName: item.material && ("baseMaterial" in item.material ? item.material.baseMaterial : item.material).name,
         receiveShadow: currentNode.receiveShadow,
         ...drawStateOf(entry.node),
         ...(bloomMaterial?.kind === "depth-preview" && item.material instanceof PortableShaderMaterial

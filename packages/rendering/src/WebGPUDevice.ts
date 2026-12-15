@@ -5437,6 +5437,20 @@ export class WebGPUDevice implements RenderDevice {
     return [rect.x / width, rect.y / height, rect.width / width, rect.height / height];
   }
 
+  capturePostPassState(): () => void {
+    const { activeRenderTarget, viewStateTarget, viewportOverride, persistentViewportRect,
+      scissorOverride, scissorTestOn, depthConvention } = this;
+    return () => {
+      this.setRenderTarget(activeRenderTarget);
+      this.viewStateTarget = viewStateTarget;
+      this.viewportOverride = viewportOverride;
+      this.persistentViewportRect = persistentViewportRect;
+      this.scissorOverride = scissorOverride;
+      this.scissorTestOn = scissorTestOn;
+      if (this.depthConvention !== depthConvention) this.setDepthConvention(depthConvention);
+    };
+  }
+
   resetFrameView(): void {
     this.viewportOverride = null;
     this.scissorOverride = null;

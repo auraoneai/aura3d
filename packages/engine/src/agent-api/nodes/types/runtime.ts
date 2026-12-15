@@ -1,3 +1,4 @@
+import type { MountedFrameCapture } from "../../compiler/frameCapture.js";
 // Split from nodes/types.ts (PRD-15 T3.9 max-file-lines): runtime/app-facing
 // interfaces moved here verbatim; re-exported through ../types.js unchanged.
 
@@ -545,7 +546,7 @@ export interface AuraReadinessOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface AuraApp {
+export interface AuraApp extends MountedFrameCapture {
   /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
   exportScene(options?: { signal?: AbortSignal }): Promise<import("@aura3d/assets/exporters").AuraExportScene>;
   readonly canvas?: HTMLCanvasElement;
@@ -1045,7 +1046,7 @@ export interface AuraAppRegistry {
 type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) =>
   ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 
-export interface WebGLRenderController {
+export interface WebGLRenderController extends MountedFrameCapture {
   exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };
   inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
@@ -1193,7 +1194,7 @@ export interface ProductionRuntimeLightDescriptor {
 
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 
-export interface WebGLSceneRenderer {
+export interface WebGLSceneRenderer extends MountedFrameCapture {
   exportResources?: WebGLRenderController["exportResources"];
   inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;

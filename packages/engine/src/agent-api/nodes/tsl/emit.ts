@@ -45,6 +45,16 @@ export interface TslMaterialNodeOptions {
   readonly attenuationNode?: TslInput;
   readonly scatteringColorNode?: TslInput;
   readonly clearcoatNode?: TslInput;
+  /** Unit world-space normal of the clearcoat layer. */
+  readonly clearcoatNormalNode?: TslInput;
+  /** World-space tangent before the rotation, orthogonalized against the surface normal. */
+  readonly anisotropyTangentNode?: TslInput;
+  /** Rotation in radians around the surface normal. */
+  readonly anisotropyRotationNode?: TslInput;
+  /** Refractive index of the thin film, independent of substrate IOR. */
+  readonly iridescenceIORNode?: TslInput;
+  /** Spectral refraction spread. Only a transmitting surface samples the backdrop. */
+  readonly dispersionNode?: TslInput;
   readonly clearcoatRoughnessNode?: TslInput;
   readonly transmissionNode?: TslInput;
   readonly iorNode?: TslInput;

@@ -92,7 +92,7 @@ export function createSceneOutputs(renderer: Pick<Renderer, "device">, options: 
           if (planes.length !== attachments.length || planes.some((t, i) => t.disposed || t.format !== attachments[i]!.format)) {
             throw new Error("POST_SCENE_ATTACHMENT_MISMATCH");
           }
-          const { override, ...settings } = scene;
+          const { override, inputSpace: _space, loadOp: _load, ...settings } = scene;
           const channel = attachments[0]!.channel;
           const { scene: graph, collectRenderItems, ...explicit } = scene.scene;
           const source = prepared ? {

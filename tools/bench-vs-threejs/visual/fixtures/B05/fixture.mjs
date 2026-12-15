@@ -60,11 +60,11 @@ export function buildScene(options = {}) {
     box("shelf", [-4.2,-0.11,-1], [2.8,0.22,9], "#c6b895"),
     box("pool-base", [-5,0.27,-9], [3.4,0.54,4.4], "#947e63"),
     { kind: "model", name: "skiff", asset: fixture.assets[0], dynamic: true, ...initial.skiff },
-    { kind: "sphere", name: "buoy", size: [0.38,0.45,0.38], color: "#ed4b1c", dynamic: true, ...initial.buoy }
+    { kind: "sphere", name: "buoy", mask: "buoy", size: [0.38,0.45,0.38], color: "#ed4b1c", dynamic: true, ...initial.buoy }
   ];
   for (let x = -6; x < 6; x++) for (let z = -8; z < 5; z++) {
     nodes.push(box("chart-" + x + "/" + z, [(x + 0.5)*0.45,-2.08,(z + 0.5)*0.45],
-      [0.445,0.04,0.445], ((x + z) & 1) ? "#efefef" : "#40556c"));
+      [0.445,0.04,0.445], ((x + z) & 1) ? "#efefef" : "#40556c", { mask: "submerged-chart" }));
   }
   for (let i = 0; i < 16; i++) {
     const name = "tracer-" + i;
@@ -77,7 +77,12 @@ export function buildScene(options = {}) {
   ];
   if (poolEnabled) water.push({ id: "pool", kind: "pool", bounds: [-6.5,-11,-3.5,-7], height: 0.6,
     waves: [{ directionDeg: 0, wavelength: 1, steepness: 0.01, speed: 0.25 }] });
-  return { id: fixture.id, nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
+  const maskGaps = {
+    "shore-foam": "Requires the water shader's shore foam coverage",
+    waterline: "Requires the intersection with the displaced water surface",
+    "caustic-centroid": "Requires the isolated caustic contribution on submerged receivers"
+  };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
 }
 
 export function controls(state) {

@@ -1687,6 +1687,8 @@ export interface AuraRendererFrameTiming {
  * reported.
  */
 export interface AuraRendererDiagnosticReport {
+  /** Present only for an explicit request to capture linear radiance and object IDs. */
+  readonly frameCapture?: "pending" | "available" | "unavailable";
   readonly deviceCapabilities?: RenderDeviceDiagnostics["deviceCapabilities"];
   readonly passSurfaces?: RenderDeviceDiagnostics["passSurfaces"];
   /** Frame-wide device totals and per-view material guide execution. Draw IDs are bounded forward candidates. */

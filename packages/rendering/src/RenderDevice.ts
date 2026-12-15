@@ -1153,6 +1153,8 @@ export interface RenderDevice {
   /** Clear selected aspects inside the current scissor. */
   clearView?(color: readonly [number, number, number, number], ops: ViewLoadOps): void;
   /** Restore the full target or persistent XR viewport without resetting XR state. */
+  /** Snapshot target, raster view and depth state for one synchronous offscreen pass. */
+  capturePostPassState?(): () => void;
   resetFrameView?(): void;
   readonly kind: RenderBackendKind;
   readonly info: RenderDeviceInfo;
@@ -2218,6 +2220,21 @@ export class MockRenderDevice implements RenderDevice {
   /** SC-01: the effective viewport/scissor each draw this frame was issued under, aligned with the draw order. */
   getDrawViewStates(): readonly MockDrawViewState[] {
     return this.drawViewStateLog;
+  }
+
+  capturePostPassState(): () => void {
+    const { activeRenderTarget, viewStateTarget, viewportRect, persistentViewportRect,
+      scissorRect, scissorTestEnabled, frameViewportSet, mockDepthConvention } = this;
+    return () => {
+      this.setRenderTarget(activeRenderTarget);
+      this.viewStateTarget = viewStateTarget;
+      this.viewportRect = viewportRect;
+      this.persistentViewportRect = persistentViewportRect;
+      this.scissorRect = scissorRect;
+      this.scissorTestEnabled = scissorTestEnabled;
+      this.frameViewportSet = frameViewportSet;
+      this.mockDepthConvention = mockDepthConvention;
+    };
   }
 
   resetFrameView(): void {

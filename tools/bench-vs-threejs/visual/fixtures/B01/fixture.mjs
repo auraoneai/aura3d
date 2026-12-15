@@ -1,9 +1,11 @@
 import { lifecycle, makeAura, makeComparator, mountAura, numeric, panels, radians, reference, shot, stepAura } from "./studio.mjs";
 
 export const coupe = {
-  path: "marketing/public/models/vesper-gt/coupe.glb",
+  // Frozen before the marketing canopy and clearcoat revision.
+  path: "tools/bench-vs-threejs/visual/fixtures/B01/coupe.glb",
+  source: "ed858dc0ded80173bd1c69b72855eabe48e132f2:marketing/public/models/vesper-gt/coupe.glb",
   sha256: "9358bab1416189ab937484fab7b9953cc625e202e19ff6a244c4f65714ae841f",
-  license: "Original Vesper GT, Hunyuan commercial use per marketing/public/models/vesper-gt/provenance.json",
+  license: "Original Vesper GT, Hunyuan commercial use per ed858dc0ded80173bd1c69b72855eabe48e132f2:marketing/public/models/vesper-gt/provenance.json",
   transform: "4.72 m +Z length scaled to 4.6 m, Y up, authored contact preserved"
 };
 export const slots = ["Oxblood | clearcoated gloss paint", "Wheel alloy | polished machined aluminum",
@@ -12,6 +14,20 @@ export const fixture = {
   id: "B01", masks: ["hood-coat", "wheel-tangents", "trim", "glass"], assets: [coupe],
   roughness: [0.1, 0.35, 0.7], materialIds: slots, length: 4.6, scale: 4.6 / 4.72
 };
+
+// The authored GLB has one paint primitive for the entire body. A hood-only
+// region cannot be inferred from its material name. Leave that mask empty.
+export function carMasks(frame) {
+  const objectIds = new Map([["coupe", 0], ["floor", 0]]);
+  if (frame.mobile) {
+    if (frame.selectedId === slots[2]) objectIds.set("coupe#material:" + slots[2], 4);
+    return { objectIds, unsupportedMasks: ["safe-area-edges", "labels", "contact"] };
+  }
+  for (const [index, name] of slots.entries()) {
+    objectIds.set("coupe#material:" + name, index === 0 ? 0 : index + 1);
+  }
+  return { objectIds, unsupportedMasks: ["hood-coat"] };
+}
 
 export function sampleFrame(index, options = {}) {
   const { roughness = 0.35 } = options;
@@ -65,6 +81,9 @@ export async function loadCar(options, sample, arm) {
   const first = sample(0, options);
   const { url, bytes, sha256 } = await source(options, first.mobile, arm);
   const { aura: A, three: T } = options;
+  let masks = carMasks(first);
+  const context = ctx => ({ ...ctx, unsupportedMasks: masks.unsupportedMasks,
+    ...(first.mobile && options.measureDom ? { dom: options.measureDom() } : {}) });
   let previous = "";
   const changed = frame => {
     const key = [frame.paint, frame.trim, frame.roughness, frame.coat].join("/");
@@ -80,8 +99,9 @@ export async function loadCar(options, sample, arm) {
       const model = A.defineModelAssets({ coupe: { url, sha256 } }, { license: coupe.license }).refs.coupe;
       world.add(A.model(model, { name: "coupe", scale: fixture.scale, castShadow: true, receiveShadow: true,
         materialOverrides: edits(first) }).runtime({ id: "coupe" }));
-      world.add(A.primitives.plane({ name: "floor", size: [30, 1, 30], receiveShadow: true,
-        material: A.material.pbr({ color: "#777777", roughness: 0.8, metallic: 0 }) }));
+      const floor = A.primitives.plane({ name: "floor", size: [30, 1, 30], receiveShadow: true,
+        material: A.material.pbr({ color: "#777777", roughness: 0.8, metallic: 0 }) });
+      world.add(options.requestTargets || options.captureMasks ? floor.runtime({ id: "floor" }) : floor);
       if (first.mobile) world.add(A.lights.directional({ position: [3, 6, 2], intensity: 1.1,
         shadow: { mapSize: 1024, filter: "pcf", fit: { center: [0, 0, 0], extent: 4, depth: 20 } } }));
       app = await mountAura(options, first, world);
@@ -89,11 +109,14 @@ export async function loadCar(options, sample, arm) {
       if (!car?.materials || slots.some(name => !car.materials.materialNames().includes(name))) throw new Error("missing Vesper material slot");
       return lifecycle(options, sample, frame => {
         car.setRotation(0, frame.yaw, 0);
-        if (changed(frame)) car.materials.setMaterialOverrides(edits(frame));
+        if (changed(frame)) {
+          car.materials.setMaterialOverrides(edits(frame));
+          masks = carMasks(frame);
+        }
         if (frame.panels.length) app.nodes.get("key").setPosition(...frame.panels[0].position);
-        stepAura(app, frame);
+        stepAura(app, frame, options, masks.objectIds);
         return { ...frame, sha256 };
-      }, release, () => ({ app }));
+      }, release, () => context({ app }));
     } catch (error) { release(); throw error; }
   }
   const ctx = makeComparator(options, first);
@@ -102,6 +125,10 @@ export async function loadCar(options, sample, arm) {
     ctx.scene.add(car);
     car.scale.multiplyScalar(fixture.scale);
     const materials = new Map();
+    const bindMasks = () => car.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      mesh.material.userData.maskId = masks.objectIds.get("coupe#material:" + mesh.material.name) ?? 0;
+    });
     car.traverse(mesh => {
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -110,6 +137,7 @@ export async function loadCar(options, sample, arm) {
     if (slots.some(name => !materials.has(name))) throw new Error("missing comparator material slot");
     const trim = materials.get(slots[2]).color.clone();
     const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: "#777777", roughness: 0.8 }));
+    floor.material.userData.maskId = 0;
     floor.receiveShadow = true;
     floor.rotation.x = -Math.PI / 2;
     ctx.scene.add(floor);
@@ -128,6 +156,8 @@ export async function loadCar(options, sample, arm) {
       ctx.pose(frame);
       car.rotation.y = frame.yaw;
       if (changed(frame)) {
+        masks = carMasks(frame);
+        bindMasks();
         materials.get(slots[2]).color.copy(trim);
         for (const edit of edits(frame)) {
           const mat = materials.get(edit.target);
@@ -142,7 +172,7 @@ export async function loadCar(options, sample, arm) {
       }
       ctx.renderer.render(ctx.scene, ctx.camera);
       return { ...frame, sha256 };
-    }, () => ctx.dispose(), () => ctx);
+    }, () => ctx.dispose(), () => context(ctx));
   } catch (error) { ctx.dispose(); throw error; }
 }
 

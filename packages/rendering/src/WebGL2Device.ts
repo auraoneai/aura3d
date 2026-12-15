@@ -1711,6 +1711,35 @@ export class WebGL2Device implements RenderDevice {
     this.currentFrameToken = this.host.lifecycle.frameActive && !this.host.contextLost ? {} : null;
   }
 
+  capturePostPassState(): () => void {
+    const gl = this.gl;
+    const target = this.getRenderTarget();
+    const restoreView = this.host.lifecycle.captureFrameView();
+    const convention = this.getDepthConvention();
+    const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    const draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const depthTest = gl.isEnabled(gl.DEPTH_TEST);
+    const depthMask = gl.getParameter(gl.DEPTH_WRITEMASK);
+    const depthFunc = gl.getParameter(gl.DEPTH_FUNC);
+    const clearDepth = gl.getParameter(gl.DEPTH_CLEAR_VALUE);
+    return () => {
+      this.stateCache.invalidate();
+      try {
+        this.setRenderTarget(target);
+        if (convention !== this.getDepthConvention()) this.setDepthConvention(convention);
+        restoreView();
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw);
+        gl.viewport(viewport[0]!, viewport[1]!, viewport[2]!, viewport[3]!);
+        if (depthTest) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(depthMask);
+        gl.depthFunc(depthFunc);
+        gl.clearDepth(clearDepth);
+      } finally { this.stateCache.invalidate(); }
+    };
+  }
+
   resetFrameView(): void {
     this.host.lifecycle.resetFrameView();
   }

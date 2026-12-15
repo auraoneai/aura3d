@@ -1,3 +1,4 @@
+import { validatePostView, type PostTargetOptions } from "./targetScope.js";
 import { sceneAttachments, type SceneOutputOptions } from "./sceneOutputs.js";
 import type { CameraLike, RenderDeviceDiagnostics, Renderer, RendererInput, RenderItem, RenderMaterial, RenderSource, RenderTarget } from "@aura3d/rendering";
 import type { AuraCustomPostPass } from "../../contracts/post.js";
@@ -16,6 +17,10 @@ export interface ScenePassOptions {
   readonly destination: RenderTarget | (() => RenderTarget);
   readonly viewport?: RendererInput["viewport"];
   readonly clear?: RendererInput["loadOps"];
+  readonly loadOp?: PostTargetOptions["loadOp"];
+  readonly storeOp?: PostTargetOptions["storeOp"];
+  /** Colour space the scene surface supplies to the fullscreen chain. */
+  readonly inputSpace?: PostTargetOptions["inputSpace"];
   readonly saveAs?: string;
   readonly swap?: boolean;
   readonly enabled?: boolean;
@@ -34,6 +39,9 @@ export function drawScenePass(options: ScenePassOptions, report?: (frame: Render
   if (!target || target.disposed || target.colorTexture.disposed || target.depthOnly || (target.dimension ?? "2d") !== "2d") {
     throw new Error(`POSTPROCESS_SCENE_DESTINATION_INVALID:${options.viewKey}`);
   }
+  if (options.viewport) validatePostView(target, options.viewport);
+  if (options.inputSpace && (options.inputSpace === "display" ? target.colorTexture.format !== "rgba8"
+    : !["rgba16f", "rgba32f"].includes(target.colorTexture.format))) throw new Error("POST_SCENE_INPUT_SPACE");
   const { scene, override } = options;
   const { renderTarget: _target, views: _views, collectRenderItems, renderItems, ...settings } = scene;
   const items = collectRenderItems ? collectRenderItems.call(scene) : renderItems;
@@ -62,9 +70,11 @@ export function drawScenePass(options: ScenePassOptions, report?: (frame: Render
     ...(override && scene.scene ? { materialLibrary: new Proxy({}, { get: () => override, has: () => true }) } : {})
   };
   const device = options.renderer.device;
-  const previous = device?.getRenderTarget?.();
+  const restore = device?.capturePostPassState?.();
+  const previous = restore ? undefined : device?.getRenderTarget?.();
   const convention = device?.getDepthConvention?.();
-  const viewport = device?.captureState().get("viewport");
+  const viewport = restore ? undefined : device?.captureState().get("viewport");
+  const loadOps = options.clear ?? (options.loadOp ? { color: options.loadOp, depth: options.loadOp, stencil: options.loadOp } : undefined);
   try {
     if (options.stencilWriter) {
       const writer = options.stencilWriter;
@@ -75,11 +85,12 @@ export function drawScenePass(options: ScenePassOptions, report?: (frame: Render
     }
     const frame = options.renderer.render({ source, camera: options.camera, target,
       ...(options.viewport ? { viewport: options.viewport } : {}),
-      ...(options.stencilWriter ? { loadOps: { color: "load", depth: "load", stencil: "load" } as const } : options.clear ? { loadOps: options.clear } : {}) });
+      ...(options.stencilWriter ? { loadOps: { color: "load", depth: "load", stencil: "load" } as const } : loadOps ? { loadOps } : {}) });
     if (frame) report?.(frame);
   } finally {
+    restore?.();
     if (device && previous !== undefined && device.getRenderTarget?.() !== previous) device.setRenderTarget(previous);
-    if (convention && convention !== device?.getDepthConvention?.()) device?.setDepthConvention?.(convention);
+    if (!restore && convention && convention !== device?.getDepthConvention?.()) device?.setDepthConvention?.(convention);
     if (viewport === null) device?.resetViewport?.();
     if (typeof viewport === "string") {
       const [x, y, width, height] = viewport.split(",").map(Number);
@@ -93,6 +104,11 @@ export function scenePass(options: ScenePassOptions): AuraCustomPostPass {
   if (!options.viewKey?.trim() || !options.renderer || !options.scene || !options.camera || !options.destination) {
     throw new Error("POSTPROCESS_SCENE_INVALID");
   }
+  if ((options.loadOp !== undefined && (options.clear || !["load", "clear"].includes(options.loadOp))) ||
+      (options.storeOp !== undefined && options.storeOp !== "store") ||
+      (options.inputSpace !== undefined && !["display", "linear-hdr"].includes(options.inputSpace))) {
+    throw new Error("POST_SCENE_OPERATIONS");
+  }
   const attachments = options.outputs ? sceneAttachments(options.outputs) : [];
   if (attachments.length && !options.renderer.device) throw new Error("POST_SCENE_DEVICE");
   const copy = attachments.length > 3 || !options.outputs?.material ? [] : attachments;
@@ -100,8 +116,8 @@ export function scenePass(options: ScenePassOptions): AuraCustomPostPass {
     `uniform sampler2D a3d_scene_${channel}; layout(location=${i + 1}) out vec4 a3d_out_${channel};`).join("\n");
   const stores = copy.map(({ channel }) =>
     `a3d_out_${channel} = texture(a3d_scene_${channel}, v_uv);`).join("\n");
-  return withDefaultPostPassAnchor({
-    name: options.name ?? options.viewKey, insertAt: "after-tonemap",
+  const pass: AuraCustomPostPass = {
+    name: options.name ?? options.viewKey, insertAt: options.inputSpace === "linear-hdr" ? "before-tonemap" : "after-tonemap",
     fragment: { glsl: `uniform sampler2D a3d_scene; ${declarations}
       void main() { outColor = texture(a3d_scene, v_uv); ${stores} }` },
     ...(attachments.length ? { outputs: attachments.map(({ channel, format }) => ({ name: channel, format })) } : {}),
@@ -109,7 +125,8 @@ export function scenePass(options: ScenePassOptions): AuraCustomPostPass {
     ...(options.swap !== undefined ? { swap: options.swap } : {}),
     ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
     sceneDraw: options
-  });
+  };
+  return options.inputSpace ? pass : withDefaultPostPassAnchor(pass);
 }
 
 /** One extra scene draw and one single-channel mask read per fragment. Keep the mask local to this group. */

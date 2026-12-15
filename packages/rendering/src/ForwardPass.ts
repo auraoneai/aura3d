@@ -2633,12 +2633,13 @@ export class ForwardPass extends BaseRenderPass {
           depth?.precision === "full" ? 1 : depth?.precision === "reduced" ? -1 : 0]);
       }
       if (baseMaterial.graphLightingModel === "metallic-roughness") {
+        if (shader.reflection.uniforms.has("u_dfgLut")) uniforms.set("u_dfgLut", dfgLutBinding());
         if (shader.reflection.uniforms.has("u_graphBackdrop")) {
           const capture = capturedTransmissionTarget(this.options.frameContext);
           if (!capture) throw new RenderDeviceError("Graph transmission requires an opaque frame capture", "TRANSMISSION_CAPTURE_UNAVAILABLE");
           uniforms.set("u_graphBackdrop", new TextureBinding({ name: "u_graphBackdrop", texture: capture.texture,
             sampler: Sampler.trilinear({ wrap: "clamp" }), required: true, expectedDimension: "2d" }));
-          uniforms.set("u_graphBackdropSize", new Float32Array([this.frameWidth, this.frameHeight]));
+          uniforms.set("u_graphBackdropSize", new Float32Array([capture.width, capture.height]));
         }
         applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
         applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);

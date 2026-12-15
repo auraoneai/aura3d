@@ -118,12 +118,13 @@ export async function mountAura(options, frame, world) {
   }
 }
 
-export function stepAura(app, frame) {
+export function stepAura(app, frame, options, objectIds) {
   if (app.canvas.width !== frame.width || app.canvas.height !== frame.height) {
     app.canvas.width = frame.width;
     app.canvas.height = frame.height;
   }
   app.camera.setPose(frame.camera, { cut: frame.historyReset });
+  options.requestTargets?.(app, frame, objectIds);
   app.step(1 / 60);
 }
 

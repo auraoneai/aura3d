@@ -89,14 +89,46 @@ export function objects(frame) {
   return objects;
 }
 
-export function buildAura(options, frame) {
+// Keep the timing workload intact. Visual captures partition the indexed
+// vessel at the existing profile seams, preserving triangle order, UVs and
+// normals. Only the two vertical walls have mask IDs. In particular the rim
+// must not stand in for the inner wall when the camera is below the lip.
+export function projectedObjects(frame, options) {
+  const pieces = objects(frame);
+  const objectIds = new Map(pieces.map(piece => [piece.name, 0]));
+  objectIds.set(frame.sphere ? "test" : "gem", 1);
+  if (frame.sphere) return { pieces, objectIds, unsupportedMasks: fixture.masks.slice(1) };
+  objectIds.set("ring", 3);
+  if (!options.requestTargets && options.captureMasks !== true) {
+    return { pieces, objectIds, unsupportedMasks: ["absorption-ramp", "inner-wall"] };
+  }
+  const vessel = pieces.pop();
+  const { positions, normals, uvs, indices } = vessel.geometry;
+  const vertices = 96 * 4;
+  let offset = 0;
+  for (const [i, name] of ["vesselBase", "vessel", "vesselRim", "inner", "vesselBottom"].entries()) {
+    const start = i * vertices, end = start + vertices;
+    const first = offset;
+    while (offset < indices.length && indices[offset] < end) offset++;
+    const geometry = {
+      positions: positions.slice(3 * start, 3 * end), normals: normals.slice(3 * start, 3 * end),
+      uvs: uvs.slice(2 * start, 2 * end), indices: indices.slice(first, offset).map(index => index - start)
+    };
+    pieces.push({ ...vessel, name, geometry });
+    objectIds.set(name, name === "vessel" ? 2 : name === "inner" ? 4 : 0);
+  }
+  return { pieces, objectIds, unsupportedMasks: [] };
+}
+
+export function buildAura(options, frame, { pieces } = projectedObjects(frame, options)) {
   const A = options.aura;
   const world = makeAura(options, frame);
-  for (const object of objects(frame)) {
+  for (const object of pieces) {
     const spec = { name: object.name, position: object.position, material: A.material[object.kind](object.props) };
     if (object.rotation) spec.rotation = object.rotation;
-    if (object.geometry) world.add(A.geometry.custom(A.geometry.define(object.geometry), spec));
-    else world.add(A.primitives[object.type]({ ...spec, size: object.size }));
+    const node = object.geometry ? A.geometry.custom(A.geometry.define(object.geometry), spec)
+      : A.primitives[object.type]({ ...spec, size: object.size });
+    world.add(options.requestTargets || options.captureMasks ? node.runtime({ id: object.name }) : node);
   }
   if (frame.dof) world.add(A.effects.depthOfField(frame.dof));
   return world;
@@ -104,11 +136,12 @@ export function buildAura(options, frame) {
 
 export async function loadAura(options) {
   const first = sampleFrame(0, options);
-  const app = await mountAura(options, first, buildAura(options, first));
+  const projection = projectedObjects(first, options);
+  const app = await mountAura(options, first, buildAura(options, first, projection));
   return lifecycle(options, sampleFrame, frame => {
     if (frame.dof) app.post.setEffect("depthOfField", frame.dof);
-    stepAura(app, frame);
-  }, () => app.dispose(), () => ({ app }));
+    stepAura(app, frame, options, projection.objectIds);
+  }, () => app.dispose(), () => ({ app, unsupportedMasks: projection.unsupportedMasks }));
 }
 
 export async function loadComparator(options) {
@@ -117,7 +150,8 @@ export async function loadComparator(options) {
   let composer, bokeh, output;
   const dispose = () => { bokeh?.dispose(); output?.dispose(); composer?.dispose(); ctx.dispose(); };
   try {
-    for (const object of objects(first)) {
+    const { pieces, objectIds, unsupportedMasks } = projectedObjects(first, options);
+    for (const object of pieces) {
       let geometry;
       if (object.geometry) {
         geometry = new T.BufferGeometry();
@@ -132,6 +166,7 @@ export async function loadComparator(options) {
         new T.MeshPhysicalMaterial({ ...props, metalness: metallic, side: doubleSided ? T.DoubleSide : T.FrontSide });
       const node = new T.Mesh(geometry, mat);
       node.name = object.name;
+      node.userData.maskId = objectIds.get(object.name);
       node.position.fromArray(object.position);
       if (object.rotation) node.rotation.set(...object.rotation);
       ctx.scene.add(node);
@@ -152,7 +187,7 @@ export async function loadComparator(options) {
         bokeh.uniforms.focus.value = frame.dof.focusDistance;
         composer.render(1/60);
       } else ctx.renderer.render(ctx.scene,ctx.camera);
-    }, dispose, () => ctx);
+    }, dispose, () => ({ ...ctx, composer, output, unsupportedMasks }));
   } catch (error) { dispose(); throw error; }
 }
 

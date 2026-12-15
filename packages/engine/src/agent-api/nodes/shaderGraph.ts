@@ -256,6 +256,11 @@ const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMateria
   ["attenuationNode", "attenuation"],
   ["scatteringColorNode", "scatteringColor"],
   ["clearcoatNode", "clearcoat"],
+  ["clearcoatNormalNode", "clearcoatNormal"],
+  ["anisotropyTangentNode", "anisotropyTangent"],
+  ["anisotropyRotationNode", "anisotropyRotation"],
+  ["iridescenceIORNode", "iridescenceIOR"],
+  ["dispersionNode", "dispersion"],
   ["clearcoatRoughnessNode", "clearcoatRoughness"],
   ["transmissionNode", "transmission"],
   ["iorNode", "ior"],
@@ -814,7 +819,7 @@ export function nodeInstance(base: AuraMaterialSpec, properties: Readonly<Record
 
 type GraphOutputValueType<Output extends ShaderGraphMaterialOutput> =
   Output extends "color" ? "vec3" | "vec4"
-    : Output extends "normal" | "emissive" | "position" | "specular" | "scatteringColor" | "sheenColor" | "specularColor" | "diffuseTransmissionColor" | "attenuationColor" ? "vec3" : "f32";
+    : Output extends "clearcoatNormal" | "anisotropyTangent" | "normal" | "emissive" | "position" | "specular" | "scatteringColor" | "sheenColor" | "specularColor" | "diffuseTransmissionColor" | "attenuationColor" ? "vec3" : "f32";
 
 /** Namespace for graph persistence, validation, compilation and material creation. */
 export const shaderGraph = {

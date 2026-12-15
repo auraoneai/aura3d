@@ -15,12 +15,12 @@ async function loadGraph(job) {
   const graphSha256 = await sha256(bytes);
   const moduleURL = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
   try {
-    const { metadata, runtime, createProbe, fixture, load } = await import(moduleURL);
+    const { metadata, runtime, createProbe, createControlTargets, fixture, load } = await import(moduleURL);
     if (fixture?.id !== job.id || typeof createProbe !== "function" || typeof load !== "function" ||
         metadata?.id !== job.id || metadata.arm !== job.arm ||
         (job.arm === "aura" ? (!runtime.aura || runtime.three) :
           (runtime.aura || String(runtime.three?.REVISION) !== "187"))) throw new Error("isolated arm mismatch");
-    return { metadata, graphSha256, runtime, createProbe, fixture, load };
+    return { metadata, graphSha256, runtime, createProbe, createControlTargets, fixture, load };
   } finally { URL.revokeObjectURL(moduleURL); }
 }
 
@@ -54,9 +54,23 @@ export async function connectDevice(job, graph, canvas, probe) {
     lockfileSha256, assetsSha256, fixtureSha256, graphSha256 };
   const visual = job.mode === "visual";
   const gl = job.backend === "webgl2";
+  let nativeControl, pendingCapture;
   let timer, gpu, scene, start, elapsed, firstDrawMs, firstUsefulMs, peakBytes = 0;
   const samples = [];
   const options = {
+    captureMasks: visual,
+    ...(visual && arm === "aura" ? {
+      requestTargets(app, frame, objectIds) {
+        if (pendingCapture || !app || app !== scene?.context().app || app.canvas !== canvas ||
+            !(objectIds instanceof Map) || !objectIds.size) throw new Error("invalid attachment request");
+        const maskCount = graph.fixture.masks.length;
+        for (const id of objectIds.values()) {
+          if (!Number.isInteger(id) || id < 0 || id > maskCount) throw new Error("unknown fixture region");
+        }
+        app.requestFrameCapture(frame, objectIds);
+        pendingCapture = { app, frame };
+      }
+    } : {}),
     ...runtime, canvas, backend: job.backend, quality: job.quality,
     async load(params) {
       const { width, height, resizeWidth, resizeHeight, seed, recipe, loop, backend, quality } = params;
@@ -114,8 +128,22 @@ export async function connectDevice(job, graph, canvas, probe) {
       if (!visual || context.canvas !== canvas) throw new Error("unexpected attachment request");
       // Snapshot before yielding to the compositor (preserveDrawingBuffer may be false).
       const { width, height } = canvas;
-      const targets = probe.attachments(context);
       const sample = probe.sample({ context, index: context.frame.index, frame: context.frame, scene, gpu });
+      if (context.unsupportedMasks?.length) {
+        throw new Error("unresolved projected masks for " + id + ": " + context.unsupportedMasks.join(", "));
+      }
+      let captured;
+      if (arm === "aura") {
+        if (pendingCapture?.app !== context.app || pendingCapture?.frame !== context.frame) {
+          throw new Error("capture was not requested for this app and frame");
+        }
+        captured = context.app.getFrameCapture(context.frame);
+        pendingCapture = undefined;
+      } else {
+        nativeControl ??= graph.createControlTargets({ ...context, canvas, three: runtime.three });
+        captured = nativeControl.capture(context.frame);
+      }
+      const targets = probe.attachments({ ...context, targets: captured });
       const [display, planes, [gpuMs]] = await Promise.all([png(canvas),
         (gl ? readGL : readGPU)(gpu, targets, width, height), timer.resolve()]);
       const { taskMs, compileMs, heapBytes, gpuBytes, transferBytes, ...record } = sample;
@@ -133,7 +161,7 @@ export async function connectDevice(job, graph, canvas, probe) {
     }
   };
   return { options, identity, async dispose() {
-    try { timer?.dispose(); } finally {
+    try { try { nativeControl?.dispose(); } finally { timer?.dispose(); } } finally {
       try { await probe.dispose?.(); } finally { canvas.remove(); }
     }
   } };

@@ -13,15 +13,40 @@ async function verifiedBytes(asset, options) {
   return bytes;
 }
 
+// Both renderers consume the same authored labels. Zero still writes
+// depth, so unlabelled geometry can occlude the labelled surfaces.
+export function projectedIds(data) {
+  const ids = new Map();
+  const objects = data.backgroundMask
+    ? [...data.nodes, { name: "$background", mask: data.backgroundMask }]
+    : data.nodes;
+  for (const { name, mask } of objects) {
+    const id = mask === undefined ? 0 : data.masks.indexOf(mask) + 1;
+    if (mask !== undefined && !id) throw new Error("Unknown projected mask: " + mask);
+    if (ids.has(name)) throw new Error("Duplicate projected object: " + name);
+    ids.set(name, id);
+  }
+  return ids;
+}
+
+function maskDiagnostics(data, objectIds) {
+  return {
+    unsupportedMasks: Object.keys(data.maskGaps),
+    maskGaps: data.maskGaps,
+    backgroundMaskId: objectIds.get("$background") ?? 0
+  };
+}
+
 export async function mount(arm, description, first, options) {
   const files = new Map();
+  const objectIds = projectedIds(description);
   for (const asset of description.assets) files.set(asset.path, await verifiedBytes(asset, options));
-  if (arm === "aura") return mountAura(description, first, options, files);
-  if (arm === "three") return mountComparator(description, first, options, files);
+  if (arm === "aura") return mountAura(description, first, options, files, objectIds);
+  if (arm === "three") return mountComparator(description, first, options, files, objectIds);
   throw new Error("Unknown rendering arm");
 }
 
-async function mountAura(data, first, options, files) {
+async function mountAura(data, first, options, files, objectIds) {
   const { aura: A, canvas } = options;
   const scene = A.scene().background(data.background).camera(A.camera.perspective(first.camera));
   const urls = [];
@@ -60,7 +85,8 @@ async function mountAura(data, first, options, files) {
       } else {
         node = A.primitives[kind]({ ...base, size, position, rotation, material: A.material.pbr({ color, roughness: 0.8 }) });
       }
-      scene.add(source.dynamic ? node.runtime({ id: name }) : node);
+      const needsHandle = source.dynamic || options.captureMasks || options.requestTargets;
+      scene.add(needsHandle ? node.runtime({ id: name }) : node);
     }
     let river;
     for (const body of data.water ?? []) {
@@ -86,7 +112,7 @@ async function mountAura(data, first, options, files) {
     await app.readyStrict({ stage: "first-frame" });
     const animated = data.nodes.filter(n => n.dynamic).map(n => [n.name, app.nodes.require(n.name)]);
     return {
-      inputs: { app, scene, camera: app.camera }, dispose,
+      inputs: { app, scene, camera: app.camera, ...maskDiagnostics(data, objectIds) }, dispose,
       render(state) {
         if (state.resize) { canvas.width = state.width; canvas.height = state.height; }
         app.camera.setPose(state.camera, { cut: state.historyReset });
@@ -95,6 +121,7 @@ async function mountAura(data, first, options, files) {
         // Water normals sample speed * elapsed time. Supply the mean speed
         // since start to integrate the reversal without a discontinuous phase.
         if (river) river.normalSpeed = state.time === 0 ? state.current : state.offset / state.time;
+        options.requestTargets?.(app, state, objectIds);
         app.step(1 / 60);
       }
     };
@@ -128,6 +155,7 @@ function comparatorWater(T, body, scene) {
   });
   const mesh = new T.Mesh(geometry, material);
   mesh.name = body.id;
+  mesh.userData.maskId = 0;
   const coords = geometry.getAttribute("position");
   return {
     mesh,
@@ -141,7 +169,7 @@ function comparatorWater(T, body, scene) {
   };
 }
 
-async function mountComparator(data, first, options, files) {
+async function mountComparator(data, first, options, files, objectIds) {
   const { three: T, canvas } = options;
   if (T.REVISION !== "187") throw new Error("Expected the isolated r187 comparator");
   const renderer = new T.WebGLRenderer({ canvas, antialias: options.samples === 4 });
@@ -223,6 +251,11 @@ async function mountComparator(data, first, options, files) {
         if (node.kind === "sphere") object.scale.fromArray(size);
       }
       object.name = name;
+      if (options.captureMasks) {
+        object.traverse(part => {
+          if (part.isMesh) part.userData.maskId = objectIds.get(name);
+        });
+      }
       object.castShadow = object.receiveShadow = true;
       scene.add(object);
       if (node.position) object.position.fromArray(node.position);
@@ -244,7 +277,7 @@ async function mountComparator(data, first, options, files) {
     const waters = (data.water ?? []).map(body => comparatorWater(T, body, data));
     for (const entry of waters) scene.add(entry.mesh);
     return {
-      inputs: { scene, renderer, camera }, dispose,
+      inputs: { scene, renderer, camera, ...maskDiagnostics(data, objectIds) }, dispose,
       render(state) {
         if (state.resize) {
           renderer.setSize(state.width, state.height, false);

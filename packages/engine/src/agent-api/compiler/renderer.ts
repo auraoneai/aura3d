@@ -1,3 +1,4 @@
+import { FrameCaptureSession } from "./frameCapture.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
@@ -132,7 +133,7 @@ function withSyncProductionFrame<T>(renderer: Renderer, action: () => T): T {
   }
 }
 
-function renderProductionSourceWithProbesInFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object): RenderDeviceDiagnostics {
+function renderProductionSourceWithProbesInFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object, armCapture?: () => void): RenderDeviceDiagnostics {
   const previous = rendererQrFlags(renderer.device);
   setRendererQrFlags(flags, renderer.device);
   let operation: Prd07RendererOperation | undefined;
@@ -141,6 +142,7 @@ function renderProductionSourceWithProbesInFrame(renderer: Renderer, source: Pro
     alignPrd07ProbeSnapshot(renderer, owner, operation);
     prd02BeforeFrame(probeCaptureRenderer(renderer, operation), source, flags, owner);
     if (operation) assertPrd07RendererOperation(operation);
+    armCapture?.();
     return withBorrowedPrd07RendererOperation(renderer, operation, () => renderer.render(source, camera));
   } catch (error) {
     if (operation) { try { resetPrd07ProbeSnapshot(renderer, owner); } catch { /* Preserve the frame failure. */ } }
@@ -156,7 +158,7 @@ export function renderProductionSourceWithProbes(renderer: Renderer, source: Pro
   return withSyncProductionFrame(renderer, () => renderProductionSourceWithProbesInFrame(renderer, source, camera, flags, owner));
 }
 
-async function renderProductionSourceWithProbesInAsyncFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object, isDisposed: () => boolean): Promise<RenderDeviceDiagnostics> {
+async function renderProductionSourceWithProbesInAsyncFrame(renderer: Renderer, source: ProductionRendererInput["source"], camera: ProductionRendererInput["camera"], flags: QrFlags, owner: object, isDisposed: () => boolean, armCapture?: () => void): Promise<RenderDeviceDiagnostics> {
   if (isDisposed()) throw new Error("Renderer was disposed before probe capture");
   const previous = rendererQrFlags(renderer.device);
   setRendererQrFlags(flags, renderer.device);
@@ -167,6 +169,7 @@ async function renderProductionSourceWithProbesInAsyncFrame(renderer: Renderer, 
     await prd02BeforeFrameAsync(probeCaptureRenderer(renderer, operation), source, flags, owner);
     if (isDisposed()) throw new Error("Renderer was disposed during probe capture");
     if (operation) assertPrd07RendererOperation(operation);
+    armCapture?.();
     return await withBorrowedPrd07RendererOperation(renderer, operation, () => renderer.renderAsync(source, camera));
   } catch (error) {
     if (operation) { try { resetPrd07ProbeSnapshot(renderer, owner); } catch { /* Preserve the frame failure. */ } }
@@ -1244,7 +1247,9 @@ export async function createProductionRuntimeSceneRenderer(
 
     // N1 + G1 + M2 observations refresh on every diagnostics read from the
     // live entries/device state — never cached intent.
+    const capture = new FrameCaptureSession(productionRenderer);
     const buildDiagnostics = (): AuraRendererDiagnosticReport => {
+      const frameCapture = capture.status();
       const observedPrimitives = currentPrimitives();
       const observedActors = currentActors();
       const deviceLost = productionRenderer.isDeviceLost();
@@ -1270,6 +1275,7 @@ export async function createProductionRuntimeSceneRenderer(
       // backendSelection first: the sanitizer's node budget truncates late keys of a large report.
       const quality = runtimeQualityStateFor(htmlCanvas);
       return { backendSelection: { ...backendSelection, deviceLost },
+        ...(frameCapture ? { frameCapture } : {}),
         ...(!deviceLost && latestDeviceDiagnostics.deviceCapabilities ? { deviceCapabilities: latestDeviceDiagnostics.deviceCapabilities } : {}),
         ...(!deviceLost && latestDeviceDiagnostics.passSurfaces ? { passSurfaces: latestDeviceDiagnostics.passSurfaces.map(surface =>
           backendSelection.missingFeatures.length ? { ...surface, unsupportedFeatures: backendSelection.missingFeatures } : surface) } : {}),
@@ -1472,6 +1478,7 @@ export async function createProductionRuntimeSceneRenderer(
     const benchmarkFrameKey = Symbol.for("a3d.benchmark.lastFrame");
     const benchmarkArmKey = Symbol.for("a3d.benchmark.armFrameSnapshot");
     const invalidateBenchmarkFrame = (): void => {
+      capture.invalidate();
       benchmarkInvalidation += 1;
       benchmarkFrameReady = false;
       productionRenderer.invalidateBenchmarkMaskFrame();
@@ -1551,6 +1558,16 @@ export async function createProductionRuntimeSceneRenderer(
       get backend() {
         return productionRenderer.device.kind as AuraBackend;
       },
+      requestFrameCapture(frame, objectIds) {
+        assertBenchmarkIdle();
+        capture.request(frame, objectIds);
+      },
+      getFrameCapture(frame) {
+        assertBenchmarkIdle();
+        if (canvas.width !== benchmarkWidth || canvas.height !== benchmarkHeight) invalidateBenchmarkFrame();
+        if (!benchmarkFrameReady) throw new Error("Frame capture requires a complete current submission");
+        return capture.read(frame);
+      },
       async inspectFrame(options) {
         const end = beginOperation();
         try {
@@ -1558,7 +1575,7 @@ export async function createProductionRuntimeSceneRenderer(
           const { inspectFrame } = await import("../inspectFrame.js");
           assertRendererOpen();
           if (views !== productionRenderer.getFrameInspection()?.resourceViews) throw new Error("Frame changed during inspection");
-          return await inspectFrame(productionRenderer, options);
+          return await inspectFrame(productionRenderer, options, capture.status());
         } finally { end(); }
       },
       get diagnostics() {
@@ -1587,6 +1604,7 @@ export async function createProductionRuntimeSceneRenderer(
             let frame: ReturnType<typeof takePreparedFrame> | undefined;
             try {
               invalidateBenchmarkFrame();
+              const armCapture = capture.begin();
               const benchmarkVersion = benchmarkInvalidation;
               frame = takePreparedFrame(time);
               assertRendererOpen();
@@ -1600,7 +1618,7 @@ export async function createProductionRuntimeSceneRenderer(
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
               latestDeviceDiagnostics = submitXREye(canvas, productionRenderer.device, source, (litSource) =>
-                renderProductionSourceWithProbesInFrame(productionRenderer, litSource, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device));
+                renderProductionSourceWithProbesInFrame(productionRenderer, litSource, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, armCapture));
               const frameBridge = rootRenderSourceForFrame(input);
               if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                 frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
@@ -1614,7 +1632,7 @@ export async function createProductionRuntimeSceneRenderer(
               return latestDeviceDiagnostics.drawCalls;
             } finally { frame?.release(); }
           });
-        } finally { benchmarkBusy -= 1; endOperation(); }
+        } finally { benchmarkBusy -= 1; endOperation(); if (!benchmarkFrameReady) capture.fail(); }
       },
       async renderAsync(time) {
         assertRendererOpen();
@@ -1627,6 +1645,7 @@ export async function createProductionRuntimeSceneRenderer(
             let frame: ReturnType<typeof takePreparedFrame> | undefined;
             try {
               invalidateBenchmarkFrame();
+              const armCapture = capture.begin();
               const benchmarkVersion = benchmarkInvalidation;
               frame = takePreparedFrame(time);
               assertRendererOpen();
@@ -1641,7 +1660,7 @@ export async function createProductionRuntimeSceneRenderer(
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
               // The lock is already held around source preparation and submission.
-              latestDeviceDiagnostics = await renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed);
+              latestDeviceDiagnostics = await renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, armCapture);
               if (!disposed) {
                 const frameBridge = rootRenderSourceForFrame(input);
                 if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
@@ -1657,7 +1676,7 @@ export async function createProductionRuntimeSceneRenderer(
               return latestDeviceDiagnostics.drawCalls;
             } finally { try { frame?.release(); } finally { endOperation(); } }
           }));
-        } finally { benchmarkBusy -= 1; }
+        } finally { benchmarkBusy -= 1; if (!benchmarkFrameReady) capture.fail(); }
       },
       exportResources() {
         assertRendererOpen();

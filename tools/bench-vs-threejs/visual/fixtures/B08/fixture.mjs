@@ -1,4 +1,4 @@
-import { batch,box,compare,frameInfo,list,loaders,number,pose } from "../B06/paired.mjs";
+import { projectedIds, batch,box,compare,frameInfo,list,loaders,number,pose } from "../B06/paired.mjs";
 
 export const fixture={
   id:"B08", masks:["contour","face-bands","moving-hatch","hidden-edge","hud"], assets:[],
@@ -76,7 +76,10 @@ export function buildScene(options={}) {
     hudTransform(hud[1],state,36,44,48,10);
     return state;
   }
-  return { assets:[],batches:[...tiles,border,ink,...ramp,hatch,feet,pickups,selection,cover,...hud],
+  const objectIds = projectedIds(fixture, {
+    contour: ["ink"], "face-bands": ramp.map(b => b.name), "moving-hatch": ["hatch"], hud: hud.map(b => b.name)
+  });
+  return { objectIds, masks:fixture.masks, assets:[],batches:[...tiles,border,ink,...ramp,hatch,feet,pickups,selection,cover,...hud],
     background:"#cedeff",ambient:0.8,intensity:1.8,light:[4,8,4],extent:9,depth:26,update,
     controls(state) {
       return { selection:state.selected, palette:fixture.ramp, hud:fixture.hud, outlinePx:2,

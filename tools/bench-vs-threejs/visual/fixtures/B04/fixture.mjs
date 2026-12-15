@@ -62,7 +62,15 @@ export function buildScene(options = {}) {
     { kind: "grass", name: "blades", color: "#7c9b3c", transforms: transforms(fixture.blades, false),
       positions: [0,0,0, 0.02,0.28,0, -0.008,0.35,0] }
   ];
-  return { id: fixture.id, background: "#afcfdf", nodes, assets: fixture.assets, fogDensity,
+  // Keep both populations in their original batches. A draw ID cannot
+  // distinguish the vertices of a blade or the depth of each tree.
+  const maskGaps = {
+    "grass-tips": "Requires blade-local height within the shared grass draw",
+    roots: "Requires blade-local height within the shared grass draw",
+    "cascade-boundaries": "Requires shadow split data at the projected receiver",
+    "distant-trees": "Near and distant tree instances share a single draw"
+  };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, backgroundMask: "sky", background: "#afcfdf", nodes, assets: fixture.assets, fogDensity,
     windMps: options.recipe === "isolation" ? 0 : fixture.windMps };
 }
 

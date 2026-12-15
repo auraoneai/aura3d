@@ -120,3 +120,98 @@ test("B09 10 km sweep preserves projected centers and touches only edited cohort
     assert.equal(out.unchangedUploads,1);
   }
 });
+
+test("motion mask IDs use authored geometry and the manifest order",()=>{
+  const bust = motion.fixture.assets.find(a=>a.key==="bust").generate();
+  const bytes = Buffer.from(bust);
+  const {materials} = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+  const ids = motion.buildScene().objectIds;
+  assert.deepEqual(materials.map(({name})=>ids.get("bust#material:"+name)??0),
+    [0,1,2,2,1,2,2,4,4,...Array(17).fill(4),...Array(17).fill(3),0]);
+  assert.deepEqual([...effects.buildScene().objectIds], [["sparks",1],["smoke",2],["flare",3],["control",4]]);
+  assert.deepEqual([...scale.buildScene().objectIds], [["batch0",1],["batch100",1],["batch2000",1]]);
+});
+
+test("B08 requests targets after pose and before every step, keeping occluders at zero",async()=>{
+  const events=[];
+  const world={background:()=>world,camera:()=>world,add:()=>world};
+  const handle={setVisible(){},setInstanceMatrices(){}};
+  const app={
+    readyStrict:async()=>{},nodes:{require:()=>handle},camera:{setPose:()=>events.push("pose")},
+    step:()=>events.push("step"),dispose(){}
+  };
+  const aura={scene:()=>world, camera:{perspective(){}},lights:{hemisphere(){},directional(){}},
+    instances:{box:()=>({runtime(){}})},material:{basic(){},pbr(){}},createAuraApp:()=>app};
+  const runner=await stylized.loadAura({canvas:{},aura,loop:"reset",requestTargets(target,frame,ids){
+    assert.equal(target,app);
+    events.push(frame.index);
+    assert.deepEqual(["ink","band0","band1","band2","hatch","occluder","hud0","hud1"].map(k=>ids.get(k)),
+      [1,2,2,2,3,0,5,5]);
+  }});
+  try {
+    assert.deepEqual(runner.context().unsupportedMasks,["hidden-edge"]);
+    for(const i of [0,120,180]) runner.frame(i);
+    assert.deepEqual(events,["pose",0,"step","pose",120,"step","pose",180,"step"]);
+  } finally { runner.dispose(); }
+});
+
+test("B06 visual partition preserves triangles, rig, shading and animation",()=>{
+  const asset = motion.fixture.assets[0];
+  const original = readFileSync(new URL("../../../../../"+asset.path,import.meta.url));
+  function parse(bytes) {
+    const end = 20+bytes.readUInt32LE(12);
+    const doc = JSON.parse(bytes.subarray(20,end));
+    const triangles = [];
+    for (const primitive of doc.meshes[0].primitives) {
+      const a = doc.accessors[primitive.indices];
+      const start = end+8+doc.bufferViews[a.bufferView].byteOffset+(a.byteOffset??0);
+      for(let i=0;i<a.count*2;i+=6) triangles.push(bytes.toString("hex",start+i,start+i+6));
+    }
+    return {doc, triangles:triangles.sort()};
+  }
+  const a = parse(original), b = parse(Buffer.from(asset.partition(original)));
+  assert.deepEqual(b.triangles,a.triangles);
+  for (const key of ["skins","nodes","animations"]) assert.deepEqual(b.doc[key],a.doc[key]);
+  const [body,foot] = b.doc.meshes[0].primitives;
+  assert.deepEqual(body.attributes,foot.attributes);
+  assert.deepEqual(b.doc.materials[foot.material],{...b.doc.materials[body.material],name:"Feet"});
+  assert.equal(b.doc.accessors[foot.indices].count,5967);
+  assert.equal(motion.buildScene({captureMasks:true}).objectIds.get("angler#material:Feet"),5);
+});
+
+test("B09 visual-only distant motion draw preserves instance transforms",()=>{
+  const timed = scale.buildScene(), visual = scale.buildScene({captureMasks:true});
+  assert.equal(visual.objectIds.get("farAgents"),2);
+  assert.equal(visual.batches.length,timed.batches.length+1);
+  for(const frame of [0,80,160,239]) {
+    timed.update(frame); visual.update(frame);
+    const agents = timed.batches.find(b=>b.name==="agents");
+    const split = visual.batches.filter(b=>["farAgents","agents"].includes(b.name));
+    assert.deepEqual(split.map(b=>b.count),[10,90]);
+    assert.deepEqual(split.flatMap(b=>[...b.matrices]),[...agents.matrices]);
+  }
+});
+
+test("B08 comparator labels the actual meshes and preserves zero-ID occlusion",async()=>{
+  const ids=[];
+  class Resource { dispose(){} }
+  class InstancedMesh extends Resource {
+    userData={};
+    constructor(_geometry,_material,n) { super(); this.instanceMatrix={array:new Float32Array(16*n)}; }
+  }
+  const three={
+    REVISION:"187", WebGLRenderer:class extends Resource {shadowMap={}; setPixelRatio(){}},
+    Scene:class { add(node){ if(node instanceof InstancedMesh) ids.push(node.userData.maskId); } },
+    DirectionalLight:class {
+      position={set(){}}; target={position:this.position};
+      shadow={mapSize:{set(){}},camera:{updateProjectionMatrix(){}},dispose(){}};
+    },
+    Color:Resource, PerspectiveCamera:Resource, HemisphereLight:Resource, BoxGeometry:Resource,
+    MeshBasicMaterial:Resource, MeshStandardMaterial:Resource, InstancedMesh
+  };
+  const runner=await stylized.loadComparator({canvas:{},three,captureMasks:true});
+  try {
+    assert.deepEqual(ids,[0,0,0,1,2,2,2,3,0,0,0,0,5,5]);
+    assert.deepEqual(runner.context().unsupportedMasks,["hidden-edge"]);
+  } finally { runner.dispose(); }
+});

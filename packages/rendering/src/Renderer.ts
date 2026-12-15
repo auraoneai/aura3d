@@ -31,6 +31,7 @@ import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { applyNativeWetnessMaterialCpu } from "./atmosphere/shaders/wetness.wgsl";
 import { disposePrd07GpuSimsForOwner } from "./vfx/contributors";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
+import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
 import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
@@ -1285,6 +1286,34 @@ export class Renderer {
       this.transmissionViews.set(view, { ...entry, diagnostics: { ...entry.diagnostics, targetActive: false, mipCount: 0 } });
     }
   }
+  private capture?: FrameCapture;
+
+  /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
+  requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>): void {
+    this.assertAlive();
+    if (this.renderingAuthoredPass) throw new Error("FRAME_CAPTURE_BUSY");
+    (this.capture ??= new FrameCapture(this.device)).request(frame, objectIds);
+  }
+
+  /** Native handles are borrowed until the next frame, resize, cancellation or disposal. */
+  getFrameCapture(frame: object): NativeFrameCapture {
+    this.assertAlive();
+    if (!this.capture || this.renderingAuthoredPass) throw new Error("FRAME_CAPTURE_UNAVAILABLE");
+    return this.capture.get(frame);
+  }
+
+  cancelFrameCapture(): void { this.capture?.cancel(); }
+
+  private resolveFrameCapture(scene: RenderTarget | undefined, options: ForwardPassOptions, unsupported: boolean): void {
+    if (unsupported || this.renderingViews || this.activeRasterViewport) throw new Error("FRAME_CAPTURE_VIEW");
+    this.capture!.resolve(scene, this.width, this.height, options.items, items => {
+      const pass = new ForwardPass({ ...options, items, disableCombinedDraw: true, outputColorSpace: "linear",
+        shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings,
+        onPendingProgramDraw: () => { throw new Error("FRAME_CAPTURE_PROGRAM_PENDING"); } });
+      withRendererQrFlags(this.device, () => pass.execute({ device: this.device, width: this.width, height: this.height }));
+    });
+  }
+
   private benchmarkMaskArmed = false;
   private benchmarkMaskResourcesValid: (() => boolean) | null = null;
   /** Internal benchmark observation; geometry and materials remain renderer-owned. */
@@ -1950,6 +1979,7 @@ export class Renderer {
     }
     const resized = this.width !== width || this.height !== height;
     if (resized) {
+      this.cancelFrameCapture();
       this.lastFrameInspection = null;
       this.disposeNativeDrawingPipeline();
       this.lastDrawingPath = null;
@@ -2691,6 +2721,7 @@ export class Renderer {
   }
 
   private beginFrameInspection(): PostStageTraceSession {
+    this.capture?.begin();
     this.inspectedViews.length = 0;
     this.transmissionViews.clear();
     this.lastBenchmarkMaskFrame = null;
@@ -2749,6 +2780,7 @@ export class Renderer {
 
   private finishFrameInspection(session: PostStageTraceSession, diagnostics?: RenderDeviceDiagnostics): void {
     if (this.activeFrameTrace !== session || this.disposed) return;
+    this.capture?.finish(Boolean(diagnostics && !diagnostics.pendingProgramDraws?.presentationHeld));
     this.activeFrameTrace = null;
     const timing = this.inspectionTimingByTrace.get(session) ?? null;
     if (timing) this.inspectionTiming.end(timing);
@@ -3446,6 +3478,7 @@ export class Renderer {
     this.lastBenchmarkMaskFrame = null;
     this.benchmarkMaskResourcesValid = null;
     const release = (action: () => void): void => { try { action(); } catch { /* loss must not prevent other owners from retiring */ } };
+    release(() => this.cancelFrameCapture());
     if (!this.disposed) {
       try {
         this.temporalHistory.dispose();
@@ -4864,7 +4897,7 @@ export class Renderer {
     };
     try {
       this.lastShadowEvidence = null;
-      if (mergedIdentities && (!isTrustedBatchExecutionDevice(this.device) || hasForwardDrawHooks() || !hasNoBatchSensitiveHooks(rendererQrFlags(this.device)))) {
+      if (mergedIdentities && (this.capture?.requested || !isTrustedBatchExecutionDevice(this.device) || hasForwardDrawHooks() || !hasNoBatchSensitiveHooks(rendererQrFlags(this.device)))) {
         items = logicalItems;
         mergedIdentities = false;
       }
@@ -5312,6 +5345,11 @@ export class Renderer {
       }
       // Offscreen routes can also discover pending draws during graph execution.
       const holdOutput = !readyToDraw || (Boolean(directCanvas || postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount));
+      const captureHdr = this.capture?.requested ? () => this.resolveFrameCapture(ownedTargets[0], {
+        items, sorting, cameraPosition, cameraViewMatrix: forwardCamera.view, cameraViewProjectionMatrix: rasterViewProjection,
+        auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
+        timeSeconds: frameHooks.timeSeconds, frameContext: frameHooks.frameContext(items)
+      }, Boolean(explicitRenderTarget || nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
@@ -5364,12 +5402,14 @@ export class Renderer {
             postSkippedReasons(this.canvas ?? this.device).find(reason => reason.startsWith("POST_SELECTIVE_BLOOM_UNAVAILABLE:")));
           postprocess = bindGodRayShadow(postprocess, rendererShadowMap, shadowSunTravel(lights), reason => recordPostSkipped(reason, diagnosticToken));
           postprocess = this.withPostRenderScale(postprocess!, ownedTargets[0]);
+          captureHdr?.();
           this.withNativePostRendererPass(diagnosticToken, () => this.executePostprocess(postprocess!, ownedTargets, explicitRenderTarget));
         });
         if (postprocess.temporal && (postprocess.motionBlur || postprocess.taa)) this.stageTemporalHistory(Boolean(postprocess.taa));
       } else if (!holdOutput && qrOutput) {
         this.scopePost(() => this.inspectContributorPhase("post-hdr", () => frameHooks.runPhase("post-hdr", items, true)));
         assertScalarVolumeFrameCurrent(scalarVolumes, this.device, scalarVolumeGeneration);
+        captureHdr?.();
         this.inspectPhase("output", ["scene.hdr"], ["output"], () => this.executeOutputPass(frameHooks, items, ownedTargets[0] ?? null, explicitRenderTarget));
       }
       if (!holdOutput) {
@@ -5843,7 +5883,7 @@ export class Renderer {
     };
     try {
       this.lastShadowEvidence = null;
-      if (mergedIdentities && (!isTrustedBatchExecutionDevice(this.device) || hasForwardDrawHooks() || !hasNoBatchSensitiveHooks(rendererQrFlags(this.device)))) {
+      if (mergedIdentities && (this.capture?.requested || !isTrustedBatchExecutionDevice(this.device) || hasForwardDrawHooks() || !hasNoBatchSensitiveHooks(rendererQrFlags(this.device)))) {
         items = logicalItems;
         mergedIdentities = false;
       }
@@ -6266,6 +6306,11 @@ export class Renderer {
         else draw();
       }
       const holdOutput = !readyToDraw || (Boolean(directCanvas || postprocess || qrOutput || this.renderingViews) && this.holdOutputOnPendingPrograms(priorMissCount));
+      const captureHdr = this.capture?.requested ? () => this.resolveFrameCapture(ownedTargets[0], {
+        items, sorting, cameraPosition, cameraViewMatrix: forwardCamera.view, cameraViewProjectionMatrix: rasterViewProjection,
+        auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
+        timeSeconds: frameHooks.timeSeconds, frameContext: frameHooks.frameContext(items)
+      }, Boolean(explicitRenderTarget || nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
@@ -6321,6 +6366,7 @@ export class Renderer {
           postprocess = bindGodRayShadow(postprocess, rendererShadowMap, shadowSunTravel(lights), reason => recordPostSkipped(reason, diagnosticToken));
           postprocess = this.withPostRenderScale(postprocess!, ownedTargets[0]);
           assertScalarVolumeFrameCurrent(scalarVolumes, this.device, scalarVolumeGeneration);
+          captureHdr?.();
           await this.withNativePostRendererPassAsync(diagnosticToken, () => this.executePostprocessAsync(postprocess!, ownedTargets, explicitRenderTarget));
           if (prd07View) assertPrd07RendererOperation(prd07View.operation);
           this.assertAuthoredFrameCurrent();
@@ -6332,6 +6378,7 @@ export class Renderer {
         if (prd07View) assertPrd07RendererOperation(prd07View.operation);
         if (!this.disposed && !this.device.disposed) {
           assertScalarVolumeFrameCurrent(scalarVolumes, this.device, scalarVolumeGeneration);
+          captureHdr?.();
           this.inspectPhase("output", ["scene.hdr"], ["output"], () => this.executeOutputPass(frameHooks, items, ownedTargets[0] ?? null, explicitRenderTarget));
         }
       }
@@ -6898,6 +6945,7 @@ export class Renderer {
     const release = (action: () => void): void => {
       try { action(); } catch (error) { errors.push(error); }
     };
+    release(() => this.cancelFrameCapture());
     errors.push(...this.temporalLossCleanupFailures.splice(0));
     errors.push(...this.nativeDrawingLossCleanupFailures.splice(0));
     if (this.disposed) {

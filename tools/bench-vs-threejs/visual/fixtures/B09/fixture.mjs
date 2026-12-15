@@ -1,4 +1,4 @@
-import { batch, compare, distance, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
+import { projectedIds, batch, compare, distance, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
 
 const prototype = (key, sha256) => ({
   key, path: "apps/showcase-cross-hop/assets/idol/" + key + ".glb", sha256,
@@ -44,7 +44,13 @@ export function buildScene(options = {}) {
     locations[j+1] = origin + 62 - Math.floor(cell/100) * 2.55 - (cell >= 9900 ? 1200 : 0);
     locations[j+2] = random() * Math.PI * 2;
   }
+  // Only split the draw for ID capture. The timed workload retains its single
+  // agent draw. Both paths use exactly the same 100 transforms in order.
   const agents = batch("agents", 100, "#ffffff", { asset: "hopBoxTruck" });
+  const agentDraws = options.captureMasks === true ? [
+    {...agents, name:"farAgents", count:10, matrices:agents.matrices.subarray(0,160)},
+    {...agents, count:90, matrices:agents.matrices.subarray(160)}
+  ] : [agents];
   let last = -1;
   function update(index) {
     const state = sampleFrame(index, options);
@@ -81,7 +87,12 @@ export function buildScene(options = {}) {
     }
     return { points, editedIds: state.edits ? [[1,state.edits]] : [], agentCount: 100 };
   }
-  return { assets: fixture.assets, batches: [...groups, agents, tiles], background: "#99c8dd",
+  // A single ID across abutting tiles cannot identify interior seams.
+  const objectIds = projectedIds(fixture, {
+    ...(options.captureMasks === true ? {"distant-motion":["farAgents"]} : {}),
+    "visible-ids": groups.map(b => b.name)
+  });
+  return { objectIds, masks:fixture.masks, assets: fixture.assets, batches: [...groups, ...agentDraws, tiles], background: "#99c8dd",
     ambient: 1.1, intensity: 2.4, shadowCenter: [origin,0,origin-45], light: [origin+100,170,origin+35], extent: 145, depth: 410,
     update, controls };
 }

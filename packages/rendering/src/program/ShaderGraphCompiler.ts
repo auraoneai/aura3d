@@ -139,6 +139,7 @@ export type ShaderGraphStatement =
  */
 export type ShaderGraphMaterialOutput =
   "specular" | "shininess" | "ramp" | "thickness" | "distortion" | "scale" | "power" | "attenuation" | "scatteringColor" |
+  "clearcoatNormal" | "anisotropyTangent" | "anisotropyRotation" | "iridescenceIOR" | "dispersion" |
   "clearcoat" | "clearcoatRoughness" | "transmission" | "ior" | "sheen" | "sheenColor" | "sheenRoughness" | "iridescence" | "iridescenceThickness" |
   "anisotropy" | "specularIntensity" | "specularColor" | "diffuseTransmission" | "diffuseTransmissionColor" | "attenuationColor" | "attenuationDistance" |
   "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position" | "pointSize" | "spriteRotation" | "shadowVisibility";
@@ -303,6 +304,11 @@ const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphVa
   attenuation: ["f32"],
   scatteringColor: ["vec3"],
   clearcoat: ["f32"],
+  clearcoatNormal: ["vec3"],
+  anisotropyTangent: ["vec3"],
+  anisotropyRotation: ["f32"],
+  iridescenceIOR: ["f32"],
+  dispersion: ["f32"],
   clearcoatRoughness: ["f32"],
   transmission: ["f32"],
   ior: ["f32"],
@@ -2914,13 +2920,13 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
         "  auraGraph_view /= max(length(auraGraph_view), 0.0001);",
         ...(customLighting ? ["  float auraGraph_roughness = 0.0;"] : [
           `  vec3 auraGraph_baseColor = clamp(${rgb}, vec3(0.0), vec3(1.0));`,
-          `  float auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, 0.0, 1.0);`,
+          `  float auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, ${surface.physical ? "0.0525" : "0.0"}, 1.0);`,
           `  float auraGraph_metalness = clamp(${outputs.metalness ?? "0.0"}, 0.0, 1.0);`,
           `  vec3 auraGraph_f0 = ${surface.f0};`,
           ...(surface.specialized ? surface.direct : ["  vec3 auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, auraGraph_surfaceWorldPosition);"]),
           "  vec3 auraGraph_fresnel = auraGraph_f0 + (vec3(1.0) - auraGraph_f0) * pow(1.0 - clamp(dot(auraGraph_normal, auraGraph_view), 0.0, 1.0), 5.0);",
         ]),
-        "  vec3 auraGraph_reflection = reflect(-auraGraph_view, auraGraph_normal);",
+        `  vec3 auraGraph_reflection = reflect(-auraGraph_view, ${surface.reflectionNormal});`,
         "  vec3 auraGraph_ambient = (max(u_a3dEnvAmbient - 0.5 * (u_a3dHemiSky + u_a3dHemiGround), vec3(0.0)) + a3dHemiLight(auraGraph_normal)) * 0.31830989;",
         "  vec3 auraGraph_envDiffuse = a3dEnvDiffuse(auraGraph_normal) - auraGraph_ambient;",
         "  vec3 auraGraph_envSpecular = a3dEnvSpecular(auraGraph_reflection, auraGraph_roughness);",
@@ -2939,7 +2945,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
           ...(alphaDiscard ? [`  ${alphaDiscard}`] : []),
           `  outColor = vec4((${rgb}) + (${emission}), (${alpha}) * (${opacity}));`
         ] : [
-          `  vec3 auraGraph_indirect = ${surface.indirect};`,
+          ...surface.finish,
+          `  vec3 auraGraph_indirect = ${surface.physical ? "surfaceDiffuse + surfaceSpecular" : surface.indirect};`,
           `  outColor = vec4(${surface.color} + (${emission}), (${alpha}) * (${opacity}));`,
         ]),
         "}"
@@ -3017,7 +3024,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   ...(requiresLighting ? ["  output.surfaceWorldNormal = (aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz;"] : []),
   "  return output;", "}"].join("\n");
   const fragment = requiresLighting
-    ? ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_LIGHTING_WGSL, GRAPH_ENVIRONMENT_WGSL, ...(probeGrid ? [GRAPH_PROBE_WGSL] : []), GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []),
+    ? ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_LIGHTING_WGSL, ...surface.declarations, GRAPH_ENVIRONMENT_WGSL, ...(probeGrid ? [GRAPH_PROBE_WGSL] : []), GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []),
       "@fragment fn fs_main(input: AuraGraphVertexOut, @builtin(front_facing) frontFacing: bool) -> @location(0) vec4<f32> {",
       "  if (auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)) { discard; }",
       ...builtins(fragmentUsed, false).map((line) => `  ${line}`),
@@ -3031,13 +3038,13 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       "  let auraGraph_view = auraGraph_viewRaw / max(length(auraGraph_viewRaw), 0.0001);",
       ...(customLighting ? ["  let auraGraph_roughness = 0.0;"] : [
         `  let auraGraph_baseColor = clamp(${rgb}, vec3<f32>(0.0), vec3<f32>(1.0));`,
-        `  let auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, 0.0, 1.0);`,
+        `  let auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, ${surface.physical ? "0.0525" : "0.0"}, 1.0);`,
         `  let auraGraph_metalness = clamp(${outputs.metalness ?? "0.0"}, 0.0, 1.0);`,
         `  let auraGraph_f0 = ${surface.f0};`,
         ...(surface.specialized ? surface.direct : ["  let auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, input.surfaceWorldPosition, vec3<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y, input.position.z), input.position.xy);"]),
         "  let auraGraph_fresnel = auraGraph_f0 + (vec3<f32>(1.0) - auraGraph_f0) * pow(1.0 - clamp(dot(auraGraph_normal, auraGraph_view), 0.0, 1.0), 5.0);",
       ]),
-      "  let auraGraph_reflection = reflect(-auraGraph_view, auraGraph_normal);",
+      `  let auraGraph_reflection = reflect(-auraGraph_view, ${surface.reflectionNormal});`,
       "  let auraGraph_hemi = mix(aura.u_a3dHemiGround, aura.u_a3dHemiSky, clamp(auraGraph_normal.y * 0.5 + 0.5, 0.0, 1.0));",
       "  let auraGraph_ambient = (max(aura.u_a3dEnvAmbient - 0.5 * (aura.u_a3dHemiSky + aura.u_a3dHemiGround), vec3<f32>(0.0)) + auraGraph_hemi) * 0.31830989;",
       "  var auraGraph_envDiffuse = auraGraphEnvDiffuse(auraGraph_normal) - auraGraph_ambient;",
@@ -3057,7 +3064,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
         ...(alphaDiscard ? [`  ${alphaDiscard}`] : []),
         `  let auraGraph_color = (${rgb}) + (${emission});`
       ] : [
-        `  let auraGraph_indirect = ${surface.indirect};`,
+        ...surface.finish,
+          `  let auraGraph_indirect = ${surface.physical ? "surfaceDiffuse + surfaceSpecular" : surface.indirect};`,
         `  let auraGraph_color = ${surface.color} + (${emission});`,
       ]),
       `  return vec4<f32>(${fog ? "auraGraphFog(auraGraph_color, input.surfaceWorldPosition, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y))" : "auraGraph_color"}, (${alpha}) * (${opacity}));`, "}"

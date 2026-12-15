@@ -1,4 +1,4 @@
-import { batch, box, compare, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
+import { projectedIds, batch, box, compare, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
 
 export const fixture = {
   id: "B07", masks: ["spark-count", "smoke-boundary", "flare", "unlit-control"], assets: [],
@@ -78,7 +78,10 @@ export function buildScene(options = {}) {
     }
     return state;
   }
-  return { assets: [], batches: [wall,floor,unlit,sparks,smoke,ribbons,flare], burst:true,
+  const objectIds = projectedIds(fixture, {
+    "spark-count": ["sparks"], "smoke-boundary": ["smoke"], flare: ["flare"], "unlit-control": ["control"]
+  });
+  return { objectIds, masks:fixture.masks, assets: [], batches: [wall,floor,unlit,sparks,smoke,ribbons,flare], burst:true,
     ambient:0.15,intensity:0.36,background:"#070812",light:[-2,6,3],extent:7,depth:30,
     update, controls(state) {
       const eye=state.camera.position;

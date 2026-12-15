@@ -5,7 +5,7 @@
 // to a `scatter` node under `A3D_QR_WORLD`; flag off consumes the model node
 // exactly as before.
 
-import type { AuraAssetRef, AuraColor, AuraGroupNode, AuraMaterialSpec, AuraModelNode, AuraModelOptions, AuraPrimitiveNode, AuraPrimitiveOptions, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
+import type { AuraAssetRef, AuraColor, AuraGroupNode, AuraMaterialSpec, AuraModelNode, AuraModelOptions, AuraPrimitiveNode, AuraPrimitiveOptions, AuraRuntimeNodeSpec, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { colorToRgba } from "../colorUtils.js";
 import { geometry } from "../nodes/geometry.js";
@@ -852,7 +852,11 @@ function packScatterPlacements(
   };
 }
 
-export class AuraInstancedPrimitiveHandle extends AuraNodeBuilder<AuraPrimitiveNode> {
+export class AuraInstancedPrimitiveHandle<T extends AuraPrimitiveNode = AuraPrimitiveNode> extends AuraNodeBuilder<T> {
+  override runtime(spec: AuraRuntimeNodeSpec): AuraInstancedPrimitiveHandle<T & { readonly runtime: AuraRuntimeNodeSpec }> {
+    return new AuraInstancedPrimitiveHandle(super.runtime(spec).toJSON());
+  }
+
   setInstanceAttributeAt(index: number, name: string, value: ArrayLike<number>): this {
     const node = this.toJSON();
     setInstanceField(node.instanceAttributes, node.instances?.length ?? 0, index, name, value);

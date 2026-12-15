@@ -183,6 +183,7 @@ async function authoredCubeCapture(): Promise<void> {
   try {
     const app = createAuraApp(stage, {
       scene: authored,
+      preserveDrawingBuffer: true,
       autoStart: false,
       resize: false,
       pixelRatio: 1,
@@ -199,26 +200,23 @@ async function authoredCubeCapture(): Promise<void> {
         if (!wall) throw new Error(`Missing wall ${index}`);
         wall.setMaterial(faceColor(colors[(index + 1) % colors.length]!));
       });
+      // Each screenshotAsync submits one frame and snapshots the full presented canvas.
+      // Use it as the render itself: a separate step would advance the two-frame capture cadence.
+      const centerPixel = async () => {
+        const frame = await readPresented(app);
+        if (frame.width !== stage.width || frame.height !== stage.height) throw new Error("Unexpected reflection frame dimensions");
+        const center = ((frame.height >> 1) * frame.width + (frame.width >> 1)) * 4;
+        if (frame.data[center + 3] !== 255) throw new Error("Missing opaque reflector in presented frame");
+        return Array.from(frame.data.subarray(center, center + 3));
+      };
       const count = samples.length;
       await app.stepAsync(1 / 60);
       const held = samples.length === count;
-      await app.stepAsync(1 / 60);
+      const reflected = await centerPixel();
       if (!held || samples.length !== count + 1 || !before) throw new Error("The cube did not follow its two-frame capture interval");
-      // screenshotAsync() submits another render, advancing the cube's updateEvery counter.
-      // Copy the submitted WebGPU canvas in the same task as each explicit step instead.
-      const copy = document.createElement("canvas");
-      copy.width = copy.height = 1;
-      const context = copy.getContext("2d", { willReadFrequently: true });
-      if (!context) throw new Error("Cannot inspect the submitted reflection frame");
-      const centerPixel = () => {
-        context.drawImage(stage, stage.width >> 1, stage.height >> 1, 1, 1, 0, 0, 1, 1);
-        return Array.from(context.getImageData(0, 0, 1, 1).data.subarray(0, 3));
-      };
-      const reflected = centerPixel();
       app.nodes.require("cube-reflector").setMaterial(reflector(1));
-      await app.stepAsync(1 / 60);
+      const roughReflected = await centerPixel();
       if (samples.length !== count + 1) throw new Error("The roughness comparison must use the same cube capture");
-      const roughReflected = centerPixel();
       window.__R187_AUTHORED_CUBE__ = {
         backend: String(app.backend),
         samples: [before, samples.at(-1)!],

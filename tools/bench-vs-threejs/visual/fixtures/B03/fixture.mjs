@@ -91,8 +91,8 @@ export function buildScene(options = {}) {
     box("portal-left", [-3.9,1.5,-3.05], [0.2,3,0.1], wall),
     box("portal-lintel", [-3.15,2.6,-3.05], [1.3,0.8,0.1], wall),
     box("portal-right", [-2.25,1.5,-3.05], [0.5,3,0.1], wall),
-    box("portal-ground", [-3.15,-0.05,-4.55], [1.3,0.1,3.1], "#293140"),
-    box("portal-end", [-3.15,1.1,-6.1], [1.3,2.2,0.1], "#457080"),
+    box("portal-ground", [-3.15,-0.05,-4.55], [1.3,0.1,3.1], "#293140", { mask: "portal" }),
+    box("portal-end", [-3.15,1.1,-6.1], [1.3,2.2,0.1], "#457080", { mask: "portal" }),
     box("door", [-3.15,1.1,-3], [1.3,2.2,0.06], "#976342", { dynamic: true }),
     box("mirror-right", [3.8,1.5,-3.05], [0.4,3,0.1], wall),
     box("mirror-frame", [0.8,2.85,-3.05], [5.6,0.3,0.1], "#483735"),
@@ -102,14 +102,23 @@ export function buildScene(options = {}) {
   for (const [part,,size] of chairParts) {
     for (const prefix of variant === "reflection" ? ["chair-", "virtual-"] : ["chair-"]) {
       const name = prefix + part;
-      nodes.push(box(name, initial[name].position, size, "#326771", { dynamic: true }));
+      nodes.push(box(name, initial[name].position, size, "#326771", {
+        dynamic: true, ...(prefix === "virtual-" ? { mask: "off-screen-chair" } : {})
+      }));
     }
   }
   if (variant === "reflection") {
     nodes.push(box("virtual-floor", [0,-0.05,-6], [8,0.1,6], "#b3aca0"),
-      box("virtual-back", [0,1.5,-9.05], [8,3,0.1], wall));
+      box("virtual-back-wall", [0,1.5,-9.05], [8,3,0.1], wall));
   } else nodes.push(box("mirror-off", [0.8,1.35,-3.05], [5.6,2.7,0.1], wall));
-  return { id: fixture.id, variant, background: "#c8e5ff", nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
+  const maskGaps = {
+    corners: "Intersections occupy only a subset of each wall draw",
+    contact: "Contact patches share the floor with unshadowed pixels",
+    "red-bounce": "The irradiance control samples a point without a dedicated receiver draw",
+    window: "The aperture exposes the background, while its surround is opaque",
+    ...(variant === "reflection" ? {} : { "off-screen-chair": "Planar reflection disabled" })
+  };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, variant, background: "#c8e5ff", nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
 }
 
 export function controls(state) {

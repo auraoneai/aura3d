@@ -76,16 +76,28 @@ async function mount(options, arm) {
     selector.setAttribute("aria-pressed", String(live.selected));
     selector.textContent = live.selected ? "Gold trim" : "Graphite trim";
   }, listener);
-  doc.body.append(selector);
+  // The selector is a DOM overlay. Measure its actual text bounds and the
+  // browser's safe viewport in CSS pixels, never substitute mesh IDs for them.
+  const safe = doc.createElement("div");
+  safe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+  doc.body.append(selector, safe);
+  const measureDom = () => {
+    const range = doc.createRange();
+    range.selectNodeContents(selector);
+    const box = ({ left, top, right, bottom }) => ({ left, top, right, bottom });
+    return { safe: box(safe.getBoundingClientRect()), rect: box(selector.getBoundingClientRect()),
+      label: box(range.getBoundingClientRect()), text: selector.textContent };
+  };
   const cleanup = () => {
     abort.abort();
+    safe.remove();
     selector.remove();
     canvas.style.touchAction = touchAction;
     for (const id of pointers.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     pointers.clear();
   };
   try {
-    const handle = await loadCar(options, (index, opts) => {
+    const handle = await loadCar({ ...options, measureDom }, (index, opts) => {
       if (opts.manual !== true) {
         const { dragX, span, selected } = gesture(index);
         live.dragX = dragX;

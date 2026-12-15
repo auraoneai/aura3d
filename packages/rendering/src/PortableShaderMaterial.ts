@@ -184,6 +184,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_prd02IrradianceMin", kind: "vec4", required: false },
   { name: "u_prd02IrradianceMax", kind: "vec4", required: false },
   { name: "u_prd02IrradianceGrid", kind: "vec4", required: false },
+  { name: "u_dfgLut", kind: "texture2d", required: false },
   { name: "u_graphBackdrop", kind: "texture2d", required: false },
   { name: "u_graphBackdropSize", kind: "vec2", required: false },
   { name: "u_graphGlobalEnvCube", kind: "texture-cube", required: false },

@@ -34,6 +34,8 @@ export async function stageDevice({ arm, root, id, installRoot, candidate, lockf
     tsconfigRaw: {}, minifyWhitespace: true,
     stdin: { resolveDir: installed.root, contents: [
       installed.source,
+      ...(arm === "three" ? ['export { createControlTargets } from ' +
+        JSON.stringify(join(import.meta.dirname, "control-targets.mjs")) + ';'] : []),
       'export {createProbe} from ' + JSON.stringify(join(import.meta.dirname, "device-probe.mjs")) + ';',
       'export {fixture, ' + load + ' as load} from ' + JSON.stringify(resolve(import.meta.dirname, "../visual/fixtures", id, "fixture.mjs")) + ';',
       'export const metadata = ' + JSON.stringify(metadata) + ';'

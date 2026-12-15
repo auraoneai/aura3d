@@ -78,6 +78,21 @@ export function box(name, color, xyz, size, options = {}) {
   return item;
 }
 
+// Both renderers consume the same runtime-node / glTF material assignments.
+// Zero keeps unmatched geometry in the depth pass without claiming an ROI.
+export function projectedIds(fixture, bindings) {
+  const ids = new Map();
+  for (const [mask, keys] of Object.entries(bindings)) {
+    const id = fixture.masks.indexOf(mask) + 1;
+    if (!id) throw new Error("Unknown projected mask: " + mask);
+    for (const key of keys) {
+      if (ids.has(key)) throw new Error("Duplicate projected key: " + key);
+      ids.set(key, id);
+    }
+  }
+  return ids;
+}
+
 async function bindAssets(scene, options) {
   const urls = [], definitions = new Map();
   try {
@@ -90,9 +105,12 @@ async function bindAssets(scene, options) {
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
         b => b.toString(16).padStart(2, "0")).join("");
       if (asset.sha256 !== hash) throw new Error("asset identity mismatch: " + asset.path);
-      const url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      const payload = options.captureMasks === true && asset.partition ? asset.partition(bytes) : bytes;
+      const payloadHash = payload === bytes ? hash : Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", payload)),
+        b => b.toString(16).padStart(2, "0")).join("");
+      const url = URL.createObjectURL(new Blob([payload], { type: "model/gltf-binary" }));
       urls.push(url);
-      definitions.set(asset.key, { url, sha256: hash, license: asset.license, animations: asset.animations });
+      definitions.set(asset.key, { url, sha256: payloadHash, license: asset.license, animations: asset.animations });
     }
     return { definitions, release: () => urls.forEach(url => URL.revokeObjectURL(url)) };
   } catch (error) {
@@ -179,9 +197,10 @@ async function auraScene(scene, options, definitions, first) {
           }
         }
         if (scene.burst) app.nodes.require("burst").setPosition(...state.source).setIntensity(state.light);
+        options.requestTargets?.(app, state, scene.objectIds);
         app.step(1 / 60);
       },
-      context: { app },
+      context: { app, unsupportedMasks: scene.unsupportedMasks },
       diagnostics: () => app.diagnostics(),
       dispose: () => app.dispose()
     };
@@ -231,6 +250,7 @@ async function comparatorScene(scene, options, definitions, first) {
         if (!node.isMesh) return;
         geometries.add(node.geometry);
         for (const mat of [node.material].flat()) {
+          if (scene.actors) mat.userData.maskId = scene.objectIds.get(key + "#material:" + mat.name) ?? 0;
           materials.add(mat);
           for (const value of Object.values(mat)) if (value?.isTexture) textures.add(value);
         }
@@ -261,6 +281,8 @@ async function comparatorScene(scene, options, definitions, first) {
       }
       geometries.add(geometry); materials.add(material);
       const mesh = new T.InstancedMesh(geometry, material, b.count);
+      // Multiple batches can share one GLB material, including the trucks and agents.
+      mesh.userData.maskId = scene.objectIds.get(b.name);
       mesh.castShadow = mesh.receiveShadow = b.shadow ?? true;
       mesh.instanceMatrix.array.set(b.matrices); mesh.instanceMatrix.needsUpdate = true;
       world.add(mesh); meshes.set(b.name, mesh);
@@ -294,7 +316,7 @@ async function comparatorScene(scene, options, definitions, first) {
         if (source) { source.position.set(...state.source); source.intensity = state.light; }
         renderer.render(world, camera);
       },
-      context: { renderer, scene: world, camera },
+      context: { renderer, scene: world, camera, unsupportedMasks: scene.unsupportedMasks },
       diagnostics: () => renderer.info,
       dispose() { for (const mesh of meshes.values()) mesh.dispose(); dispose(); }
     };
@@ -304,6 +326,10 @@ async function comparatorScene(scene, options, definitions, first) {
 export function loaders(buildScene) {
   async function load(options, arm) {
     const scene = buildScene(options);
+    for (const { name } of scene.batches) if (!scene.objectIds.has(name)) scene.objectIds.set(name, 0);
+    for (const { key } of scene.actors ?? []) if (!scene.objectIds.has(key)) scene.objectIds.set(key, 0);
+    const assigned = new Set(scene.objectIds.values());
+    scene.unsupportedMasks = scene.masks.filter((_,i) => !assigned.has(i + 1));
     const first = scene.update(0);
     let renderer, assets, current, disposed = false, previous = -1;
     if (arm !== "reference") {
