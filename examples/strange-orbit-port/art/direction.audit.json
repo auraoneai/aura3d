@@ -464,7 +464,7 @@
       {
         "name": "glowing emissive",
         "node": "beacon-lamps",
-        "emissiveIntensity": 2.2,
+        "emissiveIntensity": 5,
         "practical": true
       },
       {
@@ -477,7 +477,7 @@
       },
       {
         "node": "resonance-crystals-batched material 2",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 6,
         "practical": true
       },
       {
@@ -573,12 +573,36 @@
         "practical": false
       },
       {
+        "name": "glowing emissive",
+        "node": "rider-0-model-lamps-head",
+        "emissiveIntensity": 18,
+        "practical": true
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-0-model-lamps-tail",
+        "emissiveIntensity": 26,
+        "practical": true
+      },
+      {
         "node": "rider-0-blurF",
         "practical": false
       },
       {
         "node": "rider-0-blurR",
         "practical": false
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-1-model-lamps-head",
+        "emissiveIntensity": 18,
+        "practical": true
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-1-model-lamps-tail",
+        "emissiveIntensity": 26,
+        "practical": true
       },
       {
         "node": "rider-1-blurF",
@@ -589,12 +613,36 @@
         "practical": false
       },
       {
+        "name": "glowing emissive",
+        "node": "rider-2-model-lamps-head",
+        "emissiveIntensity": 18,
+        "practical": true
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-2-model-lamps-tail",
+        "emissiveIntensity": 26,
+        "practical": true
+      },
+      {
         "node": "rider-2-blurF",
         "practical": false
       },
       {
         "node": "rider-2-blurR",
         "practical": false
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-3-model-lamps-head",
+        "emissiveIntensity": 18,
+        "practical": true
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-3-model-lamps-tail",
+        "emissiveIntensity": 26,
+        "practical": true
       },
       {
         "node": "rider-3-blurF",
@@ -605,12 +653,36 @@
         "practical": false
       },
       {
+        "name": "glowing emissive",
+        "node": "rider-4-model-lamps-head",
+        "emissiveIntensity": 18,
+        "practical": true
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-4-model-lamps-tail",
+        "emissiveIntensity": 26,
+        "practical": true
+      },
+      {
         "node": "rider-4-blurF",
         "practical": false
       },
       {
         "node": "rider-4-blurR",
         "practical": false
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-5-model-lamps-head",
+        "emissiveIntensity": 18,
+        "practical": true
+      },
+      {
+        "name": "glowing emissive",
+        "node": "rider-5-model-lamps-tail",
+        "emissiveIntensity": 26,
+        "practical": true
       },
       {
         "node": "rider-5-blurF",

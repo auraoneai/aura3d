@@ -32,12 +32,14 @@ describe("heatsink look table", () => {
     expect(CIRCUIT_ORDER.filter((id) => CIRCUIT_LOOKS[id].volumetricFog)).toEqual(["dustfall"]);
   });
 
-  it("carries the HS-12 post rows: warm bloom 0.55/0.8, vignette 0.28, grain on every circuit (GU47 phase 3), strongest on MEGACITY", () => {
+  it("carries the HS-12 post rows at 6.0 strength: warm bloom 0.7/0.9, vignette 0.36, cruise and boost motion blur, grain on every circuit (GU47 phase 3), strongest on MEGACITY", () => {
     for (const id of CIRCUIT_ORDER) {
       const look = CIRCUIT_LOOKS[id];
-      expect(look.bloom.intensity).toBe(0.55);
-      expect(look.bloom.threshold).toBe(0.8);
-      expect(look.vignette).toBe(0.28);
+      expect(look.bloom.intensity).toBe(0.7);
+      expect(look.bloom.threshold).toBe(0.9);
+      expect(look.vignette).toBe(0.36);
+      expect(look.cruiseMotionBlur).toBeGreaterThan(0);
+      expect(look.boostMotionBlur).toBeGreaterThan(look.cruiseMotionBlur);
     }
     expect(CIRCUIT_ORDER.filter((id) => CIRCUIT_LOOKS[id].grain > 0)).toEqual(["grand", "dustfall", "vesper"]);
   });

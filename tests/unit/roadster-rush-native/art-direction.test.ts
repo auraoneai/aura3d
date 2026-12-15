@@ -94,8 +94,8 @@ describe("Apex Overdrive art direction (GU47 WP-12)", () => {
     expect(APEX_LOOK[0].sun.elevationDeg).toBe(APEX_SUN.elevationDeg);
     expect(Math.round(APEX_FOG_RANGE.near)).toBe(43);
     expect(Math.round(APEX_FOG_RANGE.far)).toBe(257);
-    expect(APEX_GRADE).toEqual({ contrast: 1.12, saturation: 1.08 });
-    expect(APEX_BLOOM).toEqual({ intensity: 0.48, threshold: 0.92, scatter: 0.5 });
+    expect(APEX_GRADE).toEqual({ contrast: 1.2, saturation: 1.3 });
+    expect(APEX_BLOOM).toEqual({ intensity: 0.82, threshold: 0.84, scatter: 0.62 });
     for (const row of APEX_LOOK) {
       expect(row.fill.intensity).toBeLessThanOrEqual(0.6);
       expect(row.sun.azimuthDeg).toBe(175);

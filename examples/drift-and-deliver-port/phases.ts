@@ -54,7 +54,7 @@ export interface PhaseRow {
     /** 0..1: star field strength (blue hour only). */
     readonly stars: number;
   };
-  readonly grade: { readonly contrast: number; readonly saturation: number; readonly temperature: number };
+  readonly grade: { readonly contrast: number; readonly saturation: number; readonly vibrance: number; readonly temperature: number };
   readonly bloom: { readonly intensity: number; readonly threshold: number };
   readonly vignette: number;
   readonly grain: number;
@@ -105,9 +105,9 @@ export const PHASES: readonly PhaseRow[] = [
     // Crisp coastal aerial perspective: cool sky-blue distance mist pushed to 260..680 m (maxOpacity 0.16)
     fog: { color: "#bdd5ea", density: 0.00016, near: 260, far: 680, maxOpacity: 0.16 },
     sky: { horizon: "#d6eaf8", mid: "#58a0dc", top: "#1d63b8", glow: "#fff0d4", clouds: 0.36, stars: 0 },
-    grade: { contrast: 1.16, saturation: 1.18, temperature: 0 },
-    bloom: { intensity: 0.24, threshold: 1.22 },
-    vignette: 0.18,
+    grade: { contrast: 1.12, saturation: 1.32, vibrance: 0.36, temperature: 0 },
+    bloom: { intensity: 0.55, threshold: 1.15 },
+    vignette: 0.2,
     grain: 0,
     windows: 0.15,
     litFraction: 0.06,
@@ -129,9 +129,9 @@ export const PHASES: readonly PhaseRow[] = [
     fog: { color: "#c4b8d4", density: 0.0002, near: 220, far: 600, maxOpacity: 0.2 },
     // Royal-blue zenith transitioning through twilight cobalt to sunset coral on the horizon
     sky: { horizon: "#f48c64", mid: "#5c7ec2", top: "#1e4996", glow: "#ffbe88", clouds: 0.38, stars: 0 },
-    grade: { contrast: 1.16, saturation: 1.16, temperature: 0.02 },
-    bloom: { intensity: 0.32, threshold: 1.12 },
-    vignette: 0.2,
+    grade: { contrast: 1.12, saturation: 1.28, vibrance: 0.34, temperature: 0.04 },
+    bloom: { intensity: 0.62, threshold: 1.0 },
+    vignette: 0.22,
     grain: 0,
     windows: 0.55,
     litFraction: 0.18,
@@ -151,9 +151,9 @@ export const PHASES: readonly PhaseRow[] = [
     environmentIntensity: 0.35,
     fog: { color: "#2a3858", density: 0.00026, near: 200, far: 560, maxOpacity: 0.22 },
     sky: { horizon: "#6f80aa", mid: "#3d4f80", top: "#1b2852", glow: "#d98a6a", clouds: 0.35, stars: 1 },
-    grade: { contrast: 1.12, saturation: 1.06, temperature: -0.1 },
-    bloom: { intensity: 0.48, threshold: 0.96 },
-    vignette: 0.26,
+    grade: { contrast: 1.12, saturation: 1.14, vibrance: 0.3, temperature: -0.1 },
+    bloom: { intensity: 0.85, threshold: 0.88 },
+    vignette: 0.28,
     grain: 0.03,
     windows: 1.4,
     litFraction: 0.42,
@@ -176,7 +176,7 @@ export const ORIGINAL: PhaseRow = {
   environmentIntensity: 0.85,
   fog: { color: "#bdd5ea", density: 0.00016, near: 260, far: 680, maxOpacity: 0.16 },
   sky: { horizon: "#d6eaf8", mid: "#58a0dc", top: "#1d63b8", glow: "#fff0d4", clouds: 0, stars: 0 },
-  grade: { contrast: 1.12, saturation: 1.18, temperature: 0 },
+  grade: { contrast: 1.12, saturation: 1.18, vibrance: 0, temperature: 0 },
   bloom: { intensity: 0.24, threshold: 1.22 },
   vignette: 0.18,
   grain: 0,
@@ -293,7 +293,7 @@ export function mixPhase(a: PhaseRow, b: PhaseRow, t: number): PhaseRow {
       clouds: lerp(a.sky.clouds, b.sky.clouds, t),
       stars: lerp(a.sky.stars, b.sky.stars, t)
     },
-    grade: { contrast: lerp(a.grade.contrast, b.grade.contrast, t), saturation: lerp(a.grade.saturation, b.grade.saturation, t), temperature: lerp(a.grade.temperature, b.grade.temperature, t) },
+    grade: { contrast: lerp(a.grade.contrast, b.grade.contrast, t), saturation: lerp(a.grade.saturation, b.grade.saturation, t), vibrance: lerp(a.grade.vibrance, b.grade.vibrance, t), temperature: lerp(a.grade.temperature, b.grade.temperature, t) },
     bloom: { intensity: lerp(a.bloom.intensity, b.bloom.intensity, t), threshold: lerp(a.bloom.threshold, b.bloom.threshold, t) },
     vignette: n("vignette"),
     grain: n("grain"),

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createProductionRuntimeEnvironment } from "../../../packages/engine/src/agent-api/compiler/environment";
 import { ENVIRONMENT_INTENSITY, buildWorld } from "../../../examples/strange-orbit-port/world";
-import { LOOKS } from "../../../examples/strange-orbit-port/art/look";
+import { GOUACHE_SKY_GRADIENT, LOOKS } from "../../../examples/strange-orbit-port/art/look";
 import { mineralSpec, skySpec, solidSpec, trackSpec } from "../../../examples/strange-orbit-port/materials";
 
 type Node = {
@@ -111,7 +111,7 @@ describe("strange-orbit-port lighting (gouache, GU47 WP-25)", () => {
       name: "lunar-sky-gradient",
       captureEnvironment: false,
       affectsFog: false,
-      spec: { model: "gradient", zenith: "#01030a", horizon: "#12363c", ground: "#05080f", dither: true }
+      spec: { model: "gradient", zenith: GOUACHE_SKY_GRADIENT.zenith, horizon: GOUACHE_SKY_GRADIENT.horizon, ground: "#05080f", dither: true }
     });
     expect(skies[0]!.spec?.mid).toHaveLength(3);
     const [x, y, z] = LOOKS.gouache.key.position;

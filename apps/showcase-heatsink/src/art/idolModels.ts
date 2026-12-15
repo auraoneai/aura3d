@@ -146,8 +146,9 @@ function droneClearcoatOverride(isPlayer: boolean): readonly AuraModelMaterialOv
       metallic: isPlayer ? 0.16 : 0.12,
       roughness: 0.24,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: isPlayer ? 1.85 : 1.55,
+      // 6.0 uplift: mirror-sharp lacquer (0.06 -> 0.03) and stronger env reflections (1.85 / 1.55 -> 2.2 / 1.8)
+      clearcoatRoughness: 0.03,
+      envMapIntensity: isPlayer ? 2.2 : 1.8,
       rim: { color: "#ff8a1f", power: 2.6, intensity: isPlayer ? 1.45 : 0.9 }
     }
   ];
@@ -157,7 +158,8 @@ const NACELLE_RING_MAT = material.emissive({
   name: "td drone nacelle ring",
   color: "#ff9b3d",
   emissive: "#ff8a1f",
-  emissiveIntensity: 3.8,
+  // 6.0 uplift: the tail rings read as hot engine glow through the bloom (3.8 -> 10)
+  emissiveIntensity: 10,
   roughness: 0.14,
   practical: true
 });

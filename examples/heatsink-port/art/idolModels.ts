@@ -22,9 +22,13 @@ export const IDOL_HULL_BELLY_Y = -0.21;
 const heightOf = (asset: Asset): number => (asset as { readonly bounds?: readonly number[] }).bounds?.[1] ?? 1;
 const glb = (asset: Asset, name: string, castShadow = false) => model(asset, { name, scaleMode: "world", role: "setDressing", castShadow, receiveShadow: true });
 
-/** 5.7.1 clearcoat sheen + crisp rim separation for the player ion craft and strike targets. */
-const DRONE_CLEARCOAT_OVERRIDES = [{ clearcoat: 0.94, clearcoatRoughness: 0.06, rim: { color: "#40e0ff", power: 2.8, intensity: 0.95 } }] as const;
-const TARGET_CLEARCOAT_OVERRIDES = [{ clearcoat: 0.9, clearcoatRoughness: 0.08, rim: { color: "#ff7252", power: 2.6, intensity: 0.85 } }] as const;
+/**
+ * 6.0 uplift: a full lacquer clearcoat (0.94 / 0.06 -> 1 / 0.03) with stronger environment reflections (1.45) so the copper
+ * hull carries the twilight sky and the aurora band as a mirror-sharp top coat; crisp rim separation kept. Strike targets get
+ * the same treatment at a slightly softer coat (0.9 / 0.08 -> 1 / 0.05, env 1.25).
+ */
+const DRONE_CLEARCOAT_OVERRIDES = [{ clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.45, rim: { color: "#40e0ff", power: 2.8, intensity: 0.95 } }] as const;
+const TARGET_CLEARCOAT_OVERRIDES = [{ clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25, rim: { color: "#ff7252", power: 2.6, intensity: 0.85 } }] as const;
 
 /** Player craft hull (`drone-hull`): world.ts sets its position/rotation every frame (and the 8-step heat emissive). */
 export function idolDroneHull(casts: boolean): Node {

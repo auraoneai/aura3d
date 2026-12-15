@@ -68,7 +68,7 @@ export interface CircuitLook {
   readonly volumetricFog?: { readonly color: string; readonly density: number; readonly intensity: number; readonly godRayDensity: number };
   readonly exposureEv: number;
   /** Colour grade (HS-12). temperature/tint are [-1, 1]. */
-  readonly grade: { readonly contrast: number; readonly saturation: number; readonly temperature: number; readonly tint: number };
+  readonly grade: { readonly contrast: number; readonly saturation: number; /** 6.0 uplift: vibrance lifts muted neon/sodium colours without clipping skin-tone-like oranges. */ readonly vibrance: number; readonly temperature: number; readonly tint: number };
   /** Strength (0..1) of the shared foundry display LUT (HS-12, `src/lut.ts`). */
   readonly lutIntensity: number;
   /** Warm bloom (HS-12). */
@@ -76,8 +76,13 @@ export interface CircuitLook {
   readonly vignette: number;
   /** Film grain intensity; 0 = no grain node (MEGACITY only, HS-12). */
   readonly grain: number;
-  /** Motion blur while boosting, High tier only (HS-12). */
+  /** Motion blur while boosting, High tier only (HS-12). 6.0 uplift: 0.35 -> 0.55. */
   readonly boostMotionBlur: number;
+  /**
+   * 6.0 uplift: speed motion blur held at cruise (the chain's `motionBlur` node, mounted unless reduced motion); boosting
+   * raises it to `boostMotionBlur`. The engine post tier still decides whether the stage runs.
+   */
+  readonly cruiseMotionBlur: number;
   /** One weather system per circuit (HS-06). */
   readonly weather: WeatherKind;
   /**
@@ -142,22 +147,24 @@ export const CIRCUIT_LOOKS: Readonly<Record<CircuitId, CircuitLook>> = {
     key: { color: "#ffb070", elevationDeg: 20, azimuthDeg: 150, intensity: 2 },
     rim: { color: PALETTE.coolantCyan, intensity: 0.55 },
     fog: { color: "#4a3a30", density: 0.02 },
-    exposureEv: 0.55,
-    grade: { contrast: 1.16, saturation: 1.08, temperature: 0.14, tint: -0.04 },
-    lutIntensity: 0.58,
-    bloom: { intensity: 0.55, threshold: 0.8, color: "#ffb070" },
-    vignette: 0.28,
+    exposureEv: 0.8,
+    grade: { contrast: 1.18, saturation: 1.2, vibrance: 0.32, temperature: 0.14, tint: -0.04 },
+    lutIntensity: 0.68,
+    bloom: { intensity: 0.7, threshold: 0.9, color: "#ffb070" },
+    vignette: 0.36,
     grain: 0.05,
-    boostMotionBlur: 0.35,
+    boostMotionBlur: 0.55,
+    cruiseMotionBlur: 0.1,
     weather: "rain",
     road: { color: "#3d4456", colorAlt: "#343b4c", roughness: 0.18, metalness: 0.22 },
-    reflections: { probe: false, ssr: 0.65 },
+    reflections: { probe: false, ssr: 1.0 },
     ground: "#05070d",
     accents: { primary: PALETTE.moltenAmber, secondary: PALETTE.slagRed, lanes: "#d9a066" },
     haze: { strength: 1, ambient: 0.15, tint: "#ff9a3c" },
-    skyline: { color: "#0b101d", skySheen: "#2d4a74", glow: "#ff8a1f", foot: "#48200c", windows: ["#ffb46a", "#7dd3fc"], lit: 0.34, windowGlow: 2.8 },
-    molten: { hot: PALETTE.moltenAmber, crust: "#1c1412", glow: 5.5 },
-    local: { headlight: { color: "#ffe2b8", intensity: 60 }, sodium: { color: "#ffa640", intensity: 34 }, strip: { color: "#ffb870", intensity: 6 } }
+    skyline: { color: "#0b101d", skySheen: "#2d4a74", glow: "#ff8a1f", foot: "#48200c", windows: ["#ffb46a", "#7dd3fc"], lit: 0.42, windowGlow: 7 },
+    molten: { hot: PALETTE.moltenAmber, crust: "#1c1412", glow: 8.5 },
+    /* 6.0 uplift: hotter, warmer sodium pools and tunnel strips for the wet deck to mirror (34 -> 80, 6 -> 15) */
+    local: { headlight: { color: "#ffe2b8", intensity: 80 }, sodium: { color: "#ff9a30", intensity: 80 }, strip: { color: "#ffb060", intensity: 15 } }
   },
   dustfall: {
     circuit: "dustfall",
@@ -182,22 +189,23 @@ export const CIRCUIT_LOOKS: Readonly<Record<CircuitId, CircuitLook>> = {
     rim: { color: PALETTE.coolantCyan, intensity: 0.35 },
     fog: { color: "#8a5a2e", density: 0.02 },
     volumetricFog: { color: "#1a1628", density: 0.0008, intensity: 0.06, godRayDensity: 0.22 },
-    exposureEv: -1.05,
-    grade: { contrast: 1.18, saturation: 1.04, temperature: 0.18, tint: 0.02 },
-    lutIntensity: 0.42,
-    bloom: { intensity: 0.55, threshold: 0.8, color: "#ff9a4a" },
-    vignette: 0.28,
+    exposureEv: -0.85,
+    grade: { contrast: 1.2, saturation: 1.16, vibrance: 0.32, temperature: 0.18, tint: 0.02 },
+    lutIntensity: 0.52,
+    bloom: { intensity: 0.7, threshold: 0.9, color: "#ff9a4a" },
+    vignette: 0.36,
     grain: 0.035,
-    boostMotionBlur: 0.35,
+    boostMotionBlur: 0.55,
+    cruiseMotionBlur: 0.1,
     weather: "dust",
     road: { color: "#584a46", colorAlt: "#4d403d", roughness: 0.7, metalness: 0.06 },
     reflections: { probe: false, ssr: 0 },
     ground: "#0d0b14",
     accents: { primary: PALETTE.moltenAmber, secondary: "#ffb347", lanes: "#e8c28a" },
     haze: { strength: 1.25, ambient: 0.35, tint: "#ffb060" },
-    skyline: { color: "#14111d", skySheen: "#4a3340", glow: "#ff9a4a", foot: "#4d2812", windows: ["#ffb050", "#ffd8a0"], lit: 0.24, windowGlow: 2.2 },
-    molten: { hot: "#ff9a2a", crust: "#241a18", glow: 4.8 },
-    local: { headlight: { color: "#fff0d8", intensity: 40 }, sodium: { color: "#ffb25a", intensity: 18 }, strip: { color: "#ffc890", intensity: 4 } }
+    skyline: { color: "#14111d", skySheen: "#4a3340", glow: "#ff9a4a", foot: "#4d2812", windows: ["#ffb050", "#ffd8a0"], lit: 0.28, windowGlow: 5 },
+    molten: { hot: "#ff9a2a", crust: "#241a18", glow: 7 },
+    local: { headlight: { color: "#fff0d8", intensity: 40 }, sodium: { color: "#ffb25a", intensity: 36 }, strip: { color: "#ffc890", intensity: 9 } }
   },
   vesper: {
     circuit: "vesper",
@@ -222,22 +230,23 @@ export const CIRCUIT_LOOKS: Readonly<Record<CircuitId, CircuitLook>> = {
     rim: { color: PALETTE.coolantCyan, intensity: 0.35 },
     upFill: { color: "#ff7a2e", intensity: 0.45 },
     fog: { color: "#4a4670", density: 0.014 },
-    exposureEv: -0.15,
-    grade: { contrast: 1.14, saturation: 1.08, temperature: -0.12, tint: 0.12 },
-    lutIntensity: 0.5,
-    bloom: { intensity: 0.55, threshold: 0.8, color: "#ff9a5a" },
-    vignette: 0.28,
+    exposureEv: 0.05,
+    grade: { contrast: 1.16, saturation: 1.2, vibrance: 0.32, temperature: -0.12, tint: 0.12 },
+    lutIntensity: 0.6,
+    bloom: { intensity: 0.7, threshold: 0.9, color: "#ff9a5a" },
+    vignette: 0.36,
     grain: 0.035,
-    boostMotionBlur: 0.35,
+    boostMotionBlur: 0.55,
+    cruiseMotionBlur: 0.1,
     weather: "embers",
     road: { color: "#423e5c", colorAlt: "#383550", roughness: 0.22, metalness: 0.2 },
-    reflections: { probe: false, ssr: 0.45 },
+    reflections: { probe: false, ssr: 0.7 },
     ground: "#070611",
     accents: { primary: "#b9a4ff", secondary: PALETTE.moltenAmber, lanes: "#c9b8ff" },
     haze: { strength: 1, ambient: 0.2, tint: "#ff8a4a" },
-    skyline: { color: "#0e0c1f", skySheen: "#4f3f7a", glow: "#ff7a2e", foot: "#582412", windows: ["#ff9a52", "#d8c4ff"], lit: 0.32, windowGlow: 2.8 },
-    molten: { hot: "#ff6a26", crust: "#1a1218", glow: 6 },
-    local: { headlight: { color: "#f2e6ff", intensity: 55 }, sodium: { color: "#ff9a52", intensity: 30 }, strip: { color: "#d8c4ff", intensity: 5 } }
+    skyline: { color: "#0e0c1f", skySheen: "#4f3f7a", glow: "#ff7a2e", foot: "#582412", windows: ["#ff9a52", "#d8c4ff"], lit: 0.38, windowGlow: 6.5 },
+    molten: { hot: "#ff6a26", crust: "#1a1218", glow: 9 },
+    local: { headlight: { color: "#f2e6ff", intensity: 55 }, sodium: { color: "#ff9a52", intensity: 60 }, strip: { color: "#d8c4ff", intensity: 12 } }
   }
 };
 

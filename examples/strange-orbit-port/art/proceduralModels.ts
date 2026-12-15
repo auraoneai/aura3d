@@ -1785,8 +1785,8 @@ export function createStartFinishGantryNode(options: {
       accentCarPaintMaterial("#243040"),
       regolithBasaltMaterial("#5c4d49", 0.92),
       lunarCeramicMaterial("#f3ede2"),
-      practicalIonGlowMaterial("#f2b857", 3.1),
-      practicalIonGlowMaterial("#93ead5", 2.9)
+      practicalIonGlowMaterial("#f2b857", 6.5),
+      practicalIonGlowMaterial("#93ead5", 6)
     ],
     { castShadow: false, receiveShadow: false }
   );
@@ -1841,7 +1841,7 @@ export function createCourseGatePylonNode(options: {
       anisotropicAlloyMaterial("#8e99a8", 0.27),
       polishedTitaniumMaterial("#cfd8e4", 0.18),
       regolithBasaltMaterial("#61514c", 0.92),
-      practicalIonGlowMaterial(glow, 2.6)
+      practicalIonGlowMaterial(glow, 5.5)
     ],
     {
       position: options.position,
@@ -1882,7 +1882,7 @@ export function createCourseGateLintelNode(options: {
     [
       anisotropicAlloyMaterial("#b6a388", 0.26),
       lunarCeramicMaterial("#efe9de"),
-      practicalIonGlowMaterial(glow, 2.5)
+      practicalIonGlowMaterial(glow, 5.5)
     ],
     {
       position: options.position,
@@ -2224,7 +2224,7 @@ export function createResonanceCrystalNode(options: {
     [
       regolithBasaltMaterial("#585264", 0.92),
       goldReflectiveGlassMaterial("#9fd8ff", 0.48),
-      practicalIonGlowMaterial("#b4a2ff", 2.4)
+      practicalIonGlowMaterial("#b4a2ff", 6)
     ],
     {
       position: options.position,
@@ -2334,7 +2334,7 @@ export function createBatchedResonanceCrystalsNode(
     [
       regolithBasaltMaterial("#585264", 0.92),
       goldReflectiveGlassMaterial("#9fd8ff", 0.48),
-      practicalIonGlowMaterial("#b4a2ff", 2.4)
+      practicalIonGlowMaterial("#b4a2ff", 6)
     ],
     { castShadow: false, receiveShadow: false }
   );
@@ -2755,7 +2755,7 @@ export function createDeepSpaceDishNode(options: {
       anisotropicAlloyMaterial("#94a0b0", 0.27),
       lunarCeramicMaterial("#f4efe6"),
       regolithBasaltMaterial("#62524d", 0.92),
-      practicalIonGlowMaterial("#93ead5", 2.9)
+      practicalIonGlowMaterial("#93ead5", 6)
     ],
     { position: options.position, rotation: options.rotation, scale: options.scale ?? 1, castShadow: false, receiveShadow: false }
   );

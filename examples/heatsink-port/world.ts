@@ -210,9 +210,9 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   b.add(geometry.custom(dynamicFrom(buildShoulders(track, high ? 6 : 10)), { name: "plains", material: material.custom(terrainSpec(1e6, [1.15, 1.2, 1.2])) }).runtime({ id: fogTracked("plains", "plains") }));
   const rails = buildRails(track);
   /* GU47 phase 5 (sibling distinctness): twilight rails are dark magenta ion barriers, not pale highway guard pipes */
-  const railSpec = look.wake.enabled ? solidSpec(hexLinear("#261230"), hexLinear("#ff4fc8"), 0.82) : solidSpec(hexLinear("#aab6c0"), hexLinear("#324047"), 0.08);
+  const railSpec = look.wake.enabled ? solidSpec(hexLinear("#261230"), hexLinear("#ff4fc8"), 2.0) : solidSpec(hexLinear("#aab6c0"), hexLinear("#324047"), 0.08);
   b.add(geometry.custom(dynamicFrom(rails.rails), { name: "rails", material: material.custom(railSpec) }).runtime({ id: fogTracked("rails", "rails") }));
-  b.add(geometry.custom(dynamicFrom(rails.posts), { name: "rail-posts", material: material.custom(solidSpec(hexLinear("#225660"), hexLinear("#54f4ff"), 2.0)) }).runtime({ id: fogTracked("rail-posts", "rail-posts") }));
+  b.add(geometry.custom(dynamicFrom(rails.posts), { name: "rail-posts", material: material.custom(solidSpec(hexLinear("#225660"), hexLinear("#54f4ff"), 3.8)) }).runtime({ id: fogTracked("rail-posts", "rail-posts") }));
   const arches = buildArches(track);
   b.add(geometry.custom(dynamicFrom(arches.body), { name: "arches", material: material.custom(look.wake.enabled ? solidSpec(hexLinear("#6c7d96"), hexLinear("#223a52"), 0.24) : solidSpec(hexLinear("#2a2a33"), hexLinear("#10141c"), 0.06)) }).runtime({ id: fogTracked("arches", "arches") }));
   b.add(geometry.custom(dynamicFrom(arches.neon), { name: "arch-neon", material: material.custom(solidSpec(hexLinear("#c8fbff"), hexLinear("#40f4ff"), look.wake.enabled ? 2.8 : 2.2)) }).runtime({ id: fogTracked("arch-neon", "arch-neon") }));
@@ -355,7 +355,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     for (let i = 0; i < 4; i++) {
       b.add(droneRotor(i, models).runtime({ id: `drone-rotor-${i}` }));
     }
-    const thrusterCoreMat = material.glowingEmissive({ color: "#b8fbff", emissive: "#40f4ff", emissiveIntensity: 3.5, roughness: 0.14, practical: true });
+    const thrusterCoreMat = material.glowingEmissive({ color: "#b8fbff", emissive: "#40f4ff", emissiveIntensity: 5, roughness: 0.14, practical: true });
     for (let i = 0; i < 2; i++) {
       b.add(primitives.sphere({ name: `drone-core-${i}`, size: 0.24, material: thrusterCoreMat, castShadow: false, receiveShadow: false }).runtime({ id: `drone-core-${i}` }));
     }
@@ -404,13 +404,15 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   /* IC-09: the twilight row adds the E-C split tone; the original row authors exactly today's three fields */
   const g = look.grade;
   const split = g.temperature !== 0 || g.tint !== 0 || g.shadows !== 1 || g.highlights !== 1;
-  b.add(effects.colorGrade({ name: "grade", exposure: g.exposure, contrast: g.contrast, saturation: g.saturation, ...(split ? { temperature: g.temperature, tint: g.tint, shadows: [...(typeof g.shadows === "number" ? [g.shadows, g.shadows, g.shadows] : g.shadows)] as [number, number, number], highlights: [...(typeof g.highlights === "number" ? [g.highlights, g.highlights, g.highlights] : g.highlights)] as [number, number, number] } : {}) }));
+  b.add(effects.colorGrade({ name: "grade", exposure: g.exposure, contrast: g.contrast, saturation: g.saturation, ...(g.vibrance !== undefined ? { vibrance: g.vibrance } : {}), ...(split ? { temperature: g.temperature, tint: g.tint, shadows: [...(typeof g.shadows === "number" ? [g.shadows, g.shadows, g.shadows] : g.shadows)] as [number, number, number], highlights: [...(typeof g.highlights === "number" ? [g.highlights, g.highlights, g.highlights] : g.highlights)] as [number, number, number] } : {}) }));
   /* IC-08 / IC-07: the twilight post stack; Low drops AO, SSR, contact shadows, motion blur, god rays, grain and CA (lowTier); original mounts none */
   if (look.post.vignette !== null) b.add(effects.vignette({ name: "vignette", intensity: look.post.vignette }));
   else b.add(effects.vignette({ name: "vignette" }));
-  if (look.post.ao) b.add(effects.ambientOcclusion({ name: "gtao", intensity: 0.74, radius: 1.25, multiBounce: true }));
-  if (look.post.contactShadows) b.add(effects.contactShadows({ length: 0.35, thickness: 0.06, steps: 16, intensity: 0.68 }));
-  if (look.post.ssr !== null && look.post.ssr !== undefined) b.add(effects.screenSpaceReflections({ name: "ssr", intensity: look.post.ssr, maxDistance: 36, roughness: 0.18, thickness: 0.28 }));
+  /* 6.0 uplift: GTAO at full strength (0.74 / 1.25 m -> 1.0 / 1.6 m) so rotor ducts, gate feet and canyon creases ground */
+  if (look.post.ao) b.add(effects.ambientOcclusion({ name: "gtao", intensity: 0.9, radius: 1.5, multiBounce: true }));
+  /* 6.0 uplift: full-strength contact shadows with longer rays (0.35 m / 0.68 -> 0.6 m / 1.0) so the hovering craft sits on the deck */
+  if (look.post.contactShadows) b.add(effects.contactShadows({ length: 0.6, thickness: 0.1, steps: 16, intensity: 1 }));
+  if (look.post.ssr !== null && look.post.ssr !== undefined) b.add(effects.screenSpaceReflections({ name: "ssr", intensity: look.post.ssr, maxDistance: 64, roughness: 0.1, thickness: 0.28 }));
   if (look.post.motionBlur !== null) b.add(effects.motionBlur({ name: "motion blur", intensity: look.post.motionBlur, samples: 8 }));
   if (look.post.chromaticAberration !== null) b.add(effects.chromaticAberration({ name: "chromatic aberration", intensity: look.post.chromaticAberration }));
   if (look.post.grain !== null) b.add(effects.filmGrain({ name: "film grain", intensity: look.post.grain }));

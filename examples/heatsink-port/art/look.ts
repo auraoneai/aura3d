@@ -76,7 +76,7 @@ export interface HeatsinkLookRow {
   readonly causeway: { readonly glass: number; readonly veinHdr: number; readonly seams: number };
   readonly bloom: { readonly intensity: number; readonly threshold: number };
   /** IC-09: `shadows` / `highlights` are the E-C grade multipliers (1 = neutral; an rgb triple split-tones) */
-  readonly grade: { readonly exposure: number; readonly contrast: number; readonly saturation: number; readonly temperature: number; readonly tint: number; readonly shadows: number | Rgb; readonly highlights: number | Rgb };
+  readonly grade: { readonly vibrance?: number; readonly exposure: number; readonly contrast: number; readonly saturation: number; readonly temperature: number; readonly tint: number; readonly shadows: number | Rgb; readonly highlights: number | Rgb };
   /** IC-08 post stack; `null` fields are not mounted (today's look mounts none of them) */
   readonly post: {
     readonly ao: boolean;
@@ -130,14 +130,20 @@ export const LOOKS: Readonly<Record<HeatsinkLookId, HeatsinkLookRow>> = {
     /* GU47 phase 3 (twilight shards glow violet in world.ts: the panel read the dark ones as stray diamonds): at scale 0.45 the bounce and the amber district haze washed the rocks to grey-beige (round g19p3-r1); a darker teal rock albedo keeps them reading as teal basalt against the violet sky */
     lit: { scale: 0.45, bounce: [0.26, 0.10, 0.04], topFill: [0.09, 0.08, 0.24], roadAlbedo: 0.34, rockTint: [0.44, 0.62, 0.68] },
     /* GU47 phase 4 + WP-23: deep cosmic dark-indigo #0b0d1c fog (near >= 90, far >= 340) with minimal sun/district washout so deep-space sky, basalt canyon ridges and glowing energy gates have crisp sci-fi contrast */
-    shade: { sunGain: 1.55, ambientGain: 0.72, glassShadow: 0.3, hazeSun: [0.024, 0.012, 0.028], blob: 0.9, blobCore: 1, neonReflect: 0.6, contact: 0.72 },
+    /* 6.0 uplift iteration 2: neon reflections on the obsidian glass 0.6 -> 1.0 */
+    shade: { sunGain: 1.55, ambientGain: 0.72, glassShadow: 0.3, hazeSun: [0.024, 0.012, 0.028], blob: 0.9, blobCore: 1, neonReflect: 1.0, contact: 0.72 },
     assets: { sentryModel: true, heavyModel: true },
     fog: { color: linearOf("#0b0d1c"), hex: "#0b0d1c", near: 165, far: 540, districtMix: 0.025, districtMetres: 120 },
-    causeway: { glass: 1, veinHdr: 1.55, seams: 0.6 },
-    bloom: { intensity: 0.34, threshold: 1.18 },
-    /* IC-09 split tone: teal shadows, amber highlights, cyber-neon contrast so the warm band stays the primary warm field */
-    grade: { exposure: 1.05, contrast: 1.1, saturation: 1.12, temperature: -0.04, tint: 0.03, shadows: [0.91, 1.03, 1.08], highlights: [1.07, 1.0, 0.9] },
-    post: { ao: true, contactShadows: true, ssr: 0.68, motionBlur: 0.35, chromaticAberration: 0.0012, grain: 0.022, vignette: 0.28, godRays: 0.06, lensFlare: 0.06 },
+    /* 6.0 uplift iteration 2: HDR conduits and veins (1.55 -> 2.9) and the hex grid seams (0.6 -> 2.6) glow saturated past the bloom threshold */
+    causeway: { glass: 1, veinHdr: 2.9, seams: 2.6 },
+    /* 6.0 uplift: bloom at the noise-risk ceiling with the threshold at HDR white, so thruster cores, lane beacons, gate
+     * neon and causeway veins visibly glow while the sky (below white) does not bloom (was 0.34 / 1.18: barely any glow) */
+    bloom: { intensity: 0.6, threshold: 1.0 },
+    /* IC-09 split tone: teal shadows, amber highlights, cyber-neon contrast so the warm band stays the primary warm field.
+     * 6.0 uplift: a filmic grade at production strength (contrast 1.1 -> 1.18, saturation 1.12 -> 1.2, deeper split tone) */
+    grade: { exposure: 1.18, contrast: 1.16, saturation: 1.22, vibrance: 0.3, temperature: -0.05, tint: 0.03, shadows: [0.86, 1.02, 1.12], highlights: [1.1, 1.0, 0.86] },
+    /* 6.0 uplift: SSR 0.68 -> 0.82 on the obsidian-glass causeway (glossy by design), motion blur 0.35 -> 0.55, vignette 0.28 -> 0.36 */
+    post: { ao: true, contactShadows: true, ssr: 0.95, motionBlur: 0.55, chromaticAberration: 0.0012, grain: 0.022, vignette: 0.36, godRays: 0.06, lensFlare: 0.06 },
     wake: { enabled: true, seconds: 1.2, segments: 60, cruise: linearOf(PALETTE.ionCyan), cruiseTail: linearOf(PALETTE.violet), afterburner: linearOf(PALETTE.amber), width: 0.9 },
     camera: { rollDeg: 6, countdownSweep: true, menuHero: true },
     glow: { pools: 1, points: 2 },
