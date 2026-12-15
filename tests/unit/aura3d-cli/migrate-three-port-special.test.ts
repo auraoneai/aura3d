@@ -53,7 +53,7 @@ describe("special material and SH probe migration", () => {
       expect(shader.fragment).not.toContain("clToonBand");
     }
     expect(spec.uniforms).not.toHaveProperty("clToonSteps");
-    expect(classicToonMaterial({steps: 5}).custom!.uniforms?.clToonSteps?.value).toBe(5);
+    expect(classicToonMaterial({steps: 5}).custom!.uniforms?.clToonSteps).toMatchObject({ value: 5 });
     expect(() => classicToonMaterial({toonCurve: "softThreshold", steps: 4})).toThrow(/without steps/);
   });
 });
