@@ -31,6 +31,7 @@ import {
   INCOMING_TRAIL,
   MISSILE_TRAIL,
   registerThermalDriftVfx,
+  warmRaceGraphics,
   VfxLedger,
   vfxForEvent,
   type TdVfxKind,
@@ -1132,6 +1133,9 @@ async function boot(): Promise<void> {
   // showed missing drones and bare sky (lessons-learned R2). Steps run before onFrame is registered: no sim time passes.
   draw(STEP);
   await warmPrograms(auraApp, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  warmRaceGraphics(auraApp, chase.pose.target,
+    [ringHandle, missileHandle, incomingHandle, mineHandle, plasmaBurstHandle, sparksBurstHandle],
+    [missileTrail, incomingTrail], sceneReducedMotion);
   simClockMs = performance.now();
   loop.resetAccumulator();
   // Real-time `dt` advances `createImpactRig` hit-stop & camera trauma; `simClockMs` advances only by `impactState.simDt`.
