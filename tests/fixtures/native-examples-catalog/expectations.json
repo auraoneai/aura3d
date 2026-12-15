@@ -1496,7 +1496,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "7b915098a6932d46ba8f285db99f36f5c259bcbd2f71a19c86af5c4b1131e571"
+          "sha256": "0eec2154bbf61128adf7da380c874499b934e9e72dd9520f87a34f15a4699a91"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
@@ -3321,7 +3321,7 @@
         },
         {
           "path": "examples/aura-slam/view/surfaces.ts",
-          "sha256": "decc899d7d935ea43d9571e3dfcbf9ecfd7768a40c998d71a45031a1fd4c9146"
+          "sha256": "792f83d8dafe37ca204f25bd5c4f023acc11b1a48bda4950c87d81b777d0f6cf"
         },
         {
           "path": "examples/aura-slam/view/constants.ts",
@@ -5932,7 +5932,7 @@
         },
         {
           "path": "examples/aura-slam/view/surfaces.ts",
-          "sha256": "decc899d7d935ea43d9571e3dfcbf9ecfd7768a40c998d71a45031a1fd4c9146"
+          "sha256": "792f83d8dafe37ca204f25bd5c4f023acc11b1a48bda4950c87d81b777d0f6cf"
         },
         {
           "path": "examples/aura-slam/view/constants.ts",
