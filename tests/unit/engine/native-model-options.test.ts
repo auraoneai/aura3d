@@ -154,6 +154,24 @@ describe("native model option bridge", () => {
     body.dispose(); trim.dispose();
   });
 
+  it("accepts a cube-camera envMap on an imported model and binds it to the resolved GLB draw items", async () => {
+    // 6.0 (CHANGELOG item 14): the option used to fail mount with MODEL_OPTION_UNSUPPORTED.
+    const node = model(asset, { material: material.pbr({ roughness: 0.1, metalness: 1, envMap: { cubeCamera: "probe" } }), lod: false }).toJSON();
+    const bridge = applyModelTintBridge(node);
+    expect(() => applyModelTintBridge(model(asset, { material: material.pbr({ envMap: { cubeCamera: "" } }) }).toJSON())).toThrow(/MODEL_OPTION_UNSUPPORTED: model.material.envMap/);
+    expect(() => applyModelTintBridge(model(asset, { material: { kind: "pbr", envMap: { cubeCamera: "probe", texture: "x" } } as never }).toJSON())).toThrow(/MODEL_OPTION_UNSUPPORTED/);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(gltf, { status: 200 })));
+    const actor = await createTypedGLBActor({ asset: { url: "https://asset.invalid/model.gltf", format: "gltf" }, id: "probe-model", width: 64, height: 64, ...bridge });
+    try {
+      const items = [...createProductionRuntimeRendererInput(
+        scene().camera(camera.perspective({ position: [0, 0, 5], target: [0, 0, 0] })).toJSON(),
+        { width: 64, height: 64 } as HTMLCanvasElement, [{ node, actor }], [], 0, undefined, new Set(), {} as never, []
+      ).source.collectRenderItems!()];
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) expect(item.cubeCameraEnvMap).toBe("probe");
+    } finally { actor.dispose(); }
+  });
+
   it("creates a real custom material lazily and rejects incompatible PBR overrides", () => {
     const custom = material.custom({ glsl: { fragment: "out vec4 outColor; void main(){outColor=vec4(1.0);}" } });
     const bridge = applyModelTintBridge(model(asset, { material: custom, variant: "matte" }).toJSON());
