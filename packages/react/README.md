@@ -1,7 +1,7 @@
 # @aura3d/react
 
 `@aura3d/react` connects React components to the public `@aura3d/engine`
-scene API. The declared peers are React 18 or 19 and `@aura3d/engine` `^5.6.0`.
+scene API. Use React 18 or 19 and the `@aura3d/engine` peer range in [package.json](./package.json).
 For the complete readiness contract, use an engine with `app.readiness()`.
 The package ships an ES module and TypeScript declarations. Its model nodes
 use generated `AuraAssetRef<"model">` values from the typed asset pipeline.
@@ -21,6 +21,8 @@ otherwise it reports `legacy-renderer-unavailable`. The older API cannot
 express every cancellation and failure distinction available in newer engines.
 The adapter disposes the app and removes its pointer listeners on cleanup,
 including the cleanup between React StrictMode's development mount passes.
+When React reuses a canvas element, the next app waits for the previous
+app’s asynchronous teardown. Other canvases can mount independently.
 Late readiness from an older scene or an unmounted app is ignored.
 
 Pass `onError(error)` to handle a renderer creation, readiness or scene update

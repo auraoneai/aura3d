@@ -59,6 +59,13 @@ benchmark exception are in [boundaries](../aura3d-core/references/boundaries.md)
    canvas, `drawCalls > 0`, zero console errors and 200 for every asset URL. A
    state hook that advances proves nothing about pixels (a page can run its
    simulation under a black canvas).
+   For WebGPU, record the selected backend and adapter. Compare a browser
+   screenshot with `await app.capture?.({ type: "png-blob" })` at the same
+   paused frame when available. A good readback with only the HUD visible in
+   the screenshot still fails presentation. Run the
+   [native clear control](https://github.com/auraoneai/aura3d/blob/main/tests/browser/native-webgpu-compositor.spec.ts)
+   on the same runner with `AURA3D_WEBGPU_VENDOR` set to the physical vendor.
+   A skipped control leaves compositor behavior unverified.
    Software GL (SwiftShader) proves correctness and draw-call counts only. Ship
    the safety net (`installSafetyNet`, `?diag=1`, black-frame self-heal) on any
    route you deploy, ask for a real-device `?diag=1` screenshot before claiming it

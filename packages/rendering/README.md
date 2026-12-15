@@ -4,7 +4,7 @@
 
 ## Public API
 
-- `RenderDevice`, `createRenderDevice`, `MockRenderDevice`, `WebGL2Device`, `WebGPUDevice`: backend lifecycle, resource creation, draw commands, diagnostics, WebGPU device-lost reporting, and explicit WebGPU capability handling.
+- `RenderDevice`, `createRenderDevice`, `MockRenderDevice`, `WebGL2Device`, `WebGPUDevice` (from `@aura3d/rendering/webgpu`): backend lifecycle, resource creation, draw commands, diagnostics, WebGPU device-lost reporting, and explicit WebGPU capability handling.
 - `VertexFormat`, `VertexBuffer`, `IndexBuffer`, `Geometry`, `Texture`, `Sampler`, `UniformLayout`, `TextureBinding`: GPU resource and layout data, including texture readiness and color-space binding validation.
 - `PortableShaderMaterial`, `ShaderModule`, `ShaderLibrary`, `ShaderPreprocessor`, `SHADER_CHUNKS`: paired GLSL/WGSL custom materials, typed portable bindings, native compiler diagnostics, atomic live replacement, shader source ownership, named variants, reflection, preprocessing, and cache-safe revisions. See `docs/rendering/portable-custom-materials.md`.
 - `Material`, `MaterialInstance`, `MaterialBinding`, `UnlitMaterial`, `TexturedUnlitMaterial`, `PBRMaterial`, `NormalMappedPBRMaterial`, `MaterialPresetRegistry`: material schemas, uniform/texture binding, diagnostics, and presets.
@@ -12,6 +12,26 @@
 - `LightCollector`, `LightUniforms`, `LightingDebug`: directional, point, and spot light collection, uniform packing, and debug lines.
 - `Renderer`: public facade for render source submission, resize, diagnostics, and disposal.
 - `Particle`, `ParticleEmitter`, particle modules, `ParticleRenderer`, `ParticleRenderPass`, `GPUParticleBackend`, `ParticleSystem`: CPU/GPU particle spawn/update contracts, diagnostics counters, and render integration.
+
+## Selecting a device
+
+Await `createRenderDevice` to load the implementation for the selected
+backend. A host that already owns a WebGL2 context can lend it to a device
+by passing the matching canvas. Dispose the device before the host reuses
+the context.
+
+```ts
+import { createRenderDevice } from "@aura3d/rendering";
+
+export async function borrowDevice(context: WebGL2RenderingContext) {
+  return createRenderDevice({ backend: "webgl2", canvas: context.canvas, context });
+}
+```
+
+For a WebGPU route that needs real drawing, request `backend: "webgpu"`
+with `requireNativeRendering: true` and handle device creation failure.
+Supply required adapter features and limits through `webgpuRequiredFeatures`
+and `webgpuRequiredLimits`. A borrowed WebGL2 context is invalid on that route.
 
 ## Verification
 

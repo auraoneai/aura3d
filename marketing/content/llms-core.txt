@@ -32,7 +32,7 @@ Aura3D includes WebGPU, WebGL2 fallback, typed GLBs, lights, animation, game con
 - Follow cameras clip into walls unless cleared: `computeCameraClearance(target, desired, obstacles, { minDistance, allowVerticalRise })` each frame, then ease the result (`docs/api/motion-camera-clear.md`).
 - Size pools (bullets, traffic, particles) from the measured peak, or objects pop.
 - 6.0: do not hand-add AO, SSR, bloom, grade or contact hardening (an authored effect replaces the default). Opt out: `effects: { ambientOcclusion | screenSpaceReflections | contactHardeningShadows | bloom | grade: false }` or `effects: false`; A/B `?aura3d-defaults=off`; state in `app.diagnostics().visualDefaults`. Guide: `docs/migration/5-to-6.md`
-- Upgrading from 5.x or older: version-by-version traps are in `docs/migration/` (5-to-6, games-update-threejs-parity, 4-to-5) and in llms-full.txt.
+- Older upgrades are in `docs/migration/`. For the 6.1 source API, see `docs/agents/recipes.md` recipe 20 on manual previews with `defineStage`.
 - A dark hero on a dark set vanishes: add a rim or back light or a lighter accent; check a back-view frame. HUD words (a colour, a name) must match the drawn frame.
 - Judge steady state (frame 1 is lit before the probe bakes): compare captures at 3, 25 and 60 s before reverting anything.
 

@@ -35,6 +35,10 @@ createAuraApp("#app", {
 
 `looks.preset(id)` supplies environment light, key shadow, fog, background and grade; spread `looks.appOptions(id)` with the same id. The id is typed; valid ids: `outdoor-day`, `golden-hour`, `overcast`, `night-city`, `polar-night`, `alpine-snow`, `interior-warm`, `interior-neutral`, `interior-industrial`, `space`, `underwater`, `product-studio`, `character-showcase`, `arena-fight`, `neon-arcade`. Match the genre in `docs/agents/art-direction.md`. A scene with no look renders flat.
 
+### When a preview needs a manual clock
+
+In the [6.1 source tree](../migration/6.1.md), use [recipe 20](recipes.md#20-advance-a-preview-one-frame-at-a-time-with-definestage) when a button, test or editor controls each frame. Check that your installed `@aura3d/engine` exports `defineStage` before copying it. Each mount creates an independent app. Pass elapsed **seconds** to `stage.frame(dt)` and await `stage.dispose()` before mounting again on the same canvas. Keep the scene above for continuous animation and orbit controls.
+
 ## 3. A real model (typed asset)
 
 Hero subjects (products, characters, vehicles) are GLB files, never boxes. Admit the file once, then use the generated key:
@@ -72,6 +76,8 @@ No catalog match and the subject must look real? `aura3d assets generate "<gener
 2. The first frame must be non-black with a visible subject: capture it and look. Template routes ship `tests/route-health.spec.ts` and `tests/screenshot.spec.ts` (`npm run test`).
 3. `npx @aura3d/cli@latest check-deploy` before calling it shippable.
 4. Open `?diag=1` (safety net, in games) or `diagnostics: { overlay: true }` to see draw calls and warnings. Read console warnings: they name the cause.
+
+For a backend-specific test, record `app.backend` after `await app.ready()` inside an async function. To require WebGPU, pass `renderer: { backend: "webgpu", allowFallback: false }` in the app options. See [troubleshooting](troubleshooting.md) if startup fails. For games that restart in place, exercise start, restart and exit twice. Check that one input causes one action and that leaving the game stops its audio and frame callbacks.
 
 Browser runs belong on a remote or CI runner when your environment forbids local browsers. In this monorepo use `tools/remote-acr/run.sh` (never local Playwright or Docker). Frames from software WebGL2 prove the scene renders, not GPU speed.
 

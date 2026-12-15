@@ -116,6 +116,23 @@ const loop = createFixedStepLoop({
 - Sound: `createProceduralSfx().play("impact", strength)` for zero-asset cues next
   to `createCueBank`; flashes through `ScreenFx` with `flashStrength` (reduced motion caps it).
 
+## Leaving and reopening a game in the 6.1 candidate
+
+When a route unmounts, cancel your own animation frames, timers and input
+listeners, then `await game.dispose()` before mounting the next session.
+The game also starts teardown if the host app reports disposal. Await the
+game's disposal promise even in that case so cleanup failures reach the caller.
+For a standalone engine app use `await app.disposeAsync()`.
+
+If the host can disappear first, put your own cleanup in an idempotent
+function. Register it with `app.onRenderTermination?.(({ state }) => {
+if (state === "disposed") stopInputsAndTimers() })` and call it from route
+teardown too. Keep pause and resume separate from permanent disposal.
+
+Exercise the production route twice. Leave once while loading and once during
+play. Reopen on the same canvas, verify a single input advances the new session
+once, and check that the old session no longer advances or plays sound.
+
 ## Production safety net
 
 For any route you ship, install the safety net and keep `?diag=1` working. It is

@@ -59,6 +59,48 @@ but passes in CI.
   makes the look worse. Fix the bug or let the safety net step down on the one
   machine that breaks.
 
+## Trying the 6.1 candidate
+
+Check the installed engine declarations and lockfile before using these APIs.
+An app pinned to 6.0 can keep its existing scene and render loop.
+
+For a preview where the host supplies the clock, `defineStage` creates a
+mount function. Each mount owns an independent app. For example, to check
+one second of rotation on a supplied canvas, use this timing fixture.
+
+```ts
+import { defineStage } from "@aura3d/engine";
+
+const mount = defineStage({
+  camera: { fov: 50, position: [2, 2, 4], target: [0, 0, 0] },
+  ambient: 1,
+  objects: { sample: { shape: "box", color: "#d86a3a", spin: [0, 1, 0] } }
+});
+
+export async function checkTiming(canvas: HTMLCanvasElement) {
+  const preview = await mount(canvas);
+  try {
+    preview.frame(0);
+    for (let i = 0; i < 60; i++) preview.frame(1 / 60);
+  } finally {
+    await preview.dispose();
+  }
+}
+```
+
+- Object keys become runtime IDs. Use either `color` or `material` on each
+  object. Spin adds radians per second to the initial rotation.
+- Supply finite, nonnegative deltas in seconds. Passing an absolute animation
+  timestamp here accumulates the whole timestamp on every draw. Cancel the
+  host loop and await disposal before reusing the canvas.
+- Use the full scene API for models, effects and custom interactions. For
+  horizontal water, apply `rippleMaterial` to a subdivided plane, supply a
+  linear noise texture and update `water.setUniform?.("waterTime", elapsed)`
+  on its runtime node before each step. Here `elapsed` is cumulative seconds.
+  Match the sun direction to `skyDomeMaterial` on a large sphere with
+  `castShadow: false`. Check the horizon and motion on each target backend.
+  See the [complete water scene](https://github.com/auraoneai/aura3d/blob/main/tools/bench-vs-threejs/shader-water/aura/scene.ts).
+
 ## Upgrading a project to 6.0
 
 6.0 turns production rendering on by default. An unchanged `createAuraApp` or

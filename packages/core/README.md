@@ -17,6 +17,26 @@
 - `VersionedSchema`, `MigrationRegistry`, `SaveSlot`: browser-independent schema validation, save-data migration, and save-slot metadata/data snapshots.
 - `ValidationError`, `LifecycleError`: typed error classes for invalid configuration, graph, and lifecycle operations.
 
+## Timing a custom frame loop
+
+Use `Engine.timer()` when the host already drives animation frames. Feed it
+timestamps in milliseconds once per frame. Multiple systems can then read
+the same delta and elapsed time in seconds.
+
+```ts
+import { Engine } from "@aura3d/core";
+
+const timer = Engine.timer().setTimescale(0.5);
+timer.update(1000); // first sample establishes the baseline
+timer.update(1020);
+console.log(timer.getDelta()); // 0.01
+timer.reset(); // preserve elapsed time and rebase on the next sample
+timer.dispose();
+```
+
+In a browser, call `timer.connect(document)` to skip time spent in hidden
+tabs. Disposal removes the visibility listener.
+
 ## Lifecycle Contract
 
 An `Engine` starts in `created`. Plugins may only be registered in this state. Calling `init()` transitions through `initializing` into `initialized`, invoking plugin `init` handlers in registration order. If any plugin initialization fails, already initialized plugin disposers run in reverse order and the engine transitions to `failed`.

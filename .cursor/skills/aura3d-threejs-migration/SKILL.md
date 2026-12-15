@@ -1,6 +1,6 @@
 ---
 name: aura3d-threejs-migration
-description: Brings a three.js project into Aura3D, the complete engine around the renderer, by picking the matching migration template, rewriting to `@aura3d/engine` public APIs with the `aura3d migrate three` codemod, and recording each manual rewrite in the migration notes. Use when porting three.js or R3F code, reading `THREE.*` imports, running the `aura3d migrate three` codemod (`migrateThreeToA3D`), or scaffolding a migration template (formerly `three-compat-*`).
+description: Brings a three.js project into Aura3D, the complete engine around the renderer, by picking the matching migration template, rewriting to `@aura3d/engine` public APIs with the `aura3d migrate three` codemod, and recording each manual rewrite in the migration notes. Use when porting three.js or R3F code, reading `THREE.*` imports, running the `aura3d migrate three` codemod, or scaffolding a migration template (formerly `three-compat-*`).
 ---
 
 # Aura3D three.js migration
@@ -77,20 +77,17 @@ toneMapping constants.
    | Box, sphere, plane geometry (set dressing) | `primitives.*` |
    | `EffectComposer` bloom | `effects.bloom(...)` |
 
-3. Run the CLI codemod to get the mechanical rewrite and the worklist:
-   `aura3d migrate three "src/**/*.ts"` walks each file and prints
-   the per-construct verdicts (`--report` is accepted and is the default);
-   `--write` saves the annotated rewrite in place. Treat the rewrite as a
-   head start and finish it by hand: on the benchmark PBR viewer it emitted
-   `const scene = scene()` and left `renderer.*` and `THREE.*` references
-   for the manual pass. The verified 40-API mapping, measured codemod
-   output and a before and after are in
-   [docs/migration/from-threejs.md](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md). The
-   underlying adapter `migrateThreeToA3D(source)` returns `code`,
-   `rewrittenImports`, and `warnings`. Imports in `THREE_COMPAT_UNSUPPORTED_THREE_IMPORTS`
-   (`EffectComposer`, `RenderPass`, `UnrealBloomPass`, and others) are left
-   unchanged with a `postprocessing-unsupported` warning: rewrite those as
-   `effects.*` scene nodes, which replace the whole composer chain.
+3. Preview with `aura3d migrate three "src/**/*.ts"` in the installed CLI.
+   Save the per-construct report and check that the glob matched your files.
+   The 6.1 candidate converts whole modules. An unsupported operation can
+   leave the entire file unchanged, including otherwise convertible imports.
+   Resolve the reported lines or isolate the supported constructs first.
+   On a clean working copy run `aura3d migrate three "src/**/*.ts" --write`.
+   Each changed file gets a sibling `<path>.<sha256>.three.bak` containing
+   its original source. Keep backups outside the shipped bundle. Check
+   each diff, rerun the preview and verify that converted files show no
+   further changes. Typecheck against the installed engine.
+   See the [migration guide](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md).
    Procedural three.js content (a scene factory that builds meshes, clips or
    simple shaders) can be carried as an asset instead of ported by hand:
    `aura3d import-three recipes/windmill.mjs --params '{"height":4.8}'` admits
@@ -101,11 +98,10 @@ toneMapping constants.
    regeneration. Its `.report.md` lists what was carried, approximated and
    left out.
    Guide: [three-bridge.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/three-bridge.md).
-4. Triage coverage from the codemod's warning list, not a matrix: the
-   import map `THREE_COMPAT_THREE_IMPORT_MAP` names every specifier the
-   codemod rewrites; anything three-shaped it leaves alone shows up in
-   `warnings` as `postprocessing-unsupported` or an unmapped import. Each
-   warning is a work item: rewrite it to `effects.*` or `material.*`.
+4. Review every approximate or unmapped result. Check for remaining
+   imports, re-exports and dynamic dependencies even when the second run
+   reports zero changed files. Rebuild unsupported composer chains with
+   `effects.*` and compare the output at a fixed camera and exposure.
 5. For every construct you rewrote by hand, record it in the migration
    notes: what the three.js API did, what the Aura3D replacement does, and
    the visible difference. For example, `MeshPhongMaterial`'s Blinn-Phong
@@ -145,7 +141,7 @@ toneMapping constants.
 - [Verified mapping, codemod limits, measured before and after](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md)
 - [Aura3D and three.js compared](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md)
 - [Migration guide and boundaries](https://github.com/auraoneai/aura3d/blob/main/docs/project/migration.md)
-- [Migration codemod adapter](https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/src/migrate-three/ThreeToA3DAdapter.ts)
+- [Module conversion rules](https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/src/migrate-three/portModule.ts)
 - [Codemod import map](https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/src/migrate-three/ImportMap.ts)
 - [Codemod warnings](https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/src/migrate-three/CompatibilityWarnings.ts)
 - [Codemod CLI command (`aura3d migrate three`)](https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/src/commands/prd15/index.ts)
