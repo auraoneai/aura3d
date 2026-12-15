@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { discoverRoutes, growthIssues, type RouteEntry } from "./r187-route-roster";
 import { trackR187Resources } from "./r187-native-resources";
+import { enterSportsLab } from "./r187-route-input";
 import { readR187Device } from "./r187-device";
 import { capture, changedState, disposeApps, motion, rigComparison, snapshot, waitForPresentation, type Snapshot } from "./r187-route-observation";
 
@@ -35,7 +36,9 @@ function routeUrl(route: RouteEntry, autoplay: boolean, cycle: number) {
   return url.href;
 }
 
-async function firstInput(page: Page, canvas: number) {
+async function firstInput(page: Page, canvas: number, source: string) {
+  const lab = await enterSportsLab(page, source);
+  if (lab) return lab;
   const start = page.getByRole("button", { name: /^(?:start|play|begin|launch|continue|quick match|new game|enter|skip)\b/i }).first();
   if (await start.isVisible() && await start.isEnabled()) {
     await start.click({ timeout: 10_000 });
@@ -133,8 +136,17 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     record.idle = idleImage.receipt;
     const idleMotion = motion(initial.bytes, idleImage.bytes);
     record.idleMotion = idleMotion;
-    if (!autoplay) record.input = await firstInput(page, ready.index);
+    if (!autoplay) record.input = await firstInput(page, ready.index, route.source);
     await page.waitForTimeout(800);
+    if (autoplay && route.source === "/apps/showcase-aura-diamond-3d/") {
+      // A broadcast pause between pitches can span both fixed screenshots.
+      // Require the unattended game to reach a pitch, then check its pixels.
+      const pitch = await page.waitForFunction(() => {
+        const host = window as Window & { __AURA3D_GAME_EVIDENCE__?: { phase?: string } };
+        return host.__AURA3D_GAME_EVIDENCE__?.phase === "pitch";
+      }, undefined, { timeout: 60_000 });
+      await pitch.dispose();
+    }
     const active = await snapshot(page);
     const image = await capture(page, ready.index, info, `cycle-${cycle}-active`);
     record.active = image.receipt;
