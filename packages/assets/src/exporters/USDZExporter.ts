@@ -8,6 +8,7 @@ import type {
   AuraExportResult,
   AuraExportScene
 } from "./ExportContext";
+import { instanceTint, tintedMaterial } from "./StaticInstances";
 import { findUnsupportedExportProperties, validateScene } from "./ExportContext";
 
 /** USDZ stores an uncompressed USDA stage and referenced PNG/JPEG textures.
@@ -27,7 +28,7 @@ export interface USDZExportOptions {
 /** Source-level capability boundary; warnings identify individual losses. */
 export const USDZ_EXPORT_CAPABILITIES = Object.freeze({
   stage: "USDA in uncompressed ZIP32 with 64-byte-aligned entries",
-  geometry: ["triangles", "lines", "points", "normals", "UV0", "vertex colors"] as const,
+  geometry: ["triangles", "lines", "points", "normals", "UV0", "per-slot UV sets and transforms", "expanded instances", "vertex colors"] as const,
   materials: "UsdPreviewSurface with embedded PNG/JPEG base color, metallic-roughness, normal, occlusion and emissive textures; nonstandard normal scale/bias carries a compatibility warning",
   transforms: "hierarchical matrix or translation/rotation/scale",
   animation: "selectable clip variants; optional exact scalar translation/scale splines, with explicitly warned quaternion and compatibility approximations",
@@ -268,6 +269,66 @@ function imageSignature(data: Uint8Array, extension: string, signal?: AbortSigna
   return false;
 }
 
+// USD consumers need ordinary Xforms for per-instance materials. Keep the
+// original node as a transform so authored children and TRS tracks occur once.
+function expandUSDInstances(scene: AuraExportScene, budget: number, signal?: AbortSignal): AuraExportScene {
+  if (!scene.nodes.some(node => node.instances)) return scene;
+  const nodes = [...scene.nodes], meshes = [...(scene.meshes ?? [])], materials = [...(scene.materials ?? [])];
+  const copies = new Map<number, number[]>();
+  for (const [index, node] of scene.nodes.entries()) {
+    if (!node.instances) continue;
+    const { instances, mesh, weights, ...parent } = node;
+    const { transforms, colors } = instances;
+    const count = transforms.length / 16;
+    if (mesh === undefined || !meshes[mesh] || node.skin !== undefined || !Number.isSafeInteger(count) ||
+      count > 1_000_000 || (colors && colors.length !== count * 4)) fail(`nodes[${index}] invalid or skinned instances`);
+    const source = meshes[mesh]!;
+    budget -= count * (1024 + source.primitives.length * 1024);
+    if (budget < 0) fail("instance expansion exceeds maxBytes");
+    const children: number[] = [];
+    copies.set(index, children);
+    const tints = new Map<string, number>();
+    for (let i = 0; i < count; i++) {
+      abort(signal);
+      let geometry = mesh;
+      if (colors) {
+        const tint = instanceTint(colors, i * 4);
+        const key = tint.join(",");
+        geometry = tints.get(key) ?? meshes.length;
+        if (!tints.has(key)) {
+          tints.set(key, geometry);
+          meshes.push({ ...source, primitives: source.primitives.map(p => {
+            const base = p.material === undefined ? undefined : materials[p.material];
+            return { ...p, material: materials.push(tintedMaterial(base, tint, materials.length)) - 1 };
+          }) });
+        }
+      }
+      children.push(nodes.length);
+      nodes.push({ name: `Instance_${index}_${i}`, mesh: geometry, weights, matrix: Array.from(transforms.slice(i * 16, i * 16 + 16)) });
+    }
+    nodes[index] = { ...parent, children: [...(parent.children ?? []), ...children] };
+  }
+  const animations = scene.animations?.map(clip => ({ ...clip, channels: clip.channels.flatMap(channel =>
+    channel.path === "weights" && copies.has(channel.node)
+      ? copies.get(channel.node)!.map(node => ({ ...channel, node })) : [channel]) }));
+  return { ...scene, nodes, meshes, materials, animations };
+}
+
+const textureSlots = ["baseColorTexture", "metallicRoughnessTexture", "normalTexture", "occlusionTexture", "emissiveTexture"] as const;
+type TextureSlot = typeof textureSlots[number];
+// Keep the primary map on "st" for consumers that only read UV0. Slots
+// with identical coordinate systems share a single baked primvar.
+function primvarFor(material: AuraExportMaterial, slot: TextureSlot): string {
+  const key = (name: TextureSlot) => {
+    const settings = material.gltf?.textures?.[name];
+    const t = settings?.transform;
+    return [settings?.texCoord ?? 0, ...(t?.offset ?? [0, 0]), ...(t?.scale ?? [1, 1]), t?.rotation ?? 0].join(",");
+  };
+  const primary = textureSlots.find(name => material[name]);
+  const match = textureSlots.find(name => material[name] && key(name) === key(slot));
+  return match === primary ? "st" : `st_${match}`;
+}
+
 /**
  * Exports a bounded, store-only ZIP32 USDZ package. The first member is the
  * USDA stage; texture dependencies are stored inside the same archive. Losses
@@ -279,8 +340,17 @@ export function exportUSDZ(scene: AuraExportScene, options: USDZExportOptions = 
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_ZIP32) fail("maxBytes must be between 1 and 2^32-1");
   validateScene(scene, options.signal);
+  const expanded = expandUSDInstances(scene, maxBytes, options.signal);
+  if (expanded !== scene) validateScene(expanded, options.signal);
+  scene = expanded;
   if (scene.uvOrigin !== undefined && scene.uvOrigin !== "top-left" && scene.uvOrigin !== "bottom-left") fail("uvOrigin must be top-left or bottom-left");
-  const warnings: Warning[] = [...(scene.sourceWarnings ?? []), ...findUnsupportedExportProperties(scene)];
+  const warnings: Warning[] = [...(scene.sourceWarnings ?? []), ...findUnsupportedExportProperties({
+    ...scene, materials: scene.materials?.map(material => {
+      if (!material.gltf) return material;
+      const { gltf, ...core } = material;
+      return Object.keys(gltf).some(key => key !== "textures") ? material : core;
+    })
+  })];
   const warn = (code: string, path: string, message: string): void => { warnings.push({ code, path, message }); };
   const nodes = scene.nodes;
   const meshes = scene.meshes ?? [];
@@ -855,21 +925,27 @@ function appendMaterials(
     if (baseTexture || mrTexture || normalTexture || aoTexture || emissiveTexture) {
       out.push('            def Shader "Primvar"', "            {", '                uniform token info:id = "UsdPrimvarReader_float2"', '                string inputs:varname = "st"', "                float2 outputs:result", "            }");
     }
-    const emitTexture = (name: string, texture: Texture | undefined, colorSpace: "sRGB" | "raw", scale: readonly number[], bias: readonly number[], outputs: readonly string[]): void => {
+    const emitTexture = (slot: TextureSlot, texture: Texture | undefined, colorSpace: "sRGB" | "raw", scale: readonly number[], bias: readonly number[], outputs: readonly string[]): void => {
       if (!texture) return;
-      out.push(`            def Shader "${name}"`, "            {", '                uniform token info:id = "UsdUVTexture"', `                asset inputs:file = @${texture.archiveName}@`, `                token inputs:sourceColorSpace = "${colorSpace}"`, `                float2 inputs:st.connect = <${prefix}/Primvar.outputs:result>`, `                float4 inputs:scale = ${floatTuple(scale, path)}`, `                float4 inputs:bias = ${floatTuple(bias, path)}`);
+      const name = slot[0]!.toUpperCase() + slot.slice(1);
+      const primvar = primvarFor(material, slot);
+      const reader = primvar === "st" ? "Primvar" : `Primvar_${slot}`;
+      if (primvar !== "st") out.push(`            def Shader "${reader}"`, "            {", '                uniform token info:id = "UsdPrimvarReader_float2"', `                string inputs:varname = "${primvar}"`, "                float2 outputs:result", "            }");
+      const sampler = material.gltf?.textures?.[slot]?.sampler;
+      const wrap = (value?: string) => value === "clamp-to-edge" ? "clamp" : value === "mirror-repeat" ? "mirror" : "repeat";
+      out.push(`            def Shader "${name}"`, "            {", '                uniform token info:id = "UsdUVTexture"', `                asset inputs:file = @${texture.archiveName}@`, `                token inputs:sourceColorSpace = "${colorSpace}"`, `                float2 inputs:st.connect = <${prefix}/${reader}.outputs:result>`, `                token inputs:wrapS = "${wrap(sampler?.addressU)}"`, `                token inputs:wrapT = "${wrap(sampler?.addressV)}"`, `                float4 inputs:scale = ${floatTuple(scale, path)}`, `                float4 inputs:bias = ${floatTuple(bias, path)}`);
       for (const output of outputs) out.push(`                ${output === "rgb" ? "float3" : "float"} outputs:${output}`);
       out.push("            }");
     };
-    emitTexture("BaseColorTexture", baseTexture, "sRGB", color, [0, 0, 0, 0], ["rgb", "a"]);
-    emitTexture("MetallicRoughnessTexture", mrTexture, "raw", [1, roughness, metallic, 1], [0, 0, 0, 0], ["g", "b"]);
+    emitTexture("baseColorTexture", baseTexture, "sRGB", color, [0, 0, 0, 0], ["rgb", "a"]);
+    emitTexture("metallicRoughnessTexture", mrTexture, "raw", [1, roughness, metallic, 1], [0, 0, 0, 0], ["g", "b"]);
     // Flipping V also reverses the derived bitangent. Flip the sampled normal's
     // Y component to keep its direction in the original tangent frame.
     const normalScale = material.normalTextureScale ?? 1;
     const normalYSign = uvOrigin === "top-left" ? -1 : 1;
-    emitTexture("NormalTexture", normalTexture, "raw", [2 * normalScale, 2 * normalScale * normalYSign, 2, 1], [-normalScale, -normalScale * normalYSign, -1, 0], ["rgb"]);
-    emitTexture("OcclusionTexture", aoTexture, "raw", [occlusion, 1, 1, 1], [1 - occlusion, 0, 0, 0], ["r"]);
-    emitTexture("EmissiveTexture", emissiveTexture, "sRGB", [...emissive, 1], [0, 0, 0, 0], ["rgb"]);
+    emitTexture("normalTexture", normalTexture, "raw", [2 * normalScale, 2 * normalScale * normalYSign, 2, 1], [-normalScale, -normalScale * normalYSign, -1, 0], ["rgb"]);
+    emitTexture("occlusionTexture", aoTexture, "raw", [occlusion, 1, 1, 1], [1 - occlusion, 0, 0, 0], ["r"]);
+    emitTexture("emissiveTexture", emissiveTexture, "sRGB", [...emissive, 1], [0, 0, 0, 0], ["rgb"]);
     out.push("        }");
   });
   out.push("    }");
@@ -1002,7 +1078,7 @@ function emitMesh(
   }
   if (primitive.targets?.length && !binding) warn("USDZ_MORPH_TARGETS_UNSUPPORTED", `${path}.targets`, "Morph targets could not be bound; the base geometry was exported.");
   for (const [name, attr] of Object.entries(attrs)) {
-    if (!["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"].includes(name) && !(binding?.skinIndex !== undefined && /^(JOINTS|WEIGHTS)_\d+$/.test(name))) {
+    if (!/^TEXCOORD_\d+$/.test(name) && !["POSITION", "NORMAL", "COLOR_0"].includes(name) && !(binding?.skinIndex !== undefined && /^(JOINTS|WEIGHTS)_\d+$/.test(name))) {
       warn("USDZ_ATTRIBUTE_UNSUPPORTED", `${path}.attributes.${name}`, `Vertex attribute ${name} was omitted.`);
     } else if (!name.startsWith("JOINTS_") && !(attr.values instanceof Float32Array) && !Array.isArray(attr.values)) {
       warn("USDZ_QUANTIZATION_EXPANDED", `${path}.attributes.${name}`, "Integer attribute was expanded to USD floating-point values.");
@@ -1011,7 +1087,9 @@ function emitMesh(
     }
   }
   const normal = attrs.NORMAL ? rows(attrs.NORMAL, 3, `${path}.attributes.NORMAL`, points.length) : undefined;
-  const uv = attrs.TEXCOORD_0 ? rows(attrs.TEXCOORD_0, 2, `${path}.attributes.TEXCOORD_0`, points.length) : undefined;
+  const boundMaterial = primitive.material === undefined ? undefined : materials[primitive.material];
+  const hasMaps = boundMaterial && textureSlots.some(slot => boundMaterial[slot]);
+  const uv = !hasMaps && attrs.TEXCOORD_0 ? rows(attrs.TEXCOORD_0, 2, `${path}.attributes.TEXCOORD_0`, points.length) : undefined;
   if (uv && scene.uvOrigin === "top-left") uv.forEach((row) => { row[1] = 1 - row[1]; });
   const colorAttr = attrs.COLOR_0;
   let colors: number[][] | undefined;
@@ -1042,7 +1120,34 @@ function emitMesh(
   }
   if (primitive.material !== undefined) {
     const material = materials[primitive.material];
-    if (!uv && (material.baseColorTexture || material.metallicRoughnessTexture || material.normalTexture || material.occlusionTexture || material.emissiveTexture)) warn("USDZ_TEXTURE_COORDINATES_MISSING", `${path}.attributes.TEXCOORD_0`, "Bound material textures have no TEXCOORD_0 coordinates.");
+    // Apply KHR_texture_transform in the source convention before flipping V.
+    // Different slots may read different UV sets even for the same image.
+    const emitted = new Set<string>();
+    for (const slot of textureSlots) {
+      if (!material[slot]) continue;
+      const settings = material.gltf?.textures?.[slot];
+      if (settings?.texCoord !== undefined && (!Number.isSafeInteger(settings.texCoord) || settings.texCoord < 0))
+        fail(`${path} invalid ${slot} coordinate set`);
+      const semantic = `TEXCOORD_${settings?.texCoord ?? 0}`;
+      const attr = attrs[semantic];
+      if (!attr) {
+        warn("USDZ_TEXTURE_COORDINATES_MISSING", `${path}.attributes.${semantic}`, `${slot} requires ${semantic} coordinates.`);
+        continue;
+      }
+      const primvar = primvarFor(material, slot);
+      if (emitted.has(primvar)) continue;
+      emitted.add(primvar);
+      const coords = rows(attr, 2, `${path}.attributes.${semantic}`, points.length);
+      const t = settings?.transform;
+      const c = Math.cos(t?.rotation ?? 0), s = Math.sin(t?.rotation ?? 0);
+      for (const row of coords) {
+        const x = row[0]! * (t?.scale[0] ?? 1), y = row[1]! * (t?.scale[1] ?? 1);
+        row[0] = c * x - s * y + (t?.offset[0] ?? 0);
+        const v = s * x + c * y + (t?.offset[1] ?? 0);
+        row[1] = scene.uvOrigin === "top-left" ? 1 - v : v;
+      }
+      out.push(`${inner}texCoord2f[] primvars:${primvar} = ${array(selected(coords), v => floatTuple(v, path))} (`, `${inner}    interpolation = "vertex"`, `${inner})`);
+    }
     out.push(`${inner}rel material:binding = </Scene/Materials/Material_${primitive.material}>`);
     if (materials[primitive.material].doubleSided) out.push(`${inner}uniform bool doubleSided = true`);
   }

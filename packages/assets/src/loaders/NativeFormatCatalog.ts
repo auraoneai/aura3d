@@ -7,7 +7,7 @@
  * Every parser here is independently authored in this package. Formats whose
  * codecs Aura3D does not ship (3DM, JPEG XL, UltraHDR, image LUTs) are listed
  * with `codec: "supplied"` and are refused with NATIVE_FORMAT_CODEC_REQUIRED
- * unless the caller provides that codec.
+ * unless the caller provides that codec or a native JXL path is available.
  */
 import type { AssetLoadRequest, AssetLoader } from "../AssetLoader.js";
 import { createDefaultFormatRegistry, createGLTFFormatAdapter, type FormatAdapter, FormatRegistry } from "../FormatRegistry.js";
@@ -20,7 +20,7 @@ import { ColladaLoader } from "./ColladaLoader.js";
 import { parse3DLCube } from "./ColorLutLoaders.js";
 import { LWOLoader } from "./LWOLoader.js";
 import { FBXLoader } from "./FBXLoader.js";
-import { parseImageFormat, type NativeImageFormat, type NativeImageOptions } from "./ImageFormatLoaders.js";
+import { canAttemptNativeJxl, parseImageFormat, type NativeImageFormat, type NativeImageOptions } from "./ImageFormatLoaders.js";
 import { AMFLoader, KMZLoader, LDrawLoader, TDSLoader, VRMLLoader } from "./LegacySceneLoaders.js";
 import { parseMaterialXDocument } from "./MaterialDocumentLoader.js";
 import { PLYLoader, STLLoader } from "./MeshFormatLoaders.js";
@@ -61,7 +61,7 @@ export const NATIVE_FORMAT_CATALOG: readonly NativeFormatCatalogEntry[] = Object
   entry({ id: "obj", name: "Wavefront OBJ", extensions: ["obj"], mediaTypes: ["model/obj"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII"], units: "unspecified (source units kept)", coordinates: "right-handed, +Y up by convention (not declared)", dependencies: "mtllib MTL files and their map_Kd/map_Ke/bump textures, resolved relative to the document", losses: "free-form curves/surfaces and unmapped MTL statements are reported, not converted" }),
   entry({ id: "lwo", name: "LightWave Object", extensions: ["lwo"], mediaTypes: ["model/vnd.lwo", "application/x-lwo"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["LWO2", "LWO3"], units: "metres", coordinates: "left-handed Y-up converted to right-handed Y-up", dependencies: "relative still images used by surface color maps", losses: "polygon faces, first UV and color maps, and basic surfaces only. Procedural nodes and animation are omitted" }),
   entry({ id: "fbx", name: "Autodesk FBX", extensions: ["fbx"], mediaTypes: ["application/octet-stream"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII and binary 7000-7999"], units: "UnitScaleFactor (centimetres default) converted to metres", coordinates: "GlobalSettings axis system converted to glTF +Y up", dependencies: "embedded or relative texture files", losses: "NURBS, constraints, cameras/lights outside the mapped subset and layered textures are diagnosed" }),
-  entry({ id: "usd", name: "USD (USDA / USDZ)", extensions: ["usd", "usda", "usdz"], mediaTypes: ["model/vnd.usda", "model/vnd.usdz+zip"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["USDA 1.0", "USDZ stored ZIP"], units: "metersPerUnit (default 0.01) converted to metres", coordinates: "upAxis Y or Z converted to glTF +Y up", dependencies: "USDZ archive members or relative asset paths", losses: "binary crate (usdc) layers, composition arcs and unsupported schemas are rejected or diagnosed" }),
+  entry({ id: "usd", name: "USD (USDA / USDC / USDZ)", extensions: ["usd", "usda", "usdc", "usdz"], mediaTypes: ["model/vnd.usda", "model/vnd.usdc", "model/vnd.usdz+zip"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["USDA 1.0", "USDC 0.4–0.15", "USDZ stored ZIP"], units: "metersPerUnit (default 0.01) converted to metres", coordinates: "upAxis Y or Z converted to glTF +Y up", dependencies: "USDZ archive members or relative asset paths", losses: "unsupported crate values, composition arcs and unsupported schemas are rejected or diagnosed" }),
   entry({ id: "collada", name: "COLLADA", extensions: ["dae"], mediaTypes: ["model/vnd.collada+xml"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.4.1", "1.5.0"], units: "<unit meter> converted to metres", coordinates: "<up_axis> X/Y/Z converted to glTF +Y up", dependencies: "image library URIs relative to the document", losses: "physics, kinematics, effects outside common profile are diagnosed" }),
   entry({ id: "model3mf", name: "3D Manufacturing Format", extensions: ["3mf"], mediaTypes: ["model/3mf"], kind: "mesh", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.0 core (ZIP)"], units: "unit attribute (millimetre default) converted to metres", coordinates: "right-handed +Z up converted to glTF +Y up", dependencies: "package parts only; no external references", losses: "beam lattices, slices and production extensions are diagnosed" }),
   entry({ id: "rhino", name: "Rhino 3DM", extensions: ["3dm"], mediaTypes: ["model/vnd.3dm"], kind: "scene", assetType: "model", codec: "supplied", rootModel: true, versions: ["archive version detected; decoding by supplied codec"], units: "model unit system converted to metres", coordinates: "+Z up converted to glTF +Y up", dependencies: "none (embedded)", losses: "Aura3D ships no 3DM decoder; without RhinoDecoder admission fails with NATIVE_FORMAT_CODEC_REQUIRED" }),
@@ -89,8 +89,8 @@ export const NATIVE_FORMAT_CATALOG: readonly NativeFormatCatalogEntry[] = Object
   entry({ id: "ktx1", name: "Khronos KTX 1", extensions: ["ktx"], mediaTypes: ["image/ktx"], kind: "texture", assetType: "texture", codec: "built-in", rootModel: false, versions: ["KTX 11"], units: "pixels", coordinates: "KTXorientation reported", dependencies: "none", losses: "compressed payloads need declared GPU support" }),
   entry({ id: "tga", name: "Truevision TGA", extensions: ["tga"], mediaTypes: ["image/x-tga"], kind: "texture", assetType: "texture", codec: "built-in", rootModel: false, versions: ["2.0 types 1-3, 9-11"], units: "pixels", coordinates: "origin bit applied", dependencies: "none", losses: "extension area metadata ignored" }),
   entry({ id: "tiff", name: "TIFF", extensions: ["tif", "tiff"], mediaTypes: ["image/tiff"], kind: "texture", assetType: "texture", codec: "built-in", rootModel: false, versions: ["6.0 baseline; none, PackBits, LZW, Deflate"], units: "pixels", coordinates: "Orientation tag applied", dependencies: "none", losses: "only the first page is decoded" }),
-  entry({ id: "jxl", name: "JPEG XL", extensions: ["jxl"], mediaTypes: ["image/jxl"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["signature checked; decode by supplied codec"], units: "pixels", coordinates: "top-left origin", dependencies: "none", losses: "Aura3D ships no JPEG XL decoder; refused with NATIVE_FORMAT_CODEC_REQUIRED without codecs.jxl" }),
-  entry({ id: "ultrahdr", name: "UltraHDR JPEG", extensions: ["uhdr"], mediaTypes: ["image/jpeg"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["JPEG envelope checked; gain-map decode by supplied codec"], units: "scene-linear after gain map", coordinates: "top-left origin", dependencies: "none", losses: "Aura3D ships no gain-map decoder; refused with NATIVE_FORMAT_CODEC_REQUIRED without codecs.ultrahdr" }),
+  entry({ id: "jxl", name: "JPEG XL", extensions: ["jxl"], mediaTypes: ["image/jxl"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["native float16 readback or supplied codec"], units: "pixels", coordinates: "top-left origin", dependencies: "none", losses: "Native HDR requires measured linear headroom; supply codecs.jxl for unsupported browsers or SDR" }),
+  entry({ id: "ultrahdr", name: "UltraHDR JPEG", extensions: ["uhdr"], mediaTypes: ["image/jpeg"], kind: "texture", assetType: "texture", codec: "supplied", rootModel: false, versions: ["Supplied JPEG planes with XMP or ISO 21496-1 SDR-base gain maps"], units: "scene-linear after gain map", coordinates: "top-left origin", dependencies: "none", losses: "Requires a supplied JPEG decoder; refused with NATIVE_FORMAT_CODEC_REQUIRED without codecs.ultrahdr" }),
   entry({ id: "3dl", name: "3DL colour LUT", extensions: ["3dl"], mediaTypes: ["text/plain"], kind: "color-lut", assetType: "lut", codec: "built-in", rootModel: false, versions: ["Autodesk/Lustre lattice, optional Mesh header"], units: "integer output range (outputMax or Mesh depth)", coordinates: "blue-fastest by default", dependencies: "none", losses: "non-cubic lattices are rejected" }),
   entry({ id: "materialx", name: "MaterialX", extensions: ["mtlx"], mediaTypes: ["application/mtlx+xml"], kind: "material", assetType: "material", codec: "built-in", rootModel: false, versions: ["1.38", "1.39"], units: "unitless", coordinates: "texture coordinates per node", dependencies: "xi:include documents and image files", losses: "unsupported nodes and shading models produce explicit diagnostics" })
 ]);
@@ -172,6 +172,9 @@ export interface NativeFormatCodecs {
 }
 
 export interface NativeFormatAdmissionOptions {
+  /** Display-white to SDR-white ratio for separate UltraHDR planes. */
+  readonly displayHeadroom?: number;
+  readonly jxlMinimumPeak?: number;
   readonly limits?: Partial<NativeFormatLimits>;
   readonly codecs?: NativeFormatCodecs;
   readonly signal?: AbortSignal;
@@ -187,7 +190,7 @@ function resolveLimits(overrides: Partial<NativeFormatLimits> = {}): NativeForma
 
 function hasCodec(id: string, codecs: NativeFormatCodecs | undefined): boolean {
   if (id === "rhino") return typeof codecs?.rhino?.decode === "function";
-  if (id === "jxl") return typeof codecs?.jxl === "function";
+  if (id === "jxl") return typeof codecs?.jxl === "function" || canAttemptNativeJxl();
   if (id === "ultrahdr") return typeof codecs?.ultrahdr === "function";
   return true;
 }
@@ -375,6 +378,7 @@ async function admitBytes(value: NativeFormatCatalogEntry, bytes: Uint8Array, li
     case "dds": case "pvr": case "ktx1": case "tga": case "tiff": case "jxl": case "ultrahdr": {
       const image = await parseImageFormat(bytes, value.id as NativeImageFormat, {
         maxFileBytes: limits.maxFileBytes, maxPixels: limits.maxPixels, maxDecodedBytes: limits.maxDecodedBytes, signal,
+        displayHeadroom: options.displayHeadroom, jxlMinimumPeak: options.jxlMinimumPeak,
         codecs: { ...(options.codecs?.jxl ? { jxl: options.codecs.jxl } : {}), ...(options.codecs?.ultrahdr ? { ultrahdr: options.codecs.ultrahdr } : {}) }
       });
       return { summary: { width: image.width, height: image.height, levels: image.levels.length }, dependencies: [], warnings: [...image.diagnostics] };

@@ -135,7 +135,10 @@ describe("aura3d migrate three", () => {
     TexturePass: { source: `new TexturePass(overlay, 0.5)`, expectContains: ["a3d: TexturePass → effects.shaderPass", "textures: { u_map: texture }"], mapping: "approximate" },
     SavePass: { source: `new SavePass()`, expectContains: ["a3d: SavePass → effects.shaderPass", "saveAs"], mapping: "approximate" },
     CopyPass: { source: `new CopyPass()`, expectContains: ["a3d: CopyPass → effects.shaderPass", "drop the pass"], mapping: "approximate" },
-    FontLoader: { source: `const loader = new FontLoader();`, expectContains: ["a3d: FontLoader → parseTypeface", "createAuraTextGeometry", `from "@aura3d/engine/geometry-tools"`], mapping: "approximate" },
+    FontLoader: { source: `const loader = new FontLoader();`, expectContains: ["a3d: FontLoader → TypefaceLoader", "createAuraTextGeometry", `from "@aura3d/engine/geometry-tools"`], mapping: "approximate" },
+    "FontLoader.load": { source: `const loader = new FontLoader();\nloader.load("font.json", done);`, expectContains: ["loadTypeface(url", ".then(onLoad, onError)"], mapping: "approximate" },
+    "FontLoader.loadAsync": { source: `const loader = new FontLoader();\nawait loader.loadAsync("font.json");`, expectContains: ["await loadTypeface(url"], mapping: "approximate" },
+    "FontLoader.parse": { source: `const loader = new FontLoader();\nloader.parse(json);`, expectContains: ["a3d: FontLoader.parse → parseTypeface"], mapping: "approximate" },
 
     // ── AD-04 formats `aura3d assets convert` imports: convert, then model() ──
     FBXLoader: { source: `new THREE.FBXLoader()`, expectContains: ["a3d: FBXLoader → model", "aura3d assets convert walk.fbx --out walk.glb"], mapping: "approximate" },

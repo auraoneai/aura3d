@@ -91,10 +91,10 @@ describe("R-23 spec validation", () => {
     expect(() => defineAuraCustomGeometry({ ...base, attributes })).toThrow(/unsupported.*divisor/i);
   });
 
-  it("caps the attribute count at the location pool size", () => {
+  it("defers the attribute limit to pipeline binding", () => {
     expect(MAX_CUSTOM_VERTEX_ATTRIBUTES).toBe(CUSTOM_ATTRIBUTE_LOCATION_POOL.length);
     const many = Object.fromEntries(Array.from({ length: MAX_CUSTOM_VERTEX_ATTRIBUTES + 1 }, (_, i) => [`attr${i}`, { itemSize: 1 as const, data: new Float32Array(4) }]));
-    expect(() => defineAuraCustomGeometry({ ...base, attributes: many })).toThrowError(/at most 11/);
+    expect(() => defineAuraCustomGeometry({ ...base, attributes: many })).not.toThrow();
     const ok = Object.fromEntries(Array.from({ length: MAX_CUSTOM_VERTEX_ATTRIBUTES }, (_, i) => [`attr${i}`, { itemSize: 1 as const, data: new Float32Array(4) }]));
     expect(() => defineAuraCustomGeometry({ ...base, attributes: ok })).not.toThrow();
   });

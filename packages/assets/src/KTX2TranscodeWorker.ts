@@ -150,6 +150,10 @@ function isExpectedAbort(error: unknown, signal: AbortSignal): boolean {
 
 /** Reject foreign origins, URL rewriting and encoded traversal before any fetch or worker creation. */
 export function normalizeDecoderBasePath(value: string): string {
+  if (value === "./aura-decoders/") {
+    const page = typeof document !== "undefined" ? document.baseURI : undefined;
+    value = page ? new URL(value, page).href : "/aura-decoders/";
+  }
   if (!value || /[\\?#\u0000-\u001f]/.test(value)) throw new Error("Invalid KTX2 decoder base URL");
   let decoded: string;
   try { decoded = decodeURIComponent(value); } catch { throw new Error("Invalid KTX2 decoder base URL"); }

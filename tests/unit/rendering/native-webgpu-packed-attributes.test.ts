@@ -311,7 +311,7 @@ describe("native WebGPU packed vertex conversion", () => {
     } finally { await f.close(); }
   });
 
-  it("rejects borrowed index shadows and unsupported instance divisors before drawing", async () => {
+  it("rejects borrowed index shadows and insufficient divisor records before drawing", async () => {
     const f = await fixture();
     try {
       const vertex = f.device.createBuffer("vertex", 9, Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9));
@@ -327,8 +327,35 @@ describe("native WebGPU packed vertex conversion", () => {
         { semantic: "weights", type: "int16", components: 3, offset: 0, bufferSlot: 1 }], undefined,
       [{ slot: 1, stride: 6, stepMode: "instance", divisor: 2 }]);
       expectErrorCode(() => f.device.drawChecked({ ...base, indexBuffer: undefined, indexCount: undefined,
-        vertexBuffers: [vertex, instance], vertexFormat: invalid, instanceCount: 2 }), "WEBGPU_VERTEX_DIVISOR_UNSUPPORTED");
+        vertexBuffers: [vertex, instance], vertexFormat: invalid, instanceCount: 5 }), "WEBGPU_VERTEX_BUFFER_TOO_SMALL");
       expect(f.draws).toHaveLength(0);
+    } finally { await f.close(); }
+  });
+
+  it.each([1, 2])("binds shared tint and scale at divisor %i and patches only changed records", async (divisor) => {
+    const f = await fixture();
+    try {
+      const vertex = f.device.createBuffer("vertex", 36, new Float32Array(9));
+      const source = f.device.createBuffer("vertex", 32, Float32Array.of(1, 0, 0, 2, 0, 1, 0, 4));
+      const format = new VertexFormat([
+        { semantic: "position", components: 3, offset: 0 },
+        { semantic: "custom:tint", shaderLocation: 3, components: 3, offset: 0, bufferSlot: 1 },
+        { semantic: "custom:scale", shaderLocation: 5, components: 1, offset: 12, bufferSlot: 1 }
+      ], 12, [{ slot: 1, stride: 16, stepMode: "instance", divisor }]);
+      const draw: DrawCommand = { topology: "triangles", vertexBuffer: vertex, vertexBuffers: [vertex, source],
+        vertexFormat: format, vertexCount: 3, instanceCount: 2 * divisor, renderState: state,
+        shader: shader(f.device, "@location(0) p: vec3f, @location(3) tint: vec3f, @location(5) scale: f32") };
+      f.device.drawChecked(draw);
+      const original = f.draws.at(-1)!;
+      f.device.updateBuffer(source, 16, Float32Array.of(0, 0, 1));
+      f.device.drawChecked(draw);
+      const updated = f.draws.at(-1)!;
+      expect(updated.streams.get(1)!.handle).toBe(original.streams.get(1)!.handle);
+      for (let i = 0; i < 2 * divisor; ++i) {
+        expectValues(inputAt(original, 3, 0, i), i < divisor ? [1, 0, 0] : [0, 1, 0]);
+        expectValues(inputAt(updated, 3, 0, i), i < divisor ? [1, 0, 0] : [0, 0, 1]);
+        expectValues(inputAt(updated, 5, 0, i), [i < divisor ? 2 : 4]);
+      }
     } finally { await f.close(); }
   });
 

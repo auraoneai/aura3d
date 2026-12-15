@@ -3,6 +3,7 @@ import { type PrimitiveTopology, type RenderBuffer, type RenderDevice } from "./
 import { VertexBuffer } from "./VertexBuffer";
 import { VertexFormat, type VertexAttributeSemantic } from "./VertexFormat";
 import { GeometryAttribute, geometryAttributeSemantic, validateAttributeShape, type GeometryAttributeSource } from "./geometry/GeometryAttribute";
+import { readObjectLoaderGeometry, writeObjectLoaderGeometry, type ObjectLoaderGeometryJSON } from "./geometry/ObjectLoaderGeometry";
 import * as ops from "./geometry/GeometryOps";
 import type { BoundingSphere3, GeometryInternals, GeometryJSON } from "./geometry/GeometryOps";
 
@@ -212,7 +213,45 @@ function disposeUnownedGeometryBuffer(buffer: GeometryBuffer): void {
  * ```
  */
 export class Geometry {
-  public bounds: Bounds3;
+  private cachedBounds!: Bounds3;
+  private boundsBuffer?: VertexBuffer;
+  private boundsRevision = -1;
+  private boundsChannels?: readonly GeometryMorphTarget["positions"][];
+  private boundsDeltas?: readonly GeometryMorphTarget["positions"][];
+
+  private morphEnvelopeChanged(): boolean {
+    if (this.morphTargets?.length !== this.boundsChannels?.length) return true;
+    // Packed deltas can be edited directly without going through a VertexBuffer revision.
+    for (let i = 0; i < (this.morphTargets?.length ?? 0); i++) {
+      const channel = this.morphTargets![i]!.positions;
+      if (channel !== this.boundsChannels![i]) return true;
+      const snapshot = this.boundsDeltas?.[i];
+      if (!snapshot) continue;
+      if (channel.length !== snapshot.length) return true;
+      for (let j = 0; j < channel.length; j++) if (channel[j] !== snapshot[j]) return true;
+    }
+    return false;
+  }
+
+  /** Cached local envelope. Position streams can be shared and edited through other geometries. */
+  get bounds(): Bounds3 {
+    if (this.primaryVertexBuffer && this.primaryVertexBuffer.format.hasAttribute("position")) {
+      const buffer = this.getAttributeBuffer("position");
+      if (buffer.ownership !== "borrowed" && (buffer !== this.boundsBuffer || buffer.revision !== this.boundsRevision
+        || this.morphEnvelopeChanged())) {
+        return this.refreshBounds();
+      }
+    }
+    return this.cachedBounds;
+  }
+
+  set bounds(value: Bounds3) {
+    this.cachedBounds = value;
+    this.boundsBuffer = this.primaryVertexBuffer?.format.hasAttribute("position") ? this.getAttributeBuffer("position") : undefined;
+    this.boundsRevision = this.boundsBuffer?.revision ?? -1;
+    this.boundsChannels = this.morphTargets?.map((target) => target.positions);
+    this.boundsDeltas = undefined;
+  }
   private primaryVertexBuffer: VertexBuffer | null;
   private currentIndexBuffer: IndexBuffer | null;
   private extraVertexBuffers: readonly VertexBuffer[];
@@ -307,6 +346,10 @@ export class Geometry {
     if (buffer) IndexBuffer.prototype.assertReadable.call(buffer);
     if (buffer) retainGeometryBuffer(buffer);
     this.currentIndexBuffer = buffer;
+    if (previous?.count !== buffer?.count) {
+      this.groups = undefined;
+      if (this.drawRange) ops.setGeometryDrawRange(this, this.drawRange.start, this.drawRange.count);
+    }
     if (previous) releaseGeometryBuffer(previous, false);
   }
 
@@ -440,7 +483,8 @@ export class Geometry {
     const vertexCount = this.screenSpaceLineCount !== undefined ? this.screenSpaceLineCount * 4
       : this.lineVertexCount ?? this.vertexBuffer.vertexCount;
     this.bounds = computePositionBounds(this.getAttributeBuffer("position"), vertexCount, this.morphTargets);
-    return this.bounds;
+    this.boundsDeltas = this.boundsChannels?.map((channel) => channel.slice());
+    return this.cachedBounds;
   }
 
   // ── Named attributes, index, groups, bounds and transforms ─────────────
@@ -922,6 +966,16 @@ export class Geometry {
   toJSON(): GeometryJSON {
     this.assertAlive();
     return ops.geometryToJSON(this);
+  }
+
+  /** Export the standalone BufferGeometry subset of ObjectLoader JSON with relative morph targets. */
+  toObjectLoaderJSON(): ObjectLoaderGeometryJSON {
+    return writeObjectLoaderGeometry(this);
+  }
+
+  /** Import versioned BufferGeometry JSON, converting absolute morph channels to local deltas. */
+  static fromObjectLoaderJSON(value: unknown): Geometry {
+    return Geometry.fromJSON(readObjectLoaderGeometry(value));
   }
 
   /**
@@ -1660,6 +1714,9 @@ export class Geometry {
       if (this.currentIndexBuffer) this.pendingOwnedDisposals.add(this.currentIndexBuffer);
       // Only failed releases need to keep their buffers reachable for retry.
       this.primaryVertexBuffer = null;
+      this.boundsBuffer = undefined;
+      this.boundsChannels = undefined;
+      this.boundsDeltas = undefined;
       this.currentIndexBuffer = null;
       this.extraVertexBuffers = [];
     }

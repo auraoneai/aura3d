@@ -71,6 +71,7 @@ export type { AuraCustomGeometrySpec, AuraCustomVertexAttributeSpec } from "../a
 export { computeAuraMikkTSpaceTangents } from "../agent-api/geometry/MikkTSpaceTangents.js";
 export type { AuraMikkTSpaceModule, AuraMikkTSpaceOptions, AuraMikkTSpaceResult } from "../agent-api/geometry/MikkTSpaceTangents.js";
 // three.js r187 parity: FontLoader, Font.generateShapes and TextGeometry for typeface.json fonts.
+export { TypefaceLoader, loadTypeface } from "../agent-api/geometry/TypefaceLoader.js";
 export { createAuraTextGeometry, parseTypeface } from "../agent-api/geometry/TypefaceText.js";
 export { parseTTF, type AuraTTFOptions } from "../agent-api/geometry/TrueType.js";
 export type { AuraTextGeometryOptions, AuraTextGeometryResult, AuraTextLayoutOptions, AuraTextShape, AuraTypeface, AuraTypefaceData } from "../agent-api/geometry/TypefaceText.js";
@@ -85,3 +86,5 @@ export type { AuraCurveFlow, AuraCurveFlowInstance, AuraCurveFlowOptions } from 
 export { createAuraCurveModifierGPU } from "../agent-api/geometry/CurveModifierGPU.js";
 export type { AuraCurveInstance, AuraCurveModifierGPU, AuraCurveModifierGPUOptions } from "../agent-api/geometry/CurveModifierGPU.js";
 export type { AuraCurvePass } from "../agent-api/geometry/CurveModifierShaders.js";
+export { debugUVLayout } from "../agent-api/geometry/DebugUVLayout.js";
+export { TileCreasedNormalsPlugin, type TileCreasedNormalsOptions } from "../agent-api/geometry/TileCreasedNormals.js";

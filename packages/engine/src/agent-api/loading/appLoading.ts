@@ -109,7 +109,7 @@ export interface AuraAppLoading {
   /** Replace the URL modifier for loads that start from now on; `undefined` removes it. */
   setUrlModifier(modifier: ((url: string) => string) | undefined): void;
   /**
-   * Count a load the app started itself (a `texture.load`, an audio file, a `fetch`) in the same totals and events.
+   * Count an existing promise, such as a standalone fetch. App-owned textures and models are already tracked.
    * Returns the promise it was given.
    */
   track<T>(url: string, work: Promise<T>): Promise<T>;
@@ -222,15 +222,15 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
   };
 
   function requestDefaults(): AssetRequestOptions {
-      // `anonymous` keeps the browser default (credentials only to the page's own origin), so it sets no credentials mode.
-      const credentials = options.credentials ?? (options.crossOrigin === "use-credentials" ? "include" : undefined);
-      return {
-        ...(allowedOrigins ? { allowedOrigins: [...allowedOrigins] } : {}),
-        ...(options.sourceOrigin ? { sourceOrigin: options.sourceOrigin } : {}),
-        ...(headers ? { headers: { ...headers } } : {}),
-        ...(credentials ? { credentials } : {}),
-        ...(options.crossOrigin ? { mode: "cors" as const } : {})
-      };
+    // `anonymous` keeps the browser default (credentials only to the page's own origin), so it sets no credentials mode.
+    const credentials = options.credentials ?? (options.crossOrigin === "use-credentials" ? "include" : undefined);
+    return {
+      ...(allowedOrigins ? { allowedOrigins: [...allowedOrigins] } : {}),
+      ...(options.sourceOrigin ? { sourceOrigin: options.sourceOrigin } : {}),
+      ...(headers ? { headers: { ...headers } } : {}),
+      ...(credentials ? { credentials } : {}),
+      ...(options.crossOrigin ? { mode: "cors" as const } : {})
+    };
   }
 
   const api: AuraAppLoading = {
@@ -276,7 +276,7 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
     },
     track(url, work) {
       const token = begin(url);
-      work.then(() => token.done(), (error: unknown) => token.fail(error));
+      work.then(() => token.done(), (error: unknown) => token.fail(error, closed?.aborted || (error instanceof Error && error.name === "AbortError")));
       return work;
     }
   };

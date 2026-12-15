@@ -86,7 +86,6 @@ class AssetScope {
   nextId = 1;
   nextKey = 1;
   nextLoaderId = 1;
-
 }
 const scopes = new WeakMap<AssetCache, AssetScope>();
 
@@ -159,6 +158,7 @@ export class AssetManager {
       ...requestOptions,
       baseUrl: this.baseUrl,
       signal: options.signal,
+      bypassCache: options.bypassCache,
       dependencyChain: options.dependencyChain,
       dependencyKeys: options.dependencyKeys,
       manager: this
@@ -268,7 +268,7 @@ export class AssetManager {
         this.cache.setInFlight(key, promise, { cacheResolved: false });
         promise.then((handle) => {
           createdFlight.settled = true;
-          const admitted = this.cache.getInFlight(key) === promise;
+          const admitted = this.cache.has(key) && this.cache.getInFlight(key) === promise;
           this.cache.deleteInFlight(key, promise);
           if (this.scope.flights.get(key) === createdFlight) {
             this.scope.flights.delete(key);
@@ -309,6 +309,7 @@ export class AssetManager {
         // base again; retain that base only for data/blob document fallbacks.
         baseUrl: /^(?:data|blob):/i.test(request.url) ? parent.baseUrl : "",
         signal: request.signal,
+        bypassCache: parent.bypassCache,
         dependencyChain: parent.dependencyChain,
         dependencyKeys: parent.dependencyKeys,
         manager: this,

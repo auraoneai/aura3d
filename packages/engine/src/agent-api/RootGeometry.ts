@@ -283,6 +283,7 @@ const RESERVED_CUSTOM_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   "joints", "weights", "joints1", "weights1", "lineStart", "lineEnd", "lineCorner", "lineDistance", "index",
   "instanceMatrix", "instanceColor"
 ]);
+/** @deprecated Legacy location preference count. Device limits apply at bind time. */
 export const MAX_CUSTOM_VERTEX_ATTRIBUTES = 11;
 
 export function assertCustomAttributeName(name: string): void {
@@ -300,9 +301,6 @@ export function normalizeCustomVertexAttributes(
 ): readonly NormalizedCustomVertexAttribute[] {
   if (attributes === undefined) return [];
   const names = Object.keys(attributes).sort();
-  if (names.length > MAX_CUSTOM_VERTEX_ATTRIBUTES) {
-    throw geometryOperationError("AURA_GEOMETRY_INVALID", "attributes", `Aura3D geometry supports at most ${MAX_CUSTOM_VERTEX_ATTRIBUTES} custom vertex attributes, got ${names.length}.`);
-  }
   return names.map((name) => {
     assertCustomAttributeName(name);
     const entry = attributes[name]!;

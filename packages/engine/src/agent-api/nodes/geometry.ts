@@ -11,6 +11,7 @@ import {
   rotateAuraGeometry,
   scaleAuraGeometry,
   setAuraGeometryDrawRange,
+  setAuraGeometryIndex,
   translateAuraGeometry
 } from "../geometry/GeometrySpecOps.js";
 import type { AuraGroupNode, AuraPrimitiveOptions } from "./types.js";
@@ -292,6 +293,8 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    */
   fromPoints: (points: readonly (readonly number[])[], options: { readonly topology?: "points" | "lines" | "triangles" } = {}): AuraCustomGeometrySpec =>
     auraGeometryFromPoints(points, options),
+  /** Replace the index list or pass null for sequential vertices. Resizing clears groups and clamps the draw range. */
+  setIndex: setAuraGeometryIndex,
   /**
    * Append a material group: `count` indices (or vertices, when non-indexed) starting at `start`, drawn with
    * material slot `materialIndex`. Use the groups with `geometry.multiMaterial`.

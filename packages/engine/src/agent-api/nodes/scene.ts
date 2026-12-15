@@ -15,6 +15,7 @@ import { timeline } from "./timeline.js";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+import { loadObjectDocument } from "@aura3d/assets/browser";
 import { validateClippingGroup } from "@aura3d/rendering";
 import { AuraClipGroup, type AuraClipGroupSnapshot, type AuraClipScope } from "./clipping.js";
 import { assertAuraColorOption } from "../color.js";
@@ -350,3 +351,6 @@ export function scene(init?: AuraSceneInit): AuraSceneBuilder {
   if (init.clipping !== undefined) builder.clipping(init.clipping);
   return builder;
 }
+
+/** Load an Object JSON document into a renderer-ready scene and owned resource libraries. */
+scene.load = loadObjectDocument;

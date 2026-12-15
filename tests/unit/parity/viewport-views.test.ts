@@ -1190,6 +1190,31 @@ describe("Renderer native drawing-path integration", () => {
     renderer.dispose();
   });
 
+  it.each(["meshlet", "visibility"] as const)("retains %s for full views and leased HDR targets, rejecting partial clears", async mode => {
+    const renderer = await Renderer.create({ backend: "mock", width: 80, height: 40, drawingPath: { mode, allowFallback: false } });
+    const device = renderer.device as MockRenderDevice;
+    const fake = makeNative();
+    const attachment = attachNative(device, fake);
+    const source = { renderItems: [triangle()], cameraPolicy: "identity" as const };
+    try {
+      expect(renderer.render({ source, viewport: rect(0, 0, 80, 40) }).drawingPath).toMatchObject({ requested: mode, active: mode });
+      expect(() => renderer.render({ source, scissor: rect(0, 0, 40, 40) })).toThrow(/viewport or scissor/);
+      const target = device.createRenderTarget({ width: 17, height: 11, depth: "texture", format: "rgba16f" });
+      const submit = vi.fn();
+      Object.assign(device, { getNativeDeferredSurface: (current: RenderTarget) => {
+        expect(current).toBe(target);
+        return { generation: 1, width: 17, height: 11, sampleCount: 1, colorFormat: "rgba16float", colorView: {},
+          depthFormat: "depth24plus-stencil8", depthAttachmentView: {}, depthSampleView: {},
+          loadOp: "load", depthClearValue: 1, stencilClearValue: 0, submit };
+      } });
+      expect(renderer.render({ source, target }).drawingPath).toMatchObject({ requested: mode, active: mode, triangles: 1 });
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(fake.submissions).toHaveLength(1);
+      expect(attachment.written).toEqual([null]);
+      expect(fake.passes.at(-2)!.depthStencilAttachment).toMatchObject({ depthLoadOp: "clear", stencilLoadOp: "clear" });
+    } finally { renderer.dispose(); }
+  });
+
   it("keeps explicit offscreen color and depth together in the forward path", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 80, height: 40, drawingPath: { mode: "deferred", allowFallback: true } });
     const device = renderer.device as MockRenderDevice;

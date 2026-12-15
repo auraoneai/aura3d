@@ -8,6 +8,12 @@ import { workerUrlWithAssets, type AuraWorkerAssetUrls } from "@aura3d/core";
  */
 function decoderAssetsForDeployment(basePath: string, workerUrl: URL): Pick<AuraWorkerAssetUrls,
   "basisScript" | "basisModule" | "basisWasm" | "basisWorker" | "dracoModule" | "dracoWasm" | "meshoptModule"> {
+  if (basePath === "./aura-decoders/") {
+    const page = typeof document === "undefined" ? workerUrl.origin + "/" : document.baseURI;
+    const root = new URL(basePath, page);
+    if (root.origin !== workerUrl.origin) throw new Error("Decoder deployment base must be same-origin");
+    basePath = root.pathname;
+  }
   if (!basePath.startsWith("/") || basePath.startsWith("//") || /[\\?#\u0000-\u001f\u007f]/.test(basePath)) {
     throw new Error("Decoder deployment base must be an absolute same-origin path without a query or fragment");
   }
@@ -24,15 +30,17 @@ function decoderAssetsForDeployment(basePath: string, workerUrl: URL): Pick<Aura
   });
   const directory = `/${segments.join("/")}${segments.length ? "/" : ""}`;
   const origin = `${workerUrl.origin}/`;
-  const url = (relative: string): string => new URL(`${directory}${relative}`, origin).href;
+  const json = (import.meta as ImportMeta & { env?: { AURA3D_DECODER_MANIFEST?: string } }).env?.AURA3D_DECODER_MANIFEST;
+  const files = json ? (JSON.parse(json) as { files: Record<string, string> }).files : {};
+  const url = (key: string, relative: string): string => new URL(`${directory}${files[key] ?? relative}`, origin).href;
   return {
-    basisScript: url("basis/basis_transcoder.js"),
-    basisModule: url("basis/basis_transcoder.mjs"),
-    basisWasm: url("basis/basis_transcoder.wasm"),
-    basisWorker: url("basis/ktx2.worker.js"),
-    dracoModule: url("draco/draco_decoder.mjs"),
-    dracoWasm: url("draco/draco_decoder.wasm"),
-    meshoptModule: url("meshopt/meshopt_decoder.mjs")
+    basisScript: url("basisScript", "basis/basis_transcoder.js"),
+    basisModule: url("basisModule", "basis/basis_transcoder.mjs"),
+    basisWasm: url("basisWasm", "basis/basis_transcoder.wasm"),
+    basisWorker: url("basisWorker", "basis/ktx2.worker.js"),
+    dracoModule: url("dracoModule", "draco/draco_decoder.mjs"),
+    dracoWasm: url("dracoWasm", "draco/draco_decoder.wasm"),
+    meshoptModule: url("meshoptModule", "meshopt/meshopt_decoder.mjs")
   };
 }
 

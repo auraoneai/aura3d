@@ -28,7 +28,7 @@ interface Element {
   text: string;
 }
 interface Source { values: string[]; offset: number; stride: number; count: number }
-interface Material { name?: string; pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; roughnessFactor: number; baseColorTexture?: { index: number } }; alphaMode?: string }
+interface Material { name?: string; pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; roughnessFactor: number; baseColorTexture?: { index: number; texCoord?: number } }; alphaMode?: string }
 interface NodeOut { name?: string; children?: number[]; mesh?: number; matrix?: number[]; skin?: number; translation?: number[]; rotation?: number[]; scale?: number[] }
 interface PrimitiveOut { attributes: Record<string, number>; material?: number; mode?: number }
 interface SkinData { id: string; joints: string[]; inverseBind: number[]; influences: Array<{ joints: number[]; weights: number[] }> }
@@ -40,9 +40,31 @@ const MAX_SCALARS = 4_000_000;
 const MAX_OUTPUT_NODES = 100_000;
 const MAX_ELEMENTS = 500_000;
 const MAX_DEPTH = 128;
+// The native glTF path indexes UV streams by set and fills gaps in that array.
+const MAX_UV_SETS = 8;
+
+function commonOpacity(shader: Element, diffuseTexture: Element | undefined, diagnostics: Set<string>): number {
+  const transparent = child(shader, "transparent");
+  const transparency = child(shader, "transparency");
+  const scalar = child(transparency, "float");
+  const scale = scalar ? finite(scalar.text, "transparency") : 1;
+  const mode = transparent?.attributes.opaque ?? "A_ONE";
+  const texture = child(transparent, "texture");
+  const color = child(transparent, "color");
+  if ((transparency && !scalar) || (transparent && !texture && !color) ||
+      (texture && (mode !== "A_ONE" || !diffuseTexture || texture.attributes.texture !== diffuseTexture.attributes.texture ||
+        texture.attributes.texcoord !== diffuseTexture.attributes.texcoord))) {
+    diagnostics.add("unsupported-material-transparency-model");
+  }
+  const rgba = color ? floatList(color.text, "transparent color") : [1, 1, 1, 1];
+  if (rgba.length !== 4 || rgba.some((v) => v < 0 || v > 1)) throw new Error("COLLADA transparent color requires four values in [0, 1]");
+  if (!["A_ONE", "A_ZERO", "RGB_ONE", "RGB_ZERO"].includes(mode)) throw new Error("COLLADA invalid opaque mode");
+  const channel = mode.startsWith("RGB") ? 0.2126 * rgba[0]! + 0.7152 * rgba[1]! + 0.0722 * rgba[2]! : rgba[3]!;
+  return Math.min(1, Math.max(0, mode.endsWith("ZERO") ? 1 - channel * scale : channel * scale));
+}
 
 /** An independently authored, bounded COLLADA 1.4/1.5 conversion. Supported
- * triangles/polylist/polygons, position/normal/UV inputs, scene instances,
+ * triangles/polylist/polygons, lines/linestrips, position/normal/UV inputs, scene instances,
  * common-profile diffuse colours/textures and ordered transforms are lowered to
  * the native glTF asset path. Unsupported constructs are reported explicitly. */
 export function parseCollada(source: string, options: ColladaImportOptions = {}): ColladaImport {
@@ -94,6 +116,8 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
   const images: { uri: string }[] = [];
   const textures: { source: number }[] = [];
   const materials: Material[] = [];
+  const uvSemantics = new Map<number, string>();
+  const variants = new Map<number, Map<number, number>>();
   const materialById = new Map<string, number>();
   const imageById = new Map<string, number>();
   for (const image of descendants(child(root, "library_images"), "image")) {
@@ -117,15 +141,15 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
     const factor = color ? floatList(color.text, "diffuse color") : [1, 1, 1, 1];
     if (factor.length < 3 || factor.length > 4) throw new Error("COLLADA diffuse color requires three or four values");
     if (factor.some((component) => component < 0 || component > 1)) throw new RangeError("COLLADA diffuse color must be in the range [0, 1]");
-    const alpha = factor[3] ?? 1;
+    const texture = child(diffuse, "texture");
+    const alpha = (factor[3] ?? 1) * commonOpacity(shader, texture, diagnostics);
     const shininess = child(child(shader, "shininess"), "float");
     const exponent = shininess ? finite(shininess.text.trim(), "shininess") : 0;
     const out: Material = {
       name: material.attributes.name ?? id,
       pbrMetallicRoughness: { baseColorFactor: [factor[0]!, factor[1]!, factor[2]!, alpha], metallicFactor: 0, roughnessFactor: Math.sqrt(2 / (Math.max(0, exponent) + 2)) },
-      ...(alpha < 1 ? { alphaMode: "BLEND" } : {})
+      ...(alpha < 1 || child(child(shader, "transparent"), "texture") ? { alphaMode: "BLEND" } : {})
     };
-    const texture = child(diffuse, "texture");
     if (texture) {
       const sampler = children(profile, "newparam").find((element) => element.attributes.sid === texture.attributes.texture);
       const surfaceSid = child(child(sampler, "sampler2D"), "source")?.text.trim();
@@ -135,9 +159,8 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (imageIndex === undefined) throw new Error(`COLLADA material ${id} refers to a missing image`);
       out.pbrMetallicRoughness.baseColorTexture = { index: textures.length };
       textures.push({ source: imageIndex });
-      if (texture.attributes.texcoord && texture.attributes.texcoord !== "TEXCOORD0" && texture.attributes.texcoord !== "UVSET0") diagnostics.add("material-texcoord-binding-approximated");
+      uvSemantics.set(materials.length, texture.attributes.texcoord ?? "");
     }
-    if (child(shader, "transparent") || child(shader, "transparency")) diagnostics.add("unsupported-material-transparency-model");
     if (shader.name === "constant") diagnostics.add("constant-material-approximated");
     materialById.set(id, materials.length);
     materials.push(out);
@@ -165,7 +188,23 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (!target.startsWith("#")) { localRef(target, "material"); continue; }
       const index = materialById.get(target.slice(1));
       if (index === undefined) throw new Error(`COLLADA material binding references missing ${target}`);
-      bindings.set(symbol, index);
+      const semantic = uvSemantics.get(index);
+      if (semantic === undefined) { bindings.set(symbol, index); continue; }
+      const input = children(binding, "bind_vertex_input").find((entry) =>
+        entry.attributes.semantic === semantic && entry.attributes.input_semantic === "TEXCOORD");
+      const impliedSet = /^(?:TEXCOORD|UVSET|UV)_?(\d+)$/i.exec(semantic)?.[1];
+      const set = nonNegativeInteger(input ? input.attributes.input_set ?? "0" : impliedSet ?? "0", "UV binding");
+      if (set >= MAX_UV_SETS) throw new RangeError("COLLADA UV binding exceeds set limit");
+      // The glTF texture slot belongs to the material, but COLLADA binds it per instance.
+      const bySet = variants.get(index) ?? new Map<number, number>();
+      const existing = bySet.get(set);
+      if (existing !== undefined) { bindings.set(symbol, existing); continue; }
+      const base = materials[index]!, pbr = base.pbrMetallicRoughness;
+      const variant = bySet.size ? materials.length : index;
+      materials[variant] = { ...base, pbrMetallicRoughness: { ...pbr, baseColorTexture: { index: pbr.baseColorTexture!.index, texCoord: set } } };
+      bySet.set(set, variant);
+      variants.set(index, bySet);
+      bindings.set(symbol, variant);
     }
     const cacheKey = `${geometry.attributes.id ?? ""}|${skin?.id ?? ""}|${JSON.stringify([...bindings])}`;
     const existing = meshCache.get(cacheKey);
@@ -182,8 +221,9 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
     }
     const primitives: PrimitiveOut[] = [];
     for (const primitive of mesh.children) {
-      if (!["triangles", "polylist", "polygons"].includes(primitive.name)) {
-        if (["lines", "linestrips", "trifans", "tristrips", "spline"].includes(primitive.name)) diagnostics.add(`unsupported-geometry-${primitive.name}`);
+      const isLine = primitive.name === "lines" || primitive.name === "linestrips";
+      if (!isLine && !["triangles", "polylist", "polygons"].includes(primitive.name)) {
+        if (["trifans", "tristrips", "spline"].includes(primitive.name)) diagnostics.add(`unsupported-geometry-${primitive.name}`);
         continue;
       }
       const inputs = children(primitive, "input").map((input) => ({
@@ -201,11 +241,16 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       const position = requireSource(sources, positionUri);
       const vertexAttributes = positionInput.semantic === "VERTEX" ? vertices.get(stripHash(positionInput.source, "vertices")) : undefined;
       const normalInput = inputs.find((input) => input.semantic === "NORMAL") ?? (vertexAttributes?.get("NORMAL") ? { semantic: "NORMAL", source: vertexAttributes.get("NORMAL")!, offset: positionInput.offset, set: 0 } : undefined);
-      const uvInput = inputs.find((input) => input.semantic === "TEXCOORD" && input.set === 0) ?? (vertexAttributes?.get("TEXCOORD") ? { semantic: "TEXCOORD", source: vertexAttributes.get("TEXCOORD")!, offset: positionInput.offset, set: 0 } : undefined);
+      const uvInputs = inputs.filter((input) => input.semantic === "TEXCOORD");
+      if (vertexAttributes?.has("TEXCOORD") && !uvInputs.some((input) => input.set === 0)) {
+        uvInputs.push({ semantic: "TEXCOORD", source: vertexAttributes.get("TEXCOORD")!, offset: positionInput.offset, set: 0 });
+      }
+      if (uvInputs.some((input) => input.set >= MAX_UV_SETS)) throw new RangeError("COLLADA TEXCOORD exceeds set limit");
+      if (new Set(uvInputs.map((input) => input.set)).size !== uvInputs.length) throw new Error("COLLADA duplicate TEXCOORD set");
+      const channels = uvInputs.map((input) => ({ input, source: requireSource(sources, input.source), values: [] as number[] }));
       const normal = normalInput ? requireSource(sources, normalInput.source) : undefined;
-      const uv = uvInput ? requireSource(sources, uvInput.source) : undefined;
       if ([...(vertexAttributes?.keys() ?? [])].some((semantic) => !["POSITION", "NORMAL", "TEXCOORD"].includes(semantic))) diagnostics.add("unsupported-geometry-attribute");
-      if (inputs.some((input) => !["VERTEX", "POSITION", "NORMAL", "TEXCOORD"].includes(input.semantic) || (input.semantic === "TEXCOORD" && input.set > 0))) diagnostics.add("unsupported-geometry-attribute");
+      if (inputs.some((input) => !["VERTEX", "POSITION", "NORMAL", "TEXCOORD"].includes(input.semantic))) diagnostics.add("unsupported-geometry-attribute");
       const cornerArrays = children(primitive, "p").map((p) => integerList(p.text, "primitive indices"));
       const corners: number[][] = [];
       for (const array of cornerArrays) {
@@ -214,7 +259,10 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
         for (let i = 0; i < array.length; i += stride) corners.push(array.slice(i, i + stride));
       }
       const groups: number[] = [];
-      if (primitive.name === "triangles") {
+      if (primitive.name === "lines") {
+        if (cornerArrays.some((array) => array.length % (2 * stride))) throw new Error("COLLADA lines require pairs of vertices");
+        for (let i = 0; i < corners.length; i += 2) groups.push(2);
+      } else if (primitive.name === "triangles") {
         if (corners.length % 3) throw new Error("COLLADA triangles index count is not divisible by three");
         for (let i = 0; i < corners.length; i += 3) groups.push(3);
       } else if (primitive.name === "polylist") {
@@ -227,27 +275,29 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       }
       const declared = primitive.attributes.count;
       if (declared !== undefined && nonNegativeInteger(declared, "primitive count") !== groups.length) throw new Error("COLLADA primitive count does not match indices");
-      if (groups.some((count) => count < 3) || groups.reduce((a, b) => a + b, 0) !== corners.length) throw new Error("COLLADA polygon counts do not match indices");
-      const projectedCount = groups.reduce((sum, count) => sum + (count - 2) * 3, 0);
+      if (groups.some((count) => count < (isLine ? 2 : 3)) || groups.reduce((a, b) => a + b, 0) !== corners.length) throw new Error("COLLADA primitive counts do not match indices");
+      const projectedCount = groups.reduce((sum, count) => sum + (isLine ? (count - 1) * 2 : (count - 2) * 3), 0);
       if (!Number.isSafeInteger(projectedCount) || expandedVertexCount + projectedCount > maxVertices) throw new RangeError("COLLADA expanded vertices exceed maxVertices");
-      const pos: number[] = [], normals: number[] = [], texcoords: number[] = [], joints: number[] = [], weights: number[] = [];
+      const pos: number[] = [], normals: number[] = [], joints: number[] = [], weights: number[] = [];
       let first = 0;
       for (const count of groups) {
         const polygon = corners.slice(first, first + count);
         const polygonPositions = polygon.map((indices) => sourceValues(position, indices[positionInput.offset]!, 3, "position"));
-        for (const triangle of triangulate(polygonPositions)) {
-          for (const cornerIndex of triangle) {
+        // Turn each strip into independent segments without connecting adjacent strips.
+        const elements = isLine ? Array.from({ length: count - 1 }, (_, i) => [i, i + 1]) : triangulate(polygonPositions);
+        for (const element of elements) {
+          for (const cornerIndex of element) {
             const index = first + cornerIndex;
             const indices = corners[index]!;
             const vertexIndex = indices[positionInput.offset]!;
-            pos.push(...sourceValues(position, vertexIndex, 3, "position"));
+            pos.push(...polygonPositions[cornerIndex]!);
             if (skin) {
               const influence = skin.influences[vertexIndex];
               if (!influence) throw new Error("COLLADA skin weights do not cover all vertices");
               joints.push(...influence.joints); weights.push(...influence.weights);
             }
             if (normal && normalInput) normals.push(...sourceValues(normal, indices[normalInput.offset]!, 3, "normal"));
-            if (uv && uvInput) texcoords.push(...sourceValues(uv, indices[uvInput.offset]!, 2, "texcoord"));
+            for (const { input, source, values } of channels) values.push(...sourceValues(source, indices[input.offset]!, 2, "texcoord"));
           }
         }
         first += count;
@@ -257,12 +307,14 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (!pos.length) continue;
       const attributes: Record<string, number> = { POSITION: builder.floats(pos, "VEC3") };
       if (normals.length) attributes.NORMAL = builder.floats(normals, "VEC3");
-      if (texcoords.length) attributes.TEXCOORD_0 = builder.floats(texcoords, "VEC2");
+      for (const { input, values } of channels) attributes[`TEXCOORD_${input.set}`] = builder.floats(values, "VEC2");
       if (skin) { attributes.JOINTS_0 = builder.unsignedShorts(joints, "VEC4"); attributes.WEIGHTS_0 = builder.floats(weights, "VEC4"); }
       const mat = primitive.attributes.material;
       const material = mat ? bindings.get(mat) : undefined;
       if (mat && material === undefined) diagnostics.add(`unbound-material:${mat}`);
-      primitives.push({ attributes, ...(material !== undefined ? { material } : {}) });
+      const slot = material === undefined ? undefined : materials[material]!.pbrMetallicRoughness.baseColorTexture;
+      if (slot && attributes[`TEXCOORD_${slot.texCoord ?? 0}`] === undefined) diagnostics.add("missing-material-texcoord");
+      primitives.push({ attributes, ...(isLine ? { mode: 1 } : {}), ...(material !== undefined ? { material } : {}) });
     }
     if (!primitives.length) throw new Error("COLLADA geometry has no supported primitives");
     const index = meshes.length;

@@ -392,7 +392,8 @@ export function registerBatchedColorConverter(fn: BatchedColorConverter): void {
 export type InstancedMeshFactory = (
   geometry: AuraBatchedGeometryInput,
   material: AuraMaterialSpec | undefined,
-  count: number
+  count: number,
+  options?: import("./instanceAttributes.js").AuraInstanceAttributeOptions
 ) => import("./instancedMesh.js").AuraInstancedMeshHandle;
 
 let instancedMeshFactoryImpl: InstancedMeshFactory | undefined;
@@ -427,6 +428,7 @@ export class BatchedMeshState {
   readonly mode: AuraBatchedMeshMode;
   readonly maxVertices?: number;
   readonly maxIndices?: number;
+  instanceAttributes?: readonly import("./instanceAttributes.js").InstanceField[];
   /** Flat mat4s, column-major — exactly the `InstanceBufferLike.setMatrices` layout. */
   readonly matrices: Float32Array;
   /** Flat rgba quads — exactly the `InstanceBufferLike.setColors` layout. */
@@ -1826,4 +1828,34 @@ export function batchedStateForNode(node: AuraBatchedNode): BatchedMeshState {
   if (id === undefined) anonymousBatchedStates.set(node, state);
   else registerBatchedState(state);
   return state;
+}
+
+/** Fallback submissions over the same sorted slots consumed by native capture. */
+export function instanceBuckets(state: BatchedMeshState, orderedSlots: readonly number[], sortCamera?: AuraBatchedSortCamera) {
+  // Keep adjacent runs when order is observable. Global regrouping of A/B/A
+  // would otherwise submit A/A/B, changing alpha compositing.
+  const preserveOrder = state.sortObjects && (sortCamera?.transparent || state.customSort !== null);
+  let previousKey: string | undefined;
+  let run = 0;
+  const buckets = new Map<string, { readonly gid: number; readonly weights: readonly number[] | undefined; readonly slots: number[] }>();
+  for (const slot of orderedSlots) {
+    const gid = state.geometryIdAt(slot);
+    const geometry = state.geometryAt(gid);
+    const rawWeights = state.morphInfluencesAt(slot);
+    const targetCount = geometry?.morphTargets?.length ?? 0;
+    const activeWeights = targetCount > 0 && rawWeights && rawWeights.some((w) => w !== 0)
+      ? Array.from({ length: targetCount }, (_, i) => rawWeights[i] ?? 0)
+      : undefined;
+    const signature = activeWeights ? `${gid}:${activeWeights.join(",")}` : String(gid);
+    if (preserveOrder && previousKey !== signature) run++;
+    previousKey = signature;
+    const key = preserveOrder ? String(run) : signature;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { gid, weights: activeWeights, slots: [] };
+      buckets.set(key, bucket);
+    }
+    bucket.slots.push(slot);
+  }
+  return buckets.values();
 }

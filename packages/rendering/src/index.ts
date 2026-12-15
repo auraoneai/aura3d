@@ -90,6 +90,7 @@ export { IndexBuffer } from "./IndexBuffer";
 export { Geometry, computeBounds } from "./Geometry";
 export { GeometryAttribute } from "./geometry/GeometryAttribute";
 export type { GeometryAttributeData, GeometryAttributeSource } from "./geometry/GeometryAttribute";
+export type { ObjectLoaderGeometryJSON } from "./geometry/ObjectLoaderGeometry";
 export type { BoundingSphere3, GeometryJSON } from "./geometry/GeometryOps";
 export type { Bounds3, BoxGeometryOptions, CapsuleGeometryOptions, CylinderGeometryOptions, GeometryDrawRange, GeometryGroup, GeometryMorphTarget, PlaneGeometryOptions, ScreenSpaceLineSegment, TorusGeometryOptions, UVSphereGeometryOptions } from "./Geometry";
 export { createPrimitiveGeometry, clearPrimitiveGeometryCache, primitiveGeometryCacheSize } from "./geometry/Primitives";

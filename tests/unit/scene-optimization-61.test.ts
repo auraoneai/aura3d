@@ -7,7 +7,7 @@ import { expandInstances, iterateAncestors, iterateNodes, permuteInstances } fro
 import { reduceVertices } from "../../packages/scene/src/SceneGeometry";
 import { mergeStatic, mergeStaticByKey } from "../../packages/engine/src/agent-api/nodes/mergeStatic";
 import { normalizeGeometryAttributes } from "../../packages/engine/src/agent-api/RootGeometry";
-import { BatchedMeshState } from "../../packages/engine/src/agent-api/nodes/batchedState";
+import { BatchedMeshState, instanceBuckets } from "../../packages/engine/src/agent-api/nodes/batchedState";
 
 const at = (x = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1];
 
@@ -60,7 +60,7 @@ it("R187-396 keeps colors and IDs with world transforms and prunes hidden descen
 
 it("R187-413 preserves mirrored signed area, normal, tangent handedness and source ranges", () => {
   const geometry = {
-    kind: "aura-custom-geometry" as const, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+    kind: "aura-custom-geometry" as const, indices: [], positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
     normals: [0, 0, 1, 0, 0, 1, 0, 0, 1], tangents: [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1]
   };
   const merged = mergeStatic([{ geometry, sourceId: "a" }, { geometry, scale: [-1, 1, 1], sourceId: "b" }])!;
@@ -93,9 +93,12 @@ it("R187-409 culls and sorts 1000 members consistently after deletion and repack
   const camera = { viewProjectionMatrix: at(), viewMatrix: at(), transparent: true };
   expected.sort((a, b) => b.depth - a.depth);
   expect(state.orderedLiveSlots(camera)).toEqual(expected.map(e => e.slot));
+  const fallback = () => Array.from(instanceBuckets(state, state.orderedLiveSlots(camera), camera)).flatMap(bucket => bucket.slots);
+  expect(fallback()).toEqual(expected.map(e => e.slot));
   const capture = () => state.captureLoopMembers(at(), undefined, undefined, undefined, undefined, camera);
   expect(capture().map(member => member.batchMemberId)).toEqual(expected.map(e => e.id));
   state.setCustomSort(list => list.sort((a, b) => a.id - b.id));
   expect(capture().map(member => member.batchMemberSlot)).toEqual(expected.map(e => e.slot).sort((a,b) => a-b));
+  expect(fallback()).toEqual(capture().map(member => member.batchMemberSlot));
   state.dispose();
 });

@@ -85,6 +85,8 @@ export interface AuraTextureTransform {
 }
 
 export interface AuraAssetDefinition {
+  /** EXR environment selection. Deep compositing requires explicit opt-in. */
+  readonly exr?: import("../exrEnvironment.js").EnvironmentExrOptions;
   readonly type: AuraAssetType;
   readonly format: string;
   /** Adapter, version and conversion provenance of the admitted output. */
@@ -711,8 +713,9 @@ export interface AuraModelOptions extends AuraTransformSpec {
    * lights are supported; a point or spot light without `range` reaches to infinity, as the specification says. The
    * file's intensity is used as written, as three.js does: a directional light of intensity 1 lights a facing surface
    * like `lights.directional({ intensity: 1 })`, and a point or spot light's intensity falls off with the squared
-   * distance. They add to the scene's other lights and cast no shadows. `instances.model` does not apply this option
-   * and reports it as ignored.
+   * distance. Each model instance gets the lights in its own placement. "replace" removes external lights
+   * for the frame while retaining other models' lights. Shadow selectors use the glTF light definition index,
+   * optionally restricted to a particular glTF node and zero-based model instance. No shadows by default.
    *
    * @example
    * import { model, scene } from "@aura3d/engine";
@@ -720,7 +723,10 @@ export interface AuraModelOptions extends AuraTransformSpec {
    * const lamp = model.unverifiedUrl("/models/street-lamp.glb");
    * scene().add(model(lamp, { name: "lamp", position: [2, 0, 0], embeddedLights: true }));
    */
-  readonly embeddedLights?: boolean;
+  readonly embeddedLights?: boolean | "additive" | "replace" | {
+    readonly mode: "additive" | "replace";
+    readonly shadows?: readonly { readonly light: number; readonly node?: number; readonly instance?: number }[];
+  };
 }
 
 export interface AuraPrimitiveOptions extends AuraTransformSpec {
@@ -1126,7 +1132,7 @@ export interface AuraModelNode extends AuraTransformSpec {
    * const node = model(model.unverifiedUrl("/models/lamp.glb"), { embeddedLights: true }).toJSON();
    * console.log(node.embeddedLights === true);
    */
-  readonly embeddedLights?: true;
+  readonly embeddedLights?: Exclude<AuraModelOptions["embeddedLights"], false | undefined>;
 }
 
 export interface AuraPrimitiveNode extends AuraTransformSpec {
@@ -1145,6 +1151,7 @@ export interface AuraPrimitiveNode extends AuraTransformSpec {
   readonly runtime?: AuraRuntimeNodeSpec;
   readonly instances?: readonly AuraTransformSpec[];
   readonly instanceColors?: readonly AuraColor[];
+  readonly instanceAttributes?: readonly import("./instanceAttributes.js").InstanceField[];
   /** GU47 E-D: what `instanceColors` multiply; stamped by `instances.*({ instanceColorTarget })` (lane E-G). Absent = `"base"`. */
   readonly instanceColorTarget?: AuraInstanceColorTarget;
   readonly geometry?: AuraCustomGeometrySpec;
@@ -3205,6 +3212,9 @@ export interface AuraTextureDepthOptions { readonly width: number; readonly heig
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
 export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
 export interface AuraTextureLoadOptions {
+  /** Linear Radiance / OpenEXR storage precision, default half. */
+  readonly hdrType?: "half" | "float";
+  readonly exr?: Pick<import("@aura3d/assets/browser").AuraEXRParseOptions, "part" | "layer" | "level" | "outputFormat">;
   readonly colorSpace?: AuraTextureColorSpace;
   readonly flipY?: boolean;
   readonly anisotropy?: number;

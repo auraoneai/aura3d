@@ -1,3 +1,4 @@
+import { decodeCrate, type Value, type Prim, type ParsedUSD } from "./USDCrate";
 import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } from "../AssetLoader";
 import { GLTFLoader, type GLTFAsset, type GLTFLoaderDiagnostics } from "../GLTFLoader";
 import { LoadContext } from "../LoadContext";
@@ -48,19 +49,15 @@ const DEFAULT_LIMITS = {
   maxTokens: 4_000_000
 } as const;
 type Limits = { [K in keyof typeof DEFAULT_LIMITS]: number };
-type Scalar = number | string | boolean | null;
-type Value = Scalar | Value[] | { [key: string]: Value };
-interface Prim { type: string; name: string; path: string; properties: Map<string, Value>; children: Prim[] }
 interface Token { kind: "word" | "string" | "number" | "asset" | "path" | "symbol" | "newline"; value: string }
 interface Stage { metadata: Map<string, Value>; prims: Prim[] }
-interface ParsedUSD { stage: Stage; diagnostics: USDDiagnostic[] }
 interface Archive { root: string; files: Map<string, Uint8Array> }
 interface MutableNode { name: string; children?: number[]; mesh?: number; camera?: number; translation?: number[]; rotation?: number[]; scale?: number[]; matrix?: number[]; extensions?: Record<string, unknown> }
 interface BufferView { buffer: 0; byteOffset: number; byteLength: number }
 
 /**
- * Independently authored bounded USD importer. Supports USDA stages and stored
- * USDZ archives. Binary crate layers, composition arcs, and unsupported shading
+ * Independently authored bounded USD importer. Supports USDA and USDC stages and stored
+ * USDZ archives. Unsupported crate values, composition arcs, and unsupported shading
  * or geometry schemas produce explicit diagnostics/errors rather than pretending
  * to have been imported. Returned assets use the same GLTF render-resource and
  * disposal path as other Aura3D models.
@@ -79,7 +76,7 @@ export class USDLoader implements AssetLoader<USDAsset> {
   }
 
   canLoad(request: AssetLoadRequest): boolean {
-    return request.type === "usd" || request.type === "usda" || request.type === "usdz" || /\.(?:usd|usda|usdz)(?:[?#]|$)/i.test(request.url);
+    return request.type === "usd" || request.type === "usda" || request.type === "usdc" || request.type === "usdz" || /\.(?:usd|usda|usdc|usdz)(?:[?#]|$)/i.test(request.url);
   }
 
   async load(request: AssetLoadRequest, context: LoadContext): Promise<USDAsset> {
@@ -94,7 +91,14 @@ export class USDLoader implements AssetLoader<USDAsset> {
     context.throwIfAborted(request.url);
     const archive = isZip(bytes) ? unpackUSDZ(bytes, this.limits) : undefined;
     const stageBytes = archive ? archive.files.get(archive.root)! : bytes;
-    const parsed = parseUSDA(stageBytes, this.limits);
+    const binary = new TextDecoder().decode(stageBytes.subarray(0, 8)) === "PXR-USDC";
+    let parsed: ParsedUSD;
+    try {
+      parsed = binary ? decodeCrate(stageBytes, this.limits) : parseUSDA(stageBytes, this.limits);
+    } catch (error) {
+      if (!binary) throw error;
+      fail("USD_CRATE_INVALID", error instanceof Error ? error.message : "invalid binary layer");
+    }
     const conversion = await convertStage(parsed, this.limits, this.interpolation, async (path) => {
       if (archive) {
         const key = archivePath(joinArchivePath(archive.root, path));
@@ -114,7 +118,7 @@ export class USDLoader implements AssetLoader<USDAsset> {
     // The generated, trusted in-memory document is distinct from the admitted
     // source bytes and must not inherit the source document's expected digest.
     const inner = await this.gltfLoader.load({ url: gltfUrl, type: "gltf", signal }, new LoadContext({ signal }));
-    const features = [...new Set([...inner.loaderDiagnostics.features, "usd", archive ? "usdz-stored" : "usda"])].sort();
+    const features = [...new Set([...inner.loaderDiagnostics.features, "usd", binary ? "usdc" : "usda", ...(archive ? ["usdz-stored"] : [])])].sort();
     const diagnostics: GLTFLoaderDiagnostics = {
       ...inner.loaderDiagnostics,
       features,
@@ -239,7 +243,6 @@ function crc32(bytes: Uint8Array): number {
 }
 
 function parseUSDA(bytes: Uint8Array, limits: Limits): ParsedUSD {
-  if (bytes.length >= 8 && new TextDecoder().decode(bytes.subarray(0, 8)) === "PXR-USDC") fail("USD_CRATE_UNSUPPORTED", "binary USD crate layers require a crate decoder");
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return fail("USD_ENCODING", "USDA must be UTF-8"); }
   if (!/^\s*#usda\s+1\.0(?:\s|$)/.test(text)) fail("USD_HEADER", "expected #usda 1.0 header");

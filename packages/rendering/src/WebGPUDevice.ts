@@ -1767,7 +1767,7 @@ export class WebGPUDevice implements RenderDevice {
   private readonly ownedBuffers = new WeakSet<WebGPURenderBuffer>();
   private readonly nativeExposedBuffers = new WeakSet<WebGPURenderBuffer>();
   // The budget includes cached and fence-retired conversions until destruction.
-  private readonly vertexConversions = new Map<WebGPURenderBuffer, Map<string, { readonly handle: WebGPUBufferLike; readonly count: number; readonly size: number }>>();
+  private readonly vertexConversions = new Map<WebGPURenderBuffer, Map<string, { readonly handle: WebGPUBufferLike; readonly count: number; readonly size: number; readonly plan: NativeVertexConversionPlan; dirty?: [number, number] }>>();
   private vertexConversionBytes = 0;
   private vertexConversionCount = 0;
   private readonly vertexConversionPins = new Set<WebGPURenderBuffer>();
@@ -3464,7 +3464,22 @@ export class WebGPUDevice implements RenderDevice {
     if (webgpuBuffer.usage === "vertex" || webgpuBuffer.usage === "index") {
       this.invalidateNativeForwardBundlesForBuffer(webgpuBuffer);
     }
-    this.retireVertexConversions(webgpuBuffer);
+    const conversions = this.vertexConversions.get(webgpuBuffer);
+    if (conversions && !fullReplacement && data.byteLength) {
+      for (const [key, entry] of conversions) {
+        if (!entry.plan.divisor) {
+          conversions.delete(key);
+          this.retireNative(entry.handle);
+          continue;
+        }
+        // Finish any recorded readers before patching the expanded alias on its next use.
+        if (this.#drawBatch?.accesses.has(entry.handle)) this.flushDrawBatch();
+        const stride = entry.plan.sourceStride;
+        const first = Math.floor(byteOffset / stride);
+        const last = Math.ceil((byteOffset + data.byteLength) / stride);
+        entry.dirty = entry.dirty ? [Math.min(first, entry.dirty[0]), Math.max(last, entry.dirty[1])] : [first, last];
+      }
+    } else this.retireVertexConversions(webgpuBuffer);
     this.vertexWritesActive.add(webgpuBuffer);
     let written: Uint8Array;
     webgpuBuffer.writeRevision += 1;
@@ -8417,9 +8432,9 @@ export class WebGPUDevice implements RenderDevice {
     for (const [uniform, saved] of chainReads.buffers) bufferViews.set(uniform, saved.view);
     const targetSize = postPassTargetSize(frame, src.width, src.height, pass.scale);
     const destination = postDestination(pass, targetSize);
-    const sampledTextures = new Set<Texture>();
+    let samplesDestination = false;
     const appTextureView = (texture: Texture): unknown => {
-      if (destination) sampledTextures.add(texture);
+      if (destination?.colorTexture === texture) samplesDestination = true;
       return customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
     };
     // A translated pass binds what its source reads, in the translation's order. An authored WGSL pass binds its app
@@ -8458,7 +8473,7 @@ export class WebGPUDevice implements RenderDevice {
       : this.createRenderTarget(targetDescriptor));
     const views: unknown[] = translatedDraw ? [...translatedDraw.views]
       : [srcView, ...(wantsBinding3 && depthView ? [depthView] : []), ...authoredTextureViews];
-    if (destination && (destination === src || sampledTextures.has(destination.colorTexture) || views.includes(this.requireRenderTarget(destination).nativeView))) {
+    if (destination && (destination === src || samplesDestination || views.includes(this.requireRenderTarget(destination).nativeView))) {
       throw new Error(`POSTPROCESS_DESTINATION_INVALID:${pass.id}:alias`);
     }
     const packed: number[] = [1 / src.width, 1 / src.height, timeSeconds, 0];
@@ -9355,22 +9370,31 @@ export class WebGPUDevice implements RenderDevice {
   /** Lock the CPU sources and their authority until the queue has accepted the draw. */
   private withVertexConversionPins(command: DrawCommand, submit: () => void): void {
     const format = command.vertexFormat;
-    if (!format?.attributes.some(needsNativeVertexConversion)) { submit(); return; }
+    if (!format?.attributes.some(needsNativeVertexConversion) && !format?.streams.some(s => s.divisor > 1)
+      && !command.instanceAttributes?.some(a => (a.divisor ?? 1) > 1)) { submit(); return; }
     const maxBuffers = this.device.limits?.maxVertexBuffers ?? 8;
     const maxAttributes = this.device.limits?.maxVertexAttributes ?? 16;
     if (!Number.isSafeInteger(maxBuffers) || maxBuffers <= 0 || !Number.isSafeInteger(maxAttributes) || maxAttributes <= 0 ||
-      format.streams.length > maxBuffers || format.attributes.length > maxAttributes ||
-      format.streams.some(stream => !Number.isSafeInteger(stream.slot) || stream.slot < 0 || stream.slot >= maxBuffers)) {
+      (format?.streams.length ?? 0) > maxBuffers || (format?.attributes.length ?? 0) > maxAttributes ||
+      format?.streams.some(stream => !Number.isSafeInteger(stream.slot) || stream.slot < 0 || stream.slot >= maxBuffers)) {
       throw new RenderDeviceError("Vertex conversion layout exceeds device limits", "WEBGPU_VERTEX_CONVERSION_LIMIT");
     }
     const pinned = new Set<WebGPURenderBuffer>();
-    for (const stream of format.streams) {
-      if (!format.attributes.some(attribute => attribute.bufferSlot === stream.slot && needsNativeVertexConversion(attribute))) continue;
+    for (const stream of format?.streams ?? []) {
+      if (stream.divisor <= 1 && !format!.attributes.some(attribute => attribute.bufferSlot === stream.slot && needsNativeVertexConversion(attribute))) continue;
       const source = command.vertexBuffers?.[stream.slot] ?? (stream.slot === 0 ? command.vertexBuffer : undefined);
       if (!source) throw new RenderDeviceError("Vertex stream has no buffer", "WEBGPU_VERTEX_BUFFER_MISSING", { slot: stream.slot });
       const buffer = this.requireBuffer(source);
       if (!buffer.shadowValid || this.nativeExposedBuffers.has(buffer) || this.vertexWritesActive.has(buffer)) {
         throw new RenderDeviceError("Vertex conversion requires an authoritative CPU shadow", "WEBGPU_VERTEX_SHADOW_STALE", { bufferId: buffer.id });
+      }
+      pinned.add(buffer);
+    }
+    for (const attribute of command.instanceAttributes ?? []) {
+      if ((attribute.divisor ?? 1) <= 1) continue;
+      const buffer = this.requireBuffer(attribute.buffer);
+      if (!buffer.shadowValid || this.nativeExposedBuffers.has(buffer) || this.vertexWritesActive.has(buffer)) {
+        throw new RenderDeviceError("Instance expansion requires an authoritative CPU shadow", "WEBGPU_VERTEX_SHADOW_STALE", { bufferId: buffer.id });
       }
       pinned.add(buffer);
     }
@@ -9414,6 +9438,19 @@ export class WebGPUDevice implements RenderDevice {
     const cached = entries?.get(key);
     if (cached && cached.count >= count) {
       this.resourceInterop.assertUsable(cached.handle);
+      if (cached.dirty) {
+        const [first, last] = cached.dirty;
+        const divisor = plan.divisor!;
+        const start = first * divisor;
+        const records = Math.min(last * divisor, cached.count) - start;
+        if (records > 0) {
+          const patch = convertNativeVertexRecords(plan, source.bytes.subarray(first * plan.sourceStride), records);
+          this.device.queue.writeBuffer(cached.handle, start * plan.arrayStride, patch);
+          this.#bufferUploads.record("vertex", patch.byteLength);
+          this.vertexConversionCheck?.();
+        }
+        delete cached.dirty;
+      }
       // Refresh insertion order for bounded eviction.
       entries!.delete(key); entries!.set(key, cached);
       this.vertexConversionHandles.add(cached.handle);
@@ -9448,7 +9485,8 @@ export class WebGPUDevice implements RenderDevice {
       this.vertexConversionCheck?.();
       entries = this.vertexConversions.get(source);
       if (!entries) { entries = new Map(); this.vertexConversions.set(source, entries); }
-      entries.set(key, { handle, count, size });
+      entries.set(key, { handle, count, size, plan });
+      if (plan.divisor) this.#bufferUploads.record("vertex", size);
       this.vertexConversionHandles.add(handle);
       return handle;
     } catch (error) {
@@ -9529,7 +9567,6 @@ export class WebGPUDevice implements RenderDevice {
     const canvasGeneration = this.canvasTargetGeneration + (size && (size.width !== this.viewportWidth || size.height !== this.viewportHeight) ? 1 : 0);
     const layouts: (WebGPUVertexBufferLayoutLike | null)[] = [];
     for (const stream of format?.streams ?? []) {
-      if (stream.stepMode === "instance" && stream.divisor !== 1) return null;
       const { attributes, stride } = nativeFormatStreamLayout(format!, stream);
       while (layouts.length <= stream.slot) layouts.push(null);
       layouts[stream.slot] = { arrayStride: stride, stepMode: stream.stepMode, attributes };
@@ -9651,7 +9688,6 @@ export class WebGPUDevice implements RenderDevice {
     const locations = new Set<number>();
     const format = command.vertexFormat;
     for (const stream of format?.streams ?? []) {
-      if (stream.stepMode === "instance" && stream.divisor !== 1) throw new RenderDeviceError("WebGPU instance divisor must be one", "WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", { slot: stream.slot, divisor: stream.divisor });
       const source = command.vertexBuffers?.[stream.slot] ?? (stream.slot === 0 ? command.vertexBuffer : undefined);
       if (!source) throw new RenderDeviceError("Vertex stream has no buffer", "WEBGPU_VERTEX_BUFFER_MISSING", { slot: stream.slot });
       const { attributes, stride, plan } = nativeFormatStreamLayout(format!, stream);
@@ -9665,9 +9701,10 @@ export class WebGPUDevice implements RenderDevice {
       sources.set(stream.slot, this.requireBuffer(source));
     }
     if (!format) sources.set(0, this.requireBuffer(command.vertexBuffer));
-    const groups: { buffer: RenderBuffer; stride: number; attributes: WebGPUVertexAttributeLike[] }[] = [];
+    const groups: { buffer: RenderBuffer; stride: number; divisor: number; attributes: WebGPUVertexAttributeLike[] }[] = [];
     for (const attribute of command.instanceAttributes ?? []) {
-      if ((attribute.divisor ?? 1) !== 1) throw new RenderDeviceError("WebGPU instance divisor must be one", "WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", { attribute: attribute.shaderName });
+      const divisor = attribute.divisor ?? 1;
+      if (!Number.isSafeInteger(divisor) || divisor < 1) throw new RenderDeviceError("Invalid instance divisor", "WEBGPU_VERTEX_LAYOUT_INVALID", { attribute: attribute.shaderName });
       if (!Number.isInteger(attribute.stride) || attribute.stride <= 0 || attribute.stride % 4 !== 0 || !Number.isInteger(attribute.offset) || attribute.offset < 0 || attribute.offset % 4 !== 0 || attribute.offset + attribute.components * 4 > attribute.stride) {
         throw new RenderDeviceError("Invalid instance attribute layout", "WEBGPU_VERTEX_LAYOUT_INVALID", { attribute: attribute.shaderName });
       }
@@ -9675,8 +9712,8 @@ export class WebGPUDevice implements RenderDevice {
       if (location === undefined) throw new RenderDeviceError("Instance attribute is absent from shader", "WEBGPU_VERTEX_LOCATION_MISSING", { attribute: attribute.shaderName });
       if (locations.has(location)) throw new RenderDeviceError("Vertex shader location is used twice", "WEBGPU_VERTEX_LOCATION_CONFLICT", { location });
       locations.add(location);
-      let group = groups.find(candidate => candidate.buffer === attribute.buffer && candidate.stride === attribute.stride);
-      if (!group) { group = { buffer: attribute.buffer, stride: attribute.stride, attributes: [] }; groups.push(group); }
+      let group = groups.find(candidate => candidate.buffer === attribute.buffer && candidate.stride === attribute.stride && candidate.divisor === divisor);
+      if (!group) { group = { buffer: attribute.buffer, stride: attribute.stride, divisor, attributes: [] }; groups.push(group); }
       group.attributes.push({ shaderLocation: location, offset: attribute.offset, format: attribute.components === 1 ? "float32" : `float32x${attribute.components}` });
     }
     for (const group of groups) {
@@ -9685,6 +9722,12 @@ export class WebGPUDevice implements RenderDevice {
       while (layouts.length <= slot) layouts.push(null);
       layouts[slot] = { arrayStride: group.stride, stepMode: "instance", attributes: group.attributes };
       sources.set(slot, this.requireBuffer(group.buffer));
+      if (group.divisor > 1) {
+        const plan = instanceExpansionPlan(group.attributes, group.stride, group.divisor);
+        plans.set(slot, plan);
+        sourceEnds.set(slot, plan.sourceEnd);
+        sourceStrides.set(slot, plan.sourceStride);
+      }
     }
     this.#renderStateMemo.validateLayouts(layouts, this.device.limits);
     let lastVertex = (command.firstVertex ?? 0) + command.vertexCount - 1;
@@ -9710,11 +9753,11 @@ export class WebGPUDevice implements RenderDevice {
       const lastRecord = layout.stepMode === "instance" ? (command.instanceCount ?? 1) - 1 : lastVertex;
       const plan = plans.get(slot);
       const sourceEnd = plan ? sourceEnds.get(slot)! : Math.max(...layout.attributes.map(attribute => attribute.offset + nativeVertexFormatSize(attribute.format)));
-      const required = lastRecord * (plan ? sourceStrides.get(slot)! : layout.arrayStride) + sourceEnd;
+      const required = Math.floor(lastRecord / (plan?.divisor ?? 1)) * (plan ? sourceStrides.get(slot)! : layout.arrayStride) + sourceEnd;
       if (!Number.isSafeInteger(required) || required > buffer.byteLength) throw new RenderDeviceError("Vertex stream is too small for the referenced records", "WEBGPU_VERTEX_BUFFER_TOO_SMALL", { slot, required, byteLength: buffer.byteLength });
       if (plan) {
         const count = lastRecord + 1, bytes = count * plan.arrayStride;
-        totalBytes += bytes; totalOperations += count * plan.fields.length;
+        totalBytes += bytes; totalOperations += count * Math.max(1, plan.fields.length);
         const nativeLimit = this.device.limits?.maxBufferSize;
         if (!Number.isSafeInteger(count) || !Number.isSafeInteger(bytes) || bytes > NATIVE_VERTEX_CONVERSION_MAX_BYTES ||
           (nativeLimit !== undefined && (!Number.isSafeInteger(nativeLimit) || nativeLimit <= 0 || bytes > nativeLimit))) {
@@ -10350,7 +10393,7 @@ export class WebGPUDevice implements RenderDevice {
         }
         if (program.requiredInstanceLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && !attribute.integer && attribute.components === 4
           && format.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "instance"))
-          && !(command.instanceAttributes ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location && attribute.components === 4 && (attribute.divisor ?? 1) === 1))) {
+          && !(command.instanceAttributes ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location && attribute.components === 4))) {
           throw new RenderDeviceError("Generated unlit requires its selected instance attributes", "WEBGPU_INSTANCE_LOCATION_MISSING", { required: program.requiredInstanceLocations });
         }
         if (format && !hasCommandInstanceAttrs) {
@@ -10428,7 +10471,7 @@ export class WebGPUDevice implements RenderDevice {
         if (requiredInstances.some(location => !attributes.some(attribute => attribute.shaderLocation === location && !attribute.integer && attribute.components === 4
           && pbrFormat?.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "instance"))
           && !(command.instanceAttributes ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location
-            && attribute.components === 4 && (attribute.divisor ?? 1) === 1))) {
+            && attribute.components === 4))) {
           throw new RenderDeviceError("Generated PBR requires its declared instance-rate matrix and color inputs", "WEBGPU_INSTANCE_LOCATION_MISSING", { required: requiredInstances });
         }
         if (pbrFormat && !hasPbrInstanceAttrs) {
@@ -14860,6 +14903,12 @@ function inferWGSLFragmentEntryPoint(source: string): string | undefined {
   return /@fragment\s+fn\s+([A-Za-z_]\w*)/.exec(source)?.[1];
 }
 
+function instanceExpansionPlan(attributes: WebGPUVertexAttributeLike[], stride: number, divisor: number): NativeVertexConversionPlan {
+  const sourceEnd = Math.max(...attributes.map(a => a.offset + nativeVertexFormatSize(a.format)));
+  return { arrayStride: stride, sourceStride: stride, sourceEnd, divisor, attributes, fields: [],
+    key: JSON.stringify(["instance", stride, divisor, attributes]) };
+}
+
 /** Native layout of one declared vertex stream (shared by draw and pipeline warmup). */
 function nativeFormatStreamLayout(format: VertexFormat, stream: VertexFormat["streams"][number]): {
   readonly attributes: WebGPUVertexAttributeLike[];
@@ -14869,7 +14918,8 @@ function nativeFormatStreamLayout(format: VertexFormat, stream: VertexFormat["st
   const members = format.attributes.filter(attribute => attribute.bufferSlot === stream.slot);
   if (members.some(needsNativeVertexConversion)) {
     const plan = planNativeVertexConversion(members, stream.stride, vertexAttributeFormat, nativeVertexFormatSize);
-    return { attributes: [...plan.attributes], stride: plan.arrayStride, plan };
+    return { attributes: [...plan.attributes], stride: plan.arrayStride, plan: stream.divisor > 1
+      ? { ...plan, divisor: stream.divisor, key: `${plan.key}:divisor:${stream.divisor}` } : plan };
   }
   if (stream.stride % 4 !== 0) throw new RenderDeviceError("WebGPU vertex stride must be four-byte aligned", "WEBGPU_VERTEX_STRIDE_INVALID", { slot: stream.slot, stride: stream.stride });
   const attributes = members.map(attribute => {
@@ -14877,7 +14927,7 @@ function nativeFormatStreamLayout(format: VertexFormat, stream: VertexFormat["st
     if (attribute.offset % alignment !== 0) throw new RenderDeviceError("WebGPU vertex attribute offset is not aligned to its format", "WEBGPU_VERTEX_OFFSET_INVALID", { slot: stream.slot, offset: attribute.offset, alignment });
     return { shaderLocation: attribute.shaderLocation, offset: attribute.offset, format: vertexAttributeFormat(attribute) };
   });
-  return { attributes, stride: stream.stride };
+  return { attributes, stride: stream.stride, ...(stream.divisor > 1 ? { plan: instanceExpansionPlan(attributes, stream.stride, stream.divisor) } : {}) };
 }
 
 const nativeVertexFormatSizes = new Map<string, number>();

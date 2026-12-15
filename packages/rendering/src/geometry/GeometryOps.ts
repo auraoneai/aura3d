@@ -12,6 +12,7 @@ import type { PrimitiveTopology } from "../RenderDevice";
 import { VertexBuffer } from "../VertexBuffer";
 import type { VertexAttributeSemantic } from "../VertexFormat";
 import {
+  TYPED_ARRAYS,
   createGeometryStreamBuffers,
   geometryAttributeRecordFromSource,
   geometryAttributeSemantic,
@@ -644,10 +645,6 @@ export interface GeometryJSON {
     readonly colors?: readonly number[];
   }[];
 }
-
-const TYPED_ARRAYS = {
-  float16: Uint16Array, float32: Float32Array, int8: Int8Array, uint8: Uint8Array, int16: Int16Array, uint16: Uint16Array, int32: Int32Array, uint32: Uint32Array
-} as const;
 
 export function geometryToJSON(geometry: Geometry): GeometryJSON {
   const attributes = readGeometryAttributeRecords(geometry).map((record) => {

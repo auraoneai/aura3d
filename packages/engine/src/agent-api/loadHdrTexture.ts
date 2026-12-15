@@ -1,16 +1,16 @@
 /**
- * Radiance `.hdr` (RGBE) to a linear half-float RGBA data texture: the output shape of three.js `HDRLoader`
+ * Radiance `.hdr` (RGBE) to a linear half- or full-float RGBA data texture: the output shape of three.js `HDRLoader`
  * (`HalfFloatType`, linear colour space, no mipmaps). Used by `texture.load("*.hdr")`.
  */
 import { fetchBytes, type AssetRequestOptions } from "@aura3d/assets/browser";
 import { decodeRgbeEnvironmentMap } from "@aura3d/rendering";
 import { parseProductionRadianceHDR } from "@aura3d/rendering/production-runtime";
 
-/** Decoded `.hdr` pixels: RGBA half floats, linear, bottom row first (the row order an image texture has after `flipY`). */
+/** Decoded `.hdr` pixels: RGBA half or full floats, linear, bottom row first (the row order an image texture has after `flipY`). */
 export interface AuraHdrTextureData {
   readonly width: number;
   readonly height: number;
-  readonly data: Uint16Array;
+  readonly data: Uint16Array | Float32Array;
 }
 
 const floatView = new Float32Array(1);
@@ -33,16 +33,21 @@ export function hdrFloatToHalf(value: number): number {
 }
 
 /** Decode a Radiance `.hdr` file (`FORMAT=32-bit_rle_rgbe`) in any of its eight pixel orders. */
-export function decodeHdrTextureData(bytes: ArrayBuffer | Uint8Array): AuraHdrTextureData {
+export function decodeHdrTextureData(bytes: ArrayBuffer | Uint8Array, type: "half" | "float" = "half"): AuraHdrTextureData {
   const radiance = parseProductionRadianceHDR(bytes);
-  const linear = decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, data: radiance.rgbe });
+  const linear = decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, exposure: radiance.exposure, data: radiance.rgbe });
   const { width, height } = linear;
-  const data = new Uint16Array(width * height * 4);
+  if (type !== "half" && type !== "float") throw new Error("Invalid HDR texture data type");
+  const data = type === "float" ? new Float32Array(width * height * 4) : new Uint16Array(width * height * 4);
   const one = hdrFloatToHalf(1);
   for (let y = 0; y < height; y += 1) {
     // The parser returns the top row first; a texture's first row is the bottom one.
     const source = (height - 1 - y) * width * 4;
     const target = y * width * 4;
+    if (data instanceof Float32Array) {
+      data.set(linear.data instanceof Float32Array ? linear.data.subarray(source, source + width * 4) : linear.data.slice(source, source + width * 4), target);
+      continue;
+    }
     for (let x = 0; x < width * 4; x += 4) {
       data[target + x] = hdrFloatToHalf(linear.data[source + x] ?? 0);
       data[target + x + 1] = hdrFloatToHalf(linear.data[source + x + 1] ?? 0);
@@ -58,9 +63,10 @@ export async function loadHdrTextureData(
   url: string,
   signal?: AbortSignal,
   onProgress?: (progress: { readonly loaded: number; readonly total?: number }) => void,
-  request: AssetRequestOptions = {}
+  request: AssetRequestOptions = {},
+  type: "half" | "float" = "half"
 ): Promise<AuraHdrTextureData> {
   const buffer = await fetchBytes(url, signal, onProgress, request);
   if (buffer.byteLength === 0) throw new Error("HDR texture file is empty");
-  return decodeHdrTextureData(buffer);
+  return decodeHdrTextureData(buffer, type);
 }

@@ -97,7 +97,7 @@ function linear(channel: number): number {
 
 /** Object metadata versions 4.0–4.9. Resource arrays are indexed once by UUID before linking nodes. */
 export function loadObjectDocument(input: unknown, options: { textures?: ReadonlyMap<string, Texture> } = {}): ObjectSceneAsset {
-  const doc = record(copyData(input, "$"), "$");
+  const doc = record(copyData(typeof input === "string" ? JSON.parse(input) : input, "$"), "$");
   const meta = record(doc.metadata, "metadata");
   if (meta.type !== "Object" || number(meta.version, "metadata.version") < 4 || Number(meta.version) >= 5) {
     throw new Error("Unsupported object document metadata type or version");
@@ -189,7 +189,11 @@ export function loadObjectDocument(input: unknown, options: { textures?: Readonl
     }
     if (data.visible !== undefined) node.visible = bool(data.visible, path + ".visible");
     if (data.frustumCulled !== undefined) node.frustumCulled = bool(data.frustumCulled, path + ".frustumCulled");
-    if (data.layers !== undefined) node.layerMask = number(data.layers, path + ".layers");
+    if (data.layers !== undefined) {
+      const mask = number(data.layers, path + ".layers");
+      if (!Number.isInteger(mask) || mask < -2147483648 || mask > 4294967295) throw new Error(`Invalid ${path}.layers`);
+      node.layerMask = mask >>> 0;
+    }
     if (data.renderOrder !== undefined) node.renderOrder = number(data.renderOrder, path + ".renderOrder");
     if (data.userData !== undefined) node.userData = record(data.userData, path + ".userData");
     links.set(node, list(data.animations, path + ".animations").map(id => reference(id, animationLibrary, path + ".animations")));
@@ -198,7 +202,11 @@ export function loadObjectDocument(input: unknown, options: { textures?: Readonl
   }
   try {
     for (const [id, data] of geometries) geometryLibrary.set(id, makeGeometry(data));
-    for (const [id, data] of materialDefinitions) materialLibrary.set(id, materials.parse(data, options).createMaterial());
+    for (const [id, data] of materialDefinitions) {
+      const material = materials.parse(data, options);
+      materialLibrary.set(id, material.createMaterial());
+      for (const message of material.diagnostics) unsupported.push(`materials[${id}].${message}`);
+    }
     for (const [id, data] of animations) animationLibrary.set(id, clips.parse([data])[0]!);
     const object = read(doc.object, "object");
     scene.root.addChild(object);

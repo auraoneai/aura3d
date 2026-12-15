@@ -68,9 +68,19 @@ export function countCodemodRows(source) {
   return out;
 }
 
+// Preserve the four original C1 obligations even when an audit is shortened.
+// Match the stable API names, allowing the documented TSL export count to grow.
+const requiredAuditGroups = [
+  ["tsl / compute / WebGPU", /^tsl\b.*\bcompute\b.*\bWebGPU\b/i],
+  ["xr", /^xr$/i],
+  ["React adapter", /^React adapter @aura3d\/react$/i],
+  ["migrate three", /^migrate three codemod$/i],
+];
+
 /** Partial and experimental labels remain open until the capability is resolved. */
 export function countUnresolvedAuditRows(markdown) {
   const rows = [];
+  const counts = requiredAuditGroups.map(() => 0);
   let recognized = 0;
   for (const line of markdown.split("\n")) {
     if (!line.startsWith("|")) continue;
@@ -79,9 +89,14 @@ export function countUnresolvedAuditRows(markdown) {
     const label = cells[1].replace(/[*`]/g, "").toLowerCase();
     if (!/^(shipped|partial|experimental)\b/.test(label)) continue;
     recognized += 1;
+    const name = cells[0].replace(/[*`]/g, "").replace(/\s+/g, " ").trim();
+    for (const [idx, [, pattern]] of requiredAuditGroups.entries()) {
+      if (pattern.test(name)) counts[idx]++;
+    }
     if (!/^shipped\b/.test(label)) rows.push({ capability: cells[0], label });
   }
-  return { total: rows.length, unresolved: rows, rows, recognized };
+  const invalidGroups = requiredAuditGroups.filter((_, i) => counts[i] !== 1).map(([name]) => name);
+  return { total: rows.length, unresolved: rows, rows, recognized, invalidGroups };
 }
 
 const SOFTWARE_BASIS = "software WebGL2";
@@ -264,8 +279,10 @@ export function evaluateGate({ results, statics, gpuResults = null, candidate = 
   if (auditMarkdown === null) out.push(result("C1", "Partial and experimental audit rows", "0 unresolved", "NO-DATA", null, "audit file not found", "docs"));
   else {
     const audit = countUnresolvedAuditRows(auditMarkdown);
-    const status = !audit.recognized ? "NO-DATA" : audit.unresolved.length ? "FAIL" : "PASS";
-    out.push(result("C1", "Partial and experimental audit rows", "0 unresolved", status, `${audit.unresolved.length} of ${audit.total} unresolved`, audit.recognized ? audit.unresolved.slice(0, 5).map((r) => r.capability).join("; ") : "no capability rows found", "docs"));
+    const status = !audit.recognized ? "NO-DATA" : audit.unresolved.length ? "FAIL" : audit.invalidGroups.length ? "NO-DATA" : "PASS";
+    const detail = audit.unresolved.map(r => r.capability);
+    if (audit.invalidGroups.length) detail.unshift("missing or duplicate C1 groups: " + audit.invalidGroups.join(", "));
+    out.push(result("C1", "Partial and experimental audit rows", "0 unresolved", status, `${audit.unresolved.length} of ${audit.total} unresolved`, audit.recognized ? detail.slice(0, 5).join("; ") : "no capability rows found", "docs"));
   }
 
   if (mappingsSource === null) out.push(result("M1", "Codemod rows approximate / none / pending", "<= 100 / <= 20 / 0", "NO-DATA", null, "mappings file not found", "source"));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createAuraTextGeometry, parseTypeface, type AuraTypefaceData } from "../../../packages/engine/src/public/geometry-tools";
+import { AssetManager } from "@aura3d/assets";
+import { createAuraTextGeometry, loadTypeface, TypefaceLoader, parseTypeface, type AuraTypefaceData } from "../../../packages/engine/src/public/geometry-tools";
 
 // three.js r187 parity: FontLoader.parse, Font.generateShapes and TextGeometry. The font below is
 // authored for this test in the typeface.json format (1000 units per em), so every expected count,
@@ -65,6 +66,45 @@ function expectPoints(actual: readonly (readonly number[] | undefined)[], expect
   expected.forEach((point, i) => point.forEach((value, axis) => expect(actual[i]![axis]).toBeCloseTo(value, 12)));
 }
 const ringArea = (ring: readonly (readonly [number, number])[]) => Math.abs(ring.reduce((sum, a, i) => { const b = ring[(i + 1) % ring.length]!; return sum + a[0] * b[1] - b[0] * a[1]; }, 0) / 2);
+
+describe("managed typeface loading", () => {
+  const url = "data:application/json," + encodeURIComponent(JSON.stringify(FONT));
+
+  it("preserves advances, holes and cap groups through the asset manager", async () => {
+    const manager = new AssetManager();
+    manager.register(new TypefaceLoader());
+    const progress: number[] = [];
+    const handle = await manager.load<typeof font>(url, { type: "typeface", onProgress: e => progress.push(e.loadedBytes) });
+    try {
+      expect(progress.at(-1)).toBe(new TextEncoder().encode(JSON.stringify(FONT)).length);
+      expect(handle.value.measure("OB", 2)).toEqual(font.measure("OB", 2));
+      expect(handle.value.generateShapes("OB", 2)).toEqual(font.generateShapes("OB", 2));
+      const options = { size: 1, depth: 0.5 };
+      const direct = createAuraTextGeometry("B", font, options).geometry;
+      const loaded = createAuraTextGeometry("B", handle.value, options).geometry;
+      expect(loaded.groups).toEqual(direct.groups);
+      expect(loaded.positions).toEqual(direct.positions);
+      // Project both caps onto XY. A ray through either counter must miss every cap triangle.
+      const caps = triangles(loaded.positions as Float32Array).filter(([a,b,c]) => a[2] === b[2] && b[2] === c[2]);
+      const covered = (y: number) => caps.some(tri => {
+        const signs = tri.map((a, i) => {
+          const b = tri[(i + 1) % 3]!;
+          return (b[0]! - a[0]!) * (y - a[1]!) - (b[1]! - a[1]!) * (0.3 - a[0]!);
+        });
+        return signs.every(v => v >= 0) || signs.every(v => v <= 0);
+      });
+      expect([0.25, 0.5, 0.75].map(covered)).toEqual([false, true, false]);
+    } finally { await handle.release(); }
+    expect(handle.status).toBe("disposed");
+  });
+
+  it("honors bounds, cancellation and parse errors for direct URLs", async () => {
+    expect((await loadTypeface(url)).measure("OB")).toEqual(font.measure("OB"));
+    await expect(loadTypeface(url, { maxBytes: 8 })).rejects.toThrow();
+    await expect(loadTypeface(url, { signal: AbortSignal.abort() })).rejects.toThrow();
+    await expect(loadTypeface("data:application/json,%7B%7D")).rejects.toThrow(/glyphs/);
+  });
+});
 
 describe("parseTypeface", () => {
   it("reads metrics and measures text by advance width", () => {

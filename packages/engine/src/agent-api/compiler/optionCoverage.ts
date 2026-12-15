@@ -588,7 +588,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   modelInstancesIgnored("instances.model", "chunkSize", 16, 64, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"chunkSize\" is reported as OPTION_IGNORED; remove it"),
   modelInstancesIgnored("instances.model", "shadowLod", "none", "impostor", "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"shadowLod\" is reported as OPTION_IGNORED; remove it or use castShadow"),
   modelInstancesIgnored("instances.model", "impostor", "none", probeImpostor, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"impostor\" is reported as OPTION_IGNORED; remove it"),
-  modelInstancesIgnored("instances.model", "embeddedLights", false, true, "actor.option-ignored", "the lights inside a model file are placed once per model, so instances.model \"embeddedLights\" is reported as OPTION_IGNORED; remove it, or use the lights option for one point light per instance"),
+  modelInstances("instances.model", "embeddedLights", false, true, "actor.embeddedLights"),
   // S5-WP19-04: fields scene fog never reads are recorded as OPTION_IGNORED (an `option-ignored`
   // degradation; strict mounts throw).
   fogIgnored("effects.fog", "alphaOverLife", [1, 0], [0, 1], "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"alphaOverLife\" (it is reported as OPTION_IGNORED)"),

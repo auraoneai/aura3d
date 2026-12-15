@@ -542,6 +542,8 @@ export interface AuraReadinessOptions {
 }
 
 export interface AuraApp {
+  /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
+  exportScene(options?: { signal?: AbortSignal }): Promise<import("@aura3d/assets/exporters").AuraExportScene>;
   readonly canvas?: HTMLCanvasElement;
   readonly scene: AuraSceneSnapshot;
   readonly backend: AuraBackend;
@@ -1033,6 +1035,7 @@ type InspectMountedFrame = (options?: import("../../app/inspectFrame.js").FrameI
   ReturnType<typeof import("../../app/inspectFrame.js").inspectFrame>;
 
 export interface WebGLRenderController {
+  exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };
   inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
   setPerformanceQuality?(settings: AuraPerformanceQuality): void;
@@ -1180,6 +1183,7 @@ export interface ProductionRuntimeLightDescriptor {
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 
 export interface WebGLSceneRenderer {
+  exportResources?: WebGLRenderController["exportResources"];
   inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;
   readonly diagnostics: AuraRendererDiagnosticReport;

@@ -1,3 +1,7 @@
+import { compilePostDag, replayPostChainEdit } from "../../../packages/engine/src/agent-api/post/postDag";
+import { createPostChain, createPostChainHandle } from "../../../packages/engine/src/agent-api/post/postChain";
+import { postEffectBuilders } from "../../../packages/engine/src/agent-api/nodes/effects.post";
+
 import { describe, expect, it, vi } from "vitest";
 import { postPassLibrary as pass } from "../../../packages/engine/src/agent-api/nodes/effects.passes";
 import { drawScenePass, type ScenePassOptions } from "../../../packages/engine/src/agent-api/post/scenePass";
@@ -8,6 +12,16 @@ import { setCustomPassGlUniform } from "../../../packages/rendering/src/post/Cus
 import type { PostPassDescriptor } from "../../../packages/rendering/src/contracts/post";
 
 describe("composer draws", () => {
+  it("checks shader entry points, declared input space and authored uniform sizes", () => {
+    const glsl = "uniform mat3 m; void main(){outColor=vec4(m * vec3(v_uv, 1.0), 1.0);}";
+    expect(pass.fullscreen({ glsl, inputSpace: "display" }).insertAt).toBe("after-tonemap");
+    expect(() => pass.fullscreen({ glsl, inputSpace: "display", insertAt: "before-tonemap" })).toThrow(/inputSpace/);
+    expect(() => pass.fullscreen({ glsl, wgsl: "@vertex fn vs_post(){}" })).toThrow(/fragment/);
+    expect(() => pass.fullscreen({ glsl, uniforms: { m: [1,2,3] } })).toThrow(/uniform/);
+    expect(() => pass.fullscreen({ glsl, vertex: { glsl: "void main(){}", wgsl: "@vertex fn wrong(){}" } })).toThrow(/vs_post/);
+    expect(pass.fullscreen({ glsl, vertex: { glsl: "void main(){}", wgsl: "@vertex fn vs_post(){}" } }).vertex?.wgsl).toContain("vs_post");
+  });
+
   it("packs column-major matrices and array elements in separate slots", () => {
     const program = translate(`uniform mat3 uv; uniform float weights[2]; uniform vec2 offset;
       void main(){ vec3 p = uv * vec3(v_uv, 1.0); outColor = texture(u_color, p.xy + offset) * weights[1]; }`);
@@ -66,10 +80,6 @@ describe("composer draws", () => {
     expect(pass.copy().mask).toBeUndefined();
   });
 });
-
-import { compilePostDag, replayPostChainEdit } from "../../../packages/engine/src/agent-api/post/postDag";
-import { createPostChain, createPostChainHandle } from "../../../packages/engine/src/agent-api/post/postChain";
-import { postEffectBuilders } from "../../../packages/engine/src/agent-api/nodes/effects.post";
 
 describe("composer graph", () => {
   const resources = {

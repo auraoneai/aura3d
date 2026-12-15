@@ -49,7 +49,7 @@ export interface AuraLutAssetRef {
  * (0 neutral, +temperature warmer, +tint magenta; 0.2 ≈ a "+20" white-balance
  * slider), `lift` (additive, default 0), `gamma`/`gain` (default 1) and the
  * `shadows`/`midtones`/`highlights` multipliers (default 1). `lut` binds a
- * `.cube` in the S10b display grade at `lutIntensity` (0..1, default 1).
+ * `.cube` or a `bakeColorLutTexture` result in the S10b display grade at `lutIntensity` (0..1, default 1).
  * The `AuraEffectNode` field widening is a lane E-D `nodes/types.ts` handoff;
  * this local type keeps the factory typed until it lands.
  */
@@ -63,7 +63,7 @@ export interface AuraColorGradeOptions extends Omit<AuraEffectNode, "kind" | "ef
   readonly shadows?: AuraGradeRgb;
   readonly midtones?: AuraGradeRgb;
   readonly highlights?: AuraGradeRgb;
-  readonly lut?: AuraLutAssetRef | string;
+  readonly lut?: AuraLutAssetRef | string | import("@aura3d/assets/importers").BakedColorLut;
   readonly lutIntensity?: number;
 }
 
@@ -288,7 +288,7 @@ export const postEffectBuilders = {
    * Root color-grade node (muse3jsparity-PRD A3). contrast/saturation run in
    * the fused present; GU47 E-C: temperature/tint/lift/gamma/gain/shadows/
    * midtones/highlights run in the S10 linear grade and `lut` (a `.cube`
-   * asset or URL) in the S10b display grade on the v2 chain.
+   * asset, URL or baked table) in the S10b display grade on the v2 chain.
    */
   colorGrade: (options: AuraColorGradeOptions = {}) => {
     const fields = options as unknown as Record<string, unknown>;

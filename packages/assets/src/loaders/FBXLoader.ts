@@ -416,13 +416,31 @@ function trs(translation: Vec3 = [0, 0, 0], rotation: Quat = [0, 0, 0, 1], scale
     translation[0], translation[1], translation[2], 1
   ];
 }
-function staticTransform(model: Node, order: number): number[] {
-  const translation = propVec(model, "Lcl Translation", [0, 0, 0]), rotation = propVec(model, "Lcl Rotation", [0, 0, 0]), scale = propVec(model, "Lcl Scaling", [1, 1, 1]);
-  const rotationOffset = propVec(model, "RotationOffset", [0, 0, 0]), rotationPivot = propVec(model, "RotationPivot", [0, 0, 0]);
-  const scaleOffset = propVec(model, "ScalingOffset", [0, 0, 0]), scalePivot = propVec(model, "ScalingPivot", [0, 0, 0]);
-  const pre = quaternion(propVec(model, "PreRotation", [0, 0, 0]), order), post = quaternion(propVec(model, "PostRotation", [0, 0, 0]), order);
-  const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];
-  return [trs(translation), trs(rotationOffset), trs(rotationPivot), trs(undefined, pre), trs(undefined, quaternion(rotation, order)), trs(undefined, [-post[0], -post[1], -post[2], post[3]]), trs(neg(rotationPivot)), trs(scaleOffset), trs(scalePivot), trs(undefined, undefined, scale), trs(neg(scalePivot))].reduce(multiply, IDENTITY);
+const transformNames = ["Lcl Translation", "Lcl Rotation", "Lcl Scaling", "PreRotation", "PostRotation", "RotationPivot", "RotationOffset", "ScalingPivot", "ScalingOffset"] as const;
+function transformSampler(model: Node, tracks = new Map<string, Track>()) {
+  const order = propNumber(model, "RotationOrder", 0);
+  const sources = transformNames.map(name => ({
+    initial: propVec(model, name, name === "Lcl Scaling" ? [1, 1, 1] : [0, 0, 0]),
+    track: tracks.get(name)
+  }));
+  return (time: number) => {
+    const read = (i: number): Vec3 => {
+      const { initial, track } = sources[i]!;
+      return track ? initial.map((v, axis) => sample(track.curves[axis], time, v)) as Vec3 : initial;
+    };
+    const translation = [...read(0)] as Vec3, scale = read(2);
+    const pre = quaternion(read(3)), post = quaternion(read(4));
+    const rotation = multiplyQuat(multiplyQuat(pre, quaternion(read(1), order)), [-post[0], -post[1], -post[2], post[3]]);
+    // T * Roff * Rp * R * -Rp * Soff * Sp * S * -Sp. Fold the
+    // pivot translations into T without decomposing a negative scale.
+    const rp = read(5), ro = read(6), sp = read(7), so = read(8);
+    const basis = trs(undefined, rotation);
+    for (let i = 0; i < 3; i++) {
+      translation[i] += ro[i]! + rp[i]!;
+      for (let j = 0; j < 3; j++) translation[i] += basis[j * 4 + i]! * (so[j]! + sp[j]! * (1 - scale[j]!) - rp[j]!);
+    }
+    return { translation, rotation, scale };
+  };
 }
 function inverse(matrix: readonly number[]): number[] {
   if (matrix.length !== 16 || matrix.some((n) => !Number.isFinite(n))) throw new Error("FBX_INVALID_MATRIX: expected 16 finite values");
@@ -464,14 +482,70 @@ function skinForGeometry(geometryId: string, objects: Map<string, Node>, incomin
   if ([...result.influences.values()].some((entries) => entries.filter((x) => x.weight > 0).length > 4)) diagnostics.push({ code: "FBX_SKIN_INFLUENCES_TRUNCATED", message: "Only the four largest joint influences per control point are retained and normalized.", severity: "warning" });
   return result;
 }
+interface Shape {
+  geometry: string;
+  name: string;
+  offsets: Map<number, number>;
+  positions: number[];
+  normals: number[];
+}
+interface BlendChannel {
+  id: string;
+  initial: number;
+  thresholds: number[];
+  shapes: Shape[];
+}
+function blendChannels(geometry: string, objects: Map<string, Node>, incoming: Map<string, Link[]>, limit: Limits): BlendChannel[] {
+  const linked = (id: string, kind: string) => (incoming.get(id) ?? []).filter(link => objects.get(link.child)?.values[2] === kind);
+  return linked(geometry, "BlendShape").flatMap(blend => linked(blend.child, "BlendShapeChannel").map(({ child: id }) => {
+    const channel = objects.get(id)!;
+    const shapes = linked(id, "Shape").map(link => {
+      const shape = objects.get(link.child)!;
+      const indices = array(child(shape, "Indexes"), "shape indices");
+      chargeElements(limit, indices.length);
+      const positions = array(child(shape, "Vertices"), "shape deltas");
+      const normals = array(child(shape, "Normals"), "shape normals");
+      const offsets = new Map(indices.map((vertex, i) => [vertex, i * 3]));
+      if (!indices.length || indices.length !== offsets.size || positions.length !== indices.length * 3 ||
+          (normals.length && normals.length !== positions.length)) throw new Error("FBX_INVALID_SHAPE: inconsistent deltas");
+      return { geometry, name: cleanName(text(shape.values[1])) || cleanName(text(channel.values[1])), offsets, positions, normals };
+    });
+    const thresholds = array(child(channel, "FullWeights"), "shape thresholds");
+    if (!thresholds.length && shapes.length === 1) thresholds.push(100);
+    if (!shapes.length || shapes.length !== thresholds.length || thresholds.some((v, i) => v <= (thresholds[i - 1] ?? 0))) {
+      throw new Error("FBX_INVALID_SHAPE: expected increasing full weights for each target");
+    }
+    const initial = propNumber(channel, "DeformPercent", number(scalar(child(channel, "DeformPercent"), "0"), "shape weight"));
+    return { id, initial, thresholds, shapes };
+  }));
+}
+
+// FBX progressive targets are absolute deltas from the neutral pose. Between
+// thresholds only the two adjacent targets contribute, in complementary amounts.
+function blendWeights(channel: BlendChannel, percent = channel.initial): number[] {
+  const weights = channel.thresholds.map(() => 0);
+  let i = 0;
+  while (i + 1 < weights.length && percent > channel.thresholds[i]!) i++;
+  const lower = channel.thresholds[i - 1] ?? 0;
+  const fraction = (percent - lower) / (channel.thresholds[i]! - lower);
+  weights[i] = fraction;
+  if (i) weights[i - 1] = 1 - fraction;
+  return weights;
+}
+
 interface MeshBuild { primitives: Record<string, unknown>[]; skin?: SkinData }
-function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits): MeshBuild {
+function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits): MeshBuild {
   const positions = array(child(geometry, "Vertices"), "vertex"); const polygonIndices = array(child(geometry, "PolygonVertexIndex"), "polygon index");
   if (!positions.length || positions.length % 3 || !polygonIndices.length) throw new Error("FBX_INVALID_MESH: missing positions or polygons");
   if (skin && [...skin.influences.keys()].some((index) => index >= positions.length / 3)) throw new Error("FBX_INVALID_SKIN: cluster references missing vertex");
-  if (children(geometry, "LayerElementUV").length > 1) diagnostics.push({ code: "FBX_EXTRA_UV_SETS", message: "Only the first UV set is represented.", severity: "warning" });
+  const geometryId = identifier(geometry);
+  for (const shape of shapes) if (shape.geometry === geometryId) {
+    for (const index of shape.offsets.keys()) {
+      if (!Number.isInteger(index) || index < 0 || index >= positions.length / 3) throw new Error("FBX_INVALID_SHAPE: missing control point");
+    }
+  }
   const normals = layer(child(geometry, "LayerElementNormal"), "Normals", ["NormalsIndex", "NormalIndex"], 3);
-  const uvs = layer(child(geometry, "LayerElementUV"), "UV", ["UVIndex"], 2);
+  const uvs = children(geometry, "LayerElementUV").map(node => layer(node, "UV", ["UVIndex"], 2)!);
   // Vertex colours are RGBA doubles in the same linear space as material colours.
   if (children(geometry, "LayerElementColor").length > 1) diagnostics.push({ code: "FBX_EXTRA_COLOR_SETS", message: "Only the first vertex colour set is represented.", severity: "warning" });
   const colors = layer(child(geometry, "LayerElementColor"), "Colors", ["ColorIndex"], 4);
@@ -479,7 +553,7 @@ function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: Ski
   const materialMapping = scalar(child(materialsNode, "MappingInformationType"), "AllSame");
   if (materialsNode && materialMapping !== "AllSame" && materialMapping !== "ByPolygon") throw new Error(`FBX_UNSUPPORTED_MATERIAL_MAPPING: ${materialMapping}`);
   const polygonMaterials = array(child(materialsNode, "Materials"), "material index");
-  const groups = new Map<number, { p: number[]; n: number[]; uv: number[]; color: number[]; joints: number[]; weights: number[] }>();
+  const groups = new Map<number, { p: number[]; n: number[]; uv: number[][]; vertices: number[]; color: number[]; joints: number[]; weights: number[] }>();
   let polygon = 0, start = 0;
   for (let cursor = 0; cursor < polygonIndices.length; cursor++) {
     if (!Number.isInteger(polygonIndices[cursor])) throw new Error("FBX_INVALID_MESH: non-integer polygon index");
@@ -496,13 +570,18 @@ function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: Ski
     if (!Number.isInteger(slot) || slot < 0 || (materialIndexes.length && slot >= materialIndexes.length)) throw new Error("FBX_INVALID_MATERIAL: material index out of range");
     if (!materialIndexes.length && materialsNode && !diagnostics.some((d) => d.code === "FBX_MATERIAL_UNBOUND")) diagnostics.push({ code: "FBX_MATERIAL_UNBOUND", message: "Mesh material indices have no material connected to the model; default material is used.", severity: "warning" });
     const material = materialIndexes[slot] ?? -1;
-    const group = groups.get(material) ?? { p: [], n: [], uv: [], color: [], joints: [], weights: [] }; groups.set(material, group);
+    let group = groups.get(material);
+    if (!group) {
+      group = { p: [], n: [], uv: uvs.map(() => []), vertices: [], color: [], joints: [], weights: [] };
+      groups.set(material, group);
+    }
     for (const tri of triangles) {
       const selected = tri.map((index) => corners[index]!); const faceNormal = triangleNormal(selected[0]!.position, selected[1]!.position, selected[2]!.position);
       for (const corner of selected) {
-        chargeElements(limit, 6 + (uvs ? 2 : 0) + (colors ? 4 : 0) + (skin ? 8 : 0));
+        chargeElements(limit, 7 + uvs.length * 2 + (colors ? 4 : 0) + (skin ? 8 : 0));
         group.p.push(...corner.position); group.n.push(...(normals ? layerValue(normals, corner.vertex, corner.corner, polygon) : faceNormal));
-        if (uvs) group.uv.push(...layerValue(uvs, corner.vertex, corner.corner, polygon));
+        group.vertices.push(corner.vertex);
+        uvs.forEach((uv, i) => group.uv[i]!.push(...layerValue(uv, corner.vertex, corner.corner, polygon)));
         if (colors) group.color.push(...layerValue(colors, corner.vertex, corner.corner, polygon).map((value) => Math.min(1, Math.max(0, value))));
         if (skin) {
           const influences = [...(skin.influences.get(corner.vertex) ?? [])].filter((entry) => entry.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 4);
@@ -519,10 +598,24 @@ function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: Ski
   if (!groups.size) throw new Error("FBX_INVALID_MESH: no faces");
   const primitives = [...groups].map(([material, group]) => {
     const attributes: Record<string, number> = { POSITION: builder.add(group.p, 3, "float", true), NORMAL: builder.add(group.n, 3) };
-    if (group.uv.length) attributes.TEXCOORD_0 = builder.add(group.uv, 2);
+    group.uv.forEach((uv, i) => { attributes[`TEXCOORD_${i}`] = builder.add(uv, 2); });
+    // Expand sparse control-point deltas in exactly the same corner order as
+    // the material primitive. Other geometries on this model get zero deltas.
+    const targets = shapes.map(shape => {
+      const expand = (data: number[], bounds: boolean) => {
+        chargeElements(limit, group.p.length);
+        const values = Array<number>(group.p.length).fill(0);
+        if (shape.geometry === geometryId) group.vertices.forEach((vertex, i) => {
+          const offset = shape.offsets.get(vertex);
+          if (offset !== undefined) for (let k = 0; k < 3; k++) values[i * 3 + k] = data[offset + k]!;
+        });
+        return builder.add(values, 3, "float", bounds);
+      };
+      return { POSITION: expand(shape.positions, true), ...(shape.normals.length ? { NORMAL: expand(shape.normals, false) } : {}) };
+    });
     if (group.color.length) attributes.COLOR_0 = builder.add(group.color, 4);
     if (skin) { attributes.JOINTS_0 = builder.add(group.joints, 4, "ushort"); attributes.WEIGHTS_0 = builder.add(group.weights, 4); }
-    return { attributes, ...(material >= 0 ? { material } : {}), mode: 4 };
+    return { attributes, ...(targets.length ? { targets } : {}), ...(material >= 0 ? { material } : {}), mode: 4 };
   });
   return { primitives, ...(skin ? { skin } : {}) };
 }
@@ -557,11 +650,7 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
   if (!models.length) throw new Error("FBX_INVALID_DOCUMENT: no Model objects");
   const modelIndex = new Map(models.map(([id], i) => [id, i + 1]));
   const modelNodes: Array<Record<string, unknown>> = models.map(([id, n]) => {
-    const rotationOrder = propNumber(n, "RotationOrder", 0);
-    const extra = ["PreRotation", "PostRotation", "RotationPivot", "RotationOffset", "ScalingPivot", "ScalingOffset"].some((name) => propVec(n, name, [0, 0, 0]).some((v) => v !== 0));
-    const animated = (incoming.get(id) ?? []).some((link) => objectMap.get(link.child)?.name === "AnimationCurveNode");
-    if (extra && animated) diagnostics.push({ code: "FBX_ANIMATED_PIVOT_APPROXIMATION", message: `Animated pivots or pre/post rotations on ${cleanName(text(n.values[1]))} are not applied.`, severity: "warning" });
-    const transform = extra && !animated ? { matrix: staticTransform(n, rotationOrder) } : { translation: propVec(n, "Lcl Translation", [0, 0, 0]), rotation: quaternion(propVec(n, "Lcl Rotation", [0, 0, 0]), rotationOrder), scale: propVec(n, "Lcl Scaling", [1, 1, 1]) };
+    const transform = transformSampler(n)(0);
     return { name: cleanName(text(n.values[1])) || `model-${text(n.values[0])}`, ...transform, children: [] as number[] };
   });
   const parentByModel = new Map<string, string>();
@@ -625,6 +714,7 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
   }
   const meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [], geometricNodes: Record<string, unknown>[] = [];
   // The scene path looks a node's geometry up by mesh name, so two models with the same name must not share one.
+  const morphs = new Map<number, BlendChannel[]>();
   const meshNames = new Set<string>();
   const uniqueMeshName = (name: string): string => {
     let unique = name;
@@ -637,12 +727,14 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
     if (!meshLinks.length) continue;
     const localMaterials = (incoming.get(id) ?? []).filter((link) => materialIndex.has(link.child)).map((link) => materialIndex.get(link.child)!);
     const primitives: Record<string, unknown>[] = []; let modelSkin: SkinData | undefined, sawUnskinned = false;
+    const channels = meshLinks.flatMap(link => blendChannels(link.child, objectMap, incoming, limit));
+    const shapes = channels.flatMap(channel => channel.shapes);
     for (const link of meshLinks) {
       const geometry = objectMap.get(link.child)!; const skin = skinForGeometry(link.child, objectMap, incoming, diagnostics);
       if (modelSkin && skin) throw new Error("FBX_UNSUPPORTED_SKIN: multiple skinned geometry objects on one model");
       if ((skin && sawUnskinned) || (!skin && modelSkin)) throw new Error("FBX_UNSUPPORTED_SKIN: mixed skinned and unskinned geometry on one model");
       if (!skin) sawUnskinned = true;
-      const mesh = buildMesh(geometry, localMaterials, skin, builder, diagnostics, limit); primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
+      const mesh = buildMesh(geometry, shapes, localMaterials, skin, builder, diagnostics, limit); primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
     }
     const modelNode = modelNodes[modelIndex.get(id)! - 1]!;
     const geoTranslation = propVec(model, "GeometricTranslation", [0, 0, 0]), geoRotation = propVec(model, "GeometricRotation", [0, 0, 0]), geoScale = propVec(model, "GeometricScaling", [1, 1, 1]);
@@ -652,76 +744,187 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       target = { name: `${cleanName(text(model.values[1]))}-geometry`, translation: geoTranslation, rotation: quaternion(geoRotation), scale: geoScale };
       (modelNode.children as number[]).push(1 + models.length + geometricNodes.length); geometricNodes.push(target);
     }
-    target.mesh = meshes.length; meshes.push({ name: uniqueMeshName(cleanName(text(model.values[1]))), primitives });
+    if (channels.length) morphs.set(hasGeometricTransform ? models.length + geometricNodes.length : modelIndex.get(id)!, channels);
+    target.mesh = meshes.length;
+    meshes.push({ name: uniqueMeshName(cleanName(text(model.values[1]))), primitives, ...(channels.length ? {
+      weights: channels.flatMap(channel => blendWeights(channel)), extras: { targetNames: shapes.map(shape => shape.name) }
+    } : {}) });
     if (modelSkin) {
       const joints = modelSkin.jointModels.map((joint) => { const index = modelIndex.get(joint); if (index === undefined) throw new Error("FBX_INVALID_SKIN: missing joint model"); return index; });
       target.skin = skins.length; skins.push({ name: `${cleanName(text(model.values[1]))}-skin`, joints, inverseBindMatrices: builder.add(modelSkin.inverseBind, 16) });
     }
   }
-  const animations = buildAnimations(objectMap, incoming, outgoing, modelIndex, builder, diagnostics, limit);
-  const unsupported = [...objectMap.values()].filter((n) => ["BlendShape", "BlendShapeChannel", "Shape"].includes(text(n.values[2])));
-  if (unsupported.length) diagnostics.push({ code: "FBX_UNSUPPORTED_BLEND_SHAPES", message: "Blend shape deformers are not represented.", severity: "warning" });
-  const unsupportedTypes = new Set([...objectMap.values()].filter((node) =>
-    (node.name === "Geometry" && text(node.values[2]) !== "Mesh") ||
-    (node.name === "NodeAttribute" && ["Camera", "Light"].includes(text(node.values[2])))
-  ).map((node) => `${node.name}:${text(node.values[2])}`));
+  const { cameras, lights, bindings } = sceneAttributes(objectMap, modelIndex, modelNodes, outgoing, unitInMeters, diagnostics);
+  const animations = buildAnimations(objectMap, incoming, outgoing, modelIndex, builder, diagnostics, limit, morphs, bindings);
+  const unsupportedTypes = new Set([...objectMap.values()].filter(node =>
+    node.name === "Geometry" && !["Mesh", "Shape"].includes(text(node.values[2]))
+  ).map(node => `Geometry:${text(node.values[2])}`));
   if (unsupportedTypes.size) diagnostics.push({ code: "FBX_UNSUPPORTED_OBJECTS", message: `Unrepresented FBX objects: ${[...unsupportedTypes].join(", ")}.`, severity: "warning" });
+  const extensionsUsed = [];
+  if (lights.length) extensionsUsed.push("KHR_lights_punctual");
+  if (bindings.some(binding => binding.animated)) extensionsUsed.push("KHR_animation_pointer");
   const gltf: Record<string, unknown> = {
     asset: { version: "2.0", generator: "Aura3D FBX import" },
     buffers: [{ uri: `data:application/octet-stream;base64,${base64(builder.bytes())}`, byteLength: builder.bytes().byteLength }],
     bufferViews: builder.views, accessors: builder.accessors,
     nodes: [{ name: "FBX coordinate and unit conversion", matrix: rootMatrix, children: roots }, ...modelNodes, ...geometricNodes],
+    ...(cameras.length ? { cameras } : {}),
+    ...(extensionsUsed.length ? { extensionsUsed } : {}),
+    ...(lights.length ? { extensions: { KHR_lights_punctual: { lights } } } : {}),
     scenes: [{ nodes: [0] }], scene: 0, meshes, materials, images, textures, skins, animations
   };
   return { gltf, version, unitInMeters, dependencies: [...new Set(dependencies)], diagnostics, embeddedTexturePixels: limit.texturePixels };
 }
 
-interface Curve { times: number[]; values: number[] }
+interface Binding {
+  id: string;
+  property: string;
+  pointer: string;
+  initial: number[];
+  convert: (v: number) => number;
+  animated?: boolean;
+}
+function sceneAttributes(objects: Map<string, Node>, modelIndex: Map<string, number>, nodes: Record<string, unknown>[],
+  outgoing: Map<string, Link[]>, unit: number, diagnostics: FBXDiagnostic[]) {
+  const cameras: Record<string, unknown>[] = [], lights: Record<string, unknown>[] = [], bindings: Binding[] = [];
+  for (const [id, attr] of objects) {
+    const kind = text(attr.values[2]), name = cleanName(text(attr.values[1]));
+    if (attr.name === "Constraint") diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} (${kind}) requires baked motion.`, severity: "warning" });
+    if (attr.name !== "NodeAttribute" || (kind !== "Camera" && kind !== "Light")) continue;
+    const owners = (outgoing.get(id) ?? []).flatMap(link => modelIndex.has(link.parent) ? [nodes[modelIndex.get(link.parent)! - 1]!] : []);
+    if (!owners.length) {
+      diagnostics.push({ code: "FBX_UNBOUND_ATTRIBUTE", message: `${kind} ${name} has no owning model.`, severity: "warning" });
+      continue;
+    }
+    const bind = (property: string, pointer: string, fallback: number, convert: Binding["convert"]) => {
+      const value = propNumber(attr, property, fallback);
+      bindings.push({ id, property, pointer, initial: [value], convert });
+      return convert(value);
+    };
+    if (kind === "Camera") {
+      const type = propNumber(attr, "CameraProjectionType", 0) === 1 ? "orthographic" : "perspective";
+      const path = `/cameras/${cameras.length}/${type}/`;
+      const znear = bind("NearPlane", path + "znear", 0.1 / unit, v => v * unit);
+      const zfar = bind("FarPlane", path + "zfar", 1000 / unit, v => v * unit);
+      const aspectRatio = propNumber(attr, "AspectWidth", 1) / propNumber(attr, "AspectHeight", 1);
+      if (!(aspectRatio > 0 && Number.isFinite(aspectRatio))) throw new Error("FBX_INVALID_CAMERA: invalid aspect");
+      const projection: Record<string, number> = { znear, zfar };
+      if (type === "perspective") {
+        const aperture = propNumber(attr, "ApertureMode", 2);
+        const film = propNumber(attr, "FilmHeight", 0.612) * 25.4;
+        projection.aspectRatio = aspectRatio;
+        projection.yfov = aperture === 3
+          ? bind("FocalLength", path + "yfov", 35, v => 2 * Math.atan(film / (2 * v)))
+          : bind(aperture === 0 ? "FieldOfViewY" : "FieldOfView", path + "yfov", 45,
+            v => aperture === 1 ? 2 * Math.atan(Math.tan(v * Math.PI / 360) / aspectRatio) : v * Math.PI / 180);
+      } else {
+        projection.ymag = bind("OrthoZoom", path + "ymag", 1, v => v * unit);
+        projection.xmag = bind("OrthoZoom", path + "xmag", 1, v => v * unit * aspectRatio);
+      }
+      for (const owner of owners) owner.camera = cameras.length;
+      cameras.push({ name, type, [type]: projection });
+    } else {
+      const type = ["point", "directional", "spot"][propNumber(attr, "LightType", 0)];
+      if (!type) {
+        diagnostics.push({ code: "FBX_UNSUPPORTED_LIGHT", message: `Non-punctual light ${name} is unsupported.`, severity: "warning" });
+        continue;
+      }
+      const path = `/extensions/KHR_lights_punctual/lights/${lights.length}/`;
+      const intensity = bind("Intensity", path + "intensity", 100, v => Math.max(0, v / 100));
+      const color = propVec(attr, "Color", [1, 1, 1]);
+      bindings.push({ id, property: "Color", pointer: path + "color", initial: color, convert: v => v });
+      const spot = type === "spot" ? { innerConeAngle: propNumber(attr, "InnerAngle", 0) * Math.PI / 360, outerConeAngle: propNumber(attr, "OuterAngle", 90) * Math.PI / 360 } : undefined;
+      for (const owner of owners) owner.extensions = { KHR_lights_punctual: { light: lights.length } };
+      lights.push({ name, type, intensity, color, ...(spot ? { spot } : {}) });
+    }
+  }
+  return { cameras, lights, bindings };
+}
+
+interface Curve { times: number[]; values: number[]; flags: number[]; tangents: number[]; attributes: number[] }
+interface Track { id: string; owner: string; property: string; curves: Array<Curve | undefined> }
+function readCurve(curve: Node, diagnostics: FBXDiagnostic[], limit: Limits): Curve {
+  const times = array(child(curve, "KeyTime"), "animation time").map(v => v / FBX_TICKS);
+  const values = array(child(curve, "KeyValueFloat") ?? child(curve, "KeyValueDouble"), "animation value");
+  if (!times.length || times.length !== values.length || times.some((time, i) => i > 0 && time <= times[i - 1]!)) throw new Error("FBX_INVALID_ANIMATION: keys must have matching counts and increasing times");
+  const flags = array(child(curve, "KeyAttrFlags"), "animation flags");
+  const tangents = array(child(curve, "KeyAttrDataFloat") ?? child(curve, "KeyAttrDataDouble"), "animation tangents");
+  const counts = array(child(curve, "KeyAttrRefCount"), "animation attribute counts");
+  const attributes: number[] = [];
+  chargeElements(limit, times.length);
+  for (const [i, count] of counts.entries()) {
+    if (i >= flags.length || !Number.isInteger(count) || count <= 0 || attributes.length + count > times.length) throw new Error("FBX_INVALID_ANIMATION: invalid attribute count");
+    for (let j = 0; j < count; j++) attributes.push(i);
+  }
+  if (counts.length && attributes.length !== times.length) throw new Error("FBX_INVALID_ANIMATION: incomplete key attributes");
+  if (flags.some(flag => flag & 0x33000000)) diagnostics.push({ code: "FBX_WEIGHTED_TANGENTS", message: "Weighted or velocity tangents use unweighted Hermite slopes.", severity: "warning" });
+  return { times, values, flags, tangents, attributes };
+}
+function attribute(curve: Curve, key: number) {
+  return curve.attributes[key] ?? (curve.flags.length === 1 ? 0 : key);
+}
 function sample(curve: Curve | undefined, time: number, fallback: number): number {
   if (!curve?.times.length) return fallback;
   if (time <= curve.times[0]!) return curve.values[0]!;
   const last = curve.times.length - 1; if (time >= curve.times[last]!) return curve.values[last]!;
   let low = 0, high = last;
   while (high - low > 1) { const mid = (low + high) >>> 1; if (curve.times[mid]! <= time) low = mid; else high = mid; }
-  const fraction = (time - curve.times[low]!) / (curve.times[high]! - curve.times[low]!);
-  return curve.values[low]! + (curve.values[high]! - curve.values[low]!) * fraction;
+  const duration = curve.times[high]! - curve.times[low]!, t = (time - curve.times[low]!) / duration;
+  const a = curve.values[low]!, b = curve.values[high]!;
+  const index = attribute(curve, low), flag = curve.flags[index] ?? 4;
+  if (flag & 2) return t > 0 && (flag & 256) ? b : a;
+  if (!(flag & 8)) return a + (b - a) * t;
+  const right = curve.tangents[index * 4] ?? 0, nextLeft = curve.tangents[index * 4 + 1] ?? 0;
+  return a + (b - a) * t * t * (3 - 2 * t) + duration * t * (1 - t) * ((1 - t) * right - t * nextLeft);
 }
-function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, outgoing: ReadonlyMap<string, readonly Link[]>, modelIndex: ReadonlyMap<string, number>, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits): Record<string, unknown>[] {
-  const tracks: Array<{ id: string; node: number; path: "translation" | "rotation" | "scale"; times: number[]; values: number[] }> = [];
+
+// Bake the union of all contributing keys. Subdivide non-linear spans by both
+// normalized segment length and elapsed time so short facial motions survive.
+function timeline(tracks: Track[], bake: boolean, limit: Limits) {
+  const times = new Set<number>();
+  let step = true;
+  for (const track of tracks) for (const curve of track.curves) if (curve) {
+    curve.times.forEach((time, i) => {
+      times.add(time);
+      if (i + 1 === curve.times.length) return;
+      const flag = curve.flags[attribute(curve, i)] ?? 4;
+      const duration = curve.times[i + 1]! - time;
+      if ((flag & 2) && !(flag & 256)) return;
+      step = false;
+      if (!bake && !(flag & 10)) return;
+      const count = Math.max(16, Math.ceil(duration * 60));
+      chargeElements(limit, count);
+      for (let j = 1; j < count; j++) times.add(time + duration * j / count);
+    });
+  }
+  return { times: [...times].sort((a, b) => a - b), interpolation: step ? "STEP" : "LINEAR" };
+}
+function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, outgoing: ReadonlyMap<string, readonly Link[]>,
+  modelIndex: ReadonlyMap<string, number>, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits,
+  morphs: Map<number, BlendChannel[]>, bindings: Binding[]): Record<string, unknown>[] {
+  const tracks: Track[] = [];
+  const morphIds = new Set([...morphs.values()].flatMap(channels => channels.map(channel => channel.id)));
   for (const [id, curveNode] of objects) {
     if (curveNode.name !== "AnimationCurveNode") continue;
-    const targets = (outgoing.get(id) ?? []).filter((l) => modelIndex.has(l.parent));
-    if (targets.length > 1) throw new Error("FBX_UNSUPPORTED_ANIMATION: curve node targets multiple models");
-    const targetLink = targets[0];
-    if (!targetLink) continue;
-    const path = targetLink.property === "Lcl Translation" ? "translation" : targetLink.property === "Lcl Rotation" ? "rotation" : targetLink.property === "Lcl Scaling" ? "scale" : undefined;
-    if (!path) { diagnostics.push({ code: "FBX_UNSUPPORTED_ANIMATION_TARGET", message: `Animation target ${targetLink.property} is not represented.`, severity: "warning" }); continue; }
-    const model = objects.get(targetLink.parent)!;
-    const fallback = propVec(model, targetLink.property, path === "scale" ? [1, 1, 1] : [0, 0, 0]);
-    const curves: Array<Curve | undefined> = [undefined, undefined, undefined];
-    for (const link of (incoming.get(id) ?? []).filter((l) => objects.get(l.child)?.name === "AnimationCurve")) {
-      const axis = /(?:\||^)([XYZ])$/i.exec(link.property)?.[1]?.toUpperCase();
-      if (!axis) { diagnostics.push({ code: "FBX_UNSUPPORTED_ANIMATION_COMPONENT", message: `Animation component ${link.property} is not represented.`, severity: "warning" }); continue; }
-      const index = "XYZ".indexOf(axis); if (curves[index]) throw new Error("FBX_INVALID_ANIMATION: duplicate component curve");
-      const curve = objects.get(link.child)!;
-      const times = array(child(curve, "KeyTime"), "animation time").map((v) => v / FBX_TICKS);
-      const values = array(child(curve, "KeyValueFloat") ?? child(curve, "KeyValueDouble"), "animation value");
-      if (!times.length || times.length !== values.length || times.some((time, i) => i > 0 && time <= times[i - 1]!)) throw new Error("FBX_INVALID_ANIMATION: keys must have matching counts and increasing times");
-      const flags = array(child(curve, "KeyAttrFlags"), "animation flags");
-      if (flags.some((flag) => (flag & 8) !== 0 || (flag & 2) !== 0)) diagnostics.push({ code: "FBX_ANIMATION_INTERPOLATION_APPROXIMATION", message: "Non-linear or constant FBX key interpolation is sampled linearly.", severity: "warning" });
-      curves[index] = { times, values };
+    const curves: Track["curves"] = [];
+    for (const link of incoming.get(id) ?? []) {
+      const source = objects.get(link.child);
+      if (source?.name !== "AnimationCurve") continue;
+      const component = link.property.split("|").pop()!.toUpperCase();
+      const axis = "XYZ".indexOf(component);
+      const index = axis >= 0 ? axis : Math.max(0, "RGB".indexOf(component));
+      if (curves[index]) throw new Error("FBX_INVALID_ANIMATION: duplicate component curve");
+      curves[index] = readCurve(source, diagnostics, limit);
     }
-    const times = [...new Set(curves.flatMap((curve) => curve?.times ?? []))].sort((a, b) => a - b);
-    if (!times.length) continue;
-    chargeElements(limit, times.length * (path === "rotation" ? 4 : 3));
-    const values: number[] = [];
-    const order = propNumber(model, "RotationOrder", 0);
-    for (const time of times) {
-      const value: Vec3 = [sample(curves[0], time, fallback[0]), sample(curves[1], time, fallback[1]), sample(curves[2], time, fallback[2])];
-      values.push(...(path === "rotation" ? quaternion(value, order) : value));
+    if (!curves.length) continue;
+    for (const { parent: owner, property } of outgoing.get(id) ?? []) {
+      if (objects.get(owner)?.name === "AnimationLayer") continue;
+      if ((modelIndex.has(owner) && transformNames.some(name => name === property)) ||
+          (morphIds.has(owner) && property === "DeformPercent") ||
+          bindings.some(binding => binding.id === owner && binding.property === property)) {
+        tracks.push({ id, owner, property, curves });
+      } else diagnostics.push({ code: "FBX_UNSUPPORTED_ANIMATION_TARGET", message: `Animation target ${property} is not represented.`, severity: "warning" });
     }
-    if (path === "rotation") diagnostics.push({ code: "FBX_ANIMATION_EULER_APPROXIMATION", message: "Euler key values become quaternion keys; interpolation between keys may differ.", severity: "warning" });
-    tracks.push({ id, node: modelIndex.get(targetLink.parent)!, path, times, values });
   }
   if (!tracks.length) return [];
   const groups: Array<{ name: string; ids: Set<string> }> = [], assigned = new Set<string>();
@@ -741,16 +944,53 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
   const clips: Record<string, unknown>[] = [];
   for (const group of groups) {
     const selected = tracks.filter((track) => group.ids.has(track.id)); if (!selected.length) continue;
-    const first = selected.reduce((min, track) => Math.min(min, track.times[0]!), Infinity); const shift = first < 0 ? -first : 0;
-    const samplers: Record<string, unknown>[] = [], channels: Record<string, unknown>[] = [], targets = new Set<string>();
+    const sources = new Map<string, Map<string, Track>>();
+    let first = 0;
     for (const track of selected) {
-      const key = `${track.node}:${track.path}`;
-      if (targets.has(key)) throw new Error("FBX_UNSUPPORTED_ANIMATION: multiple curves target one property in a layer");
-      targets.add(key);
-      const times = track.times.map((time) => time + shift);
-      if (times.some((time, i) => i > 0 && Math.fround(time) <= Math.fround(times[i - 1]!))) throw new Error("FBX_INVALID_ANIMATION: key times collapse at float precision");
-      const input = builder.add(times, 1, "float", true), output = builder.add(track.values, track.path === "rotation" ? 4 : 3);
-      samplers.push({ input, output, interpolation: "LINEAR" }); channels.push({ sampler: samplers.length - 1, target: { node: track.node, path: track.path } });
+      const byProperty = sources.get(track.owner) ?? new Map<string, Track>();
+      if (byProperty.has(track.property)) throw new Error("FBX_UNSUPPORTED_ANIMATION: multiple curves target one property in a layer");
+      byProperty.set(track.property, track);
+      sources.set(track.owner, byProperty);
+      for (const curve of track.curves) if (curve) first = Math.min(first, curve.times[0]!);
+    }
+    const shift = -first;
+    const samplers: Record<string, unknown>[] = [], channels: Record<string, unknown>[] = [];
+    function emit(tracks: Track[], bake: boolean, width: number, target: Record<string, unknown>, evaluate: (time: number) => number[]) {
+      const { times, interpolation } = timeline(tracks, bake, limit);
+      const shifted = times.map(time => time + shift);
+      if (shifted.some((time, i) => i > 0 && Math.fround(time) <= Math.fround(shifted[i - 1]!))) throw new Error("FBX_INVALID_ANIMATION: key times collapse at float precision");
+      chargeElements(limit, times.length * width);
+      const input = builder.add(shifted, 1, "float", true);
+      const output = builder.add(times.flatMap(evaluate), target.path === "weights" ? 1 : width);
+      samplers.push({ input, output, interpolation });
+      channels.push({ sampler: samplers.length - 1, target });
+    }
+    for (const [owner, properties] of sources) {
+      const node = modelIndex.get(owner);
+      if (node === undefined) continue;
+      const transform = transformSampler(objects.get(owner)!, properties);
+      const transforms = [...properties.values()];
+      const rotating = transforms.some(track => ["Lcl Rotation", "PreRotation", "PostRotation"].includes(track.property));
+      emit(transforms, rotating, 3, { node, path: "translation" }, t => transform(t).translation);
+      if (rotating) emit(transforms, true, 4, { node, path: "rotation" }, t => transform(t).rotation);
+      if (properties.has("Lcl Scaling")) emit([properties.get("Lcl Scaling")!], false, 3, { node, path: "scale" }, t => transform(t).scale);
+    }
+    for (const [node, targets] of morphs) {
+      const active = targets.flatMap(channel => sources.get(channel.id)?.get("DeformPercent") ?? []);
+      if (!active.length) continue;
+      const width = targets.reduce((n, channel) => n + channel.shapes.length, 0);
+      emit(active, targets.some(channel => channel.shapes.length > 1), width, { node, path: "weights" }, t => targets.flatMap(channel => {
+        const curve = sources.get(channel.id)?.get("DeformPercent")?.curves[0];
+        return blendWeights(channel, sample(curve, t, channel.initial));
+      }));
+    }
+    for (const binding of bindings) {
+      const track = sources.get(binding.id)?.get(binding.property);
+      if (!track) continue;
+      binding.animated = true;
+      const target = { path: "pointer", extensions: { KHR_animation_pointer: { pointer: binding.pointer } } };
+      emit([track], binding.pointer.endsWith("/yfov"), binding.initial.length, target,
+        t => binding.initial.map((v, i) => binding.convert(sample(track.curves[i], t, v))));
     }
     if (shift) diagnostics.push({ code: "FBX_ANIMATION_TIME_SHIFT", message: `Negative animation time was shifted by ${shift} seconds.`, severity: "warning" });
     clips.push({ name: group.name, samplers, channels });
@@ -842,6 +1082,11 @@ export class FBXLoader implements AssetLoader<FBXAsset> {
     };
     const output: FBXAsset = {
       url: documentUrl,
+      gltfAssetId: inner.gltfAssetId,
+      nodeIndexForTrack: inner.nodeIndexForTrack,
+      animationPointerForTrack: inner.animationPointerForTrack,
+      sceneIncludesTrackTarget: inner.sceneIncludesTrackTarget,
+      skinBindingForNode: inner.skinBindingForNode,
       get disposed() { return inner.disposed; },
       loaderDiagnostics,
       images: inner.images, textures: inner.textures, materials: inner.materials, materialVariants: inner.materialVariants,

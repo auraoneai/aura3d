@@ -1,3 +1,5 @@
+import { floatToHalf } from "./HalfSample";
+import { compressEXRZip } from "./EXRZip";
 import type { AuraExportResult, AuraExportWarning } from "./ExportContext";
 
 /** A channel is a planar, row-major set of samples. `half` Uint16Array data
@@ -41,7 +43,7 @@ export interface AuraEXRExportOptions {
   /** These selectors are mandatory even when the source contains only one. */
   readonly attachment: string;
   readonly layer: string;
-  readonly compression?: "none" | "rle" | "piz";
+  readonly compression?: "none" | "rle" | "zips" | "zip" | "piz";
   readonly pizEncoder?: AuraEXRPizEncoder;
   readonly maxBytes?: number;
   readonly signal?: AbortSignal;
@@ -104,42 +106,18 @@ function box(width: number, height: number): Uint8Array {
   return concat([numberBytes(0, 4), numberBytes(0, 4), numberBytes(width - 1, 4), numberBytes(height - 1, 4)]);
 }
 
-// Round a binary32 value to nearest-even binary16, including signed zero,
-// infinities and NaNs. Input is rounded to float32 by its typed source first.
-const floatScratch = new DataView(new ArrayBuffer(4));
-function floatToHalf(value: number): number {
-  floatScratch.setFloat32(0, value, true);
-  const n = floatScratch.getUint32(0, true);
-  const sign = (n >>> 16) & 0x8000;
-  const exp = (n >>> 23) & 0xff;
-  const mantissa = n & 0x7fffff;
-  if (exp === 255) return sign | 0x7c00 | (mantissa ? 0x0200 : 0);
-  const halfExp = exp - 127 + 15;
-  if (halfExp >= 31) return sign | 0x7c00;
-  if (halfExp < -10) return sign;
-  if (halfExp <= 0) {
-    const significand = mantissa | 0x800000;
-    const shift = 14 - halfExp;
-    let rounded = significand >>> shift;
-    const remainder = significand & ((1 << shift) - 1);
-    const halfway = 1 << (shift - 1);
-    if (remainder > halfway || (remainder === halfway && (rounded & 1))) rounded++;
-    return sign | rounded;
-  }
-  let rounded = (halfExp << 10) | (mantissa >>> 13);
-  const remainder = mantissa & 0x1fff;
-  if (remainder > 0x1000 || (remainder === 0x1000 && (rounded & 1))) rounded++;
-  return sign | rounded;
-}
-
-/** OpenEXR RLE consists of even/odd byte reordering, a byte predictor, then
- * signed PackBits-style runs. Literals encode 1..127 bytes; runs 2..128. */
-function encodeRLE(raw: Uint8Array): Uint8Array {
+/** OpenEXR RLE and ZIP share byte shuffling and delta prediction. */
+function predict(raw: Uint8Array): Uint8Array {
   const predicted = new Uint8Array(raw.length);
   let n = 0;
   for (let i = 0; i < raw.length; i += 2) predicted[n++] = raw[i]!;
   for (let i = 1; i < raw.length; i += 2) predicted[n++] = raw[i]!;
   for (let i = predicted.length - 1; i > 0; i--) predicted[i] = (predicted[i]! - predicted[i - 1]! + 128) & 255;
+  return predicted;
+}
+
+function encodeRLE(raw: Uint8Array): Uint8Array {
+  const predicted = predict(raw);
   const out = new Uint8Array(raw.length + Math.ceil(raw.length / 127) + 1);
   let written = 0;
   let i = 0;
@@ -373,7 +351,7 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
     fail("EXR_SELECTION_REQUIRED", "Select both an attachment and a layer", "options");
   }
   const compression = options.compression ?? "none";
-  if (!["none", "rle", "piz"].includes(compression)) fail("EXR_UNSUPPORTED_COMPRESSION", `Unsupported EXR compression: ${String(compression)}`);
+  if (!["none", "rle", "zips", "zip", "piz"].includes(compression)) fail("EXR_UNSUPPORTED_COMPRESSION", `Unsupported EXR compression: ${String(compression)}`);
   const attachments: readonly AuraEXRAttachment[] = source.attachments;
   if (attachments.some((a) => !a || typeof a !== "object" || typeof a.name !== "string")) fail("EXR_INVALID_ATTACHMENT", "Each attachment must have a name", "attachments");
   if (attachments.filter((a) => a.name === options.attachment).length !== 1) fail("EXR_ATTACHMENT_SELECTION", "Attachment must identify exactly one source", "attachment");
@@ -477,7 +455,7 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
   const header = concat([
     Uint8Array.of(0x76, 0x2f, 0x31, 0x01, 2, 0, 0, 0),
     attribute("channels", "chlist", channelList),
-    attribute("compression", "compression", numberBytes(compression === "none" ? 0 : compression === "rle" ? 1 : 4, 1)),
+    attribute("compression", "compression", numberBytes(({ none: 0, rle: 1, zips: 2, zip: 3, piz: 4 })[compression], 1)),
     attribute("dataWindow", "box2i", box(width, height)),
     attribute("displayWindow", "box2i", box(width, height)),
     attribute("lineOrder", "lineOrder", numberBytes(0, 1)),
@@ -487,7 +465,7 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
     ...metadata,
     new Uint8Array(1)
   ]);
-  const blockLines = compression === "piz" ? 32 : 1;
+  const blockLines = compression === "piz" ? 32 : compression === "zip" ? 16 : 1;
   const blockCount = Math.ceil(height / blockLines);
   const table = new Uint8Array(blockCount * 8);
   const tableView = new DataView(table.buffer);
@@ -515,6 +493,8 @@ export function exportEXR(source: AuraEXRSource, options: AuraEXRExportOptions):
     if (compression === "rle") {
       const compressed = encodeRLE(raw);
       if (compressed.length < raw.length) payload = compressed;
+    } else if (compression === "zip" || compression === "zips") {
+      payload = compressEXRZip(predict(raw)) ?? raw;
     } else if (compression === "piz") {
       if (options.pizEncoder) {
         let compressed: Uint8Array;

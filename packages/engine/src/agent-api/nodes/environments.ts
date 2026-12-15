@@ -96,10 +96,13 @@ export interface AuraHdriUrlOptions {
   readonly reflectionUrl?: string;
   /** File format when the URL has no extension. Default: the URL extension, else `"hdr"`. */
   readonly format?: string;
+  /** Select parts, layers and levels independently when a multipart EXR contains both probes. */
+  readonly exr?: AuraAssetRef<"texture">["exr"];
+  readonly reflectionExr?: AuraAssetRef<"texture">["exr"];
 }
 
 /** A texture asset ref for an HDR image URL. The id carries an FNV-1a fingerprint of the URL, so two URLs never share one. */
-function hdriUrlAsset(url: string, format?: string): AuraAssetRef<"texture"> {
+function hdriUrlAsset(url: string, format?: string, exr?: AuraHdriUrlOptions["exr"]): AuraAssetRef<"texture"> {
   if (typeof url !== "string" || url.trim().length === 0) {
     throw Object.assign(new Error("HDRI_URL_INVALID: environments.hdri({ url }) needs a non-empty URL string"), { code: "HDRI_URL_INVALID" });
   }
@@ -110,7 +113,7 @@ function hdriUrlAsset(url: string, format?: string): AuraAssetRef<"texture"> {
   }
   const id = `hdri-${(hash >>> 0).toString(16).padStart(8, "0")}`;
   const extension = /^(?:data:|blob:)/i.test(url) ? undefined : /\.([a-z0-9]+)$/i.exec(url.split(/[?#]/, 1)[0] ?? "")?.[1]?.toLowerCase();
-  return defineAuraAssets({ [id]: { type: "texture", format: format ?? extension ?? "hdr", url } })[id] as AuraAssetRef<"texture">;
+  return defineAuraAssets({ [id]: { type: "texture", format: format ?? extension ?? "hdr", url, ...(exr ? { exr } : {}) } })[id] as AuraAssetRef<"texture">;
 }
 
 /**
@@ -141,9 +144,9 @@ const buildHdriEnvironment = (options: AuraEnvironmentOptionsV2 & ({
   environment: "hdri",
   name: options.name ?? "hdri ibl environment",
   intensity: options.intensity ?? 1,
-  texture: "url" in options ? hdriUrlAsset(options.url, options.format) : requireHdriTexture(options.texture, "texture"),
+  texture: "url" in options ? hdriUrlAsset(options.url, options.format, options.exr) : requireHdriTexture(options.texture, "texture"),
   ...("url" in options
-    ? (options.reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(options.reflectionUrl, options.format) } : {})
+    ? (options.reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(options.reflectionUrl, options.format, options.reflectionExr) } : {})
     : (options.reflectionTexture !== undefined ? { reflectionTexture: requireHdriTexture(options.reflectionTexture, "reflectionTexture") } : {})),
   ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
   ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),

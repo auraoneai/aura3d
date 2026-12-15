@@ -115,7 +115,7 @@ function positiveLimit(value: number, name: string): void {
 export function resolveNativeVertexLayouts(format: VertexFormat, limits: NativeVertexLimits = {}): readonly (NativeVertexBufferLayout | null)[] {
   const layouts: (NativeVertexBufferLayout | null)[] = [];
   for (const stream of format.streams) {
-    if (stream.stepMode === "instance" && stream.divisor !== 1) fail("WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", `stream ${stream.slot} instance divisor must be one`);
+    // WebGPUDevice expands repeated source records before native binding.
     while (layouts.length <= stream.slot) layouts.push(null);
     layouts[stream.slot] = {
       arrayStride: stream.stride,

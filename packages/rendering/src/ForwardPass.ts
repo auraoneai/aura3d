@@ -839,6 +839,9 @@ export interface RenderItemInstanceAttribute {
   readonly data: Float32Array | readonly number[];
   readonly normalized?: boolean;
   readonly divisor?: number;
+  /** Float elements per record and field offset within a shared source. */
+  readonly stride?: number;
+  readonly offset?: number;
 }
 
 /**
@@ -6178,17 +6181,22 @@ function createExtraInstanceAttributeBindings(
 
   const attributes: InstanceVertexAttribute[] = [];
   const buffers: RenderBuffer[] = [];
+  for (const descriptor of descriptors) validateInstanceAttributeDescriptor(descriptor, instanceCount, item.label);
+  const shared = new Map<RenderItemInstanceAttribute["data"], RenderBuffer>();
   for (const descriptor of descriptors) {
-    validateInstanceAttributeDescriptor(descriptor, instanceCount, item.label);
     const data = descriptor.data instanceof Float32Array ? descriptor.data : new Float32Array(descriptor.data);
-    const stride = descriptor.components * 4;
-    const buffer = device.createBuffer("vertex", data.byteLength, data);
-    buffers.push(buffer);
+    const stride = (descriptor.stride ?? descriptor.components) * 4;
+    let buffer = shared.get(descriptor.data);
+    if (!buffer) {
+      buffer = device.createBuffer("vertex", data.byteLength, data);
+      shared.set(descriptor.data, buffer);
+      buffers.push(buffer);
+    }
     attributes.push({
       buffer,
       shaderName: descriptor.shaderName,
       components: descriptor.components,
-      offset: 0,
+      offset: (descriptor.offset ?? 0) * 4,
       stride,
       normalized: descriptor.normalized ?? false,
       divisor: descriptor.divisor ?? 1
@@ -6209,13 +6217,16 @@ function validateInstanceAttributeDescriptor(descriptor: RenderItemInstanceAttri
     });
   }
   const data = descriptor.data instanceof Float32Array ? descriptor.data : new Float32Array(descriptor.data);
-  if (data.length !== instanceCount * descriptor.components || !Array.from(data).every(Number.isFinite)) {
+  const { divisor = 1, stride = descriptor.components, offset = 0 } = descriptor;
+  const expectedLength = Math.ceil(instanceCount / divisor) * stride;
+  if (!Number.isSafeInteger(divisor) || divisor < 1 || !Number.isSafeInteger(stride) || !Number.isSafeInteger(offset)
+    || offset < 0 || offset + descriptor.components > stride || data.length !== expectedLength || !data.every(Number.isFinite)) {
     throw new RenderDeviceError("Instance attribute data must contain finite values for every instance", "INSTANCE_ATTRIBUTE_CONTRACT", {
       label,
       shaderName: descriptor.shaderName,
       components: descriptor.components,
       dataLength: data.length,
-      expectedLength: instanceCount * descriptor.components
+      expectedLength
     });
   }
 }

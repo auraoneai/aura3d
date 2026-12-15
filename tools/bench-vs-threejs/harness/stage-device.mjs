@@ -1,6 +1,6 @@
-// Remote staging only. Each worker supplies an entry module exporting
-// runtime (the installed arm and its loaders) and createProbe(canvas, job).
-// Keep the hardware-specific instrumentation in the hashed graph too.
+// Remote staging only. installRoot is the worker's private package installation.
+// root is the separate, arm-specific static server directory.
+import { installedArm } from "./installed-arm.mjs";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -20,23 +20,28 @@ export function checkInputs(arm, inputs) {
   }
 }
 
-export async function stageDevice({ arm, root, id, entry, candidate, lockfileSha256, tarballSetSha256, tokens }) {
+export async function stageDevice({ arm, root, id, installRoot, candidate, lockfileSha256, tarballSetSha256, tokens }) {
   if (!manifest.arms.includes(arm) || !manifest.scenes.some(s => s.id === id) ||
       !/^[a-f0-9]{40}$/.test(candidate) || ![lockfileSha256, tarballSetSha256].every(h => /^[a-f0-9]{64}$/.test(h)) ||
       !Number.isSafeInteger(tokens) || tokens < 1) throw new Error("invalid device build inputs");
+  const installed = installedArm(arm, id, installRoot);
   const { fixtureSha256, assetsSha256, assets } = await fixtureIdentity(id, root);
   const metadata = { arm, id, candidate, lockfileSha256, tarballSetSha256, fixtureSha256,
     assetsSha256, comparator: manifest.comparator, manifestSha256: hash(manifestBytes), tokens };
   const load = arm === "aura" ? "loadAura" : "loadComparator";
   const compiled = await build({
     bundle: true, platform: "browser", format: "esm", target: "es2022", write: false, metafile: true,
-    stdin: { resolveDir: import.meta.dirname, contents: [
-      'export {runtime, createProbe} from ' + JSON.stringify(resolve(entry)) + ';',
-      'export {' + load + ' as load} from "../visual/fixtures/' + id + '/fixture.mjs";',
+    tsconfigRaw: {},
+    stdin: { resolveDir: installed.root, contents: [
+      installed.source,
+      'export {createProbe} from ' + JSON.stringify(join(import.meta.dirname, "device-probe.mjs")) + ';',
+      'export {fixture, ' + load + ' as load} from ' + JSON.stringify(resolve(import.meta.dirname, "../visual/fixtures", id, "fixture.mjs")) + ';',
       'export const metadata = ' + JSON.stringify(metadata) + ';'
     ].join("\n") }
   });
-  checkInputs(arm, Object.keys(compiled.metafile.inputs));
+  const inputs = Object.keys(compiled.metafile.inputs);
+  checkInputs(arm, inputs);
+  installed.verify(inputs);
   if (compiled.outputFiles.length !== 1 || Object.values(compiled.metafile.outputs).some(o => o.imports.length)) {
     throw new Error("device must be a self-contained module");
   }

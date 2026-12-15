@@ -16,7 +16,27 @@ export interface ColorLutDiagnostic {
   readonly message: string;
 }
 
+export type LutTransfer = "srgb" | "linear";
+
+function lutTransfer(value: LutTransfer | undefined): LutTransfer {
+  if (value !== undefined && value !== "srgb" && value !== "linear") throw new Error("COLOR_LUT_TRANSFER: unsupported transfer.");
+  return value ?? "srgb";
+}
+
+/** Uniform display texture. Treat pixels as immutable and rebake when changing grades. */
+export interface BakedColorLut {
+  readonly kind: "baked-color-lut";
+  readonly size: number;
+  readonly data: Float32Array;
+  readonly rowOrder: "red-fastest";
+  readonly transfer: "srgb";
+  readonly domainMin: readonly [0, 0, 0];
+  readonly domainMax: readonly [1, 1, 1];
+}
+
 export interface ColorLut3D {
+  readonly rowOrder: "red-fastest";
+  readonly transfer: LutTransfer;
   readonly size: number;
   readonly data: Float32Array;
   /** Minimum and maximum input color values, before the optional input grid. */
@@ -32,6 +52,7 @@ export interface Parse3DLOptions {
   readonly outputMax?: number;
   /** Axis changing fastest in the source. 3DL's common convention is blue-fastest. */
   readonly rowOrder?: LutRowOrder;
+  readonly transfer?: LutTransfer;
   readonly domainMin?: LutColor;
   readonly domainMax?: LutColor;
   readonly maxSize?: number;
@@ -49,6 +70,7 @@ export interface ImageLutOptions {
   readonly columns?: number;
   /** Flip the image's rows before reading, e.g. for bottom-origin image data. */
   readonly flipY?: boolean;
+  readonly transfer?: LutTransfer;
   readonly domainMin?: LutColor;
   readonly domainMax?: LutColor;
   readonly maxSize?: number;
@@ -86,6 +108,52 @@ function finiteParts(line: string, lineNo: number): number[] {
   const values = parts.map(Number);
   if (values.some((v) => !Number.isFinite(v))) throw new Error(`COLOR_LUT_MALFORMED: non-finite value on line ${lineNo}.`);
   return values;
+}
+
+/** Parse a 3D .cube as a source lattice. DOMAIN_* applies to input coordinates, never output rows. */
+export function parseColorCube(text: string, options: { readonly transfer?: LutTransfer; readonly maxSize?: number } = {}): ColorLut3D {
+  if (text.length > MAX_3DL_BYTES || new TextEncoder().encode(text).byteLength > MAX_3DL_BYTES) {
+    throw new RangeError("COLOR_LUT_LIMIT: .cube exceeds byte limit.");
+  }
+  const limit = sizeLimit(options.maxSize);
+  let size = 0, offset = 0;
+  let data: Float32Array | undefined;
+  let domainMin: LutColor | undefined, domainMax: LutColor | undefined;
+  for (const [index, raw] of text.split(/\r?\n/).entries()) {
+    const line = raw.split("#", 1)[0]!.trim();
+    if (!line || /^TITLE\s/.test(line)) continue;
+    const key = line.split(/\s+/, 1)[0]!;
+    if (key === "LUT_3D_SIZE") {
+      if (data) throw new Error("COLOR_LUT_SIZE: duplicate size.");
+      size = Number(line.slice(key.length));
+      validateSize(size, limit);
+      data = new Float32Array(size ** 3 * 4);
+    } else if (key === "DOMAIN_MIN" || key === "DOMAIN_MAX") {
+      const v = finiteParts(line.slice(key.length), index + 1);
+      if (v.length !== 3 || (key === "DOMAIN_MIN" ? domainMin : domainMax)) throw new Error("COLOR_LUT_DOMAIN: invalid or duplicate domain.");
+      if (key === "DOMAIN_MIN") domainMin = [v[0]!, v[1]!, v[2]!];
+      else domainMax = [v[0]!, v[1]!, v[2]!];
+    } else if (key === "LUT_3D_INPUT_RANGE") {
+      const range = finiteParts(line.slice(key.length), index + 1);
+      if (range.length !== 2 || domainMin || domainMax) throw new Error("COLOR_LUT_DOMAIN: invalid input range.");
+      domainMin = [range[0]!, range[0]!, range[0]!];
+      domainMax = [range[1]!, range[1]!, range[1]!];
+    } else {
+      const rgb = finiteParts(line, index + 1);
+      if (!data || offset >= data.length || rgb.length !== 3 || rgb.some(v => !Number.isFinite(Math.fround(v)))) {
+        throw new Error(`COLOR_LUT_MALFORMED: invalid RGB row at line ${index + 1}.`);
+      }
+      data.set(rgb, offset);
+      data[offset + 3] = 1;
+      offset += 4;
+    }
+  }
+  if (!data || offset !== data.length) throw new Error("COLOR_LUT_MALFORMED: missing size or incomplete .cube lattice.");
+  domainMin ??= [0, 0, 0];
+  domainMax ??= [1, 1, 1];
+  validateDomain(domainMin, domainMax);
+  return { size, data, domainMin, domainMax, rowOrder: "red-fastest", transfer: lutTransfer(options.transfer),
+    inputGrid: Array.from({ length: size }, (_, i) => i / (size - 1)), diagnostics: [] };
 }
 
 /**
@@ -177,7 +245,7 @@ export function parse3DLCube(text: string, options: Parse3DLOptions = {}): Color
   }
   const width = grid[size - 1]! - grid[0]!;
   const inputGrid = grid.map((value) => (value - grid[0]!) / width);
-  return { size, data, domainMin, domainMax, inputGrid, diagnostics };
+  return { size, data, rowOrder: "red-fastest", transfer: lutTransfer(options.transfer), domainMin, domainMax, inputGrid, diagnostics };
 }
 
 /** Construct a 3D LUT from a decoded tile image (blue slices left-to-right, then top-to-bottom). */
@@ -215,7 +283,7 @@ export function colorLutFromImage(options: ImageLutOptions): ColorLut3D {
       }
     }
   }
-  return { size, data, domainMin, domainMax, inputGrid: Array.from({ length: size }, (_, i) => i / (size - 1)), diagnostics: [] };
+  return { size, data, rowOrder: "red-fastest", transfer: lutTransfer(options.transfer), domainMin, domainMax, inputGrid: Array.from({ length: size }, (_, i) => i / (size - 1)), diagnostics: [] };
 }
 
 /** Trilinear interpolation, clamping outside the source domain. */
@@ -256,15 +324,25 @@ export function sampleColorLut(lut: ColorLut3D, color: LutColor): LutColor {
 }
 
 /** Bake the table into the uniform, [0,1]-domain RGBA texture used by Aura3D's display LUT. */
-export function bakeColorLutTexture(lut: ColorLut3D, size = lut.size): { readonly size: number; readonly data: Float32Array } {
+export function bakeColorLutTexture(lut: ColorLut3D, size = lut.size): BakedColorLut {
+  if (lut.rowOrder !== "red-fastest") throw new Error("COLOR_LUT_ORDER: expected canonical red-fastest data.");
+  const linear = lutTransfer(lut.transfer) === "linear";
   validateSize(size, MAX_SIZE);
+  const axis = Array.from({ length: size }, (_, index) => {
+    const x = index / (size - 1);
+    return !linear ? x : x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
   const data = new Float32Array(size ** 3 * 4);
   for (let b = 0; b < size; b += 1) for (let g = 0; g < size; g += 1) for (let r = 0; r < size; r += 1) {
-    const sample = sampleColorLut(lut, [r / (size - 1), g / (size - 1), b / (size - 1)]);
+    const sample = sampleColorLut(lut, [axis[r]!, axis[g]!, axis[b]!]);
     const offset = (r + size * (g + size * b)) * 4;
-    data.set([...sample, 1], offset);
+    for (let c = 0; c < 3; c++) {
+      const x = Math.max(0, Math.min(1, sample[c]!));
+      data[offset + c] = !linear ? x : x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055;
+    }
+    data[offset + 3] = 1;
   }
-  return { size, data };
+  return { kind: "baked-color-lut", size, data, rowOrder: "red-fastest", transfer: "srgb", domainMin: [0, 0, 0], domainMax: [1, 1, 1] };
 }
 
 /** An opt-in 3DL asset adapter using the shared request, integrity and cancellation policy. */

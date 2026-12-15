@@ -198,6 +198,88 @@ export class MarchingCubes {
     this.materialIndices = materials;
   }
 
+  /** Clear the field and any per-sample paint before building the next frame. */
+  reset(value = 0): void {
+    this.assertLive();
+    this.values.fill(finiteFloat(value, "Reset value"));
+    this.colors = undefined;
+    this.materialIndices = undefined;
+  }
+
+  /**
+   * Add a compact inverse-square lobe in unit-cube coordinates. For distance d,
+   * magnitude = max(0, |strength| / (d² + 1e-6) - subtract). Negative strength
+   * carves the field. Use a positive isoLevel for a zero-initialized field.
+   */
+  addBall(x: number, y: number, z: number, strength: number, subtract: number): void {
+    this.accumulate([x, y, z], strength, subtract);
+  }
+
+  /** Same falloff as addBall, measured from an axis plane in the unit cube. */
+  addPlane(axis: "x" | "y" | "z", strength: number, subtract: number, offset = 0): void {
+    const a = axis === "x" ? 0 : axis === "y" ? 1 : axis === "z" ? 2 : -1;
+    if (a < 0) throw new RangeError("Plane axis must be x, y or z.");
+    this.accumulate([offset, offset, offset], strength, subtract, a);
+  }
+
+  addPlaneX(strength: number, subtract: number): void { this.addPlane("x", strength, subtract); }
+  addPlaneY(strength: number, subtract: number): void { this.addPlane("y", strength, subtract); }
+  addPlaneZ(strength: number, subtract: number): void { this.addPlane("z", strength, subtract); }
+
+  private accumulate(center: IsosurfaceVec3, strength: number, subtract: number, axis?: number): void {
+    this.assertLive();
+    finiteFloat(strength, "Strength");
+    finiteFloat(subtract, "Subtract");
+    if (subtract <= 0) throw new RangeError("Subtract must be positive.");
+    if (center.some(v => !Number.isFinite(v) || v < 0 || v > 1)) throw new RangeError("Field coordinates must be in [0, 1].");
+    const radius = Math.sqrt(Math.abs(strength) / subtract);
+    // Precompute only the contributing band on each active axis. Stage the
+    // bounded patch before writing, so float32 overflow leaves no partial edit.
+    const bands = this.resolution.map((count, i) => {
+      const active = axis === undefined || axis === i;
+      const c = center[i]!;
+      const start = active ? Math.max(0, Math.ceil((c - radius) * (count - 1))) : 0;
+      const end = active ? Math.min(count - 1, Math.floor((c + radius) * (count - 1))) : count - 1;
+      const distance = new Float64Array(end - start + 1);
+      if (active) for (let j = start; j <= end; j++) distance[j - start] = (j / (count - 1) - c) ** 2;
+      return { start, distance };
+    });
+    const bx = bands[0]!, by = bands[1]!, bz = bands[2]!;
+    const [nx, ny] = this.resolution;
+    const width = bx.distance.length, height = by.distance.length, depth = bz.distance.length;
+    const patch = new Float32Array(width * height * depth);
+    for (let z = 0; z < depth; z++) for (let y = 0; y < height; y++) {
+      const row = bx.start + nx * (by.start + y + ny * (bz.start + z));
+      const yz = by.distance[y]! + bz.distance[z]!;
+      for (let x = 0; x < width; x++) {
+        const delta = Math.max(0, Math.abs(strength) / (1e-6 + bx.distance[x]! + yz) - subtract);
+        patch[x + width * (y + height * z)] = finiteFloat(this.values[row + x]! + Math.sign(strength) * delta, "Field sum");
+      }
+    }
+    for (let z = 0; z < depth; z++) for (let y = 0; y < height; y++) {
+      const at = width * (y + height * z);
+      this.values.set(patch.subarray(at, at + width), bx.start + nx * (by.start + y + ny * (bz.start + z)));
+    }
+  }
+
+  /** Blend toward a seven-point box filter. Replicate edges to conserve mass. */
+  blur(amount = 1): void {
+    this.assertLive();
+    if (!Number.isFinite(amount) || amount < 0 || amount > 1) throw new RangeError("Blur amount must be in [0, 1].");
+    if (amount === 0) return;
+    const [nx, ny, nz] = this.resolution;
+    const src = this.values, dst = new Float32Array(src.length);
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      const i = x + nx * (y + ny * z);
+      const v = src[i]!;
+      const sum = v + (x ? src[i - 1]! : v) + (x + 1 < nx ? src[i + 1]! : v)
+        + (y ? src[i - nx]! : v) + (y + 1 < ny ? src[i + nx]! : v)
+        + (z ? src[i - nx * ny]! : v) + (z + 1 < nz ? src[i + nx * ny]! : v);
+      dst[i] = v + amount * (sum / 7 - v);
+    }
+    this.values = dst;
+  }
+
   /** Null denotes an empty surface, which cannot be passed to geometry.custom. */
   generate(isoLevel = this.isoLevel): IsosurfaceGeometry | null {
     this.assertLive();

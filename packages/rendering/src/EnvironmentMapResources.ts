@@ -20,6 +20,8 @@ export interface Rgba8EnvironmentMapSource {
 }
 
 export interface RgbeEnvironmentMapSource {
+  /** Cumulative Radiance EXPOSURE applied by the writer. */
+  readonly exposure?: number;
   readonly width: number;
   readonly height: number;
   readonly data: Uint8Array | Uint8ClampedArray;
@@ -113,6 +115,8 @@ export function linearChannelToSrgb(value: number): number {
 
 export function decodeRgbeEnvironmentMap(source: RgbeEnvironmentMapSource): LinearHdrEnvironmentMapSource {
   validateSource(source);
+  const exposure = source.exposure ?? 1;
+  if (!(exposure > 0 && Number.isFinite(exposure))) throw new Error("Invalid Radiance exposure");
   const data = new Float32Array(source.width * source.height * 4);
   for (let index = 0; index < source.width * source.height; index += 1) {
     const sourceOffset = index * 4;
@@ -125,7 +129,10 @@ export function decodeRgbeEnvironmentMap(source: RgbeEnvironmentMapSource): Line
       data[outputOffset + 3] = 1;
       continue;
     }
-    const scale = Math.pow(2, exponent - 128) / 256;
+    const scale = Math.pow(2, exponent - 128) / 256 / exposure;
+    if (!Number.isFinite(Math.fround(scale * Math.max(source.data[sourceOffset]!, source.data[sourceOffset + 1]!, source.data[sourceOffset + 2]!)))) {
+      throw new RangeError("Radiance exposure exceeds float range");
+    }
     data[outputOffset] = (source.data[sourceOffset] ?? 0) * scale;
     data[outputOffset + 1] = (source.data[sourceOffset + 1] ?? 0) * scale;
     data[outputOffset + 2] = (source.data[sourceOffset + 2] ?? 0) * scale;

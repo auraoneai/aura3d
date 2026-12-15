@@ -32,7 +32,7 @@ export const BUILTIN_MODEL_FORMATS: readonly BuiltinModelFormat[] = Object.freez
   format("obj", ["obj"], ["model/obj"]),
   format("lwo", ["lwo"], ["model/vnd.lwo", "application/x-lwo"], ["LWO2", "LWO3"]),
   format("fbx", ["fbx"]),
-  format("usd", ["usd", "usda", "usdz"], ["model/vnd.usda", "model/vnd.usdz+zip"]),
+  format("usd", ["usd", "usda", "usdc", "usdz"], ["model/vnd.usda", "model/vnd.usdc", "model/vnd.usdz+zip"]),
   format("collada", ["dae"], ["model/vnd.collada+xml"]),
   format("model3mf", ["3mf"], ["model/3mf"]),
   format("amf", ["amf"], ["application/x-amf"]),

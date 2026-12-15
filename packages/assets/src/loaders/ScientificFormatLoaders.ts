@@ -1,3 +1,4 @@
+import { projectGCode } from "./GCodeProjection";
 import { parseBoundedXml, type XmlNode } from "./BoundedXml";
 import { AssetLoadError, mergeAssetRequestOptions, redactAssetUrl, validateAssetMaxBytes, type AssetIntegrity, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
@@ -26,6 +27,8 @@ export interface ScientificImportOptions {
   readonly maxOutputBytes?: number;
   readonly maxSegments?: number;
   readonly arcTolerance?: number;
+  /** Render only this layer. The scientific record retains every source move. */
+  readonly gcodeLayer?: number;
   /** Overrides the unspecified unit of numeric XYZ point lists. */
   readonly xyzUnits?: string;
   /** Numeric six-column rows default to XYZRGB. Use extra for non-color measurements. */
@@ -78,6 +81,8 @@ export interface ScientificToolpath extends CommonAsset {
   readonly units: "mm";
   /** Consecutive start/end XYZ pairs, one pair per move or arc segment. */
   readonly positions: Float32Array | Float64Array;
+  /** Slicer ;LAYER:n index or zero-based layer inferred from planar deposition height. */
+  readonly layers: Uint32Array;
   readonly rapid: Uint8Array;
   readonly feedRate: Float32Array;
   readonly extrusion: Float32Array;
@@ -733,15 +738,24 @@ export function parseGCode(input: string | Uint8Array | ArrayBuffer, options: Sc
   const tolerance = options.arcTolerance ?? 0.1;
   if (!Number.isFinite(tolerance) || tolerance <= 0) fail("SCIENTIFIC_INVALID_LIMIT", "arcTolerance must be positive");
   const positions: number[] = [], rapid: number[] = [], feedRate: number[] = [], extrusion: number[] = [], diagnostics: ScientificDiagnostic[] = [];
+  const layers: number[] = [];
+  let layer = 0, explicitLayer = false, depositionZ: number | undefined;
   // XYZ remains in the original physical frame; G92 changes the programmed origin.
   let xyz = [0, 0, 0], origin = [0, 0, 0], e = 0, scale = 1, absolute = true, eAbsolute = true, feed = 0, motion = 0, plane = 17;
   const add = (from: readonly number[], to: readonly number[], fast: boolean, extrude: number): void => {
-    if (rapid.length >= lim.segments || (rapid.length + 1) * 57 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "GCode segment limit exceeded");
+    if (rapid.length >= lim.segments || (rapid.length + 1) * 61 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "GCode segment limit exceeded");
     if (![...from, ...to, feed, extrude].every(Number.isFinite) || !Number.isFinite(Math.fround(feed)) || !Number.isFinite(Math.fround(extrude))) fail("SCIENTIFIC_MALFORMED", "GCode move exceeds numeric range");
+    layers.push(layer);
     positions.push(...from, ...to); rapid.push(fast ? 1 : 0); feedRate.push(feed); extrusion.push(extrude);
   };
   for (const [lineIndex, sourceLine] of source.split(/\r?\n/).entries()) {
     if (sourceLine.length > 65536) fail("SCIENTIFIC_INPUT_LIMIT", "GCode line is too long");
+    const marker = /^\s*;\s*LAYER\s*:\s*(\d+)\b/i.exec(sourceLine);
+    if (marker) {
+      layer = Number(marker[1]);
+      if (layer > 0xffffffff) fail("SCIENTIFIC_MALFORMED", "GCode layer exceeds uint32 range");
+      explicitLayer = true;
+    }
     const line = sourceLine.replace(/\([^)]*\)/g, "").replace(/;.*/, "").replace(/\*\d+\s*$/, "").trim();
     if (!line || line === "%") continue;
     const tokens = Array.from(line.matchAll(/([A-Za-z])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g));
@@ -788,6 +802,10 @@ export function parseGCode(input: string | Uint8Array | ArrayBuffer, options: Sc
     const nextE = values.E === undefined ? e : eAbsolute ? values.E * scale : e + values.E * scale;
     if (![...next, nextE].every(Number.isFinite)) fail("SCIENTIFIC_MALFORMED", "GCode move exceeds numeric range");
     if (values.X === undefined && values.Y === undefined && values.Z === undefined && values.E === undefined && values.I === undefined && values.J === undefined && values.K === undefined && values.R === undefined) continue;
+    if (!explicitLayer && nextE > e && next[2] === xyz[2] && (next[0] !== xyz[0] || next[1] !== xyz[1] || motion >= 2)) {
+      if (depositionZ !== undefined && next[2] !== depositionZ) layer++;
+      depositionZ = next[2]!;
+    }
     if (motion === 0 || motion === 1) add(xyz, next, motion === 0, nextE - e);
     else {
       const axes = plane === 17 ? [0, 1, 2, "I", "J"] as const : plane === 18 ? [2, 0, 1, "K", "I"] as const : [1, 2, 0, "J", "K"] as const;
@@ -815,7 +833,7 @@ export function parseGCode(input: string | Uint8Array | ArrayBuffer, options: Sc
       if (motion === 2) { while (sweep >= 0) sweep -= 2 * Math.PI; } else { while (sweep <= 0) sweep += 2 * Math.PI; }
       const maxAngle = 4 * Math.asin(Math.sqrt(Math.min(1, tolerance / r1 / 2)));
       const segmentCount = Math.max(1, Math.ceil(Math.abs(sweep) / maxAngle));
-      if (!Number.isSafeInteger(segmentCount) || segmentCount > lim.segments - rapid.length || (rapid.length + segmentCount) * 57 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "GCode arc exceeds segment limit");
+      if (!Number.isSafeInteger(segmentCount) || segmentCount > lim.segments - rapid.length || (rapid.length + segmentCount) * 61 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "GCode arc exceeds segment limit");
       let previous = xyz;
       for (let i = 1; i <= segmentCount; i++) {
         const t = i / segmentCount, point = [...xyz];
@@ -826,7 +844,7 @@ export function parseGCode(input: string | Uint8Array | ArrayBuffer, options: Sc
     }
     xyz = next; e = nextE;
   }
-  return { format: "gcode", kind: "toolpath", units: "mm", positions: new Float64Array(positions), rapid: new Uint8Array(rapid), feedRate: new Float32Array(feedRate), extrusion: new Float32Array(extrusion), diagnostics };
+  return { format: "gcode", kind: "toolpath", units: "mm", positions: new Float64Array(positions), layers: new Uint32Array(layers), rapid: new Uint8Array(rapid), feedRate: new Float32Array(feedRate), extrusion: new Float32Array(extrusion), diagnostics };
 }
 
 export async function parseScientificAsset(format: ScientificFormat, input: string | Uint8Array | ArrayBuffer, options: ScientificImportOptions = {}): Promise<ScientificAsset> {
@@ -1071,6 +1089,7 @@ function vtkColor(attributes: ScientificMesh["cellAttributes"], active: unknown)
 function createScientificGLTF(asset: ScientificAsset, options: ScientificImportOptions): { url: string; losses: ScientificDiagnostic[]; cellIds?: Uint32Array; custom?: Record<string, { components: 1; values: Float32Array }> } {
   if (asset.kind === "volume") fail("SCIENTIFIC_UNSUPPORTED", "Volume rendering requires a volume resource adapter");
   const lim = limits(options), maxBinary = Math.min(Math.floor(lim.output / 4), 64 * 1024 * 1024);
+  if (asset.kind === "toolpath") return projectGCode(asset, options.gcodeLayer, lim.elements, lim.output);
   const positions = asset.positions;
   if (!positions.length || positions.length % 3) fail("SCIENTIFIC_MALFORMED", "Renderable scientific geometry needs XYZ positions");
   const vertexCount = positions.length / 3;
@@ -1115,10 +1134,8 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
     }
     if (!asset.cells.length) for (let i = 0; i < vertexCount; i++) push(pointIndices, i);
   }
-  // GCode stores one start/end pair per segment, so it can draw without indices.
   const primitives: Array<{ mode: number; indices?: number[] }> = [];
   if (asset.kind === "points") primitives.push({ mode: 0 });
-  if (asset.kind === "toolpath") primitives.push({ mode: 1 });
   if (pointIndices.length) primitives.push({ mode: 0, indices: pointIndices });
   if (lineIndices.length) primitives.push({ mode: 1, indices: lineIndices });
   if (triangleIndices.length) primitives.push({ mode: 4, indices: triangleIndices });

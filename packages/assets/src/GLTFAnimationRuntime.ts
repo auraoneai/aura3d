@@ -1,7 +1,8 @@
+import { animatedTextureSlots } from "./GLTFAnimatedTextureSlots";
 import { AnimationAction, AnimationClip, AnimationLayer, AnimationMixer, consumeRootMotion, extractRootMotion, createFootIkRig, type RootMotionConsumption, type RootMotionSample, normalizeQuat, slerpQuat, solveTwoBoneIk, type AnimationEvent, type AnimationMixerOptions, type AnimationMixerSnapshot, type AnimationTrack, type AnimationValue, type FootIkRig, type GroundRaycaster, type LoopMode, type TrackValueType, type TwoBoneIkResult } from "@aura3d/animation";
 import { bindSkeleton, compileClip, createPoseBuffer, makeClipAdditive, PoseMixer, type CompiledClip, type PoseBuffer, type PoseSampleSpec, type SkeletonBinding } from "@aura3d/animation/lanes";
 import { AURA3D_RETARGET_ENGINE_VERSION, bakeClipsInWorker, bakeRetargetedClipMap, createRetargetWorker, decompileCompiledClip, readRetargetCache, retargetCacheKey, retargetClipsHash, retargetSkeletonHash, writeRetargetCache, type BakeRetargetedClipsOptions } from "@aura3d/animation/lanes";
-import { composeMat4, decomposeMat4, invertMat4, MAX_RENDERABLE_SKINNING_JOINTS, multiplyMat4, Renderable, Scene, transformPoint, type Light, type Mat4, type Quat, type SceneNode, type Vec3 } from "@aura3d/scene";
+import { composeMat4, decomposeMat4, invertMat4, MAX_RENDERABLE_SKINNING_JOINTS, multiplyMat4, Renderable, Scene, OrthographicCamera, PerspectiveCamera, transformPoint, type Light, type Mat4, type Quat, type SceneNode, type Vec3 } from "@aura3d/scene";
 import { skinningPaletteCache } from "@aura3d/rendering";
 import type { GLTFAsset, GLTFMeshAsset, GLTFSkinAsset, GLTFSkinBindingProvenance } from "./GLTFLoader";
 import { getGLTFLightAnimationTrackIdentity, getGLTFLightSceneIdentity } from "./GLTFLightPointerIdentity";
@@ -299,6 +300,7 @@ export interface GLTFSceneAnimationApplyResult {
   readonly morphWeightTracksApplied: number;
   readonly materialTracksApplied: number;
   readonly lightTracksApplied: number;
+  readonly cameraTracksApplied?: number;
   readonly footPlanting?: GLTFootPlantingApplyResult;
   readonly skinningPalettesUpdated: number;
   readonly missingTargets: readonly string[];
@@ -363,6 +365,7 @@ export interface GLTFSceneAnimationClipBindingDiagnostics {
   readonly morphWeightTrackCount: number;
   readonly materialTrackCount: number;
   readonly lightTrackCount: number;
+  readonly cameraTrackCount?: number;
   readonly boundMaterialNames: readonly string[];
   readonly boundLightNames: readonly string[];
   readonly missingTargetCount: number;
@@ -2122,6 +2125,11 @@ export class GLTFSceneAnimationRuntime {
       if (binding.status !== "available") return result("unknown", binding.status);
       return result("available");
     }
+    if (target.kind === "camera") {
+      if (track.valueType !== "scalar") return result("unavailable", "unsupported-track");
+      if (this.cameraTargets(target).length) return result("available");
+      return result(this.options.asset?.sceneIncludesTrackTarget?.(this.options.scene, track) === false ? "unavailable" : "unknown", "missing-camera");
+    }
     if (target.kind === "light") {
       const lights = this.lightTrackTargets(target.lightName, lightIdentity, target.indexed === true);
       if (lights.length > 0 && lights.every((light) => lightSupportsLeaf(light, lightIdentity?.leaf ?? target.leaf))) {
@@ -2468,6 +2476,13 @@ export class GLTFSceneAnimationRuntime {
       ? `\u0000gltf-missing:${track.target}`
       : `\u0000gltf-node:${ordinal}.${target.path}`;
     return { sampleTarget, binding: { publicTarget: track.target, ...(node ? { node } : {}) } };
+  }
+
+  private cameraTargets(target: Extract<GLTFAnimationTarget, { kind: "camera" }>): (PerspectiveCamera | OrthographicCamera)[] {
+    if (this.ambiguousActorScope) return [];
+    return this.options.scene.collectCameras().filter((node): node is PerspectiveCamera | OrthographicCamera =>
+      this.nodeOrdinals.has(node) && node.userData.gltfCameraIndex === target.index &&
+      (target.projection === "perspective" ? node instanceof PerspectiveCamera : node instanceof OrthographicCamera));
   }
 
   private findSceneLight(name: string): Light | undefined {
@@ -2886,6 +2901,7 @@ export class GLTFSceneAnimationRuntime {
     let morphWeightTrackCount = 0;
     let materialTrackCount = 0;
     let lightTrackCount = 0;
+    let cameraTrackCount = 0;
     const boundMaterialNames = new Set<string>();
     const boundLightNames = new Set<string>();
     const boundNodeNames = new Set<string>();
@@ -2926,6 +2942,16 @@ export class GLTFSceneAnimationRuntime {
         continue;
       }
       supportedTrackCount += 1;
+      if (target.kind === "camera") {
+        cameraTrackCount += 1;
+        const cameras = this.cameraTargets(target);
+        if (!cameras.length || track.valueType !== "scalar") missingTargets.add(track.target);
+        else {
+          boundTrackCount += 1;
+          for (const camera of cameras) boundNodeNames.add(camera.name);
+        }
+        continue;
+      }
       if (target.kind === "light") {
         lightTrackCount += 1;
         const leaf = identity?.leaf ?? target.leaf;
@@ -2970,6 +2996,7 @@ export class GLTFSceneAnimationRuntime {
       morphWeightTrackCount,
       materialTrackCount,
       lightTrackCount,
+      ...(cameraTrackCount ? { cameraTrackCount } : {}),
       boundMaterialNames: [...boundMaterialNames].sort(),
       boundLightNames: [...boundLightNames].sort(),
       missingTargetCount: missingTargets.size,
@@ -2996,6 +3023,8 @@ export class GLTFSceneAnimationRuntime {
     let morphWeightTracksApplied = 0;
     let materialTracksApplied = 0;
     let lightTracksApplied = 0;
+    let cameraTracksApplied = 0;
+    const projections = new Map<PerspectiveCamera | OrthographicCamera, Map<string, number>>();
     const missingTargets: string[] = [];
     const materialBindingIssues: GLTFSceneAnimationMaterialBindingIssue[] = [];
     const unsupportedTracks = [...sampled.unsupportedTracks];
@@ -3021,6 +3050,23 @@ export class GLTFSceneAnimationRuntime {
           materialBindingIssues.push({ target: trackTarget, reason: failure });
           if (materialParametersForLeaf(target.leaf) === undefined && !unsupportedTracks.includes(trackTarget)) unsupportedTracks.push(trackTarget);
         }
+        continue;
+      }
+      if (target.kind === "camera") {
+        const cameras = this.cameraTargets(target);
+        if (!cameras.length) {
+          missingTargets.push(trackTarget);
+          continue;
+        }
+        const scalar = asScalar(value, trackTarget);
+        if (!Number.isFinite(scalar) || scalar < 0 || (scalar === 0 && !(target.projection === "orthographic" && target.leaf === "znear"))
+          || (target.leaf === "yfov" && scalar >= Math.PI)) throw new RangeError(`Invalid glTF camera value for ${trackTarget}`);
+        for (const camera of cameras) {
+          const fields = projections.get(camera) ?? new Map<string, number>();
+          fields.set(target.leaf, scalar);
+          projections.set(camera, fields);
+        }
+        cameraTracksApplied++;
         continue;
       }
       if (target.kind === "light") {
@@ -3072,12 +3118,29 @@ export class GLTFSceneAnimationRuntime {
     this.options.scene.updateWorldTransforms();
     const footPlanting = this.applyFootPlanting();
     const skinning = this.refreshSkinningPalettes();
+    // Apply both clip planes together, then rebuild each projection once with its final pose.
+    for (const [camera, fields] of projections) {
+      if ((fields.get("znear") ?? camera.near) >= (fields.get("zfar") ?? camera.far)) throw new RangeError("Animated glTF camera znear must be less than zfar");
+    }
+    for (const [camera, fields] of projections) {
+      camera.near = fields.get("znear") ?? camera.near;
+      camera.far = fields.get("zfar") ?? camera.far;
+      if (camera instanceof PerspectiveCamera) {
+        camera.fovYRadians = fields.get("yfov") ?? camera.fovYRadians;
+        camera.aspect = fields.get("aspectRatio") ?? camera.aspect;
+      } else {
+        if (fields.has("xmag")) camera.left = -(camera.right = fields.get("xmag")!);
+        if (fields.has("ymag")) camera.bottom = -(camera.top = fields.get("ymag")!);
+      }
+      camera.updateCameraMatrices();
+    }
     const measuredFootPlanting = footPlanting ? { ...footPlanting, surfaces: this.sampleFootSurfaces() } : undefined;
     return {
       clipName,
       time,
       ...(blendedClipCount === undefined ? {} : { blendedClipCount }),
-      tracksApplied: transformTracksApplied + morphWeightTracksApplied + materialTracksApplied + lightTracksApplied,
+      tracksApplied: transformTracksApplied + morphWeightTracksApplied + materialTracksApplied + lightTracksApplied + cameraTracksApplied,
+      ...(cameraTracksApplied ? { cameraTracksApplied } : {}),
       transformTracksApplied,
       morphWeightTracksApplied,
       materialTracksApplied,
@@ -3534,17 +3597,12 @@ export function createGLTFSceneAnimationMixer(options: GLTFSceneAnimationMixerOp
 }
 
 type GLTFAnimationTarget =
+  | { readonly kind: "camera"; readonly index: number; readonly projection: string; readonly leaf: string }
   | { readonly kind: "node"; readonly nodeName: string; readonly path: "translation" | "rotation" | "scale" | "weights" }
   | { readonly kind: "material"; readonly materialName: string; readonly leaf: string }
   | { readonly kind: "light"; readonly lightName: string; readonly leaf: string; readonly indexed?: true };
 
-const TEXTURE_TRANSFORM_PREFIXES: Readonly<Record<string, string>> = {
-  "pbrMetallicRoughness.baseColorTexture": "baseColor",
-  "pbrMetallicRoughness.metallicRoughnessTexture": "metallicRoughness",
-  normalTexture: "normal",
-  occlusionTexture: "occlusion",
-  emissiveTexture: "emissive"
-};
+const TEXTURE_TRANSFORM_PREFIXES = Object.fromEntries(animatedTextureSlots.map(([path, slot]) => [path.replaceAll("/", "."), slot]));
 const TEXTURE_TRANSFORM_LEAVES = Object.entries(TEXTURE_TRANSFORM_PREFIXES).flatMap(([prefix, slot]) =>
   (["offset", "scale", "rotation"] as const).map((component) => ({
     leaf: `${prefix}.extensions.KHR_texture_transform.${component}`,
@@ -3562,6 +3620,12 @@ function textureTransformLeaf(leaf: string): (typeof TEXTURE_TRANSFORM_LEAVES)[n
  * Other pointer paths retain the existing first-dot name/leaf split.
  */
 function parseAnimationTarget(target: string, nodes?: ReadonlyMap<string, unknown>): GLTFAnimationTarget | undefined {
+  if (target.startsWith("camera-index:")) {
+    const match = /^camera-index:(0|[1-9]\d*)\.(perspective|orthographic)\.(yfov|aspectRatio|znear|zfar|xmag|ymag)$/.exec(target);
+    if (!match || (["xmag", "ymag"].includes(match[3]!) && match[2] !== "orthographic")
+      || (["yfov", "aspectRatio"].includes(match[3]!) && match[2] !== "perspective")) return undefined;
+    return { kind: "camera", index: Number(match[1]), projection: match[2]!, leaf: match[3]! };
+  }
   if (target.startsWith("light-index:")) {
     const match = /^light-index:(0|[1-9]\d*)\.(.+)$/.exec(target);
     return match ? { kind: "light", lightName: match[1]!, leaf: match[2]!, indexed: true } : undefined;

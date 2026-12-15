@@ -164,7 +164,7 @@ describe("asset import preflight", () => {
       }
     }
     expect(createAssetImportPreflightReport("asset.usdc", { profile: "mobile" })).toMatchObject({
-      format: "usd", status: "convert-required", supportedByCurrentLoader: false,
+      format: "usd", status: "supported", supportedByCurrentLoader: true, selectedAdapter: "usd",
       settings: { texture: { maxSize: 1024, compression: "etc2" } }
     });
   });
@@ -238,7 +238,10 @@ describe("asset import preflight", () => {
       headerBytes: new TextEncoder().encode('{"asset":{"version":"2.0"},"extensionsRequired":["VENDOR_missing"]}')
     })).toMatchObject({ headerCheck: { status: "incompatible" }, suggestedAction: expect.stringContaining("VENDOR_missing") });
     expect(createAssetImportPreflightReport("asset.usd", { headerBytes: new TextEncoder().encode("PXR-USDC") })).toMatchObject({
-      headerCheck: { status: "incompatible" }, suggestedAction: expect.stringContaining("USDA")
+      headerCheck: { status: "incomplete" }
+    });
+    expect(createAssetImportPreflightReport("asset.usdc", { headerBytes: new TextEncoder().encode("PXR-USDC\x00\x08\x00") })).toMatchObject({
+      headerCheck: { status: "recognized" }, selectedAdapter: "usd"
     });
   });
 

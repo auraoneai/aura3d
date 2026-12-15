@@ -28,7 +28,7 @@ function parseTrack(input: unknown, fps: number): AnimationTrack {
   const track = record(input, "track");
   if (Array.isArray(track.keyframes)) return AnimationTrack.fromJSON(track as Parameters<typeof AnimationTrack.fromJSON>[0]);
   if (typeof track.name !== "string" || typeof track.type !== "string") throw new TypeError("Expected track name and type");
-  const target = track.name.replace(/^\.?(?:bones\[([^\]]+)\]\.)?/, (_, bone?: string) => bone ? bone + "." : "")
+  const target = track.name.replace(/^(?:.*\.)?bones\[([^\]]+)\]\./, "$1.")
     .replace(/\.quaternion$/, ".rotation").replace(/\.position$/, ".translation");
   const times = numbers(track.times, "times").map(time => time / fps);
   const mode = interpolation(track.interpolation);
@@ -89,6 +89,7 @@ function attribute(name: string, input: unknown): Attribute {
   if (size !== 1 && size !== 2 && size !== 3 && size !== 4) throw new TypeError(`Invalid itemSize for ${name}`);
   const array = numbers(attr.array, name);
   if (!array.length || array.length % size !== 0) throw new RangeError(`Invalid component count for ${name}`);
+  if (type === "float32" && array.some(n => !Number.isFinite(Math.fround(n)))) throw new RangeError(`Component outside float32 for ${name}`);
   if (type !== "float32") {
     const signed = type.startsWith("int");
     const limit = 2 ** (Number(type.match(/\d+$/)![0]) - Number(signed));
@@ -100,11 +101,41 @@ function attribute(name: string, input: unknown): Attribute {
     integer: attr.integer === true || attr.gpuType === 1013, meshPerAttribute: divisor };
 }
 
+// Interleaved streams are serialized as raw 32-bit words, even for byte/short attributes.
+function geometryAttributes(data: RecordJSON) {
+  const buffers = new Map<string, ArrayBuffer>();
+  const views = { Float32Array, Float16Array: Uint16Array, Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array };
+  return Object.entries(record(data.attributes, "attributes")).map(([name, input]) => {
+    const attr = record(input, name);
+    if (!attr.isInterleavedBufferAttribute) return attribute(name, attr);
+    if (typeof attr.data !== "string") throw new TypeError("Invalid interleaved stream reference");
+    const { buffer, type, stride } = record(record(data.interleavedBuffers, "interleavedBuffers")[attr.data], "stream");
+    const { itemSize, offset } = attr;
+    if (typeof buffer !== "string" || typeof type !== "string" || !Object.hasOwn(views, type) ||
+        typeof stride !== "number" || !Number.isSafeInteger(stride) || typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0 ||
+        typeof itemSize !== "number" || !Number.isInteger(itemSize) || itemSize < 1 || itemSize > 4 || stride < offset + itemSize) {
+      throw new RangeError(`Invalid interleaved layout for ${name}`);
+    }
+    let raw = buffers.get(buffer);
+    if (!raw) {
+      const words = numbers(record(data.arrayBuffers, "arrayBuffers")[buffer], "buffer words");
+      if (words.some(word => !Number.isInteger(word) || word < 0 || word > 0xffffffff)) throw new RangeError("Invalid buffer word");
+      raw = Uint32Array.from(words).buffer;
+      buffers.set(buffer, raw);
+    }
+    const stream = new views[type as keyof typeof views](raw);
+    if (stream.length % stride !== 0) throw new RangeError(`Truncated interleaved stream for ${name}`);
+    const array = Array.from({ length: stream.length / stride * itemSize },
+      (_, i) => stream[Math.floor(i / itemSize) * stride + offset + i % itemSize]!);
+    return attribute(name, { ...attr, type, array });
+  });
+}
+
 function parseGeometry(input: unknown): Geometry {
   const root = record(input, "geometry");
   if (root.kind === "aura-geometry") return Geometry.fromJSON(input as GeometryJSON);
   const data = record(root.data ?? root, "geometry data");
-  const attributes = Object.entries(record(data.attributes, "attributes")).map(([name, attr]) => attribute(name, attr));
+  const attributes = geometryAttributes(data);
   const position = attributes.find(attr => attr.name === "position");
   if (!position || position.itemSize !== 3) throw new TypeError("Expected vec3 positions");
   const count = position.array.length / 3;
@@ -112,13 +143,13 @@ function parseGeometry(input: unknown): Geometry {
   if (index && index.type !== "Uint16Array" && index.type !== "Uint32Array") throw new TypeError("Unsupported index type");
   const indices = index && numbers(index.array, "indices");
   const morphs = record(data.morphAttributes ?? {}, "morphAttributes");
-  let targetCount = 0;
+  let targetCount: number | undefined;
   for (const [name, entries] of Object.entries(morphs)) {
     if (!["position", "normal", "color", "tangent"].includes(name) || !Array.isArray(entries)) throw new TypeError(`Unsupported morph channel ${name}`);
-    if (targetCount && entries.length !== targetCount) throw new RangeError("Inconsistent morph counts");
+    if (targetCount !== undefined && entries.length !== targetCount) throw new RangeError("Inconsistent morph counts");
     targetCount = entries.length;
   }
-  const morphTargets = Array.from({ length: targetCount }, (_, i) => {
+  const morphTargets = Array.from({ length: targetCount ?? 0 }, (_, i) => {
     let targetName: string | undefined;
     function channel(name: string) {
       const entries = morphs[name];
@@ -126,20 +157,27 @@ function parseGeometry(input: unknown): Geometry {
       const entry = record(entries[i], name);
       if (typeof entry.name === "string") targetName ??= entry.name;
       const attr = attribute(name, entry);
-      if (attr.itemSize !== 3 || attr.type !== "float32" || attr.array.length !== count * 3) throw new RangeError(`Invalid morph ${name}`);
+      const size = name === "color" && attr.itemSize === 4 ? 4 : 3;
+      if (attr.itemSize !== size || attr.type !== "float32" || attr.array.length !== count * size) throw new RangeError(`Invalid morph ${name}`);
       if (data.morphTargetsRelative === true) return attr.array;
       const base = attributes.find(a => a.name === name);
-      if (!base || base.type !== "float32" || base.itemSize < 3) throw new TypeError(`Missing float base for absolute morph ${name}`);
-      return attr.array.map((v, j) => v - base.array[Math.floor(j / 3) * base.itemSize + j % 3]!);
+      if (!base || base.type !== "float32" || base.itemSize < size) throw new TypeError(`Missing float base for absolute morph ${name}`);
+      return attr.array.map((v, j) => v - base.array[Math.floor(j / size) * base.itemSize + j % size]!);
     }
     const positions = channel("position") ?? new Array<number>(count * 3).fill(0);
     return { positions, normals: channel("normal"), colors: channel("color"), tangents: channel("tangent"), name: targetName };
   });
-  const result = Geometry.fromJSON({ kind: "aura-geometry", version: 1, topology: "triangles", attributes, morphTargets });
+  const result = Geometry.fromJSON({ kind: "aura-geometry", version: 1, topology: "triangles", attributes, morphTargets: morphTargets.length ? morphTargets : undefined });
   try {
     if (indices) result.indexBuffer = new IndexBuffer(indices, count, index?.type === "Uint32Array" ? "uint32" : "uint16");
     if (data.groups !== undefined && !Array.isArray(data.groups)) throw new TypeError("Expected groups array");
-    for (const group of data.groups ?? []) result.addGroup(group.start, group.count, group.materialIndex);
+    if (data.groups) result.groups = data.groups.map(entry => {
+      const { start, count: length, materialIndex = 0 } = record(entry, "group");
+      if (typeof start !== "number" || !Number.isSafeInteger(start) || start < 0 ||
+          typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || start + length > (indices?.length ?? count) ||
+          typeof materialIndex !== "number" || !Number.isSafeInteger(materialIndex) || materialIndex < 0) throw new RangeError("Invalid geometry group");
+      return { start, count: length, materialIndex };
+    });
     const range = data.drawRange ?? root.drawRange;
     if (range) {
       const { start, count } = record(range, "drawRange");

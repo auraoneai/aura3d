@@ -734,6 +734,7 @@ function createProductionRuntimeRendererInputOwned(
   const lodCamera = { projectionMatrix: cameraMatrices.projection, viewMatrix: cameraMatrices.view, viewProjectionMatrix, position: cameraPosition };
   textureResidency?.beginFrame();
   const embeddedLights: CollectedLight[] = [];
+  let replaceLights = false;
   for (const [actorIndex, entry] of actorEntries.entries()) {
     // Register before visibility/LOD/empty-instance checks: skipped entries
     // must publish an empty list instead of retaining the preceding frame.
@@ -819,8 +820,6 @@ function createProductionRuntimeRendererInputOwned(
       lodCamera,
       ...(wrinkleStrength === undefined ? {} : { wrinkleStrength })
     });
-    // `model(asset, { embeddedLights: true })`: the file's own lights join this frame, placed by the same matrix.
-    if (currentNode.embeddedLights === true) embeddedLights.push(...collectEmbeddedModelLights(entry.actor, modelMatrix));
     // P2 (muse3jsparity-PRD): model instances attach exactly like primitive
     // nodes. Skinned actors cannot instance (D1 matrix) — warn once and draw
     // single instead of silently dropping copies.
@@ -871,6 +870,12 @@ function createProductionRuntimeRendererInputOwned(
           if (itemMaterial) setMaterialInstanceColorTarget("baseMaterial" in itemMaterial ? itemMaterial.baseMaterial : itemMaterial, currentNode.instanceColorTarget);
         }
       }
+    }
+    const policy = currentNode.embeddedLights;
+    if (policy) {
+      const imported = collectEmbeddedModelLights(entry.actor, modelMatrix, policy, modelInstanceAttach.instanceTransforms);
+      if (imported.length && (policy === "replace" || (typeof policy === "object" && policy.mode === "replace"))) replaceLights = true;
+      for (const light of imported) embeddedLights.push(light);
     }
     if (currentNode.instancedModelWarning) runtimeWarnings.add(currentNode.instancedModelWarning);
     // A GLB mesh has its own authored local/world transform. Native instance
@@ -1025,6 +1030,7 @@ function createProductionRuntimeRendererInputOwned(
       ...(currentState.node.material?.envMap?.cubeCamera
         ? { cubeCameraEnvMap: currentState.node.material.envMap.cubeCamera }
         : {}),
+      ...(currentState.node.instanceAttributes ? { instanceAttributes: currentState.node.instanceAttributes } : {}),
       ...(denseMatrices && currentState.node.instances
         ? (() => {
             const dense = prd01DenseInstanceColors(currentState.node, denseMatrices.length / 16, cache);
@@ -1050,6 +1056,7 @@ function createProductionRuntimeRendererInputOwned(
   if (injectedPostprocess && postFlagOn) {
     runtimeWarnings.add("POST_LEGACY_POSTPROCESS: compatibility source.postprocess dropped on the v2 post chain (POST_POSTPROCESSES_MIGRATED)");
   }
+  const frameLights = replaceLights ? embeddedLights : [...collectedLights, ...embeddedLights, ...(compatibility?.source.collectedLights ?? [])];
   const buildPostprocess = () => {
     const prevTime = cache.lastFrameTime;
     // A second build at the same timestamp (a re-render without a clock advance) has no elapsed time; the temporal
@@ -1057,7 +1064,7 @@ function createProductionRuntimeRendererInputOwned(
     const elapsed = prevTime === undefined ? 0 : time - prevTime;
     const frameTime = elapsed > 0 ? Math.min(1, elapsed) : 1 / 60;
     cache.lastFrameTime = time;
-    return createProductionRuntimePostprocess(snapshot, collectedLights, canvas.width, canvas.height, !unsupportedTemporal, {
+    return createProductionRuntimePostprocess(snapshot, frameLights, canvas.width, canvas.height, !unsupportedTemporal, {
       canvas, frameTime, ...(temporalSceneIdentity ? { temporalSceneIdentity } : {})
     });
   };
@@ -1105,7 +1112,7 @@ function createProductionRuntimeRendererInputOwned(
     frustumCulling: true,
     // Keep the explicit empty list: omitting it would enable the renderer's
     // implicit direct-light rig rather than represent a light-free frame.
-    collectedLights: [...collectedLights, ...embeddedLights, ...(compatibility?.source.collectedLights ?? [])],
+    collectedLights: frameLights,
     environmentLighting: compatibility?.source.environmentLighting ?? environmentLighting,
     // The production runtime owns the pixel-backed HDR target and pass chain for
     // routes that request effects. The diagnostics are device-observed, so a
@@ -1113,11 +1120,11 @@ function createProductionRuntimeRendererInputOwned(
     // CCR-03-1: `attach.canvas` keys the submitted record/context stores so a
     // second app's compile never overwrites the first's post diagnostics.
     postprocess: builtPostprocess,
-    shadow: { ...createProductionRuntimeShadowOptions(snapshot, collectedLights, undefined, visualDefaultsFor(canvas)), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}), ...(runtimeShadowUpdateRequest(runtimeNodes) ? { prd02ShadowUpdate: runtimeShadowUpdateRequest(runtimeNodes) } : {}) },
+    shadow: { ...createProductionRuntimeShadowOptions(snapshot, frameLights, undefined, visualDefaultsFor(canvas)), ...(embeddedLights.some((light) => light.castsShadow) ? { enabled: true } : {}), ...(htmlCanvas && getRootPerformanceQuality(htmlCanvas) ? { size: getRootPerformanceQuality(htmlCanvas)!.shadowSize } : {}), ...(runtimeShadowUpdateRequest(runtimeNodes) ? { prd02ShadowUpdate: runtimeShadowUpdateRequest(runtimeNodes) } : {}) },
     // The canvas identity denotes the standalone path, whose old ownerless
     // fog binding remains valid. A managed app's private owner never falls
     // back to that global binding.
-    environmentFog: compatibility?.source.environmentFog ?? createProductionRuntimeEnvironmentFog(snapshot, collectedLights, canvas.width, canvas.height,
+    environmentFog: compatibility?.source.environmentFog ?? createProductionRuntimeEnvironmentFog(snapshot, frameLights, canvas.width, canvas.height,
       owner === canvas && !prd07FogRuntimeState(owner) ? undefined : owner),
     ...(compatibility?.source.cameraPolicy === "auto-frame" ? {} : { cameraPosition })
   };

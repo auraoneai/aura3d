@@ -92,9 +92,9 @@ describe("model embeddedLights option", () => {
     expect(() => model(asset, { embeddedLights: "embedded" as never })).toThrow(/model\.embeddedLights accepts true or false/);
   });
 
-  it("is reported as ignored on instances.model", () => {
+  it("retains lights on instances.model", () => {
     const node = instances.model(asset, { transforms: [{ position: [0, 0, 0] }], embeddedLights: true }).toJSON() as { embeddedLights?: unknown; unappliedOptions?: readonly string[] };
-    expect(node.embeddedLights).toBeUndefined();
-    expect(node.unappliedOptions?.join("\n")).toContain('option "embeddedLights" is accepted but not applied');
+    expect(node.embeddedLights).toBe(true);
+    expect(node.unappliedOptions?.join("\n") ?? "").not.toContain('option "embeddedLights" is accepted but not applied');
   });
 });

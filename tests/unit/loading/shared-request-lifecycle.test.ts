@@ -6,7 +6,7 @@ import { fetchGltfBytesShared } from "../../../packages/assets/src/GLTFLoader";
 import { createAppAssetEventScope, bindAppAssetEventScope } from "../../../packages/engine/src/agent-api/assetEvents";
 import { bindAppLoading, createAppLoading } from "../../../packages/engine/src/agent-api/loading/appLoading";
 import { hostLoading, prepareModelLoading, workerLoading } from "../../../packages/engine/src/agent-api/loading/workerLoading";
-import { texture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
+import { auraTextureRefTexture, texture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
 import type { AuraApp } from "../../../packages/engine/src/agent-api/nodes/types";
 import { srgbToLinearChannel } from "../../../packages/rendering/src/ColorManagement";
 
@@ -110,11 +110,82 @@ test("texture bytes report to this operation, keep color semantics and release o
   const data = await texture.load("gray.png", { app, colorSpace: "linear" });
   expect(load.mock.calls[0]).toMatchObject(["/base/gray.png?token=hidden", { credentials: "omit" }]);
   expect(onProgress).toHaveBeenCalledExactlyOnceWith({ url: "/base/gray.png", item: "/base/gray.png", loaded: 2, total: 4 });
-  const sample = (handle: typeof color) => handle.colorSpace === "srgb" ? srgbToLinearChannel(128 / 255) : 128 / 255;
+  const sample = (handle: typeof color) => {
+    const backing = auraTextureRefTexture(handle)!;
+    const channel = (backing.source as ImageData).data[0]! / 255;
+    return backing.colorSpace === "srgb" ? srgbToLinearChannel(channel) : channel;
+  };
   expect(sample(color)).toBeCloseTo(0.216, 2);
   expect(sample(data)).toBeCloseTo(0.502, 2);
   for (const handle of [color, data]) { handle.dispose(); handle.dispose(); }
   expect(release).toHaveBeenCalledTimes(2);
   expect(loading.api.itemsLoaded).toBe(2);
   scope.dispose();
+});
+
+test("cube faces and HDR share the app request policy, with a single rewrite per URL", async () => {
+  const app = {} as AuraApp;
+  const scope = createAppAssetEventScope();
+  bindAppAssetEventScope(app, scope);
+  const modifier = vi.fn((url: string) => url + "?rev=1");
+  const loading = createAppLoading({
+    baseUrl: "https://cdn.test", credentials: "omit", headers: { "X-App": "viewer" }, urlModifier: modifier
+  }, scope.signal);
+  bindAppLoading(scope, loading);
+  const release = vi.fn(async () => {});
+  const load = vi.fn(async (url: string, _options: unknown) => ({
+    value: { url, width: 1, height: 1, colorSpace: "srgb", source: { width: 1, height: 1, data: new Uint8Array([128,128,128,255]) } }
+  }));
+  setTextureAssetManager({ load, release } as unknown as AssetManager);
+  const bytes = new Uint8Array([...new TextEncoder().encode("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"), 128, 128, 128, 129]);
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response(bytes));
+  vi.stubGlobal("fetch", fetcher);
+  const urls = ["px", "nx", "py", "ny", "pz", "nz"].map((face) => face + ".png");
+  const [cube, hdr] = await Promise.all([texture.loadCube(urls, { app }), texture.load("map.hdr", { app })]);
+  expect(load.mock.calls.map(([url]) => url)).toEqual(urls.map((url) => "https://cdn.test/" + url + "?rev=1"));
+  expect(fetcher.mock.calls[0]![0]).toBe("https://cdn.test/map.hdr?rev=1");
+  for (const [, init] of [...load.mock.calls, ...fetcher.mock.calls]) {
+    expect(init).toMatchObject({ credentials: "omit", headers: { "X-App": "viewer" }, signal: expect.any(AbortSignal) });
+  }
+  expect(modifier).toHaveBeenCalledTimes(7);
+  expect(release).toHaveBeenCalledTimes(6);
+  expect(hdr.colorSpace).toBe("linear");
+  expect(loading.api.itemsLoaded).toBe(2);
+  cube.dispose();
+  hdr.dispose();
+  scope.dispose();
+});
+
+test("worker abort discards delayed URL replies and closes host items once", async () => {
+  const scope = createAppAssetEventScope();
+  const loading = createAppLoading();
+  const host = hostLoading(loading);
+  const bridge = workerLoading((event) => host.receive(event, () => {}), scope.signal);
+  bridge.bind(scope);
+  const item = bridge.begin("a.glb");
+  const pending = prepareModelLoading(scope, { asset: { url: "b.glb" } }, scope.signal);
+  scope.dispose();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  bridge.receive({ type: "loading-reply", id: 1, key: 2, url: "/late" });
+  host.dispose();
+  item.done();
+  expect(loading.api.items()).toEqual([{ url: "a.glb", status: "cancelled" }]);
+});
+
+test("a bypass reaches nested decoders without replacing live shared entries", async () => {
+  const manager = new AssetManager({ credentials: "omit" });
+  const decode = vi.fn(() => ({}));
+  manager.register({ type: "image", canLoad: () => false, load: decode });
+  manager.register({
+    type: "texture", canLoad: () => true,
+    async load(request, context) { return (await context.loadDependency(request.url, "image")).value; }
+  });
+  const original = await manager.load("gray.png");
+  const bypass = await manager.load("gray.png", { bypassCache: true });
+  const retained = await manager.load("gray.png");
+  expect(decode).toHaveBeenCalledTimes(2);
+  expect(bypass.value).not.toBe(original.value);
+  expect(retained).toBe(original);
+  await Promise.all([original.release(), bypass.release(), retained.release()]);
+  expect(manager.cache.keys()).toEqual([]);
 });

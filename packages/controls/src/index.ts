@@ -40,11 +40,11 @@ export { SelectionManager } from "./SelectionManager";
 export type { SelectionManagerChange, SelectionManagerListener } from "./SelectionManager";
 export { SelectionBox } from "./SelectionBox";
 export type {
-  SelectionBoxPoint, SelectionBoxBounds, SelectionBoxHit, SelectionBoxBoundsProvider, SelectionBoxOptions,
+  SelectionBoxPoint, SelectionBoxBounds, SelectionBoxBatchMember, SelectionBoxHit, SelectionBoxBoundsProvider, SelectionBoxOptions,
   SelectionBoxConnectionOptions, SelectionBoxMarquee, SelectionBoxEventType, SelectionBoxEvent, SelectionBoxListener
 } from "./SelectionBox";
 export { InteractiveGroup } from "./InteractiveGroup";
-export type { InteractiveGroupRay, InteractiveGroupHit, InteractiveGroupEventType, InteractiveGroupEvent, InteractiveGroupListener, InteractiveGroupOptions } from "./InteractiveGroup";
+export type { InteractiveGroupControllerEvent, InteractiveGroupControllerSource, InteractiveGroupRay, InteractiveGroupHit, InteractiveGroupEventType, InteractiveGroupEvent, InteractiveGroupListener, InteractiveGroupOptions } from "./InteractiveGroup";
 export { HoverOutline } from "./HoverOutline";
 export type { HoverOutlineEntry, HoverOutlineOptions, HoverOutlineStyle, HoverOutlineTone } from "./HoverOutline";
 export { frameSelection, frameTarget } from "./FocusFrame";

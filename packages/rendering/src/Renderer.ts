@@ -3463,7 +3463,7 @@ export class Renderer {
     if (explicitTarget && (requested === "deferred" || typeof native.getNativeDeferredSurface !== "function" ||
         (explicitTarget.sampleCount ?? 1) !== 1 || explicitTarget.depthOnly || (explicitTarget.colorTextures?.length ?? 1) !== 1 ||
         (explicitTarget.dimension ?? "2d") !== "2d" || !["rgba16f", "rgba32f"].includes(explicitTarget.colorTexture.format))) {
-      return fallback("offscreen native drawing requires a single-sample HDR color and depth target");
+      return fallback("offscreen native drawing requires single-sample HDR color and depth attachments");
     }
     if (collectEnvironmentBackground(source) || collectEnvironmentFog(source) || (!(source instanceof Scene) && !isIterable(source) && source.environmentLighting)) return fallback("the environment requires the full forward renderer");
     const sourceOptions = !(source instanceof Scene) && !isIterable(source) ? source : undefined;
@@ -3508,6 +3508,7 @@ export class Renderer {
     if (explicit.some((item) => item.modelViewProjectionMatrix || item.normalMatrix)) return fallback("authored model-view-projection or normal matrices require the full forward renderer", fallbackInput);
     sceneFromSource(snapshot)?.updateWorldTransforms();
     const target = collectRenderTarget(snapshot) ?? null;
+    if (target !== (explicitTarget ?? null)) return fallback("offscreen target changed during collection", fallbackInput);
     validateExplicitRenderTarget(target ?? undefined);
     const width = target?.width ?? this.width, height = target?.height ?? this.height;
     const policy = collectCameraPolicy(snapshot);
@@ -8015,15 +8016,8 @@ function collectSceneRenderItems(
     if (culled && diagnostics) diagnostics.culledObjects += 1;
     if (culled && !culledShadowCasters) continue;
     if (!culled && diagnostics) diagnostics.visibleObjects += 1;
-    const drawHooks = node.onBeforeRender || node.onAfterRender || node.onBeforeShadow || node.onAfterShadow;
-    const groups = drawHooks && geometry.groups?.length ? geometry.groups : [null];
-    for (const group of groups) {
-      const start = geometry.drawRange?.start ?? 0;
-      const end = Math.min(geometry.indexBuffer?.count ?? geometry.vertexBuffer.vertexCount, start + (geometry.drawRange?.count ?? Infinity));
-      if (drawHooks && (end <= start || (group && Math.min(end, group.start + group.count) <= Math.max(start, group.start)))) continue;
-      const context = { renderer: renderer ?? null, camera: drawCamera ?? null, object: node, group };
-      (culled ? culledShadowCasters! : items).push({
-      ...(group ? { drawRange: { start: group.start, count: group.count } } : {}),
+    const destination = culled ? culledShadowCasters! : items;
+    const item = {
       geometry,
       material,
       temporalObjectKey: node,
@@ -8035,19 +8029,32 @@ function collectSceneRenderItems(
       layerMask: node.layerMask,
       frustumCulled: node.frustumCulled,
       userData: node.userData,
-      // A node with only an after-render hook still gets a before-render function: that field is what
-      // marks an item as a callback item for every batching and replay fast path.
-      ...(drawHooks ? { onBeforeRender: () => node.onBeforeRender?.(context.renderer, node, { ...context, pass: "color" }) } : {}),
-      ...(node.onAfterRender ? { onAfterRender: () => node.onAfterRender?.(context.renderer, node, { ...context, pass: "color" }) } : {}),
-      ...(node.onBeforeShadow ? { onBeforeShadow: () => node.onBeforeShadow?.(context.renderer, node, { ...context, pass: "shadow" }) } : {}),
-      ...(node.onAfterShadow ? { onAfterShadow: () => node.onAfterShadow?.(context.renderer, node, { ...context, pass: "shadow" }) } : {}),
       normalMatrix: normalMatrixFromModel(modelMatrix),
       modelViewProjectionMatrix: multiplyMat4(cameraViewProjection ?? identityMat4(), modelMatrix),
       ...(renderable.skinning ? { skinning: renderable.skinning } : {}),
       ...(renderable.instanceTransforms ? { instanceTransforms: renderable.instanceTransforms } : {}),
       ...(renderable.instanceColors ? { instanceColors: renderable.instanceColors } : {}),
       ...(morphTargets && renderable.morphWeights.length > 0 ? { morphTargets, morphWeights: renderable.morphWeights } : {})
-      } as TemporalRenderItem);
+    } as TemporalRenderItem;
+    if (!(node.onBeforeRender || node.onAfterRender || node.onBeforeShadow || node.onAfterShadow)) {
+      destination.push(item);
+      continue;
+    }
+    const start = geometry.drawRange?.start ?? 0;
+    const end = Math.min(geometry.indexBuffer?.count ?? geometry.vertexBuffer.vertexCount, start + (geometry.drawRange?.count ?? Infinity));
+    if (end <= start) continue;
+    for (const group of geometry.groups?.length ? geometry.groups : [null]) {
+      if (group && Math.min(end, group.start + group.count) <= Math.max(start, group.start)) continue;
+      const context = { renderer: renderer ?? null, camera: drawCamera ?? null, object: node, group };
+      destination.push({
+        ...item,
+        ...(group ? { drawRange: { start: group.start, count: group.count } } : {}),
+        // All callback draws must bypass batching, including shadow-only hooks.
+        onBeforeRender: () => node.onBeforeRender?.(context.renderer, node, { ...context, pass: "color" }),
+        ...(node.onAfterRender ? { onAfterRender: () => node.onAfterRender?.(context.renderer, node, { ...context, pass: "color" }) } : {}),
+        ...(node.onBeforeShadow ? { onBeforeShadow: () => node.onBeforeShadow?.(context.renderer, node, { ...context, pass: "shadow" }) } : {}),
+        ...(node.onAfterShadow ? { onAfterShadow: () => node.onAfterShadow?.(context.renderer, node, { ...context, pass: "shadow" }) } : {})
+      });
     }
   }
   return items;

@@ -1,8 +1,9 @@
 /** Vite deployment of Aura3D's optional same-origin decoder assets. */
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { cp, copyFile, writeFile } from "node:fs/promises";
+import { cp, copyFile, mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import type { AuraDecoderManifest } from "../DecoderManifest.js";
 import { auraPhysicsPlugin, type AuraPhysicsBuildMode } from "./auraPhysics.js";
 
 const VENDOR_ROOT = fileURLToPath(new URL("../../vendor", import.meta.url));
@@ -15,6 +16,8 @@ const WORKER_TS = path.join(WORKER_DIR, "ktx2.worker.ts");
 const CODECS = ["basis", "draco", "meshopt"] as const;
 const DEPLOYMENT_MODULE = "virtual:aura3d-decoder-deployment";
 const RESOLVED_DEPLOYMENT_MODULE = `\0${DEPLOYMENT_MODULE}`;
+const MANIFEST_DEFINE = "import.meta.env.AURA3D_DECODER_MANIFEST";
+const MANIFEST_FILE = "decoder-manifest.json";
 const DEPLOYMENT_DEFINE = "import.meta.env.AURA3D_DECODER_BASE_PATH";
 export type AuraDecoderCodec = (typeof CODECS)[number];
 
@@ -41,8 +44,8 @@ export interface AuraDecodersPluginOptions {
   readonly codecs?: readonly AuraDecoderCodec[];
   /**
    * Directory inside Vite's output directory that receives the decoder files. Used only with a relative Vite `base`
-   * (`"./"` or `""`): the public URL of the output directory is then not known at build time, so `basePath` must be
-   * the absolute URL this directory is served from.
+   * (`"./"` or `""`). By default decoders move with the page at `./aura-decoders/`.
+   * To serve them at a fixed URL, supply both `outputPath` and the absolute `basePath`.
    *
    * @example
    * import { defineConfig } from "vite";
@@ -129,6 +132,9 @@ function resolvePluginDeployment(
     const served = resolveAuraDecodersDeployment(relative ? "/" : base, options.basePath);
     return outputPath === undefined ? served : { basePath: served.basePath, outputPath };
   }
+  if (options.basePath === undefined && outputPath === undefined) {
+    return { basePath: "./aura-decoders/", outputPath: "aura-decoders" };
+  }
   if (options.basePath === undefined || outputPath === undefined) throw new Error(relativeBaseMessage(base));
   const decoder = pathSegments(options.basePath, "Decoder basePath");
   if (decoder.length === 0) throw new Error("Decoder basePath must name a directory");
@@ -201,6 +207,25 @@ function moduleCodecSource(relative: string): string | undefined {
   return `// Modified by Aura3D: added module bindings and a default export for ESM loading.\nconst module = undefined, exports = undefined, define = undefined;\nconst importScripts = globalThis.importScripts ?? (() => { throw new TypeError("importScripts unavailable"); });\n${readFileSync(file, "utf8")}\nexport default ${codec.name};\n`;
 }
 
+function deploymentManifest(basePath: string, selected: ReadonlySet<string>): AuraDecoderManifest {
+  const provenance = JSON.parse(readFileSync(path.join(VENDOR_ROOT, "codec-provenance.json"), "utf8")) as {
+    artifacts: { id: string; version: string }[];
+  };
+  const versions: Record<string, string> = {};
+  const files: Record<string, string> = {};
+  function add(family: AuraDecoderCodec, id: string, paths: Record<string, string>) {
+    if (!selected.has(family)) return;
+    const version = provenance.artifacts.find((entry) => entry.id === id)?.version;
+    if (!version) throw new Error(`Missing decoder provenance for ${id}`);
+    versions[family] = version;
+    for (const [key, name] of Object.entries(paths)) files[key] = `${family}/${name}?v=${version}`;
+  }
+  add("basis", "basis-transcoder-js", { basisScript: "basis_transcoder.js", basisModule: "basis_transcoder.mjs", basisWasm: "basis_transcoder.wasm", basisWorker: "ktx2.worker.js" });
+  add("draco", "draco-gltf-js", { dracoModule: "draco_decoder.mjs", dracoWasm: "draco_decoder.wasm" });
+  add("meshopt", "meshopt-decoder-esm", { meshoptModule: "meshopt_decoder.mjs" });
+  return { schemaVersion: 1, basePath, versions, files };
+}
+
 export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
   const selected = new Set<string>(options.codecs ?? CODECS);
   for (const codec of selected) {
@@ -211,17 +236,28 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
   let isBuild = false;
   let configIsResolved = false;
   let injectedBase: string | undefined;
+  let injectedManifest: string | undefined;
   let rawBaseRelative = false;
 
   function middleware(root: () => string, workspaceWorker = false): Middleware {
     return (req, res, next) => {
-      const request = requestedFile(deployment.basePath, req.url, selected);
+      const base = deployment.basePath === "./aura-decoders/" ? "/aura-decoders/" : deployment.basePath;
+      const manifest = req.url?.split("?", 1)[0] === base + MANIFEST_FILE;
+      const request = manifest
+        ? { kind: "file" as const, relative: MANIFEST_FILE, mime: "application/json" }
+        : requestedFile(base, req.url, selected);
       if (request.kind === "other") return next();
       if (req.method !== undefined && req.method !== "GET" && req.method !== "HEAD") {
         res.statusCode = 405; res.setHeader("Allow", "GET, HEAD"); res.end(); return;
       }
       if (request.kind !== "file") {
         res.statusCode = request.kind === "invalid" ? 400 : 404; res.end(); return;
+      }
+      if (manifest && workspaceWorker) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", request.mime);
+        res.end(req.method === "HEAD" ? undefined : JSON.stringify(deploymentManifest(deployment.basePath, selected)));
+        return;
       }
       const worker = request.relative === path.join("basis", "ktx2.worker.js");
       const moduleCodec = root() === VENDOR_ROOT ? moduleCodecSource(request.relative) : undefined;
@@ -274,13 +310,24 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
           throw new Error("Conflicting Aura3D decoder deployment define");
         }
         injectedBase = resolved.basePath;
-        return { define: { [DEPLOYMENT_DEFINE]: literal }, optimizeDeps: { esbuildOptions: { define: { [DEPLOYMENT_DEFINE]: literal } } } };
+        const manifest = JSON.stringify(JSON.stringify(deploymentManifest(resolved.basePath, selected)));
+        const configuredManifest = config.define?.[MANIFEST_DEFINE];
+        const optimizedManifest = config.optimizeDeps?.esbuildOptions?.define?.[MANIFEST_DEFINE];
+        if ((configuredManifest !== undefined && configuredManifest !== manifest)
+          || (optimizedManifest !== undefined && optimizedManifest !== manifest)) {
+          throw new Error("Conflicting Aura3D decoder manifest define");
+        }
+        injectedManifest = manifest;
+        const define = { [DEPLOYMENT_DEFINE]: literal, [MANIFEST_DEFINE]: manifest };
+        return { define, optimizeDeps: { esbuildOptions: { define: { ...define } } } };
       }
     },
     configResolved(config: { command?: "build" | "serve"; root?: string; base?: string; build?: { outDir?: string }; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }) {
       configIsResolved = false;
       deployment = resolvePluginDeployment(config.base, options, config.command, rawBaseRelative);
       if (injectedBase !== undefined && (injectedBase !== deployment.basePath
+        || config.define?.[MANIFEST_DEFINE] !== injectedManifest
+        || config.optimizeDeps?.esbuildOptions?.define?.[MANIFEST_DEFINE] !== injectedManifest
         || config.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase)
         || config.optimizeDeps?.esbuildOptions?.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase))) {
         throw new Error("Aura3D decoder deployment changed after configuration; align Vite base and decoder defines");
@@ -308,6 +355,8 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
     async closeBundle() {
       if (!isBuild) return;
       const target = path.join(outDir, deployment.outputPath);
+      await mkdir(target, { recursive: true });
+      await writeFile(path.join(target, MANIFEST_FILE), JSON.stringify(deploymentManifest(deployment.basePath, selected)));
       for (const codec of selected) {
         await cp(path.join(VENDOR_ROOT, codec), path.join(target, codec), { recursive: true });
       }

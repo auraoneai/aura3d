@@ -982,7 +982,7 @@
       "sourceDependencies": [
         {
           "path": "packages/engine/src/agent-api/RootGeometry.ts",
-          "sha256": "643e5441c307c20a7d3a7b9adf9a994c09a8f81bc3c2fe18bec8234db8e52f35"
+          "sha256": "ad3605d34ffe8471441b53dc591e825c3ebc9be88c25a0f18c55b189d8d7a661"
         }
       ],
       "regions": [
@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "c5131a32fdb8ac90387a1ce68f0ba2364e5129bb2f7f180e6416c7ba62fe018f"
+          "sha256": "8392b1b91974dd5653812ae8d03f82496f03099498b2014f42665fed048dfff0"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1488,7 +1488,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/primitives.ts",
-          "sha256": "3751a5dbfa00672365e0226bb95d67a00481c43ce54232063480438e55562110"
+          "sha256": "de58d5b334fb3b6e81de3b95b372dab07ec2bd9b79eb7d94c928333a287b9564"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/actors.ts",
@@ -1496,11 +1496,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "a1779ff112b90a7e0231630f9ac99d0f5eb7c3aa008b4b39671ede01a243f4b1"
+          "sha256": "8b4ca80f57818d41348567b920542f3e230381bfac9f257273bec8434bd76715"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "ac47ef91ea6b39ec097589a294f3e50ebf85d1cbe3d54b4843e8c2e36e243227"
+          "sha256": "9d95b005538e586ae62a84a9f41dcad7ab9526f1ee8d3167fa19c72ca487ee40"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",

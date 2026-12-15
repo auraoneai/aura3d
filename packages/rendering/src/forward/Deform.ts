@@ -470,6 +470,7 @@ function resolveRenderGeometryPersistent(
     scratch.envelope = computeMorphTargetEnvelopeBounds(source, targets);
     scratch.positionRevision = positionRevision;
   }
+  scratch.geometry.morphTargets = source.morphTargets;
   const envelope = scratch.envelope;
   if (weights.every((weight) => weight >= 0 && weight <= 1)) scratch.geometry.bounds = envelope;
   else {
@@ -481,7 +482,6 @@ function resolveRenderGeometryPersistent(
   }
   scratch.geometry.drawRange = source.drawRange;
   scratch.geometry.groups = source.groups;
-  scratch.geometry.morphTargets = source.morphTargets;
   return scratch.geometry;
 }
 

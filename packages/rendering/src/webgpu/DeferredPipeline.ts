@@ -764,6 +764,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
     super(device, options);
     if (options.sampleCount !== undefined && options.sampleCount !== 1 && options.sampleCount !== 4) fail("sampleCount", "must be 1 or 4");
     this.sampleCount = options.sampleCount ?? 1;
+    if (this.sampleCount === 4 && this.outputFormat === "rgba32float") fail("sampleCount", "rgba32float requires a single sample");
     const attachments = this.device.limits?.maxColorAttachments ?? 4;
     const bytes = this.device.limits?.maxColorAttachmentBytesPerSample ?? 32;
     if (attachments < 3 || bytes < 24) {

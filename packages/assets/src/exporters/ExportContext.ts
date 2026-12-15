@@ -275,7 +275,7 @@ export const AURA_EXPORT_CAPABILITIES = {
   ply: { encodings: ["ascii", "binary_little_endian", "binary_big_endian"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], attributes: ["position", "normal", "texcoord", "color"], animation: false, dependencies: false },
   stl: { encodings: ["ascii", "binary"], hierarchy: "baked", geometry: ["triangles"], attributes: ["facet-normal"], animation: false, dependencies: false },
   usdz: { containers: ["usdz"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "preview-surface-pbr-textures", cameras: true, lights: "directional-point-spot", animation: "trs-clip-variants;optional-native-translation-and-scale-splines;warned-fallbacks", skin: "usdskel-up-to-64-influences", morph: "position-and-normal-blendshapes", dependencies: "embedded", metadata: true },
-  draco: { encoder: "injected", geometry: ["triangles", "points"], materials: false, animation: false },
+  draco: { encoder: "injected-or-lazy", geometry: ["triangles", "points"], materials: false, animation: false },
   exr: { compression: ["none", "rle", "piz"], piz: "native-wavelet-or-injected-encoder; ineffective-compression-uses-warned-raw-blocks", attachments: "explicit", layers: "explicit", channels: ["float", "half"] },
   ktx2: { formats: ["r8unorm", "rg8unorm", "rgba8unorm", "rgba8unorm-srgb", "rgba16float", "rgba32float"], compression: "injected", mipLevels: true, metadata: true }
 } as const;
@@ -753,7 +753,7 @@ export function sceneFromGLTFAsset(asset: GLTFAsset, scene?: Scene): AuraExportS
     }
     const candidate = node as SceneNode & { kind?: string; color?: unknown; intensity?: number; range?: number; angle?: number; penumbra?: number; fovYRadians?: number; aspect?: number; near?: number; far?: number; left?: number; right?: number; bottom?: number; top?: number; zoom?: number };
     let camera: number | undefined, light: number | undefined;
-    if (candidate.fovYRadians !== undefined) { camera = cameras.length; cameras.push({ name: node.name, type: "perspective", perspective: { yfov: candidate.fovYRadians, znear: candidate.near!, zfar: candidate.far, aspectRatio: candidate.aspect } }); }
+    if (candidate.fovYRadians !== undefined) { camera = cameras.length; cameras.push({ name: node.name, type: "perspective", perspective: { yfov: candidate.fovYRadians, znear: candidate.near!, ...(candidate.far === Infinity ? {} : { zfar: candidate.far }), aspectRatio: candidate.aspect } }); }
     else if (candidate.left !== undefined && candidate.right !== undefined && candidate.bottom !== undefined && candidate.top !== undefined) { camera = cameras.length; cameras.push({ name: node.name, type: "orthographic", orthographic: { xmag: (candidate.right - candidate.left) / (2 * (candidate.zoom ?? 1)), ymag: (candidate.top - candidate.bottom) / (2 * (candidate.zoom ?? 1)), znear: candidate.near!, zfar: candidate.far! } }); }
     if (candidate.kind === "point" || candidate.kind === "directional" || candidate.kind === "spot") {
       const c = candidate.color as readonly number[] | { x: number; y: number; z: number } | undefined;
@@ -1020,4 +1020,102 @@ export function sceneFromGLTFAsset(asset: GLTFAsset, scene?: Scene): AuraExportS
   requiredPointerSnapshots.set(snapshot, contract);
   requiredPointerSnapshots.set(sourceWarnings, contract);
   return snapshot;
+}
+
+/** Compose fresh app snapshots in one metre/Y-up/top-left coordinate space.
+ * Attachments keep local transforms and each source's own animation bindings.
+ * The input snapshots must be detached from their runtime resources. */
+export function composeExportScene(
+  hierarchy: AuraExportScene,
+  attachments: readonly { parent: number; scene: AuraExportScene }[]
+): AuraExportScene {
+  const nodes: AuraExportNode[] = [], meshes: AuraExportMesh[] = [], materials: AuraExportMaterial[] = [];
+  const lights: AuraExportLight[] = [], cameras: AuraExportCamera[] = [], skins: AuraExportSkin[] = [];
+  const animations: AuraExportAnimation[] = [], dependencies: AuraExportDependency[] = [], sourceWarnings: AuraExportWarning[] = [];
+  const materialVariants: string[] = [];
+  const required: RequiredPointerSnapshotContract["channels"][number][] = [];
+  const result: AuraExportScene = { nodes, roots: [...hierarchy.roots], meshes, materials, lights, cameras, skins,
+    animations, dependencies, sourceWarnings, materialVariants, metersPerUnit: 1, upAxis: "Y", uvOrigin: "top-left" };
+  const documents: AuraExportDocument[] = [];
+  const append = (source: AuraExportScene, ordinal: number) => {
+    validateScene(source);
+    if (source.upAxis === "Z" || source.uvOrigin === "bottom-left" || (source.metersPerUnit ?? 1) !== 1)
+      throw new Error("App export requires metre, Y-up, top-left source coordinates");
+    const loss = inspectRequiredExportPointerLoss(source);
+    if (loss) throw new Error(`Required pointer ${loss.pointer} lost: ${loss.message}`);
+    const n = nodes.length, m = materials.length, g = meshes.length, l = lights.length;
+    const c = cameras.length, s = skins.length;
+    const offset = (index: number | undefined, base: number) => index === undefined ? undefined : index + base;
+    if (source.document) documents.push(source.document);
+    for (const warning of source.sourceWarnings ?? []) sourceWarnings.push({ ...warning, path: `sources[${ordinal}].${warning.path ?? "scene"}` });
+    const rename = (name: string) => `source-${ordinal}-${name}`;
+    for (const dependency of source.dependencies ?? []) dependencies.push({ ...dependency, name: rename(dependency.name) });
+    // Extension texture references have a name field, core slots use strings.
+    for (const material of source.materials ?? []) {
+      const copy = structuredClone(material);
+      for (const key of ["baseColorTexture", "normalTexture", "occlusionTexture", "emissiveTexture", "metallicRoughnessTexture"] as const)
+        if (copy[key]) Object.assign(copy, { [key]: rename(copy[key]) });
+      for (const extension of Object.values(copy.gltf ?? {})) {
+        if (!extension || typeof extension !== "object") continue;
+        for (const slot of Object.values(extension)) {
+          if (slot && typeof slot === "object" && "name" in slot && typeof slot.name === "string") slot.name = rename(slot.name);
+        }
+      }
+      materials.push(copy);
+    }
+    const variants = (source.materialVariants ?? []).map(variant => {
+      const existing = materialVariants.indexOf(variant);
+      return existing < 0 ? materialVariants.push(variant) - 1 : existing;
+    });
+    for (const mesh of source.meshes ?? []) meshes.push({ ...mesh, primitives: mesh.primitives.map(p => ({
+      ...p, material: offset(p.material, m), variants: p.variants?.map(mapping => ({
+        material: mapping.material + m, variants: mapping.variants.map(index => variants[index]!)
+      }))
+    })) });
+    for (const camera of source.cameras ?? []) cameras.push(camera);
+    for (const light of source.lights ?? []) lights.push(light);
+    for (const skin of source.skins ?? []) skins.push({ ...skin, joints: skin.joints.map(i => n + i), skeleton: offset(skin.skeleton, n) });
+    for (const node of source.nodes) nodes.push({ ...node, children: node.children?.map(i => n + i),
+      camera: offset(node.camera, c), light: offset(node.light, l), mesh: offset(node.mesh, g), skin: offset(node.skin, s) });
+    for (const clip of source.animations ?? []) {
+      const channels = clip.channels.map(channel => {
+        const copy = { ...channel, node: n + channel.node };
+        if (importedCoreChannels.has(channel)) importedCoreChannels.add(copy);
+        return copy;
+      });
+      const pointerChannels = clip.pointerChannels?.map(channel => {
+        const origin = inspectExportPointerChannelProvenance(source, channel);
+        if (origin?.status === "changed-target") throw new Error("Changed animation pointer target");
+        const pointer = origin?.resolvedPointer ?? channel.pointer;
+        const match = /^\/(nodes|materials|extensions\/KHR_lights_punctual\/lights)\/(\d+)\//.exec(pointer);
+        if (!match) throw new Error(`Cannot compose animation pointer ${pointer}`);
+        const kind = match[1] === "nodes" ? "node" : match[1] === "materials" ? "material" : "light";
+        const index = Number(match[2]) + (kind === "node" ? n : kind === "material" ? m : l);
+        const copy = { ...channel, pointer: pointer.replace(match[0], `/${match[1]}/${index}/`) };
+        if (origin) {
+          const target = kind === "node" ? nodes[index]! : kind === "material" ? materials[index]! : lights[index]!;
+          const mesh = kind === "node" && pointer.endsWith("/weights") ? nodes[index]!.mesh : undefined;
+          registerExportPointerProvenance(copy, origin.provenance, kind, index, target, mesh, mesh === undefined ? undefined : meshes[mesh]);
+          if (origin.provenance.required) required.push({ channel: copy, path: `animations[${animations.length}]`, pointer });
+        }
+        return copy;
+      });
+      animations.push({ ...clip, channels, ...(pointerChannels ? { pointerChannels } : {}) });
+    }
+    return source.roots.map(i => n + i);
+  };
+  append(hierarchy, 0);
+  attachments.forEach(({ parent, scene }, index) => {
+    reference(parent, hierarchy.nodes.length, "attachment parent");
+    const roots = append(scene, index + 1);
+    const node = nodes[parent]!;
+    Object.assign(node, { children: [...(node.children ?? []), ...roots] });
+  });
+  if (documents.length === 1) Object.assign(result, { document: documents[0] });
+  if (documents.length > 1 || hierarchy.metadata) Object.assign(result, { metadata: { ...hierarchy.metadata, sourceDocuments: documents } });
+  const contract = { channels: required };
+  requiredPointerSnapshots.set(result, contract);
+  requiredPointerSnapshots.set(sourceWarnings, contract);
+  validateScene(result);
+  return result;
 }

@@ -12,7 +12,7 @@
 import type { AuraCustomPostPass } from "../../contracts/post.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { colorToRgba } from "../colorUtils.js";
-import { postEffectBuilders } from "./effects.post.js";
+import { postEffectBuilders, type AuraShaderPassOptions } from "./effects.post.js";
 import { compilePostDag, replayPostChainEdit } from "../post/postDag.js";
 import { geometryMask, scenePass } from "../post/scenePass.js";
 import { createPostChain, validatedPostChainFields, withDefaultPostPassAnchor, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
@@ -109,7 +109,7 @@ void main() {
 function sourceShader(glsl: string, space?: "linear" | "srgb"): string {
   if (space === undefined || space === "linear") return glsl;
   if (space !== "srgb") fail("texture sourceColorSpace must be linear or srgb");
-  return glsl.replace("  outColor =", `  vec3 rgb = mix(image.rgb / 12.92, pow((image.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), image.rgb));
+  return glsl.replace("  outColor =", `  vec3 rgb = mix(image.rgb / 12.92, pow((image.rgb + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), image.rgb));
   image = vec4(rgb, image.a);
   outColor =`);
 }
@@ -539,7 +539,7 @@ export interface AuraBloomPassOptions extends AuraPostPassCommonOptions {
  * ] }));
  */
 export const postPassLibrary = {
-  fullscreen: postEffectBuilders.shaderPass,
+  fullscreen: (options: AuraShaderPassOptions): AuraCustomPostPass => postEffectBuilders.shaderPass(options),
   scene: scenePass,
   geometryMask,
   /**
@@ -564,7 +564,10 @@ export const postPassLibrary = {
   save: (options: AuraPostPassCommonOptions & ({ readonly as: string; readonly target?: never } |
     { readonly as?: string; readonly target: NonNullable<AuraCustomPostPass["destination"]>; readonly lifetime: "external" })): AuraCustomPostPass => {
     const saved = pass(options.as ? `save-${options.as}` : "save", options, COPY_GLSL, {}, { ...(options.as ? { saveAs: options.as } : {}), swap: false });
-    if (options.target) return Object.assign(saved, { destination: options.target, storeOp: "store" as const });
+    if (options.target) {
+      if (options.lifetime !== "external") fail("save target requires external lifetime");
+      return Object.assign(saved, { destination: options.target, storeOp: "store" as const });
+    }
     if (!options.as) fail("save needs a name or an external target");
     return saved;
   },
@@ -588,9 +591,9 @@ export const postPassLibrary = {
         u_opacity, u_yaw: num(options.yaw, 0, "yaw", -Number.MAX_VALUE, Number.MAX_VALUE),
         u_orientation: m.length === 9 ? m : [0, 1, 2, 4, 5, 6, 8, 9, 10].map(i => m[i]!),
         u_extent: [y * num(options.aspect, 1, "aspect", 0.001, 1000), y]
-      }, { textures: { u_image: tex(options.cube, "cube") } });
+      }, { insertAt: "before-tonemap", textures: { u_image: tex(options.cube, "cube") } });
     }
-    return pass("texture", options, sourceShader(TEXTURE_GLSL, options?.sourceColorSpace), { u_opacity }, { textures: { u_image: tex(options?.texture, "texture") } });
+    return pass("texture", options, sourceShader(TEXTURE_GLSL, options?.sourceColorSpace), { u_opacity }, { ...(options?.sourceColorSpace ? { insertAt: "before-tonemap" as const } : {}), textures: { u_image: tex(options?.texture, "texture") } });
   },
 
   /**

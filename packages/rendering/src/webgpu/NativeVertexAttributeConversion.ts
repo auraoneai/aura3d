@@ -20,6 +20,7 @@ export interface NativeVertexConversionPlan {
   readonly arrayStride: number;
   readonly attributes: readonly NativeConvertedAttribute[];
   readonly fields: readonly Field[];
+  readonly divisor?: number;
   readonly sourceStride: number;
   readonly sourceEnd: number;
   readonly key: string;
@@ -68,17 +69,23 @@ export function planNativeVertexConversion(
 
 /** Bounds must be checked by the caller before allocating or visiting source records. */
 export function convertNativeVertexRecords(plan: NativeVertexConversionPlan, source: Uint8Array, count: number): Uint8Array {
+  const divisor = plan.divisor ?? 1;
   const size = plan.arrayStride * count;
-  if (!Number.isSafeInteger(count) || count <= 0 || !Number.isSafeInteger(size) || size > NATIVE_VERTEX_CONVERSION_MAX_BYTES ||
+  if (!Number.isSafeInteger(divisor) || divisor < 1 || !Number.isSafeInteger(count) || count <= 0 || !Number.isSafeInteger(size) || size > NATIVE_VERTEX_CONVERSION_MAX_BYTES ||
     count * plan.fields.length > NATIVE_VERTEX_CONVERSION_MAX_OPERATIONS ||
-    (count - 1) * plan.sourceStride + plan.sourceEnd > source.byteLength) {
+    Math.floor((count - 1) / divisor) * plan.sourceStride + plan.sourceEnd > source.byteLength) {
     throw new Error("WEBGPU_VERTEX_CONVERSION_LIMIT: conversion exceeds bounds or work limits");
   }
   const bytes = new Uint8Array(size);
   const input = new DataView(source.buffer, source.byteOffset, source.byteLength);
   const output = new DataView(bytes.buffer);
   for (let record = 0; record < count; record += 1) {
-    const from = record * plan.sourceStride, to = record * plan.arrayStride;
+    const from = Math.floor(record / divisor) * plan.sourceStride, to = record * plan.arrayStride;
+    // A directly fetchable layout keeps its original padding and overlapping fields.
+    if (!plan.fields.length) {
+      bytes.set(source.subarray(from, from + plan.sourceStride), to);
+      continue;
+    }
     for (const field of plan.fields) {
       const a = field.source, width = vertexAttributeComponentBytes(a.type);
       const start = from + a.offset, dest = to + field.offset;

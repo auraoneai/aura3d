@@ -1,3 +1,5 @@
+import { toHalfFloat } from "../HalfFloat";
+import { applyUltraHDRGainMap, type UltraHDRGainMap } from "./UltraHDRGainMap";
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
 import { fetchBytes, type AssetTransportTracker } from "../LoaderFetch";
@@ -13,7 +15,7 @@ export interface NativeImageLevel {
   readonly height: number;
   /** Uncompressed levels contain interleaved RGBA pixels. Compressed levels retain encoded blocks. */
   readonly data: Uint8Array | Uint16Array | Float32Array;
-  readonly encoding: "rgba8" | "rgba16" | "rgba32f" | NativeBlockFormat;
+  readonly encoding: "rgba8" | "rgba16" | "rgba16f" | "rgba32f" | NativeBlockFormat;
 }
 export interface NativeImageAsset {
   readonly format: NativeImageFormat;
@@ -34,7 +36,9 @@ export interface NativeImageCodecResult {
   readonly height: number;
   readonly data: Uint8Array | Float32Array;
   readonly colorSpace?: "srgb" | "linear";
-  /** Required for UltraHDR: the decoder must apply the gain map and return linear HDR data. */
+  /** Optional UltraHDR plane accompanying a linear Float32 SDR base. */
+  readonly gainMap?: UltraHDRGainMap;
+  /** Pre-applied UltraHDR codecs must set gainMapApplied. */
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 export interface NativeImageOptions {
@@ -48,7 +52,11 @@ export interface NativeImageOptions {
   readonly gpuFormats?: readonly NativeBlockFormat[];
   /** Overrides legacy DDS row alignment when its header cannot identify the mip layout. */
   readonly ddsRowAlignment?: "tight" | "dword";
-  /** Optional application-supplied codecs. UltraHDR output must be gain-map-applied linear data. */
+  /** Required for separate UltraHDR planes. 1 preserves SDR, larger values enable HDR. */
+  readonly displayHeadroom?: number;
+  /** Require measured JPEG XL linear RGB headroom. Omit to allow explicitly supplied SDR codecs. */
+  readonly jxlMinimumPeak?: number;
+  /** Application codecs may supply separate UltraHDR planes or already reconstructed HDR pixels. */
   readonly codecs?: Partial<Record<"jxl" | "ultrahdr", (bytes: Uint8Array, limits: { readonly maxPixels: number; readonly maxDecodedBytes: number; readonly signal?: AbortSignal }) => Promise<NativeImageCodecResult> | NativeImageCodecResult>>;
   readonly signal?: AbortSignal;
   /** Optional execution-local lifetime barrier; never sent as a request option. */
@@ -675,6 +683,64 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   return output("tiff", outWidth, outHeight, [{ width: outWidth, height: outHeight, encoding: outputBytes === 1 ? "rgba8" : "rgba16", data }], { tiled: hasTiles, associatedAlpha, alphaMode: hasAlpha ? "straight" : "opaque", orientation, compression, photometric: photo, littleEndian: le, bitsPerSample: sampleBits, planarConfiguration: planar, fillOrder }, "srgb", diagnostics);
 }
 
+/** Exposure of the browser APIs is provisional. The actual readback must also prove headroom. */
+export function canAttemptNativeJxl(): boolean {
+  return typeof createImageBitmap === "function" && typeof OffscreenCanvas === "function" && "Float16Array" in globalThis;
+}
+
+function jxlUnsupported(reason: string): NativeImageError {
+  return new NativeImageError("codec-unavailable", `JXL_HDR_UNSUPPORTED: ${reason}`);
+}
+
+function checkJxlPeak(peak: number, minimum: number): void {
+  if (peak <= 1 || peak < minimum) throw jxlUnsupported(`linear RGB peak ${peak} does not demonstrate the required headroom`);
+}
+
+async function nativeJxl(bytes: Uint8Array, lim: Limits, minimum: number, signal?: AbortSignal): Promise<NativeImageAsset> {
+  if (!canAttemptNativeJxl()) throw jxlUnsupported("no native float16 image readback or supplied decoder");
+  let bitmap: ImageBitmap | undefined;
+  try {
+    bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type: "image/jxl" }));
+    signal?.throwIfAborted();
+    const { width, height } = bitmap;
+    checkSize(width, height, lim);
+    if (width * height * 8 > lim.decoded) throw new NativeImageError("limit", "JPEG XL half floats exceed decoded-byte limit");
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d", {
+      colorSpace: "srgb", colorType: "float16", willReadFrequently: true
+    } as CanvasRenderingContext2DSettings);
+    if (!context) throw jxlUnsupported("no float16 canvas");
+    context.drawImage(bitmap, 0, 0);
+    const frame = context.getImageData(0, 0, width, height, {
+      colorSpace: "srgb", pixelFormat: "rgba-float16"
+    } as ImageDataSettings);
+    const samples = frame.data;
+    if (Object.prototype.toString.call(samples) !== "[object Float16Array]" || frame.colorSpace !== "srgb" || samples.length !== width * height * 4) {
+      throw jxlUnsupported("browser ignored the requested float16 sRGB readback");
+    }
+    // Extended sRGB is nonlinear even for values above display white. Alpha stays linear.
+    const data = new Uint16Array(samples.length);
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const sample = samples[i]!;
+      const magnitude = Math.abs(sample);
+      const linear = i % 4 === 3 ? sample : magnitude <= 0.04045 ? sample / 12.92 :
+        Math.sign(sample) * ((magnitude + 0.055) / 1.055) ** 2.4;
+      if (!Number.isFinite(linear) || Math.abs(linear) > 65504) throw jxlUnsupported("invalid float16 sample");
+      data[i] = toHalfFloat(linear);
+      if (i % 4 !== 3) peak = Math.max(peak, linear);
+    }
+    checkJxlPeak(peak, minimum);
+    return output("jxl", width, height, [{ width, height, encoding: "rgba16f", data }], { codec: "native", linearPeak: peak }, "linear");
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof NativeImageError) throw error;
+    throw jxlUnsupported("JPEG XL decode or high-headroom readback failed");
+  } finally {
+    bitmap?.close();
+  }
+}
+
 /** Decode an explicitly selected image format with bounded allocation and capability reporting. */
 export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: NativeImageFormat, options: NativeImageOptions = {}): Promise<NativeImageAsset> {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input), lim = limits(options);
@@ -695,6 +761,18 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
     if (!raw && !signature.every((v, i) => bytes[i] === v)) throw new NativeImageError("malformed", "Invalid JPEG XL signature");
   } else if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) throw new NativeImageError("malformed", "Invalid UltraHDR JPEG envelope");
   const codec = options.codecs?.[format];
+  if (format === "jxl") {
+    const minimum = options.jxlMinimumPeak ?? 1;
+    if (!Number.isFinite(minimum) || minimum < 1 || minimum > 65504) throw new NativeImageError("limit", "Invalid JPEG XL minimum peak");
+    if (!codec || canAttemptNativeJxl()) {
+      try {
+        return await nativeJxl(bytes, lim, minimum, options.signal);
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        if (!codec || !(error instanceof NativeImageError) || error.code !== "codec-unavailable") throw error;
+      }
+    }
+  }
   if (typeof codec !== "function") throw new NativeImageError("codec-unavailable", `${format} requires an explicitly supplied decoder`);
   const decoded = await codec(bytes, { maxPixels: lim.pixels, maxDecodedBytes: lim.decoded, signal: options.signal });
   if (options.signal?.aborted) throw options.signal.reason ?? new Error("Image decode aborted");
@@ -703,6 +781,39 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
   if (!(decoded.data instanceof Uint8Array || decoded.data instanceof Float32Array) || decoded.data.length !== decoded.width * decoded.height * 4 || (decoded.colorSpace !== undefined && decoded.colorSpace !== "linear" && decoded.colorSpace !== "srgb")) throw new NativeImageError("malformed", `${format} decoder returned invalid RGBA data or color space`);
   if (decoded.data.byteLength > lim.decoded) throw new NativeImageError("limit", `${format} decoder returned data exceeding the decoded-byte limit`);
   if (decoded.data instanceof Float32Array && decoded.data.some((v) => !Number.isFinite(v))) throw new NativeImageError("malformed", `${format} decoder returned non-finite samples`);
+  if (format === "jxl") {
+    const claimsHdr = options.jxlMinimumPeak !== undefined || decoded.metadata?.hdr === true ||
+      (typeof decoded.metadata?.linearPeak === "number" && decoded.metadata.linearPeak > 1);
+    if (decoded.data instanceof Float32Array && decoded.colorSpace === "linear") {
+      let peak = 0;
+      const data = new Uint16Array(decoded.data.length);
+      for (let i = 0; i < data.length; i++) {
+        const value = decoded.data[i]!;
+        if (Math.abs(value) > 65504) throw jxlUnsupported("supplied decoder exceeds the linear half-float range");
+        if (i % 4 !== 3) peak = Math.max(peak, value);
+        data[i] = toHalfFloat(value);
+      }
+      if (claimsHdr) checkJxlPeak(peak, options.jxlMinimumPeak ?? 1);
+      return output(format, decoded.width, decoded.height, [{ width: decoded.width, height: decoded.height, encoding: "rgba16f", data }],
+        { ...decoded.metadata, codec: "application-supplied", linearPeak: peak }, "linear");
+    }
+    if (claimsHdr || decoded.data instanceof Float32Array) throw jxlUnsupported("supplied HDR decoder must return linear RGBA floats");
+  }
+  if (format === "ultrahdr" && decoded.gainMap) {
+    if (!(decoded.data instanceof Float32Array) || decoded.colorSpace !== "linear" || decoded.metadata?.gainMapApplied === true || options.displayHeadroom === undefined) {
+      throw new NativeImageError("unsupported", "Separate UltraHDR planes require linear SDR floats and explicit displayHeadroom");
+    }
+    if (decoded.data.byteLength + (decoded.gainMap.data?.byteLength ?? 0) > lim.decoded) throw new NativeImageError("limit", "UltraHDR planes exceed decoded-byte limit");
+    try {
+      const data = applyUltraHDRGainMap(decoded.data, decoded.width, decoded.height, decoded.gainMap, options.displayHeadroom);
+      return output(format, decoded.width, decoded.height, [{ width: decoded.width, height: decoded.height, encoding: "rgba32f", data }], {
+        ...decoded.metadata, gainMapApplied: options.displayHeadroom > 1, displayHeadroom: options.displayHeadroom,
+        gainMapFormat: typeof decoded.gainMap.metadata === "string" ? "xmp" : "iso-21496-1"
+      }, "linear");
+    } catch (error) {
+      throw new NativeImageError("malformed", error instanceof Error ? error.message : "Invalid UltraHDR gain map");
+    }
+  }
   if (format === "ultrahdr" && (!(decoded.data instanceof Float32Array) || decoded.colorSpace !== "linear" || decoded.metadata?.gainMapApplied !== true)) throw new NativeImageError("unsupported", "UltraHDR decoder must apply its gain map and return linear RGBA float data");
   return output(format, decoded.width, decoded.height, [{ width: decoded.width, height: decoded.height, encoding: decoded.data instanceof Float32Array ? "rgba32f" : "rgba8", data: decoded.data.slice() }], { ...(decoded.metadata ?? {}), codec: "application-supplied" }, decoded.colorSpace ?? "srgb");
 }

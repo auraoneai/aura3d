@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { glTimer, gpuTimer, readGL, readGPU } from "./device-gpu.mjs";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -158,23 +159,68 @@ test("WebGPU rejects reversed stamps, decodes padded planes and releases all buf
   assert.equal(destroyed, 6);
 });
 
-test("stages a single mock entry bound to the selected B07 source and rejects reuse for the other arm", async t => {
+test("stages installed benchmark graphs with only their own runtime, probe and required addons", async t => {
   const dir = mkdtempSync(join(tmpdir(), "aura-device-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const root = join(dir, "public");
-  const inputs = { root, id: "B07", candidate: "1".repeat(40), tokens: 10,
+  const inputs = { id: "B07", candidate: "1".repeat(40), tokens: 10,
     lockfileSha256: "a".repeat(64), tarballSetSha256: "b".repeat(64) };
-  function mock(arm, path) {
-    const folder = join(dir, path);
+  function install(arm, name, version, code) {
+    const installRoot = join(dir, "install-" + arm), root = join(dir, "public-" + arm);
+    const folder = join(installRoot, "node_modules", name);
     mkdirSync(folder, { recursive: true });
-    const entry = join(folder, "mock.mjs");
-    writeFileSync(entry, 'export const runtime = {}, createProbe = () => ({});');
-    return stageDevice({ ...inputs, arm, entry });
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version, type: "module", main: "index.js" }));
+    writeFileSync(join(folder, "index.js"), code);
+    return { ...inputs, root, arm, installRoot };
   }
-  const result = await mock("aura", "@aura3d/engine");
-  assert.equal(result.graphSha256, createHash("sha256").update(readFileSync(join(root, "B07.mjs"))).digest("hex"));
-  assert.equal(readFileSync(join(root, "arm.txt"), "utf8"), "aura");
-  await assert.rejects(mock("three", "three"), /isolated arm/);
+  const aura = install("aura", "@aura3d/engine", "6.1.0", 'export function createAuraApp() {}');
+  const three = install("three", "three", "0.187.0", 'export const REVISION = "187";');
+  await assert.rejects(stageDevice({ ...aura, installRoot: undefined }), /installation required/);
+  const result = await stageDevice(aura);
+  const graph = join(aura.root, "B07.mjs");
+  assert.equal(result.graphSha256, createHash("sha256").update(readFileSync(graph)).digest("hex"));
+  const staged = await import(pathToFileURL(graph).href);
+  assert.equal(staged.fixture.id, "B07");
+  assert.equal(typeof staged.load, "function");
+  assert.equal(typeof staged.createProbe, "function");
+  assert.equal(typeof staged.runtime.aura.createAuraApp, "function");
+  assert.equal(staged.runtime.three, undefined);
+  assert.equal(readFileSync(join(aura.root, "arm.txt"), "utf8"), "aura");
+  await assert.rejects(stageDevice({ ...three, root: aura.root }), /isolated arm/);
+  const base = join(three.installRoot, "node_modules/three/examples/jsm");
+  const addons = ["EffectComposer", "RenderPass", "BokehPass", "OutputPass", "RectAreaLightUniformsLib"];
+  for (const name of addons) {
+    const folder = join(base, name.startsWith("Rect") ? "lights" : "postprocessing");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, name + ".js"), "export class " + name + " {}");
+  }
+  await stageDevice({ ...three, id: "B02" });
+  const control = await import(pathToFileURL(join(three.root, "B02.mjs")).href);
+  assert.deepEqual(Object.keys(control.runtime).sort(), [...addons, "three"].sort());
+  assert.equal(control.runtime.three.REVISION, "187");
+  assert.equal(control.fixture.id, "B02");
+  install("three", "three", "0.187.1", 'export const REVISION = "187";');
+  await assert.rejects(stageDevice(three), /unexpected installed benchmark package/);
+});
+
+test("probe sees the selected fixture and actual mount parameters", async () => {
+  let observed;
+  const device = await connectDevice(job, {
+    metadata: { arm: job.arm, id: job.id }, runtime: { aura: {} }, fixture: { id: job.id },
+    load: () => ({ dispose() {} })
+  }, { width: job.width, height: job.height, getContext: fakeGL, remove() {} }, {
+    inspect({ scene }) {
+      observed = scene.workload;
+      return { ...job, renderer: "mock", workload: observed };
+    }
+  });
+  const session = await mountArm(job, device.options);
+  assert.equal(observed.fixture.id, job.id);
+  assert.equal(Object.isFrozen(observed), true);
+  for (const key of ["width", "height", "recipe", "seed", "loop", "backend", "quality"]) {
+    assert.equal(observed[key], job[key]);
+  }
+  await session.dispose();
+  await device.dispose();
 });
 
 test("visual capture snapshots the rendered canvas before resolving its own timer", async t => {

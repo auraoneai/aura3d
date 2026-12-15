@@ -64,7 +64,12 @@ export abstract class DataTextureLoader<TData = unknown> {
     onError?: (error: unknown) => void,
     options: FileLoaderOptions = {}
   ): Promise<TData> {
+    const defaultSignal = this.requestOptions.signal;
+    const signal = options.signal;
     const pending = this.loadAsync(url, onProgress, options).then((data) => {
+      // A caller may cancel between the parser settling and this callback microtask.
+      defaultSignal?.throwIfAborted();
+      signal?.throwIfAborted();
       onLoad?.(data);
       return data;
     });

@@ -602,6 +602,7 @@ function snapshotDepthGeometry(geometry: Geometry): Geometry {
     result.drawRange = geometry.drawRange;
     result.groups = geometry.groups;
     result.morphTargets = geometry.morphTargets;
+    result.bounds = bounds;
     return result;
   } catch (error) {
     for (const buffer of buffers) buffer.dispose();

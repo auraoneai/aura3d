@@ -8,6 +8,7 @@ import {
 } from "@aura3d/assets/browser";
 import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset, NativeImageParser, NativeBlockFormat } from "@aura3d/assets/importers";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
+import { beginAppLoadingItem, resolveAppRequest, type AppLoadingItemToken } from "../loading/appLoading.js";
 import type { AuraApp, AuraAssetRef } from "./types.js";
 
 const MAX_FILE_BYTES = 128 * 1024 * 1024;
@@ -112,7 +113,7 @@ function snapshotNativeTextureRequest(
   const gpuFormats: NativeBlockFormat[] = [];
   if (capabilities?.s3tc && capabilities.s3tcSrgb) gpuFormats.push("bc1", "bc1-rgb", "bc3");
   if (capabilities?.etc2) gpuFormats.push("etc2-rgb", "etc2-rgba");
-  const url = asset.url;
+  const originalUrl = asset.url;
   const assetId = asset.id;
   const requestOptions = options.request;
   const assetRequest = mergeAssetRequestOptions({}, asset.request);
@@ -138,10 +139,11 @@ function snapshotNativeTextureRequest(
   const maxMipLevels = boundedLimit(options.maxMipLevels, MAX_MIP_LEVELS, "maxMipLevels");
   const assetMax = requestByteLimit(assetRequest.maxBytes);
   const callerMax = requestByteLimit(callerRequest.maxBytes);
-  const allowedOrigins = assetRequest.allowedOrigins && callerRequest.allowedOrigins
-    ? assetRequest.allowedOrigins.filter((origin) => callerRequest.allowedOrigins!.includes(origin))
-    : assetRequest.allowedOrigins ?? callerRequest.allowedOrigins;
-  const request = mergeAssetRequestOptions(assetRequest, {
+  const { url, request: defaults } = resolveAppRequest(eventScope, originalUrl);
+  const policies = [defaults.allowedOrigins, assetRequest.allowedOrigins, callerRequest.allowedOrigins]
+    .filter((policy): policy is readonly string[] => policy !== undefined);
+  const allowedOrigins = policies[0]?.filter(origin => policies.every(policy => policy.includes(origin)));
+  const request = mergeAssetRequestOptions(mergeAssetRequestOptions(defaults, assetRequest), {
     ...callerRequest,
     ...(allowedOrigins === undefined ? {} : { allowedOrigins }),
     integrity,
@@ -272,12 +274,14 @@ export function startNativeTextureLoad<T extends { dispose(): void }>(
     let importer: Promise<typeof import("../lazy/assetsImportersLazy.js")> | undefined;
     let tracker: AssetTransportTracker | undefined;
     let execution: Promise<T> | undefined;
+    let token: AppLoadingItemToken | undefined;
     let delivering = true;
     try {
       input = nativeTexturePlans.get(plan);
       if (!input) throw new TypeError("Invalid prepared native texture request");
       linked = linkedAbortSignal(input.signal, input.requestSignal, signal, input.eventScope?.signal);
       throwIfAborted(linked.signal);
+      if (input.eventScope) token = beginAppLoadingItem(input.eventScope, input.url, input.assetId);
       importer = import("../lazy/assetsImportersLazy.js");
       const module = await awaitWithAbort(importer, linked.signal);
       throwIfAborted(linked.signal);
@@ -298,8 +302,11 @@ export function startNativeTextureLoad<T extends { dispose(): void }>(
       execution = executeNativeTextureLoad(input, currentSignal, makeTexture, module.ImageFormatLoader, tracker, onProgress);
       // App disposal must reject promptly even if acquisition or release
       // ignores abort. Keep observing the execution and dispose a late handle.
-      return await (scope ? awaitWithAbort(execution, currentSignal, (handle) => handle.dispose()) : execution);
+      const handle = await (scope ? awaitWithAbort(execution, currentSignal, (late) => late.dispose()) : execution);
+      token?.done();
+      return handle;
     } catch (error) {
+      token?.fail(error, Boolean(linked?.signal?.aborted));
       if (input?.eventScope && !input.eventScope.signal.aborted && !input.signal?.aborted &&
           !input.requestSignal?.aborted && !signal?.aborted && !linked?.signal?.aborted) {
         input.eventScope.emitError({ url: input.url, assetId: input.assetId, error });

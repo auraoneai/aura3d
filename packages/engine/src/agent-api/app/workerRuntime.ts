@@ -75,9 +75,9 @@ export interface AuraWorkerRendererOptions {
   readonly onInput?: (input: AuraWorkerInput) => void;
   /** 5.4: asset progress of the worker renderer (the `createAuraApp` `onAssetProgress` event, sanitized in the worker). */
   readonly onAssetProgress?: (event: AuraAssetProgressEvent) => void;
-  /** 5.4: asset load failures of the worker renderer; `error` is rebuilt on the host from the sanitized message. */
   /** @internal Host-side app loader, never structured-cloned. */
   readonly appLoading?: import("../loading/appLoading.js").AppLoading;
+  /** 5.4: asset load failures of the worker renderer; `error` is rebuilt on the host from the sanitized message. */
   readonly onAssetError?: (event: AuraAssetErrorEvent) => void;
   /** 5.5.6: override host coarse-pointer detection forwarded to the worker's `init` request. */
   readonly coarsePointer?: boolean;

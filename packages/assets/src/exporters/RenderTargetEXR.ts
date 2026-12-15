@@ -132,8 +132,8 @@ export async function exportRenderTargetEXR(
     throw new EXRExportError("EXR_CHANNEL_TYPE", "EXR output type must be float or half", "type");
   }
   const compression = options.compression ?? "none";
-  if (compression !== "none" && compression !== "rle" && compression !== "piz") {
-    throw new EXRExportError("EXR_UNSUPPORTED_COMPRESSION", "EXR compression must be none, rle, or piz", "compression");
+  if (compression !== "none" && compression !== "rle" && compression !== "zip" && compression !== "zips" && compression !== "piz") {
+    throw new EXRExportError("EXR_UNSUPPORTED_COMPRESSION", "EXR compression must be none, rle, zip, zips, or piz", "compression");
   }
   const pizEncoder = options.pizEncoder;
   if (compression === "piz" && pizEncoder && (pizEncoder.supported !== true || typeof pizEncoder.encodeBlock !== "function")) {
