@@ -72,7 +72,7 @@ describe("R187 curve travel and frames", () => {
   });
 
   it("R187-385 moves independent instances for 120 steps and transports a section through the seam", () => {
-    const source = { kind: "aura-custom-geometry", positions: [0, 0, 0, 0.3, 0, 0, 0, 0.2, 1] } as const;
+    const source = { kind: "aura-custom-geometry", positions: [0, 0, 0, 0.3, 0, 0, 0, 0.2, 1], indices: [0, 1, 2] } as const;
     const flow = curveFlow(source, { curves: [rail, {
       getPoint: t => [10 + Math.cos(tau * t), Math.sin(tau * t), 0]
     }] });

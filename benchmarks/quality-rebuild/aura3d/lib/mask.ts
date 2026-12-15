@@ -160,7 +160,7 @@ export function captureNativeObjectMask(options: ObjectMaskOptions): ObjectMaskR
             ...(node.renderable.skinning ? { skinning: node.renderable.skinning } : {}),
             ...(node.renderable.morphWeights.length ? { morphWeights: node.renderable.morphWeights } : {}),
             ...(node.renderable.instanceTransforms ? { instanceTransforms: node.renderable.instanceTransforms } : {}),
-            ...(node.onBeforeRender ? { onBeforeRender: () => node.onBeforeRender!(undefined, node) } : {})
+            ...(node.onBeforeRender ? { onBeforeRender: () => node.onBeforeRender!(null, node, { renderer: null, object: node, camera: null, group: null, pass: "color" }) } : {})
           }, id);
         }
       }
