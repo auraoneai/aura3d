@@ -50,6 +50,31 @@ function rotateAbout(v: V3, axis: V3, angle: number): V3 {
   return [v[0] * c + k[0] * s + axis[0] * d, v[1] * c + k[1] * s + axis[1] * d, v[2] * c + k[2] * s + axis[2] * d];
 }
 
+/** Shared stations for profiles that must stay rigidly aligned across a bend. */
+export function sampleSweepFrames(curve: ProceduralCurve3, steps: number, twist = 0) {
+  const samples = sampleCurve(curve, steps);
+  const T = samples.tangents.map((t) => [t[0], t[1], t[2]] as V3);
+
+  // Parallel transport of the normal.
+  const ref: V3 = Math.abs(T[0]![1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const first = cross(cross(T[0]!, ref), T[0]!);
+  const N: V3[] = [normalize3(first[0], first[1], first[2])];
+  for (let i = 1; i <= steps; i += 1) {
+    const p = N[i - 1]!, t = T[i]!;
+    const d = dot(p, t);
+    N.push(normalize3(p[0] - t[0] * d, p[1] - t[1] * d, p[2] - t[2] * d));
+  }
+  if (curve.closed) {
+    const last = N[steps]!;
+    const theta = Math.atan2(dot(cross(last, N[0]!), T[0]!), dot(last, N[0]!));
+    for (let i = 1; i <= steps; i += 1) N[i] = rotateAbout(N[i]!, T[i]!, (theta * i) / steps);
+  }
+  if (twist !== 0) for (let i = 0; i <= steps; i += 1) N[i] = rotateAbout(N[i]!, T[i]!, (twist * i) / steps);
+  const B = N.map((n, i) => cross(T[i]!, n));
+
+  return { samples, T, N, B, closed: curve.closed };
+}
+
 /**
  * Carries a 2D cross-section along a 3D path and returns the resulting tube or bar with normals and UVs
  * (`u` around the cross-section, `v` along the path). Rotation-minimising frames keep the cross-section
@@ -81,26 +106,17 @@ export function sweepGeometry(options: SweepOptions): ProceduralGeometry {
   const twist = options.twist ?? 0;
   assertFinite(twist, "twist");
   const radiusAt = typeof options.radius === "function" ? options.radius : () => (options.radius as number | undefined) ?? 1;
-  const samples = sampleCurve(curve, steps);
-  const T = samples.tangents.map((t) => [t[0], t[1], t[2]] as V3);
+  return sweepFrames(sampleSweepFrames(curve, steps, twist), profile, radiusAt, options);
+}
 
-  // Parallel transport of the normal.
-  const ref: V3 = Math.abs(T[0]![1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-  const first = cross(cross(T[0]!, ref), T[0]!);
-  const N: V3[] = [normalize3(first[0], first[1], first[2])];
-  for (let i = 1; i <= steps; i += 1) {
-    const p = N[i - 1]!, t = T[i]!;
-    const d = dot(p, t);
-    N.push(normalize3(p[0] - t[0] * d, p[1] - t[1] * d, p[2] - t[2] * d));
-  }
-  if (curve.closed) {
-    const last = N[steps]!;
-    const theta = Math.atan2(dot(cross(last, N[0]!), T[0]!), dot(last, N[0]!));
-    for (let i = 1; i <= steps; i += 1) N[i] = rotateAbout(N[i]!, T[i]!, (theta * i) / steps);
-  }
-  if (twist !== 0) for (let i = 0; i <= steps; i += 1) N[i] = rotateAbout(N[i]!, T[i]!, (twist * i) / steps);
-  const B = N.map((n, i) => cross(T[i]!, n));
-
+export function sweepFrames(
+  frames: ReturnType<typeof sampleSweepFrames>,
+  profile: readonly ProceduralVec2[],
+  radiusAt: (t: number) => number,
+  options: Pick<SweepOptions, "caps" | "creaseAngle"> = {}
+): ProceduralGeometry {
+  const { samples, T, N, B } = frames;
+  const steps = samples.points.length - 1;
   const edges = edgeNormals(profile, true, options.creaseAngle ?? 0.9);
   const perimeter: number[] = [0];
   for (let k = 0; k < profile.length; k += 1) {
@@ -144,7 +160,7 @@ export function sweepGeometry(options: SweepOptions): ProceduralGeometry {
       b.indices.push(p00, p01, p10, p01, p11, p10);
     }
   }
-  if ((options.caps ?? true) && !curve.closed) {
+  if ((options.caps ?? true) && !frames.closed) {
     let cx = 0, cy = 0;
     for (const p of profile) { cx += p[0]; cy += p[1]; }
     const centre: ProceduralVec2 = [cx / m, cy / m];

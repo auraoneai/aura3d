@@ -68,3 +68,8 @@ export { createAuraTextGeometry, parseTypeface } from "../agent-api/geometry/Typ
 export { parseTTF, type AuraTTFOptions } from "../agent-api/geometry/TrueType.js";
 export type { AuraTextGeometryOptions, AuraTextGeometryResult, AuraTextLayoutOptions, AuraTextShape, AuraTypeface, AuraTypefaceData } from "../agent-api/geometry/TypefaceText.js";
 export { importedGeometry } from "../agent-api/geometry/ImportedGeometry.js";
+export { createAuraCoasterTrack, type AuraCoasterTrack, type AuraCoasterOptions } from "../agent-api/procedural/rollerCoaster.js";
+export {
+  createAuraCarGeometry, createAuraPedestrianGeometry, createAuraSkyscraperGeometry,
+  createAuraCityInstances, type AuraCityInstance, type AuraCityInstances
+} from "../agent-api/procedural/city.js";
