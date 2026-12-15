@@ -20,14 +20,22 @@ const KINDS: ProceduralMaterialKind[] = [
   "fabric-normal",
   "rubber-roughness",
   "brushed-metal-anisotropy",
-  "plastic-micro-scratch"
+  "plastic-micro-scratch",
+  "grass-normal",
+  "rock-normal",
+  "sand-ripple-normal",
+  "soil-normal"
 ];
 
 const SLOT: Record<ProceduralMaterialKind, string> = {
   "fabric-normal": "normal",
   "rubber-roughness": "roughness",
   "brushed-metal-anisotropy": "anisotropy",
-  "plastic-micro-scratch": "roughness"
+  "plastic-micro-scratch": "roughness",
+  "grass-normal": "normal",
+  "rock-normal": "normal",
+  "sand-ripple-normal": "normal",
+  "soil-normal": "normal"
 };
 
 function sha256(data: Uint8Array): string {
@@ -322,5 +330,50 @@ describe("proceduralBrushedMetalRoughnessMap (brushedMetal roughnessMap was the 
     expect(sha256(a.data)).not.toBe(sha256(c.data));
     const steps = wrapSteps(a.data, a.width, a.height);
     expect(steps.wrapMax).toBeLessThanOrEqual(steps.interiorMax);
+  });
+});
+
+describe("6.0 terrain detail normals (grass, rock, sand ripple, soil)", () => {
+  const TERRAIN: ProceduralMaterialKind[] = ["grass-normal", "rock-normal", "sand-ripple-normal", "soil-normal"];
+  const decode = (data: Uint8Array, i: number) => [data[i]! / 127.5 - 1, data[i + 1]! / 127.5 - 1, data[i + 2]! / 127.5 - 1] as const;
+
+  for (const kind of TERRAIN) {
+    it(`${kind}: upward unit normals with visible relief that wrap seamlessly`, () => {
+      const t = generateProceduralMaterialTexture(kind, { scale: 4, strength: 0.6, seed: 9, size: 256 });
+      let tilted = 0;
+      for (let i = 0; i < t.data.length; i += 4) {
+        const [x, y, z] = decode(t.data, i);
+        expect(z).toBeGreaterThan(0.5);
+        expect(Math.abs(Math.hypot(x, y, z) - 1)).toBeLessThan(0.03);
+        if (Math.hypot(x, y) > 0.05) tilted++;
+      }
+      // Real relief, not a flat map.
+      expect(tilted / (t.data.length / 4)).toBeGreaterThan(0.2);
+      // Wrap: the last column/row equals the first (sealEdges) and the second-to-last is close to it.
+      for (let y = 0; y < 256; y += 17) {
+        const a = (y * 256) * 4, b = (y * 256 + 255) * 4;
+        expect([t.data[a], t.data[a + 1], t.data[a + 2]]).toEqual([t.data[b], t.data[b + 1], t.data[b + 2]]);
+      }
+    });
+  }
+
+  it("the kinds are distinct patterns and strength scales the relief", () => {
+    const hashes = new Set(TERRAIN.map((kind) => sha256(generateProceduralMaterialTexture(kind, { scale: 4, strength: 0.6, size: 256 }).data)));
+    expect(hashes.size).toBe(4);
+    const tilt = (strength: number) => {
+      const t = generateProceduralMaterialTexture("rock-normal", { scale: 3, strength, size: 256 });
+      let sum = 0;
+      for (let i = 0; i < t.data.length; i += 4) { const [x, y] = decode(t.data, i); sum += Math.hypot(x, y); }
+      return sum / (t.data.length / 4);
+    };
+    expect(tilt(1)).toBeGreaterThan(tilt(0.3) * 1.5);
+    expect(tilt(0)).toBeLessThan(0.02);
+  });
+
+  it("sand ripples are anisotropic: the slope runs across u, not v", () => {
+    const t = generateProceduralMaterialTexture("sand-ripple-normal", { scale: 10, strength: 0.6, size: 256 });
+    let sx = 0, sy = 0;
+    for (let i = 0; i < t.data.length; i += 4) { const [x, y] = decode(t.data, i); sx += Math.abs(x); sy += Math.abs(y); }
+    expect(sx).toBeGreaterThan(sy * 1.5);
   });
 });

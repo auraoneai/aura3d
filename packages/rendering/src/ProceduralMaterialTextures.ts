@@ -13,7 +13,12 @@ export type ProceduralMaterialKind =
   | "fabric-normal"
   | "rubber-roughness"
   | "brushed-metal-anisotropy"
-  | "plastic-micro-scratch";
+  | "plastic-micro-scratch"
+  // 6.0 terrain detail normals (tangent space, slot "normal"): tileable height fields through the toroidal Sobel.
+  | "grass-normal"
+  | "rock-normal"
+  | "sand-ripple-normal"
+  | "soil-normal";
 
 export interface ProceduralMaterialParams {
   readonly scale: number;
@@ -196,7 +201,83 @@ function plasticMicroScratch(size: number, params: ProceduralMaterialParams): Ui
   return data;
 }
 
+/** Terrain height field (0..1) for a kind; every term uses integer frequencies so the tile wraps. */
+function terrainHeight(kind: "grass-normal" | "rock-normal" | "sand-ripple-normal" | "soil-normal", size: number, params: ProceduralMaterialParams): Float32Array {
+  const scale = Math.max(1, Math.round(params.scale));
+  const contrast = clamp01(params.contrast ?? 0.5);
+  const hash = makeHash(params.seed ?? 1);
+  const hash2 = makeHash((params.seed ?? 1) + 7919);
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      let h: number;
+      if (kind === "grass-normal") {
+        // Blades: fine noise stretched 6:1 along v, in clumps (low-frequency fBm), with a little cross-blade jitter.
+        const blades = periodicValueNoise2(u, v, scale * 12, scale * 2, hash);
+        const fine = periodicValueNoise2(u, v, scale * 24, scale * 4, hash2);
+        const clumps = periodicFbm(u, v, scale, 3, hash2);
+        h = (blades * 0.6 + fine * 0.4) * (0.55 + 0.45 * clumps);
+      } else if (kind === "rock-normal") {
+        // Ridged multi-octave fBm (sharp crests, cracked look) over a broad undulation.
+        let sum = 0, amp = 0.5, norm = 0, freq = scale * 2;
+        for (let o = 0; o < 5; o++) {
+          const n = periodicValueNoise(u, v, freq, o % 2 === 0 ? hash : hash2);
+          sum += (1 - Math.abs(2 * n - 1)) * amp;
+          norm += amp;
+          amp *= 0.5;
+          freq *= 2;
+        }
+        h = 0.65 * (sum / norm) + 0.35 * periodicFbm(u, v, scale, 2, hash);
+      } else if (kind === "sand-ripple-normal") {
+        // Wind ripples: a skewed (steep lee, shallow stoss) wave across u, meandering with low-frequency noise.
+        const warp = periodicFbm(u, v, Math.max(1, Math.round(scale / 4)), 3, hash) - 0.5;
+        const phase = (scale * u + warp * 1.5) % 1;
+        const t = phase < 0 ? phase + 1 : phase;
+        const ripple = t < 0.7 ? t / 0.7 : (1 - t) / 0.3;
+        h = 0.8 * ripple + 0.2 * periodicValueNoise(u, v, scale * 8, hash2);
+      } else {
+        // Soil: clumpy fBm with scattered pebbles (raised soft discs on a jittered grid, wrapped).
+        h = periodicFbm(u, v, scale * 2, 4, hash) * 0.7;
+        const cells = scale * 4;
+        const cx = Math.floor(u * cells), cy = Math.floor(v * cells);
+        let pebble = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const gx = ((cx + ox) % cells + cells) % cells, gy = ((cy + oy) % cells + cells) % cells;
+            if (hash2(gx, gy) < 0.55) continue;
+            const px = (cx + ox + 0.2 + 0.6 * hash(gx, gy)) / cells, py = (cy + oy + 0.2 + 0.6 * hash(gy, gx)) / cells;
+            const r = (0.18 + 0.22 * hash2(gy, gx)) / cells;
+            const d = Math.hypot(u - px, v - py) / r;
+            if (d < 1) pebble = Math.max(pebble, Math.sqrt(1 - d * d));
+          }
+        }
+        h += pebble * 0.3;
+      }
+      // contrast 0.5 = as generated; higher sharpens around mid.
+      height[y * size + x] = clamp01(0.5 + (h - 0.5) * (0.5 + contrast * 1.5));
+    }
+  }
+  return height;
+}
+
+function terrainNormal(kind: "grass-normal" | "rock-normal" | "sand-ripple-normal" | "soil-normal", size: number, params: ProceduralMaterialParams): Uint8Array {
+  const height = terrainHeight(kind, size, params);
+  const at = (x: number, y: number) => height[((y % size) + size) % size * size + ((x % size) + size) % size]!;
+  const strength = Math.max(0, params.strength);
+  // Slope per unit height scales with the texel density of the features (512 texels per tile is the reference).
+  return heightFieldToNormalPixels(at, size, size, TERRAIN_NORMAL_GAIN * strength * (size / 512), PROCEDURAL_SCALAR_NORMAL_MAX_SLOPE + 0.4 * Math.min(1, strength));
+}
+
+/** Slope gain of the terrain normal kinds at strength 1 (height range 0..1 per Sobel texel step). */
+export const TERRAIN_NORMAL_GAIN = 14;
+
 const KIND_SLOT: Record<ProceduralMaterialKind, ProceduralMaterialTexture["slot"]> = {
+  "grass-normal": "normal",
+  "rock-normal": "normal",
+  "sand-ripple-normal": "normal",
+  "soil-normal": "normal",
   "fabric-normal": "normal",
   "rubber-roughness": "roughness",
   "brushed-metal-anisotropy": "anisotropy",
@@ -263,6 +344,10 @@ export function generateProceduralMaterialTexture(
     case "rubber-roughness": data = rubberRoughness(size, params); break;
     case "brushed-metal-anisotropy": data = brushedMetalAnisotropy(size, params); break;
     case "plastic-micro-scratch": data = plasticMicroScratch(size, params); break;
+    case "grass-normal":
+    case "rock-normal":
+    case "sand-ripple-normal":
+    case "soil-normal": data = terrainNormal(kind, size, params); break;
     default: {
       const neverKind: never = kind;
       throw new Error(`Unknown procedural material kind: ${String(neverKind)}`);
