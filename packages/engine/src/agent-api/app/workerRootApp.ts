@@ -27,7 +27,7 @@ import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, Au
 import { coalesceKey, type AuraWorkerAppCall } from "./workerPatch.js";
 import { isCoarsePointerDevice } from "../platform.js";
 import { normalizeOutputToneMapping } from "./toneMappingNames.js";
-import type { AuraPostSurface } from "../../contracts/post.js";
+import type { MountedPostSurface } from "../../contracts/post.js";
 import { StubAppAtmosphere, type AuraAppAtmosphere } from "../../contracts/atmosphere.js";
 import { StubLightingRuntime, type AuraLightingRuntime } from "../../contracts/lighting.js";
 import { createWorkerHostChains } from "./workerPostChains.js";
@@ -1018,7 +1018,7 @@ export function createWorkerRootApp(
   // 5.4: `app.post` (runtime effect overrides, custom passes, uniforms) is replayed in the worker's post surface.
   let postPassToken = 0;
   const workerChains = createWorkerHostChains(queueAppCall);
-  const post: AuraPostSurface = {
+  const post: MountedPostSurface = {
     setChain: workerChains.setChain,
     addChain: workerChains.addChain,
     setEffect(name, patch) { queueAppCall("post.setEffect", [name, patch]); },

@@ -118,7 +118,7 @@ function removeMirrorSceneNode(nodes: readonly AuraSceneNode[], targetId: string
 }
 
 export interface AuraWorkerNodeMirror {
-  readonly nodes: AuraRuntimeNodeRegistry;
+  readonly nodes: AuraApp["nodes"];
   /** The registry the proxies write through (host-side reads, picking). */
   readonly registry: AuraRuntimeNodeRegistry;
   readonly scene: AuraSceneSnapshot;
@@ -356,7 +356,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
     proxies.set(handle, proxy);
     return proxy;
   };
-  const nodes: AuraRuntimeNodeRegistry & { clear(): void } = {
+  const nodes: AuraApp["nodes"] & { clear(): void } = {
     get: (id: string) => proxyOf(registry.get(id)),
     require: (id: string) => proxyOf(registry.require(id))!,
     has: (id: string) => registry.has(id),
@@ -398,7 +398,7 @@ export function createWorkerNodeMirror(scene: AuraSceneSnapshot, flags?: QrFlags
       record({ structural: "clear" });
     },
     get version() { return registry.version; }
-  } as unknown as AuraRuntimeNodeRegistry & { clear(): void };
+  } as unknown as AuraApp["nodes"] & { clear(): void };
   return {
     nodes,
     registry,

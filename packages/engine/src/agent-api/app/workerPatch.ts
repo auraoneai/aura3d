@@ -18,7 +18,7 @@ export function isReplayableExtensionMethod(member: string): boolean {
 
 /** Handle methods whose effect can be replayed in the worker. */
 export const WORKER_PATCH_METHODS = [
-  "setPosition", "setPivot", "setTransform", "translate", "setRotation", "setScale", "setVisible",
+  "setPosition", "setPivot", "setTransform", "translate", "setRotation", "setCenter", "setScale", "setVisible",
   "setText", "setMaterial", "setLight", "setInstances", "setInstanceMatrices",
   // 5.4 N7 guessed-name setters (handleAliases.ts); they write through setLight / setMaterial in the worker.
   "setColor", "setIntensity", "setOpacity", "setEmissive",
@@ -163,7 +163,9 @@ export function coalesceKey(op: AuraWorkerNodePatchOp): string | undefined {
   }
   switch (op.call) {
     case "setPosition": return `${op.id}\u0000position`;
-    case "setRotation": return `${op.id}\u0000rotation`;
+    case "setCenter": return `${op.id}\u0000center`;
+    // Screen-plane sprite rotation and three-axis transforms are independent.
+    case "setRotation": return op.args.length === 1 ? `${op.id}\u0000spriteRotation` : `${op.id}\u0000rotation`;
     case "setScale": return `${op.id}\u0000scale`;
     case "setVisible": return `${op.id}\u0000visible`;
     case "setMaterial": return `${op.id}\u0000material`;

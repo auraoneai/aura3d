@@ -216,7 +216,7 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
    */
   setPassTexture?(passName: string, key: string, texture: AuraTextureRef | null): void;
   /** Atomically replace the app's ordered stack. Passing null removes it. Independent addChain handles stay live. */
-  setChain(chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void;
+  setChain?(chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void;
   /**
    * Add an ordered chain of passes built with `effects.chain(...)`. The returned handle enables, reorders, inserts
    * and removes passes and changes their uniforms and textures while the app runs. Optional on surfaces without a
@@ -259,11 +259,16 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
   /** GU47 E-C: switch one of the `setEffect` effects off (dropped from the chain) or back on (authored node plus patches, or the defaults when the scene declares none). Next frame, no scene rebuild. */
   setEffectEnabled(name: string, enabled: boolean): void;
 }
+/** The engine always implements stack replacement on a mounted post surface. */
+export interface MountedPostSurface extends AuraPostSurface {
+  setChain(chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void;
+}
+
 export interface AuraPostDiagnostics { readonly tier: AuraQualityTier; readonly antiAlias: AuraAntiAliasMode; readonly renderPixels: number; readonly pixelRatio: number; readonly renderScale: number; readonly stages: PostGraphReport["stages"]; readonly skipped: PostGraphReport["skipped"]; readonly velocityCoverage: { readonly items: number; readonly withVelocity: number }; }
 // effects factories (bloom, ambientOcclusion, antiAlias, colorGrade, vignette, filmGrain, chromaticAberration, depthOfField, motionBlur): field lists frozen in PRD 03 §APIs; unknown fields throw AuraRuntimeError("POST_FIELD_UNSUPPORTED") before first frame when A3D_QR_POST is on, warn (option-ignored) when off.
 
 /** PR 0a stub surface: addPostPass maps to registerPostPass; setQualityTier records. */
-export class StubPostSurface implements AuraPostSurface {
+export class StubPostSurface implements MountedPostSurface {
   setChain(_chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void { /* legacy renderer has no programmable post stack */ }
   addPostPass(p: AuraCustomPostPass): () => void {
     return () => { /* pass release on the stub chain is a no-op */ void p; };

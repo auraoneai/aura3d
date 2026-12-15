@@ -190,11 +190,9 @@ export interface AuraRuntimeNodeHandle {
   setPivot(x: number, y: number, z: number): this;
   setTransform(transform: { readonly position?: AuraVec3; readonly rotation?: AuraVec3; readonly scale?: number | AuraVec3; readonly pivot?: AuraVec3 }): this;
   translate(x: number, y: number, z: number): this;
-  /** Sprites only. A single angle rotates the billboard in its screen plane. */
-  setRotation(radians: number): this;
   setRotation(x: number, y: number, z: number): this;
   /** Sprites only. Origin is the lower-left corner. */
-  setCenter(x: number, y: number): this;
+  setCenter?(x: number, y: number): this;
   setScale(scale: number | AuraVec3): this;
   setVisible(visible: boolean): this;
   /** Reshape font-backed world text and update its mounted resources on the next frame. */
@@ -509,14 +507,22 @@ export interface AuraRuntimeNodeImportedAssetEvidenceInput {
   readonly requiredMorphTargets?: readonly string[] | undefined;
 }
 
-export interface AuraRuntimeNodeRegistry {
-  get(id: string): AuraRuntimeNodeHandle | undefined;
-  require(id: string): AuraRuntimeNodeHandle;
+/** Mounted nodes implement sprite controls even when an older adapter omits them. */
+export interface MountedRuntimeNodeHandle extends AuraRuntimeNodeHandle {
+  /** Sprites only. A single angle rotates the billboard in its screen plane. */
+  setRotation(radians: number): this;
+  setRotation(x: number, y: number, z: number): this;
+  setCenter(x: number, y: number): this;
+}
+
+export interface AuraRuntimeNodeRegistry<T extends AuraRuntimeNodeHandle = AuraRuntimeNodeHandle> {
+  get(id: string): T | undefined;
+  require(id: string): T;
   has(id: string): boolean;
   ids(): readonly string[];
-  all(): readonly AuraRuntimeNodeHandle[];
+  all(): readonly T[];
   // C-37 merge (PR 0a, optional until PRD 15's real add/remove lands)
-  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): AuraRuntimeNodeHandle;
+  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): T;
   remove?(idOrHandle: string | AuraRuntimeNodeHandle): boolean;
   readonly version?: number;
 }
@@ -557,7 +563,7 @@ export interface AuraApp extends MountedFrameCapture {
     readonly active: "worker" | "main-thread";
     readonly fallbackReason?: string;
   };
-  readonly nodes: AuraRuntimeNodeRegistry;
+  readonly nodes: AuraRuntimeNodeRegistry<MountedRuntimeNodeHandle>;
   /** SH-04 (L1-12): WebGPU-only compute (WGSL). Every call throws `compute-requires-webgpu` until a WebGPU device is bound with `app.compute.bind(...)`. */
   readonly compute: import("../compute.js").AuraComputeSurface;
   readonly runtime: AuraRuntimeState;

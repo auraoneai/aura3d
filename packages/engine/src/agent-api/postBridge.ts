@@ -1,6 +1,6 @@
 /**
  * PRD-03 — C-13 engine bridge: submitted postprocess telemetry, the C-31
- * `post`/`exposure` diagnostics sections, and the `AuraPostSurface` extension.
+ * `post`/`exposure` diagnostics sections, and the `MountedPostSurface` extension.
  * One module because it is the lane-owned seam between the compiler bridge and
  * the app surface.
  *
@@ -44,7 +44,7 @@ import {
   type QrFlags
 } from "@aura3d/rendering/contracts";
 import type { BloomOptionsV2, PostTierResolution, Texture } from "@aura3d/rendering";
-import type { AuraCustomPostPass, AuraPostPassOrder, AuraPostSurface } from "../contracts/post.js";
+import type { AuraCustomPostPass, AuraPostPassOrder, MountedPostSurface } from "../contracts/post.js";
 import type { AuraOutputOptions } from "../contracts/output.js";
 import { AuraRuntimeError } from "./compiler/errors.js";
 import { groups } from "./nodes/groups.js";
@@ -623,7 +623,7 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
  * v2 graph picks it up. `setQualityTier` records either way — tier resolution
  * against `AuraQualityTierSettings` lands with the graph.
  */
-export class Prd03PostSurface implements AuraPostSurface {
+export class Prd03PostSurface implements MountedPostSurface {
   private requestedTier: AuraQualityTier | "auto" | null = null;
   /** GU47 E-C (EC-5): this app's runtime effect overrides (`setEffect` / `setEffectEnabled`). */
   private readonly runtimeOverrides: RuntimePostOverrides;
@@ -913,7 +913,7 @@ function qualityControllerOf(app: AuraApp | undefined): { set(tier: AuraQualityT
 }
 
 /** C-38 factory: mounts `app.post` for prd03 with the app's resolved flags. */
-export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: unknown }): AuraPostSurface {
+export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: unknown }): MountedPostSurface {
   // Record the C-38 `output` options so `compiler/postprocess.ts` can wire
   // Phase-1 behaviour (exposure product, operator, tier AA) without reaching
   // back into `createAuraApp` scope.
