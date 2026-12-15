@@ -14,6 +14,7 @@ it("selects a separate reference graph only for look-dev capture requests", () =
   expect(referenceEntry.apply).toBe("serve");
   expect(selectEntry(html, "/apps/asset-lookdev/index.html?engine=aura")).toEqual(html);
   const reference = selectEntry(html, "/apps/asset-lookdev/index.html?engine=three");
+  // invariant: only the capture entry may load the reference renderer, and loading both would draw on the same canvas.
   expect(reference).toContain("/apps/asset-lookdev/src/reference.ts");
   expect(reference).not.toContain("/apps/asset-lookdev/src/main.ts");
 });
