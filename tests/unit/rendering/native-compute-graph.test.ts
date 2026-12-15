@@ -347,3 +347,46 @@ describe("compiled graph compute bindings", () => {
     expect(writes).toHaveLength(1);
   });
 });
+
+it("captures independent submission fences for fluent graph dispatches", async () => {
+  const f = graphFixture();
+  let finish!: () => void;
+  const first = new Promise<void>(resolve => { finish = resolve; });
+  f.device.queue.onSubmittedWorkDone = () => first;
+  const bound = f.pipeline.bindGraph(f.graphBindings);
+  const receipt = bound.dispatchItems([7]);
+  expect(receipt.workgroups).toEqual([2, 1, 1]);
+  f.device.queue.onSubmittedWorkDone = async () => { throw new Error("later fence"); };
+  const later = bound.dispatch([1]);
+  finish();
+  await expect(receipt.completion).resolves.toBeUndefined();
+  await expect(later.completion).rejects.toThrow("later fence");
+  f.ctx.dispose();
+});
+
+it("validates indirect graph offsets before encoding and returns the submission fence", async () => {
+  const f = harness();
+  const offsets: number[] = [];
+  const encoder = f.device.createCommandEncoder.bind(f.device);
+  f.device.createCommandEncoder = () => {
+    const native = encoder();
+    return { ...native, beginComputePass: () => ({
+      ...native.beginComputePass(),
+      dispatchWorkgroupsIndirect(_buffer, offset) { offsets.push(offset); }
+    }) };
+  };
+  const ctx = createComputeContext(f.device);
+  const pipeline = ctx.createPipeline({ graph: compileShaderGraph({
+    version: 1, stage: "compute", workgroupSize: [1, 1, 1],
+    resources: [{ name: "outData", kind: "storage-buffer", type: "u32", access: "read_write", group: 0, binding: 0 }],
+    nodes: [{ id: "idx", op: "constant", type: "u32", value: 0 }],
+    statements: [{ op: "store", resource: "outData", index: "idx", value: "idx" }]
+  }, "wgsl") });
+  const args = ctx.createBuffer({ size: 16, indirect: true });
+  const bound = pipeline.bindGraph({ outData: ctx.createBuffer({ size: 4 }) });
+  for (const offset of [-4, 2, 8]) expect(() => bound.dispatchIndirect(args, offset)).toThrow(/aligned/);
+  expect(f.passes).toHaveLength(0);
+  await expect(bound.dispatchIndirect(args, 4).completion).resolves.toBeUndefined();
+  expect(offsets).toEqual([4]);
+  ctx.dispose();
+});

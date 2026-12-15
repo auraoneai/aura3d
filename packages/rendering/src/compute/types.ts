@@ -205,7 +205,12 @@ export type ComputeIndirectDispatchInput = ComputeDispatchBindings & {
   readonly indirect: { readonly buffer: unknown; readonly offset?: number };
 };
 
-export interface ComputeDispatchResult {
+/** Fence captured immediately on submission, independent of later dispatches. */
+export interface ComputeDispatchReceipt {
+  readonly completion: Promise<void>;
+}
+
+export interface ComputeDispatchResult extends ComputeDispatchReceipt {
   readonly workgroups: readonly [number, number, number];
   /** Total invocations: workgroups x workgroup size. */
   readonly invocations: number;
