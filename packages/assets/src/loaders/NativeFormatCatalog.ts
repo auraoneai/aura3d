@@ -15,7 +15,7 @@ import type { GLTFAsset } from "../GLTFLoader.js";
 import { LoadContext } from "../LoadContext.js";
 import { OBJLoader } from "../OBJLoader.js";
 import { parseEXR } from "../EXRLoader.js";
-import { createMD2GLTFAsset, MD2Loader, parseBVH, parseMDD, type MD2Asset } from "./AnimationFormatLoaders.js";
+import { createMD2ProjectedAdapter, parseBVH, parseMDD } from "./AnimationFormatLoaders.js";
 import { ColladaLoader } from "./ColladaLoader.js";
 import { parse3DLCube } from "./ColorLutLoaders.js";
 import { LWOLoader } from "./LWOLoader.js";
@@ -80,7 +80,7 @@ export const NATIVE_FORMAT_CATALOG: readonly NativeFormatCatalogEntry[] = Object
   entry({ id: "gcode", name: "G-code toolpath", extensions: ["gcode", "gco", "nc"], mediaTypes: ["text/x-gcode"], kind: "toolpath", assetType: "model", codec: "built-in", rootModel: true, versions: ["RS-274 G0-G3, G20/G21, G90/G91"], units: "G21 millimetres or G20 inches", coordinates: "machine axes kept", dependencies: "none", losses: "tool changes and machine-specific codes are diagnosed" }),
   entry({ id: "nrrd", name: "NRRD scalar volume", extensions: ["nrrd", "nhdr"], mediaTypes: ["application/x-nrrd"], kind: "scalar-volume", assetType: "scalar-volume", codec: "built-in", rootModel: false, versions: ["NRRD0001-NRRD0005 raw/ascii/gzip"], units: "space units from the header", coordinates: "space directions/origin applied", dependencies: "detached data file for .nhdr", losses: "non-3D or vector volumes are rejected" }),
   entry({ id: "bvh", name: "Biovision Hierarchy", extensions: ["bvh"], mediaTypes: ["application/x-bvh"], kind: "animation", assetType: "animation", codec: "built-in", rootModel: false, versions: ["HIERARCHY/MOTION"], units: "unspecified; unitScale option", coordinates: "source axes kept", dependencies: "none", losses: "channels other than X/Y/Z position/rotation are rejected" }),
-  entry({ id: "md2", name: "Quake II MD2", extensions: ["md2"], mediaTypes: ["application/x-md2"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["8"], units: "unspecified (source units kept)", coordinates: "source axes kept", dependencies: "PCX skins (resolveSkins)", losses: "frames beyond 128 morph targets are rejected; normal table indices are replaced by generated normals" }),
+  entry({ id: "md2", name: "Quake II MD2", extensions: ["md2"], mediaTypes: ["application/x-md2"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["8"], units: "unspecified (source units kept)", coordinates: "source axes kept", dependencies: "PCX skins (resolveSkins)", losses: "sequences beyond 128 morph targets use scene playback and a static glTF base; normal table indices are replaced by generated normals" }),
   entry({ id: "mdd", name: "MDD point cache", extensions: ["mdd"], mediaTypes: ["application/x-mdd"], kind: "animation", assetType: "animation", codec: "built-in", rootModel: false, versions: ["big-endian point cache"], units: "unspecified", coordinates: "source axes kept", dependencies: "a mesh with identical vertex order", losses: "contains no topology; must be bound to a matching mesh" }),
   entry({ id: "svg", name: "SVG paths", extensions: ["svg"], mediaTypes: ["image/svg+xml"], kind: "vector", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.1 / 2 shapes and paths"], units: "user units", coordinates: "SVG y-down converted to glTF +Y up on the Z=0 plane", dependencies: "none (external references rejected)", losses: "text, gradients, filters, masks and clip paths are diagnosed" }),
   entry({ id: "exr", name: "OpenEXR", extensions: ["exr"], mediaTypes: ["image/x-exr"], kind: "texture", assetType: "texture", codec: "built-in", rootModel: false, versions: ["2.x scanline/tiled/multipart/deep; NONE/RLE/ZIPS/ZIP/PIZ/PXR24/B44/B44A/DWAA/DWAB (HTJ2K rejected)"], units: "scene-linear", coordinates: "top-left origin", dependencies: "none", losses: "deep data is composited for texture output" }),
@@ -267,14 +267,14 @@ function modelLoader(id: string, limits: NativeFormatLimits, codecs: NativeForma
     case "vox": return createVOXFormatAdapter({ ...mesh, maxVoxelCount: limits.maxElements }).loader;
     case "pcd": case "pdb": case "vtk": case "xyz": case "gcode":
       return new ScientificRenderableLoader(id as ScientificFormat, scientific);
-    case "md2": return new ProjectedGLTFLoader<MD2Asset>("md2", new MD2Loader({ maxBytes: limits.maxFileBytes, maxVertices: limits.maxElements, maxDecodedBytes: limits.maxDecodedBytes }),
-      (asset) => createMD2GLTFAsset(asset, { maxBytes: limits.maxDecodedBytes }));
+    case "md2": return createMD2ProjectedAdapter(limits).loader;
     case "svg": return new ProjectedGLTFLoader<SVGAsset>("svg", new SVGLoader({ maxBytes: limits.maxFileBytes }), (asset) => createSVGGLTFAsset(asset));
     default: throw new NativeFormatAdmissionError("NATIVE_FORMAT_UNKNOWN", id, "not a root-renderable model format");
   }
 }
 
 function adapterFor(value: NativeFormatCatalogEntry, limits: NativeFormatLimits, codecs: NativeFormatCodecs | undefined): FormatAdapter<GLTFAsset> {
+  if (value.id === "md2") return createMD2ProjectedAdapter(limits);
   if (value.id === "vox") return createVOXFormatAdapter({ maxFileBytes: limits.maxFileBytes, maxElements: limits.maxElements, maxOutputBytes: limits.maxDecodedBytes, maxVoxelCount: limits.maxElements });
   const base = createGLTFFormatAdapter(value.id, value.extensions, modelLoader(value.id, limits, codecs), value.mediaTypes.filter((type) => type !== "application/octet-stream" && type !== "text/plain"));
   return value.id === "svg" ? withSVGPaintOrder(base) : base;

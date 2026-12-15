@@ -43,6 +43,8 @@ export interface ConvertModelOptions {
   readonly up?: "y" | "z";
   /** Read external texture files next to the source and embed them. Without it they are dropped and reported. */
   readonly embedTextures?: boolean;
+  readonly importTranslation?: boolean;
+  readonly importRotation?: boolean;
 }
 
 export interface ConvertVerification {
@@ -96,6 +98,8 @@ export function convertUsage(): string {
     "  Converts a model (or a BVH skeleton + clip) to a self-contained GLB through Aura3D's bounded native importers, then",
     "  re-inspects the GLB (bounds, vertices, readable materials). Partial parity: the importers convert a documented",
     "  subset of each format and report every loss as a diagnostic; check it visually before shipping.",
+    "  --no-translation  skip BVH translation tracks, keeping rest offsets",
+    "  --no-rotation     skip BVH rotation tracks",
     "  --unit-scale N     multiply lengths by N after the importer's unit handling (e.g. 0.01 for centimetre OBJ/STL/PLY/BVH)",
     "  --up y|z           source up axis for OBJ/PLY/STL/BVH (default y); FBX/DAE/USD/3MF/VOX are already converted from",
     "                     their declared axes, so --up z there applies an extra -90 deg X correction",
@@ -263,7 +267,7 @@ interface TextureState {
   readonly dropped: Set<string>;
 }
 
-async function importSource(format: string, file: string, options: { unitScale: number; embedTextures: boolean }, state: TextureState): Promise<CapturedImport> {
+async function importSource(format: string, file: string, options: { unitScale: number; embedTextures: boolean; importTranslation: boolean; importRotation: boolean }, state: TextureState): Promise<CapturedImport> {
   const sourceDir = dirname(file);
   const name = basename(file);
   const virtualUrl = `${VIRTUAL_ROOT}${encodeURIComponent(name)}`;
@@ -332,10 +336,10 @@ async function importSource(format: string, file: string, options: { unitScale: 
     }
     case "bvh": {
       const clipName = basename(file, extname(file));
-      const parsed = importers.parseBVH(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { unitScale: options.unitScale, clipName });
+      const parsed = importers.parseBVH(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { unitScale: options.unitScale, clipName, importTranslation: options.importTranslation, importRotation: options.importRotation });
       diagnostics.push(...parsed.diagnostics.map((item) => importerDiagnostic(format, item)));
       diagnostics.push(diag("convert", "CONVERT_BVH_SKELETON_CLIP", "info",
-        `BVH becomes a ${parsed.joints.length}-joint skeleton, one ${parsed.frameCount}-frame clip "${clipName}" and a skinned joint-marker proxy mesh.`,
+        `BVH becomes a ${parsed.joints.length}-joint skeleton, ${parsed.clip.tracks.length} animated tracks and a skinned joint-marker proxy mesh.`,
         "Retarget the clip onto a rigged character with `aura3d animation import <file.bvh> --onto rigged.glb`."));
       return { json: bvhToGltf(parsed, clipName), diagnostics };
     }
@@ -447,7 +451,9 @@ export async function convertModel(options: ConvertModelOptions): Promise<Conver
 
   const sourceDir = realpathSync(dirname(input));
   const state: TextureState = { embedded: new Set(), dropped: new Set() };
-  const imported = await importSource(format, resolve(sourceDir, basename(input)), { unitScale, embedTextures }, state);
+  const imported = await importSource(format, resolve(sourceDir, basename(input)), {
+    unitScale, embedTextures, importTranslation: options.importTranslation !== false, importRotation: options.importRotation !== false
+  }, state);
   diagnostics.push(...imported.diagnostics);
   const json = imported.json;
   json.asset = { ...(json.asset ?? {}), version: "2.0" };

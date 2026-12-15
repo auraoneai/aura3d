@@ -6,7 +6,9 @@ import { GLTFLoader, type GLTFAsset } from "../GLTFLoader";
 import { LoadContext as NativeLoadContext } from "../LoadContext";
 import { createRenderableScene, type CreateRenderableSceneOptions, type RenderableScene } from "../createRenderableScene";
 import { GLTFSceneAnimationRuntime } from "../GLTFAnimationRuntime";
-import type { FormatAdapter } from "../FormatRegistry";
+import { createGLTFFormatAdapter, type FormatAdapter } from "../FormatRegistry";
+import type { Geometry } from "@aura3d/rendering";
+import { ProjectedGLTFLoader } from "./ProjectedGLTFLoader";
 
 /** Native, opt-in animation import. Coordinates and units are preserved unless a scale is supplied. */
 export interface AnimationImportLimits {
@@ -20,6 +22,9 @@ export interface BVHImportOptions extends AnimationImportLimits {
   /** Multiplies source translations and offsets; BVH itself does not declare a unit. */
   readonly unitScale?: number;
   readonly clipName?: string;
+  /** Both track families default to enabled. Rest offsets and source timing are always retained. */
+  readonly importTranslation?: boolean;
+  readonly importRotation?: boolean;
 }
 export interface AnimationImportDiagnostic { readonly code: string; readonly message: string }
 export class AnimationFormatError extends Error {
@@ -179,8 +184,8 @@ export function parseBVH(source: string, options: BVHImportOptions = {}): BVHAss
           position = components; hasPosition = true;
         } else { rotation = multiplyQuat(rotation, axisQuat(axis, value)); hasRotation = true; }
       }
-      if (hasPosition) positions[index]!.push({ time, value: position });
-      if (hasRotation) rotations[index]!.push({ time, value: rotation });
+      if (hasPosition && options.importTranslation !== false) positions[index]!.push({ time, value: position });
+      if (hasRotation && options.importRotation !== false) rotations[index]!.push({ time, value: rotation });
     }
   }
   if (cursor !== tokens.length) throw new AnimationFormatError("INVALID_BVH", "trailing motion values or tokens");
@@ -358,14 +363,72 @@ export function parseMDD(input: ArrayBuffer | Uint8Array, options: AnimationImpo
 export function sampleVertexFrames(asset: MD2Asset | MDDAsset, time: number): Float32Array {
   finite(time, "sample time");
   const frames = asset.frames;
-  const upper = frames.findIndex((frame) => frame.time >= time);
-  if (upper <= 0) return new Float32Array((upper === -1 ? frames[frames.length - 1] : frames[0])!.positions);
-  const a = frames[upper - 1]!, b = frames[upper]!;
+  let low = 0, high = frames.length - 1;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (frames[mid]!.time < time) low = mid + 1;
+    else high = mid;
+  }
+  const b = frames[low]!;
+  if (!low || time >= b.time) return new Float32Array(b.positions);
+  const a = frames[low - 1]!;
   const alpha = (time - a.time) / (b.time - a.time);
   const result = new Float32Array(a.positions.length);
   for (let i = 0; i < result.length; i += 1) result[i] = a.positions[i]! * (1 - alpha) + b.positions[i]! * alpha;
   return result;
 }
+
+function updateGeometry(geometry: Geometry, positions: Float32Array, normals?: Float32Array): void {
+  const vertices = geometry.getAttributeBuffer("position");
+  const normalBuffer = normals && geometry.getAttributeBuffer("normal");
+  for (let i = 0; i < vertices.vertexCount; i++) {
+    const j = i * 3;
+    vertices.setAttribute(i, "position", [positions[j]!, positions[j + 1]!, positions[j + 2]!]);
+    if (normalBuffer && normals) normalBuffer.setAttribute(i, "normal", [normals[j]!, normals[j + 1]!, normals[j + 2]!]);
+  }
+  geometry.refreshBounds();
+}
+
+/** Pass the binding as the AnimationMixer target, or seek it directly in source seconds. */
+export interface MDDMeshBinding {
+  readonly clip: AnimationClip;
+  setTime(time: number): void;
+  setAnimationValue(target: string, value: unknown): void;
+  dispose(): void;
+}
+
+/** MDD has no vertex IDs. Supply stable per-vertex IDs in cache order and in mesh order. */
+export function bindMDDToMesh(asset: MDDAsset, geometry: Geometry, cacheIds: ArrayLike<number>, meshIds: ArrayLike<number>): MDDMeshBinding {
+  const count = asset.vertexCount;
+  let vertices = geometry.getAttributeBuffer("position");
+  const mismatch = () => new AnimationFormatError("MDD_TOPOLOGY_MISMATCH", "vertex counts and ordered, unique vertex IDs must match the cache");
+  if (vertices.vertexCount !== count || cacheIds?.length !== count || meshIds?.length !== count ||
+      !asset.frames.length || asset.frames.some((frame) => frame.positions.length !== count * 3)) throw mismatch();
+  const ids = new Set<number>();
+  for (let i = 0; i < count; i++) {
+    const id = cacheIds[i]!;
+    if (!Number.isSafeInteger(id) || id !== meshIds[i] || ids.has(id)) throw mismatch();
+    ids.add(id);
+  }
+  const target = "mdd.time";
+  const clip = new AnimationClip({ name: "mdd", tracks: [new AnimationTrack<number>({
+    target, valueType: "scalar", keyframes: asset.frames.map(({ time }) => ({ time, value: time }))
+  })] });
+  let live = true;
+  function setTime(time: number): void {
+    if (!live) throw new AnimationFormatError("DISPOSED", "MDD binding has been disposed");
+    if (vertices !== geometry.getAttributeBuffer("position")) throw mismatch();
+    updateGeometry(geometry, sampleVertexFrames(asset, time));
+    if (geometry.topology === "triangles" && geometry.getAttribute("normal")) {
+      geometry.computeVertexNormals();
+      vertices = geometry.getAttributeBuffer("position");
+    }
+  }
+  return { clip, setTime, setAnimationValue(path, value) {
+    if (path === target && typeof value === "number") setTime(value);
+  }, dispose() { live = false; } };
+}
+
 /** Expand sampled MD2 geometry to triangle corners and derive flat normals. */
 export function sampleMD2Geometry(asset: MD2Asset, time: number): { positions: Float32Array; normals: Float32Array; texcoords: Float32Array } {
   const source = sampleVertexFrames(asset, time), positions = new Float32Array(asset.vertexIndices.length * 3), normals = new Float32Array(positions.length);
@@ -616,6 +679,33 @@ function decodeMD2PCXWithPlan(input: Uint8Array, plan: MD2PCXPlan): Uint8Array {
   chunk("IHDR", ihdr); chunk("IDAT", zlib); chunk("IEND", new Uint8Array());
   return png;
 }
+export interface MD2Sequence {
+  readonly name: string;
+  readonly startFrame: number;
+  readonly frameCount: number;
+  readonly startTime: number;
+  readonly duration: number;
+}
+
+/** Preserve source order, including repeated non-contiguous runs of the same animation. */
+export function getMD2Sequences(asset: MD2Asset): MD2Sequence[] {
+  const runs: MD2Sequence[] = [];
+  const occurrences = new Map<string, number>();
+  const prefix = (i: number) => asset.frames[i]!.name?.replace(/\d+$/, "") || "md2-frames";
+  for (let start = 0; start < asset.frames.length;) {
+    const key = prefix(start);
+    let end = start + 1;
+    while (end < asset.frames.length && prefix(end) === key) end++;
+    const count = (occurrences.get(key) ?? 0) + 1;
+    occurrences.set(key, count);
+    const startTime = asset.frames[start]!.time;
+    runs.push({ name: count === 1 ? key : key + "-" + count, startFrame: start, frameCount: end - start,
+      startTime, duration: asset.frames[end - 1]!.time - startTime });
+    start = end;
+  }
+  return runs;
+}
+
 /** Project MD2 vertex frames into a glTF mesh, morph targets and a timed weights clip. */
 export async function createMD2GLTFAsset(asset: MD2Asset, options: MD2ProjectionOptions = {}): Promise<GLTFAsset> {
   const frameCount = asset.frames.length;
@@ -662,14 +752,18 @@ export async function createMD2GLTFAsset(asset: MD2Asset, options: MD2Projection
     }
     targets.push({ POSITION: append(delta, "VEC3"), NORMAL: append(normalDelta, "VEC3") });
   }
-  let animations: unknown[] = [];
-  if (targetCount > 0) {
-    const times = Float32Array.from(asset.frames.map((frame) => frame.time));
-    for (let i = 1; i < times.length; i += 1) if (times[i]! <= times[i - 1]!) throw new AnimationFormatError("INVALID_TIME", "frame times are not distinct at float32 precision");
-    const weights = new Float32Array(asset.frames.length * targetCount);
-    for (let i = 1; i < asset.frames.length; i += 1) weights[i * targetCount + i - 1] = 1;
+  const animations: unknown[] = [];
+  if (targetCount > 0) for (const run of getMD2Sequences(asset)) {
+    const times = new Float32Array(run.frameCount);
+    const weights = new Float32Array(run.frameCount * targetCount);
+    for (let i = 0; i < run.frameCount; i++) {
+      const frame = run.startFrame + i;
+      times[i] = asset.frames[frame]!.time - run.startTime;
+      if (i && times[i]! <= times[i - 1]!) throw new AnimationFormatError("INVALID_TIME", "frame times are not distinct at float32 precision");
+      if (frame) weights[i * targetCount + frame - 1] = 1;
+    }
     const input = append(times, "SCALAR", true), output = append(weights, "SCALAR");
-    animations = [{ name: "md2-frames", samplers: [{ input, output, interpolation: "LINEAR" }], channels: [{ sampler: 0, target: { node: 0, path: "weights" } }] }];
+    animations.push({ name: run.name, samplers: [{ input, output, interpolation: "LINEAR" }], channels: [{ sampler: 0, target: { node: 0, path: "weights" } }] });
   }
   const bytes = new Uint8Array(byteLength); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
@@ -702,36 +796,86 @@ export async function createMD2GLTFAsset(asset: MD2Asset, options: MD2Projection
   return await new GLTFLoader().load({ url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(json))}`, type: "gltf" }, new NativeLoadContext());
 }
 export interface MD2RenderableScene extends RenderableScene {
-  /** Seek the imported frame clip in seconds; the final frame is held rather than looped. */
-  setTime(time: number): void;
+  readonly sequences: readonly MD2Sequence[];
+  readonly streamed: boolean;
+  /** Seek in seconds, relative to the selected run or the whole file when omitted. */
+  setTime(time: number, sequence?: string): void;
 }
-/** Build an MD2 scene with an explicit time-controlled morph animation binding. */
-export async function createMD2RenderableScene(asset: MD2Asset, renderOptions: CreateRenderableSceneOptions = {}, options: MD2ProjectionOptions = {}): Promise<MD2RenderableScene> {
-  const gltf = await createMD2GLTFAsset(asset, options);
-  let runtime: GLTFSceneAnimationRuntime | undefined;
+
+function projectMD2Playback(asset: MD2Asset, options: MD2ProjectionOptions): Promise<GLTFAsset> {
+  const maxTargets = Math.min(128, limit(options.maxMorphTargets, 128, "maxMorphTargets"));
+  // Keep one static base mesh for long clips. The decoded point cache stays in source vertex order.
+  return createMD2GLTFAsset(asset.frames.length > maxTargets + 1
+    ? { ...asset, frames: asset.frames.slice(0, 1), normalIndices: asset.normalIndices.slice(0, 1) }
+    : asset, options);
+}
+
+async function buildMD2Scene(asset: MD2Asset, gltf: GLTFAsset, renderOptions: CreateRenderableSceneOptions, ownsAsset: boolean): Promise<MD2RenderableScene> {
+  const scene = await createRenderableScene({ kind: "gltf", gltf, warnings: asset.diagnostics.map((d) => `${d.code}: ${d.message}`) }, renderOptions);
   try {
-    const scene = await createRenderableScene({ kind: "gltf", gltf, warnings: asset.diagnostics.map((d) => `${d.code}: ${d.message}`) }, renderOptions);
-    try {
-      if (!scene.source.scene) throw new AnimationFormatError("MISSING_SCENE", "MD2 render source has no scene to animate");
-      runtime = new GLTFSceneAnimationRuntime({ scene: scene.source.scene, clips: gltf.animations, asset: gltf });
-      let live = true;
-      return { ...scene,
-        setTime(time) {
-          if (!live) throw new AnimationFormatError("DISPOSED", "MD2 scene has been disposed");
-          finite(time, "sample time");
-          if (gltf.animations[0]) {
-            const result = runtime!.applyClip(gltf.animations[0], Math.max(0, Math.min(time, gltf.animations[0].duration)));
-            if (result.missingTargets.length) throw new AnimationFormatError("MISSING_BINDING", `MD2 animation targets not found: ${result.missingTargets.join(", ")}`);
-          }
-        },
-        dispose() {
-          if (!live) return; live = false;
-          try { runtime?.dispose(); } finally { try { scene.dispose(); } finally { new GLTFLoader().dispose(gltf); } }
+    const sequences = getMD2Sequences(asset);
+    const streamed = asset.frames.length > 1 && !gltf.animations.length;
+    const library = scene.source.geometryLibrary;
+    const geometry: Geometry | undefined = library instanceof Map ? library.get(gltf.meshes[0]!.name) : undefined;
+    if (!scene.source.scene || !geometry) throw new AnimationFormatError("MISSING_SCENE", "MD2 render source has no mesh to animate");
+    const runtime = streamed ? undefined : new GLTFSceneAnimationRuntime({ scene: scene.source.scene, clips: gltf.animations, asset: gltf });
+    let live = true;
+    return { ...scene, sequences, streamed,
+      setTime(time, sequence) {
+        if (!live) throw new AnimationFormatError("DISPOSED", "MD2 scene has been disposed");
+        finite(time, "sample time");
+        const run = sequence === undefined ? undefined : sequences.find((item) => item.name === sequence);
+        if (sequence !== undefined && !run) throw new AnimationFormatError("MISSING_CLIP", "unknown MD2 sequence");
+        const absolute = run ? run.startTime + Math.max(0, Math.min(time, run.duration)) : time;
+        if (streamed) {
+          const sample = sampleMD2Geometry(asset, absolute);
+          updateGeometry(geometry, sample.positions, sample.normals);
+        } else if (runtime && gltf.animations.length) {
+          const active = run ?? sequences.find((item) => absolute <= item.startTime + item.duration) ?? sequences.at(-1)!;
+          const index = sequences.indexOf(active);
+          const clip = gltf.animations[index]!;
+          const previous = sequences[index - 1];
+          const local = absolute - active.startTime;
+          // A file-wide seek can fall between adjacent runs. Named seeks always clamp inside one run.
+          const gap = previous ? active.startTime - (previous.startTime + previous.duration) : 0;
+          const result = previous && local < 0 && gap > 0
+            ? runtime.applyClips([
+              { clipName: previous.name, time: gltf.animations[index - 1]!.duration, weight: -local / gap },
+              { clipName: active.name, time: 0, weight: 1 + local / gap }
+            ])
+            : runtime.applyClip(clip, Math.max(0, Math.min(local, clip.duration)));
+          if (result.missingTargets.length) throw new AnimationFormatError("MISSING_BINDING", "MD2 animation targets not found");
         }
-      };
-    } catch (error) { scene.dispose(); throw error; }
-  } catch (error) { runtime?.dispose(); new GLTFLoader().dispose(gltf); throw error; }
+      },
+      dispose() {
+        if (!live) return;
+        live = false;
+        try { runtime?.dispose(); } finally { try { scene.dispose(); } finally { if (ownsAsset) new GLTFLoader().dispose(gltf); } }
+      }
+    };
+  } catch (error) { scene.dispose(); throw error; }
 }
+
+/** Build an MD2 scene with explicit skin selection and bounded long-sequence playback. */
+export async function createMD2RenderableScene(asset: MD2Asset, renderOptions: CreateRenderableSceneOptions = {}, options: MD2ProjectionOptions = {}): Promise<MD2RenderableScene> {
+  const gltf = await projectMD2Playback(asset, options);
+  try { return await buildMD2Scene(asset, gltf, renderOptions, true); }
+  catch (error) { new GLTFLoader().dispose(gltf); throw error; }
+}
+
+/** Built-in glTF format leases own the projection and may build multiple independent scenes. */
+export function createMD2ProjectedAdapter(limits: { maxFileBytes: number; maxElements: number; maxDecodedBytes: number }, versions?: readonly string[]): FormatAdapter<GLTFAsset> {
+  const loader = new ProjectedGLTFLoader<MD2Asset>("md2", new MD2Loader({
+    maxBytes: limits.maxFileBytes, maxVertices: limits.maxElements, maxDecodedBytes: limits.maxDecodedBytes
+  }), (asset) => projectMD2Playback(asset, { maxBytes: limits.maxDecodedBytes }));
+  const base = createGLTFFormatAdapter("md2", ["md2"], loader, ["application/x-md2"], versions);
+  return { ...base, buildRenderableScene(gltf, options) {
+    const asset = loader.sourceOf(gltf);
+    if (!asset) throw new AnimationFormatError("MISSING_BINDING", "MD2 frame cache unavailable");
+    return buildMD2Scene(asset, gltf, options, false);
+  } };
+}
+
 /** Explicit registration bridges MD2 geometry into the existing scene-resource path. */
 export function createMD2FormatAdapter(options: MD2ImportOptions & MD2ProjectionOptions = {}): FormatAdapter<MD2Asset, MD2RenderableScene> {
   return { id: "md2", extensions: ["md2"], loader: new MD2Loader(options), supportedVersions: ["8"],

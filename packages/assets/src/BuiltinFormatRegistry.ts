@@ -88,6 +88,7 @@ function onDemandAdapter(entry: BuiltinModelFormat, limits: BuiltinFormatLimits)
       real?.validateLoadedAsset?.(asset, metadata, actual === loader ? real.loader : actual);
     },
     getWarnings: (asset) => (loader.adapter?.getWarnings ?? base.getWarnings!)(asset),
+    buildRenderableScene: (asset, options) => (loader.adapter?.buildRenderableScene ?? base.buildRenderableScene!)(asset, options),
     buildGLTFResources: (asset, options) => (loader.adapter?.buildGLTFResources ?? base.buildGLTFResources!)(asset, options)
   };
 }
