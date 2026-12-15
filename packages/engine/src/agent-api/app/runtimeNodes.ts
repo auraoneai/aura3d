@@ -776,6 +776,11 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
       const scene = getScene?.();
       return scene ? sceneWithCompiledAdds(scene) : undefined;
     },
+    visibleNodeWorldMatrix(id) {
+      const handle = handles.get(id);
+      return handle && parityL7NodeSpecs.has(handle) && runtimeNodeEffectiveVisibility(handle)
+        ? parityL7WorldMatrix(handle, new Float32Array(16)) : undefined;
+    },
     atmosphereNodeState(node) {
       const handle = runtimeNodeHandleForSceneNode(registry, node);
       if (!handle) return undefined;
@@ -1757,6 +1762,8 @@ export interface MutableAuraRuntimeNodeRegistry extends AuraRuntimeNodeRegistry 
   dispose(): void;
   /** The live scene plus nodes added through the compiled subtree path (RP-03), for a remount that must keep them. */
   sceneWithRuntimeAdditions(): AuraSceneSnapshot | undefined;
+  /** Resolve live pane transforms without snapshotting geometry or instance data. */
+  visibleNodeWorldMatrix(id: string): Float32Array | undefined;
   /** Effective state for a linked node. `worldMatrix` is a caller-owned, column-major copy. */
   atmosphereNodeState(node: AuraSceneNode): { readonly visible: boolean; readonly worldPosition: AuraVec3; readonly worldMatrix: Float32Array } | undefined;
   /** Validate weather against its actual, potentially reparented ancestor chain. */

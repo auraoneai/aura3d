@@ -22,7 +22,7 @@ import { applyCustomUniformWrites, createCustomShaderMaterial, customUniformWrit
 import { normalizeTextureBudgetBytes } from "../app/rendererOptions.js";
 import { AuraRuntimeError } from "./errors.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, createSdfTextPrimitiveResource, retireSdfTextPrimitiveResource } from "./textures.js";
-import { hasMaterialStandardSlots } from "../materials/standardSlots.js";
+import { applyMaterialStandardSlots, hasMaterialStandardSlots } from "./materialStandardSlots.js";
 import { retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
 import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
@@ -966,6 +966,12 @@ export function productionPrimitiveMaterialLabel(prefix: string, node: AuraPrimi
 
 /** Spec fields `material.depth` carries besides its preview range. */
 const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = [...depthSurfaceKeys, "depthTest", "depthFunc", "depthWrite", "polygonOffset", "colorWrite", "stencil", "wireframe"];
+
+/** Batched depth surfaces sample the same live displacement and alpha slots on both draw paths. */
+export function prepareBatchedPrimitiveMaterial<T extends ProductionRuntimePrimitiveResource["material"]>(material: T, spec: AuraMaterialSpec | undefined): T {
+  if (spec?.kind === "depth-preview") applyMaterialStandardSlots(material, spec);
+  return material;
+}
 
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;

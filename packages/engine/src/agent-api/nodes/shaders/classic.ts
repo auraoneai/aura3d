@@ -1,15 +1,9 @@
-import { punctualShadowFragmentGlsl, punctualShadowFragmentWgsl } from "./receiver.js";
-import { PortableShaderMaterial } from "@aura3d/rendering";
+import { surface } from "../../materials/portableSurface.js";
+export { surface };
 
 /** The second weight set occupies locations 8 and 9. Eight-weight draws
  * therefore use the renderer's per-instance model matrix fallback. */
 export type Influences = 0 | 4 | 8;
-const shared = PortableShaderMaterial.surfaceChunks;
-export const surface = {
-  skinningWgsl: shared.skinningWgsl,
-  localShadowGlsl: shared.localShadowGlsl + punctualShadowFragmentGlsl("point", true) + punctualShadowFragmentGlsl("spot", true),
-  localShadowWgsl: shared.localShadowWgsl + punctualShadowFragmentWgsl("point", true) + punctualShadowFragmentWgsl("spot", true)
-};
 
 export function glslInputs(weights: Influences): string[] {
   if (!weights) return [];

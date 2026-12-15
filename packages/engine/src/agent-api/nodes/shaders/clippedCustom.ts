@@ -1,4 +1,4 @@
-import { PortableShaderMaterial } from "@aura3d/rendering";
+import { clippingChunks as chunks } from "../../materials/portableSurface.js";
 import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec } from "../../materials/customSpec.js";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec } from "../types.js";
 
@@ -23,7 +23,6 @@ function expression(source: string): string {
 
 export function clippedCustom(options: ClippedOptions): AuraMaterialSpec {
   const position = options.position ?? { glsl: "localPosition", wgsl: "localPosition" };
-  const chunks = PortableShaderMaterial.clippingChunks;
   const pair = (depth: boolean) => ({
     glsl: {
       vertex: `uniform mat4 u_geometryMatrix;

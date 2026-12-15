@@ -34,9 +34,12 @@ import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, type AuraGlassSurfaceN
 
 import { surfaceFrame } from "./paneProjection.js";
 import { localMatrixOf } from "../sceneGraph.js";
-import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
 import { worldTransformOf } from "./sceneGraph.js";
 export { glassPaneViewProjection } from "./paneProjection.js";
+
+interface SurfaceRegistry extends AuraRuntimeNodeRegistry {
+  visibleNodeWorldMatrix?(id: string): Float32Array | undefined;
+}
 
 export interface ProductionParitySurfaces {
   /**
@@ -47,7 +50,7 @@ export interface ProductionParitySurfaces {
   prepare(
     source: RenderSource,
     snapshot: AuraSceneSnapshot,
-    runtimeNodes: AuraRuntimeNodeRegistry | undefined,
+    runtimeNodes: SurfaceRegistry | undefined,
     time: number,
     aspect: number,
     size?: { readonly width: number; readonly height: number }
@@ -404,8 +407,7 @@ export function createProductionParitySurfaces(
           occurrences.set(name, ordinal + 1);
           const key = JSON.stringify([node.surface, name, ordinal, viewId]);
           try {
-            const handle = node.runtime?.id ? runtimeNodes?.get(node.runtime.id) : undefined;
-            const matrix = (handle && runtimeNodeQueryState(handle)?.worldMatrix)
+            const matrix = (node.runtime?.id ? runtimeNodes?.visibleNodeWorldMatrix?.(node.runtime.id) : undefined)
               ?? worldTransformOf(node)?.matrix ?? localMatrixOf(node, new Float32Array(16));
             const pane = surfaceFrame(node, matrix, eye);
             if (!pane) {

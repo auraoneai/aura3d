@@ -1,3 +1,4 @@
+import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
 import { describe, expect, it, vi } from "vitest";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
@@ -24,6 +25,29 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
     expect(node).toMatchObject({ kind: "surface", surface: "glass", name: "window", size: [2, 1], resolution: 128, thickness: 0.2, roughness: 0.4, absorption: 0.35 });
     expect(() => surfaces.glass({ roughness: 2 })).toThrow(/roughness/);
     expect(() => surfaces.glass({ size: [0, 1] })).toThrow(/width/);
+  });
+
+  it("captures the live pane transform without snapshotting the runtime handle", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 64, height: 64 });
+    const parity = createProductionParitySurfaces(renderer, (warning) => { throw new Error(warning); });
+    const snapshot = scene()
+      .camera(camera.perspective({ position: [0, 1, 6], target: [0, 1, 0], fov: 40 }))
+      .add(surfaces.glass({ name: "moving", size: [2, 1], resolution: 16 }).runtime({ id: "pane" }))
+      .toJSON();
+    const registry = createAuraRuntimeNodeRegistry(snapshot);
+    try {
+      const handle = registry.require("pane");
+      handle.setPosition(2, 1, 0);
+      const snapshotSpy = vi.spyOn(handle, "snapshot");
+      const source = parity.prepare({ collectRenderItems: () => [], cameraPolicy: "require" }, snapshot, registry, 0, 1);
+      const pane = [...source.collectRenderItems!()].find(item => item.label?.includes("pane glass"));
+      expect(Array.from(pane!.modelMatrix!).slice(12, 15)).toEqual([2, 1, 0]);
+      expect(snapshotSpy).not.toHaveBeenCalled();
+    } finally {
+      parity.dispose();
+      registry.dispose();
+      renderer.dispose();
+    }
   });
 
   it("fits the capture frustum to the pane from either side", () => {

@@ -42,9 +42,8 @@ import { AuraNodeBuilder } from "./builder.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { colorToRgba } from "../colorUtils.js";
 import { createModelMatrix } from "../sceneMath.js";
-import { applyMaterialStandardSlots } from "../compiler/materialStandardSlots.js";
 import { getMaterialClipping } from "./scene.js";
-import { createProductionPrimitiveGeometry, createProductionPrimitiveMaterial } from "../compiler/primitives.js";
+import { createProductionPrimitiveGeometry, createProductionPrimitiveMaterial, prepareBatchedPrimitiveMaterial } from "../compiler/primitives.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, upgradeProductionPrimitiveResource } from "../compiler/textures.js";
 import type { ProductionRuntimePrimitiveResource } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
@@ -445,8 +444,7 @@ function emitBatchedItems(
         colors.set(state.colors.subarray(slot * 4, slot * 4 + 4), i * 4);
       });
       const scalarMaterial = state.materialFor(materialKey, () => createProductionPrimitiveMaterial(pseudo));
-      const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial);
-      if (node.material?.kind === "depth-preview") applyMaterialStandardSlots(material as ProductionRuntimePrimitiveResource["material"], node.material);
+      const material = prepareBatchedPrimitiveMaterial(batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial), node.material);
       const morphTargets = weights ? geometryMorphTargetsToDeltas(geometry) : undefined;
       const item = {
         geometry,
@@ -476,8 +474,7 @@ function emitBatchedItems(
   // The compiled frame owns this lease until consumers finish or discard it.
   const pseudo = pseudoNodeFor(node, undefined);
   const scalarMaterial = state.materialFor(node.material ?? SHARED_DEFAULT_MATERIAL, () => createProductionPrimitiveMaterial(pseudo));
-  const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial) as RenderItem["material"];
-  if (node.material?.kind === "depth-preview") applyMaterialStandardSlots(material as ProductionRuntimePrimitiveResource["material"], node.material);
+  const material = prepareBatchedPrimitiveMaterial(batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial), node.material) as RenderItem["material"];
   const prepared = createBatchedLoopItems(state, node, nodeModel, material, mountOwner, readLiveNodeWorld, true, mode, sortCamera);
   // Each public marker retains one logical member. It is expanded before
   // culling or observers and does not itself authorize a native draw.
