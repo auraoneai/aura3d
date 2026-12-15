@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../../materials/stockRecord";
 /**
  * `prd03.indirectFraction` — C-02 chunk + feature writing the §6.3
  * indirect-fraction into `color0.a` (PRD-03 §6.3).
@@ -80,7 +81,7 @@ export const AO_INDIRECT_FRACTION_TAG = 2;
 
 export const INDIRECT_FRACTION_BIT = "indirectFraction";
 
-export const indirectFractionFeature: ShaderFeature = {
+export const indirectFractionFeature: ShaderFeature = trackStockFeature({
   id: "prd03.indirectFraction",
   owner: "prd03",
   // The registry filters entries by `flags.on(flag)`, so the entry flag is the
@@ -102,7 +103,7 @@ export const indirectFractionFeature: ShaderFeature = {
   defines() {
     return { A3D_INDIRECT_FRACTION: true };
   }
-};
+});
 
 export function registerIndirectFractionShader(
   registerChunk: (c: ShaderChunk) => void,

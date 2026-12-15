@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../materials/stockRecord";
 import { PRD02_IBL_FEATURE } from "../contracts/environment";
 import { registerShaderChunk, type ShaderChunk, type ShaderFeature } from "../contracts/program";
 import { stockChunkVerifier, stockFeatureVerifier } from "../program/FeatureSelect";
@@ -29,7 +30,7 @@ export function registerPrd02IblChunks(): void {
  * Stock C-02 IBL producer, kept separate from the side-effectful lane barrel
  * so optional renderer checks can authenticate it without registering lanes.
  */
-export const PRD02_IBL_SHADER_FEATURE: ShaderFeature = {
+export const PRD02_IBL_SHADER_FEATURE: ShaderFeature = trackStockFeature({
   id: PRD02_IBL_FEATURE,
   owner: "prd02",
   flag: "A3D_QR_LIGHTING",
@@ -43,6 +44,6 @@ export const PRD02_IBL_SHADER_FEATURE: ShaderFeature = {
   defines(value): Readonly<Record<string, string | number | true>> {
     return value === true ? { A3D_PRD02_IBL: true } : {};
   }
-};
+});
 
 export const isStockPrd02IblBloomFeature = stockFeatureVerifier([PRD02_IBL_SHADER_FEATURE]);

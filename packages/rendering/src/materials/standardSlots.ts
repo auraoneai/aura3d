@@ -1,3 +1,4 @@
+import { trackStockFeature } from "./stockRecord";
 /**
  * materials/standardSlots.ts: three.js r187 parity (step 8), the texture slots of the standard material that the
  * generated PBR program did not have: `displacementMap` (with `displacementScale` / `displacementBias`), `alphaMap`
@@ -207,7 +208,7 @@ function bindSlotTransform(item: { readonly material?: unknown }, textureParam: 
 }
 
 /** `displacementMap`: the vertex moves along its normal by `texel.r * scale + bias`. */
-export const displacementMapFeature: ShaderFeature = {
+export const displacementMapFeature: ShaderFeature = trackStockFeature({
   id: STANDARD_DISPLACEMENT_FEATURE,
   owner: OWNER,
   flag: FLAG,
@@ -222,10 +223,10 @@ export const displacementMapFeature: ShaderFeature = {
   bindUniforms(_value, item, set) {
     bindSlotTransform(item, STANDARD_DISPLACEMENT_TEXTURE_PARAM, set);
   }
-};
+});
 
 /** `alphaMap`: alpha is multiplied by the map's green channel. */
-export const alphaMapFeature: ShaderFeature = {
+export const alphaMapFeature: ShaderFeature = trackStockFeature({
   id: STANDARD_ALPHA_MAP_FEATURE,
   owner: OWNER,
   flag: FLAG,
@@ -240,10 +241,10 @@ export const alphaMapFeature: ShaderFeature = {
   bindUniforms(_value, item, set) {
     bindSlotTransform(item, STANDARD_ALPHA_MAP_TEXTURE_PARAM, set);
   }
-};
+});
 
 /** `lightMap`: baked diffuse irradiance, `texel * lightMapIntensity`. */
-export const lightMapFeature: ShaderFeature = {
+export const lightMapFeature: ShaderFeature = trackStockFeature({
   id: STANDARD_LIGHT_MAP_FEATURE,
   owner: OWNER,
   flag: FLAG,
@@ -258,7 +259,7 @@ export const lightMapFeature: ShaderFeature = {
   bindUniforms(_value, item, set) {
     bindSlotTransform(item, STANDARD_LIGHT_MAP_TEXTURE_PARAM, set);
   }
-};
+});
 
 export const STANDARD_SLOT_FEATURES: readonly ShaderFeature[] = [displacementMapFeature, alphaMapFeature, lightMapFeature];
 

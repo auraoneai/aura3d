@@ -4983,12 +4983,10 @@ export class Renderer {
       // variants nothing draws: 2 dead programs on a one-material scene, 4 with a skinned model).
       const programFlags = rendererQrFlags(this.device);
       const directCanvas = !postprocess && !qrOutput && !explicitRenderTarget && !this.renderingViews && qrGeneratedProgramsOn(programFlags);
-      const generation = this.device.generation;
-      const directWarmup = this.directCanvasWarmup;
+      // A direct canvas may retain its device and flags across live material
+      // edits. Let the feature-aware sync warmup key decide whether to skip.
       const bootUnculledSync = this.takeBootUnculledItems(source, resolvedCamera?.layerMask, collectionDiagnostics.culledObjects, logicalItems);
-      if (!directCanvas || bootUnculledSync || directWarmup?.flags !== programFlags || directWarmup.generation !== generation) {
-        this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
-      }
+      this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
       this.lastShadowEvidence = rendererShadowMap ? {
         lightMatrix: Array.from(rendererShadowMap.lightMatrix),
         cascades: rendererShadowMap.cascades?.map(c => ({ index: c.index, near: c.near, far: c.far, lightMatrix: Array.from(c.shadowMap.lightMatrix) })) ?? [],
@@ -5415,9 +5413,6 @@ export class Renderer {
       if (!holdOutput) {
         this.inspectContributorPhase("after-output", () => frameHooks.runPhase("after-output", items));
         if (benchmarkFrame && frameHooks.hasExtraSceneGeometry()) benchmarkFrame = { unsupported: "additional contributor geometry is unsupported" };
-        if (directCanvas && (directWarmup?.flags !== programFlags || directWarmup.generation !== generation)) {
-          this.directCanvasWarmup = { flags: programFlags, generation };
-        }
         frameCompleted = true;
       }
     } catch (error) {
@@ -6580,9 +6575,6 @@ export class Renderer {
   }
 
   private bootSceneWarmed = false;
-  // On a warmed direct canvas, preflight acquires the current variants before
-  // clearing the canvas; it does not need a separate speculative warmup pass.
-  private directCanvasWarmup?: { readonly flags: ReturnType<typeof rendererQrFlags>; readonly generation: number | undefined };
 
   /**
    * Frame-0 boot warmup helper: collects all scene/explicit `RenderItem`s without

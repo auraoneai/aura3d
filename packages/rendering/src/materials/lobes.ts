@@ -1,3 +1,4 @@
+import { trackStockRecord, unchangedStockRecord } from "./stockRecord";
 import { coatScale } from "./coatScale";
 /**
  * materials/lobes.ts — C-03 `registerMaterialLobe` calls for the eleven PRD-04
@@ -61,7 +62,7 @@ function lobe(entry: {
   /** Splice order (C-02 (order, id)): r185 composes transmission → sheen → clearcoat. */
   readonly order?: number;
 }): MaterialLobe {
-  return {
+  return trackStockRecord<MaterialLobe>({
     id: entry.id,
     owner: OWNER,
     flag: FLAG,
@@ -90,7 +91,7 @@ function lobe(entry: {
         set(name, new TextureBinding({ name, texture, required: false }));
       }
     }
-  };
+  }, ["chunks", "samplerSlots"]);
 }
 
 export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
@@ -318,6 +319,7 @@ const stockLobeSnapshots = new Map(PRD04_MATERIAL_LOBES.map((entry) => [entry, {
 export function isStockPrd04Lobe(entry: MaterialLobe): boolean {
   const snapshot = stockLobeSnapshots.get(entry);
   if (!snapshot) return false;
+  if (unchangedStockRecord(entry)) return true;
   for (let i = 0; i < lobeKeys.length; i++) {
     const before = snapshot.descriptors[i];
     const now = Object.getOwnPropertyDescriptor(entry, lobeKeys[i]!);
