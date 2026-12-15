@@ -52,7 +52,7 @@ export const SHADOW_CONTACT_HARDENING_FEATURE = "a3d.shadowContactHardening";
 /** Per-selected-light measured Type-C candela profiles, supplied by a frame-owned atlas. */
 export const PHOTOMETRIC_PROFILE_FEATURE = "a3d.photometricProfile";
 
-/** One frame-admitted projected image on a selected, non-clustered spot light. */
+/** Frame-admitted projected images on direct or tiled spot lights. */
 export const PROJECTED_SPOT_FEATURE = "a3d.projectedSpot";
 
 /**

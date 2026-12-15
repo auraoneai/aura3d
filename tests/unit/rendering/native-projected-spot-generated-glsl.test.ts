@@ -1,3 +1,5 @@
+import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
+import { shaderGraph } from "../../../packages/engine/src/agent-api/nodes/shaderGraph";
 import { specializeForwardLights } from "../../../packages/rendering/src/lighting/ForwardLightModulation";
 import { createGeneratedPbrProgram } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -100,10 +102,23 @@ describe("generated WebGL2 projected spotlight variant", () => {
     const graph = { version: 1, stage: "material", nodes: [
       { id: "rough", op: "constant", type: "f32", value: 0.4 }
     ], outputs: { roughness: "rough" } } as const;
-    const gl = compileShaderGraph(graph, "glsl");
-    const gpu = compileShaderGraph(graph, "wgsl");
+    const material = createCustomShaderMaterial(shaderGraph.material({ graph }).custom!);
+    const gl = material.sources.glsl;
+    const gpu = material.sources.wgsl!;
+    material.dispose();
+    if (!gl.vertex || !gl.fragment || !gpu.vertex || !gpu.fragment) throw new Error("Graph stages unavailable");
     const result = specializeForwardLights({ label: "graph", marker: "test", vertex: gl.vertex, fragment: gl.fragment,
       portableBindings: [], webgpu: { vertex: gpu.vertex, fragment: gpu.fragment } }, true, 2, true);
+    if (spawnSync("glslangValidator", ["--version"]).status === 0) {
+      const directory = mkdtempSync(join(tmpdir(), "aura-projector-graph-"));
+      try {
+        writeFileSync(join(directory, "graph.vert"), result.vertex);
+        writeFileSync(join(directory, "graph.frag"), result.fragment);
+        const reflected = execFileSync("glslangValidator", ["-l", "-q", "graph.vert", "graph.frag"], { cwd: directory, encoding: "utf8" });
+        expect(reflected).toContain("u_a3dPhotometricAtlas");
+        expect(reflected).toContain("u_projectedSpotMap1");
+      } finally { rmSync(directory, { recursive: true, force: true }); }
+    }
     expect(result.fragment).toContain("u_a3dPhotometricOffsets[index]");
     expect(result.fragment).toContain("index == int(u_projectedSpotIndex1)");
     expect(result.webgpu?.fragment).toContain("aura.u_a3dPhotometricOffsets[lightIndex]");

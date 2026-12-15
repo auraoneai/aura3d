@@ -1616,6 +1616,10 @@ export class ForwardPass extends BaseRenderPass {
     const context = { flags, tier: this.options.qualityTier ?? QUALITY_TIERS.high };
     const features = material.programFeatures(context);
     const specialized = supportsSpecializedLights(material, device);
+    if (material instanceof PortableShaderMaterial && !specialized) {
+      this.photometricUnsupported("material-unsupported", "This custom shader has no verified measured lighting inputs.");
+      return undefined;
+    }
     if (features.lighting !== "lit" && !specialized) return undefined;
     if (item.geometry.topology !== "triangles" || (!specialized &&
         ((!route.core && !route.lobes) || !materialRoutesToGeneratedProgram(material, route, context)))) {

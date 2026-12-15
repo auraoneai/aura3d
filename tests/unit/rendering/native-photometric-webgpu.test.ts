@@ -1,3 +1,5 @@
+import { createClusteredForwardLighting } from "../../../packages/rendering/src/ClusteredForwardLighting";
+import { buildPhotometricProfileBindings } from "../../../packages/rendering/src/lighting/PhotometricProfileBindings";
 import { describe, expect, it } from "vitest";
 import { DirectionalLight, PointLight } from "@aura3d/scene";
 import "../../../packages/rendering/src/lanes/prd01";
@@ -94,6 +96,30 @@ describe("native WebGPU measured-candela handoff", () => {
       const malformed = new Map(uniforms); malformed.set("u_a3dPhotometricOffsets", wrongOffset);
       expect(() => packGeneratedPbrMaterialUniforms(malformed, false, true)).toThrow(/photometric packet/i);
     } finally { atlas.dispose(); }
+  });
+
+  it("packs tiled occurrence 16 even when scalar ranking omits it", () => {
+    const measured = { ...collectLight(new PointLight("measured")), intensity: 0, photometricVisible: true,
+      photometricDimmer: 0.25, photometricProfile: { profile: table, rotation: Math.PI / 2 } };
+    const list = [...Array.from({ length: 16 }, () => collectLight(new PointLight("fill"))), measured];
+    const direct = LightUniforms.packWithSelection(list);
+    expect(direct.selected.some(({ inputIndex }) => inputIndex === 16)).toBe(false);
+    const packet = buildPhotometricProfileBindings(list, direct, { clustered: true });
+    if (packet.status !== "ready") throw new Error(packet.status);
+    const tiled = createClusteredForwardLighting(list, 32, 32);
+    try {
+      const uniforms = new Map<string, UniformValue>([
+        ["u_lightCount", 16], ["u_lightData", direct.packed.data], ["u_clusterLightData", tiled.lightData],
+        ["u_a3dPhotometricOffsets", packet.offsets], ["u_a3dPhotometricMeta", packet.meta], ["u_a3dPhotometricAtlas", packet.binding]
+      ]);
+      const bytes = packGeneratedPbrMaterialUniforms(uniforms, false, true);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const offset = GENERATED_PBR_MATERIAL_OFFSETS.photometricMeta! + 16 * 16;
+      expect(view.getFloat32(offset + 8, true)).toBe(0.25);
+      expect(view.getFloat32(offset + 12, true)).toBeCloseTo(Math.PI / 2);
+      uniforms.delete("u_clusterLightData");
+      expect(() => packGeneratedPbrMaterialUniforms(uniforms, false, true)).toThrow(/photometric packet/i);
+    } finally { tiled.dispose(); packet.dispose(); }
   });
 
   it("supports clustered and rejects missing punctual feature descriptions", () => {

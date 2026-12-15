@@ -172,13 +172,16 @@ export function buildProjectedSpotBindings<TAsset>(
   const combinedLease = (): ProjectedSpotFrameLease | undefined => {
     const leases = [...new Set(retained.values())];
     if (leases.length < 2) return leases[0];
+    const pending = new Set(leases);
     return {
       texture: leases[0]!.texture,
-      isCurrent: (identity) => leases.every((lease) => lease.isCurrent(identity)),
+      isCurrent: (identity) => pending.size === leases.length && leases.every((lease) => lease.isCurrent(identity)),
       release() {
-        let complete = true;
-        for (const lease of leases) if (!lease.release()) complete = false;
-        return complete;
+        for (const lease of pending) {
+          try { if (lease.release()) pending.delete(lease); }
+          catch { /* Other textures must still be fenced. Retry this lease at the next boundary. */ }
+        }
+        return pending.size === 0;
       }
     };
   };

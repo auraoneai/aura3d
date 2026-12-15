@@ -1499,11 +1499,11 @@ export interface AuraCreateAppRendererOptions {
   /** Opt in to per-view admission of measured punctual-light profiles. Default false. */
   readonly photometricProfiles?: boolean;
   /**
-   * Opt in to projected spotlight image admission. Default false. The initial
-   * path uses one hash-verified, straight/opaque RGBA8 PVR image level, with
-   * at most 1,048,576 pixels and a maximum dimension of 2048, on generated,
-   * non-clustered WebGL2 forward lit triangle draws. Unavailable variants
-   * report a degradation or throw in strict mode.
+   * Opt in to projected spotlight images on direct and tiled forward draws.
+   * Each image uses one hash-verified, straight/opaque RGBA8 PVR level with
+   * at most 1,048,576 pixels and a maximum dimension of 2048. Each view can
+   * project up to eight spots within its texture unit budget. Unavailable
+   * variants report a degradation or throw in strict mode. Default false.
    */
   readonly projectedSpotImages?: boolean;
   /**
