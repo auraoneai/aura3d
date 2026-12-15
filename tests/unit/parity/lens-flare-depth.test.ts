@@ -121,8 +121,27 @@ describe("R187-186 projected lens flare source depth", () => {
       expect(occluders).toHaveLength(3);
       expect(occluders.map((o) => o.bounds?.min[0])).toEqual([-0.5, 9.5, 19.5]);
       expect(occluders.every((o) => o.item.instanceCount === 1 && o.item.instanceTransforms!.length === 16)).toBe(true);
-      // Skinned or morphed draws stay unbounded (live pose).
-      expect(flareOccluders([{ geometry, morphTargets: [{}] } as unknown as RenderItem])[0]!.bounds).toBeUndefined();
+      // A morphed draw with no weighted displacement keeps its rest box.
+      expect(flareOccluders([{ geometry, morphTargets: [{}] } as unknown as RenderItem])[0]!.bounds?.max[0]).toBe(0.5);
+    } finally { geometry.dispose(); }
+  });
+
+  it("bounds skinned and morphed draws by their current pose (Gridlock Courier: 56 s of CPU skinning per ray)", () => {
+    const geometry = Geometry.litCube(1);
+    try {
+      // Two joints: one moves the cube 10 m along +x, one lifts it 3 m; the posed box covers both, never the rest box only.
+      const matrices = new Float32Array(32);
+      matrices.set(at(10, 0), 0);
+      matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1], 16);
+      const skinned = flareOccluders([{ geometry, skinning: { jointCount: 2, matrices }, modelMatrix: new Float32Array(at(0, -2)) } as unknown as RenderItem])[0]!;
+      expect([...skinned.bounds!.min]).toEqual([-0.5, -0.5, -2.5]);
+      expect([...skinned.bounds!.max]).toEqual([10.5, 3.5, -1.5]);
+      // A half-weighted target that pushes vertices up to 4 m along y grows the box by 2 m on that axis.
+      const morphed = flareOccluders([{ geometry, morphTargets: [{ positions: [[0, 4, 0], [0, -1, 0]] }], morphWeights: [0.5] } as unknown as RenderItem])[0]!;
+      expect([...morphed.bounds!.min]).toEqual([-0.5, -2.5, -0.5]);
+      expect([...morphed.bounds!.max]).toEqual([0.5, 2.5, 0.5]);
+      // Non-finite palettes fall back to testing every triangle.
+      expect(flareOccluders([{ geometry, skinning: { jointCount: 1, matrices: new Float32Array(16).fill(Number.NaN) } } as unknown as RenderItem])[0]!.bounds).toBeUndefined();
     } finally { geometry.dispose(); }
   });
 });

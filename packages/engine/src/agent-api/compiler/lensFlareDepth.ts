@@ -40,7 +40,9 @@ export function flareOccluders(items: readonly RenderItem[], layers?: number): O
     const state = material?.renderState;
     if (state?.blend || state?.depthWrite === false || state?.depthTest === false) continue;
     if (item.skinning || item.morphTargets?.length) {
-      result.push({ item, bounds: undefined });
+      // 6.0: a posed box instead of none. Unbounded, every ray re-skinned every vertex of every skinned draw on the CPU
+      // (Gridlock Courier's sixteen rigged walkers: about 56 s of program warm-up before Start, then 20-30 fps).
+      result.push({ item, bounds: item.instanceTransforms === undefined && item.instanceCount === undefined ? posedBounds(item) : undefined });
       continue;
     }
     const transforms = item.instanceTransforms;
@@ -71,6 +73,63 @@ function itemBounds(item: RenderItem): Bounds3 | undefined {
   if (item.geometryMatrix) bounds = bounds.transform(Array.from(item.geometryMatrix) as Mat4);
   if (item.instanceTransforms === undefined && item.modelMatrix) bounds = bounds.transform(Array.from(item.modelMatrix) as Mat4);
   return [...bounds.min, ...bounds.max].every(Number.isFinite) ? bounds : undefined;
+}
+
+/** Largest absolute displacement per axis of one morph target, per positions array (targets are immutable once bound). */
+const morphExtents = new WeakMap<object, readonly [number, number, number]>();
+
+function morphExtent(positions: readonly (readonly [number, number, number])[] | ArrayLike<number>): readonly [number, number, number] | undefined {
+  const cached = morphExtents.get(positions);
+  if (cached) return cached;
+  const extent: [number, number, number] = [0, 0, 0];
+  const length = positions.length;
+  for (let i = 0; i < length; i += 1) {
+    const entry = (positions as ArrayLike<unknown>)[i];
+    if (Array.isArray(entry)) {
+      for (let axis = 0; axis < 3; axis += 1) extent[axis] = Math.max(extent[axis]!, Math.abs(Number(entry[axis] ?? 0)));
+    } else {
+      const axis = i % 3;
+      extent[axis] = Math.max(extent[axis]!, Math.abs(Number(entry ?? 0)));
+    }
+  }
+  if (!extent.every(Number.isFinite)) return undefined;
+  morphExtents.set(positions, extent);
+  return extent;
+}
+
+/**
+ * A conservative world box of a skinned and/or morphed draw in its current pose: the rest box grown by each weighted
+ * morph target's largest displacement, then (skinned) the union of that box under every joint matrix. A skinned vertex is
+ * a convex combination of its joints' transforms of the morphed rest position, so it lies inside that union. Undefined
+ * (test every triangle) when any input is not finite.
+ */
+function posedBounds(item: RenderItem): Bounds3 | undefined {
+  const local = item.geometry.bounds;
+  const min = [...local.min], max = [...local.max];
+  const targets = item.morphTargets ?? [];
+  for (let index = 0; index < targets.length; index += 1) {
+    const weight = Math.abs(item.morphWeights?.[index] ?? 0);
+    const positions = targets[index]?.positions;
+    if (!weight || !positions) continue;
+    const extent = morphExtent(positions);
+    if (!extent || !Number.isFinite(weight)) return undefined;
+    for (let axis = 0; axis < 3; axis += 1) { min[axis] = min[axis]! - weight * extent[axis]!; max[axis] = max[axis]! + weight * extent[axis]!; }
+  }
+  let bounds = new Bounds3(min as [number, number, number], max as [number, number, number]);
+  const skinning = item.skinning;
+  if (skinning) {
+    const joints = Math.min(skinning.jointCount, Math.floor(skinning.matrices.length / 16));
+    if (!(joints > 0)) return undefined;
+    const low: [number, number, number] = [Infinity, Infinity, Infinity], high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    for (let joint = 0; joint < joints; joint += 1) {
+      const box = bounds.transform(skinning.matrices.subarray(joint * 16, joint * 16 + 16) as unknown as Mat4);
+      for (let axis = 0; axis < 3; axis += 1) { low[axis] = Math.min(low[axis]!, box.min[axis]!); high[axis] = Math.max(high[axis]!, box.max[axis]!); }
+    }
+    bounds = new Bounds3(low, high);
+  }
+  if (item.geometryMatrix) bounds = bounds.transform(Array.from(item.geometryMatrix) as Mat4);
+  if (item.modelMatrix) bounds = bounds.transform(Array.from(item.modelMatrix) as Mat4);
+  return !bounds.isEmpty() && [...bounds.min, ...bounds.max].every(Number.isFinite) ? bounds : undefined;
 }
 
 /** World box of one instance: model x instance x (geometry-matrix box), the order the mesh query and the GPU apply. */
