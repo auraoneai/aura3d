@@ -35,6 +35,27 @@ export function sampleFrame(index, options = {}) {
   return replay(index, options, gesture(index));
 }
 
+// Only a presentation event from the device can finish a replay input.
+// A draw callback, frame clock or screenshot completion has a different epoch
+// or includes unrelated readback costs.
+export function bindPresentation(frame, event, presentation, origin) {
+  if (presentation?.frame !== frame || presentation.timeOrigin !== origin ||
+      !Number.isFinite(origin) || origin <= 0 ||
+      !Number.isFinite(presentation.presentedMs) || presentation.presentedMs <= 0 ||
+      (frame.input === "pick" && !event.pickId)) throw new Error("B10 missing or stale device presentation");
+  const result = { presentedMs: presentation.presentedMs };
+  if (frame.input && frame.input !== "background") {
+    // The device owns lifecycle and viewport changes outside the JS replay.
+    const inputMs = ["rotate", "resume"].includes(frame.input) ? presentation.inputMs : event.inputMs;
+    if (!Number.isFinite(inputMs) || inputMs < 0 || inputMs > result.presentedMs) {
+      throw new Error("B10 missing or invalid device input timestamp");
+    }
+    result.inputMs = inputMs;
+  }
+  if (frame.input === "pick") result.pickId = event.pickId;
+  return result;
+}
+
 async function mount(options, arm) {
   const { canvas } = options;
   const doc = canvas.ownerDocument;
@@ -71,7 +92,10 @@ async function mount(options, arm) {
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
     canvas.addEventListener(event, e => pointers.delete(e.pointerId), listener);
   }
-  selector.addEventListener("click", () => {
+  let inputMs, pickId;
+  selector.addEventListener("click", event => {
+    inputMs = event.timeStamp;
+    pickId = event.currentTarget.dataset.materialId;
     live.selected = !live.selected;
     selector.setAttribute("aria-pressed", String(live.selected));
     selector.textContent = live.selected ? "Gold trim" : "Graphite trim";
@@ -111,7 +135,21 @@ async function mount(options, arm) {
     pointers.clear();
   };
   try {
-    const handle = await loadCar({ ...options, measureDom }, (index, opts) => {
+    const measured = options.mobilePass === "lit" && options.captureAttachments && options.readMobilePresentation;
+    const handle = await loadCar({ ...options, measureDom, ...(measured && {
+      async captureAttachments(context) {
+        const { frame } = context;
+        const event = { inputMs, pickId };
+        const [capture, presentation] = await Promise.all([
+          options.captureAttachments(context), options.readMobilePresentation(context)
+        ]);
+        return { ...capture, mobilePresentation: bindPresentation(frame, event, presentation, capture.timeOrigin) };
+      }
+    }) }, (index, opts) => {
+      if (measured) {
+        inputMs = doc.defaultView.performance.now();
+        pickId = undefined;
+      }
       if (opts.manual !== true) {
         const { dragX, span, selected } = gesture(index);
         live.dragX = dragX;

@@ -112,7 +112,7 @@ export function measureGates(o) {
   const events=list(o.selections,"selection");
   if(events.length!==fixture.selectionFrames.length)throw new Error("missing selection changes");
   const selectionLagFrames=Math.max(...events.map(({inputFrame,visibleFrame,selectedId},i)=>{
-    if(inputFrame!==fixture.selectionFrames[i] || selectedId!==sampleFrame(inputFrame).selected || !Number.isInteger(visibleFrame))
+    if(inputFrame!==fixture.selectionFrames[i] || selectedId!==sampleFrame(inputFrame,{recipe:o.recipe}).selected || !Number.isInteger(visibleFrame))
       throw new Error("invalid selection event");
     return number(visibleFrame-inputFrame,"selection lag");
   }));

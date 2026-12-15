@@ -97,13 +97,14 @@ export function carMasks(frame, segmented = false, mobilePass) {
 }
 
 export function sampleFrame(index, options = {}) {
-  const { roughness = 0.35 } = options;
+  const { roughness = 0.35, coatPass = "primary" } = options;
+  if (!["primary", "alternate"].includes(coatPass)) throw new Error("invalid coat capture pass");
   if (!fixture.roughness.includes(roughness)) throw new Error("unsupported B01 roughness");
   const base = shot(index, options, { position: [0, 1.4, 6], target: [0, 0.63, 0], fov: 34 });
   return {
     ...base, background: "#777777", ambient: 0, panels: panels(index < 120 ? 0 : Math.PI / 2),
     yaw: radians(120 * index / 239), paint: index < 60 ? "#98183e" : "#195ab4",
-    roughness, coat: base.recipe !== "isolation", trim: index >= 180, mobile: false
+    roughness, coat: (base.recipe !== "isolation") !== (coatPass === "alternate"), trim: index >= 180, mobile: false
   };
 }
 
@@ -171,6 +172,7 @@ export async function loadCar(options, sample, arm) {
   let masks = carMasks(first, segmented, mobilePass);
   const context = ctx => ({ ...ctx, unsupportedMasks: masks.unsupportedMasks,
     ...(mobilePass ? { mobilePass } : {}),
+    ...(options.coatPass ? { coatPass: options.coatPass } : {}),
     ...(first.mobile && options.measureDom ? { dom: options.measureDom() } : {}) });
   let previous = "";
   const changed = frame => {

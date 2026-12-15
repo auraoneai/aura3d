@@ -1,3 +1,4 @@
+import { unpackFoliage } from "./readback.mjs";
 import { measureCascades, submittedCascades } from "./cascades.mjs";
 import { foliageDraws, rootProbes } from "./foliage.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
@@ -110,37 +111,50 @@ export function measureGates(observations) {
 }
 
 const worlds = loaders(buildDrawScene, sampleFrame, controls);
-export const { loadComparator, loadReference } = worlds;
+export const { loadReference } = worlds;
+export const loadComparator = (options = {}) => captureWorld("loadComparator", options);
+export const loadAura = (options = {}) => captureWorld("loadAura", options);
 
 // A normal capture still reports the unresolved mask. Activate the receiver
 // pass only when the device supplies independent filtered shadow planes.
-export function loadAura(options = {}) {
+function captureWorld(loader, options) {
+  const aura = loader === "loadAura";
+  const submitted = aura ? context => submittedCascades(context.app) : options.readSubmittedCascades;
   if (typeof options.readCascadeVisibility !== "function" || !options.captureMasks ||
-      !options.captureAttachments || !options.requestTargets) return worlds.loadAura(options);
+      !options.captureAttachments || (aura && !options.requestTargets) ||
+      typeof submitted !== "function") return worlds[loader](options);
+  let drawScene;
   const build = opts => {
     const scene = buildDrawScene(opts);
     scene.nodes[0].mask = "cascade-boundaries";
     delete scene.maskGaps["cascade-boundaries"];
+    drawScene = scene;
     return scene;
   };
   let previous = 0;
-  return loaders(build, sampleFrame, controls).loadAura({
+  return loaders(build, sampleFrame, controls)[loader]({
     ...options,
     async captureAttachments(context) {
-      const metadata = submittedCascades(context.app);
+      const metadata = submitted(context);
       if (metadata.submissionFrameId <= previous) throw new Error("Stale B04 shadow submission");
       previous = metadata.submissionFrameId;
-      const [capture, visibility] = await Promise.all([
+      const points = options.readFoliage && controls(context.frame, drawScene);
+      const [capture, visibility, raw] = await Promise.all([
         options.captureAttachments(context),
-        options.readCascadeVisibility(context, metadata)
+        options.readCascadeVisibility(context, metadata),
+        points && options.readFoliage(context, metadata, {
+          rootIndices: points.rootProbes.map(p => p.index), depths: [...points.viewDepthM]
+        })
       ]);
-      if (submittedCascades(context.app).submissionFrameId !== previous) {
+      if (submitted(context).submissionFrameId !== previous) {
         throw new Error("B04 frame changed during readback");
       }
       const { ids, cascadeEdges, bands, submissionFrameId } = measureCascades(
         context.frame, metadata, fixture, capture.ids, visibility
       );
-      return { ...capture, ids, cascadeEdges, cascadeBands: bands, shadowSubmission: submissionFrameId };
+      const foliage = points && unpackFoliage(raw, context.frame, submissionFrameId,
+        points.rootProbes, points.viewDepthM, fixture.trees, ids);
+      return { ...capture, ...(foliage && { foliage }), ids, cascadeEdges, cascadeBands: bands, shadowSubmission: submissionFrameId };
     }
   });
 }

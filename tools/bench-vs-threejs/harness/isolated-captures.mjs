@@ -1,10 +1,14 @@
 // These controls run in separate visual sessions. They never enter the timing sample.
 const controls = {
+  B01: ["coatPass", "primary", "alternate"],
+  B02: ["absorptionPass", "primary", "clear"],
   B05: ["waterIsolation", "full", "no-shore", "no-caustics"],
   B06: ["b06ShadowPass", "lit", "no-casters"],
   B08: ["revealEdge", false, true],
   B10: ["mobilePass", "lit", "unshadowed"]
 };
+
+export const controlKey = id => controls[id]?.[0];
 
 export function captureVariants(job) {
   const spec = job.mode === "visual" && controls[job.id];
@@ -45,6 +49,9 @@ export async function composeCapture(job, frames, index, width, height) {
   const options = { ...job, resizeWidth: job.resize?.[0], resizeHeight: job.resize?.[1] };
   const inputs = frames.map(f => ({ ...f, width, height, index, arm: job.arm, backend: job.backend }));
   switch (job.id) {
+    case "B01":
+    case "B02":
+      return { ...first, isolation: { variant: second[controlKey(job.id)] } };
     case "B05": {
       const fixture = await import("../visual/fixtures/B05/fixture.mjs");
       const state = fixture.sampleFrame(index, options);

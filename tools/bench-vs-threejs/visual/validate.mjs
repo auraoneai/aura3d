@@ -7,12 +7,12 @@ import { readFileSync, realpathSync, createReadStream } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { crc32 } from "node:zlib";
 import sharp from "sharp";
 import { captureDigest, decodeRadiance } from "./capture.mjs";
 import { fixtureIdentity } from "./fixture-identity.mjs";
-import { captureVariants, composeCapture } from "../harness/isolated-captures.mjs";
+import { captureVariants, composeCapture, controlKey } from "../harness/isolated-captures.mjs";
 import { tallyMatched } from "../harness/tally.mjs";
 import { measureRegions, scoreFrame, scoreGates, scoreSeeds, scoreTemporal } from "./score.mjs";
 
@@ -80,6 +80,7 @@ export async function decodeFrame(root, record, width, height, guides = false) {
     width, height, rgb: await decodeDisplay(readBound(root, record.display), width, height),
     linear: decodeRadiance(readBound(root, record.radiance), width, height),
     ids: plane(record.ids, Uint32Array, 1),
+    ...(record.normals && { normals: plane(record.normals, Float32Array, 3) }),
     ...(guides && { motionXY: plane(record.motionXY, Float32Array, 2), visibility: plane(record.visibility, Uint8Array, 1) })
   };
 }
@@ -92,6 +93,7 @@ export async function verifyControls(root, record, sample) {
   if (variants.length === 1) return;
   assert(record.controls?.length === variants.length, "missing isolation controls");
   const inputs = [];
+  const controls = {};
   const base = record.display.path.slice(0, -4);
   assert(base.endsWith("/" + record.runId + "/" + record.frame), "unbound control path");
   for (const [i, expected] of variants.entries()) {
@@ -99,11 +101,12 @@ export async function verifyControls(root, record, sample) {
     const path = base + ".pass" + i;
     assert(row.runId === record.runId && row.index === record.frame && row.timeUs === record.timeUs &&
       hash(JSON.stringify(row.camera)) === record.cameraSha256 &&
-      [...fields, "arm", "mode", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
+      [...fields, "arm", "mode", "coatPass", "absorptionPass", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
         .every(k => row.variant[k] === expected[k]) &&
       row.display.path === path + ".png" && row.ids.path === path + ".ids" && row.radiance.path === path + ".exr",
       "substituted isolation input");
     const raw = await decodeFrame(root, row, width, height);
+    controls[expected[controlKey(record.id)]] = raw;
     const input = { ...row.variant, frame: row.index, timeUs: row.timeUs, camera: row.camera,
       ids: raw.ids, radiance: raw.linear, display: readBound(root, row.display), mobileControl: row.mobileControl };
     if (record.id === "B10" && i === 0) {
@@ -123,6 +126,7 @@ export async function verifyControls(root, record, sample) {
   assert(hash(replay.display) === record.display.sha256 && record.controls[0].radiance.sha256 === record.radiance.sha256 &&
     sample.ids.every((value, i) => value === replay.ids[i]) &&
     JSON.stringify(record.isolation) === JSON.stringify(replay.isolation), "isolation replay mismatch");
+  sample.controls = controls;
   if (record.id === "B05") assert(replay.isolation.heightErrorCm <= 1, "waterline exceeds 1 cm");
 }
 
@@ -295,6 +299,29 @@ function checkBuild(record, plan) {
 
 // Iterate JSONL in sequence order, retaining a single previous frame. A comparative
 // control can miss the absolute bar. Its errors are reported alongside Aura's.
+// Keep sequence state local to one arm. A supplied summary can only
+// corroborate the decoded measurements, never stand in for them.
+export async function openSceneMeasurements(seq, arm) {
+  assert(sceneFor(seq.id) && manifest.arms.includes(arm), "unknown fixture or arm");
+  const { createGateReader } = await import(/* @vite-ignore */ `./fixtures/${seq.id}/gates.mjs`);
+  const [width, height] = extent(seq, 0);
+  const reader = createGateReader({ ...seq, arm, width, height });
+  let next = 0;
+  return {
+    async push(input) {
+      assert(input.frame === next && next < manifest.frames, "scene frame out of order");
+      await reader.push(input);
+      next++;
+    },
+    async finish(submitted) {
+      assert(next === manifest.frames, "incomplete scene measurements");
+      const measured = await reader.finish();
+      assert(submitted === undefined || isDeepStrictEqual(submitted, measured), "scene gates differ from replay");
+      return measured;
+    }
+  };
+}
+
 export async function validateRun({ candidate, plan, records, loads, root, partial = false }) {
   const issues = [], results = [], stochastic = [], summaries = new Map();
   let timing = [];
@@ -304,7 +331,7 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
       " --plan visual-plan.json --records frames.jsonl"
   });
   const seen = new Set(), runs = new Set();
-  let active, previous, next, runId;
+  let active, previous, next, runId, gateReader;
   try {
     const sequences = validatePlan(candidate, plan, partial);
     if (!partial) {
@@ -332,6 +359,9 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
           next = 0;
           runId = r.runId;
           previous = undefined;
+          if (!partial) {
+            gateReader = await openSceneMeasurements(seq, r.arm);
+          }
         }
         assert(r.runId === runId, "mixed runs");
         if (!partial) {
@@ -351,6 +381,15 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
             water.push(r.isolation);
             if (next === manifest.frames - 1) (await import("./fixtures/B05/fixture.mjs")).assertWaterSequence(water);
           }
+        }
+        if (!partial) {
+          if (ref.controls) {
+            reference.controls = {};
+            for (const name of ["alternate", "clear", "reflection"]) {
+              if (ref.controls[name]) reference.controls[name] = await decodeFrame(root, ref.controls[name], w, h);
+            }
+          }
+          await gateReader.push({ frame: r.frame, record: r, sample, reference });
         }
         const scene = sceneFor(r.id);
         const temporal = scoreTemporal(sample, reference, scene.masks.length, reset ? undefined : previous);
@@ -390,8 +429,10 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
           }
         }
         if (++next === manifest.frames) {
-          const gates = scoreGates(scene, r.gates);
-          for (const [name, g] of Object.entries(gates)) report(name, "scene/" + name, g.threshold, g.value, g.pass, [r.display]);
+          const measured = partial ? r.gates : await gateReader.finish(r.gates);
+          const gates = scoreGates(scene, measured);
+          for (const [name, g] of Object.entries(gates)) report(name, "scene/" + name, g.threshold, g.value, g.pass,
+            [r.display, r.ids, r.radiance, ref.display, ref.ids, ref.radiance]);
           seen.add(group);
         }
       } catch (error) {

@@ -12,6 +12,8 @@ const centers = [[-0.123,0.047,0.045], [0,0.053,-0.015], [0.124,0.1,-0.05]];
 const attenuation = [0xd9, 0xa3, 0x6e].map(byte => ((byte / 255 + 0.055) / 1.055) ** 2.4);
 const distance = 0.02;
 export function sampleFrame(index, options = {}) {
+  const { absorptionPass = "primary" } = options;
+  if (!["primary", "clear"].includes(absorptionPass)) throw new Error("invalid absorption capture pass");
   const sphere = options.sphere === true;
   const angle = radians(90 * index / 239);
   const camera = sphere ? { position: [0,0,4], target: [0,0,0], fov: 38 }
@@ -21,7 +23,7 @@ export function sampleFrame(index, options = {}) {
     const { kind = "physical", transmission = 1, dispersion = 8 } = options;
     if (!fixture.sphereControls.some(s => s.kind === kind && s.transmission === transmission && s.dispersion === dispersion))
       throw new Error("unknown published sphere control");
-    return { ...base, sphere, kind, ambient: 1, panels: [], background: "#363951", transmission, dispersion, thickness: 1.2, ior: 1.5 };
+    return { ...base, sphere, absorptionPass, kind, ambient: 1, panels: [], background: "#363951", transmission, dispersion, thickness: 1.2, ior: 1.5 };
   }
   const { rays = 3, thicknessMm = 8, ior = 1.5 } = options;
   if (!fixture.variations.some(v => v.rays === rays && v.thicknessMm === thicknessMm && v.ior === ior))
@@ -30,7 +32,7 @@ export function sampleFrame(index, options = {}) {
   const subject = centers[segment].map((x,k) => x + (centers[segment+1][k]-x)*(rack-segment));
   const delta = base.camera.position.map((x,k) => x - subject[k]);
   const focusDistance = Math.hypot(...delta);
-  return { ...base, sphere, kind: "physical", ambient: 0, panels: panels(), background: "#777777",
+  return { ...base, sphere, absorptionPass, kind: "physical", ambient: 0, panels: panels(), background: "#777777",
     ior, thickness: thicknessMm / 1000, transmission: base.recipe === "isolation" ? 0 : 1, dispersion: rays === 3 ? 8 : 0,
     dof: { focusDistance, fStop: 2.2, focalLength: 50, maxBlur: 0.012 } };
 }
@@ -83,7 +85,7 @@ export function objects(frame) {
     geometry: surface([[0.042,-0.009],[0.05,-0.009],[0.053,-0.006],[0.053,0.006],[0.05,0.009],[0.042,0.009],[0.042,-0.009]], 96)
   }, {
     name: "vessel", position: centers[2], kind: "physical",
-    props: { ...glass, attenuationColor: "#d9a36e", attenuationDistance: distance, doubleSided: true },
+    props: { ...glass, attenuationColor: frame.absorptionPass === "clear" ? "#ffffff" : "#d9a36e", attenuationDistance: distance, doubleSided: true },
     geometry: surface([[0,-0.1],[0.053,-0.1],[0.053,0.1],[0.045,0.1],[0.045,-0.09],[0,-0.09]], 96)
   });
   return objects;
@@ -187,7 +189,7 @@ export async function loadComparator(options) {
         bokeh.uniforms.focus.value = frame.dof.focusDistance;
         composer.render(1/60);
       } else ctx.renderer.render(ctx.scene,ctx.camera);
-    }, dispose, () => ({ ...ctx, composer, output, unsupportedMasks }));
+    }, dispose, () => ({ ...ctx, composer, output, unsupportedMasks, absorptionPass: first.absorptionPass }));
   } catch (error) { dispose(); throw error; }
 }
 
@@ -203,13 +205,13 @@ export function slab(frame, incidenceDeg = 35) {
     const refracted = Math.asin(Math.sin(incidence) / ior);
     const path = frame.thickness / Math.cos(refracted);
     return { ior, path, lateral: frame.thickness * (Math.tan(incidence) - Math.tan(refracted)),
-      attenuation: frame.sphere ? 1 : attenuation[i] ** (path / distance) };
+      attenuation: frame.sphere || frame.absorptionPass === "clear" ? 1 : attenuation[i] ** (path / distance) };
   });
 }
 
 export function optics(frame) {
   return {
-    transmittance: frame.sphere ? [1,1,1] : attenuation.map(value => value ** (frame.thickness / distance)),
+    transmittance: frame.sphere || frame.absorptionPass === "clear" ? [1,1,1] : attenuation.map(value => value ** (frame.thickness / distance)),
     obliqueSlab: slab(frame),
     normalReflectance: ((frame.ior-1)/(frame.ior+1))**2,
     stripePeriod: frame.sphere ? 0.7 : 0.024,

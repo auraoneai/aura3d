@@ -1,5 +1,7 @@
 import { projectedIds, batch, box, compare, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
 
+import { measureStops } from "./lifecycle.mjs";
+
 export const fixture = {
   id: "B07", masks: ["spark-count", "smoke-boundary", "flare", "unlit-control"], assets: [],
   variants: [65536, 131072, 262144, 524288, 1000000].map(sparks => ({sparks})),
@@ -49,12 +51,15 @@ export function buildScene(options = {}) {
     const [x,y,z] = state.source;
     const time = Math.min(state.time,3);
     const speed = state.burst ? 1.2 : 0.5;
+    const launches = index === 0 && options.captureMasks ? [] : null;
     for (let i=0;i<n;i++) {
       const off=i*4, t=(initial[off+3]+time)%1;
       const px=x+initial[off]*t*speed;
       planeAt(sparks.matrices,i,px+state.heat*Math.sin(21*t+index/5),y+initial[off+1]*t-4.905*t*t,
         z+initial[off+2]*t*speed,0.008,0.016+0.02*t);
+      launches?.push(i);
     }
+    if (launches) state.spawnIds = launches;
     for (let i=0;i<smoke.count;i++) {
       const off=(i+n)*4, t=(initial[off+3]+time/2)%1;
       const d=0.045+0.25*t;
@@ -117,4 +122,31 @@ export function measureGates(o) {
     unboundedGrowth:Math.max(0,Math.max(...samples.slice(-10))-samples[0]) };
 }
 
-export const {loadAura,loadComparator,loadReference,loadPair}=loaders(buildScene);
+const paired = loaders(buildScene);
+export const { loadReference } = paired;
+function traced(load) {
+  return async (options = {}) => {
+    const scene = await load(options);
+    if (!options.captureMasks) return scene;
+    let state;
+    return {
+      ...scene,
+      frame(index) { return state = scene.frame(index); },
+      async capture() {
+        const result = await scene.capture();
+        if (state.index === 0) return { ...result, telemetry: { spawnIds: state.spawnIds } };
+        if (state.index === 239) return { ...result, telemetry: { retainedBytes: await measureStops(load, options) } };
+        return result;
+      }
+    };
+  };
+}
+export const loadAura = traced(paired.loadAura);
+export const loadComparator = traced(paired.loadComparator);
+export async function loadPair(options = {}) {
+  const aura = await loadAura({ ...options, ...options.auraOptionsForPair });
+  try {
+    const comparator = await loadComparator({ ...options, ...options.comparatorOptionsForPair });
+    return { aura, comparator, dispose() { try { aura.dispose(); } finally { comparator.dispose(); } } };
+  } catch (error) { aura.dispose(); throw error; }
+}

@@ -1,3 +1,4 @@
+import { pairedOrigins } from "./submissions.mjs";
 import { traceScaleFrame } from "./telemetry.mjs";
 import { projectedIds, batch, compare, distance, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
 
@@ -138,8 +139,8 @@ export function measureGates(o) {
 
 const paired = loaders(buildScene);
 export const { loadReference } = paired;
-export const loadAura = async (options = {}) => traceScaleFrame(await paired.loadAura(options), options);
-export const loadComparator = async (options = {}) => traceScaleFrame(await paired.loadComparator(options), options);
+export const loadAura = async (options = {}) => pairedOrigins(paired.loadAura, options, buildScene, traceScaleFrame);
+export const loadComparator = async (options = {}) => pairedOrigins(paired.loadComparator, options, buildScene, traceScaleFrame);
 export async function loadPair(options = {}) {
   const aura = await loadAura({ ...options, ...options.auraOptionsForPair });
   try {

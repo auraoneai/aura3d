@@ -11,7 +11,7 @@ function pair() {
   }));
 }
 test("isolation sessions apply only to visual captures and do not mutate the job", () => {
-  for (const [id, count] of [["B05", 3], ["B06", 2], ["B08", 2], ["B10", 2], ["B01", 1]]) {
+  for (const [id, count] of [["B05", 3], ["B06", 2], ["B08", 2], ["B10", 2], ["B01", 2], ["B02", 2], ["B04", 1]]) {
     const visual = Object.freeze({ ...job, id });
     assert.equal(captureVariants(visual).length, count);
     const timing = { ...visual, mode: "timing" };
