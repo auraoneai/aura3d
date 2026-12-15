@@ -298,14 +298,19 @@ describe("opt-in expected previous depth", () => {
 
   it("does not publish frames after borrowed metadata, device generation or frame identity changes", () => {
     const f = fixture(), options = opts(f), plan = f.owner.planFrame(f.device, 8, 8, identity(), options);
-    f.velocity.colorTexture.colorSpace = "srgb";
+    expect(() => { f.velocity.colorTexture.colorSpace = "srgb"; }).toThrow(/rgba32f textures require linear/);
+    expect(f.velocity.colorTexture.colorSpace).toBe("linear");
+    // Simulate borrowed metadata corruption that bypasses the public setter.
+    Reflect.set(f.velocity.colorTexture, "_colorSpace", "srgb");
     expect(() => f.owner.assertPlanCurrent(plan, f.device, 8, 8, identity(), options)).toThrow(/stale/i);
-    f.velocity.colorTexture.colorSpace = "linear";
+    Reflect.set(f.velocity.colorTexture, "_colorSpace", "linear");
     expect(() => f.owner.assertPlanCurrent(plan, f.device, 8, 8, identity(), options)).not.toThrow();
     const bindings = f.owner.preparePlanned(plan, f.device, 8, 8, [], identity(), options);
-    f.reactive.colorTexture.colorSpace = "srgb";
+    // Restore metadata without advancing the texture revision, isolating the generation check below.
+    Reflect.set(f.reactive.colorTexture, "_colorSpace", "srgb");
     expect(() => assertExpectedPreviousDepthBindingsCurrent(bindings, f.device, 8, 8)).toThrow(/stale/i);
-    f.reactive.colorTexture.colorSpace = "linear";
+    Reflect.set(f.reactive.colorTexture, "_colorSpace", "linear");
+    expect(() => assertExpectedPreviousDepthBindingsCurrent(bindings, f.device, 8, 8)).not.toThrow();
     (f.device as unknown as { generation: number }).generation++;
     expect(() => f.owner.commit("view", 1)).toThrow(/stale/i);
     (f.device as unknown as { generation: number }).generation--;
@@ -340,11 +345,11 @@ describe("opt-in expected previous depth", () => {
 
   it("detects mutation during item inspection without consuming the pending plan", () => {
     const f = fixture(), options = opts(f), plan = f.owner.planFrame(f.device, 8, 8, identity(), options);
-    const item = { get geometry() { f.velocity.colorTexture.colorSpace = "srgb"; return undefined; } };
+    const item = { get geometry() { Reflect.set(f.velocity.colorTexture, "_colorSpace", "srgb"); return undefined; } };
     const allocations = f.targets.length;
     expect(() => f.owner.prepare(f.device, 8, 8, [item] as never, identity(), options)).toThrow(/changed/i);
     expect(f.targets).toHaveLength(allocations);
-    f.velocity.colorTexture.colorSpace = "linear";
+    Reflect.set(f.velocity.colorTexture, "_colorSpace", "linear");
     expect(() => f.owner.assertPlanCurrent(plan, f.device, 8, 8, identity(), options)).not.toThrow();
     expect(f.owner.preparePlanned(plan, f.device, 8, 8, [], identity(), options).historyValid).toBe(false);
   });

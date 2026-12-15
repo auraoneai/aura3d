@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { WebGL2StateCache } from "../../../packages/rendering/src/WebGL2StateCache";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import type { QrFlags } from "../../../packages/rendering/src/contracts/core";
 import { frameContributors, type FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
@@ -14,9 +15,11 @@ const targetDesc = { width: 8, height: 8, format: "rgba8", samples: 1, depth: fa
 
 function makeHostedDevice() {
   const device = new MockRenderDevice();
-  // Deliberate double: a MockRenderDevice stands in for the host's WebGL2Device; the lifecycle only
-  // reads contextLost and forwards loss/restore to the device hooks installed below.
-  const host = { device, contextLost: false } as unknown as WebGL2DeviceHost;
+  // Each host must invalidate only its own cache across loss and restoration.
+  const stateCache = new WebGL2StateCache({ label: "restore-isolation" });
+  const invalidate = vi.fn();
+  stateCache.onInvalidate(invalidate);
+  const host = { device, contextLost: false, stateCache } as unknown as WebGL2DeviceHost;
   const canvas = new EventTarget();
   const lifecycle = new WebGL2ContextLifecycle(host, canvas as unknown as HTMLCanvasElement);
   Object.assign(host, { lifecycle });
@@ -25,7 +28,7 @@ function makeHostedDevice() {
     isDeviceLost: lifecycle.isDeviceLost.bind(lifecycle)
   });
   registerWebGL2DeviceHost(host);
-  return { device, lifecycle };
+  return { device, lifecycle, invalidate };
 }
 
 function installRestore(device: MockRenderDevice): void {
@@ -72,7 +75,10 @@ describe("WP-21 device restore isolation", () => {
       expect(oldA.target.disposed).toBe(true);
       expect(activeB.target.disposed).toBe(false);
       expect(idleB.target.disposed).toBe(false);
+      expect(a.invalidate).toHaveBeenCalledTimes(1);
       await restore(a.lifecycle);
+      expect(a.invalidate).toHaveBeenCalledTimes(2);
+      expect(b.invalidate).not.toHaveBeenCalled();
 
       expect(poolA.poolStats()).toEqual({ idle: 0, inUse: 0, created: 1 });
       expect(activeB.target.disposed).toBe(false);
@@ -91,6 +97,8 @@ describe("WP-21 device restore isolation", () => {
       expect(activeB.target.disposed).toBe(true);
       expect(reusedB.target.disposed).toBe(true);
       await restore(b.lifecycle);
+      expect(b.invalidate).toHaveBeenCalledTimes(2);
+      expect(a.invalidate).toHaveBeenCalledTimes(2);
       expect(freshA.target.disposed).toBe(false);
       expect(poolA.poolStats()).toEqual({ idle: 0, inUse: 1, created: 2 });
       const freshB = poolB.acquireLease(targetDesc);

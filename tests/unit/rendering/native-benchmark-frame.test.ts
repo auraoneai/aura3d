@@ -146,7 +146,10 @@ describe("armed benchmark frame snapshots", () => {
 
   it("exposes only an armed, successful, idle public-root frame and revokes it on dispose", async () => {
     vi.stubGlobal("HTMLCanvasElement", FakeCanvas);
-    vi.stubGlobal("window", { innerWidth: 64, innerHeight: 64, location: { href: "http://localhost/", search: "" }, addEventListener() {}, removeEventListener() {} });
+    // Limit the mock to direct scene submission. The native post graph needs a real GL host.
+    const location = new URL("http://localhost/?aura3d-defaults=off&a3d-plain-look=0");
+    vi.stubGlobal("location", location);
+    vi.stubGlobal("window", { innerWidth: 64, innerHeight: 64, location, addEventListener() {}, removeEventListener() {} });
     const create = Renderer.create.bind(Renderer);
     vi.spyOn(Renderer, "create").mockImplementation(async options => {
       const renderer = await create({ ...options, backend: "mock", requiredFeatures: [] });

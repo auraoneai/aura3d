@@ -49,7 +49,13 @@ class CapturingDevice extends MockRenderDevice {
     for (const complete of this.completions.splice(0)) complete();
   }
 
+  rejectPhotometric = false;
+  rejectedProfiles = 0;
   override createShaderProgram(source: ShaderSources): RenderShaderProgram {
+    if (this.rejectPhotometric && source.fragment.includes("u_a3dPhotometricAtlas")) {
+      this.rejectedProfiles++;
+      throw new Error("Profile program unavailable on this device");
+    }
     const program = super.createShaderProgram(source);
     this.sources.set(program.id, source);
     return program;
@@ -85,12 +91,13 @@ class FakeCanvas {
 }
 
 /** Replace device acquisition only; the app, compiler and Renderer remain real. */
-function useCaptureDevice(): CapturingDevice[] {
+function useCaptureDevice(rejectPhotometric = false): CapturingDevice[] {
   vi.stubGlobal("HTMLCanvasElement", FakeCanvas);
   vi.stubGlobal("window", { innerWidth: 64, innerHeight: 64, location: { href: "http://localhost/", search: "" }, addEventListener() {}, removeEventListener() {} });
   const devices: CapturingDevice[] = [];
   vi.spyOn(Renderer, "create").mockImplementation(async (options = {}) => {
     const device = new CapturingDevice();
+    device.rejectPhotometric = rejectPhotometric;
     const renderer = new Renderer(device, { ...options, shaderLibrary: createDefaultShaderLibrary() }, new TemporalHistory());
     // The public root selects WebGL2; command execution remains the mock device.
     Object.defineProperty(device, "kind", { value: "webgl2" });
@@ -195,8 +202,29 @@ describe("public photometric profile source path", () => {
     } finally { app.dispose(); }
   });
 
-  it("reports an unsupported public draw before non-strict scalar fallback", async () => {
+  it("binds measured intensities on stock WebGL2 even without the generator", async () => {
     const devices = useCaptureDevice();
+    const app = createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
+      scene: publicScene(), autoStart: false, resize: false, strict: true,
+      renderer: { photometricProfiles: true },
+      qualityRebuild: { flags: flags(false), allowUrlFlags: false }
+    });
+    try {
+      await app.readyStrict({ stage: "first-frame" });
+      const draw = sceneDraw(devices[0]!);
+      expect(draw.source?.generatedProgram).toBeUndefined();
+      expect(draw.source?.fragment).toContain("u_a3dPhotometricAtlas");
+      expect(draw.atlasLive).toBe(true);
+      expect(draw.atlasData && Array.from(draw.atlasData.slice(0, 7))).toEqual([0, 90, 180, 0, 100, 40, 0]);
+      expect((draw.uniforms.get("u_a3dPhotometricMeta") as Float32Array)[6]).toBe(2);
+      devices[0]!.completeSubmittedWork();
+      await Promise.resolve();
+      expect(draw.atlas?.disposed).toBe(true);
+    } finally { app.dispose(); }
+  });
+
+  it("reports an unsupported public draw before non-strict scalar fallback", async () => {
+    const devices = useCaptureDevice(true);
     const onDegradation = vi.fn();
     const app = createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
       scene: publicScene(), autoStart: false, resize: false, strict: false, onDegradation,
@@ -219,6 +247,7 @@ describe("public photometric profile source path", () => {
       app.step(0);
       const nextWarning = app.diagnostics().warnings.find((warning) => warning.includes("PHOTOMETRIC_PROFILE_UNSUPPORTED"));
       expect(Number(nextWarning?.match(/frame (\d+)/)?.[1])).toBeGreaterThan(firstFrame);
+      expect(devices[0]!.rejectedProfiles).toBeGreaterThan(0);
     } finally { app.dispose(); }
   });
 
@@ -259,7 +288,7 @@ describe("public photometric profile source path", () => {
   });
 
   it("rejects an unsupported public draw in strict mode before submitting the receiver", async () => {
-    const devices = useCaptureDevice();
+    const devices = useCaptureDevice(true);
     const app = createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
       scene: publicScene(), autoStart: false, resize: false, strict: true,
       renderer: { photometricProfiles: true },
@@ -268,6 +297,7 @@ describe("public photometric profile source path", () => {
     try {
       await expect(app.readyStrict({ stage: "first-frame" })).rejects.toThrow(/PHOTOMETRIC_PROFILE_UNSUPPORTED/);
       expect(devices[0]!.submitted.some((entry) => entry.label?.includes(":receiver"))).toBe(false);
+      expect(devices[0]!.rejectedProfiles).toBeGreaterThan(0);
     } finally { app.dispose(); }
   });
 });
