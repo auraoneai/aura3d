@@ -41,7 +41,7 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
   const direct = new Map<string, string>();
   const namespaces = new Set<string>();
   const excludedImports = new Map<string, ts.ImportSpecifier>();
-  const excludedLoaders = new Map<string, string>();
+  const instanceNames = new Map<string, string>();
   const imports: ts.ImportDeclaration[] = [];
   const rows: MigrateRow[] = [];
   const lineOf = (n: ts.Node) => file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1;
@@ -106,12 +106,21 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
         reject(callee, "ComputeNode", "Migrate the compute kernel separately.");
         return;
       }
-      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "load") {
-        const receiver = callee.expression;
-        const name = ts.isNewExpression(receiver) ? identify(receiver.expression)
-          : ts.isIdentifier(receiver) ? excludedLoaders.get(receiver.text) : undefined;
-        if (name && threeMappingFor(name + ".load")?.mapping === "none") {
-          reject(callee.name, name + ".load", "Preserve callback behavior when migrating this loader.");
+    }
+    if (ts.isPropertyAccessExpression(node)) {
+      // Give member-specific advice even when the receiver itself has no
+      // automatic port. Never replace an assignment or discard callbacks.
+      const member = node.name.text;
+      const shadow = ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "shadow";
+      const receiver = shadow ? node.expression.expression : node.expression;
+      const name = ts.isNewExpression(receiver) ? identify(receiver.expression)
+        : (ts.isIdentifier(receiver) ? instanceNames.get(receiver.text) : undefined) ?? identify(receiver);
+      if (name) {
+        const key = shadow && member === "radius" && ["DirectionalLight", "PointLight", "SpotLight"].includes(name)
+          ? "LightShadow.radius" : name + (shadow ? ".shadow." : ".") + member;
+        const mapping = threeMappingFor(key)?.mapping;
+        if (mapping === "none" || mapping === "approximate") {
+          reject(node.name, key, member === "load" ? "Preserve callback behavior when migrating this loader." : "Port this member explicitly.");
         }
       }
     }
@@ -127,10 +136,10 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
       if (name) {
         const adapter = constructorPort(name);
         const row = threeMappingFor(name);
+        if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
+          instanceNames.set(node.parent.name.text, name);
+        }
         if (row?.mapping === "none") {
-          if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
-            excludedLoaders.set(node.parent.name.text, name);
-          }
           reject(node, name, "This construct requires a manual port.");
           return;
         }
@@ -225,7 +234,9 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
           continue;
         }
         if (entry?.mapping === "exact") rows.push({ construct: method, line: lineOf(ref), mapping: "exact", note: entry.note });
-        else reject(ref, method, "Convert callbacks explicitly.");
+        else if (!rows.some(row => row.construct === method && row.line === lineOf(parent.name))) {
+          reject(ref, method, "Convert callbacks explicitly.");
+        }
       }
       continue;
     }
