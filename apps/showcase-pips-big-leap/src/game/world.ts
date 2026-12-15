@@ -27,6 +27,7 @@ import {
   GATE_RING_MATERIAL,
   SLAB_RADIUS,
   CONTACT_SHADOWS,
+  DIORAMA_AO,
   SURFACES,
   ambientEmitterNode,
   auroraNode,
@@ -594,12 +595,10 @@ function addDioramaAtmosphere(builder: SceneBuilder, spec: WorldSpec, look: Worl
     depth: 65
   };
   const preset = looks.preset(look.baseLook, lookOverridesFor(look, base.top, shadowFit));
-  if (options.ambientOcclusion === false) {
-    const group = preset.toJSON();
-    builder.add({ ...group, children: group.children.filter((child) => (child as { readonly name?: string }).name !== "look ambient occlusion") });
-  } else {
-    builder.add(preset);
-  }
+  // 6.0 uplift: the look's AO node is replaced by the diorama's own production-strength GTAO (DIORAMA_AO).
+  const group = preset.toJSON();
+  builder.add({ ...group, children: group.children.filter((child) => (child as { readonly name?: string }).name !== "look ambient occlusion") });
+  if (options.ambientOcclusion !== false) builder.add(effects.ambientOcclusion(DIORAMA_AO));
   builder.add(hemisphereNode(look));
   for (const node of practicalNodes(look)) builder.add(node);
   const flare = lensFlareNode(look);

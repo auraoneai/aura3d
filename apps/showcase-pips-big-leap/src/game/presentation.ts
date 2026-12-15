@@ -409,9 +409,9 @@ export function createDioramaPresentation(app: AppSlice, options: PresentationOp
         dither: true
       } as Parameters<NonNullable<AuraApp["setOutput"]>>[0]);
       try {
-        app.post?.setEffect?.("bloom", { threshold: 1.02, intensity: 0.24 });
+        app.post?.setEffect?.("bloom", { threshold: 0.92, intensity: 0.62, knee: 0.4 });
         app.post?.setEffect?.("colorGrade", {
-          vibrance: 0.08,
+          vibrance: 0.18,
           shadows: [1.0, 0.99, 1.02],
           midtones: [1.02, 1.01, 0.99],
           highlights: [1.03, 1.01, 0.98]
