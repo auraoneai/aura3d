@@ -1,0 +1,132 @@
+{
+  "capability": "effects-contact-shadows",
+  "version": "5.9.1",
+  "gitSha": "3da381e88c989eb1e804b80b27b70287e3d110ef",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "tests/browser/receipts-harness.ts contactMaskScene(): grey PBR floor, 0.9 m box subject on it, a small far-away shadow-anchor box; nocast/shadowed = one shadow-casting directional key light (2.6, 4.2, 2.4), nocast = subject outside the shadow map, shadowed = subject casts; spot = one shadow-casting spot light and no sun; the contactShadows node is present in every frame (intensity 0 vs 1)",
+  "frames": [
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-nocast-off.png",
+      "sha256": "68a1942630bed16341ae13d60bdb71ff1f8151248bd4ddffb493fbc9d7136a9d",
+      "meanLuma": 76.5597,
+      "nonBlackRatio": 0.999,
+      "label": "effect at intensity 0, subject outside the shadow map"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-nocast-on.png",
+      "sha256": "5eb1ad7899883654c0ee0bc23e2c021e048318e2df5156366a778f8df560d88c",
+      "meanLuma": 76.3249,
+      "nonBlackRatio": 0.999,
+      "label": "effect on, subject outside the shadow map (mask only)"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-shadowed-off.png",
+      "sha256": "25a8a37686729d84c0080cac4fee68cbf390817cc36c2a458b0112007bfee0e2",
+      "meanLuma": 75.2071,
+      "nonBlackRatio": 0.9884,
+      "label": "effect at intensity 0, subject casts a shadow-map shadow"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-shadowed-on.png",
+      "sha256": "a7afd3fe96fb337ceb7f5d5097c6bc9d8e6adff7e1749608b120025899369cf8",
+      "meanLuma": 75.1744,
+      "nonBlackRatio": 0.9884,
+      "label": "effect on, subject casts a shadow-map shadow"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-spot-off.png",
+      "sha256": "4e46c6c3d19ebcfacfe34e3f8727cb90e279775ff7eefe68dfc17df6ec4cb4ec",
+      "meanLuma": 43.0601,
+      "nonBlackRatio": 0.9797,
+      "label": "effect at intensity 0, shadow-casting spot light and no sun"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-spot-on.png",
+      "sha256": "4e46c6c3d19ebcfacfe34e3f8727cb90e279775ff7eefe68dfc17df6ec4cb4ec",
+      "meanLuma": 43.0601,
+      "nonBlackRatio": 0.9797,
+      "label": "effect on, shadow-casting spot light and no sun (must equal the off frame)"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-ortho-off.png",
+      "sha256": "0bae0d64045077cadd5007c9a4604db51960fb0a16325fe9f4d56d42868f5dbc",
+      "meanLuma": 87.4725,
+      "nonBlackRatio": 0.9999,
+      "label": "orthographic camera, effect at intensity 0, subject outside the shadow map"
+    },
+    {
+      "file": "evidence/receipts/effects-contact-shadows/5.9.1/cm-ortho-on.png",
+      "sha256": "4f3534a7ba647f599936f30ae4fb8cd249be0ffe4df7ca5c0724382c8eaf31b2",
+      "meanLuma": 87.352,
+      "nonBlackRatio": 0.9999,
+      "label": "orthographic camera, effect on, subject outside the shadow map"
+    }
+  ],
+  "tests": [
+    "tests/browser/contact-shadow-mask.spec.ts",
+    "tests/browser/contact-shadow-absent.spec.ts",
+    "tests/unit/rendering/contact-shadow-mask.test.ts"
+  ],
+  "date": "2026-12-15T05:11:14.407Z",
+  "checks": {
+    "passed": true,
+    "nocastNearDarkens": true,
+    "nocastFarUntouched": true,
+    "nocastNoBrightening": true,
+    "shadowedReachesShading": true,
+    "shadowedFarUntouched": true,
+    "shadowedNoBrightening": true,
+    "orthoDarkensABand": true,
+    "spotUnchanged": true,
+    "spotReportsNoSun": true,
+    "maskPassRan": true,
+    "noSsaoStandIn": true,
+    "maskDepthSource": "self",
+    "ssaoLoweringUsed": false,
+    "nocastNearFloorLumaDelta": -24.1766,
+    "nocastNearFloorChangedFraction": 0.48,
+    "nocastFarFloorLumaDelta": 0,
+    "nocastFarFloorChangedFraction": 0,
+    "nocastBrightenedFraction": 0,
+    "nocastWholeFrameLumaDelta": -0.2348,
+    "nocastChangedPixelFraction": 0.0051,
+    "shadowedNearFloorLumaDelta": -0.4633,
+    "shadowedNearFloorChangedFraction": 0.032,
+    "shadowedFarFloorLumaDelta": 0,
+    "shadowedBrightenedFraction": 0,
+    "shadowedChangedPixelFraction": 0.0008,
+    "shadowedWholeFrameLumaDelta": -0.0327,
+    "spotChangedPixelFraction": 0,
+    "orthoChangedPixelFraction": 0.0028,
+    "orthoWholeFrameLumaDelta": -0.1204,
+    "spotUnavailableReason": "no-shadow-casting-directional-light",
+    "nocastOnForwardDraws": 3,
+    "nocastOnDrawsWithMaskSampler": 3,
+    "nocastOnDrawsThatBoundMask": 3,
+    "nocastOnMaskMin": 0.0392156862745098,
+    "nocastOnMaskMean": 0.9971049019607844,
+    "nocastOnMaskFractionBelow098": 0.0055,
+    "nocastOnDepthCoveredFraction": 1,
+    "shadowedOnForwardDraws": 3,
+    "shadowedOnDrawsWithMaskSampler": 3,
+    "shadowedOnDrawsThatBoundMask": 3,
+    "shadowedOnMaskMin": 0.0392156862745098,
+    "shadowedOnMaskMean": 0.9971049019607844,
+    "shadowedOnMaskFractionBelow098": 0.0055,
+    "shadowedOnDepthCoveredFraction": 1,
+    "orthoOnForwardDraws": 2,
+    "orthoOnDrawsWithMaskSampler": 2,
+    "orthoOnDrawsThatBoundMask": 2,
+    "orthoOnMaskMin": 0.050980392156862744,
+    "orthoOnMaskMean": 0.9987172549019607,
+    "orthoOnMaskFractionBelow098": 0.0027166666666666667,
+    "orthoOnDepthCoveredFraction": 1,
+    "thresholdNocastNearDarkenAtLeast": 1,
+    "thresholdShadowedNearDarkenAtLeast": 0.1,
+    "thresholdShadowedWholeChangedFractionAtLeast": 0.0003,
+    "thresholdFarDeltaAtMost": 0.25,
+    "directLightOnlyBasis": "spot pair measured above: with a shadow-casting spot and no sun the on and off frames are pixel-identical; the shader applies the factor only when the light kind is directional (kind 0), asserted in tests/unit/rendering/contact-shadow-mask.test.ts",
+    "realisticEffectSize": "In the shadowed scene the shadow map already removes the sun's light where the mask looks, so the mask's own contribution there is small (see shadowedNearFloorLumaDelta and shadowedChangedPixelFraction); the large near-base delta exists only in the nocast isolating scene.",
+    "knownLimits": "needs a shadow-casting directional light; without one the effect reports unavailable and renders nothing; the 9 textured-PBR glTF extension variants (clearcoat, transmission and similar) do not sample the mask; a blocker deeper than twice the march length (default 0.25 m, 0.5 m in these scenes) is ignored by design, so thick casters shade only the band within that distance of the receiver; measured on software WebGL2 (SwiftShader) only"
+  }
+}
