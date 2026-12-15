@@ -525,6 +525,8 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   fog("effects.fog", "heightReference", 0, 5, "fog.live.heightReference"),
   // `effects.fog` types `mode` as the C-21 fog mode (`AuraHeightFogSpec.mode`).
   fog("effects.fog", "mode", "exp2", "height", "fog.live.mode"),
+  fog("effects.fog", "depth", "view", "radial", "fog.live.depth"),
+  fog("effects.fog", "interpolation", "smooth", "linear", "fog.live.interpolation"),
   fog("effects.fog", "intensity", 0.2, 0.8, "fog.live.maxOpacity"),
   primitive("primitives.box", "lod", { levels: [{ name: "near", primitive: "box" }] }, { levels: [{ name: "near", primitive: "sphere" }] }, "renderItem.geometry.vertexCount"),
   primitive("primitives.capsule", "lod", { levels: [{ name: "near", primitive: "box" }] }, { levels: [{ name: "near", primitive: "sphere" }] }, "renderItem.geometry.vertexCount"),
