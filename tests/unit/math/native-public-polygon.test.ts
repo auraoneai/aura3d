@@ -79,7 +79,11 @@ describe("public math polygon utilities", () => {
     }));
     // Declaration order in the implementation module is not part of the contract.
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-    expect(actual.sort(byName)).toEqual([...expected].sort(byName));
+    // Check the frozen CPU surface and both additive worker entry points exactly.
+    expect(actual.sort(byName)).toEqual([...expected,
+      { name: "earcutAsync", signature: "(data: ArrayLike<number>, holeIndices: readonly number[] | null, dispatch: (batch: PolygonBatch) => Promise<readonly (readonly number[])[]>, dim?: number): Promise<number[]>" },
+      { name: "triangulatePolygonBatch", signature: "(batch: PolygonBatch): number[][]" },
+    ].sort(byName));
     expect(publicContract.ShapeUtils.area).toBe(publicContract.shapeArea);
     expect(publicContract.ShapeUtils.isClockWise).toBe(publicContract.isClockWise);
     expect(publicContract.ShapeUtils.triangulateShape).toBe(publicContract.triangulateShape);

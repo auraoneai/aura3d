@@ -6,6 +6,7 @@ import type { PhysicsWorld as PhysicsWorldType } from "../../../packages/physics
 // These were missing from the isolated entry. Identity against the legacy
 // facade protects existing class checks and function behavior on each leaf.
 const restoredLegacyValues = [
+  "clips", "materials", "probes", "lighting", "shadowViewer",
   "A3DAppLifecycle", "A3DRenderer", "AnimationClip", "AnimationLayer", "AnimationMixer", "AnimationTrack",
   "GLTFLoader", "Renderer", "SPATIAL_DOM_LABEL_CAPABILITY", "captureAuraAppScreenshot", "captureScreenshot",
   "compositeMetallicRoughnessPixels", "createA3DApp", "createAssetCompatibilityReport", "createAssetDiagnostics",
