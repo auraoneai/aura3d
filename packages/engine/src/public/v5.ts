@@ -7,10 +7,26 @@
  * `@aura3d/engine/v5/game` for the full game runtime.
  */
 import "../lanes/index.js";
+import { createAuraApp } from "./v5-context.js";
+import { defineStageWithApp } from "./defineStageCore.js";
+import { defineModelViewerWithApp } from "./defineModelViewerCore.js";
+import type { StageOptions } from "./defineStage.js";
+import type { ModelViewerOptions } from "./defineModelViewer.js";
 
 export * from "../agent-api/isolated-index.js";
 export { createAuraApp, createGameApp, game, games, physics, preloadPhysics, sceneKits } from "./v5-context.js";
 export { createGame } from "./v5-internal.js";
+export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
+
+// Bind both mounts to this entry's app factory. Importing the legacy mounts at
+// runtime would eagerly initialize the physics backend before preloadPhysics().
+export function defineStage(options: StageOptions) {
+  return defineStageWithApp(createAuraApp, options);
+}
+
+export function defineModelViewer(options: ModelViewerOptions) {
+  return defineModelViewerWithApp(createAuraApp, options);
+}
 
 /** Explicit scope of this staged entry relative to the current 4.x root. */
 export const V5_ISOLATED_ENTRY_SCOPE = Object.freeze({
