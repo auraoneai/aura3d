@@ -88,7 +88,13 @@ export function snapshotAppScene(snapshot: AuraSceneSnapshot, resources: Resourc
     const pose = live ? { position: live.position, rotation: live.rotation, scale: live.scale, pivot: live.pivot } : {};
     const name = source.name ?? id ?? source.kind;
     const parent = nodes.length;
-    const metadata = source.userData ? structuredClone(source.userData) : undefined;
+    let metadata: Record<string, unknown> | undefined;
+    if (source.userData) {
+      try { metadata = structuredClone(source.userData); }
+      catch { warn(name, "Non-cloneable app metadata omitted."); }
+    }
+    if (live?.visible === false || (source.kind === "model" && !source.visible))
+      warn(name, "Hidden geometry was included because interchange does not preserve app visibility.");
     nodes.push({ name, metadata });
     if (source.kind === "group") {
       nodes[parent] = { name, metadata, matrix: [...localMatrixOf({ ...source, ...pose }, new Float32Array(16))], children: source.children.flatMap(visit) };
@@ -112,17 +118,29 @@ export function snapshotAppScene(snapshot: AuraSceneSnapshot, resources: Resourc
       const bounds = productionActorModelBounds(source.asset, entry.actor);
       const model = { ...source, ...pose };
       const instances = live?.instances ?? source.instances;
-      const attach = (index: number) => attachments.push({ parent: index, scene: sceneFromGLTFAsset(pipeline.asset, pipeline.resources.scene) });
+      const attach = (index: number, instance?: number) => {
+        const scene = sceneFromGLTFAsset(pipeline.asset, pipeline.resources.scene);
+        const color = instance === undefined ? undefined : source.instanceColors?.[instance];
+        if (color !== undefined) {
+          const tint = colorToLinearRgba(color);
+          // Keep the identity of the detached material for pointer tracks.
+          for (const material of scene.materials ?? []) {
+            const base = material.baseColor ?? [1, 1, 1, 1];
+            Object.assign(material, { baseColor: tint.map((v, i) => v * base[i]!) });
+          }
+        }
+        attachments.push({ parent: index, scene });
+      };
       if (instances) {
         const transforms = createProductionModelInstanceTransforms(instances, model, bounds, time);
         const children = instances.map((_, i) => {
           throwIfExportAborted(signal);
           const child = nodes.push({ name: `${name}_${i}`, matrix: [...transforms.subarray(i * 16, i * 16 + 16)] }) - 1;
-          attach(child);
+          attach(child, i);
           return child;
         });
         nodes[parent] = { name, metadata, children };
-        if (source.instanceColors) warn(name, "Model instance tints are unavailable on the imported asset.");
+        if (source.instanceColors && source.instanceColorTarget && source.instanceColorTarget !== "base") warn(name, "Model instance tints use the base colour target.");
       } else {
         nodes[parent] = { name, metadata, matrix: [...createModelMatrixV2(model, bounds, shouldNormalizeModelNode(model), time)] };
         attach(parent);

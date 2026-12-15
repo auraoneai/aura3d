@@ -40,7 +40,11 @@ export async function decodeMesh({ request, deployment }: MeshDecodeMessage, sig
     throw new AssetDecoderUnavailable(request.kind, root);
   }
   if (request.kind === "meshopt") {
-    const module = await loadMeshoptModule(root, assets);
+    // The registry can retry a missing deployment via its bundled module on
+    // the page. Keep this optional chunk out of a classic worker build.
+    const module = await loadMeshoptModule(root, assets).catch(() => {
+      throw new AssetDecoderUnavailable("meshopt", assets?.meshoptModule ?? root);
+    });
     const decoder = createMeshoptDecoder(module.MeshoptDecoder as GLTFMeshoptDecoderModule);
     const result = await decoder(request.bytes, request.descriptor);
     return result instanceof Uint8Array ? result : new Uint8Array(result);
@@ -95,6 +99,9 @@ export async function handleMeshDecodeMessage(message: MeshDecodeMessage, post: 
     const value = message.request.kind === "draco" ? packDraco(result as GLTFDracoDecodedPrimitive) : result;
     post({ id: message.id, ok: true, value }, [...buffers(value)]);
   } catch (error) {
-    post({ id: message.id, ok: false, error: error instanceof Error ? error.message : "Mesh decode failed" }, []);
+    post({
+      id: message.id, ok: false, missingCodec: error instanceof AssetDecoderUnavailable,
+      error: error instanceof Error ? error.message : "Mesh decode failed"
+    }, []);
   }
 }

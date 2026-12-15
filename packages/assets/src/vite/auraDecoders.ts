@@ -44,8 +44,8 @@ export interface AuraDecodersPluginOptions {
   readonly codecs?: readonly AuraDecoderCodec[];
   /**
    * Directory inside Vite's output directory that receives the decoder files. Used only with a relative Vite `base`
-   * (`"./"` or `""`): the public URL of the output directory is then not known at build time, so `basePath` must be
-   * the absolute URL this directory is served from.
+   * (`"./"` or `""`). By default decoders move with the page at `./aura-decoders/`.
+   * To serve them at a fixed URL, supply both `outputPath` and the absolute `basePath`.
    *
    * @example
    * import { defineConfig } from "vite";
@@ -236,6 +236,7 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
   let isBuild = false;
   let configIsResolved = false;
   let injectedBase: string | undefined;
+  let injectedManifest: string | undefined;
   let rawBaseRelative = false;
 
   function middleware(root: () => string, workspaceWorker = false): Middleware {
@@ -310,6 +311,13 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
         }
         injectedBase = resolved.basePath;
         const manifest = JSON.stringify(JSON.stringify(deploymentManifest(resolved.basePath, selected)));
+        const configuredManifest = config.define?.[MANIFEST_DEFINE];
+        const optimizedManifest = config.optimizeDeps?.esbuildOptions?.define?.[MANIFEST_DEFINE];
+        if ((configuredManifest !== undefined && configuredManifest !== manifest)
+          || (optimizedManifest !== undefined && optimizedManifest !== manifest)) {
+          throw new Error("Conflicting Aura3D decoder manifest define");
+        }
+        injectedManifest = manifest;
         const define = { [DEPLOYMENT_DEFINE]: literal, [MANIFEST_DEFINE]: manifest };
         return { define, optimizeDeps: { esbuildOptions: { define: { ...define } } } };
       }
@@ -318,6 +326,8 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
       configIsResolved = false;
       deployment = resolvePluginDeployment(config.base, options, config.command, rawBaseRelative);
       if (injectedBase !== undefined && (injectedBase !== deployment.basePath
+        || config.define?.[MANIFEST_DEFINE] !== injectedManifest
+        || config.optimizeDeps?.esbuildOptions?.define?.[MANIFEST_DEFINE] !== injectedManifest
         || config.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase)
         || config.optimizeDeps?.esbuildOptions?.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase))) {
         throw new Error("Aura3D decoder deployment changed after configuration; align Vite base and decoder defines");

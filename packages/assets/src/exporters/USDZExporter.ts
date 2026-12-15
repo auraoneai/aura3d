@@ -28,7 +28,7 @@ export interface USDZExportOptions {
 /** Source-level capability boundary; warnings identify individual losses. */
 export const USDZ_EXPORT_CAPABILITIES = Object.freeze({
   stage: "USDA in uncompressed ZIP32 with 64-byte-aligned entries",
-  geometry: ["triangles", "lines", "points", "normals", "UV0", "vertex colors"] as const,
+  geometry: ["triangles", "lines", "points", "normals", "UV0", "per-slot UV sets and transforms", "expanded instances", "vertex colors"] as const,
   materials: "UsdPreviewSurface with embedded PNG/JPEG base color, metallic-roughness, normal, occlusion and emissive textures; nonstandard normal scale/bias carries a compatibility warning",
   transforms: "hierarchical matrix or translation/rotation/scale",
   animation: "selectable clip variants; optional exact scalar translation/scale splines, with explicitly warned quaternion and compatibility approximations",
@@ -344,7 +344,13 @@ export function exportUSDZ(scene: AuraExportScene, options: USDZExportOptions = 
   if (expanded !== scene) validateScene(expanded, options.signal);
   scene = expanded;
   if (scene.uvOrigin !== undefined && scene.uvOrigin !== "top-left" && scene.uvOrigin !== "bottom-left") fail("uvOrigin must be top-left or bottom-left");
-  const warnings: Warning[] = [...(scene.sourceWarnings ?? []), ...findUnsupportedExportProperties(scene)];
+  const warnings: Warning[] = [...(scene.sourceWarnings ?? []), ...findUnsupportedExportProperties({
+    ...scene, materials: scene.materials?.map(material => {
+      if (!material.gltf) return material;
+      const { gltf, ...core } = material;
+      return Object.keys(gltf).some(key => key !== "textures") ? material : core;
+    })
+  })];
   const warn = (code: string, path: string, message: string): void => { warnings.push({ code, path, message }); };
   const nodes = scene.nodes;
   const meshes = scene.meshes ?? [];
@@ -1120,6 +1126,8 @@ function emitMesh(
     for (const slot of textureSlots) {
       if (!material[slot]) continue;
       const settings = material.gltf?.textures?.[slot];
+      if (settings?.texCoord !== undefined && (!Number.isSafeInteger(settings.texCoord) || settings.texCoord < 0))
+        fail(`${path} invalid ${slot} coordinate set`);
       const semantic = `TEXCOORD_${settings?.texCoord ?? 0}`;
       const attr = attrs[semantic];
       if (!attr) {

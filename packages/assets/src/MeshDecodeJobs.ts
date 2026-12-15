@@ -108,6 +108,10 @@ export class MeshDecodeJobs {
         if (!cleanup()) return;
         try {
           if (data?.id !== id || typeof data.ok !== "boolean") throw new Error("Invalid mesh worker response");
+          if (!data.ok && data.missingCodec && input.kind === "meshopt") {
+            resolve(local("worker-codec-unavailable"));
+            return;
+          }
           if (!data.ok) throw new Error(data.error);
           resolve(input.kind === "draco" ? unpackDraco(data.value) : data.value);
         } catch (error) { reject(error); }

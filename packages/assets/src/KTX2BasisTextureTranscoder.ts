@@ -162,7 +162,13 @@ export function loadBasisTranscoderModule(
   if (!entry) {
     const controller = new AbortController();
     const cleanup: BasisModuleCleanup = { pending: new Set(), errors: [] };
-    const promise = typeof document !== "undefined" && !assets ? loadBasisModuleBrowser(base, controller.signal, cleanup) : isDecoderWorkerScope() || (typeof document !== "undefined" && assets) ? loadBasisModuleWorker(base, controller.signal, cleanup, assets) : loadBasisModuleNode(controller.signal, cleanup);
+    const browser = typeof document !== "undefined";
+    // The manifest supplies an ESM factory in both browser and worker realms.
+    const promise = browser && !assets
+      ? loadBasisModuleBrowser(base, controller.signal, cleanup)
+      : browser || isDecoderWorkerScope()
+        ? loadBasisModuleWorker(base, controller.signal, cleanup, assets)
+        : loadBasisModuleNode(controller.signal, cleanup);
     entry = { promise, controller, cleanup, subscribers: 0, settled: false, failed: false };
     const attempt = entry;
     void promise.then(

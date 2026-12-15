@@ -16,7 +16,7 @@ export interface RenderItemExportOptions {
   readonly filter?: (item: RenderItem, index: number) => boolean;
   /**
    * `keep` (default) writes an instanced item as one node with per-instance transforms, which glTF stores as
-   * `EXT_mesh_gpu_instancing`. `expand` writes one node per instance. OBJ, STL and PLY automatically
+   * `EXT_mesh_gpu_instancing`. `expand` writes one node per instance. OBJ, STL, PLY and USDZ automatically
    * expand retained instances. Use `expand` for writers without instance traversal.
    */
   readonly instances?: "keep" | "expand";

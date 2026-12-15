@@ -3,11 +3,15 @@ import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Worker as Thread } from "node:worker_threads";
+import { transform } from "esbuild";
+import * as workerAssets from "../../../packages/core/src/workerAssets";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDracoDecoder, createMeshoptDecoder } from "../../../packages/assets/src/GLTFCompressionDecoders";
 import { transcodeKTX2Levels } from "../../../packages/assets/src/KTX2TranscodeDriver";
 import { createAssetDecoderRegistry } from "../../../packages/assets/src/AssetDecoderRegistry";
 import { resolveDecoderManifest, type AuraDecoderManifest } from "../../../packages/assets/src/DecoderManifest";
+import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader";
+import { LoadContext } from "../../../packages/assets/src/LoadContext";
 import { MeshDecodeJobs, type MeshDecodeRequest } from "../../../packages/assets/src/MeshDecodeJobs";
 import { auraDecodersPlugin } from "../../../packages/assets/src/vite/auraDecoders";
 
@@ -34,6 +38,17 @@ describe("versioned decoder deployment", () => {
         expect(file.searchParams.get("v")).toBeTruthy();
         expect(existsSync(path.join(directory, file.pathname.split("aura-decoders/")[1]!))).toBe(true);
       }
+      // The packaged renderer is precompiled and receives the deployment
+      // through the host's worker URL, independently of worker-side Vite defines.
+      const factory = readFileSync("packages/engine/src/agent-api/app/workerFactoryPackaged.ts", "utf8");
+      const output = await transform(factory, {
+        loader: "ts", format: "cjs", target: "es2022",
+        define: { ...config.define, "import.meta.url": '"https://aura.invalid/assets/factory.js"' }
+      });
+      const mod = { exports: {} as { workerRendererUrl(): URL } };
+      new Function("module", "exports", "require", output.code)(mod, mod.exports, () => workerAssets);
+      const packaged = JSON.parse(mod.exports.workerRendererUrl().searchParams.get("aura3dWorkerAssets")!);
+      expect(packaged).toMatchObject(urls);
       const emitted = (url: string) => path.join(directory, new URL(url).pathname.split("aura-decoders/")[1]!);
       const load = (url: string) => import(/* @vite-ignore */ pathToFileURL(emitted(url)).href);
       const meshopt = createMeshoptDecoder((await load(urls.meshoptModule!)).MeshoptDecoder);
@@ -58,7 +73,7 @@ describe("versioned decoder deployment", () => {
   });
 
   it("issues no request for plain assets or omitted families", async () => {
-    const fetch = vi.fn();
+    const fetch = vi.fn(async () => new Response(readFileSync("tests/assets/corpus/khronos/Fox/Fox.glb")));
     vi.stubGlobal("fetch", fetch);
     const plugin = auraDecodersPlugin({ codecs: ["meshopt"] });
     const config = plugin.config.handler({ base: "/viewer/" }, { command: "build" });
@@ -70,6 +85,16 @@ describe("versioned decoder deployment", () => {
     expect(await registry.require([])).toEqual({});
     await expect(registry.require(["draco"])).rejects.toMatchObject({ name: "AssetDecoderUnavailable" });
     expect(fetch).not.toHaveBeenCalled();
+    const trace = vi.fn();
+    const jobs = new MeshDecodeJobs({ manifest, onDispatch: trace });
+    const loader = new GLTFLoader(jobs.decoders());
+    const asset = await loader.load({ url: "https://aura.invalid/viewer/fox.glb" }, new LoadContext());
+    expect(asset.meshes.length).toBeGreaterThan(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(trace).not.toHaveBeenCalled();
+    expect(registry.diagnostics().loaded).toEqual([]);
+    loader.dispose(asset);
+    await jobs.dispose();
     await registry.disposeAsync();
   });
 });
