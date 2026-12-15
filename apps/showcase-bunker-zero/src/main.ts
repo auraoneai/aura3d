@@ -180,7 +180,9 @@ const BZ_SURFACE_WHITE = "#ece8df";
 /** GU47 phase 2: lift of the floor palette tones used as wall and floor base colours (shade(), +amt*255 per channel). */
 const BZ_WALL_LIFT = 0.1, BZ_FLOOR_LIFT = 0.08;
 /** GU47 phase 3: linear gain on the palette tone per surface (walls and floor a little darker for pools; the ceiling lifted out of the void). */
-const BZ_SURFACE_GAIN = { wall: 0.85, floor: 0.85, ceiling: 1.4 } as const;
+// 6.0: floor 0.85 -> 0.6. Under the real hangar_interior IBL at BZ_HDRI_GAIN the slab read as a flat pale sheet; a darker
+// slab lets the fixture pools, the GTAO seams and the SSR fixture glints carve it, and the guards read against it.
+const BZ_SURFACE_GAIN = { wall: 0.85, floor: 0.6, ceiling: 1.4 } as const;
 /** GU47 phase 3: the ceiling slab's map on every sealed ceiling. */
 const BZ_CEIL_TEXTURE = "concrete034" as const;
 const BZ_WETNESS = [0, 0.7, 0, 0, 0, 0.45, 0] as const;
@@ -196,7 +198,13 @@ const BZ_BLOB = { y: 0.008, opacity: 0.3, rings: [{ scale: 1 }, { scale: 0.62 },
  *  so the tint carries the soot / paint tone: a multiply over the map where its RGB is sampled, the tone where it is not. */
 const BZ_DECAL_TINT = { scorch: "#2a231c", crack: "#221e19", bullet: "#1a1714", hazard: "#d8b234" } as const;
 /** WP-10 / WP-11: real damp concrete screen-space reflections (`roughness: 0.26`). */
-const BZ_SSR = { intensity: 0.18, maxDistance: 16, roughness: 0.26, thickness: 0.22 } as const;
+const BZ_SSR = { intensity: 0.5, maxDistance: 16, roughness: 0.22, thickness: 0.22 } as const;
+/**
+ * 6.0: the slab floor's IBL weight. At BZ_HDRI_GAIN the top-lit hangar_interior mirrored off the glossy slab as a flat
+ * white sheet (the floor lost its texture and the pools of fixture light); the slab keeps a third of the IBL so the
+ * fixtures, SSR and AO carve it instead.
+ */
+const BZ_FLOOR_ENV = 0.35;
 const ALL_FLOORS: { def: FloorDef; slot: number }[] = [
   ...FLOORS.map((def, i) => ({ def, slot: i })),
   { def: KILL_HOUSE, slot: 6 }
@@ -386,7 +394,7 @@ function buildScene() {
       // corridors read as enclosed rooms instead of an open-topped flat plane.
       // GU47 phase 6: the slab casts nothing on F6 (nothing lies under it; it was a moon shadow-pass draw)
       mappedSurface(slot, "floor", (maps) => primitives.box({ name: `f${slot} floor`, castShadow: def.id !== BZ_HATCH_FLOOR_ID, size: [w * CELL, 0.3, h * CELL], position: [slot * FLOOR_SPAN + w * CELL / 2, -0.15, h * CELL / 2], material: pbrMaps({
-        color: floorBase, texture: floorTex.color, normal: floorTex.normal, normalScale: 0.8, textureAnisotropy: 8, roughness: BZ_FLOOR_ROUGHNESS(slot), metalness: tex.floor.startsWith("metal") ? 0.4 : 0,
+        color: floorBase, texture: floorTex.color, normal: floorTex.normal, normalScale: 1.1, textureAnisotropy: 8, roughness: BZ_FLOOR_ROUGHNESS(slot), metalness: tex.floor.startsWith("metal") ? 0.4 : 0, envMapIntensity: BZ_FLOOR_ENV,
         // GU47 phase 3: two repeats per 3 m cell and anisotropic filtering (rubric: the floor smeared like a stretched noise map)
         texTransforms: { baseColor: { scale: [w * 2, h * 2] }, normal: { scale: [w * 2, h * 2] } }
       }, maps) })),
@@ -880,9 +888,11 @@ function buildScene() {
 
   return b.addMany(nodes)
     .add(effects.fog(bunkerSceneFog(boot)))
-    .add(effects.contactShadows({ length: 0.35, thickness: 0.06, steps: 16, intensity: 0.9, lights: "shadowed" }))
-    .add(effects.ambientOcclusion({ intensity: BZ_POST.ao.intensity, radius: BZ_POST.ao.radius, multiBounce: true }))
-    .add(effects.cinematicBloom({ threshold: 1.15, intensity: 0.18, maxIntensity: 0.35, color: "#ffd59a", radius: 0.26, antiBlowout: true }))
+    // 6.0: longer, full-strength contact shadows under the guards, crates and the viewmodel's targets
+    .add(effects.contactShadows({ length: 0.6, thickness: 0.08, steps: 16, intensity: 1, lights: "shadowed" }))
+    .add(effects.ambientOcclusion({ intensity: BZ_POST.ao.intensity, radius: BZ_POST.ao.radius, falloff: 0.6, multiBounce: true }))
+    // 6.0: the caged fixtures, muzzle flashes and the brass key halo into the dust (was 0.18 at threshold 1.15)
+    .add(effects.cinematicBloom({ threshold: 0.95, intensity: 0.45, maxIntensity: 0.6, color: "#ffd59a", radius: 0.42, antiBlowout: true }))
     .add(effects.colorGrade({
       contrast: BZ_POST.grade.contrast, saturation: BZ_POST.grade.saturation,
       temperature: boot.grade.temperature, tint: boot.grade.tint,

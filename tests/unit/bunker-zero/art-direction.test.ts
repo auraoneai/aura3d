@@ -130,8 +130,8 @@ describe("Bunker Zero look table (BZ-01, BZ-02, BZ-05, BZ-08, BZ-20)", () => {
 
   it("carries the BZ-08 post numbers (WP-10 AgX tone mapping, AO, contrast and vignette) with crisp linear fog and zero blur", () => {
     expect(BZ_POST).toEqual({
-      ao: { intensity: 0.68, radius: 0.55 }, bloom: { threshold: 0.9, intensity: 0.3 }, grade: { contrast: 1.16, saturation: 0.86 },
-      vignette: 0.36, grain: 0.03, toneMapping: "agx"
+      ao: { intensity: 1.45, radius: 0.85 }, bloom: { threshold: 0.9, intensity: 0.3 }, grade: { contrast: 1.26, saturation: 0.94 },
+      vignette: 0.46, grain: 0.03, toneMapping: "agx"
     });
     expect("depthOfField" in BZ_POST).toBe(false);
     expect(MAIN).not.toMatch(/depthOfField|cinematic-film/);
