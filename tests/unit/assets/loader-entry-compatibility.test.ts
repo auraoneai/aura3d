@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import * as engine from "../../../packages/engine/src/public/index";
 import * as assets from "../../../packages/assets/src/index";
 import * as browserAssets from "../../../packages/assets/src/browser-index";
 import { geometry } from "../../../packages/assets/src/JSONAssetLoaders";
@@ -26,3 +27,11 @@ it.each([["default", assets], ["browser", browserAssets]] as const)(
     }
   }
 );
+
+it("shares the original loaders with engine authoring namespaces", () => {
+  expect(engine.geometry.load).toBe(geometry.load);
+  expect(engine.geometry.parse).toBe(geometry.parse);
+  expect(engine.scene.load).toBe(scene.load);
+  expect(engine.geometry.define).toBeTypeOf("function");
+  expect(engine.scene).toBeTypeOf("function");
+});
