@@ -281,7 +281,7 @@ function effectScene(id: EffectVariantId) {
     }));
   }
   if (id === "fx-contact-room-off" || id === "fx-contact-room") {
-    return occlusionRoom(effects.contactShadows({ name: "room contact shadows", intensity: id === "fx-contact-room" ? 1 : 0, length: 0.5 }));
+    return occlusionRoom(effects.contactShadows({ intensity: id === "fx-contact-room" ? 1 : 0, length: 0.5 }));
   }
   if (id === "fx-card-off" || id === "fx-card-contrast") return cardScene(id);
   // One shared body for every variant: a typed GLB subject (keeps the production bridge
@@ -549,6 +549,10 @@ async function renderKit(id: KitId): Promise<KitRunResult> {
     const first = await capture(app, `${id}:t0`);
     await settle(app, 90);
     const second = await capture(app, `${id}:t1`);
+    const { structuralScore } = kit.diagnostics;
+    if (structuralScore === undefined || !Number.isFinite(structuralScore)) {
+      throw new Error(`Missing finite structural score for ${id}`);
+    }
     return {
       id,
       frames: [first, second],
@@ -556,7 +560,7 @@ async function renderKit(id: KitId): Promise<KitRunResult> {
         nodeCount: kit.diagnostics.nodeCount,
         problems: kit.diagnostics.problems.map((problem) => typeof problem === "string" ? problem : JSON.stringify(problem)),
         effectCount: kit.diagnostics.effectCount,
-        structuralScore: kit.diagnostics.structuralScore
+        structuralScore
       }
     };
   } finally {
