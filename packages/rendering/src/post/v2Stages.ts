@@ -28,10 +28,12 @@
  */
 
 import { ssrReceivers } from "./SsrReceivers";
+import { resolveAoKernel } from "./AoKernel";
 import { hasSsrGuides } from "./SsrMaterialGuides";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { getRenderAttachmentIdentity, RenderDeviceError, validateRenderAttachmentAccess, type RenderTarget } from "../RenderDevice";
 import { reportShaderFailure, shaderFailureStoreFor } from "../ShaderFailures";
+import { SHAFT_SHADOW_GLSL, SHAFT_BLEND_GLSL } from "./shaders/shaftShadow.glsl";
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import {
   registeredPostPasses,
@@ -736,7 +738,8 @@ precision highp float;
 precision highp sampler3D;
 uniform sampler2D u_color;
 uniform sampler2D u_depthLinear;
-uniform sampler2D u_velocity;
+uniform highp sampler2D u_velocity;
+uniform highp sampler2D u_previousDepth;
 ${reactive ? "uniform highp sampler2D u_reactive;\n" : ""}${normal ? "uniform highp sampler2D u_normal;\n" : ""}uniform vec2 u_texelSize;
 uniform float u_time;
 in vec2 v_uv;
@@ -944,6 +947,8 @@ function assertExpectedDepthInput(host: WebGL2DeviceHost, input: ExpectedDepthIn
 }
 
 interface CustomPassAuxiliary {
+  readonly previousDepth?: RenderTarget | null;
+  readonly historyValid?: boolean;
   readonly linZ?: RenderTarget | null;
   /** View-space normals reconstructed from `linZ` for this view and frame. */
   readonly normal?: RenderTarget | null;
@@ -999,7 +1004,7 @@ function runCustomPassOnTexture(
   if (pass.enabled && !pass.enabled(frame)) return null;
   if (!pass.fragment?.glsl?.trim()) throw new Error(`POSTPROCESS_SHADER_UNAVAILABLE:${pass.id}:webgl2`);
   for (const required of pass.inputs) {
-    if ((required === "depth" && !aux.linZ) || (required === "velocity" && !aux.velocity)
+    if ((required === "previousDepth" && !aux.previousDepth) || (required === "depth" && !aux.linZ) || (required === "velocity" && !aux.velocity)
         || (required === "normal" && !aux.normal) || (required === "reactive" && !aux.reactive)) {
       throw new Error(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:${required}`);
     }
@@ -1024,7 +1029,7 @@ function runCustomPassOnTexture(
   }
   for (const name of postPassReadNames(pass)) clearPostSkipped(postBufferSkipReason(pass.id, name), bag?.diagnosticToken);
   for (const [uniform, saved] of chainReads.buffers) appGlTextures.push({ name: uniform, handle: saved.colorHandle, target: gl.TEXTURE_2D });
-  const targetSize = postPassTargetSize(scratch, input.width, input.height, pass.scale);
+  const targetSize = pass.displaySize?.() ?? postPassTargetSize(scratch, input.width, input.height, pass.scale);
   // `source`: read a saved output as u_color instead of the chain's current colour.
   if (chainReads.source) input = chainReads.source;
   const spaceFormat = pass.space === "display" ? "rgba8" : "rgba16f";
@@ -1063,6 +1068,8 @@ function runCustomPassOnTexture(
     if (wantsReactive) textures.push(aux.reactive!.handle);
     const normalUnit = textures.length;
     if (wantsNormal) textures.push(asGlTarget(aux.normal!).colorHandle);
+    const previousDepthUnit = textures.length;
+    if (pass.inputs.includes("previousDepth")) textures.push(aux.historyValid ? asGlTarget(aux.previousDepth!).colorHandle : state.blankTex);
     const appTextureUnit = textures.length;
     const previous = destination ? {
       viewport: gl.getParameter(gl.VIEWPORT) as Int32Array,
@@ -1079,6 +1086,7 @@ function runCustomPassOnTexture(
       g.uniform1i(g.getUniformLocation(prog, "u_velocity"), 2);
       if (wantsReactive) g.uniform1i(g.getUniformLocation(prog, "u_reactive"), 3);
       if (wantsNormal) g.uniform1i(g.getUniformLocation(prog, "u_normal"), normalUnit);
+      if (pass.inputs.includes("previousDepth")) g.uniform1i(g.getUniformLocation(prog, "u_previousDepth"), previousDepthUnit);
       g.uniform2f(g.getUniformLocation(prog, "u_texelSize"), 1 / input.width, 1 / input.height);
       g.uniform1f(g.getUniformLocation(prog, "u_time"), frame.timeSeconds);
       const declared = pass.uniforms?.(frame);
@@ -1577,7 +1585,8 @@ export function runV2HdrStages(
       g.uniform1i(g.getUniformLocation(normalProg, "u_ortho"), ortho ? 1 : 0);
     }, expectedDepth ? () => assertExpectedDepth([normalLease!.target]) : undefined);
   }
-  const customAux: CustomPassAuxiliary = { linZ: linZFull, normal: normalLease?.target ?? null, velocity: dilatedVelocity, reactive: customReactive };
+  const customAux: CustomPassAuxiliary = { linZ: linZFull, normal: normalLease?.target ?? null, velocity: temporal?.velocity ?? dilatedVelocity, reactive: customReactive,
+    previousDepth: temporal?.v2?.linZ ?? null, historyValid: Boolean(temporal?.historyValid && !frameContext?.cameraCut) };
   let hdr = source;
   let hdrLease: PostTargetLease | undefined;
   const replaceHdr = (target: RenderTarget, lease?: PostTargetLease): void => {
@@ -1596,16 +1605,25 @@ export function runV2HdrStages(
   if (ao && ao.mode !== "sao" && camera && linZFull && aoDepth) {
     const size = gtaoTargetSize(w, h, ao.halfRes);
     const aoDepthHandle = asGlTarget(aoDepth).colorHandle;
-    const directions = ao.directions ?? 4;
-    const steps = ao.steps ?? 4;
+    const kernel = resolveAoKernel(ao);
+    const { directions, steps } = kernel;
+    const guide = kernel.shading && hasSsrGuides(source) ? source.colorTextures?.[1] : undefined;
+    const surface = guide && host.textureRegistry.textures.get(guide);
+    if (kernel.shading && !surface) recordSkipped("POST_AO_SHADING_NORMAL_UNAVAILABLE");
     // Audit (ssao:normals): S2 is the SSAO the v2 chain executes; record it so diagnostics().post.stagesRan shows it.
-    recordStage(`S2:gtao-${directions}x${steps}`);
+    recordStage(`S2:${kernel.label}`);
     const aoRawLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
     const aoRaw = aoRawLease.target;
-    const gtaoSrc = withDefines(GTAO_GLSL, { AURA_GTAO_DIRECTIONS: directions, AURA_GTAO_STEPS: steps });
-    const gtaoProg = program(state, gl, `gtao-${directions}x${steps}`, gtaoSrc);
+    const gtaoSrc = withDefines(GTAO_GLSL, { AURA_GTAO_DIRECTIONS: directions, AURA_GTAO_STEPS: steps,
+      ...(kernel.ssao ? { AURA_SSAO: 1 } : {}), ...(surface ? { AURA_AO_SHADING: 1 } : {}) });
+    const gtaoProg = program(state, gl, `${kernel.label}-${directions}x${steps}${surface ? "-surface" : ""}`, gtaoSrc);
     const invProj = Float32Array.from(invertMat4(camera.projectionMatrix as unknown as Mat4));
-    draw(host, state, gtaoProg, asGlTarget(aoRaw), [aoDepthHandle], (g) => {
+    draw(host, state, gtaoProg, asGlTarget(aoRaw), surface ? [aoDepthHandle, surface] : [aoDepthHandle], (g) => {
+      if (surface) g.uniform1i(g.getUniformLocation(gtaoProg, "u_surface"), 1);
+      if (kernel.ssao) {
+        g.uniform2f(g.getUniformLocation(gtaoProg, "u_distanceRange"), kernel.min, kernel.max);
+        g.uniform1i(g.getUniformLocation(gtaoProg, "u_samples"), kernel.samples);
+      }
       g.uniform1i(g.getUniformLocation(gtaoProg, "u_linearDepthHalf"), 0);
       g.uniformMatrix4fv(g.getUniformLocation(gtaoProg, "u_projMatrix"), false, camera.projectionMatrix);
       g.uniformMatrix4fv(g.getUniformLocation(gtaoProg, "u_invProjMatrix"), false, invProj);
@@ -1615,24 +1633,27 @@ export function runV2HdrStages(
       g.uniform1f(g.getUniformLocation(gtaoProg, "u_radius"), ao.radius ?? 0.35);
       g.uniform1f(g.getUniformLocation(gtaoProg, "u_intensity"), ao.intensity ?? 1);
       g.uniform1f(g.getUniformLocation(gtaoProg, "u_falloff"), ao.falloff ?? 1);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_distanceExponent"), 1);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_thickness"), 1);
-      g.uniform1i(g.getUniformLocation(gtaoProg, "u_frameIndex"), frameContext?.frameId ?? state.frameIndex);
+      g.uniform1f(g.getUniformLocation(gtaoProg, "u_distanceExponent"), kernel.exponent);
+      g.uniform1f(g.getUniformLocation(gtaoProg, "u_thickness"), kernel.thickness);
+      g.uniform1i(g.getUniformLocation(gtaoProg, "u_frameIndex"), kernel.ssao ? kernel.seed : frameContext?.frameId ?? state.frameIndex);
     });
     // Bilateral denoise: H then V (5-tap, exp depth weight).
-    const denoiseProg = program(state, gl, "gtao-denoise", GTAO_DENOISE_GLSL);
-    const denoiseLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
-    const denoised = denoiseLease.target;
-    draw(host, state, denoiseProg, asGlTarget(denoised), [asGlTarget(aoRaw).colorHandle, aoDepthHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
-      g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
-      g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 1 / size.width, 0);
-    });
-    draw(host, state, denoiseProg, asGlTarget(aoRaw), [asGlTarget(denoised).colorHandle, aoDepthHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
-      g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
-      g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 0, 1 / size.height);
-    });
+    if (!kernel.raw) {
+      const denoiseProg = program(state, gl, "gtao-denoise", GTAO_DENOISE_GLSL);
+      const denoiseLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
+      const denoised = denoiseLease.target;
+      draw(host, state, denoiseProg, asGlTarget(denoised), [asGlTarget(aoRaw).colorHandle, aoDepthHandle], (g) => {
+        g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
+        g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
+        g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 1 / size.width, 0);
+      });
+      draw(host, state, denoiseProg, asGlTarget(aoRaw), [asGlTarget(denoised).colorHandle, aoDepthHandle], (g) => {
+        g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
+        g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
+        g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 0, 1 / size.height);
+      });
+      scratch.release(denoiseLease);
+    }
     // Apply: joint-bilateral upsample + §6.3 multi-bounce onto a pooled HDR.
     const appliedLease = scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
     const applied = appliedLease.target;
@@ -1649,11 +1670,11 @@ export function runV2HdrStages(
       g.uniform1i(g.getUniformLocation(applyProg, "u_depthHalf"), 3);
       g.uniform1f(g.getUniformLocation(applyProg, "u_far"), far);
       g.uniform1f(g.getUniformLocation(applyProg, "u_aoFallbackStrength"), aoFallbackStrength(ao.fallbackStrength));
+      g.uniform1i(g.getUniformLocation(applyProg, "u_visualize"), Number(kernel.visualize));
       g.uniform1i(g.getUniformLocation(applyProg, "u_aoMultiBounce"), ao.multiBounce === false ? 0 : 1);
     });
     replaceHdr(applied, appliedLease);
     scratch.release(aoRawLease);
-    scratch.release(denoiseLease);
     void AO_RHO;
   }
 
@@ -1758,74 +1779,103 @@ export function runV2HdrStages(
     const samples = god.samples ?? 32;
     const godLease = scratch.acquire({ width: hw, height: hh, format: "rgba16f", samples: 1, depth: false });
     const godTarget = godLease.target;
-    // Light point: authored lightWorld, else a point far along the direction
-    // toward the strongest directional light (bridge supplies lightDirection).
-    let lightWorld: readonly [number, number, number] | undefined = god.lightWorld;
-    if (!lightWorld && god.lightDirection) {
-      const d = god.lightDirection;
-      const p = camera.position;
-      lightWorld = [p[0] + d[0] * far * 2, p[1] + d[1] * far * 2, p[2] + d[2] * far * 2];
-    }
-    if (!lightWorld) lightWorld = [camera.position[0], camera.position[1] + far, camera.position[2]];
-    const vp = camera.viewProjectionMatrix;
-    const clip = [
-      vp[0]! * lightWorld[0] + vp[4]! * lightWorld[1] + vp[8]! * lightWorld[2] + vp[12]!,
-      vp[1]! * lightWorld[0] + vp[5]! * lightWorld[1] + vp[9]! * lightWorld[2] + vp[13]!,
-      vp[3]! * lightWorld[0] + vp[7]! * lightWorld[1] + vp[11]! * lightWorld[2] + vp[15]!
-    ];
-    const lightUv: [number, number] = clip[2] !== 0
-      ? [(clip[0]! / clip[2]) * 0.5 + 0.5, (clip[1]! / clip[2]) * 0.5 + 0.5]
-      : [0.5, 0.5];
-    const godSrc = withDefines(GODRAYS_GLSL, { AURA_GODRAY_SAMPLES: samples });
-    const godProg = program(state, gl, `godrays-${samples}`, godSrc);
-    recordStage(`S4:god-rays-${samples}`);
-    draw(host, state, godProg, asGlTarget(godTarget), [asGlTarget(hdr).colorHandle, asGlTarget(minmaxHalf).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(godProg, "u_hdr"), 0);
-      g.uniform1i(g.getUniformLocation(godProg, "u_depthHalf"), 1);
-      g.uniform1f(g.getUniformLocation(godProg, "u_far"), far);
-      g.uniform2f(g.getUniformLocation(godProg, "u_lightUv"), lightUv[0], lightUv[1]);
-      g.uniform1f(g.getUniformLocation(godProg, "u_lightClipW"), clip[2]!);
-      const c = godRayColor(god.color);
-      g.uniform3f(g.getUniformLocation(godProg, "u_color"), c[0], c[1], c[2]);
-      g.uniform1f(g.getUniformLocation(godProg, "u_intensity"), god.intensity ?? 0.7);
-      g.uniform1f(g.getUniformLocation(godProg, "u_decay"), god.decay ?? 0.94);
-      g.uniform1f(g.getUniformLocation(godProg, "u_weight"), god.weight ?? god.intensity ?? 0.7);
-      g.uniform1f(g.getUniformLocation(godProg, "u_diskOuter"), 0.08);
-      g.uniform1f(g.getUniformLocation(godProg, "u_diskInner"), 0.02);
-      // GU47 E-C (EC-8): `godRayDensity`; omitted keeps the full march (1).
-      g.uniform1f(g.getUniformLocation(godProg, "u_density"), godRayDensity(god.density));
-      // GU47 phase 2: distance-scaled shaft medium; omitted (0) keeps the unscaled shaft.
-      g.uniform1f(g.getUniformLocation(godProg, "u_medium"), godRayMedium(god.medium));
-      // Lane 514: an `effects.godRays` node anchors the shaft pass to the full frame (the half-res target is divided by
-      // the full-res HDR size otherwise, which maps the light to the wrong frame position). Other callers keep 1.
-      g.uniform1f(g.getUniformLocation(godProg, "u_uvScale"), god.frameAnchored === true ? w / hw : 1);
-    });
-    // Additive blend onto the working HDR target.
     const blendedLease = scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
     const blended = blendedLease.target;
-    const copyProg = program(state, gl, "v2-add", V2_ADD_GLSL);
-    const blendTarget = asGlTarget(blended);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, blendTarget.framebuffer);
-    gl.viewport(0, 0, w, h);
-    gl.useProgram(copyProg);
-    gl.bindVertexArray(state.vao);
-    resetFullscreenState(gl);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, asGlTarget(hdr).colorHandle);
-    gl.uniform1i(gl.getUniformLocation(copyProg, "u_source"), 0);
-    assertPostDrawGuards(host, asGlTarget(blended));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, asGlTarget(godTarget).colorHandle);
-    assertPostDrawGuards(host, asGlTarget(blended));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.disable(gl.BLEND);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.bindVertexArray(null);
+    const shadow = god.shadow;
+    if (shadow && shadow.binding.texture && linZFull) {
+      const map = host.textureRegistry.getTextureHandle(shadow.binding.texture);
+      const viewToLight = multiplyMat4(Array.from(shadow.matrix) as unknown as Mat4, invertMat4(Array.from(camera.viewMatrix) as unknown as Mat4));
+      const march = program(state, gl, `shadow-shafts-${samples}`, withDefines(SHAFT_SHADOW_GLSL, { AURA_GODRAY_SAMPLES: samples }));
+      const limit = Math.min(far, 1e8);
+      recordStage(`S4:shadow-shafts-${samples}`);
+      draw(host, state, march, asGlTarget(godTarget), [asGlTarget(linZFull).colorHandle, map], g => {
+        const loc = (name: string) => g.getUniformLocation(march, name);
+        g.uniform1i(loc("u_depth"), 0);
+        g.uniform1i(loc("u_shadow"), 1);
+        g.uniform2f(loc("u_output"), hw, hh);
+        g.uniformMatrix4fv(loc("u_inverseProjection"), false, depthSettings.projectionMatrixInverse!);
+        g.uniformMatrix4fv(loc("u_viewToLight"), false, Float32Array.from(viewToLight));
+        g.uniform1f(loc("u_far"), limit);
+        g.uniform1f(loc("u_strength"), shadow.strength);
+        g.uniform1f(loc("u_bias"), shadow.bias);
+        g.uniform1f(loc("u_medium"), godRayMedium(god.medium));
+        g.uniform3fv(loc("u_color"), godRayColor(god.color).map(value => value * (god.intensity ?? 0.7)));
+      });
+      const blend = program(state, gl, "shadow-shafts-blend", SHAFT_BLEND_GLSL);
+      draw(host, state, blend, asGlTarget(blended), [asGlTarget(hdr).colorHandle, asGlTarget(linZFull).colorHandle, asGlTarget(godTarget).colorHandle], g => {
+        g.uniform1i(g.getUniformLocation(blend, "u_hdr"), 0);
+        g.uniform1i(g.getUniformLocation(blend, "u_depth"), 1);
+        g.uniform1i(g.getUniformLocation(blend, "u_shafts"), 2);
+        g.uniform1f(g.getUniformLocation(blend, "u_far"), limit);
+      });
+    } else {
+      // Light point: authored lightWorld, else a point far along the direction
+      // toward the strongest directional light (bridge supplies lightDirection).
+      let lightWorld: readonly [number, number, number] | undefined = god.lightWorld;
+      if (!lightWorld && god.lightDirection) {
+        const d = god.lightDirection;
+        const p = camera.position;
+        lightWorld = [p[0] + d[0] * far * 2, p[1] + d[1] * far * 2, p[2] + d[2] * far * 2];
+      }
+      if (!lightWorld) lightWorld = [camera.position[0], camera.position[1] + far, camera.position[2]];
+      const vp = camera.viewProjectionMatrix;
+      const clip = [
+        vp[0]! * lightWorld[0] + vp[4]! * lightWorld[1] + vp[8]! * lightWorld[2] + vp[12]!,
+        vp[1]! * lightWorld[0] + vp[5]! * lightWorld[1] + vp[9]! * lightWorld[2] + vp[13]!,
+        vp[3]! * lightWorld[0] + vp[7]! * lightWorld[1] + vp[11]! * lightWorld[2] + vp[15]!
+      ];
+      const lightUv: [number, number] = clip[2] !== 0
+        ? [(clip[0]! / clip[2]) * 0.5 + 0.5, (clip[1]! / clip[2]) * 0.5 + 0.5]
+        : [0.5, 0.5];
+      const godSrc = withDefines(GODRAYS_GLSL, { AURA_GODRAY_SAMPLES: samples });
+      const godProg = program(state, gl, `godrays-${samples}`, godSrc);
+      recordStage(`S4:god-rays-${samples}`);
+      draw(host, state, godProg, asGlTarget(godTarget), [asGlTarget(hdr).colorHandle, asGlTarget(minmaxHalf).colorHandle], (g) => {
+        g.uniform1i(g.getUniformLocation(godProg, "u_hdr"), 0);
+        g.uniform1i(g.getUniformLocation(godProg, "u_depthHalf"), 1);
+        g.uniform1f(g.getUniformLocation(godProg, "u_far"), far);
+        g.uniform2f(g.getUniformLocation(godProg, "u_lightUv"), lightUv[0], lightUv[1]);
+        g.uniform1f(g.getUniformLocation(godProg, "u_lightClipW"), clip[2]!);
+        const c = godRayColor(god.color);
+        g.uniform3f(g.getUniformLocation(godProg, "u_color"), c[0], c[1], c[2]);
+        g.uniform1f(g.getUniformLocation(godProg, "u_intensity"), god.intensity ?? 0.7);
+        g.uniform1f(g.getUniformLocation(godProg, "u_decay"), god.decay ?? 0.94);
+        g.uniform1f(g.getUniformLocation(godProg, "u_weight"), god.weight ?? god.intensity ?? 0.7);
+        g.uniform1f(g.getUniformLocation(godProg, "u_diskOuter"), 0.08);
+        g.uniform1f(g.getUniformLocation(godProg, "u_diskInner"), 0.02);
+        // GU47 E-C (EC-8): `godRayDensity`; omitted keeps the full march (1).
+        g.uniform1f(g.getUniformLocation(godProg, "u_density"), godRayDensity(god.density));
+        // GU47 phase 2: distance-scaled shaft medium; omitted (0) keeps the unscaled shaft.
+        g.uniform1f(g.getUniformLocation(godProg, "u_medium"), godRayMedium(god.medium));
+        // Lane 514: an `effects.godRays` node anchors the shaft pass to the full frame (the half-res target is divided by
+        // the full-res HDR size otherwise, which maps the light to the wrong frame position). Other callers keep 1.
+        g.uniform1f(g.getUniformLocation(godProg, "u_uvScale"), god.frameAnchored === true ? w / hw : 1);
+      });
+      // Additive blend onto the working HDR target.
+      const copyProg = program(state, gl, "v2-add", V2_ADD_GLSL);
+      const blendTarget = asGlTarget(blended);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blendTarget.framebuffer);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(copyProg);
+      gl.bindVertexArray(state.vao);
+      resetFullscreenState(gl);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, asGlTarget(hdr).colorHandle);
+      gl.uniform1i(gl.getUniformLocation(copyProg, "u_source"), 0);
+      assertPostDrawGuards(host, asGlTarget(blended));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, asGlTarget(godTarget).colorHandle);
+      assertPostDrawGuards(host, asGlTarget(blended));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindVertexArray(null);
+    }
     scratch.release(godLease);
     replaceHdr(blended, blendedLease);
   }
@@ -1855,6 +1905,7 @@ export function runV2HdrStages(
     ? `S5:${temporal.historyValid ? "history" : "seed"}:frames=${temporal.historyFrames}`
     : `S5:skip:velocity=${String(Boolean(dilatedVelocity))}`);
   if (taaActive && temporal?.v2 && dilatedVelocity) {
+    if (!temporal.historyValid) recordStage(`S5:reset:${temporal.v2.resetReason ?? "initial"}`);
     assertExpectedDepth([temporal.historyOutput, dilatedVelocity]);
     if (reactivePass && customReactive) assertCustomReactiveInput(host, customReactive, reactivePass.id, temporal.historyOutput);
     const taa = (pipeline.taa ?? {}) as Partial<TaaOptions>;
@@ -2310,7 +2361,7 @@ export function prepareP3DisplayTail(pipeline: PostPipelineOptions, token?: Post
     let copy: NativePostEffect;
     if (effect.kind === "pixelation") copy = { kind: "pixelation", size: effect.size };
     else if (effect.kind === "glitch") copy = { ...effect };
-    else if (effect.kind === "afterimage") copy = { kind: "afterimage", decay: effect.decay };
+    else if (effect.kind === "afterimage") copy = { kind: "afterimage", decay: effect.decay, cutoff: effect.cutoff };
     else return undefined;
     validateNativePostEffect(copy);
     effects.push(Object.freeze(copy));
@@ -2534,6 +2585,8 @@ export function runV2LdrTail(
           ? host.textureRegistry.getTextureHandle(effect.texture)
           : effect.kind === "glitch" && effect.texture ? host.textureRegistry.getTextureHandle(effect.texture)
           : history?.read ? asGlTarget(history.read).colorHandle : state.blankTex;
+        const fromTexture = effect.kind === "transition" && effect.from ? host.textureRegistry.getTextureHandle(effect.from) : sourceTexture;
+        const revealTexture = effect.kind === "transition" && effect.mask ? host.textureRegistry.getTextureHandle(effect.mask) : state.blankTex;
         const maskTexture = mask ? host.textureRegistry.getTextureHandle(mask.texture) : state.blankTex;
         target = history?.write;
         if (!target) {
@@ -2541,7 +2594,7 @@ export function runV2LdrTail(
           target = targetLease.target;
         }
         if (p3) host.device.assertEncodedDisplayTarget(target);
-        if (asGlTarget(target).colorHandle === sourceTexture || asGlTarget(target).colorHandle === auxiliary || asGlTarget(target).colorHandle === maskTexture) {
+        if (asGlTarget(target).colorHandle === fromTexture || asGlTarget(target).colorHandle === revealTexture || asGlTarget(target).colorHandle === sourceTexture || asGlTarget(target).colorHandle === auxiliary || asGlTarget(target).colorHandle === maskTexture) {
           throw new Error(`POSTPROCESS_INPUT_OUTPUT_ALIAS:${effect.kind}`);
         }
         const nativeProg = program(state, gl, "native-display-effect", NATIVE_EFFECT_GLSL);
@@ -2549,7 +2602,9 @@ export function runV2LdrTail(
           : effect.kind === "glitch" ? 4 : effect.kind === "transition" ? 5 : effect.kind === "lens-dirt" ? 6 : 7;
         recordStage(`native:${effect.kind}`);
         const outputTarget = target;
-        draw(host, state, nativeProg, asGlTarget(outputTarget), [sourceTexture, auxiliary, maskTexture], (g) => {
+        draw(host, state, nativeProg, asGlTarget(outputTarget), [sourceTexture, auxiliary, maskTexture, fromTexture, revealTexture], (g) => {
+          g.uniform1i(g.getUniformLocation(nativeProg, "u_from"), 3);
+          g.uniform1i(g.getUniformLocation(nativeProg, "u_reveal"), 4);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_color"), 0);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_aux"), 1);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_mask"), 2);
@@ -2596,6 +2651,7 @@ export function runV2LdrTail(
       const edgesProg = program(state, gl, "smaa-edges", SMAA_EDGES_GLSL);
       draw(host, state, edgesProg, asGlTarget(edges), [asGlTarget(current).colorHandle], (g) => {
         g.uniform1i(g.getUniformLocation(edgesProg, "u_color"), 0);
+        g.uniform1i(g.getUniformLocation(edgesProg, "u_edgeMode"), pipeline.smaaEdgeMode === "alpha" ? 2 : pipeline.smaaEdgeMode === "luma" ? 1 : 0);
         g.uniform2f(g.getUniformLocation(edgesProg, "u_resolution"), 1 / w, 1 / h);
       });
       const weightsLease = scratch.acquire({ width: w, height: h, format: "rgba8", samples: 1, depth: false });

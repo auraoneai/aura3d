@@ -13,7 +13,10 @@ import type { AuraCustomPostPass } from "../../contracts/post.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { colorToRgba } from "../colorUtils.js";
 import { postEffectBuilders, type AuraShaderPassOptions } from "./effects.post.js";
-import { compilePostDag, replayPostChainEdit } from "../post/postDag.js";
+import { compilePostDag, replayPostChainEdit, type PostDagNode } from "../post/postDag.js";
+import { denoise, depthAwareBlend, contactShadowMask } from "../post/denoise.js";
+import { upscale, reproject } from "../post/reconstruction.js";
+import { sceneTransition } from "../post/sceneTransition.js";
 import { geometryMask, scenePass } from "../post/scenePass.js";
 import { createPostChain, validatedPostChainFields, withDefaultPostPassAnchor, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
 import type { AuraColor, AuraTextureRef } from "./types.js";
@@ -64,6 +67,7 @@ function pass(defaultName: string, options: AuraPostPassCommonOptions, glsl: str
   const { insertAt, textures, inputs, ...chainFields } = extra;
   const result: AuraCustomPostPass = {
     name: options.name ?? defaultName,
+    ...(defaultName === "film" || defaultName === "tone-map" ? { outputRole: defaultName } : {}),
     insertAt: insertAt ?? "after-tonemap",
     fragment: { glsl },
     uniforms,
@@ -129,9 +133,11 @@ uniform sampler2D u_other;
 uniform float u_amount;
 uniform float u_opacity;
 uniform int u_mode;
+uniform int u_alphaMode;
 void main() {
   vec4 a = texture(u_color, v_uv);
-  vec3 b = texture(u_other, v_uv).rgb;
+  vec4 other = texture(u_other, v_uv);
+  vec3 b = other.rgb;
   vec3 r = b;
   if (u_mode == 1) { r = a.rgb + b; }
   else if (u_mode == 2) { r = a.rgb * b; }
@@ -139,7 +145,13 @@ void main() {
   else if (u_mode == 4) { r = abs(a.rgb - b); }
   else if (u_mode == 5) { r = max(a.rgb, b); }
   else if (u_mode == 6) { r = min(a.rgb, b); }
-  outColor = vec4(mix(a.rgb, r, u_amount) * u_opacity, a.a);
+  if (u_alphaMode == 2) {
+    outColor = mix(vec4(a.rgb * a.a, a.a), vec4(r * other.a, other.a), u_amount) * u_opacity;
+  } else if (u_alphaMode == 1) {
+    outColor = mix(a, vec4(r, other.a), u_amount) * u_opacity;
+  } else {
+    outColor = vec4(mix(a.rgb, r, u_amount) * u_opacity, a.a);
+  }
 }`;
 
 /** Separable blur along u_direction. Kernel: 0 gaussian (sigma = radius / 2), 1 box, 2 triangle. */
@@ -344,6 +356,7 @@ uniform float u_brightness;
 uniform float u_contrast;
 uniform float u_hue;
 uniform float u_saturation;
+uniform float u_vibrance;
 void main() {
   vec4 src = texture(u_color, v_uv);
   vec3 c = src.rgb * u_exposure;
@@ -355,7 +368,11 @@ void main() {
   float cosA = cos(u_hue);
   float sinA = sin(u_hue);
   c = c * cosA + cross(axis, c) * sinA + axis * dot(axis, c) * (1.0 - cosA);
-  c = mix(vec3(a3dLuma(c)), c, u_saturation);
+  vec3 grey = vec3(a3dLuma(c));
+  c = mix(grey, c, u_saturation);
+  float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+  float weight = 1.0 - clamp(chroma, 0.0, 1.0);
+  c += (c - grey) * (u_vibrance * weight * weight);
   outColor = vec4(max(c, vec3(0.0)), src.a);
 }`;
 
@@ -473,6 +490,7 @@ void main() {
   outColor = vec4(c.rgb + glow * u_tint * (u_intensity / ${levels}.0), c.a);
 }`;
 
+const ALPHA_MODES = ["preserve", "straight", "associated"] as const;
 const BLEND_MODES = ["mix", "add", "multiply", "screen", "difference", "lighten", "darken"] as const;
 const BLUR_KERNELS = ["gaussian", "box", "triangle"] as const;
 const MIRROR_SIDES = ["left", "right", "top", "bottom"] as const;
@@ -525,6 +543,8 @@ export interface AuraColorCorrectionPassOptions extends AuraPostPassCommonOption
   readonly hue?: number;
   /** 0 greyscale, 1 unchanged, above 1 more saturated. */
   readonly saturation?: number;
+  /** -1 to 1, applied after saturation. Chroma rolls off the gain toward fully saturated colours. */
+  readonly vibrance?: number;
 }
 
 /**
@@ -550,6 +570,62 @@ export interface AuraBloomPassOptions extends AuraPostPassCommonOptions {
   readonly tint?: AuraColor | readonly number[];
 }
 
+/** Frame-local saved buffers. The chain scopes these names per instance. */
+export function bloomResources(name = "bloom") {
+  return {
+    bright: name + ".bright",
+    level(index: number) {
+      if (!Number.isInteger(index) || index < 0 || index > 2) fail("bloom level must be 0, 1 or 2");
+      return name + ".level" + index;
+    }
+  };
+}
+
+export interface LensLightOptions extends AuraPostPassCommonOptions {
+  /** Named saved buffer, live 2D texture, or zero-based level of the default bloom chain. */
+  readonly light?: string | AuraTextureRef | number;
+  readonly intensity?: number;
+}
+
+function lensInput(light: LensLightOptions["light"], fallback: string, dirt?: AuraTextureRef): PassExtra {
+  const input = typeof light === "number" ? bloomResources().level(light) : light ?? fallback;
+  const textures: Record<string, AuraTextureRef> = dirt ? { u_dirt: tex(dirt, "lensDirt texture") } : {};
+  if (typeof input === "string") return { reads: { u_light: input }, ...(dirt ? { textures } : {}) };
+  return { textures: { ...textures, u_light: tex(input, "lens light") } };
+}
+
+const DIRT_GLSL = `
+uniform sampler2D u_light;
+uniform sampler2D u_dirt;
+uniform float u_intensity;
+void main() {
+  vec4 base = texture(u_color, v_uv);
+  float ratio = (u_texelSize.y / u_texelSize.x) * float(textureSize(u_dirt, 0).y) / float(textureSize(u_dirt, 0).x);
+  vec2 crop = min(vec2(1.0), vec2(ratio, 1.0 / ratio));
+  vec3 dirt = texture(u_dirt, (v_uv - 0.5) * crop + 0.5).rgb;
+  outColor = vec4(base.rgb + dirt * texture(u_light, v_uv).rgb * u_intensity, base.a);
+}`;
+
+// Inverse-map each mirrored ghost so every bright region produces a copy.
+// Reject out-of-frame samples even when the input uses clamp-to-edge.
+const ghostGlsl = (count: number) => `
+uniform sampler2D u_light;
+uniform float u_intensity;
+uniform vec3 u_tint;
+uniform float u_threshold;
+uniform float u_spacing;
+vec3 ghost(vec2 uv) {
+  vec3 light = texture(u_light, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+  float edge = max(abs(uv.x - 0.5), abs(uv.y - 0.5));
+  float peak = max(light.r, max(light.g, light.b));
+  return light * (1.0 - step(0.5, edge)) * max(0.0, peak - u_threshold) / max(peak, 0.00001);
+}
+void main() {
+  vec4 base = texture(u_color, v_uv);
+  vec3 glow = ${Array.from({ length: count }, (_, i) => `ghost(vec2(0.5) - (v_uv - 0.5) / (u_spacing * ${i + 1}.0))`).join(" + ")};
+  outColor = vec4(base.rgb + u_tint * glow * u_intensity, base.a);
+}`;
+
 /**
  * Ready-made passes, as `effects.pass.*`. List them in `effects.chain({ passes: [...] })`.
  *
@@ -564,8 +640,29 @@ export interface AuraBloomPassOptions extends AuraPostPassCommonOptions {
  * ] }));
  */
 export const postPassLibrary = {
+  upscale, reproject, denoise, depthAwareBlend, contactShadowMask,
+  bloomResources,
+  /** Add aspect-fitted dirt lit by a channel-preserving blur. Place after the bloom group. */
+  lensDirt: (options: LensLightOptions & { readonly texture: AuraTextureRef }): AuraCustomPostPass =>
+    pass("lens-dirt", options, DIRT_GLSL, { u_intensity: num(options.intensity, 1, "lensDirt intensity", 0, 8) },
+      lensInput(options.light, bloomResources().level(0), tex(options.texture, "lensDirt texture"))),
+
+  /** Mirror thresholded bloom highlights about the optical centre. */
+  lensFlare: (options: LensLightOptions & { readonly count?: number; readonly spacing?: number;
+    readonly threshold?: number; readonly tint?: AuraColor | readonly number[] } = {}): AuraCustomPostPass => {
+    const count = num(options.count, 4, "lensFlare count", 1, 16);
+    if (!Number.isInteger(count)) fail("lensFlare count must be an integer");
+    return pass("lens-flare", options, ghostGlsl(count), {
+      u_tint: rgb(options.tint, [1, 1, 1], "lensFlare tint"),
+      u_threshold: num(options.threshold, 0, "lensFlare threshold", 0, 64),
+      u_spacing: num(options.spacing, 0.25, "lensFlare spacing", 0.01, 4),
+      u_intensity: num(options.intensity, 0.3, "lensFlare intensity", 0, 8)
+    }, lensInput(options.light, bloomResources().bright));
+  },
+
   fullscreen: (options: AuraShaderPassOptions): AuraCustomPostPass => postEffectBuilders.shaderPass(options),
   scene: scenePass,
+  transition: sceneTransition,
   geometryMask,
   /**
    * Copy the chain's colour unchanged. Useful as a full-size last pass after a scaled one.
@@ -623,18 +720,22 @@ export const postPassLibrary = {
 
   /**
    * Blend the frame with a second image: an app texture or an earlier pass's saved output. `amount` is the share
-   * of the blended result (0 keeps the frame), `opacity` multiplies the output colour.
+   * of the blended result. By default opacity scales RGB and preserves input alpha.
+   * Straight mode scales mixed RGBA. Associated mode takes straight inputs and
+   * weights each RGB by its own alpha before mixing, returning premultiplied RGBA.
    *
    * @example
    * import { effects } from "@aura3d/engine";
    *
    * effects.pass.blend({ buffer: "scene", mode: "add", amount: 0.5 });
    */
-  blend: (options: AuraPostPassCommonOptions & { readonly texture?: AuraTextureRef; readonly buffer?: string; readonly mode?: (typeof BLEND_MODES)[number]; readonly amount?: number; readonly opacity?: number }): AuraCustomPostPass => {
+  blend: (options: AuraPostPassCommonOptions & { readonly texture?: AuraTextureRef; readonly buffer?: string; readonly mode?: (typeof BLEND_MODES)[number]; readonly alphaMode?: (typeof ALPHA_MODES)[number]; readonly amount?: number; readonly opacity?: number }): AuraCustomPostPass => {
+    const alphaMode = ALPHA_MODES.indexOf(options?.alphaMode ?? "preserve");
+    if (alphaMode < 0) fail("effects.pass.blend alphaMode must be preserve, straight or associated");
     const mode = BLEND_MODES.indexOf(options?.mode ?? "mix");
     if (mode < 0) fail(`effects.pass.blend mode must be one of ${BLEND_MODES.join(", ")}`);
     if ((options?.texture === undefined) === (options?.buffer === undefined)) fail("effects.pass.blend needs exactly one of texture or buffer");
-    return pass("blend", options, BLEND_GLSL, { u_amount: num(options.amount, 1, "blend amount", 0, 1), u_opacity: num(options.opacity, 1, "blend opacity", 0, 1), u_mode: mode },
+    return pass("blend", options, BLEND_GLSL, { u_alphaMode: alphaMode, u_amount: num(options.amount, 1, "blend amount", 0, 1), u_opacity: num(options.opacity, 1, "blend opacity", 0, 1), u_mode: mode },
       options.texture ? { textures: { u_other: tex(options.texture, "blend texture") } } : { reads: { u_other: options.buffer! } });
   },
 
@@ -816,7 +917,8 @@ export const postPassLibrary = {
 
   /**
    * Colour correction in one pass: exposure, ASC CDL slope/offset/power, per-channel power, multiply and add,
-   * brightness, contrast, hue rotation and saturation.
+   * brightness, contrast, hue rotation, saturation and vibrance, in that order.
+   * The default anchor works in display RGB. A chain at an HDR anchor works in scene-linear RGB.
    *
    * @example
    * import { effects } from "@aura3d/engine";
@@ -828,7 +930,8 @@ export const postPassLibrary = {
     u_slope: triple(options.slope, 1, "colorCorrection slope"), u_offset: triple(options.offset, 0, "colorCorrection offset"), u_power: triple(options.power, 1, "colorCorrection power"),
     u_powRgb: triple(options.powRgb, 1, "colorCorrection powRgb"), u_mulRgb: triple(options.mulRgb, 1, "colorCorrection mulRgb"), u_addRgb: triple(options.addRgb, 0, "colorCorrection addRgb"),
     u_brightness: num(options.brightness, 0, "colorCorrection brightness", -1, 1), u_contrast: num(options.contrast, 0, "colorCorrection contrast", -1, 1),
-    u_hue: num(options.hue, 0, "colorCorrection hue", -1e6, 1e6), u_saturation: num(options.saturation, 1, "colorCorrection saturation", 0, 8)
+    u_hue: num(options.hue, 0, "colorCorrection hue", -1e6, 1e6), u_saturation: num(options.saturation, 1, "colorCorrection saturation", 0, 8),
+    u_vibrance: num(options.vibrance, 0, "colorCorrection vibrance", -1, 1)
   }),
 
   /**
@@ -920,7 +1023,7 @@ export const postPassLibrary = {
 
   /**
    * Custom tone-mapping operator: your `vec3 toneMap(vec3 color)` runs on scene-linear colour before the output
-   * stage. Create the app with `renderer.output.toneMapping: "none"` so the built-in operator does not also run.
+   * stage. This replaces the built-in curve. Exposure runs before the curve and the output transfer follows it.
    *
    * @example
    * import { effects } from "@aura3d/engine";
@@ -929,8 +1032,9 @@ export const postPassLibrary = {
    */
   toneMap: (options: AuraPostPassCommonOptions & { readonly glsl: string; readonly uniforms?: Readonly<Record<string, number | readonly number[]>> }): AuraCustomPostPass => {
     if (typeof options?.glsl !== "string" || !/\bvec3\s+toneMap\s*\(/.test(options.glsl)) fail("effects.pass.toneMap glsl must define `vec3 toneMap(vec3 color)`");
-    return pass("tone-map", options, `${options.glsl}\nvoid main() { vec4 a3dColor = texture(u_color, v_uv); outColor = vec4(toneMap(a3dColor.rgb), a3dColor.a); }`,
-      { ...options.uniforms }, { insertAt: "before-tonemap" });
+    if (options.mask || options.uniforms?.a3dToneExposure !== undefined) fail("effects.pass.toneMap requires an unmasked output and reserves a3dToneExposure");
+    return pass("tone-map", options, `uniform float a3dToneExposure;\n${options.glsl}\nvoid main() { vec4 a3dColor = texture(u_color, v_uv); outColor = vec4(toneMap(a3dColor.rgb * a3dToneExposure), a3dColor.a); }`,
+      { ...options.uniforms, a3dToneExposure: 1 }, { insertAt: "before-tonemap" });
   },
 
   /**
@@ -944,21 +1048,22 @@ export const postPassLibrary = {
    */
   bloom: (options: AuraBloomPassOptions = {}): readonly AuraCustomPostPass[] => {
     const name = options.name ?? "bloom";
+    const resources = bloomResources(name);
     const levels = num(options.levels, 2, "bloom levels", 1, 3);
     if (!Number.isInteger(levels)) fail("effects.pass.bloom levels must be 1, 2 or 3");
     const radius = num(options.radius, 6, "bloom radius", 1, 32);
     const named = (suffix: string): AuraPostPassCommonOptions => ({ ...options, name: `${name}-${suffix}` });
     const out: AuraCustomPostPass[] = [pass(`${name}-bright`, named("bright"), BLOOM_BRIGHT_GLSL,
       { u_threshold: num(options.threshold, 0.8, "bloom threshold", 0, 64), u_knee: num(options.knee, 0.1, "bloom knee", 0, 1) },
-      { saveAs: `${name}.bright`, swap: false, scale: 0.5 })];
-    let source = `${name}.bright`;
+      { saveAs: resources.bright, swap: false, scale: 0.5 })];
+    let source = resources.bright;
     const reads: Record<string, string> = {};
     for (let level = 0; level < levels; level += 1) {
       const scale = 0.5 / 2 ** level;
       const blur = (suffix: string, direction: readonly [number, number], from: string, to: string): AuraCustomPostPass =>
         pass(`${name}-${suffix}${level}`, named(`${suffix}${level}`), BLUR_GLSL, { u_direction: direction, u_radius: radius, u_kernel: 0 }, { source: from, saveAs: to, swap: false, scale });
-      out.push(blur("h", [1, 0], source, `${name}.h${level}`), blur("v", [0, 1], `${name}.h${level}`, `${name}.level${level}`));
-      source = `${name}.level${level}`;
+      out.push(blur("h", [1, 0], source, `${name}.h${level}`), blur("v", [0, 1], `${name}.h${level}`, resources.level(level)));
+      source = resources.level(level);
       reads[`u_bloom${level}`] = source;
     }
     out.push(pass(`${name}-composite`, named("composite"), bloomCompositeGlsl(levels),
@@ -1010,7 +1115,23 @@ function filterPass(defaultName: string, filter: number, options: AuraFilterPass
   return pass(defaultName, options, FILTER_GLSL, { u_filter: filter, u_amount: num(options.amount, 1, `${defaultName} amount`, 0, 1), u_tint: tint });
 }
 
+/** Expand bloom into graph nodes without copying its bright extract. The
+ * optional source also supplies the base scene for the final composite. */
+export function bloomGraph(options: AuraBloomPassOptions & { readonly source?: string } = {}) {
+  const output = options.name ?? "bloom";
+  const passes: Record<string, AuraCustomPostPass> = Object.create(null);
+  const nodes: PostDagNode[] = [];
+  for (const step of postPassLibrary.bloom(options)) {
+    const { saveAs, source, reads, ...shader } = step;
+    const id = typeof saveAs === "string" ? saveAs : output;
+    passes[id] = shader;
+    nodes.push({ id, pass: id, source: source ?? options.source, ...(reads ? { reads } : {}) });
+  }
+  return { nodes, passes, output, ...bloomResources(output) };
+}
+
 export const postChainBuilders = {
+  bloomGraph,
   graph: compilePostDag,
   replayChainEdit: replayPostChainEdit,
   /**

@@ -7,6 +7,7 @@
  * reads them with `texelFetch`; one that needs wrapping applies `fract` to the coordinate.
  */
 
+import { resolveContactShadowMask } from "../forward/contactShadowMaskStore";
 import type { FrameContributorContext } from "../contracts/frameGraph";
 import type { PostPassDescriptor } from "../contracts/post";
 import type { PostDiagnosticToken } from "../renderer/PostDiagnosticsScope";
@@ -15,6 +16,12 @@ import type { Texture } from "../Texture";
 
 /** Most app textures one custom pass may bind (WebGL2 guarantees 16 fragment units; the engine inputs use up to 5). */
 export const MAX_CUSTOM_PASS_TEXTURES = 8;
+
+// Revalidate publication at sample time so a replaced target or a new frame cannot leak across views.
+const contactFrames = new WeakMap<PostDiagnosticToken, FrameContributorContext>();
+export function bindPostContactFrame(token: PostDiagnosticToken, frame: FrameContributorContext): void {
+  if (frame.blackboard.has("prd02.contactShadowMask")) contactFrames.set(token, frame);
+}
 
 /** One app texture of a custom pass, in the order the pass supplied it. */
 export interface CustomPassTexture {
@@ -31,12 +38,18 @@ export const customPassTextureSkipReason = (passId: string, name: string): strin
  * the reason is recorded on the frame's post diagnostics.
  */
 export function collectCustomPassTextures(
-  pass: Pick<PostPassDescriptor, "id" | "textures"> & Partial<Pick<PostPassDescriptor, "fragment">>,
+  pass: Pick<PostPassDescriptor, "id" | "textures"> & Partial<Pick<PostPassDescriptor, "fragment" | "contactMask">>,
   frame: FrameContributorContext,
   token?: PostDiagnosticToken
 ): readonly CustomPassTexture[] | null {
-  if (!pass.textures) return [];
-  const supplied = pass.textures(frame);
+  if (!pass.textures && !pass.contactMask) return [];
+  const context = token && contactFrames.get(token);
+  const supplied = {
+    ...pass.textures?.(frame),
+    ...(pass.contactMask ? { u_contactShadowMask: context && resolveContactShadowMask({
+      frame: context, device: context.device, width: frame.width, height: frame.height
+    })?.texture } : {})
+  };
   const out: CustomPassTexture[] = [];
   let failed = false;
   for (const [name, texture] of Object.entries(supplied)) {

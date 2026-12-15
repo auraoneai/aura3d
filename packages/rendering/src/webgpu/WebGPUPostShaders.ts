@@ -767,6 +767,8 @@ export const WEBGPU_SMAA_EDGES_FRAGMENT = /* wgsl */ `struct SmaaParams {
 @group(0) @binding(2) var u_color_tex: texture_2d<f32>;
 
 fn a3d_smaa_diff(a: vec4<f32>, b: vec4<f32>) -> f32 {
+  if (u_params._pad.x == 2.0) { return abs(a.a - b.a); }
+  if (u_params._pad.x == 1.0) { return abs(dot(a.rgb * a.a - b.rgb * b.a, vec3f(0.2126, 0.7152, 0.0722))); }
   let d = abs(a - b);
   return max(max(d.r, d.g), max(d.b, d.a));
 }
@@ -798,7 +800,7 @@ export const WEBGPU_SMAA_WEIGHTS_FRAGMENT = /* wgsl */ `struct SmaaParams {
 @group(0) @binding(3) var u_area_tex: texture_2d<f32>;
 @group(0) @binding(4) var u_search_tex: texture_2d<f32>;
 
-const A3D_SMAA_MAX_EDGE_RUN: i32 = 8;
+const A3D_SMAA_MAX_EDGE_RUN: i32 = 32;
 fn a3d_smaa_edge(uv: vec2<f32>, vertical: bool) -> f32 {
   if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) { return 0.0; }
   let edge = textureSampleLevel(u_edges_tex, u_linear_smp, uv, 0.0).rg;
@@ -838,9 +840,9 @@ fn a3d_smaa_edge_weights(uv: vec2<f32>, vertical: bool) -> vec2<f32> {
     positive = i;
   }
   if (negative == A3D_SMAA_MAX_EDGE_RUN && positive == A3D_SMAA_MAX_EDGE_RUN) { return vec2<f32>(0.0); }
-  let index = f32(negative + (A3D_SMAA_MAX_EDGE_RUN + 1) * positive);
+  let index = f32(negative + 9 * positive);
   // (2 * min(negative, positive) + 1) / run length.
-  let area = textureSampleLevel(u_area_tex, u_linear_smp, vec2<f32>((index + 0.5) / 81.0, 0.5), 0.0).r;
+  let area = select(textureSampleLevel(u_area_tex, u_linear_smp, vec2<f32>((index + 0.5) / 81.0, 0.5), 0.0).r, f32(2 * min(negative, positive) + 1) / f32(negative + positive + 1), max(negative, positive) > 8);
   let response = textureSampleLevel(u_search_tex, u_linear_smp, vec2<f32>((strength * 255.0 + 0.5) / 256.0, 0.5), 0.0).r;
   // An end further than the search range is not seen, so its step is not known.
   var negative_end: f32 = 0.0;

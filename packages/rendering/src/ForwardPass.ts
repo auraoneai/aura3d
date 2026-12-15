@@ -1438,7 +1438,8 @@ export class ForwardPass extends BaseRenderPass {
         if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
           || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
           || Object.values(features.maps).some((value) => value !== undefined) || features.extensions.length
-          || Object.keys(features.features).some((key) => key !== PROGRAM_TRANSPARENCY_FEATURE)) return false;
+          || Object.keys(features.features).some((key) => key !== PROGRAM_TRANSPARENCY_FEATURE
+            && !(key === "a3d.nativePrimitive" && features.features[key] === "triangles"))) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
           || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
@@ -3536,7 +3537,7 @@ export class ForwardPass extends BaseRenderPass {
       ...(environmentItem?.environmentCube?.texture?.dimension === "cube" ? { environment: "pmrem-cube" as const } : {}),
       backgroundCoverage: this.options.backgroundCoverage === true,
       pass: "forward",
-      target: "glsl300es"
+      target: this.options.weightedTransparency && device.kind === "webgpu" ? "wgsl" : "glsl300es"
     });
     return normalized;
   }

@@ -23,6 +23,7 @@ import type { DepthConvention } from "../DepthConvention";
 export const CONTACT_MASK_BLACKBOARD_KEY = "prd02.contactShadowMask";
 
 export interface ContactShadowOptions {
+  readonly lights?: "sun" | "shadowed";
   readonly length?: number;        // metres, default 0.25
   readonly thickness?: number;     // metres, default 0.05
   readonly steps?: number;         // 8 | 12 | 16, default 12

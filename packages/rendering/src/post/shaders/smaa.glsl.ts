@@ -2,7 +2,7 @@
  * Aura3D's three-stage morphological antialiaser for the `smaa` mode.
  *
  * 1. Edges: where a pixel differs from its left and its lower neighbour.
- * 2. Weights: for each edge, the length of the straight run it belongs to (up to eight pixels each way) and, at
+ * 2. Weights: for each edge, the length of the straight run it belongs to (up to 32 pixels each way) and, at
  *    the nearer end of the run, which way the stair step turns. A straight boundary that produces such a run
  *    crosses it from half a pixel on one side to half a pixel on the other, so the part of a pixel it covers is
  *    `0.5 * (1 - (2 * min(a, b) + 1) / (a + b + 1))` for distances `a` and `b` to the two ends: largest at the ends
@@ -11,8 +11,8 @@
  * 3. Blend: each pixel is mixed with up to four neighbours by those coverages, in linear light with associated
  *    alpha.
  *
- * Runs longer than eight pixels to both sides are left alone (an axis-aligned edge needs no smoothing), so slopes
- * shallower than about one in seventeen are only smoothed near their steps. Exact diagonals get a fixed one-eighth
+ * Runs longer than 32 pixels to both sides are left alone (an axis-aligned edge needs no smoothing), so slopes
+ * shallower than about one in 65 are only smoothed near their steps. Exact diagonals get a fixed one-eighth
  * blend per step. A corner of a shape, where the crossing edge continues for a second pixel, stays sharp. The method is independently written from that geometry; it does not use the reference SMAA
  * lookup tables. Each pass writes the whole destination, so pooled targets do not leak an earlier frame.
  */
@@ -20,11 +20,14 @@
 export const SMAA_EDGES_GLSL = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_color;
+uniform int u_edgeMode;
 uniform vec2 u_resolution;
 in vec2 v_uv;
 out vec4 outColor;
 
 float a3dColorDifference(vec4 a, vec4 b) {
+  if (u_edgeMode == 2) return abs(a.a - b.a);
+  if (u_edgeMode == 1) return abs(dot(a.rgb * a.a - b.rgb * b.a, vec3(0.2126, 0.7152, 0.0722)));
   vec4 d = abs(a - b);
   return max(max(d.r, d.g), max(d.b, d.a));
 }
@@ -56,8 +59,8 @@ uniform vec2 u_resolution;
 in vec2 v_uv;
 out vec4 outColor;
 
-// Each edge run has a maximum of eight neighbors in either direction.
-const int A3D_MAX_EDGE_RUN = 8;
+// Each edge run has a maximum of 32 neighbors in either direction.
+const int A3D_MAX_EDGE_RUN = 32;
 bool a3dInside(vec2 uv) {
   return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
 }
@@ -99,9 +102,9 @@ vec2 a3dEdgeWeights(vec2 uv, bool vertical) {
   }
   // Infinite-looking axis-aligned edges already coincide with pixel borders.
   if (negative == A3D_MAX_EDGE_RUN && positive == A3D_MAX_EDGE_RUN) return vec2(0.0);
-  float index = float(negative + (A3D_MAX_EDGE_RUN + 1) * positive);
+  float index = float(negative + 9 * positive);
   // (2 * min(negative, positive) + 1) / run length.
-  float area = textureLod(u_area, vec2((index + 0.5) / 81.0, 0.5), 0.0).r;
+  float area = max(negative, positive) > 8 ? float(2 * min(negative, positive) + 1) / float(negative + positive + 1) : textureLod(u_area, vec2((index + 0.5) / 81.0, 0.5), 0.0).r;
   float response = textureLod(u_search, vec2((strength * 255.0 + 0.5) / 256.0, 0.5), 0.0).r;
   // An end further than the search range is not seen, so its step is not known.
   float negativeEnd = negative < A3D_MAX_EDGE_RUN ? a3dCrossing(uv - tangent * float(negative), towardNeighbour, vertical) : 0.0;

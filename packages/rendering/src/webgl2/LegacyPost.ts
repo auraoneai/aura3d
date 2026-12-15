@@ -3101,6 +3101,7 @@ function toneMappingOperatorId(value: string, neutralCurve: NeutralToneCurveName
   if (value === "linear") return 0;
   if (value === "reinhard") return 1;
   if (value === "aces") return 2;
+  if (value === "cineon") return 8;
   if (value === "filmic") return 3;
   if (value === "uncharted2") return 4;
   if (value === "agx") return 5;

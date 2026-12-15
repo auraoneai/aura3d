@@ -625,6 +625,9 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
         }
         // The mask is marched along the shadow-casting sun and only that light's visibility samples it. With no
         // such light there is no direction to march and no consumer, so do not guess one.
+        if (request.lights && request.lights !== "sun") {
+          warnOnce("CONTACT_SHADOW_LIGHTS_UNSUPPORTED: only the shadow-casting sun is marched. Additional shadowed lights retain their shadow maps.");
+        }
         const { sunDirection } = collectShadowSystemLights(ctx);
         if (!sunDirection) {
           setContactShadowMask(ctx.device, undefined);

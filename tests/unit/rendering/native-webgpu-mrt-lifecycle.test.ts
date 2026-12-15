@@ -89,6 +89,22 @@ function drawCommand(device: WebGPUDevice): DrawCommand {
 }
 
 describe("native WebGPU multiple-color attachment lifecycle", () => {
+  it("clears every scene plane on a full view with no geometry", async () => {
+    const f = await fixture();
+    try {
+      const target = multiTarget(f.device);
+      f.device.beginFrame(2, 2);
+      f.device.setRenderTarget(target);
+      f.device.clearView([0, 0, 0, 0], { color: "clear", depth: "clear" });
+      expect(f.passes).toHaveLength(1);
+      expect(f.passes[0]!.colorAttachments.map(entry => entry.loadOp)).toEqual(["clear", "clear"]);
+      expect(f.passes[0]!.depthStencilAttachment?.depthLoadOp).toBe("clear");
+      expect(f.pipelines).toHaveLength(0);
+      f.device.endFrame();
+      target.dispose();
+    } finally { await f.close(); }
+  });
+
   it("allocates distinct owned color attachments, submits independent state, and retires after a fence", async () => {
     const f = await fixture();
     try {

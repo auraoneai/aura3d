@@ -4,6 +4,7 @@
  * attachment (`webgpu/WebGPUDepthEffects.ts`). Covers the option resolution, the
  * renderer route (what reaches `presentLdrPostprocess`) and the device chain.
  */
+import { reproject, upscale } from "../../../packages/engine/src/agent-api/post/reconstruction";
 import { describe, expect, it, vi } from "vitest";
 import { MockRenderDevice, type LdrPostprocessPresentationOptions, type RenderDevice, type RenderTarget } from "../../../packages/rendering/src/RenderDevice";
 import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
@@ -363,6 +364,42 @@ describe("WebGPU device depth stages", () => {
       expect(f.passes.filter(label => label === "webgpu-motion-tile-pass")).toHaveLength(2);
       expect(f.resolveHistory).toEqual([0, 1]);
     } finally { postDiagnostics.resetScope(scopeId); geometry.dispose(); owner.dispose(); f.device.dispose(); }
+  });
+
+  it("binds reproject guides before S5 and sharpens display-size history after it", async () => {
+    const f = await deviceFixture(1, false);
+    setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
+    const owner = new TemporalHistory(), scopeId = {}, cam = camera();
+    const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
+    const customPasses = [reproject(), upscale({ mode: "temporal" })].map(pass => ({
+      ...pass, inputs: pass.inputs ?? ["color"], id: pass.name, owner: "prd03", space: "linear-hdr", enabled: () => true, uniforms: () => pass.uniforms
+    }));
+    try {
+      for (const frameId of [1, 2]) {
+        f.device.beginFrame(16, 8);
+        const temporal = owner.prepare(f.device, 16, 8, [], Float32Array.from(cam.viewProjectionMatrix), {
+          viewId: "view", frameId, jitter: true, motion: "renderer", projection: Float32Array.from(cam.projectionMatrix),
+          reconstruction: "temporal", outputWidth: 24, outputHeight: 12
+        });
+        f.device.endFrame();
+        expect([temporal.history.width, temporal.history.height]).toEqual([24, 12]);
+        const diagnosticToken = postDiagnostics.begin(scopeId, "view", frameId);
+        post.executePostprocess({
+          v2: true, toneMapping: { operator: "aces" }, temporal: { sceneKey: "s" }, taa: { temporal },
+          pipeline: { antiAliasing: "taa", taa: {}, customPasses },
+          cameraFrame: cam, postFrameContext: { scopeId, viewId: "view", frameId, diagnosticToken }
+        } as unknown as RendererPostProcessOptions, [f.source], f.outputTarget);
+        expect(postSkippedReasons(diagnosticToken)).toEqual([]);
+        owner.commit("view", frameId);
+      }
+      expect(f.resolveHistory).toEqual([0, 1]);
+      expect(f.passes.filter(name => /^webgpu-(custom|taa-v2-resolve)/.test(name))).toEqual(Array(2).fill([
+        "webgpu-custom:reproject-pass", "webgpu-taa-v2-resolve-pass", "webgpu-custom:upscale-pass"
+      ]).flat());
+      for (const name of ["velocity", "previousDepth", "normal"]) {
+        expect(f.passes.filter(label => label === `webgpu-chain-${name}-pass`)).toHaveLength(2);
+      }
+    } finally { postDiagnostics.resetScope(scopeId); owner.dispose(); f.device.dispose(); }
   });
 
   it("seeds, reuses and invalidates native S5 history independently per view before tone mapping", async () => {

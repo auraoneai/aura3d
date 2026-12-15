@@ -18,6 +18,8 @@ export interface AuraGodRaysLightSource {
 }
 
 export interface AuraGodRaysOptions {
+  /** Integrate the current shadow-casting sun along each view ray. Requires source "sun". */
+  readonly mode?: "radial" | "shadow-integrated";
   readonly name?: string;
   /**
    * Where the shafts radiate from: `"sun"` (default) is the strongest directional light in the scene; a `[x, y, z]` world
@@ -100,6 +102,8 @@ export const visualEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
    * `app.diagnostics` carries the degradation instead of failing the frame. Tier `Low` turns the stage off.
    */
   godRays: (options: AuraGodRaysOptions = {}): AuraNodeBuilder<AuraEffectNode> => {
+    if (options.mode !== undefined && options.mode !== "radial" && options.mode !== "shadow-integrated") throw new RangeError("effects.godRays: invalid mode");
+    if (options.mode === "shadow-integrated" && (options.source ?? "sun") !== "sun") throw new RangeError("effects.godRays: shadow-integrated mode requires the shadow-casting sun");
     const decay = options.decay ?? 0.94;
     if (!Number.isFinite(decay) || decay < 0.5 || decay > 0.995) throw new RangeError("effects.godRays: decay must be in [0.5, 0.995]");
     const samples = options.samples ?? 48;
@@ -116,8 +120,9 @@ export const visualEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       color: options.color ?? "#fff1d0",
       density: options.medium ?? 0.18,
       ...sourceFields(options.source),
+      ...(options.mode === "shadow-integrated" ? { godRayShadow: "sun" } : {}),
       ...(options.density !== undefined ? { godRayDensity: options.density } : {}),
-      postAuthored: ["intensity", "decay", "samples", "color", "density", "lightPosition", "godRayDirection", "godRayDensity"]
+      postAuthored: [...(options.mode === "shadow-integrated" ? ["godRayShadow"] : []), "intensity", "decay", "samples", "color", "density", "lightPosition", "godRayDirection", "godRayDensity"]
     } as unknown as AuraEffectNode;
     return new AuraNodeBuilder<AuraEffectNode>(node);
   },

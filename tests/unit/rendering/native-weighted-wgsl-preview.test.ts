@@ -11,7 +11,6 @@ import "../../../packages/rendering/src/lanes/prd06";
 import "../../../packages/engine/src/agent-api/compiler/lines";
 import type { QrFlags } from "../../../packages/rendering/src/contracts/core";
 import { registerShaderFeature, type ProgramFeatures } from "../../../packages/rendering/src/contracts/program";
-import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { ProgramCache } from "../../../packages/rendering/src/program/ProgramCache";
 import { deriveShaderDataLayout, writeShaderData } from "../../../packages/rendering/src/webgpu/ShaderDataLayout";
@@ -79,7 +78,7 @@ const combinations: readonly Partial<ProgramGraphFeatures>[] = [
 ];
 
 describe("source-only generated weighted WGSL", () => {
-  it("keys both phases independently and never authorizes the runtime WGSL bridge", () => {
+  it("keys both phases independently and authorizes the runtime bridge only for generated programs", () => {
     const first = preview("accumulation", { features: { "a3d.clipping": true }, maps: { baseColor: map0 } });
     const again = preview("accumulation", { maps: { baseColor: { transform: false, uvSet: 0 } }, features: { "a3d.clipping": true } });
     const reveal = preview("revealage", { features: { "a3d.clipping": true }, maps: { baseColor: map0 } });
@@ -94,8 +93,11 @@ describe("source-only generated weighted WGSL", () => {
     expect(first.fragment).toContain(first.vertex.match(/a3d-generated-program:[0-9a-f]+/)![0]);
     expect(isBuiltinGeneratedWgsl(first)).toBe(false);
     expect(isBuiltinGeneratedWgsl(ordinary)).toBe(true);
-    expect(() => generateProgramImpl(features("accumulation"), { flags })).toThrow("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL");
-    expect(() => generateProgramImpl(features("revealage"), { flags })).toThrow("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL");
+    for (const phase of ["accumulation", "revealage"] as const) {
+      const program = generateProgramImpl(features(phase), { flags });
+      expect(isBuiltinGeneratedWgsl(program)).toBe(true);
+      expect(program.fragment).toContain("a3dWeightedDepthRetains");
+    }
   });
 
   it("keys resolved compiler flags as well as the feature record", () => {
@@ -339,16 +341,7 @@ describe("source-only generated weighted WGSL", () => {
     }
   });
 
-  it("leaves ProgramCache and the actual native device's descriptor path fail-closed", async () => {
-    const f = features("accumulation");
-    const mock = new MockRenderDevice();
-    const cache = new ProgramCache(mock, { flags, parallelCompile: false });
-    try {
-      const handle = cache.acquire(f);
-      expect(handle.status).toBe("failed");
-      expect(handle.error).toContain("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL");
-    } finally { cache.dispose(); mock.dispose(); }
-
+  it("admits generated descriptors through ProgramCache and rejects unreflected WGSL", async () => {
     const modules: string[] = [];
     const native = {
       queue: { writeBuffer() {}, submit() {} },
@@ -359,14 +352,17 @@ describe("source-only generated weighted WGSL", () => {
     try {
       for (const lighting of ["unlit", "lit"] as const) {
         const source = preview("accumulation", { lighting });
-        const glsl = generateProgramImpl({ ...source.descriptor!.features, target: "glsl300es" }, { flags });
-        expect(() => device.createShaderProgram({ label: "weighted-source-only", marker: GENERATED_PROGRAM_MARKER,
-          vertex: glsl.vertex, fragment: glsl.fragment, generatedProgram: source.descriptor })).toThrow(/a3d\.transparency/);
+        const cache = new ProgramCache(device, { flags, parallelCompile: false });
+        try {
+          const handle = cache.acquire(features("accumulation", { lighting }));
+          expect(handle.status, handle.error).toBe("ready");
+          expect(handle.program?.reflection.uniforms.has("u_a3dOpaqueDepth")).toBe(true);
+        } finally { cache.dispose(); }
         expect(() => device.createShaderProgram({ label: "weighted-raw", marker: GENERATED_PROGRAM_MARKER,
           vertex: source.vertex, fragment: source.fragment, generatedProgram: source.descriptor }))
           .toThrow(/reflection/i);
       }
-      expect(modules).toEqual([]);
+      expect(modules.filter(source => source.includes("a3dWeightedDepthRetains"))).toHaveLength(2);
     } finally { device.dispose(); }
   });
 });

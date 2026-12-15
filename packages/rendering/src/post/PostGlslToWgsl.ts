@@ -593,7 +593,7 @@ interface Sym {
 interface Signature { readonly decl: FunctionDecl; readonly wgslName: string }
 type Typed = readonly [code: string, type: string];
 
-const BUILTIN_SAMPLERS = ["u_color", "u_depthLinear", "u_velocity", "u_normal", "u_reactive"] as const;
+const BUILTIN_SAMPLERS = ["u_color", "u_depthLinear", "u_velocity", "u_normal", "u_reactive", "u_previousDepth"] as const;
 /** Same-type functions: the result has the type of the first argument. */
 const SAME_TYPE: Readonly<Record<string, string>> = {
   sin: "sin", cos: "cos", tan: "tan", asin: "asin", acos: "acos", sinh: "sinh", cosh: "cosh", tanh: "tanh", radians: "radians", degrees: "degrees",

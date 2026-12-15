@@ -66,6 +66,7 @@ uniform highp sampler2D u_depthHalf;
 uniform float u_far;
 uniform float u_aoFallbackStrength;
 uniform bool u_aoMultiBounce;
+uniform bool u_visualize;
 out vec4 o_color;
 ${BILATERAL_WEIGHTS}
 // Jimenez 2016 multi-bounce polynomial, albedoProxy ρ = 0.5.
@@ -108,6 +109,7 @@ void main() {
   float aoMB = u_aoMultiBounce ? aoMultiBounce(ao) : ao;
 
   float sky = step(u_far * 0.999, fullZ);
+  if (u_visualize) { o_color = vec4(vec3(mix(ao, 1.0, sky)), 1.0); return; }
   float w;
   float payload = mod(hdr.a, 4.0);
   if (payload >= 1.5) {

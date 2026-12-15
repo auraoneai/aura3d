@@ -1049,11 +1049,14 @@ function createProductionRuntimeRendererInputOwned(
   }
   const unsupportedTemporal = items.find(item => {
     const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
-    return Boolean(item.skinning || item.morphTargets?.length || item.instanceTransforms?.length || item.geometry.topology !== "triangles" || base?.renderState.blend);
+    // The v2 object motion pass handles instances and current/previous deformation.
+    const legacyOnly = authoredPostContextFor(canvas)?.flags.post !== true;
+    return Boolean((legacyOnly && (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length)) ||
+      item.geometry.topology !== "triangles" || base?.renderState.blend);
   });
   const temporalRequested = getFlatSnapshotNodes().some(node => node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode === "taa")));
   for (const warning of runtimeWarnings) if (warning.startsWith("TEMPORAL_UNSUPPORTED_GEOMETRY:")) runtimeWarnings.delete(warning);
-  if (temporalRequested && unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires opaque rigid noninstanced triangles`);
+  if (temporalRequested && unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires supported opaque triangle motion`);
   // PRD-03 Phase 4: under flag-on a compatibility-injected postprocess chain is
   // a legacy catalog — warn and drop it; the v2 builder is the single chain.
   const injectedPostprocess = compatibility?.source.postprocess;
@@ -1107,6 +1110,7 @@ function createProductionRuntimeRendererInputOwned(
     ...(compatibility?.source ?? {}),
     collectRenderItems: () => items,
     ...(sceneClipping ? { globalClipping: sceneClipping } : {}),
+    ...(snapshot.transparencyMode ? { transparencyMode: snapshot.transparencyMode } : {}),
     cameraPolicy: compatibility?.source.cameraPolicy ?? "require",
     // Flag-on the resolved AA (tier/auto → TAA) decides batching too — a scene
     // whose postprocess carries a temporal bag can't static-batch (velocity).
