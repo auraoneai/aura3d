@@ -12855,6 +12855,9 @@ export class WebGPUDevice implements RenderDevice {
     data[128] = uniformNumber(command.uniforms?.get("u_normalTextureEnabled"), normalBinding ? 1 : 0);
     data[129] = uniformNumber(command.uniforms?.get("u_normalScale"), 1);
     data[130] = uniformNumber(command.uniforms?.get("u_occlusionStrength"), 1);
+    // Reuse an unused vec4 without changing any subsequent uniform offsets.
+    data.set(uniformVec3(command.uniforms?.get("u_emissiveColor")) ?? [0, 0, 0], 132);
+    data[135] = uniformNumber(command.uniforms?.get("u_emissiveStrength"), 1);
     data[160] = uniformNumber(command.uniforms?.get("u_alphaCutoff"), 0);
     data[161] = uniformNumber(command.uniforms?.get("u_transmissionFactor"), 0);
     data[162] = uniformNumber(command.uniforms?.get("u_diffuseTransmissionFactor"), 0);
@@ -14425,7 +14428,7 @@ function nativeUniformStruct(): string {
   joint1: mat4x4<f32>,
   morph0: vec4<f32>,
   // (joint palette appended at struct end below as \`joints\` for 96-joint WebGL2 parity)
-  morph1: vec4<f32>,
+  emissive: vec4<f32>,
   morph2: vec4<f32>,
   morph3: vec4<f32>,
   morph4: vec4<f32>,
@@ -14721,7 +14724,7 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
   }
   let legacyDirect = (diffuse + specular) * nDotL * 2.25 * shadow;
   let litOpaqueLinearColor = environment + select(legacyDirect, clusteredDirect, u_draw.materialFlags.w > 0.5)
-    ${atlas ? "+ atlasExtensionLighting(normal, tangentFrame, viewDirection, lightDirection, uv, uv1, shadow, environmentExtensionRadiance, f0, roughness) + u_atlas.emissive.rgb * u_atlas.factors.y * mix(vec3<f32>(1.0), textureSample(u_emissiveTexture, u_emissiveSampler, atlasUv(4u, uv, uv1)).rgb, u_atlas.maps[4].control.z)" : ""};
+    ${atlas ? "+ atlasExtensionLighting(normal, tangentFrame, viewDirection, lightDirection, uv, uv1, shadow, environmentExtensionRadiance, f0, roughness) + u_atlas.emissive.rgb * u_atlas.factors.y * mix(vec3<f32>(1.0), textureSample(u_emissiveTexture, u_emissiveSampler, atlasUv(4u, uv, uv1)).rgb, u_atlas.maps[4].control.z)" : "+ u_draw.emissive.rgb * u_draw.emissive.w"};
   let opaqueLinearColor = litOpaqueLinearColor;
   let transmittedTint = baseColor * u_draw.params.w * (0.18 + 0.42 * clamp(1.0 - roughness, 0.0, 1.0)) + environmentSpecularContribution * 1.35;
   let linearColor = mix(opaqueLinearColor, opaqueLinearColor * 0.22 + transmittedTint, transmission);
