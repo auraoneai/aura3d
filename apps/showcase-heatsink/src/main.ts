@@ -399,8 +399,14 @@ async function boot(): Promise<void> {
     if (on === boostBlurOn) return;
     boostBlurOn = on;
     try {
-      if (on) auraApp.post?.setEffect("motionBlur", { intensity: CIRCUIT_LOOKS[race.circuit].boostMotionBlur });
-      auraApp.post?.setEffectEnabled("motionBlur", on);
+      // 6.0 uplift: the scene mounts a cruise motion blur (unless reduced motion); boost raises it and releasing drops it back
+      const look = CIRCUIT_LOOKS[race.circuit];
+      if (sceneReducedMotion) {
+        if (on) auraApp.post?.setEffect("motionBlur", { intensity: look.boostMotionBlur });
+        auraApp.post?.setEffectEnabled("motionBlur", on);
+      } else {
+        auraApp.post?.setEffect("motionBlur", { intensity: on ? look.boostMotionBlur : look.cruiseMotionBlur });
+      }
     } catch {
       // A post surface without runtime control keeps the chain unchanged.
     }

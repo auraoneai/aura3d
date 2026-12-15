@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "810ad3a92b0344604cf13be0d9f0981f3807f41ae29178997304897fa14a1563"
+        "sha256": "f59079e614b61fe006760f5d6f3c6fc47ce43718de2e71715370af63bd672858"
       },
       "sourceDependencies": [
         {
@@ -3547,7 +3547,7 @@
         },
         {
           "path": "apps/showcase-roadster-rush/src/art/paint.ts",
-          "sha256": "a48bd44fdf7911b07da8a90b0f05e999ac2adfe6a919c933190b7f453b426fa8"
+          "sha256": "9993886267e66cffa3d540a03593f9b36e4d69e94f9bd9d2392ab24d8e51f733"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3693,7 +3693,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "b9a3f2314fc2a6cf7a21bc564e5b28b36817b451457e005e15e836efff2a12b5"
+          "sha256": "59c68c05dcf45801df3d34bc0c220ccee4e74be1384503d35cb7272ac3be9bca"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3725,7 +3725,7 @@
         },
         {
           "path": "examples/heatsink-port/art/look.ts",
-          "sha256": "b0149016c51e41e55f648eb4a649d3d92a1e1ad5a3793affbf1eb7c68b20ed36"
+          "sha256": "be73a1c3a180ca8baef5c7f4ba2e070f1634c270730c70d7a3f775ef7e66c89c"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3796,7 +3796,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "b9a3f2314fc2a6cf7a21bc564e5b28b36817b451457e005e15e836efff2a12b5"
+          "sha256": "59c68c05dcf45801df3d34bc0c220ccee4e74be1384503d35cb7272ac3be9bca"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3828,7 +3828,7 @@
         },
         {
           "path": "examples/heatsink-port/art/look.ts",
-          "sha256": "b0149016c51e41e55f648eb4a649d3d92a1e1ad5a3793affbf1eb7c68b20ed36"
+          "sha256": "be73a1c3a180ca8baef5c7f4ba2e070f1634c270730c70d7a3f775ef7e66c89c"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3887,7 +3887,7 @@
       },
       "source": {
         "path": "examples/drift-and-deliver-port/main.ts",
-        "sha256": "aead7201eb3864422d3d9dc644f0eb0c8921cb0e5cf8eaee737ec7eb6a19922a"
+        "sha256": "03c7e30bef237221114e48ab34d7d9fc874d8133188868a013e8ae7c6f0a3d68"
       },
       "sourceDependencies": [
         {
@@ -3908,7 +3908,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/phases.ts",
-          "sha256": "88ac11098b25d28b484d9095af21ab9f6bc3e822e8a9ac4fdaf711825af1ac43"
+          "sha256": "374aba5e6c17d43bf69a4de7ca076eec8e49e8de5e5cc360e7089b5b7231e0a9"
         },
         {
           "path": "examples/drift-and-deliver-port/cinema.ts",
@@ -3988,7 +3988,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
-          "sha256": "aead7201eb3864422d3d9dc644f0eb0c8921cb0e5cf8eaee737ec7eb6a19922a"
+          "sha256": "03c7e30bef237221114e48ab34d7d9fc874d8133188868a013e8ae7c6f0a3d68"
         },
         {
           "path": "examples/drift-and-deliver-port/chase.ts",
@@ -4004,7 +4004,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/phases.ts",
-          "sha256": "88ac11098b25d28b484d9095af21ab9f6bc3e822e8a9ac4fdaf711825af1ac43"
+          "sha256": "374aba5e6c17d43bf69a4de7ca076eec8e49e8de5e5cc360e7089b5b7231e0a9"
         },
         {
           "path": "examples/drift-and-deliver-port/cinema.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "d778f15c8d6f541cc116c42974cd91536b34b29f5ad5ac52d4f8e1d29abc4a67"
+          "sha256": "39e1665e885f23cec553ea1fbc0237eb416013f6899cf39be0ac8d2b0d3617da"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4773,7 +4773,7 @@
         },
         {
           "path": "examples/roadster-hours-port/art/look.ts",
-          "sha256": "97f73103d548fa3a035217904edbe0dc3e4d158379d61aa9ae78f21dbcaa7bbf"
+          "sha256": "98c8a99b2470e2e71170873fe6d27822e43d8329da27eaab33f33821633cb402"
         },
         {
           "path": "examples/roadster-hours-port/index.html",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "d778f15c8d6f541cc116c42974cd91536b34b29f5ad5ac52d4f8e1d29abc4a67"
+          "sha256": "39e1665e885f23cec553ea1fbc0237eb416013f6899cf39be0ac8d2b0d3617da"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4897,7 +4897,7 @@
         },
         {
           "path": "examples/roadster-hours-port/art/look.ts",
-          "sha256": "97f73103d548fa3a035217904edbe0dc3e4d158379d61aa9ae78f21dbcaa7bbf"
+          "sha256": "98c8a99b2470e2e71170873fe6d27822e43d8329da27eaab33f33821633cb402"
         },
         {
           "path": "examples/roadster-hours-port/index.html",
@@ -5457,12 +5457,12 @@
       },
       "source": {
         "path": "examples/strange-orbit-port/main.ts",
-        "sha256": "d4d83d3fe72688fc5ca1a0773d43f1be9fee6210ba2e1beae32b0ff1d22cfaf7"
+        "sha256": "e6ef65a38b3da6e985164a33f3052b35e64801826b9004773a59c65be9b6568e"
       },
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "cbfd4bb7e8259e839733b5260ad309a3d033bbe5edc03092813b3fa0a88ad0e8"
+          "sha256": "174f7950ffb11cf9324642405b025f1d64e185effacdf88427fba583263d7ec3"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
@@ -5478,15 +5478,15 @@
         },
         {
           "path": "examples/strange-orbit-port/shaders.ts",
-          "sha256": "8a216365b9662311c01dbd9d6424ec529eb381f85bc6781013c605897d76e644"
+          "sha256": "391a6cb631f97ba91aee3da2950904553968274fef45e3cda19f4ed57513b33a"
         },
         {
           "path": "examples/strange-orbit-port/art/director.ts",
-          "sha256": "ca3bf45d5fc43e018d42f32a1ea51e957291b6d1ab2599fda4ff191628c5e8fd"
+          "sha256": "f5d7a74396ea8412ce7d3983759db94f3dc8f7e03865815406d82f7c90fada6c"
         },
         {
           "path": "examples/strange-orbit-port/art/look.ts",
-          "sha256": "1df36a408c238c6570ce6189bab2632322f9e2e0abf4ad4cd59fa62e730d50bb"
+          "sha256": "76c5ee95f848507990a70661598ca53aeeb6c7acf10e68c55900eed39bdce0ad"
         },
         {
           "path": "examples/strange-orbit-port/index.html",
@@ -5549,11 +5549,11 @@
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/main.ts",
-          "sha256": "d4d83d3fe72688fc5ca1a0773d43f1be9fee6210ba2e1beae32b0ff1d22cfaf7"
+          "sha256": "e6ef65a38b3da6e985164a33f3052b35e64801826b9004773a59c65be9b6568e"
         },
         {
           "path": "examples/strange-orbit-port/world.ts",
-          "sha256": "cbfd4bb7e8259e839733b5260ad309a3d033bbe5edc03092813b3fa0a88ad0e8"
+          "sha256": "174f7950ffb11cf9324642405b025f1d64e185effacdf88427fba583263d7ec3"
         },
         {
           "path": "examples/strange-orbit-port/track.ts",
@@ -5569,15 +5569,15 @@
         },
         {
           "path": "examples/strange-orbit-port/shaders.ts",
-          "sha256": "8a216365b9662311c01dbd9d6424ec529eb381f85bc6781013c605897d76e644"
+          "sha256": "391a6cb631f97ba91aee3da2950904553968274fef45e3cda19f4ed57513b33a"
         },
         {
           "path": "examples/strange-orbit-port/art/director.ts",
-          "sha256": "ca3bf45d5fc43e018d42f32a1ea51e957291b6d1ab2599fda4ff191628c5e8fd"
+          "sha256": "f5d7a74396ea8412ce7d3983759db94f3dc8f7e03865815406d82f7c90fada6c"
         },
         {
           "path": "examples/strange-orbit-port/art/look.ts",
-          "sha256": "1df36a408c238c6570ce6189bab2632322f9e2e0abf4ad4cd59fa62e730d50bb"
+          "sha256": "76c5ee95f848507990a70661598ca53aeeb6c7acf10e68c55900eed39bdce0ad"
         },
         {
           "path": "apps/showcase-strange-orbit-port/index.html",
@@ -6035,7 +6035,7 @@
       },
       "source": {
         "path": "apps/showcase-heatsink/src/main.ts",
-        "sha256": "a45cfb81a60e3b5e5a2659ffe17f07cb6f93b624426c144677dd727a9b2c0bde"
+        "sha256": "d26c422d448be63327de96ca59bfaa0ce1dba1043c523df2ad8cbf9d7d35d804"
       },
       "sourceDependencies": [
         {
@@ -6060,7 +6060,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/scene.ts",
-          "sha256": "f540a055f544f68b7050bcd67d482f0db1265905268b9b7625c6407a4817a1ba"
+          "sha256": "0e232f800dea6e48f9ce6f4ed2ebe82c5fa6c81f229dbca53eefdca5b493d2c5"
         },
         {
           "path": "apps/showcase-heatsink/src/shaders.ts",
@@ -6068,7 +6068,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/look.ts",
-          "sha256": "402947fdbc540ca16fba745e717c92bd0b40e7a751838e6e35209fe9e0ae24de"
+          "sha256": "d169040b662ef76846d63ef45cabc9c648290b4b00c7863eff702b582cb5f8dc"
         },
         {
           "path": "apps/showcase-heatsink/src/aura-assets.ts",
