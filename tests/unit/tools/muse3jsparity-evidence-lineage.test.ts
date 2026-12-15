@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { artifact, SOURCE_AUDIT_BASELINE, isSourceInput, MAX_COMPARISON_AGE_MS, resolveQuarantine, sourceIdentity, validateReceipt, writeImmutableJson } from '../../../tools/muse3jsparity-readiness/evidence-lineage';
 import type { Artifact, ProducerReceipt, QuarantineEvent, SourceIdentity } from '../../../tools/muse3jsparity-readiness/evidence-lineage';
 let root: string;
@@ -161,6 +161,8 @@ describe('immutable producer lineage', () => {
     const releaseIdentity = await import('../../../tools/release/source-identity.mjs');
     const repo = mkdtempSync(join(tmpdir(), 'muse301-source-identity-'));
     try {
+      // The temporary Git repository has no staged CI manifest.
+      vi.stubEnv('AURA3D_SOURCE_MANIFEST', undefined);
       mkdirSync(join(repo, 'src'));
       writeFileSync(join(repo, 'muse3jsparity-3.0.1-PRD.md'), '- [ ] requirement\n');
       writeFileSync(join(repo, 'BUNDLE_SIZES.md'), '# Generated bundle report\n');
@@ -201,7 +203,7 @@ describe('immutable producer lineage', () => {
       const lockChanged = sourceIdentity(repo);
       expect(lockChanged.fingerprint).not.toBe(initial.fingerprint);
       expect(lockChanged.lockfileSha256).not.toBe(initial.lockfileSha256);
-    } finally { rmSync(repo, {recursive: true, force: true}); }
+    } finally { vi.unstubAllEnvs(); rmSync(repo, {recursive: true, force: true}); }
   });
 
 });

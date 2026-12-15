@@ -156,9 +156,10 @@ describe("direct-light selection metadata", () => {
     expect(Object.isFrozen(empty.inputLights)).toBe(true);
   });
 
-  it("preserves the complete packed bytes, diagnostics, and local shadow slot", () => {
+  it.each([undefined, 0, 1, 2])("preserves the complete packed bytes, diagnostics, and local shadow slot for decay %s", (decay) => {
     const light: LocalShadowedLight = {
       ...point("shadowed", 2),
+      ...(decay === undefined ? {} : { decay }),
       color: [1, 0.5, 0.25],
       position: [1, 2, 3],
       castsShadow: true,
@@ -172,7 +173,8 @@ describe("direct-light selection metadata", () => {
       1, 2, 3, 5,
       0, -1, 0, 1,
       0, 0, 1, 1,
-      1, 0, 0, 4,
+      // R187-198 uses right.x for the point-light exponent, defaulting to inverse square.
+      decay ?? 2, 0, 0, 4,
       0, 1, 0, 0
     ]);
 

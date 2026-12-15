@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
 import { webgl2DeviceHost } from "../../../packages/rendering/src/webgl2/Counters";
-import { gpuTimingBackendForDevice } from "../../../packages/rendering/src/quality/DeviceProbe";
+import { frameStatsForDevice, gpuTimingBackendForDevice } from "../../../packages/rendering/src/quality/DeviceProbe";
 
 type FenceStatus = "signaled" | "timeout" | "failed";
 
@@ -95,6 +95,22 @@ describe("WebGL2Device.whenDisposed", () => {
     expect(ctx.queries.size).toBe(0);
     expect(ctx.deleteQuery).toHaveBeenCalledTimes(2);
     expect(gpuTimingBackendForDevice(ctx.device)).toBeNull();
+  });
+
+  it("retires pending inspection segments without disturbing a second device", () => {
+    const first = makeDevice(true);
+    const second = makeDevice(true);
+    for (const { device, queries } of [first, second]) {
+      const stats = frameStatsForDevice(device);
+      const token = stats.beginSegment("frame")!;
+      stats.endSegment(token, () => {});
+      expect(queries.size).toBe(1);
+    }
+    first.device.dispose();
+    expect(first.queries.size).toBe(0);
+    expect(second.queries.size).toBe(1);
+    second.device.dispose();
+    expect(second.queries.size).toBe(0);
   });
 
   it("rejects before disposal has started", async () => {

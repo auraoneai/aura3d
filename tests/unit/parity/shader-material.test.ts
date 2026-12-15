@@ -58,9 +58,35 @@ describe("material.custom(spec) — SH-02 factory + validation", () => {
 
   it("rejects reserved built-in uniform names and bad types/values", () => {
     expect(() => assertAuraCustomMaterialSpec(baseSpec({ uniforms: { uTime: "f32" } }))).toThrowError(/reserved/);
-    expect(() => assertAuraCustomMaterialSpec(baseSpec({ uniforms: { foo: "textureCube" as never } }))).toThrowError(/unsupported type/);
+    expect(() => assertAuraCustomMaterialSpec(baseSpec({ uniforms: { foo: "textureCubeArray" as never } }))).toThrowError(/unsupported type/);
     expect(() => assertAuraCustomMaterialSpec(baseSpec({ uniforms: { "bad-name!": "f32" } }))).toThrowError(/identifier/);
     expect(() => assertAuraCustomMaterialSpec(baseSpec({ uniforms: { v: { type: "vec3", value: [1, 2] } } }))).toThrowError(/3 scalar/);
+  });
+
+  it.each(["textureCube", "texture-cube"] as const)("binds %s as a cube sampler and rejects a flat texture", type => {
+    const cubeFaces = (["px", "nx", "py", "ny", "pz", "nz"] as const).map(face => ({
+      face, mipLevels: [{ width: 1, height: 1, data: new Uint8Array([255, 0, 0, 255]) }]
+    }));
+    const cube = new Texture({ width: 1, height: 1, dimension: "cube", cubeFaces });
+    const flat = new Texture({ width: 1, height: 1 });
+    const spec = (value: Texture) => baseSpec({
+      glsl: { fragment: "out vec4 outColor; void main() { outColor = texture(env, vec3(1.0, 0.0, 0.0)); }" },
+      uniforms: { env: { type, value } }
+    });
+    assertAuraCustomMaterialSpec(spec(cube));
+    const instance = createCustomShaderMaterial(spec(cube));
+    try {
+      const binding = instance.getParameter("u_env");
+      expect(isTextureBinding(binding) && binding.texture).toBe(cube);
+      const compiled = instance.compile(new MockRenderDevice());
+      expect(compiled.ok).toBe(true);
+      expect(new MaterialBinding().bind(instance, compiled.program!).uniforms.get("u_env")).toBe(binding);
+      expect(() => assertAuraCustomMaterialSpec(spec(flat))).toThrowError(/color cube texture/);
+    } finally {
+      instance.dispose();
+      flat.dispose();
+      cube.dispose();
+    }
   });
 
   it("rejects transparent + depthWrite and custom blending", () => {

@@ -59,6 +59,10 @@ function makeContext() {
     getParameter: (name: number) => name === c("MAX_VERTEX_ATTRIBS") || name === c("MAX_TEXTURE_IMAGE_UNITS") ? 16
       : name === c("MAX_SAMPLES") ? 4 : name === c("MAX_TEXTURE_SIZE") ? 4096
       : name === c("ACTIVE_TEXTURE") ? active : name === c("TEXTURE_BINDING_2D") ? binding : 0,
+    getInternalformatParameter: (target: number, format: number, pname: number) => {
+      if (target !== c("RENDERBUFFER") || pname !== c("SAMPLES")) throw new Error("Unexpected WebGL format query");
+      return format === c("RGBA8") ? new Int32Array([4, 2]) : new Int32Array();
+    },
     getExtension: () => null,
     createTexture: () => ({ id: ++id }), deleteTexture: record("deleteTexture"),
     bindTexture: (target: number, value: unknown) => { binding = value; calls.push({ name: "bindTexture", args: [target, value] }); },

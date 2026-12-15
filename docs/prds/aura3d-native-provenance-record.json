@@ -641,18 +641,19 @@
     }
   ],
   "packages/rendering/src/geometry/Support.ts": {
-    "sha256": "ed5e32ccb412a27321e1bb191ac3dba89ab385f8c302cf932a7c4dbf80a513e6",
+    "sha256": "f3f2e7116c2d1e8eaefa6a31080169d1bf1c96d1d1c60d36b7725335bb6aa487",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-13",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Curve3Adapter, rotation-minimizing frames and rotationAxisMatrix rewritten 2026-11-02 from published methods: chord-length arc tables, double-reflection frames (Wang, Juttler, Zheng, Liu, ACM TOG 27(1) 2008), vector form of Rodrigues' rotation formula; triangulation delegates to @aura3d/math independent/PolygonTriangulation.ts.",
       "Similarity vs the attributed port (fa6d99cd1): rewritten curve/frame/rotation section 10.0% 8-token containment, longest shared run 37 tokens (public Curve method signatures getPointAt/getTangentAt/getPoint); whole file 20.1%, shared runs are Aura-authored mesh plumbing kept from that revision (node --experimental-strip-types tools/native-runtime-audit/revision-similarity.ts packages/rendering/src/geometry/Support.ts fa6d99cd1).",
-      "Equivalent-contract tests: tests/unit/parity/geometry-counts.test.ts, tests/unit/geometry/native-curve-frames.test.ts, tests/unit/geometry/native-independent-extrusion.test.ts, tests/unit/agent-api/native-independent-extrusion-scene.test.ts, tests/unit/geometry/native-independent-shape-runtime.test.ts (63 passed, 2026-11-02)."
+      "Equivalent-contract tests: tests/unit/parity/geometry-counts.test.ts, tests/unit/geometry/native-curve-frames.test.ts, tests/unit/geometry/native-independent-extrusion.test.ts, tests/unit/agent-api/native-independent-extrusion-scene.test.ts, tests/unit/geometry/native-independent-shape-runtime.test.ts (63 passed, 2026-11-02).",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. 1bfb3409e and d7c77d368 share segment validation, pass the segment count to the sampled shape and normalize explicit travel distance against the existing chord-length table."
     ]
   },
   "packages/rendering/src/geometry/Extrude.ts": {
-    "sha256": "6f2eb197fbd23dad6c80a534dc6a498125b952513a9180e523e8a3c479d4b553",
+    "sha256": "1e0d85afdbe7236495815ec49e59871e1a4b3ce025567ea825881e7e5c03dca8",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-13",
     "replacementStatus": "independent",
@@ -660,17 +661,19 @@
       "Reviewed 2026-11-02: no code carried from the earlier port; miter-bisector corner offsets, quarter-ellipse bevel profile, rotation-minimizing path frames. Option defaults, cap/wall groups and planar wall UV rule are the documented 4.x compatibility contract (see file header).",
       "Similarity vs fa6d99cd1: 4.2% containment, longest shared run 57 tokens = the ExtrudeParityParams option declarations (node --experimental-strip-types tools/native-runtime-audit/revision-similarity.ts packages/rendering/src/geometry/Extrude.ts fa6d99cd1).",
       "Equivalent-contract tests: tests/unit/parity/geometry-counts.test.ts, tests/unit/geometry/native-curve-frames.test.ts, tests/unit/geometry/native-independent-extrusion.test.ts, tests/unit/agent-api/native-independent-extrusion-scene.test.ts, tests/unit/geometry/native-independent-shape-runtime.test.ts (63 passed, 2026-11-02).",
-      "2026-11-19 (5.6.1 candidate): conformCapToRings splits cap triangles at ring vertices the @aura3d/math triangulator omits between collinear neighbours, so caps share every edge with the wall/bevel quads (T-junction hairline cracks on the homepage ribbon). Aura-authored; regression: tests/unit/geometry/extrude-cap-wall-conformity.test.ts."
+      "2026-11-19 (5.6.1 candidate): conformCapToRings splits cap triangles at ring vertices the @aura3d/math triangulator omits between collinear neighbours, so caps share every edge with the wall/bevel quads (T-junction hairline cracks on the homepage ribbon). Aura-authored; regression: tests/unit/geometry/extrude-cap-wall-conformity.test.ts.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. a99236355 wraps the existing sweep for multiple shapes, assigns cap and wall groups, validates UV callback results and enforces a collection vertex limit."
     ]
   },
   "packages/rendering/src/geometry/Shape.ts": {
-    "sha256": "d96dd59b874c9c21a780441bb3022990861e332d7bf1fd49d757af544a48993c",
+    "sha256": "5cd406a92331d9c40c136fbef89a93ce436cd53d85b995e1af5e066ed28c2411",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-13",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Similarity vs fa6d99cd1: 2.9% containment, longest shared run 22 tokens (node --experimental-strip-types tools/native-runtime-audit/revision-similarity.ts packages/rendering/src/geometry/Shape.ts fa6d99cd1).",
-      "Equivalent-contract tests: tests/unit/parity/geometry-counts.test.ts, tests/unit/geometry/native-curve-frames.test.ts, tests/unit/geometry/native-independent-extrusion.test.ts, tests/unit/agent-api/native-independent-extrusion-scene.test.ts, tests/unit/geometry/native-independent-shape-runtime.test.ts (63 passed, 2026-11-02)."
+      "Equivalent-contract tests: tests/unit/parity/geometry-counts.test.ts, tests/unit/geometry/native-curve-frames.test.ts, tests/unit/geometry/native-independent-extrusion.test.ts, tests/unit/agent-api/native-independent-extrusion-scene.test.ts, tests/unit/geometry/native-independent-shape-runtime.test.ts (63 passed, 2026-11-02).",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. 1bfb3409e and a99236355 share curve validation and assemble independent planar meshes with index rebasing, per-shape groups and one vertex budget."
     ]
   },
   "packages/rendering/src/geometry/Tube.ts": {
@@ -713,34 +716,37 @@
     ]
   },
   "packages/animation/src/PropertyBinding.ts": {
-    "sha256": "4cd4c27f49553a001c42b6e023d185a933ff2743564d71872ed579ee5b39ab97",
+    "sha256": "3064ffff935862e4260a862074be91a56f331532571eefb5bc65d6c608f2bc1c",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-11",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Replaces the explicitly attributed port of revision 3fbf87c45: character-scanner parser (escapes, quoted accessors, Unicode), iterative cycle-guarded findNode with UUID precedence, prototype-safe lookup with kind-tagged dispatch. Public names, path shape and reserved delimiter set are the documented 4.x compatibility contract (see file header).",
       "Similarity vs 3fbf87c45: 16.8% 8-token containment; the longest shared runs (183, 75, 73, 65 tokens) are the exported ParsedTrackName/PropertyBindingNode/AnimationObjectGroupLike type declarations, the public static members, the Aura-authored fromArray/toArray adapter and the root-alias condition of findNode (node --experimental-strip-types tools/native-runtime-audit/revision-similarity.ts packages/animation/src/PropertyBinding.ts 3fbf87c45).",
-      "Edge-case tests: tests/unit/animation/native-bindings.test.ts (escaped names, Unicode, indexed bones/morphs, duplicate and missing targets, prototype-safe lookup), tests/unit/animation/native-composite-reentrancy.test.ts."
+      "Edge-case tests: tests/unit/animation/native-bindings.test.ts (escaped names, Unicode, indexed bones/morphs, duplicate and missing targets, prototype-safe lookup), tests/unit/animation/native-composite-reentrancy.test.ts.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. cef97806b adds an optional group retention check so pending writes survive removal but are canceled by binding release. The parser is unchanged."
     ]
   },
   "packages/math/src/ShapeUtils.ts": {
-    "sha256": "7e2a50432185677c83ee50a6464f1f5c702d69a41061de048780eb993d73988b",
+    "sha256": "18a562a97c6aa9bf0ebe4006ea89ed0665087a6f41ffacd69facc03092c40fc4",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-29 (repair_math_triangulation)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Re-export only; implementation in packages/math/src/independent/PolygonTriangulation.ts. Earlier vendored triangulation removed.",
-      "Tests: tests/unit/math/native-polygon-triangulation.test.ts, tests/unit/math/native-public-polygon.test.ts."
+      "Tests: tests/unit/math/native-polygon-triangulation.test.ts, tests/unit/math/native-public-polygon.test.ts.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. a99236355 updates the documented limits and re-exports the local batch and asynchronous triangulation API. This remains a wrapper."
     ]
   },
   "packages/math/src/independent/PolygonTriangulation.ts": {
-    "sha256": "a9e209d12c23206d869dbf2cfc02aadd27c99044dd9f8409b760ca74357b3c08",
+    "sha256": "cea3cfdd8ab20949215222cf623ced3169cd79119a70479ca6eb9e3f2fea30ef",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-29 (repair_math_triangulation)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Similarity: 2.0% containment vs 2de1ba18a ShapeUtils.ts and 1.4% vs the earcut port in fa6d99cd1 Support.ts (longest runs 31 and 20 tokens) (revision-similarity.ts).",
-      "Tests: tests/unit/math/native-polygon-triangulation.test.ts."
+      "Tests: tests/unit/math/native-polygon-triangulation.test.ts.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. a99236355 adds monotone partitioning by a bounded sweep, two-chain triangulation and worker batches checked with oriented boundary cancellation. The implementation uses the existing local exact predicates and ring data structures."
     ]
   },
   "packages/math/src/ConvexHull.ts": {
@@ -793,14 +799,15 @@
     ]
   },
   "packages/engine/src/agent-api/geometry/MeshCompression.ts": {
-    "sha256": "44af3d1a8a2dfc9353056723e11cbf2a9e1e0006f8bbd7fcbce0ef0aa176ca6b",
+    "sha256": "c7fc9fea44ce762c6389b357b89326391f60b08ab9c02755937f5391d2ddbca9",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-13",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Authored 2026-11-02 for S5-WP13-02 (range quantization, signed-normalized normals, index narrowing); no reference implementation consulted.",
       "Tests: tests/unit/geometry/native-mesh-contracts.test.ts.",
-      "Re-reviewed 2026-11-30 (agent, owner-delegated) after the 5.8.0 documentation pass: the diff against v5.7.2 is JSDoc and @example blocks only (0 code lines changed); independence status unchanged."
+      "Re-reviewed 2026-11-30 (agent, owner-delegated) after the 5.8.0 documentation pass: the diff against v5.7.2 is JSDoc and @example blocks only (0 code lines changed); independence status unchanged.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. 1bfb3409e and bdd7529c0 preserve tangent, morph color and source-part metadata and use the local geometry layout to count staging bytes. Quantization is unchanged."
     ]
   },
   "packages/math/src/three/Box3.ts": {
@@ -1086,23 +1093,25 @@
     ]
   },
   "packages/rendering/src/shaders/physical/lobe_calls.glsl.ts": {
-    "sha256": "069391eb8da776f24320b0f299804e8856f333aa48cf913fff7cae672d186d20",
+    "sha256": "3d149df79c58263c9abcf1429c168ddf20272dcf0b85964c04fd6cea18b914b0",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-04 (S5-WP04-05)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Aura-authored pars/call splice chunks. 2026-11-02: the remaining comment citations of another engine's composition order were replaced by the Khronos KHR_materials_* layer definitions they implement; no shader code changed in that edit.",
-      "Tests: tests/qr/prd04/unit/prd04-chunks.test.ts, tests/qr/prd04/unit/wgsl-twins.test.ts."
+      "Tests: tests/qr/prd04/unit/prd04-chunks.test.ts, tests/qr/prd04/unit/wgsl-twins.test.ts.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. 442f52c1f, 91fb3aaad and e2009aea3 extend the local shader splice points with skin attenuation and wrap lighting, strand highlights, per-axis coat scaling and UV-aware tangent selection."
     ]
   },
   "packages/rendering/src/environment/probeBuild.ts": {
-    "sha256": "0aa4f7be4c20abd87a721459cfd0f1d3eea4582bcb4c779d8c3cc1494832d01f",
+    "sha256": "1ef30ad1a25b66c77d9229d130fe290a0f480c8ece1844e9dd8b05b2e02fd110",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-04 (S5-WP04-05)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "2026-11-02: NEUTRAL_FLOOR_SH9 regenerated from Aura's independent studio (RoomEnvironmentScene.ts) by tools/environments/bake-neutral.ts; NEUTRAL_ROOM_EXPOSURE = deriveNeutralRoomExposure() keeps the 4.x neutral mean radiance (NEUTRAL_FLOOR_RADIANCE); the legacy directional room and factory.neutral() use the same exposure-scaled room. The earlier SH data of the attributed room is gone. The embedded copy neutralEmbedded.ts was regenerated from the same bake with tools/environments/embed-neutral.mjs; it is not listed here because the scanner expands its 1,054 base64 lines into separate virtual entries, and its bytes are bound by NEUTRAL_SPECULAR_SOURCE_SHA256 / NEUTRAL_SPECULAR_SHA256 and tests/unit/environment-embedded/neutral-embedded.test.ts.",
-      "Tests: tests/unit/environment-embedded/neutral-embedded.test.ts (exposure, SH9 and mip-0 texels equal the generator), tests/unit/environment-first-frame/uniform-floor.test.ts, tests/unit/contracts/impl/prd02-env-factory.test.ts, tests/unit/contracts/impl/prd02-neutral-room-legacy.test.ts."
+      "Tests: tests/unit/environment-embedded/neutral-embedded.test.ts (exposure, SH9 and mip-0 texels equal the generator), tests/unit/environment-first-frame/uniform-floor.test.ts, tests/unit/contracts/impl/prd02-env-factory.test.ts, tests/unit/contracts/impl/prd02-neutral-room-legacy.test.ts.",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. d35ca4b1c and cc0752c44 integrate constant radiance into the spherical harmonic DC coefficient, fill half-float cube mips and expose separate cube camera matrices. The reviewed neutral probe coefficients are unchanged."
     ],
     "candidateReviews": [
       {
@@ -1135,13 +1144,14 @@
     ]
   },
   "packages/math/src/independent/mutable/Box3.ts": {
-    "sha256": "6b2c0138095a376516ab4f62df40a65cc43520ef2319810eace9f7a8006b0d3a",
+    "sha256": "992935711d0691631843a8de9124b0e709ac4f4b49d9e85e5f52bf6747103b36",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-29 / WP-01 (math)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Similarity vs the earlier three.js-following port (HEAD packages/math/src/three/Box3.ts): 17.0% token containment, longest shared run 183 tokens (node --experimental-strip-types tools/native-runtime-audit/revision-similarity.ts packages/math/src/independent/mutable/Box3.ts <rev>); shared runs are public API declarations and standard formulas.",
-      "Behavior is held to 4.x compatibility by tests/unit/math/three-compat-parity.test.ts against tests/support/independent-math-reference.mjs (independently authored textbook/spec reference, no compat or other-engine import)."
+      "Behavior is held to 4.x compatibility by tests/unit/math/three-compat-parity.test.ts against tests/support/independent-math-reference.mjs (independently authored textbook/spec reference, no compat or other-engine import).",
+      "2026-12-15 UTC agent review of changes since 61acb5b51. 9c24030c3 refreshes aggregate bounds for instanced meshes and documents the precision limit. The existing vertex transformation algorithm is unchanged."
     ]
   },
   "packages/math/src/independent/mutable/Color.ts": {

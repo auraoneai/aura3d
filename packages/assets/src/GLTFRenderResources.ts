@@ -845,12 +845,16 @@ export async function createGLTFRenderResources(
   // so renderer static batching (which keys on material identity) can collapse them. Declared before
   // the try block so `setMaterialVariant` (R11) can rebuild missing contract variants on rebind.
   // A pointer can animate an initially identical material independently of its peers.
-  const animatedMaterials = new Set<GLTFMaterialAsset>();
-  if (options.deduplicateIdenticalMaterials) {
+  const animatedMaterials = new Map<GLTFMaterialAsset, Set<string>>();
+  if (asset.animationPointerForTrack) {
     for (const clip of asset.animations) for (const track of clip.tracks) {
-      const match = /^\/materials\/(\d+)\//.exec(asset.animationPointerForTrack?.(track)?.pointer ?? "");
-      const source = match && asset.materials[Number(match[1])];
-      if (source) animatedMaterials.add(source);
+      const match = /^\/materials\/(\d+)\/(.+)$/.exec(asset.animationPointerForTrack(track)?.pointer ?? "");
+      if (!match) continue;
+      const source = asset.materials[Number(match[1])];
+      if (!source) continue;
+      let paths = animatedMaterials.get(source);
+      if (!paths) animatedMaterials.set(source, paths = new Set());
+      paths.add(match[2]!);
     }
   }
   const sharedMaterials = options.deduplicateIdenticalMaterials
@@ -881,8 +885,9 @@ export async function createGLTFRenderResources(
     material: (typeof asset.materials)[number],
     contract: Parameters<typeof createMaterial>[3]
   ): Promise<Material> => {
-    if (!sharedMaterials || animatedMaterials.has(material)) {
-      return ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed), vertexAlphaMaterials.has(material)));
+    const animatedPaths = animatedMaterials.get(material);
+    if (!sharedMaterials || animatedPaths) {
+      return ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed), vertexAlphaMaterials.has(material), animatedPaths));
     }
     // The contract participates in the key: the same glTF material under two different runtime
     // contracts (skinned vs instanced, for example) must not collapse into one instance.
@@ -2337,7 +2342,8 @@ async function createMaterial(
   materialsR185 = false,
   qrTransmission?: Omit<GLTFTransmissionQrContext, "materialsR185">,
   retainFailedMaterial?: (material: Material) => void,
-  vertexAlpha = false
+  vertexAlpha = false,
+  animatedPaths?: ReadonlySet<string>
 ): Promise<Material> {
   const qr: GLTFTransmissionQrContext = { ...qrTransmission, materialsR185 };
   const renderState = renderStateForGLTFMaterial(material, renderStateOverrides, materialsR185, qrTransmission, vertexAlpha);
@@ -2347,6 +2353,17 @@ async function createMaterial(
       applyAlphaCutoff(runtimeMaterial, material);
       if (material.alphaTexture) await setTextureParameter(asset, runtimeMaterial, "u_alphaMapTexture", material.alphaTexture, "linear", getTexture);
       await applyPBRExtensionParameters(asset, runtimeMaterial, material, getTexture, qr);
+      // Seed the public glTF aliases from the live shader values before the
+      // actor snapshots them. Atomic animation writes need a rollback value
+      // for each spelling, including on lazily constructed variant materials.
+      if (animatedPaths?.has("pbrMetallicRoughness/baseColorFactor")) {
+        const color = runtimeMaterial.getParameter("u_baseColor");
+        if (color !== undefined) runtimeMaterial.setParameter("u_baseColorFactor", color);
+      }
+      if (animatedPaths?.has("emissiveFactor")) {
+        const emission = runtimeMaterial.getParameter("u_emissiveColor");
+        if (emission !== undefined) runtimeMaterial.setParameter("u_emissiveFactor", emission);
+      }
       return runtimeMaterial;
     } catch (error) {
       try { runtimeMaterial.dispose(); }

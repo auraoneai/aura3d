@@ -1665,6 +1665,10 @@ type WorkerTextureSnapshot = {
   readonly levels: readonly (WorkerTextureMip | null)[];
   readonly suppliedMipCount: number;
   readonly colorSpace: "linear" | "srgb";
+  /** Raw pixels retain their source encoding even when GPU storage is linear. */
+  readonly transfer?: "linear" | "srgb";
+  readonly primaries?: "srgb" | "display-p3";
+  readonly colorRole?: "color" | "data";
   readonly flipY: boolean;
   readonly generateMipmaps: boolean;
   readonly dynamic: boolean;
@@ -1856,7 +1860,7 @@ function snapshotTransferableScene(scene: AuraSceneSnapshot, transfers: readonly
       const snapshot: WorkerTextureSnapshot = {
         kind: WORKER_TEXTURE_KIND, id: ref.id, width: texture.width, height: texture.height, format: "rgba8",
         levels: [{ width: texture.width, height: texture.height, data: pixels }], suppliedMipCount: 0,
-        colorSpace: texture.colorSpace, flipY: texture.flipY, generateMipmaps: texture.generateMipmaps, dynamic: texture.dynamic,
+        colorSpace: texture.colorSpace, colorRole: texture.colorRole, flipY: texture.flipY, generateMipmaps: texture.generateMipmaps, dynamic: texture.dynamic,
         usage: [...texture.usage] as WorkerTextureSnapshot["usage"],
         wrapS: ref.wrapS, wrapT: ref.wrapT, repeat: [...ref.repeat], offset: [...ref.offset], center: [...ref.center],
         rotation: ref.rotation, anisotropy: ref.anisotropy, minFilter: ref.minFilter, magFilter: ref.magFilter, canvasSource: true
@@ -1887,7 +1891,8 @@ function snapshotTransferableScene(scene: AuraSceneSnapshot, transfers: readonly
     const snapshot: WorkerTextureSnapshot = {
       kind: WORKER_TEXTURE_KIND, id: ref.id, width: texture.width, height: texture.height,
       format: texture.format as WorkerTextureFormat, levels, suppliedMipCount: texture.mipLevels.length,
-      colorSpace: texture.colorSpace, flipY: texture.flipY,
+      colorSpace: texture.colorSpace, colorRole: texture.colorRole, flipY: texture.flipY,
+      transfer: texture.transfer, primaries: texture.primaries,
       generateMipmaps: texture.generateMipmaps, dynamic: texture.dynamic,
       usage: [...texture.usage] as WorkerTextureSnapshot["usage"],
       wrapS: ref.wrapS, wrapT: ref.wrapT, repeat: [...ref.repeat], offset: [...ref.offset], center: [...ref.center],
@@ -2071,7 +2076,13 @@ function validateWorkerTextureSnapshot(value: WorkerTextureSnapshot): number {
     || !Number.isSafeInteger(value.suppliedMipCount) || value.suppliedMipCount < 0 || value.suppliedMipCount > value.levels.length
     || (value.dynamic && (value.suppliedMipCount > 0 || value.levels.length !== 1))
     || !["linear", "srgb"].includes(value.colorSpace) || typeof value.flipY !== "boolean" || typeof value.generateMipmaps !== "boolean" || typeof value.dynamic !== "boolean"
-    || (value.format === "r32f" && value.colorSpace !== "linear")
+    || (value.format !== "rgba8" && value.colorSpace !== "linear")
+    || (value.transfer !== undefined && !["linear", "srgb"].includes(value.transfer))
+    || (value.primaries !== undefined && !["srgb", "display-p3"].includes(value.primaries))
+    || (value.colorRole !== undefined && !["color", "data"].includes(value.colorRole))
+    || (value.colorRole === "data" && value.colorSpace !== "linear")
+    || ((value.format === "r32f" || value.colorRole === "data" || value.canvasSource)
+      && ((value.transfer !== undefined && value.transfer !== value.colorSpace) || value.primaries === "display-p3"))
     || !Array.isArray(value.usage) || !value.usage.includes("sampled") || !value.usage.includes("copy-dst")
     || value.usage.some((usage) => !["sampled", "copy-src", "copy-dst"].includes(usage)) || new Set(value.usage).size !== value.usage.length
     || !["clamp", "repeat", "mirror"].includes(value.wrapS) || !["clamp", "repeat", "mirror"].includes(value.wrapT)
@@ -2125,7 +2136,7 @@ function createWorkerCanvasTexture(snapshot: WorkerTextureSnapshot): TextureHand
   const { width, height } = snapshot;
   const pixels = snapshot.levels[0]!.data as Uint8ClampedArray | Uint8Array;
   const sampler = { wrapS: snapshot.wrapS, wrapT: snapshot.wrapT, anisotropy: snapshot.anisotropy, minFilter: snapshot.minFilter, magFilter: snapshot.magFilter };
-  const common = { width, height, format: "rgba8" as const, colorSpace: snapshot.colorSpace, generateMipmaps: snapshot.generateMipmaps,
+  const common = { width, height, format: "rgba8" as const, colorSpace: snapshot.colorSpace, colorRole: snapshot.colorRole, generateMipmaps: snapshot.generateMipmaps,
     usage: snapshot.usage };
   const canvas = typeof OffscreenCanvas === "function" && typeof ImageData === "function" ? new OffscreenCanvas(width, height) : undefined;
   const context = canvas?.getContext("2d") as OffscreenCanvasRenderingContext2D | null | undefined;
@@ -2269,6 +2280,7 @@ function rehydrateWorkerScene(scene: AuraSceneSnapshot, owned: ReadonlySet<Textu
       const backing = new Texture({ width: snapshot.width, height: snapshot.height, format: snapshot.format,
         ...(supplied ? { mipLevels: snapshot.levels.slice(0, supplied) as WorkerTextureMip[] } : { data: snapshot.levels[0]!.data }),
         mipLevelCount: snapshot.levels.length,
+        colorRole: snapshot.colorRole, transfer: snapshot.transfer, primaries: snapshot.primaries,
         colorSpace: snapshot.colorSpace, flipY: snapshot.flipY, generateMipmaps: snapshot.generateMipmaps, dynamic: snapshot.dynamic,
         usage: snapshot.usage, label: "worker-texture-snapshot" });
       let handle: TextureHandle;

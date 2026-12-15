@@ -98704,9 +98704,9 @@
             "digest": "sha256:0868a2319cbc6ea74d0824f2ce00878c47a9503ecae65f973d4a8cd886a9ea0f"
           },
           {
-            "source": "packages/math/src/ShapeUtils.ts: wrapper over independent/PolygonTriangulation.ts; replacementStatus independent, owner WP-29 (repair_math_triangulation); 2.0% token containment vs the 2de1ba18a vendored version; reviewed 2026-11-02 (docs/prds/aura3d-native-provenance-record.json)",
+            "source": "packages/math/src/ShapeUtils.ts: wrapper over independent/PolygonTriangulation.ts; replacementStatus independent, owner WP-29 (repair_math_triangulation); reviewed 2026-11-02 and rechecked 2026-12-15 after a99236355 added local batch and async re-exports (docs/prds/aura3d-native-provenance-record.json)",
             "license": "MIT (Aura3D)",
-            "digest": "sha256:7e2a50432185677c83ee50a6464f1f5c702d69a41061de048780eb993d73988b"
+            "digest": "sha256:18a562a97c6aa9bf0ebe4006ea89ed0665087a6f41ffacd69facc03092c40fc4"
           },
           {
             "source": "packages/math/src/ConvexHull.ts: rewritten hull; replacementStatus independent, owner WP-29 (repair_math_hull); 7.9% token containment vs the 2de1ba18a verbatim port, shared runs are the public 4.x face-graph declarations; reviewed 2026-11-02 (docs/prds/aura3d-native-provenance-record.json)",

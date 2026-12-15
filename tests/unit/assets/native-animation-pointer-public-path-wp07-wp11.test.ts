@@ -6,7 +6,7 @@ import { createTypedGLBActor } from "../../../packages/engine/src/production-run
 type FixtureOptions = {
   readonly pointer: string;
   readonly values: readonly number[];
-  readonly outputType?: "SCALAR" | "VEC4";
+  readonly outputType?: "SCALAR" | "VEC3" | "VEC4";
   readonly required?: boolean;
   readonly inputNormalized?: boolean;
   readonly outputNormalized?: boolean;
@@ -52,10 +52,11 @@ function fixtureUrl(options: FixtureOptions): string {
       { bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] },
       { bufferView: 1, componentType: 5126, count: 3, type: "VEC3" },
       { bufferView: 2, componentType: 5126, count: 2, type: "SCALAR", normalized: options.inputNormalized },
-      { bufferView: 3, componentType: 5126, count: options.values.length / (outputType === "VEC4" ? 4 : 1), type: outputType, normalized: options.outputNormalized }
+      { bufferView: 3, componentType: 5126, count: options.values.length / (outputType === "VEC4" ? 4 : outputType === "VEC3" ? 3 : 1), type: outputType, normalized: options.outputNormalized }
     ],
     materials: [{
       name: materialName,
+      emissiveFactor: [0, 0, 0],
       pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.2, roughnessFactor: 0.5 },
       extensions: materialExtensions
     }],
@@ -104,7 +105,26 @@ describe("public glTF animation-pointer loading and material playback", () => {
       expect(actor.playClip("motion", 1)).toMatchObject({ materialTracksApplied: 1, missingTargets: [] });
       const color = actor.pipeline.resources.materialLibrary.get(materialName)?.getParameter("u_baseColorFactor") as readonly number[];
       expect(color).toHaveLength(4);
+      expect(actor.pipeline.resources.materialLibrary.get(materialName)?.getParameter("u_baseColor")).toEqual(color);
       for (const [index, expected] of [0.2, 0.4, 0.6, 0.8].entries()) expect(color[index]).toBeCloseTo(expected);
+    } finally {
+      actor.dispose();
+    }
+  });
+
+  it("keeps animated emission synchronized on the public factor and shader color", async () => {
+    const actor = await createTypedGLBActor({
+      id: "emission-pointer", asset: { url: fixtureUrl({
+        pointer: "/materials/0/emissiveFactor", values: [0, 0, 0, 1, 0.5, 0.25], outputType: "VEC3", required: true
+      }), format: "gltf" }, width: 8, height: 8
+    });
+    try {
+      const material = actor.pipeline.resources.materialLibrary.get(materialName)!;
+      for (const time of [0, 0.5, 1]) {
+        expect(actor.playClip("motion", time)).toMatchObject({ materialTracksApplied: 1, missingTargets: [] });
+        expect(material.getParameter("u_emissiveFactor")).toEqual([time, time / 2, time / 4]);
+        expect(material.getParameter("u_emissiveColor")).toEqual(material.getParameter("u_emissiveFactor"));
+      }
     } finally {
       actor.dispose();
     }

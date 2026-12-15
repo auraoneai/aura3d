@@ -21,7 +21,10 @@ export const LOOK_PRESET_HDRI: Readonly<Record<string, string | null>> = {
   "product-studio": "studio_small_08_1k",
   "character-showcase": "studio_small_08_1k",
   "arena-fight": "studio_small_08_1k",
-  "neon-arcade": null
+  "neon-arcade": null,
+  portrait: null,
+  cinematic: null,
+  illustrated: null
 };
 
 function* sourceFiles(dir: string, depth = 0): Generator<string> {

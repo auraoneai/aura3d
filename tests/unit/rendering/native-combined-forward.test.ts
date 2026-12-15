@@ -196,7 +196,8 @@ async function setupCompiled(mode: "auto" | "multi-draw" | "loop", withUvs = fal
   const first = batch.addInstance(batch.addGeometry(triangle)), second = batch.addInstance(batch.addGeometry(triangle));
   // Rotate and apply nonuniform positive scale so the lit path must consume
   // the actual row transform for both positions and normals.
-  batch.setMatrixAt(second, [0, 2, 0, 0, -3, 0, 0, 0, 0, 0, 4, 0, 0, 0, 2, 1]);
+  const nearMatrix = [0, 2, 0, 0, -3, 0, 0, 0, 0, 0, 4, 0, 0, 0, 2, 1];
+  batch.setMatrixAt(second, nearMatrix);
   batch.setColorAt(first, [0.25, 0.5, 0.75, 0.5]); batch.setColorAt(second, [0.75, 1, 0.5, 1]);
   const snapshot = scene().add(batch.runtime({ id: "compiled-combined" }).toJSON()).toJSON();
   const registry = createAuraRuntimeNodeRegistry(snapshot, { flags });
@@ -208,7 +209,7 @@ async function setupCompiled(mode: "auto" | "multi-draw" | "loop", withUvs = fal
   const items: readonly RenderItem[] = [...(source.collectRenderItems?.() ?? source.renderItems ?? [])];
   const render = () => renderer.render({ source: { ...source, cameraPolicy: "identity", frustumCulling: false,
     cameraPosition: [0, 0, 6], shadow: { enabled: false }, postprocess: undefined } });
-  return { gl, renderer, batch, compiled, registry, source, items, render, dispose: () => {
+  return { gl, renderer, batch, nearMatrix, compiled, registry, source, items, render, dispose: () => {
     renderer.dispose(); compiled.dispose(); registry.dispose(); batch.dispose();
   } };
 }
@@ -223,6 +224,10 @@ describe("renderer combined forward submission", () => {
       expect(f.items).toHaveLength(2);
       expect(f.items.every(isEnginePackedBatchItem)).toBe(true);
       const packets = f.items.map((item) => packedLoopMemberFor(item)!);
+      // The compiler now supplies the batch camera. Its opaque members arrive
+      // near-first, even though the packed geometry is in authoring order.
+      expect(packets.map(packet => Array.from(packet.modelMatrix))).toEqual([f.nearMatrix, identity]);
+      expect(packets.map(packet => packet.packedRange.start)).toEqual([3, 0]);
       const pbr = packets[0]!.logicalMaterial;
       expect(pbr).toBeInstanceOf(InstancedPBRMaterial);
       expect(packets[1]!.logicalMaterial).toBe(pbr);
@@ -233,11 +238,11 @@ describe("renderer combined forward submission", () => {
       const before = (pbr as InstancedPBRMaterial).getRevision();
       f.render();
       expect(f.gl.calls.ordinary).toEqual([]);
-      expect(f.gl.calls.combined).toEqual([{ counts: [3, 3], offsets: [packets[1]!.packedRange.start * 2, packets[0]!.packedRange.start * 2], instances: [1, 1] }]);
+      expect(f.gl.calls.combined).toEqual([{ counts: [3, 3], offsets: [6, 0], instances: [1, 1] }]);
       const rows = f.gl.calls.rows.find((data) => data.length === 48)!;
       expect([rows[14], rows[38]]).toEqual([2, 0]);
-      expect(rows.slice(0, 16)).toEqual(Array.from(packets[1]!.modelMatrix));
-      expect(rows.slice(24, 40)).toEqual(Array.from(packets[0]!.modelMatrix));
+      expect(rows.slice(0, 16)).toEqual(f.nearMatrix);
+      expect(rows.slice(24, 40)).toEqual(identity);
       expect(rows.slice(16, 20)).toEqual([0.75, 1, 0.5, 1]);
       expect(rows.slice(40, 44)).toEqual([0.25, 0.5, 0.75, 0.5]);
       expect(f.gl.calls.matrices.find((matrix) => matrix.name === "u_normalMatrix")?.values).toEqual(identity);
@@ -298,8 +303,9 @@ describe("renderer combined forward submission", () => {
       expect(loop.gl.calls.bufferUploads).toContainEqual(identity);
       expect(loop.gl.calls.bufferUploads).toEqual(expect.arrayContaining([[0.25, 0.5, 0.75, 0.5], [0.75, 1, 0.5, 1]]));
       const loopPackets = loop.items.map((item) => packedLoopMemberFor(item)!);
+      expect(loopPackets.map(packet => Array.from(packet.modelMatrix))).toEqual([loop.nearMatrix, identity]);
       expect(loop.gl.calls.matrices.filter(({ name }) => name === "u_modelMatrix").map(({ values }) => values))
-        .toEqual([Array.from(loopPackets[1]!.modelMatrix), Array.from(loopPackets[0]!.modelMatrix)]);
+        .toEqual([loop.nearMatrix, identity]);
       expect(f.gl.calls.vectors.find(({ name }) => name === "u_baseColor")?.values)
         .toEqual(loop.gl.calls.vectors.find(({ name }) => name === "u_baseColor")?.values);
     } finally { f.dispose(); loop.dispose(); }

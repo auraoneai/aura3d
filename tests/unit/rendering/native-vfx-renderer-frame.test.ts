@@ -156,16 +156,25 @@ describe("app-bound VFX renderer frames", () => {
     }
   });
 
-  it.each([false, true])("warms the owning app's wet shader before the forward pass (async=%s)", async (asynchronous) => {
+  it.each([
+    { asynchronous: false, wetAtStartup: true },
+    { asynchronous: false, wetAtStartup: false },
+    { asynchronous: true, wetAtStartup: false }
+  ])("warms the owning app's wet shader before the forward pass (async=$asynchronous, wet at startup=$wetAtStartup)", async ({ asynchronous, wetAtStartup }) => {
     // A dry legacy store makes an accidental warmup read observable even if a
     // later draw is fixed independently. The app itself remains wet.
     setPrd07WetnessState({ wetness: 0 });
     const target = canvas();
     const app = makeApp(target);
     try {
+      // The ready frame already warms its generated programs. Observe that
+      // frame for wet startup, or force a new shader key after dry readiness.
+      if (!wetAtStartup) {
+        app.atmosphere!.setWetness(0);
+        await app.ready();
+        await app.readyStrict();
+      }
       app.atmosphere!.setWetness(0.6);
-      await app.ready();
-      await app.readyStrict();
       const warmed: ProgramFeatures[] = [];
       let forwardStarted = false;
       const acquire = ProgramCache.prototype.acquire;
@@ -183,6 +192,10 @@ describe("app-bound VFX renderer frames", () => {
         forwardStarted = true;
         return execute.call(this, context);
       });
+      if (wetAtStartup) {
+        await app.ready();
+        await app.readyStrict();
+      }
       if (asynchronous) await app.stepAsync(0);
       else app.step(0);
       expect(forwardStarted).toBe(true);
