@@ -1,0 +1,38 @@
+{
+  "capability": "migrate-three",
+  "version": "5.9.1",
+  "gitSha": "31d8314017f1248f262ec20857c2c8991db8da7b",
+  "renderer": "swiftshader",
+  "scene": "Packed WebGL2 cube positioned by migrated mutable vector operations and checked against the r187 numerical golden",
+  "frames": [
+    {
+      "label": "sum",
+      "file": "evidence/receipts/migrate-three/5.9.1/sum.png",
+      "sha256": "bb4356237a2583c82272484229b9b49e41578e05056d1fa54674b32d8839cfa4",
+      "meanLuma": 7.02,
+      "nonBlackRatio": 0.08009505171931787
+    },
+    {
+      "label": "difference",
+      "file": "evidence/receipts/migrate-three/5.9.1/difference.png",
+      "sha256": "8c05c617390c02f13e26b821a97ef3be37ce6cce018252eca39a2d9c2efb06f9",
+      "meanLuma": 6.64,
+      "nonBlackRatio": 0.0754058044450657
+    }
+  ],
+  "tests": [
+    "tests/browser/native-migration-receipt.spec.ts",
+    "tests/unit/aura3d-cli/migrate-three-fidelity.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-negative-ports.test.ts"
+  ],
+  "date": "2026-12-15T05:57:48.336Z",
+  "checks": {
+    "three": "0.187.0",
+    "goldenSha256": "ac3a5e62772c1545a7ffcf447437834acc285d939901398a55ec8ac46c4cf004",
+    "inputSha256": "2e6203d19356857c1e269fb2cf68b8c93eed94621ef66db49bb85e601d191f03",
+    "transformedSha256": "7cbfffae6b0f4f74f21721f77c7970e1db61f3ca21c6a09e52f5e3a948ee672d",
+    "rewrittenConstructs": 2,
+    "pixelMatches": 2,
+    "meanChannelDelta": 11.73
+  }
+}
