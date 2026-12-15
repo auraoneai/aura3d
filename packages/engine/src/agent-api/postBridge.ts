@@ -1773,6 +1773,7 @@ export function createRootPostPipeline(
     } : bloom.options } : {}),
     exposure,
     toneMapping: toneMapping as PostPipelineOptions["toneMapping"],
+    ...(toneMapping === "custom" ? { customToneCurve: effectiveOutput?.customToneCurve } : {}),
     outputColorSpace,
     alphaMode,
     // This is the caller's warranty, not something a preset or the requested

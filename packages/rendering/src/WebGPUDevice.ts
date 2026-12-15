@@ -1,4 +1,7 @@
 import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
+import { CUSTOM_TONE_WGSL } from "./shaders/CustomToneCurve";
+import { toneCurveUniform } from "./output/customToneCurve";
+import { describeOutputColor, type RenderOutputColorSpaceNegotiation } from "./RenderDevice";
 import { describeDepthAttachment, depthBindingError, depthBindings, isDepthBindingKind } from "./DepthBinding";
 import { validateMotionVelocity } from "./post/LensInputs";
 import { applyOutputWgsl } from "./ShaderTemplateHooks";
@@ -410,7 +413,8 @@ const WEBGPU_MIP_AREA_FRAGMENT = `
 }`;
 // ACES is the WebGL2 output curve (ACES_FILMIC_GLSL): the 1/0.6 viewing scale, the ACES working-gamut rows, Hill's
 // RRT+ODT fit and the display rows, so a WebGPU frame tone-maps like the default backend.
-const WEBGPU_NATIVE_TONE_FRAGMENT = `
+function nativeToneFragment(custom: boolean, p3: boolean): string {
+  const fragment = `
 ${MATERIAL_NOISE_WGSL}
 fn a3dNativeRows(v: vec3<f32>, r0: vec3<f32>, r1: vec3<f32>, r2: vec3<f32>) -> vec3<f32> {
  return vec3<f32>(dot(r0, v), dot(r1, v), dot(r2, v));
@@ -439,16 +443,19 @@ fn a3dNativeToneUncharted2(c: vec3<f32>) -> vec3<f32> {
  return clamp(a3dNativeUnchartedCurve(max(c, vec3<f32>(0.0)) * 2.0) / a3dNativeUnchartedCurve(vec3<f32>(11.2)), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 ${WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL}
-@group(0) @binding(0) var<uniform> params: vec4<f32>;
+${custom ? CUSTOM_TONE_WGSL + `
+struct ToneParameters { base: vec4f, curve: vec4f }
+@group(0) @binding(0) var<uniform> tone: ToneParameters;` : "@group(0) @binding(0) var<uniform> params: vec4<f32>;"}
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var source: texture_2d<f32>;
 @group(0) @binding(3) var originalScene: texture_2d<f32>;
 @fragment fn fs_tone(@location(0) uv: vec2<f32>, @builtin(position) pos: vec4f) -> @location(0) vec4<f32> {
+ ${custom ? "let params = tone.base;" : ""}
  let raw = textureLoad(originalScene, vec2i(pos.xy), 0);
  let code = floor(raw.a * 0.25);
  let sample = textureSample(source, linearSampler, uv);
  var c = max(sample.rgb * params.x / params.w, vec3<f32>(0.0));
- if (params.y > 7.5) { c = a3dNativeToneNeutralKhronos(c); }
+ ${custom ? "c = a3dCustomCurve(c, tone.curve);" : `if (params.y > 7.5) { c = a3dNativeToneNeutralKhronos(c); }
  else if (params.y > 6.5) { let x = max(c - vec3<f32>(0.004), vec3<f32>(0.0)); c = clamp(pow((x * (6.2 * x + vec3<f32>(0.5))) / (x * (6.2 * x + vec3<f32>(1.7)) + vec3<f32>(0.06)), vec3<f32>(2.2)), vec3<f32>(0.0), vec3<f32>(1.0)); }
  else if (params.y > 5.5) { c = min(vec3<f32>(1.0), (c * (vec3<f32>(1.0) + c / 7.5)) / (vec3<f32>(1.0) + c)); }
  else if (params.y > 4.5) { c = a3dNativeToneUncharted2(c); }
@@ -456,6 +463,7 @@ ${WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL}
  else if (params.y > 2.5) { let toe=max(c-vec3<f32>(0.004),vec3<f32>(0.0)); c=min((toe*(6.2*toe+vec3<f32>(0.5)))/(toe*(6.2*toe+vec3<f32>(1.7))+vec3<f32>(0.06)),c*1.08); }
  else if (params.y > 1.5) { c = a3dNativeToneAces(c); }
  else if (params.y > 0.5) { c = c / (vec3<f32>(1.0) + c); }
+`}
  if (code >= 3.0) { c = max(raw.rgb, vec3f(0.0)); }
  if (params.z > 0.5) { c = select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), c * 12.92, c <= vec3<f32>(0.0031308)); }
  if (code % 3.0 == 2.0) { c += vec3f(a3dMaterialNoise(pos.xy)); }
@@ -463,13 +471,20 @@ ${WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL}
 }`;
 // The matrix converts linear sRGB primaries to linear Display-P3. Both
 // encodings then use the same nonlinear output transfer on unorm canvases.
-const WEBGPU_NATIVE_TONE_P3_FRAGMENT = `
+  if (!p3) return fragment;
+  return `
 fn a3dLinearSrgbToDisplayP3(c: vec3<f32>) -> vec3<f32> {
  return vec3<f32>(dot(c, vec3<f32>(0.822461969, 0.177538031, 0.0)),
    dot(c, vec3<f32>(0.033194199, 0.966805801, 0.0)),
    dot(c, vec3<f32>(0.017082631, 0.072397441, 0.910519929)));
 }
-${WEBGPU_NATIVE_TONE_FRAGMENT.replace(" if (params.z > 0.5)", " c = a3dLinearSrgbToDisplayP3(c);\n if (params.z > 0.5)")}`;
+${fragment.replace(" if (params.z > 0.5)", " c = a3dLinearSrgbToDisplayP3(c);\n if (params.z > 0.5)")}`;
+
+}
+const WEBGPU_NATIVE_TONE_FRAGMENT = nativeToneFragment(false, false);
+const WEBGPU_NATIVE_TONE_P3_FRAGMENT = nativeToneFragment(false, true);
+const WEBGPU_CUSTOM_TONE_FRAGMENT = nativeToneFragment(true, false);
+const WEBGPU_CUSTOM_TONE_P3_FRAGMENT = nativeToneFragment(true, true);
 
 /** Recognize the independently generated opaque P3 output variants (including overlay and `|grade`). */
 function isNativeP3OutputSources(sources: ShaderSources): boolean {
@@ -2969,13 +2984,13 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
-  private colorNegotiation: { requested: "srgb" | "display-p3"; active: "srgb" | "display-p3"; supported: readonly ("srgb" | "display-p3")[]; fallbackReason?: string } = { requested: "srgb", active: "srgb", supported: ["srgb"] };
+  private colorNegotiation: RenderOutputColorSpaceNegotiation = describeOutputColor({ requested: "srgb", active: "srgb", supported: ["srgb"] });
 
-  negotiateOutputColorSpace(requested: "srgb" | "display-p3" = "srgb"): { requested: "srgb" | "display-p3"; active: "srgb" | "display-p3"; supported: readonly ("srgb" | "display-p3")[]; fallbackReason?: string } {
+  negotiateOutputColorSpace(requested: "srgb" | "display-p3" = "srgb"): RenderOutputColorSpaceNegotiation {
     this.assertAlive();
     this.assertOutsideMrtSubmission();
     if (requested !== "srgb" && requested !== "display-p3") throw new RenderDeviceError("Unknown output color space", "WEBGPU_INVALID_COLOR_SPACE", { requested });
-    if (!this.canvasContext) return this.colorNegotiation = { requested, active: "srgb", supported: ["srgb"], ...(requested === "display-p3" ? { fallbackReason: "Canvas context is unavailable" } : {}) };
+    if (!this.canvasContext) return this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: ["srgb"], ...(requested === "display-p3" ? { fallbackReason: "Canvas context is unavailable" } : {}) });
     const canvas = this.canvasContext;
     if (canvasOwners.get(canvas) !== this.canvasOwner) throw new RenderDeviceError("Canvas is owned by a newer device", "WEBGPU_CANVAS_SUPERSEDED");
     const alphaMode = this.options.presentationAlphaMode === "premultiplied" ? "premultiplied" : "opaque";
@@ -3000,19 +3015,19 @@ export class WebGPUDevice implements RenderDevice {
       }
       this.activeColorSpace = "srgb";
       this.canvasColorUsable = true;
-      return this.colorNegotiation = { requested, active: "srgb", supported: supported(), ...(reason ? { fallbackReason: reason } : {}) };
+      return this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: supported(), ...(reason ? { fallbackReason: reason } : {}) });
     };
     if (requested === "srgb") {
       const configuration = read();
       if (this.canvasColorUsable && this.activeColorSpace === "srgb" && configuration !== null && (!configuration || matches(configuration, "srgb"))) {
-        return this.colorNegotiation = { requested, active: "srgb", supported: supported() };
+        return this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: supported() });
       }
       return restoreSrgb();
     }
     if (alphaMode !== "opaque" || (this.presentationFormat !== "rgba8unorm" && this.presentationFormat !== "bgra8unorm")) {
       this.displayP3Verified = false;
       return this.activeColorSpace === "srgb" && this.canvasColorUsable
-        ? (this.colorNegotiation = { requested, active: "srgb", supported: supported(), fallbackReason: "Display-P3 requires an opaque unorm canvas" })
+        ? (this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: supported(), fallbackReason: "Display-P3 requires an opaque unorm canvas" }))
         : restoreSrgb("Display-P3 requires an opaque unorm canvas");
     }
     const previous = read();
@@ -3020,10 +3035,10 @@ export class WebGPUDevice implements RenderDevice {
       this.displayP3Verified = false;
       if (previous === null) return restoreSrgb("Canvas color-space configuration is unavailable");
       if (this.activeColorSpace !== "srgb" || !this.canvasColorUsable) return restoreSrgb("Canvas color-space configuration is unavailable");
-      return this.colorNegotiation = { requested, active: "srgb", supported: supported(), fallbackReason: "Canvas color-space configuration is unavailable" };
+      return this.colorNegotiation = describeOutputColor({ requested, active: "srgb", supported: supported(), fallbackReason: "Canvas color-space configuration is unavailable" });
     }
     if (this.activeColorSpace === "display-p3" && this.canvasColorUsable && matches(previous, "display-p3")) {
-      return this.colorNegotiation = { requested, active: "display-p3", supported: supported() };
+      return this.colorNegotiation = describeOutputColor({ requested, active: "display-p3", supported: supported() });
     }
     this.canvasTargetGeneration += 1;
     p3Attempted = true;
@@ -3034,7 +3049,7 @@ export class WebGPUDevice implements RenderDevice {
         this.activeColorSpace = "display-p3";
         this.canvasColorUsable = true;
         this.displayP3Verified = true;
-        return this.colorNegotiation = { requested, active: "display-p3", supported: supported() };
+        return this.colorNegotiation = describeOutputColor({ requested, active: "display-p3", supported: supported() });
       }
     } catch { /* Restore the known sRGB path below. */ }
     this.displayP3Verified = false;
@@ -5697,8 +5712,14 @@ export class WebGPUDevice implements RenderDevice {
       });
     }
     const submissionsBefore = this.nativeSubmissions;
+    // Indirect commands cannot use a CPU fallback. A missing shader, surface or
+    // native pipeline must not be counted as a successful draw.
+    const indirectReceipt = command.indirect ? this.nativeDrawReceipts.get(command) ?? 0 : undefined;
     const textureBindings = bindings;
     this.withVertexConversionPins(command, () => this.submitNativeRenderPass(command, vertexBuffer, pointCheck, textureBindings));
+    if (indirectReceipt !== undefined && (this.nativeDrawReceipts.get(command) ?? 0) === indirectReceipt) {
+      throw new RenderDeviceError("Indirect draw could not be submitted", "INDIRECT_DRAW_UNSUPPORTED");
+    }
     if (this.gaussianSplatBorrowedDepth && this.nativeSubmissions === submissionsBefore) {
       throw new RenderDeviceError("WebGPU Gaussian splat draw could not be submitted", "GAUSSIAN_SPLAT_NATIVE_UNAVAILABLE");
     }
@@ -7490,7 +7511,8 @@ export class WebGPUDevice implements RenderDevice {
           track(this.executeWebGPUTaa(current, { ...temporal, ...(typeof pass.options.blend === "number" ? { blend: pass.options.blend } : {}) }));
         } else if (pass.name === "tone-mapping") {
           const tone = { ...options.toneMappingDefaults, ...pass.options };
-          const operator = tone.operator ?? "reinhard";
+          const curve = tone.customToneCurve === undefined ? undefined : toneCurveUniform(tone.customToneCurve);
+          const operator = curve ? "linear" : tone.operator ?? "reinhard";
           const operatorId = operator === "linear" || operator === "none" ? 0 : operator === "reinhard" ? 1 : operator === "aces" || operator === "aces-filmic" ? 2 : operator === "filmic" ? 3 : operator === "agx" ? 4 : operator === "uncharted2" ? 5 : operator === "neutral" ? webgpuNeutralToneOperatorId(neutralToneCurve(this)) : operator === "cineon" ? 7 : -1;
           if (operatorId < 0) throw new RenderDeviceError(`Unsupported native WebGPU tone operator ${String(operator)}`, "WEBGPU_POSTPROCESS_UNSUPPORTED");
           const exposure = typeof tone.exposure === "number" ? tone.exposure : 1;
@@ -7504,8 +7526,11 @@ export class WebGPUDevice implements RenderDevice {
           const toneSource = this.requireRenderTarget(current);
           const toneSourceNative = displayP3 ? this.requireP3ResolvedColor(toneSource, true) : undefined;
           const toneOutputNative = displayP3 ? this.requireP3ResolvedColor(target, false) : undefined;
-          this.runWebGPUFullscreenPass({ label: "webgpu-tone", fragment: displayP3 ? WEBGPU_NATIVE_TONE_P3_FRAGMENT : WEBGPU_NATIVE_TONE_FRAGMENT, entryPoint: "fs_tone",
-            uniforms: new Float32Array([exposure, operatorId, tone.outputColorSpace === "srgb" || displayP3 || (!options.outputTarget && tone.outputColorSpace === undefined) ? 1 : 0, whitePoint]),
+          const fragment = curve
+            ? (displayP3 ? WEBGPU_CUSTOM_TONE_P3_FRAGMENT : WEBGPU_CUSTOM_TONE_FRAGMENT)
+            : (displayP3 ? WEBGPU_NATIVE_TONE_P3_FRAGMENT : WEBGPU_NATIVE_TONE_FRAGMENT);
+          this.runWebGPUFullscreenPass({ label: "webgpu-tone", fragment, entryPoint: "fs_tone",
+            uniforms: new Float32Array([exposure, operatorId, tone.outputColorSpace === "srgb" || displayP3 || (!options.outputTarget && tone.outputColorSpace === undefined) ? 1 : 0, whitePoint, ...(curve ?? [])]),
             views: [toneSource.nativeView, postSource.nativeView], target,
             ...(displayP3 ? { protectedSubmission: true,
               accesses: [{ resource: toneSourceNative!, mode: "read" as const },

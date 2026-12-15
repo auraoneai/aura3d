@@ -233,10 +233,46 @@ describe("native dynamic texture uploads", () => {
     texture.dispose();
   });
 
-  it("rejects non-linear float storage before allocating a texture", () => {
+  it("encodes linear RGBA8 into sRGB storage exactly once on allocation and replacement", () => {
     const { calls, registry } = context();
-    const texture = new Texture({ width: 1, height: 1, format: "rgba32f", colorSpace: "srgb", data: new Float32Array(4) });
-    expect(() => registry.getTextureHandle(texture)).toThrow(/float.*linear/i);
+    const raw = new Uint8Array([128, 0, 255, 128]);
+    const texture = new Texture({ width: 1, height: 1, dynamic: true, format: "rgba8-srgb", transfer: "linear", data: raw });
+    try {
+      expect(texture.colorSpace).toBe("srgb");
+      expect(() => { texture.colorSpace = "linear"; }).toThrow(/requires srgb/);
+      registry.getTextureHandle(texture);
+      expect(callsFor(calls, "texSubImage2D").at(-1)?.[8]).toEqual([188, 0, 255, 128]);
+      texture.update(new Uint8Array([0, 128, 255, 64]));
+      registry.getTextureHandle(texture);
+      expect(callsFor(calls, "texSubImage2D").at(-1)?.[8]).toEqual([0, 188, 255, 64]);
+      expect(texture.data?.[1]).toBe(128);
+    } finally { texture.dispose(); }
+  });
+
+  it("keeps data numerical and transforms P3 red into unclipped linear D65 working primaries", () => {
+    const { calls, registry } = context();
+    const data = new Texture({ width: 1, height: 1, colorRole: "data", data: new Uint8Array([128, 128, 128, 128]) });
+    const p3 = new Texture({ width: 1, height: 1, format: "rgba32f", primaries: "display-p3", transfer: "srgb",
+      data: new Float32Array([1, 0, 0, 0.5]) });
+    try {
+      registry.getTextureHandle(data);
+      expect(callsFor(calls, "texImage2D").at(-1)?.[8]).toEqual([128, 128, 128, 128]);
+      expect(() => { data.colorSpace = "srgb"; }).toThrow(/linear/);
+      registry.getTextureHandle(p3);
+      const color = callsFor(calls, "texImage2D").at(-1)?.[8] as number[];
+      [1.22494, -0.042057, -0.019638, 0.5].forEach((value, i) => expect(color[i]).toBeCloseTo(value, 4));
+      p3.update(new Float32Array([0.5, 0.5, 0.5, 0.25]));
+      registry.getTextureHandle(p3);
+      const gray = callsFor(calls, "texSubImage2D").at(-1)?.[8] as number[];
+      [0.214041, 0.214041, 0.214041, 0.25].forEach((value, i) => expect(gray[i]).toBeCloseTo(value, 5));
+    } finally { data.dispose(); p3.dispose(); }
+  });
+
+  it("rejects non-linear float storage before allocating a texture", () => {
+    const { calls } = context();
+    expect(() => new Texture({ width: 1, height: 1, format: "rgba32f", colorSpace: "srgb", data: new Float32Array(4) })).toThrow(/rgba32f.*linear/i);
+    const texture = new Texture({ width: 1, height: 1, format: "rgba32f" });
+    expect(() => { texture.colorSpace = "srgb"; }).toThrow(/rgba32f.*linear/i);
     for (const name of ["createTexture", "bindBuffer", "pixelStorei", "bindTexture", "texImage2D"]) expect(callsFor(calls, name)).toHaveLength(0);
     texture.dispose();
   });

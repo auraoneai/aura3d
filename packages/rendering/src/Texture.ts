@@ -1,3 +1,4 @@
+import { textureStoragePixels } from "./textures/TextureColor";
 import { MipEdits, type MipBox } from "./textures/MipEdits";
 import { isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
 import { compressedTextureByteLength, isCompressedTextureFormat, type TextureCompressedFormat } from "./textures/CompressedBlocks";
@@ -39,7 +40,14 @@ export interface TextureDescriptor {
   readonly height: number;
   readonly dimension?: TextureDimension;
   readonly format?: TextureFormat;
+  /** Native storage transfer. For rgba8-srgb this must be srgb. */
   readonly colorSpace?: TextureColorSpace;
+  /** Data textures carry numeric channels and bypass all color conversion. */
+  readonly colorRole?: "color" | "data";
+  /** Source transfer of raw RGBA pixels. Defaults to the native storage transfer. */
+  readonly transfer?: TextureColorSpace;
+  /** Source D65 primaries. Display-P3 is converted to working sRGB before upload. */
+  readonly primaries?: "srgb" | "display-p3";
   readonly label?: string;
   readonly data?: TexturePixelData;
   readonly mipLevels?: readonly TextureMipLevelDescriptor[];
@@ -161,23 +169,24 @@ export class Texture {
   public readonly dimension: TextureDimension;
   public readonly depthAttachment?: import("./DepthBinding").DepthAttachmentDescriptor;
   public readonly format: TextureFormat;
-  /**
-   * threejs-parity ST-02 (L4): mutable — a handle may re-point the colour
-   * interpretation; writers must also mark `needsUpdate` so the next upload
-   * re-uploads with the new transfer function.
-   */
+  public readonly colorRole: "color" | "data";
+  public readonly primaries: "srgb" | "display-p3";
+  private readonly sourceTransfer: TextureColorSpace | undefined;
+  public get transfer(): TextureColorSpace { return this.sourceTransfer ?? this.colorSpace; }
   private _colorSpace: TextureColorSpace = "linear";
   public get colorSpace(): TextureColorSpace { return this._colorSpace; }
   public set colorSpace(value: TextureColorSpace) {
     if (value !== "linear" && value !== "srgb") throw new Error(`Unsupported texture color space: ${value}`);
-    if (value !== "linear" && (this.format === "r32f" || this.usage?.includes("storage"))) throw new Error("r32f and storage textures require linear color space");
-    if (this.dimension === "2d-array" || this.dimension === "3d") {
-      if (this.format === "rgba8-srgb" && value !== "srgb") throw new Error("rgba8-srgb requires srgb color space");
-      if (value === "srgb" && this.format !== "rgba8" && this.format !== "rgba8-srgb" && !isCompressedTextureFormat(this.format)) {
-        throw new Error(`${this.format} textures require linear color space`);
-      }
+    if (this.format === "rgba8-srgb" && value !== "srgb") throw new Error("rgba8-srgb requires srgb color space");
+    if (value !== "linear" && (this.colorRole === "data" || this.usage?.includes("storage"))) throw new Error("Data and storage textures require linear color space");
+    if (value !== "linear" && this.format !== "rgba8" && this.format !== "rgba8-srgb" && !isCompressedTextureFormat(this.format)) {
+      throw new Error(`${this.format} textures require linear color space`);
     }
     if (value !== "linear" && /^bc[456]/.test(this.format)) throw new Error("RGTC and BC6H require linear color space");
+    if (this.usage && value !== this._colorSpace) {
+      if (this.sourceTransfer && (this.source || isCompressedTextureFormat(this.format))) throw new Error("Source transfer conversion requires raw RGBA pixels");
+      this.markMetadataNeedsUpdate();
+    }
     this._colorSpace = value;
   }
   public readonly label: string;
@@ -193,7 +202,9 @@ export class Texture {
 
   /** Convert a private upload copy, preserving the source shared by other views. */
   public uploadPixels<T extends TexturePixelData>(pixels: T): T {
+    pixels = textureStoragePixels(this, pixels);
     if (!this.premultiplyAlpha) return pixels;
+    if (this.colorRole === "data") throw new TypeError("Data textures cannot premultiply alpha");
     if (this.format !== "rgba8" || !(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)) {
       throw new TypeError("Texture alpha unpack requires RGBA8 pixels");
     }
@@ -230,13 +241,24 @@ export class Texture {
     this.dimension = descriptor.dimension ?? (descriptor.cubeFaces ? "cube" : "2d");
     this.format = descriptor.format ?? "rgba8";
     this.depthAttachment = descriptor.depthAttachment;
-    this.colorSpace = descriptor.colorSpace ?? (this.format === "rgba8-srgb" ? "srgb" : "linear");
+    this.colorRole = descriptor.colorRole ?? (this.format === "depth24" || this.format === "r32f" ? "data" : "color");
+    this.primaries = descriptor.primaries ?? "srgb";
+    this.sourceTransfer = descriptor.transfer;
+    if (this.colorRole !== "color" && this.colorRole !== "data") throw new RangeError("Unsupported texture color role");
+    if (this.primaries !== "srgb" && this.primaries !== "display-p3") throw new RangeError("Unsupported texture primaries");
+    if (this.sourceTransfer !== undefined && this.sourceTransfer !== "srgb" && this.sourceTransfer !== "linear") throw new RangeError("Unsupported texture transfer");
+    this.colorSpace = descriptor.colorSpace ?? (this.format === "rgba8-srgb" ? "srgb"
+      : this.format === "rgba8" && this.sourceTransfer === "srgb" ? "srgb" : "linear");
+    if (this.colorRole === "data" && (this.transfer !== "linear" || this.primaries !== "srgb")) {
+      throw new Error("Data textures cannot transform transfer or primaries");
+    }
+    if ((this.transfer !== this.colorSpace || this.primaries !== "srgb") &&
+        (descriptor.source || descriptor.renderAttachment || !["rgba8", "rgba8-srgb", "rgba16f", "rgba32f"].includes(this.format))) {
+      throw new Error("Texture color conversion requires raw RGBA pixels");
+    }
     this.label = descriptor.label ?? "texture";
     if (!["2d", "cube", "2d-array", "3d"].includes(this.dimension)) throw new Error(`Unsupported texture dimension: ${this.dimension}`);
     if (!["rgba8", "rgba16f", "rgba32f", "r32f", "depth24"].includes(this.format) && !isCompressedTextureFormat(this.format) && !textureFormatInfo(this.format)) throw new Error(`Unsupported texture format: ${this.format}`);
-    if (this.colorSpace !== "linear" && this.colorSpace !== "srgb") throw new Error(`Unsupported texture color space: ${this.colorSpace}`);
-    if (this.format === "r32f" && this.colorSpace !== "linear") throw new Error("r32f textures require linear color space");
-    if (isExtendedColorTextureFormat(this.format) && this.format !== "rgba8-srgb" && this.colorSpace !== "linear") throw new Error(`${this.format} textures require linear color space`);
     if (this.dimension === "cube" && descriptor.width !== descriptor.height) {
       throw new Error("Cube textures require square width and height");
     }

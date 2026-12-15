@@ -33,7 +33,12 @@ export function readOutputColorSpaceObservation(
         && (requested !== "display-p3" || active !== "srgb" || !fallbackReason))) {
       return unknown;
     }
-    const lastNegotiation = { requested, active, supported, ...(fallbackReason === undefined ? {} : { fallbackReason }) };
+    const lastNegotiation = {
+      requested, active, supported,
+      ...(result.workingPrimaries !== undefined ? { workingPrimaries: result.workingPrimaries, workingTransfer: result.workingTransfer,
+        destinationPrimaries: result.destinationPrimaries, destinationTransfer: result.destinationTransfer } : {}),
+      ...(fallbackReason === undefined ? {} : { fallbackReason })
+    };
     if (device.kind === "webgl2") {
       // The WebGL getter can hold a prior negotiation. Check the current
       // drawing buffer without assigning it. Retain the backend's last

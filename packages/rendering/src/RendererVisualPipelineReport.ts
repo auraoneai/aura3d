@@ -221,6 +221,10 @@ export interface RendererVisualPipelineReportOptions {
 }
 
 export interface RendererVisualColorReport {
+  readonly workingPrimaries: "srgb";
+  readonly workingTransfer: "linear";
+  readonly destinationPrimaries: RenderOutputColorSpace | null;
+  readonly destinationTransfer: "srgb" | null;
   readonly lightingColorSpace: "linear";
   /** Active when verified, otherwise the legacy configured policy. */
   readonly outputColorSpace: RendererPresentationColorSpace;
@@ -421,6 +425,10 @@ export function createRendererVisualPipelineReport(
     capabilities,
     color: {
       lightingColorSpace: colorManagement.lightingColorSpace,
+      workingPrimaries: "srgb",
+      workingTransfer: "linear",
+      destinationPrimaries: outputNegotiation?.active ?? null,
+      destinationTransfer: outputNegotiation ? "srgb" : null,
       outputColorSpace: presentationColorSpace,
       requestedOutputColorSpace: outputNegotiation?.requested ?? "srgb",
       activeOutputColorSpace: outputNegotiation?.active ?? null,

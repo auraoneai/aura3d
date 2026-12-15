@@ -169,6 +169,13 @@ export class AdvancedLightingState {
   /** Read committed, current resource data for one renderer frame. */
   snapshot(): AdvancedLightingSnapshot {
     this.assertLive();
+    // Scene injection can emit a resource revision. Synchronize before freezing the frame ticket.
+    const binding = this.indirect?.binding;
+    if (binding?.kind === "voxel" && binding.source.scene) {
+      binding.source.volume.collectScene(binding.source.scene);
+      this.assertLive();
+      if (this.indirect?.binding !== binding) throw new Error("Advanced lighting attachments changed during voxel collection.");
+    }
     const indirect = this.indirect;
     const maps = [...this.lightmaps.values()];
     if (!indirect && maps.length === 0) return { lightmaps: [] };
@@ -282,7 +289,7 @@ function normalizeIndirect(source: AuraAdvancedIndirectSource, options: AuraAdva
   if (!Number.isFinite(maxDistance) || maxDistance <= 0 || maxDistance > diagonal * 4 || !Number.isFinite(Math.fround(maxDistance)) || Math.fround(maxDistance) <= 0) {
     throw new RangeError("voxel maxDistance must be positive and no more than four volume diagonals in float32");
   }
-  return { kind: "voxel", source: { kind: "voxel", volume }, options: Object.freeze({ intensity: strength, maxDistance }) };
+  return { kind: "voxel", source: { kind: "voxel", volume, scene: source.scene }, options: Object.freeze({ intensity: strength, maxDistance }) };
 }
 
 function normalizeLightmap(nodeName: string, lightmap: NativeBakedLightmapRenderData, options: AuraLightmapAttachmentOptions): AdvancedLightmapBinding {

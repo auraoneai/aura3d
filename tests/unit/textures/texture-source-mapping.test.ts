@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { texture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { refreshTextureSlots, trackTextureSlot } from "../../../packages/engine/src/agent-api/compiler/textures";
-import { TexturedPBRMaterial, TextureBinding } from "../../../packages/rendering/src";
+import { TexturedPBRMaterial, TexturedUnlitMaterial, TextureBinding } from "../../../packages/rendering/src";
 
 describe("source views and live mapping", () => {
   it("loads one manager lease and releases it after the last sampled view", async () => {
@@ -85,6 +85,27 @@ describe("source views and live mapping", () => {
     expect(handle.texture.needsUpdate).toBe(true);
     material.dispose();
     handle.dispose();
+  });
+
+  it("refreshes a mounted unlit checker and clears authored shear when the override is removed", () => {
+    const handle = texture.data({ width: 3, height: 5, data: new Uint8Array(60) });
+    const material = new TexturedUnlitMaterial({ texture: handle.texture });
+    trackTextureSlot(material, "baseColor", handle);
+    handle.channel = 1;
+    handle.matrix = [1, 0.25, 0, -0.5, 1, 0, 0.125, 0.75, 1];
+    handle.mapping = { mode: "reflection", projection: "cube-uv" };
+    refreshTextureSlots(material);
+    expect(material.getParameter("u_baseColorTextureTexCoord")).toBe(1);
+    expect(material.getParameter("u_baseColorLinear")).toEqual([0, 0.25, -0.5, 0]);
+    expect(material.getParameter("u_baseColorMapping")).toEqual([1, 1, 0, 0.98]);
+    handle.channel = undefined;
+    handle.matrix = undefined;
+    handle.mapping = { mode: "uv" };
+    refreshTextureSlots(material);
+    expect(material.getParameter("u_baseColorTextureTexCoord")).toBe(0);
+    expect(material.getParameter("u_baseColorLinear")).toEqual([0, 0, 0, 0]);
+    expect(material.getParameter("u_baseColorMapping")).toEqual([0, 0, 0, 0]);
+    material.dispose(); handle.dispose();
   });
 
   it("projects six reflected axes, orients longitude and applies Snell's ratio", () => {

@@ -1,4 +1,4 @@
-import { TEXTURE_MAPPING_GLSL } from "./materials/textureMapping";
+import { TEXTURE_MAPPING_GLSL, LEGACY_GLOSS_SAMPLE, LEGACY_GLOSS_UNIFORM } from "./shaders/textureMapping";
 import { SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./webgpu/ProjectionClip";
 import { registerAnimationToonShader } from "./animation/AnimationToonMaterial.js";
@@ -2444,6 +2444,7 @@ uniform vec2 u_specularTextureScale;
 uniform float u_specularTextureRotation;
 uniform float u_specularTextureTexCoord;
 uniform vec2 u_specularTextureWrap;
+${LEGACY_GLOSS_UNIFORM}
 uniform sampler2D u_specularColorTexture;
 uniform float u_specularColorTextureEnabled;
 uniform vec2 u_specularColorTextureOffset;
@@ -3146,7 +3147,7 @@ void main() {
 #endif
 #ifdef A3D_PBR_SPECULAR_TEXTURES
   specular = clamp(specular * mix(1.0, texture(u_specularTexture, a3dTexturedPbrWrapUv(specularUv, u_specularTextureWrap)).a, step(0.5, u_specularTextureEnabled)), 0.0, 1.0);
-  specularColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(texture(u_specularColorTexture, a3dTexturedPbrWrapUv(specularColorUv, u_specularColorTextureWrap)).rgb), step(0.5, u_specularColorTextureEnabled));
+${LEGACY_GLOSS_SAMPLE}
 #endif
 #ifdef A3D_PBR_SPECULAR_SHEEN_ANISOTROPY_TEXTURES
   sheenColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(texture(u_sheenColorTexture, a3dTexturedPbrWrapUv(sheenColorUv, u_sheenColorTextureWrap)).rgb), step(0.5, u_sheenColorTextureEnabled));

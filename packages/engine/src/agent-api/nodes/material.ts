@@ -862,9 +862,9 @@ function shadowMaterialBase(options: AuraShadowMaterialOptions = {}): AuraMateri
 }
 
 /** `material.node`: a persistent graph or the TSL expression API (see the `material` namespace). */
-function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec {
-  if ("graph" in options) return shaderGraphMaterial(options);
-  return materialNode(options);
+function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions, renderer?: Renderer): AuraMaterialSpec {
+  if ("graph" in options) return shaderGraphMaterial(applyNodesHandler(options, renderer) ?? options);
+  return materialNode(options, renderer);
 }
 
 /** Builders that did not read `depthWrite` themselves. */
@@ -983,7 +983,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   importNodeObjects,
   /** Node material from a persistent graph or the existing TSL expression API. */
   node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">, renderer?: Renderer): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.node", options, (input = options) => nodeMaterial(applyNodesHandler(input, renderer) ?? input)),
+    carryMaterialRenderOptions("material.node", options, (input = options) => nodeMaterial(input, renderer)),
 
   /**
    * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or

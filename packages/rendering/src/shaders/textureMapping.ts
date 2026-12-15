@@ -5,7 +5,7 @@ uniform vec4 u_baseColorMapping;
 uniform vec4 u_baseColorLinear;
 vec2 a3dMappedUv(vec2 uv, vec3 incident, vec3 normal) {
   vec4 m = u_baseColorMapping;
-  if (m.x > 0.5) {
+  if (m.x > 0.5 && dot(normal,normal) > 0.0 && dot(incident,incident) > 0.0) {
     vec3 i = normalize(incident), n = normalize(normal);
     vec3 d = m.x < 1.5 ? reflect(i,n) : refract(i,n,m.w);
     if (dot(d,d) < 1e-8) d = reflect(i,n);
@@ -30,7 +30,7 @@ export const TEXTURE_MAPPING_WGSL = `
 fn mappedUv(inputUv: vec2f, incident: vec3f, normal: vec3f) -> vec2f {
   var uv = inputUv;
   let m = material.baseMapping;
-  if (m.x > 0.5) {
+  if (m.x > 0.5 && dot(normal,normal) > 0.0 && dot(incident,incident) > 0.0) {
     let i = normalize(incident); let n = normalize(normal);
     var d = reflect(i,n);
     if (m.x > 1.5) {
@@ -54,3 +54,22 @@ fn mappedUv(inputUv: vec2f, incident: vec3f, normal: vec3f) -> vec2f {
   }
   return uv + mat2x2f(material.baseLinear.xy,material.baseLinear.zw)*uv;
 }`;
+
+// Derivative normals permit projection on unlit surfaces without requiring a normal attribute.
+// WebGPU fragment y points down, so reverse the cross product relative to GL.
+export function mappedBaseUv(uv: string, lit: boolean): string {
+  const normal = lit ? "geometryNormal" : "cross(dFdx(v_worldPosition), dFdy(v_worldPosition))";
+  return `a3dMappedUv(${uv}, v_worldPosition - u_cameraPositionNear.xyz, ${normal})`;
+}
+
+export function unlitMappedBaseUv(uv: string): string {
+  return `mappedUv(${uv}, input.world - frame.cameraPositionNear.xyz, cross(dpdy(input.world), dpdx(input.world)))`;
+}
+
+export const LEGACY_GLOSS_UNIFORM = "uniform float u_specularGlossinessMap;";
+export const LEGACY_GLOSS_SAMPLE = `
+  vec4 specularColorTexel = texture(u_specularColorTexture, a3dTexturedPbrWrapUv(specularColorUv, u_specularColorTextureWrap));
+  specularColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(specularColorTexel.rgb), step(0.5, u_specularColorTextureEnabled));
+  if (u_specularGlossinessMap > 0.5 && u_specularColorTextureEnabled > 0.5) {
+    roughness = 1.0 - (1.0 - u_roughness) * specularColorTexel.a;
+  }`;

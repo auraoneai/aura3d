@@ -743,6 +743,7 @@ export class TexturedPBRMaterial extends Material {
         u_specularTextureRotation: options.specularTextureTransform?.rotation ?? 0,
         u_specularTextureTexCoord: textureTexCoord(options.textureTexCoords, "specular"),
         u_specularTextureWrap: samplerWrapMode(options.specularSampler, hardwareWrapActive),
+        u_specularGlossinessMap: 0,
         u_specularColorTexture: new TextureBinding({
           name: "u_specularColorTexture",
           texture: options.specularColorTexture ?? defaultWhiteTexture("default-specular-color"),
@@ -1012,6 +1013,7 @@ export class TexturedPBRMaterial extends Material {
         { name: "u_specularTextureRotation", kind: "float", required: false },
         { name: "u_specularTextureTexCoord", kind: "float", required: false },
         { name: "u_specularTextureWrap", kind: "vec2", required: false },
+        { name: "u_specularGlossinessMap", kind: "float", required: false },
         { name: "u_specularColorTexture", kind: "texture2d", required: false },
         { name: "u_specularColorTextureEnabled", kind: "float", required: false },
         { name: "u_specularColorTextureOffset", kind: "vec2", required: false },

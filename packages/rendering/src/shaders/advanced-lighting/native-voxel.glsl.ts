@@ -71,8 +71,20 @@ vec3 a3dNativeVoxelCone(sampler2D source, vec3 origin, vec3 direction, vec3 boun
   float base = 1.0 / length(direction / cell);
   float transmittance = 1.0;
   vec3 radiance = vec3(0.0);
+  ivec3 lastCell = ivec3(-1);
   for (int step = 0; step < 128; step += 1) {
     if (step >= maxSteps || distance > exitDistance || transmittance <= 1e-4) break;
+    if (halfAngle == 0.0) {
+      ivec3 coord = clamp(ivec3(floor((origin + direction * distance - boundsMin) / cell)), ivec3(0), resolution - ivec3(1));
+      if (any(notEqual(coord, lastCell))) {
+        vec4 value = a3dNativeVoxelLoad(source, coord, levels[0]);
+        radiance += transmittance * value.rgb;
+        transmittance *= 1.0 - value.a;
+        lastCell = coord;
+      }
+      distance += base;
+      continue;
+    }
     float diameter = max(base, 2.0 * distance * tan(halfAngle));
     float lod = clamp(log2(diameter / base), 0.0, float(levelCount - 1));
     int low = int(floor(lod));
@@ -98,6 +110,17 @@ vec4 a3dNativeVoxelIrradiance(sampler2D source, vec3 world, vec3 normal, vec3 bo
   vec3 up = abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 tangent = normalize(cross(up, n));
   vec3 bitangent = cross(n, tangent);
+  bool sceneVisibility = hemisphereCones < 0;
+  hemisphereCones = abs(hemisphereCones);
+  vec3 origin = world;
+  if (sceneVisibility) {
+    vec3 cell = (boundsMax - boundsMin) / vec3(resolution);
+    ivec3 coord = ivec3(floor((world - boundsMin) / cell));
+    if (all(lessThan(coord, resolution)) && a3dNativeVoxelLoad(source, coord, levels[0]).a > 0.0) {
+      vec3 rate = abs(n / cell);
+      origin += n / max(rate.x, max(rate.y, rate.z));
+    }
+  }
   vec3 total = vec3(0.0);
   float weightSum = 0.0;
   for (int cone = 0; cone < 9; cone += 1) {
@@ -107,8 +130,14 @@ vec4 a3dNativeVoxelIrradiance(sampler2D source, vec3 world, vec3 normal, vec3 bo
     float azimuth = 6.283185307179586 * float(cone - 1) / float(max(1, hemisphereCones - 1));
     vec3 direction = n * weight + tangent * (cos(azimuth) * ring) + bitangent * (sin(azimuth) * ring);
     float halfAngle = hemisphereCones == 1 ? 0.7853981633974483 : 0.5235987755982988;
-    total += weight * a3dNativeVoxelCone(source, world, direction, boundsMin, boundsMax, resolution,
-                                         levels, levelCount, maxSteps, maxDistance, halfAngle);
+    vec3 side = normalize(cross(abs(direction.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0), direction));
+    for (int ray = 0; ray < 3; ray += 1) {
+      if (!sceneVisibility && ray > 0) break;
+      float spread = (ray == 0 ? 0.0 : ray == 1 ? -1.0 : 1.0) * tan(halfAngle * 0.5);
+      float gain = sceneVisibility ? (ray == 0 ? 0.5 : 0.25) : 1.0;
+      total += weight * gain * a3dNativeVoxelCone(source, origin, direction + side * spread, boundsMin, boundsMax, resolution,
+                                                 levels, levelCount, maxSteps, maxDistance, sceneVisibility ? 0.0 : halfAngle);
+    }
     weightSum += weight;
   }
   return vec4(3.141592653589793 * total / weightSum, 1.0);

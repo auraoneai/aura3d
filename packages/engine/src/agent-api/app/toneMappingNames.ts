@@ -7,7 +7,7 @@
 
 import type { AuraToneMappingOperator } from "../../contracts/output.js";
 
-export const TONE_MAPPING_OPERATORS: readonly AuraToneMappingOperator[] = ["none", "linear", "reinhard", "aces", "agx", "neutral", "cineon"];
+export const TONE_MAPPING_OPERATORS: readonly AuraToneMappingOperator[] = ["none", "linear", "reinhard", "aces", "agx", "neutral", "cineon", "custom"];
 
 /** Spellings (compared lower-case, without `-`, `_` and spaces) that mean a canonical operator. */
 const TONE_MAPPING_ALIASES: Readonly<Record<string, AuraToneMappingOperator>> = {

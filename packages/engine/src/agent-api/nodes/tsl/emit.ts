@@ -478,6 +478,9 @@ function need(node: TslInput | undefined, label: string, allowed: readonly TslTy
 
 /** Compile a node-material description into a `material.custom` spec with paired GLSL and WGSL stages (and the generated sources). */
 export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: Renderer): TslCompileResult {
+  if (options.backend !== undefined && options.backend !== "glsl" && options.backend !== "wgsl") {
+    tslError("invalid-tsl-graph", `Unknown nodes compiler backend ${String(options.backend)}`);
+  }
   if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
     tslError("tsl-unsupported-output", "Use material.node for native points and sprite draw controls");
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readGlsl, readShaderToy, writeGraph, writeShaders } from "../../../packages/engine/src/agent-api/nodes/tsl/translator.js";
+import { conflictingUniform, duplicateUniform, linkedFragment, linkedLibrary } from "./shaders/linked-fragments.js";
 import { evaluateTsl } from "../../../packages/engine/src/agent-api/nodes/tsl/interpret.js";
 
 describe("R187-020 linked fragment translation", () => {
@@ -30,6 +31,25 @@ describe("R187-020 linked fragment translation", () => {
       expect([...result.sourceMap[key].values()]).toContainEqual({ file: "image.glsl", line: 4 });
     }
     expect(result.uniforms.map(u => u.name)).toContain("gain");
+  });
+
+  it("links shared uniforms once and preserves compound assignment and fragment inputs", () => {
+    const library = readGlsl(linkedLibrary, "pulse.glsl");
+    const entry = readGlsl(linkedFragment);
+    const graph = writeGraph(entry, [library], { amplitude: 0.5 });
+    const result = writeShaders(graph);
+    expect(result.uniforms.map(u => u.name)).toEqual(["amplitude"]);
+    for (const frontFacing of [true, false]) {
+      const context = { time: Math.PI / 2, uv: [0.75, 0.25], depth: 0.75, frontFacing };
+      expect(evaluateTsl(graph.colorNode, context).value).toEqual([0.375, 0.125, frontFacing ? 0.25 : 0.375, 0.5]);
+    }
+    for (const map of Object.values(result.sourceMap)) {
+      expect([...map.values()]).toContainEqual({ file: "pulse.glsl", line: 4 });
+      expect([...map.values()]).toContainEqual({ file: "fragment.glsl", line: 5 });
+    }
+    expect(() => writeGraph(readGlsl(duplicateUniform))).toThrow(/fragment.glsl:2.*duplicate/);
+    expect(() => writeGraph(readGlsl(conflictingUniform), [library])).toThrow(/fragment.glsl:2.*conflicting uniform/);
+    expect(() => writeGraph(entry, [library], { amplitude: Number.MAX_VALUE })).toThrow(/pulse.glsl:1.*invalid/);
   });
 
   it("compiles GLSL with named output and configurable vector uniforms", () => {

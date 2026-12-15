@@ -16,11 +16,14 @@ interface Layout { readonly entries: readonly Record<string, unknown>[]; }
 async function fixture(languageFeature = false, limits?: Readonly<Record<string, number>>) {
   let finish!: () => void;
   const fence = new Promise<void>(resolve => { finish = resolve; });
+  let lose!: () => void;
+  const lost = new Promise<{ reason: string }>(resolve => { lose = () => resolve({ reason: "destroyed" }); });
   const layouts: Layout[] = [];
   const groups: { readonly label?: string; readonly entries: readonly { readonly binding: number; readonly resource: unknown }[] }[] = [];
   const setGroups: number[] = [];
   const drawIndirect = vi.fn(), drawIndexedIndirect = vi.fn(), dispatchWorkgroups = vi.fn();
   const native = {
+    lost,
     createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
     limits,
     queue: { writeBuffer() {}, writeTexture() {}, submit: vi.fn(), onSubmittedWorkDone: () => fence },
@@ -81,7 +84,7 @@ ${hasTexture ? `@group(1) @binding(0) var image: texture_storage_${dim.replace("
   const draw = (shader: ReturnType<typeof makeShader>, storageBindings = bindings) => device.draw({ topology: "triangles", vertexBuffer: vertices, vertexFormat: VertexFormat.P3,
     vertexCount: 3, shader, uniforms, nativeStorageBindings: storageBindings });
   device.beginFrame(2, 2); device.setRenderTarget(target);
-  return { drawIndirect, drawIndexedIndirect, dispatchWorkgroups, vertices, uniforms, device, native, layouts, groups, setGroups, sampled, storage, buffer, bindings, declarations, makeShader, draw, finish };
+  return { lose, drawIndirect, drawIndexedIndirect, dispatchWorkgroups, vertices, uniforms, device, native, layouts, groups, setGroups, sampled, storage, buffer, bindings, declarations, makeShader, draw, finish };
 }
 
 describe("portable WebGPU textures with native storage groups", () => {
@@ -113,9 +116,18 @@ describe("portable WebGPU textures with native storage groups", () => {
     const command = { topology: "triangles" as const, vertexBuffer: f.vertices, vertexFormat: VertexFormat.P3, vertexCount: 3, shader,
       uniforms: f.uniforms, nativeStorageBindings: [{ ...f.bindings[0]!, texture: volume }, f.bindings[1]!], indirect: { buffer } };
     expect(() => f.device.draw({ ...command, indirect: { buffer, offset: 8 } })).toThrow(/aligned/);
+    const { shader: _shader, ...missingShader } = command;
+    expect(() => f.device.draw(missingShader)).toThrow(/Indirect draw could not be submitted/);
+    expect(() => f.device.draw({ ...command, indirect: { buffer, offset: 2 } })).toThrow(/aligned/);
+    expect(() => f.device.draw({ ...command, indirect: { buffer: f.buffer } })).toThrow(/INDIRECT/);
+    expect(f.drawIndirect).not.toHaveBeenCalled();
+    f.device.draw({ ...command, indirect: { buffer, offset: 4 } });
+    expect(f.drawIndirect).toHaveBeenCalledWith(native, 4);
     f.device.draw(command);
     expect(f.drawIndirect).toHaveBeenCalledWith(native, 0);
     const indexBuffer = f.device.createBuffer("index", 6, new Uint16Array([0, 1, 2]));
+    expect(() => f.device.draw({ ...command, indexBuffer, indexCount: 3, indirect: { buffer, offset: 4 } })).toThrow(/aligned/);
+    expect(f.drawIndexedIndirect).not.toHaveBeenCalled();
     f.device.draw({ ...command, indexBuffer, indexCount: 3 });
     expect(f.drawIndexedIndirect).toHaveBeenCalledWith(native, 0);
     const views = f.groups.flatMap(group => group.entries).filter(entry => (entry.resource as { descriptor?: { dimension?: string } }).descriptor?.dimension === dimension);
@@ -128,6 +140,30 @@ describe("portable WebGPU textures with native storage groups", () => {
     await f.device.resourceInterop.whenRetired(native);
     expect(native.destroy).toHaveBeenCalledTimes(1);
     context.dispose(); f.device.endFrame(); f.device.dispose(); f.sampled.dispose(); f.storage.dispose(); volume.dispose();
+  });
+
+  it("reclaims a layered storage view and indirect arguments on confirmed loss before the fence", async () => {
+    const f = await fixture(true);
+    const context = createComputeContext(f.native as unknown as ComputeGPUDeviceLike, f.device as unknown as ComputeRenderOwner);
+    const volume = new Texture({ width: 2, height: 2, dimension: "2d-array", layers: 3, format: "rgba8", usage: ["storage", "copy-dst"] });
+    const args = context.createBuffer({ size: 20, indirect: true, data: new Uint32Array([3, 1, 0, 0, 0]) });
+    const nativeArgs = f.device.getNativeStorageBuffer(args.asRenderBuffer());
+    const nativeVolume = f.device.getNativeTexture(volume);
+    expect(f.device.getDiagnostics().textureBytes).toBeGreaterThanOrEqual(volume.byteLength);
+    args.dispose(); volume.dispose();
+    expect(nativeArgs.destroy).not.toHaveBeenCalled();
+    expect(nativeVolume.destroy).not.toHaveBeenCalled();
+    f.lose();
+    await f.native.lost;
+    expect(f.device.contextLost).toBe(true);
+    expect(f.device.resourceInterop.liveResources).toBe(0);
+    expect(f.device.getDiagnostics().textureBytes).toBe(0);
+    f.finish();
+    await f.device.resourceInterop.whenRetired(nativeArgs);
+    await f.device.resourceInterop.whenRetired(nativeVolume);
+    expect(nativeArgs.destroy).toHaveBeenCalledTimes(1);
+    expect(nativeVolume.destroy).toHaveBeenCalledTimes(1);
+    context.dispose(); f.device.dispose(); f.sampled.dispose(); f.storage.dispose();
   });
 
   it("carries library metadata to an explicit multi-group layout and binds borrowed resources", async () => {

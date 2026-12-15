@@ -62,8 +62,20 @@ fn a3dNativeVoxelCone(source: texture_2d<f32>, origin: vec3f, inputDirection: ve
   var radiance = vec3f(0.0);
   // A function-local variable permits runtime indexing on older Naga targets.
   var voxelLevels = levels;
+  var lastCell = vec3i(-1);
   for (var step = 0; step < 128; step += 1) {
     if (step >= maxSteps || distance > exitDistance || transmittance <= 1e-4) { break; }
+    if (halfAngle == 0.0) {
+      let coord = clamp(vec3i(floor((origin + direction * distance - boundsMin) / cell)), vec3i(0), resolution - vec3i(1));
+      if (any(coord != lastCell)) {
+        let value = a3dNativeVoxelLoad(source, coord, voxelLevels[0]);
+        radiance += transmittance * value.rgb;
+        transmittance *= 1.0 - value.a;
+        lastCell = coord;
+      }
+      distance += base;
+      continue;
+    }
     let diameter = max(base, 2.0 * distance * tan(halfAngle));
     let lod = clamp(log2(diameter / base), 0.0, f32(levelCount - 1));
     let low = i32(floor(lod));
@@ -81,7 +93,7 @@ fn a3dNativeVoxelCone(source: texture_2d<f32>, origin: vec3f, inputDirection: ve
 
 fn a3dNativeVoxelIrradiance(source: texture_2d<f32>, world: vec3f, normal: vec3f, boundsMin: vec3f, boundsMax: vec3f,
                              resolution: vec3i, levels: array<vec4f, 7>, levelCount: i32, maxSteps: i32,
-                             hemisphereCones: i32, maxDistance: f32) -> vec4f {
+                             signedCones: i32, maxDistance: f32) -> vec4f {
   if (any(world < boundsMin) || any(world > boundsMax)) { return vec4f(0.0); }
   let length2 = dot(normal, normal);
   if (!(length2 > 1e-20)) { return vec4f(0.0); }
@@ -89,6 +101,17 @@ fn a3dNativeVoxelIrradiance(source: texture_2d<f32>, world: vec3f, normal: vec3f
   let up = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(n.y) < 0.9);
   let tangent = normalize(cross(up, n));
   let bitangent = cross(n, tangent);
+  let sceneVisibility = signedCones < 0;
+  let hemisphereCones = abs(signedCones);
+  var origin = world;
+  if (sceneVisibility) {
+    let cell = (boundsMax - boundsMin) / vec3f(resolution);
+    let coord = vec3i(floor((world - boundsMin) / cell));
+    if (all(coord < resolution) && a3dNativeVoxelLoad(source, coord, levels[0]).a > 0.0) {
+      let rate = abs(n / cell);
+      origin += n / max(rate.x, max(rate.y, rate.z));
+    }
+  }
   var total = vec3f(0.0);
   var weightSum = 0.0;
   for (var cone = 0; cone < 9; cone += 1) {
@@ -98,8 +121,14 @@ fn a3dNativeVoxelIrradiance(source: texture_2d<f32>, world: vec3f, normal: vec3f
     let azimuth = 6.283185307179586 * f32(cone - 1) / f32(max(1, hemisphereCones - 1));
     let direction = n * weight + tangent * (cos(azimuth) * ring) + bitangent * (sin(azimuth) * ring);
     let halfAngle = select(0.5235987755982988, 0.7853981633974483, hemisphereCones == 1);
-    total += weight * a3dNativeVoxelCone(source, world, direction, boundsMin, boundsMax, resolution,
-                                          levels, levelCount, maxSteps, maxDistance, halfAngle);
+    let side = normalize(cross(select(vec3f(1,0,0), vec3f(0,1,0), abs(direction.y) < 0.9), direction));
+    for (var ray = 0; ray < 3; ray += 1) {
+      if (!sceneVisibility && ray > 0) { break; }
+      let spread = select(select(1.0, -1.0, ray == 1), 0.0, ray == 0) * tan(halfAngle * 0.5);
+      let gain = select(1.0, select(0.25, 0.5, ray == 0), sceneVisibility);
+      total += weight * gain * a3dNativeVoxelCone(source, origin, direction + side * spread, boundsMin, boundsMax, resolution,
+                                                 levels, levelCount, maxSteps, maxDistance, select(halfAngle, 0.0, sceneVisibility));
+    }
     weightSum += weight;
   }
   return vec4f(3.141592653589793 * total / weightSum, 1.0);

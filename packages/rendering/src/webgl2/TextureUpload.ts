@@ -807,7 +807,7 @@ export class WebGL2TextureRegistry {
           const data = texture.getMipLevel(level);
           if (level === 0 && !data) uploadedBase = null;
           assertLive();
-          gl.texImage2D(target, level, format.internalFormat, width, height, 0, format.format, format.type, data ? texturePixelUploadData(data.data, texture.format) : null);
+          gl.texImage2D(target, level, format.internalFormat, width, height, 0, format.format, format.type, data ? texturePixelUploadData(texture.uploadPixels(data.data), texture.format) : null);
           assertLive();
         }
         this.setLevelRange(target, texture.mipLevelCount, assertLive);
@@ -992,12 +992,12 @@ export class WebGL2TextureRegistry {
       for (let layer = 0; layer < depth; layer += 1) {
         assertLive();
         const data = mip.data.subarray(layer * layerElements, (layer + 1) * layerElements) as TexturePixelData;
-        gl.texSubImage3D(target, level, 0, 0, layer, mip.width, mip.height, 1, format.format, format.type, texturePixelUploadData(data, texture.format));
+        gl.texSubImage3D(target, level, 0, 0, layer, mip.width, mip.height, 1, format.format, format.type, texturePixelUploadData(texture.uploadPixels(data), texture.format));
         assertLive();
       }
     } else {
       assertLive();
-      gl.texSubImage3D(target, level, 0, 0, 0, mip.width, mip.height, depth, format.format, format.type, texturePixelUploadData(mip.data, texture.format));
+      gl.texSubImage3D(target, level, 0, 0, 0, mip.width, mip.height, depth, format.format, format.type, texturePixelUploadData(texture.uploadPixels(mip.data), texture.format));
       assertLive();
     }
   }
@@ -1228,11 +1228,11 @@ export class WebGL2TextureRegistry {
       for (let layer = 0; layer < retained.layers; layer += 1) {
         assertLive();
         const data = retained.data.subarray(layer * layerElements, (layer + 1) * layerElements) as TexturePixelData;
-        gl.texSubImage3D(target, 0, retained.x, retained.y, retained.firstLayer + layer, retained.width, retained.height, 1, format.format, format.type, texturePixelUploadData(data, texture.format));
+        gl.texSubImage3D(target, 0, retained.x, retained.y, retained.firstLayer + layer, retained.width, retained.height, 1, format.format, format.type, texturePixelUploadData(texture.uploadPixels(data), texture.format));
         assertLive();
       }
     } else {
-      gl.texSubImage2D(target, 0, retained.x, retained.y, retained.width, retained.height, format.format, format.type, texturePixelUploadData(retained.data, texture.format));
+      gl.texSubImage2D(target, 0, retained.x, retained.y, retained.width, retained.height, format.format, format.type, texturePixelUploadData(texture.uploadPixels(retained.data), texture.format));
       assertLive();
     }
     return true;
@@ -1291,7 +1291,7 @@ export class WebGL2TextureRegistry {
         assertLive();
         const mip = texture.getMipLevel(level, face);
         assertLive();
-        gl.texImage2D(cubeFaceTarget(gl, face), level, format.internalFormat, mipExtent(texture.width, level), mipExtent(texture.height, level), 0, format.format, format.type, mip ? texturePixelUploadData(mip.data, texture.format) : null);
+        gl.texImage2D(cubeFaceTarget(gl, face), level, format.internalFormat, mipExtent(texture.width, level), mipExtent(texture.height, level), 0, format.format, format.type, mip ? texturePixelUploadData(texture.uploadPixels(mip.data), texture.format) : null);
         assertLive();
       }
     }
