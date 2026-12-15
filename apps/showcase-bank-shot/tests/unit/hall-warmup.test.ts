@@ -6,12 +6,17 @@ it.each([16 / 9, 9 / 16, 0.2])("covers the hall at aspect %f and restores the pl
   const { pose } = createBankCamera({ aspect, aimAngle: 0 });
   const draw = vi.fn();
   warmBankHall(aspect, pose, false, draw);
-  expect(draw).toHaveBeenCalledTimes(2);
+  expect(draw).toHaveBeenCalledTimes(3);
   const [wide, visible] = draw.mock.calls[0]!;
   const halfHeight = (wide.position[2] - 4) * Math.tan(wide.fov * Math.PI / 360);
   expect(halfHeight * aspect).toBeGreaterThan(6);
   expect(halfHeight).toBeGreaterThan(3);
   expect(visible).toBe(true);
+  const [pendant, lampOn] = draw.mock.calls[1]!;
+  expect(lampOn).toBe(true);
+  expect(pendant.position[1]).toBeLessThan(1);
+  expect(pendant.target).toEqual([0, 1, 0]);
+  expect(pendant.fov).toBeLessThan(wide.fov);
   expect(draw).toHaveBeenLastCalledWith(pose, false);
 });
 

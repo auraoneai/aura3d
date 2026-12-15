@@ -110,7 +110,8 @@ import { commitStroke } from "./game/strokeCommit";
 import { COURSE_LOOKS, contactShadowIntensity, courseFill, flagFlutterAmplitude, hasBlackSky, type LinksTier } from "./game/lighting";
 import { buildCourseRig, courseLutPreset } from "./game/lookRig";
 import { landingVfxFor, registerLinksVfx, type LinksVfxId } from "./game/vfx";
-import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
+import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, holeOverview, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
+import { applyBroadcastLens } from "./game/broadcastLens";
 import { linksQaCrops } from "./game/qaCrops";
 import { discOnTerrain, flatPad, ribbonAlongPath, terrainToMeshSpec, type SurfaceUvMode } from "./game/terrainMesh";
 import { MASK_COLOR_LIFT, TURF_SURFACES, type LinksSurfaceSlot } from "./game/turf";
@@ -1088,16 +1089,23 @@ function triggerDustFlipbook(pos: Vec3): void {
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
 let warming = false;
 let warmedCourseId: string | null = null;
+let warmRevision = 0;
 /** a course switch (new clubhouse, trees) or a new studio golfer mounts new Idol models: settle their programs before play */
 function rewarmIdolModels(force = false): void {
   const id = state.course.id;
-  if ((!force && warmedCourseId === id) || !auraApp || !appReady || bootUrlParams.get("qa") === "1" || bootUrlParams.get("still")) return;
+  if ((!force && !warming && warmedCourseId === id) || !auraApp || !appReady || bootUrlParams.get("qa") === "1" || bootUrlParams.get("still")) return;
   warmedCourseId = id;
   warming = true;
-  void warmPrograms(auraApp as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 })
-    .then((r) => { warmResult = r; })
+  const revision = ++warmRevision;
+  void auraApp.ready().then(async () => {
+    if (signal.aborted || revision !== warmRevision) return;
+    await warmHoleOverview();
+    if (signal.aborted || revision !== warmRevision) return;
+    const result = await warmPrograms(auraApp as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    if (!signal.aborted && revision === warmRevision) warmResult = result;
+  })
     .catch(() => undefined)
-    .finally(() => { warming = false; });
+    .finally(() => { if (revision === warmRevision) warming = false; });
 }
 
 /** true while frame() runs inside the engine's onFrame callback (scene swaps are deferred until it returns) */
@@ -1340,12 +1348,39 @@ let broadcastCam: { readonly kind: "tracer" | "cup"; readonly launch: Vec3; read
 
 /** Depth of field only in the flyover and the cup cam (E-C runtime post toggle; the node is High-only). */
 function setBroadcastDof(on: boolean, focusDistance?: number): void {
-  if (!broadcastOn || presentationTier !== "high") return;
-  const post = (auraApp as any)?.post;
+  applyBroadcastLens(auraApp?.post, broadcastOn, presentationTier, on, focusDistance);
+}
+
+/** Warm the green and its post passes before the first drive. The game loop is held throughout this pass. */
+async function warmHoleOverview(): Promise<void> {
+  const app = auraApp;
+  const terrain = state.terrain;
+  if (!app?.camera || !terrain || !broadcastOn) return;
+  const revision = warmRevision;
+  const mounted = mountedHoleSig;
+  const canvas = app.canvas;
+  const aspect = canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9;
+  const overview = holeOverview(terrain, aspect);
+  // These hidden geometries first appear as the player reaches the green. Stage them where the camera can see them.
+  const markers = [cupPulseHandle, ballMarkerHandle, ...readArrowHandles];
   try {
-    post?.setEffectEnabled?.("depthOfField", on);
-    if (on && focusDistance !== undefined) post?.setEffect?.("depthOfField", { focusDistance });
-  } catch { /* a post surface without runtime control keeps the node's state */ }
+    app.camera.setPose(overview, { cut: true });
+    setBroadcastDof(presentationTier === "high", overview.position[1] - overview.target[1]);
+    markers.forEach((handle, index) => {
+      const x = terrain.cup[0] + index % 6 - 2;
+      const z = terrain.cup[2] + Math.floor(index / 6) - 2;
+      handle?.setPosition(x, terrain.height(x, z) + 0.1, z).setScale([1, 1, 1]).setVisible(true);
+    });
+    await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
+  } catch (error) {
+    if (!signal.aborted) console.warn("[links] hole overview warm-up failed", error);
+  } finally {
+    if (!signal.aborted && revision === warmRevision && mounted === mountedHoleSig) {
+      for (const handle of markers) handle?.setScale(HIDDEN_SCALE).setVisible(false);
+      setBroadcastDof(false);
+      app.camera.setPose({ position: [...cam.eye], target: [...cam.target], fov: cam.fov, up: [0, 1, 0] }, { cut: true });
+    }
+  }
 }
 
 function startFlyover(): void {
@@ -3599,6 +3634,8 @@ function boot(): void {
     // mount; their texture upgrades and program variants would otherwise compile in the first seconds of play (skipped
     // draws). Settle them before the loop runs and the loading bar completes. QA / still captures keep the old no-wait boot.
     if (params.get("qa") !== "1" && !params.get("still")) {
+      await warmHoleOverview();
+      if (signal.aborted) return;
       warmResult = await warmPrograms(auraApp as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 }).catch(() => null);
     }
     if (signal.aborted) return;

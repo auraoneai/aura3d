@@ -24,6 +24,20 @@ const demos = new Map([
 ]);
 
 export async function selectRouteMode(page: Page, source: string): Promise<string | undefined> {
+  if (source === "/apps/showcase-bunker-zero/" && await page.locator("#bz-intro-go").isVisible()) {
+    // The first-run dialog pauses the simulation and intercepts canvas input.
+    await activate(page, "#bz-intro-go");
+    const ready = await page.waitForFunction(() => {
+      const host = window as unknown as {
+        __gameEvidence?: { status: string; paused: boolean; simSteps: number };
+      };
+      const game = host.__gameEvidence;
+      return game?.status === "playing" && game.paused === false && game.simSteps > 0;
+    }, undefined, { timeout: 15_000 });
+    await ready.dispose();
+    return "start Bunker Zero from instructions";
+  }
+
   const demo = demos.get(source);
   if (demo) {
     await activate(page, demo.button);

@@ -130,3 +130,37 @@ describe("F8 showcase controls", () => {
     expect(keyboard.up).toHaveBeenCalledWith("ArrowUp");
   });
 });
+
+describe("F8 Bunker Zero input", () => {
+  it.each([false, true])("dismisses first-run instructions and requires a running simulation (touch %s)", async touch => {
+    const control = { isVisible: () => true, click: vi.fn(), tap: vi.fn() };
+    const dispose = vi.fn();
+    const page = {
+      evaluate: () => touch,
+      locator: vi.fn(() => control),
+      waitForFunction: async (ready: () => boolean) => {
+        expect(control[touch ? "tap" : "click"]).toHaveBeenCalledOnce();
+        const game = { status: "playing", paused: true, simSteps: 0 };
+        vi.stubGlobal("window", { __gameEvidence: game });
+        try {
+          expect(ready()).toBe(false);
+          game.paused = false;
+          expect(ready()).toBe(false);
+          game.simSteps = 1;
+          expect(ready()).toBe(true);
+          game.paused = true;
+          expect(ready()).toBe(false);
+        } finally { vi.unstubAllGlobals(); }
+        return { dispose };
+      }
+    };
+    expect(await selectRouteMode(page as unknown as Page, "/apps/showcase-bunker-zero/")).toBe("start Bunker Zero from instructions");
+    expect(page.locator).toHaveBeenCalledWith("#bz-intro-go");
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves returning players on the normal input path", async () => {
+    const page = { locator: () => ({ isVisible: () => false }) };
+    expect(await selectRouteMode(page as unknown as Page, "/apps/showcase-bunker-zero/")).toBeUndefined();
+  });
+});

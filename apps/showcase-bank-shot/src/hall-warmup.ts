@@ -3,7 +3,7 @@ import type { CameraPoseOut } from "./camera-rig";
 
 // The playing camera sees only part of the room. Submit the entire hall once
 // so orbiting into a new corner doesn't upload meshes and compile shaders
-// during a shot. Both draws are synchronous, before the browser composites.
+// during a shot. All draws are synchronous, before the browser composites.
 export function warmBankHall(
   aspect: number,
   playingPose: CameraPoseOut,
@@ -23,6 +23,9 @@ export function warmBankHall(
       node.visible = true;
     }
     draw({ position: [0, 1, distance], target: [0, 1, 0], fov: 90, near: playingPose.near }, true);
+    // At room scale the narrow reeded-glass strip can be subpixel. Warm
+    // the pendant and its underside at the same scale as a low cue orbit.
+    draw({ position: [-1.7, 0.5, 1.5], target: [0, 1, 0], fov: 55, near: playingPose.near }, true);
   } finally {
     for (const { node, position } of parked) {
       node.visible = false;

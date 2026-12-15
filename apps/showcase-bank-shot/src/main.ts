@@ -779,7 +779,9 @@ app.onFrame(({ dt }) => {
   if (!paused) {
     if (input.pressed("reset")) resetSession();
     if (input.pressed("recenter")) bankCamera.recenter();
-    runBankAutopilot(dt);
+    // Keep the initial rack and aiming view intact until their materials are
+    // ready. Otherwise the break can happen before the first presented frame.
+    if (qaReady) runBankAutopilot(dt);
     cueController.updateCharge(dt);
     if (rules.phase === "aiming") {
       if (input.held("aimLeft")) cueController.aimBy(-AIM_STEP);
@@ -841,20 +843,36 @@ if (scenario) {
 syncVisuals();
 syncHud();
 publishEvidence();
-void bankShotGame.ready().then(() => {
+void bankShotGame.ready().then(async () => {
   if (bankShotGame.runtime.disposed) return;
   const camera = app.camera;
   if (camera && app.backend === "webgl2") {
+    const { runtime } = bankShotGame;
+    const wasRunning = runtime.running;
+    const lampVisible = !lampHidden;
     warmingHall = true;
+    if (wasRunning) runtime.pause();
     try {
-      warmBankHall(viewAspect(), bankCamera.pose, !lampHidden, (pose, showLamp) => {
+      // A first submission can skip pending WebGL programs. Let the renderer
+      // finish them before the wide and close views bind textures and VAOs.
+      setLampVisible(true);
+      await app.precompile?.();
+      if (runtime.disposed) return;
+      warmBankHall(viewAspect(), bankCamera.pose, lampVisible, (pose, showLamp) => {
         setLampVisible(showLamp);
         camera.setPose(pose);
         app.cutCamera?.();
         app.step(0);
       }, ["cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"].map(handle));
+    } catch (error) {
+      if (!runtime.disposed) throw error;
+      return;
     } finally {
       warmingHall = false;
+      if (!runtime.disposed) {
+        setLampVisible(lampVisible);
+        if (wasRunning && !bankShotGame.session.paused) runtime.resume();
+      }
     }
   }
   qaReady = true;
