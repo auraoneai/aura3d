@@ -16,6 +16,8 @@ Aura3D 6.1.0 is a minor release over 6.0 adding Three.js r187 rendering/API pari
 
 ## 6.0.0 (2026-12-15)
 
+*Not published to npm on its own: everything in this entry ships in 6.1.0.*
+
 **Production rendering is on by default.** Aura3D 6.0 turns the rendering capabilities added in 5.8 and 5.9 from opt-in into opt-out: screen-space ambient occlusion (GTAO), roughness-aware screen-space reflections, contact-hardening sun shadows, HDR bloom, a filmic grade with vignette, and physical transmission, volume and dispersion on any material. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware, each with one opt-out key, and the runtime quality governor steps them down only after a sustained frame-budget overrun. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Readiness now means a complete frame.
 
 It is a major release because an existing app renders differently, and costs more per frame, with no code change. Public types change additively only: `effects` on `createAuraApp` / `createGame` (`false`, or per-feature keys `ambientOcclusion`, `screenSpaceReflections`, `contactHardeningShadows`, `bloom`, `grade`), `diagnostics().visualDefaults`, two optional fields on the runtime quality ladder, and `medianMs` on governor decisions. Upgrade guide: [`docs/migration/5-to-6.md`](docs/migration/5-to-6.md).

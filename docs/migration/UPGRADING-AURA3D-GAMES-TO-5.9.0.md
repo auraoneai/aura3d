@@ -301,8 +301,13 @@ After A lands, every game is rebuilt and recaptured. Each row lists the **conten
 ### D. Order of work
 
 1. [x] Fix section B (also: `diagnostics()` crash on Aura Hoops from duplicate texture-streaming ids, `f3298dba2`).
-2. [ ] Implement section A, run the focused tests, then the real-GPU gate on all 37 routes. Section A is implemented and gated on 8 routes. The 37-route gate runs on the frozen 6.0 candidate.
-3. [ ] Release 6.0.0 to npm and GitHub (same steps as section 5) and move the site alias to it.
+2. [x] Implement section A, run the focused tests, then the real-GPU gate on all 37 routes. Real-GPU gate history (Daytona M4 Pro, ANGLE Metal):
+   - **`d51b24c8b`:** 35/37 pass. Shadowstep fps and Hoops diagnostics failed; both fixed.
+   - **`b48876bb3`:** 21/37 pass. Two causes:
+     - The candidate carried the merged 6.1 implementation line, which included an allocating per-frame dynamic geometry bounds scan (`0160c0ad7`, roughly halved Polarity Orbs and Number Surge). Fixed in `2d84eab81`, which also fixed the Tidebound stepAsync errors.
+     - A hung capture from an earlier gate contaminated the run.
+   - **`c962c977e` (clean machine):** Splat Turf 60.1, Polarity Orbs 58.4 and Number Surge about 58 fps (5.9.1 about 59–60). GPU-bound stragglers Thermal Drift, Bunker Zero and Tidebound were fixed on `fix/6.0-gate3-for-6.1`: governor convergence (`5b94ef466`, `5360ed550`), in-place WebGPU uniforms (`5a99a6c4f`) and the showcase-index CSS path (`ea17efe98`). Handed to the 6.1.0 release.
+3. [x] Release: 6.0.0 was not published on its own. The 6.0 work ships in **6.1.0**, which the 6.1 release line cut from the same `main` (`74a216518`, all 25 packages and 26 scaffolds at 6.1.0). ACR evidence for the 6.0 code: `native-6-source-600-b48876bb3` was 24/25 green, with `api-docs` the only failure; the packed-a re-run `native-6-source-600-339662821-pa` was 15/15 green.
 4. [x] Do section C game by game, recapturing each game against its 5.9.1 baseline. Two uplift passes are done on all 36 games and 3 examples, with real-GPU before/after captures (evidence `/tmp/aura3d-uplift/`, `/tmp/aura3d-uplift2/`). Every route reaches ready with 0 errors and holds ≥90% fps. Result:
    - **Clearly richer:** Aura Diamond, Aura FC, Aura Hoops, Bank Shot, Bunker Zero, Vesper GT, Cumulus Dash, Ramayan, Duneglide, The Bellkeeper's Walk, Patrol Wing, Craterline GP, Thermal Drift, Polarity Orbs, Beat Hopper, Serpentine Sky Run, Number Surge, Cross Hop, Slingshot Siege, Glint Courier, Splat Turf, Blockfall Reactor, Pip's Big Leap, Vault Breakers, Tidebound.
    - **Modest, follow-up art work** (needs scene changes such as wet roads, relighting or authored reflection probes, not parameter tuning): Grid Dispatch, Lamplight Line, Splat, Shape Shift Sprint, Aura Slam, Relay Workcell, Ember Courier, Iron Crown (pinned neutral grade), Saltwind Highway, Gridlock Courier, Ion Circuit, Apex Overdrive, Shadowstep Gauntlet, Aura Links.
