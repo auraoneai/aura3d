@@ -40,6 +40,7 @@ import { heroCapeMaterial } from "./game/diorama.js";
 import { buildWorld, nodeName, tickPlatforms, type BuiltWorld } from "./game/world.js";
 import { createPlayer, stepPlayer, type PlayerState } from "./game/player.js";
 import { createBoss, damageBoss, stepBoss, type BossPhase, type BossState } from "./game/boss.js";
+import { canPlayRunCue } from "./game/audio.js";
 import { AUTOPLAY_RESULTS_SECONDS, autopilotInput, autopilotRescue, createAutopilotMemory } from "./game/autopilot.js";
 import { certifyWorld, type WorldCertification } from "./game/certify.js";
 import { createHud } from "./game/hud.js";
@@ -438,7 +439,7 @@ function loadWorld(id: WorldId, mode?: ModeId): void {
   hud.setVenue(id);
   hud.setTopMode(run.mode);
   hud.banner(spec.title.toUpperCase(), spec.subtitle, 2.8);
-  void pipsGame.sound?.cue("level-start");
+  cue("level-start");
   startAmbience(id);
   publishEvidence();
 }
@@ -503,8 +504,11 @@ type CueName = Parameters<NonNullable<typeof pipsGame.sound>["cue"]>[0];
 /** Recorded variants per frequent cue; variant 1 keeps the base cue id. */
 const CUE_VARIANTS: Partial<Record<CueName, number>> = { whoosh: 3, coin: 2 };
 const cue = (name: CueName) => {
+  const sound = pipsGame.sound;
+  if (signal.aborted || !sound) return;
+  if (name !== "ui" && !canPlayRunCue(autopilot, navigator.userActivation?.hasBeenActive, sound)) return;
   const k = 1 + Math.floor(Math.random() * (CUE_VARIANTS[name] ?? 1));
-  void pipsGame.sound?.cue(k === 1 ? name : `${name}-${k}` as CueName);
+  void sound.cue(k === 1 ? name : `${name}-${k}` as CueName);
 };
 const juice = (name: "jump" | "double-jump" | "land" | "collect" | "checkpoint" | "hurt" | "gate" | "boss-hit") => pipsGame.juice.fire(name);
 

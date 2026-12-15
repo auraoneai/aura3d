@@ -37,6 +37,7 @@ import { createNinjaPresenter, viewOf } from "./presentation";
 import { EVENING_EXPOSURE, WOODBLOCK_POST, lookMode } from "./districtLook";
 import { atDistance, qaCrops } from "./qa";
 import { installPerfProbe } from "./perfProbe";
+import { stepRunnerFrame } from "./warmPools";
 import { ACTOR_COUNT, buildWorld, loadActors, type ActorAssets, type WorldRuntime } from "./world";
 
 const params = new URLSearchParams(location.search);
@@ -372,7 +373,7 @@ function render(dt: number, live = false): void {
   try {
     runtime.update(live ? viewOf(z, presenter.present(loop, true)) : z, dt, renderTime, pendingEvents);
     pendingEvents = [];
-    app.step(0);
+    stepRunnerFrame(app, dt);
     frames++;
   } catch (error) {
     renderFailed = true;
@@ -722,6 +723,11 @@ async function boot(): Promise<void> {
     $("loading-status").textContent = "Painting the village…";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     if (signal.aborted) return;
+    // Position the chase camera before uploading the hidden actor and obstacle pools.
+    runtime.setIntro(null);
+    runtime.update(z, 0, renderTime, []);
+    runtime.warmPools();
+    runtime.setIntro(0);
   }
   ready = true;
   $("loading-status").textContent = config.daily ? `Ready. Daily course for ${config.seed}.` : "Ready.";
