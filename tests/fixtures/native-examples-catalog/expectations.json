@@ -2628,7 +2628,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-hoops-3d/src/main.ts",
-        "sha256": "00de4e7949376b3ef5a95d7325cafd217242e06a0f4829e751153a01b6325b90"
+        "sha256": "fb712dbd10e88b8a9e47955e7e3d8472bfffb2ece94fecbecdbab960d1cd3173"
       },
       "sourceDependencies": [
         {
@@ -2899,7 +2899,7 @@
       },
       "source": {
         "path": "apps/showcase-slingshot-siege/src/main.ts",
-        "sha256": "9ddd28d780c56e8bcd3c6ad086e935a653d64c803d2eab73d145cf9d008c376c"
+        "sha256": "fbb5cfdd228d592b8ee74890658248b2ec1848fe8b5db373f6d1886039f12c28"
       },
       "sourceDependencies": [
         {
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "fb3439456a52908daf10ad519d9dd96ea733fda1104cb54fd9513b9ebba45ea0"
+        "sha256": "253633f29cd2e2dc33bdd49af7194338a2dc948753f8d78c88cd8a5cdf121c07"
       },
       "sourceDependencies": [
         {
@@ -3301,11 +3301,11 @@
         },
         {
           "path": "examples/aura-slam/main.ts",
-          "sha256": "2222da3072929d43282a9fdad91031e6f056516557561e617e9bba258e8c5059"
+          "sha256": "3d5dfe46790cfbf1036146b94b24629ed2c3e778b3e47c4587cf2d0d58d10888"
         },
         {
           "path": "examples/aura-slam/shell/boot.ts",
-          "sha256": "c63a42e8cc7c5eeb8099d446e7b2d5f427926a2137917dcedf906b2c85c225cb"
+          "sha256": "fea2ece9e97de6b8135a3c43bdfa9c8ee9d81085c849e38f76ce2fc2d2605d92"
         },
         {
           "path": "examples/aura-slam/view/camera.ts",
@@ -3333,7 +3333,7 @@
         },
         {
           "path": "examples/aura-slam/view/renderer.ts",
-          "sha256": "f76477e6be98ec36e18e3708efffe8aa5aba773a2486b837ad91194f2941ef13"
+          "sha256": "1a2dd2fcc39c44b26450d4dc17e58cd6c41de84f1ca1ac0b612590870e727878"
         },
         {
           "path": "examples/aura-slam/ui/lookMode.ts",
@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "3f520868559f154735e930e8796c14365875c2226cdaeff3fbc2cd1f2dea6201"
+        "sha256": "3a04f4bd532ce35868e50109cbca2a4fdfd793ca15e2a9f98c854a07e4cb72e2"
       },
       "sourceDependencies": [
         {
@@ -5907,7 +5907,7 @@
       },
       "source": {
         "path": "examples/aura-slam/main.ts",
-        "sha256": "2222da3072929d43282a9fdad91031e6f056516557561e617e9bba258e8c5059"
+        "sha256": "3d5dfe46790cfbf1036146b94b24629ed2c3e778b3e47c4587cf2d0d58d10888"
       },
       "sourceDependencies": [
         {
@@ -5916,7 +5916,7 @@
         },
         {
           "path": "examples/aura-slam/shell/boot.ts",
-          "sha256": "c63a42e8cc7c5eeb8099d446e7b2d5f427926a2137917dcedf906b2c85c225cb"
+          "sha256": "fea2ece9e97de6b8135a3c43bdfa9c8ee9d81085c849e38f76ce2fc2d2605d92"
         },
         {
           "path": "examples/aura-slam/view/camera.ts",
@@ -5944,7 +5944,7 @@
         },
         {
           "path": "examples/aura-slam/view/renderer.ts",
-          "sha256": "f76477e6be98ec36e18e3708efffe8aa5aba773a2486b837ad91194f2941ef13"
+          "sha256": "1a2dd2fcc39c44b26450d4dc17e58cd6c41de84f1ca1ac0b612590870e727878"
         },
         {
           "path": "examples/aura-slam/ui/lookMode.ts",
