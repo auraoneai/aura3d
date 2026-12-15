@@ -142,6 +142,11 @@ export interface NativeShaderStages {
   readonly storageBindings?: readonly NativeShaderStorageLayout[];
   /** Portable shared uniform blocks in WebGPU group 1, indexed by binding. */
   readonly sharedUniformSizes?: readonly number[];
+  /**
+   * 6.0 a3d_ssr: the fragment entry returns the colour at location 0 and the two SSR material guides at locations 1
+   * and 2, so it draws into an SSR forward target with all three attachments.
+   */
+  readonly ssrGuides?: boolean;
 }
 
 export interface ShaderSources {
@@ -405,6 +410,11 @@ export interface RenderResourceCopyOptions {
   /** Unscaled, bottom-left rectangle in the selected mip levels. Defaults to a whole-image copy. */
   readonly region?: RenderTargetColorRegion;
   readonly signal?: AbortSignal;
+  /**
+   * Asynchronous copies resolve after the GPU queue has completed the copy (default true). `false` resolves once the
+   * copy is submitted: later submissions still observe it in queue order.
+   */
+  readonly waitForQueue?: boolean;
 }
 
 /** Attachment-specific transfer. Results are caller-owned; abort discards staging/results. */

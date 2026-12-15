@@ -1,8 +1,8 @@
 # Migrating three.js code to Aura3D
 
-Version: 5.9.1
+Version: 6.0.0
 
-Current release: Aura3D 5.9.1.
+Current release: Aura3D 6.0.0.
 
 ## Current migration surface
 
@@ -40,7 +40,7 @@ Upgrading an Aura3D 5.x app: read [docs/migration/5-to-6.md](../migration/5-to-6
 
 6.0 is a major release because existing scenes render differently with no code change. The 5.8/5.9 visual capabilities are on by default, chosen per quality tier (the app's `renderer.quality`, else `medium` on a coarse pointer and `high` elsewhere), and the runtime quality governor steps them down only on a measured frame-budget overrun. An explicit app setting always wins.
 
-| Feature | 5.9.1 | 6.0.0 | Restore 5.9 |
+| Feature | 6.0.0 | 6.0.0 | Restore 5.9 |
 | --- | --- | --- | --- |
 | Ambient occlusion (GTAO, intensity 1, radius = camera distance x 0.08, 0.4-3 m) | authored only | `medium` and up | `effects: { ambientOcclusion: false }` |
 | Screen-space reflections (intensity 0.6, roughness hint = the glossy surfaces') | authored only | `high` and up, scenes with a glossy surface | `effects: { screenSpaceReflections: false }` |

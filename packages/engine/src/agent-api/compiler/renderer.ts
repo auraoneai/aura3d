@@ -70,7 +70,7 @@ import { bindPostDiagnosticReader } from "../postBridge.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import type { ProjectedSpotResource as RendererProjectedSpotResource } from "@aura3d/rendering";
-import { disposePrd02Probes, restartPrd02PartialProbeCaptures, prd02BeforeFrame, prd02BeforeFrameAsync, withPrd02ProbeFrameLock, type Prd02ProbeCaptureRenderer } from "@aura3d/rendering";
+import { disposePrd02Probes, prd02BeforeFrame, prd02BeforeFrameAsync, withPrd02ProbeFrameLock, type Prd02ProbeCaptureRenderer } from "@aura3d/rendering";
 import { postV2ModulesReady, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
 import { isPlainDefaultOutput, usesKhronosNeutral } from "../looks/plainLook.js";
 import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginPrd07RendererOperation, bindPrd07RendererAuthority,
@@ -97,11 +97,10 @@ function alignPrd07ProbeSnapshot(renderer: Renderer, owner: object, operation: P
   if (previous && previous.device === renderer.device) {
     // A different renderer owns different capture resources.
     if (previous.renderer !== renderer) disposePrd02Probes(renderer.device, owner);
-    // Periodic probes deliberately keep partial cube faces between frames. A changed atmosphere must restart that
-    // capture, not complete a mixed cube. Completed captures stay: the snapshot is re-issued on every scene change
-    // (per frame in animated games), and disposing here re-captured and re-prefiltered `update: "once"` probes
-    // every frame.
-    else if (previous.snapshot !== operation.snapshot) restartPrd02PartialProbeCaptures(renderer.device, owner);
+    // 6.0: a changed snapshot neither disposes nor restarts captures. The snapshot is re-issued on every scene change
+    // (per frame in animated games): disposing re-captured `update: "once"` probes every frame, and restarting a
+    // time-sliced `everyNFrames` cube at face 0 re-rendered that face every frame and never published the cube. Its six
+    // faces are six consecutive frames, as with any time-sliced probe; a changed environment still recaptures.
   }
   prd07ProbeSnapshots.set(owner, { renderer, device: renderer.device, snapshot: operation.snapshot });
 }

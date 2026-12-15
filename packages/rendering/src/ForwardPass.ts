@@ -2951,7 +2951,7 @@ export class ForwardPass extends BaseRenderPass {
           if (generated !== (staticCapture.generatedRequested === true)
             || (generated && (!staticCapture.generated || staticCapture.generated.program !== shader
               || !staticGeneratedUnlitFeaturesSafe(staticCapture.generated.features)))
-            || nativePoint || combined || usePacked || geometry !== item.geometry || !submittedIndex
+            || nativePoint || combined || usePacked || geometry !== item.geometry || !submittedIndex || customSsrShaderKeyFor(baseMaterial, device) !== undefined
             || pipeline.createDrawCommand !== staticPairPipelineCommand || advancedLighting || photometric?.active || projected?.active
             || clipping.groups.length || generatedContact || receiverContactIndex >= 0 || this.options.nativeDepthCoverage) return false;
           staticCapture.command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
@@ -2985,9 +2985,12 @@ export class ForwardPass extends BaseRenderPass {
               combinedUniforms.set(name, value);
             }
             const command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
-            submitMaterialFaces(command, pipeline.renderState, drawBindings.mirrored,
+            const drawFaces = (): void => submitMaterialFaces(command, pipeline.renderState, drawBindings.mirrored,
               face => device.drawPortable!({ ...face, uniforms: combinedUniforms }, drawBindings.checked));
-          } else if (generated && this.lastProgramFeatures?.features[SSR_GUIDES] === true) {
+            // 6.0 a3d_ssr: a WGSL guide variant with portable data uniforms marks the target's guides written too.
+            if (!generated && customSsrShaderKeyFor(baseMaterial, device) !== undefined) submitSsrDraw(device, drawFaces);
+            else drawFaces();
+          } else if ((generated && this.lastProgramFeatures?.features[SSR_GUIDES] === true) || (!generated && customSsrShaderKeyFor(baseMaterial, device) !== undefined)) {
             submitSsrDraw(device, () => submitDraw(device, pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings));
           } else {
             submitDraw(device, pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
@@ -4925,10 +4928,27 @@ function graphSkinningShaderKey(material: Material, item: RenderItem, device: Re
   return key;
 }
 
+/**
+ * 6.0 `a3d_ssr`: the guide variant of a `material.custom` stage that includes the chunk (`customSsrShaderKey` on the
+ * engine's custom material), when this draw lands in a forward target carrying the SSR material guides (WebGL2, or WebGPU
+ * when the WGSL twin includes the chunk too: `customSsrWebGpu`). Blended
+ * or depth-less draws keep the ordinary program: blending would mix the guides, and S3 matches a guide by depth.
+ */
+export function customSsrShaderKeyFor(material: Material, device: RenderDevice): string | undefined {
+  if (!(material instanceof PortableShaderMaterial) || material.graphMaterial) return undefined;
+  // 6.0: WebGPU when the variant carries a WGSL program that returns the guides (customSsrWebGpu).
+  if (device.kind !== "webgl2" && !(device.kind === "webgpu" && (material as { readonly customSsrWebGpu?: unknown }).customSsrWebGpu === true)) return undefined;
+  const key = (material as { readonly customSsrShaderKey?: unknown }).customSsrShaderKey;
+  if (typeof key !== "string" || material.renderState.blend === true || material.renderState.depthWrite === false) return undefined;
+  return isSsrTarget(device.getRenderTarget?.()) ? key : undefined;
+}
+
 /** Graph shadows are per-draw variants so inactive resources consume no slots. */
 function graphDrawShaderKey(material: Material, item: RenderItem, device: RenderDevice, shadow: ForwardShadowMapOptions | undefined, lights: readonly CollectedLight[], environment: EnvironmentLightingOptions | undefined, contactMaskScope?: ContactShadowMaskScope): string {
   const base = lodSkinningShaderKey(material, item) ?? graphSkinningShaderKey(material, item, device);
-  if (!(material instanceof PortableShaderMaterial) || !material.graphLightingModel) return base;
+  if (!(material instanceof PortableShaderMaterial) || !material.graphLightingModel) {
+    return base === material.shaderKey ? customSsrShaderKeyFor(material, device) ?? base : base;
+  }
   let mask = 0;
   if (item.receiveShadow !== false && shadow) {
     const directional = lights.some((light) => light.kind === "directional" && light.castsShadow);

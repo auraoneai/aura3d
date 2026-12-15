@@ -473,6 +473,92 @@ function withSceneFog(spec: AuraCustomMaterialSpec, source: string, graphWorldPo
   };
 }
 
+/** 6.0: a fragment stage that includes `a3d_ssr` gets a second (guide) program; see `withSsrGuideOutputs`. */
+const SSR_INCLUDE_PATTERN = /^\s*#include\s*<a3d_ssr>\s*$/m;
+
+/**
+ * 6.0 `a3d_ssr` guide variant of a fragment stage: the author's colour output takes location 0 (GLSL ES requires every
+ * output to carry a location once one does), and a wrapper main clears both guide outputs before the author's main runs,
+ * so a path that never calls `a3dWriteSsrMaterial` leaves the pixel unguided (zero) instead of undefined. Returns
+ * undefined when the stage has no `void main()` or no `out vec4` colour output; the material then keeps its ordinary
+ * program on SSR frames.
+ */
+export function withSsrGuideOutputs(source: string): string | undefined {
+  const output = customFragmentOutputName(source);
+  if (!output || !AUTHOR_MAIN_PATTERN.test(source)) return undefined;
+  const declaration = new RegExp(`(?:layout\\s*\\(([^)]*)\\)\\s*)?\\bout\\s+((?:(?:lowp|mediump|highp)\\s+)?vec4\\s+${output}\\s*;)`);
+  const match = declaration.exec(source);
+  if (!match) return undefined;
+  const location = match[1] === undefined ? undefined : /\blocation\s*=\s*(\d+)/.exec(match[1])?.[1];
+  if (match[1] !== undefined && location !== "0") return undefined;
+  const located = match[1] === undefined ? source.replace(declaration, `layout(location = 0) out $2`) : source;
+  return [
+    located.replace(AUTHOR_MAIN_PATTERN, "void a3dSsrAuthorMain()"),
+    "void main() {",
+    "  a3dSsrNormalDepth = vec4(0.0);",
+    "  a3dSsrSpecular = vec4(0.0);",
+    "  a3dSsrAuthorMain();",
+    "}"
+  ].join("\n");
+}
+
+/** Splits a WGSL parameter list at top-level commas (template brackets and parentheses nest). */
+function splitWgslParameters(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const c = list[i];
+    if (c === "<" || c === "(") depth += 1;
+    else if (c === ">" || c === ")") depth -= 1;
+    else if (c === "," && depth === 0) { parts.push(list.slice(start, i)); start = i + 1; }
+  }
+  parts.push(list.slice(start));
+  return parts.map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+/**
+ * 6.0 `a3d_ssr` guide variant of a WGSL fragment stage (the WebGPU twin of `withSsrGuideOutputs`): the author's
+ * fragment entry becomes a plain function (parameter attributes dropped), and a new entry with the same name and the
+ * same attributed parameters zeroes both guides, calls it and returns its colour at location 0 with the guides at
+ * locations 1 and 2. Returns undefined unless the stage has exactly one fragment entry returning a single
+ * location-0 vec4 (an entry returning a struct or frag_depth keeps its ordinary program on SSR frames).
+ */
+export function withWgslSsrGuideOutputs(source: string): string | undefined {
+  if ((source.match(/@fragment\b/g) ?? []).length !== 1) return undefined;
+  const head = /@fragment\s+fn\s+([A-Za-z_]\w*)\s*\(/.exec(source);
+  if (!head) return undefined;
+  // Parameter attributes carry parentheses (@location(0)), so find the list's closing parenthesis by depth.
+  const open = head.index + head[0].length;
+  let depth = 1, close = open;
+  for (; close < source.length && depth > 0; close += 1) {
+    if (source[close] === "(") depth += 1;
+    else if (source[close] === ")") depth -= 1;
+  }
+  if (depth !== 0) return undefined;
+  const tail = /^\s*->\s*@location\s*\(\s*0\s*\)\s*(?:vec4<f32>|vec4f)\s*\{/.exec(source.slice(close));
+  if (!tail) return undefined;
+  const name = head[1]!;
+  const list = source.slice(open, close - 1);
+  const parameters = splitWgslParameters(list);
+  const plain = parameters.map((parameter) => parameter.replace(/@\w+(?:\s*\([^)]*\))?\s*/g, "").trim());
+  const names = plain.map((parameter) => /^([A-Za-z_]\w*)\s*:/.exec(parameter)?.[1]);
+  if (names.some((value) => value === undefined)) return undefined;
+  return [
+    `${source.slice(0, head.index)}fn a3dSsrAuthorMain(${plain.join(", ")}) -> vec4<f32> {${source.slice(close + tail[0].length)}`,
+    "struct A3dSsrFragmentOutput {",
+    "  @location(0) color: vec4<f32>,",
+    "  @location(1) normalDepth: vec4<f32>,",
+    "  @location(2) specular: vec4<f32>,",
+    "};",
+    `@fragment fn ${name}(${parameters.join(", ")}) -> A3dSsrFragmentOutput {`,
+    "  a3dSsrNormalDepth = vec4<f32>(0.0);",
+    "  a3dSsrSpecular = vec4<f32>(0.0);",
+    `  let color = a3dSsrAuthorMain(${names.join(", ")});`,
+    "  return A3dSsrFragmentOutput(color, a3dSsrNormalDepth, a3dSsrSpecular);",
+    "}"
+  ].join("\n");
+}
+
 /**
  * WGSL `#include <name>` expansion — `patch` wins, else the registered wgsl half (or shared GLSL), else the WGSL author
  * chunks (`<a3d_shadow>`, `<a3d_scene>`), each of which expands at most once per stage like its GLSL half.
@@ -796,6 +882,13 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
    */
   readonly customDepthShaderKey: string | undefined;
   readonly customDistanceShaderKey: string | undefined;
+  /**
+   * 6.0 (`#include <a3d_ssr>`): shader-library key of the SSR guide variant (WebGL2). The forward pass draws an opaque
+   * item with it when the target carries the SSR material guides, so the author's `a3dWriteSsrMaterial` reaches S3.
+   */
+  readonly customSsrShaderKey: string | undefined;
+  /** 6.0: the SSR guide variant also has a WebGPU (WGSL) program, so WebGPU forward passes draw with it too. */
+  readonly customSsrWebGpu: boolean;
   override readonly graphSkinningShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   override readonly graphSkinningDepthShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   private readonly typedGraphSkinningKeys = new Map<string, string>();
@@ -878,6 +971,28 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     });
     this.motionHook = certifiedGraphSpec ? motionHookBySpec.get(spec) : undefined;
     this.graphShadowTemplate = graphAttributes.length || visibility || (certifiedGraphSpec && spec.depthStages) ? fullSources : undefined;
+    // 6.0 a3d_ssr: the guide variant shares the vertex stage. Its WebGPU half exists when the WGSL twin's fragment also
+    // includes a3d_ssr and its entry can be wrapped (withWgslSsrGuideOutputs); otherwise the variant is WebGL2 only.
+    const ssrFragment = !raw && !graphAttributes.length && SSR_INCLUDE_PATTERN.test(spec.glsl.fragment) ? withSsrGuideOutputs(fragmentSource) : undefined;
+    const ssrWgsl = ssrFragment !== undefined && fullSources.wgsl && !fullSources.wgsl.raw && spec.wgsl?.fragment !== undefined
+      && SSR_INCLUDE_PATTERN.test(spec.wgsl.fragment) ? withWgslSsrGuideOutputs(fullSources.wgsl.fragment) : undefined;
+    if (ssrFragment !== undefined) {
+      const ssrSources: PortableShaderSources = {
+        glsl: {
+          vertex: glslVertex,
+          fragment: injectPreamble(
+            adapterPreprocessor.preprocess(ssrFragment, { defines: { ...(spec.defines ?? {}), A3D_SSR_GUIDES: 1 }, includes: new AuthorIncludeOnceMap(includes) }).source,
+            fragmentPreamble(uniforms, ssrFragment) + (visibility ? "\n" + visibility.glsl : ""),
+            "fragment", spec.precision
+          )
+        },
+        ...(ssrWgsl !== undefined ? { wgsl: { ...fullSources.wgsl!, fragment: ssrWgsl, ssrGuides: true } } : {})
+      };
+      this.customSsrShaderKey = acquirePortableVariant(`${this.shaderKey}/ssr`, ssrSources, this.bindingsForSources(ssrSources));
+    } else {
+      this.customSsrShaderKey = undefined;
+    }
+    this.customSsrWebGpu = ssrWgsl !== undefined && this.customSsrShaderKey !== undefined;
     this.fogUnapplied = spec.fog === true && !fogged.applied;
     const depth = spec.depthStages ?? graphDepthOf(spec);
     if (graphAttributes.length && spec.castShadow === true && !depth) invalidSpec("material.node", "displaced graph is missing its paired shadow stages");
@@ -992,6 +1107,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     releaseGlobalSource(this.shaderKey);
     if (this.customDepthShaderKey) releaseGlobalSource(this.customDepthShaderKey);
     if (this.customDistanceShaderKey) releaseGlobalSource(this.customDistanceShaderKey);
+    if (this.customSsrShaderKey) releaseGlobalSource(this.customSsrShaderKey);
     if (this.graphSkinningShaderKeys) for (const key of Object.values(this.graphSkinningShaderKeys)) releaseGlobalSource(key);
     if (this.graphSkinningDepthShaderKeys) for (const key of Object.values(this.graphSkinningDepthShaderKeys)) releaseGlobalSource(key);
     for (const key of this.typedGraphSkinningKeys.values()) releaseGlobalSource(key);

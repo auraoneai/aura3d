@@ -38,7 +38,7 @@ npm run enable:physics
 ```
 
 The script executes
-`npm install @aura3d/physics@5.9.1 @aura3d/physics-rapier@5.9.1`, so the
+`npm install @aura3d/physics@6.0.0 @aura3d/physics-rapier@6.0.0`, so the
 large asynchronous physical backend is added only when this physical capsule
 path is selected and never enters the default kinematic scaffold transitively.
 

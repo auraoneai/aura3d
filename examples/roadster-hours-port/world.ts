@@ -909,8 +909,8 @@ export function buildWorld(
       if (enabled("shadow")) builder.add(effects.contactShadows({ length: 0.6, thickness: 0.08, steps: 16, intensity: row.id === "halo" ? 0.8 : 1 }));
       builder
         // 6.0 pass 2: AO 1.05 -> 2.2 (an exponent on visibility above 1 since 6.0; pass 1 was clamped to 1). SSR stays at
-        // 0.58: the road, terrain and sea are custom shaders with no material guides, so SSR falls back to one roughness
-        // for the frame and a stronger mirror wets the asphalt (real-GPU pass 2).
+        // 0.58. The road, terrain and sea write per-pixel SSR guides through a3d_ssr (WebGL2), so the asphalt reflects by
+        // its own roughness; roughness 0.22 is now only the WebGPU / no-guide fallback.
         .add(effects.ambientOcclusion({ name: "ssao", intensity: 2.2, radius: 0.9 }))
         .add(effects.screenSpaceReflections({ name: "ssr", intensity: row.id === "halo" ? 0.72 : 0.58, maxDistance: 36, roughness: 0.22, thickness: 0.28 }))
         .add(effects.godRays({ name: "sun-shafts", source: "sun", intensity: 0.008, density: 0.25, decay: 0.95, samples: 48, color: row.sun.color }))

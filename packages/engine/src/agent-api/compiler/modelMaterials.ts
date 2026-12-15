@@ -43,15 +43,25 @@ function customMaterialError(message: string): never {
   throw error;
 }
 
-// Base colour and AO accept loaded texture handles.
+// Base colour and AO accept loaded texture handles. Environment sources are
+// bound separately, including named cube-camera captures on resolved GLB draws.
 const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
   "normal", "normalScale", "roughnessMap", "diffuseRoughnessMap", "bumpMap", "bumpFactor",
   "metalnessMap", "emissiveMap", "clearcoatMap",
   "clearcoatRoughnessMap", "clearcoatNormalMap", "clearcoatNormalScale", "sheenColorMap",
   "sheenRoughnessMap", "iridescenceMap", "iridescenceThicknessMap",
   "specularIntensityMap", "specularColorMap", "transmissionMap", "thicknessMap",
-  "texCoords", "texTransforms", "sampling", "slotSampling", "textureAnisotropy", "envMap"
+  "texCoords", "texTransforms", "sampling", "slotSampling", "textureAnisotropy"
 ];
+
+function assertModelEnvMap(envMap: AuraMaterialSpec["envMap"]): void {
+  if (envMap === undefined) return;
+  if (envMap && typeof envMap === "object" && !Array.isArray(envMap) && Object.keys(envMap).length === 1) {
+    if (typeof envMap.cubeCamera === "string" && envMap.cubeCamera.length > 0) return;
+    if (envMap.texture || envMap.probe) return;
+  }
+  modelOptionError("model.material.envMap expects one named cubeCamera, texture handle or environment probe");
+}
 
 const MODEL_OVERRIDE_KEYS = new Set([
   "texture", "occlusionMap", "occlusionStrength", "texCoords", "texTransforms",
@@ -111,7 +121,6 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
     (slot === "anisotropy" && material?.anisotropyMap !== undefined);
   for (const key of UNSUPPORTED_MODEL_TEXTURE_OPTIONS) {
     // r187 parity (s08): the UV sets of displacementMap, alphaMap and lightMap are applied to imported materials.
-    if (key === "envMap" && (material?.envMap?.texture || material?.envMap?.probe)) continue;
     if (key === "texCoords" && material?.texCoords && Object.keys(material.texCoords).every(slot =>
       slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap" || hasReplacement(slot))) continue;
     if (key === "texTransforms" && material?.texTransforms && Object.keys(material.texTransforms).every(hasReplacement)) continue;
@@ -119,6 +128,7 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
       modelOptionError(`model.material.${key} cannot replace or configure imported texture slots`);
     }
   }
+  assertModelEnvMap(material?.envMap);
   const targets = Array.from(overrides ?? [], (override, index) => {
     if (!override || typeof override !== "object" || Array.isArray(override)) {
       modelOptionError(`model.materialOverrides[${index}] must be an override object`);

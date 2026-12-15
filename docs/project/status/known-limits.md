@@ -9,7 +9,7 @@ README that touches one of these areas uses the scope stated here.
 
 ## Release limits
 
-Aura3D 5.9.1 is the current release for the browser game and interactive
+Aura3D 6.0.0 is the current release for the browser game and interactive
 3D engine. Prior real-GPU acceptance covered 30 live games. Each capability
 claim is tied to its public API, package, route, and retained evidence, and a
 route's visual approval covers that route.
@@ -44,7 +44,7 @@ have these limits. Upgrade notes and opt-outs: [`docs/migration/5-to-6.md`](../.
 - **Plain-scene performance gates** were measured on the direct path and need new
   baselines now that plain scenes take the HDR target.
 - **Real-GPU gate pending.** The before/after real-GPU capture of the 37 showcase
-  routes (ready with 0 errors, at least 90% of the 5.9.1 frame rate) runs before
+  routes (ready with 0 errors, at least 90% of the 6.0.0 frame rate) runs before
   6.0.0 is published. Until then the defaults are described as behaviour, not as a
   measured visual-quality result.
 

@@ -15,7 +15,7 @@ import type { AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec
 import { groups } from "../nodes/groups.js";
 import { colorToLinearRgba } from "../colorUtils.js";
 import { resolveCameraFrame } from "./camera.js";
-import { flareCameraCut, flareDepthVisibility, flareOccluders, type FlareCameraSample } from "./lensFlareDepth.js";
+import { createFlareTapState, flareCameraCut, flareDepthVisibility, flareOccluders, type FlareCameraSample, type FlareTapState } from "./lensFlareDepth.js";
 import { createCameraProjection, resolveCameraClipping } from "../RootRuntimeSupport.js";
 import { auraTextureRefTexture, texture } from "../nodes/texture.js";
 import { AuraRuntimeError } from "./errors.js";
@@ -116,7 +116,7 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
   // Use occurrence slots, not names: multiple flares may have the same name.
   const records = new Map<number, ElementRecord[]>();
   let previousCamera: FlareCameraSample | undefined;
-  let history = new Map<number, { key: string; visibility: number }>();
+  let history = new Map<number, { key: string; visibility: number; taps: FlareTapState }>();
   const userBindings = new Map<object, TextureBinding>();
 
   const ensureGlow = (): TextureBinding => {
@@ -254,7 +254,7 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
           projection: JSON.stringify([camera.mode, projection, aspect, viewportHeightPx])
         };
         const cut = flareCameraCut(previousCamera, sample) || source.views?.some(view => view.cameraCut);
-        const nextHistory = new Map<number, { key: string; visibility: number }>();
+        const nextHistory = new Map<number, { key: string; visibility: number; taps: FlareTapState }>();
         let baseItems: RenderItem[] | undefined;
         let occluders: ReturnType<typeof flareOccluders> | undefined;
         if (disposed) return source;
@@ -284,13 +284,15 @@ export function createProductionLensFlares(warn: (message: string) => void): Pro
             occluders ??= flareOccluders(baseItems, camera.layers);
             const halfHeight = (orthographic ? 1 : projected.depth) / projection[5];
             const radius = node.sourceRadius ?? 8 * halfHeight / Math.max(1, viewportHeightPx);
-            const measured = flareDepthVisibility(occluders, basis, frame.eye, world, projected.depth, near, radius, orthographic);
-            if (disposed) return source;
             const key = JSON.stringify([flareKey(node), node.light, node.sourceRadius]);
             const previous = history.get(slot);
+            // 6.0: three of the nine rays per frame, the others from earlier frames; a cut or a new flare casts all nine.
+            const taps = !cut && previous?.key === key ? previous.taps : createFlareTapState();
+            const measured = flareDepthVisibility(occluders, basis, frame.eye, world, projected.depth, near, radius, orthographic, taps);
+            if (disposed) return source;
             // After three fully covered frames the residual is 0.15³ = 0.3375%.
             const filtered = cut || previous?.key !== key ? measured : measured + 0.15 * (previous.visibility - measured);
-            nextHistory.set(slot, { key, visibility: filtered });
+            nextHistory.set(slot, { key, visibility: filtered, taps });
             visibility *= filtered;
           }
           const elementRecords = ensureElements(flare, slot);

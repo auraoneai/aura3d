@@ -1163,6 +1163,8 @@ class WebGPUShaderProgram implements RenderShaderProgram {
   /** The vertex stage declares the `a3dZeroToOneProjection` pipeline override (zero-to-one reversed frames). */
   public projectionOverride = false;
   public sharedUniformSizes: readonly number[] = [];
+  /** 6.0 a3d_ssr: a portable program whose fragment also returns the SSR material guides (locations 1 and 2). */
+  public writesSsrGuides = false;
 
   constructor(
     public readonly id: number,
@@ -3618,6 +3620,7 @@ export class WebGPUDevice implements RenderDevice {
     );
     shader.nativeInputs = nativeVertexInputs(nativeSources.vertex, nativeSources.entryPoints[0]);
     shader.sharedUniformSizes = Object.freeze([...(sources.webgpu?.sharedUniformSizes ?? [])]);
+    shader.writesSsrGuides = nativeSources.uniformLayout === "portable" && sources.webgpu?.ssrGuides === true;
     shader.projectionOverride = declaresZeroToOneProjectionOverride(nativeSources.vertex);
     this.shaders.add(shader);
     if (nativeSources.weighted) this.#weightedShaders.add(shader);
@@ -5229,6 +5232,7 @@ export class WebGPUDevice implements RenderDevice {
       source.nativeExtraColors.length > 0 || destination.nativeExtraColors.length > 0);
     destination.recordColorCopy(write.mipLevel, write.texture);
     this.nativeSubmissions += 1;
+    if (options.waitForQueue === false) return;
     const fence = this.device.queue.onSubmittedWorkDone?.();
     if (fence && typeof (fence as Promise<void>).then === "function") await fence;
     throwIfWebGPUReadbackAborted(options.signal);
@@ -10607,8 +10611,9 @@ export class WebGPUDevice implements RenderDevice {
     // A guide target is only MRT for the generated material variant. Background,
     // unlit and transparent pipelines retain just their ordinary color output.
     const ssrTarget = isSsrTarget(mrtTarget);
-    const omitGuides = ssrTarget && !shader.generatedPbr?.writesSsrGuides;
-    if (shader.generatedPbr?.writesSsrGuides && !ssrTarget) {
+    const writesGuides = shader.generatedPbr?.writesSsrGuides === true || shader.writesSsrGuides;
+    const omitGuides = ssrTarget && !writesGuides;
+    if (writesGuides && !ssrTarget) {
       throw new RenderDeviceError("SSR material shader requires its forward guide attachments", "SSR_MATERIAL_TARGET_REQUIRED");
     }
     if (!ssrTarget && this.activeRenderTarget?.nativeExtraColors.length && !generatedCoverage && shader.nativeUniformLayout !== "passthrough" && shader.nativeUniformLayout !== "portable") {

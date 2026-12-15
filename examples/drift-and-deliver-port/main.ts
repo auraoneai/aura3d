@@ -1158,6 +1158,10 @@ async function boot(): Promise<void> {
       ...lab.output
     },
     ...(lab.worker ? { worker: lab.worker } : {}),
+    // 6.0: no default contact-hardening sun shadows. On this city of shadowed receivers they cost about 17% of the frame
+    // (WebGPU, real GPU: 30.5 vs 36.9 fps with the defaults off; 39 in 6.0.0) until the governor's first step, about 10 s
+    // after Start. The look authors its own AO and SSR; bloom and grade are its own.
+    effects: { contactHardeningShadows: false },
     scene: buildScene()
   });
   // The host can dispose the renderer while the game still owns a queued tick.

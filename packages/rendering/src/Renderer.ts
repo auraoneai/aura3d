@@ -4938,7 +4938,7 @@ export class Renderer {
       const unsnapshottedShadowCasters = rendererQrFlags(this.device).on("A3D_QR_LIGHTING")
         ? [
             ...items,
-            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights))
+            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights), rendererQrFlags(this.device))
           ].filter((item) => item.castShadow !== false)
         : items.filter((item) => item.castShadow !== false);
       assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, unsnapshottedShadowCasters);
@@ -5920,7 +5920,7 @@ export class Renderer {
       const unsnapshottedShadowCasters = rendererQrFlags(this.device).on("A3D_QR_LIGHTING")
         ? [
             ...items,
-            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights))
+            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights), rendererQrFlags(this.device))
           ].filter((item) => item.castShadow !== false)
         : items.filter((item) => item.castShadow !== false);
       assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, unsnapshottedShadowCasters);
@@ -8251,7 +8251,9 @@ function collectRenderItemsWithDiagnostics(
   assertPackedLoopLogicalItems(preparedItems);
   if (preparedItems.length > 0) {
     cullingFrustum ??= explicitFrustum;
-    const visibleItems = cullExplicitRenderItems(preparedItems, explicitFrustum, diagnostics, culledShadowCasters, cameraLayerMask ?? camera?.layerMask);
+    const visibleItems = cullExplicitRenderItems(preparedItems, explicitFrustum, diagnostics, culledShadowCasters, cameraLayerMask ?? camera?.layerMask,
+      // 6.0: the drawing renderer's flags (probe faces pass no batch flags), so skinned draws get joint-box bounds.
+      batchFlags ?? (batchDevice ? rendererQrFlags(batchDevice) : batchCacheKey ? rendererQrFlags(batchCacheKey.device) : undefined));
     // A scene item, untrusted backend or draw hook may register an observer
     // after an explicit item was merged. Keep the entire frame logical until
     // execution trust and per-member fallback are available.

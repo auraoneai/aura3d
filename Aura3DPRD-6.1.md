@@ -17,7 +17,7 @@ This PRD carries forward **all unfulfilled obligations** of the [engineering pla
 
 ## 2. Baseline, scope and architecture
 
-Audit pin [751be33c7a312de653df509ef78331d72a65b850](https://github.com/auraoneai/aura3d/tree/751be33c7a312de653df509ef78331d72a65b850) follows [PR #1414](https://github.com/auraoneai/aura3d/pull/1414) by 93 commits. [5.9.1](https://github.com/auraoneai/aura3d/releases/tag/v5.9.1) was the published GitHub release at audit. The pin includes later 6.0 defaults, quality recovery and first-frame changes. Recheck the execution base for newer fixes. Keep the audit pin and the candidate SHA distinct.
+Audit pin [751be33c7a312de653df509ef78331d72a65b850](https://github.com/auraoneai/aura3d/tree/751be33c7a312de653df509ef78331d72a65b850) follows [PR #1414](https://github.com/auraoneai/aura3d/pull/1414) by 93 commits. [6.0.0](https://github.com/auraoneai/aura3d/releases/tag/v6.0.0) was the published GitHub release at audit. The pin includes later 6.0 defaults, quality recovery and first-frame changes. Recheck the execution base for newer fixes. Keep the audit pin and the candidate SHA distinct.
 
 | Evidence at audit | Required action |
 |---|---|
