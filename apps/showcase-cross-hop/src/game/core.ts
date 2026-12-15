@@ -353,25 +353,42 @@ for (const k of Object.keys(CAP) as (keyof typeof CAP)[]) {
 }
 function P(k: keyof typeof CAP) { return POOL[k]; }
 /**
- * The renderer culls empty pools parked at y=-999. During program warmup,
- * put one tiny instance of each mounted, unused pool just under the starting
+ * Even populated pools can be entirely outside the first camera frustum.
+ * During warmup put one instance of each mounted pool under the starting
  * strip, inside the camera frustum. This exercises its geometry, material and
  * textures before the first lane that uses them comes into view.
  */
-export function stageEmptyPools(): () => void {
+export function stageGameplayResources(): () => void {
   const restore: (() => void)[] = [];
   const reset = () => { for (const putBack of restore) putBack(); };
   if (!app) return reset;
   try {
     for (const k of Object.keys(CAP) as (keyof typeof CAP)[]) {
       const pool = P(k);
-      if (pool.n) continue;
       const handle = app.nodes.get(`pool-${k === "dressB" ? "dressb" : k}`);
       if (!handle) continue;
       const staged = pool.specs.slice();
-      staged[0] = { position: [0, -0.4, -2], rotation: [0, 0, 0], scale: [0.05, 0.05, 0.05] };
+      staged[Math.min(pool.n, staged.length - 1)] = { position: [0, -0.4, -2], rotation: [0, 0, 0], scale: [0.05, 0.05, 0.05] };
       handle.setInstances(staged, pool.cols);
       restore.push(() => { handle.setInstances(pool.specs, pool.cols); });
+    }
+    // The quad shaders and live atlases are separate from the instanced
+    // pools. Exercise both without advancing a hop or consuming a slot.
+    if (lookMode === "vivid" && !reducedMotion) {
+      for (const name of ["vfx-dust-0", "vfx-ripple-0", "vfx-fb-dust", "vfx-fb-ripple", "vfx-fb-sparks"]) {
+        const node = app.nodes.get(name);
+        if (!node) continue;
+        node.setPosition(0, 0.1, -2);
+        restore.push(() => { node.setPosition(0, -999, 0); });
+      }
+    }
+    // The first landing and pickup also use the runtime particle pass.
+    // Stop only our own emitters before the loading veil lifts.
+    if (app.effects && lookMode !== "original") {
+      for (const kind of [CROSS_HOP_VFX.landDust, CROSS_HOP_VFX.logSplash, CROSS_HOP_VFX.logRing, CROSS_HOP_VFX.lavaSparks, CROSS_HOP_VFX.coin]) {
+        const emitter = app.effects.burst(kind, [0, 0.1, -2], { camera: false, count: 1 });
+        restore.push(() => { emitter.stop(); });
+      }
     }
   } catch (error) {
     reset();

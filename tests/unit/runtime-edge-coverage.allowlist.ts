@@ -3454,12 +3454,20 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
-    file: "packages/rendering/src/WebGL2Device.ts",
-    reason: "comment documenting the fail-closed or fallback behaviour when a capability (storage, pointer capture, crypto, timer query, context) is unavailable (4); fail-closed capability refusal: throws or returns a typed error when a host API, backend feature or required binding is absent (3); deferred GPU resource retirement behind a completion fence (a real lifecycle mechanism; a failed or unavailable fence keeps the resource pending) (2); warned fallback or diagnostic that reports the missing capability instead of faking success (1); internal placeholder object/value (never displayed, submitted or reported as real output) used during construction, reflection, ID allocation or a pending load (1)",
+    file: "packages/rendering/src/RenderBackend.ts",
+    reason: "The WebGL2 texture-size probe documents its 4096 fallback when the canvas has no WebGL2 context.",
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
       "* MAX_TEXTURE_SIZE of the canvas's WebGL2 context (4096 when unavailable).",
+    ]
+  },
+  {
+    file: "packages/rendering/src/WebGL2Device.ts",
+    reason: "comment documenting the fail-closed or fallback behaviour when a capability (storage, pointer capture, crypto, timer query, context) is unavailable (3); fail-closed capability refusal: throws or returns a typed error when a host API, backend feature or required binding is absent (3); deferred GPU resource retirement behind a completion fence (a real lifecycle mechanism; a failed or unavailable fence keeps the resource pending) (2); warned fallback or diagnostic that reports the missing capability instead of faking success (1); internal placeholder object/value (never displayed, submitted or reported as real output) used during construction, reflection, ID allocation or a pending load (1)",
+    expires: EXPIRES,
+    reviewer: REVIEWER,
+    markers: [
       "if (zeroToOne) throw new RenderDeviceError(\"EXT_clip_control is unavailable for a zero-to-one depth convention\", \"INVALID_DEPTH_CONVENTION\");",
       "finish(new RenderDeviceError(\"WebGL2 fence completion APIs are unavailable\", \"GPU_COMPLETION_UNAVAILABLE\"));",
       "if (requested !== \"srgb\") fallbackReason = \"Drawing buffer color-space selection is unavailable\";",
