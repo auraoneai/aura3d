@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import type { DrawCommand, ShaderSources, UniformValue } from "../../packages/rendering/src/RenderDevice";
 import { flowBindings, flowingWater, lowerFlowingWater } from "../../packages/rendering/src/world/water/shaders/flowingWater";
 import { startExampleDevServer } from "./example-dev-server";
 
 // Capture one row per 1/60 s sample. Use the actual lowered fragment node, isolated
 // from lighting, foam and displacement. Blue encodes the row for readback orientation.
 const marker = "r187.water-flow";
-const sources = {
+const sources: ShaderSources = {
   label: marker, marker,
   portableBindings: flowBindings(flowingWater),
   vertex: `#version 300 es
@@ -55,7 +56,7 @@ test("R187-297/298 regional flow moves opposing tracers through both phase wraps
         const device = backend === "webgl2" ? WebGL2Device.create({ canvas, antialias: false, errorCheckMode: "strict" })
           : await WebGPUDevice.create({ canvas, requireNativeRendering: true });
         try {
-          const target = device.createRenderTarget({ width, height, depth: false });
+          const target = device.createRenderTarget({ width, height, depth: false, format: "rgba8" });
           const shader = device.createShaderProgram(shaderSources);
           const vertexFormat = new VertexFormat([{ semantic: "position", components: 2, offset: 0, shaderName: "a_position" }]);
           const triangle = new Float32Array([-1, -1, 3, -1, -1, 3]);
@@ -73,7 +74,7 @@ test("R187-297/298 regional flow moves opposing tracers through both phase wraps
             Math.round(128 + (110 - 25 * layer) * Math.cos((x + 16 * layer) * Math.PI / 16)),
             Math.round(128 + (80 + 30 * layer) * Math.cos((z + 16 * layer) * Math.PI / 16)), 255, 255
           ]);
-          const uniforms = new Map<string, unknown>([
+          const uniforms = new Map<string, UniformValue>([
             ["u_flowMap", binding("u_flowMap", 8, 1, x => [x < 4 ? 255 : 0, x < 4 ? 0 : 255, 0, 255])],
             ["u_normal0", normal(0)], ["u_normal1", normal(1)],
             ["u_flowMapSize", 8], ["u_detailSize", 4], ["u_flow0", new Float32Array([-0.5, 0.5])]
@@ -82,8 +83,13 @@ test("R187-297/298 regional flow moves opposing tracers through both phase wraps
             uniforms.set("u_flow1", new Float32Array([Number(mapped), 0.5]));
             device.beginFrame(width, height);
             device.setRenderTarget(target);
-            device.draw({ label: "r187.water-flow", topology: "triangles", vertexFormat, vertexBuffer, vertexCount: 3,
-              shader, uniforms, renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false } });
+            device.clear([0, 0, 0, 0]);
+            const command: DrawCommand = {
+              label: shaderSources.label, topology: "triangles", vertexFormat, vertexBuffer, vertexCount: 3,
+              shader, uniforms,
+              renderState: { depthTest: false, depthWrite: false, depthCompare: "always", cullMode: "none", blend: false }
+            };
+            device.draw(command);
             device.endFrame();
             const pixels: Uint8Array = await device.readRenderTarget({ target });
             const rows = Array.from({ length: height }, (_, y) => pixels.slice(y * width * 4, (y + 1) * width * 4))
