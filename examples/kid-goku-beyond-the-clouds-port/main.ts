@@ -11,6 +11,7 @@ import "../../apps/showcase-port-shared/hud-tokens.css";
 import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, installQaHooks, texture, type AuraApp } from "@aura3d/engine";
 import { HUD_THEMES, createGradingLut, hudThemeFontFaces, readAutoplayFlag, registerGameFonts, warmPrograms } from "@aura3d/engine/game";
 import { ACTIVE_LOOK } from "./art/look";
+import { warmOpening } from "./openingWarmup";
 import { stepCumulusFrame } from "./art/vfx";
 import { cumulusCrops } from "./art/qa";
 import { CUMULUS_RIDGE } from "./chapter";
@@ -425,6 +426,13 @@ async function boot(): Promise<void> {
   applyStartMode();
   // compile every program before the player can start, so the first seconds of play do not hitch (checklist R2)
   render(STEP);
+  const renderer = app;
+  if (renderer.camera) {
+    warmOpening(CH, renderer.camera, id => renderer.nodes.get(id),
+      (kind, position) => STORM ? renderer.effects?.burst(kind, position, { camera: false }) : undefined,
+      () => stepCumulusFrame(renderer, STEP));
+    stepCumulusFrame(renderer, 0);
+  }
   warmResult = await warmPrograms(app, { environmentTimeoutMs: 15_000, textureTimeoutMs: 15_000 });
   if (signal.aborted) return;
   progress.done();
