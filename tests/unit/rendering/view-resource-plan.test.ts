@@ -82,6 +82,24 @@ describe("frame inspection", () => {
       }
     } finally { renderer.dispose(); }
   });
+  it("uses the canvas read path when a prior offscreen binding was restored", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 16, height: 8 });
+    try {
+      renderer.render({ cameraPolicy: "identity", renderItems: [{ geometry: Geometry.triangle(), material: new UnlitMaterial() }] });
+      const capture = vi.fn(() => new Uint8Array(16 * 8 * 4).fill(42));
+      renderer.device.readCanvasPixels = capture;
+      const bound = renderer.device.createRenderTarget({ width: 4, height: 4 });
+      renderer.device.setRenderTarget(bound);
+      try {
+        expect((await renderer.copyInspectedOutput("single"))[0]).toBe(42);
+        expect(capture).toHaveBeenCalledWith(16, 8);
+        expect(renderer.device.getRenderTarget?.()).toBe(bound);
+      } finally {
+        renderer.device.setRenderTarget(null);
+        bound.dispose();
+      }
+    } finally { renderer.dispose(); }
+  });
   it("copies only requested pixels and rejects stale frames", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 16, height: 8 });
     const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry: Geometry.triangle(), material: new UnlitMaterial(), diagnosticNodeId: "box" }] };

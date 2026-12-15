@@ -1748,6 +1748,42 @@ export class WebGL2Device implements RenderDevice {
     else this.primitiveCounts.triangles += Math.floor(elements / 3) * instances;
   }
 
+  readCanvasPixels(width: number, height: number): Uint8Array {
+    this.host.lifecycle.assertAlive();
+    const gl = this.gl;
+    if (width !== gl.drawingBufferWidth || height !== gl.drawingBufferHeight || width <= 0 || height <= 0) {
+      throw new RenderDeviceError("Inspection canvas resized", "READBACK_OUT_OF_BOUNDS");
+    }
+    const pixels = new Uint8Array(width * height * 4);
+    const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const pack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) as WebGLBuffer | null;
+    const alignment = gl.getParameter(gl.PACK_ALIGNMENT) as number;
+    const rowLength = gl.getParameter(gl.PACK_ROW_LENGTH) as number;
+    const rows = gl.getParameter(gl.PACK_SKIP_ROWS) as number;
+    const columns = gl.getParameter(gl.PACK_SKIP_PIXELS) as number;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    const buffer = gl.getParameter(gl.READ_BUFFER) as GLenum;
+    try {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+      gl.pixelStorei(gl.PACK_ROW_LENGTH, 0);
+      gl.pixelStorei(gl.PACK_SKIP_ROWS, 0);
+      gl.pixelStorei(gl.PACK_SKIP_PIXELS, 0);
+      gl.readBuffer(gl.BACK);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      this.host.counters.readbacks += 1;
+      return pixels;
+    } finally {
+      gl.readBuffer(buffer);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+      gl.pixelStorei(gl.PACK_ALIGNMENT, alignment);
+      gl.pixelStorei(gl.PACK_ROW_LENGTH, rowLength);
+      gl.pixelStorei(gl.PACK_SKIP_ROWS, rows);
+      gl.pixelStorei(gl.PACK_SKIP_PIXELS, columns);
+    }
+  }
+
   readPixels(x: number, y: number, width: number, height: number, attachment?: number): Uint8Array {
     return this.host.probe.readPixels(x, y, width, height, attachment);
   }

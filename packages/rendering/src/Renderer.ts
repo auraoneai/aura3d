@@ -2565,10 +2565,15 @@ export class Renderer {
       if (!target || target.disposed || !this.device.readRenderTargetPixels) throw new Error("View readback unavailable");
       pixels = await this.device.readRenderTargetPixels({ target });
     } else {
-      if (view.output !== "canvas" || this.device.getRenderTarget?.() || this.width !== view.width || this.height !== view.height) {
+      if (view.output !== "canvas" || this.width !== view.width || this.height !== view.height) {
         throw new Error("Inspection output changed or externally owned");
       }
-      pixels = await (this.device.readPixelsAsync?.(0, 0, view.width, view.height) ?? this.device.readPixels(0, 0, view.width, view.height));
+      if (this.device.readCanvasPixels) {
+        pixels = this.device.readCanvasPixels(view.width, view.height);
+      } else {
+        if (this.device.getRenderTarget?.()) throw new Error("Canvas readback unavailable with an active offscreen target");
+        pixels = await (this.device.readPixelsAsync?.(0, 0, view.width, view.height) ?? this.device.readPixels(0, 0, view.width, view.height));
+      }
     }
     if (this.lastFrameInspection !== frame || this.disposed || this.device.contextLost || view.generation !== (this.device.generation ?? 0)
       || !(pixels instanceof Uint8Array) || pixels.length !== view.width * view.height * 4) throw new Error("Stale or invalid inspection output");

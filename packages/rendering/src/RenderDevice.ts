@@ -1214,6 +1214,8 @@ export interface RenderDevice {
   /** Release all native temporal-effect histories for one renderer scope. */
   releaseNativePostEffectScope?(scopeId: object): void;
   readPixels(x: number, y: number, width: number, height: number, attachment?: number): Uint8Array;
+  /** Capture the default framebuffer independently of any restored offscreen binding. */
+  readCanvasPixels?(width: number, height: number): Uint8Array;
   readPixelsAsync?(x: number, y: number, width: number, height: number): Promise<Uint8Array>;
   /** Resolve only when all previously submitted native GPU work has completed. */
   waitForSubmittedWork?(): Promise<void>;
