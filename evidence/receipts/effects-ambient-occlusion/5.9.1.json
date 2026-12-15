@@ -1,0 +1,42 @@
+{
+  "capability": "effects-ambient-occlusion",
+  "version": "5.9.1",
+  "gitSha": "efb4de7ccbe9b4c8297b997552f7f89dbefc3afc",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "tests/browser/receipts-harness.ts occlusionRoom(): floor, two walls in a concave corner, two crates resting against them, directional key plus hemisphere fill; single-bounce GTAO at intensity 2, off frame = same node at intensity 0",
+  "frames": [
+    {
+      "file": "evidence/receipts/effects-ambient-occlusion/5.9.1/fx-ao-room-off.png",
+      "sha256": "47402d4bd59ef94f94d99ca2e0eb16b04818fd352d58ca9f222637690b783ef3",
+      "meanLuma": 128.0741,
+      "nonBlackRatio": 1,
+      "label": "effect off (fx-ao-room-off)"
+    },
+    {
+      "file": "evidence/receipts/effects-ambient-occlusion/5.9.1/fx-ao-room.png",
+      "sha256": "0e3ed65b8c2fb4563af17151b562116ee58bc7a5b89afac4da960d2f8190928b",
+      "meanLuma": 126.6779,
+      "nonBlackRatio": 1,
+      "label": "effect on (fx-ao-room)"
+    }
+  ],
+  "tests": [
+    "tests/browser/effects-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T05:25:10.041Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "aoRequested": true,
+    "v2ChainServedBothFrames": true,
+    "gtaoExecutedBothFrames": true,
+    "offFrameSameChain": true,
+    "changedPixelFractionAtLeast2pc": true,
+    "meanChannelDeltaAtLeast1": true,
+    "darkens": true,
+    "changedPixelFraction": 0.1289,
+    "meanAbsoluteChannelDelta": 1.4225,
+    "meanLumaDelta": -1.3962,
+    "actualPasses": "tone-mapping,ssao"
+  }
+}
