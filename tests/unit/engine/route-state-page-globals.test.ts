@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../packages/engine/src/agent-api/diagnostics", () => ({ snapshotDiagnostics: (d: unknown) => d }));
 
-import { enrollRouteState, markRouteReady, releaseRouteState, updateRouteDiagnostics } from "../../../packages/engine/src/agent-api/app/routeState";
+import { enrollRouteState, markRouteReady, markRouteError, resetRouteState, releaseRouteState, updateRouteDiagnostics } from "../../../packages/engine/src/agent-api/app/routeState";
 import { registerAuraApp, unregisterAuraApp } from "../../../packages/engine/src/agent-api/app/liveApps";
 
 type Page = { document?: unknown; window?: unknown };
@@ -46,10 +46,28 @@ describe("page-global route state (R-02)", () => {
     expect(dataset.aura3dReady).toBe("true");
     expect(page.__AURA3D_ROUTE_READY__).toBeDefined();
     releaseRouteState(a);
-    expect(dataset.aura3dReady).toBe("true");
+    expect(dataset.aura3dReady).toBeUndefined();
     releaseRouteState(b);
     expect(Object.keys(dataset).filter((key) => key.startsWith("aura3d"))).toEqual([]);
     expect("__AURA3D_ROUTE_READY__" in page).toBe(false);
+  });
+
+  it("keeps counters paired with their scene and restores a settled peer during remount", () => {
+    const dataset = fakePage();
+    const a = diagnostics(4);
+    const b = diagnostics(7);
+    enrollRouteState(a);
+    enrollRouteState(b);
+    markRouteReady(snapshot, a);
+    markRouteError(snapshot, b);
+    updateRouteDiagnostics(a);
+    expect(dataset).toMatchObject({ aura3dReady: "error", aura3dDrawCalls: "7" });
+    resetRouteState(b);
+    expect(dataset).toMatchObject({ aura3dReady: "true", aura3dDrawCalls: "4" });
+    markRouteReady(snapshot, b);
+    releaseRouteState(b);
+    expect(dataset.aura3dDrawCalls).toBe("4");
+    releaseRouteState(a);
   });
 
   it("a disposed app cannot write again from a late mount settle", () => {
@@ -69,6 +87,7 @@ describe("page-global route state (R-02)", () => {
     markRouteReady(snapshot, legacy);
     updateRouteDiagnostics(embedded);
     expect(dataset.aura3dDrawCalls).toBe("2");
+    releaseRouteState(legacy);
   });
 });
 

@@ -447,19 +447,24 @@ export async function startProductionRender(
 
   let firstFrameEndMarked = false;
   let firstPresentationReported = false;
-  /** When the first frame with draws still waiting on generated programs was submitted (see renderFrameBody). */
-  let firstIncompleteFrameAt: number | undefined;
+  let incompleteTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearIncompleteTimer = () => {
+    if (incompleteTimer !== undefined) clearTimeout(incompleteTimer);
+    incompleteTimer = undefined;
+  };
   let firstFrameFailureReported = false;
   let firstSubmissionStarted = false;
   let deviceLossReported = false;
   const reportDetectedDeviceLoss = (): void => {
     if (deviceLossReported || !firstSubmissionStarted || disposed || isCancelled()) return;
     deviceLossReported = true;
+    clearIncompleteTimer();
     try { readiness?.onDeviceLossDetected?.(); } catch { /* lifecycle observers cannot mask rendering */ }
   };
   const reportFirstFrameFailure = (error: unknown): void => {
     if (!firstSubmissionStarted || disposed || isCancelled() || firstPresentationReported || firstFrameFailureReported) return;
     firstFrameFailureReported = true;
+    clearIncompleteTimer();
     try { readiness?.onFirstFrameFailed?.(error); } catch { /* do not mask the submission failure */ }
   };
   const reportFrameFailure = (error: unknown): void => {
@@ -571,9 +576,19 @@ export async function startProductionRender(
       // (game.ready()) on a black canvas: Bank Shot on Apple Metal with a cold shader cache reported ready ~5 s before
       // its table drew. The renderer re-invalidates when the programs are ready, so the next complete frame reports
       // readiness. A bounded wait keeps a program that never settles from withholding readiness indefinitely.
-      else if (!firstPresentationReported && renderer.presentationIncomplete?.() === true &&
-        performanceNow() - (firstIncompleteFrameAt ??= performanceNow()) < INCOMPLETE_FIRST_FRAME_WAIT_MS) drawCalls = 0;
-      else if (!firstPresentationReported && !firstFrameFailureReported && backend) {
+      else if (!firstPresentationReported && renderer.presentationIncomplete?.() === true) {
+        drawCalls = 0;
+        // A stalled compiler may never invalidate again on a demand-driven canvas.
+        if (!firstFrameFailureReported && !deviceLossReported) {
+          incompleteTimer ??= setTimeout(() => {
+            incompleteTimer = undefined;
+            reportFrameFailure(Object.assign(new Error("Required draws were still pending after 15 seconds."), {
+              code: "first-frame-timeout"
+            }));
+          }, INCOMPLETE_FIRST_FRAME_WAIT_MS);
+        }
+      } else if (!firstPresentationReported && !firstFrameFailureReported && !deviceLossReported && backend) {
+        clearIncompleteTimer();
         firstPresentationReported = true;
         readiness?.onFirstFrame(backend);
       }
@@ -978,6 +993,7 @@ export async function startProductionRender(
         return;
       }
       disposed = true;
+      clearIncompleteTimer();
       disposingController = true;
       const failures: unknown[] = [];
       const cleanup = (fn: (() => void) | undefined): void => {

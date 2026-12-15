@@ -31,7 +31,7 @@ import { isAutoDirectRenderPath, isDirectRenderPath, LEAVE_DIRECT_PATH, material
 import { clearPageEvidenceWithoutPublishers, registerAuraApp, unregisterAuraApp } from "./liveApps.js";
 import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidenceRegistration } from "../compiler/compileEvidence.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
-import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState } from "./routeState.js";
+import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
@@ -1001,6 +1001,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     if (disposed || revision !== mountRevision || reportedFailureRevision === revision ||
         (currentRenderTermination?.state === "device-lost" && currentRenderTermination.revision === revision)) return;
     reportedFailureRevision = revision;
+    markRouteError(snapshot, diagnosticsState);
     publishRenderTermination({ state: "failed", revision, code: readinessErrorCode(error, fallback), message: productionRenderErrorMessage(error) }, true);
   };
   const mountTasks = new Set<Promise<void>>();
@@ -1298,6 +1299,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
     currentMountFailure = { state: "failed", code: "device-lost", message: "The rendering device was lost; wait for restoration and remount." };
     mountReadiness.settle(currentMountFailure);
+    markRouteError(snapshot, diagnosticsState);
     const recovery = activeRendererBackend === "webgpu"
       ? (pendingWebGPURecovery ??= { lossRevision: revision, attempted: false, cleanupErrors: [] })
       : undefined;
@@ -1754,6 +1756,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     if (recoveryAttempt) recoveryAttempt.attempted = true;
     // A waiter belongs to the mount it observed, not whichever mount wins later.
     mountReadiness.settle({ state: "superseded" });
+    resetRouteState(diagnosticsState);
     const previousRevision = mountRevision;
     const revision = ++mountRevision;
     const readiness = createMountReadiness();
@@ -2191,9 +2194,9 @@ export function createAuraAppWithPhysicsWorldAccess(
           settleMount();
           // 6.0: the page-level route marker (`data-aura3d-ready`, `__AURA3D_ROUTE_READY__`) means "a complete frame is
           // on screen", not "mount finished". The frame loop settles first-frame only after a frame with no pending
-          // draws (or its 15 s cap), so a cold shader cache no longer publishes ready over a black canvas.
+          // draws, so a cold shader cache no longer publishes ready over a black canvas.
           void readiness.firstFrame.promise.then((outcome) => {
-            if (mountReadiness !== readiness) return;
+            if (disposed || mountReadiness !== readiness || currentMountFailure || reportedFailureRevision === revision) return;
             if (outcome.state === "ready") markRouteReady(snapshot, diagnosticsState);
             else if (outcome.state === "failed") markRouteError(snapshot, diagnosticsState);
           });
@@ -2224,7 +2227,6 @@ export function createAuraAppWithPhysicsWorldAccess(
           readiness.settle(currentMountFailure);
           diagnosticsState.errors.push(mountMessage);
           overlay?.update();
-          markRouteError(snapshot, diagnosticsState);
           recordTerminalFrameFailure(revision, error, "renderer-mount-failed");
           if (disposed || revision !== mountRevision) { settleMount(); return; }
           // T4.2 (PRD-15): under strict the mount failure is fatal — the
@@ -2250,7 +2252,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
     readiness.settle({ state: "failed", code: "renderer-unavailable", message: "No WebGL2 or WebGPU renderer is available for this app." });
     render();
-    markRouteReady(snapshot, diagnosticsState);
+    markRouteError(snapshot, diagnosticsState);
     } catch (error) {
       const previousFailures = cleanupFailures.length;
       cleanup(disposePrepared);

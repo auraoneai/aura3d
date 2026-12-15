@@ -130,6 +130,23 @@ describe("a frame with draws waiting on programs is not the first presented fram
     expect(app.diagnostics().drawCalls).toBe(41);
   });
 
+  it("fails a stalled first presentation even when no more frames arrive", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const renderer = incompleteRenderer();
+      renderer.incomplete = true;
+      mocks.renderers.push(renderer);
+      const app = createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
+        scene: scene().add(primitives.box()), resize: false, diagnostics: false, autoStart: false
+      });
+      apps.push(app);
+      await app.ready();
+      await vi.advanceTimersByTimeAsync(15_001);
+      await expect(app.readiness!({ stage: "first-frame" })).resolves.toMatchObject({ state: "failed", code: "first-frame-timeout" });
+      expect(Reflect.get(window, "__AURA3D_ROUTE_READY__")).toMatchObject({ status: "error" });
+    } finally { vi.useRealTimers(); }
+  });
+
   it("the production renderer derives the state from its last frame's pending program draws", () => {
     const source = readFileSync("packages/engine/src/agent-api/compiler/renderer.ts", "utf8");
     expect(source).toContain("const pending = latestDeviceDiagnostics.pendingProgramDraws;");

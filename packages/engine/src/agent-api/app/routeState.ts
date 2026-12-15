@@ -1,9 +1,5 @@
-// PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
-
 import type { AuraSceneSnapshot } from "../nodes/types.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
-import { renderer } from "../rendererDiagnostics.js";
-import { scene } from "../nodes/scene.js";
 import { snapshotDiagnostics } from "../diagnostics.js";
 
 /*
@@ -12,6 +8,8 @@ import { snapshotDiagnostics } from "../diagnostics.js";
  * cleared when the last publisher is disposed instead of outliving every app.
  */
 const routePublishers = new Set<MutableDiagnostics>();
+const settled = new Map<MutableDiagnostics, { status: "ready" | "error"; snapshot: AuraSceneSnapshot }>();
+let active: MutableDiagnostics | undefined;
 
 /** Marks `owner` as a publisher of page-global route state. Called once per app that has not opted out. */
 export function enrollRouteState(owner: MutableDiagnostics): void {
@@ -20,7 +18,20 @@ export function enrollRouteState(owner: MutableDiagnostics): void {
 
 /** Stops `owner` publishing and clears the page globals when it was the last publisher. */
 export function releaseRouteState(owner: MutableDiagnostics): void {
-  if (!routePublishers.delete(owner) || routePublishers.size > 0) return;
+  if (routePublishers.delete(owner)) resetRouteState(owner);
+}
+
+/** Withdraw a superseded frame. Restore the most recently settled live peer, if any. */
+export function resetRouteState(owner: MutableDiagnostics): void {
+  settled.delete(owner);
+  if (owner !== active) return;
+  active = undefined;
+  for (const peer of settled.keys()) active = peer;
+  if (active) {
+    const prior = settled.get(active)!;
+    publish(prior.status, prior.snapshot, active);
+    return;
+  }
   if (typeof document !== "undefined" && document.body) {
     const dataset = document.body.dataset;
     delete dataset.aura3dReady;
@@ -39,16 +50,10 @@ export function markRouteError(snapshot: AuraSceneSnapshot, diagnostics: Mutable
   markRouteState("error", snapshot, diagnostics);
 }
 
-/*
- * Ready is marked at mount-settle, which can precede the first rendered frame;
- * without a live mirror `data-aura3d-draw-calls` would stay at the mount-time
- * snapshot (often 0) forever, and route-health consumers would read a stale
- * count on every route. The frame loop calls this after each render so the
- * diagnostics attributes always reflect the last real frame.
- */
+/** Only the app whose scene is published can refresh its live counters. */
 export function updateRouteDiagnostics(diagnostics: MutableDiagnostics): void {
-  if (!routePublishers.has(diagnostics)) return;
-  if (typeof document !== "undefined" && document.body.dataset.aura3dReady !== undefined) {
+  if (active !== diagnostics) return;
+  if (typeof document !== "undefined" && document.body?.dataset.aura3dReady !== undefined) {
     // Backend and mode are constants of a mount and are written by markRouteState; reading them here
     // would force the full renderer report to be rebuilt every frame.
     // Written every frame, but the value is usually the same as last frame's: a DOM attribute write (mutation record,
@@ -62,7 +67,14 @@ export function updateRouteDiagnostics(diagnostics: MutableDiagnostics): void {
 function markRouteState(status: "ready" | "error", snapshot: AuraSceneSnapshot, diagnostics: MutableDiagnostics): void {
   // An app that opted out (`routeState: false`) or was already disposed never writes the page globals.
   if (!routePublishers.has(diagnostics)) return;
-  if (typeof document !== "undefined") {
+  settled.delete(diagnostics);
+  settled.set(diagnostics, { status, snapshot });
+  active = diagnostics;
+  publish(status, snapshot, diagnostics);
+}
+
+function publish(status: "ready" | "error", snapshot: AuraSceneSnapshot, diagnostics: MutableDiagnostics): void {
+  if (typeof document !== "undefined" && document.body) {
     document.body.dataset.aura3dReady = status === "ready" ? "true" : "error";
     document.body.dataset.aura3dDrawCalls = String(diagnostics.drawCalls);
     document.body.dataset.aura3dRuntimeBackend = diagnostics.renderer.runtime.backend;
