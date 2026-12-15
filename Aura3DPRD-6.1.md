@@ -6,28 +6,34 @@
 
 ## Implementation handoff · 2026-12-15 07:19 UTC
 
-**Resume on [implementation/aura3d-6.1](https://github.com/auraoneai/aura3d/tree/implementation/aura3d-6.1).** The last implementation commit is [2d03cd79d](https://github.com/auraoneai/aura3d/commit/2d03cd79d2dfe6c68413c1e690cd816959ed2597). It contains the 6.0 release source [03e92b5d8](https://github.com/auraoneai/aura3d/commit/03e92b5d80d2f86c332fa438d9faece2f8ff82d0). The copy of this handoff on main changes documentation only. The implementation still uses 6.0.0 package versions. **6.1 remains unreleased.** No final candidate has passed Phase A or Phase B.
+**Resume on main.** The implementation branch [implementation/aura3d-6.1](https://github.com/auraoneai/aura3d/tree/implementation/aura3d-6.1) was merged into main at [04fb86a6b](https://github.com/auraoneai/aura3d/commit/04fb86a6b7672bb31c751643e15074d6f0a84a0b); see the consolidation update below. The last implementation commit is [2d03cd79d](https://github.com/auraoneai/aura3d/commit/2d03cd79d2dfe6c68413c1e690cd816959ed2597). It contains the 6.0 release source [03e92b5d8](https://github.com/auraoneai/aura3d/commit/03e92b5d80d2f86c332fa438d9faece2f8ff82d0). The implementation still uses 6.0.0 package versions. **6.1 remains unreleased.** No final candidate has passed Phase A or Phase B.
 
 The last planning estimate was **about 44%**. It averaged ten equally weighted judgments and measurements from different development commits. It is unsuitable for release decisions or an ETA. **Zero of six Phase B sections are fully accepted.** The last scored run passed five of 16 production targets. Sections 1–8 below retain the original scope, owners, commands and thresholds. The baseline figures there describe the earlier audit.
 
+### Consolidation update · 2026-12-15 07:32 UTC
+
+**The implementation line is now fully merged into main at [04fb86a6b](https://github.com/auraoneai/aura3d/commit/04fb86a6b7672bb31c751643e15074d6f0a84a0b).** The merge tree is byte-identical to the branch tip [be547bfc3](https://github.com/auraoneai/aura3d/commit/be547bfc345d2c31686d775c8925cdb9db484379): no conflict resolution or adaptation was needed, because the only prior main-side delta was this document. `origin/implementation/aura3d-6.1` remains published and is now an ancestor of main; the local branch was deleted during cleanup.
+
+Verification recorded at the merge: `pnpm typecheck` passed all three shards, and 70 of 70 unit tests passed across tsl-nodes-compiler, tsl-stage-access, graph-compute-atomic, parity-shadow-side, standard-pbr-slots-engine and tsl-shader-math. These are development-tree checks only; they change nothing about the release qualification state below.
+
+Housekeeping recorded at the merge: the untracked, gitignored scratch file `tools/retired17/tmp-gallery-nav-test.ts` referenced modules of a non-existent app and alone broke typecheck; it was removed. Uncommitted scratch edits in the temporary `graph` and `mat` checkouts were verified present in the integrated tree in identical or evolved form (the uv2 attribute validation now uses `a_uv2` at location 13) before those checkouts were removed; the detached `stream` and `surface` commits matched branch commits `b4fa5e4db` and `3ae3aa584` by patch identity and payload. All eighteen temporary verification, benchmark and integration worktrees under `/private/tmp/aura61` were removed; artifact directories outside Git (logs, receipts, comparison and benchmark outputs) remain on the original machine.
+
 ### Resume without losing work
 
-The integration checkout on the original machine is `/private/tmp/aura61/join`, detached at the implementation line. The normal checkout belongs to the concurrent 6.0 work. All agent source edits were committed and pushed. Local dependency links in the integration checkout are untracked. For a fresh checkout, run from the repository root and choose an unused worktree path.
+The implementation line lives on main. The temporary integration checkout `/private/tmp/aura61/join` and all other detached worktrees under `/private/tmp/aura61` were removed in the consolidation above; the primary checkout is clean on main. All agent source edits were committed and pushed. Any ordinary checkout of main suffices:
 
 ```sh
-git fetch origin main implementation/aura3d-6.1
-git worktree add --detach ../aura3d-61-resume origin/implementation/aura3d-6.1
-cd ../aura3d-61-resume
-git merge-base --is-ancestor 2d03cd79d2dfe6c68413c1e690cd816959ed2597 HEAD
+git fetch origin main
+git merge-base --is-ancestor 2d03cd79d2dfe6c68413c1e690cd816959ed2597 origin/main
 git status --short
-git log --oneline 03e92b5d8..HEAD -20
+git log --oneline 03e92b5d8..origin/main -20
 ```
 
-Commit to the implementation line and push with `git push origin HEAD:refs/heads/implementation/aura3d-6.1` after checking the remote tip. Preserve concurrent commits. Run builds, browser tests and heavy suites remotely per AGENTS.md. Use the current published registry versions and current main for release decisions. Do not assume the 6.0 source commit proves publication.
+Commit to main and push after checking the remote tip. Preserve concurrent commits. Run builds, browser tests and heavy suites remotely per AGENTS.md. Use the current published registry versions and current main for release decisions. Do not assume the 6.0 source commit proves publication.
 
 ### First actions and evidence to collect
 
-On the original machine the following paths are relative to `/private/tmp/aura61`. They are temporary, outside Git and may disappear. Collect completed outputs before rerunning. If absent, reproduce from repository tools. These jobs were in progress at handoff and use **different source commits**. No later edit is covered automatically.
+On the original machine the following paths are relative to `/private/tmp/aura61`. They are temporary, outside Git and may disappear. The detached Git worktree checkouts named at handoff (join, verify*, bench-*/staticrepo, graph, mat, stream, surface, handoff61) were removed in the consolidation; only artifact directories outside Git survive. Collect completed outputs before rerunning. If absent, reproduce from repository tools. These jobs were in progress at handoff and use **different source commits**. No later edit is covered automatically.
 
 | Priority | Job and location | Next action |
 |---|---|---|
