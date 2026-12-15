@@ -289,6 +289,11 @@ export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVari
  * and constructing an Error there captured a stack trace each time (about 1.7 ms of CPU per frame on Craterline GP).
  * Strict mode converts it to the RenderDeviceError with the same message, code and details.
  */
+function allFiniteNumbers(values: ArrayLike<number>): boolean {
+  for (let index = 0; index < values.length; index += 1) if (!Number.isFinite(values[index])) return false;
+  return true;
+}
+
 class DepthAlphaDegrade {
   constructor(readonly message: string, readonly code: string, readonly details: Readonly<Record<string, unknown>> = {}) {}
 }
@@ -310,13 +315,18 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
   let instanceAlpha = false;
   if (item.instanceTransforms && item.instanceColors && materialInstanceColorTarget(item.material) !== "emissive") {
     const count = item.instanceTransforms.length / 16;
-    if (!Number.isSafeInteger(count) || item.instanceColors.length !== count * 4
-      || Array.from(item.instanceColors).some((value) => !Number.isFinite(value))) {
+    const colors = item.instanceColors;
+    if (!Number.isSafeInteger(count) || colors.length !== count * 4 || !allFiniteNumbers(colors)) {
       throw new DepthAlphaDegrade("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
     }
-    if (Array.from({ length: count }, (_, index) => item.instanceColors![index * 4 + 3]).some((alpha) => alpha !== 1)) {
+    // Plain loops: this runs for every instanced caster on every cascade of every frame (no per-instance arrays).
+    let translucentInstance = false;
+    for (let index = 0; index < count; index += 1) {
+      if (colors[index * 4 + 3] !== 1) { translucentInstance = true; break; }
+    }
+    if (translucentInstance) {
       if (!key.instanced || (item.instanceCount !== undefined && item.instanceCount !== count)
-        || Array.from(item.instanceTransforms).some((value) => !Number.isFinite(value))
+        || !allFiniteNumbers(item.instanceTransforms)
         || item.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance")
         || item.instanceAttributes !== undefined
         || (base?.renderState.cullMode !== "none" && instancedItemNeedsPerInstanceCullState(item, depthUsesGeometryMatrix(item)))
