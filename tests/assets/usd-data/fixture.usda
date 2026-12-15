@@ -1,0 +1,37 @@
+#usda 1.0
+(
+    upAxis = "Y"
+    timeCodesPerSecond = 12
+    metersPerUnit = 1
+)
+def Xform "Root" {
+    double3 xformOp:translate.timeSamples = {
+        0: (0, 0, 0),
+        12: (2.25, 0, 0),
+    }
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    def Mesh "Tri" {
+        point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0,1,2]
+        texCoord2f[] primvars:st = [(0,0), (1,0), (0,1)] (
+            interpolation = "vertex"
+        )
+        rel material:binding = </Root/Mat>
+    }
+    def Material "Mat" {
+        token outputs:surface.connect = </Root/Mat/Surface.outputs:surface>
+        def Shader "Surface" {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.25, 0.5, 1)
+            float inputs:roughness.connect = </Root/Mat/Tex.outputs:g>
+            float inputs:metallic.connect = </Root/Mat/Tex.outputs:b>
+            normal3f inputs:normal.connect = </Root/Mat/Tex.outputs:rgb>
+        }
+        def Shader "Tex" {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @pixel.png@
+            float4 inputs:scale = (1, 0.25, 0.5, 1)
+        }
+    }
+}

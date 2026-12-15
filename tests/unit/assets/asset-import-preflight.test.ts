@@ -144,11 +144,14 @@ describe("asset import preflight", () => {
     expect(report.stages).not.toContain("obj-geometry-parse");
   });
 
-  it("reports the same 29 routes as the app defaults and respects a glTF-only registry", () => {
+  it("reports the same routes as the app defaults and respects a glTF-only registry", () => {
     const builtin = createBuiltinFormatRegistry();
     const gltfOnly = createDefaultFormatRegistry();
     const extensions = ["gltf", "glb", ...BUILTIN_MODEL_FORMATS.flatMap((entry) => entry.extensions)];
-    expect(extensions).toHaveLength(29);
+    expect(new Set(extensions).size).toBe(extensions.length);
+    expect(extensions).toEqual(expect.arrayContaining(
+      "gltf glb obj lwo fbx usd usda usdc usdz dae 3mf amf 3ds wrl vrml ldr mpd dat kmz ply stl vox pcd pdb vtk vtp xyz gcode gco nc md2 svg".split(" ")
+    ));
     for (const extension of extensions) {
       const url = `/asset.${extension.toUpperCase()}?download=1#fragment`;
       const adapter = builtin.select({ url });
@@ -164,7 +167,7 @@ describe("asset import preflight", () => {
       }
     }
     expect(createAssetImportPreflightReport("asset.usdc", { profile: "mobile" })).toMatchObject({
-      format: "usd", status: "convert-required", supportedByCurrentLoader: false,
+      format: "usd", status: "supported", supportedByCurrentLoader: true, selectedAdapter: "usd",
       settings: { texture: { maxSize: 1024, compression: "etc2" } }
     });
   });
@@ -238,7 +241,10 @@ describe("asset import preflight", () => {
       headerBytes: new TextEncoder().encode('{"asset":{"version":"2.0"},"extensionsRequired":["VENDOR_missing"]}')
     })).toMatchObject({ headerCheck: { status: "incompatible" }, suggestedAction: expect.stringContaining("VENDOR_missing") });
     expect(createAssetImportPreflightReport("asset.usd", { headerBytes: new TextEncoder().encode("PXR-USDC") })).toMatchObject({
-      headerCheck: { status: "incompatible" }, suggestedAction: expect.stringContaining("USDA")
+      headerCheck: { status: "incomplete" }
+    });
+    expect(createAssetImportPreflightReport("asset.usdc", { headerBytes: new TextEncoder().encode("PXR-USDC\x00\x08\x00") })).toMatchObject({
+      headerCheck: { status: "recognized" }, selectedAdapter: "usd"
     });
   });
 

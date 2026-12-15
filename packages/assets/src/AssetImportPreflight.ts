@@ -100,7 +100,7 @@ const NATIVE_PROJECTIONS = new Map<string, readonly string[]>([
   ["obj", ["MTL scalar fields are bounded. Scene hierarchy, skinning and animation do not carry into the result."]],
   ["stl", ["Triangle surface geometry only."]],
   ["vox", ["A single static voxel frame."]],
-  ["usd", ["Binary crate layers require conversion to text USD."]],
+  ["usd", ["Composition arcs and unsupported USD schemas are not resolved."]],
   ["pcd", ["Point records are projected into renderable points. Check extra fields separately."]],
   ["pdb", ["Check molecular attributes beyond the rendered atoms and bonds."]],
   ["vtk", ["Use legacy surface cells or single-piece ASCII XML PolyData."]],
@@ -187,7 +187,12 @@ function inspectPreflightHeader(route: string, declaredFormat?: string, prefix?:
     ({ headerCheck: { status, detail } });
   if (route === "usd") {
     const text = new TextDecoder().decode(bytes);
-    if (text.startsWith("PXR-USDC")) return result("incompatible", "Convert the binary USD crate layer to USDA before loading.");
+    if (text.startsWith("PXR-USDC")) {
+      if (bytes.length < 11) return result("incomplete", "Supply the USDC crate version.");
+      return bytes[8] === 0 && bytes[9]! >= 4 && bytes[9]! <= 15
+        ? result("recognized", "Read the USDC crate header.")
+        : result("incompatible", "Expected USDC 0.4 through 0.15.");
+    }
     if (/^\s*#usda\s+1\.0(?:\s|$)/.test(text)) return result("recognized", "Read the USDA 1.0 text layer header.");
     if (/^\s*#usda(?:\s|$)/.test(text)) {
       return /^\s*#usda(?:\s+(?:1\.?)?)?$/.test(text)

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
-import { deflateRawSync, deflateSync } from "node:zlib";
+import { readFileSync } from "node:fs";
+import { deflateRawSync, deflateSync, inflateSync } from "node:zlib";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { FormatRegistry, createGLTFFormatAdapter } from "../../packages/assets/src/FormatRegistry";
 import { parseFBX, FBXLoader } from "../../packages/assets/src/loaders/FBXLoader";
@@ -581,5 +582,91 @@ Connections: {
     loader.dispose(asset); expect(asset.disposed).toBe(true);
     await expect(parseRhinoArchive(bytes, undefined as unknown as RhinoDecoder)).rejects.toThrow(/decoder/i);
     await expect(parseRhinoArchive(bytes.subarray(0,4), decoder)).rejects.toThrow(/truncated/i);
+  });
+});
+
+describe("binary and text USD layers", () => {
+  // The binary oracle was written with OpenUSD 26.11:
+  // Sdf.Layer.FindOrOpen("fixture.usda").Export("fixture.usdc")
+  const crate = readFileSync(new URL("./usd-data/fixture.usdc", import.meta.url));
+  const ascii = readFileSync(new URL("./usd-data/fixture.usda", import.meta.url));
+  const archive = zip([["model.usdc", crate], ["pixel.png", png]]);
+  const url = (data: Buffer) => `data:application/octet-stream;base64,${data.toString("base64")}`;
+
+  it("matches scene hierarchy, mesh, animation and preview material across USDA, USDC and USDZ", async () => {
+    const loader = new USDLoader();
+    expect(loader.canLoad({ url: "scene.usdc" })).toBe(true);
+    const oldFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async (input, init) => {
+        const path = String(input);
+        if (path.endsWith("/pixel.png")) return new Response(png);
+        if (path.endsWith("/fixture.usdc")) return new Response(Uint8Array.from(crate));
+        if (path.endsWith("/fixture.usda")) return new Response(Uint8Array.from(ascii));
+        return oldFetch(input, init);
+      };
+      const stages = [];
+      for (const source of ["https://example.test/fixture.usda", "https://example.test/fixture.usdc", url(archive)]) {
+        const asset = await loader.load({ url: source }, new LoadContext());
+        try {
+          const scene = asset.createScene();
+          expect(scene.findByName("Tri")[0]!.parent?.name).toBe("Root");
+          const sample = asset.animations[0]!.tracks[0]!.sample(0.5);
+          expect(sample).toEqual([1.125,0,0]);
+          expect(asset.images).toHaveLength(1);
+          expect(asset.materials[0]).toMatchObject({
+            baseColorFactor: [0.25,0.5,1,1], roughnessFactor: 0.25, metallicFactor: 0.5,
+            metallicRoughnessTexture: {texture: 0}, normalTexture: {texture: 0}
+          });
+          expect(asset.loaderDiagnostics.features).toContain(source.endsWith(".usda") ? "usda" : "usdc");
+          stages.push({ sample, meshes: asset.meshes, materials: asset.materials });
+        } finally { loader.dispose(asset); }
+        expect(asset.disposed).toBe(true);
+      }
+      expect(stages[1]).toEqual(stages[0]);
+      expect(stages[2]).toEqual(stages[0]);
+    } finally { globalThis.fetch = oldFetch; }
+  });
+
+  it("repacks independent scalar channels and reads a secondary normal UV set", async () => {
+    const source = ascii.toString()
+      .replace("Tex.outputs:g", "Tex.outputs:r").replace("Tex.outputs:b", "Tex.outputs:g")
+      .replace("Tex.outputs:rgb", "Normal.outputs:rgb")
+      .replace("rel material:binding", "texCoord2f[] primvars:st_normal = [(1,1), (1,0), (0,1)]\n        rel material:binding")
+      .replace('def Shader "Tex"', `def Shader "Normal" {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @pixel.png@
+            float2 inputs:st.connect = </Root/Mat/UV.outputs:result>
+            float4 inputs:scale = (1.5, 1.5, 2, 1)
+            float4 inputs:bias = (-0.75, -0.75, -1, 0)
+        }
+        def Shader "UV" {
+            uniform token info:id = "UsdPrimvarReader_float2"
+            token inputs:varname = "st_normal"
+        }
+        def Shader "Tex"`);
+    const loader = new USDLoader();
+    const data = zip([["model.usda", Buffer.from(source)], ["pixel.png", png]]);
+    const asset = await loader.load({url:url(data)}, new LoadContext());
+    try {
+      expect(asset.materials[0]?.normalTexture).toMatchObject({ texCoord: 1, scale: 0.75 });
+      expect(asset.meshes[0]?.texcoordSets[1]).toEqual([[1,1],[1,0],[0,1]]);
+      const packed = Buffer.from(asset.images[0]!.uri!.split(",")[1]!, "base64");
+      expect([...inflateSync(packed.subarray(41,41+packed.readUInt32BE(33)))]).toEqual([0,255,255,0]);
+    } finally { loader.dispose(asset); }
+  });
+
+  it("rejects corrupt ZIP members and bounds binary tables before allocating", async () => {
+    const loader = new USDLoader();
+    const corrupt = Buffer.from(archive);
+    corrupt[100] = corrupt[100]! ^ 1;
+    await expect(loader.load({url:url(corrupt)}, new LoadContext())).rejects.toThrow(/USD_ARCHIVE_CRC/);
+    const bad = Buffer.from(crate);
+    bad.writeBigUInt64LE(2n ** 60n, 16);
+    await expect(loader.load({url:url(bad)}, new LoadContext())).rejects.toThrow(/USD_CRATE_INVALID/);
+    const bounded = new USDLoader(undefined, {maxExpandedBytes: 1024});
+    await expect(bounded.load({url:url(crate)}, new LoadContext())).rejects.toThrow(/crate expansion limit/);
+    const limited = new USDLoader(undefined, {maxPrims: 1});
+    await expect(limited.load({url:url(crate)}, new LoadContext())).rejects.toThrow(/prim limit/);
   });
 });
