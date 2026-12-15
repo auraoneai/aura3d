@@ -1077,7 +1077,7 @@ function createProductionRuntimeRendererInputOwned(
   if (injectedPostprocess && postFlagOn) {
     runtimeWarnings.add("POST_LEGACY_POSTPROCESS: compatibility source.postprocess dropped on the v2 post chain (POST_POSTPROCESSES_MIGRATED)");
   }
-  const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, compatibility?.source.collectedLights ?? [], replaceLights);
+  const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, [...(compatibility?.source.collectedLights ?? [])], replaceLights);
   const buildPostprocess = () => {
     const prevTime = cache.lastFrameTime;
     // A second build at the same timestamp (a re-render without a clock advance) has no elapsed time; the temporal

@@ -627,7 +627,7 @@ export function ambientEmitterNode(look: WorldLook, scale: PresentationScale, he
 
 /** PBL-P1 corner vignette (also the below-High stand-in for the miniature lens). */
 export function vignetteNode(look: WorldLook): DioramaNode {
-  return effects.vignette({ name: dioramaName.vignette, intensity: Math.min(0.32, look.post.vignette.intensity + 0.14), color: look.post.vignette.color, smoothness: 0.55, roundness: 0.8 });
+  return effects.vignette({ name: dioramaName.vignette, intensity: Math.min(0.32, look.post.vignette.intensity + 0.14), color: look.post.vignette.color, smoothness: 2, roundness: 0.8 });
 }
 
 /**

@@ -218,7 +218,8 @@ export interface World {
 }
 
 /* Sunlit atmospheric horizon haze tiers — pushed well beyond active corridor so foreground & sky stay crisp. */
-const NEAR_HAZE: Haze = { color: linear(LOOK.haze), near: 98, far: 320, max: 0.42 };
+// 6.0 pass 2: near-tier haze cap 0.42 -> 0.3 so the mid-distance islands keep their paint.
+const NEAR_HAZE: Haze = { color: linear(LOOK.haze), near: 98, far: 320, max: 0.3 };
 const CLOUD_HAZE: Haze = { color: linear(LOOK.haze), near: 90, far: 310, max: 0.36 };
 const FAR_HAZE: Haze = { color: linear(LOOK.haze), near: 120, far: 380, max: 0.44 };
 
@@ -515,7 +516,8 @@ export function buildWorld(options: WorldOptions): World {
     // 6.0 uplift: contact shadow and GTAO at production strength (were 0.52 / 0.38) so the kart, rollers, cans, buckets
     // and lamp posts sit on the deck; wet-ink SSR strong enough to read on fresh paint (was 0.12).
     .add(effects.contactShadows({ length: 0.4, thickness: 0.14, steps: 12, intensity: 0.9 }))
-    .add(effects.ambientOcclusion({ name: "ao", intensity: 1, radius: 1.4, falloff: 0.75 }))
+    // 6.0 pass 2: AO 1 -> 2 (an exponent on visibility in 6.0): the kart, cans, buckets and lamp posts ground hard.
+    .add(effects.ambientOcclusion({ name: "ao", intensity: 2, radius: 1.4, falloff: 0.75 }))
     .add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.32, roughness: 0.18 }))
     .add(effects.cinematicBloom({ name: "bloom", intensity: LOOK.post.bloom.intensity, threshold: LOOK.post.bloom.threshold }))
     .add(effects.colorGrade({ name: "grade", ...LOOK.post.grade }))

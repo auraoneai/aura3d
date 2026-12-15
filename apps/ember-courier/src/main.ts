@@ -27,8 +27,9 @@ async function openDeck() {
   const game = createGame({
     id: "ember-courier", target: viewport, scene: buildStage, renderer: { backend: "webgl2" },
     pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1.12, dither: true },
-    // Only the standing water is wet: frame-wide screen-space reflections would make the dry steel deck read wet
-    // at the chase camera's grazing angle, so the clearcoated pools reflect through their own material instead.
+    // The deck is dry steel: frame-wide screen-space reflections would make it read wet at the chase camera's grazing
+    // angle. (The 6.0 walkway puddles are gone: under the night grade they read as flat black holes in the plates, and
+    // as white discs once they mirrored the daylight studio HDRI.)
     effects: { screenSpaceReflections: false },
     input: { actions: { forward:["KeyW","ArrowUp"], back:["KeyS","ArrowDown"], left:["KeyA","ArrowLeft"],
       right:["KeyD","ArrowRight"], dash:["Space","ShiftLeft"], restart:["KeyR"] }, bufferMs: 150 },

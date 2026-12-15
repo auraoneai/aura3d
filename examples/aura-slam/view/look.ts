@@ -195,7 +195,9 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     sun: null, nightKey: NIGHT_KEY,
     floodlights: FLOODLIGHTS,
     fog: { color: "#0b1426", density: 0.0028, near: 76, far: 300, volumetricAtHigh: false, lightCones: 4 },
-    grade: { preset: "arena-fight", exposure: 1.22, contrast: 1.34, saturation: 1.28, temperature: -0.08, tint: 0, bloom: { intensity: 0.3, threshold: 0.92 }, vignette: 0.34, lut: "slam-hard", lutIntensity: 0.7 },
+    // 6.0 pass 2: exposure 1.22 -> 1.06 so the floodlit night court reads as night (the 6.0 AO, SSR and contact shadows
+    // carried it to a flat daylight blue at 1.22), with a stronger floodlight bloom.
+    grade: { preset: "arena-fight", exposure: 1.06, contrast: 1.34, saturation: 1.28, temperature: -0.08, tint: 0, bloom: { intensity: 0.45, threshold: 0.92 }, vignette: 0.34, lut: "slam-hard", lutIntensity: 0.7 },
     signature: { burst: "hard-skid", burstColor: particle("hard"), markColor: "#c9d6e3", markOpacity: 0.42, markLifetime: 9 },
     crowd: true, wind: 0
   },

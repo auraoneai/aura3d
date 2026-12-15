@@ -167,7 +167,8 @@ export const LOOKS: Readonly<Record<LookId, SplatLook>> = {
       bounceDirection: [0.2, -0.35, 1],
       rim: { color: "#ffb27a", intensity: 0.56, threshold: 0.62 },
       // 6.0 uplift: less toon haze (was 0.0021) so the deeper grade reads instead of a rose veil.
-      fogDensity: 0.0014,
+      // 6.0 pass 2: 0.0014 -> 0.0009 so the far islands and arches keep their colour through the dusk.
+      fogDensity: 0.0009,
       gloss: { ball: 0.68, fresh: 0.78, drySeconds: 2.2, shininess: 56 },
       canvas: { weave: 0.055, streak: 0.065 },
       skyReflect: 1.15,
@@ -211,12 +212,15 @@ export const LOOKS: Readonly<Record<LookId, SplatLook>> = {
     backdropLights: "from-toon",
     post: {
       // 6.0 uplift: production strength (was bloom 0.36, contact shadows 0.72 over 0.35, AO 0.34 and neither drawn).
-      bloom: { intensity: 0.72, threshold: 0.78, scatter: 0.62, radius: 0.55, knee: 0.4 },
+      // 6.0 pass 2: bloom threshold above the pale dusk sky and canvas (0.78 bloomed the whole frame into a rose veil now
+      // that 6.0 stops capping the bloom input), so the paint, gates and rims glow and the track keeps its contrast;
+      // AO 1 -> 2 (an exponent on visibility in 6.0) grounds the ball, gates and rails much harder than open canvas.
+      bloom: { intensity: 0.7, threshold: 1.0, scatter: 0.62, radius: 0.55, knee: 0.35 },
       contactShadows: { length: 0.75, thickness: 0.12, steps: 16, intensity: 1, lights: "shadowed" },
-      ao: { intensity: 1, radius: 1.8, density: 0.55 },
+      ao: { intensity: 2, radius: 1.8, density: 0.55 },
       ssr: { intensity: 0.12, roughness: 0.18, maxDistance: 24, thickness: 0.25 },
-      vignette: { intensity: 0.32, color: "#3a2440" },
-      grade: { contrast: 1.26, saturation: 1.2, temperature: 0.04, gain: 1.08 },
+      vignette: { intensity: 0.34, color: "#3a2440" },
+      grade: { contrast: 1.38, saturation: 1.38, temperature: 0.04, gain: 1.06 },
       outline: { color: "#3b1f3f", width: 1.5, targets: ["ball", "gates", "rails"] },
       antiAlias: "fxaa",
       dof: { fStop: 2, focalLength: 50, maxBlur: 6 }

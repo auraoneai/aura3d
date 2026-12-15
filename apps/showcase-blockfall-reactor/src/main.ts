@@ -86,6 +86,7 @@ import {
   pieceColors,
   railSize,
   settledTransforms,
+  SETTLED_SHADE,
   shade,
   wellWidth,
   cellSize,
@@ -434,7 +435,7 @@ function rebuildSettled(state: KitState): void {
   const cores = app.nodes.get("settled-cores") as InstancedHandle | undefined;
   if (!bodies?.setInstances || !cores?.setInstances) return;
   const { body, core, colors } = settledTransforms(state.board);
-  bodies.setInstances(body, colors.map((c) => shade(c)));
+  bodies.setInstances(body, colors.map((c) => shade(c, SETTLED_SHADE)));
   cores.setInstances(core, colors);
   settledSignature = signature;
 }

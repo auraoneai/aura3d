@@ -14,8 +14,6 @@ const steel = (color: string, roughness = 0.53) => material.pbr({ color, roughne
 const glow = (color: string, intensity = 1.4) => material.emissive({ color, emissive: color, emissiveIntensity: intensity });
 const surfaces = {
   frame: steel("#152e38"), floor: steel("#233a46", 0.43), ledge: steel("#364d56"), black: steel("#0d1d26"),
-  // Standing water on the walkway: a dark clearcoated film, the only genuinely wet surface on the deck.
-  puddle: material.pbr({ color:"#060d12", roughness:0.1, metalness:0, clearcoat:1, clearcoatRoughness:0.03, envMapIntensity:0.32 }),
   crane: steel("#72412f"), stripe: steel("#996531"), roof: steel("#223a43"),
   gateAmber: material.emissive({ color:"#9b3905", emissive:"#ff3d00", emissiveIntensity:1.1 }),
   sodium: glow("#ffab56", 2), ice: glow("#94dfec", 1.5), darkWindow: glow("#426979", 0.20),
@@ -69,9 +67,6 @@ export function buildStage() {
       if (i%2===0) plate("ice",side*3.75,0.017,z,0.12,0.02,0.58);
     }
   }
-  // Standing water pools on the walkway plates catch the sodium lamps and gate beacons.
-  for (const [x,z,w,d] of [[-0.9,4.2,1.1,0.7],[0.75,1.3,0.8,1.2],[-0.55,-3.4,1.3,0.9],[0.95,-8.6,0.9,1.4],[-0.8,-11.8,1.2,0.8],
-    [0.6,-17.6,1.4,1],[-0.95,-20.4,0.8,1.3],[0.7,-26.8,1.1,0.9]] as const) plate("puddle",x,0.002,z,w,0.004,d);
   // Tubular refinery stacks with flanged bands and pairs of riveted storage silos.
   for (let i=0; i<16; i++) {
     const side = i%2 ? 1 : -1;

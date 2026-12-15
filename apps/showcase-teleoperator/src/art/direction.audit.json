@@ -25,7 +25,7 @@
       {
         "type": "hemisphere",
         "shadow": false,
-        "intensity": 0.22
+        "intensity": 0.16
       },
       {
         "type": "directional",

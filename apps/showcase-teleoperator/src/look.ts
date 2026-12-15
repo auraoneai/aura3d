@@ -140,18 +140,22 @@ export const SKY_LOOKS: Readonly<Record<SkyId, SkyLook>> = {
     },
     sun: { elevationDeg: 9, azimuthDeg: 145, color: "#ffb070", intensity: 1.2, discSize: 0.035 },
     key: { color: "#ffb070", intensity: 5.5 },
-    hemisphere: { sky: "#6a7488", ground: "#3a2c22", intensity: 0.22 },
+    // 6.0 pass 2: fill 0.22 -> 0.16 so the low sun carves the street (the 6.0 AO and contact shadows carry the shade).
+    hemisphere: { sky: "#6a7488", ground: "#3a2c22", intensity: 0.16 },
     // Crisp linear distance fog (`near: 150, far: 520, maxOpacity <= 0.28`) eliminates uniform 0m height-fog wash.
     fog: { mode: "linear", color: MARINE_FOG, near: 150, far: 520, density: 0, heightDensity: 0, heightFalloff: 0, heightReference: 28, start: 150, maxOpacity: 0.24, sunInscatter: 0.03 },
     marine: { base: 30, top: 48, color: "#4d6672", opacity: 0.84, reach: 260 },
     output: { toneMapping: "agx", fallback: "aces", exposure: 1.24 },
-    bloom: { intensity: 0.72, threshold: 0.78, radius: 0.6 },
-    grade: { contrast: 1.22, saturation: 1.16, temperature: 0.18, tint: -0.02 },
+    // 6.0 pass 2: threshold above the dusk sky (0.78 bloomed the whole sunset into a veil now that 6.0 stops capping the
+    // bloom input); the 4.2 lamp globes, windows and headlights still glow. Firmer contrast for the sunset street.
+    bloom: { intensity: 0.85, threshold: 1.0, radius: 0.6 },
+    grade: { contrast: 1.3, saturation: 1.2, temperature: 0.18, tint: -0.02 },
     lut: { preset: "cinema-warm", intensity: 0.26 },
-    vignette: 0.22,
-    godRays: { density: 0.08, color: "#ffb878", intensity: 0.06 },
+    vignette: 0.3,
+    // 6.0 pass 2: sunset shafts down the avenue strong enough to read (0.06 was invisible behind the grade).
+    godRays: { density: 0.08, color: "#ffb878", intensity: 0.16 },
     grain: 0.03,
-    street: { lampEmissive: 4.2, sodiumPoints: 2, sodiumPower: 980, lightPools: 0.42, windowGlow: 0.6, headlights: 0.45, asphalt: { color: "#1d222b", roughness: 0.3 }, ground: "#201b20", water: "#1b3658", drizzle: false },
+    street: { lampEmissive: 4.2, sodiumPoints: 2, sodiumPower: 980, lightPools: 0.42, windowGlow: 0.6, headlights: 0.45, asphalt: { color: "#181c24", roughness: 0.2 }, ground: "#201b20", water: "#1b3658", drizzle: false },
     scanStrength: 0.78
   },
   noon: {

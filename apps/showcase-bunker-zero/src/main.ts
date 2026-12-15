@@ -895,7 +895,7 @@ function buildScene() {
     .add(effects.cinematicBloom({ threshold: 0.95, intensity: 0.45, maxIntensity: 0.6, color: "#ffd59a", radius: 0.42, antiBlowout: true }))
     .add(effects.colorGrade({
       contrast: BZ_POST.grade.contrast, saturation: BZ_POST.grade.saturation,
-      temperature: boot.grade.temperature, tint: boot.grade.tint,
+      temperature: boot.grade.temperature, tint: boot.grade.tint, exposure: boot.exposure,
       // BZ-18: the floor's split-tone LUT (swapped per floor by applyFloorLook)
       ...(floorLut(BOOT_SLOT) ? { lut: floorLut(BOOT_SLOT)!, lutIntensity: 1 } : {})
     }))
@@ -1346,7 +1346,7 @@ function applyFloorLook(slot: number, transitionSeconds = 0) {
   try { app.lighting?.setEnvironmentIntensity(look.environmentIntensity / lookOfSlot(BOOT_SLOT).environmentIntensity); } catch { /* lighting runtime not mounted */ }
   try { app.atmosphere?.setWetness(BZ_WETNESS[slot] ?? 0, { transitionSeconds }); } catch { /* wetness not mounted */ }
   const lut = floorLut(slot);
-  try { app.post?.setEffect("colorGrade", { temperature: look.grade.temperature, tint: look.grade.tint, lut: lut ? lutUrlOfSlot(slot) : "", lutIntensity: lut ? 1 : 0 }); } catch { /* post runtime not mounted */ }
+  try { app.post?.setEffect("colorGrade", { temperature: look.grade.temperature, tint: look.grade.tint, exposure: look.exposure, lut: lut ? lutUrlOfSlot(slot) : "", lutIntensity: lut ? 1 : 0 }); } catch { /* post runtime not mounted */ }
   try { app.post?.setEffectEnabled("volumetricFog", BZ_GOD_RAYS && shaftOnSlot(slot)); } catch { /* post runtime not mounted */ }
   document.documentElement.style.setProperty("--bz-lamp", look.lamp.color);
   startAtmosphere(slot);

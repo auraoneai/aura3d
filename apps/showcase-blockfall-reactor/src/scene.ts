@@ -445,10 +445,14 @@ export function settledTransforms(board: Board): { body: AuraTransformSpec[]; co
   return { body, core, colors };
 }
 
-export const cellBodyMaterial = material.clearcoat({ name: "cell lacquer", color: "#ffffff", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06 });
-export function cellCoreMaterial(intensity = 1.6) {
+/** 6.0 pass 2: a faint self-glow in each cell's own hue (instance colour drives base and emissive) under the lacquer. */
+export const cellBodyMaterial = material.clearcoat({ name: "cell lacquer", color: "#ffffff", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06, emissive: "#ffffff", emissiveIntensity: 0.28 });
+export function cellCoreMaterial(intensity = 2.2) {
   return material.neon({ name: "cell core", color: "#ffffff", emissive: "#ffffff", emissiveIntensity: intensity });
 }
+
+/** 6.0 pass 2: settled cell hue factor (was the 0.58 default of `shade`). */
+export const SETTLED_SHADE = 0.8;
 
 export function settledNodes(board: Board): AuraNodeInput[] {
   const { body, core, colors } = settledTransforms(board);
@@ -458,7 +462,10 @@ export function settledNodes(board: Board): AuraNodeInput[] {
       material: cellBodyMaterial,
       params: CELL_PARAMS,
       transforms: body,
-      colors: colors.map((c) => shade(c)),
+      // 6.0 pass 2: settled lacquer at 0.8 of the piece hue (was 0.58): the stack reads as lit candy-coloured cells
+      // under the 6.0 bloom and grade instead of a muddy band at the bottom of the well.
+      colors: colors.map((c) => shade(c, SETTLED_SHADE)),
+      instanceColorTarget: "both",
       castShadow: true,
       receiveShadow: true
     }).runtime(game.runtimeNode("settled-bodies", { tags: ["settled", "runtime"] })),
@@ -606,15 +613,18 @@ export function buildScene(board: Board) {
       environmentIntensity: 0.25,
       background: "#05070c",
       exposureEv: 0.05,
-      grade: { contrast: 1.1, saturation: 1.12, temperature: -0.04 },
+      // 6.0 pass 2: deeper contrast and richer neon saturation.
+      grade: { contrast: 1.22, saturation: 1.24, temperature: -0.04 },
       // 6.0 uplift: a real neon bloom (the lacquered cells, ion strips and core cross 0.85) instead of a 0.32 trace.
-      post: { bloom: { intensity: 0.9, threshold: 0.85, knee: 0.45, scatter: 0.7 } },
+      // Pass 2: 0.9 -> 1.3 now that 6.0 keeps the authored intensity end to end.
+      post: { bloom: { intensity: 1.3, threshold: 0.85, knee: 0.45, scatter: 0.72 } },
       key: { intensity: 1.9, shadow: { softness: 4, fit: { center: [0, boardCenterY, -0.4], extent: [7.5, 4.6], depth: 14 } } },
       rim: { color: ION, intensity: 0.9, azimuthDeg: 160 }
     }))
     // 6.0 uplift: production GTAO in the cabinet seams and under stacked cells, plus contact shadows on the deck.
-    .add(effects.ambientOcclusion({ name: "reactor ao", intensity: 1.6, radius: 0.55, falloff: 0.8, multiBounce: false }))
-    .add(effects.contactShadows({ intensity: 1, length: 0.45, thickness: 0.2, steps: 16 }))
+    // 6.0 pass 2: AO above 1 is an exponent on visibility in 6.0, so 1.8 seats the cabinets, consoles and stacked cells.
+    .add(effects.ambientOcclusion({ name: "reactor ao", intensity: 1.8, radius: 0.6, falloff: 0.8, multiBounce: false }))
+    .add(effects.contactShadows({ intensity: 1, length: 0.6, thickness: 0.2, steps: 16 }))
     .add(lights.point({ name: "core vessel practical", color: ION, intensity: CORE_LIGHT_BASE, position: [...CORE_LIGHT_CENTRE] }).runtime(game.runtimeNode("core-light", { tags: ["core", "sim-driven"] })))
     .addMany([...cabinetNodes(), ...boardFrameNodes(), ...settledNodes(board), ...activeNodes(), ...flashNodes(), ...holdNodes()])
     .camera(camera.orthographic({ position: frame.position, target: frame.target, orthographicSize: frame.orthographicSize }));

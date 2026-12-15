@@ -14,7 +14,9 @@ export function cameraEye(aspect:number):Point {
 const enamel=material.pbr({color:'#c6d6d6',roughness:.44,metalness:.30});
 // The fixture plate is fly-cut steel; the fixture tops and mullions are brushed steel with anisotropic
 // highlights along the grain.
-const plate=material.pbr({color:'#7f9599',roughness:.46,metalness:.62});
+// 6.0 pass 2: a finer fly-cut finish (roughness .46 -> .3). 6.0's SSR reads per-pixel roughness, so the plate gives a
+// soft satin reflection of the robot, fixtures and stack light while the matte walls and enamel stay dry.
+const plate=material.pbr({color:'#7f9599',roughness:.3,metalness:.62});
 const steel=material.brushedMetal({color:'#8ea3a7',roughness:.34,metalness:.8,anisotropy:.6});
 // Cast frames and fixture paint: powder-coated metal under a satin clearcoat.
 const frame=material.pbr({color:'#293e43',roughness:.42,metalness:.38,clearcoat:.55,clearcoatRoughness:.16});
@@ -97,7 +99,7 @@ export function buildWorkcell(eye:Point) {
     world.add(box('Clerestory light',[x+.68,1.65,-1.70],[1.18,.035,.06],material.pbr({color:'#f3f6ea',emissive:'#d8efe6',emissiveIntensity:2.4})));
   }
   // Safety: a stack light on the rear-left bed corner (green = running) and light-curtain posts at the front.
-  const stack:[string,number][]=[['#22ff66',3],['#ffb02e',.25],['#ff3b2f',.2]];
+  const stack:[string,number][]=[['#22ff66',5],['#ffb02e',.25],['#ff3b2f',.2]];
   world.add(primitives.cylinder({name:'Stack light mast',position:[-1.24,.16,-.72],size:[.028,.32,.028],material:frame,castShadow:true}));
   stack.forEach(([color,intensity],i)=>world.add(primitives.cylinder({name:'Stack light lens',position:[-1.24,.36+i*.07,-.72],
     size:[.07,.06,.07],material:safety(color,intensity),castShadow:false})));
@@ -114,10 +116,14 @@ export function buildWorkcell(eye:Point) {
   pathPoints(pickDefault,dropDefault).forEach((position,i)=>world.add(primitives.sphere({
     name:'Programmed trajectory',position,size:.012,material:pathMat}).runtime(mut('path-'+i))));
   return world
-    .add(effects.contactShadows({length:.12,thickness:.04,steps:12,intensity:.85}))
-    .add(effects.ambientOcclusion({name:'Fixture and joint occlusion',intensity:1.05,radius:.32,density:.85,falloff:.7}))
-    .add(effects.bloom({name:'Safety and path light bloom',intensity:.45,threshold:.85,knee:.35,scatter:.65}))
-    .add(effects.colorGrade({name:'Clean industrial grade',contrast:1.1,saturation:1.04,vibrance:.1,temperature:-.03}))
-    .add(effects.vignette({intensity:.18,smoothness:.6}))
+    // 6.0 pass 2: AO above 1 is an exponent on visibility in 6.0, so 1.9 seats the robot base, fixtures and plate
+    // holes hard without greying the open plate; longer contact rays; the stack light, tool path and clerestory bloom
+    // over a threshold the bright glazing stays under; a firmer grade and a smoothness-2 vignette.
+    .add(effects.contactShadows({length:.2,thickness:.05,steps:12,intensity:1}))
+    .add(effects.ambientOcclusion({name:'Fixture and joint occlusion',intensity:1.9,radius:.4,density:.85,falloff:.7}))
+    .add(effects.bloom({name:'Safety and path light bloom',intensity:.85,threshold:1,knee:.35,scatter:.7}))
+    .add(effects.colorGrade({name:'Clean industrial grade',contrast:1.18,saturation:1.1,vibrance:.16,temperature:-.03}))
+    .add(effects.screenSpaceReflections({name:'Satin plate reflections',intensity:.55,maxDistance:4,thickness:.12}))
+    .add(effects.vignette({intensity:.26,smoothness:2}))
     .add(effects.antiAlias({mode:'fxaa'}));
 }

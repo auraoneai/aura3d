@@ -213,7 +213,13 @@ const glow = (name: string, emissiveIntensity: number, roughness = 0.35, extra: 
 
 /** Emissive strengths: the courier is the brightest thing on screen, then the sentries, then pellets, then the walls. */
 /** 6.0 uplift: every strength x1.5 (same order) so the neon walls and beads reach the bloom as HDR light. */
-export const ARCADE_EMISSIVE = { courier: 3.5, sentry: 2.8, eye: 2.1, cell: 3.15, dot: 2.13, neon: 1.72, glow: 1.4 } as const;
+/**
+ * 6.0 pass 2: neon 1.72 -> 2.8. The walls are a saturated blue (#2f6bff, linear luminance ~0.18), so at 1.72 they sat
+ * at ~0.3, under the 0.4 bloom threshold, and drew as flat lines; at 2.8 over a 0.32 threshold the maze carries a neon
+ * halo (3.6 washed the whole board blue and paled the walls).
+ * The walls stay dimmer than the pellets, cells, sentries and courier in luminance, so the order holds.
+ */
+export const ARCADE_EMISSIVE = { courier: 3.5, sentry: 2.8, eye: 2.1, cell: 3.15, dot: 2.13, neon: 2.8, glow: 1.4 } as const;
 
 export const ARCADE_MATERIALS = {
   neon: glow("maze neon outline", ARCADE_EMISSIVE.neon, 0.5),
