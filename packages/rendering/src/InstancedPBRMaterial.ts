@@ -3,7 +3,7 @@ import { Material, type RenderState } from "./Material";
 import { legacyPhysicalDescriptor, physicalFeatureSet, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial";
 import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
-import { PBR_SURFACE_DETAIL_UNIFORM_SCHEMA, pbrSurfaceDetailParameters, type PBRSurfaceDetailOptions } from "./PBRMaterial";
+import { PBR_SURFACE_DETAIL_UNIFORM_SCHEMA, pbrDetailAttributes, pbrSurfaceDetailParameters, type PBRSurfaceDetailOptions } from "./PBRMaterial";
 import { DEFAULT_INSTANCED_PBR_SHADER_NAME } from "./ShaderLibraryCore";
 import { TextureBinding } from "./TextureBinding";
 
@@ -194,9 +194,7 @@ export class InstancedPBRMaterial extends Material {
       },
       requiredAttributes: [
         "a_position", "a_normal",
-        ...(options.diffuseRoughnessTexture?.texture || options.bumpTexture?.texture ? ["a_uv"] : []),
-        ...((options.diffuseRoughnessTexture?.texture && options.diffuseRoughnessTextureTexCoord === 1) ||
-          (options.bumpTexture?.texture && options.bumpTextureTexCoord === 1) ? ["a_uv1"] : [])
+        ...pbrDetailAttributes(options)
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,

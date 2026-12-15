@@ -222,10 +222,11 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   const uv1 = baseMap?.uvSet === 1 || emissiveMap?.uvSet === 1;
   const uv2 = [baseMap, emissiveMap].some(map => map?.uvSet === 2);
   const uv3 = [baseMap, emissiveMap].some(map => map?.uvSet === 3);
+  if (f.features["prd06.deform"] && !active.has("prd06.deform")) unsupported("prd06.deform", "inactive deformation metadata");
   const mode = generatedDeformation(descriptor, active, unsupported);
   const { skinning, morph, jointKinds } = mode;
   const deformed = Boolean(skinning || morph);
-  if (deformed && (isPoint || sprite || packedLoopColor || (skinning === 8 && f.instancing))) unsupported("vertex", "incompatible deformation inputs");
+  if (deformed && (isPoint || sprite || packedLoopColor || (skinning === 8 && f.instancing && uv2))) unsupported("vertex", "incompatible deformation inputs");
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const materialStruct = deformed ? deformedMaterial : MATERIAL;
   const deformationResources: GeneratedPbrTextureResource[] = [];
@@ -269,13 +270,14 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   if (baseMap) resources.push({ uniform: "u_baseColorMap", samplerBinding: 1, textureBinding: 2, dimension: "2d", sampleType: "filterable-float" });
   if (emissiveMap) resources.push({ uniform: "u_emissiveMap", samplerBinding: 3, textureBinding: 4, dimension: "2d", sampleType: "filterable-float" });
   if (point?.mapped) resources.push({ uniform: "u_pointMap", samplerBinding: 5, textureBinding: 6, dimension: "2d", sampleType: "filterable-float" });
+  const instanceStart = skinning === 8 ? 10 : 8;
+  const instanceLocations = f.instancing ? Array.from({ length: f.instancing.color ? 5 : 4 }, (_, i) => instanceStart + i) : [];
   const vertexInput = ["@location(0) position: vec3f", ...(uv0 ? ["@location(2) uv: vec2f"] : []), ...(point ? ["@location(3) pointCorner: vec2f"] : []), ...(uv1 ? ["@location(7) uv1: vec2f"] : []),
     ...(skinning ? ["@location(5) joints: vec4f", "@location(6) weights: vec4f"] : []),
     ...(skinning === 8 ? ["@location(8) joints1: vec4f", "@location(9) weights1: vec4f"] : []),
     ...(morph ? ["@builtin(vertex_index) vertexIndex: u32"] : []),
     ...(uv2 ? ["@location(13) uv2: vec2f"] : []), ...(uv3 ? ["@location(15) uv3: vec2f"] : []),
-    ...(f.vertexColors ? ["@location(4) color: vec4f"] : []), ...(f.instancing ? ["@location(8) instance0: vec4f", "@location(9) instance1: vec4f", "@location(10) instance2: vec4f", "@location(11) instance3: vec4f"] : []),
-    ...(f.instancing?.color ? ["@location(12) instanceColor: vec4f"] : [])].join(", ");
+    ...(f.vertexColors ? ["@location(4) color: vec4f"] : []), ...instanceLocations.map((location, i) => `@location(${location}) instance${i === 4 ? "Color" : i}: vec4f`)].join(", ");
   const varyings = `${uv2 ? "@location(9) uv2: vec2f," : ""} ${uv3 ? "@location(10) uv3: vec2f," : ""} @location(0) ${point ? "@interpolate(flat) " : ""}world: vec3f, ${clipping ? `@location(1) ${point ? "@interpolate(flat) " : ""}local: vec3f,` : ""} ${uv0 ? "@location(2) uv: vec2f," : ""} ${uv1 ? "@location(3) uv1: vec2f," : ""} ${f.vertexColors ? "@location(4) color: vec4f," : ""} ${f.instancing?.color ? "@location(5) instanceColor: vec4f," : ""} ${point ? "@location(6) @interpolate(linear) pointCoord: vec2f, @location(7) pointInvalid: f32," : ""} ${sprite && clipping ? "@location(8) v_worldPos: vec3f," : ""}`;
   const vertex = `${materialStruct}\n${skinningWgsl}\n${morphWgsl}\n${FRAME}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${point ? NATIVE_POINT_WGSL : ""}
 struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
@@ -339,7 +341,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     frameBinding: { group: 1, binding: 0, minimumByteLength: 304 }, resources,
     skinning, morph, jointKinds, deformationResources,
     requiredVertexLocations: [0, ...(uv0 ? [2] : []), ...(point ? [3] : []), ...(f.vertexColors ? [4] : []), ...(skinning ? [5, 6] : []), ...(uv1 ? [7] : []), ...(skinning === 8 ? [8, 9] : []), ...(uv2 ? [13] : []), ...(uv3 ? [15] : [])],
-    requiredInstanceLocations: f.instancing ? [8, 9, 10, 11, ...(f.instancing.color ? [12] : [])] : [],
+    requiredInstanceLocations: instanceLocations,
     primitive, rasterTopology: isPoint ? "triangles" : primitive, point, sprite, clipping, packedLoopColor, writesDepthCoverage, logarithmicDepth: logDepth, alphaToCoverage,
     fog: f.fog as GeneratedUnlitProgram["fog"], prd07Fog: prd07Fog !== undefined, requiresFloatColorAttachment: tagged || tag !== "" });
 }

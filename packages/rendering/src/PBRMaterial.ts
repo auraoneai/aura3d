@@ -47,6 +47,13 @@ export function pbrSurfaceDetailParameters(options: PBRSurfaceDetailOptions): Re
   };
 }
 
+export function pbrDetailAttributes(options: PBRSurfaceDetailOptions): string[] {
+  const coords = new Set<number>();
+  if (options.diffuseRoughnessTexture?.texture) coords.add(options.diffuseRoughnessTextureTexCoord ?? 0);
+  if (options.bumpTexture?.texture) coords.add(options.bumpTextureTexCoord ?? 0);
+  return [...coords].sort().map(coord => coord ? `a_uv${coord}` : "a_uv");
+}
+
 function detailTexCoord(value: number | undefined, label: string): number {
   if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 3)) {
     throw new RangeError(`PBR ${label} texture texCoord must be in [0, 3]`);
@@ -301,9 +308,7 @@ export class PBRMaterial extends Material {
       },
       requiredAttributes: [
         "a_position", "a_normal",
-        ...(options.diffuseRoughnessTexture?.texture || options.bumpTexture?.texture ? ["a_uv"] : []),
-        ...((options.diffuseRoughnessTexture?.texture && options.diffuseRoughnessTextureTexCoord === 1) ||
-          (options.bumpTexture?.texture && options.bumpTextureTexCoord === 1) ? ["a_uv1"] : [])
+        ...pbrDetailAttributes(options)
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,

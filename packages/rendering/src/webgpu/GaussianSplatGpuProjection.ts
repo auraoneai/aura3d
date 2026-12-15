@@ -32,11 +32,19 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   outputSplats[i] = Result(c, vec4f(covariance, 1.0));
 }`;
 
+const pipelines = new WeakMap<object, ReturnType<NonNullable<NativeGpuSortDevice["createComputePipelineAsync"]>>>();
+
 export async function projectGaussianCloud(native: GaussianSplatGpuOrderDevice, data: GaussianSplatCloud,
   transform: number[], viewport: readonly [number, number]): Promise<Float32Array> {
   const device = native as GaussianSplatGpuOrderDevice & NativeGpuSortDevice;
   if (!device.createComputePipelineAsync) throw new Error("WebGPU compute projection unavailable");
-  const pipeline = await device.createComputePipelineAsync({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } });
+  let pending = pipelines.get(device);
+  if (!pending) {
+    pending = device.createComputePipelineAsync({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } });
+    pipelines.set(device, pending);
+    void pending.catch(() => pipelines.delete(device));
+  }
+  const pipeline = await pending;
   const owned: NativeGpuSortBuffer[] = [];
   function allocate(size: number, usage: number) {
     const buffer = native.createBuffer({ size, usage });

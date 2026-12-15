@@ -367,15 +367,20 @@ it("reports the selected image and permits only an optional AVIF codec fallback"
   }, new LoadContext());
   const asset = await load([]);
   const options = { failOnMissingTexture: true, avifFallback: "unsupported-codec" as const };
-  const supported = await createGLTFRenderResources(asset, { ...options, imageDecoder: () => pixel() });
+  const quadrants = new Uint8Array([255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,0,255]);
+  const magenta = new Uint8Array([255,0,255,255]);
+  const supported = await createGLTFRenderResources(asset, { ...options, imageDecoder: () => ({ width: 2, height: 2, data: quadrants }) });
+  expect([...supported.textureLibrary.values()][0]?.data).toEqual(quadrants);
   expect(supported.selectedTextureImages?.get(0)).toBe(1);
   supported.dispose();
   const imageDecoder: GLTFImageDecoder = (_, index) => {
     if (index === 1) throw Object.assign(new Error("AVIF unavailable"), { name: "NotSupportedError" });
-    return pixel();
+    return { width: 1, height: 1, data: magenta };
   };
   const alternate = await createGLTFRenderResources(asset, { ...options, imageDecoder });
   expect(alternate.selectedTextureImages?.get(0)).toBe(0);
+  expect([...alternate.textureLibrary.values()][0]?.data).toEqual(magenta);
   alternate.dispose();
+  await expect(createGLTFRenderResources(asset, { ...options, avifFallback: "never", imageDecoder })).rejects.toThrow();
   await expect(createGLTFRenderResources(await load(["EXT_texture_avif"]), { ...options, imageDecoder })).rejects.toThrow();
 });

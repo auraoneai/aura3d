@@ -1,7 +1,8 @@
+import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GLTFLoader, LoadContext, createGLTFRenderResources, inspectGLTFAsset, setMikkTSpaceLoader } from "@aura3d/assets";
+import { GLTFLoader, LoadContext, createGLTFRenderResources, inspectGLTFAsset, setMikkTSpaceLoader, type MikkTSpaceModule } from "@aura3d/assets";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
-import { GltfBuilder, addQuad, QUAD_UV_MIRRORED, QUAD_UV_FLIPPED, WHITE, solidPng } from "../../browser/parity-loading-gltf-fixtures";
+import { GltfBuilder, addQuad, QUAD_UV_FLIPPED, WHITE, solidPng } from "../../browser/parity-loading-gltf-fixtures";
 
 const load = (doc: Buffer) => new GLTFLoader().load({
   url: `data:model/gltf+json;base64,${doc.toString("base64")}`, format: "gltf"
@@ -30,7 +31,8 @@ function sparseFixture(indices?: number[], denseBase = false) {
 
 function skinnedQuad(rgba = true) {
   const builder = new GltfBuilder();
-  const { attributes, indices } = addQuad(builder, { skinned: true, uv1: QUAD_UV_MIRRORED, uv2: QUAD_UV_FLIPPED, uv3: [1,0,0,0,0,1,1,1] });
+  const { attributes, indices } = addQuad(builder, { skinned: true, uv1: [0,1,1,1,1,0,1,1], uv2: QUAD_UV_FLIPPED, uv3: [1,0,0,0,0,1,1,1] });
+  attributes.TEXCOORD_0 = builder.accessor(new Float32Array([0,0,1,0,1,1,1,0]), "VEC2");
   attributes.COLOR_0 = builder.accessor(new Uint8Array([32, 64, 128, 255].flatMap(c => rgba ? [c, 127, 255, c] : [c, 127, 255])),
     rgba ? "VEC4" : "VEC3", { normalized: true, byteStride: 4 });
   const delta = builder.accessor(new Float32Array([1,0,0, 2,0,0, 3,0,0, 4,0,0]), "VEC3");
@@ -64,9 +66,7 @@ describe("glTF sparse, tangent and draw fidelity", () => {
   });
   it("splits mirrored corners, remaps skin and morph rows, and keeps four UV selections after a variant switch", async () => {
     const asset = await load(skinnedQuad());
-    const install = vi.fn(async () => ({ generateTangents: () => new Float32Array([
-      1,0,0,1, 1,0,0,1, 1,0,0,1, -1,0,0,-1, -1,0,0,-1, -1,0,0,-1
-    ]) }));
+    const install = vi.fn(async () => createRequire(import.meta.url)("mikktspace") as MikkTSpaceModule);
     setMikkTSpaceLoader(install);
     expect(install).not.toHaveBeenCalled();
     const resources = await createGLTFRenderResources(asset, { imageDecoder, tangents: "generate" });
@@ -77,8 +77,13 @@ describe("glTF sparse, tangent and draw fidelity", () => {
         const vertices = resources.geometryLibrary.get("QuadMesh")!.vertexBuffer;
         expect(resources.tangentPaths?.get("QuadMesh")).toBe("mikktspace");
         expect(vertices.vertexCount).toBe(6);
-        expect(vertices.getAttribute(0, "tangent")).toEqual([1,0,0,-1]);
-        expect(vertices.getAttribute(4, "tangent")).toEqual([-1,0,0,1]);
+        const firstSign = variant ? -1 : 1;
+        for (const i of [0, 1, 2, 3, 4, 5]) {
+          const tangent = vertices.getAttribute(i, "tangent");
+          expect(tangent[3]).toBe(i < 3 ? firstSign : -firstSign);
+          // Analytic +X and +Y axes of the two mirrored UV triangles.
+          expect(tangent[i < 3 ? 0 : 1]).toBeGreaterThan(Math.cos(Math.PI / 180));
+        }
         for (const attr of ["position","color","weights","joints","uv","uv1","uv2","uv3"] as const) {
           expect(vertices.getAttribute(4,attr)).toEqual(vertices.getAttribute(0,attr));
         }
