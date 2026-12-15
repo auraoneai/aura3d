@@ -86,7 +86,9 @@ describe("R187-478 Meshopt", () => {
     const registry = createAssetDecoderRegistry(registryOptions);
     try {
       const lazy = (await registry.require(["meshopt"])).meshopt!;
-      for (const decode of [lazy, createMeshoptDecoder(MeshoptDecoder, { maxDecodedBytes: bytes.byteLength })]) {
+      const url = new URL("../../packages/assets/vendor/meshopt/meshopt_decoder.mjs", import.meta.url);
+      const deployed = createMeshoptDecoder((await import(/* @vite-ignore */ url.href)).MeshoptDecoder);
+      for (const decode of [deployed, lazy, createMeshoptDecoder(MeshoptDecoder, { maxDecodedBytes: bytes.byteLength })]) {
         expect(await decode(encoded, { count: 3, byteStride, mode, filter: "NONE", bufferViewIndex: 0 })).toEqual(bytes);
       }
     } finally { await registry.disposeAsync(); }

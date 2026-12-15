@@ -31,7 +31,7 @@ export interface GLTFDracoDecoderBuffer {
   Init(data: Uint8Array, byteLength: number): void;
 }
 
-/** The Draco module's decoded mesh object. */
+/** The Draco module's decoded point cloud or mesh. */
 export interface DracoPointCloud {
   num_points(): number;
   num_attributes?(): number;
@@ -90,6 +90,7 @@ export interface GLTFDracoDecoderModule {
  * Adapts a meshoptimizer decoder module to the callback {@link GLTFLoader} calls for buffer views compressed
  * with `EXT_meshopt_compression` or `KHR_meshopt_compression`. The callback awaits `module.ready`, decodes into a new `Uint8Array` of
  * `count * byteStride` bytes, and throws an error naming the buffer view when decoding fails.
+ * The per-view decoded byte budget defaults to 256 MiB and is checked before waiting for WASM.
  *
  * @example
  * import { createMeshoptDecoder, GLTFLoader, type GLTFMeshoptDecoderModule } from "@aura3d/engine/assets";
@@ -110,7 +111,18 @@ export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule, options: 
         !Number.isSafeInteger(descriptor.count * descriptor.byteStride)) {
       throw new Error(`${label}: invalid count or byteStride`);
     }
-    const length = descriptor.count * descriptor.byteStride;
+    const { mode, filter, byteStride, count } = descriptor;
+    if (mode === "ATTRIBUTES") {
+      if (byteStride % 4 || byteStride > 256) throw new Error(`${label}: invalid attribute byteStride`);
+      const validFilter = filter === "NONE" || filter === "EXPONENTIAL" ||
+        (filter === "QUATERNION" && byteStride === 8) ||
+        ((filter === "COLOR" || filter === "OCTAHEDRAL") && (byteStride === 4 || byteStride === 8));
+      if (!validFilter) throw new Error(`${label}: invalid attribute filter or byteStride`);
+    } else if ((mode !== "INDICES" && mode !== "TRIANGLES") || (byteStride !== 2 && byteStride !== 4)
+      || filter !== "NONE" || (mode === "TRIANGLES" && count % 3 !== 0)) {
+      throw new Error(`${label}: invalid index mode, count, filter or byteStride`);
+    }
+    const length = count * byteStride;
     if (length > limit) throw new RangeError(`${label}: decoded size ${length} exceeds byte budget ${limit}`);
     try {
       const ready = module.ready;

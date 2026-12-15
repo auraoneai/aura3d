@@ -11,7 +11,7 @@ export interface DracoDecodeOptions {
   readonly signal?: AbortSignal;
   /** Use an already initialized, caller-owned decoder on this thread. */
   readonly module?: GLTFDracoDecoderModule;
-  /** Browser decoder root containing draco/draco_decoder.js and its WASM. */
+  /** Browser decoder root containing draco/standalone.mjs and standalone.wasm. */
   readonly basePath?: string;
   /** Override worker construction for hosted bundles or disable offload. */
   readonly worker?: false | (() => Worker);
@@ -25,6 +25,7 @@ export interface DracoLoadOptions extends DracoDecodeOptions {
 const MAX_INPUT_BYTES = 64 * 1024 * 1024;
 const MAX_ACTIVE = 4;
 let active = 0;
+
 async function decode(source: Uint8Array | ArrayBuffer, options: DracoDecodeOptions = {}): Promise<DracoGeometry> {
   const { signal, attributeIds } = options;
   signal?.throwIfAborted();
@@ -35,12 +36,13 @@ async function decode(source: Uint8Array | ArrayBuffer, options: DracoDecodeOpti
   const basePath = normalizeDecoderBasePath(options.basePath ?? deploymentManifest()?.basePath ?? "./aura-decoders/");
   if (active >= MAX_ACTIVE) throw new Error("Draco decoder is busy (four concurrent jobs)");
   active++;
+  const lifetime = new AbortController();
   let worker: Worker | undefined;
   let abort: (() => void) | undefined;
   try {
     const bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
     const job = new Promise<DracoGeometry>((resolve, reject) => {
-      abort = () => reject(signal!.reason);
+      abort = () => { lifetime.abort(signal?.reason); reject(lifetime.signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });
       if (!options.module && options.worker !== false && (options.worker || typeof Worker !== "undefined")) {
         worker = options.worker ? options.worker() : new Worker(new URL("./workers/draco.worker.js", import.meta.url), { type: "module" });
@@ -50,16 +52,17 @@ async function decode(source: Uint8Array | ArrayBuffer, options: DracoDecodeOpti
         worker.postMessage({ bytes: copy, attributeIds, basePath }, [copy.buffer]);
         return;
       }
-      void Promise.resolve(options.module ?? loadStandaloneDraco(basePath, signal)).then((module) => {
-        signal?.throwIfAborted();
+      void Promise.resolve(options.module ?? loadStandaloneDraco(basePath, lifetime.signal)).then((module) => {
+        lifetime.signal.throwIfAborted();
         return decodeDracoGeometry(module, bytes, undefined, attributeIds);
       }).then(resolve, reject);
     });
     return await withDecoderTimeout(job, "Draco decode");
   } finally {
     if (abort) signal?.removeEventListener("abort", abort);
-    worker?.terminate();
+    lifetime.abort();
     active--;
+    worker?.terminate();
   }
 }
 

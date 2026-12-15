@@ -292,6 +292,7 @@ export class TextureHandle implements AuraTextureRef {
   compressionInfo(device: object) { return this.texture.compressionInfo(device); }
 
   /** Replace a mip or a retained rectangle or box without regenerating other levels. */
+  /** Replace a mip, layer range, face or retained region without regenerating other levels. */
   updateMip(level: number, data: TexturePixelData, options: TextureMipUpdateOptions = {}): void {
     if (sharedSourceOf.has(this)) throw new Error("Update a shared texture through its source");
     this.texture.updateMip(level, data, options);

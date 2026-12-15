@@ -333,7 +333,9 @@ describe("compressed subresource negotiation", () => {
         size: { depthOrArrayLayers: 1 }, bytes: Array(8).fill(9) });
       expect(texture.getMipLevel(1)!.data).toEqual(concat(new Uint8Array(8).fill(1), new Uint8Array(8).fill(9), new Uint8Array(8).fill(1)));
       expect(texture.getMipLevel(0)!.data).toEqual(new Uint8Array(96).fill(1));
-      expect(disabled.writes.at(-1)!.bytes).toEqual([...Array(64).fill(2), ...Array(64).fill(3), ...Array(64).fill(2)]);
+      expect(disabled.writes).toHaveLength(3);
+      expect(disabled.writes[2]).toMatchObject({ destination: { mipLevel: 1, origin: { z: 1 } }, bytes: Array(64).fill(3) });
+      expect([...texture.fallbackTextureLevels[1]!.data]).toEqual([...Array(64).fill(2), ...Array(64).fill(3), ...Array(64).fill(2)]);
     } finally { texture.dispose(); await enabled.close(); await disabled.close(); }
   });
 
@@ -353,7 +355,10 @@ describe("compressed subresource negotiation", () => {
       expect(() => texture.updateMip(1, bc1Solid(0), { face: "px", fallbackData: new Uint8Array(16) })).toThrow(/opaque/);
       texture.updateMip(1, bc1Solid(0xf800), { face: "px", fallbackData: solidPixels(2, 2, [255, 0, 0, 255]) });
       f.device.getNativeTexture(texture);
-      expect(f.writes.at(-1)!.bytes).toEqual([...solidPixels(2, 2, [255, 0, 0, 255]), ...f.writes[1]!.bytes.slice(16)]);
+      expect(f.writes).toHaveLength(3);
+      expect(f.writes[2]).toMatchObject({ destination: { mipLevel: 1, origin: { z: 0 } }, size: { depthOrArrayLayers: 1 },
+        bytes: [...solidPixels(2, 2, [255, 0, 0, 255])] });
+      expect([...texture.fallbackTextureLevels[1]!.data]).toEqual([...f.writes[2]!.bytes, ...f.writes[1]!.bytes.slice(16)]);
       expect(texture.getMipRevision(0, "px")).toBe(0);
       expect(texture.getMipRevision(1, "nx")).toBe(0);
     } finally { texture.dispose(); await f.close(); }

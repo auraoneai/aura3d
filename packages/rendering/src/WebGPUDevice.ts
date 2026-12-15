@@ -12460,7 +12460,18 @@ export class WebGPUDevice implements RenderDevice {
       const levels = texture.fallbackTextureLevels;
       const written = this.nativeCompressedFallbackData.get(texture);
       if (!written || written.length !== levels.length || levels.some((level, index) => level.data !== written[index])) {
-        this.writeNativeTextureLevels(texture, nativeTexture, levels, texture.fallbackFormat, assertCurrent);
+        const patch = texture.fallbackPatch(this.nativeSampledTextureRevisions.get(texture) ?? -1);
+        if (patch) {
+          const write = this.device.queue.writeTexture;
+          if (!write) return false;
+          assertCurrent();
+          this.performNativeTextureUpload(nativeTexture, () => write.call(this.device.queue,
+            { texture: nativeTexture, mipLevel: patch.level, origin: { z: patch.start } }, patch.data,
+            { bytesPerRow: patch.width * bytesPerPixel(texture.fallbackFormat), rowsPerImage: patch.height },
+            { width: patch.width, height: patch.height, depthOrArrayLayers: patch.count }));
+          this.nativeTextureUploads += 1;
+          assertCurrent();
+        } else if (!this.writeNativeTextureLevels(texture, nativeTexture, levels, texture.fallbackFormat, assertCurrent)) return false;
         this.nativeCompressedFallbackData.set(texture, levels.map((level) => level.data));
       }
       return true;

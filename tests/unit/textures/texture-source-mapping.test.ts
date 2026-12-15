@@ -1,9 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
-import { texture } from "../../../packages/engine/src/agent-api/nodes/texture";
+import { texture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { refreshTextureSlots, trackTextureSlot } from "../../../packages/engine/src/agent-api/compiler/textures";
 import { TexturedPBRMaterial, TextureBinding } from "../../../packages/rendering/src";
 
 describe("source views and live mapping", () => {
+  it("loads one manager lease and releases it after the last sampled view", async () => {
+    const image = { width: 3, height: 5 };
+    const load = vi.fn(async () => ({ value: { ...image, colorSpace: "srgb", source: image } }));
+    const release = vi.fn();
+    setTextureAssetManager({ load, release } as unknown as Parameters<typeof setTextureAssetManager>[0]);
+    try {
+      const source = await texture.loadSource("checker.png");
+      const color = source.view(), linear = source.view({ colorSpace: "linear" });
+      source.dispose();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(color.texture.source).toBe(linear.texture.source);
+      color.dispose();
+      expect(release).not.toHaveBeenCalled();
+      linear.dispose();
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      setTextureAssetManager(null);
+    }
+  });
+
   it("holds a single decoded image until all consumers release it", () => {
     const close = vi.fn();
     const image = { width: 3, height: 5, close } as unknown as ImageBitmap;
@@ -48,9 +68,9 @@ describe("source views and live mapping", () => {
     const handle = texture.data({ width: 3, height: 5, data: new Uint8Array(60) });
     const material = new TexturedPBRMaterial({ baseColorTexture: handle.texture });
     trackTextureSlot(material, "baseColor", handle);
-    const revision = material.revision;
+    const revision = material.getRevision();
     refreshTextureSlots(material);
-    expect(material.revision).toBe(revision);
+    expect(material.getRevision()).toBe(revision);
     handle.channel = 1;
     handle.matrix = [1, 0.5, 0, 0.25, 1, 0, 0.5, 1, 1];
     handle.wrapT = "repeat";

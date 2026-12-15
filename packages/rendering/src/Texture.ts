@@ -1,6 +1,5 @@
 import { MipEdits, type MipBox } from "./textures/MipEdits";
 import { isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
-/** BC1 RGB and RGBA have identical blocks but different alpha semantics. */
 import { compressedTextureByteLength, isCompressedTextureFormat, type TextureCompressedFormat } from "./textures/CompressedBlocks";
 export * from "./textures/CompressedBlocks";
 export type TextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f" | "depth24" | TextureCompressedFormat | ExtendedColorTextureFormat;
@@ -178,6 +177,7 @@ export class Texture {
         throw new Error(`${this.format} textures require linear color space`);
       }
     }
+    if (value !== "linear" && /^bc[456]/.test(this.format)) throw new Error("RGTC and BC6H require linear color space");
     this._colorSpace = value;
   }
   public readonly label: string;
@@ -273,9 +273,6 @@ export class Texture {
       : null;
     if (descriptor.fallbackCubeFaces && (this.dimension !== "cube" || descriptor.fallbackMipLevels || !isCompressedTextureFormat(this.format))) {
       throw new Error("Decoded cube faces require a compressed cube without other fallback levels");
-    }
-    if (isCompressedTextureFormat(this.format) && /^bc[456]/.test(this.format) && this.colorSpace !== "linear") {
-      throw new Error("RGTC and BC6H require linear color space");
     }
     this.fallbackMipLevels = descriptor.fallbackCubeFaces
       ? this.packFallbackFaces(descriptor.fallbackCubeFaces)
@@ -557,7 +554,7 @@ export class Texture {
 
   /** Signed and HDR blocks require floating-point decoded samples. */
   get fallbackFormat(): "rgba16f" | "rgba8" {
-    return this.format.endsWith("-snorm") && isCompressedTextureFormat(this.format) || this.format.startsWith("bc6h-") ? "rgba16f" : "rgba8";
+    return (this.format.endsWith("-snorm") && isCompressedTextureFormat(this.format)) || this.format.startsWith("bc6h-") ? "rgba16f" : "rgba8";
   }
 
   private validateFallback(levels: readonly TextureMipLevel[], complete = true): void {
@@ -596,11 +593,27 @@ export class Texture {
     this.replaceFallbackLevels(this.packFallbackFaces(faces));
   }
 
+  private decodedEdit?: { revision: number; level: number; start: number; count: number; face?: TextureCubeFace };
+  /** @internal Older devices refresh the complete retained chain. */
+  fallbackEditSince(previous: number) {
+    return this.decodedEdit?.revision === this.revision && previous === this.revision - 1 ? this.decodedEdit : undefined;
+  }
+
   /** Latest contiguous layer edit, usable only when the device has all earlier edits. */
   private readonly compressedEdits = new Map<number, { previous: number; start: number; count: number }>();
   compressedRange(level: number, since: number) {
     const edit = this.compressedEdits.get(level);
     return edit && since >= edit.previous && this.fullContentRevision <= since ? edit : undefined;
+  }
+
+  /** @internal */
+  fallbackPatch(previous: number) {
+    const edit = this.fallbackEditSince(previous);
+    if (!edit) return;
+    const mip = this.fallbackTextureLevels[edit.level];
+    if (!mip) return;
+    const stride = mip.width * mip.height * 4;
+    return { ...edit, width: mip.width, height: mip.height, data: mip.data.subarray(edit.start * stride, (edit.start + edit.count) * stride) };
   }
 
   /** Current full-subresource data, or null if it has no CPU content or is disposed. */
@@ -700,6 +713,8 @@ export class Texture {
       else this.compressedEdits.delete(level);
       this.mipOverrides.set(key, { width, height, data: merged });
       this.fallbackReplacement = decoded;
+      this.decodedEdit = decoded ? { revision: this.revision + 1, level, start: options.face
+        ? ["px","nx","py","ny","pz","nz"].indexOf(options.face) : start, count, face: options.face } : undefined;
     } else {
       validateTexturePixelData(data, width * planes, height, this.format, `mip ${level}`);
       this.mipOverrides.set(key, { width, height, ...(this.dimension === "3d" ? { depth } : {}), data: clonePixelData(data) });

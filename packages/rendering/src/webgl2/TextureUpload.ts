@@ -1094,7 +1094,16 @@ export class WebGL2TextureRegistry {
       assertLive();
       gl.bindTexture(textureTarget(gl, texture), handle);
       assertLive();
-      this.uploadRgba8FallbackTexture(texture, fallbackLevels, assertLive);
+      const patch = texture.fallbackPatch(previousRevision);
+      if (patch) {
+        const type = texture.fallbackFormat === "rgba16f" ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+        if (texture.dimension === "2d-array") {
+          gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, patch.level, 0, 0, patch.start, patch.width, patch.height, patch.count, gl.RGBA, type, patch.data);
+        } else {
+          gl.texSubImage2D(patch.face ? cubeFaceTarget(gl, patch.face) : gl.TEXTURE_2D, patch.level, 0, 0, patch.width, patch.height, gl.RGBA, type, patch.data);
+        }
+        assertLive();
+      } else this.uploadRgba8FallbackTexture(texture, fallbackLevels, assertLive);
       this.assertUploadSucceeded(texture);
       assertLive();
       this.recordTextureUploaded(texture, uploadRevision, pendingRegion);
