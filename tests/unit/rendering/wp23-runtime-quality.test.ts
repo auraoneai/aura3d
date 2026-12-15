@@ -6,7 +6,7 @@ import { BUDGET_OVERRUN_FACTOR, RuntimeQualityGovernor, type RuntimeQualityGover
  * without the slowest 5%) over target x 1.15 for 3 s; a step up needs it within target x 1.05 (and p90 under the
  * threshold) for 10 s.
  */
-function trace(options: RuntimeQualityGovernorOptions = {}) {
+function trace(options: RuntimeQualityGovernorOptions = {}, cpu: "light" | "bound" = "light") {
   const governor = new RuntimeQualityGovernor({ policy: "p95", mountTier: "high", ...options });
   let nowMs = 0;
   /** Feeds rAF-only samples (the frame loop passes no GPU time): `frameMs` per frame, or a per-frame function. */
@@ -14,7 +14,8 @@ function trace(options: RuntimeQualityGovernorOptions = {}) {
     for (let index = 0; index < count; index += 1) {
       const ms = typeof frameMs === "number" ? frameMs : frameMs(index);
       nowMs += ms;
-      governor.sample({ nowMs, rafDeltaMs: ms, cpuBodyMs: 6, ...(extra.compiledPrograms ? { compiledPrograms: extra.compiledPrograms(index) } : {}) });
+      // "bound": the CPU body is the whole frame (no GPU-side reduction can help).
+      governor.sample({ nowMs, rafDeltaMs: ms, cpuBodyMs: cpu === "bound" ? ms : 6, ...(extra.compiledPrograms ? { compiledPrograms: extra.compiledPrograms(index) } : {}) });
     }
   };
   const feedSeconds = (seconds: number, frameMs: number) => feed(Math.ceil((seconds * 1000) / frameMs), frameMs);
@@ -137,7 +138,7 @@ describe("runtime quality budget policy (6.0)", () => {
   });
 
   it("a step that does not make frames 5% faster is reverted and the descent stops (CPU-bound app)", () => {
-    const { governor, feedSeconds } = trace();
+    const { governor, feedSeconds } = trace({}, "bound");
     feedSeconds(2, 16.67);
     // CPU-bound at 21 ms: dropping contact hardening (a GPU cost) changes nothing.
     feedSeconds(6, 21);
@@ -159,14 +160,14 @@ describe("runtime quality budget policy (6.0)", () => {
   });
 
   it("a marginal gain (under 5%) is ineffective; a later rung that stops helping is reverted to the last useful one", () => {
-    const marginal = trace();
+    const marginal = trace({}, "bound");
     marginal.feedSeconds(2, 16.67);
     marginal.feedSeconds(6, 22);
     expect(marginal.governor.rung).toBe(1);
     marginal.feedSeconds(4, 21.4); // 2.7% faster
     expect(marginal.governor.rung).toBe(0);
 
-    const { governor, feed } = trace();
+    const { governor, feed } = trace({}, "bound");
     // Rung 1 (contact hardening) saves 4 ms; rung 2 saves nothing.
     const frameMs = () => (governor.rung === 0 ? 28 : 24);
     feed(100, 16.67);
@@ -174,6 +175,31 @@ describe("runtime quality budget policy (6.0)", () => {
     expect(governor.rung).toBe(1);
     expect(governor.ineffective.map((step) => step.rung)).toEqual([2]);
     expect(governor.decisions.map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 2], [2, 1]]);
+  });
+
+  it("a GPU-bound route whose first rung buys nothing skips past it to the post-tier and resolution rungs", () => {
+    // 6.0.0 gate (Thermal Drift): fill-rate bound at ~30 ms with a light CPU body. Dropping contact hardening changed
+    // nothing, the governor stopped descending for the session and never reached the 0.85 resolution rung.
+    const { governor, feed } = trace();
+    const frameMs = () => (governor.rung >= 3 ? 16.67 : governor.rung === 2 ? 26 : 30);
+    feed(100, 16.67);
+    feed(3000, frameMs);
+    expect(governor.descentHalted).toBe(false);
+    expect(governor.ineffective.map((step) => step.rung)).toEqual([1]);
+    // (At 60 fps the governor later probes one rung back up and returns: the ordinary recovery path.)
+    expect(governor.decisions.slice(0, 4).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 0], [0, 2], [2, 3]]);
+    expect(governor.allocation).toMatchObject({ rung: 3, resolutionScale: 0.85 });
+  });
+
+  it("a GPU-bound route reverts an ineffective skipped step to the rung it came from", () => {
+    const { governor, feed } = trace();
+    // Rung 1 saves nothing; rung 2 (post tier) saves nothing either; rung 3 (resolution) helps.
+    const frameMs = () => (governor.rung >= 3 ? 22 : 30);
+    feed(100, 16.67);
+    feed(4000, frameMs);
+    expect(governor.ineffective.slice(0, 2).map((step) => step.rung)).toEqual([1, 2]);
+    expect(governor.decisions.slice(0, 5).map((decision) => [decision.from, decision.to])).toEqual([[0, 1], [1, 0], [0, 2], [2, 0], [0, 3]]);
+    expect(governor.rung).toBeGreaterThanOrEqual(3);
   });
 
   it("a revert is not a recovery probe: it neither locks the ceiling nor blocks a later step up", () => {
