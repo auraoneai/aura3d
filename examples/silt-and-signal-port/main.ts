@@ -78,6 +78,9 @@ let sim: Sim = createSim(config.chapter, config.objective);
 const presenter = createSiltPresenter(() => sim);
 /** True while a QA hook draws the exact latest step (stepFrames, replay) instead of the interpolated pose. */
 let drawLatest = false;
+let autoplayTimer: ReturnType<typeof setTimeout> | undefined;
+let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+const lifetime = new AbortController();
 let app: AuraApp | undefined;
 let world: World | undefined;
 let runtime: WorldRuntime | undefined;
@@ -145,6 +148,7 @@ function skipRail(): void {
 }
 
 function setMode(next: Mode): void {
+  clearTimeout(autoplayTimer);
   if (next !== "play") finishLeft = null;
   if (next === "play") cutNextRender = true;
   if (next === "play" && railArmed) { railArmed = false; railLeft = RAIL_SECONDS; railSkipBlendLeft = 0; railSkipFrom = null; showBars(true); }
@@ -198,7 +202,7 @@ function openScene(): void {
   audio.chime("scene");
   setMode("scene");
   // autoplay: read the scene for AUTOPLAY_CARD_MS, then continue (never parks on a "Continue" card)
-  if (config.autoplay) setTimeout(continueScene, AUTOPLAY_CARD_MS);
+  if (config.autoplay) autoplayTimer = setTimeout(continueScene, AUTOPLAY_CARD_MS);
 }
 
 /** Results for the whole journey: every chapter flown since the title screen, summed from sessionStorage. */
@@ -216,7 +220,7 @@ function openDone(): void {
   ].join("");
   setMode("done");
   // autoplay: show the results, then fly the journey again from chapter 1 (loops forever)
-  if (config.autoplay) setTimeout(() => { if (mode === "done") { clearJourney(session); goToChapter(0); } }, AUTOPLAY_CARD_MS);
+  if (config.autoplay) autoplayTimer = setTimeout(() => { if (mode === "done") { clearJourney(session); goToChapter(0); } }, AUTOPLAY_CARD_MS);
 }
 
 function goToChapter(chapter: number): void {
@@ -257,9 +261,9 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyR" && !e.metaKey && !e.ctrlKey && !e.altKey && mode === "play") {
     reset(sim.state.chapter, sim.state.objective);
   }
-});
-addEventListener("keyup", (e) => down.delete(e.code));
-addEventListener("blur", () => { down.clear(); pointers.clear(); touch.hold = false; touch.boost = false; if (mode === "play" && !qa && !config.autoplay) setMode("paused"); });
+}, { signal: lifetime.signal });
+addEventListener("keyup", (e) => down.delete(e.code), { signal: lifetime.signal });
+addEventListener("blur", () => { down.clear(); pointers.clear(); touch.hold = false; touch.boost = false; if (mode === "play" && !qa && !config.autoplay) setMode("paused"); }, { signal: lifetime.signal });
 
 const held = (...codes: string[]): boolean => codes.some((c) => down.has(c));
 
@@ -272,12 +276,12 @@ canvas.addEventListener("pointerdown", (e) => {
   audio.resume();
   try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic or already released pointer */ }
   pointers.set(e.pointerId, { startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY });
-});
+}, { signal: lifetime.signal });
 canvas.addEventListener("pointermove", (e) => {
   const p = pointers.get(e.pointerId);
   if (p) { p.x = e.clientX; p.y = e.clientY; }
-});
-for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListener(type, (e) => { pointers.delete(e.pointerId); });
+}, { signal: lifetime.signal });
+for (const type of ["pointerup", "pointercancel"] as const) canvas.addEventListener(type, (e) => { pointers.delete(e.pointerId); }, { signal: lifetime.signal });
 
 function readPointer(): Partial<Input> {
   const first = pointers.values().next().value as Pointer | undefined;
@@ -306,9 +310,9 @@ function bindHoldButton(id: string, key: "hold" | "boost"): void {
     touch[key] = on && mode === "play";
     el.classList.toggle("down", touch[key]);
   };
-  el.addEventListener("pointerdown", set(true));
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) el.addEventListener(type, set(false));
-  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("pointerdown", set(true), { signal: lifetime.signal });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) el.addEventListener(type, set(false), { signal: lifetime.signal });
+  el.addEventListener("contextmenu", (e) => e.preventDefault(), { signal: lifetime.signal });
 }
 
 let padStartHeld = false;
@@ -578,14 +582,15 @@ function replay(segments: readonly { steps: number; input: Input }[]): Row[] {
   return trace;
 }
 
+let uninstallHooks: (() => void) | undefined;
 function installHooks(): void {
-  const routeHealth = app ? createAuraRouteHealthSnapshot(app, { parityIds: ["SH-02", "SH-01", "SG-05", "ST-01"] }) : null;
-  installQaHooks("silt", {
+  const routeHealth = () => app ? createAuraRouteHealthSnapshot(app, { parityIds: ["SH-02", "SH-01", "SG-05", "ST-01"] }) : null;
+  const hooks = installQaHooks("silt", {
     ready: () => ready,
     state: () => structuredClone({ state: sim.state, flight: sim.flight, time: sim.time, steps: sim.steps }),
     stepFrames: (n, input) => stepFrames(n, input as Input | undefined),
     app: () => app,
-    routeHealth: () => routeHealth,
+    routeHealth,
     nodeCount: () => runtime?.nodeCount ?? 0,
     extras: {
       get ready() { return ready; },
@@ -606,7 +611,7 @@ function installHooks(): void {
       pose(next: Pose | null) { overridePose = next; },
       setMode(next: Mode) { if (next === "done") openDone(); else setMode(next); },
       mode: () => mode,
-      info: () => ({ frames, nodeCount: runtime?.nodeCount ?? 0, diagnostics: app?.diagnostics() ?? null, routeHealth, world: world?.stats ?? null, rider: runtime?.riderAnimation() ?? null, audio: { muted: audio.muted, running: audio.running, samples: audio.samples } }),
+      info: () => ({ frames, nodeCount: runtime?.nodeCount ?? 0, diagnostics: app?.diagnostics() ?? null, routeHealth: routeHealth(), world: world?.stats ?? null, rider: runtime?.riderAnimation() ?? null, audio: { muted: audio.muted, running: audio.running, samples: audio.samples } }),
       /** GU47: the look in use, runtime VFX stats (wake strength, bursts fired, trails) and the camera feel (FOV kick, roll) */
       look: () => ({ mode: config.look, chapter: config.chapter, fx: runtime?.fxStats() ?? null, camera: runtime?.cameraFeel() ?? null, lightning: runtime?.lightning() ?? null }),
       /** GU47 E-I steady-state crops (normalised to the canvas, read at every shot) */
@@ -614,10 +619,18 @@ function installHooks(): void {
     }
   });
   const winQa = window as unknown as { __AURA_QA__?: Record<string, unknown> };
-  winQa.__AURA_QA__ = {
+  const previous = winQa.__AURA_QA__;
+  const overlay = {
     ...(winQa.__AURA_QA__ ?? {}),
     reset: () => reset(sim.state.chapter, sim.state.objective),
     crops: qaCrops
+  };
+  winQa.__AURA_QA__ = overlay;
+  uninstallHooks = () => {
+    hooks.uninstall();
+    if (winQa.__AURA_QA__ !== overlay) return;
+    if (previous) winQa.__AURA_QA__ = previous;
+    else delete winQa.__AURA_QA__;
   };
 }
 
@@ -643,23 +656,23 @@ function wireScreens(): void {
     const b = document.createElement("button");
     b.textContent = `${i + 1}. ${chapterName(i)}`;
     b.title = CHAPTER_COPY[CHAPTERS[i]!.id]?.tagline ?? "";
-    b.addEventListener("click", () => { if (i === config.chapter) beginPlay(); else { clearJourney(session); goToChapter(i); } });
+    b.addEventListener("click", () => { if (i === config.chapter) beginPlay(); else { clearJourney(session); goToChapter(i); } }, { signal: lifetime.signal });
     names.appendChild(b);
   });
   $("title-tagline").textContent = CHAPTER_COPY[CHAPTERS[config.chapter]!.id]?.tagline ?? "";
-  $("start-button").addEventListener("click", beginPlay);
-  $("resume-button").addEventListener("click", () => setMode("play"));
-  $("restart-button").addEventListener("click", () => { reset(sim.state.chapter, sim.state.objective); setMode("play"); });
-  $("title-button").addEventListener("click", () => { reset(config.chapter, 0); setMode("title"); });
-  $("scene-next").addEventListener("click", continueScene);
-  $("again-button").addEventListener("click", () => { clearJourney(session); goToChapter(0); });
-  $("mute-button").addEventListener("click", () => { audio.resume(); toggleMute(); });
-  $("pause-mute").addEventListener("click", () => { audio.resume(); toggleMute(); });
-  $("text-button").addEventListener("click", toggleTextSize);
-  $("pause-text").addEventListener("click", toggleTextSize);
+  $("start-button").addEventListener("click", beginPlay, { signal: lifetime.signal });
+  $("resume-button").addEventListener("click", () => setMode("play"), { signal: lifetime.signal });
+  $("restart-button").addEventListener("click", () => { reset(sim.state.chapter, sim.state.objective); setMode("play"); }, { signal: lifetime.signal });
+  $("title-button").addEventListener("click", () => { reset(config.chapter, 0); setMode("title"); }, { signal: lifetime.signal });
+  $("scene-next").addEventListener("click", continueScene, { signal: lifetime.signal });
+  $("again-button").addEventListener("click", () => { clearJourney(session); goToChapter(0); }, { signal: lifetime.signal });
+  $("mute-button").addEventListener("click", () => { audio.resume(); toggleMute(); }, { signal: lifetime.signal });
+  $("pause-mute").addEventListener("click", () => { audio.resume(); toggleMute(); }, { signal: lifetime.signal });
+  $("text-button").addEventListener("click", toggleTextSize, { signal: lifetime.signal });
+  $("pause-text").addEventListener("click", toggleTextSize, { signal: lifetime.signal });
   bindHoldButton("touch-hold", "hold");
   bindHoldButton("touch-boost", "boost");
-  $("touch-pause").addEventListener("click", () => { if (mode === "play") setMode("paused"); else if (mode === "paused") setMode("play"); });
+  $("touch-pause").addEventListener("click", () => { if (mode === "play") setMode("paused"); else if (mode === "paused") setMode("play"); }, { signal: lifetime.signal });
   if (coarse) showTouch();
   if (session?.getItem(TEXT_KEY) === "large") document.body.classList.add("text-large");
 }
@@ -684,7 +697,7 @@ function hideLoadingWhenSettled(started: number): void {
   }
   if (rows.length > 0) loadingProgress.set((rows.length - pending) / rows.length);
   $("loading-status").textContent = `Painting the valley (${rows.length - pending} of ${rows.length} surfaces)`;
-  setTimeout(() => hideLoadingWhenSettled(started), 250);
+  loadingTimer = setTimeout(() => hideLoadingWhenSettled(started), 250);
 }
 
 const isPageHidden = (): boolean =>
@@ -706,11 +719,16 @@ document.addEventListener("visibilitychange", () => {
       loop.start();
     }
   }
-});
+}, { signal: lifetime.signal });
 
 /** The last boot warm-up (`window.__DUNEGLIDE_WARM__`): programs, HDRI and Idol texture upgrades settled before play. */
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
-if (typeof window !== "undefined") (window as unknown as { __DUNEGLIDE_WARM__?: () => typeof warmResult }).__DUNEGLIDE_WARM__ = () => warmResult;
+const debug = window as unknown as {
+  __DUNEGLIDE_WARM__?: () => typeof warmResult;
+  __SILT_HUD_FONTS__?: () => readonly string[];
+};
+const readWarmResult = () => warmResult;
+debug.__DUNEGLIDE_WARM__ = readWarmResult;
 
 async function boot(): Promise<void> {
   const size = (): void => {
@@ -720,12 +738,13 @@ async function boot(): Promise<void> {
     canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
   };
   size();
-  addEventListener("resize", size);
+  addEventListener("resize", size, { signal: lifetime.signal });
   wireScreens();
   // GU47 DG-H1: the poster HUD (fonts load in the background; the fallback stack shows until they arrive)
   let hudFonts: readonly string[] = [];
   if (config.look === "inked") void mountSiltHud().then((loaded) => { hudFonts = loaded; });
-  (window as unknown as { __SILT_HUD_FONTS__?: () => readonly string[] }).__SILT_HUD_FONTS__ = () => hudFonts;
+  const readHudFonts = () => hudFonts;
+  debug.__SILT_HUD_FONTS__ = readHudFonts;
   const mobileBoot = isCoarseOrMobile();
   // Mobile gets a crisp 1024 single-cascade sun shadow map; desktop gets 2048; 32-tap PCSS is opt-in via ?siltpcss=1.
   world = buildWorld(config.chapter, {
@@ -751,7 +770,27 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // The host can retire the renderer while boot or a frame is still in flight.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed" || lifetime.signal.aborted) return;
+    lifetime.abort();
+    ready = false;
+    loop.stop();
+    runtime = undefined;
+    app = undefined;
+    world = undefined;
+    down.clear();
+    pointers.clear();
+    clearTimeout(autoplayTimer);
+    clearTimeout(loadingTimer);
+    audio.dispose();
+    uninstallHooks?.();
+    uninstallHooks = undefined;
+    if (debug.__DUNEGLIDE_WARM__ === readWarmResult) delete debug.__DUNEGLIDE_WARM__;
+    if (debug.__SILT_HUD_FONTS__ === readHudFonts) delete debug.__SILT_HUD_FONTS__;
+  });
   await app.ready();
+  if (lifetime.signal.aborted) return;
   if (config.toon) {
     const texel = (): number[] => [1 / Math.max(1, canvas.width), 1 / Math.max(1, canvas.height)];
     // WP-29 & DG-P1: depth-only contour silhouettes at runtime so wind-rippled sand & sandstone strata keep clean micro-detail
@@ -759,7 +798,7 @@ async function boot(): Promise<void> {
     app.post?.addPostPass?.(inked
       ? effects.toon(useLegacyBothInk ? inkPassOptions(config.chapter, [canvas.width, canvas.height]) : liveInkPassOptions(config.chapter, [canvas.width, canvas.height]))
       : effects.toon({ name: "silt-cel", bands: 5, bandMix: 0.75, outline: 0.75, size: [canvas.width, canvas.height] }));
-    addEventListener("resize", () => app?.post?.setPassUniform?.("silt-cel", "u_texel", texel()));
+    addEventListener("resize", () => app?.post?.setPassUniform?.("silt-cel", "u_texel", texel()), { signal: lifetime.signal });
   }
   runtime = world.bind(app, { animate: !config.norig, clearCamera: config.camClear, reducedMotion, onThunder: (delay, strength) => audio.thunder(delay, strength) });
   ready = true;
@@ -775,9 +814,11 @@ async function boot(): Promise<void> {
   // stable (lessons-learned R2). QA pages keep the old no-wait boot.
   // the rigged courier's skeleton (read from its GLB) is ready before the first posed frame, QA pages included
   await preloadRiderDriver(DUNE_IDOL.duneRiderRig.url);
+  if (lifetime.signal.aborted) return;
   if (!qa) {
     $("loading-status").textContent = "Painting the valley";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    if (lifetime.signal.aborted) return;
   }
   if (isPageHidden()) {
     audio.setHidden(true);
@@ -790,6 +831,7 @@ async function boot(): Promise<void> {
 }
 
 boot().catch((error) => {
+  if (lifetime.signal.aborted) return;
   console.error(error);
   $("loading-status").textContent = `Could not start: ${String((error as Error)?.message ?? error)}`;
 });

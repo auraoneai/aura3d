@@ -169,7 +169,7 @@ describe("last-train-port audit fixes: page and wiring", () => {
 
   it("D-01: touch buttons feed press/release with pointer capture and release on up, cancel and lost capture", () => {
     expect(main).toMatch(/btn\.setPointerCapture\(e\.pointerId\)/);
-    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) expect(main).toContain(`btn.addEventListener("${ev}", up)`);
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) expect(main).toContain(`btn.addEventListener("${ev}", up, { signal: lifetime.signal })`);
   });
 
   it("D-12: the audio context is suspended while the tab is hidden", () => {

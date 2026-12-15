@@ -105,6 +105,7 @@ export class TrainSound {
       const ctx = this.manager.context as unknown as AudioContext;
       this.ctx = ctx;
       if (ctx.state === "suspended") await ctx.resume();
+      if (this.ctx !== ctx) return;
       this.bank.setMuted(this.muted);
       void this.bank.unlock();
       this.master = ctx.createGain();
@@ -189,6 +190,14 @@ export class TrainSound {
     else if (this.screen === "title") s.setMusic("music-title", 1.5);
     else if (prev === "play" && s.sting("sting-complete", { duck: 0 })) s.setMusic("music-title", 2, Math.max(0, s.duration("sting-complete") - 1));
     else s.setMusic("music-title", 2);
+  }
+
+  dispose(): void {
+    this.samples?.dispose();
+    this.samples = null;
+    this.bank.dispose();
+    this.ctx = null;
+    void this.manager.dispose().catch(() => undefined);
   }
 
   /** Suspend the context while the tab is hidden (the loop gains only change on rendered frames, which stop there), resume when visible. */

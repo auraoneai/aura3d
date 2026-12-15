@@ -59,6 +59,7 @@ let sim: SimState = createState();
 const presenter = createTramPresenter(() => sim);
 if (flag("night")) actionTimeOfDay(sim, "night");
 if (params.get("legs") === String(SHORT_LEGS)) actionNewService(sim, { force: true, goal: SHORT_LEGS });
+const lifetime = new AbortController();
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
@@ -475,28 +476,28 @@ function press(code: string, repeat = false): void {
 }
 function release(code: string): void { keys.delete(code); }
 
-$("start-btn").addEventListener("click", () => startPlay());
-document.getElementById("short-btn")?.addEventListener("click", () => startPlay(SHORT_LEGS));
-document.getElementById("res-new")?.addEventListener("click", () => requestNewService());
-document.getElementById("res-short")?.addEventListener("click", () => requestNewService(SHORT_LEGS));
-document.getElementById("res-keep")?.addEventListener("click", () => keepRiding());
+$("start-btn").addEventListener("click", () => startPlay(), { signal: lifetime.signal });
+document.getElementById("short-btn")?.addEventListener("click", () => startPlay(SHORT_LEGS), { signal: lifetime.signal });
+document.getElementById("res-new")?.addEventListener("click", () => requestNewService(), { signal: lifetime.signal });
+document.getElementById("res-short")?.addEventListener("click", () => requestNewService(SHORT_LEGS), { signal: lifetime.signal });
+document.getElementById("res-keep")?.addEventListener("click", () => keepRiding(), { signal: lifetime.signal });
 addEventListener("pointerdown", (e) => {
   void sound.unlock();
   if (e.target === canvas) runtime?.skipShot();
   if (titleMode && !(e.target instanceof Element && e.target.closest("button"))) startPlay();
-});
+}, { signal: lifetime.signal });
 addEventListener("keydown", (e) => {
   if (titleMode) { if (e.code === "Enter" || e.code === "Space") startPlay(); else if (e.code === "Digit2") startPlay(SHORT_LEGS); return; }
   press(e.code, e.repeat);
-});
-addEventListener("keyup", (e) => release(e.code));
-addEventListener("blur", () => keys.clear());
+}, { signal: lifetime.signal });
+addEventListener("keyup", (e) => release(e.code), { signal: lifetime.signal });
+addEventListener("blur", () => keys.clear(), { signal: lifetime.signal });
 /** The audio loops and rAF loop pause in a hidden tab (D-12 + mobile background suspension). */
 document.addEventListener("visibilitychange", () => {
   void sound.setHidden(document.visibilityState === "hidden");
   if (isDocumentHidden()) { keys.clear(); loop.stop(); }
   else loop.start();
-});
+}, { signal: lifetime.signal });
 
 /** Touch hold-buttons (D-01): each feeds `press` / `release` like a key, held through pointer capture until up or cancel. */
 for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>("#touch [data-code]"))) {
@@ -510,11 +511,11 @@ for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>("#touc
     held = true; btn.classList.add("on");
     if (titleMode) startPlay();
     press(code);
-  });
-  btn.addEventListener("pointerup", up);
-  btn.addEventListener("pointercancel", up);
-  btn.addEventListener("lostpointercapture", up);
-  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  }, { signal: lifetime.signal });
+  btn.addEventListener("pointerup", up, { signal: lifetime.signal });
+  btn.addEventListener("pointercancel", up, { signal: lifetime.signal });
+  btn.addEventListener("lostpointercapture", up, { signal: lifetime.signal });
+  btn.addEventListener("contextmenu", (e) => e.preventDefault(), { signal: lifetime.signal });
 }
 
 /** Pixel ratio: min(devicePixelRatio, 1.5) capped at <= 1.35 on coarse pointers (E-02); `?dpr=` overrides. */
@@ -639,6 +640,7 @@ const qa = installQaHooks("last-train", {
 /* ------------------------------------------------------------------ boot */
 
 function reportError(error: unknown): void {
+  if (lifetime.signal.aborted) return;
   const base = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   const details = (error as { details?: unknown })?.details;
   const message = `${base}${details ? ` ${JSON.stringify(details).slice(0, 6000)}` : ""}`;
@@ -661,7 +663,7 @@ async function boot(): Promise<void> {
   const world = buildWorld(data, LOOK, { probes: USE_PROBES });
   mark("scene built");
   /* Lab flags: WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-09 after the 5.5.1 draw-path work: same frame, 0 errors, median 0.97x WebGL2 over 3 load-clean pairs; owner-approved switch;
-     >= 0.92x WebGL2 fps); ?backend=webgl2 opts out. `?gamut=p3` stays off by default; worker/depth are not wired for this port. */
+     >= 0.92x WebGL2 fps); ?backend=webgl2 opts out. `?gamut=p3` stays off by default; the worker is opt-in. */
   const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
   app = createAuraApp(canvas, {
     autoStart: false, resize: false, pixelRatio: DPR,
@@ -683,11 +685,26 @@ async function boot(): Promise<void> {
     scene: sim.timeOfDay === "night" ? world.nightScene : world.scene
   });
   mark("app created");
+  // The host can retire the renderer while boot or a frame is still in flight.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed" || lifetime.signal.aborted) return;
+    lifetime.abort();
+    ready = false;
+    loop.stop();
+    runtime = undefined;
+    app = undefined;
+    keys.clear();
+    sound.dispose();
+    if (window.__AURA_LAST_TRAIN__ === qa.hooks) delete window.__AURA_LAST_TRAIN_READY__;
+    qa.uninstall();
+  });
   await app.ready();
+  if (lifetime.signal.aborted) return;
   mark("app ready");
   progress.done();
   // rigged motorman / riders: read their skeletons before the first placed frame so none starts hidden
   await preloadFigureDrivers();
+  if (lifetime.signal.aborted) return;
   runtime = world.bind(app, data, sim.timeOfDay === "night");
   mark("runtime bound");
   // Idol pass first-seconds fix (lessons R2): the Idol tram, town models and the rigged walkers stream their GLBs and
@@ -696,6 +713,7 @@ async function boot(): Promise<void> {
   // texture upgrade and a stable draw count before the loading panel hides and the loop runs.
   render();
   await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  if (lifetime.signal.aborted) return;
   mark("programs warm");
   ready = true;
   $("loading").classList.add("hidden");
@@ -709,6 +727,6 @@ async function boot(): Promise<void> {
   mark("first frame");
 }
 
-addEventListener("resize", sizeCanvas);
+addEventListener("resize", sizeCanvas, { signal: lifetime.signal });
 if (!isDocumentHidden()) loop.start();
 boot().catch(reportError);
