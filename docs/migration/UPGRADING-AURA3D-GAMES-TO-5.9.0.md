@@ -274,8 +274,8 @@ Release gate: a real-GPU before/after capture of all 37 routes. Every route must
 
 Found by the real-GPU capture of 5.8.1 against 5.9.1 (Daytona M4 Pro, ANGLE Metal; evidence `/tmp/aura3d-591-gpu/`). All 37 routes reach ready with 0 errors on both builds, but:
 
-- [ ] **Bank Shot:** the frame is black at ready on 5.9.1 (D10); after ~8 s the cloth reads brighter and flatter (D1, `decay: 1.6`). Fix the readiness/first-frame cause and retune the table light.
-- [ ] **Bunker Zero:** the real HDRI now loads (D4) and mean luminance fell from 63 to 25; enemies read as silhouettes. Re-grade to the 5.8.1 readability while keeping the HDRI.
+- [x] **Bank Shot:** the frame is black at ready on 5.9.1 (D10); after ~8 s the cloth reads brighter and flatter (D1, `decay: 1.6`). Fixed in `a0709194a` and `d51b24c8b`: frames with draws still waiting on shader compilation no longer count as the first frame, and `data-aura3d-ready` / `__AURA3D_ROUTE_READY__` now follow the first complete frame. The table light was retuned (`2b0adfa6f`).
+- [x] **Bunker Zero:** the real HDRI now loads (D4) and mean luminance fell from 63 to 25; enemies read as silhouettes. Re-graded with `BZ_HDRI_GAIN` (`85b227f58`) and per-floor exposure (`1fbec3891`); F1–F6 mean luminance is now 51–68.
 - [x] **Patrol Wing:** 54.5 → 6.5 fps (p95 33 → 267 ms). Cause: content, not engine. d36f6811b replaced procedural trees with raw Meshy-6 GLBs of 98k–163k triangles, instanced about 1,400 times with shadows (~220M triangles per frame). Fixed in `17df8608a`: six vegetation GLBs simplified to ~3k triangles with the same materials. Patrol Wing measures 33–53 fps on the same Mac (5.8.1: 33–55). The merge also fixes an engine regression from #1453: with WebGL2 `errorCheckMode` now `off`, `prepareFullscreenPresentation` fell off its cheap path and issued ~16 GPU-stalling `getParameter` reads per frame. That fix needs an npm release; it ships in 6.0.0.
 - [x] **Cumulus Dash** 60 → 39.8 fps, **The Bellkeeper's Walk** 59.4 → 35.2, **Aura Links** 57 → 44.8. Same vegetation cause, same fix: Bellkeeper's Walk now 59–60 fps, Cumulus Dash 53–59, Aura Links 32–56. Aura Links varies run to run in both versions because assets stream in during the window. Still open: Cumulus Dash reports ready while its loading overlay is still visible.
 
@@ -300,9 +300,12 @@ After A lands, every game is rebuilt and recaptured. Each row lists the **conten
 
 ### D. Order of work
 
-1. [ ] Fix section B.
-2. [ ] Implement section A, run the focused tests, then the real-GPU gate on all 37 routes.
+1. [x] Fix section B (also: `diagnostics()` crash on Aura Hoops from duplicate texture-streaming ids, `f3298dba2`).
+2. [ ] Implement section A, run the focused tests, then the real-GPU gate on all 37 routes. Section A is implemented and gated on 8 routes. The 37-route gate runs on the frozen 6.0 candidate.
 3. [ ] Release 6.0.0 to npm and GitHub (same steps as section 5) and move the site alias to it.
-4. [ ] Do section C game by game, recapturing each game against its 5.9.1 baseline.
+4. [x] Do section C game by game, recapturing each game against its 5.9.1 baseline. Two uplift passes are done on all 36 games and 3 examples, with real-GPU before/after captures (evidence `/tmp/aura3d-uplift/`, `/tmp/aura3d-uplift2/`). Every route reaches ready with 0 errors and holds ≥90% fps. Result:
+   - **Clearly richer:** Aura Diamond, Aura FC, Aura Hoops, Bank Shot, Bunker Zero, Vesper GT, Cumulus Dash, Ramayan, Duneglide, The Bellkeeper's Walk, Patrol Wing, Craterline GP, Thermal Drift, Polarity Orbs, Beat Hopper, Serpentine Sky Run, Number Surge, Cross Hop, Slingshot Siege, Glint Courier, Splat Turf, Blockfall Reactor, Pip's Big Leap, Vault Breakers, Tidebound.
+   - **Modest, follow-up art work** (needs scene changes such as wet roads, relighting or authored reflection probes, not parameter tuning): Grid Dispatch, Lamplight Line, Splat, Shape Shift Sprint, Aura Slam, Relay Workcell, Ember Courier, Iron Crown (pinned neutral grade), Saltwind Highway, Gridlock Courier, Ion Circuit, Apex Overdrive, Shadowstep Gauntlet, Aura Links.
+   - **Pass-1 regressions fixed in pass 2:** Pip's Big Leap haze, Ramayan hit-burst disc, Aura Links dark turf, Bunker Zero dark floors, Ember Courier black puddles.
 5. [ ] Build, preview, verify and deploy the site (section 4).
 
