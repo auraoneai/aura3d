@@ -142,7 +142,7 @@ type Handle = {
 /**
  * The boot camera faces +Z along the start street. Stage every parked slot
  * inside even a portrait frustum, then return it below the road before the
- * loading screen lifts. Two distinct poses fill both bone texture buffers.
+ * loading screen lifts. The first draw starts clip playback. Two subsequent moving poses fill both bone texture buffers.
  * This runs synchronously, without advancing the driving simulation.
  */
 export function warmWalkerPalettes(
@@ -156,6 +156,7 @@ export function warmWalkerPalettes(
       handle.setPosition(start.x + (i % 4 - 1.5) * 0.6, 0, start.z + 4 + Math.floor(i / 4));
       handle.setAnimation({ clip: WALKER_CLIPS.walk, loop: true, speed: 1.05 });
     });
+    drawPose();
     drawPose();
     drawPose();
   } finally {

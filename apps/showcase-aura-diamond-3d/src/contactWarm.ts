@@ -119,3 +119,33 @@ export async function warmContactPrograms(
   }
   return { frames: samples.length, ms: Math.round(performance.now() - started), covered: cover !== null };
 }
+
+interface WarmNode {
+  setPosition(x: number, y: number, z: number): unknown;
+  setVisible(visible: boolean): unknown;
+}
+
+/**
+ * The opening camera can cull an entire wing of the field. Each skinned
+ * player needs a separate bone palette even when teammates share a GLB.
+ * Stage render handles only, after the pose and equipment solvers. The
+ * next ordinary actor update restores all transforms and visibility.
+ */
+export function stageDiamondField(
+  handles: Readonly<Record<string, WarmNode | undefined>>,
+  fielders: readonly string[],
+  [x, y, z]: readonly [number, number, number],
+  frame: number
+): void {
+  const players = ["pitcher", "batter", "coach1b", "coach3b", ...fielders];
+  players.forEach((id, i) => {
+    handles[id]?.setPosition(x + ((i % 4) - 1.5) * 0.8, y - 0.9, z + Math.floor(i / 4) - 1);
+  });
+  // Move the ball enough to exercise the speed-dependent ribbon without
+  // altering the flight, spin or pitch presented to the simulation.
+  handles.ball?.setPosition(x + (frame % 2 ? 1.5 : -1.5), y, z);
+  handles.ball?.setVisible(true);
+  handles.pci?.setVisible(true);
+  handles.aim?.setVisible(true);
+  handles.zoneFrame?.setVisible(true);
+}

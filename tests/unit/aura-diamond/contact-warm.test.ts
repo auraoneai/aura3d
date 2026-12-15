@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { diamondVfxPresets, juiceFxKind } from "../../../apps/showcase-aura-diamond-3d/art/vfx";
-import { CONTACT_WARM, contactWarmSettled, warmContactPrograms, type ContactWarmSample } from "../../../apps/showcase-aura-diamond-3d/src/contactWarm";
+import { CONTACT_WARM, contactWarmSettled, stageDiamondField, warmContactPrograms, type ContactWarmSample } from "../../../apps/showcase-aura-diamond-3d/src/contactWarm";
 import { PARK_ORDER } from "../../../apps/showcase-aura-diamond-3d/src/rules";
 
 const frames = (rows: ReadonlyArray<readonly [number, number]>, dtMs = 50): ContactWarmSample[] =>
@@ -78,5 +78,27 @@ describe("aura-diamond first-contact program warm", () => {
     expect(stuck[stuck.length - 1]!.elapsedMs).toBeGreaterThanOrEqual(CONTACT_WARM.maxMs);
     expect(contactWarmSettled(311, stuck)).toBe(true);
     expect(contactWarmSettled(311, [])).toBe(false);
+  });
+});
+
+describe("Diamond field warmup", () => {
+  it("stages every skinned fielder and coach and moves the ball through the ribbon threshold", () => {
+    const fielders = ["f-c", "f-1b", "f-2b", "f-ss", "f-3b", "f-lf", "f-cf", "f-rf"];
+    const players = [...fielders, "pitcher", "batter", "coach1b", "coach3b"];
+    const helpers = ["ball", "pci", "aim", "zoneFrame"];
+    const handles = Object.fromEntries([...players, ...helpers].map((id) => [id, { setPosition: vi.fn(), setVisible: vi.fn() }]));
+    const target = [0, 2, -18] as const;
+    stageDiamondField(handles, fielders, target, 0);
+    stageDiamondField(handles, fielders, target, 1);
+    for (const id of players) {
+      const [x, y, z] = handles[id]!.setPosition.mock.calls[0]!;
+      expect(Math.hypot(x, y - 2, z + 18)).toBeLessThan(2);
+      expect(handles[id]!.setVisible).not.toHaveBeenCalled();
+    }
+    for (const id of helpers) expect(handles[id]!.setVisible).toHaveBeenCalledWith(true);
+    const positions = handles.ball!.setPosition.mock.calls;
+    const distance = Math.abs(positions[0]![0] - positions[1]![0]);
+    expect(distance / 0.05).toBeGreaterThan(34);
+    expect(distance).toBeLessThan(6);
   });
 });

@@ -25,7 +25,7 @@ import { createAudio } from "./audio";
 import { applyMotorsportHudTheme, districtLayers, drawDial, slamStamp, ticketText } from "./hud";
 import { BOARD, boardPose, textOrigin, textWidth } from "./board";
 import { bannerNodes } from "./banners";
-import { INTRO, SIDE_SHOT, headlightFlare, introPose, introWanted, orbitPose, sideShotPose, sideShotWanted, type CarPose } from "./cinema";
+import { INTRO, SIDE_SHOT, headlightFlare, introPose, introWanted, orbitPose, sideShotPose, sideShotWanted, warmIntroViews, type CarPose } from "./cinema";
 import { courierBraking, createPitch, placeHalos, stepPitch } from "./brakes";
 import { createBlackFrameWatch, healParams, healStage, type BlackFrameWatch } from "@aura3d/debug";
 import { createLoadingProgress } from "../shared/loading-progress";
@@ -1188,6 +1188,14 @@ async function boot(): Promise<void> {
   if (config.warm && config.models && config.idol) {
     const renderer = app;
     warmWalkerPalettes(node, car, () => renderer.step(STEP));
+  }
+  if (config.warm && introWanted(shiftLook, config.manual, config.autostart, document.body.classList.contains("reduced-motion"))) {
+    const renderer = app;
+    const camera = renderer.camera!;
+    const pose = camera.presented();
+    if (config.models && config.idol) placeWalkers(node, car.x, car.z, walkerClock, walkerClips);
+    warmIntroViews(car, { position: [...pose.position], target: [...pose.target], fov: pose.fov },
+      view => camera.setPose(view, { cut: true }), () => renderer.step(STEP));
   }
   mark("programsSettled");
   clearInterval(progressTimer);

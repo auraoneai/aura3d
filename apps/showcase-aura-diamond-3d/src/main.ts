@@ -220,7 +220,7 @@ import {
 } from "./art/proceduralModels";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 import { warmPrograms } from "@aura3d/engine/game";
-import { warmContactPrograms } from "./contactWarm";
+import { stageDiamondField, warmContactPrograms } from "./contactWarm";
 import { IDOL_GRIP, headgearKind, idolHeadgearFit, idolHeadgearWorld, idolKeyForActor, idolPoseForActor, type IdolAthleteKey, type IdolHeadgearFit } from "./idol/drive";
 import type { IdolPoseResult } from "./idol/athlete";
 import { PoseSmoother, batterMotion, diamondMotionPose, headingFix, mocapClipFor } from "./idol/mocap";
@@ -912,7 +912,7 @@ function boot(): void {
     }
   }
   let warmingWalkup = false;
-  let warmingRunners = false;
+  let warmingField = false;
   /**
    * The first contact and the first home run used to blank the field for a frame (real GPU: the crack and home-run flash
    * lights and the first spark flipbook compile new programs, and their draws are skipped meanwhile; src/contactWarm.ts).
@@ -922,8 +922,8 @@ function boot(): void {
    */
   function warmContactVariants(): Promise<unknown> {
     const warmDof = sceneCtx.tier === "high" && !holdPlay;
-    const warmRunners = idolAthletesEnabled() && !holdPlay;
-    if (!gu47Fx || (reducedFlash && !warmDof && !warmRunners)) return Promise.resolve();
+    const warmField = idolAthletesEnabled() && !holdPlay;
+    if (!gu47Fx || (reducedFlash && !warmDof && !warmField)) return Promise.resolve();
     return warmContactPrograms(app as any, () => {
       if (reducedFlash) return;
       const at: Vec3 = [G.cam.target[0], Math.max(0.3, G.cam.target[1]), G.cam.target[2]];
@@ -932,9 +932,11 @@ function boot(): void {
       triggerFlipbookBurst("sparks", at, 0.2);
       triggerFlipbookBurst("dust", at, 0.2);
     }, document, (on, covered) => {
-      warmingRunners = on && covered && warmRunners;
+      const clearWarmTrail = warmingField && !on;
+      warmingField = on && covered && warmField;
       warmingWalkup = on && warmDof;
       applyShotDof(warmingWalkup, 3);
+      if (clearWarmTrail) ballTrail?.clear();
     }).catch(() => undefined);
   }
   const fx = createFxParticlePass({
@@ -3746,7 +3748,7 @@ function boot(): void {
         // Each skinned runner uploads its own geometry, textures and helmet on first draw.
         // Render unused slots near the camera target behind the loading still, without
         // inserting them into the simulation, base occupancy or collision separation.
-        if (warmingRunners) {
+        if (warmingField) {
           const [x, y, z] = G.cam.target;
           setAthlete(`runner-${i}`, x + (i - 1) * 1.25, y - 0.9, z, 0, "Sprint_Loop", 1.45);
         } else hideAthlete(`runner-${i}`);
@@ -3835,7 +3837,7 @@ function boot(): void {
     const aimVisible = playerPitchingTurn() && (G.phase === "pitchSelect" || G.phase === "pitchMeter");
     H.aim?.setPosition(G.aim[0] * ZONE_HW, ZONE_CY + G.aim[1] * ZONE_HH, 0.08).setVisible(aimVisible);
     const landVisible = G.phase === "batted" && G.batted && !G.batted.dead && Math.abs(G.batted.landTheta) <= FOUL_DEG;
-    if (warmingRunners) {
+    if (warmingField) {
       // The first fly ball otherwise uploads its landing marker and shadow mid-play.
       const [x, , z] = G.cam.target;
       H.landRing?.setPosition(x, 0.06, z).setVisible(true);
@@ -3879,6 +3881,7 @@ function boot(): void {
       flipbookSparksUntil = 0;
     }
 
+    if (warmingField) stageDiamondField(H, FIELDER_IDS, G.cam.target, framesRendered);
     if (el.catchPrompt) el.catchPrompt.classList.toggle("show", !!G.catchPrompt && G.phase === "batted");
 
     void dt;

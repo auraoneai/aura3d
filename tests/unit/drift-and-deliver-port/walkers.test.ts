@@ -73,7 +73,7 @@ describe("Gridlock Courier Idol sidewalk walkers (render only)", () => {
       expect(slots.every(slot => slot.clip === WALKER_CLIPS.walk && Math.abs(slot.position[0]! - start.x) < 1 && slot.position[1] === 0 && slot.position[2]! > start.z)).toBe(true);
       poses++;
     });
-    expect(poses).toBe(2);
+    expect(poses).toBe(3);
     expect(slots.map(slot => slot.position)).toEqual(initial);
     expect(() => warmWalkerPalettes(node, start, () => { throw new Error("frame failure"); })).toThrow("frame failure");
     expect(slots.map(slot => slot.position)).toEqual(initial);
