@@ -281,10 +281,12 @@ export interface FcHybridLayer {
 // azimuth 125 puts it on the far-right flood bank (look basis: x = sin az, z = cos az, camera on +z).
 const NIGHT_KEY = { elevationDeg: 32, azimuthDeg: 125, intensity: 3.2, softness: 1.5 } as const;
 
+// 6.0 uplift: broadcast-strength grade (contrast ~1.2, saturation ~1.1) and stadium bloom (0.5-0.6 at threshold 0.8-0.82,
+// so flood heads, LED boards and the scoreboard glow) on the night venues; the day venues keep their calibrated bloom.
 export const HYBRID_LAYERS: Readonly<Record<VenueId, FcHybridLayer>> = {
   munich: {
     // phase 4 + 5.7.2 floodlight AgX calibration (crisp far-pushed linear stadium fog, stylized storm-navy sky, wet turf)
-    key: NIGHT_KEY, fogScale: 0.16, fogRange: { near: 195, far: 560 }, ssr: { intensity: 0.08, roughness: 0.32, maxDistance: 24 },
+    key: NIGHT_KEY, fogScale: 0.16, fogRange: { near: 195, far: 560 }, ssr: null, // 6.0 GPU round 1: no SSR on grass (sparkle)
     background: "#0a1422",
     skyGradient: {
       zenith: "#07101f",
@@ -296,14 +298,14 @@ export const HYBRID_LAYERS: Readonly<Record<VenueId, FcHybridLayer>> = {
     },
     lutPreset: "broadcast-crisp",
     exposureEv: 0.12, floodScale: 1.34,
-    grade: { contrast: 1.12, saturation: 1.02, temperature: -0.02, tint: 0 },
+    grade: { contrast: 1.22, saturation: 1.1, temperature: -0.04, tint: 0 },
     rim: { color: "#8fc8ff", intensity: 0.42, azimuthDeg: 200 }, flares: true, weather: "rain",
     surface: "grass", turfRoughness: 0.32, pools: 0.18, coneIntensity: 0.3, mirror: null,
-    bloom: { intensity: 0.3, threshold: 0.84 }, vignette: 0.26, grain: 0, chromaticAberration: 0
+    bloom: { intensity: 0.6, threshold: 0.82 }, vignette: 0.28, grain: 0, chromaticAberration: 0
   },
   kyoto: {
     // phase 4 + 5.7.2 plum-indigo lantern night calibration (wet turf roughness 0.32, SSR <= 0.10)
-    key: NIGHT_KEY, fogScale: 0.15, fogRange: { near: 190, far: 550 }, ssr: { intensity: 0.08, roughness: 0.32, maxDistance: 24 },
+    key: NIGHT_KEY, fogScale: 0.15, fogRange: { near: 190, far: 550 }, ssr: null, // 6.0 GPU round 1: no SSR on grass (sparkle)
     background: "#120814",
     skyGradient: {
       zenith: "#0e0618",
@@ -315,10 +317,10 @@ export const HYBRID_LAYERS: Readonly<Record<VenueId, FcHybridLayer>> = {
     },
     lutPreset: "cyber-neon",
     exposureEv: 0.12, floodScale: 1.34,
-    grade: { contrast: 1.09, saturation: 1.1, temperature: 0.05, tint: 0.12 },
+    grade: { contrast: 1.2, saturation: 1.14, temperature: 0.05, tint: 0.1 },
     rim: { color: "#ff8fbd", intensity: 0.36, azimuthDeg: 160 }, flares: true, weather: "drizzle",
     surface: "grass", turfRoughness: 0.32, pools: 0.16, coneIntensity: 0.28, mirror: null,
-    bloom: { intensity: 0.3, threshold: 0.82 }, vignette: 0.26, grain: 0, chromaticAberration: 0.0015
+    bloom: { intensity: 0.58, threshold: 0.8 }, vignette: 0.28, grain: 0, chromaticAberration: 0.0015
   },
   favela: {
     // phase 4 + 5.7.2 sodium cage calibration (warm dusk-amber sky gradient)
@@ -334,10 +336,10 @@ export const HYBRID_LAYERS: Readonly<Record<VenueId, FcHybridLayer>> = {
     },
     lutPreset: "cinema-warm",
     exposureEv: 0.1, floodScale: 1.32,
-    grade: { contrast: 1.1, saturation: 1.06, temperature: 0.25, tint: -0.05 },
+    grade: { contrast: 1.2, saturation: 1.1, temperature: 0.25, tint: -0.05 },
     rim: { color: "#ffc27a", intensity: 0.72, azimuthDeg: 190 }, flares: true, weather: "dust",
     surface: "dirt", turfRoughness: 0.88, pools: 0.18, coneIntensity: 0.28, mirror: null,
-    bloom: { intensity: 0.28, threshold: 0.84 }, vignette: 0.26, grain: 0.05, chromaticAberration: 0
+    bloom: { intensity: 0.52, threshold: 0.82 }, vignette: 0.28, grain: 0.05, chromaticAberration: 0
   },
   lagos: {
     // phase 4 + 5.7.2
@@ -377,10 +379,10 @@ export const HYBRID_LAYERS: Readonly<Record<VenueId, FcHybridLayer>> = {
     },
     lutPreset: "cyber-neon",
     exposureEv: 0.1, floodScale: 1.15,
-    grade: { contrast: 1.08, saturation: 1.0, temperature: -0.18, tint: -0.03 },
+    grade: { contrast: 1.18, saturation: 1.06, temperature: -0.18, tint: -0.03 },
     rim: { color: "#7fe8c9", intensity: 0.82, azimuthDeg: 170 }, flares: true, weather: "snow",
     surface: "ice", turfRoughness: 0.3, pools: 0.08, coneIntensity: 0.28, mirror: null,
-    bloom: { intensity: 0.26, threshold: 0.84 }, vignette: 0.26, grain: 0, chromaticAberration: 0,
+    bloom: { intensity: 0.5, threshold: 0.82 }, vignette: 0.28, grain: 0, chromaticAberration: 0,
     hideDome: true
   }
 };

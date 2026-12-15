@@ -78,7 +78,7 @@ export function standLineText(venueName: string, score: ScoreLike | null | undef
   return `${name}  ${Math.max(0, score.playerGames ?? 0)}-${Math.max(0, score.aiGames ?? 0)}  ${pointsText(score.playerPoints ?? 0, score.aiPoints ?? 0)}`;
 }
 
-const ledMaterial = (): AuraMaterialSpec => material.emissive({ color: LED_TEXT, emissive: LED_TEXT, emissiveIntensity: 0.55 });
+const ledMaterial = (): AuraMaterialSpec => material.emissive({ color: LED_TEXT, emissive: LED_TEXT, emissiveIntensity: 2.4 });
 
 function textNode(id: string, text: string, size: number, x: number, y: number, z: number): NodeInput {
   return text3D(text, { name: id, size, backend: "sdf", material: ledMaterial(), castShadow: false })

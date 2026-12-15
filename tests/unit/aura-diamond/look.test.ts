@@ -63,11 +63,14 @@ describe("aura-diamond look table (GU47 WP-18)", () => {
     expect([PARK_LOOKS.ivy.sun.elevationDeg, PARK_LOOKS.ivy.sun.azimuthDeg]).toEqual([28, 125]);
     expect([PARK_LOOKS.lunar.sun.elevationDeg, PARK_LOOKS.lunar.sun.azimuthDeg]).toEqual([42, 300]);
     expect(PARK_ORDER.map((p) => PARK_LOOKS[p].post.preset)).toEqual(["cinematic-film", "neon-night", "daylight-outdoor", "daylight-outdoor", "arena-fight", "space"]);
-    expect(PARK_ORDER.filter((p) => PARK_LOOKS[p].post.toneMapping === "agx")).toEqual(["sandlot", "ivy"]);
+    // 6.0 uplift: Harbor moved to ACES (AgX drew its milky veil); Ivy keeps AgX.
+    expect(PARK_ORDER.filter((p) => PARK_LOOKS[p].post.toneMapping === "agx")).toEqual(["ivy"]);
     for (const p of PARK_ORDER) {
       expect(PARK_LOOKS[p].post.grain).toBe(0.03);
       const night = p === "skyline" || p === "dome" || p === "lunar";
-      expect(PARK_LOOKS[p].post.bloom.threshold).toBe(night ? 0.65 : 0.85);
+      // 6.0 uplift: day parks bloom only above 1.0 (lamps, scoreboard, flash) so the sunlit field never veils; stronger bloom.
+      expect(PARK_LOOKS[p].post.bloom.threshold).toBe(night ? 0.65 : 1.0);
+      expect(PARK_LOOKS[p].post.bloom.intensity).toBeGreaterThanOrEqual(0.4);
     }
   });
 

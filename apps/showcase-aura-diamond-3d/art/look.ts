@@ -119,7 +119,7 @@ export interface ParkLook {
     readonly track: string;
     readonly trackRoughness: number;
     readonly chalk: string;
-    /** Normal-map strength of the mown turf and the clay (defaults 0.6 and 0.5); Lunar's grazing sun needs them low. */
+    /** Normal-map strength of the mown turf and the clay (defaults TURF_NORMAL_SCALE: 0.95 and 0.7); Lunar's grazing sun needs them low. */
     readonly normalScale?: { readonly grass: number; readonly clay: number };
   };
   /** Shirt colours of the instanced stands, one per section (7 sections). */
@@ -150,30 +150,33 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
     postcard: "Harbor Sandlot at last light over the water",
     timeOfDay: "last light, sun 17 degrees above the sea",
     baseLook: "golden-hour",
-    hdri: { id: "belfast_sunset_puresky", intensity: 0.58, rotationDeg: 0, background: true, backgroundIntensity: 1 },
+    // 6.0 uplift round 2: IBL fill 0.58 -> 0.36 and key 3.3 -> 4.2, so the key's cast shadows read and blacks deepen (the fill was the veil).
+    hdri: { id: "belfast_sunset_puresky", intensity: 0.36, rotationDeg: 0, background: true, backgroundIntensity: 1 },
     // Phase 4 panel (g08p4r2, 1-2 worse): with the drawn sun at the key's 17 degrees the sunset sky went grey and read as
     // haze. The sky keeps the 9 degree last-light sun; only the shadow key stands higher.
     sky: { model: "preetham", turbidity: 3.5, rayleigh: 2.4, sun: { elevationDeg: 9, azimuthDeg: 250 } },
     // GU47 phase 4: at 9 degrees the key grazed the clay (cos 81 = 0.16), so the IBL lit the ground and no cast shadow
     // read; 17 degrees and a stronger key over a dimmer IBL give the players long last-light shadows.
-    sun: { elevationDeg: 17, azimuthDeg: 225, color: "#ff9a52", intensity: 3.3, colorTemperatureK: 2600 },
+    sun: { elevationDeg: 17, azimuthDeg: 225, color: "#ff9a52", intensity: 4.2, colorTemperatureK: 2600 },
     rim: { color: "#7fa6c9", intensity: 0.45, elevationDeg: 14, azimuthDeg: 70 },
     // Clear sunlit coastal air (`near >= 90, far >= 360`): zero haze on the clay diamond and emerald turf, warm horizon past the bay.
-    fog: { color: "#e6b892", near: 96, far: 400, density: 0.0006, intensity: 0.08 },
+    fog: { color: "#e6b892", near: 130, far: 460, density: 0.0004, intensity: 0.05 },
     exposureEv: 0.05,
     background: "#e0a070",
     accent: "#f08a4b",
     post: {
       preset: "cinematic-film",
-      toneMapping: "agx",
-      exposure: 1.0,
-      bloom: { threshold: 0.85, intensity: 0.24 },
+      // 6.0 uplift round 2: AgX's flat shoulder and desaturated mids drew the milky veil on Harbor; ACES gives the
+      // broadcast black point and saturated turf.
+      toneMapping: "aces",
+      exposure: 0.92,
+      bloom: { threshold: 1.0, intensity: 0.5 },
       grain: 0.03,
-      vignette: 0.2,
-      grade: { contrast: 1.2, saturation: 1.1, temperature: 0.22, tint: 0.02 },
+      vignette: 0.28,
+      grade: { contrast: 1.28, saturation: 1.16, temperature: 0.2, tint: 0.02 },
       lut: "diamond-harbor-last-light.cube"
     },
-    turf: { grass: "#41702f", stripe: "#4b7d35", clay: "#b86a42", track: "#7a4a33", trackRoughness: 0.92, chalk: "#efe4cc" },
+    turf: { grass: "#357a26", stripe: "#438f2f", clay: "#c2673a", track: "#7a4a33", trackRoughness: 0.92, chalk: "#efe4cc", normalScale: { grass: 1.1, clay: 0.75 } },
     crowd: ["#c8553d", "#f2c14e", "#3b7ea1", "#e8e2cf", "#7d4e8f", "#d9883f", "#2f6b5e"],
     signature: { splinter: "#d9b78a", flash: "#ffe4b4", flashIntensity: 1.0, gravityScale: 1 },
     landingFx: "diamond-clay-puff",
@@ -199,10 +202,10 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       preset: "neon-night",
       toneMapping: "aces",
       exposure: 1.8,
-      bloom: { threshold: 0.65, intensity: 0.42 },
+      bloom: { threshold: 0.65, intensity: 0.62 },
       grain: 0.03,
-      vignette: 0.24,
-      grade: { contrast: 1.2, saturation: 1.15, temperature: -0.1, tint: 0 },
+      vignette: 0.3,
+      grade: { contrast: 1.26, saturation: 1.18, temperature: -0.1, tint: 0 },
       lut: "diamond-midtown-blue-hour.cube"
     },
     turf: { grass: "#2f5a36", stripe: "#376640", clay: "#7a4b37", track: "#3a2c26", trackRoughness: 0.28, chalk: "#e6e1d2" },
@@ -235,10 +238,10 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       preset: "daylight-outdoor",
       toneMapping: "aces",
       exposure: 1.0,
-      bloom: { threshold: 0.85, intensity: 0.16 },
+      bloom: { threshold: 1.0, intensity: 0.4 },
       grain: 0.03,
-      vignette: 0.14,
-      grade: { contrast: 1.14, saturation: 0.94, temperature: 0.12, tint: 0 },
+      vignette: 0.24,
+      grade: { contrast: 1.22, saturation: 1.04, temperature: 0.12, tint: 0 },
       lut: "diamond-canyon-noon.cube"
     },
     turf: { grass: "#5c6d34", stripe: "#677a3a", clay: "#b5653f", track: "#8a4f33", trackRoughness: 0.96, chalk: "#f0e8d4" },
@@ -263,10 +266,10 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       preset: "daylight-outdoor",
       toneMapping: "agx",
       exposure: 1.4,
-      bloom: { threshold: 0.85, intensity: 0.2 },
+      bloom: { threshold: 1.0, intensity: 0.45 },
       grain: 0.03,
-      vignette: 0.18,
-      grade: { contrast: 1.04, saturation: 1.06, temperature: 0.15, tint: -0.03 },
+      vignette: 0.26,
+      grade: { contrast: 1.18, saturation: 1.12, temperature: 0.15, tint: -0.03 },
       lut: "diamond-ivy-sunrise.cube"
     },
     // Blind panel: the 24-degree sun raked the clay normals into a camouflage pattern (still there at 0.15), so Ivy's
@@ -294,10 +297,10 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       preset: "arena-fight",
       toneMapping: "aces",
       exposure: 1.6,
-      bloom: { threshold: 0.65, intensity: 0.36 },
+      bloom: { threshold: 0.65, intensity: 0.55 },
       grain: 0.03,
-      vignette: 0.22,
-      grade: { contrast: 1.1, saturation: 0.98, temperature: 0.1, tint: 0.02 },
+      vignette: 0.28,
+      grade: { contrast: 1.2, saturation: 1.06, temperature: 0.1, tint: 0.02 },
       lut: "diamond-dome-storm.cube"
     },
     // Blind panel round 2: the sealed infield read blotchy through the pebble normals; smooth synthetic, no clay normal.
@@ -327,12 +330,12 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       preset: "space",
       toneMapping: "aces",
       exposure: 1.0,
-      bloom: { threshold: 0.65, intensity: 0.3 },
+      bloom: { threshold: 0.65, intensity: 0.45 },
       grain: 0.03,
-      vignette: 0.22,
+      vignette: 0.28,
       // Phase 3: the panel called the grey-on-grey frame washed out and desaturated. Warm sunlit regolith against cool
       // blue rim shadow, a tan infield on a dark outfield, and more contrast between them.
-      grade: { contrast: 1.16, saturation: 1.0, temperature: -0.02, tint: 0 },
+      grade: { contrast: 1.24, saturation: 1.04, temperature: -0.02, tint: 0 },
       lut: "diamond-lunar-regolith.cube"
     },
     turf: { grass: "#514e48", stripe: "#5b5851", clay: "#968a78", track: "#36342f", trackRoughness: 0.98, chalk: "#f2eee2", normalScale: { grass: 0, clay: 0 } },
@@ -526,7 +529,34 @@ export interface DiamondLookPlan {
   readonly keyShadow: DiamondKeyShadow | null;
   /** Screen-space reflections strength (null: none). */
   readonly ssr: number | null;
+  /** 6.0 uplift: explicit GTAO under players, ball, dugouts and stands (null: the look's own AO, original look). */
+  readonly ao: { readonly intensity: number; readonly radius: number } | null;
+  /** 6.0 uplift: broadcast split-tone folded into the look's colour grade (null: the look's grade untouched). */
+  readonly broadcastGrade: DiamondBroadcastGrade | null;
 }
+
+/** Grade terms the 6.0 broadcast split-tone adds to the look grade (v2 grade fields; RGB multipliers around 1). */
+export interface DiamondBroadcastGrade {
+  readonly vibrance: number;
+  readonly shadows: readonly [number, number, number];
+  readonly highlights: readonly [number, number, number];
+}
+
+/**
+ * 6.0 visual uplift (owner directive: the 6.0 upgrade must be visibly dramatic). The GU47 look authored AO at 0.48 /
+ * 0.65 m, which hid the engine's 6.0 GTAO default and drew almost nothing; production-strength GTAO grounds the
+ * players, the catcher's crouch, the dugouts and the stands.
+ */
+export const GU47_AO = { intensity: 1.35, radius: 1.0 } as const;
+
+/** 6.0 uplift: default turf and clay normal strength (were 0.6 / 0.5); per-park rows still override (Ivy, Dome, Lunar). */
+export const TURF_NORMAL_SCALE = { grass: 0.95, clay: 0.7 } as const;
+
+/** 6.0 uplift: broadcast filmic split (cool shadows, warm highlights, a vibrance lift that keeps skin tones). */
+export const BROADCAST_GRADE: DiamondBroadcastGrade = { vibrance: 0.18, shadows: [0.95, 0.99, 1.06], highlights: [1.05, 1.01, 0.95] };
+
+/** 6.0 uplift: denser, longer screen-space contact shadows under the players and the ball (GU47 look). */
+export const GU47_CONTACT_SHADOWS = { intensity: 1.0, length: 0.62, thickness: 0.12, steps: 16, lights: "sun" } as const;
 
 /** Key shadow as mounted: the row's bias plus the shadow range that keeps the infield and outfield in the near cascades. */
 export interface DiamondKeyShadow {
@@ -548,14 +578,14 @@ const DEFAULT_KEY_SHADOW = { bias: 0.0015, normalBias: 2 } as const;
 
 /**
  * 5.7.2: fixed diamond shadow box (home plate to outfielders, 96 m across, 160 m depth, ~5 cm/texel at 2048) with
- * calibrated PCF softness (1.6 standard parks, 0.6 airless Lunar Park).
+ * calibrated PCF softness (0.9 standard parks since the 6.0 uplift, was 1.6; 0.6 airless Lunar Park).
  */
 export const KEY_SHADOW_RANGE = {
   cascades: 1,
   mapSize: 2048,
   filter: "pcf",
   intensity: 1,
-  softness: 1.6,
+  softness: 0.9,
   fit: { center: [0, 0, -24] as const, extent: 48, depth: 160 }
 } as const;
 
@@ -583,7 +613,9 @@ export function lookPlan(parkId: ParkId, variant: DiamondLookVariant, tier: Diam
       godRays: null,
       weather: null,
       keyShadow: null,
-      ssr: null
+      ssr: null,
+      ao: null,
+      broadcastGrade: null
     };
   }
   const row = PARK_LOOKS[parkId];
@@ -640,7 +672,9 @@ export function lookPlan(parkId: ParkId, variant: DiamondLookVariant, tier: Diam
     godRays: tier === "high" && row.godRays ? row.godRays : null,
     weather: row.weather ? (tier === "low" ? { ...row.weather, density: row.weather.density * 0.5 } : row.weather) : null,
     keyShadow: { ...(row.sun.shadow ?? DEFAULT_KEY_SHADOW), ...KEY_SHADOW_RANGE, softness: parkId === "lunar" ? 0.6 : KEY_SHADOW_RANGE.softness },
-    ssr: row.ssr ?? null
+    ssr: row.ssr ?? null,
+    ao: GU47_AO,
+    broadcastGrade: BROADCAST_GRADE
   };
 }
 

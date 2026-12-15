@@ -80,7 +80,8 @@ export const NEON_FLOOD_INTENSITY = 3.0;
  * Neon Bay runs the mask at full strength to keep balls and feet grounded.
  */
 export function contactShadowIntensity(course: CourseSpec): number {
-  return course.look === "night-city" ? 1 : 0.62;
+  // 6.0 uplift: 0.62 -> 0.9 by day so the golfer, caddie, bag and ball sit on the turf
+  return course.look === "night-city" ? 1 : 0.9;
 }
 
 /* ------------------------------------------------------------------ *
@@ -183,21 +184,29 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     // white; belfast_sunset_puresky then read as a grey-pink overcast under the haar (blind panel 0-3 vs 4.6.2:
     // "heavy grey-white fog, muddy, grass desaturated"). Blind-panel fix: the kloppenheim_06 pure sky (blue sky, low
     // cold sun, peak 19.6 at 4.9 deg elevation, brightest texel u 0.612 = 57.8 deg in the engine frame).
-    hdri: { id: "kloppenheim_06_puresky", intensity: 0.6, drawn: true, sunAzimuthInHdriDeg: 57.8, want2k: false },
+    // 6.0 uplift (round 3): the HDRI lights the course but is no longer drawn; the 6.0 frame of the drawn pure sky read as a
+    // flat grey overcast. The authored cold-sunrise gradient (lookRig COURSE_SKY_GRADIENTS) is the visible sky.
+    hdri: { id: "kloppenheim_06_puresky", intensity: 0.6, drawn: false, sunAzimuthInHdriDeg: 57.8, want2k: false },
     sun: { azimuthDeg: 95, elevationDeg: 12 },
     // GU47 phase 4 (shadows): at 12 deg the 3.1 key put only 0.64 on flat turf against a full-strength sky, so the
     // golfer's and the trees' cast shadows did not read (shadow map sampled, 3 cascades: run g10p4-x1); a stronger low
     // sun over a 0.6 sky keeps the turf level and gives the shadows contrast
     key: { color: "#ffe0bd", intensity: 5.2, colorTemperatureK: 4200 },
     rim: { color: "#b8d2e6", intensity: 0.22, azimuthDeg: 275 },
-    exposureEv: 0,
-    background: "#9fb8cc",
+    // 6.0 uplift (round 3): +0.2 EV so the fairway reads sunlit; the clear colour matches the gradient zenith
+    exposureEv: 0.2,
+    background: "#4f7fb0",
     // blind-panel fix: the haar is only a low ground breath now (any visible fog washed the trees, sky and tee out)
-    fog: { color: "#a9bfcf", mode: "height", near: 150, far: 500, density: 0.00035, maxOpacity: 0.08, heightDensity: 0.0028, heightFalloff: 0.22, heightReference: 0 },
+    // 6.0 uplift: the haar is thinned to a breath on the far dunes (heightDensity 0.0028 -> 0.0012, cap 0.08 -> 0.05); the
+    // 5.9 frame read as a grey wash with the far course gone
+    fog: { color: "#a9bfcf", mode: "height", near: 150, far: 500, density: 0.00035, maxOpacity: 0.05, heightDensity: 0.0012, heightFalloff: 0.22, heightReference: 0 },
     godRays: null,
-    grade: { contrast: 1.08, saturation: 1.12, temperature: -0.04, tint: 0 },
-    bloom: { intensity: 0.22, threshold: 0.86, scatter: 0.6 },
-    vignette: { intensity: 0.14, color: "#0d1a22" },
+    // 6.0 uplift: broadcast filmic grade (contrast 1.08 -> 1.2, saturation 1.12 -> 1.2; the grade stays cool for the cold
+    // sunrise identity, the warmth comes from the key and the sky's sun glow), bloom on the low sun disc and the lacquered
+    // glints (0.22 / 0.86 -> 0.42 / 0.8), vignette 0.14 -> 0.22
+    grade: { contrast: 1.24, saturation: 1.28, temperature: -0.04, tint: 0 },
+    bloom: { intensity: 0.42, threshold: 0.8, scatter: 0.68 },
+    vignette: { intensity: 0.22, color: "#0d1a22" },
     grain: null,
     accent: "#4fd6a0",
     palette: ["#5f7d6a", "#c4cfd6", "#d6c39a"],

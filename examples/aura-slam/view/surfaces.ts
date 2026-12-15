@@ -33,9 +33,9 @@ export const LINE_COLOR = "#fbfbf5";
 const grain = (kind: SurfaceKind) => {
   switch (kind) {
     case "acrylic": return material.proceduralTexture("fabric-normal", { scale: 120, strength: 0.08, contrast: 0.5 });
-    case "turf": return material.proceduralTexture("fabric-normal", { scale: 72, strength: 0.32, contrast: 0.6 });
-    case "clay": return material.proceduralTexture("fabric-normal", { scale: 96, strength: 0.2, contrast: 0.55 });
-    case "regolith": return material.proceduralTexture("fabric-normal", { scale: 64, strength: 0.14, contrast: 0.55 });
+    case "turf": return material.proceduralTexture("fabric-normal", { scale: 72, strength: 0.4, contrast: 0.62 });
+    case "clay": return material.proceduralTexture("fabric-normal", { scale: 96, strength: 0.3, contrast: 0.6 });
+    case "regolith": return material.proceduralTexture("fabric-normal", { scale: 64, strength: 0.2, contrast: 0.55 });
   }
 };
 

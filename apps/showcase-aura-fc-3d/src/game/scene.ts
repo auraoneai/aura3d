@@ -70,8 +70,7 @@ import { WGSL_CLIP, WGSL_INSTANCE_INPUTS, wgslStage } from "../../../showcase-po
 import {
   goalNetShaderSpec,
   hexToLinearRgb,
-  hoardingLedShaderSpec,
-  pitchTurfShaderSpec
+  hoardingLedShaderSpec
 } from "./shaders";
 
 export { VENUE_LOOKS } from "./look";
@@ -273,6 +272,25 @@ export function hybridLookOverrides(venue: VenueId, gates: FcEngineGates = fcEng
  * front stand rows so boot shadows never shimmer on broadcast pan or zoom.
  */
 export const HYBRID_SHADOW_EXTENT = 34;
+
+/**
+ * 6.0 uplift: the hybrid scene authors its own AO (`fc-ao`) and bloom. The post bridge takes the FIRST AO and bloom
+ * node in scene order, and the look group comes first, so the look's default-strength AO and bloom used to win and the
+ * authored ones were dropped (POST_DUPLICATE_STAGE). Strip them from the look group on the hybrid path.
+ */
+export function stripLookAoBloom(lookGroup: any): any {
+  return {
+    ...lookGroup,
+    children: (lookGroup.children ?? []).filter((n: any) => n?.name !== "look ambient occlusion" && n?.name !== "look bloom" && n?.effect !== "bloom")
+  };
+}
+
+/** 6.0 uplift: production-strength GTAO under boots, ball, goal frames and the stand tiers (was 0.48 / 0.65 m). */
+export const HYBRID_AO = { intensity: 1.35, radius: 1.0, density: 0.9 } as const;
+/** 6.0 uplift: contact shadows under players and the ball (was 0.92 / 0.44). */
+export const HYBRID_CONTACT_SHADOWS = { intensity: 1.0, length: 0.5 } as const;
+/** 6.0 uplift: scoreboard screen emissive over the bloom threshold so it glows (was 0.35). */
+export const SCOREBOARD_GLOW = 1.8;
 
 function stripLookDof(lookGroup: any): any {
   return {
@@ -654,13 +672,16 @@ function pitchLines(): [number, number, number, number][] {
 
 const STRIPES = 10;
 /** Mow stripes as one instanced plane batch (was 10 planes, FC-E1). Colours alternate pitch / pitchAlt. */
-export function stripeInstances(v: VenueSpec): { transforms: any[]; colors: string[] } {
+export function stripeInstances(v: VenueSpec, mode?: FcLookMode): { transforms: any[]; colors: string[] } {
   const w = (PITCH_HX * 2) / STRIPES;
   const transforms: any[] = [];
   const colors: string[] = [];
+  // 6.0 uplift: on the hybrid grass pitch (textured PBR turf) the stripes are the mow pattern itself, so they
+  // alternate a light (with-the-grain) and a dark (against-the-grain) band instead of two near-identical greens.
+  const hybridGrass = hybridGrassPitch(v, mode);
   for (let i = 0; i < STRIPES; i++) {
     transforms.push({ position: [-PITCH_HX + w / 2 + i * w, 0.005, 0], scale: [w - 0.02, 1, PITCH_HZ * 2 - 0.02] });
-    colors.push(i % 2 ? v.pitchAlt : v.pitch);
+    colors.push(hybridGrass ? (i % 2 ? HYBRID_MOW_DARK : HYBRID_MOW_LIGHT) : i % 2 ? v.pitchAlt : v.pitch);
   }
   return { transforms, colors };
 }
@@ -677,13 +698,11 @@ export function surfaceMaterials(v: VenueSpec, mode?: FcLookMode) {
     return {
       ground: material.pbr({ color: v.ground, roughness: 0.96 }),
       apron: material.pbr({ color: v.apron, roughness: 0.88 }),
+      // 6.0 uplift: the hybrid grass pitch is the normal-mapped acg-grass005 PBR turf (was an unlit custom shader that
+      // received no key shadow, AO-only grounding, and no normal relief); it takes the fitted key's cast shadows, the
+      // contact-hardening and SSR stages, and the mow pattern comes from the stripe batch.
       pitch: hl.surface === "grass"
-        ? material.custom(pitchTurfShaderSpec({
-          pitchHex: v.pitch,
-          pitchAltHex: v.pitchAlt,
-          floodHex: v.floodColor,
-          wetness: v.id === "munich" ? 0.46 : 0.36
-        }))
+        ? pitchMaterial(v, "grass", HYBRID_TURF_ROUGHNESS, HYBRID_TURF_NORMAL_SCALE)
         : hl.surface === "plain"
           ? material.pbr({ color: hl.pitchColor ?? v.pitch, roughness: hl.turfRoughness })
           : hl.surface === "dirt"
@@ -705,6 +724,19 @@ export function surfaceMaterials(v: VenueSpec, mode?: FcLookMode) {
   };
 }
 
+/** 6.0 uplift: hybrid grass pitch takes stronger blade relief than the gu47 0.8. */
+export const HYBRID_TURF_NORMAL_SCALE = 0.85;
+/** 6.0 uplift, GPU round 1: a dry-cut turf roughness (0.32 "wet" + SSR drew white specular sparkle over the pitch). */
+export const HYBRID_TURF_ROUGHNESS = 0.66;
+/** 6.0 uplift: hybrid mow stripe alpha (light/dark alternating bands over the PBR turf; was a 0.1 white veil). */
+export const HYBRID_MOW_OPACITY = 0.2;
+/** GPU round 1: saturated light / deep green bands (a lightened white band read as a milky veil). */
+const HYBRID_MOW_LIGHT = "#4fae4c";
+const HYBRID_MOW_DARK = "#174a22";
+function hybridGrassPitch(v: VenueSpec, mode?: FcLookMode): boolean {
+  return (mode ?? fcLookMode(v.id)) === "hybrid" && HYBRID_LAYERS[v.id].surface === "grass";
+}
+
 /** Turf tiling over the pitch plane (FC47-M1: 24 x 16 tiles, about 2.5 x 2.25 m each). */
 export const TURF_TILES: readonly [number, number] = [24, 16];
 
@@ -720,12 +752,12 @@ export function lightenHex(hex: string, t: number): string {
  * is a light tint over the texture) on the grass venues with the wet roughness of the look row; clearcoat ice on
  * Glacier; flat colour on the dirt, sand and salt venues (Uyuni's mirror is FC47-M3).
  */
-export function pitchMaterial(v: VenueSpec, surface: FcVenueLook["surface"] = VENUE_LOOKS[v.id].surface, roughness = VENUE_LOOKS[v.id].turfRoughness) {
+export function pitchMaterial(v: VenueSpec, surface: FcVenueLook["surface"] = VENUE_LOOKS[v.id].surface, roughness = VENUE_LOOKS[v.id].turfRoughness, normalScale = 0.8) {
   if (surface === "grass") {
     const tile = { scale: TURF_TILES };
     return material.pbr({
       color: lightenHex(v.pitch, 0.5), roughness,
-      texture: assets.fcTurfColor, normal: assets.fcTurfNormal, roughnessMap: assets.fcTurfRough, normalScale: 0.8,
+      texture: assets.fcTurfColor, normal: assets.fcTurfNormal, roughnessMap: assets.fcTurfRough, normalScale,
       texTransforms: { baseColor: tile, normal: tile, metallicRoughness: tile }
     });
   }
@@ -753,7 +785,7 @@ export function stripeMaterial(v: VenueSpec, mode?: FcLookMode) {
   const surface = m === "hybrid" ? HYBRID_LAYERS[v.id].surface : VENUE_LOOKS[v.id].surface;
   const roughness = m === "hybrid" ? HYBRID_LAYERS[v.id].turfRoughness : VENUE_LOOKS[v.id].turfRoughness;
   if (m === "hybrid" && surface === "grass") {
-    return material.pbr({ color: "#ffffff", roughness, opacity: 0.1, depthWrite: false });
+    return material.pbr({ color: "#ffffff", roughness: HYBRID_TURF_ROUGHNESS, opacity: HYBRID_MOW_OPACITY, depthWrite: false });
   }
   return surface === "grass" && m !== "original"
     ? material.pbr({ color: "#ffffff", roughness, opacity: STRIPE_OPACITY, depthWrite: false })
@@ -812,7 +844,7 @@ function pitchNodes(v: VenueSpec, mode?: FcLookMode): any[] {
 
   // 10 mow stripes across the length of the pitch (one instanced batch; hidden on venues without stripes)
   if (v.stripes) {
-    const st = stripeInstances(v);
+    const st = stripeInstances(v, m);
     nodes.push((instances as any).plane({ name: "fc-stripes", size: [1, 1, 1], transforms: st.transforms, colors: st.colors, material: stripeMaterial(v, mode), ...groundShadow })
       .runtime(gameRuntime("fc-stripes")));
   }
@@ -1204,7 +1236,7 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
       name: "fc-scoreboard-screen",
       size: [9.5, 3.1, 0.3],
       castShadow: false,
-      material: material.emissive({ color: "#0d2436", emissive: v.accent, emissiveIntensity: 0.35, practical: true })
+      material: material.emissive({ color: "#0d2436", emissive: v.accent, emissiveIntensity: isHybrid ? SCOREBOARD_GLOW : 0.35, practical: true })
     })
       .position(0, 7.2, -(PITCH_HZ + 9.2))
       .runtime(gameRuntime("fc-scoreboard-screen"))
@@ -1390,7 +1422,7 @@ export function buildFcScene(venue: VenueId = "munich", opts: FcSceneOptions = {
           exposureEv: ol.exposureEv
         }).toJSON() as any)
       : hybrid
-        ? stripLookDof(looks.preset(ol.look, hybridLookOverrides(venue, fcEngineGates(undefined, opts.engineGates))).toJSON() as any)
+        ? stripLookAoBloom(stripLookDof(looks.preset(ol.look, hybridLookOverrides(venue, fcEngineGates(undefined, opts.engineGates))).toJSON() as any))
         : venueLookNode(venue, fcEngineGates(undefined, opts.engineGates)))
     .addMany(pitchNodes(v, mode))
     .addMany(goalNodes(-1, hybrid, v.accent))
@@ -1403,9 +1435,9 @@ export function buildFcScene(venue: VenueId = "munich", opts: FcSceneOptions = {
   }
   s.addMany(atmosphereNodes(venue, opts))
     // WP-04 hybrid: crisp contact shadows + SSAO grounding under boots, ball, goalposts and perimeter boards
-    .add(effects.contactShadows(hybrid ? { intensity: 0.92, length: 0.44, thickness: 0.08, steps: 16 } as any : { intensity: 0.85, length: 0.32 }));
+    .add(effects.contactShadows(hybrid ? { intensity: HYBRID_CONTACT_SHADOWS.intensity, length: HYBRID_CONTACT_SHADOWS.length, thickness: 0.08, steps: 16 } as any : { intensity: 0.85, length: 0.32 }));
   if (hybrid) {
-    s.add(effects.ambientOcclusion({ name: "fc-ao", intensity: 0.48, radius: 0.65, density: 0.6 }));
+    s.add(effects.ambientOcclusion({ name: "fc-ao", ...HYBRID_AO }));
   }
   // phase 4 hybrid: the wet / glazed / ice pitch reflects the floods, hoardings and stands at grazing angles (S3, High+)
   const coarsePointer = typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)")?.matches ?? false);
@@ -1533,7 +1565,7 @@ export function applyVenue(h: WorldHandles, v: VenueSpec, mode: FcLookMode = fcL
   h.ground?.setMaterial(surfaces.ground);
   h.apron?.setMaterial(surfaces.apron);
   h.pitch?.setMaterial(surfaces.pitch);
-  h.scoreboard?.setMaterial(material.emissive({ color: v.hoarding, emissive: v.accent, emissiveIntensity: 0.4 }));
+  h.scoreboard?.setMaterial(material.emissive({ color: v.hoarding, emissive: v.accent, emissiveIntensity: mode === "hybrid" ? SCOREBOARD_GLOW : 0.4 }));
   for (const hd of h.hoardings) {
     if (!hd) continue;
     if (mode === "hybrid") {
@@ -1548,7 +1580,7 @@ export function applyVenue(h: WorldHandles, v: VenueSpec, mode: FcLookMode = fcL
     }
   }
   if (h.stripes) {
-    const st = stripeInstances(v);
+    const st = stripeInstances(v, mode);
     h.stripes.setInstances?.(st.transforms, st.colors);
     h.stripes.setVisible(v.stripes);
   }
