@@ -2968,6 +2968,7 @@ describe("Renderer", () => {
         mipmapFilter: "linear",
         addressModeU: "repeat",
         addressModeV: "mirror-repeat",
+        addressModeW: "clamp-to-edge",
         maxAnisotropy: 8
       }
     ]));

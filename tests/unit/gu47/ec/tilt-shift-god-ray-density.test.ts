@@ -149,7 +149,9 @@ describe("CPU mirror of the band CoC (tiltShiftCocPx)", () => {
 
   it("the shader carries the same constants", () => {
     expect(DOF_PREFILTER_GLSL).toContain("float ramp = max(0.05, 0.5 - halfBand);");
-    expect(DOF_PREFILTER_GLSL).toContain("if (u_tiltShift.w > 0.5) cocPx = tiltShiftCocPx(base, fullMax + 1);");
+    expect(DOF_PREFILTER_GLSL).toContain("if (u_tiltShift.w > 0.5) coc = tiltShiftCocPx(base, fullMax + 1);");
+    expect(DOF_PREFILTER_GLSL).toContain("nearCoc = min(nearCoc, coc);");
+    expect(DOF_PREFILTER_GLSL).toContain("farCoc += max(0.0, coc);");
   });
 });
 

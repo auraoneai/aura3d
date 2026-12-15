@@ -100,7 +100,13 @@ describe("transmission frame-graph binding", () => {
       const target = capturedTransmissionTarget(frame)!.target;
       releaseTransmissionFrame(frame);
       expect(capturedTransmissionTarget(frame)).toBeUndefined();
-      expect(() => bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, flags, item, () => {}, frame)).toThrow(/capture is unavailable/i);
+      const afterRelease = new Map<string, UniformValue>();
+      bindShaderFeatureUniforms({ "prd04.transmissionTarget": true }, flags, item, (name, value) => afterRelease.set(name, value), frame);
+      const fallback = afterRelease.get("a3d_prd04_transmissionSampler") as TextureBinding;
+      expect(fallback.texture).not.toBe(bound?.texture);
+      expect(fallback.texture?.data).toEqual(new Uint8Array([24, 24, 24, 255]));
+      expect(fallback.texture?.colorSpace).toBe("linear");
+      expect(afterRelease.get("a3d_prd04_transmissionSamplerSize")).toEqual(new Float32Array([1, 1]));
       releaseTransmissionScope(device, scope);
       expect(target.disposed).toBe(true);
     } finally {
@@ -234,8 +240,19 @@ describe("renderer physical transmission route", () => {
     const geometry = Geometry.box(), material = new PBRMaterial({ transmissionFactor: 0.5 });
     const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry, material, label: "glass" }] };
     try {
-      if (asynchronous) await expect(renderer.renderAsync({ source, frameId: 2 })).rejects.toMatchObject({ code: "TRANSMISSION_CAPTURE_UNAVAILABLE" });
-      else expect(() => renderer.render({ source, frameId: 2 })).toThrow(/transmission capture is unavailable/i);
+      if (direct) {
+        if (asynchronous) await expect(renderer.renderAsync({ source, frameId: 2 })).rejects.toMatchObject({ code: "TRANSMISSION_CAPTURE_UNAVAILABLE" });
+        else expect(() => renderer.render({ source, frameId: 2 })).toThrow(/transmission capture is unavailable/i);
+      } else {
+        // The HDR path keeps glass visible on tiers without a scene capture.
+        if (asynchronous) await renderer.renderAsync({ source, frameId: 2 });
+        else renderer.render({ source, frameId: 2 });
+        const uniforms = device.drawCommands.find(command => command.label === "glass")?.uniforms;
+        const binding = uniforms?.get("a3d_prd04_transmissionSampler") as TextureBinding;
+        expect(binding.texture?.data).toEqual(new Uint8Array([24, 24, 24, 255]));
+        expect(binding.texture?.colorSpace).toBe("linear");
+        expect(uniforms?.get("a3d_prd04_transmissionSamplerSize")).toEqual(new Float32Array([1, 1]));
+      }
       expect(device.drawCommands.some((command) => command.label === "prd04-transmission-scene-color-copy")).toBe(false);
       expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: false, mipCount: 0 }]);
     } finally {

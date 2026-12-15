@@ -23,6 +23,10 @@ function makeDevice(options: { maxBytes?: number; compressed?: boolean; floatLin
     getError: () => { const value = error; error = 0; return value; },
     isContextLost: () => lost,
     getParameter: (name: number) => name === c("MAX_VERTEX_ATTRIBS") ? 16 : name === c("MAX_TEXTURE_IMAGE_UNITS") ? 16 : name === c("MAX_SAMPLES") ? 4 : name === c("ACTIVE_TEXTURE") ? active : name === c("TEXTURE_BINDING_2D") ? binding : name === c("DRAW_FRAMEBUFFER_BINDING") ? drawFramebuffer : name === c("READ_FRAMEBUFFER_BINDING") ? readFramebuffer : name === c("DEPTH_WRITEMASK") ? depthMask : name === c("DEPTH_CLEAR_VALUE") ? depthClear : 0,
+    getInternalformatParameter: (target: number, format: number, pname: number) => {
+      if (target !== c("RENDERBUFFER") || pname !== c("SAMPLES")) throw new Error("Unexpected WebGL format query");
+      return format === c("RGBA8") ? new Int32Array([4, 2]) : new Int32Array();
+    },
     getExtension: (name: string) => options.compressed && name === "WEBGL_compressed_texture_s3tc" ? { COMPRESSED_RGBA_S3TC_DXT1_EXT: 0x83f1, COMPRESSED_RGB_S3TC_DXT1_EXT: 0x83f0 } : options.floatLinear && name === "OES_texture_float_linear" ? {} : null,
     createTexture: () => failCreate ? null : { id: ++id },
     createFramebuffer: () => ({ id: ++id, kind: "framebuffer" }),

@@ -97,17 +97,27 @@ describe("1. alpha-preserving output clears transparent by default", () => {
 describe("2. the alpha-preserving OutputPass route runs the device's neutral curve", () => {
   const variant = { toneMapping: "neutral", backgroundCoverage: false, overlay: false, fullCoverage: true } as const;
 
-  it("opaque and default-curve output sources are byte-identical to 5.6 (golden hashes)", () => {
-    // Hashes of the 5.6/next-5.7.0 sources before this change: opaque output compiles exactly the same shaders.
+  it("preserves opaque and default-curve output shaders including material dither and vignette", () => {
+    // Opaque goldens include per-material override codes (7bf9d744a) and the revised vignette exponent (fb47f877b).
     const golden: Record<string, string> = {
-      "srgb|false": "831cbf8fdc15bfae:642a4db99daedbc4",
-      "srgb|true": "f3a5b71da43a89a0:1587a5824d69ba68",
-      "display-p3|false": "7ee4b03def765089:19c809be0fb8a02f"
+      "srgb|false": "7498f5308ff9f83d:7f10bb70c370571d",
+      "srgb|true": "bfa4d50e53585f26:a5b413a78a954035",
+      "display-p3|false": "d7e965cce8ee6829:15959428f0fa01b0",
+      "display-p3|true": "d4c9178599276f54:9b9e19c7fa5c8a76"
     };
     for (const [key, hashes] of Object.entries(golden)) {
       const [outputColorSpace, grade] = key.split("|") as ["srgb" | "display-p3", string];
       const options = { ...variant, outputColorSpace, alphaMode: "opaque" as const, colorGrade: grade === "true" };
       expect(`${sha(outputFragmentGlsl(options))}:${sha(createOutputWgsl(options).webgpu.fragment)}`).toBe(hashes);
+      for (const shader of [outputFragmentGlsl(options), createOutputWgsl(options).webgpu.fragment]) {
+        expect(shader).toContain("floor(scene.a * 0.25)");
+        expect(shader).toContain("ditherMode == 2.0");
+        if (options.colorGrade) expect(shader).toContain("a3dOutputColorGrade(");
+      }
+      const vignetted = { ...options, vignette: true };
+      for (const shader of [outputFragmentGlsl(vignetted), createOutputWgsl(vignetted).webgpu.fragment]) {
+        expect(shader).toContain("1.5 + 0.25 * max(");
+      }
       // `neutralCurve: "khronos"` is the default, not a new variant.
       const khronos = { ...options, neutralCurve: "khronos" as const };
       expect(outputFragmentGlsl(khronos)).toBe(outputFragmentGlsl(options));

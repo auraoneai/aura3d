@@ -63,7 +63,7 @@ async function fixture() {
     createBindGroup(group: typeof groups[number]) { groups.push(group); return group; },
     createCommandEncoder: (descriptor: { label: string }) => ({
       beginRenderPass: () => ({
-        setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {},
+        setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {}, setStencilReference() {},
         draw() {}, drawIndexed() {}, end() {}
       }),
       finish: () => ({ label: descriptor.label })

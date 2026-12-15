@@ -553,7 +553,7 @@ export interface WebGL2DeviceOptions {
  * `frame`: one `getError` per frame.
  * `sampled`: `getError` on the first 30 frames after the device is created or restored, on any frame in which a
  * GPU resource or program was created or released, every 60th frame, and on every frame while an error is outstanding.
- * `off` (default): no frame error polling.
+ * `off` (default): no frame error polling. Repeated gl.getError calls force a synchronous CPU/GPU sync.
  */
 export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled" | "off";
 
