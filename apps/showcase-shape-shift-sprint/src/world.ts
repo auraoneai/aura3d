@@ -35,6 +35,7 @@ import {
   SHAPE_LINEAR,
   SUN_DIRECTION,
   TOKEN_LINEAR,
+  TOYBOX_WORLDS,
   WALL_LINEAR,
   sampleToyboxWorld
 } from "./look";
@@ -348,14 +349,16 @@ export function buildWorld(options: WorldOptions): World {
   }));
 
   const road = new Batch(roadSegmentMesh(), POOL.segments, roadTones(), SCROLL_BOUNDS);
-  addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.06, clearcoat: 0.56, fogStart: GAME_FOG_START }), false, true);
+  // 6.0 uplift (F5): the track, skirt and walls take the shared sun-shadow include, so the runner, walls and pickups cast
+  // onto them; the cream deck is laid in raised lacquer panels (3 across, 2 per segment) with 2.5 cm seams.
+  addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.06, clearcoat: 0.72, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025 }), false, true);
   add("road-skirt", skirtMesh(), toyToonSpec([1, 1, 1], {
-    rim: 0.14, clearcoat: 0.34, fogStart: GAME_FOG_START, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
+    rim: 0.14, clearcoat: 0.34, fogStart: GAME_FOG_START, receiveShadow: true, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
   }), false, true);
 
   const wallMeshes = [wallCellMesh(0), wallCellMesh(1), wallCellMesh(2)] as const;
   const walls = new Batch(wallMeshes[0], POOL.rows * 3, null, SCROLL_BOUNDS);
-  addBatch("walls", walls, toyToonSpec(WALL_LINEAR, { rim: 0.14, clearcoat: 0.38, fogStart: GAME_FOG_START }), true, true);
+  addBatch("walls", walls, toyToonSpec(WALL_LINEAR, { rim: 0.14, clearcoat: 0.38, fogStart: GAME_FOG_START, receiveShadow: true }), true, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
   addBatch("wall-contact", contact, contactSpec(0.32));
@@ -543,11 +546,14 @@ export function buildWorld(options: WorldOptions): World {
   const post = options.post ?? "full";
   if (post === "full") {
     builder
-      .add(effects.contactShadows({ length: 0.24, thickness: 0.05, steps: 16, intensity: 0.58, lights: "sun" }))
-      .add(effects.ambientOcclusion({ name: "toybox ao", intensity: 0.42, radius: 0.36 }))
-      .add(effects.cinematicBloom({ name: "bloom", threshold: 1.08, intensity: 0.22, radius: 0.38 }))
-      .add(effects.colorGrade({ name: "grade", contrast: 1.1, saturation: 1.15 }))
-      .add(effects.vignette({ name: "vignette", intensity: 0.16, color: "#2d2346" }));
+      // 6.0 uplift: production-strength contact shadow and GTAO (were 0.58 / 0.42) so the runner, walls, pickups and
+      // floating islands sit in the scene; bloom low enough that the tokens, rims and morph bursts glow; a filmic grade
+      // per Toybox World (patched on each milestone, see syncMilestoneWorld) and a plum vignette that frames the track.
+      .add(effects.contactShadows({ length: 0.5, thickness: 0.06, steps: 16, intensity: 1, lights: "sun" }))
+      .add(effects.ambientOcclusion({ name: "toybox ao", intensity: 1, radius: 1.2, falloff: 0.75 }))
+      .add(effects.cinematicBloom({ name: "bloom", threshold: 0.86, intensity: 0.55, radius: 0.48 }))
+      .add(effects.colorGrade({ name: "grade", contrast: 1.24, saturation: 1.22, ...TOYBOX_WORLDS[0]!.grade, lift: [-0.012, -0.012, -0.004], gain: [1.03, 1.0, 0.96] }))
+      .add(effects.vignette({ name: "vignette", intensity: 0.34, smoothness: 2, color: "#2d2346" }));
   } else if (post === "bloom") {
     builder.add(effects.cinematicBloom({ name: "bloom", threshold: 1.04, intensity: 0.26, radius: 0.38 }));
   } else if (post === "lite") {
@@ -598,6 +604,7 @@ export function buildWorld(options: WorldOptions): World {
       let trailAcc = 0;
       let trailCursor = 0;
 
+      let gradeLive = (options.post ?? "full") === "full";
       const worldLitNodes = ["road", "road-skirt", "walls", "rims", "tokens", "particles", "clouds"] as const;
       function syncMilestoneWorld(targetMilestone: number, dt: number, snap: boolean): void {
         if (snap) worldCursor = targetMilestone;
@@ -617,6 +624,9 @@ export function buildWorld(options: WorldOptions): World {
           h.setUniform?.("fogColor", [...w.fog]);
           h.setUniform?.("fogLow", [...w.fogLow]);
           h.setUniform?.("sunTint", [...w.sunTint]);
+        }
+        if (gradeLive) {
+          try { app.post?.setEffect("colorGrade", { temperature: w.grade.temperature, tint: w.grade.tint, vibrance: w.grade.vibrance }); } catch { gradeLive = false; }
         }
       }
 

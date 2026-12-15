@@ -89,8 +89,8 @@ describe("Cumulus Dash art direction (GU47 WP-35)", () => {
     expect(storm.fog.far).toBeGreaterThanOrEqual(520);
     expect(storm.fog.maxOpacity).toBeLessThanOrEqual(0.28);
     expect(storm.fog.density).toBeLessThanOrEqual(0.0006);
-    expect(storm.grade.temperature).toBe(0.08);
-    expect(storm.vignette.intensity).toBe(0.2);
+    expect(storm.grade.temperature).toBe(0.12); // 6.0 uplift: warmer filmic storm grade
+    expect(storm.vignette.intensity).toBe(0.36);
     expect(storm.signature.rainbowDeg).toEqual([40, 42]);
     expect(CUMULUS_PALETTE.amber).toBe("#ffb347");
   });

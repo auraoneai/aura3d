@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "5fb42b97db88cf127773ba9724a4ee9be01ffc5facf1f56ea41c9a9e9a453edd"
+          "sha256": "2687acad2a4113dd339c25fcae4537fe9b3e86dd118daeed31eb9d984f8d5b60"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -2719,7 +2719,7 @@
         },
         {
           "path": "apps/showcase-cross-hop/src/game/look.ts",
-          "sha256": "3ed1e2d812f664b27ade66a10145b12e9cc2f31a2434b1a7cf6bab288b44de14"
+          "sha256": "862e624da61688f3a5627cfdeb8ed791b5b08cc688e159d0df13e97cb954574c"
         },
         {
           "path": "apps/showcase-cross-hop/src/styles.css",
@@ -4271,7 +4271,7 @@
       },
       "source": {
         "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-        "sha256": "33560533981b4a2460dc2dfdd9510d093178edbec62b7ae72a4ac75b1095cbec"
+        "sha256": "2622c5ab0198edeb6342226452eef8c5a3736c2080f637689d1a8dd613b4bbb9"
       },
       "sourceDependencies": [
         {
@@ -4280,7 +4280,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
-          "sha256": "7aa85aad9042de90f4e8c1be86939c74c56ef4a065b0961f10ac1354be95f707"
+          "sha256": "cd03b26b458c571ade9844084184b0810c68193d58c892fa3963e472d7c85176"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/game.ts",
@@ -4308,7 +4308,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/ui.ts",
-          "sha256": "1165b0ec63bd661160a8e207f10e0620a4730bd2505c286064f6af9166dd3af3"
+          "sha256": "b948a536c9959f0d91bc17d6ae4fce039e11053093d783da765f3f90d34fbbc7"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -4393,11 +4393,11 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
-          "sha256": "33560533981b4a2460dc2dfdd9510d093178edbec62b7ae72a4ac75b1095cbec"
+          "sha256": "2622c5ab0198edeb6342226452eef8c5a3736c2080f637689d1a8dd613b4bbb9"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
-          "sha256": "7aa85aad9042de90f4e8c1be86939c74c56ef4a065b0961f10ac1354be95f707"
+          "sha256": "cd03b26b458c571ade9844084184b0810c68193d58c892fa3963e472d7c85176"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/game.ts",
@@ -4425,7 +4425,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/ui.ts",
-          "sha256": "1165b0ec63bd661160a8e207f10e0620a4730bd2505c286064f6af9166dd3af3"
+          "sha256": "b948a536c9959f0d91bc17d6ae4fce039e11053093d783da765f3f90d34fbbc7"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -4505,7 +4505,7 @@
       "sourceDependencies": [
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "ff210dbfddb4b403f59aa38ef3819bf3a0eed0b5663808cf06e697c8b3d3b4b4"
+          "sha256": "f552641ccb6f3aa94efb845d56a3fa0c010aad11b3dbb07a7289373627b4af72"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -4529,7 +4529,7 @@
         },
         {
           "path": "examples/ninja-runner-port/districtLook.ts",
-          "sha256": "b2dea7890bce9682a10fc5656a98f7bc6768cd53a07fb896f99e472a91f68ff7"
+          "sha256": "e5243b50924f081b7035d26b50f35d61cac437e26f76f7c9223a5248390ef181"
         },
         {
           "path": "examples/ninja-runner-port/palette.ts",
@@ -4633,7 +4633,7 @@
         },
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "ff210dbfddb4b403f59aa38ef3819bf3a0eed0b5663808cf06e697c8b3d3b4b4"
+          "sha256": "f552641ccb6f3aa94efb845d56a3fa0c010aad11b3dbb07a7289373627b4af72"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -4657,7 +4657,7 @@
         },
         {
           "path": "examples/ninja-runner-port/districtLook.ts",
-          "sha256": "b2dea7890bce9682a10fc5656a98f7bc6768cd53a07fb896f99e472a91f68ff7"
+          "sha256": "e5243b50924f081b7035d26b50f35d61cac437e26f76f7c9223a5248390ef181"
         },
         {
           "path": "examples/ninja-runner-port/palette.ts",
@@ -5189,7 +5189,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "8e7017bbf3c9ff9533f0c9ba4699a83b747eea0440275e16177e3fb603b3367a"
+          "sha256": "2546400f6b6ba18d3da39dd2bdf8315787feeb31bcc3667e051cf0cdaf6663f3"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -5213,7 +5213,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/art/colorScript.ts",
-          "sha256": "671478bb0da90b82dd152eb58c55197b0d140df37f75e80e43c829f6ae130557"
+          "sha256": "92d2b701baee182a6895c34d5232c4fc20d3640b85a0ce606b208411eef7a4a2"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -5826,7 +5826,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "8e7017bbf3c9ff9533f0c9ba4699a83b747eea0440275e16177e3fb603b3367a"
+          "sha256": "2546400f6b6ba18d3da39dd2bdf8315787feeb31bcc3667e051cf0cdaf6663f3"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -5850,7 +5850,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/art/colorScript.ts",
-          "sha256": "671478bb0da90b82dd152eb58c55197b0d140df37f75e80e43c829f6ae130557"
+          "sha256": "92d2b701baee182a6895c34d5232c4fc20d3640b85a0ce606b208411eef7a4a2"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -6593,11 +6593,11 @@
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
-          "sha256": "ff97310acfd807200667d00a0ec5fb985d0365e8037d04e9f78c8db1f78a59e7"
+          "sha256": "459bf12446e9fa0ad002adca23ee40a5c3d0d4c2b8895abedd3454773a5d2b8f"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/look.ts",
-          "sha256": "85ac4999705fcd2258df3773aaa96be916782beb694d42c9797a1421f00421fe"
+          "sha256": "c3a2af457ea9881ebf5c17a33be9848e3e276918c727798ff95f83698d5d7c7f"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/presentation.ts",
@@ -6676,7 +6676,7 @@
         },
         {
           "path": "apps/showcase-number-surge/src/world.ts",
-          "sha256": "771b41139b4529d2d47b4f0c93b1d46ae71bce6d303e46dcb03d956917210d30"
+          "sha256": "92d42b157a46f90dd70d06686cb060f80f69cc58f69d0dfdd2a4fc7651dab62f"
         },
         {
           "path": "apps/showcase-number-surge/src/look.ts",
@@ -6759,11 +6759,11 @@
         },
         {
           "path": "apps/showcase-splat-turf/src/world.ts",
-          "sha256": "3c717a66b05df72a0e5a128d1e6b0f4cb8ebbd77fd540c676adef5a1d789700d"
+          "sha256": "12ee3fe24c939bd6ac544da05f7640357ce1d90ff1b2040e7a21b8c52c6fa5be"
         },
         {
           "path": "apps/showcase-splat-turf/src/look.ts",
-          "sha256": "e463fb4fdfa08bdff9e217adc0875ca4b8fb485bf14985881917058fbc91e87b"
+          "sha256": "49d32377cb772c8346b7e3851c040c0eb2eff11cb56fe0396bfc04dfc7838e9e"
         },
         {
           "path": "apps/showcase-splat-turf/src/presentation.ts",
@@ -6842,7 +6842,7 @@
         },
         {
           "path": "apps/showcase-polarity-orbs/src/world.ts",
-          "sha256": "a932618da4f3a2e5943fa096f2a0209ec92333a81b3707a056b7f54ceda96c77"
+          "sha256": "c2ab6a173b7abdd6b160d18a50971bf810bb7e236013d2635504eba9a35774b6"
         },
         {
           "path": "apps/showcase-polarity-orbs/src/look.ts",

@@ -27,9 +27,11 @@ export const LOOK = {
   /** Architectural skate-park slate underside beneath the floating gesso deck. */
   keel: "#584476",
   post: {
-    bloom: { intensity: 0.3, threshold: 0.86, scatter: 0.58 },
-    grade: { contrast: 1.06, saturation: 1.08, vibrance: 0.08, temperature: 0.02, gain: 1 },
-    vignette: { intensity: 0.14, color: "#2b1c3d" }
+    // 6.0 uplift: production bloom on the HDR sun disc, carnival bulbs, cans and paint bursts; a filmic sunlit grade
+    // (warm highlights, plum-cool lift, vibrance on the paint) and a plum vignette that frames the kart.
+    bloom: { intensity: 0.6, threshold: 0.8, scatter: 0.62 },
+    grade: { contrast: 1.24, saturation: 1.22, vibrance: 0.34, temperature: 0.08, tint: 0.03, lift: [-0.014, -0.016, -0.004] as [number, number, number], gain: [1.05, 1.0, 0.96] as [number, number, number] },
+    vignette: { intensity: 0.34, smoothness: 2, color: "#2b1c3d" }
   },
   road: "#ffffff",
   roadEdge: "#34224a",

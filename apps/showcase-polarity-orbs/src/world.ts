@@ -300,9 +300,11 @@ export function buildWorld(_options: WorldOptions): World {
         affectsBackground: false
       })
     )
-    .add(effects.contactShadows({ length: 0.3, thickness: 0.18, steps: 12, intensity: 0.6 }))
-    .add(effects.ambientOcclusion({ name: "ssao", intensity: 0.36, radius: 0.6 }))
-    .add(effects.screenSpaceReflections({ name: "deck-ssr", intensity: 0.42, roughness: 0.22, maxDistance: 28, thickness: 0.25 }))
+    // 6.0 uplift: contact shadow and GTAO at production strength (were 0.6 / 0.36) so the ball, orbs, coils, arches and
+    // crystal islands sit on the board; a wetter ferrofluid slate (SSR 0.42 -> 0.6).
+    .add(effects.contactShadows({ length: 0.42, thickness: 0.18, steps: 12, intensity: 0.92 }))
+    .add(effects.ambientOcclusion({ name: "ssao", intensity: 1, radius: 1.4, falloff: 0.75 }))
+    .add(effects.screenSpaceReflections({ name: "deck-ssr", intensity: 0.6, roughness: 0.22, maxDistance: 28, thickness: 0.25 }))
     .add(
       effects.trail({
         name: "ball-trail",
@@ -315,18 +317,22 @@ export function buildWorld(_options: WorldOptions): World {
         minVertexDistance: 0.06
       })
     )
-    .add(effects.cinematicBloom({ name: "bloom", intensity: 0.34, threshold: 0.88, radius: 0.36, color: "#cfe8ff" }))
+    // 6.0 uplift: production bloom on the plasma orbs, conduits and trail; a filmic cyber grade (cool teal shadows, warm
+    // magnetic highlights, vibrance) re-tinted per polarity (syncPolarityGrade: warmer on the red pole, colder on the blue); a deeper vignette.
+    .add(effects.cinematicBloom({ name: "bloom", intensity: 0.7, threshold: 0.76, radius: 0.48, color: "#cfe8ff" }))
     .add(
       effects.colorGrade({
         name: "cyber-grade",
-        contrast: 1.07,
-        saturation: 1.08,
-        vibrance: 0.12,
-        tint: 0.03,
-        temperature: -0.03
+        contrast: 1.17,
+        saturation: 1.1,
+        vibrance: 0.28,
+        tint: 0.05,
+        temperature: -0.07,
+        lift: [0.0, 0.006, 0.022],
+        gain: [1.05, 1.0, 0.97]
       })
     )
-    .add(effects.vignette({ name: "vignette", intensity: 0.22, smoothness: 0.64 }));
+    .add(effects.vignette({ name: "vignette", intensity: 0.38, smoothness: 2 }));
 
   const add = (id: string, mesh: MeshData, spec: CustomSpec, castShadow = false, receiveShadow = false): void => {
     builder.add(
@@ -514,6 +520,16 @@ export function buildWorld(_options: WorldOptions): World {
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
+      /* 6.0 uplift: the cyber grade follows the polarity: warm magenta-red pole (mix 0) to cold teal-blue pole (mix 1). */
+      let gradeMix = -1;
+      let gradeLive = true;
+      const syncPolarityGrade = (m: number): void => {
+        if (!gradeLive || Math.abs(m - gradeMix) < 0.02) return;
+        gradeMix = m;
+        try {
+          app.post?.setEffect("colorGrade", { temperature: 0.06 - 0.2 * m, tint: 0.08 - 0.06 * m });
+        } catch { gradeLive = false; /* no runtime grade on this chain */ }
+      };
       const handles = new Map<string, NodeHandle>();
       const node = (id: string): NodeHandle => {
         let h = handles.get(id);
@@ -673,6 +689,7 @@ export function buildWorld(_options: WorldOptions): World {
           if (!layer.glow) h.setUniform?.("uMix", mix);
         }
         updateBackdrop(node, o.distance, elapsed, mix, reducedMotion);
+        syncPolarityGrade(mix);
 
         /* Road in scrolling frame (zero per-frame array/spread allocations) */
         const distance = o.distance;

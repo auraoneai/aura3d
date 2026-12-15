@@ -66,6 +66,7 @@ export const CROSS_HOP_PALETTE = {
   coinGold: "#ffc531"
 } as const;
 
+// 6.0 uplift: every theme's bloom runs at production strength (lamps, coins, headlights, neon and the sun glow bloom).
 export const THEME_LOOKS: readonly ThemeLook[] = [
   {
     timeOfDay: "dawn",
@@ -78,7 +79,7 @@ export const THEME_LOOKS: readonly ThemeLook[] = [
     fog: { mode: "linear", color: "#b9cfe0", near: 165, far: 460, maxOpacity: 0.18, heightFalloff: 0 },
     post: "daylight-outdoor",
     grade: { contrast: 1.16, saturation: 1.16, temperature: 0.05 },
-    bloom: { intensity: 0.1, threshold: 1.4 },
+    bloom: { intensity: 0.36, threshold: 0.92 },
     exposureEv: 0,
     tiltShift: { bandWidth: 0.34, maxBlur: 0 },
     sweep: { azimuthDeg: 14, elevationDeg: 6 },
@@ -98,7 +99,7 @@ export const THEME_LOOKS: readonly ThemeLook[] = [
     fog: { mode: "linear", color: "#d8d4c6", near: 175, far: 480, maxOpacity: 0.16, heightFalloff: 0 },
     post: "daylight-outdoor",
     grade: { contrast: 1.14, saturation: 1.08, temperature: -0.04 },
-    bloom: { intensity: 0.06, threshold: 1.6 },
+    bloom: { intensity: 0.36, threshold: 0.92 },
     exposureEv: 0,
     tiltShift: { bandWidth: 0.36, maxBlur: 0 },
     sweep: { azimuthDeg: 10, elevationDeg: -4 },
@@ -118,7 +119,7 @@ export const THEME_LOOKS: readonly ThemeLook[] = [
     fog: { mode: "linear", color: "#e8b98a", near: 165, far: 455, maxOpacity: 0.20, heightFalloff: 0 },
     post: "cinematic-film",
     grade: { contrast: 1.16, saturation: 1.16, temperature: 0.18 },
-    bloom: { intensity: 0.14, threshold: 1.2 },
+    bloom: { intensity: 0.36, threshold: 0.92 },
     exposureEv: 0,
     tiltShift: { bandWidth: 0.32, maxBlur: 0 },
     sweep: { azimuthDeg: 8, elevationDeg: -6 },
@@ -138,7 +139,7 @@ export const THEME_LOOKS: readonly ThemeLook[] = [
     fog: { mode: "linear", color: "#6b3a34", near: 155, far: 440, maxOpacity: 0.22, heightFalloff: 0 },
     post: "arena-fight",
     grade: { contrast: 1.16, saturation: 1.14, temperature: 0.2 },
-    bloom: { intensity: 0.5, threshold: 0.75 },
+    bloom: { intensity: 0.8, threshold: 0.74 },
     exposureEv: 0.1,
     tiltShift: { bandWidth: 0.32, maxBlur: 0 },
     sweep: { azimuthDeg: 6, elevationDeg: -4 },
@@ -158,7 +159,7 @@ export const THEME_LOOKS: readonly ThemeLook[] = [
     fog: { mode: "linear", color: "#1a2440", near: 150, far: 430, maxOpacity: 0.24, heightFalloff: 0 },
     post: "neon-night",
     grade: { contrast: 1.16, saturation: 1.16, temperature: -0.2 },
-    bloom: { intensity: 0.45, threshold: 0.9 },
+    bloom: { intensity: 0.8, threshold: 0.82 },
     exposureEv: 0.15,
     tiltShift: { bandWidth: 0.3, maxBlur: 0 },
     sweep: { azimuthDeg: 6, elevationDeg: 2 },
@@ -178,7 +179,7 @@ export const THEME_LOOKS: readonly ThemeLook[] = [
     fog: null,
     post: "product-studio",
     grade: { contrast: 1.12, saturation: 1.18, temperature: 0 },
-    bloom: { intensity: 0.08, threshold: 1.5 },
+    bloom: { intensity: 0.36, threshold: 0.92 },
     exposureEv: 0,
     tiltShift: { bandWidth: 0.36, maxBlur: 0 },
     sweep: { azimuthDeg: 12, elevationDeg: 0 },
@@ -284,6 +285,7 @@ export interface VividLook {
   readonly exposureEv: number;
 }
 
+// 6.0 uplift: vivid bloom x2.5 with a lower threshold so coins, lamps and headlights glow on every theme.
 export const VIVID_LOOKS: readonly VividLook[] = [
   { // 0 Meadow Roads: clear morning — lowered hemisphere fill ~18% for crisp tonal spread >= 145
     sun: { elevationDeg: 40, azimuthDeg: -62, color: "#ffe6c4", intensity: 2.1 },
@@ -293,7 +295,7 @@ export const VIVID_LOOKS: readonly VividLook[] = [
     fog: { mode: "linear", color: "#a8cbe8", density: 0, near: 175, far: 480, maxOpacity: 0.16 },
     floor: "#3f8a46",
     grade: { contrast: 1.22, saturation: 1.2, temperature: 0.02 },
-    bloom: { intensity: 0.12, threshold: 0.95 },
+    bloom: { intensity: 0.3, threshold: 0.88 },
     exposureEv: -0.1
   },
   { // 1 Downtown Trams: bright overcast noon
@@ -304,7 +306,7 @@ export const VIVID_LOOKS: readonly VividLook[] = [
     fog: { mode: "linear", color: "#b8cadc", density: 0, near: 180, far: 490, maxOpacity: 0.15 },
     floor: "#5f8a46",
     grade: { contrast: 1.22, saturation: 1.18, temperature: -0.02 },
-    bloom: { intensity: 0.1, threshold: 1.0 },
+    bloom: { intensity: 0.3, threshold: 0.93 },
     exposureEv: -0.1
   },
   { // 2 Riverbend: amber golden hour
@@ -315,7 +317,7 @@ export const VIVID_LOOKS: readonly VividLook[] = [
     fog: { mode: "linear", color: "#f2b884", density: 0, near: 170, far: 470, maxOpacity: 0.17 },
     floor: "#5e8f3e",
     grade: { contrast: 1.22, saturation: 1.18, temperature: 0.06 },
-    bloom: { intensity: 0.16, threshold: 0.9 },
+    bloom: { intensity: 0.4, threshold: 0.83 },
     exposureEv: -0.1
   },
   { // 3 Emberline: lava-lit dusk
@@ -326,7 +328,7 @@ export const VIVID_LOOKS: readonly VividLook[] = [
     fog: { mode: "linear", color: "#a85a44", density: 0.006, near: 155, far: 440, maxOpacity: 0.22 },
     floor: "#4e5548",
     grade: { contrast: 1.18, saturation: 1.14, temperature: 0.1 },
-    bloom: { intensity: 0.32, threshold: 0.8 },
+    bloom: { intensity: 0.8, threshold: 0.73 },
     exposureEv: 0.1
   },
   { // 4 Neon District: lamplit night under a blue moon
@@ -337,7 +339,7 @@ export const VIVID_LOOKS: readonly VividLook[] = [
     fog: { mode: "linear", color: "#2e2c6e", density: 0.005, near: 150, far: 435, maxOpacity: 0.22 },
     floor: "#3f5a52",
     grade: { contrast: 1.18, saturation: 1.2, temperature: -0.08 },
-    bloom: { intensity: 0.4, threshold: 0.82 },
+    bloom: { intensity: 0.9, threshold: 0.75 },
     exposureEv: 0.2
   },
   { // 5 Critter Core: candy dusk (GU47 phase 6, panel g14p6r1 3/0/0; the phase-5 dusk sky and candy rafts on the vivid look)
@@ -348,7 +350,7 @@ export const VIVID_LOOKS: readonly VividLook[] = [
     fog: { mode: "linear", color: "#e8a08c", density: 0, near: 170, far: 470, maxOpacity: 0.16 },
     floor: "#5e9a5a",
     grade: { contrast: 1.22, saturation: 1.18, temperature: 0.06 },
-    bloom: { intensity: 0.2, threshold: 0.88 },
+    bloom: { intensity: 0.5, threshold: 0.81 },
     exposureEv: 0
   }
 ];

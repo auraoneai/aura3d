@@ -381,6 +381,9 @@ async function boot(): Promise<void> {
   const fallbackLab = labAppOptions(readLabFlags(), { backend: "auto" });
   const lab = (window as unknown as { __AURA_LAB_APP_OPTIONS__?: { renderer?: Record<string, unknown>; output?: Record<string, unknown>; worker?: { fallback: "main-thread"; createWorker?: () => Worker } } }).__AURA_LAB_APP_OPTIONS__ ?? fallbackLab;
   const lut = STORM ? createGradingLut("cinema-warm", 16) : null;
+  // 6.0: the engine publishes the page's ready marker at the first complete frame, which lands while the loading overlay
+  // still covers the canvas (it compiles, warms programs and fades after that). Hold the marker until the overlay is gone.
+  const releaseRouteReady = holdRouteReadyMarker();
   app = createAuraApp(canvas, {
     autoStart: false,
     pixelRatio: { max: computeMaxPixelRatio(), min: 1 },
@@ -409,7 +412,43 @@ async function boot(): Promise<void> {
   stepper.tick(last);
   ready = true;
   scheduleLoop();
-  ui.ready();
+  await ui.ready();
+  releaseRouteReady();
+}
+
+/**
+ * Defers the page-level route marker (`data-aura3d-ready="true"`, `window.__AURA3D_ROUTE_READY__`) until the returned
+ * release runs. A MutationObserver takes the engine's early "true" back in the same task (its microtask runs before any
+ * other task can read the attribute) and keeps the route object; `"error"` passes through untouched. Release is
+ * idempotent and re-publishes whatever the engine wrote.
+ */
+function holdRouteReadyMarker(): () => void {
+  const body = document.body;
+  const page = window as unknown as { __AURA3D_ROUTE_READY__?: unknown };
+  let held: unknown;
+  let engineReady = false;
+  let released = false;
+  const take = (): void => {
+    if (body.dataset.aura3dReady !== "true") return;
+    engineReady = true;
+    held = page.__AURA3D_ROUTE_READY__ ?? held;
+    delete body.dataset.aura3dReady;
+    delete page.__AURA3D_ROUTE_READY__;
+  };
+  const observer = typeof MutationObserver === "function" ? new MutationObserver(take) : null;
+  observer?.observe(body, { attributes: true, attributeFilter: ["data-aura3d-ready"] });
+  take();
+  return () => {
+    if (released) return;
+    released = true;
+    observer?.disconnect();
+    take();
+    if (body.dataset.aura3dReady === "error") return;
+    // Not published yet (a slow first frame): the observer is gone, so the engine's own write lands after the overlay.
+    if (!engineReady) return;
+    body.dataset.aura3dReady = "true";
+    if (held !== undefined) page.__AURA3D_ROUTE_READY__ = held;
+  };
 }
 
 boot().catch((error) => {

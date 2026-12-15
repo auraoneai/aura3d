@@ -53,7 +53,7 @@ import {
   type PooledEntityModelType,
   type SkyIslandVariantKey
 } from "./art/proceduralModels";
-import { STAGE_LOOK, lookAt, lookDistance, lookParams, type LookMode, type LookParams, type ResolvedLook } from "./art/colorScript";
+import { SERPENT_VIBRANCE, STAGE_LOOK, lookAt, lookDistance, lookParams, type LookMode, type LookParams, type ResolvedLook } from "./art/colorScript";
 import { createLookDriver, type LookAppLike, type LookNodeHandle } from "./art/lookRuntime";
 import { SERPENT_RUNNER_TRAIL, registerSerpentVfx, serpentRainPreset } from "./art/vfx";
 import { createAmbientFx } from "./art/ambientFx";
@@ -68,9 +68,9 @@ const f32 = (a: readonly number[]): Float32Array => Float32Array.from(a);
 
 /** Entities kept alive per type (the road keeps roughly 900 m of entities alive). */
 /** Verge lanterns: pleated washi paper, lit, with a warm inner glow that never clips to white. */
-const VERGE_LANTERN_MAT = material.pbr({ color: "#f3d3a0", emissive: "#ff9f3a", emissiveIntensity: 0.45, roughness: 0.85, metallic: 0, practical: true });
+const VERGE_LANTERN_MAT = material.pbr({ color: "#f3d3a0", emissive: "#ff9f3a", emissiveIntensity: 1.1, roughness: 0.85, metallic: 0, practical: true });
 /** Spark orbs (gameplay pickups, teal keeps their meaning): lit jade glass with a restrained teal core glow. */
-const SPARK_ORB_MAT = material.pbr({ color: "#a9eedc", emissive: "#3fcfa8", emissiveIntensity: 0.7, roughness: 0.18, metallic: 0, practical: true });
+const SPARK_ORB_MAT = material.pbr({ color: "#a9eedc", emissive: "#3fcfa8", emissiveIntensity: 1.6, roughness: 0.18, metallic: 0, practical: true });
 
 /** Metres behind the runner at which a passed road entity stops being drawn (the chase eye sits ~5.75 m back). */
 export const ENTITY_BEHIND_CUTOFF = 4.2;
@@ -763,11 +763,14 @@ export function buildWorld(options: WorldOptions = {}): World {
     // cinematic bloom, subtle golden sun shafts, per-stage grade, vignette 0.22, and FXAA (never depthOfField / motionBlur).
     builder
       .add(effects.fog({ name: "sky-haze", mode: "linear", color: first.fog.color, near: 220, far: 720, maxOpacity: 0.24, density: 0.0008, intensity: 0.08, affectsBackground: false }))
-      .add(effects.ambientOcclusion({ name: "ao", intensity: 0.36, radius: 0.68, density: 0.56 }))
-      .add(effects.cinematicBloom({ name: "bloom", intensity: first.bloom.intensity, threshold: first.bloom.threshold, color: "#fff0d8", radius: 0.48, softKnee: 0.55 }))
+      // 6.0 uplift: GTAO at production strength (was 0.36) so torii feet, lanterns, bolsters and the runner sit on the
+      // spine; a screen-space contact shadow pins the runner's feet to the plates.
+      .add(effects.ambientOcclusion({ name: "ao", intensity: 1, radius: 1.6, density: 0.7, falloff: 0.75 }))
+      .add(effects.contactShadows({ length: 0.4, thickness: 0.06, steps: 16, intensity: 0.9 }))
+      .add(effects.cinematicBloom({ name: "bloom", intensity: first.bloom.intensity, threshold: first.bloom.threshold, color: "#fff0d8", radius: 0.55, softKnee: 0.55 }))
       .add(effects.godRays({ name: "sun-shafts", source: "sun", intensity: 0.06, decay: 0.94, density: 0.45, samples: 32, color: first.sun.color }))
-      .add(effects.colorGrade({ name: "grade", temperature: first.grade.temperature, tint: first.grade.tint, saturation: first.grade.saturation, contrast: first.grade.contrast }))
-      .add(effects.vignette({ name: "vignette", intensity: 0.22 }))
+      .add(effects.colorGrade({ name: "grade", temperature: first.grade.temperature, tint: first.grade.tint, saturation: first.grade.saturation, contrast: first.grade.contrast, vibrance: SERPENT_VIBRANCE }))
+      .add(effects.vignette({ name: "vignette", intensity: 0.36, smoothness: 2 }))
       .add(effects.volumetricFog({ name: "god rays", density: 0, intensity: 0, volumetricQuality: "off", color: first.sun.color, godRayDensity: 0 }))
       .add(effects.chromaticAberration({ name: "aberration", intensity: 0.003 }))
       .add(effects.antiAlias({ name: "aa", mode: "fxaa" }));

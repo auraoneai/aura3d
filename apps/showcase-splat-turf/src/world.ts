@@ -67,7 +67,7 @@ import {
   idolInstancedNode
 } from "./art/idol";
 import type { CameraPose, Shown } from "./presentation";
-import { glowSpec, hazed, sunsetSkyOptions, type Haze } from "./art/haze";
+import { glowSpec, hazed, sunShadowedDeck, sunsetSkyOptions, type Haze } from "./art/haze";
 import { RUN_FRAME_BOUNDS, addScenery } from "./scenery";
 import { ballSquash, contactShadowSpec, glossyBallSpec } from "./art/ball";
 import {
@@ -85,6 +85,8 @@ export const ROAD_WIDTH = 6.4;
 export const EDGE_X = 3.35;
 export const CELL_Y = 0.022;
 export const GRID_CELLS = CONFIG.RUN_LENGTH * CONFIG.GRID_COLS;
+/** 6.0 uplift: raised gesso deck tiles per 6.4 x 1 m road row (4 across, 1 along). */
+export const DECK_CELLS = [4, 1] as const;
 
 export const BATCH_IDS = [
   "road",
@@ -451,7 +453,8 @@ export function buildWorld(options: WorldOptions): World {
     EDGE_X
   );
 
-  addBatch("road", road, PROGRAMS.toon("#f7f4ec"), { cast: false, receive: true });
+  // 6.0 uplift (F5): the gesso deck takes the shared sun-shadow include and is laid in raised 1.6 x 1 m tiles.
+  addBatch("road", road, sunShadowedDeck(PROGRAMS.toon("#f7f4ec"), DECK_CELLS), { cast: false, receive: true });
   addPbrBatch(
     "edges",
     edges,
@@ -509,12 +512,14 @@ export function buildWorld(options: WorldOptions): World {
 
   // Sunlit Eevee wet-paint post stack: contact shadows, SSAO, wet-ink SSR, cinematic bloom, grade & subtle vignette (haze handled per-material in NEAR/CLOUD/FAR_HAZE so sky dome stays 100% crisp).
   builder
-    .add(effects.contactShadows({ length: 0.28, thickness: 0.14, steps: 12, intensity: 0.52 }))
-    .add(effects.ambientOcclusion({ name: "ao", intensity: 0.38, radius: 0.55 }))
-    .add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.12, roughness: 0.18 }))
+    // 6.0 uplift: contact shadow and GTAO at production strength (were 0.52 / 0.38) so the kart, rollers, cans, buckets
+    // and lamp posts sit on the deck; wet-ink SSR strong enough to read on fresh paint (was 0.12).
+    .add(effects.contactShadows({ length: 0.4, thickness: 0.14, steps: 12, intensity: 0.9 }))
+    .add(effects.ambientOcclusion({ name: "ao", intensity: 1, radius: 1.4, falloff: 0.75 }))
+    .add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.32, roughness: 0.18 }))
     .add(effects.cinematicBloom({ name: "bloom", intensity: LOOK.post.bloom.intensity, threshold: LOOK.post.bloom.threshold }))
     .add(effects.colorGrade({ name: "grade", ...LOOK.post.grade }))
-    .add(effects.vignette({ name: "vignette", intensity: LOOK.post.vignette.intensity, color: LOOK.post.vignette.color }));
+    .add(effects.vignette({ name: "vignette", intensity: LOOK.post.vignette.intensity, smoothness: LOOK.post.vignette.smoothness, color: LOOK.post.vignette.color }));
 
   return {
     scene: builder,
