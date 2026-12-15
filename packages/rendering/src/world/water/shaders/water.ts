@@ -13,16 +13,10 @@ import type { ShaderChunk } from "../../../contracts/program.js";
 const glsl = /* glsl */ `
 uniform mat4 u_viewProjection;
 uniform vec4 u_viewDepth;
-uniform sampler2D u_flowMap;
-uniform float u_detailSize;
 uniform float u_reflectionScale;
 uniform float u_opacity;
 uniform float u_causticScale;
 uniform float u_causticStrength;
-uniform sampler2D u_normal0;
-uniform sampler2D u_normal1;
-uniform vec2 u_flow0;
-uniform vec2 u_flow1;
 uniform float u_normalScale;
 uniform highp sampler2D u_sceneDepth;    // aura.scene.depth (C-01)
 uniform sampler2D u_sceneColor;          // aura.scene.color.copy (C-01)

@@ -408,6 +408,7 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_flowMap", new TextureBinding({ name: "u_flowMap", texture: opts.flowMap ?? normal0, sampler: REPEAT })],
           ["u_flow0", new Float32Array([Math.cos(direction) * speed, Math.sin(direction) * speed])],
           ["u_flow1", new Float32Array([opts.flowMap ? 1 : 0, speed])],
+          ["u_flowMapSize", opts.flowMapSize ?? opts.detailSize ?? 4],
           ["u_detailSize", opts.detailSize ?? 4],
           ["u_reflectionScale", opts.reflectionScale ?? 1],
           ["u_opacity", opts.opacity ?? 1],

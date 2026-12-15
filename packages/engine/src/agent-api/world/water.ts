@@ -46,6 +46,8 @@ export interface AuraWaterOptions extends AuraWorldNodeBase {
   readonly environment?: AuraEnvironmentProfile;
   /** Linear RG encodes signed XZ flow (0.5 is still). UV repeats in world space. */
   readonly flowMap?: Texture;
+  /** Metres per flow-map repeat in XZ, independent of the normals. Defaults to detailSize. */
+  readonly flowMapSize?: number;
   /** Two phase-offset linear tangent normals, RG in [0,1]. */
   readonly normalMaps?: readonly [Texture, Texture];
   /** World metres per repeat. */
@@ -57,6 +59,7 @@ export interface AuraWaterOptions extends AuraWorldNodeBase {
   readonly causticStrength?: number;
   readonly causticScale?: number;
   readonly normalScale?: number;
+  /** Signed metres per second, multiplied by the decoded RG direction when mapped. */
   readonly normalSpeed?: number;
   readonly reflection?: AuraTiered<"ibl" | "ssr" | "planar">;
   readonly reflectionLayers?: readonly string[];
@@ -254,11 +257,11 @@ export function worldWater(options: AuraWaterOptions): AuraWaterBuilder {
   }
   if (options.normalMaps && options.normalMaps.length !== 2) throw new RangeError("world.water: two normal maps required");
   for (const key of ["height", "normalSpeed", "flowDirectionDeg", "normalScale", "reflectionScale", "distortion", "opacity",
-    "refractionStrength", "causticScale", "causticStrength", "detailSize"] as const) {
+    "refractionStrength", "causticScale", "causticStrength", "detailSize", "flowMapSize"] as const) {
     const value = options[key];
     if (value === undefined) continue;
     if (!Number.isFinite(value) || (key === "opacity" && value > 1) ||
-        ((key === "detailSize" || key === "causticScale") && value <= 0) ||
+        ((key === "detailSize" || key === "flowMapSize" || key === "causticScale") && value <= 0) ||
         (value < 0 && key !== "height" && key !== "normalSpeed" && key !== "flowDirectionDeg")) {
       throw new RangeError(`world.water: invalid ${key}`);
     }

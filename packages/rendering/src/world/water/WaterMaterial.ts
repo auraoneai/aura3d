@@ -14,7 +14,7 @@
  */
 import type { PortableShaderBinding, ShaderSources } from "../../RenderDevice.js";
 import { a3d_prd10_gerstner } from "./shaders/gerstner.js";
-import { waterSampling } from "./shaders/flowingWater.js";
+import { flowBindings, flowingWater, waterSampling } from "./shaders/flowingWater.js";
 import { a3d_prd10_water } from "./shaders/water.js";
 import { a3d_prd10_world_light_fallback } from "../shared/shaders/worldLightFallback.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../webgpu/ProjectionClip.js";
@@ -119,11 +119,8 @@ const WATER_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_viewport", kind: "vec2" },
   { name: "u_near", kind: "float" },
   { name: "u_far", kind: "float" },
-  { name: "u_flow0", kind: "vec2" },
-  { name: "u_flow1", kind: "vec2" },
-  { name: "u_flowMap", kind: "texture2d" },
+  ...flowBindings(flowingWater),
   { name: "u_viewDepth", kind: "vec4" },
-  { name: "u_detailSize", kind: "float" },
   { name: "u_opacity", kind: "float" },
   { name: "u_causticScale", kind: "float" },
   { name: "u_causticStrength", kind: "float" },
@@ -147,8 +144,6 @@ const WATER_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_ambientSH", kind: "vec3" },
   { name: "u_surfaceColor", kind: "vec3" },
   { name: "u_deepGradient", kind: "vec3" },
-  { name: "u_normal0", kind: "texture2d" },
-  { name: "u_normal1", kind: "texture2d" },
   { name: "u_sceneDepth", kind: "texture2d" },
   { name: "u_sceneColor", kind: "texture2d" },
   { name: "u_planarReflection", kind: "texture2d" },
