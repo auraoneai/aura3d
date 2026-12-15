@@ -8417,9 +8417,9 @@ export class WebGPUDevice implements RenderDevice {
     for (const [uniform, saved] of chainReads.buffers) bufferViews.set(uniform, saved.view);
     const targetSize = postPassTargetSize(frame, src.width, src.height, pass.scale);
     const destination = postDestination(pass, targetSize);
-    const sampledTextures = new Set<Texture>();
+    let samplesDestination = false;
     const appTextureView = (texture: Texture): unknown => {
-      if (destination) sampledTextures.add(texture);
+      if (destination?.colorTexture === texture) samplesDestination = true;
       return customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
     };
     // A translated pass binds what its source reads, in the translation's order. An authored WGSL pass binds its app
@@ -8458,7 +8458,7 @@ export class WebGPUDevice implements RenderDevice {
       : this.createRenderTarget(targetDescriptor));
     const views: unknown[] = translatedDraw ? [...translatedDraw.views]
       : [srcView, ...(wantsBinding3 && depthView ? [depthView] : []), ...authoredTextureViews];
-    if (destination && (destination === src || sampledTextures.has(destination.colorTexture) || views.includes(this.requireRenderTarget(destination).nativeView))) {
+    if (destination && (destination === src || samplesDestination || views.includes(this.requireRenderTarget(destination).nativeView))) {
       throw new Error(`POSTPROCESS_DESTINATION_INVALID:${pass.id}:alias`);
     }
     const packed: number[] = [1 / src.width, 1 / src.height, timeSeconds, 0];
