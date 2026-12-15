@@ -31,7 +31,9 @@ describe("GU47 TT-M1: hero court surfaces", () => {
     for (const venue of Object.keys(VENUE_PALETTES)) {
       for (const part of ["court", "alley", "apron"] as const) {
         const normal = surfaceMaterial(venue, part).normal as { texture?: string } | undefined;
-        expect(normal?.texture, `${venue}/${part}`).toBe("fabric-normal");
+        // 6.0: acrylic (and the sealed Moon court) take the isotropic soil-normal grain; the fabric twill hatched the court.
+        expect(["fabric-normal", "soil-normal"], `${venue}/${part}`).toContain(normal?.texture);
+        if (VENUE_SURFACE[venue] === "acrylic" && part === "court") expect(normal?.texture, venue).toBe("soil-normal");
       }
     }
   });
