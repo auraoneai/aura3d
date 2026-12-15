@@ -86,7 +86,7 @@ describe("window hooks installed by the native shell", () => {
     const target: Record<string, any> = {};
     const noop = () => undefined;
     const engine = playedEngine(1);
-    installSlamQa({
+    const qa = installSlamQa({
       ready: () => true, state: () => engine.state as never, stepFrames: noop, reset: noop, begin: noop, app: () => null,
       renderText: () => "{}", advanceTime: noop, togglePause: noop, startOffline: noop, getEngine: () => engine as never, traceRow: () => [], target
     } as SlamQaDeps);
@@ -94,5 +94,12 @@ describe("window hooks installed by the native shell", () => {
     expect(typeof target.render_game_to_text).toBe("function");
     expect(Object.keys(target.__TOP_TENNIS_CONTROL__).sort()).toEqual(["getEngine", "getState", "startOffline", "togglePause"]);
     expect(target.__TOP_TENNIS_CONTROL__.getState()).toBe(engine.state);
+    const nextAdvance = () => undefined;
+    target.advanceTime = nextAdvance;
+    qa.uninstall();
+    expect(target.advanceTime).toBe(nextAdvance);
+    expect(target).not.toHaveProperty("render_game_to_text");
+    expect(target).not.toHaveProperty("__TOP_TENNIS_CONTROL__");
+    expect(target).not.toHaveProperty("__AURA_AURA_SLAM__");
   });
 });

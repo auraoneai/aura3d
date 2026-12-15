@@ -1,4 +1,3 @@
-import type { AudioPort } from "../contract";
 import { createTennisAudio } from "../audio/audio";
 import { createInputMapper } from "../input/mapper";
 import { physics } from "../sim/physics";
@@ -16,7 +15,13 @@ function pageStorage(): Storage | null {
 /** Boots the native game: M-RULES engine, M-INPUT mapper, M-AUDIO cues and the DOM shell around the supplied renderer. */
 export function startAuraSlam(options: StartAuraSlamOptions): Promise<AuraSlamHandle> {
   const tennis = createTennisAudio({ ambience: true, pack: "top-tennis" });
-  const audio: AudioPort = { unlock: () => tennis.init(), setEnabled: (on) => tennis.setEnabled(on), handle: (event) => tennis.handleEvent(event), setVenue: (venue) => tennis.setVenue(venue) };
+  const audio: AuraSlamDeps["audio"] = {
+    dispose: () => tennis.dispose(),
+    unlock: () => tennis.init(),
+    setEnabled: (on) => tennis.setEnabled(on),
+    handle: (event) => tennis.handleEvent(event),
+    setVenue: (venue) => tennis.setVenue(venue)
+  };
   return bootAuraSlam({
     ...options,
     createEngine: createMatchEngine as unknown as CreateSlamEngine,

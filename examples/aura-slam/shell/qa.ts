@@ -37,6 +37,15 @@ export function installSlamQa(deps: SlamQaDeps): InstalledQaHooks<MatchState, Re
   });
   target.render_game_to_text = deps.renderText;
   target.advanceTime = deps.advanceTime;
-  target.__TOP_TENNIS_CONTROL__ = { getState: deps.state, getEngine: deps.getEngine, startOffline: deps.startOffline, togglePause: deps.togglePause };
-  return installed;
+  const control = { getState: deps.state, getEngine: deps.getEngine, startOffline: deps.startOffline, togglePause: deps.togglePause };
+  target.__TOP_TENNIS_CONTROL__ = control;
+  return {
+    ...installed,
+    uninstall() {
+      installed.uninstall();
+      if (target.render_game_to_text === deps.renderText) delete target.render_game_to_text;
+      if (target.advanceTime === deps.advanceTime) delete target.advanceTime;
+      if (target.__TOP_TENNIS_CONTROL__ === control) delete target.__TOP_TENNIS_CONTROL__;
+    }
+  };
 }

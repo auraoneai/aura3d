@@ -33,6 +33,7 @@ export interface SlamRenderer extends Omit<SceneRenderer, "render"> {
   render(state: Readonly<HudState>, dt: number, feedback?: ServeFeedback | null): void;
   projectCourt?(x: number, y: number, z?: number): { x: number; y: number; visible: boolean };
   debug?(): unknown;
+  onHostDispose?(dispose: () => void): (() => void) | undefined;
 }
 
 /** Saved sound toggle (C14). */
@@ -52,7 +53,7 @@ export interface AuraSlamDeps {
   renderer: SlamRenderer;
   /** M-INPUT: bindings store, keyboard, gamepad poller, touch stick and swipe preferences. */
   input: DeviceInputMapper;
-  audio: AudioPort;
+  audio: AudioPort & { dispose?(): void };
   physics: Pick<PhysicsKit, "sample" | "solveShot" | "timeToGround">;
   strokes: Pick<StrokeModel, "select">;
   /** Swipe gameplay is switched off in the original; enable with `swipeEnabled`. */
@@ -95,7 +96,15 @@ export async function bootAuraSlam(deps: AuraSlamDeps): Promise<AuraSlamHandle> 
 
   /* ---- renderer ---- */
   try { await renderer.mount(canvas); }
-  catch (error) { byId("render-error").hidden = false; console.error(error); throw error; }
+  catch (error) {
+    audio.dispose?.();
+    renderer.dispose();
+    if (!(error instanceof DOMException && error.name === "AbortError")) {
+      byId("render-error").hidden = false;
+      console.error(error);
+    }
+    throw error;
+  }
 
   /* ---- engine and shared state ---- */
   let selectedShot: ShotPreset = "neutral";
@@ -664,9 +673,16 @@ export async function bootAuraSlam(deps: AuraSlamDeps): Promise<AuraSlamHandle> 
   else document.getElementById("boot")?.classList.add("done");
   document.body.dataset.auraSlamReady = "true";
 
+  let disposed = false;
+  let offHostDispose: (() => void) | undefined;
   const handle: AuraSlamHandle = {
     engine, get state() { return getState(); }, menu, hud, loop, controlSettings, autopilot, startMatch, togglePause,
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      offHostDispose?.();
+      document.body.dataset.auraSlamReady = "false";
+      delete canvas.dataset.ready;
       loop.loop.stop();
       uninstallController();
       window.removeEventListener("keydown", handleKeyDown);
@@ -687,8 +703,10 @@ export async function bootAuraSlam(deps: AuraSlamDeps): Promise<AuraSlamHandle> 
       anyCoarseQuery.dispose();
       coach.dispose();
       qa.uninstall();
+      audio.dispose?.();
       renderer.dispose();
     }
   };
+  offHostDispose = renderer.onHostDispose?.(handle.dispose);
   return handle;
 }

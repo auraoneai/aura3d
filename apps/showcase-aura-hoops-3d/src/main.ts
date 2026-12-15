@@ -726,6 +726,8 @@ let dribbleHand: { x: number; y: number; z: number; socket: boolean; forearmVali
 /* ------------------------------------------------------------------ *
  *  Event log → ticker                                                 *
  * ------------------------------------------------------------------ */
+const routeLifetime = new AbortController();
+const { signal } = routeLifetime;
 const eventLog = game.eventLog({ label: "aura-hoops-3d events", maxEvents: 48 });
 function pushEvent(type: string, label: string, severity: "info" | "success" | "warning" = "info", value?: number): void {
   const rec = eventLog.push({ type, label, severity, value, time: game_.time, frame: framesRendered });
@@ -739,10 +741,18 @@ function pushEvent(type: string, label: string, severity: "info" | "success" | "
     hudTicker.prepend(item);
     const maxItems = narrowMobile ? 2 : 4;
     while (hudTicker.children.length > maxItems) hudTicker.lastElementChild?.remove();
-    requestAnimationFrame(() => item.classList.add("show"));
+    const show = requestAnimationFrame(() => item.classList.add("show"));
     const holdMs = narrowMobile ? 2200 : 3400;
-    window.setTimeout(() => { item.classList.remove("show"); }, holdMs);
-    window.setTimeout(() => { item.remove(); }, holdMs + 450);
+    const hide = window.setTimeout(() => { item.classList.remove("show"); }, holdMs);
+    const remove = window.setTimeout(cleanup, holdMs + 450);
+    function cleanup(): void {
+      window.cancelAnimationFrame(show);
+      window.clearTimeout(hide);
+      window.clearTimeout(remove);
+      item.remove();
+      signal.removeEventListener("abort", cleanup);
+    }
+    signal.addEventListener("abort", cleanup, { once: true });
   }
 }
 
@@ -1564,7 +1574,7 @@ function setClip(a: AthleteState, clip: string, speed = 1.0): void {
 /* ------------------------------------------------------------------ *
  *  Audio + juice + fx                                                 *
  * ------------------------------------------------------------------ */
-type GameAudioLike = { unlock(): Promise<unknown>; cue(c: string): Promise<unknown>; evidence: { unlocked: boolean; cueCount: number; playedCueCount: number } };
+type GameAudioLike = { unlock(): Promise<unknown>; cue(c: string): Promise<unknown>; dispose(): Promise<unknown>; evidence: { unlocked: boolean; cueCount: number; playedCueCount: number } };
 let audio: GameAudioLike | null = null;
 let juice: ReturnType<typeof createJuice> | null = null;
 let fxCtl: ReturnType<typeof game.effects> | null = null;
@@ -1731,8 +1741,8 @@ function setupSystems(): void {
   } as any) as unknown as GameAudioLike;
 
   const unlock = () => { void audio?.unlock(); cue("ambient"); cue("crowd"); cue("music"); };
-  window.addEventListener("pointerdown", unlock, { once: true });
-  window.addEventListener("keydown", unlock, { once: true });
+  window.addEventListener("pointerdown", unlock, { signal, once: true });
+  window.addEventListener("keydown", unlock, { signal, once: true });
 
   juice = createJuice({
     events: (BOOT_LOOK_ORIGINAL ? JUICE_EVENTS : HOOPS_JUICE_EVENTS) as any,
@@ -1812,11 +1822,11 @@ function mountMoveStick(): void {
     try { zone.setPointerCapture(ev.pointerId); } catch { /* synthetic pointers */ }
     move(ev.clientX, ev.clientY);
     ev.preventDefault();
-  });
-  zone.addEventListener("pointermove", (ev) => { if (ev.pointerId === pointer) move(ev.clientX, ev.clientY); });
-  zone.addEventListener("pointerup", (ev) => { if (ev.pointerId === pointer) end(); });
-  zone.addEventListener("pointercancel", end);
-  zone.addEventListener("lostpointercapture", end);
+  }, { signal });
+  zone.addEventListener("pointermove", (ev) => { if (ev.pointerId === pointer) move(ev.clientX, ev.clientY); }, { signal });
+  zone.addEventListener("pointerup", (ev) => { if (ev.pointerId === pointer) end(); }, { signal });
+  zone.addEventListener("pointercancel", end, { signal });
+  zone.addEventListener("lostpointercapture", end, { signal });
 }
 
 /* ------------------------------------------------------------------ *
@@ -1901,16 +1911,16 @@ function setAutopilot(on: boolean): void {
 window.addEventListener("click", (ev) => {
   const btn = (ev.target as HTMLElement | null)?.closest?.("button");
   if (btn && typeof btn.blur === "function") btn.blur();
-}, true);
+}, { capture: true, signal });
 
 window.addEventListener("keydown", (ev) => {
   lastManualInputAt = game_.time;
   if (!keysHeld.has(ev.code)) keysPressed.add(ev.code);
   keysHeld.add(ev.code);
   if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(ev.code)) ev.preventDefault();
-});
-window.addEventListener("keyup", (ev) => keysHeld.delete(ev.code));
-window.addEventListener("blur", () => keysHeld.clear());
+}, { signal });
+window.addEventListener("keyup", (ev) => keysHeld.delete(ev.code), { signal });
+window.addEventListener("blur", () => keysHeld.clear(), { signal });
 
 const held = (action: string, ...codes: string[]) =>
   inputCtl.held(action) || codes.some((c) => keysHeld.has(c));
@@ -1980,7 +1990,7 @@ function rebuildScene(): void {
     auraApp.setScene(buildScene(venue));
     // a rebuild (court, squad or fit change) can mount other Idol kits: load their drivers and re-settle programs / uploads
     void preloadIdolDrivers(idolBodyOf.values())
-      .then(() => warmPrograms(auraApp as unknown as Parameters<typeof warmPrograms>[0], { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }))
+      .then(() => signal.aborted ? null : warmPrograms(auraApp as unknown as Parameters<typeof warmPrograms>[0], { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }))
       .then((r) => { warmResult = r; }, () => undefined);
     disableBlurPostEffects();
     resolveHandles();
@@ -4368,8 +4378,8 @@ function runBroadcast(dt: number): boolean {
 /** Any key or pointer skips the running intro or replay; the next frame is live. */
 if (typeof window !== "undefined") {
   const skipBroadcast = () => { if (broadcast.active) broadcast.skip(); };
-  window.addEventListener("keydown", skipBroadcast, { capture: true });
-  window.addEventListener("pointerdown", skipBroadcast, { capture: true });
+  window.addEventListener("keydown", skipBroadcast, { signal, capture: true });
+  window.addEventListener("pointerdown", skipBroadcast, { signal, capture: true });
 }
 
 /** `?qaLuma=1` (measurement only): per-frame mean luma with a console line per spike (lumaProbe.ts). */
@@ -4457,7 +4467,7 @@ function setVenue(vId: VenueId, silent = false): void {
       mountCourtFx();
       // the new court remounts every model and swaps the look / IBL: re-settle programs and texture uploads
       void preloadIdolDrivers(idolBodyOf.values())
-        .then(() => warmPrograms(auraApp as unknown as Parameters<typeof warmPrograms>[0], { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }))
+        .then(() => signal.aborted ? null : warmPrograms(auraApp as unknown as Parameters<typeof warmPrograms>[0], { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }))
         .then((r) => { warmResult = r; }, () => undefined);
     } catch (e) {
       console.warn("[hoops] venue swap failed", e);
@@ -4514,7 +4524,7 @@ function buildStudioPills(): void {
         game_.fit[g.key] = i;
         buildStudioPills();
         pushEvent("studio", `${g.key} → ${color}`, "info");
-      });
+      }, { signal });
       row.appendChild(b);
     });
   }
@@ -4528,7 +4538,7 @@ function wireMenus(): void {
     autoBtn.textContent = game_.autopilot ? "AUTO: ON" : "AUTO";
   };
   syncAutoBtn();
-  autoBtn?.addEventListener("click", () => setAutopilot(!game_.autopilot));
+  autoBtn?.addEventListener("click", () => setAutopilot(!game_.autopilot), { signal });
 
   // Mode cards
   document.querySelectorAll<HTMLButtonElement>("[data-start]").forEach((btn) => {
@@ -4547,7 +4557,7 @@ function wireMenus(): void {
       setMenuOpen(false, false);
       startMatch(mode);
       enterLive();
-    });
+    }, { signal });
   });
   document.querySelectorAll<HTMLButtonElement>("[data-diff]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4557,13 +4567,13 @@ function wireMenus(): void {
       if (game_.mode !== "tour") game_.diff = d;
       document.querySelectorAll<HTMLButtonElement>("[data-diff]").forEach((b) => b.classList.toggle("active", b === btn));
       pushEvent("difficulty", `difficulty: ${DIFFS[d].label.toLowerCase()}`, "info");
-    });
+    }, { signal });
   });
   document.querySelectorAll<HTMLButtonElement>("[data-court-menu]").forEach((btn) => {
-    btn.addEventListener("click", () => setVenue(btn.dataset.courtMenu as VenueId));
+    btn.addEventListener("click", () => setVenue(btn.dataset.courtMenu as VenueId), { signal });
   });
   document.querySelectorAll<HTMLButtonElement>("[data-court]").forEach((btn) => {
-    btn.addEventListener("click", () => setVenue(btn.dataset.court as VenueId));
+    btn.addEventListener("click", () => setVenue(btn.dataset.court as VenueId), { signal });
   });
   document.querySelectorAll<HTMLButtonElement>("[data-mode-btn]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4572,14 +4582,14 @@ function wireMenus(): void {
       if (m === "menu") { setMenuOpen(true); return; }
       if (m === "quick") { setMenuOpen(false, false); startMatch("quick"); enterLive(); }
       if (m === "dunklab") { setMenuOpen(false, false); startMatch("dunklab"); }
-    });
+    }, { signal });
   });
-  el<HTMLElement>("menu-close")?.addEventListener("click", () => setMenuOpen(false));
+  el<HTMLElement>("menu-close")?.addEventListener("click", () => setMenuOpen(false), { signal });
   el<HTMLElement>("menu-run")?.addEventListener("click", () => {
     setMenuOpen(false, false);
     startMatch(game_.pendingMode === "studio" ? "quick" : game_.pendingMode);
     enterLive();
-  });
+  }, { signal });
   el<HTMLElement>("studio-apply")?.addEventListener("click", () => {
     // The fit goes onto the home crew's kit materials (jersey with socks, and shorts).
     game_.appliedFit = { ...game_.fit };
@@ -4588,7 +4598,7 @@ function wireMenus(): void {
     showBanner("FIT APPLIED TO YOUR SQUAD");
     pushEvent("studio", "fit applied", "success");
     setMenuOpen(false);
-  });
+  }, { signal });
   // Squad picker: your crew's colours and its shoot / speed / dunk / defense stats
   const squadRow = el<HTMLElement>("squad-row");
   const renderSquads = (): void => {
@@ -4606,7 +4616,7 @@ function wireMenus(): void {
         rebuildScene();
         renderSquads();
         pushEvent("squad", `squad: ${q.name.toLowerCase()}`, "info");
-      });
+      }, { signal });
       squadRow.appendChild(b);
     }
   };
@@ -4619,16 +4629,16 @@ function wireMenus(): void {
     try { (audio as any)?.setMuted?.(muted); } catch { /* best-effort */ }
     muteBtn.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
     muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
-  });
+  }, { signal });
   // Results card + touch buttons
-  el<HTMLElement>("res-rematch")?.addEventListener("click", () => rematch());
-  el<HTMLElement>("res-menu")?.addEventListener("click", () => { hideResults(); setMenuOpen(true); });
-  el<HTMLElement>("touch-menu")?.addEventListener("click", () => setMenuOpen(!menuIsOpen()));
+  el<HTMLElement>("res-rematch")?.addEventListener("click", () => rematch(), { signal });
+  el<HTMLElement>("res-menu")?.addEventListener("click", () => { hideResults(); setMenuOpen(true); }, { signal });
+  el<HTMLElement>("touch-menu")?.addEventListener("click", () => setMenuOpen(!menuIsOpen()), { signal });
   // Pause when the tab or app goes to the background.
   document.addEventListener("visibilitychange", () => {
     // autoplay never parks on the menu (it is meant to run hands-free)
     if (document.hidden && !game_.autopilot && (game_.phase === "live" || game_.phase === "shot" || game_.phase === "check")) setMenuOpen(true);
-  });
+  }, { signal });
 }
 
 /* ------------------------------------------------------------------ *
@@ -4663,11 +4673,27 @@ if (menuParam) {
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
 (window as unknown as { __HOOPS_WARM__?: () => typeof warmResult }).__HOOPS_WARM__ = () => warmResult;
 
+auraApp.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  routeLifetime.abort();
+  gameBeacon?.dispose();
+  appReady = false;
+  window.clearTimeout(msgHideTimer);
+  stopBallTrail();
+  touchControls?.dispose();
+  void audio?.dispose().catch(() => undefined);
+  document.body.dataset.aura3dReady = "false";
+  document.querySelector("#app canvas")?.removeAttribute("data-ready");
+});
+
 void Promise.resolve(auraApp.ready()).then(async () => {
+  if (signal.aborted) return;
   // Idol pass (first-seconds stall fix): the mounted Idol bodies' skeleton drivers are loaded and every program, the IBL
   // and every Idol texture upgrade are settled (warmPrograms, lessons-learned R2) before play starts.
   await preloadIdolDrivers(idolBodyOf.values());
+  if (signal.aborted) return;
   warmResult = await warmPrograms(auraApp as unknown as Parameters<typeof warmPrograms>[0], { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 }).catch(() => null);
+  if (signal.aborted) return;
   // B2: report which backend is active and the first-frame readiness on the QA hook (tolerates apps without `readiness()`).
   const qaHook = ((window as unknown as { __AURA_QA__?: Record<string, unknown> }).__AURA_QA__ ??= {});
   void publishBackendReport(auraApp as unknown as Parameters<typeof publishBackendReport>[0], qaHook);
@@ -4683,4 +4709,6 @@ void Promise.resolve(auraApp.ready()).then(async () => {
   publishEvidence(true);
   pushEvent("system", "aura hoops 3d online — six courts loaded", "success");
   console.info("[aura-hoops-3d] ready", { venue: venue.id, mode: game_.mode, phase: game_.phase });
+}).catch((error) => {
+  if (!signal.aborted) throw error;
 });

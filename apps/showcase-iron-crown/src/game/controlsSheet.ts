@@ -18,7 +18,8 @@ export function mountControlsSheet(
     readonly storage: Storage | undefined;
     readonly onChange: () => void;
     readonly onBack: () => void;
-  }
+  },
+  signal?: AbortSignal
 ): ControlsSheet {
   const list = doc.getElementById("controls-list");
   const reset = doc.getElementById("controls-reset");
@@ -55,7 +56,7 @@ export function mountControlsSheet(
       key.addEventListener("click", () => {
         listeningFor = id;
         render();
-      });
+      }, { signal });
       const pad = doc.createElement("small");
       pad.textContent = (options.actions[id] ?? []).filter((c) => c.startsWith("Gamepad")).map((c) => c.replace(/^Gamepad/, "")).join(" ") || "—";
       row.append(name, key, pad);
@@ -74,17 +75,17 @@ export function mountControlsSheet(
       if (ev.code !== "Escape") apply(rebind(current(), action, ev.code));
       render();
     },
-    true
+    { capture: true, signal }
   );
   reset?.addEventListener("click", () => {
     listeningFor = null;
     apply(null);
     render();
-  });
+  }, { signal });
   back?.addEventListener("click", () => {
     listeningFor = null;
     options.onBack();
-  });
+  }, { signal });
 
   return {
     render,

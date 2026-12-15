@@ -989,6 +989,8 @@ function shade(hex: string, k: number): string {
  *  App boot                                                           *
  * ------------------------------------------------------------------ */
 
+const routeLifetime = new AbortController();
+const { signal } = routeLifetime;
 let auraApp: ReturnType<typeof createAuraApp> | null = null;
 let mountedHoleSig: string | undefined;
 let golferRig: ReturnType<typeof resolveGolferRig> | null = null;
@@ -1159,7 +1161,7 @@ function resolveHoleHandles(): void {
 
 const eventLog = game.eventLog({ label: "aura-links-3d events", maxEvents: 48 });
 let framesRendered = 0;
-let audio: { unlock(): Promise<unknown>; cue(c: string): Promise<unknown>; evidence: { unlocked: boolean; cueCount: number; playedCueCount: number } } | null = null;
+let audio: { unlock(): Promise<unknown>; cue(c: string): Promise<unknown>; dispose(): Promise<unknown>; evidence: { unlocked: boolean; cueCount: number; playedCueCount: number } } | null = null;
 let juice: ReturnType<typeof createJuice> | null = null;
 let touchControls: any = null;
 let a11ySettings: any = null;
@@ -1975,6 +1977,7 @@ function onBallRest(pos: Vec3, zone: LieKind): void {
   betweenUntil = nowMs() + 850;
 }
 
+let cupFlashTimer: number | undefined;
 function onHoled(): void {
   const r = state.round!;
   r.ballPos = [...state.ball!.pos] as Vec3;
@@ -1983,7 +1986,8 @@ function onHoled(): void {
   const flash = $("cup-flash");
   if (flash && !state.reducedFlash) {
     flash.style.opacity = "1";
-    window.setTimeout(() => { flash.style.opacity = "0"; }, 220);
+    window.clearTimeout(cupFlashTimer);
+    cupFlashTimer = window.setTimeout(() => { flash.style.opacity = "0"; }, 220);
   }
   juiceFire("holed", { position: state.terrain!.cup });
   if (lookMode !== "original") {
@@ -3009,7 +3013,7 @@ function buildStudioSwatches(): void {
         (state.fit as any)[key] = c;
         row.querySelectorAll(".swatch").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
-      });
+      }, { signal });
       row.appendChild(b);
     });
   };
@@ -3026,7 +3030,7 @@ function buildStudioSwatches(): void {
     if (!state.round) startRound();
     else state.phase = "address";
     pushEvent("studio", "fit applied", "success");
-  });
+  }, { signal });
 }
 
 function bindUi(): void {
@@ -3038,17 +3042,17 @@ function bindUi(): void {
       if (m === "menu") { openMenu(); return; }
       closeMenu();
       setMode(m as GameModeId);
-    });
+    }, { signal });
   }
   // course switcher (desktop buttons + compact mobile picker)
   for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-course]"))) {
-    btn.addEventListener("click", () => selectCourse(btn.dataset.course as CourseId));
+    btn.addEventListener("click", () => selectCourse(btn.dataset.course as CourseId), { signal });
   }
   $<HTMLSelectElement>("course-select")?.addEventListener("change", (ev) => {
     const val = (ev.target as HTMLSelectElement).value as CourseId;
     if (COURSES[val]) selectCourse(val);
     (ev.target as HTMLSelectElement).blur?.();
-  });
+  }, { signal });
   // closing scorecard actions (PLAY NEXT COURSE + REPLAY)
   $("fc-next-course")?.addEventListener("click", () => {
     hideFinalCard();
@@ -3058,26 +3062,26 @@ function bindUi(): void {
     }
     selectCourse(nextAutoplayCourse(COURSE_ORDER, state.courseId), false);
     continueAfterRound();
-  });
+  }, { signal });
   $("fc-replay")?.addEventListener("click", () => {
     hideFinalCard();
     continueAfterRound();
-  });
+  }, { signal });
   // menu overlay
   for (const card of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-start]"))) {
-    card.addEventListener("click", () => startModeFromMenu(card.dataset.start!));
+    card.addEventListener("click", () => startModeFromMenu(card.dataset.start!), { signal });
   }
   for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-diff]"))) {
     btn.addEventListener("click", () => {
       state.difficulty = btn.dataset.diff as DifficultyId;
       for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-diff]"))) b.classList.toggle("active", b === btn);
-    });
+    }, { signal });
   }
   for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-course-menu]"))) {
-    btn.addEventListener("click", () => selectCourse(btn.dataset.courseMenu as CourseId));
+    btn.addEventListener("click", () => selectCourse(btn.dataset.courseMenu as CourseId), { signal });
   }
-  $("menu-close")?.addEventListener("click", () => { closeMenu(); resumeFromMenu(); });
-  $("menu-run")?.addEventListener("click", () => { closeMenu(); menuReturn = null; setMode(!tourFinished(state.tour) ? "tour" : "quick"); });
+  $("menu-close")?.addEventListener("click", () => { closeMenu(); resumeFromMenu(); }, { signal });
+  $("menu-run")?.addEventListener("click", () => { closeMenu(); menuReturn = null; setMode(!tourFinished(state.tour) ? "tour" : "quick"); }, { signal });
 
   // WP-05 mobile golf caddy dock (>= 64x64px SWING thumb button + >= 44x44px AIM / CLUB / PIN controls)
   const bindHoldKey = (id: string, code: string) => {
@@ -3090,10 +3094,10 @@ function bindUi(): void {
       justPressed.add(code);
     };
     const release = () => pressedKeys.delete(code);
-    el.addEventListener("pointerdown", press);
-    el.addEventListener("pointerup", release);
-    el.addEventListener("pointercancel", release);
-    el.addEventListener("pointerleave", release);
+    el.addEventListener("pointerdown", press, { signal });
+    el.addEventListener("pointerup", release, { signal });
+    el.addEventListener("pointercancel", release, { signal });
+    el.addEventListener("pointerleave", release, { signal });
   };
   bindHoldKey("mob-aim-l", "KeyA");
   bindHoldKey("mob-aim-r", "KeyD");
@@ -3101,17 +3105,17 @@ function bindUi(): void {
     ev.preventDefault();
     lastManualInputAt = simTime;
     justPressed.add("KeyE");
-  });
+  }, { signal });
   $("mob-pin")?.addEventListener("pointerdown", (ev) => {
     ev.preventDefault();
     lastManualInputAt = simTime;
     justPressed.add("KeyP");
-  });
+  }, { signal });
   $("mobile-swing-btn")?.addEventListener("pointerdown", (ev) => {
     ev.preventDefault();
     lastManualInputAt = simTime;
     justPressed.add("Space");
-  });
+  }, { signal });
 
   // keys
   window.addEventListener("keydown", (ev) => {
@@ -3119,9 +3123,9 @@ function bindUi(): void {
     lastManualInputAt = simTime;
     pressedKeys.add(ev.code);
     justPressed.add(ev.code);
-  });
-  window.addEventListener("keyup", (ev) => pressedKeys.delete(ev.code));
-  window.addEventListener("blur", () => pressedKeys.clear());
+  }, { signal });
+  window.addEventListener("keyup", (ev) => pressedKeys.delete(ev.code), { signal });
+  window.addEventListener("blur", () => pressedKeys.clear(), { signal });
   // a focused button eats the next Space/Enter keyup as a re-click — release
   // focus after every button click in capture phase so game keys always reach the listener
   document.addEventListener(
@@ -3130,7 +3134,7 @@ function bindUi(): void {
       const b = (ev.target as HTMLElement | null)?.closest?.("button");
       (b as HTMLElement | null)?.blur?.();
     },
-    true
+    { capture: true, signal }
   );
 }
 
@@ -3161,10 +3165,10 @@ function setupAudio(): void {
     buses: [{ id: "sfx" } as any]
   } as any) as any;
   const unlock = () => { void audio?.unlock(); };
-  window.addEventListener("pointerdown", unlock, { once: true });
-  window.addEventListener("keydown", unlock, { once: true });
+  window.addEventListener("pointerdown", unlock, { signal, once: true });
+  window.addEventListener("keydown", unlock, { signal, once: true });
   // ambient wind loop after first gesture
-  window.addEventListener("pointerdown", () => { void audio?.cue("wind"); void audio?.cue("music"); }, { once: true });
+  window.addEventListener("pointerdown", () => { void audio?.cue("wind"); void audio?.cue("music"); }, { signal, once: true });
 }
 
 function setupFxAndTouch(): void {
@@ -3313,7 +3317,7 @@ function publishEvidence(): void {
  * with it) and the next presented frame shows the state the logic reached.
  */
 function installQaHook(): void {
-  installQaHooks("links-qa", {
+  const qa = installQaHooks("links-qa", {
     ready: () => document.body.dataset.aura3dReady === "true",
     state: () => { publishEvidence(); return lastEvidence; },
     app: () => auraApp as any,
@@ -3361,6 +3365,7 @@ function installQaHook(): void {
     }
     }
   });
+  signal.addEventListener("abort", qa.uninstall, { once: true });
 }
 let qaPondView: { x: number; z: number; y: number; r: number } | null = null;
 
@@ -3389,6 +3394,10 @@ function publishQaCrops(): void {
       });
     }
   });
+  const { crops } = w.__AURA_QA__;
+  signal.addEventListener("abort", () => {
+    if (w.__AURA_QA__?.crops === crops) delete w.__AURA_QA__.crops;
+  }, { once: true });
 }
 
 /* ------------------------------------------------------------------ *
@@ -3432,15 +3441,15 @@ function bootStage(name: string): void {
 }
 
 function boot(): void {
-  window.addEventListener("error", (e) => console.error("[links] window error:", e.message, e.filename, e.lineno));
-  window.addEventListener("unhandledrejection", (e) => console.error("[links] unhandled rejection:", String(e.reason)));
+  window.addEventListener("error", (e) => console.error("[links] window error:", e.message, e.filename, e.lineno), { signal });
+  window.addEventListener("unhandledrejection", (e) => console.error("[links] unhandled rejection:", String(e.reason)), { signal });
   // Trace every fetch — the SPA fallback serves index.html for missing files,
   // which surfaces as opaque JSON parse errors inside the renderer mount.
-  const origFetch = window.fetch.bind(window);
+  const origFetch = window.fetch;
   if (DIAG) window.fetch = (async (input: any, init?: any) => {
     const url = typeof input === "string" ? input : String(input?.url ?? input);
     try {
-      const res = await origFetch(input, init);
+      const res = await origFetch.call(window, input, init);
       const ct = res.headers.get("content-type") ?? "";
       if (!res.ok || ct.includes("html")) console.warn(`[links] fetch ${res.status} ${ct} ${url}`);
       return res;
@@ -3449,6 +3458,7 @@ function boot(): void {
       throw err;
     }
   }) as typeof fetch;
+  const diagnosticFetch = window.fetch;
   const params = new URLSearchParams(window.location.search);
   const savedFit = (() => { try { return JSON.parse(localStorage.getItem("aura-links-fit") ?? "null"); } catch { return null; } })();
   if (savedFit && typeof savedFit === "object") state.fit = { ...state.fit, ...savedFit };
@@ -3511,7 +3521,7 @@ function boot(): void {
   registerLinksVfx((auraApp as any).effects, { reducedMotion: state.reducedMotion, reducedFlash: state.reducedFlash });
   // LINKS-12: the broadcast depth of field starts off (only the flyover and the cup cam turn it on); a tap skips the flyover
   setBroadcastDof(false);
-  window.addEventListener("pointerdown", () => skipFlyover());
+  window.addEventListener("pointerdown", () => skipFlyover(), { signal });
   publishQaCrops();
 
   bootStage("audio");
@@ -3545,12 +3555,34 @@ function boot(): void {
 
   if (DIAG) {
     diagLog("[links] visibility:", document.visibilityState, "hidden:", document.hidden);
-    requestAnimationFrame(() => diagLog("[links] raf tick — RAF is live"));
-    window.setTimeout(() => diagLog("[links] raf after 2s:", (window as any).__rafFired ?? "none"), 2000);
-    requestAnimationFrame(() => { (window as any).__rafFired = true; });
+    const tick = requestAnimationFrame(() => {
+      diagLog("[links] raf tick — RAF is live");
+      (window as any).__rafFired = true;
+    });
+    const report = window.setTimeout(() => diagLog("[links] raf after 2s:", (window as any).__rafFired ?? "none"), 2000);
+    signal.addEventListener("abort", () => {
+      window.cancelAnimationFrame(tick);
+      window.clearTimeout(report);
+    }, { once: true });
   }
   // Evidence pump: publishes state even when RAF is throttled (headless capture)
-  window.setInterval(() => publishEvidence(), 500);
+  const evidenceTimer = window.setInterval(() => publishEvidence(), 500);
+  auraApp.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    routeLifetime.abort();
+    gameBeacon?.dispose();
+    window.clearInterval(evidenceTimer);
+    window.clearTimeout(cupFlashTimer);
+    if (DIAG && window.fetch === diagnosticFetch) window.fetch = origFetch;
+    pendingHoleScene = null;
+    appReady = false;
+    document.body.dataset.aura3dReady = "false";
+    clearLandingEffects();
+    touchControls?.dispose();
+    void audio?.dispose().catch(() => undefined);
+    tracerHandle?.stop({ immediate: true });
+    tracerHandle = null;
+  });
   (auraApp as any).onFrame(({ dt }: { dt: number }) => {
     if (!appReady || qaHold || warming) return;
     inEngineFrame = true;
@@ -3562,12 +3594,14 @@ function boot(): void {
     if (pendingHoleScene) queueMicrotask(flushPendingHoleScene);
   });
   void (auraApp as any).ready?.()?.then(async () => {
+    if (signal.aborted) return;
     // Idol wow pass (FIRST-SECONDS): the Idol GLBs (golfer, caddie, cart, bag, gallery, clubhouse, trees) stream in after the
     // mount; their texture upgrades and program variants would otherwise compile in the first seconds of play (skipped
     // draws). Settle them before the loop runs and the loading bar completes. QA / still captures keep the old no-wait boot.
     if (params.get("qa") !== "1" && !params.get("still")) {
       warmResult = await warmPrograms(auraApp as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 }).catch(() => null);
     }
+    if (signal.aborted) return;
     warmedCourseId = state.course.id;
     appReady = true;
     document.body.dataset.aura3dReady = "true";
@@ -3585,11 +3619,13 @@ function boot(): void {
     // A2: publish the backend selection and readiness report on the QA hook (and the ?diag=1 log)
     const qaHook = ((window as any).__AURA_QA__ ??= {}) as Record<string, unknown>;
     void publishBackendReport(auraApp as any, qaHook).then((report) => {
+      if (signal.aborted) return;
       if (report.readiness.state === "failed") showRenderFailure(report.readiness.code);
       if (report.backendSelection) diagLog("[links]", formatBackendSelection(report.backendSelection));
     }).catch(() => undefined);
     publishEvidence();
   }).catch((e: any) => {
+    if (signal.aborted) return;
     console.error("[links] mount failed:", String(e), (e as Error)?.stack ?? "");
     showRenderFailure("MOUNT_FAILED");
   });
@@ -3603,13 +3639,16 @@ function boot(): void {
     const n = Math.min(900, Math.max(1, Number(stillParam) || 60));
     void (async () => {
       await (auraApp as any).ready?.();
+      if (signal.aborted) return;
       appReady = true;
       document.body.dataset.aura3dReady = "true";
       (auraApp as any).pause?.();
       for (let i = 0; i < n; i += 1) (auraApp as any).step?.(1 / 60);
       publishEvidence();
       diagLog(`[links] still: stepped ${n} frames, framesRendered=${framesRendered}`);
-    })();
+    })().catch((error) => {
+      if (!signal.aborted) throw error;
+    });
   }
 }
 

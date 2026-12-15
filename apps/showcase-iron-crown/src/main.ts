@@ -168,6 +168,8 @@ const freezeRaw = Number(params.get("freeze"));
 const freezeMs = Number.isFinite(freezeRaw) && freezeRaw > 0 ? freezeRaw : null;
 // `?autoplay=1`, its `?autopilot=1` alias and the original `?demo=1`: both fighters AI, bouts loop forever (game/autoplay.ts).
 let autoDemo = autoplayRequested(params);
+const routeLifetime = new AbortController();
+const { signal } = routeLifetime;
 let appReady = false;
 let userEngaged = false;
 
@@ -793,7 +795,7 @@ const hud = createHud(document, {
     lab.frameData = on;
     if (!on) hud.setFrameData(null);
   }
-});
+}, signal);
 
 function setAutopilot(next: boolean): void {
   autoDemo = next;
@@ -831,8 +833,8 @@ const controlsSheet = mountControlsSheet(document, {
     if (state && state.config.mode !== "lab") hud.setHint(fightHint());
   },
   onBack: () => setPaused(true)
-});
-const touchExtras = mountExtraTouchButtons(document, input, EXTRA_TOUCH_BUTTONS, () => fightingGame.touch?.visible ?? false);
+}, signal);
+const touchExtras = mountExtraTouchButtons(document, input, EXTRA_TOUCH_BUTTONS, () => fightingGame.touch?.visible ?? false, signal);
 app.onFrame(() => {
   if (!isDocumentHidden()) touchExtras.sync();
 });
@@ -866,7 +868,7 @@ window.addEventListener("keydown", (ev) => {
       setAutopilot(false);
     }
   }
-});
+}, { signal });
 
 function makeFighter(side: "p1" | "cpu", def: FighterDef, position: readonly [number, number, number], tint?: FighterPalette): FighterRuntime {
   const nodeId = side === "p1" ? "player" : "rival";
@@ -1020,14 +1022,16 @@ async function configureBout(config: BoutConfig, postPhase?: Phase): Promise<voi
       showFreeze: (url) => venueFreeze?.show(url),
       hideFreeze: () => venueFreeze?.hide(),
       pauseLoop: () => app.pause(),
-      resumeLoop: () => app.resume(),
+      resumeLoop: () => { if (!signal.aborted) app.resume(); },
       setScene: async () => {
         await fightingGame.setScene(buildArena(config).toJSON());
+        if (signal.aborted) return;
         app.post?.setEffectEnabled("depthOfField", false);
       },
-      warm: async () => { if (warmEnabled) await warmPrograms(leaseSafeWarmApp(app), IC_WARM); }
+      warm: async () => { if (!signal.aborted && warmEnabled) await warmPrograms(leaseSafeWarmApp(app), IC_WARM); }
     });
   }
+  if (signal.aborted) return;
   // `lowTier` is `?tier=low`; `app.quality.tier` follows the engine tier once the tiers lane or a renderer quality is set.
   if (hazeRequest === airstripHazeRequest && config.stage.id === "desert-airbase" &&
       venueLookMode(config.stage.id, params) !== "original" && !reducedMotion && !lowTier &&
@@ -1250,8 +1254,9 @@ function setPaused(next: boolean): void {
  * the resume fires on the release so the press does not reach the fight as a new Start (pause) or B (special) edge.
  */
 let padPollActive = false;
+let padPollFrame = 0;
 function startPausedGamepadPoll(): void {
-  if (padPollActive || isDocumentHidden() || typeof navigator.getGamepads !== "function") return;
+  if (signal.aborted || padPollActive || isDocumentHidden() || typeof navigator.getGamepads !== "function") return;
   padPollActive = true;
   const RESUME_BUTTONS = [9, 1]; // standard mapping: Start, B
   let phase: "wait-release" | "armed" | "pressed" = "wait-release";
@@ -1271,9 +1276,9 @@ function startPausedGamepadPoll(): void {
       setPaused(false);
       return;
     }
-    window.requestAnimationFrame(tick);
+    padPollFrame = window.requestAnimationFrame(tick);
   };
-  window.requestAnimationFrame(tick);
+  padPollFrame = window.requestAnimationFrame(tick);
 }
 
 /* ================================================================ */
@@ -2422,8 +2427,12 @@ function publishEvidence(
   evidenceClips = { p: pClip, c: cClip };
   if (evidenceInstalled) return;
   evidenceInstalled = true;
-  const lazy = (name: keyof IronCrownWindow, build: () => unknown) =>
+  const lazy = (name: keyof IronCrownWindow, build: () => unknown) => {
     Object.defineProperty(window, name, { configurable: true, enumerable: true, get: build, set: () => undefined });
+    signal.addEventListener("abort", () => {
+      if (Object.getOwnPropertyDescriptor(window, name)?.get === build) Reflect.deleteProperty(window, name);
+    }, { once: true });
+  };
   lazy("__AURA3D_SHOWCASE_IRON_CROWN__", buildShowcaseEvidence);
   lazy("__AURA3D_GAME_RUNTIME__", () => ({
     kind: "createGame",
@@ -2578,10 +2587,25 @@ hud.setStageButtons(currentStageId);
 hud.setFighterButtons(initialConfig.p1.id);
 hud.setAutopilotButton(autoDemo);
 
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  routeLifetime.abort();
+  appReady = false;
+  window.cancelAnimationFrame(padPollFrame);
+  assetLoadProgress = undefined;
+  airstripHazeRequest++;
+  releaseAirstripHaze?.();
+  releaseAirstripHaze = undefined;
+  document.body.dataset.aura3dReady = "false";
+});
+
 void app.ready().then(async () => {
+  if (signal.aborted) return;
   await fightingGame.ready();
+  if (signal.aborted) return;
   app.post?.setEffectEnabled("depthOfField", false);
   if (warmEnabled) await warmPrograms(leaseSafeWarmApp(app), IC_WARM);
+  if (signal.aborted) return;
   loadingProgress.done("Ready");
   // A2: publish backend selection + readiness on the QA hook (diagnostic only).
   const backendHook: Record<string, unknown> = { loadEvents, lab: { backend: resolveLabBackend(labFlags, "auto") ?? null, gamut: labFlags.gamut ?? null, ies: iesLab, ignored: labFlags.ignored } };
@@ -2597,6 +2621,8 @@ void app.ready().then(async () => {
   document.body.dataset.aura3dReady = "true";
   hud.announce("ROUND 1", "FIGHT!", "pop");
   playStageAmbience(currentStageId);
+}).catch((error) => {
+  if (!signal.aborted) throw error;
 });
 
 // A loop cued before the first gesture is dropped by the browser's autoplay rule; restart it once audio unlocks.
@@ -2605,6 +2631,7 @@ const unlockAmbience = (): void => {
   window.removeEventListener("keydown", unlockAmbience);
   window.removeEventListener("touchstart", unlockAmbience);
   void fightingGame.sound?.unlock().then(() => {
+    if (signal.aborted) return;
     fightingGame.sound?.stopCue("music", 0);
     void fightingGame.sound?.cue("music");
     if (!ambienceCue) return;
@@ -2612,9 +2639,9 @@ const unlockAmbience = (): void => {
     void fightingGame.sound?.cue(ambienceCue);
   });
 };
-window.addEventListener("pointerdown", unlockAmbience);
-window.addEventListener("keydown", unlockAmbience);
-window.addEventListener("touchstart", unlockAmbience);
+window.addEventListener("pointerdown", unlockAmbience, { signal });
+window.addEventListener("keydown", unlockAmbience, { signal });
+window.addEventListener("touchstart", unlockAmbience, { signal });
 
 const syncVisibilityPause = (): void => {
   if (isDocumentHidden()) {
@@ -2625,9 +2652,9 @@ const syncVisibilityPause = (): void => {
     startPausedGamepadPoll();
   }
 };
-document.addEventListener("visibilitychange", syncVisibilityPause);
-window.addEventListener("pagehide", () => app.pause());
-window.addEventListener("pageshow", syncVisibilityPause);
+document.addEventListener("visibilitychange", syncVisibilityPause, { signal });
+window.addEventListener("pagehide", () => app.pause(), { signal });
+window.addEventListener("pageshow", syncVisibilityPause, { signal });
 if (isDocumentHidden()) {
   app.pause();
 }

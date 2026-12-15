@@ -69,6 +69,16 @@ export function createNativeRenderer(options: { safety?: boolean; search?: strin
     project: (world) => handle.project(world),
     resize: (width, height, ratio) => handle.resize(width, height, ratio),
     dispose: () => handle.dispose(),
+    onHostDispose(dispose) {
+      const app = handle.app;
+      if (app?.renderTermination?.()?.state === "disposed") {
+        dispose();
+        return;
+      }
+      return app?.onRenderTermination?.(({ state }) => {
+        if (state === "disposed") dispose();
+      });
+    },
     render: (state, dt) => handle.render(state as unknown as MatchState, dt),
     projectCourt: (x, y, z = 0) => handle.project([x, y, z]),
     debug: () => handle.debug()
@@ -101,7 +111,9 @@ declare global {
 
 /** The shipped page loads this module as its entry. Specs and harnesses opt out with `__AURA_SLAM_NO_BOOT__`. */
 if (typeof document !== "undefined" && !globalThis.__AURA_SLAM_NO_BOOT__ && document.getElementById("game")) {
-  void launchAuraSlam().catch((error) => console.error("[aura-slam] boot failed", error));
+  void launchAuraSlam().catch((error) => {
+    if (!(error instanceof DOMException && error.name === "AbortError")) console.error("[aura-slam] boot failed", error);
+  });
 }
 
 export type { ActorState };
