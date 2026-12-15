@@ -322,5 +322,5 @@ After A lands, every game is rebuilt and recaptured. Each row lists the **conten
    - **Live verification on https://aura3d.auraone.ai after the production deploy:**
      - `verify-asset-urls --base` passes and `scan-live-site` passes (106 pages, canonical version 6.1.1).
      - The real-GPU check against production (Daytona M4 Pro, ANGLE Metal) passes: Apex Overdrive, Gridlock Courier, Ion Circuit, Polarity Orbs and Ember Courier each reach ready with 0 errors and a rendered frame.
-   - **Open after release:** nine routes run below 90% of their 5.9.1 frame rate on the 6.1 code: Craterline 71%, Slingshot 74%, Shadowstep 77%, Thermal Drift 79%, Vault Breakers 81%, Ramayan 83%, Saltwind 83%, Cross Hop 86%, Lamplight 86% (evidence `/tmp/aura3d-610-gate/`). A performance pass is in progress on branch `perf/6.1-nine-routes` for a 6.1.x patch.
+   - **Frame rate (6.1.2):** on 6.1.0, nine routes ran below 90% of their 5.9.1 frame rate. Two performance passes shipped in 6.1.2 (see the CHANGELOG): Vault Breakers 132%, Cross Hop 106%, Saltwind 92%, Lamplight 92%, Shadowstep about 90–95%, Ramayan about 99% (it opts out of the default SSR and contact hardening). Recorded as known limits: Thermal Drift about 78% (GPU-fill bound; its authored wet-road SSR stays), Craterline 85–89%, Slingshot 87–94% (GPU-bound, noisy).
 
