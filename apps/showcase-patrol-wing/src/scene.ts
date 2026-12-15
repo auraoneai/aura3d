@@ -8,6 +8,7 @@
 // is built once; progress only re-poses, re-colors, and re-hides nodes.
 import {
   camera,
+  effects,
   game,
   geometry,
   group,
@@ -512,11 +513,15 @@ export function buildPatrolScene() {
         // Aerial perspective: clear to 260 m, then a linear fade to the warm
         // horizon colour by 3.4 km, so the far islands sink into the sky
         // and the near field stays crisp.
-        fog: { color: "#e6c39b", near: 260, far: 3400, height: { mode: "linear", near: 260, far: 3400, maxOpacity: 0.86 } },
-        grade: { contrast: 1.04, saturation: 0.94, temperature: 0.08 },
+        // 6.0 uplift: a deeper aerial perspective under the 5.9 view-depth fog (smoothstep ramp): haze starts at
+        // 150 m and layers each ridge behind the next instead of only swallowing the horizon.
+        fog: { color: "#e3c4a2", near: 150, far: 2600, height: { mode: "linear", near: 150, far: 2600, maxOpacity: 0.9 } },
+        grade: { contrast: 1.12, saturation: 1.04, temperature: 0.08 },
         post: "daylight-outdoor"
       })
     )
+    // 6.0 uplift: production GTAO for the village, hangars, forest floor and terrain folds at chase-camera scale.
+    .add(effects.ambientOcclusion({ name: "patrol ao", intensity: 1.5, radius: 2.4, falloff: 0.8, multiBounce: false }))
     .addMany(nodes)
     .camera(
       camera.perspective({
