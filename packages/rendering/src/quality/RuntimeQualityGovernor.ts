@@ -326,10 +326,17 @@ export class RuntimeQualityGovernor {
   private underSinceMs: number | null = null;
   private readonly decisionLog: RuntimeQualityDecision[] = [];
   /** Budgeted policy: the step down whose effect is still to be measured (frame time that triggered it), else null. */
-  private pendingEffect: { readonly rung: RuntimeQualityRung; readonly atMs: number; readonly beforeMs: number } | null = null;
+  private pendingEffect: { readonly rung: RuntimeQualityRung; readonly from: RuntimeQualityRung; readonly atMs: number; readonly beforeMs: number } | null = null;
   private readonly ineffectiveLog: RuntimeQualityIneffectiveStep[] = [];
-  /** Budgeted policy: set once a step down proved ineffective; no further step down this session. */
+  /** Budgeted policy: set once a step down proved ineffective on a CPU-bound frame; no further step down this session. */
   private descentStopped = false;
+  /**
+   * Budgeted policy: the highest rung that proved ineffective while the frame was not CPU-bound. The next step down skips
+   * past it, so a GPU-bound route whose first rung buys nothing still reaches the post-tier and resolution rungs.
+   */
+  private skipThroughRung = 0;
+  /** CPU body time per sampled frame, aligned with `longFrameMs` (budgeted policy). */
+  private readonly longCpuMs: number[] = [];
 
   private currentRung: RuntimeQualityRung = 0;
   private mountStartMs: number | null = null;
@@ -424,6 +431,7 @@ export class RuntimeQualityGovernor {
 
   private resetBudgetWindows(): void {
     this.longFrameMs.length = 0;
+    this.longCpuMs.length = 0;
     this.budgetSamples = 0;
     this.overWindows = 0;
     this.underWindows = 0;
@@ -489,16 +497,22 @@ export class RuntimeQualityGovernor {
     if (pending && nowMs - pending.atMs >= this.stepDownCooldownMs) {
       this.pendingEffect = null;
       if (pending.rung === previousRung && medianMs > pending.beforeMs * (1 - INEFFECTIVE_STEP_GAIN)) {
-        this.descentStopped = true;
+        // CPU-bound (the CPU body alone exceeds the budget): no rung can help, so stop descending. Otherwise only this
+        // rung's reduction bought nothing (a GPU-bound route limited by fill rate, not shadow taps): skip past it.
+        const cpuSorted = [...this.longCpuMs].sort((a, b) => a - b);
+        const cpuKept = cpuSorted.slice(0, Math.max(1, cpuSorted.length - Math.floor(cpuSorted.length * BUDGET_TRIM)));
+        const cpuMs = cpuKept.reduce((sum, ms) => sum + ms, 0) / cpuKept.length;
+        if (cpuMs >= this.targetFrameMs) this.descentStopped = true;
+        else this.skipThroughRung = Math.max(this.skipThroughRung, pending.rung);
         this.ineffectiveLog.push({
           rung: pending.rung, steppedAtMs: pending.atMs, revertedAtMs: nowMs,
           beforeMs: Math.round(pending.beforeMs * 100) / 100, afterMs: Math.round(medianMs * 100) / 100
         });
-        return this.stepBudget(nowMs, "up", { p95Ms, medianMs, ineffective: true });
+        return this.stepBudget(nowMs, "up", { p95Ms, medianMs, ineffective: true }, pending.from);
       }
     }
     const direction =
-      previousRung < 4 && !this.descentStopped && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs
+      this.nextDownRung(previousRung) <= 4 && !this.descentStopped && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs
         ? "down"
         : previousRung > this.effectiveCeilingRung(nowMs) && this.underSinceMs !== null && nowMs - this.underSinceMs >= this.sustainUpMs &&
             nowMs - this.lastStepDownMs >= this.stepUpCooldownMs
@@ -508,15 +522,23 @@ export class RuntimeQualityGovernor {
     return this.stepBudget(nowMs, direction, { p95Ms, medianMs });
   }
 
+  /** The rung a budgeted step down from `rung` lands on: one lower, past any rung that proved ineffective. */
+  private nextDownRung(rung: RuntimeQualityRung): number {
+    return Math.max(rung + 1, this.skipThroughRung + 1);
+  }
+
   private stepBudget(
     nowMs: number,
     direction: "down" | "up",
-    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows" | "ineffective">
+    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows" | "ineffective">,
+    revertTo?: RuntimeQualityRung
   ): RuntimeQualityStepResult {
     const previousRung = this.currentRung;
-    this.currentRung = (previousRung + (direction === "down" ? 1 : -1)) as RuntimeQualityRung;
+    this.currentRung = (direction === "down"
+      ? (this.strictP95 ? previousRung + 1 : this.nextDownRung(previousRung))
+      : revertTo ?? previousRung - 1) as RuntimeQualityRung;
     this.pendingEffect = !this.strictP95 && direction === "down" && measurement.medianMs !== undefined
-      ? { rung: this.currentRung, atMs: nowMs, beforeMs: measurement.medianMs }
+      ? { rung: this.currentRung, from: previousRung, atMs: nowMs, beforeMs: measurement.medianMs }
       : null;
     if (direction === "down" && this.lastStepDirection === "up" && nowMs - this.lastStepUpMs <= this.bounceWindowMs) {
       this.bounceCount += 1;
@@ -611,6 +633,10 @@ export class RuntimeQualityGovernor {
 
     this.longFrameMs.push(effectiveMs);
     if (this.longFrameMs.length > (this.strictP95 ? P95_WINDOW : this.usesBudget ? BUDGET_WINDOW : LONG_WINDOW)) this.longFrameMs.shift();
+    if (this.usesBudget) {
+      this.longCpuMs.push(safeCpuMs);
+      if (this.longCpuMs.length > BUDGET_WINDOW) this.longCpuMs.shift();
+    }
 
     // 4. iOS Low Power Mode 30 Hz VSync Lock Guard:
     // When GPU timestamps are unavailable, Low Power Mode caps rAF to 30 Hz (~33.33 ms)

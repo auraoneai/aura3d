@@ -21,6 +21,7 @@ import {
 } from "./FrameLoop";
 import { StubTimeController, type AuraTimeController } from "../contracts/time";
 import { resolveQrFlags } from "../contracts/flags.js";
+import { frameSubmissionPending } from "./app/frameSubmissionState.js";
 import {
   createPerformanceGovernor,
   type GamePerFramePerfTelemetry,
@@ -343,10 +344,13 @@ export function createGameAppRuntime<TApp extends AuraAppHandle>(
   if (cameraLoopOn && !advance) {
     throw new Error("A3D_QR_CAMERA_LOOP requires an app with advance(dt) (createAuraApp); this handle has none.");
   }
+  // While the app owns an in-flight submission (a warmup `stepAsync()` racing the started loop), drop this rAF loop
+  // frame: advance()/step() would throw "frame submission is pending" from the loop's frame emitter.
   const loopFrameUnsubscribe = loop.onFrame(
     cameraLoopOn && advance
-      ? (frame) => { advance(frame.dt); }
+      ? (frame) => { if (frame.source === "raf" && frameSubmissionPending(app)) return; advance(frame.dt); }
       : (frame) => {
+        if (frame.source === "raf" && frameSubmissionPending(app)) return;
         if (advance && frame.source === "raf" && frame.substep < frame.substeps) {
           advance(frame.dt);
           return;
@@ -358,7 +362,7 @@ export function createGameAppRuntime<TApp extends AuraAppHandle>(
     if ((app as { time?: AuraTimeController }).time === undefined && tick.realDt > 0) {
       fallbackTime.advance(tick.realDt);
     }
-    if (cameraLoopOn) {
+    if (cameraLoopOn && !frameSubmissionPending(app)) {
       presentStep(0);
     }
   });

@@ -33,6 +33,7 @@ import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidence
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
+import { registerFrameSubmissionPending } from "./frameSubmissionState.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
 import { createGameInput } from "../GameRuntimeCore.js";
@@ -1521,6 +1522,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
   };
   let asyncSteps: Promise<void> = Promise.resolve();
+  /** In-flight app.precompile() calls: their warmup submissions hold the device lease, so explicit frames are refused. */
+  let pendingPrecompiles = 0;
   const assertMutableFrame = (): void => {
     if (disposed) throw new Error("Aura3D app is disposed.");
     if (pendingAsyncSteps > 0 || productionController?.busy?.()) {
@@ -2789,6 +2792,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       const options = precompileOptions ?? (snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined);
       const deadline = options?.timeoutMs === undefined ? undefined : beginRendererPrecompileRequest(options.signal, options.timeoutMs);
       const signal = deadline?.controller.signal ?? options?.signal;
+      pendingPrecompiles += 1;
       try {
         await (signal ? waitForWarmup(productionMountSettled, [signal]) : productionMountSettled);
         if (signal) assertWarmupActive([signal]);
@@ -2816,6 +2820,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         const result = await (signal && work ? waitForWarmup(work, [signal]) : work);
         return result ?? { compiledPrograms: 0, durationMs: performanceNow() - startedAt };
       } finally {
+        pendingPrecompiles -= 1;
         deadline?.release();
       }
     },
@@ -3563,6 +3568,10 @@ export function createAuraAppWithPhysicsWorldAccess(
   registerAuraApp(app, { publish: options.routeState !== false });
   // #1131: diagnostics read the canvas size through this slot, not screenshot().
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
+  // Mirrors assertMutableFrame minus the auto-async probe case (advance()/step() defer it), plus an in-flight precompile
+  // whose warmup holds the device lease (an explicit render then throws PRD07_DEVICE_LEASE_BUSY).
+  registerFrameSubmissionPending(app, () => !disposed && (pendingAsyncSteps > 0 || pendingPrecompiles > 0
+    || (Boolean(productionController?.busy?.()) && !(productionController?.autoAsyncFrames?.() && productionController.whenIdle))));
   return app;
   } catch (error) {
     // No app was returned to own these worlds. Keep the original failure if

@@ -901,8 +901,24 @@ function filledCellCount(board: Board): number {
   return count;
 }
 
+/*
+ * app.diagnostics() assembles and sanitizes the full renderer report (about 5 ms on the gate Mac). This route only needs
+ * its draw count, and onFrame runs once per fixed substep: reading it twice per substep cost ~10 ms a substep, enough to
+ * push the fixed-step loop into extra catch-up substeps (45 -> 25 fps on the 6.0.0 gate). Read it at most every 250 ms.
+ */
+let cachedDrawCalls = 0;
+let drawCallsReadAt = Number.NEGATIVE_INFINITY;
+function currentDrawCalls(): number {
+  const now = performance.now();
+  if (cachedDrawCalls === 0 || now - drawCallsReadAt >= 250) {
+    cachedDrawCalls = app.diagnostics().drawCalls;
+    drawCallsReadAt = now;
+  }
+  return cachedDrawCalls;
+}
+
 function publishEvidence(state: KitState): void {
-  const diagnostics = app.diagnostics();
+  const diagnostics = { drawCalls: currentDrawCalls() };
   let cachedEvidence: unknown;
   const snapshot: BlockfallReactorEvidence = {
     framed: diagnostics.drawCalls > 0 && filledCellCount(state.board) > 0,
@@ -1015,7 +1031,7 @@ app.onFrame(({ dt }) => {
   maybeReframe();
   // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   applyPlayerInput();
-  if (!paused && app.diagnostics().drawCalls > 0) {
+  if (!paused && currentDrawCalls() > 0) {
     tickAccumulator += Math.min(dt, 0.1);
     while (tickAccumulator >= 1 / TICK_HZ) {
       simStep();
