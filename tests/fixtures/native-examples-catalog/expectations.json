@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "3a04f4bd532ce35868e50109cbca2a4fdfd793ca15e2a9f98c854a07e4cb72e2"
+        "sha256": "df973bc8123413c7d462ae6e4f2e17b5fc10d8f2989aeedbeef1e1dbf9c7f349"
       },
       "sourceDependencies": [
         {
@@ -4744,16 +4744,16 @@
       },
       "source": {
         "path": "examples/roadster-hours-port/main.ts",
-        "sha256": "2b73a50f8396c9a7b3901b2eae2d150a3e719d61899f9a89922046ffb6571544"
+        "sha256": "90d1b7b26e7be819cac7365389bd2682ea5a376ff52d68b858c5adb4c91e8fb7"
       },
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "230152fe3b000511ca5de38ed4488004ef5792fe322575e16c78a8e68cde90c9"
+          "sha256": "02339f78c140e0030e7b56d40ac28cb09a158f6edb5ddccd1c765639fc7b4eba"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
-          "sha256": "9a477814d4007e85d1fbeac986e9d6aee30a470d0d267ce3c4ff652d7016347f"
+          "sha256": "673a8bb0ef5f4eabdf7925cb6876c3701820f455954f2217f5ad286b0cdc64c1"
         },
         {
           "path": "examples/roadster-hours-port/course.ts",
@@ -4865,7 +4865,7 @@
         },
         {
           "path": "examples/roadster-hours-port/main.ts",
-          "sha256": "2b73a50f8396c9a7b3901b2eae2d150a3e719d61899f9a89922046ffb6571544"
+          "sha256": "90d1b7b26e7be819cac7365389bd2682ea5a376ff52d68b858c5adb4c91e8fb7"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -4873,11 +4873,11 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "230152fe3b000511ca5de38ed4488004ef5792fe322575e16c78a8e68cde90c9"
+          "sha256": "02339f78c140e0030e7b56d40ac28cb09a158f6edb5ddccd1c765639fc7b4eba"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
-          "sha256": "9a477814d4007e85d1fbeac986e9d6aee30a470d0d267ce3c4ff652d7016347f"
+          "sha256": "673a8bb0ef5f4eabdf7925cb6876c3701820f455954f2217f5ad286b0cdc64c1"
         },
         {
           "path": "examples/roadster-hours-port/course.ts",
@@ -5185,11 +5185,11 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/main.ts",
-          "sha256": "e27b63b7112e84c860dacbf1c74029e41c678378923e8cf083e139de561e3a36"
+          "sha256": "48b876c00dc4c9f4e58ee14fde2833098919166572451d836f512ab9175a184d"
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "2546400f6b6ba18d3da39dd2bdf8315787feeb31bcc3667e051cf0cdaf6663f3"
+          "sha256": "8439dcebbec4b835dbc96eb831ae2dec74389d2f4f09182b916544b5e2451938"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -5817,7 +5817,7 @@
       },
       "source": {
         "path": "examples/saiyan-snake-way-port/main.ts",
-        "sha256": "e27b63b7112e84c860dacbf1c74029e41c678378923e8cf083e139de561e3a36"
+        "sha256": "48b876c00dc4c9f4e58ee14fde2833098919166572451d836f512ab9175a184d"
       },
       "sourceDependencies": [
         {
@@ -5826,7 +5826,7 @@
         },
         {
           "path": "examples/saiyan-snake-way-port/world.ts",
-          "sha256": "2546400f6b6ba18d3da39dd2bdf8315787feeb31bcc3667e051cf0cdaf6663f3"
+          "sha256": "8439dcebbec4b835dbc96eb831ae2dec74389d2f4f09182b916544b5e2451938"
         },
         {
           "path": "examples/saiyan-snake-way-port/sim.ts",
@@ -7017,7 +7017,7 @@
       },
       "source": {
         "path": "apps/showcase-ramayan/src/main.ts",
-        "sha256": "0e512903ff865164efe217174a4dbe01856cb58490fa83310a319c10d678af93"
+        "sha256": "280148dfec1c7042e9f608c184851f6118325a4228b4a3cfb5befda20148224d"
       },
       "sourceDependencies": [
         {
