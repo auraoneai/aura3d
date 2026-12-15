@@ -1,3 +1,4 @@
+import { acquirePointerCapture, releasePointerCaptureLease } from "./PointerLeases";
 import { Controls, type ControlsElementLike } from "./Controls";
 import type { ControlObject3DLike, Vector3Like } from "./NativeControlTypes";
 
@@ -50,6 +51,8 @@ export interface TransformControlsOptions {
   readonly size?: number;
   /** Pick radius around each handle, in world units. */
   readonly pickTolerance?: number;
+  /** Nearest opaque scene hit along this ray in world units. Undefined for an unobstructed ray. */
+  readonly occluderDistance?: (ray: TransformControlRay) => number | undefined;
   readonly snap?: TransformControlSnapSettings;
   /**
    * Turns a pointer event on the connected element into a world-space ray. With it and
@@ -111,6 +114,8 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   private space: TransformControlSpace;
   private readonly size: number;
   private readonly pickTolerance: number;
+  private readonly occluderDistance: TransformControlsOptions["occluderDistance"];
+  private followObject = false;
   private snapSettings: Required<TransformControlSnapSettings>;
   private origin: readonly [number, number, number] = [0, 0, 0];
   private orientation: readonly [number, number, number, number] = [0, 0, 0, 1];
@@ -128,6 +133,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   constructor(options: TransformControlsOptions = {}) {
     super(null);
     this.rayFromPointer = options.rayFromPointer;
+    this.occluderDistance = options.occluderDistance;
     this.mode = options.mode ?? "translate";
     this.space = options.space ?? "world";
     const size = options.size ?? 1;
@@ -147,7 +153,9 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   }
 
   attach(object: ControlObject3DLike): void {
+    this.cancelDrag();
     this.object = object;
+    this.followObject = true;
     // Track the attached object so the gizmo is drawn and picked where the object is.
     this.origin = [object.position.x, object.position.y, object.position.z];
   }
@@ -179,6 +187,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   place(origin: readonly [number, number, number], orientation: readonly [number, number, number, number] = [0, 0, 0, 1]): void {
     if (!origin.every(Number.isFinite)) throw new RangeError("TransformControls origin must contain finite components.");
     if (!orientation.every(Number.isFinite)) throw new RangeError("TransformControls orientation must contain finite components.");
+    this.followObject = false;
     this.origin = [origin[0], origin[1], origin[2]];
     this.orientation = [orientation[0], orientation[1], orientation[2], orientation[3]];
   }
@@ -205,6 +214,11 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
 
   /** Renderable handle geometry for the current mode and space. */
   handles(): readonly TransformControlHandleGeometry[] {
+    if (this.disposed) return [];
+    if (this.followObject && this.object) {
+      const { x, y, z } = this.object.position;
+      this.origin = [x, y, z];
+    }
     const axes: readonly { readonly handle: TransformControlHandle; readonly axis: readonly [number, number, number] }[] = [
       { handle: "x", axis: [1, 0, 0] },
       { handle: "y", axis: [0, 1, 0] },
@@ -286,12 +300,13 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     const direction = normalize(ray.direction);
     if (!direction) return undefined;
     let best: TransformControlPick | undefined;
+    const depth = this.occluderDistance?.(ray) ?? Infinity;
     let bestPriority = Number.POSITIVE_INFINITY;
     for (const handle of this.handles()) {
       const candidate = handle.kind === "rotation-ring"
         ? this.pickRing(ray.origin, direction, handle)
         : this.pickSegments(ray.origin, direction, handle);
-      if (!candidate) continue;
+      if (!candidate || candidate.distance > depth) continue;
       const priority = handle.kind === "plane-quad" ? 1 : 0;
       if (!best || priority < bestPriority || (priority === bestPriority && candidate.distance < best.distance)) {
         best = candidate;
@@ -364,6 +379,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     if (!this.dragActive || !this.active) return undefined;
     const result = { handle: this.active, totalDelta: this.accumulated };
     this.dragActive = false;
+    this.releaseBoundPointer();
     this.active = undefined;
     this.accumulated = 0;
     this.dispatchEvent("mouseUp");
@@ -376,6 +392,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   cancelDrag(): void {
     const wasDragging = this.dragActive;
     this.dragActive = false;
+    this.releaseBoundPointer();
     this.active = undefined;
     this.accumulated = 0;
     if (wasDragging) {
@@ -427,11 +444,18 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     return this.dragActive;
   }
 
+  override get enabled(): boolean { return super.enabled; }
+  override set enabled(value: boolean) {
+    super.enabled = value;
+    if (!value) this.cancelDrag();
+  }
+
   protected override onConnect(element: ControlsElementLike): void {
     element.addEventListener("pointerdown", this.onPointerDown);
     element.addEventListener("pointermove", this.onPointerMove);
     element.addEventListener("pointerup", this.onPointerUp);
     element.addEventListener("pointercancel", this.onPointerCancel);
+    element.addEventListener("lostpointercapture", this.onPointerCancel);
   }
 
   protected override onDisconnect(element: ControlsElementLike): void {
@@ -439,46 +463,44 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     element.removeEventListener("pointermove", this.onPointerMove);
     element.removeEventListener("pointerup", this.onPointerUp);
     element.removeEventListener("pointercancel", this.onPointerCancel);
-    if (this.boundPointer !== undefined) {
-      try { element.releasePointerCapture?.(this.boundPointer); } catch { /* The browser already released it. */ }
-      this.boundPointer = undefined;
-    }
+    element.removeEventListener("lostpointercapture", this.onPointerCancel);
+    this.releaseBoundPointer(element);
     this.cancelDrag();
   }
 
   private readonly onPointerDown = (event: { readonly clientX: number; readonly clientY: number; readonly pointerId?: number; readonly button?: number }): void => {
     if (!this.rayFromPointer || this.disposed || !this.enabled || (event.button ?? 0) !== 0) return;
-    if (!this.pointerDown(this.rayFromPointer(event))) return;
+    if (!this.pointerDown(this.rayFromPointer(event)) || !this.dragActive) return;
     this.boundPointer = event.pointerId;
     if (event.pointerId !== undefined) {
-      try { this.domElement?.setPointerCapture?.(event.pointerId); } catch { /* Synthetic pointers cannot be captured. */ }
+      try { acquirePointerCapture(this.domElement ?? undefined, event.pointerId, this); } catch { /* Synthetic pointers cannot be captured. */ }
     }
   };
 
-  private readonly onPointerMove = (event: { readonly clientX: number; readonly clientY: number }): void => {
+  private readonly onPointerMove = (event: { readonly pointerId?: number; readonly clientX: number; readonly clientY: number }): void => {
     if (!this.rayFromPointer || this.disposed || !this.enabled) return;
+    if (this.dragActive && this.boundPointer !== event.pointerId) return;
     const ray = this.rayFromPointer(event);
     if (this.dragActive) this.pointerMove(ray);
     else this.hover(ray);
   };
 
   private readonly onPointerUp = (event: { readonly pointerId?: number }): void => {
-    if (!this.dragActive) return;
-    this.releaseBoundPointer(event.pointerId);
+    if (!this.dragActive || this.boundPointer !== event.pointerId) return;
     this.pointerUp();
   };
 
   private readonly onPointerCancel = (event: { readonly pointerId?: number }): void => {
-    if (!this.dragActive) return;
-    this.releaseBoundPointer(event.pointerId);
+    if (!this.dragActive || this.boundPointer !== event.pointerId) return;
     this.cancelDrag();
   };
 
-  private releaseBoundPointer(pointerId: number | undefined): void {
-    if (pointerId !== undefined && pointerId === this.boundPointer) {
-      try { this.domElement?.releasePointerCapture?.(pointerId); } catch { /* The browser already released it. */ }
-    }
+  private releaseBoundPointer(element = this.domElement): void {
+    const id = this.boundPointer;
     this.boundPointer = undefined;
+    if (id !== undefined) {
+      try { releasePointerCaptureLease(element ?? undefined, id, this, true); } catch { /* Already released. */ }
+    }
   }
 
   private applyConstrainedDelta(handle: TransformControlHandle, step: number): void {
@@ -601,6 +623,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     if (!normal) return undefined;
     const hit = intersectPlane(origin, direction, this.origin, normal);
     if (!hit) return undefined;
+    if (dot(subtract(hit, [origin.x, origin.y, origin.z]), direction) < 0) return undefined;
     const radial = length(subtract(hit, this.origin));
     // Only the band near the ring radius is pickable, so the interior stays available
     // for scene selection instead of behaving like a filled disc.

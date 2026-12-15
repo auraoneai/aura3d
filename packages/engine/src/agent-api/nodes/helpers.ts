@@ -19,7 +19,7 @@ import {
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
 import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointWireGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
-import { boxOf, cameraOf, lightOf, live, meshNormalsOf, skeletonOf } from "./liveHelpers.js";
+import { boxOf, cameraOf, controlGizmo, lightOf, live, meshNormalsOf, skeletonOf } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { cascadeGlyph, type CascadeDebugFrame } from "./cascadeGlyph.js";
@@ -767,6 +767,7 @@ export const helpers = {
   cameraFrustum,
   positionalAudio,
   arrowMesh,
+  controlGizmo,
   liveArrow,
   liveAxes,
   planeMesh,

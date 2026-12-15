@@ -607,7 +607,7 @@ export class OrbitControls {
    * Changes the direction that counts as up after construction. The orbit angles are re-measured from the camera's current position
    * in the new frame, so the camera does not jump (unless the polar limits now clamp it), and
    * the saved state is carried over so `reset()` still returns to the same place. Pending
-   * rotation is dropped. Returns false (and changes nothing) for a zero or non-finite vector
+   * angular input continues in the new frame. Returns false (and changes nothing) for a zero or non-finite vector
    * or an unchanged direction.
    *
    * @example
@@ -622,13 +622,14 @@ export class OrbitControls {
     const current = this.upVector;
     if (Math.abs(next.x - current.x) < 1e-12 && Math.abs(next.y - current.y) < 1e-12 && Math.abs(next.z - current.z) < 1e-12) return false;
     const saved = this.getSavedState();
+    const pan = this.rotate(this.toOrbit, this.pendingPan);
     this.setOrbitFrame(next);
+    this.pendingPan = this.rotate(this.fromOrbit, pan);
     const live = orbitStateFromOffset(this.rotate(this.toOrbit, {
       x: this.camera.position.x - this.target.x, y: this.camera.position.y - this.target.y, z: this.camera.position.z - this.target.z
     }));
     this.azimuth = this.clampAzimuth(live.azimuth, 0);
     this.polar = clamp(live.polar, this.minPolar, this.maxPolar);
-    this.pendingAzimuth = this.pendingPolar = 0;
     const home = orbitStateFromOffset(this.rotate(this.toOrbit, {
       x: saved.position.x - saved.target.x, y: saved.position.y - saved.target.y, z: saved.position.z - saved.target.z
     }));
@@ -790,6 +791,16 @@ export class OrbitControls {
     if (!rotation) return v;
     const rotated = rotation.rotateVector(new Vector3(v.x, v.y, v.z));
     return { x: rotated.x, y: rotated.y, z: rotated.z };
+  }
+
+  /** Truck in the live ground plane, in world units independent of zoom. */
+  truck(deltaX: number, deltaZ: number): void {
+    if (this.disposed || !this.enabled || !this.enablePan || !Number.isFinite(deltaX) || !Number.isFinite(deltaZ)) return;
+    const world = this.rotate(this.fromOrbit, { x: deltaX, y: 0, z: deltaZ });
+    this.target.x += world.x;
+    this.target.y += world.y;
+    this.target.z += world.z;
+    this.integrate(1 / 60, false);
   }
 
   /** Queues a target move given in the orbit's own Y-up frame. */
@@ -1078,7 +1089,14 @@ export class OrbitControls {
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
       const moveX = x - (pa.x + pb.x) / 2, moveY = y - (pa.y + pb.y) / 2;
       if (this.touches.two === "dolly-rotate") {
-        if (this.enableRotate) { this.pendingAzimuth -= moveX * this.rotateSpeed; this.pendingPolar -= moveY * this.rotateSpeed; }
+        if (this.enableRotate) {
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const px = pb.x - pa.x, py = pb.y - pa.y;
+          // Signed shortest twist stays continuous across the +/- pi seam.
+          const twist = (dx || dy) && (px || py) ? Math.atan2(px * dy - py * dx, px * dx + py * dy) : 0;
+          this.pendingAzimuth -= moveX * this.rotateSpeed + twist;
+          this.pendingPolar -= moveY * this.rotateSpeed;
+        }
       } else if (this.enablePan) this.pan(moveX, moveY);
       const before = Math.hypot(pa.x - pb.x, pa.y - pb.y), after = Math.hypot(a.x - b.x, a.y - b.y);
       if (this.enableZoom && before > 0 && after > 0) this.dollyFromWheel(Math.log(after / before) / Math.log(0.95) * 100, x, y);

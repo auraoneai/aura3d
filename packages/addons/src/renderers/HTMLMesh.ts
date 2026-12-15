@@ -26,8 +26,32 @@ export class HTMLMesh {
   readonly texture: Texture;
   private readonly context: CanvasRenderingContext2D;
   private readonly observer: MutationObserver;
+  private disconnectInput: (() => void) | undefined;
   private generation = 0;
   private pending: Promise<void> = Promise.resolve();
+
+  /**
+   * Probe snapshot and input support before binding a texture. In overlay mode
+   * pass the returned element to SpatialDOMRenderer as an interactive label.
+   */
+  static async createSurface(element: HTMLElement, options: HTMLMeshOptions): Promise<
+    { mode: "texture"; mesh: HTMLMesh } | { mode: "overlay"; element: HTMLElement; reason: unknown }
+  > {
+    if (!options.nodeId) throw new Error("HTMLMesh requires a mesh node ID.");
+    let mesh: HTMLMesh | undefined;
+    try {
+      const doc = element.ownerDocument;
+      if (!doc.defaultView?.PointerEvent || !doc.defaultView.MutationObserver || !doc.elementsFromPoint) {
+        throw new Error("HTMLMesh requires pointer events, mutation observation and DOM hit testing.");
+      }
+      mesh = new HTMLMesh(element, options);
+      await mesh.ready();
+      return { mode: "texture", mesh };
+    } catch (reason) {
+      mesh?.dispose();
+      return { mode: "overlay", element, reason };
+    }
+  }
 
   constructor(readonly element: HTMLElement, private readonly options: HTMLMeshOptions) {
     const doc = element.ownerDocument;
@@ -46,6 +70,7 @@ export class HTMLMesh {
     this.texture = new Texture({ width, height, source: canvas, dynamic: true, colorSpace: "srgb", flipY: true });
     this.observer = new view.MutationObserver(this.invalidate);
     this.texture.onDispose(() => {
+      this.disconnectInput?.();
       this.observer.disconnect();
       element.removeEventListener("input", this.invalidate);
       element.removeEventListener("change", this.invalidate);
@@ -76,27 +101,87 @@ export class HTMLMesh {
     void this.pending.catch(error => { if (current()) this.options.onError?.(error); });
   };
 
-  click(hits: readonly HTMLMeshHit[]): boolean {
-    if (this.texture.disposed) return false;
+  private hitPoint(hits: readonly HTMLMeshHit[]) {
+    if (this.texture.disposed) return undefined;
     let nearest: HTMLMeshHit | undefined;
     for (const hit of hits) {
       if (!Number.isFinite(hit.distance) || hit.distance < 0) continue;
       if (!nearest || hit.distance < nearest.distance) nearest = hit;
     }
-    if (!nearest || nearest.nodeId !== this.options.nodeId || !nearest.uv) return false;
+    if (!nearest || nearest.nodeId !== this.options.nodeId || !nearest.uv) return undefined;
     const [u, v] = nearest.uv;
-    if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return false;
+    if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return undefined;
     const rect = this.element.getBoundingClientRect();
-    if (!(rect.width > 0 && rect.height > 0)) return false;
+    if (!(rect.width > 0 && rect.height > 0)) return undefined;
     const x = rect.left + Math.min(u, 1 - 1e-7) * rect.width;
     const y = rect.top + Math.min(1 - v, 1 - 1e-7) * rect.height;
     const doc = this.element.ownerDocument;
     const target = doc.elementsFromPoint(x, y).find(node => this.element.contains(node));
-    if (!target || target.closest(":disabled, [inert]") || !doc.defaultView) return false;
-    target.dispatchEvent(new doc.defaultView.MouseEvent("click", {
-      bubbles: true, cancelable: true, clientX: x, clientY: y, view: doc.defaultView
+    if (!target || target.closest(":disabled, [inert]") || !doc.defaultView) return undefined;
+    return { target, x, y, view: doc.defaultView };
+  }
+
+  click(hits: readonly HTMLMeshHit[]): boolean {
+    const point = this.hitPoint(hits);
+    if (!point) return false;
+    const { target, x, y, view } = point;
+    target.dispatchEvent(new view.MouseEvent("click", {
+      bubbles: true, cancelable: true, clientX: x, clientY: y, view
     }));
     return true;
+  }
+
+  /** Route canvas gestures through exact scene hits, including nearer occluders. */
+  connect(canvas: HTMLElement, raycast: (event: PointerEvent) => readonly HTMLMeshHit[]): () => void {
+    if (this.texture.disposed) throw new Error("Cannot connect a disposed HTMLMesh.");
+    if (!canvas.setPointerCapture || !canvas.releasePointerCapture || !this.element.ownerDocument.defaultView?.PointerEvent) {
+      throw new Error("HTMLMesh requires pointer capture. Use a SpatialDOMRenderer overlay on this device.");
+    }
+    this.disconnectInput?.();
+    const captures = new Map<number, Element>();
+    const release = (id: number) => {
+      captures.delete(id);
+      try { canvas.releasePointerCapture(id); } catch { /* Already released by the browser. */ }
+    };
+    const route = (event: PointerEvent) => {
+      if (this.texture.disposed || this.element.contains(event.target as Node)) return;
+      const id = event.pointerId;
+      const down = event.type === "pointerdown";
+      const captured = captures.get(id);
+      if (down ? captured || event.button !== 0 : !captured) return;
+      const canceled = event.type === "pointercancel" || event.type === "lostpointercapture";
+      const point = canceled ? undefined : this.hitPoint(raycast(event));
+      if (this.texture.disposed) return;
+      if (down && point) {
+        try { canvas.setPointerCapture(id); } catch { return; }
+        captures.set(id, point.target);
+      }
+      const target = captured ?? point?.target;
+      if (!target) return;
+      // A hidden release must not activate an element behind the occluder.
+      const type = point ? event.type : "pointercancel";
+      if (type === "pointercancel" || type === "pointerup") release(id);
+      const view = this.element.ownerDocument.defaultView;
+      if (!view || !this.element.contains(target)) return;
+      const accepted = target.dispatchEvent(new view.PointerEvent(type, {
+        bubbles: true, cancelable: true, pointerId: id, pointerType: event.pointerType,
+        clientX: point?.x ?? 0, clientY: point?.y ?? 0, button: event.button, buttons: event.buttons, view
+      }));
+      if (accepted && type === "pointerup" && point && point.target === captured && !this.texture.disposed && this.element.contains(target)) {
+        target.dispatchEvent(new view.MouseEvent("click", {
+          bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, view
+        }));
+      }
+    };
+    const types = ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"] as const;
+    for (const type of types) canvas.addEventListener(type, route);
+    const disconnect = () => {
+      for (const type of types) canvas.removeEventListener(type, route);
+      for (const id of captures.keys()) release(id);
+      if (this.disconnectInput === disconnect) this.disconnectInput = undefined;
+    };
+    this.disconnectInput = disconnect;
+    return disconnect;
   }
 
   dispose(): void { this.texture.dispose(); }

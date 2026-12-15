@@ -312,6 +312,27 @@ export function live(
   });
 }
 
+/** Draw TransformControls hit geometry or ArcballControls guides with scene depth testing. */
+export function controlGizmo(
+  app: LiveApp,
+  control: { handles(): readonly {
+    readonly color: LiveLineColor;
+    readonly segments: readonly { readonly start: AuraVec3; readonly end: AuraVec3 }[];
+  }[] },
+  options: AuraLiveHelperOptions = {}
+): AuraLiveHelper {
+  return mountLive(app, "helpers.controlGizmo", options, true, () => {
+    const positions: AuraVec3[] = [], colors: LiveLineColor[] = [];
+    for (const { color, segments } of control.handles()) {
+      for (const { start, end } of segments) {
+        positions.push(start, end);
+        colors.push(color, color);
+      }
+    }
+    return { positions, colors, width: 2 };
+  });
+}
+
 // ── helpers.skeletonOf ──────────────────────────────────────────────────────
 
 /**

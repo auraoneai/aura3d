@@ -21,6 +21,7 @@ export interface ArcballCameraLike {
   bottom?: number;
   zoom?: number;
   near?: number;
+  far?: number;
   updateProjectionMatrix?(): void;
   updateCameraMatrices?(): void;
   /** Optional native projection, using the supplied client-coordinate viewport. */
@@ -162,6 +163,10 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
   private element: HTMLElement | undefined;
   private blurTarget: Window | null = null;
   private readonly contacts = new Map<number, { x: number; y: number; button: number }>();
+  private transition?: { start: Vector3Like; end: Vector3Like; duration: number; elapsed: number } | undefined;
+  private subjectRadius = 0;
+  private originalFar: number | undefined;
+  private appliedFar: number | undefined;
   private originalNear: number | undefined;
   private appliedNear: number | undefined;
   private touchActionAcquired = false;
@@ -394,6 +399,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     validatePointer(pointer);
     if (this.contacts.has(pointer.pointerId)) return;
     if (pointer.pointerType !== "touch" && pointer.button !== undefined && ![0, 1, 2].includes(pointer.button)) return;
+    this.cancelFocus();
     const contact = { x: pointer.clientX, y: pointer.clientY, button: pointer.button ?? 0 };
     const first = this.contacts.size === 0;
     this.contacts.set(pointer.pointerId, contact);
@@ -463,15 +469,62 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
   }
 
   /**
-   * Damping tick. Returns true while velocity remains. With damping off this
-   * is a no-op returning false (mirrors the `TrackballControls` contract).
+   * Ease the camera and target together, preserving view direction and distance.
+   * Supply a world-space bounding radius to keep the subject within the clipping
+   * planes. Drive the transition with update(seconds), even with damping off.
    */
+  focus(target: Vector3Like, duration = 0.35, radius = 0): void {
+    if (this.disposed || !this.enabled || !this.camera) return;
+    if (![target.x, target.y, target.z, duration, radius].every(Number.isFinite) || duration < 0 || radius < 0) {
+      throw new RangeError("Arcball focus requires a finite target and nonnegative duration and radius.");
+    }
+    this.cancelContacts();
+    this.subjectRadius = radius;
+    const { x, y, z } = this.state.target;
+    this.transition = { start: { x, y, z }, end: { x: target.x, y: target.y, z: target.z }, duration, elapsed: 0 };
+    this.dispatchEvent("start");
+    this.update(0);
+  }
+
+  private cancelFocus(): void {
+    if (!this.transition) return;
+    this.transition = undefined;
+    this.dispatchEvent("end");
+  }
+
+  /** Optional world-space latitude guides for helpers.controlGizmo(app, controls). */
+  handles() {
+    if (this.disposed) return [];
+    const { x, y, z } = this.state.target;
+    const radius = this.subjectRadius || this.getDistance() * 0.25;
+    return ([[1, 0.25, 0.28, 1], [0.35, 0.95, 0.4, 1], [0.32, 0.55, 1, 1]] as const).map((color, axis) => {
+      const point = (step: number): [number, number, number] => {
+        const t = step * Math.PI / 24;
+        const a = radius * Math.cos(t), b = radius * Math.sin(t);
+        return axis === 0 ? [x, y + a, z + b] : axis === 1 ? [x + a, y, z + b] : [x + a, y + b, z];
+      };
+      return { color, segments: Array.from({ length: 48 }, (_, i) => ({ start: point(i), end: point(i + 1) })) };
+    });
+  }
+
   override update(deltaSeconds = 1 / 60): boolean {
-    return this.reporting(() => this.updateUnreported(deltaSeconds));
+    if (this.disposed || !this.state.enabled) return false;
+    const tween = this.transition;
+    if (!tween) return this.reporting(() => this.updateUnreported(deltaSeconds));
+    assertFinite(deltaSeconds, "deltaSeconds");
+    tween.elapsed += Math.max(0, deltaSeconds);
+    const t = tween.duration ? Math.min(1, tween.elapsed / tween.duration) : 1;
+    const next = addScaled(tween.start, sub(tween.end, tween.start), t * t * (3 - 2 * t));
+    this.reporting(() => {
+      this.translateCameraAndTarget(sub(next, this.state.target));
+      this.adjustNear();
+    });
+    if (t === 1 && this.transition === tween) this.cancelFocus();
+    return !!this.transition;
   }
 
   private updateUnreported(deltaSeconds = 1 / 60): boolean {
-    if (this.disposed || !this.state.enabled || !this.enableDamping) return false;
+    if (!this.enableDamping) return false;
     assertFinite(deltaSeconds, "deltaSeconds");
     const damping = Math.max(0, Math.min(1, this.dampingFactor * deltaSeconds * 60));
     this.applyRotation(
@@ -525,7 +578,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     const position = this.camera?.position ?? this.state.position;
     const { target, rotation } = this.state;
     const up = this.camera?.up;
-    return `${position.x},${position.y},${position.z},${target.x},${target.y},${target.z},${rotation.x},${rotation.y},${rotation.z},${up?.x},${up?.y},${up?.z},${this.camera?.zoom},${this.camera?.near}`;
+    return `${position.x},${position.y},${position.z},${target.x},${target.y},${target.z},${rotation.x},${rotation.y},${rotation.z},${up?.x},${up?.y},${up?.z},${this.camera?.zoom},${this.camera?.near},${this.camera?.far}`;
   }
 
   private applyRotation(yaw: number, pitch: number, roll: number): void {
@@ -722,26 +775,48 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     if (this.appliedNear === undefined && camera.near !== undefined && Number.isFinite(camera.near) && camera.near > 0) {
       this.originalNear = camera.near;
     }
-    if (this.originalNear === undefined) return;
-    if (!this.adjustNearPlane) { this.restoreNearPlane(); return; }
+    if (!this.adjustNearPlane && !this.subjectRadius) { this.restoreNearPlane(); return; }
     // Re-adopt a caller's later edit instead of overwriting it during cleanup.
     if (this.appliedNear !== undefined && camera.near !== this.appliedNear && camera.near !== undefined && camera.near > 0) {
       this.originalNear = camera.near;
     }
-    const near = Math.min(this.originalNear, Math.max(1e-6, this.getDistance() * 0.1));
-    if (camera.near !== near) {
+    // The focus sphere can be closer to either plane while the target is moving.
+    const distance = this.getDistance();
+    const center = this.transition && distance > 0
+      ? dot(sub(this.transition.end, camera.position), normalize(sub(this.state.target, camera.position)))
+      : distance;
+    const extent = this.subjectRadius * 1.01;
+    let changed = false;
+    if (camera.far !== undefined && camera.far > 0) {
+      if (camera.far !== this.appliedFar) this.originalFar = camera.far;
+      const far = Math.max(this.originalFar ?? camera.far, center + extent);
+      if (far !== camera.far) {
+        this.appliedFar = camera.far = far;
+        changed = true;
+      }
+    }
+    const near = Math.min(this.originalNear ?? Infinity, Math.max(1e-6, Math.min(distance * 0.1, center - extent)));
+    if (this.originalNear !== undefined && camera.near !== near) {
       camera.near = near;
       this.appliedNear = near;
-      this.updateProjection();
+      changed = true;
     }
+    if (changed) this.updateProjection();
   }
 
   private restoreNearPlane(): void {
     const camera = this.camera;
+    let changed = false;
+    if (camera && this.originalFar !== undefined && this.appliedFar !== undefined && camera.far === this.appliedFar) {
+      camera.far = this.originalFar;
+      changed = true;
+    }
+    this.appliedFar = undefined;
     if (camera && this.originalNear !== undefined && this.appliedNear !== undefined && camera.near === this.appliedNear) {
       camera.near = this.originalNear;
-      this.updateProjection();
+      changed = true;
     }
+    if (changed) this.updateProjection();
     this.appliedNear = undefined;
   }
 
@@ -756,6 +831,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
   }
 
   private cancelContacts(): void {
+    this.cancelFocus();
     for (const id of [...this.contacts.keys()]) this.endPointer(id);
     this.clearVelocity();
   }
@@ -819,6 +895,7 @@ export class ArcballControls extends Controls<ArcballCameraLike, ArcballControls
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (viewport?.height ?? 1) : 1;
     const scale = Math.exp(Math.max(-20, Math.min(20, event.deltaY * unit * 0.001 * this.zoomSpeed)));
     event.preventDefault();
+    this.cancelFocus();
     // A wheel step is a whole gesture: start, the dolly and its change, then end.
     this.dispatchEvent("start");
     try {

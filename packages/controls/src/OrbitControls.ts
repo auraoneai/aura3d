@@ -525,7 +525,14 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    */
   get up(): Readonly<Vector3Like> { return this.engine?.up ?? { x: 0, y: 1, z: 0 }; }
   set up(value: Vector3Like) {
-    if (this.engine?.setUp(value)) this.syncState();
+    this.refreshUp(value);
+  }
+
+  /** Re-read an edited camera up vector without discarding angular or pan inertia. */
+  refreshUp(value = this.object?.up): boolean {
+    if (!value || !this.engine?.setUp(value)) return false;
+    this.syncState();
+    return true;
   }
 
   /**
@@ -856,9 +863,7 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
       this.state.target.z += deltaZ;
       return;
     }
-    engine.target.x += deltaX;
-    engine.target.z += deltaZ;
-    engine.update(new InputSnapshot());
+    engine.truck(deltaX, deltaZ);
     this.syncState();
   }
 

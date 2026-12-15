@@ -19,8 +19,8 @@ export class MapControls extends OrbitControls {
   }
 
   /**
-   * Ground-plane truck. This moves the real delegated orbit target on the XZ
-   * plane, including for the state-backed no-camera form.
+   * Ground-plane truck. This moves the real delegated orbit target in the current
+   * ground plane (XZ for Y-up), including for the state-backed no-camera form.
    */
   truck(deltaX: number, deltaZ: number): void {
     if (!this.enablePan) return;

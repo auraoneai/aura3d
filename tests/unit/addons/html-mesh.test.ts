@@ -113,3 +113,57 @@ it("captures styled XHTML and discards stale and post-disposal decodes", async (
   await panel.ready();
   expect(context.drawImage).toHaveBeenCalledTimes(1);
 });
+
+it("routes captured gestures to visible UVs, cancels behind occluders and falls back on snapshot failure", async () => {
+  class Pointer extends Event {
+    constructor(type: string, init: PointerEventInit) {
+      super(type, init);
+      Object.assign(this, { pointerId: init.pointerId, clientX: init.clientX, clientY: init.clientY, button: init.button });
+    }
+  }
+  const button = Object.assign(new EventTarget(), { closest: () => null });
+  const events: Event[] = [];
+  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "click"]) {
+    button.addEventListener(type, e => events.push(e));
+  }
+  const disconnect = vi.fn();
+  const doc = {
+    defaultView: {
+      MutationObserver: class { observe() {} disconnect = disconnect; },
+      PointerEvent: Pointer, MouseEvent: Pointer
+    },
+    createElement: () => ({ getContext: () => ({ clearRect() {}, drawImage() {} }) }),
+    elementsFromPoint: () => [button]
+  };
+  const source = Object.assign(new EventTarget(), {
+    ownerDocument: doc, getBoundingClientRect: () => ({ left: 10, top: 5, width: 200, height: 100 }),
+    contains: (node: unknown) => node === button
+  }) as unknown as HTMLElement;
+  const canvas = Object.assign(new EventTarget(), { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn() });
+  const fallback = await HTMLMesh.createSurface(source, { nodeId: "panel", snapshot: async () => { throw new Error("decode"); } });
+  expect(fallback.mode).toBe("overlay");
+  expect(disconnect).toHaveBeenCalledTimes(1);
+  const surface = await HTMLMesh.createSurface(source, { nodeId: "panel", snapshot: async () => ({} as CanvasImageSource) });
+  if (surface.mode !== "texture") throw surface.reason;
+  const hit = { nodeId: "panel", distance: 7, uv: [0.625, 0.4] } as const;
+  let hidden = false;
+  surface.mesh.connect(canvas as unknown as HTMLElement, () => hidden ? [hit, { distance: 3 }] : [hit]);
+  const send = (type: string, pointerId = 1) => canvas.dispatchEvent(new Pointer(type, { pointerId, button: 0 }));
+  send("pointerdown");
+  send("pointerup", 2);
+  hidden = true;
+  send("pointerup");
+  send("pointerdown");
+  expect(events.map(e => e.type)).toEqual(["pointerdown", "pointercancel"]);
+  hidden = false;
+  send("pointerdown");
+  send("pointermove");
+  send("pointerup");
+  expect(events.at(-1)).toMatchObject({ type: "click", clientX: 135, clientY: 65 });
+  send("pointerdown", 3);
+  surface.mesh.dispose();
+  expect(canvas.releasePointerCapture).toHaveBeenLastCalledWith(3);
+  send("pointerup", 3);
+  send("pointerdown");
+  expect(events).toHaveLength(7);
+});
