@@ -47,6 +47,7 @@ describe("grid dispatch route assets", () => {
           type: "model", format: "glb", url, hash,
           provenance: { sourceFamily: "meshy", license: "Proprietary", sourcePath: `public${url}` }
         });
+        // invariant: a catalog entry must trace its admission to this route’s model manifest.
         expect(entry?.provenance?.evidence?.join(" ")).toContain("apps/showcase-teleoperator/src/meshy-assets.ts");
       } else {
         const provDir = "apps/showcase-teleoperator/assets/idol";

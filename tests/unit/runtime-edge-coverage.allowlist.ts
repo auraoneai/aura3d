@@ -2052,11 +2052,11 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
-      "if (!source && generation === this.generation) this.warnings.push(\"Hit testing unavailable: no hit-test source was supplied.\");",
+      "if (!source && generation === this.#generation) this.warnings.push(\"Hit testing unavailable: no hit-test source was supplied.\");",
       "else this.warnings.push(\"Hit testing unavailable: viewer reference space was not supplied.\");",
       "this.warnings.push(`Hit testing unavailable: ${message(error)}`);",
       "} else this.warnings.push(\"Hit testing unavailable: session does not expose requestHitTestSource.\");",
-      "catch (error) { if (generation === this.generation) this.warnings.push(`Light estimation unavailable: ${message(error)}`); }",
+      "catch (error) { if (generation === this.#generation) this.warnings.push(`Light estimation unavailable: ${message(error)}`); }",
       "} else this.warnings.push(\"Light estimation unavailable: session does not expose requestLightProbe.\");",
     ]
   },
