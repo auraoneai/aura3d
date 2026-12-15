@@ -468,3 +468,7 @@ function defaultShaderName(semantic: VertexAttributeSemantic): string {
       return "a_lineDistance";
   }
 }
+
+// WebGL VAOs are cached by layout identity. Keep the fullscreen triangle
+// layout stable across draws while each pass owns its own device buffers.
+export const FULLSCREEN_TRIANGLE_FORMAT = new VertexFormat([{ semantic: "position", components: 2, offset: 0 }], 8);

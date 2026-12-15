@@ -16,7 +16,7 @@ import { CONTACT_SHADOW_CHUNK_GLSL_DEPTH_AWARE as CONTACT_SHADOW_CHUNK_GLSL } fr
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import type { RenderItem } from "../ForwardPass";
 import { DepthPass, type DepthPassOptions } from "../DepthPass";
-import { VertexFormat } from "../VertexFormat";
+import { FULLSCREEN_TRIANGLE_FORMAT } from "../VertexFormat";
 import { clearContactShadowMaskTexture, createContactShadowMaskTarget, setContactShadowMask } from "../forward/contactShadowMaskStore";
 import type { DepthConvention } from "../DepthConvention";
 
@@ -403,7 +403,7 @@ export class ContactShadowPass extends BaseRenderPass {
         label: "prd02-contact-shadow-mask",
         topology: "triangles" as const,
         vertexBuffer: this.triBuffer,
-        vertexFormat: new VertexFormat([{ semantic: "position", components: 2, offset: 0 }], 8),
+        vertexFormat: FULLSCREEN_TRIANGLE_FORMAT,
         vertexCount: 3,
         renderState: { depthTest: false, depthWrite: false, cullMode: "none" as const, blend: false, depthCompare: "always" as const },
         shader: this.program,

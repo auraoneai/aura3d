@@ -13,7 +13,7 @@ import type { RenderItem } from "../ForwardPass";
 import type { Texture } from "../Texture";
 import { TextureBinding } from "../TextureBinding";
 import { Sampler } from "../Sampler";
-import { VertexFormat } from "../VertexFormat";
+import { FULLSCREEN_TRIANGLE_FORMAT } from "../VertexFormat";
 import { DepthPass } from "../DepthPass";
 import { createLeanCoreShaderLibrary, type ShaderLibrary } from "../ShaderLibraryCore";
 import { prd02DepthFeatures, registerPrd02DepthShader, resolvePrd02ShadowCasterVariant } from "../shadows/Prd02DepthShaderLibrary";
@@ -414,7 +414,7 @@ export class OutlineTargetPass {
         label: "gu47-outline-targets-ink",
         topology: "triangles",
         vertexBuffer: this.triangle,
-        vertexFormat: new VertexFormat([{ semantic: "position", components: 2, offset: 0 }], 8),
+        vertexFormat: FULLSCREEN_TRIANGLE_FORMAT,
         vertexCount: 3,
         renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: true, depthCompare: "always" },
         shader: this.program,

@@ -116,7 +116,20 @@ describe("ContactShadowPass", () => {
     pass.execute({ device, width: 512, height: 512 });
     expect(pass.passExecuted()).toBe(true);
     expect(pass.depthSource()).toBe("scene");
+    const mask = device.drawCommands.at(-1)!;
+    expect(mask.label).toBe("prd02-contact-shadow-mask");
     device.endFrame();
+    // WebGL caches a VAO per program, buffer and vertex format identity.
+    for (let frame = 0; frame < 10; frame++) {
+      device.beginFrame(512, 512);
+      pass.execute({ device, width: 512, height: 512 });
+      const draw = device.drawCommands.at(-1)!;
+      expect(draw.vertexBuffer).toBe(mask.vertexBuffer);
+      expect(draw.shader).toBe(mask.shader);
+      expect(draw.vertexFormat).toBe(mask.vertexFormat);
+      device.endFrame();
+    }
+    pass.dispose();
   });
 });
 

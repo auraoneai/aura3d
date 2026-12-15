@@ -136,6 +136,10 @@ describe("GU47 E-E outline targets: the mask holds only target items", () => {
     expect(ink.uniforms!.get("u_outlineHiddenColor")).toEqual([0, 1, 0, 64 / 255]);
     expect(pass.execute(inputs).occlusion).toBe("none");
     expect(device.drawCommands.at(-1)!.uniforms!.get("u_outlineHiddenColor")).toEqual([0, 1, 0, 0]);
+    const secondInk = device.drawCommands.at(-1)!;
+    expect(secondInk.vertexBuffer).toBe(ink.vertexBuffer);
+    expect(secondInk.shader).toBe(ink.shader);
+    expect(secondInk.vertexFormat).toBe(ink.vertexFormat);
     device.endFrame();
   });
 
