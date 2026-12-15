@@ -2567,7 +2567,7 @@
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/look.ts",
-          "sha256": "05eae5d0449c8f1126699f2d7bb3e7bbad1721bdf7e99c2ed1e2c11ce5dfeca4"
+          "sha256": "7d3538ce6f813595cdaf07b424a0f39e27d7b56a95528854ed3cd9df008dd4ef"
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/hud.ts",
@@ -2628,7 +2628,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-hoops-3d/src/main.ts",
-        "sha256": "80671c6fd52fcdf108f902d2f0b90727f35f7d8307e7b4bc437dbcc03517c768"
+        "sha256": "00de4e7949376b3ef5a95d7325cafd217242e06a0f4829e751153a01b6325b90"
       },
       "sourceDependencies": [
         {
@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "d54f38e505c25f9d9aeb605d9470b6a188c8936da35514406149a67c694e277a"
+        "sha256": "aeadd0c1ae44f3c0bfe70411c408b417ec5f2c2a4b830ee47c17b6ff1007ddae"
       },
       "sourceDependencies": [
         {
@@ -3198,7 +3198,7 @@
         },
         {
           "path": "apps/showcase-aura-links-3d/src/game/rig.ts",
-          "sha256": "ceaa03b1a6b5515289a13d4a5ff6c1b631b36efda5b1e28270b33f57fe5c212e"
+          "sha256": "7d9bf84d7b3683b527d2bf4ef1164a788cf586539b80324c4830d21236bca392"
         },
         {
           "path": "apps/showcase-aura-links-3d/src/game/flow.ts",
@@ -3321,7 +3321,7 @@
         },
         {
           "path": "examples/aura-slam/view/surfaces.ts",
-          "sha256": "bd92f30d6b9fbc274bd6c69a5d41bf1995b7855225c20eae69f96a22476ff8c1"
+          "sha256": "decc899d7d935ea43d9571e3dfcbf9ecfd7768a40c998d71a45031a1fd4c9146"
         },
         {
           "path": "examples/aura-slam/view/constants.ts",
@@ -5932,7 +5932,7 @@
         },
         {
           "path": "examples/aura-slam/view/surfaces.ts",
-          "sha256": "bd92f30d6b9fbc274bd6c69a5d41bf1995b7855225c20eae69f96a22476ff8c1"
+          "sha256": "decc899d7d935ea43d9571e3dfcbf9ecfd7768a40c998d71a45031a1fd4c9146"
         },
         {
           "path": "examples/aura-slam/view/constants.ts",
@@ -6134,12 +6134,12 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "af7b221404467b213eddb84308ff534ea08fa98892aee7621f3837cbb381d572"
+        "sha256": "d5f7f67b8ec4aa458fba7c794702afb05d79e7e54eea1d08f604a16dc4d0a800"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-aura-diamond-3d/src/scene.ts",
-          "sha256": "44c81667ada6980ae51d407c450d0be867ef215247bd1976307095b4458c922d"
+          "sha256": "c2a4f12e02abe208cca5e09ae649a15b2c9a9c981aaabe8733e9f25b436462ce"
         },
         {
           "path": "apps/showcase-aura-diamond-3d/src/rules.ts",
@@ -6147,7 +6147,7 @@
         },
         {
           "path": "apps/showcase-aura-diamond-3d/art/look.ts",
-          "sha256": "ad838d013f5572dd8b3d25178fc1f28b4eefa6945d386ea44c73003991cf0930"
+          "sha256": "517bf10d120da2831dc8d11386dea61c266a9e26e1ab119e5fbc4bab97ab14f1"
         },
         {
           "path": "apps/showcase-aura-diamond-3d/art/turf.ts",
