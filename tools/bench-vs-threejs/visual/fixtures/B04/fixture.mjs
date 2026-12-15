@@ -1,3 +1,4 @@
+import { measureCascades, submittedCascades } from "./cascades.mjs";
 import { foliageDraws, rootProbes } from "./foliage.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
 
@@ -108,4 +109,38 @@ export function measureGates(observations) {
   return { rootDriftMm, transmittanceError, shadowDiscontinuityPx, lodHoles };
 }
 
-export const { loadAura, loadComparator, loadReference } = loaders(buildDrawScene, sampleFrame, controls);
+const worlds = loaders(buildDrawScene, sampleFrame, controls);
+export const { loadComparator, loadReference } = worlds;
+
+// A normal capture still reports the unresolved mask. Activate the receiver
+// pass only when the device supplies independent filtered shadow planes.
+export function loadAura(options = {}) {
+  if (typeof options.readCascadeVisibility !== "function" || !options.captureMasks ||
+      !options.captureAttachments || !options.requestTargets) return worlds.loadAura(options);
+  const build = opts => {
+    const scene = buildDrawScene(opts);
+    scene.nodes[0].mask = "cascade-boundaries";
+    delete scene.maskGaps["cascade-boundaries"];
+    return scene;
+  };
+  let previous = 0;
+  return loaders(build, sampleFrame, controls).loadAura({
+    ...options,
+    async captureAttachments(context) {
+      const metadata = submittedCascades(context.app);
+      if (metadata.submissionFrameId <= previous) throw new Error("Stale B04 shadow submission");
+      previous = metadata.submissionFrameId;
+      const [capture, visibility] = await Promise.all([
+        options.captureAttachments(context),
+        options.readCascadeVisibility(context, metadata)
+      ]);
+      if (submittedCascades(context.app).submissionFrameId !== previous) {
+        throw new Error("B04 frame changed during readback");
+      }
+      const { ids, cascadeEdges, bands, submissionFrameId } = measureCascades(
+        context.frame, metadata, fixture, capture.ids, visibility
+      );
+      return { ...capture, ids, cascadeEdges, cascadeBands: bands, shadowSubmission: submissionFrameId };
+    }
+  });
+}

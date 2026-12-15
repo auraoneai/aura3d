@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import sharp from "sharp";
-import { carMasks, slots } from "../B01/fixture.mjs";
+import { carMasks, slots, loadCar } from "../B01/fixture.mjs";
 import { sampleFrame } from "./fixture.mjs";
 import { captureMobileOverlays } from "./screenshots.mjs";
 import { composeMobileFrame } from "./composite.mjs";
@@ -94,4 +94,39 @@ test("B10 lossless screenshot helper restores visible state even on a failed rea
   assert.deepEqual(passes, ["visible","text-hidden","safe-edge","visible"]);
   await assert.rejects(captureMobileOverlays({ ...page, screenshot() { throw new Error("gone"); } }), /gone/);
   assert.equal(passes.at(-1), "visible");
+});
+
+test("B10 shadow companion changes only the floor receiver and identifies both capture contexts", async t => {
+  t.mock.method(globalThis, "fetch", () => new Response("1".repeat(64)));
+  const canvas = {};
+  const world = { background() { return this; }, camera() { return this; }, add() {} };
+  const materials = { materialNames: () => slots, setMaterialOverrides() {} };
+  const app = { canvas, camera: { setPose() {} }, ready() {}, dispose() {}, step() {},
+    nodes: { get: () => ({ setRotation() {}, materials }) } };
+  let receiver, car, light, projected;
+  const node = { runtime() { return this; } };
+  const aura = {
+    createAuraApp: () => app, scene: () => world, camera: { perspective() {} },
+    model(_, props) { car = props; return node; },
+    defineModelAssets: refs => ({ refs }), defineAuraAssets: x => x,
+    environments: { hdri() {} }, lights: { ambient() {}, directional(props) { light = props; } },
+    primitives: { plane(props) { receiver = props; return node; } }, material: { pbr() {} }
+  };
+  for (const mobilePass of ["lit","unshadowed"]) {
+    const handle = await loadCar({ aura, canvas, mobilePass, captureMasks: true,
+      requestTargets(_, frame, ids) { projected = ids; }, captureAttachments: c => c
+    }, sampleFrame, "aura");
+    try {
+      assert.equal(receiver.receiveShadow, mobilePass === "lit");
+      assert.ok(car.castShadow && car.receiveShadow);
+      assert.equal(light.shadow.mapSize, 1024);
+      assert.equal(handle.context().mobilePass, mobilePass);
+      for (const index of [0,144]) {
+        handle.frame(index);
+        assert.equal(handle.capture().mobilePass, mobilePass);
+        assert.equal(projected.get("floor"), 3);
+        assert.equal(projected.get("coupe#material:" + slots[2]), 4);
+      }
+    } finally { handle.dispose(); }
+  }
 });

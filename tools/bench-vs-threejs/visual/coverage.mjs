@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { requirements as expectedRequirements, registerRows } from "./requirements.mjs";
 import { formatCsv } from "../../parity/csv.mjs";
+import { archiveSet } from "../archives.mjs";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
 import { loadValidatedReleasePlan } from "../../release/exact-release-plan.mjs";
 
@@ -68,6 +69,15 @@ const receiptFields = [
   "viewport", "quality", "timestamp"
 ];
 
+function validMeasurement(value) {
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "boolean") return true;
+  if (typeof value === "string") return hasText(value);
+  if (!value || typeof value !== "object") return false;
+  const items = Object.values(value);
+  return items.length > 0 && items.every(validMeasurement);
+}
+
 function checkEvidence(entry, scope, identity, readArtifact, problems) {
   const id = entry.id;
   const required = new Map();
@@ -91,8 +101,6 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
     const testCell = JSON.stringify([key, evidence.testId]);
     if (seen.has(testCell)) problems.push(`${label}: duplicate test cell`);
     seen.add(testCell);
-    if (evidence.status === "unsupported" && !required.has(key) && hasText(evidence.reason)
-        && hasText(evidence.capabilityProbe) && evidence.candidate === identity.candidate) continue;
     if (evidence.backend !== "CPU" && /swiftshader|llvmpipe|software rasterizer|lavapipe|microsoft basic render/i.test(evidence.gpu)) {
       problems.push(`${label}: software renderer in physical cell`);
       continue;
@@ -102,11 +110,17 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
       problems.push(`${label}: evidence identity mismatch`);
       continue;
     }
+    if (evidence.status === "unsupported" && !required.has(key)) {
+      if (!hasText(evidence.reason) || !hasText(evidence.capabilityProbe)) {
+        problems.push(`${label}: optional unsupported cell requires a reason and capability probe`);
+      }
+      continue;
+    }
     const viewport = evidence.viewport;
-    const valid = textList(evidence.command) && sha256.test(evidence.fixtureSha256 ?? "") &&
+    const valid = textList(evidence.command) && hasText(evidence.fixtureSha256) && sha256.test(evidence.fixtureSha256) &&
       [evidence.browser, evidence.os, evidence.gpu, evidence.driver, evidence.quality].every(hasText) &&
       [viewport?.width, viewport?.height, viewport?.dpr].every((n) => Number.isFinite(n) && n > 0) &&
-      Number.isFinite(Date.parse(evidence.timestamp)) && values(entry.testIds).includes(evidence.testId);
+      hasText(evidence.timestamp) && Number.isFinite(Date.parse(evidence.timestamp)) && assigned.includes(evidence.testId);
     if (!valid) {
       problems.push(`${label}: incomplete evidence metadata`);
       continue;
@@ -114,7 +128,7 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
     let artifact;
     try {
       if (hasText(evidence.artifact) && sha256.test(evidence.artifactSha256 ?? "")) {
-        const bytes = readArtifact(evidence.artifact);
+        const bytes = readArtifact(evidence.artifact, identity.candidate);
         if (hash(bytes) === evidence.artifactSha256) artifact = bytes;
       }
     } catch {
@@ -136,14 +150,16 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
       if (identity.strict) {
         try {
           const input = readArtifact(receipt.input);
-          const output = readArtifact(receipt.output);
+          const output = readArtifact(receipt.output, identity.candidate);
           const result = JSON.parse(output.toString());
           if (!input.length || hash(input) !== evidence.fixtureSha256 || hash(output) !== receipt.outputSha256 ||
               result.testId !== evidence.testId || result.requirementId !== id ||
               result.candidate !== identity.candidate || result.status !== "pass" ||
+              result.lockfileSha256 !== identity.lockfileSha256 || result.tarballSetSha256 !== identity.tarballSetSha256 ||
+              result.comparator !== THREE_R187_VERSION || result.fixtureSha256 !== evidence.fixtureSha256 ||
               !isDeepStrictEqual(result.backend, evidence.backend) || result.platform !== evidence.platform ||
               !values(result.assertions).length || !result.assertions.every(a => hasText(a.name) &&
-                Object.hasOwn(a, "expected") && Object.hasOwn(a, "actual") &&
+                validMeasurement(a.expected) && validMeasurement(a.actual) &&
                 (a.tolerance === undefined ? isDeepStrictEqual(a.actual, a.expected)
                   : [a.tolerance, a.actual, a.expected].every(Number.isFinite) &&
                     a.tolerance >= 0 && Math.abs(a.actual - a.expected) <= a.tolerance))) {
@@ -168,10 +184,28 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
   if (!passed.size) problems.push(`${id}: no verified passing evidence`);
 }
 
+function isIncluded(commit, candidate) {
+  if (commit === candidate) return true;
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", commit, candidate], { cwd: root, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function validateCoverage({ inventory, requirements, ledger, identity, readArtifact }) {
   const problems = [];
+  const commits = new Map();
+  // The release catalog is an object. Never let a shortened inventory turn
+  // off its child/obligation checks. Array scopes are focused fixture slices.
+  const strict = inventory.length === 798 || !Array.isArray(requirements);
+  if (strict) {
+    const original = frozenInventory();
+    if (!isDeepStrictEqual(inventory, original)) problems.push("inventory differs from frozen register");
+    inventory = original;
+  }
   const expected = indexed(inventory, "inventory", problems);
-  const strict = inventory.length === 798;
   if (strict) {
     const frozen = expectedRequirements();
     if (!isDeepStrictEqual(requirements, frozen)) problems.push("requirements differ from pinned catalogs");
@@ -183,6 +217,7 @@ export function validateCoverage({ inventory, requirements, ledger, identity, re
       if (!item || item.requirement !== scope.requirement || !closed.has(item.disposition) || !textList(item.testIds)) {
         problems.push(scope.id + ": missing or unresolved obligation");
       } else {
+        if (item.disposition === "audit-corrected" && !hasText(item.correction)) problems.push(scope.id + ": missing audit correction");
         checkEvidence(item, scope, identity, readArtifact, problems);
       }
       other.delete(scope.id);
@@ -225,9 +260,14 @@ export function validateCoverage({ inventory, requirements, ledger, identity, re
       continue;
     }
     if (![row.requirement, row.workPackage, row.owner, row.publicApi].every(hasText) ||
-        !gitSha.test(row.implementationCommit ?? "") || !textList(row.testIds) ||
+        !hasText(row.implementationCommit) || !gitSha.test(row.implementationCommit) || !textList(row.testIds) ||
         !textList(row.documentation) || !textList(row.migration)) {
       problems.push(`${id}: incomplete closure metadata`);
+    }
+    if (identity?.strict && hasText(row.implementationCommit) && gitSha.test(row.implementationCommit) && gitSha.test(identity.candidate ?? "")) {
+      const commit = row.implementationCommit;
+      if (!commits.has(commit)) commits.set(commit, isIncluded(commit, identity.candidate));
+      if (!commits.get(commit)) problems.push(`${id}: implementation commit is outside the candidate history`);
     }
     if (row.disposition === "audit-corrected" && !hasText(row.correction)) problems.push(`${id}: missing audit correction`);
     if (row.disposition === "audit-corrected" || scope.requiredCells.length || !requiredChildren.size) {
@@ -248,9 +288,16 @@ export function validateCoverage({ inventory, requirements, ledger, identity, re
   return problems;
 }
 
-function readArtifact(path) {
-  if (isAbsolute(path)) throw new Error("artifact path must be relative");
+function readArtifact(path, candidate) {
+  if (!hasText(path) || isAbsolute(path) || path.includes("\\") || path.split("/").some(part => !part || part === "." || part === "..")) {
+    throw new Error("artifact path must be repository-relative and canonical");
+  }
   const file = realpathSync(resolve(root, path));
+  // Source fixtures can be tracked files. Results must be produced in this
+  // candidate's evidence tree, with no aliases into an older run.
+  if (candidate && (!path.startsWith(`evidence/vs-threejs/${candidate}/`) || file !== resolve(root, path))) {
+    throw new Error("result artifact is outside the candidate evidence tree");
+  }
   const within = relative(root, file);
   if (within === ".." || within.startsWith("../") || within.startsWith("..\\") || isAbsolute(within)) throw new Error("artifact is outside the repository");
   return readFileSync(file);
@@ -264,30 +311,74 @@ function candidateIdentity(planPath) {
       plan.lockfileSha256 !== lockfileSha256 || plan.source.lockfileSha256 !== lockfileSha256) {
     throw new Error("closure requires a pack-only release plan for the current candidate and lockfile");
   }
-  const archives = plan.packages.map(({ name, version, sha256 }) => [name, version, sha256])
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const archives = archiveSet(plan.packages);
   return { candidate, lockfileSha256, tarballSetSha256: hash(JSON.stringify(archives)) };
+}
+
+// Counts describe submitted dispositions only. A failed validation never
+// promotes a claimed disposition to an installed-candidate acceptance.
+export function dispositionCounts(inventory, ledger) {
+  const duplicates = new Set();
+  const rows = new Map();
+  for (const row of values(ledger?.rows)) {
+    if (rows.has(row?.id)) duplicates.add(row?.id);
+    rows.set(row?.id, row);
+  }
+  const byOwner = new Map();
+  const totals = {};
+  for (const { id, owner } of inventory) {
+    const claimed = rows.get(id)?.disposition;
+    const key = duplicates.has(id) ? "duplicate" : !rows.has(id) ? "missing"
+      : closed.has(claimed) || claimed === "unresolved" ? claimed : "invalid";
+    const counts = byOwner.get(owner) ?? {};
+    counts[key] = (counts[key] ?? 0) + 1;
+    byOwner.set(owner, counts);
+    totals[key] = (totals[key] ?? 0) + 1;
+  }
+  return { totals, byOwner: Object.fromEntries(byOwner) };
 }
 
 function main(args) {
   const { values: options } = parseArgs({ args, options: {
     ledger: { type: "string" }, candidate: { type: "string" }, seed: { type: "boolean" },
-    requirements: { type: "string" }, "candidate-plan": { type: "string" }
+    requirements: { type: "string" }, "candidate-plan": { type: "string" }, report: { type: "string" }
   } });
-  const inventory = frozenInventory();
   if (!options.ledger) throw new Error("--ledger is required");
+  if (!options.seed && (!options.requirements || !options["candidate-plan"])) {
+    throw new Error("--requirements and --candidate-plan are required");
+  }
+  const inventory = frozenInventory();
+  const identity = options["candidate-plan"] ? candidateIdentity(options["candidate-plan"]) : null;
+  if (identity && options.candidate !== undefined && options.candidate !== identity.candidate) {
+    throw new Error("--candidate does not match the verified pack-only candidate");
+  }
+  const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n", { flag: "wx" });
+  const ledger = options.seed ? seedLedger(inventory, identity?.candidate ?? options.candidate) : readJson(options.ledger);
+  const dispositions = dispositionCounts(inventory, ledger);
   if (options.seed) {
-    writeFileSync(options.ledger, `${JSON.stringify(seedLedger(inventory, options.candidate), null, 2)}\n`, { flag: "wx" });
+    writeJson(options.ledger, ledger);
     console.log(`Seeded ${inventory.length} unresolved rows at ${options.ledger}`);
+    console.log(JSON.stringify({ candidate: ledger.candidate, dispositions }));
     return 0;
   }
-  if (!options.requirements || !options["candidate-plan"]) throw new Error("--requirements and --candidate-plan are required");
-  const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
   const problems = validateCoverage({
-    inventory, ledger: readJson(options.ledger), requirements: readJson(options.requirements),
-    identity: candidateIdentity(options["candidate-plan"]), readArtifact
+    inventory, ledger, requirements: readJson(options.requirements), identity, readArtifact
   });
+  const summary = { ...identity, comparator: THREE_R187_VERSION, ok: problems.length === 0, dispositions };
+  if (options.report) {
+    const rerun = ["node", "tools/bench-vs-threejs/visual/coverage.mjs", "--ledger", options.ledger,
+      "--requirements", options.requirements, "--candidate-plan", options["candidate-plan"]];
+    const failures = problems.map(observed => {
+      const match = observed.match(/^((?:R187-\d{3}|WP\d{2})[^ :]*)(?: ([^ :]+\/[^ :]+))?:/);
+      const missing = observed.match(/missing passing result for (.+)$/);
+      return { requirement: match?.[1] ?? "inventory", cell: match?.[2] ?? missing?.[1] ?? null, observed,
+        expected: "Complete pinned requirement and passing candidate evidence", rerun };
+    });
+    writeJson(options.report, { ...summary, failures });
+  }
   for (const problem of problems) console.error(problem);
+  console.log(JSON.stringify(summary));
   console.log(problems.length ? `Parity closure failed with ${problems.length} issue(s)` : `Validated closure for ${inventory.length} rows`);
   return problems.length ? 1 : 0;
 }

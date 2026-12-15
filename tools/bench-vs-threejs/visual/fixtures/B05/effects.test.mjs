@@ -83,3 +83,32 @@ test("B05 mismatched cameras, variant swaps, stale frames, ID drift and invalid 
     assert.throws(()=>measureWaterEffects(state,...frames), /B05/);
   }
 });
+
+test("B05 matched harness composes both differential masks and the independent waterline", async () => {
+  const { composeCapture, captureVariants } = await import("../../../harness/isolated-captures.mjs");
+  const { staffColumns } = await import("./waterline.mjs");
+  const { heightAt } = await import("./fixture.mjs");
+  const job = { id: "B05", arm: "aura", backend: "webgl2", mode: "visual", width: 640, height: 360 };
+  const pose = sampleFrame(90, job);
+  const { width, height, camera } = pose;
+  const captures = captureVariants(job).map(({ waterIsolation }) => {
+    const ids = new Uint32Array(width*height);
+    const radiance = new Float32Array(3*width*height);
+    for (const { col, at } of staffColumns(pose)) {
+      for (let row=0; row<height; row++) {
+        const [x,y,z] = at(row+0.5);
+        const p = row*width + col;
+        ids[p] = 3;
+        radiance[3*p] = y >= heightAt(x,z,pose.time) ? 2 : 0.2;
+      }
+    }
+    if (waterIsolation !== "no-shore") radiance[0] = 0.6;
+    if (waterIsolation !== "no-caustics") radiance[3] = 0.5;
+    return { waterIsolation, ids, radiance, frame: 90, timeUs: 1500000, camera, display: Uint8Array.of(1) };
+  });
+  const measured = await composeCapture(job,captures,90,width,height);
+  assert.deepEqual(Array.from(measured.ids.slice(0,2)),[1,4]);
+  assert.deepEqual(measured.isolation.centroidPx,[1.5,0.5]);
+  assert.equal(measured.isolation.samples.length,3);
+  assert.ok(measured.isolation.heightErrorCm < 1);
+});
