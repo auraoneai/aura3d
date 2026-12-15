@@ -16,10 +16,15 @@ function observe(gpu, canvas, onPresent) {
     prototype[method] = create(original);
     restore.push(() => { prototype[method] = original; });
   };
-  // stepAsync can cross a browser presentation boundary. Snapshot the canvas
-  // immediately after submitting a command buffer that writes its swapchain.
+  // Record the present texture inside its command buffer. Browser compositor
+  // snapshots can refer to a different surface once the submission returns.
   const surface = canvas.getContext("webgpu");
-  const textures = new WeakSet(), views = new WeakSet(), outputs = new WeakSet(), buffers = new WeakSet();
+  const textures = new WeakSet(), views = new WeakMap(), outputs = new WeakMap(), buffers = new WeakSet();
+  const { width, height } = canvas;
+  const stride = Math.ceil(width * 4 / 256) * 256;
+  const format = surface.getConfiguration().format;
+  if (!["bgra8unorm", "rgba8unorm"].includes(format)) throw new Error("Unexpected swapchain format: " + format);
+  const pixels = gpu.createBuffer({ size: stride * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   wrap(GPUCanvasContext.prototype, "getCurrentTexture", original => function() {
     const texture = original.call(this);
     if (this === surface) textures.add(texture);
@@ -27,10 +32,17 @@ function observe(gpu, canvas, onPresent) {
   });
   wrap(GPUTexture.prototype, "createView", original => function(...args) {
     const view = original.apply(this, args);
-    if (textures.has(this)) views.add(view);
+    if (textures.has(this)) views.set(view, this);
     return view;
   });
   wrap(GPUCommandEncoder.prototype, "finish", original => function(...args) {
+    const texture = outputs.get(this);
+    if (texture) {
+      if (texture.width !== width || texture.height !== height || texture.format !== format || !(texture.usage & GPUTextureUsage.COPY_SRC)) {
+        throw new Error("Unexpected or unreadable swapchain texture");
+      }
+      this.copyTextureToBuffer({ texture }, { buffer: pixels, bytesPerRow: stride }, [width, height, 1]);
+    }
     const buffer = original.apply(this, args);
     if (outputs.has(this)) buffers.add(buffer);
     return buffer;
@@ -69,7 +81,10 @@ function observe(gpu, canvas, onPresent) {
     return encoder;
   });
   wrap(GPUCommandEncoder.prototype, "beginRenderPass", original => function(desc) {
-    if (Array.from(desc.colorAttachments).some(color => views.has(color?.view) || views.has(color?.resolveTarget))) outputs.add(this);
+    for (const color of desc.colorAttachments) {
+      const output = views.get(color?.view) ?? views.get(color?.resolveTarget);
+      if (output) outputs.set(this, output);
+    }
     if (!encoders.has(this) || desc.occlusionQuerySet || !desc.colorAttachments.length) return original.call(this, desc);
     const pass = original.call(this, { ...desc, occlusionQuerySet: queries });
     passes.add(pass);
@@ -104,6 +119,31 @@ function observe(gpu, canvas, onPresent) {
       if (cache().size) throw new Error("WebGPU pipeline eviction failed");
       return keys;
     },
+    async readColor(snapshot) {
+      await pixels.mapAsync(GPUMapMode.READ);
+      try {
+        const source = new Uint8Array(pixels.getMappedRange());
+        const image = snapshot.createImageData(width, height);
+        const data = image.data;
+        const red = format === "bgra8unorm" ? 2 : 0;
+        let peak = 0, litPixels = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const input = y * stride + x * 4, output = (y * width + x) * 4;
+            data[output] = source[input + red];
+            data[output + 1] = source[input + 1];
+            data[output + 2] = source[input + 2 - red];
+            // An opaque canvas ignores the stored alpha channel.
+            data[output + 3] = 255;
+            const value = Math.max(source[input], source[input + 1], source[input + 2]);
+            peak = Math.max(peak, value);
+            if (value > 4) litPixels++;
+          }
+        }
+        snapshot.putImageData(image, 0, 0);
+        return { width, height, format, peak, litPixels };
+      } finally { pixels.unmap(); }
+    },
     async sample() {
       const visible = { player: 0, rival: 0 };
       const programs = new Set();
@@ -126,6 +166,7 @@ function observe(gpu, canvas, onPresent) {
     },
     dispose() {
       for (const undo of restore.reverse()) undo();
+      pixels.destroy();
       queries.destroy();
       resolve.destroy();
       read.destroy();
@@ -152,13 +193,11 @@ export async function run({ app, special, count, crops }, { evict, capture }) {
   await app.stepAsync(0);
   await gpu.queue.onSubmittedWorkDone();
   const image = document.createElement("canvas");
+  image.width = app.canvas.width;
+  image.height = app.canvas.height;
   const snapshot = image.getContext("2d", { willReadFrequently: true });
   let boxes, submissions = 0, png;
   const probe = observe(gpu, app.canvas, projection => {
-    if (image.width !== app.canvas.width) image.width = app.canvas.width;
-    if (image.height !== app.canvas.height) image.height = app.canvas.height;
-    snapshot.globalCompositeOperation = "copy";
-    snapshot.drawImage(app.canvas, 0, 0);
     boxes = projection ? crops(projection) : window.__AURA_QA__?.crops;
     submissions++;
     if (capture) png = new Promise(resolve => app.canvas.toBlob(blob => resolve(blob?.size ?? 0)));
@@ -174,6 +213,7 @@ export async function run({ app, special, count, crops }, { evict, capture }) {
       submissions = 0;
       png = undefined;
       await app.stepAsync(1 / 60);
+      const color = submissions ? await probe.readColor(snapshot) : undefined;
       const lit = ["fighter-p1", "fighter-p2"].map((name, side) => {
         const crop = boxes?.find(box => box.name === name);
         if (!crop) return 0;
@@ -188,7 +228,7 @@ export async function run({ app, special, count, crops }, { evict, capture }) {
         return pixels;
       });
       const result = await probe.sample();
-      frames.push({ index: i, specials: count(), submissions, lit, boxes: boxes?.slice(0, 4), bytes: await png, ...result });
+      frames.push({ index: i, specials: count(), submissions, lit, color, boxes: boxes?.slice(0, 4), bytes: await png, ...result });
     }
     await gpu.queue.onSubmittedWorkDone();
     return { frames, evicted, sheet: sheet.toDataURL().split(",")[1], errors: errors.concat(app.diagnostics().errors.map(String)) };

@@ -40,12 +40,13 @@ test.describe("F2 Iron Crown WebGPU", () => {
       .replace(/((?:from|import) ")\.(?=\.?\/)/g, "$1../../apps/showcase-iron-crown/src/.")
       .replace("const reducedFlash = reducedMotion;",
         'const reducedFlash = new URLSearchParams(location.search).has("toggleFlash") ? !reducedMotion : reducedMotion;')
-      .replace("appReady = true;", "app.pause(); appReady = true;");
+      .replace("appReady = true;", "fightingGame.runtime.pause(); appReady = true;");
     await writeFile(entry, driver + `
       import { run as fieldReplay } from "./r187-field2-probe.mjs";
       window.__field2 = {
         get backend() { return app.backend; }, reducedMotion, reducedFlash,
         run(options) {
+          if (fightingGame.runtime.running) throw new Error("Game loop still owns manual replay");
           state.config = { ...state.config, mode: "lab" };
           return fieldReplay({
             app, count: () => state.stats.specials,
@@ -107,6 +108,19 @@ test.describe("F2 Iron Crown WebGPU", () => {
     test(`first special keeps both fighters visible for 240 frames — ${scenario.name}`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
+      // Only the instrumented replay needs to read the presented texture.
+      await page.addInitScript(() => {
+        const gpu = globalThis as typeof globalThis & {
+          GPUCanvasContext: { prototype: { configure(config: { usage?: number }): void } };
+          GPUTextureUsage: { COPY_SRC: number; RENDER_ATTACHMENT: number };
+        };
+        const proto = gpu.GPUCanvasContext.prototype;
+        const original = proto.configure;
+        proto.configure = function(config) {
+          const usage = (config.usage ?? gpu.GPUTextureUsage.RENDER_ATTACHMENT) | gpu.GPUTextureUsage.COPY_SRC;
+          return original.call(this, { ...config, usage });
+        };
+      });
       await page.emulateMedia({ reducedMotion: scenario.motion ? "reduce" : "no-preference" });
       await page.route("**/showcase-iron-crown/src/main.ts", route =>
         route.continue({ url: server.origin + "/" + entry }));
@@ -118,6 +132,13 @@ test.describe("F2 Iron Crown WebGPU", () => {
         return [backend, reducedMotion, reducedFlash];
       })).toEqual(["webgpu", scenario.motion, scenario.flash]);
       const { sheet, ...result } = await page.evaluate(options => window.__field2.run(options), scenario);
+      console.log("F2_REPLAY", scenario.name, JSON.stringify({
+        frames: result.frames.length, dark: result.frames.filter(f => Math.min(...f.lit) === 0).length,
+        samples: [0, 1, 19, 20, 21, 239].map(index => {
+          const frame = result.frames[index]!;
+          return { ...frame, programs: frame.programs.length, reports: frame.reports.map(report => report?.count ?? 0) };
+        })
+      }));
       await info.attach("fighter-crops", { body: Buffer.from(sheet, "base64"), contentType: "image/png" });
       await info.attach("frame-sequence", { body: JSON.stringify(result), contentType: "application/json" });
       expect([...errors, ...result.errors]).toEqual([]);
@@ -127,7 +148,7 @@ test.describe("F2 Iron Crown WebGPU", () => {
       for (const frame of result.frames) {
         const message = JSON.stringify({ ...frame, programs: frame.programs.length, reports: frame.reports.map(report => report?.count ?? 0) });
         expect(frame.specials, message).toBe(frame.index < 20 ? 0 : 1);
-        expect(frame.reports.length, message).toBeGreaterThan(0);
+        expect(frame.reports.length, message).toBe(1);
         expect(Math.min(...frame.lit), message).toBeGreaterThan(0);
         if (scenario.capture) expect(frame.bytes, message).toBeGreaterThan(0);
         const misses = frame.reports.filter(report => report && report.count > 0);
