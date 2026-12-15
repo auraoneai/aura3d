@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { parityAdapter } from "./parity-adapter";
@@ -26,8 +28,45 @@ test.describe("F2 Iron Crown WebGPU", () => {
   test.setTimeout(360_000);
   test.use({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
   let server: ExampleDevServer;
-  test.beforeAll(async () => { server = await startExampleDevServer(); });
-  test.afterAll(async () => { await server?.close(); });
+  const entry = `tests/browser/r187-field2-${randomUUID()}.ts`;
+  test.beforeAll(async () => {
+    server = await startExampleDevServer();
+    // The server bundles app entries. Build the game and probe in the same
+    // module graph so they share ForwardPass, Renderer and the shader cache.
+    const source = await readFile("apps/showcase-iron-crown/src/main.ts", "utf8");
+    expect(source).toContain("const reducedFlash = reducedMotion;");
+    expect(source).toContain("appReady = true;");
+    const driver = source
+      .replace(/((?:from|import) ")\.(?=\.?\/)/g, "$1../../apps/showcase-iron-crown/src/.")
+      .replace("const reducedFlash = reducedMotion;",
+        'const reducedFlash = new URLSearchParams(location.search).has("toggleFlash") ? !reducedMotion : reducedMotion;')
+      .replace("appReady = true;", "app.pause(); appReady = true;");
+    await writeFile(entry, driver + `
+      import { run as fieldReplay } from "./r187-field2-probe.mjs";
+      window.__field2 = {
+        get backend() { return app.backend; }, reducedMotion, reducedFlash,
+        run(options) {
+          state.config = { ...state.config, mode: "lab" };
+          return fieldReplay({
+            app, count: () => state.stats.specials,
+            special() {
+              combat.setActor(P1.nodeId, { meter: METER_MAX });
+              snap();
+              tryAttack(P1, CPU, "special");
+            }
+          }, options);
+        }
+      };`, { flag: "wx" });
+  });
+  test.afterAll(async () => {
+    await server?.close();
+    await unlink(entry);
+  });
+  test.beforeEach(async ({ page }) => {
+    // Mirror Vite's app-local public directory for relative font imports.
+    await page.route("**/showcase-iron-crown/fonts/**", route =>
+      route.continue({ url: route.request().url().replace("/fonts/", "/public/fonts/") }));
+  });
 
   if (vendor === "nvidia") test("T4 mount without instrumentation", async ({ browser, page }, info) => {
     const cdp = await browser.newBrowserCDPSession();
@@ -64,34 +103,10 @@ test.describe("F2 Iron Crown WebGPU", () => {
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       await page.emulateMedia({ reducedMotion: scenario.motion ? "reduce" : "no-preference" });
-      // Only the served test response gets a driver. Keep the shipped preference
-      // for matched cases, decoupling flash only for the two cross-cases.
-      await page.route("**/showcase-iron-crown/src/main.ts", async route => {
-        const response = await route.fetch();
-        let source = await response.text();
-        if (scenario.motion !== scenario.flash) {
-          source = source.replace("const reducedFlash = reducedMotion;", `const reducedFlash = ${scenario.flash};`);
-        }
-        expect(source).toContain("appReady = true;");
-        source = source.replace("appReady = true;", "app.pause(); appReady = true;");
-        await route.fulfill({ response, body: source + `
-          import { run as fieldReplay } from "/tests/browser/r187-field2-probe.mjs";
-          window.__field2 = {
-            get backend() { return app.backend; }, reducedMotion, reducedFlash,
-            run(options) {
-              state.config = { ...state.config, mode: "lab" };
-              return fieldReplay({
-                app, count: () => state.stats.specials,
-                special() {
-                  combat.setActor(P1.nodeId, { meter: METER_MAX });
-                  snap();
-                  tryAttack(P1, CPU, "special");
-                }
-              }, options);
-            }
-          };` });
-      });
-      await page.goto(server.origin + path, { waitUntil: "domcontentloaded" });
+      await page.route("**/showcase-iron-crown/src/main.ts", route =>
+        route.continue({ url: server.origin + "/" + entry }));
+      const toggle = scenario.motion === scenario.flash ? "" : "&toggleFlash=1";
+      await page.goto(server.origin + path + toggle, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.body.dataset.aura3dReady === "true", undefined, { timeout: 150_000 });
       expect(await page.evaluate(() => {
         const { backend, reducedMotion, reducedFlash } = window.__field2;

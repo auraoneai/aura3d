@@ -125,12 +125,12 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(metrics.budget!.auditDropped).toBe(1);
       expect(metrics.both!.auditDropped).toBe(0);
       expect(metrics.both!.localShadowLights).toBe(2);
-      // Cost: a face draws only the casters that reach it, so each light adds 2 draws here (the post spans two cube
-      // faces), where the six-tile plan adds 6 for its one light.
-      const perLight = metrics.left!.drawCalls! - metrics.none!.drawCalls!;
-      expect(perLight).toBe(2);
-      expect(metrics.both!.drawCalls! - metrics.none!.drawCalls!).toBe(2 * perLight);
-      expect(metrics.budget!.drawCalls! - metrics.none!.drawCalls!).toBe(6);
+      // Both atlas layouts submit only the two faces intersected by the
+      // post. Neither adds any submissions on the next static frame.
+      for (const name of ["both", "left", "right", "budget"]) {
+        expect(metrics[name]!.dirtyDrawCalls! - metrics.none!.dirtyDrawCalls!, name).toBe(name === "both" ? 4 : 2);
+        expect(metrics[name]!.drawCalls, name).toBe(metrics.none!.drawCalls);
+      }
     });
 
     test(`with shadow auto update off the shadow stays until an update is requested, and no caster is drawn`, async ({ page }) => {
@@ -184,7 +184,8 @@ export function defineLightsShadowsTests(backend: Backend): void {
       };
       expect(band("lampLive")).toBeGreaterThan(400);
       expect(Math.abs(band("lampFrozen") - band("lampLive"))).toBeLessThan(0.05 * band("lampLive"));
-      expect(m.lampLive!.drawCalls! - m.lampFrozen!.drawCalls!).toBe(2);
+      expect(m.lampLive!.dirtyDrawCalls! - m.lampFrozen!.drawCalls!).toBe(2);
+      expect(m.lampLive!.drawCalls).toBe(m.lampFrozen!.drawCalls);
     });
 
     test(`shadowSide selects the faces of a material that cast its shadow`, async ({ page }) => {
@@ -352,7 +353,7 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // `camera.far: 4` ends the shadow camera above the posts (5.8 units from the light): no shadow, and no caster
       // is drawn into the spot's map.
       expect(halves("far")).toEqual({ centre: 0, rim: 0 });
-      expect(metrics.far!.drawCalls).toBe(metrics.none!.drawCalls);
+      expect(metrics.far!.dirtyDrawCalls).toBe(metrics.none!.dirtyDrawCalls);
       // `camera.near: 7.5` starts the shadow camera below the posts (their bottom is 7 units from the light): the
       // near plane clips them out of the map, so they cast nothing.
       expect(halves("near")).toEqual({ centre: 0, rim: 0 });
@@ -361,8 +362,10 @@ export function defineLightsShadowsTests(backend: Backend): void {
       const focus = halves("focus");
       expect(focus.rim).toBe(0);
       expect(Math.abs(focus.centre - spot.centre)).toBeLessThan(0.1 * spot.centre);
-      expect(metrics.spot!.drawCalls! - metrics.none!.drawCalls!).toBe(2);
-      expect(metrics.focus!.drawCalls! - metrics.none!.drawCalls!).toBe(1);
+      expect(metrics.spot!.dirtyDrawCalls! - metrics.none!.dirtyDrawCalls!).toBe(2);
+      expect(metrics.focus!.dirtyDrawCalls! - metrics.none!.dirtyDrawCalls!).toBe(1);
+      expect(metrics.spot!.drawCalls).toBe(metrics.none!.drawCalls);
+      expect(metrics.focus!.drawCalls).toBe(metrics.none!.drawCalls);
     });
 
     /** Linear light of the centre row at `units` world units from the point under the light (frames are sRGB). */

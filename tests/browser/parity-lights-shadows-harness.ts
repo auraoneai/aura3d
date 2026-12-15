@@ -94,6 +94,18 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
   };
 }
 
+// Prime the pipelines, then measure the first automatic frame after a
+// freeze and the identical clean frame. Keep the clean capture for pixel
+// checks so clearing an otherwise reused atlas cannot pass on draw counts.
+async function localShadowPair(session: Session): Promise<Shot> {
+  session.app.lighting!.setShadowAutoUpdate!(false);
+  await session.app.stepAsync!(1 / 60);
+  session.app.lighting!.setShadowAutoUpdate!(true);
+  const dirty = await session.shot(1);
+  const clean = await session.shot(1);
+  return { ...clean, metrics: { ...clean.metrics, dirtyDrawCalls: dirty.metrics.drawCalls! } };
+}
+
 const white = () => material.pbr({ color: "#ffffff", roughness: 1, metalness: 0 });
 const floor = (size = 16): Node => primitives.plane({ name: "floor", size: [size, 1, size], material: white(), receiveShadow: true, castShadow: false }).position(0, 0, 0) as Node;
 
@@ -126,7 +138,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0)
       ], { lighting });
       try {
-        const shot = await session.shot();
+        const shot = await localShadowPair(session);
         const snapshot = snapshotForAudit(session.app, { assets: {} });
         return { ...shot, metrics: { ...shot.metrics, auditDropped: snapshot.droppedLocalShadows?.length ?? 0 } };
       } finally {
@@ -180,7 +192,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         (primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0) as Node).runtime({ id: "post" })
       ], { lighting: { maxShadowedLights: 2 } });
       try {
-        const lampLive = await lamp.shot();
+        const lampLive = await localShadowPair(lamp);
         (lamp.app as unknown as { lighting: Lighting }).lighting.setShadowAutoUpdate(false);
         await lamp.shot();
         lamp.app.nodes.require("post").setPosition!(0, 1, 3);
@@ -335,7 +347,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         primitives.box({ name: "centre", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(0.9, 1.6, 0),
         primitives.box({ name: "rim", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(-2.6, 1.6, 0)
       ], { ...(lighting ? { lighting } : {}), camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 5 }) });
-      try { return await session.shot(); } finally { session.dispose(); }
+      try { return await localShadowPair(session); } finally { session.dispose(); }
     };
     return {
       // Without the app option: a light that sets `shadow.camera` still gets its own shadow camera.
