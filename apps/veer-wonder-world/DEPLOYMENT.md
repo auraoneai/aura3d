@@ -48,12 +48,12 @@ No source maps are built. Nothing else from the shared `public/` tree is copied.
 ```bash
 cd apps/veer-wonder-world
 node tools/check-dist.mjs                                                # noindex, no source maps, no child name
-npx -y @aura3d/cli@5.9.1 check-deploy --dist dist --no-assets          # static check; safe anywhere
+npx -y @aura3d/cli@6.0.0 check-deploy --dist dist --no-assets          # static check; safe anywhere
 # Remote runner only (it opens the build in a headless browser):
-npx -y @aura3d/cli@5.9.1 check-deploy --dist dist --no-assets --browser --route /
+npx -y @aura3d/cli@6.0.0 check-deploy --dist dist --no-assets --browser --route /
 ```
 
-The pinned commands require the 5.9.1 CLI to be available on npm.
+The pinned commands require the 6.0.0 CLI to be available on npm.
 
 `--no-assets` reflects that the app's `aura.assets.json` lists no entries, so check-deploy has no model list to check.
 - **The file must still exist.** `check-deploy` reads it even with `--no-assets` (the 4.6.2 CLI failed with "Missing aura.assets.json" without it).

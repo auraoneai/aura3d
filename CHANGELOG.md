@@ -1,10 +1,10 @@
 # Changelog
 
-Version: 5.9.1
+Version: 6.0.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
-## 6.0.0 (unreleased)
+## 6.0.0 (2026-12-15)
 
 **Production rendering is on by default.** Aura3D 6.0 turns the rendering capabilities added in 5.8 and 5.9 from opt-in into opt-out: screen-space ambient occlusion (GTAO), roughness-aware screen-space reflections, contact-hardening sun shadows, HDR bloom, a filmic grade with vignette, and physical transmission, volume and dispersion on any material. An unchanged app, a `createGame` game, a `looks.preset(...)` scene and a plain `createAuraApp` scene all get them on capable hardware, each with one opt-out key, and the runtime quality governor steps them down only after a sustained frame-budget overrun. Content a scene carries (a transmissive material, a runtime decal, a glTF LOD chain) is used without a flag. Readiness now means a complete frame.
 
@@ -97,7 +97,8 @@ Showcase games, shipped with the site rather than in npm packages:
 - Worker-rendered apps (`worker: { createWorker }`) and `compat: { post: "3.0" }` apps keep the 5.9 behaviour for now.
 - The GPU morph and volumetric-fog quality flags stay off: morphs render through a CPU fallback, and volumetric fog is not tied to content.
 - Frame-cost baselines for plain scenes were taken on the 5.9 direct path; with the defaults on, a plain scene renders through the HDR post chain and needs new baselines (`effects: false` restores the old path).
-- Cumulus Dash can report ready while its own loading overlay is still visible.
+- Apex Overdrive runs about 15% below its 5.9.1 frame rate (47–49 against 51–56 fps on an M4 Pro, WebGPU): about 4 ms more CPU per frame, the largest share from the depth-occluded sun lens flare.
+- Saltwind Highway runs 7–10% below 5.9.1 (54 against 58–59 fps).
 - The real-GPU before and after capture of all 37 showcase routes gates the 6.0 publish; numbers above that name a machine are from real-GPU runs, everything else in this entry is from unit and software-WebGL2 tests.
 
 ## 5.9.1 (2026-12-14)

@@ -35,8 +35,8 @@ It follows the light's `shadow` options like a PBR surface does, and is exactly 
 ## Screen-space reflections
 
 SSR reads per-pixel roughness from guides the built-in materials write. A custom
-reflective surface (road, water, polished floor) should `#include <a3d_ssr>` and call
-`a3dWriteSsrMaterial(worldNormal, worldPosition, roughness)` (or add `metalness, f0`);
+reflective surface (road, water, polished floor) should `#include <a3d_ssr>` and call its GLSL
+function `a3dWriteSsrMaterial` with the world normal, world position and roughness (optionally metalness and f0);
 otherwise a frame with only custom ground falls back to one roughness for the whole
 frame (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`) and matte surfaces read wet. On WebGPU
 include it in the WGSL twin too (`a3dWriteSsrMaterial`, or `a3dWriteSsrMaterialPbr` with

@@ -1,10 +1,10 @@
 # Support policy
 
-Version: 5.9.1
+Version: 6.0.0
 
 This policy applies to the package versions and export maps in a release, not
 just to files present in a source checkout. The current source release line is
-Aura3D **5.9.1** (a documentation patch on the 5.9.0 minor), as recorded in the package manifests and changelog. The latest
+Aura3D **6.0.0** (major), as recorded in the package manifests and changelog. The latest
 published patch in the current release line is the supported maintenance
 release. Older releases are superseded; update to that patch before reporting
 an issue when practical. The immediately preceding supported release is retained
