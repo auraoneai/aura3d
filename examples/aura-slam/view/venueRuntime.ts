@@ -10,7 +10,7 @@
  */
 import { postPresets, type AuraAssetRef, type AuraRuntimeNodeHandle, type AuraToneMappingOperator, type AuraVec3 } from "@aura3d/engine";
 import { venueHdriAssets } from "./assets";
-import { POST_EFFECT, VENUE_LIGHT_IDS, lutFields, venueKeyLight } from "./lighting";
+import { POST_EFFECT, VENUE_LIGHT_IDS, VIGNETTE_LIFT, lutFields, venueKeyLight } from "./lighting";
 import { EARTH, FLOODLIGHTS, FLOOD_CONES, sunPosition, type VenueLook } from "./look";
 
 export interface VenueRuntimePlan {
@@ -70,7 +70,7 @@ export function venueRuntimePlan(look: VenueLook, tier: string | null = "high"):
     post: {
       bloom: { ...look.grade.bloom },
       grade: { contrast: look.grade.contrast, saturation: look.grade.saturation, temperature: look.grade.temperature, tint: look.grade.tint, ...lutFields(look.grade) },
-      vignette: { intensity: look.grade.vignette }
+      vignette: { intensity: look.grade.vignette + VIGNETTE_LIFT }
     }
   };
 }
