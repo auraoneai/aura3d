@@ -30,6 +30,7 @@ import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./g
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
 import { fcQaCrops } from "./game/qaCrops";
+import { warmStadiumMotion } from "./game/stadiumWarm";
 import { fitCameraToAspect, stadiumWarmPose, broadcastPose, originalBroadcastPose, hybridBroadcastPose, introRailPose, replayPose, fullTimeOrbitPose, INTRO_RAIL_S } from "./game/camera";
 import { createReplayBuffer, type ReplayFrame, type ReplayPlayback } from "./game/replay";
 import { bindScoreboardText, shownScore } from "./game/scoreboard3d";
@@ -272,7 +273,10 @@ function boot(): void {
       scoreReel = bindScoreboardText(app);
       for (const id of ATHLETE_IDS) rigs.set(id, resolveAthlete(app, id));
       // the rebuilt venue remounts every model and swaps the look / IBL: re-settle its programs and texture uploads
-      void warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }).then((r) => { warmResult = r; }, () => undefined)
+      void warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }).then(async (r) => {
+        warmResult = r;
+        if (world.idol) await warmStadiumMotion(app, () => seq === venueCardSeq && venueFade.holding(performance.now() / 1000));
+      }).catch((error) => console.warn("[fc3d] venue warm-up failed", error))
         .finally(() => { if (seq === venueCardSeq) venueFade.warmed(performance.now() / 1000); });
     } catch (e) {
       console.warn("[fc3d] venue rebuild failed", e);
@@ -1254,7 +1258,9 @@ function boot(): void {
       warmingStadium = true;
       try {
         frameStadium();
+        app.cutCamera?.();
         await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
+        if (world.idol) await warmStadiumMotion(app, () => warmingStadium);
       } catch (error) {
         console.warn("[fc3d] stadium warm-up failed", error);
       } finally {
