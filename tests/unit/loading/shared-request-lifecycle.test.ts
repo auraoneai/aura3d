@@ -118,3 +118,52 @@ test("texture bytes report to this operation, keep color semantics and release o
   expect(loading.api.itemsLoaded).toBe(2);
   scope.dispose();
 });
+
+test("cube faces and HDR share the app request policy, with a single rewrite per URL", async () => {
+  const app = {} as AuraApp;
+  const scope = createAppAssetEventScope();
+  bindAppAssetEventScope(app, scope);
+  const modifier = vi.fn((url: string) => url + "?rev=1");
+  const loading = createAppLoading({
+    baseUrl: "https://cdn.test", credentials: "omit", headers: { "X-App": "viewer" }, urlModifier: modifier
+  }, scope.signal);
+  bindAppLoading(scope, loading);
+  const release = vi.fn(async () => {});
+  const load = vi.fn(async (url: string, _options: unknown) => ({
+    value: { url, width: 1, height: 1, colorSpace: "srgb", source: { width: 1, height: 1, data: new Uint8Array([128,128,128,255]) } }
+  }));
+  setTextureAssetManager({ load, release } as unknown as AssetManager);
+  const bytes = new Uint8Array([...new TextEncoder().encode("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"), 128, 128, 128, 129]);
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response(bytes));
+  vi.stubGlobal("fetch", fetcher);
+  const urls = ["px", "nx", "py", "ny", "pz", "nz"].map((face) => face + ".png");
+  const [cube, hdr] = await Promise.all([texture.loadCube(urls, { app }), texture.load("map.hdr", { app })]);
+  expect(load.mock.calls.map(([url]) => url)).toEqual(urls.map((url) => "https://cdn.test/" + url + "?rev=1"));
+  expect(fetcher.mock.calls[0]![0]).toBe("https://cdn.test/map.hdr?rev=1");
+  for (const [, init] of [...load.mock.calls, ...fetcher.mock.calls]) {
+    expect(init).toMatchObject({ credentials: "omit", headers: { "X-App": "viewer" }, signal: expect.any(AbortSignal) });
+  }
+  expect(modifier).toHaveBeenCalledTimes(7);
+  expect(release).toHaveBeenCalledTimes(6);
+  expect(hdr.colorSpace).toBe("linear");
+  expect(loading.api.itemsLoaded).toBe(2);
+  cube.dispose();
+  hdr.dispose();
+  scope.dispose();
+});
+
+test("worker abort discards delayed URL replies and closes host items once", async () => {
+  const scope = createAppAssetEventScope();
+  const loading = createAppLoading();
+  const host = hostLoading(loading);
+  const bridge = workerLoading((event) => host.receive(event, () => {}), scope.signal);
+  bridge.bind(scope);
+  const item = bridge.begin("a.glb");
+  const pending = prepareModelLoading(scope, { asset: { url: "b.glb" } }, scope.signal);
+  scope.dispose();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  bridge.receive({ type: "loading-reply", id: 1, key: 2, url: "/late" });
+  host.dispose();
+  item.done();
+  expect(loading.api.items()).toEqual([{ url: "a.glb", status: "cancelled" }]);
+});

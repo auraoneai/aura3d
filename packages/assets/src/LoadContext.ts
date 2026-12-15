@@ -10,6 +10,8 @@ import type { AssetManager } from "./AssetManager";
  */
 export interface LoadContextOptions extends AssetRequestOptions {
   readonly baseUrl?: string;
+  /** Carry the acquisition cache policy through nested loads. */
+  readonly bypassCache?: boolean;
   /** Cancels every request made in this scope. */
   readonly signal?: AbortSignal;
   readonly dependencyChain?: readonly string[];
@@ -43,6 +45,7 @@ export interface LoadDependencyOptions extends AssetRequestOptions {
 export class LoadContext {
   /** Directory that relative URLs resolve against. Empty when there is none. */
   readonly baseUrl: string;
+  readonly bypassCache: boolean;
   readonly signal?: AbortSignal;
   /** Resolved URLs of the documents that led to this scope, outermost first. Used in error reports. */
   readonly dependencyChain: readonly string[];
@@ -57,6 +60,7 @@ export class LoadContext {
 
   constructor(options: LoadContextOptions = {}) {
     this.baseUrl = options.baseUrl ?? "";
+    this.bypassCache = options.bypassCache ?? false;
     this.signal = options.signal;
     this.dependencyChain = options.dependencyChain ?? [];
     this.dependencyKeys = options.dependencyKeys ?? [];
@@ -154,6 +158,7 @@ export class LoadContext {
       documentUrl: resolved,
       signal: this.signalFor(options.signal),
       manager: this.manager,
+      bypassCache: this.bypassCache,
       onDependency: this.onDependency,
       dependencyChain: [...this.dependencyChain, resolved],
       dependencyKeys: key ? [...this.dependencyKeys, key] : this.dependencyKeys
@@ -170,8 +175,16 @@ export class LoadContext {
     options: LoadDependencyOptions = {}
   ): Promise<AssetHandle<T>> {
     if (!this.manager) throw new AssetLoadError("Cannot load dependency without an AssetManager", url, this.dependencyChain);
-    const handle = await this.manager.load<T>(this.resolve(url), {
-      ...mergeAssetRequestOptions(this.requestOptionsFor(url), options),
+    const request = mergeAssetRequestOptions(this.requestOptionsFor(url), options);
+    const original = this.resolve(url);
+    // A texture loader delegates the same URL to an image decoder. That is
+    // still the root request, so only rewrite distinct external dependencies.
+    const resolved = request.resolveDependency && original !== this.documentUrl
+      ? await request.resolveDependency(original) : original;
+    const handle = await this.manager.load<T>(resolved, {
+      ...request,
+      ...(request.expectedUrl === original && request.integrity ? { expectedUrl: resolved } : {}),
+      bypassCache: this.bypassCache,
       type,
       format: options.format,
       signal: this.signalFor(options.signal),

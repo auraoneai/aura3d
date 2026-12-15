@@ -222,15 +222,15 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
   };
 
   function requestDefaults(): AssetRequestOptions {
-      // `anonymous` keeps the browser default (credentials only to the page's own origin), so it sets no credentials mode.
-      const credentials = options.credentials ?? (options.crossOrigin === "use-credentials" ? "include" : undefined);
-      return {
-        ...(allowedOrigins ? { allowedOrigins: [...allowedOrigins] } : {}),
-        ...(options.sourceOrigin ? { sourceOrigin: options.sourceOrigin } : {}),
-        ...(headers ? { headers: { ...headers } } : {}),
-        ...(credentials ? { credentials } : {}),
-        ...(options.crossOrigin ? { mode: "cors" as const } : {})
-      };
+    // `anonymous` keeps the browser default (credentials only to the page's own origin), so it sets no credentials mode.
+    const credentials = options.credentials ?? (options.crossOrigin === "use-credentials" ? "include" : undefined);
+    return {
+      ...(allowedOrigins ? { allowedOrigins: [...allowedOrigins] } : {}),
+      ...(options.sourceOrigin ? { sourceOrigin: options.sourceOrigin } : {}),
+      ...(headers ? { headers: { ...headers } } : {}),
+      ...(credentials ? { credentials } : {}),
+      ...(options.crossOrigin ? { mode: "cors" as const } : {})
+    };
   }
 
   const api: AuraAppLoading = {
@@ -276,7 +276,7 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
     },
     track(url, work) {
       const token = begin(url);
-      work.then(() => token.done(), (error: unknown) => token.fail(error));
+      work.then(() => token.done(), (error: unknown) => token.fail(error, closed?.aborted || (error instanceof Error && error.name === "AbortError")));
       return work;
     }
   };
