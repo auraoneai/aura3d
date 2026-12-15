@@ -303,17 +303,17 @@ export function createReplayProofMemo(options: { readonly reuseTextureProofs?: b
  */
 const TEXTURE_PROOF_REUSE_PROOFS = 60;
 let textureProofEpochs = 0;
-const provenTextureObjects = new WeakMap<object, number>();
+/** Per texture object: the proof epoch it was last proven at and the answer (a refusal is reused the same way). */
+const provenTextureObjects = new WeakMap<object, { readonly epoch: number; readonly ok: boolean }>();
 
 function replayTextureObject(value: object, prototype: object, memo?: ReplayProofMemo): boolean {
   const epoch = memo?.textureProofEpoch;
   if (epoch === undefined) return replayBuiltinObject(value, prototype, memo);
   if (Object.getPrototypeOf(value) !== prototype) return false;
   const proven = provenTextureObjects.get(value);
-  if (proven !== undefined && epoch - proven < TEXTURE_PROOF_REUSE_PROOFS) return true;
+  if (proven !== undefined && epoch - proven.epoch < TEXTURE_PROOF_REUSE_PROOFS) return proven.ok;
   const ok = replayBuiltinObject(value, prototype, memo);
-  if (ok) provenTextureObjects.set(value, epoch);
-  else provenTextureObjects.delete(value);
+  provenTextureObjects.set(value, { epoch, ok });
   return ok;
 }
 
