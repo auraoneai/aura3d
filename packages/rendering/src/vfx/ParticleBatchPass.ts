@@ -152,6 +152,7 @@ export class ParticleBatchPass {
     const batch = this.batches.get(h.key);
     if (!batch || batch !== h) return;
     batch.buffer = null;
+    batch.uploaded = new Float32Array(0);
     batch.ring.dispose();
     batch.removed = true;
     batch.liveCount = 0;
@@ -411,6 +412,7 @@ export class ParticleBatchPass {
       batch.removed = true;
       batch.liveCount = 0;
       batch.buffer = null;
+      batch.uploaded = new Float32Array(0);
       batch.ring.dispose();
     }
     this.batches.clear();
