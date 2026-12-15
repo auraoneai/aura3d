@@ -139,6 +139,11 @@ export interface NativeShaderStages {
   readonly storageBindings?: readonly NativeShaderStorageLayout[];
   /** Portable shared uniform blocks in WebGPU group 1, indexed by binding. */
   readonly sharedUniformSizes?: readonly number[];
+  /**
+   * 6.0 a3d_ssr: the fragment entry returns the colour at location 0 and the two SSR material guides at locations 1
+   * and 2, so it draws into an SSR forward target with all three attachments.
+   */
+  readonly ssrGuides?: boolean;
 }
 
 export interface ShaderSources {

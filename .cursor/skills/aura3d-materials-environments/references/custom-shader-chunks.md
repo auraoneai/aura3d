@@ -38,7 +38,9 @@ SSR reads per-pixel roughness from guides the built-in materials write. A custom
 reflective surface (road, water, polished floor) should `#include <a3d_ssr>` and call
 `a3dWriteSsrMaterial(worldNormal, worldPosition, roughness)` (or add `metalness, f0`);
 otherwise a frame with only custom ground falls back to one roughness for the whole
-frame (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`) and matte surfaces read wet. WebGL2 only.
+frame (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`) and matte surfaces read wet. On WebGPU
+include it in the WGSL twin too (`a3dWriteSsrMaterial`, or `a3dWriteSsrMaterialPbr` with
+metalness and F0).
 
 ## NaN and Inf safety
 

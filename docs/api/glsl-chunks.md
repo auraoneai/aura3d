@@ -61,7 +61,8 @@ void main() {
 - `a3dWriteSsrMaterial(worldNormal, worldPosition, roughness, metalness, f0)` takes metalness and the RGB F0 for metals and tinted coats. Pass the same world position the surface is drawn at: S3 matches a guide by its view depth.
 - S3 reflects at full strength up to roughness 0.35 and not at all from 0.5, so a matte surface that writes its roughness stops mirroring.
 - The material gets a second program (`<shaderKey>/ssr`) with the guide outputs; the WebGL2 forward pass uses it for opaque, depth-writing draws into an SSR target, and every other pass uses the ordinary program, in which the call does nothing. Your colour output gets `layout(location = 0)`; an output already at another location keeps the material unguided.
-- WebGL2 only: a WGSL twin on WebGPU writes no guides yet, and blended (`transparent: true`) custom materials never do.
+- WebGPU: put `#include <a3d_ssr>` in the WGSL twin's fragment stage too (and keep it in the GLSL twin, whose reflection binds `aura.u_viewMatrix`) and call `a3dWriteSsrMaterial(worldNormal, worldPosition, roughness)` or, since WGSL has no overloads, `a3dWriteSsrMaterialPbr(worldNormal, worldPosition, roughness, metalness, f0)` before the entry returns. The variant's WGSL wraps your `@fragment` entry (it must return a single `@location(0)` vec4; one returning a struct or `frag_depth` stays unguided on WebGPU) so it returns the colour and both guides. A WGSL twin without the include leaves the material unguided on WebGPU even when its GLSL writes guides.
+- Blended (`transparent: true`) custom materials never write guides.
 
 ## Sun shadows on custom materials
 
