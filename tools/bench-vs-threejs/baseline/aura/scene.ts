@@ -1,7 +1,7 @@
 import { camera, createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
-import type { SceneHandle } from "../../shared/glue";
+import type { StartFn } from "../../shared/glue";
 
-export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
+export const start: StartFn = async canvas => {
   // Equal background with the three.js arm: explicit black on both sides (Aura3D's default is a dark blue). Tone mapping stays at each
   // library's default, so the cube's own colour still differs.
   const app = createAuraApp(canvas, { autoStart: false, scene: scene().background("#000000")
@@ -12,4 +12,4 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   const cube = app.nodes.require("cube");
   let yaw = 0;
   return { frame(dt) { yaw += dt; cube.setRotation(0, yaw, 0); app.step(dt); } };
-}
+};
