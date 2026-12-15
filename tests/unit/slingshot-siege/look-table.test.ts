@@ -54,12 +54,12 @@ describe("slingshot-siege look table (SS47-E1, L1, P2, P3)", () => {
     expect(CHAPTER_LOOKS[5]!.grade.temperature).toBeLessThan(-0.1);
   });
 
-  it("bloom threshold 0.95 by day and 0.6 at night; vignette 0.18 by day and 0.3 at night", () => {
-    expect(CHAPTER_LOOKS[0]!.bloom.threshold).toBe(0.95);
-    expect(CHAPTER_LOOKS[1]!.bloom.threshold).toBe(0.95);
+  it("bloom threshold 0.88 by day and 0.6 at night; vignette 0.28 by day and 0.34 at night (6.0 uplift)", () => {
+    expect(CHAPTER_LOOKS[0]!.bloom.threshold).toBe(0.88);
+    expect(CHAPTER_LOOKS[1]!.bloom.threshold).toBe(0.88);
     expect(CHAPTER_LOOKS[5]!.bloom.threshold).toBe(0.6);
-    expect(CHAPTER_LOOKS[0]!.vignette).toBe(0.18);
-    expect(CHAPTER_LOOKS[5]!.vignette).toBe(0.3);
+    expect(CHAPTER_LOOKS[0]!.vignette).toBe(0.28);
+    expect(CHAPTER_LOOKS[5]!.vignette).toBe(0.34);
   });
 
   it("pennant red by day, lantern amber at night; one island palette", () => {
@@ -145,7 +145,7 @@ describe("slingshot-siege stage per chapter (SS47-L1, L2, L3, E1, E2, E3, P1)", 
     expect(ao.radius as number).toBeLessThan(0.74);
     expect(nodes.some((n) => n.effect === "contact-shadows")).toBe(true);
     expect(nodes.some((n) => n.name === "look ambient occlusion" || n.name === "look bloom")).toBe(false);
-    expect(nodes.find((n) => n.name === "siege bloom")!.threshold).toBe(0.95);
+    expect(nodes.find((n) => n.name === "siege bloom")!.threshold).toBe(0.88);
     expect(stage(5).find((n) => n.name === "siege bloom")!.threshold).toBe(0.6);
   });
 });
