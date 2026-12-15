@@ -217,12 +217,19 @@ describe("generate-resolution-maps", () => {
     const root = process.cwd();
     const registry = JSON.parse(readFileSync(join(root, "aura.exports.json"), "utf8")) as AuraExportsFile;
     const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-    // The browser bridge exposes initialization only. Publishing it in place
-    // of the barrel would hide PhysicsWorld and the rest of the legacy API.
-    expect(buildPackageExports(registry)["./physics"]).toBe("./dist/physics/index.js");
-    expect(manifest.exports["./physics"]).toBe("./dist/physics/index.js");
-    expect(manifest.imports["#aura3d/ensure-physics"]).toEqual({
+    const expected = {
+      types: "./dist/physics/index.d.ts",
       browser: "./dist/engine/public/browser-physics.js",
+      import: "./dist/physics/index.js",
+      default: "./dist/physics/index.js"
+    };
+    expect(buildPackageExports(registry)["./physics"]).toEqual(expected);
+    expect(manifest.exports["./physics"]).toEqual(expected);
+    expect(Object.keys(manifest.exports["./physics"])).toEqual(Object.keys(expected));
+    // The barrel imports this bridge. Resolving the bridge back to the public
+    // browser entry would introduce a cycle through the full physics barrel.
+    expect(manifest.imports["#aura3d/ensure-physics"]).toEqual({
+      browser: "./dist/engine/public/browser-physics-init.js",
       default: "./dist/physics/ensure.js"
     });
     expect(manifest.imports["#aura3d/legacy-physics-access"].browser).toBe("./dist/engine/public/browser-physics-access.js");
