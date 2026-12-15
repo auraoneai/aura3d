@@ -1,3 +1,4 @@
+// PRD-04 • Aura3D legacy clearcoat normal scaling and sampling chunks.
 export const LEGACY_COAT_SCALE = `uniform float u_clearcoatNormalScale;
 uniform float u_clearcoatNormalYDelta;`;
 

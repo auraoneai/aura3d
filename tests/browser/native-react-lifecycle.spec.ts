@@ -50,6 +50,7 @@ interface Snapshot {
   readonly glObjectsCreated: number;
   /** GL objects created and not yet deleted on contexts that are still alive. */
   readonly liveGlObjects: number;
+  readonly glContexts: readonly { lost: boolean; objects: Record<string, number> }[];
   readonly retiredCount: number;
   readonly pendingRetirements: number;
   readonly retirementFailures: readonly string[];
@@ -305,8 +306,8 @@ for (const kind of ["Buffer", "Texture", "Program", "Shader", "VertexArray", "Fr
   proto["create" + kind] = function(...args) {
     const handle = create.apply(this, args);
     if (handle) {
-      if (!glLedger.has(this)) glLedger.set(this, new Set());
-      glLedger.get(this).add(handle);
+      if (!glLedger.has(this)) glLedger.set(this, new Map());
+      glLedger.get(this).set(handle, kind);
       glObjectsCreated++;
     }
     return handle;
@@ -378,6 +379,11 @@ const harness = window.__auraReactTest = {
     pendingAnimationFrames: scheduled.size, calls: { ...calls }, currentAppId: harness.currentAppId,
     sceneBackgrounds: [...harness.sceneBackgrounds],
     contextAcquisitions, glObjectsCreated, liveGlObjects: liveGlObjects(),
+    glContexts: [...glLedger].map(([gl, handles]) => {
+      const objects = {};
+      for (const kind of handles.values()) objects[kind] = (objects[kind] || 0) + 1;
+      return { lost: gl.isContextLost(), objects };
+    }),
     retiredCount: harness.retiredCount, pendingRetirements: harness.pendingRetirements,
     retirementFailures: [...harness.retirementFailures],
     abortedFlights: Object.keys(flightSignals).filter((name) => flightSignals[name]?.aborted)
@@ -516,7 +522,7 @@ async function expectRetired(page: Page): Promise<Snapshot> {
   expect(settled.disposedCount).toBe(settled.readyCount);
   // StrictMode's discarded first mount never reaches onReady; its resources are covered by the GL ledger.
   expect(settled.contextAcquisitions).toBeGreaterThanOrEqual(settled.readyCount);
-  expect(settled.liveGlObjects).toBe(0);
+  expect(settled.liveGlObjects, JSON.stringify(settled.glContexts)).toBe(0);
   expect(settled.liveResizeObservers).toBe(0);
   return settled;
 }
