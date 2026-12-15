@@ -907,6 +907,7 @@ function boot(): void {
     }
   }
   let warmingWalkup = false;
+  let warmingRunners = false;
   /**
    * The first contact and the first home run used to blank the field for a frame (real GPU: the crack and home-run flash
    * lights and the first spark flipbook compile new programs, and their draws are skipped meanwhile; src/contactWarm.ts).
@@ -916,7 +917,8 @@ function boot(): void {
    */
   function warmContactVariants(): Promise<unknown> {
     const warmDof = sceneCtx.tier === "high" && !holdPlay;
-    if (!gu47Fx || (reducedFlash && !warmDof)) return Promise.resolve();
+    const warmRunners = idolAthletesEnabled() && !holdPlay;
+    if (!gu47Fx || (reducedFlash && !warmDof && !warmRunners)) return Promise.resolve();
     return warmContactPrograms(app as any, () => {
       if (reducedFlash) return;
       const at: Vec3 = [G.cam.target[0], Math.max(0.3, G.cam.target[1]), G.cam.target[2]];
@@ -924,7 +926,8 @@ function boot(): void {
       burstVfx(juiceFxKind("homer", G.park), [0, -40, 0]);
       triggerFlipbookBurst("sparks", at, 0.2);
       triggerFlipbookBurst("dust", at, 0.2);
-    }, document, (on) => {
+    }, document, (on, covered) => {
+      warmingRunners = on && covered && warmRunners;
       warmingWalkup = on && warmDof;
       applyShotDof(warmingWalkup, 3);
     }).catch(() => undefined);
@@ -3735,7 +3738,13 @@ function boot(): void {
       if (!h) return;
       const anim = G.runnersAnim.find((m) => m.node === i);
       if (baseIdx < 0 && !anim) {
-        hideAthlete(`runner-${i}`);
+        // Each skinned runner uploads its own geometry, textures and helmet on first draw.
+        // Render unused slots near the camera target behind the loading still, without
+        // inserting them into the simulation, base occupancy or collision separation.
+        if (warmingRunners) {
+          const [x, y, z] = G.cam.target;
+          setAthlete(`runner-${i}`, x + (i - 1) * 1.25, y - 0.9, z, 0, "Sprint_Loop", 1.45);
+        } else hideAthlete(`runner-${i}`);
         return;
       }
       const pos: Vec3 = anim ? mix3(anim.from, anim.to, smoothstep(anim.t)) : [...BASES[baseIdx]!];

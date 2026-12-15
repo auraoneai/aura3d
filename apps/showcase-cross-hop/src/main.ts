@@ -1,7 +1,7 @@
 /** Cross Hop — endless lane-hopper showcase (PRD: docs/prd/cross-hop.md). */
 import { game, createFixedStepLoop } from "@aura3d/engine";
 import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
-import { buildScene, probeScene, bindApp, step, syncVisuals, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
+import { buildScene, probeScene, bindApp, step, syncVisuals, stageEmptyPools, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";
 import { modelProgressFraction, modelLabel, MODEL_PROGRESS_CEIL } from "./game/loadingUx";
 import { defaultLookFor, p4DressFor } from "./game/look";
@@ -157,6 +157,9 @@ const g = createGame({
 const app = g.app;
 /** Hop and land variants, picked at random so every step does not sound identical. */
 function playCue(cue: "hop" | "land"): void {
+  // A locked audio context cannot play footsteps. Queuing every hop in an
+  // unattended demo otherwise starts stale one-shots at unlock or disposal.
+  if (!g.sound?.evidence.unlocked) return;
   const k = 1 + Math.floor(Math.random() * (cue === "hop" ? 3 : 2));
   void g.sound?.cue(k === 1 ? cue : (`${cue}-${k}` as "hop-2" | "hop-3" | "land-2"));
 }
@@ -264,7 +267,12 @@ async function readyForPlay(): Promise<void> {
   if (signal.aborted) return;
   if (outcome && outcome.state === "failed") console.warn(`[cross-hop] first frame not reached: ${outcome.code}`);
   syncVisuals(1);
-  await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  const restorePools = stageEmptyPools();
+  try {
+    await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  } finally {
+    if (!signal.aborted) restorePools();
+  }
 }
 
 void loading.track(readyForPlay(), 1, "Ready").then(() => {

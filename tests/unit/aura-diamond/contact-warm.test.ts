@@ -40,7 +40,7 @@ describe("aura-diamond first-contact program warm", () => {
     expect(contactWarmSettled(base, compiling)).toBe(false);
   });
 
-  it.each([false, true])("keeps walk-up DOF active during loading and releases it on exit (failure=%s)", async (failed) => {
+  it.each([false, true])("renders a clean frame after warming runners and walk-up DOF before lifting the still (failure=%s)", async (failed) => {
     const events: string[] = [];
     let warming = false;
     let time = 0;
@@ -48,20 +48,24 @@ describe("aura-diamond first-contact program warm", () => {
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
       time += 250;
       if (warming) events.push("frame");
+      else if (events.length) events.push("restored");
       callback(time);
     });
     try {
-      const app = { diagnostics: () => {
+      const img = { setAttribute() {}, style: {}, decode: async () => {}, remove: () => events.push("uncover") };
+      const doc = { createElement: () => img, body: { appendChild: () => events.push("cover") } };
+      const app = { screenshotAsync: async () => ({ dataUrl: "data:image/png;base64,AA==" }), diagnostics: () => {
         if (failed && warming) throw new Error("renderer lost");
         return { drawCalls: 311 };
       } };
-      const result = warmContactPrograms(app, () => {}, {} as Document, (on) => {
+      const result = warmContactPrograms(app, () => {}, doc as unknown as Document, (on, covered) => {
+        expect(covered).toBe(true);
         warming = on;
         events.push(on ? "enable" : "disable");
       });
       if (failed) await expect(result).rejects.toThrow("renderer lost");
       else await expect(result).resolves.toMatchObject({ frames: 3 });
-      expect(events).toEqual(failed ? ["enable", "frame", "disable"] : ["enable", "frame", "frame", "frame", "disable"]);
+      expect(events).toEqual(["cover", "enable", ...(failed ? ["frame"] : ["frame", "frame", "frame"]), "disable", "restored", "uncover"]);
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();

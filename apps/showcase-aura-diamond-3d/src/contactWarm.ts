@@ -70,7 +70,7 @@ export async function warmContactPrograms(
   app: ContactWarmApp,
   fire: () => void,
   doc: Document = document,
-  setWalkupDof?: (on: boolean) => void
+  setLoadingVariants?: (on: boolean, covered: boolean) => void
 ): Promise<{ frames: number; ms: number; covered: boolean }> {
   // No renderer counters (headless stub, no GPU): nothing compiles, so nothing to warm.
   if (!(counters(app).drawCalls > 0)) return { frames: 0, ms: 0, covered: false };
@@ -96,17 +96,21 @@ export async function warmContactPrograms(
   const started = performance.now();
   const samples: ContactWarmSample[] = [];
   try {
-    // The first walk-up also needs four DOF programs and three pooled targets.
-    // Keep them active across real frames while the loading still is in place.
-    setWalkupDof?.(true);
+    // Warm the runner meshes and walk-up DOF across actual render frames.
+    setLoadingVariants?.(true, cover !== null);
     fire();
     while (!contactWarmSettled(baseline, samples)) {
       await nextFrame();
       samples.push({ ...counters(app), elapsedMs: performance.now() - started });
     }
   } finally {
-    setWalkupDof?.(false);
-    cover?.remove();
+    try {
+      setLoadingVariants?.(false, cover !== null);
+      // Let the normal actor update hide the temporary runners before revealing the field.
+      if (cover && setLoadingVariants) await nextFrame();
+    } finally {
+      cover?.remove();
+    }
   }
   return { frames: samples.length, ms: Math.round(performance.now() - started), covered: cover !== null };
 }

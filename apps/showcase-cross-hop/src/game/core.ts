@@ -352,6 +352,34 @@ for (const k of Object.keys(CAP) as (keyof typeof CAP)[]) {
   };
 }
 function P(k: keyof typeof CAP) { return POOL[k]; }
+/**
+ * The renderer culls empty pools parked at y=-999. During program warmup,
+ * put one tiny instance of each mounted, unused pool just under the starting
+ * strip, inside the camera frustum. This exercises its geometry, material and
+ * textures before the first lane that uses them comes into view.
+ */
+export function stageEmptyPools(): () => void {
+  const restore: (() => void)[] = [];
+  const reset = () => { for (const putBack of restore) putBack(); };
+  if (!app) return reset;
+  try {
+    for (const k of Object.keys(CAP) as (keyof typeof CAP)[]) {
+      const pool = P(k);
+      if (pool.n) continue;
+      const handle = app.nodes.get(`pool-${k === "dressB" ? "dressb" : k}`);
+      if (!handle) continue;
+      const staged = pool.specs.slice();
+      staged[0] = { position: [0, -0.4, -2], rotation: [0, 0, 0], scale: [0.05, 0.05, 0.05] };
+      handle.setInstances(staged, pool.cols);
+      restore.push(() => { handle.setInstances(pool.specs, pool.cols); });
+    }
+  } catch (error) {
+    reset();
+    throw error;
+  }
+  return reset;
+}
+
 function inst(k: keyof typeof CAP, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string, ry = 0, rz = 0): void {
   const p = P(k);
   if (p.n >= CAP[k]) return;
