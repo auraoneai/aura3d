@@ -2183,7 +2183,7 @@ export function runV2HdrStages(
   trimPostPassOutputTargets(state);
   assertExpectedDepth([source, hdr]);
   if (expectedDepthTaaWritten && !afterBloom) markTaaHistoryWritten(frameContext?.scopeId, frameContext?.viewId, frameContext?.frameId);
-  return { target: hdr, aoPending: wantsAo, skipped, ...(afterBloom ? { afterBloom } : {}),
+  return { target: hdr, aoPending: Boolean(ao && ao.mode !== "sao"), skipped, ...(afterBloom ? { afterBloom } : {}),
     ...(outputLease ? { outputLease } : {}),
     ...(exposure && options?.deferExposureCommit ? { exposureCompletion: {
       commit: () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screenLightUniforms } from "../../../packages/rendering/src/post/ScreenLighting";
+import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { planPostGraph } from "../../../packages/rendering/src/post/PostGraph";
 import { postEffectBuilders } from "../../../packages/engine/src/agent-api/nodes/effects.post";
 import { createRootPostPipeline } from "../../../packages/engine/src/agent-api/postBridge";
@@ -10,8 +11,10 @@ describe("screen-space lighting", () => {
       postEffectBuilders.ambientOcclusion({ mode: "sao", scale: 3, bias: 0.01, depthCutoff: 0.4, radius: 0.75, intensity: 2 }).toJSON(),
       postEffectBuilders.indirectLight({ mode: "screen", radius: 4, intensity: 0.6, diffuseColor: "#ff0000", probeColor: "#00ff00" }).toJSON()
     ];
-    const { options } = createRootPostPipeline({ nodes } as Parameters<typeof createRootPostPipeline>[0], undefined,
-      undefined, { bloomMipLevels: 4 } as Parameters<typeof createRootPostPipeline>[3]);
+    const { options } = createRootPostPipeline({
+      schema: "aura3d-scene-snapshot/1.0", background: "#000000", camera: { mode: "perspective" },
+      nodes, diagnostics: { enabled: true }
+    }, undefined, undefined, QUALITY_TIERS.high);
     expect(options.ao).toMatchObject({ mode: "sao", scale: 3, bias: 0.01, depthCutoff: 0.4, radius: 0.75, intensity: 2, halfRes: false });
     expect(options.indirectLight).toMatchObject({ mode: "screen", radius: 4, intensity: 0.6,
       diffuseColor: { r: 1, g: 0, b: 0 }, probeColor: { r: 0, g: 1, b: 0 } });

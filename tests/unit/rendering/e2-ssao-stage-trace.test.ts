@@ -108,6 +108,28 @@ describe("S2 GTAO is the executed SSAO and is traced", () => {
     expect(draws()).toBeGreaterThan(2);
   });
 
+  it("shares one full-resolution depth pass between SAO and current-frame diffuse transport", () => {
+    const { gl, draws } = fakeGl();
+    const { host, allocations } = fakeHost(gl);
+    const out = runV2HdrStages(host, fakeTarget("src"), {
+      ...PIPELINE, ao: { mode: "sao" }, indirectLight: { mode: "screen" }
+    }, CAMERA);
+    expect(postStagesRan().filter(stage => stage.startsWith("S2:"))).toEqual(["S2:sao", "S2:ssgi"]);
+    expect(out.aoPending).toBe(false);
+    expect(draws()).toBe(7);
+    expect(allocations.filter(t => t.format === "rgba32f")).toHaveLength(1);
+    expect(allocations.every(t => t.width === 16 && t.height === 16)).toBe(true);
+  });
+
+  it("skips indirect light if depth is unavailable", () => {
+    const { gl, draws } = fakeGl();
+    const { host } = fakeHost(gl);
+    const source = { ...fakeTarget("src"), depthTextureHandle: null };
+    const out = runV2HdrStages(host, source, { ...PIPELINE, indirectLight: { mode: "screen" } }, CAMERA);
+    expect(out.skipped).toContain("V2_DEPTH_UNAVAILABLE");
+    expect(draws()).toBe(0);
+  });
+
   it("no ao: no S2 entry", () => {
     const { gl } = fakeGl();
     const { host } = fakeHost(gl);

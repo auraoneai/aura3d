@@ -577,7 +577,7 @@ function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPost
 }
 
 /**
- * The v2 bag's S2 GTAO request for the native WebGPU chain: the authored ao
+ * The v2 S2 lighting requests for the native WebGPU chain share authored
  * fields and the frame camera. Absent without a camera or a native chain, in
  * which case the legacy ssao twin (if any) runs instead.
  */

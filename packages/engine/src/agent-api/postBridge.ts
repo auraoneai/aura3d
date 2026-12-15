@@ -1492,7 +1492,7 @@ export function createRootPostPipeline(
   const ssrNode = effect("screen-space-reflections");
 
   // §6.9/§8.4 (Phase 3): ambient-occlusion and contact-occlusion both target
-  // S2 GTAO, and the graph has one AO stage. `radius` is interpreted in
+  // S2 (GTAO by default, SAO on request). `radius` is interpreted in
   // metres flag-on; contactOcclusion is ambientOcclusion with a 0.2 m
   // default radius.
   //
@@ -1506,12 +1506,14 @@ export function createRootPostPipeline(
     if (node.kind !== "effect") return [];
     return node.effect === "ambient-occlusion" || node.effect === "contact-occlusion" ? [node] : [];
   });
-  const aoNode = aoNodes.find((node) => node.effect === "ambient-occlusion") ?? aoNodes[0];
+  const aoNode = aoNodes.find((node) => node.effect === "ambient-occlusion" && node.mode === "sao")
+    ?? aoNodes.find((node) => node.effect === "ambient-occlusion") ?? aoNodes[0];
+  const aoStage = aoNode?.mode === "sao" ? "S2-sao" : "S2-gtao";
   if (aoNodes.length > 1) {
     diagnostics.push({
       code: "POST_DUPLICATE_STAGE",
-      effect: "S2-gtao",
-      message: `POST_DUPLICATE_STAGE: ${aoNodes.length} AO effect nodes (${aoNodes.map((node) => node.effect).join(" + ")}) target stage S2-gtao; `
+      effect: aoStage,
+      message: `POST_DUPLICATE_STAGE: ${aoNodes.length} AO effect nodes (${aoNodes.map((node) => node.effect).join(" + ")}) target stage ${aoStage}; `
         + `${aoNode!.effect} drives it and the rest are dropped (run the post-v2 codemod to merge contactOcclusion).`
     });
   }
@@ -1542,7 +1544,7 @@ export function createRootPostPipeline(
   // drop their option bag and report `post-tier-disabled` so `post.skipped`
   // shows the tier, not a missing node.
   const aoEnabled = tierResolution === undefined || tierResolution.gtao.enabled;
-  if (aoNode && !aoEnabled) tierDisabled("S2-gtao", "ambientOcclusion off in C-27");
+  if (aoNode && !aoEnabled) tierDisabled(aoStage, "ambientOcclusion off in C-27");
   const godRaysEnabled = tierResolution === undefined || tierResolution.godRays.enabled;
   if (volumetricNode && !godRaysEnabled) tierDisabled("S4-god-rays", "god rays off below Medium");
   const dofEnabled = tierResolution === undefined || tierResolution.dof.enabled;
