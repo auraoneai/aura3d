@@ -1450,8 +1450,17 @@ async function bootGridDispatch(): Promise<void> {
   } catch (error) {
     console.error("[grid-dispatch] warmPrograms failed", error);
   }
-  // Present the restored street before the loading screen is removed.
-  auraApp.step(0);
+  // Let the automatic loop present the restored street on its own animation
+  // clock. A hidden tab can suspend frames, so release the listener then too.
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      unsubscribe();
+      clearTimeout(timeout);
+      resolve();
+    };
+    const unsubscribe = auraApp.onFrame(finish);
+    const timeout = setTimeout(finish, 500);
+  });
   bootProgress(100);
   auraApp.onFrame(() => {
     loop.tick(performance.now());

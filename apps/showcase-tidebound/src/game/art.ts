@@ -1700,7 +1700,11 @@ function buildPlayer() {
       name: "meshy angler",
       castShadow: true,
       receiveShadow: true
-    }).position(0, -0.95, 0).rotation(0, Math.PI * 0.5, 0).scale(1).runtime({ id: "player-model" }),
+    }).position(0, -0.95, 0).rotation(0, Math.PI * 0.5, 0).scale(1)
+      // Match the rig's initial clip so the first demo restart doesn't switch
+      // from the static bind pose to a newly allocated animated skin palette.
+      .animate({ clip: "Idle", loop: true, speed: 1 })
+      .runtime({ id: "player-model" }),
     pelvis
   ], {
     position: [WORLD.playerSpawn.x, WORLD.groundY + 0.95, WORLD.playerSpawn.z],
