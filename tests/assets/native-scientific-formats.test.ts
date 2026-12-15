@@ -5,6 +5,7 @@ import { LoadContext } from "../../packages/assets/src/LoadContext";
 // Load the real render adapter during collection so cold module transformation
 // does not consume the renderable projection test's execution timeout.
 import "../../packages/assets/src/GLTFLoader";
+import { createGLTFRenderResources } from "../../packages/assets/src/GLTFRenderResources";
 import {
   parseGCode, parseNRRD, parsePCD, parsePDB, parseVTK, parseXYZ, ScientificFormatLoader, ScientificRenderableLoader
 } from "../../packages/assets/src/loaders/ScientificFormatLoaders";
@@ -259,5 +260,113 @@ describe("scientific format imports", () => {
     await expect(parseNRRD("NRRD0005\ntype: float\ndimension: 1\nsizes: 1\nencoding: ascii\n\n1e99\n")).rejects.toThrow(/f32 range/);
     await expect(parseNRRD("NRRD0005\ntype: uint8\ndimension: 1\nsizes: 1\nencoding: raw\ndata file: LIST\n")).rejects.toThrow(/multi-file/);
     await expect(parseNRRD("NRRD0005\ntype: uint8\ndimension: 1\nsizes: 1\nencoding: raw\ndata file: image%03x.raw 0 3 1\n")).rejects.toThrow(/multi-file/);
+  });
+});
+
+describe("scientific vertex and cell projections", () => {
+  const url = (input: string | Uint8Array) => `data:application/octet-stream;base64,${Buffer.from(input).toString("base64")}`;
+  it("keeps PCD position, normal, color, intensity and label aligned across ASCII, binary and LZF", async () => {
+    const fields = "x y z normal_x normal_y normal_z rgb intensity label";
+    const size = "4 4 4 4 4 4 4 4 4", types = "F F F F F F U F U";
+    const header = `FIELDS ${fields}\nSIZE ${size}\nTYPE ${types}\nPOINTS 2\nDATA `;
+    const rows = [[1, 2, 3, 0, 0, 1, 0xff0000, 0.25, 17], [4, 5, 6, 0, 1, 0, 0x00ff00, 0.75, 24]];
+    const encoded = rows.map((row) => row.map((value, c) => numberBytes([value], c === 6 || c === 8 ? "i32" : "f32", true)));
+    const columns = encoded[0]!.flatMap((_, c) => encoded.map((row) => row[c]!));
+    const sources = [header + "ascii\n" + rows.flat().join(" "), join(encode(header + "binary\n"), ...encoded.flat()),
+      compressedPCD(fields, size, types, "1 1 1 1 1 1 1 1 1", join(...columns))];
+    for (const input of sources) {
+      const loader = new ScientificRenderableLoader("pcd");
+      const asset = await loader.load({ url: url(input) }, new LoadContext());
+      const resources = await createGLTFRenderResources(asset);
+      try {
+        const mesh = asset.meshes[0]!;
+        expect(mesh.positions).toEqual([[1, 2, 3], [4, 5, 6]]);
+        expect(mesh.normals).toEqual([[0, 0, 1], [0, 1, 0]]);
+        expect(mesh.colors).toEqual([[1, 0, 0, 1], [0, 1, 0, 1]]);
+        expect(asset.pointChannels?.label).toEqual(new Uint32Array([17, 24]));
+        const buffer = resources.geometryLibrary.get(mesh.name)!.vertexBuffer;
+        expect(buffer.getAttribute(0, "custom:intensity")).toEqual([0.25]);
+        expect(buffer.getAttribute(1, "custom:label")).toEqual([24]);
+      } finally { resources.dispose(); loader.dispose(asset); }
+    }
+  });
+
+  it("keeps floating-point packed RGB payloads and budgets intermediate projection strings", async () => {
+    const header = encode("FIELDS x y z rgb\nSIZE 4 4 4 4\nTYPE F F F F\nPOINTS 1\nDATA binary\n");
+    const source = join(header, numberBytes([0, 0, 0, 0xffff8000], "i32", true));
+    const loader = new ScientificRenderableLoader("pcd");
+    const asset = await loader.load({ url: url(source) }, new LoadContext());
+    try { expect(asset.meshes[0]!.colors[0]![1]).toBeCloseTo(0.21586, 5); }
+    finally { loader.dispose(asset); }
+    const bounded = new ScientificRenderableLoader("pcd", { maxOutputBytes: 256 });
+    await expect(bounded.load({ url: url(source) }, new LoadContext())).rejects.toThrow(/projection encoding/);
+  });
+
+  it("scopes CONECT to the selected PDB model and styles lines independently", async () => {
+    const source = [1, 2].flatMap((id) => [`MODEL        ${id}`, atom(1, id, 0, 0, "C"), atom(2, id, 1, 0, "O"),
+      atom(3, id, 2, 0, "N"), `CONECT    1    ${id + 1}`, "ENDMDL"]).join("\n");
+    expect([...parsePDB(source).bonds!]).toEqual([0, 1, 3, 5]);
+    expect(() => parsePDB(source, { pdbModel: 3 })).toThrow(/model missing/);
+    for (const id of [1, 2]) {
+      const loader = new ScientificRenderableLoader("pdb", { pdbModel: id, pdbBondColor: [0, 1, 0, 0.5] });
+      const asset = await loader.load({ url: url(source) }, new LoadContext());
+      try {
+        expect(asset.scientific.kind === "points" && asset.scientific.atomIds).toEqual([1, 2, 3].map((v) => `${id}:${v}`));
+        const [atoms, bonds] = asset.meshes;
+        expect(atoms!.positions.length).toBe(3);
+        expect(atoms!.colors[0]).not.toEqual(atoms!.colors[1]);
+        expect(bonds!.indices).toEqual([0, id]);
+        expect(bonds!.colors).toEqual([]);
+        expect(asset.materials[bonds!.materialIndex!]!.baseColorFactor).toEqual([0, 1, 0, 0.5]);
+      } finally { loader.dispose(asset); }
+    }
+  });
+
+  const legacy = "# vtk DataFile Version 3.0\nsquare\nASCII\nDATASET POLYDATA\nPOINTS 4 float\n0 0 0 1 0 0 1 1 0 0 1 0\nPOLYGONS 2 8\n3 0 1 2 3 0 2 3\nCELL_DATA 2\nCOLOR_SCALARS palette 3\n1 0 0 0 1 0\n";
+  const xml = `<?xml version="1.0"?><VTKFile type="PolyData"><PolyData><Piece NumberOfPoints="4" NumberOfPolys="2">
+    <Points><DataArray type="Float32" NumberOfComponents="3" format="ascii">0 0 0 1 0 0 1 1 0 0 1 0</DataArray></Points>
+    <Polys><DataArray type="Int64" Name="connectivity">0 1 2 0 2 3</DataArray><DataArray type="Int64" Name="offsets">3 6</DataArray></Polys>
+    <PointData Scalars="point"><DataArray type="UInt8" Name="point" NumberOfComponents="3">0 0 255 0 0 255 0 0 255 0 0 255</DataArray></PointData>
+    <CellData Scalars="palette"><DataArray type="UInt8" Name="palette" NumberOfComponents="3">255 0 0 0 255 0</DataArray></CellData>
+  </Piece></PolyData></VTKFile>`;
+  it.each([legacy, xml])("preserves VTK cell IDs, palette and triangle winding %#", async (input) => {
+    const loader = new ScientificRenderableLoader("vtk");
+    const asset = await loader.load({ url: url(input) }, new LoadContext());
+    try {
+      const mesh = asset.meshes[0]!;
+      expect(mesh.indices).toEqual([0, 1, 2, 3, 4, 5]);
+      expect(mesh.positions).toEqual([[0,0,0], [1,0,0], [1,1,0], [0,0,0], [1,1,0], [0,1,0]]);
+      expect(asset.sourceCellIndices).toEqual(new Uint32Array([0, 0, 0, 1, 1, 1]));
+      expect(mesh.colors).toEqual([...Array(3).fill([1,0,0,1]), ...Array(3).fill([0,1,0,1])]);
+    } finally { loader.dispose(asset); }
+  });
+  it("projects point colors without splitting and rejects invalid XML inputs", async () => {
+    const loader = new ScientificRenderableLoader("vtk", { vtkColorSource: "point" });
+    expect(loader.canLoad({ url: "mesh.vtp" })).toBe(true);
+    const asset = await loader.load({ url: url(xml) }, new LoadContext());
+    try {
+      expect(asset.meshes[0]!.colors).toEqual(Array(4).fill([0, 0, 1, 1]));
+      expect(asset.meshes[0]!.indices).toEqual([0, 1, 2, 0, 2, 3]);
+    } finally { loader.dispose(asset); }
+    expect(() => parseVTK(xml.replace("3 6", "3 2"))).toThrow(/offsets/);
+    expect(() => parseVTK(xml.replace("ascii", "binary"))).toThrow(/ASCII/);
+    expect(() => parseVTK(xml, { maxOutputBytes: 64 })).toThrow(/limit/);
+    expect(() => parseVTK("<!DOCTYPE x>" + xml)).toThrow(/DTD/);
+  });
+
+  it("renders numeric XYZRGB in source order and keeps molecular extras distinct", async () => {
+    const source = "0 0 0 255 0 0\n1 0 0 0 255 0\n2 0 0 0 0 255";
+    const loader = new ScientificRenderableLoader("xyz");
+    const asset = await loader.load({ url: url(source) }, new LoadContext());
+    try {
+      expect(asset.meshes[0]!.colors).toEqual([[1,0,0,1], [0,1,0,1], [0,0,1,1]]);
+      expect(asset.materials[0]!.unlit).toBe(true);
+    } finally { loader.dispose(asset); }
+    const mid = "1 2 3 128 0 0";
+    expect(parseXYZ(mid).attributes.color!.data[0]).toBeCloseTo(0.21586, 5);
+    expect(parseXYZ(mid, { xyzColorSpace: "linear" }).attributes.color!.data[0]).toBeCloseTo(128 / 255);
+    expect(parseXYZ(mid, { xyzColumns: "extra" }).attributes.color).toBeUndefined();
+    expect(parseXYZ("1\ncomment\nH 0 0 0 1 2 3").attributes.color).toBeUndefined();
+    expect(() => parseXYZ("0 0 0 256 0 0")).toThrow(/range/);
   });
 });

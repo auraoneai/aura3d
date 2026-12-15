@@ -103,8 +103,8 @@ const NATIVE_PROJECTIONS = new Map<string, readonly string[]>([
   ["usd", ["Binary crate layers require conversion to text USD."]],
   ["pcd", ["Point records are projected into renderable points. Check extra fields separately."]],
   ["pdb", ["Check molecular attributes beyond the rendered atoms and bonds."]],
-  ["vtk", ["The built-in route is limited to legacy polygonal data."]],
-  ["xyz", ["Point positions render. Extra columns require separate validation."]],
+  ["vtk", ["Use legacy surface cells or single-piece ASCII XML PolyData."]],
+  ["xyz", ["Numeric XYZRGB projects vertex colors. Other extra columns remain on the source."]],
   ["gcode", ["Toolpaths render as lines."]],
   ["svg", ["Supported shapes and paths render in the XY plane."]]
 ]);

@@ -467,6 +467,35 @@ Connections: {
       await expect(loader.parse(colladaSource.replace("texture.png","https://untrusted.example/image.png"),{baseUrl:url,resolveDependency:(uri)=>{if (/^https?:/.test(uri)) throw new Error("external network denied"); return uri;}})).rejects.toThrow(/network denied/);
     } finally { globalThis.fetch=oldFetch; }
   });
+  it("tessellates nested 3MF beams in meters and preserves distinct metallic patches", async () => {
+    const xml = modelXml.replace("<model ", '<model xmlns:b="http://schemas.microsoft.com/3dmanufacturing/beamlattice/2017/02" requiredextensions="b m" ')
+      .replace('<basematerials ', '<basematerials displaypropertiesid="4" ')
+      .replace('</basematerials>', `<base name="red" displaycolor="#FF0000FF"/></basematerials>
+        <m:pbmetallicdisplayproperties id="4"><m:pbmetallic metallicness="1" roughness=".12"/>
+        <m:pbmetallic metallicness="0" roughness=".8"/></m:pbmetallicdisplayproperties>`)
+      .replace('<triangle v1', '<triangle p1="1" v1')
+      .replace("</mesh>", `<b:beamlattice radius=".1" minlength=".01" cap="butt"><b:beams>
+        <b:beam v1="0" v2="1"/><b:beam v1="0" v2="2" r1=".1" r2=".2"/>
+        </b:beams></b:beamlattice></mesh>`);
+    const bytes = archive(xml,8);
+    const parsed = await parseModel3MF(bytes);
+    expect(parsed.objects[0]!.beamCount).toBe(2);
+    expect(parsed.objects[0]!.triangles).toHaveLength(129);
+    const loader = new Model3MFLoader();
+    const asset = await loader.load({url:`data:model/3mf;base64,${bytes.toString("base64")}`}, new LoadContext());
+    expect(asset.materials).toMatchObject([{metallicFactor:0,roughnessFactor:.8},{metallicFactor:1,roughnessFactor:.12}]);
+    const points = asset.meshes.flatMap(mesh=>mesh.positions);
+    expect(Math.min(...points.map(p=>p[0]))).toBeCloseTo(.0098,8);
+    expect(Math.max(...points.map(p=>p[1]))).toBeCloseTo(.0052,8);
+    expect(Math.min(...points.map(p=>p[2]))).toBeCloseTo(-.001,8);
+    loader.dispose(asset);
+    const round = await parseModel3MF(archive(xml.replace('cap="butt"', 'cap="hemisphere"').replace(/<triangles>.*?<\/triangles>/,"")));
+    expect(round.objects[0]!.triangles.length).toBeGreaterThan(129);
+    await expect(parseModel3MF(bytes,{maxTriangles:100})).rejects.toThrow(/MODEL_LIMIT/);
+    await expect(parseModel3MF(bytes,{maxVertices:10})).rejects.toThrow(/MODEL_LIMIT/);
+    await expect(parseModel3MF(archive(xml.replace('metallicness="1"', 'metallicness="2"')))).rejects.toThrow(/outside/);
+    await expect(parseModel3MF(archive(xml.replace("2017/02","2099/02")))).rejects.toThrow(/REQUIRED_EXTENSION/);
+  });
   it("loads 3MF package units, materials and nested transforms; rejects corruption, traversal and expansion", async () => {
     const bytes = archive();
     const model = await parseModel3MF(bytes);

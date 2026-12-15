@@ -1,3 +1,4 @@
+import { parseBoundedXml, type XmlNode } from "./BoundedXml";
 import { AssetLoadError, mergeAssetRequestOptions, redactAssetUrl, validateAssetMaxBytes, type AssetIntegrity, type AssetLoadRequest, type AssetLoader, type AssetRequestOptions } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
 import type { GLTFAsset, GLTFLoader as GLTFLoaderType } from "../GLTFLoader";
@@ -27,6 +28,16 @@ export interface ScientificImportOptions {
   readonly arcTolerance?: number;
   /** Overrides the unspecified unit of numeric XYZ point lists. */
   readonly xyzUnits?: string;
+  /** Numeric six-column rows default to XYZRGB. Use extra for non-color measurements. */
+  readonly xyzColumns?: "auto" | "rgb" | "extra";
+  readonly xyzColorSpace?: "srgb" | "linear";
+  readonly xyzColorRange?: "byte" | "unit";
+  /** MODEL serial, or all models if omitted. */
+  readonly pdbModel?: number;
+  /** Linear RGBA for CONECT lines, independent of atom colors. */
+  readonly pdbBondColor?: readonly [number, number, number, number];
+  /** Cell colors take precedence over point colors by default. */
+  readonly vtkColorSource?: "point" | "cell";
   /** Optional detached NRRD bytes; the loader applies the dependency integrity policy to them. */
   readonly detachedData?: Uint8Array | ArrayBuffer;
 }
@@ -38,6 +49,8 @@ export interface ScientificPointCloud extends CommonAsset {
   readonly attributes: Readonly<Record<string, ScientificAttribute>>;
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly bonds?: Uint32Array;
+  /** Source MODEL:serial identifiers in vertex order, including hybrid serials. */
+  readonly atomIds?: readonly string[];
 }
 export interface ScientificCellSet { readonly kind: "vertices" | "lines" | "polygons" | "triangle-strips" | "cells"; readonly offsets: Uint32Array; readonly indices: Uint32Array }
 export interface ScientificMesh extends CommonAsset {
@@ -215,9 +228,13 @@ export function parsePCD(input: string | Uint8Array | ArrayBuffer, options: Scie
     let fieldOffset = 0;
     for (const field of declarations) {
       if (omitPadding && field.name === "_") continue;
+      // Packed float RGB can contain a NaN payload. Reading it as a JS number may canonicalize the color bits.
+      const packed = field.type === "f32" && (field.name === "rgb" || field.name === "rgba")
+        ? new Uint32Array(attributes[field.name]!.data.buffer) : undefined;
       for (let p = 0; p < count; p++) for (let c = 0; c < field.components; c++) {
         const offset = fieldMajor ? fieldOffset * count + (p * field.components + c) * field.size : p * stride + fieldOffset + c * field.size;
-        set(field, p, c, scalar(view, offset, field.type, true));
+        if (packed) packed[p * field.components + c] = view.getUint32(offset, true);
+        else set(field, p, c, scalar(view, offset, field.type, true));
       }
       fieldOffset += field.size * field.components;
     }
@@ -289,20 +306,50 @@ export function parseXYZ(input: string | Uint8Array | ArrayBuffer, options: Scie
     extra.forEach((value, index) => assignScalar(data, index, value, "f32"));
     attributes.extra = { components: extraCount, data };
   }
+  if (options.xyzColumns === "rgb" && (firstHasElement || extraCount !== 3)) fail("SCIENTIFIC_MALFORMED", "XYZRGB requires six numeric columns");
+  if (extraCount === 3 && !firstHasElement && options.xyzColumns !== "extra") {
+    sizeProduct([rows.length, 48], lim.output, "XYZRGB decoded bytes");
+    const range = options.xyzColorRange ?? (extra.some((v) => v > 1) ? "byte" : "unit");
+    const scale = range === "byte" ? 255 : 1;
+    const data = new Float32Array(extra.length);
+    extra.forEach((value, i) => {
+      if (value < 0 || value > scale) fail("SCIENTIFIC_MALFORMED", "XYZRGB color outside selected range");
+      data[i] = options.xyzColorSpace === "linear" ? value / scale : linearRGB(value / scale);
+    });
+    attributes.color = { components: 3, data };
+  }
   return { format: "xyz", kind: "points", units: molecular ? "angstrom" : options.xyzUnits ?? "unspecified", positions, attributes, metadata: { ...(comment === undefined ? {} : { comment }), ...(elements.length ? { elements } : {}) }, diagnostics: [] };
 }
+
+function linearRGB(v: number): number {
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+const elementColors: Record<string, number> = {
+  H: 0xffffff, HE: 0xd9ffff, LI: 0xcc80ff, BE: 0xc2ff00, B: 0xffb5b5, C: 0x909090,
+  N: 0x3050f8, O: 0xff0d0d, F: 0x90e050, NE: 0xb3e3f5, NA: 0xab5cf2, MG: 0x8aff00,
+  AL: 0xbfa6a6, SI: 0xf0c8a0, P: 0xff8000, S: 0xffff30, CL: 0x1ff01f, AR: 0x80d1e3,
+  K: 0x8f40d4, CA: 0x3dff00, FE: 0xe06633, CU: 0xc88033, ZN: 0x7d80b0,
+  BR: 0xa62929, I: 0x940094, AG: 0xc0c0c0, AU: 0xffd123
+};
 
 /** PDB fixed-column ATOM/HETATM, MODEL and CONECT records; coordinates are Ångström. */
 export function parsePDB(input: string | Uint8Array | ArrayBuffer, options: ScientificImportOptions = {}): ScientificPointCloud {
   const lim = limits(options), lines = utf8(checkedInput(input, options)).split(/\r?\n/);
   const positions: number[] = [], occupancy: number[] = [], temperature: number[] = [], models: number[] = [], atoms: Record<string, unknown>[] = [];
-  const serialToIndex = new Map<string, number>(), serialModels = new Map<string, number[]>(), connections: Array<[string, string]> = [], diagnostics: ScientificDiagnostic[] = [];
-  let model = 1;
+  const serialToIndex = new Map<string, number>(), serialModels = new Map<string, number[]>(), connections: Array<[string, string, number | undefined]> = [], diagnostics: ScientificDiagnostic[] = [];
+  let activeModel: number | undefined;
+  const atomIds: string[] = [], colors: number[] = [], modelIds = new Set<number>();
   for (const line of lines) {
     const record = line.slice(0, 6).trim();
-    if (record === "MODEL") model = int(line.slice(10, 14).trim(), "PDB MODEL");
+    if (record === "MODEL") activeModel = int(line.slice(10, 14).trim(), "PDB MODEL");
+    if (record === "ENDMDL") activeModel = undefined;
+    const model = activeModel ?? 1;
     if (record === "ATOM" || record === "HETATM") {
-      if (atoms.length >= lim.elements || (atoms.length + 1) * 36 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB atom count exceeds limit");
+      if (modelIds.size >= lim.elements && !modelIds.has(model)) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB model count exceeds limit");
+      modelIds.add(model);
+      if (options.pdbModel !== undefined && model !== options.pdbModel) continue;
+      if (atoms.length >= lim.elements || (atoms.length + 1) * 48 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB atom count exceeds limit");
       if (line.length < 54) fail("SCIENTIFIC_TRUNCATED", "PDB atom coordinates are truncated");
       const serial = line.slice(6, 11).trim();
       if (!serial) fail("SCIENTIFIC_MALFORMED", "PDB atom serial missing");
@@ -315,33 +362,39 @@ export function parsePDB(input: string | Uint8Array | ArrayBuffer, options: Scie
       occupancy.push(line.slice(54, 60).trim() ? num(line.slice(54, 60), "PDB occupancy") : 1);
       temperature.push(line.slice(60, 66).trim() ? num(line.slice(60, 66), "PDB temperature") : 0);
       models.push(model);
+      atomIds.push(key);
+      const symbol = line.slice(76, 78).trim() || line.slice(12, 14).replace(/[^a-z]/ig, "") || line.slice(12, 16).trim()[0] || "";
+      const color = elementColors[symbol.toUpperCase()] ?? 0xff69b4;
+      for (const shift of [16, 8, 0]) colors.push(linearRGB(((color >> shift) & 255) / 255));
       atoms.push({ serial, name: line.slice(12, 16).trim(), alternate: line.slice(16, 17).trim(), residue: line.slice(17, 20).trim(), chain: line.slice(21, 22).trim(), residueNumber: line.slice(22, 26).trim(), element: line.slice(76, 78).trim() });
     } else if (record === "CONECT") {
+      if (activeModel !== undefined && options.pdbModel !== undefined && activeModel !== options.pdbModel) continue;
       const source = line.slice(6, 11).trim();
       for (let p = 11; p < line.length; p += 5) { const target = line.slice(p, p + 5).trim(); if (target) {
         if (connections.length >= lim.elements) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bond records exceed limit");
-        connections.push([source, target]);
+        connections.push([source, target, activeModel]);
       } }
     }
   }
+  if (options.pdbModel !== undefined && !modelIds.has(options.pdbModel)) fail("SCIENTIFIC_MALFORMED", "Requested PDB model missing");
   if (!atoms.length) fail("SCIENTIFIC_MALFORMED", "PDB has no ATOM or HETATM records");
-  sizeProduct([atoms.length, 32], lim.output, "PDB decoded bytes");
+  sizeProduct([atoms.length, 48], lim.output, "PDB decoded bytes");
   const unique = new Set<string>(), checkedConnections = new Set<string>(), bonds: number[] = [];
   let checks = 0;
-  for (const [a, b] of connections) {
-    const connectionKey = a < b ? `${a}:${b}` : `${b}:${a}`;
+  for (const [a, b, scope] of connections) {
+    const connectionKey = `${scope}:` + (a < b ? `${a}:${b}` : `${b}:${a}`);
     if (checkedConnections.has(connectionKey)) continue;
     checkedConnections.add(connectionKey);
     let found = false;
     const aModels = serialModels.get(a) ?? [], bModels = serialModels.get(b) ?? [];
-    for (const id of aModels.length < bModels.length ? aModels : bModels) {
+    for (const id of scope !== undefined ? [scope] : aModels.length < bModels.length ? aModels : bModels) {
       if (++checks > Math.min(lim.elements * 16, 10_000_000)) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bond resolution exceeds work limit");
       const x = serialToIndex.get(`${id}:${a}`), y = serialToIndex.get(`${id}:${b}`);
       if (x === undefined || y === undefined) continue;
       found = true;
       const key = `${Math.min(x, y)}:${Math.max(x, y)}`;
       if (x !== y && !unique.has(key)) {
-        if ((bonds.length + 2) * 4 + atoms.length * 36 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bonds exceed output limit");
+        if ((bonds.length + 2) * 4 + atoms.length * 48 > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "PDB bonds exceed output limit");
         unique.add(key); bonds.push(x, y);
       }
     }
@@ -350,13 +403,92 @@ export function parsePDB(input: string | Uint8Array | ArrayBuffer, options: Scie
   const occupancyData = new Float32Array(occupancy.length), temperatureData = new Float32Array(temperature.length);
   occupancy.forEach((value, index) => assignScalar(occupancyData, index, value, "f32"));
   temperature.forEach((value, index) => assignScalar(temperatureData, index, value, "f32"));
-  return { format: "pdb", kind: "points", units: "angstrom", positions: new Float64Array(positions), attributes: { occupancy: { components: 1, data: occupancyData }, temperatureFactor: { components: 1, data: temperatureData }, model: { components: 1, data: new Int32Array(models) } }, metadata: { atoms }, bonds: new Uint32Array(bonds), diagnostics };
+  return { format: "pdb", kind: "points", units: "angstrom", positions: new Float64Array(positions), atomIds, attributes: { color: { components: 3, data: new Float32Array(colors) }, occupancy: { components: 1, data: occupancyData }, temperatureFactor: { components: 1, data: temperatureData }, model: { components: 1, data: new Int32Array(models) } }, metadata: { atoms, modelIds: [...modelIds] }, bonds: new Uint32Array(bonds), diagnostics };
 }
 
 const vtkTypes: Record<string, ScalarName> = { char: "i8", signed_char: "i8", unsigned_char: "u8", short: "i16", unsigned_short: "u16", int: "i32", unsigned_int: "u32", float: "f32", double: "f64" };
-/** Legacy VTK 2–4 POLYDATA/UNSTRUCTURED_GRID, ASCII or big-endian binary. */
+/** Inline ASCII, single-piece VTP. Reject unsupported data before allocating typed arrays. */
+function parsePolyDataXML(bytes: Uint8Array, lim: ReturnType<typeof limits>): ScientificMesh {
+  let root: XmlNode;
+  try { root = parseBoundedXml(utf8(bytes), { maxDepth: 8, maxNodes: 4096 }); }
+  catch (error) { fail("SCIENTIFIC_MALFORMED", `Invalid VTK XML: ${String(error)}`); }
+  const poly = root.children[0], piece = poly?.children[0];
+  if (root.name !== "VTKFile" || root.attrs.type !== "PolyData" || root.attrs.compressor || root.children.length !== 1 ||
+      poly?.name !== "PolyData" || poly.children.length !== 1 || piece?.name !== "Piece") {
+    fail("SCIENTIFIC_UNSUPPORTED", "VTK XML requires one uncompressed PolyData Piece");
+  }
+  const sections = new Map<string, XmlNode>();
+  for (const node of piece.children) {
+    if (!["Points", "Verts", "Lines", "Polys", "Strips", "CellData", "PointData"].includes(node.name) || sections.has(node.name))
+      fail("SCIENTIFIC_UNSUPPORTED", "Duplicate or unsupported VTK XML section");
+    sections.set(node.name, node);
+  }
+  let remaining = lim.output;
+  function allocate(length: number, type: ScalarName) {
+    remaining -= sizeProduct([length, scalarBytes[type]], remaining, "VTK XML decoded bytes");
+    return typed(type, length);
+  }
+  const types = new Map<string, ScalarName>([["Float32","f32"], ["Float64","f64"], ["Int8","i8"], ["UInt8","u8"], ["Int16","i16"], ["UInt16","u16"], ["Int32","i32"], ["UInt32","u32"]]);
+  function read(node: XmlNode, count: number, connectivity = false): ScientificArray {
+    const typeName = node.attrs.type ?? "";
+    const type = connectivity && /^U?Int(32|64)$/.test(typeName) ? "u32" : types.get(typeName);
+    if (node.name !== "DataArray" || node.children.length || !type || (node.attrs.format ?? "ascii") !== "ascii" || (connectivity && type !== "u32"))
+      fail("SCIENTIFIC_UNSUPPORTED", "VTK XML requires supported inline ASCII DataArrays");
+    if (count > lim.elements * 16) fail("SCIENTIFIC_ALLOCATION_LIMIT", "VTK XML scalar count exceeds limit");
+    const data = allocate(count, type);
+    let index = 0;
+    for (const token of node.text.matchAll(/\S+/g)) {
+      if (index >= count) fail("SCIENTIFIC_MALFORMED", "Excess VTK XML values");
+      assignScalar(data, index++, num(token[0], "VTK XML scalar"), type);
+    }
+    if (index !== count) fail("SCIENTIFIC_TRUNCATED", "VTK XML array truncated");
+    return data;
+  }
+  const count = int(piece.attrs.NumberOfPoints, "VTK XML points"), points = sections.get("Points");
+  if (count < 0 || count > lim.elements) fail("SCIENTIFIC_ALLOCATION_LIMIT", "VTK XML point count exceeds limit");
+  if (points?.children.length !== 1 || points.children[0]!.attrs.NumberOfComponents !== "3") fail("SCIENTIFIC_MALFORMED", "VTK XML requires XYZ points");
+  const positions = read(points.children[0]!, count * 3);
+  if (!(positions instanceof Float32Array || positions instanceof Float64Array)) fail("SCIENTIFIC_UNSUPPORTED", "VTK XML points must be floats");
+  const cells: ScientificCellSet[] = [];
+  let total = 0;
+  // vtkPolyData cell IDs are ordered by topology, independent of XML element order.
+  for (const [name, kind] of [["Verts", "vertices"], ["Lines", "lines"], ["Polys", "polygons"], ["Strips", "triangle-strips"]] as const) {
+    const n = int(piece.attrs[`NumberOf${name}`] ?? "0", "VTK XML cell count"), section = sections.get(name);
+    if (n < 0 || n > lim.elements - total) fail("SCIENTIFIC_ALLOCATION_LIMIT", "VTK XML cell count exceeds limit");
+    if (!n && !section?.children.length) continue;
+    total += n;
+    const connectivity = section?.children.find((child) => child.attrs.Name === "connectivity");
+    const ends = section?.children.find((child) => child.attrs.Name === "offsets");
+    if (section?.children.length !== 2 || !connectivity || !ends) fail("SCIENTIFIC_MALFORMED", "Missing VTK XML connectivity or offsets");
+    const offsets = allocate(n + 1, "u32") as Uint32Array;
+    offsets.set(read(ends, n, true), 1);
+    const minimum = kind === "vertices" ? 1 : kind === "lines" ? 2 : 3;
+    for (let i = 1; i <= n; i++) if (offsets[i]! - offsets[i - 1]! < minimum) fail("SCIENTIFIC_MALFORMED", "Invalid VTK XML offsets");
+    const indices = read(connectivity, offsets[n]!, true) as Uint32Array;
+    for (const index of indices) if (index >= count) fail("SCIENTIFIC_MALFORMED", "VTK XML index outside points");
+    if (n) cells.push({ kind, offsets, indices });
+  }
+  function attributes(name: string, tuples: number) {
+    const result: Record<string, ScientificAttribute> = Object.create(null), section = sections.get(name);
+    for (const node of section?.children ?? []) {
+      const key = node.attrs.Name, components = int(node.attrs.NumberOfComponents ?? "1", "VTK XML components");
+      if (!key || result[key] || components < 1 || components > 1024) fail("SCIENTIFIC_MALFORMED", "Invalid VTK XML attribute");
+      result[key] = { components, data: read(node, tuples * components) };
+    }
+    return result;
+  }
+  return { format: "vtk", kind: "mesh", units: "unspecified", positions, cells, pointAttributes: attributes("PointData", count),
+    cellAttributes: attributes("CellData", total), diagnostics: [], metadata: { dataset: "POLYDATA", encoding: "XML ASCII",
+      pointColor: sections.get("PointData")?.attrs.Scalars, cellColor: sections.get("CellData")?.attrs.Scalars } };
+}
+
+/** XML PolyData or legacy VTK 2–4 POLYDATA/UNSTRUCTURED_GRID, ASCII or big-endian binary. */
 export function parseVTK(input: string | Uint8Array | ArrayBuffer, options: ScientificImportOptions = {}): ScientificMesh {
   const bytes = checkedInput(input, options), lim = limits(options);
+  let first = bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191 ? 3 : 0;
+  while (first < bytes.length && bytes[first]! <= 32) first++;
+  if (bytes[first] === 60) return parsePolyDataXML(bytes, lim);
+  let pointColor: string | undefined, cellColor: string | undefined;
   let cursor = 0;
   const readLine = (): string => { const item = lineEnd(bytes, cursor); cursor = item.next; return item.line.trim(); };
   const magic = readLine(), title = readLine(), encoding = readLine().toUpperCase(), dataset = readLine().split(/\s+/);
@@ -464,6 +596,7 @@ export function parseVTK(input: string | Uint8Array | ArrayBuffer, options: Scie
       addAttribute(words[1] ?? "", components, tuples, getType(words[directive === "TEXTURE_COORDINATES" ? 3 : 2]));
     } else if (directive === "COLOR_SCALARS") {
       if (tuples === undefined) fail("SCIENTIFIC_MALFORMED", "COLOR_SCALARS requires POINT_DATA or CELL_DATA");
+      if (target === pointAttributes) pointColor = words[1]; else cellColor = words[1];
       addAttribute(words[1] ?? "", int(words[2], "VTK color components"), tuples, encoding === "BINARY" ? "u8" : "f32");
     } else if (directive === "FIELD") {
       const n = int(words[2], "VTK FIELD count");
@@ -477,7 +610,7 @@ export function parseVTK(input: string | Uint8Array | ArrayBuffer, options: Scie
   }
   if (!positions) fail("SCIENTIFIC_MALFORMED", "VTK requires POINTS");
   if (datasetType === "UNSTRUCTURED_GRID" && !cellTypes && cellCount) fail("SCIENTIFIC_MALFORMED", "VTK unstructured cells require CELL_TYPES");
-  return { format: "vtk", kind: "mesh", units: "unspecified", positions, cells, ...(cellTypes ? { cellTypes } : {}), pointAttributes, cellAttributes, metadata: { title, encoding, dataset: datasetType, version: magic }, diagnostics: [] };
+  return { format: "vtk", kind: "mesh", units: "unspecified", positions, cells, ...(cellTypes ? { cellTypes } : {}), pointAttributes, cellAttributes, metadata: { title, encoding, dataset: datasetType, version: magic, pointColor, cellColor }, diagnostics: [] };
 }
 
 const nrrdTypes: Record<string, ScalarName> = {
@@ -710,7 +843,7 @@ export class ScientificFormatLoader implements AssetLoader<ScientificAsset> {
   readonly type: ScientificFormat;
   constructor(format: ScientificFormat, readonly options: ScientificImportOptions = {}) { this.type = format; }
   canLoad(request: AssetLoadRequest): boolean {
-    const suffix = this.type === "nrrd" ? "(?:nrrd|nhdr)" : this.type === "gcode" ? "(?:gcode|gco|nc)" : this.type;
+    const suffix = this.type === "nrrd" ? "(?:nrrd|nhdr)" : this.type === "gcode" ? "(?:gcode|gco|nc)" : this.type === "vtk" ? "(?:vtk|vtp)" : this.type === "xyz" ? "(?:xyz|xyzrgb)" : this.type;
     if (request.format !== undefined) return new RegExp(`^${suffix}$`, "i").test(request.format.replace(/^\./, ""));
     return request.type === this.type || new RegExp(`\\.${suffix}(?:[?#]|$)`, "i").test(request.url);
   }
@@ -831,6 +964,10 @@ function nrrdExternalReference(bytes: Uint8Array): string | undefined {
 export interface ScientificRenderableAsset extends GLTFAsset {
   readonly scientific: ScientificAsset;
   readonly scientificLosses: readonly ScientificDiagnostic[];
+  /** PCD intensity and label shader attributes are floats. Original typed channels retain full integer precision. */
+  readonly pointChannels?: { readonly intensity?: ScientificArray; readonly label?: ScientificArray };
+  /** Mapping from split VTK vertices to source cell IDs. */
+  readonly sourceCellIndices?: Uint32Array;
 }
 
 /**
@@ -858,15 +995,21 @@ export class ScientificRenderableLoader implements AssetLoader<ScientificRendera
     const inner = await loader.load({ url: projected.url, type: "gltf", signal }, new Context({ signal }));
     if (signal?.aborted) { loader.dispose(inner); throw signal.reason ?? new DOMException("Asset load aborted", "AbortError"); }
     const diagnostics = { ...inner.loaderDiagnostics, features: [...inner.loaderDiagnostics.features, `scientific-${this.type}`], unsupportedFeatures: [...inner.loaderDiagnostics.unsupportedFeatures, ...projected.losses.map((loss) => loss.message)] };
+    const meshes = projected.custom ? inner.meshes.map((mesh) => ({ ...mesh, customAttributes: projected.custom! })) : inner.meshes;
     const wrapped: ScientificRenderableAsset = {
       url: request.url,
       get disposed() { return inner.disposed; },
       loaderDiagnostics: diagnostics,
       images: inner.images, textures: inner.textures, materials: inner.materials, materialVariants: inner.materialVariants,
-      scenes: inner.scenes, defaultScene: inner.defaultScene, meshes: inner.meshes, cameras: inner.cameras, lights: inner.lights,
+      scenes: inner.scenes, defaultScene: inner.defaultScene, meshes, cameras: inner.cameras, lights: inner.lights,
       skins: inner.skins, animations: inner.animations,
       createScene: (options) => inner.createScene(options),
       toJSON: () => ({ ...inner.toJSON(), url: request.url, loaderDiagnostics: diagnostics }),
+      ...(scientific.kind === "points" && scientific.format === "pcd" ? { pointChannels: {
+        ...(scientific.attributes.intensity ? { intensity: scientific.attributes.intensity.data } : {}),
+        ...(scientific.attributes.label ? { label: scientific.attributes.label.data } : {})
+      } } : {}),
+      ...(projected.cellIds ? { sourceCellIndices: projected.cellIds } : {}),
       scientific, scientificLosses: projected.losses
     };
     this.owned.set(wrapped, { loader, inner });
@@ -878,7 +1021,54 @@ export class ScientificRenderableLoader implements AssetLoader<ScientificRendera
   }
 }
 
-function createScientificGLTF(asset: ScientificAsset, options: ScientificImportOptions): { url: string; losses: ScientificDiagnostic[] } {
+interface VertexStream {
+  semantic: string;
+  components: number;
+  value: (index: number, component: number) => number;
+}
+
+function pointStreams(asset: ScientificPointCloud): VertexStream[] {
+  const a = asset.attributes, streams: VertexStream[] = [];
+  if (asset.format !== "pcd") {
+    const color = a.color;
+    if (color) streams.push({ semantic: "COLOR_0", components: 3, value: (i, c) => color.data[3 * i + c]! });
+    return streams;
+  }
+  const packed = a.rgba ?? a.rgb;
+  if (packed?.components === 1 && packed.data.BYTES_PER_ELEMENT === 4) {
+    const bits = new Uint32Array(packed.data.buffer, packed.data.byteOffset, packed.data.length);
+    streams.push({ semantic: "COLOR_0", components: a.rgba ? 4 : 3, value: (i, c) =>
+      c === 3 ? (bits[i]! >>> 24) / 255 : linearRGB(((bits[i]! >>> (16 - 8 * c)) & 255) / 255) });
+  } else if (packed || a.r || a.g || a.b) {
+    if (packed ? packed.components !== 3 && packed.components !== 4 : !a.r || !a.g || !a.b)
+      fail("SCIENTIFIC_MALFORMED", "Invalid PCD color fields");
+    const channels = [a.r, a.g, a.b, a.a];
+    streams.push({ semantic: "COLOR_0", components: packed?.components ?? (a.a ? 4 : 3), value: (i, c) => {
+      const field = packed ?? channels[c]!;
+      const code = field.data[i * field.components + (packed ? c : 0)]!;
+      return c === 3 ? code / 255 : linearRGB(code / 255);
+    } });
+  }
+  const normals = [a.normal_x, a.normal_y, a.normal_z];
+  if (a.normal || normals.some(Boolean)) {
+    if (a.normal ? a.normal.components !== 3 : normals.some((field) => field?.components !== 1))
+      fail("SCIENTIFIC_MALFORMED", "Invalid PCD normal fields");
+    streams.push({ semantic: "NORMAL", components: 3, value: (i, c) => a.normal ? a.normal.data[3 * i + c]! : normals[c]!.data[i]! });
+  }
+  if (a.intensity || a.label) {
+    if ([a.intensity, a.label].some((field) => field && field.components !== 1)) fail("SCIENTIFIC_MALFORMED", "PCD intensity and label must be scalar");
+  }
+  return streams;
+}
+
+function vtkColor(attributes: ScientificMesh["cellAttributes"], active: unknown) {
+  const valid = (a?: ScientificAttribute) => a?.components === 3 || a?.components === 4;
+  if (typeof active === "string" && valid(attributes[active])) return attributes[active];
+  const key = Object.keys(attributes).find((key) => /^(colors?|rgba?)$/i.test(key) && valid(attributes[key]));
+  return key ? attributes[key] : undefined;
+}
+
+function createScientificGLTF(asset: ScientificAsset, options: ScientificImportOptions): { url: string; losses: ScientificDiagnostic[]; cellIds?: Uint32Array; custom?: Record<string, { components: 1; values: Float32Array }> } {
   if (asset.kind === "volume") fail("SCIENTIFIC_UNSUPPORTED", "Volume rendering requires a volume resource adapter");
   const lim = limits(options), maxBinary = Math.min(Math.floor(lim.output / 4), 64 * 1024 * 1024);
   const positions = asset.positions;
@@ -886,15 +1076,31 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
   const vertexCount = positions.length / 3;
   if (vertexCount > lim.elements || positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render geometry exceeds limit");
   const pointIndices: number[] = [], lineIndices: number[] = [], triangleIndices: number[] = [];
+  const cellColor = asset.kind === "mesh" && asset.cells.length > 0 && options.vtkColorSource !== "point" ? vtkColor(asset.cellAttributes, asset.metadata.cellColor) : undefined;
+  const pointColor = asset.kind === "mesh" && options.vtkColorSource !== "cell" ? vtkColor(asset.pointAttributes, asset.metadata.pointColor) : undefined;
+  const splitByCell = !!cellColor && asset.kind === "mesh" && asset.cells.length > 0;
+  const pointIds: number[] = [], cellIds: number[] = [];
+  const localVertices = new Map<number, number>();
+  let globalCell = 0;
   const push = (out: number[], ...values: number[]): void => {
     if ((pointIndices.length + lineIndices.length + triangleIndices.length + values.length) * 4 + positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render indices exceed limit");
-    for (const value of values) out.push(value);
+    for (const value of values) {
+      if (!splitByCell) { out.push(value); continue; }
+      let index = localVertices.get(value);
+      if (index === undefined) {
+        index = pointIds.length;
+        if (index >= lim.elements || (index + 1) * 24 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "VTK cell color vertex expansion exceeds limit");
+        localVertices.set(value, index);
+        pointIds.push(value); cellIds.push(globalCell);
+      }
+      out.push(index);
+    }
   };
   if (asset.kind === "points") {
     if (asset.bonds) for (let i = 0; i < asset.bonds.length; i += 2) push(lineIndices, asset.bonds[i]!, asset.bonds[i + 1]!);
   } else if (asset.kind === "mesh") {
-    let globalCell = 0;
     for (const set of asset.cells) for (let c = 0; c + 1 < set.offsets.length; c++, globalCell++) {
+      localVertices.clear();
       const start = set.offsets[c]!, end = set.offsets[c + 1]!, cell = Array.from(set.indices.subarray(start, end));
       const code = set.kind === "cells" ? asset.cellTypes?.[globalCell] : undefined;
       if ((code === 1 && cell.length !== 1) || (code === 3 && cell.length !== 2) || (code === 5 && cell.length !== 3) || ((code === 8 || code === 9) && cell.length !== 4)) fail("SCIENTIFIC_MALFORMED", `Invalid VTK cell type ${code} vertex count`);
@@ -917,33 +1123,83 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
   if (lineIndices.length) primitives.push({ mode: 1, indices: lineIndices });
   if (triangleIndices.length) primitives.push({ mode: 4, indices: triangleIndices });
   if (!primitives.length) fail("SCIENTIFIC_MALFORMED", "Scientific data does not contain a renderable primitive");
-  const byteLength = positions.length * 4 + (pointIndices.length + lineIndices.length + triangleIndices.length) * 4;
+  const count = splitByCell ? pointIds.length : vertexCount;
+  const streams = asset.kind === "points" ? pointStreams(asset) : [];
+  const color = cellColor ?? pointColor;
+  if (color) {
+    const scale = color.data instanceof Uint8Array ? 255 : color.data instanceof Uint16Array ? 65535 : 1;
+    streams.push({ semantic: "COLOR_0", components: color.components, value: (i, c) =>
+      color.data[(splitByCell ? cellIds[i]! : i) * color.components + c]! / scale });
+  }
+  const byteLength = count * 4 * (3 + streams.reduce((sum, stream) => sum + stream.components, 0)) +
+    (pointIndices.length + lineIndices.length + triangleIndices.length) * 4;
+  const channels = asset.kind === "points" && asset.format === "pcd" ? ["intensity", "label"].filter((key) => asset.attributes[key]) : [];
+  if (byteLength + channels.length * count * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific vertex streams exceed limit");
+  const custom: Record<string, { components: 1; values: Float32Array }> = {};
+  if (asset.kind === "points") for (const key of channels) {
+    const values = Float32Array.from(asset.attributes[key]!.data);
+    if (!values.every(Number.isFinite)) fail("SCIENTIFIC_UNSUPPORTED", "Non-finite PCD shader channel");
+    custom[key] = { components: 1, values };
+  }
   const bytes = new Uint8Array(byteLength), view = byteView(bytes);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < positions.length; i++) {
-    const value = Math.fround(positions[i]!);
-    if (!Number.isFinite(value)) fail("SCIENTIFIC_UNSUPPORTED", "Non-finite or out-of-range coordinates cannot be rendered as glTF");
-    view.setFloat32(i * 4, value, true); const axis = i % 3; min[axis] = Math.min(min[axis]!, value); max[axis] = Math.max(max[axis]!, value);
+  const bufferViews: Array<Record<string, number>> = [], accessors: Array<Record<string, unknown>> = [];
+  const attributes: Record<string, number> = {};
+  let offset = 0;
+  streams.unshift({ semantic: "POSITION", components: 3, value: (i, c) => positions[(splitByCell ? pointIds[i]! : i) * 3 + c]! });
+  for (const stream of streams) {
+    const start = offset;
+    for (let i = 0; i < count; i++) for (let c = 0; c < stream.components; c++) {
+      const value = Math.fround(stream.value(i, c));
+      if (!Number.isFinite(value)) fail("SCIENTIFIC_UNSUPPORTED", `Non-finite or out-of-range ${stream.semantic} cannot be rendered as glTF`);
+      if (stream.semantic === "COLOR_0" && (value < 0 || value > 1)) fail("SCIENTIFIC_MALFORMED", "Color outside normalized range");
+      if (stream.semantic === "POSITION") { min[c] = Math.min(min[c]!, value); max[c] = Math.max(max[c]!, value); }
+      view.setFloat32(offset, value, true); offset += 4;
+    }
+    attributes[stream.semantic] = accessors.length;
+    accessors.push({ bufferView: bufferViews.length, componentType: 5126, count, type: `VEC${stream.components}`,
+      ...(stream.semantic === "POSITION" ? { min, max } : {}) });
+    bufferViews.push({ buffer: 0, byteOffset: start, byteLength: offset - start });
   }
-  const bufferViews: Array<Record<string, number>> = [{ buffer: 0, byteOffset: 0, byteLength: positions.length * 4 }];
-  const accessors: Array<Record<string, unknown>> = [{ bufferView: 0, componentType: 5126, count: vertexCount, type: "VEC3", min, max }];
-  let offset = positions.length * 4;
   const gltfPrimitives = primitives.map((primitive) => {
-    if (!primitive.indices) return { attributes: { POSITION: 0 }, mode: primitive.mode, material: 0 };
+    const bond = asset.format === "pdb" && primitive.mode === 1;
+    const base = { attributes: bond ? { POSITION: 0 } : attributes, mode: primitive.mode, material: bond ? 1 : 0 };
+    if (!primitive.indices) return base;
     const start = offset;
     for (const index of primitive.indices) {
-      if (!Number.isInteger(index) || index < 0 || index >= vertexCount) fail("SCIENTIFIC_MALFORMED", "Scientific render index outside positions");
+      if (!Number.isInteger(index) || index < 0 || index >= count) fail("SCIENTIFIC_MALFORMED", "Scientific render index outside positions");
       view.setUint32(offset, index, true); offset += 4;
     }
     const bufferView = bufferViews.length; bufferViews.push({ buffer: 0, byteOffset: start, byteLength: offset - start });
     const accessor = accessors.length; accessors.push({ bufferView, componentType: 5125, count: primitive.indices.length, type: "SCALAR" });
-    return { attributes: { POSITION: 0 }, mode: primitive.mode, material: 0, indices: accessor };
+    return { ...base, indices: accessor };
   });
+  const material = (name: string, baseColorFactor: readonly number[], transparent: boolean) => ({
+    name, pbrMetallicRoughness: { baseColorFactor, metallicFactor: 0, roughnessFactor: 1 },
+    ...(attributes.COLOR_0 !== undefined ? { extensions: { KHR_materials_unlit: {} } } : {}),
+    doubleSided: true, alphaMode: transparent ? "BLEND" : "OPAQUE"
+  });
+  const materials = [material("scientific-data", attributes.COLOR_0 !== undefined ? [1, 1, 1, 1] : [0.8, 0.8, 0.8, 1],
+    streams.some((s) => s.semantic === "COLOR_0" && s.components === 4))];
+  if (asset.format === "pdb" && lineIndices.length) {
+    const rgba = options.pdbBondColor ?? [0.6, 0.6, 0.6, 1];
+    if (rgba.length !== 4 || rgba.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) fail("SCIENTIFIC_MALFORMED", "Invalid PDB bond color");
+    materials.push(material("pdb-bonds", rgba, rgba[3] < 1));
+  }
+  const gltf = { ...(attributes.COLOR_0 !== undefined ? { extensionsUsed: ["KHR_materials_unlit"] } : {}), asset: { version: "2.0", generator: "Aura3D scientific import" }, buffers: [{ uri: "data:application/octet-stream;base64,", byteLength }], bufferViews, accessors, materials, meshes: [{ primitives: gltfPrimitives }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 };
+  // Budget the retained numeric buffers and simultaneous strings, including worst-case
+  // URI escaping of base64 and two bytes per JS character. Metadata size excludes the payload.
+  const headerLength = JSON.stringify(gltf).length;
+  const base64Length = 4 * Math.ceil(byteLength / 3);
+  const numericBytes = byteLength + channels.length * count * 4 + cellIds.length * 4 +
+    (pointIds.length + cellIds.length + pointIndices.length + lineIndices.length + triangleIndices.length) * 8;
+  const stringBytes = 2 * (byteLength + base64Length + 4 * (headerLength + base64Length));
+  if (numericBytes + stringBytes > lim.output) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific projection encoding exceeds output limit");
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const gltf = { asset: { version: "2.0", generator: "Aura3D scientific import" }, buffers: [{ uri: `data:application/octet-stream;base64,${btoa(binary)}`, byteLength }], bufferViews, accessors, materials: [{ name: "scientific-data", pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 }, doubleSided: true }], meshes: [{ primitives: gltfPrimitives }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 };
-  const losses: ScientificDiagnostic[] = [{ code: "SCIENTIFIC_RENDER_ATTRIBUTE_LOSS", message: "Source attributes, units and metadata remain in scientific data but are not mapped to rendered material or geometry." }];
-  return { url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, losses };
+  gltf.buffers[0]!.uri += btoa(binary);
+  const losses: ScientificDiagnostic[] = [{ code: "SCIENTIFIC_RENDER_ATTRIBUTE_LOSS", message: "Units, metadata and additional source fields remain on the scientific record." }];
+  return { url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, losses, ...(channels.length ? { custom } : {}), ...(splitByCell ? { cellIds: Uint32Array.from(cellIds) } : {}) };
 }
 
 /** Project a simple polygon onto its dominant plane and clip ears without filling concavities. */

@@ -2,8 +2,8 @@
  * Opt-in Rhino 3DM decoder bridge.
  *
  * 3DM is an openNURBS binary archive, not a mesh-only interchange format. No
- * openNURBS codec is bundled here. An explicitly supplied, independently
- * implemented/permitted codec must decode the archive into the contract below.
+ * openNURBS codec is bundled here. The optional rhino3dm adapter or a supplied
+ * decoder converts the archive into the contract below.
  * This adapter validates that output and lowers supported meshes and object
  * attributes to the existing glTF runtime. It never treats a 3DM signature as
  * evidence that the contents have been decoded.
@@ -21,6 +21,9 @@ import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } fro
 import { GLTFLoader, type GLTFAsset, type GLTFLoaderDiagnostics } from "../GLTFLoader.js";
 import { LoadContext } from "../LoadContext.js";
 import { fetchBytes } from "../LoaderFetch.js";
+
+import { createRhino3dmDecoder } from "./Rhino3dmCodec.js";
+export { createRhino3dmDecoder };
 
 const HEADER = "3D Geometry File Format ";
 const HEADER_BYTES = 32;
@@ -69,7 +72,7 @@ export interface RhinoMaterialData {
   /** Classic normalized shininess in [0, 1]. Approximated by glTF roughness. */
   readonly shininess?: number;
   readonly doubleSided?: boolean;
-  /** Texture references are reported as unsupported, never silently fetched. */
+  /** Diffuse texture references are matched against admitted bytes, never fetched. */
   readonly textureReferences?: readonly string[];
 }
 
@@ -123,9 +126,13 @@ export interface RhinoAsset extends GLTFAsset {
   readonly rhino: RhinoImportMetadata;
 }
 
+export type RhinoTextureMap = ReadonlyMap<string, { readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg" }>;
+
 export interface RhinoLoaderOptions {
-  /** Explicit opt-in; no 3DM codec is supplied by Aura3D today. */
-  readonly decoder: RhinoDecoder;
+  /** Defaults to the lazy optional rhino3dm package. */
+  readonly decoder?: RhinoDecoder;
+  /** Exact archive names mapped to previously admitted image bytes. */
+  readonly textures?: RhinoTextureMap;
   readonly limits?: Partial<RhinoImportLimits>;
   readonly gltfLoader?: GLTFLoader;
 }
@@ -162,7 +169,7 @@ export function inspectRhinoArchive(bytes: Uint8Array, maxFileBytes = DEFAULT_RH
 export async function parseRhinoArchive(
   bytes: Uint8Array,
   decoder: RhinoDecoder,
-  options: { readonly limits?: Partial<RhinoImportLimits>; readonly signal?: AbortSignal } = {}
+  options: { readonly limits?: Partial<RhinoImportLimits>; readonly signal?: AbortSignal; readonly textures?: RhinoTextureMap } = {}
 ): Promise<{ readonly gltfUrl: string; readonly rhino: RhinoImportMetadata }> {
   const limits = validatedLimits(options.limits);
   const { version } = inspectRhinoArchive(bytes, limits.maxFileBytes);
@@ -175,7 +182,7 @@ export async function parseRhinoArchive(
   if (!result || typeof result !== "object") throw new RhinoImportError("RHINO_BAD_DECODE", "3DM decoder returned no document.");
   try {
     throwIfAborted(options.signal);
-    const converted = convertDocument(result.document, limits, options.signal);
+    const converted = convertDocument(result.document, limits, options.signal, options.textures);
     return {
       gltfUrl: converted.gltfUrl,
       rhino: { archiveVersion: version, metersPerUnit: result.document.metersPerUnit, diagnostics: converted.diagnostics }
@@ -192,8 +199,10 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
   private readonly limits: RhinoImportLimits;
   private readonly innerAssets = new WeakMap<RhinoAsset, GLTFAsset>();
 
-  constructor(private readonly options: RhinoLoaderOptions) {
-    if (!options?.decoder || typeof options.decoder.decode !== "function") {
+  private readonly decoder: RhinoDecoder;
+  constructor(private readonly options: RhinoLoaderOptions = {}) {
+    this.decoder = options.decoder ?? createRhino3dmDecoder();
+    if (typeof this.decoder.decode !== "function") {
       throw new RhinoImportError("RHINO_DECODER_REQUIRED", "An explicit 3DM archive decoder is required.");
     }
     this.limits = validatedLimits(options.limits);
@@ -219,7 +228,7 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
     }, { ...requestOptions, maxBytes: Math.min(requestOptions.maxBytes ?? this.limits.maxFileBytes, this.limits.maxFileBytes) });
     const bytes = new Uint8Array(buffer);
     context.throwIfAborted(request.url);
-    const parsed = await parseRhinoArchive(bytes, this.options.decoder, { limits: this.limits, signal });
+    const parsed = await parseRhinoArchive(bytes, this.decoder, { limits: this.limits, signal, textures: this.options.textures });
     context.throwIfAborted(request.url);
     // All input bytes have already passed request integrity/origin checks. The
     // derived glTF and its buffer are local data URLs, not new dependencies.
@@ -285,7 +294,7 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new RhinoImportError("RHINO_ABORTED", "3DM import was aborted.");
 }
 
-function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, signal?: AbortSignal): {
+function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, signal?: AbortSignal, admitted?: RhinoTextureMap): {
   readonly gltfUrl: string;
   readonly diagnostics: readonly RhinoImportDiagnostic[];
 } {
@@ -323,7 +332,24 @@ function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, s
   const accessors: Record<string, unknown>[] = [];
   const meshes: Record<string, unknown>[] = [];
   const sourceMaterials = doc.materials ?? [];
-  const materials = sourceMaterials.map((material, index) => materialToGltf(material, index, diagnostics, chargeMetadata));
+  const images: { uri: string }[] = [];
+  const textureIds = new Map<string, number>();
+  let textureBytes = 0;
+  const resolve = (reference: string): number | undefined => {
+    const cached = textureIds.get(reference);
+    if (cached !== undefined) return cached;
+    const image = admitted?.get(reference);
+    if (!image) return undefined;
+    if (!(image.bytes instanceof Uint8Array) || !image.bytes.length || !["image/png","image/jpeg"].includes(image.mime))
+      throw new RhinoImportError("RHINO_BAD_TEXTURE", "Invalid admitted 3DM texture.");
+    textureBytes += image.bytes.byteLength;
+    if (textureBytes > limits.maxFileBytes) throw new RhinoImportError("RHINO_FILE_LIMIT", "3DM textures exceed byte limit.");
+    const index = images.push({ uri: `data:${image.mime};base64,${base64(image.bytes)}` }) - 1;
+    textureIds.set(reference,index);
+    return index;
+  };
+  const materials = sourceMaterials.map((material, index) => materialToGltf(material, index, diagnostics, chargeMetadata, resolve));
+  const meshIds = new WeakMap<RhinoMeshData, Map<number | undefined, number>>();
   const nodes: Record<string, unknown>[] = [{
     name: "Rhino coordinates to glTF meters",
     matrix: [unit, 0, 0, 0, 0, 0, -unit, 0, 0, unit, 0, 0, 0, 0, 0, 1],
@@ -386,8 +412,13 @@ function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, s
       if (vertices > limits.maxVertices || faces > limits.maxFaces) {
         throw new RhinoImportError("RHINO_GEOMETRY_LIMIT", "3DM geometry exceeds its configured limits.");
       }
-      node.mesh = meshes.length;
-      meshes.push(meshToGltf(mesh, object.materialIndex, index, buffers, accessors));
+      const variants = meshIds.get(mesh) ?? new Map<number | undefined, number>();
+      if (!variants.has(object.materialIndex)) {
+        variants.set(object.materialIndex, meshes.length);
+        meshIds.set(mesh, variants);
+        meshes.push(meshToGltf(mesh, object.materialIndex, index, buffers, accessors));
+      }
+      node.mesh = variants.get(object.materialIndex);
     }
     nodes.push(node);
   }
@@ -403,6 +434,7 @@ function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, s
     buffers: [{ byteLength: payload.length, uri: `data:application/octet-stream;base64,${base64(payload)}` }],
     bufferViews: buffers.views,
     accessors,
+    ...(images.length ? { images, textures: images.map((_,source) => ({ source })) } : {}),
     materials,
     meshes,
     nodes,
@@ -434,7 +466,7 @@ function validateParents(objects: readonly RhinoObjectData[], maxHierarchyDepth:
   }
 }
 
-function materialToGltf(material: RhinoMaterialData, index: number, diagnostics: RhinoImportDiagnostic[], chargeMetadata: (value: string) => void): Record<string, unknown> {
+function materialToGltf(material: RhinoMaterialData, index: number, diagnostics: RhinoImportDiagnostic[], chargeMetadata: (value: string) => void, resolve: (reference: string) => number | undefined): Record<string, unknown> {
   if (!material || typeof material !== "object") throw new RhinoImportError("RHINO_BAD_MATERIAL", `3DM material ${index} is invalid.`);
   if (material.name !== undefined && typeof material.name !== "string") throw new RhinoImportError("RHINO_BAD_MATERIAL", `3DM material ${index} name is invalid.`);
   if (material.name !== undefined) chargeMetadata(material.name);
@@ -443,12 +475,17 @@ function materialToGltf(material: RhinoMaterialData, index: number, diagnostics:
   const transparency = unitInterval(material.transparency ?? 0, `material ${index} transparency`);
   const shininess = unitInterval(material.shininess ?? 0, `material ${index} shininess`);
   if (material.doubleSided !== undefined && typeof material.doubleSided !== "boolean") throw new RhinoImportError("RHINO_BAD_MATERIAL", `3DM material ${index} doubleSided is invalid.`);
+  let texture: number | undefined;
   if (material.textureReferences !== undefined) {
     if (!Array.isArray(material.textureReferences) || material.textureReferences.some((value) => typeof value !== "string")) {
       throw new RhinoImportError("RHINO_BAD_MATERIAL", `3DM material ${index} texture references are invalid.`);
     }
     for (const [textureIndex, reference] of material.textureReferences.entries()) {
       chargeMetadata(reference);
+      if (texture === undefined) {
+        texture = resolve(reference);
+        if (texture !== undefined) continue;
+      }
       // Do not place potentially signed paths or embedded credentials in diagnostics.
       diagnostics.push({ code: "RHINO_UNSUPPORTED_TEXTURE", message: `3DM material ${index} texture ${textureIndex} is not imported.` });
     }
@@ -460,6 +497,7 @@ function materialToGltf(material: RhinoMaterialData, index: number, diagnostics:
     doubleSided: material.doubleSided ?? false,
     pbrMetallicRoughness: {
       baseColorFactor: [diffuse[0], diffuse[1], diffuse[2], 1 - transparency],
+      ...(texture !== undefined ? { baseColorTexture: { index: texture } } : {}),
       metallicFactor: 0,
       roughnessFactor: Math.sqrt(1 - shininess)
     }

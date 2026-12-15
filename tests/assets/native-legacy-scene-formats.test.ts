@@ -83,6 +83,21 @@ describe("bounded legacy scene imports",()=>{
   const publicTypes:[PublicLegacySceneImport?,PublicKMZImport?,PublicLoadedLegacySceneAsset?]=[];
   expect(ldrawOptions.maxNodes).toBe(10);expect(publicTypes).toHaveLength(0);
  });
+ it("preserves AMF curved shading, units and alpha through the model adapter for XML and ZIP",async()=>{
+  const patch=amf.replace("<a>1", "<a>0.35").replace("</vertex>", "<normal><nx>0</nx><ny>3</ny><nz>4</nz></normal></vertex>");
+  const loader=new AMFLoader();
+  for (const source of [patch,zip([["part.amf",Buffer.from(patch)]],true)]) {
+    const asset=await loader.load({url:dataUrl(source),type:"amf"},new LoadContext());
+    expect(asset.materials[0]).toMatchObject({name:"7",alphaMode:"BLEND",baseColorFactor:[1,0,0,.35]});
+    const mesh=asset.meshes[0]!;
+    expect(mesh.positions[3]![2]).toBeCloseTo(-.01,7);
+    expect(mesh.normals[0]).toEqual([0,expect.closeTo(.8,6),expect.closeTo(-.6,6)]);
+    expect(mesh.normals.every(n=>Math.abs(Math.hypot(...n)-1)<1e-6)).toBe(true);
+    loader.dispose(asset);
+  }
+  await expect(parseAMF(patch.replace("0.35","1.1"))).rejects.toThrow(/AMF_COLOR/);
+  await expect(parseAMF(patch.replace("<ny>3","<ny>0").replace("<nz>4","<nz>0"))).rejects.toThrow(/AMF_NORMAL/);
+ });
  it("imports plain and zipped AMF in meters and rejects malformed or unsupported input",async()=>{
   const loader=new AMFLoader(),asset=await loader.load({url:dataUrl(amf),type:"amf"},new LoadContext());
   expect(asset.meshes[0]!.positions).toEqual([[0,0,0],[expect.closeTo(.01),0,0],[0,expect.closeTo(.01),0],[0,0,expect.closeTo(-.01)]]);

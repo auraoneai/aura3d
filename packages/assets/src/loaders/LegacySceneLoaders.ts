@@ -1,3 +1,4 @@
+import { parseBoundedXml, type XmlNode } from "./BoundedXml";
 /* Format references used for this independent implementation:
  * ISO/ASTM 52915 (AMF): https://www.iso.org/standard/74640.html
  * Autodesk 3D Studio format, revision 0.91: https://paulbourke.net/dataformats/3ds/
@@ -71,61 +72,9 @@ function base64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-interface XmlNode { name: string; attrs: Record<string, string>; children: XmlNode[]; text: string }
-function xmlDecode(text: string): string {
-  return text.replace(/&([^;]*);|&/g, (_match, entity: string | undefined) => {
-    const known: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-    if (entity && Object.hasOwn(known, entity)) return known[entity]!;
-    if (entity && /^#(?:[0-9]+|x[0-9a-f]+)$/i.test(entity)) {
-      const code = entity[1]?.toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
-      if (code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)) return String.fromCodePoint(code);
-    }
-    throw new Error("LEGACY_XML: invalid or undeclared entity");
-  });
-}
 function xml(input: string, options: LegacySceneOptions): XmlNode {
-  const bound = limits(options); const stack: XmlNode[] = []; let root: XmlNode | undefined, pos = 0, count = 0;
-  while (pos < input.length) {
-    checkAbort(options.signal);
-    const next = input.indexOf("<", pos); const end = next < 0 ? input.length : next;
-    const text = input.slice(pos, end);
-    if (stack.length) stack[stack.length - 1]!.text += xmlDecode(text); else if (text.trim()) throw new Error("LEGACY_XML: text outside root");
-    pos = end; if (pos === input.length) break;
-    if (input.startsWith("<!--", pos)) { const close = input.indexOf("-->", pos + 4); if (close < 0) throw new Error("LEGACY_XML: unterminated comment"); pos = close + 3; continue; }
-    if (input.startsWith("<?", pos)) { const close = input.indexOf("?>", pos + 2); if (close < 0) throw new Error("LEGACY_XML: unterminated instruction"); pos = close + 2; continue; }
-    if (input.startsWith("<!", pos)) throw new Error("LEGACY_XML: DTD, entities and declarations are unsupported");
-    pos++; const closing = input[pos] === "/"; if (closing) pos++;
-    const match = /^[A-Za-z_][\w.:-]*/.exec(input.slice(pos)); if (!match) throw new Error("LEGACY_XML: invalid element");
-    const name = match[0]; pos += name.length;
-    if (closing) {
-      while (/\s/.test(input[pos] ?? "")) pos++;
-      if (input[pos++] !== ">" || stack.pop()?.name !== name) throw new Error("LEGACY_XML: mismatched closing tag");
-      continue;
-    }
-    const node: XmlNode = { name, attrs: Object.create(null) as Record<string, string>, children: [], text: "" };
-    let closed = false, ended = false, attributeCount = 0;
-    while (pos < input.length) {
-      const before = pos; while (/\s/.test(input[pos] ?? "")) pos++;
-      if (input.startsWith("/>", pos)) { pos += 2; closed = true; ended = true; break; }
-      if (input[pos] === ">") { pos++; ended = true; break; }
-      if (before === pos) throw new Error("LEGACY_XML: missing attribute whitespace");
-      if (++attributeCount > 128) throw new RangeError("LEGACY_XML_LIMIT: too many attributes");
-      const attribute = /^[A-Za-z_][\w.:-]*/.exec(input.slice(pos))?.[0];
-      if (!attribute || Object.hasOwn(node.attrs, attribute)) throw new Error("LEGACY_XML: invalid or duplicate attribute");
-      pos += attribute.length; while (/\s/.test(input[pos] ?? "")) pos++;
-      if (input[pos++] !== "=") throw new Error("LEGACY_XML: missing attribute equals");
-      while (/\s/.test(input[pos] ?? "")) pos++; const quote = input[pos++];
-      if (quote !== '"' && quote !== "'") throw new Error("LEGACY_XML: unquoted attribute");
-      const close = input.indexOf(quote, pos); if (close < 0 || input.slice(pos, close).includes("<")) throw new Error("LEGACY_XML: invalid attribute");
-      node.attrs[attribute] = xmlDecode(input.slice(pos, close)); pos = close + 1;
-    }
-    if (!ended) throw new Error("LEGACY_XML: unfinished tag");
-    if (++count > bound.maxNodes * 32) throw new RangeError("LEGACY_XML_LIMIT: too many elements");
-    if (stack.length) stack[stack.length - 1]!.children.push(node); else if (root) throw new Error("LEGACY_XML: multiple roots"); else root = node;
-    if (!closed) { stack.push(node); if (stack.length > bound.maxDepth) throw new RangeError("LEGACY_XML_LIMIT: nesting too deep"); }
-  }
-  if (!root || stack.length) throw new Error("LEGACY_XML: incomplete document");
-  return root;
+  const { maxNodes, maxDepth } = limits(options);
+  return parseBoundedXml(input, { maxNodes: maxNodes * 32, maxDepth }, () => checkAbort(options.signal));
 }
 function local(node: XmlNode): string { return node.name.slice(node.name.lastIndexOf(":") + 1); }
 function children(node: XmlNode | undefined, name: string): XmlNode[] { return node?.children.filter((child) => local(child) === name) ?? []; }
@@ -134,7 +83,7 @@ function required(node: XmlNode | undefined, name: string): XmlNode { const resu
 function value(node: XmlNode | undefined, name: string): string { return required(node, name).text.trim(); }
 function all(node: XmlNode, name: string): XmlNode[] { const out: XmlNode[] = [], pending = [node]; while (pending.length) { const next = pending.pop()!; if (local(next) === name) out.push(next); for(const entry of next.children) pending.push(entry); } return out; }
 
-interface Mesh { name: string; positions: number[]; indices: number[]; texcoords?: number[]; material?: number }
+interface Mesh { name: string; positions: number[]; indices: number[]; normals?: number[]; texcoords?: number[]; material?: number }
 interface SceneNode { name?: string; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; children?: number[] }
 interface Material { name?: string; color: number[]; doubleSided?: boolean }
 class SceneBuilder {
@@ -162,6 +111,7 @@ class SceneBuilder {
     };
     const meshes = this.meshes.map((mesh) => {
       const attributes: Record<string, number> = { POSITION: append(mesh.positions, "VEC3") };
+      if (mesh.normals) attributes.NORMAL = append(mesh.normals, "VEC3");
       if (mesh.texcoords) attributes.TEXCOORD_0 = append(mesh.texcoords, "VEC2");
       return { name: mesh.name, primitives: [{ attributes, indices: append(mesh.indices, "SCALAR", true), ...(mesh.material === undefined ? {} : { material: mesh.material }) }] };
     });
@@ -174,9 +124,32 @@ class SceneBuilder {
   }
 }
 
+// For sparse normal data, fill only missing vertices from this volume's
+// area-weighted face normals. Never smooth across a material boundary.
+function amfNormals(positions: number[], indices: number[], authored: number[]): number[] {
+  const result = authored.slice();
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = 3 * indices[i]!, b = 3 * indices[i+1]!, c = 3 * indices[i+2]!;
+    const x = positions[b]! - positions[a]!, y = positions[b+1]! - positions[a+1]!, z = positions[b+2]! - positions[a+2]!;
+    const u = positions[c]! - positions[a]!, v = positions[c+1]! - positions[a+1]!, w = positions[c+2]! - positions[a+2]!;
+    for (const offset of [a,b,c]) {
+      if (authored[offset] || authored[offset+1] || authored[offset+2]) continue;
+      result[offset]! += y*w-z*v;
+      result[offset+1]! += z*u-x*w;
+      result[offset+2]! += x*v-y*u;
+    }
+  }
+  for (let i = 0; i < result.length; i += 3) {
+    const length = Math.hypot(result[i]!, result[i+1]!, result[i+2]!);
+    if (!length) result[i+1] = 1; // unused vertex
+    else for (let j = i; j < i+3; j++) result[j]! /= length;
+  }
+  return result;
+}
+
 /** ISO/ASTM 52915: plain XML or a ZIP containing one AMF document. Mesh
  * coordinates are converted from the declared unit and Z-up into metres/Y-up.
- * Curved triangles, constellations and texture/vertex colours are not guessed. */
+ * Authored normals affect shading only. Curve tessellation, constellations and texture/vertex colours are not guessed. */
 export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): Promise<LegacySceneImport> {
   const bound = limits(options); checkAbort(options.signal); let bytes = inputBytes(input, bound.maxFileBytes);
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
@@ -210,13 +183,20 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
     checkAbort(options.signal); const id = object.attrs.id; if (!id || ids.has(id)) throw new Error("AMF_OBJECT: missing or duplicate id"); ids.add(id);
     const mesh = required(object, "mesh"), vertices = children(required(mesh, "vertices"), "vertex");
     if (vertices.length > bound.maxVertices) throw new RangeError("AMF_GEOMETRY_LIMIT: too many vertices");
-    const positions: number[] = [];
+    const positions: number[] = [], authored: number[] = [];
     for (const vertex of vertices) {
       const coords = required(vertex, "coordinates"), x = num(value(coords, "x"), "x"), y = num(value(coords, "y"), "y"), z = num(value(coords, "z"), "z");
       positions.push(x * scale, z * scale, y === 0 ? 0 : -y * scale);
-      if (child(vertex, "normal")) scene.diagnostics.add("AMF_UNSUPPORTED_CURVED_SURFACE_NORMAL");
+      const normal = child(vertex, "normal");
+      if (normal) {
+        const nx = num(value(normal, "nx"), "nx"), ny = num(value(normal, "ny"), "ny"), nz = num(value(normal, "nz"), "nz");
+        const length = Math.hypot(nx, ny, nz);
+        if (!length || !Number.isFinite(length)) throw new Error("AMF_NORMAL: expected a finite nonzero vector");
+        authored.push(nx / length, nz / length, ny === 0 ? 0 : -ny / length);
+      } else authored.push(0,0,0);
       if (child(vertex, "color")) scene.diagnostics.add("AMF_UNSUPPORTED_VERTEX_COLOR");
     }
+    const hasNormals = authored.some(Boolean);
     for (const [volumeIndex, volume] of children(mesh, "volume").entries()) {
       const indices: number[] = [];
       for (const tri of children(volume, "triangle")) {
@@ -232,7 +212,8 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
       if (volume.attrs.materialid !== undefined && material === undefined) throw new Error("AMF_MATERIAL: unknown material reference");
       const color = colorOf(volume) ?? colorOf(object);
       if (color) { material = scene.materials.length; scene.materials.push({ name: `volume-${volumeIndex}`, color }); }
-      const index = scene.addMesh({ name: `${id}:${volumeIndex}`, positions: [...positions], indices, material }); scene.addNode({ name: `${id}:${volumeIndex}`, mesh: index });
+      const normals = hasNormals ? amfNormals(positions, indices, authored) : undefined;
+      const index = scene.addMesh({ name: `${id}:${volumeIndex}`, positions: [...positions], indices, material, normals }); scene.addNode({ name: `${id}:${volumeIndex}`, mesh: index });
     }
     if (children(mesh, "edge").length) scene.diagnostics.add("AMF_UNSUPPORTED_CURVED_EDGES");
   }

@@ -45,8 +45,8 @@ export const BUILTIN_MODEL_FORMATS: readonly BuiltinModelFormat[] = Object.freez
   format("vox", ["vox"], [], ["150", "200"]),
   format("pcd", ["pcd"], ["application/x-pcd"]),
   format("pdb", ["pdb"], ["chemical/x-pdb"]),
-  format("vtk", ["vtk"], ["application/x-vtk"]),
-  format("xyz", ["xyz"], ["chemical/x-xyz"]),
+  format("vtk", ["vtk", "vtp"], ["application/x-vtk"]),
+  format("xyz", ["xyz", "xyzrgb"], ["chemical/x-xyz"]),
   format("gcode", ["gcode", "gco", "nc"], ["text/x-gcode"]),
   format("md2", ["md2"], ["application/x-md2"]),
   format("svg", ["svg"], ["image/svg+xml"])

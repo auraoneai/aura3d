@@ -28,6 +28,8 @@ export interface Model3MFDiagnostic {
   readonly message: string;
 }
 export interface Model3MFMaterial {
+  readonly metallicFactor?: number;
+  readonly roughnessFactor?: number;
   readonly name: string;
   readonly color: readonly [number, number, number, number];
 }
@@ -42,6 +44,7 @@ export interface Model3MFComponent {
   readonly transform: readonly number[];
 }
 export interface Model3MFObject {
+  readonly beamCount?: number;
   readonly id: number;
   readonly name: string;
   readonly type: string;
@@ -364,11 +367,91 @@ interface TextureGroup { readonly type: "texture"; readonly textureId: number; r
 interface TextureResource { readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg"; readonly name: string; readonly tileU: string; readonly tileV: string; readonly filter: string; }
 type PropertyGroup = { readonly type: "base"; readonly materials: readonly Model3MFMaterial[] } | ColorGroup | TextureGroup;
 
+const beamNamespace = "http://schemas.microsoft.com/3dmanufacturing/beamlattice/2017/02";
+type Point3MF = readonly [number, number, number];
+
+function appendBeams(lattice: XmlNode, vertices: Point3MF[], triangles: Model3MFTriangle[], propertyId: number | undefined, property: number, vertexBudget: number, triangleBudget: number): number {
+  const sourceCount = vertices.length;
+  const radius = finite(lattice.attributes.radius, "beam radius");
+  const minimum = finite(lattice.attributes.minlength ?? "0", "beam minlength");
+  if (radius <= 0 || minimum < 0) throw new Error("3MF_BEAM: invalid radius or minlength");
+  if (lattice.attributes.clippingmode && lattice.attributes.clippingmode !== "none") throw new Error("3MF_BEAM: unsupported clipping mode");
+  const cap = lattice.attributes.cap ?? "sphere";
+  const segments = 16;
+  let count = 0;
+  const add = (position: Point3MF) => {
+    if (vertices.length >= vertexBudget) throw new RangeError("3MF_MODEL_LIMIT: beam vertices exceed limit");
+    return vertices.push(position) - 1;
+  };
+  const face = (a: number, b: number, c: number) => {
+    if (triangles.length >= triangleBudget) throw new RangeError("3MF_MODEL_LIMIT: beam triangles exceed limit");
+    triangles.push({ vertices: [a,b,c], propertyId, properties: [property,property,property] });
+  };
+  const strip = (start: number, end: number) => {
+    for (let j=0; j<segments; j++) {
+      const next = (j+1)%segments;
+      face(start+j, start+next, end+j);
+      face(end+j, start+next, end+next);
+    }
+  };
+  for (const { attributes: a } of children(child(lattice, "beams", true)!, "beam")) {
+    const i = uint(a.v1, "beam v1"), j = uint(a.v2, "beam v2");
+    if (i >= sourceCount || j >= sourceCount || i === j) throw new Error("3MF_BEAM: invalid vertex indices");
+    const start = vertices[i]!, end = vertices[j]!;
+    const dx = end[0]-start[0], dy = end[1]-start[1], dz = end[2]-start[2];
+    const length = Math.hypot(dx,dy,dz);
+    if (length < minimum) continue;
+    if (!length || !Number.isFinite(length)) throw new Error("3MF_BEAM: invalid length");
+    const r1 = a.r1 === undefined ? radius : finite(a.r1, "r1");
+    const r2 = a.r2 === undefined ? r1 : finite(a.r2, "r2");
+    if (r1 <= 0 || r2 <= 0 || (a.r2 !== undefined && a.r1 === undefined)) throw new Error("3MF_BEAM: invalid radii");
+    const axis: Point3MF = [dx/length,dy/length,dz/length];
+    const xy = Math.hypot(dx,dy);
+    const u: Point3MF = xy ? [-dy/xy,dx/xy,0] : [1,0,0];
+    const v: Point3MF = [-axis[2]*u[1],axis[2]*u[0],axis[0]*u[1]-axis[1]*u[0]];
+    const ring = (center: Point3MF, r: number, offset = 0) => {
+      const base = vertices.length;
+      for (let k=0; k<segments; k++) {
+        const angle = 2*Math.PI*k/segments;
+        const coord = (n: number) => center[n]! + axis[n]!*offset + r*(u[n]!*Math.cos(angle)+v[n]!*Math.sin(angle));
+        add([coord(0),coord(1),coord(2)]);
+      }
+      return base;
+    };
+    const first = ring(start,r1), last = ring(end,r2);
+    strip(first,last);
+    const close = (base: number, center: number, r: number, mode: string, direction: number) => {
+      if (!["butt","sphere","hemisphere"].includes(mode)) throw new Error("3MF_BEAM: invalid cap mode");
+      const p = vertices[center]!;
+      for (const sign of mode === "sphere" ? [-1,1] : [direction]) {
+        let prev = base, pole = center;
+        if (mode !== "butt") {
+          for (let k=1; k<4; k++) {
+            const angle = Math.PI*k/8;
+            const next = ring(p, r*Math.cos(angle), sign*r*Math.sin(angle));
+            if (sign > 0) strip(prev,next); else strip(next,prev);
+            prev = next;
+          }
+          pole = add([p[0]+sign*r*axis[0],p[1]+sign*r*axis[1],p[2]+sign*r*axis[2]]);
+        }
+        for (let k=0; k<segments; k++) {
+          const next = prev+(k+1)%segments;
+          if (sign > 0) face(prev+k,next,pole); else face(next,prev+k,pole);
+        }
+      }
+    };
+    close(first,i,r1,a.cap1 ?? cap,-1);
+    close(last,j,r2,a.cap2 ?? cap,1);
+    count++;
+  }
+  return count;
+}
+
 /**
  * Parse a 3MF OPC package and create a self-contained glTF scene description.
  *
  * Reads the core 3MF model (mesh objects, components, build items, units) and, from the materials extension,
- * base materials, colour groups and PNG or JPEG textures. Any other extension the file marks as required
+ * base materials with metallic display properties, colour groups and PNG or JPEG textures. Also tessellates beam lattices. Any other extension the file marks as required
  * rejects with a `3MF_REQUIRED_EXTENSION` error. Other unknown elements and resources are skipped and reported
  * in `diagnostics`. Malformed XML, a bad archive or a breached limit rejects.
  *
@@ -418,17 +501,18 @@ export async function parseModel3MF(input: Uint8Array, options: Model3MFLimits =
   const diagnostics: Model3MFDiagnostic[] = [];
   const required = (model.attributes.requiredextensions ?? "").trim().split(/\s+/).filter(Boolean);
   for (const prefix of required) {
-    if (model.namespaces[prefix] !== materialsNs) throw new Error(`3MF_REQUIRED_EXTENSION: unsupported ${prefix}`);
+    if (model.namespaces[prefix] !== materialsNs && model.namespaces[prefix] !== beamNamespace) throw new Error(`3MF_REQUIRED_EXTENSION: unsupported ${prefix}`);
   }
   const requiredNamespaces = new Set(required.map((prefix) => model.namespaces[prefix]));
   const recommended = (model.attributes.recommendedextensions ?? "").trim().split(/\s+/).filter(Boolean);
-  for (const prefix of recommended) if (model.namespaces[prefix] !== materialsNs) diagnostics.push({ code: "3MF_RECOMMENDED_EXTENSION_UNSUPPORTED", message: `Recommended extension ${prefix} is unsupported.` });
-  const recognizedMaterialNodes = new Set(["colorgroup", "color", "texture2d", "texture2dgroup", "tex2coord"]);
+  for (const prefix of recommended) if (model.namespaces[prefix] !== materialsNs && model.namespaces[prefix] !== beamNamespace) diagnostics.push({ code: "3MF_RECOMMENDED_EXTENSION_UNSUPPORTED", message: `Recommended extension ${prefix} is unsupported.` });
+  const recognizedMaterialNodes = new Set(["colorgroup", "color", "texture2d", "texture2dgroup", "tex2coord", "pbmetallicdisplayproperties", "pbmetallic"]);
+  const beamNodes = new Set(["beamlattice", "beams", "beam"]);
   const unsupported = new Set<string>();
   const pending = [model];
   while (pending.length) {
     const node = pending.pop()!;
-    if (node.namespace && node.namespace !== core && !(node.namespace === materialsNs && recognizedMaterialNodes.has(localName(node.name)))) {
+    if (node.namespace && node.namespace !== core && !(node.namespace === beamNamespace && beamNodes.has(localName(node.name))) && !(node.namespace === materialsNs && recognizedMaterialNodes.has(localName(node.name)))) {
       if (requiredNamespaces.has(node.namespace)) throw new Error(`3MF_REQUIRED_EXTENSION: unsupported ${node.name}`);
       if (!unsupported.has(node.name)) { diagnostics.push({ code: "3MF_EXTENSION_UNSUPPORTED", message: `Element ${node.name} is unsupported.` }); unsupported.add(node.name); }
     }
@@ -444,7 +528,21 @@ export async function parseModel3MF(input: Uint8Array, options: Model3MFLimits =
   const textures = new Map<number, TextureResource>();
   const ids = new Set<number>();
   const objectNodes: XmlNode[] = [];
+  const metallic = new Map<number, { metallicFactor: number; roughnessFactor: number }[]>();
   for (const item of resources.children) {
+    if (item.namespace !== materialsNs || localName(item.name) !== "pbmetallicdisplayproperties") continue;
+    const id = uint(item.attributes.id, "metallic display id", true);
+    if (ids.has(id)) throw new Error(`3MF_MODEL: duplicate resource id ${id}`);
+    ids.add(id);
+    metallic.set(id, children(item, "pbmetallic").map(({ attributes }) => {
+      const metallicFactor = finite(attributes.metallicness, "metallicness");
+      const roughnessFactor = finite(attributes.roughness, "roughness");
+      if ([metallicFactor,roughnessFactor].some(n => n < 0 || n > 1)) throw new Error("3MF_MODEL: metallic display value outside [0,1]");
+      return { metallicFactor, roughnessFactor };
+    }));
+  }
+  for (const item of resources.children) {
+    if (item.namespace === materialsNs && localName(item.name) === "pbmetallicdisplayproperties") continue;
     const kind = localName(item.name);
     const supported = (item.namespace === core && (kind === "basematerials" || kind === "object")) || (item.namespace === materialsNs && ["colorgroup", "texture2d", "texture2dgroup"].includes(kind));
     if (!supported) {
@@ -457,10 +555,14 @@ export async function parseModel3MF(input: Uint8Array, options: Model3MFLimits =
     ids.add(id);
     if (kind === "object") { objectNodes.push(item); continue; }
     if (kind === "basematerials") {
-      const values = children(item, "base").map((base): Model3MFMaterial => {
+      const bases = children(item, "base");
+      const displayId = item.attributes.displaypropertiesid;
+      const display = displayId === undefined ? undefined : metallic.get(uint(displayId, "displaypropertiesid", true));
+      if (displayId !== undefined && display?.length !== bases.length) throw new Error("3MF_MODEL: missing or mismatched metallic display properties");
+      const values = bases.map((base, index): Model3MFMaterial => {
         const name = base.attributes.name;
         if (!name) throw new Error("3MF_MODEL: base material name is required");
-        return { name, color: color(base.attributes.displaycolor) };
+        return { name, color: color(base.attributes.displaycolor), ...display?.[index] };
       });
       if (!values.length) throw new Error("3MF_MODEL: basematerials is empty");
       baseMaterials.set(id, values); groups.set(id, { type: "base", materials: values });
@@ -500,15 +602,16 @@ export async function parseModel3MF(input: Uint8Array, options: Model3MFLimits =
     if (node.attributes.pindex !== undefined && defaultPid === undefined) throw new Error("3MF_MODEL: pindex requires pid");
     if (componentList && (defaultPid !== undefined || node.attributes.pindex !== undefined)) throw new Error("3MF_MODEL: components cannot define properties");
     let vertices: Array<readonly [number, number, number]> = [], triangles: Model3MFTriangle[] = [], components: Model3MFComponent[] = [];
+    let beamCount = 0;
     if (mesh) {
-      const vertexList = child(mesh, "vertices", true)!, triangleList = child(mesh, "triangles", true)!;
+      const vertexList = child(mesh, "vertices", true)!, triangleList = child(mesh, "triangles");
       const vertexNodes = children(vertexList, "vertex");
       totalVertices += vertexNodes.length;
       if (!vertexNodes.length || totalVertices > maxVertices) throw new RangeError("3MF_MODEL_LIMIT: empty or excessive vertices");
       vertices = vertexNodes.map((entry) => [finite(entry.attributes.x, "vertex x"), finite(entry.attributes.y, "vertex y"), finite(entry.attributes.z, "vertex z")] as const);
-      const triangleNodes = children(triangleList, "triangle");
+      const triangleNodes = triangleList ? children(triangleList, "triangle") : [];
       totalTriangles += triangleNodes.length;
-      if (!triangleNodes.length || totalTriangles > maxTriangles) throw new RangeError("3MF_MODEL_LIMIT: empty or excessive triangles");
+      if (totalTriangles > maxTriangles) throw new RangeError("3MF_MODEL_LIMIT: empty or excessive triangles");
       triangles = triangleNodes.map((entry): Model3MFTriangle => {
         const indices = [uint(entry.attributes.v1, "v1"), uint(entry.attributes.v2, "v2"), uint(entry.attributes.v3, "v3")] as const;
         if (indices.some((index) => index >= vertices.length)) throw new Error("3MF_MODEL: triangle vertex index out of range");
@@ -530,11 +633,23 @@ export async function parseModel3MF(input: Uint8Array, options: Model3MFLimits =
         }
         return { vertices: indices, ...(propertyId !== undefined ? { propertyId } : {}), properties: [p1, p2, p3] };
       });
+      const lattices = mesh.children.filter(n => n.namespace === beamNamespace && localName(n.name) === "beamlattice");
+      if (lattices.length > 1) throw new Error("3MF_BEAM: duplicate lattice");
+      if (lattices[0]) {
+        const group = defaultPid === undefined ? undefined : groups.get(defaultPid);
+        if (defaultPid !== undefined && (group?.type !== "base" || !group.materials[defaultIndex])) throw new Error("3MF_BEAM: invalid base material");
+        const vertexBudget = maxVertices - totalVertices + vertices.length;
+        const triangleBudget = Math.min(maxTriangles, Math.floor(archiveLimits(options).maxExpandedBytes / 144)) - totalTriangles + triangles.length;
+        beamCount = appendBeams(lattices[0], vertices, triangles, defaultPid, defaultIndex, vertexBudget, triangleBudget);
+        totalVertices += vertices.length - vertexNodes.length;
+        totalTriangles += triangles.length - triangleNodes.length;
+      }
+      if (!triangles.length) throw new Error("3MF_MODEL_LIMIT: empty triangles and beams");
     } else {
       components = children(componentList!, "component").map((entry) => ({ objectId: uint(entry.attributes.objectid, "component objectid", true), transform: transform(entry.attributes.transform) }));
       if (!components.length) throw new Error("3MF_MODEL: empty components");
     }
-    return { id, name, type, vertices, triangles, components };
+    return { id, name, type, vertices, triangles, components, ...(beamCount ? { beamCount } : {}) };
   });
   const build = children(buildElement, "item").map((entry) => ({ objectId: uint(entry.attributes.objectid, "build objectid", true), transform: transform(entry.attributes.transform) }));
   if (!build.length) throw new Error("3MF_MODEL: empty build");
@@ -603,7 +718,7 @@ function buildGltf(objects: readonly Model3MFObject[], build: readonly Model3MFC
   };
   const materialFor = (group: PropertyGroup | undefined, p1: number): number => {
     const textureId = group?.type === "texture" ? group.textureId : undefined;
-    const key = group?.type === "base" ? `base:${group.materials[p1]!.name}:${group.materials[p1]!.color.join(",")}` : textureId !== undefined ? `texture:${textureId}` : group?.type === "color" ? "color" : "default";
+    const key = group?.type === "base" ? `base:${group.materials[p1]!.name}:${group.materials[p1]!.color.join(",")}:${group.materials[p1]!.metallicFactor ?? 0}:${group.materials[p1]!.roughnessFactor ?? 1}` : textureId !== undefined ? `texture:${textureId}` : group?.type === "color" ? "color" : "default";
     const previous = materialKeys.get(key); if (previous !== undefined) return previous;
     let tex: number | undefined;
     if (textureId !== undefined) {
@@ -619,7 +734,7 @@ function buildGltf(objects: readonly Model3MFObject[], build: readonly Model3MFC
     const base = group?.type === "base" ? group.materials[p1]! : undefined;
     const factor = base ? linearColor(base.color) : [1, 1, 1, 1];
     const index = materials.length;
-    materials.push({ name: base?.name || `3MF ${key}`, pbrMetallicRoughness: { baseColorFactor: factor, metallicFactor: 0, roughnessFactor: 1, ...(tex !== undefined ? { baseColorTexture: { index: tex } } : {}) }, alphaMode: (base && base.color[3] < 1) || group?.type === "color" ? "BLEND" : "OPAQUE", doubleSided: false });
+    materials.push({ name: base?.name || `3MF ${key}`, pbrMetallicRoughness: { baseColorFactor: factor, metallicFactor: base?.metallicFactor ?? 0, roughnessFactor: base?.roughnessFactor ?? 1, ...(tex !== undefined ? { baseColorTexture: { index: tex } } : {}) }, alphaMode: (base && base.color[3] < 1) || group?.type === "color" ? "BLEND" : "OPAQUE", doubleSided: false });
     materialKeys.set(key, index);
     return index;
   };
