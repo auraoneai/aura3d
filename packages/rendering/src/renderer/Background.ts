@@ -35,6 +35,7 @@ type RenderSourceWithProbe = RenderSource & {
    */
   readonly environmentProbeBackground?: boolean;
   readonly environmentProbeBackgroundOptions?: {
+    readonly ground?: EnvironmentBackgroundOptions["ground"];
     readonly blurriness: number;
     readonly intensity: number;
     /** Independent background yaw in radians. Omit to follow the IBL yaw. */
@@ -154,6 +155,7 @@ export function resolvePrd02EnvironmentBackground(
   if (probe.background && blurriness === 0 && !(e3Conjunction && !equirectFilterable)) {
     return {
       projection: "equirect",
+      ground: meta.environmentProbeBackgroundOptions?.ground,
       texture: new TextureBinding({ name: "u_environmentBackgroundTexture", texture: probe.background, required: true }),
       intensity,
       rotation,
@@ -162,6 +164,7 @@ export function resolvePrd02EnvironmentBackground(
   }
   return {
     projection: "cubemap",
+    ground: meta.environmentProbeBackgroundOptions?.ground,
     texture: new TextureBinding({
       name: "u_environmentBackgroundCubeTexture",
       texture: probe.specularCube,

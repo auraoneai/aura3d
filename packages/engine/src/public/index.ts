@@ -239,3 +239,6 @@ export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTextu
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";
 export type { AuraXRControllerProfile, AuraXRControllerResponse } from "../agent-api/xr/XRInputRig.js";
 export type { AuraXRHandSkin } from "../agent-api/xr/XRHandSkin.js";
+
+export { shadowViewer } from "../agent-api/nodes/shadowViewer.js";
+export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";

@@ -10,7 +10,15 @@ import { environmentMapPresets, environments } from "./environments.composite.js
 
 export type AuraEnvironmentPresetName = "neutral" | "studio" | "outdoor" | "sunset" | "night" | "indoor" | "softbox";
 
+export interface AuraGroundProjection {
+  /** Height of the HDR camera above the plane at origin. */
+  readonly captureHeight: number;
+  readonly radius: number;
+  readonly origin?: AuraVec3;
+}
+
 export interface AuraEnvironmentBackgroundOptions {
+  readonly ground?: AuraGroundProjection;
   /** Draw the environment behind the scene. Default: true for preset/hdri/capture, false for neutral and legacy aliases. */
   readonly visible?: boolean;
   /** 0 = sharp; 1 = roughest mip. Default 0. */
@@ -31,7 +39,7 @@ export interface AuraEnvironmentBackgroundOptions {
 export interface AuraEnvironmentNodeV2 extends Omit<AuraEnvironmentNode, "environment"> {
   readonly environment:
     | AuraEnvironmentNode["environment"]
-    | "preset" | "neutral" | "none" | "capture";
+    | "debug" | "preset" | "neutral" | "none" | "capture";
   readonly preset?: AuraEnvironmentPresetName;
   readonly diffuseIntensity?: number;
   readonly specularIntensity?: number;
@@ -120,7 +128,7 @@ export interface AuraHdriBuilder {
 }
 
 /** User HDRI with the extended options (background on by default). */
-const hdriEnvironment: AuraHdriBuilder = (options: AuraEnvironmentOptionsV2 & ({
+const buildHdriEnvironment = (options: AuraEnvironmentOptionsV2 & ({
   readonly texture: AuraAssetRef<"texture">;
   readonly reflectionTexture?: AuraAssetRef<"texture">;
 } | AuraHdriUrlOptions)): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
@@ -139,7 +147,25 @@ const hdriEnvironment: AuraHdriBuilder = (options: AuraEnvironmentOptionsV2 & ({
   ...(options.color ? { color: options.color } : {})
 });
 
+const hdriEnvironment: AuraHdriBuilder = buildHdriEnvironment;
+
 export const prd02EnvironmentBuilders = {
+  /** Opt-in calibration room with signed axis labels, emissive panels and linear reference swatches. */
+  debug: (options: AuraEnvironmentOptionsV2 = {}) => envV2({
+    ...options, kind: "environment", environment: "debug", name: options.name ?? "axis calibration",
+    intensity: options.intensity ?? 1, background: options.background ?? true
+  }),
+  /** HDRI floor parallax inside a disc centred on origin. The horizon and sky remain at infinity. */
+  grounded: (options: AuraGroundProjection & Parameters<typeof buildHdriEnvironment>[0]) => {
+    const {captureHeight, radius, origin = [0,0,0]} = options;
+    if (!(captureHeight > 0 && radius > 0 && Number.isFinite(captureHeight) && Number.isFinite(radius)
+        && origin.length === 3 && origin.every(Number.isFinite))) throw new RangeError("Invalid grounded environment dimensions");
+    const background = options.background === false ? false : {
+      ...(typeof options.background === "object" ? options.background : {}),
+      ground: { captureHeight, radius, origin }
+    };
+    return buildHdriEnvironment({ ...options, background });
+  },
   /** Real prebaked HDRI preset (§6.2); background on by default. */
   preset: (name: AuraEnvironmentPresetName, options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
     kind: "environment",

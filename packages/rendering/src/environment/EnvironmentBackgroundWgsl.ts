@@ -17,6 +17,8 @@ const MARKER = "@aura3d-shader:environment-background";
 
 export const ENVIRONMENT_BACKGROUND_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_environmentBackgroundProjection", kind: "float" },
+  { name: "u_environmentGround", kind: "vec4" },
+  { name: "u_environmentGroundRadius", kind: "float" },
   { name: "u_environmentBackgroundRotation", kind: "float" },
   { name: "u_environmentBackgroundIntensity", kind: "float" },
   { name: "u_environmentBackgroundEncoding", kind: "float" },
@@ -75,7 +77,17 @@ fn a3dBackgroundDirectionFromNdc(ndc: vec2<f32>) -> vec3<f32> {
   let farPoint = aura.u_environmentBackgroundInverseViewProjection * vec4<f32>(ndc, 1.0, 1.0);
   let nearWorld = nearPoint.xyz / max(nearPoint.w, 0.00001);
   let farWorld = farPoint.xyz / max(farPoint.w, 0.00001);
-  return normalize(farWorld - nearWorld);
+  let ray = normalize(farWorld - nearWorld);
+  let start = nearWorld - aura.u_environmentGround.xyz;
+  if (aura.u_environmentGround.w > 0.0 && ray.y < -0.00001 && start.y >= 0.0) {
+    let hit = start.xz - ray.xz * (start.y / ray.y);
+    let r = length(hit) / aura.u_environmentGroundRadius;
+    if (r < 1.0) {
+      let floorRay = normalize(vec3<f32>(hit.x, -aura.u_environmentGround.w, hit.y));
+      return normalize(mix(floorRay, ray, smoothstep(0.95, 1.0, r)));
+    }
+  }
+  return ray;
 }
 fn a3dBackgroundDecode(encodedSample: vec4<f32>) -> vec3<f32> {
   if (aura.u_environmentBackgroundEncoding > 1.5) {

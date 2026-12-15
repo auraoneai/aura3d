@@ -9,6 +9,7 @@ import { prd02SourcesState } from "./environmentSourcesState.js";
 import type { AuraAssetRef, AuraColor, AuraEnvironmentNode, AuraLightNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraEnvironmentNodeV2, AuraEnvironmentPresetName } from "../nodes/environments.js";
 import { requireHdriTexture } from "../nodes/assets.js";
+import { debugEnvironmentTexture } from "./debugEnvironment.js";
 import { registerEnvironmentSource, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { colorToLinearRgb } from "../colorUtils.js";
 import { nonNegativeFinite } from "../compiler/observations.js";
@@ -445,6 +446,7 @@ function resolveBackgroundOption(
   }
   return {
     visible: opt.visible ?? defaultVisible,
+    ...(opt.ground ? { ground: opt.ground } : {}),
     blurriness: opt.blurriness ?? 0,
     intensity: opt.intensity ?? 1,
     ...(opt.rotation !== undefined ? { rotation: opt.rotation } : {})
@@ -463,6 +465,8 @@ export function explicitEnvironmentResolution(
   const rotation = node.rotation ?? 0;
   const base = { kind: "explicit" as const, intensity, diffuseIntensity, specularIntensity, rotation, ambient, ...(diffuseYield ? { diffuseYield: true } : {}) };
   switch (node.environment) {
+    case "debug":
+      return { ...base, probe: {debug: true}, background: resolveBackgroundOption(node, true) };
     case "none":
       // Explicit zero-IBL opt-out: the neutral probe is still bound so the
       // renderer path stays uniform, but both IBL intensities are zeroed.
@@ -966,6 +970,19 @@ export function bindPrd02EnvironmentProbe(
     return { probe: cache.neutral(tier), pending, resolution, pmremMode };
   }
   const floor = cache.neutral(tier);
+  if (typeof request === "object" && "debug" in request) {
+    const pending = upgrade(cache.acquire({ url: "aura:axis-calibration", tier }, async () => {
+      const texture = new Texture({ ...debugEnvironmentTexture(), format: "rgba32f", label: "axis calibration" });
+      let probe: EnvironmentProbe | undefined;
+      try {
+        probe = resolveFactory().fromEquirect(texture, { faceSize: 128 });
+        return probe;
+      } finally {
+        if (probe?.background !== texture) texture.dispose();
+      }
+    }, options.signal));
+    return { probe: floor, pending, resolution, pmremMode };
+  }
   if (typeof request === "object" && "capture" in request) {
     const req = options.captureRequest;
     if (!req) return { probe: floor, pending: null, resolution, pmremMode, fallback: true };

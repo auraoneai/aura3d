@@ -984,6 +984,8 @@ precision highp float;
 uniform sampler2D u_environmentBackgroundTexture;
 uniform samplerCube u_environmentBackgroundCubeTexture;
 uniform float u_environmentBackgroundProjection;
+uniform vec4 u_environmentGround;
+uniform float u_environmentGroundRadius;
 uniform float u_environmentBackgroundRotation;
 uniform float u_environmentBackgroundIntensity;
 uniform float u_environmentBackgroundEncoding;
@@ -1010,7 +1012,17 @@ vec3 a3dBackgroundDirectionFromNdc(vec2 ndc) {
   vec4 farPoint = u_environmentBackgroundInverseViewProjection * vec4(ndc, 1.0, 1.0);
   vec3 nearWorld = nearPoint.xyz / max(nearPoint.w, 0.00001);
   vec3 farWorld = farPoint.xyz / max(farPoint.w, 0.00001);
-  return normalize(farWorld - nearWorld);
+  vec3 ray = normalize(farWorld - nearWorld);
+  vec3 start = nearWorld - u_environmentGround.xyz;
+  if (u_environmentGround.w > 0.0 && ray.y < -0.00001 && start.y >= 0.0) {
+    vec2 hit = start.xz - ray.xz * (start.y / ray.y);
+    float r = length(hit) / u_environmentGroundRadius;
+    if (r < 1.0) {
+      vec3 floorRay = normalize(vec3(hit.x, -u_environmentGround.w, hit.y));
+      return normalize(mix(floorRay, ray, smoothstep(0.95, 1.0, r)));
+    }
+  }
+  return ray;
 }
 vec3 a3dBackgroundDecodeRgbe(vec4 encodedSample) {
   float exponent = encodedSample.a * 255.0;

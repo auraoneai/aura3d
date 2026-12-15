@@ -22,6 +22,7 @@ import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisph
 import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
+import { cascadeGlyph, type CascadeDebugFrame } from "./cascadeGlyph.js";
 import { primitive } from "./primitives.js";
 
 export interface AuraHelperBaseOptions {
@@ -676,6 +677,10 @@ export function arrowMesh(options: AuraHelperBaseOptions & {
 
 /** `helpers.*` namespace (SC-03): every glyph is a real line-segment node. */
 export const helpers = {
+  /** Read the current camera and ShadowSystem.cascadeFits() after each frame. Empty frames draw nothing. */
+  cascades(app: Pick<AuraApp, "nodes" | "onFrame">, frame: () => CascadeDebugFrame | undefined, options: AuraDynamicHelperOptions = {}) {
+    return dynamic(app, () => build("cascades", cascadeGlyph(frame())), options);
+  },
   axes,
   grid,
   polarGrid,

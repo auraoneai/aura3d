@@ -251,21 +251,7 @@ export function cameraGlyph<C>(sink: GlyphSink<C>, pose: CameraGlyphPose, colors
  * from the near plane's centre to its corners stand in for the eye cone, since a matrix has no eye point.
  */
 export function cameraMatrixGlyph<C>(sink: GlyphSink<C>, viewProjection: ArrayLike<number>, colors: CameraGlyphColors<C>): void {
-  if (!viewProjection || viewProjection.length !== 16) throw new RangeError("camera helper viewProjection must hold 16 numbers");
-  for (let i = 0; i < 16; i += 1) if (!Number.isFinite(viewProjection[i])) throw new RangeError("camera helper viewProjection must be finite");
-  let inverse: ArrayLike<number> | undefined;
-  try { inverse = invertMat4(Array.from(viewProjection) as unknown as Mat4); } catch { inverse = undefined; }
-  if (!inverse || inverse.length !== 16 || !Array.from(inverse).every(Number.isFinite)) throw new RangeError("camera helper viewProjection is singular");
-  const m = inverse;
-  const at = (x: number, y: number, z: number): AuraVec3 => {
-    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
-    if (!Number.isFinite(w) || Math.abs(w) < 1e-12) throw new RangeError("camera helper viewProjection has a clip-cube corner at infinity");
-    return [
-      (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w,
-      (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w,
-      (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) / w
-    ];
-  };
+  const at = clipToWorld(viewProjection);
   const corners: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const n = corners.map(([x, y]) => at(x, y, -1)), f = corners.map(([x, y]) => at(x, y, 1));
   const nearCentre = at(0, 0, -1), farCentre = at(0, 0, 1);
@@ -296,4 +282,23 @@ export interface CameraGlyphMatrix {
 export function cameraGlyphOf<C>(sink: GlyphSink<C>, camera: CameraGlyphPose | CameraGlyphMatrix, colors: CameraGlyphColors<C>): void {
   if ("viewProjection" in camera) cameraMatrixGlyph(sink, camera.viewProjection, colors);
   else cameraGlyph(sink, camera, colors);
+}
+
+export function clipToWorld(viewProjection: ArrayLike<number>) {
+  if (!viewProjection || viewProjection.length !== 16) throw new RangeError("camera helper viewProjection must hold 16 numbers");
+  for (let i = 0; i < 16; i += 1) if (!Number.isFinite(viewProjection[i])) throw new RangeError("camera helper viewProjection must be finite");
+  let inverse: ArrayLike<number> | undefined;
+  try { inverse = invertMat4(Array.from(viewProjection) as unknown as Mat4); } catch { inverse = undefined; }
+  if (!inverse || inverse.length !== 16 || !Array.from(inverse).every(Number.isFinite)) throw new RangeError("camera helper viewProjection is singular");
+  const m = inverse;
+  const at = (x: number, y: number, z: number): AuraVec3 => {
+    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+    if (!Number.isFinite(w) || Math.abs(w) < 1e-12) throw new RangeError("camera helper viewProjection has a clip-cube corner at infinity");
+    return [
+      (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w,
+      (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w,
+      (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) / w
+    ];
+  };
+  return at;
 }

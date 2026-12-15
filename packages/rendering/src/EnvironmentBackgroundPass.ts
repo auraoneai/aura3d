@@ -16,6 +16,11 @@ export type EnvironmentBackgroundProjection = "equirect" | "cubemap";
 export type EnvironmentBackgroundEncoding = "linear" | "srgb" | "rgbe";
 
 export interface EnvironmentBackgroundOptions {
+  readonly ground?: {
+    readonly origin?: readonly [number, number, number];
+    readonly captureHeight: number;
+    readonly radius: number;
+  };
   readonly projection: EnvironmentBackgroundProjection;
   readonly texture: TextureBinding;
   readonly encoding?: EnvironmentBackgroundEncoding;
@@ -147,6 +152,9 @@ export function createEnvironmentBackgroundUniforms(options: EnvironmentBackgrou
       : new TextureBinding({ name: "u_environmentBackgroundCubeTexture", required: false })
   );
   uniforms.set("u_environmentBackgroundProjection", projectionMode);
+  const ground = options.ground;
+  uniforms.set("u_environmentGround", [...(ground?.origin ?? [0,0,0]), ground?.captureHeight ?? 0]);
+  uniforms.set("u_environmentGroundRadius", ground?.radius ?? 0);
   uniforms.set("u_environmentBackgroundRotation", options.rotation ?? 0);
   uniforms.set("u_environmentBackgroundIntensity", options.intensity ?? 1);
   uniforms.set("u_environmentBackgroundEncoding", backgroundEncodingUniform(encoding));
@@ -166,6 +174,12 @@ function createFullscreenTriangleGeometry(): Geometry {
 }
 
 function validateEnvironmentBackgroundOptions(options: EnvironmentBackgroundOptions): void {
+  const ground = options.ground;
+  if (ground && (!(ground.captureHeight > 0 && Number.isFinite(ground.captureHeight))
+    || !(ground.radius > 0 && Number.isFinite(ground.radius))
+    || (ground.origin && (ground.origin.length !== 3 || !ground.origin.every(Number.isFinite))))) {
+    throw new RenderDeviceError("Invalid environment ground projection", "ENVIRONMENT_BACKGROUND_CONTRACT", {});
+  }
   if (options.projection !== "equirect" && options.projection !== "cubemap") {
     throw new RenderDeviceError("Environment background projection must be equirect or cubemap", "ENVIRONMENT_BACKGROUND_CONTRACT", {
       projection: options.projection
