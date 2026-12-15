@@ -4983,10 +4983,13 @@ export class Renderer {
       // variants nothing draws: 2 dead programs on a one-material scene, 4 with a skinned model).
       const programFlags = rendererQrFlags(this.device);
       const directCanvas = !postprocess && !qrOutput && !explicitRenderTarget && !this.renderingViews && qrGeneratedProgramsOn(programFlags);
-      // A direct canvas may retain its device and flags across live material
-      // edits. Let the feature-aware sync warmup key decide whether to skip.
+      // Parallel drivers acquire the current variants during direct-canvas
+      // preflight before clearing. Synchronous drivers still need the warmup
+      // to cover material edits exceeding the per-frame compilation budget.
       const bootUnculledSync = this.takeBootUnculledItems(source, resolvedCamera?.layerMask, collectionDiagnostics.culledObjects, logicalItems);
-      this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
+      if (!directCanvas || !this.device.probe?.parallelShaderCompile || !this.submittedFrames || bootUnculledSync) {
+        this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
+      }
       this.lastShadowEvidence = rendererShadowMap ? {
         lightMatrix: Array.from(rendererShadowMap.lightMatrix),
         cascades: rendererShadowMap.cascades?.map(c => ({ index: c.index, near: c.near, far: c.far, lightMatrix: Array.from(c.shadowMap.lightMatrix) })) ?? [],
