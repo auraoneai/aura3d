@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createAuraApp } from "@aura3d/engine";
-import { DISTRICTS, PARKED, PARKED_X_EXTENT, SIGN_SLOTS, crossStreetName, districtAt, parkedLayout, signAssignments, signNodeId } from "../../../apps/showcase-teleoperator/src/dressing";
+import { DISTRICTS, PARKED, PARKED_X_EXTENT, SIGN_SLOTS, crossStreetName, districtAt, parkedLayout, signAssignments, signNodeId, warmStreetNodes } from "../../../apps/showcase-teleoperator/src/dressing";
 import { INTERSECTION_COUNT, buildGridDispatchScene } from "../../../apps/showcase-teleoperator/src/scene";
 import { INTERSECTION_STRIDE_Z, PLAYER_X_LIMIT } from "../../../apps/showcase-teleoperator/src/rules";
 
@@ -46,5 +46,32 @@ describe("grid dispatch GD-19 street dressing", () => {
       for (let d = 0; d < DISTRICTS.length; d++) for (let s = 0; s < SIGN_SLOTS; s++) expect(app.nodes.has(signNodeId(d, s))).toBe(true);
       app.dispose?.();
     }
+  });
+});
+
+describe("street node warmup", () => {
+  it.each([false, true])("restores sign slots and sidewalk rigs after staging (failure %s)", async failure => {
+    const app = createAuraApp(undefined, { scene: buildGridDispatchScene("night"), autoStart: false });
+    try {
+      const signs = DISTRICTS.flatMap((_, d) =>
+        Array.from({ length: SIGN_SLOTS }, (_, slot) => app.nodes.require(signNodeId(d, slot))));
+      const walker = app.nodes.require("sf-walker-0");
+      walker.setPosition(12, 0.2, -45).setVisible(true);
+      signs[0]!.setVisible(false);
+      const nodes = [...signs, walker];
+      const snapshot = () => nodes.map(node => ({ position: [...node.position], visible: node.visible }));
+      const initial = snapshot();
+      const warmed = warmStreetNodes(nodes, async () => {
+        for (const node of nodes) {
+          expect(node.visible).toBe(true);
+          expect(Math.abs(node.position[0])).toBeLessThan(2);
+          expect(node.position[2]).toBeLessThan(0);
+        }
+        if (failure) throw new Error("draw failed");
+      });
+      if (failure) await expect(warmed).rejects.toThrow("draw failed");
+      else await warmed;
+      expect(snapshot()).toEqual(initial);
+    } finally { app.dispose(); }
   });
 });

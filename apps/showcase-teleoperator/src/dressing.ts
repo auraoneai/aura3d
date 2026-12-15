@@ -3,6 +3,7 @@
  * (never clipping into building walls), sculpted multi-canopy urban street trees, parked cars on the cross streets,
  * and trolley catenary over the avenue. Pure layout tables; scene.ts mounts the nodes and main.ts recycles them.
  */
+import type { AuraRuntimeNodeHandle } from "@aura3d/engine";
 import type { GridAssetKey } from "./aura-assets";
 
 /** District rows of the HUD `where` panel: [hood, street, "→ cross street[ · landmark]", coordinates]. */
@@ -96,3 +97,29 @@ export const CURB_BOLLARD_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-11.15, 10.8],
   [11.15, 10.8]
 ];
+
+/**
+ * A mounted street sign still has no GPU glyph buffers until it is drawn.
+ * The same is true for each walker's skin palette. Place the recycled nodes
+ * in the opening camera's view while the loading screen covers the canvas.
+ */
+type StreetNode = Pick<AuraRuntimeNodeHandle, "position" | "visible" | "setPosition" | "setVisible">;
+
+export async function warmStreetNodes(nodes: readonly StreetNode[], warm: () => Promise<unknown>): Promise<void> {
+  const original = nodes.map(node => {
+    const [x, y, z] = node.position;
+    return { node, x, y, z, visible: node.visible };
+  });
+  try {
+    nodes.forEach((node, i) => {
+      node.setPosition((i % 3 - 1) * 1.5, 1.5, -7 - Math.floor(i / 3));
+      node.setVisible(true);
+    });
+    await warm();
+  } finally {
+    for (const { node, x, y, z, visible } of original) {
+      node.setPosition(x, y, z);
+      node.setVisible(visible);
+    }
+  }
+}

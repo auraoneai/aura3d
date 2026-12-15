@@ -107,7 +107,7 @@ import { mountTouchPads } from "./touch";
 import { bezelState } from "./bezel";
 import { HULL_TAIL_MOUNT, SIGNAL_COLORS, SIGNAL_FADE_S, carBodyEulerZYX, conformalRearLampTransforms, createPitchSpring, roofSensorCrownPose, signalFadeColor } from "./carMotion";
 import { INTRO_SHOT_S, introEnabled, introShots, resultsDof } from "./intro";
-import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, districtAt, parkedLayout, signAssignments, signNodeId } from "./dressing";
+import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, districtAt, parkedLayout, signAssignments, signNodeId, warmStreetNodes } from "./dressing";
 import { STATIC_CROPS, carCrop, type QaCrop } from "./qaCrops";
 import { FOV_KICK_HALFLIFE_S, FOV_KICK_MAX_DEG, ROLL_HALFLIFE_S, cameraFeel, nearTrafficClearance } from "./cameraFeel";
 import { createTailTrails, TAIL_TRAIL_ID } from "./tailTrails";
@@ -1446,10 +1446,12 @@ async function bootGridDispatch(): Promise<void> {
   // Place the street first so the settle pass draws what the first game frame shows.
   present(0);
   try {
-    await warmPrograms(auraApp);
+    await warmStreetNodes([...N.signs.values(), ...N.walkers, N.passenger, ...N.users], () => warmPrograms(auraApp));
   } catch (error) {
     console.error("[grid-dispatch] warmPrograms failed", error);
   }
+  // Present the restored street before the loading screen is removed.
+  auraApp.step(0);
   bootProgress(100);
   auraApp.onFrame(() => {
     loop.tick(performance.now());
