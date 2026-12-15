@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LAYERS, BACKDROP_PIECES, backdropPose } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
+import { LAYERS, BACKDROP_PIECES, PILLAR_COUNT, backdropPose } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
 import { ROAD_DIMS, playerMesh } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
 import { ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
 import { buildWorld } from "../../../apps/showcase-shape-shift-sprint/src/world";
@@ -73,14 +73,38 @@ describe("shape shift sprint procedural multi-material backdrop & corridor dress
     }
   });
 
-  it("mounts Idol landmark and rival GLBs, procedural portals and instanced clusters, and no DOF blur", () => {
+  it("mounts landmark, pillar, player and rival GLBs, procedural portals and instanced clusters, and no DOF blur", () => {
     const sim = new ShapeShiftSim(7);
     const world = buildWorld({ sim, aspect: 16 / 9 });
     const topNodes = world.scene.toJSON().nodes as unknown as SceneJsonNode[];
     const allNodes = walkSceneNodes(topNodes);
 
-    // Idol wow pass: 6 landmark pieces (castle islands + block towers) and 2 rival pacers are Idol GLB model nodes.
-    expect(allNodes.filter((n) => n.kind === "model")).toHaveLength(8);
+    const models = allNodes.filter((n) => n.kind === "model");
+    expect(BACKDROP_PIECES).toHaveLength(6);
+    expect(PILLAR_COUNT).toBe(9);
+    expect(models).toHaveLength(2 + BACKDROP_PIECES.length + 3 + 2 * PILLAR_COUNT);
+    const byName = new Map(models.map((n) => [n.name, n]));
+    for (const [i, id] of ["sssRivalDrillBoat", "sssRivalCoupe"].entries()) {
+      expect(byName.get(`rival-${i}-idol`)).toMatchObject({ asset: { id }, scaleMode: "world", castShadow: true });
+    }
+    for (const [i, id] of ["sssSphereBot", "sssCubeBot", "sssConeBot"].entries()) {
+      expect(byName.get(`player-${i}-meshy`)).toMatchObject({ asset: { id }, targetHeight: 1.15, castShadow: true });
+    }
+    for (let i = 0; i < PILLAR_COUNT; i++) {
+      for (const side of ["l", "r"]) {
+        expect(byName.get(`pillar-${i}-${side}`)).toMatchObject({ asset: { id: "sssGatePillar" }, targetHeight: 7.2, castShadow: false });
+      }
+    }
+    for (const [i, piece] of BACKDROP_PIECES.entries()) {
+      if (i % 2 === 0) {
+        expect(byName.get(`${piece.id}-meshy`)).toMatchObject({
+          asset: { id: "sssIslandCandyB" }, targetMaxDimension: Math.max(8, piece.size * 1.15), castShadow: false
+        });
+      } else {
+        const id = piece.kind === "toyCastleIsland" ? "sssCastleIslandBlush" : "sssBlockTower";
+        expect(byName.get(`${piece.id}-idol`)).toMatchObject({ asset: { id }, scaleMode: "world", castShadow: false });
+      }
+    }
     expect(allNodes.filter((n) => n.kind === "effect" && (n.effect === "depthOfField" || n.effect === "motionBlur"))).toHaveLength(0);
 
     // Grounded castle islands & block spire towers match targetMaxDim

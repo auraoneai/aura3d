@@ -16,14 +16,35 @@ const chapterNodes = (chapter: number, look: "inked" | "original" = "inked"): Js
   (buildWorld(chapter, { look }).scene as unknown as { toJSON(): { nodes: JsonNode[] } }).toJSON().nodes;
 
 describe("WP-28 Duneglide multi-material procedural art overhaul", () => {
-  it("mounts the Idol skiff, rider and landmark GLBs (Idol wow pass) and keeps the rider's bindable articulation ids", { timeout: 60_000 }, () => {
+  it("mounts the Idol skiff and rider alongside height-fitted landmarks and keeps the rider's bindable articulation ids", { timeout: 60_000 }, () => {
     const flat = (nodes: readonly JsonNode[]): JsonNode[] => nodes.flatMap((n) => [n, ...flat((n.children ?? []) as JsonNode[])]);
+    const landmarks = new Map<string, readonly [string, number]>([
+      ["gatehouse-neri-meshy", ["duneAdobeHouseB", 16]],
+      ["aqueduct-east-meshy", ["duneStoneArch", 24]],
+      ["aqueduct-west-meshy", ["duneStoneArch", 24]],
+      ["canyon-gate-meshy", ["duneStoneArch", 28]],
+      ["stall-0-meshy", ["duneAdobeHouseA", 8.5]],
+      ["watchtower-0-meshy", ["duneWindmill", 22]],
+      ["pillar-0-meshy", ["duneRuinPillar", 24 * 1.05]]
+    ]);
     for (let chapter = 0; chapter <= 6; chapter++) {
       for (const look of ["inked", "original"] as const) {
         const list = flat(chapterNodes(chapter, look));
         const json = JSON.stringify(list.filter((n) => n.kind === "model" || (n.kind === "instances" && n.instanceSource === "model")));
         for (const key of ["duneSkiffAlt", "duneRiderRig", "duneTowShell", "duneBuggy"]) expect(json, `ch${chapter} ${look} ${key}`).toContain(key);
-        for (const n of list.filter((m) => m.kind === "model")) expect(n.scaleMode, `ch${chapter} ${look} ${n.name}`).toBe("world");
+        const expected = chapter === 0 ? new Map(landmarks) : new Map<string, readonly [string, number]>();
+        for (const n of list.filter((m) => m.kind === "model")) {
+          const landmark = expected.get(n.name);
+          const label = `ch${chapter} ${look} ${n.name}`;
+          if (landmark) {
+            const [id, targetHeight] = landmark;
+            expect(n, label).toMatchObject({ asset: { id }, targetHeight, castShadow: false, receiveShadow: true });
+            expected.delete(n.name);
+          } else {
+            expect(n.scaleMode, label).toBe("world");
+          }
+        }
+        expect([...expected.keys()], `ch${chapter} ${look} missing landmarks`).toEqual([]);
         const rider = list.find((n) => n.name === "rider");
         expect(rider?.runtime?.id, `ch${chapter} ${look} rider runtime id`).toBe("rider");
         for (const partId of ["rider-pelvis", "rider-torso", "rider-head", "rider-arm-lead", "rider-arm-trail", "rider-scarf", "rider-scarf-tip"]) {
@@ -36,7 +57,7 @@ describe("WP-28 Duneglide multi-material procedural art overhaul", () => {
       }
     }
     const chapter0 = JSON.stringify(flat(chapterNodes(0, "inked")));
-    for (const key of ["duneViaduct", "duneGatehouse", "duneCanyonGate", "duneRelayTower", "duneObelisk", "duneMesa", "duneStall", "duneSignalPylon", "duneBannerMast"]) {
+    for (const key of ["duneMesa", "duneSignalPylon", "duneBannerMast"]) {
       expect(chapter0, key).toContain(key);
     }
     const surferJson = JSON.stringify(createDesertSurferRigNode({ inked: true }).toJSON());
@@ -104,7 +125,7 @@ describe("WP-28 Duneglide multi-material procedural art overhaul", () => {
     expect(ring.indices?.length ?? 0).toBeGreaterThan(300);
   });
 
-  it("mounts the Chapter-0 landmarks (Idol GLBs, unshadowed, at the procedural names) and the mesa spire", () => {
+  it("mounts the Chapter-0 landmarks (GLBs, unshadowed, at the procedural names) and the mesa spire", () => {
     const ch0 = chapterNodes(0, "inked");
     for (const landmark of [
       "gatehouse-neri",

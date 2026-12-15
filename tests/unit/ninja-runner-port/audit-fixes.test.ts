@@ -4,6 +4,7 @@ import { CAMERA_CLEARANCE, buildScenery, cameraGap, type ModelSink } from "../..
 import { PROP_MANIFEST } from "../../../examples/ninja-runner-port/assets/props/manifest";
 import { ENEMIES, TUNING, createState, dailySeed, generateEntities, isEnemy, startRun, stepSim, SIM_STEP } from "../../../examples/ninja-runner-port/sim";
 import { ENEMY_HINT, OBJECTIVE } from "../../../examples/ninja-runner-port/labels";
+import { lightRig } from "../../../examples/ninja-runner-port/lighting";
 import { GameAudio } from "../../../examples/ninja-runner-port/audio";
 import { modelMatrix, modelMatrixInto } from "../../../examples/ninja-runner-port/world";
 
@@ -27,10 +28,12 @@ describe("ninja-runner-port audit fixes", () => {
     }
   });
 
-  it("S-07 (not a defect here): the original look keeps its hemisphere; GU47 moved that rig to lighting.ts (?look=original)", () => {
-    const rig = src("lighting.ts");
-    expect(rig).toMatch(/lights\.hemisphere\(\{ name: "sky fill"/);
-    expect(rig).toMatch(/o\.originalHdri \? SKY_ASSETS\.autumn :/);
+  it.each([false, true])("S-07: the original look keeps its hemisphere with originalHdri=%s", (originalHdri) => {
+    const rig = lightRig({ mode: "original", quality: "high", shadow: true, originalHdri }).map((node) => node.toJSON());
+    expect(rig).toContainEqual(expect.objectContaining({ kind: "light", light: "hemisphere", name: "sky fill", intensity: 0.5 }));
+    expect(rig[0]).toMatchObject(originalHdri
+      ? { kind: "environment", environment: "hdri", texture: { id: "autumn" } }
+      : { kind: "environment", environment: "neutral" });
   });
 
   it("enemies render from the live state, not the boot state (stale entity map removed)", () => {
