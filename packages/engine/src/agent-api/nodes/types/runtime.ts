@@ -1031,8 +1031,8 @@ export interface AuraAppRegistry {
   all(): readonly AuraApp[];
 }
 
-type InspectMountedFrame = (options?: import("../../app/inspectFrame.js").FrameInspectionOptions) =>
-  ReturnType<typeof import("../../app/inspectFrame.js").inspectFrame>;
+type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) =>
+  ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 
 export interface WebGLRenderController {
   exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };

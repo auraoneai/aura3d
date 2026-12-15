@@ -27,3 +27,7 @@ export * from "./renderItem";
 export * from "./renderSource";
 export { beginRendererPrecompileRequest } from "../renderer/PrecompileRequest";
 export { assertWarmupActive, waitForWarmup } from "../webgpu/NativePipelineWarmup";
+export { outlineCutoutShaders } from "./shaders/OutlineCutout";
+export { pixelSceneShaders } from "./shaders/PixelSceneOutput";
+export { curveModifierShaders, type AuraCurvePass } from "./shaders/CurveModifier";
+export { xrDepthVertex, xrDepthFragment } from "./shaders/XRDepth";

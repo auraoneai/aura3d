@@ -4873,10 +4873,10 @@ function graphDrawShaderKey(material: Material, item: RenderItem, device: Render
 
 function validateGraphGeometry(material: Material, item: RenderItem, device: RenderDevice): void {
   if (!(material instanceof PortableShaderMaterial)) return;
-  if (material.requiredAttributes.includes("uv2") && (material.graphMaterial || material.sources.glsl.vertex.includes("@aura3d-tsl-attributes:"))) {
-    const channel = item.geometry.vertexBuffer.format.attributes.find(attribute => attribute.shaderName === "uv2");
-    if (!channel || channel.components !== 2 || channel.integer || channel.shaderLocation !== 14) {
-      throw new RenderDeviceError("TSL uv2 requires a floating-point vec2 at location 14", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { material: material.name, attribute: "uv2" });
+  if (material.requiredAttributes.includes("a_uv2") && (material.graphMaterial || material.sources.glsl.vertex.includes("@aura3d-tsl-attributes:"))) {
+    const channel = item.geometry.vertexBuffer.format.attributes.find(attribute => attribute.shaderName === "a_uv2");
+    if (!channel || channel.components !== 2 || channel.integer || channel.shaderLocation !== 13) {
+      throw new RenderDeviceError("TSL uv2 requires a floating-point vec2 at location 13", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { material: material.name, attribute: "a_uv2" });
     }
   }
   if (device.kind !== "webgpu" || !material.graphMaterial) return;

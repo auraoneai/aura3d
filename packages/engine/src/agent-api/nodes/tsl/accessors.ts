@@ -329,7 +329,7 @@ export const tslAccessors = {
   inverse: (matrix: TslInput): TslNode => op("inverse", matrix)
 };
 
-/** `uv(index)`: UV set 0, 1, or the geometry’s vec2 custom attribute uv2 at location 14. */
+/** `uv(index)`: UV set 0, 1, or the geometry’s vec2 attribute uv2 at location 13. */
 export function tslUv(index = 0): TslNode {
   if (index === 0) return builtin("uv");
   if (index === 1) return builtin("uv1");

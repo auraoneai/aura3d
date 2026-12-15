@@ -4,7 +4,7 @@ import { reflectionFields } from "../ssrSelection.js";
 import type { AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { AuraRuntimeError } from "./errors.js";
 import type { AuraAntiAliasMode, AuraPostPresetId } from "../../contracts/post.js";
-import { isVisualDefaultNode, withVisualDefaultEffects } from "../app/visualDefaults.js";
+import { isVisualDefaultNode, withVisualDefaultEffects } from "../visualDefaults.js";
 import { lookOutputPreset } from "../looks/looks.js";
 import { prd03PostPresets } from "../postPresets.js";
 import { colorToRgba } from "../colorUtils.js";

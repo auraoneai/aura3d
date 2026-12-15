@@ -2,7 +2,7 @@
 
 import type { AuraColor, AuraLightNode, AuraVec3 } from "./types.js";
 import type { AuraDirectionalShadowOptions, AuraLocalShadowOptions, AuraPhotometricProfile, AuraProjectedLightImage } from "../../contracts/lighting.js";
-import { sunDirection } from "@aura3d/rendering";
+import { solarPosition } from "../solarPosition.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { distance } from "../SpatialAnchoring.js";
 import { createLensFlareNode } from "./lensFlare.js";
@@ -81,8 +81,7 @@ export const lights = {
     if (!rest.position && (!Number.isFinite(elevationDeg) || !Number.isFinite(azimuthDeg))) {
       throw new RangeError("Solar angles must be finite");
     }
-    const direction = sunDirection({ elevationDeg, azimuthDeg });
-    const position: AuraVec3 = rest.position ?? [target[0] + direction[0], target[1] + direction[1], target[2] + direction[2]];
+    const position = rest.position ?? solarPosition(target, elevationDeg, azimuthDeg);
     if (!position.every(Number.isFinite) || !target.every(Number.isFinite) || position.every((v, i) => v === target[i])) {
       throw new RangeError("Sun position and target must be distinct finite points");
     }

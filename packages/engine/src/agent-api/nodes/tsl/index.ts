@@ -6,7 +6,7 @@
  */
 
 import type { AuraMaterialSpec } from "../types.js";
-import { assertAuraCustomMaterialSpec } from "../../compiler/customMaterial.js";
+import { assertAuraCustomMaterialSpec } from "../../materials/customSpec.js";
 import {
   Fn,
   If,
@@ -184,7 +184,7 @@ const tslCore = {
   time: builtin("time"),
   cameraPosition: builtin("cameraPosition"),
   /**
-   * `uv(index)`: UV channel 0, 1 or 2. Supply channel 2 as a vec2 custom attribute named uv2.
+   * `uv(index)`: UV channel 0, 1 or 2. Supply channel 2 as a vec2 attribute named uv2.
    * @example
    * import { material, tsl } from "@aura3d/engine";
    *

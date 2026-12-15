@@ -13,15 +13,15 @@ import { resolveQrFlags } from "../../contracts/flags.js";
 import type { AuraLookDiagnostics, AuraLookLintContext } from "../../contracts/looks.js";
 import { lookLint } from "../../contracts/looks.js";
 import { looks, resolveLookExpansion } from "./looks.js";
-import { createLookReport } from "./lookReport.js";
-import type { AuraLookObservation } from "./lookRepair.js";
+import { reportWithFindings } from "./lookReport.js";
+import { diagnoseLook, type AuraLookFinding, type AuraLookObservation } from "./lookRepair.js";
 
 type CaptureSource = (snapshot: AuraApp["scene"]) => readonly AuraLookObservation[];
-const captureSources = new WeakMap<AuraApp, CaptureSource>();
+const captureSources = new WeakMap<AuraApp, (snapshot: AuraApp["scene"]) => readonly AuraLookFinding[]>();
 
 /** Attach an optional frame-capture adapter to one app. A stale disposer cannot detach a newer adapter. */
 export function observeLookFrames(app: AuraApp, source: CaptureSource): () => void {
-  const capture: CaptureSource = snapshot => source(snapshot);
+  const capture = (snapshot: AuraApp["scene"]) => source(snapshot).flatMap(diagnoseLook);
   captureSources.set(app, capture);
   return () => {
     if (captureSources.get(app) === capture) captureSources.delete(app);
@@ -68,7 +68,7 @@ export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
       expansion,
       missingContracts,
       lint: lookLint(snapshot, lintContext),
-      report: createLookReport(snapshot, renderer?.environment, renderer?.pendingProgramDraws, captureSources.get(app)?.(snapshot))
+      report: reportWithFindings(snapshot, renderer?.environment, renderer?.pendingProgramDraws, captureSources.get(app)?.(snapshot))
     };
   }
 };

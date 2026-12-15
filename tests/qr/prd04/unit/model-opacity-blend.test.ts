@@ -49,8 +49,20 @@ describe("model opacity < 1 switches to alpha blending", () => {
   });
 
   it("opaque overrides (opacity 1, no opacity) leave the authored render state alone", () => {
-    expect(split(applyModelTintBridge(modelNode({ material: { opacity: 1, color: "#ff0000" } }))).states).toHaveLength(0);
+    const { states } = split(applyModelTintBridge(modelNode({ material: { opacity: 1, color: "#ff0000" } })));
+    for (const alphaMode of ["OPAQUE", "MASK", "BLEND"] as const) {
+      const material = { ...gltfMaterial("Leaves"), alphaMode };
+      expect(renderStateForGLTFMaterial(material, states)).toEqual(renderStateForGLTFMaterial(material));
+    }
     expect(split(applyModelTintBridge(modelNode({ materialOverrides: [{ target: "Trunk", roughness: 0.4 }] }))).states).toHaveLength(0);
+  });
+
+  it("targeted opacity 1 cancels whole-model translucency only for matching materials", () => {
+    const { states } = split(applyModelTintBridge(modelNode({
+      material: { opacity: 0.4 }, materialOverrides: [{ target: "Trunk", opacity: 1 }]
+    })));
+    expect(renderStateForGLTFMaterial(gltfMaterial("Trunk"), states)).toMatchObject({ blend: false, depthWrite: true });
+    expect(renderStateForGLTFMaterial(gltfMaterial("Leaves"), states)).toMatchObject({ blend: true, depthWrite: false });
   });
 
   it("scales the base-colour alpha of glTF materials that carry no opacity scalar, idempotently", () => {

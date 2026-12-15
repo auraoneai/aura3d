@@ -27,7 +27,8 @@ import {
   mergeAuraGeometries,
   normalizeGeometryAttributes
 } from "../RootGeometry.js";
-import { convexParityMesh, edgesParityMesh, wireframeStrokeGeometry, type ConvexPointInput } from "@aura3d/rendering";
+import { wireframeFromGeometry } from "../geometry/wireframe.js";
+import { convexParityMesh, edgesParityMesh, type ConvexPointInput } from "@aura3d/rendering";
 import { buildUVAtlas } from "../geometry/UVAtlas.js";
 import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
 import { geometry as geometryJSON } from "@aura3d/assets/browser";
@@ -113,24 +114,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    */
   wireframe: (source: AuraCustomGeometrySpec): AuraCustomGeometrySpec => {
     assertTriangleGeometry(source, "wireframe", true);
-    const normalized = normalizeGeometryAttributes(source);
-    // The edge generator accepts index ranges for groups. Provide sequential
-    // indices for a non-indexed source so its groups have the same meaning.
-    const indices = normalized.indices
-      ? Array.from(normalized.indices)
-      : source.groups?.length ? Array.from({ length: normalized.vertexCount }, (_, i) => i) : undefined;
-    const mesh = wireframeStrokeGeometry({
-      positions: normalized.positions, colors: normalized.colors,
-      indices,
-      groups: source.groups
-    });
-    return {
-      kind: "aura-custom-geometry",
-      positions: mesh.positions,
-      indices: [],
-      ...(mesh.colors ? { colors: mesh.colors } : {}),
-      topology: "lines"
-    };
+    return wireframeFromGeometry(source);
   },
   /**
    * threejs-parity AD-07 (L2-07): three's `ConvexGeometry(points)` — QuickHull

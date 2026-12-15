@@ -565,7 +565,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     // The geometry's fixed stream locations: vertex colour is 4, the second UV set is 7.
     ...(ve.attributes.has("color") ? ["@location(4) color: vec4<f32>"] : []),
     ...(ve.attributes.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []),
-    ...(ve.attributes.has("uv2") ? ["@location(14) uv2: vec2<f32>"] : []),
+    ...(ve.attributes.has("uv2") ? ["@location(13) uv2: vec2<f32>"] : []),
     ...(ve.attributes.has("uv1") ? ["@location(7) uv1: vec2<f32>"] : [])
   ];
   const vertex = [

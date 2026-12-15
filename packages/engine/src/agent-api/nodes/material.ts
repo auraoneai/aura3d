@@ -30,7 +30,7 @@ import { solarPlanetMaterial } from "../nodes/solar.js";
 import { resolveDepthPreviewMaterialOptions, resolveSkinOptics, resolveHairOptics, skinTransmittance, type SkinOptics, type HairOptics } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
 import { basicMaterial, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
-import { assertMaterialStandardSlots } from "../compiler/materialStandardSlots.js";
+import { assertMaterialStandardSlots } from "../materials/standardSlots.js";
 import { carryMaterialRenderOptions, type AuraCarriedMaterialOptions } from "./materialOptionCarrier.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 

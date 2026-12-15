@@ -21,7 +21,7 @@ import { applyCustomUniformWrites, createCustomShaderMaterial, customUniformWrit
 import { normalizeTextureBudgetBytes } from "../app/rendererOptions.js";
 import { AuraRuntimeError } from "./errors.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, createSdfTextPrimitiveResource, retireSdfTextPrimitiveResource } from "./textures.js";
-import { hasMaterialStandardSlots } from "./materialStandardSlots.js";
+import { hasMaterialStandardSlots } from "../materials/standardSlots.js";
 import { retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
 import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";

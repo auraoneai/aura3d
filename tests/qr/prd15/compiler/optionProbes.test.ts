@@ -105,6 +105,11 @@ async function renderItem(builder: string, field: string, value: unknown): Promi
     const items = source.collectRenderItems ? [...source.collectRenderItems()] : (source.renderItems ?? []);
     expect(items).toHaveLength(1);
     const { geometry: geo, ...item } = items[0] as { geometry?: { bounds?: unknown; vertexBuffer?: { vertexCount?: number } } };
+    // Material.fog is a prototype getter, so Object.entries cannot observe it.
+    if (field === "fog") {
+      const { material } = items[0] as { material: { readonly fog: boolean } };
+      return flatten(material.fog, "renderItem.material.fog", new Map());
+    }
     return flatten({ ...item, geometry: { bounds: geo?.bounds, vertexCount: geo?.vertexBuffer?.vertexCount } }, "renderItem", new Map());
   } finally {
     compiled.dispose();
@@ -123,7 +128,7 @@ function bloomPipeline(field: string, value: unknown) {
 
 const rowsWith = (predicate: (row: OptionCoverageRow) => boolean) => OPTION_COVERAGE_ROWS.filter(predicate).map((row) => [`${row.builder}.${row.field}`, row] as const);
 const renderItemRows = rowsWith((row) => row.disposition === "runtime" && row.observation?.startsWith("renderItem.") === true);
-const exactRenderItemFields = new Set(["renderItem.castShadow", "renderItem.receiveShadow", "renderItem.frustumCulled", "renderItem.renderOrder", "renderItem.layerMask"]);
+const exactRenderItemFields = new Set(["renderItem.material.fog", "renderItem.castShadow", "renderItem.receiveShadow", "renderItem.frustumCulled", "renderItem.renderOrder", "renderItem.layerMask"]);
 
 describe("typed option probes: render items", () => {
   it("covers the primitive, instance and material builders", () => {

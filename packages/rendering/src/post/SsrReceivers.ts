@@ -1,4 +1,4 @@
-import { invertMat4, type Mat4 } from "@aura3d/scene/math";
+import { invertMat4, type Mat4 } from "@aura3d/scene";
 
 /** Reuse the forward camera's depth. The mirror capture is in a different
  * camera space, so its depth must never be compared to the main view. */

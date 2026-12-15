@@ -1,11 +1,11 @@
-import {
-  compileShaderGraph,
-  type ShaderGraphCompileResult,
-  type ShaderGraphDocument,
-  type ShaderGraphNode,
-  type ShaderGraphResource,
-  type ShaderGraphStatement,
-  type ShaderGraphValueType
+import { compileComputeGraph } from "../../materials/graphAdapter.js";
+import type {
+  ShaderGraphCompileResult,
+  ShaderGraphDocument,
+  ShaderGraphNode,
+  ShaderGraphResource,
+  ShaderGraphStatement,
+  ShaderGraphValueType
 } from "@aura3d/rendering/shader-graph";
 
 type AtomicUpdate = Extract<ShaderGraphStatement, { op: "atomicAdd" | "atomicSub" | "atomicMax" | "atomicMin" | "atomicAnd" | "atomicOr" | "atomicXor" | "atomicExchange" }>["op"];
@@ -21,7 +21,7 @@ function update(op: AtomicUpdate) {
  */
 export const tslCompute = {
   compute(description: Omit<ShaderGraphDocument, "version" | "stage">): ShaderGraphCompileResult {
-    return compileShaderGraph({ ...description, version: 1, stage: "compute" }, "wgsl");
+    return compileComputeGraph(description);
   },
   storage(name: string, type: ShaderGraphValueType, access: NonNullable<ShaderGraphResource["access"]> = "read_write"): ShaderGraphResource {
     return { kind: "storage-buffer", name, type, access };

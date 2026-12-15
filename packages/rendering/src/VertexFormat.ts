@@ -67,14 +67,6 @@ export function assignCustomAttributeLocations(names: readonly string[], options
   const preferred = CUSTOM_ATTRIBUTE_LOCATION_POOL.filter(slot => slot < limit && !used.has(slot));
   let next = 0;
   const result = new Map<string, number>();
-  // The TSL third UV channel shares the custom stream and must have the same
-  // WGSL location with or without tangents, skin weights and instance data.
-  if (names.includes("uv2")) {
-    if (!preferred.includes(14)) throw new RangeError("uv2 requires vertex location 14");
-    preferred.splice(preferred.indexOf(14), 1);
-    used.add(14);
-    result.set("uv2", 14);
-  }
   for (const name of [...new Set(names)].sort()) {
     if (result.has(name)) continue;
     while (used.has(next)) next++;

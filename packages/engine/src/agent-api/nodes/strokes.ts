@@ -1,5 +1,4 @@
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
-import { wireframeStrokeGeometry } from "@aura3d/rendering";
 import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { computeLineDistances, fat, segments, type AuraFatLineOptions } from "./lines.js";
@@ -55,4 +54,4 @@ export const strokeSegments = {
   fromEdges: (source: Source, style: Style = {}) => convert(source, style, true)
 };
 
-export { wireframeStrokeGeometry };
+export { wireframeStrokeGeometry } from "../geometry/wireframe.js";

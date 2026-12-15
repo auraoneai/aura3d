@@ -215,8 +215,8 @@ describe("asset dependency graph and ownership", () => {
     }
   });
 
-  it("retains each caller separately when the first subscriber aborts", async () => {
-    const start = deferred<void>();
+  it.each(["first", "second"])("retains each caller separately when the %s subscriber aborts", async (leaving) => {
+    const start = deferred<(loadedBytes: number) => void>();
     const finish = deferred<void>();
     const cancelled = new AbortController();
     let calls = 0;
@@ -228,27 +228,45 @@ describe("asset dependency graph and ownership", () => {
       async load(request) {
         calls++;
         sharedSignal = request.signal;
-        start.resolve();
+        start.resolve((loadedBytes) => request.onProgress?.({ url: request.url, phase: "buffer", loadedBytes }));
         await finish.promise;
         return "payload";
       },
       dispose() { disposed++; }
     });
-    const first = manager.load("model", { signal: cancelled.signal });
-    await start.promise;
-    const second = manager.load<string>("model");
-    // Wait until the second caller has actually joined the shared flight. Its request identity is a WebCrypto digest
-    // that settles on the threadpool, so a fixed setTimeout(0) raced it under load (the first abort then cancelled
-    // a flight that had only one subscriber). Observe the subscriber set instead of guessing a delay.
-    const flights = (manager as unknown as { readonly flights: Map<string, { readonly subscribers: Set<unknown> }> }).flights;
+    const firstProgress = vi.fn();
+    const secondProgress = vi.fn();
+    const first = manager.load<string>("model", {
+      ...(leaving === "first" ? { signal: cancelled.signal } : {}),
+      onProgress: firstProgress
+    });
+    const report = await start.promise;
+    const second = manager.load<string>("model", {
+      ...(leaving === "second" ? { signal: cancelled.signal } : {}),
+      onProgress: secondProgress
+    });
+    // WebCrypto can finish asynchronously. Both observers receiving the same
+    // loader event proves the second caller joined before we cancel either.
     await vi.waitFor(() => {
-      expect([...flights.values()].map((flight) => flight.subscribers.size)).toEqual([2]);
+      report(1);
+      expect(secondProgress).toHaveBeenCalled();
     }, { timeout: 30_000, interval: 1 });
-    cancelled.abort("first caller left");
-    await expect(first).rejects.toThrow("Asset load aborted");
+    expect(firstProgress.mock.lastCall?.[0]).toBe(secondProgress.mock.lastCall?.[0]);
+    expect(manager.cache.snapshot().inFlightEntries).toBe(1);
+    firstProgress.mockClear();
+    secondProgress.mockClear();
+    const rejection = expect(leaving === "first" ? first : second).rejects.toThrow("Asset load aborted");
+    if (leaving === "first") cancelled.abort();
+    else firstProgress.mockImplementationOnce(() => cancelled.abort());
+    report(2);
+    await rejection;
+    expect(leaving === "first" ? firstProgress : secondProgress).not.toHaveBeenCalled();
+    expect(leaving === "first" ? secondProgress : firstProgress).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ loadedBytes: 2 })
+    );
     expect(sharedSignal?.aborted).toBe(false);
     finish.resolve();
-    const handle = await second;
+    const handle = await (leaving === "first" ? second : first);
     expect(handle.value).toBe("payload");
     expect(handle.refCount).toBe(1);
     expect(calls).toBe(1);

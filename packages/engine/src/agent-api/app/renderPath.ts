@@ -6,7 +6,7 @@ import type { AuraCreateAppOptions, AuraModelNode, AuraSceneSnapshot } from "../
 import { groups } from "../nodes/groups.js";
 import { isPlainDefaultOutput } from "../looks/plainLook.js";
 import { ignoreInvalidUrlValue, parseBloomFusionOption, type UrlOptionPolicy } from "./rendererOptions.js";
-import { resolveVisualDefaults, visualDefaultsDirectPathBlockers, type ResolvedVisualDefaults } from "./visualDefaults.js";
+import { resolveVisualDefaults, visualDefaultsDirectPathBlockers, type ResolvedVisualDefaults } from "../visualDefaultOptions.js";
 
 /** What `app.diagnostics().renderPath` reports. */
 export interface AuraRenderPathReport {

@@ -1,4 +1,5 @@
-import { Texture } from "@aura3d/rendering";
+import { createTextureView } from "../materials/textureView.js";
+import type { Texture } from "@aura3d/rendering";
 import type { AuraTextureRef } from "./types.js";
 import type { TextureHandle } from "./texture.js";
 
@@ -24,11 +25,7 @@ export class SharedTextureSource {
   view(options: TextureViewOptions = {}): TextureHandle {
     const original = this.original;
     if (this.released || original.disposed) throw new Error("Texture source released");
-    const texture = new Texture({
-      width: original.width, height: original.height, colorSpace: original.colorSpace,
-      ...(original.source ? { source: original.source } : { data: original.data!, copyCpuData: false }),
-      dynamic: true, flipY: original.flipY, generateMipmaps: original.generateMipmaps, label: "texture.source.view"
-    });
+    const texture = createTextureView(original);
     try {
       const handle = this.makeHandle(texture);
       Object.assign(handle, options);

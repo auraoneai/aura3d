@@ -1,4 +1,4 @@
-import { shaderGraphMathHelpers } from "@aura3d/rendering/shader-graph";
+import { graphMathSources } from "../../materials/graphAdapter.js";
 /**
  * r187 parity (s12) — shader functions the TSL emitters declare when a node needs more than one expression. Each is
  * written once per language from its definition; a stage declares only the ones it uses.
@@ -15,7 +15,7 @@ export type TslHelperName = "modInt" | "hash" | "inverse2" | "inverse3" | "inver
  * cofactors are built from the six 2 x 2 minors of the two upper and the two lower rows (Laplace expansion).
  */
 const SOURCES: Readonly<Record<TslHelperName, { readonly glsl?: string; readonly wgsl: string }>> = {
-  ...shaderGraphMathHelpers,
+  ...graphMathSources,
   inverse2: {
     wgsl: [
       "fn tslInverse2(m: mat2x2<f32>) -> mat2x2<f32> {",

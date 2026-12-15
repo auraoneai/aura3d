@@ -16,10 +16,10 @@ describe("R187-002, 003 and 023", () => {
   it("uses just the requested UV, instance and depth inputs and preserves them on skinned graphs", () => {
     const colorNode = tsl.vec3(tsl.uv().x, tsl.uv(1).x, tsl.uv(2).y).add(tsl.instanceIndex).mul(tsl.fragmentDepth);
     expect(tsl.evaluate(colorNode, { uv: [0, 1], uv1: [0.5, 0], uv2: [0, 1], instanceIndex: 1, depth: 0.5 }).value).toEqual([0.5, 0.75, 1]);
-    expect(assignCustomAttributeLocations(["mask", "uv2"], { occupied: [0,1,2,3,5,6,7,8,9,10,11,12] }).get("uv2")).toBe(14);
+    expect(assignCustomAttributeLocations(["mask", "detail"], { occupied: [0,1,2,3,5,6,7,8,9,10,11,12,13] }).get("detail")).toBe(14);
     const direct = tsl.compile({ colorNode });
-    expect(direct.vertex).toContain("in vec2 uv2;");
-    expect(direct.wgsl!.vertex).toContain("@location(14) uv2");
+    expect(direct.vertex).toContain("in vec2 a_uv2;");
+    expect(direct.wgsl!.vertex).toContain("@location(13) uv2");
     expect(direct.wgsl!.vertex).toContain("@builtin(instance_index)");
     expect(direct.fragment).toContain("gl_FragCoord.z");
     expect(tsl.compile({ colorNode: tsl.vec3(tsl.uv(), 0) }).wgsl!.vertex).not.toMatch(/instance_index|uv2/);

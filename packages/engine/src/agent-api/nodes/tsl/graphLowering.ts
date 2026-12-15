@@ -11,7 +11,7 @@
  */
 
 import { assertRegisteredCall } from "./operations.js";
-import { ShaderGraphError } from "@aura3d/rendering/shader-graph";
+import { graphFailure } from "../../materials/graphAdapter.js";
 import { TSL_MAX_STATIC_LOOP, type TslBlock, TslNode, constNode, construct, isVec, op, type TslInput, type TslOpName } from "./ir.js";
 import type { TslMaterialNodeOptions } from "./emit.js";
 
@@ -82,7 +82,7 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
   if (!(input instanceof TslNode)) return input;
   type Scope = Map<TslNode, TslNode>;
   const unsupported = (message: string): never => {
-    throw new ShaderGraphError([{ code: "legacy-unsupported", message }]);
+    graphFailure({ code: "legacy-unsupported", message });
   };
   const active = new Set<TslNode>();
   let remaining = TSL_MAX_STATIC_LOOP;
@@ -143,7 +143,7 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
     const visit = (child: TslNode) => resolve(child, memo);
     const known = memo.get(node);
     if (known) return known;
-    if (active.has(node)) throw new ShaderGraphError([{ code: "cycle", message: "TSL graph contains an object cycle" }]);
+    if (active.has(node)) graphFailure({ code: "cycle", message: "TSL graph contains an object cycle" });
     active.add(node);
     const d = node.data;
     let result = node;

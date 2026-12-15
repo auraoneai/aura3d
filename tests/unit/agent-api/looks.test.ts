@@ -146,6 +146,18 @@ function presetGroup(id: Parameters<typeof looks.preset>[0], overrides?: Paramet
 }
 
 describe("looks.preset v0 expansion (T1.2)", () => {
+  it("preserves scaffold texture ids across numeric, underscore and hyphen segments", () => {
+    for (const [hdri, id] of [
+      ["studio_small_08", "studioSmall081k"],
+      ["kloppenheim_06_puresky", "kloppenheim06Puresky1k"],
+      ["outdoor-midday", "outdoorMidday1k"]
+    ] as const) {
+      const group = presetGroup("outdoor-day", { hdri });
+      const env = group.children.find((node): node is AuraEnvironmentNode => node.kind === "environment");
+      expect(env?.texture).toMatchObject({ id, url: `/hdri/${hdri}_1k.hdr` });
+    }
+  });
+
   it("expands outdoor-day into a aura-look:<id> group of today's builders", () => {
     const g = presetGroup("outdoor-day");
     expect(g.name).toBe("aura-look:outdoor-day");

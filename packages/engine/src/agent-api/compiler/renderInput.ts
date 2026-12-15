@@ -26,7 +26,7 @@ import { createProductionRuntimeEnvironmentFog, prd07FogRuntimeState } from "./f
 import { lodLevelVisible, lodMarkerOf } from "../lodMarkers.js";
 import { createProductionRuntimePostprocess, type ProductionTemporalSceneIdentity } from "./postprocess.js";
 import { isDirectRenderPath } from "../app/renderPath.js";
-import { visualDefaultsFor } from "../app/visualDefaults.js";
+import { visualDefaultsFor } from "../visualDefaults.js";
 import { authoredPostContextFor } from "../postBridge.js";
 import { assertPrimitivePivotSupported, createProductionInstanceColors, createProductionInstanceTransforms, createProductionInstanceTransformsFromMatrices, createProductionModelInstanceTransforms, resolveProductionPrimitiveRuntimeState, selectProductionPrimitiveResource } from "./primitives.js";
 import { createProductionRuntimeShadowOptions } from "./shadows.js";

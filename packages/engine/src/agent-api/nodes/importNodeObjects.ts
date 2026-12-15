@@ -1,4 +1,4 @@
-import { ShaderGraphError } from "@aura3d/rendering/shader-graph";
+import { graphFailure, isGraphFailure } from "../materials/graphAdapter.js";
 import type { Texture } from "@aura3d/rendering";
 import { canonicalGraphData, migrateTslShaderGraph, shaderGraphMaterial, type LegacyShaderGraphMigration } from "./shaderGraph.js";
 import { TslNode, construct, dimOf, op, swizzle, toNode, type TslOpName } from "./tsl/ir.js";
@@ -54,7 +54,7 @@ const math = new Set<TslOpName>([
 const channels = new Set(["colorNode", "normalNode", "roughnessNode", "metalnessNode", "emissiveNode", "opacityNode", "positionNode"]);
 
 function fail(code: string, id: string, reason: string): never {
-  throw new ShaderGraphError([{ code, nodeId: id, message: id + ": " + reason }]);
+  graphFailure({ code, nodeId: id, message: id + ": " + reason });
 }
 
 /** Link the supported data-only TSL node records before constructing any material.
@@ -64,7 +64,7 @@ export function importNodeObjects(input: NodeObjectDocument | string, hooks: Nod
   let doc: NodeObjectDocument;
   try { doc = JSON.parse(typeof input === "string" ? input : canonicalGraphData(input)); }
   catch (error) {
-    if (error instanceof ShaderGraphError) throw error;
+    if (isGraphFailure(error)) throw error;
     return fail("invalid-serialization", "$", "invalid node JSON");
   }
   if (!doc || !Array.isArray(doc.nodes) || !Array.isArray(doc.materials) || !doc.object) {

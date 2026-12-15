@@ -4,7 +4,7 @@ import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
 import type { AuraBackend, AuraCreateAppRendererOptions, AuraLightNode, AuraMaterialSpec, AuraModelNode, AuraRendererDiagnosticReport, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, WebGLSceneRenderer } from "../nodes/types.js";
 import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgb, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
 import { configureBloomFusionDevice, decodedModelDirectPathBlockers, plainLookMaterialBlockers, isAutoDirectRenderPath, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
-import { recordSceneGlossiness, sceneGlossinessOf, visualDefaultsFor } from "../app/visualDefaults.js";
+import { recordSceneGlossiness, sceneGlossinessOf, visualDefaultsFor } from "../visualDefaults.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
@@ -1546,7 +1546,7 @@ export async function createProductionRuntimeSceneRenderer(
         const end = beginOperation();
         try {
           const views = productionRenderer.getFrameInspection()?.resourceViews;
-          const { inspectFrame } = await import("../app/inspectFrame.js");
+          const { inspectFrame } = await import("../inspectFrame.js");
           assertRendererOpen();
           if (views !== productionRenderer.getFrameInspection()?.resourceViews) throw new Error("Frame changed during inspection");
           return await inspectFrame(productionRenderer, options);

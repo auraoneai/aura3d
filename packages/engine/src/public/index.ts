@@ -208,7 +208,6 @@ export type { AuraCinematicBarsLayer, AuraCinematicBarsOptions } from "../agent-
 export type { AuraWeatherEffectOptions } from "../agent-api/nodes/effects.js";
 
 // threejs-parity ST-01 (lane L4): the `texture.*` namespace + live handle type.
-export type { SharedTextureSource, TextureViewOptions, AuraTextureMapping, AuraTextureMatrix } from "../agent-api/index.js";
 export { texture, TextureHandle } from "../agent-api/index.js";
 export type { AuraNativeTextureLoadOptions } from "../agent-api/index.js";
 // threejs-parity SC-04: WebXR entry points.
@@ -225,7 +224,14 @@ export type { AuraTextureRef, AuraTextureWrapMode, AuraTextureMinFilter, AuraTex
 export type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../agent-api/nodes/types/runtime.js";
 // 5.1 additive: renderer counters type that `app.info` returns, and the `app.precompile()` result.
 export type { AuraRendererInfo, AuraPrecompileResult } from "../agent-api/nodes/types/runtime.js";
-export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "../agent-api/index.js";
+/** @deprecated Import AuraMatcapMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraMatcapMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraDepthPreviewMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraDepthPreviewMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraDistanceMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraDistanceMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraShadowMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraShadowMaterialOptions } from "./renderer.js";
 // camera.frame geometry (docs/agents/api-signatures.md): pure bounds + lens + aspect + fill -> pose.
 export { frameCameraPose, measureFrameFill } from "../agent-api/camera/frameSubject.js";
 export type { AuraFrameAngle, AuraFrameBounds, AuraFramePose, AuraFramePoseOptions } from "../agent-api/camera/frameSubject.js";
@@ -235,22 +241,41 @@ export type { AuraCameraAutoOptions } from "../agent-api/camera/autoFrame.js";
 export { computeCameraClearance } from "../agent-api/camera/clearance.js";
 export type { AuraCameraClearanceBox, AuraCameraClearanceCircle, AuraCameraClearanceMode, AuraCameraClearanceObstacle, AuraCameraClearanceOptions, AuraCameraClearanceResult, AuraCameraClearanceVerticalExtent } from "../agent-api/camera/clearance.js";
 export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOptions } from "../agent-api/nodes/effects.visual.js";
-export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
-export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
+/** @deprecated Import AuraCausticsMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraCausticsMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraLightBeamMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraLightBeamMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraStrataMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraStrataMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraStrataSlopeOptions from @aura3d/engine/renderer. */
+export type { AuraStrataSlopeOptions } from "./renderer.js";
+/** @deprecated Import AuraClassicMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraClassicMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraClassicTexCoords from @aura3d/engine/renderer. */
+export type { AuraClassicTexCoords } from "./renderer.js";
+/** @deprecated Import AuraClassicTexture from @aura3d/engine/renderer. */
+export type { AuraClassicTexture } from "./renderer.js";
+/** @deprecated Import AuraClassicToonOptions from @aura3d/engine/renderer. */
+export type { AuraClassicToonOptions } from "./renderer.js";
+/** @deprecated Import AuraLambertMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraLambertMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraPhongMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraPhongMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraShaderHook from @aura3d/engine/renderer. */
+export type { AuraShaderHook } from "./renderer.js";
+/** @deprecated Import AuraShaderHookChunk from @aura3d/engine/renderer. */
+export type { AuraShaderHookChunk } from "./renderer.js";
+/** @deprecated Import AuraShaderHookSource from @aura3d/engine/renderer. */
+export type { AuraShaderHookSource } from "./renderer.js";
+/** @deprecated Import AuraShaderHookStages from @aura3d/engine/renderer. */
+export type { AuraShaderHookStages } from "./renderer.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";
 export type { AuraXRControllerProfile, AuraXRControllerResponse } from "../agent-api/xr/XRInputRig.js";
 export type { AuraXRHandSkin } from "../agent-api/xr/XRHandSkin.js";
 
 export { shadowViewer } from "../agent-api/nodes/shadowViewer.js";
-export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
 
-export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "../agent-api/nodes/strokes.js";
-export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
-export { clips, materials, type MaterialBindings } from "@aura3d/assets/browser";
-export type { NativeImageParser } from "@aura3d/assets/importers";
+export { strokePath, strokeSegments, wireframeStrokeGeometry } from "../agent-api/nodes/strokes.js";
+export { clips, materials } from "@aura3d/assets/browser";
 
 export { probes, lighting } from "../agent-api/index.js";
-export type {
-  AuraIrradianceVolumeOptions, AuraProbeNode, AuraReflectionProbeOptions, ProbeCubeSource, ProbeCubeReadback,
-  ProbeSceneCapture, SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap
-} from "../agent-api/index.js";

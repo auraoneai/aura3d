@@ -1,5 +1,6 @@
 /** Optional, pure fragment translation. Parsing never evaluates JavaScript or accepts raw backend source. */
-import { readGlslAst, type GlslAst } from "@aura3d/rendering/shader-graph";
+import { parseFragment } from "../../materials/graphAdapter.js";
+import type { GlslAst } from "@aura3d/rendering/shader-graph";
 import { compileDirect } from "./emit.js";
 import { TslNode, constNode, construct, dimOf, op, swizzle, type TslOpName, type TslType } from "./ir.js";
 
@@ -22,13 +23,7 @@ export interface FragmentGraph {
 // must never inject identifiers into either backend.
 const parsed = new WeakSet<FragmentModule>();
 function readModule(source: string, file: string, dialect: FragmentModule["dialect"]): FragmentModule {
-  const ast = { ...readGlslAst(source, file), dialect };
-  const pending: object[] = [ast];
-  while (pending.length) {
-    const node = pending.pop()!;
-    for (const child of Object.values(node)) if (child && typeof child === "object") pending.push(child);
-    Object.freeze(node);
-  }
+  const ast = parseFragment(source, file, dialect);
   parsed.add(ast);
   return ast;
 }

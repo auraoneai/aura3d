@@ -47,7 +47,16 @@ export function createLookReport(
   pendingDraws?: PendingDraws,
   observations: readonly AuraLookObservation[] = []
 ): AuraLookReport {
-  const findings = observations.flatMap(diagnoseLook);
+  return reportWithFindings(scene, environment, pendingDraws, observations.flatMap(diagnoseLook));
+}
+
+/** Default diagnostics can consume findings without pulling the optional capture analyzer into every scene. */
+export function reportWithFindings(
+  scene: AuraSceneSnapshot,
+  environment?: AuraRendererDiagnosticReport["environment"],
+  pendingDraws?: PendingDraws,
+  findings: readonly AuraLookFinding[] = []
+): AuraLookReport {
   const authoredPaths: string[] = [];
   const pathsById = pendingDraws ? new Map<string, string | undefined>() : undefined;
   function visit(nodes: AuraSceneSnapshot["nodes"], parent: string): void {

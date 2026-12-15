@@ -1,4 +1,5 @@
-import { convertColorPrimaries, type A3DColorPrimaries } from "@aura3d/rendering";
+import { colorBasis } from "../../materials/colorBasis.js";
+import type { A3DColorPrimaries } from "@aura3d/rendering";
 import type { AuraCustomPostPass, AuraPostPassInput } from "../../../contracts/post.js";
 import { TslNode, construct, op, toNode, tslError, type TslInput } from "./ir.js";
 import type { emitPostFragment } from "./emit.js";
@@ -46,10 +47,9 @@ function colorPrimaries(input: TslInput, from: A3DColorPrimaries, to: A3DColorPr
   const color = toNode(input);
   if (color.type !== "vec3" && color.type !== "vec4") return tslError("tsl-type-mismatch", "colorPrimaries() requires RGB or RGBA");
   if (encoded.has(color)) return tslError("invalid-tsl-graph", "Decode the sRGB transfer before converting linear primaries");
-  const red = convertColorPrimaries([1, 0, 0], from, to);
-  if (from === to) return color;
-  const green = convertColorPrimaries([0, 1, 0], from, to);
-  const blue = convertColorPrimaries([0, 0, 1], from, to);
+  const basis = colorBasis(from, to);
+  if (!basis) return color;
+  const [red, green, blue] = basis;
   const rgb = op("add", op("add", op("mul", color.x, red), op("mul", color.y, green)), op("mul", color.z, blue));
   return color.type === "vec4" ? construct("vec4", [rgb, color.w]) : rgb;
 }

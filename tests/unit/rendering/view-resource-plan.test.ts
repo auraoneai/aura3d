@@ -4,7 +4,7 @@ import { classifySurfaceChange, resolveFrameFeatures } from "../../../packages/e
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
-import { inspectFrame } from "../../../packages/engine/src/agent-api/app/inspectFrame";
+import { inspectFrame } from "../../../packages/engine/src/agent-api/inspectFrame";
 
 vi.mock("@aura3d/rendering", () => import("../../../packages/rendering/src/renderer/ViewResourcePlan"));
 

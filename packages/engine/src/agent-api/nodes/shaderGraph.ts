@@ -23,7 +23,7 @@ import {
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 import { cloneMaterialUniformValue, Texture, type NativeShaderStorageLayout, type NativeStorageBinding, type RenderBuffer, type ShaderDataType, type UniformDataValue } from "@aura3d/rendering";
-import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../compiler/customMaterial.js";
+import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../materials/customSpec.js";
 import { SCENE_INPUT_TYPES, TslNode, parseHexColor, toNode, type TslInput, type TslOpName, type TslType } from "./tsl/ir.js";
 import { lowerTslNodeForShaderGraph, lowerTslOptionsForShaderGraph } from "./tsl/graphLowering.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
@@ -645,7 +645,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   if (wgsl.material?.requiresLighting || graphBuiltins.has("normalLocal") || graphBuiltins.has("normalWorld")) attributes.push("a_normal");
   if (graphBuiltins.has("uv0")) attributes.push("a_uv");
   if (graphBuiltins.has("uv1")) attributes.push("a_uv1");
-  if (graphBuiltins.has("uv2")) attributes.push("uv2");
+  if (graphBuiltins.has("uv2")) attributes.push("a_uv2");
   if ((glsl.depth === undefined) !== (wgsl.depth === undefined)) return graphFailure("unsupported-backend", "the graph has incomplete paired shadow stages");
   const storageValues = options.storage ?? {};
   for (const name of Object.keys(storageValues)) if (!storageResources.some((resource) => resource.name === name)) return graphFailure("unknown-resource", `no graph storage resource named ${name}`);

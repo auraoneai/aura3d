@@ -296,58 +296,18 @@ function sunAngles(position: readonly [number, number, number]): { elevationDeg:
  */
 // Build lazily so asset refs are not initialized during cyclic module
 // evaluation or on paths that never use an HDRI.
-type LookHdriAssets = ReturnType<typeof buildLookHdriAssets>;
-let lookHdriAssetsCache: LookHdriAssets | undefined;
-function buildLookHdriAssets() {
-  return defineAuraAssets({
-    autumnFieldPuresky1k: { type: "texture", format: "hdr", url: "/hdri/autumn_field_puresky_1k.hdr" },
-    kloppenheim06Puresky1k: { type: "texture", format: "hdr", url: "/hdri/kloppenheim_06_puresky_1k.hdr" },
-    studioSmall081k: { type: "texture", format: "hdr", url: "/hdri/studio_small_08_1k.hdr" },
-    // GU47 E-A catalogue: 1k copies of the corpus and library HDRIs
-    // (`aura3d assets optimize --hdri 1k`; licences in public/hdri/ATTRIBUTION.md).
-    belfastSunsetPuresky1k: { type: "texture", format: "hdr", url: "/hdri/belfast_sunset_puresky_1k.hdr" },
-    industrialSunsetPuresky1k: { type: "texture", format: "hdr", url: "/hdri/industrial_sunset_puresky_1k.hdr" },
-    spruitSunrise1k: { type: "texture", format: "hdr", url: "/hdri/spruit_sunrise_1k.hdr" },
-    veniceSunset1k: { type: "texture", format: "hdr", url: "/hdri/venice_sunset_1k.hdr" },
-    rooftopNight1k: { type: "texture", format: "hdr", url: "/hdri/rooftop_night_1k.hdr" },
-    cobblestoneStreetNight1k: { type: "texture", format: "hdr", url: "/hdri/cobblestone_street_night_1k.hdr" },
-    hangarInterior1k: { type: "texture", format: "hdr", url: "/hdri/hangar_interior_1k.hdr" },
-    warmBar1k: { type: "texture", format: "hdr", url: "/hdri/warm_bar_1k.hdr" },
-    museumOfHistory1k: { type: "texture", format: "hdr", url: "/hdri/museum_of_history_1k.hdr" },
-    kloppenheim021k: { type: "texture", format: "hdr", url: "/hdri/kloppenheim_02_1k.hdr" },
-    deepSpaceStarfield1k: { type: "texture", format: "hdr", url: "/hdri/deep_space_starfield_1k.hdr" },
-    outdoorMidday1k: { type: "texture", format: "hdr", url: "/hdri/outdoor-midday_1k.hdr" },
-    sunsetDramatic1k: { type: "texture", format: "hdr", url: "/hdri/sunset-dramatic_1k.hdr" },
-    indoorWorkshop1k: { type: "texture", format: "hdr", url: "/hdri/indoor-workshop_1k.hdr" },
-    // A3D_QR_LOOKS only: Poly Haven qwantani_night_puresky (CC0), the
-    // aura.library.json `night-2k` entry.
-    night2k: { type: "texture", format: "hdr", url: "/hdri/night-2k.hdr" }
-  });
-}
-function lookHdriAssets(): LookHdriAssets {
-  return (lookHdriAssetsCache ??= buildLookHdriAssets());
-}
+type LookHdriFile = `${AuraHdriId}_1k` | "night-2k";
+const hdriCache = new Map<LookHdriFile, AuraAssetRef<"texture">>();
 
-const HDRI_ASSET = {
-  get autumn_field_puresky_1k() { return lookHdriAssets().autumnFieldPuresky1k; },
-  get kloppenheim_06_puresky_1k() { return lookHdriAssets().kloppenheim06Puresky1k; },
-  get studio_small_08_1k() { return lookHdriAssets().studioSmall081k; },
-  get belfast_sunset_puresky_1k() { return lookHdriAssets().belfastSunsetPuresky1k; },
-  get industrial_sunset_puresky_1k() { return lookHdriAssets().industrialSunsetPuresky1k; },
-  get spruit_sunrise_1k() { return lookHdriAssets().spruitSunrise1k; },
-  get venice_sunset_1k() { return lookHdriAssets().veniceSunset1k; },
-  get rooftop_night_1k() { return lookHdriAssets().rooftopNight1k; },
-  get cobblestone_street_night_1k() { return lookHdriAssets().cobblestoneStreetNight1k; },
-  get hangar_interior_1k() { return lookHdriAssets().hangarInterior1k; },
-  get warm_bar_1k() { return lookHdriAssets().warmBar1k; },
-  get museum_of_history_1k() { return lookHdriAssets().museumOfHistory1k; },
-  get kloppenheim_02_1k() { return lookHdriAssets().kloppenheim021k; },
-  get deep_space_starfield_1k() { return lookHdriAssets().deepSpaceStarfield1k; },
-  get "outdoor-midday_1k"() { return lookHdriAssets().outdoorMidday1k; },
-  get "sunset-dramatic_1k"() { return lookHdriAssets().sunsetDramatic1k; },
-  get "indoor-workshop_1k"() { return lookHdriAssets().indoorWorkshop1k; },
-  get "night-2k"() { return lookHdriAssets().night2k; }
-} as const;
+function hdriAsset(file: LookHdriFile): AuraAssetRef<"texture"> {
+  const cached = hdriCache.get(file);
+  if (cached) return cached;
+  // Scaffold ids use lower camel case, even across numbered segments (studioSmall081k).
+  const id = file.replace(/[-_]([a-z0-9])/g, (_, initial: string) => initial.toUpperCase());
+  const ref = defineAuraAssets({ [id]: { type: "texture", format: "hdr", url: `/hdri/${file}.hdr` } })[id]!;
+  hdriCache.set(file, ref);
+  return ref;
+}
 
 /**
  * GU47 E-A: every `AuraHdriId`, in catalogue order. Each ships as `public/hdri/<id>_1k.hdr` (served at
@@ -382,7 +342,7 @@ export function lookHdriUrl(id: AuraHdriId): string {
 
 /** The look's HDRI texture for an override: a catalogue id resolves to its typed 1k ref; a ref passes through. */
 function resolveLookHdri(hdri: AuraHdriId | AuraAssetRef<"texture">): { readonly texture: AuraAssetRef<"texture">; readonly label: string } {
-  if (typeof hdri === "string") return { texture: HDRI_ASSET[`${hdri}_1k`], label: `${hdri}_1k` };
+  if (typeof hdri === "string") return { texture: hdriAsset(`${hdri}_1k`), label: `${hdri}_1k` };
   return { texture: hdri, label: hdri.id };
 }
 
@@ -398,7 +358,7 @@ function resolveLookHdri(hdri: AuraHdriId | AuraAssetRef<"texture">): { readonly
  * wrongly.
  */
 interface LookQrUpgrade {
-  readonly hdri: keyof typeof HDRI_ASSET;
+  readonly hdri: LookHdriFile;
   readonly environmentIntensity: number;
   readonly background: boolean;
 }
@@ -469,12 +429,12 @@ function overrideEnvironment(
   const upgrade = flags.on("A3D_QR_LOOKS") ? LOOK_QR_UPGRADES[preset.id] : undefined;
   if (upgrade !== undefined) {
     return {
-      hdri: { texture: HDRI_ASSET[upgrade.hdri], label: upgrade.hdri, background: upgrade.background },
+      hdri: { texture: hdriAsset(upgrade.hdri), label: upgrade.hdri, background: upgrade.background },
       environmentIntensity: intensity ?? upgrade.environmentIntensity
     };
   }
   return {
-    hdri: v0.hdri === null ? null : { texture: HDRI_ASSET[v0.hdri], label: v0.hdri },
+    hdri: v0.hdri === null ? null : { texture: hdriAsset(v0.hdri), label: v0.hdri },
     environmentIntensity: intensity ?? v0.environmentIntensity
   };
 }

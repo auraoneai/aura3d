@@ -25,13 +25,13 @@ import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
 import type { Renderer } from "@aura3d/rendering";
 import { applyNodesHandler } from "./nodesCompiler.js";
 import { assertRegisteredCall } from "./operations.js";
-import { ShaderGraphError } from "@aura3d/rendering/shader-graph";
+import { isGraphFailure } from "../../materials/graphAdapter.js";
 import { migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
 import { pairedExpression } from "./stageFunctions.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
-import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../compiler/customMaterial.js";
+import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../materials/customSpec.js";
 
 export interface TslMaterialNodeOptions {
   /** Diameter in CSS pixels before attenuation, evaluated once per points draw. */
@@ -145,7 +145,7 @@ const GLSL_FRAME_BUILTIN: Partial<Record<TslBuiltinName, string>> = {
   cameraViewMatrix: "viewMatrix", cameraProjectionMatrix: "projectionMatrix", screenSize: "uResolution"
 };
 /** Engine vertex attributes a node material can read beyond position, normal and the first UV set. */
-export const TSL_EXTRA_ATTRIBUTES = { uv2: { name: "uv2", type: "vec2" }, uv1: { name: "a_uv1", type: "vec2" }, vertexColor: { name: "a_color", type: "vec4" } } as const;
+export const TSL_EXTRA_ATTRIBUTES = { uv2: { name: "a_uv2", type: "vec2" }, uv1: { name: "a_uv1", type: "vec2" }, vertexColor: { name: "a_color", type: "vec4" } } as const;
 
 export function formatFloat(value: number): string {
   if (!Number.isFinite(value)) tslError("invalid-tsl-graph", "non-finite number in shader literal");
@@ -492,7 +492,7 @@ export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: R
       try {
         return graphStages(options, migrateTslTree(options));
       } catch (error) {
-        if (!(error instanceof ShaderGraphError) || !error.diagnostics.some(d => d.code === "legacy-unsupported")) throw error;
+        if (!isGraphFailure(error, "legacy-unsupported")) throw error;
       }
     }
     try {

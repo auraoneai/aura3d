@@ -1,3 +1,4 @@
+import { createSorter } from "../nativeSorter.js";
 /**
  * SH-04 / L1-12 — `compute.*` and `app.compute`: a public, WebGPU-only compute
  * surface (WGSL required) over `@aura3d/rendering`'s `ComputeContext`.
@@ -319,8 +320,5 @@ export function createComputeSurface(
 /** Module-level surface (`import { compute } from "@aura3d/engine"`); bind a WebGPU device before use. */
 export const compute = Object.assign(createComputeSurface(), {
   createTextureSimulation,
-  async createSorter(device: unknown, options?: import("@aura3d/rendering/webgpu").NativeGpuSortOptions) {
-    const { createNativeGpuSort } = await import("@aura3d/rendering/webgpu");
-    return createNativeGpuSort(device, options);
-  }
+  createSorter
 });

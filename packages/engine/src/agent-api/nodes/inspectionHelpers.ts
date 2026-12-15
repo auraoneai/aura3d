@@ -1,4 +1,5 @@
-import { foldIrradianceBasis, sh9Basis, type Texture } from "@aura3d/rendering";
+import { probeStripData, type Probe } from "../probeData.js";
+import type { Texture } from "@aura3d/rendering";
 import { primitive, primitives } from "./primitives.js";
 import { auraTextureRefTexture, texture, type TextureHandle } from "./texture.js";
 import type { AuraCustomMaterialSpec, AuraTextureDataOptions, AuraTextureRef, AuraVec3 } from "./types.js";
@@ -10,31 +11,14 @@ fn raster(world: vec4<f32>) -> vec4<f32> {
   return vec4<f32>(c.xy, select((c.z+c.w)*0.5, c.z, a3dZeroToOneProjection), c.w);
 }`;
 
-type Probe = Float32Array | readonly number[] | readonly AuraVec3[];
 interface ProbeOptions {
   readonly mode?: "radiance" | "irradiance";
   readonly radius?: number;
   readonly name?: string;
 }
 
-// Pre-fold the engine's signed SH basis constants into each RGB texel. At (1,1,1)
-// the polynomial terms are all 1 except 3z²−1 and x²−y². Evaluate the latter at (1,0,0).
 function probeStrip(cells: readonly Probe[], mode: ProbeOptions["mode"]) {
-  const basis = mode === "radiance" ? sh9Basis : foldIrradianceBasis;
-  const scale = basis(1,1,1);
-  scale[6] = scale[6]! / 2;
-  scale[8] = basis(1,0,0)[8]!;
-  const data = new Float32Array(36 * cells.length);
-  cells.forEach((cell, row) => {
-    const values = cell instanceof Float32Array ? cell : cell.flat();
-    if (values.length !== 27) throw new RangeError("Each probe requires nine RGB coefficients.");
-    for (let i = 0; i < 27; i++) {
-      const k = Math.floor(i / 3);
-      const offset = row * 36 + 4 * k + i % 3;
-      data[offset] = values[i]! * scale[k]!;
-      if (!Number.isFinite(data[offset])) throw new RangeError("Probe coefficients must be finite.");
-    }
-  });
+  const data = probeStripData(cells, mode);
   const map = texture.data({ width: 9, height: cells.length, format: "rgba32f", colorSpace: "linear", data });
   map.minFilter = map.magFilter = "nearest";
   return map;

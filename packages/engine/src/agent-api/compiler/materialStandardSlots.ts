@@ -10,57 +10,15 @@
 // device texture at once. A typed asset reference (`assets.x`) is refused with an error that says so.
 
 import { PortableShaderMaterial, TextureBinding, type Material } from "@aura3d/rendering";
-import type { AuraMaterialSpec, AuraTextureRef } from "../nodes/types.js";
-import { isAuraTextureRef, resolveAuraTextureRef } from "./textures.js";
+import type { AuraTextureRef } from "../nodes/types.js";
+import { resolveAuraTextureRef } from "./textures.js";
 
-// The same names as `packages/rendering/src/webgpu/GeneratedPbrStandardSlots.ts` (that module is not a package export).
-export const MATERIAL_DISPLACEMENT_TEXTURE_PARAM = "u_displacementTexture";
-export const MATERIAL_DISPLACEMENT_SCALE_PARAM = "u_displacementScale";
-export const MATERIAL_DISPLACEMENT_BIAS_PARAM = "u_displacementBias";
-export const MATERIAL_ALPHA_MAP_TEXTURE_PARAM = "u_alphaMapTexture";
-export const MATERIAL_LIGHT_MAP_TEXTURE_PARAM = "u_lightMapTexture";
-export const MATERIAL_LIGHT_MAP_INTENSITY_PARAM = "u_lightMapIntensity";
+import {
+  MAPS, MATERIAL_DISPLACEMENT_SCALE_PARAM, MATERIAL_DISPLACEMENT_BIAS_PARAM, MATERIAL_LIGHT_MAP_INTENSITY_PARAM,
+  assertMaterialStandardSlots, hasMaterialStandardSlots, type SlotSpec
+} from "../materials/standardSlots.js";
 
-/** The spec options this module lowers. */
-export const MATERIAL_STANDARD_SLOT_OPTIONS = ["displacementMap", "displacementScale", "displacementBias", "alphaMap", "lightMap", "lightMapIntensity"] as const;
-
-type SlotSpec = Pick<AuraMaterialSpec, "displacementMap" | "displacementScale" | "displacementBias" | "alphaMap" | "lightMap" | "lightMapIntensity" | "texCoords" | "unlit">;
-
-const MAPS: readonly { readonly option: "displacementMap" | "alphaMap" | "lightMap"; readonly param: string; readonly defaultUvSet: 0 | 1 }[] = [
-  { option: "displacementMap", param: MATERIAL_DISPLACEMENT_TEXTURE_PARAM, defaultUvSet: 0 },
-  { option: "alphaMap", param: MATERIAL_ALPHA_MAP_TEXTURE_PARAM, defaultUvSet: 0 },
-  // Baked light is authored on its own unwrap: the second UV set unless `texCoords.lightMap` says otherwise.
-  { option: "lightMap", param: MATERIAL_LIGHT_MAP_TEXTURE_PARAM, defaultUvSet: 1 }
-];
-
-/** True when the spec sets one of the three maps. */
-export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
-  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined);
-}
-
-/**
- * Validates the slot options of a material spec. Throws a `TypeError` for a map that is not a texture handle and a
- * `RangeError` for a scale, bias or intensity that is not a finite number.
- */
-export function assertMaterialStandardSlots(builder: string, spec: SlotSpec | undefined): void {
-  if (!spec) return;
-  for (const { option } of MAPS) {
-    const value = spec[option] as unknown;
-    if (value === undefined || isAuraTextureRef(value)) continue;
-    const asset = typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "aura-asset-ref";
-    throw new TypeError(`MATERIAL_SLOT_TEXTURE_INVALID: ${builder}({ ${option} }) takes a texture handle (texture.data, texture.canvas or await texture.load(url))${asset ? `; a typed asset reference is not accepted here, load it first with texture.load` : ""}`);
-  }
-  for (const option of ["displacementScale", "displacementBias", "lightMapIntensity"] as const) {
-    const value = spec[option] as unknown;
-    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value))) {
-      throw new RangeError(`MATERIAL_SLOT_VALUE_INVALID: ${builder}({ ${option} }) must be a finite number, got ${String(value)}`);
-    }
-  }
-  for (const { option } of MAPS) {
-    const uvSet = spec.texCoords?.[option] as unknown;
-    if (uvSet !== undefined && uvSet !== 0 && uvSet !== 1) throw new RangeError(`MATERIAL_SLOT_VALUE_INVALID: ${builder}({ texCoords: { ${option} } }) must be 0 or 1`);
-  }
-}
+export * from "../materials/standardSlots.js";
 
 /** Every field of a handle that changes the binding built from it. */
 function handleSignature(ref: AuraTextureRef): string {

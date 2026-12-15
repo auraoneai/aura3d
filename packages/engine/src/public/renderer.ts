@@ -89,3 +89,21 @@ export type { CollectedLight } from "@aura3d/rendering";
 
 export { getTextureFormatCapabilities, assertTextureFormatUsage, type TextureFormatCapabilities, type TextureFormatUsage } from "@aura3d/rendering";
 export type { FramebufferCopyOptions } from "@aura3d/rendering";
+
+export type { SharedTextureSource, TextureViewOptions, AuraTextureMapping, AuraTextureMatrix } from "../agent-api/index.js";
+
+export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
+
+export type {
+  AuraIrradianceVolumeOptions, AuraProbeNode, AuraReflectionProbeOptions, ProbeCubeSource, ProbeCubeReadback,
+  ProbeSceneCapture, SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap
+} from "../agent-api/index.js";
+
+export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
+
+export type { NativeImageParser } from "@aura3d/assets/importers";
+export type { AuraStrokeSource } from "../agent-api/nodes/strokes.js";
+export type { MaterialBindings } from "@aura3d/assets/browser";
+export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "../agent-api/index.js";
+export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
+export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";

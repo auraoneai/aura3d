@@ -1297,12 +1297,12 @@ export class DepthPass extends BaseRenderPass {
       throw new RenderDeviceError("The selected graph depth shader does not preserve clipping", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label, key: customKey });
     }
     if (customKey && device.kind === "webgpu" && graphMaterial?.graphMaterial) {
-      const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7, uv2: 14 };
+      const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7, a_uv2: 13 };
       for (const name of graphMaterial.requiredAttributes) {
         const location = locations[name];
         if (location === undefined) continue;
         const attribute = source.geometry.vertexBuffer.format.attributes.find((candidate) => candidate.shaderName === name || `a_${candidate.semantic}` === name);
-        if (!attribute || attribute.shaderLocation !== location || (name === "uv2" && (attribute.integer || attribute.components !== 2))) {
+        if (!attribute || attribute.shaderLocation !== location || (name === "a_uv2" && (attribute.integer || attribute.components !== 2))) {
           throw new RenderDeviceError("Graph depth geometry has an incompatible attribute location", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { label: source.label, attribute: name, location });
         }
       }
