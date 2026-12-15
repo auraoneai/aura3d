@@ -85,8 +85,9 @@ describe("Aura3D 2.0 version and package migration matrix", () => {
     expect(released.length).toBe(25);
     // 5.0 decision record (docs/prds/aura3d-native-code-complete.md, item 4 release prep): every manifest
     // is bumped with `tools/release/prepare-version.mjs 5.0.0` (earlier trains: 2.0 -> 3.0 -> 4.x); 5.1 is a coordinated minor
-    // on the same major, so the pin is the 5.x major.
-    expect(coordinatedVersion).toMatch(/^5\.\d+\.\d+$/);
+    // on the same major. 6.0.0 is the next coordinated major (docs/migration/5-to-6.md, CHANGELOG 6.0.0),
+    // so the pin is the 6.x major.
+    expect(coordinatedVersion).toMatch(/^6\.\d+\.\d+$/);
     expect(released.every(({ manifest }) => manifest.version === coordinatedVersion)).toBe(true);
   });
 
