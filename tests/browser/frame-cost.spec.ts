@@ -54,6 +54,13 @@ const median = (xs: number[]): number => {
   return s[Math.floor(s.length / 2)] ?? 0;
 };
 
+function distribution(samples: number[]) {
+  if (!samples.length || samples.some(ms => !Number.isFinite(ms) || ms < 0)) throw Error("Invalid timing series");
+  const sorted = [...samples].sort((a, b) => a - b);
+  const at = (q: number) => sorted[Math.ceil(q * sorted.length) - 1]!;
+  return { p50: at(.5), p95: at(.95), p99: at(.99), samples };
+}
+
 async function load(page: Page, origin: string, scene: string, quality: string): Promise<Run> {
   const consoleProblems: string[] = [];
   page.on("console", (message) => {
@@ -97,6 +104,7 @@ test.describe("frame cost (software WebGL2)", () => {
   for (const scene of ["cube", "pbr"] as const) {
     test(`${scene}: auto quality`, async ({ browser }) => {
       const firstFrames: number[] = [];
+      const coldRuns: Run[] = [];
       const cpuMedians: number[] = [];
       const cpuSettledMedians: number[] = [];
       const mounts: number[] = [];
@@ -106,6 +114,7 @@ test.describe("frame cost (software WebGL2)", () => {
         const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
         const page = await context.newPage();
         last = await load(page, server.origin, scene, "auto");
+        coldRuns.push(last);
         firstFrames.push(last.firstFrameMs);
         cpuMedians.push(median(last.cpuMs));
         cpuSettledMedians.push(median(last.cpuSteadyMs));
@@ -118,6 +127,13 @@ test.describe("frame cost (software WebGL2)", () => {
       const summary = {
         scene,
         quality: "auto",
+        coldRuns: coldRuns.map(load => ({
+          firstFrameMs: load.firstFrameMs, mountMs: load.mountMs, draws: load.draws,
+          cpuMs: distribution(load.cpuMs), cpuSteadyMs: distribution(load.cpuSteadyMs),
+          synchronizedMs: distribution(load.totalMs),
+          synchronizationMs: distribution(load.totalMs.map((total, i) => total - load.cpuMs[i]!)),
+          gpuMs: null
+        })),
         renderPath: run.renderPath,
         firstFrameMsMedian: median(firstFrames),
         mountMsMedian: median(mounts),
@@ -368,6 +384,59 @@ test.describe("frame cost: GL call census (direct path)", () => {
   let server: ExampleDevServer;
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
+
+  // Keep invasive GL instrumentation outside timing and V8 allocation profiles.
+  test("cube: static versus transform-only GPU writes", async ({ page }) => {
+    await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto");
+    await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
+    const census = await page.evaluate(() => {
+      const api = Reflect.get(window, "__FRAME_COST__") as { staticStep(): void; stepOnce(): void };
+      const proto = WebGL2RenderingContext.prototype;
+      const original = new Map<string, PropertyDescriptor>();
+      let counts = { draws: 0, uniformCalls: 0, bufferBytes: 0, bufferWrites: 0, textureWrites: 0, allocations: 0 };
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        if (!/^(draw(Arrays|Elements|Range)|uniform[1-4M]|buffer(Sub)?Data|tex(Sub)?Image|create(Buffer|Texture|Framebuffer|VertexArray|Program|Renderbuffer))/.test(name)) continue;
+        const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
+        if (typeof descriptor.value !== "function") continue;
+        original.set(name, descriptor);
+        Object.defineProperty(proto, name, { ...descriptor, value: function (this: WebGL2RenderingContext, ...args: unknown[]) {
+          if (name.startsWith("draw")) counts.draws++;
+          else if (name.startsWith("uniform")) counts.uniformCalls++;
+          else if (name.startsWith("create")) counts.allocations++;
+          else if (name.startsWith("tex")) counts.textureWrites++;
+          else {
+            const sub = name === "bufferSubData";
+            const data = args[sub ? 2 : 1];
+            if (typeof data === "number") counts.allocations++;
+            else if (data && typeof data === "object" && "byteLength" in data) {
+              const unit = "BYTES_PER_ELEMENT" in data ? Number(data.BYTES_PER_ELEMENT) : 1;
+              counts.bufferWrites++;
+              counts.bufferBytes += Number(args[4]) ? Number(args[4]) * unit :
+                Number(data.byteLength) - Number(args[3] ?? 0) * unit;
+            }
+          }
+          return Reflect.apply(descriptor.value, this, args);
+        } });
+      }
+      function sample(step: () => void) {
+        for (let i = 0; i < 20; ++i) step();
+        return Array.from({ length: 30 }, () => {
+          counts = { draws: 0, uniformCalls: 0, bufferBytes: 0, bufferWrites: 0, textureWrites: 0, allocations: 0 };
+          step();
+          return counts;
+        });
+      }
+      try { return { unchanged: sample(api.staticStep), moving: sample(api.stepOnce) }; }
+      finally { for (const [name, d] of original) Object.defineProperty(proto, name, d); }
+    });
+    results["cube/writes"] = census;
+    for (const frame of [...census.unchanged, ...census.moving]) {
+      expect(frame.draws).toBe(1);
+      expect(frame.allocations).toBe(0);
+      expect(frame.textureWrites).toBe(0);
+    }
+    for (const frame of census.unchanged) expect(frame.bufferWrites).toBe(0);
+  });
 
   test("cube: GL calls in one steady frame", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });

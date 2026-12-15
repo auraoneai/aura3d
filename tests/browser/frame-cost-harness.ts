@@ -28,6 +28,7 @@ interface FrameCostApi {
   measure(frames: number, warmup?: number): { cpuMs: number[]; totalMs: number[] };
   /** Advance and draw exactly one frame (no warm-up). */
   stepOnce(): void;
+  staticStep?(): void;
   /** Advance `frames` frames, then read the whole drawing buffer back (RGBA, row 0 = bottom) as base64. Same yaw for the same `frames` on any build. */
   snapshot(frames: number): { width: number; height: number; rgbaBase64: string };
   drawCalls(): number;
@@ -231,6 +232,7 @@ async function main(): Promise<void> {
         return { cpuMs, totalMs };
       },
       stepOnce() { frame(); finish(); },
+      staticStep() { app.step(0); finish(); },
       snapshot(frames) {
         for (let i = 0; i < frames; i += 1) frame();
         const width = gl.drawingBufferWidth;
