@@ -5275,7 +5275,7 @@
       },
       "source": {
         "path": "examples/splat-rush-port/main.ts",
-        "sha256": "ee0a0a5fae2f9ae5bcf2e38f61f4f1abb69bcdeb3eb01c06dbeedd069f56f30d"
+        "sha256": "e0d42a6479ce6720663ab66430b058dc7f383a562585b07cf8e29592f5bd266c"
       },
       "sourceDependencies": [
         {
@@ -5371,7 +5371,7 @@
       "sourceDependencies": [
         {
           "path": "examples/splat-rush-port/main.ts",
-          "sha256": "ee0a0a5fae2f9ae5bcf2e38f61f4f1abb69bcdeb3eb01c06dbeedd069f56f30d"
+          "sha256": "e0d42a6479ce6720663ab66430b058dc7f383a562585b07cf8e29592f5bd266c"
         },
         {
           "path": "examples/splat-rush-port/sim.ts",
@@ -5457,7 +5457,7 @@
       },
       "source": {
         "path": "examples/strange-orbit-port/main.ts",
-        "sha256": "e6ef65a38b3da6e985164a33f3052b35e64801826b9004773a59c65be9b6568e"
+        "sha256": "e55be27ffe433a067f622836b76091068ed1970eb7313d8505c1c4a663c2e25f"
       },
       "sourceDependencies": [
         {
@@ -5549,7 +5549,7 @@
       "sourceDependencies": [
         {
           "path": "examples/strange-orbit-port/main.ts",
-          "sha256": "e6ef65a38b3da6e985164a33f3052b35e64801826b9004773a59c65be9b6568e"
+          "sha256": "e55be27ffe433a067f622836b76091068ed1970eb7313d8505c1c4a663c2e25f"
         },
         {
           "path": "examples/strange-orbit-port/world.ts",
@@ -5634,7 +5634,7 @@
       },
       "source": {
         "path": "examples/where-the-wind-wanders-port/main.ts",
-        "sha256": "c64d6411700c48b5064d1ddbf4f15944197f85c7adf06797997953bda6171466"
+        "sha256": "3c6c4ab51b6639fe2983945a00c32ce1888765121e469c040e623810077acfe5"
       },
       "sourceDependencies": [
         {
@@ -5725,7 +5725,7 @@
       "sourceDependencies": [
         {
           "path": "examples/where-the-wind-wanders-port/main.ts",
-          "sha256": "c64d6411700c48b5064d1ddbf4f15944197f85c7adf06797997953bda6171466"
+          "sha256": "3c6c4ab51b6639fe2983945a00c32ce1888765121e469c040e623810077acfe5"
         },
         {
           "path": "examples/where-the-wind-wanders-port/sim.ts",
@@ -6750,7 +6750,7 @@
       },
       "source": {
         "path": "apps/showcase-splat-turf/src/main.ts",
-        "sha256": "205f82bc53e2d4e6ef4dd485600067f30d5fc525b7689be722cfdacce85f33bf"
+        "sha256": "09b586246472868220570d6a1a345ec9660d6c01ee6377c41ae1bf8b6079b42e"
       },
       "sourceDependencies": [
         {

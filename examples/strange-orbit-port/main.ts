@@ -83,6 +83,8 @@ let view: "chase" | "wide" = "chase";
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+const lifetime = new AbortController();
+const { signal } = lifetime;
 let checkpointOrder: number[] = [];
 let lastEvents: RaceEvent[] = [];
 let autopilotOn = config.autopilot;
@@ -136,7 +138,7 @@ const touchInput = createTouchInput();
 let touchWanted = config.touch || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 const touchUi = mountTouchControls(document, touchInput, { visible: false, onInteract: () => sound.unlock() });
 const syncTouch = (): void => touchUi.setVisible(touchWanted && (race.phase === "racing" || race.phase === "countdown"));
-addEventListener("touchstart", () => { if (!touchWanted) { touchWanted = true; syncTouch(); syncControlsHint(); } }, { capture: true, passive: true });
+addEventListener("touchstart", () => { if (!touchWanted) { touchWanted = true; syncTouch(); syncControlsHint(); } }, { capture: true, passive: true, signal });
 
 function sampleInput(dt: number): Input {
   if (heldInput) return heldInput;
@@ -197,9 +199,9 @@ addEventListener("keydown", (e) => {
   if (e.code === BINDINGS.jump) jumpEdge = true;
   if (e.code === BINDINGS.gravity) gravityEdge = true;
   down.add(e.code);
-});
-addEventListener("keyup", (e) => down.delete(e.code));
-addEventListener("blur", () => { down.clear(); touchInput.reset(); steerSmooth = 0; });
+}, { signal });
+addEventListener("keyup", (e) => down.delete(e.code), { signal });
+addEventListener("blur", () => { down.clear(); touchInput.reset(); steerSmooth = 0; }, { signal });
 // Hidden tab: stop RAF submissions completely (`hidSub = 0`), suspend audio, and pause interactive races (SO-9).
 document.addEventListener("visibilitychange", () => {
   sound.setHidden(document.hidden);
@@ -211,7 +213,7 @@ document.addEventListener("visibilitychange", () => {
     loop.resetAccumulator();
     scheduleTick();
   }
-});
+}, { signal });
 
 /* ------------------------------------------------------------------ flow */
 
@@ -426,6 +428,7 @@ function render(dt: number, live = false): void {
 let lastTick = performance.now();
 let rafId = 0;
 function scheduleTick(): void {
+  if (signal.aborted) return;
   if (rafId !== 0 || document.hidden) return;
   rafId = requestAnimationFrame(tick);
 }
@@ -436,6 +439,7 @@ function stopTick(): void {
 }
 function tick(now: number): void {
   rafId = 0;
+  if (signal.aborted) return;
   if (document.hidden) return;
   scheduleTick();
   const t = Math.max(0.001, (now - lastTick) / 1000);
@@ -589,7 +593,7 @@ function replayScript(text: string) {
   };
 }
 
-installQaHooks("strange-orbit", {
+const hooks = installQaHooks("strange-orbit", {
   ready: () => ready,
   state: () => ({ ...runStatus(), ...snapshot() }),
   begin,
@@ -721,8 +725,23 @@ async function boot(): Promise<void> {
       : { toneMapping: "aces", exposure: lookExposure(config.look, typeof location !== "undefined" ? location.search : null), dither: false, ...lab.output },
     scene: world.scene
   });
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    lifetime.abort();
+    stopTick();
+    ready = false;
+    runtime = undefined;
+    app = undefined;
+    hooks.uninstall();
+    beacon.dispose();
+    if (window.__orbit === orbit) delete window.__orbit;
+    touchUi.setVisible(false);
+    touchUi.el.remove();
+    sound.setHidden(true);
+  });
   loadingBar.set(0.2, "Starting the renderer");
   await app.ready();
+  if (signal.aborted) return;
   loadingBar.set(0.65, "Uploading the models");
   runtime = world.bind(app);
   render(0);
@@ -730,6 +749,7 @@ async function boot(): Promise<void> {
   $("loading-status").textContent = "Warming the shaders";
   loadingBar.set(0.8, "Warming the shaders");
   await warmPrograms(app);
+  if (signal.aborted) return;
   loadingBar.done("Ready");
   ready = true;
   $("loading").classList.add("hidden");
@@ -740,22 +760,23 @@ async function boot(): Promise<void> {
   if (config.autostart) begin();
 }
 
-$("start").addEventListener("click", begin);
-for (const id of ["again", "again-lost", "restart"]) $(id).addEventListener("click", begin);
-$("resume").addEventListener("click", pause);
-for (const id of ["to-menu", "results-menu", "lost-menu"]) $(id).addEventListener("click", () => orbit.menu());
-$("hud-pause").addEventListener("click", pause);
-for (const id of ["hud-mute", "pause-mute"]) $(id).addEventListener("click", () => { sound.unlock(); toggleMute(); });
+$("start").addEventListener("click", begin, { signal });
+for (const id of ["again", "again-lost", "restart"]) $(id).addEventListener("click", begin, { signal });
+$("resume").addEventListener("click", pause, { signal });
+for (const id of ["to-menu", "results-menu", "lost-menu"]) $(id).addEventListener("click", () => orbit.menu(), { signal });
+$("hud-pause").addEventListener("click", pause, { signal });
+for (const id of ["hud-mute", "pause-mute"]) $(id).addEventListener("click", () => { sound.unlock(); toggleMute(); }, { signal });
 syncMuteLabels();
 syncControlsHint();
 showBest();
-$("vehicle-bike").addEventListener("click", () => { params.set("vehicle", "bike"); location.search = params.toString(); });
-$("vehicle-skate").addEventListener("click", () => { params.set("vehicle", "skate"); location.search = params.toString(); });
-addEventListener("resize", () => { sizeCanvas(); });
-addEventListener("pointerdown", () => sound.unlock());
+$("vehicle-bike").addEventListener("click", () => { params.set("vehicle", "bike"); location.search = params.toString(); }, { signal });
+$("vehicle-skate").addEventListener("click", () => { params.set("vehicle", "skate"); location.search = params.toString(); }, { signal });
+addEventListener("resize", () => { sizeCanvas(); }, { signal });
+addEventListener("pointerdown", () => sound.unlock(), { signal });
 scheduleTick();
 
 function reportError(error: unknown): void {
+  if (signal.aborted) return;
   const base = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   const code = (error as { code?: unknown })?.code;
   const details = (error as { details?: unknown })?.details;

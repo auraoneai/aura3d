@@ -103,6 +103,7 @@ const presenter = createSplatPresenter(() => sim);
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+let disposed = false;
 let steps = 0;
 /** `?autoplay=1` (or `?autopilot=1` / `?demo=1`): the looping hands-free player (`autoplay.ts`, `createAutoplayHarness`). */
 const AUTOPLAY = readAutoplayFlag(typeof location === "undefined" ? "" : location.search);
@@ -276,6 +277,7 @@ function showResults(score: number): void {
   if (config.manual) { paint(final, true); return; }
   const startedAt = performance.now();
   const step = (): void => {
+    if (disposed) return;
     const t = Math.min(1, (performance.now() - startedAt) / 800);
     paint(Math.floor(final * (1 - Math.pow(1 - t, 3))), t >= 1);
     if (t < 1 && sim.o.phase === "gameOver") requestAnimationFrame(step);
@@ -470,7 +472,7 @@ function sampleQuality(frameSeconds: number): void {
   }
 }
 function syncViewportPixelRatio(): void {
-  if (config.dpr > 0 || qualityDropped) return;
+  if (disposed || config.dpr > 0 || qualityDropped) return;
   const next = computeTargetPixelRatio();
   if (Math.abs(next - pixelRatio) > 1e-3) {
     pixelRatio = next;
@@ -513,7 +515,18 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // The host can retire the renderer independently of the game loop.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    loop.stop();
+    runtime = undefined;
+    qa.uninstall();
+    sound.dispose();
+  });
   await loading.track(app.ready(), 1);
+  if (disposed) return;
   loading.set(0.5);
   if (look.vfx && app.effects) registerPaintPresets(app.effects);
   runtime = world.bind(app);
@@ -526,6 +539,7 @@ async function boot(): Promise<void> {
   } catch (error) {
     qa.reportError(error);
   }
+  if (disposed) return;
   runtime.warm(false);
   ready = true;
   loading.done();
@@ -599,6 +613,7 @@ function setPaused(on: boolean): void {
   loop.resetAccumulator();
 }
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isDocumentHidden()) {
     dropInput();
     if (!config.manual && !pilot) setPaused(true);
