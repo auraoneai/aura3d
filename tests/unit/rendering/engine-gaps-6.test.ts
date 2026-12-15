@@ -1,3 +1,4 @@
+// invariant: All independently emitted vignette variants must use the same centre-safe exponent to prevent backend-dependent darkening.
 import { describe, expect, it } from "vitest";
 import { SSR_COMPOSITE_GLSL, SSR_TRACE_GLSL } from "../../../packages/rendering/src/post/shaders/ssr.glsl";
 import { SSR_COMPOSITE_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_WGSL } from "../../../packages/rendering/src/post/shaders/ssr.wgsl";

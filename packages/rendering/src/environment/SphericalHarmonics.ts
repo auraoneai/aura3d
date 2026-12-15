@@ -19,7 +19,16 @@ export { evaluateSH9Irradiance };
  * this corrected implementation.
  */
 export function projectCubeToSH9(faces: readonly Float32Array[], faceSize: number): Float32Array {
-  const out = new Float64Array(27);
+  return projectCube(faces, faceSize, new Float64Array(27));
+}
+
+/** Preserve the embedded room's original per-add float32 rounding and solid angle sum.
+ * Only the versioned neutral assets use this path. Runtime projections use normalized doubles. */
+export function projectNeutralBakeSH9(faces: readonly Float32Array[], faceSize: number): Float32Array {
+  return projectCube(faces, faceSize, new Float32Array(27));
+}
+
+function projectCube(faces: readonly Float32Array[], faceSize: number, out: Float32Array | Float64Array): Float32Array {
   let totalWeight = 0;
   const step = 2 / faceSize;
   for (let f = 0; f < 6; f += 1) {
@@ -41,6 +50,7 @@ export function projectCubeToSH9(faces: readonly Float32Array[], faceSize: numbe
       }
     }
   }
+  if (out instanceof Float32Array) return out;
   const normalization = totalWeight > 0 ? 4 * Math.PI / totalWeight : 0;
   return Float32Array.from(out, value => value * normalization);
 }
@@ -48,7 +58,7 @@ export function projectCubeToSH9(faces: readonly Float32Array[], faceSize: numbe
 // GL cube-face basis shared with the prefilter/samplers (02 IBL fix).
 const FACE_BASIS = CUBE_FACE_BASIS;
 
-function accumulateBasis(out: Float64Array, x: number, y: number, z: number, r: number, g: number, b: number, w: number): void {
+function accumulateBasis(out: Float32Array | Float64Array, x: number, y: number, z: number, r: number, g: number, b: number, w: number): void {
   const basis = [
     0.282095,
     -0.488603 * y,

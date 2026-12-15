@@ -8,7 +8,7 @@
 import { Texture, type TextureCubeFace } from "../Texture.js";
 import type { EnvironmentProbe } from "../contracts/environment.js";
 import { sampleRoomEnvironment } from "./RoomEnvironmentScene.js";
-import { evaluateSH9Irradiance, projectCubeToSH9 } from "./SphericalHarmonics.js";
+import { evaluateSH9Irradiance, projectCubeToSH9, projectNeutralBakeSH9 } from "./SphericalHarmonics.js";
 import { CUBE_FACE_BASIS, faceUvToDir, prefilterCubeGGX, sampleCube, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter.js";
 
 export const CUBE_FACE_ORDER = ["px", "nx", "py", "ny", "pz", "nz"] as const;
@@ -270,14 +270,14 @@ export const NEUTRAL_FLOOR_SH9 = new Float32Array([
 /** Exposure that maps the unscaled independent room's mean radiance to `NEUTRAL_FLOOR_RADIANCE`. */
 export function deriveNeutralRoomExposure(faceSize = NEUTRAL_ENVIRONMENT_FACE_SIZE): number {
   const unit = Array.from({ length: 6 }, () => new Float32Array(faceSize * faceSize * 4).fill(1));
-  const unitDc = projectCubeToSH9(unit, faceSize)[0]!;
-  const roomDc = projectCubeToSH9(buildRoomFaces(faceSize, 1), faceSize)[0]!;
+  const unitDc = projectNeutralBakeSH9(unit, faceSize)[0]!;
+  const roomDc = projectNeutralBakeSH9(buildRoomFaces(faceSize, 1), faceSize)[0]!;
   return (NEUTRAL_FLOOR_RADIANCE * unitDc) / roomDc;
 }
 
 /** SH9 of the neutral environment: the exposure-scaled independent room projected onto the cube basis. */
 export function projectNeutralRoomSH9(faceSize = NEUTRAL_ENVIRONMENT_FACE_SIZE): Float32Array {
-  return projectCubeToSH9(buildRoomFaces(faceSize), faceSize);
+  return projectNeutralBakeSH9(buildRoomFaces(faceSize), faceSize);
 }
 
 /**

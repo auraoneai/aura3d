@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runtimeEdgeAllowlist, runtimeEdgeAllowlistMarkers } from "./runtime-edge-coverage.allowlist";
+import { parityRuntimeMarkers, runtimeEdgeAllowlist, runtimeEdgeAllowlistMarkers } from "./runtime-edge-coverage.allowlist";
 
 const root = process.cwd();
 
@@ -369,6 +369,19 @@ describe("runtime edge-case coverage audit", () => {
     }
 
     expect(failures).toEqual([]);
+  });
+
+  it("keeps reviewed parity diagnostics tied to the exact runtime lines", () => {
+    for (const group of parityRuntimeMarkers) {
+      const lines = new Set(readFileSync(join(root, group.file), "utf8").split("\n").map(line => line.trim()));
+      expect(group.markers.filter(marker => !lines.has(marker)), group.file).toEqual([]);
+      // A capability diagnostic may describe a missing device feature, but must never
+      // exempt an unfinished implementation or an artificial success result.
+      for (const marker of group.markers) {
+        expect(marker, group.file).not.toMatch(/\b(?:not implemented|stub|fake success)\b/i);
+        if (/\bplaceholder\b/i.test(marker)) expect(marker, group.file).toMatch(/^(?:\/\/|\*)/);
+      }
+    }
   });
 
   it("keeps every grouped marker allowlist entry reasoned, owned and unexpired", () => {

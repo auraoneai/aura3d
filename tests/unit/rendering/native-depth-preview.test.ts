@@ -157,20 +157,25 @@ describe("native depth-preview shader contracts", () => {
   });
 
   it("creates the native WebGPU shader with the reflected clip-range binding", async () => {
-    let moduleCount = 0;
+    const labels: Array<string | undefined> = [];
     const native: WebGPUDeviceLike = {
       queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: async () => {} },
       createBuffer({ size, usage }) { return { size, usage, destroy() {} }; },
-      createShaderModule() { moduleCount += 1; return {}; },
+      createShaderModule({ label }) { labels.push(label); return {}; },
       destroy() {}
     };
     const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native }, device: native });
     const preview = new DepthPreviewMaterial();
     const shader = ShaderModule.fromLibrary(new ShaderLibrary(), preview.shaderKey);
     try {
+      // Device initialization can validate post shaders independently of the depth preview.
+      const beforeCompile = labels.length;
       expect(shader.compile(device).disposed).toBe(false);
       expect(shader.reflection.uniforms.has("u_a3dClipRange")).toBe(true);
-      expect(moduleCount).toBe(2);
+      expect(labels.slice(beforeCompile)).toEqual([
+        expect.stringMatching(/native-depth-preview-\d+-vertex$/),
+        expect.stringMatching(/native-depth-preview-\d+-fragment$/)
+      ]);
     } finally {
       shader.dispose();
       preview.dispose();

@@ -21,7 +21,7 @@ import {
 import { registerPostPass, type PostPassDescriptor } from "../../../packages/rendering/src/contracts/post";
 import { postSkippedReasons, postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
 import { postDiagnostics } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
-import type { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
+import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 
 interface RecordedPass {
   readonly label: string;
@@ -521,10 +521,7 @@ describe("WP-06 WebGPUDevice parity & hot-path overhaul", () => {
       vertex: "/* morph-unlit */\n#version 300 es\nin vec3 a_position; void main(){ gl_Position = vec4(a_position, 1.0); }",
       fragment: "/* morph-unlit */\n#version 300 es\nprecision highp float; out vec4 c; void main(){ c = vec4(1.0); }"
     });
-    const vertexFormat = {
-      streams: [{ slot: 0, stride: 12, stepMode: "vertex", divisor: 0 }],
-      attributes: [{ name: "a_position", shaderLocation: 0, bufferSlot: 0, offset: 0, type: "float32", components: 3, normalized: false, byteLength: 12 }]
-    } as unknown as VertexFormat;
+    const vertexFormat = VertexFormat.P3;
     const vbo = h.device.createBuffer("vertex", 4 * 12, new Float32Array(12));
     const ibo = h.device.createBuffer("index", 12, new Uint16Array([0, 1, 2, 0, 2, 3]));
     const getUint16Spy = vi.spyOn(DataView.prototype, "getUint16");
