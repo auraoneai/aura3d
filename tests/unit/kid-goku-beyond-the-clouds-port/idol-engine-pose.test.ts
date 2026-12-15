@@ -40,7 +40,7 @@ async function rig(key: "cdSkyKidHero") {
   const firstHand = IDOL_HERO_RIG.bones[IDOL_HERO_RIG.limbs[0]!.tip]!.name;
   const posed = (clip: string, gaitPhase: number) => {
     handle.setAnimationPose(idolHeroPose(IDOL_HERO_RIG, computeSkyKidHeroPose({ clip, clock: 4, animT: 0.2, gaitPhase, groundSpeed: 15, lean: 0.12 } as never)) as never);
-    // The engine's per-frame actor dispatch at a FROZEN clock (main.ts renders with `app.step(0)`): a replace-mode live
+    // The engine's per-frame actor dispatch at a FROZEN clock (zero-delta captures): a replace-mode live
     // pose must still reach the skinning palette (clip playback would stay in the bind T-pose at a constant time).
     const warnings = new Set<string>();
     const identity = Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0));

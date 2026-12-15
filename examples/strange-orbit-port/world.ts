@@ -81,7 +81,7 @@ import { createIdolRiderAnimator, riderNodePosition, type RiderKey, type RiderSe
 import type { IdolBikeKey } from "./art/idolFit";
 import { loadIdolHumanoid, type HumanoidDriver } from "@aura3d/engine/animation";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
-import { EXHAUST_FLAME, EXHAUST_SMOKE, ORBIT_VFX_COLORS, orbitVfxFor, registerOrbitVfx } from "./art/vfx";
+import { EXHAUST_FLAME, EXHAUST_SMOKE, ORBIT_VFX, ORBIT_VFX_COLORS, orbitVfxFor, registerOrbitVfx } from "./art/vfx";
 import { labCameraOptions, readLabFlags, resolveLabBackend } from "../shared/lab-flags";
 import { quadGeometryInput, quadUpdater } from "./point-quads";
 
@@ -319,6 +319,7 @@ export function riderRig(index: number, vehicle: Vehicle, look: OrbitLook): Ride
 }
 
 export interface WorldRuntime {
+  warmRace(state: RaceState, aspect: number, signal: AbortSignal): Promise<void>;
   update(state: RaceState, dt: number, time: number, view: "chase" | "wide", aspect: number, shake?: { readonly x: number; readonly y: number; readonly roll: number; readonly fovDelta?: number }, ghost?: GhostPose | null): void;
   resetCamera(): void;
   /** A zero-G crash along `normal`: push the drawn rider out along it for `IMPACT_REBOUND.seconds`. */
@@ -990,9 +991,10 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const riderDrivers = new Map<RiderKey, HumanoidDriver>();
   const riderAnimators = Array.from({ length: 7 }, () => createIdolRiderAnimator());
   const riderSeat: (RiderSeatFrame | null)[] = (input.idolRiders ?? []).map((r) => (r ? bikeRiderFrame(r.bike) : null));
-  for (const key of new Set((input.idolRiders ?? []).map((r) => r.rider))) {
-    void loadIdolHumanoid(riderUrl(key)).then((d) => { riderDrivers.set(key, d); }, (e: unknown) => console.warn(`[craterline] rider skeleton ${key}`, e));
-  }
+  const riderKeys = new Set((input.idolRiders ?? []).map((r) => r.rider));
+  const ridersReady = Promise.all([...riderKeys].map(key =>
+    loadIdolHumanoid(riderUrl(key)).then((d) => { riderDrivers.set(key, d); }, (e: unknown) => console.warn(`[craterline] rider skeleton ${key}`, e))
+  ));
   /** Pose rider `index`'s racer node (rig frame); returns its rig-frame node offset and the extra node scale, or null. */
   const poseIdolRider = (h: ReturnType<typeof node>, index: number, motion: RiderMotion, animSlot = index): { offset: [number, number, number]; scale: number } | null => {
     const ir = input.idolRiders?.[index], frame = riderSeat[index];
@@ -1032,9 +1034,9 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const riderNode = (i: number): string => input.riders[i]!.parts[0]!.id;
   const makePlayerTrail = () => app.effects?.trail(riderNode(0), { width: 0.35, life: 0.5, color: trailColor[playerTrailColor], widthOverSpeed: [18, 34] });
   let playerTrail = input.look === "gouache" ? makePlayerTrail() : undefined;
-  if (input.look === "gouache" && input.high) {
-    for (let i = 1; i < 6; i++) app.effects?.trail(riderNode(i), { width: 0.22, life: 0.35, color: GOUACHE_LIVERIES[i - 1]!, widthOverSpeed: [20, 34] });
-  }
+  const rivalTrails = input.look === "gouache" && input.high
+    ? Array.from({ length: 5 }, (_, i) => app.effects?.trail(riderNode(i + 1), { width: 0.22, life: 0.35, color: GOUACHE_LIVERIES[i]!, widthOverSpeed: [20, 34] }))
+    : [];
   /** QA crops for E-I's capture (normalised 0..1, updated as the camera moves): rider, sky band, planet. */
   const publishCrops = (aspect: number): void => {
     // GU47 phase 2: nothing else creates `__AURA_QA__` on this page, so the old `if (!qa) return` never published the
@@ -1218,7 +1220,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     }
   };
 
-  function update(state: RaceState, dt: number, time: number, view: "chase" | "wide", aspect: number, shake?: { readonly x: number; readonly y: number; readonly roll: number; readonly fovDelta?: number }, ghost?: GhostPose | null): void {
+  function update(state: RaceState, dt: number, time: number, view: "chase" | "wide", aspect: number, shake?: { readonly x: number; readonly y: number; readonly roll: number; readonly fovDelta?: number }, ghost?: GhostPose | null, preview?: PostFrame): void {
     const menu = state.phase === "menu";
     // GU47 phase 3 (gouache): the parked grid idles on its hover pads (a few cm, none on reduced motion; presentation only).
     const menuHover = (i: number): number => (input.look === "gouache" && !input.reducedMotion ? 0.07 * (1 + Math.sin(time * 2.1 + i * 1.7)) : 0);
@@ -1557,7 +1559,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       playerTrailColor = wantTrail;
       playerTrail = makePlayerTrail();
     }
-    applyPost(postDirector.update(dt, { boosting: Boolean(state.boosting), zeroG: Boolean(state.flight), phase: state.phase }));
+    applyPost(preview ?? postDirector.update(dt, { boosting: Boolean(state.boosting), zeroG: Boolean(state.flight), phase: state.phase }));
     publishCrops(aspect);
 
     /* SO47-V2: at most one atlas sequence is live at a time, keeping the
@@ -1610,8 +1612,68 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     }
   }
 
+  function landingScuff() {
+    const p = riderAt[0]!, u = riderUp[0]!;
+    return app.effects?.decal(
+      { position: [p.x - u.x * 0.78, p.y - u.y * 0.78, p.z - u.z * 0.78], normal: [u.x, u.y, u.z] },
+      { kind: "scuff", size: 1.4, lifetime: 6, color: "#3a2626", opacity: 0.55 }
+    );
+  }
+
+  // The menu never draws a checkpoint light, exhaust or boost post pass. Warm
+  // those variants behind the loading screen without stepping the real race.
+  async function warmRace(state: RaceState, aspect: number, signal: AbortSignal): Promise<void> {
+    await ridersReady;
+    if (signal.aborted || input.look !== "gouache") return;
+    const gate = GATES[0]!.s;
+    const savedLean = shownLean.slice();
+    const savedPlume = dustPlumeTimer;
+    const previewPost = createPostDirector(row, input.high, input.reducedMotion);
+    const pose = (s: number, boosting: boolean): void => {
+      rig = null;
+      const post = previewPost.update(1, { boosting, zeroG: false, phase: "racing" });
+      update({ ...state, phase: "racing", s, speed: 30, boosting }, 1 / 60, 0, "chase", aspect, undefined, null, post);
+    };
+    let scuff: ReturnType<typeof landingScuff>;
+    let ring: (typeof exhaustEffects)[number] | undefined;
+    try {
+      // Wheel blur requires a positive presentation delta. Land before the
+      // checkpoint so the plume and road decal also render without its light.
+      dustPlumeTimer = 0.22;
+      pose(gate - 15, false);
+      scuff = landingScuff();
+      await app.stepAsync(1 / 60);
+      if (signal.aborted) return;
+      pose(gate, false);
+      const p = riderAt[0]!;
+      ring = app.effects?.burst(ORBIT_VFX.gateRing, [p.x, p.y, p.z], { camera: false });
+      await app.stepAsync(1 / 60);
+      if (signal.aborted) return;
+      await app.precompile?.(undefined, { signal });
+      if (signal.aborted) return;
+      pose(gate + 15, true);
+      await app.stepAsync(1 / 60);
+    } finally {
+      if (!signal.aborted) {
+        ring?.stop({ immediate: true });
+        scuff?.stop({ immediate: true });
+        shownLean.set(savedLean);
+        dustPlumeTimer = savedPlume;
+        rig = null;
+        camY = null;
+        exhaustSeed = 0;
+        playerTrail?.clear();
+        for (const trail of rivalTrails) trail?.clear();
+        update(state, 0, 0, "chase", aspect);
+        // The checkpoint's 350 ms light is separate from its ring emitter.
+        for (let i = 0; i < 4; i++) app.step(0.1);
+      }
+    }
+  }
+
   return {
     update,
+    warmRace,
     resetCamera() { rig = null; rebound.t = 0; camY = null; },
     projectRider(index, aspect) {
       const p = riderAt[index];
@@ -1624,8 +1686,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
           squash = LANDING_SQUASH * (input.reducedMotion ? 0.3 : 1);
           dustPlumeTimer = input.reducedMotion ? 0.22 : 0.45;
           // SO47-V3: a tyre scuff on the road under the rider, fading over 6 s.
-          const p0 = riderAt[0]!, u0 = riderUp[0]!;
-          app.effects?.decal({ position: [p0.x - u0.x * 0.78, p0.y - u0.y * 0.78, p0.z - u0.z * 0.78], normal: [u0.x, u0.y, u0.z] }, { kind: "scuff", size: 1.4, lifetime: 6, color: "#3a2626", opacity: 0.55 });
+          landingScuff();
         }
       }
       if (input.look !== "gouache" || !app.effects) return;

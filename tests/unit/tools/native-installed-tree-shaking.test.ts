@@ -42,7 +42,7 @@ type SliceId = "root" | "game-addon" | "react";
 type OptionalBackend = "physics-rapier" | "navigation-recast";
 
 /** Build and measure a copied consumer with a nested installed engine. */
-async function measuredConsumerFixture(id: SliceId, backend?: OptionalBackend, retainBackend = false, dynamicBackend = false, backendInRoot = false) {
+async function measuredConsumerFixture(id: SliceId, backend?: OptionalBackend, retainBackend = false, dynamicBackend = false, backendInRoot = false, barrel = "index") {
   const root = temp();
   const projectPath = "project";
   const projectRoot = join(root, projectPath);
@@ -56,9 +56,9 @@ async function measuredConsumerFixture(id: SliceId, backend?: OptionalBackend, r
       ? `export const backend = () => import("../../${backend}/index.js");`
       : `export { backend } from "../../${backend}/index.js";`
     : "";
-  write(root, `${engine}/dist/engine/public/index.js`, `export { used } from "../agent-api/index.js"; export const unused = "public-unused"; ${rootBackendExport}`);
+  write(root, `${engine}/dist/engine/public/index.js`, `export { used } from "../agent-api/${barrel}.js"; export const unused = "public-unused"; ${rootBackendExport}`);
   if (backend && backendInRoot) write(root, `${engine}/dist/${backend}/index.js`, "export const backend = globalThis.optionalBackend;");
-  write(root, `${engine}/dist/engine/agent-api/index.js`, 'export const used = globalThis.rootEngine; export const unused = "agent-unused";');
+  write(root, `${engine}/dist/engine/agent-api/${barrel}.js`, 'export const used = globalThis.rootEngine; export const unused = "agent-unused";');
   write(root, `${engine}/dist/game/index.js`, "export const game = globalThis.gameAddon;");
   write(root, `${engine}/dist/react/index.js`, "export const reactEngine = globalThis.reactEngine;");
   write(root, `${projectPath}/node_modules/@aura3d/react/package.json`, '{"name":"@aura3d/react","type":"module","sideEffects":false,"exports":"./index.js"}');
@@ -192,6 +192,11 @@ describe("isolated installed consumers", () => {
     if (backend) expect(measurement.retainedEngineSubtrees[backend] ?? 0).toBe(0);
     if (id === "game-addon") expect(measurement.retainedEngineSubtrees.game).toBeGreaterThan(0);
     if (id === "react") expect(measurement.retainedEngineSubtrees.react).toBeGreaterThan(0);
+  });
+
+  it.each([["coreExports", true], ["unknown", false]] as const)("measures the installed %s barrel", async (name, expected) => {
+    const result = await measuredConsumerFixture("root", undefined, false, false, false, name);
+    expect(result.checks.find(check => check.id === "root-removes-unused-agent-code")?.pass).toBe(expected);
   });
 
   it.each(["root", "react"] as const)("keeps a lazily loaded navigation-recast adapter external in the %s slice (finalize-dist internalizes the optional peer)", async id => {

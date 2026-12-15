@@ -1,3 +1,5 @@
+export { setMikkTSpaceLoader, setMikkTSpaceModule, mikkTSpaceAvailable } from "./MikkTSpaceTangents";
+export type { MikkTSpaceModule } from "./MikkTSpaceTangents";
 export { AssetCache, AssetCacheKeyError } from "./AssetCache";
 export type { AssetCacheSnapshot } from "./AssetCache";
 export { AssetDependencyGraph } from "./AssetDependencyGraph";
@@ -5,6 +7,7 @@ export { inspectGLTFAsset } from "./AssetInspection";
 export type {
   GLTFAnimationInspection,
   GLTFAssetInspectionReport,
+  GLTFExtensionDrawInspection,
   GLTFDependencyInspection,
   GLTFMaterialInspection,
   GLTFMaterialTextureSlotInspection,
@@ -196,6 +199,10 @@ export type {
   BlenderExportValidationReport,
   BlenderExportValidationStatus
 } from "./BlenderExportValidation";
+export { decodeKTX2Texture } from "./AssetDecoderRegistry.js";
+export { MAX_KTX2_INPUT_BYTES } from "./KTX2BasisTextureTranscoder.js";
+export { draco, type DracoDecodeOptions, type DracoLoadOptions } from "./DracoLoader.js";
+export type { DracoGeometry } from "./GLTFCompressionDecoders.js";
 export { createDracoDecoder, createMeshoptDecoder } from "./GLTFCompressionDecoders";
 export type {
   GLTFDracoAttribute,
@@ -284,6 +291,7 @@ export type {
   GLTFRenderResourceDiagnostics,
   GLTFRenderResourceDiagnosticsOptions,
   GLTFRenderResourceLoadIssue,
+  GLTFTangentPath,
   GLTFRenderResourceTextureSlotDiagnostic,
   GLTFRenderQualityPreset,
   GLTFRendererInput,
@@ -368,7 +376,10 @@ export { MigratedPLYLoader, MigratedSTLLoader } from "./MigrationMeshLoaders";
 export { MigratedTextureLoader, MigratedCubeTextureLoader } from "./MigrationTextureLoaders";
 
 export type { GLTFExtensionFactory, GLTFExtensionOptions, GLTFExtensionParser, GLTFExtensionPlugin } from "./GLTFPlugins";
-export { clips, geometry } from "./JSONAssetLoaders.js";
+export { clips, geometry, geometry as geometryJSON } from "./JSONAssetLoaders.js";
 export { materials, type MaterialBindings } from "./MaterialLoader.js";
 
-export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+export { scene, scene as objectScene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+
+// CPU-only display LUT admission, shared with the root post bridge.
+export { parseColorCube, bakeColorLutTexture } from "./loaders/ColorLutLoaders";

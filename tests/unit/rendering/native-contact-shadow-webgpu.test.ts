@@ -20,6 +20,7 @@ import { ProgramCache } from "../../../packages/rendering/src/program/ProgramCac
 import { registerFrameContributor, type FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
+import { bindPostContactFrame, collectCustomPassTextures } from "../../../packages/rendering/src/post/CustomPassTextures";
 import { contactShadowMask, resolveContactShadowMask } from "../../../packages/rendering/src/forward/contactShadowMaskStore";
 import { CONTACT_MASK_SHADER_SOURCES } from "../../../packages/rendering/src/passes/ContactShadowPass";
 import { createPrd02ContactShadowsContributor, prd02ContactShadowDiagnostics } from "../../../packages/rendering/src/passes/Prd02ContactShadowsContributor";
@@ -62,7 +63,7 @@ async function fixture() {
     createBindGroup(group: typeof groups[number]) { groups.push(group); return group; },
     createCommandEncoder: (descriptor: { label: string }) => ({
       beginRenderPass: () => ({
-        setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {},
+        setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {}, setStencilReference() {},
         draw() {}, drawIndexed() {}, end() {}
       }),
       finish: () => ({ label: descriptor.label })
@@ -187,6 +188,11 @@ describe("native WebGPU contact shadow producer", () => {
     expect(mask?.texture).toBe(ctx.blackboard.get("prd02.contactShadowMask"));
     expect(mask).toMatchObject({ width: 32, height: 24, strength: 0.7 });
     expect(mask!.texture.width).toBe(16);
+    const token = { scopeId: ctx.postScopeId!, frameId: ctx.frameIndex, viewId: ctx.viewId! };
+    const requirement = { id: "contact-mask", contactMask: true };
+    bindPostContactFrame(token, ctx);
+    expect(collectCustomPassTextures(requirement, ctx, token)?.[0]?.texture).toBe(mask!.texture);
+    expect(collectCustomPassTextures(requirement, ctx, { ...token, viewId: "other" })).toBeNull();
     expect(f.layouts.flatMap(layout => layout.entries).some(entry => entry.texture?.sampleType === "depth")).toBe(true);
     const sourceDepth = f.textures.find(texture => texture.descriptor.label === "a3d.prd02.contactDepth-depth")!;
     expect(f.groups.some(group => group.entries.some(entry =>

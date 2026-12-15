@@ -42,6 +42,21 @@ export interface AuraOrbitRig extends AuraCameraRig {
   dragBy(dxPx: number, dyPx: number, sensitivityDegPerPx?: number): void;
 }
 
+/** Shared with the initial viewer camera so the first orbit step preserves the pose. */
+export function orbitEye(target: AuraVec3, distance: number, yaw: number, pitch: number): AuraVec3 {
+  const yr = yaw * DEG;
+  const pr = pitch * DEG;
+  return add(target, mul([
+    Math.sin(yr) * Math.cos(pr),
+    Math.sin(pr),
+    Math.cos(yr) * Math.cos(pr)
+  ], distance));
+}
+
+export function orbitNear(distance: number): number {
+  return Math.max(0.05, 0.02 * distance);
+}
+
 export function createOrbitRig(o: OrbitRigOptions = {}): AuraOrbitRig {
   const distance = o.distance ?? 6;
   const [pitchMin, pitchMax] = o.pitchLimits ?? [-85, 85];
@@ -96,14 +111,7 @@ export function createOrbitRig(o: OrbitRigOptions = {}): AuraOrbitRig {
 
       yaw = springDamp(yaw, yawT, halflife, ctx.dt);
       pitch = springDamp(pitch, pitchT, halflife, ctx.dt);
-      const yr = yaw * DEG;
-      const pr = pitch * DEG;
-      const dir: AuraVec3 = [
-        Math.sin(yr) * Math.cos(pr),
-        Math.sin(pr),
-        Math.cos(yr) * Math.cos(pr)
-      ];
-      const desiredEye = add(target, mul(dir, dist));
+      const desiredEye = orbitEye(target, dist, yaw, pitch);
       let eye = desiredEye;
       if (o.collision) {
         const probe = ref === undefined ? ctx.probe : probeForSubject(ctx.probe, ref);
@@ -122,7 +130,7 @@ export function createOrbitRig(o: OrbitRigOptions = {}): AuraOrbitRig {
         up,
         roll: 0,
         fov,
-        near: Math.max(0.05, 0.02 * dist),
+        near: orbitNear(dist),
         far: ctx.previous.far
       };
     }

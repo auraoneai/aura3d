@@ -147,7 +147,9 @@ export function readGL(gl, targets, width, height) {
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) ids[y * width + x] = rgba[((height - 1 - y) * width + x) * 4];
     }
-    return { radiance, ids };
+    if (!targets.normals) return { radiance, ids };
+    read(targets.normals, gl.RGBA, gl.FLOAT, new Float32Array(bytes));
+    return { radiance, ids, normals: rgb(new Float32Array(bytes), width, height, width * 4, true) };
   } finally {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, saved);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
@@ -170,12 +172,14 @@ export async function readGPU(device, targets, width, height) {
   try {
     const colorStride = copy(targets.radiance, "rgba32float", 16);
     const idStride = copy(targets.ids, "r32uint", 4);
+    const normalStride = targets.normals && copy(targets.normals, "rgba32float", 16);
     device.queue.submit([encoder.finish()]);
     await Promise.all(buffers.map(buffer => buffer.mapAsync(GPUMapMode.READ)));
     const radiance = rgb(new Float32Array(buffers[0].getMappedRange()), width, height, colorStride, false);
     const raw = new Uint32Array(buffers[1].getMappedRange());
     const ids = new Uint32Array(width * height);
     for (let y = 0; y < height; y++) ids.set(raw.subarray(y * idStride, y * idStride + width), y * width);
-    return { ids, radiance };
+    if (!normalStride) return { ids, radiance };
+    return { ids, radiance, normals: rgb(new Float32Array(buffers[2].getMappedRange()), width, height, normalStride, false) };
   } finally { for (const buffer of buffers) buffer.destroy(); }
 }

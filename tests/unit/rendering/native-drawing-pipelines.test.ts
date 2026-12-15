@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DeferredPipeline, nativeDrawingSceneFromRenderItems, prepareNativeDrawing, type NativeDrawingFrame, type NativeDrawingScene } from "../../../packages/rendering/src/webgpu/DeferredPipeline";
+import { createPassRing } from "../../../packages/rendering/src/webgpu/PassTimestamps";
 import { buildMeshlets, meshletIntersectsFrustum, MeshletPipeline } from "../../../packages/rendering/src/webgpu/MeshletPipeline";
 import { buildMeshletHierarchy, selectVisibleMeshlets } from "../../../packages/rendering/src/webgpu/MeshletHierarchy";
 import { VisibilityBufferPipeline } from "../../../packages/rendering/src/webgpu/VisibilityBufferPipeline";
@@ -15,7 +16,9 @@ function scene(): NativeDrawingScene {
     materials: [{ baseColor: [1, 0, 0, 1], shading: "unlit" }, { baseColor: [0, 1, 0, 1], emissive: [.1, 0, 0], shading: "lambert" }]
   };
 }
-function frame(): NativeDrawingFrame { return { scene: scene(), surface: { view: {}, width: 8, height: 8 }, viewProjection: identity }; }
+function frame() {
+  return { scene: scene(), surface: { view: {}, width: 8, height: 8 }, viewProjection: identity } satisfies NativeDrawingFrame;
+}
 function device(limits: Record<string, number> = {}) {
   const resources: { descriptor: Record<string, unknown>; destroy: ReturnType<typeof vi.fn> }[] = [];
   const pipelines: Record<string, unknown>[] = [];
@@ -23,6 +26,7 @@ function device(limits: Record<string, number> = {}) {
   const uploads: Uint8Array[] = [];
   const passes: { descriptor: Record<string, unknown>; draws: number[][]; groups: unknown[]; indirect: number[] }[] = [];
   const computeDispatches: number[] = [];
+  const computeDescriptors: object[] = [];
   const commandOrder: string[] = [];
   let finish!: () => void;
   const completion = new Promise<void>(resolve => { finish = resolve; });
@@ -38,15 +42,35 @@ function device(limits: Record<string, number> = {}) {
     createRenderPipeline(descriptor: Record<string, unknown>) { pipelines.push(descriptor); return { getBindGroupLayout: () => ({}) }; },
     createComputePipeline(descriptor: Record<string, unknown>) { pipelines.push(descriptor); return { getBindGroupLayout: () => ({}) }; },
     createBindGroup(descriptor: Record<string, unknown>) { return descriptor; },
-    createCommandEncoder() { return { beginComputePass() { return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups(count: number) { computeDispatches.push(count); commandOrder.push("dispatch"); }, end() { commandOrder.push("end-compute"); } }; }, beginRenderPass(descriptor: Record<string, unknown>) {
+    createCommandEncoder() { return { beginComputePass(descriptor: object = {}) { computeDescriptors.push(descriptor); return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups(count: number) { computeDispatches.push(count); commandOrder.push("dispatch"); }, end() { commandOrder.push("end-compute"); } }; }, beginRenderPass(descriptor: Record<string, unknown>) {
       const trace: { descriptor: Record<string, unknown>; draws: number[][]; groups: unknown[]; indirect: number[] } = { descriptor, draws: [], groups: [], indirect: [] }; passes.push(trace);
       return { setPipeline() {}, setBindGroup(_index: number, group: unknown) { trace.groups.push(group); }, setVertexBuffer() {}, draw(...args: number[]) { trace.draws.push(args); }, drawIndirect(_buffer: unknown, offset: number) { trace.indirect.push(offset); commandOrder.push("draw-indirect"); }, end() {} };
     }, finish: () => ({}) }; }
   };
-  return { native, resources, pipelines, modules, uploads, passes, computeDispatches, commandOrder, finish };
+  return { native, resources, pipelines, modules, uploads, passes, computeDescriptors, computeDispatches, commandOrder, finish };
 }
 
 describe("native drawing paths", () => {
+  it("writes consecutive native timestamp pairs on the actual meshlet cull and raster descriptors", () => {
+    const mock = device();
+    const queries = { destroy: vi.fn() };
+    Object.assign(mock.native, { createQuerySet: () => queries });
+    const pipeline = new MeshletPipeline(mock.native, { outputFormat: "rgba8unorm", maxVertices: 3, maxTriangles: 1 });
+    const ring = createPassRing(mock.native, 1, 2);
+    const capture = ring.begin(9);
+    try {
+      pipeline.render(frame());
+      expect(mock.computeDescriptors[0]).toMatchObject({ timestampWrites: {
+        querySet: queries, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1
+      } });
+      expect(mock.passes[0]?.descriptor).toMatchObject({ timestampWrites: {
+        querySet: queries, beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3
+      } });
+      expect(capture.snapshot().passes.map(pass => pass.kind)).toEqual(["compute", "render"]);
+    } finally { ring.dispose(); pipeline.dispose(); mock.finish(); }
+    expect(queries.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it("executes a real deferred G-buffer and resolve and retires every GPU allocation after the fence", async () => {
     const mock = device(); const pipeline = new DeferredPipeline(mock.native, { outputFormat: "rgba8unorm" });
     expect(pipeline.render(frame())).toMatchObject({ requested: "deferred", active: "deferred", drawCalls: 2, triangles: 2 });
@@ -176,7 +200,18 @@ describe("native drawing paths", () => {
     const borrowed = { colorView: input.surface.view, depthAttachmentView: {}, depthSampleView: {},
       colorFormat: "rgba32float", depthFormat: "depth24plus-stencil8", width: 8, height: 8, sampleCount: 1,
       loadOp: "clear" as const, depthClearValue: 1, stencilClearValue: 0, clearColor: [0, 0, 0, 1] as const, submit: vi.fn() };
-    const result = pipeline.render({ ...input, deferredAttachments: borrowed });
+    const ids = {};
+    if (pipeline instanceof VisibilityBufferPipeline) {
+      expect(() => pipeline.render({ ...input, deferredAttachments: borrowed }, borrowed.colorView)).toThrow(/distinct attachment/);
+      expect(borrowed.submit).not.toHaveBeenCalled();
+    }
+    const result = pipeline instanceof VisibilityBufferPipeline
+      ? pipeline.render({ ...input, deferredAttachments: borrowed }, ids)
+      : pipeline.render({ ...input, deferredAttachments: borrowed });
+    if (pipeline instanceof VisibilityBufferPipeline) {
+      const attachments = mock.passes[0]!.descriptor.colorAttachments as { view: unknown }[];
+      expect(attachments[0]!.view).toBe(ids);
+    }
     expect(result.active).toBe(Constructor === MeshletPipeline ? "meshlet" : "visibility");
     expect(mock.passes[0]!.descriptor.depthStencilAttachment).toMatchObject({
       view: borrowed.depthAttachmentView, stencilLoadOp: "clear", stencilStoreOp: "store"
@@ -260,6 +295,15 @@ describe("native drawing paths", () => {
     expect(Array.from(converted.triangleMaterials)).toEqual([0]);
     expect(prepareNativeDrawing(converted).triangleCount).toBe(1);
     expect(nativeDrawingSceneFromRenderItems([{ ...item, drawRange: { start: 0, count: 0 } }]).positions).toHaveLength(0);
+  });
+
+  it("preserves constant opaque unlit masks without admitting translucent or invalid cutoffs", () => {
+    const convert = (alphaTest: number, alpha = 1) => nativeDrawingSceneFromRenderItems([
+      { geometry: Geometry.triangle(), material: new UnlitMaterial({ color: [1, 0, 0, alpha], alphaTest }) }
+    ]);
+    expect(prepareNativeDrawing(convert(1)).triangleCount).toBe(1);
+    expect(() => convert(0.5, 0.25)).toThrow(/transparent/);
+    expect(() => convert(1.1)).toThrow(/alphaCutoff/);
   });
 
   it("rejects unsupported transparent/deformed scenes and malformed triangle data before submission", () => {

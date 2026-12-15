@@ -253,7 +253,9 @@ export class AssetManager {
             ...request,
             signal: controller.signal,
             onProgress: (event) => {
-              for (const subscriber of [...subscribers]) {
+              // A callback may abort a later subscriber during this dispatch.
+              // Live Set iteration skips subscribers removed before their turn.
+              for (const subscriber of subscribers) {
                 try { subscriber.onProgress?.(event); } catch { /* Observers do not own the request. */ }
               }
             }

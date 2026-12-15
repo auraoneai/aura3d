@@ -10,7 +10,7 @@
  * column-major constructor semantics.
  */
 
-export type AuraToneOperator = "none" | "linear" | "reinhard" | "aces" | "agx" | "neutral";
+export type AuraToneOperator = "none" | "linear" | "reinhard" | "aces" | "agx" | "neutral" | "cineon";
 export type Vec3 = readonly [number, number, number];
 type MatrixRows = readonly [Vec3, Vec3, Vec3];
 
@@ -122,6 +122,7 @@ export function applyToneOperator(operator: AuraToneOperator, color: Vec3, expos
   switch (operator) {
     case "none":
     case "linear": return linearToneMapping(color, exposure);
+    case "cineon": return cineonToneMapping(color, exposure);
     case "reinhard": return reinhardToneMapping(color, exposure);
     case "aces": return acesFilmicToneMapping(color, exposure);
     case "agx": return agxToneMapping(color, exposure);
@@ -133,4 +134,4 @@ export function applyToneOperator(operator: AuraToneOperator, color: Vec3, expos
   }
 }
 
-export const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "none">[] = ["linear", "reinhard", "aces", "agx", "neutral"];
+export const POST_TONE_OPERATORS: readonly Exclude<AuraToneOperator, "none">[] = ["linear", "reinhard", "aces", "agx", "neutral", "cineon"];

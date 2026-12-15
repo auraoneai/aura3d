@@ -268,9 +268,13 @@ describe("standard PBR texture slots: shadow depth", () => {
     expect(resolvePrd02ShadowCasterVariant(item(displaced()), flags, tier, depthFeatures).features["parity.displacementMap"]).toBe("uv0");
   });
 
-  it("leaves a skinned caster on its own depth deformation", () => {
+  it("displaces after skinning on the skinned depth path", () => {
     const input: ShaderFeatureSelectInput = { item: item(displaced(), VertexFormat.P3N3T2, { skinning: {} } as Partial<RenderItem>), pass: "depth", tier, flags };
-    expect(displacementMapDepthFeature.select(input)).toBeUndefined();
+    expect(displacementMapDepthFeature.select(input)).toBe("uv0");
+    const key = resolvePrd02ShadowCasterVariant(item(displaced()), flags, tier, depthFeatures);
+    const { vertex } = prd02DepthWgsl({ ...key, skinning: 4 }, depthFeatures).webgpu;
+    expect(vertex).toContain("skin * vec4f(normal, 0.0)");
+    expect(vertex.indexOf("var skin =")).toBeLessThan(vertex.indexOf("let displacementNormal ="));
   });
 
   it("splices the displacement into the GLSL depth vertex stage ahead of the geometry transform", () => {
@@ -278,8 +282,8 @@ describe("standard PBR texture slots: shadow depth", () => {
     const base = "#define A3D_DEPTH_ALPHA_MAP 0\n#define A3D_DEPTH_ALPHA_UV1 0\nlayout(location = 0) in vec3 a_position;\nvoid main() {\n  vec4 local = vec4(a_position, 1.0);\n  vec4 a3dGeometryLocal = u_geometryMatrix * vec4(local.xyz, 1.0);\n  gl_Position = a3dGeometryLocal;\n}";
     const vertex = composeDepthDeformVertex(base, key, depthFeatures);
     expect(vertex).toContain("layout(location = 1) in vec3 a_normal;");
-    expect(vertex).toContain("localPos.xyz += a_normal / a3dStdNormalLength");
-    expect(vertex.indexOf("a3dDeform(local, a3dDeformNormal, a3dDeformTangent);")).toBeLessThan(vertex.indexOf("vec4 a3dGeometryLocal ="));
+    expect(vertex).toContain("localPos.xyz += localNormal / a3dStdNormalLength");
+    expect(vertex.indexOf("a3dDisplaceDepth(local, a3dDeformNormal, a3dDeformTangent);")).toBeLessThan(vertex.indexOf("vec4 a3dGeometryLocal ="));
     expect(prd02DepthVariantDefines(key, depthFeatures)).toMatchObject({ A3D_STD_DISPLACEMENT_MAP: 1 });
   });
 
@@ -288,7 +292,7 @@ describe("standard PBR texture slots: shadow depth", () => {
     const native = prd02DepthWgsl(key, depthFeatures);
     expect(native.webgpu.vertex).toContain("@location(1) normal: vec3<f32>, @location(2) displacementUv: vec2<f32>");
     expect(native.webgpu.vertex).toContain("aura.u_displacementScale + aura.u_displacementBias");
-    expect(native.webgpu.vertex.indexOf("local = vec4<f32>(local.xyz + normal / stdDisplacementLength * stdHeight, local.w);"))
+    expect(native.webgpu.vertex.indexOf("local = vec4<f32>(local.xyz + displacementNormal / stdDisplacementLength * stdHeight, local.w);"))
       .toBeLessThan(native.webgpu.vertex.indexOf("let geometryLocal = aura.u_geometryMatrix"));
     expect(native.portableBindings.map((entry) => entry.name)).toEqual(expect.arrayContaining([
       "u_displacementTexture", "u_displacementScale", "u_displacementBias", "u_displacementTextureOffset", "u_displacementTextureScale", "u_displacementTextureRotation"

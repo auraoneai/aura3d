@@ -15,7 +15,7 @@ import { timeline } from "./timeline.js";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
-import { loadObjectDocument } from "@aura3d/assets/browser";
+import { loadObjectDocument } from "@aura3d/assets/runtime";
 import { validateClippingGroup } from "@aura3d/rendering";
 import { AuraClipGroup, type AuraClipGroupSnapshot, type AuraClipScope } from "./clipping.js";
 import { assertAuraColorOption } from "../color.js";
@@ -175,6 +175,14 @@ export function resolveFrameAssetRenderScale(bounds: ReturnType<typeof boundsFro
 export class AuraSceneBuilder {
   private readonly nodes: AuraSceneNode[] = [];
   private backgroundColor: AuraColor = DEFAULT_SCENE_BACKGROUND;
+  private transparency?: "sorted" | "weighted";
+
+  transparencyMode(mode: "sorted" | "weighted"): this {
+    if (mode !== "sorted" && mode !== "weighted") throw new AuraRuntimeError("invalid-scene-options", "Expected sorted or weighted transparency");
+    this.transparency = mode;
+    return this;
+  }
+
   private backgroundExplicit = false;
   private backgroundToneMapped = true;
   // threejs-parity L7/SG-10: `background({ texture | cube })` — three's
@@ -207,8 +215,9 @@ export class AuraSceneBuilder {
    * (including instanced and distance-LOD ones), model and `instances.mesh` /
    * `batched.mesh` node renders with `spec` instead of its own material;
    * geometry and per-node transforms are untouched. Pass `null` to restore the
-   * authored materials. Lines, points, sprites and procedural character parts
-   * keep their own materials. Applies to nodes authored before `toJSON()`/mount
+   * authored materials. Set allowOverride to false on a material to exempt it.
+   * Point and sprite graphs replace only matching topologies. Billboard sprites
+   * also accept depth overrides. Applies to nodes authored before `toJSON()`/mount
    * (nodes added later at runtime through the app keep their own material).
    */
   overrideMaterial(spec: AuraMaterialSpec | null): this {
@@ -290,6 +299,7 @@ export class AuraSceneBuilder {
       schema: "aura3d-scene-snapshot/1.0",
       ...(clippingSnapshot ? { clipping: clippingSnapshot } : {}),
       ...(clipping instanceof AuraClipGroup && clippingSnapshot ? { [LIVE_SCENE_CLIPPING]: { group: clipping, snapshot: clippingSnapshot, fingerprint: JSON.stringify(clippingSnapshot) } } : {}),
+      ...(this.transparency ? { transparencyMode: this.transparency } : {}),
       background: this.backgroundExplicit ? this.backgroundColor : (looksFlagOn() ? lookBackdrop(this.nodes) : undefined) ?? this.backgroundColor,
       ...(this.backgroundImageSpec ? { backgroundImage: this.backgroundImageSpec } : {}),
       ...(this.backgroundToneMapped ? {} : { backgroundToneMapped: false as const }),
@@ -318,6 +328,7 @@ export class AuraSceneBuilder {
 
 /** Optional one-shot construction for `scene({ ... })`; every field has a builder method with the same meaning. */
 export interface AuraSceneInit {
+  readonly transparencyMode?: "sorted" | "weighted";
   readonly children?: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
   readonly background?: AuraColor | AuraSceneBackgroundImage;
   readonly camera?: AuraCameraSpec;
@@ -327,7 +338,7 @@ export interface AuraSceneInit {
   readonly clipping?: AuraClipGroup | AuraClipGroupSnapshot;
 }
 
-const SCENE_INIT_KEYS = new Set(["children", "background", "camera", "timeline", "diagnostics", "clipping"]);
+const SCENE_INIT_KEYS = new Set(["children", "background", "camera", "timeline", "diagnostics", "clipping", "transparencyMode"]);
 
 export function scene(init?: AuraSceneInit): AuraSceneBuilder {
   const builder = new AuraSceneBuilder();
@@ -344,6 +355,7 @@ export function scene(init?: AuraSceneInit): AuraSceneBuilder {
     if (!Array.isArray(init.children)) throw new AuraRuntimeError("invalid-scene-options", "scene({ children }) needs an array of nodes.");
     builder.addMany(init.children);
   }
+  if (init.transparencyMode !== undefined) builder.transparencyMode(init.transparencyMode);
   if (init.background !== undefined) builder.background(init.background);
   if (init.camera !== undefined) builder.camera(init.camera);
   if (init.timeline !== undefined) builder.timeline(init.timeline);

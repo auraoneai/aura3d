@@ -1,3 +1,4 @@
+import { measureMobileControl } from "./device-mobile.mjs";
 import { glTimer, gpuTimer, readGL, readGPU } from "./device-gpu.mjs";
 
 async function sha256(bytes) {
@@ -15,12 +16,12 @@ async function loadGraph(job) {
   const graphSha256 = await sha256(bytes);
   const moduleURL = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
   try {
-    const { metadata, runtime, createProbe, fixture, load } = await import(moduleURL);
+    const { metadata, runtime, createProbe, createControlTargets, fixture, load } = await import(moduleURL);
     if (fixture?.id !== job.id || typeof createProbe !== "function" || typeof load !== "function" ||
         metadata?.id !== job.id || metadata.arm !== job.arm ||
         (job.arm === "aura" ? (!runtime.aura || runtime.three) :
           (runtime.aura || String(runtime.three?.REVISION) !== "187"))) throw new Error("isolated arm mismatch");
-    return { metadata, graphSha256, runtime, createProbe, fixture, load };
+    return { metadata, graphSha256, runtime, createProbe, createControlTargets, fixture, load };
   } finally { URL.revokeObjectURL(moduleURL); }
 }
 
@@ -54,9 +55,33 @@ export async function connectDevice(job, graph, canvas, probe) {
     lockfileSha256, assetsSha256, fixtureSha256, graphSha256 };
   const visual = job.mode === "visual";
   const gl = job.backend === "webgl2";
+  let nativeControl, pendingCapture;
   let timer, gpu, scene, start, elapsed, firstDrawMs, firstUsefulMs, peakBytes = 0;
   const samples = [];
+  const mobile = (frame, context) => id === "B10" ? {
+    mobileControl: measureMobileControl(canvas, scene.selector, frame, (context ?? scene.context()).dom, graph.fixture.pickTarget)
+  } : {};
   const options = {
+    captureMasks: visual,
+    ...(visual && id === "B03" && job.roomPass ? { variant: job.roomPass } : {}),
+    ...(visual && id === "B01" ? { coatPass: job.coatPass } : {}),
+    ...(visual && id === "B02" ? { absorptionPass: job.absorptionPass } : {}),
+    ...(visual && id === "B05" ? { waterIsolation: job.waterIsolation } : {}),
+    ...(visual && id === "B06" ? { b06ShadowPass: job.b06ShadowPass } : {}),
+    ...(visual && id === "B08" ? { revealEdge: job.revealEdge } : {}),
+    ...(visual && id === "B10" ? { mobilePass: job.mobilePass } : {}),
+    ...(visual && arm === "aura" ? {
+      requestTargets(app, frame, objectIds, captureOptions) {
+        if (pendingCapture || !app || app !== scene?.context().app || app.canvas !== canvas ||
+            !(objectIds instanceof Map) || !objectIds.size) throw new Error("invalid attachment request");
+        const maskCount = graph.fixture.masks.length;
+        for (const id of objectIds.values()) {
+          if (!Number.isInteger(id) || id < 0 || id > maskCount) throw new Error("unknown fixture region");
+        }
+        app.requestFrameCapture(frame, objectIds, captureOptions);
+        pendingCapture = { app, frame };
+      }
+    } : {}),
     ...runtime, canvas, backend: job.backend, quality: job.quality,
     async load(params) {
       const { width, height, resizeWidth, resizeHeight, seed, recipe, loop, backend, quality } = params;
@@ -96,7 +121,7 @@ export async function connectDevice(job, graph, canvas, probe) {
       if (visual || index >= job.warmup) timer.end();
       if (canvas.width !== frame.width || canvas.height !== frame.height) throw new Error("native render dimensions changed");
       if (visual) return;
-      const sample = probe.sample({ index, frame, scene, gpu });
+      const sample = { ...probe.sample({ index, frame, scene, gpu }), ...mobile(frame) };
       if (sample.missingDraws !== 0 || sample.fallback !== false || sample.errors?.length !== 0 ||
           !Number.isSafeInteger(sample.gpuBytes) || sample.gpuBytes <= 0 || !sample.passes?.some(p => p.draws > 0)) {
         throw new Error("missing or invalid device counters at frame " + index);
@@ -114,11 +139,34 @@ export async function connectDevice(job, graph, canvas, probe) {
       if (!visual || context.canvas !== canvas) throw new Error("unexpected attachment request");
       // Snapshot before yielding to the compositor (preserveDrawingBuffer may be false).
       const { width, height } = canvas;
-      const targets = probe.attachments(context);
-      const sample = probe.sample({ context, index: context.frame.index, frame: context.frame, scene, gpu });
+      const sample = { ...probe.sample({ context, index: context.frame.index, frame: context.frame, scene, gpu }),
+        ...mobile(context.frame, context) };
+      const pairedMirror = id === "B03" && job.roomPass === "direct" && context.roomPass === "direct" &&
+        context.unsupportedMasks?.length === 1 && context.unsupportedMasks[0] === "off-screen-chair";
+      if (context.unsupportedMasks?.length && !pairedMirror) {
+        throw new Error("unresolved projected masks for " + id + ": " + context.unsupportedMasks.join(", "));
+      }
+      let captured;
+      if (arm === "aura") {
+        if (pendingCapture?.app !== context.app || pendingCapture?.frame !== context.frame) {
+          throw new Error("capture was not requested for this app and frame");
+        }
+        captured = context.app.getFrameCapture(context.frame);
+        pendingCapture = undefined;
+      } else {
+        nativeControl ??= graph.createControlTargets({ ...context, canvas, three: runtime.three });
+        captured = nativeControl.capture(context.frame);
+      }
+      const targets = probe.attachments({ ...context, targets: captured });
       const [display, planes, [gpuMs]] = await Promise.all([png(canvas),
         (gl ? readGL : readGPU)(gpu, targets, width, height), timer.resolve()]);
       const { taskMs, compileMs, heapBytes, gpuBytes, transferBytes, ...record } = sample;
+      const variant = { B01: "coatPass", B02: "absorptionPass", B03: "roomPass", B05: "waterIsolation", B06: "b06ShadowPass", B08: "revealEdge", B10: "mobilePass" }[id];
+      if (variant && job[variant] !== undefined) {
+        if (context[variant] !== job[variant]) throw new Error("incorrect fixture pass: " + variant);
+        record[variant] = context[variant];
+      }
+      if (id === "B05" && job.waterIsolation === "full") record.waterObservation = context.readWater(context.frame);
       return { ...record, ...planes, display, timing: { frameMs: elapsed, taskMs, compileMs,
         heapBytes, gpuBytes, transferBytes, gpuMs, gpuValid: true, timer: timer.timer } };
     },
@@ -133,7 +181,7 @@ export async function connectDevice(job, graph, canvas, probe) {
     }
   };
   return { options, identity, async dispose() {
-    try { timer?.dispose(); } finally {
+    try { try { nativeControl?.dispose(); } finally { timer?.dispose(); } } finally {
       try { await probe.dispose?.(); } finally { canvas.remove(); }
     }
   } };
@@ -150,8 +198,9 @@ export async function createDevice(job) {
   const canvas = document.createElement("canvas");
   canvas.width = job.width;
   canvas.height = job.height;
-  canvas.style.width = innerWidth + "px";
-  canvas.style.height = innerHeight + "px";
+  canvas.style.width = job.id === "B10" ? "100vw" : innerWidth + "px";
+  canvas.style.height = job.id === "B10" ? "100vh" : innerHeight + "px";
+  if (job.id === "B10") canvas.style.display = "block";
   document.body.style.margin = "0";
   document.body.append(canvas);
   try { return await connectDevice(job, graph, canvas, await graph.createProbe(canvas, job)); }

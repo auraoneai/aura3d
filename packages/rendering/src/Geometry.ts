@@ -103,6 +103,9 @@ export interface WideLineSegment {
 
 /** A polyline for screen-space fat-line rendering. */
 export interface ScreenSpaceLineSegment {
+  readonly join?: "round" | "none";
+  readonly joinStart?: boolean;
+  readonly joinEnd?: boolean;
   readonly start: readonly [number, number, number];
   readonly end: readonly [number, number, number];
   /** Linear RGBA at each endpoint. Missing colors default to opaque white. */
@@ -213,6 +216,16 @@ function disposeUnownedGeometryBuffer(buffer: GeometryBuffer): void {
  * ```
  */
 export class Geometry {
+  /** UV index for a synthesized frame. Authored tangents have no such restriction. */
+  generatedTangentUvSet?: number;
+  /** Multiply the material tint by this geometry's linear color attribute, including on unlit draws. */
+  useVertexColors?: boolean;
+  /** @internal Opt-in inspection of the last submitted forward program for each scene node. */
+  submittedPrograms?: WeakMap<object, {
+    material: object;
+    features: import("./contracts/program").ProgramFeatures | undefined;
+    uniforms: ReadonlySet<string>;
+  }>;
   private cachedBounds!: Bounds3;
   private boundsBuffer?: VertexBuffer;
   private boundsRevision = -1;
@@ -1905,7 +1918,8 @@ function writeScreenSpaceLineVertices(
       vertices.setAttribute(index, "position", atEnd ? segment.end : segment.start);
       vertices.setAttribute(index, "lineStart", segment.start);
       vertices.setAttribute(index, "lineEnd", segment.end);
-      vertices.setAttribute(index, "lineCorner", corner);
+      const mask = (segment.joinStart ? 1 : 0) + (segment.joinEnd ? 2 : 0) + (segment.join === "round" ? 4 : 0);
+      vertices.setAttribute(index, "lineCorner", mask ? [corner[0] * (1 + mask), corner[1]] : corner);
       vertices.setAttribute(index, "lineDistance", [atEnd ? endDistance : startDistance]);
       vertices.setAttribute(index, "color", atEnd ? endColor : startColor);
       vertices.setAttribute(index, "custom:lineOtherColor", atEnd ? startColor : endColor);

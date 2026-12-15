@@ -213,7 +213,7 @@ describe("line, point and sprite clipping propagation", () => {
         expect(device.drawCommands).toHaveLength(1);
         const uniforms = device.drawCommands[0]!.uniforms!;
         expect(uniforms.get("u_a3dClipGroupCount")).toBe(2);
-        expect(Array.from(uniforms.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 2, 1, 1]);
+        expect(Array.from(uniforms.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 2, 1, 1, ...new Array(24).fill(0)]);
         expect(Array.from((uniforms.get("u_a3dClipPlanes") as Float32Array).slice(0, 12))).toEqual([1, 0, 0, -2, 0, 1, 0, -3, 0, 0, 1, 1]);
         expect((uniforms.get("u_modelMatrix") as Float32Array)[12]).toBe(4);
         if (compiled.item.geometry.topology === "points") expect(uniforms.get("u_pointSize")).toBe(12);
@@ -363,7 +363,7 @@ describe("line, point and sprite clipping propagation", () => {
       expect(draw.renderState?.blend).toBe(true);
       expect(draw.renderState?.depthWrite).toBe(false);
       expect(draw.uniforms!.get("u_a3dClipGroupCount")).toBe(2);
-      expect(Array.from(draw.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+      expect(Array.from(draw.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
       const viewToWorld = draw.uniforms!.get("u_a3dSpriteViewToWorld") as Float32Array;
       const worldToObject = draw.uniforms!.get("u_a3dSpriteWorldToObject") as Float32Array;
       const transform = (matrix: Float32Array, [x, y, z]: readonly [number, number, number]) => [
@@ -410,7 +410,7 @@ describe("line, point and sprite clipping propagation", () => {
       expect(device.drawCommands).toHaveLength(2);
       const depth = device.drawCommands[1]!;
       expect(depth.uniforms!.get("u_a3dClipGroupCount")).toBe(2);
-      expect(Array.from(depth.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+      expect(Array.from(depth.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
       // The depth corners are the forward billboard's object-space corners.
       const model = depth.uniforms!.get("u_a3dClipModel") as ArrayLike<number>;
       for (const expectedCorner of expected) {

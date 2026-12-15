@@ -4,6 +4,7 @@
 // verbatim (table/ball-flow/flippers/plunger/missions/scoring, one widened
 // asset-id type at the port cut); the scene, HUD, input and evidence are new.
 import { game, installQaHooks, type AuraMaterialSpec, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
 // the arcade-neon HUD theme, the flippers touch preset, and game-sfx cues.
@@ -17,6 +18,7 @@ function variantOf<T extends string>(cue: T, count: number): T {
   return (k === 1 ? cue : `${cue}-${k}`) as T;
 }
 import { assets } from "./aura-assets.route";
+import { IMPACT_FX, warmImpactFx } from "./impact-fx";
 import { BANK_IDS, createTableSimulation } from "./gameplay/table";
 import { VaultFlow, type VaultGameEvent } from "./gameplay/ball-flow";
 import { FlipperController } from "./gameplay/flippers";
@@ -134,7 +136,9 @@ const hudBindings = [
 // compatibility globals (`__aura3dGameSnapshot`, `__VAULT_BREAKERS_EVIDENCE__`).
 let latestSnapshot: VaultBreakersEvidence | undefined;
 
+const { renderer } = labAppOptions(readLabFlags());
 const vaultGame = createGame({
+  ...(renderer ? { renderer } : {}),
   id: "showcase-vault-breakers",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
@@ -271,11 +275,11 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
         bumperHitsThisBall += 1;
         lastBumperAt = lampClock;
         cueDirectionEvent("bumper");
-        vaultGame.fx.burst("ring", fastestBallPosition() ?? [0, 0.42, -1.7], { count: 10, color: "#ffd24d" });
+        vaultGame.fx.burst(IMPACT_FX.bumper.kind, fastestBallPosition() ?? [0, 0.42, -1.7], IMPACT_FX.bumper);
         break;
       case "sling":
         lastSlingAt = lampClock;
-        vaultGame.fx.burst("spark", fastestBallPosition() ?? [0, 0.42, 2.1], { count: 8, color: "#ff6a00" });
+        vaultGame.fx.burst(IMPACT_FX.sling.kind, fastestBallPosition() ?? [0, 0.42, 2.1], IMPACT_FX.sling);
         break;
       case "target-down":
         downTargets.add(event.id);
@@ -757,6 +761,7 @@ syncVisuals();
 renderHud();
 publishEvidence();
 void vaultGame.ready().then(() => {
+  warmImpactFx(vaultGame.fx);
   qaReady = true;
   publishEvidence();
 });

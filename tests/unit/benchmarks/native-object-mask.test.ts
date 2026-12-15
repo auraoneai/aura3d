@@ -396,7 +396,8 @@ describe("Aura-only object-mask page", () => {
     f.geometry.dispose(); f.material.dispose(); f.device.dispose();
   });
 
-  it("connects the page, public app, guarded renderer snapshot and mask draw on a mock device", async () => {
+  // The isolated benchmark entry imports the full public engine on its first mount.
+  it("connects the page, public app, guarded renderer snapshot and mask draw on a mock device", { timeout: 20_000 }, async () => {
     class FakeCanvas {
       width = 64; height = 64; clientWidth = 64; clientHeight = 64;
       style: Record<string, string> = {}; dataset: Record<string, string> = {}; parentElement = null;
@@ -409,13 +410,13 @@ describe("Aura-only object-mask page", () => {
     }
     vi.stubGlobal("HTMLCanvasElement", FakeCanvas);
     vi.stubGlobal("WebGL2RenderingContext", { MAX_TEXTURE_SIZE: 4 });
-    vi.stubGlobal("window", { innerWidth: 64, innerHeight: 64, location: { href: "http://localhost/", search: "" }, addEventListener() {}, removeEventListener() {} });
+    // A relabelled MockRenderDevice cannot execute the default HDR post graph.
+    // Disable both 6.0 visual defaults and plain look on this mask-only mock.
+    const location = new URL("http://localhost/?aura3d-defaults=off&a3d-plain-look=0");
+    vi.stubGlobal("location", location);
+    vi.stubGlobal("window", { innerWidth: 64, innerHeight: 64, location, addEventListener() {}, removeEventListener() {} });
     vi.stubGlobal("__AURA3D_VERSION__", "test");
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { queueMicrotask(() => callback(0)); return 1; });
-    // Since 5.5.3 (8e7c24dc0) the plain default look also applies to `qualityProfile: "production"` apps, and its HDR
-    // post graph needs a real WebGL2 host that this relabelled MockRenderDevice is not. The mask pass under test does
-    // not depend on the output stage, so opt out through the supported switch.
-    vi.stubEnv("A3D_PLAIN_LOOK", "0");
     const create = Renderer.create.bind(Renderer);
     let device: MockRenderDevice | undefined;
     vi.spyOn(Renderer, "create").mockImplementation(async (options) => {

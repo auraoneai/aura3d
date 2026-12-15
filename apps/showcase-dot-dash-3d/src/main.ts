@@ -4,11 +4,11 @@ import {
   createAutoplayHarness, createGame, createImpactRig, readAutoplayFlag, warmPrograms
 } from "@aura3d/engine/game";
 import {
-  buildScene, bindApp, syncVisuals, wx, wz, cameraPose, setMotionPrefs, tileToScreen,
+  buildScene, bindApp, syncVisuals, warmTunnelEchoes, wx, wz, cameraPose, setMotionPrefs, tileToScreen,
   CYBER_NEON_LUT, spawnSparkBurst, createActorInterpolator
 } from "./game/world";
 import { ARCADE } from "./game/look";
-import { registerVfxPack, VFX_KINDS, type VfxPrefs } from "./game/vfx";
+import { registerVfxPack, VFX_KINDS, warmBoardEffects, type VfxPrefs } from "./game/vfx";
 import { st, frame, startRun, bootToTitle, evidenceExtra, GHOST_LABEL, AUTOPLAY_RESULTS_SECONDS } from "./game/sim";
 import { mountUI, tickUI, isPaused, autoPause } from "./game/hud";
 import { FRUIT_LABEL, MAZE_ORDER, type MazeId } from "./game/mazes";
@@ -135,6 +135,7 @@ if (isCoarsePointer && !(dprParam > 0)) {
   try { app.setPixelRatio?.(pixelRatioMax); } catch { /* optional */ }
 }
 let appReady = false;
+let disposed = false;
 // A1: shared loading/readiness helper drives the engine shell loading progress.
 const loading = createLoadingProgress({ shell: g.shell });
 loading.set(0.1, "Building board");
@@ -158,6 +159,7 @@ if (isPageHidden()) {
 const FREEZE_MS = Number(params.get("freeze") ?? 0);
 let captureFrozen = false;
 if (FREEZE_MS > 0) setTimeout(() => {
+  if (disposed) return;
   captureFrozen = true;
   try { g.session?.pause?.("user"); } catch { /* */ }
   try { app.pause(); } catch { /* */ }
@@ -197,6 +199,7 @@ window.addEventListener("blur", () => {
   autoPause();
 });
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isPageHidden()) {
     autoPause();
     try { app.pause(); } catch { /* */ }
@@ -298,7 +301,7 @@ function popScore(x: number, y: number, points: number): void {
 }
 
 // QA hooks (window.__AURA_DOT_DASH_3D__): state for specs and capture tools; `sim()` is the live simulation object.
-installQaHooks("dot-dash-3d", {
+const hooks = installQaHooks("dot-dash-3d", {
   ready: () => appReady,
   state: () => evidenceExtra(),
   app: () => app,
@@ -343,15 +346,44 @@ if (AUTOSTART) {
   tickUI();
 }
 
+// A host can retire the app directly. Stop the game runtime's separate frame
+// scheduler before it can step the disposed renderer again.
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  disposed = true;
+  appReady = false;
+  document.removeEventListener("pointerdown", tryHum);
+  document.removeEventListener("keydown", tryHum);
+  hooks.uninstall();
+  void g.dispose();
+});
+
 void loading.track(g.ready(), 1, "Starting").then(async () => {
+  if (disposed) return;
   // Idol wow pass: the courier, hunter and pylon GLBs (about 27 MB, all mounted at boot; hunters parked off-board)
   // stream in after the mount, so their texture upgrades and new program variants used to compile in the first seconds
   // of play (draws skipped: a frozen board). Settle every program, the IBL and every texture upgrade before the loop
   // runs and the loading screen hides (lessons-learned R2).
   loading.set(0.9, "Polishing the board");
   try {
-    await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    // Initial placement can race the node registry. Compile against the mounted board.
+    syncVisuals(0);
+    await warmBoardEffects(app, vfxPrefs, () => disposed, async () => {
+      await warmTunnelEchoes(async () => {
+        await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+        if (disposed) return;
+        // A normal board uses the overhead key. A dash or interception adds
+        // a point light. Chained interceptions can overlap both a dash
+        // and a surge, which uses the three-to-four light shader bucket.
+        try {
+          await app.precompile?.(undefined, { anticipatedDirectLights: [
+            { directional: 1 }, { directional: 1, point: 1 }, { directional: 1, point: 2 }, { directional: 1, point: 4 }
+          ] });
+        } catch { /* Generated light variants are optional on older renderers. */ }
+      }, () => disposed);
+    });
   } catch { /* warm-up is best effort; the game still starts */ }
+  if (disposed) return;
   loading.done("Ready");
   appReady = true;
   // A2: backend selection + readiness report for diagnostics and capture tools (read-only).

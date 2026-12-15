@@ -9,15 +9,16 @@
  *  - Idol broadleaves (default look): the instance transform from `idolTreePlacement` (game/idolArt.ts, the one the
  *    renderer uses) applied to the GLB's measured trunk and canopy (vertex profile of assets/idol/*.glb after the GLB's
  *    own auraRoot normalisation, GLB metres before the instance scale).
- *  - Procedural trees (`buildCourseTreeBatches`, art/proceduralModels.ts; the conifers of the Idol look and every tree of
+ *  - Default conifers use the same pine/cypress placement and model selection as the renderer.
+ *  - Procedural trees (`buildCourseTreeBatches`, art/proceduralModels.ts; every tree of
  *    `?look=original`): scale h / 6.3, base on the lowest ground under the roots, the trunk / oak canopy / pine canopy mesh dims.
  * Trees the shot camera clearance hides (treeClearance.ts) are drawn at zero scale, so they get no collider for that shot
  * (`visibleTreeColliders`). Pure (no engine imports): unit tested offline.
  */
-import { groundUnder, idolBroadleafKey, idolTreePlacement, treeIsBroadleaf } from "./idolArt";
+import { IDOL_GROUND_SINK, groundUnder, idolBroadleafKey, idolTreePlacement, treeIsBroadleaf } from "./idolArt";
 import { makeRng } from "./sim";
 import { treesBlockingShot } from "./treeClearance";
-import type { CourseSpec, HoleSpec, HoleTerrain, TreeObstacle, Vec2 } from "./types";
+import type { CourseSpec, HoleSpec, HoleTerrain, TreeObstacle, Vec2, Vec3 } from "./types";
 
 export interface CourseTreeSpot { readonly x: number; readonly z: number; readonly h: number; readonly yaw: number }
 
@@ -141,11 +142,28 @@ export const PROC_TREE_COLLIDER = {
   pine: { canopyR: 1.9, canopyTopR: 0.3, canopyY0: 1.35, canopyY1: 6.4 }
 } as const;
 
+/** Local metres from the shipped conifer meshes. The tapered crowns cover at
+ * least 95% of foliage vertices, excluding the gap between ground and leaves. */
+export const CONIFER_COLLIDER = {
+  cypress: { trunkR: 0.05, canopyR: 0.50, canopyTopR: 0.19, canopyY0: 0.113, canopyY1: 1.796 },
+  pine: { trunkR: 0.06, canopyR: 0.64, canopyTopR: 0.37, canopyY0: 0.324, canopyY1: 1.878 }
+} as const;
+
+export function coniferKind(ordinal: number): keyof typeof CONIFER_COLLIDER {
+  return ordinal % 3 === 0 ? "cypress" : "pine";
+}
+
+export function coniferPlacement(terrain: HoleTerrain, tr: CourseTreeSpot): { position: Vec3; rotation: Vec3; scale: Vec3 } {
+  const y = groundUnder(terrain.height, tr.x, tr.z, 1.4) - IDOL_GROUND_SINK;
+  const s = Math.max(2.5, tr.h / 1.85);
+  return { position: [tr.x, y, tr.z], rotation: [0, tr.yaw, 0], scale: [s * 0.85, s, s * 0.85] };
+}
+
 export type TreeLook = "idol" | "original";
 
 /** one collider per tree, index-aligned with `trees` (the list main.ts draws) */
 export function treeColliders(terrain: HoleTerrain, trees: readonly CourseTreeSpot[], theme: string, look: TreeLook): TreeObstacle[] {
-  let broadleaf = 0;
+  let broadleaf = 0, conifer = 0;
   return trees.map((tr, i) => {
     const isBroadleaf = treeIsBroadleaf(theme, i);
     if (look === "idol" && isBroadleaf) {
@@ -167,9 +185,19 @@ export function treeColliders(terrain: HoleTerrain, trees: readonly CourseTreeSp
         canopyY1: position[1] + c.canopyY1 * scale[1]
       };
     }
-    // procedural: the Idol look draws its conifers as a conifers-only batch (every one a pine); `?look=original` splits
-    // oak / pine by the same broadleaf rule
-    const oak = look === "original" && isBroadleaf;
+    if (look === "idol") {
+      const profile = CONIFER_COLLIDER[coniferKind(conifer++)];
+      const { position, scale } = coniferPlacement(terrain, tr);
+      return {
+        x: tr.x, z: tr.z,
+        trunkR: profile.trunkR * scale[0],
+        canopyR: profile.canopyR * scale[0],
+        canopyTopR: profile.canopyTopR * scale[0],
+        canopyY0: position[1] + profile.canopyY0 * scale[1],
+        canopyY1: position[1] + profile.canopyY1 * scale[1]
+      };
+    }
+    const oak = isBroadleaf;
     const s = tr.h / PROC_TREE_SCALE_DIV;
     // trunk base as drawn (proceduralModels.ts coniferBaseY): lowest ground under the root spread, sunk a little
     const y = groundUnder(terrain.height, tr.x, tr.z, PROC_TREE_ROOT_SPREAD * s) - PROC_TREE_GROUND_SINK;

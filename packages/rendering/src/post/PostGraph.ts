@@ -17,6 +17,7 @@
  * validates and returns the plan the executor runs (03-S18c).
  */
 
+import type { AoKernelControls } from "./AoKernel";
 import { defineContractSlot, type ContractSlot, type QrFlags } from "../contracts/core";
 import {
   registeredPostPasses,
@@ -62,8 +63,8 @@ export interface PostGraphLike {
 export interface Rgb { readonly r: number; readonly g: number; readonly b: number }
 
 /** §6.3/§8.4 GTAO options. */
-export interface GtaoOptions {
-  readonly mode?: "sao" | "gtao";
+export interface GtaoOptions extends AoKernelControls {
+  readonly mode?: "sao" | "gtao" | "ssao";
   readonly scale?: number;
   readonly bias?: number;
   readonly depthCutoff?: number;
@@ -144,6 +145,8 @@ export interface MotionBlurOptions {
 }
 
 export interface GodRayOptions {
+  readonly shadowLight?: "sun";
+  readonly shadow?: import("../renderer/GodRayShadow").GodRayShadow;
   readonly samples: 32 | 48 | 64;
   readonly decay: number;
   readonly weight: number;
@@ -198,7 +201,7 @@ export interface AutoExposureOptionsV2 {
 /* Stage descriptors — PRD-03 §6.1 fixed order.                          */
 /* ------------------------------------------------------------------ */
 
-export type PostStageInput = "color" | "depth" | "velocity" | "normal" | "reactive";
+export type PostStageInput = "color" | "depth" | "velocity" | "normal" | "reactive" | "previousDepth";
 export type PostTargetFormat = "rgba16f" | "r11g11b10f" | "rgba8" | "r8" | "r32f" | "rg32f" | "rg16f";
 
 export interface PostStageDescriptor {
@@ -221,7 +224,7 @@ export interface PostStageDescriptor {
 function depthPrepEnabled(options: PostPipelineOptions, frame?: PostGraphFrame): boolean {
   return Boolean(options.ao || options.indirectLight || options.ssr || options.godRays || options.dof
     || options.motionBlur || options.antiAliasing === "taa" || options.taa
-    || [...(options.customPasses ?? []), ...registeredPostPasses()].some((pass) => pass.postScopeMatches?.(frame?.scopeId) !== false && pass.inputs.includes("depth")));
+    || [...(options.customPasses ?? []), ...registeredPostPasses()].some((pass) => pass.postScopeMatches?.(frame?.scopeId) !== false && (pass.inputs.includes("depth") || pass.inputs.includes("normal"))));
 }
 
 function autoExposureRequested(options: PostPipelineOptions): boolean {
@@ -244,8 +247,13 @@ export const POST_STAGE_DESCRIPTORS: readonly PostStageDescriptor[] = [
   {
     id: "S2-gtao", space: "linear-hdr", inputs: ["depth"],
     output: { format: "r8", scale: 0.5 },
-    enabled: (o) => Boolean(o.ao) && (o.ao as GtaoOptions).mode !== "sao",
+    enabled: (o) => Boolean(o.ao) && (o.ao as GtaoOptions).mode !== "sao" && (o.ao as GtaoOptions).mode !== "ssao",
     implemented: () => true, phase: 3
+  },
+  {
+    id: "S2-ssao", space: "linear-hdr", inputs: ["depth"],
+    output: { format: "r8", scale: 0.5 },
+    enabled: (o) => (o.ao as GtaoOptions | undefined)?.mode === "ssao", implemented: () => true, phase: 3
   },
   {
     id: "S2-sao", space: "linear-hdr", inputs: ["color", "depth"],
@@ -585,7 +593,7 @@ export function validatePostPassSpace(pass: Pick<PostPassDescriptor, "id" | "ins
 }
 
 function stageSize(descriptor: PostStageDescriptor, frame: PostGraphFrame, options: PostPipelineOptions): { width: number; height: number } {
-  if (descriptor.id === "S2-gtao") return gtaoTargetSize(frame.width, frame.height, (options.ao as GtaoOptions).halfRes);
+  if (descriptor.id === "S2-gtao" || descriptor.id === "S2-ssao") return gtaoTargetSize(frame.width, frame.height, (options.ao as GtaoOptions).halfRes);
   if (descriptor.fixedSize) return { width: descriptor.fixedSize[0], height: descriptor.fixedSize[1] };
   return {
     width: Math.max(1, Math.round(frame.width * descriptor.output.scale)),

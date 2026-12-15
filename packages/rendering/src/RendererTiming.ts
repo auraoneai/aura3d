@@ -18,6 +18,9 @@ export interface RendererTimingSnapshot {
 }
 
 export interface RendererGpuTimingToken {
+  readonly frame?: number;
+  readonly generation?: number;
+  readonly sequence?: number;
   readonly label: string;
 }
 
@@ -47,6 +50,7 @@ export interface RendererGpuTimingResult {
  * land 2-3 frames later and are attributed back to their token by `poll()`.
  */
 export interface RendererGpuScopedTimingBackend extends RendererGpuTimingBackend {
+  beginPassFrame?(frame: number): import("./webgpu/PassTimestamps").NativePassCapture;
   beginScope(name: string): RendererGpuTimingToken;
   endScope(token: RendererGpuTimingToken): void;
   /** Drains settled scope/frame tokens. `durationMs: null` = settled but discarded (disjoint). */
@@ -59,6 +63,7 @@ export interface RendererGpuScopedResult {
   readonly token: RendererGpuTimingToken;
   readonly label: string;
   readonly durationMs: number | null;
+  readonly reason?: string;
 }
 
 export function isScopedGpuTimingBackend(backend: RendererGpuTimingBackend | undefined | null): backend is RendererGpuScopedTimingBackend {

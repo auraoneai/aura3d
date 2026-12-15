@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { transform } from "esbuild";
 import { resolveConfig } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as browserAssets from "@aura3d/assets/browser";
+import * as runtimeAssets from "@aura3d/assets/runtime";
 import { auraDecodersPlugin } from "../../../packages/assets/src/vite/auraDecoders";
 import { createAppAssetDecoders } from "../../../packages/engine/src/agent-api/AssetDecoders";
 import { ensureCompressedTextureSupport } from "../../../packages/assets/src/KTX2BasisTextureTranscoder";
 import { installWorkerAssetsFromUrl, workerUrlWithAssets } from "../../../packages/core/src/workerAssets";
 
-vi.mock("@aura3d/assets/browser", async (original) => {
-  const actual = await original<typeof import("@aura3d/assets/browser")>();
+vi.mock("@aura3d/assets/runtime", async (original) => {
+  const actual = await original<typeof import("@aura3d/assets/runtime")>();
   return { ...actual, createAssetDecoderRegistry: vi.fn(actual.createAssetDecoderRegistry) };
 });
 
@@ -63,7 +63,7 @@ describe("automatic build-scoped decoder deployment", () => {
   });
 
   it("preserves the non-Vite default and prioritizes explicit paths and packaged-worker assets", () => {
-    const factory = vi.mocked(browserAssets.createAssetDecoderRegistry);
+    const factory = vi.mocked(runtimeAssets.createAssetDecoderRegistry);
     const normal = createAppAssetDecoders(undefined, caps, { maxTextureSize: 1024 });
     expect(factory).toHaveBeenLastCalledWith(expect.objectContaining({ basePath: "/aura-decoders/" }));
     normal.dispose();

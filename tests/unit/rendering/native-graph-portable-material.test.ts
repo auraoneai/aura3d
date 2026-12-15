@@ -316,7 +316,14 @@ describe("portable graph material bindings", () => {
         auraGraph_resource_settings: { ...data, value: changed } } };
       const reorderedValue = { ...spec.custom!, uniforms: { ...spec.custom!.uniforms,
         auraGraph_resource_settings: { ...data, value: { layers: data.value.layers.map(({ count, amount, enabled }) => ({ count, amount, enabled })) } } } };
-      expect(customMaterialCacheKey(differentValue)).not.toBe(customMaterialCacheKey(spec.custom!));
+      // Values are per material. Only the recursive layout affects program identity.
+      expect(customMaterialCacheKey(differentValue)).toBe(customMaterialCacheKey(spec.custom!));
+      const other = createCustomShaderMaterial(publicShaderGraph.material({ graph, backend: "wgsl", uniforms: { settings: data.value } }).custom!);
+      try {
+        expect(other.shaderKey).toBe(material.shaderKey);
+        expect(other.getParameter<UniformDataValue>(name)).toEqual(data.value);
+        expect(material.getParameter<UniformDataValue>(name)).toEqual(changed);
+      } finally { other.dispose(); }
       expect(customMaterialCacheKey(reorderedValue)).toBe(customMaterialCacheKey(spec.custom!));
       const differentSchema = { ...spec.custom!, uniforms: { ...spec.custom!.uniforms,
         auraGraph_resource_settings: { ...data, dataType: { kind: "struct" as const, fields: [
@@ -1444,6 +1451,11 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
         expect(source).toContain("aura.u_modelViewProjection * auraGraph_geometryLocal");
         expect(source).toContain("auraGraph_geometryCofactors * auraGraph_geometryNormal");
       }
+      for (const stage of [forward, depth]) {
+        expect(stage.fragment).toContain("uniform vec4 u_a3dClipGroups[8];");
+        expect(stage.fragment).toContain("g < 8;");
+        expect(stage.webgpu!.fragment).toContain("g < 8u;");
+      }
       expect(forward.fragment).toContain("auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)");
       expect(forward.webgpu!.fragment).toContain("auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)");
       expect(depth.vertex).toContain("u_a3dClipModel * auraGraph_geometryLocal");
@@ -1456,7 +1468,7 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       for (const [index, draw] of device.drawCommands.entries()) {
         expect(Array.from(draw.uniforms!.get("u_geometryMatrix") as ArrayLike<number>)).toEqual(Array.from(geometryMatrix));
         expect(draw.uniforms?.get("u_a3dClipGroupCount")).toBe(2);
-        expect(Array.from(draw.uniforms?.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+        expect(Array.from(draw.uniforms?.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
         const localPosition = transform(draw.uniforms!.get("u_geometryMatrix") as Float32Array, [1.5, 0, 0, 1]);
         const world = transform(draw.uniforms!.get(index < 2 ? "u_modelMatrix" : "u_a3dClipModel") as Float32Array, localPosition);
         const raster = transform(draw.uniforms!.get("u_modelViewProjection") as Float32Array, localPosition);
@@ -2239,7 +2251,7 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       for (const label of ["graph-cascade-near", "graph-cascade-far"]) {
         expect(mock.groups.some((group) => group.entries.some((entry) => (entry.resource as { label?: string }).label === label))).toBe(true);
       }
-      expect(mock.modules.some((source) => source.includes("fn auraGraphSunShadow") && source.includes("u_graphCascadeSplits[i]"))).toBe(true);
+      expect(mock.modules.some((source) => source.includes("fn auraGraphSunShadow") && source.includes("a3dCascadeIndex(viewDepth, aura.u_graphCascadeSplits, count)"))).toBe(true);
     } finally { geometry.dispose(); material.dispose(); target.dispose(); nearTexture.dispose(); farTexture.dispose(); inspect.dispose(); device.dispose(); }
   });
 
@@ -2296,6 +2308,8 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
     try {
       const depthKey = material.customDepthShaderKey!;
       const source = globalShaderSource(depthKey)!;
+      expect(source.portableBindings).toContainEqual(expect.objectContaining({ name: "u_auraGraph_resource_offset", kind: "float" }));
+      expect(source.portableBindings).toContainEqual(expect.objectContaining({ name: "u_auraGraph_resource_image", kind: "texture2d", required: false }));
       expect(source.fragment).toContain("float depth = gl_FragCoord.z;");
       expect(source.fragment).toContain("gl_FragDepth = depth;");
       expect(source.fragment).toContain("u_a3dClipPlanes[8]");
@@ -2452,6 +2466,76 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       expect(updatedView.getInt32(signed, true)).toBe(-0x80000000);
       expect(updatedView.getUint32(enabled, true)).toBe(0);
     } finally { material.dispose(); device.dispose(); }
+  });
+
+  it("pairs array and 2D comparison samplers with the declared depth view", async () => {
+    const mock = nativeDevice();
+    const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => mock.native }, device: mock.native });
+    try {
+      const array = device.createRenderTarget({ width: 2, height: 2, dimension: "2d-array", layers: 3, depthCompare: true });
+      const flat = device.createRenderTarget({ width: 2, height: 2, depthCompare: true, depthFormat: "depth16" });
+      expect(flat.depthTexture?.depthAttachment).toMatchObject({ format: "depth16", stencil: false, comparison: true });
+      expect(() => device.createRenderTarget({ width: 2, height: 2, depthCompare: true, depth: false })).toThrow(/single-sample depth/);
+      const sampler = new Sampler({ compare: "greater-equal" });
+      const material = createCustomShaderMaterial({
+        glsl: { fragment: "out vec4 color; void main() { color = vec4(texture(arr, vec4(0.5,0.5,1.,0.5)) + texture(plane, vec3(0.5))); }" },
+        wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { let p = vec2<f32>(0.5); return vec4<f32>(textureSampleCompare(u_arrTexture, u_arrSampler, p, 1, 0.5) + textureSampleCompare(u_planeTexture, u_planeSampler, p, 0.5)); }" },
+        uniforms: {
+          arr: { type: "depth2d-array-compare", value: new TextureBinding({ name: "arr", texture: array.depthTexture!, sampler }) },
+          plane: { type: "depth2d-compare", value: new TextureBinding({ name: "plane", texture: flat.depthTexture!, sampler }) }
+        }
+      });
+      try {
+        expect(material.sources.glsl.fragment).toContain("uniform highp sampler2DArrayShadow u_arr;");
+        expect(material.sources.glsl.fragment).toContain("uniform highp sampler2DShadow u_plane;");
+        const shader = material.compile(device).program!;
+        const uniforms = new MaterialBinding().bind(material, shader).uniforms;
+        device.beginFrame(2, 2);
+        device.setRenderTarget(device.createRenderTarget({ width: 2, height: 2, depth: false }));
+        device.draw({ topology: "triangles", vertexBuffer: device.createBuffer("vertex", 36), vertexFormat: VertexFormat.P3, vertexCount: 3, shader, uniforms });
+        device.endFrame();
+        expect(mock.modules.some(source => source.includes("var u_arrTexture: texture_depth_2d_array;") && source.includes("var u_planeTexture: texture_depth_2d;"))).toBe(true);
+        expect(mock.layouts.some(layout => layout.entries.filter(entry => entry.sampler?.type === "comparison").length === 2)).toBe(true);
+      } finally { material.dispose(); }
+    } finally { device.dispose(); }
+  });
+
+  it("binds shared cube depth views with independent raw and comparison samplers", async () => {
+    const mock = nativeDevice();
+    const samplers = vi.spyOn(mock.native, "createSampler");
+    const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => mock.native }, device: mock.native });
+    const source = device.createRenderTarget({ width: 4, height: 4, dimension: "cube", depthCompare: true, depthPrecision: "float", stencil: false });
+    expect(source.depthTexture?.depthAttachment).toEqual({ format: "depth32f", precision: "float", stencil: false, aspect: "depth-only", comparison: true });
+    expect(source.layerTargets).toHaveLength(6);
+    for (const face of source.layerTargets!) expect(face.depthTexture).toBe(source.depthTexture);
+    const output = device.createRenderTarget({ width: 2, height: 2, depth: false });
+    const vertexBuffer = device.createBuffer("vertex", 36);
+    try {
+      for (const compare of ["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"] as const) {
+        const shadow = new TextureBinding({ name: "shadow", texture: source.depthTexture!, sampler: new Sampler({ compare }) });
+        const spec = {
+          glsl: { fragment: "out vec4 color; void main() { color = vec4(texture(raw, vec3(1.,0.,0.)).r + texture(shadow, vec4(1.,0.,0.,0.5))); }" },
+          wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { let d = vec3<f32>(1,0,0); return vec4<f32>(textureSample(u_rawTexture, u_rawSampler, d) + textureSampleCompare(u_shadowTexture, u_shadowSampler, d, 0.5)); }" },
+          uniforms: { raw: { type: "depth-cube" as const, value: source.depthTexture! }, shadow: { type: "depth-cube-compare" as const, value: shadow } }
+        };
+        const material = createCustomShaderMaterial(spec);
+        try {
+          expect(material.sources.glsl.fragment).toContain("uniform highp samplerCubeShadow u_shadow;");
+          const program = material.compile(device).program!;
+          const uniforms = new MaterialBinding().bind(material, program).uniforms;
+          device.beginFrame(2, 2);
+          device.setRenderTarget(output);
+          device.draw({ topology: "triangles", vertexBuffer, vertexFormat: VertexFormat.P3, vertexCount: 3, shader: program, uniforms });
+          device.endFrame();
+          expect(samplers).toHaveBeenCalledWith(expect.objectContaining({ compare }));
+          expect(mock.modules.some(source => source.includes("var u_shadowSampler: sampler_comparison;") && source.includes("var u_rawTexture: texture_depth_cube;"))).toBe(true);
+          expect(mock.groups.at(-1)!.entries.filter(entry => (entry.resource as { descriptor?: { dimension?: string } }).descriptor?.dimension === "cube")).toHaveLength(2);
+          expect(() => createCustomShaderMaterial({ ...spec, uniforms: { ...spec.uniforms, raw: { type: "depth-cube", value: shadow } } })).toThrow(/non-comparison/);
+        } finally { material.dispose(); }
+      }
+      source.dispose();
+      expect(source.depthTexture!.disposed).toBe(true);
+    } finally { device.dispose(); }
   });
 
   it("binds declared 3D colour and depth target textures and rejects wrong texture kinds", async () => {

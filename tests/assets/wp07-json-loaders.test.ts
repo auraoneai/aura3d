@@ -43,8 +43,14 @@ it("imports two indexed groups, typed colors, bounds and absolute morphs", async
     expect(mesh.indexBuffer!.data).toEqual(new Uint32Array(data.index.array));
     expect(mesh.groups).toEqual(data.groups);
     expect(mesh.drawRange).toEqual(data.drawRange);
-    expect(mesh.bounds).toEqual({ min: [0,0,0], max: [1,1,0] });
-    expect(mesh.morphTargets![0]!.positions[6]).toBe(1);
+    // The base quad stays one unit wide. Culling must also include its fully lifted vertex.
+    const base = geometry.parse({ data: { ...data, morphAttributes: {} } });
+    try {
+      expect(base.bounds).toEqual({ min: [0,0,0], max: [1,1,0] });
+      expect(mesh.toJSON().attributes.find(a => a.name === "position")?.array).toEqual(position.array);
+      expect(mesh.bounds).toEqual({ min: [0,0,0], max: [2,1,0] });
+      expect(Array.from(mesh.morphTargets![0]!.positions)).toEqual([0,0,0, 0,0,0, 1,0,0, 0,0,0]);
+    } finally { base.dispose(); }
     expect(mesh.toJSON().attributes.find(a => a.name === "color")).toMatchObject({ type: "uint8", normalized: true, array: data.attributes.color.array });
     expect(() => geometry.parse({ data: { ...data, index: { ...data.index, array: [0,1,4] } } })).toThrow(/outside/);
   } finally { mesh.dispose(); }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { discoverRoutes, growthIssues, hardwareIssues, reconcileRoutes } from "../../browser/r187-route-roster";
-import { changedState, motion, type Snapshot } from "../../browser/r187-route-observation";
+import { checkSurfaceOpacity, changedState, motion, waitForPresentation, type Snapshot } from "../../browser/r187-route-observation";
 import { trackR187Resources } from "../../browser/r187-native-resources";
 
 describe("r187 route denominator", () => {
@@ -32,6 +32,47 @@ describe("r187 route denominator", () => {
 });
 
 describe("physical device and runtime qualification", () => {
+  it("uses the selected API even after fallback and rejects a lost device", async () => {
+    const renderer = { backendSelection: { active: "webgl2", requested: "webgpu", deviceLost: false } };
+    const marker = { status: "ready", diagnostics: { renderer } };
+    const canvas = { width: 10, height: 10, clientWidth: 10, clientHeight: 10 };
+    vi.stubGlobal("window", { location: { pathname: "/apps/showcase-tidebound/" }, __AURA3D_ROUTE_READY__: marker, __AURA3D_LIVE_APPS__: { count: () => 1 } });
+    vi.stubGlobal("document", { body: { dataset: { aura3dDrawCalls: "3", aura3dRuntimeBackend: "production-runtime", aura3dReady: "true" } },
+      querySelectorAll: () => [canvas] });
+    const page = { waitForFunction: (fn: (arg: unknown) => unknown, arg: unknown) => ({
+      jsonValue: () => fn(arg), dispose: () => {}
+    }) } as unknown as Parameters<typeof waitForPresentation>[0];
+    try {
+      expect(await waitForPresentation(page, "game", false)).toMatchObject({ backend: "webgl2", runtime: "production-runtime" });
+      renderer.backendSelection.deviceLost = true;
+      await expect(waitForPresentation(page, "game", false)).rejects.toThrow("device lost");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it.each(["/apps/showcase-silt-and-signal-port/", "/apps/duneglide/", "/examples/silt-and-signal-port/"])(
+    "waits for the Silt loading screen to clear before recording %s", async pathname => {
+      let covered = true;
+      const canvas = { width: 10, height: 10, clientWidth: 10, clientHeight: 10 };
+      vi.stubGlobal("window", {
+        location: { pathname }, __AURA3D_ROUTE_READY__: { status: "ready" }, __AURA3D_LIVE_APPS__: { count: () => 1 }
+      });
+      vi.stubGlobal("document", {
+        body: { dataset: { aura3dDrawCalls: "171", aura3dReady: "true" } },
+        getElementById: (id: string) => id === "loading" ? { getClientRects: () => covered ? [{}] : [] } : null,
+        querySelectorAll: () => [canvas]
+      });
+      const page = { waitForFunction: (fn: (arg: unknown) => unknown, arg: unknown) => {
+        expect(fn(arg)).toBe(false);
+        covered = false;
+        return { jsonValue: () => fn(arg), dispose: () => {} };
+      } } as unknown as Parameters<typeof waitForPresentation>[0];
+      try {
+        expect(await waitForPresentation(page, pathname.startsWith("/apps/") ? "game" : "example", false))
+          .toMatchObject({ drawCalls: 171, marker: "ready" });
+      } finally { vi.unstubAllGlobals(); }
+    }
+  );
   const device = { cell: "android-adreno", renderer: "Adreno 730", software: false, driver: "v1", ua: "Chrome Android",
     device: "device-a", browserVersion: "143", os: "Android 15", thermalState: "nominal" };
   it("rejects software, mismatched and missing hardware evidence", () => {
@@ -52,6 +93,11 @@ describe("physical device and runtime qualification", () => {
     const sample = (score: number, paused: boolean): Snapshot => ({ frames: [score], state: { score, paused }, memory: {}, atMs: score });
     expect(changedState(sample(1, false), sample(2, false), sample(3, true))).toEqual(["paused"]);
     expect(changedState(sample(1, false), sample(2, false), sample(3, false))).toEqual([]);
+  });
+  it("distinguishes HUD-only WebGPU composites from intentionally transparent scenes", () => {
+    expect(() => checkSurfaceOpacity(true, 0.024)).toThrow("missing from browser composition");
+    expect(() => checkSurfaceOpacity(true, 1)).not.toThrow();
+    expect(() => checkSurfaceOpacity(false, 0.024)).not.toThrow();
   });
   it("rejects HUD-only motion and localizes a moving central actor", async () => {
     const frame = (left: number) => sharp({ create: { width: 128, height: 128, channels: 3, background: "#121212" } })
@@ -121,4 +167,30 @@ describe("WP18 route evidence aggregation", () => {
     expect(issues.some((s) => s.includes("non-candidate lifecycle"))).toBe(true);
     expect(read).not.toHaveBeenCalled();
   });
+});
+
+it("reports uncaptured GPU errors and unexpected loss while allowing normal teardown", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const listen = vi.fn();
+  class Adapter {
+    async requestDevice(reason: string) {
+      return { addEventListener: listen, lost: Promise.resolve({ reason, message: "device detail" }) };
+    }
+  }
+  vi.stubGlobal("window", { GPUAdapter: Adapter });
+  vi.stubGlobal("document", { addEventListener: vi.fn() });
+  try {
+    trackR187Resources();
+    const adapter = new Adapter();
+    await adapter.requestDevice("destroyed");
+    expect(log).not.toHaveBeenCalled();
+    expect(listen).toHaveBeenCalledWith("uncapturederror", expect.any(Function));
+    listen.mock.calls[0]![1]({ error: { message: "invalid pipeline" } });
+    expect(log).toHaveBeenCalledWith("WebGPU uncaptured error", "invalid pipeline");
+    await adapter.requestDevice("unknown");
+    expect(log).toHaveBeenCalledWith("WebGPU device lost", "unknown", "device detail");
+  } finally {
+    log.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });

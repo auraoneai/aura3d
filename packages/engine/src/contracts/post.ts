@@ -31,26 +31,15 @@ export type AuraPostPassOrder = "before-bloom" | "after-bloom" | "before-tonemap
 /**
  * Custom pass inputs are borrowed for the duration of the pass. `color` is
  * the immediately preceding pass, `depth` is linear view depth, and
- * `velocity` is the current-to-previous screen-space motion. `normal`
- * (`u_normal`) holds unit view-space surface normals in `.xyz` that the
- * engine reconstructs once per view and frame from that view's depth under
- * its active depth convention, with surface coverage in `.w` (0 on cleared
- * pixels). It is available at the WebGL2 HDR anchors (`after-depth` through
- * `before-tonemap`) when a camera is active. `reactive` is
- * the red channel of a caller-supplied render-resolution mask: zero allows
- * temporal history and one requests its rejection. WebGL2 HDR passes may
- * sample it as `u_reactive`; the caller must populate a live, single-sample,
- * linear 2D target for the current view and frame and keep it alive through
- * the pass (including deferred passes). The WebGL device must have an active
- * frame. The engine validates its attachment and device but cannot prove that
- * its pixels came from this view or frame. The display tail and WebGPU custom
- * passes do not currently provide `normal` or `reactive`. Depth, velocity,
- * normal and reactive must be produced for the current view; unavailable
- * inputs cause a `POSTPROCESS_INPUT_UNAVAILABLE:<pass>:<input>` diagnostic
- * rather than a fabricated texture. Backend-specific inputs must be
- * explicitly supported.
+ * `velocity` stores unjittered current minus previous UV in XY (bottom-left
+ * on WebGL and translated GLSL WebGPU), with expected previous view depth
+ * in W on the object-motion path. `previousDepth` binds the view's last
+ * linear depth as `u_previousDepth`, zero after reset. `normal` supplies
+ * reconstructed view normals and coverage in `u_normal`. `reactive` binds
+ * the current rejection mask as `u_reactive.r`. Use an HDR anchor for
+ * these guides. Missing guides cause POSTPROCESS_INPUT_UNAVAILABLE.
  */
-export type AuraPostPassInput = "color" | "depth" | "velocity" | "normal" | "reactive";
+export type AuraPostPassInput = "color" | "depth" | "velocity" | "normal" | "reactive" | "previousDepth";
 /**
  * Passes run at `insertAt` in ascending `order`, preserving registration
  * order for equal or absent keys. They render into a graph-owned target and
@@ -61,9 +50,15 @@ export type AuraPostPassInput = "color" | "depth" | "velocity" | "normal" | "rea
  * for a source the generator rejects (structs, `switch`, `#if`), which is otherwise skipped with a console warning.
  */
 export interface AuraCustomPostPass {
+  /** Bind the current directional visibility as u_contactShadowMask. */
+  readonly contactMask?: boolean;
+  readonly reconstruction?: { readonly mode: "spatial" | "temporal" | "reproject"; readonly confidence: number };
+  /** Preserved when a chain renames a built-in pass. */
+  readonly outputRole?: "tone-map" | "film";
   readonly previous?: Readonly<Record<string, NonNullable<AuraCustomPostPass["destination"]>>>;
+  readonly sceneTransition?: import("../agent-api/post/sceneTransition.js").SceneTransitionOptions;
   readonly sceneDraw?: import("../agent-api/post/scenePass.js").ScenePassOptions;
-  readonly maskCost?: { readonly method: "texture"; readonly sceneDraws: 1; readonly fullscreenDraws: 1; readonly readsPerFragment: 1 };
+  readonly maskCost?: { readonly method: "texture" | "stencil"; readonly sceneDraws: 1 | 2; readonly fullscreenDraws: 1; readonly readsPerFragment: 1 };
   /** Optional paired vertex programs, with main / vs_post entry points. */
   readonly vertex?: { readonly glsl: string; readonly wgsl: string };
   /** A caller-owned frame or history target. A resolver may return its replacement after resize. */
@@ -220,6 +215,8 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
    * app.post?.setPassTexture?.("tint", "u_noise", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) }));
    */
   setPassTexture?(passName: string, key: string, texture: AuraTextureRef | null): void;
+  /** Atomically replace the app's ordered stack. Passing null removes it. Independent addChain handles stay live. */
+  setChain?(chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void;
   /**
    * Add an ordered chain of passes built with `effects.chain(...)`. The returned handle enables, reorders, inserts
    * and removes passes and changes their uniforms and textures while the app runs. Optional on surfaces without a
@@ -262,11 +259,17 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
   /** GU47 E-C: switch one of the `setEffect` effects off (dropped from the chain) or back on (authored node plus patches, or the defaults when the scene declares none). Next frame, no scene rebuild. */
   setEffectEnabled(name: string, enabled: boolean): void;
 }
+/** The engine always implements stack replacement on a mounted post surface. */
+export interface MountedPostSurface extends AuraPostSurface {
+  setChain(chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void;
+}
+
 export interface AuraPostDiagnostics { readonly tier: AuraQualityTier; readonly antiAlias: AuraAntiAliasMode; readonly renderPixels: number; readonly pixelRatio: number; readonly renderScale: number; readonly stages: PostGraphReport["stages"]; readonly skipped: PostGraphReport["skipped"]; readonly velocityCoverage: { readonly items: number; readonly withVelocity: number }; }
 // effects factories (bloom, ambientOcclusion, antiAlias, colorGrade, vignette, filmGrain, chromaticAberration, depthOfField, motionBlur): field lists frozen in PRD 03 §APIs; unknown fields throw AuraRuntimeError("POST_FIELD_UNSUPPORTED") before first frame when A3D_QR_POST is on, warn (option-ignored) when off.
 
 /** PR 0a stub surface: addPostPass maps to registerPostPass; setQualityTier records. */
-export class StubPostSurface implements AuraPostSurface {
+export class StubPostSurface implements MountedPostSurface {
+  setChain(_chain: import("../agent-api/post/postChain.js").AuraPostChain | null): void { /* legacy renderer has no programmable post stack */ }
   addPostPass(p: AuraCustomPostPass): () => void {
     return () => { /* pass release on the stub chain is a no-op */ void p; };
   }

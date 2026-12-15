@@ -42,10 +42,12 @@ export function isTrustedTransmissionCapturePass(pass: RenderPass): boolean {
 export function itemReportsTransmissionLobe(item: RenderItem): boolean {
   const material = item.material;
   if (!material) return false;
+  const base = "baseMaterial" in material ? material.baseMaterial : material;
+  if ("graphTransmission" in base && base.graphTransmission === true) return true;
   // Diffuse transmission is a backlit diffuse lobe and volume thickness only
   // modifies an existing refractive path. Neither needs a backdrop by itself.
   const factor = material.getParameter("u_transmissionFactor");
-  if (typeof factor === "number" && Number.isFinite(factor) && factor > 0) return true;
+  if (factor !== undefined) return typeof factor === "number" && Number.isFinite(factor) && factor > 0;
   const texture = material.getParameter("u_transmissionTexture");
   return isTextureBinding(texture) && texture.texture !== null && !texture.texture.disposed &&
     material.getParameter("u_transmissionTextureEnabled") !== 0;
@@ -53,7 +55,16 @@ export function itemReportsTransmissionLobe(item: RenderItem): boolean {
 
 /** Values describe the current frame's submitted capture, not GPU completion. */
 export interface Prd04TransmissionDiagnostics {
+  readonly viewId?: string | number;
+  readonly dispersion?: readonly {
+    readonly itemIndex: number;
+    readonly activeBands: 0 | 1 | 3;
+    readonly bandIors: readonly number[];
+    readonly neutralizedBy: readonly string[];
+  }[];
   readonly targetActive: boolean;
+  readonly width?: number;
+  readonly height?: number;
   readonly format: "rgba16f" | "rgba32f" | "rgba8" | null;
   readonly mipCount: number;
   readonly scale: number | null;
@@ -74,9 +85,35 @@ export function setPrd04TransmissionDiagnostics(frame: FrameContributorContext, 
 export function prd04TransmissionDiagnostics(frame?: FrameContributorContext): Prd04TransmissionDiagnostics {
   const result = frame?.blackboard.get(TRANSMISSION_DIAGNOSTICS_KEY) as Prd04TransmissionDiagnostics | undefined;
   const diagnostics = result ?? INACTIVE_DIAGNOSTICS;
+  const available = diagnostics.targetActive && !!capturedTransmissionTarget(frame);
+  const dispersion: Array<NonNullable<Prd04TransmissionDiagnostics["dispersion"]>[number]> = [];
+  frame?.items.forEach((item, itemIndex) => {
+    const material = item.material;
+    if (!material || ("baseMaterial" in material ? material.baseMaterial : material).disposed) return;
+    const strength = material.getParameter("u_dispersion");
+    const transmitting = itemReportsTransmissionLobe(item);
+    if (!transmitting && !(typeof strength === "number" && strength > 0)) return;
+    const thickness = material.getParameter("u_volumeThicknessFactor");
+    const ior = material.getParameter("u_ior");
+    const center = typeof ior === "number" ? Math.max(ior, 1e-4) : 1.5;
+    const neutralizedBy: string[] = [];
+    if (!transmitting) neutralizedBy.push("transmission-disabled");
+    if (!available) neutralizedBy.push("capture-unavailable");
+    if (!(typeof thickness === "number" && thickness > 0)) neutralizedBy.push("zero-thickness");
+    if (!(typeof strength === "number" && strength > 0)) neutralizedBy.push("zero-dispersion");
+    if (center <= 1) neutralizedBy.push("no-ior-contrast");
+    const spread = typeof strength === "number" ? (center - 1) * 0.025 * strength : 0;
+    const activeBands = !available || !transmitting ? 0 : neutralizedBy.length ? 1 : 3;
+    dispersion.push(Object.freeze({
+      itemIndex, activeBands, neutralizedBy: Object.freeze(neutralizedBy),
+      bandIors: Object.freeze(activeBands === 0 ? [] : activeBands === 1 ? [center] :
+        [Math.max(1e-4, center - spread), center, center + spread])
+    }));
+  });
   return {
     ...diagnostics,
-    ...(diagnostics.targetActive && !capturedTransmissionTarget(frame) ? { targetActive: false, mipCount: 0 } : {}),
+    ...(frame ? { viewId: frame.viewId, dispersion: Object.freeze(dispersion) } : {}),
+    ...(!available ? { targetActive: false, mipCount: 0 } : {}),
     issues: [...diagnostics.issues]
   };
 }

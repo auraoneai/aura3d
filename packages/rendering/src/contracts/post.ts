@@ -10,10 +10,14 @@ import type { AuraToneMappingOperatorLike } from "./output";
 export type PostSpace = "linear-hdr" | "display";
 export type PostInsertAt = "after-depth" | "before-taa" | "after-taa" | "before-tonemap" | "after-tonemap";
 export interface PostPassDescriptor extends RegistryEntry {
+  readonly contactMask?: boolean;
+  /** Active built-in output operation, including runtime noise overrides. */
+  readonly activeOutputRole?: () => "tone-map" | "film" | undefined;
   readonly id: string;                         // "<prdNN>.<name>"
   readonly insertAt: PostInsertAt;
   readonly space: PostSpace;                   // must be "linear-hdr" unless insertAt === "after-tonemap"
-  readonly inputs: readonly ("color" | "depth" | "velocity" | "normal" | "reactive")[];
+  readonly inputs: readonly ("color" | "depth" | "velocity" | "normal" | "reactive" | "previousDepth")[];
+  readonly displaySize?: () => { width: number; height: number };
   readonly fragment: { readonly glsl: string; readonly wgsl?: string };
   readonly uniforms?: (frame: FrameContributorContext) => Readonly<Record<string, number | readonly number[]>>;
   readonly enabled?: (frame: FrameContributorContext) => boolean;
@@ -72,6 +76,8 @@ export interface PostPassDescriptor extends RegistryEntry {
    * under `saveAs`, each entry under its own name, and the chain's colour is left as it was. Up to 3 entries.
    */
   readonly outputs?: readonly PostPassOutput[];
+  /** Live scene planes owned by the scene registration, valid only during this frame. */
+  readonly scenePlanes?: () => readonly { name: string; target: import("../RenderDevice").RenderTarget; index: number }[];
 }
 
 /** One extra colour output of a pass: a name, or a name with a format (default: the format of the pass's space). */
@@ -103,6 +109,9 @@ export function registeredPostPasses(): readonly PostPassDescriptor[] {
 
 export interface PostGraphReport { readonly stages: readonly { readonly name: string; readonly format: string; readonly width: number; readonly height: number; readonly gpuMs?: number }[]; readonly skipped: readonly { readonly name: string; readonly reason: string }[]; }
 export interface PostPipelineOptions {
+  /** Request bounded reuse of WebGPU scene depth-of-field targets between shots. */
+  readonly keepDofTargetsWarm?: boolean;
+  readonly smaaEdgeMode?: "color" | "luma" | "alpha";
   readonly antiAliasing: "msaa" | "taa" | "smaa" | "ssaa" | "fxaa" | "off"; readonly renderScale?: number;
   readonly depthRange: { readonly near: number; readonly far: number; readonly projection: "perspective" | "orthographic" };
   readonly indirectLight?: {
@@ -115,6 +124,7 @@ export interface PostPipelineOptions {
   };
   readonly ao?: unknown; readonly ssr?: unknown; readonly godRays?: unknown; readonly taa?: unknown; readonly dof?: unknown; readonly motionBlur?: unknown;
   readonly exposure: number; readonly bloom?: unknown; readonly toneMapping: AuraToneMappingOperatorLike;
+  readonly customToneCurve?: import("./output").OutputPassOptions["customToneCurve"];
   readonly outputColorSpace?: "srgb" | "display-p3";
   readonly alphaMode?: "opaque" | "straight" | "premultiplied";
   /**
@@ -126,6 +136,8 @@ export interface PostPipelineOptions {
    * does not establish it. Omit for the legacy opaque/coverage contract.
    */
   readonly inputAlphaMode?: "premultiplied";
+  /** Only preset grain yields to an authored film pass. */
+  readonly presetFilmGrain?: boolean;
   readonly grade?: unknown; readonly lut?: unknown; readonly vignette?: unknown; readonly filmGrain?: unknown; readonly chromaticAberration?: unknown;
   readonly dither: boolean; readonly backgroundPassthrough?: boolean; readonly customPasses?: readonly PostPassDescriptor[];
   /** Authored effects run in order; texture-backed inputs must be available when executed. */

@@ -34,6 +34,8 @@ export async function stageDevice({ arm, root, id, installRoot, candidate, lockf
     tsconfigRaw: {}, minifyWhitespace: true,
     stdin: { resolveDir: installed.root, contents: [
       installed.source,
+      ...(arm === "three" ? ['export { createControlTargets } from ' +
+        JSON.stringify(join(import.meta.dirname, "control-targets.mjs")) + ';'] : []),
       'export {createProbe} from ' + JSON.stringify(join(import.meta.dirname, "device-probe.mjs")) + ';',
       'export {fixture, ' + load + ' as load} from ' + JSON.stringify(resolve(import.meta.dirname, "../visual/fixtures", id, "fixture.mjs")) + ';',
       'export const metadata = ' + JSON.stringify(metadata) + ';'
@@ -66,10 +68,10 @@ export async function stageDevice({ arm, root, id, installRoot, candidate, lockf
   // Keep HTTP caching enabled for warm runs. Restrict network access at
   // document level instead of routing requests through Playwright.
   writeFileSync(join(root, "index.html"), `<!doctype html><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>Matched capture</title>`);
-  for (const file of ["device.mjs", "device-gpu.mjs", "matched-arm.mjs"]) {
+  for (const file of ["device.mjs", "device-gpu.mjs", "device-mobile.mjs", "matched-arm.mjs"]) {
     writeFileSync(join(root, file), readFileSync(new URL(file, import.meta.url)));
   }
   const bytes = compiled.outputFiles[0].contents;

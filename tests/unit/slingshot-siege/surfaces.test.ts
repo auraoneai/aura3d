@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { warmIslandViews } from "../../../apps/showcase-slingshot-siege/src/art/surfaces";
 import { CHAPTERS } from "../../../apps/showcase-slingshot-siege/src/game/levels";
 import { buildStage } from "../../../apps/showcase-slingshot-siege/src/game/stage";
 
@@ -45,5 +46,59 @@ describe("slingshot-siege island surfaces (SS47-M2)", () => {
     }
     expect(total).toBeLessThan(512 * 1024);
     expect(existsSync(resolve(DIR, "siege-turf-color.jpg"))).toBe(false);
+  });
+});
+
+describe("island map warmup", () => {
+  const fixture = (draw: () => Promise<void>) => {
+    const route = new AbortController();
+    const frames: number[][] = [];
+    const layers: boolean[][] = [];
+    const layer = () => ({ visible: true, setVisible(value: boolean) { this.visible = value; } });
+    const turf = layer();
+    const rim = layer();
+    const nodes = new Map([["stage-ground", turf], ["stage-ground-rim", rim]]);
+    let eye: number[] = [];
+    let restored = false;
+    const camera = {
+      setPose({ position }: { position: number[] }, options: { cut: boolean }) {
+        expect(options.cut).toBe(true);
+        eye = position;
+      },
+      cut() { expect(restored).toBe(true); }
+    };
+    const stepAsync = async (dt: number) => {
+      expect(dt).toBe(0);
+      layers.push([turf.visible, rim.visible]);
+      await draw();
+      frames.push(eye);
+    };
+    const app = { camera, stepAsync, nodes } as unknown as Parameters<typeof warmIslandViews>[0];
+    const restore = () => { restored = true; eye = [0, 0, 0]; };
+    return { frames, layers, turf, rim, route, restored: () => restored, run: (aspect = 1) => warmIslandViews(app, restore, route.signal, aspect) };
+  };
+
+  it.each([16 / 9, 0.45])("awaits each island view and restores the opening pose at aspect %f", async (aspect) => {
+    const test = fixture(async () => {});
+    await test.run(aspect);
+    expect(test.frames.map(([x]) => x)).toEqual([1.5, 1.5, 1.5, -10.8, -4.5, 1.9, 2.2, 0]);
+    expect(test.layers.slice(0, 3)).toEqual([[false, false], [false, true], [true, true]]);
+    expect(test.layers.slice(3).every(([turf, rim]) => turf && rim)).toBe(true);
+    expect(test.frames[0]![1]! * Math.tan(85 * Math.PI / 360) * aspect).toBeGreaterThan(10.1);
+  });
+
+  it("stops without touching the disposed camera when the route closes during a draw", async () => {
+    const test = fixture(async () => { test.route.abort(); });
+    await test.run();
+    expect(test.frames).toHaveLength(1);
+    expect(test.restored()).toBe(false);
+  });
+
+  it("restores the real camera and propagates a failed draw", async () => {
+    const test = fixture(async () => { throw new Error("draw failed"); });
+    await expect(test.run()).rejects.toThrow("draw failed");
+    expect(test.restored()).toBe(true);
+    expect(test.turf.visible).toBe(true);
+    expect(test.rim.visible).toBe(true);
   });
 });

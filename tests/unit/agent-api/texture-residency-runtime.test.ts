@@ -76,6 +76,9 @@ describe("app texture residency ownership", () => {
     const nearTexture = texture(11), farTexture = texture(22);
     const far = actorFor(farTexture), near = actorFor(nearTexture);
     owner.trackActor(far); owner.trackActor(near);
+    owner.trackActor({ pipeline: { resources: {
+      unmanagedTextureResidency: new Map([[{ label: "video" }, "dynamic source"]])
+    } } } as never);
     owner.beginFrame();
     owner.observeActor(far, [itemAt(10)], [0, 0, 0]);
     owner.observeActor(near, [instanceAt(100, -99)], [0, 0, 0]);
@@ -85,11 +88,34 @@ describe("app texture residency ownership", () => {
     expect(changed).toHaveBeenCalled();
     expect(device.published.has(farTexture)).toBe(false);
     expect(owner.snapshot()).toMatchObject({ usedBytes: 12, residentBytes: 4, residentEntries: 1, overBudget: true });
+    expect(owner.snapshot()).toMatchObject({
+      fallbackEntries: 1, unmanagedEntries: ["video: dynamic source"],
+      bindings: [
+        { visibleMip: null, fallback: true, promotionLatencyMs: null },
+        { visibleMip: 2, fallback: false, promotionLatencyMs: expect.any(Number) }
+      ]
+    });
+    device.holdFences = true;
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
     owner.beginFrame();
     owner.observeActor(far, [itemAt(10)], [10, 0, 0]);
     owner.observeActor(near, [itemAt(1)], [10, 0, 0]);
     owner.endFrame();
     await ticks();
+    try {
+      expect(owner.snapshot()).toMatchObject({ usedBytes: 12, residentBytes: 0, retiringBytes: 4, fallbackEntries: 2 });
+      clock.mockReturnValue(117);
+      device.holdFences = false;
+      device.fences.shift()!();
+      await ticks();
+      expect(owner.snapshot()).toMatchObject({
+        usedBytes: 12, retiringBytes: 0, fallbackEntries: 1,
+        bindings: [
+          { visibleMip: 2, fallback: false, promotionLatencyMs: 17 },
+          { visibleMip: null, fallback: true, promotionLatencyMs: null }
+        ]
+      });
+    } finally { clock.mockRestore(); }
     expect(device.published.get(farTexture)).toMatchObject({ levels: [2], pixels: [22] });
     expect(device.published.has(nearTexture)).toBe(false);
     unsubscribe();

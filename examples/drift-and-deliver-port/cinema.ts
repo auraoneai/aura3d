@@ -41,6 +41,25 @@ export function introPose(t: number, car: CarPose, chase: CamPose): CamPose {
   return { position: mix(from, chase.position, k), target: mix(focus, chase.target, k), fov: 54 + (chase.fov - 54) * k };
 }
 
+/** The first harbour cut and the reverse rail expose buildings and walkers
+ * outside the splash frustum. Draw these views behind the loading panel
+ * with the real street actors placed, without ticking the driving simulation. */
+export function warmIntroViews(
+  car: CarPose,
+  chase: CamPose,
+  setPose: (pose: CamPose) => void,
+  draw: () => void
+): void {
+  try {
+    for (const time of [0, INTRO.harbour, (INTRO.harbour + INTRO.rail) / 2, INTRO.rail]) {
+      setPose(introPose(time, car, chase));
+      draw();
+    }
+  } finally {
+    setPose(chase);
+  }
+}
+
 /** True when the intro should play: shift look, a player start (not manual or autostart QA), motion allowed. */
 export const introWanted = (shiftLook: boolean, manual: boolean, autostart: boolean, reducedMotion: boolean): boolean => shiftLook && !manual && !autostart && !reducedMotion;
 

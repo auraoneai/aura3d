@@ -3,7 +3,7 @@ import { GLTFLoader, LoadContext, createGLTFRenderResources, type DecodedGLTFIma
 import { QUAD_UV, QUAD_UV_FLIPPED, QUAD_UV_MIRRORED, addQuad, GltfBuilder, solidPng, texturedQuad, WHITE, type QuadOptions } from "../../browser/parity-loading-gltf-fixtures";
 
 /**
- * three.js r187 parity, loading step: which glTF texture-coordinate sets reach the two UV attributes of render geometry,
+ * three.js r187 parity, loading step: which glTF texture-coordinate sets reach the four UV attributes of render geometry,
  * and which attribute each texture of a material samples. The documents are synthetic (built in this file).
  */
 const imageDecoder = async (): Promise<DecodedGLTFImage> => ({ width: 1, height: 1, colorSpace: "srgb", data: new Uint8Array([255, 255, 255, 255]) });
@@ -12,7 +12,7 @@ async function load(document: Buffer) {
   const asset = await new GLTFLoader().load({ url: `data:model/gltf+json;base64,${document.toString("base64")}`, format: "gltf" }, new LoadContext());
   const resources = await createGLTFRenderResources(asset, { imageDecoder });
   const geometry = resources.geometryLibrary.get("QuadMesh")!;
-  const read = (semantic: "uv" | "uv1"): number[] | undefined => {
+  const read = (semantic: "uv" | "uv1" | "uv2" | "uv3"): number[] | undefined => {
     if (!geometry.vertexBuffer.format.hasAttribute(semantic)) return undefined;
     const buffer = geometry.getAttributeBuffer(semantic);
     return [0, 1, 2, 3].flatMap((index) => [...buffer.getAttribute(index, semantic)]);
@@ -21,6 +21,8 @@ async function load(document: Buffer) {
     resources,
     uv: read("uv"),
     uv1: read("uv1"),
+    uv2: read("uv2"),
+    uv3: read("uv3"),
     parameter: (name: string) => resources.materialLibrary.get("Textured")!.getParameter(name),
     diagnostics: resources.materialFidelityDiagnostics.filter((diagnostic) => diagnostic.issue === "unsupported-texcoord-set")
       .map(({ slot, texCoord, renderedTexCoord }) => ({ slot, texCoord, renderedTexCoord }))
@@ -48,7 +50,7 @@ function litQuad(emissiveSet: number, quad: QuadOptions, occlusionSet?: number):
 }
 
 describe("glTF texture-coordinate sets in render resources", () => {
-  it("keeps TEXCOORD_0 and TEXCOORD_1 on the two UV attributes for a material that samples set 1", async () => {
+  it("keeps TEXCOORD_0 and TEXCOORD_1 on the four UV attributes for a material that samples set 1", async () => {
     const loaded = await load(litQuad(1, { uv1: QUAD_UV_MIRRORED }));
     try {
       expect(loaded.uv).toEqual([...QUAD_UV]);
@@ -60,36 +62,37 @@ describe("glTF texture-coordinate sets in render resources", () => {
     }
   });
 
-  it("carries TEXCOORD_2 on the second UV attribute when it is the further set a material samples", async () => {
+  it("carries TEXCOORD_2 on uv2 when it is the further set a material samples", async () => {
     const loaded = await load(litQuad(2, { uv1: QUAD_UV_FLIPPED, uv2: QUAD_UV_MIRRORED }));
     try {
       expect(loaded.uv).toEqual([...QUAD_UV]);
-      expect(loaded.uv1).toEqual([...QUAD_UV_MIRRORED]);
-      expect(loaded.parameter("u_emissiveTextureTexCoord")).toBe(1);
+      expect(loaded.uv2).toEqual([...QUAD_UV_MIRRORED]);
+      expect(loaded.parameter("u_emissiveTextureTexCoord")).toBe(2);
       expect(loaded.diagnostics).toEqual([]);
     } finally {
       loaded.resources.dispose();
     }
   });
 
-  it("carries TEXCOORD_3 on the second UV attribute when it is the further set a material samples", async () => {
+  it("carries TEXCOORD_3 on uv3 when it is the further set a material samples", async () => {
     const loaded = await load(litQuad(3, { uv1: QUAD_UV_FLIPPED, uv2: QUAD_UV_FLIPPED, uv3: QUAD_UV_MIRRORED }));
     try {
-      expect(loaded.uv1).toEqual([...QUAD_UV_MIRRORED]);
-      expect(loaded.parameter("u_emissiveTextureTexCoord")).toBe(1);
+      expect(loaded.uv3).toEqual([...QUAD_UV_MIRRORED]);
+      expect(loaded.parameter("u_emissiveTextureTexCoord")).toBe(3);
       expect(loaded.diagnostics).toEqual([]);
     } finally {
       loaded.resources.dispose();
     }
   });
 
-  it("reports the texture that needs a second further set and draws it from TEXCOORD_0", async () => {
+  it("samples two further sets independently", async () => {
     const loaded = await load(litQuad(1, { uv1: QUAD_UV_MIRRORED, uv2: QUAD_UV_FLIPPED }, 2));
     try {
       expect(loaded.uv1).toEqual([...QUAD_UV_MIRRORED]);
       expect(loaded.parameter("u_emissiveTextureTexCoord")).toBe(1);
-      expect(loaded.parameter("u_occlusionTextureTexCoord")).toBe(0);
-      expect(loaded.diagnostics).toEqual([{ slot: "occlusion", texCoord: 2, renderedTexCoord: 0 }]);
+      expect(loaded.parameter("u_occlusionTextureTexCoord")).toBe(2);
+      expect(loaded.uv2).toEqual([...QUAD_UV_FLIPPED]);
+      expect(loaded.diagnostics).toEqual([]);
     } finally {
       loaded.resources.dispose();
     }
@@ -99,8 +102,7 @@ describe("glTF texture-coordinate sets in render resources", () => {
     for (const info of [{ texCoord: 1 }, { extensions: { KHR_texture_transform: { texCoord: 1 } } }]) {
       const loaded = await load(texturedQuad({ slot: "unlit", info, quad: { uv1: QUAD_UV_MIRRORED } }));
       try {
-        // The unlit shader samples the first UV attribute only, so the named set is placed there.
-        expect(loaded.uv, JSON.stringify(info)).toEqual([...QUAD_UV_MIRRORED]);
+        expect(loaded.uv1, JSON.stringify(info)).toEqual([...QUAD_UV_MIRRORED]);
         expect(loaded.diagnostics, JSON.stringify(info)).toEqual([]);
       } finally {
         loaded.resources.dispose();

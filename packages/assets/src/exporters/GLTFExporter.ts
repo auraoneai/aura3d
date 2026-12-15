@@ -877,7 +877,7 @@ export function exportGLTF(scene: AuraExportScene, options: GLTFExportOptions = 
     }
     reference(node.mesh, meshes.length, `${path}.mesh`); reference(node.camera, cameras.length, `${path}.camera`); reference(node.light, lights.length, `${path}.light`); reference(node.skin, skins.length, `${path}.skin`);
     if (node.skin !== undefined && node.mesh === undefined) throw new Error(`GLTF_INVALID_SKIN: ${path} has skin without mesh`);
-    if (node.instances !== undefined && node.skin !== undefined) throw new Error(`GLTF_UNSUPPORTED_INSTANCING: ${path} cannot combine instancing with a skin`);
+    if (node.instances !== undefined && node.skin !== undefined && !scene.meshes?.[node.mesh!]?.primitives.every(p => p.attributes.JOINTS_0 && p.attributes.WEIGHTS_0)) throw new Error(`GLTF_UNSUPPORTED_INSTANCING: ${path} cannot combine instancing with a skin`);
     if (node.skin !== undefined && reachable[i] && !reachable[skinRoots[node.skin]]) throw new Error(`GLTF_INVALID_SKIN: ${path} and its skin joints must belong to the same scene`);
     if (node.weights !== undefined && (node.mesh === undefined || node.weights.length !== meshMorphTargetCount(meshes[node.mesh]))) throw new Error(`GLTF_INVALID_MORPH: ${path}.weights does not match mesh targets`);
     if (node.skin !== undefined && node.mesh !== undefined) {
@@ -906,7 +906,7 @@ export function exportGLTF(scene: AuraExportScene, options: GLTFExportOptions = 
       if (!node.instances || typeof node.instances !== "object" || Array.isArray(node.instances)) throw new Error(`GLTF_INVALID_INSTANCING: ${instancePath} must be an object`);
       const prototype = Object.getPrototypeOf(node.instances);
       if (prototype !== Object.prototype && prototype !== null) throw new Error(`GLTF_INVALID_INSTANCING: ${instancePath} must be a plain object`);
-      unknown(node.instances, ["transforms", "colors"], instancePath);
+      unknown(node.instances, ["transforms", "colors", "streams"], instancePath);
       if (node.mesh === undefined) throw new Error(`GLTF_INVALID_INSTANCING: ${instancePath} requires a mesh`);
       if (!Object.prototype.hasOwnProperty.call(node.instances, "transforms")) throw new Error(`GLTF_INVALID_INSTANCING: ${instancePath}.transforms must be a data property`);
       const values = node.instances.transforms;
@@ -957,7 +957,16 @@ export function exportGLTF(scene: AuraExportScene, options: GLTFExportOptions = 
         for (let component = 0; component < 4; component++) store(rotations, j * 4 + component, decomposed.rotation[component]!, field);
       }
       if (roundedTransform) warn("INSTANCE_TRANSFORM_PRECISION_LOSS", `${instancePath}.transforms`, "Nearly orthogonal matrix columns were rounded to representable TRS values.");
+      const custom: Record<string, number> = Object.create(null);
+      for (const [semantic, stream] of Object.entries(node.instances.streams ?? {})) {
+        if (!/^_[a-zA-Z0-9_]+$/.test(semantic) || semantic === "_COLOR_0" || ![1,2,3,4].includes(stream.itemSize) ||
+            stream.values.length !== count * stream.itemSize || (semantic === "_ID" && (stream.itemSize !== 1 || stream.normalized))) {
+          throw new Error(`GLTF_INVALID_INSTANCING: ${instancePath} invalid stream ${semantic}`);
+        }
+        custom[semantic] = addAccessor(stream, `${instancePath}.${semantic}`, stream.values instanceof Uint32Array ? undefined : 34962);
+      }
       extensions.EXT_mesh_gpu_instancing = { attributes: {
+        ...custom,
         TRANSLATION: addAccessor({ values: translations, itemSize: 3 }, `${instancePath}.TRANSLATION`, 34962),
         ROTATION: addAccessor({ values: rotations, itemSize: 4 }, `${instancePath}.ROTATION`, 34962),
         SCALE: addAccessor({ values: scales, itemSize: 3 }, `${instancePath}.SCALE`, 34962),
@@ -1101,8 +1110,8 @@ export function exportGLTF(scene: AuraExportScene, options: GLTFExportOptions = 
             const extensions = materialDocs[index].extensions as JsonObject | undefined;
             const unlit = extensions?.KHR_materials_unlit !== undefined;
             const specGloss = extensions?.KHR_materials_pbrSpecularGlossiness !== undefined;
-            if ((typeof texCoord !== "number" || texCoord > 1) ||
-                (unlit && (texturePath !== "pbrMetallicRoughness/baseColorTexture" || texCoord !== 0)) ||
+            if ((typeof texCoord !== "number" || !Number.isInteger(texCoord) || texCoord < 0 || texCoord > 3) ||
+                (unlit && texturePath !== "pbrMetallicRoughness/baseColorTexture") ||
                 (specGloss && (texturePath === "pbrMetallicRoughness/baseColorTexture" || texturePath === "pbrMetallicRoughness/metallicRoughnessTexture"))) {
               requiredPointerLost("The required texture transform cannot bind to the exported material or UV set.", cp, origin.provenance.pointer);
             }

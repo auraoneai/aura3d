@@ -1700,7 +1700,11 @@ function buildPlayer() {
       name: "meshy angler",
       castShadow: true,
       receiveShadow: true
-    }).position(0, -0.95, 0).rotation(0, Math.PI * 0.5, 0).scale(1).runtime({ id: "player-model" }),
+    }).position(0, -0.95, 0).rotation(0, Math.PI * 0.5, 0).scale(1)
+      // Match the rig's initial clip so the first demo restart doesn't switch
+      // from the static bind pose to a newly allocated animated skin palette.
+      .animate({ clip: "Idle", loop: true, speed: 1 })
+      .runtime({ id: "player-model" }),
     pelvis
   ], {
     position: [WORLD.playerSpawn.x, WORLD.groundY + 0.95, WORLD.playerSpawn.z],
@@ -1911,7 +1915,7 @@ function buildFish() {
     model(MESHY_EXTRA.tbMeshyFishGlow, {
       name: "fish meshy specimen",
       targetMaxDimension: 1.55,
-      role: "character",
+      role: "primaryCharacter",
       castShadow: true,
       receiveShadow: true
     }).position(0, -0.35, 0).rotation(0, Math.PI / 2, 0)
@@ -2170,6 +2174,29 @@ function castRodPitch(state: SimState): number {
     1
   );
   return -1.12 + (0.96 + 1.12) * smooth(t);
+}
+
+// Idle can reuse a single skin palette. Render two distinct Walk poses under
+// the boot overlay so the first moving frame has both palette textures ready.
+export async function warmAngler(app: AuraApp): Promise<void> {
+  const disposed = () => app.renderTermination?.()?.state === "disposed";
+  if (disposed()) return;
+  const model = app.nodes.get("player-model");
+  if (!model) return;
+  try {
+    model.play("Walk", { loop: true, speed: 1 });
+    await app.stepAsync(0);
+    if (disposed()) return;
+    await app.precompile?.();
+    // The first key is at 1/30 s. Step beyond it before sampling motion.
+    for (let frame = 0; frame < 2; frame++) {
+      if (disposed()) return;
+      await app.stepAsync(1 / 15);
+    }
+  } finally {
+    if (!disposed()) model.play("Idle", { loop: true, speed: 1 });
+  }
+  if (!disposed()) await app.stepAsync(0);
 }
 
 /** Create the state-driven visual rig for an already mounted Tidebound app. */

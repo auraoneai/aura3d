@@ -25,7 +25,9 @@ export interface FormatsResult {
   readonly formats: readonly FormatCase[]; readonly unknownFormat: ErrorReport | null;
   readonly mrt: Attempt<{ readonly attachments: readonly Pixel[]; readonly formats: readonly string[] }>;
   readonly msaa: readonly { readonly format: string; readonly maxSamples: number; readonly renderable: boolean; readonly result: Attempt<{ readonly sampleCount: number; readonly pixel: Pixel }> }[];
-  readonly depth: readonly { readonly depthFormat: string; readonly result: Attempt<{ readonly color: Pixel; readonly sampledDepth: number; readonly depthStorage: string; readonly hasDepthTexture: boolean }> }[];
+  readonly depth: readonly { readonly depthFormat: string; readonly result: Attempt<{ readonly color: Pixel; readonly sampledDepth: number; readonly depthStorage: string; readonly hasDepthTexture: boolean; readonly retired: boolean; readonly stencilColors: readonly Pixel[]; readonly attachment: { format: string; stencil: boolean; precision: string } }> }[];
+  readonly depthCube: Attempt<readonly { compare: string; pixels: readonly Pixel[] }[]>;
+  readonly resizedVolume: Attempt<{ readonly before: readonly number[]; readonly after: readonly number[]; readonly rebound: boolean; readonly retired: boolean }>;
   readonly layered: readonly { readonly id: string; readonly result: Attempt<{ readonly layers: number; readonly dimension: string; readonly values: readonly Pixel[] }> }[];
   readonly data: readonly { readonly format: string; readonly result: Attempt<{ readonly pixels: readonly number[] }> }[];
   readonly dataLayered: readonly { readonly id: string; readonly result: Attempt<{ readonly pixels: readonly number[] }> }[];
@@ -173,10 +175,31 @@ export function assertFormats(result: FormatsResult, backend: "webgl2" | "webgpu
     expect(depth.color, `${label}: the nearer red surface wins the depth test`).toEqual([255, 0, 0, 255]);
     expect(depth.hasDepthTexture, `${label}: depth texture`).toBe(true);
     expect(depth.sampledDepth, `${label}: the sampled depth is the nearer surface (0.25)`).toBeCloseTo(0.25, entry.depthFormat === "depth16" ? 4 : 6);
+    expect(depth.retired, `${label}: resize retires the old attachment`).toBe(true);
+    const stencil = entry.depthFormat.includes("stencil");
+    expect(depth.attachment).toMatchObject({ format: entry.depthFormat, stencil, precision: depth.depthStorage, aspect: "depth-only" });
+    expect(depth.stencilColors, `${label}: stencil rejects 6 and accepts 7 after resize`).toEqual(stencil ? [[0, 0, 255, 255], [0, 0, 255, 255], [255, 0, 0, 255]] : []);
     expect(depth.depthStorage, `${label}: storage class`).toBe(entry.depthFormat.startsWith("depth32f") ? "float" : "fixed");
   }
+  const cube = ok(result.depthCube, `${backend} depth cube`);
+  // Each string compares reference 0.5 to six faces storing 1/8 through 6/8.
+  const predicates: Record<string, string> = { never: "000000", less: "000011", equal: "000100", "less-equal": "000111",
+    greater: "111000", "not-equal": "111011", "greater-equal": "111100", always: "111111" };
+  expect(cube.map(entry => entry.compare)).toEqual(Object.keys(predicates));
+  for (const { compare, pixels } of cube) {
+    expect(pixels).toHaveLength(6);
+    pixels.forEach((pixel, face) => {
+      expect(Math.abs(pixel[0]! - (face + 1) / 8), `${backend} depth cube face ${face}`).toBeLessThanOrEqual(2 ** -24);
+      expect(pixel[1], `${backend} ${compare} face ${face}`).toBe(Number(predicates[compare]![face]));
+    });
+  }
+
 
   // Cube, array and 3D targets: each face, layer and slice keeps its own value after all were written.
+  const rgb = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+  expect(ok(result.resizedVolume, `${backend} sample all RGB slices across resize`)).toEqual({
+    before: rgb.flat(), after: [rgb[1], rgb[2], rgb[0]].flat(), retired: true, rebound: true
+  });
   const layered = new Map(result.layered.map((entry) => [entry.id, entry.result]));
   expect(ok(layered.get("cube-r16f")!, `${backend} cube r16f`).values, "cube faces").toEqual([1.5, 2.5, 3.5, 4.5, 5.5, 6.5].map((value) => [value, 0, 0, 1]));
   expect(ok(layered.get("array-rg8")!, `${backend} array rg8`).values, "array layers").toEqual([[51, 26, 0, 255], [102, 51, 0, 255], [153, 76, 0, 255]]);

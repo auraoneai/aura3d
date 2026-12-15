@@ -128,7 +128,7 @@ import { apexSpeedLines, apexVfxEvents, countSkyDodges, type ApexVfxFrame } from
 import { APEX_CHASE_POSE, SLOW_MO_SECONDS, apexTitleDurationSeconds, apexTitleSequence, chaseCameraOffsets, createApexSlowMo } from "./render/cinematics";
 import { CHASE_CAMERA_BACK, CHASE_CAMERA_UP, createCameraClearance, type ClearanceVehicle } from "./render/cameraClearance";
 import { createApexSmokeAtlas, createApexSparkAtlas, registerApexVfx } from "./art/vfx";
-import { InstancePool, parked } from "./render/instancePool";
+import { InstancePool, parked, warmEmptyPools, warmPoolCapacity } from "./render/instancePool";
 import { apexQaCrops, type QaCrop } from "./render/qa";
 import {
   APEX_PLAYER_WAKE,
@@ -925,7 +925,12 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   });
 
   const req = (id: string) => auraApp.nodes.require(id);
-  const pool = (name: string, capacity: number) => new InstancePool(req(poolId(name)), capacity);
+  const pools: InstancePool[] = [];
+  const pool = (name: string, capacity: number) => {
+    const instances = new InstancePool(req(poolId(name)), capacity);
+    pools.push(instances);
+    return instances;
+  };
 
   // Resolve Player Handles
   const playerHandles: PlayerHandles = {
@@ -2446,6 +2451,38 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     }
   });
 
+  // Drive zero-delta warmup frames explicitly. The regular frame callback
+  // would otherwise advance the simulation and hide the unused model pools.
+  auraApp.pause();
+  // Demos and captures start the run at once; everyone else sees the title card (goal, controls, best) and starts it.
+  if (AUTOSTART) ensureLivePlaying(nativeGame);
+  syncRoadsterWorld(nativeGame);
+  loading.set(0.85);
+  await warmPoolCapacity(pools, () => auraApp.stepAsync(0));
+  await warmEmptyPools(pools, async () => {
+    await warmPrograms(auraApp);
+    // The first collision also introduces a flash light, two atlas sprites
+    // and the smoke and spark flipbooks. Draw them without recording a crash.
+    const cards = [sparkBurstHandle, smokeBurstHandle];
+    try {
+      if (!REDUCED_MOTION) {
+        for (const card of cards) card.setPosition(0, 0.5, -1.15).setVisible(true);
+      }
+      auraApp.effects?.burst("apex-crash", [0, 0.5, -1.15], { camera: false });
+      // Submit the impact before precompile waits for sprite decoding. Keep
+      // the light alive for the second draw with the decoded atlas bound.
+      await auraApp.stepAsync(1 / 60);
+      await warmPrograms(auraApp);
+      await auraApp.stepAsync(0);
+    } finally {
+      for (const card of cards) card.setPosition(0, -50, 0).setVisible(false);
+    }
+    // Let the longest-lived debris (1.1 s) expire before the title frame.
+    await auraApp.stepAsync(1.2);
+  });
+  auraApp.step(0);
+  lastFrameMs = 0;
+
   // Register Aura3D 60 FPS dynamic render loop callback after assets & simulation are ready
   const presenter = createRoadsterPresenter(() => nativeGame);
   nativeGame.afterStep = () => presenter.afterStep();
@@ -2462,12 +2499,6 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     syncRoadsterWorld(nativeGame, live ? viewOf(nativeGame, presenter.present(nativeGame, true)) : nativeGame);
   });
 
-  // Demos and captures start the run at once; everyone else sees the title card (goal, controls, best) and starts it.
-  if (AUTOSTART) ensureLivePlaying(nativeGame);
-  syncRoadsterWorld(nativeGame);
-  // Compile every program (and wait for the environment) before the boot veil lifts (checklist R2)
-  loading.set(0.85);
-  await warmPrograms(auraApp);
   loading.done();
   // AO-C1: three-shot letterboxed title intro on the title card (skippable; none for captures or reduced motion)
   if (!AUTOSTART && !REDUCED_MOTION && nativeGame.mode === "title") playTitleIntro(() => nativeGame.mode !== "title");

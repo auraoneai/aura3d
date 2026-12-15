@@ -2,6 +2,7 @@
  * Emberbow — Aura3D 5.7.2 bootstrap, input controller, fixed-step interpolated loop,
  * `?autoplay=1` 4-act harness, QA hooks, game beacon, and safety net.
  */
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import "../../showcase-port-shared/quickbar.css";
 import {
   createAuraApp,
@@ -20,6 +21,7 @@ import {
   warmPrograms
 } from "@aura3d/engine/game";
 import { installSafetyNet } from "@aura3d/debug";
+import { warmValleyActors } from "./valleyWarmup";
 import { EmberbowSound } from "./audio";
 import { AUTOPLAY_RESULTS_SECONDS, EmberbowAutopilot, autoplayRequested } from "./autopilot";
 import { createHudController } from "./hud";
@@ -595,7 +597,9 @@ const initialBuilt = buildActScene(sim);
 worldMeta = initialBuilt.meta;
 mountedAct = sim.act;
 
+const { renderer } = labAppOptions(readLabFlags());
 app = createAuraApp(canvas, {
+  ...(renderer ? { renderer } : {}),
   scene: initialBuilt.scene,
   quality: "auto",
   resize: true,
@@ -671,11 +675,37 @@ const hooks = installQaHooks<ReturnType<typeof sim.snapshot>, Partial<GameInput>
 
 updateTopBarActive();
 
+let disposed = false;
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed" || disposed) return;
+  disposed = true;
+  ready = false;
+  loop.stop();
+  hooks.uninstall();
+  beacon.dispose();
+  safetyNet.dispose();
+  sound.dispose();
+});
+
 Promise.all([app.ready(), preloadRamayanDrivers()])
   .then(async () => {
+    if (disposed || !app || !worldMeta) return;
     loadFill.style.width = "78%";
     loadNote.textContent = "Warming shaders & skeletal rigs…";
-    await warmPrograms(app!, { waitForEnvironment: false, waitForTextures: false });
+    // Replace static GLB rest poses with the live loop’s animated poses before warmup.
+    syncWorldHandles(app, sim, shownOf(sim, camRig.cur), worldMeta, [0, 0, 0], 0);
+    if (app.backend === "webgpu" && worldMeta.act === "valley" && worldMeta.useIdol) {
+      const renderer = app;
+      const valley = worldMeta;
+      const opening = shownOf(sim, camRig.cur);
+      await warmValleyActors(renderer, opening.camera, canvas.width / Math.max(1, canvas.height), (offset) => {
+        if (offset === 0) resetRamayanAnimators();
+        syncWorldHandles(renderer, sim, { ...opening, t: opening.t + offset }, valley, [0, 0, 0], 0);
+      });
+      if (disposed) return;
+    }
+    await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
+    if (disposed) return;
     loadFill.style.width = "100%";
     loadNote.textContent = "Ready";
     ready = true;
@@ -691,6 +721,7 @@ Promise.all([app.ready(), preloadRamayanDrivers()])
     loop.start();
   })
   .catch((err: unknown) => {
+    if (disposed) return;
     hooks.reportError(err);
     loadNote.textContent = `Renderer error: ${String(err)}`;
   });

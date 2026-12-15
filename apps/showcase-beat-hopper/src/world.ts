@@ -443,7 +443,8 @@ export function buildWorld(_options: WorldOptions): World {
     bhTowersB.push({ position: [-side * (21 + ((i + 1) % 3) * 4), FLOOR_Y, z - 11], rotation: [0, -side * 0.2, 0], scale: [h * 0.95, h * 1.05, h * 0.95] });
     if (i % 2 === 0) {
       bhPrisms.push({ position: [side * 13.5, 4.5 + (i % 3) * 1.4, z - 5], rotation: [0, i * 0.7, 0], scale: [2.6, 2.6, 2.6] });
-      bhArches.push({ position: [0, -0.1, z - 6], rotation: [0, 0, 0], scale: [4.8, 4.5, 4.2] });
+      // Keep the inward-curving truss clear of the deck edges through the full Big Jump.
+      bhArches.push({ position: [0, -0.1, z - 6], rotation: [0, 0, 0], scale: [5.2, 4.5, 4.2] });
     }
   }
   builder.add(instances.model(MESHY_ASSETS.bhNeonTowerA, { name: "meshy-bh-towers-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: bhTowersA }));

@@ -50,6 +50,7 @@ const packageEntryPoints = new Map<string, string>([
   ["@aura3d/engine", "/packages/engine/src/public/index.ts"],
   ["@aura3d/engine/scene", "/packages/scene/src/index.ts"],
   ["@aura3d/engine/renderer", "/packages/engine/src/public/renderer.ts"],
+  ["@aura3d/engine/animation", "/packages/animation/src/index.ts"],
   ["@aura3d/engine/audio", "/packages/audio/src/index.ts"],
   ["@aura3d/cli", "/packages/aura3d-cli/src/index.ts"],
   ["@aura3d/react", "/packages/react/src/index.ts"],
@@ -75,6 +76,7 @@ const packageEntryPoints = new Map<string, string>([
   ["@aura3d/assets/importers", "/packages/assets/src/importers.ts"],
   ["@aura3d/assets", "/packages/assets/src/browser-index.ts"],
   ["@aura3d/assets/browser", "/packages/assets/src/browser-index.ts"],
+  ["@aura3d/assets/runtime", "/packages/assets/src/runtime.ts"],
   ["@aura3d/assets/gltf-runtime", "/packages/assets/src/gltf-runtime.ts"],
   ["@aura3d/input", "/packages/input/src/index.ts"],
   ["@aura3d/controls", "/packages/controls/src/index.ts"],
@@ -660,7 +662,7 @@ function appPublicDirs(root: string): string[] {
   return appPublicDirsCache;
 }
 
-function resolveRequest(root: string, pathname: string): string | undefined {
+export function resolveRequest(root: string, pathname: string): string | undefined {
   const normalizedPath = normalize(contextualPathForLegacyPath(pathname)).replace(/^(\.\.[/\\])+/, "");
   const candidates: string[] = [];
   const loadersBrowserMappedPath = browserMappedLoadersGLPath(normalizedPath);
@@ -696,6 +698,9 @@ function resolveRequest(root: string, pathname: string): string | undefined {
     candidates.push(join(root, loadersBrowserMappedPath));
   } else {
     candidates.push(join(root, normalizedPath));
+    // Relative public URLs are scoped to their app after a Vite build.
+    const local = /^\/?apps\/([^/]+)\/(.+)$/.exec(normalizedPath);
+    if (local) candidates.push(join(root, "apps", local[1]!, "public", local[2]!));
     // Vite serves repository public/ files from the origin root. Mirror that
     // contract so route assets such as /favicon.svg do not become harness-only
     // 404s while production and preview builds resolve them correctly.
@@ -707,6 +712,13 @@ function resolveRequest(root: string, pathname: string): string | undefined {
     for (const appPublic of appPublicDirs(root)) {
       candidates.push(join(appPublic, normalizedPath.replace(/^[/\\]?/, "")));
     }
+  }
+
+  // The site publishes these shared resources at the origin root after
+  // merging route-local public assets. Keep local overrides first.
+  const relativeAsset = normalizedPath.replace(/^[/\\]/, "");
+  if (/^(?:models|previews|fonts)[/\\]/.test(relativeAsset)) {
+    candidates.push(join(root, "marketing", "public", relativeAsset));
   }
 
   if (!extname(normalizedPath)) {

@@ -1,15 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { IDLE, SplatTurfSim } from "../../../apps/showcase-splat-turf/src/sim";
 import { buildWorld, KART_WHEEL_CAPACITY } from "../../../apps/showcase-splat-turf/src/world";
 import { HERO_KART_LAYOUT, IDOL_DIMS, RIVAL_KART_LAYOUT } from "../../../apps/showcase-splat-turf/src/art/idol";
 import { driverPose } from "../../../apps/showcase-splat-turf/src/art/riders";
-import { createHumanoidDriver, parseGlbJson, readIdolSkeleton, type HumanoidDriver } from "../../../apps/showcase-port-shared/idol/humanoid";
-
-const fileLoader = async (url: string): Promise<HumanoidDriver> => {
-  const bytes = readFileSync(`public${url}`);
-  return createHumanoidDriver(readIdolSkeleton(parseGlbJson(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))));
-};
+import { fileLoader } from "./idol-file-loader";
 
 type Call = { matrices?: Float32Array; count?: number; position?: number[]; visible?: boolean; pose?: { bones: Record<string, { rotation: Record<string, number> }> } };
 function recordingApp() {

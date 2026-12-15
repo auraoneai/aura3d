@@ -138,6 +138,12 @@ Aura3D agent guide — a typed scene API for building real 3D apps: scenes, look
 lighting, materials, typed assets, camera rigs, gameFeel, SDF text, decals, rigid bodies, and gameplay through
 `@aura3d/engine` plus the `@aura3d/cli` toolchain. Current release: see Facts above. It includes the game kit, QA replay hooks, safety net, audio synth, model loader, GLSL chunks, scatter/merge helpers, racket-sports kits and CLI asset tools.
 
+Working from the 6.1 source tree
+
+- For a preview controlled by an editor or test, check that your engine exports `defineStage`. Follow recipe 20 in docs/agents/recipes.md. Call `const stage = await mount(target)` inside an async function, draw the initial pose with `stage.frame(0)`, then pass elapsed seconds to `stage.frame(dt)`. Stop the host callbacks and await `stage.dispose()` before reusing the canvas.
+- On route exit remove host listeners and cancel external animation frames. Await `game.dispose()` for a game that owns its app or `app.disposeAsync()` for a standalone app. Test re-entry with a single input and check for duplicate actions. See docs/migration/6.1.md for the game upgrade checklist.
+- Record `app.backend` after readiness. For a WebGPU-only run set `renderer: { backend: "webgpu", allowFallback: false }`. Report a startup failure separately from a successful WebGL2 run.
+
 three.js to Aura3D: if you would write the left column, write the middle one. Every Aura3D line is type-checked in docs/agents/recipes-src/translation-table.check.ts.
 
 Aura3D is a complete engine with its own renderer: you describe a scene as typed nodes and `createAuraApp` owns the renderer, camera aspect, resize, loop, context loss and disposal. Delete that plumbing instead of porting it. Every Aura3D line below is type-checked against the engine in `recipes-src/translation-table.check.ts` (recipes-src/translation-table.check.ts) (`pnpm exec tsc -p docs/agents/recipes-src/tsconfig.json`). Complete scenes with no admitted models: `recipes.md` (recipes.md) recipes 8 to 15.

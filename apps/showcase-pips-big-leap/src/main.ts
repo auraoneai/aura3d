@@ -40,6 +40,7 @@ import { heroCapeMaterial } from "./game/diorama.js";
 import { buildWorld, nodeName, tickPlatforms, type BuiltWorld } from "./game/world.js";
 import { createPlayer, stepPlayer, type PlayerState } from "./game/player.js";
 import { createBoss, damageBoss, stepBoss, type BossPhase, type BossState } from "./game/boss.js";
+import { canPlayRunCue } from "./game/audio.js";
 import { AUTOPLAY_RESULTS_SECONDS, autopilotInput, autopilotRescue, createAutopilotMemory } from "./game/autopilot.js";
 import { certifyWorld, type WorldCertification } from "./game/certify.js";
 import { createHud } from "./game/hud.js";
@@ -273,6 +274,12 @@ const pipsGame = createGame({
 });
 
 const app = pipsGame.app;
+const lifetime = new AbortController();
+const { signal } = lifetime;
+let viewportFrame = 0;
+let advanceTimer = 0;
+let freezeTimer = 0;
+let qa: { uninstall(): void } | undefined;
 pipsGame.start();
 
 // GU47 WP-16 runtime presentation (post preset, fog, DOF focus, flicker, VFX, trails,
@@ -366,8 +373,9 @@ function loadWorld(id: WorldId, mode?: ModeId): void {
       .setScene(built.scene as unknown as AuraSceneSnapshot)
       // FIRST-SECONDS: a new world brings new Idol models (windmills, hawks, the boss); warm them while `swapping` still
       // holds the sim, so the first seconds in the new world never compile programs mid-play.
-      .then(() => warmIdolPrograms().catch((error: unknown) => console.warn("[pips-big-leap] program warm-up after the world swap failed", error)))
+      .then(() => signal.aborted ? undefined : warmIdolPrograms().catch((error: unknown) => console.warn("[pips-big-leap] program warm-up after the world swap failed", error)))
       .then(() => {
+        if (signal.aborted) return;
         nodeCache.clear();
         swapping = false;
         // The new scene's nodes exist only now: re-apply this run's state.
@@ -375,6 +383,7 @@ function loadWorld(id: WorldId, mode?: ModeId): void {
         presentation.worldMounted(built);
       })
       .catch((error: unknown) => {
+        if (signal.aborted && error instanceof Error && error.message.startsWith("GAME_DISPOSED_V1:")) return;
         // C10: the old world's visuals are still mounted, so put the old run
         // (and its collision) back instead of simulating an invisible world.
         console.error("[pips-big-leap] world swap failed", error);
@@ -430,7 +439,7 @@ function loadWorld(id: WorldId, mode?: ModeId): void {
   hud.setVenue(id);
   hud.setTopMode(run.mode);
   hud.banner(spec.title.toUpperCase(), spec.subtitle, 2.8);
-  void pipsGame.sound?.cue("level-start");
+  cue("level-start");
   startAmbience(id);
   publishEvidence();
 }
@@ -495,8 +504,11 @@ type CueName = Parameters<NonNullable<typeof pipsGame.sound>["cue"]>[0];
 /** Recorded variants per frequent cue; variant 1 keeps the base cue id. */
 const CUE_VARIANTS: Partial<Record<CueName, number>> = { whoosh: 3, coin: 2 };
 const cue = (name: CueName) => {
+  const sound = pipsGame.sound;
+  if (signal.aborted || !sound) return;
+  if (name !== "ui" && !canPlayRunCue(autopilot, navigator.userActivation?.hasBeenActive, sound)) return;
   const k = 1 + Math.floor(Math.random() * (CUE_VARIANTS[name] ?? 1));
-  void pipsGame.sound?.cue(k === 1 ? name : `${name}-${k}` as CueName);
+  void sound.cue(k === 1 ? name : `${name}-${k}` as CueName);
 };
 const juice = (name: "jump" | "double-jump" | "land" | "collect" | "checkpoint" | "hurt" | "gate" | "boss-hit") => pipsGame.juice.fire(name);
 
@@ -682,7 +694,8 @@ function completeWorld(): void {
   if (nextBtn) nextBtn.disabled = !nextId;
   hud.banner("SUN-GATE OPENED!", spec.title, 3);
   if (autopilot) {
-    window.setTimeout(() => {
+    window.clearTimeout(advanceTimer);
+    advanceTimer = window.setTimeout(() => {
       if (autopilot && run.complete) {
         loadWorld(nextId ?? "w1", run.mode);
       }
@@ -702,6 +715,16 @@ const params = new URLSearchParams(window.location.search);
 // `?autoplay=1` (AUTOPLAY addendum), with `?autopilot=1` and `?demo=1` as aliases: the computer plays from boot.
 let autopilot = params.get("autoplay") === "1" || params.get("autopilot") === "1" || params.get("demo") === "1";
 let appReady = false;
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  appReady = false;
+  lifetime.abort();
+  window.cancelAnimationFrame(viewportFrame);
+  window.clearTimeout(advanceTimer);
+  window.clearTimeout(freezeTimer);
+  qa?.uninstall();
+  nodeCache.clear();
+});
 
 /** FIRST-SECONDS: settle shader programs, the HDRI and every pending Idol texture upgrade (boot and every world swap). */
 async function warmIdolPrograms(): Promise<void> {
@@ -1161,7 +1184,7 @@ function viewAspect(): number {
 
 // ----------------------------------------------------------------- overlay
 
-const bind = (id: string, fn: () => void) => document.getElementById(id)?.addEventListener("click", () => { cue("ui"); fn(); });
+const bind = (id: string, fn: () => void) => document.getElementById(id)?.addEventListener("click", () => { cue("ui"); fn(); }, { signal });
 
 function setPaused(p: boolean): void {
   run.paused = p;
@@ -1193,7 +1216,7 @@ function showAtlas(show: boolean): void {
         const id = (el as HTMLElement).dataset.world as WorldId;
         hud.showAtlas(false);
         loadWorld(id, run.mode === "academy" ? "quick" : run.mode);
-      });
+      }, { signal });
     });
   }
 }
@@ -1201,6 +1224,7 @@ function showAtlas(show: boolean): void {
 function showStudio(show: boolean): void {
   const render = (): void => {
     hud.renderStudio(run.save, (which, color, enabled = true) => {
+      if (signal.aborted) return;
       save = saves.commit({ ...save, studio: { ...save.studio, [which]: color, capeEnabled: enabled } });
       run.save = save;
       applyStudioColors();
@@ -1223,7 +1247,7 @@ function bindShell(): void {
       const el = (e.target as HTMLElement | null)?.closest?.("button") as HTMLButtonElement | null;
       el?.blur();
     },
-    true
+    { capture: true, signal }
   );
   bind("aura-btn-play", () => { loadWorld(run.world === "academy" ? "w1" : run.world, "quick"); });
   bind("aura-btn-academy", () => loadWorld("academy", "academy"));
@@ -1235,7 +1259,7 @@ function bindShell(): void {
     el.addEventListener("click", () => {
       const id = (el as HTMLElement).dataset.auraVenue as WorldId;
       loadWorld(id, run.mode === "trial" ? "trial" : "quick");
-    });
+    }, { signal });
   });
   const worldSelect = document.getElementById("aura-world-select") as HTMLSelectElement | null;
   worldSelect?.addEventListener("change", () => {
@@ -1243,7 +1267,7 @@ function bindShell(): void {
     worldSelect.blur();
     if (id === "academy") loadWorld("academy", "academy");
     else loadWorld(id, run.mode === "trial" ? "trial" : "quick");
-  });
+  }, { signal });
   bind("pbl-resume", () => setPaused(false));
   bind("pbl-restart", () => { setPaused(false); loadWorld(run.world); });
   // Opening Atlas/Studio from Pause keeps the run paused behind them.
@@ -1291,7 +1315,7 @@ window.addEventListener("keydown", (event) => {
   if (studioEl && !studioEl.hidden) { closeOverlay("studio"); return; }
   if (run.complete) return;
   setPaused(!run.paused);
-});
+}, { signal });
 
 // C2: drag with the mouse (or press Q/E, or use the right stick) to orbit the camera.
 const ORBIT_PER_PIXEL = 0.006;
@@ -1310,15 +1334,15 @@ appHost?.addEventListener("pointerdown", (event) => {
   if (event.pointerType !== "mouse" || event.button !== 0) return;
   dragPointer = event.pointerId;
   dragLastX = event.clientX;
-});
+}, { signal });
 window.addEventListener("pointermove", (event) => {
   if (event.pointerId !== dragPointer) return;
   orbitPending += (event.clientX - dragLastX) * ORBIT_PER_PIXEL;
   dragLastX = event.clientX;
-});
+}, { signal });
 const endDrag = (event: PointerEvent) => { if (event.pointerId === dragPointer) dragPointer = null; };
-window.addEventListener("pointerup", endDrag);
-window.addEventListener("pointercancel", endDrag);
+window.addEventListener("pointerup", endDrag, { signal });
+window.addEventListener("pointercancel", endDrag, { signal });
 
 function syncViewportAndTouch(): void {
   const coarse = isCoarseViewport();
@@ -1332,14 +1356,15 @@ function syncViewportAndTouch(): void {
 syncViewportAndTouch();
 const scheduleViewportSync = (): void => {
   syncViewportAndTouch();
-  window.requestAnimationFrame(() => syncViewportAndTouch());
+  window.cancelAnimationFrame(viewportFrame);
+  viewportFrame = window.requestAnimationFrame(syncViewportAndTouch);
 };
-window.addEventListener("resize", scheduleViewportSync);
-window.addEventListener("orientationchange", scheduleViewportSync);
-window.visualViewport?.addEventListener("resize", scheduleViewportSync);
+window.addEventListener("resize", scheduleViewportSync, { signal });
+window.addEventListener("orientationchange", scheduleViewportSync, { signal });
+window.visualViewport?.addEventListener("resize", scheduleViewportSync, { signal });
 if (typeof window.matchMedia === "function") {
   const coarseQuery = window.matchMedia("(pointer: coarse)");
-  coarseQuery.addEventListener?.("change", scheduleViewportSync);
+  coarseQuery.addEventListener?.("change", scheduleViewportSync, { signal });
 }
 
 // C20: the sim runs on a fixed 60 Hz step (createFixedStepLoop) driven from
@@ -1730,12 +1755,15 @@ loadWorld(BOOT_WORLD, "quick");
 const loading = createLoadingProgress({ shell: pipsGame.shell });
 
 void loading.track(app.ready(), 3, "Loading world").then(async () => {
+  if (signal.aborted) return;
   await loading.track(pipsGame.ready(), 1, "Starting");
+  if (signal.aborted) return;
   // Idol wow pass (FIRST-SECONDS): the boot world mounts every Idol GLB it shows (Pip, villagers, pickups, gate, decor),
   // but their texture upgrades, the HDRI and the program variants they switch to land after mount. Settle them all here,
   // while the loading screen still covers the canvas and before the sim accepts input (appReady), so the first jump
   // never shows skipped draws / a bare clear-colour frame (lessons-learned R2).
   await loading.track(warmIdolPrograms(), 1, "Warming the diorama");
+  if (signal.aborted) return;
   loading.done();
   nodeCache.clear();
   applyRunNodeState();
@@ -1744,7 +1772,7 @@ void loading.track(app.ready(), 3, "Loading world").then(async () => {
   presentation.worldMounted(ensureWorld(run.world).built);
   // E-I crop contract, read at every steady-state shot (projected each read).
   // installQaHooks("qa") installs it as window.__AURA_QA__ with the standard hooks beside `crops`.
-  installQaHooks("qa", {
+  qa = installQaHooks("qa", {
     ready: () => appReady,
     state: () => ({ world: run.world, look: ensureWorld(run.world).built.presentation.mode }),
     // Capture tooling only: run the same fixed sim steps the frame loop runs (autopilot included), without rendering each
@@ -1794,15 +1822,18 @@ void loading.track(app.ready(), 3, "Loading world").then(async () => {
   try {
     const freezeMs = Number(params.get("freeze"));
     if (Number.isFinite(freezeMs) && freezeMs > 0) {
-      window.setTimeout(() => {
+      freezeTimer = window.setTimeout(() => {
         run.paused = true;
       }, freezeMs);
     }
   } catch {
     // Ignore URL parsing errors.
   }
+}).catch((error: unknown) => {
+  if (signal.aborted && error instanceof Error && error.message.startsWith("GAME_DISPOSED_V1:")) return;
+  throw error;
 });
 
 window.addEventListener("error", () => {
   document.getElementById("render-error")?.removeAttribute("hidden");
-});
+}, { signal });

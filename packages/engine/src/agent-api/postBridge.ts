@@ -1,6 +1,6 @@
 /**
  * PRD-03 — C-13 engine bridge: submitted postprocess telemetry, the C-31
- * `post`/`exposure` diagnostics sections, and the `AuraPostSurface` extension.
+ * `post`/`exposure` diagnostics sections, and the `MountedPostSurface` extension.
  * One module because it is the lane-owned seam between the compiler bridge and
  * the app surface.
  *
@@ -14,10 +14,13 @@
  * report what the legacy chain executes today.
  */
 
+import { outlineStyleFields, validOutlineStyleField, outlineTargetsOfNode } from "./nodes/outlineTargets.js";
+import { parseColorCube, bakeColorLutTexture } from "@aura3d/assets/runtime";
 import { reflectionFields } from "./ssrSelection.js";
 import {
   createRendererPostprocessPlanDiagnostics,
   postGraphV2LastOutcome,
+  postBloomSelection,
   postSkippedReasons,
   postStagesRan,
   postV2ModulesReady,
@@ -41,7 +44,7 @@ import {
   type QrFlags
 } from "@aura3d/rendering/contracts";
 import type { BloomOptionsV2, PostTierResolution, Texture } from "@aura3d/rendering";
-import type { AuraCustomPostPass, AuraPostPassOrder, AuraPostSurface } from "../contracts/post.js";
+import type { AuraCustomPostPass, AuraPostPassOrder, MountedPostSurface } from "../contracts/post.js";
 import type { AuraOutputOptions } from "../contracts/output.js";
 import { AuraRuntimeError } from "./compiler/errors.js";
 import { groups } from "./nodes/groups.js";
@@ -51,7 +54,10 @@ import { mergeLookColorGrade } from "./looks/lookGrade.js";
 import { lookOutputPreset } from "./looks/looks.js";
 import { colorToRgba } from "./colorUtils.js";
 import { auraTextureRefTexture } from "./nodes/texture.js";
-import { drawScenePass } from "./post/scenePass.js";
+import { createSceneOutputs } from "./post/sceneOutputs.js";
+import { createSceneTransition } from "./post/sceneTransition.js";
+import { drawScenePass, snapshotScenePass } from "./post/scenePass.js";
+import { createPostStack } from "./post/postStack.js";
 import { createPostChainHandle, lowerPostPassMask, type AuraPostChain, type AuraPostChainHandle } from "./post/postChain.js";
 import { resolveAppOutputColorPolicy } from "./app/colorManagement.js";
 
@@ -122,6 +128,28 @@ interface CanvasPostBinding {
 }
 const canvasDiagnosticReaders = new WeakMap<PostCanvas, CanvasPostBinding>();
 const canvasPostOwners = new WeakMap<PostCanvas, object>();
+const reconstructionPasses = new WeakMap<PostPassDescriptor, AuraCustomPostPass>();
+/** Re-evaluate the active chain every frame so removal stops allocating history. */
+export function reconstructionForCanvas(canvas?: PostCanvas) {
+  let temporal = false;
+  let confidence = 1;
+  let requested = false;
+  for (const descriptor of registeredPostPasses()) {
+    const pass = reconstructionPasses.get(descriptor);
+    if (!pass || pass.enabled === false || scopedPassOwners.get(descriptor)?.canvas !== canvas) continue;
+    if (!pass.reconstruction) {
+      requested ||= descriptor.inputs.some(input => input === "reactive" || input === "velocity" || input === "previousDepth");
+      continue;
+    }
+    const { mode, confidence: limit } = pass.reconstruction;
+    if (mode === "spatial") continue;
+    requested = true;
+    temporal ||= mode === "temporal";
+    confidence = Math.min(confidence, limit);
+  }
+  return { requested, temporal, confidence };
+}
+
 const scopedPassOwners = new WeakMap<PostPassDescriptor, { readonly canvas: PostCanvas; readonly logicalId: string }>();
 
 /** Bind the renderer mounted on this canvas; an old unmount cannot remove a newer binding. */
@@ -284,9 +312,11 @@ export interface PostSectionReport {
   /** Things the submit intentionally did not run (PRD §7.2 reasons + dropped passes + §6.9 runtime skips). */
   readonly skipped: readonly string[];
   /** C-31 stage trace (flag on): v2 HDR stages executed on the last frame. */
+  readonly bloomSelection?: ReturnType<typeof postBloomSelection>;
   readonly stagesRan?: readonly string[];
   /** Per-view reports for this mounted renderer; absent for legacy unscoped callers. */
   readonly views?: readonly ScopedPostDiagnosticView[];
+  readonly lut?: { readonly status: "ready" | "pending" | "failed"; readonly colorDomain: "display-srgb"; readonly intensity: number };
   readonly customPasses: readonly { readonly id: string; readonly status: string }[];
   readonly warnings: readonly string[];
   readonly source: "agent-api/postBridge.ts + RendererPostprocessPlanDiagnostics";
@@ -385,9 +415,16 @@ export function collectPostSection(app: AuraApp): PostSectionReport {
     };
   }
   const plan = planForSubmitted(submitted.options, submitted.renderWidth, submitted.renderHeight);
+  const lut = (submitted.options.pipeline as PostPipelineOptions | undefined)?.lut as PostPipelineLutBag | undefined;
+  const failedLut = submitted.authored.fieldDiagnostics?.some(d => d.code === "POST_LUT_UNAVAILABLE");
   return {
     pipeline: submitted.authored.v2 ? "v2" : "legacy",
     present: true,
+    ...(lut || failedLut ? { lut: {
+      status: lut?.status ?? (failedLut ? "failed" : "ready"),
+      colorDomain: "display-srgb" as const,
+      intensity: lut && !lut.status ? lut.intensity : 0
+    } } : {}),
     requestedPasses: plan.requestedPassNames,
     submittedPasses: plan.submittedPassNames,
     pixelBackedPasses: plan.pixelBackedPassNames,
@@ -428,6 +465,7 @@ export function collectPostSection(app: AuraApp): PostSectionReport {
     ],
     ...(authoredContext?.flags.post ? { stagesRan: scopedViews ? scopedViews.flatMap(view => view.stagesRan) : postStagesRan() } : {}),
     ...(scopedViews ? { views: scopedViews } : {}),
+    bloomSelection: postBloomSelection(app.canvas),
     customPasses: custom,
     warnings: [
       ...plan.clarityWarnings,
@@ -454,7 +492,8 @@ export function collectExposureSection(app: AuraApp): ExposureSectionReport {
   return {
     present: submitted !== null,
     applied: toneMapping === false ? null : (toneMappingOptions?.exposure ?? (submitted ? 1 : null)),
-    operator: toneMapping === false ? "off" : (toneMappingOptions?.operator ?? (submitted ? "aces" : null)),
+    operator: (submitted?.options.pipeline as PostPipelineOptions | undefined)?.toneMapping === "custom" ? "custom"
+      : toneMapping === false ? "off" : (toneMappingOptions?.operator ?? (submitted ? "aces" : null)),
     whitePoint: toneMappingOptions?.whitePoint ?? null,
     inputColorSpace: toneMappingOptions?.inputColorSpace ?? null,
     outputColorSpace: toneMappingOptions?.outputColorSpace ?? (submitted?.options.pipeline as PostPipelineOptions | undefined)?.outputColorSpace ?? null,
@@ -521,6 +560,10 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     space: spaceForAnchor(pass.insertAt),
     insertAt: pass.insertAt,
     inputs: pass.inputs ?? ["color"],
+    ...(pass.contactMask ? { contactMask: true } : {}),
+    ...(canvas && pass.reconstruction?.mode === "spatial" ? {
+      displaySize: () => ({ width: Math.max(1, canvas.width), height: Math.max(1, canvas.height) })
+    } : {}),
     ...(pass.vertex ? { vertex: pass.vertex } : {}),
     ...(pass.destination ? { destination: pass.destination } : {}),
     ...(pass.viewport ? { viewport: pass.viewport } : {}),
@@ -534,6 +577,15 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     // SH-03: `enabled:false` stays registered but skips execution (v2Stages /
     // WebGPU both evaluate this callback each frame).
     enabled: () => pass.enabled !== false,
+    ...(pass.outputRole ? { activeOutputRole: () => {
+      if (pass.enabled === false) return undefined;
+      if (pass.outputRole === "film") {
+        const overrides = (canvas ? scopedOverrides : passUniformOverrides).get(logicalId);
+        const noise = overrides?.get("u_noise") ?? uniforms?.u_noise;
+        if (typeof noise !== "number" || noise <= 0) return undefined;
+      }
+      return pass.outputRole;
+    } } : {}),
     textures: () => {
       const overrides = (canvas ? scopedTextureOverrides : passTextureOverrides).get(logicalId);
       if (!pass.textures && !pass.previous && !overrides?.size) return NO_PASS_TEXTURES;
@@ -559,6 +611,7 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     ...(pass.scale !== undefined ? { scale: pass.scale } : {}),
     ...(pass.outputs !== undefined ? { outputs: pass.outputs } : {})
   };
+  reconstructionPasses.set(descriptor, pass);
   if (canvas) scopedPassOwners.set(descriptor, { canvas, logicalId });
   return descriptor;
 }
@@ -570,7 +623,7 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
  * v2 graph picks it up. `setQualityTier` records either way — tier resolution
  * against `AuraQualityTierSettings` lands with the graph.
  */
-export class Prd03PostSurface implements AuraPostSurface {
+export class Prd03PostSurface implements MountedPostSurface {
   private requestedTier: AuraQualityTier | "auto" | null = null;
   /** GU47 E-C (EC-5): this app's runtime effect overrides (`setEffect` / `setEffectEnabled`). */
   private readonly runtimeOverrides: RuntimePostOverrides;
@@ -579,6 +632,7 @@ export class Prd03PostSurface implements AuraPostSurface {
   private readonly scopeOwner = {};
   private readonly scopedPassNames = new Set<string>();
   private readonly livePasses = new Set<AuraCustomPostPass>();
+  private readonly replaceStack = createPostStack(pass => this.addPostPass(pass));
   private readonly scopedUniformOverrides = new Map<string, Map<string, number | readonly number[]>>();
   private readonly scopedTextureOverrides = new Map<string, Map<string, AuraTextureRef | null>>();
   private authoredPostContext: MutableAuthoredPostContext | undefined;
@@ -588,7 +642,8 @@ export class Prd03PostSurface implements AuraPostSurface {
   constructor(
     private readonly flags: QrFlags,
     private readonly canvas?: PostCanvas,
-    private readonly app?: AuraApp
+    private readonly app?: AuraApp,
+    private readonly onWorkerFrame?: (render: () => void) => () => void
   ) {
     this.runtimeOverrides = adoptRuntimePostOverrides(canvas);
     if (canvas) {
@@ -623,35 +678,86 @@ export class Prd03PostSurface implements AuraPostSurface {
     if (variants.size) await customPostPassProgramsSettled(undefined, variants);
   }
 
+  setChain(chain: AuraPostChain | null): void {
+    if (this.disposed) throw new Error("POST_SURFACE_DISPOSED");
+    this.replaceStack(chain);
+  }
+
   /** Add an ordered chain of passes (`effects.chain`); the handle edits it while the app runs. */
   addChain(chain: AuraPostChain): AuraPostChainHandle {
     return createPostChainHandle(chain, (pass) => this.addPostPass(pass));
   }
 
   addPostPass(authored: AuraCustomPostPass): () => void {
+    if (this.disposed) throw new Error("POST_SURFACE_DISPOSED");
     if (!this.flags.on("A3D_QR_POST")) return () => { /* stub chain: release is a no-op */ };
+    if (authored.outputRole === "tone-map" && (authored.insertAt !== "before-tonemap" || authored.mask
+      || authored.swap === false || authored.source || authored.destination)) {
+      throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "toneMap requires the current scene-linear colour before output");
+    }
     const pass = lowerPostPassMask(authored);
     const descriptor = customPassToDescriptor(pass, this.canvas, this.scopeOwner, this.scopedUniformOverrides, this.scopedTextureOverrides);
     const scene = pass.sceneDraw;
+    const transition = pass.sceneTransition ? createSceneTransition(pass.sceneTransition) : undefined;
+    let progress = 0;
+    if (transition) {
+      const uniforms = descriptor.uniforms;
+      Object.assign(descriptor, { uniforms: (frame: Parameters<NonNullable<PostPassDescriptor["uniforms"]>>[0]) =>
+        ({ ...uniforms?.(frame), u_progress: progress }) });
+    }
+    const outputs = scene?.outputs && scene.renderer.device
+      ? createSceneOutputs({ device: scene.renderer.device }, scene.outputs, !!scene.viewport) : undefined;
+    // Publish the original planes, preserving integer bytes and signed values across scale changes.
+    // The fullscreen draw copies only scene colour, so no fifth attachment is required.
+    if (outputs && descriptor.outputs) {
+      const names = descriptor.outputs.map(output => typeof output === "string" ? output : output.name);
+      Object.assign(descriptor, {
+        fragment: { glsl: "uniform sampler2D a3d_scene; void main() { outColor = texture(a3d_scene, v_uv); }" },
+        outputs: undefined, swap: false,
+        scenePlanes: () => outputs.planes().map((plane, index) => ({ ...plane, name: names[index]! }))
+      });
+    }
+    let planes: Record<string, Texture> = {};
     let sceneTexture: Texture | null = null;
-    if (scene) {
+    if (scene || transition) {
       const inputs = descriptor.textures;
       Object.assign(descriptor, { textures: (frame: Parameters<NonNullable<PostPassDescriptor["textures"]>>[0]) =>
-        ({ ...inputs?.(frame), a3d_scene: sceneTexture }) });
+        ({ ...inputs?.(frame), ...planes, ...(scene ? { a3d_scene: sceneTexture } : {}) }) });
     }
     const logicalId = scopedPassOwners.get(descriptor)?.logicalId ?? descriptor.id;
     if (this.canvas && this.scopedPassNames.has(logicalId)) throw new Error(`REGISTRY_DUPLICATE:${logicalId}`);
     const unregister = registerPostPass(descriptor);
     let stopScene: (() => void) | undefined;
-    if (scene) {
+    if (scene || transition) {
       const render = () => {
         sceneTexture = null;
-        if (pass.enabled !== false) sceneTexture = drawScenePass(scene).colorTexture;
+        planes = {};
+        if (pass.enabled !== false) {
+          if (transition) {
+            const frame = transition.draw();
+            progress = frame.progress;
+            planes = { u_from: frame.u_from, u_to: frame.u_to };
+            return;
+          }
+          if (!scene) return;
+          const frame = outputs ? snapshotScenePass(scene) : scene;
+          let pending = false;
+          try {
+            const target = drawScenePass(frame, result => { pending = !!result.pendingProgramDraws?.count; });
+            if (outputs && pending) { outputs.reset(); return; }
+            outputs?.draw(frame, target, drawScenePass);
+            if (!outputs || outputs.planes().length) sceneTexture = target.colorTexture;
+          } catch (error) {
+            outputs?.reset();
+            throw error;
+          }
+        } else outputs?.reset();
       };
       try {
-        if (this.app) stopScene = this.app.onFrame(render);
+        if (this.onWorkerFrame) stopScene = this.onWorkerFrame(render);
+        else if (this.app) stopScene = this.app.onFrame(render);
         else render();
-      } catch (error) { unregister(); throw error; }
+      } catch (error) { unregister(); outputs?.dispose(); transition?.dispose(); throw error; }
     }
     // Start the pass's WebGPU program check now, so `whenReady()` and `app.ready()` can wait for it.
     prepareCustomPostPassPrograms();
@@ -667,6 +773,9 @@ export class Prd03PostSurface implements AuraPostSurface {
       this.scopedPassNames.delete(logicalId);
       unregister();
       stopScene?.();
+      transition?.dispose();
+      outputs?.dispose();
+      planes = {};
       sceneTexture = null;
     };
     this.releases.add(release);
@@ -685,6 +794,7 @@ export class Prd03PostSurface implements AuraPostSurface {
     if (this.disposed) return;
     this.disposed = true;
     const failures: unknown[] = [];
+    try { this.replaceStack(null); } catch (error) { failures.push(error); }
     for (const release of [...this.releases]) {
       try { release(); } catch (error) { failures.push(error); }
     }
@@ -803,7 +913,7 @@ function qualityControllerOf(app: AuraApp | undefined): { set(tier: AuraQualityT
 }
 
 /** C-38 factory: mounts `app.post` for prd03 with the app's resolved flags. */
-export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: unknown }): AuraPostSurface {
+export function createPrd03PostSurface(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: unknown }): MountedPostSurface {
   // Record the C-38 `output` options so `compiler/postprocess.ts` can wire
   // Phase-1 behaviour (exposure product, operator, tier AA) without reaching
   // back into `createAuraApp` scope.
@@ -843,6 +953,7 @@ interface RuntimePostEffectState {
   /** `undefined` = follow the scene (present when authored or patched). */
   enabled: boolean | undefined;
   readonly patch: Map<string, RuntimePostValue>;
+  keepTargetsWarm?: boolean;
 }
 
 /** Effect node id → runtime state, per app. */
@@ -890,12 +1001,16 @@ function runtimePatchValue(effectName: string, key: string, value: unknown, effe
   const reject = (why: string): never => {
     throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", `app.post.setEffect(${effectName}, { ${key} }) ${why}`);
   };
+  if (key === "keepTargetsWarm") return typeof value === "boolean" ? value : reject("expects a boolean");
   // GU47 E-E handoff H4: outline `targets` is a list of node names / runtime ids (an empty list inks nothing).
   if (key === "targets") {
     if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string" && entry.trim().length > 0)) {
       reject("expects an array of node names");
     }
     return Object.freeze([...(value as string[])]);
+  }
+  if (effectId === "outline" && outlineStyleFields.some((field) => field === key) && !validOutlineStyleField(key, value)) {
+    return reject("expects a valid outline style value");
   }
   if (key === "hiddenInkColor") {
     if (typeof value !== "string") return reject("expects a CSS color string");
@@ -943,7 +1058,7 @@ function writeRuntimePostEffect(
     }
     const allowed = POST_EFFECT_FIELDS[effectId] ?? [];
     for (const [key, value] of Object.entries(patch)) {
-      if (key !== "intensity" && !allowed.includes(key)) {
+      if (key !== "intensity" && !(effectId === "depth-of-field" && key === "keepTargetsWarm") && !allowed.includes(key)) {
         throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED",
           `app.post.setEffect(${name}): "${key}" is not a ${effectId} field (fields: intensity, ${allowed.join(", ")}).`);
       }
@@ -955,7 +1070,11 @@ function writeRuntimePostEffect(
     state = { enabled: undefined, patch: new Map() };
     store.set(effectId, state);
   }
-  for (const [key, value] of values) state.patch.set(key, value);
+  for (const [key, value] of values) {
+    // Cache policy alone must never synthesize an unauthored lens effect.
+    if (key === "keepTargetsWarm") state.keepTargetsWarm = value === true;
+    else state.patch.set(key, value);
+  }
   if (enabled !== undefined) state.enabled = enabled;
   latestRuntimeOverrides = store;
 }
@@ -1029,11 +1148,11 @@ export const POST_EFFECT_COMMON_FIELDS: readonly string[] = [
 export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   bloom: ["threshold", "knee", "scatter", "color", "clampLuminance"],
   "indirect-light": ["mode", "radius", "depthCutoff", "diffuseColor", "probeColor"],
-  "ambient-occlusion": ["mode", "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
+  "ambient-occlusion": ["mode", "thickness", "distanceExponent", "normalSource", "output", "samples", "noiseSeed", "minDistance", "maxDistance", "directions", "steps", "bias", "depthCutoff", "radius", "intensity", "falloff", "multiBounce"],
   "contact-occlusion": ["radius", "intensity", "falloff", "multiBounce"],
   "color-grade": ["exposure", "temperature", "tint", "contrast", "saturation", "vibrance",
     "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"],
-  "anti-alias": ["mode", "sharpness", "sampleLevel"],
+  "anti-alias": ["mode", "sharpness", "sampleLevel", "edgeMode", "exact", "jittered"],
   vignette: ["intensity", "smoothness", "roundness", "color"],
   "film-grain": ["intensity", "size", "luminanceResponse"],
   "chromatic-aberration": ["intensity"],
@@ -1042,23 +1161,23 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // `density`) and the DOF `tiltShift` band; E-F adds the factory option types.
   "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity"],
   // Lane 514: `effects.godRays`: the S4 stage alone (no forward fog).
-  "god-rays": ["density", "color", "lightPosition", "godRayDensity", "godRayDirection", "decay", "samples"],
+  "god-rays": ["godRayShadow", "density", "color", "lightPosition", "godRayDensity", "godRayDirection", "decay", "samples"],
   "depth-of-field": ["focusDistance", "fStop", "focalLength", "sensorHeightMm", "maxBlur", "tiltShift"],
   "motion-blur": ["shutter", "maxBlur", "samples", "tileSize", "timeScale"],
   // GU47 E-C (EC-6): S3 roughness hint (cutoff 0.5) and hit thickness.
-  "screen-space-reflections": ["mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
+  "screen-space-reflections": ["missEnvironment", "stochastic", "mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
   pixelation: ["size"],
   halftone: ["size", "angle", "strength", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"],
   "dot-screen": ["size", "angle", "strength", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"],
   glitch: ["intensity", "seed", "texture", "startFrame", "endFrame", "period", "duration", "separation"],
-  transition: ["texture", "progress"],
+  transition: ["texture", "from", "mask", "softness", "progress"],
   "lens-dirt": ["texture", "intensity"],
   mask: ["texture", "invert", "opacity"],
   "clear-mask": [],
-  afterimage: ["decay"],
+  afterimage: ["decay", "cutoff"],
   // GU47 E-E (WP-5): `targets` names the nodes whose silhouettes get ink
   // (compiled to renderer match keys by `nodes/outlineTargets.ts`).
-  outline: ["color", "width", "threshold", "targets", "hiddenInkColor"]
+  outline: ["color", "width", "threshold", "targets", "hiddenInkColor", ...outlineStyleFields]
 };
 
 /**
@@ -1242,13 +1361,16 @@ export function validatePostEffectNode(node: AuraEffectNode): readonly PostField
       message: "effects.depthOfField sensorHeightMm must be between 1 and 100 mm."
     });
   }
-  if (node.effect === "outline" && node.hiddenInkColor !== undefined && !Array.isArray((node as { readonly targets?: unknown }).targets)) {
-    diagnostics.push({
-      code: "POST_FIELD_UNSUPPORTED",
-      effect: "outline",
-      field: "hiddenInkColor",
-      message: 'effects.outline field "hiddenInkColor" requires targeted outlines (set "targets").'
-    });
+  if (node.effect === "outline" && outlineTargetsOfNode(node) === undefined) {
+    for (const field of ["hiddenInkColor", ...outlineStyleFields]) {
+      if (Reflect.get(node, field) === undefined) continue;
+      diagnostics.push({
+        code: "POST_FIELD_UNSUPPORTED",
+        effect: "outline",
+        field,
+        message: `effects.outline field "${field}" requires targeted outlines (set "targets").`
+      });
+    }
   }
   // §7.1 applies to AUTHORED fields: `postAuthored` (CCR-03-3) lists the keys
   // the caller actually wrote — factory-default own keys are excluded. Nodes
@@ -1298,8 +1420,8 @@ function lowerNativePostEffects(nodes: readonly AuraEffectNode[]): NativePostEff
     }
     return value;
   };
-  const texture = (node: AuraEffectNode) => {
-    const backing = auraTextureRefTexture(node.texture);
+  const texture = (node: AuraEffectNode, ref = node.texture) => {
+    const backing = auraTextureRefTexture(ref);
     if (!backing || backing.disposed || backing.dimension !== "2d") {
       throw new AuraRuntimeError("POSTPROCESS_INPUT_UNAVAILABLE", `effects.${node.effect} requires a live 2D texture`);
     }
@@ -1314,14 +1436,17 @@ function lowerNativePostEffects(nodes: readonly AuraEffectNode[]): NativePostEff
       case "halftone":
       case "dot-screen": effects.push({ ...extras(node, ["center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"]), kind: node.effect, size: bounded(node, "size", 8, 1, 4096), angle: bounded(node, "angle", Math.PI / 4, -1e6, 1e6), strength: bounded(node, "strength", 1, 0, 1) }); break;
       case "glitch": effects.push({ ...extras(node, ["startFrame", "endFrame", "period", "duration", "separation"]), ...(node.texture !== undefined ? { texture: texture(node) } : {}), kind: node.effect, intensity: bounded(node, "intensity", 0.15, 0, 1), seed: bounded(node, "seed", 0, -1e6, 1e6) }); break;
-      case "transition": effects.push({ kind: node.effect, texture: texture(node), progress: bounded(node, "progress", 0, 0, 1) }); break;
+      case "transition": effects.push({ kind: node.effect, texture: texture(node),
+        ...(node.transitionFrom ? { from: texture(node, node.transitionFrom) } : {}),
+        ...(node.mask ? { mask: texture(node, node.mask) } : {}),
+        ...(node.softness !== undefined ? { softness: bounded(node, "softness", 0, 0, 1) } : {}), progress: bounded(node, "progress", 0, 0, 1) }); break;
       case "lens-dirt": effects.push({ kind: node.effect, texture: texture(node), intensity: bounded(node, "intensity", 1, 0, 1) }); break;
       case "mask":
         if (node.invert !== undefined && typeof node.invert !== "boolean") throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "effects.mask invert must be boolean");
         effects.push({ kind: node.effect, texture: texture(node), invert: node.invert ?? false, opacity: bounded(node, "opacity", 1, 0, 1) });
         break;
       case "clear-mask": effects.push({ kind: node.effect }); break;
-      case "afterimage": effects.push({ kind: node.effect, decay: bounded(node, "decay", 0.85, 0, 1) }); break;
+      case "afterimage": effects.push({ kind: node.effect, ...(node.cutoff !== undefined ? { cutoff: bounded(node, "cutoff", 0, 0, 1) } : {}), decay: bounded(node, "decay", 0.85, 0, 1) }); break;
     }
   }
   return effects;
@@ -1446,9 +1571,18 @@ function godRayDensityOf(node: AuraEffectNode): number | undefined {
 /* GU47 E-C (EC-2): `.cube` LUT delivery for `effects.colorGrade({ lut })`     */
 /* ------------------------------------------------------------------------- */
 
+/** Use the asset reader for input-domain resampling, including LUT_3D_INPUT_RANGE. */
+function readDisplayLut(text: string): BakedColorLut {
+  const table = parseColorCube(text, { transfer: "srgb" });
+  if (table.domainMin.some(v => v !== 0) || table.domainMax.some(v => v !== 1)) return bakeColorLutTexture(table);
+  return { kind: "baked-color-lut", transfer: "srgb", rowOrder: "red-fastest", size: table.size,
+    data: table.data, domainMin: [0, 0, 0], domainMax: [1, 1, 1] };
+}
+
 interface PostLutRecord {
   status: "pending" | "ready" | "failed";
   cube?: string;
+  parsed?: BakedColorLut;
   error?: string;
   settled: Promise<void>;
 }
@@ -1475,7 +1609,11 @@ export function postLutUrl(lut: unknown): string | null {
  * grades, tests, preloaders). A later `colorGrade({ lut: url })` uses it.
  */
 export function preloadPostLut(url: string, cube: string): void {
-  postLutRecords.set(url, { status: "ready", cube, settled: Promise.resolve() });
+  try {
+    postLutRecords.set(url, { status: "ready", cube, parsed: readDisplayLut(cube), settled: Promise.resolve() });
+  } catch (error) {
+    postLutRecords.set(url, { status: "failed", error: String(error), settled: Promise.resolve() });
+  }
 }
 
 /** Settles once every requested `.cube` has loaded or failed (capture specs await it). */
@@ -1504,6 +1642,7 @@ function requestPostLut(url: string): PostLutRecord {
       const response = await host.fetch!(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       record.cube = await response.text();
+      record.parsed = readDisplayLut(record.cube);
       record.status = "ready";
     } catch (error) {
       record.status = "failed";
@@ -1565,7 +1704,7 @@ function resolvePipelineLut(gradeNode: AuraEffectNode, diagnostics: PostFieldDia
     return undefined;
   }
   const record = requestPostLut(url);
-  if (record.status === "ready" && record.cube !== undefined) return { source: url, intensity, cube: record.cube };
+  if (record.status === "ready" && record.cube !== undefined && record.parsed) return { source: url, intensity, cube: record.cube, data: record.parsed };
   diagnostics.push(record.status === "failed"
     ? { code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: `colorGrade lut ${url} failed to load (${record.error ?? "unknown"}); S10b binds the identity LUT.` }
     : { code: "POST_LUT_PENDING", effect: "color-grade", field: "lut", message: `colorGrade lut ${url} is loading; S10b binds the identity LUT until it arrives.` });
@@ -1721,7 +1860,7 @@ export function createRootPostPipeline(
   // rule) and reports the rest as POST_DUPLICATE_STAGE instead of throwing.
   const aoNode = effectNodes.find((node): node is AuraEffectNode =>
     node.kind === "effect" && (node.effect === "ambient-occlusion" || node.effect === "contact-occlusion"));
-  const aoStage = aoNode?.mode === "sao" ? "S2-sao" : "S2-gtao";
+  const aoStage = aoNode?.mode === "sao" ? "S2-sao" : aoNode?.mode === "ssao" ? "S2-ssao" : "S2-gtao";
 
   // §6.9: the god-ray light is the strongest DIRECTIONAL light in the
   // compiled RenderSource — direction TOWARD the light for the S4 project.
@@ -1779,6 +1918,9 @@ export function createRootPostPipeline(
     : 1;
 
   const options: PostPipelineOptions = {
+    // A disabled lens still owns its explicitly requested recurring-shot cache.
+    ...(dofEnabled && runtimePostOverridesFor(canvas).get("depth-of-field")?.keepTargetsWarm === true
+      ? { keepDofTargetsWarm: true } : {}),
     ...(nativeEffects.length ? { nativeEffects } : {}),
     antiAliasing: "off", // resolved by the caller through resolvePostAntiAlias
     depthRange: {
@@ -1798,6 +1940,7 @@ export function createRootPostPipeline(
     } : bloom.options } : {}),
     exposure,
     toneMapping: toneMapping as PostPipelineOptions["toneMapping"],
+    ...(toneMapping === "custom" ? { customToneCurve: effectiveOutput?.customToneCurve } : {}),
     outputColorSpace,
     alphaMode,
     // This is the caller's warranty, not something a preset or the requested
@@ -1822,12 +1965,22 @@ export function createRootPostPipeline(
           : numberField(aoNode, "radius", 0.35),
         intensity: numberField(aoNode, "intensity", 1),
         falloff: numberField(aoNode, "falloff", 1),
-        directions: (tierResolution?.gtao.enabled === true ? tierResolution.gtao.directions : 4) as 2 | 4,
-        steps: (tierResolution?.gtao.enabled === true ? tierResolution.gtao.steps : 4) as 4 | 6,
+        directions: aoNode.directions ?? (tierResolution?.gtao.enabled === true ? tierResolution.gtao.directions : 4) as 2 | 4,
+        steps: aoNode.steps ?? (tierResolution?.gtao.enabled === true ? tierResolution.gtao.steps : 4) as 4 | 6,
         halfRes: tierResolution?.gtao.enabled === true ? tierResolution.gtao.halfRes : true,
         temporal: tierResolution?.gtao.enabled === true ? tierResolution.gtao.temporal : true,
         multiBounce: aoNode.multiBounce !== false,
         fallbackStrength: 0.6,
+        ...(aoNode.mode === "ssao" ? { mode: "ssao", temporal: false } : {}),
+        ...(aoNode.thickness !== undefined ? { thickness: aoNode.thickness } : {}),
+        ...(aoNode.distanceExponent !== undefined ? { distanceExponent: aoNode.distanceExponent } : {}),
+        ...(aoNode.normalSource !== undefined ? { normalSource: aoNode.normalSource } : {}),
+        ...(aoNode.output !== undefined ? { output: aoNode.output } : {}),
+        ...(aoNode.samples !== undefined ? { samples: aoNode.samples } : {}),
+        ...(aoNode.noiseSeed !== undefined ? { noiseSeed: aoNode.noiseSeed } : {}),
+        ...(aoNode.minDistance !== undefined ? { minDistance: aoNode.minDistance } : {}),
+        ...(aoNode.maxDistance !== undefined ? { maxDistance: aoNode.maxDistance } : {}),
+
         ...(aoNode.mode === "sao" ? {
           mode: "sao", scale: numberField(aoNode, "scale", 1), bias: numberField(aoNode, "bias", 0.002),
           depthCutoff: numberField(aoNode, "depthCutoff", 0.5), halfRes: false, temporal: false
@@ -1836,6 +1989,7 @@ export function createRootPostPipeline(
     } : {}),
     ...(volumetricNode && godRaysEnabled ? {
       godRays: {
+        ...(volumetricNode.godRayShadow ? { shadowLight: volumetricNode.godRayShadow } : {}),
         samples: godRaySamples(volumetricNode, tierResolution?.godRays.enabled === true ? tierResolution.godRays.samples : undefined),
         decay: godRayDecayOf(volumetricNode),
         ...(volumetricNode.effect === "god-rays" ? { frameAnchored: true } : {}),
@@ -1909,8 +2063,7 @@ export function createRootPostPipeline(
         gain: gradeRgbField(gradeNode, "gain", { r: 1, g: 1, b: 1 }),
         shadows: gradeRgbField(gradeNode, "shadows", { r: 1, g: 1, b: 1 }),
         midtones: gradeRgbField(gradeNode, "midtones", { r: 1, g: 1, b: 1 }),
-        highlights: gradeRgbField(gradeNode, "highlights", { r: 1, g: 1, b: 1 }),
-        lutIntensity: authoredNumber(gradeNode, "lutIntensity", 1)
+        highlights: gradeRgbField(gradeNode, "highlights", { r: 1, g: 1, b: 1 })
       }
     } : {}),
     ...(lutBag ? { lut: lutBag } : {}),
@@ -1923,6 +2076,7 @@ export function createRootPostPipeline(
       }
     } : {}),
     ...(grainNode && grainEnabled ? {
+      ...(expansion.preset && !authoredEffectNodes.some(node => node.effect === "film-grain") ? { presetFilmGrain: true } : {}),
       filmGrain: {
         intensity: numberField(grainNode, "intensity", 0.05),
         size: numberField(grainNode, "size", 1),

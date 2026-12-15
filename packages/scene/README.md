@@ -12,6 +12,26 @@
 - `Renderable`: geometry/material renderable descriptors.
 - `Scene`, `SceneSerializer`: scene root, node registry, renderables, cameras, lights, subtree registration, and deterministic serialization/deserialization.
 
+## Rotating lighting and sky independently
+
+Patch the lighting with `setEnvironment` and the visible sky with
+`setBackground`. A number specifies yaw in radians. For a tilted probe,
+use a finite `[pitch, yaw, roll]` tuple in radians.
+
+```ts
+import { Scene } from "@aura3d/scene";
+
+const scene = new Scene();
+scene.setEnvironment({ rotation: Math.PI / 2, intensity: 0.8 });
+scene.setBackground({ rotation: [0.1, 0, 0], blur: 0.25 });
+scene.setBackground({ blur: 0 }); // retain the tilt
+scene.setBackground(null); // clear only the sky settings
+```
+
+Blur ranges from 0 to 1 across the specular cube mip chain. To sample a
+rotated probe in a custom pass, `environmentLookupMatrix(rotation)` returns
+the inverse rotation in column-major order.
+
 ## Transform and reparenting behavior
 
 A finite singular transform, such as a node with zero scale, can still update

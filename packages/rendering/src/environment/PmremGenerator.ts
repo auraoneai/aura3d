@@ -5,15 +5,17 @@
  *
  * It is the same prefilter the engine uses for its own environments
  * (`workers/cpuPrefilter.ts`, GGX importance sampling against a source
- * pyramid). The integration runs on the CPU, so it needs no shader warm-up and
- * gives identical results on WebGL2 and WebGPU; only `fromScene` touches the GPU.
+ * pyramid). Async runs use a module worker where available. Scene capture
+ * reads linear radiance from WebGL2 or WebGPU before filtering.
  */
 
 import { RenderDeviceError, type RenderDevice, type RenderTarget } from "../RenderDevice.js";
-import type { Texture } from "../Texture.js";
+import { Texture } from "../Texture.js";
 import type { EnvironmentProbe } from "../contracts/environment.js";
 import { equirectRgbImage, equirectToCubeFaces } from "./HdrEquirect.js";
-import { buildProbeFromFaces, cubeFaceViewProjection, halfToFloat } from "./probeBuild.js";
+import { buildProbeFromFaces, cubeFaceCamera, halfToFloat, Prd02EnvironmentProbe, sh9ToTexture } from "./probeBuild.js";
+import { PmremExecutor } from "./workers/pmremExecutor.js";
+import type { FilterRequest, FilteredRadiance } from "./workers/pmremFilter.js";
 import { lodToRoughness, mipCountForFaceSize, roughnessToLod } from "./workers/cpuPrefilter.js";
 
 /**
@@ -89,6 +91,10 @@ export interface PmremOptions {
   /** GGX samples per output texel (default 64). More samples cost time in proportion and lower the noise of rough mips. */
   readonly samples?: number;
   readonly label?: string;
+  /** Advance after changing raw arrays or scene content in place. Texture.revision is tracked automatically. */
+  readonly generation?: number;
+  /** Cancels asynchronous capture and filtering. */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -129,7 +135,8 @@ export interface PmremSceneOptions extends PmremOptions {
  */
 export interface PmremSceneRenderer<TSource = unknown> {
   readonly device: RenderDevice;
-  renderProbeFace(source: TSource, face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array | readonly number[]): unknown;
+  renderProbeFace(source: TSource, face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array | readonly number[],
+    options?: { cameraPosition: readonly [number, number, number]; cameraMatrices: ReturnType<typeof cubeFaceCamera> }): unknown;
 }
 
 /**
@@ -210,6 +217,13 @@ export interface PrefilteredEnvironment {
 export interface PmremGenerator {
   /** Prefilter an equirectangular (latitude / longitude) radiance image. */
   fromEquirectangular(source: PmremEquirectSource | Texture, options?: PmremOptions): PrefilteredEnvironment;
+  /** Warm the worker module without allocating capture targets or filtering a dummy scene. */
+  warmUpAsync(signal?: AbortSignal): Promise<void>;
+  /** Reuse filtered radiance by source identity, revision, generation and settings. Each call owns its textures. */
+  fromEquirectangularAsync(source: PmremEquirectSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
+  fromCubemapAsync(source: PmremCubeSource | Texture, options?: PmremOptions): Promise<PrefilteredEnvironment>;
+  /** Filter and cache counters cover async work. Capture time and decoded RGBA bytes include blocking and async reads. */
+  readonly diagnostics: { readonly filters: number; readonly workerFilters: number; readonly cacheHits: number; readonly readbackBytes: number; readonly captureMs: number };
   /** Prefilter a cube map. */
   fromCubemap(source: PmremCubeSource | Texture, options?: PmremOptions): PrefilteredEnvironment;
   /** Render a scene into six faces and prefilter it. Blocks on the GPU readback, so it needs the WebGL2 back end. */
@@ -291,6 +305,23 @@ function resizeCubeFaces(faces: readonly Float32Array[], from: number, to: numbe
     }
     return out;
   });
+}
+
+function validateRadiance(data: Float32Array): void {
+  for (let index = 0; index < data.length; index++) {
+    const value = data[index]!;
+    if (!(value >= 0 && value <= 65504)) invalid("PMREM radiance must be finite, nonnegative and representable in rgba16f", { index, value });
+  }
+}
+
+// Readback starts at the bottom of the render target. Cube row 0 points along -V (camera up).
+function capturedPixels(pixels: unknown, size: number): Float32Array {
+  if (!(pixels instanceof Float32Array) || pixels.length !== size * size * 4) invalid("PMREM capture requires RGBA float readback");
+  validateRadiance(pixels);
+  const face = new Float32Array(pixels.length);
+  const stride = size * 4;
+  for (let y = 0; y < size; y++) face.set(pixels.subarray(y * stride, (y + 1) * stride), (size - y - 1) * stride);
+  return face;
 }
 
 function wrap(probe: EnvironmentProbe, source: PrefilteredEnvironment["source"]): PrefilteredEnvironment {
@@ -376,13 +407,17 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
     if (!Number.isFinite(near) || near <= 0 || !Number.isFinite(far) || far <= near) {
       throw new RenderDeviceError("PMREM scene capture expects finite near > 0 and far > near", "ENVIRONMENT_CAPTURE_RANGE_INVALID", { near, far });
     }
+    if (options?.position && (options.position.length !== 3 || !options.position.every(Number.isFinite))) invalid("PMREM capture needs a finite position");
     return { near, far, size: requireFaceSize(options?.faceSize ?? defaults.faceSize, 128) };
   };
   const captureFace = <TSource>(renderer: PmremSceneRenderer<TSource>, source: TSource, face: number, setup: ReturnType<typeof sceneSetup>, options: PmremSceneOptions | undefined): RenderTarget => {
     // Throws RenderTargetFormatError on a device that cannot render into half-float targets.
     const target = renderer.device.createRenderTarget({ width: setup.size, height: setup.size, format: "rgba16f", label: `pmrem-scene-face-${face}` });
     try {
-      renderer.renderProbeFace(source, face as 0 | 1 | 2 | 3 | 4 | 5, target, cubeFaceViewProjection(face as 0 | 1 | 2 | 3 | 4 | 5, options?.position, setup.near, setup.far));
+      const index = face as 0 | 1 | 2 | 3 | 4 | 5;
+      const cameraPosition = options?.position ?? [0, 0, 0];
+      const cameraMatrices = cubeFaceCamera(index, cameraPosition, setup.near, setup.far);
+      renderer.renderProbeFace(source, index, target, cameraMatrices.viewProjection, { cameraPosition, cameraMatrices });
     } catch (error) {
       target.dispose();
       throw error;
@@ -390,42 +425,149 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
     return target;
   };
 
+  const imageInput = (source: PmremEquirectSource | Texture) => {
+    const image = isTexture(source)
+      ? equirectangularTexturePixels(source)
+      : source;
+    if (!Number.isInteger(image.width) || !Number.isInteger(image.height) || image.width < 2 || image.height < 1 || !(image.data instanceof Float32Array)
+      || (image.data.length !== image.width * image.height * 3 && image.data.length !== image.width * image.height * 4)) {
+      invalid("fromEquirectangular needs width, height and width * height RGB or RGBA floats", { width: image.width, height: image.height, length: image.data?.length });
+    }
+    validateRadiance(image.data);
+    return image;
+  };
+  const cubeInput = (source: PmremCubeSource | Texture, size: number) => {
+    let faces: readonly Float32Array[];
+    let sourceSize: number;
+    if (isTexture(source)) {
+      if (source.dimension !== "cube" || source.colorSpace !== "linear") invalid("fromCubemap needs a cube texture", { dimension: source.dimension });
+      sourceSize = source.width;
+      faces = CUBE_FACE_NAMES.map((name) => {
+        const data = source.getMipLevel(0, name)?.data;
+        if (data instanceof Float32Array && source.format === "rgba32f") return data;
+        if (data instanceof Uint16Array && source.format === "rgba16f") return Float32Array.from(data, halfToFloat);
+        return invalid("fromCubemap needs rgba32f or rgba16f face texels", { face: name, format: source.format });
+      });
+    } else {
+      sourceSize = source.faceSize;
+      faces = source.faces;
+    }
+    if (!Number.isInteger(sourceSize) || sourceSize < 1 || faces.length !== 6 || faces.some((face) => !(face instanceof Float32Array) || face.length !== sourceSize * sourceSize * 4)) {
+      invalid("fromCubemap needs six faces of faceSize * faceSize RGBA floats", { faceSize: sourceSize, faces: faces.length });
+    }
+    faces.forEach(validateRadiance);
+    return resizeCubeFaces(faces, sourceSize, size);
+  };
+  const cubeSize = (source: PmremCubeSource | Texture, options?: PmremOptions) => {
+    const size = isTexture(source) ? source.width : source.faceSize;
+    return requireFaceSize(options?.faceSize ?? defaults.faceSize, FACE_SIZES.includes(size) ? size : 256);
+  };
+  const executor = new PmremExecutor();
+  const diagnostics = { filters: 0, cacheHits: 0, readbackBytes: 0, captureMs: 0 };
+  type Entry = {
+    key: string; device?: RenderDevice; signal?: AbortSignal; pending: Promise<FilteredRadiance>;
+    ready: boolean; unsubscribe?: () => void;
+  };
+  // Only the most recent variant per source. Cache packed data, never a disposable public handle.
+  let cache = new WeakMap<object, Entry>();
+  const filtered = async (
+    kind: PrefilteredEnvironment["source"], source: unknown, size: PmremFaceSize, options: PmremOptions | undefined,
+    input: (signal: AbortSignal) => FilterRequest["input"] | Promise<FilterRequest["input"]>,
+    device?: RenderDevice, view?: readonly number[]
+  ): Promise<PrefilteredEnvironment> => {
+    assertAlive();
+    const signal = options?.signal ?? defaults.signal;
+    signal?.throwIfAborted();
+    const samples = requireSamples(options?.samples ?? defaults.samples) ?? 64;
+    const generation = options?.generation ?? defaults.generation;
+    if (generation !== undefined && !Number.isSafeInteger(generation)) invalid("PMREM generation must be a safe integer");
+    const texture = kind !== "scene" && isTexture(source) ? source : undefined;
+    const revision = texture?.revision;
+    const deviceGeneration = device?.generation;
+    const checkSource = () => {
+      assertAlive();
+      if (texture?.disposed || texture?.revision !== revision || device?.contextLost || device?.disposed || device?.generation !== deviceGeneration) {
+        throw new RenderDeviceError("PMREM source or device changed during filtering", "PMREM_SOURCE_CHANGED");
+      }
+    };
+    checkSource();
+    // Mutable scenes require an explicit generation to opt in.
+    const identity = source && typeof source === "object" && (kind !== "scene" || generation !== undefined) ? source : undefined;
+    const key = JSON.stringify([kind, size, samples, generation, revision, deviceGeneration, view]);
+    let entry = identity && cache.get(identity);
+    if (entry && entry.key === key && entry.device === device && (entry.ready || entry.signal === signal)) {
+      diagnostics.cacheHits++;
+    } else {
+      entry?.unsubscribe?.();
+      const pending = executor.task(async running => {
+        const pixels = await input(running);
+        running.throwIfAborted();
+        checkSource();
+        diagnostics.filters++;
+        const data = await executor.run({ faceSize: size, samples, input: pixels }, running);
+        checkSource();
+        return data!;
+      }, signal);
+      entry = { key, device, signal, pending, ready: false };
+      if (identity) {
+        cache.set(identity, entry);
+        if (texture) {
+          const entries = new WeakRef(cache);
+          entry.unsubscribe = texture.onDispose(() => entries.deref()?.delete(identity));
+        }
+      }
+    }
+    let result: FilteredRadiance;
+    try {
+      result = await entry.pending;
+      entry.ready = true;
+      entry.signal = undefined;
+    } catch (error) {
+      if (identity && cache.get(identity) === entry) {
+        cache.delete(identity);
+        entry.unsubscribe?.();
+      }
+      throw error;
+    }
+    signal?.throwIfAborted();
+    checkSource();
+    const specularCube = new Texture({
+      width: size, height: size, format: "rgba16f", label: options?.label ?? defaults.label ?? `pmrem-${kind}`,
+      cubeFaces: CUBE_FACE_NAMES.map((face, index) => ({
+        face, mipLevels: result.levels.map(level => ({ width: level.size, height: level.size, data: level.faces[index]! }))
+      }))
+    });
+    const sh9 = result.sh9.slice();
+    return wrap(new Prd02EnvironmentProbe({
+      specularCube, faceSize: size, mipCount: result.levels.length, source: kind === "scene" ? "capture" : "hdri",
+      sh9, shTexture: sh9ToTexture(sh9), background: null
+    }), kind);
+  };
+
   return {
+    get diagnostics() { return { ...diagnostics, workerFilters: executor.workerFilters }; },
+    async warmUpAsync(signal) {
+      assertAlive();
+      await executor.task(running => executor.run(null, running), signal ?? defaults.signal);
+    },
     fromEquirectangular(source, options) {
       assertAlive();
-      const faceSize = requireFaceSize(options?.faceSize ?? defaults.faceSize, 256);
-      const image = isTexture(source)
-        ? equirectangularTexturePixels(source)
-        : source;
-      if (!Number.isInteger(image.width) || !Number.isInteger(image.height) || image.width < 2 || image.height < 1 || !(image.data instanceof Float32Array)
-        || (image.data.length !== image.width * image.height * 3 && image.data.length !== image.width * image.height * 4)) {
-        invalid("fromEquirectangular needs width, height and width * height RGB or RGBA floats", { width: image.width, height: image.height, length: image.data?.length });
-      }
-      return build(equirectToCubeFaces(equirectRgbImage(image.width, image.height, image.data), faceSize), faceSize, options, "equirect");
+      const size = requireFaceSize(options?.faceSize ?? defaults.faceSize, 256);
+      const image = imageInput(source);
+      return build(equirectToCubeFaces(equirectRgbImage(image.width, image.height, image.data), size), size, options, "equirect");
     },
-
+    async fromEquirectangularAsync(source, options) {
+      const size = requireFaceSize(options?.faceSize ?? defaults.faceSize, 256);
+      return filtered("equirect", source, size, options, () => imageInput(source));
+    },
     fromCubemap(source, options) {
       assertAlive();
-      let faces: readonly Float32Array[];
-      let sourceSize: number;
-      if (isTexture(source)) {
-        if (source.dimension !== "cube") invalid("fromCubemap needs a cube texture", { dimension: source.dimension });
-        sourceSize = source.width;
-        faces = CUBE_FACE_NAMES.map((name) => {
-          const data = source.getMipLevel(0, name)?.data;
-          if (data instanceof Float32Array) return data;
-          if (data instanceof Uint16Array && source.format === "rgba16f") return Float32Array.from(data, halfToFloat);
-          return invalid("fromCubemap needs rgba32f or rgba16f face texels", { face: name, format: source.format });
-        });
-      } else {
-        sourceSize = source.faceSize;
-        faces = source.faces;
-      }
-      if (!Number.isInteger(sourceSize) || sourceSize < 1 || faces.length !== 6 || faces.some((face) => !(face instanceof Float32Array) || face.length !== sourceSize * sourceSize * 4)) {
-        invalid("fromCubemap needs six faces of faceSize * faceSize RGBA floats", { faceSize: sourceSize, faces: faces.length });
-      }
-      const faceSize = requireFaceSize(options?.faceSize ?? defaults.faceSize, FACE_SIZES.includes(sourceSize) ? sourceSize : 256);
-      return build(resizeCubeFaces(faces, sourceSize, faceSize), faceSize, options, "cube");
+      const size = cubeSize(source, options);
+      return build(cubeInput(source, size), size, options, "cube");
+    },
+    async fromCubemapAsync(source, options) {
+      const size = cubeSize(source, options);
+      return filtered("cube", source, size, options, () => ({ faces: cubeInput(source, size) }));
     },
 
     fromScene(renderer, source, options) {
@@ -436,10 +578,17 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
       }
       const setup = sceneSetup(options);
       const faces: Float32Array[] = [];
-      for (let face = 0; face < 6; face += 1) {
-        const target = captureFace(renderer, source, face, setup, options);
-        try { faces.push(read.call(renderer.device, { target }) as Float32Array); } finally { target.dispose(); }
-      }
+      const start = performance.now();
+      try {
+        for (let face = 0; face < 6; face += 1) {
+          const target = captureFace(renderer, source, face, setup, options);
+          try {
+            const pixels = read.call(renderer.device, { target });
+            diagnostics.readbackBytes += pixels.byteLength;
+            faces.push(capturedPixels(pixels, setup.size));
+          } finally { target.dispose(); }
+        }
+      } finally { diagnostics.captureMs += performance.now() - start; }
       return build(faces, setup.size, options, "scene");
     },
 
@@ -448,16 +597,33 @@ export function createPmremGenerator(defaults: PmremOptions = {}): PmremGenerato
       const read = renderer.device.readRenderTargetPixels;
       if (!read) throw new RenderDeviceError("This render device has no typed render-target readback", "RENDER_TARGET_READBACK_UNSUPPORTED", { backend: renderer.device.kind });
       const setup = sceneSetup(options);
-      const faces: Float32Array[] = [];
-      for (let face = 0; face < 6; face += 1) {
-        const target = captureFace(renderer, source, face, setup, options);
-        try { faces.push(await read.call(renderer.device, { target }) as Float32Array); } finally { target.dispose(); }
-      }
-      assertAlive();
-      return build(faces, setup.size, options, "scene");
+      return filtered("scene", source, setup.size, options, async signal => {
+        const start = performance.now();
+        try {
+          // Submit every face before awaiting the first read. Drain failed batches before returning.
+          const reads = CUBE_FACE_NAMES.map(async (_, face) => {
+            signal.throwIfAborted();
+            const target = captureFace(renderer, source, face, setup, options);
+            try {
+              const pixels = await read.call(renderer.device, { target, signal });
+              diagnostics.readbackBytes += pixels.byteLength;
+              signal.throwIfAborted();
+              return capturedPixels(pixels, setup.size);
+            } finally { target.dispose(); }
+          });
+          const results = await Promise.allSettled(reads);
+          const faces = results.map(result => {
+            if (result.status === "rejected") throw result.reason;
+            return result.value;
+          });
+          return { faces };
+        } finally { diagnostics.captureMs += performance.now() - start; }
+      }, renderer.device, [setup.near, setup.far, ...(options?.position ?? [0, 0, 0])]);
     },
 
     dispose(): void {
+      executor.dispose();
+      cache = new WeakMap();
       disposed = true;
     }
   };

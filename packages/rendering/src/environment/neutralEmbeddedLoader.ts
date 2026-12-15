@@ -1,3 +1,4 @@
+import { NEUTRAL_SPECULAR_GZIP_BASE64 } from "./neutralEmbedded.js";
 import { NEUTRAL_FLOOR_SH9, buildProbeFromLevels } from "./probeBuild.js";
 import { readRgb9e5Cube } from "./Rgb9e5Cube.js";
 import type { EnvironmentProbe } from "../contracts/environment.js";
@@ -16,9 +17,8 @@ function fromBase64(text: string): Uint8Array {
   return out;
 }
 
-/** KTX2 bytes of the baked neutral specular cube, decoded from the embedded module (loaded lazily, its own chunk). */
+/** KTX2 bytes of the baked neutral specular cube, decoded after presentation. EnvironmentCache loads this module and the payload together. */
 export async function readEmbeddedNeutralKtx2(): Promise<Uint8Array> {
-  const { NEUTRAL_SPECULAR_GZIP_BASE64 } = await import("./neutralEmbedded.js");
   return gunzip(fromBase64(NEUTRAL_SPECULAR_GZIP_BASE64));
 }
 

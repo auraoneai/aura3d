@@ -67,7 +67,7 @@ const fail = (message: string): never => { throw new PostGlslTranslationError(me
 /* Lexer and preprocessor                                                    */
 /* ------------------------------------------------------------------------ */
 
-interface Tok { readonly t: "id" | "num" | "op" | "eof"; readonly v: string }
+interface Tok { readonly line?: number; readonly t: "id" | "num" | "op" | "eof"; readonly v: string }
 interface Macro { readonly params: readonly string[] | null; readonly body: readonly Tok[] }
 
 const OPERATORS = ["<<=", ">>=", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "==", "!=", "<=", ">=", "&&", "||", "^^", "<<", ">>",
@@ -129,13 +129,23 @@ function expandMacros(tokens: readonly Tok[], macros: ReadonlyMap<string, Macro>
   return out;
 }
 
-function preprocess(source: string): Tok[] {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ").replace(/\\\r?\n/g, " ");
+function preprocess(source: string, locate?: (line: number) => void): Tok[] {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, comment => locate ? comment.replace(/[^\n]/g, " ") : " ").replace(/\/\/[^\n]*/g, " ");
   const macros = new Map<string, Macro>();
   const out: Tok[] = [];
-  for (const line of text.split(/\r?\n/)) {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const lineNumber = i + 1;
+    let line = lines[i]!;
+    while (line.endsWith("\\") && i + 1 < lines.length) line = line.slice(0, -1) + " " + lines[++i]!;
+    locate?.(lineNumber);
     const directive = /^\s*#\s*(\w+)\s*(.*)$/.exec(line);
-    if (!directive) { out.push(...expandMacros(tokenize(line), macros, new Set())); continue; }
+    if (!directive) {
+      for (const token of expandMacros(tokenize(line), macros, new Set())) {
+        out.push(locate ? { ...token, line: lineNumber } : token);
+      }
+      continue;
+    }
     const [, name, rest] = directive as unknown as [string, string, string];
     if (name === "define") {
       const head = /^([A-Za-z_]\w*)(\(([^)]*)\))?\s*(.*)$/.exec(rest);
@@ -147,7 +157,7 @@ function preprocess(source: string): Tok[] {
       return fail(`preprocessor directive #${name} is not supported`);
     }
   }
-  out.push({ t: "eof", v: "" });
+  out.push({ t: "eof", v: "", line: lines.length });
   return out;
 }
 
@@ -195,10 +205,17 @@ class Parser {
   readonly functions: FunctionDecl[] = [];
   readonly globals: GlobalDecl[] = [];
 
-  constructor(private readonly tokens: readonly Tok[]) {}
+  constructor(private readonly tokens: readonly Tok[], private readonly locations?: WeakMap<object, number>) {}
+
+  get line(): number { return this.peek().line ?? 1; }
+
+  private mark<T extends object>(node: T, line: number): T {
+    this.locations?.set(node, line);
+    return node;
+  }
 
   private peek(offset = 0): Tok { return this.tokens[Math.min(this.index + offset, this.tokens.length - 1)]!; }
-  private next(): Tok { const tok = this.peek(); this.index += 1; return tok; }
+  private next(): Tok { const tok = this.peek(); if (tok.t === "eof") fail("unexpected end of source"); this.index += 1; return tok; }
   private accept(value: string): boolean { if (this.peek().v === value && this.peek().t !== "num") { this.index += 1; return true; } return false; }
   private expect(value: string): void { if (!this.accept(value)) fail(`expected "${value}" but found "${this.peek().v || "end of source"}"`); }
   private identifier(): string {
@@ -233,6 +250,7 @@ class Parser {
     while (this.peek().t !== "eof") {
       if (this.accept(";")) continue;
       if (this.accept("precision")) { this.next(); this.next(); this.expect(";"); continue; }
+      const line = this.line;
       let location: number | undefined;
       if (this.accept("layout")) {
         this.expect("(");
@@ -254,20 +272,21 @@ class Parser {
         this.next();
       }
       if (varying) { // An `in` declaration can only repeat the engine varying `v_uv`.
-        this.type();
-        this.identifier();
+        const type = this.type();
+        const name = this.identifier();
+        if (this.locations && (type !== "vec2" || name !== "v_uv")) fail("expected in vec2 v_uv");
         this.expect(";");
         continue;
       }
       if (this.peek().v === "struct") fail("structs are not supported");
       const type = this.type();
       const name = this.identifier();
-      if (this.accept("(")) { this.function(type, name); continue; }
+      if (this.accept("(")) { this.function(type, name, line); continue; }
       let itemName = name;
       for (;;) {
         const fullType = type + this.arraySuffix();
         const init = this.accept("=") ? this.assignment() : undefined;
-        this.globals.push({ storage, item: { name: itemName, type: this.sized(fullType, init), ...(init ? { init } : {}) }, ...(location !== undefined ? { location } : {}) });
+        this.globals.push(this.mark({ storage, item: { name: itemName, type: this.sized(fullType, init), ...(init ? { init } : {}) }, ...(location !== undefined ? { location } : {}) }, line));
         if (!this.accept(",")) break;
         itemName = this.identifier();
       }
@@ -283,7 +302,7 @@ class Parser {
     return fail("an unsized array needs a constructor initializer");
   }
 
-  private function(ret: string, name: string): void {
+  private function(ret: string, name: string, line: number): void {
     const params: Param[] = [];
     if (!this.accept(")")) {
       for (;;) {
@@ -304,7 +323,7 @@ class Parser {
     }
     if (this.accept(";")) return; // A prototype: the definition supplies the body.
     this.expect("{");
-    this.functions.push({ name, ret, params, body: this.blockBody() });
+    this.functions.push(this.mark({ name, ret, params, body: this.blockBody() }, line));
   }
 
   private blockBody(): Stmt[] {
@@ -317,6 +336,11 @@ class Parser {
   }
 
   private statement(): Stmt {
+    const line = this.line;
+    return this.mark(this.statementNode(), line);
+  }
+
+  private statementNode(): Stmt {
     const tok = this.peek();
     if (tok.t !== "num") {
       if (this.accept("{")) return { k: "block", body: this.blockBody() };
@@ -429,11 +453,16 @@ class Parser {
       const op = this.peek();
       if (op.t !== "op" || !BINARY_LEVELS[level]!.includes(op.v)) return left;
       this.next();
-      left = { k: "bin", op: op.v, a: left, b: this.binary(level + 1) };
+      left = this.mark<Expr>({ k: "bin", op: op.v, a: left, b: this.binary(level + 1) }, op.line ?? 1);
     }
   }
 
   private unary(): Expr {
+    const line = this.line;
+    return this.mark(this.unaryNode(), line);
+  }
+
+  private unaryNode(): Expr {
     const op = this.peek();
     if (op.t === "op" && (op.v === "-" || op.v === "+" || op.v === "!" || op.v === "~")) {
       this.next();
@@ -448,6 +477,11 @@ class Parser {
   }
 
   private postfix(): Expr {
+    const line = this.line;
+    return this.mark(this.postfixNode(), line);
+  }
+
+  private postfixNode(): Expr {
     let e = this.primary();
     for (;;) {
       if (this.accept(".")) {
@@ -559,7 +593,7 @@ interface Sym {
 interface Signature { readonly decl: FunctionDecl; readonly wgslName: string }
 type Typed = readonly [code: string, type: string];
 
-const BUILTIN_SAMPLERS = ["u_color", "u_depthLinear", "u_velocity", "u_normal", "u_reactive"] as const;
+const BUILTIN_SAMPLERS = ["u_color", "u_depthLinear", "u_velocity", "u_normal", "u_reactive", "u_previousDepth"] as const;
 /** Same-type functions: the result has the type of the first argument. */
 const SAME_TYPE: Readonly<Record<string, string>> = {
   sin: "sin", cos: "cos", tan: "tan", asin: "asin", acos: "acos", sinh: "sinh", cosh: "cosh", tanh: "tanh", radians: "radians", degrees: "degrees",
@@ -1108,4 +1142,27 @@ export function packPostWgslUniforms(
     }
   }
   return data;
+}
+
+/** Parsed fragment module. Locations are 1-based lines in the original source. */
+export interface GlslAst {
+  readonly file: string;
+  readonly globals: readonly GlobalDecl[];
+  readonly functions: readonly FunctionDecl[];
+  readonly lineOf: (node: object) => number | undefined;
+}
+
+/** Read a single source without resolving calls. Link modules before emitting a fragment. */
+export function readGlslAst(source: string, file = "fragment.glsl"): GlslAst {
+  if (typeof source !== "string" || typeof file !== "string" || !file) throw new TypeError("Expected GLSL source and filename");
+  const locations = new WeakMap<object, number>();
+  let line = 1;
+  let parser: Parser | undefined;
+  try {
+    parser = new Parser(preprocess(source, n => { line = n; }), locations);
+    parser.parseProgram();
+    return { file, globals: parser.globals, functions: parser.functions, lineOf: node => locations.get(node) };
+  } catch (error) {
+    throw new SyntaxError(`${file}:${parser?.line ?? line}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }

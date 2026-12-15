@@ -175,32 +175,39 @@ function sampleCubeBilinear(level: CubePyramidLevel, dir: readonly [number, numb
   return out;
 }
 
-/** Nearest-texel cube sample (FIS evaluates the source kernel pointwise). */
-export function sampleCube(source: PrefilterCubeSource, dir: readonly [number, number, number]): [number, number, number] {
-  const ax = Math.abs(dir[0]);
-  const ay = Math.abs(dir[1]);
-  const az = Math.abs(dir[2]);
+/** Resolve one nearest cube texel into caller-owned scratch, preserving face tie order. */
+export function nearestCubeTexel(size: number, dx: number, dy: number, dz: number, out: { face: number; offset: number }): void {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const az = Math.abs(dz);
   let face = 0;
   let u = 0;
   let v = 0;
   if (ax >= ay && ax >= az) {
-    face = dir[0] > 0 ? 0 : 1;
-    u = dir[0] > 0 ? -dir[2] / ax : dir[2] / ax;
-    v = -dir[1] / ax;
+    face = dx > 0 ? 0 : 1;
+    u = dx > 0 ? -dz / ax : dz / ax;
+    v = -dy / ax;
   } else if (ay >= ax && ay >= az) {
-    face = dir[1] > 0 ? 2 : 3;
-    u = dir[0] / ay;
-    v = dir[1] > 0 ? dir[2] / ay : -dir[2] / ay;
+    face = dy > 0 ? 2 : 3;
+    u = dx / ay;
+    v = dy > 0 ? dz / ay : -dz / ay;
   } else {
-    face = dir[2] > 0 ? 4 : 5;
-    u = dir[2] > 0 ? dir[0] / az : -dir[0] / az;
-    v = -dir[1] / az;
+    face = dz > 0 ? 4 : 5;
+    u = dz > 0 ? dx / az : -dx / az;
+    v = -dy / az;
   }
-  const size = source.faceSize;
   const x = Math.min(size - 1, Math.max(0, Math.floor((u * 0.5 + 0.5) * size)));
   const y = Math.min(size - 1, Math.max(0, Math.floor((v * 0.5 + 0.5) * size)));
-  const i = (y * size + x) * 4;
-  const data = source.faces[face]!;
+  out.face = face;
+  out.offset = (y * size + x) * 4;
+}
+
+/** Nearest-texel cube sample (FIS evaluates the source kernel pointwise). */
+export function sampleCube(source: PrefilterCubeSource, dir: readonly [number, number, number]): [number, number, number] {
+  const texel = { face: 0, offset: 0 };
+  nearestCubeTexel(source.faceSize, dir[0], dir[1], dir[2], texel);
+  const data = source.faces[texel.face]!;
+  const i = texel.offset;
   return [data[i]!, data[i + 1]!, data[i + 2]!];
 }
 
@@ -277,6 +284,39 @@ export function prefilterLevelGGX(
   onFace?: (face: number) => void,
   mipFloor = PREFILTER_MIP_FLOOR
 ): Float32Array[] {
+  const rows = integrateLevel(source, size, roughness, samples, onFace, mipFloor, false);
+  let result = rows.next();
+  while (!result.done) result = rows.next();
+  return result.value;
+}
+
+/** Cooperative path for hosts without Worker support. Yield between short integration slices. */
+export async function prefilterCooperatively(source: PrefilterCubeSource, samples: number, signal: AbortSignal): Promise<PrefilterResult> {
+  const mipCount = mipCountForFaceSize(source.faceSize);
+  const levels: PrefilterCubeSource[] = [source];
+  let start = performance.now();
+  for (let level = 1; level < mipCount; level++) {
+    const faceSize = source.faceSize >> level;
+    const rows = integrateLevel(source, faceSize, mipRoughness(level, mipCount), samples, undefined, PREFILTER_MIP_FLOOR, true);
+    let result = rows.next();
+    while (!result.done) {
+      if (performance.now() - start >= 8) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        signal.throwIfAborted();
+        start = performance.now();
+      }
+      result = rows.next();
+    }
+    levels.push({ faceSize, faces: result.value });
+  }
+  return { faceSize: source.faceSize, mipCount, levels };
+}
+
+function* integrateLevel(
+  source: PrefilterCubeSource, size: number, roughness: number, samples: number,
+  onFace: ((face: number) => void) | undefined, mipFloor: number, cooperative: boolean
+): Generator<void, Float32Array[]> {
+  const chunk = Math.max(1, Math.floor(16384 / samples));
   const faces: Float32Array[] = [];
   const effectiveRoughness = Math.max(1e-3, roughness);
   const pyramid = sourcePyramid(source, mipFloor);
@@ -308,6 +348,7 @@ export function prefilterLevelGGX(
     for (let y = 0; y < size; y += 1) {
       const v = (y + 0.5) * step - 1;
       for (let x = 0; x < size; x += 1) {
+        if (cooperative && x % chunk === 0) yield;
         const u = (x + 0.5) * step - 1;
         const n = faceUvToDir(face, u, v);
         const nx = n[0], ny = n[1], nz = n[2];

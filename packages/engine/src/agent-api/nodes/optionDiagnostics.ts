@@ -124,7 +124,6 @@ const THREE_MATERIAL_UNSUPPORTED: Readonly<Record<string, string>> = {
   map: "use texture: assets.<key> (a typed texture asset)",
   normalMap: "use normal: assets.<key>",
   aoMap: "use occlusionMap: assets.<key>",
-  transparent: "not needed: Aura3D blends whenever opacity < 1 (or alphaMode: \"blend\"), so set opacity",
   vertexColors: "use geometry colors or instances colors"
 };
 
@@ -140,9 +139,12 @@ export function normalizeThreeMaterialAliases(builder: string, options: AuraMate
     delete rest.side;
     const side = raw.side;
     if ((side === "double" || side === 2) && rest.doubleSided === undefined) rest.doubleSided = true;
+    else if ((side === "front" || side === 0) && rest.doubleSided === undefined) rest.doubleSided = false;
     else if (side === "back" || side === 1) rest.side = "back"; // r187 parity (s04): back faces only, lowered by compiler/materialRenderState.ts
   }
   for (const key of Object.keys(THREE_MATERIAL_UNSUPPORTED)) {
+    // The legacy boolean alias is unsupported. Aura's native three-state selector is consumed.
+    if (key === "vertexColors" && (raw[key] === "auto" || raw[key] === "on" || raw[key] === "off")) continue;
     if (raw[key] !== undefined) {
       delete rest[key];
       notes.push(`OPTION_IGNORED ${builder}: option "${key}" is a three.js name with no effect here: ${THREE_MATERIAL_UNSUPPORTED[key]}`);

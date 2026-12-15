@@ -237,26 +237,32 @@ NODE
       if ! pnpm exec tsx --tsconfig tsconfig.base.json tools/native-consumer-matrix/index.ts \
           --phase browser --run-id "$AURA3D_RUN_ID" --source-report "$NATIVE_MATRIX_SOURCE_REPORT" \
           --gate "$AURA3D_CODE_COMPLETE_GATE" --restore-react --out-dir "$RESTORE_PROJECTS" \
-          > /tmp/aura3d-react-restored.json 2> /tmp/aura3d-react-restore.log; then
+          > "$RESTORE_DIR/restored.json" 2> /tmp/aura3d-react-restore.log; then
         node --input-type=module -e 'import {readFileSync} from "node:fs"; import {redactText} from "./tools/remote-acr/upload-artifacts.mjs"; console.error(redactText(readFileSync("/tmp/aura3d-react-restore.log", "utf8")))'
         echo "FATAL: candidate consumer restoration failed" >&2
         exit 2
       fi
-      RESTORED_PATHS="$(node - "$RESTORE_PROJECTS" <<'NODE'
+      RESTORED_PATHS="$(node - "$RESTORE_PROJECTS" "$RESTORE_DIR/restored.json" "$AURA3D_CODE_COMPLETE_GATE" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 const base = fs.realpathSync(process.argv[2]);
-const paths = JSON.parse(fs.readFileSync('/tmp/aura3d-react-restored.json', 'utf8'));
+const paths = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+const { freezeCommit } = JSON.parse(fs.readFileSync(process.argv[4], 'utf8'));
+if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(freezeCommit)) throw new Error('invalid receipt commit');
 for (const name of ['react18', 'react19']) {
   const value = paths[name];
   if (typeof value !== 'string' || path.resolve(value) !== path.join(base, name) || fs.realpathSync(value) !== path.resolve(value) || !fs.statSync(path.join(value, 'node_modules')).isDirectory()) throw new Error(`invalid restored consumer: ${name}`);
 }
-process.stdout.write(`${paths.react18}\t${paths.react19}`);
+process.stdout.write(`${paths.react18}\t${paths.react19}\t${freezeCommit}`);
 NODE
       )" || { echo "FATAL: invalid restored consumers" >&2; exit 2; }
-      IFS=$'\t' read -r A3D_REACT_18_CONSUMER_DIR A3D_REACT_19_CONSUMER_DIR <<< "$RESTORED_PATHS"
+      IFS=$'\t' read -r A3D_REACT_18_CONSUMER_DIR A3D_REACT_19_CONSUMER_DIR AURA3D_GIT_SHA <<< "$RESTORED_PATHS"
       A3D_INSTALLED_PACKAGE_ROOT="$A3D_REACT_19_CONSUMER_DIR"
+      # npm's verified peer-present project contains the candidate engine and its math dependency.
+      # Bind the receipt to that isolated install and the frozen source even in an image without .git.
+      AURA3D_MIGRATION_CONSUMER="$A3D_INSTALLED_PACKAGE_ROOT"
       export A3D_REACT_18_CONSUMER_DIR A3D_REACT_19_CONSUMER_DIR A3D_INSTALLED_PACKAGE_ROOT
+      export AURA3D_MIGRATION_CONSUMER AURA3D_GIT_SHA
   fi
 else
   [ "$AURA3D_BROWSER_PROJECT" != none ] || unset AURA3D_BROWSER_PROJECT

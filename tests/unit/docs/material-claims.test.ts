@@ -14,6 +14,7 @@ const rootDir = process.cwd();
 const materialClaimFiles = [
   "README.md",
   "llms.txt",
+  "llms-full.txt",
   "docs/project/plans/recovery-remediation-prd.md",
   "docs/rendering/material-matrix.md",
   "docs/concepts/rendering.md",
@@ -37,7 +38,8 @@ function readWorkspaceFile(path: string): string {
 describe("root material claim boundaries", () => {
   it("labels material lab expectations with root material proof status", () => {
     const llms = readWorkspaceFile("llms.txt");
-    const materialLabLine = llms
+    expect(llms).toContain("https://aura3d.auraone.ai/llms-full.txt");
+    const materialLabLine = readWorkspaceFile("llms-full.txt")
       .split("\n")
       .find((line) => line.startsWith("| Material lab |"));
 

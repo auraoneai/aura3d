@@ -86,10 +86,9 @@ export class DepthPreviewMaterial extends PortableShaderMaterial {
   private readonly sealed = true;
 
   /**
-   * `renderState` adds render state that leaves the preview's depth contract alone (colour mask, stencil, polygon
-   * offset); the blend, depth and cull fields stay the ones the preview needs.
+   * The preview encodes view distance independently of the pass depth test and write policy.
    */
-  constructor(options: DepthPreviewMaterialOptions = {}, renderState: Pick<Partial<RenderState>, "colorWrite" | "stencil" | "polygonOffset"> = {}) {
+  constructor(options: DepthPreviewMaterialOptions = {}, renderState: Pick<Partial<RenderState>, "depthTest" | "depthWrite" | "depthCompare" | "depthCompareV2" | "colorWrite" | "stencil" | "polygonOffset"> = {}) {
     const resolved = resolveDepthPreviewMaterialOptions(options);
     const near = Math.fround(resolved.near);
     const span = Math.fround(Math.fround(resolved.far) - near);
@@ -106,8 +105,8 @@ export class DepthPreviewMaterial extends PortableShaderMaterial {
       renderState: {
         ...renderState,
         blend: false,
-        depthTest: true,
-        depthWrite: true,
+        depthTest: renderState.depthTest ?? true,
+        depthWrite: renderState.depthWrite ?? true,
         cullMode: resolved.side === "double" ? "none" : resolved.side === "back" ? "front" : "back"
       }
     });

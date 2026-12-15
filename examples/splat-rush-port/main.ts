@@ -29,7 +29,7 @@ import { COLORS, IDLE, PHASE_CODE, SplatRushSim, TRACE_COLUMNS, expandScript, pa
 import { SteadyCamera, createSplatPresenter, drainPopups } from "./presentation";
 import { TITLE_RAIL_SECONDS, buildWorld, hexLinear, type WorldRuntime } from "./world";
 import { LOOKS, QA_CROPS, parseLook } from "./look";
-import { MOTE_EVERY, fireMote, fireSplashes, moteFor, registerPaintPresets, splashesFor } from "./vfx3d";
+import { MOTE_EVERY, fireMote, fireSplashes, moteFor, registerPaintPresets, splashesFor, stepPaintFrame } from "./vfx3d";
 import {
   HUD_CARNIVAL_CLASS, ICON_RAINBOW, ICON_SHIELD, ICON_SOUND_OFF, ICON_SOUND_ON, ICON_X2, SHAPE_GLYPHS,
   comboTubeFill, letterbox, upgradeRuntimeHudDom
@@ -103,6 +103,7 @@ const presenter = createSplatPresenter(() => sim);
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+let disposed = false;
 let steps = 0;
 /** `?autoplay=1` (or `?autopilot=1` / `?demo=1`): the looping hands-free player (`autoplay.ts`, `createAutoplayHarness`). */
 const AUTOPLAY = readAutoplayFlag(typeof location === "undefined" ? "" : location.search);
@@ -276,6 +277,7 @@ function showResults(score: number): void {
   if (config.manual) { paint(final, true); return; }
   const startedAt = performance.now();
   const step = (): void => {
+    if (disposed) return;
     const t = Math.min(1, (performance.now() - startedAt) / 800);
     paint(Math.floor(final * (1 - Math.pow(1 - t, 3))), t >= 1);
     if (t < 1 && sim.o.phase === "gameOver") requestAnimationFrame(step);
@@ -352,7 +354,7 @@ const translucent = (hex: string, alpha: number): string => {
 /* ------------------------------------------------------------------ frame */
 
 /** `live` draws the ball and camera between the last two steps (smooth on 120 and 144 Hz displays); everything else draws the exact latest step. */
-function render(live = false): void {
+function render(live = false, frameSeconds = 0): void {
   if (!app || !runtime || renderFailed) return;
   try {
     const shown = live ? presenter.present(loop, true) : undefined;
@@ -370,7 +372,7 @@ function render(live = false): void {
       ...(!config.manual && !reducedMotion ? { impact: impactState, inkBurst: activeBurst } : {})
     });
     updateRibbon(sim.scroll - (shown?.back ?? 0));
-    app.step(0);
+    stepPaintFrame(app, frameSeconds);
   } catch (error) {
     renderFailed = true;
     reportError(error);
@@ -417,7 +419,7 @@ const loop = createFixedStepLoop({
         if (inkBurst.elapsed >= inkBurst.duration) inkBurst = null;
       }
     }
-    render(!config.manual && sim.o.phase === "playing");
+    render(!config.manual && sim.o.phase === "playing", config.manual || paused ? 0 : frameSeconds);
     updateHud();
     sampleQuality(frameSeconds);
   }
@@ -470,7 +472,7 @@ function sampleQuality(frameSeconds: number): void {
   }
 }
 function syncViewportPixelRatio(): void {
-  if (config.dpr > 0 || qualityDropped) return;
+  if (disposed || config.dpr > 0 || qualityDropped) return;
   const next = computeTargetPixelRatio();
   if (Math.abs(next - pixelRatio) > 1e-3) {
     pixelRatio = next;
@@ -513,7 +515,18 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // The host can retire the renderer independently of the game loop.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    loop.stop();
+    runtime = undefined;
+    qa.uninstall();
+    sound.dispose();
+  });
   await loading.track(app.ready(), 1);
+  if (disposed) return;
   loading.set(0.5);
   if (look.vfx && app.effects) registerPaintPresets(app.effects);
   runtime = world.bind(app);
@@ -526,6 +539,7 @@ async function boot(): Promise<void> {
   } catch (error) {
     qa.reportError(error);
   }
+  if (disposed) return;
   runtime.warm(false);
   ready = true;
   loading.done();
@@ -599,6 +613,7 @@ function setPaused(on: boolean): void {
   loop.resetAccumulator();
 }
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isDocumentHidden()) {
     dropInput();
     if (!config.manual && !pilot) setPaused(true);

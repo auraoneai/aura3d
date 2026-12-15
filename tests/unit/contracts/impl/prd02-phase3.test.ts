@@ -1,3 +1,5 @@
+import { PointLight } from "@aura3d/scene";
+import { collectLight } from "../../../../packages/rendering/src/LightCollector";
 import { afterEach, describe, expect, it } from "vitest";
 import "../../../../packages/rendering/src/lanes/prd02"; // registers chunks + provides C-09
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
@@ -302,14 +304,20 @@ describe("AuraLights uniform block + C-31 counters + >16 clustering (PRD-02 §6.
     const { resolveForwardClusteredLighting } =
       await import("../../../../packages/rendering/src/forward/Lighting");
     const vp = new Float32Array(16); vp[0] = vp[5] = vp[10] = vp[15] = 1;
-    const at = (n: number) => Array.from({ length: n }, () =>
-      ({ kind: "point", position: [0, 0, 0], direction: [0, -1, 0], color: [1, 1, 1], intensity: 1, range: 10 } as never));
-    setRendererQrFlags(BASE);
-    expect(resolveForwardClusteredLighting(at(17), 64, 64, vp)).not.toBeNull();
-    expect(resolveForwardClusteredLighting(at(16), 64, 64, vp)).toBeNull();
-    setRendererQrFlags(LIGHTING_ON);
-    expect(resolveForwardClusteredLighting(at(16), 64, 64, vp)).toBeNull();
-    expect(resolveForwardClusteredLighting(at(17), 64, 64, vp)).not.toBeNull();
-    expect(resolveForwardClusteredLighting(at(33), 64, 64, vp)).not.toBeNull();
+    for (const flags of [BASE, LIGHTING_ON]) {
+      setRendererQrFlags(flags);
+      for (const count of [16, 17, 33]) {
+        const lights = Array.from({ length: count }, (_, i) => {
+          const lamp = new PointLight("lamp-" + i);
+          lamp.transform.updateWorld(undefined, true);
+          return collectLight(lamp);
+        });
+        const clustered = resolveForwardClusteredLighting(lights, 64, 64, vp);
+        try {
+          if (count === 16) expect(clustered).toBeNull();
+          else expect(clustered).not.toBeNull();
+        } finally { clustered?.dispose(); }
+      }
+    }
   });
 });

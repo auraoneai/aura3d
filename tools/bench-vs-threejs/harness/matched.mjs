@@ -1,3 +1,4 @@
+import { captureVariants, composeCapture } from "./isolated-captures.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,9 +42,11 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
     const jobs = [...schedule(seq)];
     for (const job of jobs) {
       const runId = randomUUID();
-      let session;
+      const sessions = [];
       try {
-        session = await launch({ ...job, runId });
+        const variants = captureVariants(job);
+        const session = await launch({ ...variants[0], runId });
+        sessions.push(session);
         const actual = session.identity;
         if (!actual || actual.candidate !== candidate || actual.comparator !== manifest.comparator ||
             actual.manifestSha256 !== manifestSha256 || actual.lockfileSha256 !== plan.lockfileSha256 ||
@@ -63,30 +66,73 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
           }
           continue;
         }
+        for (const variant of variants.slice(1)) {
+          const control = await launch({ ...variant, runId: randomUUID() });
+          sessions.push(control);
+          if (control === session || !control.identity ||
+              Object.keys(actual).some(key => control.identity[key] !== actual[key])) {
+            throw new Error("mismatched visual control identity");
+          }
+        }
+        const measurements = [];
         mkdirSync(join(directory, runId));
         for (let index = 0; index < manifest.frames; index++) {
-          const { display, radiance, ids, camera, ...sample } = await session.capture(index);
+          const frames = [];
+          for (const stream of sessions) frames.push(await stream.capture(index));
           const store = (suffix, bytes) => {
             const path = join(batch, runId, index + suffix);
             writeFileSync(join(root, path), bytes, { flag: "wx" });
             return { path, sha256: digest(bytes) };
           };
           const [w, h] = seq.loop === "reset" && index >= 180 ? seq.resize : [job.width, job.height];
+          const controls = [];
+          if (frames.length > 1) {
+            for (const [i, raw] of frames.entries()) {
+              const prefix = ".pass" + i;
+              const overlays = {};
+              if (raw.overlays) for (const key of ["visiblePng", "textHiddenPng", "safeEdgePng"]) {
+                overlays[key] = store(prefix + "." + key + ".png", raw.overlays[key]);
+              }
+              const control = { runId, index, variant: variants[i], overlays, camera: raw.camera,
+                mobileControl: raw.mobileControl, waterObservation: raw.waterObservation, timeUs: raw.timeUs,
+                display: store(prefix + ".png", raw.display),
+                ids: store(prefix + ".ids", Buffer.from(raw.ids.buffer, raw.ids.byteOffset, raw.ids.byteLength)),
+                radiance: store(prefix + ".exr", encodeRadiance(raw.radiance, w, h)) };
+              controls.push(control);
+              append("controls", control);
+            }
+          }
+          const { display, radiance, ids, normals, camera, ...sample } = frames.length === 1
+            ? frames[0] : await composeCapture(job, frames, index, w, h);
           const png = Buffer.from(display);
           captureDigest(png);
           if (!(ids instanceof Uint32Array) || ids.length !== w * h || !camera) throw new Error("invalid attachments");
-          const record = { ...sample, ...identity, camera, cameraSha256: digest(JSON.stringify(camera)),
+          const normalFile = job.id === "B06" ? storeNormals(normals, w, h, store) : {};
+          const record = { ...sample, ...identity, ...normalFile, ...(controls.length && { controls }), camera, cameraSha256: digest(JSON.stringify(camera)),
             display: store(".png", png), radiance: store(".exr", encodeRadiance(radiance, w, h)),
             ids: store(".ids", Buffer.from(ids.buffer, ids.byteOffset, ids.byteLength)) };
           append("frames", record);
           checkFrame(record, seq, candidate, index);
+          if (job.id === "B05") {
+            measurements.push(sample.isolation);
+            if (sample.isolation.heightErrorCm > 1) throw new Error("B05 waterline exceeds 1 cm at frame " + index);
+          }
+        }
+        if (job.id === "B05") {
+          const { assertWaterSequence } = await import("../visual/fixtures/B05/fixture.mjs");
+          assertWaterSequence(measurements);
         }
       } catch (error) {
         const failure = { ...job, runId, candidate, failed: true, reason: String(error) };
         failures.push(failure);
         append("failures", failure);
       } finally {
-        if (session) await session.dispose();
+        const retired = await Promise.allSettled(sessions.map(async stream => stream.dispose()));
+        for (const result of retired) if (result.status === "rejected") {
+          const failure = { ...job, runId, candidate, failed: true, reason: String(result.reason) };
+          failures.push(failure);
+          append("failures", failure);
+        }
       }
     }
     if (seq.recipe === "matched") for (const cache of ["cold", "warm"]) {
@@ -104,4 +150,14 @@ export async function capturePlan({ candidate, plan, root, launch, partial = fal
   // Collection alone cannot qualify a run. validate.mjs must read and score
   // the files relative to the original frozen plan directory.
   return { directory, failures, collected: !failures.length };
+}
+
+export function storeNormals(normals, width, height, store) {
+  if (!(normals instanceof Float32Array) || normals.length !== width * height * 3) {
+    throw new Error("missing B06 signed XYZ normal plane");
+  }
+  for (const value of normals) {
+    if (!Number.isFinite(value) || Math.abs(value) > 1.001) throw new Error("invalid B06 normal component");
+  }
+  return { normals: store(".normals", Buffer.from(normals.buffer, normals.byteOffset, normals.byteLength)) };
 }

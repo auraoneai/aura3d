@@ -34,12 +34,24 @@ interface UnweldedInput {
 }
 
 let module_: MikkTSpaceModule | undefined;
+let lazyModule: (() => Promise<MikkTSpaceModule>) | undefined;
+
+/** Load on first tangent request. Concurrent primitives share initialization. */
+export function setMikkTSpaceLoader(loader: (() => Promise<MikkTSpaceModule>) | undefined): void {
+  module_ = undefined;
+  let task: Promise<MikkTSpaceModule> | undefined;
+  lazyModule = loader && (() => task ??= loader().catch(error => {
+    task = undefined;
+    throw error;
+  }));
+}
 let workerFactory: (() => Worker) | undefined;
 let worker: Worker | undefined;
 let requestSeq = 0;
 const pending = new Map<number, { resolve: (t: Float32Array) => void; reject: (e: unknown) => void }>();
 
 export function setMikkTSpaceModule(mod: MikkTSpaceModule): void {
+  lazyModule = undefined;
   module_ = mod;
 }
 
@@ -58,7 +70,7 @@ export function setMikkTSpaceWorkerFactory(factory: (() => Worker) | undefined):
 }
 
 export function mikkTSpaceAvailable(): boolean {
-  return module_ !== undefined;
+  return module_ !== undefined || lazyModule !== undefined;
 }
 
 function unweld(input: MikkTSpaceTangentInput): UnweldedInput {
@@ -163,16 +175,17 @@ function runInWorker(w: Worker, input: UnweldedInput): Promise<Float32Array> {
  * `computeMikkTSpaceTangents` non-indexed output exactly.
  */
 export async function generateMikkTSpaceTangents(input: MikkTSpaceTangentInput): Promise<Float32Array> {
-  if (!module_) {
+  const mod = module_ ?? (lazyModule && await withTimeout(lazyModule(), MIKK_TSPACE_READY_TIMEOUT_MS, "MikkTSpace installation"));
+  if (!mod) {
     throw new Error("MikkTSpace module not installed: call setMikkTSpaceModule() first");
   }
-  await withTimeout(Promise.resolve(module_.ready), MIKK_TSPACE_READY_TIMEOUT_MS, "MikkTSpace module ready");
+  await withTimeout(Promise.resolve(mod.ready), MIKK_TSPACE_READY_TIMEOUT_MS, "MikkTSpace module ready");
   const streams = unweld(input);
   const w = acquireWorker();
   if (w) {
     const tangents = await runInWorker(w, streams);
     return applyGltfSign(tangents);
   }
-  const tangents = module_.generateTangents(streams.positions, streams.normals, streams.uvs);
+  const tangents = mod.generateTangents(streams.positions, streams.normals, streams.uvs);
   return applyGltfSign(tangents);
 }

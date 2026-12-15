@@ -6,6 +6,12 @@
 import type { AuraApp } from "@aura3d/engine";
 import { PALETTE } from "./look";
 
+/** The app uses autoStart:false. Advance its emitters and flash lights on
+ * the same bounded clock as the race, with a zero delta for pause and captures. */
+export function stepHeatsinkFrame(app: Pick<AuraApp, "step">, dt: number): void {
+  app.step(Math.max(0, Math.min(dt, 0.1)));
+}
+
 type Effects = NonNullable<AuraApp["effects"]>;
 type Spec = Parameters<Effects["registerPreset"]>[1];
 

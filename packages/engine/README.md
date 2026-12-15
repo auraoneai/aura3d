@@ -7,9 +7,9 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-browser%203D-3178c6.svg)](https://www.typescriptlang.org/)
 
-**Aura3D 6.0 is a TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU renderer and WebGL2 fallback.** It is a three.js alternative that ships the whole engine around the renderer: production rendering on by default, typed and licensed assets, AI-generated 3D models and motion, lighting looks, a game kit, Rapier physics, a runtime quality governor, worker rendering and deploy checks, in one package with one typed API.
+**Aura3D is a TypeScript engine for browser games and interactive 3D apps.** Its WebGPU and WebGL2 renderers share a scene API. The game kit connects input, audio and physics to a fixed-step loop. Use the CLI to prepare typed assets and check the files you deploy.
 
-Built for agent-written browser 3D; people who write it by hand use the same API. MIT licensed.
+**6.1 preview** · [Upgrade from 6.0](https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md) · [Try a reusable stage](#aura3d-61-preview) · [Install the published version](#start-in-five-commands)
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
 
@@ -37,15 +37,45 @@ createAuraApp("#app", {
 
 ## Start in five commands
 
+These commands use the published npm packages. The preview examples below require the 6.1 source branch. Stop the development server before running the final commands in the same terminal.
+
 ```bash
-npx create-aura3d@6.0.0 my-scene --template mini-game        # also writes llms.txt and the Aura3D agent skills
+npx create-aura3d@latest my-scene --template mini-game        # also writes llms.txt and the Aura3D agent skills
 cd my-scene && npm install
 npm run dev                                                  # Vite on 127.0.0.1
-npx @aura3d/cli@6.0.0 assets resolve "robot" --name robot    # or assets add ./robot.glb; then model(assets.robot)
-npm run build && npx @aura3d/cli@6.0.0 check-deploy --dist dist
+npx @aura3d/cli@latest assets resolve "robot" --name robot    # or assets add ./robot.glb; then model(assets.robot)
+npm run build && npx @aura3d/cli@latest check-deploy --dist dist
 ```
 
-26 templates, including `product-viewer` (default), `cinematic-scene`, `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller` and `animation-studio` (`npx create-aura3d@6.0.0 --help`). Adding Aura3D to an existing Vite app: `npm install --save-exact @aura3d/engine@6.0.0`.
+26 templates, including `product-viewer` (default), `cinematic-scene`, `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller` and `animation-studio` (`npx create-aura3d@latest --help`). Adding Aura3D to an existing Vite app: `npm install --save-exact @aura3d/engine@latest`.
+
+## Aura3D 6.1 preview
+
+Use `defineStage` for a preview, thumbnail or timeline where your code controls the clock. The same stage can mount on several canvases. Each mount owns its own app and animation time.
+
+```ts
+import { defineStage } from "@aura3d/engine";
+
+const mount = defineStage({
+  background: "#101824",
+  camera: { fov: 50, position: [2, 2, 4], target: [0, 0, 0] },
+  ambient: 1,
+  objects: { cube: { shape: "box", color: "#d86a3a", spin: [0, 1, 0] } }
+});
+
+export async function mountPreview(canvas: HTMLCanvasElement) {
+  const preview = await mount(canvas);
+  preview.frame(1 / 60);
+  return preview;
+}
+```
+
+Call `preview.frame(secondsSinceLastFrame)` for each tick. Await `preview.dispose()` before reusing the canvas. For an app that owns its own render loop, use `createAuraApp` directly.
+
+- **Game hosts** can await `game.dispose()` when a player leaves a route. If the host disposes the underlying app first, the game runtime also stops its loop and releases owned input. Cancel any timers or animation frames you schedule yourself.
+- **Materials** can share sun and sky settings across `skyDomeMaterial` and `rippleMaterial`. See the [animated water example](https://github.com/auraoneai/aura3d/blob/main/tools/bench-vs-threejs/shader-water/aura/scene.ts).
+- **WebGPU** apps can check the selected backend and read a compute result on the same device that rendered the scene. See [the WebGPU troubleshooting example](https://github.com/auraoneai/aura3d/blob/main/docs/agents/troubleshooting.md).
+- **Ports** can preview changes with `aura3d migrate three "src/**/*.ts"`. Review the diagnostics before adding `--write`. Approximate mappings need a visual and behavioral check.
 
 ## Production rendering, on by default
 

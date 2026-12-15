@@ -240,6 +240,7 @@ export class ShadowPass {
     }
     return {
       ...options,
+      lightId: this.options.light?.id,
       bias: options.bias ?? this.shadowMap.bias,
       filterKernel: options.filterKernel ?? this.shadowMap.filterKernel,
       texture: new TextureBinding({

@@ -387,7 +387,7 @@ export function createProductionRuntimeCollectedLights(
     const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights ?? scopedLocalShadowLightBudget);
     const localShadowLights = perLightShadows ?? QUALITY_TIERS[options?.shadowTier ?? defaultShadowTier()].shadow.localShadowLights;
     const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }))
-      .filter(({ descriptor }) => descriptor.kind !== "rect-area" || descriptor.twoSided !== true);
+      .filter(({ descriptor }) => descriptor.kind !== "rect-area");
     const casters = new Set(resolveProductionShadowCasterIndices(
       shadowCandidates.map(({ descriptor }) => descriptor), localShadowLights
     ).map((index) => shadowCandidates[index]!.index));

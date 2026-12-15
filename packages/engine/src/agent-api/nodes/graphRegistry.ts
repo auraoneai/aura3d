@@ -1,4 +1,4 @@
-import { ShaderGraphError } from "@aura3d/rendering/shader-graph";
+import { graphFailure } from "../materials/graphAdapter.js";
 import { canonicalGraphData, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 
 /** A family owns its payload schema. Live uniforms are supplied by the registered constructor. */
@@ -18,7 +18,7 @@ export interface GraphMaterialFamily {
 }
 
 function fail(code: string, message: string): never {
-  throw new ShaderGraphError([{ code, message }]);
+  graphFailure({ code, message });
 }
 
 function validRevision(value: number): boolean {

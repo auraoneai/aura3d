@@ -16,8 +16,17 @@ describe("Duneglide Idol start", () => {
     const boot = src.slice(src.indexOf("async function boot()"));
     const warm = boot.indexOf("await warmPrograms(app");
     expect(warm, "boot awaits warmPrograms").toBeGreaterThan(0);
-    expect(warm).toBeLessThan(boot.indexOf("loop.start()"));
-    expect(warm).toBeLessThan(boot.indexOf("hideLoadingWhenSettled(Date.now())"));
+    const reveal = boot.indexOf("await hideLoadingWhenSettled(Date.now())");
+    const ready = boot.indexOf("ready = true");
+    expect(warm).toBeLessThan(reveal);
+    // A visibility change may also start the loop as soon as ready is true.
+    expect(reveal).toBeLessThan(ready);
+    expect(ready).toBeLessThan(boot.indexOf("loop.start()"));
+    expect(boot.slice(reveal, ready)).toContain("lastRenderWallMs = null");
+    expect(boot.slice(reveal, ready)).toContain("if (lifetime.signal.aborted) return;");
+    const settling = src.slice(src.indexOf("async function hideLoadingWhenSettled"), src.indexOf("const isPageHidden"));
+    expect(settling).toContain("app.step(0)");
+    expect(settling).not.toMatch(/loop\.start|stepSim|render\(/);
     expect(boot.slice(warm, boot.indexOf(")", warm))).not.toMatch(/waitFor(Environment|Textures): false/);
   });
 

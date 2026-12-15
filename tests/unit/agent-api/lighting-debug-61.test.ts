@@ -104,7 +104,11 @@ test("mounted cascade helper follows camera changes, hides and releases its node
       remove:()=>{ line = undefined; }
     }
   };
-  const mounted = helpers.cascades(app as unknown as Parameters<typeof helpers.cascades>[0],()=>({camera,fits}));
+  // A 6.0 host providing its own frame need not implement the engine's lighting service.
+  type Host = Pick<Parameters<typeof helpers.cascades>[0], "nodes" | "onFrame">;
+  const host = { ...app as unknown as Host, lighting: "external" };
+  const mounted = helpers.cascades(host, () => ({camera,fits}), { id: "external-sun" });
+  expect(mounted.id).toBe("external-sun");
   expect(line?.positions[0]).toEqual([-1,-1,-1]);
   drawViewProjection[12] = 1;
   camera.viewProjectionMatrix[13] = 2;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// GU47 WP-9 (E-I): tools/real-gpu/scenarios.json has a scenario per live game (owner-only runs; agents never run it).
+// GU47 WP-9 (E-I): tools/real-gpu/scenarios.json has a scenario per live game.
 
 const root = resolve(__dirname, "../../../..");
 type Step = Record<string, unknown>;

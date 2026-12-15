@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createGameInput } from "../../../packages/engine/src/agent-api/GameRuntimeCore.js";
 import { helpers } from "../../../packages/engine/src/agent-api/nodes/helpers.js";
 import { mountWorkerHelper } from "../../../packages/engine/src/agent-api/nodes/liveHelpers.js";
 import { liveLineBindingFor, publishActorPose, publishFrameCollected, publishHelperPositions, setLiveLightReader, setLiveNodeReader, type ActorPoseNode, type LiveLightState } from "../../../packages/engine/src/contracts/liveLines.js";
@@ -232,8 +233,20 @@ it.each([1,2])("784 keys, overlay composition and disposal at DPR %i", ratio => 
   try {
     const app = { canvas, nodes: {}, onFrame: () => () => {}, camera: { presented: () => ({ position: [0,0,4], target: start }), setPose } };
     const gizmo = helpers.viewGizmo(app as never, { duration: 0, size: 100, margin: 10 });
+    const target = new EventTarget();
+    const input = createGameInput({ actions: { fire: ["KeyX"], jump: ["KeyJ"] }, target });
+    const press = (key: string) => {
+      const event = Object.assign(new Event("keydown"), { key, code: "Key" + key.toUpperCase(), composedPath: () => [element] });
+      target.dispatchEvent(event);
+    };
+    press("x");
+    press("j");
+    expect(input.held("fire")).toBe(false);
+    expect(input.held("jump")).toBe(true);
     for (const key of ["x","y","z"]) for (const shiftKey of [false,true]) {
-      listeners.get("keydown")!({ key, shiftKey, preventDefault: vi.fn() });
+      const stopPropagation = vi.fn();
+      listeners.get("keydown")!({ key, shiftKey, preventDefault: vi.fn(), stopPropagation });
+      expect(stopPropagation).toHaveBeenCalledOnce();
       expect(setPose.mock.calls.at(-1)![0].position["xyz".indexOf(key)]).toBe(shiftKey ? -4 : 4);
     }
     expect(element.width).toBe(100*ratio);
@@ -244,7 +257,11 @@ it.each([1,2])("784 keys, overlay composition and disposal at DPR %i", ratio => 
     gizmo.setVisible(false);
     gizmo.capture();
     expect(drawImage).toHaveBeenCalledTimes(3);
+    gizmo.setVisible(true);
     gizmo.dispose();
+    press("x");
+    expect(input.held("fire")).toBe(true);
+    input.dispose();
     expect(element.remove).toHaveBeenCalledOnce();
     expect(listeners.size).toBe(0);
   } finally { vi.unstubAllGlobals(); }
@@ -274,4 +291,33 @@ it("782, 793 use submitted morphs, palettes and active index range in the same f
   h.target.visible = false; h.frame();
   expect(normals.segmentCount).toBe(0);
   normals.dispose(); box.dispose();
+});
+
+it("streams mesh normals matching the static helper through reflection, shear and translation", () => {
+  const h = harness();
+  const live = helpers.vertexNormalsOf(h.app, "target", { length: 2 });
+  const positions: AuraVec3[] = [[1,2,3], [0,0,0], [-2,3,1]];
+  const normals: AuraVec3[] = [[1,2,3], [0,0,0], [-1,1,0]];
+  const geometry = {
+    getAttribute(name: string) {
+      const data = name === "position" ? positions : normals;
+      return { count: data.length, getX: (i: number) => data[i]![0], getY: (i: number) => data[i]![1], getZ: (i: number) => data[i]![2] };
+    }
+  };
+  for (const transform of [undefined, [-2,1,0,0, 0,3,2,0, 0,0,4,0, 5,6,7,1]]) {
+    publishFrameCollected(h.app.nodes, () => [{ geometry, modelMatrix: transform }]);
+    const expected = helpers.vertexNormals({ positions, normals, transform, length: 2 }).toJSON().positions;
+    expect(live.segmentCount).toBe(2);
+    expect(live.positions.flat()).toEqual([...expected].flat().map(x => expect.closeTo(x, 10)));
+  }
+  const singular = matrix(1);
+  singular[0] = 0;
+  const last = live.positions;
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    publishFrameCollected(h.app.nodes, () => [{ geometry, modelMatrix: singular }]);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/invertible/));
+    expect(live.positions).toBe(last);
+  } finally { warn.mockRestore(); }
+  live.dispose();
 });

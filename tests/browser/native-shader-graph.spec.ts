@@ -1,5 +1,8 @@
+import { parityAdapter } from "./parity-adapter";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+
+parityAdapter(false, /webgpu/i);
 
 type Backend = "webgl2" | "webgpu";
 type GraphFailure = { readonly name: string; readonly message: string; readonly diagnostics: readonly string[] };
@@ -174,7 +177,7 @@ test.describe("native shader graph on the root renderer", () => {
           await app.disposeAsync();
           let disposedError = "";
           try { await app.stepAsync(0); } catch (error) { disposedError = String(error); }
-          return { backend: actualBackend, selection: diagnostic.backendSelection, adapter: adapterInfo, drawCalls: diagnostic.drawCalls,
+          return { backend: actualBackend, selection: diagnostic.renderer?.backendSelection, adapter: adapterInfo, drawCalls: diagnostic.drawCalls,
             shaderFailures: diagnostic.shaderFailures ?? [], baseline, variants,
             errors: { cycle: invalidCycle, type: invalidType }, disposedError };
         } finally {
@@ -307,30 +310,36 @@ test.describe("native graph compute", () => {
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
 
-  test("the selected root WebGPU device dispatches a serialized graph and reads exact bytes", async ({ page }) => {
+  test("the selected root WebGPU device dispatches a serialized graph and reads exact bytes", async ({ browser, page }, info) => {
+    const receipt = process.env.AURA3D_WEBGPU_RECEIPT;
+    if (receipt && (receipt !== "t4" || process.env.AURA3D_WEBGPU_VENDOR?.toLowerCase() !== "nvidia")) {
+      throw new Error("Expected a T4 WebGPU receipt with AURA3D_WEBGPU_VENDOR=nvidia");
+    }
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`);
-    const result = await page.evaluate(async () => {
+    const result = await page.evaluate(async (captureProof) => {
       const root = "/packages/engine/src/public/index.ts";
       const graphEntry = "/packages/engine/src/public/shader-graph-runtime.ts";
-      const { camera, createAuraApp, material, primitives, scene } = await import(root);
+      const { camera, createAuraApp, material, primitives, scene, tsl } = await import(root);
       const { shaderGraph } = await import(graphEntry);
       const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ info?: unknown; isFallbackAdapter?: boolean } | null> } }).gpu;
       const adapter = await gpu?.requestAdapter();
       if (!adapter) throw new Error("WEBGPU_ACCEPTANCE_UNAVAILABLE: no browser WebGPU adapter");
       const preflightAdapter = { info: adapter.info ?? null, isFallbackAdapter: adapter.isFallbackAdapter ?? null };
-      const visible = { version: 1, stage: "material", nodes: [
+      const visible = captureProof
+        ? shaderGraph.fromTsl({ colorNode: tsl.vec3(0.2, 0.6, 0.9) }).graph
+        : { version: 1, stage: "material", nodes: [
         { id: "c", op: "constant", type: "vec3", value: [0.2, 0.6, 0.9] }
       ], outputs: { color: "c" } };
       const computeGraph = { version: 1, stage: "compute", workgroupSize: [8, 1, 1],
-        resources: [{ name: "out", kind: "storage-buffer", type: "f32", access: "read_write", binding: 0 }],
+        resources: [{ name: "outputValues", kind: "storage-buffer", type: "f32", access: "read_write", binding: 0 }],
         nodes: [
           { id: "gid", op: "input", type: "uvec3", name: "globalInvocationId" },
           { id: "index", op: "swizzle", type: "u32", inputs: ["gid"], components: "x" },
           { id: "answer", op: "constant", type: "f32", value: 0.75 }
-        ], statements: [{ op: "store", resource: "out", index: "index", value: "answer" }] };
+        ], statements: [{ op: "store", resource: "outputValues", index: "index", value: "answer" }] };
       const roundTrip = shaderGraph.deserialize(shaderGraph.serialize(computeGraph));
       const compiled = shaderGraph.compile(roundTrip, "wgsl");
       if (!compiled.compute) throw new Error("GRAPH_COMPUTE_STAGE_MISSING");
@@ -354,19 +363,35 @@ test.describe("native graph compute", () => {
         const dispatch = app.compute.dispatch({ pipeline, bindings: [{ binding: 0, buffer: output }], items: [8] });
         await app.compute.idle();
         const outputValues = Array.from(new Float32Array(await output.read()));
+        let proof;
+        if (captureProof) {
+          const context = canvas.getContext("webgpu") as unknown as {
+            getConfiguration(): { device: { adapterInfo: {
+              vendor: string; architecture: string; device: string; description: string; isFallbackAdapter?: boolean
+            } } };
+          };
+          const active = context.getConfiguration().device.adapterInfo;
+          const blob = await app.capture({ type: "png-blob" });
+          if (!(blob instanceof Blob)) throw new Error("GRAPH_CAPTURE_UNAVAILABLE");
+          let raw = "";
+          for (const byte of new Uint8Array(await blob.arrayBuffer())) raw += String.fromCharCode(byte);
+          proof = { png: btoa(raw), adapter: { vendor: active.vendor, architecture: active.architecture,
+            device: active.device, description: active.description, isFallbackAdapter: active.isFallbackAdapter } };
+        }
         const diagnostic = app.diagnostics();
         output.dispose(); pipeline.dispose();
         let disposedError = "";
         try { await output.read(); } catch (error) { disposedError = String(error); }
         const backend = app.backend;
         await app.disposeAsync();
-        return { backend, preflightAdapter, selection: diagnostic.backendSelection, drawCalls: diagnostic.drawCalls,
+        return { backend, proof, preflightAdapter, selection: diagnostic.renderer?.backendSelection, drawCalls: diagnostic.drawCalls,
           shaderFailures: diagnostic.shaderFailures ?? [], outputValues, dispatch, webglError, disposedError };
       } finally { app.dispose(); canvas.remove(); }
-    });
+    }, Boolean(receipt));
     test.info().annotations.push({ type: "webgpu-preflight-adapter", description: JSON.stringify(result.preflightAdapter) });
     test.info().annotations.push({ type: "backend-selection", description: JSON.stringify(result.selection) });
     expect(result.backend).toBe("webgpu");
+    expect(result.selection).toMatchObject({ requested: "webgpu", active: "webgpu", deviceLost: false });
     expect(result.drawCalls).toBeGreaterThan(0);
     expect(result.shaderFailures).toEqual([]);
     expect(result.dispatch.workgroups).toEqual([1, 1, 1]);
@@ -375,6 +400,17 @@ test.describe("native graph compute", () => {
     expect(result.webglError).toMatch(/unsupported-backend|WebGL2.*compute/i);
     expect(result.disposedError).toMatch(/dispos/i);
     expect(errors).toEqual([]);
+    if (receipt) {
+      if (!result.proof) throw new Error("Missing WebGPU capture");
+      const cdp = await browser.newBrowserCDPSession();
+      const system = await cdp.send("SystemInfo.getInfo").finally(() => cdp.detach());
+      const { writeT4Receipt } = await import("./webgpu-receipt");
+      const file = writeT4Receipt(info.outputPath("c1"), {
+        gitSha: process.env.AURA3D_CANDIDATE_SHA ?? "", primary: system.gpu.devices[0],
+        backend: result.backend, dispatch: result.dispatch, outputValues: result.outputValues, ...result.proof
+      });
+      await info.attach("webgpu-receipt", { path: file, contentType: "application/json" });
+    }
   });
 });
 
@@ -487,8 +523,11 @@ test.describe("graph resource lifetime on device loss", () => {
         extension.loseContext();
         await Promise.race([lost, timeout("lost")]);
         const wasLost = app.deviceLost();
+        // Chromium permits restoration only after the context loss event finishes dispatching.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
         extension.restoreContext();
         await Promise.race([restored, timeout("restored")]);
+        await app.ready();
         await app.stepAsync(1 / 60);
         const after = await grab();
         const diagnostics = app.diagnostics(); offLost(); offRestored();
@@ -541,13 +580,20 @@ test.describe("graph resource lifetime on device loss", () => {
         const drawBefore = first.app.diagnostics().drawCalls;
         let notify!: () => void;
         const notified = new Promise<void>((resolve) => { notify = resolve; });
-        const unsubscribe = first.app.onDeviceLost(notify);
+        const owner = first.app;
+        let lostFlag = false; let oldRenderError = "";
+        // Probe the lost device before automatic recovery can mount a new one.
+        // Retire this app after observing rejection so only the fresh app requests a replacement.
+        const unsubscribe = owner.onDeviceLost(async () => {
+          lostFlag = owner.deviceLost();
+          try { await owner.stepAsync(0); } catch (error) { oldRenderError = String(error); }
+          owner.dispose();
+          notify();
+        });
         const native = devices[0]; native.destroy();
         const loss = await native.lost;
         await Promise.race([notified, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("DEVICE_EVENT_TIMEOUT:lost")), 10_000))]);
-        const lostFlag = first.app.deviceLost(); let oldRenderError = "";
-        try { await first.app.stepAsync(0); } catch (error) { oldRenderError = String(error); }
-        unsubscribe(); first.app.dispose(); first.canvas.remove(); first = undefined;
+        unsubscribe(); first.canvas.remove(); first = undefined;
         second = create(); await second.app.ready(); await second.app.stepAsync(1 / 60);
         const blob = await second.app.capture?.({ type: "png-blob" });
         if (!(blob instanceof Blob)) throw new Error("GRAPH_CAPTURE_UNAVAILABLE");
@@ -569,7 +615,7 @@ test.describe("graph resource lifetime on device loss", () => {
     test.info().annotations.push({ type: "webgpu-adapter", description: JSON.stringify(result.adapter) });
     expect(result.reason).toBe("destroyed");
     expect(result.lostFlag).toBe(true);
-    expect(result.oldRenderError).toMatch(/lost|dispos|unavailable/i);
+    expect(result.oldRenderError).toMatch(/device lost/i);
     expect(result.drawBefore).toBeGreaterThan(0);
     expect(result.replacementBackend).toBe("webgpu");
     expect(result.replacementDrawCalls).toBeGreaterThan(0);
@@ -659,7 +705,7 @@ test.describe("root compute and graph render sharing", () => {
         await app.disposeAsync(); shared.dispose();
         let disposedError = "";
         try { dispatch(firstPipeline); } catch (error) { disposedError = String(error); }
-        return { backend, selection: diagnostic.backendSelection, drawCalls: diagnostic.drawCalls,
+        return { backend, selection: diagnostic.renderer?.backendSelection, drawCalls: diagnostic.drawCalls,
           shaderFailures: diagnostic.shaderFailures ?? [], first, second, firstDispatch, secondDispatch, disposedError,
           adapter: { source: "preflight", vendor: adapter.info?.vendor ?? null, architecture: adapter.info?.architecture ?? null,
             device: adapter.info?.device ?? null, description: adapter.info?.description ?? null, isFallbackAdapter: adapter.isFallbackAdapter ?? null } };

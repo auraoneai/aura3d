@@ -45,16 +45,16 @@ describe("parity: classic shading models", () => {
     expect(basic.glsl.vertex).not.toContain("normal");
     expect(basic.wgsl!.fragment).not.toContain("textureSample");
     expect(basic.transparent).toBeUndefined();
-    // No per-instance inputs: a WGSL stage that declares them cannot draw a plain mesh on WebGPU.
-    expect(basic.wgsl!.vertex).not.toContain("a_instanceMatrix");
-    expect(basic.glsl.vertex).not.toContain("instanceMatrix");
+    // Both backends bind an identity matrix on a plain mesh.
+    expect(basic.wgsl!.vertex).toContain("a_instanceMatrix");
+    expect(basic.glsl.vertex).toContain("instanceMatrix");
   });
 
   it("each texture slot adds its sampler, its scalar and its shader term", () => {
     const spec = custom(material.basic({ ...everySlot, aoMapIntensity: 0.4, lightMapIntensity: 2, displacementScale: 0.5, displacementBias: -0.1, reflectivity: 0.3 }));
     expect(uniformNames(spec)).toEqual([
       "clAlphaMap", "clAlphaTest", "clAoMap", "clAoMapIntensity", "clColor", "clDisplacementBias", "clDisplacementMap",
-      "clDisplacementScale", "clEnvMap", "clLightMap", "clLightMapIntensity", "clMap", "clOpacity", "clReflectivity", "clSpecularMap"
+      "clDisplacementScale", "clEnvIntensity", "clEnvMap", "clEnvRotation", "clLightMap", "clLightMapIntensity", "clMap", "clOpacity", "clReflectivity", "clSpecularMap"
     ]);
     expect(value(spec, "clAoMapIntensity")).toBe(0.4);
     expect(value(spec, "clLightMapIntensity")).toBe(2);
@@ -153,6 +153,14 @@ describe("parity: classic shading models", () => {
     expect(uniformNames(basic)).toEqual(["clColor", "clOpacity"]);
   });
 
+  it("rotates WebGPU contact-hardening taps at the same fragment coordinates as PBR and graph receivers", () => {
+    for (const spec of [material.lambert(), material.phong(), material.toon({ gradientMap: handle("ramp") })]) {
+      const fragment = custom(spec).wgsl!.fragment;
+      expect(fragment).toContain("@builtin(position) fragCoord: vec4<f32>");
+      expect(fragment).toContain("attenuation * a3dSunShadowPx(worldPosition, N, L, fragCoord.xy)");
+    }
+  });
+
   it("uses packed point and spot decay in classic and legacy visual materials", () => {
     for (const spec of [material.lambert(), material.phong(), material.toon({ gradientMap: handle("ramp") })]) {
       const shader = custom(spec);
@@ -161,7 +169,7 @@ describe("parity: classic shading models", () => {
       expect(shader.glsl.fragment).toContain("rangeFalloff * rangeFalloff / max(distancePower, 1.0)");
       expect(shader.wgsl!.fragment).toContain("rangeFalloff * rangeFalloff / max(distancePower, 1.0)");
     }
-    for (const spec of [material.toon({ shadowColor: "#101830" }), material.strata(), material.caustics()]) {
+    for (const spec of [material.strata(), material.caustics()]) {
       const fragment = custom(spec).wgsl!.fragment;
       expect(fragment).toContain("let decay = areaRight.x;");
       expect(fragment).toContain("pow(max(distanceToLight, 0.0001), decay)");
@@ -206,10 +214,10 @@ describe("parity: classic shading models", () => {
 });
 
 describe("parity: toon gradient map", () => {
-  it("options without a texture slot keep the banded program unchanged", () => {
+  it("options without a texture slot retain the banded uniform names", () => {
     const spec = custom(material.toon({ color: "#3366ff", steps: 4, shadowColor: "#101830" }));
     expect(uniformNames(spec)).toEqual(["toonColor", "toonShadowColor", "toonSteps"]);
-    expect(spec.glsl.fragment).toContain("a3dToonRamp(light, toonSteps, 0.08)");
+    expect(spec.glsl.fragment).toContain("clToonBand(dot(N, L) * 0.5 + 0.5, u_toonSteps)");
     expect(spec.glsl.vertex).toContain("instanceMatrix");
   });
 
@@ -321,7 +329,7 @@ describe("parity: classic programs compile and their WGSL twins match the GLSL r
     } finally {
       instance.dispose();
     }
-    checkWgslTwin(name, spec, false);
+    checkWgslTwin(name, spec, true);
     checkWgslDepthTwin(name, spec);
   });
 });

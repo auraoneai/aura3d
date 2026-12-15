@@ -12,6 +12,7 @@ import { checkNoCycles } from "../../../tools/arch-gates/rules/noCycles";
 import { checkMaxFileLines } from "../../../tools/arch-gates/rules/maxFileLines";
 import { checkSingleRenderer } from "../../../tools/arch-gates/rules/singleRenderer";
 import { checkGlslLocation } from "../../../tools/arch-gates/rules/glslLocation";
+import { checkUniqueOwnership } from "../../../tools/arch-gates/rules/uniqueOwnership";
 import { checkDepsTruth } from "../../../tools/arch-gates/rules/depsTruth";
 
 const REPO = join(__dirname, "../../..");
@@ -35,6 +36,51 @@ afterAll(() => {
 });
 
 const AA = "packages/engine/src/agent-api";
+
+describe("arch-gates unique-ownership", () => {
+  function check(engine: string, extra: Record<string, string> = {}) {
+    return checkUniqueOwnership(fixture({
+      "tsconfig.base.json": JSON.stringify({ compilerOptions: { noLib: true, types: [] } }),
+      "aura.exports.json": "{}",
+      "packages/assets/src/index.ts": `
+        export function loadDocument() {}
+        export const scene = { load: loadDocument };
+        export const geometry = { load() {}, parse() {} };
+        export const other = { load: loadDocument };
+      `,
+      "packages/engine/src/index.ts": `
+        import { geometry as json, loadDocument } from "../../assets/src/index";
+        ${engine}
+      `,
+      ...extra
+    }));
+  }
+
+  it("accepts builder namespaces forwarding every original loader", () => {
+    expect(check(`
+      export function scene() {}
+      scene.load = loadDocument;
+      export const geometry = { load: json.load, parse: json.parse, define() {} };
+    `)).toEqual([]);
+  });
+
+  it("rejects wrappers, missing loaders, and unrelated duplications", () => {
+    const failures = check(`
+      export function scene() {}
+      scene.load = () => loadDocument();
+      export const geometry = { load: json.load };
+      export const other = { load: loadDocument };
+    `);
+    expect(failures.map(f => f.detail.split('"')[1]).sort()).toEqual(["geometry", "other", "scene"]);
+  });
+
+  it("rejects substituted methods and third-package collisions", () => {
+    expect(check(`export const geometry = { load: json.load, parse: json.load };`)).toHaveLength(1);
+    expect(check(`export const scene = { load: loadDocument };`, {
+      "packages/third/src/index.ts": "export const scene = { load() {} };"
+    })).toHaveLength(1);
+  });
+});
 
 describe("arch-gates layering", () => {
   it("fails a nodes/ file that value-imports compiler/", () => {

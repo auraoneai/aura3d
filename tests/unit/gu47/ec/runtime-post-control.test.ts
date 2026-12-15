@@ -29,9 +29,10 @@ const derive = (snapshot: never, target?: HTMLCanvasElement): LooseBag =>
 afterEach(() => resetRuntimePostOverrides());
 
 describe("app.post.setEffect (EC-5)", () => {
-  it("covers the seven PRD effects by factory name (plus the GU47 E-E outline, eint EE-H4, and pass-4 AO and grain)", () => {
+  it("covers every live post effect by factory name", () => {
+    expect(POST_RUNTIME_EFFECTS.indirectLight).toBe("indirect-light");
     expect(Object.keys(POST_RUNTIME_EFFECTS).sort()).toEqual(
-      ["ambientOcclusion", "bloom", "chromaticAberration", "colorGrade", "depthOfField", "filmGrain", "motionBlur", "outline", "vignette", "volumetricFog"]
+      ["ambientOcclusion", "bloom", "chromaticAberration", "colorGrade", "depthOfField", "filmGrain", "indirectLight", "motionBlur", "outline", "vignette", "volumetricFog"]
     );
   });
 

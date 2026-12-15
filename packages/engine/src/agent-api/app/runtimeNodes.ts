@@ -1,6 +1,7 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import { attachPointStreamControls } from "../compiler/pointStream.js";
+import type { MountedRuntimeNodeHandle } from "../nodes/types/runtime.js";
 import type { AuraAnimationSpec, AuraApp, AuraCustomMaterialSpec, AuraLayerMask, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraRuntimeNodeImportedAssetEvidence, AuraRuntimeNodeRegistry, AuraRuntimeNodeSpec, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraUniformValue, AuraVec3 } from "../nodes/types.js";
 import { validateHdriNode } from "../nodes/assets.js";
 import { composeTRSInto, composeWorldMatrixWithLookAt, decomposeMatrix, eulerToQuaternion, identityMat4Into, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into, quaternionConjugate, quaternionMultiply } from "../sceneGraph.js";
@@ -200,7 +201,7 @@ const replaceRuntimeNode = (nodes: readonly AuraSceneNode[], node: AuraSceneNode
 
 export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps: AuraRuntimeNodeRegistryDeps = {}, authoredSnapshot?: AuraSceneSnapshot): MutableAuraRuntimeNodeRegistry {
   for (const node of snapshot.nodes) assertDepthPreviewTargetTree(node);
-  let handles = new Map<string, AuraRuntimeNodeHandle>();
+  let handles = new Map<string, MountedRuntimeNodeHandle>();
   let sceneHandles = new WeakMap<AuraSceneNode, AuraRuntimeNodeHandle>();
   let ownedHandles = new WeakSet<AuraRuntimeNodeHandle>();
   let registryVersion = 0;
@@ -299,9 +300,9 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
   };
   const onSceneNodeChange = (handle: AuraRuntimeNodeHandle): void => { if (isCurrentHandle(handle)) notifySceneChange(); };
   const compilerFlagOn = () => flags.on("A3D_QR_COMPILER");
-  const registerSubtree = (node: AuraSceneNode, parentId?: string, parentHandle?: AuraRuntimeNodeHandle): AuraRuntimeNodeHandle => {
+  const registerSubtree = (node: AuraSceneNode, parentId?: string, parentHandle?: AuraRuntimeNodeHandle): MountedRuntimeNodeHandle => {
     const added = collectRuntimeNodeHandles({ nodes: [node] } as unknown as AuraSceneSnapshot, undefined, sceneHandles, onMaterialChange, onSceneNodeChange, ownedHandles, flags.on("A3D_QR_CORE"));
-    const published: Array<readonly [string, AuraRuntimeNodeHandle, AuraRuntimeNodeHandle | undefined]> = [];
+    const published: Array<readonly [string, MountedRuntimeNodeHandle, MountedRuntimeNodeHandle | undefined]> = [];
     try {
       for (const [id, handle] of added) {
         const previous = handles.get(id);
@@ -387,7 +388,7 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
   // and because `add`/`reset` create handles continuously. Flag-off handles
   // keep the pre-lane shape — the member is simply absent.
   const applessMembers = new WeakMap<AuraRuntimeNodeHandle, Map<string, unknown>>();
-  const applyHandleExtensions = (handle: AuraRuntimeNodeHandle): AuraRuntimeNodeHandle => {
+  const applyHandleExtensions = (handle: MountedRuntimeNodeHandle): MountedRuntimeNodeHandle => {
     const target = handle as unknown as Record<string, unknown>;
     // createAuraApp's first mount reads handles synchronously (frame pivot
     // checks) before `configure` delivers the app. A member created then is
@@ -465,7 +466,7 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
     },
     add(nodeOrBuilder, options = {}) {
       const previousResetVersion = resetVersion;
-      const committed = (handle: AuraRuntimeNodeHandle): AuraRuntimeNodeHandle => {
+      const committed = (handle: MountedRuntimeNodeHandle): MountedRuntimeNodeHandle => {
         // A synchronous setScene already published its reset and new topology.
         if (resetVersion === previousResetVersion) notifyTopologyChange();
         return handle;
@@ -565,8 +566,8 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
           throw error;
         }
         let compilerTransaction: void | { commit(): void; rollback(): void } = undefined;
-        let previousHandles: Map<string, AuraRuntimeNodeHandle> | undefined;
-        let publishedHandles: Map<string, AuraRuntimeNodeHandle> | undefined;
+        let previousHandles: Map<string, MountedRuntimeNodeHandle> | undefined;
+        let publishedHandles: Map<string, MountedRuntimeNodeHandle> | undefined;
         let published = false;
         const restoreHandles = (): void => {
           if (!publishedHandles || !previousHandles || disposed || resetVersion !== previousResetVersion) return;
@@ -776,6 +777,11 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
       const scene = getScene?.();
       return scene ? sceneWithCompiledAdds(scene) : undefined;
     },
+    visibleNodeWorldMatrix(id) {
+      const handle = handles.get(id);
+      return handle && parityL7NodeSpecs.has(handle) && runtimeNodeEffectiveVisibility(handle)
+        ? parityL7WorldMatrix(handle, new Float32Array(16)) : undefined;
+    },
     atmosphereNodeState(node) {
       const handle = runtimeNodeHandleForSceneNode(registry, node);
       if (!handle) return undefined;
@@ -792,7 +798,7 @@ export function createAuraRuntimeNodeRegistry(snapshot: AuraSceneSnapshot, deps:
     },
     reset(nextSnapshot, nextAuthoredSnapshot, replacedRuntimeIds) {
       for (const node of nextSnapshot.nodes) assertDepthPreviewTargetTree(node);
-      let reusable: Map<string, AuraRuntimeNodeHandle> | undefined;
+      let reusable: Map<string, MountedRuntimeNodeHandle> | undefined;
       const previous = new Set<AuraRuntimeNodeHandle>();
       if (replacedRuntimeIds) {
         reusable = new Map([...handles].filter(([id]) => !replacedRuntimeIds.has(id)));
@@ -883,6 +889,25 @@ export type MutableAuraRuntimeSceneNode = AuraSceneNode & {
 // (one handle per runtime.id); `attach` records the graph edge here so
 // `getWorld*`/`traverse` compose through parent chains without a scene rebuild.
 const parityL7NodeSpecs = new WeakMap<AuraRuntimeNodeHandle, MutableAuraRuntimeSceneNode>();
+
+type PrimitiveFrameState = Pick<ReturnType<AuraRuntimeNodeHandle["snapshot"]>,
+  "position" | "rotation" | "scale" | "pivot" | "visible" | "animation" | "instances" | "instanceMatrices" | "instanceRgba"
+> & Pick<MutableAuraRuntimeSceneNode, "material" | "instanceColors">;
+const primitiveSnapshots = new WeakMap<AuraRuntimeNodeHandle, AuraRuntimeNodeHandle["snapshot"]>();
+
+/** Read the live transform and material without cloning diagnostic, pose and
+ * effect data. Dense buffers are private to the handle, so instanced nodes,
+ * overrides and external registry handles keep their full snapshot path. */
+export function primitiveFrameState(handle: AuraRuntimeNodeHandle): PrimitiveFrameState {
+  const node = parityL7NodeSpecs.get(handle);
+  if (node?.kind !== "primitive" || node.instances !== undefined || primitiveSnapshots.get(handle) !== handle.snapshot) {
+    return handle.snapshot();
+  }
+  return {
+    position: handle.position, rotation: handle.rotation, scale: handle.scale, pivot: handle.pivot,
+    visible: handle.visible, material: node.material, animation: node.animation
+  };
+}
 const parityL7Parents = new WeakMap<AuraRuntimeNodeHandle, AuraRuntimeNodeHandle>();
 const explicitRuntimeParents = new WeakMap<AuraRuntimeNodeHandle, AuraRuntimeNodeHandle>();
 const parityL7Children = new Map<AuraRuntimeNodeHandle, Set<AuraRuntimeNodeHandle>>();
@@ -999,10 +1024,11 @@ function authoredSubtreeHasLookAt(node: AuraSceneNode): boolean {
 }
 
 function runtimeSubtreeMatches(handle: AuraRuntimeNodeHandle, predicate: (node: AuraSceneNode) => boolean): boolean {
-  return runtimeHandleSubtree(handle).some((entry) => {
-    const node = runtimeParentedNodes.get(entry)?.localNode ?? parityL7NodeSpecs.get(entry);
-    return node ? predicate(node) : false;
-  });
+  const node = runtimeParentedNodes.get(handle)?.localNode ?? parityL7NodeSpecs.get(handle);
+  if (node && predicate(node)) return true;
+  const children = parityL7Children.get(handle);
+  if (children) for (const child of children) if (runtimeSubtreeMatches(child, predicate)) return true;
+  return false;
 }
 
 function authoredNodeHasWeather(node: AuraSceneNode): boolean {
@@ -1019,8 +1045,10 @@ function assertWeatherRuntimeChain(handle: AuraRuntimeNodeHandle): void {
   rigidWeatherMatrix(parityL7WorldMatrix(handle, new Float32Array(16)));
 }
 
-function assertWeatherMutation(handle: AuraRuntimeNodeHandle, transform: { readonly position?: unknown; readonly rotation?: unknown; readonly scale?: unknown }): void {
-  if (runtimeSubtreeMatches(handle, authoredNodeHasWeather)) assertWeatherTransformFields(transform);
+function assertWeatherMutation(handle: AuraRuntimeNodeHandle, transform: { readonly position?: unknown; readonly rotation?: unknown; readonly scale?: unknown }): boolean {
+  const weather = runtimeSubtreeMatches(handle, authoredNodeHasWeather);
+  if (weather) assertWeatherTransformFields(transform);
+  return weather;
 }
 
 function runtimeChainHasPivot(handle: AuraRuntimeNodeHandle): boolean {
@@ -1738,7 +1766,7 @@ const parityL7ValidChannel = (channel: number): boolean =>
   Number.isInteger(channel) && channel >= 0 && channel <= 31;
 // endregion parity:L7
 
-export interface MutableAuraRuntimeNodeRegistry extends AuraRuntimeNodeRegistry {
+export interface MutableAuraRuntimeNodeRegistry extends AuraRuntimeNodeRegistry<MountedRuntimeNodeHandle> {
   readonly version: number;
   /** Observe committed material and topology changes for the lifetime of this registry. */
   onChange(listener: () => void): () => void;
@@ -1746,7 +1774,7 @@ export interface MutableAuraRuntimeNodeRegistry extends AuraRuntimeNodeRegistry 
   onSceneChange(listener: () => void): () => void;
   /** Observe material replacements synchronously before ordinary invalidation. */
   onMaterialChange(listener: (change: RuntimeMaterialChange) => void): () => void;
-  add(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): AuraRuntimeNodeHandle;
+  add(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): MountedRuntimeNodeHandle;
   remove(idOrHandle: string | AuraRuntimeNodeHandle): boolean;
   configure(deps: AuraRuntimeNodeRegistryDeps): void;
   /** Binds the mounted C-36 compiled scene so add/remove can take the subtree path. */
@@ -1757,14 +1785,16 @@ export interface MutableAuraRuntimeNodeRegistry extends AuraRuntimeNodeRegistry 
   dispose(): void;
   /** The live scene plus nodes added through the compiled subtree path (RP-03), for a remount that must keep them. */
   sceneWithRuntimeAdditions(): AuraSceneSnapshot | undefined;
+  /** Resolve live pane transforms without snapshotting geometry or instance data. */
+  visibleNodeWorldMatrix(id: string): Float32Array | undefined;
   /** Effective state for a linked node. `worldMatrix` is a caller-owned, column-major copy. */
   atmosphereNodeState(node: AuraSceneNode): { readonly visible: boolean; readonly worldPosition: AuraVec3; readonly worldMatrix: Float32Array } | undefined;
   /** Validate weather against its actual, potentially reparented ancestor chain. */
   assertWeatherNodeTransform(node: AuraSceneNode): void;
 }
 
-export function collectRuntimeNodeHandles(snapshot: AuraSceneSnapshot, authoredSnapshot?: AuraSceneSnapshot, sceneHandles?: WeakMap<AuraSceneNode, AuraRuntimeNodeHandle>, onMaterialChange?: (handle: AuraRuntimeNodeHandle) => void, onSceneNodeChange?: (handle: AuraRuntimeNodeHandle) => void, ownedHandles?: WeakSet<AuraRuntimeNodeHandle>, hierarchicalModels = false, reusable?: ReadonlyMap<string, AuraRuntimeNodeHandle>): Map<string, AuraRuntimeNodeHandle> {
-  const next = new Map<string, AuraRuntimeNodeHandle>();
+export function collectRuntimeNodeHandles(snapshot: AuraSceneSnapshot, authoredSnapshot?: AuraSceneSnapshot, sceneHandles?: WeakMap<AuraSceneNode, AuraRuntimeNodeHandle>, onMaterialChange?: (handle: AuraRuntimeNodeHandle) => void, onSceneNodeChange?: (handle: AuraRuntimeNodeHandle) => void, ownedHandles?: WeakSet<AuraRuntimeNodeHandle>, hierarchicalModels = false, reusable?: ReadonlyMap<string, MountedRuntimeNodeHandle>): Map<string, MountedRuntimeNodeHandle> {
+  const next = new Map<string, MountedRuntimeNodeHandle>();
   let anonymousId = 0;
   const visit = (node: AuraSceneNode, parent: AuraRuntimeNodeHandle | undefined, authoredGraphOnly: boolean, hasLiveAncestor: boolean): boolean => {
     const runtime = "runtime" in node ? node.runtime : undefined;
@@ -1842,7 +1872,7 @@ const declaredModelBounds = (
   return flat ? { min: [-flat[0] / 2, 0, -flat[2] / 2], max: [flat[0] / 2, flat[1], flat[2] / 2] } : undefined;
 };
 
-export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runtime: AuraRuntimeNodeSpec, onMaterialChange?: (handle: AuraRuntimeNodeHandle) => void, onSceneNodeChange?: (handle: AuraRuntimeNodeHandle) => void): AuraRuntimeNodeHandle {
+export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runtime: AuraRuntimeNodeSpec, onMaterialChange?: (handle: AuraRuntimeNodeHandle) => void, onSceneNodeChange?: (handle: AuraRuntimeNodeHandle) => void): MountedRuntimeNodeHandle {
   let originalSpec = { ...node } as Record<string, unknown>;
   const tags = runtime.tags ?? [];
   const attachedEffects: AuraRuntimeNodeEffectAttachment[] = [];
@@ -1864,7 +1894,6 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
    * write world coordinates); `getWorldPosition()` and friends give the composed world transform.
    */
   const local = (): MutableAuraRuntimeSceneNode => runtimeParentedNodes.get(handle)?.localNode ?? node;
-  const clearsQuaternion = (): boolean => runtimeParentedNodes.has(handle) || runtimeSubtreeMatches(handle, authoredNodeHasWeather);
   const getVisible = () => node.kind === "model" ? node.visible !== false : node.visible !== false;
   let cachedGeomBounds: ReturnType<typeof runtimeGeometryBounds> | undefined;
   let cachedGeomBoundsVersion = -1;
@@ -1930,7 +1959,7 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
         : undefined
     });
   };
-  const handle: AuraRuntimeNodeHandle = {
+  const handle: MountedRuntimeNodeHandle = {
     id: runtime.id,
     kind: node.kind,
     name: "name" in node ? node.name : undefined,
@@ -1953,10 +1982,10 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
     },
     set rotation(next) {
       assertNoGeneratedInstanceLightMutation(handle);
-      assertWeatherMutation(handle, { rotation: next });
+      const weather = assertWeatherMutation(handle, { rotation: next });
       const target = local();
       target.rotation = next;
-      if (clearsQuaternion()) target.quaternion = undefined;
+      if (weather || runtimeParentedNodes.has(handle)) target.quaternion = undefined;
       bumpVersion();
       onSceneNodeChange?.(handle);
     },
@@ -1998,12 +2027,30 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
       onSceneNodeChange?.(handle);
       return this;
     },
-    setRotation(x, y, z) {
+    setCenter(x: number, y: number) {
+      if (node.kind !== "sprite") throw new TypeError("setCenter requires a sprite.");
+      if (![x, y].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) throw new RangeError("Sprite center must be in [0, 1].");
+      Object.assign(node, { center: [x, y] });
+      bumpVersion();
+      onSceneNodeChange?.(handle);
+      return this;
+    },
+    setRotation(x: number, y?: number, z?: number) {
+      if (y === undefined || z === undefined) {
+        if (node.kind !== "sprite" || y !== undefined || z !== undefined) throw new TypeError("Only sprites accept a single rotation angle.");
+        if (!Number.isFinite(x)) throw new RangeError("Sprite angle must be finite.");
+        if (node.material?.primitiveGraph) throw new Error("A sprite graph controls its own rotation.");
+        Object.assign(node, { spriteRotation: x });
+        bumpVersion();
+        onSceneNodeChange?.(handle);
+        return this;
+      }
       assertNoGeneratedInstanceLightMutation(handle);
-      assertWeatherMutation(handle, { rotation: [x, y, z] });
+      const rotation: AuraVec3 = [x, y, z];
+      const weather = assertWeatherMutation(handle, { rotation });
       const target = local();
-      target.rotation = [x, y, z];
-      if (clearsQuaternion()) target.quaternion = undefined;
+      target.rotation = rotation;
+      if (weather || runtimeParentedNodes.has(handle)) target.quaternion = undefined;
       bumpVersion();
       onSceneNodeChange?.(handle);
       return this;
@@ -2042,12 +2089,12 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
       const scale = typeof transform.scale === "number"
         ? (Number.isFinite(transform.scale) ? transform.scale : (() => { throw new RangeError("Aura3D scale must be finite."); })())
         : vector(transform.scale, "scale");
-      assertWeatherMutation(handle, { position, rotation, scale });
+      const weather = assertWeatherMutation(handle, { position, rotation, scale });
       if (pivot) assertRuntimePivotMutation(handle, pivot);
       if (scale !== undefined) assertPivotedPhysicsScaleMutation(handle, scale);
       const target = local();
       if (position) target.position = position;
-      if (rotation) { target.rotation = rotation; if (clearsQuaternion()) target.quaternion = undefined; }
+      if (rotation) { target.rotation = rotation; if (weather || runtimeParentedNodes.has(handle)) target.quaternion = undefined; }
       if (pivot) target.pivot = pivot;
       if (scale !== undefined) target.scale = scale;
       bumpVersion();
@@ -2216,7 +2263,7 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
     // production compiler applies it to the live `PortableShaderMaterial` each
     // frame via `Material.setParameter` — the shader key never changes, so no
     // program is recompiled (program count stays flat across updates).
-    setUniform(name: string, value: AuraUniformValue): AuraRuntimeNodeHandle {
+    setUniform(name: string, value: AuraUniformValue): MountedRuntimeNodeHandle {
       assertLiveRuntimeNode(handle);
       // A GLB model node has no authored custom material to write into. Ports used to wrap every call in try/catch;
       // it is now a documented, once-per-uniform diagnostic no-op (a model with `material: material.custom(...)` still writes).
@@ -2239,7 +2286,7 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
     // (compiler/primitives.ts) reads + drains them each frame, then
     // `selectProductionPrimitiveResource` writes into the live VertexBuffer —
     // same vertex count ⇒ dirty-range upload only, no GPU realloc.
-    setGeometry(spec: import("../nodes/types.js").AuraDynamicGeometrySpec): AuraRuntimeNodeHandle {
+    setGeometry(spec: import("../nodes/types.js").AuraDynamicGeometrySpec): MountedRuntimeNodeHandle {
       assertLiveRuntimeNode(handle);
       if (!spec || spec.positions === undefined || (spec.positions.length === 0 && node.kind !== "line")) {
         throw new AuraRuntimeError("missing-asset", "Aura3D setGeometry requires a non-empty positions array.");
@@ -2259,7 +2306,7 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
       bumpVersion();
       return this;
     },
-    setText(text: string): AuraRuntimeNodeHandle {
+    setText(text: string): MountedRuntimeNodeHandle {
       assertLiveRuntimeNode(handle);
       if (typeof text !== "string") throw new TypeError("Aura3D setText requires a string.");
       const current = (this as AuraRuntimeNodeHandle & { __auraText3D?: import("../nodes/types.js").AuraPrimitiveNode["text3D"] }).__auraText3D
@@ -2270,7 +2317,7 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
       bumpVersion();
       return this;
     },
-    updateAttribute(name: string, update: import("../nodes/types.js").AuraAttributeUpdate): AuraRuntimeNodeHandle {
+    updateAttribute(name: string, update: import("../nodes/types.js").AuraAttributeUpdate): MountedRuntimeNodeHandle {
       assertLiveRuntimeNode(handle);
       assertNoPivotedPhysicsPositionUpdate(handle, name);
       if (typeof name !== "string" || name.trim().length === 0) {
@@ -2609,6 +2656,7 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
   };
   if (node.kind === "points" && node.stream) attachPointStreamControls(handle, node.stream, bumpVersion);
   parityL7NodeSpecs.set(handle, node);
+  if (node.kind === "primitive") primitiveSnapshots.set(handle, handle.snapshot);
   rebindRuntimeNode.set(handle, (next) => {
     if (node !== next) {
       const before = node as unknown as Record<string, unknown>;

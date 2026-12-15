@@ -174,6 +174,77 @@ describe("Prd02ShadowSystem", () => {
     system.dispose();
   });
 
+  it.each([false, true])("culls each cube face, keeps both sides of a seam and clips to range (block=%s)", cubeBlock => {
+    const device = new MockRenderDevice();
+    const system = new Prd02ShadowSystem(device, CONFIG);
+    device.beginFrame(512, 512);
+    try {
+      const draw = (x: number, y: number, z: number) => {
+        const modelMatrix = new Float32Array(identityMat4());
+        modelMatrix.set([x, y, z], 12);
+        const before = device.drawCommands.length;
+        system.update({ camera: plainCamera(), sun: null, casters: [{ ...CASTER, modelMatrix }],
+          localLights: [{ cubeBlock, shadowIndex: 3, kind: "point", position: [0, 0, 0], direction: [0, -1, 0], range: 10 }],
+          flags: FLAGS_ON, tier: TIER });
+        const draws = system.diagnostics().tileDraws.map(tile => tile.draws);
+        expect(draws.reduce((n, count) => n + count, 0)).toBe(device.drawCommands.length - before);
+        return draws;
+      };
+      const axes = [[4,0,0], [-4,0,0], [0,4,0], [0,-4,0], [0,0,4], [0,0,-4]] as const;
+      for (const [i, axis] of axes.entries()) {
+        expect(draw(axis[0], axis[1], axis[2])).toEqual(axes.map((_, j) => Number(j === i)));
+        for (const [j, other] of axes.entries()) {
+          if (Math.floor(i / 2) === Math.floor(j / 2)) continue;
+          expect(draw(axis[0]+other[0], axis[1]+other[1], axis[2]+other[2])).toEqual(axes.map((_, k) => Number(i === k || j === k)));
+        }
+      }
+      expect(draw(9, 9, 0)).toEqual([0,0,0,0,0,0]);
+    } finally { device.endFrame(); system.dispose(); device.dispose(); }
+  });
+
+  it("automatic updates isolate static cubes and invalidate in-place edits, seam moves and freeze transitions", () => {
+    const device = new MockRenderDevice();
+    const system = new Prd02ShadowSystem(device, CONFIG);
+    const mutable = Geometry.triangle();
+    const left = new Float32Array(identityMat4());
+    const right = new Float32Array(identityMat4());
+    left[12] = -16;
+    right[12] = 16;
+    const localLights = [-20, 20].map((x, shadowIndex) => ({
+      shadowIndex, cubeBlock: true, kind: "point" as const, position: [x, 0, 0] as readonly [number, number, number], direction: [0, -1, 0] as const, range: 10
+    }));
+    const draw = (automaticLocalUpdates = true, dynamic = false) => {
+      device.beginFrame(512, 512);
+      try {
+        system.update({ camera: plainCamera(), sun: null, automaticLocalUpdates, localLights,
+          casters: [{ ...CASTER, geometry: mutable, modelMatrix: left, ...(dynamic ? { onBeforeShadow() {} } : {}) },
+            { ...CASTER, modelMatrix: right }], flags: FLAGS_ON, tier: TIER });
+        const tiles = system.diagnostics().tileDraws;
+        const counts = localLights.map(({ shadowIndex }) => tiles.reduce((n, t) => n + (t.lightIndex === shadowIndex ? t.draws : 0), 0));
+        expect(device.getDiagnostics().drawCalls).toBe(counts[0]! + counts[1]!);
+        return counts;
+      } finally { device.endFrame(); }
+    };
+    try {
+      expect(draw()).toEqual([1, 1]);
+      expect(draw()).toEqual([0, 0]);
+      mutable.vertexBuffer.setAttribute(0, "position", [-0.4, -0.5, 0]);
+      expect(draw()).toEqual([1, 0]);
+      localLights[1] = { ...localLights[1]!, position: [20, 0.1, 0] };
+      expect(draw()).toEqual([0, 1]);
+      left[13] = 4;
+      expect(draw()).toEqual([2, 0]);
+      expect(draw()).toEqual([0, 0]);
+      right[12] = 17;
+      expect(draw()).toEqual([0, 1]);
+      expect(draw(true, true)).toEqual([2, 0]);
+      expect(draw(true, true)).toEqual([2, 0]);
+      expect(draw(false)).toEqual([2, 1]);
+      expect(draw()).toEqual([2, 1]);
+      expect(draw()).toEqual([0, 0]);
+    } finally { system.dispose(); mutable.dispose(); device.dispose(); }
+  });
+
   it("precompile resolves without a sun/light frame", async () => {
     const device = new MockRenderDevice();
     const system = new Prd02ShadowSystem(device, CONFIG);

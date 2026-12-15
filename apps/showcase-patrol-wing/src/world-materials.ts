@@ -161,13 +161,13 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   let p = vVisWorld;
   let dpx = dpdx(p);
   let dpy = dpdy(p);
-  let macro = pwFbm(p * 0.009 + vec3<f32>(3.1, 0.0, 7.7), 4);
+  let broadNoise = pwFbm(p * 0.009 + vec3<f32>(3.1, 0.0, 7.7), 4);
   let meso = pwFbm(p * 0.05 + vec3<f32>(11.0, 4.0, 2.0), 4);
   let micro = pwFbm(p * 0.6, 3);
   let fine = pwFbm(p * 6.5 + vec3<f32>(5.0, 0.0, 9.0), 2);
   let patchMask = smoothstep(0.5, 0.66, pwFbm(p * 0.12 + vec3<f32>(2.0, 0.0, 6.0), 3));
   let slope = 1.0 - clamp(N.y, 0.0, 1.0);
-  var grass = mix(aura.u_groundGrass, aura.u_groundGrassDry, smoothstep(0.42, 0.74, macro + meso * 0.25 + p.y * 0.0022));
+  var grass = mix(aura.u_groundGrass, aura.u_groundGrassDry, smoothstep(0.42, 0.74, broadNoise + meso * 0.25 + p.y * 0.0022));
   grass = mix(grass, aura.u_groundScrub, smoothstep(0.55, 0.72, meso) * 0.75);
   grass = grass * (0.7 + 0.55 * meso) * (0.78 + 0.38 * micro) * (0.82 + 0.36 * fine);
   grass = mix(grass, aura.u_groundScrub * 0.6, patchMask * 0.55);
@@ -176,7 +176,7 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   let strata = sin(p.y * 0.55 + meso * 6.0) * 0.5 + 0.5;
   var rock = mix(aura.u_groundRockDark, aura.u_groundRock, 0.35 + 0.65 * strata);
   rock = rock * (0.78 + 0.44 * pwFbm(vec3<f32>(p.x, p.y * 3.0, p.z) * 0.25, 3));
-  let rockMix = max(smoothstep(0.34, 0.52, slope + (meso - 0.5) * 0.3), smoothstep(0.7, 0.8, macro + meso * 0.2) * 0.7 * smoothstep(40.0, 90.0, p.y));
+  let rockMix = max(smoothstep(0.34, 0.52, slope + (meso - 0.5) * 0.3), smoothstep(0.7, 0.8, broadNoise + meso * 0.2) * 0.7 * smoothstep(40.0, 90.0, p.y));
   var albedo = mix(grass, rock, rockMix);
   let shore = 1.0 - smoothstep(0.6, 2.4 + meso * 1.4, p.y);
   var sand = aura.u_groundSand * (0.86 + 0.24 * micro);

@@ -16,7 +16,7 @@ it("filters independent BVH tracks after applying source channel order and prese
   const rotations = parseBVH(source, { importTranslation: false });
   expect(rotations.clip.tracks.map(track => track.target)).toEqual(["Root.rotation"]);
   expect(rotations.clip.tracks[0]!.sample(0.125)).toEqual([0, 0, expect.closeTo(Math.SQRT1_2, 5), expect.closeTo(Math.SQRT1_2, 5)]);
-  expect(bvhToGltf(rotations, "turn").animations[0]).toMatchObject({ channels: [{ sampler: 0, target: { node: 0, path: "rotation" } }] });
+  expect(bvhToGltf(rotations, "turn")).toMatchObject({ animations: [{ channels: [{ sampler: 0, target: { node: 0, path: "rotation" } }] }] });
   const translations = parseBVH(source, { importRotation: false });
   expect(translations.clip.tracks.map(track => track.target)).toEqual(["Root.translation"]);
   expect(translations.clip.tracks[0]!.sample(0.125)).toEqual([expect.closeTo(1, 5), 2, 0]);

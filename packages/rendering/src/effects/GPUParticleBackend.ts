@@ -1,3 +1,4 @@
+import { timedPass } from "../webgpu/PassTimestamps";
 const BUFFER_USAGE = {
   MAP_READ: 0x0001,
   COPY_SRC: 0x0004,
@@ -444,7 +445,7 @@ export class WebGPUParticleBackend implements GPUParticleBackend {
         ],
       });
       const commandEncoder = device.createCommandEncoder({ label: "aura3d-particles-spawn-encoder" });
-      const computePass = commandEncoder.beginComputePass({ label: "aura3d-particles-spawn-pass" });
+      const computePass = commandEncoder.beginComputePass(timedPass(device, "compute", { label: "aura3d-particles-spawn-pass" }, "GPUParticleBackend.computePass"));
       computePass.setPipeline(pipeline);
       computePass.setBindGroup(0, bindGroup);
       const workgroups = Math.ceil(input.count / WORKGROUP_SIZE);
@@ -531,7 +532,7 @@ export class WebGPUParticleBackend implements GPUParticleBackend {
         ],
       });
       const commandEncoder = device.createCommandEncoder({ label: "aura3d-particles-update-encoder" });
-      const computePass = commandEncoder.beginComputePass({ label: "aura3d-particles-update-pass" });
+      const computePass = commandEncoder.beginComputePass(timedPass(device, "compute", { label: "aura3d-particles-update-pass" }, "GPUParticleBackend.computePass"));
       computePass.setPipeline(pipeline);
       computePass.setBindGroup(0, bindGroup);
       const workgroups = Math.ceil(input.count / WORKGROUP_SIZE);
@@ -639,7 +640,7 @@ export class WebGPUParticleBackend implements GPUParticleBackend {
         ],
       });
       const commandEncoder = device.createCommandEncoder({ label: "aura3d-particles-fx-encoder" });
-      const computePass = commandEncoder.beginComputePass({ label: "aura3d-particles-fx-pass" });
+      const computePass = commandEncoder.beginComputePass(timedPass(device, "compute", { label: "aura3d-particles-fx-pass" }, "GPUParticleBackend.computePass"));
       computePass.setPipeline(pipeline);
       computePass.setBindGroup(0, bindGroup);
       const workgroups = Math.ceil(count / WORKGROUP_SIZE);

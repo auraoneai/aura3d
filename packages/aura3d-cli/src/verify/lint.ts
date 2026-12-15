@@ -19,7 +19,7 @@ export interface LintOptions {
   readonly fileExists?: (url: string) => boolean;
 }
 
-/** Names the generated GLSL prelude owns. Mirrors RESERVED_UNIFORM_NAMES in packages/engine/src/agent-api/compiler/customMaterial.ts (a parity test guards drift). */
+/** Names the generated GLSL prelude owns. Mirrors RESERVED_UNIFORM_NAMES in packages/engine/src/agent-api/materials/customSpec.ts (a parity test guards drift). */
 export const RESERVED_UNIFORM_NAMES: readonly string[] = [
   "uTime", "u_time", "uResolution", "u_resolution", "cameraPosition", "u_cameraPosition",
   "modelMatrix", "u_modelMatrix", "viewMatrix", "u_viewMatrix", "projectionMatrix", "u_projectionMatrix",
@@ -29,7 +29,7 @@ export const RESERVED_UNIFORM_NAMES: readonly string[] = [
 
 /** Keys `effects.fog` reads. Mirrors FOG_OPTION_KEYS in packages/engine/src/agent-api/nodes/effects.ts (a parity test guards drift). Anything else is OPTION_IGNORED. */
 export const FOG_VALID_OPTIONS: readonly string[] = [
-  "name", "mode", "color", "density", "heightDensity", "heightFalloff", "heightReference", "start", "maxOpacity",
+  "name", "mode", "depth", "interpolation", "color", "density", "heightDensity", "heightFalloff", "heightReference", "start", "maxOpacity",
   "near", "far", "absorption", "sunInscatter", "anisotropy", "ambientScale", "affectsBackground",
   "backgroundDistance", "transitionSeconds", "legacyOpacityCap", "intensity"
 ];
@@ -38,7 +38,7 @@ export const FOG_VALID_OPTIONS: readonly string[] = [
 const TOP_LEVEL_MOUNT_WAITS: ReadonlySet<string> = new Set(["ready", "readyStrict", "readiness", "precompile"]);
 
 /** `instances.model` options the runtime accepts and does not apply (UNAPPLIED_INSTANCED_MODEL_OPTIONS in nodes/instances.ts; emitted as OPTION_IGNORED). */
-export const INSTANCES_MODEL_UNAPPLIED_OPTIONS: readonly string[] = ["lod", "maxInstancesPerDraw", "static", "chunkSize", "shadowLod", "impostor", "embeddedLights"];
+export const INSTANCES_MODEL_UNAPPLIED_OPTIONS: readonly string[] = ["lod", "maxInstancesPerDraw", "static", "chunkSize", "shadowLod", "impostor"];
 
 /**
  * Builder option tables for LINT_EFFECT_OPTION_IGNORED. `valid`: any other key is ignored. `ignored`: these keys are ignored.

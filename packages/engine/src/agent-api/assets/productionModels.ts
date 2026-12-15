@@ -3,7 +3,7 @@ import { AuraNodeBuilder } from "../nodes/builder.js";
 import { defineAuraAssets } from "../nodes/assets.js";
 import { model } from "../nodes/model.js";
 import { AuraRuntimeError } from "../compiler/errors.js";
-import { redactAssetUrl } from "@aura3d/assets/browser";
+import { redactAssetUrl } from "@aura3d/assets/runtime";
 
 /** One generated or bundled model, described the way the production bridge needs it. */
 export interface AuraModelAssetEntry {

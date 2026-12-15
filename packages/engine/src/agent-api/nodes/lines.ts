@@ -25,6 +25,12 @@ export interface AuraLineNodes {
   readonly widthNode?: TslNode;
   /** Linear RGB or RGBA multiplier for interpolated vertex and material color. */
   readonly fragmentNode?: TslNode;
+  /** RGB or RGBA tint, mutually exclusive with fragmentNode. */
+  readonly colorNode?: TslNode;
+  readonly dashSizeNode?: TslNode;
+  readonly gapSizeNode?: TslNode;
+  readonly dashScaleNode?: TslNode;
+  readonly dashOffsetNode?: TslNode;
   /** Float alpha multiplier. */
   readonly opacityNode?: TslNode;
   readonly alphaTest?: number;
@@ -68,6 +74,10 @@ export interface AuraLineOptions {
 }
 
 export interface AuraFatLineOptions extends AuraLineOptions {
+  /** Terminal cap. Only the two outer ends of a polyline receive caps. */
+  readonly cap?: "butt" | "round" | "square";
+  /** Fill the turn with a round join or leave adjacent segments butt-ended. */
+  readonly join?: "round" | "none";
   /** Stroke width — CSS pixels (`worldUnits:false`, default) or world units. */
   readonly width?: number;
   /** Use camera-facing strokes with a world-space width instead of CSS pixels. */
@@ -163,7 +173,7 @@ export function validateLineDashOptions(options: Pick<AuraLineOptions, "dashed" 
   }
 }
 
-type LineStrokeSpec = Pick<AuraLineNode, "line" | "width" | "worldUnits">;
+type LineStrokeSpec = Pick<AuraLineNode, "line" | "width" | "worldUnits" | "cap" | "join">;
 
 /** @internal Width for explicitly expanded strokes, before applying dash defaults. */
 export function expandedLineWidth({ line, width, worldUnits }: LineStrokeSpec): number | undefined {
@@ -173,6 +183,12 @@ export function expandedLineWidth({ line, width, worldUnits }: LineStrokeSpec): 
 
 /** @internal Validate width fields for restored snapshots as well as authored lines. */
 export function validateLineStrokeOptions(spec: LineStrokeSpec, label: string): void {
+  if (spec.cap !== undefined && (!["butt", "round", "square"].includes(spec.cap) || spec.line !== "fat" && spec.line !== "segments")) {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} cap requires an expanded butt, round or square stroke`);
+  }
+  if (spec.join !== undefined && (spec.line !== "fat" || !["round", "none"].includes(spec.join))) {
+    throw new AuraRuntimeError("invalid-line-spec", `${label} join requires lines.fat with round or none`);
+  }
   const width = expandedLineWidth(spec);
   if (width === undefined && (spec.width !== undefined || spec.worldUnits !== undefined)) {
     throw new AuraRuntimeError("invalid-line-spec", `${label} width and worldUnits require fat or segments lines`);
@@ -191,7 +207,7 @@ function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCo
     throw new Error(`${label} colors must match positions length (${options.colors.length} colors, ${positions.length} points)`);
   }
   validateLineDashOptions(options, label);
-  validateLineStrokeOptions({ line: kind, width: options.width, worldUnits: options.worldUnits }, label);
+  validateLineStrokeOptions({ ...options, line: kind }, label);
   return {
     kind: "line",
     line: kind,
@@ -206,7 +222,9 @@ function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCo
     dashOffset: options.dashOffset,
     dashScale: options.dashScale,
     alphaToCoverage: options.alphaToCoverage,
-    width: options.width,
+    cap: options.cap,
+    join: options.join,
+    width: options.width ?? (options.cap ? 1 : undefined),
     worldUnits: options.worldUnits,
     visible: options.visible,
     runtime: options.runtime,
@@ -216,7 +234,7 @@ function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCo
   };
 }
 
-/** `lines.line({ points|positions, colors?, material? })` — an open polyline (three's `Line`). */
+/** Native thin lines have a fixed one-device-pixel width. Colors multiply material tint at each endpoint. Use lines.fat for CSS widths, caps and joins. */
 export function line(options: AuraLineOptions): AuraNodeBuilder<AuraLineNode> {
   return new AuraNodeBuilder(lineNode("line", options, 2, "lines.line"));
 }
@@ -234,7 +252,7 @@ export function segments(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineN
 /**
  * `lines.fat({ width, worldUnits, dashed, dashSize, gapSize, dashOffset })`
  * Width is measured in CSS pixels or world units; both support dashes and
- * per-point color gradients.
+ * per-point color gradients. Colors multiply material tint. Joins default to round when a cap is requested and none otherwise.
  */
 export function fat(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineNode> {
   return new AuraNodeBuilder(lineNode("fat", options, 2, "lines.fat"));

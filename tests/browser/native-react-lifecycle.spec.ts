@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { join, relative, resolve, sep } from "node:path";
 import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
+import { reactFrame, recordReactLifecycle } from "./native-react-receipt";
 import { NATIVE_BUNDLE_EXTERNALS } from "./native-bundle-externals";
 
 /**
@@ -21,6 +22,7 @@ const expect = baseExpect.configure({ timeout: 60_000 });
 
 interface Consumer {
   readonly directory: string;
+  readonly engineVersion: string;
   readonly reactVersion: string;
   readonly reactDomVersion: string;
   readonly adapterPackageHash: string;
@@ -50,6 +52,7 @@ interface Snapshot {
   readonly glObjectsCreated: number;
   /** GL objects created and not yet deleted on contexts that are still alive. */
   readonly liveGlObjects: number;
+  readonly glContexts: readonly { lost: boolean; objects: Record<string, number> }[];
   readonly retiredCount: number;
   readonly pendingRetirements: number;
   readonly retirementFailures: readonly string[];
@@ -117,8 +120,11 @@ function consumerFor(major: PeerMajor): Consumer {
     walk(packageRoot);
     return digest.digest("hex");
   };
+  const engineVersion = JSON.parse(readFileSync(join(directory, "node_modules/@aura3d/engine/package.json"), "utf8")).version as string;
+  if (engineVersion !== JSON.parse(readFileSync("package.json", "utf8")).version) throw new Error("Installed React consumer engine version mismatch");
   const consumer = {
     directory,
+    engineVersion,
     reactVersion,
     reactDomVersion,
     adapterPackageHash: hashInstalledPackage("@aura3d/react"),
@@ -244,9 +250,9 @@ function App() {
       dispose();
       // Renderer-owned GPU retirement is asynchronous; track it until it settles.
       harness.pendingRetirements++;
-      const retired = typeof app.whenDisposed === "function"
-        ? Promise.resolve().then(() => app.whenDisposed())
-        : Promise.reject(new Error("packed AuraApp lacks whenDisposed()"));
+      const retired = typeof app.disposeAsync === "function"
+        ? Promise.resolve().then(() => app.disposeAsync())
+        : Promise.reject(new Error("packed AuraApp lacks disposeAsync()"));
       retired.then(
         () => { harness.pendingRetirements--; harness.retiredCount++; },
         (error) => { harness.pendingRetirements--; harness.retirementFailures.push(String(error && error.message || error)); }
@@ -305,8 +311,8 @@ for (const kind of ["Buffer", "Texture", "Program", "Shader", "VertexArray", "Fr
   proto["create" + kind] = function(...args) {
     const handle = create.apply(this, args);
     if (handle) {
-      if (!glLedger.has(this)) glLedger.set(this, new Set());
-      glLedger.get(this).add(handle);
+      if (!glLedger.has(this)) glLedger.set(this, new Map());
+      glLedger.get(this).set(handle, { kind, stack: new Error().stack?.split("\\n").slice(2, 8) });
       glObjectsCreated++;
     }
     return handle;
@@ -378,6 +384,15 @@ const harness = window.__auraReactTest = {
     pendingAnimationFrames: scheduled.size, calls: { ...calls }, currentAppId: harness.currentAppId,
     sceneBackgrounds: [...harness.sceneBackgrounds],
     contextAcquisitions, glObjectsCreated, liveGlObjects: liveGlObjects(),
+    glContexts: [...glLedger].map(([gl, handles]) => {
+      const objects = {};
+      const stacks = {};
+      for (const { kind, stack } of handles.values()) {
+        objects[kind] = (objects[kind] || 0) + 1;
+        stacks[kind] ??= stack;
+      }
+      return { lost: gl.isContextLost(), objects, stacks };
+    }),
     retiredCount: harness.retiredCount, pendingRetirements: harness.pendingRetirements,
     retirementFailures: [...harness.retirementFailures],
     abortedFlights: Object.keys(flightSignals).filter((name) => flightSignals[name]?.aborted)
@@ -499,7 +514,15 @@ async function serve(consumer: Consumer): Promise<{ origin: string; close(): Pro
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("React test server did not bind a TCP address");
-  return { origin: `http://127.0.0.1:${address.port}`, close: () => new Promise<void>((done, reject) => server.close((error) => error ? reject(error) : done())) };
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise<void>((done, reject) => {
+      // Playwright closes the page after this finally block. An in-flight request
+      // can otherwise keep close() waiting for a client that is still open.
+      server.close((error) => error ? reject(error) : done());
+      server.closeAllConnections();
+    })
+  };
 }
 
 async function snapshot(page: Page): Promise<Snapshot> {
@@ -516,9 +539,30 @@ async function expectRetired(page: Page): Promise<Snapshot> {
   expect(settled.disposedCount).toBe(settled.readyCount);
   // StrictMode's discarded first mount never reaches onReady; its resources are covered by the GL ledger.
   expect(settled.contextAcquisitions).toBeGreaterThanOrEqual(settled.readyCount);
-  expect(settled.liveGlObjects).toBe(0);
+  expect(settled.liveGlObjects, JSON.stringify(settled.glContexts)).toBe(0);
   expect(settled.liveResizeObservers).toBe(0);
   return settled;
+}
+
+async function awaitReactMount(page: Page, field: "readyCount" | "readyProofs"): Promise<void> {
+  try {
+    await expect.poll(async () => {
+      const state = await snapshot(page);
+      return field === "readyProofs" ? state.readyProofs.length : state.readyCount;
+    }).toBe(1);
+  } catch (error) {
+    const state = await snapshot(page).catch(String);
+    const gl = await page.evaluate(() => {
+      const context = document.createElement("canvas").getContext("webgl2");
+      if (!context) return "unavailable";
+      const debug = context.getExtension("WEBGL_debug_renderer_info");
+      const renderer = context.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER);
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      return renderer;
+    }).catch(String);
+    console.error("React mount failed", JSON.stringify({ field, gl, state }));
+    throw error;
+  }
 }
 
 async function invoke(page: Page, action: "update" | "retry" | "unmount" | "remount" | "dispatchDetached"): Promise<void> {
@@ -529,6 +573,12 @@ async function invoke(page: Page, action: "update" | "retry" | "unmount" | "remo
 
 test.describe("packed React adapter hydration and lifecycle", () => {
   test.setTimeout(180_000);
+  test.beforeEach(({ page }) => {
+    page.on("pageerror", error => console.error("React page error", error.message));
+    page.on("console", entry => {
+      if (entry.type() === "error") console.error("React browser error", entry.text().slice(0, 1000));
+    });
+  });
 
   for (const major of [18, 19] as const) {
     test(`React ${major}: server render, hydrate, Suspense, input, retry and cleanup`, async ({ page }) => {
@@ -547,7 +597,7 @@ test.describe("packed React adapter hydration and lifecycle", () => {
       try {
         await page.goto(server.origin, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest));
-        await expect.poll(async () => (await snapshot(page)).readyProofs.length).toBe(1);
+        await awaitReactMount(page, "readyProofs");
         await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(3);
         const initial = await snapshot(page);
         expect(initial.version).toBe(consumer.reactVersion);
@@ -575,6 +625,8 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(initial.frameCount);
         expect((await snapshot(page)).currentAppId).toBe(initial.currentAppId);
 
+        const hydrated = await reactFrame(page);
+
         // Updating scene props and callback closures must retain the app and use the latest handlers.
         await invoke(page, "update");
         await expect(page.locator("#probe")).toHaveAttribute("data-revision", "1");
@@ -585,6 +637,10 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         await expect.poll(async () => (await snapshot(page)).pointer).toEqual(["down:1", "move:1", "up:1"]);
         expect((await snapshot(page)).currentAppId).toBe(initial.currentAppId);
         expect((await snapshot(page)).readyCount).toBe(1);
+
+        const priorFrame = (await snapshot(page)).frameCount;
+        await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(priorFrame);
+        const updated = await reactFrame(page);
 
         // Two Model subscribers of the same resource suspend on one flight.
         await page.evaluate(() => (window as unknown as { __auraReactTest: BrowserHarness }).__auraReactTest.start("shared"));
@@ -640,6 +696,14 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         expect(hydrationErrors).toEqual([]);
         expect((await snapshot(page)).recoverableErrors).toEqual([]);
         expect(pageErrors.filter((error) => !/asset preload failed/i.test(error))).toEqual([]);
+        recordReactLifecycle(hydrated, updated, consumer.engineVersion, {
+          reactVersion: consumer.reactVersion, reactDomVersion: consumer.reactDomVersion,
+          enginePackageHash: consumer.enginePackageHash, adapterPackageHash: consumer.adapterPackageHash,
+          hydrationReusedCanvas: initial.hydrationReusedCanvas, drawCalls: initial.readyProofs[0]!.drawCalls,
+          readyCount: afterLate.readyCount, retiredCount: afterLate.retiredCount, liveGlObjects: afterLate.liveGlObjects,
+          livePointerListeners: afterLate.livePointerListeners, pendingAnimationFrames: afterLate.pendingAnimationFrames,
+          latePreloadCancelled: afterLate.abortedFlights.includes("late"), duplicateFrames: afterLate.duplicateFrames
+        });
       } finally {
         await server.close();
       }
@@ -653,11 +717,11 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         if (message.type() === "error" && /hydrat|server.rendered|did not match/i.test(message.text())) hydrationErrors.push(message.text());
       });
       try {
-        await page.goto(`${server.origin}/?suspense`, { waitUntil: "domcontentloaded" });
+        await page.goto(`${server.origin}/?suspense`, { waitUntil: "domcontentloaded", timeout: 60_000 });
         await expect(page.locator("[data-fallback]")).toHaveCount(2);
-        await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest));
+        await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest), undefined, { timeout: 60_000 });
         await expect.poll(async () => (await snapshot(page)).calls.shared).toBe(1);
-        await expect.poll(async () => (await snapshot(page)).readyCount).toBe(1);
+        await awaitReactMount(page, "readyCount");
         expect((await snapshot(page)).hydrationReusedCanvas).toBe(true);
         await page.evaluate(() => (window as unknown as { __auraReactTest: BrowserHarness }).__auraReactTest.resolve("shared"));
         await expect(page.locator("[data-fallback]")).toHaveCount(0);

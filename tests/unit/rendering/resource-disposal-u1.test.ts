@@ -237,7 +237,7 @@ describe("PART U1 per-class disposal (registry-size assertions)", () => {
     expect(device.getDiagnostics().gpuTargets).toEqual([]);
   });
 
-  it("audio sources clear node callbacks and disconnect; systems close the context", async () => {
+  it("audio sources clear node callbacks and disconnect, and systems close only owned contexts", async () => {
     const context = new FakeAudioContext();
     const clip = new AudioClip({ buffer: { duration: 2, numberOfChannels: 1, sampleRate: 48_000 } as AudioBuffer });
     const source = new AudioSource({ context: context as unknown as AudioContextLike, clip });
@@ -251,11 +251,22 @@ describe("PART U1 per-class disposal (registry-size assertions)", () => {
     expect(node.disconnected).toBeGreaterThanOrEqual(1);
 
     const systemContext = new FakeAudioContext();
-    const system = new AudioSystem({ context: systemContext as unknown as AudioContextLike });
+    const system = new AudioSystem({ createContext: () => systemContext as unknown as AudioContextLike });
     void system.mixer.createBus("u1-bus");
+    await system.dispose();
     await system.dispose();
     expect(systemContext.closed).toBe(1);
     expect(systemContext.state).toBe("closed");
+
+    const borrowed = new FakeAudioContext();
+    const borrower = new AudioSystem({ context: borrowed as unknown as AudioContextLike });
+    const borrowedMixer = borrower.mixer;
+    borrowedMixer.createBus("shared-bus");
+    await borrower.dispose();
+    expect(borrowedMixer.listBuses()).toHaveLength(0);
+    expect(borrowed.closed).toBe(0);
+    expect(borrowed.state).toBe("suspended");
+    await borrowed.close();
 
     const mixerContext = new FakeAudioContext();
     const mixer = new AudioMixer(mixerContext as unknown as AudioContextLike);

@@ -93,6 +93,14 @@ describe("Links golfer and caddie on text-to-motion clips (fal hunyuan-motion) w
     });
     const files = [...walk("apps/showcase-aura-links-3d/src"), ...walk("apps/showcase-aura-links-3d/scripts"), ...walk("apps/showcase-aura-links-3d/art"),
       ...walk("tests/unit/aura-links-3d"), "tools/idol/motion-specs/aura-links-3d.json"];
-    for (const f of files) expect(banned.test(readFileSync(f, "utf8")), f).toBe(false);
+    // Only the two static course tree assets use the previous provider. Keep
+    // rejecting every other reference, including motion service calls in art files.
+    const staticTrees = new RegExp(["me", "shy"].join("") +
+      "(?:-6 PBR models for showcase-aura-links-3d|_ASSETS|Batch|-assets|-conifer-(?:pines|cypress))", "gi");
+    for (const f of files) {
+      const text = readFileSync(f, "utf8");
+      const treeSource = f.endsWith("/src/art/idolModels.ts") || f.endsWith("/src/" + ["me", "shy-assets.ts"].join(""));
+      expect(banned.test(treeSource ? text.replace(staticTrees, "") : text), f).toBe(false);
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../materials/stockRecord";
 /**
  * `prd05.debugView` — C-02 chunk + feature for the look-dev debug views
  * that lane 04's material-channel debug (`prd04.debugView`, C-15) does not
@@ -177,7 +178,7 @@ export const debugViewEndChunk: ShaderChunk = {
 type ParameterSource = { getParameter(name: string): UniformValue | undefined };
 
 /** Forward-pass feature: active only while a material carries `u_prd05DebugView`. */
-export const debugViewFeature: ShaderFeature = {
+export const debugViewFeature: ShaderFeature = trackStockFeature({
   id: "prd05.debugView",
   owner: "prd05",
   flag: "A3D_QR_ASSETS_LOOKDEV",
@@ -202,4 +203,4 @@ export const debugViewFeature: ShaderFeature = {
     const band = material?.getParameter("u_prd05TexelBand");
     set("u_prd05TexelBand", band ?? [0.5, 4]);
   }
-};
+});

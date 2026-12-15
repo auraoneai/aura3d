@@ -1,3 +1,7 @@
+import { drawStateOf } from "../sceneMath.js";
+import { DepthPreviewMaterial, PortableShaderMaterial } from "@aura3d/rendering";
+import { surfaceOutputs } from "../nodes/depthPreviewTarget.js";
+import { mixedSplatRoots } from "./runtimeDraws.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraColor, AuraModelNode, AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource } from "../nodes/types.js";
@@ -25,13 +29,14 @@ import { createProductionRuntimeEnvironmentFog, prd07FogRuntimeState } from "./f
 import { lodLevelVisible, lodMarkerOf } from "../lodMarkers.js";
 import { createProductionRuntimePostprocess, type ProductionTemporalSceneIdentity } from "./postprocess.js";
 import { isDirectRenderPath } from "../app/renderPath.js";
-import { visualDefaultsFor } from "../app/visualDefaults.js";
+import { visualDefaultsFor } from "../visualDefaults.js";
 import { authoredPostContextFor } from "../postBridge.js";
 import { assertPrimitivePivotSupported, createProductionInstanceColors, createProductionInstanceTransforms, createProductionInstanceTransformsFromMatrices, createProductionModelInstanceTransforms, resolveProductionPrimitiveRuntimeState, selectProductionPrimitiveResource } from "./primitives.js";
 import { createProductionRuntimeShadowOptions } from "./shadows.js";
 import { runtimeShadowUpdateRequest } from "./shadowUpdate.js";
 import { applyNodeMaterialExtras, setMaterialInstanceColorTarget } from "../../production-runtime/ModelMaterialOverrides.js";
 import { applyMaterialShadingFlags } from "./materialShadingFlags.js";
+import { refreshTextureSlots } from "./textures.js";
 import { applyMaterialStandardSlots } from "./materialStandardSlots.js";
 import { camera } from "../nodes/camera.js";
 import { instances } from "../nodes/instances.js";
@@ -738,6 +743,7 @@ function createProductionRuntimeRendererInputOwned(
   for (const [actorIndex, entry] of actorEntries.entries()) {
     // Register before visibility/LOD/empty-instance checks: skipped entries
     // must publish an empty list instead of retaining the preceding frame.
+    mixedSplatRoots.delete(entry.actor);
     const actorQueryItems = queryItemsFor(entry.node);
     const actorHandle = renderableRuntimeHandle(entry.node, runtimeNodes);
     if (actorHandle && !runtimeNodeEffectiveVisibility(actorHandle)) continue;
@@ -871,6 +877,7 @@ function createProductionRuntimeRendererInputOwned(
         }
       }
     }
+    if (entry.actor.pipeline?.asset?.gaussianSplats?.length) mixedSplatRoots.set(entry.actor, modelInstanceAttach.instanceTransforms ?? modelMatrix);
     const policy = currentNode.embeddedLights;
     if (policy) {
       const imported = collectEmbeddedModelLights(entry.actor, modelMatrix, policy, modelInstanceAttach.instanceTransforms);
@@ -886,16 +893,21 @@ function createProductionRuntimeRendererInputOwned(
     const localActorItems = modelInstanceAttach.instanceTransforms
       ? entry.actor.collectRenderItems({ modelMatrix: identityMat4(), lodCamera, reuseLodSelection: true, ...(wrinkleStrength === undefined ? {} : { wrinkleStrength }) })
       : undefined;
-    const actorClipping = getMaterialClipping(currentNode.material);
+
     // The live material rides on the runtime snapshot this frame already took.
     const bloomMaterial = currentState.runtimeMaterial ?? currentNode.material;
+    const actorClipping = getMaterialClipping(bloomMaterial);
     const submittedActorItems = actorItems.map((item, itemIndex) => {
       const nativeMatrices = modelInstanceAttach.instanceTransforms;
       const localItem = localActorItems?.[itemIndex];
       if (nativeMatrices && !localItem) throw new Error("Instanced GLB mesh collection changed within one frame");
       return withAdvancedLightingOrigin({ ...item, label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`, castShadow: currentNode.castShadow,
         diagnosticNodeId: currentNode.runtime?.id,
+        diagnosticMaterialName: item.material && ("baseMaterial" in item.material ? item.material.baseMaterial : item.material).name,
         receiveShadow: currentNode.receiveShadow,
+        ...drawStateOf(entry.node),
+        ...(bloomMaterial?.kind === "depth-preview" && item.material instanceof PortableShaderMaterial
+          ? {} : surfaceOutputs(bloomMaterial)),
         ...(actorClipping ? { materialClipping: actorClipping } : {}),
         ...(bloomMaterial?.bloom === undefined ? {} : { bloomWeight: bloomMaterial.bloom }),
         // 6.0: a GLB material override (`model(asset, { material: material.pbr({ envMap: { cubeCamera } }) })`, or a
@@ -979,6 +991,7 @@ function createProductionRuntimeRendererInputOwned(
     // GU47 E-D: the spec's `rim` and the node's `instanceColorTarget` reach the material this draw uses (writes on change only).
     applyNodeMaterialExtras(drawMaterial, currentState.node.material, currentState.node.instanceColorTarget);
     applyMaterialShadingFlags(drawMaterial, levelMaterial); // r187 parity (s04): flatShading
+    refreshTextureSlots(drawMaterial);
     applyMaterialStandardSlots(drawMaterial, levelMaterial); // r187 parity (s08): displacementMap, alphaMap, lightMap
     const authoredMorphs = resource.geometry.morphTargets;
     const runtimeId = currentState.node.runtime?.id;
@@ -1007,6 +1020,8 @@ function createProductionRuntimeRendererInputOwned(
         ? { morphTargets: primitiveRenderMorphTargets(authoredMorphs, resource.geometry.vertexBuffer.vertexCount), morphWeights }
         : {}),
       material: drawMaterial,
+      ...drawStateOf(entry.node),
+      ...(drawMaterial instanceof DepthPreviewMaterial ? {} : surfaceOutputs(levelMaterial)),
       ...(materialClipping ? { materialClipping } : {}),
       ...((currentState.node.lod ? resource.materialSpec : currentState.node.material)?.bloom === undefined ? {} : {
         bloomWeight: (currentState.node.lod ? resource.materialSpec : currentState.node.material)!.bloom
@@ -1047,11 +1062,14 @@ function createProductionRuntimeRendererInputOwned(
   }
   const unsupportedTemporal = items.find(item => {
     const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
-    return Boolean(item.skinning || item.morphTargets?.length || item.instanceTransforms?.length || item.geometry.topology !== "triangles" || base?.renderState.blend);
+    // The v2 object motion pass handles instances and current/previous deformation.
+    const legacyOnly = authoredPostContextFor(canvas)?.flags.post !== true;
+    return Boolean((legacyOnly && (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length)) ||
+      item.geometry.topology !== "triangles" || base?.renderState.blend);
   });
   const temporalRequested = getFlatSnapshotNodes().some(node => node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode === "taa")));
   for (const warning of runtimeWarnings) if (warning.startsWith("TEMPORAL_UNSUPPORTED_GEOMETRY:")) runtimeWarnings.delete(warning);
-  if (temporalRequested && unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires opaque rigid noninstanced triangles`);
+  if (temporalRequested && unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires supported opaque triangle motion`);
   // PRD-03 Phase 4: under flag-on a compatibility-injected postprocess chain is
   // a legacy catalog — warn and drop it; the v2 builder is the single chain.
   const injectedPostprocess = compatibility?.source.postprocess;
@@ -1100,11 +1118,12 @@ function createProductionRuntimeRendererInputOwned(
   // Consolidation bakes object transforms and batching coalesces items. Neither
   // can change per-object local clipping coordinates or discard group state.
   const hasClipping = Boolean(sceneClipping || compatibility?.source.globalClipping || compatibility?.source.materialClippingFor ||
-    items.some((item) => item.globalClipping || item.materialClipping));
+    items.some((item) => item.inheritedClipping?.length || item.globalClipping || item.materialClipping));
   const source: RenderSource = {
     ...(compatibility?.source ?? {}),
     collectRenderItems: () => items,
     ...(sceneClipping ? { globalClipping: sceneClipping } : {}),
+    ...(snapshot.transparencyMode ? { transparencyMode: snapshot.transparencyMode } : {}),
     cameraPolicy: compatibility?.source.cameraPolicy ?? "require",
     // Flag-on the resolved AA (tier/auto → TAA) decides batching too — a scene
     // whose postprocess carries a temporal bag can't static-batch (velocity).

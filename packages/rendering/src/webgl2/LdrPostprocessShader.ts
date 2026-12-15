@@ -15,7 +15,7 @@ export interface LdrProgramVariant {
   readonly toneMapping: boolean;
   /**
    * `toneMappingOperatorId` value (0 clamp, 1 reinhard, 2 aces, 3 filmic, 4 uncharted2, 5 agx, 6 legacy per-channel
-   * neutral, 7 Khronos PBR Neutral as the output pass computes it).
+   * neutral, 7 Khronos PBR Neutral as the output pass computes it, 8 Cineon).
    */
   readonly operator: number;
   readonly inputSrgb: boolean;
@@ -29,13 +29,13 @@ export interface LdrProgramVariant {
 }
 
 export function ldrVariantKey(variant: LdrProgramVariant): string {
-  const op = variant.toneMapping ? Math.min(7, Math.max(0, Math.floor(variant.operator))) : 0;
+  const op = variant.toneMapping ? Math.min(8, Math.max(0, Math.floor(variant.operator))) : 0;
   const base = [variant.toneMapping ? 1 : 0, op, variant.inputSrgb ? 1 : 0, variant.outputSrgb ? 1 : 0, variant.grade ? 1 : 0, variant.grade && variant.sharpening ? 1 : 0, variant.fxaa ? 1 : 0].join("");
   return variant.toneMapping && variant.vignette ? `${base}v` : base;
 }
 
 export function ldrFragmentSource(variant: LdrProgramVariant): string {
-  const op = variant.toneMapping ? Math.min(7, Math.max(0, Math.floor(variant.operator))) : 0;
+  const op = variant.toneMapping ? Math.min(8, Math.max(0, Math.floor(variant.operator))) : 0;
   return `#version 300 es
 precision highp float;
 #define LDR_TONE ${variant.toneMapping ? 1 : 0}
@@ -215,6 +215,9 @@ float toneMapChannel(float value) {
   return filmic(exposed);
 #elif LDR_OP == 4
   return uncharted2(exposed);
+#elif LDR_OP == 8
+  float x = max(exposed - 0.004, 0.0);
+  return pow((x * (6.2 * x + 0.5)) / (x * (6.2 * x + 1.7) + 0.06), 2.2);
 #else
   return neutral(exposed);
 #endif

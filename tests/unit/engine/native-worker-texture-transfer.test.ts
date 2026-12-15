@@ -77,7 +77,8 @@ describe("worker-owned CPU texture snapshots", () => {
   for (const format of ["rgba8", "rgba16f", "rgba32f", "r32f"] as const) {
     it(`round-trips ${format} mip bytes, sampling, aliasing and worker ownership`, async () => {
       const [host, remote] = ports();
-      const backing = new Texture({ width: 4, height: 4, format, colorSpace: format === "r32f" ? "linear" : "srgb",
+      const backing = new Texture({ width: 4, height: 4, format, colorSpace: format === "rgba8" ? "srgb" : "linear",
+        transfer: format === "r32f" ? "linear" : "srgb", primaries: format === "rgba16f" ? "display-p3" : "srgb",
         mipLevels: [{ width: 4, height: 4, data: patternedPixels(format, 4, 4, 1) },
           { width: 2, height: 2, data: patternedPixels(format, 2, 2, 2) }],
         mipLevelCount: 3, usage: ["sampled", "copy-src", "copy-dst"], flipY: true, generateMipmaps: false });
@@ -103,7 +104,8 @@ describe("worker-owned CPU texture snapshots", () => {
       const copied = captured.texture;
       expect(captured).not.toBe(handle);
       expect(captured.id).not.toBe(handle.id);
-      expect(copied).toMatchObject({ format, colorSpace: backing.colorSpace, flipY: true, generateMipmaps: true,
+      expect(copied).toMatchObject({ format, colorSpace: backing.colorSpace, transfer: backing.transfer,
+        primaries: backing.primaries, colorRole: backing.colorRole, flipY: true, generateMipmaps: true,
         mipLevelCount: 3, usage: ["sampled", "copy-src", "copy-dst"] });
       expect(copied.mipLevels).toHaveLength(2);
       for (let index = 0; index < 3; index++) {
@@ -368,6 +370,12 @@ describe("worker-owned CPU texture snapshots", () => {
       wrapS: "clamp", wrapT: "clamp", repeat: [1, 1], offset: [0, 0], center: [0, 0], rotation: 0,
       anisotropy: 1, minFilter: "nearest", magFilter: "nearest" };
     const invalid = [
+      { ...descriptor, colorSpace: "srgb" },
+      { ...descriptor, transfer: "invalid" },
+      { ...descriptor, primaries: "invalid" },
+      { ...descriptor, colorRole: "invalid" },
+      { ...descriptor, colorRole: "data", transfer: "srgb" },
+      { ...descriptor, colorRole: "data", primaries: "display-p3" },
       { ...descriptor, levels: [descriptor.levels[0], { width: 1, height: 1, data: new Uint8Array(16) }] },
       { ...descriptor, levels: [descriptor.levels[0], { width: 2, height: 1, data: new Float32Array(4) }] },
       { ...descriptor, levels: [descriptor.levels[0], null] },

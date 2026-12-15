@@ -132,9 +132,14 @@ export async function mountFakeScene(options: FakeSceneOptions = {}) {
   const rotateId = options.rotate ?? (options.build ? undefined : "cube");
   const app = engine.createAuraApp(new FakeCanvas() as unknown as HTMLCanvasElement, {
     autoStart: false, resize: false, pixelRatio: 1, quality: options.quality ?? "auto", plainLook: options.plainLook ?? false,
+    // Disable the 6.0 automatic HDR effects independently of the plain look.
+    // A failed mount must reject instead of returning a zero-cost frame.
+    effects: false,
     scene: (options.build ?? cubeScene)(engine)
   });
   await app.ready();
+  const errors = app.diagnostics().errors;
+  if (errors.length) throw new Error(errors.join("\n"));
   const node = rotateId ? app.nodes.require(rotateId) : undefined;
   let yaw = 0;
   /** One harness frame: rotate the node (when the scene has one), then step. */

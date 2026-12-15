@@ -694,6 +694,7 @@ interface InternalRuntimeNodeBinding<TClipId extends string> {
   /** T0.6 — true while `resolveAnimationClips()` is in flight; the binding is
    * skipped by `applyRuntimeNodeBinding` until it settles. */
   pendingClips?: boolean;
+  clipTimeout?: ReturnType<typeof setTimeout>;
   readonly resolvedFootPlanting?: AuraResolvedFootPlanting;
   snapshot?: AuraAnimationRuntimeNodeBindingSnapshot<TClipId>;
 }
@@ -924,6 +925,8 @@ export class AnimationController<
         );
       }
     }
+    const previous = this.runtimeNodeBindings.get(id);
+    if (previous?.clipTimeout !== undefined) clearTimeout(previous.clipTimeout);
     this.runtimeNodeBindings.set(id, binding);
 
     // T0.6 — C-19 `resolveAnimationClips` (model handles via the prd06.animation
@@ -936,19 +939,25 @@ export class AnimationController<
       if (resolve) {
         binding.pendingClips = true;
         const strict = qrAnimationFlags().on("A3D_QR_STRICT");
-        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        // Disposing an app settles pending clip lookups after the node has
+        // retired. A replacement binding can also own the same id by then.
+        const current = () => this.runtimeNodeBindings.get(id) === binding;
         const timedOut = new Promise<true>((done) => {
-          timeoutId = setTimeout(() => done(true), ANIMATION_CLIP_RESOLVE_TIMEOUT_MS);
+          binding.clipTimeout = setTimeout(() => done(true), ANIMATION_CLIP_RESOLVE_TIMEOUT_MS);
         });
         resolve
           .then((infos) => {
-            if (timeoutId !== undefined) clearTimeout(timeoutId);
+            if (!current()) return;
+            if (binding.clipTimeout !== undefined) clearTimeout(binding.clipTimeout);
+            delete binding.clipTimeout;
             this.applyResolvedClipDurations(infos);
             binding.pendingClips = false;
             this.applyRuntimeNodeBinding(binding);
           })
           .catch((error: unknown) => {
-            if (timeoutId !== undefined) clearTimeout(timeoutId);
+            if (!current()) return;
+            if (binding.clipTimeout !== undefined) clearTimeout(binding.clipTimeout);
+            delete binding.clipTimeout;
             recordClipResolveDegradation(
               "ANIMATION_CLIP_RESOLVE_FAILED",
               node.id,
@@ -968,7 +977,8 @@ export class AnimationController<
           // 06-HANG — bounded wait: a missing actor clip source must never
           // freeze clip drive. Emit the C-36 degradation, drop the queued
           // waiter, and drive the binding with registry durations.
-          if (!binding.pendingClips) return;
+          if (!current() || !binding.pendingClips) return;
+          delete binding.clipTimeout;
           dropPendingClipInfoWaiters(node.id);
           recordClipResolveDegradation(
             "ANIMATION_CLIP_RESOLVE_TIMEOUT",
@@ -997,16 +1007,7 @@ export class AnimationController<
       update: () => this.applyRuntimeNodeBinding(binding),
       snapshot: () => binding.snapshot ?? this.createRuntimeNodeBindingSnapshot(binding),
       dispose: () => {
-        this.runtimeNodeBindings.delete(id);
-        if (typeof node.setAnimationBinding === "function") {
-          node.setAnimationBinding(undefined);
-        }
-        if (typeof node.setAnimationPose === "function") {
-          node.setAnimationPose(undefined);
-        }
-        if (typeof node.setMorphTargets === "function") {
-          node.setMorphTargets({});
-        }
+        if (this.runtimeNodeBindings.get(id) === binding) this.unbindRuntimeNode(id);
       }
     };
   }
@@ -1014,16 +1015,18 @@ export class AnimationController<
   unbindRuntimeNode(idOrNode: string | RuntimeNodeHandleLike): void {
     const id = typeof idOrNode === "string" ? idOrNode : `${idOrNode.id}:animation`;
     const binding = this.runtimeNodeBindings.get(id);
-    if (binding && typeof binding.node.setAnimationBinding === "function") {
+    if (!binding) return;
+    this.runtimeNodeBindings.delete(id);
+    if (binding.clipTimeout !== undefined) clearTimeout(binding.clipTimeout);
+    if (typeof binding.node.setAnimationBinding === "function") {
       binding.node.setAnimationBinding(undefined);
     }
-    if (binding && typeof binding.node.setAnimationPose === "function") {
+    if (typeof binding.node.setAnimationPose === "function") {
       binding.node.setAnimationPose(undefined);
     }
-    if (binding && typeof binding.node.setMorphTargets === "function") {
+    if (typeof binding.node.setMorphTargets === "function") {
       binding.node.setMorphTargets({});
     }
-    this.runtimeNodeBindings.delete(id);
   }
 
   runtimeNodeBindingSnapshots(): readonly AuraAnimationRuntimeNodeBindingSnapshot<TClipId>[] {
@@ -1577,18 +1580,7 @@ export class AnimationController<
   dispose(): void {
     this.states.clear();
     this.listeners.clear();
-    for (const binding of this.runtimeNodeBindings.values()) {
-      if (typeof binding.node.setAnimationBinding === "function") {
-        binding.node.setAnimationBinding(undefined);
-      }
-      if (typeof binding.node.setAnimationPose === "function") {
-        binding.node.setAnimationPose(undefined);
-      }
-      if (typeof binding.node.setMorphTargets === "function") {
-        binding.node.setMorphTargets({});
-      }
-    }
-    this.runtimeNodeBindings.clear();
+    for (const id of this.runtimeNodeBindings.keys()) this.unbindRuntimeNode(id);
     this.pendingCrossFades = [];
   }
 
@@ -1945,8 +1937,8 @@ export class AnimationController<
   }
 
   private applyRuntimeNodeBinding(binding: InternalRuntimeNodeBinding<TClipId>): AuraAnimationRuntimeNodeBindingSnapshot<TClipId> {
-    if (binding.pendingClips) {
-      // T0.6 — nothing is pushed while resolveAnimationClips() is pending.
+    if (binding.pendingClips || this.runtimeNodeBindings.get(binding.id) !== binding) {
+      // Pending and detached handles may still be inspected, but must not write to the node.
       return binding.snapshot ?? this.createRuntimeNodeBindingSnapshot(binding);
     }
     let snapshot = this.createRuntimeNodeBindingSnapshot(binding);

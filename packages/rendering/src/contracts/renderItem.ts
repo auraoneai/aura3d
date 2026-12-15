@@ -35,10 +35,23 @@ import type { TemporalIdentity } from "./velocity";
  * ```
  */
 export interface RenderItem {
+  /** Shared static group. Increment revision to invalidate every member. */
+  readonly bundleGroup?: { readonly revision: number };
+  readonly inheritedClipping?: readonly ClippingGroupInput[];
   /** Local edge endpoints and two face controls, evaluated separately for each view. */
   readonly conditionalLine?: import("../forward/ConditionalLine").ConditionalLine;
   readonly geometry: Geometry;
   readonly material?: RenderMaterial;
+  /** Auxiliary generated PBR draw, after deformation and all coverage tests. */
+  readonly sceneGuide?: {
+    readonly channel: "id" | "worldNormal" | "velocity" | "normal" | "material";
+    readonly bytes: Float32Array;
+    readonly previousClip: Float32Array;
+    readonly halfSize: Float32Array;
+  };
+  /** Use the regular surface vertex and discard stages, then emit linear view depth. */
+  readonly depthOutput?: { readonly near: number; readonly far: number; readonly packing: "normalized" | "packed"; readonly alphaCutoff?: number };
+  readonly shadowLightIds?: readonly string[];
   /**
    * Per-surface selective-bloom weight. The default is 1; the renderer clamps
    * finite values to [0, 2]. This is draw data, not an HDR alpha/coverage value.
@@ -47,6 +60,8 @@ export interface RenderItem {
   readonly label?: string;
   /** Authored runtime node ID for draw diagnostics, when available. */
   readonly diagnosticNodeId?: string;
+  /** Authored material name for per-primitive capture masks. */
+  readonly diagnosticMaterialName?: string;
   /** Stable identity of this logical draw across frames, scoped by its producer's lifetime. */
   readonly temporalObjectKey?: TemporalIdentity;
   readonly drawRange?: RenderItemDrawRange;

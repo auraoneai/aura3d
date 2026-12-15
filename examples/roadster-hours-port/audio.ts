@@ -219,6 +219,7 @@ export class RoadsterSound {
         }
       }
       await this.manager.unlock();
+      if (!this.ctx) return;
       this.bank.setMuted(this.muted);
       await this.bank.unlock();
       this.startMusic();

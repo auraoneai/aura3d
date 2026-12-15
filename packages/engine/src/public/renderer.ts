@@ -33,7 +33,11 @@ export { colorFromKelvin, radixSort, RadixSortScratch } from "@aura3d/rendering"
 // mutable `#include` registry is `registerShaderChunk(name, glsl, wgsl?)` —
 // distinct from the contract-level `ShaderChunk` object registry in
 // `@aura3d/rendering/contracts` (which stamps name/owner/stage metadata).
-export { UniformsGroup, UniformsLib } from "@aura3d/rendering";
+export { UniformsGroup, UniformsLib, UniformsUtils, cloneUniforms, mergeUniforms } from "@aura3d/rendering";
+export type { UniformSet, UniformSetValue, UniformCollisionPolicy } from "@aura3d/rendering";
+export { createShaderTemplateLibrary } from "./shaderTemplates.js";
+export { ShaderLibrary, createDefaultShaderLibrary, compileShaderTemplate, type ShaderTemplateStages } from "@aura3d/rendering";
+export type { ShaderTemplateDescriptor, ShaderOutputHook, ShaderVariantDescriptor, ShaderSourcePair, CompiledShaderSource } from "@aura3d/rendering";
 export type { UniformGroupField, UniformGroupValue } from "@aura3d/rendering";
 export { PortableShaderMaterial, ShaderPreprocessor, registerShaderChunk } from "@aura3d/rendering";
 export type { PortableShaderSources, PortableShaderStagePair, PortableShaderUniform, PortableShaderMaterialOptions } from "@aura3d/rendering";
@@ -47,7 +51,7 @@ export { createRenderTarget, defineRenderTarget } from "./renderTarget.js";
 // not-renderable error, the per-device support query, typed readback and resize.
 export { getRenderTargetFormatSupport, readRenderTargetPixels, readRenderTargetPixelsSync, resizeRenderTarget } from "./renderTarget.js";
 export type { RenderTargetHost } from "./renderTarget.js";
-export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "@aura3d/rendering";
+export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2, packRGBA4444, unpackRGBA4444, packRGBA5551, unpackRGBA5551, expandPackedRGBA } from "@aura3d/rendering";
 // r187 parity (s11): stand-alone availability checks (three's capabilities/WebGL.js and WebGPU.js).
 export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "@aura3d/rendering";
 export type { ContextLossSupport } from "@aura3d/rendering";
@@ -82,3 +86,39 @@ export * from "../production-runtime/index.js";
 // through the removed `@aura3d/engine/rendering` subpath.
 export { AnimationToonMaterial, quantizeToonBand } from "@aura3d/rendering";
 export type { CollectedLight } from "@aura3d/rendering";
+
+export { getTextureFormatCapabilities, assertTextureFormatUsage, type TextureFormatCapabilities, type TextureFormatUsage } from "@aura3d/rendering";
+export type { FramebufferCopyOptions } from "@aura3d/rendering";
+
+export type { SharedTextureSource, TextureViewOptions, AuraTextureMapping, AuraTextureMatrix } from "../agent-api/index.js";
+
+export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
+
+export type {
+  AuraIrradianceVolumeOptions, AuraProbeNode as AuraEnvironmentCaptureNode,
+  AuraReflectionProbeOptions as AuraReflectionCaptureOptions,
+  SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap
+} from "../agent-api/index.js";
+
+/** @deprecated Use AuraEnvironmentCaptureNode. */
+export type { AuraProbeNode } from "../agent-api/index.js";
+/** @deprecated Use AuraReflectionCaptureOptions. */
+export type { AuraReflectionProbeOptions } from "../agent-api/index.js";
+/** @deprecated Import ProbeCubeSource from @aura3d/engine/lighting. */
+export type { ProbeCubeSource } from "../agent-api/index.js";
+/** @deprecated Import ProbeCubeReadback from @aura3d/engine/lighting. */
+export type { ProbeCubeReadback } from "../agent-api/index.js";
+/** @deprecated Import ProbeSceneCapture from @aura3d/engine/lighting. */
+export type { ProbeSceneCapture } from "../agent-api/index.js";
+
+export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
+
+export type { NativeImageParser } from "@aura3d/assets/importers";
+export type { AuraStrokeSource } from "../agent-api/nodes/strokes.js";
+export type { MaterialBindings } from "@aura3d/assets/browser";
+export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "../agent-api/index.js";
+export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
+export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
+export type { ModelViewerOptions, MountedModelViewer } from "./defineModelViewer.js";
+export type { MountedStage, StageObject, StageOptions } from "./defineStage.js";
+export type { RippleOptions, SkyDomeOptions } from "../agent-api/materials/reflectionSky.js";

@@ -225,7 +225,9 @@ export class MigratedImageBitmapLoader extends CallbackLoader<ImageBitmap> {
   }
 }
 
-let sharedAudio: AudioContext | undefined;
+// Decoding requires no playback device. Use a one-frame offline graph by default
+// and let callers inject their playback context for device-rate resampling.
+let offlineDecoder: OfflineAudioContext | undefined;
 
 /** Callback audio loader. Each decode gets its own buffer even when multiple callers share a download. */
 export class MigratedAudioLoader extends CallbackLoader<AudioBuffer> {
@@ -254,7 +256,7 @@ export class MigratedAudioLoader extends CallbackLoader<AudioBuffer> {
         finally { manager.itemError(path); }
       };
       try {
-        const context = this.context ?? (sharedAudio ??= new AudioContext());
+        const context = this.context ?? (offlineDecoder ??= new OfflineAudioContext(1, 1, 44100));
         void context.decodeAudioData(bytes.slice(0)).then(onLoad, fail).finally(() => manager.itemEnd(item));
       } catch (error) {
         try { fail(error); }

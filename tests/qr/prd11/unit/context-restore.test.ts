@@ -6,6 +6,9 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { MockRenderDevice } from "../../../../packages/rendering/src/RenderDevice";
+import { WebGL2StateCache } from "../../../../packages/rendering/src/WebGL2StateCache";
+import { programCacheSlot } from "../../../../packages/rendering/src/contracts/program";
+import { DEFAULT_PROGRAM_FEATURES } from "../../../../packages/rendering/src/program/ProgramFeatures";
 import { ResourceRegistry } from "../../../../packages/rendering/src/resources/ResourceRegistry";
 import { retainDecodedSourcesForRestore } from "../../../../packages/rendering/src/quality/RetentionPolicy";
 import { RenderTargetPool } from "../../../../packages/rendering/src/resources/RenderTargetPool";
@@ -31,6 +34,7 @@ function fakeHost(device: MockRenderDevice): WebGL2DeviceHost & { lifecycle: Web
   const host = {
     device,
     contextLost: true,
+    stateCache: new WebGL2StateCache({ label: "context-restore-test" }),
     lifecycle: undefined as unknown as WebGL2ContextLifecycle
   } as unknown as WebGL2DeviceHost;
   const lifecycle = new WebGL2ContextLifecycle(host, fakeCanvas() as unknown as HTMLCanvasElement);
@@ -134,10 +138,30 @@ describe("WebGL2ContextLifecycle restore ordering (§6.9)", () => {
     const host = fakeHost(new MockRenderDevice());
     const order: string[] = [];
     host.lifecycle.onRestoredHook(() => Promise.reject(new Error("rebuild failed")));
+    host.lifecycle.onRestoredHook(() => { order.push("next hook"); });
     host.lifecycle.onDeviceRestored(() => order.push("listener"));
     host.lifecycle.contextRestoredListener?.({} as Event);
     await flushMicrotasks();
-    expect(order).toEqual(["listener"]);
+    expect(order).toEqual(["next hook", "listener"]);
+    expect(host.lifecycle.restoreError).toBe("CONTEXT_RESTORE_FAILED");
+  });
+
+  it("ignores a late hook rejection after a new loss and recovery", async () => {
+    const { lifecycle } = fakeHost(new MockRenderDevice());
+    let reject!: (error: Error) => void;
+    const pending = new Promise<void>((_, fail) => { reject = fail; });
+    const unsubscribe = lifecycle.onRestoredHook(() => pending);
+    const listener = vi.fn();
+    lifecycle.onDeviceRestored(listener);
+    lifecycle.contextRestoredListener?.({} as Event);
+    lifecycle.contextLostListener?.(new Event("webglcontextlost"));
+    unsubscribe();
+    lifecycle.contextRestoredListener?.({} as Event);
+    expect(listener).toHaveBeenCalledTimes(1);
+    reject(new Error("stale rebuild"));
+    await flushMicrotasks();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(lifecycle.restoreError).toBeNull();
   });
 });
 
@@ -145,20 +169,50 @@ describe("installDeviceRestoreRebuild (§6.9 ordering)", () => {
   it("runs invalidate → rebuild → precompile before restored listeners", async () => {
     const device = new MockRenderDevice();
     const host = fakeHost(device);
-    (host as unknown as { invalidateGpuObjects: () => void }).invalidateGpuObjects = vi.fn();
-    const registry = new ResourceRegistry();
-    const rebuild = vi.fn();
-    registry.register({}, { kind: "tex", rebuild });
     const order: string[] = [];
-    host.lifecycle.onDeviceRestored(() => order.push("restored"));
-    const invalidateSpy = vi.fn(() => order.push("invalidate"));
-    (host as unknown as { invalidateGpuObjects: () => void }).invalidateGpuObjects = invalidateSpy;
+    host.stateCache.onInvalidate(() => order.push("cache"));
+    Object.assign(host, { invalidateGpuObjects: () => order.push("invalidate") });
+    const registry = new ResourceRegistry();
+    registry.register({}, { kind: "tex", rebuild: async () => {
+      await Promise.resolve();
+      order.push("rebuild");
+    } });
+    const cache = programCacheSlot.get(ALL_ON)(device);
+    const precompile = vi.spyOn(cache, "precompile").mockImplementation(async () => {
+      await Promise.resolve();
+      order.push("precompile");
+    });
+    const slot = vi.spyOn(programCacheSlot, "get").mockReturnValue(() => cache);
+    try {
+      host.lifecycle.onDeviceRestored(() => order.push("restored"));
+      installDeviceRestoreRebuild(device, { registry, flags: ALL_ON, activeProgramFeatures: () => [DEFAULT_PROGRAM_FEATURES] });
+      host.lifecycle.contextRestoredListener?.({} as Event);
+      await flushMicrotasks();
+      expect(precompile).toHaveBeenCalledWith([DEFAULT_PROGRAM_FEATURES]);
+      expect(order).toEqual(["cache", "invalidate", "rebuild", "precompile", "restored"]);
+      expect(host.lifecycle.restoreError).toBeNull();
+    } finally {
+      slot.mockRestore();
+      precompile.mockRestore();
+    }
+  });
+
+  it("reports a failed registry rebuild to listeners and clears the error on recovery", async () => {
+    const device = new MockRenderDevice();
+    const { lifecycle } = fakeHost(device);
+    const registry = new ResourceRegistry();
+    const failed = registry.register({}, { kind: "tex", rebuild: () => Promise.reject(new Error("missing texture")) });
     installDeviceRestoreRebuild(device, { registry, flags: ALL_ON });
-    host.lifecycle.contextRestoredListener?.({} as Event);
+    const errors: (string | null)[] = [];
+    lifecycle.onDeviceRestored(() => errors.push(lifecycle.restoreError));
+    lifecycle.contextRestoredListener?.({} as Event);
     await flushMicrotasks();
-    expect(invalidateSpy).toHaveBeenCalledTimes(1);
-    expect(rebuild).toHaveBeenCalledTimes(1);
-    expect(order).toEqual(["invalidate", "restored"]);
+    expect(errors).toEqual(["CONTEXT_RESTORE_FAILED"]);
+    registry.unregister(failed);
+    lifecycle.contextLostListener?.(new Event("webglcontextlost"));
+    lifecycle.contextRestoredListener?.({} as Event);
+    await flushMicrotasks();
+    expect(errors).toEqual(["CONTEXT_RESTORE_FAILED", null]);
   });
 
   it("is a no-op on devices without a WebGL2 host", () => {

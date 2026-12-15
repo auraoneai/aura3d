@@ -1,3 +1,4 @@
+import { SSR_ENV_GLSL } from "./ssrEnvironment";
 /**
  * GU47 E-C (EC-6) — S3 screen-space reflections for the v2 post chain
  * (WebGL2, GLSL ES 3.00). Off unless the scene authors
@@ -31,6 +32,7 @@
 
 const HEADER = `#version 300 es
 precision highp float;
+precision highp int;
 `;
 
 export const SSR_TRACE_GLSL = /* glsl */ `${HEADER}
@@ -39,17 +41,23 @@ uniform highp sampler2D u_linearDepth; // full-res S1 linear depth (.r, metres)
 uniform mat4 u_projection;           // this frame's projection
 uniform mat4 u_viewToPrevClip;       // prevViewProj · inv(view); used when u_reproject = 1
 uniform int u_reproject;
+uniform highp sampler2D u_historyDepth;
+uniform vec2 u_historyJitter;
 uniform sampler2D u_currentHdr;
 #ifdef AURA_SSR_MATERIAL
 uniform highp sampler2D u_ssrNormalDepth;
 uniform highp sampler2D u_ssrSpecular;
+#endif
+#ifdef AURA_SSR_ENV
+${SSR_ENV_GLSL}
 #endif
 uniform int u_ortho;
 uniform float u_far;
 uniform float u_maxDistance;         // metres along the reflected ray
 uniform float u_thickness;           // metres behind the depth buffer that still count as a hit
 uniform int u_receiverCount;
-uniform vec4 u_receivers[32];
+uniform vec4 u_receivers[144];
+uniform int u_stochastic;
 uniform mat4 u_inverseView;
 uniform float u_distanceFalloff;
 uniform int u_fresnel;
@@ -84,7 +92,11 @@ vec2 projectToUv(vec3 viewPos) {
 
 void main() {
   vec2 fullSize = vec2(textureSize(u_linearDepth, 0));
+#ifdef AURA_SSR_MATERIAL
+  vec2 pixel = floor(gl_FragCoord.xy);
+#else
   vec2 pixel = u_receiverCount >= 0 ? floor(gl_FragCoord.xy) : min(floor(gl_FragCoord.xy * 2.0), fullSize - 1.0);
+#endif
   vec2 uv = (pixel + vec2(0.5)) / fullSize;
   float z = linearDepthAt(uv);
   if (z <= 0.0 || z >= u_far * 0.999) { o_color = AURA_SSR_NOT_RECEIVER; return; }
@@ -93,9 +105,16 @@ void main() {
     vec3 world = (u_inverseView * vec4(p, 1.0)).xyz;
     bool selected = false;
     for (int i = 0; i < u_receiverCount; ++i) {
-      vec4 receiver = u_receivers[2 * i];
-      vec3 delta = abs(world - receiver.xyz);
-      selected = selected || (delta.x <= receiver.w && delta.z <= u_receivers[2 * i + 1].x && delta.y <= max(0.001, z * 0.0005));
+      vec4 receiver = u_receivers[3 * i];
+      vec4 extent = u_receivers[3 * i + 1];
+      vec3 axisV = u_receivers[3 * i + 2].xyz;
+      vec3 delta = world - receiver.xyz;
+      vec3 planeN = normalize(cross(extent.yzw, axisV));
+      vec2 coord = vec2(dot(delta, extent.yzw), dot(delta, axisV)) / vec2(receiver.w, extent.x);
+      bool triangular = u_receivers[3 * i + 2].w > 0.5;
+      bool within = (!triangular && max(abs(coord.x), abs(coord.y)) <= 1.0)
+        || (triangular && min(coord.x, coord.y) >= 0.0 && coord.x + coord.y <= 2.0);
+      selected = selected || (within && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
     }
     if (!selected) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   }
@@ -132,11 +151,20 @@ void main() {
   n = surface.xyz / normalLength;
   metallic = clamp(normalLength - 1.0, 0.0, 1.0);
   f0 = specular.rgb;
+  if (max(f0.r, max(f0.g, f0.b)) <= 0.0) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   roughness = clamp(specular.a, 0.0, 1.0);
 #endif
   vec3 v = u_ortho == 1 ? vec3(0.0, 0.0, -1.0) : normalize(p);
   if (dot(n, v) > 0.0) n = -n;
   vec3 r = normalize(reflect(v, n));
+  if (u_stochastic == 1 && roughness > 0.0) {
+    vec2 xi = fract(sin(vec2(dot(pixel, vec2(12.9898, 78.233)), dot(pixel, vec2(39.346, 11.135)))) * 43758.5453);
+    float phi = 6.2831853 * xi.x;
+    float slope = roughness * roughness * sqrt(xi.y / max(1.0 - xi.y, 0.00001));
+    vec3 tangent = normalize(cross(abs(n.z) < 0.99 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), n));
+    vec3 micro = normalize(n + slope * (cos(phi) * tangent + sin(phi) * cross(n, tangent)));
+    r = reflect(v, micro);
+  }
 
 #ifdef AURA_SSR_MATERIAL
   float roughnessGate = 1.0 - smoothstep(0.35, 0.5, roughness);
@@ -146,6 +174,15 @@ void main() {
   roughnessGate *= mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   // Rays heading back toward the camera leave the screen or hit back faces.
   float facing = 1.0 - smoothstep(0.0, 0.6, r.z);
+  float cosTheta = clamp(dot(-v, n), 0.0, 1.0);
+  vec3 fresnel = u_fresnel == 0 ? vec3(1.0) : mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
+#ifdef AURA_SSR_ENV
+  if (roughnessGate > 0.0 && facing <= 0.0) {
+    vec3 axis = normalize((u_inverseView * vec4(reflect(v, n), 0.0)).xyz);
+    o_color = vec4(envMiss(axis, roughness, pixel) * fresnel, roughnessGate);
+    return;
+  }
+#endif
   if (roughnessGate <= 0.0 || facing <= 0.0) { o_color = AURA_SSR_NOT_RECEIVER; return; }
 
   float stepLength = u_maxDistance / float(AURA_SSR_STEPS);
@@ -195,21 +232,32 @@ void main() {
     prevBehind = behind;
     prev = q;
   }
-  if (hitUv.x < 0.0) { o_color = vec4(0.0); return; }
+  if (hitUv.x < 0.0) {
+#ifdef AURA_SSR_ENV
+    vec3 axis = normalize((u_inverseView * vec4(reflect(v, n), 0.0)).xyz);
+    o_color = vec4(envMiss(axis, roughness, pixel) * fresnel, roughnessGate);
+#else
+    o_color = vec4(0.0);
+#endif
+    return;
+  }
 
   vec2 sourceUv = hitUv;
   bool historyValid = false;
   if (u_reproject == 1) {
     vec4 prevClip = u_viewToPrevClip * vec4(hitPos, 1.0);
     sourceUv = prevClip.w > 0.0 ? prevClip.xy / prevClip.w * 0.5 + 0.5 : hitUv;
-    historyValid = prevClip.w > 0.0 && all(greaterThanEqual(sourceUv, vec2(0.0))) && all(lessThanEqual(sourceUv, vec2(1.0)));
+    vec2 depthUv = sourceUv + u_historyJitter;
+    if (prevClip.w > 0.0 && all(greaterThanEqual(min(sourceUv, depthUv), vec2(0.0))) &&
+        all(lessThan(max(sourceUv, depthUv), vec2(1.0)))) {
+      float prevZ = texelFetch(u_historyDepth, ivec2(depthUv * vec2(textureSize(u_historyDepth, 0))), 0).r;
+      historyValid = prevZ > 0.0 && abs(prevZ - prevClip.w) <= max(0.001, 0.01 * prevClip.w);
+    }
   }
   vec2 edge = abs(hitUv * 2.0 - 1.0);
   float edgeFade = 1.0 - smoothstep(0.85, 1.0, max(edge.x, edge.y));
   float distanceFade = (1.0 - travelled) * (1.0 - travelled * 0.65);
   distanceFade = u_distanceFalloff == 0.0 ? 1.0 : pow(distanceFade, u_distanceFalloff);
-  float cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  vec3 fresnel = u_fresnel == 0 ? vec3(1.0) : mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
   float confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
   vec3 current = textureLod(u_currentHdr, hitUv, 0.0).rgb;
   vec3 rawRadiance = current;
@@ -217,12 +265,21 @@ void main() {
     vec3 history = textureLod(u_color, sourceUv, 0.0).rgb;
     if (length(history - current) <= 0.15 + length(current) * 0.35) rawRadiance = history;
   }
-  vec2 radius = vec2(roughness * roughness * mix(14.0, 10.0, metallic)) / fullSize;
-  vec3 neighbors = textureLod(u_currentHdr, hitUv + vec2(radius.x, 0.0), 0.0).rgb
-                 + textureLod(u_currentHdr, hitUv - vec2(radius.x, 0.0), 0.0).rgb
-                 + textureLod(u_currentHdr, hitUv + vec2(0.0, radius.y), 0.0).rgb
-                 + textureLod(u_currentHdr, hitUv - vec2(0.0, radius.y), 0.0).rgb;
-  rawRadiance = mix(rawRadiance, neighbors * 0.25, min(roughness * 2.0, 0.8));
+  // Reconstruct the first two box-filtered mip levels at the hit. Scratch
+  // HDR attachments have one physical level, so never sample an absent LOD.
+  float lod = clamp(log2(1.0 + roughness * roughness * mix(18.0, 14.0, metallic)), 0.0, 2.0);
+  vec2 texel = vec2(1.0) / fullSize;
+  vec2 center = (floor(hitUv * fullSize) + vec2(0.5)) * texel;
+  vec2 halfTexel = 0.5 * texel;
+  vec3 mip1 = (textureLod(u_currentHdr, center + halfTexel, 0.0).rgb
+             + textureLod(u_currentHdr, center - halfTexel, 0.0).rgb
+             + textureLod(u_currentHdr, center + vec2(halfTexel.x, -halfTexel.y), 0.0).rgb
+             + textureLod(u_currentHdr, center + vec2(-halfTexel.x, halfTexel.y), 0.0).rgb) * 0.25;
+  vec3 mip2 = (textureLod(u_currentHdr, hitUv + texel, 0.0).rgb
+             + textureLod(u_currentHdr, hitUv - texel, 0.0).rgb
+             + textureLod(u_currentHdr, hitUv + vec2(texel.x, -texel.y), 0.0).rgb
+             + textureLod(u_currentHdr, hitUv + vec2(-texel.x, texel.y), 0.0).rgb) * 0.25;
+  rawRadiance = mix(mix(rawRadiance, mip1, min(lod, 1.0)), mip2, max(lod - 1.0, 0.0));
   float peak = max(max(rawRadiance.r, rawRadiance.g), rawRadiance.b);
   vec3 radiance = rawRadiance / (1.0 + max(0.0, peak - 0.85) * 0.55);
   o_color = vec4(radiance * fresnel, confidence);
@@ -249,7 +306,8 @@ void main() {
   // 6.0: 3x3 tent over the half-res trace around this pixel, receivers only. It is the spatial denoise of the jittered
   // march (flat floors showed hatching without it) and the upsample; a pixel the trace did not treat as a receiver
   // keeps its forward colour, so nothing bleeds off the reflective surface.
-  vec2 halfPos = (vec2(pixel) + 0.5) * vec2(traceSize) / vec2(colorSize);
+  vec2 traceScale = vec2(traceSize) / vec2(colorSize);
+  vec2 halfPos = (vec2(pixel) + 0.5) * traceScale;
   ivec2 c = clamp(ivec2(floor(halfPos)), ivec2(0), traceSize - 1);
   if (texelFetch(u_reflection, c, 0).r < 0.0) { o_color = src; return; }
   vec3 sum = vec3(0.0);

@@ -63,7 +63,7 @@ describe("Aura Links broadcast camera (GU47 LINKS-12, the signature effect)", ()
     expect(start.indexOf("flyoverAllowed(")).toBeLessThan(start.indexOf(".play("));
     expect(start).toMatch(/bars: true/);
     expect(main).toMatch(/if \(flyover && justPressed\.size > 0\) skipFlyover\(\)/);
-    expect(main).toMatch(/addEventListener\("pointerdown", \(\) => skipFlyover\(\)\)/);
+    expect(main).toMatch(/addEventListener\("pointerdown", \(\) => skipFlyover\(\), \{ signal \}\)/);
   });
 
   it("depth of field only in the flyover and the cup cam: off at boot, after each hole swap, on hole-out and at the next address", () => {

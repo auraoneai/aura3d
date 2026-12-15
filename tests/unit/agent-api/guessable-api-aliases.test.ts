@@ -42,7 +42,7 @@ describe("aliases compile to the canonical node", () => {
   it("material.pbr and material.metal map side: double to doubleSided: true", () => {
     expect(material.metal({ side: "double" })).toEqual(material.metal({ doubleSided: true }));
     expect(material.pbr({ color: "#fff", side: "double" })).toEqual(material.pbr({ color: "#fff", doubleSided: true }));
-    expect(material.pbr({ color: "#fff", side: "front" })).toEqual(material.pbr({ color: "#fff" }));
+    expect(material.pbr({ color: "#fff", side: "front" }).doubleSided).toBe(false);
     expect(material.pbr({ side: "double", doubleSided: false })).toEqual(material.pbr({ doubleSided: false }));
   });
 
@@ -88,10 +88,10 @@ describe("unknown options are reported with a suggestion", () => {
     expect(material.pbr({ flatShading: true }).flatShading).toBe(true);
   });
 
-  it("material transparent is stripped from the spec and reported with what to use", () => {
-    const glass = material.pbr({ color: "#cfe6ee", opacity: 0.14, transparent: true } as never);
-    expect(glass).toEqual(material.pbr({ color: "#cfe6ee", opacity: 0.14 }));
-    expect(notes(primitives.box({ material: glass })).join("\n")).toMatch(/option "transparent".*opacity < 1/);
+  it("keeps explicit transparent queue selection independent of opacity", () => {
+    const glass = material.pbr({ color: "#cfe6ee", opacity: 0.14, transparent: true });
+    expect(glass.transparent).toBe(true);
+    expect(notes(primitives.box({ material: glass })).join("\n")).not.toContain('option "transparent"');
   });
 
   it("material side: back is kept on the spec (back faces only) and no longer reported as ignored", () => {

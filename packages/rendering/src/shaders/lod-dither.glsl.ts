@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../materials/stockRecord";
 /**
  * `prd05.lodDither` — C-02 chunk + feature for the MSFT_lod cross-fade
  * screen-door stipple (PRD-05 §6.3.8, §7.4).
@@ -89,7 +90,7 @@ function activeFade(item: RenderItem): number | undefined {
 }
 
 /** Forward-pass feature: dithers only while `lodFade` is mid-transition. */
-export const lodDitherFeature: ShaderFeature = {
+export const lodDitherFeature: ShaderFeature = trackStockFeature({
   id: "prd05.lodDither",
   owner: "prd05",
   flag: "A3D_QR_ASSETS_LOD",
@@ -105,7 +106,7 @@ export const lodDitherFeature: ShaderFeature = {
   bindUniforms(_value, item: RenderItem, set: (name: string, v: UniformValue) => void) {
     set("u_lodFade", item.lodFade ?? 1);
   }
-};
+});
 
 /** Depth/distance variant: the same stipple keeps silhouettes dithered in shadow passes. */
 export const lodDitherDepthFeature: DepthVariantFeature = {

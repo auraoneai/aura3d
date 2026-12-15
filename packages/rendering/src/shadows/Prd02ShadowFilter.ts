@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../materials/stockRecord";
 /**
  * 02-T1945 — maps the PRD-02 shadow filter (ShadowSystemConfig.filter, C-27
  * tier `shadow.filter`) to the `A3D_SHADOW_FILTER` define read by the
@@ -51,7 +52,7 @@ export function prd02ShadowFilterDefines(
 }
 
 /** `prd02.shadowFilter`: emits the tier's A3D_SHADOW_FILTER for shadow-receiving forward draws. */
-export const PRD02_SHADOW_FILTER_FEATURE: ShaderFeature = {
+export const PRD02_SHADOW_FILTER_FEATURE: ShaderFeature = trackStockFeature({
   id: "prd02.shadowFilter",
   owner: "prd02",
   flag: "A3D_QR_LIGHTING",
@@ -60,4 +61,4 @@ export const PRD02_SHADOW_FILTER_FEATURE: ShaderFeature = {
   defines: (value) => ({ A3D_SHADOW_FILTER: Number(value) }),
   chunks: [],
   hooks: []
-};
+});

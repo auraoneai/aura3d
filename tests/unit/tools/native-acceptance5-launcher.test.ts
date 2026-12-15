@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -70,6 +70,39 @@ describe('acceptance5 inventory', () => {
       { readInclude: (p: string) => readFileSync(join(root, p), 'utf8') });
     const natives = readdirSync(join(root, 'tests/browser')).filter(n => /^native-.+\.spec\.ts$/.test(n)).map(n => `tests/browser/${n}`);
     expect(validateInventory(inv, { exists: (p: string) => existsSync(join(root, p)), nativeSpecs: natives })).toBe(true);
+    const group = inv.groups.find((g: { id: string }) => g.id === 'native-webgl2');
+    expect(group).toMatchObject({ project: 'chromium-automation', optional: false });
+    expect(group.entries).toContainEqual({ path: 'tests/browser/native-migration-receipt.spec.ts', tests: 1, secondsPerTest: 180 });
+  });
+
+  it('exports the verified temporary npm project and frozen source for the migration receipt', () => {
+    const script = readFileSync('tools/remote-acr/task-run.sh', 'utf8');
+    const start = script.indexOf('RESTORED_PATHS="$(node');
+    const end = script.indexOf('\n  fi', start);
+    expect(start).toBeGreaterThan(script.indexOf('--restore-react'));
+    expect(end).toBeGreaterThan(start);
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'acceptance5-restore-')));
+    try {
+      const projects = join(dir, 'projects');
+      const react18 = join(projects, 'react18'), react19 = join(projects, 'react19');
+      for (const project of [react18, react19]) mkdirSync(join(project, 'node_modules'), { recursive: true });
+      const gate = join(dir, 'gate.json'), freezeCommit = 'a'.repeat(40);
+      writeFileSync(gate, JSON.stringify({ freezeCommit }));
+      const run = (project: string) => {
+        writeFileSync(join(dir, 'restored.json'), JSON.stringify({ react18, react19: project }));
+        return spawnSync('bash', ['-eu', '-c', script.slice(start, end) +
+          "\nnode -p '[process.env.AURA3D_MIGRATION_CONSUMER, process.env.AURA3D_GIT_SHA].join(String.fromCharCode(10))'"], {
+          encoding: 'utf8', env: { PATH: process.env.PATH, RESTORE_DIR: dir, RESTORE_PROJECTS: projects,
+            AURA3D_CODE_COMPLETE_GATE: gate, AURA3D_MIGRATION_CONSUMER: process.cwd(), AURA3D_GIT_SHA: 'wrong' }
+        });
+      };
+      const ok = run(react19);
+      expect(ok.status, ok.stderr).toBe(0);
+      expect(ok.stdout.trim().split('\n')).toEqual([react19, freezeCommit]);
+      expect(run(process.cwd()).status).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('estimates tests statically, counting templated titles twice', () => {

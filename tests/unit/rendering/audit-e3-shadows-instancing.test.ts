@@ -394,6 +394,36 @@ describe("SI-6: dense depth draws keep one instance buffer per caster", () => {
     expect(draws.every((d) => d.instanceAttributes?.[0]?.buffer.disposed === false)).toBe(true);
   });
 
+  it("F7: rebuilt GLB arrays retain each caster slot and upload only changed data", () => {
+    const device = new MockRenderDevice();
+    const caster = forest(100);
+    const matrices = Float32Array.from(caster.instanceTransforms!);
+    const keys = [{}, {}];
+    const uploads: number[] = [];
+    const update = device.updateBuffer.bind(device);
+    device.updateBuffer = (buffer, off, data) => { uploads.push(data.byteLength); return update(buffer, off, data); };
+    const frame = (transforms: Float32Array) => {
+      // Identical labels and geometry must not alias two separately owned draws.
+      drawCascades(device, keys.map((temporalObjectKey, i) => ({
+        ...caster, temporalObjectKey, instanceTransforms: i ? matrices.slice() : transforms
+      })), 2);
+      return device.drawCommands.slice(-2).map(draw => draw.instanceAttributes![0]!.buffer);
+    };
+    const initial = frame(matrices.slice());
+    expect(initial[0]).not.toBe(initial[1]);
+    const rebuilt = matrices.slice();
+    const replay = frame(rebuilt);
+    expect(replay[0]).toBe(initial[0]);
+    expect(replay[1]).toBe(initial[1]);
+    expect(uploads).toEqual([6400, 6400]);
+    rebuilt[12] = 42;
+    expect(frame(rebuilt)[0]).toBe(initial[0]);
+    expect(uploads).toHaveLength(3);
+    const stored = (i: number) => new Float32Array((initial[i] as unknown as { bytes: Uint8Array }).bytes.buffer)[12];
+    expect(stored(0)).toBe(42);
+    expect(stored(1)).toBe(matrices[12]);
+  });
+
   it("an in-place change re-uploads into the same buffer", () => {
     const device = new MockRenderDevice();
     const caster = forest(500);

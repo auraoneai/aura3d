@@ -126,6 +126,31 @@ describe("full game input and evidence ownership", () => {
     expect(withInput.runtime.evidence.activeInputControllers).toBe(0);
   });
 
+  it.each([
+    ["legacy", createGame],
+    ["v5", createGameV5]
+  ])("%s releases the session when the host disposes the app", async (_entry, makeGame) => {
+    const win = installWindow();
+    const soundAdapter = { suspend: vi.fn(), dispose: vi.fn() };
+    const game = makeGame({
+      id: "host-disposed", target: null, autoStart: false, scene: () => scene(),
+      soundAdapter, evidence: { schema: 1, legacyGlobals: ["__HOST_GAME__"] }
+    });
+    const drain = vi.spyOn(game.app, "disposeAsync");
+    expect(win.__HOST_GAME__).toBeDefined();
+    game.app.pause();
+    await game.app.disposeAsync();
+
+    expect(game.session.state).toBe("disposed");
+    expect(game.runtime.disposed).toBe(true);
+    expect(Object.hasOwn(win, "__HOST_GAME__")).toBe(false);
+    expect(soundAdapter.dispose).toHaveBeenCalledTimes(1);
+    await game.dispose();
+    expect(soundAdapter.dispose).toHaveBeenCalledTimes(1);
+    expect(game.runtime.evidence.disposeCount).toBe(1);
+    expect(drain).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the newer public game evidence when an older game with the same id disposes", async () => {
     const win = installWindow();
     const options = {

@@ -14,7 +14,8 @@ import type { AuraQualityTierSettings } from "../../../packages/rendering/src/co
 const tier = { bloomMipLevels: 3, minRenderScale: 1 } as unknown as AuraQualityTierSettings;
 const camera = { near: 0.1, far: 200, mode: "perspective" };
 
-const look = () => looks.preset("outdoor-day", { bloom: { intensity: 0.11, threshold: 0.97 } }).toJSON() as AuraSceneNode;
+const lookBloom = { intensity: 0.11, threshold: 0.97 };
+const look = () => looks.preset("outdoor-day", { post: { bloom: lookBloom } }).toJSON() as AuraSceneNode;
 const gameAo = () => effects.ambientOcclusion({ name: "fc-ao", intensity: 0.9, radius: 1.0 }).toJSON() as AuraSceneNode;
 const gameBloom = () => effects.bloom({ name: "fc-bloom", intensity: 0.6, threshold: 0.8 }).toJSON() as AuraSceneNode;
 
@@ -36,6 +37,13 @@ describe("6.0 post stage precedence: authored > look > default, regardless of or
     expect(lookFirst.options.bloom).toEqual(lookLast.options.bloom);
   });
 
+  it.each(["cinematicBloom", "neonBloom"] as const)("%s preserves game-authored bloom controls in the post chain", (factory) => {
+    const controls = { knee: 0.45, scatter: 0.63, threshold: 1, clampLuminance: 12 };
+    const bloom = effects[factory]({ name: "game bloom", radius: 0.62, ...controls }).toJSON();
+    expect(bloom.name).toBe("game bloom");
+    expect(pipeline([bloom]).options.bloom).toMatchObject(controls);
+  });
+
   it("reports which node won each stage and why", () => {
     const { diagnostics } = pipeline([look(), gameAo(), gameBloom()]);
     const dup = diagnostics.filter((d) => d.code === "POST_DUPLICATE_STAGE");
@@ -51,6 +59,7 @@ describe("6.0 post stage precedence: authored > look > default, regardless of or
 
   it("the look's stage wins over a 6.0 default in either order", () => {
     const lookOnly = pipeline([look()]).options;
+    expect(lookOnly.bloom).toMatchObject(lookBloom);
     for (const nodes of [[DEFAULT_AMBIENT_OCCLUSION_NODE, DEFAULT_BLOOM_NODE, look()], [look(), DEFAULT_AMBIENT_OCCLUSION_NODE, DEFAULT_BLOOM_NODE]]) {
       const { options, diagnostics } = pipeline(nodes as AuraSceneNode[]);
       expect(options.bloom).toEqual(lookOnly.bloom);
@@ -69,7 +78,8 @@ describe("6.0 post stage precedence: authored > look > default, regardless of or
   });
 
   it("looks.nodes() children (no aura-look group) still count as the look's", () => {
-    const flat = looks.nodes("outdoor-day", { bloom: { intensity: 0.11, threshold: 0.97 } }).map((b) => b.toJSON() as AuraSceneNode);
+    const flat = looks.nodes("outdoor-day", { post: { bloom: lookBloom } }).map((b) => b.toJSON() as AuraSceneNode);
+    expect(pipeline(flat).options.bloom).toMatchObject(lookBloom);
     const { options } = pipeline([...flat, gameBloom()]);
     expect((options.bloom as { intensity: number }).intensity).toBeCloseTo(0.6, 6);
   });

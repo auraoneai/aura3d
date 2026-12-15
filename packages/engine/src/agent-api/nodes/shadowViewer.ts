@@ -44,7 +44,7 @@ struct Vertex { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 
 function validate(view: ShadowView) {
   const [x,y,w,h] = view.viewport;
-  if (!view.light || !Number.isInteger(view.layer ?? 0) || (view.layer ?? 0) < 0 ||
+  if (typeof view.light !== "string" || !view.light.trim() || view.viewport.length !== 4 || !Number.isSafeInteger(view.layer ?? 0) || (view.layer ?? 0) < 0 ||
       !view.viewport.every(Number.isSafeInteger) || x < 0 || y < 0 || w < 1 || h < 1)
     throw new RangeError("Invalid shadow viewer selection");
   return { ...view, viewport: [x,y,w,h] as const };
@@ -59,35 +59,45 @@ export function shadowViewer(resolve: (light: string) => ShadowViewMap | undefin
   let view = validate(selection);
   let cached: { device: WebGPUDeviceLike; key: string; pipeline: Pipeline } | undefined;
   let visible = true;
+  let clearOverlay: (() => void) | undefined;
+  function clear() {
+    const erase = clearOverlay;
+    clearOverlay = undefined;
+    erase?.();
+  }
   function active() {
     if (!read) throw new Error("Shadow viewer disposed");
     const map = read(view.light);
     if (!map) throw new Error("Missing shadow map for " + view.light);
     if (![map.width,map.height].every(n => Number.isSafeInteger(n) && n > 0)) throw new RangeError("Invalid shadow map dimensions");
+    if (map.encoding !== "depth-texture" && map.encoding !== "encoded-color-depth") throw new RangeError("Invalid shadow map encoding");
     return map;
   }
   function sampler() {
     const { width, height, pixels, encoding } = active();
     const channels = encoding === "depth-texture" ? 1 : 4;
-    const base = (view.layer ?? 0)*width*height;
+    const { layer = 0, flipY, invert } = view;
+    const base = layer*width*height;
     if (!pixels || pixels.length < (base+width*height)*channels) throw new RangeError("Missing shadow map readback layer");
     return (u: number, v: number) => {
       if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) throw new RangeError("Invalid shadow map UV");
       const x = Math.min(width-1,Math.floor(u*width));
       const y = Math.min(height-1,Math.floor(v*height));
-      const value = pixels[(base+(view.flipY ? height-1-y : y)*width+x)*channels]! / (pixels instanceof Uint8Array ? 255 : 1);
-      return view.invert ? 1-value : value;
+      const value = pixels[(base+(flipY ? height-1-y : y)*width+x)*channels]! / (pixels instanceof Uint8Array ? 255 : 1);
+      return invert ? 1-value : value;
     };
   }
   return {
     select(next: ShadowView) {
       if (!read) throw new Error("Shadow viewer disposed");
-      view = validate(next);
+      const selected = validate(next);
+      clear();
+      view = selected;
     },
-    setVisible(shown: boolean) { visible = shown; },
+    setVisible(shown: boolean) { visible = shown; if (!shown) clear(); },
     sample(u: number, v: number) { return sampler()(u,v); },
     /** CPU readback overlay, suitable for a separate transparent debugging canvas. */
-    draw(context: Pick<CanvasRenderingContext2D, "createImageData" | "putImageData">) {
+    draw(context: Pick<CanvasRenderingContext2D, "createImageData" | "putImageData"> & Partial<Pick<CanvasRenderingContext2D, "clearRect">>) {
       if (!visible || !read) return;
       const sample = sampler();
       const [x,y,w,h] = view.viewport;
@@ -97,7 +107,9 @@ export function shadowViewer(resolve: (light: string) => ShadowViewMap | undefin
         image.data.fill(Math.round(255*sample((i+0.5)/w,(j+0.5)/h)),offset,offset+3);
         image.data[offset+3] = 255;
       }
+      clear();
       context.putImageData(image,x,y);
+      if (context.clearRect) clearOverlay = () => context.clearRect?.(x, y, w, h);
     },
     drawGPU(device: WebGPUDeviceLike, encoder: Encoder, outputView: unknown, format: string) {
       if (!visible || !read) return;
@@ -132,6 +144,6 @@ export function shadowViewer(resolve: (light: string) => ShadowViewMap | undefin
       } finally { pass.end(); }
     },
     get disposed() { return !read; },
-    dispose() { read = undefined; cached = undefined; }
+    dispose() { read = undefined; cached = undefined; clear(); }
   };
 }

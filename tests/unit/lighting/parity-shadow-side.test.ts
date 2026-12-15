@@ -11,6 +11,7 @@ import "../../../packages/rendering/src/lanes/prd02";
 import { identityMat4 } from "@aura3d/scene";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
+import { modelRenderStateOverrides } from "../../../packages/engine/src/agent-api/compiler/modelRenderState";
 import { applyMaterialRenderOptions, lowerMaterialRenderOptions } from "../../../packages/engine/src/agent-api/compiler/materialRenderState";
 import { createProductionPrimitiveMaterial, productionPrimitiveMaterialPoolKey } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
@@ -110,6 +111,28 @@ describe("the depth pass applies shadowCullMode only when it renders shadow cast
       expect(cullModes({ cullMode: "none", shadowCullMode: "front", variant: withVariant })).toEqual(["none"]);
     });
   }
+
+  it("a named imported override invalidates a prepared caster without invalidating a depth prepass", () => {
+    const [leaf] = modelRenderStateOverrides(undefined, [{ target: "Leaf", side: "front", shadowSide: "back" }], "model");
+    expect(leaf!.materialName).toBe("Leaf");
+    const built = new PBRMaterial({ renderState: leaf!.renderState });
+    const geometry = Geometry.triangle(), device = new MockRenderDevice();
+    const context = { device, width: 16, height: 16 };
+    const casters = [{ geometry, material: built }];
+    try {
+      device.beginFrame(16, 16);
+      const shadow = new DepthPass({ casters, shadowCasterSide: true });
+      const depth = new DepthPass({ casters, clippingPass: "depth" });
+      const previous = shadow.prepare(context), unchanged = depth.prepare(context);
+      Object.assign(built.renderState, { shadowCullMode: "none" });
+      expect(() => shadow.executePrepared(context, previous)).toThrow(/stale/i);
+      previous.dispose();
+      depth.executePrepared(context, unchanged);
+      shadow.execute(context);
+      expect(device.drawCommands.map(draw => draw.renderState?.cullMode)).toEqual(["back", "none"]);
+      device.endFrame();
+    } finally { geometry.dispose(); built.dispose(); device.dispose(); }
+  });
 
   it("line casters are never culled", () => {
     expect(cullModes({ shadowCullMode: "front", shadowCasterSide: true, topology: "lines" })).toEqual(["none"]);

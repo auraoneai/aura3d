@@ -1,4 +1,4 @@
-import { redactAssetUrl } from "@aura3d/assets/browser";
+import { redactAssetUrl } from "@aura3d/assets/runtime";
 import { sanitizeDiagnosticText } from "../agent-api/sanitizeDiagnostics.js";
 
 /**

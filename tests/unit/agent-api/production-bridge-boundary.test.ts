@@ -96,12 +96,14 @@ describe("createAuraApp production bridge boundary", () => {
     expect(inputBuilder).toContain("castShadow: currentNode.castShadow");
     expect(inputBuilder).toContain("applyProductionActorAnimation");
     expect(inputBuilder).toContain("attachProductionActorEvidence");
-    expect(inputBuilder).toContain("collectedLights,");
+    expect(inputBuilder).toContain("const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, [...(compatibility?.source.collectedLights ?? [])], replaceLights);");
+    expect(inputBuilder).toContain("collectedLights: frameLights,");
+    expect(inputBuilder).toContain("createProductionRuntimeEnvironmentFog(snapshot, frameLights, canvas.width, canvas.height,");
     // muse3jsparity-PRD A5 task 2: the postprocess builder takes the collected
     // light list + render size so the volumetric quality scaler can reuse the
     // dominant light and drop step count with resolution scale.
-    expect(inputBuilder).toContain("createProductionRuntimePostprocess(snapshot, collectedLights,");
-    expect(inputBuilder).toContain("createProductionRuntimeShadowOptions(snapshot, collectedLights, undefined, visualDefaultsFor(canvas))");
+    expect(inputBuilder).toContain("createProductionRuntimePostprocess(snapshot, frameLights, canvas.width, canvas.height, !unsupportedTemporal,");
+    expect(inputBuilder).toContain("createProductionRuntimeShadowOptions(snapshot, frameLights, undefined, visualDefaultsFor(canvas))");
 
     // 5.0: lights flatten through the world-matrix-preserving scene flattener.
     expect(collectedLights).toContain("flattenNodesWithLineWorldMatrices(snapshot.nodes)");

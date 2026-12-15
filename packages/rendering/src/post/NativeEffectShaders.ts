@@ -33,11 +33,11 @@ export type NativePostEffect =
   | { readonly kind: "pixelation"; readonly size: number }
   | { readonly kind: "halftone" | "dot-screen"; readonly size: number; readonly angle: number; readonly strength: number } & ScreenControls
   | { readonly kind: "glitch"; readonly intensity: number; readonly seed: number } & GlitchControls
-  | { readonly kind: "transition"; readonly texture: Texture; readonly progress: number }
+  | { readonly kind: "transition"; readonly texture: Texture; readonly progress: number; readonly from?: Texture; readonly mask?: Texture; readonly softness?: number }
   | { readonly kind: "lens-dirt"; readonly texture: Texture; readonly intensity: number }
   | { readonly kind: "mask"; readonly texture: Texture; readonly invert: boolean; readonly opacity: number }
   | { readonly kind: "clear-mask" }
-  | { readonly kind: "afterimage"; readonly decay: number };
+  | { readonly kind: "afterimage"; readonly decay: number; readonly cutoff?: number };
 
 /** Reject malformed effects before acquiring a target or sampling an unrelated texture. */
 export function validateNativePostEffect(effect: NativePostEffect): void {
@@ -70,10 +70,15 @@ export function validateNativePostEffect(effect: NativePostEffect): void {
       }
       if ((effect.endFrame ?? Infinity) < (effect.startFrame ?? 0) || (effect.duration ?? 1) > (effect.period ?? 1)) throw new Error("POSTPROCESS_FIELD_INVALID:glitch:window");
       break;
-    case "transition": finite(effect.progress, "progress", 0, 1); break;
+    case "transition": finite(effect.progress, "progress", 0, 1);
+      finite(effect.softness ?? 0, "softness", 0, 1);
+      for (const input of [effect.from, effect.mask]) {
+        if (input !== undefined && (!input || input.disposed || input.dimension !== "2d")) throw new Error("POSTPROCESS_INPUT_UNAVAILABLE:transition:input");
+      }
+      break;
     case "lens-dirt": finite(effect.intensity, "intensity", 0, 1); break;
     case "mask": finite(effect.opacity, "opacity", 0, 1); if (typeof effect.invert !== "boolean") throw new Error("POSTPROCESS_FIELD_INVALID:mask:invert"); break;
-    case "afterimage": finite(effect.decay, "decay", 0, 1); break;
+    case "afterimage": finite(effect.decay, "decay", 0, 1); finite(effect.cutoff ?? 0, "cutoff", 0, 1); break;
     case "clear-mask": return;
     default: throw new Error(`POSTPROCESS_EFFECT_UNSUPPORTED:${String((effect as { kind?: unknown }).kind)}`);
   }
@@ -87,7 +92,9 @@ export function validateNativePostEffect(effect: NativePostEffect): void {
 /** Three aligned vec4s shared by the WebGL and WebGPU uniform layouts. */
 export function nativeScreenControls(effect: NativePostEffect, frame: number): Float32Array {
   const values = new Float32Array(12);
-  if (effect.kind === "glitch") {
+  if (effect.kind === "afterimage") values[0] = effect.cutoff ?? 0;
+  else if (effect.kind === "transition") values.set([Number(Boolean(effect.mask)), effect.softness ?? 0]);
+  else if (effect.kind === "glitch") {
     const elapsed = frame - (effect.startFrame ?? 0);
     const active = elapsed >= 0 && frame < (effect.endFrame ?? Infinity) && elapsed % (effect.period ?? 1) < (effect.duration ?? 1);
     values.set([Number(active), Number(Boolean(effect.texture)), effect.separation ?? 0]);
@@ -106,6 +113,8 @@ precision highp float;
 uniform sampler2D u_color;
 uniform sampler2D u_aux;
 uniform sampler2D u_mask;
+uniform sampler2D u_from;
+uniform sampler2D u_reveal;
 uniform vec2 u_resolution;
 uniform int u_kind;
 uniform float u_size;
@@ -182,14 +191,24 @@ void main() {
     float blue = texture(u_color, bounded(pos - delta)).b;
     result = vec4(red, green, blue, original.a);
   } else if (u_kind == 5) {
-    result = mix(original, texture(u_aux, v_uv), u_progress);
+    float t = u_progress;
+    if (u_screen.x > 0.5 && t > 0.0 && t < 1.0) {
+      float m = texture(u_reveal, v_uv).r;
+      float h = u_screen.y * 0.5;
+      t = h > 0.0 ? smoothstep(m - h, m + h, t) : step(m, t);
+    }
+    result = mix(texture(u_from, v_uv), texture(u_aux, v_uv), t);
   } else if (u_kind == 6) {
-    vec3 dirt = texture(u_aux, v_uv).rgb;
-    float light = max(max(original.r, original.g), original.b);
+    vec2 size = vec2(textureSize(u_aux, 0));
+    float ratio = (u_resolution.x * size.y) / (u_resolution.y * size.x);
+    vec2 crop = min(vec2(1.0), vec2(ratio, 1.0 / ratio));
+    vec3 dirt = texture(u_aux, (v_uv - 0.5) * crop + 0.5).rgb;
+    vec3 light = original.rgb;
     result.rgb = original.rgb + dirt * light * u_intensity;
   } else if (u_kind == 7 && u_hasHistory != 0) {
     vec4 old = texture(u_aux, v_uv);
     float oldAlpha = old.a * u_decay;
+    if (dot(old.rgb, vec3(0.2126, 0.7152, 0.0722)) + 1e-7 < u_screen.x) oldAlpha = 0.0;
     float alpha = max(original.a, oldAlpha);
     vec3 premul = max(original.rgb * original.a, old.rgb * oldAlpha);
     result = vec4(alpha > 0.0 ? premul / alpha : vec3(0.0), alpha);

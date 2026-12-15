@@ -46,6 +46,7 @@ export function createForwardDrawCommand(
     ...(item.instanceTransforms ? { instanceCount: instanceBinding.count } : instanceCount !== 1 ? { instanceCount } : {}),
     ...(instanceBinding.attributes ? { instanceAttributes: instanceBinding.attributes } : {})
   });
+  if (item.bundleGroup) Object.assign(command, { bundleGroup: item.bundleGroup });
   if (indexBuffer !== undefined) {
     Object.assign(command, {
       indexBuffer,

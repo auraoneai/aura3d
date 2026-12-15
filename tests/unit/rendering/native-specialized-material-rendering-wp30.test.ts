@@ -165,7 +165,7 @@ describe("WP-30 specialized material rendering", () => {
     }
   });
 
-  it("expands instance transforms into actual per-instance model and normal matrices", () => {
+  it("uploads both transforms and applies per-instance model and inverse transpose normal matrices", () => {
     const map = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
     const resource = createProductionRuntimePrimitiveEntries([primitives.box({ material: material.matcap({ map }) }).toJSON()])[0]!.resources[0]!;
     const device = new MockRenderDevice();
@@ -180,13 +180,23 @@ describe("WP-30 specialized material rendering", () => {
         cameraViewProjectionMatrix: identity,
         customFrameCamera: { viewMatrix: identity, projectionMatrix: identity }
       }).execute({ device, width: 8, height: 8 });
-      expect(device.drawCommands).toHaveLength(2);
-      const a = device.drawCommands[0]!.uniforms!;
-      const b = device.drawCommands[1]!.uniforms!;
-      expect(Array.from(a.get("u_modelMatrix") as Float32Array)[12]).toBe(11);
-      expect(Array.from(b.get("u_modelMatrix") as Float32Array)[12]).toBe(12);
-      expect(Array.from(a.get("u_normalMatrix") as Float32Array)[0]).toBe(0.5);
-      expect(Array.from(b.get("u_normalMatrix") as Float32Array)[5]).toBe(0.25);
+      expect(device.drawCommands).toHaveLength(1);
+      const draw = device.drawCommands[0]!;
+      expect(draw.instanceCount).toBe(2);
+      expect(draw.instanceAttributes).toHaveLength(4);
+      const matrices = new Float32Array(device.readBuffer(draw.instanceAttributes![0]!.buffer, 0, 128).buffer);
+      expect(Array.from(matrices)).toEqual([...first, ...second]);
+      const model = draw.uniforms!.get("u_modelMatrix") as Float32Array;
+      const normal = draw.uniforms!.get("u_normalMatrix") as Float32Array;
+      expect(model[12]! + matrices[12]!).toBe(11);
+      expect(model[12]! + matrices[28]!).toBe(12);
+      expect(normal[0]! / matrices[0]!).toBe(0.5);
+      expect(normal[5]! / matrices[21]!).toBe(0.25);
+      const vertex = (resource.material as PortableShaderMaterial).sources.glsl.vertex!;
+      expect(vertex).toContain("mat4 clTransform = instanceMatrix");
+      expect(vertex).toContain("modelMatrix * clTransform");
+      expect(vertex).toContain("transpose(inverse(clBasis)) * objectNormal");
+      expect(vertex).toContain("normalMatrix * objectNormal");
     } finally {
       resource.geometry.dispose();
       resource.material.dispose();
@@ -232,7 +242,7 @@ describe("WP-30 specialized material rendering", () => {
       expect(cap!.getParameter("u_matcapDecodeSrgb")).toBe(0);
       expect(cap!.sources.glsl.fragment).toContain("texture(matcapMap, viewNormal.xy * 0.5 + 0.5)");
       expect(cap!.sources.wgsl!.fragment).toContain("textureSample(u_matcapMapTexture");
-      expect(cap!.sources.wgsl!.fragment).toContain("aura.u_viewMatrix * vec4<f32>(n, 0.0)");
+      expect(cap!.sources.wgsl!.fragment).toContain("aura.u_viewMatrix * vec4f(N, 0.0)");
       expect(depth!.sources.glsl.fragment).toContain("(v_viewDepth - ");
       expect(depth!.sources.wgsl!.fragment).toContain("(viewDepth - aura.u_depthPreviewNear) / aura.u_depthPreviewSpan");
       expect(distance!.sources.glsl.fragment).toContain("length(vPreviewWorld - distanceOrigin)");

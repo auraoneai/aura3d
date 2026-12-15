@@ -1004,6 +1004,41 @@ void app.ready();
 
 - `normalTexture.scale`, `KHR_materials_specular` and a one-material GLB that needs splitting are fixed in the file itself (glTF-Transform `setNormalScale(0.3)`, `KHR_materials_clearcoat` `setClearcoatFactor(1)`): [material values](https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/skills/aura3d-materials-environments/references/material-values.md) has the script. A generated model ships one material for paint, glass, chrome and tyres (`PBR_SINGLE_MATERIAL_VEHICLE`); split it before tuning (lessons A11).
 
+## 20. Advance a preview one frame at a time with defineStage
+
+Click the preview to rotate the cube by 45 degrees. This uses the 6.1 source API and requires an engine build that exports `defineStage`. Each click supplies a quarter second to the simulation. No animation loop is needed.
+
+```ts
+import { defineStage } from "@aura3d/engine";
+
+const mount = defineStage({
+  background: "#111827",
+  camera: { fov: 50, position: [2, 2, 4], target: [0, 0, 0] },
+  ambient: 1,
+  objects: {
+    cube: { shape: "box", color: "#d86a3a", spin: [0, Math.PI, 0] }
+  }
+});
+
+async function main() {
+  const host = document.querySelector<HTMLElement>("#app");
+  if (!host) throw new Error("Missing #app");
+  const stage = await mount(host);
+  stage.frame(0);
+  const advance = () => stage.frame(0.25);
+  host.addEventListener("click", advance);
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) return;
+    host.removeEventListener("click", advance);
+    void stage.dispose();
+  });
+}
+
+void main().catch(console.error);
+```
+
+`spin` uses radians per second around X, Y and Z. The object key becomes the runtime ID, so `stage.app.nodes.require("cube")` gets the same object. Choose either a color or a material for each object. In a single-page app, remove the click listener on route exit and await `stage.dispose()` before reusing the canvas.
+
 ## Type traps (strict `tsc` errors agents hit on a first draft)
 
 | Error | Cause | Fix |

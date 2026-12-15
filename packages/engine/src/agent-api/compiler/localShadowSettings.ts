@@ -1,10 +1,10 @@
-import type { AuraLocalShadowOptions } from "../../contracts/lighting.js";
+import type { AuraShadowOptions } from "../../contracts/lighting.js";
 
 /** The per-light shadow settings of a spot / point descriptor, validated (`SHADOW_CAMERA_INVALID`). */
 export function resolveLocalShadowSettings(options: {
   readonly mapSize?: unknown;
   readonly camera?: unknown;
-} & Pick<AuraLocalShadowOptions, "intensity" | "bias" | "normalBias" | "normalBiasUnits"> | undefined) {
+} & Pick<AuraShadowOptions, "filter" | "softness" | "filterQuality" | "intensity" | "bias" | "normalBias" | "normalBiasUnits"> | undefined) {
   const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown; readonly focus?: unknown } | undefined;
   const positive = (value: unknown, name: string): number | undefined => {
     if (value === undefined) return undefined;
@@ -35,7 +35,13 @@ export function resolveLocalShadowSettings(options: {
     if (value !== undefined && !Number.isFinite(value)) throw new RangeError("SHADOW_RECEIVER_INVALID: expected finite receiver settings");
   }
   if (normalBiasUnits !== undefined && normalBiasUnits !== "world" && normalBiasUnits !== "texel") throw new RangeError("SHADOW_RECEIVER_INVALID: expected world or texel");
+  const { filter, softness, filterQuality } = options ?? {};
+  if (softness !== undefined && (!Number.isFinite(softness) || softness < 0)) throw new RangeError("SHADOW_SOFTNESS_INVALID: expected a finite nonnegative radius");
+  if (filterQuality !== undefined && filterQuality !== "economy" && filterQuality !== "quality") throw new RangeError("SHADOW_FILTER_QUALITY_INVALID");
   return {
+    ...(filter !== undefined ? { filter } : {}),
+    ...(softness !== undefined ? { softness } : {}),
+    ...(filterQuality !== undefined ? { filterQuality } : {}),
     ...(width !== undefined ? { mapSize: width as number } : {}),
     ...(height !== undefined ? { mapHeight: height as number } : {}),
     ...(near !== undefined ? { near } : {}),

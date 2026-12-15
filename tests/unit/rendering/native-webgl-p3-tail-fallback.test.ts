@@ -102,7 +102,8 @@ describe("WebGL display-tail output fallback", () => {
     try {
       expect(f.device.negotiateOutputColorSpace("display-p3").active).toBe("display-p3");
       expect(f.device.negotiateSrgbOutputFallback("display-p3", "tail requires sRGB")).toEqual({
-        requested: "display-p3", active: "srgb", supported: ["srgb", "display-p3"], fallbackReason: "tail requires sRGB"
+        requested: "display-p3", active: "srgb", supported: ["srgb", "display-p3"], fallbackReason: "tail requires sRGB",
+        workingPrimaries: "srgb", workingTransfer: "linear", destinationPrimaries: "srgb", destinationTransfer: "srgb"
       });
       expect(f.state.colorSpace).toBe("srgb");
       expect(f.device.getOutputColorSpaceNegotiation()?.requested).toBe("display-p3");

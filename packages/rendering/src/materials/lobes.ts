@@ -1,3 +1,5 @@
+import { trackStockRecord, unchangedStockRecord } from "./stockRecord";
+import { coatScale } from "./coatScale";
 /**
  * materials/lobes.ts — C-03 `registerMaterialLobe` calls for the eleven PRD-04
  * lobes (P3-2). Registration is registry state only (owner "prd04", flag
@@ -36,7 +38,7 @@ const vec3 = (p: Params, key: string, fallback: readonly number[]): readonly num
 const tex = (t: Textures, slot: string): Texture | undefined => t[slot];
 
 const transmissionActive = (p: Params, t: Textures): boolean =>
-  num(p, "transmissionFactor") > 0 || tex(t, "transmission") !== undefined;
+  p.transmissionFactor === undefined ? tex(t, "transmission") !== undefined : num(p, "transmissionFactor") > 0;
 
 /** Slots actually bound, intersected with the lobe's sampler slots. */
 const boundSlots = (t: Textures, slots: readonly string[]): readonly string[] =>
@@ -60,7 +62,7 @@ function lobe(entry: {
   /** Splice order (C-02 (order, id)): r185 composes transmission → sheen → clearcoat. */
   readonly order?: number;
 }): MaterialLobe {
-  return {
+  return trackStockRecord<MaterialLobe>({
     id: entry.id,
     owner: OWNER,
     flag: FLAG,
@@ -89,7 +91,7 @@ function lobe(entry: {
         set(name, new TextureBinding({ name, texture, required: false }));
       }
     }
-  };
+  }, ["chunks", "samplerSlots"]);
 }
 
 export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
@@ -143,7 +145,9 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     bind: (p, set) => {
       set("u_clearcoatFactor", num(p, "clearcoatFactor"));
       set("u_clearcoatRoughnessFactor", num(p, "clearcoatRoughnessFactor"));
-      set("u_clearcoatNormalScale", num(p, "clearcoatNormalScale", 1));
+      const [scale, delta] = coatScale(p.clearcoatNormalScale);
+      set("u_clearcoatNormalScale", scale);
+      set("u_clearcoatNormalYDelta", delta);
     }
   }),
   lobe({
@@ -315,6 +319,7 @@ const stockLobeSnapshots = new Map(PRD04_MATERIAL_LOBES.map((entry) => [entry, {
 export function isStockPrd04Lobe(entry: MaterialLobe): boolean {
   const snapshot = stockLobeSnapshots.get(entry);
   if (!snapshot) return false;
+  if (unchangedStockRecord(entry)) return true;
   for (let i = 0; i < lobeKeys.length; i++) {
     const before = snapshot.descriptors[i];
     const now = Object.getOwnPropertyDescriptor(entry, lobeKeys[i]!);

@@ -20,7 +20,7 @@ const INTRO_MS = 3000;
 let introUntil = 0;
 const coarsePointer = (): boolean => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
-export function mountUI(host: HTMLElement): void {
+export function mountUI(host: HTMLElement, signal?: AbortSignal): void {
   root = document.createElement("div");
   root.id = "ch-hud";
   root.innerHTML = `
@@ -90,10 +90,10 @@ export function mountUI(host: HTMLElement): void {
     <div id="ch-sub" class="ch-panel ch-plaque hidden"></div>
     <div id="ch-help">WASD / Arrows hop · P pause · R restart · Esc menu</div>`;
   host.appendChild(root);
-  root.addEventListener("click", onClick);
-  root.querySelector("#ch-dpad")?.addEventListener("pointerdown", onDpadPointerDown);
-  document.addEventListener("keydown", onKey);
-  document.querySelector(".aura3d-top-bar")?.addEventListener("click", onBarClick);
+  root.addEventListener("click", onClick, { signal });
+  root.querySelector("#ch-dpad")?.addEventListener("pointerdown", onDpadPointerDown, { signal });
+  document.addEventListener("keydown", onKey, { signal });
+  document.querySelector(".aura3d-top-bar")?.addEventListener("click", onBarClick, { signal });
   const themeSel = document.getElementById("ch-theme-select") as HTMLSelectElement | null;
   themeSel?.addEventListener("change", () => {
     const val = themeSel.value;
@@ -107,7 +107,7 @@ export function mountUI(host: HTMLElement): void {
     } else if (val === "panel:school") { endToTitle(); panel = "school"; renderSub(); }
     else if (val === "panel:tour") { endToTitle(); panel = "tour"; renderSub(); }
     else if (val === "panel:studio") { endToTitle(); panel = "studio"; renderSub(); }
-  });
+  }, { signal });
 }
 
 const GAME_KEYS = new Set([" ", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);

@@ -63,3 +63,49 @@ export class InstancePool {
     }
   }
 }
+
+/**
+ * Empty pools are hidden on the title screen, so normal program warmup misses
+ * their meshes and textures. Stage just one slot of each behind the boot veil.
+ * The race loop must not submit instances until the original view is restored.
+ */
+export async function warmEmptyPools(pools: readonly InstancePool[], warm: () => Promise<void>): Promise<void> {
+  const staged: InstancePool[] = [];
+  try {
+    for (const pool of pools) {
+      if (pool.count !== 0 || !pool.add(0, 0.5, -5, 0, 0, 0, 0.2)) continue;
+      staged.push(pool);
+      pool.commit();
+    }
+    await warm();
+  } finally {
+    for (const pool of staged) {
+      pool.begin();
+      pool.commit();
+    }
+  }
+}
+
+/** Reserve the largest traffic buffers in a single loading frame. Keep every
+ * live transform intact and restore the submitted prefix before normal draws.
+ * Small visible placeholders keep frustum culling from undoing the upload. */
+export async function warmPoolCapacity(pools: readonly InstancePool[], draw: () => Promise<void>): Promise<void> {
+  const staged = new Map<InstancePool, number>();
+  try {
+    for (const pool of pools) {
+      if (pool.count >= pool.capacity) continue;
+      staged.set(pool, pool.count);
+      while (pool.count < pool.capacity) {
+        const index = pool.count;
+        pool.add((index % 16 - 8) * 0.1, 0.5, -5 - Math.floor(index / 16) * 0.1, 0, 0, 0, 0.01);
+      }
+      pool.commit();
+    }
+    await draw();
+  } finally {
+    for (const [pool, count] of staged) {
+      pool.count = count;
+      pool.commit();
+    }
+  }
+}

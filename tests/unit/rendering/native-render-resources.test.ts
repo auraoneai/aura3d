@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Texture, compressedTextureByteLength, type TextureCubeFace } from "../../../packages/rendering/src/Texture";
 import { MockRenderDevice, getRenderAttachmentIdentity, validateRenderAttachmentAccess } from "../../../packages/rendering/src/RenderDevice";
+import { copyFramebuffer } from "../../../packages/rendering/src/renderer/FramebufferCopy";
 import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { texture } from "../../../packages/engine/src/agent-api/nodes/texture";
@@ -188,6 +189,7 @@ function webglDevice() {
       else if (target === constant("DRAW_FRAMEBUFFER")) drawFramebuffer = framebuffer;
     },
     blitFramebuffer: (...args: unknown[]) => calls.push({ name: "blitFramebuffer", args }),
+    framebufferTexture2D: (...args: unknown[]) => calls.push({ name: "framebufferTexture2D", args }),
     framebufferTextureLayer: (...args: unknown[]) => calls.push({ name: "framebufferTextureLayer", args }),
     texStorage3D: (...args: unknown[]) => calls.push({ name: "texStorage3D", args }),
     readBuffer: (...args: unknown[]) => calls.push({ name: "readBuffer", args }),
@@ -207,6 +209,34 @@ function webglDevice() {
 }
 
 describe("3d render targets", () => {
+  it("attaches independent WebGL2 depth array layers even for a single slice", () => {
+    const { device, calls } = webglDevice();
+    const volume = device.createRenderTarget({ width: 3, height: 2, dimension: "3d", layers: 1, depth: "texture" });
+    expect(volume.layerTargets).toHaveLength(1);
+    expect(volume.depthTexture).toMatchObject({ dimension: "2d-array", layers: 1 });
+    expect(calls.filter(({ name }) => name === "framebufferTextureLayer").map(({ args }) => args[4])).toEqual([0, 0]);
+    volume.dispose();
+    device.dispose();
+  });
+
+  it("resolves WebGL2 color before an offset blit to mip one", async () => {
+    const { device, calls } = webglDevice();
+    const source = device.createRenderTarget({ width: 8, height: 8, sampleCount: 4, depth: false });
+    const destination = device.createRenderTarget({ width: 16, height: 16, mipLevelCount: 2, depth: false });
+    device.setRenderTarget(source);
+    device.beginFrame(8, 8);
+    device.clear([1, 0, 0, 1]);
+    device.endFrame();
+    await copyFramebuffer({ device, renderAsync: vi.fn() }, 8, 8, { phase: "after-resolve", destination, destinationMipLevel: 1,
+      region: { sourceX: 3, sourceY: 1, width: 3, height: 5, destinationX: 1, destinationY: 2 } });
+    expect(calls.filter(call => call.name === "framebufferTexture2D").at(-1)!.args[4]).toBe(1);
+    expect(calls.filter(call => call.name === "blitFramebuffer").map(call => call.args.slice(0, 8))).toEqual([
+      [0, 0, 8, 8, 0, 0, 8, 8], [3, 1, 6, 6, 1, 2, 4, 7]
+    ]);
+    expect(device.counters().readbacks).toBe(0);
+    device.dispose();
+  });
+
   it("renders depth slices of one volume through per-slice targets and refuses unsupported combinations", () => {
     const device = new MockRenderDevice();
     const volume = device.createRenderTarget({ width: 4, height: 2, dimension: "3d", layers: 3, depth: false });
@@ -337,6 +367,46 @@ function drawPortableTriangle(device: RenderDevice, target: RenderTarget): void 
 }
 
 describe("WebGPU 3d and depth-only render targets", () => {
+  it("copies a WebGPU resolved patch to an initialized mip without a readback", async () => {
+    const mock = createProofWebGPU();
+    const device = await createRenderDevice({ backend: "webgpu", webgpu: mock.webgpu });
+    try {
+      const source = device.createRenderTarget({ width: 8, height: 8, sampleCount: 4, depth: false });
+      const destination = device.createRenderTarget({ width: 16, height: 16, mipLevelCount: 2, depth: false, label: "patch" });
+      device.setRenderTarget(source);
+      device.beginFrame(8, 8);
+      device.clear([0, 0, 0, 1]);
+      device.endFrame();
+      await device.copyRenderTarget!({ source, destination, destinationMipLevel: 1 });
+      const resolved = mock.textures[0]!.pixels;
+      resolved.forEach((_, i) => { resolved[i] = i; });
+      const mip = mock.textures.find(t => t.label === "patch")!.levels[1]!;
+      mip.fill(47);
+      const expected = mip.slice();
+      for (let row = 0; row < 5; row++) expected.set(resolved.slice(76 + row * 32, 88 + row * 32), 36 + row * 32);
+      await copyFramebuffer({ device, renderAsync: vi.fn() }, 8, 8, { phase: "after-resolve", destination, destinationMipLevel: 1,
+        region: { sourceX: 3, sourceY: 1, width: 3, height: 5, destinationX: 1, destinationY: 2 } });
+      expect(mip).toEqual(expected);
+      expect(mock.events).not.toContain("copy-readback");
+      expect(mock.events).not.toContain("map");
+    } finally { device.dispose(); }
+  });
+
+  it("draws into a volume with distinct WebGPU depth layers", async () => {
+    const f = await recordingWebGPU();
+    try {
+      const volume = f.device.createRenderTarget({ width: 2, height: 2, dimension: "3d", layers: 3, depth: "texture" });
+      expect(volume.depthTexture).toMatchObject({ dimension: "2d-array", layers: 3 });
+      expect(f.views).toContainEqual({ dimension: "2d", baseArrayLayer: 2, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 });
+      drawPortableTriangle(f.device, volume.layerTargets![2]!);
+      expect(f.passes.at(-1)!.colorAttachments[0]!.depthSlice).toBe(2);
+      expect(f.passes.at(-1)!.depthStencilAttachment).toBeDefined();
+      volume.dispose();
+    } finally {
+      f.device.dispose();
+    }
+  });
+
   it("renders each 3d slice through the full volume view with a per-pass depthSlice and retires the volume once", async () => {
     const f = await recordingWebGPU();
     try {

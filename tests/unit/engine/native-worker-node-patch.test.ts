@@ -4,6 +4,7 @@ import { installWorkerRenderer } from "../../../packages/engine/src/agent-api/ap
 import { applyWorkerNodePatch, createWorkerNodeMirror } from "../../../packages/engine/src/agent-api/app/workerNodes.js";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { normalizeSceneSnapshot } from "../../../packages/engine/src/agent-api/sceneMath.js";
+import { sprite } from "../../../packages/engine/src/agent-api/nodes/sprites.js";
 import { instances } from "../../../packages/engine/src/agent-api/nodes/instances.js";
 import { nodeHandleExtensionFor, registerNodeHandleExtension } from "../../../packages/engine/src/contracts/runtimeNodes.js";
 import { instanceTransformsExtension } from "../../../packages/engine/src/agent-api/nodes/game/instanceTransforms.js";
@@ -118,6 +119,22 @@ describe("worker node mirror (K1)", () => {
       { id: "mover", call: "setMaterial", args: [{ color: "#ff0000" }] }
     ]);
     expect(mirror.pending).toBe(0);
+  });
+
+  it("replays sprite center and angle independently of three-axis rotation", () => {
+    const snapshot = () => normalizeSceneSnapshot(scene().add(sprite({ runtime: { id: "marker" } })));
+    const mirror = createWorkerNodeMirror(snapshot());
+    const marker = mirror.nodes.require("marker");
+    marker.setCenter(0, 0).setRotation(0.1).setCenter(0.25, 0.75).setRotation(0.5).setRotation(1, 2, 3);
+    expect(() => marker.setCenter(2, 0)).toThrow(RangeError);
+    const ops = structuredClone(mirror.drain());
+    expect(ops).toHaveLength(3);
+    const workerScene = snapshot();
+    const registry = createAuraRuntimeNodeRegistry(workerScene);
+    expect(applyWorkerNodePatch(registry, workerScene, ops)).toBe(3);
+    expect(workerScene.nodes[0]).toMatchObject({ center: [0.25, 0.75], spriteRotation: 0.5 });
+    expect(registry.require("marker").rotation).toEqual([1, 2, 3]);
+    registry.dispose();
   });
 
   it("rejects effects that cannot be replayed in the worker", () => {

@@ -1,3 +1,4 @@
+import { mixedSplatRoots } from "./runtimeDraws.js";
 // C-36 real implementation (PRD-15 T3.11) — `compileScene`/`updateCompiledScene`
 // wrapping the moved legacy bridge functions, active under `A3D_QR_COMPILER`.
 //
@@ -28,7 +29,8 @@ import { validateGaussianSplatTransformOptions } from "../nodes/gaussianSplat.js
 import type { AuraScalarVolumeNode } from "../nodes/scalarVolume.js";
 import { validateScalarVolumeNode } from "../nodes/scalarVolume.js";
 // Browser entry: the render worker bundles this module, and the "@aura3d/assets" root re-exports Node-only corpus tooling.
-import { LoadContext, mergeAssetRequestOptions, type AssetIntegrity, type AssetLoadRequest, type GaussianSplatData } from "@aura3d/assets/browser";
+import { LoadContext, mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { AssetIntegrity, AssetLoadRequest, GaussianSplatData } from "@aura3d/assets/browser";
 import type { ScalarVolumeAsset } from "@aura3d/assets/importers";
 import type { VolumeFrameLease, VolumeRenderer, WebGPUScalarVolumeRenderer } from "@aura3d/rendering/volumetrics";
 import { createProjectedSpotResource, type ProjectedSpotFrameIdentity, type ProjectedSpotFrameLease, type ProjectedSpotResource } from "./projectedSpotResources.js";
@@ -68,7 +70,7 @@ import type { AuraSkySpecLike } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending } from "@aura3d/rendering/contracts";
 import { EnvironmentCache, defaultProbeLoader } from "@aura3d/rendering";
-import { bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
+import { noteEnvironmentReadiness, runtimeEnvironmentTransition, explicitEnvironmentResolution, bindPrd02EnvironmentProbe, prd02EnvironmentProbeRequestKey, prd02ProbeBindIntensities, runtimeEnvironmentIntensity, scaleEnvironmentLighting } from "./environment.js";
 import { resolveEnvironment, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { prd02LightingOn, updateRuntimePhotometricLights, usePhotometricWorldPose } from "./lights.js";
 import { colorToLinearRgb } from "../colorUtils.js";
@@ -197,7 +199,48 @@ function batchContext(ctx: SceneCompileContext, sceneClipping: boolean): SceneCo
   return Object.assign(Object.create(ctx) as SceneCompileContext, { auraBatchSceneClipping: sceneClipping, auraBatchFrameOwnership: true });
 }
 
+const mixedClouds = new WeakMap<TypedGLBActor, { data: GaussianSplatData; renderer: RuntimeGaussianSplatDraw["renderer"] }[]>();
+
+async function mountModelSplats(ctx: MountSceneCompileContext, actor: TypedGLBActor): Promise<void> {
+  const clouds = actor.pipeline?.asset?.gaussianSplats;
+  if (!clouds?.length) return;
+  const device = (ctx.renderer as { readonly device?: RenderDevice } | undefined)?.device;
+  if (!device) throw new Error("Mixed splat models require a render device");
+  const { GaussianSplatRenderer } = await import("../lazy/renderingLazy.js");
+  const mounted: { data: GaussianSplatData; renderer: RuntimeGaussianSplatDraw["renderer"] }[] = [];
+  mixedClouds.set(actor, mounted);
+  for (const data of clouds) {
+    if (data.instances?.length === 0) continue;
+    mounted.push({ data, renderer: new GaussianSplatRenderer(device, data) });
+  }
+}
+
+function modelSplatDraws(entries: readonly ProductionRuntimeActorEntry[]): RuntimeGaussianSplatDraw[] {
+  const draws: RuntimeGaussianSplatDraw[] = [];
+  for (const { actor, node } of entries) {
+    const roots = mixedSplatRoots.get(actor);
+    if (!roots) continue;
+    for (const { renderer, data } of mixedClouds.get(actor) ?? []) {
+      for (let start = 0; start < roots.length; start += 16) {
+        const root = Float32Array.from({ length: 16 }, (_, i) => roots[start + i]!);
+        for (const instance of data.instances ?? [undefined]) {
+          const modelMatrix = new Float32Array(16);
+          if (instance) multiplyMat4Into(modelMatrix, root, Float32Array.from(instance.worldMatrix));
+          else modelMatrix.set(root);
+          draws.push({ renderer, modelMatrix, colorSpace: data.metadata.colorSpace, layerMask: node.layers ?? 1,
+            frustumCulled: node.frustumCulled ?? true, renderOrder: node.renderOrder ?? 0,
+            worldBounds: splatWorldBounds(data, modelMatrix, undefined) });
+        }
+      }
+    }
+  }
+  return draws;
+}
+
 function retireCompiledActor(ctx: MountSceneCompileContext, actor: TypedGLBActor): void {
+  for (const { renderer } of mixedClouds.get(actor) ?? []) renderer.dispose();
+  mixedClouds.delete(actor);
+  mixedSplatRoots.delete(actor);
   if (ctx.textureResidency) ctx.textureResidency.retireActor(actor);
   else actor.dispose();
 }
@@ -581,7 +624,7 @@ function createVolumeLease(node: AuraScalarVolumeNode, ctx: MountSceneCompileCon
       if (controller.signal.aborted || disposed) throw controller.signal.reason ?? new Error("Scalar volume load cancelled");
       const checked = scalarVolumeAssetData(asset, node.maxVoxels);
       const options = {
-        dimensions: checked.dimensions, data: checked.data, domain: node.domain, transfer: node.transfer, sampleGraph: node.sampleGraph,
+        dimensions: checked.dimensions, data: checked.data, domain: node.domain, transfer: node.transfer, sampleGraph: node.sampleGraph, program: node.program,
         clipPlanes: node.clipPlanes, density: node.density, sampleCount: node.sampleCount, maxVoxels: node.maxVoxels
       };
       created = device.kind === "webgpu" ? new WebGPUScalarVolumeRenderer(device, options) : VolumeRenderer.fromDevice(device, options);
@@ -1053,6 +1096,7 @@ export class CompiledSceneImpl implements CompiledScene {
   /** Currently bound probe — the neutral floor until an async request lands. */
   environmentProbe: EnvironmentProbe | null = null;
   environmentProbeCaptureOwned = false;
+  environmentTransition?: import("./environmentTransition.js").EnvironmentTransition;
   /** Fingerprint of the `resolution.probe` request the live binding was made for. */
   environmentProbeRequest: string | undefined;
   /**
@@ -1460,6 +1504,8 @@ export class CompiledSceneImpl implements CompiledScene {
           if (this.disposed || !this.liveNodes.includes(modelNode)) { retireCompiledActor(ctx, actor); return; }
           try {
             assertFramePivotSupported(modelNode, ctx.runtimeNodes, frameUsesLegacyModelMatrix(ctx.runtimeOwner ?? ctx.canvas), actor);
+            await mountModelSplats(ctx, actor);
+            if (this.disposed || !this.liveNodes.includes(modelNode)) { retireCompiledActor(ctx, actor); return; }
             ctx.textureResidency?.trackActor(actor);
           }
           catch (error) { retireCompiledActor(ctx, actor); throw error; }
@@ -1763,6 +1809,10 @@ export class CompiledSceneImpl implements CompiledScene {
     }
     cleanup(() => releaseBuiltinGlyphFrameOwner(this.lastInput?.source));
     cleanup(() => this.releaseEnvironmentProbe());
+    const pending = this.environmentTransition?.preload;
+    if (pending?.probe) cleanup(() => this.environmentCache?.release(pending.probe!));
+    if (this.environmentTransition) delete this.environmentTransition.preload;
+    delete this.environmentTransition;
     cleanup(() => this.environmentCache?.dispose());
     this.environmentCache = null;
     for (const lease of this.splatLeases.values()) cleanup(() => lease.dispose());
@@ -1900,6 +1950,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
           for (const { node, actor } of loaded) {
             assertFramePivotSupported(node, mount.runtimeNodes, frameUsesLegacyModelMatrix(mount.runtimeOwner ?? canvas), actor);
           }
+          for (const { actor } of loaded) await mountModelSplats(mount, actor);
           for (const { actor } of loaded) mount.textureResidency?.trackActor(actor);
         }
         catch (error) {
@@ -2110,7 +2161,8 @@ function updateCompiledSceneReal(
   const reusedSource = reuseRenderItems(impl, input.source, runtime);
   const mergedSource = mergeContributions(mergeContributions(reusedSource, impl.persistentContributions), contributions) as RenderSource & { gaussianSplats?: readonly RuntimeGaussianSplatDraw[]; scalarVolumes?: readonly RuntimeScalarVolumeDraw[] };
   inheritBuiltinGlyphFrame(input.source, mergedSource);
-  if (impl.splatLeases.size > 0) mergedSource.gaussianSplats = splatDraws(impl.splatLeases.values(), runtime);
+  const mixed = modelSplatDraws(impl.actorEntries);
+  if (impl.splatLeases.size > 0 || mixed.length) mergedSource.gaussianSplats = [...splatDraws(impl.splatLeases.values(), runtime), ...mixed];
   if (impl.volumeLeases.size > 0) {
     const device = (ctx.renderer as { readonly device?: RenderDevice } | undefined)?.device;
     if (!device) throw new Error("SCALAR_VOLUME_BACKEND_UNSUPPORTED: WebGL2 or WebGPU is required");
@@ -2134,6 +2186,50 @@ function updateCompiledSceneReal(
           defaultProbeLoader(() => environmentProbeFactorySlot.get(ctx.flags)(device))
         );
         const requestKey = prd02EnvironmentProbeRequestKey(resolution.probe);
+        // The old probe owns the frame until a successful preload completes its transition.
+        const transition = runtimeEnvironmentTransition(runtime);
+        const previous = impl.environmentTransition;
+        const cache = impl.environmentCache;
+        if (previous && previous !== transition) {
+          const next = previous.preload?.probe;
+          if (next && previous.phase === "complete" && typeof resolution.probe === "object"
+            && "hdri" in resolution.probe && resolution.probe.hdri === previous.url) {
+            impl.releaseEnvironmentProbe();
+            impl.environmentProbe = next;
+            impl.environmentProbeRequest = requestKey;
+            impl.environmentProbeStatus = "ready";
+          } else if (next) cache.release(next);
+          delete previous.preload;
+          delete impl.environmentTransition;
+        }
+        if (transition && !transition.preload && !isEnvironmentProbeFactoryPending(environmentProbeFactorySlot.get(ctx.flags)(device))) {
+          impl.environmentTransition = transition;
+          const preload: NonNullable<import("./environmentTransition.js").EnvironmentTransition["preload"]> = { cache };
+          transition.preload = preload;
+          const target = explicitEnvironmentResolution({
+            kind: "environment", environment: "hdri", texture: transition.texture, intensity: 1,
+            ...(transition.reflectionTexture ? { reflectionTexture: transition.reflectionTexture } : {})
+          }, null)!;
+          const binding = bindPrd02EnvironmentProbe(target, {
+            device, tier, flags: ctx.flags, cache, request: ctx.request, signal: ctx.request?.signal, preloadOnly: true,
+            onUpgrade: probe => {
+              if (impl.environmentCache !== cache || transition.preload !== preload || runtimeEnvironmentTransition(runtime) !== transition) {
+                cache.release(probe);
+                return;
+              }
+              preload.probe = probe;
+              try { ctx.onEnvironmentProbeReady?.(); } catch { /* scheduling only */ }
+            },
+            onUpgradeFailed: () => {
+              preload.failed = true;
+              try { ctx.onEnvironmentProbeReady?.(); } catch { /* scheduling only */ }
+            }
+          });
+          cache.release(binding.probe); // neutral floor acquired by the binder, never shown during preload
+        }
+        if (transition?.preload?.probe && transition.weight > 0) {
+          Object.assign(mergedSource, { environmentProbeBlend: { next: transition.preload.probe, weight: transition.weight } });
+        }
         // `pending:<key>` = the last bind hit the C-09 stub; rebind once the
         // provider is real (no per-frame retry while it stays pending).
         const awaitingProvider = impl.environmentProbeRequest === `pending:${requestKey}`
@@ -2199,6 +2295,7 @@ function updateCompiledSceneReal(
             impl.environmentProbeStatus = binding.fallback ? "fallback" : "ready";
           }
         }
+        noteEnvironmentReadiness(runtime, resolution, impl.environmentProbeStatus);
         const probed = mergedSource as RenderSource & {
           environmentLighting?: EnvironmentLightingOptions | false;
           environmentProbe?: EnvironmentProbe | null;
@@ -2208,14 +2305,10 @@ function updateCompiledSceneReal(
           environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
           environmentProbeBackground?: boolean;
           environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
-          environmentProbeRotation?: number;
+          environmentProbeRotation?: import("@aura3d/scene").EnvironmentRotation;
         };
-        // E3 stage-2b (step 3): capture the stage-2a knob object BEFORE it
-        // is discarded below — under the conjunction it, not the resolution,
-        // is the single IBL intensity source the probe bind carries (see
-        // prd02ProbeBindIntensities). This block already runs only under
-        // prd02LightingOn, so COMPILER completes the conjunction.
-        // The knob is read unscaled; the runtime environment scale multiplies the bound intensities once, below.
+        // Legacy nodes inherit the unscaled lighting knob. Authored channel gains win,
+        // and the runtime scale multiplies both bound intensities exactly once below.
         const knobLighting = probed.environmentLighting === knobLightingScaled ? knobLightingBase : probed.environmentLighting;
         // Flag-on the C-09 probe owns environment lighting — the legacy studio
         // procedural object would early-return `collectEnvironmentLighting`.

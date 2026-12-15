@@ -1,9 +1,14 @@
+import { displacementBounds } from "./materials/displacementBounds";
+import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { applyLineNodes, type LineProgram } from "./forward/LineNodes";
 import { Material } from "./Material";
 import { materialUniformValuesEqual, MaterialInstance } from "./MaterialInstance";
 import { isFlatUniformValue } from "./MaterialBinding";
 import { flattenPortableDataUniform, reflectsUniformRoot } from "./webgl2/UniformDataFlatten";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
+import { SkinnedLitMaterial } from "./SkinnedLitMaterial";
+import { SkinnedUnlitMaterial } from "./SkinnedUnlitMaterial";
+import { NormalMappedPBRMaterial } from "./NormalMappedPBRMaterial";
 import { UnlitMaterial } from "./UnlitMaterial";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
@@ -20,7 +25,7 @@ import { isTextureBinding, TextureBinding } from "./TextureBinding";
 import { createLeanCoreShaderLibrary, DEFAULT_DEPTH_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_PBR_SHADER_NAME, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { hasForwardDrawHooks, instancedItemNeedsPerInstanceCullState, normalMatrixFromModel, physicalVertexColorsForGeometry, renderItemHasNegativeHandedness, toMat4Uniform, type RenderItem } from "./ForwardPass";
 import type { DepthVariantFeature, ShadowCasterVariantKey } from "./contracts/shadows";
-import { prd02DepthProgram, prd02DepthVariantForVertexFormat, PRD02_DEPTH_MAX_INSTANCES, PRD02_DEPTH_SHADER_NAME, registerPrd02DepthShader } from "./shadows/Prd02DepthShaderLibrary";
+import { casterAlphaHash, prd02DepthProgram, prd02DepthVariantForVertexFormat, PRD02_DEPTH_MAX_INSTANCES, PRD02_DEPTH_SHADER_NAME, registerPrd02DepthShader } from "./shadows/Prd02DepthShaderLibrary";
 import { identityMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import { InstanceBuffer } from "./resources/InstanceBuffer";
 import type { DepthConvention } from "./DepthConvention";
@@ -58,7 +63,7 @@ export interface DepthPassOptions {
   /** Optional per-caster material group; takes precedence over the item group. */
   readonly materialClippingFor?: (item: RenderItem) => ClippingGroupInput | undefined;
   /** Shadow passes apply only groups explicitly opting into shadow clipping. */
-  readonly clippingPass?: Extract<ClippingPass, "depth" | "shadow">;
+  readonly clippingPass?: Extract<ClippingPass, "depth" | "shadow" | "picking">;
   readonly clippingPlaneLimit?: number;
   /** Require each caster draw to be confirmed by the device, or throw. */
   readonly checkedSubmission?: boolean;
@@ -85,6 +90,8 @@ export interface DepthPassOptions {
    * its cull mode. Depth prepasses and outline passes leave it unset and keep the material's own faces.
    */
   readonly shadowCasterSide?: boolean;
+  /** Present only on a point-light cube face. */
+  readonly shadowPoint?: readonly [number, number, number, number];
   readonly cullFixedShadowInstances?: boolean;
 }
 
@@ -106,10 +113,11 @@ export interface PreparedDepthPlan {
  * custom material: its baked vertex stage with a depth-only fragment, published in the global shader-source registry).
  * Undefined for every other material, which keeps the position-only depth program.
  */
-export function customDepthShaderKeyOf(material: RenderItem["material"] | undefined): string | undefined {
+export function customDepthShaderKeyOf(material: RenderItem["material"] | undefined, point = false): string | undefined {
   const base = material instanceof MaterialInstance ? material.baseMaterial : material;
   if (!base || base.disposed) return undefined;
-  const key = (base as { readonly customDepthShaderKey?: unknown }).customDepthShaderKey;
+  const caster = base as { readonly customDepthShaderKey?: unknown; readonly customDistanceShaderKey?: unknown };
+  const key = (point ? caster.customDistanceShaderKey : undefined) ?? caster.customDepthShaderKey;
   return typeof key === "string" && key.length > 0 ? key : undefined;
 }
 
@@ -133,14 +141,15 @@ const DEPTH_INSTANCE_ATTRIBUTE_NAMES = ["a_instanceMatrix0", "a_instanceMatrix1"
 export const DEPTH_INSTANCE_BUFFER_CACHE_LIMIT = 64;
 
 /**
- * SI-6: persistent per-caster instance buffers for dense (attribute-mode) depth draws, per device. The key is the caster's
- * `instanceTransforms` array, which the renderer passes through from the node unchanged frame to frame. Every cascade draws the same
- * casters, so after the first cascade of a frame `InstanceBuffer.setMatrices` finds identical contents and skips the upload, and the VAO
- * keyed by the buffer id stays cached. Before this each dense caster created and disposed a vertex buffer and a VAO per cascade per frame.
+ * SI-6: persistent per-caster instance buffers for dense (attribute-mode) depth draws, per device.
+ * GLB meshes recompose their transforms into new arrays each frame. Use their stable logical draw
+ * identity when present, falling back to the source array for unkeyed draws. This only selects storage:
+ * setMatrices and setColors still compare the actual contents on every cascade, including in-place edits.
  * Map order is LRU order (a hit is re-inserted at the end).
  */
+type DepthInstanceKey = NonNullable<RenderItem["temporalObjectKey"]>;
 type DepthInstanceEntry = { readonly buffer: InstanceBuffer; readonly capacity: number };
-const depthInstanceBuffers = new WeakMap<RenderDevice, Map<object, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }>>();
+const depthInstanceBuffers = new WeakMap<RenderDevice, Map<DepthInstanceKey, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }>>();
 const validatedGraphSkinning = new WeakMap<RenderItem["geometry"], {
   readonly jointCount: number;
   readonly instanceCount: number;
@@ -149,7 +158,7 @@ const validatedGraphSkinning = new WeakMap<RenderItem["geometry"], {
   readonly buffers: readonly { readonly buffer: object; readonly revision: number }[];
 }>();
 
-export function depthInstanceBufferFor(device: RenderDevice, key: object, matrices: Float32Array, colors?: Float32Array): InstanceBuffer {
+export function depthInstanceBufferFor(device: RenderDevice, key: DepthInstanceKey, matrices: Float32Array, colors?: Float32Array): InstanceBuffer {
   let cache = depthInstanceBuffers.get(device);
   if (!cache) {
     cache = new Map();
@@ -170,7 +179,7 @@ export function depthInstanceBufferFor(device: RenderDevice, key: object, matric
   }
   cache.set(key, variants);
   while (cache.size > DEPTH_INSTANCE_BUFFER_CACHE_LIMIT) {
-    const [oldestKey, oldest] = cache.entries().next().value as [object, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }];
+    const [oldestKey, oldest] = cache.entries().next().value as [DepthInstanceKey, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }];
     cache.delete(oldestKey);
     oldest.plain?.buffer.dispose();
     oldest.colored?.buffer.dispose();
@@ -195,7 +204,7 @@ function requireCheckedSubmission(device: RenderDevice): NonNullable<RenderDevic
 
 function selectDepthCasterGeometry(source: RenderItem, customKey: string | undefined): RenderItem {
   const alphaCutoff = source.material?.getParameter("u_alphaCutoff");
-  const needsSourceGeometry = customKey !== undefined || source.skinning !== undefined
+  const needsSourceGeometry = casterAlphaHash(source) || customKey !== undefined || source.skinning !== undefined
     || source.geometry.vertexBuffer.format.streams.length > 1
     || (typeof alphaCutoff === "number" && alphaCutoff > 0);
   return !needsSourceGeometry && source.shadowGeometry !== undefined && source.drawRange === undefined
@@ -223,7 +232,7 @@ function graphSkinningDepthKey(source: RenderItem, material: GraphDepthMaterial,
 function depthUsesGeometryMatrix(source: RenderItem): boolean {
   const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
   return customDepthShaderKeyOf(source.material) === undefined
-    || (base instanceof PortableShaderMaterial && base.graphMaterial && base.graphSourcesPristine);
+    || (base instanceof PortableShaderMaterial && (base.graphMaterial || base.pairedClipping) && base.graphSourcesPristine);
 }
 
 const depthDegradedWarned = new Set<string>();
@@ -243,7 +252,7 @@ export function skipWebGPUPointDepthCaster(source: RenderItem, device: RenderDev
   if (device.kind !== "webgpu" || isEnginePackedBatchItem(source) || rendererQrFlags(device).on("A3D_QR_STRICT")) return false;
   if (!webgpuPointDepthCaster(source)) return false;
   const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
-  const clipped = source.globalClipping != null || source.materialClipping != null
+  const clipped = !!source.inheritedClipping?.length || source.globalClipping != null || source.materialClipping != null
     || (base as (typeof base & { readonly clipping?: unknown }) | undefined)?.clipping != null;
   if (!clipped) return false;
   warnDepthDegradedOnce("WEBGPU_POINT_DEPTH_SKIPPED", source.label, "is a clipped point caster; WebGPU has no clipped point depth program yet, so it is left out of depth and shadow passes.");
@@ -255,14 +264,10 @@ function webgpuPointDepthCaster(source: RenderItem): boolean {
   return source.geometry.topology === "points" || (source.shadowGeometry?.topology === "points"
     && selectDepthCasterGeometry(source, customDepthShaderKeyOf(source.material)).geometry === source.shadowGeometry);
 }
-function warnAlphaHashDegradedOnce(label: string | undefined): void {
-  warnDepthDegradedOnce("DEPTH_ALPHA_HASH_DEGRADED", label, "is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster.");
-}
-
 /** Select the same base-map and vertex-alpha inputs as the forward material. */
-export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice): ShadowCasterVariantKey {
+export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice, multisample = false): ShadowCasterVariantKey {
   try {
-    return depthAlphaVariantContract(item, key, device);
+    return depthAlphaVariantContract(item, key, device, multisample);
   } catch (error) {
     // The masked-depth contract could not reproduce the forward coverage (specialized primitive, packed member, per-instance
     // alpha, alpha providers, legacy program). That is an optional shadow/depth refinement, not invalid input: outside strict
@@ -271,6 +276,7 @@ export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVari
     warnDepthDegradedOnce("DEPTH_ALPHA_MASK_DEGRADED", item.label, `uses a masked depth contract this device cannot reproduce (${error.code}); it casts as an opaque caster.`);
     const features: Record<string, string | number | boolean> = { ...key.features };
     delete features["prd02.depthAlphaMap"];
+    delete features["prd02.depthGreenMask"];
     delete features["prd02.depthAlphaVertex"];
     delete features["prd02.depthAlphaMember"];
     return { ...key, alphaTest: false, alphaHash: false, features };
@@ -282,27 +288,21 @@ const MASKED_DEPTH_DEGRADABLE: ReadonlySet<string> = new Set([
   "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", "DEPTH_ALPHA_FORWARD_MODE_UNSUPPORTED", "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED"
 ]);
 
-function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice): ShadowCasterVariantKey {
-  if (key.alphaHash) {
-    // 4.7.x drew a blended caster as an ordinary opaque caster. Keep that outside strict mode instead of failing the frame.
-    if (rendererQrFlags(device).on("A3D_QR_STRICT")) throw new RenderDeviceError("Alpha-hashed depth has no implementation", "DEPTH_ALPHA_HASH_UNSUPPORTED", { label: item.label });
-    warnAlphaHashDegradedOnce(item.label);
-    key = { ...key, alphaHash: false };
-  }
-  if (!key.alphaTest) return key;
+function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice, multisample = false): ShadowCasterVariantKey {
+  if (!key.alphaTest && !key.alphaHash) return key;
   const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-  if (base?.renderState.alphaToCoverage) {
-    // A shadow/depth caster has no multisample coverage to match; 4.7.x used the plain alpha-test cutoff for it.
+  if (base?.renderState.alphaToCoverage && !multisample) {
+    // Single-sample targets cannot store multisample coverage.
     if (rendererQrFlags(device).on("A3D_QR_STRICT")) throw new RenderDeviceError("Alpha-to-coverage depth requires matching multisample coverage", "DEPTH_ALPHA_COVERAGE_UNSUPPORTED", { label: item.label });
     warnDepthDegradedOnce("DEPTH_ALPHA_COVERAGE_DEGRADED", item.label, "uses alpha-to-coverage; its depth/shadow pass uses the alpha-test cutoff instead.");
   }
   if (item.geometry.topology === "points" || base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME || item.material?.getParameter("u_spriteMode") === 1) {
     throw new RenderDeviceError("Masked depth requires matching specialized primitive coverage", "DEPTH_ALPHA_SPECIALIZED_GEOMETRY_UNSUPPORTED", { label: item.label });
   }
-  if (key.features["prd02.depthAlphaMember"] !== undefined) {
+  if (key.features["prd02.depthAlphaMember"] !== undefined || key.features["prd02.depthInstanceAlpha"] !== undefined) {
     throw new RenderDeviceError("Packed member depth alpha requires an authenticated loop carrier", "DEPTH_PACKED_MEMBER_UNSUPPORTED", { label: item.label });
   }
-  let singleInstanceAlpha: number | undefined;
+  let instanceAlpha = false;
   if (item.instanceTransforms && item.instanceColors && materialInstanceColorTarget(item.material) !== "emissive") {
     const count = item.instanceTransforms.length / 16;
     if (!Number.isSafeInteger(count) || item.instanceColors.length !== count * 4
@@ -310,46 +310,54 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
       throw new RenderDeviceError("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
     }
     if (Array.from({ length: count }, (_, index) => item.instanceColors![index * 4 + 3]).some((alpha) => alpha !== 1)) {
-      // A single instance can use the already-available member-alpha uniform.
-      // Multiple colors require a depth instance-color stream instead: using
-      // one uniform for them would give the wrong coverage.
-      if (count !== 1 || !key.instanced || (item.instanceCount !== undefined && item.instanceCount !== 1)
+      if (!key.instanced || (item.instanceCount !== undefined && item.instanceCount !== count)
         || Array.from(item.instanceTransforms).some((value) => !Number.isFinite(value))
         || item.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance")
-        || item.instanceAttributes !== undefined || item.skinning !== undefined
-        || item.morphTargets !== undefined || item.morphWeights !== undefined
+        || item.instanceAttributes !== undefined
         || (base?.renderState.cullMode !== "none" && instancedItemNeedsPerInstanceCullState(item, depthUsesGeometryMatrix(item)))
         || materialInstanceColorTarget(item.material) !== "base") {
         throw new RenderDeviceError("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
       }
-      singleInstanceAlpha = item.instanceColors[3]!;
+      instanceAlpha = true;
     }
   }
   if (item.instanceAttributes?.some((attribute) => attribute.shaderName === "a_instanceColor")) {
     throw new RenderDeviceError("Depth alpha does not support a custom instance-color stream", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
   }
-  if (singleInstanceAlpha !== undefined && (!base || !item.material)) {
-    throw new RenderDeviceError("Single-instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+  if (instanceAlpha && (!base || !item.material)) {
+    throw new RenderDeviceError("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
   }
   const features: Record<string, string | number | boolean> = { ...key.features };
   delete features["prd02.depthAlphaMap"];
+  delete features["prd02.depthGreenMask"];
   delete features["prd02.depthAlphaVertex"];
+  if (multisample && key.alphaTest && base?.renderState.alphaToCoverage) features["prd02.depthCoverage"] = true;
   if (base && item.material) {
     const context = { flags: rendererQrFlags(device), tier: QUALITY_TIERS.high };
     if (item.onBeforeRender || hasForwardDrawHooks()) {
       throw new RenderDeviceError("Masked depth requires stable forward alpha providers", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label });
     }
+    if (base instanceof PortableShaderMaterial && isTextureBinding(base.getParameter("u_matcapMap"))
+      && isTextureBinding(base.getParameter("u_alphaMapTexture"))) {
+      features["prd02.depthGreenMask"] = base.sources.glsl.vertex.includes("vMaskUv = a_uv1;") ? 1 : 0;
+      return { ...key, features };
+    }
     const materialFeatures = withLiveAlphaCutoff(withLivePhysicalMapFeatures(base.programFeatures(context), item.material, context), item.material);
     const route = { core: qrCoreGeneratorOn(context.flags), lobes: qrMaterialsLobeProgramsOn(context.flags) };
     const liveExtensions = route.lobes && item.material instanceof MaterialInstance ? materialFeatures.extensions : undefined;
     if (materialRoutesToGeneratedProgram(base, route, context, liveExtensions)) {
-      if (materialFeatures.alphaMode !== "mask") {
+      if (!key.alphaHash && materialFeatures.alphaMode !== "mask") {
         throw new RenderDeviceError("Masked depth does not match the forward alpha mode", "DEPTH_ALPHA_FORWARD_MODE_UNSUPPORTED", { label: item.label });
       }
       const selected = selectShaderFeatureBits({ item, pass: "forward", ...context });
       for (const feature of shaderFeaturesFor(context.flags)) {
         if (!feature.hooks.some((hook) => hook === "fragment:material" || hook === "fragment:alpha")) continue;
         if (selected[feature.id] !== undefined || materialFeatures.features[feature.id] !== undefined) {
+          if (feature.id === "parity.alphaMap") {
+            features["prd02.depthGreenMask"] = selected[feature.id] === "uv1" ? 1 : 0;
+            continue;
+          }
+          if (feature.id === ALPHA_TO_COVERAGE_FEATURE && multisample) continue;
           // Alpha-to-coverage is a multisample refinement of the same cutoff: the depth pass can use the plain cutoff (as 4.7.x did).
           if (feature.id === ALPHA_TO_COVERAGE_FEATURE && !rendererQrFlags(device).on("A3D_QR_STRICT")) {
             warnDepthDegradedOnce("DEPTH_ALPHA_COVERAGE_DEGRADED", item.label, "uses alpha-to-coverage; its depth/shadow pass uses the alpha-test cutoff instead.");
@@ -362,26 +370,28 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
       const geometryFeatures = featuresForGeometry(materialFeatures, has);
       const map = geometryFeatures.maps.baseColor;
       if (map) features["prd02.depthAlphaMap"] = map.uvSet;
-      if (geometryFeatures.vertexColors || (materialFeatures.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, device))) {
+      if (geometryFeatures.vertexColors || (materialFeatures.vertexColorMode !== "off" && materialFeatures.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, device))) {
         features["prd02.depthAlphaVertex"] = true;
       }
-      if (singleInstanceAlpha !== undefined) {
+      if (instanceAlpha) {
         const supported = [UnlitMaterial.prototype, PBRMaterial.prototype, TexturedPBRMaterial.prototype,
+          SkinnedLitMaterial.prototype, SkinnedUnlitMaterial.prototype, NormalMappedPBRMaterial.prototype,
           InstancedUnlitMaterial.prototype, InstancedPBRMaterial.prototype].includes(Object.getPrototypeOf(base));
-        // The WebGL generated-program path can fall back to an authored
-        // legacy shader after compilation fails. Only native generated
-        // shaders currently make the color operation unambiguous here.
-        // A base map is excluded because the native unlit and depth programs
-        // multiply the map and instance alpha in different orders.
-        if (device.kind !== "webgpu" || !supported || map || materialFeatures.extensions.length > 0 || base.shaderVariant !== undefined
+        if (!supported || base.shaderVariant !== undefined
           || (item.material instanceof MaterialInstance && Object.getPrototypeOf(item.material) !== MaterialInstance.prototype)) {
-          throw new RenderDeviceError("Single-instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+          throw new RenderDeviceError("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
         }
-        features["prd02.depthAlphaMember"] = true;
+        if (item.instanceTransforms?.length === 16 && !item.skinning && !item.morphTargets && !item.morphWeights && key.alphaTest) {
+          features["prd02.depthAlphaMember"] = true;
+        } else {
+          // Keep colors and matrices on the same 64-member batch boundary.
+          delete features["prd02.depthInstanceAttr"];
+          features["prd02.depthInstanceAlpha"] = true;
+        }
       }
     } else {
-      if (singleInstanceAlpha !== undefined) {
-        throw new RenderDeviceError("Single-instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+      if (instanceAlpha) {
+        throw new RenderDeviceError("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
       }
       // These legacy shaders use constant material alpha and (except the
       // instanced-PBR shader) the vertex color, but do not sample a base map.
@@ -399,8 +409,8 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
 
 function depthAlphaUniformsForItem(item: RenderItem, key: ShadowCasterVariantKey): ReadonlyMap<string, UniformValue> {
   const material = item.material;
-  const cutoff = material?.getParameter("u_alphaCutoff");
-  if (typeof cutoff !== "number" || !Number.isFinite(cutoff) || cutoff <= 0) {
+  const cutoff = key.alphaTest ? material?.getParameter("u_alphaCutoff") : 0;
+  if (typeof cutoff !== "number" || !Number.isFinite(cutoff) || (key.alphaTest && cutoff <= 0)) {
     throw new RenderDeviceError("Masked depth requires a positive finite alpha cutoff", "DEPTH_ALPHA_INPUT_INVALID", { label: item.label });
   }
   const vector = (name: string, fallback: readonly number[]): readonly number[] | Float32Array | Int32Array | Uint32Array => {
@@ -424,6 +434,18 @@ function depthAlphaUniformsForItem(item: RenderItem, key: ShadowCasterVariantKey
       throw new RenderDeviceError("Single-instance depth alpha changed during the draw", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
     }
     uniforms.set("u_a3dPackedLoopColor", [1, 1, 1, color[3]!]);
+  }
+  if (key.features["prd02.depthGreenMask"] !== undefined) {
+    const mask = material?.getParameter("u_alphaMapTexture");
+    if (!isTextureBinding(mask) || !mask.texture || !mask.validate().ok) {
+      throw new RenderDeviceError("Masked depth requires a live linear alpha map", "DEPTH_ALPHA_INPUT_INVALID", { label: item.label });
+    }
+    const opacity = material?.getParameter("u_matcapOpacity");
+    if (typeof opacity === "number") uniforms.set("u_baseColor", [1, 1, 1, opacity]);
+    uniforms.set("u_alphaMapTexture", mask);
+    uniforms.set("u_alphaMapTextureOffset", mask.offset);
+    uniforms.set("u_alphaMapTextureScale", mask.scale);
+    uniforms.set("u_alphaMapTextureRotation", mask.rotation);
   }
   if (key.features["prd02.depthAlphaMap"] !== undefined) {
     const value = material?.getParameter("u_baseColorTexture");
@@ -490,6 +512,8 @@ export function assertStableDepthClippingInputs(source: RenderItem, options?: Pi
     const base = itemMaterial instanceof MaterialInstance ? stableClippingProperty(itemMaterial, "baseMaterial") : itemMaterial;
     material = stableClippingProperty(base, "clipping");
   }
+  const inherited = stableClippingProperty(source, "inheritedClipping");
+  if (Array.isArray(inherited)) for (const group of inherited) assertStableClippingGroup(group);
   assertStableClippingGroup(global);
   assertStableClippingGroup(material);
 }
@@ -532,7 +556,7 @@ export function assertDepthClippingSupported(source: RenderItem, clip: ClippingB
     throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", { label: source.label });
   }
   const graph = base as GraphDepthMaterial | undefined;
-  if (graph?.graphMaterial) {
+  if (graph && (graph.graphMaterial || (base instanceof PortableShaderMaterial && base.pairedClipping))) {
     if (!PortableShaderMaterial.hasGraphClippingContract(graph)) {
       throw new RenderDeviceError("The graph does not provide a certified depth clipping program", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label });
     }
@@ -681,7 +705,7 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
   const base = material instanceof MaterialInstance ? material.baseMaterial : material;
   const revision = base.getRevision();
   const shaderKey = base.shaderKey, shaderVariant = base.shaderVariant;
-  const cullMode = base.renderState.cullMode;
+  const cullMode = base.renderState.cullMode, alphaHash = base.renderState.alphaHash;
   const blend = base.renderState.blend, blendMode = base.renderState.blendMode, alphaToCoverage = base.renderState.alphaToCoverage;
   const attributes = [...base.requiredAttributes];
   const graphPristine = base instanceof PortableShaderMaterial ? base.graphSourcesPristine : undefined;
@@ -706,6 +730,7 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
   const check = () => {
     try {
       if (base.disposed || base.shaderKey !== shaderKey || base.shaderVariant !== shaderVariant || base.renderState.cullMode !== cullMode
+        || base.renderState.alphaHash !== alphaHash
         || base.renderState.blend !== blend || base.renderState.blendMode !== blendMode || base.renderState.alphaToCoverage !== alphaToCoverage
         || base.requiredAttributes.length !== attributes.length
         || (base instanceof PortableShaderMaterial && (base.graphSourcesPristine !== graphPristine || base.graphRequiresWebGPU !== graphRequiresWebGPU))) return false;
@@ -757,6 +782,8 @@ function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () =
   const geometryValid = captureGeometryValidity(geometry), shadowValid = captureGeometryValidity(shadowGeometry);
   const materialValid = captureMaterialValidity(material);
   const customKey = customDepthShaderKeyOf(material);
+  const pointKey = customDepthShaderKeyOf(material, true);
+  const distanceSource = pointKey && pointKey !== customKey ? library.get(pointKey) : undefined;
   const customSource = customKey ? library.get(customKey) : undefined;
   const customVertex = customSource?.vertex, customFragment = customSource?.fragment, customMarker = customSource?.marker;
   const snapModel = cloneNumberArraySnapshot(source.modelMatrix);
@@ -775,6 +802,8 @@ function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () =
   const check = () => {
     if (source.geometry !== geometry || source.shadowGeometry !== shadowGeometry || source.material !== material
       || customDepthShaderKeyOf(source.material) !== customKey
+      || customDepthShaderKeyOf(source.material, true) !== pointKey
+      || (distanceSource && library.get(pointKey!) !== distanceSource)
       || (customKey && (library.get(customKey) !== customSource || customSource?.vertex !== customVertex
         || customSource.fragment !== customFragment || customSource.marker !== customMarker))
       || source.skinning !== skin || source.morphTargets !== morphTargets || source.instanceCount !== instanceCount || source.label !== label
@@ -881,7 +910,7 @@ export class DepthPass extends BaseRenderPass {
       assertStableDepthClippingInputs(caster, this.options);
       const base = caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material;
       const clip = createClippingBinding({
-        global: caster.globalClipping ?? this.options.globalClipping,
+        inherited: caster.inheritedClipping, global: caster.globalClipping ?? this.options.globalClipping,
         material: caster.materialClipping ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping,
         pass: this.options.clippingPass ?? "shadow",
         primitive: caster.geometry.topology === "lines" ? "line" : caster.geometry.topology === "points" ? "point" : "mesh",
@@ -982,7 +1011,15 @@ export class DepthPass extends BaseRenderPass {
         const entry = this.preflightCasterClipping(device, source);
         if (entry) {
           entries.push(entry);
-          if (validateResources) entries[entries.length - 1] = { ...entry, valid: captureCasterValidity(source, this.shaderLibrary) };
+          if (validateResources) {
+            const valid = captureCasterValidity(source, this.shaderLibrary);
+            const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
+            const side = base?.renderState.shadowCullMode;
+            entries[entries.length - 1] = {
+              ...entry,
+              valid: this.options.shadowCasterSide ? () => base?.renderState.shadowCullMode === side && valid() : valid
+            };
+          }
         }
       }
       if (logarithmic && entries.length > 0) this.logDepthUniforms();
@@ -1018,7 +1055,7 @@ export class DepthPass extends BaseRenderPass {
 
   private assertCustomDepthContract(source: RenderItem, clip: ClippingBinding, logarithmic: boolean): void {
     const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
-    const key = customDepthShaderKeyOf(source.material);
+    const key = customDepthShaderKeyOf(source.material, !!this.options.shadowPoint);
     if (!key || (base instanceof PortableShaderMaterial && base.graphMaterial) || (clip.groups.length === 0 && !logarithmic)) return;
     const reflected = reflectShaderSources(this.shaderLibrary.compileSource(key)).uniforms;
     const clipUniforms = ["u_a3dClipPlanes", "u_a3dClipGroups", "u_a3dClipGroupCount", "u_a3dClipModel"];
@@ -1028,33 +1065,38 @@ export class DepthPass extends BaseRenderPass {
     }
   }
 
+  private multisampleDepth(device: RenderDevice): boolean {
+    return this.options.clippingPass === "depth" && (device.getRenderTarget?.()?.sampleCount ?? 1) > 1;
+  }
+
   private assertCasterAlphaContract(source: RenderItem, device: RenderDevice): void {
     const material = source.material;
-    const base = material instanceof MaterialInstance ? material.baseMaterial : material;
-    const alphaHash = (this.options.clippingPass ?? "shadow") === "shadow" && base !== undefined
-      && (base.renderState.blend === true || (base.renderState.blendMode !== undefined && base.renderState.blendMode !== "opaque"))
-      && source.castShadow === true;
-    if (alphaHash) {
-      if (rendererQrFlags(device).on("A3D_QR_STRICT")) throw new RenderDeviceError("Alpha-hashed depth has no implementation", "DEPTH_ALPHA_HASH_UNSUPPORTED", { label: source.label });
-      warnAlphaHashDegradedOnce(source.label);
-    }
+    const alphaHash = casterAlphaHash(source, (this.options.clippingPass ?? "shadow") === "shadow");
     const cutoff = material?.getParameter("u_alphaCutoff");
     const alphaTest = typeof cutoff === "number" && cutoff > 0;
     if (customDepthShaderKeyOf(material) && alphaTest) {
       throw new RenderDeviceError("Custom depth alpha coverage has no matching contract", "DEPTH_CUSTOM_ALPHA_UNSUPPORTED", { label: source.label });
     }
     if (customDepthShaderKeyOf(material)) return;
-    if (!alphaTest) return;
+    if (!alphaTest && !alphaHash) return;
     const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: Boolean(source.instanceTransforms),
-      batched: false, alphaTest, alphaHash: false, doubleSided: false, features: {} };
-    const selected = depthAlphaVariantForItem(source, key, device);
-    if (selected.alphaTest) depthAlphaUniformsForItem(source, selected);
+      batched: false, alphaTest, alphaHash, doubleSided: false, features: {} };
+    const selected = depthAlphaVariantForItem(source, key, device, this.multisampleDepth(device));
+    if (selected.alphaTest || selected.alphaHash) depthAlphaUniformsForItem(source, selected);
   }
 
+  private submittedDraws = 0;
+  /** Successful depth submissions, after instance expansion and culling. */
+  get drawCount(): number { return this.submittedDraws; }
+
   private shadowDraw(item: RenderItem, draw: () => void): void {
-    if (this.options.clippingPass === "depth" || (!item.onBeforeShadow && !item.onAfterShadow)) return draw();
+    if (this.options.clippingPass === "picking" || this.options.clippingPass === "depth" || (!item.onBeforeShadow && !item.onAfterShadow)) {
+      draw();
+      this.submittedDraws++;
+      return;
+    }
     item.onBeforeShadow?.(item);
-    try { draw(); } finally { item.onAfterShadow?.(item); }
+    try { draw(); this.submittedDraws++; } finally { item.onAfterShadow?.(item); }
   }
 
   private submitDraw(device: RenderDevice, command: DrawCommand): void {
@@ -1091,7 +1133,7 @@ export class DepthPass extends BaseRenderPass {
     const materialClipping = this.options.materialClippingFor?.(caster) ?? caster.materialClipping
       ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping;
     const clip = createClippingBinding({
-      global: caster.globalClipping ?? this.options.globalClipping,
+      inherited: caster.inheritedClipping, global: caster.globalClipping ?? this.options.globalClipping,
       material: materialClipping,
       pass: this.options.clippingPass ?? "shadow",
       primitive: caster.geometry.topology === "lines" ? "line" : caster.geometry.topology === "points" ? "point" : "mesh",
@@ -1280,29 +1322,29 @@ export class DepthPass extends BaseRenderPass {
     const singleInstanceInputsValid = typeof initialAlphaCutoff === "number" && initialAlphaCutoff > 0
       ? captureCasterValidity(source, this.shaderLibrary) : undefined;
     // A `castShadow` custom caster keeps its real geometry: the author's vertex stage reads its attributes.
-    let customKey = customDepthShaderKeyOf(source.material);
+    let customKey = customDepthShaderKeyOf(source.material, !!this.options.shadowPoint);
     const sourceBase = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
     const graphMaterial = sourceBase as GraphDepthMaterial | undefined;
     if (graphMaterial?.graphRequiresWebGPU && device.kind !== "webgpu") {
       throw new RenderDeviceError("Shader graph storage resources require WebGPU", "GRAPH_STORAGE_BACKEND_UNSUPPORTED", { label: source.label });
     }
-    if (source.skinning && graphMaterial?.graphMaterial && !sourceBase?.disposed) {
+    if (source.skinning && (graphMaterial?.graphMaterial || graphMaterial?.graphSkinningDepthShaderKeys) && !sourceBase?.disposed) {
       const inputs = graphDepthJointInputs(source, device);
       validateGraphDepthSkinning(source);
       customKey = graphSkinningDepthKey(source, graphMaterial, inputs);
     }
-    if (clip.groups.length > 0 && graphMaterial?.graphMaterial
+    if (clip.groups.length > 0 && (graphMaterial?.graphMaterial || (sourceBase instanceof PortableShaderMaterial && sourceBase.pairedClipping))
       && (!PortableShaderMaterial.hasGraphClippingContract(graphMaterial)
         || (customKey !== undefined && !PortableShaderMaterial.hasGraphClippingContract(graphMaterial, customKey, "depth")))) {
       throw new RenderDeviceError("The selected graph depth shader does not preserve clipping", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label, key: customKey });
     }
     if (customKey && device.kind === "webgpu" && graphMaterial?.graphMaterial) {
-      const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7 };
+      const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7, a_uv2: 13 };
       for (const name of graphMaterial.requiredAttributes) {
         const location = locations[name];
         if (location === undefined) continue;
         const attribute = source.geometry.vertexBuffer.format.attributes.find((candidate) => candidate.shaderName === name || `a_${candidate.semantic}` === name);
-        if (!attribute || attribute.shaderLocation !== location) {
+        if (!attribute || attribute.shaderLocation !== location || (name === "a_uv2" && (attribute.integer || attribute.components !== 2))) {
           throw new RenderDeviceError("Graph depth geometry has an incompatible attribute location", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { label: source.label, attribute: name, location });
         }
       }
@@ -1336,15 +1378,16 @@ export class DepthPass extends BaseRenderPass {
     let variant = this.options.variantResolver?.(caster) ?? null;
     const alphaCutoff = caster.material?.getParameter("u_alphaCutoff");
     const alphaTest = typeof alphaCutoff === "number" && alphaCutoff > 0;
+    const alphaHash = casterAlphaHash(caster, (this.options.clippingPass ?? "shadow") === "shadow");
     // The portable depth shader explicitly handles both WebGPU clip ranges;
     // the legacy auto-generated native shader always remaps OpenGL depth.
-    if (!variant && (caster.instanceTransforms || caster.skinning || alphaTest || hasGeometryTransform || device.kind === "webgpu")) {
+    if (!variant && (caster.instanceTransforms || caster.skinning || alphaTest || alphaHash || hasGeometryTransform || device.kind === "webgpu")) {
       variant = {
         skinning: caster.skinning ? (caster.skinning.extraInfluences ? 8 : 4) : 0,
         skinningTexture: (caster.skinning?.jointCount ?? 0) > MAX_UNIFORM_SKINNING_JOINTS,
         morphTargets: Boolean(caster.morphTargets?.length || caster.morphWeights?.length),
         instanced: Boolean(caster.instanceTransforms), batched: false,
-        alphaTest, alphaHash: false, doubleSided: base?.renderState.cullMode === "none", features: {}
+        alphaTest, alphaHash, doubleSided: base?.renderState.cullMode === "none", features: {}
       };
     }
     if (alphaTest && caster.instanceTransforms?.length === 16 && caster.instanceColors?.length === 4
@@ -1408,7 +1451,16 @@ export class DepthPass extends BaseRenderPass {
     drawInstanceCount: number,
     singleInstanceInputsValid?: () => boolean
   ): void {
-    variant = depthAlphaVariantForItem(caster, variant, device);
+    variant = depthAlphaVariantForItem(caster, variant, device, this.multisampleDepth(device));
+    // Explicit static groups use the same instance order and alpha variant for
+    // camera depth and shadows. Keep uniform batches if any slot is occupied.
+    if (caster.bundleGroup && !variant.features["prd02.depthInstanceAlpha"] && variant.instanced && caster.instanceTransforms instanceof Float32Array &&
+        caster.instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 &&
+        !variant.skinning && !variant.morphTargets && !caster.instanceAttributes && !hasInstanceVertexStreams(caster) &&
+        !caster.geometry.vertexBuffer.format.attributes.some(a => a.shaderLocation >= 8 && a.shaderLocation <= 11) &&
+        variant.features["prd02.depthInstanceAttr"] === undefined) {
+      variant = { ...variant, features: { ...variant.features, "prd02.depthInstanceAttr": 1 } };
+    }
     if (device.kind === "webgpu" || device.kind === "webgl2") {
       variant = prd02DepthVariantForVertexFormat(variant, caster.geometry.vertexBuffer.format, device.kind);
     }
@@ -1423,7 +1475,7 @@ export class DepthPass extends BaseRenderPass {
         !variant.alphaTest && !variant.alphaHash && !logarithmic && clip.groups.length === 0 &&
         caster.geometry.topology === "triangles" && !hasInstanceVertexStreams(caster) &&
         !features.some((feature) => variant.features[feature.id] !== undefined && feature.hooks.includes("vertex:deform"))) {
-      instanceTransforms = cullInstancesToShadowBox(instanceTransforms, caster.geometry.bounds, mvp, geometryMatrix);
+      instanceTransforms = cullInstancesToShadowBox(instanceTransforms, displacementBounds(caster.geometry.bounds, caster.material), mvp, geometryMatrix);
       if (instanceTransforms.length === 0) return;
     }
     const instanceTotal = instanceTransforms ? instanceTransforms.length / 16 : 1;
@@ -1434,7 +1486,7 @@ export class DepthPass extends BaseRenderPass {
     }
     let instanceAttributes: readonly InstanceVertexAttribute[] | null = null;
     if (attributeMode && instanceTransforms) {
-      const buffer: RenderBuffer = depthInstanceBufferFor(device, caster.instanceTransforms as object, instanceTransforms).bind().matrixBuffer;
+      const buffer: RenderBuffer = depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, instanceTransforms).bind().matrixBuffer;
       instanceAttributes = DEPTH_INSTANCE_ATTRIBUTE_NAMES.map((shaderName, column) => ({ buffer, shaderName, components: 4 as const, offset: column * 16, stride: 64, divisor: 1 }));
     }
     for (let batch = 0; batch < batchCount; batch += 1) {
@@ -1451,7 +1503,12 @@ export class DepthPass extends BaseRenderPass {
           uniforms.set("u_instanceCount", count);
         }
       }
-      if (variant.alphaTest) for (const [name, value] of depthAlphaUniformsForItem(caster, variant)) uniforms.set(name, value);
+      if (variant.alphaHash) uniforms.set("u_a3dClipModel", modelMatrix);
+      if (variant.features["prd02.depthInstanceAlpha"]) {
+        const start = batch * PRD02_DEPTH_MAX_INSTANCES * 4;
+        uniforms.set("u_depthInstanceColors", Float32Array.from(caster.instanceColors!.slice(start, start + PRD02_DEPTH_MAX_INSTANCES * 4)));
+      }
+      if (variant.alphaTest || variant.alphaHash) for (const [name, value] of depthAlphaUniformsForItem(caster, variant)) uniforms.set(name, value);
       // 02-DEPTH: selected C-11 features bind their own uniforms (e.g.
       // prd06.deform's bone texture, prd10.wind's A3DWind/noise).
       for (const feature of features) {
@@ -1479,6 +1536,7 @@ export class DepthPass extends BaseRenderPass {
         shader,
         uniforms,
         renderState: {
+          ...(variant.features["prd02.depthCoverage"] ? { alphaToCoverage: true } : {}),
           ...depthRenderState(this.options.scissor, caster.geometry.topology !== "triangles" ? "none" :
             shadowCasterCullMode(this.options, caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material) ?? (variant.doubleSided ? "none" :
             (caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material)?.renderState.cullMode === "front" ? "front" : "back"),
@@ -1653,6 +1711,7 @@ export class DepthPass extends BaseRenderPass {
     const set = (name: string, value: UniformValue): void => {
       if (reflected.has(name)) shared.set(name, value);
     };
+    if (this.options.shadowPoint) set("u_shadowPoint", [...this.options.shadowPoint]);
     set("u_viewMatrix", identityMatrix());
     set("u_projectionMatrix", new Float32Array(viewProjection));
     set("u_geometryMatrix", geometryMatrix);
@@ -1680,8 +1739,8 @@ export class DepthPass extends BaseRenderPass {
       throw new RenderDeviceError("Instance colors must contain finite values for every instance", "INSTANCE_ATTRIBUTE_CONTRACT", { label: caster.label });
     }
     set("u_a3dInstanceColors", colors ? 1 : 0);
-    const instanceBuffers = authorInstancing && transforms ? depthInstanceBufferFor(device, caster.instanceTransforms as object, transforms, colors).bind() : null;
-    const draw = (model: Mat4, label: string, instanced: boolean, useItemNormalMatrix: boolean): void => {
+    const instanceBuffers = authorInstancing && transforms ? depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, transforms, colors).bind() : null;
+    const draw = (model: Mat4, label: string, instanced: boolean, useItemNormalMatrix: boolean, instanceBase = 0): void => {
       const uniforms = new Map(shared);
       this.bindDepthUniforms(uniforms, clip, model, logarithmic);
       if (reflected.has("u_modelViewProjection")) uniforms.set("u_modelViewProjection", multiplyMat4(viewProjection, model));
@@ -1690,7 +1749,11 @@ export class DepthPass extends BaseRenderPass {
         uniforms.set("u_normalMatrix", useItemNormalMatrix && caster.normalMatrix !== undefined
           ? toMat4Uniform(caster.normalMatrix, "normalMatrix", caster.label) : new Float32Array(normalMatrixFromModel(model)));
       }
+      if (reflected.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase);
       if (reflected.has("u_a3dInstancing")) uniforms.set("u_a3dInstancing", instanced ? 1 : 0);
+      // Plain portable WGSL casters read the same matrix columns as their forward pass.
+      const identityAttributes = instanced || hasInstanceVertexStreams(caster) ? undefined
+        : identityInstanceAttributes(device, shader, transforms ? 1 : drawInstanceCount);
       const command: DrawCommand = {
         label,
         topology: caster.geometry.topology,
@@ -1714,6 +1777,7 @@ export class DepthPass extends BaseRenderPass {
               offset: 0, stride: 16, divisor: 1
             }] : [])]
           }
+          : identityAttributes ? { instanceAttributes: identityAttributes }
           : !transforms && drawInstanceCount > 1 ? { instanceCount: drawInstanceCount } : {}),
         shader,
         uniforms,
@@ -1730,6 +1794,7 @@ export class DepthPass extends BaseRenderPass {
           ...(drawRange.start > 0 ? { firstIndex: drawRange.start } : {})
         });
       }
+      if (base instanceof PortableShaderMaterial) base.uniformGroups.forEach((group, index) => group.bind(device, index));
       if (portableUniforms.size) {
         if (device.kind !== "webgpu" || !device.drawPortable) {
           throw new RenderDeviceError("Portable depth submission is unavailable", "PORTABLE_UNIFORM_BACKEND_UNSUPPORTED", { label: caster.label });
@@ -1778,7 +1843,7 @@ export class DepthPass extends BaseRenderPass {
           }
         }
         const instance = Array.from(transforms.subarray(off, off + 16)) as unknown as Mat4;
-        draw(multiplyMat4(modelMatrix, instance), `${label}:${index}`, false, false);
+        draw(multiplyMat4(modelMatrix, instance), `${label}:${index}`, false, false, index);
       }
     } finally { transientPalette?.texture?.dispose(); }
   }

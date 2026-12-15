@@ -11,9 +11,9 @@ The examples assume one scene with two models and a target marker:
 
 ```ts
 import { camera, createAuraApp, defineModelAssets, lights, model, primitives, scene } from "@aura3d/engine";
-import type { AuraActorAnimationApi, AuraApp, AuraRuntimeNodeHandle } from "@aura3d/engine";
+import type { AuraActorAnimationApi, AuraApp } from "@aura3d/engine";
 
-type Actor = AuraRuntimeNodeHandle & { readonly animation: AuraActorAnimationApi };
+type Actor = ReturnType<AuraApp["nodes"]["require"]> & { readonly animation: AuraActorAnimationApi };
 ```
 
 ## Layers

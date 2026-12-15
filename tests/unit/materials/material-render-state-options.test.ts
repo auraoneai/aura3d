@@ -9,7 +9,7 @@
 //   4. The clear colour of the scene target a WebGPU frame without a tone operator draws into (s04b).
 // Rendered pixels on both back ends are in tests/browser/parity-material-render-state.spec.ts.
 import { describe, expect, it } from "vitest";
-import { material } from "../../../packages/engine/src/agent-api/nodes/material";
+import { AURA_PRESET_DEFAULTS, material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
 import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
@@ -463,8 +463,9 @@ describe("render-state options on the builders with their own option types (s04b
     // The depth state the preview is drawn with is unchanged.
     expect(state).toMatchObject({ blend: false, depthTest: true, depthWrite: true, cullMode: "back" });
     expect(material.depth({ near: 1, far: 5 })).toEqual({ kind: "depth-preview", depthPreview: { near: 1, far: 5, side: "front" } });
-    expect(() => material.depth({ depthFunc: "always" } as never)).toThrow(/material\.depth: depthFunc is not supported on this material: a depth preview is drawn with the "less-equal" depth function/);
-    expect(() => material.depth({ depthTest: false } as never)).toThrow(/material\.depth: depthTest is not supported on this material/);
+    expect(built(material.depth({ depthFunc: "always", depthTest: false, depthWrite: false }))).toMatchObject({
+      depthCompareV2: "always", depthTest: false, depthWrite: false
+    });
     expect(() => material.depth({ blendEquation: { src: "one", dst: "one" } } as never)).toThrow(/material\.depth: blendEquation is not supported on this material: a depth preview is opaque/);
     expect(() => material.depth({ stencil: { ref: 999 } })).toThrow(/material\.depth.*stencil\.ref/);
   });
@@ -512,5 +513,64 @@ describe("a plain mesh whose WebGPU vertex stage reads the instance matrix (mate
     expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(matrixInputs), 4)).toBeUndefined();
     expect(readsInstanceMatrix(program(matrixInputs))).toBe(true);
     expect(readsInstanceMatrix(program(["a_position"]))).toBe(false);
+  });
+});
+
+describe("material option ownership and lifecycle", () => {
+  it("copies option values and preserves live resources and preset ownership", () => {
+    const map = texture.data({ width: 1, height: 1, data: new Uint8Array([0, 0, 0, 255]) });
+    const source = material.glass({ texture: map, userData: { tags: ["glass"] } });
+    const copy = material.copy(source);
+    (copy.userData?.tags as string[]).push("copy");
+    expect(source.userData?.tags).toEqual(["glass"]);
+    expect(copy.texture).toBe(map);
+    expect(Object.isFrozen(copy)).toBe(true);
+    const edited = material.with(copy, { depthWrite: true, doubleSided: false, roughness: 0.7 });
+    expect(edited).toMatchObject({ depthWrite: true, doubleSided: false });
+    expect(source.depthWrite).toBeUndefined();
+    expect(source.roughness).toBe(0.04);
+    const defaults = (edited as AuraMaterialSpec & { [AURA_PRESET_DEFAULTS]: ReadonlySet<string> })[AURA_PRESET_DEFAULTS];
+    expect(defaults.has("roughness")).toBe(false);
+    expect(defaults.has("transmission")).toBe(true);
+    map.dispose();
+  });
+
+  it("selects a program by schema, defines and GLSL precision while keeping independent values", () => {
+    const shader = (value: number) => customSpec({ uniforms: { gain: { type: "f32", value } } });
+    const first = createCustomShaderMaterial(shader(1));
+    const second = createCustomShaderMaterial(shader(2));
+    expect(second.shaderKey).toBe(first.shaderKey);
+    expect(second.getParameter("u_gain")).toBe(2);
+    expect(first.getParameter("u_gain")).toBe(1);
+    const changed = customMaterialCacheKey({ ...shader(2), defines: { LIGHTS: 2 } });
+    expect(changed).not.toBe(customMaterialCacheKey(shader(1)));
+    expect(changed).toBe(customMaterialCacheKey({ ...shader(3), defines: { LIGHTS: 2 } }));
+    const medium = createCustomShaderMaterial({ ...shader(1), precision: "mediump" });
+    expect(medium.shaderKey).not.toBe(first.shaderKey);
+    expect(medium.sources.glsl.fragment).toContain("precision mediump float;");
+    let disposed = 0;
+    medium.onDispose(() => disposed++);
+    medium.onDispose(() => disposed++)();
+    medium.markClean();
+    medium.needsUpdate = true;
+    expect(medium.isDirty()).toBe(true);
+    medium.dispose();
+    medium.dispose();
+    expect(disposed).toBe(1);
+    expect(() => { medium.needsUpdate = true; }).toThrow(/disposed/);
+    expect(() => medium.setParameter("u_gain", 5)).toThrow(/disposed/);
+    first.dispose();
+    second.dispose();
+  });
+
+  it("keeps opacity, source representation, hashing and blend selection separate", () => {
+    expect(compiledState({ opacity: 0.5, alphaHash: true })).toMatchObject({ alphaHash: true, blend: false, depthWrite: true });
+    expect(compiledState({ opacity: 0.5, transparent: false })).toMatchObject({ blend: false });
+    expect(compiledState({ transparent: true, premultipliedAlpha: true })).toMatchObject({ blend: true, premultipliedAlpha: true });
+    expect(compiledState({ blend: "premultiplied", premultipliedAlpha: false })).toMatchObject({ blendMode: "premultiplied", premultipliedAlpha: false });
+    expect(customState({ blending: "subtractive" })).toMatchObject({ blend: true, depthWrite: false, blendMode: {
+      color: { equation: "add", src: "zero", dst: "one-minus-src-color" }, alpha: { equation: "add", src: "zero", dst: "one" }
+    } });
+    expect(material.normal({ dithering: true, toneMapped: false }).custom).toMatchObject({ dithering: true, toneMapped: false });
   });
 });

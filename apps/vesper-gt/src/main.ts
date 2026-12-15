@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { createAuraApp } from "@aura3d/engine";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
@@ -40,6 +41,7 @@ function watchOpening() {
 let openingTimer = watchOpening();
 
 function fail(error: unknown) {
+  if (state.status === "disposed") return;
   clearTimeout(openingTimer);
   state.error = error instanceof Error ? error.message : String(error);
   state.status = "error";
@@ -57,13 +59,15 @@ async function openStudio() {
   fitDistance();
   const app = createAuraApp(canvas, {
     scene: buildStudio(eye(camera.yaw, camera.pitch, camera.distance, camera.target)),
-    renderer: { backend: "webgl2" }, pixelRatio: { max: 1.75 },
+    renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "webgl2" }, pixelRatio: { max: 1.75 },
     output: { toneMapping: "aces", exposure: 1.3, dither: true },
     diagnostics: false
   });
   function positionCamera() {
     app.camera?.setPose({ position: eye(camera.yaw, camera.pitch, camera.distance, camera.target), target: camera.target, fov });
   }
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   const resize = new ResizeObserver(() => { fitDistance(); positionCamera(); });
   resize.observe(canvas);
   function orbit(dx: number, dy: number) {
@@ -77,18 +81,18 @@ async function openStudio() {
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  });
+  }, { signal });
   canvas.addEventListener("pointermove", event => {
     if (drag?.id !== event.pointerId || !drag) return;
     orbit((drag.x - event.clientX) * 0.007, (event.clientY - drag.y) * 0.005);
     drag.x = event.clientX;
     drag.y = event.clientY;
-  });
-  canvas.addEventListener("lostpointercapture", () => { drag = undefined; });
+  }, { signal });
+  canvas.addEventListener("lostpointercapture", () => { drag = undefined; }, { signal });
   const arrows: Record<string, [number, number]> = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowDown: [0, -0.075], ArrowUp: [0, 0.075] };
   canvas.addEventListener("keydown", event => {
     if (state.status === "running" && arrows[event.key]) { event.preventDefault(); orbit(...arrows[event.key]); }
-  });
+  }, { signal });
   buttons.forEach(button => button.addEventListener("click", () => {
     const view = button.dataset.view as View | undefined;
     const light = button.dataset.light as Light | undefined;
@@ -107,7 +111,7 @@ async function openStudio() {
     for (const option of buttons) {
       option.setAttribute("aria-pressed", String(option.dataset.view === camera.view || option.dataset.light === state.light));
     }
-  }));
+  }, { signal }));
   let firstFrame = false;
   let nextSample = 0;
   app.onFrame(({ frame, time }) => {
@@ -139,9 +143,18 @@ async function openStudio() {
     clearTimeout(openingTimer);
     openingTimer = watchOpening();
   });
-  window.addEventListener("pagehide", event => {
-    if (!event.persisted) { clearTimeout(openingTimer); resize.disconnect(); app.dispose(); }
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    lifetime.abort();
+    clearTimeout(openingTimer);
+    resize.disconnect();
+    state.status = "disposed";
+    delete document.body.dataset.sceneReady;
+    buttons.forEach(button => { button.disabled = true; });
   });
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) app.dispose();
+  }, { signal });
   await app.readyStrict({ stage: "first-frame" });
   firstFrame = true;
 }

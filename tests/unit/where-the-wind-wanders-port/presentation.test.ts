@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { runMotionGate } from "../../../packages/game/src/motion/index";
 import { VIRTUAL_STEP_MS, createState, stepFrame, type WindState } from "../../../examples/where-the-wind-wanders-port/sim";
-import { SNAP_DISTANCE, blendShown, createWindPresenter, shownOf, viewOf } from "../../../examples/where-the-wind-wanders-port/presentation";
+import { SNAP_DISTANCE, blendShown, createWindPresenter, createWindRenderClock, shownOf, viewOf } from "../../../examples/where-the-wind-wanders-port/presentation";
 
 const shown = (x: number, z = 0) => ({ x, z, stride: 0, hopHeight: 0 });
 
 describe("wind presentation", () => {
+  it("ages effects for elapsed walking time once across redraws and restarts", () => {
+    const delta = createWindRenderClock();
+    expect(delta(0)).toBe(0);
+    expect(delta(1 / 60)).toBeCloseTo(1 / 60);
+    expect(delta(1 / 60)).toBe(0);
+    expect(delta(61 / 60)).toBeCloseTo(1);
+    expect(delta(0)).toBe(0);
+    expect(delta(1 / 120)).toBeCloseTo(1 / 120);
+  });
+
   it("blends position and stride and snaps a restart", () => {
     expect(blendShown(shown(0), { ...shown(0.1), stride: 0.4 }, 0.5).stride).toBeCloseTo(0.2, 12);
     expect(blendShown(shown(0), shown(SNAP_DISTANCE + 1), 0.25).x).toBe(SNAP_DISTANCE + 1);

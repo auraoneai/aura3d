@@ -80,3 +80,76 @@ it("attaches both array slices for a compatible pair and replays incompatible dr
   expect(gl.deleteFramebuffer).toHaveBeenCalledTimes(2);
   expect(device.setExternalFramebuffer).toHaveBeenLastCalledWith(null, 0, 0);
 });
+
+it("respects reversed array slices and rejects a broken second subimage before either draw", async () => {
+  const createView = vi.fn((descriptor: unknown) => descriptor);
+  const texture = { createView, width: 20, height: 20, depthOrArrayLayers: 2, format: "rgba8unorm" };
+  const descriptors = [{ baseArrayLayer: 1, arrayLayerCount: 1 }, { baseArrayLayer: 0, arrayLayerCount: 1 }];
+  const right = { ...viewport };
+  vi.stubGlobal("XRGPUBinding", class {
+    createProjectionLayer() { return {}; }
+    getViewSubImage(_layer: object, view: typeof eyes[number]) {
+      const i = eyes.indexOf(view);
+      return { viewport: i ? right : viewport, colorTexture: texture, getViewDescriptor: () => descriptors[i] };
+    }
+  });
+  const device = {
+    nativeGpuDevice: {}, xrColorFormat: texture.format, setViewport: vi.fn(), resetViewport: vi.fn(),
+    withXRView: vi.fn((_view: unknown, _w: number, _h: number, draw: () => void) => draw())
+  };
+  const driver = await openXRDevicePresentation(device, { enabledFeatures: ["webgpu"], updateRenderState: vi.fn() }, "webgpu", {});
+  const render = vi.fn();
+  expect(driver!.draw(eyes, render)).toBe(2);
+  expect(device.withXRView.mock.calls.map(([view]) => view)).toEqual(descriptors);
+  right.y = 6;
+  expect(() => driver!.draw(eyes, render)).toThrow("viewport");
+  right.y = 2;
+  descriptors[1]!.baseArrayLayer = 2;
+  expect(() => driver!.draw(eyes, render)).toThrow("array slice");
+  expect(render).toHaveBeenCalledTimes(2);
+  descriptors[1]!.baseArrayLayer = 0;
+  expect(driver!.draw(eyes, () => { Object.assign(device, { contextLost: true }); })).toBe(1);
+  createView.mockClear();
+  expect(driver!.draw(eyes, render)).toBe(0);
+  expect(createView).not.toHaveBeenCalled();
+  driver!.dispose();
+});
+
+it("preflights WebGL stereo targets before touching the first eye and stops replay on loss", async () => {
+  let lost = false;
+  const gl = {
+    getExtension: () => ({ framebufferTextureMultiviewOVR: vi.fn() }), isContextLost: () => lost,
+    createFramebuffer: vi.fn(() => ({})), deleteFramebuffer: vi.fn(), framebufferTextureLayer: vi.fn(),
+    checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1
+  };
+  const left = { viewport, textureWidth: 20, textureHeight: 20, colorTexture: {}, depthStencilTexture: {}, imageIndex: 0 };
+  const right = { ...left, viewport: { ...viewport }, imageIndex: 1, depthStencilTexture: undefined as object | undefined };
+  vi.stubGlobal("XRWebGLBinding", class {
+    createProjectionLayer() { return {}; }
+    getViewSubImage(_layer: object, view: typeof eyes[number]) { return view.eye === "left" ? left : right; }
+  });
+  const device = {
+    xrGLContext: gl as unknown as WebGL2RenderingContext, setViewport: vi.fn(), resetViewport: vi.fn(),
+    setExternalFramebuffer: vi.fn(), withXRMultiview: () => false
+  };
+  const driver = (await openXRDevicePresentation(device, { enabledFeatures: ["layers"], updateRenderState: vi.fn() }, "webgl-multiview", {}))!;
+  const render = vi.fn(() => { lost = true; });
+  const prepare = vi.fn();
+  expect(() => driver.draw(eyes, render, {}, prepare)).toThrow("depth array");
+  right.depthStencilTexture = left.depthStencilTexture;
+  right.viewport.y = 6;
+  expect(() => driver.draw(eyes, render, {}, prepare)).toThrow("viewport");
+  right.viewport.y = 2;
+  right.imageIndex = -1;
+  expect(() => driver.draw(eyes, render, {}, prepare)).toThrow("array slice");
+  expect(prepare).not.toHaveBeenCalled();
+  expect(gl.createFramebuffer).not.toHaveBeenCalled();
+  expect(render).not.toHaveBeenCalled();
+  right.imageIndex = 1;
+  expect(driver.draw(eyes, render, { eyeMasks: { left: 1, right: 2 } }, prepare)).toBe(1);
+  expect(render).toHaveBeenCalledExactlyOnceWith(eyes[0], viewport);
+  expect(gl.framebufferTextureLayer).toHaveBeenCalledTimes(2);
+  expect(gl.deleteFramebuffer).toHaveBeenCalledOnce();
+  expect(device.setExternalFramebuffer).toHaveBeenLastCalledWith(null, 0, 0);
+  driver.dispose();
+});

@@ -174,6 +174,8 @@ describe("PMREM generator", () => {
     };
     const pmrem = createPmremGenerator();
     const environment = pmrem.fromScene(renderer, "the-scene", { faceSize: 64 });
+    expect(pmrem.diagnostics.readbackBytes).toBe(6 * 64 * 64 * 16);
+    expect(pmrem.diagnostics.captureMs).toBeGreaterThan(0);
     expect(captured).toEqual([0, 1, 2, 3, 4, 5].map((face) => ({ face, size: 64, format: "rgba16f", viewProjection: 16 })));
     expect(targets.every((target) => target.disposed), "every capture target is released").toBe(true);
     expect(environment.source).toBe("scene");
@@ -184,6 +186,7 @@ describe("PMREM generator", () => {
     const later = await pmrem.fromSceneAsync(renderer, "the-scene", { faceSize: 64, position: [1, 2, 3] });
     expect(captured.map((entry) => entry.face)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(later.readMip(0).faces[2]![0]).toBe(2);
+    expect(pmrem.diagnostics.readbackBytes).toBe(12 * 64 * 64 * 16);
 
     // A back end with no blocking readback (WebGPU) refuses fromScene with a typed code and still offers the async form.
     const asyncOnly = { device: Object.assign(new MockRenderDevice(), { readRenderTargetPixels: async ({ target }: { target: RenderTarget }) => new Float32Array(target.width * target.height * 4) }), renderProbeFace() {} };
@@ -196,7 +199,11 @@ describe("PMREM generator", () => {
     const targets: RenderTarget[] = [];
     const device = Object.assign(new MockRenderDevice(), { readRenderTargetPixelsSync: () => new Float32Array(64 * 64 * 4) });
     const renderer = { device, renderProbeFace(_source: unknown, face: number, target: RenderTarget) { targets.push(target); if (face === 2) throw new Error("draw failed"); } };
-    expect(() => createPmremGenerator().fromScene(renderer, null, { faceSize: 64 })).toThrow("draw failed");
+    const pmrem = createPmremGenerator();
+    expect(() => pmrem.fromScene(renderer, null, { faceSize: 64 })).toThrow("draw failed");
+    expect(pmrem.diagnostics.readbackBytes).toBe(2 * 64 * 64 * 16);
+    expect(pmrem.diagnostics.captureMs).toBeGreaterThan(0);
+    pmrem.dispose();
     expect(targets).toHaveLength(3);
     expect(targets.every((target) => target.disposed)).toBe(true);
   });

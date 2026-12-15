@@ -1,3 +1,4 @@
+import type { MountedFrameCapture } from "../../compiler/frameCapture.js";
 // Split from nodes/types.ts (PRD-15 T3.9 max-file-lines): runtime/app-facing
 // interfaces moved here verbatim; re-exported through ../types.js unchanged.
 
@@ -190,6 +191,8 @@ export interface AuraRuntimeNodeHandle {
   setTransform(transform: { readonly position?: AuraVec3; readonly rotation?: AuraVec3; readonly scale?: number | AuraVec3; readonly pivot?: AuraVec3 }): this;
   translate(x: number, y: number, z: number): this;
   setRotation(x: number, y: number, z: number): this;
+  /** Sprites only. Origin is the lower-left corner. */
+  setCenter?(x: number, y: number): this;
   setScale(scale: number | AuraVec3): this;
   setVisible(visible: boolean): this;
   /** Reshape font-backed world text and update its mounted resources on the next frame. */
@@ -214,8 +217,8 @@ export interface AuraRuntimeNodeHandle {
   /**
    * GU47 E-B (light nodes; attached under A3D_QR_LIGHTING): retune the light at runtime. Every field is optional and
    * absolute: `color` (sRGB, blended in linear light), `intensity`, `power` (lumens-style unit converted with the
-   * light's kind, point: power / 4π, spot: power / π, rect: power / (π·width·height); ignored when `intensity` is
-   * given), `distance` (range), `direction` (aims a directional / spot light; the aim then stays fixed while the
+   * light's kind, point: power / 4π, spot: power / π, rect: power / (π·width·height); takes precedence over
+   * `intensity` for point and spot lights), `distance` (range), `direction` (aims a directional / spot light; the aim then stays fixed while the
    * light moves, where an unpatched light re-aims at its authored target) and `position` (written through
    * `setPosition`). With `transitionSeconds` the change blends linearly from the value shown on the next frame;
    * otherwise it applies on the next frame. Ambient / hemisphere / probe lights take `color` and `intensity`.
@@ -504,14 +507,22 @@ export interface AuraRuntimeNodeImportedAssetEvidenceInput {
   readonly requiredMorphTargets?: readonly string[] | undefined;
 }
 
-export interface AuraRuntimeNodeRegistry {
-  get(id: string): AuraRuntimeNodeHandle | undefined;
-  require(id: string): AuraRuntimeNodeHandle;
+/** Mounted nodes implement sprite controls even when an older adapter omits them. */
+export interface MountedRuntimeNodeHandle extends AuraRuntimeNodeHandle {
+  /** Sprites only. A single angle rotates the billboard in its screen plane. */
+  setRotation(radians: number): this;
+  setRotation(x: number, y: number, z: number): this;
+  setCenter(x: number, y: number): this;
+}
+
+export interface AuraRuntimeNodeRegistry<T extends AuraRuntimeNodeHandle = AuraRuntimeNodeHandle> {
+  get(id: string): T | undefined;
+  require(id: string): T;
   has(id: string): boolean;
   ids(): readonly string[];
-  all(): readonly AuraRuntimeNodeHandle[];
+  all(): readonly T[];
   // C-37 merge (PR 0a, optional until PRD 15's real add/remove lands)
-  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): AuraRuntimeNodeHandle;
+  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): T;
   remove?(idOrHandle: string | AuraRuntimeNodeHandle): boolean;
   readonly version?: number;
 }
@@ -541,7 +552,7 @@ export interface AuraReadinessOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface AuraApp {
+export interface AuraApp extends MountedFrameCapture {
   /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
   exportScene(options?: { signal?: AbortSignal }): Promise<import("@aura3d/assets/exporters").AuraExportScene>;
   readonly canvas?: HTMLCanvasElement;
@@ -552,7 +563,7 @@ export interface AuraApp {
     readonly active: "worker" | "main-thread";
     readonly fallbackReason?: string;
   };
-  readonly nodes: AuraRuntimeNodeRegistry;
+  readonly nodes: AuraRuntimeNodeRegistry<MountedRuntimeNodeHandle>;
   /** SH-04 (L1-12): WebGPU-only compute (WGSL). Every call throws `compute-requires-webgpu` until a WebGPU device is bound with `app.compute.bind(...)`. */
   readonly compute: import("../compute.js").AuraComputeSurface;
   readonly runtime: AuraRuntimeState;
@@ -794,6 +805,10 @@ export interface AuraApp {
   setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
   setQualityTier?(t: import("@aura3d/rendering/contracts").AuraQualityTier | "auto"): void;
   cutCamera?(): void;
+  /**
+   * Warm renderer programs without presenting a frame. Wait for sprite images requested by prior draws
+   * (15 s limit unless timeoutMs is provided). Draw again to upload decoded images or use the fallback.
+   */
   precompile?(snapshot?: AuraSceneSnapshot, options?: AuraPrecompileOptions): Promise<AuraPrecompileResult>;
   // ── threejs-parity (§5.0, task B-01) — frozen app members; optional until L7 lands them.
   /** SR-05 (L7): three's WebGLRenderer.info — render counters + resource memory. */
@@ -959,6 +974,9 @@ export interface AuraRendererInfo {
   };
   readonly memory: {
     readonly geometries: number;
+    readonly buffers?: number;
+    readonly shaderModules?: number;
+    readonly pipelines?: number;
     readonly textures: number;
     readonly renderTargets?: number;
     readonly programs?: number;
@@ -972,6 +990,10 @@ export interface AuraRendererInfo {
 
 /** SR-07 (L7): `app.precompile()` result — how many programs/materials compiled ahead of first frame. */
 export interface AuraPrecompileResult {
+  readonly maxGeneratedVariantsPerView?: number | null;
+  readonly variants?: readonly { readonly view: number; readonly key: string; readonly ready: boolean;
+    readonly kind: "program" | "pipeline"; readonly fallbackReason?: string }[];
+  readonly fallbackReasons?: readonly string[];
   readonly compiledPrograms: number;
   readonly durationMs: number;
 }
@@ -1031,10 +1053,10 @@ export interface AuraAppRegistry {
   all(): readonly AuraApp[];
 }
 
-type InspectMountedFrame = (options?: import("../../app/inspectFrame.js").FrameInspectionOptions) =>
-  ReturnType<typeof import("../../app/inspectFrame.js").inspectFrame>;
+type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspectionOptions) =>
+  ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 
-export interface WebGLRenderController {
+export interface WebGLRenderController extends MountedFrameCapture {
   exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };
   inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
@@ -1182,7 +1204,7 @@ export interface ProductionRuntimeLightDescriptor {
 
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 
-export interface WebGLSceneRenderer {
+export interface WebGLSceneRenderer extends MountedFrameCapture {
   exportResources?: WebGLRenderController["exportResources"];
   inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;

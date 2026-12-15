@@ -398,7 +398,14 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
         resize: false
       });
       progress(0.3, "renderer");
+      const mounted = app;
+      const checkMounted = (): void => {
+        if (mounted !== app || mounted.renderTermination?.()?.state === "disposed") {
+          throw new DOMException("Top Tennis closed during startup", "AbortError");
+        }
+      };
       await app.ready();
+      checkMounted();
       progress(0.65, "stadium");
       const req = (id: string): AuraRuntimeNodeHandle => (options.wrapHandle ? options.wrapHandle(id, app!.nodes.require(id)) : app!.nodes.require(id));
       // TT-L2: in the World Tour look the athletes' cylinder shadow discs leave the frame (hidden once; the rig writes to an inert
@@ -486,6 +493,7 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
         try { warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 }); }
         catch (error) { console.warn("[aura-slam] warmPrograms failed; continuing", error); }
       }
+      checkMounted();
       progress(0.92, "court");
       cameraFov = cameraRig.fovDeg;
       applyCameraFov();
@@ -675,8 +683,10 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
       reducedMotionQuery?.dispose();
       resizeObserver?.disconnect();
       resizeObserver = null;
-      try { app?.dispose(); } catch { /* already gone */ }
+      const mounted = app;
       app = null;
+      canvas = null;
+      if (mounted && mounted.renderTermination?.()?.state !== "disposed") mounted.dispose();
     },
 
     debug(): Record<string, unknown> {

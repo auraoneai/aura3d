@@ -12,6 +12,8 @@ const centers = [[-0.123,0.047,0.045], [0,0.053,-0.015], [0.124,0.1,-0.05]];
 const attenuation = [0xd9, 0xa3, 0x6e].map(byte => ((byte / 255 + 0.055) / 1.055) ** 2.4);
 const distance = 0.02;
 export function sampleFrame(index, options = {}) {
+  const { absorptionPass = "primary" } = options;
+  if (!["primary", "clear"].includes(absorptionPass)) throw new Error("invalid absorption capture pass");
   const sphere = options.sphere === true;
   const angle = radians(90 * index / 239);
   const camera = sphere ? { position: [0,0,4], target: [0,0,0], fov: 38 }
@@ -21,7 +23,7 @@ export function sampleFrame(index, options = {}) {
     const { kind = "physical", transmission = 1, dispersion = 8 } = options;
     if (!fixture.sphereControls.some(s => s.kind === kind && s.transmission === transmission && s.dispersion === dispersion))
       throw new Error("unknown published sphere control");
-    return { ...base, sphere, kind, ambient: 1, panels: [], background: "#363951", transmission, dispersion, thickness: 1.2, ior: 1.5 };
+    return { ...base, sphere, absorptionPass, kind, ambient: 1, panels: [], background: "#363951", transmission, dispersion, thickness: 1.2, ior: 1.5 };
   }
   const { rays = 3, thicknessMm = 8, ior = 1.5 } = options;
   if (!fixture.variations.some(v => v.rays === rays && v.thicknessMm === thicknessMm && v.ior === ior))
@@ -30,7 +32,7 @@ export function sampleFrame(index, options = {}) {
   const subject = centers[segment].map((x,k) => x + (centers[segment+1][k]-x)*(rack-segment));
   const delta = base.camera.position.map((x,k) => x - subject[k]);
   const focusDistance = Math.hypot(...delta);
-  return { ...base, sphere, kind: "physical", ambient: 0, panels: panels(), background: "#777777",
+  return { ...base, sphere, absorptionPass, kind: "physical", ambient: 0, panels: panels(), background: "#777777",
     ior, thickness: thicknessMm / 1000, transmission: base.recipe === "isolation" ? 0 : 1, dispersion: rays === 3 ? 8 : 0,
     dof: { focusDistance, fStop: 2.2, focalLength: 50, maxBlur: 0.012 } };
 }
@@ -83,20 +85,52 @@ export function objects(frame) {
     geometry: surface([[0.042,-0.009],[0.05,-0.009],[0.053,-0.006],[0.053,0.006],[0.05,0.009],[0.042,0.009],[0.042,-0.009]], 96)
   }, {
     name: "vessel", position: centers[2], kind: "physical",
-    props: { ...glass, attenuationColor: "#d9a36e", attenuationDistance: distance, doubleSided: true },
+    props: { ...glass, attenuationColor: frame.absorptionPass === "clear" ? "#ffffff" : "#d9a36e", attenuationDistance: distance, doubleSided: true },
     geometry: surface([[0,-0.1],[0.053,-0.1],[0.053,0.1],[0.045,0.1],[0.045,-0.09],[0,-0.09]], 96)
   });
   return objects;
 }
 
-export function buildAura(options, frame) {
+// Keep the timing workload intact. Visual captures partition the indexed
+// vessel at the existing profile seams, preserving triangle order, UVs and
+// normals. Only the two vertical walls have mask IDs. In particular the rim
+// must not stand in for the inner wall when the camera is below the lip.
+export function projectedObjects(frame, options) {
+  const pieces = objects(frame);
+  const objectIds = new Map(pieces.map(piece => [piece.name, 0]));
+  objectIds.set(frame.sphere ? "test" : "gem", 1);
+  if (frame.sphere) return { pieces, objectIds, unsupportedMasks: fixture.masks.slice(1) };
+  objectIds.set("ring", 3);
+  if (!options.requestTargets && options.captureMasks !== true) {
+    return { pieces, objectIds, unsupportedMasks: ["absorption-ramp", "inner-wall"] };
+  }
+  const vessel = pieces.pop();
+  const { positions, normals, uvs, indices } = vessel.geometry;
+  const vertices = 96 * 4;
+  let offset = 0;
+  for (const [i, name] of ["vesselBase", "vessel", "vesselRim", "inner", "vesselBottom"].entries()) {
+    const start = i * vertices, end = start + vertices;
+    const first = offset;
+    while (offset < indices.length && indices[offset] < end) offset++;
+    const geometry = {
+      positions: positions.slice(3 * start, 3 * end), normals: normals.slice(3 * start, 3 * end),
+      uvs: uvs.slice(2 * start, 2 * end), indices: indices.slice(first, offset).map(index => index - start)
+    };
+    pieces.push({ ...vessel, name, geometry });
+    objectIds.set(name, name === "vessel" ? 2 : name === "inner" ? 4 : 0);
+  }
+  return { pieces, objectIds, unsupportedMasks: [] };
+}
+
+export function buildAura(options, frame, { pieces } = projectedObjects(frame, options)) {
   const A = options.aura;
   const world = makeAura(options, frame);
-  for (const object of objects(frame)) {
+  for (const object of pieces) {
     const spec = { name: object.name, position: object.position, material: A.material[object.kind](object.props) };
     if (object.rotation) spec.rotation = object.rotation;
-    if (object.geometry) world.add(A.geometry.custom(A.geometry.define(object.geometry), spec));
-    else world.add(A.primitives[object.type]({ ...spec, size: object.size }));
+    const node = object.geometry ? A.geometry.custom(A.geometry.define(object.geometry), spec)
+      : A.primitives[object.type]({ ...spec, size: object.size });
+    world.add(options.requestTargets || options.captureMasks ? node.runtime({ id: object.name }) : node);
   }
   if (frame.dof) world.add(A.effects.depthOfField(frame.dof));
   return world;
@@ -104,11 +138,12 @@ export function buildAura(options, frame) {
 
 export async function loadAura(options) {
   const first = sampleFrame(0, options);
-  const app = await mountAura(options, first, buildAura(options, first));
+  const projection = projectedObjects(first, options);
+  const app = await mountAura(options, first, buildAura(options, first, projection));
   return lifecycle(options, sampleFrame, frame => {
     if (frame.dof) app.post.setEffect("depthOfField", frame.dof);
-    stepAura(app, frame);
-  }, () => app.dispose(), () => ({ app }));
+    stepAura(app, frame, options, projection.objectIds);
+  }, () => app.dispose(), () => ({ app, unsupportedMasks: projection.unsupportedMasks }));
 }
 
 export async function loadComparator(options) {
@@ -117,7 +152,8 @@ export async function loadComparator(options) {
   let composer, bokeh, output;
   const dispose = () => { bokeh?.dispose(); output?.dispose(); composer?.dispose(); ctx.dispose(); };
   try {
-    for (const object of objects(first)) {
+    const { pieces, objectIds, unsupportedMasks } = projectedObjects(first, options);
+    for (const object of pieces) {
       let geometry;
       if (object.geometry) {
         geometry = new T.BufferGeometry();
@@ -132,6 +168,7 @@ export async function loadComparator(options) {
         new T.MeshPhysicalMaterial({ ...props, metalness: metallic, side: doubleSided ? T.DoubleSide : T.FrontSide });
       const node = new T.Mesh(geometry, mat);
       node.name = object.name;
+      node.userData.maskId = objectIds.get(object.name);
       node.position.fromArray(object.position);
       if (object.rotation) node.rotation.set(...object.rotation);
       ctx.scene.add(node);
@@ -152,7 +189,7 @@ export async function loadComparator(options) {
         bokeh.uniforms.focus.value = frame.dof.focusDistance;
         composer.render(1/60);
       } else ctx.renderer.render(ctx.scene,ctx.camera);
-    }, dispose, () => ctx);
+    }, dispose, () => ({ ...ctx, composer, output, unsupportedMasks, absorptionPass: first.absorptionPass }));
   } catch (error) { dispose(); throw error; }
 }
 
@@ -168,13 +205,13 @@ export function slab(frame, incidenceDeg = 35) {
     const refracted = Math.asin(Math.sin(incidence) / ior);
     const path = frame.thickness / Math.cos(refracted);
     return { ior, path, lateral: frame.thickness * (Math.tan(incidence) - Math.tan(refracted)),
-      attenuation: frame.sphere ? 1 : attenuation[i] ** (path / distance) };
+      attenuation: frame.sphere || frame.absorptionPass === "clear" ? 1 : attenuation[i] ** (path / distance) };
   });
 }
 
 export function optics(frame) {
   return {
-    transmittance: frame.sphere ? [1,1,1] : attenuation.map(value => value ** (frame.thickness / distance)),
+    transmittance: frame.sphere || frame.absorptionPass === "clear" ? [1,1,1] : attenuation.map(value => value ** (frame.thickness / distance)),
     obliqueSlab: slab(frame),
     normalReflectance: ((frame.ior-1)/(frame.ior+1))**2,
     stripePeriod: frame.sphere ? 0.7 : 0.024,

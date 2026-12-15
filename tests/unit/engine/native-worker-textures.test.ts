@@ -63,7 +63,7 @@ describe("worker texture compositing", () => {
 
   it("resamples differently sized metallic maps and composes the actual G/B channels", async () => {
     const rough = new Bitmap(2, 1, new Uint8ClampedArray([10, 20, 30, 255, 40, 50, 60, 255]));
-    const metal = new Bitmap(1, 1, new Uint8ClampedArray([70, 80, 90, 255]));
+    const metal = new Bitmap(1, 2, new Uint8ClampedArray([70, 80, 90, 255, 100, 110, 120, 255]));
     vi.stubGlobal("fetch", async (url: string) => new Response(url, { headers: { "content-type": "image/png" } }));
     vi.stubGlobal("createImageBitmap", async (blob: Blob) => (await blob.text()) === "/rough" ? rough : metal);
     const asset = (url: string) => ({ kind: "aura-asset-ref", id: url, type: "texture", format: "png", url });
@@ -71,12 +71,22 @@ describe("worker texture compositing", () => {
     const node = primitives.box({ material: spec }).toJSON();
     const entry = createProductionRuntimePrimitiveEntries([node])[0];
     const resource = entry.resources[0];
-    await upgradeProductionPrimitiveResource(resource, node, spec, createProductionPrimitiveTextureIntent(spec), 4096);
-    expect(resource.textureStatus).toBe("textured");
-    const binding = resource.texturedMaterial!.getParameter("u_metallicRoughnessTexture") as TextureBinding;
-    expect([...(binding.texture!.data as Uint8Array)]).toEqual([255, 20, 90, 255, 255, 50, 90, 255]);
-    expect(Offscreen.draws.some((draw) => draw.source === metal && draw.width === 2 && draw.height === 1)).toBe(true);
-    resource.textureDisposer?.(); resource.texturedMaterial?.dispose(); resource.geometry.dispose(); resource.material.dispose();
+    try {
+      await upgradeProductionPrimitiveResource(resource, node, spec, createProductionPrimitiveTextureIntent(spec), 4096);
+      expect(resource.textureStatus).toBe("textured");
+      const binding = resource.texturedMaterial!.getParameter("u_metallicRoughnessTexture") as TextureBinding;
+      // Read back at native resolution. The CPU packer resamples both axes after readback.
+      expect(Offscreen.draws).toEqual(expect.arrayContaining([
+        { source: rough, width: 2, height: 1 }, { source: metal, width: 1, height: 2 }
+      ]));
+      expect(binding.texture).toMatchObject({ width: 2, height: 2 });
+      expect([...(binding.texture!.data as Uint8Array)]).toEqual([
+        255, 20, 90, 255, 255, 50, 90, 255,
+        255, 20, 120, 255, 255, 50, 120, 255
+      ]);
+    } finally {
+      resource.textureDisposer?.(); resource.texturedMaterial?.dispose(); resource.geometry.dispose(); resource.material.dispose();
+    }
     expect([rough.closed, metal.closed]).toEqual([true, true]);
   });
 

@@ -41,7 +41,7 @@ export const TSL_ACCESSOR_NAMES = [
   "positionView", "positionViewDirection", "positionWorldDirection", "positionGeometry",
   "normalView", "normalGeometry",
   "screenCoordinate", "screenSize", "screenUV", "viewportCoordinate", "viewportSize", "viewportUV",
-  "vertexColor", "frontFacing", "faceDirection",
+  "instanceIndex", "fragmentDepth", "cameraDepth", "vertexColor", "frontFacing", "faceDirection",
   "varying", "mat2", "mat3", "mat4", "transpose", "determinant", "inverse"
 ] as const;
 
@@ -54,6 +54,12 @@ export const tslAccessors = {
    * material.node({ colorNode: tsl.modelWorldMatrix.mul(tsl.vec4(tsl.positionLocal, 1)).xyz.mul(0.5).add(0.5) });
    */
   modelWorldMatrix,
+  /** Zero-based index within the draw. Interpolated as a constant across each instance. */
+  instanceIndex: builtin("instanceIndex"),
+  /** Window-space depth, including the frame's reversed-Z convention. Fragment only. */
+  fragmentDepth: builtin("depth"),
+  /** Positive view-space distance along the optical axis, independent of projection. */
+  cameraDepth: positionView.z.negate(),
   /**
    * The object's normal matrix (mat3): the inverse transpose of the upper-left 3 x 3 of its world matrix.
    * @example
@@ -323,9 +329,10 @@ export const tslAccessors = {
   inverse: (matrix: TslInput): TslNode => op("inverse", matrix)
 };
 
-/** `uv(index)`: the first (0) or second (1) UV set of the geometry. */
+/** `uv(index)`: UV set 0, 1, or the geometry’s vec2 attribute uv2 at location 13. */
 export function tslUv(index = 0): TslNode {
   if (index === 0) return builtin("uv");
   if (index === 1) return builtin("uv1");
-  return tslError("tsl-unsupported-node", `tsl.uv(${index}): geometries carry two UV sets, uv(0) and uv(1)`);
+  if (index === 2) return builtin("uv2");
+  return tslError("tsl-unsupported-node", `tsl.uv(${index}): expected UV set 0, 1 or 2`);
 }

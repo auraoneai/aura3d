@@ -266,7 +266,7 @@ describe("static unlit pair binder", () => {
 });
 
 describe("static unlit device pair submission", () => {
-  it("warms and submits across a frame boundary with an unknown VAO shadow", () => {
+  it.each([true, false])("warms and submits across a frame boundary with VAO cache invalidated=%s", (invalidate) => {
     const { device, gl, state, nativeDraws } = fakeWebGL();
     const commands = commandsFor(device);
     const host = webgl2DeviceHost(device)!;
@@ -282,9 +282,13 @@ describe("static unlit device pair submission", () => {
       gl.vertexAttrib4fv(4, genericColor);
       device.endFrame();
 
-      // beginFrame forgets its cache while the native binding survives.
+      // Frame boundaries retain VAO state. An external GL user can invalidate the cache independently.
       device.beginFrame(128, 128);
-      expect(host.stateCache.snapshot().vertexArray).toBeNull();
+      expect(host.stateCache.snapshot().vertexArray).toBe(originalVao);
+      if (invalidate) {
+        host.stateCache.invalidate();
+        expect(host.stateCache.snapshot().vertexArray).toBeNull();
+      }
       expect(gl.getParameter(gl.VERTEX_ARRAY_BINDING)).toBe(originalVao);
       const drawCount = nativeDraws.length;
       const vaoCount = host.counters.vertexArrayCreateCount;

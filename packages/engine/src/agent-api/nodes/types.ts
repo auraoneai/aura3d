@@ -84,6 +84,7 @@ export type AuraMaterialTextureInput = AuraAssetRef<"texture"> | AuraProceduralT
  * per-slot `*TextureTransform` uniforms.
  */
 export interface AuraTextureTransform {
+  readonly matrix?: import("./textureMapping.js").AuraTextureMatrix;
   readonly offset?: readonly [number, number];
   readonly scale?: readonly [number, number];
   readonly rotation?: number;
@@ -208,6 +209,13 @@ export interface AuraTransformSpec {
 }
 
 export interface AuraMaterialSpec {
+  /** Application metadata. Does not change shader identity. */
+  readonly userData?: Readonly<Record<string, unknown>>;
+  /** False keeps this surface when a scene override is active. */
+  readonly allowOverride?: boolean;
+  readonly shadowLightIds?: readonly string[];
+  /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+  readonly vertexColors?: "auto" | "on" | "off";
   /** Uniform graph evaluated by the native points and sprite draw handlers. */
   readonly primitiveGraph?: import("./primitiveGraph.js").PrimitiveGraph;
   readonly name?: string;
@@ -232,6 +240,8 @@ export interface AuraMaterialSpec {
   readonly metalness?: number;
   readonly emissive?: AuraColor;
   readonly emissiveIntensity?: number;
+  /** Default to linear radiance units. legacy-6.0 restores the 1.35 primitive multiplier. */
+  readonly emissiveProfile?: "linear-6.1" | "legacy-6.0";
   readonly opacity?: number;
   /**
    * three.js `side`. `material.pbr` / `material.metal` map `"double"` to `doubleSided: true` and `"front"` to the default; `"back"`
@@ -270,14 +280,15 @@ export interface AuraMaterialSpec {
   /** P3 physical-extension bounded warnings, stamped by `material.physical` (muse3jsparity-PRD): surfaced by capability diagnostics, never silent. */
   readonly physicalWarnings?: readonly string[];
   readonly envMapIntensity?: number;
-  /**
-   * threejs-parity L7/SC-01: bind a `cameras.cube` capture as this material's
-   * environment map (three's `material.envMap = cubeRenderTarget.texture`).
-   * `cubeCamera` names the authored `cameras.cube` node.
-   */
-  readonly envMap?: { readonly cubeCamera: string };
+  /** Borrow a camera capture, linear HDR equirectangular/cube handle or prefiltered probe. */
+  readonly envMap?: { readonly cubeCamera: string; readonly texture?: never; readonly probe?: never }
+    | { readonly texture: AuraTextureRef; readonly cubeCamera?: never; readonly probe?: never }
+    | { readonly probe: NonNullable<import("@aura3d/rendering").EnvironmentLightingOptions["environmentProbe"]>; readonly texture?: never; readonly cubeCamera?: never };
+  /** Environment yaw in radians. The same source and mip chain can be shared by many materials. */
+  readonly envMapRotation?: number;
   readonly normal?: AuraMaterialTextureInput;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly roughnessMap?: AuraMaterialTextureInput;
   /** Linear data map modulating the diffuse-lobe roughness. */
   readonly diffuseRoughnessMap?: AuraAssetRef<"texture"> | AuraTextureRef;
@@ -296,12 +307,12 @@ export interface AuraMaterialSpec {
   readonly clearcoatMap?: AuraAssetRef<"texture">;
   readonly clearcoatRoughnessMap?: AuraAssetRef<"texture">;
   readonly clearcoatNormalMap?: AuraAssetRef<"texture">;
-  readonly clearcoatNormalScale?: number;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly sheenColorMap?: AuraAssetRef<"texture">;
   readonly sheenRoughnessMap?: AuraAssetRef<"texture">;
   readonly iridescenceMap?: AuraAssetRef<"texture">;
   readonly iridescenceThicknessMap?: AuraAssetRef<"texture">;
-  readonly anisotropyMap?: AuraAssetRef<"texture">;
+  readonly anisotropyMap?: AuraAssetRef<"texture"> | AuraTextureRef;
   /**
    * Per-slot UV set selection for the native texCoord selector (muse3jsparity-PRD C1).
    * 0 samples the authored unwrap, 1 the procedural 2x tiling unwrap.
@@ -338,6 +349,8 @@ export interface AuraMaterialSpec {
     readonly baseColor?: AuraTextureTransform;
     readonly normal?: AuraTextureTransform;
     readonly metallicRoughness?: AuraTextureTransform;
+    readonly roughness?: AuraTextureTransform;
+    readonly metalness?: AuraTextureTransform;
     readonly diffuseRoughness?: AuraTextureTransform;
     readonly bump?: AuraTextureTransform;
     readonly occlusion?: AuraTextureTransform;
@@ -389,6 +402,7 @@ export interface AuraMaterialSpec {
   readonly custom?: AuraCustomMaterialSpec;
   /** Immutable preview-range snapshot created by `material.depth`. */
   readonly depthPreview?: {
+    readonly packing?: "normalized" | "packed";
     readonly near: number;
     readonly far: number;
     readonly side: "front" | "back" | "double";
@@ -411,6 +425,12 @@ export interface AuraMaterialSpec {
   readonly depthTest?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthTest"];
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
+  /** Use stable world-space stochastic coverage for translucent surfaces. */
+  readonly alphaHash?: boolean;
+  /** Source RGB is already multiplied by its alpha. */
+  readonly premultipliedAlpha?: boolean;
+  /** Override opacity-based transparent queue selection. Explicit blend mode wins. */
+  readonly transparent?: boolean;
   /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
   readonly dithering?: boolean;
   /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
@@ -546,6 +566,7 @@ export interface AuraMaterialRimSpec {
  * instanced nodes. `color` defaults to "#d7dee8", `shadowColor` to `color` at 35%.
  */
 export interface AuraToonMaterialOptions {
+  readonly flatShading?: boolean;
   readonly color?: AuraColor;
   readonly steps?: number;
   readonly ramp?: AuraAssetRef<"texture">;
@@ -1167,6 +1188,8 @@ export interface AuraPrimitiveNode extends AuraTransformSpec {
 }
 
 export interface AuraGroupNode extends AuraTransformSpec {
+  readonly clippingGroup?: import("./clipping").AuraClipGroup;
+  readonly bundleGroup?: { readonly revision: number };
   readonly kind: "group";
   readonly name?: string;
   readonly children: readonly AuraSceneNode[];
@@ -1178,6 +1201,7 @@ export interface AuraGroupNode extends AuraTransformSpec {
 export type AuraLightType = "ambient" | "directional" | "point" | "studio" | "rect" | "softbox" | "spot" | "hemisphere" | "probe";
 
 export interface AuraLightNode extends AuraTransformSpec {
+  readonly runtime?: AuraRuntimeNodeSpec;
   readonly kind: "light";
   readonly light: AuraLightType;
   readonly name?: string;
@@ -1187,6 +1211,8 @@ export interface AuraLightNode extends AuraTransformSpec {
   readonly height?: number;
   /** Rect/softbox emission from both sides; omitted is one-sided. */
   readonly twoSided?: boolean;
+  /** Directional/spot target, resolved in world space each frame. Coincident positions use the mount direction. */
+  readonly targetHandle?: Pick<import("./types/runtime.js").AuraRuntimeNodeHandle, "id">;
   readonly target?: AuraVec3;
   readonly angle?: number;
   readonly penumbra?: number;
@@ -1195,12 +1221,11 @@ export interface AuraLightNode extends AuraTransformSpec {
   /** C-10 (PR 0a): source power in lumens (point/spot). */
   readonly power?: number;
   /**
-   * threejs-parity AD-16 (LightProbe): 27 SH9 radiance coefficients,
-   * band-major packing (three's `Vector3[9]` flattened: `sh[band*3+ch]`).
-   * Evaluated along `position`/`target` into a
-   * hemisphere-irradiance contribution by the lighting collector.
+   * World-space SH9 coefficients in interleaved RGB order (27 numbers).
+   * The default is incident radiance. Irradiance inputs are already cosine-convolved.
    */
   readonly sh?: readonly number[];
+  readonly shSpace?: "radiance" | "irradiance";
   readonly photometricProfile?: import("../../contracts/lighting").AuraPhotometricProfile;
   readonly projectedImage?: import("../../contracts/lighting").AuraProjectedLightImage;
   /** C-10 (PR 0a): shadow options; boolean stays accepted. */
@@ -1209,7 +1234,7 @@ export interface AuraLightNode extends AuraTransformSpec {
 
 export type AuraEffectType =
   | "fog" | "bloom" | "rain" | "particles" | "ambient-occlusion" | "contact-occlusion" | "indirect-light"
-  | "color-grade" | "anti-alias" | "outline"
+  | "color-grade" | "anti-alias" | "outline" | "film-grain"
   | "screen-space-reflections" | "depth-of-field" | "motion-blur" | "volumetric-fog" | "god-rays" | "snow"
   | "flipbook-sprite" | "light-beam" | "fogVolume"
   | "pixelation" | "halftone" | "dot-screen" | "glitch" | "transition" | "lens-dirt" | "mask" | "clear-mask" | "afterimage";
@@ -1230,6 +1255,10 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly seed?: number;
   readonly texture?: AuraTextureRef;
   readonly progress?: number;
+  readonly transitionFrom?: AuraTextureRef;
+  readonly mask?: AuraTextureRef;
+  readonly softness?: number;
+  readonly cutoff?: number;
   readonly invert?: boolean;
   readonly opacity?: number;
   readonly decay?: number;
@@ -1267,9 +1296,15 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** S10b display grade, supplied as a served cube, a typed asset reference or a baked table. */
   readonly lut?: string | AuraAssetRef<"lut"> | import("@aura3d/assets/importers").BakedColorLut;
   /** Effect-specific anti-aliasing, ambient occlusion or indirect light mode. */
-  readonly mode?: "sao" | "gtao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
+  readonly mode?: "sao" | "gtao" | "ssao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
   /** SSAA draws 2^sampleLevel subpixel samples per simulation frame (0–5, default 2). */
   readonly sampleLevel?: number;
+  /** Select FXAA even on a multisample-capable tier. */
+  readonly exact?: boolean;
+  /** SMAA edge signal. Default is max color and alpha contrast. */
+  readonly edgeMode?: "color" | "luma" | "alpha";
+  /** Combine SMAA with the view's jittered temporal resolve. */
+  readonly jittered?: boolean;
   /**
    * CCR-03-3 (additive, PRD-03): the option keys the caller actually passed to
    * the effect factory. Inert — never consumed by the legacy bridge; the v2
@@ -1302,6 +1337,16 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** Spiral obscurance bias and depth discontinuity cutoff, in scene units. */
   readonly bias?: number;
   readonly depthCutoff?: number;
+  readonly thickness?: number;
+  readonly distanceExponent?: number;
+  readonly normalSource?: "depth" | "shading";
+  readonly output?: "raw" | "filtered" | "composite";
+  readonly directions?: 2 | 4;
+  readonly steps?: 4 | 6;
+  readonly noiseSeed?: number;
+  readonly minDistance?: number;
+  readonly maxDistance?: number;
+
   /** Screen-space indirect light receiver reflectance and offscreen irradiance. */
   readonly diffuseColor?: AuraColor;
   readonly probeColor?: AuraColor;
@@ -1335,6 +1380,7 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** Volumetric height reference in world units (muse3jsparity-PRD A5). */
   readonly heightReference?: number;
   /** Lane 514 `effects.godRays`: unit direction TOWARD the light for the S4 stage when the source is a directional light. */
+  readonly godRayShadow?: "sun";
   readonly godRayDirection?: AuraVec3;
   readonly emissionRate?: number;
   readonly gravity?: number;
@@ -1429,7 +1475,7 @@ export interface AuraEnvironmentNode {
    * M3 HDRI rotation (muse3jsparity-PRD) in radians. Forwards into the
    * production HDR chain (`environmentMapRotation`); 0 keeps B3 behavior.
    */
-  readonly rotation?: number;
+  readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
 }
 
 export type AuraSceneCategory =
@@ -1518,6 +1564,8 @@ export interface AuraRendererQualityProfile {
 }
 
 export interface AuraCreateAppRendererOptions {
+  /** Borrow an existing WebGL2 context on this exact canvas until disposal. The host retains ownership. */
+  readonly context?: WebGL2RenderingContext;
   /** Opt in to per-view admission of measured punctual-light profiles. Default false. */
   readonly photometricProfiles?: boolean;
   /**
@@ -1622,6 +1670,8 @@ export interface AuraBackendSelectionDiagnostics {
  * it is null with `gpuReason` when unsupported, pending or discarded.
  */
 export interface AuraRendererFrameTiming {
+  /** WebGPU render and compute timestamps for this exact inspected device frame. */
+  readonly nativePasses?: NonNullable<ReturnType<import("@aura3d/rendering").Renderer["getFrameInspectionHistory"]>[number]["gpuViewTiming"]>["nativePasses"];
   readonly frameNumber: number;
   readonly cpuMs: number | null;
   readonly gpuMs: number | null;
@@ -1637,6 +1687,10 @@ export interface AuraRendererFrameTiming {
  * reported.
  */
 export interface AuraRendererDiagnosticReport {
+  /** Present only for an explicit request to capture linear radiance and object IDs. */
+  readonly frameCapture?: "pending" | "available" | "unavailable";
+  readonly deviceCapabilities?: RenderDeviceDiagnostics["deviceCapabilities"];
+  readonly passSurfaces?: RenderDeviceDiagnostics["passSurfaces"];
   /** Frame-wide device totals and per-view material guide execution. Draw IDs are bounded forward candidates. */
   readonly frameResources?: {
     readonly frameNumber: number;
@@ -1836,6 +1890,16 @@ export interface AuraRendererDiagnosticReport {
     readonly retiringBytes?: number;
     readonly loadingEntries?: number;
     readonly unmanagedEntries?: readonly string[];
+    /** Logical textures currently served by a prepared device fallback. */
+    readonly fallbackEntries?: number;
+    readonly bindings?: readonly {
+      readonly label: string;
+      /** Finest visible source mip (0 is full resolution), null if unavailable. */
+      readonly visibleMip: number | null;
+      readonly fallback: boolean;
+      /** Milliseconds from budget assignment to publication of the visible promotion. */
+      readonly promotionLatencyMs: number | null;
+    }[];
     readonly errors?: readonly string[];
   };
   readonly antialiasing: AuraRendererQualityPreset["antialiasing"];
@@ -2152,6 +2216,16 @@ export interface AuraRendererRuntimeObservation {
     readonly retiringBytes?: number;
     readonly loadingEntries?: number;
     readonly unmanagedEntries?: readonly string[];
+    /** Logical textures currently served by a prepared device fallback. */
+    readonly fallbackEntries?: number;
+    readonly bindings?: readonly {
+      readonly label: string;
+      /** Finest visible source mip (0 is full resolution), null if unavailable. */
+      readonly visibleMip: number | null;
+      readonly fallback: boolean;
+      /** Milliseconds from budget assignment to publication of the visible promotion. */
+      readonly promotionLatencyMs: number | null;
+    }[];
     readonly errors?: readonly string[];
   };
   readonly warnings?: readonly string[];
@@ -2191,18 +2265,19 @@ export type AuraSceneBackgroundImage =
       readonly texture: AuraMaterialTextureInput | string;
       readonly intensity?: number;
       /** Background rotation in radians (three's `backgroundRotation`). */
-      readonly rotation?: number;
+      readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
     }
   | {
       /** Cubemap background — exactly six faces, px nx py ny pz nz order. */
       readonly cube: {
         readonly faces: readonly (AuraAssetRef<"texture"> | string)[];
         readonly intensity?: number;
-        readonly rotation?: number;
+        readonly rotation?: import("@aura3d/scene").EnvironmentRotation;
       };
     };
 
 export interface AuraSceneSnapshot {
+  readonly transparencyMode?: "sorted" | "weighted";
   readonly schema: "aura3d-scene-snapshot/1.0";
   /** JSON-safe scene-wide clipping state, in world coordinates. */
   readonly clipping?: AuraClipGroupSnapshot;
@@ -3166,11 +3241,16 @@ export type AuraTextureMagFilter = "nearest" | "linear";
 export type AuraTextureColorSpace = "srgb" | "linear";
 
 export interface AuraTextureRef {
+  channel?: 0 | 1;
+  matrix?: import("./textureMapping.js").AuraTextureMatrix;
+  mapping?: import("./textureMapping.js").AuraTextureMapping;
+  premultiplyAlpha?: boolean;
   readonly kind: "aura-texture-ref";
   /** Stable handle id — also usable anywhere an `AuraAssetRef<"texture">` id is accepted. */
   readonly id: string;
   wrapS: AuraTextureWrapMode;
   wrapT: AuraTextureWrapMode;
+  wrapR?: AuraTextureWrapMode;
   repeat: readonly [number, number];
   offset: readonly [number, number];
   /** UV rotation in radians around `center`. */
@@ -3189,6 +3269,8 @@ export interface AuraTextureRef {
 
 /** ST-03 (L4): create opts per `texture.*` factory; `source` is the live canvas/video/image. */
 export interface AuraTextureDataOptions {
+  /** Byte distance between consecutive source rows. Defaults to tightly packed. */
+  readonly bytesPerRow?: number;
   readonly width: number;
   readonly height: number;
   readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array;
@@ -3198,7 +3280,7 @@ export interface AuraTextureDataOptions {
    * as written: `rg8`, `r16f`, `rg16f`, `r32f`, `rg32f`, the packed
    * `r11f_g11f_b10f`, `rgb9e5`, `rgb10a2` and `rgb10a2ui` (one `Uint32Array`
    * word per texel), and the integer formats `r8ui` ... `rgba32i`.
-   * `rgb8` and `r8` are expanded to RGBA8 on the CPU unless `expand` is false.
+   * `rgb8` always expands to RGBA8. `r8` expands by default.
    */
   readonly format?: "rgba8" | "rgb8" | "r8" | "rgba16f" | "rgba32f" | "depth24" | AuraTextureDataFormat;
   readonly colorSpace?: AuraTextureColorSpace;
@@ -3215,15 +3297,25 @@ export interface AuraTextureDataOptions {
 export type AuraTextureDataFormat = Exclude<import("@aura3d/rendering").ColorTextureFormat, "rgba8" | "rgba16f" | "rgba32f" | "r8">;
 export interface AuraTextureCanvasOptions { readonly canvas: unknown; readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; }
 export interface AuraTextureVideoOptions { readonly video: unknown; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureCompressedOptions { readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
+export interface AuraTextureCompressedOptions {
+  readonly colorSpace?: AuraTextureColorSpace;
+  readonly fallbackMipmaps?: readonly { readonly width: number; readonly height: number; readonly data: Uint8Array | Uint16Array }[];
+  readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
+export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "format" | "expand" | "bytesPerRow"> {
+  readonly depth: number;
+  readonly format?: import("@aura3d/rendering").ColorTextureFormat;
+  readonly wrapR?: AuraTextureWrapMode;
+}
 export interface AuraTextureLoadOptions {
+  /** Borrow a KTX2 registry configured for the target GPU. Defaults to the attached app registry, then RGBA8. */
+  readonly decoderRegistry?: import("@aura3d/assets/browser").AssetDecoderRegistry;
   /** Linear Radiance / OpenEXR storage precision, default half. */
   readonly hdrType?: "half" | "float";
   readonly exr?: Pick<import("@aura3d/assets/browser").AuraEXRParseOptions, "part" | "layer" | "level" | "outputFormat">;
   readonly colorSpace?: AuraTextureColorSpace;
+  /** Defaults to true for images and false for HDR/EXR. KTX2 uses its encoded orientation and rejects true. */
   readonly flipY?: boolean;
   readonly anisotropy?: number;
   readonly app?: AuraApp;
@@ -3235,7 +3327,7 @@ export interface AuraTextureLoadOptions {
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
-export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d";
+export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "textureCube" | "texture-cube" | "texture3d" | import("@aura3d/rendering").DepthBindingKind;
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }
@@ -3256,6 +3348,11 @@ export interface AuraCustomTextureAssetUniformSpec {
 }
 /** Runtime material uniform write (handle.setUniform). */
 export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[] | AuraTextureRef | AuraAssetRef<"texture"> | Texture;
+
+interface AuraCustomStagePair {
+  readonly glsl: { readonly vertex: string; readonly fragment: string };
+  readonly wgsl: { readonly vertex: string; readonly fragment: string };
+}
 
 /**
  * SH-02 (L1): `material.custom(spec)` payload. GLSL is required —
@@ -3280,6 +3377,18 @@ export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[]
  * `out vec4 outColor;`) and write to it. The GLSL ES 3.00 version directive is added for you.
  */
 export interface AuraCustomMaterialSpec {
+  /** Ordered engine-provided mat4 fields at the beginning of a raw block. */
+  readonly rawTransforms?: readonly ("u_modelViewProjection" | "u_modelMatrix" | "u_normalMatrix" | "u_geometryMatrix")[];
+  /** Shared typed blocks retained by the forward and depth programs. */
+  readonly uniformGroups?: readonly import("@aura3d/rendering").UniformsGroup[];
+  /** Fail at construction when a required program feature is absent. */
+  readonly requiredFeatures?: readonly ("paired" | "depth" | "skinning" | "uniformGroups")[];
+  /** Program identity controlled by the author independently of uniform writes. */
+  readonly programRevision?: string;
+  /** Custom shadow program, compiled with the forward uniform schema. */
+  readonly depthStages?: AuraCustomStagePair;
+  /** Paired custom programs using the standard joint palette and vertex locations. */
+  readonly skinningStages?: Readonly<Record<"four" | "eight", { readonly forward: AuraCustomStagePair; readonly depth: AuraCustomStagePair }>>;
   /** When present, both shader pairs are complete and must pass through unchanged. */
   readonly rawAttributes?: Readonly<Record<string, number>>;
   readonly glsl: { readonly vertex?: string; readonly fragment: string };
@@ -3288,6 +3397,8 @@ export interface AuraCustomMaterialSpec {
   /** Map authored uniform names to validated shader identifiers. */
   readonly uniformAliases?: Readonly<Record<string, string>>;
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
+  /** Default GLSL fragment float precision. Explicit shader declarations take precedence. */
+  readonly precision?: "highp" | "mediump" | "lowp";
   readonly transparent?: boolean;
   readonly depthWrite?: boolean;
   readonly depthTest?: boolean;
@@ -3296,12 +3407,17 @@ export interface AuraCustomMaterialSpec {
   readonly fog?: boolean;
   /** SH-09: `#include <name>` chunk replacement map; salts the program cache key. */
   readonly patch?: Readonly<Record<string, string>>;
+  /** WGSL include replacements. GLSL replacements are never reused as WGSL. */
+  readonly wgslPatch?: Readonly<Record<string, string>>;
   /**
    * Receive the key light's sun shadow. Adds `#include <a3d_shadow>` to the fragment shader and binds `u_a3dSunDirection`, so
    * `a3dSunShadowAuto(worldPos, normal)` returns 1 in light and less than 1 in shadow. Multiply your lit term by it.
    * Honours the light's `shadow` options (cascades, bias, normalBias, filter). GLSL only.
    */
   readonly receiveShadow?: boolean;
+  /** Portable per-light visibility. Call a3dLightVisibility(index, world, normal, screen)
+   * in both fragment stages, with gl_FragCoord.xyz or the WGSL position.xyz. */
+  readonly lightVisibility?: boolean;
   /**
    * GU47 E-D: cast shadows with the author vertex shader. The shadow depth pass then runs this material's
    * `glsl.vertex` (the matrix built-ins carry the light's view-projection) with a depth-only fragment, so vertex
@@ -3309,9 +3425,17 @@ export interface AuraCustomMaterialSpec {
    * (today's behaviour). Whether the node casts at all is still the node's `castShadow`. GLSL only.
    */
   readonly castShadow?: boolean;
+  /** Paired depth fragments. Both stages inherit the visible vertex shader, uniforms and varyings.
+   * Write projected depth in RGB and discard uncovered fragments as in the visible stage. */
+  readonly shadowDepth?: { readonly glsl: string; readonly wgsl: string };
+  /** Point-face override. u_shadowPoint.xyz is the light position, .w is the shadow far plane.
+   * Use radial distance for coverage and preserve projected depth for the atlas comparison. */
+  readonly shadowDistance?: { readonly glsl: string; readonly wgsl: string };
   // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
+  readonly dithering?: boolean;
+  readonly toneMapped?: boolean;
   /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
   readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
   /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */
@@ -3344,6 +3468,8 @@ export type AuraAttributeArray = Float32Array | readonly number[] | readonly Aur
 
 /** SG-05 (L2): `geometry.dynamic(spec)` / `handle.setGeometry(spec)` — accepts typed arrays or tuples. */
 export interface AuraDynamicGeometrySpec {
+  /** Authored local bounds retained when replacing vertex data with setGeometry. */
+  readonly bounds?: AuraCustomGeometrySpec["bounds"];
   readonly positions: Float32Array | readonly number[] | readonly AuraVec3[];
   readonly normals?: Float32Array | readonly number[] | readonly AuraVec3[];
   readonly tangents?: AuraCustomGeometrySpec["tangents"];
@@ -3392,6 +3518,10 @@ export interface AuraLayerMask {
 
 /** SG-06/AD-08 (L6): `lines.line/loop/segments/fat`. Compile → `parity-not-implemented` until L6 lands. */
 export interface AuraLineNode extends AuraTransformSpec {
+  /** Terminal cap. Only the two outer ends of a polyline receive caps. */
+  readonly cap?: "butt" | "round" | "square";
+  /** Fill the turn with a round join or leave adjacent segments butt-ended. */
+  readonly join?: "round" | "none";
   readonly nodes?: import("./lines.js").AuraLineNodes;
   /** Two neighbouring face controls per pair of endpoints. */
   readonly controls?: readonly AuraVec3[];
@@ -3429,7 +3559,13 @@ export interface AuraPointsNode extends AuraTransformSpec {
   readonly stream?: import("./pointStream.js").AuraPointStreamNodeSpec;
   readonly size?: number;
   readonly sizeAttenuation?: boolean;
+  /** Maximum attenuated diameter as a fraction of target height, (0, 1]. Default 0.12. */
+  readonly maxScreen?: number;
+  /** Device-pixel limit for native points. Explicit limits use quads for depth-dependent sizes. */
+  readonly maxPointSize?: number;
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;
   readonly material?: AuraMaterialSpec;
@@ -3442,6 +3578,9 @@ export interface AuraSpriteNode extends AuraTransformSpec {
   readonly kind: "sprite";
   readonly name?: string;
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
+  readonly alphaTest?: number;
   /** Anchor point in [0,1]² (three's Sprite.center; default [0.5, 0.5]). */
   readonly center?: readonly [number, number];
   /** Screen-plane rotation in radians (three's SpriteMaterial.rotation). */

@@ -1,15 +1,11 @@
-import {
-  createProductCameraFrame,
-  createProductLightingPreset,
-  createProductMaterialMode,
-  createProductRenderScene,
-  loadProductAsset
-} from "@aura3d/product-studio";
 import { createWorkflowDiagnostics } from "./WorkflowDiagnostics";
 import type { ProductConfiguratorWorkflowOptions, ProductConfiguratorWorkflowResult } from "./WorkflowTypes";
 
 export async function createProductConfiguratorWorkflow(options: ProductConfiguratorWorkflowOptions): Promise<ProductConfiguratorWorkflowResult> {
-  const asset = await loadProductAsset(options.asset);
+  const source = options.asset;
+  const { createProductCameraFrame, createProductLightingPreset, createProductMaterialMode, createProductRenderScene, loadProductAsset } =
+    await import("./productLoaders.js");
+  const asset = await loadProductAsset(source);
   const lighting = createProductLightingPreset(options.lighting ?? "catalog-softbox");
   const camera = createProductCameraFrame(asset, {
     preset: options.camera ?? "front-three-quarter",

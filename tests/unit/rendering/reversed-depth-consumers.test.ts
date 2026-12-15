@@ -120,6 +120,13 @@ describe("2b. sky view direction under a reversed camera", () => {
 });
 
 describe("3. soft-depth linearization", () => {
+  it("routes logarithmic depth through the shared reconstruction packet", () => {
+    const [near, far, , mode] = sceneDepthLinearizeUniform({ near: .1, far: 1000, orthographic: false, depth: { mode: "logarithmic" } });
+    expect(mode).toBe(2);
+    expect(volumetricApplyFragmentSource()).toContain("u_depthLinearize.w == 2.0");
+    expect(near * (far / near) ** .5).toBeCloseTo(10);
+  });
+
   it("flags reversed depth in u_depthLinearize.w and leaves standard at 0", () => {
     expect(sceneDepthLinearizeUniform({ near: 0.1, far: 100, orthographic: false })).toEqual([0.1, 100, 0, 0]);
     expect(sceneDepthLinearizeUniform({ near: 0.1, far: 100, orthographic: true, depth: convention("standard", "minus-one-to-one") })).toEqual([0.1, 100, 1, 0]);

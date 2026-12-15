@@ -10,7 +10,7 @@ import { material } from "./nodes/material.js";
 import { renderer, createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { assets } from "./AssetDecoders.js";
 import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from "@aura3d/rendering";
-import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/gltf-runtime";
+import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/runtime";
 
 import { sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 export { formatDiagnosticError, sanitizeDiagnosticText, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
@@ -327,5 +327,18 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
   };
   // Each section receives a separate budget so a large scene/evidence report
   // cannot suppress later warnings or errors.
-  return Object.fromEntries(Object.entries(report).map(([key, entry]) => [key, sanitizeDiagnosticValue(entry)])) as unknown as AuraDiagnostics;
+  const sanitized = Object.fromEntries(Object.entries(report).map(([key, entry]) => [key, sanitizeDiagnosticValue(entry)])) as unknown as AuraDiagnostics;
+  // Runtime warnings and pass diagnostics can consume the renderer budget
+  // before the asynchronous HDRI state. Isolate that section without invoking
+  // accessors or relaxing the bounds on the main renderer report.
+  if (report.renderer && sanitized.renderer && typeof sanitized.renderer === "object") {
+    const environment = Object.getOwnPropertyDescriptor(report.renderer, "environment");
+    if (environment && "value" in environment) {
+      return { ...sanitized, renderer: {
+        ...sanitized.renderer,
+        environment: sanitizeDiagnosticValue(environment.value) as AuraRendererDiagnosticReport["environment"]
+      } };
+    }
+  }
+  return sanitized;
 }

@@ -1,4 +1,5 @@
-import { mergeAssetRequestOptions, type AssetIntegrity, type AssetRequestOptions } from "@aura3d/assets/browser";
+import { mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { AssetIntegrity, AssetRequestOptions } from "@aura3d/assets/browser";
 import type { NativeImageAsset } from "@aura3d/assets/importers";
 import type { RenderDevice, Texture } from "@aura3d/rendering";
 import { prepareNativeTextureLoad, startNativeTextureLoad } from "../nodes/loadNativeTexture.js";

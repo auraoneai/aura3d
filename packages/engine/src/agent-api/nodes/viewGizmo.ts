@@ -8,6 +8,7 @@
 //
 // The pose math and the snap animation live in `createViewGizmoController`, which needs no DOM.
 
+import { registerOverlayKeys } from "../keyboardShortcuts.js";
 import type { AuraCameraPose } from "../../contracts/camera.js";
 import { subscribeFrameCollected } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraColor, AuraVec3 } from "./types.js";
@@ -438,11 +439,14 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
     const [x, y] = local(event);
     element.style.cursor = controller.pick(x, y, size) ? "pointer" : "default";
   };
+  const acceptsKey = (event: KeyboardEvent) =>
+    !closed && shown && !event.ctrlKey && !event.altKey && !event.metaKey && /^[xyz]$/i.test(event.key);
+  const releaseKeys = interactive ? registerOverlayKeys(element, acceptsKey) : undefined;
   const onKey = (event: KeyboardEvent) => {
-    if (closed || !shown || event.ctrlKey || event.altKey || event.metaKey) return;
-    const axis = event.key.toLowerCase();
-    if (axis !== "x" && axis !== "y" && axis !== "z") return;
+    if (!acceptsKey(event)) return;
+    const axis = event.key.toLowerCase() as "x" | "y" | "z";
     event.preventDefault();
+    event.stopPropagation();
     controller.snapTo(`${event.shiftKey ? "-" : "+"}${axis}`);
     draw();
   };
@@ -501,6 +505,7 @@ export function viewGizmo(app: GizmoApp & Pick<AuraApp, "canvas" | "nodes">, opt
       offCollected();
       offFrame();
       controller.dispose();
+      releaseKeys?.();
       element.removeEventListener("keydown", onKey);
       element.removeEventListener("click", onClick);
       element.removeEventListener("pointermove", onMove);

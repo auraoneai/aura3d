@@ -1,9 +1,9 @@
 import type { ShaderGraphCompileResult, ShaderGraphDocument, ShaderGraphNode } from "@aura3d/rendering/shader-graph";
-import { assertAuraCustomMaterialSpec, normalizeCustomUniformValue } from "../compiler/customMaterial.js";
+import { assertAuraCustomMaterialSpec, normalizeCustomUniformValue } from "../materials/customSpec.js";
 import { evalOp, type TslOpName, type TslValue } from "./tsl/ir.js";
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
 import type { ShaderGraphMaterialOptions } from "./shaderGraph.js";
-import { shadowFragmentGLSL, shadowFragmentWGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "./shadowSurface.js";
+import { shadowFragmentGLSL, shadowFragmentWGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "../materials/shadowSurface.js";
 
 export interface PrimitiveGraph {
   readonly graph: ShaderGraphDocument;

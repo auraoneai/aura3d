@@ -1,4 +1,9 @@
-import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "./shadowSurface.js";
+import { clippedCustom } from "./shaders/clippedCustom.js";
+import { combinedShadow, punctualShadowFragmentGlsl, punctualShadowFragmentWgsl } from "./shaders/receiver.js";
+import { pbrHooks } from "./material.pbrHooks.js";
+import { velocityMaterial } from "./material.velocity.js";
+import { depthSurfaceKeys } from "./depthPreviewTarget.js";
+import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "../materials/shadowSurface.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 // PRD-04 P2-10 (R15): presets record their defaulted fields via AURA_PRESET_DEFAULTS.
 
@@ -8,17 +13,20 @@ import { parseAuraColor } from "../../contracts/sceneGraph.js";
 import type { RawMaterialOptions } from "../compiler/rawShader.js";
 import { matcapNodeMaterial, normalNodeMaterial } from "./material.viewNodes.js";
 import { woodNode, type AuraWoodOptions } from "./wood.js";
+import type { Renderer } from "@aura3d/rendering";
+import { applyNodesHandler } from "./tsl/nodesCompiler.js";
 import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 import { graphRegistry } from "./graphRegistry.js";
 import { importNodeObjects } from "./importNodeObjects.js";
-import { migrateTslShaderGraph, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
+import { nodeInstance, validateNodeSlots, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterialInspector, proceduralTexture } from "../nodes/materialTools.js";
 import { neon } from "../nodes/neon.js";
 import { createPhysicalMaterialSpec, resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { validateMaterialVisualQA } from "../looks/structuralQA.js";
 import { texture as textureFactory } from "./texture.js";
 import type { FlakeOptions } from "./flakeNormals.js";
+import { copyMaterialSpec } from "./materialCopy.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { causticsMaterial, lightBeamMaterial, strataMaterial } from "./material.visual.js";
 import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
@@ -27,8 +35,8 @@ import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
 import { solarPlanetMaterial } from "../nodes/solar.js";
 import { resolveDepthPreviewMaterialOptions, resolveSkinOptics, resolveHairOptics, skinTransmittance, type SkinOptics, type HairOptics } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
-import { basicMaterial, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
-import { assertMaterialStandardSlots } from "../compiler/materialStandardSlots.js";
+import { basicMaterial, bandedClassicMaterial, classicViewMaterial, type AuraLambertMaterialOptions, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
+import { assertMaterialStandardSlots } from "../materials/standardSlots.js";
 import { carryMaterialRenderOptions, type AuraCarriedMaterialOptions } from "./materialOptionCarrier.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 
@@ -74,272 +82,6 @@ function presetFrom(defaults: AuraMaterialSpec, options: AuraMaterialSpec, base:
   return spec;
 }
 
-/**
- * GU47 E-D `material.toon`: the vertex stage reads `instanceMatrix` (identity on a plain draw) so the material works on
- * instanced nodes and in the `castShadow` depth pass.
- */
-const TOON_VERTEX_GLSL = `out vec3 vToonWorld;
-out vec3 vToonNormal;
-void main() {
-  vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vToonWorld = world.xyz;
-  vToonNormal = normalMatrix * (mat3(instanceMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * world;
-}`;
-
-/**
- * Light level = luminance of every scene light's white-albedo radiance (`a3dDirect`, sun shadow included) times pi, so
- * 1 is a surface facing a unit-intensity light. Bands with `a3dToonRamp` (or the ramp texture), mixes `shadowColor` to
- * `color`, adds a hemisphere fill and the rim.
- */
-const TOON_FRAGMENT_GLSL = `#include <a3d_lights>
-#include <a3d_toon>
-#ifdef A3D_TOON_RIM
-#include <a3d_rim>
-#endif
-in vec3 vToonWorld;
-in vec3 vToonNormal;
-out vec4 outColor;
-void main() {
-  vec3 N = normalize(vToonNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  vec3 V = normalize(cameraPosition - vToonWorld);
-  vec3 direct = a3dDirect(N, V, vec3(1.0), 1.0, vToonWorld);
-  float light = clamp(dot(direct, vec3(0.2126, 0.7152, 0.0722)) * 3.14159265, 0.0, 1.0);
-#ifdef A3D_TOON_RAMP
-  vec3 color = toonColor * texture(toonRamp, vec2(light, 0.5)).rgb;
-#else
-  vec3 color = mix(toonShadowColor, toonColor, a3dToonRamp(light, toonSteps, 0.08));
-#endif
-  color += toonColor * a3dHemiLight(N) * 0.25;
-#ifdef A3D_TOON_RIM
-  color += a3dRim(N, V, toonRimColor, toonRimPower, toonRimIntensity);
-#endif
-  outColor = vec4(color, 1.0);
-}`;
-
-const TOON_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
-override a3dZeroToOneProjection: bool = false;
-fn a3dToonRasterPosition(clip: vec4<f32>) -> vec4<f32> {
-  return vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
-}
-fn a3dToonMat3Mul(m: mat4x4<f32>, v: vec3<f32>) -> vec3<f32> {
-  return (m * vec4<f32>(v, 0.0)).xyz;
-}
-struct ToonVertexOutput {
-  @builtin(position) position: vec4<f32>,
-  @location(0) vToonWorld: vec3<f32>,
-  @location(1) vToonNormal: vec3<f32>,
-};
-@vertex fn vs_main(
-  @location(0) a_position: vec3<f32>,
-  @location(1) a_normal: vec3<f32>,
-  @location(8) a_instanceMatrix0: vec4<f32>,
-  @location(9) a_instanceMatrix1: vec4<f32>,
-  @location(10) a_instanceMatrix2: vec4<f32>,
-  @location(11) a_instanceMatrix3: vec4<f32>
-) -> ToonVertexOutput {
-  let inst = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
-  let world = aura.u_modelMatrix * inst * vec4<f32>(a_position, 1.0);
-  var out: ToonVertexOutput;
-  out.vToonWorld = world.xyz;
-  out.vToonNormal = a3dToonMat3Mul(aura.u_normalMatrix, a3dToonMat3Mul(inst, a_normal));
-  out.position = a3dToonRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * world);
-  return out;
-}`;
-
-function toonFragmentWgsl(hasRamp: boolean, hasRim: boolean): string {
-  return /* wgsl */ `/* @aura3d-bindings */
-fn a3dHemiLight(n: vec3<f32>) -> vec3<f32> {
-  let up = clamp(n.y / max(length(n), 1e-4) * 0.5 + 0.5, 0.0, 1.0);
-  return mix(aura.u_a3dHemiGround, aura.u_a3dHemiSky, vec3<f32>(up));
-}
-fn a3dSunShadow(worldPosition: vec3<f32>, normal: vec3<f32>, toLight: vec3<f32>) -> f32 {
-  if (aura.u_shadowMapEnabled < 0.5) { return 1.0; }
-  let receiverNormal = normal / max(length(normal), 0.0001);
-  let receiverLightDirection = toLight / max(length(toLight), 0.0001);
-  let lightPosition = aura.u_shadowMapMatrix * vec4<f32>(worldPosition + receiverNormal * aura.u_shadowMapNormalBias, 1.0);
-  let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
-  let uv = projected.xy * 0.5 + vec2<f32>(0.5);
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
-  let normalDotLight = clamp(abs(dot(receiverNormal, receiverLightDirection)), 0.0, 1.0);
-  let slopeTangent = min(sqrt(max(1.0 - normalDotLight * normalDotLight, 0.0)) / max(normalDotLight, 0.05), 8.0);
-  let slopeTexelBias = slopeTangent * aura.u_shadowMapSlopeBias * max(aura.u_shadowMapTexelSize.x, aura.u_shadowMapTexelSize.y);
-  let projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  var shadowed = 0.0;
-  var totalWeight = 0.0;
-  let sampleCount = clamp(i32(aura.u_shadowPcfSampleCount), 1, 32);
-  for (var i = 0; i < 32; i = i + 1) {
-    if (i >= sampleCount) { break; }
-    let sampleData = aura.u_shadowPcfSamples[u32(i)];
-    let weight = max(sampleData.z, 0.0);
-    let tapOffset = sampleData.xy * aura.u_shadowMapTexelSize;
-    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(uv.x + tapOffset.x, 1.0 - uv.y - tapOffset.y), 0.0).r;
-    let sampleTexelDistance = max(1.0, length(sampleData.xy));
-    let receiverDepth = projectedDepth - aura.u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed = shadowed + select(0.0, 1.0, receiverDepth > storedDepth) * weight;
-    totalWeight = totalWeight + weight;
-  }
-  let occlusion = select(0.0, shadowed / totalWeight, totalWeight > 0.0);
-  return mix(1.0, 1.0 - occlusion, clamp(aura.u_shadowMapStrength, 0.0, 1.0));
-}
-fn a3dDirectLight(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, radiance: vec3<f32>, albedo: vec3<f32>, roughness: f32) -> vec3<f32> {
-  let n = N / max(length(N), 1e-4);
-  let v = V / max(length(V), 1e-4);
-  let l = L / max(length(L), 1e-4);
-  let nDotL = clamp(dot(n, l), 0.0, 1.0);
-  let halfVector = v + l;
-  let h = halfVector / max(length(halfVector), 1e-4);
-  let nDotV = clamp(dot(n, v), 1e-4, 1.0);
-  let nDotH = clamp(dot(n, h), 0.0, 1.0);
-  let vDotH = clamp(dot(v, h), 0.0, 1.0);
-  let rClamped = clamp(roughness, 0.0, 1.0);
-  let alpha = max(rClamped * rClamped, 0.002);
-  let alpha2 = alpha * alpha;
-  let denom = nDotH * nDotH * (alpha2 - 1.0) + 1.0;
-  let distribution = alpha2 / max(3.14159265 * denom * denom, 1e-6);
-  let lambdaV = nDotL * sqrt(max(nDotV * nDotV * (1.0 - alpha2) + alpha2, 0.0));
-  let lambdaL = nDotV * sqrt(max(nDotL * nDotL * (1.0 - alpha2) + alpha2, 0.0));
-  let visibility = 0.5 / max(lambdaV + lambdaL, 1e-5);
-  let edge = 1.0 - vDotH;
-  let edge2 = edge * edge;
-  let fresnel = 0.04 + 0.96 * edge2 * edge2 * edge;
-  let diffuse = albedo * (1.0 - fresnel) * 0.31830989;
-  return (diffuse + vec3<f32>(distribution * visibility * fresnel)) * radiance * nDotL;
-}
-fn a3dDirect(N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>, roughness: f32, worldPos: vec3<f32>) -> vec3<f32> {
-  var total = vec3<f32>(0.0);
-  let count = min(i32(aura.u_lightCount), 16);
-  for (var i = 0; i < 16; i = i + 1) {
-    if (i >= count) { break; }
-    let base = u32(i * 6);
-    let colorIntensity = aura.u_lightData[base];
-    let positionRange = aura.u_lightData[base + 1u];
-    let directionKind = aura.u_lightData[base + 2u];
-    let spotShadow = aura.u_lightData[base + 3u];
-    let areaRight = aura.u_lightData[base + 4u];
-    let areaUp = aura.u_lightData[base + 5u];
-    let kind = directionKind.w;
-    if (kind > 2.5) {
-      if (areaUp.w < 0.5) { continue; }
-      let axis = directionKind.xyz / max(length(directionKind.xyz), 0.0001);
-      let r = areaRight.xyz / max(length(areaRight.xyz), 0.0001);
-      let u = areaUp.xyz / max(length(areaUp.xyz), 0.0001);
-      let width = max(spotShadow.x, 0.0);
-      let height = max(spotShadow.y, 0.0);
-      for (var sampleIndex = 0; sampleIndex < 4; sampleIndex = sampleIndex + 1) {
-        let sampleSign = vec2<f32>(select(1.0, -1.0, sampleIndex == 0 || sampleIndex == 2), select(1.0, -1.0, sampleIndex < 2));
-        let samplePosition = positionRange.xyz + 0.28867513459 * (r * width * sampleSign.x + u * height * sampleSign.y);
-        let delta = samplePosition - worldPos;
-        let distanceToLight = length(delta);
-        let l = select(-axis, delta / distanceToLight, distanceToLight > 0.0001);
-        let areaRatio = distanceToLight / max(positionRange.w, 0.0001);
-        let areaRatio2 = areaRatio * areaRatio;
-        let areaWindow = select(clamp(1.0 - areaRatio2 * areaRatio2, 0.0, 1.0), 1.0, positionRange.w <= 0.0);
-        let areaGeometry = width * height * 0.25 * abs(dot(axis, -l)) * areaWindow * areaWindow / max(distanceToLight * distanceToLight, 0.01);
-        total = total + a3dDirectLight(N, V, l, colorIntensity.rgb * colorIntensity.a * areaGeometry, albedo, roughness);
-      }
-      continue;
-    }
-    var lightDirection = -directionKind.xyz;
-    var attenuation = 1.0;
-    if (kind > 0.5) {
-      let toLight = positionRange.xyz - worldPos;
-      let distanceToLight = length(toLight);
-      lightDirection = select(-directionKind.xyz, toLight / distanceToLight, distanceToLight > 0.0001);
-      let ratio = distanceToLight / max(positionRange.w, 0.0001);
-      let ratio2 = ratio * ratio;
-      var rangeFalloff = select(clamp(1.0 - ratio2 * ratio2, 0.0, 1.0), 1.0, positionRange.w <= 0.0);
-      rangeFalloff = rangeFalloff * rangeFalloff;
-      let decay = areaRight.x;
-      var distancePower = distanceToLight * distanceToLight;
-      if (decay != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), decay); }
-      attenuation = rangeFalloff / max(distancePower, 1.0);
-    }
-    if (kind > 1.5) {
-      let fromLight = worldPos - positionRange.xyz;
-      let axis = directionKind.xyz / max(length(directionKind.xyz), 1e-4);
-      var cone = dot(axis, fromLight / max(length(fromLight), 1e-4));
-      if (areaUp.w > 0.5) { cone = abs(cone); }
-      let outer = cos(spotShadow.x);
-      let inner = cos(spotShadow.x * max(1.0 - spotShadow.y, 0.001));
-      attenuation = attenuation * smoothstep(outer, inner, cone);
-    }
-    if (kind < 0.5 && spotShadow.z > 0.5) { attenuation = attenuation * a3dSunShadow(worldPos, N, lightDirection); }
-    total = total + a3dDirectLight(N, V, lightDirection, colorIntensity.rgb * colorIntensity.a * attenuation, albedo, roughness);
-  }
-  return total;
-}
-${hasRamp ? "" : `fn a3dToonRamp(x: f32, steps: f32, soft: f32) -> f32 {
-  let s = max(steps, 1.0);
-  let t = clamp(x, 0.0, 1.0) * s;
-  let f = floor(t);
-  return (f + smoothstep(1.0 - clamp(soft, 1e-3, 1.0), 1.0, t - f)) / s;
-}`}
-${hasRim ? `fn a3dRim(n: vec3<f32>, v: vec3<f32>, color: vec3<f32>, power: f32, intensity: f32) -> vec3<f32> {
-  let facing = clamp(dot(n / max(length(n), 1e-4), v / max(length(v), 1e-4)), 0.0, 1.0);
-  let edge = exp2(clamp(power, 0.1, 16.0) * log2(max(1.0 - facing, 1e-4)));
-  return color * (clamp(intensity, 0.0, 16.0) * edge);
-}` : ""}
-fn a3dEnvironmentFogFactor(worldPosition: vec3<f32>) -> f32 {
-  if (aura.u_environmentFogEnabled < 0.5) { return 0.0; }
-  var fogDepth = length(aura.u_cameraPosition - worldPosition);
-  if (any(aura.u_a3dFogDepthPlane.xyz != vec3f(0.0))) {
-    fogDepth = dot(aura.u_a3dFogDepthPlane, vec4f(worldPosition, 1.0));
-  }
-  var factor = 0.0;
-  if (aura.u_environmentFogMode < 1.5) {
-    factor = select(smoothstep(aura.u_environmentFogNear, aura.u_environmentFogFar, fogDepth),
-      clamp((fogDepth - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 1e-6), 0.0, 1.0),
-      aura.u_environmentFogMode < 0.5);
-  } else if (aura.u_environmentFogMode < 2.5) {
-    factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * max(fogDepth, 0.0));
-  } else {
-    let scaledDensity = max(aura.u_environmentFogDensity, 0.0) * fogDepth;
-    factor = 1.0 - exp(-(scaledDensity * scaledDensity));
-  }
-  var heightMultiplier = 1.0;
-  if (aura.u_environmentFogHeightFalloff > 0.0) {
-    heightMultiplier = exp(-max(0.0, worldPosition.y - aura.u_environmentFogHeightReference) * aura.u_environmentFogHeightFalloff);
-  }
-  return clamp(factor * heightMultiplier, 0.0, 1.0) * clamp(aura.u_environmentFogMaxOpacity, 0.0, 1.0);
-}
-fn a3dApplyEnvironmentFog(linearColor: vec3<f32>, worldPosition: vec3<f32>, fragCoord: vec2<f32>) -> vec3<f32> {
-  let fogFactor = a3dEnvironmentFogFactor(worldPosition);
-  var fogged = mix(linearColor, aura.u_environmentFogColor, fogFactor);
-  if (aura.u_volumetricIntensity > 0.0) {
-    let viewDistance = max(length(aura.u_cameraPosition - worldPosition), 0.000001);
-    let viewDirection = (aura.u_cameraPosition - worldPosition) / viewDistance;
-    let forwardLobe = pow(max(dot(viewDirection, aura.u_volumetricLightDirection), 0.0), 6.0);
-    var heightGate = 1.0;
-    if (aura.u_environmentFogHeightFalloff > 0.0) {
-      heightGate = exp(-max(0.0, worldPosition.y - aura.u_environmentFogHeightReference) * aura.u_environmentFogHeightFalloff);
-    }
-    let inscatter = aura.u_volumetricIntensity * heightGate * forwardLobe * aura.u_volumetricLightColor * (0.15 + 0.85 * fogFactor);
-    let dither = fract(sin(dot(fragCoord, vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;
-    fogged = fogged + inscatter + vec3<f32>(dither * (1.0 / 255.0));
-  }
-  return fogged;
-}
-@fragment fn fs_main(
-  @builtin(front_facing) frontFacing: bool,
-  @builtin(position) fragCoord: vec4<f32>,
-  @location(0) vToonWorld: vec3<f32>,
-  @location(1) vToonNormal: vec3<f32>
-) -> @location(0) vec4<f32> {
-  var N = vToonNormal / max(length(vToonNormal), 1e-4);
-  if (!frontFacing) { N = -N; }
-  let V = (aura.u_cameraPosition - vToonWorld) / max(length(aura.u_cameraPosition - vToonWorld), 1e-4);
-  let direct = a3dDirect(N, V, vec3<f32>(1.0), 1.0, vToonWorld);
-  let light = clamp(dot(direct, vec3<f32>(0.2126, 0.7152, 0.0722)) * 3.14159265, 0.0, 1.0);
-${hasRamp
-    ? `  var color = aura.u_toonColor * textureSample(u_toonRampTexture, u_toonRampSampler, vec2<f32>(light, 0.5)).rgb;`
-    : `  var color = mix(aura.u_toonShadowColor, aura.u_toonColor, a3dToonRamp(light, aura.u_toonSteps, 0.08));`}
-  color = color + aura.u_toonColor * a3dHemiLight(N) * 0.25;
-${hasRim ? `  color = color + a3dRim(N, V, aura.u_toonRimColor, aura.u_toonRimPower, aura.u_toonRimIntensity);` : ""}
-  return vec4<f32>(a3dApplyEnvironmentFog(color, vToonWorld, fragCoord.xy), 1.0);
-}`;
-}
-
 const linearRgb = (color: string): readonly [number, number, number] => {
   const [r, g, b] = parseAuraColor(color);
   return [r, g, b];
@@ -372,8 +114,6 @@ function bandedToonMaterial(options: AuraToonMaterialOptions): AuraMaterialSpec 
     toonSteps: { type: "f32", value: Math.round(clampFinite(options.steps, 3, 1, 8)) }
   };
   const defines: Record<string, boolean> = {};
-  const hasRamp = Boolean(options.ramp);
-  const hasRim = Boolean(options.rim);
   if (options.ramp) {
     uniforms.toonRamp = { type: "texture2d", value: options.ramp };
     defines.A3D_TOON_RAMP = true;
@@ -384,19 +124,18 @@ function bandedToonMaterial(options: AuraToonMaterialOptions): AuraMaterialSpec 
     uniforms.toonRimIntensity = { type: "f32", value: clampFinite(options.rim.intensity, 1, 0, 16) };
     defines.A3D_TOON_RIM = true;
   }
-  const custom: AuraCustomMaterialSpec = {
-    glsl: { vertex: TOON_VERTEX_GLSL, fragment: TOON_FRAGMENT_GLSL },
-    wgsl: { vertex: TOON_VERTEX_WGSL, fragment: toonFragmentWgsl(hasRamp, hasRim) },
-    uniforms,
-    ...(Object.keys(defines).length > 0 ? { defines } : {}),
-    fog: true,
-    castShadow: true
-  };
-  assertAuraCustomMaterialSpec(custom, "material.toon");
-  return { kind: "custom", custom };
+  if (options.ramp) delete uniforms.toonShadowColor;
+  return bandedClassicMaterial({
+    ...(options.ramp ? { gradientMap: options.ramp } : {}),
+    ...(options.rim ? { rim: options.rim } : {}),
+    ...(options.flatShading === undefined ? {} : { flatShading: options.flatShading })
+  }, { uniforms, ...(Object.keys(defines).length ? { defines } : {}) });
 }
 
-export interface AuraMatcapMaterialOptions {
+export interface AuraMatcapMaterialOptions extends AuraNormalMaterialOptions {
+  /** Green-channel opacity mask. Uses the handle's UV set, scale, rotation and offset. */
+  readonly alphaMap?: AuraTextureRef | AuraAssetRef<"texture">;
+  readonly alphaTest?: number;
   readonly map: AuraTextureRef | AuraAssetRef<"texture">;
   readonly color?: AuraColor;
   readonly opacity?: number;
@@ -408,11 +147,12 @@ export interface AuraMatcapMaterialOptions {
  * Opaque grayscale of positive camera-space distance (`-view.z`). Near maps
  * to white and far maps to black; values outside this range are clamped.
  * This range does not alter or automatically follow the camera clip planes.
- * Currently supported on standard-depth WebGL2 triangle primitives only;
- * model overrides, scene/material clipping, WebGPU and nonstandard depth
- * modes are unavailable. Postprocessing can change the displayed grayscale.
+ * Select explicit packing for generated surface programs. Packed RGB requires
+ * a linear target without postprocessing. Decode as (R*65536+G*256+B)/16777215
+ * using unsigned bytes. Normalized output repeats the same value in RGB.
  */
-export interface AuraDepthPreviewMaterialOptions {
+export interface AuraDepthPreviewMaterialOptions extends Pick<AuraMaterialSpec, typeof depthSurfaceKeys[number]> {
+  readonly packing?: "normalized" | "packed";
   /** Preview near distance in world/view units (default 0.1; 0 is allowed). */
   readonly near?: number;
   /** Preview far distance in world/view units (default 100). */
@@ -438,7 +178,7 @@ export interface AuraDepthPreviewMaterialOptions {
  * neutral gray if a fragment is rasterized. Postprocessing/output conversion
  * can change the displayed RGB values.
  */
-export interface AuraNormalMaterialOptions {
+export interface AuraNormalMaterialOptions extends Pick<AuraLambertMaterialOptions, "flatShading" | "normalMap" | "normalMapType" | "normalScale" | "bumpMap" | "bumpScale" | "texCoords"> {
   /** Which triangle faces to draw (default "front"). */
   readonly side?: "front" | "back" | "double";
 }
@@ -454,7 +194,9 @@ export interface AuraShadowMaterialOptions {
   readonly color?: AuraColor;
   readonly opacity?: number;
   readonly side?: "front" | "back" | "double";
-  readonly light?: "directional" | "point" | "spot";
+  readonly light?: "directional" | "point" | "spot" | "combined";
+  /** Match receiver map lightId values. Defaults to all bound maps in combined mode. */
+  readonly lightIds?: readonly string[];
 }
 
 // u_normalMatrix is the renderer's inverse-transpose model matrix, including
@@ -539,37 +281,6 @@ const NORMAL_FRAGMENT_WGSL = `
   return vec4<f32>(clamp(direction * 0.5 + vec3<f32>(0.5), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }`;
 
-const MATCAP_FRAGMENT_GLSL = `
-in vec3 vSpecialWorld;
-in vec3 vSpecialNormal;
-out vec4 outColor;
-vec3 specialMatcapLinear(vec3 value) {
-  vec3 lo = value / 12.92;
-  vec3 hi = pow((value + 0.055) / 1.055, vec3(2.4));
-  return mix(hi, lo, lessThanEqual(value, vec3(0.04045)));
-}
-void main() {
-  vec3 worldNormal = normalize(vSpecialNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  vec3 viewNormal = normalize(mat3(viewMatrix) * worldNormal);
-  vec4 sampleColor = texture(matcapMap, viewNormal.xy * 0.5 + 0.5);
-  vec3 rgb = matcapDecodeSrgb > 0.5 ? specialMatcapLinear(sampleColor.rgb) : sampleColor.rgb;
-  outColor = vec4(rgb * matcapColor, sampleColor.a * matcapOpacity);
-}`;
-
-const MATCAP_FRAGMENT_WGSL = `
-fn specialMatcapLinear(value: vec3<f32>) -> vec3<f32> {
-  let low = value / 12.92;
-  let high = pow((value + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
-  return select(high, low, value <= vec3<f32>(0.04045));
-}
-@fragment fn fs_main(@location(1) normal: vec3<f32>, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-  let n = normalize(normal) * select(-1.0, 1.0, front);
-  let viewNormal = normalize((aura.u_viewMatrix * vec4<f32>(n, 0.0)).xyz);
-  let sampleColor = textureSample(u_matcapMapTexture, u_matcapMapSampler, viewNormal.xy * 0.5 + vec2<f32>(0.5));
-  let rgb = select(sampleColor.rgb, specialMatcapLinear(sampleColor.rgb), aura.u_matcapDecodeSrgb > 0.5);
-  return vec4<f32>(rgb * aura.u_matcapColor, sampleColor.a * aura.u_matcapOpacity);
-}`;
-
 const PREVIEW_VERTEX_GLSL = `
 out vec3 vPreviewWorld;
 out float vPreviewDepth;
@@ -613,133 +324,6 @@ const DISTANCE_FRAGMENT_WGSL = `
   return vec4<f32>(vec3<f32>(value), 1.0);
 }`;
 
-function punctualShadowFragmentGlsl(light: "point" | "spot"): string {
-  const prefix = `u_${light}Shadow`;
-  const projection = light === "point" ? `
-  vec3 direction = abs(delta);
-  int face = direction.x >= direction.y && direction.x >= direction.z
-    ? (delta.x >= 0.0 ? 0 : 1)
-    : direction.y >= direction.z ? (delta.y >= 0.0 ? 2 : 3) : (delta.z >= 0.0 ? 4 : 5);
-  vec4 clip = u_pointShadowFaceMatrices[face] * vec4(world, 1.0);
-  vec4 rect = u_pointShadowFaceRects[face];` : `
-  if (dot(delta / radial, normalize(u_spotShadowLightDirection)) < cos(u_spotShadowCone.x)) return 1.0;
-  vec4 clip = u_spotShadowMatrix * vec4(world, 1.0);
-  vec4 rect = vec4(0.0, 0.0, 1.0, 1.0);`;
-  const shape = light === "point"
-    ? "uniform mat4 u_pointShadowFaceMatrices[6];\nuniform vec4 u_pointShadowFaceRects[6];"
-    : "uniform vec3 u_spotShadowLightDirection;\nuniform mat4 u_spotShadowMatrix;\nuniform vec2 u_spotShadowCone;";
-  return `
-uniform sampler2D ${prefix}MapTexture;
-uniform float ${prefix}MapEnabled;
-uniform vec3 ${prefix}LightPosition;
-uniform float ${prefix}Range;
-${shape}
-uniform float ${prefix}Strength;
-uniform float ${prefix}Bias;
-uniform float ${prefix}SlopeBias;
-uniform vec2 ${prefix}TexelSize;
-uniform float ${prefix}PcfSampleCount;
-uniform vec4 ${prefix}PcfSamples[32];
-in vec3 vSpecialWorld;
-in vec3 vSpecialNormal;
-out vec4 outColor;
-float specialPunctualVisibility(vec3 world, vec3 n) {
-  if (${prefix}MapEnabled < 0.5) return 1.0;
-  vec3 delta = world - ${prefix}LightPosition;
-  float radial = length(delta);
-  if (radial <= 0.00001 || radial > ${prefix}Range) return 1.0;
-  ${projection}
-  if (clip.w <= 0.0) return 1.0;
-  vec3 projected = clip.xyz / clip.w;
-  vec2 localUv = projected.xy * 0.5 + 0.5;
-  if (any(lessThan(localUv, vec2(0.0))) || any(greaterThan(localUv, vec2(1.0))) || projected.z < -1.0 || projected.z > 1.0) return 1.0;
-  vec2 uv = rect.xy + localUv * rect.zw;
-  vec2 lower = rect.xy + ${prefix}TexelSize * 0.5;
-  vec2 upper = max(lower, rect.xy + rect.zw - ${prefix}TexelSize * 0.5);
-  float cosine = clamp(abs(dot(n, -delta / radial)), 0.0, 1.0);
-  float tangent = min(sqrt(max(1.0 - cosine * cosine, 0.0)) / max(cosine, 0.05), 8.0);
-  float slope = tangent * ${prefix}SlopeBias * max(${prefix}TexelSize.x, ${prefix}TexelSize.y);
-  float depth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  int count = clamp(int(${prefix}PcfSampleCount), 1, 32);
-  float blocked = 0.0;
-  float total = 0.0;
-  for (int i = 0; i < 32; ++i) {
-    if (i >= count) break;
-    vec4 tap = ${prefix}PcfSamples[i];
-    vec2 sampleUv = clamp(uv + tap.xy * ${prefix}TexelSize, lower, upper);
-    float stored = texture(${prefix}MapTexture, sampleUv).r;
-    float bias = ${prefix}Bias + slope * max(1.0, length(tap.xy));
-    float weight = max(tap.z, 0.0);
-    blocked += (depth - bias > stored ? weight : 0.0);
-    total += weight;
-  }
-  float occlusion = total > 0.0 ? blocked / total : 0.0;
-  return 1.0 - clamp(${prefix}Strength, 0.0, 1.0) * occlusion;
-}
-void main() {
-  vec3 n = normalize(vSpecialNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  float visibility = specialPunctualVisibility(vSpecialWorld, n);
-  outColor = vec4(shadowColor, shadowOpacity * clamp(1.0 - visibility, 0.0, 1.0));
-}`;
-}
-
-function punctualShadowFragmentWgsl(light: "point" | "spot"): string {
-  const prefix = `u_${light}Shadow`;
-  const projection = light === "point" ? `
-  let axes = abs(delta);
-  var face = 0u;
-  if (axes.x >= axes.y && axes.x >= axes.z) {
-    face = select(1u, 0u, delta.x >= 0.0);
-  } else if (axes.y >= axes.z) {
-    face = select(3u, 2u, delta.y >= 0.0);
-  } else {
-    face = select(5u, 4u, delta.z >= 0.0);
-  }
-  let clip = aura.u_pointShadowFaceMatrices[face] * vec4<f32>(world, 1.0);
-  let rect = aura.u_pointShadowFaceRects[face];` : `
-  if (dot(delta / radial, normalize(aura.u_spotShadowLightDirection)) < cos(aura.u_spotShadowCone.x)) { return 1.0; }
-  let clip = aura.u_spotShadowMatrix * vec4<f32>(world, 1.0);
-  let rect = vec4<f32>(0.0, 0.0, 1.0, 1.0);`;
-  return `
-fn specialPunctualVisibility(world: vec3<f32>, n: vec3<f32>) -> f32 {
-  if (aura.${prefix}MapEnabled < 0.5) { return 1.0; }
-  let delta = world - aura.${prefix}LightPosition;
-  let radial = length(delta);
-  if (radial <= 0.00001 || radial > aura.${prefix}Range) { return 1.0; }
-  ${projection}
-  if (clip.w <= 0.0) { return 1.0; }
-  let projected = clip.xyz / clip.w;
-  let localUv = projected.xy * 0.5 + vec2<f32>(0.5);
-  if (any(localUv < vec2<f32>(0.0)) || any(localUv > vec2<f32>(1.0)) || projected.z < -1.0 || projected.z > 1.0) { return 1.0; }
-  let uv = rect.xy + localUv * rect.zw;
-  let lower = rect.xy + aura.${prefix}TexelSize * 0.5;
-  let upper = max(lower, rect.xy + rect.zw - aura.${prefix}TexelSize * 0.5);
-  let cosine = clamp(abs(dot(n, -delta / radial)), 0.0, 1.0);
-  let tangent = min(sqrt(max(1.0 - cosine * cosine, 0.0)) / max(cosine, 0.05), 8.0);
-  let slope = tangent * aura.${prefix}SlopeBias * max(aura.${prefix}TexelSize.x, aura.${prefix}TexelSize.y);
-  let depth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  let count = clamp(i32(aura.${prefix}PcfSampleCount), 1, 32);
-  var blocked = 0.0;
-  var total = 0.0;
-  for (var i = 0; i < count; i += 1) {
-    let tap = aura.${prefix}PcfSamples[u32(i)];
-    let sampleUv = clamp(uv + tap.xy * aura.${prefix}TexelSize, lower, upper);
-    let stored = textureSampleLevel(${prefix}MapTextureTexture, ${prefix}MapTextureSampler, vec2<f32>(sampleUv.x, 1.0 - sampleUv.y), 0.0).r;
-    let bias = aura.${prefix}Bias + slope * max(1.0, length(tap.xy));
-    let weight = max(tap.z, 0.0);
-    blocked += select(0.0, weight, depth - bias > stored);
-    total += weight;
-  }
-  let occlusion = select(0.0, blocked / max(total, 0.00001), total > 0.0);
-  return 1.0 - clamp(aura.${prefix}Strength, 0.0, 1.0) * occlusion;
-}
-@fragment fn fs_main(@location(0) world: vec3<f32>, @location(1) normal: vec3<f32>, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-  let n = normalize(normal) * select(-1.0, 1.0, front);
-  let visibility = specialPunctualVisibility(world, n);
-  return vec4<f32>(aura.u_shadowColor, aura.u_shadowOpacity * clamp(1.0 - visibility, 0.0, 1.0));
-}`;
-}
-
 function specialRange(near: number | undefined, far: number | undefined, defaultNear: number, owner: string): readonly [number, number] {
   const low = near === undefined ? defaultNear : near;
   const high = far === undefined ? 100 : far;
@@ -769,27 +353,29 @@ function matcapMaterialBase(options: AuraMatcapMaterialOptions): AuraMaterialSpe
   if (!options || !options.map) throw new TypeError("material.matcap: map must be a texture handle or typed texture asset");
   if (options.transparent !== undefined && typeof options.transparent !== "boolean") throw new TypeError("material.matcap: transparent must be a boolean");
   const opacity = specialOpacity(options.opacity, "material.matcap");
-  return specialMaterial({
-    glsl: { vertex: SPECIAL_SURFACE_VERTEX_GLSL, fragment: MATCAP_FRAGMENT_GLSL },
-    wgsl: { vertex: SPECIAL_SURFACE_VERTEX_WGSL, fragment: MATCAP_FRAGMENT_WGSL },
-    uniforms: {
-      matcapMap: { type: "texture2d", value: options.map },
-      matcapColor: { type: "vec3", value: [...linearRgb(options.color ?? "#ffffff")] },
-      matcapOpacity: { type: "f32", value: opacity },
-      matcapDecodeSrgb: { type: "f32", value: options.map.kind === "aura-asset-ref" ? 1 : 0 }
-    },
-    transparent: options.transparent === true || opacity < 1,
-    ...(options.side === undefined ? {} : { side: options.side })
-  }, "material.matcap");
+  const mask = options.alphaMap;
+  if ((options.alphaTest ?? 0) > 0 && !mask) throw new RangeError("material.matcap: alphaTest requires alphaMap");
+  if (mask?.kind === "aura-texture-ref" && mask.colorSpace !== "linear") throw new TypeError("material.matcap requires a linear alphaMap handle");
+  return classicViewMaterial("matcap", { ...options, opacity });
 }
 
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe"> = {}): AuraMaterialSpec {
+export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraCarriedMaterialOptions, "depthTest" | "depthFunc" | "depthWrite" | "polygonOffset" | "colorWrite" | "stencil" | "wireframe"> = {}): AuraMaterialSpec {
   return carryMaterialRenderOptions("material.depth", options, depthPreviewMaterialBase, DEPTH_PREVIEW_CARRY);
 }
 
 function depthPreviewMaterialBase(options: AuraDepthPreviewMaterialOptions = {}): AuraMaterialSpec {
-  return Object.freeze({ kind: "depth-preview", depthPreview: Object.freeze(resolveDepthPreviewMaterialOptions(options)) });
+  const { packing, near, far, side, ...surface } = options;
+  if (packing !== undefined && packing !== "packed" && packing !== "normalized") throw new TypeError("material.depth: invalid packing");
+  for (const key of Object.keys(surface)) {
+    if (!depthSurfaceKeys.some(name => name === key)) throw new TypeError(`material.depth: unsupported option '${key}'`);
+  }
+  if (surface.alphaCutoff !== undefined && !(Number.isFinite(surface.alphaCutoff) && surface.alphaCutoff >= 0 && surface.alphaCutoff <= 1))
+    throw new RangeError("material.depth: alphaCutoff must be in [0, 1]");
+  const range = resolveDepthPreviewMaterialOptions({ near, far, side });
+  const output = packing ?? (Object.keys(surface).some(key => key !== "allowOverride") ? "normalized" : undefined);
+  return Object.freeze({ kind: "depth-preview", ...surface,
+    depthPreview: Object.freeze(output ? { ...range, packing: output } : range) });
 }
 
 export function normalMaterial(options: AuraNormalMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec {
@@ -801,12 +387,13 @@ function normalMaterialBase(options: AuraNormalMaterialOptions = {}): AuraMateri
     throw new TypeError("material.normal: options must be an object");
   }
   for (const key of Object.keys(options)) {
-    if (key !== "side") throw new TypeError(`material.normal: unsupported option '${key}'`);
+    if (!["side", "flatShading", "normalMap", "normalMapType", "normalScale", "bumpMap", "bumpScale", "texCoords"].includes(key)) throw new TypeError(`material.normal: unsupported option '${key}'`);
   }
   const side = options.side === undefined ? "front" : options.side;
   if (side !== "front" && side !== "back" && side !== "double") {
     throw new RangeError("material.normal: side must be front, back, or double");
   }
+  if (Object.keys(options).some(key => key !== "side")) return classicViewMaterial("normal", { ...options, side });
   return specialMaterial({
     glsl: { vertex: NORMAL_VERTEX_GLSL, fragment: NORMAL_FRAGMENT_GLSL },
     wgsl: { vertex: NORMAL_VERTEX_WGSL, fragment: NORMAL_FRAGMENT_WGSL },
@@ -842,13 +429,15 @@ export function shadowMaterial(options: AuraShadowMaterialOptions & AuraMaterial
 
 function shadowMaterialBase(options: AuraShadowMaterialOptions = {}): AuraMaterialSpec {
   const opacity = specialOpacity(options.opacity, "material.shadow");
-  const light = options.light === undefined ? "directional" : options.light;
-  if (light !== "directional" && light !== "point" && light !== "spot") {
-    throw new RangeError("material.shadow: light must be directional, point, or spot");
+  const light = options.light === undefined ? (options.lightIds ? "combined" : "directional") : options.light;
+  if (light !== "directional" && light !== "point" && light !== "spot" && light !== "combined") {
+    throw new RangeError("material.shadow: light must be directional, point, spot or combined");
   }
-  return specialMaterial({
-    glsl: { vertex: SPECIAL_SURFACE_VERTEX_GLSL, fragment: light === "directional" ? SHADOW_FRAGMENT_GLSL : punctualShadowFragmentGlsl(light) },
-    wgsl: { vertex: SPECIAL_SURFACE_VERTEX_WGSL, fragment: light === "directional" ? SHADOW_FRAGMENT_WGSL : punctualShadowFragmentWgsl(light) },
+  if (options.lightIds !== undefined && (!Array.isArray(options.lightIds) || !options.lightIds.length ||
+      options.lightIds.some(id => typeof id !== "string" || !id.trim()))) throw new RangeError("material.shadow: invalid lightIds");
+  const spec = specialMaterial({
+    glsl: { vertex: SPECIAL_SURFACE_VERTEX_GLSL, fragment: light === "combined" ? combinedShadow("glsl") : light === "directional" ? SHADOW_FRAGMENT_GLSL : punctualShadowFragmentGlsl(light) },
+    wgsl: { vertex: SPECIAL_SURFACE_VERTEX_WGSL, fragment: light === "combined" ? combinedShadow("wgsl") : light === "directional" ? SHADOW_FRAGMENT_WGSL : punctualShadowFragmentWgsl(light) },
     uniforms: {
       shadowColor: { type: "vec3", value: [...linearRgb(options.color ?? "#000000")] },
       shadowOpacity: { type: "f32", value: opacity }
@@ -857,66 +446,40 @@ function shadowMaterialBase(options: AuraShadowMaterialOptions = {}): AuraMateri
     depthWrite: false,
     ...(options.side === undefined ? {} : { side: options.side })
   }, "material.shadow");
+  return options.lightIds ? { ...spec, shadowLightIds: Object.freeze([...new Set(options.lightIds)]) } : spec;
 }
 
 /** `material.node`: a persistent graph or the TSL expression API (see the `material` namespace). */
-function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec {
-  if ("graph" in options) return shaderGraphMaterial(options);
-  if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined || options.shadowVisibilityNode !== undefined) {
-    return shaderGraphMaterial({ ...options, ...migrateTslShaderGraph(options) });
-  }
-  // Keep the established GLSL path for its imperative Fn/If/Loop surface.
-  // New output channels and WGSL use the typed graph adapter.
-  if (options.backend === "wgsl" || options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined) {
-    // r187 parity (s12): the TSL emitter writes WGSL too, so a `backend: "wgsl"` tree the graph adapter cannot
-    // express (Fn / If / Loop blocks, operations without a graph equivalent) takes the direct path, which used to
-    // be GLSL only. Trees the adapter accepts keep their established graph program.
-    const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
-    let migrated: ReturnType<typeof migrateTslShaderGraph>;
-    try {
-      migrated = migrateTslShaderGraph(options);
-    } catch (error) {
-      const outsideGraph = !lit && error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
-      if (!outsideGraph) throw error;
-      return materialNode(options);
-    }
-    return shaderGraphMaterial({
-      graph: migrated.graph,
-      uniforms: migrated.uniforms,
-      backend: options.backend,
-      transparent: options.transparent,
-      depthWrite: options.depthWrite,
-      depthTest: options.depthTest,
-      side: options.side,
-      blending: options.blending,
-      fog: options.fog,
-      defines: options.defines
-    });
-  }
-  return materialNode(options);
+function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions, renderer?: Renderer): AuraMaterialSpec {
+  if ("graph" in options) return shaderGraphMaterial(applyNodesHandler(options, renderer) ?? options);
+  return materialNode(options, renderer);
 }
 
 /** Builders that did not read `depthWrite` themselves. */
 const CARRY_DEPTH_WRITE = { extra: ["depthWrite"] } as const;
 /** `material.toon`: its banded form has neither `depthWrite` nor `side`. */
 const CARRY_DEPTH_WRITE_AND_SIDE = { extra: ["depthWrite", "side"] } as const;
-/**
- * `material.depth` draws a depth preview and needs the standard depth state it was built for; the three options that
- * leave it alone are carried.
- */
+/** Preview range and depth testing are independent. */
 const DEPTH_PREVIEW_CARRY = {
+  extra: ["depthWrite"],
   rejected: {
-    depthTest: "a depth preview is drawn with the depth test on",
-    depthFunc: "a depth preview is drawn with the \"less-equal\" depth function",
     blendEquation: "a depth preview is opaque",
     shadowSide: "a depth preview has no shadow pass of its own"
   }
 } as const;
 
 export const material = /* @__PURE__ */ lazyNamespace(() => ({
-  /** Complete explicit GLSL and WGSL stages. Numeric u_ uniforms use group 0 binding 0 in declaration order. */
-  raw: ({ attributes, ...stages }: RawMaterialOptions): AuraMaterialSpec => {
-    const custom = { ...stages, rawAttributes: { ...attributes } };
+  /** Copy a material specification, retaining live texture and asset handles. */
+  copy: (source: AuraMaterialSpec): AuraMaterialSpec => copyMaterialSpec(source),
+  /** Replace selected options without changing the source or its preset provenance. */
+  with: (source: AuraMaterialSpec, options: Partial<AuraMaterialSpec>): AuraMaterialSpec => copyMaterialSpec(source, options),
+  /** Typed, revision-keyed PBR surface and displacement hooks. */
+  pbrHooks,
+  /** Paired expressions with compiler-owned clipping and shadow coverage. */
+  clippedCustom,
+  /** Complete explicit GLSL and WGSL stages. Numeric uniforms use group 0 binding 0 in declaration order. */
+  raw: ({ attributes, transforms, ...stages }: RawMaterialOptions): AuraMaterialSpec => {
+    const custom = { ...stages, ...(transforms ? { rawTransforms: [...transforms] } : {}), rawAttributes: { ...attributes } };
     assertAuraCustomMaterialSpec(custom, "material.raw");
     return { kind: "custom", custom };
   },
@@ -993,7 +556,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * A shadow catcher: the surface itself is invisible and only the shadow that falls on it is drawn, in `color`
    * (default black) at `opacity` (default 1; 0 to 1, else `RangeError`). `light` picks whose shadow map it reads:
-   * `"directional"` (default), `"point"` or `"spot"`. The material is transparent and does not write depth.
+   * `"directional"` (default), `"point"`, `"spot"` or `"combined"`. Combined visibility multiplies the selected maps.
    *
    * @example
    * ```ts
@@ -1008,11 +571,16 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * ```
    */
   shadow: shadowMaterial,
+  velocity: velocityMaterial,
   graphRegistry,
+  nodeInstance,
   importNodeObjects,
   /** Node material from a persistent graph or the existing TSL expression API. */
-  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
+  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">, renderer?: Renderer): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.node", options, (input = options) => {
+      validateNodeSlots(input);
+      return nodeMaterial(input, renderer);
+    }),
 
   /**
    * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or

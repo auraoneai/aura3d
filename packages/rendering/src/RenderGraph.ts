@@ -105,7 +105,9 @@ export class RenderGraph {
 /** @internal Shared by graph execution and the instrumented renderer path. */
 export function guardRenderPassTarget({ device }: RenderPassContext, passName: string): (failed: boolean) => void {
   const boundBefore = device.getRenderTarget?.();
+  const finish = device.beginPassObservation?.(passName);
   return (failed) => {
+    finish?.(failed);
     if (boundBefore === undefined || (!failed && !devAssertsEnabled()) || device.getRenderTarget?.() === boundBefore) return;
     device.setRenderTarget(boundBefore);
     if (!failed) throw new Error(`Render pass "${passName}" left a different render target bound`);

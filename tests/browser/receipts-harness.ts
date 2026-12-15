@@ -9,7 +9,7 @@ import {
   scene,
   sceneKits
 } from "@aura3d/engine";
-import { postGraphV2LastOutcome, postV2ModulesReady } from "@aura3d/rendering";
+import { postV2ModulesReady } from "@aura3d/rendering";
 import { assets } from "../../src/aura-assets";
 
 /**
@@ -275,10 +275,13 @@ function cardScene(id: EffectVariantId) {
 
 function effectScene(id: EffectVariantId) {
   if (id === "fx-ao-room-off" || id === "fx-ao-room") {
-    return occlusionRoom(effects.ambientOcclusion({ name: "room ambient occlusion", intensity: id === "fx-ao-room" ? 1 : 0, radius: 0.6 }));
+    // Measure the indirect attenuation alone, before the optional bounce-light compensation.
+    return occlusionRoom(effects.ambientOcclusion({
+      name: "room ambient occlusion", intensity: id === "fx-ao-room" ? 2 : 0, radius: 0.6, multiBounce: false
+    }));
   }
   if (id === "fx-contact-room-off" || id === "fx-contact-room") {
-    return occlusionRoom(effects.contactShadows({ name: "room contact shadows", intensity: id === "fx-contact-room" ? 1 : 0, length: 0.5 }));
+    return occlusionRoom(effects.contactShadows({ intensity: id === "fx-contact-room" ? 1 : 0, length: 0.5 }));
   }
   if (id === "fx-card-off" || id === "fx-card-contrast") return cardScene(id);
   // One shared body for every variant: a typed GLB subject (keeps the production bridge
@@ -303,6 +306,10 @@ function effectScene(id: EffectVariantId) {
     }).position(-1.6, 0.4, -3.2).scale([0.8, 0.8, 0.8]))
     .add(lights.directional({ name: "receipt key", position: [2.6, 4.2, 2.4], intensity: 2 }));
 
+  // Keep both sides of the comparison on the same display-grade route.
+  if (id !== "fx-color-grade-desaturate" && id !== "fx-color-grade-contrast") {
+    builder.add(effects.colorGrade({ name: "receipt grade identity" }));
+  }
   switch (id) {
     case "fx-color-grade-desaturate":
       builder.add(effects.colorGrade({ name: "receipt grade desaturate", saturation: 0 }));
@@ -315,7 +322,7 @@ function effectScene(id: EffectVariantId) {
       builder.add(effects.vignette({ name: "receipt vignette", intensity: 0.5, smoothness: 2, roundness: 1 }));
       break;
     case "fx-depth-of-field":
-      builder.add(effects.depthOfField({ name: "receipt depth of field", focus: 0.02, aperture: 1, maxBlur: 8 }));
+      builder.add(effects.depthOfField({ name: "receipt depth of field", focusDistance: 1, fStop: 1.4, focalLength: 50, maxBlur: 8 }));
       break;
     default:
       break;
@@ -327,6 +334,8 @@ async function renderEffect(id: EffectVariantId): Promise<FrameResult> {
   const app = createAuraApp(stage(), {
     pixelRatio: 1,
     resize: false,
+    // Disable tier-dependent 6.0 defaults. Explicit scene effect nodes remain active.
+    effects: false,
     renderer: { qualityProfile: "production" },
     scene: effectScene(id)
   });
@@ -423,6 +432,8 @@ async function renderContactMask(id: ContactMaskVariant): Promise<ContactMaskFra
   const app = createAuraApp(stage(), {
     pixelRatio: 1,
     resize: false,
+    // Disable tier-dependent 6.0 defaults. Explicit scene effect nodes remain active.
+    effects: false,
     renderer: { qualityProfile: "production" },
     scene: contactMaskScene(spec)
   });
@@ -538,6 +549,10 @@ async function renderKit(id: KitId): Promise<KitRunResult> {
     const first = await capture(app, `${id}:t0`);
     await settle(app, 90);
     const second = await capture(app, `${id}:t1`);
+    const { structuralScore } = kit.diagnostics;
+    if (structuralScore === undefined || !Number.isFinite(structuralScore)) {
+      throw new Error(`Missing finite structural score for ${id}`);
+    }
     return {
       id,
       frames: [first, second],
@@ -545,7 +560,7 @@ async function renderKit(id: KitId): Promise<KitRunResult> {
         nodeCount: kit.diagnostics.nodeCount,
         problems: kit.diagnostics.problems.map((problem) => typeof problem === "string" ? problem : JSON.stringify(problem)),
         effectCount: kit.diagnostics.effectCount,
-        structuralScore: kit.diagnostics.structuralScore
+        structuralScore
       }
     };
   } finally {
@@ -571,6 +586,14 @@ async function capture(app: AuraApp, key: string): Promise<FrameResult> {
   pixelSizes.set(key, { width: canvas.width, height: canvas.height });
   const diagnostics = app.diagnostics();
   const postprocess = diagnostics.renderer?.postprocess;
+  // Mounted apps report execution per canvas and view. The unscoped renderer
+  // getter cannot identify which frame produced this receipt.
+  const post = diagnostics.post as {
+    pipeline?: string;
+    stagesRan?: readonly string[];
+    skipped?: readonly string[];
+    views?: readonly { outcome: string | null }[];
+  } | undefined;
   return {
     key,
     pngBase64: shot.dataUrl.slice(shot.dataUrl.indexOf(",") + 1),
@@ -585,10 +608,10 @@ async function capture(app: AuraApp, key: string): Promise<FrameResult> {
       fallbackPasses: [...(postprocess?.fallbackPasses ?? [])],
       ambientOcclusionPass: postprocess?.ambientOcclusionPass ?? false,
       post: {
-        pipeline: String((diagnostics as { post?: { pipeline?: string } }).post?.pipeline ?? "none"),
-        v2Outcome: postGraphV2LastOutcome(),
-        stagesRan: [...((diagnostics as { post?: { stagesRan?: readonly string[] } }).post?.stagesRan ?? [])],
-        skipped: [...((diagnostics as { post?: { skipped?: readonly string[] } }).post?.skipped ?? [])]
+        pipeline: String(post?.pipeline ?? "none"),
+        v2Outcome: post?.views?.length === 1 ? post.views[0]!.outcome : null,
+        stagesRan: [...(post?.stagesRan ?? [])],
+        skipped: [...(post?.skipped ?? [])]
       }
     }
   };

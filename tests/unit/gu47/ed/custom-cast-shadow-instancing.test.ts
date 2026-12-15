@@ -7,8 +7,12 @@
  *  - a vertex stage reading `instanceMatrix` / `instanceColor` draws every instance in one call (forward and depth).
  */
 import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
 import { createCustomShaderMaterial } from "../../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { DepthPass, ForwardPass, Geometry, MockRenderDevice, PBRMaterial, globalShaderSource, type RenderItem } from "../../../../packages/rendering/src";
+import { Texture } from "../../../../packages/rendering/src/Texture";
+import { TextureBinding } from "../../../../packages/rendering/src/TextureBinding";
+import { UniformsGroup } from "../../../../packages/rendering/src/UniformsGroup";
 import { customDepthShaderKeyOf } from "../../../../packages/rendering/src/DepthPass";
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -165,5 +169,109 @@ describe("GU47 ED-5 instanced material.custom", () => {
     expect(many).toHaveLength(3);
     expect(Array.from(many[2]!.uniforms!.get("u_modelMatrix") as ArrayLike<number>)).toEqual(translation(1, 0, 0));
     perInstance.dispose();
+  });
+});
+
+describe("portable shadow stages", () => {
+  const wgsl = { fragment: "@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0); }" };
+  const glsl = { fragment: FRAGMENT };
+  const shadowDepth = {
+    glsl: "out vec4 depth; void main() { if (u_time < 0.0) discard; depth = vec4(vec3(gl_FragCoord.z), 1.0); }",
+    wgsl: "@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f { if (aura.u_time < 0.0) { discard; } return vec4f(p.zzz, 1.0); }"
+  };
+  const shadowDistance = {
+    glsl: shadowDepth.glsl.replace("u_time", "u_shadowPoint.w"),
+    wgsl: shadowDepth.wgsl.replace("aura.u_time", "aura.u_shadowPoint.w")
+  };
+  it("validates both shadow fragments before registering a material", () => {
+    expect(() => createCustomShaderMaterial({ glsl, wgsl, castShadow: true, shadowDepth,
+      shadowDistance: { ...shadowDistance, wgsl: "" } })).toThrow(/shadowDistance/);
+    expect(() => createCustomShaderMaterial({ glsl, lightVisibility: true })).toThrow(/paired GLSL/);
+  });
+
+  it("publishes shared uniform declarations for both shadow pairs with one marker per stage", () => {
+    const group = new UniformsGroup("shadowData", [{ name: "offset", type: "vec4", value: [0, 0, 0, 1] }]);
+    const material = createCustomShaderMaterial({ glsl, wgsl, castShadow: true, shadowDepth, shadowDistance, uniformGroups: [group] });
+    try {
+      const declarations = group.declarations(0);
+      for (const key of [material.customDepthShaderKey!, material.customDistanceShaderKey!]) {
+        const program = globalShaderSource(key)!;
+        for (const pair of [program, program.webgpu!]) {
+          for (const stage of [pair.vertex, pair.fragment]) {
+            expect(stage).toContain(pair === program ? declarations.glsl : declarations.wgsl);
+            expect(stage.match(/@aura3d-portable:/g)).toHaveLength(1);
+            expect(stage).toContain(program.marker);
+          }
+        }
+      }
+    } finally { material.dispose(); group.dispose(); }
+  });
+
+  it("submits point and directional fragments with the common vertex and retires both programs", () => {
+    const material = createCustomShaderMaterial({ glsl, wgsl, castShadow: true, shadowDepth, shadowDistance });
+    const depth = material.customDepthShaderKey!, point = material.customDistanceShaderKey!;
+    const geometry = Geometry.triangle(), device = new MockRenderDevice();
+    try {
+      const pointProgram = globalShaderSource(point)!;
+      expect(pointProgram.portableBindings?.map(binding => binding.name)).toContain("u_shadowPoint");
+      expect(pointProgram.vertex.replace(point, depth)).toEqual(globalShaderSource(depth)!.vertex);
+      device.beginFrame(32, 32);
+      for (const shadowPoint of [undefined, [1, 2, 3, 8] as const]) {
+        new DepthPass({ casters: [{ geometry, material }], timeSeconds: 4, shadowPoint })
+          .execute({ device, width: 32, height: 32 });
+      }
+      expect(device.drawCommands[0]!.uniforms!.get("u_time")).toBe(4);
+      expect(device.drawCommands[0]!.uniforms!.has("u_shadowPoint")).toBe(false);
+      expect(device.drawCommands[1]!.uniforms!.get("u_shadowPoint")).toEqual([1, 2, 3, 8]);
+      device.endFrame();
+    } finally { material.dispose(); geometry.dispose(); device.dispose(); }
+    expect(globalShaderSource(point)).toBeUndefined();
+    expect(globalShaderSource(depth)).toBeUndefined();
+  });
+
+  it("draws a visibility-only receiver under a scene cube without requiring graph IBL", () => {
+    const material = createCustomShaderMaterial({ lightVisibility: true,
+      glsl: { fragment: "out vec4 color; void main() { color = vec4(a3dLightVisibility(0, vec3(0.0), vec3(0.0,1.0,0.0), gl_FragCoord.xyz)); }" },
+      wgsl: { fragment: "@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f { return vec4f(a3dLightVisibility(0, vec3f(0.0), vec3f(0.0,1.0,0.0), p.xyz)); }" }
+    });
+    const texture = new Texture({ width: 1, height: 1, dimension: "cube", label: "road-environment",
+      cubeFaces: (["px", "nx", "py", "ny", "pz", "nz"] as const).map(face => ({
+        face, mipLevels: [{ width: 1, height: 1, data: new Uint8Array([64, 128, 192, 255]) }]
+      })) });
+    const geometry = Geometry.litCube(1);
+    const device = new MockRenderDevice();
+    try {
+      const environmentCube = new TextureBinding({ name: "u_environmentCube", texture, expectedDimension: "cube" });
+      device.beginFrame(8, 8);
+      new ForwardPass({ items: [{ geometry, environmentCube, material, modelMatrix: IDENTITY, label: "road" }] })
+        .execute({ device, width: 8, height: 8 });
+      device.endFrame();
+      expect(device.drawCommands).toHaveLength(1);
+      expect(device.drawCommands[0]!.uniforms!.has("u_graphGlobalEnvCube")).toBe(false);
+    } finally { geometry.dispose(); texture.dispose(); material.dispose(); device.dispose(); }
+  });
+
+  it("uses graph light visibility with the active cascade, point, local and contact packets", () => {
+    const material = createCustomShaderMaterial({ lightVisibility: true,
+      glsl: { fragment: "out vec4 color; void main() { color = vec4(a3dLightVisibility(0, vec3(0.0), vec3(0.0,1.0,0.0), gl_FragCoord.xyz)); }" },
+      wgsl: { fragment: "@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f { return vec4f(a3dLightVisibility(0, vec3f(0.0), vec3f(0.0,1.0,0.0), p.xyz)); }" }
+    });
+    try {
+      for (const sun of [1, 16 | 32]) {
+        const variant = material.graphShadowVariant(material.shaderKey, sun | 2 | 8 | 128)!;
+        const pair = globalShaderSource(variant)!;
+        for (const stage of [pair.fragment, pair.webgpu!.fragment]) {
+          for (const symbol of ["auraGraphSampleLight", "auraGraphAtlasShadow", "auraGraphPointShadow", "auraGraphContactShadow",
+            sun === 1 ? "u_shadowPcss" : "u_graphCascadePcss"]) expect(stage).toContain(symbol);
+          expect(stage).not.toContain("u_spotShadowMapTexture");
+        }
+        const validation = spawnSync("glslangValidator", ["--stdin", "-S", "frag"], { input: pair.fragment, encoding: "utf8" });
+        if (!validation.error) expect(validation.status, validation.stdout).toBe(0);
+        expect(pair.webgpu!.fragment).not.toContain("material.");
+        const names = pair.portableBindings!.map(binding => binding.name);
+          expect(new Set(names).size).toBe(names.length);
+          expect(names).toContain(sun === 1 ? "u_shadowPcss" : "u_graphCascadePcss");
+      }
+    } finally { material.dispose(); }
   });
 });

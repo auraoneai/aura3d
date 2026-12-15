@@ -1,0 +1,40 @@
+{
+  "capability": "scenekits-humanoidWalk",
+  "version": "5.9.1",
+  "gitSha": "99dc02fcb9a3eb987be89a04d161c77633d8b77a",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "sceneKits.humanoidWalk() via createAuraApp(canvas, kit.toAppOptions()), 480x270, pixelRatio 1",
+  "frames": [
+    {
+      "file": "evidence/receipts/scenekits-humanoidWalk/5.9.1/t0.png",
+      "sha256": "5d804271f268160c46661d8c5ab25ff57b4659d57f76b3e18df439970d965b66",
+      "meanLuma": 191.7524,
+      "nonBlackRatio": 0.9943,
+      "label": "frame 0"
+    },
+    {
+      "file": "evidence/receipts/scenekits-humanoidWalk/5.9.1/t90.png",
+      "sha256": "b4a241550c34a8a2c3b39d03a2bde4d4f8086de577424b1a7be5a3013d451f05",
+      "meanLuma": 162.2,
+      "nonBlackRatio": 0.9974,
+      "label": "frame after 90 fixed steps (1.5 s)"
+    }
+  ],
+  "tests": [
+    "tests/browser/scenekits-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T05:03:34.235Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "noKitProblems": true,
+    "nonBlackRatioAtLeast2pc": true,
+    "lumaSpreadAtLeast3": true,
+    "atLeast6ColourBuckets": true,
+    "framesDifferOverTime": true,
+    "drawCalls": 9,
+    "motionChangedPixelFraction": 0.9965,
+    "kitNodeCount": 11,
+    "kitStructuralScore": 5
+  }
+}

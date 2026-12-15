@@ -14,6 +14,7 @@ import type {
   OutputPassLike,
   OutputPassOptions
 } from "../contracts/output";
+import { toneCurveUniform } from "./customToneCurve";
 import { DEFAULT_TONE_MAPPING } from "../contracts/output";
 import { Geometry } from "../Geometry";
 import { DEFAULT_RENDER_STATE } from "../Material";
@@ -202,6 +203,7 @@ export class OutputPass implements OutputPassLike, DisposableResource {
       if (!Object.prototype.hasOwnProperty.call(TONE_MAP_OPERATOR_FUNCTIONS, toneMapping)) {
         throw new Error(`OUTPUT_TONE_MAPPING_UNSUPPORTED:${String(toneMapping)}`);
       }
+      const curve = toneMapping === "custom" ? toneCurveUniform(options.customToneCurve) : undefined;
       const legacyNeutral = usesLegacyNeutralCurve(toneMapping, options.neutralCurve);
       const requestedColorSpace = options.outputColorSpace === undefined
         ? (output === "canvas" ? this.device.getOutputColorSpaceNegotiation?.()?.requested : undefined) ?? "srgb"
@@ -316,6 +318,7 @@ export class OutputPass implements OutputPassLike, DisposableResource {
         uniforms.set("u_coverage", new TextureBinding({ name: "u_coverage", texture: coverageTexture, required: true }));
       }
       uniforms.set("u_exposure", options.exposure);
+      if (curve) uniforms.set("u_toneCurve", [...curve]);
       uniforms.set("u_dither", options.deferMaterialOutput ? -1 : options.dithering ? 1 : 0);
       if (this.device.kind === "webgpu") {
         const outputHeight = output === "canvas" ? this.device.captureState().get("viewportHeight") : output.height;

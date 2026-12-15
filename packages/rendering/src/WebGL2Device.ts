@@ -1,4 +1,8 @@
-import { cellScale, COLOR_CELLS_GLSL } from "./post/ColorCells";
+import { describeOutputColor } from "./RenderDevice";
+import { deriveUnlitMultiviewVertex } from "./shaders/xrMultiview.glsl";
+import { captureContext, reserveSurface, resetForeignState } from "./webgl2/ContextScope";
+import { noteEffectiveSamples, PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
+import { describeDepthAttachment } from "./DepthBinding";
 import { stereoUniforms, type StereoComposite, STEREO_GLSL } from "./post/StereoComposite";
 import { FIRST_SHARED_UNIFORM, MAX_SHARED_UNIFORMS } from "./UniformsGroup";
 import { temporalAccumulationWeight } from "./TemporalMath";
@@ -83,6 +87,7 @@ import {
   type BloomQualityPreset,
 } from "./postprocess/NativeBloomPyramid";
 import { WebGL2Counters } from "./webgl2/Counters";
+import { disposeWebGL2DeviceTiming } from "./quality/DeviceProbe";
 import { createWebGL2DeviceProbe } from "./webgl2/Probe";
 import type { DeviceCounters, DeviceProbe } from "./contracts/device";
 import type { WebGL2DeviceHost } from "./webgl2/DeviceHost";
@@ -95,7 +100,8 @@ import { WebGL2SamplerRegistry } from "./webgl2/Samplers";
 import { canMultiDraw, WebGL2DrawCallBinder, type StaticUnlitPairUniformPlan, type GeneratedStaticUnlitPairUniformPlan } from "./webgl2/MultiDraw";
 import { AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock";
 import { WebGL2ReadbackProbe } from "./webgl2/Probe";
-import { WebGL2LegacyPostPipeline } from "./webgl2/LegacyPost";
+import { registerWebGL2Identity } from "./webgl2/DeviceIdentity";
+import { executePostGraphWebGL2, WebGL2LegacyPostPipeline } from "./webgl2/LegacyPost";
 import { DEFAULT_BLOOM_FUSION, type BloomFusionConfig } from "./webgl2/BloomFusion";
 import { cubeFaceTarget, rgba8TextureInternalFormat, textureUploadFormat, resolveRenderTargetFormat, renderTargetSampleFilter, resolveCompressedTextureFormat, magFilter, minFilter, addressMode } from "./webgl2/TextureFormats";
 import { beginWebGL2TargetPixelRead, readWebGL2TargetPixels, webgl2FormatMaxSamples, webgl2NamedDepthStorage, webgl2RenderTargetFormatSupport, type WebGL2TargetRead } from "./webgl2/ColorFormats";
@@ -108,7 +114,7 @@ import { deriveStaticBatchUnlitShaderSource, inspectStaticBatchUnlitProgram } fr
 import { WebGLBatchSubmissionState } from "./webgl2/BatchExecutionCapability";
 import { planStaticUnlitPair, type StaticUnlitPairPlanInput, type StaticUnlitPairRect } from "./renderer/StaticUnlitPairPlan";
 import { planStaticGeneratedUnlitPair, type StaticGeneratedUnlitPairPlanInput } from "./renderer/StaticGeneratedUnlitPairPlan";
-import { deriveStaticGeneratedUnlitPairSource, getRecordedStaticGeneratedUnlitSources, inspectStaticGeneratedUnlitPairProgram } from "./webgl2/StaticGeneratedUnlitShader";
+import { deriveGeneratedUnlitMultiviewSource, deriveStaticGeneratedUnlitPairSource, getRecordedStaticGeneratedUnlitSources, inspectStaticGeneratedUnlitPairProgram } from "./webgl2/StaticGeneratedUnlitShader";
 import { computeProgramKey, type ProgramFeatures } from "./contracts/program";
 import type { GaussianSplatColorAdapter } from "./GaussianSplatColorComposite";
 import { deriveShaderDataLayout } from "./webgpu/ShaderDataLayout";
@@ -509,17 +515,7 @@ function renderTargetTextureBytes(descriptor: RenderTargetDescriptor): number {
   return total;
 }
 
-/**
- * MAX_TEXTURE_SIZE of the canvas's WebGL2 context (4096 when unavailable).
- * Lives in the device owner file so callers never touch getContext
- * themselves (single-renderer gate). Moved from the engine's deleted
- * safe-basic webglRuntime in Live Fix E6.
- */
-export function webGL2MaxTextureSize(canvas: HTMLCanvasElement): number {
-  // If this probe creates the context before the device does, it must not
-  // lock the canvas into the browser's default stencil:false configuration.
-  return Number(canvas.getContext("webgl2", { stencil: true })?.getParameter(WebGL2RenderingContext.MAX_TEXTURE_SIZE) ?? 4096);
-}
+export { webGL2MaxTextureSize } from "./RenderBackend";
 
 /** C-08 named uniform-block → binding-point assignment applied post-link (T0-02). */
 const NAMED_UNIFORM_BLOCK_BINDINGS: ReadonlyArray<readonly [blockName: string, binding: number]> = [
@@ -528,6 +524,8 @@ const NAMED_UNIFORM_BLOCK_BINDINGS: ReadonlyArray<readonly [blockName: string, b
 ];
 
 export interface WebGL2DeviceOptions {
+  /** Borrow an existing WebGL2 context on this exact canvas until disposal. The host retains ownership. */
+  readonly context?: WebGL2RenderingContext;
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   readonly antialias?: boolean;
   readonly alpha?: boolean;
@@ -545,7 +543,7 @@ export interface WebGL2DeviceOptions {
  * `frame`: one `getError` per frame.
  * `sampled`: `getError` on the first 30 frames after the device is created or restored, on any frame in which a
  * GPU resource or program was created or released, every 60th frame, and on every frame while an error is outstanding.
- * `off` (default): no frame error polling.
+ * `off` (default): no frame error polling. Repeated gl.getError calls force a synchronous CPU/GPU sync.
  */
 export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled" | "off";
 
@@ -1116,7 +1114,29 @@ export class WebGL2Device implements RenderDevice {
     if (alphaMode !== undefined && options.alpha !== undefined && options.alpha !== (alphaMode !== "opaque")) {
       throw new RenderDeviceError("Canvas alpha and presentation mode disagree", "OUTPUT_ALPHA_MODE_UNAVAILABLE", { alpha: options.alpha, alphaMode });
     }
-    const gl = options.canvas.getContext("webgl2", {
+    if (!options.canvas) throw new RenderDeviceError("WebGL2 requires a canvas", "MISSING_CANVAS");
+    const release = reserveSurface(options.canvas);
+    let restore: (() => void) | undefined;
+    try {
+    const borrowed = options.context;
+    if (borrowed !== undefined) {
+      if (!borrowed || borrowed.canvas !== options.canvas || typeof borrowed.createVertexArray !== "function" ||
+          typeof borrowed.getIndexedParameter !== "function") {
+        throw new RenderDeviceError("Expected a WebGL2 context for this canvas", "WEBGL2_CONTEXT_MISMATCH");
+      }
+      const attrs = borrowed.getContextAttributes();
+      if (!attrs || borrowed.isContextLost()) throw new RenderDeviceError("Borrowed context is lost", "CONTEXT_LOST");
+      if (!attrs.depth || (options.preserveDrawingBuffer && !attrs.preserveDrawingBuffer) ||
+          (options.antialias !== undefined && attrs.antialias !== options.antialias) ||
+          (options.alpha !== undefined && attrs.alpha !== options.alpha) ||
+          (alphaMode && (attrs.alpha !== (alphaMode !== "opaque") || (attrs.alpha && attrs.premultipliedAlpha !== (alphaMode === "premultiplied"))))) {
+        throw new RenderDeviceError("Borrowed context attributes are incompatible", "WEBGL2_CONTEXT_ATTRIBUTES");
+      }
+      restore = captureContext(borrowed);
+      resetForeignState(borrowed);
+      borrowed.bindFramebuffer(borrowed.FRAMEBUFFER, null);
+    }
+    const gl = borrowed ?? options.canvas.getContext("webgl2", {
       antialias: options.antialias ?? true,
       alpha: alphaMode === undefined ? options.alpha ?? false : alphaMode !== "opaque",
       // Browsers default this to false. A previously acquired context can still
@@ -1129,7 +1149,56 @@ export class WebGL2Device implements RenderDevice {
     if (!gl) {
       throw new RenderDeviceError("WebGL2 is not available for the provided canvas", "WEBGL2_UNAVAILABLE");
     }
-    return new WebGL2Device(gl as WebGL2RenderingContext, options.canvas, options.errorCheckMode ?? "off", options.textureBudgetPolicy);
+    const webgl = gl as WebGL2RenderingContext;
+    const samples = typeof webgl.SAMPLES === "number" ? Number(webgl.getParameter(webgl.SAMPLES)) : 0;
+    const device = new WebGL2Device(webgl, options.canvas, options.errorCheckMode ?? "off", options.textureBudgetPolicy);
+    device.canvasSamples = Math.max(1, samples || 1);
+    device.requestedCanvasSamples = borrowed ? device.canvasSamples : options.antialias === false ? 1 : 4;
+    device.releaseSurface = () => {
+      try { if (device.generation === 0) restore?.(); }
+      finally { release(); }
+    };
+    return device;
+    } catch (error) {
+      try { restore?.(); } finally { release(); }
+      throw error;
+    }
+  }
+
+  private canvasSamples = 1;
+  private requestedCanvasSamples = 1;
+  private releaseSurface?: () => void;
+  private externalScope = false;
+
+  resetState(): void {
+    this.host.lifecycle.assertAlive();
+    if (this.host.lifecycle.frameActive || this.externalScope) throw new RenderDeviceError("Context busy", "FRAME_ALREADY_ACTIVE");
+    if (this.gl.isContextLost()) throw new RenderDeviceError("Context lost", "CONTEXT_LOST");
+    this.stateCache.invalidate();
+    this.clipControlState = null;
+    resetForeignState(this.gl);
+    this.setRenderTarget(this.host.activeRenderTarget);
+  }
+
+  withExternalContext<T>(action: (gl: WebGL2RenderingContext) => T): T {
+    this.host.lifecycle.assertAlive();
+    if (this.host.lifecycle.frameActive || this.externalScope) throw new RenderDeviceError("Context busy", "FRAME_ALREADY_ACTIVE");
+    if (this.gl.isContextLost()) throw new RenderDeviceError("Context lost", "CONTEXT_LOST");
+    const generation = this.generation;
+    const restore = captureContext(this.gl);
+    this.externalScope = true;
+    try {
+      const result = action(this.gl);
+      if (typeof (result as { then?: unknown } | null)?.then === "function") {
+        throw new RenderDeviceError("Context scope must be synchronous", "ASYNC_CONTEXT_SCOPE");
+      }
+      if (generation !== this.generation || this.gl.isContextLost()) throw new RenderDeviceError("Context lost", "CONTEXT_LOST");
+      return result;
+    } finally {
+      this.externalScope = false;
+      this.stateCache.invalidate();
+      if (!this.disposed && this.generation === generation) restore();
+    }
   }
 
   private constructor(
@@ -1239,7 +1308,10 @@ export class WebGL2Device implements RenderDevice {
       for (const cancel of [...this.cancelParallelCompiles]) cancel();
       disposeNativePostEffectsForHost(host);
     });
-    host.lifecycle.onDeviceRestored(() => this.textureResidencyAdapter?.restore());
+    host.lifecycle.onDeviceRestored(() => {
+      this.passSurfaces.beginFrame();
+      this.textureResidencyAdapter?.restore();
+    });
     this.probe = createWebGL2DeviceProbe(gl);
 
   }
@@ -1484,7 +1556,7 @@ export class WebGL2Device implements RenderDevice {
       }
     }
     const supported: RenderOutputColorSpace[] = this.displayP3Verified ? ["srgb", "display-p3"] : ["srgb"];
-    const result: RenderOutputColorSpaceNegotiation = { requested, active, supported, ...(fallbackReason ? { fallbackReason } : {}) };
+    const result: RenderOutputColorSpaceNegotiation = describeOutputColor({ requested, active, supported, ...(fallbackReason ? { fallbackReason } : {}) });
     // A nested same-space query must not erase the frame's original request.
     if (!this.displayOutputScope) this.outputColorSpaceNegotiation = result;
     return result;
@@ -1502,7 +1574,7 @@ export class WebGL2Device implements RenderDevice {
     if (fallback.active !== "srgb") {
       throw new RenderDeviceError("Unable to verify the sRGB drawing buffer", "OUTPUT_COLOR_SPACE_UNVERIFIED");
     }
-    const result: RenderOutputColorSpaceNegotiation = Object.freeze({
+    const result: RenderOutputColorSpaceNegotiation = describeOutputColor({
       requested,
       active: "srgb",
       supported: Object.freeze([...fallback.supported]),
@@ -1621,11 +1693,42 @@ export class WebGL2Device implements RenderDevice {
 
   beginFrame(width: number, height: number): void {
     this.assertOutsideGaussianSplatDraw();
+    if (this.externalScope) throw new RenderDeviceError("Context busy", "FRAME_ALREADY_ACTIVE");
     this.host.lifecycle.beginFrame(width, height);
+    this.passSurfaces.beginFrame(this.canvasSamples, this.requestedCanvasSamples);
     // A restored context starts with default clip control; re-assert the frame's.
     this.syncClipControl();
     this.primitiveCounts = { triangles: 0, lines: 0, points: 0 };
     this.currentFrameToken = this.host.lifecycle.frameActive && !this.host.contextLost ? {} : null;
+  }
+
+  capturePostPassState(): () => void {
+    const gl = this.gl;
+    const target = this.getRenderTarget();
+    const restoreView = this.host.lifecycle.captureFrameView();
+    const convention = this.getDepthConvention();
+    const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    const draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const depthTest = gl.isEnabled(gl.DEPTH_TEST);
+    const depthMask = gl.getParameter(gl.DEPTH_WRITEMASK);
+    const depthFunc = gl.getParameter(gl.DEPTH_FUNC);
+    const clearDepth = gl.getParameter(gl.DEPTH_CLEAR_VALUE);
+    return () => {
+      this.stateCache.invalidate();
+      try {
+        this.setRenderTarget(target);
+        if (convention !== this.getDepthConvention()) this.setDepthConvention(convention);
+        restoreView();
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw);
+        gl.viewport(viewport[0]!, viewport[1]!, viewport[2]!, viewport[3]!);
+        if (depthTest) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(depthMask);
+        gl.depthFunc(depthFunc);
+        gl.clearDepth(clearDepth);
+      } finally { this.stateCache.invalidate(); }
+    };
   }
 
   resetFrameView(): void {
@@ -1658,30 +1761,55 @@ export class WebGL2Device implements RenderDevice {
 
   get xrGLContext(): WebGL2RenderingContext { return this.gl; }
 
-  private xrStereo?: { transform: readonly number[]; fallback: boolean };
+  private xrStereo?: { transform: readonly number[]; rightVP: readonly number[] | undefined; fallback: boolean };
+  private xrGenerated?: { ordinary: ShaderSources; program: RenderShaderProgram };
   private xrUnlit?: RenderShaderProgram;
 
   /** A false result asks the presentation driver to replay into individual slices. */
-  withXRMultiview(transform: readonly number[], draw: () => void): boolean {
+  withXRMultiview(transform: readonly number[], draw: () => void, rightVP?: readonly number[]): boolean {
     if (this.xrStereo) throw new Error("Nested XR multiview draw");
-    const stereo = { transform, fallback: false };
+    if (transform.length !== 16 || !transform.every(Number.isFinite) ||
+        (rightVP && (rightVP.length !== 16 || !rightVP.every(Number.isFinite)))) return false;
+    const stereo = { transform, rightVP, fallback: false };
     this.xrStereo = stereo;
     try { draw(); return !stereo.fallback; }
     finally { delete this.xrStereo; }
   }
 
+  declineXRMultiview(): boolean {
+    if (!this.xrStereo) return false;
+    this.xrStereo.fallback = true;
+    return true;
+  }
+
   private stereoCommand(command: DrawCommand): DrawCommand | null {
     const stereo = this.xrStereo!;
-    if (stereo.fallback || command.renderState?.blend || !command.shader ||
-        this.staticUnlitOrdinaryPrograms.get(command.shader) !== this.shaderGeneration) return null;
+    const state = command.renderState;
+    if (stereo.fallback || state?.blend || (state?.blendMode && state.blendMode !== "opaque") ||
+        !command.shader || command.shader.disposed) return null;
+    const generated = this.staticGeneratedOrdinaryPrograms.get(command.shader);
+    if (generated) {
+      if (!stereo.rightVP || generated.generation !== this.shaderGeneration ||
+          !staticGeneratedReflectionCurrent(command.shader, generated.reflection)) return null;
+      const ordinary = generated.sources;
+      if (!this.xrGenerated || this.xrGenerated.program.disposed ||
+          (this.xrGenerated.program as WebGL2ShaderProgram).nativeInvalid ||
+          this.xrGenerated.ordinary.vertex !== ordinary.vertex || this.xrGenerated.ordinary.fragment !== ordinary.fragment) {
+        try {
+          const program = this.createShaderProgram(deriveGeneratedUnlitMultiviewSource(ordinary));
+          this.xrGenerated?.program.dispose();
+          this.xrGenerated = { ordinary, program };
+        } catch { return null; }
+      }
+      const uniforms = new Map(command.uniforms);
+      uniforms.set("u_xrRightVP", stereo.rightVP);
+      return { ...command, shader: this.xrGenerated.program, uniforms };
+    }
+    if (this.staticUnlitOrdinaryPrograms.get(command.shader) !== this.shaderGeneration) return null;
     if (!this.xrUnlit || this.xrUnlit.disposed || (this.xrUnlit as WebGL2ShaderProgram).nativeInvalid) {
       const source = getStaticUnlitSources()?.ordinary;
       if (!source) return null;
-      // Right VP × inverse(left VP) maps the original clip position into eye 1.
-      const vertex = source.vertex
-        .replace("#version 300 es", "#version 300 es\n#extension GL_OVR_multiview2 : require")
-        .replace("void main() {", "layout(num_views = 2) in;\nuniform mat4 u_xrRightFromLeft;\nvoid xrVertex() {")
-        + "\nvoid main() { xrVertex(); if (gl_ViewID_OVR == 1u) gl_Position = u_xrRightFromLeft * gl_Position; }";
+      const vertex = deriveUnlitMultiviewVertex(source.vertex);
       try { this.xrUnlit = this.createShaderProgram({ ...source, vertex }); }
       catch { return null; }
     }
@@ -1691,6 +1819,7 @@ export class WebGL2Device implements RenderDevice {
   }
 
   draw(command: DrawCommand): void {
+    if (command.indirect) throw new RenderDeviceError("Indirect draws require WebGPU", "INDIRECT_DRAW_UNSUPPORTED");
     this.host.lifecycle.assertFrame();
     let effectiveCommand = command;
     if (this.gaussianSplatBorrowedDepth) {
@@ -2184,6 +2313,7 @@ export class WebGL2Device implements RenderDevice {
     this.assertOutsideGaussianSplatDraw();
     this.host.lifecycle.assertFrame();
     for (const command of draws as readonly DrawCommand[]) {
+      if (command.indirect) throw new RenderDeviceError("Indirect draws require WebGPU", "INDIRECT_DRAW_UNSUPPORTED");
       this.validateStencilAttachment(command);
       this.validateDrawAttachmentHazards(command);
     }
@@ -2203,6 +2333,7 @@ export class WebGL2Device implements RenderDevice {
    * for validating draw compatibility, callbacks and resource lifetimes.
    */
   supportsMultiDrawElementsInstanced(): boolean {
+    if (this.xrStereo && !this.host.activeRenderTarget) return false;
     try {
       const generation = this.shaderGeneration;
       if (this.host.disposed || this.isDeviceLost()) return false;
@@ -2325,6 +2456,7 @@ export class WebGL2Device implements RenderDevice {
 
   /** Capture only facts that can be rechecked without executing either draw. */
   private staticUnlitPairEvidence(first: DrawCommand, second: DrawCommand): StaticUnlitPairEvidence | undefined {
+    if (this.xrStereo && !this.host.activeRenderTarget) return undefined;
     try {
       if (!staticUnlitDeviceMethodsCurrent(this) || this.host.disposed || this.host.contextLost || this.isDeviceLost()
         || !this.host.lifecycle.frameActive || this.gaussianSplatBorrowedDepth || this.host.errorCheckMode === "strict") return undefined;
@@ -2499,6 +2631,7 @@ export class WebGL2Device implements RenderDevice {
 
   private staticGeneratedUnlitPairEvidence(first: DrawCommand, second: DrawCommand,
     options: StaticGeneratedUnlitPairOptions): StaticGeneratedUnlitPairEvidence | undefined {
+    if (this.xrStereo && !this.host.activeRenderTarget) return undefined;
     try {
       if (!staticUnlitDeviceMethodsCurrent(this) || this.host.disposed || this.host.contextLost || this.isDeviceLost()
         || !this.host.lifecycle.frameActive || this.gaussianSplatBorrowedDepth || this.host.errorCheckMode === "strict") return undefined;
@@ -3102,6 +3235,7 @@ export class WebGL2Device implements RenderDevice {
       });
     }
     const sampleCount = requestedSampleCount;
+    let effectiveSamples = sampleCount;
     const format = renderTargetColorFormat(descriptor);
     const textureFormat = resolveRenderTargetFormat(this.gl, format);
     this.assertFormatSampleCount(format, textureFormat.internalFormat, sampleCount, descriptor.label);
@@ -3241,6 +3375,7 @@ export class WebGL2Device implements RenderDevice {
         this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, multisampleColorHandle);
         const multisampleColorFormat = format === "rgba8" ? this.gl.RGBA8 : textureFormat.internalFormat;
         this.gl.renderbufferStorageMultisample(this.gl.RENDERBUFFER, sampleCount, multisampleColorFormat, descriptor.width, descriptor.height);
+        effectiveSamples = this.gl.getRenderbufferParameter?.(this.gl.RENDERBUFFER, this.gl.RENDERBUFFER_SAMPLES) ?? sampleCount;
         this.gl.framebufferRenderbuffer(this.gl.FRAMEBUFFER, this.gl.COLOR_ATTACHMENT0, this.gl.RENDERBUFFER, multisampleColorHandle);
         if (multisampleDepthHandle) {
           this.gl.bindRenderbuffer(this.gl.RENDERBUFFER, multisampleDepthHandle);
@@ -3266,7 +3401,7 @@ export class WebGL2Device implements RenderDevice {
     }
 
     const depthTexture = depthTextureHandle
-      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", label: `${descriptor.label ?? "render-target"}-depth`, renderAttachment: true })
+      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment: describeDepthAttachment(descriptor, floatDepth, depthStorage.stencil), label: `${descriptor.label ?? "render-target"}-depth`, renderAttachment: true })
       : undefined;
     const target = new WebGL2RenderTarget(
       this.nextId++,
@@ -3286,6 +3421,7 @@ export class WebGL2Device implements RenderDevice {
       this.gl,
       { hasStencil: depthMode !== "none" && depthStorage.stencil, ...(floatDepth ? { depthStorage: "float" as const } : {}) }
     );
+    if (effectiveSamples !== sampleCount) noteEffectiveSamples(target, effectiveSamples);
     target.onDispose = () => this.forgetRenderTargetTextures(target);
     this.renderTargets.add(target);
     // Shadow passes label their depth target after the shadow map texture, so the
@@ -3389,6 +3525,7 @@ export class WebGL2Device implements RenderDevice {
       throw new RenderDeviceError("A comparison depth texture requires a depth attachment", "INVALID_RENDER_TARGET_SIZE", { label: descriptor.label });
     }
     const sampleCount = descriptor.sampleCount ?? 1;
+    let effectiveSamples = sampleCount;
     const mipLevelCount = descriptor.mipLevelCount ?? 1;
     const colorAttachmentCount = depthOnly ? 0 : Math.max(1, descriptor.colorAttachments?.length ?? 1);
     if (sampleCount > 1 && (depthOnly || descriptor.depthCompare === true || dimension !== "2d")) {
@@ -3515,35 +3652,36 @@ export class WebGL2Device implements RenderDevice {
         if (!depthTextureHandle) {
           throw new RenderDeviceError("Failed to allocate WebGL render target", "WEBGL_ALLOCATION_FAILED", { label });
         }
+        const depthTarget = dimension === "3d" ? gl.TEXTURE_2D_ARRAY : textureTarget;
         depthTexture = new Texture({
           width: descriptor.width,
           height: descriptor.height,
-          format: "depth24",
+          format: "depth24", depthAttachment: describeDepthAttachment(descriptor, floatDepth, depthStorage.stencil),
           label: `${label}-depth`,
-          dimension,
+          dimension: dimension === "3d" ? "2d-array" : dimension,
           layers: dimension === "2d" ? undefined : layerCount,
           renderAttachment: true
         });
-        gl.bindTexture(textureTarget, depthTextureHandle);
-        gl.texParameteri(textureTarget, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(textureTarget, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindTexture(depthTarget, depthTextureHandle);
+        gl.texParameteri(depthTarget, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(depthTarget, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(depthTarget, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(depthTarget, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         if (depthCompare) {
-          gl.texParameteri(textureTarget, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-          gl.texParameteri(textureTarget, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+          gl.texParameteri(depthTarget, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+          gl.texParameteri(depthTarget, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
         }
         const exactDepth = floatDepth || namedDepth !== undefined;
         const internalFormat = exactDepth ? depthStorage.internalFormat : hasStencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24;
         const pixelFormat = exactDepth ? depthStorage.format : hasStencil ? gl.DEPTH_STENCIL : gl.DEPTH_COMPONENT;
         const pixelType = exactDepth ? depthStorage.type : hasStencil ? gl.UNSIGNED_INT_24_8 : gl.UNSIGNED_INT;
         submittedStorage = true;
-        if (dimension === "2d-array") {
-          gl.texImage3D(textureTarget, 0, internalFormat, descriptor.width, descriptor.height, layerCount, 0, pixelFormat, pixelType, null);
+        if (dimension === "2d-array" || dimension === "3d") {
+          gl.texImage3D(depthTarget, 0, internalFormat, descriptor.width, descriptor.height, layerCount, 0, pixelFormat, pixelType, null);
         } else if (dimension === "cube") {
-          gl.texStorage2D(textureTarget, 1, internalFormat, descriptor.width, descriptor.height);
+          gl.texStorage2D(depthTarget, 1, internalFormat, descriptor.width, descriptor.height);
         } else {
-          gl.texImage2D(textureTarget, 0, internalFormat, descriptor.width, descriptor.height, 0, pixelFormat, pixelType, null);
+          gl.texImage2D(depthTarget, 0, internalFormat, descriptor.width, descriptor.height, 0, pixelFormat, pixelType, null);
         }
       }
 
@@ -3582,7 +3720,7 @@ export class WebGL2Device implements RenderDevice {
           const depthAttachment = hasStencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
           if (dimension === "cube") {
             gl.framebufferTexture2D(gl.FRAMEBUFFER, depthAttachment, gl.TEXTURE_CUBE_MAP_POSITIVE_X + layer, depthTextureHandle, 0);
-          } else if (dimension === "2d-array") {
+          } else if (dimension === "2d-array" || dimension === "3d") {
             gl.framebufferTextureLayer(gl.FRAMEBUFFER, depthAttachment, depthTextureHandle, 0, layer);
           } else {
             gl.framebufferTexture2D(gl.FRAMEBUFFER, depthAttachment, gl.TEXTURE_2D, depthTextureHandle, 0);
@@ -3623,6 +3761,7 @@ export class WebGL2Device implements RenderDevice {
           const format = resolveRenderTargetFormat(gl, colorFormats[attachment]);
           gl.renderbufferStorageMultisample(gl.RENDERBUFFER, sampleCount,
             renderTargetStorageFormat(gl, format.internalFormat), descriptor.width, descriptor.height);
+          if (attachment === 0) effectiveSamples = gl.getRenderbufferParameter?.(gl.RENDERBUFFER, gl.RENDERBUFFER_SAMPLES) ?? sampleCount;
           gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + attachment, gl.RENDERBUFFER, handle);
         }
         if (depthRenderbufferHandle) {
@@ -3664,7 +3803,7 @@ export class WebGL2Device implements RenderDevice {
         gl,
         {
           dimension,
-          layers: layerCount > 1 ? layerCount : undefined,
+          layers: dimension === "2d" ? undefined : layerCount,
           depthOnly: descriptor.depthOnly,
           colorTextures: colorTextures.length > 1 ? colorTextures : undefined,
           extraColorHandles: colorHandles.slice(1),
@@ -3675,8 +3814,9 @@ export class WebGL2Device implements RenderDevice {
           ...(floatDepth ? { depthStorage: "float" as const } : {})
         }
       );
+      if (effectiveSamples !== sampleCount) noteEffectiveSamples(target, effectiveSamples);
       target.onDispose = () => this.forgetRenderTargetTextures(target);
-      if (layerCount > 1) {
+      if (dimension !== "2d") {
         const children: RenderTarget[] = layerFramebuffers.map(
           (framebuffer, layer) =>
             new WebGL2RenderTarget(
@@ -3795,6 +3935,7 @@ export class WebGL2Device implements RenderDevice {
     }
     if (target === null) {
       this.host.activeRenderTarget = null;
+      this.passSurfaces.bind(this, null);
       const defaultFramebuffer = this.host.lifecycle.defaultFramebuffer();
       this.stateCache.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer, () => this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer));
       this.host.lifecycle.applyViewState();
@@ -3807,6 +3948,7 @@ export class WebGL2Device implements RenderDevice {
       });
     }
     this.host.activeRenderTarget = target;
+    this.passSurfaces.bind(this, target);
     this.stateCache.bindFramebuffer(this.gl.FRAMEBUFFER, target.drawFramebuffer, () => this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, target.drawFramebuffer));
     this.host.lifecycle.applyViewState();
     // Non-PBR draws (especially the background) only declare output 0.
@@ -3933,7 +4075,10 @@ export class WebGL2Device implements RenderDevice {
     try {
       if (read.mipLevel) readMip = this.transferFramebuffer(source, read.mipLevel);
       if (write.mipLevel) drawMip = this.transferFramebuffer(destination, write.mipLevel);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readMip ?? (source.sampleCount > 1 ? source.drawFramebuffer : source.framebuffer));
+      // A multisample blit cannot translate its rectangle. Resolve first, then
+      // copy from the single-sample image (also valid after MSAA discard).
+      if (source.sampleCount > 1) this.resolveMultisampleTarget(source);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readMip ?? source.framebuffer);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, drawMip ?? destination.drawFramebuffer);
       if (aspect === "color") {
         sourceReadBuffer = gl.getParameter(gl.READ_BUFFER) as GLenum;
@@ -3966,6 +4111,7 @@ export class WebGL2Device implements RenderDevice {
   }
 
   async reduceColorCells(source: RenderTarget, destination: RenderTarget): Promise<void> {
+    const { cellScale, COLOR_CELLS_GLSL } = await import("./post/ColorCells.js");
     const scale = cellScale(source, destination);
     this.host.lifecycle.assertAlive();
     const input = this.requireTransferTarget(source), dest = this.requireTransferTarget(destination);
@@ -4138,6 +4284,7 @@ export class WebGL2Device implements RenderDevice {
         target.multisampleDirty = true;
       }
       target.needsResolve = false;
+      this.passSurfaces.resolve(target);
     } finally {
       if (!target.depthOnly) {
         gl.readBuffer(restoredReadBuffer);
@@ -4184,6 +4331,7 @@ export class WebGL2Device implements RenderDevice {
       ["program", this.gl.getParameter(this.gl.CURRENT_PROGRAM) ? "bound" : null],
       ["arrayBuffer", this.gl.getParameter(this.gl.ARRAY_BUFFER_BINDING) ? "bound" : null],
       ["elementArrayBuffer", this.gl.getParameter(this.gl.ELEMENT_ARRAY_BUFFER_BINDING) ? "bound" : null],
+      ["viewport", Array.from(viewport).join(",")],
       ["viewportWidth", this.host.lifecycle.viewportWidth],
       ["viewportHeight", this.host.lifecycle.viewportHeight],
       ["actualViewportWidth", viewport[2] ?? 0],
@@ -4225,6 +4373,37 @@ export class WebGL2Device implements RenderDevice {
     return this.host.counters.drawCalls;
   }
 
+  private readonly passSurfaces = new PassSurfaces();
+  private capabilityReport?: DeviceCapabilities;
+  beginPassObservation(name: string): (failed: boolean) => void {
+    return this.passSurfaces.beginPass(this, name);
+  }
+
+  prepareTexture(texture: Texture): void {
+    this.host.lifecycle.assertAlive();
+    try { this.host.textureRegistry.getTextureHandle(texture); }
+    finally { this.stateCache.invalidate(); }
+  }
+
+  private capabilitiesForGeneration(): DeviceCapabilities {
+    if (this.capabilityReport?.generation === this.generation) return this.capabilityReport;
+    const limits: Record<string, number> = {};
+    const gl = this.gl;
+    for (const key of ["MAX_TEXTURE_SIZE", "MAX_CUBE_MAP_TEXTURE_SIZE", "MAX_VERTEX_ATTRIBS", "MAX_SAMPLES",
+      "MAX_DRAW_BUFFERS", "MAX_TEXTURE_IMAGE_UNITS", "MAX_COMBINED_TEXTURE_IMAGE_UNITS", "MAX_UNIFORM_BLOCK_SIZE"] as const) {
+      if (typeof gl[key] !== "number") continue;
+      const value = gl.getParameter(gl[key]);
+      if (Number.isFinite(value)) limits[key] = value;
+    }
+    const enabled = (this.info.capabilities ?? []).filter(feature => {
+      if (feature === "float-blending") return !!gl.getExtension("EXT_float_blend");
+      if (feature === "anisotropic-texture-filtering") return !!gl.getExtension("EXT_texture_filter_anisotropic");
+      if (feature === "hdr-render-targets" || feature === "float-readback") return !!gl.getExtension("EXT_color_buffer_float");
+      return true;
+    });
+    return this.capabilityReport = deviceCapabilities(this, limits, [], enabled);
+  }
+
   getDiagnostics(): RenderDeviceDiagnostics {
     this.host.textureRegistry.releaseDisposedTextureHandles();
     // Single passes over the live sets (this runs at least twice a frame): no spread copies, no per-field filter chains.
@@ -4240,24 +4419,31 @@ export class WebGL2Device implements RenderDevice {
       }
       if (target.colorTexture.disposed) disposedRenderTargetTextures += 1;
     }
-    const liveTextures = new Set<Texture>();
-    for (const target of liveRenderTargets) liveTextures.add(target.colorTexture);
-    for (const texture of this.host.textureRegistry.textures.keys()) if (!texture.disposed) liveTextures.add(texture);
+    // Registry keys are already unique. Only a target can add a second
+    // reference to the same texture, including through a layer view.
+    const registry = this.host.textureRegistry;
+    const targetTextures = liveRenderTargets.length ? new Set<Texture>() : undefined;
+    if (targetTextures) {
+      for (const target of liveRenderTargets) targetTextures.add(target.colorTexture);
+      for (const texture of registry.textures.keys()) if (!texture.disposed) targetTextures.add(texture);
+    }
+    let liveTextureCount = 0;
     let compressedTextureCount = 0;
     let compressedTextureBytes = 0;
     let fallbackTextureCount = 0;
     let fallbackTextureBytes = 0;
     const textureBytes = textureBudgetUsage(this);
-    for (const texture of liveTextures) {
-      const residentBytes = textureBudgetResidentBytes(texture, this) ?? texture.byteLength;
-      const fallback = this.host.textureRegistry.textureUploadModes.get(texture) === "fallback";
-      if (isCompressedTextureFormat(texture.format) && !fallback) {
-        compressedTextureCount += 1;
-        compressedTextureBytes += residentBytes;
-      }
-      if (fallback) {
+    for (const texture of targetTextures ?? registry.textures.keys()) {
+      if (!targetTextures && texture.disposed) continue;
+      liveTextureCount += 1;
+      // The budget ledger already includes ordinary textures. Only the two
+      // breakdowns need individual resident byte counts.
+      if (registry.textureUploadModes.get(texture) === "fallback") {
         fallbackTextureCount += 1;
-        fallbackTextureBytes += residentBytes;
+        fallbackTextureBytes += textureBudgetResidentBytes(texture, this) ?? texture.byteLength;
+      } else if (isCompressedTextureFormat(texture.format)) {
+        compressedTextureCount += 1;
+        compressedTextureBytes += textureBudgetResidentBytes(texture, this) ?? texture.byteLength;
       }
     }
     const streamedDiagnostics = this.textureResidencyAdapter?.diagnostics();
@@ -4289,16 +4475,20 @@ export class WebGL2Device implements RenderDevice {
       else liveShaders += 1;
     }
     const gpuTargetEntries = this.host.post.describeGpuTargetInventory(liveRenderTargets);
+    const { restoreError, lastError } = this.host.lifecycle;
     return {
+      ...(!this.disposed && !this.contextLost ? { deviceCapabilities: this.capabilitiesForGeneration(), passSurfaces: this.passSurfaces.snapshot() } : {}),
       drawCalls: this.host.counters.drawCalls,
       triangles: this.primitiveCounts.triangles,
       lines: this.primitiveCounts.lines,
       points: this.primitiveCounts.points,
       buffers: liveBuffers,
       shaders: liveShaders,
+      shaderModules: 0, // Stage handles are deleted after link.
+      pipelines: liveShaders,
       renderTargets: liveRenderTargets.length,
       maxRenderTargetSampleCount,
-      textures: liveTextures.size + (streamedDiagnostics?.textures ?? 0),
+      textures: liveTextureCount + (streamedDiagnostics?.textures ?? 0),
       bufferBytes,
       textureBytes,
       approximateGpuMemoryBytes: bufferBytes + textureBytes,
@@ -4329,7 +4519,7 @@ export class WebGL2Device implements RenderDevice {
       ...spreadGpuTargetInventory(gpuTargetEntries),
       programCompileCount: this.host.counters.programCompiles,
       readPixelsCalls: this.host.counters.readbacks,
-      lastError: [this.host.lifecycle.restoreError, this.host.lifecycle.lastError].filter(Boolean).join("; ") || null,
+      lastError: restoreError && lastError ? `${restoreError}; ${lastError}` : restoreError || lastError || null,
       contextLost: this.host.contextLost
     };
   }
@@ -4398,6 +4588,11 @@ export class WebGL2Device implements RenderDevice {
       this.disposeResources();
     } finally {
       this.disposingDevice = false;
+      if (this.host.disposed && this.releaseSurface) {
+        const release = this.releaseSurface;
+        this.releaseSurface = undefined;
+        release();
+      }
     }
   }
 
@@ -4474,6 +4669,7 @@ export class WebGL2Device implements RenderDevice {
     const add = (action: () => boolean | void): void => { actions.add(action); };
     const generation = this.shaderGeneration;
     const nativeValid = (): boolean => generation === this.shaderGeneration && !this.host.contextLost;
+    add(() => disposeWebGL2DeviceTiming(this));
     for (const cancel of [...this.cancelParallelCompiles]) add(cancel);
     for (const shader of this.shaders) add(() => {
       if (!nativeValid()) shader.nativeInvalid = true;
@@ -4889,3 +5085,5 @@ function throwIfWebGLResourceTransferAborted(signal: AbortSignal | undefined): v
   error.name = "AbortError";
   throw error;
 }
+
+registerWebGL2Identity(WebGL2Device, executePostGraphWebGL2);

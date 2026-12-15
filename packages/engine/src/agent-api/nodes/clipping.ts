@@ -124,7 +124,13 @@ function equalGroup(a: ClippingGroup, b: ClippingGroup): boolean {
     a.planes.length === b.planes.length && a.planes.every((plane, index) => plane.every((value, component) => value === b.planes[index][component]));
 }
 
+/** Attach this controller to group(..., { clippingGroup }) to scope planes to descendants. */
+export function clippingGroup(options: AuraClipOptions): AuraClipGroup {
+  return new AuraClipGroup("material", options);
+}
+
 export const clipping = {
+  clippingGroup,
   /** Scene-wide planes are in world coordinates. */
   global: (options: AuraGlobalClipOptions): AuraClipGroup => new AuraClipGroup("global", options),
   /** Material planes may be world- or object-local; default is world space. */

@@ -1,3 +1,5 @@
+import type { NativePassCapture, NativePassSnapshot } from "../webgpu/PassTimestamps";
+
 /** The existing frame-statistics sample, whose GPU result may settle later. */
 export interface InspectionGpuSample {
   readonly gpuMs: number | null;
@@ -17,6 +19,7 @@ export interface InspectionGpuSamplePoller {
  */
 export interface InspectionFrameRangeSource extends InspectionGpuSamplePoller {
   readonly gpuTimingSupported: boolean;
+  beginPassFrame?(frame: number): NativePassCapture | undefined;
   beginSegment(name: string): object | null;
   endSegment(token: object, settle: (durationMs: number | null) => void): boolean;
 }
@@ -39,6 +42,8 @@ export interface InspectionViewGpuTiming {
 }
 
 export interface InspectionGpuTimingSnapshot {
+  /** WebGPU native intervals exclude queue gaps, copies and diagnostic markers. */
+  readonly nativePasses?: NativePassSnapshot;
   readonly frameNumber: number;
   /** These are scoped view timings, not full-frame measurements. */
   readonly coverage: "view-collect-through-after-output";
@@ -70,6 +75,7 @@ interface RangeState {
 }
 
 interface CaptureState {
+  readonly nativePasses?: NativePassCapture;
   readonly handle: InspectionTimingCapture;
   readonly views: ViewState[];
   readonly viewIds: Set<string | number>;
@@ -133,6 +139,7 @@ export class FrameInspectionTiming {
     const handle = Object.freeze({ frameNumber });
     const timed = source && source.gpuTimingSupported ? source : null;
     const state: CaptureState = { handle, views: [], viewIds: new Set(), closed: false, retained: true, truncated: false,
+      nativePasses: timed?.beginPassFrame?.(frameNumber),
       source: timed, unavailableReason: source ? unavailableReason : "No frame timer-query owner was supplied",
       ranges: [], openRange: null, activeView: null, broken: null };
     this.byCapture.set(handle, state);
@@ -221,6 +228,7 @@ export class FrameInspectionTiming {
       state.broken ??= "A view's GPU query did not finish before the frame ended.";
     }
     this.closeRange(state);
+    state.nativePasses?.end();
     state.closed = true;
   }
 
@@ -251,6 +259,7 @@ export class FrameInspectionTiming {
     const whole = this.wholeFrame(state);
     return {
       frameNumber: state.handle.frameNumber,
+      ...(state.nativePasses ? { nativePasses: state.nativePasses.snapshot() } : {}),
       coverage: "view-collect-through-after-output",
       wholeFrameGpuTimeMs: whole.ms,
       wholeFrameGpuStatus: whole.status,
@@ -323,7 +332,7 @@ export class FrameInspectionTiming {
 
   private retire(state: CaptureState): void {
     // Release an open range so the backend is free for the next query.
-    if (!state.closed) this.closeRange(state);
+    if (!state.closed) { this.closeRange(state); state.nativePasses?.end(); }
     state.activeView = null;
     state.closed = true;
     state.retained = false;

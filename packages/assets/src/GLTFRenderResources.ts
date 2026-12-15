@@ -96,6 +96,8 @@ export interface GLTFImageDecodeContext {
 export type GLTFImageDecoder = (image: GLTFImageAsset, imageIndex: number, asset: GLTFAsset, context?: GLTFImageDecodeContext) => DecodedGLTFImage | Promise<DecodedGLTFImage>;
 
 export interface GLTFRenderResourceOptions {
+  /** Retry the core image only on decoder NotSupportedError or browser EncodingError/InvalidStateError. */
+  readonly avifFallback?: "unsupported-codec" | "never";
   readonly imageDecoder?: GLTFImageDecoder;
   readonly signal?: AbortSignal;
   readonly request?: Omit<AssetLoadRequest, "url" | "type">;
@@ -141,9 +143,8 @@ export interface GLTFRenderResourceOptions {
    */
   readonly deduplicateIdenticalMaterials?: boolean;
   /**
-   * Optional tangent-generation policy for the decode/load path (C-18). `"legacy"` forces the
-   * in-repo triangle-average generator; under `A3D_QR_MATERIALS` any other value (including
-   * unset) prefers MikkTSpace when the module is registered (PRD-04 P5-4).
+   * A registered module or lazy loader enables MikkTSpace by default. `"legacy"` and
+   * `false` select triangle averaging. `"generate"` and `true` report a missing generator.
    */
   readonly tangents?: boolean | "auto" | "generate" | "legacy";
   /** Estimated texture bytes admitted during decoding; physical GPU residency is tracked by each backend. */
@@ -172,9 +173,8 @@ export interface GLTFRenderResourceOptions {
    */
   readonly materialsR185?: boolean;
   /**
-   * `A3D_QR_MATERIALS_TRANSMISSION` state, forwarded by the caller (P4-3 E22 gate). Combined with
-   * `materialsR185` and `transmission` it decides whether unbacked scalar-transmission materials
-   * keep their authored factors instead of the legacy opaque-shell rewrite.
+   * Forwarded `A3D_QR_MATERIALS_TRANSMISSION` state. The renderer selects the capture or
+   * fallback path. Authored surface parameters are retained on both.
    */
   readonly materialsTransmission?: boolean;
   /**
@@ -196,11 +196,13 @@ export interface GLTFMaterialRenderStateOverride {
 
 export interface GLTFRenderResources {
   readonly scene: ReturnType<GLTFAsset["createScene"]>;
+  readonly tangentPaths?: ReadonlyMap<string, GLTFTangentPath>;
   readonly geometryLibrary: ReadonlyMap<string, Geometry>;
   readonly materialLibrary: ReadonlyMap<string, Material>;
   readonly renderableBindings: readonly GLTFRenderableBinding[];
   readonly materialFidelityDiagnostics: readonly GLTFRenderResourceMaterialFidelityDiagnostic[];
   /** PRD-04 P5: load-time lane issues (`colorspace-conflict`, `tangent-derivative-fallback`). */
+  readonly selectedTextureImages?: ReadonlyMap<number, number>;
   readonly loadIssues: readonly GLTFRenderResourceLoadIssue[];
   readonly morphTargetLibrary: ReadonlyMap<string, readonly MorphTargetDelta[]>;
   readonly textureLibrary: ReadonlyMap<string, Texture>;
@@ -266,7 +268,7 @@ export interface GLTFRenderResourceMaterialFidelityDiagnostic {
  * caller should see (`colorspace-conflict`, `tangent-derivative-fallback`).
  */
 export interface GLTFRenderResourceLoadIssue {
-  readonly code: "colorspace-conflict" | "tangent-derivative-fallback" | "texture-load-failed";
+  readonly code: "colorspace-conflict" | "tangent-generator-fallback" | "tangent-derivative-fallback" | "texture-load-failed";
   readonly detail: string;
   readonly textureIndex?: number;
   readonly imageIndex?: number;
@@ -313,7 +315,7 @@ const IMAGE_COLORSPACE_SLOTS: readonly {
   { slot: "iridescence", colorSpace: "linear", texture: (material) => material.iridescence?.texture },
   { slot: "iridescenceThickness", colorSpace: "linear", texture: (material) => material.iridescence?.thicknessTexture },
   { slot: "sgDiffuse", colorSpace: "srgb", texture: (material) => material.pbrSpecularGlossiness?.diffuseTexture },
-  { slot: "sgSpecularGlossiness", colorSpace: "linear", texture: (material) => material.pbrSpecularGlossiness?.specularGlossinessTexture }
+  { slot: "sgSpecularGlossiness", colorSpace: "srgb", texture: (material) => material.pbrSpecularGlossiness?.specularGlossinessTexture }
 ];
 
 /**
@@ -392,6 +394,15 @@ export interface GLTFRenderResourceDiagnosticsOptions {
   readonly suspectStaticNodePattern?: RegExp;
 }
 
+interface GLTFTextureDraw {
+  label: string;
+  material: string;
+  slot: TexturedPBRTextureSlot;
+  texCoord: number;
+  bound: boolean;
+  sampled: boolean | undefined;
+}
+
 export interface GLTFRenderResourceDiagnostics {
   readonly label: string;
   readonly drawItems: number;
@@ -411,6 +422,8 @@ export interface GLTFRenderResourceDiagnostics {
   readonly materialCount: number;
   readonly textureCount: number;
   readonly textureBackedMaterialNames: readonly string[];
+  /** Reports saved before texture draw tracking may omit this array. */
+  readonly textureDraws?: readonly GLTFTextureDraw[];
   readonly textureSlotDiagnostics: readonly GLTFRenderResourceTextureSlotDiagnostic[];
   readonly textureContributionDiagnostics: readonly GLTFRenderResourceTextureContributionDiagnostic[];
   readonly suppressedTextureSlotDiagnostics: readonly GLTFRenderResourceTextureContributionDiagnostic[];
@@ -445,6 +458,8 @@ type GLTFTextureGetter = (info: GLTFResolvedTextureInfo, colorSpace: GLTFTexture
 const GLTF_DIAGNOSTIC_TEXTURE_BINDINGS: readonly (readonly [slot: TexturedPBRTextureSlot, textureParameter: string, enabledParameter: string])[] = [
   ["baseColor", "u_baseColorTexture", "u_baseColorTextureEnabled"],
   ["normal", "u_normalTexture", "u_normalTextureEnabled"],
+  ["diffuseRoughness", "u_diffuseRoughnessTexture", "u_diffuseRoughnessTextureEnabled"],
+  ["bump", "u_bumpTexture", "u_bumpTextureEnabled"],
   ["metallicRoughness", "u_metallicRoughnessTexture", "u_metallicRoughnessTextureEnabled"],
   ["occlusion", "u_occlusionTexture", "u_occlusionTextureEnabled"],
   ["emissive", "u_emissiveTexture", "u_emissiveTextureEnabled"],
@@ -609,6 +624,7 @@ export async function createGLTFRenderResources(
   ];
   assertGLTFTextureBudgetDevice(textureBudgetDevice);
   const geometryLibrary = new Map<string, Geometry>();
+  const tangentPaths = new Map<string, GLTFTangentPath>();
   const geometryUvSources = new Map<string, GLTFGeometryUvSources>();
   const ownedGeometries = new Set<Geometry>();
   const materialLibrary = new Map<string, Material>();
@@ -664,6 +680,7 @@ export async function createGLTFRenderResources(
         }
       : decodeBaseOptions;
 
+  const selectedTextureImages = new Map<number, number>();
   const getTexture: GLTFTextureGetter = async (info, colorSpace, fallback = "factor") => {
     throwIfResourceAborted(lifetimeSignal);
     const textureAsset = asset.textures[info.texture];
@@ -673,7 +690,9 @@ export async function createGLTFRenderResources(
     }
     // A single glTF image can serve normal and scalar slots. Their neutral
     // samples differ, so an opted-in app needs distinct logical textures.
-    const cacheKey = `${textureCacheKey(info.image, colorSpace)}${options.retainTextureResidencySources ? `:${fallback}` : ""}`;
+    const alternate = info.image === textureAsset.source && decodeBaseOptions.avifFallback === "unsupported-codec"
+      ? textureAsset.avifFallbackSource : undefined;
+    const cacheKey = `${textureCacheKey(info.image, colorSpace)}${alternate !== undefined ? ":avif:" + info.texture : ""}${options.retainTextureResidencySources ? `:${fallback}` : ""}`;
     let texturePromise = textureByImage.get(cacheKey);
     if (!texturePromise) {
       const createTexture = async (
@@ -780,10 +799,14 @@ export async function createGLTFRenderResources(
           if (lifetimeSignal.aborted && !isExpectedResourceCancellation(error, lifetimeSignal)) throw error;
           throwIfResourceAborted(lifetimeSignal);
           if (isTexturePolicyOrAbortError(error)) throw error;
+          if (alternate !== undefined && error instanceof Error && (error.name === "NotSupportedError" ||
+              (!decodeBaseOptions.imageDecoder && (error.name === "InvalidStateError" || error.name === "EncodingError")))) {
+            return getTexture({ ...info, image: alternate }, colorSpace, fallback);
+          }
           const sanitizedCause = redactImportCause(error, errorUrls);
           const reason = safeTextureErrorReason(sanitizedCause);
           const uri = image.uri ? redactAssetUrl(image.uri) : undefined;
-          const strict = options.failOnMissingTexture === true || requiredAnimationImages.has(info.image);
+          const strict = options.failOnMissingTexture === true || requiredAnimationImages.has(info.image) || requiredAnimationImages.has(textureAsset.source);
           const issue: GLTFRenderResourceLoadIssue = {
             code: "texture-load-failed", textureIndex: info.texture, imageIndex: info.image,
             ...(uri ? { uri } : {}), reason, fallback: !strict,
@@ -816,6 +839,7 @@ export async function createGLTFRenderResources(
       if (source) textureResidencySources.set(texture, source);
       else unmanagedTextureResidency.set(texture, "decoded texture has no supported retained 2D mip bytes");
     }
+    if (alternate === undefined || !selectedTextureImages.has(info.texture)) selectedTextureImages.set(info.texture, info.image);
     setTextureLibraryEntry(textureLibrary, textureAsset.name, colorSpace, texture);
     return texture;
   };
@@ -824,12 +848,16 @@ export async function createGLTFRenderResources(
   // so renderer static batching (which keys on material identity) can collapse them. Declared before
   // the try block so `setMaterialVariant` (R11) can rebuild missing contract variants on rebind.
   // A pointer can animate an initially identical material independently of its peers.
-  const animatedMaterials = new Set<GLTFMaterialAsset>();
-  if (options.deduplicateIdenticalMaterials) {
+  const animatedMaterials = new Map<GLTFMaterialAsset, Set<string>>();
+  if (asset.animationPointerForTrack) {
     for (const clip of asset.animations) for (const track of clip.tracks) {
-      const match = /^\/materials\/(\d+)\//.exec(asset.animationPointerForTrack?.(track)?.pointer ?? "");
-      const source = match && asset.materials[Number(match[1])];
-      if (source) animatedMaterials.add(source);
+      const match = /^\/materials\/(\d+)\/(.+)$/.exec(asset.animationPointerForTrack(track)?.pointer ?? "");
+      if (!match) continue;
+      const source = asset.materials[Number(match[1])];
+      if (!source) continue;
+      let paths = animatedMaterials.get(source);
+      if (!paths) animatedMaterials.set(source, paths = new Set());
+      paths.add(match[2]!);
     }
   }
   const sharedMaterials = options.deduplicateIdenticalMaterials
@@ -847,24 +875,62 @@ export async function createGLTFRenderResources(
     reportLateResourceFailure(error, lifetimeSignal, [asset.url]);
     throw error;
   });
+  // One material can be shared across several primitives, including variant mappings.
+  const vertexAlphaMaterials = new Set<GLTFMaterialAsset>();
+  for (const mesh of asset.meshes) {
+    if (mesh.colors.some(color => color[3] < 1) || mesh.morphTargets.some(t => t.colors?.some(c => c.length === 4 && c[3] !== 0))) {
+      for (const candidate of selectableMaterialsForMesh(asset, mesh, undefined)) {
+        if (candidate) vertexAlphaMaterials.add(candidate);
+      }
+    }
+  }
   const buildMaterial = (
     material: (typeof asset.materials)[number],
     contract: Parameters<typeof createMaterial>[3]
   ): Promise<Material> => {
-    if (!sharedMaterials || animatedMaterials.has(material)) {
-      return ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed)));
+    const animatedPaths = animatedMaterials.get(material);
+    if (!sharedMaterials || animatedPaths) {
+      return ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed), vertexAlphaMaterials.has(material), animatedPaths));
     }
     // The contract participates in the key: the same glTF material under two different runtime
     // contracts (skinned vs instanced, for example) must not collapse into one instance.
-    const key = identicalMaterialKey(material, contract);
+    const key = identicalMaterialKey(material, [contract, vertexAlphaMaterials.has(material)]);
     const existing = sharedMaterials.get(key);
     if (existing) return existing;
-    const created = ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed)));
+    const created = ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed), vertexAlphaMaterials.has(material)));
     sharedMaterials.set(key, created);
     void created.catch(() => {
       if (!lifetimeSignal.aborted && sharedMaterials.get(key) === created) sharedMaterials.delete(key);
     });
     return created;
+  };
+
+  // Generated frames can differ across variants. Prepare each distinct normal-map
+  // UV once and swap geometry and morph streams alongside the material.
+  const geometryVariants = new Map<GLTFMeshAsset, Map<number, Awaited<ReturnType<typeof createGeometry>>>>();
+  const mikkTSpaceWanted = options.tangents !== "legacy" && options.tangents !== false
+    && (options.materialsR185 === true || options.tangents === "generate" || options.tangents === true || mikkTSpaceAvailable());
+  const tangentGeneration = { useMikkTSpace: mikkTSpaceWanted && mikkTSpaceAvailable(), mikkTSpaceWanted };
+  const selectGeometry = (variant: string | undefined) => {
+    for (const [mesh, byUv] of geometryVariants) {
+      const key = tangentSetForMaterial(mesh, materialForMesh(asset, mesh, variant));
+      const { geometry, uvSources, sources, path } = byUv.get(key)!;
+      if (geometryLibrary.get(mesh.name) === geometry) continue;
+      geometryLibrary.set(mesh.name, geometry);
+      geometryUvSources.set(mesh.name, uvSources);
+      tangentPaths.set(mesh.name, path);
+      const remap = <T>(rows: readonly T[]): readonly T[] =>
+        sources && rows.length ? sources.map(index => rows[index]!) : rows;
+      if (mesh.morphTargets.length > 0) {
+        morphTargetLibrary.set(mesh.name, mesh.morphTargets.map((target) => ({
+          ...(target.name ? { name: target.name } : {}),
+          positions: remap(target.positions),
+          normals: remap(target.normals),
+          tangents: remap(target.tangents),
+          ...(target.colors && target.colors.length > 0 ? { colors: remap(target.colors) } : {})
+        })));
+      }
+    }
   };
 
   try {
@@ -874,30 +940,20 @@ export async function createGLTFRenderResources(
       throwIfResourceAborted(lifetimeSignal);
       if (documentIdentity.reusable) sharedTextureLease = decodeBaseOptions.sharedTextures.acquire();
     }
-    // P5-4: under `A3D_QR_MATERIALS` prefer MikkTSpace-generated tangents (r185's frame) over
-    // the legacy triangle-average generator, unless `tangents === "legacy"` or the MikkTSpace
-    // module is not registered. `tangent-derivative-fallback` is reported inside createGeometry
-    // only when a tangent-needing program lands on the derivative frame.
-    const tangentGeneration = {
-      useMikkTSpace: options.materialsR185 === true && options.tangents !== "legacy" && mikkTSpaceAvailable(),
-      mikkTSpaceWanted: options.materialsR185 === true && options.tangents !== "legacy"
-    };
     for (const mesh of asset.meshes) {
       const materials = selectableMaterialsForMesh(asset, mesh, options.materialVariant);
-      const { geometry, uvSources } = await createGeometry(mesh, materials, tangentGeneration, loadIssues);
-      ownedGeometries.add(geometry);
-      geometryLibrary.set(mesh.name, geometry);
-      geometryUvSources.set(mesh.name, uvSources);
-      if (mesh.morphTargets.length > 0) {
-        morphTargetLibrary.set(mesh.name, mesh.morphTargets.map((target) => ({
-          ...(target.name ? { name: target.name } : {}),
-          positions: target.positions,
-          normals: target.normals,
-          tangents: target.tangents,
-          ...(target.colors && target.colors.length > 0 ? { colors: target.colors } : {})
-        })));
+      const byUv = new Map<number, Awaited<ReturnType<typeof createGeometry>>>();
+      for (const candidate of materials) {
+        const set = tangentSetForMaterial(mesh, candidate);
+        if (byUv.has(set)) continue;
+        const result = await createGeometry(mesh, [candidate, ...materials], tangentGeneration, loadIssues);
+        ownedGeometries.add(result.geometry);
+        result.geometry.submittedPrograms = new WeakMap();
+        byUv.set(set, result);
       }
+      geometryVariants.set(mesh, byUv);
     }
+    selectGeometry(options.materialVariant);
 
     const runtimeMaterialContracts = new Map<string, ReturnType<typeof parseGLTFRuntimeMaterialKey>>();
     for (const { node, renderable } of scene.collectRenderables()) {
@@ -976,7 +1032,7 @@ export async function createGLTFRenderResources(
   }
   const bounds = computeGLTFRenderResourceBounds(scene, geometryLibrary, morphTargetLibrary);
   const renderableBindings = createGLTFRenderableBindings(asset, scene);
-  const materialFidelityDiagnostics = createGLTFMaterialFidelityDiagnostics(asset, renderableBindings, geometryUvSources, options.materialVariant);
+  let activeVariant = options.materialVariant;
   let variantOperation: AbortController | undefined;
   // Superseding a selection cancels only its wait: a material already being
   // built can be reused by the next selection of the same runtime contract.
@@ -1065,8 +1121,10 @@ export async function createGLTFRenderResources(
     geometryLibrary,
     materialLibrary,
     renderableBindings,
-    materialFidelityDiagnostics,
+    tangentPaths,
+    get materialFidelityDiagnostics() { return createGLTFMaterialFidelityDiagnostics(asset, renderableBindings, geometryUvSources, activeVariant); },
     loadIssues,
+    selectedTextureImages,
     morphTargetLibrary,
     textureLibrary,
     ...(options.retainTextureResidencySources ? { textureResidencySources, unmanagedTextureResidency } : {}),
@@ -1117,7 +1175,9 @@ export async function createGLTFRenderResources(
       const abortForLifetime = () => operation.abort(lifetimeSignal.reason);
       lifetimeSignal.addEventListener("abort", abortForLifetime, { once: true });
       return applyGLTFMaterialVariant({ asset, scene, materialLibrary, renderableBindings, buildMaterial,
-        ownMaterial, variantMaterial, variant, signal: operation.signal }).finally(() => {
+        ownMaterial, variantMaterial, variant, signal: operation.signal,
+        selectGeometry: () => { activeVariant = variant ?? undefined; selectGeometry(activeVariant); }
+      }).finally(() => {
         lifetimeSignal.removeEventListener("abort", abortForLifetime);
         if (variantOperation === operation) variantOperation = undefined;
       });
@@ -1144,6 +1204,7 @@ async function applyGLTFMaterialVariant(options: {
   readonly ownMaterial: (created: Promise<Material>) => Promise<Material>;
   readonly variantMaterial: (key: string, create: () => Promise<Material>) => Promise<Material>;
   readonly variant: string | null;
+  readonly selectGeometry: () => void;
   readonly signal: AbortSignal;
 }): Promise<"applied" | "variant-unknown"> {
   const { asset, scene, materialLibrary, renderableBindings, buildMaterial, ownMaterial, variantMaterial, variant, signal } = options;
@@ -1188,6 +1249,7 @@ async function applyGLTFMaterialVariant(options: {
   for (let index = 0; index < entries.length; index += 1) {
     materialLibrary.set(entries[index]![0], (results[index] as PromiseFulfilledResult<Material>).value);
   }
+  options.selectGeometry();
   for (const { renderable, key } of rebindings) renderable.material = key;
   return "applied";
 }
@@ -1231,11 +1293,7 @@ function createGLTFMaterialFidelityDiagnostics(
     const material = materialForMesh(asset, mesh, materialVariant);
     if (!material) continue;
     for (const { slot, info, tangentSpace } of materialTextureInfosBySlot(material)) {
-      // The unlit shader reads its base colour from the first UV attribute; its other textures are never sampled and
-      // keep the report they always had.
-      const renderedTexCoord = material.unlit
-        ? slot === "baseColor" ? uvSets.primary : info.texCoord === 1 ? 1 : 0
-        : renderUvSlot(info) === 1 ? uvSets.secondary ?? uvSets.primary : uvSets.primary;
+      const renderedTexCoord = renderUvSlot(info);
       if (renderedTexCoord !== info.texCoord) {
         diagnostics.push({
           issue: "unsupported-texcoord-set",
@@ -1243,7 +1301,7 @@ function createGLTFMaterialFidelityDiagnostics(
           texCoord: info.texCoord,
           renderedTexCoord,
           ...materialFidelityBindingFields(binding),
-          detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but render geometry carries two texture-coordinate sets per mesh (here TEXCOORD_${uvSets.primary}${uvSets.secondary === undefined ? "" : ` and TEXCOORD_${uvSets.secondary}`}); the shader samples TEXCOORD_${renderedTexCoord}.`
+          detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but only TEXCOORD_0 through TEXCOORD_3 are supported; the shader samples TEXCOORD_${renderedTexCoord}.`
         });
       }
       if (!material.unlit && tangentSpace
@@ -1337,12 +1395,17 @@ export function createGLTFRenderSource(
   };
 }
 
+interface GLTFDrawDiagnostics extends GLTFRenderResourceDiagnostics {
+  readonly textureDraws: readonly GLTFTextureDraw[];
+}
+
 export function createGLTFRenderResourceDiagnostics(
   resources: Pick<GLTFRenderResources, "scene" | "geometryLibrary" | "materialLibrary"> & Partial<Pick<GLTFRenderResources, "textureLibrary" | "materialFidelityDiagnostics">>,
   options: GLTFRenderResourceDiagnosticsOptions = {}
-): GLTFRenderResourceDiagnostics {
+): GLTFDrawDiagnostics {
   const label = options.label ?? "gltf-render-resources";
   const textureBackedMaterialNames = new Set<string>();
+  const textureDraws: GLTFTextureDraw[] = [];
   const textureSlotDiagnostics = new Map<string, { drawItems: number; materialNames: Set<string>; labels: string[] }>();
   const textureContributionDiagnostics = new Map<string, { drawItems: number; materialNames: Set<string>; labels: string[] }>();
   const suppressedTextureSlotDiagnostics = new Map<string, { drawItems: number; materialNames: Set<string>; labels: string[] }>();
@@ -1399,7 +1462,16 @@ export function createGLTFRenderResourceDiagnostics(
     let hasEffectiveBaseColorTexture = false;
     let hasColorBearingTexture = false;
     let hasSurfaceDetailTexture = false;
-    for (const [slot] of validTextureSlots) {
+    const submitted = geometry.submittedPrograms?.get(node);
+    for (const [slot, parameter] of validTextureSlots) {
+      const texCoord = numericMaterialParameter(material, `${parameter}TexCoord`, 0);
+      const bound = geometry.vertexBuffer.format.hasAttribute((`uv${texCoord || ""}`) as "uv" | "uv1" | "uv2" | "uv3");
+      const features = submitted?.features;
+      const sampled = submitted?.material !== material ? undefined : bound && (features
+        ? Object.entries(features.maps).some(([name, map]) => name === slot && map?.uvSet === texCoord)
+          || features.extensions.some(ext => ext.maps.includes(slot) && (ext.mapUvSets?.[slot] ?? 0) === texCoord)
+        : submitted.uniforms.has(parameter));
+      textureDraws.push({ label: itemLabel, material: material.name, slot, texCoord, bound, sampled });
       addTextureSlotDiagnostic(textureSlotDiagnostics, slot, material.name, itemLabel);
       const shaderActive = materialSamplesTextureSlot(material, slot);
       const shaderSlotMap = shaderActive ? shaderActiveTextureSlotDiagnostics : shaderInactiveTextureSlotDiagnostics;
@@ -1448,6 +1520,7 @@ export function createGLTFRenderResourceDiagnostics(
     materialCount: resources.materialLibrary.size,
     textureCount: resources.textureLibrary?.size ?? 0,
     textureBackedMaterialNames: [...textureBackedMaterialNames].sort(),
+    textureDraws,
     textureSlotDiagnostics: [...textureSlotDiagnostics.entries()]
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([slot, diagnostics]) => ({
@@ -1585,6 +1658,7 @@ function materialHasEmissiveContribution(material: Material): boolean {
 
 function materialSamplesTextureSlot(material: Material, slot: TexturedPBRTextureSlot): boolean {
   if (material.shaderKey !== DEFAULT_TEXTURED_PBR_SHADER_NAME) return true;
+  if (material instanceof TexturedPBRMaterial && material.requiresGeneratedLobes) return true;
   return isTexturedPbrTextureSlotShaderActive(slot, material.shaderVariant);
 }
 
@@ -1810,9 +1884,8 @@ interface GLTFTangentGenerationContext {
   readonly mikkTSpaceWanted: boolean;
 }
 
+export type GLTFTangentPath = "authored" | "mikktspace" | "legacy" | "derivative" | "none";
 interface GLTFGeometryUvSources {
-  readonly primary: number;
-  readonly secondary: number | undefined;
   readonly generatedTangent: number | undefined;
 }
 
@@ -1821,24 +1894,28 @@ async function createGeometry(
   materials: readonly (GLTFMaterialAsset | undefined)[],
   tangentGeneration: GLTFTangentGenerationContext,
   loadIssues: GLTFRenderResourceLoadIssue[]
-): Promise<{ readonly geometry: Geometry; readonly uvSources: GLTFGeometryUvSources }> {
+): Promise<{ readonly geometry: Geometry; readonly uvSources: GLTFGeometryUvSources; sources: readonly number[] | undefined; path: GLTFTangentPath }> {
   // Variant switches reuse this geometry. Include every selectable material's
   // attribute needs, not only those of the material active during creation.
-  // Registers which UV attribute each texture reference samples; the set collection below reads it.
-  const uvSets = renderUvSetsForMaterials(materials);
   const usedTexCoordSets = new Set(materials.flatMap((material) => [...usedRenderTexCoordSets(material)]));
   const material = materials[0];
-  const texcoords = selectRenderTexcoords(mesh, material, uvSets.primary);
-  const texcoords1 = usedTexCoordSets.has(1) && uvSets.secondary !== undefined ? selectRenderTexcoords(mesh, material, uvSets.secondary) : [];
+  const texcoords = selectRenderTexcoords(mesh, material, 0);
+  const additionalUvs = [1, 2, 3].filter(set => usedTexCoordSets.has(set))
+    .map(set => ({ semantic: `uv${set}` as "uv1" | "uv2" | "uv3", rows: selectRenderTexcoords(mesh, material, set) }));
   const needsUv = usedTexCoordSets.size > 0 || texcoords.length > 0;
-  const needsUv1 = texcoords1.length > 0;
+
   const needsNormal = mesh.normals.length > 0 || needsUv || materials.some(materialNeedsNormals);
   const custom = Object.entries(mesh.customAttributes ?? {});
   const needsTangent = mesh.tangents.length > 0 || (needsUv && materials.some((candidate) => materialNeedsTangents(candidate) || (!custom.length && candidate !== undefined && !candidate.unlit)));
   const needsColor = mesh.colors.length > 0;
   const needsSkinning = mesh.skinIndex !== undefined || mesh.joints.length > 0 || mesh.weights.length > 0;
   const extraInfluences = needsSkinning && Boolean(mesh.weights1?.length);
-  let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsUv1, needsColor, needsSkinning, extraInfluences);
+  let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsColor, needsSkinning, extraInfluences);
+  if (additionalUvs.length) {
+    format = new VertexFormat([...format.attributes, ...additionalUvs.map(({ semantic }, i) => ({
+      semantic, components: 2 as const, offset: format.stride + i * 8
+    }))], format.stride + additionalUvs.length * 8);
+  }
   if (custom.length) {
     const locations = assignCustomAttributeLocations(custom.map(([name]) => name), {
       occupied: format.attributes.map(attribute => attribute.shaderLocation),
@@ -1859,12 +1936,13 @@ async function createGeometry(
   // Generate the tangent frame in the UV space the normal map samples
   // (glTF 2.0 normalTextureInfo.texCoord). A TEXCOORD_1 normal map on a mesh
   // without TEXCOORD_0 must not derive tangents from the empty set 0.
-  const tangentTexCoord = material?.normalTexture?.texCoord ?? material?.clearcoat?.normalTexture?.texCoord ?? 0;
-  const tangentFromSecondary = tangentTexCoord === uvSets.secondary && needsUv1;
-  const tangentTexcoords = tangentFromSecondary ? texcoords1 : texcoords;
-  const renderTangents = needsTangent && mesh.tangents.length === 0
-    ? await generateRenderTangents(mesh, tangentTexcoords, renderNormals, tangentGeneration)
-    : mesh.tangents;
+  const tangentTexCoord = tangentSetForMaterial(mesh, material);
+  const tangentTexcoords = selectRenderTexcoords(mesh, material, tangentTexCoord);
+  const generated = needsTangent && mesh.tangents.length === 0
+    ? await generateRenderTangents(mesh, tangentTexcoords, renderNormals, tangentGeneration, loadIssues)
+    : undefined;
+  const renderTangents = generated?.rows ?? mesh.tangents;
+  const sources = generated?.sources;
   /*
    * P5-4: `tangent-derivative-fallback` is reported only when a generated program will
    * actually use the derivative frame — the material needs a tangent frame but the produced
@@ -1877,46 +1955,47 @@ async function createGeometry(
       detail: `glTF mesh ${mesh.name}: material needs a tangent frame but no tangent attribute was produced; the generated program uses the derivative frame.`
     });
   }
-  const vertices = new VertexBuffer(format, mesh.positions.length);
-  for (let index = 0; index < mesh.positions.length; index += 1) {
-    vertices.setAttribute(index, "position", mesh.positions[index]!);
+  const vertexCount = sources?.length ?? mesh.positions.length;
+  const vertices = new VertexBuffer(format, vertexCount);
+  for (let index = 0; index < vertexCount; index += 1) {
+    const source = sources?.[index] ?? index;
+    vertices.setAttribute(index, "position", mesh.positions[source]!);
     for (const [name, { values, components }] of custom) {
-      vertices.setAttribute(index, customAttributeSemantic(name), Array.from(values.subarray(index * components, (index + 1) * components)));
+      vertices.setAttribute(index, customAttributeSemantic(name), Array.from(values.subarray(source * components, (source + 1) * components)));
     }
     if (format.hasAttribute("normal")) {
-      vertices.setAttribute(index, "normal", renderNormals[index] ?? [0, 0, 1]);
+      vertices.setAttribute(index, "normal", renderNormals[source] ?? [0, 0, 1]);
     }
     if (format.hasAttribute("tangent")) {
-      vertices.setAttribute(index, "tangent", renderTangents[index] ?? fallbackTangent(renderNormals[index]));
+      vertices.setAttribute(index, "tangent", renderTangents[index] ?? fallbackTangent(renderNormals[source]));
     }
     if (format.hasAttribute("uv")) {
-      vertices.setAttribute(index, "uv", texcoords[index] ?? [0, 0]);
+      vertices.setAttribute(index, "uv", texcoords[source] ?? [0, 0]);
     }
-    if (format.hasAttribute("uv1")) {
-      vertices.setAttribute(index, "uv1", texcoords1[index] ?? texcoords[index] ?? [0, 0]);
-    }
+    for (const { semantic, rows } of additionalUvs) vertices.setAttribute(index, semantic, rows[source]!);
     if (format.hasAttribute("color")) {
-      vertices.setAttribute(index, "color", mesh.colors[index] ?? [1, 1, 1, 1]);
+      vertices.setAttribute(index, "color", mesh.colors[source] ?? [1, 1, 1, 1]);
     }
     if (format.hasAttribute("joints")) {
-      vertices.setAttribute(index, "joints", mesh.joints[index] ?? [0, 0, 0, 0]);
-      vertices.setAttribute(index, "weights", mesh.weights[index] ?? [0, 0, 0, 0]);
+      vertices.setAttribute(index, "joints", mesh.joints[source] ?? [0, 0, 0, 0]);
+      vertices.setAttribute(index, "weights", mesh.weights[source] ?? [0, 0, 0, 0]);
     }
     if (extraInfluences) {
-      vertices.setAttribute(index, "joints1", mesh.joints1![index]!);
-      vertices.setAttribute(index, "weights1", mesh.weights1![index]!);
+      vertices.setAttribute(index, "joints1", mesh.joints1![source]!);
+      vertices.setAttribute(index, "weights1", mesh.weights1![source]!);
     }
   }
-  const indices = mesh.indices && mesh.indices.length > 0 ? new IndexBuffer(mesh.indices, mesh.positions.length) : null;
+  const indices = mesh.indices && mesh.indices.length > 0 ? new IndexBuffer(generated?.indices ?? mesh.indices, vertexCount) : null;
   const generatedFromUv = format.hasAttribute("tangent") && mesh.tangents.length === 0
     && mesh.topology === "triangles" && tangentTexcoords.length > 0;
+  const geometry = new Geometry(vertices, indices, mesh.topology, mesh.geometry.bounds);
+  if (generatedFromUv) geometry.generatedTangentUvSet = tangentTexCoord;
+  if (needsColor) geometry.useVertexColors = true;
   return {
-    geometry: new Geometry(vertices, indices, mesh.topology, mesh.geometry.bounds),
-    uvSources: {
-      primary: uvSets.primary,
-      secondary: needsUv1 ? uvSets.secondary : undefined,
-      generatedTangent: generatedFromUv ? (tangentFromSecondary ? tangentTexCoord : uvSets.primary) : undefined
-    }
+    geometry,
+    sources,
+    path: generated?.path ?? (mesh.tangents.length ? "authored" : materials.some(materialNeedsTangents) ? "derivative" : "none"),
+    uvSources: { generatedTangent: generatedFromUv ? tangentTexCoord : undefined }
   };
 }
 
@@ -1956,9 +2035,15 @@ async function generateRenderTangents(
   mesh: GLTFMeshAsset,
   texcoords: readonly (readonly [number, number])[],
   renderNormals: readonly (readonly [number, number, number])[],
-  tangentGeneration: GLTFTangentGenerationContext
-): Promise<readonly (readonly [number, number, number, number])[]> {
-  if (tangentGeneration.useMikkTSpace) {
+  tangentGeneration: GLTFTangentGenerationContext,
+  loadIssues: GLTFRenderResourceLoadIssue[]
+): Promise<{
+  rows: readonly (readonly [number, number, number, number])[];
+  sources?: readonly number[];
+  indices?: readonly number[];
+  path: GLTFTangentPath;
+}> {
+  if (tangentGeneration.useMikkTSpace && mesh.topology === "triangles" && texcoords.length === mesh.positions.length) {
     try {
       const generated = await generateMikkTSpaceTangents({
         positions: flatten3(mesh.positions),
@@ -1966,26 +2051,36 @@ async function generateRenderTangents(
         uvs: flatten2(texcoords),
         ...(mesh.indices && mesh.indices.length > 0 ? { indices: new Uint32Array(mesh.indices) } : {})
       });
-      // The MikkTSpace helper unwelds indexed input (output is per-index, xyzw); scatter back
-      // per vertex — last write wins, matching how indexed TANGENT attributes behave.
-      const count = mesh.positions.length;
-      const rows: [number, number, number, number][] = Array.from({ length: count }, () => [0, 0, 0, 1]);
-      if (mesh.indices && mesh.indices.length > 0) {
-        mesh.indices.forEach((vertexIndex, i) => {
-          rows[vertexIndex] = [generated[i * 4] ?? 0, generated[i * 4 + 1] ?? 0, generated[i * 4 + 2] ?? 0, generated[i * 4 + 3] ?? 1];
-        });
-      } else {
-        for (let i = 0; i < count; i += 1) {
-          rows[i] = [generated[i * 4] ?? 0, generated[i * 4 + 1] ?? 0, generated[i * 4 + 2] ?? 0, generated[i * 4 + 3] ?? 1];
+      const count = mesh.indices?.length || mesh.positions.length;
+      if (generated.length !== count * 4 || !generated.every(Number.isFinite)) throw new Error("invalid tangent stream");
+      // Preserve source vertex indices until two corners disagree, then duplicate
+      // that vertex and route every attribute and morph delta through the same map.
+      const sources = mesh.positions.map((_, i) => i);
+      const rows: [number, number, number, number][] = new Array(sources.length);
+      const corners = new Map<string, number>();
+      const indices: number[] = [];
+      for (let i = 0; i < count; i++) {
+        const source = mesh.indices?.[i] ?? i;
+        const offset = 4 * i;
+        const t: [number, number, number, number] = [generated[offset]!, generated[offset + 1]!, generated[offset + 2]!, generated[offset + 3]!];
+        if (Math.abs(t[3]) !== 1 || Math.hypot(t[0], t[1], t[2]) < 1e-8) throw new Error("invalid tangent frame");
+        const key = `${source}:${t.join(",")}`;
+        let index = corners.get(key);
+        if (index === undefined) {
+          index = rows[source] ? sources.push(source) - 1 : source;
+          corners.set(key, index);
+          rows[index] = t;
         }
+        indices.push(index);
       }
-      return rows;
-    } catch {
-      // MikkTSpace failure falls back to the legacy generator silently — the program still
-      // runs the generated-attribute path (P5-4 reports the issue only for the derivative path).
+      return { rows, path: "mikktspace", ...(sources.length > mesh.positions.length ? { sources, indices } : {}) };
+    } catch (error) {
+      loadIssues.push({ code: "tangent-generator-fallback", detail: `glTF mesh ${mesh.name}: MikkTSpace failed, using legacy tangents: ${String(error)}`, fallback: true });
     }
+  } else if (tangentGeneration.mikkTSpaceWanted) {
+    loadIssues.push({ code: "tangent-generator-fallback", detail: `glTF mesh ${mesh.name}: MikkTSpace unavailable for this primitive, using legacy tangents`, fallback: true });
   }
-  return generateMeshTangents(mesh.positions, texcoords, mesh.indices, mesh.topology, renderNormals);
+  return { rows: generateMeshTangents(mesh.positions, texcoords, mesh.indices, mesh.topology, renderNormals), path: "legacy" };
 }
 
 function flatten3(rows: readonly (readonly [number, number, number])[]): Float32Array {
@@ -2123,54 +2218,9 @@ function selectableMaterialsForMesh(
     ...mesh.materialVariants.map((mapping) => asset.materials[mapping.materialIndex])];
 }
 
-/**
- * The further texture-coordinate set a material reads besides TEXCOORD_0: the lowest of TEXCOORD_1..n that any of its
- * textures samples, or 1 when it samples none. Render geometry carries two UV attributes, so one further set per
- * material can be drawn; a second further set reads TEXCOORD_0 and is reported as a fidelity diagnostic.
- */
-function materialSecondaryTexCoord(material: GLTFMaterialAsset): number {
-  let lowest = Number.POSITIVE_INFINITY;
-  for (const info of materialTextureInfos(material)) {
-    if (info.texCoord > 0 && info.texCoord < lowest) lowest = info.texCoord;
-  }
-  return Number.isFinite(lowest) ? lowest : 1;
-}
-
-/** UV attribute (0 or 1) each texture reference of a loaded material samples. Filled once per material. */
-const renderUvSlotByInfo = new WeakMap<GLTFResolvedTextureInfo, number>();
-
-function registerRenderUvSlots(material: GLTFMaterialAsset): void {
-  const secondary = materialSecondaryTexCoord(material);
-  for (const info of materialTextureInfos(material)) {
-    renderUvSlotByInfo.set(info, info.texCoord > 0 && info.texCoord === secondary ? 1 : 0);
-  }
-}
-
-/** UV attribute a texture reference samples: 0 for the first attribute, 1 for the second. */
+/** Stable across all primitives and variants sharing a runtime material. */
 function renderUvSlot(info: GLTFResolvedTextureInfo | undefined): number {
-  if (!info) return 0;
-  return renderUvSlotByInfo.get(info) ?? (info.texCoord === 1 ? 1 : 0);
-}
-
-/**
- * The glTF texture-coordinate sets a mesh's two UV attributes carry.
- *
- * `primary` is TEXCOORD_0, except for a mesh whose textured materials are all `KHR_materials_unlit` and read their base
- * colour from the same further set: the unlit shader samples only the first attribute, so that set goes there.
- * `secondary` is the lowest further set the mesh's materials sample.
- */
-function renderUvSetsForMaterials(materials: readonly (GLTFMaterialAsset | undefined)[]): { readonly primary: number; readonly secondary: number | undefined } {
-  const textured = materials.filter((material): material is GLTFMaterialAsset => material !== undefined && materialTextureInfos(material).length > 0);
-  for (const material of textured) registerRenderUvSlots(material);
-  const unlitSets = new Set(textured.map((material) => material.unlit && material.baseColorTexture ? material.baseColorTexture.texCoord : -1));
-  const onlySet = unlitSets.size === 1 ? [...unlitSets][0]! : -1;
-  let secondary: number | undefined;
-  for (const material of textured) {
-    if (!materialTextureInfos(material).some((info) => info.texCoord > 0)) continue;
-    const candidate = materialSecondaryTexCoord(material);
-    if (secondary === undefined || candidate < secondary) secondary = candidate;
-  }
-  return { primary: onlySet > 0 ? onlySet : 0, secondary };
+  return info && info.texCoord >= 0 && info.texCoord <= 3 ? info.texCoord : 0;
 }
 
 function materialTextureInfos(material: GLTFMaterialAsset): readonly GLTFResolvedTextureInfo[] {
@@ -2215,12 +2265,17 @@ function materialNeedsNormals(material: GLTFMaterialAsset | undefined): boolean 
   return material === undefined || !material.unlit;
 }
 
-function materialNeedsTangents(material: GLTFMaterialAsset | undefined): boolean {
-  return Boolean(material?.normalTexture || material?.clearcoat?.normalTexture);
+function tangentSetForMaterial(mesh: GLTFMeshAsset, material: GLTFMaterialAsset | undefined): number {
+  if (mesh.tangents.length) return 0;
+  return renderUvSlot(material?.normalTexture ?? material?.clearcoat?.normalTexture ?? material?.anisotropy?.texture);
 }
 
-function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTangent: boolean, needsUv1: boolean, needsColor: boolean, needsSkinning: boolean, extraInfluences: boolean): VertexFormat {
-  if (!needsColor && !needsSkinning && !needsUv1) {
+function materialNeedsTangents(material: GLTFMaterialAsset | undefined): boolean {
+  return Boolean(material?.normalTexture || material?.clearcoat?.normalTexture || material?.anisotropy?.texture);
+}
+
+function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTangent: boolean, needsColor: boolean, needsSkinning: boolean, extraInfluences: boolean): VertexFormat {
+  if (!needsColor && !needsSkinning && (needsUv || !needsTangent)) {
     if (needsUv && needsTangent) return VertexFormat.P3N3T4T2;
     if (needsUv) return needsNormal ? VertexFormat.P3N3T2 : new VertexFormat([
       { semantic: "position", components: 3, offset: 0 },
@@ -2228,7 +2283,7 @@ function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTa
     ], 20);
     return needsNormal ? VertexFormat.P3N3 : VertexFormat.P3;
   }
-  if (!needsColor && needsSkinning && !needsUv && !extraInfluences) return needsNormal ? VertexFormat.P3N3J4W4 : VertexFormat.P3J4W4;
+  if (!needsColor && needsSkinning && !needsUv && !needsTangent && !extraInfluences) return needsNormal ? VertexFormat.P3N3J4W4 : VertexFormat.P3J4W4;
   const attributes: VertexAttributeDescriptor[] = [{ semantic: "position", components: 3, offset: 0 }];
   let offset = 12;
   if (needsNormal) {
@@ -2241,10 +2296,6 @@ function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTa
   }
   if (needsUv) {
     attributes.push({ semantic: "uv", components: 2, offset });
-    offset += 8;
-  }
-  if (needsUv1) {
-    attributes.push({ semantic: "uv1", components: 2, offset });
     offset += 8;
   }
   if (needsColor) {
@@ -2297,17 +2348,29 @@ async function createMaterial(
   renderStateOverrides: readonly GLTFMaterialRenderStateOverride[] = [],
   materialsR185 = false,
   qrTransmission?: Omit<GLTFTransmissionQrContext, "materialsR185">,
-  retainFailedMaterial?: (material: Material) => void
+  retainFailedMaterial?: (material: Material) => void,
+  vertexAlpha = false,
+  animatedPaths?: ReadonlySet<string>
 ): Promise<Material> {
-  registerRenderUvSlots(material);
   const qr: GLTFTransmissionQrContext = { ...qrTransmission, materialsR185 };
-  const renderState = renderStateForGLTFMaterial(material, renderStateOverrides, materialsR185, qrTransmission);
+  const renderState = renderStateForGLTFMaterial(material, renderStateOverrides, materialsR185, qrTransmission, vertexAlpha);
   // Extension bindings can fail after construction; release the partial material.
   const finishMaterial = async (runtimeMaterial: Material): Promise<Material> => {
     try {
       applyAlphaCutoff(runtimeMaterial, material);
       if (material.alphaTexture) await setTextureParameter(asset, runtimeMaterial, "u_alphaMapTexture", material.alphaTexture, "linear", getTexture);
       await applyPBRExtensionParameters(asset, runtimeMaterial, material, getTexture, qr);
+      // Seed the public glTF aliases from the live shader values before the
+      // actor snapshots them. Atomic animation writes need a rollback value
+      // for each spelling, including on lazily constructed variant materials.
+      if (animatedPaths?.has("pbrMetallicRoughness/baseColorFactor")) {
+        const color = runtimeMaterial.getParameter("u_baseColor");
+        if (color !== undefined) runtimeMaterial.setParameter("u_baseColorFactor", color);
+      }
+      if (animatedPaths?.has("emissiveFactor")) {
+        const emission = runtimeMaterial.getParameter("u_emissiveColor");
+        if (emission !== undefined) runtimeMaterial.setParameter("u_emissiveFactor", emission);
+      }
       return runtimeMaterial;
     } catch (error) {
       try { runtimeMaterial.dispose(); }
@@ -2328,7 +2391,12 @@ async function createMaterial(
       diffuseRoughnessTexture,
       bumpTexture,
       clearcoatTexture,
+      clearcoatRoughnessTexture,
+      diffuseTransmissionTexture,
+      diffuseTransmissionColorTexture,
       clearcoatNormalTexture,
+      specularTexture,
+      specularColorTexture,
       sheenColorTexture,
       sheenRoughnessTexture,
       transmissionTexture,
@@ -2361,8 +2429,23 @@ async function createMaterial(
       material.clearcoat?.texture
         ? createTextureBinding(asset, material.clearcoat.texture, "linear", getTexture, "u_clearcoatTexture")
         : Promise.resolve(undefined),
+      material.clearcoat?.roughnessTexture
+        ? createTextureBinding(asset, material.clearcoat.roughnessTexture, "linear", getTexture, "u_clearcoatRoughnessTexture")
+        : Promise.resolve(undefined),
+      material.diffuseTransmission?.texture
+        ? createTextureBinding(asset, material.diffuseTransmission.texture, "linear", getTexture, "u_diffuseTransmissionTexture")
+        : Promise.resolve(undefined),
+      material.diffuseTransmission?.colorTexture
+        ? createTextureBinding(asset, material.diffuseTransmission.colorTexture, "srgb", getTexture, "u_diffuseTransmissionColorTexture")
+        : Promise.resolve(undefined),
       material.clearcoat?.normalTexture
         ? createTextureBinding(asset, material.clearcoat.normalTexture, "linear", getTexture, "u_clearcoatNormalTexture")
+        : Promise.resolve(undefined),
+      material.specular?.texture
+        ? createTextureBinding(asset, material.specular.texture, "linear", getTexture, "u_specularTexture")
+        : Promise.resolve(undefined),
+      material.specular?.colorTexture
+        ? createTextureBinding(asset, material.specular.colorTexture, "srgb", getTexture, "u_specularColorTexture")
         : Promise.resolve(undefined),
       material.sheen?.colorTexture
         ? createTextureBinding(asset, material.sheen.colorTexture, "srgb", getTexture, "u_sheenColorTexture")
@@ -2389,6 +2472,7 @@ async function createMaterial(
     const runtimeMaterial = new SkinnedLitMaterial({
       name: material.name,
       extraInfluences: options.extraInfluences === true,
+      textureTexCoords: pbrTextureTexCoords(material),
       renderState,
       baseColor: material.baseColorFactor,
       baseColorTexture,
@@ -2406,13 +2490,20 @@ async function createMaterial(
       diffuseRoughnessTextureTexCoord: renderUvSlot(material.diffuseRoughness?.texture),
       bumpFactor: material.bump?.factor ?? 0,
       bumpTexture,
+      bumpTextureTransform: material.bump?.texture?.transform,
       bumpTextureTexCoord: renderUvSlot(material.bump?.texture),
       metallic: material.metallicFactor,
       roughness: material.roughnessFactor,
       emissiveColor: material.emissiveFactor,
       emissiveStrength: material.emissiveStrength,
       clearcoatTexture,
+      clearcoatRoughnessTexture,
+      diffuseTransmissionTexture,
+      diffuseTransmissionColorTexture,
       clearcoatNormalTexture,
+      clearcoatNormalScale: renderNormalMapScale(asset, material.clearcoat?.normalTexture),
+      specularTexture,
+      specularColorTexture,
       sheenColorTexture,
       sheenRoughnessTexture,
       transmissionTexture,
@@ -2440,6 +2531,7 @@ async function createMaterial(
         texture,
         sampler: createSampler(asset.textures[material.baseColorTexture.texture]),
         textureTransform: material.baseColorTexture.transform,
+        texCoord: renderUvSlot(material.baseColorTexture),
         color: material.baseColorFactor,
         renderState
       });
@@ -2470,6 +2562,7 @@ async function createMaterial(
       diffuseRoughnessTextureTexCoord: renderUvSlot(material.diffuseRoughness?.texture),
       bumpFactor: material.bump?.factor ?? 0,
       bumpTexture,
+      bumpTextureTransform: material.bump?.texture?.transform,
       bumpTextureTexCoord: renderUvSlot(material.bump?.texture)
     });
     return finishMaterial(runtimeMaterial);
@@ -2486,9 +2579,9 @@ async function createMaterial(
     const runtimeMaterial = new TexturedPBRMaterial({
       name: material.name,
       renderState,
-      baseColor: renderPbrBaseColorFactor(material, qr),
+      baseColor: material.baseColorFactor,
       metallic: material.metallicFactor,
-      roughness: renderPbrRoughnessFactor(material, qr),
+      roughness: material.roughnessFactor,
       emissiveColor: material.emissiveFactor,
       emissiveStrength: material.emissiveStrength,
       diffuseRoughness: material.diffuseRoughness?.factor ?? 0,
@@ -2529,6 +2622,7 @@ async function createMaterial(
       texture,
       sampler: createSampler(asset.textures[material.baseColorTexture.texture]),
       textureTransform: material.baseColorTexture.transform,
+      texCoord: renderUvSlot(material.baseColorTexture),
       color: material.baseColorFactor,
       renderState
     });
@@ -2537,9 +2631,9 @@ async function createMaterial(
   const runtimeMaterial = new PBRMaterial({
     name: material.name,
     renderState,
-    baseColor: renderPbrBaseColorFactor(material, qr),
+    baseColor: material.baseColorFactor,
     metallic: material.metallicFactor,
-    roughness: renderPbrRoughnessFactor(material, qr),
+    roughness: material.roughnessFactor,
     emissiveColor: material.emissiveFactor,
     emissiveStrength: material.emissiveStrength,
     diffuseRoughness: material.diffuseRoughness?.factor ?? 0,
@@ -2594,14 +2688,14 @@ export function renderStateForGLTFMaterial(
   material: GLTFMaterialAsset,
   overrides: readonly GLTFMaterialRenderStateOverride[] = [],
   materialsR185 = false,
-  qrTransmission?: Omit<GLTFTransmissionQrContext, "materialsR185">
+  qrTransmission?: Omit<GLTFTransmissionQrContext, "materialsR185">,
+  vertexAlpha = false
 ): Partial<RenderState> {
   const qr: GLTFTransmissionQrContext = { ...qrTransmission, materialsR185 };
-  const blend = requiresTransparentRenderState(material, qr);
+  const blend = (vertexAlpha && material.alphaMode === "BLEND") || requiresTransparentRenderState(material, qr);
   // PRD-04 P2-12/E23: the double-sided + metallic + clearcoat back-face cull is a fudge;
   // flag-on honours authored doubleSided.
-  const cullBack = usesUnbackedScalarTransmission(material, qr)
-    || (!materialsR185 && usesOpaqueDoubleSidedClearcoatShell(material));
+  const cullBack = !materialsR185 && usesOpaqueDoubleSidedClearcoatShell(material);
   // P5-5 (C-04): under the lane flag a MASK material requests alpha-to-coverage. The material
   // RenderState type predates C-04's `RenderCommandState.alphaToCoverage`, so the field rides
   // the state object at runtime (validateRenderState preserves unknown keys); the
@@ -2625,6 +2719,9 @@ export function renderStateForGLTFMaterial(
   }
   const patch = matching.reduceRight((result, entry) => Object.assign(result, entry), {} as Partial<RenderState>);
   const state = { ...baseState, ...patch };
+  if (inherit && (patch.blend === false || (patch.alphaHash && patch.blend === undefined))) {
+    return { ...state, blend: false, blendMode: "opaque", depthWrite: patch.depthWrite ?? true };
+  }
   const translucent = modelOpacity !== undefined && modelOpacity < 1;
   if (translucent || (inherit && patch.blend === true)) {
     return { ...state, blend: true, depthWrite: patch.depthWrite ?? false,
@@ -2639,11 +2736,8 @@ export function renderStateForGLTFMaterial(
 function requiresTransparentRenderState(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): boolean {
   if (material.alphaMode === "BLEND") return !isEffectivelyOpaqueBlendMaterial(material);
   if (material.alphaMode !== "OPAQUE") return false;
-  if (usesUnbackedScalarTransmission(material, qr)) return false;
-  // E22: on the real path transmissive items ride the C-01 `transmission` phase
-  // queue (blend must stay off — the sorter rejects blended transmission), not
-  // the legacy transparent queue.
-  if (qrTransmissionRealPath(qr)) return false;
+  // Scalar glass must remain depth-writing even when capture is unavailable.
+  if (qrTransmissionRealPath(qr) || scalarTransmissionPane(material)) return false;
   return materialHasTransmissionOrVolume(material);
 }
 
@@ -2695,31 +2789,14 @@ export interface GLTFTransmissionQrContext {
   readonly transmission?: "auto" | "env" | "off";
 }
 
-/**
- * E22 gate (PRD-04 P4-3): real transmission rendering exists — so the legacy
- * unbacked-scalar-transmission rewrite must not run — exactly when
- * `A3D_QR_MATERIALS` **and** `A3D_QR_MATERIALS_TRANSMISSION` are on **and**
- * `renderer.transmission === "env"` (the env-refraction path).
- * T0-18(b): `programCacheSlot.provided` is not evidence — it is true whenever
- * the prd01 barrel loaded, which skipped E22 even though the scene-copy path
- * did not draw. `"auto"` keeps the E22 rewrite until the transmission target
- * is bound end-to-end on generated programs (04-S10).
- */
+/** A captured scene or the explicit environment fallback uses the transmission queue. */
 function qrTransmissionRealPath(qr?: GLTFTransmissionQrContext): boolean {
-  return qr?.materialsR185 === true
-    && qr?.materialsTransmission === true
-    && qr.transmission === "env";
+  return qr?.materialsR185 === true && qr.materialsTransmission === true && qr.transmission !== "off";
 }
 
-function usesUnbackedScalarTransmission(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): boolean {
-  const unbacked = material.alphaMode === "OPAQUE"
-    && (material.transmission?.factor ?? 0) > 0.001
-    && material.transmission?.texture === undefined
-    && material.diffuseTransmission === undefined
-    && material.volume === undefined;
-  // E22 path-gated skip: real transmission handles the material; no rewrite.
-  if (unbacked && qrTransmissionRealPath(qr)) return false;
-  return unbacked;
+function scalarTransmissionPane(material: GLTFMaterialAsset): boolean {
+  return material.alphaMode === "OPAQUE" && (material.transmission?.factor ?? 0) > 0 &&
+    !material.transmission?.texture && !material.diffuseTransmission && !material.volume;
 }
 
 function usesOpaqueDoubleSidedClearcoatShell(material: GLTFMaterialAsset): boolean {
@@ -2728,18 +2805,6 @@ function usesOpaqueDoubleSidedClearcoatShell(material: GLTFMaterialAsset): boole
     && (material.clearcoat?.factor ?? 0) > 0.001
     && material.metallicFactor > 0.35
     && material.roughnessFactor <= 0.42;
-}
-
-function renderPbrBaseColorFactor(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): readonly [number, number, number, number] {
-  if (!usesUnbackedScalarTransmission(material, qr)) return material.baseColorFactor;
-  const maxColor = Math.max(material.baseColorFactor[0], material.baseColorFactor[1], material.baseColorFactor[2]);
-  if (maxColor < 0.8) return material.baseColorFactor;
-  return [0.028, 0.036, 0.044, material.baseColorFactor[3]];
-}
-
-function renderPbrRoughnessFactor(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): number {
-  if (!usesUnbackedScalarTransmission(material, qr)) return material.roughnessFactor;
-  return Math.max(material.roughnessFactor, 0.72);
 }
 
 function applyAlphaCutoff(runtimeMaterial: Material, material: GLTFMaterialAsset): void {
@@ -2784,7 +2849,7 @@ function pbrExtensionScalarOptions(material: GLTFMaterialAsset, qr?: GLTFTransmi
       clearcoatRoughnessFactor: renderClearcoatRoughnessFactor(material)
     } : {}),
     ...(material.transmission ? {
-      transmissionFactor: usesUnbackedScalarTransmission(material, qr) ? 0 : material.transmission.factor,
+      transmissionFactor: material.transmission.factor,
       transmissionFallbackEnergy: renderTransmissionFallbackEnergy(material, qr)
     } : {}),
     ...(material.diffuseTransmission ? {
@@ -2918,7 +2983,7 @@ async function pbrExtensionTextureOptions(
 
 function renderTransmissionFallbackEnergy(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): number {
   const usesUnbackedCutoutTransmission = material.alphaMode === "MASK" && material.transmission?.texture === undefined && material.volume === undefined;
-  return usesUnbackedCutoutTransmission || usesUnbackedScalarTransmission(material, qr) ? 0 : 0.08;
+  return usesUnbackedCutoutTransmission || (scalarTransmissionPane(material) && !qrTransmissionRealPath(qr)) ? 0 : 0.08;
 }
 
 function pbrTextureTexCoords(material: GLTFMaterialAsset): Partial<Record<TexturedPBRTextureSlot, number>> {
@@ -2983,7 +3048,7 @@ async function applyPBRExtensionParameters(
     }
   }
   if (material.transmission) {
-    runtimeMaterial.setParameter("u_transmissionFactor", usesUnbackedScalarTransmission(material, qr) ? 0 : material.transmission.factor);
+    runtimeMaterial.setParameter("u_transmissionFactor", material.transmission.factor);
     if (material.transmission.texture) {
       await setTextureParameter(asset, runtimeMaterial, "u_transmissionTexture", material.transmission.texture, "linear", getTexture);
     }
@@ -3008,6 +3073,12 @@ async function applyPBRExtensionParameters(
   }
   if (material.ior !== undefined) {
     runtimeMaterial.setParameter("u_ior", material.ior);
+  }
+  // The archived RGB channels are sRGB specular tint. Alpha remains linear
+  // glossiness even on compressed textures and must be inverted after scaling.
+  if (material.pbrSpecularGlossiness?.specularGlossinessTexture &&
+      material.specular?.colorTexture === material.pbrSpecularGlossiness.specularGlossinessTexture) {
+    runtimeMaterial.setParameter("u_specularGlossinessMap", 1);
   }
   if (material.specular) {
     runtimeMaterial.setParameter("u_specularFactor", material.specular.factor);

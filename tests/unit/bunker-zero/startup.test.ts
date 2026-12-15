@@ -1,3 +1,4 @@
+// invariant: Starting the draw loop before inactive floors are hidden exposes the unprepared scene on the first frame.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { waitForBunkerStartup, type BunkerStartupState } from "../../../apps/showcase-bunker-zero/src/startup";

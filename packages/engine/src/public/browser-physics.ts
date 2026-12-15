@@ -1,15 +1,5 @@
-import { ensurePhysics as ensureSolver, physicsLoadMode, physicsInitMode } from "@aura3d/physics-rapier/runtime";
-import { legacyPhysicsWorldAccess } from "./legacy-physics-access.js";
-
-export { physicsInitMode, physicsLoadMode };
-
-/** Initialize the solver and publish readiness to the packed browser root. */
-export async function ensurePhysics(): ReturnType<typeof ensureSolver> {
-  const backend = await ensureSolver();
-  // The stock browser root defers access even though an explicit solver
-  // import uses the eager adapter. Explicit bundler conditions keep their access.
-  if (backend !== null && physicsLoadMode === "eager" && legacyPhysicsWorldAccess.loadMode === "on-demand") {
-    await legacyPhysicsWorldAccess.preload();
-  }
-  return backend;
-}
+// Keep the browser subpath as complete as the default physics entry. The
+// packed barrel itself imports #aura3d/ensure-physics, so that private import
+// must resolve to the readiness leaf instead of looping through this facade.
+export * from "@aura3d/physics";
+export { ensurePhysics, physicsInitMode, physicsLoadMode } from "./browser-physics-init.js";

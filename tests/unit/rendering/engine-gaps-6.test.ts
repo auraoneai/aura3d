@@ -1,3 +1,4 @@
+// invariant: All independently emitted vignette variants must use the same centre-safe exponent to prevent backend-dependent darkening.
 import { describe, expect, it } from "vitest";
 import { SSR_COMPOSITE_GLSL, SSR_TRACE_GLSL } from "../../../packages/rendering/src/post/shaders/ssr.glsl";
 import { SSR_COMPOSITE_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_WGSL } from "../../../packages/rendering/src/post/shaders/ssr.wgsl";
@@ -26,7 +27,11 @@ describe("6.0 engine gaps: SSR on flat floors (gap 3) and per-pixel roughness (g
     }
     // Sky, depth cliffs, matte (roughness gate) and unguided pixels are non-receivers; a missed ray is vec4(0).
     expect(SSR_TRACE_GLSL.match(/o_color = AURA_SSR_NOT_RECEIVER; return;/g)?.length).toBeGreaterThanOrEqual(5);
-    expect(SSR_TRACE_GLSL).toContain("if (hitUv.x < 0.0) { o_color = vec4(0.0); return; }");
+    const miss = SSR_TRACE_GLSL.split("if (hitUv.x < 0.0) {")[1]?.split("return;")[0];
+    expect(miss).toContain("#ifdef AURA_SSR_ENV");
+    expect(miss).toContain("o_color = vec4(envMiss(axis, roughness, pixel) * fresnel, roughnessGate);");
+    expect(miss).toMatch(/#else\s+o_color = vec4\(0\.0\);\s+#endif/);
+    expect(SSR_TRACE_WGSL).toContain("if (hitUv.x < 0.0) { return vec4<f32>(0.0); }");
   });
 
   it("the guided trace gates each pixel on its own roughness (full at 0.35, none at 0.5)", () => {

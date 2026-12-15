@@ -1,7 +1,7 @@
 // N3 plain look path: the neutral output and the no-stacked-fill rule apply only to lit scenes whose author chose no
 // look, output or post effect (or to `looks.preset("plain")`); everything authored comes back untouched.
 import { describe, expect, it } from "vitest";
-import { camera, effects, environments, group, lights, looks, material, primitives, scene, sky } from "../../../packages/engine/src/agent-api/index.js";
+import { camera, defineAuraAssets, effects, environments, group, lights, looks, material, primitives, scene, sky } from "../../../packages/engine/src/agent-api/index.js";
 import { coldStartPlainOutput, createPlainOutput, isPlainDefaultOutput, plainLookForNextScene, plainLookOptionsApply, resolvePlainLook, withPlainFillYield } from "../../../packages/engine/src/agent-api/looks/plainLook.js";
 import { explicitEnvironmentResolution, prd02ProbeBindIntensities } from "../../../packages/engine/src/agent-api/compiler/environment.js";
 import { withColdStartLook } from "../../../packages/engine/src/agent-api/looks/coldStartLook.js";
@@ -76,7 +76,7 @@ describe("resolvePlainLook", () => {
     "a hero rig": () => scene().add(cube()).add(looks.heroRig()),
     "a hero stage": () => scene().add(cube()).add(looks.heroStage()),
     "a colour grade": () => scene().add(cube()).add(key()).add(effects.colorGrade({ saturation: 1.1 })),
-    "an hdri environment": () => scene().add(cube()).add(key()).add(environments.hdri({ texture: "/hdri/x.hdr" } as never)),
+    "an hdri environment": () => scene().add(cube()).add(key()).add(environments.hdri({ texture: defineAuraAssets({ sky: { type: "texture", format: "hdr", url: "/hdri/x.hdr" } }).sky })),
     "a nested look": () => scene().add(group("g", [cube(), key(), looks.preset("product-studio")]))
   };
   for (const [label, build] of Object.entries(authored)) {

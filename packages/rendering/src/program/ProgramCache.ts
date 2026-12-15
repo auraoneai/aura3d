@@ -22,7 +22,7 @@ import { SELECTIVE_BLOOM_FEATURE } from "../postprocess/NativeBloomPyramid";
 import { generateProgramImpl, generatedProgramSupportsSelectiveBloom, GENERATED_PROGRAM_MARKER, isBuiltinGeneratedWgsl, programDegradationLog, type GenerateProgramOptions, type ProgramDegradation } from "./ProgramGenerator";
 import { normalizeProgramFeatures } from "./ProgramFeatures";
 import { programKey } from "./ProgramKey";
-import { sanitizeShaderDiagnosticText } from "../ShaderFailures";
+import { reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, sanitizeShaderDiagnosticText } from "../ShaderFailures";
 import { resourceDisposalPending } from "../ResourceLifecycle";
 import { recordStaticGeneratedUnlitSources } from "../webgl2/StaticGeneratedUnlitShader";
 import { registerStaticGeneratedCacheCapability } from "./StaticGeneratedCacheCapability";
@@ -950,6 +950,10 @@ export class ProgramCache implements ProgramCacheLike {
           entry.error = describeCompileError(error);
           this.compileMsTotal += Date.now() - started;
           settle();
+          const store = shaderFailureStoreFor(this.device);
+          reportShaderFailure(error, { name: sources.label ?? key, shaderKey: key, drawId: sources.label ?? key },
+            sources, resolveShaderFailureMode(this.options.flags?.on("A3D_QR_STRICT") ?? false, store),
+            "Generated program is unavailable for this draw.", store);
           this.reportCompileFailure(entry);
           } finally {
             finishCompilation();

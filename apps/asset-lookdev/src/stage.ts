@@ -39,7 +39,14 @@ export interface LookdevStage {
   readonly exposure: number;
 }
 
-export const LOOKDEV_STAGE_URL = "/apps/asset-lookdev/lookdev.stage.json";
+// Static URL expressions let Vite emit the same stage and HDR files used by
+// the source server. Keep custom stage URLs intact.
+export const LOOKDEV_STAGE_URL = new URL("../lookdev.stage.json", import.meta.url).href;
+const environments = new Map([
+  ["/assets/library/hdri/studio-soft-2k.hdr", new URL("../../../assets/library/hdri/studio-soft-2k.hdr", import.meta.url).href],
+  ["/assets/library/hdri/outdoor-midday-2k.hdr", new URL("../../../assets/library/hdri/outdoor-midday-2k.hdr", import.meta.url).href],
+  ["/assets/library/hdri/night-2k.hdr", new URL("../../../assets/library/hdri/night-2k.hdr", import.meta.url).href]
+]);
 
 export async function loadLookdevStage(): Promise<LookdevStage> {
   const response = await fetch(LOOKDEV_STAGE_URL);
@@ -48,5 +55,5 @@ export async function loadLookdevStage(): Promise<LookdevStage> {
   if (stage.schema !== "aura3d.lookdev-stage/1") {
     throw new Error(`unsupported stage schema ${stage.schema}`);
   }
-  return stage;
+  return { ...stage, hdris: stage.hdris.map(hdri => ({ ...hdri, path: environments.get(hdri.path) ?? hdri.path })) };
 }

@@ -1,6 +1,6 @@
 // Provider-neutral scene-kit construction and diagnostics. Mini-golf uses entry-supplied games.
 
-import type { AuraColor, AuraCharacterClipName, AuraSceneNode, AuraCameraSpec, AuraSceneKitId, AuraSceneKitCustomizeOptions, AuraSceneKitPerformanceDiagnostics, AuraSceneKitInstancingFamilyEvidence, AuraSceneKitInstancingEvidence, AuraSceneKitLodEvidence, AuraSceneKitLazySystemId, AuraSceneKitLazyLoadingEntry, AuraSceneKitLazyLoadingPlan, AuraSceneKitBudgetDefaults } from "./nodes/types.js";
+import type { AuraColor, AuraMiniGolfMetrics, AuraCharacterClipName, AuraSceneNode, AuraCameraSpec, AuraSceneKitId, AuraSceneKitCustomizeOptions, AuraSceneKitPerformanceDiagnostics, AuraSceneKitInstancingFamilyEvidence, AuraSceneKitInstancingEvidence, AuraSceneKitLodEvidence, AuraSceneKitLazySystemId, AuraSceneKitLazyLoadingEntry, AuraSceneKitLazyLoadingPlan, AuraSceneKitBudgetDefaults } from "./nodes/types.js";
 import { AuraRuntimeError } from "./app/errors.js";
 import { MINI_GOLF_LAYOUT, prefabs } from "./nodes/prefabs/index.js";
 import { camera } from "./nodes/camera.js";
@@ -25,7 +25,7 @@ export interface AuraSceneKitBuild {
   readonly nodes: readonly AuraSceneNode[];
   readonly camera: AuraCameraSpec;
   readonly evidence: readonly string[];
-  readonly structuralScore?: number;
+  readonly structuralScore: number;
   readonly problems?: readonly string[];
 }
 
@@ -179,6 +179,68 @@ function createSceneKitLazyLoadingPlan(id: AuraSceneKitId): AuraSceneKitLazyLoad
   };
 }
 
+function structuralReport(problems: string[]) {
+  return { structuralScore: Math.max(1, 5 - problems.length), problems };
+}
+
+function playgroundReport(nodes: readonly AuraSceneNode[], requested: number) {
+  const bodies = nodes.filter(node => node.kind === "primitive");
+  const cubes = bodies.filter(node => node.primitive === "box" && node.physics?.type === "dynamic" && node.physics.shape === "box");
+  const fixed = bodies.filter(node => node.physics?.type === "static");
+  const walls = fixed.filter(node => node.physics?.shape === "box" && node.name?.includes("catch wall"));
+  const problems: string[] = [];
+  // The prefab clamps its population to 18–64 and emits one cube per loop iteration.
+  const expected = Math.ceil(Math.max(18, Math.min(64, requested)));
+  if (cubes.length !== expected) problems.push(`expected ${expected} dynamic cubes, found ${cubes.length}`);
+  if (!cubes.some(node => node.animation?.clip === "float") || !cubes.some(node => node.animation?.clip === "pulse")) {
+    problems.push("missing falling or settled cube group");
+  }
+  if (!fixed.some(node => node.physics?.shape === "plane") ||
+      !fixed.some(node => node.physics?.shape === "box" && node.rotation?.[2]) ||
+      !fixed.some(node => node.physics?.shape === "box" && node.name?.includes("catch tray")) || walls.length < 2) {
+    problems.push("missing static floor, tilted ramp, catch tray or walls");
+  }
+  if (!bodies.some(node => node.name?.includes("contact normal")) || !bodies.some(node => node.name?.includes("reset simulation"))) {
+    problems.push("missing contact normal or reset cue");
+  }
+  if (!nodes.some(node => node.kind === "interaction" && node.mode === "orbit") ||
+      !nodes.some(node => node.kind === "label" && node.label === "hud" && node.text.includes("backend"))) {
+    problems.push("missing orbit interaction or physics HUD");
+  }
+  return { ...structuralReport(problems), evidence: [`${cubes.length} cube physics playground`, "contact/debug/reset/backend cues", "orbit interaction and HUD"] };
+}
+
+function golfReport(nodes: readonly AuraSceneNode[], metrics: AuraMiniGolfMetrics) {
+  const bodies = nodes.filter(node => node.kind === "primitive");
+  const ball = bodies.find(node => node.primitive === "sphere" && node.physics?.type === "dynamic" && node.physics.shape === "sphere");
+  const fixed = bodies.filter(node => node.physics?.type === "static");
+  const problems: string[] = [];
+  if (!metrics.physicsBackend || !metrics.deterministicReplayId || metrics.shots !== 1 || metrics.replayFrame !== 150 ||
+      !Number.isFinite(metrics.captureTime) || metrics.captureTime <= 0 ||
+      ![metrics.score, metrics.contacts, metrics.collisions].every(value => Number.isInteger(value) && value >= 0)) {
+    problems.push("invalid shot replay or physics counters");
+  }
+  if (!ball?.position || ball.name !== metrics.selected || metrics.ballPosition?.length !== 3 ||
+      !metrics.ballPosition.every((value, axis) => Number.isFinite(value) && value === ball.position?.[axis])) {
+    problems.push("dynamic ball does not match the stepped shot");
+  }
+  if (!fixed.some(node => node.physics?.shape === "plane") ||
+      fixed.filter(node => node.physics?.shape === "box" && node.name?.includes("boundary wall")).length < 5 ||
+      !fixed.some(node => node.physics?.shape === "capsule") || !fixed.some(node => node.physics?.shape === "sphere" && node.physics.sensor)) {
+    problems.push("missing course floor, boundaries, obstacle or cup sensor");
+  }
+  if (!["drag-vector", "click-impulse"].every(mode => nodes.some(node =>
+    node.kind === "interaction" && node.mode === mode && node.target === metrics.selected))) {
+    problems.push("missing aim or shot interaction on the selected ball");
+  }
+  if (!bodies.some(node => node.name === "cyan aim direction line") || !bodies.some(node => node.name === "shot power meter fill") ||
+      !nodes.some(node => node.kind === "label" && node.label === "hud" &&
+        node.text === `Mini golf: shots ${metrics.shots} score ${metrics.score} contacts ${metrics.contacts}`)) {
+    problems.push("missing aim or power cues, or score HUD does not match the shot");
+  }
+  return structuralReport(problems);
+}
+
 export function buildSceneKitWithGames(games: SceneKitGames, id: AuraSceneKitId, options: AuraSceneKitCustomizeOptions): AuraSceneKitBuild {
   if (id === "physicsPlayground") {
     const nodes = [
@@ -187,7 +249,7 @@ export function buildSceneKitWithGames(games: SceneKitGames, id: AuraSceneKitId,
       interactions.orbit().toJSON(),
       labels.hud("Physics: contacts, reset, backend", { name: "physics scene kit hud" }).toJSON()
     ];
-    return { background: "#070b12", nodes, camera: options.camera ?? camera.physics(), evidence: ["50 cube physics playground", "contact/debug/reset/backend cues", "orbit interaction and HUD"] };
+    return { background: "#070b12", nodes, camera: options.camera ?? camera.physics(), ...playgroundReport(nodes, options.cubes ?? 50) };
   }
   if (id === "particleFountain") {
     const nodes = [
@@ -244,7 +306,7 @@ export function buildSceneKitWithGames(games: SceneKitGames, id: AuraSceneKitId,
         lights.studio({ intensity: 1.15 }).toJSON(),
         interactions.orbit().toJSON()
       ];
-      const result: AuraSceneKitBuild = { background: "#12321d", nodes, camera: options.camera ?? camera.perspective({ position: [2.4, 3.7, 4.9], target: [0.2, 0.15, -0.45], fov: 46 }), evidence: [`state-backed deterministic shot ${metrics.deterministicReplayId}`, `shots ${metrics.shots}, score ${metrics.score}, contacts ${metrics.contacts}, collisions ${metrics.collisions}`, "ball/cup/obstacle/course boundaries", "aim/power/score cues"] };
+      const result: AuraSceneKitBuild = { background: "#12321d", nodes, camera: options.camera ?? camera.perspective({ position: [2.4, 3.7, 4.9], target: [0.2, 0.15, -0.45], fov: 46 }), ...golfReport(nodes, metrics), evidence: [`state-backed deterministic shot ${metrics.deterministicReplayId}`, `shots ${metrics.shots}, score ${metrics.score}, contacts ${metrics.contacts}, collisions ${metrics.collisions}`, "ball/cup/obstacle/course boundaries", "aim/power/score cues"] };
       failed = false;
       return result;
     } finally {

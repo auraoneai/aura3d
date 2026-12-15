@@ -31,7 +31,21 @@ export interface VelocityCoverage {
 const emptyCoverage = (): VelocityCoverage => ({ items: 0, withVelocity: 0, moving: 0, movingWithHistory: 0 });
 const identity = (): Float32Array => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-interface VelocityDrawContext {
+type PositionEvaluator = (local: readonly number[]) => readonly number[];
+interface MotionPositionPair {
+  readonly positionHook?: PositionEvaluator;
+  readonly previousPositionHook?: PositionEvaluator;
+}
+
+function snapshotPositionHook(item: RenderItem): PositionEvaluator | undefined {
+  const material = item.material;
+  if (!material) return undefined;
+  const base = "baseMaterial" in material ? material.baseMaterial : material;
+  const provider = base as { snapshotMotionPosition?: (read: (name: string) => unknown) => PositionEvaluator | undefined };
+  return provider.snapshotMotionPosition?.(name => material.getParameter(name));
+}
+
+interface VelocityDrawContext extends MotionPositionPair {
   readonly matrices: TemporalCameraMatrices;
   readonly objectKey: TemporalIdentity;
   readonly previousModel: Float32Array;
@@ -50,7 +64,7 @@ interface VelocityDrawContext {
  * Previous-pose inputs of one prepared draw, for a renderer-owned motion pass.
  * Only a draw prepared by a live history for its current frame has them.
  */
-export interface VelocityMotionInputs {
+export interface VelocityMotionInputs extends MotionPositionPair {
   readonly objectKey: TemporalIdentity;
   readonly matrices: TemporalCameraMatrices;
   readonly model: Float32Array;
@@ -69,6 +83,7 @@ export const VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES = [
 
 /** Deformation and instance state that the previous-pose shader path needs. */
 interface PoseState {
+  readonly positionHook?: PositionEvaluator;
   readonly morph?: Float32Array;
   readonly instances?: Float32Array;
   /** Skinning joint palette (column-major mat4 per joint). */
@@ -204,7 +219,9 @@ export class VelocityHistory implements TemporalHistoryLike {
     const baseline = item.previousModelMatrix ? matrix(item.previousModelMatrix) : this.framePreviousModels.get(key);
     const priorPending = this.pendingModels.get(key);
     if (priorPending && !sameMatrix(priorPending, model)) throw new RangeError("A temporal object key has conflicting transforms within one frame");
+    const positionHook = snapshotPositionHook(item);
     const pose: PoseState = {
+      ...(positionHook ? { positionHook } : {}),
       ...(item.morphTargets?.length && item.morphWeights ? { morph: finiteArray(item.morphWeights, "morph weights") } : {}),
       ...(item.instanceTransforms?.length ? { instances: finiteArray(item.instanceTransforms, "instance transforms") } : {}),
       ...(item.skinning?.matrices.length ? { joints: finiteArray(item.skinning.matrices, "joint matrices") } : {})
@@ -289,6 +306,7 @@ export class VelocityHistory implements TemporalHistoryLike {
       [velocityContext]: {
         matrices: this.prepared, objectKey: key, previousModel: new Float32Array(baseline ?? model), reactive, owner: this, mrtWritable,
         poseUnavailable,
+        ...(positionHook ? { positionHook, previousPositionHook: prior?.positionHook ?? positionHook } : {}),
         ...(previousMorph ? { previousMorph: new Float32Array(previousMorph) } : {}),
         ...(previousInstances ? { previousInstances: new Float32Array(previousInstances) } : {}),
         ...(previousJoints ? { previousJoints: new Float32Array(previousJoints) } : {})
@@ -372,6 +390,7 @@ export function velocityMotionInputs(item: RenderItem): VelocityMotionInputs | u
     model: item.modelMatrix ? matrix(item.modelMatrix) : identity(),
     previousModel: new Float32Array(context.previousModel),
     poseUnavailable: context.poseUnavailable,
+    ...(context.positionHook ? { positionHook: context.positionHook, previousPositionHook: context.previousPositionHook! } : {}),
     ...(context.previousMorph ? { previousMorphWeights: new Float32Array(context.previousMorph) } : {}),
     ...(context.previousInstances ? { previousInstanceTransforms: new Float32Array(context.previousInstances) } : {}),
     ...(context.previousJoints ? { previousJointMatrices: new Float32Array(context.previousJoints) } : {})

@@ -18,6 +18,8 @@ const pipeline = (changes: Partial<PostPipelineOptions> = {}): PostPipelineOptio
 
 async function freshFixture(alphaMode: "premultiplied" | "straight" | "opaque", registerHost = true) {
   vi.resetModules();
+  // Restore the GL executor after reset while keeping the v2 pass modules cold.
+  await import("../../../packages/rendering/src/WebGL2Device");
   const execution = await import("../../../packages/rendering/src/renderer/PostprocessExecution");
   const { registerWebGL2DeviceHost } = await import("../../../packages/rendering/src/webgl2/Counters");
   const skipped = await import("../../../packages/rendering/src/renderer/postSkipped");
@@ -111,16 +113,20 @@ describe("5.7.1 alpha-preserving output before the deferred v2 modules load", ()
 });
 
 describe("5.7.1 mount waits for the alpha OutputPass modules", () => {
-  it("awaits postV2ModulesReady alongside the scene compile for alpha-preserving WebGL2 output only", async () => {
+  it("awaits postV2ModulesReady alongside the scene compile for alpha-preserving WebGL2 output and custom curves", async () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(new URL("../../../packages/engine/src/agent-api/compiler/renderer.ts", import.meta.url), "utf8");
-    // invariant: source must keep the alpha-only `postV2ModulesReady()` await at mount — an alpha-preserving WebGL2 app never presents before the v2 OutputPass modules exist (5.7.1 RENDERER_MOUNT_FAILED race)
-    expect(source).toContain('const alphaPostModules = outputPolicy.alphaMode !== "opaque" && backendSelection.active === "webgl2" && flags.on("A3D_QR_POST")');
-    expect(source).toContain("? postV2ModulesReady().catch(() => undefined)");
+    // invariant: source must keep the WebGL2 `postV2ModulesReady()` await at mount — an alpha-preserving WebGL2 app never presents before the v2 OutputPass modules exist (5.7.1 RENDERER_MOUNT_FAILED race)
+    expect(source.replace(/\s+/g, " ")).toContain(
+      'const outputPostModules = backendSelection.active === "webgl2" && ' +
+      '(requestedOutput?.toneMapping === "custom" || (outputPolicy.alphaMode !== "opaque" && flags.on("A3D_QR_POST"))) ' +
+      '? postV2ModulesReady().catch(() => undefined) : undefined;'
+    );
     const compile = source.indexOf("const compiledScene = await compileScene(snapshot, sceneCompileCtx);");
-    const wait = source.indexOf("if (alphaPostModules) await alphaPostModules;");
+    const wait = source.indexOf("if (outputPostModules) await outputPostModules;");
     expect(compile).toBeGreaterThan(0);
     expect(wait).toBeGreaterThan(compile);
-    expect(source.indexOf("const alphaPostModules")).toBeLessThan(compile);
+    expect(source.indexOf("const outputPostModules")).toBeLessThan(compile);
+    expect(wait).toBeLessThan(source.indexOf("const compiled = asRuntimeCompiled(compiledScene);", compile));
   });
 });

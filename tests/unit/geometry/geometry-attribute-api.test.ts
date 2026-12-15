@@ -333,8 +333,9 @@ describe("Geometry groups, draw range and bounds", () => {
     const geometry = quad();
     expect(geometry.computeBoundingBox()).toEqual({ min: [0, 0, 0], max: [1, 1, 0] });
     geometry.getAttribute("position")!.setXYZ(2, 3, 5, -2);
-    // `bounds` is only as fresh as the last compute.
-    expect(geometry.bounds.max).toEqual([1, 1, 0]);
+    // Culling can read bounds before an explicit compute after an owned-buffer revision.
+    expect(geometry.bounds.min).toEqual([0, 0, -2]);
+    expect(geometry.bounds.max).toEqual([3, 5, 0]);
     expect(geometry.computeBoundingBox()).toEqual({ min: [0, 0, -2], max: [3, 5, 0] });
     const sphere = geometry.computeBoundingSphere();
     close(sphere.center, [1.5, 2.5, -1]);

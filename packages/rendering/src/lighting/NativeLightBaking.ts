@@ -1,5 +1,5 @@
 /**
- * CPU-side, resumable lightmap and SH probe baking.
+ * Resumable CPU lightmap and SH probe baking with optional WebGPU lightmap accumulation.
  *
  * Lightmaps contain *linear irradiance* (not albedo-multiplied color). Geometry
  * is already in world space and the UVs are the remapped output of the atlas
@@ -12,6 +12,9 @@
  */
 
 import { Texture } from "../Texture";
+import { snapshotLightmap, type SceneLightmapOptions } from "./SceneLightmap.js";
+import { LightmapSums, type LightmapComputeDevice } from "./LightmapSums.js";
+export type { SceneLightmapOptions, LightmapComputeDevice };
 
 /** Three numbers used by the bakers: a world-space position or direction `[x, y, z]`, or a linear RGB value. */
 export type NativeBakeVec3 = readonly [number, number, number];
@@ -618,19 +621,8 @@ export class NativeLightmapBake {
   /** Build an independent uploadable texture only after a completed bake. */
   createRenderData(): NativeBakedLightmapRenderData {
     if (this.state !== "complete") throw new Error("lightmap render data is available only after completion");
-    const rgba = new Float32Array(this.width * this.height * 4);
-    for (let i = 0; i < this.coverage.length; i += 1) {
-      rgba[i * 4] = this.pixels[i * 3];
-      rgba[i * 4 + 1] = this.pixels[i * 3 + 1];
-      rgba[i * 4 + 2] = this.pixels[i * 3 + 2];
-      rgba[i * 4 + 3] = this.coverage[i] ? 1 : 0;
-    }
-    const texture = new Texture({ width: this.width, height: this.height, format: "rgba32f", colorSpace: "linear", data: rgba,
-      generateMipmaps: false, label: "native-baked-lightmap" });
-    lightmapCertificates.set(texture, { provenance: this.provenance, revision: texture.revision, uvChannel: this.uvChannel,
-      gutter: this.gutter, texelDensity: this.texelDensity, pixels: this.pixels, coverage: this.coverage });
-    texture.onDispose(() => { lightmapCertificates.delete(texture); });
-    return Object.freeze({ texture, uvChannel: this.uvChannel, gutter: this.gutter, texelDensity: this.texelDensity, provenance: this.provenance });
+    return uploadLightmap({ width: this.width, height: this.height, pixels: this.pixels, coverage: this.coverage,
+      uvChannel: this.uvChannel, gutter: this.gutter, texelDensity: this.texelDensity, provenance: this.provenance });
   }
 
   private rasterSample(triangle: TriangleWork, x: number, y: number): void {
@@ -860,4 +852,157 @@ export class NativeProbeBake {
       index += 1;
     }
   }
+}
+
+function uploadLightmap(data: Omit<LightmapCertificate, "revision"> & { width: number; height: number }): NativeBakedLightmapRenderData {
+  const rgba = new Float32Array(data.width * data.height * 4);
+  for (let i = 0; i < data.coverage.length; i += 1) {
+    rgba[i * 4] = data.pixels[i * 3];
+    rgba[i * 4 + 1] = data.pixels[i * 3 + 1];
+    rgba[i * 4 + 2] = data.pixels[i * 3 + 2];
+    rgba[i * 4 + 3] = data.coverage[i] ? 1 : 0;
+  }
+  const texture = new Texture({ width: data.width, height: data.height, format: "rgba32f", colorSpace: "linear", data: rgba,
+    generateMipmaps: false, label: "native-baked-lightmap" });
+  lightmapCertificates.set(texture, { provenance: data.provenance, revision: texture.revision, uvChannel: data.uvChannel,
+    gutter: data.gutter, texelDensity: data.texelDensity, pixels: data.pixels, coverage: data.coverage });
+  texture.onDispose(() => { lightmapCertificates.delete(texture); });
+  return Object.freeze({ texture, uvChannel: data.uvChannel, gutter: data.gutter, texelDensity: data.texelDensity, provenance: data.provenance });
+}
+
+/** Snapshot the visible scene and step the returned job across frames. */
+export function bakeScene(options: SceneLightmapOptions): NativeLightmapBake {
+  return new NativeLightmapBake(snapshotLightmap(options).sample(0));
+}
+
+export interface ProgressiveLightmap {
+  readonly samples: number;
+  readonly totalWeight: number;
+  /** Sample the live scene once. Concurrent samples are rejected. */
+  sample(weight?: number): Promise<void>;
+  /** Read independent snapshots after any successful sample. */
+  result(): NativeBakedLightmap;
+  /** The caller owns and disposes each independent display texture. */
+  createRenderData(): NativeBakedLightmapRenderData;
+  reset(): void;
+  dispose(): void;
+}
+
+/**
+ * Progressive linear irradiance. Each sample uses the native CPU UV rasterizer and
+ * chart-local dilation. Supply a WebGPU device to run weighted accumulation on it.
+ * Changes to lights, visible geometry, atlas or external revision restart at sample 0.
+ */
+export function progressiveLightmap(source: SceneLightmapOptions & { readonly device?: LightmapComputeDevice }): ProgressiveLightmap {
+  let active: typeof source | undefined = source;
+  let previous: ReturnType<typeof snapshotLightmap> | undefined;
+  let sums: Float32Array | undefined;
+  let scratch: Float32Array | undefined;
+  let gpu: LightmapSums | undefined;
+  let output: NativeBakedLightmap | undefined;
+  let samples = 0;
+  let busy = false;
+  let generation = 0;
+
+  function reset() {
+    generation++;
+    samples = 0;
+    previous = undefined;
+    sums = scratch = undefined;
+    output = undefined;
+    gpu?.dispose();
+    gpu = undefined;
+  }
+
+  function current() {
+    if (!output) throw new Error("No completed lightmap sample");
+    return output;
+  }
+
+  async function sample(weight = 1) {
+    const options = active;
+    if (!options) throw new Error("Progressive lightmap disposed");
+    if (busy) throw new Error("Lightmap sample already in progress");
+    weight = Math.fround(weight);
+    if (!(weight > 0 && Number.isFinite(weight))) throw new RangeError("Invalid lightmap sample weight");
+    busy = true;
+    try {
+      options.signal?.throwIfAborted();
+      const snapshot = snapshotLightmap(options);
+      if (previous && !snapshot.matches(previous)) reset();
+      const epoch = generation;
+      const job = new NativeLightmapBake(snapshot.sample(samples));
+      while (job.status !== "complete") {
+        const step = job.step(65536);
+        options.signal?.throwIfAborted();
+        if (step.status === "running") await new Promise<void>(resolve => setTimeout(resolve, 0));
+        if (step.status === "cancelled") throw new Error("Lightmap sample cancelled");
+        if (epoch !== generation) throw new Error("Lightmap reset during sampling");
+      }
+      const next = job.result();
+      const length = next.coverage.length * 4;
+      let target: Float32Array;
+      if (options.device) {
+        const input = new Float32Array(length);
+        for (let i = 0; i < next.coverage.length; i++) {
+          if (!next.coverage[i]) continue;
+          for (let c = 0; c < 3; c++) input[i*4+c] = next.irradiance[i*3+c]!;
+          input[i*4+3] = weight;
+        }
+        gpu ??= new LightmapSums(options.device, input.byteLength);
+        target = await gpu.add(input);
+        if (epoch !== generation) throw new Error("Lightmap reset during sampling");
+        options.signal?.throwIfAborted();
+      } else {
+        target = scratch ?? new Float32Array(length);
+        for (let i = 0; i < next.coverage.length; i++) {
+          if (!next.coverage[i]) continue;
+          for (let c = 0; c < 3; c++) {
+            target[i*4+c] = (sums?.[i*4+c] ?? 0) + Math.fround(next.irradiance[i*3+c]! * weight);
+          }
+          target[i*4+3] = (sums?.[i*4+3] ?? 0) + weight;
+        }
+      }
+      for (let i = 0; i < next.coverage.length; i++) {
+        if (!next.coverage[i]) continue;
+        const w = target[i*4+3]!;
+        if (!(w > 0 && Number.isFinite(w))) throw new RangeError("Invalid accumulated sample weight");
+        for (let c = 0; c < 3; c++) {
+          const value = Math.fround(target[i*4+c]! / w);
+          if (!Number.isFinite(value)) throw new RangeError("Lightmap sum exceeds float range");
+          next.irradiance[i*3+c] = value;
+        }
+      }
+      previous = snapshot;
+      output = next;
+      scratch = options.device ? undefined : sums;
+      sums = target;
+      samples++;
+    } catch (error) {
+      // Never publish a partially accumulated or stale sample.
+      reset();
+      throw error;
+    } finally {
+      busy = false;
+    }
+  }
+
+  return {
+    get samples() { return samples; },
+    get totalWeight() {
+      if (!output || !sums) return 0;
+      return sums[output.coverage.findIndex(Boolean)*4+3]!;
+    },
+    sample,
+    result() {
+      const data = current();
+      return { ...data, irradiance: data.irradiance.slice(), coverage: data.coverage.slice() };
+    },
+    createRenderData() {
+      const data = current();
+      return uploadLightmap({ ...data, pixels: data.irradiance });
+    },
+    reset,
+    dispose() { active = undefined; reset(); }
+  };
 }

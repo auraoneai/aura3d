@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../materials/stockRecord";
 // Original PRD07 features live here without registering anything. ForwardPass
 // can recognize their identities without importing the side-effectful lane.
 // This proof is for inactive features only. Managed packet consumption does
@@ -11,7 +12,7 @@ import { prd07WetnessState } from "../atmosphere/shaders/wetness.glsl";
 import { TextureBinding } from "../TextureBinding";
 import { prd07FogSelect, prd07WetnessSelect } from "./prd07FeaturePars";
 
-export const PRD07_FOG_FEATURE: ShaderFeature = {
+export const PRD07_FOG_FEATURE: ShaderFeature = trackStockFeature({
   id: "prd07.fog",
   owner: "prd07",
   flag: "A3D_QR_VFX_FOG",
@@ -26,9 +27,9 @@ export const PRD07_FOG_FEATURE: ShaderFeature = {
   // Explicitly managed contexts use their live packet or fail closed; other
   // contexts retain legacy behavior until renderer integration is complete.
   bindUniforms: (_value, _item, set, frame) => bindPrd07FogUniforms(set, frame)
-};
+});
 
-export const PRD07_WETNESS_FEATURE: ShaderFeature = {
+export const PRD07_WETNESS_FEATURE: ShaderFeature = trackStockFeature({
   id: "prd07.wetness",
   owner: "prd07",
   flag: "A3D_QR_VFX",
@@ -45,7 +46,7 @@ export const PRD07_WETNESS_FEATURE: ShaderFeature = {
     set("u_snowCover", w.snowCover);
     set("u_puddleNoise", new TextureBinding({ name: "u_puddleNoise", texture: w.puddleNoise, required: false }));
   }
-};
+});
 
 const unchangedOriginal = makeShaderFeatureReplayGuard([PRD07_FOG_FEATURE, PRD07_WETNESS_FEATURE]);
 

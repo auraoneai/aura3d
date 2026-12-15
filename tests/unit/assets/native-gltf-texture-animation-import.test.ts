@@ -284,7 +284,7 @@ describe("glTF texture-transform animation pointer import", () => {
     });
     expect(support.knownLimits).toEqual(expect.arrayContaining([
       "KHR_texture_transform offset, scale and rotation tracks bind core and extension maps with matching per-slot shader uniforms.",
-      "Required texture-transform pointers need an authored target and compatible source/UV set at import. Playback needs a compatible live shader/map, while pending bindings may resolve later; unlit, skinned and specular-glossiness configurations have narrower support.",
+      "Required texture-transform pointers need an authored target and compatible source/UV set at import. Playback needs a compatible live shader and bound map. Pending maps may resolve later. Unlit materials animate only the base color texture.",
       "Converted specular-glossiness extension texture slots have no direct animation binding."
     ]));
   });

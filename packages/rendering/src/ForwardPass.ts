@@ -1,6 +1,11 @@
+import { displacementBounds } from "./materials/displacementBounds";
+import { pcssQualityCode } from "./shadows/ContactHardening.js";
+import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
+import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
+import { ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./program/alphaHash";
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
-import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
+import { sceneDepthLinearizeUniform, remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
 import { conditionalLineVisible } from "./forward/ConditionalLine";
 import { Geometry } from "./Geometry";
@@ -13,6 +18,7 @@ import { isFlatUniformValue, MaterialBinding, MaterialBindingError } from "./Mat
 import { flattenPortableDataUniform } from "./webgl2/UniformDataFlatten";
 import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
+import { depthOutputHook } from "./shaders/depthOutput";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
 import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
@@ -31,7 +37,7 @@ import { BaseRenderPass, type RenderPass, type RenderPassContext } from "./Rende
 import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } from "./ShaderChunks";
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
-import { announceShaderFailure, formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
+import { formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
 import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { type ShadowFilterKernel } from "./ShadowMap";
 import type { ShadowPcfTapTier } from "./shadows/ShadowFilterTier";
@@ -51,7 +57,7 @@ import { type RenderItem } from "./contracts/renderItem";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
 import { VertexFormat } from "./VertexFormat";
-import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
+import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
@@ -120,7 +126,8 @@ import { stageCombinedDrawData, type StagedCombinedDrawData } from "./batching/C
 import { withCombinedDrawCarrier, isActiveCombinedDrawCarrier } from "./batching/CombinedDrawCarrier";
 import { packedLoopDrawDataCurrent, retainPackedLoopDrawData } from "./batching/BatchMembers";
 import { drawDataBindingFor } from "./batching/DrawDataTexture";
-import { WebGL2Device } from "./WebGL2Device";
+import type { WebGL2Device } from "./WebGL2Device";
+import { isWebGL2Device, webgl2Identity } from "./webgl2/DeviceIdentity";
 import { staticGeneratedCacheCapability, type StaticGeneratedCacheCapability } from "./program/StaticGeneratedCacheCapability";
 
 export type { RenderItem };
@@ -563,11 +570,13 @@ function builtinParticipantSafe(item: RenderItem, allowPooledGeometry: boolean, 
 }
 
 const staticUnlitItemFields = new Set([
+  // Compiler diagnostics identify the owner and material without changing draw state.
+  "diagnosticNodeId", "diagnosticMaterialName",
   "geometry", "material", "label", "temporalObjectKey", "drawRange", "includeInAutoFrame", "modelMatrix", "normalMatrix",
   "modelViewProjectionMatrix", "boundingBoxCenter", "castShadow", "receiveShadow", "renderOrder", "frustumCulled", "layerMask", "userData"
 ]);
 const staticUnlitParameters = new Set([
-  "u_baseColor", "u_pointSize", "u_roundPoints", "u_pointSizeAttenuation", "u_alphaCutoff", "u_spriteMode",
+  "u_baseColor", "u_pointSize", "u_pointMaxScreen", "u_roundPoints", "u_pointSizeAttenuation", "u_alphaCutoff", "u_spriteMode",
   "u_spriteRotation", "u_spriteCenter", "u_spriteSizeAttenuation", "u_modelViewProjection", "u_instanceMatrices",
   "u_instanceCount", "u_instanceAttributeMode"
 ]);
@@ -631,42 +640,35 @@ function staticUnlitItemSafe(item: RenderItem, generated = false): boolean {
   return !item.drawRange || replayBuiltinObject(item.drawRange, Object.prototype);
 }
 
-const staticPairDeviceDraw = WebGL2Device.prototype.draw;
-const staticPairBufferCheck = WebGL2Device.prototype.hasStaticUnlitPairBuffers;
-const staticPairPrepare = WebGL2Device.prototype.prepareStaticUnlitPair;
-const staticPairSubmit = WebGL2Device.prototype.submitStaticUnlitPair;
 const staticPairMaterialBind = MaterialBinding.prototype.bind;
 const staticPairMaterialBindRecursive = MaterialBinding.prototype.bindRecursive;
 const staticPairMaterialBindGenerated = MaterialBinding.prototype.bindGenerated;
 const staticPairPipelineCommand = RenderPipeline.prototype.createDrawCommand;
 const staticPairShaderCompile = ShaderModule.prototype.compile;
 const staticPairShaderPeek = ShaderModule.prototype.peek;
-const staticGeneratedPairProgram = WebGL2Device.prototype.hasStaticGeneratedUnlitProgram;
-const staticGeneratedPairPrepare = WebGL2Device.prototype.prepareStaticGeneratedUnlitPair;
-const staticGeneratedPairSubmit = WebGL2Device.prototype.submitStaticGeneratedUnlitPair;
-const staticGeneratedDeviceDescriptors = ["hasStaticGeneratedUnlitProgram", "prepareStaticGeneratedUnlitPair", "submitStaticGeneratedUnlitPair"]
-  .map((name) => [name, Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)] as const);
+const staticGeneratedDeviceDescriptors = ["hasStaticGeneratedUnlitProgram", "prepareStaticGeneratedUnlitPair", "submitStaticGeneratedUnlitPair"];
 const staticPairDeviceDescriptors = ["draw", "createBuffer", "updateBuffer", "createShaderProgram", "isDeviceLost", "disposed", "contextLost", "generation",
-  "hasStaticUnlitPairBuffers", "snapshotStaticUnlitBuffer", "prepareStaticUnlitPair", "submitStaticUnlitPair"]
-  .map((name) => [name, Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)] as const);
+  "hasStaticUnlitPairBuffers", "snapshotStaticUnlitBuffer", "prepareStaticUnlitPair", "submitStaticUnlitPair"];
 
-function staticPairDeviceCurrent(device: RenderDevice): device is WebGL2Device {
-  if (!(device instanceof WebGL2Device) || Object.getPrototypeOf(device) !== WebGL2Device.prototype) return false;
-  return staticPairDeviceDescriptors.every(([name, before]) => {
+function webGLMethodsCurrent(device: WebGL2Device, names: readonly string[]): boolean {
+  if (!webgl2Identity) return false;
+  const { ctor, methods } = webgl2Identity;
+  return names.every((name) => {
+    const before = methods[name];
     if (!before || Object.hasOwn(device, name)) return false;
-    const after = Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name);
+    const after = Object.getOwnPropertyDescriptor(ctor.prototype, name);
     return !!after && after.value === before.value && after.get === before.get && after.set === before.set
       && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
   });
 }
 
+function staticPairDeviceCurrent(device: RenderDevice): device is WebGL2Device {
+  return isWebGL2Device(device) && Object.getPrototypeOf(device) === webgl2Identity?.ctor.prototype
+    && webGLMethodsCurrent(device, staticPairDeviceDescriptors);
+}
+
 function staticGeneratedDeviceCurrent(device: WebGL2Device): boolean {
-  return staticGeneratedDeviceDescriptors.every(([name, before]) => {
-    if (!before || Object.hasOwn(device, name)) return false;
-    const after = Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name);
-    return !!after && after.value === before.value && after.get === before.get && after.set === before.set
-      && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
-  });
+  return webGLMethodsCurrent(device, staticGeneratedDeviceDescriptors);
 }
 
 interface StaticGeneratedCapture {
@@ -742,7 +744,7 @@ export function staticForwardFeatureInputs(
       || input.getParameter !== MaterialInstance.prototype.getParameter))
     || item.onBeforeRender || item.onAfterRender || item.skinning || item.morphTargets?.length
     || item.instanceTransforms || item.instanceAttributes?.length || item.instanceColors || item.instanceEmissive
-    || item.environmentCube || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
+    || item.environmentCube || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
     || ADVANCED_LIGHTING_BINDING in item || PRD02_ITEM_PROBE_BINDINGS in item || PRD02_ITEM_IRRADIANCE_BINDINGS in item) return undefined;
   const features = shaderFeaturesFor(flags);
   if (!features.every(feature => stockSelectiveFeature(feature) || stockStaticFeatures(feature)
@@ -753,6 +755,7 @@ export function staticForwardFeatureInputs(
   const bindings = (input ?? material).textureBindingsSnapshot();
   return [device.generation, flags, features, lobes, material, material.getFeatureRevision(),
     input instanceof MaterialInstance ? input.getFeatureOverrideRevision() : 0,
+    surfaceEnvironment(item)?.texture?.dimension, surfaceProbeSH(item) !== undefined,
     bindings.reduce((count, binding) => count + Number(binding.texture?.disposed === true), 0),
     material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
     item.label?.startsWith("prd10.wind:") === true,
@@ -1005,6 +1008,7 @@ export interface ForwardPassOptions {
     readonly onUnsupported: (issue: PhotometricProfileIssue) => void;
   };
   /** Internal renderer-owned pool for WebGPU clustered-forward light textures. */
+  readonly clusteredLighting?: ClusteredForwardLightingOptions;
   readonly clusteredLightingPool?: ClusteredForwardTexturePool;
   /** Internal per-view projected-light admission, cache and frame leases. */
   readonly projectedSpotFrame?: ForwardProjectedSpotFrame;
@@ -1114,6 +1118,8 @@ export interface EnvironmentLightingOptions {
   readonly environmentMapIntensity?: number;
   readonly environmentMapSpecularIntensity?: number;
   readonly environmentMapRotation?: number;
+  readonly environmentOrientation?: import("@aura3d/scene").EnvironmentRotation;
+  readonly environmentProbeBlend?: { readonly next: EnvironmentProbe; readonly weight: number };
   readonly environmentMapMipCount?: number;
   readonly environmentMapEncoding?: "srgb" | "rgbe" | "linear";
   readonly environmentBrdfLutTexture?: TextureBinding;
@@ -1131,6 +1137,7 @@ export interface EnvironmentLightingOptions {
    * binds the pair to `u_hemiSky`/`u_hemiGround`/`u_hemiDirection`, which the chunk evaluates per normal.
    */
   readonly hemisphere?: {
+    readonly probeSH?: Float32Array;
     readonly sky: readonly [number, number, number];
     readonly ground: readonly [number, number, number];
     readonly direction: readonly [number, number, number];
@@ -1174,6 +1181,7 @@ export interface ForwardEnvironmentFogOptions {
 }
 
 export interface ForwardShadowMapOptions {
+  readonly lightId?: string;
   readonly texture: TextureBinding;
   readonly lightMatrix: Float32Array | readonly number[];
   readonly strength?: number;
@@ -1276,6 +1284,7 @@ export function forwardShadedLights(
 }
 
 export interface ForwardShadowCascadeOptions {
+  readonly blendStart?: number;
   readonly index: number;
   readonly near: number;
   readonly far: number;
@@ -1283,6 +1292,7 @@ export interface ForwardShadowCascadeOptions {
 }
 
 export interface ForwardPointShadowMapOptions {
+  readonly lightId?: string;
   readonly texture: TextureBinding;
   readonly lightPosition: readonly [number, number, number];
   readonly range: number;
@@ -1423,7 +1433,7 @@ export class ForwardPass extends BaseRenderPass {
           || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
           || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
           || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
-          || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
+          || item.inheritedClipping?.length || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
           || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
           || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
           || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })
@@ -1432,7 +1442,8 @@ export class ForwardPass extends BaseRenderPass {
         if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
           || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
           || Object.values(features.maps).some((value) => value !== undefined) || features.extensions.length
-          || Object.keys(features.features).some((key) => key !== PROGRAM_TRANSPARENCY_FEATURE)) return false;
+          || Object.keys(features.features).some((key) => key !== PROGRAM_TRANSPARENCY_FEATURE
+            && !(key === "a3d.nativePrimitive" && features.features[key] === "triangles"))) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
           || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
@@ -1457,7 +1468,10 @@ export class ForwardPass extends BaseRenderPass {
   private packedLightsMemo: PackedLightUniforms | undefined;
   private passHasPhotometricLight: boolean | undefined;
   private photometricPassVerified = false;
-  private passReplayMemo: ReplayProofMemo = createReplayProofMemo();
+  private replayMemo?: ReplayProofMemo;
+  private get passReplayMemo(): ReplayProofMemo {
+    return this.replayMemo ??= createReplayProofMemo();
+  }
   private allDrawsSoFarCallbackFree = false;
   private passLightsStable = false;
 
@@ -1693,6 +1707,15 @@ export class ForwardPass extends BaseRenderPass {
     this.executeItems(context, false);
   }
 
+  // Shader preflight must validate the same float32 camera as the real pass
+  // without allocating or updating the device's AuraFrame uniform buffer.
+  private snapshotSpriteCamera() {
+    const view = new Float32Array(toMat4Uniform(this.options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix"));
+    const projection = new Float32Array(toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix"));
+    const viewProjection = new Float32Array(toMat4Uniform(this.options.cameraViewProjectionMatrix ?? identityMatrix(), "cameraViewProjectionMatrix"));
+    return { view, projection, viewProjection };
+  }
+
   private executeItems(context: RenderPassContext, preflight: boolean): void {
     if (this.options.frameContext && this.options.frameContext.device !== context.device) {
       throw new RenderDeviceError("Forward frame context belongs to another device", "FRAME_CONTEXT_DEVICE_MISMATCH");
@@ -1703,10 +1726,9 @@ export class ForwardPass extends BaseRenderPass {
     this.passHasPhotometricLight = undefined;
     this.photometricCache = undefined;
     this.photometricPassVerified = false;
-    this.passReplayMemo = createReplayProofMemo();
-    const passFlags = rendererQrFlags(context.device);
-    this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
-    this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
+    this.replayMemo = undefined;
+    this.allDrawsSoFarCallbackFree = false;
+    this.passLightsStable = false;
     if (!preflight) this.skinningPaletteUploads.beginFrame();
     this.frameWidth = context.width;
     this.frameHeight = context.height;
@@ -1717,17 +1739,19 @@ export class ForwardPass extends BaseRenderPass {
       timeSeconds: this.options.timeSeconds ?? 0, viewProjectionMatrix: this.options.cameraViewProjectionMatrix ?? identityMatrix(), frame: this.options.frameContext };
     this.beginFramePools(context.device);
     try {
-      this.clusteredLighting = resolveForwardClusteredLighting(this.shadedLights(), context.width, context.height, this.options.cameraViewProjectionMatrix, this.options.clusteredLightingPool);
+      this.clusteredLighting = resolveForwardClusteredLighting(this.shadedLights(), context.width, context.height, this.options.cameraViewProjectionMatrix, this.options.clusteredLightingPool, {
+        ...this.options.clusteredLighting,
+        observerPosition: this.options.cameraPosition,
+        zeroToOne: (this.options.projectionClipRange ?? this.options.frameContext?.camera?.depth?.clipRange) === "zero-to-one"
+      });
       const flags = rendererQrFlags(context.device);
       if (!preflight && qrGeneratedProgramsOn(flags)) {
         const auraFrame = rendererAuraFrame(context.device, flags);
         if ("viewport" in auraFrame) {
           (auraFrame as { viewport: { width: number; height: number } }).viewport = { width: context.width, height: context.height };
         }
-        const view = new Float32Array(toMat4Uniform(this.options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix"));
-        const projection = new Float32Array(toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix"));
-        const viewProjection = new Float32Array(toMat4Uniform(this.options.cameraViewProjectionMatrix ?? identityMatrix(), "cameraViewProjectionMatrix"));
-        this.spriteFrameCamera = { view, projection, viewProjection };
+        this.spriteFrameCamera = this.snapshotSpriteCamera();
+        const { view, projection, viewProjection } = this.spriteFrameCamera;
         auraFrame.update(
           {
             viewMatrix: view,
@@ -1766,6 +1790,14 @@ export class ForwardPass extends BaseRenderPass {
         throw new RenderDeviceError("Per-member materialClippingFor is unavailable for batched instances", "BATCH_MATERIAL_CLIPPING_CALLBACK_UNSUPPORTED", {});
       }
       const ordered = sortForwardRenderItems(logicalItems.filter(hasDrawableInstances), this.options.sortCameraPosition ?? this.options.cameraPosition, this.options.sorting);
+      // A single logical draw cannot reuse another draw's light pack.
+      // Keep the uncached path in that case, including shader preflight.
+      // Decide after expanding batch carriers and filtering empty instances.
+      if (ordered.length > 1) {
+        const passFlags = rendererQrFlags(context.device);
+        this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
+        this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
+      }
       if (preflight) {
         for (const item of ordered) this.drawItemBody(context.device, item, undefined, undefined, true);
         return;
@@ -1828,8 +1860,8 @@ export class ForwardPass extends BaseRenderPass {
       const flags = rendererQrFlags(device);
       const generated = qrGeneratedProgramsOn(flags);
       if (!authorization || !staticPairDeviceCurrent(device) || !authorization() || device.disposed || device.contextLost
-        || device.draw !== staticPairDeviceDraw || device.hasStaticUnlitPairBuffers !== staticPairBufferCheck
-        || device.prepareStaticUnlitPair !== staticPairPrepare || device.submitStaticUnlitPair !== staticPairSubmit
+        || device.draw !== webgl2Identity?.methods.draw?.value || device.hasStaticUnlitPairBuffers !== webgl2Identity?.methods.hasStaticUnlitPairBuffers?.value
+        || device.prepareStaticUnlitPair !== webgl2Identity?.methods.prepareStaticUnlitPair?.value || device.submitStaticUnlitPair !== webgl2Identity?.methods.submitStaticUnlitPair?.value
         || this.drawItem !== ForwardPass.staticPairDrawItem || this.materialBinding.bind !== staticPairMaterialBind
         || this.materialBinding.bindRecursive !== staticPairMaterialBindRecursive
         || this.getShader !== ForwardPass.staticPairGetShader
@@ -1849,9 +1881,9 @@ export class ForwardPass extends BaseRenderPass {
       if (generated) {
         const cache = rendererProgramCachePeek(device, flags);
         if (!qrCoreGeneratorOn(flags) || this.options.outputColorSpace !== "srgb" || !this.staticPairAuraFrame
-          || !staticGeneratedDeviceCurrent(device) || device.hasStaticGeneratedUnlitProgram !== staticGeneratedPairProgram
-          || device.prepareStaticGeneratedUnlitPair !== staticGeneratedPairPrepare
-          || device.submitStaticGeneratedUnlitPair !== staticGeneratedPairSubmit
+          || !staticGeneratedDeviceCurrent(device) || device.hasStaticGeneratedUnlitProgram !== webgl2Identity?.methods.hasStaticGeneratedUnlitProgram?.value
+          || device.prepareStaticGeneratedUnlitPair !== webgl2Identity?.methods.prepareStaticGeneratedUnlitPair?.value
+          || device.submitStaticGeneratedUnlitPair !== webgl2Identity?.methods.submitStaticGeneratedUnlitPair?.value
           || this.programFeaturesFor !== ForwardPass.staticPairProgramFeatures || this.materialBinding.bindGenerated !== staticPairMaterialBindGenerated
           || MaterialBinding.prototype.bindGenerated !== staticPairMaterialBindGenerated
           || !cache || !staticGeneratedCacheCapability(cache)) return false;
@@ -1910,7 +1942,7 @@ export class ForwardPass extends BaseRenderPass {
         return cache !== undefined && cache === firstGenerated.cache && staticGeneratedCacheCapability(cache) === firstGenerated.capability
           && firstGenerated.capability.peekReady(firstGenerated.features) === firstGenerated.program
           && firstGenerated.capability.peekReady(secondGenerated.features) === secondGenerated.program
-          && staticGeneratedDeviceCurrent(device) && device.hasStaticGeneratedUnlitProgram === staticGeneratedPairProgram
+          && staticGeneratedDeviceCurrent(device) && device.hasStaticGeneratedUnlitProgram === webgl2Identity?.methods.hasStaticGeneratedUnlitProgram?.value
           && device.hasStaticGeneratedUnlitProgram(firstGenerated.program, firstGenerated.features)
           && device.hasStaticGeneratedUnlitProgram(secondGenerated.program, secondGenerated.features);
       };
@@ -2163,6 +2195,10 @@ export class ForwardPass extends BaseRenderPass {
     const clipping = resolveForwardClipping(item, this.options, device);
     assertForwardClippingSupported(item, clipping, { flags: rendererQrFlags(device), cameraViewMatrix: this.spriteFrameCamera?.view ?? this.options.cameraViewMatrix, shaderLibrary: this.shaderLibrary });
     const advancedLighting = advancedLightingItemBinding(item, this.options.frameContext, { deferLightmapContentCheck: true });
+    const graphProbeGrid = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphUsesProbeGrid;
+    if (graphProbeGrid && advancedLighting?.kind !== "probe-grid") {
+      throw new RenderDeviceError("lightProbeGrid requires an attached grid", "ADVANCED_LIGHTING_RESOURCE_UNAVAILABLE", {});
+    }
     if (advancedLighting) {
       if (prd02ItemIrradianceBindings(item, device)) throw new RenderDeviceError("An item cannot combine advanced and volume diffuse lighting", "ADVANCED_LIGHTING_SOURCE_CONFLICT", {});
       if (advancedLighting.kind === "lightmap") {
@@ -2179,14 +2215,14 @@ export class ForwardPass extends BaseRenderPass {
       throw new RenderDeviceError("Shader graph storage resources require WebGPU", "GRAPH_STORAGE_BACKEND_UNSUPPORTED", { material: baseMaterial.name });
     }
     validateGraphGeometry(baseMaterial, item, device);
-    const graphPhysical = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
-    const graphContactIndex = graphPhysical ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
+    const graphReceiver = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel !== undefined;
+    const graphContactIndex = graphReceiver ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
     graphDrawShaderKey(baseMaterial, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope);
     if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness"
         && this.shadedLights().some((light) => light.kind === "rect-area")) {
       throw new RenderDeviceError("Physical shader graphs do not yet support rectangular area lights", "GRAPH_RECT_LIGHT_UNSUPPORTED", { material: baseMaterial.name });
     }
-    if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness") {
+    if (graphReceiver) {
       const shadow = this.options.shadowMap;
       const directionalShadowActive = shadow && ((shadow.cascades?.length ?? 0) > 0
         ? shadow.cascades!.some((cascade) => cascade.shadowMap.strength !== 0)
@@ -2207,13 +2243,13 @@ export class ForwardPass extends BaseRenderPass {
     if (!combined && !preflight) this.applyLightUniforms(material, photometric?.selection.packed ?? projected?.selection.packed);
     let shader: RenderShaderProgram | undefined;
     const clippedLine = clipping.groups.length > 0 && baseMaterial instanceof ScreenSpaceLineMaterial;
-    const knownFailure = clippedLine || photometric || projected || this.options.weightedTransparency ? undefined : this.shaderFailureOutcome(baseMaterial, device, item);
+    const knownFailure = item.sceneGuide || clippedLine || photometric || projected || this.options.weightedTransparency ? undefined : this.shaderFailureOutcome(baseMaterial, device, item);
     if (knownFailure !== undefined && selective?.enabled) invalidateSelectiveBloomFrame(selective, "shader-failure");
     if (knownFailure === undefined) {
       try {
         shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected, staticCapture);
       } catch (error) {
-        if (this.options.weightedTransparency) throw error;
+        if (item.sceneGuide || this.options.weightedTransparency) throw error;
         if (this.options.nativeDepthCoverage) throw error;
         if (combined && isShaderFailureError(error)) return false;
         if (clipping.groups.length > 0) throw error;
@@ -2268,19 +2304,19 @@ export class ForwardPass extends BaseRenderPass {
       && this.shadedLights().some((light) => (light as LocalShadowedLight).localShadowSlot !== undefined);
     const litPhysical = this.lastProgramFeatures?.lighting === "lit" || LEGACY_PBR_DETAIL_SHADERS.has(baseMaterial.shaderKey)
       || baseMaterial.shaderKey === "aura3d/pbr-normal-map"
-      || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness");
+      || graphReceiver;
     const receiverContactIndex = litPhysical ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
-    if ((graphPhysical && receiverContactIndex !== graphContactIndex)
+    if ((graphReceiver && receiverContactIndex !== graphContactIndex)
       || (this.lastProgramFeatures?.lighting === "lit" && this.lastProgramFeatures.shadows.contact !== (receiverContactIndex >= 0))) {
       throw new RenderDeviceError("The contact shadow selection changed during shader acquisition", "CONTACT_SHADOW_MASK_STALE", {});
     }
     validateContactShadowReceiver(baseMaterial, receiverContactIndex, this.contactMaskScope);
     if (litPhysical && item.receiveShadow !== false && localShadowAtlas && activeLocalShadows
       && !shader.reflection.uniforms.has("u_localShadowAtlas")
-      && (!(baseMaterial instanceof PortableShaderMaterial) || baseMaterial.graphLightingModel === "metallic-roughness")) {
+      && (!(baseMaterial instanceof PortableShaderMaterial) || graphReceiver)) {
       throw new RenderDeviceError("The selected physical shader cannot receive local shadow atlas tiles", "LOCAL_SHADOW_RECEIVER_UNSUPPORTED", { material: baseMaterial.name });
     }
-    if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial && item.skinning) {
+    if (baseMaterial instanceof PortableShaderMaterial && (baseMaterial.graphMaterial || baseMaterial.graphSkinningShaderKeys) && item.skinning) {
       const attributes = ["a_joints", "a_weights", ...(item.skinning.extraInfluences ? ["a_joints1", "a_weights1"] : [])];
       const uniforms = ["u_jointMatrices", "u_jointCount", "u_jointPaletteMode", "u_jointPaletteTexture", "u_jointPaletteTextureSize"];
       const reflection = shader.reflection;
@@ -2304,7 +2340,10 @@ export class ForwardPass extends BaseRenderPass {
       && !PortableShaderMaterial.hasGraphClippingContract(baseMaterial, shader.label)) {
       throw new RenderDeviceError("Clipping requires a generated forward shader", "FORWARD_CLIPPING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
     }
-    if (advancedLighting && !generated) throw new RenderDeviceError("Advanced lighting requires a generated lit physical program", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
+    if (advancedLighting && !generated && !graphProbeGrid) throw new RenderDeviceError("Advanced lighting requires a generated lit physical program", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
+    if (!generated && "requiresGeneratedLobes" in baseMaterial && baseMaterial.requiresGeneratedLobes) {
+      throw new RenderDeviceError("Mixed physical maps require a generated program", "GENERATED_PHYSICAL_MAPS_REQUIRED", { material: baseMaterial.name });
+    }
     if (!generated && litPhysical && hasLiveDiffuseTransmission(material)) {
       throw new RenderDeviceError("Diffuse transmission requires the generated physical receiver", "GENERATED_DIFFUSE_TRANSMISSION_LOBE_UNAVAILABLE", { material: baseMaterial.name });
     }
@@ -2313,13 +2352,15 @@ export class ForwardPass extends BaseRenderPass {
       this.skinningPaletteUploads.validateGenerated(item, item.skinning);
     }
     // Large instanced draws: submit only the instances whose bounding sphere meets this pass's view frustum.
-    const culled = this.cullInstancesToView(item, baseMaterial);
+    // Compaction changes the original instance indices used by TSL and the shadow pass.
+    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") ? null : this.cullInstancesToView(item, baseMaterial);
     if (culled !== null) {
       if (culled.count === 0) return;
       item = { ...item, instanceTransforms: culled.transforms, ...(item.instanceCount !== undefined ? { instanceCount: culled.count } : {}), ...(culled.colors ? { instanceColors: culled.colors } : {}) };
     }
     const usesGeometryMatrix = shader.reflection.uniforms.has("u_geometryMatrix")
-      && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial && baseMaterial.graphSourcesPristine));
+      && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphSourcesPristine
+        && (baseMaterial.graphMaterial || baseMaterial.pairedClipping || baseMaterial.sources.wgsl?.rawTransforms?.includes("u_geometryMatrix") === true)));
     if (item.instanceTransforms && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
       for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
@@ -2340,8 +2381,11 @@ export class ForwardPass extends BaseRenderPass {
     // on this path.
     if (item.instanceTransforms && !generated && !authorInstancing && !namedInstancing && !supportsInstanceAttributes(shader) && instanceTransformCount(item) > MAX_GPU_INSTANCES) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be split across legacy draws", "INSTANCE_STREAM_SPLIT_UNSUPPORTED", {});
+      let base = instanceBase(item);
       for (const batch of splitInstanceTransforms(item.instanceTransforms)) {
-        this.drawItem(device, { ...item, instanceTransforms: batch, ...(item.instanceCount !== undefined ? { instanceCount: batch.length / 16 } : {}) });
+        const split = { ...item, [INSTANCE_BASE]: base, instanceTransforms: batch, ...(item.instanceCount !== undefined ? { instanceCount: batch.length / 16 } : {}) };
+        this.drawItem(device, split);
+        base += batch.length / 16;
       }
       return;
     }
@@ -2392,7 +2436,7 @@ export class ForwardPass extends BaseRenderPass {
           : bindMaterial(shader);
       } else {
       if (combined && error instanceof MaterialBindingError) return false;
-      if (this.options.weightedTransparency || !(error instanceof MaterialBindingError) || rendererQrFlags(device).on("A3D_QR_STRICT") || advancedLighting || clipping.groups.length > 0
+      if (item.sceneGuide || item.depthOutput || this.options.weightedTransparency || !(error instanceof MaterialBindingError) || rendererQrFlags(device).on("A3D_QR_STRICT") || advancedLighting || clipping.groups.length > 0
         || (generated && (device.kind === "webgpu" || (this.lastProgramFeatures && requiresGeneratedEffectsProgram(this.lastProgramFeatures))))) throw error;
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "material-binding");
       warnBindingOnce(item, baseMaterial, error, generated);
@@ -2501,6 +2545,7 @@ export class ForwardPass extends BaseRenderPass {
       uniforms,
       this.contactMaskScope
     );
+    if (shader.reflection.uniforms.has("u_csmFar")) applyGeneratedCascadeUniforms(this.options, item, uniforms);
     if (graphContactIndex >= 0 && ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowLightIndex"]
       .some((name) => !shader.reflection.uniforms.has(name))) {
       throw new RenderDeviceError("The selected graph shader lacks the contact shadow contract", "GRAPH_CONTACT_SHADOW_CONTRACT", { material: baseMaterial.name });
@@ -2527,7 +2572,7 @@ export class ForwardPass extends BaseRenderPass {
     // Portable graphs and native generated WebGPU programs consume the raw
     // atlas; generated WebGL retains the depth-comparison sampler.
     const atlas = this.options.shadowMap?.localShadows;
-    const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
+    const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && shader.reflection.uniforms.has("u_localShadowAtlas");
     if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f"))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
       if (item.receiveShadow !== false && atlas && activeLocalShadows) {
         const raw = atlas.rawTexture;
@@ -2552,6 +2597,11 @@ export class ForwardPass extends BaseRenderPass {
     const rawStages = baseMaterial instanceof PortableShaderMaterial && baseMaterial.sources.wgsl?.raw;
     if (!rawStages) applyCameraUniforms(this.options.cameraPosition, item, shader, uniforms);
     applyAlphaCutoffUniform(item, shader, uniforms);
+    if (item.sceneGuide?.channel === "id") uniforms.set("u_sceneId", item.sceneGuide.bytes);
+    if (item.sceneGuide?.channel === "velocity") {
+      uniforms.set("u_scenePrevious", item.sceneGuide.previousClip);
+      uniforms.set("u_sceneHalfSize", item.sceneGuide.halfSize);
+    }
     applyWrinkleUniform(item, shader, uniforms);
     if (this.options.weightedTransparency) {
       const { phase, bindings } = this.options.weightedTransparency;
@@ -2565,6 +2615,14 @@ export class ForwardPass extends BaseRenderPass {
     }
     if (!rawStages) applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
       baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial);
+    else if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.sources.wgsl?.rawTransforms?.length) {
+      const transforms = new Map<string, UniformValue>();
+      applyTransformUniforms(item, shader, transforms, this.options.cameraViewProjectionMatrix, true);
+      for (const name of baseMaterial.sources.wgsl.rawTransforms) {
+        const matrix = transforms.get(name);
+        if (matrix !== undefined) uniforms.set(name, matrix);
+      }
+    }
     // threejs-parity SH-02: the frame-scoped built-ins `material.custom` shaders
     // may declare (u_time/u_resolution/u_viewMatrix/u_projectionMatrix) — bound
     // only when the program actually reflects them, mirroring applyCameraUniforms.
@@ -2575,15 +2633,37 @@ export class ForwardPass extends BaseRenderPass {
     // GU47 E-D: `a3d_lights` / sun / hemisphere / fog built-ins for `material.custom` programs (reflection-guarded).
     if (!rawStages && baseMaterial instanceof PortableShaderMaterial) {
       applyCustomShaderLightingUniforms(this.options, itemFog, shader, uniforms, this.customFrameCache);
-      if (baseMaterial.graphLightingModel === "metallic-roughness") {
-        applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
-        applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
+      const linearize = this.options.frameContext?.sceneDepth?.linearize;
+      if (linearize && shader.reflection.uniforms.has("u_a3dDepthLinearize")) {
+        uniforms.set("u_a3dDepthLinearize", sceneDepthLinearizeUniform(linearize));
       }
-      if (baseMaterial.graphMaterial && shader.reflection.uniforms.has("u_a3dClipRange")) {
+      if (linearize?.projectionMatrixInverse && shader.reflection.uniforms.has("u_a3dInverseProjection")) {
+        uniforms.set("u_a3dInverseProjection", linearize.projectionMatrixInverse);
+      }
+      if (shader.reflection.uniforms.has("u_a3dDepthState")) {
+        const depth = device.getDepthConvention?.() ?? linearize?.depth;
+        uniforms.set("u_a3dDepthState", [depth?.clearValue ?? 1, depth?.biasSign ?? 1,
+          (this.options.projectionClipRange ?? linearize?.depth?.clipRange) === "zero-to-one" ? 1 : 0,
+          depth?.precision === "full" ? 1 : depth?.precision === "reduced" ? -1 : 0]);
+      }
+      if (baseMaterial.graphLightingModel === "metallic-roughness") {
+        if (shader.reflection.uniforms.has("u_dfgLut")) uniforms.set("u_dfgLut", dfgLutBinding());
+        if (shader.reflection.uniforms.has("u_graphBackdrop")) {
+          const capture = capturedTransmissionTarget(this.options.frameContext);
+          if (!capture) throw new RenderDeviceError("Graph transmission requires an opaque frame capture", "TRANSMISSION_CAPTURE_UNAVAILABLE");
+          uniforms.set("u_graphBackdrop", new TextureBinding({ name: "u_graphBackdrop", texture: capture.texture,
+            sampler: Sampler.trilinear({ wrap: "clamp" }), required: true, expectedDimension: "2d" }));
+          uniforms.set("u_graphBackdropSize", new Float32Array([capture.width, capture.height]));
+        }
+        applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
+      }
+      if (graphReceiver) applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
+      if (shader.reflection.uniforms.has("u_a3dClipRange") && (baseMaterial.graphMaterial || PortableShaderMaterial.hasGraphClippingContract(baseMaterial))) {
         // The frame camera's convention names its projection range (zero-to-one
         // for a reversed WebGPU frame rebuilt for native clip depth).
         uniforms.set("u_a3dClipRange", (this.options.projectionClipRange ?? this.options.frameContext?.camera?.depth?.clipRange) === "zero-to-one" ? 1 : 0);
       }
+      if (shader.reflection.uniforms.has("u_a3dInstanceBase")) uniforms.set("u_a3dInstanceBase", instanceBase(item));
       // `instanceColor` reads white unless this instanced draw carries per-instance colours.
       if (shader.reflection.uniforms.has("u_a3dInstanceColors")) {
         uniforms.set("u_a3dInstanceColors", authorInstancing && item.instanceColors !== undefined ? 1 : 0);
@@ -2594,6 +2674,15 @@ export class ForwardPass extends BaseRenderPass {
       for (const hook of forwardDrawHooks) hook.bind(item, shader, (name, value) => uniforms.set(name, value));
     }
     if (generated && this.lastProgramFeatures) {
+      // Reused generated programs must reset both switches on ordinary draws.
+      if (this.lastProgramFeatures.lighting === "lit") {
+        // Zero identifies authored tangent data, 1..4 identify generated UV0..UV3.
+        if (this.lastProgramFeatures.features["prd04.tangentFrame"]) {
+          uniforms.set("u_generatedTangentUv", (item.geometry.generatedTangentUvSet ?? -1) + 1);
+        }
+        if (!uniforms.has("u_emissionOnly")) uniforms.set("u_emissionOnly", 0);
+        if (!uniforms.has("u_specularGlossinessMap")) uniforms.set("u_specularGlossinessMap", 0);
+      }
       // C-02 `ShaderFeature.bindUniforms` for the features this draw selected.
       bindShaderFeatureUniforms(this.lastProgramFeatures.features, rendererQrFlags(device), item,
         (name, value) => uniforms.set(name, value), this.options.frameContext,
@@ -2629,7 +2718,7 @@ export class ForwardPass extends BaseRenderPass {
         // Legacy skinned programs take the u_jointMatrices palette; on the
         // generated path prd06.deform's bindUniforms binds the bone texture, and
         // a generated draw without it has no skin attributes (featuresForGeometry).
-        const graphSkinning = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial;
+        const graphSkinning = baseMaterial instanceof PortableShaderMaterial && (baseMaterial.graphMaterial || !!baseMaterial.graphSkinningShaderKeys);
         if (graphSkinning) for (const name of ["u_jointMatrices", "u_jointCount", "u_jointPaletteMode", "u_jointPaletteTexture", "u_jointPaletteTextureSize"]) uniforms.delete(name);
         transientPalette = this.skinningPaletteUploads.bind(item, item.skinning, baseMaterial, shader, uniforms, device);
         if (graphSkinning && (!uniforms.has("u_jointMatrices") || !uniforms.has("u_jointCount") || !uniforms.has("u_jointPaletteMode") || !uniforms.has("u_jointPaletteTexture") || !uniforms.has("u_jointPaletteTextureSize"))) {
@@ -2699,10 +2788,10 @@ export class ForwardPass extends BaseRenderPass {
             uniforms.set("u_a3dSpriteWorldToObject", modelInverse ?? new Float32Array(identityMatrix()));
           }
           if (clippedLine) bindClippedLineInverse(uniforms, shader, item);
-        } else if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial
+        } else if (baseMaterial instanceof PortableShaderMaterial
           && shader.reflection.uniforms.has("u_a3dClipGroupCount")
           && (PortableShaderMaterial.hasGraphClippingContract(baseMaterial, shader.label)
-            || material.getParameter("u_a3dClipGroupCount") === undefined)) {
+            || (baseMaterial.graphMaterial && material.getParameter("u_a3dClipGroupCount") === undefined))) {
           // A reused graph shader must never retain the previous draw's groups.
           uniforms.set("u_a3dClipGroupCount", 0);
         }
@@ -2726,7 +2815,7 @@ export class ForwardPass extends BaseRenderPass {
           const current = advancedLightingItemBinding(item, this.options.frameContext);
           if (!current) throw new RenderDeviceError("Advanced lighting disappeared during draw", "ADVANCED_LIGHTING_RESOURCE_CHANGED", {});
           for (const [name, value] of Object.entries(advancedLightingFeatures(current))) {
-            if (this.lastProgramFeatures?.features[name] !== value) {
+            if (!graphProbeGrid && this.lastProgramFeatures?.features[name] !== value) {
               throw new RenderDeviceError("Advanced lighting changed after shader selection", "ADVANCED_LIGHTING_RESOURCE_CHANGED", { name });
             }
           }
@@ -2911,6 +3000,11 @@ export class ForwardPass extends BaseRenderPass {
           if (projected?.active) this.projectedSpotUnsupported("submission-failed", "Projected-spot draw submission failed; the frame was stopped.");
           throw error;
         }
+        if (item.geometry.submittedPrograms && item.temporalObjectKey && typeof item.temporalObjectKey === "object") {
+          item.geometry.submittedPrograms.set(item.temporalObjectKey, {
+            material: baseMaterial, features: this.lastProgramFeatures, uniforms: shader.reflection.uniforms
+          });
+        }
         // The packet's lifetime is scoped to this draw; do not leave it in a
         // deferred multi-draw queue across another item's mutation callback.
         if (groups?.length || advancedLighting || photometric?.active || projected?.active || clipping.groups.length > 0 || generatedContact || receiverContactIndex >= 0 || this.options.nativeDepthCoverage) flushMultiDrawQueue(device);
@@ -2969,7 +3063,7 @@ export class ForwardPass extends BaseRenderPass {
     const colors = item.instanceColors;
     if (colors !== undefined && !(colors instanceof Float32Array)) return null;
     const typedColors = colors instanceof Float32Array ? colors : undefined;
-    return cullInstancesToFrustum({ viewProjection, modelMatrix: item.modelMatrix, bounds: item.geometry.bounds, transforms, ...(typedColors ? { colors: typedColors } : {}) });
+    return cullInstancesToFrustum({ viewProjection, modelMatrix: item.modelMatrix, bounds: displacementBounds(item.geometry.bounds, item.material), transforms, ...(typedColors ? { colors: typedColors } : {}) });
   }
 
   /**
@@ -3062,7 +3156,7 @@ export class ForwardPass extends BaseRenderPass {
   /** Records a compile/link/WGSL failure, logs it once, and returns how the item is handled. Strict rethrows. */
   private handleShaderFailure(error: unknown, material: Material, device: RenderDevice, item?: RenderItem): ShaderFailureMode {
     const strict = rendererQrFlags(device).on("A3D_QR_STRICT");
-    const mode = resolveShaderFailureMode(strict);
+    const mode = resolveShaderFailureMode(strict, shaderFailureStoreFor(device));
     let sources: { vertex?: string; fragment?: string } = {};
     const defines = this.legacyDetailDefines(material, device, item);
     const key = item ? graphDrawShaderKey(material, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope) : material.shaderKey;
@@ -3077,13 +3171,12 @@ export class ForwardPass extends BaseRenderPass {
     const authored = (material as { readonly shaderAuthoredSource?: { readonly vertex?: string; readonly fragment?: string } }).shaderAuthoredSource;
     const record = reportShaderFailure(
       error,
-      material,
+      { name: material.name, shaderKey: key, drawId: item?.label ?? material.name },
       { ...sources, ...(authored ? { authored } : {}) },
       mode,
-      mode === "throw" ? "Strict mode: failing the frame." : mode === "magenta" ? "Drawing it magenta; other draws continue." : "The item is skipped; every other draw continues."
+      mode === "throw" ? "Strict mode: failing the frame." : mode === "magenta" ? "Drawing it magenta; other draws continue." : "The item is skipped; every other draw continues.",
+      shaderFailureStoreFor(device)
     );
-    // Tell the app that owns this device (its `onShaderError` callbacks). The record and the mode stay where they were.
-    announceShaderFailure(record, shaderFailureStoreFor(device));
     if (mode === "throw") {
       throw new RenderDeviceError(formatShaderFailure(record), record.code, { material: record.material, stage: record.stage, log: record.log, locations: record.locations });
     }
@@ -3149,7 +3242,7 @@ export class ForwardPass extends BaseRenderPass {
         const { [SELECTIVE_BLOOM_FEATURE]: _signal, ...features } = this.lastProgramFeatures.features;
         this.lastProgramFeatures = { ...this.lastProgramFeatures, features };
       }
-      if (this.lastProgramFeatures.features["prd15.paritySprite"] === true && !spriteCameraMatchesRaster(this.spriteFrameCamera)) {
+      if (this.lastProgramFeatures.features["prd15.paritySprite"] === true && !spriteCameraMatchesRaster(this.spriteFrameCamera ??= this.snapshotSpriteCamera())) {
         throw new RenderDeviceError("Sprite view and projection do not match the raster camera", "SPRITE_CAMERA_MATRIX_UNSUPPORTED", { material: material.name });
       }
       if (this.lastProgramFeatures.features["prd11.drawId"] !== undefined
@@ -3190,6 +3283,7 @@ export class ForwardPass extends BaseRenderPass {
         throw new RenderDeviceError("Skinned render item geometry requires joint and weight attributes", "SKINNING_GEOMETRY_CONTRACT", { material: material.name });
       }
       if (item?.skinning && geometryHasSkin((a) => geometryHasAttribute(item.geometry, a)) && this.lastProgramFeatures.features["prd06.deform"] === undefined) {
+        if (item.sceneGuide) throw new RenderDeviceError("Scene guides require generated skinning", "POST_SCENE_SKINNING_UNSUPPORTED");
         if (photometric?.active) {
           this.photometricUnsupported("skinning-unsupported", "The generated profile shader cannot skin this draw; scalar lighting is used.");
           photometric.active = false;
@@ -3207,8 +3301,8 @@ export class ForwardPass extends BaseRenderPass {
         const capability = cache && staticGeneratedCacheCapability(cache);
         const features = this.lastProgramFeatures;
         const program = capability?.peekReady(features);
-        if (!cache || !capability || !program || !(device instanceof WebGL2Device) || !staticGeneratedDeviceCurrent(device)
-          || device.hasStaticGeneratedUnlitProgram !== staticGeneratedPairProgram
+        if (!cache || !capability || !program || !isWebGL2Device(device) || !staticGeneratedDeviceCurrent(device)
+          || device.hasStaticGeneratedUnlitProgram !== webgl2Identity?.methods.hasStaticGeneratedUnlitProgram?.value
           || !device.hasStaticGeneratedUnlitProgram(program, features)) return undefined;
         staticCapture.generated = { cache, capability, features, program };
         return program;
@@ -3269,6 +3363,8 @@ export class ForwardPass extends BaseRenderPass {
         return undefined;
       }
     }
+    if (item?.sceneGuide) throw new RenderDeviceError("Scene guides require a generated surface", "POST_SCENE_PROGRAM_UNSUPPORTED");
+    if (item?.depthOutput) throw new RenderDeviceError("Depth output requires the generated surface program", "DEPTH_OUTPUT_UNSUPPORTED");
     if (staticCapture?.generatedRequested) return undefined;
     if (this.options.nativeDepthCoverage) throw new RenderDeviceError("Native depth coverage requires a generated forward program", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
     if (photometric?.active || projected?.active) {
@@ -3303,6 +3399,8 @@ export class ForwardPass extends BaseRenderPass {
         ? this.shaderLibrary.compileVariant(key, material.shaderVariant, options)
         : this.shaderLibrary.compileSource(key, options);
       module = new ShaderModule(specializeForwardLights(source, photometric, projections, tiled));
+      const variantName = key === material.shaderKey ? material.shaderVariant : undefined;
+      moduleDependencies.set(module, { key, variantName, revision: this.shaderLibrary.programRevision(key, variantName) });
       shaderCache.set(cacheKey, module);
     }
     const shader = module.compile(device);
@@ -3337,11 +3435,13 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
     const options = this.options;
-    const input = !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
+    const input = !item?.sceneGuide && !material.renderState.alphaHash && material.renderState.premultipliedAlpha === undefined
+      && !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
-    const key = input && [...input, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
+    const outputHook = item?.sceneGuide ? undefined : item?.depthOutput ? depthOutputHook(item.depthOutput) : this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
+    const key = input && [...input, outputHook, item?.depthOutput?.alphaCutoff, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
       forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
       options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
       options.environmentLighting?.environmentMapTexture?.texture !== undefined,
@@ -3352,7 +3452,15 @@ export class ForwardPass extends BaseRenderPass {
       const cached = memo?.get(effective);
       if (cached && sameForwardFeatureInputs(cached.key, key)) return cached.features;
     }
-    const features = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    let base = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    if (item?.sceneGuide) {
+      if (base.lighting !== "lit" || base.alphaMode === "blend" || item.depthOutput) {
+        throw new RenderDeviceError("Scene guides require opaque or masked PBR surfaces", "POST_SCENE_PROGRAM_UNSUPPORTED");
+      }
+      base = { ...base, features: { ...base.features, "a3d.sceneGuide": item.sceneGuide.channel } };
+    }
+    if (item?.depthOutput?.alphaCutoff !== undefined) base = { ...base, alphaMode: "mask" };
+    const features = outputHook ? { ...base, features: { ...base.features, [OUTPUT_HOOK_FEATURE]: outputHook } } : base;
     if (key && effective) {
       if (!memo) forwardFeatureMemo.set(device, memo = new WeakMap());
       memo.set(effective, { key, features });
@@ -3432,6 +3540,10 @@ export class ForwardPass extends BaseRenderPass {
     // Plain look on the direct path: the same Khronos PBR Neutral curve the output pass runs for it.
     if (this.options.outputColorSpace === "srgb" && device.kind === "webgl2" && directOutputTone(device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
     const selectedFeatures = { ...mf.features, ...selected };
+    if (material.renderState.alphaHash) selectedFeatures[ALPHA_HASH] = true;
+    if (material.renderState.premultipliedAlpha) selectedFeatures[SOURCE_PREMULTIPLIED] = true;
+    if (material.renderState.premultipliedAlpha !== undefined && material.renderState.blendMode === "premultiplied"
+        && !this.options.weightedTransparency) selectedFeatures[OUTPUT_PREMULTIPLIED] = true;
     const outputPolicy = materialOutputCode(material.renderState);
     if (outputPolicy) {
       const format = device.getRenderTarget?.()?.colorTexture?.format;
@@ -3464,7 +3576,7 @@ export class ForwardPass extends BaseRenderPass {
     if (item) {
       // A glTF/custom-geometry color belongs to the draw's geometry, not to a
       // shared physical material. Select it independently for each lit draw.
-      if (record.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, device)) {
+      if (record.vertexColorMode !== "off" && (record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, device)) {
         record = { ...record, vertexColors: true };
       }
       const before = mf.extensions.find((extension) => extension.lobe === "diffuse-transmission" || extension.lobe === "KHR_materials_diffuse_transmission");
@@ -3498,10 +3610,12 @@ export class ForwardPass extends BaseRenderPass {
       ...(item && isActiveCombinedDrawCarrier(item) ? { instancing: undefined }
         : item?.instanceTransforms ? { instancing: { color: item.instanceColors !== undefined && materialInstanceColorTarget(material) !== "emissive" } } : {}),
       // #1140: a per-item probe cube (PRD-02 S12) is sampled as a cube.
-      ...(environmentItem?.environmentCube?.texture?.dimension === "cube" ? { environment: "pmrem-cube" as const } : {}),
+      ...(surfaceEnvironment(environmentItem)?.texture?.dimension === "2d" ? { environment: "equirect" as const }
+        : surfaceEnvironment(environmentItem)?.texture?.dimension === "cube" || environmentItem?.environmentCube?.texture?.dimension === "cube"
+          ? { environment: "pmrem-cube" as const } : {}),
       backgroundCoverage: this.options.backgroundCoverage === true,
       pass: "forward",
-      target: "glsl300es"
+      target: this.options.weightedTransparency && device.kind === "webgpu" ? "wgsl" : "glsl300es"
     });
     return normalized;
   }
@@ -3589,7 +3703,7 @@ export class ForwardPass extends BaseRenderPass {
         renderState,
         requiredAttributes: this.lastProgramFeatures
           ? baseMaterial.requiredAttributes.filter((attribute) =>
-              !["a_uv", "a_uv1", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
+              !["a_uv", "a_uv1", "a_uv2", "a_uv3", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
               || geometry.vertexBuffer.format.attributes.some((a) => a.semantic === attribute || a.shaderName === attribute))
           : legacyRequiredAttributes(baseMaterial, item).filter(name => !item.instanceAttributes?.some(field => field.shaderName === name))
       });
@@ -3785,14 +3899,16 @@ export function forwardFogMode(fog: ForwardPassOptions["environmentFog"]): Progr
  * FORWARD_DIRECT_LIGHT_CAPACITY lights the axes report clustered regardless.
  */
 export function forwardPassFeatureAxes(
-  options: Pick<ForwardPassOptions, "lights" | "shadowMap" | "environmentLighting" | "environmentFog">,
+  options: Pick<ForwardPassOptions, "lights" | "shadowMap" | "environmentLighting" | "environmentFog" | "clusteredLighting">,
   clustered: boolean
 ): Pick<ProgramFeatures, "lights" | "shadows" | "environment" | "fog"> {
   let directional = 0;
   let point = 0;
   let spot = 0;
   let rect = 0;
-  for (const light of options.lights ?? []) {
+  const visible = !clustered && options.clusteredLighting && options.lights && options.lights.length > FORWARD_DIRECT_LIGHT_CAPACITY
+    ? LightUniforms.packWithSelection(options.lights).selected.map(entry => entry.light) : options.lights;
+  for (const light of visible ?? []) {
     if (light.kind === "directional") directional += 1;
     else if (light.kind === "point") point += 1;
     else if (light.kind === "spot") spot += 1;
@@ -3827,6 +3943,8 @@ export function forwardPassFeatureAxes(
 export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./forward/Deform.js";
 export { ensureMorphTargetTexture, releaseMorphTargetTexture, morphTextureDiagnostics } from "./shaders/deform/forwardFeature.js";
 
+const moduleDependencies = new WeakMap<ShaderModule, { key: string; variantName?: string; revision: number }>();
+
 interface ShaderCacheRecord {
   revision: number;
   readonly modules: Map<string, ShaderModule>;
@@ -3844,8 +3962,12 @@ function getForwardPassShaderCache(device: RenderDevice, library: ShaderLibrary)
     record = { revision, modules: new Map<string, ShaderModule>() };
     libraryCaches.set(library, record);
   } else if (record.revision !== revision) {
-    for (const module of record.modules.values()) module.dispose();
-    record.modules.clear();
+    for (const [id, module] of record.modules) {
+      const dep = moduleDependencies.get(module);
+      if (dep && dep.revision === library.programRevision(dep.key, dep.variantName)) continue;
+      module.dispose();
+      record.modules.delete(id);
+    }
     record.revision = revision;
   }
   return record.modules;
@@ -4132,7 +4254,7 @@ export function resolveForwardClipping(
   const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
   const material = options.materialClippingFor?.(item) ?? item.materialClipping
     ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping;
-  return createClippingBinding({ global: item.globalClipping ?? options.globalClipping, material, pass: "forward",
+  return createClippingBinding({ inherited: item.inheritedClipping, global: item.globalClipping ?? options.globalClipping, material, pass: "forward",
     primitive: item.geometry.topology === "lines" ? "line" : item.geometry.topology === "points" ? "point" : "mesh",
     backend: device.kind, maxPlanes: options.clippingPlaneLimit });
 }
@@ -4161,13 +4283,13 @@ function validateDepthPreviewDraw(
   }
   const state = material.renderState;
   if (state.blend || (state.blendMode !== undefined && state.blendMode !== "opaque")
-    || !state.depthTest || !state.depthWrite || (state.depthCompareV2 ?? state.depthCompare) !== "less-equal"
     || state.alphaToCoverage) {
-    throw new RenderDeviceError("Depth preview requires opaque standard depth testing and writing", "DEPTH_PREVIEW_DEPTH_UNSUPPORTED", { label: item.label });
+    throw new RenderDeviceError("Depth preview requires opaque drawing without alpha-to-coverage", "DEPTH_PREVIEW_DEPTH_UNSUPPORTED", { label: item.label });
   }
   const cameraDepth = options.frameContext?.camera?.depth;
   const activeDepth = device.getDepthConvention?.();
   for (const depth of [cameraDepth, activeDepth]) {
+    if (depth?.mode === "reversed" && depth.clearValue === 0 && depth.compare === "greater-equal" && depth.biasSign === -1) continue;
     if (depth && (depth.mode !== "standard" || (depth.requestedMode !== "standard" && !depth.fallbackReason)
       || depth.clearValue !== 1 || depth.compare !== "less-equal" || depth.biasSign !== 1)) {
       throw new RenderDeviceError("Depth preview requires the standard depth convention", "DEPTH_PREVIEW_DEPTH_UNSUPPORTED", { label: item.label });
@@ -4399,7 +4521,7 @@ export function physicalVertexColorsForGeometry(geometry: Geometry, device: Rend
 
 function hasLiveTransmission(material: Material | MaterialInstance): boolean {
   const factor = material.getParameter("u_transmissionFactor");
-  if (typeof factor === "number" && Number.isFinite(factor) && factor > 0) return true;
+  if (factor !== undefined) return typeof factor === "number" && Number.isFinite(factor) && factor > 0;
   const name = "u_transmissionTexture", map = material.getParameter(name);
   return isTextureBinding(map) && !!map.texture && !map.texture.disposed && material.getParameter(`${name}Enabled`) !== 0;
 }
@@ -4535,7 +4657,9 @@ function ensureGraphProbeCubeBindings(uniforms: Map<string, UniformValue>, mater
 }
 
 function requiresGeneratedEffectsProgram(features: ProgramFeatures): boolean {
-  return features.extensions.length > 0 || features.shadows.contact || features.lights.rect > 0 || features.features[PROGRAM_CLIPPING_FEATURE] === true
+  return features.features[ALPHA_HASH] === true || features.features[SOURCE_PREMULTIPLIED] === true
+    || features.features[OUTPUT_PREMULTIPLIED] === true || features.features[MATERIAL_OUTPUT] !== undefined
+    || features.extensions.length > 0 || features.shadows.contact || features.lights.rect > 0 || features.features[PROGRAM_CLIPPING_FEATURE] === true
     || features.features[LEGACY_POINT_SHADOW_FEATURE] === true || features.features[LEGACY_SPOT_SHADOW_FEATURE] === true
     || features.features[PRD02_LOCAL_PROBE_FEATURE] === true || features.features[PRD02_IRRADIANCE_VOLUME_FEATURE] === true
     || features.features[NATIVE_PROBE_GRID_FEATURE] === true || features.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true
@@ -4620,6 +4744,33 @@ const GRAPH_EMPTY_CASCADE_TEXTURES = Array.from({ length: 4 }, (_, index) => new
   sampler: new Sampler({ minFilter: "nearest", magFilter: "nearest" }), expectedDimension: "2d"
 }));
 
+/** Directional filters share one kernel and differ in their light-space conversions. */
+function applyGeneratedCascadeUniforms(options: ForwardPassOptions, item: RenderItem, uniforms: Map<string, UniformValue>): void {
+  const cascades = options.shadowMap?.cascades;
+  if (!cascades || cascades.length < 2 || cascades.length > 4)
+    throw new RenderDeviceError("Missing directional cascade maps", "SHADOW_CASCADE_BINDING_INVALID");
+  const far = new Float32Array(4), start = new Float32Array(4), normal = new Float32Array(4);
+  const radius = new Float32Array(4), matrices = new Float32Array(64);
+  for (const [index, split] of cascades.entries()) {
+    const map = split.shadowMap;
+    far[index] = split.far;
+    start[index] = split.blendStart ?? split.far;
+    normal[index] = map.normalBias ?? 0;
+    radius[index] = map.pcss?.radiusPerDepth ?? 0;
+    matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
+    uniforms.set(index ? `u_csmMap${index}` : "u_shadowMapTexture", map.texture);
+  }
+  const view = options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix;
+  uniforms.set("u_csmDepth", view && view.length === 16 && isFiniteArrayLike(view)
+    ? [-view[2]!, -view[6]!, -view[10]!, -view[14]!] : [0, 0, 0, options.cameraPosition ? 0 : -1]);
+  uniforms.set("u_shadowMapMatrix", matrices.subarray(0, 16));
+  uniforms.set("u_csmFar", far);
+  uniforms.set("u_csmStart", start);
+  uniforms.set("u_csmNormal", normal);
+  uniforms.set("u_csmRadius", radius);
+  uniforms.set("u_csmMatrices", matrices);
+}
+
 /** Per-fragment graph cascade packet. Every map retains its own filter and
  * bias, and disabled receivers get zero cascades and safe fallback textures. */
 function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem, device: RenderDevice, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>): void {
@@ -4628,6 +4779,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
   if (cascades.length > 4) throw new RenderDeviceError("Graph shadow receivers support at most four cascades", "GRAPH_CASCADE_CONTRACT", { count: cascades.length });
   const capacity = Math.max(1, cascades.length);
   const splits = new Float32Array(4), matrices = new Float32Array(capacity * 16), params = new Float32Array(capacity * 4);
+  const pcss = new Float32Array(capacity * 4);
   const texels = new Float32Array(capacity * 4), samples = new Float32Array(capacity * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
   let previousFar = 0;
   for (let index = 0; index < capacity; index += 1) {
@@ -4654,8 +4806,9 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
     const packed = packForwardShadowPcfSamples(kernel, item.label);
     splits[index] = cascade.far;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
+    if (map.pcss) pcss.set([map.pcss.radiusPerDepth, map.pcss.minRadius, map.pcss.maxRadius, pcssQualityCode(map.pcss)], index * 4);
     params.set([strength, bias, slopeBias, normalBias], index * 4);
-    texels.set([texel[0]!, texel[1]!, kernel.samples.length, 0], index * 4);
+    texels.set([texel[0]!, texel[1]!, kernel.samples.length, cascade.blendStart ?? cascade.far], index * 4);
     samples.set(packed, index * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
     uniforms.set(`u_graphCascadeTexture${index}`, texture);
     previousFar = cascade.far;
@@ -4666,6 +4819,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
   uniforms.set("u_graphCascadeViewMode", viewMode);
   uniforms.set("u_graphCascadeSplits", splits);
   uniforms.set("u_graphCascadeMatrices", matrices);
+  uniforms.set("u_graphCascadePcss", pcss);
   uniforms.set("u_graphCascadeParams", params);
   uniforms.set("u_graphCascadeTexels", texels);
   uniforms.set("u_graphCascadeSamples", samples);
@@ -4740,7 +4894,7 @@ function graphShadowDirectionMatches(a: readonly number[], b: readonly number[])
 /** Graph skin variants match each joint stream's numeric input type and use
  * the common legacy palette binder. Unsupported layouts fail explicitly. */
 function graphSkinningShaderKey(material: Material, item: RenderItem, device: RenderDevice): string {
-  if (!(material instanceof PortableShaderMaterial) || !material.graphMaterial || !item.skinning) return material.shaderKey;
+  if (!(material instanceof PortableShaderMaterial) || (!material.graphMaterial && !material.graphSkinningShaderKeys) || !item.skinning) return material.shaderKey;
   const attributes = item.geometry.vertexBuffer.format.attributes;
   const hasSecondSet = attributes.some((attribute) => attribute.semantic === "joints1" || attribute.semantic === "weights1" || attribute.shaderName === "a_joints1" || attribute.shaderName === "a_weights1");
   if (hasSecondSet && !item.skinning.extraInfluences) {
@@ -4774,7 +4928,6 @@ function graphSkinningShaderKey(material: Material, item: RenderItem, device: Re
   return key;
 }
 
-/** Graph shadows are per-draw variants so inactive resources consume no slots. */
 /**
  * 6.0 `a3d_ssr`: the guide variant of a `material.custom` stage that includes the chunk (`customSsrShaderKey` on the
  * engine's custom material), when this draw lands in a forward target carrying the SSR material guides (WebGL2, or WebGPU
@@ -4790,9 +4943,10 @@ export function customSsrShaderKeyFor(material: Material, device: RenderDevice):
   return isSsrTarget(device.getRenderTarget?.()) ? key : undefined;
 }
 
+/** Graph shadows are per-draw variants so inactive resources consume no slots. */
 function graphDrawShaderKey(material: Material, item: RenderItem, device: RenderDevice, shadow: ForwardShadowMapOptions | undefined, lights: readonly CollectedLight[], environment: EnvironmentLightingOptions | undefined, contactMaskScope?: ContactShadowMaskScope): string {
   const base = lodSkinningShaderKey(material, item) ?? graphSkinningShaderKey(material, item, device);
-  if (!(material instanceof PortableShaderMaterial) || material.graphLightingModel !== "metallic-roughness") {
+  if (!(material instanceof PortableShaderMaterial) || !material.graphLightingModel) {
     return base === material.shaderKey ? customSsrShaderKeyFor(material, device) ?? base : base;
   }
   let mask = 0;
@@ -4808,18 +4962,28 @@ function graphDrawShaderKey(material: Material, item: RenderItem, device: Render
     if (shadow.localShadows && shadow.localShadows.strength !== 0 && lights.some((light) => (light as LocalShadowedLight).localShadowSlot !== undefined)) mask |= 8;
   }
   if (contactShadowLightIndex(contactMaskScope, item, lights) >= 0) mask |= 128;
-  const probes = prd02ItemProbeBindings(item, device);
-  const volume = prd02ItemIrradianceBindings(item, device);
-  const taggedProbes = prd02ItemProbeBindings(item);
-  const globalCube = graphGlobalEnvironmentCube(environment, taggedProbes ? globalEnvironmentItem(item, taggedProbes) : item);
-  const environmentMask = (probes ? 1 : 0) | (volume ? 2 : 0) | (globalCube ? 4 : 0);
+  let environmentMask = 0;
+  if (material.graphLightingModel === "metallic-roughness") {
+    const probes = prd02ItemProbeBindings(item, device);
+    const volume = prd02ItemIrradianceBindings(item, device);
+    const taggedProbes = prd02ItemProbeBindings(item);
+    const globalCube = graphGlobalEnvironmentCube(environment, taggedProbes ? globalEnvironmentItem(item, taggedProbes) : item);
+    environmentMask = (probes ? 1 : 0) | (volume ? 2 : 0) | (globalCube ? 4 : 0);
+  }
   const key = material.graphLightingVariant(base, mask, environmentMask);
   if (!key) throw new RenderDeviceError("Shader graph has no compatible lighting variant", "GRAPH_LIGHTING_VARIANT_UNSUPPORTED", { material: material.name, mask, environmentMask });
   return key;
 }
 
 function validateGraphGeometry(material: Material, item: RenderItem, device: RenderDevice): void {
-  if (device.kind !== "webgpu" || !(material instanceof PortableShaderMaterial) || !material.graphMaterial) return;
+  if (!(material instanceof PortableShaderMaterial)) return;
+  if (material.requiredAttributes.includes("a_uv2") && (material.graphMaterial || material.sources.glsl.vertex.includes("@aura3d-tsl-attributes:"))) {
+    const channel = item.geometry.vertexBuffer.format.attributes.find(attribute => attribute.shaderName === "a_uv2");
+    if (!channel || channel.components !== 2 || channel.integer || channel.shaderLocation !== 13) {
+      throw new RenderDeviceError("TSL uv2 requires a floating-point vec2 at location 13", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { material: material.name, attribute: "a_uv2" });
+    }
+  }
+  if (device.kind !== "webgpu" || !material.graphMaterial) return;
   const locations: Readonly<Record<string, number>> = { a_position: 0, a_normal: 1, a_uv: 2, a_uv1: 7 };
   for (const name of material.requiredAttributes) {
     const location = locations[name];
@@ -4922,6 +5086,12 @@ function isCollapsed3x3Transform(source: ArrayLike<number>, offset: number): boo
   return false;
 }
 
+// A private symbol keeps offsets on internal redraws without adding a user-facing render option.
+const INSTANCE_BASE = Symbol("instanceBase");
+function instanceBase(item: RenderItem & { readonly [INSTANCE_BASE]?: number }): number {
+  return item[INSTANCE_BASE] ?? 0;
+}
+
 function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Float32Array | readonly number[]): readonly RenderItem[] {
   const source = validateInstanceTransformSource(item);
   const baseModel = toMat4Values(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label);
@@ -4930,7 +5100,7 @@ function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Floa
     : multiplyMat4(toMat4Values(cameraViewProjection ?? identityMatrix(), "cameraViewProjectionMatrix"), baseModel);
   const { instanceTransforms: _instanceTransforms, instanceCount: _instanceCount, normalMatrix: _normalMatrix, ...baseItem } = item;
   const skipCollapsed = item.geometry.topology !== "points";
-  const expanded: RenderItem[] = [];
+  const expanded: (RenderItem & { [INSTANCE_BASE]: number })[] = [];
   for (let offset = 0; offset < source.length; offset += 16) {
     if (skipCollapsed && isCollapsed3x3Transform(source, offset)) continue;
     const index = offset / 16;
@@ -4938,6 +5108,7 @@ function expandInstancedRenderItem(item: RenderItem, cameraViewProjection?: Floa
     const modelMatrix = multiplyMat4(baseModel, instanceMatrix);
     expanded.push({
       ...baseItem,
+      [INSTANCE_BASE]: instanceBase(item) + index,
       label: item.label ? `${item.label}#instance-${index}` : undefined,
       modelMatrix: new Float32Array(modelMatrix),
       modelViewProjectionMatrix: new Float32Array(multiplyMat4(baseModelViewProjection, instanceMatrix)),
@@ -5109,6 +5280,7 @@ export function applyEnvironmentLightingUniforms(
   uniforms: Map<string, UniformValue>,
   e3: { readonly conjunction?: boolean; readonly generated?: boolean } = {}
 ): void {
+  if (!environment && surfaceEnvironment(item)) environment = { color: [0, 0, 0], intensity: 0 };
   const generatedE3Conjunction = e3.conjunction === true && e3.generated === true;
   const frozenE3Conjunction = e3.conjunction === true && e3.generated !== true;
   if (!environment) {
@@ -5141,7 +5313,7 @@ export function applyEnvironmentLightingUniforms(
   }
   uniforms.set("u_environmentColor", color);
   uniforms.set("u_environmentIntensity", environment.intensity);
-  applyProceduralEnvironmentMapUniforms(environment.proceduralMap, item, shader, uniforms, generatedE3Conjunction);
+  applyProceduralEnvironmentMapUniforms(surfaceEnvironment(item) ? undefined : environment.proceduralMap, item, shader, uniforms, generatedE3Conjunction);
   const sampledEnvironment = withItemEnvironmentCube(environment, item);
   applySampledEnvironmentMapUniforms(sampledEnvironment, item, shader, uniforms, frozenE3Conjunction);
   if (frozenE3Conjunction) {
@@ -5185,7 +5357,8 @@ export function applyGeneratedEnvironmentMapUniforms(
   const reflectsCube = shader.reflection.uniforms.has("u_environmentCubeMap");
   const reflectsEquirect = shader.reflection.uniforms.has("u_environmentMap");
   if (!reflectsCube && !reflectsEquirect) return;
-  const env = environment ? withItemEnvironmentCube(environment, item) : undefined;
+  const env = environment || surfaceEnvironment(item)
+    ? withItemEnvironmentCube(environment ?? { color: [0,0,0], intensity: 0 }, item) : undefined;
   // Source-text reflection (WebGPU) lists both samplers of indirect_default's
   // #if/#elif; pick the one forwardPassFeatureAxes compiled for (the cube wins
   // only when the environment supplies a cube texture).
@@ -5226,7 +5399,10 @@ export function applyGeneratedEnvironmentMapUniforms(
     expectedColorSpace: binding.expectedColorSpace,
     expectedDimension: dimension
   }));
-  uniforms.set("u_environmentMapIntensity", intensity);
+  // Generated sampled shaders consume a single combined multiplier. Frozen
+  // shaders and the probe path multiply by the material gain separately.
+  const gain = item.material?.getParameter?.("u_materialEnvironmentIntensity");
+  uniforms.set("u_environmentMapIntensity", intensity * (typeof gain === "number" ? gain : 1));
   uniforms.set("u_environmentMapRotation", rotation);
   uniforms.set("u_environmentMapMaxLod", Math.max(mipCount - 1, 0));
   uniforms.set("u_environmentMapEncoding", encoding === "rgbe" ? 1 : encoding === "linear" ? 2 : 0);
@@ -5249,7 +5425,7 @@ export function applyGeneratedProceduralEnvironmentUniforms(
   // E3 stage-2b: a PRD-02-IBL draw takes no procedural term at all (the
   // stage-2a knob already zeroed it in the bundle; bare-path bundles are
   // zeroed here so the sampled/probe term can never double-count).
-  if (suppressProcedural) {
+  if (suppressProcedural || surfaceEnvironment(item)) {
     uniforms.set("u_a3dProceduralIntensity", 0);
     uniforms.set("u_a3dProceduralSpecularIntensity", 0);
     return;
@@ -5293,7 +5469,7 @@ export function prd02IblEnvironmentAvailable(
   environment: EnvironmentLightingOptions | undefined,
   _item?: RenderItem
 ): boolean {
-  return environment?.environmentProbe?.sh9?.length === 27;
+  return surfaceEnvironment(_item) ? surfaceProbeSH(_item) !== undefined : environment?.environmentProbe?.sh9?.length === 27;
 }
 
 /**
@@ -5326,7 +5502,8 @@ export function applyPrd02EnvironmentUniforms(
   material: Material | MaterialInstance,
   uniforms: Map<string, UniformValue>
 ): void {
-  const env = environment ? withItemEnvironmentCube(environment, item) : undefined;
+  const env = environment || surfaceEnvironment(item)
+    ? withItemEnvironmentCube(environment ?? { color: [0, 0, 0], intensity: 0 }, item) : undefined;
   const cubeTexture = env?.environmentCubeMapTexture?.texture ?? undefined;
   const sceneProbe = env?.environmentProbe ?? null;
   // A selected per-item cube (`withItemEnvironmentCube` already folded it
@@ -5348,7 +5525,7 @@ export function applyPrd02EnvironmentUniforms(
         ? {
             specularCube: cubeTexture,
             mipCount: env?.environmentMapMipCount ?? Math.max(1, cubeTexture.cubeFaces[0]?.mipLevels.length ?? 1),
-            sh9: new Float32Array(0)
+            sh9: surfaceProbeSH(item) ?? new Float32Array(0)
           }
         : null);
   const knobDiffuse = env?.environmentMapIntensity ?? 0;
@@ -5379,6 +5556,9 @@ export function applyPrd02EnvironmentUniforms(
     // EnvironmentLightingOptions rotation is in turns (indirect_default);
     // the PRD-02 chunk's u_envRotation is radians.
     rotation: (env?.environmentMapRotation ?? 0) * Math.PI * 2,
+    orientation: env?.environmentOrientation,
+    blend: env?.environmentProbeBlend,
+    localCube: probe !== sceneProbe,
     diffuseIntensity: knobDiffuse * materialMultiplier,
     specularIntensity: knobSpecular * materialMultiplier
   });
@@ -5401,7 +5581,7 @@ export function applyPrd02EnvironmentUniforms(
  */
 export function prd02AmbientAndHemisphere(env: EnvironmentLightingOptions): {
   readonly ambient: { readonly color: readonly [number, number, number]; readonly intensity: number };
-  readonly hemisphere?: { readonly sky: readonly [number, number, number]; readonly ground: readonly [number, number, number]; readonly intensity: number; readonly direction: readonly [number, number, number] };
+  readonly hemisphere?: { readonly probeSH?: Float32Array; readonly sky: readonly [number, number, number]; readonly ground: readonly [number, number, number]; readonly intensity: number; readonly direction: readonly [number, number, number] };
 } {
   const hemi = env.hemisphere;
   if (!hemi) return { ambient: { color: env.color, intensity: env.intensity } };
@@ -5413,7 +5593,7 @@ export function prd02AmbientAndHemisphere(env: EnvironmentLightingOptions): {
   }
   return {
     ambient: { color: rest, intensity: 1 },
-    hemisphere: { sky: hemi.sky, ground: hemi.ground, intensity: 1, direction: hemi.direction }
+    hemisphere: { ...hemi, intensity: 1 }
   };
 }
 
@@ -5488,7 +5668,37 @@ function clearProceduralEnvironmentMapUniforms(
  * reflection probe) replaces the scene environment's cube for that draw only.
  * Items without one get `environment` back unchanged (same object).
  */
+function surfaceEnvironment(item?: RenderItem): TextureBinding | undefined {
+  const binding = item?.material?.getParameter?.("u_surfaceEnvironment");
+  return isTextureBinding(binding) && binding.texture ? binding : undefined;
+}
+
+function surfaceProbeSH(item?: RenderItem): Float32Array | undefined {
+  const sh = item?.material?.getParameter?.("u_surfaceSH");
+  if (sh instanceof Float32Array && sh.length === 27) return sh;
+  return Array.isArray(sh) && sh.length === 27 ? new Float32Array(sh) : undefined;
+}
+
 function withItemEnvironmentCube(environment: EnvironmentLightingOptions, item: RenderItem): EnvironmentLightingOptions {
+  const surface = surfaceEnvironment(item);
+  const yaw = item.material?.getParameter?.("u_surfaceYawEnabled") === 1
+    ? item.material.getParameter("u_surfaceYaw") : undefined;
+  // The material API uses radians while the sampled-lighting packet uses turns.
+  const turns = typeof yaw === "number" ? yaw / (2 * Math.PI) : undefined;
+  if (surface?.texture) {
+    const cube = surface.texture.dimension === "cube";
+    const mips = item.material?.getParameter("u_surfaceMips");
+    return {
+      ...environment, environmentProbe: undefined, environmentProbeBlend: undefined, environmentOrientation: undefined,
+      environmentMapTexture: cube ? undefined : surface,
+      environmentCubeMapTexture: cube ? surface : undefined,
+      environmentMapEncoding: surface.texture.colorSpace === "srgb" ? "srgb" : "linear",
+      environmentMapIntensity: 1, environmentMapSpecularIntensity: 1,
+      environmentMapRotation: turns ?? 0,
+      environmentMapMipCount: typeof mips === "number" ? mips : surface.texture.mipLevelCount
+    };
+  }
+  if (turns !== undefined) environment = { ...environment, environmentMapRotation: turns, environmentOrientation: undefined };
   if (!item.environmentCube) return environment;
   // threejs-parity SC-01: the scene's sampled-environment knobs describe the
   // scene environment map, not a draw's own cube. three's `material.envMap`
@@ -5720,8 +5930,9 @@ function applyAlphaCutoffUniform(
   shader: RenderShaderProgram,
   uniforms: Map<string, UniformValue>
 ): void {
-  if (!shader.reflection.uniforms.has("u_alphaCutoff") || uniforms.has("u_alphaCutoff")) return;
-  uniforms.set("u_alphaCutoff", 0);
+  if (!shader.reflection.uniforms.has("u_alphaCutoff")) return;
+  if (item.depthOutput?.alphaCutoff !== undefined) uniforms.set("u_alphaCutoff", item.depthOutput.alphaCutoff);
+  else if (!uniforms.has("u_alphaCutoff")) uniforms.set("u_alphaCutoff", 0);
 }
 
 /**
@@ -6087,6 +6298,7 @@ function isTransmissionRenderItem(item: RenderItem): boolean {
   const material = item.material ?? new UnlitMaterial();
   const baseMaterial = getBaseMaterial(material);
   if (blendQueueForState(baseMaterial.renderState) !== "opaque") return false;
+  if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphTransmission) return true;
   if (!hasLiveTransmission(material)) return false;
   const flags = { values: {}, on: () => false };
   return baseMaterial.programFeatures({ flags, tier: QUALITY_TIERS.high }).lighting === "lit";

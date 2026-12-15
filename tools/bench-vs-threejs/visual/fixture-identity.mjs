@@ -24,6 +24,7 @@ export async function fixtureIdentity(id, stagingRoot) {
   const bindings = await import(pathToFileURL(join(base, id, "fixture.mjs")).href);
   const { fixture } = bindings;
   if (fixture?.id !== id || JSON.stringify(fixture.masks) !== JSON.stringify(scene.masks) ||
+    JSON.stringify(fixture.telemetry) !== JSON.stringify(scene.telemetry) ||
     !["loadAura", "loadComparator", "loadReference", "measureGates"].every((name) => typeof bindings[name] === "function")) {
     throw new Error("incomplete paired fixture " + id);
   }

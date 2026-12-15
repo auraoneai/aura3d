@@ -49,7 +49,7 @@ export const EXTERNAL_PARITY_MATERIAL_EXTENSION_SUPPORT: readonly ExternalParity
   { extension: "iridescence", support: "supported", diagnostic: "Thin-film iridescence (factor and thickness maps, linear, per-slot transform and UV set) modulates direct and environment Fresnel in WebGL2 and WebGPU; full spectral rendering is not claimed." },
   { extension: "emissive-strength", support: "supported", diagnostic: "Emissive strength is supported through HDR/tone-mapped material proof." },
   { extension: "texture-transform", support: "supported", diagnostic: "Texture transforms are runtime per-slot uniforms; root texTransforms pass-through is browser-proven (tests/browser/root-textured-c1.spec.ts)." },
-  { extension: "multi-uv", support: "supported", diagnostic: "Every core and lobe map selects UV0 or UV1 independently in WebGL2 and WebGPU; geometry lacking a required UV channel is reported per draw by analyzeMaterialExtensionCombination and by root per-resource fallback diagnostics." }
+  { extension: "multi-uv", support: "supported", diagnostic: "Every generated core and lobe map selects UV0 through UV3 independently in WebGL2 and WebGPU; geometry lacking a required UV channel is reported per draw by analyzeMaterialExtensionCombination and by root per-resource fallback diagnostics." }
 ];
 
 export function getExternalParityMaterialExtensionState(extension: ExternalParityMaterialExtension): ExternalParityMaterialExtensionState {

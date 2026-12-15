@@ -19,6 +19,9 @@ layout(location = 3) in vec4 a_tangent;
 #endif
 // Wind composes after morph/skin through its canonical C-18 entry.
 #define A3D_DEFORM_ENTRY 1
+#ifdef USE_NORMAL_MAP
+mat3 a3dMapSkin = mat3(1.0);
+#endif
 #ifdef A3D_PRD10_WIND
 void a3dDeformBeforeWind(out vec4 localPos, out vec3 localNormal, out vec4 localTangent) {
 #else
@@ -26,7 +29,12 @@ void a3dDeform(out vec4 localPos, out vec3 localNormal, out vec4 localTangent) {
 #endif
 #ifdef A3D_DEPTH_ONLY
   vec3 p = a_position;
-  vec3 n = vec3(0.0); vec4 tg = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef A3D_STD_DISPLACEMENT_MAP
+  vec3 n = a_normal;
+#else
+  vec3 n = vec3(0.0);
+#endif
+  vec4 tg = vec4(0.0, 0.0, 0.0, 1.0);
 #else
   vec3 p = a_position;
 #ifdef A3D_NEED_NORMAL
@@ -53,6 +61,9 @@ void a3dDeform(out vec4 localPos, out vec3 localNormal, out vec4 localTangent) {
 #endif
   if (a3d_wsum > 1e-4) {
     mat4 s = a3dSkin(u_boneTexture);
+#ifdef USE_NORMAL_MAP
+    a3dMapSkin = mat3(s);
+#endif
     // Affine output (three.js transformed parity): the skinned point is the
     // blend's xyz with w pinned to 1. Some palette producers pack per-joint
     // data in the matrix bottom row; letting it into gl_Position would

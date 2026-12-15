@@ -43,6 +43,10 @@ export interface StencilState {
 export interface RenderState {
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
+  /** Use stable world-space stochastic coverage for translucent surfaces. */
+  readonly alphaHash?: boolean;
+  /** Source RGB is already multiplied by its alpha. */
+  readonly premultipliedAlpha?: boolean;
   /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
   readonly dithering?: boolean;
   /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
@@ -92,7 +96,7 @@ export interface RenderState {
 
 /** True when a state uses command-state fields beyond the base material set. */
 export function renderStateHasExtendedCommandFields(state: Partial<RenderState>): boolean {
-  return state.dithering !== undefined || state.toneMapped === false || state.forceSinglePass === false
+  return state.alphaHash === true || state.premultipliedAlpha !== undefined || state.dithering !== undefined || state.toneMapped === false || state.forceSinglePass === false
     || (state.frontFace !== undefined && state.frontFace !== "ccw")
     || (state.sampleMask !== undefined && state.sampleMask !== 0xffffffff)
     || (state.blendConstant !== undefined && state.blendConstant.some((value) => value !== 0))
@@ -101,7 +105,7 @@ export function renderStateHasExtendedCommandFields(state: Partial<RenderState>)
     || ((state.polygonOffset?.clamp ?? 0) !== 0);
 }
 
-export type MaterialUniformKind = "any" | "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d" | "textureCube";
+export type MaterialUniformKind = "any" | "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | import("./DepthBinding").DepthBindingKind | "textureCube";
 
 export interface MaterialUniformDescriptor {
   readonly name: string;
@@ -228,6 +232,25 @@ export class Material<TUniform extends RecursiveUniformValue = UniformValue> {
   }
   protected readonly parameters = new Map<string, RecursiveUniformValue>();
   private dirty = true;
+  private disposeListeners?: Set<() => void>;
+
+  /** Subscribe to the end of this material's lifetime. The returned callback unsubscribes. */
+  onDispose(listener: () => void): () => void {
+    this.assertAlive();
+    (this.disposeListeners ??= new Set()).add(listener);
+    return () => { this.disposeListeners?.delete(listener); };
+  }
+
+  /** Invalidate cached material features without changing owned parameter values. */
+  set needsUpdate(value: boolean) {
+    this.assertAlive();
+    if (!value) return;
+    this.dirty = true;
+    this.featureRevision++;
+    this.revision++;
+  }
+
+  get needsUpdate(): boolean { return this.dirty; }
   private revision = 0;
   private featureRevision = 0;
   private textureBindingsCache: readonly TextureBinding[] | undefined;
@@ -399,6 +422,9 @@ export class Material<TUniform extends RecursiveUniformValue = UniformValue> {
     this.textureBindingsCache = undefined;
     this.dirty = false;
     this.disposed = true;
+    const listeners = this.disposeListeners;
+    this.disposeListeners = undefined;
+    if (listeners) for (const listener of listeners) listener();
   }
 
   private assertAlive(): void {
@@ -418,7 +444,7 @@ function validateShaderVariant(variant: string | undefined): string | undefined 
 }
 
 export function validateRenderState(state: RenderState): RenderState {
-  for (const key of ["forceSinglePass", "dithering", "toneMapped"] as const) {
+  for (const key of ["forceSinglePass", "dithering", "toneMapped", "alphaHash", "premultipliedAlpha"] as const) {
     if (state[key] !== undefined && typeof state[key] !== "boolean") throw new RangeError(key + " must be a boolean");
   }
   const blends = state.blend || (state.blendMode !== undefined && state.blendMode !== "opaque");

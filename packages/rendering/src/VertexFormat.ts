@@ -3,6 +3,8 @@ export type VertexAttributeSemantic =
   | "normal"
   | "uv"
   | "uv1"
+  | "uv2"
+  | "uv3"
   | "tangent"
   | "color"
   | "joints"
@@ -66,6 +68,7 @@ export function assignCustomAttributeLocations(names: readonly string[], options
   let next = 0;
   const result = new Map<string, number>();
   for (const name of [...new Set(names)].sort()) {
+    if (result.has(name)) continue;
     while (used.has(next)) next++;
     const location = preferred.shift() ?? next;
     if (location >= limit) throw new RangeError(`At most ${limit - used.size + result.size} custom vertex attributes fit. Cannot bind ${name}, limit ${limit}, occupied slots [${[...used].sort((a,b) => a-b).join(", ")}]`);
@@ -409,6 +412,10 @@ export function defaultShaderLocation(semantic: VertexAttributeSemantic): number
       return 6;
     case "uv1":
       return 7;
+    case "uv2":
+      return 13;
+    case "uv3":
+      return 15;
     case "joints1":
       return 8;
     case "weights1":
@@ -435,6 +442,10 @@ function defaultShaderName(semantic: VertexAttributeSemantic): string {
       return "a_uv";
     case "uv1":
       return "a_uv1";
+    case "uv2":
+      return "a_uv2";
+    case "uv3":
+      return "a_uv3";
     case "tangent":
       return "a_tangent";
     case "color":
@@ -457,3 +468,7 @@ function defaultShaderName(semantic: VertexAttributeSemantic): string {
       return "a_lineDistance";
   }
 }
+
+// WebGL VAOs are cached by layout identity. Keep the fullscreen triangle
+// layout stable across draws while each pass owns its own device buffers.
+export const FULLSCREEN_TRIANGLE_FORMAT = new VertexFormat([{ semantic: "position", components: 2, offset: 0 }], 8);

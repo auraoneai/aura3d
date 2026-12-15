@@ -71,7 +71,7 @@ export interface GeometryAttributeSource {
 }
 
 const BUILTIN_SEMANTICS: ReadonlySet<string> = new Set([
-  "position", "normal", "uv", "uv1", "tangent", "color", "joints", "weights", "joints1", "weights1",
+  "position", "normal", "uv", "uv1", "uv2", "uv3", "tangent", "color", "joints", "weights", "joints1", "weights1",
   "lineStart", "lineEnd", "lineCorner", "lineDistance"
 ]);
 

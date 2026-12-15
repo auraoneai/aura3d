@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLARE, INTRO, ORBIT, SIDE_SHOT, headlightFlare, introPose, introWanted, orbitPose, sideShotPose, sideShotWanted } from "../../../examples/drift-and-deliver-port/cinema";
+import { FLARE, INTRO, ORBIT, SIDE_SHOT, headlightFlare, introPose, introWanted, orbitPose, sideShotPose, sideShotWanted, warmIntroViews } from "../../../examples/drift-and-deliver-port/cinema";
 
 const car = { x: 30, z: -90, heading: 0 };
 const chase = { position: [30, 2.1, -95] as [number, number, number], target: [30, 1.2, -80] as [number, number, number], fov: 60 };
@@ -14,6 +14,17 @@ describe("gridlock courier intro and results orbit (GU47 WP-28 GC-C1)", () => {
     expect(end.position).toEqual(chase.position);
     expect(end.target).toEqual(chase.target);
     expect(end.fov).toBe(chase.fov);
+  });
+
+  it("draws the harbour and reverse rail before start and restores the splash camera even on failure", () => {
+    let current = chase;
+    const frames: (typeof chase)[] = [];
+    const setPose = (pose: typeof chase) => { current = pose; };
+    warmIntroViews(car, chase, setPose, () => { frames.push(current); });
+    expect(frames).toEqual([0, 2, 3.25, 4.5].map(time => introPose(time, car, chase)));
+    expect(current).toBe(chase);
+    expect(() => warmIntroViews(car, chase, setPose, () => { throw new Error("draw"); })).toThrow("draw");
+    expect(current).toBe(chase);
   });
 
   it("skips for QA starts and under reduced motion", () => {

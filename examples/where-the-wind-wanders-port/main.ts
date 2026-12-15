@@ -17,7 +17,7 @@ import { readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import { CAMERA_FOLLOW, CAMERA_OFFSET, LETTERS, VIRTUAL_STEP_MS, createState, expandScript, nearbyInteraction, stepFrame, type Action, type FrameInput, type ScriptSegment, type WindState } from "./sim";
 import { createCaptionQueue } from "./captions";
 import { footstepCell } from "./locomotion";
-import { createWindPresenter, viewOf } from "./presentation";
+import { createWindPresenter, createWindRenderClock, viewOf } from "./presentation";
 import { buildWorld, type WorldRuntime } from "./world";
 import { createAudio } from "./audio";
 import { STORY, createUi, renderWaxSealPips } from "./ui";
@@ -50,7 +50,10 @@ let app: AuraApp | undefined;
 let paperOn = false;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+const lifetime = new AbortController();
+const { signal } = lifetime;
 let renderTime = 0;
+const renderDelta = createWindRenderClock();
 const presenter = createWindPresenter(() => state);
 let frames = 0;
 const held = new Set<string>();
@@ -267,7 +270,7 @@ function render(dtMs: number, live = false): void {
   if (!app || !runtime) return;
   runtime.update(live ? viewOf(state, presenter.present(loop, true)) : state, dtMs / 1000, renderTime, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   updateBars();
-  app.step(0);
+  app.step(renderDelta(renderTime));
   frames++;
 }
 
@@ -321,19 +324,20 @@ window.addEventListener("keydown", (e) => {
   if (e.code in KEY_LETTER) held.add(e.code);
   if (e.code === "KeyE") pendingAct = "E";
   if (e.code === "Space") { pendingAct = "Space"; e.preventDefault(); }
-});
-window.addEventListener("keyup", (e) => { held.delete(e.code); });
-window.addEventListener("blur", () => held.clear());
-window.addEventListener("pointerdown", () => audio.resume(), { once: true });
-window.addEventListener("pointerdown", () => { if (runtime?.sequence && !ui.titleVisible) runtime.skipSequence(); });
-ui.onBegin(beginWalk);
-ui.onContinue(leaveEpilogue);
-ui.onWalkAgain(walkAgain);
-ui.onPause(() => setPaused(!paused));
+}, { signal });
+window.addEventListener("keyup", (e) => { held.delete(e.code); }, { signal });
+window.addEventListener("blur", () => held.clear(), { signal });
+window.addEventListener("pointerdown", () => audio.resume(), { once: true, signal });
+window.addEventListener("pointerdown", () => { if (runtime?.sequence && !ui.titleVisible) runtime.skipSequence(); }, { signal });
+ui.onBegin(() => { if (!signal.aborted) beginWalk(); });
+ui.onContinue(() => { if (!signal.aborted) leaveEpilogue(); });
+ui.onWalkAgain(() => { if (!signal.aborted) walkAgain(); });
+ui.onPause(() => { if (!signal.aborted) setPaused(!paused); });
 let last = performance.now();
 let rafId = 0;
 
 function scheduleTick(): void {
+  if (signal.aborted) return;
   if (!rafId && !manual && !isDocumentHidden()) {
     rafId = requestAnimationFrame(tick);
   }
@@ -357,13 +361,14 @@ document.addEventListener("visibilitychange", () => {
     loop.resetAccumulator();
     scheduleTick();
   }
-});
-ui.onToggleSound(() => { audio.resume(); audio.setMuted(!audio.muted); ui.setSound(audio.muted, audio.started); });
+}, { signal });
+ui.onToggleSound(() => { if (signal.aborted) return; audio.resume(); audio.setMuted(!audio.muted); ui.setSound(audio.muted, audio.started); });
 ui.onTouch((k) => { touchKeys = k; }, (a) => { if (started && !paused && epilogueClock === null) pendingAct = a; });
 if (started) { ui.hideTitle(); }
 
 function tick(now: number): void {
   rafId = 0;
+  if (signal.aborted) return;
   if (isDocumentHidden()) {
     audio.setHidden(true);
     return;
@@ -374,7 +379,7 @@ function tick(now: number): void {
   loop.tick(now);
   if (!ready || manual) return;
   if (!started || paused) {
-    renderTime += dtMs / 1000;
+    if (!paused) renderTime += dtMs / 1000;
     updatePrompt();
     render(VIRTUAL_STEP_MS);
     return;
@@ -396,7 +401,7 @@ function sizeCanvas(): void {
   if (paperOn) app?.post?.setPassUniform?.(PAPER_PASS_NAME, "u_paperScale", paperScale(canvas.width, canvas.height));
 }
 
-installQaHooks("wind", {
+const hooks = installQaHooks("wind", {
   ready: () => ready,
   state: () => JSON.parse(JSON.stringify({ step: state.step, pos: state.pos, facing: state.facing, stride: state.stride, found: state.found, complete: state.complete, hop: state.hop })),
   app: () => app,
@@ -499,6 +504,7 @@ installQaHooks("wind", {
 });
 
 function reportError(error: unknown): void {
+  if (signal.aborted) return;
   const base = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   const code = (error as { code?: unknown })?.code;
   const details = (error as { details?: unknown })?.details;
@@ -536,7 +542,21 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    lifetime.abort();
+    stopTick();
+    ready = false;
+    runtime = undefined;
+    app = undefined;
+    hooks.uninstall();
+    stopWatching();
+    window.clearTimeout(toastTimer);
+    window.clearTimeout(journalTimer);
+    audio.setHidden(true);
+  });
   await app.ready();
+  if (signal.aborted) return;
   runtime = world.bind(app);
   // WW47-P3: the gouache paper + warm cinema LUT pass (High only, not on the original look)
   if (!originalLook && !lowQuality) {
@@ -551,6 +571,7 @@ async function boot(): Promise<void> {
     $("loading-status").textContent = "Painting the valley…";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
   }
+  if (signal.aborted) return;
   stopWatching();
   ready = true;
   $("loading").classList.add("hidden");
@@ -559,6 +580,6 @@ async function boot(): Promise<void> {
   scheduleTick();
 }
 
-addEventListener("resize", sizeCanvas);
+addEventListener("resize", sizeCanvas, { signal });
 scheduleTick();
 boot().catch(reportError);

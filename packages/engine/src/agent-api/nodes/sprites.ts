@@ -9,6 +9,9 @@ import type { AuraColor, AuraMaterialSpec, AuraMaterialTextureInput, AuraRuntime
 export interface AuraSpriteOptions {
   /** Sprite texture (three's `SpriteMaterial.map`). */
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
+  readonly alphaTest?: number;
   /** Anchor point in [0,1]² — [0,0] bottom-left … [1,1] top-right (three's `Sprite.center`, default [0.5, 0.5]). */
   readonly center?: readonly [number, number];
   /** Screen-plane rotation in radians (three's `SpriteMaterial.rotation`). Alias `rotation` accepted. */
@@ -29,6 +32,9 @@ export interface AuraSpriteOptions {
 
 /** `sprites.sprite({ map, center, rotation, sizeAttenuation, color })` (SG-08). */
 export function sprite(options: AuraSpriteOptions = {}): AuraNodeBuilder<AuraSpriteNode> {
+  if (options.alphaTest !== undefined && (!Number.isFinite(options.alphaTest) || options.alphaTest < 0 || options.alphaTest > 1)) {
+    throw new RangeError("sprites.sprite alphaTest must be finite in [0, 1]");
+  }
   const center: readonly [number, number] = options.center ?? [0.5, 0.5];
   if (center.length !== 2 || !center.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) {
     throw new Error("sprites.sprite center must be two numbers in [0, 1]");
@@ -51,6 +57,8 @@ export function sprite(options: AuraSpriteOptions = {}): AuraNodeBuilder<AuraSpr
     kind: "sprite",
     name: options.name,
     map: options.map,
+    alphaMap: options.alphaMap,
+    alphaTest: options.alphaTest,
     center,
     spriteRotation,
     sizeAttenuation: options.sizeAttenuation,

@@ -21,6 +21,7 @@ import {
   parseProductionRadianceHDR,
   prefilterCubeGGX,
   PREFILTER_MIP_FLOOR,
+  compressedTextureByteLength,
   isCompressedTextureFormat,
   isIntegerTextureFormat,
   isTextureFormatData,
@@ -35,12 +36,17 @@ import {
   type TexturePixelData,
   type TextureUpdateRegion
 } from "@aura3d/rendering";
-import { fetchBytes, AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
+import { getAppAssetDecoders } from "../appAssetDecoderRegistry.js";
+import { fetchBytes, AssetManager, ImageLoader, redactAssetUrl, TextureLoader as AssetTextureLoader } from "@aura3d/assets/runtime";
+import type { AssetHandle, AuraEXRTextureData, TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import type { WebGPUDevice } from "@aura3d/rendering/webgpu";
+import { tileableNoisePixels, type TileableNoiseOptions } from "./tileableNoise.js";
 import { flakeNormals, type FlakeOptions } from "./flakeNormals.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+import { SharedTextureSource, sharedSourceOf } from "./sharedTextureSource.js";
+import { textureMapping, textureMappingUV, type AuraTextureMapping, type AuraTextureMatrix } from "./textureMapping.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
 import { hdrFloatToHalf, loadHdrTextureData } from "../loadHdrTexture.js";
@@ -66,6 +72,7 @@ const CUBE_FACE_ORDER: readonly TextureCubeFace[] = ["px", "nx", "py", "ny", "pz
 
 /** Raw, layer-contiguous RGBA volume pixels. Volume depth halves with each mip. */
 export interface AuraTexture3DOptions {
+  readonly wrapR?: AuraTextureWrapMode;
   readonly width: number;
   readonly height: number;
   readonly depth: number;
@@ -88,6 +95,7 @@ export interface AuraTextureStorageOptions {
 }
 
 export interface AuraTextureCompressedCubeOptions {
+  readonly fallbackFaces?: readonly { readonly face: TextureCubeFace; readonly mipmaps: NonNullable<AuraTextureCompressedOptions["fallbackMipmaps"]> }[];
   readonly format: string;
   readonly colorSpace?: AuraTextureColorSpace;
   readonly faces: readonly { readonly face: TextureCubeFace; readonly mipmaps: readonly { readonly width: number; readonly height: number; readonly data: Uint8Array }[] }[];
@@ -125,29 +133,14 @@ interface VideoLikeSource {
   readonly height?: number;
   readonly readyState?: number;
   readonly currentTime?: number;
+  requestVideoFrameCallback?(callback: VideoFrameRequestCallback): number;
+  cancelVideoFrameCallback?(handle: number): void;
 }
 
 let nextTextureHandleId = 1;
 
-/**
- * Handle → device texture backings. The frozen `AuraTextureRef` type cannot
- * carry the `Texture`, so the compiler resolves it through this registry —
- * `resolveAuraTextureRef` in `compiler/textures.ts` is the only consumer.
- */
-const textureHandleBackings = new WeakMap<AuraTextureRef, Texture>();
-
-/** Distinguish an unbacked reference from a handle whose owned texture was disposed. */
-export function auraTextureRefBackingStatus(ref: AuraTextureRef): "missing" | "disposed" | "live" {
-  const backing = textureHandleBackings.get(ref);
-  return backing === undefined ? "missing" : backing.disposed ? "disposed" : "live";
-}
-
-/** Internal bridge (compiler/textures.ts): the live `Texture` behind a ref. */
-export function auraTextureRefTexture(ref: AuraTextureRef | null | undefined): Texture | null {
-  if (!ref || ref.kind !== "aura-texture-ref") return null;
-  const backing = textureHandleBackings.get(ref);
-  return backing && !backing.disposed ? backing : null;
-}
+import { auraTextureRefTexture, textureHandleBackings } from "../materials/textureBacking.js";
+export { auraTextureRefBackingStatus, auraTextureRefTexture } from "../materials/textureBacking.js";
 
 /**
  * ST-02: live handle for a user-created texture — three's `Texture` field
@@ -166,6 +159,7 @@ export class TextureHandle implements AuraTextureRef {
   readonly id: string;
   wrapS: AuraTextureWrapMode = "clamp";
   wrapT: AuraTextureWrapMode = "clamp";
+  wrapR: AuraTextureWrapMode = "clamp";
   repeat: readonly [number, number] = [1, 1];
   offset: readonly [number, number] = [0, 0];
   rotation = 0;
@@ -184,6 +178,7 @@ export class TextureHandle implements AuraTextureRef {
     defaults: {
       readonly wrapS?: AuraTextureWrapMode;
       readonly wrapT?: AuraTextureWrapMode;
+      readonly wrapR?: AuraTextureWrapMode;
       readonly anisotropy?: number;
       readonly minFilter?: AuraTextureMinFilter;
       readonly magFilter?: AuraTextureMagFilter;
@@ -195,11 +190,39 @@ export class TextureHandle implements AuraTextureRef {
     this.id = `texture-${nextTextureHandleId++}`;
     if (defaults.wrapS !== undefined) this.wrapS = defaults.wrapS;
     if (defaults.wrapT !== undefined) this.wrapT = defaults.wrapT;
+    if (defaults.wrapR !== undefined) this.wrapR = defaults.wrapR;
     if (defaults.anisotropy !== undefined) this.anisotropy = defaults.anisotropy;
     const integer = isIntegerTextureFormat(texture.format);
     this.minFilter = defaults.minFilter ?? (integer ? "nearest" : this.minFilter);
     this.magFilter = defaults.magFilter ?? (integer ? "nearest" : this.magFilter);
     textureHandleBackings.set(this, texture);
+  }
+
+  private uvChannel?: 0 | 1;
+  private uvMatrix?: AuraTextureMatrix;
+  private projection: AuraTextureMapping = { mode: "uv" };
+  get channel(): 0 | 1 | undefined { return this.uvChannel; }
+  set channel(value: 0 | 1 | undefined) {
+    if (value !== undefined && value !== 0 && value !== 1) throw new RangeError("Texture channel must be 0 or 1");
+    this.uvChannel = value;
+  }
+  get matrix(): AuraTextureMatrix | undefined { return this.uvMatrix; }
+  set matrix(value: AuraTextureMatrix | undefined) {
+    if (value && (value.length !== 9 || !value.every(Number.isFinite) || value[2] !== 0 || value[5] !== 0 || value[8] !== 1)) {
+      throw new RangeError("Texture matrix must be a finite column-major affine mat3");
+    }
+    this.uvMatrix = value && Object.freeze([...value] as AuraTextureMatrix);
+  }
+  get mapping(): AuraTextureMapping { return this.projection; }
+  set mapping(value: AuraTextureMapping) { this.projection = textureMapping(value); }
+  get premultiplyAlpha(): boolean { return this.texture.premultiplyAlpha; }
+  set premultiplyAlpha(value: boolean) {
+    if (this.texture.premultiplyAlpha === value) return;
+    if (typeof value !== "boolean" || this.texture.format !== "rgba8" || this.texture.dimension !== "2d" || this.texture.mipLevels.length) {
+      throw new TypeError("premultiplyAlpha requires a single-level RGBA8 image");
+    }
+    this.texture.premultiplyAlpha = value;
+    this.texture.recordContentChange();
   }
 
   get colorSpace(): AuraTextureColorSpace {
@@ -237,24 +260,39 @@ export class TextureHandle implements AuraTextureRef {
    * exactly once per dirty cycle; the device clears it once the revision
    * has been uploaded.
    */
+  /** Shared views report the same content version even when upload metadata differs. */
+  get sourceVersion(): number { return sharedSourceOf.get(this)?.version ?? this.texture.revision; }
+
   get needsUpdate(): boolean {
     return this.texture.needsUpdate;
   }
 
   set needsUpdate(value: boolean) {
+    const source = sharedSourceOf.get(this);
+    if (source && value) { source.update(); return; }
+    if (value && !this.texture.disposed) refreshConvertedPixels.get(this)?.();
     this.texture.needsUpdate = value;
   }
 
-  /** Replace a mip or a CPU-retained 3D region without regenerating other levels. */
+  compressionInfo(device: object) { return this.texture.compressionInfo(device); }
+
+  /** Replace a mip or a retained rectangle or box without regenerating other levels. */
+  /** Replace a mip, layer range, face or retained region without regenerating other levels. */
   updateMip(level: number, data: TexturePixelData, options: TextureMipUpdateOptions = {}): void {
+    if (sharedSourceOf.has(this)) throw new Error("Update a shared texture through its source");
     this.texture.updateMip(level, data, options);
+    if (level === 0) refreshConvertedPixels.delete(this);
+  }
+
+  /** Replace nonadjacent array layers together. A failed batch changes no pixels. */
+  updateLayers(layers: readonly { readonly layer: number; readonly data: TexturePixelData }[], level = 0): void {
+    this.texture.updateLayers(layers, level);
   }
 
   /**
    * Replace the pixels of a data texture, or of one rectangle of it (three's
-   * `updateRanges` / `renderer.copyTextureToTexture` for a CPU source). On
-   * WebGL2 only that rectangle is uploaded on the next frame; WebGPU shows the
-   * same pixels but uploads the whole level again. `data` holds
+   * `updateRanges` / `renderer.copyTextureToTexture` for a CPU source).
+   * Both backends upload retained 2D patches independently. `data` holds
    * `region.width * region.height` texels in the texture's format, rows
    * bottom-to-top like the texture itself; without a region it holds the whole
    * texture. `region.layer` selects the first layer of a `texture.dataArray`
@@ -268,19 +306,38 @@ export class TextureHandle implements AuraTextureRef {
    * import { texture } from "@aura3d/engine";
    *
    * const heat = texture.data({ width: 256, height: 256, format: "r8", expand: false, data: new Uint8Array(256 * 256) });
-   * // Later: one 16 x 16 tile changed. WebGL2 uploads only those 256 bytes.
+   * // Later: one 16 x 16 tile changed. Both devices upload only those 256 bytes.
    * heat.update(new Uint8Array(16 * 16).fill(255), { x: 32, y: 64, width: 16, height: 16 });
    * ```
    */
   update(data: TexturePixelData, region?: TextureUpdateRegion | NonNullable<TextureMipUpdateOptions["region"]>): void {
     try {
-      this.texture.update(data, region);
+      const source = sharedSourceOf.get(this);
+      if (source) {
+        if (region || !(data instanceof Uint8Array || data instanceof Uint8ClampedArray)) throw new Error("Shared updates require complete RGBA8 data");
+        return source.update(data);
+      }
+      // Preserve the legacy multi-layer form of update(). Single-plane data
+      // rectangles can use the same per-device history as explicit mip edits.
+      const backing = this.texture;
+      const planeBytes = region && region.width * region.height * (textureFormatInfo(backing.format)?.bytesPerPixel ?? 0);
+      if (region && !("z" in region) && !("depth" in region) && backing.mipLevels.length === 0
+        && !backing.generateMipmaps && !backing.source
+        && (backing.dimension === "2d" || (backing.dimension === "2d-array" && planeBytes === data.byteLength))
+        && backing.getMipLevel(0)) {
+        backing.updateMip(0, data, { region });
+        backing.pendingUpdateRegion = { ...region };
+      } else {
+        backing.update(data, region);
+      }
+      refreshConvertedPixels.delete(this);
     } catch (error) {
       throw new AuraRuntimeError("unsupported-texture", `texture update: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
   dispose(): void {
+    refreshConvertedPixels.delete(this);
     this.texture.dispose();
   }
 }
@@ -428,6 +485,8 @@ function expandToRgba8(data: Uint8Array | Uint8ClampedArray, channels: 1 | 3, wi
   return out;
 }
 
+const refreshConvertedPixels = new WeakMap<TextureHandle, () => void>();
+
 function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width: number; readonly height: number; readonly data: TexturePixelData; readonly format: TextureFormat } {
   requirePositiveInteger(options.width, "data width");
   requirePositiveInteger(options.height, "data height");
@@ -437,6 +496,26 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
       "unsupported-texture",
       "texture.data does not carry depth24 pixel data — use texture.depth({width,height}) for depth attachments"
     );
+  }
+  if (options.expand !== undefined && (typeof options.expand !== "boolean" || (format !== "r8" && !(format === "rgb8" && options.expand)))) {
+    throw new AuraRuntimeError("unsupported-texture", `texture.data expand conflicts with ${format}`);
+  }
+  if (options.bytesPerRow !== undefined) {
+    const stride = options.bytesPerRow;
+    const row = options.width * (format === "rgb8" ? 3 : textureFormatInfo(format)?.bytesPerPixel ?? 0);
+    const input = options.data;
+    const minimum = stride * (options.height - 1) + row;
+    if (!row || !Number.isSafeInteger(stride) || stride < row || stride % input.BYTES_PER_ELEMENT
+      || !Number.isSafeInteger(minimum) || (input.byteLength !== minimum && input.byteLength !== stride * options.height)) {
+      throw new AuraRuntimeError("unsupported-texture", "texture.data bytesPerRow must fit each aligned source row and match the buffer length");
+    }
+    if (stride !== row) {
+      const packed = input.slice(0, row * options.height / input.BYTES_PER_ELEMENT);
+      const bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      const output = new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength);
+      for (let y = 0; y < options.height; y++) output.set(bytes.subarray(y * stride, y * stride + row), y * row);
+      options = { ...options, data: packed };
+    }
   }
   // A format of the engine's colour table is stored on the GPU as written. `r8` keeps its
   // long-standing expansion to RGBA8 unless the caller passes `expand: false`.
@@ -512,28 +591,51 @@ function requireFormatData(label: string, info: TextureFormatInfo, data: ArrayBu
   }
 }
 
-/** threejs-parity ST-03: mark the texture dirty when the video frame advances. */
+/** Consume the latest presented frame once across all devices sharing the source. */
 function attachVideoSourcePolling(texture: Texture): void {
-  let lastTime = Number.NaN;
-  let lastReadyState = -1;
-  texture.pollContentRevision = () => {
-    // Read through the backing texture so a retained callback cannot keep the
-    // borrowed video alive after that texture has released its source.
+  let pendingFrame = false;
+  let callback: number | undefined;
+  let lastTime: number | undefined;
+  let ready = false;
+
+  const subscribe = (): void => {
     const source = texture.source as VideoLikeSource | null;
-    if (texture.disposed || source === null) return;
-    const time = typeof source.currentTime === "number" ? source.currentTime : Number.NaN;
-    // readyState 2 == HAVE_CURRENT_DATA; sources without the field
-    // (mock/test video elements) are treated as always-current.
-    const readyState = typeof source.readyState === "number" ? source.readyState : 4;
-    if (readyState < 2) {
-      lastReadyState = readyState;
+    if (texture.disposed || !source?.requestVideoFrameCallback || !source.cancelVideoFrameCallback) return;
+    try {
+      callback = source.requestVideoFrameCallback(() => {
+        callback = undefined;
+        if (texture.disposed) return;
+        // Several frames may arrive between renders. Only the last is still available.
+        pendingFrame = true;
+        subscribe();
+      });
+    } catch {
+      // A media wrapper can expose the method without supporting subscriptions.
+      callback = undefined;
+    }
+  };
+  subscribe();
+  texture.onDispose(() => {
+    if (callback !== undefined) (texture.source as VideoLikeSource | null)?.cancelVideoFrameCallback?.(callback);
+    callback = undefined;
+  });
+  texture.pollContentRevision = () => {
+    const source = texture.source as VideoLikeSource | null;
+    if (texture.disposed || !source) return;
+    if ((source.readyState ?? 4) < 2) {
+      ready = false;
       return;
     }
-    if ((!Number.isFinite(time) || time !== lastTime) || readyState !== lastReadyState) {
+    if (callback !== undefined) {
+      if (!pendingFrame) return;
+    } else {
+      const time = source.currentTime;
+      if (!pendingFrame && ready && Object.is(lastTime, time)) return;
       lastTime = time;
-      lastReadyState = readyState;
-      texture.recordContentChange();
+      ready = true;
     }
+    pendingFrame = false;
+    texture.recordContentChange();
   };
 }
 
@@ -542,6 +644,8 @@ const COMPRESSED_FORMAT_ALIASES: Readonly<Record<string, TextureCompressedFormat
   "bc1-rgb": "bc1-rgb-unorm",
   "bc1-rgba-unorm": "bc1-rgba-unorm",
   bc1: "bc1-rgba-unorm",
+  bc2: "bc2-rgba-unorm",
+  dxt3: "bc2-rgba-unorm",
   dxt1: "bc1-rgba-unorm",
   "bc3-rgba-unorm": "bc3-rgba-unorm",
   bc3: "bc3-rgba-unorm",
@@ -586,7 +690,7 @@ function normalizeCubeFacePixels(face: unknown, faceIndex: number): CubeFacePixe
         throw new AuraRuntimeError("unsupported-texture", `texture.cube face ${faceIndex} requires explicit width and height`);
       }
       const format = (typeof descriptor.format === "string" ? descriptor.format : undefined) as TextureFormat | undefined;
-      return { width: descriptor.width, height: descriptor.height, data: data as TexturePixelData, format: format ?? "rgba8" };
+      return { width: descriptor.width, height: descriptor.height, data: data as TexturePixelData, format: format ?? (data instanceof Float32Array ? "rgba32f" : data instanceof Uint16Array ? "rgba16f" : "rgba8") };
     }
     // Image sources (canvas/image/bitmap): read back through a 2d canvas.
     const dims = imageSourceDimensions(face);
@@ -626,6 +730,18 @@ function createReadbackCanvas(width: number, height: number): HTMLCanvasElement 
   canvas.width = width;
   canvas.height = height;
   return canvas;
+}
+
+function orientHdrRows(data: Uint16Array | Float32Array, width: number, height: number, flipY = false) {
+  if (!flipY || height < 2) return data;
+  const stride = width * 4;
+  const row = data.slice(0, stride);
+  for (let top = 0, bottom = (height - 1) * stride; top < bottom; top += stride, bottom -= stride) {
+    row.set(data.subarray(top, top + stride));
+    data.copyWithin(top, bottom, bottom + stride);
+    data.set(row, bottom);
+  }
+  return data;
 }
 
 /**
@@ -770,7 +886,7 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
     rgba8: "rgba8", rgba16f: "rgba16f", rgba32f: "rgba32f", "bc1-rgb": "bc1-rgb-unorm", bc1: "bc1-rgba-unorm",
     bc3: "bc3-rgba-unorm", "etc2-rgb": "etc2-rgb8unorm", "etc2-rgba": "etc2-rgba8unorm"
   };
-  let format = unorm16 ? "rgba32f" as const : formats[encoding];
+  let format = unorm16 ? "rgba32f" as const : isCompressedTextureFormat(encoding) ? encoding : formats[encoding];
   if (!format) nativeImageError(`encoding ${encoding} is not uploadable; request an RGBA8 decode or provide a transcoder`);
   if (opaque && encoding === "bc1") format = "bc1-rgb-unorm";
   else if (opaque && isCompressedTextureFormat(format) && format !== "bc1-rgb-unorm") nativeImageError("opaque alpha for this compressed format requires an RGBA8 decode");
@@ -783,7 +899,7 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
     const height = Math.max(1, Math.floor(asset.height / 2 ** (index % mipCount)));
     if (!level || level.width !== width || level.height !== height || level.encoding !== encoding) nativeImageError(`mip ${index} has inconsistent dimensions or encoding`);
     const expected = unorm16 || format === "rgba16f" ? width * height * 8 : isCompressedTextureFormat(format)
-      ? Math.ceil(width / 4) * Math.ceil(height / 4) * (format === "bc1-rgb-unorm" || format === "bc1-rgba-unorm" || format === "etc2-rgb8unorm" ? 8 : 16)
+      ? compressedTextureByteLength(width, height, format)
       : width * height * (format === "rgba32f" ? 16 : 4);
     if ((unorm16 || format === "rgba16f" ? !(level.data instanceof Uint16Array) : format === "rgba32f" ? !(level.data instanceof Float32Array) : !(level.data instanceof Uint8Array)) || level.data.byteLength !== expected) nativeImageError(`mip ${index} has invalid pixel or block bytes`);
     if (format === "rgba16f" && level.data.some((value: number) => (value & 0x7c00) === 0x7c00)) nativeImageError(`mip ${index} contains non-finite half floats`);
@@ -855,14 +971,12 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   if (metadata.generateMipmaps === true) diagnostics.push("The requested generated mip pyramid was not created; only supplied levels are used");
   if (format === "bc1-rgb-unorm") diagnostics.push("BC1 RGB uses an opaque RGBA8 fallback on WebGPU and when WebGL cannot safely preserve opaque alpha");
   else if (isCompressedTextureFormat(format)) diagnostics.push("This compressed image has no decoded fallback and requires a compatible device format");
-  // Cube descriptors have no separate fallback chain. Expand opaque BC1 RGB
-  // here so that transparency selectors stay opaque on all backends.
-  const cubeLevels = fallbackMipLevels ?? levels;
   const handle = new TextureHandle(new Texture({
-    width: asset.width, height: asset.height, format: cube && fallbackMipLevels ? "rgba8" : format, colorSpace: unorm16 ? "linear" : asset.colorSpace,
+    width: asset.width, height: asset.height, format, colorSpace: unorm16 ? "linear" : asset.colorSpace,
     ...(cube ? {
       dimension: "cube" as const,
-      cubeFaces: cube.map(({ face }, i) => ({ face, mipLevels: cubeLevels.slice(i * mipCount, (i + 1) * mipCount) }))
+      cubeFaces: cube.map(({ face }, i) => ({ face, mipLevels: levels.slice(i * mipCount, (i + 1) * mipCount) })),
+      fallbackCubeFaces: fallbackMipLevels && cube.map(({ face }, i) => ({ face, mipLevels: fallbackMipLevels.slice(i * mipCount, (i + 1) * mipCount) }))
     } : { mipLevels: levels, fallbackMipLevels }),
     flipY: false, generateMipmaps: false, label: `texture.fromNativeImage:${asset.format}`
   }), {
@@ -969,6 +1083,45 @@ function textureLeaseRelease(manager: AssetManager, asset: AssetHandle<TextureDe
 // graph (compiler/textures reads `auraTextureRefTexture` from here); deferring
 // the literal avoids an initialization-order read in the packed dist.
 export const texture = /* @__PURE__ */ lazyNamespace(() => ({
+  mapping: textureMapping,
+  mappingUV: textureMappingUV,
+
+  /** One decode for any number of independently sampled views. */
+  async loadSource(url: string, options: AuraTextureLoadOptions = {}): Promise<SharedTextureSource> {
+    const handle = await texture.load(url, options);
+    try { return new SharedTextureSource(handle.texture, (view) => new TextureHandle(view)); }
+    catch (error) { handle.dispose(); throw error; }
+  },
+
+  source(input: AuraTextureDataOptions | { readonly image: TexImageSource; readonly ownership?: "borrow" | "close" }): SharedTextureSource {
+    const handle = "image" in input ? texture.canvas({ canvas: input.image }) : texture.data(input);
+    try {
+      const shared = new SharedTextureSource(handle.texture, (view) => new TextureHandle(view), refreshConvertedPixels.get(handle));
+      if ("image" in input && input.ownership === "close") {
+        const image = input.image;
+        if (!("close" in image) || typeof image.close !== "function") throw new TypeError("Source has no close method");
+        handle.texture.onDispose(() => image.close());
+      }
+      return shared;
+    } catch (error) { handle.dispose(); throw error; }
+  },
+
+  /**
+   * Seeded periodic value noise packed as a linear RGBA8 texture. No DOM is required.
+   * Each channel sums [period, seed, amplitude = 1] octaves. Like a canvas, the
+   * texture clamps at the edges. Set wrapS and wrapT to "repeat" to tile across UVs.
+   *
+   * @example
+   * const grain = texture.tileableNoise({ size: 128, r: [[4, 42, 0.7], [16, 23, 0.3]] });
+   * grain.wrapS = grain.wrapT = "repeat";
+   */
+  tileableNoise(options: TileableNoiseOptions): TextureHandle {
+    return new TextureHandle(new Texture({
+      ...tileableNoisePixels(options), colorSpace: "linear", generateMipmaps: true,
+      copyCpuData: false, label: "texture.tileableNoise"
+    }));
+  },
+
   flakes(options: FlakeOptions = {}): TextureHandle {
     const mipLevels = flakeNormals(options);
     return new TextureHandle(new Texture({ width: mipLevels[0]!.width, height: mipLevels[0]!.height,
@@ -992,12 +1145,12 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * `new THREE.DataTexture(data, width, height)` — raw pixel data. `format`
    * accepts the frozen option strings. `rgb8` and expanded `r8` copy into
-   * RGBA8. Use `handle.update()` with RGBA8 bytes to replace a converted copy,
+   * RGBA8 on each needsUpdate. An explicit update replaces the converted source,
    * or use `expand: false` to keep a live reference to native R8 bytes.
    */
   data(options: AuraTextureDataOptions): TextureHandle {
     const normalized = normalizeDataTexture(options);
-    return new TextureHandle(new Texture({
+    const handle = new TextureHandle(new Texture({
       width: normalized.width,
       height: normalized.height,
       data: normalized.data,
@@ -1010,6 +1163,11 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       copyCpuData: false,
       label: "texture.data"
     }));
+    if (normalized.data.buffer !== options.data.buffer) {
+      const source = { ...options };
+      refreshConvertedPixels.set(handle, () => normalized.data.set(normalizeDataTexture(source).data));
+    }
+    return handle;
   },
 
   /**
@@ -1035,9 +1193,8 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
   },
 
   /**
-   * `new THREE.VideoTexture(video)` — per-frame upload: the device polls the
-   * source each bind and re-uploads when `currentTime` advanced (ST-03). Like
-   * three's VideoTexture, mipmaps are off and filtering is linear.
+   * Displayed frames trigger uploads at the next bind. Falls back to polling
+   * currentTime when frame callbacks are unavailable. Linear filtering, no mips.
    */
   video(options: AuraTextureVideoOptions): TextureHandle {
     const video = options.video as TextureImageSource;
@@ -1061,20 +1218,12 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
 
   /** `new THREE.CompressedTexture(mipmaps, w, h, format)` — device-ready blocks. */
   compressed(options: AuraTextureCompressedOptions): TextureHandle {
-    const format = normalizeCompressedFormat(options.format);
-    if (options.mipmaps.length === 0) {
-      throw new AuraRuntimeError("unsupported-texture", "texture.compressed requires at least one mipmap level");
-    }
-    return new TextureHandle(new Texture({
-      width: options.mipmaps[0]!.width,
-      height: options.mipmaps[0]!.height,
-      format,
-      mipLevels: options.mipmaps.map((level) => ({ width: level.width, height: level.height, data: level.data })),
-      colorSpace: "linear",
-      flipY: false,
-      generateMipmaps: false,
-      label: "texture.compressed"
-    }));
+    return compressedHandle(options);
+  },
+
+  compressedArray(options: AuraTextureCompressedOptions & { readonly layers: number }): TextureHandle {
+    if (!Number.isSafeInteger(options.layers) || options.layers < 1) throw new AuraRuntimeError("unsupported-texture", "texture.compressedArray requires a positive layer count");
+    return compressedHandle(options, options.layers);
   },
 
   /** Create a sampleable texture from the public NativeImageAsset importer result. */
@@ -1128,6 +1277,10 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     if (pixels.some((face) => face.format !== first.format)) {
       throw new AuraRuntimeError("unsupported-texture", "texture.cube faces must share one pixel format");
     }
+    const hdr = first.format === "rgba16f" || first.format === "rgba32f";
+    if (hdr && options.colorSpace !== undefined && options.colorSpace !== "linear") {
+      throw new AuraRuntimeError("unsupported-texture", "texture.cube requires linear colorSpace for HDR faces");
+    }
     const cubeFaces: TextureCubeFaceDescriptor[] = pixels.map((face, index) => ({
       face: CUBE_FACE_ORDER[index]!,
       mipLevels: [{ width: face.width, height: face.height, data: face.data }]
@@ -1138,7 +1291,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       dimension: "cube",
       format: first.format,
       cubeFaces,
-      colorSpace: options.colorSpace ?? (first.format === "rgba8" ? "srgb" : undefined),
+      colorSpace: hdr ? "linear" : options.colorSpace ?? (first.format === "rgba8" ? "srgb" : undefined),
       flipY: false,
       generateMipmaps: false,
       label: "texture.cube"
@@ -1151,56 +1304,23 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     requirePositiveInteger(options.height, "dataArray height");
     requirePositiveInteger(options.depth, "dataArray depth");
     const format = options.format ?? "rgba8";
-    // Every other colour-table format is stored as written, one layer after another.
-    const arrayFormat = format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && format !== "rgb8" && format !== "depth24" ? textureFormatInfo(format) : undefined;
-    if (arrayFormat) {
-      requireFormatData("texture.dataArray", arrayFormat, options.data, options.width * options.height * options.depth);
-      return new TextureHandle(new Texture({
-        width: options.width,
-        height: options.height,
-        dimension: "2d-array",
-        layers: options.depth,
-        data: options.data as TexturePixelData,
-        format: arrayFormat.format,
-        colorSpace: options.colorSpace,
-        flipY: false,
-        generateMipmaps: false,
-        label: "texture.dataArray"
-      }));
+    const info = textureFormatInfo(format);
+    if (!info || "expand" in options || "bytesPerRow" in options) {
+      throw new AuraRuntimeError("unsupported-texture", "texture.dataArray format must be rgba8 or a native colour-table format with tightly packed layers");
     }
-    if (format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f") {
-      throw new AuraRuntimeError("unsupported-texture", `texture.dataArray format "${format}" must be rgba8, rgba16f, rgba32f or a colour-table format such as rg16f or r32ui`);
-    }
-    const bytesPerLayerTexel = format === "rgba16f" ? 8 : format === "rgba32f" ? 16 : 4;
-    const data = options.data;
-    const expected = options.width * options.height * options.depth * bytesPerLayerTexel;
-    if (data.byteLength !== expected) {
-      throw new AuraRuntimeError(
-        "unsupported-texture",
-        `texture.dataArray ${format} requires exactly ${expected} bytes for ${options.width}x${options.height}x${options.depth} (got ${data.byteLength})`
-      );
-    }
-    if (format === "rgba16f" && !(data instanceof Uint16Array)) {
-      throw new AuraRuntimeError("unsupported-texture", "texture.dataArray rgba16f requires Uint16Array half floats");
-    }
-    if (format === "rgba32f" && !(data instanceof Float32Array)) {
-      throw new AuraRuntimeError("unsupported-texture", "texture.dataArray rgba32f requires Float32Array data");
-    }
-    if (format === "rgba8" && !(data instanceof Uint8Array) && !(data instanceof Uint8ClampedArray)) {
-      throw new AuraRuntimeError("unsupported-texture", "texture.dataArray rgba8 requires Uint8Array/Uint8ClampedArray data");
-    }
+    requireFormatData("texture.dataArray", info, options.data, options.width * options.height * options.depth);
     return new TextureHandle(new Texture({
       width: options.width,
       height: options.height,
       dimension: "2d-array",
       layers: options.depth,
-      data,
+      data: options.data,
       format,
       colorSpace: options.colorSpace,
       flipY: false,
       generateMipmaps: false,
       label: "texture.dataArray"
-    }));
+    }), { wrapR: options.wrapR });
   },
 
   /** A sampleable RGBA volume, including independently updatable mip levels. */
@@ -1218,7 +1338,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       colorSpace: options.colorSpace,
       generateMipmaps: false,
       label: "texture.data3d"
-    }), isIntegerTextureFormat(format) ? undefined : { minFilter: "linear", magFilter: "linear" });
+    }), { wrapR: options.wrapR, ...(isIntegerTextureFormat(format) ? {} : { minFilter: "linear" as const, magFilter: "linear" as const }) });
   },
 
   /** Allocate a linear storage texture; unsupported devices report a capability error on use. */
@@ -1251,6 +1371,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       dimension: "cube",
       format: normalizeCompressedFormat(options.format),
       cubeFaces: options.faces.map(({ face, mipmaps }) => ({ face, mipLevels: mipmaps })),
+      fallbackCubeFaces: options.fallbackFaces?.map(({ face, mipmaps }) => ({ face, mipLevels: mipmaps })),
       colorSpace: options.colorSpace ?? "linear",
       generateMipmaps: false,
       label: "texture.compressedCube"
@@ -1277,10 +1398,26 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       : emitAppAssetError;
     try {
       ensureTextureOwnerActive(signal);
-      // AD-03/ST-07: EXR URLs decode through the real OpenEXR pipeline and
-      // land as data textures — three's `EXRLoader` output shape (linear
-      // HDR, flipY false, no mips).
-      // Keep the decoded typed array on the texture for device restoration.
+      if (/\.ktx2(?:[?#].*)?$/i.test(rawUrl)) {
+        if (options.flipY) throw new AuraRuntimeError("unsupported-texture", "KTX2 uses its encoded orientation and cannot apply flipY");
+        const { decodeKTX2Texture, MAX_KTX2_INPUT_BYTES } = await awaitOwnedTextureWork(import("../lazy/ktx2Texture.js"), signal);
+        ensureTextureOwnerActive(signal);
+        const bytes = await awaitOwnedTextureWork(fetchBytes(url, signal, ({ loaded, total }) => {
+          progress({ url, item: url, loaded, total: total ?? loaded });
+        }, { ...request, maxBytes: Math.min(request?.maxBytes ?? MAX_KTX2_INPUT_BYTES, MAX_KTX2_INPUT_BYTES) }), signal);
+        ensureTextureOwnerActive(signal);
+        const registry = options.decoderRegistry ?? (options.app && getAppAssetDecoders(options.app));
+        const decoded = await awaitOwnedTextureWork(decodeKTX2Texture(new Uint8Array(bytes), registry, signal), signal);
+        ensureTextureOwnerActive(signal);
+        return new TextureHandle(new Texture({
+          ...decoded,
+          data: decoded.mipLevels?.length ? undefined : decoded.data,
+          fallbackData: decoded.fallbackMipLevels?.length ? undefined : decoded.fallbackData,
+          colorSpace: options.colorSpace ?? decoded.colorSpace, flipY: false,
+          generateMipmaps: false, label: `texture.load:${redactAssetUrl(url)}`
+        }), { anisotropy: options.anisotropy ?? 1 });
+      }
+      // Raw upload ignores flipY. Orient the owned RGBA array once, including the device restoration copy.
       if (/\.(?:hdr|rgbe)(?:[?#].*)?$/i.test(rawUrl)) {
         const decoded = await awaitOwnedTextureWork(loadHdrTextureData(url, signal, (event) => progress({
           url, item: url, loaded: event.loaded, total: event.total ?? event.loaded
@@ -1289,7 +1426,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         const handle = new TextureHandle(new Texture({
           width: decoded.width,
           height: decoded.height,
-          data: decoded.data,
+          data: orientHdrRows(decoded.data, decoded.width, decoded.height, options.flipY),
           format: decoded.data instanceof Float32Array ? "rgba32f" : "rgba16f",
           dynamic: false,
           colorSpace: "linear",
@@ -1304,6 +1441,8 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         return handle;
       }
       if (/\.exr(?:[?#].*)?$/i.test(rawUrl)) {
+        const { EXRLoader, LoadContext } = await awaitOwnedTextureWork(import("../lazy/exrTexture.js"), signal);
+        ensureTextureOwnerActive(signal);
         const decoded = await awaitOwnedTextureWork(new EXRLoader()
           .setDataType(options.hdrType ?? "half")
           .setPart(options.exr?.part ?? 0)
@@ -1322,7 +1461,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         const handle = new TextureHandle(new Texture({
           width: decoded.width,
           height: decoded.height,
-          data,
+          data: orientHdrRows(data, decoded.width, decoded.height, options.flipY),
           format: decoded.type === "half" ? "rgba16f" : "rgba32f",
           dynamic: false,
           colorSpace: "linear",
@@ -1515,7 +1654,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       if (failure) throw failure.reason;
       ensureTextureOwnerActive(signal);
       // The face pixels are copied into the cube texture, so the decoded images can be released at once.
-      const handle = this.cube({ faces, colorSpace: options.colorSpace ?? "srgb" });
+      const handle = this.cube({ faces, colorSpace: options.colorSpace });
       releaseAll();
       if (signal?.aborted) {
         handle.dispose();
@@ -1534,3 +1673,18 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     }
   }
 }));
+
+function compressedHandle(options: AuraTextureCompressedOptions, layers?: number): TextureHandle {
+  const format = normalizeCompressedFormat(options.format);
+  const base = options.mipmaps[0];
+  if (!base) throw new AuraRuntimeError("unsupported-texture", "texture.compressed requires at least one mipmap level");
+  if (options.fallbackMipmaps && options.fallbackMipmaps.length !== options.mipmaps.length) {
+    throw new AuraRuntimeError("unsupported-texture", "Decoded fallback must contain every authored mip level");
+  }
+  return new TextureHandle(new Texture({
+    width: base.width, height: base.height, format, mipLevels: options.mipmaps,
+    ...(layers === undefined ? {} : { dimension: "2d-array" as const, layers }),
+    fallbackMipLevels: options.fallbackMipmaps, colorSpace: options.colorSpace ?? "linear",
+    flipY: false, generateMipmaps: false, label: layers === undefined ? "texture.compressed" : "texture.compressedArray"
+  }));
+}

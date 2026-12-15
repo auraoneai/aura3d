@@ -108,6 +108,21 @@ describe("S2 GTAO is the executed SSAO and is traced", () => {
     expect(draws()).toBeGreaterThan(2);
   });
 
+  it.each([
+    [640, 360, true, 5],
+    [640, 360, false, 6],
+    [1440, 900, true, 6]
+  ] as const)("keeps GTAO and bounds combined denoise work at %dx%d with fusion=%s", (width, height, fusion, expected) => {
+    const { gl, draws } = fakeGl();
+    const { host, allocations } = fakeHost(gl);
+    host.device.bloomFusedPasses = fusion;
+    const source = { ...fakeTarget("src"), width, height };
+    runV2HdrStages(host, source, { ...PIPELINE, ao: { halfRes: true }, bloom: { intensity: 1 } }, CAMERA);
+    expect(postStagesRan()).toContain("S2:gtao-4x4");
+    expect(draws()).toBe(expected);
+    expect(allocations.filter(target => target.format === "rgba8")).toHaveLength(2);
+  });
+
   it("shares one full-resolution depth pass between SAO and current-frame diffuse transport", () => {
     const { gl, draws } = fakeGl();
     const { host, allocations } = fakeHost(gl);
@@ -145,6 +160,12 @@ describe("S2 GTAO is the executed SSAO and is traced", () => {
     const targets = allocations.filter(target => target.format === "rgba8");
     expect(targets).toHaveLength(2);
     expect(targets.map(({ width, height }) => [width, height])).toEqual(halfRes ? [[8, 5], [8, 5]] : [[17, 11], [17, 11]]);
-    expect(allocations.some(target => target.width === 8 && target.height === 5 && target.format === "rgba16f")).toBe(halfRes);
+    // GTAO needs full-precision depth at both resolutions to avoid self-occlusion
+    // from fp16 quantization on distant, flat surfaces.
+    const depthTargets = allocations.filter(target => target.format === "rgba32f");
+    expect(depthTargets.map(({ width, height }) => [width, height])).toEqual(
+      halfRes ? [[17, 11], [8, 5]] : [[17, 11]]
+    );
+    expect(allocations.some(target => target.width === 8 && target.height === 5 && target.format === "rgba16f")).toBe(false);
   });
 });

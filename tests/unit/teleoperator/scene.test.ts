@@ -49,13 +49,17 @@ describe("grid dispatch scene", () => {
     for (const id of ["player-lidar-dome", "player-tailbar", "player-contact-shadow", "peer-waymo-lidar-ring"]) expect(app.nodes.has(id)).toBe(false);
     app.dispose?.();
   });
-  it("Idol wow pass: vehicles, commuter, ferry terminal and pyramid tower are Idol models; facades and the other landmarks stay procedural with WebGPU-safe glazing", () => {
+  it("renders Idol vehicles and landmarks alongside the sixteen Meshy facades with WebGPU-safe glazing", () => {
     const app = createAuraApp(undefined, { scene: buildGridDispatchScene("golden"), autoStart: false });
     const modelNames: string[] = [];
+    const facades = new Map<string, string | undefined>();
     const groupNames = new Set<string>();
     const walk = (nodes: readonly unknown[]): void => {
-      for (const n of nodes as Array<{ kind?: string; name?: string; material?: Record<string, unknown>; instances?: unknown[]; children?: unknown[] }>) {
-        if (n.kind === "model") modelNames.push(n.name ?? "");
+      for (const n of nodes as Array<{ kind?: string; name?: string; asset?: { id?: string }; material?: Record<string, unknown>; instances?: unknown[]; children?: unknown[] }>) {
+        if (n.kind === "model") {
+          modelNames.push(n.name ?? "");
+          if (n.name?.startsWith("sf-bldg-")) facades.set(n.name, n.asset?.id);
+        }
         if (n.kind === "group" && n.name) groupNames.add(n.name);
         if (n.material && typeof n.material.transmission === "number" && n.material.transmission > 0 && typeof n.material.opacity === "number") {
           expect(n.material.opacity, n.name).toBe(1);
@@ -70,7 +74,13 @@ describe("grid dispatch scene", () => {
     walk((app.scene as unknown as { nodes: unknown[] }).nodes);
     // 5 player cars + 5 rivals + 10 traffic + 2 parked pools + street trees + commuter + ferry terminal + pyramid tower
     // + 12 sidewalk walkers.
-    expect(modelNames).toHaveLength(38);
+    expect(modelNames.filter((name) => !name.startsWith("sf-bldg-"))).toHaveLength(38);
+    expect(modelNames).toHaveLength(54);
+    const buildings = ["gdSfVictorian", "gdSfBrownstone", "gdSfOfficeTower"];
+    for (let i = 0; i < 8; i++) {
+      expect(facades.get(`sf-bldg-l-${i}`)).toBe(buildings[(i * 2) % 3]);
+      expect(facades.get(`sf-bldg-r-${i}`)).toBe(buildings[(i * 2 + 1) % 3]);
+    }
     for (const id of ["taxi-passenger-idol", "player-car-cruiser-idol", "rival-car-3-idol", "traffic-9-idol", "sf-parked-0", "sf-parked-1", "sf-tree-trunks", "sf-ferry-clocktower-idol", "sf-pyramid-tower-idol"]) {
       expect(modelNames, id).toContain(id);
     }

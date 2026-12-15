@@ -611,8 +611,11 @@ describe("WP11 named instance streams", () => {
     const { instances } = await import("../../../packages/engine/src/agent-api/nodes/instances");
     const instanceAttributes = { offset: { itemSize: 3 as const, data: new Float32Array(1024 * 3) } };
     const primitive = instances.box({ transforms: Array.from({ length: 1024 }, () => ({})), instanceAttributes });
-    primitive.setInstanceAttributeAt(301, "offset", [1, 2, 3]);
-    const node = primitive.toJSON();
+    const mounted = primitive.runtime({ id: "movable" });
+    expect(primitive.toJSON().runtime).toBeUndefined();
+    mounted.setInstanceAttributeAt(301, "offset", [1, 2, 3]);
+    const node = mounted.toJSON();
+    expect(node.runtime.id).toBe("movable");
     const geometry = createProductionPrimitiveGeometry(node);
     const mesh = instancedMesh(geometry, undefined, 1024, { instanceAttributes });
     const renderer = await Renderer.create({ backend: "mock", width: 4, height: 4 });

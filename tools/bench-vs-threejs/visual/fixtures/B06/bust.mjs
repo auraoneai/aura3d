@@ -33,6 +33,14 @@ export function bustBytes() {
     chunks.push({offset,bytes});offset+=Math.ceil(bytes.length/4)*4;
     return accessors.push(item)-1;
   }
+  // Three tapered locks in a 16x32 RGBA PNG. The indexed hair cards share
+  // this alpha mask in the color, depth and shadow submissions.
+  const hair = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAAAU0lEQVR4nO3PWQoAIAgE0Ln/pes3yiVyQ0jwZxieiGEctAfwASfAguQBXIcEqDJ3KA64yZoCR76HbJHIsQIQinWA9tozgDCAWhdAzMsApAHq1gMT6P8SUfD48gkAAAAASUVORK5CYII="), c=>c.charCodeAt(0));
+  doc.images=[{mimeType:"image/png",bufferView:bufferViews.length}];
+  doc.textures=[{source:0}];
+  bufferViews.push({buffer:0,byteOffset:offset,byteLength:hair.length});
+  chunks.push({offset,bytes:hair}); offset+=Math.ceil(hair.length/4)*4;
+  doc.extensionsUsed=["KHR_materials_transmission","KHR_materials_volume","KHR_materials_sheen"];
   const inverse=[];
   for(let i=0;i<80;i++) {
     const pivot=i<48?[0,0.38,0]:i<64?[0.17,0.23,0]:[0,0,0];
@@ -74,11 +82,25 @@ export function bustBytes() {
       }
       if(i&&j) {
         const r=i*(cols+1)+j;
-        indices.push(r-cols-2,r-1,r,r-cols-2,r,r-cols-1);
+        if (kind==="card") indices.push(r-cols-2,r,r-1,r-cols-2,r-cols-1,r);
+        else indices.push(r-cols-2,r-1,r,r-cols-2,r,r-cols-1);
       }
     }
     const material=materials.push({name,doubleSided:kind==="card",
       pbrMetallicRoughness:{baseColorFactor:[...color,1],metallicFactor:0,roughnessFactor:kind==="eye"?0.18:0.62}})-1;
+    const surface = materials[material];
+    if (name.startsWith("hair")) {
+      surface.alphaMode = "MASK";
+      surface.alphaCutoff = 0.5;
+      surface.pbrMetallicRoughness.baseColorTexture = {index:0};
+    } else if (name.startsWith("ear")) {
+      surface.extensions = {
+        KHR_materials_transmission:{ transmissionFactor:0.35 },
+        KHR_materials_volume:{ thicknessFactor:0.03, attenuationDistance:0.04, attenuationColor:[1,0.28,0.18] }
+      };
+    } else if (name==="weave" || name==="collar" || name.startsWith("thread")) {
+      surface.extensions = { KHR_materials_sheen:{ sheenColorFactor:[0.28,0.22,0.15], sheenRoughnessFactor:0.75 } };
+    }
     const attributes={POSITION:pack(new Float32Array(position),"VEC3",true),NORMAL:pack(new Float32Array(normal),"VEC3"),
       TEXCOORD_0:pack(new Float32Array(uv),"VEC2"),JOINTS_0:pack(new Uint16Array(j0),"VEC4"),
       JOINTS_1:pack(new Uint16Array(j1),"VEC4"),WEIGHTS_0:pack(new Float32Array(w0),"VEC4"),WEIGHTS_1:pack(new Float32Array(w1),"VEC4")};

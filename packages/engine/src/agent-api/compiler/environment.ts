@@ -1,3 +1,4 @@
+import { sumProbeSH } from "./probeSH.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 // FIRST import: this leaf carries the lane-02 source-registration flag. It
@@ -6,6 +7,8 @@
 // lane body while this module is still mid-initialisation; keeping the
 // binding first means it is live before any later import can suspend us.
 import { prd02SourcesState } from "./environmentSourcesState.js";
+import { validateEnvironmentRotation, type EnvironmentRotation } from "@aura3d/scene";
+import { createEnvironmentTransition, advanceEnvironmentTransition, type EnvironmentTransition } from "./environmentTransition.js";
 import type { AuraAssetRef, AuraColor, AuraEnvironmentNode, AuraLightNode, AuraSceneSnapshot } from "../nodes/types.js";
 import type { AuraEnvironmentNodeV2, AuraEnvironmentPresetName } from "../nodes/environments.js";
 import { requireHdriTexture } from "../nodes/assets.js";
@@ -148,7 +151,7 @@ export function createProductionRuntimeEnvironment(
     const hdriUrl = hdriAsset?.url;
     const hdriReflectionUrl = hdriReflectionAsset?.url;
     const hdriRotation = authoredEnvironment.environment === "hdri" && authoredEnvironment.rotation !== undefined
-      ? authoredEnvironment.rotation
+      ? typeof authoredEnvironment.rotation === "number" ? authoredEnvironment.rotation : authoredEnvironment.rotation[1]
       : undefined;
     return {
       preset: authoredEnvironment.environment,
@@ -319,18 +322,17 @@ function ambientTermOf(
  * LIGHT-05 / LIGHT-08: authored hemisphere lights as a directional sky/ground pair (three.js r185 `HemisphereLight`:
  * irradiance mix(ground, sky, dot(n, up) * 0.5 + 0.5) * intensity, up = normalize(position)). The PRD-02 IBL chunk
  * already evaluates `u_hemiSky`/`u_hemiGround`/`u_hemiDirection` per normal; this term feeds them. Linear light,
- * premultiplied by intensity. Hemispheres that share the strongest one's direction are summed into the pair; any
- * other hemisphere (a second, differently aimed one) cannot share the single uniform set, so it stays in the flat
- * ambient term as its sky/ground mean (its horizontal-normal value), which is the pre-fix behaviour.
+ * premultiplied by intensity. Additional axes use the shared SH9 irradiance kernel.
  */
 export interface Prd02HemisphereTerm {
+  readonly probeSH?: Float32Array;
   readonly sky: readonly [number, number, number];
   readonly ground: readonly [number, number, number];
   readonly direction: readonly [number, number, number];
 }
 
 function hemisphereLights(nodes: readonly ReturnType<typeof groups.flatten>[number][]): AuraLightNode[] {
-  return nodes.filter((node): node is AuraLightNode => node.kind === "light" && node.light === "hemisphere" && (node.intensity ?? 1) > 0);
+  return nodes.filter((node): node is AuraLightNode => node.kind === "light" && (node.light === "hemisphere" || (node.light === "probe" && !node.sh)) && (node.intensity ?? 1) > 0);
 }
 
 function hemisphereDirection(light: AuraLightNode): [number, number, number] {
@@ -346,10 +348,10 @@ function hemisphereColours(light: AuraLightNode): { readonly sky: readonly [numb
   };
 }
 
-/** Splits the hemisphere lights into the directional pair (dominant direction) and the ones folded into ambient. */
-function splitHemispheres(nodes: ReturnType<typeof groups.flatten>): { readonly term: Prd02HemisphereTerm | null; readonly folded: readonly AuraLightNode[] } {
+/** Splits the hemisphere lights into the directional pair (dominant direction) and exact constant + linear SH moments. */
+function splitHemispheres(nodes: ReturnType<typeof groups.flatten>): Prd02HemisphereTerm | null {
   const lights = hemisphereLights(nodes);
-  if (lights.length === 0) return { term: null, folded: [] };
+  if (lights.length === 0) return null;
   const strength = (light: AuraLightNode): number => {
     const { sky, ground } = hemisphereColours(light);
     return (light.intensity ?? 1) * (sky[0] + sky[1] + sky[2] + ground[0] + ground[1] + ground[2]);
@@ -358,26 +360,37 @@ function splitHemispheres(nodes: ReturnType<typeof groups.flatten>): { readonly 
   const direction = hemisphereDirection(dominant);
   const sky: [number, number, number] = [0, 0, 0];
   const ground: [number, number, number] = [0, 0, 0];
-  const folded: AuraLightNode[] = [];
+  let probeSH: Float32Array | undefined;
   for (const light of lights) {
     const d = hemisphereDirection(light);
-    if (d[0] * direction[0] + d[1] * direction[1] + d[2] * direction[2] < 0.9999) {
-      folded.push(light);
-      continue;
-    }
     const colours = hemisphereColours(light);
     const intensity = light.intensity ?? 1;
+    if (d[0] !== direction[0] || d[1] !== direction[1] || d[2] !== direction[2]) {
+      // Invert the cosine convolution once. The SH9 shader multiplies band 0
+      // by π and band 1 by 2π/3, in signed basis order [1, -y, z, -x].
+      probeSH ??= new Float32Array(27);
+      for (let i = 0; i < 3; i++) {
+        const mean = (colours.sky[i]! + colours.ground[i]!) * intensity * 0.5;
+        const slope = (colours.sky[i]! - colours.ground[i]!) * intensity * 0.5;
+        const moment = slope / (0.488603 * 2 * Math.PI / 3);
+        probeSH[i]! += mean / (0.282095 * Math.PI);
+        probeSH[3 + i]! -= moment * d[1];
+        probeSH[6 + i]! += moment * d[2];
+        probeSH[9 + i]! -= moment * d[0];
+      }
+      continue;
+    }
     for (let i = 0; i < 3; i += 1) {
       sky[i]! += colours.sky[i]! * intensity;
       ground[i]! += colours.ground[i]! * intensity;
     }
   }
-  return { term: { sky, ground, direction }, folded };
+  return { sky, ground, direction, ...(probeSH ? { probeSH } : {}) };
 }
 
 /** The directional hemisphere pair the PRD-02 sources bind (null when the scene authors no hemisphere light). */
 export function prd02HemisphereTerm(snapshot: AuraSceneSnapshot): Prd02HemisphereTerm | null {
-  return splitHemispheres(groups.flatten(lightingNodes(snapshot))).term;
+  return splitHemispheres(groups.flatten(lightingNodes(snapshot)));
 }
 
 /**
@@ -390,8 +403,7 @@ function lightingNodes(snapshot: AuraSceneSnapshot): AuraSceneSnapshot["nodes"] 
 }
 
 /**
- * PRD-02 additive light terms: the ambient term (ambient lights, plus any hemisphere that cannot use the directional
- * pair) and the directional hemisphere pair.
+ * Keep authored ambient independent from directional hemisphere and probe contributions.
  */
 export function prd02LightTerms(snapshot: AuraSceneSnapshot): {
   readonly ambient: { readonly color: AuraColor; readonly intensity: number } | null;
@@ -399,7 +411,11 @@ export function prd02LightTerms(snapshot: AuraSceneSnapshot): {
 } {
   const nodes = groups.flatten(lightingNodes(snapshot));
   const split = splitHemispheres(nodes);
-  return { ambient: ambientTermOf(nodes, split.folded), hemisphere: split.term };
+  const probeSH = sumProbeSH(nodes, split?.probeSH);
+  const hemisphere: Prd02HemisphereTerm | null = probeSH ? {
+    ...(split ?? { sky: [0, 0, 0], ground: [0, 0, 0], direction: [0, 1, 0] }), probeSH
+  } : split;
+  return { ambient: ambientTermOf(nodes, []), hemisphere };
 }
 
 /** §11 alias → preset name: every legacy environment kind except
@@ -451,7 +467,7 @@ function resolveBackgroundOption(
     ...(opt.ground ? { ground: opt.ground } : {}),
     blurriness: opt.blurriness ?? 0,
     intensity: opt.intensity ?? 1,
-    ...(opt.rotation !== undefined ? { rotation: opt.rotation } : {})
+    ...(opt.rotation !== undefined ? { rotation: validateEnvironmentRotation(opt.rotation) } : {})
   };
 }
 
@@ -464,8 +480,9 @@ export function explicitEnvironmentResolution(
   const diffuseYield = (node as { readonly plainDiffuseYield?: unknown }).plainDiffuseYield === true;
   const diffuseIntensity = diffuseYield ? 0 : nonNegativeFinite(node.diffuseIntensity ?? intensity);
   const specularIntensity = nonNegativeFinite(node.specularIntensity ?? intensity);
-  const rotation = node.rotation ?? 0;
-  const base = { kind: "explicit" as const, intensity, diffuseIntensity, specularIntensity, rotation, ambient, ...(diffuseYield ? { diffuseYield: true } : {}) };
+  const rotation = validateEnvironmentRotation(node.rotation ?? 0);
+  const authoredGains = node.diffuseIntensity !== undefined || node.specularIntensity !== undefined || node.environment === "none";
+  const base = { kind: "explicit" as const, intensity, diffuseIntensity, specularIntensity, rotation, ambient, ...(authoredGains ? { authoredGains: true } : {}), ...(diffuseYield ? { diffuseYield: true } : {}) };
   switch (node.environment) {
     case "color":
       if (!node.radiance) throw new RangeError("Missing linear environment color");
@@ -561,29 +578,13 @@ export function runtimeEnvironmentIntensity(owner: object | null | undefined): n
 
 // ---------- GU47 E-B: app.lighting.setEnvironment / setEnvironmentRotation (runtime environment) ----------
 
-/** A `setEnvironment` swap in flight: fade the environment term out, swap, wait for the probe, fade it back in. */
-interface RuntimeEnvironmentSwap {
-  readonly texture: AuraAssetRef<"texture">;
-  readonly url: string;
-  readonly background?: boolean;
-  readonly intensity?: number;
-  readonly rotation?: number;
-  readonly seconds: number;
-  /** Crossfade multiplier when the swap was requested (the fade-out starts there). */
-  readonly fadeFrom: number;
-  phase: "fade-out" | "apply" | "loading" | "fade-in";
-  t0: number | undefined;
-}
-
-/** Per-app runtime environment state, keyed like the intensity scale (the app's runtime node registry). */
 interface RuntimeEnvironmentState {
-  /** Absolute yaw (radians, about +Y) from `setEnvironmentRotation`; undefined = the node's authored `rotation`. */
-  rotation?: number;
-  swap?: RuntimeEnvironmentSwap;
-  /** The environment swapped in, laid over the authored environment node the resolution picks. */
-  override?: { readonly texture: AuraAssetRef<"texture">; readonly background?: boolean };
-  /** Multiplier on the environment term while a swap fades (1 = none). */
+  rotation?: EnvironmentRotation;
+  swap?: EnvironmentTransition;
+  override?: Pick<EnvironmentTransition, "texture" | "reflectionTexture" | "background">;
   crossfade: number;
+  failure?: AuraAssetRef<"texture">;
+  active?: { id: string; readiness: "pending" | "ready" | "fallback" };
 }
 
 const runtimeEnvironmentStates = new WeakMap<object, RuntimeEnvironmentState>();
@@ -597,119 +598,76 @@ function runtimeEnvironmentStateFor(owner: object): RuntimeEnvironmentState {
   return state;
 }
 
-/** `app.lighting.setEnvironmentRotation(radians)`: absolute yaw applied to probe / IBL sampling every frame. */
-export function setRuntimeEnvironmentRotation(owner: object, radians: number): void {
-  if (!Number.isFinite(radians)) throw new RangeError(`setEnvironmentRotation expects a finite number of radians, got ${String(radians)}.`);
-  runtimeEnvironmentStateFor(owner).rotation = radians;
+export function setRuntimeEnvironmentRotation(owner: object, radians: EnvironmentRotation): void {
+  runtimeEnvironmentStateFor(owner).rotation = validateEnvironmentRotation(radians);
 }
 
-/** The yaw set with `setEnvironmentRotation` (or a swap's `rotationDeg`); undefined until set. */
-export function runtimeEnvironmentRotation(owner: object | null | undefined): number | undefined {
+export function runtimeEnvironmentRotation(owner: object | null | undefined): EnvironmentRotation | undefined {
   return owner ? runtimeEnvironmentStates.get(owner)?.rotation : undefined;
 }
 
-/** Options of `app.lighting.setEnvironment` (contracts/lighting.ts `AuraEnvironmentSwapOptions`). */
-export interface RuntimeEnvironmentSwapOptions {
-  readonly intensity?: number;
-  readonly background?: boolean;
-  readonly rotationDeg?: number;
-  readonly crossfadeSeconds?: number;
-}
+export type RuntimeEnvironmentSwapOptions = import("../../contracts/lighting.js").AuraEnvironmentSwapOptions;
 
-/** The `.hdr` url of a texture asset ref, validated (throws on anything else). */
 export function runtimeEnvironmentTextureUrl(texture: AuraAssetRef<"texture">): string {
   return requireHdriTexture(texture, "texture").url;
 }
 
-/**
- * Queue a `setEnvironment` swap for the app (validated here). The per-frame environment update runs it: with
- * `crossfadeSeconds` the environment term fades out over the first half, the texture swaps, and once the new probe
- * is ready (or failed, or 10 s passed) it fades back in over the second half; one probe is bound per frame.
- */
-export function requestRuntimeEnvironmentSwap(owner: object, texture: AuraAssetRef<"texture">, opts: RuntimeEnvironmentSwapOptions = {}): void {
-  const url = runtimeEnvironmentTextureUrl(texture);
-  const seconds = opts.crossfadeSeconds ?? 0;
-  if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError(`setEnvironment crossfadeSeconds expects a finite number >= 0, got ${String(seconds)}.`);
-  if (opts.intensity !== undefined && (!Number.isFinite(opts.intensity) || opts.intensity < 0)) {
-    throw new RangeError(`setEnvironment intensity expects a finite number >= 0, got ${String(opts.intensity)}.`);
-  }
-  if (opts.rotationDeg !== undefined && !Number.isFinite(opts.rotationDeg)) {
-    throw new RangeError(`setEnvironment rotationDeg expects a finite number, got ${String(opts.rotationDeg)}.`);
-  }
+export function requestRuntimeEnvironmentSwap(owner: object, texture: import("../nodes/hdriSource.js").RuntimeHdriSource, opts: RuntimeEnvironmentSwapOptions = {}): void {
   const state = runtimeEnvironmentStateFor(owner);
-  state.swap = {
-    texture,
-    url,
-    ...(opts.background !== undefined ? { background: opts.background } : {}),
-    ...(opts.intensity !== undefined ? { intensity: opts.intensity } : {}),
-    ...(opts.rotationDeg !== undefined ? { rotation: (opts.rotationDeg * Math.PI) / 180 } : {}),
-    seconds,
-    // A swap requested while another one fades starts its fade-out from the term shown now.
-    fadeFrom: state.crossfade,
-    phase: seconds > 0 ? "fade-out" : "apply",
-    t0: undefined
+  state.swap = createEnvironmentTransition(texture, opts);
+  state.crossfade = 1;
+  delete state.failure;
+}
+
+export function runtimeEnvironmentTransition(owner: object | undefined): EnvironmentTransition | undefined {
+  return owner ? runtimeEnvironmentStates.get(owner)?.swap : undefined;
+}
+
+/** Public diagnostics use asset IDs so signed URLs and request credentials stay private. */
+export function noteEnvironmentReadiness(owner: object | undefined, resolution: AuraEnvironmentSourceResolution, readiness: "pending" | "ready" | "fallback" | undefined): void {
+  if (!owner || !readiness) return;
+  const probe = resolution.probe;
+  const pair = typeof probe === "object" ? environmentProbeAssets.get(probe) : undefined;
+  const id = pair ? [pair.illumination.id, pair.reflection?.id].filter(Boolean).join("+")
+    : typeof probe === "string" ? probe : "preset" in probe ? probe.preset : Object.keys(probe)[0] ?? "unknown";
+  runtimeEnvironmentStateFor(owner).active = { id, readiness };
+}
+
+export function environmentTransitionDiagnostics(owner: object | undefined) {
+  const state = owner ? runtimeEnvironmentStates.get(owner) : undefined;
+  const swap = state?.swap;
+  return {
+    phase: swap?.phase ?? "idle", blend: swap?.weight ?? 0,
+    ...(state?.active ? { active: state.active } : {}),
+    ...(swap ? { requestedId: swap.texture.id, ...(swap.reflectionTexture ? { reflectionId: swap.reflectionTexture.id } : {}) } : {}),
+    ...(state?.failure ? { failedId: state.failure.id, error: "HDRI_SWAP_FAILED" as const } : {})
   };
 }
 
-/** Maximum wait for the swapped-in probe before the environment fades back in regardless (seconds). */
-const SWAP_PROBE_WAIT_SECONDS = 10;
-
-/** Swap state for tests and diagnostics: phase and the current crossfade multiplier. */
-export function runtimeEnvironmentSwapState(owner: object | null | undefined): { readonly phase: RuntimeEnvironmentSwap["phase"] | "idle"; readonly crossfade: number; readonly url?: string } {
+export function runtimeEnvironmentSwapState(owner: object | null | undefined) {
   const state = owner ? runtimeEnvironmentStates.get(owner) : undefined;
-  return { phase: state?.swap?.phase ?? "idle", crossfade: state?.crossfade ?? 1, ...(state?.override ? { url: (state.override.texture as { url?: string }).url ?? "" } : {}) };
+  const swap = state?.swap;
+  return { phase: swap?.phase ?? "idle", crossfade: state?.crossfade ?? 1, blend: swap?.weight ?? 0,
+    url: state?.override?.texture.url, requestedUrl: swap?.url, failedUrl: state?.failure?.url };
 }
 
-/**
- * Advance the app's swap at the frame time (the PRD-02 environment handler's update, before the probe bind reads
- * `runtimeEnvironmentIntensity`). `probeOutcome(url)` reports whether the swapped-in probe has landed on this device.
- */
-export function stepRuntimeEnvironment(
-  owner: object,
-  timeSeconds: number,
-  probeOutcome: (url: string) => "ready" | "failed" | undefined
-): void {
+export function stepRuntimeEnvironment(owner: object, timeSeconds: number, probeOutcome?: (url: string) => "ready" | "failed" | undefined): void {
   const state = runtimeEnvironmentStates.get(owner);
   const swap = state?.swap;
   if (!state || !swap) return;
-  swap.t0 ??= timeSeconds;
-  const half = swap.seconds / 2;
-  const elapsed = Math.max(0, timeSeconds - swap.t0);
-  if (swap.phase === "fade-out") {
-    if (elapsed < half) {
-      state.crossfade = swap.fadeFrom * (1 - elapsed / half);
-      return;
-    }
-    swap.phase = "apply";
-  }
-  if (swap.phase === "apply") {
-    state.override = { texture: swap.texture, ...(swap.background !== undefined ? { background: swap.background } : {}) };
+  const outcome = swap.preload ? swap.preload.failed ? "failed" : swap.preload.probe ? "ready" : undefined : probeOutcome?.(swap.url);
+  advanceEnvironmentTransition(swap, timeSeconds, outcome);
+  state.crossfade = swap.gain;
+  if (swap.phase === "failed") {
+    state.failure = swap.texture;
+    delete state.swap;
+  } else if (swap.phase === "complete") {
+    const { texture, reflectionTexture, background } = swap;
+    state.override = { texture, ...(reflectionTexture ? { reflectionTexture } : {}), ...(background !== undefined ? { background } : {}) };
     if (swap.intensity !== undefined) setRuntimeEnvironmentIntensity(owner, swap.intensity);
     if (swap.rotation !== undefined) state.rotation = swap.rotation;
-    if (swap.seconds <= 0) {
-      state.crossfade = 1;
-      state.swap = undefined;
-      return;
-    }
-    state.crossfade = 0;
-    swap.phase = "loading";
-    swap.t0 = timeSeconds;
-    return;
+    delete state.swap;
   }
-  if (swap.phase === "loading") {
-    state.crossfade = 0;
-    if (probeOutcome(swap.url) === undefined && elapsed < SWAP_PROBE_WAIT_SECONDS) return;
-    swap.phase = "fade-in";
-    swap.t0 = timeSeconds;
-    return;
-  }
-  // fade-in
-  if (elapsed < half) {
-    state.crossfade = elapsed / half;
-    return;
-  }
-  state.crossfade = 1;
-  state.swap = undefined;
 }
 
 /** Authored environment node -> the app (runtime node registry) whose per-frame update last saw it. */
@@ -730,15 +688,16 @@ export function runtimeEnvironmentNode<T extends object>(node: T): T {
     ...rest,
     environment: "hdri",
     texture: override.texture,
+    ...(override.reflectionTexture ? { reflectionTexture: override.reflectionTexture } : {}),
     ...(override.background !== undefined ? { background: override.background } : {})
   } as unknown as T;
 }
 
 /**
- * The yaw the frame applies to probe / IBL sampling: `setEnvironmentRotation` (absolute) when set, else the resolved
+ * The orientation the frame applies to probe / IBL sampling: `setEnvironmentRotation` (absolute) when set, else the resolved
  * node's authored `rotation` (radians; `looks.preset(..., { environmentRotationDeg })` emits it), else 0.
  */
-export function runtimeEnvironmentFrameRotation(owner: object | null | undefined, node: { readonly rotation?: number } | undefined): number {
+export function runtimeEnvironmentFrameRotation(owner: object | null | undefined, node: { readonly rotation?: EnvironmentRotation } | undefined): EnvironmentRotation {
   return runtimeEnvironmentRotation(owner) ?? node?.rotation ?? 0;
 }
 
@@ -768,22 +727,15 @@ export function scaleEnvironmentLighting(lighting: EnvironmentLightingOptions, s
   };
 }
 
-/**
- * E3 stage-2b (step 3): intensities the C-09 probe bind carries to the
- * renderer. Under the conjunction with an explicit (authored-environment)
- * resolution, the stage-2a knob object is the single source — both terms
- * equal the knob, even when a version-2 node authored separate diffuse/specular
- * intensities into the resolution. Neutral-room resolutions and every
- * conjunction-off bind keep the resolution intensities verbatim (the
- * pre-stage-2b behavior compileScene had when it discarded the knob).
- */
+/** Authored channel gains and explicit off survive the compiler bind.
+ * Legacy nodes use the shared knob. The app scale is applied once after this step. */
 export function prd02ProbeBindIntensities(
   knobLighting: EnvironmentLightingOptions | false | undefined,
-  resolution: Pick<AuraEnvironmentSourceResolution, "kind" | "diffuseIntensity" | "specularIntensity" | "diffuseYield">,
+  resolution: Pick<AuraEnvironmentSourceResolution, "kind" | "diffuseIntensity" | "specularIntensity" | "diffuseYield" | "authoredGains">,
   conjunction: boolean
 ): { readonly diffuseIntensity: number; readonly specularIntensity: number } {
   if (conjunction && knobLighting) {
-    if (resolution.kind === "explicit") {
+    if (resolution.kind === "explicit" && !resolution.authoredGains) {
       const knob = knobLighting.environmentMapIntensity ?? knobLighting.intensity;
       if (Number.isFinite(knob) && knob >= 0) {
         return { diffuseIntensity: resolution.diffuseYield === true ? 0 : knob, specularIntensity: knob };
@@ -810,7 +762,8 @@ import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending, type Aur
 import type { RenderDevice } from "@aura3d/rendering";
 import { buildColorProbe, EnvironmentCache, defaultProbeLoader, hdriProbeFaceSize } from "@aura3d/rendering";
 import { Texture } from "@aura3d/rendering";
-import { fetchBytes as fetchAssetBytes, LoadContext, mergeAssetRequestOptions, requestIdentityDetails, type AssetRequestOptions } from "@aura3d/assets/browser";
+import { fetchBytes as fetchAssetBytes, LoadContext, mergeAssetRequestOptions, requestIdentityDetails } from "@aura3d/assets/runtime";
+import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import { decodeProductionEnvironmentImage, productionEnvironmentRequest } from "./primitives.js";
 import type { EnvironmentCaptureRequest } from "@aura3d/rendering/contracts";
 import { readLightingKillSwitches } from "./lights.js";
@@ -818,6 +771,7 @@ import { markTiming } from "../platform.js";
 import { proceduralEnvironmentEquirect, reportEnvironmentPresetMissing, reportLookHdriMissing, usesStructuredRoomFallback, type ProceduralEnvironmentKind } from "./environmentFallback.js";
 
 export interface Prd02EnvironmentBindOptions {
+  readonly preloadOnly?: boolean;
   readonly device: RenderDevice;
   readonly tier: AuraQualityTier;
   readonly flags: QrFlags;
@@ -945,6 +899,7 @@ export function bindPrd02EnvironmentProbe(
       if (options.signal?.aborted || (error instanceof Error && error.message === "ENVIRONMENT_CACHE_DISPOSED")) return;
       const retryable = isEnvironmentProbePendingError(error);
       if (!retryable) recordEnvironmentProbeOutcome(options.device, outcomeKey, "failed");
+      if (options.preloadOnly) { options.onUpgradeFailed?.(error, retryable); return; }
       const reason = error instanceof Error ? error.message : String(error);
       const policyError = typeof error === "object" && error !== null && environmentRequestPolicyErrors.has(error);
       if (hdriUrl !== undefined && !retryable && !policyError) {
@@ -1083,7 +1038,7 @@ export function bindPrd02EnvironmentProbe(
           }
         };
         const illumination = await build(prepared);
-        if (!reflection || (reflectionIdentity?.reusable && reflectionIdentity.key === sourceIdentity.key && reflection.format === prepared.format)) return illumination;
+        if (!reflection || (reflectionIdentity?.reusable && reflectionIdentity.key === sourceIdentity.key && reflection.format === prepared.format && JSON.stringify(reflection.exr) === JSON.stringify(prepared.exr))) return illumination;
         try {
           const reflected = await build(reflection);
           let disposed = false;

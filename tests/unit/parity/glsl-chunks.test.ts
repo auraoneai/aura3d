@@ -28,7 +28,12 @@ describe("author GLSL chunk library (#include <a3d_*>)", () => {
     for (const chunk of A3D_AUTHOR_GLSL_CHUNKS) {
       const code = chunk.source.replace(/\/\/.*$/gm, "");
       if (chunk.name.startsWith("colorspace_")) continue; // base is clamped non-negative before pow
-      expect(code, `${chunk.name} must not call pow`).not.toMatch(/\bpow\s*\(/);
+      // The light decay exponent can be fractional or zero. Only the exact positive-base
+      // form is safe even at the emitter. An unguarded or additional call still fails.
+      const powerChecked = chunk.name === "a3d_lights"
+        ? code.replace("pow(max(distanceToLight, 0.0001), decay)", "")
+        : code;
+      expect(powerChecked, `${chunk.name} must not call unguarded pow`).not.toMatch(/\bpow\s*\(/);
       expect(code, `${chunk.name} raw normalize`).not.toMatch(/(?<![A-Za-z0-9_])normalize\s*\(/);
       for (const fn of ["acos", "asin"]) {
         for (const match of code.matchAll(new RegExp(`(?<![A-Za-z0-9_])${fn}\\s*\\(([^)]*)\\)`, "g"))) {

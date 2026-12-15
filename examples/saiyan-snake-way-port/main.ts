@@ -29,7 +29,7 @@ import { createRenderGuard } from "./renderGuard";
 import { createSerpentPresenter } from "./presentation";
 import { createSfx } from "./sfx";
 import { hexCss, runnerIndexForLook, runnerStylesForLook } from "./styles";
-import { buildWorld, loadRunner, type WorldRuntime } from "./world";
+import { buildWorld, loadRunner, stepSerpentFrame, type WorldRuntime } from "./world";
 import { STAGE_LOOK, lookParams } from "./art/colorScript";
 import { serpentCrops } from "./art/crops";
 
@@ -64,6 +64,8 @@ const canvas = $<HTMLCanvasElement>("world");
 const sfx = createSfx();
 
 let state: RunState = createRun();
+const lifetime = new AbortController();
+const { signal } = lifetime;
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
@@ -143,7 +145,7 @@ function buildRunnerCards(): void {
     tag.className = "rtag meta";
     tag.textContent = style.tagline;
     card.append(swatch, name, tag);
-    card.addEventListener("click", () => selectRunner(i));
+    card.addEventListener("click", () => selectRunner(i), { signal });
     host.append(card);
   });
   runnerIndex = loadRunnerIndex();
@@ -167,10 +169,10 @@ addEventListener("keydown", (e) => {
   if (resultsShown) { if (e.code === "KeyR" || e.code === "Enter" || e.code === "Space") startRun(true); return; }
   // game keys pressed during the countdown are dropped, so they cannot fire on the first frame after GO (C10)
   input.keyDown(e.code);
-});
-addEventListener("keyup", (e) => { input.keyUp(e.code); });
+}, { signal });
+addEventListener("keyup", (e) => { input.keyUp(e.code); }, { signal });
 // a key released while the page had no focus never sends keyup: drop every held key on blur and when the tab hides (C10)
-addEventListener("blur", () => input.clear());
+addEventListener("blur", () => input.clear(), { signal });
 document.addEventListener("visibilitychange", () => {
   input.clear();
   if (isDocHidden()) {
@@ -182,33 +184,33 @@ document.addEventListener("visibilitychange", () => {
   last = 0;
   loop.resetAccumulator();
   scheduleTick();
-});
+}, { signal });
 addEventListener("pagehide", () => {
   input.clear();
   stopTick();
-});
+}, { signal });
 addEventListener("pageshow", () => {
   last = 0;
   loop.resetAccumulator();
   scheduleTick();
-});
+}, { signal });
 
 /* touch: swipe left/right for lanes, up or tap to jump, down to slide; while flying, a held touch steers (C6) */
 canvas.addEventListener("pointerdown", (e) => {
   sfx.unlock();
   if (e.pointerType === "mouse") return;
   input.pointerDown(e.pointerId, e.clientX, e.clientY, canvas.clientWidth);
-});
-canvas.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") input.pointerMove(e.pointerId, e.clientX, e.clientY, canvas.clientWidth); });
-canvas.addEventListener("pointercancel", (e) => input.pointerCancel(e.pointerId));
+}, { signal });
+canvas.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") input.pointerMove(e.pointerId, e.clientX, e.clientY, canvas.clientWidth); }, { signal });
+canvas.addEventListener("pointercancel", (e) => input.pointerCancel(e.pointerId), { signal });
 canvas.addEventListener("pointerup", (e) => {
   if (e.pointerType === "mouse") return;
   if (!started || counting > 0) { input.pointerCancel(e.pointerId); return; }
   if (resultsShown) { input.pointerCancel(e.pointerId); startRun(true); return; }
   input.pointerUp(e.pointerId, e.clientX, e.clientY);
-});
+}, { signal });
 for (const [id, key] of [["t-surge", "ShiftLeft"], ["t-fly", "KeyE"], ["t-slide", "KeyS"]] as const) {
-  $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); sfx.unlock(); if (started && !resultsShown && counting <= 0) input.tap(key); });
+  $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); sfx.unlock(); if (started && !resultsShown && counting <= 0) input.tap(key); }, { signal });
 }
 
 function takeInput(): RunInput {
@@ -387,7 +389,7 @@ function render(dt: number, blend = false): void {
     // GU47 SSR-15: intro cinema bars (written only when the height moves)
     const bars = Math.round((runtime.shot?.bars ?? 0) * 100) / 100;
     if (bars !== barsShown) { document.getElementById("cinebars")?.style.setProperty("--bars", String(bars)); barsShown = bars; }
-    app.step(0);
+    stepSerpentFrame(app, dt);
     guard.ok();
   } catch (error) {
     // C1: one bad frame is skipped and logged; the session ends only after RENDER_FAIL_LIMIT failures in a row
@@ -426,14 +428,14 @@ function stopTick(): void {
 }
 
 function scheduleTick(): void {
-  if (rafId === 0 && !isDocHidden()) {
+  if (!signal.aborted && rafId === 0 && !isDocHidden()) {
     rafId = requestAnimationFrame(tick);
   }
 }
 
 function tick(now: number): void {
   rafId = 0;
-  if (isDocHidden()) return;
+  if (signal.aborted || isDocHidden()) return;
   scheduleTick();
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
   last = now;
@@ -477,6 +479,7 @@ function startRun(withCountdown: boolean): void {
 }
 
 function reportError(error: unknown): void {
+  if (signal.aborted) return;
   const base = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   const code = (error as { code?: unknown })?.code;
   const details = (error as { details?: unknown })?.details;
@@ -551,7 +554,9 @@ function sizeCanvas(): void {
 
 /** The last boot warm-up (`window.__IDOL_WARM__`): programs, HDRI and Idol texture uploads settled before play. */
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
-if (typeof window !== "undefined") (window as unknown as { __IDOL_WARM__?: () => typeof warmResult }).__IDOL_WARM__ = () => warmResult;
+const warmHost = window as unknown as { __IDOL_WARM__?: () => typeof warmResult };
+const readWarm = () => warmResult;
+warmHost.__IDOL_WARM__ = readWarm;
 
 async function boot(): Promise<void> {
   sizeCanvas();
@@ -574,10 +579,23 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    lifetime.abort();
+    ready = false;
+    runtime = undefined;
+    app = undefined;
+    qa.uninstall();
+    stopTick();
+    input.clear();
+    if (warmHost.__IDOL_WARM__ === readWarm) delete warmHost.__IDOL_WARM__;
+    sfx.dispose();
+  });
   await loading.track(app.ready(), 1);
+  if (signal.aborted) return;
   runtime = world.bind(app);
   runtime.setReducedMotion(Boolean(reducedMotion?.matches));
-  reducedMotion?.addEventListener?.("change", (e) => runtime?.setReducedMotion(e.matches));
+  reducedMotion?.addEventListener?.("change", (e) => runtime?.setReducedMotion(e.matches), { signal });
   selectRunner(runnerIndex, false);
   // Idol wow pass (first-seconds stall): settle every shader program, the HDRI and the Idol GLB texture uploads before
   // play, so no draw is skipped while a program compiles in the first seconds (lessons-learned R2). `?manual=1` QA keeps
@@ -585,6 +603,9 @@ async function boot(): Promise<void> {
   if (new URLSearchParams(location.search).get("manual") !== "1") {
     $("loading-status").textContent = "Lacquering the road…";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    if (signal.aborted) return;
+    await runtime.warmPools(signal);
+    if (signal.aborted) return;
   }
   ready = true;
   loading.done();
@@ -596,14 +617,14 @@ async function boot(): Promise<void> {
 }
 
 buildRunnerCards();
-canvas.addEventListener("webglcontextlost", () => { guard.contextLost(); reportError(new Error("WebGL context lost")); });
-$("mute-btn").addEventListener("click", () => { sfx.unlock(); toggleMute(); });
+canvas.addEventListener("webglcontextlost", () => { guard.contextLost(); reportError(new Error("WebGL context lost")); }, { signal });
+$("mute-btn").addEventListener("click", () => { sfx.unlock(); toggleMute(); }, { signal });
 if (loadNumber(MUTE_KEY) === 1) toggleMute();
-$("pause-btn").addEventListener("click", () => { if (started && !resultsShown && counting <= 0) paused = !paused; });
-$("start").addEventListener("click", () => { sfx.unlock(); startRun(true); });
-$("again").addEventListener("click", () => startRun(true));
-$("resume").addEventListener("click", () => { paused = false; });
-$("restart").addEventListener("click", () => startRun(true));
-addEventListener("resize", sizeCanvas);
+$("pause-btn").addEventListener("click", () => { if (started && !resultsShown && counting <= 0) paused = !paused; }, { signal });
+$("start").addEventListener("click", () => { sfx.unlock(); startRun(true); }, { signal });
+$("again").addEventListener("click", () => startRun(true), { signal });
+$("resume").addEventListener("click", () => { paused = false; }, { signal });
+$("restart").addEventListener("click", () => startRun(true), { signal });
+addEventListener("resize", sizeCanvas, { signal });
 scheduleTick();
 boot().catch(reportError);

@@ -53,6 +53,7 @@ const PRD01_RENDERER = Symbol.for("a3d.prd01.renderer");
 interface Prd01OutputRenderer {
   setOutput(options: {
     readonly toneMapping?: AuraOutputOptions["toneMapping"];
+    readonly customToneCurve?: AuraOutputOptions["customToneCurve"];
     readonly exposure?: number;
     readonly dithering?: boolean;
     readonly backgroundCoverage?: boolean;
@@ -75,6 +76,7 @@ function laneRenderer(app: AuraApp): Prd01OutputRenderer | undefined {
 /** AuraOutputOptions → Renderer output options (autoExposure/preset are lane-03's). */
 export function toRendererOutput(output: Partial<AuraOutputOptions>): {
   readonly toneMapping?: AuraOutputOptions["toneMapping"];
+  readonly customToneCurve?: AuraOutputOptions["customToneCurve"];
   readonly exposure?: number;
   readonly dithering?: boolean;
   readonly backgroundCoverage?: boolean;
@@ -83,6 +85,7 @@ export function toRendererOutput(output: Partial<AuraOutputOptions>): {
   readonly inputAlphaMode?: AuraOutputOptions["inputAlphaMode"];
 } {
   return {
+    ...(output.customToneCurve !== undefined ? { customToneCurve: output.customToneCurve } : {}),
     ...(output.toneMapping !== undefined ? { toneMapping: output.toneMapping } : {}),
     ...(output.exposure !== undefined ? { exposure: output.exposure } : {}),
     ...(output.dither !== undefined ? { dithering: output.dither } : {}),

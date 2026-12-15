@@ -10,6 +10,7 @@ import {
   city,
   material,
   neon,
+  primitive,
   product,
   solar,
   type AuraSceneNode
@@ -39,6 +40,15 @@ describe("visualQA results carry the §7.4 deprecated marker", () => {
     expect(result).toHaveProperty("score");
     expect(result).toHaveProperty("chromeReflectsEnvironment");
     expect(result).toHaveProperty("problems");
+  });
+
+  it("counts a node once per category even when several name markers match", () => {
+    const result = city.visualQA([
+      primitive("box", { name: "road avenue headlight lamp glow" }).toJSON(),
+      primitive("box", { name: "road headlight" }).toJSON(),
+      primitive("box", { name: "tree bench" }).toJSON()
+    ]);
+    expect(result).toMatchObject({ streets: 2, lights: 2, props: 1 });
   });
 
   it("all seven visualQA surfaces carry the additive keys", () => {

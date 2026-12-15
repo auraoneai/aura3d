@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { calibrationCamera, opticalPass } from "./fixtures/B05/probes.mjs";
 // node validate.mjs --candidate SHA --plan visual-plan.json --records frames.jsonl
 // The plan (including the independent reference and per-frame camera hashes) must
 // be frozen BEFORE capturing either arm. Paths are relative to the plan directory.
@@ -7,11 +8,12 @@ import { readFileSync, realpathSync, createReadStream } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { crc32 } from "node:zlib";
 import sharp from "sharp";
 import { captureDigest, decodeRadiance } from "./capture.mjs";
 import { fixtureIdentity } from "./fixture-identity.mjs";
+import { captureVariants, composeCapture, controlKey } from "../harness/isolated-captures.mjs";
 import { tallyMatched } from "../harness/tally.mjs";
 import { measureRegions, scoreFrame, scoreGates, scoreSeeds, scoreTemporal } from "./score.mjs";
 
@@ -79,8 +81,60 @@ export async function decodeFrame(root, record, width, height, guides = false) {
     width, height, rgb: await decodeDisplay(readBound(root, record.display), width, height),
     linear: decodeRadiance(readBound(root, record.radiance), width, height),
     ids: plane(record.ids, Uint32Array, 1),
+    ...(record.normals && { normals: plane(record.normals, Float32Array, 3) }),
     ...(guides && { motionXY: plane(record.motionXY, Float32Array, 2), visibility: plane(record.visibility, Uint8Array, 1) })
   };
+}
+
+// Recompute derived masks from digest-bound control captures. A score or a
+// submitted mask on its own cannot establish the origin of changed pixels.
+export async function verifyControls(root, record, sample) {
+  const { width, height } = sample;
+  const variants = captureVariants({ ...record, mode: "visual" });
+  if (variants.length === 1) return;
+  assert(record.controls?.length === variants.length, "missing isolation controls");
+  const inputs = [];
+  const controls = {};
+  const base = record.display.path.slice(0, -4);
+  assert(base.endsWith("/" + record.runId + "/" + record.frame), "unbound control path");
+  for (const [i, expected] of variants.entries()) {
+    const row = record.controls[i];
+    const expectedCameraSha256 = record.id === "B05" && opticalPass(expected.waterIsolation)
+      ? hash(JSON.stringify(calibrationCamera())) : record.cameraSha256;
+    const path = base + ".pass" + i;
+    assert(row.runId === record.runId && row.index === record.frame && row.timeUs === record.timeUs &&
+      hash(JSON.stringify(row.camera)) === expectedCameraSha256 &&
+      [...fields, "arm", "mode", "coatPass", "absorptionPass", "roomPass", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
+        .every(k => row.variant[k] === expected[k]) &&
+      row.display.path === path + ".png" && row.ids.path === path + ".ids" && row.radiance.path === path + ".exr",
+      "substituted isolation input");
+    const raw = await decodeFrame(root, row, width, height);
+    controls[expected[controlKey(record.id)]] = raw;
+    const input = { ...row.variant, frame: row.index, timeUs: row.timeUs, camera: row.camera,
+      ids: raw.ids, radiance: raw.linear, display: readBound(root, row.display), mobileControl: row.mobileControl, waterObservation: row.waterObservation };
+    if (record.id === "B10" && i === 0) {
+      input.overlays = { width, height };
+      for (const name of ["visible", "textHidden", "safeEdge"]) {
+        const key = name + "Png";
+        assert(row.overlays[key].path === path + "." + key + ".png", "substituted overlay");
+        const png = readBound(root, row.overlays[key]);
+        await decodeDisplay(png, width, height);
+        input.overlays[key] = png;
+        input.overlays[name] = await sharp(png).ensureAlpha().raw().toBuffer();
+      }
+    }
+    inputs.push(input);
+  }
+  const replay = await composeCapture(record, inputs, record.frame, width, height);
+  assert(hash(replay.display) === record.display.sha256 && record.controls[0].radiance.sha256 === record.radiance.sha256 &&
+    sample.ids.every((value, i) => value === replay.ids[i]) &&
+    JSON.stringify(record.isolation) === JSON.stringify(replay.isolation), "isolation replay mismatch");
+  sample.controls = controls;
+  if (record.id === "B05") {
+    assert(replay.isolation.heightErrorCm <= 1, "waterline exceeds 1 cm");
+    assert(JSON.stringify(replay.water) === JSON.stringify(record.water) &&
+      JSON.stringify(replay.waterObservation) === JSON.stringify(record.waterObservation), "water probe replay mismatch");
+  }
 }
 
 export function validateReference(reference, masks, graphHashes) {
@@ -118,6 +172,7 @@ function validateSequence(seq) {
   validateReference(seq.reference, scene.masks, Object.values(seq.graphSha256));
   assert(seq.reference.frames?.length === manifest.frames, "incomplete reference sequence");
   for (const ref of seq.reference.frames) {
+    if (seq.id === "B06") checkLink(ref.normals);
     assert(sha(ref.cameraSha256), "missing camera hash");
     for (const plane of ["display", "radiance", "ids", "motionXY", "visibility"]) checkLink(ref[plane]);
   }
@@ -158,6 +213,19 @@ export function validatePlan(candidate, plan, partial = false) {
   return sequences;
 }
 
+// The moving agent batch uploads transforms each frame. CPU-side guesses about
+// edits or an aggregate from the last frame cannot stand in for GPU submissions.
+export function validateScaleTelemetry(t, frame, passes) {
+  assert(t?.index === frame && t.unknownWrites === 0 && !t.unknownCommands,
+    "missing or incomplete B09 renderer events");
+  assert(Array.isArray(t.uploads) && t.uploads.length > 0 && t.uploads.every(span =>
+    count(span?.bufferId) && span.bufferId > 0 && count(span.offset) && count(span.bytes) &&
+    span.bytes > 0 && count(span.changedBytes) && span.changedBytes > 0 &&
+    span.changedBytes <= span.bytes && count(span.offset + span.bytes)), "invalid or unchanged B09 upload");
+  assert(count(t.shadowDraws) && t.shadowDraws > 0 &&
+    t.shadowDraws <= passes.reduce((n, pass) => n + pass.draws, 0), "unverified B09 shadow draws");
+}
+
 export function checkFrame(record, seq, candidate, next) {
   const r = record;
   assert(r.candidate === candidate && r.manifestSha256 === manifestSha256 &&
@@ -174,11 +242,12 @@ export function checkFrame(record, seq, candidate, next) {
     Array.isArray(r.errors) && r.errors.length === 0 && r.missingDraws === 0, "fallback, exposure change, render error or missing draw");
   assert(Array.isArray(r.passes) && r.passes.some((p) => p.draws > 0) &&
     r.passes.every((p) => text(p.name) && count(p.draws) && count(p.triangles)), "invalid draw accounting");
+  if (r.id === "B09") validateScaleTelemetry(r.telemetry, next, r.passes);
   const timing = r.timing;
   assert(timing && ["frameMs", "taskMs", "compileMs", "gpuMs"].every((k) => finite(timing[k])) &&
     timing.frameMs > 0 && timing.gpuMs > 0 && timing.gpuValid === true &&
     ["heapBytes", "gpuBytes", "transferBytes"].every((k) => count(timing[k])), "missing or invalid frame timing");
-  for (const plane of ["display", "radiance", "ids"]) {
+  for (const plane of ["display", "radiance", "ids", ...(seq.id === "B06" ? ["normals"] : [])]) {
     checkLink(r[plane]);
     assert(r[plane].path !== ref[plane].path, "candidate shares reference path");
   }
@@ -238,6 +307,29 @@ function checkBuild(record, plan) {
 
 // Iterate JSONL in sequence order, retaining a single previous frame. A comparative
 // control can miss the absolute bar. Its errors are reported alongside Aura's.
+// Keep sequence state local to one arm. A supplied summary can only
+// corroborate the decoded measurements, never stand in for them.
+export async function openSceneMeasurements(seq, arm) {
+  assert(sceneFor(seq.id) && manifest.arms.includes(arm), "unknown fixture or arm");
+  const { createGateReader } = await import(/* @vite-ignore */ `./fixtures/${seq.id}/gates.mjs`);
+  const [width, height] = extent(seq, 0);
+  const reader = createGateReader({ ...seq, arm, width, height });
+  let next = 0;
+  return {
+    async push(input) {
+      assert(input.frame === next && next < manifest.frames, "scene frame out of order");
+      await reader.push(input);
+      next++;
+    },
+    async finish(submitted) {
+      assert(next === manifest.frames, "incomplete scene measurements");
+      const measured = await reader.finish();
+      assert(submitted === undefined || isDeepStrictEqual(submitted, measured), "scene gates differ from replay");
+      return measured;
+    }
+  };
+}
+
 export async function validateRun({ candidate, plan, records, loads, root, partial = false }) {
   const issues = [], results = [], stochastic = [], summaries = new Map();
   let timing = [];
@@ -247,7 +339,7 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
       " --plan visual-plan.json --records frames.jsonl"
   });
   const seen = new Set(), runs = new Set();
-  let active, previous, next, runId;
+  let active, previous, next, runId, gateReader;
   try {
     const sequences = validatePlan(candidate, plan, partial);
     if (!partial) {
@@ -259,6 +351,7 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
           "stale fixture or asset manifest " + seq.id);
       }
     }
+    const water = [];
     for await (const r of records) {
       const seq = sequences.get(key(r));
       if (!seq || !manifest.arms.includes(r.arm)) {
@@ -274,6 +367,9 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
           next = 0;
           runId = r.runId;
           previous = undefined;
+          if (!partial) {
+            gateReader = await openSceneMeasurements(seq, r.arm);
+          }
         }
         assert(r.runId === runId, "mixed runs");
         if (!partial) {
@@ -286,6 +382,23 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
         const ref = seq.reference.frames[r.frame];
         const reference = await decodeFrame(root, ref, w, h, true);
         const sample = await decodeFrame(root, r, w, h);
+        if (!partial || r.controls) {
+          await verifyControls(root, r, sample);
+          if (r.id === "B05") {
+            if (!next) water.length = 0;
+            water.push(r.isolation);
+            if (next === manifest.frames - 1) (await import("./fixtures/B05/fixture.mjs")).assertWaterSequence(water);
+          }
+        }
+        if (!partial) {
+          if (ref.controls) {
+            reference.controls = {};
+            for (const name of ["alternate", "clear", "reflection"]) {
+              if (ref.controls[name]) reference.controls[name] = await decodeFrame(root, ref.controls[name], w, h);
+            }
+          }
+          await gateReader.push({ frame: r.frame, record: r, sample, reference });
+        }
         const scene = sceneFor(r.id);
         const temporal = scoreTemporal(sample, reference, scene.masks.length, reset ? undefined : previous);
         previous = temporal.state;
@@ -324,8 +437,10 @@ export async function validateRun({ candidate, plan, records, loads, root, parti
           }
         }
         if (++next === manifest.frames) {
-          const gates = scoreGates(scene, r.gates);
-          for (const [name, g] of Object.entries(gates)) report(name, "scene/" + name, g.threshold, g.value, g.pass, [r.display]);
+          const measured = partial ? r.gates : await gateReader.finish(r.gates);
+          const gates = scoreGates(scene, measured);
+          for (const [name, g] of Object.entries(gates)) report(name, "scene/" + name, g.threshold, g.value, g.pass,
+            [r.display, r.ids, r.radiance, ref.display, ref.ids, ref.radiance]);
           seen.add(group);
         }
       } catch (error) {

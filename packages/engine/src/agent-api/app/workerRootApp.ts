@@ -1,3 +1,5 @@
+import { createEnvironmentTransition } from "../compiler/environmentTransition.js";
+import { validateEnvironmentRotation } from "@aura3d/scene";
 import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { publishHelperPositions } from "../../contracts/liveLines.js";
@@ -25,9 +27,10 @@ import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, Au
 import { coalesceKey, type AuraWorkerAppCall } from "./workerPatch.js";
 import { isCoarsePointerDevice } from "../platform.js";
 import { normalizeOutputToneMapping } from "./toneMappingNames.js";
-import type { AuraPostSurface } from "../../contracts/post.js";
+import type { MountedPostSurface } from "../../contracts/post.js";
 import { StubAppAtmosphere, type AuraAppAtmosphere } from "../../contracts/atmosphere.js";
 import { StubLightingRuntime, type AuraLightingRuntime } from "../../contracts/lighting.js";
+import { createWorkerHostChains } from "./workerPostChains.js";
 import { createWorkerHostEffects } from "./workerEffects.js";
 import { builtInEffectPresets } from "../vfx/effects-api.js";
 import { createWorkerNodeMirror, type AuraWorkerNodeMirror } from "./workerNodes.js";
@@ -987,6 +990,7 @@ export function createWorkerRootApp(
       try { labelLayer?.dispose(); } catch (error) { cleanupFailures.push(error); }
       labelLayer = undefined;
       frameCallbacks.clear();
+      workerChains.dispose();
       for (const release of extensionDisposers.splice(0)) { try { release(); } catch (error) { cleanupFailures.push(error); } }
       mirror.dispose();
       readiness.settle({ state: "disposed" });
@@ -1013,7 +1017,10 @@ export function createWorkerRootApp(
   };
   // 5.4: `app.post` (runtime effect overrides, custom passes, uniforms) is replayed in the worker's post surface.
   let postPassToken = 0;
-  const post: AuraPostSurface = {
+  const workerChains = createWorkerHostChains(queueAppCall);
+  const post: MountedPostSurface = {
+    setChain: workerChains.setChain,
+    addChain: workerChains.addChain,
     setEffect(name, patch) { queueAppCall("post.setEffect", [name, patch]); },
     setEffectEnabled(name, enabled) { queueAppCall("post.setEffectEnabled", [name, enabled]); },
     setQualityTier(tier) { queueAppCall("post.setQualityTier", [tier]); },
@@ -1049,8 +1056,8 @@ export function createWorkerRootApp(
   };
   const lighting = {
     setEnvironmentIntensity(value: number) { finite(value, "setEnvironmentIntensity", 0); lightingMirror.setEnvironmentIntensity(value); queueAppCall("lighting.setEnvironmentIntensity", [value]); },
-    setEnvironmentRotation(radians: number) { finite(radians, "setEnvironmentRotation"); lightingMirror.setEnvironmentRotation(radians); queueAppCall("lighting.setEnvironmentRotation", [radians]); },
-    setEnvironment(texture, opts) { lightingMirror.setEnvironment(texture, opts); queueAppCall("lighting.setEnvironment", opts === undefined ? [texture] : [texture, opts]); },
+    setEnvironmentRotation(radians: import("@aura3d/scene").EnvironmentRotation) { validateEnvironmentRotation(radians); lightingMirror.setEnvironmentRotation(radians); queueAppCall("lighting.setEnvironmentRotation", [radians]); },
+    setEnvironment(texture, opts) { createEnvironmentTransition(texture, opts); lightingMirror.setEnvironment(texture, opts); queueAppCall("lighting.setEnvironment", opts === undefined ? [texture] : [texture, opts]); },
     updateProbe(name: string) {
       if (typeof name !== "string" || !name.trim()) throw new RangeError("probe name must be nonempty");
       queueAppCall("lighting.updateProbe", [name]);

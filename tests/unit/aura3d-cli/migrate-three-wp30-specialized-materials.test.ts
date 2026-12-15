@@ -5,6 +5,8 @@ import { buildMigrateReport } from "../../../packages/aura3d-cli/src/migrate-thr
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { defineAuraAssets, material, model, primitives, scene, texture } from "../../../packages/engine/src/public/index";
+import { globalShaderSource } from "../../../packages/rendering/src/ShaderLibraryCore";
+import type { PortableShaderMaterial } from "../../../packages/rendering/src/PortableShaderMaterial";
 import { DepthPreviewMaterial } from "../../../packages/rendering/src/DepthPreviewMaterial";
 
 const cases = [
@@ -30,7 +32,7 @@ const cases = [
     construct: "MeshToonMaterial",
     target: "material.toon",
     args: "{ gradientMap: gradient, color: 0xff8844, normalMap: normalTexture }",
-    boundaries: ["steps", "typed texture asset", "not a direct gradientMap", "direct-light luminance", "hemisphere", "directional sun shadow", "rect-area", "No WebGPU", "GLB", "skinned"]
+    boundaries: ["steps", "typed texture asset", "not a direct gradientMap", "per light", "normal-light dot product", "steps control the bands", "GLSL/WGSL", "WebGPU", "GLB", "four- and eight-weight skinned"]
   },
   {
     construct: "ShadowMaterial",
@@ -154,8 +156,8 @@ describe("migrate three: suggested public material options", () => {
       const toon = material.toon({ color: "#ff8844", steps: 4, ramp });
       expect(toon.custom!.uniforms!.toonSteps).toEqual({ type: "f32", value: 4 });
       expect(toon.custom!.uniforms!.toonRamp).toEqual({ type: "texture2d", value: ramp });
-      expect(toon.custom!.glsl.fragment).toContain("a3dDirect(");
-      expect(toon.custom!.wgsl?.fragment).toContain("a3dDirect(");
+      expect(toon.custom!.glsl.fragment).toContain("clDirectDiffuse += radiance * texelFetch(u_toonRamp, ivec2(clamp(int((dot(N, L)");
+      expect(toon.custom!.wgsl?.fragment).toContain("clDirectDiffuse = clDirectDiffuse + radiance * textureLoad(u_toonRampTexture, vec2<i32>(clamp(i32((dot(N, L)");
       for (const spec of [cap, depth, distance, toon]) {
         expect(primitives.box({ material: spec }).toJSON().material).toBe(spec);
       }
@@ -164,20 +166,44 @@ describe("migrate three: suggested public material options", () => {
     }
   });
 
-  it("keeps depth off GLBs and scene overrides, and custom alternatives off skinned GLBs and PBR slot overrides", () => {
+  it("allows native depth on GLBs and scene overrides while preserving custom shader restrictions", () => {
     const asset = defineAuraAssets({ mesh: { type: "model", format: "glb", url: "/mesh.glb" } }).mesh;
     const depth = material.depth();
-    expect(() => model(asset, { material: depth })).toThrow(/DEPTH_PREVIEW_TARGET_UNSUPPORTED/);
-    expect(() => scene().overrideMaterial(depth)).toThrow(/DEPTH_PREVIEW_OVERRIDE_UNSUPPORTED/);
+    expect(model(asset, { material: depth }).toJSON().material).toEqual(depth);
+    expect(scene().overrideMaterial(depth).toJSON().overrideMaterial).toEqual(depth);
 
     const map = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
     try {
-      for (const spec of [material.matcap({ map }), material.distance(), material.shadow(), material.toon()]) {
+      for (const [spec, supportsSkinning] of [
+        [material.matcap({ map }), true], [material.distance(), false],
+        [material.shadow(), false], [material.toon(), true]
+      ] as const) {
         const node = model(asset, { material: spec }).toJSON();
         const bridge = applyModelTintBridge(node) as {
-          customMaterialFactory: (context: { skinned: boolean; adoptTextureWork: () => void }) => unknown;
+          customMaterialFactory: (context: { skinned: boolean; adoptTextureWork: () => void }) => PortableShaderMaterial;
         };
-        expect(() => bridge.customMaterialFactory({ skinned: true, adoptTextureWork() {} })).toThrow(/skinned custom shaders/i);
+        const create = () => bridge.customMaterialFactory({ skinned: true, adoptTextureWork() {} });
+        if (supportsSkinning) {
+          const shader = create();
+          try {
+            for (const weights of ["four", "eight"] as const) {
+              const forward = shader.graphSkinningShaderKeys?.[weights];
+              const depth = shader.graphSkinningDepthShaderKeys?.[weights];
+              expect(forward).toBeTruthy();
+              expect(depth).toBeTruthy();
+              for (const key of [forward!, depth!]) {
+                const stage = globalShaderSource(key)!;
+                expect(stage.vertex).toContain(weights === "four" ? "a3dSkinMatrix4(a_joints" : "a3dSkinMatrix8(a_joints");
+                expect(stage.webgpu?.vertex).toContain("auraGraphSkin4(joints, weights)");
+                expect(stage.webgpu?.vertex.includes("auraGraphSkin4(joints1, weights1)")).toBe(weights === "eight");
+              }
+            }
+          } finally {
+            shader.dispose();
+          }
+        } else {
+          expect(create).toThrow(/skinned custom shaders/i);
+        }
         expect(() => applyModelTintBridge({ ...node, materialOverrides: [{}] } as typeof node)).toThrow(/PBR materialOverrides/);
       }
     } finally {

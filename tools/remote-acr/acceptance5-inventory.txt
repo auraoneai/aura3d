@@ -12,6 +12,7 @@ project = chromium-automation
 seconds-per-test = 45
 reason = Every native-*.spec.ts on the default automation project (PRD §4 geometry, rendering, assets, runtime, tools, maturity, depth-state, temporal-color, input-deployment groups plus native-bloom-pyramid and native-outline-pixel); decision record 4c.
 tests/browser/native-geometry-query.spec.ts
+tests/browser/native-migration-receipt.spec.ts tests=1 seconds-per-test=180
 tests/browser/native-multiview.spec.ts
 tests/browser/native-shader-graph.spec.ts
 tests/browser/native-material-lighting.spec.ts
@@ -54,6 +55,8 @@ project = chromium-gpu-headless
 seconds-per-test = 60
 reason = PRD §4 native-gpu group (WebGPU render/compute, drawing pipelines, splats/volume, worker render) on the GPU probe project. The ACR container has no GPU: adapters are expected to report software or no-data, never physical.
 tests/browser/native-gpu-render-compute.spec.ts
+tests/browser/native-frame-capture.spec.ts tests=2
+tests/browser/native-webgpu-compositor.spec.ts
 tests/browser/native-drawing-pipelines.spec.ts
 tests/browser/native-splats-volume.spec.ts
 tests/browser/native-worker-render.spec.ts

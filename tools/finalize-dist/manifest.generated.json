@@ -205,6 +205,10 @@
       "file": "packages/assets/src/browser-index.ts"
     },
     {
+      "name": "@aura3d/assets/runtime",
+      "file": "packages/assets/src/runtime.ts"
+    },
+    {
       "name": "@aura3d/assets/gltf-runtime",
       "file": "packages/assets/src/gltf-runtime.ts"
     },

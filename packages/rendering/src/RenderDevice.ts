@@ -1,3 +1,5 @@
+import { isCompressedTextureFormat } from "./textures/CompressedBlocks";
+import { describeDepthAttachment } from "./DepthBinding";
 import { stereoUniforms, type StereoComposite, compositeMockStereo } from "./post/StereoComposite";
 import { type VertexFormat } from "./VertexFormat";
 import { isTextureBinding, type TextureBinding } from "./TextureBinding";
@@ -128,12 +130,14 @@ export type NativeShaderStorageLayout = {
   readonly visibility: "vertex" | "fragment" | "vertex-fragment";
 } & (
   | { readonly kind: "storage-buffer"; readonly access: "read" | "read_write" }
-  | { readonly kind: "storage-texture"; readonly access: "read" | "write" | "read_write"; readonly format: string; readonly viewDimension?: "2d" }
+  | { readonly kind: "storage-texture"; readonly access: "read" | "write" | "read_write"; readonly format: string; readonly viewDimension?: "2d" | "2d-array" | "3d" }
 );
 
 export interface NativeShaderStages {
   /** Complete authored stages with explicit bindings. */
   readonly raw?: boolean;
+  /** Engine matrices in authored block order for raw stages. */
+  readonly rawTransforms?: readonly ("u_modelViewProjection" | "u_modelMatrix" | "u_normalMatrix" | "u_geometryMatrix")[];
   readonly vertex: string;
   readonly fragment: string;
   readonly storageBindings?: readonly NativeShaderStorageLayout[];
@@ -147,6 +151,8 @@ export interface NativeShaderStages {
 }
 
 export interface ShaderSources {
+  /** Applied after native marker-based WGSL generation. */
+  readonly wgslOutputHook?: string;
   readonly label: string;
   readonly vertex: string;
   readonly fragment: string;
@@ -159,7 +165,7 @@ export interface ShaderSources {
   readonly portableBindings?: readonly PortableShaderBinding[];
 }
 
-export type PortableShaderBindingKind = "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | "texture-cube" | "depth2d" | "depth2d-multisampled";
+export type PortableShaderBindingKind = "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | "texture-cube" | import("./DepthBinding").DepthBindingKind | "depth2d-multisampled";
 
 export interface PortableShaderBinding {
   readonly name: string;
@@ -240,7 +246,7 @@ export interface RenderTargetDescriptor {
   /**
    * PR 0a (CONTRACTS §3.4): texture dimensionality. "cube" renders 6 faces;
    * "2d-array" renders `layers` slices; "3d" renders each of `layers` depth
-   * slices of one volume texture (color only: `depth: false`, single-sample,
+   * slices of one volume texture (depth: false or a separate 2D-array depth texture, single-sample,
    * one mip, no MRT), sampled afterwards as a 3D texture.
    */
   readonly dimension?: "2d" | "cube" | "2d-array" | "3d";
@@ -355,11 +361,28 @@ export interface RenderTargetColorRegion {
 }
 
 export type RenderOutputColorSpace = "srgb" | "display-p3";
+/** Optional on third-party devices for compatibility. Built-in devices always report both stages. */
 export interface RenderOutputColorSpaceNegotiation {
+  readonly workingPrimaries?: "srgb";
+  readonly workingTransfer?: "linear";
+  readonly destinationPrimaries?: RenderOutputColorSpace;
+  readonly destinationTransfer?: "srgb";
   readonly requested: RenderOutputColorSpace;
   readonly active: RenderOutputColorSpace;
   readonly supported: readonly RenderOutputColorSpace[];
   readonly fallbackReason?: string;
+}
+
+/** Derive the destination from the verified canvas, including after fallback. */
+export function describeOutputColor(result: RenderOutputColorSpaceNegotiation): RenderOutputColorSpaceNegotiation {
+  return Object.freeze({
+    ...result,
+    supported: Object.freeze([...result.supported]),
+    workingPrimaries: "srgb",
+    workingTransfer: "linear",
+    destinationPrimaries: result.active,
+    destinationTransfer: "srgb"
+  });
 }
 
 /** A concrete attachment view, including the subresource and sample count. */
@@ -424,6 +447,9 @@ export function validateRenderTargetDescriptor(descriptor: RenderTargetDescripto
   if (!Number.isSafeInteger(mipLevelCount) || mipLevelCount < 1 || mipLevelCount > maxMipLevels) {
     throw new RenderDeviceError("Render target mipLevelCount exceeds its dimensions", "INVALID_RENDER_TARGET_MIP_COUNT", { mipLevelCount, maxMipLevels });
   }
+  if (descriptor.depthCompare && (descriptor.depth === false || (descriptor.sampleCount ?? 1) !== 1)) {
+    throw new RenderDeviceError("Depth comparison requires a single-sample depth attachment", "UNSUPPORTED_RENDER_TARGET_FEATURE");
+  }
   if (descriptor.depthOnly && ((descriptor.colorAttachments?.length ?? 0) > 0 || descriptor.depth === false)) {
     throw new RenderDeviceError("Depth-only targets require depth and cannot have color attachments", "INVALID_RENDER_TARGET_SIZE");
   }
@@ -441,14 +467,14 @@ export function validateRenderTargetDescriptor(descriptor: RenderTargetDescripto
 }
 
 /**
- * 3D targets render one depth slice at a time into a color volume. Depth,
- * multisampling, MRT and mip chains have no portable per-slice meaning on
+ * 3D targets render into a color volume with optional independent 2D depth layers.
+ * Multisampling, MRT and mip chains have no portable per-slice meaning on
  * both native backends, so they are refused instead of silently dropped.
  */
 function validateVolumeRenderTargetDescriptor(descriptor: RenderTargetDescriptor): void {
   if (descriptor.layers === undefined) throw new RenderDeviceError("3d render targets require `layers` (the volume depth)", "INVALID_RENDER_TARGET_SIZE");
-  if (descriptor.depth !== false || descriptor.depthOnly || descriptor.depthCompare) {
-    throw new RenderDeviceError("3d render targets are color-only; pass depth: false", "UNSUPPORTED_RENDER_TARGET_FEATURE", { dimension: "3d" });
+  if ((descriptor.depth !== false && descriptor.depth !== "texture") || descriptor.depthOnly || descriptor.depthCompare) {
+    throw new RenderDeviceError("3d render targets require depth: false for color-only or depth: 'texture' for per-slice depth", "UNSUPPORTED_RENDER_TARGET_FEATURE", { dimension: "3d" });
   }
   if ((descriptor.sampleCount ?? 1) !== 1 || (descriptor.mipLevelCount ?? 1) !== 1 || (descriptor.colorAttachments?.length ?? 0) > 1) {
     throw new RenderDeviceError("3d render targets must be single-sample, single-mip and single-attachment", "UNSUPPORTED_RENDER_TARGET_FEATURE", { dimension: "3d" });
@@ -590,8 +616,8 @@ export interface NativeWebGPUDofFrameSubmission {
  * and the frame camera that linearizes the source's own depth attachment.
  */
 export interface NativeAmbientOcclusionRequest {
-  readonly options: {
-    readonly mode?: "sao" | "gtao";
+  readonly options: import("./post/AoKernel").AoKernelControls & {
+    readonly mode?: "sao" | "gtao" | "ssao";
     readonly scale?: number;
     readonly bias?: number;
     readonly depthCutoff?: number;
@@ -639,6 +665,8 @@ export interface LdrPostprocessPresentationOptions {
   };
   /** Native HDR DoF on a general scene frame (no coverage proof); mutually exclusive with `nativeDepthOfField`. */
   readonly nativeSceneDepthOfField?: NativeSceneDofRequest;
+  /** Opt in to retaining a bounded set of scene lens targets while the lens is disabled. */
+  readonly keepDofTargetsWarm?: boolean;
   /** Native ambient occlusion (the v2 S2 GTAO stage) on the HDR source before bloom and tone mapping. */
   readonly nativeAmbientOcclusion?: NativeAmbientOcclusionRequest;
   readonly nativeIndirectLight?: {
@@ -679,6 +707,7 @@ export interface LdrPostprocessPresentationOptions {
 }
 
 export interface DrawCommand<TUniform extends RecursiveUniformValue = UniformValue> {
+  readonly bundleGroup?: { readonly revision: number };
   readonly label?: string;
   readonly topology: PrimitiveTopology;
   readonly renderState?: RenderCommandState;
@@ -696,6 +725,9 @@ export interface DrawCommand<TUniform extends RecursiveUniformValue = UniformVal
   readonly firstIndex?: number;
   readonly shader?: RenderShaderProgram;
   readonly uniforms?: ReadonlyMap<string, TUniform>;
+  /** WebGPU drawIndirect (4 words) or drawIndexedIndirect (5 words) from a shared storage buffer.
+   * vertexCount / indexCount still describe the available geometry for validation. */
+  readonly indirect?: { readonly buffer: RenderBuffer; readonly offset?: number };
   /** Device-owned storage resources; this command borrows them until submitted work completes. */
   readonly nativeStorageBindings?: readonly NativeStorageBinding[];
 }
@@ -793,6 +825,8 @@ export type RenderDeviceCapability =
   | "hdr-render-targets"
   /** Blending into floating-point color attachments is available. */
   | "float-blending"
+  /** WebGPU has the forward depth group and two-input resolve layout. */
+  | "weighted-transparency-bindings"
   | "float-readback"
   | "depth-render-targets"
   | "depth-textures"
@@ -830,6 +864,11 @@ export interface PendingProgramDraw {
 }
 
 export interface RenderDeviceDiagnostics {
+  readonly deviceCapabilities?: import("./DeviceRuntime").DeviceCapabilities;
+  readonly passSurfaces?: readonly import("./DeviceRuntime").PassSurface[];
+  /** Live retained shader modules and compiled render pipelines (linked programs on GL). */
+  readonly shaderModules?: number;
+  readonly pipelines?: number;
   /** Actual work for this view. Analytic fallback allocates no froxel slices. */
   readonly volumetricFog?: {
     readonly mode: "analytic" | "froxel-medium" | "froxel-high";
@@ -1119,10 +1158,16 @@ export interface ViewLoadOps {
 }
 
 export interface RenderDevice {
+  beginPassObservation?(name: string): (failed: boolean) => void;
+  prepareTexture?(texture: Texture): void;
+  resetState?(): void;
+  withExternalContext?<T>(action: (gl: WebGL2RenderingContext) => T): T;
   readonly maxShadowAtlasSize?: number;
   /** Clear selected aspects inside the current scissor. */
   clearView?(color: readonly [number, number, number, number], ops: ViewLoadOps): void;
   /** Restore the full target or persistent XR viewport without resetting XR state. */
+  /** Snapshot target, raster view and depth state for one synchronous offscreen pass. */
+  capturePostPassState?(): () => void;
   resetFrameView?(): void;
   readonly kind: RenderBackendKind;
   readonly info: RenderDeviceInfo;
@@ -1246,6 +1291,8 @@ export interface RenderDevice {
   setExternalFramebuffer?(framebuffer: unknown | null, width: number, height: number): void;
   /** Seed the main eye's depth attachment with calibrated real-world depth before opaque geometry. */
   drawXRDepthOcclusion?(): void;
+  /** Request separate eye passes. True only while recording a multiview attempt. */
+  declineXRMultiview?(): boolean;
   /** True when a retained viewport or external framebuffer overrides default output. */
   hasDefaultOutputOverride?(): boolean;
   /** threejs-parity L7/SC-01 (P2): scissor rect in target pixels; gated by `setScissorTest`. */
@@ -1570,8 +1617,7 @@ export class MockRenderDevice implements RenderDevice {
     const result: RenderOutputColorSpaceNegotiation = requested === "srgb"
       ? { requested, active: "srgb", supported: ["srgb"] }
       : { requested, active: "srgb", supported: ["srgb"], fallbackReason: "Mock device supports sRGB only" };
-    this.outputColorSpaceNegotiation = result;
-    return result;
+    return this.outputColorSpaceNegotiation = describeOutputColor(result);
   }
 
   getOutputColorSpaceNegotiation(): RenderOutputColorSpaceNegotiation | undefined {
@@ -1712,8 +1758,13 @@ export class MockRenderDevice implements RenderDevice {
       if (attachment > 0) attachmentPixels.push(new Uint8Array(descriptor.width * descriptor.height * 4));
     }
     const colorTexture = colorTextures[0] ?? new Texture({ width: descriptor.width, height: descriptor.height, format: "rgba8", label: `${label}-colorless`, dimension, renderAttachment: true });
+    const floating = descriptor.depthPrecision === "float" && this.depthPrecisionSupport.floatDepth
+      && (descriptor.stencil === false || this.depthPrecisionSupport.floatDepthStencil);
+    const depthAttachment = describeDepthAttachment(descriptor, floating, descriptor.stencil !== false);
     const depthTexture = depthOnly || descriptor.depth === "texture" || descriptor.depthCompare
-      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", label: `${label}-depth`, dimension, layers: layerCount > 1 ? layerCount : undefined, renderAttachment: true })
+      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment,
+        label: `${label}-depth`, dimension: dimension === "3d" ? "2d-array" : dimension,
+        layers: dimension === "2d" ? undefined : layerCount, renderAttachment: true })
       : undefined;
     const target = new MockRenderTarget(
       this.nextId++,
@@ -1725,21 +1776,20 @@ export class MockRenderDevice implements RenderDevice {
       descriptor.sampleCount ?? 1,
       {
         dimension,
-        layers: layerCount > 1 ? layerCount : undefined,
+        layers: dimension === "2d" ? undefined : layerCount,
         colorTextures: colorTextures.length > 1 ? colorTextures : undefined,
         attachmentPixels,
-        stencilPixels: descriptor.depth !== false && (descriptor.depthFormat ? descriptor.depthFormat.includes("stencil") : descriptor.stencil !== false)
+        stencilPixels: descriptor.depth !== false && depthAttachment.stencil
           ? new Uint8Array(descriptor.width * descriptor.height) : null,
         depthOnly
       }
     );
-    if (descriptor.depthPrecision === "float" && descriptor.depth !== false && this.depthPrecisionSupport.floatDepth
-      && (descriptor.stencil === false || this.depthPrecisionSupport.floatDepthStencil)) target.depthStorage = "float";
+    if (descriptor.depth !== false && depthAttachment.precision === "float") target.depthStorage = "float";
     // Children below share these same attachment identities with the parent.
     for (const texture of new Set([target.colorTexture, ...(target.colorTextures ?? []), ...(target.depthTexture ? [target.depthTexture] : [])])) {
       claimRenderTargetTextureOwner(texture, this);
     }
-    if (layerCount > 1) {
+    if (dimension !== "2d") {
       const children: RenderTarget[] = [];
       for (let layer = 0; layer < layerCount; layer += 1) {
         const child = new MockRenderTarget(
@@ -1759,6 +1809,7 @@ export class MockRenderDevice implements RenderDevice {
             } : {})
           }
         );
+        child.depthStorage = target.depthStorage;
         children.push(child);
         this.renderTargets.add(child);
       }
@@ -2184,6 +2235,21 @@ export class MockRenderDevice implements RenderDevice {
     return this.drawViewStateLog;
   }
 
+  capturePostPassState(): () => void {
+    const { activeRenderTarget, viewStateTarget, viewportRect, persistentViewportRect,
+      scissorRect, scissorTestEnabled, frameViewportSet, mockDepthConvention } = this;
+    return () => {
+      this.setRenderTarget(activeRenderTarget);
+      this.viewStateTarget = viewStateTarget;
+      this.viewportRect = viewportRect;
+      this.persistentViewportRect = persistentViewportRect;
+      this.scissorRect = scissorRect;
+      this.scissorTestEnabled = scissorTestEnabled;
+      this.frameViewportSet = frameViewportSet;
+      this.mockDepthConvention = mockDepthConvention;
+    };
+  }
+
   resetFrameView(): void {
     this.frameViewportSet = false;
     this.scissorTestEnabled = false;
@@ -2288,6 +2354,7 @@ export class MockRenderDevice implements RenderDevice {
 
   draw(command: DrawCommand): void {
     this.assertAlive();
+    if (command.indirect) throw new RenderDeviceError("Indirect draws require WebGPU", "INDIRECT_DRAW_UNSUPPORTED");
     this.assertFrame();
     if (command.renderState?.colorAttachments !== undefined) {
       const target = this.activeRenderTarget;
@@ -2451,8 +2518,20 @@ export class MockRenderDevice implements RenderDevice {
   }
 
   getDiagnostics(): RenderDeviceDiagnostics {
-    const liveRenderTargets = [...this.renderTargets].filter((target) => !target.disposed);
-    const liveTextures = liveRenderTargets.flatMap((target) => target.depthTexture ? [target.colorTexture, target.depthTexture] : [target.colorTexture]);
+    // Views are indexed for rendering, but their parent owns the allocation.
+    // Texture.byteLength already includes every layer, face and depth slice.
+    const views = new Set<RenderTarget>();
+    for (const target of this.renderTargets) {
+      for (const view of target.layerTargets ?? []) views.add(view);
+    }
+    const owners = [...this.renderTargets].filter((target) => !views.has(target));
+    const liveRenderTargets = owners.filter((target) => !target.disposed);
+    const attachments = (target: MockRenderTarget): readonly Texture[] => {
+      const colors = target.depthOnly ? [] : target.colorTextures ?? [target.colorTexture];
+      return target.depthTexture ? [...colors, target.depthTexture] : colors;
+    };
+    const liveTextures = liveRenderTargets.flatMap(attachments).filter((texture) => !texture.disposed);
+    const compressed = liveTextures.filter((texture) => isCompressedTextureFormat(texture.format));
     const bufferBytes = [...this.buffers].filter((buffer) => !buffer.disposed).reduce((total, buffer) => total + buffer.byteLength, 0);
     const textureBytes = liveTextures.reduce((total, texture) => total + texture.byteLength, 0);
     return {
@@ -2465,21 +2544,19 @@ export class MockRenderDevice implements RenderDevice {
       bufferBytes,
       textureBytes,
       approximateGpuMemoryBytes: bufferBytes + textureBytes,
-      compressedTextures: liveTextures.filter((texture) => texture.format !== "rgba8" && texture.format !== "depth24").length,
-      compressedTextureBytes: liveTextures
-        .filter((texture) => texture.format !== "rgba8" && texture.format !== "depth24")
-        .reduce((total, texture) => total + texture.byteLength, 0),
+      compressedTextures: compressed.length,
+      compressedTextureBytes: compressed.reduce((total, texture) => total + texture.byteLength, 0),
       textureFallbacks: 0,
       textureFallbackBytes: 0,
       disposedBuffers: [...this.buffers].filter((buffer) => buffer.disposed).length,
       disposedShaders: [...this.shaders].filter((shader) => shader.disposed).length,
-      disposedRenderTargets: [...this.renderTargets].filter((target) => target.disposed).length,
-      disposedTextures: [...this.renderTargets].reduce((total, target) => total + (target.colorTexture.disposed ? 1 : 0) + (target.depthTexture?.disposed ? 1 : 0), 0),
+      disposedRenderTargets: owners.length - liveRenderTargets.length,
+      disposedTextures: owners.reduce((total, target) => total + attachments(target).filter((texture) => texture.disposed).length, 0),
       ...spreadGpuTargetInventory(
         liveRenderTargets.map((target) => ({
           label: target.label,
           kind: "render-target" as const,
-          bytes: target.colorTexture.byteLength + (target.depthTexture?.byteLength ?? 0),
+          bytes: attachments(target).reduce((sum, texture) => sum + (texture.disposed ? 0 : texture.byteLength), 0),
           owner: resolveGpuTargetOwner(target.label)
         }))
       ),

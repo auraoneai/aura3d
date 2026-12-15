@@ -1,8 +1,9 @@
 // PRD-13 — A3D_QR_LOOKS look behaviour.
 // 1. Flag off expands to the frozen §7.1.1 v0 HDRI (13-S9 flag-off identity).
-//    Looks with no HDRI now also carry the procedural fill environment added by the
+//    Five looks with no HDRI carry the procedural fill environment added by the
 //    exposure-parity retune (PRD-beat-threejs-performance-parity-and-proof, "Exposure
 //    change"), which supersedes the byte-identical contract for those five looks.
+//    Portrait, cinematic and illustrated also ship with authored neutral fills.
 //    The night-2k HDRI upgrade was withdrawn after
 //    it measured worse on gpu-l4 (looks.ts LOOK_QR_UPGRADES comment), so flag
 //    on expands identically too.
@@ -57,9 +58,18 @@ describe("A3D_QR_LOOKS look expansion", () => {
     }
   });
 
-  it("flag off: exactly the five exposure-retuned no-HDRI looks carry a procedural fill", () => {
+  it("flag off: only the five retuned looks and three studio looks carry neutral fills", () => {
     const filled = ids.filter((id) => lookPresets[id].v0.hdri === null && lookPresets[id].v0.fill !== undefined);
-    expect(filled.sort()).toEqual(["neon-arcade", "night-city", "polar-night", "space", "underwater"]);
+    expect(Object.fromEntries(filled.map((id) => [id, lookPresets[id].v0.fill]))).toEqual({
+      "neon-arcade": { preset: "neutral", intensity: 0.85 },
+      "night-city": { preset: "neutral", intensity: 0.85 },
+      "polar-night": { preset: "neutral", intensity: 0.85 },
+      space: { preset: "neutral", intensity: 1 },
+      underwater: { preset: "neutral", intensity: 0.65 },
+      portrait: { preset: "neutral", intensity: 0.55 },
+      cinematic: { preset: "neutral", intensity: 0.32 },
+      illustrated: { preset: "neutral", intensity: 0.75 },
+    });
   });
 
   it("flag on expands identically while no upgrade beats flag-off", () => {

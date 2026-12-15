@@ -125,7 +125,7 @@ function mapSlot(material: Material, param: string): TextureSlotFeature | undefi
   const hasTransform =
     transform !== undefined &&
     !(Array.isArray(transform) && transform.length >= 8 && transform.every((v, i) => v === (i % 4 === 0 || i === 4 ? 1 : 0)));
-  return { uvSet: texCoord === 1 ? 1 : 0, transform: hasTransform };
+  return { uvSet: texCoord === 1 || texCoord === 2 || texCoord === 3 ? texCoord : 0, transform: hasTransform };
 }
 
 interface CachedDefaultFeatures {
@@ -242,25 +242,24 @@ export function geometryHasSkin(has: GeometryAttributeTest): boolean {
  * nothing is dropped, so program keys stay stable for complete geometry.
  */
 export function featuresForGeometry<T extends FeatureRecord>(record: T, has: GeometryAttributeTest): T {
-  const uv0 = has("a_uv");
-  const uv1 = has("a_uv1");
+  const hasUv = (set = 0) => has(set ? `a_uv${set}` : "a_uv");
   const skin = geometryHasSkin(has);
   let changed = false;
   const maps = {} as { -readonly [K in keyof ProgramFeatures["maps"]]: ProgramFeatures["maps"][K] };
   for (const [slot, feature] of Object.entries(record.maps) as [keyof ProgramFeatures["maps"], TextureSlotFeature | undefined][]) {
     if (!feature) continue;
-    if ((feature.uvSet === 1 ? uv1 : uv0)) maps[slot] = feature;
+    if (hasUv(feature.uvSet)) maps[slot] = feature;
     else changed = true;
   }
   const extensions = record.extensions.map((ext) => {
-    const retained = ext.maps.filter((slot) => ext.mapUvSets?.[slot] === 1 ? uv1 : uv0);
+    const retained = ext.maps.filter((slot) => hasUv(ext.mapUvSets?.[slot]));
     if (retained.length === ext.maps.length) return ext;
     changed = true;
     const bits = { ...ext.bits };
     for (const [slot, bit] of Object.entries(PHYSICAL_LOBE_MAP_BITS[ext.lobe] ?? {})) {
       if (!retained.includes(slot)) bits[bit] = false;
     }
-    const mapUvSets = Object.fromEntries(retained.map((slot) => [slot, ext.mapUvSets?.[slot] ?? 0])) as Record<string, 0 | 1>;
+    const mapUvSets = Object.fromEntries(retained.map((slot) => [slot, ext.mapUvSets?.[slot] ?? 0])) as Record<string, 0 | 1 | 2 | 3>;
     return { ...ext, maps: retained, mapUvSets, bits };
   });
   const vertexColors = record.vertexColors && has("a_color");
@@ -320,7 +319,7 @@ export function materialRoutesToGeneratedProgram(
   liveExtensions?: readonly MaterialExtensionFeature[]
 ): boolean {
   if (!materialUsesGeneratedProgram(material)) return false;
-  if (route.core) return true;
+  if (route.core || material.getParameter("u_vertexColorMode") === -1 || material.getParameter("u_vertexColorMode") === 1) return true;
   return route.lobes && (liveExtensions ?? material.programFeatures(ctx).extensions).length > 0;
 }
 

@@ -9,7 +9,7 @@
 // after the first frame unless the segment count outgrows the buffer or the stroke switches layouts. `dispose()` removes the node
 // and its buffer.
 
-import { buildVertexNormalHelper } from "@aura3d/debug/helpers";
+import { Matrix3 } from "@aura3d/math";
 import { visitHelperVertices } from "./helperVertices.js";
 import { parseAuraColor } from "../color.js";
 import {
@@ -22,7 +22,7 @@ import {
   rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
 import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
-import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
+import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraVec3 } from "./types.js";
 
 /**
  * Options shared by every live helper.
@@ -78,7 +78,7 @@ export interface AuraLiveHelper {
   dispose(): void;
 }
 
-type LiveApp = Pick<AuraApp, "nodes">;
+type LiveApp = { readonly nodes: AuraRuntimeNodeRegistry };
 type LiveSink = GlyphSink<LiveLineColor>;
 type Target = string | AuraRuntimeNodeHandle;
 
@@ -887,6 +887,43 @@ export function cameraOf(app: LiveApp & Pick<AuraApp, "camera" | "canvas">, opti
   });
 }
 
+// Worker helpers are part of the runtime graph. Stream segments into its line sink
+// without building a temporary DebugRenderLine array for every mesh and instance.
+function appendMeshNormals(sink: LiveSink, positions: AuraVec3[], normals: AuraVec3[],
+  m: number[] | undefined, length: number, color: LiveLineColor): void {
+  if (sink.positions.length / 2 + positions.length > 262144) throw new RangeError("Normal helper exceeds 262144 lines.");
+  let normalMatrix: Matrix3["elements"] | undefined;
+  if (m) {
+    if (m.length !== 16 || !m.every(Number.isFinite) || m[3] !== 0 || m[7] !== 0 || m[11] !== 0 || m[15] !== 1) {
+      throw new RangeError("Vertex normal transform must be a finite column-major affine matrix.");
+    }
+    const linear = new Matrix3([m[0]!, m[1]!, m[2]!, m[4]!, m[5]!, m[6]!, m[8]!, m[9]!, m[10]!]);
+    const determinant = linear.determinant();
+    if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) throw new RangeError("Vertex normal transform must be invertible.");
+    normalMatrix = linear.inverse().transpose().elements;
+  }
+  for (let i = 0; i < positions.length; i++) {
+    const position = positions[i]!, normal = normals[i]!;
+    if (!position.every(Number.isFinite) || !normal.every(Number.isFinite)) throw new RangeError("Vertex normal data must be finite.");
+    const [x, y, z] = position;
+    const [a, b, c] = normal;
+    const n = normalMatrix;
+    const dx = n ? n[0] * a + n[3] * b + n[6] * c : a;
+    const dy = n ? n[1] * a + n[4] * b + n[7] * c : b;
+    const dz = n ? n[2] * a + n[5] * b + n[8] * c : c;
+    const magnitude = Math.hypot(dx, dy, dz);
+    if (magnitude <= 1e-12) continue;
+    const scale = length / magnitude;
+    const from: AuraVec3 = m ? [
+      m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
+      m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,
+      m[2]! * x + m[6]! * y + m[10]! * z + m[14]!
+    ] : position;
+    sink.positions.push(from, [from[0] + dx * scale, from[1] + dy * scale, from[2] + dz * scale]);
+    sink.colors.push(color, color);
+  }
+}
+
 /** Draw normals for the current submitted mesh, including skinning, morph targets and instances. */
 export function meshNormalsOf(app: LiveApp, target: Target, options: AuraLiveHelperOptions & {
   readonly length?: number; readonly color?: AuraColor;
@@ -900,11 +937,7 @@ export function meshNormalsOf(app: LiveApp, target: Target, options: AuraLiveHel
     const sink: LiveSink = createGlyphSink();
     for (const item of itemsFor(handle) ?? []) {
       visitHelperVertices(item, true, (positions, normals, transform) => {
-        if (sink.positions.length / 2 + positions.length > 262144) throw new RangeError("Normal helper exceeds 262144 lines.");
-        for (const line of buildVertexNormalHelper({ positions, normals, transform, length: options.length })) {
-          sink.positions.push(line.from, line.to);
-          sink.colors.push(color, color);
-        }
+        appendMeshNormals(sink, positions, normals, transform, options.length ?? 0.2, color);
       });
     }
     return sinkData(sink);
@@ -912,7 +945,7 @@ export function meshNormalsOf(app: LiveApp, target: Target, options: AuraLiveHel
 }
 
 /** Reconstruct a transported live helper beside the renderer, using its actual pose and draw registry. */
-export function mountWorkerHelper(nodes: AuraApp["nodes"], node: AuraLineNode): AuraLiveHelper {
+export function mountWorkerHelper(nodes: AuraRuntimeNodeRegistry, node: AuraLineNode): AuraLiveHelper {
   const { label, target, options, data } = node.userData!.auraLiveHelper as {
     label: string; target?: string; options: AuraLiveHelperOptions; data?: LiveLineData;
   };

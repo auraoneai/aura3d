@@ -1,8 +1,5 @@
-import { defineAuraDynamicGeometry, normalizeGeometryAttributes } from "../RootGeometry.js";
-import { material } from "./material.js";
-import { primitive } from "./primitives.js";
-import type { AuraColor, AuraDynamicGeometrySpec, AuraPrimitiveNode, AuraVec3 } from "./types.js";
-import type { AuraNodeBuilder } from "./builder.js";
+import { normalizeGeometryAttributes } from "../RootGeometry.js";
+import type { AuraColor, AuraDynamicGeometrySpec, AuraVec3 } from "./types.js";
 
 export interface AuraPlanarProjection extends Pick<AuraDynamicGeometrySpec, "positions" | "indices"> {
   /** Column-major affine caster-to-world transform. Defaults to identity. */
@@ -79,23 +76,4 @@ export function planarGeometry(options: AuraPlanarProjection): {
   }
   if (!positions.every(Number.isFinite)) throw new RangeError("shadows.planar: projection exceeds float32 range");
   return { positions, normals, ...(indices?.length ? { indices: indices.slice() } : {}) };
-}
-
-/** Add this world-space mesh at the scene root. Each depth-passing fragment claims its stencil bit once per frame. */
-export function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPrimitiveNode> {
-  const bit = options.stencilBit ?? 0x80;
-  if (!Number.isInteger(bit) || bit < 1 || bit > 128 || (bit & (bit - 1)) !== 0) {
-    throw new RangeError("shadows.planar: stencilBit must select one of eight bits");
-  }
-  return primitive("custom", {
-    name: options.name ?? "planar shadow",
-    geometry: defineAuraDynamicGeometry(planarGeometry(options)),
-    castShadow: false, receiveShadow: false, renderOrder: options.renderOrder,
-    material: material.basic({
-      color: options.color ?? "#000000", opacity: options.opacity ?? 0.35, transparent: true,
-      side: "double", forceSinglePass: true, depthTest: true, depthWrite: false,
-      polygonOffset: { factor: -1, units: -1 },
-      stencil: { func: "not-equal", ref: bit, funcMask: bit, writeMask: bit, zPass: "replace" }
-    })
-  });
 }

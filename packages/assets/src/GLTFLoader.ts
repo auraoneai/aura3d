@@ -7,6 +7,7 @@ import {
   invertMat4,
   multiplyMat4,
   Renderable,
+  type InstanceStreams,
   Scene,
   SpotLight,
   type Mat4 as SceneMat4,
@@ -104,6 +105,7 @@ interface GLTFPrimitive {
   readonly targets?: readonly Readonly<Record<string, number>>[];
   readonly mode?: number;
   readonly extensions?: {
+    readonly KHR_gaussian_splatting?: Record<string, unknown>;
     readonly KHR_draco_mesh_compression?: {
       readonly bufferView: number;
       readonly attributes: Readonly<Record<string, number>>;
@@ -496,6 +498,14 @@ export interface GLTFLoaderDiagnostics {
   readonly extensionsRequired: readonly string[];
   readonly unsupportedExtensions: readonly string[];
   readonly extensionSupport?: GLTFExtensionSupportEvaluation;
+  /** Extension payloads actually present in the source, excluding declarations and extras. */
+  readonly extensionPayloads?: readonly string[];
+  /** Source associations retained even after decoding compressed accessors. */
+  readonly extensionBindings?: {
+    readonly geometries: Readonly<Record<string, readonly string[]>>;
+    readonly textures: readonly (readonly string[])[];
+    readonly materials: readonly (readonly string[])[];
+  };
   readonly unsupportedFeatures: readonly string[];
   readonly meshCount: number;
   readonly primitiveCount: number;
@@ -623,6 +633,8 @@ export function inspectRequiredEmissiveDefaultTrackLoss(
  * loader.dispose(asset);
  */
 export interface GLTFAsset {
+  /** Mesh-local splat primitives with scene instance transforms in the declared basis. */
+  readonly gaussianSplats?: readonly import("./loaders/GaussianSplatLoader").GaussianSplatData[];
   /** Parsed custom extension values owned by this asset until disposal. */
   readonly extensionResults?: ReadonlyMap<string, unknown>;
   readonly url: string;
@@ -740,6 +752,8 @@ export function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["on
 
 /** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
+  /** Present only for optional EXT_texture_avif with a distinct core image. */
+  readonly avifFallbackSource?: number;
   readonly name: string;
   readonly source: number;
   readonly sampler?: number;
@@ -1218,13 +1232,18 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const cameras = createCameraAssets(json);
     const lights = createLightAssets(json);
     const skins = createSkinAssets(json, buffers, accessorCache);
+    const nodeStreams = new Map<number, InstanceStreams>();
     const nodeInstanceColors = new Map<number, Float32Array>();
-    const nodeInstanceTransforms = createNodeInstanceTransforms(json, buffers, accessorCache, nodeInstanceColors);
+    const nodeInstanceTransforms = createNodeInstanceTransforms(json, buffers, accessorCache, nodeInstanceColors, nodeStreams);
     // Mesh names key the geometry, morph-target and skin lookups, so two glTF meshes with one name must not share a key.
     const meshPrimitiveNames = uniqueMeshPrimitiveNames(json.meshes ?? []);
+    const hasSplats = json.meshes?.some(mesh => mesh.primitives?.some(primitive => primitive.extensions?.KHR_gaussian_splatting !== undefined));
+    const gaussianSplats = hasSplats
+      ? await (await import("./loaders/GaussianSplatLoader")).decodeModelSplats(json, buffers, document.binaryChunk ? "glb" : "gltf", signal)
+      : undefined;
     const meshes = await Promise.all((json.meshes ?? []).flatMap((mesh, meshIndex) => {
       validateMeshDescriptor(mesh, meshIndex);
-      return mesh.primitives.map(async (primitive, primitiveIndex) => {
+      return mesh.primitives.flatMap((primitive, primitiveIndex) => primitive.extensions?.KHR_gaussian_splatting !== undefined ? [] : [{ primitive, primitiveIndex }]).map(async ({ primitive, primitiveIndex }) => {
         validatePrimitiveDescriptor(primitive, meshIndex, primitiveIndex);
         validatePrimitiveAttributeAccessors(json, primitive, meshQuantizationEnabled, meshIndex, primitiveIndex);
         const positionAccessorIndex = primitive.attributes.POSITION;
@@ -1346,7 +1365,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         : Object.freeze({ meshIndex: node.mesh, skinIndex: node.skin })
     );
     const loadProfile = createGLTFLoaderLoadProfileDiagnostics(document, buffers, images, accessorCache);
-    const loaderDiagnostics = createGLTFLoaderDiagnostics(json, {
+    const loaderDiagnostics = createGLTFLoaderDiagnostics(document.json, {
       images,
       textures,
       materials,
@@ -1362,6 +1381,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
       }
     };
     const asset: DisposableGLTFAsset = {
+      ...(gaussianSplats ? { gaussianSplats } : {}),
       ...(plugins.results.size ? { extensionResults: plugins.results } : {}),
       url: effectiveRequest.url,
       get disposed() {
@@ -1401,7 +1421,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
       ...(requiredTextureAnimationTargets.length > 0 ? { requiredTextureAnimationTargets } : {}),
       createScene: (options) => {
         assertAlive();
-        const scene = createScene(json, meshes, cameras, lights, skins, nodeInstanceTransforms, nodeInstanceColors, materialVariants, gltfAssetId, options);
+        const scene = createScene(json, meshes, cameras, lights, skins, nodeInstanceTransforms, nodeInstanceColors, nodeStreams, materialVariants, gltfAssetId, options);
         if (animations.length > 0) {
           const sceneNodes = new Set<number>();
           const sceneLights = new Set<number>();
@@ -1515,6 +1535,43 @@ function createGeometryAsset(
   return { vertexCount: positions.length, indexCount: indices?.length ?? 0, bounds: { min, max } };
 }
 
+function extensionPayloadNames(json: GLTFJson): string[] {
+  const found = new Set<string>();
+  const pending: unknown[] = [json];
+  const seen = new WeakSet<object>();
+  while (pending.length) {
+    const value = pending.pop();
+    if (!value || typeof value !== "object" || ArrayBuffer.isView(value) || seen.has(value)) continue;
+    seen.add(value);
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "extensions" && child && typeof child === "object") {
+        for (const name of Object.keys(child)) found.add(name);
+      }
+      if (key !== "extras" && child && typeof child === "object") pending.push(child);
+    }
+  }
+  return [...found].sort();
+}
+
+function sourceGeometryExtensions(json: GLTFJson, mesh: GLTFMeshAsset): readonly string[] {
+  const primitive = json.meshes?.[mesh.sourceMeshIndex]?.primitives[mesh.primitiveIndex];
+  if (!primitive) return [];
+  const names = new Set(Object.keys(primitive.extensions ?? {}));
+  const accessors = { ...primitive.attributes, ...(primitive.indices === undefined ? {} : { indices: primitive.indices }) };
+  for (const [semantic, index] of Object.entries(accessors)) {
+    const accessor = json.accessors?.[index];
+    if (!accessor) continue;
+    if (usesGLTFExtension(json, "KHR_mesh_quantization") && accessor.componentType !== 5126 &&
+      (/^(POSITION|NORMAL|TANGENT)$/.test(semantic) || (semantic.startsWith("TEXCOORD_") &&
+        (!accessor.normalized || accessor.componentType === 5120 || accessor.componentType === 5122)))) {
+      names.add("KHR_mesh_quantization");
+    }
+    if (accessor.bufferView === undefined) continue;
+    for (const name of Object.keys(json.bufferViews?.[accessor.bufferView]?.extensions ?? {})) names.add(name);
+  }
+  return [...names];
+}
+
 function createGLTFLoaderDiagnostics(
   json: GLTFJson,
   asset: {
@@ -1529,6 +1586,9 @@ function createGLTFLoaderDiagnostics(
   extensionSupport: GLTFExtensionSupportEvaluation
 ): GLTFLoaderDiagnostics {
   const extensionsUsed = [...new Set([...(json.extensionsUsed ?? []), ...(json.extensionsRequired ?? [])])].sort();
+  const geometries = Object.fromEntries(asset.meshes.map(mesh => [mesh.name, sourceGeometryExtensions(json, mesh)]));
+  const extensionPayloads = new Set(extensionsUsed.length ? extensionPayloadNames(json) : []);
+  for (const names of Object.values(geometries)) for (const name of names) extensionPayloads.add(name);
   const materialFeatures = [...new Set(asset.materials.flatMap(materialFeatureNames))].sort();
   const textureSlots = [...new Set(asset.materials.flatMap(materialTextureSlotNames))].sort();
   const unsupportedFeatures = collectUnsupportedFeatureDiagnostics(json, asset.materials);
@@ -1578,6 +1638,13 @@ function createGLTFLoaderDiagnostics(
     features: [...features].sort(),
     extensionsUsed,
     extensionsRequired: [...(json.extensionsRequired ?? [])].sort(),
+    extensionPayloads: [...extensionPayloads].sort(),
+    extensionBindings: {
+      geometries,
+      materials: (json.materials ?? []).map(material => Object.keys(material.extensions ?? {})),
+      textures: (json.textures ?? []).map((texture, i) => Object.entries(texture.extensions ?? {})
+        .filter(([, entry]) => entry?.source === asset.textures[i]?.source).map(([name]) => name))
+    },
     unsupportedExtensions: extensionSupport.notAcceptedUsed,
     extensionSupport,
     unsupportedFeatures,
@@ -2172,10 +2239,16 @@ function supportedImageMimeTypeMessage(avifEnabled: boolean, webpEnabled: boolea
 function createTextureAssets(json: GLTFJson): readonly GLTFTextureAsset[] {
   return (json.textures ?? []).map((texture, index) => {
     const source = validateTextureDescriptor(json, texture, index);
+    const avifFallbackSource = texture.extensions?.EXT_texture_avif?.source === source &&
+      !json.extensionsRequired?.includes("EXT_texture_avif") && texture.source !== source ? texture.source : undefined;
+    if (avifFallbackSource !== undefined && (!Number.isInteger(avifFallbackSource) || !json.images?.[avifFallbackSource])) {
+      throw new Error(`glTF texture ${index} references missing AVIF fallback ${avifFallbackSource}`);
+    }
     const sampler = texture.sampler;
     return {
       name: texture.name ?? `texture-${index}`,
       source,
+      ...(avifFallbackSource === undefined ? {} : { avifFallbackSource }),
       sampler,
       ...(sampler === undefined ? {} : { samplerDescriptor: createSamplerAsset(json.samplers![sampler]!, sampler) })
     };
@@ -3342,7 +3415,8 @@ function createNodeInstanceTransforms(
   json: GLTFJson,
   buffers: readonly ArrayBuffer[],
   accessorCache: GLTFAccessorReadCache,
-  nodeColors: Map<number, Float32Array>
+  nodeColors: Map<number, Float32Array>,
+  nodeStreams: Map<number, InstanceStreams>
 ): ReadonlyMap<number, Float32Array> {
   const transforms = new Map<number, Float32Array>();
   for (const [nodeIndex, node] of (json.nodes ?? []).entries()) {
@@ -3353,7 +3427,7 @@ function createNodeInstanceTransforms(
     }
     const allowed = new Set(["TRANSLATION", "ROTATION", "SCALE", "_COLOR_0"]);
     for (const semantic of Object.keys(extension.attributes)) {
-      if (!allowed.has(semantic)) {
+      if (!allowed.has(semantic) && !/^_[a-zA-Z0-9_]+$/.test(semantic)) {
         throw new Error(`glTF node ${nodeIndex} EXT_mesh_gpu_instancing attribute ${semantic} is unsupported`);
       }
       const accessorIndex = extension.attributes[semantic];
@@ -3370,8 +3444,8 @@ function createNodeInstanceTransforms(
       if (!Number.isSafeInteger(node.mesh) || node.mesh! < 0 || !json.meshes?.[node.mesh!]) {
         throw new Error(`glTF node ${nodeIndex} EXT_mesh_gpu_instancing _COLOR_0 requires a valid mesh`);
       }
-      if (node.skin !== undefined) {
-        throw new Error(`glTF node ${nodeIndex} EXT_mesh_gpu_instancing _COLOR_0 cannot be combined with a skin`);
+      if (node.skin !== undefined && !json.skins?.[node.skin]) {
+        throw new Error(`glTF node ${nodeIndex} references missing skin ${node.skin}`);
       }
       if (!colorAccessor) {
         throw new Error(`glTF node ${nodeIndex} EXT_mesh_gpu_instancing _COLOR_0 references missing accessor ${colorIndex}`);
@@ -3387,7 +3461,26 @@ function createNodeInstanceTransforms(
         throw new Error(`glTF node ${nodeIndex} EXT_mesh_gpu_instancing _COLOR_0 count must be between 1 and ${MAX_COLORED_INSTANCES}`);
       }
     }
-    const instanceCount = firstPositiveLength([translations.length, rotations.length, scales.length, colorAccessor?.count ?? 0]);
+    const streams: Record<string, InstanceStreams[string]> = Object.create(null);
+    let instanceCount = firstPositiveLength([translations.length, rotations.length, scales.length, colorAccessor?.count ?? 0]);
+    for (const [semantic, index] of Object.entries(extension.attributes)) {
+      if (allowed.has(semantic)) continue;
+      const accessor = json.accessors?.[index];
+      if (!accessor || accessor.type === "MAT4" || accessor.count < 1 || accessor.count > MAX_COLORED_INSTANCES ||
+          (semantic === "_ID" && (accessor.type !== "SCALAR" || accessor.normalized))) {
+        throw new Error(`Invalid EXT_mesh_gpu_instancing ${semantic} accessor`);
+      }
+      instanceCount ||= accessor.count;
+      validateInstanceAttributeCount(semantic, accessor.count, instanceCount, nodeIndex, true);
+      // Retain raw integer lanes, including signed normalized endpoints and IDs above 2^24.
+      const rows = readAccessor(json, buffers, index, undefined, true);
+      const ArrayType = ({ 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array })[accessor.componentType];
+      const itemSize = componentCountForType(accessor.type) as 1 | 2 | 3 | 4;
+      const values = new ArrayType(instanceCount * itemSize);
+      rows.forEach((row, slot) => values.set(row, slot * itemSize));
+      streams[semantic] = { values, itemSize, ...(accessor.normalized ? { normalized: true } : {}) };
+    }
+    if (Object.keys(streams).length) nodeStreams.set(nodeIndex, streams);
     if (instanceCount === 0) {
       throw new Error(`glTF node ${nodeIndex} EXT_mesh_gpu_instancing requires TRANSLATION, ROTATION, SCALE, or _COLOR_0 attributes`);
     }
@@ -3671,8 +3764,7 @@ function requiredAnimationPointerOutputType(json: GLTFJson, pointer: string): "S
     if ((unlit && transform.field !== "baseColor") ||
         (specularGlossiness && (transform.field === "baseColor" || transform.field === "metallicRoughness"))) return undefined;
     const texCoord = info.extensions?.KHR_texture_transform?.texCoord ?? info.texCoord ?? 0;
-    // Native PBR supports UV0/UV1. The unlit shader only samples UV0.
-    if (texCoord > 1 || (unlit && texCoord !== 0)) return undefined;
+    if (!Number.isInteger(texCoord) || texCoord < 0 || texCoord > 3) return undefined;
     return transform.leaf === "rotation" ? "SCALAR" : "VEC2";
   }
   switch (materialPointer[2]) {
@@ -4827,7 +4919,7 @@ function parseGLB(data: ArrayBuffer, url: string): GLTFDocument {
   return { json, binaryChunk, url, byteLength: data.byteLength, version, jsonChunkBytes };
 }
 
-function readAccessor(json: GLTFJson, buffers: readonly ArrayBuffer[], accessorIndex: number, accessorCache?: GLTFAccessorReadCache): number[][] {
+function readAccessor(json: GLTFJson, buffers: readonly ArrayBuffer[], accessorIndex: number, accessorCache?: GLTFAccessorReadCache, raw = false): number[][] {
   if (accessorCache) accessorCache.profile.accessorReadCount += 1;
   const cached = accessorCache?.rowsByAccessor.get(accessorIndex);
   if (cached && accessorCache) {
@@ -4835,7 +4927,8 @@ function readAccessor(json: GLTFJson, buffers: readonly ArrayBuffer[], accessorI
     return cached;
   }
   const startedAt = nowMs();
-  const accessor = json.accessors?.[accessorIndex];
+  const source = json.accessors?.[accessorIndex];
+  const accessor = raw && source ? { ...source, normalized: false } : source;
   if (!accessor) {
     throw new Error(`Missing glTF accessor ${accessorIndex}`);
   }
@@ -5004,11 +5097,16 @@ function applySparseAccessor(
   const rowByteLength = componentCount * componentBytes;
   validateRawRange(`glTF accessor ${accessorIndex} sparse values`, valueBuffer, valueView, valueStart, sparse.count * rowByteLength);
 
+  let previousIndex = -1;
   for (let item = 0; item < sparse.count; item += 1) {
     const targetIndex = readComponent(indexDataView, indexStart + item * indexComponentBytes, sparse.indices.componentType, false);
     if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= accessor.count) {
       throw new Error(`glTF accessor ${accessorIndex} sparse index ${targetIndex} is out of range`);
     }
+    if (targetIndex <= previousIndex) {
+      throw new Error(`glTF accessor ${accessorIndex} sparse indices must be strictly increasing (received ${targetIndex} after ${previousIndex})`);
+    }
+    previousIndex = targetIndex;
     const valueOffset = valueStart + item * rowByteLength;
     for (let component = 0; component < componentCount; component += 1) {
       output[targetIndex]![component] = readComponent(valueDataView, valueOffset + component * componentBytes, accessor.componentType, accessor.normalized ?? false);
@@ -5246,6 +5344,7 @@ function createScene(
   skins: readonly GLTFSkinAsset[],
   nodeInstanceTransforms: ReadonlyMap<number, Float32Array>,
   nodeInstanceColors: ReadonlyMap<number, Float32Array>,
+  nodeStreams: ReadonlyMap<number, InstanceStreams>,
   materialVariants: readonly GLTFMaterialVariantAsset[],
   gltfAssetId: string,
   options: GLTFSceneCreateOptions = {}
@@ -5294,8 +5393,8 @@ function createScene(
       node.transform.setRotation(transform.rotation[0], transform.rotation[1], transform.rotation[2], transform.rotation[3]);
       node.transform.setScale(transform.scale[0], transform.scale[1], transform.scale[2]);
     }
-    if (source.mesh !== undefined) {
-      attachMeshPrimitives(scene, node, source.mesh, index, gltfAssetId, meshes, skins, source.skin, nodeWorldMatrices.get(index), nodeInstanceTransforms.get(index), materialKeyForRenderable, source.weights, nodeInstanceColors.get(index));
+    if (source.mesh !== undefined && !json.meshes?.[source.mesh]?.primitives.every(p => p.extensions?.KHR_gaussian_splatting !== undefined)) {
+      attachMeshPrimitives(scene, node, source.mesh, index, gltfAssetId, meshes, skins, source.skin, nodeWorldMatrices.get(index), nodeInstanceTransforms.get(index), materialKeyForRenderable, source.weights, nodeInstanceColors.get(index), nodeStreams.get(index));
     }
     nodes.set(index, node);
     for (const childIndex of source.children ?? []) {
@@ -5451,7 +5550,8 @@ function attachMeshPrimitives(
   instanceTransforms?: Float32Array,
   materialKeyForRenderable?: (mesh: GLTFMeshAsset, contract: GLTFRuntimeMaterialContract) => string,
   nodeWeights?: readonly number[],
-  instanceColors?: Float32Array
+  instanceColors?: Float32Array,
+  instanceStreams?: InstanceStreams
 ): void {
   if (!Number.isInteger(meshIndex) || meshIndex < 0) {
     throw new RangeError(`glTF node ${nodeIndex} mesh must be a non-negative integer`);
@@ -5489,6 +5589,7 @@ function attachMeshPrimitives(
       ...(skinning ? { skinning } : {}),
       morphWeights: nodeWeights ?? mesh.morphWeights,
       ...(instanceTransforms ? { instanceTransforms } : {}),
+      ...(instanceStreams ? { instanceStreams } : {}),
       ...(instanceColors ? { instanceColors } : {})
     }));
     retainSkinBinding(node, mesh);
@@ -5507,6 +5608,7 @@ function attachMeshPrimitives(
       ...(skinning ? { skinning } : {}),
       morphWeights: nodeWeights ?? mesh.morphWeights,
       ...(instanceTransforms ? { instanceTransforms } : {}),
+      ...(instanceStreams ? { instanceStreams } : {}),
       ...(instanceColors ? { instanceColors } : {})
     }));
     retainSkinBinding(primitiveNode, mesh);

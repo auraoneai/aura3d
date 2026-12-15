@@ -47,6 +47,7 @@ function zip(entries: [string, Uint8Array][]): Buffer {
 }
 
 // FBX 7.4 ASCII: UV'd triangle, red material with an external diffuse texture, one-joint skin, translate + rotate curves.
+// Both tracks start half a second before zero to exercise a real importer warning.
 const fbx = `FBXHeaderExtension: {
  FBXVersion: 7400
 }
@@ -81,12 +82,12 @@ Objects: {
  }
  AnimationCurveNode: 7, "AnimCurveNode::T", "" { }
  AnimationCurve: 8, "AnimCurve::X", "" {
-  KeyTime: *2 { a: 0,46186158000 }
+  KeyTime: *2 { a: -23093079000,23093079000 }
   KeyValueFloat: *2 { a: 0,2 }
  }
  AnimationCurveNode: 10, "AnimCurveNode::R", "" { }
  AnimationCurve: 11, "AnimCurve::Y", "" {
-  KeyTime: *2 { a: 0,46186158000 }
+  KeyTime: *2 { a: -23093079000,23093079000 }
   KeyValueFloat: *2 { a: 0,90 }
  }
 }
@@ -258,8 +259,9 @@ withToolkit("assets convert: one fixture per format -> verified GLB", () => {
     expect(result.verification).toMatchObject({ ok: true, skins: 1, materials: 1, textures: 0 });
     expect(result.verification.animations).toHaveLength(1);
     const codes = result.diagnostics.map((item) => item.code);
-    expect(codes).toContain("FBX_ANIMATION_EULER_APPROXIMATION");
-    expect(result.diagnostics.find((item) => item.code === "FBX_ANIMATION_EULER_APPROXIMATION")).toMatchObject({ source: "importer", severity: "warning" });
+    expect(codes).not.toContain("FBX_ANIMATION_EULER_APPROXIMATION");
+    expect(codes).toContain("FBX_ANIMATION_TIME_SHIFT");
+    expect(result.diagnostics.find((item) => item.code === "FBX_ANIMATION_TIME_SHIFT")).toMatchObject({ source: "importer", severity: "warning" });
     expect(codes).toContain("ASSET_IMPORT_NATIVE_PARSER_AVAILABLE");
     expect(result.preflight.input).toMatchObject({ selectedAdapter: "fbx", status: "supported" });
     expect(codes).toContain("CONVERT_TEXTURE_EXTERNAL");
@@ -270,7 +272,7 @@ withToolkit("assets convert: one fixture per format -> verified GLB", () => {
     // Human output prints the same diagnostics.
     const human = await run(["fbx/hero.fbx", "--out", "out/hero-human.glb"]);
     expect(human.code).toBe(0);
-    expect(human.out).toMatch(/\[warning\] FBX_ANIMATION_EULER_APPROXIMATION \(importer\)/);
+    expect(human.out).toMatch(/\[warning\] FBX_ANIMATION_TIME_SHIFT \(importer\)/);
     expect(human.out).toMatch(/partial parity/);
   }, TIMEOUT);
 

@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../materials/stockRecord";
 /**
  * `prd08.cameraFade` — C-02 chunk + feature for the lane-08 occluder
  * screen-door fade (PRD-08 §8.2, S-1/S-2).
@@ -124,7 +125,7 @@ export function createCameraFadeOffsetContributor(): FrameContributor {
 
 export const CAMERA_FADE_BIT = "cameraFade";
 
-export const cameraFadeFeature: ShaderFeature = {
+export const cameraFadeFeature: ShaderFeature = trackStockFeature({
   id: "prd08.cameraFade",
   owner: "prd08",
   flag: "A3D_QR_CAMERA",
@@ -146,7 +147,7 @@ export const cameraFadeFeature: ShaderFeature = {
     const offset = (item as ScopedFadeItem)[frameOffset] ?? cameraFadeOffset;
     set("u_cameraFadeOffset", [offset[0], offset[1]]);
   }
-};
+});
 
 const stockCameraFadeFeature = stockFeatureVerifier([cameraFadeFeature]);
 

@@ -1,4 +1,4 @@
-/** Native WebGPU twin of the ordered display effects. Bind caller-owned textures at 0..2. */
+/** Native WebGPU twin of the ordered display effects. Bind caller-owned textures at 0..2 and 5..6. */
 export const NATIVE_EFFECT_WGSL = /* wgsl */ `
 struct Params {
   resolution: vec2<f32>, kind: u32, size: f32,
@@ -12,6 +12,8 @@ struct Params {
 @group(0) @binding(2) var maskTex: texture_2d<f32>;
 @group(0) @binding(3) var linearSampler: sampler;
 @group(0) @binding(4) var<uniform> params: Params;
+@group(0) @binding(5) var fromTex: texture_2d<f32>;
+@group(0) @binding(6) var revealTex: texture_2d<f32>;
 fn bounded(uv: vec2<f32>) -> vec2<f32> {
   let halfPixel = 0.5 / params.resolution;
   return clamp(uv, halfPixel, vec2<f32>(1.0) - halfPixel);
@@ -68,14 +70,24 @@ fn inkMask(p: vec2<f32>, a: f32, value: f32) -> f32 {
     let blue = textureSample(colorTex, linearSampler, bounded(pos - delta)).b;
     result = vec4<f32>(red, green, blue, original.a);
   } else if (params.kind == 5u) {
-    result = mix(original, textureSample(auxTex, linearSampler, uv), params.progress);
+    var t = params.progress;
+    if (params.screen.x > 0.5 && t > 0.0 && t < 1.0) {
+      let m = textureSampleLevel(revealTex, linearSampler, uv, 0.0).r;
+      let h = params.screen.y * 0.5;
+      if (h > 0.0) { t = smoothstep(m - h, m + h, t); } else { t = step(m, t); }
+    }
+    result = mix(textureSample(fromTex, linearSampler, uv), textureSample(auxTex, linearSampler, uv), t);
   } else if (params.kind == 6u) {
-    let dirt = textureSample(auxTex, linearSampler, uv).rgb;
-    let light = max(max(original.r, original.g), original.b);
+    let size = vec2<f32>(textureDimensions(auxTex));
+    let ratio = (params.resolution.x * size.y) / (params.resolution.y * size.x);
+    let crop = min(vec2<f32>(1.0), vec2<f32>(ratio, 1.0 / ratio));
+    let dirt = textureSample(auxTex, linearSampler, (uv - 0.5) * crop + 0.5).rgb;
+    let light = original.rgb;
     result = vec4<f32>(original.rgb + dirt * light * params.intensity, original.a);
   } else if (params.kind == 7u && params.hasHistory != 0u) {
     let old = textureSample(auxTex, linearSampler, uv);
-    let oldAlpha = old.a * params.decay;
+    var oldAlpha = old.a * params.decay;
+    if (dot(old.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) + 1e-7 < params.screen.x) { oldAlpha = 0.0; }
     let alpha = max(original.a, oldAlpha);
     let premul = max(original.rgb * original.a, old.rgb * oldAlpha);
     result = vec4<f32>(select(vec3<f32>(0.0), premul / max(alpha, 0.000001), alpha > 0.0), alpha);

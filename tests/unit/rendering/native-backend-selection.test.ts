@@ -1196,7 +1196,11 @@ describe("native WebGPU display effects", () => {
     const effectGroups = groups.filter((group) => group.label?.startsWith("webgpu-native-effect-"));
     expect(effectGroups).toHaveLength(3);
     const p0 = params(effectGroups[0]!); const p1 = params(effectGroups[1]!); const p2 = params(effectGroups[2]!);
-    expect([p0.byteLength, p0.getUint32(8, true), p0.getFloat32(12, true), p0.getUint32(48, true), p0.getUint32(52, true)]).toEqual([64, 1, 3, 1, 1]);
+    expect([p0.byteLength, p0.getUint32(8, true), p0.getFloat32(12, true), p0.getUint32(48, true), p0.getUint32(52, true)]).toEqual([112, 1, 3, 1, 1]);
+    const controls = (block: DataView) => Array.from({ length: 12 }, (_, i) => block.getFloat32(64 + i * 4, true));
+    expect(controls(p0)).toEqual(Array(12).fill(0));
+    expect(controls(p1)).toEqual(Array(12).fill(0));
+    expect(controls(p2)).toEqual([1, ...Array(11).fill(0)]); // Glitch active without a displacement map.
     expect(p0.getFloat32(56, true)).toBeCloseTo(0.4);
     expect(p1.getUint32(8, true)).toBe(5); expect(p1.getFloat32(36, true)).toBe(0.25);
     expect(p2.getUint32(8, true)).toBe(4); expect(p2.getFloat32(32, true)).toBe(12); expect(p2.getUint32(48, true)).toBe(0);

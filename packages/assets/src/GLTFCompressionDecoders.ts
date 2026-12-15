@@ -31,15 +31,22 @@ export interface GLTFDracoDecoderBuffer {
   Init(data: Uint8Array, byteLength: number): void;
 }
 
-/** The Draco module's decoded mesh object. */
-export interface GLTFDracoMesh {
+/** The Draco module's decoded point cloud or mesh. */
+export interface DracoPointCloud {
   num_points(): number;
+  num_attributes?(): number;
+}
+
+export interface GLTFDracoMesh extends DracoPointCloud {
   num_faces(): number;
 }
 
 /** One attribute of a decoded Draco mesh. */
 export interface GLTFDracoAttribute {
   num_components(): number;
+  unique_id?(): number;
+  attribute_type?(): number;
+  readonly ptr?: number;
 }
 
 /** The Draco module's typed array wrapper (`DracoFloat32Array`, `DracoInt32Array`). */
@@ -52,8 +59,10 @@ export interface GLTFDracoNumericArray {
 export interface GLTFDracoDecoderInstance {
   GetEncodedGeometryType(buffer: GLTFDracoDecoderBuffer): number;
   DecodeBufferToMesh(buffer: GLTFDracoDecoderBuffer, mesh: GLTFDracoMesh): GLTFDracoStatus;
-  GetAttributeByUniqueId(mesh: GLTFDracoMesh, uniqueId: number): GLTFDracoAttribute | null;
-  GetAttributeFloatForAllPoints(mesh: GLTFDracoMesh, attribute: GLTFDracoAttribute, out: GLTFDracoNumericArray): boolean;
+  DecodeBufferToPointCloud?(buffer: GLTFDracoDecoderBuffer, points: DracoPointCloud): GLTFDracoStatus;
+  GetAttribute?(geometry: DracoPointCloud, index: number): GLTFDracoAttribute;
+  GetAttributeByUniqueId(mesh: DracoPointCloud, uniqueId: number): GLTFDracoAttribute | null;
+  GetAttributeFloatForAllPoints(mesh: DracoPointCloud, attribute: GLTFDracoAttribute, out: GLTFDracoNumericArray): boolean;
   GetFaceFromMesh(mesh: GLTFDracoMesh, faceIndex: number, out: GLTFDracoNumericArray): boolean;
 }
 
@@ -63,6 +72,12 @@ export interface GLTFDracoDecoderInstance {
  */
 export interface GLTFDracoDecoderModule {
   readonly TRIANGULAR_MESH: number;
+  readonly POINT_CLOUD?: number;
+  readonly PointCloud?: new () => DracoPointCloud;
+  readonly POSITION?: number;
+  readonly NORMAL?: number;
+  readonly COLOR?: number;
+  readonly TEX_COORD?: number;
   readonly Decoder: new () => GLTFDracoDecoderInstance;
   readonly DecoderBuffer: new () => GLTFDracoDecoderBuffer;
   readonly Mesh: new () => GLTFDracoMesh;
@@ -75,6 +90,7 @@ export interface GLTFDracoDecoderModule {
  * Adapts a meshoptimizer decoder module to the callback {@link GLTFLoader} calls for buffer views compressed
  * with `EXT_meshopt_compression` or `KHR_meshopt_compression`. The callback awaits `module.ready`, decodes into a new `Uint8Array` of
  * `count * byteStride` bytes, and throws an error naming the buffer view when decoding fails.
+ * The per-view decoded byte budget defaults to 256 MiB and is checked before waiting for WASM.
  *
  * @example
  * import { createMeshoptDecoder, GLTFLoader, type GLTFMeshoptDecoderModule } from "@aura3d/engine/assets";
@@ -83,7 +99,9 @@ export interface GLTFDracoDecoderModule {
  * declare const MeshoptDecoder: GLTFMeshoptDecoderModule;
  * const loader = new GLTFLoader({ meshoptDecoder: createMeshoptDecoder(MeshoptDecoder) });
  */
-export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule): GLTFMeshoptDecoder {
+export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule, options: { readonly maxDecodedBytes?: number } = {}): GLTFMeshoptDecoder {
+  const limit = options.maxDecodedBytes ?? 256 * 1024 * 1024;
+  if (!Number.isSafeInteger(limit) || limit <= 0) throw new RangeError("Meshopt maxDecodedBytes must be a positive safe integer");
   return async (source, descriptor) => {
     const label = `glTF Meshopt bufferView ${descriptor.bufferViewIndex}`;
     if (module.supported === false) throw new Error(`${label}: decoder is unsupported in this environment`);
@@ -93,10 +111,23 @@ export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule): GLTFMesh
         !Number.isSafeInteger(descriptor.count * descriptor.byteStride)) {
       throw new Error(`${label}: invalid count or byteStride`);
     }
+    const { mode, filter, byteStride, count } = descriptor;
+    if (mode === "ATTRIBUTES") {
+      if (byteStride % 4 || byteStride > 256) throw new Error(`${label}: invalid attribute byteStride`);
+      const validFilter = filter === "NONE" || filter === "EXPONENTIAL" ||
+        (filter === "QUATERNION" && byteStride === 8) ||
+        ((filter === "COLOR" || filter === "OCTAHEDRAL") && (byteStride === 4 || byteStride === 8));
+      if (!validFilter) throw new Error(`${label}: invalid attribute filter or byteStride`);
+    } else if ((mode !== "INDICES" && mode !== "TRIANGLES") || (byteStride !== 2 && byteStride !== 4)
+      || filter !== "NONE" || (mode === "TRIANGLES" && count % 3 !== 0)) {
+      throw new Error(`${label}: invalid index mode, count, filter or byteStride`);
+    }
+    const length = count * byteStride;
+    if (length > limit) throw new RangeError(`${label}: decoded size ${length} exceeds byte budget ${limit}`);
     try {
       const ready = module.ready;
       if (ready) await ready;
-      const target = new Uint8Array(descriptor.count * descriptor.byteStride);
+      const target = new Uint8Array(length);
       module.decodeGltfBuffer(target, descriptor.count, descriptor.byteStride, source, descriptor.mode, descriptor.filter);
       return target;
     } catch (error) {
@@ -120,46 +151,88 @@ export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule): GLTFMesh
  */
 export function createDracoDecoder(module: GLTFDracoDecoderModule): GLTFDracoDecoder {
   return (source, descriptor) => {
-    const allocated: unknown[] = [];
+    const { attributes, indices } = decodeDracoGeometry(module, source, descriptor);
+    return { attributes, indices };
+  };
+}
+
+export interface DracoGeometry extends GLTFDracoDecodedPrimitive {
+  readonly mode: "triangles" | "points";
+  readonly attributeIds: Readonly<Record<string, number>>;
+}
+
+/** glTF supplies a descriptor and requires triangles. Standalone streams infer their own semantics. */
+export function decodeDracoGeometry(
+  module: GLTFDracoDecoderModule, source: Uint8Array, gltf?: GLTFDracoDecodeDescriptor,
+  ids?: Readonly<Record<string, number>>
+): DracoGeometry {
+  const allocated: unknown[] = [];
+  const label = gltf ? `glTF Draco primitive ${descriptorLabel(gltf)}` : "Draco geometry";
+  try {
     const decoder = track(new module.Decoder(), allocated);
     const buffer = track(new module.DecoderBuffer(), allocated);
-    const mesh = track(new module.Mesh(), allocated);
-
-    try {
-      buffer.Init(source, source.byteLength);
-      const geometryType = decoder.GetEncodedGeometryType(buffer);
-      if (geometryType !== module.TRIANGULAR_MESH) {
-        throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} must decode to a triangular mesh`);
-      }
-
-      const status = decoder.DecodeBufferToMesh(buffer, mesh);
-      if (!status.ok()) {
-        throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} decode failed: ${status.error_msg()}`);
-      }
-
-      return {
-        attributes: decodeDracoAttributes(module, decoder, mesh, descriptor, allocated),
-        indices: decodeDracoIndices(module, decoder, mesh, descriptor, allocated)
-      };
-    } finally {
-      destroyAllocated(module, allocated);
+    buffer.Init(source, source.byteLength);
+    const kind = decoder.GetEncodedGeometryType(buffer);
+    let mesh: GLTFDracoMesh | undefined;
+    let geometry: DracoPointCloud;
+    let status: GLTFDracoStatus;
+    if (kind === module.TRIANGULAR_MESH) {
+      geometry = mesh = track(new module.Mesh(), allocated);
+      status = decoder.DecodeBufferToMesh(buffer, mesh);
+    } else if (!gltf && kind === module.POINT_CLOUD && module.PointCloud && decoder.DecodeBufferToPointCloud) {
+      geometry = track(new module.PointCloud(), allocated);
+      status = decoder.DecodeBufferToPointCloud(buffer, geometry);
+    } else {
+      throw new Error(gltf ? `${label} must decode to a triangular mesh` : "Invalid or unsupported Draco geometry type");
     }
-  };
+    if (!status.ok()) throw new Error(`${label} decode failed: ${status.error_msg()}`);
+    const descriptor = gltf ?? {
+      meshIndex: 0, primitiveIndex: 0, bufferViewIndex: 0,
+      attributes: ids ?? inferAttributes(module, decoder, geometry)
+    };
+    return {
+      mode: mesh ? "triangles" : "points",
+      attributeIds: descriptor.attributes,
+      attributes: decodeDracoAttributes(module, decoder, geometry, descriptor, allocated),
+      indices: mesh ? decodeDracoIndices(module, decoder, mesh, descriptor, allocated) : undefined
+    };
+  } finally {
+    destroyAllocated(module, allocated);
+  }
+}
+
+function inferAttributes(module: GLTFDracoDecoderModule, decoder: GLTFDracoDecoderInstance, geometry: DracoPointCloud) {
+  const ids: Record<string, number> = {};
+  if (!geometry.num_attributes || !decoder.GetAttribute) throw new Error("Provide Draco attributeIds for this decoder");
+  const count = geometry.num_attributes();
+  for (let i = 0; i < count; ++i) {
+    const attribute = decoder.GetAttribute(geometry, i);
+    const type = attribute.attribute_type?.();
+    const id = attribute.unique_id?.();
+    if (type === undefined || id === undefined) throw new Error("Missing Draco attribute metadata");
+    const name = type === module.POSITION ? "POSITION" : type === module.NORMAL ? "NORMAL"
+      : type === module.COLOR ? "COLOR" : type === module.TEX_COORD ? "TEXCOORD" : "_GENERIC";
+    let n = 0;
+    let key = name === "POSITION" || name === "NORMAL" ? name : `${name}_${n}`;
+    while (key in ids) key = `${name}_${++n}`;
+    ids[key] = id;
+  }
+  return ids;
 }
 
 function decodeDracoAttributes(
   module: GLTFDracoDecoderModule,
   decoder: GLTFDracoDecoderInstance,
-  mesh: GLTFDracoMesh,
+  mesh: DracoPointCloud,
   descriptor: GLTFDracoDecodeDescriptor,
   allocated: unknown[]
 ): GLTFDracoDecodedPrimitive["attributes"] {
   const pointCount = mesh.num_points();
-  const attributes: Record<string, number[][]> = {};
+  const attributes: Record<string, number[][]> = Object.create(null);
 
   for (const [semantic, uniqueId] of Object.entries(descriptor.attributes)) {
     const attribute = decoder.GetAttributeByUniqueId(mesh, uniqueId);
-    if (!attribute) {
+    if (!attribute || attribute.ptr === 0) {
       throw new Error(`glTF Draco primitive ${descriptorLabel(descriptor)} is missing decoded attribute ${semantic} unique id ${uniqueId}`);
     }
 

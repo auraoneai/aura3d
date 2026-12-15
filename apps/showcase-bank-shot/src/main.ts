@@ -4,9 +4,11 @@
 // (physics + pure ShotRecord-fed 3-rack 8-ball rules) and src/audio-map.ts.
 import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 // PRD-09: createGame owns mount/lifecycle, HUD theme, touch preset and cues.
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
+import { prepareBankHall } from "./hall-warmup";
 import { buildBankScene, BALL_DIAMETER, LAMP_NODE } from "./scene";
 import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
 import { DRAG_DEG_PER_PX, FINE_AIM_SCALE, createBankCamera, rayToPlane, type CameraInputs, type CameraPhase } from "./camera-rig";
@@ -189,7 +191,9 @@ const DIRECTION_AUDIO_EVENTS = new Set(["ball-impact", "cushion", "pocket", "cue
 const requestedAudioEvents = new Set<string>();
 const playedAudioEvents = new Set<string>();
 
+const { renderer } = labAppOptions(readLabFlags());
 const bankShotGame = createGame({
+  ...(renderer ? { renderer } : {}),
   id: "showcase-bank-shot",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
@@ -765,7 +769,9 @@ installQaHooks("bank-shot", {
 });
 
 // ---- frame loop ------------------------------------------------------------------
+let warmingHall = false;
 app.onFrame(({ dt }) => {
+  if (warmingHall) return;
   // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   frame += 1;
   (bankShotGame.touch as { update?: () => void } | null)?.update?.();
@@ -773,7 +779,9 @@ app.onFrame(({ dt }) => {
   if (!paused) {
     if (input.pressed("reset")) resetSession();
     if (input.pressed("recenter")) bankCamera.recenter();
-    runBankAutopilot(dt);
+    // Keep the initial rack and aiming view intact until their materials are
+    // ready. Otherwise the break can happen before the first presented frame.
+    if (qaReady) runBankAutopilot(dt);
     cueController.updateCharge(dt);
     if (rules.phase === "aiming") {
       if (input.held("aimLeft")) cueController.aimBy(-AIM_STEP);
@@ -818,6 +826,7 @@ app.onFrame(({ dt }) => {
 // draw and reads a cleared buffer, which walks the self-heal ladder down on a healthy frame.
 let renderedFrames = 0;
 app.onRender?.(() => {
+  if (warmingHall) return;
   renderedFrames += 1;
   safetyNet.sample(renderedFrames);
 });
@@ -834,7 +843,29 @@ if (scenario) {
 syncVisuals();
 syncHud();
 publishEvidence();
-void bankShotGame.ready().then(() => {
+void bankShotGame.ready().then(async () => {
+  if (bankShotGame.runtime.disposed) return;
+  if (app.camera) {
+    const { runtime } = bankShotGame;
+    const wasRunning = runtime.running;
+    const lampVisible = !lampHidden;
+    warmingHall = true;
+    if (wasRunning) runtime.pause();
+    try {
+      await prepareBankHall(app, () => runtime.disposed, viewAspect(), bankCamera.pose, lampVisible, setLampVisible,
+        ["cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"].map(handle));
+      if (runtime.disposed) return;
+    } catch (error) {
+      if (!runtime.disposed) throw error;
+      return;
+    } finally {
+      warmingHall = false;
+      if (!runtime.disposed) {
+        setLampVisible(lampVisible);
+        if (wasRunning && !bankShotGame.session.paused) runtime.resume();
+      }
+    }
+  }
   qaReady = true;
   publishEvidence();
 });

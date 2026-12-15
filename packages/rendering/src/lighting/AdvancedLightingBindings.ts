@@ -163,7 +163,8 @@ function sourceUniforms(source: AdvancedLightingSource, deferLightmapContentChec
     if (distance > maxTraceDistance) return fail("Voxel maximum distance exceeds four volume diagonals");
     return { kind: source.kind, uniforms: { u_a3dNativeVoxelTexture: texture, u_a3dNativeVoxelMin: min, u_a3dNativeVoxelMax: max,
       u_a3dNativeVoxelResolution: resolution, u_a3dNativeVoxelLevels: levels,
-      u_a3dNativeVoxelConfig: new Float32Array([data.levels.length, data.maxConeSteps, data.hemisphereCones, distance]), u_a3dNativeVoxelIntensity: intensity } };
+      // The cone count sign selects scene visibility without changing the shared GPU uniform layout.
+      u_a3dNativeVoxelConfig: new Float32Array([data.levels.length, data.maxConeSteps, data.sceneVisibility ? -data.hemisphereCones : data.hemisphereCones, distance]), u_a3dNativeVoxelIntensity: intensity } };
   }
   if (source.kind !== "lightmap" || (source.composition !== "replace-diffuse" && source.composition !== "add-indirect")) {
     return fail("Invalid advanced lighting source");

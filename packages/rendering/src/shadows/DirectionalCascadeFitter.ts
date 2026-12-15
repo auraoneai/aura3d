@@ -38,6 +38,10 @@ export interface DirectionalCascadeFit {
   readonly drawViewProjection: Float32Array;
   /** View-space far distance of this cascade's split (for `a3d_selectCascade`). */
   readonly splitFar: number;
+  readonly splitNear?: number;
+  readonly blendStart?: number;
+  /** Camera convention used by the fitter, after normalizing projection depth. */
+  readonly splitCamera?: { readonly near: number; readonly far: number; readonly viewProjectionMatrix: Float32Array | readonly number[] };
   /** Light-space coordinates of the near and far clipping planes. */
   readonly near?: number;
   readonly far?: number;
@@ -56,6 +60,7 @@ export interface DirectionalCascadeFitOptions {
   readonly casters: readonly RenderItem[];
   readonly mapSize: number;
   readonly cascadeCount: number;
+  readonly blend?: number;
   readonly splitLambda?: number;
   readonly padding?: number;
   /**
@@ -519,8 +524,13 @@ export function fitDirectionalCascades(options: DirectionalCascadeFitOptions): D
     .map(itemWorldBounds)
     .filter((b): b is { min: Vec3Tuple; max: Vec3Tuple } => b !== null);
 
+  const blend = Number.isFinite(options.blend) ? Math.min(1, Math.max(0, options.blend!)) : 0;
+  const transition = (s: typeof splits[number]) => s.far - blend * (s.far - s.near);
+  const splitCamera = { near, far, viewProjectionMatrix: Array.from(vp) };
   return splits.map((split, index) => {
-    const t0 = (split.near - near) / (far - near);
+    // The next map must include the *whole* transition interval of its predecessor.
+    const start = index > 0 ? transition(splits[index - 1]!) : split.near;
+    const t0 = (start - near) / (far - near);
     const t1 = (split.far - near) / (far - near);
     const frustumPts: Vec3Tuple[] = nearCorners.flatMap((nc, i) => [
       lerp3(nc, farCorners[i]!, t0),
@@ -638,6 +648,7 @@ export function fitDirectionalCascades(options: DirectionalCascadeFitOptions): D
           bias[8 + r]! * viewProjection[c * 4 + 2]! + bias[12 + r]! * viewProjection[c * 4 + 3]!;
       }
     }
-    return { index, viewProjection: biased, drawViewProjection: viewProjection, splitFar: split.far, near: zLo, far: zHi, texelWorld, radius, center: [cx, cy, (zLo + zHi) / 2], casterCount: options.casters.length };
+    return { index, viewProjection: biased, drawViewProjection: viewProjection, splitNear: split.near, splitFar: split.far, splitCamera,
+      ...(blend > 0 && index + 1 < splits.length ? { blendStart: transition(split) } : {}), near: zLo, far: zHi, texelWorld, radius, center: [cx, cy, (zLo + zHi) / 2], casterCount: options.casters.length };
   });
 }

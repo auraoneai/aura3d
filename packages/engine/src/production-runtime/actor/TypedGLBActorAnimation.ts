@@ -186,8 +186,8 @@ export function createGLBActorAnimationMaterialResolver(
       const sharedOwner = registerTextureAnimationOwner(material, owner);
       if (transform) {
         if (sharedOwner) return { status: "ambiguous" };
-        const supportedShader = material.shaderKey === "aura3d/pbr-textured"
-          || (transform.slot === "baseColor" && ["aura3d/textured-unlit", "aura3d/skinned-lit", "aura3d/skinned-lit-8"].includes(material.shaderKey));
+        const supportedShader = ["aura3d/pbr-textured", "aura3d/skinned-lit", "aura3d/skinned-lit-8"].includes(material.shaderKey)
+          || (transform.slot === "baseColor" && material.shaderKey === "aura3d/textured-unlit");
         if (!supportedShader) return { status: "unsupported" };
         const kind = transform.component === "Rotation" ? "float" : "vec2";
         const current = material.getParameter(parameter);
@@ -299,17 +299,10 @@ export function createGLBActorAnimationMaterialResolver(
       })) return { status: "pending", reason: "missing-map" };
 
       const info = animatedTextureInfo(definition, transform.slot) as { readonly texCoord?: number } | undefined;
-      const usesOtherCoreMaps = Boolean(definition.normalTexture || definition.metallicRoughnessTexture ||
-        definition.occlusionTexture || definition.emissiveTexture);
-      const incompatibleBuiltin = materials.some((material) => {
-        const skinned = material.shaderKey === "aura3d/skinned-lit" || material.shaderKey === "aura3d/skinned-lit-8";
-        const unlit = material.shaderKey === "aura3d/textured-unlit";
-        // These shaders transform UV0 in the vertex stage. Skinned non-base
-        // maps lack individual uniforms and share that transformed UV, so a
-        // base-color animation would also move any other present core maps.
-        return (skinned || unlit) && (transform.slot !== "baseColor" || (info?.texCoord ?? 0) !== 0 ||
-          (skinned && usesOtherCoreMaps));
-      });
+      // Animation must target the exact texture stream preserved at import.
+      const coord = info?.texCoord ?? 0;
+      const incompatibleBuiltin = coord < 0 || coord > 3 || materials.some(material =>
+        (material.getParameter(`${textureName}TexCoord`) ?? 0) !== coord);
       if (incompatibleBuiltin) return { status: "unavailable", reason: "unsupported" };
     }
     // Legacy material leaves still use the existing setter contract. The

@@ -6,7 +6,7 @@
  *  #94  `invalidateGpuObjects()` forgets VAOs/uniform caches after context restore.
  *  #179 the rendering barrel re-exports `batching/`.
  *  #180 `multiDrawElementsInstanced` issues one `WEBGL_multi_draw` call.
- *  #181 DrawSubmit defers `item.multiDraw` members into one multi-draw; BVH batch cull hint.
+ *  #181 DrawSubmit preserves immediate submission order for multi-draw members; BVH batch cull hint.
  *  #198 `allShaderChunks()` enumerates every registered chunk.
  */
 
@@ -18,6 +18,7 @@ import { Geometry, PBRMaterial, Renderer, type RenderSource } from "../../../../
 import * as batching from "../../../../packages/rendering/src/batching";
 import { allShaderChunks, registerShaderChunk, shaderChunk } from "../../../../packages/rendering/src/contracts/program";
 import type { DrawCommand, RenderDevice } from "../../../../packages/rendering/src/RenderDevice";
+import { DEFAULT_RENDER_STATE } from "../../../../packages/rendering/src/RenderState";
 import { VertexFormat } from "../../../../packages/rendering/src/VertexFormat";
 import { WebGL2Buffer, WebGL2Device, WebGL2ShaderProgram } from "../../../../packages/rendering/src/WebGL2Device";
 import { WebGL2Counters } from "../../../../packages/rendering/src/webgl2/Counters";
@@ -227,7 +228,10 @@ describe("#181 DrawSubmit multi-draw fast path + BVH batch cull", () => {
       multiDrawElementsInstanced: (c: readonly unknown[]) => device.multi.push([...(c as DrawCommand[])])
     }) as never;
   }
-  const pipeline = { createDrawCommand: (o: object) => ({ ...o }) } as never;
+  const pipeline = {
+    renderState: DEFAULT_RENDER_STATE,
+    createDrawCommand: (o: object) => ({ ...o, topology: "triangles", renderState: DEFAULT_RENDER_STATE })
+  } as never;
   const geometry = Geometry.litCube(1);
   function submit(device: RenderDevice, label: string, multiDraw?: object): void {
     const item = { label, geometry, ...(multiDraw ? { multiDraw } : {}) } as never;

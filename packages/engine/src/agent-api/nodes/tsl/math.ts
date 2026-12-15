@@ -6,6 +6,8 @@
  */
 
 import { TslNode, constNode, dimOf, isVec, op, tslError, toNode, type TslInput, type TslOpName } from "./ir.js";
+import { shaderMath } from "./shaderMath.js";
+import { viewMath } from "./viewMath.js";
 import { proceduralMath } from "./procedural.js";
 
 const unary = (name: TslOpName) => (x: TslInput): TslNode => op(name, x);
@@ -48,7 +50,9 @@ function valueNoise(input: TslInput): TslNode {
 
 /** The names `tslMath` adds to `tsl` (also listed by `tsl.supportedNames`). */
 export const TSL_MATH_NAMES = [
-  "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+  ...Object.keys(shaderMath) as (keyof typeof shaderMath)[],
+  ...Object.keys(viewMath) as (keyof typeof viewMath)[],
+  "modInt", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
   "exp2", "log2", "inverseSqrt", "trunc", "round", "degrees", "radians", "cbrt", "reciprocal",
   "pow2", "pow3", "pow4", "lengthSq", "difference", "reflect", "refract", "faceForward",
   "dFdx", "dFdy", "fwidth", "hash", "rand", "noise", "bayer", "curlNoise", "voronoiNoise",
@@ -58,6 +62,9 @@ export const TSL_MATH_NAMES = [
 ] as const;
 
 export const tslMath = {
+  ...shaderMath,
+  ...viewMath,
+  modInt: bitBinary("modInt"),
   ...proceduralMath,
   /**
    * Arc sine in radians, for x in -1..1.

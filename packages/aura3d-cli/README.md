@@ -100,7 +100,7 @@ npx @aura3d/cli@latest assets validate-animation --clips idle,walk,run
 npx @aura3d/cli@latest assets certify-game-geometry --asset track --category racing
 npx @aura3d/cli@latest assets bind-game-route-evidence --route my-race --category racing --assets car,track --screenshot tests/reports/route.png --geometry-report tests/reports/topology.json --composition-report tests/reports/composition.json --visual-review docs/visual-review.json
 npx @aura3d/cli@latest assets assemble-character --name hero --body heroBody --part hair=heroHair
-npx @aura3d/cli@latest migrate three ./src
+npx @aura3d/cli@latest migrate three "src/**/*.ts"
 npx @aura3d/cli@latest codemod cone-radius "src/**/*.ts" --write   # 5.8.0: keep pre-5.8 cone widths (the unit cone is half as wide)
 npx @aura3d/cli@latest check-deploy --dist dist
 npx @aura3d/cli@latest check-deploy --dist dist --browser --route / --route /play/
@@ -114,6 +114,28 @@ Every command, flag and exit code:
 [CLI reference](https://github.com/auraoneai/aura3d/blob/main/docs/api/cli-reference.md).
 Exit codes: 0 ok, 1 the command ran and failed, 2 usage error (or a
 monorepo-only command run outside the Aura3D repository).
+
+## Previewing a migration
+
+Pass a quoted file glob to `aura3d migrate three`. A directory alone does
+not select the files inside it. The default run reports proposed changes
+without modifying the source. Review approximate and unmapped constructs
+even when the command succeeds.
+
+```sh
+aura3d migrate three "src/**/*.{ts,tsx,js,jsx}"
+```
+
+After reviewing the report, apply the proposed edits with the same glob.
+
+```sh
+aura3d migrate three "src/**/*.{ts,tsx,js,jsx}" --write
+```
+
+With `--write`, each changed file gets an adjacent
+`<filename>.<sha256>.three.bak` containing the original source. To restore
+a file, copy the matching backup over it. Type-check the result and test
+the affected scenes before removing the backups.
 
 ## What It Writes
 

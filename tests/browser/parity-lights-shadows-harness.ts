@@ -70,13 +70,16 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-      const lighting = (app as { lighting?: { diagnostics(): { shadows: readonly unknown[]; localShadowLights: number; droppedFeatures: readonly string[] } } }).lighting?.diagnostics();
+      const lighting = (app as { lighting?: { diagnostics(): { shadows: readonly { light: string; taps?: number; blockerTaps?: number }[]; localShadowLights: number; droppedFeatures: readonly string[] } } }).lighting?.diagnostics();
       return {
         frame: { rgba: btoa(binary), png },
         metrics: {
           drawCalls: diagnostics.drawCalls,
           errors: (diagnostics.errors ?? []).length,
           shadowRows: lighting?.shadows.length ?? -1,
+          sunTaps: lighting?.shadows.find(row => row.light === "sun")?.taps ?? -1,
+          sunBlockers: lighting?.shadows.find(row => row.light === "sun")?.blockerTaps ?? 0,
+          localTaps: lighting?.shadows.find(row => row.light === "local-0")?.taps ?? -1,
           localShadowLights: lighting?.localShadowLights ?? -1,
           dropped: lighting?.droppedFeatures.length ?? -1,
           shadowRenders: (lighting as { shadowUpdates?: { renders: number } } | undefined)?.shadowUpdates?.renders ?? 0,
@@ -89,6 +92,18 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
       canvas.remove();
     }
   };
+}
+
+// Prime the pipelines, then measure the first automatic frame after a
+// freeze and the identical clean frame. Keep the clean capture for pixel
+// checks so clearing an otherwise reused atlas cannot pass on draw counts.
+async function localShadowPair(session: Session): Promise<Shot> {
+  session.app.lighting!.setShadowAutoUpdate!(false);
+  await session.app.stepAsync!(1 / 60);
+  session.app.lighting!.setShadowAutoUpdate!(true);
+  const dirty = await session.shot(1);
+  const clean = await session.shot(1);
+  return { ...clean, metrics: { ...clean.metrics, dirtyDrawCalls: dirty.metrics.drawCalls! } };
 }
 
 const white = () => material.pbr({ color: "#ffffff", roughness: 1, metalness: 0 });
@@ -123,7 +138,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0)
       ], { lighting });
       try {
-        const shot = await session.shot();
+        const shot = await localShadowPair(session);
         const snapshot = snapshotForAudit(session.app, { assets: {} });
         return { ...shot, metrics: { ...shot.metrics, auditDropped: snapshot.droppedLocalShadows?.length ?? 0 } };
       } finally {
@@ -177,7 +192,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         (primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0) as Node).runtime({ id: "post" })
       ], { lighting: { maxShadowedLights: 2 } });
       try {
-        const lampLive = await lamp.shot();
+        const lampLive = await localShadowPair(lamp);
         (lamp.app as unknown as { lighting: Lighting }).lighting.setShadowAutoUpdate(false);
         await lamp.shot();
         lamp.app.nodes.require("post").setPosition!(0, 1, 3);
@@ -230,6 +245,28 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
     };
   }
   ,
+  // Match both lights at the origin: 16 world units across 256 texels,
+  // with a top-down view of the same wall and two screen pixels per texel.
+  async receiverRadius(backend) {
+    const result: Record<string, Shot> = {};
+    for (const kind of ["sun", "spot"] as const) {
+      for (const softness of [0, 1, 2, 4, 8]) {
+        const shadow = { mapSize: 256, filter: "pcf", filterQuality: "quality", softness } as const;
+        const light = kind === "sun"
+          ? lights.directional({ position: [-16, 16, 0], target: [0, 0, 0], intensity: 2,
+              shadow: { ...shadow, mapSize: 512, fit: { center: [0, 0, 0], extent: 8, depth: 40 } } })
+          : lights.spot({ position: [-16, 16, 0], target: [0, 0, 0], intensity: 1024, distance: 100,
+              angle: Math.atan(8 / Math.hypot(16, 16)), penumbra: 0, shadow });
+        const session = await mount(backend, [
+          light, floor(),
+          primitives.box({ name: "wall", size: [0.2, 6, 2.4], material: white(), castShadow: true, receiveShadow: false }).position(-3, 3, 0)
+        ], { lighting: { maxShadowedLights: 2 },
+          camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+        try { result[kind + softness] = await session.shot(); } finally { session.dispose(); }
+      }
+    }
+    return result;
+  },
   /**
    * Contact hardening (PCSS): a tall thin wall lit from the side throws a long shadow across the floor. The shadow's
    * side edges come from occluder points near the floor close to the wall and from points high up far from it, so
@@ -274,9 +311,9 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         return samples[20]!;
       } finally { session.dispose(); }
     };
-    const timed = await run({ contactHardening: true, lightSize: 0.12 });
+    const timed = await run({ filter: "pcss", lightSize: 0.12 });
     const pcssMs = await frameMs({ contactHardening: true, lightSize: 0.12 });
-    const fixedMs = await frameMs({});
+    const fixedMs = await frameMs({ filter: "pcf" });
     return {
       // The default sun: cascades fitted to the camera instead of a fixed box.
       cameraFit: await (async () => {
@@ -289,9 +326,10 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       })(),
       pcss: { frame: timed.frame, metrics: { ...timed.metrics, frameMsContactHardening: pcssMs, frameMsFixedKernel: fixedMs } },
       wide: await run({ contactHardening: true, lightSize: 0.24 }),
-      fixed: await run({ filter: "pcss", lightSize: 0.12 }),
+      economy: await run({ filter: "pcss", filterQuality: "economy", maxRadiusTexels: 8, lightSize: 0.12 }),
+      fixed: await run({ filter: "pcf", lightSize: 0.12 }),
       grazing: await grazing({ contactHardening: true, lightSize: 0.12 }),
-      grazingFixed: await grazing({})
+      grazingFixed: await grazing({ filter: "pcf" })
     };
   }
   ,
@@ -309,7 +347,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         primitives.box({ name: "centre", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(0.9, 1.6, 0),
         primitives.box({ name: "rim", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(-2.6, 1.6, 0)
       ], { ...(lighting ? { lighting } : {}), camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 5 }) });
-      try { return await session.shot(); } finally { session.dispose(); }
+      try { return await localShadowPair(session); } finally { session.dispose(); }
     };
     return {
       // Without the app option: a light that sets `shadow.camera` still gets its own shadow camera.

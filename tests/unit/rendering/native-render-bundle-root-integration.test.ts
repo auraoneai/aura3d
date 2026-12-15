@@ -53,6 +53,7 @@ function nativeFixture() {
       writeTexture() {},
       submit(commands: readonly { draws: readonly Draw[] }[]) {
         for (const command of commands) for (const draw of command.draws) {
+          if (draw.label.startsWith("weighted-transparency-") || draw.label === "prd01-scene-depth-copy-pass") { events.push(draw.label); continue; }
           if (draw.label.startsWith("webgpu-")) {
             postPasses.push(draw.label);
             if (draw.label === "webgpu-native-effect-0-afterimage-pass") {
@@ -109,6 +110,8 @@ function nativeFixture() {
     },
     createSampler: () => ({}),
     createShaderModule: (descriptor: object) => descriptor,
+    createBindGroupLayout: (layout: object) => layout,
+    createPipelineLayout: (layout: object) => layout,
     createRenderPipeline: () => ({ getBindGroupLayout: (index: number) => ({ index }) }),
     createBindGroup: (descriptor: Group) => descriptor,
     createCommandEncoder() {
@@ -211,6 +214,22 @@ describe("native bundles through the public Renderer frame", () => {
       expect((shader as unknown as { nativeUniformLayout: string }).nativeUniformLayout).toBe("generated-program-unlit");
       shader.dispose();
     } finally { createModule.mockRestore(); f.renderer.dispose(); }
+  });
+
+  it("invalidates every member of an explicit bundle group without changing draw order", async () => {
+    const f = await rendererFixture();
+    const geometry = Geometry.triangle(), material = new UnlitMaterial();
+    const bundleGroup = { revision: 0 };
+    const source = { cameraPolicy: "identity" as const, frustumCulling: false, shadow: { enabled: false },
+      renderItems: ["a", "b"].map((label, renderOrder) => ({ label, geometry, material, bundleGroup, renderOrder })) };
+    try {
+      for (let frame = 0; frame < 4; frame++) {
+        if (frame === 2) bundleGroup.revision++;
+        f.renderer.render(source);
+        await settle();
+      }
+      expect(f.draws.map(draw => draw.mode)).toEqual(["direct", "direct", "bundle", "bundle", "direct", "direct", "bundle", "bundle"]);
+    } finally { f.renderer.dispose(); geometry.dispose(); material.dispose(); }
   });
 
   it("captures immutable per-draw uniforms, invalidates changed values, and preserves submission order", async () => {
@@ -711,4 +730,40 @@ describe("native afterimage authored-frame transactions", () => {
       expect(b.renderer.finishTemporalFrame(2)).toBe(true);
     } finally { a.renderer.dispose(); b.renderer.dispose(); }
   });
+});
+
+it("binds opaque depth in both native WebGPU weighted phases and resolves over the scene", async () => {
+  const f = await rendererFixture();
+  const geometry = Geometry.triangle();
+  const alpha = new UnlitMaterial({ name: "weighted-alpha", color: [1, 0, 0, 0.5],
+    renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" } });
+  const opaque = new UnlitMaterial({ name: "opaque" });
+  const groups = vi.spyOn(f.native, "createBindGroup");
+  try {
+    const source = { cameraPolicy: "identity" as const, shadow: false as const, environmentLighting: false as const,
+      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry, material: alpha }] };
+    for (let frame = 0; frame < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) {
+      f.renderer.render(source);
+    }
+    expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+    const bindings = groups.mock.calls.map(([group]) => group).filter(group => group.label === "weighted-depth");
+    expect(bindings).toHaveLength(2);
+    expect(bindings[0]!.entries[1]!.resource.texture).toBeDefined();
+    expect(bindings[0]!.entries[1]!.resource.texture).toBe(bindings[1]!.entries[1]!.resource.texture);
+    expect(f.events).toContain("weighted-transparency-composite-pass");
+  } finally { groups.mockRestore(); f.renderer.dispose(); geometry.dispose(); alpha.dispose(); opaque.dispose(); }
+});
+
+it("reports a sorted fallback when the opaque-depth bind group exceeds WebGPU limits", async () => {
+  const f = nativeFixture();
+  Object.assign(f.native.limits, { maxBindGroups: 2 });
+  const renderer = await Renderer.create({ backend: "webgpu", canvas: f.canvas, webgpu: f.gpu, width: 8, height: 8,
+    qrFlags: createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_CORE_OUTPUT: false }) });
+  const geometry = Geometry.triangle();
+  const material = new UnlitMaterial({ color: [1, 0, 0, 0.5], renderState: { blend: true, depthWrite: false } });
+  try {
+    renderer.render({ cameraPolicy: "identity", transparencyMode: "weighted", renderItems: [{ geometry, material }] });
+    expect(renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_LIMIT_UNSUPPORTED" });
+    expect(f.events).not.toContain("weighted-transparency-composite-pass");
+  } finally { renderer.dispose(); geometry.dispose(); material.dispose(); }
 });

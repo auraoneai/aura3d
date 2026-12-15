@@ -38,6 +38,8 @@ void main() {
   vec3 c = pointAt(p), n = normalAt(p,c);
   vec2 size = vec2(textureSize(u_depth,0));
   vec2 reach = 0.5*size*abs(projection.xy)*radius/(orthographic ? 1.0 : max(-c.z,1e-6));
+  // Fit the sampled footprint to the per-ray visibility budget at high resolution.
+  if (!sao) reach *= min(1.0, 64.0/max(1.0,max(reach.x,reach.y)));
   float phase = 6.2831853*fract(52.982*fract(dot(vec2(p),vec2(0.06711,0.00584))));
   vec3 sum = vec3(0);
   for (int i=0;i<32;i++) {
@@ -59,9 +61,14 @@ void main() {
     float facing = max(0.0,dot(normalAt(q,s),-delta)*inversesqrt(d2));
     if (facing <= 0.0) continue;
     // Check the segment against the nearest surface. Perspective depth is harmonic in screen space.
+    // Visit every dominant-axis pixel. A sparse fixed march leaks light across
+    // thin walls. Reject over-budget rays instead of assuming clear visibility.
+    ivec2 span = abs(q-p);
+    int count = max(span.x,span.y);
+    if (count > 64) continue;
     bool visible = true;
-    for (int j=1;j<9;j++) {
-      float t = float(j)/9.0;
+    for (int j=1;j<count;j++) {
+      float t = float(j)/float(count);
       float z = orthographic ? mix(-c.z,-s.z,t) : 1.0/mix(-1.0/c.z,-1.0/s.z,t);
       if (depthAt(ivec2(mix(vec2(p),vec2(q),t)+0.5))+cutoff < z) { visible = false; break; }
     }

@@ -192,7 +192,7 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
   const legacyGateway = "packages/engine/src/public/legacy-physics-access.ts";
   const rootSynchronousChain = [
     "packages/engine/src/public/index.ts",
-    "packages/engine/src/agent-api/index.ts",
+    "packages/engine/src/agent-api/coreExports.ts",
     "packages/engine/src/agent-api/nodes/physics.ts",
     legacyGateway,
     "packages/physics/src/world.ts",

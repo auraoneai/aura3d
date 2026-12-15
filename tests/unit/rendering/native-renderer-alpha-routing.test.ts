@@ -24,6 +24,13 @@ function rendererFixture(output: RendererOutputOptions = {}, enabled = true) {
   return { device, renderer };
 }
 
+async function webGL2PostFixture() {
+  // Backend selection installs the v2 executor independently of per-device
+  // host registration, including when testing a missing host.
+  await import("../../../packages/rendering/src/WebGL2Device");
+  return postFixture("webgl2");
+}
+
 function postFixture(kind: "mock" | "webgl2" | "webgpu" = "mock") {
   const device = new MockRenderDevice();
   Object.defineProperty(device, "kind", { value: kind });
@@ -207,7 +214,7 @@ describe("postprocess alpha-policy route admission", () => {
   });
 
   it.each([false, true])("rejects unverified after-tonemap custom passes without affecting other post scopes (async=%s)", async asynchronous => {
-    const f = postFixture("webgl2");
+    const f = await webGL2PostFixture();
     const scope = {}, otherScope = {};
     const descriptor = {
       id: "alpha-custom-display", owner: "prd03", flag: "A3D_QR_POST", insertAt: "after-tonemap", space: "display",
@@ -241,7 +248,7 @@ describe("postprocess alpha-policy route admission", () => {
   });
 
   it.each([false, true])("keeps the explicitly warranted WebGL2 v2 OutputPass route operational (async=%s)", async asynchronous => {
-    const f = postFixture("webgl2");
+    const f = await webGL2PostFixture();
     const resolveMultisampleTarget = vi.fn();
     const buffers = new Set<unknown>();
     const createBuffer = f.device.createBuffer.bind(f.device);

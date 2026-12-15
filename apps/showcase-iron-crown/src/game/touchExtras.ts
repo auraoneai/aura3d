@@ -12,7 +12,8 @@ export function mountExtraTouchButtons(
   doc: Document,
   input: { setAction(action: string, held: boolean): void },
   buttons: readonly { readonly id: string; readonly action: string; readonly label: string; readonly rect: { x: number; y: number; w: number; h: number } }[],
-  touchVisible: () => boolean
+  touchVisible: () => boolean,
+  signal?: AbortSignal
 ): ExtraTouchButtons {
   const host = doc.createElement("div");
   host.className = "ic-touch-extras";
@@ -36,18 +37,20 @@ export function mountExtraTouchButtons(
       down = true;
       input.setAction(b.action, true);
       el.classList.add("a3g-tc-down");
-    });
+    }, { signal });
     const release = (): void => {
       if (!down) return;
       down = false;
       input.setAction(b.action, false);
       el.classList.remove("a3g-tc-down");
     };
-    el.addEventListener("touchend", release);
-    el.addEventListener("touchcancel", release);
+    signal?.addEventListener("abort", release, { once: true });
+    el.addEventListener("touchend", release, { signal });
+    el.addEventListener("touchcancel", release, { signal });
     host.appendChild(el);
     elements.push(el);
   }
+  signal?.addEventListener("abort", () => host.remove(), { once: true });
   let shown = false;
   return {
     elements,

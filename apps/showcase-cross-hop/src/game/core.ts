@@ -352,6 +352,89 @@ for (const k of Object.keys(CAP) as (keyof typeof CAP)[]) {
   };
 }
 function P(k: keyof typeof CAP) { return POOL[k]; }
+/**
+ * Even populated pools can be entirely outside the first camera frustum.
+ * During warmup put one instance of each mounted pool under the starting
+ * strip, inside the camera frustum. This exercises its geometry, material and
+ * textures before the first lane that uses them comes into view.
+ */
+export function stageGameplayResources(): () => void {
+  const restore: (() => void)[] = [];
+  const reset = () => { for (const putBack of restore) putBack(); };
+  if (!app) return reset;
+  try {
+    for (const k of Object.keys(CAP) as (keyof typeof CAP)[]) {
+      const pool = P(k);
+      const handle = app.nodes.get(`pool-${k === "dressB" ? "dressb" : k}`);
+      if (!handle) continue;
+      const staged = pool.specs.slice();
+      staged[Math.min(pool.n, staged.length - 1)] = { position: [0, -0.4, -2], rotation: [0, 0, 0], scale: [0.05, 0.05, 0.05] };
+      handle.setInstances(staged, pool.cols);
+      restore.push(() => { handle.setInstances(pool.specs, pool.cols); });
+    }
+    // The opening seed can leave entire spectator models off-camera until
+    // the meadow window advances, or hide the pod and hazard markers.
+    const actors = ["hawk", "pod", "rail-warn-cone", "hawk-ground-shadow", "player-hop-ring",
+      ...SPECTATOR_CRITTERS.map((_, i) => `spectator-${i}`)];
+    for (const name of actors) {
+      const node = app.nodes.get(name);
+      if (!node) continue;
+      const [x, y, z] = node.position;
+      const visible = node.visible;
+      restore.push(() => {
+        node.setPosition(x, y, z);
+        node.setVisible(visible);
+      });
+      node.setPosition(0, 0.1, -2);
+      node.setVisible(true);
+    }
+    // The quad shaders and live atlases are separate from the instanced
+    // pools. Exercise both without advancing a hop or consuming a slot.
+    if (lookMode === "vivid" && !reducedMotion) {
+      // createFlipbookAtlas bakes the tint into its pixels. Draw every
+      // takeoff and landing tint, including water and lava, before play.
+      for (const kind of ["dust", "ripple"] as const) {
+        for (let i = 0; i < FLIPBOOK_SLOTS; i++) {
+          const node = app.nodes.get(`vfx-${kind}-${i}`);
+          if (!node) continue;
+          restore.push(() => {
+            node.setPosition(0, -999, 0);
+            node.setScale([0.001, 1, 0.001]);
+          });
+          node.setPosition(0, 0.1, -2);
+          node.setScale([1, 1, 1]);
+        }
+      }
+      for (const name of ["vfx-fb-dust", "vfx-fb-ripple", "vfx-fb-sparks"]) {
+        const node = app.nodes.get(name);
+        if (!node) continue;
+        node.setPosition(0, 0.1, -2);
+        restore.push(() => { node.setPosition(0, -999, 0); });
+      }
+    }
+    // The first landing and pickup also use the runtime particle pass.
+    // Stop only our own emitters before the loading veil lifts.
+    if (app.effects && lookMode !== "original") {
+      for (const kind of [CROSS_HOP_VFX.landDust, CROSS_HOP_VFX.logSplash, CROSS_HOP_VFX.logRing, CROSS_HOP_VFX.lavaSparks, CROSS_HOP_VFX.coin]) {
+        const emitter = app.effects.burst(kind, [0, 0.1, -2], { camera: false, count: 1 });
+        restore.push(() => { emitter.stop(); });
+      }
+      // A coin also spawns a ribbon. A stationary player produces no
+      // triangles, so submit two distinct points behind the loading veil.
+      if (!reducedMotion) {
+        const ribbon = app.effects.trail("player", COMBO_TRAIL);
+        restore.push(() => { ribbon.stop({ immediate: true }); });
+        ribbon.setPosition([-0.2, 0.1, -2]);
+        ribbon.setPosition([0.2, 0.1, -2]);
+      }
+    }
+  } catch (error) {
+    reset();
+    throw error;
+  }
+  return reset;
+}
+
 function inst(k: keyof typeof CAP, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string, ry = 0, rz = 0): void {
   const p = P(k);
   if (p.n >= CAP[k]) return;
@@ -802,6 +885,8 @@ function buildVividSunKey(ti: number) {
 }
 
 const FLIPBOOK_SLOTS = 4;
+const DUST_TINTS = [[242, 234, 214], [244, 236, 218], [255, 146, 68]] as const;
+const RIPPLE_TINTS = [[188, 238, 255], [196, 244, 255]] as const;
 const CH_SPARKS_ATLAS = createFlipbookAtlas("sparks", [255, 198, 92]);
 const CH_RIPPLE_ATLAS = createFlipbookAtlas("ripple", [198, 242, 255]);
 const CH_DUST_ATLAS = createFlipbookAtlas("dust", [244, 232, 206]);
@@ -846,7 +931,7 @@ function buildVividScene(): unknown {
       primitives.plane({
         name: `vfx-ripple-${i}`,
         size: [1, 1, 1],
-        material: flipbookQuadMaterial("ripple", [210, 244, 255]),
+        material: flipbookQuadMaterial("ripple", RIPPLE_TINTS[i % RIPPLE_TINTS.length]!),
         castShadow: false,
         receiveShadow: false
       }).position(0, -999, 0).scale([0.001, 1, 0.001]).runtime(game.runtimeNode(`vfx-ripple-${i}`))
@@ -855,7 +940,7 @@ function buildVividScene(): unknown {
       primitives.plane({
         name: `vfx-dust-${i}`,
         size: [1, 1, 1],
-        material: flipbookQuadMaterial("dust", [246, 234, 208]),
+        material: flipbookQuadMaterial("dust", DUST_TINTS[i % DUST_TINTS.length]!),
         castShadow: false,
         receiveShadow: false
       }).position(0, -999, 0).scale([0.001, 1, 0.001]).runtime(game.runtimeNode(`vfx-dust-${i}`))
@@ -1373,7 +1458,7 @@ function spawnFlipbook(
   tint: readonly [number, number, number]
 ): void {
   if (lookMode !== "vivid" || reducedMotion || !app?.nodes) return;
-  const slot = kind === "ripple" ? (nextRippleSlot++ % 4) : (nextDustSlot++ % 4);
+  const slot = kind === "ripple" ? (nextRippleSlot++ % FLIPBOOK_SLOTS) : (nextDustSlot++ % FLIPBOOK_SLOTS);
   const existing = activeFlipbooks.findIndex((f) => f.kind === kind && f.slot === slot);
   const entry: ActiveFlipbook = { kind, slot, x, y, z, age: 0, duration, startScale, endScale, tint };
   if (existing >= 0) activeFlipbooks[existing] = entry;
@@ -1470,10 +1555,10 @@ function tryHop(dir: string): void {
   const fromY = playerBaseY(originLane);
   const toY = playerBaseY(targetLane);
   if (originLane.type === "river") {
-    spawnFlipbook("ripple", originX, 0.018, originZ, 0.44, 0.42, 1.32, [188, 238, 255]);
+    spawnFlipbook("ripple", originX, 0.018, originZ, 0.44, 0.42, 1.32, RIPPLE_TINTS[0]);
   } else {
     const dustOffZ = dir === "fwd" ? 0.16 : dir === "back" ? -0.16 : 0;
-    spawnFlipbook("dust", originX, surfaceTopY(originLane) + 0.012, originZ + dustOffZ, 0.28, 0.34, 0.78, [242, 234, 214]);
+    spawnFlipbook("dust", originX, surfaceTopY(originLane) + 0.012, originZ + dustOffZ, 0.28, 0.34, 0.78, DUST_TINTS[0]);
   }
   st.hop = { active: true, t: 0, fromX: originX, fromY, fromZ: originZ, toX: nc * COL_W, toY, toZ: laneZ(nr), dir };
   st.playerRow = nr; st.playerCol = nc;
@@ -1537,13 +1622,13 @@ function landHop(): void {
 function landingEffect(l: Lane, x: number, z: number): void {
   if (lookMode === "original") return;
   if (l.type === "river") {
-    spawnFlipbook("ripple", x, 0.018, z, 0.52, 0.48, 1.65, [196, 244, 255]);
+    spawnFlipbook("ripple", x, 0.018, z, 0.52, 0.48, 1.65, RIPPLE_TINTS[1]);
     triggerLiveFlipbook("ripple", x, 0.04, z, 1.15);
   } else if (l.type === "lava") {
-    spawnFlipbook("dust", x, 0.168, z, 0.34, 0.42, 0.92, [255, 146, 68]);
+    spawnFlipbook("dust", x, 0.168, z, 0.34, 0.42, 0.92, DUST_TINTS[2]);
     triggerLiveFlipbook("sparks", x, 0.24, z, 1.1);
   } else {
-    spawnFlipbook("dust", x, surfaceTopY(l) + 0.012, z, 0.30, 0.38, 0.86, [244, 236, 218]);
+    spawnFlipbook("dust", x, surfaceTopY(l) + 0.012, z, 0.30, 0.38, 0.86, DUST_TINTS[1]);
     triggerLiveFlipbook("dust", x, surfaceTopY(l) + 0.08, z, 0.85);
   }
   if (!app?.effects) return;
@@ -1556,12 +1641,13 @@ function landingEffect(l: Lane, x: number, z: number): void {
 let comboHandle: { stop(o?: { immediate?: boolean }): void; readonly alive: boolean } | null = null;
 let comboUntil = 0;
 const COMBO_SECONDS = 1.6;
+const COMBO_TRAIL = { width: 0.14, life: 0.35, color: "#ffc531" } as const;
 function comboTrail(): void {
   if (!app?.effects || reducedMotion) return;
   const live = comboHandle?.alive === true && st.time < comboUntil;
   comboUntil = st.time + COMBO_SECONDS;
   if (live) return;
-  try { comboHandle = app.effects.trail("player", { width: 0.14, life: 0.35, color: "#ffc531" }); } catch { comboHandle = null; }
+  try { comboHandle = app.effects.trail("player", COMBO_TRAIL); } catch { comboHandle = null; }
 }
 /** Stops the combo trail once the streak lapses (called from syncVisuals). */
 function syncCombo(): void {

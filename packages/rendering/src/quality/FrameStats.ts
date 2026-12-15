@@ -151,6 +151,10 @@ export class FrameStats implements FrameStatsLike {
     return this.gpu !== null;
   }
 
+  beginPassFrame(frame: number) {
+    return this.gpu?.beginPassFrame?.(frame);
+  }
+
   /** Whether a returned sample's `gpuMs` is still pending, measured or discarded. */
   gpuSampleStatus(sample: object): FrameStatsGpuStatus {
     return this.gpuStatus.get(sample) ?? "unavailable";

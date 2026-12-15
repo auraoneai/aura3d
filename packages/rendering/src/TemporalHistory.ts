@@ -5,7 +5,7 @@ import { Material } from "./Material";
 import { MaterialInstance } from "./MaterialInstance";
 import { getRenderAttachmentIdentity, validateRenderAttachmentAccess, MockRenderDevice, MockRenderTarget, RenderDeviceError, type RenderDevice, type RenderTarget } from "./RenderDevice";
 import { resourceDisposalPending } from "./ResourceLifecycle";
-import { WebGL2Device } from "./WebGL2Device";
+import { webgl2Identity } from "./webgl2/DeviceIdentity";
 import { ShaderLibrary } from "./ShaderLibraryCore";
 import { rendererQrFlags, rendererQrFlagsVersion, rendererQrSealedBindingCurrent,
   consumeRendererQrProofAccess, rendererQrFrameBeginAuthorized, rendererQrIsScopedBinding } from "./renderer/FrameGraph";
@@ -611,7 +611,7 @@ function retainTemporalTransferTracker(device: RenderDevice): () => void {
   let tracker = temporalTransferTrackers.get(device);
   if (!tracker) {
     const prototype = device instanceof MockRenderDevice ? MockRenderDevice.prototype
-      : device instanceof WebGL2Device ? WebGL2Device.prototype : undefined;
+      : webgl2Identity && device instanceof webgl2Identity.ctor ? webgl2Identity.ctor.prototype : undefined;
     tracker = { refs: 0, ready: false, supported: !!prototype, pending: new Set(), methods: new Map() };
     const installed = tracker;
     const releaseIfIdle = (): void => {

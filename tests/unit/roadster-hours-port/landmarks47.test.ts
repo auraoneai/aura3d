@@ -16,7 +16,7 @@ const names = (i: number, mode: "gu47" | "original" = "gu47"): string[] => {
 describe("Saltwind Highway landmarks (RH47-11, RH47-15)", () => {
   it("lists >= 4 landmark kinds per route and mounts them as instanced nodes", () => {
     for (const kinds of Object.values(LANDMARK_KINDS)) expect(kinds.length).toBeGreaterThanOrEqual(4);
-    expect(names(0)).toEqual(expect.arrayContaining(["turbine-towers", "turbine-nacelles", "turbine-rotors", "sea-stacks"]));
+    expect(names(0)).toEqual(expect.arrayContaining(["turbine-towers", "turbine-nacelles", "turbine-rotors", "sea-stacks-meshy"]));
     expect(names(1)).toEqual(expect.arrayContaining(["mesas", "hoodoos", "arch", "uplink-masts"]));
     expect(names(2)).toEqual(expect.arrayContaining(["towers", "antenna-masts", "antenna-beacons", "tube-rings", "city-carpet"]));
     expect(names(0, "original")).not.toContain("turbine-towers");

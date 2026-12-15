@@ -600,6 +600,7 @@ export class RendererShadowOrchestrator {
       bias: options.shadowOptions.bias,
       filterKernel: options.shadowOptions.filterKernel,
       pointLight: {
+        lightId: options.light.id,
         texture,
         lightPosition: [options.light.transform.worldMatrix[12], options.light.transform.worldMatrix[13], options.light.transform.worldMatrix[14]],
         range: options.light.range,

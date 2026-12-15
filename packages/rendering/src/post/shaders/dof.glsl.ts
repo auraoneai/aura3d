@@ -32,6 +32,7 @@ import { POST_COMMON_GLSL } from "./common.glsl.js";
 
 const HEADER = `#version 300 es
 precision highp float;
+precision highp int;
 `;
 
 export const DOF_PREFILTER_GLSL = /* glsl */ `${HEADER}
@@ -66,6 +67,9 @@ void main() {
   ivec2 base = pixel * 2;
   ivec2 end = min(base + ivec2(1, 1), fullMax);
   ivec2 depthSize = textureSize(u_linearDepth, 0);
+  // Scale before multiplying by the pixel coordinate. A pixel * dimension
+  // intermediate can overflow reduced precision and sample a border texel.
+  vec2 depthScale = vec2(depthSize) / vec2(fullMax + 1);
   vec3 color = vec3(0.0), foreground = vec3(0.0);
   float count = 0.0, nearCount = 0.0, nearCoc = 0.0, farCoc = 0.0;
   float f = u_focalLengthMm;
@@ -74,7 +78,7 @@ void main() {
   for (int y = base.y; y <= end.y; ++y) for (int x = base.x; x <= end.x; ++x) {
     ivec2 p = ivec2(x, y);
     vec4 sampleColor = texelFetch(u_color, p, 0);
-    ivec2 dp = ivec2((vec2(p) + 0.5) * vec2(depthSize) / vec2(fullMax + 1));
+    ivec2 dp = all(equal(depthSize, fullMax + 1)) ? p : ivec2((vec2(p) + 0.5) * depthScale);
     float z = texelFetch(u_linearDepth, min(dp, depthSize - 1), 0).r;
     float coc = z > 0.0 && z < 2.9e38 ? clamp(scale * (1.0 - zfMm / (z * 1000.0)), -u_maxBlurPx, u_maxBlurPx) : 0.0;
     if (u_tiltShift.w > 0.5) coc = tiltShiftCocPx(base, fullMax + 1);

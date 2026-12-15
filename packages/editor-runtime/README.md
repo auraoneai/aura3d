@@ -15,6 +15,15 @@
 - `createStaticExportHtml`, `createStaticExportRuntime`: package-owned static export shell/runtime generation for checked editor-authored project smoke tests without loading the editor app.
 - `CreateNodeCommand`, `DeleteNodeCommand`, `SetPropertyCommand`, `TransformCommand`: built-in editor commands.
 
+## Matching shader graph ports
+
+`ShaderGraphModel` checks port types when connecting nodes. Use `toInt`
+to turn an `f32` value into an `i32` before a bitwise operation such as
+`bitAnd`. Connect its integer result through `toFloat` before sending it to
+an `f32` port. Reserve `floatBitsToInt` and `intBitsToFloat` for reinterpreting
+the bit pattern. A `lightProbeGrid` node takes two `vec3` inputs and
+produces a `vec3`.
+
 ## Platform Scope
 
 Browser-only. `@aura3d/editor-runtime` has no Desktop shell, no Tauri

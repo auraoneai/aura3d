@@ -182,13 +182,14 @@ describe("renderer: shadow.fit reaches the cascade fit", () => {
     }
   });
 
-  it("without a box the cascades still follow the camera exactly as before", () => {
-    const config = prd02ShadowConfig({ shadow: { prd02Shadows: PRD02_SHADOWS } }, FLAGS_ON, QUALITY_TIERS.high, 80);
+  it.each([0, 0.1])("without a box the cascades follow the camera at blend %s", (blend) => {
+    const config = prd02ShadowConfig({ shadow: { prd02Shadows: { ...PRD02_SHADOWS, blend } } }, FLAGS_ON, QUALITY_TIERS.high, 80);
+    expect(config.blend).toBe(blend);
     const matrices = CAMERAS.map((cam) => {
       const fits = updateSystem(config, cam);
       const reference = fitDirectionalCascades({
         camera: { viewProjectionMatrix: cam.viewProjectionMatrix, near: 0.1, far: 80 }, lightDirection: SUN_DIRECTION, casters: [caster],
-        mapSize: config.mapSize, cascadeCount: config.cascades, splitLambda: config.splitLambda, maxDistance: config.maxDistance
+        mapSize: config.mapSize, cascadeCount: config.cascades, blend, splitLambda: config.splitLambda, maxDistance: config.maxDistance
       });
       expect(fits.map((fit) => [...fit.viewProjection])).toEqual(reference.map((fit) => [...fit.viewProjection]));
       return fits.map((fit) => fit.texelWorld).join(",");

@@ -49,6 +49,9 @@ let sim = new NumberSurgeSim(config.seed);
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+const lifetime = new AbortController();
+const { signal } = lifetime;
+let scoreFrame: number | undefined;
 let steps = 0;
 let renderFailed = false;
 /** `?autoplay=1`, with `?autostart=1` and `?autopilot=1` kept as aliases. */
@@ -94,7 +97,7 @@ const store = {
     }
   }
 };
-const howto = createHowto($("howto-screen"), $<HTMLButtonElement>("btn-howto-close"), store);
+const howto = createHowto($("howto-screen"), $<HTMLButtonElement>("btn-howto-close"), store, signal);
 let best = Number(store.get("splatSiblings.number-surge.best")) || 0;
 let biggestSmash = Number(store.get("splatSiblings.number-surge.biggestSmash")) || 0;
 sound.setMuted(store.get("splatSiblings.number-surge.mute") === "1");
@@ -185,15 +188,18 @@ function showResults(): void {
     out.textContent = final.toLocaleString();
     return;
   }
+  if (scoreFrame !== undefined) cancelAnimationFrame(scoreFrame);
   const startedAt = performance.now();
   const step = (): void => {
+    scoreFrame = undefined;
+    if (signal.aborted) return;
     if (isPageHidden()) {
       out.textContent = final.toLocaleString();
       return;
     }
     const t = Math.min(1, (performance.now() - startedAt) / 800);
     out.textContent = Math.floor(final * (1 - Math.pow(1 - t, 3))).toLocaleString();
-    if (t < 1 && sim.o.phase === "gameOver" && !isPageHidden()) requestAnimationFrame(step);
+    if (t < 1 && sim.o.phase === "gameOver" && !isPageHidden()) scoreFrame = requestAnimationFrame(step);
   };
   step();
 }
@@ -371,18 +377,38 @@ async function boot(): Promise<void> {
   });
   // 5.8.0 `app.loading`: the bar follows the scene model loads while `app.ready()` is pending.
   const stopFollowingModels = followAppLoading(loading, app.loading, 0.25, 0.5);
-  await loading.track(app.ready(), 1);
-  stopFollowingModels();
+  // A host can dispose the app while loading or while the game owns its own RAF.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    ready = false;
+    lifetime.abort();
+    loop.stop();
+    if (scoreFrame !== undefined) cancelAnimationFrame(scoreFrame);
+    runtime = undefined;
+    app = undefined;
+    dropInput();
+    qa.uninstall();
+    sound.dispose();
+  });
+  try {
+    await loading.track(app.ready(), 1);
+  } finally {
+    stopFollowingModels();
+  }
+  if (signal.aborted) return;
   loading.set(0.5);
   runtime = world.bind(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   runtime.warm(true);
   loading.set(0.65);
   try {
+    // Exercise the skinned guard poses before the compiler settles at zero delta.
+    app.step(1 / 60);
     warmResult = await warmPrograms(app, { maxFrames: 6 });
   } catch (error) {
-    qa.reportError(error);
+    if (!signal.aborted) qa.reportError(error);
   }
+  if (signal.aborted) return;
   runtime.warm(false);
   ready = true;
   loading.done();
@@ -422,22 +448,22 @@ addEventListener("pointerdown", (e) => {
   } catch {
     /* the pointer is already gone */
   }
-});
+}, { signal });
 addEventListener("pointermove", (e) => {
   if (config.manual || pilot || !dragging) return;
   pending.dx += (e.clientX - lastX) * DRAG_GAIN;
   lastX = e.clientX;
-});
+}, { signal });
 const release = (): void => {
   if (config.manual || pilot) return;
   dragging = false;
   pending.up = true;
 };
-addEventListener("pointerup", release);
-addEventListener("pointercancel", release);
+addEventListener("pointerup", release, { signal });
+addEventListener("pointercancel", release, { signal });
 canvas.addEventListener("lostpointercapture", () => {
   if (dragging) release();
-});
+}, { signal });
 
 const KEY_DIR: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 const held = new Set<string>();
@@ -447,7 +473,7 @@ function dropInput(): void {
   if (dragging) pending.up = true;
   dragging = false;
 }
-addEventListener("blur", dropInput);
+addEventListener("blur", dropInput, { signal });
 addEventListener("keydown", (e) => {
   void sound.unlock();
   if (config.manual || e.repeat) return;
@@ -475,12 +501,12 @@ addEventListener("keydown", (e) => {
     held.add(e.code);
     keyDir = [...held].reduce((sum, k) => sum + (KEY_DIR[k] ?? 0), 0);
   }
-});
+}, { signal });
 addEventListener("keyup", (e) => {
   if (!(e.code in KEY_DIR)) return;
   held.delete(e.code);
   keyDir = [...held].reduce((sum, k) => sum + (KEY_DIR[k] ?? 0), 0);
-});
+}, { signal });
 
 /* ------------------------------------------------------------------ pause, settings, buttons */
 
@@ -522,11 +548,11 @@ document.addEventListener("visibilitychange", () => {
       render(!config.manual && sim.o.phase === "playing");
     }
   }
-});
-$("btn-resume").addEventListener("click", () => setPaused(false));
+}, { signal });
+$("btn-resume").addEventListener("click", () => setPaused(false), { signal });
 $("btn-pause").addEventListener("click", () => {
   if (!config.manual && !pilot) setPaused(!paused);
-});
+}, { signal });
 
 /**
  * Start from the splash. The very first Play (no `howtoSeen` in storage) opens the How to play
@@ -553,8 +579,8 @@ function openHowto(primaryLabel = "GOT IT", then?: () => void): void {
     }
   });
 }
-$("btn-howto").addEventListener("click", () => openHowto());
-$("btn-howto-pause").addEventListener("click", () => openHowto());
+$("btn-howto").addEventListener("click", () => openHowto(), { signal });
+$("btn-howto-pause").addEventListener("click", () => openHowto(), { signal });
 
 function restart(): void {
   sim.begin();
@@ -571,11 +597,11 @@ $("btn-start").addEventListener("click", () => {
   void sound.unlock();
   if (config.manual || pilot) return;
   if (ready && sim.o.phase === "splash") requestStart();
-});
+}, { signal });
 $("btn-restart").addEventListener("click", () => {
   if (config.manual || pilot) return;
   restart();
-});
+}, { signal });
 
 const muteButton = $<HTMLButtonElement>("btn-mute");
 const paintMute = (): void => {
@@ -587,7 +613,7 @@ const toggleMute = (): void => {
   store.set("splatSiblings.number-surge.mute", sound.muted ? "1" : "0");
   paintMute();
 };
-muteButton.addEventListener("click", toggleMute);
+muteButton.addEventListener("click", toggleMute, { signal });
 paintMute();
 
 const motionToggle = $<HTMLInputElement>("toggle-motion");
@@ -598,7 +624,7 @@ motionToggle.addEventListener("change", () => {
   impactState = impactRig.step(0);
   store.set("splatSiblings.number-surge.motion", reducedMotion ? "reduced" : "full");
   render();
-});
+}, { signal });
 
 /* ------------------------------------------------------------------ QA hooks */
 
@@ -742,6 +768,7 @@ const qa = installQaHooks("number-surge", {
 
 if (!isPageHidden()) loop.start();
 boot().catch((error) => {
+  if (signal.aborted) return;
   qa.reportError(error);
   $("render-error").hidden = false;
   $("render-error-msg").textContent = error instanceof Error ? error.message : String(error);

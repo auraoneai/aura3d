@@ -23,12 +23,16 @@ const BLEND_FACTORS: readonly AuraBlendFactor[] = ["zero", "one", "src-color", "
 export interface MaterialRenderOptionSource extends AuraMaterialRenderOptions {
   readonly side?: "front" | "back" | "double";
   readonly doubleSided?: boolean;
+  readonly alphaHash?: boolean;
+  readonly premultipliedAlpha?: boolean;
   readonly depthWrite?: boolean;
 }
 
 /** The part of a `RenderState` the render-state options decide. A field is present only when its option is set. */
 export interface MaterialRenderStatePatch {
   forceSinglePass?: boolean;
+  alphaHash?: boolean;
+  premultipliedAlpha?: boolean;
   dithering?: boolean;
   toneMapped?: boolean;
   depthTest?: boolean;
@@ -121,13 +125,13 @@ function lowerBlendEquation(owner: string, spec: AuraBlendEquationSpec): { blend
  * Set `includeDefaults` when layering author options over an earlier override.
  */
 export function lowerMaterialRenderOptions(
-  options: AuraMaterialRenderOptions,
+  options: MaterialRenderOptionSource,
   owner = "material",
   topology: "triangles" | "lines" | "points" = "triangles",
   includeDefaults = false
 ): MaterialRenderStatePatch {
   const patch: MaterialRenderStatePatch = {};
-  for (const key of ["forceSinglePass", "dithering", "toneMapped"] as const) {
+  for (const key of ["forceSinglePass", "dithering", "toneMapped", "alphaHash", "premultipliedAlpha"] as const) {
     const value = options[key];
     if (value !== undefined) {
       if (typeof value !== "boolean") fail(owner, key + " must be a boolean");

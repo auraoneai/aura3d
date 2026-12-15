@@ -1,3 +1,4 @@
+import { projectGaussianCloud } from "./webgpu/GaussianSplatGpuProjection";
 import { gaussianRotationAxes } from "./GaussianSplatUtils.js";
 import type { RenderBuffer, RenderDevice, RenderShaderProgram, ShaderSources } from "./RenderDevice";
 import { VertexFormat } from "./VertexFormat";
@@ -5,6 +6,7 @@ import { sortGaussianSplatOrderOnGpu, type GaussianSplatGpuSort } from "./webgpu
 
 /** Arrays returned by the splat loader, expressed in the asset's declared local coordinate system. */
 export interface GaussianSplatCloud {
+  readonly ids?: Uint32Array;
   readonly count: number;
   readonly positions: Float32Array;
   readonly scales: Float32Array;
@@ -54,6 +56,10 @@ export interface GaussianSplatFrame {
 
 /** Frame-local CPU projection retained while this frame is referenced. `order` is a copy; `distanceAt` uses its original sorted order. */
 export interface GaussianSplatPreparedFrame extends GaussianSplatFrame {
+  readonly projectionBackend?: "cpu" | "gpu";
+  readonly projectionFallbackReason?: string;
+  /** Top-left drawing-buffer pixels. Returns the closest fragment surviving the Gaussian alpha cutoff. */
+  hitTest?(x: number, y: number): { readonly id: number; readonly index: number; readonly distance: number; readonly alpha: number } | undefined;
   /** Radial world-space distance from camera to splat center. */
   distanceAt(sortedIndex: number): number;
   /** Which sort produced `order`; "gpu" means the bounded native sorter (f32 keys, index-stable ties). */
@@ -61,6 +67,9 @@ export interface GaussianSplatPreparedFrame extends GaussianSplatFrame {
   /** Set when a requested GPU sort failed and the CPU sort was used instead. */
   readonly sortFallbackReason?: string;
 }
+
+type ProjectedSplatFrame = GaussianSplatPreparedFrame &
+  Required<Pick<GaussianSplatPreparedFrame, "projectionBackend" | "hitTest">>;
 
 /** Where the opt-in GPU ordering of synchronous `prepare` frames stands. */
 export interface GaussianSplatGpuSortStatus {
@@ -73,6 +82,7 @@ export interface GaussianSplatGpuSortStatus {
 }
 
 export interface GaussianSplatPrepareOptions {
+  readonly gpuProjection?: GaussianSplatGpuSort["device"];
   /** Bounded native GPU sorter and its WebGPU device; omitted means CPU sort. */
   readonly gpuSort?: GaussianSplatGpuSort;
   /** Aborts a GPU sort; an aborted prepare rejects instead of falling back. */
@@ -80,6 +90,8 @@ export interface GaussianSplatPrepareOptions {
 }
 
 interface SplatProjection {
+  readonly projectionBackend?: "gpu";
+  readonly projectionFallbackReason?: string;
   readonly projected: Float32Array;
   readonly distances: Float64Array;
   readonly order: Uint32Array;
@@ -340,6 +352,9 @@ export class GaussianSplatRenderer {
   private gpuSort: GaussianSplatGpuSort | null = null;
   private gpuSortFailure: string | undefined;
   private gpuSortInFlight = false;
+  private projectionInFlight = false;
+  private projectionFailure?: string;
+  private projectionReady?: { key: string; values: Float32Array };
   private gpuSortReady: { readonly key: string; readonly order: Uint32Array } | undefined;
   private lastSortBackend: "cpu" | "gpu" | null = null;
 
@@ -347,6 +362,7 @@ export class GaussianSplatRenderer {
     const maxSplats = options.maxSplats ?? GAUSSIAN_SPLAT_DEFAULT_MAX_SPLATS, maxGpuBytes = options.maxGpuBytes ?? GAUSSIAN_SPLAT_DEFAULT_MAX_GPU_BYTES;
     positiveInteger(maxSplats, "maxSplats"); positiveInteger(maxGpuBytes, "maxGpuBytes");
     validateCloud(data, maxSplats);
+    if (data.ids && (data.ids.length !== data.count || new Set(data.ids).size !== data.count)) throw new RangeError("Expected one unique ID per splat");
     this.basis = coordinateBasis(data.metadata?.coordinateSystem);
     this.instanceBytes = gaussianSplatGpuInstanceBytes(data.count);
     if (this.instanceBytes > maxGpuBytes) throw new RangeError("splat GPU buffer exceeds maxGpuBytes");
@@ -432,8 +448,31 @@ export class GaussianSplatRenderer {
   }
 
   /** Reproject and sort without submitting. Each call owns a separate frame-local snapshot. */
-  prepare(input: GaussianSplatDrawInput): GaussianSplatPreparedFrame {
-    const projection = this.project(input);
+  prepare(input: GaussianSplatDrawInput): ProjectedSplatFrame {
+    const gpu = this.gpuSort;
+    let projection: SplatProjection;
+    if (gpu && !this.projectionFailure) {
+      const view = matrix(input.viewMatrix, "viewMatrix");
+      const lens = matrix(input.projectionMatrix, "projectionMatrix");
+      const model = matrix(input.modelMatrix ?? IDENTITY, "modelMatrix");
+      const key = JSON.stringify([view, lens, model, input.cameraPosition, input.viewport]);
+      if (this.projectionReady?.key === key) {
+        projection = { ...this.project(input, this.projectionReady.values), projectionBackend: "gpu" };
+      } else {
+        projection = { ...this.project(input), projectionFallbackReason: "GPU projection pending for this camera" };
+        if (!this.projectionInFlight) {
+          this.projectionInFlight = true;
+          const transform = multiply(multiply(lens, view), multiply(model, this.basis));
+          projectGaussianCloud(gpu.device, this.data, transform, [...input.viewport]).then(
+            values => { if (!this.disposed && this.gpuSort === gpu) this.projectionReady = { key, values }; },
+            error => { this.projectionFailure = gpuSortReason(error); }
+          ).finally(() => { this.projectionInFlight = false; });
+        }
+      }
+    } else {
+      projection = this.project(input);
+      if (this.gpuSortRequested) projection = { ...projection, projectionFallbackReason: this.projectionFailure ?? this.gpuSortFailure ?? "GPU device pending" };
+    }
     const sorted = projection.order.subarray(0, projection.visible);
     if (this.gpuSortRequested) return this.prepareWithGpuOrder(input, projection, sorted);
     const { distances } = projection;
@@ -447,8 +486,24 @@ export class GaussianSplatRenderer {
    * other than an abort falls back to the CPU sort and is reported in
    * `sortFallbackReason`; the frame records which sort produced its order.
    */
-  async prepareAsync(input: GaussianSplatDrawInput, options: GaussianSplatPrepareOptions = {}): Promise<GaussianSplatPreparedFrame> {
-    const projection = this.project(input);
+  async prepareAsync(input: GaussianSplatDrawInput, options: GaussianSplatPrepareOptions = {}): Promise<ProjectedSplatFrame> {
+    const gpu = options.gpuProjection ?? options.gpuSort?.device;
+    let projection: SplatProjection;
+    if (gpu) {
+      // Snapshot the camera before yielding so a moving camera cannot mix two frames.
+      input = { ...input, viewMatrix: matrix(input.viewMatrix, "viewMatrix"), projectionMatrix: matrix(input.projectionMatrix, "projectionMatrix"),
+        modelMatrix: matrix(input.modelMatrix ?? IDENTITY, "modelMatrix"), viewport: [...input.viewport],
+        ...(input.cameraPosition ? { cameraPosition: [...input.cameraPosition] as const } : {}) };
+      const transform = multiply(multiply(Array.from(input.projectionMatrix), Array.from(input.viewMatrix)), multiply(Array.from(input.modelMatrix!), this.basis));
+      options.signal?.throwIfAborted();
+      try {
+        const result = await projectGaussianCloud(gpu, this.data, transform, input.viewport);
+        projection = { ...this.project(input, result), projectionBackend: "gpu" };
+      } catch (error) {
+        projection = { ...this.project(input), projectionFallbackReason: gpuSortReason(error) };
+      }
+      options.signal?.throwIfAborted();
+    } else projection = this.project(input);
     const visible = projection.order.subarray(0, projection.visible);
     if (options.gpuSort && visible.length > 1) {
       try {
@@ -469,7 +524,7 @@ export class GaussianSplatRenderer {
     return this.finishPrepared(projection, visible, "cpu");
   }
 
-  private prepareWithGpuOrder(input: GaussianSplatDrawInput, projection: SplatProjection, sorted: Uint32Array): GaussianSplatPreparedFrame {
+  private prepareWithGpuOrder(input: GaussianSplatDrawInput, projection: SplatProjection, sorted: Uint32Array): ProjectedSplatFrame {
     const gpu = this.gpuSort;
     const key = gpu && sorted.length > 1 ? gpuOrderKey(input, projection) : undefined;
     const ready = this.gpuSortReady;
@@ -495,9 +550,32 @@ export class GaussianSplatRenderer {
     return this.finishPrepared(projection, sorted, "cpu", this.gpuSortFailure);
   }
 
-  private finishPrepared(projectionState: SplatProjection, sorted: Uint32Array, sortBackend: "cpu" | "gpu", sortFallbackReason?: string): GaussianSplatPreparedFrame {
+  private finishPrepared(projectionState: SplatProjection, sorted: Uint32Array, sortBackend: "cpu" | "gpu", sortFallbackReason?: string): ProjectedSplatFrame {
     const { projected, distances, visible, view, projection, camera, width, height } = projectionState;
-    const frame: GaussianSplatPreparedFrame = Object.freeze({
+    const { sigma, opacityCutoff } = this;
+    const ids = this.data.ids?.slice();
+    const frame: ProjectedSplatFrame = Object.freeze({
+      projectionBackend: projectionState.projectionBackend ?? "cpu",
+      ...(projectionState.projectionFallbackReason ? { projectionFallbackReason: projectionState.projectionFallbackReason } : {}),
+      hitTest(x: number, y: number) {
+        if (!(x >= 0 && x < width && y >= 0 && y < height)) return;
+        let nearest: { id: number; index: number; distance: number; alpha: number } | undefined;
+        for (const index of sorted) {
+          const offset = index * STRIDE_FLOATS;
+          const dx = 2 * x / width - 1 - projected[offset]!, dy = 1 - 2 * y / height - projected[offset + 1]!;
+          const ax = projected[offset+3]!, ay = projected[offset+4]!, bx = projected[offset+5]!, by = projected[offset+6]!;
+          const det = ax * by - ay * bx;
+          if (!det) continue;
+          const radius2 = ((dx * by - dy * bx) ** 2 + (dy * ax - dx * ay) ** 2) / (det * det);
+          if (radius2 > 1) continue;
+          const alpha = projected[offset + 10]! * Math.exp(-0.5 * radius2 * sigma * sigma);
+          const distance = distances[index]!;
+          if (alpha > opacityCutoff && (!nearest || distance < nearest.distance || (distance === nearest.distance && index < nearest.index))) {
+            nearest = { id: ids?.[index] ?? index, index, distance, alpha };
+          }
+        }
+        return nearest;
+      },
       visibleCount: visible, order: sorted.slice(), backend: this.device.kind,
       colorSpace: this.data.metadata?.colorSpace ?? "srgb_rec709_display",
       sortBackend,
@@ -511,7 +589,7 @@ export class GaussianSplatRenderer {
     return frame;
   }
 
-  private project(input: GaussianSplatDrawInput): SplatProjection {
+  private project(input: GaussianSplatDrawInput, gpu?: Float32Array): SplatProjection {
     this.ensureAvailable();
     const view = matrix(input.viewMatrix, "viewMatrix"), projection = matrix(input.projectionMatrix, "projectionMatrix"), model = matrix(input.modelMatrix ?? IDENTITY, "modelMatrix");
     if (Math.abs(model[3]!) + Math.abs(model[7]!) + Math.abs(model[11]!) > 1e-8 || Math.abs(model[15]! - 1) > 1e-8) throw new RangeError("modelMatrix must be affine");
@@ -530,24 +608,28 @@ export class GaussianSplatRenderer {
     for (let n = 0; n < this.data.count; n++) {
       const pos = n * 3, rot = n * 4;
       const x = this.data.positions[pos]!, y = this.data.positions[pos + 1]!, z = this.data.positions[pos + 2]!;
-      const cx = transform[0]! * x + transform[4]! * y + transform[8]! * z + transform[12]!;
-      const cy = transform[1]! * x + transform[5]! * y + transform[9]! * z + transform[13]!;
-      const cz = transform[2]! * x + transform[6]! * y + transform[10]! * z + transform[14]!;
-      const cw = transform[3]! * x + transform[7]! * y + transform[11]! * z + transform[15]!;
+      const cx = gpu ? gpu[n * 8 + 0]! : transform[0]! * x + transform[4]! * y + transform[8]! * z + transform[12]!;
+      const cy = gpu ? gpu[n * 8 + 1]! : transform[1]! * x + transform[5]! * y + transform[9]! * z + transform[13]!;
+      const cz = gpu ? gpu[n * 8 + 2]! : transform[2]! * x + transform[6]! * y + transform[10]! * z + transform[14]!;
+      const cw = gpu ? gpu[n * 8 + 3]! : transform[3]! * x + transform[7]! * y + transform[11]! * z + transform[15]!;
       if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz) || !Number.isFinite(cw)) throw new RangeError("splat projection must remain finite");
       if (cw <= 1e-8 || this.data.opacities[n]! <= this.opacityCutoff) continue;
       const nx = cx / cw, ny = cy / cw, nz = cz / cw;
       if (nz < -1 || nz > 1) continue;
-      const axes = gaussianRotationAxes(this.data.rotations[rot]!, this.data.rotations[rot + 1]!,
-        this.data.rotations[rot + 2]!, this.data.rotations[rot + 3]!);
-      const jx = [0, 1, 2].map((j) => (transform[j * 4]! * cw - cx * transform[j * 4 + 3]!) / (cw * cw) * width / 2);
-      const jy = [0, 1, 2].map((j) => (transform[j * 4 + 1]! * cw - cy * transform[j * 4 + 3]!) / (cw * cw) * height / 2);
       let xx = 0, xy = 0, yy = 0;
-      for (let j = 0; j < 3; j++) {
-        const a = axes[j]!, scale = this.data.scales[pos + j]!;
-        const u = (jx[0]! * a[0]! + jx[1]! * a[1]! + jx[2]! * a[2]!) * scale;
-        const v = (jy[0]! * a[0]! + jy[1]! * a[1]! + jy[2]! * a[2]!) * scale;
-        xx += u * u; xy += u * v; yy += v * v;
+      if (gpu) {
+        xx = gpu[n * 8 + 4]!; xy = gpu[n * 8 + 5]!; yy = gpu[n * 8 + 6]!;
+      } else {
+        const axes = gaussianRotationAxes(this.data.rotations[rot]!, this.data.rotations[rot + 1]!,
+          this.data.rotations[rot + 2]!, this.data.rotations[rot + 3]!);
+        const jx = [0, 1, 2].map((j) => (transform[j * 4]! * cw - cx * transform[j * 4 + 3]!) / (cw * cw) * width / 2);
+        const jy = [0, 1, 2].map((j) => (transform[j * 4 + 1]! * cw - cy * transform[j * 4 + 3]!) / (cw * cw) * height / 2);
+        for (let j = 0; j < 3; j++) {
+          const a = axes[j]!, scale = this.data.scales[pos + j]!;
+          const u = (jx[0]! * a[0]! + jx[1]! * a[1]! + jx[2]! * a[2]!) * scale;
+          const v = (jy[0]! * a[0]! + jy[1]! * a[1]! + jy[2]! * a[2]!) * scale;
+          xx += u * u; xy += u * v; yy += v * v;
+        }
       }
       if (!Number.isFinite(xx) || !Number.isFinite(xy) || !Number.isFinite(yy)) throw new RangeError("projected splat covariance must remain finite");
       const delta = Math.hypot(xx - yy, 2 * xy), major = Math.max(0, (xx + yy + delta) / 2), minor = Math.max(0, (xx + yy - delta) / 2);
@@ -720,6 +802,7 @@ export class GaussianSplatRenderer {
     this.disposed = true;
     this.gpuSort = null;
     this.gpuSortReady = undefined;
+    this.projectionReady = undefined;
     this.scratch = new Float32Array(0);
     this.program.dispose(); this.instances.dispose(); this.quad.dispose();
   }

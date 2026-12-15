@@ -34,15 +34,18 @@ test.describe(`parity: array camera (${backend})`, () => {
       canvas.height = height;
       document.body.append(canvas);
       const renderer = await Renderer.create({ backend, canvas, width, height, clearColor: [0, 0, 0, 1], preserveDrawingBuffer: true });
-      // The frame as bytes, rows bottom-up (the order a framebuffer read gives), copied out through
-      // a 2D canvas in the same task as the draw. This works on both back ends.
+      // Freeze the presented image synchronously. Direct drawImage(GPUCanvas)
+      // can see a transparent surface before Chromium resolves the GPU copy.
       const scratch = document.createElement("canvas");
       scratch.width = width;
       scratch.height = height;
       const scratchContext = scratch.getContext("2d", { willReadFrequently: true })!;
-      const readFrame = (): Uint8Array => {
+      const readFrame = async (url: string): Promise<Uint8Array> => {
         scratchContext.clearRect(0, 0, width, height);
-        scratchContext.drawImage(canvas, 0, 0);
+        const snapshot = new Image();
+        snapshot.src = url;
+        await snapshot.decode();
+        scratchContext.drawImage(snapshot, 0, 0);
         const top = scratchContext.getImageData(0, 0, width, height).data;
         const rows = new Uint8Array(top.length);
         for (let y = 0; y < height; y++) rows.set(top.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
@@ -66,7 +69,8 @@ test.describe(`parity: array camera (${backend})`, () => {
 
       const views = array.views(width, height);
       const diagnostics = renderer.render({ source: items, views });
-      const pixels: Uint8Array = readFrame();
+      const png = canvas.toDataURL("image/png");
+      const pixels = await readFrame(png);
       const classify = (r: number, g: number, b: number): number =>
         r > 180 && g < 80 && b < 80 ? 0 : g > 180 && r < 80 && b < 80 ? 1 : b > 180 && r < 80 && g < 80 ? 2 : r > 180 && g > 180 && b < 80 ? 3 : -1;
       // Per cell (bottom-left origin, as readPixels returns rows bottom-up): pixel count per colour and centroid.
@@ -87,12 +91,11 @@ test.describe(`parity: array camera (${backend})`, () => {
         }
         return { id: view.id, viewport: view.viewport, counts, centreX: total ? sumX / total : -1, centreY: total ? sumY / total : -1, aspect: view.camera.aspect };
       });
-      const png = canvas.toDataURL("image/png");
 
       // Changing one camera changes only its own cell.
       array.cameras[2]!.camera.transform.setPosition(80, 0, 2);
       renderer.render({ source: items, views: array.views(width, height) });
-      const after: Uint8Array = readFrame();
+      const after = await readFrame(canvas.toDataURL("image/png"));
       const changedPerCell = views.map((view: any) => {
         let changed = 0;
         const { x, y, width: w, height: h } = view.viewport;
@@ -107,32 +110,58 @@ test.describe(`parity: array camera (${backend})`, () => {
       const lit = items.map((item, i) => ({ ...item, material: new PBRMaterial({
         baseColor: [...colours[i]!, 1], metallic: 0, roughness: 1, emissiveColor: colours[i], emissiveStrength: 1
       }) }));
+      // Sample the submitted composite directly for the long replay. A 2D
+      // canvas snapshot can trail a WebGPU swapchain on physical adapters.
+      const target = renderer.device.createRenderTarget({ width, height, format: "rgba8", depth: false, label: "array-replay" });
+      const replay = [];
       for (const batch of [items, lit]) {
+        // R187-633. Check the entire RGBA footprint, including background and
+        // unclassified edge pixels that an ID histogram alone cannot check.
+        let reference: Uint8Array | undefined;
+        const frames = [];
+        const family = batch === items ? "unlit" : "pbr";
         for (let frame = 0; frame < 120; frame++) {
           for (let cell = 0; cell < 4; cell++) {
             array.cameras[cell]!.camera.transform.setPosition(((frame + cell) % 4) * 40, 0, 4);
           }
-          renderer.render({ source: { renderItems: batch, environmentLighting: false, shadow: false }, views: array.views(width, height) });
-          const image = readFrame();
+          const report = renderer.render({ source: { renderItems: batch, environmentLighting: false, shadow: false, renderTarget: target }, views: array.views(width, height) });
+          const image = await renderer.device.readRenderTarget({ target });
+          if (image.length !== width * height * 4) throw new Error(`${family} truncated frame ${frame}`);
+          reference ??= new Uint8Array(image);
+          const counts = [];
           for (let cell = 0; cell < 4; cell++) {
             const { x, y, width: w, height: h } = views[cell]!.viewport;
             const expected = (frame + cell) % 4;
+            const base = views[expected]!.viewport;
+            const delta = ((base.y - y) * width + base.x - x) * 4;
             let hits = 0;
             for (let py = y; py < y + h; py++) for (let px = x; px < x + w; px++) {
               const i = (py * width + px) * 4;
+              for (let c = i; c < i + 4; c++) {
+                if (image[c] !== reference[c + delta]) {
+                  throw new Error(`${family} ID ${expected} differs at pixel (${px}, ${py}) in cell ${cell}, frame ${frame}`);
+                }
+              }
               const actual = classify(image[i]!, image[i + 1]!, image[i + 2]!);
               if (actual === expected) hits++;
-              else if (actual >= 0) throw new Error(`stale ID ${actual} in cell ${cell}, frame ${frame}`);
+              else if (actual >= 0) throw new Error(`${family} stale ID ${actual} in cell ${cell}, frame ${frame}`);
             }
-            if (hits < 700 || hits > 1100) throw new Error(`cell ${cell}, frame ${frame} has ${hits} correct pixels`);
+            counts.push({ expected, hits });
+            if (hits < 700 || hits > 1100) {
+              const offset = ((y + h / 2) * width + x + w / 2) * 4;
+              throw new Error(`${family} cell ${cell}, frame ${frame} has ${hits} correct pixels, center ${image.slice(offset, offset + 4)}, draws ${report.drawCalls}, error ${report.lastError}`);
+            }
           }
+          frames.push({ frame, counts, drawCalls: report.drawCalls });
         }
+        replay.push({ family, frames });
         for (const item of batch) item.material.dispose();
       }
+      target.dispose();
       const active = renderer.device.kind;
       renderer.dispose();
       geometry.dispose();
-      return { cells, drawCalls: diagnostics.drawCalls, changedPerCell, png, active };
+      return { cells, replay, drawCalls: diagnostics.drawCalls, changedPerCell, png, active };
     }, { origin: server.origin, backend });
 
     mkdirSync("/tmp/parity-s06b-animation", { recursive: true });
@@ -140,6 +169,7 @@ test.describe(`parity: array camera (${backend})`, () => {
     writeFileSync(`/tmp/parity-s06b-animation/array-${backend}.json`, JSON.stringify({ ...result, png: undefined }, null, 1));
 
     expect(result.active).toBe(backend);
+    expect(result.replay.map(({ family, frames }) => [family, frames.length])).toEqual([["unlit", 120], ["pbr", 120]]);
     expect(result.cells.map((cell: { viewport: unknown }) => cell.viewport)).toEqual([
       { x: 0, y: 0, width: 160, height: 120 }, { x: 160, y: 0, width: 160, height: 120 },
       { x: 0, y: 120, width: 160, height: 120 }, { x: 160, y: 120, width: 160, height: 120 }

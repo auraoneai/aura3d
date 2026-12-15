@@ -58,66 +58,66 @@ export class PointerDevice {
   wheelX = 0;
   wheelY = 0;
 
-  private readonly contacts = new Map<number, ContactState>();
-  private readonly retired: ContactState[] = [];
-  private readonly cancellations: PointerCancellation[] = [];
-  private readonly cancelledButtons = new Set<number>();
-  private cancellationReason?: PointerCancellationReason;
-  private previousButtons = new Set<number>();
-  private pixelRatio = 1;
-  private primaryId?: number;
-  private lastCoordinates: PointerCoordinates = coordinates(0, 0, undefined, 1);
-  private lastTimestamp = 0;
-  private coordinateTarget?: PointerCoordinateTarget;
+  readonly #contacts = new Map<number, ContactState>();
+  readonly #retired: ContactState[] = [];
+  readonly #cancellations: PointerCancellation[] = [];
+  readonly #cancelledButtons = new Set<number>();
+  #cancellationReason?: PointerCancellationReason;
+  #previousButtons = new Set<number>();
+  #pixelRatio = 1;
+  #primaryId?: number;
+  #lastCoordinates: PointerCoordinates = coordinates(0, 0, undefined, 1);
+  #lastTimestamp = 0;
+  #coordinateTarget?: PointerCoordinateTarget;
 
   setDevicePixelRatio(value: number): void {
     if (!Number.isFinite(value) || value <= 0) throw new Error("Device pixel ratio must be positive");
-    this.pixelRatio = value;
+    this.#pixelRatio = value;
   }
 
   setCoordinateTarget(target?: PointerCoordinateTarget): void {
-    this.coordinateTarget = target;
+    this.#coordinateTarget = target;
   }
 
   move(event: PointerEventLike, target?: PointerCoordinateTarget): void {
     const id = event.pointerId ?? 0;
-    let contact = this.contacts.get(id);
+    let contact = this.#contacts.get(id);
     if (contact?.cancelled) return;
     const wasActive = (contact?.buttons.size ?? 0) > 0;
     // A mouse or pen can hover; a touch does not become active until pointerdown.
     if (!contact && event.pointerType === "touch") return;
     if (!contact) {
-      contact = this.createContact(event, target);
-      this.contacts.set(id, contact);
-      if (this.primaryId === undefined) this.primaryId = id;
+      contact = this.#createContact(event, target);
+      this.#contacts.set(id, contact);
+      if (this.#primaryId === undefined) this.#primaryId = id;
     } else {
-      this.moveContact(contact, event, target);
+      this.#moveContact(contact, event, target);
     }
-    this.updateOverTarget(contact, event, target);
+    this.#updateOverTarget(contact, event, target);
     // Pointer Events report extra mouse/pen chord changes on pointermove, not
     // as another pointerdown/up. A zero mask is left to pointerup/cancel so a
     // transient move cannot masquerade as an activation release.
     if (wasActive && contact.pointerType !== "touch" && event.buttons !== undefined && event.buttons > 0) {
-      this.syncButtons(contact, event.buttons);
+      this.#syncButtons(contact, event.buttons);
     }
-    if (![...this.contacts.values()].some(item => item.buttons.size > 0)) this.primaryId = id;
-    this.selectPrimary();
-    this.refreshPrimary();
+    if (![...this.#contacts.values()].some(item => item.buttons.size > 0)) this.#primaryId = id;
+    this.#selectPrimary();
+    this.#refreshPrimary();
   }
 
   down(event: PointerEventLike, target?: PointerCoordinateTarget): void {
     const id = event.pointerId ?? 0;
-    let contact = this.contacts.get(id);
+    let contact = this.#contacts.get(id);
     if (contact && contact.buttons.size === 0 && (contact.released.size > 0 || contact.cancelled)) {
-      this.retired.push(contact);
-      this.contacts.delete(id);
+      this.#retired.push(contact);
+      this.#contacts.delete(id);
       contact = undefined;
     }
     if (!contact) {
-      contact = this.createContact(event, target);
-      this.contacts.set(id, contact);
+      contact = this.#createContact(event, target);
+      this.#contacts.set(id, contact);
     } else {
-      this.moveContact(contact, event, target);
+      this.#moveContact(contact, event, target);
       if (contact.buttons.size === 0) {
         contact.startedAt = eventTime(event.timeStamp);
         contact.startClientX = event.clientX;
@@ -131,147 +131,147 @@ export class PointerDevice {
     contact.overTarget = true;
     if (!contact.buttons.has(button)) contact.pressed.add(button);
     contact.buttons.add(button);
-    this.cancelledButtons.delete(button);
-    if (contact.pointerType !== "touch" && event.buttons !== undefined && event.buttons > 0) this.syncButtons(contact, event.buttons);
-    const active = [...this.contacts.values()].filter(item => item.buttons.size > 0 && item.pointerType === "touch");
+    this.#cancelledButtons.delete(button);
+    if (contact.pointerType !== "touch" && event.buttons !== undefined && event.buttons > 0) this.#syncButtons(contact, event.buttons);
+    const active = [...this.#contacts.values()].filter(item => item.buttons.size > 0 && item.pointerType === "touch");
     if (active.length > 1) for (const item of active) item.hadMultipleContacts = true;
-    this.selectPrimary();
-    this.refreshPrimary();
+    this.#selectPrimary();
+    this.#refreshPrimary();
   }
 
   up(event: PointerEventLike, target?: PointerCoordinateTarget): void {
-    const contact = this.contacts.get(event.pointerId ?? 0);
+    const contact = this.#contacts.get(event.pointerId ?? 0);
     if (!contact || contact.buttons.size === 0) return;
-    this.moveContact(contact, event, target);
-    this.updateOverTarget(contact, event, target);
+    this.#moveContact(contact, event, target);
+    this.#updateOverTarget(contact, event, target);
     const released = event.buttons === 0 && contact.pointerType !== "touch" ? [...contact.buttons] : [event.button ?? 0];
     for (const button of released) {
       if (contact.buttons.delete(button)) {
         contact.released.add(button);
-        if (!this.currentButtons().has(button)) this.cancelledButtons.delete(button);
+        if (!this.#currentButtons().has(button)) this.#cancelledButtons.delete(button);
       }
     }
-    if (contact.buttons.size === 0 && !contact.overTarget) this.retire(contact);
-    this.selectPrimary();
-    this.refreshPrimary();
+    if (contact.buttons.size === 0 && !contact.overTarget) this.#retire(contact);
+    this.#selectPrimary();
+    this.#refreshPrimary();
   }
 
   cancel(event: PointerEventLike, reason: PointerCancellationReason = "pointercancel", target?: PointerCoordinateTarget): void {
-    const contact = this.contacts.get(event.pointerId ?? 0);
+    const contact = this.#contacts.get(event.pointerId ?? 0);
     if (!contact || contact.buttons.size === 0) return;
-    this.moveContact(contact, event, target);
-    this.cancelContact(contact, reason, eventTime(event.timeStamp));
-    this.selectPrimary();
-    this.refreshPrimary();
+    this.#moveContact(contact, event, target);
+    this.#cancelContact(contact, reason, eventTime(event.timeStamp));
+    this.#selectPrimary();
+    this.#refreshPrimary();
   }
 
   /** End hover when a pointer leaves the target; an active captured contact continues. */
   leave(event: PointerEventLike): void {
     const id = event.pointerId ?? 0;
-    const contact = this.contacts.get(id);
+    const contact = this.#contacts.get(id);
     if (!contact) return;
     contact.overTarget = false;
     if (contact.buttons.size > 0) return;
-    this.retire(contact);
-    this.selectPrimary();
-    this.refreshPrimary();
+    this.#retire(contact);
+    this.#selectPrimary();
+    this.#refreshPrimary();
   }
 
-  private retire(contact: ContactState): void {
+  #retire(contact: ContactState): void {
     const id = contact.id;
-    if (contact.released.size || contact.cancelled) this.retired.push(contact);
-    this.contacts.delete(id);
-    if (this.primaryId === id) this.primaryId = undefined;
+    if (contact.released.size || contact.cancelled) this.#retired.push(contact);
+    this.#contacts.delete(id);
+    if (this.#primaryId === id) this.#primaryId = undefined;
   }
 
   wheel(event: WheelEventLike, target?: PointerCoordinateTarget): void {
     this.wheelX += event.deltaX;
     this.wheelY += event.deltaY;
     if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
-      const primary = this.primaryId === undefined ? undefined : this.contacts.get(this.primaryId);
+      const primary = this.#primaryId === undefined ? undefined : this.#contacts.get(this.#primaryId);
       if (primary) {
         primary.clientX = event.clientX!;
         primary.clientY = event.clientY!;
-        primary.target = target ?? primary.target ?? this.coordinateTarget;
+        primary.target = target ?? primary.target ?? this.#coordinateTarget;
       }
-      this.lastCoordinates = coordinates(event.clientX!, event.clientY!, target ?? primary?.target ?? this.coordinateTarget, this.pixelRatio);
-      this.x = this.lastCoordinates.framebufferX;
-      this.y = this.lastCoordinates.framebufferY;
+      this.#lastCoordinates = coordinates(event.clientX!, event.clientY!, target ?? primary?.target ?? this.#coordinateTarget, this.#pixelRatio);
+      this.x = this.#lastCoordinates.framebufferX;
+      this.y = this.#lastCoordinates.framebufferY;
     }
-    this.lastTimestamp = eventTime(event.timeStamp);
+    this.#lastTimestamp = eventTime(event.timeStamp);
   }
 
   blur(reason: PointerCancellationReason = "blur", timestamp = eventTime()): void {
-    this.cancellationReason = reason;
-    for (const [id, contact] of this.contacts) {
-      if (contact.buttons.size > 0) this.cancelContact(contact, reason, timestamp);
-      else this.contacts.delete(id);
+    this.#cancellationReason = reason;
+    for (const [id, contact] of this.#contacts) {
+      if (contact.buttons.size > 0) this.#cancelContact(contact, reason, timestamp);
+      else this.#contacts.delete(id);
     }
-    this.selectPrimary();
-    this.refreshPrimary();
+    this.#selectPrimary();
+    this.#refreshPrimary();
   }
 
   snapshotData() {
     const buttonMap = new Map<number, ButtonState>();
-    for (const button of this.currentButtons()) buttonMap.set(button, { down: true, pressed: false, released: false });
-    const contacts = [...this.retired, ...this.contacts.values()].map((contact) => this.snapshotContact(contact));
-    const primary = this.primaryId === undefined ? undefined : this.contacts.get(this.primaryId);
-    this.refreshPrimary(); // also updates coordinates after target resizing or scrolling
+    for (const button of this.#currentButtons()) buttonMap.set(button, { down: true, pressed: false, released: false });
+    const contacts = [...this.#retired, ...this.#contacts.values()].map((contact) => this.#snapshotContact(contact));
+    const primary = this.#primaryId === undefined ? undefined : this.#contacts.get(this.#primaryId);
+    this.#refreshPrimary(); // also updates coordinates after target resizing or scrolling
     return {
       pointer: {
-        ...this.lastCoordinates,
+        ...this.#lastCoordinates,
         x: this.x,
         y: this.y,
         deltaX: this.deltaX,
         deltaY: this.deltaY,
         wheelX: this.wheelX,
         wheelY: this.wheelY,
-        timestamp: Math.max(this.lastTimestamp, primary?.timestamp ?? 0),
-        primaryId: this.primaryId,
+        timestamp: Math.max(this.#lastTimestamp, primary?.timestamp ?? 0),
+        primaryId: this.#primaryId,
         buttons: buttonMap,
         contacts,
         touches: contacts.filter((contact) => contact.pointerType === "touch" && contact.down),
-        cancellations: [...this.cancellations],
-        cancellationReason: this.cancellationReason
+        cancellations: [...this.#cancellations],
+        cancellationReason: this.#cancellationReason
       },
-      previousPointerButtons: new Set(this.previousButtons),
-      cancelledPointerButtons: new Set(this.cancelledButtons)
+      previousPointerButtons: new Set(this.#previousButtons),
+      cancelledPointerButtons: new Set(this.#cancelledButtons)
     };
   }
 
   endFrame(): void {
-    this.previousButtons = this.currentButtons();
-    this.retired.length = 0;
-    this.cancellations.length = 0;
-    this.cancelledButtons.clear();
-    this.cancellationReason = undefined;
-    for (const [id, contact] of this.contacts) {
+    this.#previousButtons = this.#currentButtons();
+    this.#retired.length = 0;
+    this.#cancellations.length = 0;
+    this.#cancelledButtons.clear();
+    this.#cancellationReason = undefined;
+    for (const [id, contact] of this.#contacts) {
       contact.pressed.clear();
       contact.released.clear();
       contact.deltaX = contact.deltaY = 0;
-      if (contact.buttons.size === 0 && (contact.pointerType === "touch" || contact.cancelled)) this.contacts.delete(id);
+      if (contact.buttons.size === 0 && (contact.pointerType === "touch" || contact.cancelled)) this.#contacts.delete(id);
       else contact.cancelled = false;
     }
-    this.selectPrimary();
+    this.#selectPrimary();
     this.deltaX = this.deltaY = 0;
     this.wheelX = this.wheelY = 0;
   }
 
-  private createContact(event: PointerEventLike, target?: PointerCoordinateTarget): ContactState {
+  #createContact(event: PointerEventLike, target?: PointerCoordinateTarget): ContactState {
     const time = eventTime(event.timeStamp);
-    this.lastTimestamp = time;
+    this.#lastTimestamp = time;
     return {
       id: event.pointerId ?? 0, pointerType: event.pointerType || "mouse", overTarget: true, clientX: event.clientX, clientY: event.clientY,
       startClientX: event.clientX, startClientY: event.clientY, maxClientDistance: 0, hadMultipleContacts: false, timestamp: time, startedAt: time,
-      target: target ?? this.coordinateTarget, deltaX: 0, deltaY: 0,
+      target: target ?? this.#coordinateTarget, deltaX: 0, deltaY: 0,
       buttons: new Set(), pressed: new Set(), released: new Set(), cancelled: false
     };
   }
 
-  private moveContact(contact: ContactState, event: PointerEventLike, target?: PointerCoordinateTarget): void {
-    const actualTarget = target ?? contact.target ?? this.coordinateTarget;
-    const previous = coordinates(contact.clientX, contact.clientY, actualTarget, this.pixelRatio);
-    const next = coordinates(event.clientX, event.clientY, actualTarget, this.pixelRatio);
+  #moveContact(contact: ContactState, event: PointerEventLike, target?: PointerCoordinateTarget): void {
+    const actualTarget = target ?? contact.target ?? this.#coordinateTarget;
+    const previous = coordinates(contact.clientX, contact.clientY, actualTarget, this.#pixelRatio);
+    const next = coordinates(event.clientX, event.clientY, actualTarget, this.#pixelRatio);
     contact.deltaX += next.framebufferX - previous.framebufferX;
     contact.deltaY += next.framebufferY - previous.framebufferY;
     contact.clientX = event.clientX;
@@ -279,33 +279,33 @@ export class PointerDevice {
     contact.maxClientDistance = Math.max(contact.maxClientDistance, Math.hypot(event.clientX - contact.startClientX, event.clientY - contact.startClientY));
     contact.target = actualTarget;
     contact.timestamp = eventTime(event.timeStamp);
-    this.lastTimestamp = contact.timestamp;
+    this.#lastTimestamp = contact.timestamp;
   }
 
-  private updateOverTarget(contact: ContactState, event: PointerEventLike, target?: PointerCoordinateTarget): void {
+  #updateOverTarget(contact: ContactState, event: PointerEventLike, target?: PointerCoordinateTarget): void {
     const rect = (target ?? contact.target)?.getBoundingClientRect?.();
     contact.overTarget = !rect || (event.clientX >= rect.left && event.clientX < rect.left + rect.width &&
       event.clientY >= rect.top && event.clientY < rect.top + rect.height);
   }
 
-  private cancelContact(contact: ContactState, reason: PointerCancellationReason, timestamp: number): void {
+  #cancelContact(contact: ContactState, reason: PointerCancellationReason, timestamp: number): void {
     const buttons = [...contact.buttons];
     contact.buttons.clear();
     contact.cancelled = true;
     contact.timestamp = timestamp;
-    this.lastTimestamp = timestamp;
-    const remaining = this.currentButtons();
-    for (const button of buttons) if (!remaining.has(button)) this.cancelledButtons.add(button);
-    this.cancellations.push(Object.freeze({ id: contact.id, reason, timestamp }));
+    this.#lastTimestamp = timestamp;
+    const remaining = this.#currentButtons();
+    for (const button of buttons) if (!remaining.has(button)) this.#cancelledButtons.add(button);
+    this.#cancellations.push(Object.freeze({ id: contact.id, reason, timestamp }));
   }
 
-  private currentButtons(): Set<number> {
+  #currentButtons(): Set<number> {
     const result = new Set<number>();
-    for (const contact of this.contacts.values()) for (const button of contact.buttons) result.add(button);
+    for (const contact of this.#contacts.values()) for (const button of contact.buttons) result.add(button);
     return result;
   }
 
-  private syncButtons(contact: ContactState, mask: number): void {
+  #syncButtons(contact: ContactState, mask: number): void {
     const next = new Set<number>();
     const maskByButton = [1, 4, 2, 8, 16];
     for (let button = 0; button < maskByButton.length; button++) if (mask & maskByButton[button]!) next.add(button);
@@ -313,34 +313,34 @@ export class PointerDevice {
       if (!next.has(button)) { contact.buttons.delete(button); contact.released.add(button); }
     }
     for (const button of next) {
-      if (!contact.buttons.has(button)) { contact.buttons.add(button); contact.pressed.add(button); this.cancelledButtons.delete(button); }
+      if (!contact.buttons.has(button)) { contact.buttons.add(button); contact.pressed.add(button); this.#cancelledButtons.delete(button); }
     }
   }
 
-  private selectPrimary(): void {
-    const current = this.primaryId === undefined ? undefined : this.contacts.get(this.primaryId);
+  #selectPrimary(): void {
+    const current = this.#primaryId === undefined ? undefined : this.#contacts.get(this.#primaryId);
     if (current?.buttons.size) return;
-    const active = [...this.contacts.values()].find((contact) => contact.buttons.size > 0);
-    if (active) this.primaryId = active.id;
-    else if (!current || current.cancelled) this.primaryId = undefined;
+    const active = [...this.#contacts.values()].find((contact) => contact.buttons.size > 0);
+    if (active) this.#primaryId = active.id;
+    else if (!current || current.cancelled) this.#primaryId = undefined;
   }
 
-  private refreshPrimary(): void {
-    const primary = this.primaryId === undefined ? undefined : this.contacts.get(this.primaryId);
+  #refreshPrimary(): void {
+    const primary = this.#primaryId === undefined ? undefined : this.#contacts.get(this.#primaryId);
     if (!primary) {
       this.deltaX = this.deltaY = 0;
       return;
     }
-    this.lastCoordinates = coordinates(primary.clientX, primary.clientY, primary.target, this.pixelRatio);
-    this.x = this.lastCoordinates.framebufferX;
-    this.y = this.lastCoordinates.framebufferY;
+    this.#lastCoordinates = coordinates(primary.clientX, primary.clientY, primary.target, this.#pixelRatio);
+    this.x = this.#lastCoordinates.framebufferX;
+    this.y = this.#lastCoordinates.framebufferY;
     this.deltaX = primary.deltaX;
     this.deltaY = primary.deltaY;
   }
 
-  private snapshotContact(contact: ContactState): PointerContact {
-    const point = coordinates(contact.clientX, contact.clientY, contact.target, this.pixelRatio);
-    const start = coordinates(contact.startClientX, contact.startClientY, contact.target, this.pixelRatio);
+  #snapshotContact(contact: ContactState): PointerContact {
+    const point = coordinates(contact.clientX, contact.clientY, contact.target, this.#pixelRatio);
+    const start = coordinates(contact.startClientX, contact.startClientY, contact.target, this.#pixelRatio);
     const buttons = new Map<number, ButtonState>();
     for (const button of new Set([...contact.buttons, ...contact.pressed, ...contact.released])) {
       buttons.set(button, Object.freeze({ down: contact.buttons.has(button), pressed: contact.pressed.has(button), released: contact.released.has(button) }));

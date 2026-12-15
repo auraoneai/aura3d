@@ -6,6 +6,7 @@ import type { PhysicsWorld as PhysicsWorldType } from "../../../packages/physics
 // These were missing from the isolated entry. Identity against the legacy
 // facade protects existing class checks and function behavior on each leaf.
 const restoredLegacyValues = [
+  "clips", "materials", "probes", "lighting", "shadowViewer", "rippleMaterial", "skyDomeMaterial",
   "A3DAppLifecycle", "A3DRenderer", "AnimationClip", "AnimationLayer", "AnimationMixer", "AnimationTrack",
   "GLTFLoader", "Renderer", "SPATIAL_DOM_LABEL_CAPABILITY", "captureAuraAppScreenshot", "captureScreenshot",
   "compositeMetallicRoughnessPixels", "createA3DApp", "createAssetCompatibilityReport", "createAssetDiagnostics",
@@ -190,6 +191,37 @@ describe("versioned isolated physics entry", () => {
     }
   }, 30_000);
 
+  it("uses the isolated app provider for stage and model viewer mounts", async () => {
+    vi.resetModules();
+    type CreateApp = typeof import("../../../packages/engine/src/agent-api/app/createAuraAppCore.js").createAuraAppWithPhysicsWorldAccess;
+    const mount = vi.fn<CreateApp>(() => { throw new Error("isolated mount"); });
+    const legacy = vi.fn();
+    vi.doMock("../../../packages/engine/src/agent-api/app/createAuraAppCore.js", async original => ({
+      ...await original<typeof import("../../../packages/engine/src/agent-api/app/createAuraAppCore.js")>(),
+      createAuraAppWithPhysicsWorldAccess: mount
+    }));
+    vi.doMock("../../../packages/engine/src/agent-api/app/createAuraApp.js", () => ({ createAuraApp: legacy }));
+    try {
+      const v5 = await import("@aura3d/engine/v5");
+      const { v5PhysicsWorldAccess } = await import("@aura3d/engine/v5/context");
+      const canvas = {} as HTMLCanvasElement;
+      const { refs } = v5.defineModelAssets({ piece: { url: "/piece.glb", sha256: "a".repeat(64) } }, { license: "CC0" });
+      await expect(v5.defineStage({ objects: {} })(canvas)).rejects.toThrow("isolated mount");
+      await expect(v5.defineModelViewer({ asset: refs.piece })(canvas)).rejects.toThrow("isolated mount");
+      expect(mount).toHaveBeenCalledTimes(2);
+      for (const [provider, target, options] of mount.mock.calls) {
+        expect(provider).toBe(v5PhysicsWorldAccess);
+        expect(target).toBe(canvas);
+        expect(options.autoStart).toBe(false);
+      }
+      expect(legacy).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock("../../../packages/engine/src/agent-api/app/createAuraAppCore.js");
+      vi.doUnmock("../../../packages/engine/src/agent-api/app/createAuraApp.js");
+      vi.resetModules();
+    }
+  }, 30_000);
+
   it("preserves the restored legacy value bindings and directs v5 games to the matching subpath", async () => {
     vi.resetModules();
     try {
@@ -209,6 +241,8 @@ describe("versioned isolated physics entry", () => {
           expect(v5[name], name).toBe(legacyValues[name]);
         }
       }
+      expect(v5.defineStage).not.toBe(legacy.defineStage);
+      expect(v5.defineModelViewer).not.toBe(legacy.defineModelViewer);
       expect(v5.physics).not.toBe(legacy.physics);
       expect(v5.createGame).not.toBe(legacy.createGame);
 

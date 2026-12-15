@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG, IDLE, SplatTurfSim } from "../../../apps/showcase-splat-turf/src/sim";
-import { CAN_SCALE, buildWorld } from "../../../apps/showcase-splat-turf/src/world";
+import { CAN_SCALE, buildWorld, roadsidePropPose } from "../../../apps/showcase-splat-turf/src/world";
+import { fileLoader } from "./idol-file-loader";
 import { PAINT_BUCKET_NODE_IDS } from "../../../apps/showcase-splat-turf/src/art/idol";
 
 type Call = { matrices?: Float32Array; count?: number; position?: number[]; visible?: boolean; uniforms: Map<string, unknown>; pose?: unknown };
@@ -40,9 +41,35 @@ const instancesOf = (c: Call | undefined) => {
 };
 
 describe("splat turf Idol pickups are visible where the sim puts them", () => {
+  it("warms each bucket colour to its course peak and restores the opening transforms", () => {
+    const sim = new SplatTurfSim(7);
+    const { app, calls } = recordingApp();
+    const runtime = buildWorld({ sim, aspect: 16 / 9, loadHumanoid: fileLoader }).bind(app);
+    runtime.update(sim, 16 / 9);
+    const initial = PAINT_BUCKET_NODE_IDS.map((id) => calls.get(id)!.matrices!.slice());
+    runtime.warm(true);
+    const peak = PAINT_BUCKET_NODE_IDS.map((id) => calls.get(id)!.count!);
+    const rows = Array.from({ length: CONFIG.RUN_LENGTH + CONFIG.POOL_SEGMENTS }, (_, row) =>
+      [0, 1].map((side) => roadsidePropPose(row, side)?.variant));
+    const required = PAINT_BUCKET_NODE_IDS.map(() => 0);
+    for (let first = 0; first <= CONFIG.RUN_LENGTH; first++) {
+      const counts = PAINT_BUCKET_NODE_IDS.map(() => 0);
+      for (let row = first; row < first + CONFIG.POOL_SEGMENTS; row++) {
+        for (const variant of rows[row]!) {
+          if (variant !== undefined) counts[variant] = counts[variant]! + 1;
+        }
+      }
+      counts.forEach((n, i) => { required[i] = Math.max(required[i]!, n); });
+    }
+    expect(peak).toEqual(required);
+    expect(peak[0]).toBeGreaterThan(16);
+    runtime.warm(false);
+    expect(PAINT_BUCKET_NODE_IDS.map((id) => calls.get(id)!.matrices)).toEqual(initial);
+  });
+
   it("every live paint can and rival kart has a mounted, non-parked Idol instance at its sim position", () => {
     const sim = new SplatTurfSim(7);
-    const world = buildWorld({ sim, aspect: 16 / 9 });
+    const world = buildWorld({ sim, aspect: 16 / 9, loadHumanoid: fileLoader });
     const { app, calls } = recordingApp();
     const rt = world.bind(app);
     for (let i = 0; i < 10; i++) sim.advance(IDLE);

@@ -5,7 +5,7 @@ import type { UniformValue } from "./RenderDevice";
 import { legacyPhysicalDescriptor, physicalFeatureSet, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial";
 import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
-import { isTextureBinding, TextureBinding } from "./TextureBinding";
+import { isTextureBinding, TextureBinding, type TextureTransformDescriptor } from "./TextureBinding";
 import { DEFAULT_PBR_SHADER_NAME } from "./ShaderLibraryCore";
 
 export { DEFAULT_PBR_SHADER_NAME, DEFAULT_PBR_SHADER_MARKER } from "./ShaderLibraryCore";
@@ -20,6 +20,8 @@ export interface PBRSurfaceDetailOptions {
   readonly bumpFactor?: number;
   readonly bumpTexture?: TextureBinding;
   readonly bumpTextureTexCoord?: number;
+  /** EXT_materials_bump uses linear red height. Override only the supplied UV axes of a shared binding. */
+  readonly bumpTextureTransform?: TextureTransformDescriptor;
 }
 
 /**
@@ -43,18 +45,25 @@ export function pbrSurfaceDetailParameters(options: PBRSurfaceDetailOptions): Re
     u_retroreflection: options.retroreflection ?? 0,
     ...detailTextureParameters("u_diffuseRoughnessTexture", options.diffuseRoughnessTexture, diffuseCoord),
     u_bumpFactor: bumpFactor,
-    ...detailTextureParameters("u_bumpTexture", options.bumpTexture, bumpCoord)
+    ...detailTextureParameters("u_bumpTexture", options.bumpTexture, bumpCoord, options.bumpTextureTransform)
   };
 }
 
+export function pbrDetailAttributes(options: PBRSurfaceDetailOptions): string[] {
+  const coords = new Set<number>();
+  if (options.diffuseRoughnessTexture?.texture) coords.add(options.diffuseRoughnessTextureTexCoord ?? 0);
+  if (options.bumpTexture?.texture) coords.add(options.bumpTextureTexCoord ?? 0);
+  return [...coords].sort().map(coord => coord ? `a_uv${coord}` : "a_uv");
+}
+
 function detailTexCoord(value: number | undefined, label: string): number {
-  if (value !== undefined && value !== 0 && value !== 1) {
-    throw new RangeError(`PBR ${label} texture texCoord must be 0 or 1`);
+  if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 3)) {
+    throw new RangeError(`PBR ${label} texture texCoord must be in [0, 3]`);
   }
   return value ?? 0;
 }
 
-function detailTextureParameters(name: string, source: TextureBinding | undefined, texCoord: number): Record<string, UniformValue> {
+function detailTextureParameters(name: string, source: TextureBinding | undefined, texCoord: number, transform?: TextureTransformDescriptor): Record<string, UniformValue> {
   const binding = source ? new TextureBinding({
     name,
     texture: source.texture,
@@ -63,7 +72,11 @@ function detailTextureParameters(name: string, source: TextureBinding | undefine
     ready: source.ready,
     expectedColorSpace: "linear",
     expectedDimension: "2d",
-    transform: { offset: source.offset, scale: source.scale, rotation: source.rotation }
+    transform: {
+      offset: transform?.offset ?? source.offset,
+      scale: transform?.scale ?? source.scale,
+      rotation: transform?.rotation ?? source.rotation
+    }
   }) : undefined;
   return {
     ...(binding ? { [name]: binding } : {}),
@@ -101,6 +114,8 @@ export const PBR_SURFACE_DETAIL_UNIFORM_SCHEMA: readonly MaterialUniformDescript
 ];
 
 export interface PBRMaterialOptions extends PBRSurfaceDetailOptions {
+  /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+  readonly vertexColors?: "auto" | "on" | "off";
   readonly name?: string;
   readonly baseColor?: readonly [number, number, number, number];
   readonly renderState?: Partial<RenderState>;
@@ -175,6 +190,16 @@ export interface PBRProceduralEnvironmentMapOptions {
  */
 export class PBRMaterial extends Material {
   private readonly prd04Options: PBRMaterialOptions;
+
+  get vertexColors(): "auto" | "on" | "off" {
+    const mode = this.getParameter("u_vertexColorMode");
+    return mode === 1 ? "on" : mode === -1 ? "off" : "auto";
+  }
+
+  set vertexColors(mode: "auto" | "on" | "off") {
+    if (mode !== "auto" && mode !== "on" && mode !== "off") throw new RangeError("vertexColors must be auto, on or off");
+    this.setParameter("u_vertexColorMode", mode === "on" ? 1 : mode === "off" ? -1 : 0);
+  }
 
   constructor(options: PBRMaterialOptions = {}) {
     const baseColor = options.baseColor ?? [1, 1, 1, 1];
@@ -301,9 +326,7 @@ export class PBRMaterial extends Material {
       },
       requiredAttributes: [
         "a_position", "a_normal",
-        ...(options.diffuseRoughnessTexture?.texture || options.bumpTexture?.texture ? ["a_uv"] : []),
-        ...((options.diffuseRoughnessTexture?.texture && options.diffuseRoughnessTextureTexCoord === 1) ||
-          (options.bumpTexture?.texture && options.bumpTextureTexCoord === 1) ? ["a_uv1"] : [])
+        ...pbrDetailAttributes(options)
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,
@@ -366,6 +389,7 @@ export class PBRMaterial extends Material {
       ]
     });
     this.prd04Options = options;
+    if (options.vertexColors !== undefined) this.vertexColors = options.vertexColors;
   }
 
   set baseColor(value: readonly [number, number, number, number]) {

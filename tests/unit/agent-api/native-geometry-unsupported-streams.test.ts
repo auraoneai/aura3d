@@ -45,7 +45,7 @@ function expectUnsupported(action: () => unknown, field: string): void {
 }
 
 const unsupported: [string, unknown][] = [
-  ["tangents", new Float32Array(16)],
+  ["bitangents", new Float32Array(12)],
   ["joints", new Uint16Array(16)],
   ["weights", new Float32Array(16)],
   ["customStream", [10, 20, 30, 40]],
@@ -96,12 +96,30 @@ describe("geometry operations reject unsupported top-level fields", () => {
 
   it("revalidates a supported geometry after an untyped caller adds a stream", () => {
     const source = defineAuraCustomGeometry(quadInput());
-    const stream = new Float32Array(16);
-    Object.assign(source, { tangents: stream });
-    expectUnsupported(() => auraGeometryToNonIndexed(source), "tangents");
-    expectUnsupported(() => mergeAuraGeometries([source]), "tangents");
+    const stream = new Float32Array(12);
+    Object.assign(source, { bitangents: stream });
+    expectUnsupported(() => auraGeometryToNonIndexed(source), "bitangents");
+    expectUnsupported(() => mergeAuraGeometries([source]), "bitangents");
     expect(source.indices).toEqual([2, 1, 0, 2, 3, 1]);
-    expect((source as typeof source & { tangents: Float32Array }).tangents).toBe(stream);
+    expect((source as typeof source & { bitangents: Float32Array }).bitangents).toBe(stream);
+  });
+
+  it("keeps tangent handedness through both builders, deindex and merge", () => {
+    const tangents = [1, 0, 0, 1, 0, 1, 0, -1, -1, 0, 0, 1, 0, -1, 0, -1];
+    const input = { ...quadInput(), tangents: Float32Array.from(tangents) };
+    const fixed = defineAuraCustomGeometry(input);
+    const dynamic = defineAuraDynamicGeometry(input);
+    for (const spec of [fixed, dynamic]) {
+      expect(Array.from(normalizeGeometryAttributes(spec).tangents!)).toEqual(tangents);
+      const expanded = auraGeometryToNonIndexed(spec);
+      expect(Array.from(expanded.tangents!)).toEqual(input.indices.flatMap(i => tangents.slice(i * 4, i * 4 + 4)));
+      expect(auraGeometryToNonIndexed(expanded)).toBe(expanded);
+    }
+    expect(Array.from(mergeAuraGeometries([fixed, dynamic]).tangents!)).toEqual([...tangents, ...tangents]);
+    const bare = defineAuraCustomGeometry(quadInput());
+    expectUnsupported(() => mergeAuraGeometries([fixed, bare]), "tangents");
+    expectUnsupported(() => mergeAuraGeometries([bare, dynamic]), "tangents");
+    expect(() => defineAuraCustomGeometry({ ...input, tangents: tangents.slice(1) })).toThrow(/four finite components/);
   });
 
   it("rejects an enumerable symbol-keyed stream rather than copying or dropping it", () => {

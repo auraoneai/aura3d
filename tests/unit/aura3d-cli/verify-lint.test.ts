@@ -58,6 +58,8 @@ describe("verify lint rules", () => {
     expect(lint(`effects.fog({ color: "#fff", density: 0.02, particleCount: 500 });`)).toMatchObject([{ code: "LINT_EFFECT_OPTION_IGNORED", location: { line: 1 } }]);
     expect(codes(`effects.fog({ color: "#fff", density: 0.02, heightFalloff: 1 });`)).toEqual([]);
     expect(codes(`instances.model(assets.tree, { count: 3, lod: [1, 2] });`)).toEqual(["LINT_EFFECT_OPTION_IGNORED"]);
+    expect(codes(`effects.fog({ depth: "radial", interpolation: "smooth" });`)).toEqual([]);
+    expect(codes(`instances.model(assets.tree, { count: 3, embeddedLights: true });`)).toEqual([]);
     expect(codes(`effects.fog({ color: "#fff", particleCount: undefined });`)).toEqual([]);
   });
 
@@ -123,9 +125,9 @@ describe("verify lint rules", () => {
 
 describe("lint tables stay in step with the engine", () => {
   const engine = (path: string) => readFileSync(new URL(`../../../packages/engine/src/agent-api/${path}`, import.meta.url), "utf8");
-  test("reserved uniform names equal RESERVED_UNIFORM_NAMES in customMaterial.ts", () => {
-    // invariant: source must keep `const RESERVED_UNIFORM_NAMES = new Set([...])` in customMaterial.ts — LINT_UNIFORM_RESERVED must flag exactly the names the engine rejects, so a renamed or reshaped table fails here instead of drifting silently
-    const block = /const RESERVED_UNIFORM_NAMES = new Set\(\[([\s\S]*?)\]\)/.exec(engine("compiler/customMaterial.ts"))![1]!;
+  test("reserved uniform names equal RESERVED_UNIFORM_NAMES in customSpec.ts", () => {
+    // invariant: source must keep `const RESERVED_UNIFORM_NAMES = new Set([...])` in customSpec.ts — LINT_UNIFORM_RESERVED must flag exactly the names the engine rejects, so a renamed or reshaped table fails here instead of drifting silently
+    const block = /const RESERVED_UNIFORM_NAMES = new Set\(\[([\s\S]*?)\]\)/.exec(engine("materials/customSpec.ts"))![1]!;
     expect([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([...RESERVED_UNIFORM_NAMES].sort());
   });
   test("fog options equal FOG_OPTION_KEYS in effects.ts", () => {

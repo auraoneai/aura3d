@@ -11,7 +11,7 @@
  *    static scenes (moving === 0) always qualify.
  *  - SMAA 1x fills the gap: MSAA blocked by the pixel guard while TAA is not
  *    allowed.
- *  - FXAA is the C-27 Low default. An explicit FXAA request is honored only
+ *  - FXAA is the C-27 Low default. Unless exact is set, an explicit FXAA request is honored only
  *    when MSAA cannot run (tier has no MSAA samples, or the pixel guard
  *    blocks it): on an MSAA-capable tier MSAA wins instead
  *    (`FXAA_OVERRIDDEN_BY_MSAA`, 4.0 Live Fix E4) so authored FXAA can never
@@ -31,6 +31,7 @@ export type PostAntiAliasAuthoredMode = "auto" | "msaa" | "taa" | "smaa" | "ssaa
 export interface PostAntiAliasInput {
   readonly settings: AuraQualityTierSettings;
   readonly tier: AuraQualityTier;
+  readonly exact?: boolean;
   readonly authored: PostAntiAliasAuthoredMode;
   /** Currently rendered pixels (width × height after DSF/renderScale). */
   readonly renderPixels: number;
@@ -72,7 +73,7 @@ export function resolvePostAntiAlias(input: PostAntiAliasInput): PostAntiAliasRe
     // E4: FXAA is a no-MSAA-tier opt-in, not a downgrade switch. When the
     // tier can multisample within the pixel guard, MSAA wins and the
     // substitution is reported, never silent.
-    if (msaaCapable) return { mode: "msaa", sampleCount: 4, reason: "FXAA_OVERRIDDEN_BY_MSAA" };
+    if (!input.exact && msaaCapable) return { mode: "msaa", sampleCount: 4, reason: "FXAA_OVERRIDDEN_BY_MSAA" };
     return { mode: "fxaa", sampleCount: 1 };
   }
   if (authored === "smaa") return { mode: "smaa", sampleCount: 1 };
@@ -108,3 +109,5 @@ export function resolvePostAntiAlias(input: PostAntiAliasInput): PostAntiAliasRe
   // TAA for a `postAntiAlias: "none"` tier — SMAA 1x is the substitute.
   return { mode: "smaa", sampleCount: 1, reason: pinnedSampleCount === 1 ? "MSAA_SAMPLE_COUNT_PINNED" : "msaa-pixel-guard" };
 }
+
+export { webgpuTaaEligible } from "../renderer/webgpuTaaEligible";

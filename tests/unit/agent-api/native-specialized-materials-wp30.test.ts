@@ -4,18 +4,19 @@ import { describe, expect, it } from "vitest";
 import { material, texture } from "../../../packages/engine/src/public/index";
 
 describe("WP-30 specialized public materials", () => {
-  it("exports option types through both public barrels", () => {
+  it("exports option types through the renderer subpath and both public barrels", () => {
     const names = ["AuraMatcapMaterialOptions", "AuraDepthPreviewMaterialOptions", "AuraDistanceMaterialOptions", "AuraShadowMaterialOptions"];
     for (const [path, source] of [
       ["packages/engine/src/agent-api/index.ts", "./nodes/material.js"],
-      ["packages/engine/src/public/index.ts", "../agent-api/index.js"]
+      ["packages/engine/src/public/renderer.ts", "../agent-api/index.js"],
+      ["packages/engine/src/public/index.ts", "./renderer.js"]
     ]) {
       const file = ts.createSourceFile(path!, readFileSync(path!, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
       const exports = file.statements.flatMap((statement) => {
         if (!ts.isExportDeclaration(statement) || !statement.isTypeOnly ||
             !statement.moduleSpecifier || !ts.isStringLiteral(statement.moduleSpecifier) ||
             statement.moduleSpecifier.text !== source || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) return [];
-        return statement.exportClause.elements.map((element) => element.name.text);
+        return statement.exportClause.elements.map((element) => element.propertyName?.text === undefined || element.propertyName.text === element.name.text ? element.name.text : undefined);
       });
       expect(exports, path).toEqual(expect.arrayContaining(names));
     }

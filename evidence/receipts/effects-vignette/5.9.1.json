@@ -1,0 +1,38 @@
+{
+  "capability": "effects-vignette",
+  "version": "5.9.1",
+  "gitSha": "3da381e88c989eb1e804b80b27b70287e3d110ef",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "tests/browser/receipts-harness.ts effectScene(): typed GLB subject, floor, reference bar, far colour block, one directional light, neutral display grade in control, tier defaults disabled",
+  "frames": [
+    {
+      "file": "evidence/receipts/_shared/5.9.1/fx-baseline.png",
+      "sha256": "f27884107ae1965f60c725213712fbfbcc0cbe2b1e68fafb86db65905bbc6822",
+      "meanLuma": 82.9912,
+      "nonBlackRatio": 0.9829,
+      "label": "effect off (baseline)"
+    },
+    {
+      "file": "evidence/receipts/effects-vignette/5.9.1/fx-vignette.png",
+      "sha256": "a2a68b4d25e0a9c2a783fccb872b0263fde9a59f35cd5940abb6a41ad34757f8",
+      "meanLuma": 60.8792,
+      "nonBlackRatio": 0.8042,
+      "label": "effect on (fx-vignette)"
+    }
+  ],
+  "tests": [
+    "tests/browser/effects-receipts.spec.ts"
+  ],
+  "date": "2026-12-15T05:11:35.704Z",
+  "checks": {
+    "noRuntimeErrors": true,
+    "drew": true,
+    "cornersDarker": true,
+    "centreNearlyUnchanged": true,
+    "changedPixelFractionAtLeast2pc": true,
+    "changedPixelFraction": 0.7489,
+    "meanAbsoluteChannelDelta": 22.5525,
+    "meanLumaDelta": -22.112,
+    "actualPasses": "tone-mapping,color-grade"
+  }
+}

@@ -4,6 +4,7 @@
 // (flight/patrol/drones/weapons/ghost) plus the extracted course data and
 // Rapier sensor layer; the scene, HUD, input, and evidence are new.
 import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
 // the sci-fi-telemetry HUD theme, the flight touch preset, and sfx cues.
@@ -19,7 +20,7 @@ import { gradeRank, PATROL_COUNT, type GradeBreakdown, type PatrolGrade } from "
 import { encodeControlFrame } from "./gameplay/weapons";
 import { createFlightPresenter } from "./present-motion";
 import { createLandedMotion, landedPose, leavePad, stepFlying, stepLanded } from "./landed-motion";
-import { HULL_MAX, IMPACT_LIFE, LANDING, PatrolSortie, SPAWN, type SortieEvent } from "./gameplay/sortie";
+import { HULL_MAX, IMPACT_LIFE, LANDING, PatrolSortie, SPAWN, type SortieEvent, type SortieState } from "./gameplay/sortie";
 import { createAccessibleHud } from "./a11y-hud";
 import { eulerAlongY, eulerFromBasis as eulerFromBasisLocal, heroPose } from "./pose";
 import {
@@ -40,16 +41,18 @@ import {
 
 declare global {
   interface Window {
+    __gameEvidence?: unknown;
     __aura3dGameSnapshot?: PatrolWingEvidence;
     __AURA3D_SHOWCASE_PATROL_WING__?: PatrolWingEvidence;
   }
 }
 
-type SortieState = "preflight" | "patrol" | "graded" | "incomplete" | "crashed" | "shot-down" | "complete";
-
 interface PatrolWingEvidence {
   readonly framed: boolean;
   readonly state: SortieState;
+  readonly phase: PatrolSortie["phase"];
+  readonly paused: boolean;
+  readonly autoplay: boolean;
   readonly frame: number;
   readonly score: number;
   readonly patrol: number;
@@ -129,12 +132,15 @@ const hudBindings = [
 // Latest published snapshot, read by the createGame evidence section below.
 let latestSnapshot: PatrolWingEvidence | undefined;
 
+const readSnapshot = () => latestSnapshot;
 Object.defineProperty(window, "__AURA3D_SHOWCASE_PATROL_WING__", {
   configurable: true,
-  get: () => latestSnapshot
+  get: readSnapshot
 });
 
+const { renderer } = labAppOptions(readLabFlags());
 const patrolGame = createGame({
+  ...(renderer ? { renderer } : {}),
   id: "showcase-patrol-wing",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
@@ -475,7 +481,7 @@ const safetyNet = installSafetyNet({
 });
 
 let qaReady = false;
-installQaHooks("patrol-wing", {
+const hooks = installQaHooks("patrol-wing", {
   ready: () => qaReady,
   state: () => latestSnapshot ?? { status: "booting" },
   input,
@@ -753,7 +759,11 @@ let airborneTime = 0;
 function renderHud(): void {
   airborneTime = sortie.state === "preflight" ? 0 : airborneTime + 1 / 60;
   a11yHud.setLegendVisible(sortie.state === "preflight" || (sortie.state === "patrol" && airborneTime < 4));
-  if (sortie.state === "preflight" && sortie.patrol === 1) objective = takeoffObjective();
+  if (sortie.state === "preflight" && sortie.patrol === 1) {
+    objective = sortie.phase === "run-up"
+      ? usingTouch() ? "Keep holding Boost to lift off." : "Keep holding ↑ or W to lift off."
+      : takeoffObjective();
+  }
   const score = scoreValue();
   patrolGame.hud.set("score", score);
   patrolGame.hud.set("speed", Math.round(sortie.flight.speed * 3.6));
@@ -786,6 +796,9 @@ function publishEvidence(): void {
     // Framed once the renderer submits draw calls for the mounted island.
     framed: diagnostics.drawCalls > 0,
     state: sortie.state,
+    phase: sortie.phase,
+    paused,
+    autoplay: autoplayEnabled,
     frame,
     score,
     patrol: sortie.patrol,
@@ -838,6 +851,7 @@ function publishEvidence(): void {
   };
   latestSnapshot = snapshot;
   window.__aura3dGameSnapshot = snapshot;
+  window.__gameEvidence = snapshot;
 }
 
 function audioEvidence(): PatrolWingEvidence["audio"] {
@@ -864,14 +878,39 @@ publishEvidence();
 // have been drawn behind it, so the first thing the player sees is the lit
 // airbase, never a black canvas. A timeout lifts it even if ready() stalls.
 const veil = document.getElementById("pw-veil");
+let disposed = false;
+let veilFrame = 0;
+let removeTimer: number | undefined;
 const liftVeil = (): void => {
   if (!veil || veil.classList.contains("pw-gone")) return;
   veil.classList.add("pw-gone");
-  window.setTimeout(() => veil.remove(), 700);
+  removeTimer = window.setTimeout(() => veil.remove(), 700);
 };
-window.setTimeout(liftVeil, 15000);
+const veilTimeout = window.setTimeout(liftVeil, 15000);
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed" || disposed) return;
+  disposed = true;
+  qaReady = false;
+  window.clearTimeout(veilTimeout);
+  window.clearTimeout(removeTimer);
+  cancelAnimationFrame(veilFrame);
+  veil?.remove();
+  safetyNet.dispose();
+  a11yHud.dispose();
+  handles.clear();
+  hooks.uninstall();
+  if (window.__gameEvidence === latestSnapshot) delete window.__gameEvidence;
+  if (window.__aura3dGameSnapshot === latestSnapshot) delete window.__aura3dGameSnapshot;
+  if (Object.getOwnPropertyDescriptor(window, "__AURA3D_SHOWCASE_PATROL_WING__")?.get === readSnapshot) {
+    delete window.__AURA3D_SHOWCASE_PATROL_WING__;
+  }
+  latestSnapshot = undefined;
+});
 void patrolGame.ready().then(() => {
+  if (disposed) return;
   qaReady = true;
   publishEvidence();
-  requestAnimationFrame(() => requestAnimationFrame(liftVeil));
+  veilFrame = requestAnimationFrame(() => { veilFrame = requestAnimationFrame(liftVeil); });
+}, (error: unknown) => {
+  if (!disposed) throw error;
 });

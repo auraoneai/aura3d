@@ -1,3 +1,4 @@
+import { drawStateOf } from "../sceneMath.js";
 /**
  * SG-02 / parity-L5 — `batched.mesh` (three.js `BatchedMesh` parity) and the
  * shared dense-instance state that also backs `instances.mesh` (SG-01).
@@ -25,7 +26,7 @@
  * C-07 `InstanceBufferLike.setMatrices/setColors` contract — writes are the
  * real GPU-write path (L5-01), not a decompose-to-spec stub.
  */
-import { Geometry, Renderer, WebGL2Device } from "@aura3d/rendering";
+import { Geometry, Renderer, type WebGL2Device } from "@aura3d/rendering";
 import type { Bounds3 } from "@aura3d/rendering";
 import { createEngineBatchInstanceItem, createEnginePackedBatchItem, packedLoopProducerMemberCurrent, rememberPackedLoopMember, registerBatchedDrawShader, transferPackedLoopMember } from "@aura3d/rendering";
 import type { PackedGeometryLease, RenderItem } from "@aura3d/rendering";
@@ -33,7 +34,7 @@ import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import type { NodeHandler, RenderSourceContributions, SceneCompileContext } from "../../contracts/compiler.js";
 import { registerNodeHandler } from "../../contracts/compiler.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
-import { assertDepthPreviewTarget } from "./depthPreviewTarget.js";
+import { assertDepthPreviewTarget, surfaceOutputs } from "./depthPreviewTarget.js";
 import { sourceSceneNodeOf } from "../compiler/sceneGraph.js";
 import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
 import { packInstanceFields } from "./instanceAttributes.js";
@@ -42,7 +43,7 @@ import { lazyNamespace } from "../lazyNamespace.js";
 import { colorToRgba } from "../colorUtils.js";
 import { createModelMatrix } from "../sceneMath.js";
 import { getMaterialClipping } from "./scene.js";
-import { createProductionPrimitiveGeometry, createProductionPrimitiveMaterial } from "../compiler/primitives.js";
+import { createProductionPrimitiveGeometry, createProductionPrimitiveMaterial, prepareBatchedPrimitiveMaterial } from "../compiler/primitives.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, upgradeProductionPrimitiveResource } from "../compiler/textures.js";
 import type { ProductionRuntimePrimitiveResource } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
@@ -131,7 +132,8 @@ export interface AuraBatchedEmitReport {
 const SHARED_DEFAULT_MATERIAL = Object.freeze({ name: "a3d-batched-default" });
 
 function pseudoNodeFor(node: AuraBatchedNode, instances: readonly unknown[] | undefined): AuraPrimitiveNode {
-  return { kind: "primitive", primitive: "box", material: node.material, ...(instances ? { instances: instances as AuraPrimitiveNode["instances"] } : {}) } as AuraPrimitiveNode;
+  return { kind: "primitive", primitive: "box", material: node.material?.kind === "depth-preview" && node.material.depthPreview
+    ? { ...node.material, depthPreview: { packing: "normalized", ...node.material.depthPreview } } : node.material, ...(instances ? { instances: instances as AuraPrimitiveNode["instances"] } : {}) } as AuraPrimitiveNode;
 }
 
 
@@ -227,10 +229,13 @@ function assertSingleBatchMaterial(node: AuraBatchedNode): void {
   }
 }
 
+const isWebGL2Device = (Renderer as unknown as Record<symbol, (device: unknown) => device is WebGL2Device>)[
+  Symbol.for("@aura3d/rendering/is-webgl2-device/v1")];
+
 /** Select a recoverable logical route only for an actual capable renderer. */
 function packedBatchedExecutionAvailable(ctx: SceneCompileContext): boolean {
   try {
-    if (!(ctx.renderer instanceof Renderer) || !(ctx.renderer.device instanceof WebGL2Device)) return false;
+    if (!(ctx.renderer instanceof Renderer) || !isWebGL2Device?.(ctx.renderer.device)) return false;
     const device = ctx.renderer.device;
     return device.supportsMultiDrawElementsInstanced() && device.supportsSubmittedWorkCompletion();
   } catch { return false; }
@@ -249,7 +254,7 @@ export function resolveBatchedMode(state: BatchedMeshState, node: AuraBatchedNod
   // Depth uses logical members. A clipped batch either keeps those members
   // or falls back to per-geometry instancing when frame ownership is absent.
   const materialClipping = getMaterialClipping(node.material) !== undefined;
-  const sceneClipping = (ctx as SceneCompileContext & { readonly auraBatchSceneClipping?: boolean }).auraBatchSceneClipping === true;
+  const sceneClipping = !!drawStateOf(node)?.inheritedClipping?.length || (ctx as SceneCompileContext & { readonly auraBatchSceneClipping?: boolean }).auraBatchSceneClipping === true;
   if (materialClipping || sceneClipping) {
     // A capable renderer can retain individual members while clipping or a
     // later material resolver is active. No packed shader is needed here.
@@ -341,6 +346,8 @@ export function createBatchedLoopItems(
         // an authored Infinity is meaningful on geometry but not as an item
         // override on either pass.
         ...(member.sourceDrawRange === undefined ? {} : { drawRange: member.sourceRange }),
+        ...drawStateOf(node),
+        ...surfaceOutputs(node.material),
         ...(materialClipping ? { materialClipping } : {}),
         ...(node.name === undefined ? {} : { label: node.name }),
         ...(morphTargets && morphWeights ? { morphTargets, morphWeights } : {}),
@@ -440,11 +447,13 @@ function emitBatchedItems(
         colors.set(state.colors.subarray(slot * 4, slot * 4 + 4), i * 4);
       });
       const scalarMaterial = state.materialFor(materialKey, () => createProductionPrimitiveMaterial(pseudo));
-      const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial);
+      const material = prepareBatchedPrimitiveMaterial(batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial), node.material);
       const morphTargets = weights ? geometryMorphTargetsToDeltas(geometry) : undefined;
       const item = {
         geometry,
         material: material as RenderItem["material"],
+        ...drawStateOf(node),
+        ...surfaceOutputs(node.material),
         ...(materialClipping ? { materialClipping } : {}),
         ...(morphTargets && weights ? { morphTargets, morphWeights: weights } : {}),
         modelMatrix: nodeModel,
@@ -468,7 +477,7 @@ function emitBatchedItems(
   // The compiled frame owns this lease until consumers finish or discard it.
   const pseudo = pseudoNodeFor(node, undefined);
   const scalarMaterial = state.materialFor(node.material ?? SHARED_DEFAULT_MATERIAL, () => createProductionPrimitiveMaterial(pseudo));
-  const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial) as RenderItem["material"];
+  const material = prepareBatchedPrimitiveMaterial(batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial), node.material) as RenderItem["material"];
   const prepared = createBatchedLoopItems(state, node, nodeModel, material, mountOwner, readLiveNodeWorld, true, mode, sortCamera);
   // Each public marker retains one logical member. It is expanded before
   // culling or observers and does not itself authorize a native draw.

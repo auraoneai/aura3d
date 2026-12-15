@@ -1,3 +1,4 @@
+import { environmentLookupMatrix, type EnvironmentRotation } from "@aura3d/scene";
 /**
  * A3DEnvironment uniform packer (PRD-02 §6.10/§8.1): produces the loose
  * uniform set the `a3d_prd02_lighting_ibl` chunk samples — specular cube,
@@ -33,12 +34,16 @@ export interface A3DEnvironmentUniformInput {
   readonly probe: Pick<EnvironmentProbe, "specularCube" | "mipCount" | "sh9"> | null;
   readonly ambient?: { readonly color: readonly [number, number, number]; readonly intensity: number };
   readonly hemisphere?: {
+    readonly probeSH?: Float32Array;
     readonly sky: readonly [number, number, number];
     readonly ground: readonly [number, number, number];
     readonly intensity: number;
     readonly direction?: readonly [number, number, number];
   };
   readonly rotation?: number;
+  readonly orientation?: EnvironmentRotation;
+  readonly blend?: { readonly next: EnvironmentProbe; readonly weight: number };
+  readonly localCube?: boolean;
   readonly diffuseIntensity?: number;
   readonly specularIntensity?: number;
 }
@@ -68,13 +73,28 @@ export function packA3DEnvironmentUniforms(input: A3DEnvironmentUniformInput): A
   }));
   uniforms.set("u_envMipCount", probe?.mipCount ?? 1);
   uniforms.set("u_envRotation", input.rotation ?? 0);
+  uniforms.set("u_envOrientation", environmentLookupMatrix(input.orientation ?? input.rotation ?? 0));
+  const blend = input.blend;
+  const weight = Math.max(0, Math.min(1, blend?.weight ?? 0));
+  const next = input.localCube ? undefined : blend?.next;
+  uniforms.set("u_envNext", new TextureBinding({
+    name: "u_envNext", texture: next?.specularCube ?? probe?.specularCube, required: false, sampler: ENV_SPECULAR_SAMPLER
+  }));
+  uniforms.set("u_envBlend", next ? weight : 0);
+  uniforms.set("u_envNextMips", next?.mipCount ?? 1);
   uniforms.set("u_envDiffuseIntensity", input.diffuseIntensity ?? 1);
   uniforms.set("u_envSpecularIntensity", input.specularIntensity ?? 1);
   const shBound: 0 | 1 = probe !== null && probe.sh9.length === 27 ? 1 : 0;
-  uniforms.set("u_envSH", probe !== null && probe.sh9.length === 27 ? packEnvSH(probe.sh9) : new Float32Array(28));
+  const sh = probe !== null && probe.sh9.length === 27 ? packEnvSH(probe.sh9) : new Float32Array(28);
+  if (blend && weight > 0) {
+    const target = packEnvSH(blend.next.sh9);
+    for (let i = 0; i < 27; i++) sh[i] = sh[i]! * (1 - weight) + target[i]! * weight;
+  }
+  uniforms.set("u_envSH", sh);
   const ambient = input.ambient;
   uniforms.set("u_ambientIrradiance", ambient ? ambientToExitRadiance(ambient.color, ambient.intensity) : [0, 0, 0]);
   const hemi = input.hemisphere;
+  uniforms.set("u_lightSH", hemi?.probeSH ? packEnvSH(hemi.probeSH) : new Float32Array(28));
   // §8.1: u_hemiSky/u_hemiGround are "pre-multiplied by intensity" (no /π).
   const hemiScale = Math.max(0, hemi?.intensity ?? 0);
   uniforms.set("u_hemiSky", hemi ? [hemi.sky[0] * hemiScale, hemi.sky[1] * hemiScale, hemi.sky[2] * hemiScale] : [0, 0, 0]);

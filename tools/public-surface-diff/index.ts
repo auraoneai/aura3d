@@ -353,7 +353,7 @@ export const DECLARATION_CLOSURE_GLOBAL_LIMIT_PER_ENTRYPOINT = 400_000;
 export interface DeclarationClosureBudget {
   readonly perEntrypoint: number;
   readonly global: number;
-  /** Symbols visited by all closures so far. */
+  /** Symbols whose declaration syntax was walked across both comparison passes. */
   spent: number;
 }
 export function createDeclarationClosureBudget(entrypoints: number, limits: { perEntrypoint?: number; globalPerEntrypoint?: number } = {}): DeclarationClosureBudget {
@@ -413,7 +413,13 @@ function computeDeclarationClosure(checker: ts.TypeChecker, root: ts.Symbol, bud
   const nodeOf = (symbol: ts.Symbol): ClosureNode => {
     const cached = nodes.get(symbol);
     if (cached) return cached;
-    const texts: string[] = [], dependencies: ts.Symbol[] = [];
+    // Match the attribution pass. A shared node costs one syntax walk, but each
+    // root still checks its entire reachable set and hashes all of its texts.
+    budget.spent += 1;
+    if (budget.spent > budget.global) {
+      throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
+    }
+    const texts: string[] = [], dependencies = new Set<ts.Symbol>();
     for (const node of symbol.getDeclarations() ?? []) {
       // TypeScript names external module symbols with the absolute source path.
       // Remove only the extraction-side prefix so identical modules compare
@@ -427,29 +433,25 @@ function computeDeclarationClosure(checker: ts.TypeChecker, root: ts.Symbol, bud
       const visitNode = (child: ts.Node): void => {
         if (ts.isIdentifier(child)) {
           const dependency = checker.getSymbolAtLocation(child);
-          if (dependency) dependencies.push(dependency);
+          if (dependency) dependencies.add(resolveAlias(dependency));
         }
         ts.forEachChild(child, visitNode);
       };
       ts.forEachChild(node, visitNode);
     }
-    const created = { texts, dependencies };
+    const created = { texts, dependencies: [...dependencies] };
     nodes.set(symbol, created);
     return created;
   };
   const visited = new Set<ts.Symbol>();
   const contents: string[] = [];
-  const pending: ts.Symbol[] = [root];
+  const pending: ts.Symbol[] = [resolveAlias(root)];
   while (pending.length) {
-    const symbol = resolveAlias(pending.pop()!);
+    const symbol = pending.pop()!;
     if (visited.has(symbol)) continue;
     visited.add(symbol);
-    budget.spent += 1;
     if (visited.size > budget.perEntrypoint) {
       throw new Error(`Declaration dependency closure exceeds limit: ${label} reaches more than ${budget.perEntrypoint} symbols`);
-    }
-    if (budget.spent > budget.global) {
-      throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
     }
     const node = nodeOf(symbol);
     contents.push(...node.texts);
@@ -469,7 +471,7 @@ export type ClosureDeclarations = Map<string, ClosureDeclaration>;
 /** What one symbol contributes to an attributed closure: the top-level declarations (keyed by location) it owns inside
  * the compared packages and the symbols its declarations name. Built once per symbol and shared by every closure of
  * one run, so a symbol's syntax is walked once however many changed exports reach it. */
-interface AttributionNode { readonly dependencies: readonly ts.Symbol[]; readonly declarations: readonly { readonly key: string; readonly text: string }[] }
+interface AttributionNode { readonly dependencies: readonly ts.Symbol[]; readonly declarations: readonly { readonly key: string; readonly text: string; readonly node: ts.Declaration }[] }
 export type AttributionNodeCache = Map<ts.Symbol, AttributionNode>;
 export function createAttributionNodeCache(): AttributionNodeCache { return new Map(); }
 /** `budget.spent` counts the symbols whose syntax is walked (the expensive work), not graph steps: a minor release can
@@ -482,7 +484,7 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
     if (cached) return cached;
     budget.spent += 1;
     if (budget.spent > budget.global) throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
-    const dependencies: ts.Symbol[] = [], declarations: { key: string; text: string }[] = [];
+    const dependencies: ts.Symbol[] = [], declarations: { key: string; text: string; node: ts.Declaration }[] = [];
     for (const node of symbol.getDeclarations() ?? []) {
       const parts = relative(temp, node.getSourceFile().fileName).split(sep);
       if (parts[0] === "before" || parts[0] === "after") {
@@ -490,7 +492,7 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
         if (owner && (ts.isSourceFile(owner) || ts.isModuleBlock(owner) || ts.isVariableDeclarationList(owner))) {
           const scopes: string[] = [];
           for (let up: ts.Node | undefined = owner; up; up = up.parent) if (ts.isModuleDeclaration(up)) scopes.unshift(up.name.getText());
-          declarations.push({ key: `${parts.slice(1).join("/")}#${[...scopes, symbol.name].join(".")}#${ts.SyntaxKind[node.kind]}`, text: node.getText().replace(/\s+/g, " ").trim() });
+          declarations.push({ node, key: `${parts.slice(1).join("/")}#${[...scopes, symbol.name].join(".")}#${ts.SyntaxKind[node.kind]}`, text: node.getText().replace(/\s+/g, " ").trim() });
         }
       }
       const visitNode = (child: ts.Node): void => {
@@ -507,6 +509,9 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
     return created;
   };
   const result: ClosureDeclarations = new Map();
+  // Transient symbols can refer to the same syntax node. Count each declaration
+  // once while retaining separate overloads and merged declarations, even with identical text.
+  const recorded = new Set<ts.Declaration>();
   const visited = new Set<ts.Symbol>(), pending: ts.Symbol[] = [root];
   while (pending.length) {
     const symbol = resolveAlias(pending.pop()!);
@@ -515,6 +520,8 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
     if (visited.size > budget.perEntrypoint) throw new Error(`Declaration dependency closure exceeds limit: ${label} reaches more than ${budget.perEntrypoint} symbols`);
     const node = nodeOf(symbol);
     for (const declaration of node.declarations) {
+      if (recorded.has(declaration.node)) continue;
+      recorded.add(declaration.node);
       const entry = result.get(declaration.key) ?? { symbol, texts: [] };
       entry.texts.push(declaration.text);
       result.set(declaration.key, entry);
@@ -1043,8 +1050,10 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
     writeFileSync(join(temp, SHARED_UNIQUE_SYMBOLS_FILE), `${[...sharedKeys].sort().map((key) => `export declare const ${key}: unique symbol;`).join("\n")}\nexport {};\n`);
     const oldEntriesByPackage = new Map([...baseline].map(([name, pkg]) => [name, expandExports(pkg)]));
     const newEntriesByPackage = new Map([...candidate].map(([name, pkg]) => [name, expandExports(pkg)]));
-    const oldAnalyzers = new Map([...baseline].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg)]));
-    const newAnalyzers = new Map([...candidate].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg)]));
+    const runtimeEntries = (entries: ExportEntry[]) => new Set(entries.flatMap((entry) =>
+      entry.asset ? [] : Object.entries(entry.conditions).filter(([key]) => !key.split("/").includes("types")).map(([, path]) => path.slice(2))));
+    const oldAnalyzers = new Map([...baseline].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg, runtimeEntries(oldEntriesByPackage.get(name)!))]));
+    const newAnalyzers = new Map([...candidate].map(([name, pkg]) => [name, createRuntimeExportAnalyzer(pkg, runtimeEntries(newEntriesByPackage.get(name)!))]));
     const pairs: { name: string; entry: ExportEntry; before: string; after: string }[] = [];
     const runtimeWork: { report: RuntimeCondition; beforeDecl?: string; afterDecl?: string }[] = [];
     const changes: Change[] = [];

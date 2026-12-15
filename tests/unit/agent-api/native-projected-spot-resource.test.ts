@@ -292,6 +292,30 @@ describe("projected spot verified texture resource", () => {
     expect(device.listeners.size).toBe(0);
   });
 
+  it("invalidates a projected spot lease even when its changed color space is restored", async () => {
+    const device = new FrameDevice();
+    const owner = {};
+    const { resource } = await loaded(pvr(), device, owner);
+    device.begin();
+    const identity = frame(device, owner);
+    const lease = resource.acquireFrame(identity)!;
+    const image = lease.texture;
+    const revision = image.revision;
+    expect(lease.isCurrent(identity)).toBe(true);
+    image.colorSpace = "linear";
+    expect(lease.isCurrent(identity)).toBe(false);
+    image.colorSpace = "srgb";
+    expect(image.revision).toBeGreaterThan(revision);
+    expect(lease.isCurrent(identity)).toBe(false);
+    expect(resource.acquireFrame(identity)).toBeUndefined();
+    device.end();
+    lease.release();
+    resource.dispose();
+    device.fences[0]!.resolve(undefined);
+    await Promise.resolve();
+    expect(image.disposed).toBe(true);
+  });
+
   it("detects revisioned pixel updates and metadata mutations before submission", async () => {
     const device = new FrameDevice();
     const owner = {};
@@ -301,9 +325,6 @@ describe("projected spot verified texture resource", () => {
     const lease = resource.acquireFrame(identity)!;
     const image = lease.texture;
     const pixels = (image.mipLevels[0]!.data as Uint8Array).slice();
-    image.colorSpace = "linear";
-    expect(lease.isCurrent(identity)).toBe(false);
-    image.colorSpace = "srgb";
     image.flipY = true;
     expect(lease.isCurrent(identity)).toBe(false);
     image.flipY = false;

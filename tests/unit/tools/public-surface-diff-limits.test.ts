@@ -53,6 +53,23 @@ describe("declaration closure bounds", () => {
     expect(() => declarationClosure(other.checker, other.root, budget, "c#T0")).toThrow(/exceed the global limit of 60 symbols at c#T0/);
   });
 
+  it("charges shared syntax once while hashing every export and enforcing each reach limit", () => {
+    const { checker, roots } = fan(20, 50);
+    const cache = createDeclarationClosureCache();
+    const budget = createDeclarationClosureBudget(1, { perEntrypoint: 100, globalPerEntrypoint: 150 });
+    const values = roots.map((root) => declarationClosure(checker, root, budget, root.name, cache));
+    expect(new Set(values).size).toBe(roots.length);
+    expect(budget.spent).toBe(cache.nodes.size);
+    const fresh = createDeclarationClosureBudget(1);
+    expect(values).toEqual(roots.map((root) => declarationClosure(checker, root, fresh)));
+
+    // A previously traversed dependency graph still counts towards an individual root's reach.
+    const warmed = createDeclarationClosureCache();
+    declarationClosure(checker, roots[0]!, fresh, "warm", warmed);
+    const narrow = createDeclarationClosureBudget(1, { perEntrypoint: 30 });
+    expect(() => declarationClosure(checker, roots[1]!, narrow, "pkg#R1", warmed)).toThrow(/pkg#R1 reaches more than 30 symbols/);
+  });
+
   it("digests equal closures equally and different closures differently", () => {
     const a = chain(30), b = chain(30), c = chain(31);
     const budget = createDeclarationClosureBudget(3);
@@ -116,6 +133,18 @@ function fan(roots: number, shared: number): { checker: ts.TypeChecker; roots: t
 }
 
 describe("attributed declaration closures", () => {
+  it("counts syntax nodes once across transient symbols and preserves separate declarations", () => {
+    const { checker, roots } = fan(3, 1);
+    const [root, alias, other] = roots as [ts.Symbol, ts.Symbol, ts.Symbol];
+    const nodes = createAttributionNodeCache();
+    const shared = { key: "merged", text: "interface Item {}", node: root.getDeclarations()![0]! };
+    nodes.set(root, { dependencies: [alias, other], declarations: [shared] });
+    nodes.set(alias, { dependencies: [], declarations: [{ ...shared }] });
+    nodes.set(other, { dependencies: [], declarations: [{ ...shared, node: other.getDeclarations()![0]! }] });
+    const closure = closureDeclarations(checker, root, "/virtual", createDeclarationClosureBudget(1), "fixture", nodes);
+    expect(closure.get("merged")?.texts).toEqual([shared.text, shared.text]);
+  });
+
   it("walks a shared type graph once however many changed exports reach it", () => {
     const { checker, roots } = fan(300, 500);
     expect(roots).toHaveLength(300);
@@ -162,6 +191,34 @@ function packed(files: Record<string, string>): PackedPackage {
 }
 
 describe("packed runtime export analysis of real emitted JavaScript", () => {
+  it("bounds each linked entrypoint and verifies every module behind it", () => {
+    const source = (start: number) => Array.from({ length: 1024 }, (_, i) => `import "./d${i + start}.js";`).join("\n");
+    const files = {
+      ...Object.fromEntries(Array.from({ length: 2048 }, (_, i) => [`d${i}.js`, "export {};"])),
+      "index.js": source(0) + 'export { linked } from "./linked.js";',
+      "linked.js": source(1024) + "export const linked = true;"
+    };
+    const roots = new Set(["index.js", "linked.js"]);
+    const analyze = (modules: Record<string, string>, entries?: Set<string>) =>
+      createRuntimeExportAnalyzer(packed(modules), entries).analyze("./index.js", "import");
+    expect(analyze(files).issues.join(" ")).toMatch(/module graph exceeds analysis limit/);
+    expect(analyze(files, roots)).toMatchObject({ verified: true, names: ["linked"] });
+    const invalid = analyze({ ...files, "d2047.js": 'import { absent } from "./d0.js";' }, roots);
+    expect(invalid.verified).toBe(false);
+    expect(invalid.issues.join(" ")).toMatch(/missing imported runtime name "absent"/);
+    const oversized = analyze({ ...files, "linked.js": source(0) + files["linked.js"] }, roots);
+    expect(oversized.issues.join(" ")).toMatch(/module graph exceeds analysis limit/);
+  });
+
+  it("enforces depth across entrypoints without poisoning a shallower second traversal", () => {
+    const files = Object.fromEntries(Array.from({ length: 130 }, (_, i) =>
+      [`d${i}.js`, i === 129 ? "export const leaf = 1;" : `import "./d${i + 1}.js";`]));
+    const analyzer = createRuntimeExportAnalyzer(packed(files), new Set(["d40.js"]));
+    expect(analyzer.analyze("./d0.js", "import").issues.join(" ")).toMatch(/module graph exceeds analysis limit/);
+    expect(analyzer.analyze("./d40.js", "import").verified).toBe(true);
+    expect(analyzer.analyze("./d0.js", "import").verified).toBe(false);
+  });
+
   it("accepts a class `extends` clause but still rejects TypeScript-only syntax", () => {
     const ok = createRuntimeExportAnalyzer(packed({ "index.js": "class Base {}\nexport class Child extends Base {}\n" })).analyze("./index.js", "import");
     expect(ok).toMatchObject({ verified: true, names: ["Child"] });

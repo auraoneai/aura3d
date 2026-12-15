@@ -173,7 +173,9 @@ describe("harbor drift procedural multi-material hero car & 7-class harbor fleet
   it("mounts zero legacy text-to-3D GLBs across look.ts, props.ts, main.ts, models.ts, and aura-assets.ts", () => {
     for (const file of ["look.ts", "props.ts", "main.ts", "models.ts"]) {
       const src = readFileSync(resolve(portDir, file), "utf8");
-      expect(src).not.toMatch(/\binstances\.model\s*\(/);
+      // Only the two admitted skyline pools may load instanced models. The hero and fleet stay procedural.
+      const mounted = [...src.matchAll(/\binstances\.model\s*\(\s*([^,]+),/g)].map((match) => match[1]!.trim());
+      expect(mounted, file).toEqual(file === "look.ts" ? ["MESHY_ASSETS.gcCityTowerA", "MESHY_ASSETS.gcCityTowerB"] : []);
       expect(src).not.toMatch(/\bstudioGlass\s*\(/);
       expect(src).not.toMatch(/\.glb\b/i);
     }

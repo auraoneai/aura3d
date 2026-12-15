@@ -460,6 +460,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         if (!current()) return cancelled();
         if (!supported) return fail("unsupported", `${mode} is not supported on this device.`);
         const device = options.getDevice();
+        if (device?.disposed || device?.contextLost) return fail("render-path-unavailable", "The XR device is unavailable.");
         const native = device && requested !== "webgl-stereo" && canOpenXRDevicePresentation(device, requested);
         if (!device || (!native && (typeof device.setExternalFramebuffer !== "function" || typeof device.setViewport !== "function"))) return fail("render-path-unavailable", "The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.");
         const gl = native && requested === "webgpu" && !device.setExternalFramebuffer ? undefined : options.getGL();
@@ -573,6 +574,12 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           } else warnings.push("XR fixed foveation is unavailable.");
         }
         if (!current() || !next.active) return cancelled();
+        // The device may have been lost while awaiting projection setup,
+        // before the session's loss listener could be installed.
+        if (nextPresentation.kind === "native" &&
+            (device.contextLost || device.disposed || device !== options.getDevice())) {
+          return fail("render-path-unavailable", "The XR device was lost or replaced during projection setup.");
+        }
         const effective = nextPresentation.layer.fixedFoveation;
         const width = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferWidth : (nextPresentation.layer as AuraXRProjectionLayerLike).textureWidth;
         const height = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferHeight : (nextPresentation.layer as AuraXRProjectionLayerLike).textureHeight;
@@ -712,7 +719,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     },
     canPresent(init = {}) {
       const device = options.getDevice();
-      if (!device || disposed) return false;
+      if (!device || disposed || device.disposed || device.contextLost) return false;
       const requested = init.presentation ?? options.defaultPresentation?.();
       if (requested && requested !== "webgl-stereo" && canOpenXRDevicePresentation(device, requested)) return true;
       if (!device.setExternalFramebuffer || !device.setViewport) return false;

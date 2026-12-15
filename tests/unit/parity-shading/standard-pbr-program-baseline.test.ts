@@ -12,14 +12,11 @@ import { normalizeProgramFeatures } from "../../../packages/rendering/src/progra
 import { GENERATED_PBR_MATERIAL_LAYOUT } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 
 /**
- * three.js r187 parity, step 8 (second pass): the displacement, alpha-map, light-map and object-space-normal slots
- * are program variants of the standard PBR program. A material that sets none of them must compile to exactly the
- * program it compiled to before the slots existed.
- *
- * The hashes below were recorded from the generator BEFORE the slots were added (delivery branch head 14073d764).
- * Each is the SHA-256 of the generated vertex source, a NUL byte, and the generated fragment source, for one feature
- * record on one target. A change to any of them means a material without the new slots draws with different shader
- * text. Print the current values with `A3D_PRINT_PROGRAM_BASELINE=1`.
+ * The original 14073d764 baseline predates the expanded light, clipping and shadow layouts.
+ * Regenerated at 9debd557a after comparing all 42 programs against that generator. Each hash
+ * covers vertex source, a NUL byte and fragment source. Slot-free variants must continue
+ * to omit the three extra samplers, even when the shared lighting implementation changes.
+ * Print with A3D_PRINT_PROGRAM_BASELINE=1 after reviewing shader and layout changes.
  */
 const flags: QrFlags = { values: {}, on: () => true };
 const noLights = { clustered: false, dir: 0, hemisphere: false, point: 0, rect: 0, spot: 0 } as const;
@@ -54,55 +51,60 @@ const VARIANTS: Readonly<Record<string, Partial<ProgramFeatures>>> = {
 };
 
 const EXPECTED: Readonly<Record<string, string>> = {
-  "lit-plain:glsl300es": "9c203d0220d0081131abf18e5ea33fc120982d3b9e047dbd7703e501b38e53c0",
-  "lit-plain:wgsl": "7381d24275f4e834997b18a842c2cd24d8238e23598ae22093034fb109f8b3e7",
-  "lit-hemisphere:glsl300es": "04a76b4a2e28676164cf5391a08593bc181509101cf5f8342da8ae2d985c2e76",
-  "lit-hemisphere:wgsl": "fb5641e8dc8f9ad5b5fdb4ccd33d5bf825270078c556778f6d546f0027479b36",
-  "lit-base-map:glsl300es": "b407568256bee0ed66ce5175096083da5a7d330a160f385d7117609bda913331",
-  "lit-base-map:wgsl": "fe7f55eab5ff29bac979f2a60d46f5339da1c2a4f8acb47f298b40b6de801c7e",
-  "lit-all-core-maps:glsl300es": "5fe29c690e1e714e8b1845c3e65622c8cf55d8a68fa92f2f3b3e2aade2f6ad10",
-  "lit-all-core-maps:wgsl": "02f4b64ceb4f0b55a22a1388e408a4898faa38ca0e78ab8dc7c914208e07ff1a",
-  "lit-detail-maps:glsl300es": "9f5fd7582f0dc8def8c6389f3a96d2702761876b8bc53d466322a72ae6aab5f0",
-  "lit-detail-maps:wgsl": "14f654146874134fe310d020e3abed52276e7e80e3e069290e2dc025a147c30f",
-  "lit-mask:glsl300es": "6246d08b6e2696d3aa5e378776c71121ef40d2d79bc67e39e469528cc8541df2",
-  "lit-mask:wgsl": "45c41b59e2cbca8d31e369bba6b77ed64c62fe78ca7796d47183d3a0cd4154c4",
-  "lit-blend:glsl300es": "7fd7478828906e1efa47b3db08b4d905f25b5f27576d2618c595b6b121f13f11",
-  "lit-blend:wgsl": "af289151ebe6eccec83fb7838dd72878df6b4c51f07a645375fb2cd61bb87019",
-  "lit-double-sided-flat:glsl300es": "a8f1099ff388982ad321baa129bc460cb96d1b4273b58d6486936627b9e0a437",
-  "lit-double-sided-flat:wgsl": "cf8169b57fe35c694c9e619011711cde78e3ff1b92fee5829e7b8ccd046d5673",
-  "lit-vertex-colors:glsl300es": "3375f8460f899e339591320629ebf9524d557fa1afdd8ccc148956f92a076e8c",
-  "lit-vertex-colors:wgsl": "2f8b0117beb02214beb8e0afdc7be0881ba046cd09cbf9f093527dc585210882",
-  "lit-instanced:glsl300es": "1d0333d483253aaead885ef6c5ef71fff91156e3656e038bca8f214078e2e283",
-  "lit-instanced:wgsl": "53d081dd325b8244f3930f18e948c0dd374b343818262fe4bda0bc702b72a0bc",
-  "lit-skinned:glsl300es": "29fb933f6e88554c57d579741a1c31e9d04059e6523ef2d440307995eb02f4d9",
-  "lit-skinned:wgsl": "6f400d47463b762239e0ab5ec9ddbcb272851a34b4668e6d432348e00930ec4a",
-  "lit-shadowed:glsl300es": "42f8bae89b8356af829e73ebb2328d24812459d195fbb05fb40d259833913ff0",
-  "lit-shadowed:wgsl": "afb21344ce7a88909437b6cf1be0a648634526be7dbe2f41b5701f9d41efeafe",
-  "lit-point-spot-rect:glsl300es": "6c1246d87d9319888cf208736255bdd98f8e106a492b16306b545dc12f762e85",
-  "lit-point-spot-rect:wgsl": "6a12d3d5a5d14fa5445e84d8c2cb47d1651614aa28e642928a684c195f05bf43",
-  "lit-fog:glsl300es": "f3d28bbeee8885f3845cc2f516a107e85492e26b2182fef0b5e5d332082c34e6",
-  "lit-fog:wgsl": "da5b0eb6c410dfe44cf1b3998da638eb7fd71ed97e80a1b81a1b37fe03a040de",
-  "lit-environment:glsl300es": "7cd7ad721af698189575e98574dce7a02688211be8e2d5dcd32e9845efa291f8",
-  "lit-environment:wgsl": "d633c1e8c861821accd4dfdbf49ac6ff8ff3330139e3aca041202a06584b093f",
-  "lit-ibl:glsl300es": "2805f0fa149b2e9414be675939fa8d1a38729d653db78eab78ee89868e696976",
-  "lit-ibl:wgsl": "1c4d315962de05d3f0680ec79fc0df3af1f65b9597a9c7d693e8b7e0145693d3",
-  "lit-rim:glsl300es": "72896974001a2635fcd4240a427f6e79ccd0ff72db0f7a3749d7e0486c26f0a4",
-  "lit-rim:wgsl": "b4e487ac21c77f929de6fb07ea5a0eedeabb96289f52573185cca611899080df",
-  "lit-clearcoat:glsl300es": "51be8f4dbc1f81f11be8b663b6120c104cc196e8434ae1e153ee0e2f52598012",
-  "lit-clearcoat:wgsl": "6c9244a428a334d46cb295956a4ca53da6e333022a572117f6035697d9c04eb4",
-  "lit-direct-output:glsl300es": "14f8d80029af792757b5f58c934b1ac3d828f0cba3442cbf9c2cc900c0ba5034",
-  "lit-direct-output:wgsl": "2f32e8d1e139ec89f8093da5ff1e2d8dbdaef800cce599abf8645649b1eb3dd2",
-  "unlit-plain:glsl300es": "cac9efb7de010ec46f0d18181824b56084df828f723f9a646053348d033b2f60",
-  "unlit-plain:wgsl": "45d5b620a46b34dad57f347053d53b583f868872d0dd41826dd37cbc811c5316",
-  "unlit-base-map:glsl300es": "bacb4a2aeea6d9d7e4674ce6e94180c2b749de4ac2e1e43fdbfde9e99aca8062",
-  "unlit-base-map:wgsl": "849b4d1c6f239f8f7ec5b8deff3f54b4f9660026e726bc923520a7714ac42c1f"
+  "lit-plain:glsl300es": "e7849da1be7445914276966ec581517b30098e99929aa146028f7ccbb71d30a0",
+  "lit-plain:wgsl": "a832a04e7d47ec19814f9d6b8cbcb19c504cd8043aeefa55e0acc13ce8bfb32a",
+  "lit-hemisphere:glsl300es": "0dc21a06606b768c5845737394ca3624d75ac6d32775edb33c6ad39ae98bfd37",
+  "lit-hemisphere:wgsl": "766ea2e0343045a875dd42f390a5feb600607bb3c56b89ca31955615d183fc4d",
+  "lit-base-map:glsl300es": "6379d3c69215ce241626da65a215d9109ddf64766023952d048de65ece044223",
+  "lit-base-map:wgsl": "b29d512a4172b3b973ee0b91857a9c403c087b6a62e9058c614a0d39c79266e3",
+  "lit-all-core-maps:glsl300es": "1909daa0b7f0dd7b126fb7164bc9f4ea773f6210b21d2585ab1e78118a0d6bbb",
+  "lit-all-core-maps:wgsl": "aa97db254be036727ce6fcd8edb0de6b1f0083d1ba03bc388b305b1145687f5c",
+  "lit-detail-maps:glsl300es": "07bda6336e0af5f1b6bdba40aab35815b7b54e30b803a646265f6e4c16bf235d",
+  "lit-detail-maps:wgsl": "9cedf21462a20a9e2f9dd6de859e968b9ab51e32b9fddc1855094993d300a90e",
+  "lit-mask:glsl300es": "6767d62c5c4e8dc34fd6a940e521b0d1b368f77ed2b060dc2c077fed87010cb6",
+  "lit-mask:wgsl": "da9ddad7218d4d405af5c5d259b1273b331f0a1e9fd1bf73eaa891884c9b931b",
+  "lit-blend:glsl300es": "c1414f10977f77e9ec6282f73fb143e29517c92615ca7db649d6cda0f962345d",
+  "lit-blend:wgsl": "4cbedd9a7d3b8639db52c880c947cc1df14468d83b55710cca96dfa8a0d7118a",
+  "lit-double-sided-flat:glsl300es": "0d5c5e607e206e650088fd0ac4ac82462e5995d399736f3d33147c9e09f4da43",
+  "lit-double-sided-flat:wgsl": "c0e0540df9967368aa28fd7127bf86a26d2402f15ca30de969d543bf44e7eb54",
+  "lit-vertex-colors:glsl300es": "e8088e19be71d164cdc9977c48389c9eb40f62eed81730e84cc86d5c9e892828",
+  "lit-vertex-colors:wgsl": "b41030b215c9c91bf01f1331d95eb7340333f859f4668b29cbc5b94e9e01349d",
+  "lit-instanced:glsl300es": "87ab8f2729ab027778f3c014e3917cc2bf5a8fad788f94515e47f4fb12efc45c",
+  "lit-instanced:wgsl": "e4d9ac82e2b06b4dfe357eef6c42905107706ddc1b2e2072da5d57f58fd76cfd",
+  "lit-skinned:glsl300es": "a4471711a9510261060e2bc675f1655c6eaef27aa87ce787dae2b17fcb69ff44",
+  "lit-skinned:wgsl": "f983a786bfb877e57122aa8eff3b11d90f98a17476d022f5ef3af6289bd39309",
+  "lit-shadowed:glsl300es": "fece64cf3436887661e883a60711070cc603ba4de529e6d1451a7d00c9a6ffb7",
+  "lit-shadowed:wgsl": "876450133d53292883018ec1c3667ae322a296d9c150c9717a0d3ae049d5c6de",
+  "lit-point-spot-rect:glsl300es": "29a7db961ec4bc0a1c9455fe634d32be5cb0b490e33bbef9471be2bbfbba004c",
+  "lit-point-spot-rect:wgsl": "7028cf36c9cbb55438f065a58f1236fc271cbfbf33421786feb8c4d1861432b7",
+  "lit-fog:glsl300es": "f2f2fbc242c4e370cb204905f1abc6ec18b537c7a5a0a658d66102a6ece2e3c6",
+  "lit-fog:wgsl": "6863b18279048f46cb6528b987cb1c187fa515164c314b1d4c33522fb122858c",
+  "lit-environment:glsl300es": "5ea005878ea717805dd829a4459b70ccb8bce696f65926e8c18d9e78c572eeb0",
+  "lit-environment:wgsl": "7751bee8c51191e88b5033a86e4de0eb9f0f5101499157021b51538a79c830c4",
+  "lit-ibl:glsl300es": "0bef5c61e53dff4ac90169788b7fcd273bb5207d7c1fa7c0bd9ce2bdae4a2af7",
+  "lit-ibl:wgsl": "65b9e6e2af3c611556afd6238d304c13a5af7d138007306e2c5aa3f6dbc49cae",
+  "lit-rim:glsl300es": "e673a00ab701113fe1b127d53f34c874adfa2fecf9f70d375edceed9beb3f1f9",
+  "lit-rim:wgsl": "169e3803c2dd7cb3987488ae4e9336ec1da90fc34b494f2a3ea421f905b26076",
+  "lit-clearcoat:glsl300es": "6a0f4effdf11232f5a1b4555461f273a4ac6cf30d84572d416e1c98d0be930be",
+  "lit-clearcoat:wgsl": "36b80503374df06cd0281cc5b0d249810c055ec9bf90c74fba332fa0f5670a26",
+  "lit-direct-output:glsl300es": "a41065c55756fad345d8972175bee1e4896a8318addfa512ded9e47d4a0c7d3f",
+  "lit-direct-output:wgsl": "71c8ac2795c346b11fddab1932bcf19a7ef43cb94be884b7724e4a6746ba81c7",
+  "unlit-plain:glsl300es": "07b441e67b68ed365aa6cb60ac5d18ac6e69e05c193d6888883751e8e22fd347",
+  "unlit-plain:wgsl": "e943cc917ad3aac7c5db2773ee9c1a95bcbef9079ed85b6ed7b663c4087f105c",
+  "unlit-base-map:glsl300es": "3ea23c50bc3a7b7959757363c5e6a5004bfbaf5dd00599521a6e57a14b77d13e",
+  "unlit-base-map:wgsl": "5dc2930a1661dee6443dda2ad992a12696d7f0124c6e4007f745ebcb8b761d2f"
 };
 
-/** Byte size of the WebGPU material block every standard PBR draw uploaded before the slots existed. */
-const EXPECTED_MATERIAL_BLOCK_BYTES = 8144;
+// Additional 16-byte rows since 14073d764: base mapping (2), light SH (7), local receivers (6),
+// clip groups (6), projectors (16), photometry (96), cascades (21), environment and scene
+// history (10), character and normal controls (6). No standard slot bindings in this block.
+const EXPECTED_MATERIAL_BLOCK_BYTES = 8144 + 170 * 16;
 
-function hashOf(name: string, target: ProgramFeatures["target"]): string {
-  const program = generateProgramImpl(normalizeProgramFeatures({ ...VARIANTS[name]!, target }), { flags });
+function programFor(name: string, target: ProgramFeatures["target"]) {
+  return generateProgramImpl(normalizeProgramFeatures({ ...VARIANTS[name]!, target }), { flags });
+}
+
+function hashOf(program: ReturnType<typeof programFor>): string {
   return createHash("sha256").update(program.vertex).update("\0").update(program.fragment).digest("hex");
 }
 
@@ -111,9 +113,8 @@ describe("standard PBR programs without the new texture slots", () => {
 
   it("covers both targets of every recorded variant", () => {
     if (process.env.A3D_PRINT_PROGRAM_BASELINE) {
-      console.log(`PROGRAM_BASELINE ${JSON.stringify(Object.fromEntries(cases.map(([name, target]) => [`${name}:${target}`, hashOf(name, target)])), null, 2)}`);
+      console.log(`PROGRAM_BASELINE ${JSON.stringify(Object.fromEntries(cases.map(([name, target]) => [`${name}:${target}`, hashOf(programFor(name, target))])), null, 2)}`);
       console.log(`PROGRAM_BASELINE_BYTES ${GENERATED_PBR_MATERIAL_LAYOUT.size}`);
-      return;
     }
     expect(Object.keys(EXPECTED).sort()).toEqual(cases.map(([name, target]) => `${name}:${target}`).sort());
   });
@@ -123,7 +124,10 @@ describe("standard PBR programs without the new texture slots", () => {
   });
 
   it.each(cases)("%s on %s generates the recorded shader text", (name, target) => {
-    if (process.env.A3D_PRINT_PROGRAM_BASELINE) return;
-    expect(hashOf(name, target)).toBe(EXPECTED[`${name}:${target}`]);
+    const program = programFor(name, target);
+    for (const stage of [program.vertex, program.fragment]) {
+      expect(stage).not.toMatch(/u_(?:displacement|alphaMap|lightMap)Texture/);
+    }
+    expect(hashOf(program)).toBe(EXPECTED[`${name}:${target}`]);
   });
 });

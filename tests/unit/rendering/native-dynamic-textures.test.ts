@@ -71,6 +71,19 @@ const drainRetirements = async () => {
 };
 
 describe("native dynamic texture uploads", () => {
+  it("updates alpha unpack on a live 3 by 5 texture without contaminating another view", () => {
+    const { registry, calls } = context();
+    const pixels = new Uint8Array(60).fill(128);
+    const texture = new Texture({ width: 3, height: 5, dynamic: true, data: pixels, copyCpuData: false });
+    registry.getTextureHandle(texture);
+    texture.premultiplyAlpha = true;
+    texture.recordContentChange();
+    registry.getTextureHandle(texture);
+    expect(callsFor(calls, "texSubImage2D").at(-1)!.at(-1)).toEqual(Array(15).fill([64,64,64,128]).flat());
+    expect(pixels).toEqual(new Uint8Array(60).fill(128));
+    texture.dispose();
+  });
+
   it("preserves an earlier curve frame sampler while creating and revising a second texture", () => {
     const { gl, host, registry } = context();
     let active = 0;
@@ -220,10 +233,46 @@ describe("native dynamic texture uploads", () => {
     texture.dispose();
   });
 
-  it("rejects non-linear float storage before allocating a texture", () => {
+  it("encodes linear RGBA8 into sRGB storage exactly once on allocation and replacement", () => {
     const { calls, registry } = context();
-    const texture = new Texture({ width: 1, height: 1, format: "rgba32f", colorSpace: "srgb", data: new Float32Array(4) });
-    expect(() => registry.getTextureHandle(texture)).toThrow(/float.*linear/i);
+    const raw = new Uint8Array([128, 0, 255, 128]);
+    const texture = new Texture({ width: 1, height: 1, dynamic: true, format: "rgba8-srgb", transfer: "linear", data: raw });
+    try {
+      expect(texture.colorSpace).toBe("srgb");
+      expect(() => { texture.colorSpace = "linear"; }).toThrow(/requires srgb/);
+      registry.getTextureHandle(texture);
+      expect(callsFor(calls, "texSubImage2D").at(-1)?.[8]).toEqual([188, 0, 255, 128]);
+      texture.update(new Uint8Array([0, 128, 255, 64]));
+      registry.getTextureHandle(texture);
+      expect(callsFor(calls, "texSubImage2D").at(-1)?.[8]).toEqual([0, 188, 255, 64]);
+      expect(texture.data?.[1]).toBe(128);
+    } finally { texture.dispose(); }
+  });
+
+  it("keeps data numerical and transforms P3 red into unclipped linear D65 working primaries", () => {
+    const { calls, registry } = context();
+    const data = new Texture({ width: 1, height: 1, colorRole: "data", data: new Uint8Array([128, 128, 128, 128]) });
+    const p3 = new Texture({ width: 1, height: 1, format: "rgba32f", primaries: "display-p3", transfer: "srgb",
+      data: new Float32Array([1, 0, 0, 0.5]) });
+    try {
+      registry.getTextureHandle(data);
+      expect(callsFor(calls, "texImage2D").at(-1)?.[8]).toEqual([128, 128, 128, 128]);
+      expect(() => { data.colorSpace = "srgb"; }).toThrow(/linear/);
+      registry.getTextureHandle(p3);
+      const color = callsFor(calls, "texImage2D").at(-1)?.[8] as number[];
+      [1.22494, -0.042057, -0.019638, 0.5].forEach((value, i) => expect(color[i]).toBeCloseTo(value, 4));
+      p3.update(new Float32Array([0.5, 0.5, 0.5, 0.25]));
+      registry.getTextureHandle(p3);
+      const gray = callsFor(calls, "texSubImage2D").at(-1)?.[8] as number[];
+      [0.214041, 0.214041, 0.214041, 0.25].forEach((value, i) => expect(gray[i]).toBeCloseTo(value, 5));
+    } finally { data.dispose(); p3.dispose(); }
+  });
+
+  it("rejects non-linear float storage before allocating a texture", () => {
+    const { calls } = context();
+    expect(() => new Texture({ width: 1, height: 1, format: "rgba32f", colorSpace: "srgb", data: new Float32Array(4) })).toThrow(/rgba32f.*linear/i);
+    const texture = new Texture({ width: 1, height: 1, format: "rgba32f" });
+    expect(() => { texture.colorSpace = "srgb"; }).toThrow(/rgba32f.*linear/i);
     for (const name of ["createTexture", "bindBuffer", "pixelStorei", "bindTexture", "texImage2D"]) expect(callsFor(calls, name)).toHaveLength(0);
     texture.dispose();
   });
@@ -666,6 +715,20 @@ describe("native dynamic texture uploads", () => {
     texture.dispose();
   });
 
+  it("meters source mip generation separately from readback across resize", () => {
+    const { registry } = context();
+    const canvas = { width: 2, height: 2 };
+    const texture = new Texture({ width: 2, height: 2, source: canvas as TexImageSource, dynamic: true, generateMipmaps: true });
+    const handle = registry.getTextureHandle(texture);
+    expect(registry.getTextureHandle(texture)).toBe(handle);
+    expect(texture.sourceUploadCosts).toEqual({ readbackCount: 0, readbackBytes: 0, generatedMipLevels: 1, generatedMipBytes: 4 });
+    canvas.width = canvas.height = 4;
+    texture.markNeedsUpdate();
+    registry.getTextureHandle(texture);
+    expect(texture.sourceUploadCosts).toEqual({ readbackCount: 0, readbackBytes: 0, generatedMipLevels: 3, generatedMipBytes: 24 });
+    texture.dispose();
+  });
+
   it("regenerates RGBA mipmaps after data updates and reallocates only when immutable mip layout changes", async () => {
     const { calls, registry, gl } = context();
     const texture = new Texture({ width: 4, height: 4, dynamic: true, generateMipmaps: true, data: new Uint8Array(64) });
@@ -872,5 +935,38 @@ describe("native dynamic texture uploads", () => {
     expect(otherVolume).not.toBe(volume);
     expect(callsFor(calls, "samplerParameteri")).toContainEqual([volume, gl.TEXTURE_WRAP_R, gl.REPEAT]);
     expect(callsFor(calls, "samplerParameteri")).toContainEqual([otherVolume, gl.TEXTURE_WRAP_R, gl.MIRRORED_REPEAT]);
+  });
+});
+
+describe("compressed WebGL layer and face addressing", () => {
+  it("sends the edited block only for a single array layer", () => {
+    const { calls, registry, device } = context();
+    const array = new Texture({ dimension: "2d-array", layers: 3, width: 8, height: 8, format: "etc2-rgb8unorm",
+      mipLevels: [{ width: 8, height: 8, data: new Uint8Array(96) }, { width: 4, height: 4, data: new Uint8Array(24) }] });
+    try {
+      registry.getTextureHandle(array);
+      expect(array.compressionInfo(device)).toEqual({ format: "etc2-rgb8unorm", bytes: 120 });
+      array.updateMip(1, new Uint8Array(8).fill(7), { layer: 2 });
+      registry.getTextureHandle(array);
+      expect(callsFor(calls, "compressedTexSubImage3D")).toEqual([[0x8c1a, 1, 0, 0, 2, 4, 4, 1, 0x9274, Array(8).fill(7)]]);
+    } finally { array.dispose(); }
+  });
+
+  it("uploads all six decoded cube targets and preserves orientation for replacement faces", () => {
+    const { registry, calls, device } = context();
+    const faces: TextureCubeFace[] = ["nz", "pz", "ny", "py", "nx", "px"];
+    const decoded = faces.map((face, i) => ({ face, mipLevels: [{ width: 4, height: 4, data: new Uint8Array(64).fill(i) }] }));
+    const cube = new Texture({ width: 4, height: 4, format: "bc3-rgba-unorm", fallbackCubeFaces: decoded,
+      cubeFaces: faces.map(face => ({ face, mipLevels: [{ width: 4, height: 4, data: new Uint8Array(16) }] })) });
+    try {
+      registry.getTextureHandle(cube);
+      expect(cube.compressionInfo(device)).toEqual({ format: "rgba8", bytes: 384 });
+      expect(callsFor(calls, "texImage2D").map(call => [call[0], (call[8] as number[])[0]])).toEqual(
+        faces.map((_, i) => [0x8515 + i, 5 - i]));
+      decoded[5]!.mipLevels[0]!.data.fill(17);
+      cube.replaceFallbackFaces(decoded);
+      registry.getTextureHandle(cube);
+      expect(callsFor(calls, "texImage2D")[6]![8]).toEqual(Array(64).fill(17));
+    } finally { cube.dispose(); }
   });
 });

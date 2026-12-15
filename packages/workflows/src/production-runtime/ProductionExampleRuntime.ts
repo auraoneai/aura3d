@@ -1,4 +1,4 @@
-import { loadProductionGLTFRenderPipeline, type ProductionGLTFRenderMetadata as ProductionGLTFRenderMetadata } from "@aura3d/assets/browser";
+import type { ProductionGLTFRenderMetadata } from "@aura3d/assets/browser";
 import {
   Renderer,
   rendererProofCapture,
@@ -106,6 +106,7 @@ export async function runProductionExample(definition: ProductionExampleDefiniti
       toneMapping: { operator: "filmic", exposure: definition.environment.exposure, whitePoint: 11.2 }
     });
     const lighting = createProductionEnvironmentLightingResources(hdrPipeline);
+    const { loadProductionGLTFRenderPipeline } = await import("./pipelineLoader.js");
     const pipeline = await loadProductionGLTFRenderPipeline({
       url: resolveAssetUrl(primary.file),
       assetId: primary.id,
@@ -234,6 +235,7 @@ async function loadSecondaryMetadata(
 ): Promise<readonly ProductionGLTFRenderMetadata[]> {
   const metadata: ProductionGLTFRenderMetadata[] = [];
   for (const asset of definition.assets.filter((item) => item.id !== primaryAssetId)) {
+    const { loadProductionGLTFRenderPipeline } = await import("./pipelineLoader.js");
     const pipeline = await loadProductionGLTFRenderPipeline({
       url: resolveAssetUrl(asset.file),
       assetId: asset.id,

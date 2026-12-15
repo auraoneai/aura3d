@@ -82,7 +82,7 @@ function preprocess(src: string): string {
 describe("prd07 fog + wetness on the generated forward program (#880)", () => {
   const lit = { lighting: "lit" as const, lights: LIGHT1, features: { "prd07.fog": "height", "prd07.wetness": true } };
 
-  for (const fog of ["none", "exp2", "linear", "height"] as const) {
+  for (const fog of ["none", "exp", "exp2", "linear", "height"] as const) {
     it(`fog=${fog}: pars at global scope, calls in main, u_fogColor declared once`, () => {
       const src = frag({ ...lit, fog });
       const body = mainBody(src);
@@ -104,8 +104,9 @@ describe("prd07 fog + wetness on the generated forward program (#880)", () => {
     const wet = body.indexOf("material.baseColor = a3dWetnessAlbedo(");
     expect(made).toBeGreaterThan(-1);
     expect(wet).toBeGreaterThan(made);
-    expect(body).toContain("a3dColor = a3dApplyFog(a3dColor, v_worldPosition);");
-    expect(body).not.toContain("a3dApplyFog(a3dColor, a3dDepth, v_worldPosition.y)");
+    expect(body).toContain("float a3dViewDepth = max(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0);");
+    expect(body).toContain("a3dColor = a3dApplyFogAtDepth(a3dColor, v_worldPosition, a3dViewDepth);");
+    expect(count(body, /\ba3dApplyFog(?:AtDepth)?\s*\(/g)).toBe(1);
   });
 
   it("each lane-07 chunk is emitted once", () => {

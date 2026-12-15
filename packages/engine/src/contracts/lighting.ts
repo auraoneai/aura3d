@@ -7,7 +7,7 @@ import type { AuraNodeBuilder } from "../agent-api/nodes/builder.js";
 import type { AuraColor, AuraVec3, AuraLightNode, AuraAssetRef } from "../agent-api/nodes/types.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { IESProfile } from "@aura3d/assets";
-import type { NativeBakedLightmapRenderData, NativeLightProbeGrid, ProbeOutsidePolicy, VoxelIndirectLighting } from "@aura3d/rendering/lighting";
+import type { NativeBakedLightmapRenderData, NativeLightProbeGrid, ProbeOutsidePolicy, VoxelIndirectLighting, VoxelSceneSource } from "@aura3d/rendering/lighting";
 
 /**
  * A parsed Type-C distribution. Its candelas replace the punctual light's
@@ -37,6 +37,8 @@ export interface AuraClusteredLightingOptions {
   readonly enabled?: boolean;
   readonly maxLights?: number;
   readonly maxLightsPerCluster?: number;
+  readonly depthSlices?: number;
+  readonly dynamic?: boolean;
   readonly fallback?: "forward" | "error";
 }
 
@@ -48,7 +50,7 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
    * `app.lighting?.requestShadowUpdate?.()` is called. Use it for a scene whose casters do not move. Moving a shadow light
    * redraws the maps by itself (they would be wrong for the light's new position); moving a caster does not. A sun
    * without a `shadow.fit` box follows the camera, so its maps are also redrawn whenever the camera moves; give the sun
-   * a `fit` box to keep them while the camera orbits. Default `true` (redraw every frame). Change it later with
+   * a `fit` box to keep them while the camera orbits. Default `true` (automatically update changed local shadows). Change it later with
    * `app.lighting.setShadowAutoUpdate`.
    *
    * @example
@@ -75,10 +77,10 @@ export interface AuraShadowOptions {
   readonly normalBias?: number;
   readonly normalBiasUnits?: "texel" | "world";
   /**
-   * Receiver filter for the sun's shadow. Default: the quality tier's filter (`low` hard, `medium` and up a soft PCF
+   * Receiver filter for directional and local shadows. Default: the quality tier's filter (`low` hard, `medium` and up a soft PCF
    * kernel). An explicit value wins over the tier: `"hard"` is one depth tap (a hard edge, like `softness: 0`),
-   * `"pcf"` the soft kernel `softness` scales on every tier, `"pcss"` currently draws the same kernel as `"pcf"` (no
-   * receiver runs a PCSS blocker search yet; see `lightSize`).
+   * `"pcf"` uses a fixed kernel scaled by `softness`. PCSS enables contact hardening on PBR sun receivers.
+   * Local PCSS falls back to PCF. Local lights without a filter or softness retain bilinear comparison.
    */
   readonly filter?: "hard" | "pcf" | "pcss" | "vsm";
   /** VSM only. Odd Gaussian tap count per axis in [1,31], default 7. The two passes filter nearest caster
@@ -89,7 +91,7 @@ export interface AuraShadowOptions {
   /** Suppress light leakage by remapping the one-sided probability bound from this threshold to 1. Default 0.2, range [0,0.99]. */
   readonly lightBleedReduction?: number;
   /**
-   * Penumbra width of the sun's shadow, in shadow-map texels: the reach of the PCF kernel around each receiver, the
+   * Penumbra width in shadow-map texels: the reach of the PCF kernel around each receiver, the
    * counterpart of three.js `light.shadow.radius`. Default 1 (the 3 x 3 kernel one texel apart every release before 5.7.0
    * drew, so unset leaves pixels unchanged). `0` is a hard edge; values above 1 widen the penumbra (2 and 4 are good soft
    * values; the kernel clamps at 8). Applies to every receiver the sun's map reaches: PBR materials, `material.shadow`
@@ -98,10 +100,11 @@ export interface AuraShadowOptions {
    */
   readonly softness?: number;
   /**
-   * Reserved for a PCSS blocker search (`filter: "pcss"`): the light's angular size, which would widen the penumbra with
-   * the caster-to-receiver distance. Accepted and not read in 5.7.0; use `softness` for a soft edge.
+   * Angular diameter of a PCSS sun in radians. Defaults to 0.05.
    */
   readonly lightSize?: number;
+  /** PCF grid is 3x3 for economy and balanced, 5x5 for quality. Sun PCSS costs 8+16, 8+12 and 16+32 taps respectively. */
+  readonly filterQuality?: "economy" | "balanced" | "quality";
 }
 export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readonly cascades?: 1 | 2 | 3 | 4 | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number;
   /**
@@ -125,7 +128,7 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
    * shadow-map taps per shadowed pixel (16 for the search, 32 for the filter) where the default kernel takes 9, and
    * no extra draw. Read by `material.pbr` receivers and its presets, on WebGL2 and WebGPU; other receivers (classic
    * and custom-shader materials, the `material.shadow` catcher) keep the fixed kernel. Ignored with `filter: "hard"`.
-   * Default `false`: `filter: "pcss"` alone keeps drawing the fixed kernel, as in every earlier release.
+   * Since 6.1, filter "pcss" enables this unless explicitly disabled. Zero softness forces a hard edge.
    *
    * @example
    * import { lights } from "@aura3d/engine";
@@ -137,6 +140,8 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
    * });
    */
   readonly contactHardening?: boolean;
+  /** PCSS search and penumbra cap, 0.5 to 32 shadow-map texels. */
+  readonly maxRadiusTexels?: number;
 }
 /**
  * Shadow options of a spot or point light. On an app created with `lighting: { maxShadowedLights }` every shadowed
@@ -159,7 +164,8 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  *     .add(primitives.box({ size: [0.6, 2, 0.6], castShadow: true }).position(0, 1, 0))
  * });
  */
-export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize"> {
+export interface AuraLocalShadowOptions extends Omit<AuraShadowOptions, "mapSize" | "filterQuality"> {
+  readonly filterQuality?: "economy" | "quality";
   /** Dimensions of a spot tile or one cube face. Cube faces use the smaller dimension. */
   readonly mapSize?: number | readonly [number, number];
   /**
@@ -183,11 +189,37 @@ export interface AuraLightsApiAdditions {
   // directional gains: shadow?: boolean | AuraDirectionalShadowOptions
 }
 export interface AuraLightingDiagnostics {
-  readonly environment: { readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly format: string; readonly shBound: boolean; readonly backgroundDrawn: boolean; readonly pmremGpuMs: number | null };
+  readonly environment: { readonly transition?: {
+    readonly phase: string;
+    readonly blend: number;
+    readonly active?: { readonly id: string; readonly readiness: "pending" | "ready" | "fallback" };
+    readonly requestedId?: string;
+    readonly reflectionId?: string;
+    readonly failedId?: string;
+    readonly error?: "HDRI_SWAP_FAILED";
+  }; readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly format: string; readonly shBound: boolean; readonly backgroundDrawn: boolean; readonly pmremGpuMs: number | null };
   /** Sun row: `cascadeCount` fitted this frame and `skippedCascades` (indices allocated but not redrawn, PRD-2 WP-7). */
   readonly shadows: readonly { readonly light: string; readonly filter: string;
+    /** Local submissions in +X, -X, +Y, -Y, +Z, -Z order, or one entry for a spot. */
+    readonly faceDrawCounts?: readonly number[];
+    /** True when a local light retained its depth tiles without clearing or submitting them. */
+    readonly reused?: boolean;
+    readonly filterVersion?: "6.1";
+    /** Maximum depth comparisons per lookup, including any blocker search. */
+    readonly taps?: number;
+    readonly radius?: number;
+    readonly maxRadius?: number;
+    readonly blockerTaps?: number;
+    readonly lightSize?: number;
+    readonly fallbackTaps?: number;
+    readonly fallbackReceivers?: readonly string[];
+    readonly fallback?: string;
     readonly camera?: { readonly near?: number; readonly far?: number; readonly fov?: number; readonly width: number; readonly height: number; readonly clamped?: boolean };
     readonly receiver?: { readonly intensity: number; readonly bias?: number; readonly normalBias: number; readonly normalBiasUnits: "world" | "texel" };
+    readonly requestedCascadeCount?: number;
+    readonly resolvedCascadeCount?: number;
+    readonly cascadeReductionReason?: string;
+    readonly cascadeFrame?: import("@aura3d/rendering").Prd02ShadowDiagnostics["shadows"][number]["cascadeFrame"];
     readonly casterVariants: readonly string[]; readonly sampled: boolean; readonly cascadeCount?: number; readonly skippedCascades?: readonly number[] }[];
   readonly droppedFeatures: readonly string[];
   readonly contactShadows: { readonly passExecuted: boolean };
@@ -207,7 +239,7 @@ export interface AuraLightingDiagnostics {
   /**
    * Shadow map update counters of the renderer since it first drew shadows: `autoUpdate` is the mode of the last
    * shadowed frame, `renders` the frames that drew the shadow maps and `reuses` the frames that kept the maps of an
-   * earlier frame and drew no caster (`lighting.shadowAutoUpdate: false`). Absent before the first shadowed frame.
+   * earlier frame and drew no caster, including automatic local reuse. Absent before the first shadowed frame.
    *
    * @example
    * import { createAuraApp, scene } from "@aura3d/engine";
@@ -229,16 +261,18 @@ export interface AuraEnvironmentSwapOptions {
   readonly background?: boolean;
   /** Yaw of the new environment in degrees; same as calling `setEnvironmentRotation` with the radians. */
   readonly rotationDeg?: number;
-  /**
-   * Seconds of the swap: the outgoing environment term fades out over the first half and the incoming one fades in
-   * over the second half (the probe swaps when the new one is ready; one probe is bound per frame). Default 0.
-   */
+  readonly reflectionTexture?: AuraAssetRef<"texture">;
+  /** Blend linear radiance after preload (default), or deliberately fade through black. */
+  readonly crossfadeMode?: "radiance" | "through-black";
+  /** Duration in seconds, excluding preload. */
   readonly crossfadeSeconds?: number;
 }
 /** A runtime-only indirect-light source; neither resource is serialized into the scene. */
 export type AuraAdvancedIndirectSource =
   | { readonly kind: "probe-grid"; readonly grid: NativeLightProbeGrid }
-  | { readonly kind: "voxel"; readonly volume: VoxelIndirectLighting };
+  | { readonly kind: "voxel"; readonly volume: VoxelIndirectLighting;
+      /** Collect this scene before each rendered frame. Omit to manage voxel contents manually. */
+      readonly scene?: VoxelSceneSource };
 
 export interface AuraProbeGridAttachmentOptions {
   readonly intensity?: number;
@@ -277,11 +311,11 @@ export class AuraAdvancedLightingUnavailableError extends Error {
 export interface AuraLightingRuntime {
   updateProbe(name: string): Promise<void>;
   rebakeIrradiance(name?: string): Promise<void>;
-  /** Absolute yaw (radians, about +Y) applied to probe / IBL sampling of the active environment. */
-  setEnvironmentRotation(radians: number): void;
+  /** Absolute yaw or [pitch, yaw, roll] in radians applied to diffuse and specular probe lookups. */
+  setEnvironmentRotation(radians: import("@aura3d/scene").EnvironmentRotation): void;
   setEnvironmentIntensity(value: number): void;
-  /** GU47 E-B: swap the scene environment to `texture` (an `.hdr` texture asset) at runtime, optionally cross-fading. */
-  setEnvironment(texture: AuraAssetRef<"texture">, opts?: AuraEnvironmentSwapOptions): void;
+  /** Preload an environment by typed texture or { url, reflectionUrl? } and optionally blend its radiance. */
+  setEnvironment(texture: import("../agent-api/nodes/hdriSource.js").RuntimeHdriSource, opts?: AuraEnvironmentSwapOptions): void;
   /**
    * Attach one caller-owned probe grid or voxel volume to the current scene.
    * Replacing it invalidates its old detach handle. Attachment requires a
@@ -341,18 +375,18 @@ export interface AuraLightingRuntime {
  * degradation; diagnostics reports observed values with unknown fields null.
  */
 export class StubLightingRuntime implements AuraLightingRuntime {
-  private rotation = 0;
+  private rotation: import("@aura3d/scene").EnvironmentRotation = 0;
   private intensity = 1;
-  private environment: AuraAssetRef<"texture"> | null = null;
+  private environment: import("../agent-api/nodes/hdriSource.js").RuntimeHdriSource | null = null;
 
   async updateProbe(_name: string): Promise<void> { /* no probe path on the stub */ }
   async rebakeIrradiance(_name?: string): Promise<void> { /* noop */ }
   attachIndirect(_source: AuraAdvancedIndirectSource, _options?: AuraAdvancedIndirectOptions): () => void { throw new AuraAdvancedLightingUnavailableError(); }
   attachLightmap(_nodeName: string, _lightmap: NativeBakedLightmapRenderData, _options: AuraLightmapAttachmentOptions): () => void { throw new AuraAdvancedLightingUnavailableError(); }
-  setEnvironmentRotation(radians: number): void { this.rotation = radians; }
+  setEnvironmentRotation(radians: import("@aura3d/scene").EnvironmentRotation): void { this.rotation = radians; }
   setEnvironmentIntensity(value: number): void { this.intensity = value; }
   /** Bookkeeping only on the stub: no probe path exists to swap. */
-  setEnvironment(texture: AuraAssetRef<"texture">, opts?: AuraEnvironmentSwapOptions): void {
+  setEnvironment(texture: import("../agent-api/nodes/hdriSource.js").RuntimeHdriSource, opts?: AuraEnvironmentSwapOptions): void {
     this.environment = texture;
     if (opts?.intensity !== undefined) this.intensity = opts.intensity;
     if (opts?.rotationDeg !== undefined) this.rotation = (opts.rotationDeg * Math.PI) / 180;

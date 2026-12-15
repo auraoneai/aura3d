@@ -65,7 +65,7 @@ describe("staged generated WebGPU point source", () => {
       .toEqual(bits & 2 ? [["u_pointMap", 5, 6]] : []);
     expect(program.vertex).toContain("@location(3) pointCorner: vec2f");
     expect(program.vertex).toContain("a3dPointCenterInSceneClip(clip)");
-    expect(program.vertex).toContain(`a3dPointPixelSize(material.pointRaster.x, frame.resolutionFarTime.y, clip.w, ${(bits & 1) !== 0})`);
+    expect(program.vertex).toContain(`a3dPointPixelSize(material.pointRaster.x, frame.resolutionFarTime.y, clip.w, ${(bits & 1) !== 0}, material.pointRaster.w)`);
     expect(program.vertex).toContain("a3dPointExpandSceneClip(clip, pointCorner, pixels, material.pointRaster.yz)");
     expect(program.fragment.includes("textureSample(u_pointMapTexture, u_pointMapSampler, input.pointCoord)")).toBe(Boolean(bits & 2));
     expect(program.fragment.includes("if (!a3dPointInRoundFootprint(input.pointCoord)) { discard; }")).toBe(Boolean(bits & 4));
@@ -76,18 +76,31 @@ describe("staged generated WebGPU point source", () => {
 
   it("uses target height for attenuation, raster viewport for expansion and the source center for clip planes", () => {
     expect(NATIVE_POINT_WGSL).toContain("size * (0.5 * targetHeight) / max(clipW, 1e-3)");
-    expect(NATIVE_POINT_WGSL).toContain("0.12 * targetHeight");
+    expect(NATIVE_POINT_WGSL).toContain("maxScreen * targetHeight");
     expect(NATIVE_POINT_WGSL).toContain("center.w >= 0.05");
     expect(NATIVE_POINT_WGSL).toContain("corner.x - 0.5, 0.5 - corner.y");
     expect(NATIVE_POINT_WGSL).toContain("vec2f(2.0 * pixels) / viewport");
     const bytes = packGeneratedUnlitMaterialUniforms(new Map<string, UniformValue>([["u_pointSize", 12], ["u_a3dPointViewport", [320, 180]]]));
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    expect([0, 1, 2, 3].map(index => view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.pointRaster! + index * 4, true))).toEqual([12, 320, 180, 0]);
+    expect([0, 1, 2, 3].map(index => view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.pointRaster! + index * 4, true))).toEqual([12, 320, 180, Math.fround(0.12)]);
     const program = createGeneratedUnlitProgram(pointSource(7).descriptor!);
     expect(program.vertex).toContain("@location(0) @interpolate(flat) world: vec3f");
     expect(program.vertex).toContain("@location(1) @interpolate(flat) local: vec3f");
     expect(program.vertex).toContain("@location(6) @interpolate(linear) pointCoord: vec2f");
     expect(program.vertex.indexOf("a3dPointCenterInSceneClip(clip)")).toBeLessThan(program.vertex.indexOf("a3dPointExpandSceneClip(clip, pointCorner"));
+  });
+
+  it.each([400, 800])("packs the custom point cap and applies it at target height %i", height => {
+    const source = pointSource(1);
+    expect(source.vertex).toContain("uniform float u_pointMaxScreen;");
+    expect(source.vertex).toContain("min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y)");
+    const bytes = packGeneratedUnlitMaterialUniforms(new Map<string, UniformValue>([["u_pointSize", 2], ["u_pointMaxScreen", 0.08]]));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const offset = GENERATED_UNLIT_MATERIAL_OFFSETS.pointRaster!;
+    const cap = view.getFloat32(offset + 12, true);
+    const diameter = (depth: number) => Math.min(view.getFloat32(offset, true) * 0.5 * height / depth, cap * height);
+    expect(diameter(1)).toBeCloseTo(height * 0.08);
+    expect(diameter(40)).toBeCloseTo(height / 40);
   });
 
   it("rejects point-raster parameters that collapse or overflow at shader precision", () => {

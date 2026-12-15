@@ -52,6 +52,60 @@ describe("page-global route state (R-02)", () => {
     expect("__AURA3D_ROUTE_READY__" in page).toBe(false);
   });
 
+  it("keeps a shell's explicit stopped marker until a new publisher mounts", () => {
+    const dataset = fakePage();
+    const a = diagnostics();
+    const b = diagnostics();
+    enrollRouteState(a);
+    markRouteReady(snapshot, a);
+    dataset.aura3dReady = "false"; // the host disposal listener runs before route release
+    releaseRouteState(a);
+    releaseRouteState(a);
+    expect(dataset).toEqual({ aura3dReady: "false" });
+    expect("__AURA3D_ROUTE_READY__" in page).toBe(false);
+    enrollRouteState(b);
+    expect(dataset).toEqual({});
+    markRouteReady(snapshot, b);
+    expect(dataset.aura3dReady).toBe("true");
+    releaseRouteState(b);
+    expect(dataset).toEqual({});
+  });
+
+  it.each([
+    [true, "ready"], [true, "error"], [false, "ready"], [false, "error"]
+  ] as const)("restores the remaining publisher (closing active=%s, peer=%s)", (closingActive, status) => {
+    const dataset = fakePage();
+    const closing = diagnostics(4);
+    const peer = diagnostics(8);
+    enrollRouteState(closing);
+    enrollRouteState(peer);
+    if (!closingActive) markRouteReady(snapshot, closing);
+    if (status === "ready") markRouteReady(snapshot, peer);
+    else markRouteError(snapshot, peer);
+    if (closingActive) markRouteReady(snapshot, closing);
+    dataset.aura3dReady = "false";
+    releaseRouteState(closing);
+    expect(dataset).toMatchObject({ aura3dReady: status === "ready" ? "true" : "error", aura3dDrawCalls: "8" });
+    expect(page.__AURA3D_ROUTE_READY__).toMatchObject({ status });
+    releaseRouteState(peer);
+    expect(dataset).toEqual({});
+  });
+
+  it("clears a closing shell's marker while another publisher is still mounting", () => {
+    const dataset = fakePage();
+    const a = diagnostics();
+    const pending = diagnostics();
+    enrollRouteState(a);
+    markRouteReady(snapshot, a);
+    enrollRouteState(pending);
+    dataset.aura3dReady = "false";
+    releaseRouteState(a);
+    expect(dataset).toEqual({});
+    markRouteReady(snapshot, pending);
+    expect(dataset.aura3dReady).toBe("true");
+    releaseRouteState(pending);
+  });
+
   it("keeps counters paired with their scene and restores a settled peer during remount", () => {
     const dataset = fakePage();
     const a = diagnostics(4);

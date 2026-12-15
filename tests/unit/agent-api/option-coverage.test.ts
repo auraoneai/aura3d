@@ -1,3 +1,8 @@
+import { AuraCustomShaderMaterial as CustomProbeShader } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
+import { ShaderLibrary as CustomProbeLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
+import { compilePrimitiveControl } from "../../../packages/engine/src/agent-api/nodes/primitiveGraph";
+import { surfaceOutputs } from "../../../packages/engine/src/agent-api/nodes/depthPreviewTarget";
+import { applyMaterialStandardSlots } from "../../../packages/engine/src/agent-api/compiler/materialStandardSlots";
 // Option probes exercise named downstream consumers. These are source-level
 // observations; they do not imply rendered-pixel or device evidence.
 import { describe, expect, it } from "vitest";
@@ -21,7 +26,10 @@ import { createProductionModelInstanceTransforms, createProductionPrimitiveGeome
 import { createProductionRuntimeRendererInput } from "../../../packages/engine/src/agent-api/compiler/renderInput";
 import { lowerEffectNode } from "../../../packages/engine/src/production-runtime/effects/EffectNodeLowering";
 import { createProductionRuntimeEnvironmentFog } from "../../../packages/engine/src/agent-api/compiler/fog";
-import { collectPrd02Lights, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights";
+import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
+import { createProductionRuntimeCollectedLights } from "../../../packages/engine/src/agent-api/compiler/observations";
+import { quantizeAuraGeometry, dequantizeAuraGeometry } from "../../../packages/engine/src/agent-api/geometry/MeshCompression";
+import { collectPrd02Lights, physicalLightDescriptor, updateRuntimePhotometricLights } from "../../../packages/engine/src/agent-api/compiler/lights";
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { Prd03PostSurface, mapBloomOptionsV2 } from "../../../packages/engine/src/agent-api/postBridge";
 import { registeredPostPasses } from "../../../packages/rendering/src/contracts/post";
@@ -86,7 +94,9 @@ function build(row: OptionCoverageRow, value: unknown): any {
     case "effects.flipbook": return effects.flipbook(option);
     case "material.shadow": return material.shadow(option);
     // s10-post: the pass source is supplied unless the probed field is the source itself.
-    case "effects.shaderPass": return effects.shaderPass({ ...(row.field === "glsl" || row.field === "fragment" ? {} : { glsl: "void main() { outColor = texture(u_color, v_uv); }" }), ...option });
+    case "effects.shaderPass": return effects.shaderPass({
+      ...(["viewport", "loadOp"].includes(row.field) ? { destination: () => { throw new Error("Destination resolved before draw"); } } : {}),
+      ...(row.field === "glsl" || row.field === "fragment" ? {} : { glsl: "void main() { outColor = texture(u_color, v_uv); }" }), ...option });
     case "effects.antiAlias": return effects.antiAlias(option);
     case "effects.chain": return effects.chain({ passes: [effects.shaderPass({ name: "probe-default", glsl: "void main() { outColor = texture(u_color, v_uv); }" })], ...option });
     default: throw new Error(`No consumer fixture for ${row.builder}`);
@@ -103,7 +113,99 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
       return JSON.stringify({ vertices: mesh.state.geometries[0]!.vertexBuffer.vertexCount, width: Math.round((bounds.max[0] - bounds.min[0]) * 1e5) / 1e5 });
     } finally { mesh.state.dispose(); }
   }
+  // "store" is the sole allowed store operation and is also the default on side targets.
+  // Its explicit presence changes validation when a pass has no destination.
+  if (row.observation === "shaderPass.destinationRequired") {
+    if (value === undefined) return build(row, value).storeOp;
+    expect(() => build(row, value)).toThrow(/storeOp require a destination/);
+    return "destination-required";
+  }
+  if (row.observation?.startsWith("surfaceProbe.")) {
+    const factory = row.builder === "material.metal" ? material.metal : material.pbr;
+    const spec = factory({
+      ...(row.field === "emissiveProfile" ? { emissive: "#ffee00" } : {}),
+      [row.field]: value
+    });
+    if (row.field === "primitiveGraph") return compilePrimitiveControl(spec.primitiveGraph!, "points")(0).sizeOrAngle;
+    if (row.field === "shadowLightIds") return surfaceOutputs(spec).shadowLightIds;
+    const box = primitives.box({ material: spec });
+    if (row.field === "allowOverride" || row.field === "userData") {
+      const authored = scene().add(box);
+      if (row.field === "allowOverride") authored.overrideMaterial(material.pbr({ color: "#abc123" }));
+      const snapshot = authored.toJSON().nodes[0] as AuraPrimitiveNode;
+      return row.field === "allowOverride" ? snapshot.material?.color : snapshot.material?.userData?.tag;
+    }
+    const output = createProductionRuntimePrimitiveEntries([box.toJSON()])[0]!.resources[0]!.material;
+    try {
+      if (row.field === "envMapRotation") applyMaterialStandardSlots(output, spec);
+      const key = row.observation.slice("surfaceProbe.".length);
+      if (key.startsWith("u_")) return output.getParameter(key);
+      return output.renderState[key as keyof typeof output.renderState];
+    } finally { output.dispose(); }
+  }
+  if (row.builder === "material.custom" && [
+    "depthStages", "dithering", "forceSinglePass", "lightVisibility", "precision", "programRevision",
+    "rawAttributes", "rawTransforms", "requiredFeatures", "shadowDepth", "shadowDistance", "skinningStages",
+    "toneMapped", "uniformGroups", "wgslPatch"
+  ].includes(row.field)) {
+    const paired = {
+      glsl: { vertex: "void main(){gl_Position=modelViewProjectionMatrix*vec4(position,1.0);}", fragment: "out vec4 color; void main(){color=vec4(1.0);}" },
+      wgsl: { vertex: "@vertex fn vs_main(@location(0) p:vec3f)->@builtin(position) vec4f{return aura.u_modelViewProjection*vec4f(p,1.0);}", fragment: "@fragment fn fs_main()->@location(0) vec4f{return vec4f(1.0);}" }
+    };
+    const raw = {
+      rawAttributes: { a_position: 0 },
+      glsl: {
+        vertex: "#version 300 es\nlayout(location=0) in vec3 a_position;\nuniform mat4 u_modelViewProjection;\nvoid main(){gl_Position=u_modelViewProjection*vec4(a_position,1.);}",
+        fragment: "#version 300 es\nprecision highp float;\nout vec4 color;\nvoid main(){color=vec4(1.0);}"
+      },
+      wgsl: {
+        vertex: "struct Data {u_modelViewProjection:mat4x4<f32>,}\n@group(0) @binding(0) var<uniform> data:Data;\n@vertex fn vs(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{return data.u_modelViewProjection*vec4<f32>(p,1.);}",
+        fragment: "@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(1.0);}"
+      },
+      rawTransforms: ["u_modelViewProjection"] as const
+    };
+    const base = row.field.startsWith("raw") ? raw
+      : row.field === "wgslPatch" ? { ...paired, wgsl: { ...paired.wgsl, fragment: "#include <gain>\n@fragment fn fs_main()->@location(0) vec4f{return vec4f(gain());}" } }
+      : row.field === "lightVisibility" ? {
+        glsl: { fragment: "out vec4 color; void main(){color=vec4(a3dLightVisibility(0, vec3(0.0), vec3(0.0,1.0,0.0), gl_FragCoord.xyz));}" },
+        wgsl: { fragment: "@fragment fn fs_main(@builtin(position) p:vec4f)->@location(0) vec4f{return vec4f(a3dLightVisibility(0, vec3f(0.0), vec3f(0.0,1.0,0.0), p.xyz));}" }
+      }
+      : row.field === "skinningStages" ? { ...paired, castShadow: true, depthStages: paired }
+      : { ...paired, castShadow: true };
+    const create = () => new CustomProbeShader(material.custom({ ...base, [row.field]: value }).custom!);
+    // Incompatible declarations must fail against the same unchanged source pair.
+    const diagnostic = { rawAttributes: /missing input a_position at location 1/, rawTransforms: /invalid engine transform u_modelMatrix/, requiredFeatures: /missing required feature skinning/ };
+    if (Object.hasOwn(diagnostic, row.field) && value === row.probeValueB) {
+      expect(create).toThrow(diagnostic[row.field as keyof typeof diagnostic]);
+      return "rejected";
+    }
+    const compiled = create();
+    try {
+      const library = new CustomProbeLibrary();
+      switch (row.field) {
+        case "dithering": case "toneMapped": case "forceSinglePass": return compiled.renderState[row.field];
+        case "precision": case "lightVisibility": return compiled.sources.glsl.fragment;
+        case "wgslPatch": return compiled.sources.wgsl!.fragment;
+        case "programRevision": return compiled.shaderKey;
+        case "uniformGroups": return compiled.uniformGroups.map(group => group.name);
+        case "shadowDepth": case "depthStages": return library.compileSource(compiled.customDepthShaderKey!).fragment;
+        case "shadowDistance": return library.compileSource(compiled.customDistanceShaderKey!).fragment;
+        case "skinningStages": return library.compileSource(compiled.graphSkinningShaderKeys!.eight).fragment;
+        case "rawAttributes": case "rawTransforms": case "requiredFeatures": return "accepted";
+      }
+    } finally { compiled.dispose(); }
+  }
   const built = build(row, value);
+  if (row.observation === "light.trackedDirection") {
+    const lamp = built.runtime({ id: "lamp" }).toJSON();
+    const snapshot = scene().add(lamp).add(primitives.box().runtime({ id: "left" })).add(primitives.box().runtime({ id: "right" })).toJSON();
+    const runtime = createAuraRuntimeNodeRegistry(snapshot);
+    runtime.require("left").setPosition(-2, 0, 0);
+    runtime.require("right").setPosition(2, 0, 0);
+    const collected = createProductionRuntimeCollectedLights(snapshot, resolveQrFlags({ options: { A3D_QR_COMPILER: true, A3D_QR_LIGHTING: true } }));
+    updateRuntimePhotometricLights([lamp], runtime, collected, 0);
+    return collected[0]!.direction;
+  }
   if (row.builder === "effects.toon") {
     const surface = new Prd03PostSurface(resolveQrFlags({ options: { A3D_QR_POST: true } }));
     surface.addPostPass(built);
@@ -122,6 +224,10 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
       const descriptor = registeredPostPasses().find((pass) => pass.id === `prd03.custom.${built.name}`);
       if (!descriptor) throw new Error("shader pass was not registered");
       switch (row.observation) {
+        case "shaderPass.descriptor.vertex": return descriptor.vertex;
+        case "shaderPass.descriptor.destination": return [descriptor.destination, descriptor.swap];
+        case "shaderPass.descriptor.viewport": return descriptor.viewport;
+        case "shaderPass.descriptor.loadOp": return descriptor.loadOp;
         case "shaderPass.descriptor.id": return descriptor.id;
         case "shaderPass.descriptor.fragment.glsl": return descriptor.fragment.glsl;
         case "shaderPass.descriptor.fragment.wgsl": return descriptor.fragment.wgsl;
@@ -165,6 +271,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
     } finally { chain.dispose(); surface.dispose(); }
   }
   if (row.builder === "geometry.define") {
+    if (row.field === "sourceParts") return dequantizeAuraGeometry(quantizeAuraGeometry(built)).sourceParts;
     const mesh = createProductionPrimitiveGeometry(geometry.custom(built).toJSON());
     try {
       if (row.field === "bounds") return mesh.bounds;
@@ -281,6 +388,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
     case "primitive.size": return Array.from(item.modelMatrix as ArrayLike<number>);
     case "primitive.castShadow": return item.castShadow;
     case "instances.transforms": return Array.from(item.instanceTransforms!);
+    case "instances.attributes": return Array.from(item.instanceAttributes![0]!.data);
     case "instances.colors": return Array.from(item.instanceColors!);
     default: throw new Error(`No consumer observation for ${row.observation}`);
   }
@@ -299,6 +407,15 @@ const DEDICATED_OBSERVATION = /^(renderItem\.|actor\.|consumer\.|texturedMateria
 
 describe("typed option probes and real consumers", () => {
   const rows = OPTION_COVERAGE_ROWS.filter((row) => row.disposition === "runtime" && !DEDICATED_OBSERVATION.test(row.observation ?? ""));
+  it("copies source ranges and rejects invalid draw and vertex spans before quantization", () => {
+    const part = { sourceId: 7, start: 0, count: 3, vertexStart: 0, vertexCount: 3 };
+    const spec = geometry.define({ ...triangle, sourceParts: [part] });
+    part.sourceId = 9;
+    expect(spec.sourceParts?.[0]?.sourceId).toBe(7);
+    for (const invalid of [{ start: 1 }, { vertexCount: 4 }, { count: -1 }, { vertexStart: 0.5 }]) {
+      expect(() => geometry.define({ ...triangle, sourceParts: [{ ...part, ...invalid }] })).toThrow(/source part/);
+    }
+  });
   it("registers a useful set of consumer probes", () => { expect(rows.length).toBeGreaterThan(30); });
   it.each(rows.map((row) => [`${row.builder}.${row.field}`, row] as const))("%s reaches its named consumer", (_name, row) => {
     expect(row.observation).toBeTruthy();

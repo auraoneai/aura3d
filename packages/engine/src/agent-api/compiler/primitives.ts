@@ -1,3 +1,4 @@
+import { materialEmission } from "./materialEnergy.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; the only logic change is the
 // flag-gated Q-15-2 `qr` option (A3D_QR_CORE primitives via @aura3d/rendering); omitted = unchanged.
 
@@ -11,7 +12,8 @@ import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
 import { lodMarkerOf } from "../lodMarkers.js";
 import { createModelMatrixV2, parentTransformOf } from "./sceneGraph.js";
 import { selectAuraRootLodLevel } from "../RootGeometry.js";
-import { evaluateDistancePrioritizedMipResidency, fetchBytes, type AssetIntegrity, type AssetRequestOptions, type TextureStreamingCandidate, type TextureStreamingResidency } from "@aura3d/assets/browser";
+import { evaluateDistancePrioritizedMipResidency, fetchBytes } from "@aura3d/assets/runtime";
+import type { AssetIntegrity, AssetRequestOptions, TextureStreamingCandidate, TextureStreamingResidency } from "@aura3d/assets/browser";
 import { createPrimitiveGeometry, DepthPreviewMaterial, InstancedUnlitMaterial, PortableShaderMaterial, UnlitMaterial, createDualProbeEnvironmentLightingResources, createProductionEnvironmentLightingResources, type EnvironmentLightingOptions } from "@aura3d/rendering";
 import { createProductionPbrHdrPipelineFromLinear, createProductionPbrHdrPipelineFromRadiance, parseProductionRadianceHDR } from "@aura3d/rendering/production-runtime";
 import { decodeExrEnvironment, type EnvironmentExrOptions } from "../exrEnvironment.js";
@@ -21,12 +23,12 @@ import { applyCustomUniformWrites, createCustomShaderMaterial, customUniformWrit
 import { normalizeTextureBudgetBytes } from "../app/rendererOptions.js";
 import { AuraRuntimeError } from "./errors.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, createSdfTextPrimitiveResource, retireSdfTextPrimitiveResource } from "./textures.js";
-import { hasMaterialStandardSlots } from "./materialStandardSlots.js";
+import { applyMaterialStandardSlots, hasMaterialStandardSlots } from "./materialStandardSlots.js";
 import { retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
 import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
 import { resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
-import { runtimeMaterialRevision } from "../app/runtimeNodes.js";
+import { primitiveFrameState, runtimeMaterialRevision } from "../app/runtimeNodes.js";
 import { applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
 
 /** Internal mount-owned hooks; standalone primitive callers need no observer. */
@@ -541,13 +543,7 @@ export function resolveProductionPrimitiveRuntimeState(
     readonly __auraText3D?: AuraPrimitiveNode["text3D"];
     __parityL2AttributeUpdates?: readonly AuraL2AttributeUpdate[];
   }) | undefined;
-  const runtimeSnapshot = runtimeHandle?.snapshot() as (ReturnType<NonNullable<ReturnType<AuraRuntimeNodeRegistry["get"]>>["snapshot"]> & {
-    readonly material?: AuraPrimitiveNode["material"];
-    readonly instances?: AuraPrimitiveNode["instances"];
-    readonly instanceColors?: AuraPrimitiveNode["instanceColors"];
-    readonly instanceMatrices?: Float32Array;
-    readonly instanceRgba?: Float32Array;
-  }) | undefined;
+  const runtimeSnapshot = runtimeHandle ? primitiveFrameState(runtimeHandle) : undefined;
   // parity:L1 (SH-02): staged `handle.setUniform` writes land on the compiled
   // portable material here — `setParameter` updates uniform state only, never
   // the shader key, so no program is recompiled.
@@ -761,6 +757,7 @@ export async function upgradeProductionEnvironmentHdri(
   };
 }
 
+import { depthSurfaceKeys } from "../nodes/depthPreviewTarget.js";
 import { Geometry, IndexBuffer, InstancedPBRMaterial, PBRMaterial, VertexBuffer, VertexFormat, assignCustomAttributeLocations, computeBounds, customAttributeSemantic, type VertexAttributeDescriptor, type VertexAttributeType } from "@aura3d/rendering";
 import { computeAuraGeometryBounds, computeAuraGeometryNormals, defineAuraCustomGeometry, normalizeGeometryAttributes } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
@@ -876,7 +873,9 @@ export function resolveProductionPrimitiveScalars(node: AuraPrimitiveNode): Prod
 /** Shared culling contract for primitive rendering and CPU scene queries. */
 export function productionPrimitiveCullMode(node: AuraPrimitiveNode, opacity: number): "none" | "back" | "front" {
   // r187 parity (s04): `side: "back"` culls front faces; every other spec keeps the mode it had.
-  return materialCullMode(node.material, node.primitive === "plane" || node.material?.doubleSided === true || opacity < 0.999 ? "none" : "back");
+  const spec = node.material;
+  const double = spec?.doubleSided ?? (spec?.side === "double" || (spec?.side === undefined && (node.primitive === "plane" || opacity < 0.999)));
+  return materialCullMode(spec, double ? "none" : "back");
 }
 
 const PRIMITIVE_BLEND_MODES: ReadonlySet<string> = new Set(["opaque", "alpha", "premultiplied", "additive", "multiply"]);
@@ -899,9 +898,11 @@ export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity:
   if (blendMode !== undefined && !PRIMITIVE_BLEND_MODES.has(blendMode)) {
     throw new RangeError(`material blend must be one of ${[...PRIMITIVE_BLEND_MODES].join(", ")} (received ${String(blendMode)})`);
   }
+  if (spec?.transparent !== undefined && typeof spec.transparent !== "boolean") throw new RangeError("material transparent must be a boolean");
   const blended = blendMode !== undefined ? blendMode !== "opaque"
+    : spec?.transparent !== undefined ? spec.transparent
     : spec?.alphaMode !== undefined ? spec.alphaMode === "blend"
-      : opacity < 0.999;
+      : !spec?.alphaHash && opacity < 0.999;
   const depthWrite = spec?.depthWrite ?? !blended;
   // r187 parity (s04): depthTest, depthFunc, polygonOffset, colorWrite, stencil and blendEquation ride on top.
   return applyMaterialRenderOptions({
@@ -959,7 +960,13 @@ export function productionPrimitiveMaterialLabel(prefix: string, node: AuraPrimi
 }
 
 /** Spec fields `material.depth` carries besides its preview range. */
-const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "colorWrite", "stencil", "wireframe"];
+const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = [...depthSurfaceKeys, "depthTest", "depthFunc", "depthWrite", "polygonOffset", "colorWrite", "stencil", "wireframe"];
+
+/** Batched depth surfaces sample the same live displacement and alpha slots on both draw paths. */
+export function prepareBatchedPrimitiveMaterial<T extends ProductionRuntimePrimitiveResource["material"]>(material: T, spec: AuraMaterialSpec | undefined): T {
+  if (spec?.kind === "depth-preview") applyMaterialStandardSlots(material, spec);
+  return material;
+}
 
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
@@ -972,11 +979,14 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       throw new Error("DEPTH_PREVIEW_GEOMETRY_UNSUPPORTED: only triangle geometry is supported");
     }
     if (node.text3D) throw new Error("DEPTH_PREVIEW_GEOMETRY_UNSUPPORTED: SDF text is not supported");
-    if (node.instanceColors?.length) throw new Error("DEPTH_PREVIEW_OPTION_UNSUPPORTED: instance colors are not supported");
-    // r187 parity (s04b): the render-state options that leave the preview's depth state alone.
-    const { polygonOffset, colorWrite, stencil } = lowerMaterialRenderOptions(materialSpec, "material.depth");
+    if (materialSpec.depthPreview.packing || node.instances || node.instanceColors?.length) {
+      const { kind: _kind, depthPreview, ...surface } = materialSpec;
+      return createProductionPrimitiveMaterial({ ...node, material: { ...surface, side: depthPreview.side,
+        doubleSided: depthPreview.side === "double", alphaMode: surface.alphaCutoff !== undefined ? "mask" : "opaque" } });
+    }
     return new DepthPreviewMaterial(materialSpec.depthPreview, {
-      ...(polygonOffset ? { polygonOffset } : {}), ...(colorWrite ? { colorWrite } : {}), ...(stencil ? { stencil } : {})
+      ...lowerMaterialRenderOptions(materialSpec, "material.depth"),
+      ...(materialSpec.depthWrite === undefined ? {} : { depthWrite: materialSpec.depthWrite })
     });
   }
   // parity:L1 (SH-02): `material.custom(spec)` routes to the portable-shader
@@ -1012,6 +1022,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
    */
   if (node.instances && transmission === 0 && materialSpec?.thickness === undefined && materialSpec?.attenuationColor === undefined && materialSpec?.attenuationDistance === undefined) {
     const instanced = new InstancedPBRMaterial({
+      vertexColors: materialSpec?.vertexColors,
       name: productionPrimitiveMaterialLabel("a3d-production-instanced-primitive", node),
       baseColor: [baseColor[0], baseColor[1], baseColor[2], opacity],
       metallic: surface.metallic,
@@ -1020,7 +1031,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       retroreflection: materialSpec?.retroreflection,
       bumpFactor: materialSpec?.bumpFactor,
       emissiveColor,
-      emissiveStrength: Math.max(0, materialSpec?.emissiveIntensity ?? (materialSpec?.emissive ? 1.35 : 0)),
+      emissiveStrength: materialEmission(materialSpec),
       clearcoatFactor: clearcoat,
       clearcoatRoughnessFactor: clamp01(materialSpec?.clearcoatRoughness ?? 0.34),
       ...(carriesSheen ? { sheenColorFactor: sheenColor, sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3) } : {}),
@@ -1044,6 +1055,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     return instanced;
   }
   const lit = new PBRMaterial({
+    vertexColors: materialSpec?.vertexColors,
     name: productionPrimitiveMaterialLabel("a3d-production-primitive", node),
     baseColor: [baseColor[0], baseColor[1], baseColor[2], opacity],
     metallic: surface.metallic,
@@ -1052,7 +1064,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     retroreflection: materialSpec?.retroreflection,
     bumpFactor: materialSpec?.bumpFactor,
     emissiveColor,
-    emissiveStrength: Math.max(0, materialSpec?.emissiveIntensity ?? (materialSpec?.emissive ? 1.35 : 0)),
+    emissiveStrength: materialEmission(materialSpec),
     clearcoatFactor: clearcoat,
     clearcoatRoughnessFactor: clamp01(materialSpec?.clearcoatRoughness ?? 0.34),
     // WS-2.1a: everything below this line was previously dropped.
@@ -1373,7 +1385,12 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     geometry = new Geometry(vertices, indexBuffer, spec.topology === "lines" ? "lines" : spec.topology === "points" ? "points" : "triangles", renderBounds);
     if (spec.groups) geometry.groups = [...spec.groups];
     if (spec.drawRange) geometry.drawRange = { ...spec.drawRange };
-    if (spec.morphTargets) geometry.morphTargets = spec.morphTargets.map((target) => ({ ...target }));
+    if (spec.morphTargets) {
+      geometry.morphTargets = spec.morphTargets.map((target) => ({ ...target }));
+      // Snapshot the attached deltas with the authored + computed envelope.
+      // Otherwise the first bounds read treats the channels as a later edit.
+      geometry.bounds = renderBounds;
+    }
     return geometry;
   });
 }
@@ -1588,10 +1605,10 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     } else if (geometry.indexBuffer) {
       geometry.replaceIndexBuffer(null);
     }
-    (geometry as { bounds: GltfBounds }).bounds = { min: [...renderBounds.min] as AuraVec3, max: [...renderBounds.max] as AuraVec3 };
     geometry.groups = spec.groups ? [...spec.groups] : undefined;
     geometry.drawRange = spec.drawRange ? { ...spec.drawRange } : undefined;
     geometry.morphTargets = spec.morphTargets ? spec.morphTargets.map((target) => ({ ...target })) : undefined;
+    (geometry as { bounds: GltfBounds }).bounds = { min: [...renderBounds.min] as AuraVec3, max: [...renderBounds.max] as AuraVec3 };
     tracked.bounds = { min: [...bounds.min] as AuraVec3, max: [...bounds.max] as AuraVec3 };
     return;
   }
@@ -2062,7 +2079,7 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     ]);
   }
   const specular = productionPrimitiveSpecularOptions(materialSpec) ?? null;
-  const emissiveStrength = Math.max(0, materialSpec?.emissiveIntensity ?? (materialSpec?.emissive ? 1.35 : 0));
+  const emissiveStrength = materialEmission(materialSpec);
   const attenuationColor = materialSpec?.attenuationColor ? colorToLinearRgb(materialSpec.attenuationColor) : null;
   return JSON.stringify([
     "pbr",
@@ -2103,6 +2120,7 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     alphaCutoff,
     renderState,
     materialSpec?.rim ?? null,
+    materialSpec?.vertexColors ?? "auto",
     materialSpec?.flatShading === true,
     materialSpec?.wireframe === true
   ]);

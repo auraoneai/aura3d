@@ -57,8 +57,27 @@ describe("R04 mixed extension map bindings", () => {
     }
     expect(texturedPbrShaderActiveTextureSlots(material.shaderVariant)).toHaveLength(13);
   });
-  it("rejects unsupported three-family map combinations instead of dropping maps", () => {
-    expect(() => new TexturedPBRMaterial({ clearcoatTexture: texture(), sheenColorTexture: texture(), iridescenceTexture: texture() })).toThrow(/16-sampler/);
+  it("preserves three-family maps with generated lobes and rejects overflow instead of dropping maps", () => {
+    const maps = { clearcoatTexture: texture(), sheenColorTexture: texture(), iridescenceTexture: texture() };
+    const material = new TexturedPBRMaterial(maps);
+    expect(material.requiresGeneratedLobes).toBe(true);
+    for (const [name, value] of Object.entries(maps)) {
+      expect(material.getParameter("u_" + name + "Enabled")).toBe(1);
+      expect((material.getParameter("u_" + name) as { texture: Texture }).texture).toBe(value);
+    }
+    const limit = {
+      ...maps, baseColorTexture: texture(), normalTexture: texture(), metallicRoughnessTexture: texture(),
+      occlusionTexture: texture(), emissiveTexture: texture(), clearcoatNormalTexture: texture(),
+      clearcoatRoughnessTexture: texture(), sheenRoughnessTexture: texture(), anisotropyTexture: texture(),
+      iridescenceThicknessTexture: texture()
+    };
+    // Thirteen authored maps plus three fixed samplers fill WebGL2's guaranteed budget.
+    const full = new TexturedPBRMaterial(limit);
+    expect(full.requiresGeneratedLobes).toBe(true);
+    expect(() => new TexturedPBRMaterial({ ...limit, specularTexture: texture() })).toThrow(/16-sampler/);
+    expect(() => new TexturedPBRMaterial({ ...limit, transmissionFactor: 0.5 })).toThrow(/16-sampler/);
+    full.dispose();
+    material.dispose();
   });
   it("retains scalar combinations without adding map samplers", () => {
     expect(() => new TexturedPBRMaterial({ clearcoatTexture: texture(), sheenColorFactor: [1,1,1], anisotropyStrength: 1, iridescenceFactor: 1 })).not.toThrow();

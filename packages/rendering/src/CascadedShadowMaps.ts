@@ -1,3 +1,4 @@
+import { displacementBounds } from "./materials/displacementBounds";
 import { DirectionalLight, Light, type SceneNode } from "@aura3d/scene";
 import { type Bounds3 } from "./Geometry";
 import { type ForwardShadowMapOptions, type RenderItem } from "./ForwardPass";
@@ -265,7 +266,7 @@ function mergeItemBounds(items: readonly RenderItem[]): Bounds3 | null {
 }
 
 function worldBoundsForItem(item: RenderItem): Bounds3 {
-  return boundsFromPoints(corners(item.geometry.bounds).map((point) => transformPoint(point, item.modelMatrix)));
+  return boundsFromPoints(corners(displacementBounds(item.geometry.bounds, item.material)).map((point) => transformPoint(point, item.modelMatrix)));
 }
 
 function transformPoint(point: ShadowCameraVec3, matrix: Float32Array | readonly number[] | undefined): ShadowCameraVec3 {

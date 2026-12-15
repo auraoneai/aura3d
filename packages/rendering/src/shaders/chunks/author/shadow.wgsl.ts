@@ -41,7 +41,7 @@ fn a3dShadowMapDepth(uv: vec2<f32>) -> f32 {
 }
 fn a3dShadowDiskTap(index: i32, count: f32, rotation: f32) -> vec2<f32> {
   let angle = f32(index) * 2.39996323 + rotation;
-  return sqrt((f32(index) + 0.5) / count) * vec2<f32>(cos(angle), sin(angle));
+  return sqrt(max((f32(index) + 0.5) / max(count, 1.0), 0.0)) * vec2<f32>(cos(angle), sin(angle));
 }
 fn a3dShadowPlaneDepthGradient(normal: vec3<f32>) -> vec2<f32> {
   let m = aura.u_shadowMapMatrix;
@@ -50,7 +50,7 @@ fn a3dShadowPlaneDepthGradient(normal: vec3<f32>) -> vec2<f32> {
   let rowD = vec3<f32>(m[0][2], m[1][2], m[2][2]);
   let vCrossN = cross(rowV, normal);
   let det = dot(rowU, vCrossN);
-  if (abs(det) < 0.0001 * length(rowU) * length(rowV)) { return vec2<f32>(0.0); }
+  if (abs(det) <= 0.0001 * length(rowU) * length(rowV)) { return vec2<f32>(0.0); }
   let gradient = vec2<f32>(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
   let cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
   let magnitude = length(gradient);

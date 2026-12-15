@@ -123,6 +123,13 @@ export class GameAudio {
     void wind.started.then((ok) => { if (ok) this.windSampled = true; });
     this.windBed = wind;
   }
+  dispose(): void {
+    this.bed?.stop(0);
+    this.windBed?.stop(0);
+    this.bed = this.windBed = null;
+    this.bank.dispose();
+    this.ctx = null;
+  }
   setEnabled(on: boolean): void { this.enabled = on; this.bank.setMuted(!on); if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.05); }
 
   private tone(freq: number, dur: number, type: OscillatorType, vol: number, when = 0, slideTo?: number, dest?: AudioNode): void {

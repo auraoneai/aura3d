@@ -2,11 +2,35 @@
  * three.js r187 parity (s11): a region update of a data texture uploads only that region on WebGL2
  * (`texSubImage2D` of the rectangle). This counts the bytes the device hands to the driver.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Sampler, Texture, TextureBinding } from "../../../packages/rendering/src";
 import { createFormatGlDouble } from "./parity-format-gl-double";
 
 describe("partial texture upload on WebGL2", () => {
+  it("reuses clean handles, polls before reuse and rejects invalid updates before writing", () => {
+    const { device, calls, named } = createFormatGlDouble();
+    const texture = new Texture({ width: 2, height: 2, format: "rgba8", data: new Uint8Array(16), dynamic: true, generateMipmaps: false });
+    const registry = (device as unknown as { host: { textureRegistry: { getTextureHandle(texture: Texture): unknown } } }).host.textureRegistry;
+    const handle = registry.getTextureHandle(texture);
+    const mip = vi.spyOn(texture, "getMipLevel");
+    calls.length = 0;
+    expect(registry.getTextureHandle(texture)).toBe(handle);
+    expect(mip).not.toHaveBeenCalled();
+    texture.pollContentRevision = () => {
+      texture.pollContentRevision = undefined;
+      texture.update(new Uint8Array(16).fill(7));
+    };
+    mip.mockReturnValueOnce({ width: 2, height: 2, data: new Uint8Array(15) });
+    expect(() => registry.getTextureHandle(texture)).toThrow(/invalid dimensions, type, or byte length/);
+    expect(named("texSubImage2D")).toHaveLength(0);
+    expect(named("deleteTexture")).toHaveLength(0);
+    expect(registry.getTextureHandle(texture)).toBe(handle);
+    expect(named("texSubImage2D")).toHaveLength(1);
+    expect(registry.getTextureHandle(texture)).toBe(handle);
+    expect(named("texSubImage2D")).toHaveLength(1);
+    texture.dispose();
+  });
+
   it("uploads the whole texture once, then only the updated rectangle", () => {
     const { device, calls, named } = createFormatGlDouble();
     const texture = new Texture({ width: 64, height: 64, format: "r8", data: new Uint8Array(64 * 64), dynamic: true, generateMipmaps: false });

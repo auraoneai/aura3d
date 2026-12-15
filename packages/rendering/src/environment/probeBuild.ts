@@ -8,8 +8,8 @@
 import { Texture, type TextureCubeFace } from "../Texture.js";
 import type { EnvironmentProbe } from "../contracts/environment.js";
 import { sampleRoomEnvironment } from "./RoomEnvironmentScene.js";
-import { evaluateSH9Irradiance, projectCubeToSH9 } from "./SphericalHarmonics.js";
-import { CUBE_FACE_BASIS, faceUvToDir, prefilterCubeGGX, sampleCube, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter.js";
+import { evaluateSH9Irradiance, projectCubeToSH9, projectNeutralBakeSH9 } from "./SphericalHarmonics.js";
+import { CUBE_FACE_BASIS, faceUvToDir, prefilterCubeGGX, nearestCubeTexel, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter.js";
 
 export const CUBE_FACE_ORDER = ["px", "nx", "py", "ny", "pz", "nz"] as const;
 
@@ -270,14 +270,14 @@ export const NEUTRAL_FLOOR_SH9 = new Float32Array([
 /** Exposure that maps the unscaled independent room's mean radiance to `NEUTRAL_FLOOR_RADIANCE`. */
 export function deriveNeutralRoomExposure(faceSize = NEUTRAL_ENVIRONMENT_FACE_SIZE): number {
   const unit = Array.from({ length: 6 }, () => new Float32Array(faceSize * faceSize * 4).fill(1));
-  const unitDc = projectCubeToSH9(unit, faceSize)[0]!;
-  const roomDc = projectCubeToSH9(buildRoomFaces(faceSize, 1), faceSize)[0]!;
+  const unitDc = projectNeutralBakeSH9(unit, faceSize)[0]!;
+  const roomDc = projectNeutralBakeSH9(buildRoomFaces(faceSize, 1), faceSize)[0]!;
   return (NEUTRAL_FLOOR_RADIANCE * unitDc) / roomDc;
 }
 
 /** SH9 of the neutral environment: the exposure-scaled independent room projected onto the cube basis. */
 export function projectNeutralRoomSH9(faceSize = NEUTRAL_ENVIRONMENT_FACE_SIZE): Float32Array {
-  return projectCubeToSH9(buildRoomFaces(faceSize), faceSize);
+  return projectNeutralBakeSH9(buildRoomFaces(faceSize), faceSize);
 }
 
 /**
@@ -408,13 +408,23 @@ export function buildRoomFaces(faceSize: number, exposure = NEUTRAL_ROOM_EXPOSUR
   return faces;
 }
 
-/** 90° perspective view-projection for cube capture at `position`. Row-major, GL clip space. */
+/** 90° perspective view-projection for cube capture at `position`. Column-major, GL clip space. */
 export function cubeFaceViewProjection(
   face: 0 | 1 | 2 | 3 | 4 | 5,
   position: readonly [number, number, number] = [0, 0, 0],
   near = 0.05,
   far = 100
 ): Float32Array {
+  return cubeFaceCamera(face, position, near, far).viewProjection;
+}
+
+/** Separate camera transforms for standalone materials that bind view and projection individually. */
+export function cubeFaceCamera(
+  face: 0 | 1 | 2 | 3 | 4 | 5,
+  position: readonly [number, number, number] = [0, 0, 0],
+  near = 0.05,
+  far = 100
+) {
   const basis = CUBE_FACE_BASIS; // GL face basis: up = −V, right = U
   const [n, ux, vx] = basis[face]!;
   // view = lookAt along +n with up derived from the face basis (vx is "down" on the face).
@@ -450,14 +460,14 @@ export function cubeFaceViewProjection(
       out[c * 4 + r] = s;
     }
   }
-  return out;
+  return { viewMatrix: new Float32Array(view), projectionMatrix: new Float32Array(proj), viewProjection: out };
 }
 
 
 let halfDecodeTable: Float32Array | null = null;
 
 /** IEEE-754 binary16 decode (rgba16f readback → Float32); table-driven, exact (every half is a float32). */
-export function halfToFloat(h: number): number {
+function getHalfDecodeTable(): Float32Array {
   if (halfDecodeTable === null) {
     const table = new Float32Array(65536);
     for (let bits = 0; bits < 65536; bits += 1) {
@@ -472,7 +482,19 @@ export function halfToFloat(h: number): number {
     }
     halfDecodeTable = table;
   }
-  return halfDecodeTable[h & 0xffff]!;
+  return halfDecodeTable;
+}
+
+export function halfToFloat(h: number): number {
+  return getHalfDecodeTable()[h & 0xffff]!;
+}
+
+// The radiance encoder clamps negative values and infinities and canonicalizes
+// NaN. Positive finite half values already have their final upload bits.
+function radianceBits(bits: number): number {
+  if (bits <= 0x7bff) return bits;
+  if ((bits & 0x7fff) > 0x7c00) return 0x7e00;
+  return bits === 0x7c00 ? 0x7bff : 0;
 }
 
 /** 2× box-filter downsample of an RGBA32F image (mip chain, linear HDR). Sums in the same order as a naive 2×2 loop. */
@@ -517,29 +539,48 @@ export function probeToEquirectTexture(
   const level0 = probe.specularCube.cubeFaces.map((face) => {
     const mip = face.mipLevels[0];
     if (!mip) throw new Error("probe specular cube has no mip-0 data");
-    if (mip.data instanceof Uint16Array) {
-      const out = new Float32Array(mip.data.length);
-      for (let i = 0; i < mip.data.length; i += 1) out[i] = halfToFloat(mip.data[i]!);
-      return out;
-    }
-    return new Float32Array(mip.data);
+    return mip.data;
   });
-  const source = { faceSize, faces: level0 };
+  // Only the projected RGB texels contribute. Decoding all six RGBA faces
+  // first would allocate 3x the output size and visit many unused texels.
+  const texel = { face: 0, offset: 0 };
+  const cosPhi = new Float64Array(width);
+  const sinPhi = new Float64Array(width);
+  for (let col = 0; col < width; col += 1) {
+    const phi = ((col + 0.5) / width) * 2 * Math.PI - Math.PI;
+    cosPhi[col] = -Math.cos(phi);
+    sinPhi[col] = Math.sin(phi);
+  }
   let equirect: Float32Array = new Float32Array(width * height * 4);
+  const base = new Uint16Array(equirect.length);
+  const decoded = level0.some(data => data instanceof Uint16Array) ? getHalfDecodeTable() : null;
   for (let row = 0; row < height; row += 1) {
     const theta = ((row + 0.5) / height) * Math.PI;
     const sinT = Math.sin(theta);
     const cosT = Math.cos(theta);
     for (let col = 0; col < width; col += 1) {
-      const phi = ((col + 0.5) / width) * 2 * Math.PI - Math.PI;
-      const dir: readonly [number, number, number] = [-Math.cos(phi) * sinT, cosT, Math.sin(phi) * sinT];
-      const [r, g, b] = sampleCube(source, dir);
+      nearestCubeTexel(faceSize, cosPhi[col]! * sinT, cosT, sinPhi[col]! * sinT, texel);
+      const data = level0[texel.face]!;
+      const offset = texel.offset;
       const i = (row * width + col) * 4;
-      equirect[i] = r; equirect[i + 1] = g; equirect[i + 2] = b; equirect[i + 3] = 1;
+      if (decoded && data instanceof Uint16Array) {
+        for (let c = 0; c < 3; c++) {
+          const bits = data[offset + c]!;
+          equirect[i + c] = decoded[bits]!;
+          base[i + c] = radianceBits(bits);
+        }
+      } else {
+        for (let c = 0; c < 3; c++) {
+          equirect[i + c] = data[offset + c]!;
+          base[i + c] = floatToHalf(equirect[i + c]!);
+        }
+      }
+      base[i + 3] = 0x3c00; // half 1
+      equirect[i + 3] = 1;
     }
   }
   const mipLevels: { width: number; height: number; data: Uint16Array }[] = [
-    { width, height, data: faceToHalf(equirect) }
+    { width, height, data: base }
   ];
   let w = width;
   let h = height;

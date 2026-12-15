@@ -1,3 +1,6 @@
+import { applyOutputGlsl, applyOutputWgsl, requireShaderTwin, type ShaderOutputHook } from "./ShaderTemplateHooks";
+import { reflectShaderSources, type ShaderAttributeReflection, type ShaderUniformReflection } from "./ShaderReflection";
+export type { ShaderOutputHook } from "./ShaderTemplateHooks";
 import { ShaderPreprocessor, type ShaderPreprocessOptions } from "./ShaderPreprocessor";
 import type { NativeShaderStages, PortableShaderBinding } from "./RenderDevice";
 import { SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
@@ -10,6 +13,7 @@ export const DEFAULT_PBR_SHADER_NAME = "aura3d/pbr-direct";
 export const DEFAULT_PBR_SHADER_MARKER = "@aura3d-shader:pbr-direct";
 
 export interface ShaderSourcePair {
+  readonly family?: string;
   readonly name: string;
   readonly marker: string;
   readonly vertex: string;
@@ -24,7 +28,20 @@ export interface ShaderVariantDescriptor {
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
 }
 
+export interface ShaderTemplateDescriptor {
+  readonly family: string;
+  readonly version: 1;
+  readonly name: string;
+  readonly variants: readonly string[];
+  readonly attributes: readonly ShaderAttributeReflection[];
+  readonly uniforms: readonly ShaderUniformReflection[];
+  readonly hooks: readonly "fragment:output"[];
+  /** WGSL is either supplied directly or emitted by the native backend for this built-in. */
+  readonly wgsl: "portable" | "native" | "generated" | "unavailable";
+}
+
 export interface CompiledShaderSource {
+  readonly wgslOutputHook?: string;
   readonly label: string;
   readonly marker: string;
   readonly vertex: string;
@@ -39,6 +56,86 @@ export class ShaderLibrary {
   private readonly preprocessor = new ShaderPreprocessor();
   private readonly variantCache = new Map<string, CompiledShaderSource>();
   private revision = 0;
+  private readonly wgslChunks = new Map<string, string>();
+  private readonly outputHooks = new Map<string, ShaderOutputHook>();
+  private readonly programRevisions = new Map<string, number>();
+
+  /** Snapshot the selected family's actual, preprocessed input schema. */
+  template(name: string, variant?: string): ShaderTemplateDescriptor {
+    const pair = this.get(name);
+    const source = variant === undefined ? this.compileSource(name) : this.compileVariant(name, variant);
+    const reflection = reflectShaderSources(source);
+    const native = [DEFAULT_PBR_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_TEXTURED_PBR_SHADER_NAME,
+      DEFAULT_SKINNED_UNLIT_SHADER_NAME, DEFAULT_SKINNED_UNLIT_EIGHT_INFLUENCE_SHADER_NAME,
+      DEFAULT_MORPH_UNLIT_SHADER_NAME, DEFAULT_DEPTH_SHADER_NAME].includes(name);
+    const generated = [DEFAULT_UNLIT_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_TEXTURED_UNLIT_SHADER_NAME,
+      DEFAULT_NORMAL_MAPPED_PBR_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME].includes(name);
+    return Object.freeze({
+      version: 1, name, family: pair.family ?? name,
+      variants: Object.freeze((pair.variants ?? []).map(item => item.name)),
+      attributes: Object.freeze([...reflection.attributeDetails.values()].map(field => Object.freeze(field))),
+      uniforms: Object.freeze([...reflection.uniformDetails.values()].map(field => Object.freeze(field))),
+      hooks: Object.freeze(this.supportsOutput(name) ? ["fragment:output" as const] : []),
+      wgsl: pair.webgpu ? "portable" : native ? "native" : generated ? "generated" : "unavailable"
+    });
+  }
+
+  templates(): readonly ShaderTemplateDescriptor[] {
+    return Object.freeze(this.names().map(name => this.template(name)));
+  }
+
+  private supportsOutput(name: string): boolean {
+    const pair = this.get(name);
+    return !pair.webgpu?.raw && name !== DEFAULT_DEPTH_SHADER_NAME && /\bout\s+vec4\s+outColor\s*;/.test(pair.fragment);
+  }
+
+  /** Apply to one family and exact variant (omitting variant means the default only). Returns an idempotent remover. */
+  patchOutput(name: string, hook: ShaderOutputHook, variant?: string): () => void {
+    if (!this.supportsOutput(name)) throw new Error(`Unsupported shader output hook: ${name}`);
+    if (variant !== undefined && !this.get(name).variants?.some(v => v.name === variant)) throw new Error(`Unknown shader variant: ${variant}`);
+    requireShaderTwin(hook.glsl, hook.wgsl);
+    const key = JSON.stringify([name, variant]);
+    if (this.outputHooks.has(key)) throw new Error(`Shader output already patched: ${key}`);
+    const pair = Object.freeze({ glsl: hook.glsl, wgsl: hook.wgsl });
+    this.outputHooks.set(key, pair);
+    this.invalidate(name, variant, true);
+    return () => {
+      if (this.outputHooks.get(key) !== pair) return;
+      this.outputHooks.delete(key);
+      this.invalidate(name, variant, true);
+    };
+  }
+
+  /** Feature identity for generated programs. Both native and reflection stages must change together. */
+  outputFeature(name: string, variant?: string): string | undefined {
+    if (!this.outputHooks.size) return undefined;
+    const hook = this.outputHooks.get(JSON.stringify([name, variant]));
+    if (!hook) return undefined;
+    const glsl = this.preprocessor.preprocess(hook.glsl, { includes: new Map([...globalShaderChunkEntries(), ...this.chunks]) }).source;
+    const wgsl = this.expandWgsl(hook.wgsl);
+    requireShaderTwin(glsl, wgsl);
+    return JSON.stringify({ glsl, wgsl });
+  }
+
+  private expandWgsl(source: string, overrides?: ReadonlyMap<string, string>): string {
+    if (!source.includes("#include")) return source;
+    const includes = new Map([...globalShaderWgslChunks, ...this.wgslChunks, ...(overrides ?? [])]);
+    return this.preprocessor.preprocess(source, { includes }).source;
+  }
+
+  /** Revisions are scoped to the family and variant for existing, successfully compiled programs.
+   * New chunk names cannot change an already resolved include. */
+  programRevision(name: string, variant?: string): number {
+    return Math.max(this.programRevisions.get(JSON.stringify([name])) ?? 0,
+      this.programRevisions.get(JSON.stringify([name, variant])) ?? 0);
+  }
+
+  private invalidate(name: string, variant?: string, exact = false): void {
+    this.programRevisions.set(JSON.stringify(exact ? [name, variant] : [name]), ++this.revision);
+    if (exact && variant === undefined) return;
+    const prefix = JSON.stringify(exact ? { name, variantName: variant } : { name }).slice(0, -1) + ",";
+    for (const key of this.variantCache.keys()) if (key.startsWith(prefix)) this.variantCache.delete(key);
+  }
 
   register(shader: ShaderSourcePair): void {
     if (this.shaders.has(shader.name)) {
@@ -47,8 +144,7 @@ export class ShaderLibrary {
     this.assertMarker(shader);
     this.assertVariants(shader);
     this.shaders.set(shader.name, shader);
-    this.variantCache.clear();
-    this.revision += 1;
+    this.invalidate(shader.name);
   }
 
   replace(shader: ShaderSourcePair): void {
@@ -58,15 +154,14 @@ export class ShaderLibrary {
     this.assertMarker(shader);
     this.assertVariants(shader);
     this.shaders.set(shader.name, shader);
-    this.variantCache.clear();
-    this.revision += 1;
+    this.invalidate(shader.name);
   }
 
   unregister(name: string): boolean {
     const removed = this.shaders.delete(name);
     if (removed) {
-      this.variantCache.clear();
-      this.revision += 1;
+      for (const key of this.outputHooks.keys()) if (JSON.parse(key)[0] === name) this.outputHooks.delete(key);
+      this.invalidate(name);
     }
     return removed;
   }
@@ -78,12 +173,15 @@ export class ShaderLibrary {
     return this.revision + globalShaderChunkRevision();
   }
 
-  registerChunk(name: string, source: string): void {
+  registerChunk(name: string, source: string, wgsl?: string): void {
     if (this.chunks.has(name) || globalShaderChunkSource(name) !== undefined) {
       throw new Error(`Shader chunk is already registered: ${name}`);
     }
+    if (wgsl !== undefined) {
+      requireShaderTwin(source, wgsl);
+      this.wgslChunks.set(name, wgsl);
+    }
     this.chunks.set(name, source);
-    this.variantCache.clear();
     this.revision += 1;
   }
 
@@ -103,7 +201,7 @@ export class ShaderLibrary {
     return shader;
   }
 
-  compileSource(name: string, options: ShaderPreprocessOptions = {}): CompiledShaderSource {
+  compileSource(name: string, options: ShaderPreprocessOptions = {}, variant?: string): CompiledShaderSource {
     const shader = this.get(name);
     if (shader.webgpu?.raw) return { label: name, marker: shader.marker, vertex: shader.vertex, fragment: shader.fragment,
       webgpu: shader.webgpu, portableBindings: shader.portableBindings };
@@ -114,7 +212,13 @@ export class ShaderLibrary {
     const includes = new Map([...globalShaderChunkEntries(), ...this.chunks, ...(options.includes ?? new Map())]);
     const preprocessOptions = { ...options, includes };
     const vertex = this.preprocessor.preprocess(shader.vertex, preprocessOptions).source;
-    const fragment = this.preprocessor.preprocess(shader.fragment, preprocessOptions).source;
+    const hook = this.outputHooks.size ? this.outputHooks.get(JSON.stringify([name, variant])) : undefined;
+    const fragment = this.preprocessor.preprocess(applyOutputGlsl(shader.fragment, hook?.glsl), preprocessOptions).source;
+    const wgslHook = hook && this.expandWgsl(hook.wgsl, options.wgslIncludes);
+    const webgpu = shader.webgpu && (wgslHook || shader.webgpu.vertex.includes("#include") || shader.webgpu.fragment.includes("#include"))
+      ? { ...shader.webgpu, vertex: this.expandWgsl(shader.webgpu.vertex, options.wgslIncludes),
+          fragment: applyOutputWgsl(this.expandWgsl(shader.webgpu.fragment, options.wgslIncludes), wgslHook) }
+      : shader.webgpu;
     if (!vertex.includes(shader.marker) || !fragment.includes(shader.marker)) {
       throw new Error(`Shader marker ${shader.marker} was not preserved for ${name}`);
     }
@@ -123,7 +227,7 @@ export class ShaderLibrary {
       marker: shader.marker,
       vertex,
       fragment,
-      ...(shader.webgpu ? { webgpu: shader.webgpu } : {}),
+      ...(webgpu ? { webgpu } : wgslHook ? { wgslOutputHook: wgslHook } : {}),
       ...(shader.portableBindings ? { portableBindings: shader.portableBindings } : {})
     };
   }
@@ -149,7 +253,7 @@ export class ShaderLibrary {
         completeTrustedVariantHit(token, cacheKey, cached);
         return cached;
       }
-      const compiled = this.compileSource(name, compileOptions);
+      const compiled = this.compileSource(name, compileOptions, variantName);
       const labeled = { ...compiled, label: `${name}:${variantName}` };
       this.variantCache.set(cacheKey, labeled);
       completeTrustedVariantCompile(token, cacheKey, labeled);
@@ -198,6 +302,7 @@ function variantCacheKey(name: string, variantName: string, options: ShaderPrepr
     name,
     variantName,
     defines: Object.entries(options.defines ?? {}).sort(([left], [right]) => left.localeCompare(right)),
+    wgslIncludes: [...(options.wgslIncludes ?? [])].sort(([a], [b]) => a.localeCompare(b)),
     includes: [...(options.includes ?? new Map()).entries()].sort(([left], [right]) => left.localeCompare(right))
   });
 }
@@ -799,7 +904,10 @@ void main() {
     shaded = mix(shaded, shaded * 0.72 + refractionRadiance, transmissionAmount * mix(0.08, 0.58, fallbackEnvironmentTransmissionEnergy));
   }
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
   for (int i = 0; i < 64; ++i) {
     if (i >= count) break;
@@ -928,7 +1036,7 @@ precision highp float;
 in vec3 v_a3dClipLocal;
 in vec3 v_a3dClipWorld;
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 #endif
 #ifdef A3D_DEPTH_LOGARITHMIC
@@ -940,7 +1048,7 @@ void main() {
 #ifdef A3D_DEPTH_CLIPPING
   // Each group is a union or intersection of retained half-spaces. The two
   // groups themselves are intersected, matching the forward-pass binding.
-  for (int groupIndex = 0; groupIndex < 2; groupIndex++) {
+  for (int groupIndex = 0; groupIndex < 8; groupIndex++) {
     if (float(groupIndex) >= u_a3dClipGroupCount) break;
     vec4 group = u_a3dClipGroups[groupIndex];
     vec3 position = group.w > 0.5 ? v_a3dClipLocal : v_a3dClipWorld;
@@ -995,7 +1103,7 @@ uniform samplerCube u_environmentBackgroundCubeTexture;
 uniform float u_environmentBackgroundProjection;
 uniform vec4 u_environmentGround;
 uniform float u_environmentGroundRadius;
-uniform float u_environmentBackgroundRotation;
+uniform mat4 u_environmentBackgroundOrientation;
 uniform float u_environmentBackgroundIntensity;
 uniform float u_environmentBackgroundEncoding;
 uniform float u_environmentBackgroundLod;
@@ -1009,13 +1117,7 @@ vec2 a3dBackgroundEquirectUv(vec3 direction) {
   float v = acos(clamp(d.y, -1.0, 1.0)) / 3.14159265359;
   return vec2(fract(u), clamp(v, 0.0, 1.0));
 }
-vec3 a3dRotateBackgroundDirection(vec3 direction, float rotation) {
-  float angle = rotation * 6.28318530718;
-  float c = cos(angle);
-  float s = sin(angle);
-  vec3 d = normalize(direction);
-  return normalize(vec3(c * d.x - s * d.z, d.y, s * d.x + c * d.z));
-}
+
 vec3 a3dBackgroundDirectionFromNdc(vec2 ndc) {
   vec4 nearPoint = u_environmentBackgroundInverseViewProjection * vec4(ndc, -1.0, 1.0);
   vec4 farPoint = u_environmentBackgroundInverseViewProjection * vec4(ndc, 1.0, 1.0);
@@ -1055,7 +1157,7 @@ vec3 a3dBackgroundEncodeOutput(vec3 linearColor) {
   return mix(color, srgb, step(0.5, u_outputColorSpace));
 }
 void main() {
-  vec3 direction = a3dRotateBackgroundDirection(a3dBackgroundDirectionFromNdc(v_backgroundNdc), u_environmentBackgroundRotation);
+  vec3 direction = mat3(u_environmentBackgroundOrientation) * a3dBackgroundDirectionFromNdc(v_backgroundNdc);
   vec4 encodedSample = vec4(0.0, 0.0, 0.0, 1.0);
   if (u_environmentBackgroundProjection > 1.5) {
     encodedSample = u_environmentBackgroundLod > 0.0
@@ -1099,8 +1201,7 @@ export const DEFAULT_TEXTURED_PBR_EXTENSION_ATLAS_VARIANT = "extension-scalar-at
 /* map (below instance chunks and per-compile `includes`/patch overrides),   */
 /* registration bumps a revision folded into `ShaderLibrary.getRevision()`,  */
 /* and duplicate/built-in names throw. The optional `wgsl` half is kept      */
-/* separate — WGSL stages are expanded once by the engine adapter (no        */
-/* WGSL preprocessor runs at compileSource time).                           */
+/* separate so a GLSL-only chunk cannot silently become WebGPU source.      */
 /* ------------------------------------------------------------------------ */
 
 const globalShaderChunks = new Map<string, string>();
@@ -1141,9 +1242,7 @@ export function registerShaderChunk(name: string, glsl: string, wgsl?: string): 
   if (typeof glsl !== "string" || !glsl.trim()) {
     throw new Error(`Shader chunk ${name} requires non-empty GLSL source`);
   }
-  if (wgsl !== undefined && typeof wgsl !== "string") {
-    throw new Error(`Shader chunk ${name} WGSL source must be a string`);
-  }
+  if (wgsl !== undefined) requireShaderTwin(glsl, wgsl);
   if (builtinChunkNameSet().has(name) || globalShaderChunks.has(name)) {
     throw new Error(`Shader chunk is already registered: ${name}`);
   }
@@ -1161,9 +1260,9 @@ export function globalShaderChunkSource(name: string): string | undefined {
   return globalShaderChunks.get(name);
 }
 
-/** WGSL chunk source for `name` — the registered `wgsl` half wins, else the GLSL source doubles as a shared snippet. */
+/** WGSL chunk source for `name` — GLSL-only registrations deliberately have no WebGPU twin. */
 export function globalShaderWgslChunkSource(name: string): string | undefined {
-  return globalShaderWgslChunks.get(name) ?? globalShaderChunks.get(name);
+  return globalShaderWgslChunks.get(name);
 }
 
 export function globalShaderChunkEntries(): IterableIterator<[string, string]> {

@@ -1,3 +1,4 @@
+import { timedPass } from "./PassTimestamps";
 import { RenderDeviceError } from "../RenderDevice";
 import { DeferredPipeline, NATIVE_SHARED_WGSL, NATIVE_VERTEX_LAYOUT, NativeDrawingOwner, NativeForwardPipeline, prepareNativeDrawing, type NativeDrawingBuffer, type NativeDrawingDiagnostics, type NativeDrawingFrame, type NativeDrawingOptions, type NativeDrawingRenderPipeline, type NativeDrawingScene, type NativeDrawingTexture } from "./DeferredPipeline";
 
@@ -189,11 +190,11 @@ export class MeshletPipeline extends NativeDrawingOwner {
       const indirect = this.device.createBuffer({ label: "aura-meshlet-indirect", size: batch.count * 16, usage: 0x80 | 0x100 }); owned.push(indirect);
       const depth = this.device.createTexture({ label: "aura-meshlet-depth", size: [frame.surface.width, frame.surface.height, 1], format: "depth32float", usage: 0x10 }); owned.push(depth);
       const encoder = this.device.createCommandEncoder({ label: "aura-meshlet-frame" });
-      const compute = encoder.beginComputePass!({ label: "aura-meshlet-culling" });
+      const compute = encoder.beginComputePass!(timedPass(this.device, "compute", { label: "aura-meshlet-culling" }, "MeshletPipeline.compute"));
       compute.setPipeline(this.computePipeline!);
       compute.setBindGroup(0, this.device.createBindGroup({ layout: this.computePipeline!.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: bounds } }, { binding: 2, resource: { buffer: indirect } }] }));
       compute.dispatchWorkgroups(batch.workgroups); compute.end();
-      const draw = encoder.beginRenderPass({ colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
+      const draw = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } }, "MeshletPipeline.draw"));
       if (!draw.drawIndirect) throw new RenderDeviceError("meshlet drawing requires drawIndirect", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "drawIndirect" });
       draw.setPipeline(this.drawPipeline!);
       draw.setBindGroup(0, this.device.createBindGroup({ layout: this.drawPipeline!.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }] }));

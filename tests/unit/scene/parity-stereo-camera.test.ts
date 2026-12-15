@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createStereoCamera, PerspectiveCamera, Scene } from "../../../packages/scene/src/index";
+import { createArrayCamera, createStereoCamera, PerspectiveCamera, Scene } from "../../../packages/scene/src/index";
 
 /** Projects a world point through a camera to normalized device coordinates. */
 function project(camera: { viewProjectionMatrix: ArrayLike<number> }, point: readonly [number, number, number]): [number, number, number] {
@@ -72,6 +72,27 @@ describe("createStereoCamera", () => {
     expect(project(stereo.right, far)[0]).toBeGreaterThan(0);
     // Vertical position never differs between the eyes.
     expect(project(stereo.left, [1, 2, -3])[1]).toBeCloseTo(project(stereo.right, [1, 2, -3])[1], 10);
+  });
+
+  it("preserves convergence through split-view resize and camera cuts (R187-042)", () => {
+    const main = mainCamera();
+    const stereo = createStereoCamera({ eyeSeparation: 0.4, focus: 6, aspect: 0.5 });
+    const split = createArrayCamera([stereo.left, stereo.right].map((camera, index) => ({
+      camera, viewport: { x: index / 2, y: 0, width: 0.5, height: 1 }
+    })));
+    for (const [width, height, x] of [[480, 240, 0], [1920, 1080, 100], [640, 320, -40]] as const) {
+      main.transform.setPosition(x, 0, 0);
+      main.resize(width, height);
+      stereo.update(main);
+      const eyes = split.views(width, height);
+      const pixels = (depth: number) => eyes.map(({ camera, viewport }) =>
+        project(camera, [x, 0, -depth])[0] * viewport.width / 2);
+      const [left, right] = pixels(6);
+      expect(Math.abs(left! - right!)).toBeLessThanOrEqual(1);
+      expect(Math.abs(left!)).toBeLessThanOrEqual(0.5);
+      expect(pixels(3)[0]).toBeGreaterThan(1);
+      expect(pixels(3)[1]).toBeLessThan(-1);
+    }
   });
 
   it("follows a moved and turned main camera, including one inside a parent", () => {

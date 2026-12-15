@@ -44,6 +44,7 @@ export function contactWarmSettled(baselineDrawCalls: number, samples: readonly 
 /** Minimal app surface the warm needs (`app.diagnostics`, `app.screenshotAsync`). */
 export interface ContactWarmApp {
   diagnostics?(): { drawCalls?: unknown; programs?: { compiled?: unknown } } | undefined;
+  stepAsync?(dt: number): Promise<void>;
   screenshotAsync?(): Promise<{ dataUrl?: string } | undefined>;
 }
 
@@ -62,15 +63,23 @@ const nextFrame = (): Promise<void> =>
     });
   });
 
+export type DiamondWarmPass = 0 | 1 | "walkup" | "contact" | null;
+
 /**
  * Covers the canvas with a still of the current frame, runs `fire` (the effects to warm), and waits for
- * `contactWarmSettled`. Without a still (no screenshot API) the warm still runs; it is only ever called while loading.
+ * `contactWarmSettled`. A solid loading cover keeps the staged actors hidden if the capture API is unavailable.
  */
-export async function warmContactPrograms(app: ContactWarmApp, fire: () => void, doc: Document = document): Promise<{ frames: number; ms: number; covered: boolean }> {
+export async function warmContactPrograms(
+  app: ContactWarmApp,
+  fire: () => void,
+  doc: Document = document,
+  setLoadingVariants?: (pass: DiamondWarmPass, covered: boolean) => void
+): Promise<{ frames: number; ms: number; covered: boolean }> {
   // No renderer counters (headless stub, no GPU): nothing compiles, so nothing to warm.
   if (!(counters(app).drawCalls > 0)) return { frames: 0, ms: 0, covered: false };
   await nextFrame();
-  let cover: HTMLImageElement | null = null;
+  const baseline = counters(app).drawCalls;
+  let cover: HTMLElement | null = null;
   try {
     const shot = await app.screenshotAsync?.();
     if (shot?.dataUrl) {
@@ -80,24 +89,91 @@ export async function warmContactPrograms(app: ContactWarmApp, fire: () => void,
       img.setAttribute("aria-hidden", "true");
       img.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;pointer-events:none;z-index:1;";
       img.src = shot.dataUrl;
-      await img.decode().catch(() => undefined);
+      await img.decode();
       doc.body.appendChild(img);
       cover = img;
     }
   } catch {
     cover = null;
   }
-  const baseline = counters(app).drawCalls;
+  if (!cover && setLoadingVariants && doc.body) {
+    cover = doc.createElement("div");
+    cover.id = "diamond-warm-cover";
+    cover.setAttribute("aria-hidden", "true");
+    cover.style.cssText = "position:fixed;inset:0;background:#0b1727;pointer-events:none;z-index:1;";
+    doc.body.appendChild(cover);
+  }
   const started = performance.now();
   const samples: ContactWarmSample[] = [];
   try {
+    // A stationary skin reuses one palette. Submit two different poses under
+    // stadium lighting, then the actual low walk-up camera before contact.
+    // Await each submission so WebGPU cannot coalesce the two poses.
+    if (setLoadingVariants && cover) {
+      for (const pass of [0, 1, "walkup"] as const) {
+        setLoadingVariants(pass, true);
+        if (app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
+        else await nextFrame();
+      }
+    }
+    setLoadingVariants?.("contact", cover !== null);
+    if (setLoadingVariants && app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
     fire();
     while (!contactWarmSettled(baseline, samples)) {
       await nextFrame();
       samples.push({ ...counters(app), elapsedMs: performance.now() - started });
     }
   } finally {
-    cover?.remove();
+    try {
+      setLoadingVariants?.(null, cover !== null);
+      // Let the normal actor update hide the temporary runners before revealing the field.
+      if (cover && setLoadingVariants) {
+        if (app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
+        else await nextFrame();
+      }
+    } finally {
+      cover?.remove();
+    }
   }
   return { frames: samples.length, ms: Math.round(performance.now() - started), covered: cover !== null };
+}
+
+interface WarmNode {
+  setPosition(x: number, y: number, z: number): unknown;
+  setVisible(visible: boolean): unknown;
+}
+
+/**
+ * The opening camera can cull an entire wing of the field. Each skinned
+ * player needs a separate bone palette even when teammates share a GLB.
+ * Stage render handles only, after the pose and equipment solvers. The
+ * next ordinary actor update restores all transforms and visibility.
+ */
+export function stageDiamondField(
+  handles: Readonly<Record<string, WarmNode | undefined>>,
+  fielders: readonly string[],
+  [x, y, z]: readonly [number, number, number],
+  frame: number
+): void {
+  const players = ["pitcher", "batter", "coach1b", "coach3b", ...fielders];
+  players.forEach((id, i) => {
+    handles[id]?.setPosition(x + ((i % 4) - 1.5) * 0.8, y - 0.9, z + Math.floor(i / 4) - 1);
+  });
+  // Helmets, gloves and the mitt have independent world transforms. They
+  // do not follow staged roots until the next equipment-solver update.
+  for (const [i, id] of ["pitcher", "batter", ...fielders, "runner-0", "runner-1", "runner-2"].entries()) {
+    const px = x + ((i % 4) - 1.5) * 0.7;
+    const pz = z + Math.floor(i / 4) - 1.5;
+    if (id.startsWith("runner-")) handles[id]?.setPosition(px, y - 0.9, pz);
+    handles[`${id}-cap`]?.setPosition(px, y + 0.8, pz);
+    handles[`glove-${id}`]?.setPosition(px, y, pz);
+  }
+  handles.catcherMitt?.setPosition(x, y, z);
+  // Move the ball enough to exercise the speed-dependent ribbon without
+  // altering the flight, spin or pitch presented to the simulation.
+  handles.ball?.setPosition(x + (frame % 2 ? 1.5 : -1.5), y, z);
+  handles.ball?.setVisible(true);
+  handles.pci?.setVisible(true);
+  handles.aim?.setVisible(true);
+  handles.zoneFrame?.setVisible(true);
 }

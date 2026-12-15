@@ -3,6 +3,7 @@
 // (`packages/rendering/src/renderer/OutlineTargets.ts`) matches them against render-item labels: a primitive item ends
 // with its node name, a model mesh starts with its model id (the node's runtime id, else its asset id).
 
+import type { OutlineStyle } from "@aura3d/rendering";
 import type { AuraEffectNode } from "./types.js";
 
 /** The authored target names of an outline node (read through a local type: `AuraEffectNode` has no `targets`). */
@@ -45,7 +46,28 @@ export function outlineTargetKeys(targets: readonly string[], nodes: Iterable<un
  * Spread into the compiled outline options (`createProductionRuntimePostprocess`): `{ targets }` when the node names
  * targets (an empty list inks nothing), `{}` otherwise so an outline without targets compiles exactly as before.
  */
-export function outlineTargetsField(node: AuraEffectNode | undefined, nodes: Iterable<unknown> = []): { readonly targets?: readonly string[] } {
+export function outlineTargetsField(node: AuraEffectNode | undefined, nodes: Iterable<unknown> = []): OutlineStyle & { readonly targets?: readonly string[] } {
   const targets = outlineTargetsOfNode(node);
-  return targets === undefined ? {} : { targets: outlineTargetKeys(targets, nodes) };
+  return targets === undefined ? {} : { targets: outlineTargetKeys(targets, nodes), ...outlineStyleOf(node!) };
+}
+
+export const outlineStyleFields = [
+  "glow", "pulseFrequency", "pattern", "hiddenWidth", "hiddenGlow", "hiddenPulseFrequency", "hiddenPattern"
+] as const satisfies readonly (keyof OutlineStyle)[];
+
+export function validOutlineStyleField(key: string, value: unknown): boolean {
+  return key === "pattern" || key === "hiddenPattern"
+    ? value === "solid" || value === "stripes" || value === "dots"
+    : typeof value === "number" && Number.isFinite(value);
+}
+
+export function outlineStyleOf(options: OutlineStyle | AuraEffectNode): OutlineStyle {
+  const fields: Record<string, unknown> = {};
+  for (const key of outlineStyleFields) {
+    const value = (options as OutlineStyle)[key];
+    if (value === undefined) continue;
+    if (!validOutlineStyleField(key, value)) throw new RangeError(`Invalid outline ${key}`);
+    fields[key] = value;
+  }
+  return fields;
 }

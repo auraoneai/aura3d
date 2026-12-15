@@ -16,6 +16,20 @@ describe("plain look HDR probe", () => {
     vi.resetModules();
   });
 
+  it("only probes the device when the scene can use the default output", async () => {
+    const doc = fakeDocument(true);
+    const create = vi.spyOn(doc, "createElement");
+    vi.stubGlobal("document", doc);
+    const { resolvePlainLook } = await import("../../../packages/engine/src/agent-api/looks/plainLook.js");
+    const { lights, scene } = await import("../../../packages/engine/src/agent-api/index.js");
+    const lit = scene().add(lights.ambient({ intensity: 1 })).toJSON();
+    expect(resolvePlainLook(scene().toJSON(), {})).toBeNull();
+    expect(resolvePlainLook({ ...lit, backgroundToneMapped: false }, {})).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+    expect(resolvePlainLook(lit, {})?.source).toBe("default");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("stays off on a WebGL2 device without float colour buffers", async () => {
     vi.stubGlobal("document", fakeDocument(false));
     const { plainLookEnabled } = await import("../../../packages/engine/src/agent-api/looks/plainLook.js");

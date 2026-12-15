@@ -111,6 +111,23 @@ describe("W3 native WebGPU SSR: device pass", () => {
     } finally { f.device.dispose(); }
   });
 
+  it("reuses the same miss environment until its revision changes", async () => {
+    const f = await fixtureWithSource();
+    try {
+      const webgpuFrame = frame({ view: [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] });
+      const rgb = [2, 3, 4];
+      for (const revision of [0, 0, 1]) {
+        f.device.executeWebGPUSsr(f.source, { webgpuFrame, missEnvironment: { width: 1, height: 1, revision, rgb } });
+      }
+      const traces = f.passes.filter(pass => pass.label.startsWith("webgpu-ssr-trace-24-env"));
+      const views = traces.map(trace => trace.group!.entries.find(entry => entry.binding === 4)?.resource);
+      expect(views).toHaveLength(3);
+      expect(views[0]).toMatchObject({ texture: { label: "a3d-ssr-env", size: [1, 2, 1] } });
+      expect(views[0]).toBe(views[1]);
+      expect(views[2]).not.toBe(views[0]);
+    } finally { f.device.dispose(); }
+  });
+
   it("refuses a source without a sampleable depth attachment or without the frame", async () => {
     const f = await fixtureWithSource();
     try {

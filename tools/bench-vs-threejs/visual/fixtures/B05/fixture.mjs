@@ -1,3 +1,7 @@
+export { measureWaterEffects, assertWaterSequence } from "./effects.mjs";
+import { opticalPass, opticalScene, calibrationCamera } from "./probes.mjs";
+export { produceWaterRecord } from "./probes.mjs";
+import { staff, readStaff } from "./waterline.mjs";
 import { box, camera, loaders, measure, relativeError, requireSamples, shot, sunPosition } from "../B03/world.mjs";
 
 export const fixture = {
@@ -35,6 +39,7 @@ export function attenuation(distance) {
 
 export function sampleFrame(index, options = {}) {
   const state = shot(index, options);
+  if (opticalPass(options.waterIsolation)) return { ...state, camera: calibrationCamera(), transforms: {}, sun: [0,100,8] };
   const { progress: u, time: t } = state;
   const eye = [state.cutOffset, 2 - 3 * u, 6 - 4 * u];
   // Integrate current continuously at reversal. Changing the sign of t here
@@ -53,18 +58,20 @@ export function sampleFrame(index, options = {}) {
 }
 
 export function buildScene(options = {}) {
+  if (opticalPass(options.waterIsolation)) return opticalScene(fixture, options.waterIsolation);
   const initial = sampleFrame(0, options).transforms;
   const poolEnabled = options.recipe !== "isolation";
   const nodes = [
+    staff(),
     box("seabed", [0,-2.15,0], [128,0.1,128], "#b0a77a"),
     box("shelf", [-4.2,-0.11,-1], [2.8,0.22,9], "#c6b895"),
     box("pool-base", [-5,0.27,-9], [3.4,0.54,4.4], "#947e63"),
     { kind: "model", name: "skiff", asset: fixture.assets[0], dynamic: true, ...initial.skiff },
-    { kind: "sphere", name: "buoy", size: [0.38,0.45,0.38], color: "#ed4b1c", dynamic: true, ...initial.buoy }
+    { kind: "sphere", name: "buoy", mask: "buoy", size: [0.38,0.45,0.38], color: "#ed4b1c", dynamic: true, ...initial.buoy }
   ];
   for (let x = -6; x < 6; x++) for (let z = -8; z < 5; z++) {
     nodes.push(box("chart-" + x + "/" + z, [(x + 0.5)*0.45,-2.08,(z + 0.5)*0.45],
-      [0.445,0.04,0.445], ((x + z) & 1) ? "#efefef" : "#40556c"));
+      [0.445,0.04,0.445], ((x + z) & 1) ? "#efefef" : "#40556c", { mask: "submerged-chart" }));
   }
   for (let i = 0; i < 16; i++) {
     const name = "tracer-" + i;
@@ -77,7 +84,37 @@ export function buildScene(options = {}) {
   ];
   if (poolEnabled) water.push({ id: "pool", kind: "pool", bounds: [-6.5,-11,-3.5,-7], height: 0.6,
     waves: [{ directionDeg: 0, wavelength: 1, steepness: 0.01, speed: 0.25 }] });
-  return { id: fixture.id, nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
+  const { waterIsolation } = options;
+  if (waterIsolation !== undefined && !["full", "no-shore", "no-caustics"].includes(waterIsolation)) {
+    throw new Error("Unknown B05 water isolation mode");
+  }
+  // The ID pass cannot distinguish water effects. Only separate, aligned
+  // linear captures may be used for these two masks.
+  const maskGaps = waterIsolation ? {} : {
+    "shore-foam": "Requires the water shader's shore foam coverage",
+    "caustic-centroid": "Requires the isolated caustic contribution on submerged receivers"
+  };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, ...(waterIsolation ? { waterIsolation } : {}), nodes, background: "#97c5d2", water, absorption: fixture.absorption, assets: fixture.assets };
+}
+
+export function measureWaterline(state, attachments) {
+  const samples = readStaff(state, attachments, fixture.masks.indexOf("waterline") + 1);
+  const errors = samples.map(({ position: [x,y,z] }) => Math.abs(y - heightAt(x,z,state.time)));
+  return { samples, heightErrorCm: 100 * Math.max(...errors) };
+}
+
+// Read one attachment pair at a time. Retain the measured edges for audit
+// without holding 240 full-resolution float and integer buffers in memory.
+export async function measureWaterlineSequence(readFrame, options = {}) {
+  const frames = [];
+  let heightErrorCm = 0;
+  for (let index = 0; index < 240; index++) {
+    const state = sampleFrame(index, options);
+    const measured = measureWaterline(state, await readFrame(state));
+    frames.push({ index, ...measured });
+    heightErrorCm = Math.max(heightErrorCm, measured.heightErrorCm);
+  }
+  return { frames, heightErrorCm };
 }
 
 export function controls(state) {
@@ -90,11 +127,17 @@ export function measureGates(observations) {
   let heightErrorCm = 0, nonfinite = 0, changedDisabledPool = 0, attenuationError = 0;
   let observedCross = -1, referenceCross = -1;
   if (observations?.length !== 240) throw new Error("Expected full B05 loop");
+  const includeStaff = observations.some(o => o && "waterline" in o);
   for (const [index, o] of observations.entries()) {
     if (o.index !== index || typeof o.submerged !== "boolean") throw new Error("Missing ordered water sample");
     const state = sampleFrame(index, { loop: o.loop });
     if (referenceCross < 0 && state.submerged) referenceCross = index;
     if (observedCross < 0 && o.submerged) observedCross = index;
+    if (includeStaff) {
+      if (!o.waterline) throw new Error("Missing waterline frame");
+      const frame = sampleFrame(index, { loop: o.loop, width: o.width, height: o.height });
+      heightErrorCm = Math.max(heightErrorCm, measureWaterline(frame, o.waterline).heightErrorCm);
+    }
     const reference = state.transforms.buoy.position[1];
     if (!Number.isFinite(o.buoyHeight)) nonfinite++;
     else heightErrorCm = Math.max(heightErrorCm, 100 * Math.abs(o.buoyHeight - reference));

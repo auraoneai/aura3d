@@ -9,6 +9,27 @@
  */
 import type { HoleSpec, HoleTerrain, Vec3 } from "./types";
 
+/**
+ * Survey the hole before play so the tee camera cannot cull the clubhouse, gallery or trees behind the green.
+ * Fit the long axis along the longer edge of the display. Leave clearance for raised greens and model heights.
+ */
+export function holeOverview(terrain: HoleTerrain, aspect: number) {
+  const { minX, maxX, minZ, maxZ } = terrain.bounds;
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const wide = aspect >= 1;
+  const width = wide ? maxZ - minZ : maxX - minX;
+  const height = wide ? maxX - minX : maxZ - minZ;
+  const fov = 76;
+  const distance = 40 + Math.max(width / aspect, height) / (2 * Math.tan(fov * Math.PI / 360));
+  const y = Math.max(terrain.tee[1], terrain.cup[1]);
+  return {
+    position: [cx, y + distance, cz] as [number, number, number],
+    target: [cx, y, cz] as [number, number, number],
+    up: (wide ? [1, 0, 0] : [0, 0, 1]) as [number, number, number],
+    fov
+  };
+}
+
 /** One flyover shot: an E-H rail (`rigs.rail`) through `points`, looking at `lookAt`. */
 export interface BroadcastShot {
   readonly name: string;

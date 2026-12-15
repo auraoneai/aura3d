@@ -88,6 +88,7 @@ export class PointStreamController {
   private readonly bytes: Uint8Array;
   private readonly u32: Uint32Array;
   private readonly hint: boolean;
+  private readonly streamBounds: Geometry["bounds"];
   private readonly min: [number, number, number];
   private readonly max: [number, number, number];
   private stagedPositions: Float32Array | undefined;
@@ -115,7 +116,8 @@ export class PointStreamController {
     this.min = stream.bounds ? [...stream.bounds.min] : [0, 0, 0];
     this.max = stream.bounds ? [...stream.bounds.max] : [0, 0, 0];
     // Explicit bounds skip the O(capacity) scan Geometry would otherwise run on zeros.
-    this.geometry = new Geometry(this.vertices, null, "points", { min: this.min, max: this.max });
+    this.streamBounds = { min: this.min, max: this.max };
+    this.geometry = new Geometry(this.vertices, null, "points", this.streamBounds);
     // The first upload ships the whole (empty) mirror once; every later upload is a dirty range.
     this.allocationCount = 0;
   }
@@ -326,6 +328,9 @@ export class PointStreamController {
         this.copied += count * (12 + (colorsWritten ? this.layout === "u8" ? 4 : 16 : 0));
       }
     }
+    // Publish after the vertex revision changes. A generic geometry rescan would
+    // include unused capacity and stale positions beyond the current draw count.
+    this.geometry.bounds = this.streamBounds;
     this.commitCount += 1;
   }
 

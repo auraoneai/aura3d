@@ -215,6 +215,8 @@ export type { AuraWorldTextOptions } from "./nodes/text3d.js";
 export { loadFont } from "@aura3d/rendering";
 export type { FontAsset, FontAssetMetadata, FontLoadOptions, FontLoaderPlatform, LoadedFont, TextDirection } from "@aura3d/rendering";
 // threejs-parity ST-01 (lane L4): the `texture.*` namespace + live handle type.
+export type { SharedTextureSource, TextureViewOptions } from "./nodes/sharedTextureSource.js";
+export type { AuraTextureMapping, AuraTextureMatrix } from "./nodes/textureMapping.js";
 export { texture, TextureHandle } from "./nodes/texture.js";
 export type { AuraNativeTextureLoadOptions } from "./nodes/loadNativeTexture.js";
 export type { AuraTextureRef, AuraTextureWrapMode, AuraTextureMinFilter, AuraTextureMagFilter, AuraTextureColorSpace, AuraTextureDataOptions, AuraTextureCanvasOptions, AuraTextureVideoOptions, AuraTextureCompressedOptions, AuraTextureDepthOptions, AuraTextureCubeOptions, AuraTextureDataArrayOptions, AuraTextureLoadOptions } from "./nodes/types.js";
@@ -249,7 +251,7 @@ export type { A3DApp, A3DAppDiagnostics, A3DAppLifecycleSnapshot, A3DAppOptions,
 export { RUNTIME_ENVIRONMENT_NODE_ID } from "./publishedUnion.js";
 // 5.0: advanced-lighting, post-input and pivot contract names reachable from public signatures.
 export { AuraAdvancedLightingUnavailableError } from "./publishedUnion.js";
-export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraPostPassMask, AuraPostPassOutput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions } from "./publishedUnion.js";
+export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraPostPassMask, AuraPostPassOutput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions, MountedPostSurface } from "./publishedUnion.js";
 export type { AuraActorPoseApi, AuraBurstOptions, AuraEnvironmentSwapOptions, AuraHdriId, AuraPlayLayerOptions, AuraSetFogOptions, AuraSetFogSpec, AuraSkyCloudsOptions, AuraSkyStarsLegacySpec, AuraSkyStarsOptions, AuraTrailHandle, AuraTrailOptions, AuraVfxGenreVariant, Prd02LightingApp } from "./publishedUnion.js";
 // 5.2.0: createGame worker option type (engine API gap pass), kept equal to the in-repo "." view.
 export type { AuraGameWorkerOptions } from "./publishedUnion.js";
@@ -416,3 +418,6 @@ export { sceneKits } from "./nodes/sceneKits.js";
 export { shadows } from "./nodes/shadows.js";
 export { sky } from "./nodes/sky.js";
 export type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "./nodes/types/runtime.js";
+
+export { lighting } from "./nodes/lighting.js";
+export type { ProbeCubeSource, ProbeCubeReadback, ProbeSceneCapture, SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap } from "@aura3d/rendering/lighting";

@@ -119,7 +119,7 @@ async function capturePrecompile(f: Awaited<ReturnType<typeof mount>>): Promise<
   let captured: RenderSource | undefined;
   const spy = vi.spyOn(f.renderer, "precompile").mockImplementation(async (argument) => {
     captured = ("source" in argument ? argument.source : argument) as RenderSource;
-    return { compiledPrograms: 0, durationMs: 0 };
+    return { compiledPrograms: 0, durationMs: 0, maxGeneratedVariantsPerView: null, variants: [], fallbackReasons: [] };
   });
   try { await f.controller.precompile!(); } finally { spy.mockRestore(); }
   if (!captured) throw new Error("Precompile did not receive a source");
@@ -183,7 +183,7 @@ describe("mount-owned built-in glyph atlas frame lifetimes", () => {
       item = textItem(("source" in source ? source.source : source) as RenderSource);
       entered.resolve();
       await gate.promise;
-      return { compiledPrograms: 0, durationMs: 0 };
+      return { compiledPrograms: 0, durationMs: 0, maxGeneratedVariantsPerView: null, variants: [], fallbackReasons: [] };
     });
     const warming = f.controller.precompile!();
     try {
@@ -265,7 +265,7 @@ describe("mount-owned built-in glyph atlas frame lifetimes", () => {
         entered.resolve();
         await gate.promise;
         if (reject) throw new Error("synthetic pending precompile failure");
-        return { compiledPrograms: 0, durationMs: 0 };
+        return { compiledPrograms: 0, durationMs: 0, maxGeneratedVariantsPerView: null, variants: [], fallbackReasons: [] };
       });
     }
     const pending: Promise<unknown> = operation === "render" ? f.controller.renderAsync!(0) : f.controller.precompile!();
@@ -368,7 +368,7 @@ describe("mount-owned built-in glyph atlas frame lifetimes", () => {
     const warm = vi.spyOn(f.renderer, "precompile").mockImplementation(async () => {
       entered.resolve();
       await gate.promise;
-      return { compiledPrograms: 0, durationMs: 0 };
+      return { compiledPrograms: 0, durationMs: 0, maxGeneratedVariantsPerView: null, variants: [], fallbackReasons: [] };
     });
     const first = f.controller.precompile!();
     const firstOutcome = first.then(() => undefined, (error: unknown) => error);

@@ -22,7 +22,6 @@ import { createMeshoptDecoder, createDracoDecoder, type GLTFMeshoptDecoderModule
 import { selectKTX2TargetFormat, type KTX2BasisTargetFormat } from "./KTX2TargetSelection.js";
 import { MAX_KTX2_INPUT_BYTES, ktx2TargetToTextureFormat, loadBasisTranscoderModule, transcodeKTX2BasisTexture } from "./KTX2BasisTextureTranscoder.js";
 import { ktx2VkFormat } from "./KTX2RawTexture.js";
-import { decodeImageInBrowser, isKTX2BasisImage, readImageBytes } from "./gltf/ImageDecode.js";
 import { admitKTX2TranscodeJobs, createKTX2TranscodeWorkerPool, normalizeDecoderAssetUrl, normalizeDecoderBasePath, type BundledWorkerDecoderAssets, type KTX2TranscodeWorkerPool } from "./KTX2TranscodeWorker.js";
 import { read as readKtx2Container, KHR_DF_MODEL_UASTC, KHR_DF_TRANSFER_SRGB } from "ktx-parse";
 import type { DecodedGLTFImage, GLTFImageDecoder } from "./GLTFRenderResources.js";
@@ -57,6 +56,8 @@ export interface AuraAssetDecoderSet {
   readonly meshopt?: ReturnType<typeof createMeshoptDecoder>;
   readonly draco?: ReturnType<typeof createDracoDecoder>;
   readonly imageDecoder?: GLTFImageDecoder;
+  /** Same worker pool and target selection as glTF, without a synthetic document. */
+  readonly decodeKTX2?: (bytes: Uint8Array, signal?: AbortSignal) => Promise<DecodedGLTFImage>;
 }
 
 /** What a decoder registry has loaded so far, which decoders failed and from which URL, and how far disposal has progressed. */
@@ -349,7 +350,10 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
       loadBasisTranscoderModule(transcoderUrl, lifetime.signal, workerAssets, (cleanup) => track(cleanup, true)).then(() => undefined));
     if (disposed) throw new AssetDecoderUnavailable("ktx2", transcoderUrl);
     let pool: KTX2TranscodeWorkerPool | undefined;
-    const decoder: GLTFImageDecoder = (image: GLTFImageAsset, imageIndex: number, asset: GLTFAsset, context): Promise<DecodedGLTFImage> => {
+    const decode = (
+      input: Uint8Array | { image: GLTFImageAsset; imageIndex: number; asset: GLTFAsset },
+      context?: Parameters<GLTFImageDecoder>[3]
+    ): Promise<DecodedGLTFImage> => {
       const work = (async () => {
         if (disposed) throw new AssetDecoderUnavailable("ktx2", transcoderUrl);
         const controller = new AbortController();
@@ -366,15 +370,25 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
         try {
           throwIfCancelled();
           const scopedContext = { ...context, signal: controller.signal };
-          if (!isKTX2BasisImage(image)) {
-            const decoded = await decodeImageInBrowser(image, imageIndex, asset, { maxTextureSize: options.maxTextureSize, qrAssets: true, ...scopedContext });
-            if (disposed || controller.signal.aborted) {
-              release(decoded.source);
-              throwIfCancelled();
+          let bytes: Uint8Array;
+          if (input instanceof Uint8Array) {
+            bytes = input;
+          } else {
+            // Only a glTF image needs access to document-relative buffers.
+            const { decodeImageInBrowser, isKTX2BasisImage, readImageBytes } = await import("./gltf/ImageDecode.js");
+            throwIfCancelled();
+            const { image, imageIndex, asset } = input;
+            if (!isKTX2BasisImage(image)) {
+              const decoded = await decodeImageInBrowser(image, imageIndex, asset, { maxTextureSize: options.maxTextureSize, qrAssets: true, ...scopedContext });
+              if (disposed || controller.signal.aborted) {
+                release(decoded.source);
+                throwIfCancelled();
+              }
+              return decoded;
             }
-            return decoded;
+            bytes = new Uint8Array(await readImageBytes(asset, image, scopedContext, MAX_KTX2_INPUT_BYTES));
           }
-          const bytes = new Uint8Array(await readImageBytes(asset, image, scopedContext, MAX_KTX2_INPUT_BYTES));
+          if (bytes.byteLength > MAX_KTX2_INPUT_BYTES) throw new Error("KTX2 input exceeds byte limit");
           throwIfCancelled();
           if (ktx2VkFormat(bytes) !== 0) {
             const decoded = await transcodeKTX2BasisTexture(bytes, {
@@ -410,6 +424,8 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
       track(work);
       return work;
     };
+    const decoder: GLTFImageDecoder = (image, imageIndex, asset, context) => decode({ image, imageIndex, asset }, context);
+    Object.defineProperty(decoder, "decodeKTX2", { value: (bytes: Uint8Array, signal?: AbortSignal) => decode(bytes, { signal }) });
     Object.defineProperty(decoder, "dispose", { value: () => {
       const owned = pool;
       pool = undefined;
@@ -453,7 +469,7 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
   return {
     async require(decoders: readonly AssetDecoderId[]): Promise<AuraAssetDecoderSet> {
       if (decoders.length === 0) return {};
-      const set: { meshopt?: ReturnType<typeof createMeshoptDecoder>; draco?: ReturnType<typeof createDracoDecoder>; imageDecoder?: GLTFImageDecoder } = {};
+      const set: { meshopt?: ReturnType<typeof createMeshoptDecoder>; draco?: ReturnType<typeof createDracoDecoder>; imageDecoder?: GLTFImageDecoder; decodeKTX2?: AuraAssetDecoderSet["decodeKTX2"] } = {};
       for (const decoder of decoders) {
         if (disposed) throw new AssetDecoderUnavailable(decoder, basePath);
         if (files && !files[decoder === "ktx2" ? "basisModule" : decoder === "draco" ? "dracoModule" : "meshoptModule"]) {
@@ -476,7 +492,10 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
         if (disposed) throw new AssetDecoderUnavailable(decoder, basePath);
         if (decoder === "meshopt") set.meshopt = value as ReturnType<typeof createMeshoptDecoder>;
         else if (decoder === "draco") set.draco = value as ReturnType<typeof createDracoDecoder>;
-        else if (decoder === "ktx2") set.imageDecoder = value as GLTFImageDecoder;
+        else if (decoder === "ktx2") {
+          set.imageDecoder = value as GLTFImageDecoder;
+          set.decodeKTX2 = (value as AuraAssetDecoderSet).decodeKTX2;
+        }
       }
       return set;
     },
@@ -486,4 +505,26 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
     dispose,
     disposeAsync: dispose
   };
+}
+
+/** Standalone raw KTX2 needs no Basis assets. Basis textures share the app decoder when provided. */
+export async function decodeKTX2Texture(bytes: Uint8Array, registry?: AssetDecoderRegistry, signal?: AbortSignal): Promise<DecodedGLTFImage> {
+  signal?.throwIfAborted();
+  if (bytes.byteLength > MAX_KTX2_INPUT_BYTES) throw new Error("KTX2 input exceeds byte limit");
+  if (ktx2VkFormat(bytes) !== 0) return transcodeKTX2BasisTexture(bytes, { targetFormat: "rgba8", signal });
+  const owned = registry ? undefined : createAssetDecoderRegistry({
+    capabilities: { astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false },
+    maxTextureSize: 16384, workerCount: 1
+  });
+  const abort = () => owned?.dispose();
+  signal?.addEventListener("abort", abort, { once: true });
+  try {
+    const { decodeKTX2 } = await (registry ?? owned!).require(["ktx2"]);
+    signal?.throwIfAborted();
+    if (!decodeKTX2) throw new Error("Registry does not expose a KTX2 byte decoder");
+    return await decodeKTX2(bytes, signal);
+  } finally {
+    signal?.removeEventListener("abort", abort);
+    await owned?.disposeAsync();
+  }
 }

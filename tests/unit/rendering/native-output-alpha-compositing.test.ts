@@ -173,11 +173,14 @@ describe("source-over scene alpha and output association", () => {
       .toThrow(/OUTPUT_INPUT_ALPHA_MODE_UNSUPPORTED/);
     expect(() => pass.execute(input, null, { ...options, alphaMode: "opaque", inputAlphaMode: "premultiplied" }, output))
       .toThrow(/OUTPUT_INPUT_ALPHA_MODE_UNSUPPORTED/);
-    input.colorTexture.colorSpace = "srgb";
+    expect(() => { input.colorTexture.colorSpace = "srgb"; }).toThrow("rgba16f textures require linear color space");
+    expect(input.colorTexture.colorSpace).toBe("linear");
+    // Exercise the OutputPass boundary independently of the texture setter.
+    const invalidMetadata = vi.spyOn(input.colorTexture, "colorSpace", "get").mockReturnValue("srgb");
     expect(() => pass.execute(input, null, { ...options, alphaMode: "straight", inputAlphaMode: "premultiplied" }, output))
       .toThrow(/OUTPUT_INPUT_COLOR_SPACE_UNAVAILABLE/);
     expect(device.drawCommands).toHaveLength(2);
-    input.colorTexture.colorSpace = "linear";
+    invalidMetadata.mockRestore();
     // Opaque output remains the legacy coverage/raw-background contract.
     pass.execute(input, null, options, output);
     expect(device.drawCommands).toHaveLength(3);

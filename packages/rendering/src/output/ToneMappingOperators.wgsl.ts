@@ -1,3 +1,4 @@
+import { OUTPUT_CUSTOM_TONE_WGSL } from "../shaders/CustomToneCurve";
 /**
  * Native presentation for the Aura3D OutputPass. The scene texture is linear
  * sRGB; tone mapping and the optional light-falloff vignette occur before the
@@ -183,7 +184,7 @@ fn a3dToneNeutral(c: vec3<f32>) -> vec3<f32> {
 }`;
 
 const TONE_FUNCTIONS: Readonly<Record<string, string>> = Object.freeze({
-  none: "a3dToneNone", linear: "a3dToneLinear", reinhard: "a3dToneReinhard",
+  custom: "a3dToneCustom", none: "a3dToneNone", linear: "a3dToneLinear", reinhard: "a3dToneReinhard",
   aces: "a3dToneAces", agx: "a3dToneAgx", neutral: "a3dToneNeutral", cineon: "a3dToneCineon"
 });
 
@@ -314,6 +315,7 @@ export function createOutputWgsl(options: OutputWgslOptions): {
     { name: "u_scene", kind: "texture2d", required: true },
     ...(options.backgroundCoverage ? [{ name: "u_coverage", kind: "texture2d" as const, required: true }] : []),
     { name: "u_exposure", kind: "float" },
+    ...(options.toneMapping === "custom" ? [{ name: "u_toneCurve", kind: "vec4" as const }] : []),
     { name: "u_dither", kind: "float" },
     { name: "u_outputHeight", kind: "float" },
     ...(options.vignette ? [{ name: "u_vignette", kind: "vec4" as const }, { name: "u_vignetteColor", kind: "vec3" as const }] : []),
@@ -340,7 +342,7 @@ export function createOutputWgsl(options: OutputWgslOptions): {
   const fragment = `// a3d.output
 /* @aura3d-bindings */
 ${isP3 ? OUTPUT_TONE_P3_WGSL : OUTPUT_TONE_WGSL}${legacyNeutral ? LEGACY_NEUTRAL_TONE_WGSL : ""}
-${OUTPUT_TRANSFER_WGSL}
+${options.toneMapping === "custom" ? OUTPUT_CUSTOM_TONE_WGSL : ""}${OUTPUT_TRANSFER_WGSL}
 fn a3dOutputGamut(linearSrgb: vec3<f32>) -> vec3<f32> { ${gamut} }
 ${options.vignette ? OUTPUT_VIGNETTE_WGSL : ""}
 ${options.overlay ? OUTPUT_OVERLAY_WGSL : ""}${options.colorGrade ? `\n${gradeWgsl}` : ""}

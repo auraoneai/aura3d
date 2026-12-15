@@ -1,11 +1,25 @@
 import { type RenderBackendKind, type RenderDevice, MockRenderDevice, RenderDeviceError } from "./RenderDevice";
-import { WebGL2Device, type WebGL2DeviceOptions, type WebGL2ErrorCheckMode } from "./WebGL2Device";
+import type { WebGL2DeviceOptions, WebGL2ErrorCheckMode } from "./WebGL2Device";
 // Type-only import: the WebGPU implementation is loaded on demand below so a route that renders
 // on WebGL2 does not ship the WebGPU device at all. `import type` is erased at build time.
 import type { WebGPULike } from "./WebGPUDevice";
 import type { TextureBudgetPolicy } from "./textures/TextureBudget";
 
+/**
+ * MAX_TEXTURE_SIZE of the canvas's WebGL2 context (defaults to 4096 if the query fails).
+ * Lives in the device owner file so callers never touch getContext
+ * themselves (single-renderer gate). Moved from the engine's deleted
+ * safe-basic webglRuntime in Live Fix E6.
+ */
+export function webGL2MaxTextureSize(canvas: HTMLCanvasElement): number {
+  // If this probe creates the context before the device does, it must not
+  // lock the canvas into the browser's default stencil:false configuration.
+  return Number(canvas.getContext("webgl2", { stencil: true })?.getParameter(WebGL2RenderingContext.MAX_TEXTURE_SIZE) ?? 4096);
+}
+
 export interface RenderBackendOptions {
+  /** Borrow an existing WebGL2 context on this exact canvas until disposal. The host retains ownership. */
+  readonly context?: WebGL2RenderingContext;
   readonly backend?: RenderBackendKind;
   readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
   readonly antialias?: boolean;
@@ -30,6 +44,9 @@ export interface RenderBackendOptions {
 
 export async function createRenderDevice(options: RenderBackendOptions = {}): Promise<RenderDevice> {
   const backend = options.backend ?? "webgl2";
+  if (options.context !== undefined && backend !== "webgl2") {
+    throw new RenderDeviceError("A borrowed context requires WebGL2", "CONTEXT_BACKEND_CONFLICT");
+  }
   if (backend === "mock") {
     return new MockRenderDevice();
   }
@@ -37,7 +54,7 @@ export async function createRenderDevice(options: RenderBackendOptions = {}): Pr
     if (!options.canvas) {
       throw new RenderDeviceError("WebGL2 backend requires a canvas", "MISSING_CANVAS");
     }
-    const webglOptions: WebGL2DeviceOptions = { canvas: options.canvas };
+    const webglOptions: WebGL2DeviceOptions = { canvas: options.canvas, ...(options.context !== undefined ? { context: options.context } : {}) };
     if (options.antialias !== undefined) {
       Object.assign(webglOptions, { antialias: options.antialias });
     }
@@ -59,6 +76,7 @@ export async function createRenderDevice(options: RenderBackendOptions = {}): Pr
     if (options.textureBudgetPolicy !== undefined) {
       Object.assign(webglOptions, { textureBudgetPolicy: options.textureBudgetPolicy });
     }
+    const { WebGL2Device } = await import("./WebGL2Device");
     return WebGL2Device.create(webglOptions);
   }
   if (backend === "webgpu") {

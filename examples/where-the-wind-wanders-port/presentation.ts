@@ -30,3 +30,15 @@ export function createWindPresenter(getState: () => WindState): SnapshotInterpol
     snap: { distance: SNAP_DISTANCE, position: (p) => [p.x, p.z] }
   });
 }
+
+/** Advance the engine once per elapsed interval, including a batch of manual
+ * steps. Zero-time redraws preserve the pose, while walking ages the bursts
+ * from footsteps and letter pickups so their particle buffers can retire. */
+export function createWindRenderClock(): (timeSeconds: number) => number {
+  let previous = 0;
+  return (timeSeconds) => {
+    const elapsed = Math.max(0, timeSeconds - previous);
+    previous = timeSeconds;
+    return elapsed;
+  };
+}

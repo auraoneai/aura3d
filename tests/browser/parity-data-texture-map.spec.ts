@@ -1,3 +1,4 @@
+import { parityAdapter } from "./parity-adapter";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
@@ -7,16 +8,10 @@ import { startExampleDevServer, type ExampleDevServer } from "./example-dev-serv
  * the colour map of an ordinary material through the public engine entry, on WebGL2 and on WebGPU
  * (`parity-data-texture-map-harness.ts`).
  *
- * The launch flags are the ones that give this machine a working software WebGPU adapter; the WebGL2 case runs under
- * the same flags. Both renderers are software (SwiftShader): a pass is not evidence for a hardware GPU.
- * Set `PARITY_S11_OUT=<dir>` to save the raw values as JSON.
+ * CI defaults to SwiftShader. Physical runs check the vendor of every acquired WebGPU adapter.
+ * Set `PARITY_S11_OUT=<dir>` to save raw values as JSON.
  */
-test.use({
-  launchOptions: {
-    args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
-      "--enable-features=Vulkan", "--use-vulkan=swiftshader"]
-  }
-});
+parityAdapter(true, /webgpu/i);
 
 interface FitResult { readonly fit: string; readonly repeat?: readonly number[]; readonly offset?: readonly number[]; readonly pixels?: readonly (readonly number[])[]; readonly errors?: readonly string[]; readonly failure?: string }
 interface CaseResult { readonly id: string; readonly backend: string; readonly format?: string; readonly linear: readonly number[]; readonly pixel?: readonly number[]; readonly errors?: readonly string[]; readonly failure?: string }

@@ -282,7 +282,7 @@ export class WebGL2LegacyPostPipeline {
     }
   }
 
-  presentLdrPostprocess(source: RenderTarget, options: WebGL2LdrPostprocessPresentationOptions): void {
+  presentLdrPostprocess(source: RenderTarget, options: WebGL2LdrPostprocessPresentationOptions, compact = false): void {
     this.host.lifecycle.assertAlive();
     if (!(source instanceof WebGL2RenderTarget) || !this.host.renderTargets.has(source) || source.disposed) {
       throw new RenderDeviceError("Render target is not a live WebGL2 resource owned by this device", "INVALID_RESOURCE", {
@@ -403,7 +403,8 @@ export class WebGL2LegacyPostPipeline {
             },
             bloomOptions,
             vertexArray,
-            sourceIsHdr
+            sourceIsHdr,
+            compact
           );
           // The pyramid sum lands in ping-pong texture A; composite it with the
           // source through the proven single-scale composite program.
@@ -592,7 +593,7 @@ export class WebGL2LegacyPostPipeline {
    * and encode run afterwards in the OutputPass. The same passes `presentLdrPostprocess`
    * runs for a bloom descriptor, minus the fused tone/grade/FXAA stage.
    */
-  presentHdrBloom(source: RenderTarget, bloomOptionsRaw: Readonly<Record<string, unknown>>, destination: RenderTarget): void {
+  presentHdrBloom(source: RenderTarget, bloomOptionsRaw: Readonly<Record<string, unknown>>, destination: RenderTarget, compact = false): void {
     this.host.lifecycle.assertAlive();
     if (!(source instanceof WebGL2RenderTarget) || !this.host.renderTargets.has(source) || source.disposed) {
       throw new RenderDeviceError("Render target is not a live WebGL2 resource owned by this device", "INVALID_RESOURCE", { targetId: source.id });
@@ -643,7 +644,8 @@ export class WebGL2LegacyPostPipeline {
             : undefined,
           bloomOptions,
           vertexArray,
-          true
+          true,
+          compact
         );
         this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, destination.framebuffer);
         this.host.gl.viewport(0, 0, source.width, source.height);
@@ -1053,7 +1055,8 @@ export class WebGL2LegacyPostPipeline {
     } | undefined,
     options: NativeBloomOptions,
     vertexArray: WebGLVertexArrayObject,
-    hdr: boolean
+    hdr: boolean,
+    compact = false
   ): WebGLTexture {
     const plan = resources.plan;
     const mipCount = plan.mips.length;
@@ -1077,6 +1080,9 @@ export class WebGL2LegacyPostPipeline {
     const fused = hdr && this.host.device.bloomFusedPasses === true && mipCount <= BLOOM_FUSED_MAX_MIPS;
     const fusion = this.host.device.bloomFusion;
     const fuseAccumulate = fused && fusion.accumulate;
+    // On multi-effect HDR frames fold the box filter into the first blur of each mip.
+    // Keep the selected blur mode and bound extra texture reads (odd sources need more taps).
+    const foldBoxes = compact && fuseAccumulate && fusion.extract && !!v2Response && !signal;
     this.lastPyramidFused = fuseAccumulate;
     // Every level settles in slot 0 after the two-pass vertical blur; a single-pass 2-D blur settles in slot 1.
     const settledSlot: (0 | 1)[] = [];
@@ -1133,7 +1139,8 @@ export class WebGL2LegacyPostPipeline {
       tmpFramebuffer: WebGLFramebuffer,
       outFramebuffer: WebGLFramebuffer,
       size: { width: number; height: number },
-      radius: number
+      radius: number,
+      horizontalDone = false
     ): void => {
       // Horizontal into the temp target, vertical back into the output target.
       this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, tmpFramebuffer);
@@ -1144,9 +1151,11 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_source"), 0);
       this.host.gl.uniform2i(this.host.gl.getUniformLocation(blurProgram, "u_size"), size.width, size.height);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_radius"), radius);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 1);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_hdr"), hdr ? 1 : 0);
-      this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
+      if (!horizontalDone) {
+        this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 1);
+        this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
+      }
       this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, outFramebuffer);
       this.bindFullscreenTexture(0, tmpTexture);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 0);
@@ -1155,13 +1164,13 @@ export class WebGL2LegacyPostPipeline {
 
     // Blur one mip that was just downsampled into slot 0. Two passes (H into slot 1, V back into slot 0) normally; a single
     // 2-D pass (slot 0 into slot 1) when fusion is on and the tap count stays under the budget.
-    const blurLevel = (level: number, size: { width: number; height: number }, radius: number): void => {
+    const blurLevel = (level: number, size: { width: number; height: number }, radius: number, input = mipTexture(level, 0)): void => {
       if (blur2dProgram && bloomLevelBlursIn2d(fusion, level, size, radius)) {
         this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, mipFramebuffer(level, 1));
         this.host.gl.viewport(0, 0, size.width, size.height);
         this.host.gl.useProgram(blur2dProgram);
         this.host.gl.bindVertexArray(vertexArray);
-        this.bindFullscreenTexture(0, mipTexture(level, 0));
+        this.bindFullscreenTexture(0, input);
         this.host.gl.uniform1i(this.host.gl.getUniformLocation(blur2dProgram, "u_source"), 0);
         this.host.gl.uniform2i(this.host.gl.getUniformLocation(blur2dProgram, "u_size"), size.width, size.height);
         this.host.gl.uniform1i(this.host.gl.getUniformLocation(blur2dProgram, "u_radius"), radius);
@@ -1169,7 +1178,7 @@ export class WebGL2LegacyPostPipeline {
         settledSlot[level] = 1;
         return;
       }
-      drawSeparableBlur(mipTexture(level, 0), mipTexture(level, 1), mipFramebuffer(level, 1), mipFramebuffer(level, 0), size, radius);
+      drawSeparableBlur(input, mipTexture(level, 1), mipFramebuffer(level, 1), mipFramebuffer(level, 0), size, radius);
       settledSlot[level] = 0;
     };
 
@@ -1184,9 +1193,13 @@ export class WebGL2LegacyPostPipeline {
     // source texels the unfused box downsample reads (its taps land on texel centres), extracting each first, so the
     // result matches the two-pass chain without the full-resolution extract target or its pass.
     const extractFolded = fused && fusion.extract && level0.width * 2 === sourceWidth && level0.height * 2 === sourceHeight;
+    // Each prefilter sample extracts four HDR texels before averaging. Keep this fold
+    // to small targets, where recomputing the box stays within the per-mip tap budget.
+    const preblur = foldBoxes && extractFolded && fusion.blur2dFromLevel > 0 &&
+      level0.width * level0.height * 4 * (2 * blurRadii[0]! + 1) <= BLOOM_FUSED_BLUR_TAP_BUDGET;
     if (extractFolded) {
       const prefilter = signal ? this.ensureBloomPrefilterDownsampleSelectiveProgram() : this.ensureBloomPrefilterDownsampleProgram();
-      this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, mipFramebuffer(0, 0));
+      this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, mipFramebuffer(0, preblur ? 1 : 0));
       this.host.gl.viewport(0, 0, level0.width, level0.height);
       this.host.gl.useProgram(prefilter);
       this.host.gl.bindVertexArray(vertexArray);
@@ -1194,6 +1207,7 @@ export class WebGL2LegacyPostPipeline {
       if (signal) this.bindFullscreenTexture(2, signal);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_source"), 0);
       if (signal) this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_bloomWeights"), 2);
+      else this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_preblurRadius"), preblur ? blurRadii[0]! : 0);
       this.host.gl.uniform1f(this.host.gl.getUniformLocation(prefilter, "u_threshold"), options.threshold);
       this.host.gl.uniform1f(this.host.gl.getUniformLocation(prefilter, "u_softKnee"), options.softKnee);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_excess"), options.excess === true ? 1 : 0);
@@ -1222,14 +1236,26 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
       drawDownsample(fullResStaging.textureA, sourceWidth, sourceHeight, mipFramebuffer(0, 0), level0.width, level0.height);
     }
-    blurLevel(0, level0, blurRadii[0]!);
+    if (preblur) {
+      drawSeparableBlur(mipTexture(0, 0), mipTexture(0, 1), mipFramebuffer(0, 1), mipFramebuffer(0, 0), level0, blurRadii[0]!, true);
+    } else {
+      blurLevel(0, level0, blurRadii[0]!);
+    }
 
     for (let level = 1; level < mipCount; level += 1) {
       const size = mipSize(level);
       const previous = mipSize(level - 1);
-      drawDownsample(mipTexture(level - 1, blurredSlot(level - 1)), previous.width, previous.height, mipFramebuffer(level, 0), size.width, size.height);
-      // H into slot 1, V back into slot 0: blurred result settles in slot 0.
-      blurLevel(level, size, blurRadii[level]!);
+      const input = mipTexture(level - 1, blurredSlot(level - 1));
+      const radius = blurRadii[level]!;
+      const width = 2 * radius + 1;
+      const boxSamples = (1 + previous.width % 2) * (1 + previous.height % 2);
+      const blurSamples = bloomLevelBlursIn2d(fusion, level, size, radius) ? width * width : width;
+      if (foldBoxes && boxSamples * blurSamples * size.width * size.height <= BLOOM_FUSED_BLUR_TAP_BUDGET) {
+        blurLevel(level, size, radius, input);
+      } else {
+        drawDownsample(input, previous.width, previous.height, mipFramebuffer(level, 0), size.width, size.height);
+        blurLevel(level, size, radius);
+      }
     }
 
     if (fuseAccumulate) {
@@ -1617,8 +1643,15 @@ export class WebGL2LegacyPostPipeline {
 
   describeGpuTargetInventory(liveRenderTargets: readonly WebGL2RenderTarget[]): GpuTargetInventoryEntry[] {
     // Layer views share their parent's texture and framebuffer storage.
-    const layerViews = new Set(liveRenderTargets.flatMap((target) => target.layerTargets ?? []));
-    const entries: GpuTargetInventoryEntry[] = liveRenderTargets.filter((target) => !layerViews.has(target)).map((target) => {
+    let layerViews: Set<RenderTarget> | undefined;
+    for (const target of liveRenderTargets) {
+      if (!target.layerTargets?.length) continue;
+      layerViews ??= new Set();
+      for (const layer of target.layerTargets) layerViews.add(layer);
+    }
+    const entries: GpuTargetInventoryEntry[] = [];
+    for (const target of liveRenderTargets) {
+      if (layerViews?.has(target)) continue;
       const colors = target.depthOnly ? [] : target.colorTextures ?? [target.colorTexture];
       const sampledColorBytes = colors.reduce((sum, texture) => sum + texture.byteLength, 0);
       const sampledDepthBytes = target.depthTexture?.byteLength ?? 0;
@@ -1627,13 +1660,13 @@ export class WebGL2LegacyPostPipeline {
       // sampled-texture budget accounting remains separate.
       const multisampleColorBytes = target.multisampleColorHandle ? sampledColorBytes * target.sampleCount : 0;
       const depthRenderbufferBytes = target.depthHandle ? target.width * target.height * 4 * target.sampleCount : 0;
-      return {
+      entries.push({
         label: target.label,
         kind: "render-target" as const,
         bytes: sampledColorBytes + sampledDepthBytes + multisampleColorBytes + depthRenderbufferBytes,
         owner: resolveGpuTargetOwner(target.label)
-      };
-    });
+      });
+    }
     const pyramid = this.bloomPyramidResources;
     if (pyramid) {
       const bytesPerPixel = pyramid.hdr ? 8 : 4;
@@ -1998,9 +2031,7 @@ uniform int u_horizontal;
 uniform int u_hdr;
 out vec4 outColor;
 
-vec4 sourcePixel(ivec2 coordinate) {
-  return texelFetch(u_source, clamp(coordinate, ivec2(0), u_size - ivec2(1)), 0);
-}
+${BLOOM_BLUR_SOURCE_GLSL}
 
 void main() {
   ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -2105,9 +2136,7 @@ uniform ivec2 u_size;
 uniform int u_radius;
 out vec4 outColor;
 
-vec4 sourcePixel(ivec2 coordinate) {
-  return texelFetch(u_source, clamp(coordinate, ivec2(0), u_size - ivec2(1)), 0);
-}
+${BLOOM_BLUR_SOURCE_GLSL}
 
 void main() {
   ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -2200,6 +2229,7 @@ uniform float u_threshold;
 uniform float u_softKnee;
 uniform int u_excess;
 uniform int u_bloomSelective;
+uniform int u_preblurRadius;
 out vec4 outColor;
 ${BLOOM_WEIGHT_GLSL}
 vec4 a3dFinite(vec4 c) { return (any(isnan(c)) || any(isinf(c))) ? vec4(0.0) : c; }
@@ -2220,11 +2250,25 @@ vec4 extractTexel(ivec2 pixel) {
     : smoothstep(kneeLow, kneeHigh, luma);
   return source * weight;
 }
-void main() {
-  ivec2 base = ivec2(gl_FragCoord.xy) * 2;
+vec4 boxAt(ivec2 pixel) {
+  ivec2 base = pixel * 2;
   vec4 sum = a3dFinite(extractTexel(base)) + a3dFinite(extractTexel(base + ivec2(1, 0)))
     + a3dFinite(extractTexel(base + ivec2(0, 1))) + a3dFinite(extractTexel(base + ivec2(1, 1)));
-  outColor = sum * 0.25;
+  return sum * 0.25;
+}
+void main() {
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  vec4 sum = boxAt(pixel);
+  if (u_preblurRadius == 0) { outColor = sum; return; }
+  int last = textureSize(u_source, 0).x / 2 - 1;
+  float sigma = max(float(u_preblurRadius) / 3.0, 0.5);
+  float total = 1.0;
+  for (int i = 1; i <= u_preblurRadius; ++i) {
+    float weight = exp(-0.5 * float(i * i) / (sigma * sigma));
+    sum += weight * (boxAt(ivec2(min(last, pixel.x + i), pixel.y)) + boxAt(ivec2(max(0, pixel.x - i), pixel.y)));
+    total += 2.0 * weight;
+  }
+  outColor = sum / total;
 }
 `, "webgl2-bloom-prefilter-downsample");
     return this.bloomPrefilterDownsampleProgram;
@@ -3101,6 +3145,7 @@ function toneMappingOperatorId(value: string, neutralCurve: NeutralToneCurveName
   if (value === "linear") return 0;
   if (value === "reinhard") return 1;
   if (value === "aces") return 2;
+  if (value === "cineon") return 8;
   if (value === "filmic") return 3;
   if (value === "uncharted2") return 4;
   if (value === "agx") return 5;
@@ -3440,10 +3485,14 @@ export function executePostGraphWebGL2(
   // descriptors) or a non-default white point keep the fused present. A Display-P3
   // canvas request additionally admits a legacy colour grade (folded into the OutputPass
   // epilogue) and FXAA (run by the v2 tail); sRGB output never takes that route.
-  const requiresOutputPolicy = pipeline.outputColorSpace === "display-p3" || (pipeline.alphaMode !== undefined && pipeline.alphaMode !== "opaque");
-  const admitDisplayPasses = pipeline.outputColorSpace === "display-p3" && !request.outputTarget;
+  const customTone = pipeline.toneMapping === "custom";
+  const requiresOutputPolicy = customTone || pipeline.outputColorSpace === "display-p3" || (pipeline.alphaMode !== undefined && pipeline.alphaMode !== "opaque");
+  const admitDisplayPasses = customTone || (pipeline.outputColorSpace === "display-p3" && !request.outputTarget);
   const outputPassTone = v2 ? outputPassRouteTone(v2Passes, pipeline, source, host, requiresOutputPolicy, admitDisplayPasses,
     workSource !== source && !(workSource as WebGL2RenderTarget).depthTextureHandle) : undefined;
+  if (customTone && !outputPassTone) {
+    throw new RenderDeviceError("This post chain cannot apply a custom HDR tone curve", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE");
+  }
   if (outputPassTone?.fxaa) tailPipeline = { ...tailPipeline, antiAliasing: "fxaa" };
   // Use the original HDR source for the policy and protected RGB. Intervening
   // HDR filters are free to replace alpha and accumulate bloom.
@@ -3518,7 +3567,7 @@ export function executePostGraphWebGL2(
         const bloomLease = acquireV2TargetForPresent(host, v2, { width: source.width, height: source.height, format: "rgba16f" });
         const bloomed = bloomLease.target;
         owned.push(bloomLease);
-        host.post.presentHdrBloom(workSource, verifiedBloomOptions(bloomPass.options), bloomed);
+        host.post.presentHdrBloom(workSource, verifiedBloomOptions(bloomPass.options), bloomed, Boolean(pipeline.ao));
         current = bloomed;
         if (afterBloomStage) {
           afterBloomRan = true;
@@ -3538,6 +3587,7 @@ export function executePostGraphWebGL2(
       const outputColorSpace = tailCanvasColorSpace ?? pipeline.outputColorSpace;
       const outputOptions = {
         toneMapping: outputPassTone.operator,
+        ...(customTone ? { customToneCurve: pipeline.customToneCurve } : {}),
         exposure: pipelineForOut.exposure,
         dithering: false,
         deferMaterialOutput: !!materialSource,
@@ -3614,7 +3664,7 @@ export function executePostGraphWebGL2(
           return afterBloomStage!.run(input);
         }
       } : {})
-    });
+    }, Boolean(pipeline.ao));
     if (afterBloomStage && !afterBloomRan) {
       // The present declined the hook (no HDR bloom reached it): the deferred
       // passes were never applied. Surface it instead of dropping silently.
@@ -3840,3 +3890,27 @@ void main() {
 export function legacyPostDepthUniforms(convention: { readonly mode: string; readonly clipRange: string } | undefined): { readonly reversed: 0 | 1; readonly zeroToOne: 0 | 1 } {
   return { reversed: convention?.mode === "reversed" ? 1 : 0, zeroToOne: convention?.clipRange === "zero-to-one" ? 1 : 0 };
 }
+
+// The blur reads either a ready mip or its LINEAR, CLAMP_TO_EDGE parent.
+// Clamp on the destination grid first. On an exactly halved axis the two
+// half-texel offsets hit texel centres, so a single linear fetch averages
+// both. Odd axes retain both offsets from the standalone box shader.
+const BLOOM_BLUR_SOURCE_GLSL = `
+vec4 boxTap(vec2 uv) {
+  vec4 c = textureLod(u_source, uv, 0.0);
+  return (any(isnan(c)) || any(isinf(c))) ? vec4(0.0) : c;
+}
+vec4 sourcePixel(ivec2 coordinate) {
+  ivec2 p = clamp(coordinate, ivec2(0), u_size - ivec2(1));
+  ivec2 src = textureSize(u_source, 0);
+  if (all(equal(src, u_size))) return texelFetch(u_source, p, 0);
+  vec2 uv = (vec2(p) + 0.5) / vec2(u_size);
+  vec2 e = 0.5 / vec2(src);
+  if (src.x == 2 * u_size.x) e.x = 0.0;
+  if (src.y == 2 * u_size.y) e.y = 0.0;
+  if (e.x == 0.0 && e.y == 0.0) return boxTap(uv);
+  vec4 pair = boxTap(uv - e) + boxTap(uv + e);
+  if (e.x == 0.0 || e.y == 0.0) return pair * 0.5;
+  return (pair + boxTap(uv + vec2(e.x, -e.y)) + boxTap(uv + vec2(-e.x, e.y))) * 0.25;
+}
+`;

@@ -78,3 +78,30 @@ describe("SVG local references and paints", () => {
     expect(() => parseSVG('<svg><g id="x"><circle r="1"/></g><use href="#x"/></svg>', { maxElements: 4 })).toThrow(/ELEMENT_LIMIT/);
   });
 });
+
+describe("SVG nested viewports", () => {
+  it("projects percentage offsets in parent user space and keeps sibling transforms independent", () => {
+    const asset = parseSVG(`<svg width="200" height="100" viewBox="0 0 100 50">
+      <svg x="10%" y="20%" width="50%" height="50%" viewBox="1 2 10 5" overflow="visible">
+        <rect x="1" y="2" width="10" height="5"/>
+      </svg>
+      <rect width="2" height="2"/>
+    </svg>`);
+    expect(asset.diagnostics).toEqual([]);
+    expect(asset.shapes.map(shape => shape.transform)).toEqual([[10,0,0,10,10,0], [2,0,0,2,0,0]]);
+    const mesh = createSVGFillGeometry(asset.shapes[0]!);
+    expect(covers(mesh, 21, 21)).toBe(true);
+    expect(covers(mesh, 19, 19)).toBe(false);
+  });
+
+  it("defaults nested size to parent, reports clipping limits and validates degenerate viewports", () => {
+    const asset = parseSVG(`<svg width="40" height="20">
+      <svg viewBox="0 0 10 10"><circle r="1"/></svg>
+      <svg width="0%"><circle r="2"/></svg>
+    </svg>`);
+    expect(asset.shapes.map(shape => shape.transform)).toEqual([[2,0,0,2,10,0]]);
+    expect(asset.diagnostics.map(d => d.code)).toEqual(["SVG_VIEWPORT_CLIP_UNSUPPORTED"]);
+    expect(() => parseSVG('<svg><svg height="-2%"/></svg>')).toThrow(/negative viewport/);
+    expect(() => parseSVG('<svg><svg x="1e999%"/></svg>')).toThrow(/finite/);
+  });
+});

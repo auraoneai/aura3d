@@ -116,11 +116,11 @@ export class ScreenSpaceLineMaterial extends Material {
         { name: "u_linePixelRatio", kind: "float" },
         { name: "u_lineSquareCaps", kind: "float" },
         { name: "u_lineRoundCaps", kind: "float" },
-        { name: "u_lineDashSize", kind: "float" },
-        { name: "u_lineGapSize", kind: "float" },
-        { name: "u_lineDashScale", kind: "float" },
+        { name: "u_lineDashSize", kind: "float", ...(options.nodes?.dashSizeNode ? { required: false } : {}) },
+        { name: "u_lineGapSize", kind: "float", ...(options.nodes?.gapSizeNode ? { required: false } : {}) },
+        { name: "u_lineDashScale", kind: "float", ...(options.nodes?.dashScaleNode ? { required: false } : {}) },
         { name: "u_lineCoverage", kind: "float" },
-        { name: "u_lineDashOffset", kind: "float" }
+        { name: "u_lineDashOffset", kind: "float", ...(options.nodes?.dashOffsetNode ? { required: false } : {}) }
       ]
     });
     if (program) this.lineProgram = program;

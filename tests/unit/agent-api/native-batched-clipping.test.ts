@@ -81,9 +81,9 @@ describe("batched material clipping", () => {
       const packets = items.map((item) => packedLoopMemberFor(item)!);
       expect(items).toHaveLength(2);
       expect(items.every(packedLoopProducerMemberCurrent)).toBe(true);
-      expect(items.map((item) => item.modelMatrix?.[14])).toEqual([0, 2]);
-      expect(Array.from(items[0]!.instanceColors!)).toEqual([0.25, 0.5, 0.75, 0.5]);
-      expect(packets[1]!.sourceRange).toEqual({ start: 1, count: 2 });
+      expect(items.map((item) => item.modelMatrix?.[14])).toEqual([2, 0]);
+      expect(Array.from(items[1]!.instanceColors!)).toEqual([0.25, 0.5, 0.75, 0.5]);
+      expect(packets[0]!.sourceRange).toEqual({ start: 1, count: 2 });
       expect(packets[0]!.lease).toBe(packets[1]!.lease);
       const configured = { ...source, cameraPolicy: "identity" as const, frustumCulling: false,
         cameraPosition: [0, 0, 6] as const, shadow: { enabled: false }, postprocess: undefined };
@@ -94,7 +94,7 @@ describe("batched material clipping", () => {
       // this camera. Tie each submitted model to its own translated slice.
       expect(draws.map((draw) => [
         (draw.uniforms?.get("u_modelMatrix") as Float32Array)[14], draw.firstIndex ?? 0, draw.indexCount
-      ])).toEqual([packets[1]!, packets[0]!].map((packet) => [
+      ])).toEqual(packets.map((packet) => [
         packet.modelMatrix[14], packet.packedRange.start, packet.packedRange.count
       ]));
       expect(draws.every((draw) => draw.vertexBuffer === packets[0]!.packedGeometry.vertexBuffer.uploadedBuffer)).toBe(true);
@@ -232,10 +232,10 @@ describe("batched material clipping", () => {
       expect(items).toHaveLength(2);
       expect(items.every((item) => !isEnginePackedBatchItem(item) && !("multiDraw" in item))).toBe(true);
       if (mode === "loop") {
-        expect(items.map((item) => item.modelMatrix?.[14])).toEqual([0, 2]);
+        expect(items.map((item) => item.modelMatrix?.[14])).toEqual([2, 0]);
         expect(items.every((item) => item.instanceTransforms?.length === 16)).toBe(true);
       } else {
-        expect(items.map((item) => item.instanceTransforms?.[14])).toEqual([0, 2]);
+        expect(items.map((item) => item.instanceTransforms?.[14])).toEqual([2, 0]);
       }
       device.beginFrame(64, 64);
       new ForwardPass({ items }).execute({ device, width: 64, height: 64 });
@@ -335,7 +335,7 @@ describe("batched material clipping", () => {
       expect(source.globalClipping).toBe(global);
       expect(items.every((item) => item.materialClipping === local)).toBe(true);
       expect(items.every((item) => item.instanceTransforms?.length === 16 && !("multiDraw" in item))).toBe(true);
-      expect(items.map((item) => item.instanceTransforms![14])).toEqual([0, 2]);
+      expect(items.map((item) => item.instanceTransforms![14])).toEqual([2, 0]);
       expect(raycast(ray, { nodes: [f.batch.toJSON()], mode: "mesh" }).map((hit) => hit.batchMemberId)).toEqual([f.second, f.first]);
 
       local.update({ planes: [[1, 0, 0, -0.75]] });
@@ -372,7 +372,7 @@ describe("batched material clipping", () => {
         expect(draw.uniforms?.get("u_a3dClipGroupCount")).toBe(2);
         expect(Array.from((draw.uniforms!.get("u_a3dClipPlanes") as Float32Array).slice(0, 8)))
           .toEqual([0, 1, 0, -0.5, 1, 0, 0, -0.25]);
-        expect(Array.from(draw.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+        expect(Array.from(draw.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
       }
     } finally {
       f.compiled.dispose(); f.registry.dispose(); f.batch.dispose(); local.dispose(); global.dispose(); device.dispose();
@@ -530,9 +530,9 @@ describe("batched material clipping", () => {
       device.beginFrame(64, 64);
       new ForwardPass({ items, materialClippingFor }).execute({ device, width: 64, height: 64 });
       new DepthPass({ casters: items, materialClippingFor, clippingPass: "shadow" }).execute({ device, width: 64, height: 64 });
-      expect(seen).toEqual([0, 2, 0, 2]);
+      expect(seen).toEqual([2, 0, 2, 0]);
       expect(device.drawCommands).toHaveLength(4);
-      expect(device.drawCommands.map((draw) => draw.uniforms?.get("u_a3dClipGroupCount") ?? 0)).toEqual([0, 1, 0, 1]);
+      expect(device.drawCommands.map((draw) => draw.uniforms?.get("u_a3dClipGroupCount") ?? 0)).toEqual([1, 0, 1, 0]);
     } finally { f.compiled.dispose(); f.registry.dispose(); f.batch.dispose(); local.dispose(); device.dispose(); capable.dispose(); }
   });
 

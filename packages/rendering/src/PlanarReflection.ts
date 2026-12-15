@@ -30,40 +30,44 @@ export interface PlanarMirrorCamera {
   readonly target: Vector3;
   /** Mirrored up vector (world). */
   readonly up: Vector3;
-  /** Plane reflection matrix, row-major 4x4 (16 numbers). */
+  /** Plane reflection matrix, column-major 4x4 (16 numbers). */
   readonly reflectionMatrix: readonly number[];
   /** Clip plane in mirrored-camera space [a, b, c, d]. */
   readonly clipPlane: readonly [number, number, number, number];
 }
 
-/**
- * Mirror-camera construction for a horizontal plane at height `planeY`.
- * Follows the three.js Reflector convention: reflect eye/target/up across
- * the plane and supply the reflection matrix for texture-matrix computation.
- */
+type WorldPlane = { readonly point: Vector3; readonly normal: Vector3 };
+
+/** Reflect points and directions separately. The numeric overload preserves
+ * the historical horizontal clip descriptor for callers inspecting it. */
 export function computePlanarMirrorCamera(
-  eye: Vector3,
-  target: Vector3,
-  up: Vector3,
-  planeY: number
+  eye: Vector3, target: Vector3, up: Vector3, plane: number | WorldPlane
 ): PlanarMirrorCamera {
-  for (const [label, v] of [["eye", eye], ["target", target], ["up", up]] as const) {
-    if (v.length !== 3 || v.some((c) => !Number.isFinite(c))) {
-      throw new RangeError(`Planar mirror ${label} must contain three finite values.`);
-    }
+  const { point, normal } = typeof plane === "number"
+    ? { point: [0, plane, 0] as const, normal: [0, 1, 0] as const } : plane;
+  for (const v of [eye, target, up, point, normal]) {
+    if (v.length !== 3 || !v.every(Number.isFinite)) throw new RangeError("Planar mirror requires finite vectors.");
   }
-  if (!Number.isFinite(planeY)) throw new RangeError("Planar mirror planeY must be finite.");
-  const mirror = (p: Vector3): Vector3 => [p[0]!, 2 * planeY - p[1]!, p[2]!];
-  // Reflection across y = planeY flips the Y basis vector.
+  const n = normalize3(normal);
+  const height = dot3(n, point);
+  const reflect = (v: Vector3, h: number): Vector3 => {
+    const d = 2 * (dot3(v, n) - h);
+    return [v[0] - d * n[0], v[1] - d * n[1], v[2] - d * n[2]];
+  };
+  const reflected = reflect(eye, height);
+  const aim = reflect(target, height);
+  const vertical = reflect(up, 0);
   const reflectionMatrix = [
-    1, 0, 0, 0,
-    0, -1, 0, 0,
-    0, 0, 1, 0,
-    0, 2 * planeY, 0, 1,
+    ...reflect([1, 0, 0], 0), 0, ...reflect([0, 1, 0], 0), 0,
+    ...reflect([0, 0, 1], 0), 0, ...reflect([0, 0, 0], height), 1
   ];
-  // Oblique clip plane in mirrored space: keep geometry above the plane.
-  const clipPlane: readonly [number, number, number, number] = [0, -1, 0, planeY + 0.001];
-  return { eye: mirror(eye), target: mirror(target), up: mirror(up), reflectionMatrix, clipPlane };
+  const side = dot3(n, eye) >= height ? 1 : -1;
+  const view = computePlanarViewMatrix(reflected, aim, vertical);
+  const component = (row: number) => side * dot3(n, [view[row]!, view[row + 4]!, view[row + 8]!]);
+  const clipPlane: PlanarMirrorCamera["clipPlane"] = typeof plane === "number"
+    ? [0, -1, 0, plane + 0.001]
+    : [component(0), component(1), component(2), -Math.abs(dot3(n, eye) - height)];
+  return { eye: reflected, target: aim, up: vertical, reflectionMatrix, clipPlane };
 }
 
 export interface ObliqueClipProjection {
@@ -93,10 +97,11 @@ export function computeObliqueClipProjection(
   if (!Number.isFinite(clipBias) || clipBias < 0) throw new RangeError("Oblique clipBias must be finite and non-negative.");
   const m = [...projectionMatrix];
   const sign = (value: number): number => (value >= 0 ? 1 : -1);
-  const qx = (sign(clipPlane[0]!) + m[8]!) / m[0]!;
-  const qy = (sign(clipPlane[1]!) + m[9]!) / m[5]!;
-  const qz = -1;
-  const qw = (1 + m[10]!) / m[14]!;
+  const orthographic = m[15] === 1 && m[11] === 0 && m[10]! < 0;
+  const qx = (sign(clipPlane[0]!) + (orthographic ? -m[12]! : m[8]!)) / m[0]!;
+  const qy = (sign(clipPlane[1]!) + (orthographic ? -m[13]! : m[9]!)) / m[5]!;
+  const qz = orthographic ? (1 - m[14]!) / m[10]! : -1;
+  const qw = orthographic ? 1 : (1 + m[10]!) / m[14]!;
   if (![qx, qy, qz, qw].every(Number.isFinite)) {
     throw new RangeError("Oblique clip projection is degenerate for this projection matrix.");
   }
@@ -111,8 +116,8 @@ export function computeObliqueClipProjection(
   ];
   m[2] = scaled[0];
   m[6] = scaled[1];
-  m[10] = scaled[2] + 1 - clipBias;
-  m[14] = scaled[3];
+  m[10] = scaled[2] - m[11]! - clipBias;
+  m[14] = scaled[3] - m[15]!;
   return { projectionMatrix: m, clipPlane };
 }
 
@@ -292,7 +297,7 @@ export interface PlanarReflectionCaptureResult {
 }
 
 /**
- * Renderer-owned mirror path for one horizontal reflector plane.
+ * Renderer-owned mirror path for one movable reflector plane.
  *
  * Owns the mirror render target, binds the oblique near-plane clip
  * projection for every capture, and exposes the mirrored scene color as a
@@ -340,11 +345,12 @@ export class PlanarReflectionCapture {
     eye: Vector3,
     target: Vector3,
     up: Vector3,
-    projectionMatrix: Float32Array | readonly number[]
+    projectionMatrix: Float32Array | readonly number[],
+    plane: WorldPlane = { point: [0, this.planeY, 0], normal: [0, 1, 0] }
   ): PlanarReflectionFrame {
     this.assertAlive();
     if (projectionMatrix.length !== 16) throw new RangeError("Planar reflection projection matrix must hold 16 numbers.");
-    const mirror = computePlanarMirrorCamera(eye, target, up, this.planeY);
+    const mirror = computePlanarMirrorCamera(eye, target, up, plane);
     const oblique = computeObliqueClipProjection(projectionMatrix, mirror.clipPlane, this.clipBias);
     const viewMatrix = computePlanarViewMatrix(mirror.eye, mirror.target, mirror.up);
     return {
@@ -353,8 +359,16 @@ export class PlanarReflectionCapture {
       viewMatrix,
       viewProjectionMatrix: multiplyPlanarMatrices(Float32Array.from(oblique.projectionMatrix), viewMatrix),
       renderTarget: this.target,
-      planeY: this.planeY,
+      planeY: plane.point[1],
     };
+  }
+
+  /** Sample the owned target directly on devices without synchronous readback. */
+  captureTexture(...args: Parameters<PlanarReflectionCapture["capture"]>) {
+    const [render, ...camera] = args;
+    const frame = this.computeFrame(...camera);
+    const texture = captureTarget(this.device, this.target, this.resolution, this.clearColor, () => render(frame), () => this.target.colorTexture);
+    return { texture, revision: ++this.revision };
   }
 
   capture(
@@ -362,18 +376,12 @@ export class PlanarReflectionCapture {
     eye: Vector3,
     target: Vector3,
     up: Vector3,
-    projectionMatrix: Float32Array | readonly number[]
+    projectionMatrix: Float32Array | readonly number[],
+    plane: WorldPlane = { point: [0, this.planeY, 0], normal: [0, 1, 0] }
   ): PlanarReflectionCaptureResult {
-    const frame = this.computeFrame(eye, target, up, projectionMatrix);
-    this.device.beginFrame(this.resolution, this.resolution);
-    this.device.setRenderTarget(frame.renderTarget);
-    if (this.device.clearRenderTarget) this.device.clearRenderTarget(this.clearColor);
-    else this.device.clear(this.clearColor);
-    this.device.endFrame();
-    renderScene(frame);
-    this.device.setRenderTarget(frame.renderTarget);
-    const pixels = this.device.readPixels(0, 0, this.resolution, this.resolution);
-    this.device.setRenderTarget(null);
+    const frame = this.computeFrame(eye, target, up, projectionMatrix, plane);
+    const pixels = captureTarget(this.device, frame.renderTarget, this.resolution, this.clearColor, () => renderScene(frame),
+      () => this.device.readPixels(0, 0, this.resolution, this.resolution));
     const pixelHash = hashPixels(pixels);
     const changedPixelCount = this.previousPixels ? countChangedPixels(this.previousPixels, pixels) : pixels.length / 4;
     this.previousPixels = new Uint8Array(pixels);
@@ -399,7 +407,7 @@ export class PlanarReflectionCapture {
       expectedDimension: "2d",
     });
     return {
-      planeY: this.planeY,
+      planeY: plane.point[1],
       frame,
       texture,
       binding,
@@ -496,6 +504,15 @@ export class GlassRefractionCapture {
     });
   }
 
+  /** Direct texture path. The consuming material applies transmittance.
+   * Use a reduced capture grid for the roughness footprint on this path. */
+  captureTexture(render: GlassRefractionSceneRenderer, options: { readonly thickness: number; readonly roughness: number }) {
+    this.assertAlive();
+    const params = resolveGlassRefractionParams({ ...options, absorption: this.absorption, maxBlurTexels: this.maxBlurTexels });
+    const texture = captureTarget(this.device, this.target, this.resolution, this.clearColor, () => render(this.target), () => this.target.colorTexture);
+    return { texture, transmittance: params.transmittance, revision: ++this.revision };
+  }
+
   capture(
     renderScene: GlassRefractionSceneRenderer,
     options: { readonly thickness: number; readonly roughness: number }
@@ -507,15 +524,8 @@ export class GlassRefractionCapture {
       absorption: this.absorption,
       maxBlurTexels: this.maxBlurTexels,
     });
-    this.device.beginFrame(this.resolution, this.resolution);
-    this.device.setRenderTarget(this.target);
-    if (this.device.clearRenderTarget) this.device.clearRenderTarget(this.clearColor);
-    else this.device.clear(this.clearColor);
-    this.device.endFrame();
-    renderScene(this.target);
-    this.device.setRenderTarget(this.target);
-    const scenePixels = this.device.readPixels(0, 0, this.resolution, this.resolution);
-    this.device.setRenderTarget(null);
+    const scenePixels = captureTarget(this.device, this.target, this.resolution, this.clearColor, () => renderScene(this.target),
+      () => this.device.readPixels(0, 0, this.resolution, this.resolution));
     const blurred = boxBlurPixels(scenePixels, this.resolution, this.resolution, Math.round(params.blurRadiusTexels));
     const output = applyTransmittance(blurred, params.transmittance);
     const tintedPixelCount = countChangedPixels(scenePixels, output);
@@ -571,6 +581,31 @@ function validateClearColor(value: readonly [number, number, number, number]): r
     throw new RangeError("Reflection clear color must contain four finite values in [0, 1].");
   }
   return value;
+}
+
+const capturing = new WeakSet<RenderTarget>();
+
+function captureTarget<T>(device: RenderDevice, target: RenderTarget, size: number,
+  color: readonly [number, number, number, number], render: () => void, consume: () => T): T {
+  if (capturing.has(target)) throw new Error("Recursive planar capture");
+  const previous = device.getRenderTarget?.() ?? null;
+  capturing.add(target);
+  try {
+    device.beginFrame(size, size);
+    try {
+      device.setRenderTarget(target);
+      if (device.clearRenderTarget) device.clearRenderTarget(color);
+      else device.clear(color);
+    } finally {
+      device.endFrame();
+    }
+    render();
+    device.setRenderTarget(target);
+    return consume();
+  } finally {
+    capturing.delete(target);
+    device.setRenderTarget(previous);
+  }
 }
 
 function normalize3(value: readonly [number, number, number]): readonly [number, number, number] {

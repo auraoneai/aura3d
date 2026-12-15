@@ -148,7 +148,7 @@ describe("single-instance masked depth coverage", () => {
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }
   });
 
-  it("keeps multi-instance alpha, legacy forward programs and forged member flags closed", () => {
+  it("supports batched alpha on both backends and rejects forged member flags", () => {
     const geometry = Geometry.triangle(), material = new UnlitMaterial({ alphaTest: 0.5 });
     const native = deviceFor("webgpu", true), legacy = deviceFor("webgl2", true);
     const single = { geometry, material, instanceTransforms: new Float32Array(identity), instanceColors: [1, 1, 1, 0.25] };
@@ -159,18 +159,22 @@ describe("single-instance masked depth coverage", () => {
     try {
       native.beginFrame(8, 8);
       legacy.beginFrame(8, 8);
-      expect(() => new DepthPass({ checkedSubmission: true, casters: [multiple] }).execute({ device: native, width: 8, height: 8 }))
-        .toThrow(/per-instance color alpha/);
-      expect(() => new DepthPass({ checkedSubmission: true, casters: [single] }).execute({ device: legacy, width: 8, height: 8 }))
-        .toThrow(/native generated forward program/);
+      for (const device of [native, legacy]) {
+        for (const cutoff of [0.25, 0.5, 0.75]) {
+          material.setParameter("u_alphaCutoff", cutoff);
+          new DepthPass({ checkedSubmission: true, casters: [multiple] }).execute({ device, width: 8, height: 8 });
+          const command = device.drawCommands.at(-1)!;
+          expect(command.instanceCount).toBe(2);
+          expect(command.uniforms?.get("u_alphaCutoff")).toBe(cutoff);
+          expect(command.uniforms?.get("u_depthInstanceColors")).toEqual(Float32Array.from(multiple.instanceColors));
+        }
+      }
       expect(() => depthAlphaVariantForItem(single, key, native)).toThrow(/authenticated loop carrier/);
-      expect(native.drawCommands).toHaveLength(0);
-      expect(legacy.drawCommands).toHaveLength(0);
       native.endFrame(); legacy.endFrame();
     } finally { material.dispose(); geometry.dispose(); native.dispose(); legacy.dispose(); }
   });
 
-  it("does not accept a base-color map until forward and depth use the same alpha operation order", () => {
+  it("combines a transformed base-color map and instance alpha", () => {
     const geometry = Geometry.litPlane({ textured: true });
     const texture = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 128]) });
     const material = new TexturedPBRMaterial({ baseColorTexture: texture });
@@ -179,10 +183,42 @@ describe("single-instance masked depth coverage", () => {
     const item = { geometry, material, instanceTransforms: new Float32Array(identity), instanceColors: [1, 1, 1, 0.25] };
     try {
       device.beginFrame(8, 8);
-      expect(() => new DepthPass({ checkedSubmission: true, casters: [item] }).execute({ device, width: 8, height: 8 }))
-        .toThrow(/native generated forward program/);
-      expect(device.drawCommands).toHaveLength(0);
+      material.setParameter("u_baseColorTextureRotation", 0.25);
+      new DepthPass({ checkedSubmission: true, casters: [item] }).execute({ device, width: 8, height: 8 });
+      const uniforms = device.drawCommands[0]!.uniforms!;
+      expect(uniforms.get("u_a3dPackedLoopColor")).toEqual([1, 1, 1, 0.25]);
+      expect(uniforms.get("u_baseColorTextureRotation")).toBe(0.25);
+      expect(uniforms.get("u_baseColorTexture")).toMatchObject({ texture });
       device.endFrame();
     } finally { material.dispose(); texture.dispose(); geometry.dispose(); device.dispose(); }
+  });
+  it("keeps instance colors aligned across a 64-matrix batch boundary", () => {
+    const geometry = Geometry.triangle(), material = new UnlitMaterial({ alphaTest: 0.5 });
+    const device = deviceFor("webgpu", true);
+    const colors = Float32Array.from(Array.from({ length: 65 }, (_, i) => [1, 1, 1, i / 64]).flat());
+    try {
+      device.beginFrame(8, 8);
+      new DepthPass({ checkedSubmission: true, casters: [{ geometry, material,
+        instanceTransforms: Float32Array.from(Array(65).fill(identity).flat()), instanceColors: colors }] })
+        .execute({ device, width: 8, height: 8 });
+      expect(device.drawCommands.map(command => command.instanceCount)).toEqual([64, 1]);
+      expect(device.drawCommands.map(command => command.uniforms!.get("u_depthInstanceColors"))).toEqual([colors.slice(0, 256), colors.slice(256)]);
+      device.endFrame();
+    } finally { material.dispose(); geometry.dispose(); device.dispose(); }
+  });
+
+  it("enables coverage on a multisample depth target", () => {
+    const geometry = Geometry.triangle(), material = new UnlitMaterial({ alphaTest: 0.5, renderState: { alphaToCoverage: true } });
+    const device = deviceFor("webgpu", true);
+    const target = device.createRenderTarget({ width: 8, height: 8, sampleCount: 4, depth: true });
+    try {
+      device.beginFrame(8, 8);
+      device.setRenderTarget(target);
+      new DepthPass({ checkedSubmission: true, clippingPass: "depth", casters: [{ geometry, material }] })
+        .execute({ device, width: 8, height: 8 });
+      expect(device.drawCommands[0]!.renderState?.alphaToCoverage).toBe(true);
+      device.setRenderTarget(null);
+      device.endFrame();
+    } finally { target.dispose(); material.dispose(); geometry.dispose(); device.dispose(); }
   });
 });

@@ -1,0 +1,42 @@
+{
+  "capability": "animation-retargeting",
+  "version": "5.9.1",
+  "gitSha": "efb4de7ccbe9b4c8297b997552f7f89dbefc3afc",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "Soldier Run retargeted onto RobotExpressive via node.animation.addClipsFrom(soldierNode)",
+  "frames": [
+    {
+      "file": "evidence/receipts/animation-retargeting/frames/5.9.1-robot-own-idle.png",
+      "sha256": "e0f3a5f4830b0421c19446d2bf3647ae6ad204a95e910fd50f566ded98f266f2",
+      "meanLuma": 141.3677595599339,
+      "nonBlackRatio": 0.99265625,
+      "label": "Robot on its own Idle, Soldier on Idle"
+    },
+    {
+      "file": "evidence/receipts/animation-retargeting/frames/5.9.1-robot-retargeted-run.png",
+      "sha256": "9beadadc904d5c74f398e1a81ad0d56c2e1e6bdfc84bdd8d76d3dc05bc2a6f96",
+      "meanLuma": 141.24072655472477,
+      "nonBlackRatio": 0.992734375,
+      "label": "Soldier Run (left) and the Soldier's Run retargeted onto the Robot (right)"
+    }
+  ],
+  "tests": [
+    "tests/browser/animation-root-receipts.spec.ts",
+    "tests/unit/animation/animation-root-retarget.test.ts"
+  ],
+  "date": "2026-12-15T05:24:54.024Z",
+  "measurements": {
+    "bakedClipNames": [
+      "Idle",
+      "Run",
+      "TPose",
+      "Walk"
+    ],
+    "robotActiveClip": "Run",
+    "robotTracksApplied": 252,
+    "robotHandHeightRange": 0.1465,
+    "robotHandDepthRange": 0.3301,
+    "robotRegionChangedPixels": 3388,
+    "soldierRegionChangedPixels": 2256
+  }
+}

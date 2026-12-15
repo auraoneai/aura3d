@@ -161,6 +161,12 @@ export class InstanceWriter {
     m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     this.cursor += 1;
   }
+  /** Submit a visible sample without touching the completed race matrices. end() restores the batch. */
+  stageSample(x: number, y: number, z: number): void {
+    const sample = new InstanceWriter(this.handle, this.capacity);
+    sample.push(x, y, z, 0, 1);
+    sample.end();
+  }
   park(): void { this.push(0, -60, 0, 0, 0); }
   end(): void {
     while (this.cursor < this.capacity) this.park();

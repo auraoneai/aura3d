@@ -14,6 +14,7 @@ interface FlatNode {
   readonly kind: string;
   readonly name?: string;
   readonly runtime?: { readonly id?: string };
+  readonly asset?: { readonly id?: string };
   readonly primitive?: string;
   readonly castShadow?: boolean;
   readonly instances?: readonly unknown[];
@@ -79,9 +80,14 @@ describe("dot-dash-3d procedural multi-material overhaul (WP-12)", () => {
     expect(new Set(counts).size).toBe(4);
   });
 
-  it("mounts the arcade pools and the bonus relics, and no GLB models (arcade-readability pass)", () => {
+  it("mounts only the authored drone, pickup and perimeter models alongside the fallback pools and relics", () => {
     const all = collectNodes();
-    expect(all.filter((n) => n.kind === "model")).toHaveLength(0);
+    const models = all.filter((n) => n.kind === "model");
+    expect(models).toHaveLength(16);
+    expect(models.map((n) => n.asset?.id).sort()).toEqual([
+      "gcHeroDrone", "gcSentryHunter", "gcSentryAmbusher", "gcSentryDrifter", "gcSentrySkittish",
+      ...Array(4).fill("gcSurgeCore"), "gcGemCache", ...Array(4).fill("gcServerRack"), ...Array(2).fill("gcMicrochipTower")
+    ].sort());
     const byId = new Map(all.filter((n) => n.runtime?.id).map((n) => [n.runtime!.id!, n]));
     for (const key of Object.keys(ARCADE_CAPS) as ArcadePoolKey[]) {
       const poolNode = byId.get(`pool-${key}`);

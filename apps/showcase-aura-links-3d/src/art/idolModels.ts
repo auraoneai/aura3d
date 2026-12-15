@@ -9,7 +9,7 @@ import { game, group, instances, model } from "@aura3d/engine";
 import { assets } from "../aura-assets";
 import { MESHY_ASSETS } from "../meshy-assets";
 import { IDOL_CLUMP_BY_THEME, IDOL_CLUMP_STRIDE, IDOL_GROUND_SINK, IDOL_SPECTATORS, IDOL_TREE_HEIGHT, groundUnder, idolBroadleafKey, idolTreePlacement, treeIsBroadleaf } from "../game/idolArt";
-import { buildCourseTreeBatches } from "./proceduralModels";
+import { coniferKind, coniferPlacement } from "../game/treeSpots";
 import type { CourseSpec, HoleTerrain, Vec3 } from "../game/types";
 
 type ModelKey = keyof typeof assets;
@@ -27,7 +27,7 @@ export const withoutNodes = (nodes: readonly any[], names: readonly string[]): a
 /**
  * Corridor trees: same spots, heights, yaws and biome broadleaf / conifer split as `buildCourseTreeBatches`. Broadleaves are
  * instanced Idol models (normalised to IDOL_TREE_HEIGHT, so `h / height` gives the old world height, narrowed to the old
- * canopy footprint); conifers keep the procedural pine batches.
+ * canopy footprint); conifers share placement and model selection with the ball colliders.
  */
 export function buildIdolTreeBatches(
   terrain: HoleTerrain,
@@ -52,10 +52,8 @@ export function buildIdolTreeBatches(
   const coniferPineTransforms: { position: Vec3; rotation: Vec3; scale: Vec3 }[] = [];
   const coniferCypressTransforms: { position: Vec3; rotation: Vec3; scale: Vec3 }[] = [];
   conifers.forEach((tr, i) => {
-    const y = groundUnder(terrain.height, tr.x, tr.z, 1.4) - IDOL_GROUND_SINK;
-    const s = Math.max(2.5, tr.h / 1.85);
-    const entry = { position: [tr.x, y, tr.z] as Vec3, rotation: [0, tr.yaw, 0] as Vec3, scale: [s * 0.85, s, s * 0.85] as Vec3 };
-    if (i % 3 === 0) coniferCypressTransforms.push(entry);
+    const entry = coniferPlacement(terrain, tr);
+    if (coniferKind(i) === "cypress") coniferCypressTransforms.push(entry);
     else coniferPineTransforms.push(entry);
   });
   const buildMeshyBatch = (name: string, ref: typeof MESHY_ASSETS.linksPineTree | typeof MESHY_ASSETS.linksCypressTree, list: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) => {

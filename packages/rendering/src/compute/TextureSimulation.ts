@@ -1,3 +1,5 @@
+import { simulationVertex, simulationFragment } from "../shaders/textureSimulation";
+import { beginTimedCompute } from "../webgpu/PassTimestamps";
 /** Each dependency is exposed as a texture named after its field. Expressions
  * return a vec4 at integer coordinates "cell". For example, "texelFetch(a,
  * cell, 0)" on GL and "textureLoad(a, cell, 0)" on WebGPU. */
@@ -159,7 +161,7 @@ fn main(@builtin(global_invocation_id) invocation: vec3u) {
       pairs, dispose,
       advance(side) {
         const encoder = device.createCommandEncoder();
-        const pass = encoder.beginComputePass();
+        const pass = beginTimedCompute(device, encoder, "TextureSimulation.pass");
         for (const { pipeline, groups } of passes) {
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, groups[side]);
@@ -268,22 +270,10 @@ function webgl(gl: WebGL2RenderingContext, width: number, height: number, fields
       const vao = gl.createVertexArray();
       if (!vao) throw new Error("Simulation vertex array allocation failed");
       cleanup.push(() => gl.deleteVertexArray(vao));
-      const vertex = shader(gl.VERTEX_SHADER, `#version 300 es
-void main() {
-  vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
-}`);
+      const vertex = shader(gl.VERTEX_SHADER, simulationVertex);
       const pairs = fields.map(({ initial }) => [allocate(initial), allocate(null)] as [ReturnType<typeof allocate>, ReturnType<typeof allocate>]);
       const passes = fields.map(({ dependencies, inputs, expression }) => {
-        const fragment = shader(gl.FRAGMENT_SHADER, `#version 300 es
-precision highp float;
-precision highp int;
-${dependencies.map(dep => `uniform highp sampler2D ${dep};`).join("\n")}
-out vec4 resultField;
-void main() {
-  ivec2 cell = ivec2(gl_FragCoord.xy);
-  resultField = ${expression};
-}`);
+        const fragment = shader(gl.FRAGMENT_SHADER, simulationFragment(dependencies, expression));
         const program = gl.createProgram();
         if (!program) throw new Error("Simulation program allocation failed");
         cleanup.push(() => gl.deleteProgram(program));

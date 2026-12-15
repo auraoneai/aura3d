@@ -21,7 +21,442 @@ export interface RuntimeEdgeAllowlistGroup {
 const EXPIRES = "2027-01-31";
 const REVIEWER = "agent (owner-delegated, 2026-11-03)";
 
+// These exact lines are also checked against the live files to retire outdated records.
+export const parityRuntimeMarkers: readonly RuntimeEdgeAllowlistGroup[] = [
+  {
+    file: "packages/assets/src/GLTFAnimationRuntime.ts",
+    reason: "Camera pointer validation distinguishes non-scalar tracks, targets outside the scene and unknown bindings.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (track.valueType !== \"scalar\") return result(\"unavailable\", \"unsupported-track\");",
+      "return result(this.options.asset?.sceneIncludesTrackTarget?.(this.options.scene, track) === false ? \"unavailable\" : \"unknown\", \"missing-camera\");",
+    ]
+  },
+  {
+    file: "packages/assets/src/GLTFExtensionSupport.ts",
+    reason: "Capability disclosures retain the deferred WebGPU instancing limit and identify transmission degradation when scene capture fails.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "\"All other custom streams are retained as typed data; deferred WebGPU instancing remains unavailable.\"",
+      "entry(\"KHR_materials_transmission\", \"material\", \"parsed-with-limits\", [\"GLTFLoader\", \"TexturedPBRMaterial\"], [\"Generated transmission samples the opaque scene capture. If capture is unavailable the renderer reports degraded transmission. Visual parity remains unverified.\"], limitedRender),",
+    ]
+  },
+  {
+    file: "packages/assets/src/GLTFRenderResources.ts",
+    reason: "MikkTSpace failures report the legacy tangent fallback. Glass retains depth writes if scene capture fails.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "loadIssues.push({ code: \"tangent-generator-fallback\", detail: `glTF mesh ${mesh.name}: MikkTSpace unavailable for this primitive, using legacy tangents`, fallback: true });",
+      "// Scalar glass must remain depth-writing even when capture is unavailable.",
+    ]
+  },
+  {
+    file: "packages/assets/src/MeshDecodeJobs.ts",
+    reason: "Worker absence or missing worker codecs select the local decoder and record which condition caused the fallback.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!factory && typeof Worker === \"undefined\") return local(\"unavailable\");",
+      "resolve(local(\"worker-codec-unavailable\"));",
+    ]
+  },
+  {
+    file: "packages/assets/src/loaders/AnimationFormatLoaders.ts",
+    reason: "MD2 imports reject a missing frame cache with a typed binding error.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!asset) throw new AnimationFormatError(\"MISSING_BINDING\", \"MD2 frame cache unavailable\");",
+    ]
+  },
+  {
+    file: "packages/assets/src/loaders/ImageFormatLoaders.ts",
+    reason: "Unsupported HDR JPEG XL features select an injected codec only for the specific codec error. Other failures propagate.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "return new NativeImageError(\"codec-unavailable\", `JXL_HDR_UNSUPPORTED: ${reason}`);",
+      "if (!codec || !(error instanceof NativeImageError) || error.code !== \"codec-unavailable\") throw error;",
+    ]
+  },
+  {
+    file: "packages/assets/src/loaders/Rhino3dmCodec.ts",
+    reason: "An absent optional Rhino decoder produces an actionable dependency error.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "throw new RhinoImportError(\"RHINO_DECODER_REQUIRED\", \"Optional rhino3dm decoder unavailable. Install rhino3dm or provide a decoder.\");",
+    ]
+  },
+  {
+    file: "packages/assets/src/loaders/USDTextureChannels.ts",
+    reason: "Texture channel decoding requires a working 2D context and rejects creation failure.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!ctx) throw new Error(\"2D image decoding unavailable\");",
+    ]
+  },
+  {
+    file: "packages/assets/src/vite/auraDecoders.ts",
+    reason: "The decoder bootstrap throws if an environment without importScripts attempts a script import.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "const importScripts = globalThis.importScripts ?? (() => { throw new TypeError(\"importScripts unavailable\"); });",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+    reason: "An invalidated capture cannot be presented to callers as a readable frame.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "...(report.renderer.frameCapture ? { frameCapture: \"unavailable\" as const } : {})",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/frameLoop.ts",
+    reason: "Capture and inspection reject disposed apps, pending frames and missing renderer methods.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (disposed || pendingFrames || !renderer.requestFrameCapture) throw new Error(\"Frame capture unavailable\");",
+      "if (disposed || pendingFrames || !renderer.getFrameCapture) throw new Error(\"Frame capture unavailable\");",
+      "if (disposed || pendingFrames || !renderer.inspectFrame) throw new Error(\"Frame inspection unavailable\");",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/compiler/billboardMaps.ts",
+    reason: "An invalid texture reference reports the specific billboard texture that failed.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "report(new Error(`Texture ${ref.id} is disposed or unavailable`));",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/compiler/frameCapture.ts",
+    reason: "The frame capture session distinguishes a missing valid submission from armed and readable captures.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "return \"unavailable\" as const;",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/compiler/renderer.ts",
+    reason: "Material guide diagnostics distinguish disabled guide requests from unresolved guide attachments.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "reason: !v.requestedGuides ? \"not-requested\" : !v.resolvedGuides ? \"material-guides-unavailable\" :",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/materials/customSpec.ts",
+    reason: "Comments describe temporary sampler bindings while texture assets load and optional references without backing assets.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "* handle's sampler state. Asset references use a separate deferred placeholder.",
+      "// An unbacked reference retains the established optional placeholder;",
+      "// Placeholder until `upgradeCustomMaterialTextures` loads the asset's url.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/effects.ts",
+    reason: "The roughness documentation identifies deferred draws and other passes without material guides.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "* `roughness` (default 0) only applies on frames without guides (deferred, splats, scalar volumes, custom shader draws;",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/texture.ts",
+    reason: "Video sampling uses currentTime where frame callbacks are absent.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "* currentTime when frame callbacks are unavailable. Linear filtering, no mips.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/tsl/display.ts",
+    reason: "Display graph effects follow the post chain policy for missing backend inputs.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "* Missing backend inputs follow the post chain's input-unavailable policy. */",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/tsl/utils.ts",
+    reason: "Display transfer occurs in the output stage to keep intermediate graph values linear.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "/** Prepare scene-linear RGB(A) for the renderer. The display transfer is deferred to its output stage.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/types.ts",
+    reason: "Public types describe spot projection limits, capture state and nullable mip observations.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "* project up to eight spots within its texture unit budget. Unavailable",
+      "readonly frameCapture?: \"pending\" | \"available\" | \"unavailable\";",
+      "/** Finest visible source mip (0 is full resolution), null if unavailable. */",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/world/water.ts",
+    reason: "Water exposes distinct reasons for a failed scene copy and a failed reflection capture.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "readonly fallback?: \"scene-copy-unavailable\" | \"capture-unavailable\";",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/xr/XRCompositionLayers.ts",
+    reason: "Layer creation checks for projection support, layer constructors and native subimage bindings.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!projection || !create || !binding?.getSubImage) throw new Error(`Native XR ${kind} layers unavailable.`);",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/xr/xrRuntime.ts",
+    reason: "XR reports per-eye fallback, missing native render paths, lost devices and optional sensor or reflection limits.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "? \"This renderer submits separate eye passes; multiview is unavailable.\"",
+      "if (!device || (!native && (typeof device.setExternalFramebuffer !== \"function\" || typeof device.setViewport !== \"function\"))) return fail(\"render-path-unavailable\", \"The render device cannot draw into an XR framebuffer (it needs setExternalFramebuffer and setViewport). No session was started.\");",
+      "if (!gl || !device.setExternalFramebuffer || !device.setViewport) return fail(\"render-path-unavailable\", fallbackReason ?? \"No compatible XR graphics path.\");",
+      "catch (error) { warnings.push(`XR WebGL sensor binding unavailable: ${errorMessage(error)}`); }",
+      "return fail(\"render-path-unavailable\", \"The WebGPU XR device was lost or replaced during projection setup.\");",
+      "if (init.depthSensing && depthUsage !== \"unavailable\" && !device.setXRDepthOcclusion) {",
+      "warnings.push(\"XR reflections unavailable. Only the estimated key light and diffuse probe can be sampled.\");",
+    ]
+  },
+  {
+    file: "packages/engine/src/production-runtime/world/WaterRuntime.ts",
+    reason: "The selected reflection mode reports its fallback when required capture or scene-copy resources are absent.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "...(active === reflectionMode ? {} : { fallback: reflectionMode === \"ssr\" ? \"scene-copy-unavailable\" : \"capture-unavailable\" })",
+    ]
+  },
+  {
+    file: "packages/input/src/WebXRSessionController.ts",
+    reason: "Anchor creation requires an active session and an anchor-capable hit.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!session || !nativeHit?.createAnchor) throw new Error(\"XR anchors are unavailable for this hit\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/ClusteredForwardLighting.ts",
+    reason: "Strict fallback policy rejects fewer depth slices than requested.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (options.fallback === \"error\" && depthSlices < slices) throw new RangeError(\"Clustered-forward depth slices unavailable\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/DisplayTargets.ts",
+    reason: "Canvas and XR targets reject lost or released surfaces, missing framebuffers and simultaneous claims.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (this.released || this.lost) throw new Error(\"Canvas target is unavailable\");",
+      "throw new Error(\"XR framebuffer is unavailable\");",
+      "throw new Error(\"XR target is unavailable or already in use\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/Renderer.ts",
+    reason: "Deferred names the rendering path. Remaining diagnostics reject unsupported operations or report missing capture, warmup and transparency resources.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "neutralizedBy: [...new Set([...entry.neutralizedBy, \"capture-unavailable\"])] }))",
+      "// \"Current frame transmission capture is unavailable\" on every probe face).",
+      "if (!this.device.prepareTexture) throw new RenderDeviceError(\"Texture preparation unavailable\", \"TEXTURE_PREPARATION_UNAVAILABLE\");",
+      "if (!target || target.disposed || !this.device.readRenderTargetPixels) throw new Error(\"View readback unavailable\");",
+      "if (this.device.getRenderTarget?.()) throw new Error(\"Canvas readback unavailable with an active offscreen target\");",
+      "if (this.renderingViews && options.explicitTarget && this.rasterViewportIsFull() && !options.deferred",
+      "if (typeof native.warmRenderPipelines !== \"function\") return \"native-warmup-unavailable\";",
+      "if (input.sorting || (ops && (requested === \"deferred\" || ops.clearColor !== undefined ||",
+      "if (requested === \"deferred\" || !full(input.viewport) || !full(input.scissor)) {",
+      "if (explicitTarget && (requested === \"deferred\" || typeof native.getNativeDeferredSurface !== \"function\" ||",
+      "if (!this.device.clearView) throw new RenderDeviceError(\"Scoped clears unavailable\", \"VIEW_CLEAR_UNSUPPORTED\");",
+      "if (!owner.prepare(this.activeViewId, this.width, this.height, this.device.generation)) return decline(\"WEIGHTED_TRANSPARENCY_ALLOCATION_UNSUPPORTED\", \"Weighted attachments or composite shaders are unavailable.\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/ShaderLibraryCore.ts",
+    reason: "The template inventory distinguishes absent WGSL from portable, native and generated sources.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "readonly wgsl: \"portable\" | \"native\" | \"generated\" | \"unavailable\";",
+      "wgsl: pair.webgpu ? \"portable\" : native ? \"native\" : generated ? \"generated\" : \"unavailable\"",
+    ]
+  },
+  {
+    file: "packages/rendering/src/ShaderTemplateCompiler.ts",
+    reason: "Compilation rejects a requested template without WGSL instead of substituting a different shader.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (descriptor.wgsl === \"unavailable\") throw new Error(`No WGSL template for ${name}`);",
+    ]
+  },
+  {
+    file: "packages/rendering/src/WebGPUDevice.ts",
+    reason: "Color negotiation reports sRGB fallback. Missing draw, shadow and external texture facilities raise typed errors. Deferred clear describes execution order.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!this.canvasContext) return this.colorNegotiation = describeOutputColor({ requested, active: \"srgb\", supported: [\"srgb\"], ...(requested === \"display-p3\" ? { fallbackReason: \"Canvas context is unavailable\" } : {}) });",
+      "return this.colorNegotiation = describeOutputColor({ requested, active: \"srgb\", supported: supported(), fallbackReason: \"Canvas color-space configuration is unavailable\" });",
+      "// Submit an earlier deferred clear before loading the surface.",
+      "if (!map) throw new RenderDeviceError(\"Sun shadow texture unavailable\", \"POST_GOD_RAYS_SHADOW_UNAVAILABLE\");",
+      "if (args && (!pass.setIndexBuffer || !pass.drawIndexedIndirect)) throw new RenderDeviceError(\"Indexed indirect draw is unavailable\", \"INDIRECT_DRAW_UNSUPPORTED\");",
+      "if (!pass.drawIndirect) throw new RenderDeviceError(\"Indirect draw is unavailable\", \"INDIRECT_DRAW_UNSUPPORTED\");",
+      "if (!this.device.importExternalTexture) throw new RenderDeviceError(\"GPUDevice.importExternalTexture is unavailable\", \"WEBGPU_TEXTURE_UNAVAILABLE\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/environment/workers/pmremExecutor.ts",
+    reason: "The executor records failed worker creation or execution to avoid retrying the worker on subsequent environment jobs.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "private unavailable = false;",
+      "if (!active && !this.unavailable && typeof Worker !== \"undefined\") {",
+      "} catch { this.unavailable = true; }",
+      "this.unavailable = true;",
+    ]
+  },
+  {
+    file: "packages/rendering/src/forward/transmissionTargetStore.ts",
+    reason: "Transmission reports neutralization when the current scene texture cannot be sampled.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!available) neutralizedBy.push(\"capture-unavailable\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/lighting/NativeProbeSceneBake.ts",
+    reason: "Probe baking requires typed readback and fails explicitly if the device lacks it.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!read) throw new Error(\"Typed render-target readback is unavailable\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/lighting/ProjectedSpotBindings.ts",
+    reason: "Projection failures identify texture access errors and return the associated lease for cleanup.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "return unsupported(\"texture-unavailable\", error instanceof Error ? error.message : \"Projection resource unavailable\", combinedLease());",
+    ]
+  },
+  {
+    file: "packages/rendering/src/program/ProgramCache.ts",
+    reason: "The draw path reports a missing generated program instead of silently substituting a different one.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "\"Generated program is unavailable for this draw.\", store);",
+    ]
+  },
+  {
+    file: "packages/rendering/src/program/ShaderGraphCompiler.ts",
+    reason: "Stage validation rejects illegal vertex derivatives, fragment inputs and invalid control dependencies.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (node.op === \"input\" && node.name !== \"time\") add(\"invalid-stage\", `${node.name} is unavailable for ${control}`, node.id);",
+      "add(\"invalid-stage\", `${node.op} is unavailable for ${control}`, node.id);",
+      "if (node.op === \"input\" && FRAGMENT_ONLY.has(node.name as ShaderGraphBuiltin)) add(\"invalid-stage\", `${node.name} is unavailable in the vertex stage`, node.id);",
+      "if (DERIVATIVES.has(node.op)) add(\"invalid-stage\", `${node.op} is unavailable in the vertex stage`, node.id);",
+    ]
+  },
+  {
+    file: "packages/rendering/src/quality/DeviceProbe.ts",
+    reason: "Timer diagnostics distinguish a missing timestamp feature from a registered timer with no sample.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "return registeredFrameTimer(device) ? \"WebGPU timestamp-query sample unavailable\" : \"WebGPU timestamp-query feature unavailable\";",
+    ]
+  },
+  {
+    file: "packages/rendering/src/quality/RuntimeQualityGovernor.ts",
+    reason: "Quality recovery ignores missing cost samples when evaluating restoration thresholds.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "* six below 80% for one restoration. Respect manual controls, skip unavailable costs and reverse",
+    ]
+  },
+  {
+    file: "packages/rendering/src/renderer/FramebufferCopy.ts",
+    reason: "Framebuffer transfer rejects devices without a compatible copy operation.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!copy) throw new RenderDeviceError(\"Framebuffer transfer unavailable\", \"INVALID_RESOURCE_COPY\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/webgpu/DeferredPipeline.ts",
+    reason: "Deferred names the pipeline. Meshlet submission rejects missing shared attachments or physical shading.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "throw new RenderDeviceError(\"Deferred meshlets require shared attachments or physical shading\", \"NATIVE_DRAW_CAPABILITY_UNAVAILABLE\", { field: \"deferredAttachments\" });",
+    ]
+  },
+  {
+    file: "packages/rendering/src/webgpu/GaussianSplatGpuProjection.ts",
+    reason: "GPU projection requires asynchronous compute pipeline creation.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "if (!device.createComputePipelineAsync) throw new Error(\"WebGPU compute projection unavailable\");",
+    ]
+  },
+  {
+    file: "packages/rendering/src/webgpu/PassTimestamps.ts",
+    reason: "A missing native timestamp ring is reported explicitly instead of implying a measured duration.",
+    expires: EXPIRES,
+    reviewer: "agent (6.1 source review, 2026-12-14)",
+    markers: [
+      "reason ??= \"Native pass timestamp ring unavailable\";",
+    ]
+  },
+];
+
 export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
+  ...parityRuntimeMarkers,
   {
     file: "packages/addons/src/objects/SpecializedObjects.ts",
     reason: "comment documenting the fail-closed or fallback behaviour when a capability (storage, pointer capture, crypto, timer query, context) is unavailable",
@@ -171,7 +606,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
-      "\"All other custom per-instance material attributes are unsupported; deferred WebGPU instancing remains unavailable.\"",
       "entry(\"KHR_materials_diffuse_roughness\", \"material\", \"parsed-with-limits\", [\"GLTFLoader\", \"createGLTFRenderResources\", \"TexturedPBRMaterial\"], [\"Draft extension, accepted when required: WebGL2 forward/skinned/instanced PBR and the WebGPU generated PBR program apply the factor and red-channel texture; the WebGPU deferred path refuses a non-zero factor rather than dropping it. The draft prose specifies a factor default of zero; its schema specifies one (the loader uses zero). Rendered fidelity against reference images is not established.\"], limitedRender),",
     ]
   },
@@ -265,15 +699,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     markers: [
       "if (typeof DecompressionStream === \"undefined\") throw new Error(\"3MF_ZIP_UNSUPPORTED: DEFLATE decompression is unavailable\");",
       "catch { throw new Error(\"3MF_ZIP_UNSUPPORTED: raw DEFLATE decompression is unavailable\"); }",
-    ]
-  },
-  {
-    file: "packages/assets/src/loaders/VectorFormatLoaders.ts",
-    reason: "explicit unsupported-path refusal: throws or returns a stable unsupported error/diagnostic instead of approximating",
-    expires: EXPIRES,
-    reviewer: REVIEWER,
-    markers: [
-      "} else if (tag === \"svg\") { diagnostics.push({ code: \"SVG_NESTED_VIEWPORT_UNSUPPORTED\", message: \"Nested svg viewports are not implemented; subtree omitted.\" }); skip = true; }",
     ]
   },
   {
@@ -1627,11 +2052,11 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
-      "if (!source && generation === this.generation) this.warnings.push(\"Hit testing unavailable: no hit-test source was supplied.\");",
+      "if (!source && generation === this.#generation) this.warnings.push(\"Hit testing unavailable: no hit-test source was supplied.\");",
       "else this.warnings.push(\"Hit testing unavailable: viewer reference space was not supplied.\");",
       "this.warnings.push(`Hit testing unavailable: ${message(error)}`);",
       "} else this.warnings.push(\"Hit testing unavailable: session does not expose requestHitTestSource.\");",
-      "catch (error) { if (generation === this.generation) this.warnings.push(`Light estimation unavailable: ${message(error)}`); }",
+      "catch (error) { if (generation === this.#generation) this.warnings.push(`Light estimation unavailable: ${message(error)}`); }",
       "} else this.warnings.push(\"Light estimation unavailable: session does not expose requestLightProbe.\");",
     ]
   },
@@ -3029,12 +3454,20 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
-    file: "packages/rendering/src/WebGL2Device.ts",
-    reason: "comment documenting the fail-closed or fallback behaviour when a capability (storage, pointer capture, crypto, timer query, context) is unavailable (4); fail-closed capability refusal: throws or returns a typed error when a host API, backend feature or required binding is absent (3); deferred GPU resource retirement behind a completion fence (a real lifecycle mechanism; a failed or unavailable fence keeps the resource pending) (2); warned fallback or diagnostic that reports the missing capability instead of faking success (1); internal placeholder object/value (never displayed, submitted or reported as real output) used during construction, reflection, ID allocation or a pending load (1)",
+    file: "packages/rendering/src/RenderBackend.ts",
+    reason: "The WebGL2 texture-size probe documents its 4096 fallback when the canvas has no WebGL2 context.",
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
       "* MAX_TEXTURE_SIZE of the canvas's WebGL2 context (4096 when unavailable).",
+    ]
+  },
+  {
+    file: "packages/rendering/src/WebGL2Device.ts",
+    reason: "comment documenting the fail-closed or fallback behaviour when a capability (storage, pointer capture, crypto, timer query, context) is unavailable (3); fail-closed capability refusal: throws or returns a typed error when a host API, backend feature or required binding is absent (3); deferred GPU resource retirement behind a completion fence (a real lifecycle mechanism; a failed or unavailable fence keeps the resource pending) (2); warned fallback or diagnostic that reports the missing capability instead of faking success (1); internal placeholder object/value (never displayed, submitted or reported as real output) used during construction, reflection, ID allocation or a pending load (1)",
+    expires: EXPIRES,
+    reviewer: REVIEWER,
+    markers: [
       "if (zeroToOne) throw new RenderDeviceError(\"EXT_clip_control is unavailable for a zero-to-one depth convention\", \"INVALID_DEPTH_CONVENTION\");",
       "finish(new RenderDeviceError(\"WebGL2 fence completion APIs are unavailable\", \"GPU_COMPLETION_UNAVAILABLE\"));",
       "if (requested !== \"srgb\") fallbackReason = \"Drawing buffer color-space selection is unavailable\";",

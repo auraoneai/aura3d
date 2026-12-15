@@ -3,7 +3,8 @@
  * and inks a ring around the mask's visible silhouette; an outline without `targets` is untouched.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { Geometry, MockRenderDevice } from "../../../../packages/rendering/src";
+import { Geometry, MockRenderDevice, VertexFormat, VertexBuffer, SkinnedLitMaterial } from "../../../../packages/rendering/src";
+import { outlineStyleOf, outlineTargetsField } from "../../../../packages/engine/src/agent-api/nodes/outlineTargets";
 import type { RenderItem } from "../../../../packages/rendering/src/ForwardPass";
 import {
   OUTLINE_TARGET_MASK_LABEL,
@@ -135,10 +136,14 @@ describe("GU47 E-E outline targets: the mask holds only target items", () => {
     expect(ink.uniforms!.get("u_outlineHiddenColor")).toEqual([0, 1, 0, 64 / 255]);
     expect(pass.execute(inputs).occlusion).toBe("none");
     expect(device.drawCommands.at(-1)!.uniforms!.get("u_outlineHiddenColor")).toEqual([0, 1, 0, 0]);
+    const secondInk = device.drawCommands.at(-1)!;
+    expect(secondInk.vertexBuffer).toBe(ink.vertexBuffer);
+    expect(secondInk.shader).toBe(ink.shader);
+    expect(secondInk.vertexFormat).toBe(ink.vertexFormat);
     device.endFrame();
   });
 
-  it("the ink program carries its marker, samples the mask and the scene depth, and loops at most 6 px", () => {
+  it("the ink program carries its marker, samples the mask and the scene depth, and loops at most 6 px plus 2 px of glow", () => {
     expect(OUTLINE_TARGET_MASK_LABEL).toBe("a3d.gu47.outlineTargetMask");
     for (const source of [OUTLINE_TARGET_SHADER_SOURCES.vertex, OUTLINE_TARGET_SHADER_SOURCES.fragment]) {
       expect(source.startsWith("#version 300 es")).toBe(true);
@@ -147,7 +152,7 @@ describe("GU47 E-E outline targets: the mask holds only target items", () => {
     const fragment = OUTLINE_TARGET_SHADER_SOURCES.fragment;
     expect(fragment).toContain("uniform sampler2D u_outlineMask;");
     expect(fragment).toContain("uniform sampler2D u_outlineScene;");
-    expect(fragment).toContain("step <= 6;");
+    expect(fragment).toContain("step <= 8;");
     expect(fragment).toContain("const vec2 OUTLINE_DIRS[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0)");
   });
 });
@@ -198,5 +203,119 @@ describe("GU47 E-E outline targets: ink ring (CPU mirror of the shader)", () => 
     for (let x = 10; x < 20; x += 1) scene[x] = 0.3; // an occluder in front of the right half
     expect(Array.from(outlineTargetCoverage(mask))).toEqual(Array.from({ length: w }, (_, x) => (x >= 5 && x < 15 ? 1 : 0)));
     expect(Array.from(outlineTargetCoverage(mask, scene))).toEqual(Array.from({ length: w }, (_, x) => (x >= 5 && x < 10 ? 1 : 0)));
+  });
+});
+
+describe("R187-694 visible and occluded style channels", () => {
+  it("preserves targeted style fields and model aliases without changing the luma outline", () => {
+    const style = outlineStyleOf({ glow: 0.25, pulseFrequency: 2, pattern: "dots",
+      hiddenWidth: 3, hiddenPattern: "stripes", hiddenPulseFrequency: 0, hiddenGlow: 0 });
+    const authored = { kind: "effect", effect: "outline", ...style, targets: ["hero"] } as const;
+    expect(outlineTargetsField(authored, [{ kind: "model", name: "hero", asset: { id: "hero-asset" } }]))
+      .toEqual({ ...style, targets: ["hero", "hero-asset"] });
+    expect(outlineTargetsField({ kind: "effect", effect: "outline", ...style })).toEqual({});
+    expect(() => outlineStyleOf({ pattern: "invalid" as never })).toThrow(/pattern/);
+  });
+
+  it("matches independent visible and occluded rectangles while the actor crosses a screen", () => {
+    const w = 64, h = 32;
+    for (let frame = 0; frame < 30; frame++) {
+      const left = 8 + frame, right = left + 12;
+      const mask = new Float32Array(w * h).fill(1);
+      const scene = new Float32Array(w * h).fill(1);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (x >= left && x < right && y >= 8 && y < 24) mask[y * w + x] = 0.6;
+        if (x >= 32 || x < 4) scene[y * w + x] = 0.2;
+      }
+      const visible = outlineTargetCoverage(mask, scene);
+      const all = outlineTargetCoverage(mask);
+      const hidden = all.map((value, i) => value - visible[i]!);
+      const a = outlineTargetInkMask(visible, w, h, 2);
+      const b = outlineTargetInkMask(hidden, w, h, 3);
+      const actual = a.map((value, i) => value || (!all[i] && b[i] ? 2 : 0));
+      const expected = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const inside = x >= left && x < right && y >= 8 && y < 24;
+        const ring = (lo: number, hi: number, r: number) => lo < hi && x >= lo - r && x < hi + r && y >= 8 - r && y < 24 + r;
+        if (ring(left, Math.min(32, right), 2) && !(inside && x < 32)) expected[y * w + x] = 1;
+        else if (ring(Math.max(left, 32), right, 3) && !inside) expected[y * w + x] = 2;
+      }
+      // At a one-pixel-wide sliver, the eight search rays can miss a corner
+      // between diagonals. Check the one-pixel bound in both directions.
+      for (const [source, reference] of [[actual, expected], [expected, actual]] as const) {
+        for (let i = 0; i < source.length; i++) {
+          if (!source[i] || source[i] === reference[i]) continue;
+          const adjacent = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1];
+          expect(adjacent.some(offset => reference[i + offset] === source[i])).toBe(true);
+        }
+      }
+      expect(actual.every((value, i) => i % w >= 4 || !value)).toBe(true);
+    }
+  });
+
+  it("uses the pose clock and independent halo, pulse and pattern controls on the selected draw", () => {
+    const device = new MockRenderDevice();
+    const pass = new OutlineTargetPass(device);
+    const target = device.createRenderTarget({ width: 32, height: 16, depth: "texture" });
+    const inputs = {
+      items: SCENE, targets: ["hero"], viewProjectionMatrix: IDENTITY, width: 32, height: 16,
+      sceneDepth: target.depthTexture, radius: 2, glow: 0.4, pulseFrequency: 2, pattern: "dots" as const,
+      hiddenWidth: 6, hiddenInkColor: [0, 255, 0, 255] as const,
+      hiddenGlow: 0.8, hiddenPulseFrequency: 1, hiddenPattern: "stripes" as const, output: null
+    };
+    device.beginFrame(32, 16);
+    const record = pass.execute({ ...inputs, timeSeconds: 0.25 });
+    expect(record.maskItems).toEqual([SCENE[4]!.label, SCENE[5]!.label]);
+    const ink = device.drawCommands.at(-1)!.uniforms!;
+    expect(ink.get("u_outlineVisibleStyle")).toEqual([2, 0.4, 0.5, 2]);
+    expect(ink.get("u_outlineHiddenStyle")).toEqual([6, 0.8, 0.75, 1]);
+    expect(ink.get("u_outlineParams")).toEqual([8, 2e-4, 1, 0]);
+    pass.execute({ ...inputs, timeSeconds: 0.5 });
+    expect(device.drawCommands.at(-1)!.uniforms!.get("u_outlineVisibleStyle")).toEqual([2, 0.4, 1, 2]);
+    expect(device.drawCommands.at(-1)!.uniforms!.get("u_outlineHiddenStyle")).toEqual([6, 0.8, 0.5, 1]);
+    expect(() => pass.execute({ ...inputs, glow: NaN })).toThrow(/finite/);
+    expect(() => pass.execute({ ...inputs, pattern: "invalid" as never })).toThrow(/pattern/);
+    device.endFrame();
+    pass.dispose();
+    target.dispose();
+    device.dispose();
+  });
+});
+
+describe("R187-694 posed selection mask submission", () => {
+  it.each(["webgl2", "webgpu"])("binds the moving actor, excluding the occluder on %s", (kind) => {
+    const device = new MockRenderDevice();
+    Object.defineProperty(device, "kind", { value: kind });
+    const pass = new OutlineTargetPass(device);
+    const vertices = new VertexBuffer(VertexFormat.P3N3J4W4, 3);
+    for (let i = 0; i < 3; i++) {
+      vertices.setAttribute(i, "position", [i === 1 ? 0.25 : 0, i === 2 ? 0.25 : 0, 0]);
+      vertices.setAttribute(i, "normal", [0, 0, 1]);
+      vertices.setAttribute(i, "weights", [1, 0, 0, 0]);
+    }
+    const geometry = new Geometry(vertices);
+    const material = new SkinnedLitMaterial();
+    const target = device.createRenderTarget({ width: 32, height: 16, depth: "texture" });
+    for (const offset of [-0.5, 0, 0.5]) {
+      device.beginFrame(32, 16);
+      const matrices = IDENTITY.slice();
+      matrices[12] = offset;
+      const actor = { geometry, material, label: "hero-0:Head", skinning: { jointCount: 1, matrices } };
+      const record = pass.execute({
+        items: [SCENE[1]!, actor], targets: ["hero"], viewProjectionMatrix: IDENTITY,
+        width: 32, height: 16, sceneDepth: target.depthTexture, hiddenInkColor: [0, 255, 0, 255],
+        hiddenWidth: 4, pattern: "dots", output: null
+      });
+      expect(record.maskItems).toEqual(["hero-0:Head"]);
+      const mask = device.drawCommands.at(-2)!;
+      expect(mask.uniforms!.get("u_jointMatrices")).toEqual(matrices);
+      expect(device.drawCommands.at(-1)!.uniforms!.get("u_outlineHiddenStyle")).toEqual([4, 0, 1, 2]);
+      device.endFrame();
+    }
+    pass.dispose();
+    target.dispose();
+    material.dispose();
+    geometry.dispose();
+    device.dispose();
   });
 });

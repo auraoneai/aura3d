@@ -26,10 +26,11 @@ import type { FrameCamera } from "../contracts/frameGraph";
 import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
 import { shadowFitLegacy } from "./shadowLegacy";
-import { cameraDepthOf, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
+import { cameraDepthOf, standardViewProjection, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
 import { isStockPrd10WindDeform } from "../world/vegetation/shaders/wind.js";
+import { LocalShadowUpdates } from "./LocalShadowUpdates";
 import { planLocalShadowAtlas, type AtlasTile } from "./ShadowAtlas";
-import { planLocalShadowBlocks, type LocalShadowSlot } from "./LocalShadowBlocks";
+import { localShadowClipPlanes, planLocalShadowBlocks, type LocalShadowSlot } from "./LocalShadowBlocks";
 import { unusedCascadeIndices, type CascadeUseCamera } from "./CascadeUse";
 import {
   activeDepthFeatures,
@@ -58,6 +59,9 @@ export interface ShadowSystemConfigInput {
   readonly variance?: VarianceSettings;
   readonly enabled: boolean;
   readonly mapSize: number;
+  readonly requestedCascadeCount?: number;
+  readonly cascadeReductionReason?: string;
+  readonly blend?: number;
   readonly cascades: 1 | 2 | 3 | 4;
   readonly maxDistance: number;
   readonly splitLambda: number;
@@ -74,6 +78,7 @@ export interface ShadowSystemConfigInput {
    * tap. Receiver-side only, so a change retunes the system instead of rebuilding it.
    */
   readonly softness?: number;
+  readonly filterQuality?: import("./ReceiverFilter").ShadowFilterQuality;
   /**
    * `shadow.fit: { center, extent, depth }` (5.7.0): one cascade over this fixed light-space box instead of the camera-fit
    * cascades, so the light matrix and the world size of a texel do not follow the camera. Unset keeps the camera fit.
@@ -115,6 +120,8 @@ export interface ShadowSystemLocalLight {
 }
 
 export interface ShadowSystemFrame {
+  /** Retain clean, rigid local depth views across automatic updates. */
+  readonly automaticLocalUpdates?: boolean;
   /** Frozen frame with unchanged atlas layout. */
   readonly partial?: { readonly keepSun: boolean; readonly dirtyLights: ReadonlySet<number> };
   readonly camera: CascadeFitterCamera | FrameCamera;
@@ -172,7 +179,7 @@ interface PreparedShadowDraw {
 
 interface PreparedShadowFrame {
   readonly cascades: ReadonlyMap<number, PreparedShadowDraw>;
-  readonly tiles: readonly PreparedShadowDraw[];
+  readonly tiles: ReadonlyMap<number, PreparedShadowDraw>;
   readonly all: readonly PreparedShadowDraw[];
 }
 
@@ -199,6 +206,10 @@ export class Prd02ShadowSystem {
   private lastSlots: LocalShadowSlot[] | null = null;
   private lastAtlasSize = ATLAS_SIZE;
   private lastTileCasters: (readonly RenderItem[])[] | null = null;
+  private readonly pointUniforms = new Map<number, readonly [number, number, number, number]>();
+  private tileDrawCounts: number[] = [];
+  private readonly reusedLocalLights = new Set<number>();
+  private readonly localUpdates = new LocalShadowUpdates();
   private lastVariants: string[] = [];
   private lastDropped: string[] = [];
   private lastSkippedCascades: number[] = [];
@@ -231,6 +242,7 @@ export class Prd02ShadowSystem {
     } catch (error) {
       // No diagnostics or cascade fits from a partially submitted frame may
       // be mistaken for a completed set. Targets remain owned for retry.
+      this.localUpdates.reset();
       this.resetFrameState();
       throw error;
     }
@@ -243,6 +255,9 @@ export class Prd02ShadowSystem {
     this.variancePassCount = 0;
     this.lastFits = [];
     this.lastTiles = [];
+    this.tileDrawCounts = [];
+    this.reusedLocalLights.clear();
+    this.pointUniforms.clear();
     this.lastSlots = null;
     this.lastAtlasSize = ATLAS_SIZE;
     this.lastTileCasters = null;
@@ -270,7 +285,14 @@ export class Prd02ShadowSystem {
     const casters = oversize.length > 0 ? frame.casters.filter((item) => !oversize.includes(item)) : frame.casters;
     const sun = frame.sun ?? null;
     this.lastFits = frame.partial?.keepSun ? this.lastFits : sun && fixedBox
-      ? [fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance })]
+      ? [{
+          ...fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance }),
+          splitNear: camera.near ?? 0.1,
+          splitCamera: {
+            near: camera.near ?? 0.1, far: camera.far ?? 200,
+            viewProjectionMatrix: Array.from(standardViewProjection(camera.viewProjectionMatrix, cameraDepthOf(camera)))
+          }
+        }]
       : sun
       ? fitDirectionalCascades({
           // FrameCamera carries `depth`; a reversed camera's VP is re-expressed in standard depth by the fitter.
@@ -279,6 +301,7 @@ export class Prd02ShadowSystem {
           casters,
           mapSize: this.config.mapSize,
           cascadeCount: this.config.cascades,
+          blend: this.config.blend,
           splitLambda: this.config.splitLambda,
           maxDistance: this.config.maxDistance
         })
@@ -309,6 +332,11 @@ export class Prd02ShadowSystem {
       : null;
     const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, ATLAS_SIZE).tiles;
     this.lastTiles = blockPlan ? [...blockPlan.tiles] : plannedTiles.slice(0, MAX_LOCAL_TILES);
+    for (const light of frame.localLights ?? []) {
+      if (light.kind !== "point") continue;
+      const far = blockPlan ? localShadowClipPlanes(light).far : Math.max(0.02, light.range);
+      this.pointUniforms.set(light.shadowIndex, [...light.position, far]);
+    }
     this.lastSlots = blockPlan ? [...blockPlan.slots] : null;
     this.lastAtlasSize = blockPlan ? blockPlan.atlasSize : ATLAS_SIZE;
     // C-31 droppedFeatures: report any local light whose tiles didn't fit.
@@ -365,24 +393,35 @@ export class Prd02ShadowSystem {
 
     this.lastSkippedCascades = skip ? [...skip].sort() : [];
     const subTexelK = cascadeSubTexelThreshold(frame.tier);
-    const cullEntries = this.lastFits.length > 0 ? buildCascadeCasterCullEntries(casters, resolve, this.depthFeatures) : [];
+    const cullEntries = this.lastFits.length > 0 || this.lastTiles.length > 0 ? buildCascadeCasterCullEntries(casters, resolve, this.depthFeatures) : [];
     const cascadeCasterLists = new Map<number, readonly RenderItem[]>();
     for (const fit of this.lastFits) {
       if (skip?.has(fit.index)) continue;
       cascadeCasterLists.set(fit.index, filterCastersForCascade(cullEntries, fit, subTexelK));
     }
-    // Block plan: each cube face and spot tile draws only the casters that reach its frustum.
-    this.lastTileCasters = blockPlan && casters.length > 0
-      ? cullCastersPerLocalTile(this.lastTiles, frame.localLights ?? [], buildCascadeCasterCullEntries(casters, resolve, this.depthFeatures))
+    // Both atlas layouts: each cube face and spot tile draws only the casters that reach its frustum.
+    this.lastTileCasters = this.lastTiles.length && casters.length > 0
+      ? cullCastersPerLocalTile(this.lastTiles, frame.localLights ?? [], cullEntries)
       : null;
     const cameraPosition = frame.cameraPosition ?? (camera as Partial<FrameCamera>).position ?? frame.cascadeUse?.camera.eye;
-    const prepared = this.prepareShadowFrame(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip);
+    let dirtyLights = frame.partial?.dirtyLights;
+    if (!this.atlasTarget || this.atlasTarget.disposed) this.localUpdates.reset();
+    if (frame.automaticLocalUpdates && !frame.partial && this.lastTileCasters) {
+      dirtyLights = this.localUpdates.dirty(this.device.generation, this.lastAtlasSize, this.lastTiles,
+        frame.localLights ?? [], this.lastTileCasters, resolve);
+    } else this.localUpdates.reset();
+    if (dirtyLights) {
+      for (const { lightIndex } of this.lastTiles) {
+        if (!dirtyLights.has(lightIndex)) this.reusedLocalLights.add(lightIndex);
+      }
+    }
+    const prepared = this.prepareShadowFrame(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, dirtyLights);
     let uniforms: Prd02ShadowFrameUniforms;
     try {
       // Light depth stays standard inside reversed/logarithmic camera frames.
       withStandardDeviceDepth(this.device, () => {
         this.renderCascades(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, prepared);
-        this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared, frame.partial?.dirtyLights);
+        this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared, dirtyLights);
         if (casters.length) this.filterVariance(skip);
       });
       uniforms = this.frameUniforms();
@@ -417,7 +456,7 @@ export class Prd02ShadowSystem {
         const clipItem = prepared as RenderItem & { readonly globalClipping?: ClippingGroupInput; readonly materialClipping?: ClippingGroupInput };
         const base = prepared.material instanceof MaterialInstance ? prepared.material.baseMaterial : prepared.material;
         const clipping = createClippingBinding({
-          global: clipItem.globalClipping,
+          global: clipItem.globalClipping, inherited: clipItem.inheritedClipping,
           material: clipItem.materialClipping ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping,
           pass: "shadow",
           primitive: prepared.geometry.topology === "lines" ? "line" : prepared.geometry.topology === "points" ? "point" : "mesh",
@@ -459,10 +498,16 @@ export class Prd02ShadowSystem {
     return this.lastFits;
   }
 
+  /** True only if the entire atlas survived this frame without clearing a tile. */
+  get reusedLocalAtlas(): boolean {
+    return this.lastTiles.length > 0 && this.lastTiles.every(t => this.reusedLocalLights.has(t.lightIndex));
+  }
+
   /** Diagnostics for the C-31 `shadows` section (observed values only). */
   diagnostics(): {
     readonly cascadeCount: number;
     readonly tiles: number;
+    readonly tileDraws: readonly { readonly lightIndex: number; readonly face: number; readonly reused: boolean; readonly draws: number }[];
     readonly localLights: number;
     readonly slots: readonly LocalShadowSlot[];
     readonly variancePassCount: number;
@@ -475,6 +520,7 @@ export class Prd02ShadowSystem {
       skippedCascades: this.lastSkippedCascades,
       cascadeCount: this.lastFits.length,
       tiles: this.lastTiles.length,
+      tileDraws: this.lastTiles.map(({ lightIndex, face }, i) => ({ lightIndex, face, reused: this.reusedLocalLights.has(lightIndex), draws: this.tileDrawCounts[i] ?? 0 })),
       variancePassCount: this.variancePassCount,
       localVariance: [...new Set(this.lastTiles.map(tile => tile.lightIndex))].map(index => this.localVariance.get(index)),
       slots: this.lastSlots ?? [],
@@ -528,6 +574,7 @@ export class Prd02ShadowSystem {
   }
 
   dispose(): void {
+    this.localUpdates.reset();
     this.resetFrameState();
     for (const target of this.cascadeTargets) target?.dispose();
     this.tileClear?.dispose();
@@ -578,7 +625,8 @@ export class Prd02ShadowSystem {
     cameraPosition: readonly [number, number, number] | undefined,
     timeSeconds: number | undefined,
     scissor?: { x: number; y: number; width: number; height: number },
-    cullFixedShadowInstances = false
+    cullFixedShadowInstances = false,
+    localIndex?: number
   ) {
     return {
       casters,
@@ -590,6 +638,7 @@ export class Prd02ShadowSystem {
       variantResolver: resolve,
       depthVariantFeatures: this.depthFeatures,
       shadowCasterSide: true,
+      shadowPoint: localIndex === undefined ? undefined : this.pointUniforms.get(localIndex),
       cullFixedShadowInstances,
       ...(scissor ? { scissor } : {})
     };
@@ -613,7 +662,8 @@ export class Prd02ShadowSystem {
     resolve: (item: RenderItem) => ShadowCasterVariantKey,
     cameraPosition: readonly [number, number, number] | undefined,
     timeSeconds: number | undefined,
-    skip?: ReadonlySet<number>
+    skip?: ReadonlySet<number>,
+    dirtyLights?: ReadonlySet<number>
   ): PreparedShadowFrame | undefined {
     if (casters.length === 0) return undefined;
     const fits = this.lastFits.filter((fit) => !skip?.has(fit.index));
@@ -628,11 +678,11 @@ export class Prd02ShadowSystem {
       return undefined;
     }
     const cascades = new Map<number, PreparedShadowDraw>();
-    const tiles: PreparedShadowDraw[] = [];
+    const tiles = new Map<number, PreparedShadowDraw>();
     const all: PreparedShadowDraw[] = [];
     const prepare = (passCasters: readonly RenderItem[], viewProjection: Float32Array, size: number, scissor?: AtlasTile["scissor"],
-      cullFixedShadowInstances = false): PreparedShadowDraw => {
-      const pass = new DepthPass(this.depthPassOptions(passCasters, resolve, viewProjection, cameraPosition, timeSeconds, scissor, cullFixedShadowInstances));
+      cullFixedShadowInstances = false, localIndex?: number): PreparedShadowDraw => {
+      const pass = new DepthPass(this.depthPassOptions(passCasters, resolve, viewProjection, cameraPosition, timeSeconds, scissor, cullFixedShadowInstances, localIndex));
       const context = { device: this.device, width: size, height: size };
       const plan = pass.prepare(context);
       const draw = { pass, plan, context };
@@ -646,7 +696,10 @@ export class Prd02ShadowSystem {
         cascades.set(fit.index, prepare(fitCasters, fit.drawViewProjection, this.config.mapSize, undefined,
           this.device.kind === "webgl2" && this.config.fit?.depth !== undefined));
       }
-      for (const [index, tile] of this.lastTiles.entries()) tiles.push(prepare(this.lastTileCasters?.[index] ?? casters, tile.drawViewProjection, this.lastAtlasSize, tile.scissor));
+      for (const [index, tile] of this.lastTiles.entries()) {
+        if (dirtyLights && !dirtyLights.has(tile.lightIndex)) continue;
+        tiles.set(index, prepare(this.lastTileCasters?.[index] ?? casters, tile.drawViewProjection, this.lastAtlasSize, tile.scissor, false, tile.lightIndex));
+      }
       // A later preparation can invalidate an earlier plan through shared
       // resources. Recheck the whole set before clearing the first target.
       for (const draw of all) draw.pass.validatePrepared(draw.context, draw.plan);
@@ -705,7 +758,7 @@ export class Prd02ShadowSystem {
     const prevTarget = this.device.getRenderTarget?.() ?? null;
     try {
       this.device.setRenderTarget(target);
-      for (const draw of prepared?.tiles ?? []) draw.pass.validatePrepared(draw.context, draw.plan);
+      for (const draw of prepared?.tiles.values() ?? []) draw.pass.validatePrepared(draw.context, draw.plan);
       if (!dirtyLights) this.device.clearRenderTarget?.([1, 1, 1, 1]);
       for (const [index, tile] of this.lastTiles.entries()) {
         if (dirtyLights) {
@@ -722,11 +775,12 @@ export class Prd02ShadowSystem {
           }
           if (!casters.length) continue;
         }
-        const draw = prepared?.tiles[index];
+        const draw = prepared?.tiles.get(index);
         if (prepared && !draw) throw new RenderDeviceError("Prepared atlas depth is missing", "SHADOW_PREPARED_PLAN_MISSING", { tile: index });
-        if (draw) draw.pass.executePrepared(draw.context, draw.plan);
-        else new DepthPass(this.depthPassOptions(this.lastTileCasters?.[index] ?? casters, resolve, tile.drawViewProjection, cameraPosition, timeSeconds, tile.scissor))
-          .execute({ device: this.device, width: this.lastAtlasSize, height: this.lastAtlasSize });
+        const pass = draw?.pass ?? new DepthPass(this.depthPassOptions(this.lastTileCasters?.[index] ?? casters, resolve, tile.drawViewProjection, cameraPosition, timeSeconds, tile.scissor, false, tile.lightIndex));
+        if (draw) pass.executePrepared(draw.context, draw.plan);
+        else pass.execute({ device: this.device, width: this.lastAtlasSize, height: this.lastAtlasSize });
+        this.tileDrawCounts[index] = pass.drawCount;
       }
     } finally {
       this.device.setRenderTarget(prevTarget);
@@ -950,36 +1004,27 @@ export function cullCastersPerLocalTile(
     if (!light) return entries.map((entry) => entry.caster);
     const m = tile.viewProjection;
     const kept: RenderItem[] = [];
+    // The shadow far plane is axial, even on a cube face. Only the light's
+    // attenuation range is radial. A radial test against far loses seam casters.
+    const row = (r: number) => [m[r]!, m[4 + r]!, m[8 + r]!, m[12 + r]!] as const;
+    const w = row(3);
+    const planes = [row(0), row(1), row(2)].flatMap(axis => [
+      axis, [w[0] - axis[0], w[1] - axis[1], w[2] - axis[2], w[3] - axis[3]] as const
+    ]);
     for (const entry of entries) {
       if (entry.alwaysKeep) {
         kept.push(entry.caster);
         continue;
       }
       const radius = Math.hypot(entry.hx, entry.hy, entry.hz);
-      // Rows of the tile matrix (world to tile [0,1]^3, clip w = depth along the tile axis) give the side planes:
-      // inside when 0 <= x' <= w and 0 <= y' <= w, so each plane is a row difference with a world-space normal.
-      const row = (r: number): readonly [number, number, number, number] => [m[r]!, m[4 + r]!, m[8 + r]!, m[12 + r]!];
-      const x = row(0);
-      const y = row(1);
-      const w = row(3);
-      const planes: (readonly [number, number, number, number])[] = [
-        x,
-        [w[0] - x[0], w[1] - x[1], w[2] - x[2], w[3] - x[3]],
-        y,
-        [w[0] - y[0], w[1] - y[1], w[2] - y[2], w[3] - y[3]]
-      ];
-      let outside = false;
-      for (const plane of planes) {
-        const length = Math.hypot(plane[0], plane[1], plane[2]);
-        if (!(length > 0)) continue;
-        const distance = (plane[0] * entry.cx + plane[1] * entry.cy + plane[2] * entry.cz + plane[3]) / length;
-        if (distance < -radius) {
+      let outside = light.range > 0 && Math.hypot(entry.cx - light.position[0], entry.cy - light.position[1], entry.cz - light.position[2]) - radius > light.range;
+      for (const [x, y, z, offset] of planes) {
+        const extent = Math.abs(x) * entry.hx + Math.abs(y) * entry.hy + Math.abs(z) * entry.hz;
+        const center = x * entry.cx + y * entry.cy + z * entry.cz + offset;
+        if (center + extent < -1e-6 * (1 + Math.abs(offset) + extent)) {
           outside = true;
           break;
         }
-      }
-      if (!outside && light.far !== undefined && light.far > 0) {
-        outside = Math.hypot(entry.cx - light.position[0], entry.cy - light.position[1], entry.cz - light.position[2]) - radius > light.far;
       }
       if (!outside || !Number.isFinite(radius)) kept.push(entry.caster);
     }

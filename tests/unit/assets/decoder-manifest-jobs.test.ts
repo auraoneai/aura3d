@@ -38,7 +38,7 @@ describe("versioned decoder deployment", () => {
         expect(file.searchParams.get("v")).toBeTruthy();
         expect(existsSync(path.join(directory, file.pathname.split("aura-decoders/")[1]!))).toBe(true);
       }
-      // The packaged renderer is precompiled and receives the deployment
+      // invariant: the packaged worker factory must forward versioned decoder URLs
       // through the host's worker URL, independently of worker-side Vite defines.
       const factory = readFileSync("packages/engine/src/agent-api/app/workerFactoryPackaged.ts", "utf8");
       const output = await transform(factory, {
@@ -130,7 +130,11 @@ describe("bounded mesh decode jobs", () => {
         const { parentPort, workerData } = require("node:worker_threads");
         globalThis.postMessage = (reply, transfer) => parentPort.postMessage({ reply, count: transfer.length }, transfer);
         import("tsx/esm/api").then(async ({ tsImport }) => {
-          await tsImport(workerData, require("node:url").pathToFileURL(process.cwd() + "/entry.ts").href);
+          // This source test runs before workspace packages have a dist directory.
+          await tsImport(workerData, {
+            parentURL: require("node:url").pathToFileURL(process.cwd() + "/entry.ts").href,
+            tsconfig: require("node:path").resolve("tsconfig.base.json")
+          });
           parentPort.on("message", data => globalThis.onmessage({ data }));
         });
       `, { eval: true, workerData: path.resolve("packages/assets/src/workers/mesh.worker.ts") });

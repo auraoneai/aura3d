@@ -6,18 +6,13 @@
  * into those operations, so a lit material can use them. The rewrite is a tree-to-tree step: its result is ordinary
  * TSL, evaluates to the same value on the CPU, and is what the adapter then lowers to GLSL and WGSL.
  *
- * Rewritten: the inverse trigonometric and hyperbolic functions, exp2, log2, inverseSqrt, trunc, round, degrees,
- * radians, reflect, refract, faceForward, the comparisons and logic the adapter lacks (lessThanEqual,
- * greaterThanEqual, notEqual, and, or, not), and an `Fn` whose body has no statements.
- *
- * The adapter supports `dFdx` and `dFdy` directly, so `fwidth` is rewritten to |dFdx| + |dFdy|.
- *
- * Not rewritten, because they cannot be expressed in the adapter's operations: hash and noise (bit operations),
- * bitwise operations, matrices, the accessors added with them, varying, int conversions, and `If` / `Loop` /
- * `Switch` blocks. The adapter reports those by name.
+ * Bounded loops become successive immutable values. Each branch reads the same incoming
+ * values and joins its assignments with select. Dynamic bounds require the direct emitter.
  */
 
-import { TslNode, constNode, construct, isVec, op, type TslInput, type TslOpName } from "./ir.js";
+import { assertRegisteredCall } from "./operations.js";
+import { graphFailure } from "../../materials/graphAdapter.js";
+import { TSL_MAX_STATIC_LOOP, type TslBlock, TslNode, constNode, construct, isVec, op, type TslInput, type TslOpName } from "./ir.js";
 import type { TslMaterialNodeOptions } from "./emit.js";
 
 const FALSE = constNode("bool", [0]);
@@ -85,9 +80,71 @@ const REWRITES: Partial<Record<TslOpName, Rewrite>> = {
 /** Rewrites one tree; nodes that need no change are returned as they are, so uniform nodes keep their identity. */
 export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, TslNode> = new Map()): TslInput {
   if (!(input instanceof TslNode)) return input;
-  const visit = (node: TslNode): TslNode => {
+  type Scope = Map<TslNode, TslNode>;
+  const unsupported = (message: string): never => {
+    graphFailure({ code: "legacy-unsupported", message });
+  };
+  const active = new Set<TslNode>();
+  let remaining = TSL_MAX_STATIC_LOOP;
+  function execute(block: TslBlock, scope: Scope): void {
+    // A memoized expression can depend on any local. Keep the bindings across
+    // assignments, but always resolve a new RHS against the current snapshot.
+    const read = (node: TslNode) => resolve(node, new Map(scope));
+    for (const stmt of block) {
+      switch (stmt.s) {
+        case "decl":
+          if (stmt.node.data.k !== "var") return unsupported("Invalid TSL variable declaration");
+          scope.set(stmt.node, read(stmt.node.data.init));
+          break;
+        case "assign": {
+          const current = scope.get(stmt.target);
+          if (!current) return unsupported("Assignment outside the current TSL function");
+          let value = read(stmt.value);
+          if (current.type === "float" && value.type === "int") value = op("toFloat", value);
+          const compound = { "+": "add", "-": "sub", "*": "mul", "/": "div" } as const;
+          scope.set(stmt.target, stmt.op ? op(compound[stmt.op], current, value) : value);
+          break;
+        }
+        case "if": {
+          const branch = (body: TslBlock) => {
+            const local = new Map(scope);
+            execute(body, local);
+            return local;
+          };
+          const merged = branch(stmt.otherwise ?? []);
+          for (const { cond, block } of [...stmt.branches].reverse()) {
+            const predicate = read(cond);
+            const taken = branch(block);
+            for (const key of scope.keys()) {
+              const yes = taken.get(key)!, no = merged.get(key)!;
+              if (yes !== no) merged.set(key, op("select", predicate, yes, no));
+            }
+          }
+          for (const key of scope.keys()) scope.set(key, merged.get(key)!);
+          break;
+        }
+        case "loop": {
+          const start = read(stmt.start).data, end = read(stmt.end).data;
+          if (start.k !== "const" || end.k !== "const") return unsupported("Persistent Loop requires static integer bounds");
+          for (let i = start.value[0]!; i < end.value[0]!; ++i) {
+            if (--remaining < 0) return unsupported("Persistent Loop exceeds the static expansion limit");
+            const local = new Map(scope);
+            local.set(stmt.index, constNode("int", [i]));
+            execute(stmt.block, local);
+            for (const key of scope.keys()) scope.set(key, local.get(key)!);
+          }
+          break;
+        }
+        default: return unsupported("Unsupported persistent TSL control flow");
+      }
+    }
+  }
+  function resolve(node: TslNode, memo: Scope): TslNode {
+    const visit = (child: TslNode) => resolve(child, memo);
     const known = memo.get(node);
     if (known) return known;
+    if (active.has(node)) graphFailure({ code: "cycle", message: "TSL graph contains an object cycle" });
+    active.add(node);
     const d = node.data;
     let result = node;
     switch (d.k) {
@@ -96,9 +153,9 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
         if (src !== d.src) result = new TslNode(node.type, { k: "swizzle", src, comps: d.comps });
         break;
       }
-      case "construct": {
+      case "matrix": case "construct": {
         const args = d.args.map(visit);
-        if (args.some((arg, index) => arg !== d.args[index])) result = new TslNode(node.type, { k: "construct", args });
+        if (args.some((arg, index) => arg !== d.args[index])) result = new TslNode(node.type, { ...d, args });
         break;
       }
       case "texture": {
@@ -108,25 +165,40 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
       }
       case "op": {
         const args = d.args.map(visit);
-        const rewrite = REWRITES[d.op];
+        const rewrite = Object.hasOwn(REWRITES, d.op) ? REWRITES[d.op] : undefined;
         if (rewrite) result = rewrite(args, node.type);
-        else if (args.some((arg, index) => arg !== d.args[index])) result = new TslNode(node.type, { k: "op", op: d.op, args });
+        else if (args.some((arg, index) => arg !== d.args[index])) result = op(d.op, ...args);
         break;
       }
-      case "call":
-        // An Fn that only returns an expression is that expression.
-        if (d.block.length === 0) result = visit(d.result);
+      case "call": {
+        assertRegisteredCall(node);
+        if (d.native) break;
+        if (!d.block.length) result = visit(d.result);
+        else {
+          const scope = new Map<TslNode, TslNode>();
+          for (const [key, value] of memo) {
+            if (key.data.k === "var" || key.data.k === "loopIndex") scope.set(key, value);
+          }
+          for (const arg of d.args) scope.set(arg, visit(arg));
+          execute(d.block, scope);
+          for (const [key, value] of scope) {
+            if (key.data.k === "var" && memo.has(key) && value !== memo.get(key)) {
+              return unsupported("Persistent functions cannot write captured variables");
+            }
+          }
+          result = resolve(d.result, scope);
+        }
         break;
+      }
       default:
         break;
     }
+    active.delete(node);
     memo.set(node, result);
     return result;
-  };
-  return visit(input);
+  }
+  return resolve(input, memo);
 }
-
-const NODE_SLOTS = ["colorNode", "emissiveNode", "opacityNode", "positionNode", "normalNode", "roughnessNode", "metalnessNode"] as const;
 
 /**
  * The options of a node material with every slot rewritten for the shader graph adapter (see the module comment).
@@ -140,8 +212,8 @@ const NODE_SLOTS = ["colorNode", "emissiveNode", "opacityNode", "positionNode", 
 export function lowerTslOptionsForShaderGraph(options: TslMaterialNodeOptions): TslMaterialNodeOptions {
   const memo = new Map<TslNode, TslNode>();
   const lowered: Record<string, unknown> = { ...options };
-  for (const slot of NODE_SLOTS) {
-    if (options[slot] !== undefined) lowered[slot] = lowerTslNodeForShaderGraph(options[slot]!, memo);
+  for (const [slot, value] of Object.entries(options)) {
+    if (slot.endsWith("Node") && value instanceof TslNode) lowered[slot] = lowerTslNodeForShaderGraph(value, memo);
   }
   return lowered as TslMaterialNodeOptions;
 }

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { discoverRoutes, growthIssues, type RouteEntry } from "./r187-route-roster";
 import { trackR187Resources } from "./r187-native-resources";
+import { selectRouteMode } from "./r187-route-input";
 import { readR187Device } from "./r187-device";
 import { capture, changedState, disposeApps, motion, rigComparison, snapshot, waitForPresentation, type Snapshot } from "./r187-route-observation";
 
@@ -14,7 +15,8 @@ const rosterSha256 = createHash("sha256").update(JSON.stringify(roster)).digest(
 const soak = process.env.R187_SOAK === "1";
 const cycles = soak ? 5 : 2;
 const intervalMs = soak ? 5_000 : 500;
-const samples = soak ? 12 : 4;
+// Sample long enough for transient particle batches to retire after a gameplay burst.
+const samples = soak ? 12 : 20;
 const physical = Boolean(process.env.R187_CELL);
 const requested = process.env.R187_BACKEND;
 const deployed = process.env.R187_ORIGIN;
@@ -35,7 +37,9 @@ function routeUrl(route: RouteEntry, autoplay: boolean, cycle: number) {
   return url.href;
 }
 
-async function firstInput(page: Page, canvas: number) {
+async function firstInput(page: Page, canvas: number, source: string) {
+  const action = await selectRouteMode(page, source);
+  if (action) return action;
   const start = page.getByRole("button", { name: /^(?:start|play|begin|launch|continue|quick match|new game|enter|skip)\b/i }).first();
   if (await start.isVisible() && await start.isEnabled()) {
     await start.click({ timeout: 10_000 });
@@ -63,7 +67,7 @@ async function firstInput(page: Page, canvas: number) {
   return "drag, enter, space, right";
 }
 
-async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: number, record: Record<string, unknown>) {
+async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: number, record: Record<string, unknown>, startupFailure: Promise<string>) {
   const autoplay = (route.kind === "game" || route.kind === "example") && cycle % 2 === 1;
   const url = routeUrl(route, autoplay, cycle);
   Object.assign(record, { cycle, url, autoplay, capturedAt: new Date().toISOString() });
@@ -92,9 +96,14 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     expect(comparison.litPixels).toBeGreaterThan(0);
     expect(comparison.differing).toBe(0);
   }
-  const ready = await waitForPresentation(page, route.kind, route.source === "/apps/showcase-bunker-zero/");
+  // A missing module can prevent the app from installing its ready marker.
+  // Surface the first browser failure immediately, preserving the full error log.
+  const ready = await Promise.race([
+    waitForPresentation(page, route.kind, route.source === "/apps/showcase-bunker-zero/"),
+    startupFailure.then(message => { throw new Error("Route failed before first frame: " + message); })
+  ]);
   record.ready = ready;
-  const initial = await capture(page, ready.index, info, `cycle-${cycle}-first`);
+  const initial = await capture(page, ready.index, info, `cycle-${cycle}-first`, ready.opaqueSurface);
   record.initial = initial.receipt;
   record.firstImageHash = initial.receipt.sha256;
   const device = await readR187Device(page);
@@ -106,7 +115,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
       expect(device.webgpu.fallback).not.toBe(true);
     } else expect(device.webgl2?.source).toBe("surface");
   }
-  if (requested && route.kind !== "lookdev") expect(ready.backend?.toLowerCase()).toContain(requested);
+  if (requested && route.kind !== "lookdev") expect(ready.backend).toBe(requested);
   if (route.kind === "lookdev") {
     // This stand-alone renderer has no app registry. The outer finally closes its page each cycle.
     record.teardown = "document";
@@ -116,7 +125,7 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     if (route.kind === "rig") return;
     if (route.kind === "court") {
       await page.evaluate(() => (window as unknown as Court).__AURA_SLAM_RENDER__!.show("grass"));
-      const grass = await capture(page, ready.index, info, `cycle-${cycle}-grass`);
+      const grass = await capture(page, ready.index, info, `cycle-${cycle}-grass`, ready.opaqueSurface);
       record.active = grass.receipt;
       expect(grass.receipt.sha256).not.toBe(initial.receipt.sha256);
       return;
@@ -124,14 +133,23 @@ async function runCycle(page: Page, info: TestInfo, route: RouteEntry, cycle: nu
     const first = await snapshot(page);
     await page.waitForTimeout(600);
     const idle = await snapshot(page);
-    const idleImage = await capture(page, ready.index, info, `cycle-${cycle}-idle`);
+    const idleImage = await capture(page, ready.index, info, `cycle-${cycle}-idle`, ready.opaqueSurface);
     record.idle = idleImage.receipt;
     const idleMotion = motion(initial.bytes, idleImage.bytes);
     record.idleMotion = idleMotion;
-    if (!autoplay) record.input = await firstInput(page, ready.index);
+    if (!autoplay) record.input = await firstInput(page, ready.index, route.source);
     await page.waitForTimeout(800);
+    if (autoplay && route.source === "/apps/showcase-aura-diamond-3d/") {
+      // A broadcast pause between pitches can span both fixed screenshots.
+      // Require the unattended game to reach a pitch, then check its pixels.
+      const pitch = await page.waitForFunction(() => {
+        const host = window as Window & { __AURA3D_GAME_EVIDENCE__?: { phase?: string } };
+        return host.__AURA3D_GAME_EVIDENCE__?.phase === "pitch";
+      }, undefined, { timeout: 60_000 });
+      await pitch.dispose();
+    }
     const active = await snapshot(page);
-    const image = await capture(page, ready.index, info, `cycle-${cycle}-active`);
+    const image = await capture(page, ready.index, info, `cycle-${cycle}-active`, ready.opaqueSurface);
     record.active = image.receipt;
     const tiles = motion(idleImage.bytes, image.bytes);
     const changes = changedState(first, idle, active);
@@ -195,12 +213,18 @@ test.describe("r187 WP18 route lifecycle", () => {
           const page = await context.newPage();
           const record: Record<string, unknown> = {};
           runs.push(record);
-          page.on("pageerror", (error) => errors.push(error.message));
-          page.on("console", (event) => { if (event.type() === "error") errors.push(event.text()); });
-          page.on("requestfailed", (request) => errors.push(`${request.failure()?.errorText} ${request.url()}`));
-          page.on("response", (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+          const startupFailure = new Promise<string>(resolve => {
+            const report = (message: string) => {
+              errors.push(message);
+              resolve(message);
+            };
+            page.on("pageerror", error => report(error.message));
+            page.on("console", event => { if (event.type() === "error") report(event.text()); });
+            page.on("requestfailed", request => report(`${request.failure()?.errorText} ${request.url()}`));
+            page.on("response", response => { if (response.status() >= 400) report(`${response.status()} ${response.url()}`); });
+          });
           try {
-            await runCycle(page, info, route, cycle, record);
+            await runCycle(page, info, route, cycle, record, startupFailure);
           } finally {
             await page.close();
             record.closed = page.isClosed();

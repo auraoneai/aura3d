@@ -10,7 +10,7 @@
  */
 
 import type { AtlasTile } from "./ShadowAtlas";
-import { atlasTileClipMatrix } from "./ShadowAtlas";
+import { atlasTileClipMatrix, POINT_FACES } from "./ShadowAtlas";
 
 type Vec3Tuple = readonly [number, number, number];
 
@@ -69,15 +69,6 @@ export interface LocalShadowBlockPlanOptions {
   /** Sampling slots the receivers bind. Default 6. */
   readonly maxSlots?: number;
 }
-
-const CUBE_FACES: readonly { readonly dir: Vec3Tuple; readonly up: Vec3Tuple }[] = [
-  { dir: [1, 0, 0], up: [0, -1, 0] },
-  { dir: [-1, 0, 0], up: [0, -1, 0] },
-  { dir: [0, 1, 0], up: [0, 0, 1] },
-  { dir: [0, -1, 0], up: [0, 0, -1] },
-  { dir: [0, 0, 1], up: [0, -1, 0] },
-  { dir: [0, 0, -1], up: [0, -1, 0] }
-];
 
 /**
  * `fromLight` (world position minus light position) in the view space of cube face `face` (0..5: +X -X +Y -Y +Z -Z).
@@ -228,7 +219,7 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
       });
       for (let face = 0; face < 6; face += 1) {
         const allocation = { id: `l${light.lightIndex}-f${face}`, size, x: origin.x + (face % 3) * size, y: origin.y + Math.floor(face / 3) * size, width: size, height: size };
-        const clip = multiply(projection, lookAt(light.position, CUBE_FACES[face]!.dir, CUBE_FACES[face]!.up));
+        const clip = multiply(projection, lookAt(light.position, POINT_FACES[face]!.dir, POINT_FACES[face]!.up));
         tiles.push({
           lightIndex: light.lightIndex,
           face,

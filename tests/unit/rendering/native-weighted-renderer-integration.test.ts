@@ -66,6 +66,17 @@ describe("renderer weighted transparency integration", () => {
     } finally { f.dispose(); }
   });
 
+  it("allocates a single-sample depth target for a bare weighted source", async () => {
+    const f = await fixture();
+    try {
+      const { postprocess: _postprocess, ...source } = f.source;
+      for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) f.renderer.render(source);
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+      f.renderer.render({ ...source, postprocess: false });
+      expect(f.renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED" });
+    } finally { f.dispose(); }
+  });
+
   it("uses the existing sorted draw when float blending is unavailable", async () => {
     const f = await fixture(false);
     try {
@@ -73,7 +84,7 @@ describe("renderer weighted transparency integration", () => {
       expect(f.draws.some((command) => command.label === "weighted-transparency-composite")).toBe(false);
       expect(f.draws.some((command) => command.uniforms.has("u_a3dOpaqueDepth"))).toBe(false);
       expect(f.draws.map((command) => command.label)).toEqual(["opaque", "transparent"]);
-      expect(f.renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted" });
+      expect(f.renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED" });
     } finally { f.dispose(); }
   });
 

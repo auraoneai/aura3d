@@ -21,12 +21,15 @@
  * `instanceColorTarget` onto the draw's material).
  */
 
-import { PortableShaderMaterial, setMaterialWireframe, type Material, type UniformValue } from "@aura3d/rendering";
+import { mergedTransform, resolveAuraTextureRef } from "../agent-api/compiler/textures.js";
+import { isAuraTextureRef } from "../agent-api/materials/textureBinding.js";
+import { TextureBinding, PortableShaderMaterial, setMaterialWireframe, type Material, type UniformValue } from "@aura3d/rendering";
 import type { AuraColor, AuraMaterialSpec } from "../agent-api/index";
 import type { AuraInstanceColorTarget, AuraMaterialRimSpec } from "../agent-api/nodes/types";
 import type { AuraModelMaterialOverride } from "../contracts/materials";
 import { parseAuraColor } from "../contracts/sceneGraph";
 import { resolveIridescenceThickness } from "../material-physical/PhysicalMaterialSpec";
+import { importedSlots, applyImportedSlots, type ImportedSlots } from "../agent-api/compiler/importedTextureSlots.js";
 import { applyMaterialStandardSlots, hasMaterialStandardSlots } from "../agent-api/compiler/materialStandardSlots.js";
 
 /** GU47 E-D: a lowered `rim` (linear rgb). Same parameter names as `packages/rendering/src/shaders/chunks/rim.glsl.ts`. */
@@ -76,6 +79,8 @@ export interface TypedGLBActorMaterialOverride {
   readonly wireframe?: boolean;
   /** The model material spec supplying the displacement, alpha and light maps. */
   readonly standardSlots?: AuraMaterialSpec;
+  readonly importedSlots?: ImportedSlots;
+  readonly brush?: Pick<AuraMaterialSpec, "anisotropyMap" | "anisotropy" | "anisotropyRotation" | "texCoords" | "texTransforms">;
 }
 
 /** The material parameter the program generator reads to select the flat-normal variant. */
@@ -258,7 +263,17 @@ function mergeOverride(
   let resolved: TypedGLBActorMaterialOverride | undefined;
   for (const override of overrides) {
     if (override.target && !override.target(materialName)) continue;
+    const previous: ImportedSlots | undefined = resolved?.importedSlots;
+    const priorSlots: AuraMaterialSpec | undefined = resolved?.standardSlots;
     resolved = { ...(resolved ?? {}), ...override };
+    if (priorSlots && override.standardSlots) {
+      resolved = { ...resolved, standardSlots: { ...priorSlots, ...override.standardSlots } };
+    }
+    if (previous && override.importedSlots) {
+      resolved = { ...resolved, importedSlots: { ...previous, ...override.importedSlots,
+        texCoords: { ...previous.texCoords, ...override.importedSlots.texCoords },
+        texTransforms: { ...previous.texTransforms, ...override.importedSlots.texTransforms } } };
+    }
   }
   return resolved;
 }
@@ -273,6 +288,34 @@ function multiplyVec4(
 
 function asVec4(value: unknown): readonly number[] | undefined {
   return Array.isArray(value) ? (value as readonly number[]) : undefined;
+}
+
+const brushOverrides = new WeakSet<Material>();
+function applyBrush(material: Material, authored: Record<string, unknown>, brush: TypedGLBActorMaterialOverride["brush"]): void {
+  if (brushOverrides.delete(material)) {
+    // Existing slots have already been restored from the snapshot.
+    if (!("u_anisotropyTexture" in authored)) material.setParameter("u_anisotropyTexture", new TextureBinding({ name: "u_anisotropyTexture" }));
+    if (!("u_anisotropyTextureEnabled" in authored)) material.setParameter("u_anisotropyTextureEnabled", 0);
+    if (!("u_anisotropyStrength" in authored)) material.setParameter("u_anisotropyStrength", 0);
+    if (!("u_anisotropyRotation" in authored)) material.setParameter("u_anisotropyRotation", 0);
+  }
+  if (!brush) return;
+  const ref = brush.anisotropyMap;
+  if (ref) {
+    if (!isAuraTextureRef(ref)) throw new TypeError("Model anisotropy asset must be loaded before applying overrides");
+    const source = resolveAuraTextureRef(ref);
+    const transform = mergedTransform(message => { throw new RangeError(message); }, "anisotropy", brush.texTransforms?.anisotropy, source.transform);
+    const binding = new TextureBinding({ name: "u_anisotropyTexture", texture: source.texture, sampler: source.sampler, transform });
+    material.setParameter(binding.name, binding);
+    material.setParameter("u_anisotropyTextureEnabled", 1);
+    material.setParameter("u_anisotropyTextureTexCoord", brush.texCoords?.anisotropy ?? ref.channel ?? 0);
+    material.setParameter("u_anisotropyTextureOffset", binding.offset);
+    material.setParameter("u_anisotropyTextureScale", binding.scale);
+    material.setParameter("u_anisotropyTextureRotation", binding.rotation);
+  }
+  if (brush.anisotropy !== undefined) material.setParameter("u_anisotropyStrength", brush.anisotropy);
+  if (brush.anisotropyRotation !== undefined) material.setParameter("u_anisotropyRotation", brush.anisotropyRotation);
+  brushOverrides.add(material);
 }
 
 export function applyMaterialOverrides(
@@ -295,6 +338,13 @@ export function applyMaterialOverrides(
     if (fog !== undefined && !material.disposed && material.fog !== fog) material.setFog(fog);
     setMaterialFlatShading(material, resolved?.flatShading === true);
     if (!material.disposed) setMaterialWireframe(material, resolved?.wireframe === true);
+    if (resolved?.standardSlots?.alphaMap && (resolved.standardSlots.alphaCutoff !== undefined || resolved.standardSlots.alphaMode === "mask")) {
+      material.setParameter("u_alphaCutoff", resolved.standardSlots.alphaCutoff ?? 0.5);
+    } else if (!("u_alphaCutoff" in authored) && material.getParameter("u_alphaCutoff") !== undefined &&
+      material.getParameter("u_alphaMapTexture") !== undefined) {
+      material.setParameter("u_alphaCutoff", 0);
+    }
+    applyBrush(material, authored, resolved?.brush);
     applyMaterialStandardSlots(material, resolved?.standardSlots); // r187 parity (s08), written and cleared like the rim
     if (!resolved) continue;
 
@@ -322,6 +372,7 @@ export function applyMaterialOverrides(
       writeToAuthoredKeys(["u_baseColorTextureEnabled"], 0);
       writeToAuthoredKeys(["u_metallicRoughnessTextureEnabled"], 0);
     }
+    if (resolved.importedSlots) applyImportedSlots(material, resolved.importedSlots);
     if (resolved.roughness !== undefined) {
       writeToAuthoredKeys(["u_roughness", "u_roughnessFactor"], resolved.roughness);
     }
@@ -341,7 +392,7 @@ export function applyMaterialOverrides(
       writeToAuthoredKeys(["u_clearcoatRoughnessFactor", "u_clearcoatRoughness"], resolved.clearcoatRoughness);
     }
     if (resolved.envMapIntensity !== undefined) {
-      writeToAuthoredKeys(["u_environmentIntensity", "u_envMapIntensity"], resolved.envMapIntensity);
+      writeToAuthoredKeys(["u_environmentIntensity", "u_envMapIntensity", "u_materialEnvironmentIntensity"], resolved.envMapIntensity);
     }
     if (resolved.opacity !== undefined) {
       if ("u_opacity" in authored || "u_alpha" in authored) writeToAuthoredKeys(["u_opacity", "u_alpha"], resolved.opacity);
@@ -446,6 +497,7 @@ export function lowerModelMaterialOverrides(
     ...(thicknessMinimum !== undefined ? { iridescenceThicknessMinimum: thicknessMinimum } : {}),
     ...(thicknessMaximum !== undefined ? { iridescenceThicknessMaximum: thicknessMaximum } : {})
   };
+  if (spec?.envMapIntensity !== undefined && authored("envMapIntensity")) lowered.push({ envMapIntensity: spec.envMapIntensity });
   if (Object.keys(surface).length > 0) lowered.push(surface);
   // r187 parity (s04b): `model(asset, { material: material.pbr({ flatShading }) })`.
   if (spec?.flatShading !== undefined && authored("flatShading")) lowered.push({ flatShading: spec.flatShading === true });
@@ -454,9 +506,21 @@ export function lowerModelMaterialOverrides(
   const specRim = authored("rim") ? lowerMaterialRim(spec?.rim) : undefined;
   if (specRim) lowered.push({ rim: specRim });
   // r187 parity (s08): `model(asset, { material: { displacementMap, alphaMap, lightMap } })`.
+  const replacement = importedSlots(spec);
+  if (replacement) lowered.push({ importedSlots: replacement });
+  if (spec && (spec.anisotropyMap || spec.anisotropy !== undefined || spec.anisotropyRotation !== undefined)) {
+    lowered.push({ brush: { anisotropyMap: spec.anisotropyMap, anisotropy: spec.anisotropy,
+      anisotropyRotation: spec.anisotropyRotation, texCoords: spec.texCoords, texTransforms: spec.texTransforms } });
+  }
   if (spec && hasMaterialStandardSlots(spec)) lowered.push({ standardSlots: spec });
   for (const override of overrides ?? []) {
+    const slots = importedSlots(override);
     lowered.push({
+      ...(slots ? { importedSlots: slots } : {}),
+      ...(override.envMap || override.envMapRotation !== undefined ? { standardSlots: {
+        ...(override.envMap ? { envMap: override.envMap } : {}),
+        ...(override.envMapRotation !== undefined ? { envMapRotation: override.envMapRotation } : {})
+      } } : {}),
       ...(override.target !== undefined ? { target: targetPredicate(override.target) } : {}),
       ...(override.color !== undefined
         ? override.colorMode === "replace"

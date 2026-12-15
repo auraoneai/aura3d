@@ -31,6 +31,7 @@ export interface AuraExportDocument {
 }
 export interface AuraExportMesh { readonly name?: string; readonly primitives: readonly AuraExportPrimitive[]; readonly weights?: readonly number[] }
 export interface AuraExportInstances {
+  readonly streams?: import("@aura3d/scene").InstanceStreams;
   readonly transforms: Float32Array | readonly number[];
   readonly colors?: Float32Array | readonly number[];
 }
@@ -144,6 +145,7 @@ interface PointerProvenanceEntry {
   readonly kind: PointerTargetKind;
   readonly index: number;
   readonly target: WeakRef<object>;
+  readonly textureCoord?: number;
   readonly meshIndex?: number;
   readonly mesh?: WeakRef<object>;
 }
@@ -168,6 +170,15 @@ const requiredPointerSnapshots = new WeakMap<object, RequiredPointerSnapshotCont
 /** @internal True only for a core channel emitted from an identified original core track. */
 export function hasVerifiedExportCoreChannelOrigin(channel: AuraExportAnimationChannel): boolean {
   return importedCoreChannels.has(channel);
+}
+
+// A required transform belongs to a particular UV stream, even when the
+// material has no currently visible primitives to validate against.
+function pointerTextureCoord(pointer: string, target: object): number | undefined {
+  const path = /^\/materials\/\d+\/(.+)\/extensions\/KHR_texture_transform\/(?:offset|scale|rotation)$/.exec(pointer)?.[1];
+  if (!path) return undefined;
+  const settings = GLTF_TEXTURE_TRANSFORM_BINDINGS.find(binding => binding.pointer === path)?.texture(target as AuraExportMaterial);
+  return settings ? settings.texCoord ?? 0 : undefined;
 }
 
 /**
@@ -196,7 +207,8 @@ export function inspectExportPointerChannelProvenance(
     entry.kind !== "node" || (target as AuraExportNode | undefined)?.mesh !== entry.meshIndex
     || scene.meshes?.[entry.meshIndex!] !== entry.mesh.deref()
   );
-  const verified = channel.pointer === entry.provenance.exportedPointer && target !== undefined && target === originalTarget && !meshChanged;
+  const verified = channel.pointer === entry.provenance.exportedPointer && target !== undefined && target === originalTarget && !meshChanged
+    && (entry.textureCoord === undefined || pointerTextureCoord(channel.pointer, target) === entry.textureCoord);
   const resolvedPointer = entry.kind === "material"
     ? entry.provenance.exportedPointer.replace(/^\/materials\/(?:0|[1-9]\d*)\//, `/materials/${index}/`)
     : entry.provenance.exportedPointer;
@@ -246,7 +258,9 @@ function registerExportPointerProvenance(
     pointer: source.pointer, required: source.required, exportedPointer: channel.pointer
   });
   pointerChannelProvenance.set(channel, Object.freeze({
-    provenance, kind, index, target: new WeakRef(target), meshIndex, mesh: mesh === undefined ? undefined : new WeakRef(mesh)
+    provenance, kind, index, target: new WeakRef(target),
+    textureCoord: kind === "material" ? pointerTextureCoord(channel.pointer, target) : undefined,
+    meshIndex, mesh: mesh === undefined ? undefined : new WeakRef(mesh)
   }));
 }
 export interface AuraExportAnimation {
@@ -270,7 +284,7 @@ export interface AuraExportScene {
 /** Independently declared support boundaries for the interchange entrypoint.
  * A warning in a particular result remains authoritative for that input. */
 export const AURA_EXPORT_CAPABILITIES = {
-  gltf: { containers: ["gltf", "glb"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "core-pbr-and-material-extensions", cameras: true, lights: "punctual", skin: true, morph: true, instancing: "EXT_mesh_gpu_instancing-trs-and-custom-_COLOR_0;no-skin-or-shear;colors-require-consumer-adapter;max-1000000-colored-instances", animation: ["LINEAR", "STEP", "CUBICSPLINE"], dependencies: "embedded-or-external", metadata: true },
+  gltf: { containers: ["gltf", "glb"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "core-pbr-and-material-extensions", cameras: true, lights: "punctual", skin: true, morph: true, instancing: "EXT_mesh_gpu_instancing-trs-and-custom-streams;no-shear;colors-require-consumer-adapter;max-1000000-colored-instances", animation: ["LINEAR", "STEP", "CUBICSPLINE"], dependencies: "embedded-or-external", metadata: true },
   obj: { containers: ["obj", "mtl"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], materials: "mtl", animation: false, dependencies: "external", metadata: "comments" },
   ply: { encodings: ["ascii", "binary_little_endian", "binary_big_endian"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], attributes: ["position", "normal", "texcoord", "color"], animation: false, dependencies: false },
   stl: { encodings: ["ascii", "binary"], hierarchy: "baked", geometry: ["triangles"], attributes: ["facet-normal"], animation: false, dependencies: false },
@@ -743,6 +757,7 @@ export function sceneFromGLTFAsset(asset: GLTFAsset, scene?: Scene): AuraExportS
         else {
           instances = {
             transforms: new Float32Array(node.renderable.instanceTransforms),
+            ...(node.renderable.instanceStreams ? { streams: Object.fromEntries(Object.entries(node.renderable.instanceStreams).map(([name, stream]) => [name, { ...stream, values: stream.values.slice() }])) } : {}),
             ...(node.renderable.instanceColors === undefined ? {} : { colors: new Float32Array(node.renderable.instanceColors) })
           };
           if (node.renderable.instanceColors !== undefined) warn("INSTANCE_COLOR_TARGET_UNAVAILABLE", `nodes[${index}].renderable.instanceColors`, "The snapshot does not contain the runtime material's instance-color target; the exported custom color convention uses the base-color target.");

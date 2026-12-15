@@ -254,6 +254,10 @@ export { createBuiltinFormatRegistry } from "./BuiltinFormatRegistry.js";
 export type { BuiltinFormatLimits, BuiltinFormatRegistryOptions } from "./BuiltinFormatRegistry.js";
 export { BUILTIN_MODEL_FORMATS, assertBuiltinModelFormatMetadata, findBuiltinModelFormat, isBuiltinModelFormat, resolveBuiltinModelFormat } from "./BuiltinModelFormats.js";
 export type { BuiltinModelFormat } from "./BuiltinModelFormats.js";
+export { decodeKTX2Texture } from "./AssetDecoderRegistry.js";
+export { MAX_KTX2_INPUT_BYTES } from "./KTX2BasisTextureTranscoder.js";
+export { draco, type DracoDecodeOptions, type DracoLoadOptions } from "./DracoLoader.js";
+export type { DracoGeometry } from "./GLTFCompressionDecoders.js";
 export { createDracoDecoder, createMeshoptDecoder } from "./GLTFCompressionDecoders";
 export { ensureCompressedTextureSupport, transcodeKTX2BasisTexture } from "./KTX2BasisTextureTranscoder";
 export type { CompressedTextureDecoderProbes, CompressedTextureDecoderStatus, CompressedTextureSupportDiagnostics, CompressedTextureSupportRequest, KTX2BasisTargetFormat, KTX2BasisTextureTranscoderOptions } from "./KTX2BasisTextureTranscoder";
@@ -283,7 +287,8 @@ export { MigratedPLYLoader, MigratedSTLLoader } from "./MigrationMeshLoaders";
 export { MigratedTextureLoader, MigratedCubeTextureLoader } from "./MigrationTextureLoaders";
 
 export type { GLTFExtensionFactory, GLTFExtensionOptions, GLTFExtensionParser, GLTFExtensionPlugin } from "./GLTFPlugins";
-export { clips, geometry } from "./JSONAssetLoaders.js";
+export { clips, geometry, geometry as geometryJSON } from "./JSONAssetLoaders.js";
 export { materials, type MaterialBindings } from "./MaterialLoader.js";
 
-export { scene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+export { scene, scene as objectScene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+export { parseColorCube, bakeColorLutTexture } from "./loaders/ColorLutLoaders.js";

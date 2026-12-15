@@ -199,15 +199,19 @@ function maxAbsXInYBand(positions: readonly number[], yMin: number, yMax: number
 }
 
 describe("Aura Hoops procedural articulated athlete rigs", () => {
-  it("ships only Idol .glb files: every GLB is an Idol pass asset (assets/idol, with provenance) and every route model is an Idol key", () => {
-    for (const glb of findGlbFiles(APP_DIR)) {
+  it("keeps the 12 local Idol GLBs with provenance and admits only the shared scorer table and spectator models alongside them", () => {
+    const local = findGlbFiles(APP_DIR);
+    expect(local).toHaveLength(12);
+    for (const glb of local) {
       expect(path.relative(APP_DIR, path.dirname(glb))).toBe(path.join("assets", "idol"));
       expect(path.basename(glb)).toMatch(/^hoopsIdol[A-Za-z]+\.glb$/);
       expect(statSync(glb.replace(/\.glb$/, ".idol.json")).isFile()).toBe(true);
     }
     const modelEntries = Object.entries(assets as Record<string, { type?: string }>).filter(([, v]) => v.type === "model");
-    expect(modelEntries.length).toBeGreaterThan(0);
-    for (const [key] of modelEntries) expect(key).toMatch(/^hoopsIdol/);
+    expect(modelEntries.map(([key]) => key).sort()).toEqual([
+      ...local.map((file) => path.basename(file, ".glb")),
+      "hoopsScorerTable", "hoopsSpectatorA", "hoopsSpectatorB"
+    ].sort());
   });
 
   for (const [label, id, big, expectedHeight] of [

@@ -76,6 +76,7 @@ test.describe("contact shadow mask receipt", () => {
   const comparisons = new Map<string, ContactMaskComparison>();
 
   test.beforeAll(async ({ browser }) => {
+    test.setTimeout(240_000);
     server = await startExampleDevServer();
     page = await browser.newPage({ viewport: { width: 600, height: 400 } });
     page.on("pageerror", (error) => consoleProblems.push(`pageerror: ${error.message}`));

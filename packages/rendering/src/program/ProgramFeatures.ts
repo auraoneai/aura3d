@@ -141,6 +141,7 @@ export function normalizeProgramFeatures(features: Partial<ProgramGraphFeatures>
     alphaMode: f.alphaMode ?? "opaque",
     doubleSided: f.doubleSided ?? false,
     vertexColors: f.vertexColors ?? false,
+    ...(f.vertexColorMode ? { vertexColorMode: f.vertexColorMode } : {}),
     flatShading: f.flatShading ?? false,
     skinning: f.skinning,
     morph: f.morph,
@@ -181,6 +182,6 @@ export const MAP_DEFINES: readonly [keyof ProgramFeatures["maps"], string][] = [
   ["bump", "USE_BUMP_MAP"]
 ];
 
-export function mapUvSet(slot: TextureSlotFeature | undefined): 0 | 1 {
+export function mapUvSet(slot: TextureSlotFeature | undefined): TextureSlotFeature["uvSet"] {
   return slot?.uvSet ?? 0;
 }

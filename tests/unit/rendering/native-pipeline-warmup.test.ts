@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
 import { createRenderDevice } from "../../../packages/rendering/src";
+import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure } from "../../../packages/rendering/src/ShaderFailures";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
@@ -74,6 +75,49 @@ function drawTriangle(device: RenderDevice, shader: RenderShaderProgram, target:
 }
 
 describe("WP-03 native render pipeline warmup", () => {
+  it("uses the failed module's native line and column when pipeline rejection has no location", async () => {
+    const f = await webgpuFixture();
+    const store = createShaderFailureStore();
+    bindShaderFailureStore(f.device, store);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      f.asyncCreate.mockImplementationOnce(async descriptor => {
+        const fragment = descriptor.fragment as { module: object };
+        Object.assign(fragment.module, { getCompilationInfo: async () => ({
+          messages: [{ type: "error", message: "invalid output", lineNum: 9, linePos: 4, length: 6 }]
+        }) });
+        throw new Error("validation failed");
+      });
+      await f.device.warmRenderPipelines([f.request({ drawId: "grade" })]);
+      expect([...store.records.values()]).toMatchObject([{ drawId: "grade", stage: "fragment",
+        locations: [{ line: 9, column: 4, length: 6 }] }]);
+    } finally { log.mockRestore(); f.target.dispose(); f.device.dispose(); }
+  });
+
+  it("reports rejected async variants to one app by draw and stage, leaving retries usable", async () => {
+    const f = await webgpuFixture();
+    const store = createShaderFailureStore();
+    bindShaderFailureStore(f.device, store);
+    const listener = vi.fn(), onVariant = vi.fn();
+    const stop = onShaderFailure(listener, store);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const request = f.request({ drawId: "cube" });
+      for (const stage of ["vertex", "vertex", "fragment", "link"]) {
+        f.asyncCreate.mockRejectedValueOnce({ code: "SHADER_COMPILE_FAILED", details: { stage, log: "wgsl:3:5: error: bad" } });
+        await f.device.warmRenderPipelines([request], { onVariant });
+        if (stage === "fragment") stop();
+      }
+      expect(listener).toHaveBeenCalledTimes(2);
+      expect(listener.mock.calls[0]?.[0]).toMatchObject({ drawId: "cube", stage: "vertex", locations: [{ line: 3 }] });
+      expect(onVariant).toHaveBeenCalledWith(expect.any(String), false, "native-compilation-failed");
+      expect(f.device.getDiagnostics()).toMatchObject({ pipelines: 0, shaderModules: 2 });
+      await f.device.warmRenderPipelines([request], { onVariant });
+      expect(f.device.getDiagnostics()).toMatchObject({ pipelines: 1, shaderModules: 2 });
+      f.shader.dispose();
+      expect(f.device.getDiagnostics()).toMatchObject({ pipelines: 0, shaderModules: 0 });
+    } finally { stop(); log.mockRestore(); f.target.dispose(); f.device.dispose(); }
+  });
   it("creates the pipeline asynchronously without presenting, and the first matching draw is a cache hit", async () => {
     const f = await webgpuFixture();
     try {

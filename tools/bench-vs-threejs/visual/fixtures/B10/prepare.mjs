@@ -8,12 +8,13 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { simplify, textureCompress, weld } from "@gltf-transform/functions";
 import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
+import { coupe } from "../B01/fixture.mjs";
 
-const source = fileURLToPath(new URL("../../../../../marketing/public/models/vesper-gt/coupe.glb", import.meta.url));
+const source = fileURLToPath(new URL("../B01/coupe.glb", import.meta.url));
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 export async function prepare(root) {
   const input = await readFile(source);
-  if (hash(input) !== "9358bab1416189ab937484fab7b9953cc625e202e19ff6a244c4f65714ae841f") throw new Error("Vesper asset drift");
+  if (hash(input) !== coupe.sha256) throw new Error("Vesper asset drift");
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const doc = await io.readBinary(input);
   const names = doc.getRoot().listMaterials().map(m => m.getName());

@@ -13,7 +13,8 @@ import { PHYSICAL_LOBE_MAP_BITS } from "../program/MaterialFeatures";
 import { QUALITY_TIERS } from "../contracts/quality";
 import { materialLobes, type MaterialFeatureContext, type MaterialLobeInput } from "../contracts/materialLobes";
 import type { MaterialLobe } from "../contracts/materialLobes";
-import { Texture } from "../Texture";
+import type { Texture } from "../Texture";
+import { isTextureInstance } from "../textures/TextureIdentity";
 import type { UniformValue } from "../RenderDevice";
 import type { PhysicalMapBinding, PhysicalMapSlot, PhysicalMaterialDescriptor, PhysicalFeatureSet } from "./PhysicalMaterial";
 
@@ -172,7 +173,7 @@ function computePhysicalFeatureSet(
     observe?.(lobe);
     const feature = lobe.feature(input);
     if (!feature) continue;
-    const mapUvSets: Record<string, 0 | 1> = {};
+    const mapUvSets: Record<string, 0 | 1 | 2 | 3> = {};
     for (const slot of feature.maps) mapUvSets[slot] = descriptor.textures[slot as PhysicalMapSlot]?.texCoord ?? 0;
     extensions.push({
       ...feature,
@@ -184,7 +185,7 @@ function computePhysicalFeatureSet(
     && (descriptor.diffuseTransmission?.factor || descriptor.textures.diffuseTransmission || descriptor.textures.diffuseTransmissionColor)) {
     const slots = (["diffuseTransmission", "diffuseTransmissionColor"] as const).filter((slot) => descriptor.textures[slot]);
     extensions.push({ lobe: "KHR_materials_diffuse_transmission", maps: slots,
-      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, descriptor.textures[slot]!.texCoord])) as Record<string, 0 | 1>, bits: {} });
+      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, descriptor.textures[slot]!.texCoord])) as Record<string, 0 | 1 | 2 | 3>, bits: {} });
   }
   const maps: { -readonly [K in CoreMapSlot]?: ProgramFeatures["maps"][K] } = {};
   for (const slot of CORE_MAP_SLOTS) {
@@ -218,7 +219,7 @@ function computePhysicalFeatureSet(
 
 import { Sampler } from "../Sampler";
 import { isTextureBinding, TextureBinding } from "../TextureBinding";
-import { uvTransformMatrix } from "./features";
+import { uvTransformMatrix } from "./uvTransformMatrix";
 import { Material, type RenderState } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
 
@@ -230,14 +231,14 @@ export interface LegacyPhysicalMaterialOptions {
   readonly roughness?: number;
   readonly emissiveColor?: readonly [number, number, number];
   readonly emissiveStrength?: number;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
   readonly occlusionStrength?: number;
   readonly ior?: number;
   readonly specularFactor?: number;
   readonly specularColorFactor?: readonly [number, number, number];
   readonly clearcoatFactor?: number;
   readonly clearcoatRoughnessFactor?: number;
-  readonly clearcoatNormalScale?: number;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly sheenColorFactor?: readonly [number, number, number];
   readonly sheenRoughnessFactor?: number;
   readonly iridescenceFactor?: number;
@@ -373,8 +374,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       continue;
     }
     const coord = source.getParameter(names.texCoord);
-    if (coord !== undefined && coord !== 0 && coord !== 1) throw new RangeError(`${slot} texture texCoord must be 0 or 1`);
-    maps[slot] = { uvSet: coord === 1 ? 1 : 0, transform: false };
+    if (coord !== undefined && coord !== 0 && coord !== 1 && coord !== 2 && coord !== 3) throw new RangeError(`${slot} texture texCoord must be 0 through 3`);
+    maps[slot] = { uvSet: coord === 1 || coord === 2 || coord === 3 ? coord : 0, transform: false };
   }
   const selectedExtensions = [...record.extensions];
   if (ctx?.flags.on("A3D_QR_MATERIALS")) {
@@ -429,8 +430,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       bits[bit] = slots.has(slot);
       if (!slots.has(slot)) { delete mapUvSets[slot]; continue; }
       const coord = source.getParameter(names.texCoord);
-      if (coord !== undefined && coord !== 0 && coord !== 1) throw new RangeError(`${slot} texture texCoord must be 0 or 1`);
-      mapUvSets[slot] = coord === 1 ? 1 : coord === 0 ? 0 : (mapUvSets[slot] ?? 0);
+      if (coord !== undefined && coord !== 0 && coord !== 1 && coord !== 2 && coord !== 3) throw new RangeError(`${slot} texture texCoord must be 0 through 3`);
+      mapUvSets[slot] = coord === 0 || coord === 1 || coord === 2 || coord === 3 ? coord : (mapUvSets[slot] ?? 0);
     }
     return { ...ext, maps: [...slots], mapUvSets, bits };
   });
@@ -443,7 +444,7 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
   const transmissionFactorActive = factorAllowsLobe("u_transmissionFactor");
   const hasTransmission = resolvedExtensions.some((ext) =>
     (ext.lobe === "transmission" || ext.lobe === "KHR_materials_transmission") &&
-    (ext.maps.includes("transmission") || transmissionFactorActive));
+    transmissionFactorActive);
   const extensions = resolvedExtensions.filter((ext) => {
     switch (ext.lobe) {
       case "transmission": case "KHR_materials_transmission": return hasTransmission;
@@ -454,6 +455,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       default: return true;
     }
   });
+  const tint = source.getParameter("u_vertexColorMode");
+  if (tint === 1 || tint === -1) record = { ...record, vertexColors: tint === 1, vertexColorMode: tint === 1 ? "on" : "off" };
   // r187 parity (s04): `u_flatShading = 1` selects the flat-normal variant, as it does for default-feature materials.
   if (source.getParameter("u_flatShading") === 1) return { ...record, maps, extensions, flatShading: true };
   return { ...record, maps, extensions };
@@ -464,7 +467,7 @@ const IDENTITY_TRANSFORM = { offset: [0, 0] as const, rotation: 0, scale: [1, 1]
 type LegacyTransform = { readonly offset?: readonly [number, number]; readonly scale?: readonly [number, number]; readonly rotation?: number };
 
 function resolveLegacyTexture(value: unknown): Texture | undefined {
-  if (value instanceof Texture) return value;
+  if (isTextureInstance(value)) return value;
   if (value instanceof TextureBinding) return value.texture ?? undefined;
   return undefined;
 }
@@ -534,7 +537,7 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
     textures[slot] = {
       texture,
       sampler: resolveLegacySampler(dynamic[`${slot}Sampler`] ?? bound),
-      texCoord: coord === 1 ? 1 : 0,
+      texCoord: coord === 1 || coord === 2 || coord === 3 ? coord : 0,
       ...(transform ? { transform } : {})
     };
   }
@@ -544,7 +547,7 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
     roughnessFactor: options.roughness ?? 0.5,
     emissiveFactor: options.emissiveColor ?? [0, 0, 0],
     emissiveStrength: options.emissiveStrength ?? 1,
-    normalScale: options.normalScale ?? 1,
+    normalScale: typeof options.normalScale === "number" ? options.normalScale : options.normalScale?.[0] ?? 1,
     occlusionStrength: options.occlusionStrength ?? 1,
     ior: options.ior ?? 1.5,
     ...(options.specularFactor !== undefined || options.specularColorFactor !== undefined
@@ -622,9 +625,8 @@ export function bindMaterialLobeUniforms(
     for (const slot of extension.maps) {
       if (!(slot in knownSlots)) continue;
       const map = descriptor.textures[slot as PhysicalMapSlot];
-      if (!map) continue;
       const name = `u_${slot}Texture`;
-      set(name, new TextureBinding({ name, texture: map.texture, sampler: map.sampler, required: false }));
+      if (map) set(name, new TextureBinding({ name, texture: map.texture, sampler: map.sampler, required: false }));
       // Generated GLSL and WGSL consume a single mat3 for lobe maps. The
       // descriptor is cached at creation, while animation updates the live TRS.
       const parameters = source.prd04Options && material instanceof Material ? material.parameterSnapshot() : undefined;
@@ -634,7 +636,7 @@ export function bindMaterialLobeUniforms(
       const transform = (Array.isArray(offset) || offset instanceof Float32Array) &&
         (Array.isArray(scale) || scale instanceof Float32Array) && typeof rotation === "number"
         ? uvTransformMatrix([offset[0]!, offset[1]!], rotation, [scale[0]!, scale[1]!])
-        : map.transform ?? uvTransformMatrix([0, 0], 0, [1, 1]);
+        : map?.transform ?? uvTransformMatrix([0, 0], 0, [1, 1]);
       set(`${name}UvTransform`, transform);
     }
   }

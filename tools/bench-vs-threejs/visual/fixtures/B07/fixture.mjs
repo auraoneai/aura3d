@@ -1,4 +1,6 @@
-import { batch, box, compare, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
+import { projectedIds, batch, box, compare, frameInfo, list, loaders, number, pcg32, pose } from "../B06/paired.mjs";
+
+import { measureStops } from "./lifecycle.mjs";
 
 export const fixture = {
   id: "B07", masks: ["spark-count", "smoke-boundary", "flare", "unlit-control"], assets: [],
@@ -15,12 +17,13 @@ export function sampleFrame(index, options = {}) {
     hidden: Math.abs(source[0]) < 0.73 && !base.historyReset && base.loop === "continuous" };
 }
 
-function planeAt(buffer, k, x,y,z,w,h) {
+function planeAt(buffer, k, x,y,z,w,h, launches) {
   // The primitive is an XZ plane, reorient its normal to +Z.
   pose(buffer,k,x,y,z,w,1,h);
   const o = k*16;
   buffer[o+5] = 0; buffer[o+6] = 1;
   buffer[o+9] = -h; buffer[o+10] = 0;
+  launches?.push(k);
 }
 
 export function buildScene(options = {}) {
@@ -49,12 +52,14 @@ export function buildScene(options = {}) {
     const [x,y,z] = state.source;
     const time = Math.min(state.time,3);
     const speed = state.burst ? 1.2 : 0.5;
+    const launches = index === 0 && options.captureMasks ? [] : null;
     for (let i=0;i<n;i++) {
       const off=i*4, t=(initial[off+3]+time)%1;
       const px=x+initial[off]*t*speed;
       planeAt(sparks.matrices,i,px+state.heat*Math.sin(21*t+index/5),y+initial[off+1]*t-4.905*t*t,
-        z+initial[off+2]*t*speed,0.008,0.016+0.02*t);
+        z+initial[off+2]*t*speed,0.008,0.016+0.02*t,launches);
     }
+    if (launches) state.spawnIds = launches;
     for (let i=0;i<smoke.count;i++) {
       const off=(i+n)*4, t=(initial[off+3]+time/2)%1;
       const d=0.045+0.25*t;
@@ -78,7 +83,10 @@ export function buildScene(options = {}) {
     }
     return state;
   }
-  return { assets: [], batches: [wall,floor,unlit,sparks,smoke,ribbons,flare], burst:true,
+  const objectIds = projectedIds(fixture, {
+    "spark-count": ["sparks"], "smoke-boundary": ["smoke"], flare: ["flare"], "unlit-control": ["control"]
+  });
+  return { objectIds, masks:fixture.masks, assets: [], batches: [wall,floor,unlit,sparks,smoke,ribbons,flare], burst:true,
     ambient:0.15,intensity:0.36,background:"#070812",light:[-2,6,3],extent:7,depth:30,
     update, controls(state) {
       const eye=state.camera.position;
@@ -114,4 +122,31 @@ export function measureGates(o) {
     unboundedGrowth:Math.max(0,Math.max(...samples.slice(-10))-samples[0]) };
 }
 
-export const {loadAura,loadComparator,loadReference,loadPair}=loaders(buildScene);
+const paired = loaders(buildScene);
+export const { loadReference } = paired;
+function traced(load) {
+  return async (options = {}) => {
+    const scene = await load(options);
+    if (!options.captureMasks) return scene;
+    let state;
+    return {
+      ...scene,
+      frame(index) { return state = scene.frame(index); },
+      async capture() {
+        const result = await scene.capture();
+        if (state.index === 0) return { ...result, telemetry: { spawnIds: state.spawnIds } };
+        if (state.index === 239) return { ...result, telemetry: { retainedBytes: await measureStops(load, options) } };
+        return result;
+      }
+    };
+  };
+}
+export const loadAura = traced(paired.loadAura);
+export const loadComparator = traced(paired.loadComparator);
+export async function loadPair(options = {}) {
+  const aura = await loadAura({ ...options, ...options.auraOptionsForPair });
+  try {
+    const comparator = await loadComparator({ ...options, ...options.comparatorOptionsForPair });
+    return { aura, comparator, dispose() { try { aura.dispose(); } finally { comparator.dispose(); } } };
+  } catch (error) { aura.dispose(); throw error; }
+}

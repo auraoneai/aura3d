@@ -9,8 +9,9 @@
  * on the player would barely move; the player's heat reads as an attached exhaust plume instead, and only the
  * missiles, which travel in view space, draw `effects.trail` ribbons.
  */
-import type { AuraAppEffects, AuraBurstOptions, AuraTrailOptions, AuraVfxEffectSpec } from "@aura3d/engine";
+import type { AuraApp, AuraRuntimeNodeHandle, AuraAppEffects, AuraBurstOptions, AuraTrailOptions, AuraVfxEffectSpec } from "@aura3d/engine";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
+import type { InstanceWriter } from "./view";
 import type { SimEvent } from "./sim";
 import { PALETTE } from "./look";
 
@@ -124,6 +125,42 @@ export function registerThermalDriftVfx(effects: Pick<AuraAppEffects, "registerP
   if (!effects) return [];
   for (const kind of TD_VFX_KINDS) effects.registerPreset(kind, TD_VFX_PRESETS[kind]);
   return TD_VFX_KINDS;
+}
+
+/** Stage transient meshes, flipbooks and ribbons in front of the title camera before the race loop is registered.
+ * Two distinct samples produce a real ribbon segment. Compile both ordinary and flash-lit materials. */
+export function warmRaceGraphics(
+  app: Pick<AuraApp, "step" | "advance"> & { readonly effects?: Pick<AuraAppEffects, "burst"> | undefined },
+  target: readonly [number, number, number],
+  handles: readonly AuraRuntimeNodeHandle[],
+  trails: readonly ({ clear(): void } | undefined)[],
+  reducedMotion: boolean,
+  batches: readonly InstanceWriter[]
+): void {
+  const saved = handles.map(({ position, visible }) => ({ position, visible }));
+  let flash: ReturnType<AuraAppEffects["burst"]> | undefined;
+  try {
+    // Lasers start at zero scale and whole batches of track scenery can be outside the title frustum.
+    for (const batch of batches) batch.stageSample(...target);
+    for (let frame = 0; frame < 3; frame++) {
+      handles.forEach((handle, i) => {
+        handle.setPosition(target[0] + (i % 5 - 2) * 1.2, target[1] + 0.4 * frame, target[2] - frame - Math.floor(i / 5));
+        handle.setVisible(true);
+      });
+      if (frame === 2) flash = app.effects?.burst("td-coolant-burst", target, burstOptions("td-coolant-burst", reducedMotion, 0));
+      app.step(1 / 60);
+    }
+  } finally {
+    for (const batch of batches) batch.end();
+    flash?.stop({ immediate: true });
+    handles.forEach((handle, i) => {
+      handle.setPosition(...saved[i]!.position);
+      handle.setVisible(saved[i]!.visible);
+    });
+    // The light has its own lifetime independent of the particle handle. Expire it offscreen.
+    if (flash) app.advance(0.31);
+    for (const trail of trails) trail?.clear();
+  }
 }
 
 /** Counts the bursts the game fired per kind (published on the QA hook so phase 2 can match them to beacon events). */

@@ -1,0 +1,40 @@
+{
+  "capability": "animation-root-motion",
+  "version": "5.9.1",
+  "gitSha": "efb4de7ccbe9b4c8297b997552f7f89dbefc3afc",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "Three Soldiers playing Run: rootMotion apply, extract-only, and unspecified",
+  "frames": [
+    {
+      "file": "evidence/receipts/animation-root-motion/frames/5.9.1-start.png",
+      "sha256": "532646c83a286119b56b8ea035637ab1ba51de45cddf307b18ff06112ed3fe97",
+      "meanLuma": 140.8036826042018,
+      "nonBlackRatio": 0.9891276041666667,
+      "label": "Three Run clips at the start line"
+    },
+    {
+      "file": "evidence/receipts/animation-root-motion/frames/5.9.1-end.png",
+      "sha256": "c66a509d551d6adb4f13b9a0b1f110e9b46517f2ce0df33a88f43b74a1a160e4",
+      "meanLuma": 143.47798927347347,
+      "nonBlackRatio": 0.9941536458333333,
+      "label": "After 1.5 s: only the apply-mode node has travelled"
+    }
+  ],
+  "tests": [
+    "tests/browser/animation-root-receipts.spec.ts",
+    "tests/unit/animation/animation-root-retarget.test.ts"
+  ],
+  "date": "2026-12-15T05:24:53.995Z",
+  "measurements": {
+    "seconds": 1.5,
+    "appliedTravel": 5.4956,
+    "appliedDelta": [
+      5.4844,
+      0,
+      -0.3511
+    ],
+    "extractOnlyTravel": 0,
+    "noRootMotionTravel": 0,
+    "changedPixelsStartVsEnd": 5626
+  }
+}

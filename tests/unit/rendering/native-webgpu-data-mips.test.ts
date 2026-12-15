@@ -69,6 +69,20 @@ describe("native WebGPU sampled raw-data mipmaps", () => {
     } finally { await f.close(); }
   });
 
+  it("applies live alpha unpack before generating mips, without altering retained RGBA", async () => {
+    const f = await fixture();
+    try {
+      const texture = new Texture({ width: 3, height: 5, data: rgba(3, 5, [255, 128, 0, 128]) });
+      f.device.getNativeTexture(texture);
+      texture.premultiplyAlpha = true;
+      texture.recordContentChange();
+      f.device.getNativeTexture(texture);
+      expect(f.writes.slice(-3).map(write => write.bytes.slice(0, 4))).toEqual(Array(3).fill([128, 64, 0, 128]));
+      expect(texture.data!.slice(0, 4)).toEqual(new Uint8Array([255, 128, 0, 128]));
+      texture.dispose();
+    } finally { await f.close(); }
+  });
+
   it("filters sRGB color in linear light and alpha separately", async () => {
     const f = await fixture();
     try {
@@ -445,9 +459,14 @@ describe("native WebGPU sampled raw-data mipmaps", () => {
       const native = f.device.getNativeTexture(texture);
       expect(f.textures[0]!.mipLevelCount).toBe(2);
       expect(f.writes.map(write => [write.mipLevel, write.bytesPerRow])).toEqual([[0, 256], [1, 256]]);
+      const first = texture.sourceUploadCosts;
+      expect(first).toEqual({ readbackCount: 2, readbackBytes: 20, generatedMipLevels: 1, generatedMipBytes: 4 });
+      expect(f.device.getNativeTexture(texture)).toBe(native);
+      expect(texture.sourceUploadCosts).toEqual(first);
       texture.markNeedsUpdate(); f.writes.length = 0;
       expect(f.device.getNativeTexture(texture)).toBe(native);
       expect(f.writes.map(write => write.mipLevel)).toEqual([0, 1]);
+      expect(texture.sourceUploadCosts).toEqual({ readbackCount: 4, readbackBytes: 40, generatedMipLevels: 2, generatedMipBytes: 8 });
       texture.dispose();
     } finally { await f.close(); vi.unstubAllGlobals(); }
   });

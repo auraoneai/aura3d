@@ -36,6 +36,7 @@ export type {
   ShaderDataValue
 } from "./webgpu/ShaderDataLayout";
 export { BufferUploadCounter, MockRenderBuffer, MockRenderDevice, MockRenderTarget, MockShaderProgram, RenderDeviceError, getRenderAttachmentIdentity, validateRenderAttachmentAccess, validateRenderTargetDescriptor } from "./RenderDevice";
+export type { FramebufferCopyOptions } from "./renderer/FramebufferCopy";
 export type { RenderAttachmentIdentity, RenderResourceCopyOptions, RenderResourceReadbackOptions, RenderOutputColorSpace, RenderOutputColorSpaceNegotiation, NativeStorageBinding } from "./RenderDevice";
 export {
   buildGpuTargetInventory,
@@ -46,7 +47,8 @@ export {
 export type { GpuTargetInventory, GpuTargetInventoryEntry, GpuTargetKind, GpuTargetOwner } from "./RenderDevice";
 export { createRenderDevice } from "./RenderBackend";
 export type { RenderBackendOptions } from "./RenderBackend";
-export { WebGL2Device, webGL2MaxTextureSize } from "./WebGL2Device";
+export { WebGL2Device } from "./webgl2/PublicDevice";
+export { webGL2MaxTextureSize } from "./RenderBackend";
 export type { WebGL2BloomDiagnostics, WebGL2DeviceOptions } from "./WebGL2Device";
 export { WebGL2StateCache } from "./WebGL2StateCache";
 export type { WebGL2StateCacheDescriptor, WebGL2StateCacheSnapshot, WebGL2StateCacheStats } from "./WebGL2StateCache";
@@ -497,6 +499,8 @@ export { UniformsGroup, UniformsLib } from "./UniformsGroup";
 export type { UniformGroupField, UniformGroupValue } from "./UniformsGroup";
 export { UniformLayout } from "./UniformLayout";
 export type { UniformFieldDescriptor, UniformFieldLayout, UniformFieldType } from "./UniformLayout";
+export { depthBindings, depthBindingError, isDepthBindingKind } from "./DepthBinding";
+export type { DepthBindingKind, DepthAttachmentDescriptor } from "./DepthBinding";
 export { isTextureBinding, TextureBinding } from "./TextureBinding";
 export type { TextureBindingDescriptor, TextureBindingValidation, TextureTransformDescriptor } from "./TextureBinding";
 /*
@@ -599,6 +603,7 @@ export type {
   TransmissionBackdropSource
 } from "./production-runtime";
 
+export { compileShaderTemplate, type ShaderTemplateStages } from "./ShaderTemplateCompiler";
 export { ShaderModule } from "./ShaderModule";
 export { assertPortableUniformData, PortableShaderCompilationError, PortableShaderMaterial } from "./PortableShaderMaterial";
 export { DepthPreviewMaterial, depthPreviewValue, resolveDepthPreviewMaterialOptions } from "./DepthPreviewMaterial";
@@ -665,7 +670,9 @@ export {
   globalShaderWgslChunkSource
 } from "./ShaderLibrary";
 export type { CompiledShaderSource, ShaderSourcePair } from "./ShaderLibrary";
-export type { ShaderVariantDescriptor } from "./ShaderLibrary";
+export type { ShaderVariantDescriptor, ShaderTemplateDescriptor, ShaderOutputHook } from "./ShaderLibrary";
+export { UniformsUtils, cloneUniforms, mergeUniforms } from "./UniformsUtils";
+export type { UniformSet, UniformSetValue, UniformCollisionPolicy } from "./UniformsUtils";
 export { MAX_UNIFORM_SKINNING_JOINTS, SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
 export type { ShaderChunk } from "./ShaderChunks";
 export { A3D_AUTHOR_GLSL_CHUNKS, A3D_AUTHOR_GLSL_CHUNK_NAMES, type A3dAuthorGlslChunk } from "./shaders/chunks/author";
@@ -944,8 +951,8 @@ export { LightCollector, collectLight } from "./LightCollector";
 export type { CollectedLight, CollectedLightKind, LightCollectorOptions } from "./LightCollector";
 export { LightUniforms, MAX_DIRECT_LIGHTS } from "./LightUniforms";
 export type { PackedLightUniforms } from "./LightUniforms";
-export { CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";
-export type { ClusteredForwardFallbackPolicy, ClusteredForwardLightingDiagnostics, ClusteredForwardLightingOptions, ClusteredForwardLightingResources } from "./ClusteredForwardLighting";
+export { DynamicLightScheduler, CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";
+export type { ClusteredLightingPolicy, ClusteredForwardFallbackPolicy, ClusteredForwardLightingDiagnostics, ClusteredForwardLightingOptions, ClusteredForwardLightingResources } from "./ClusteredForwardLighting";
 export { DepthMaterial, DepthPass } from "./DepthPass";
 export type { DepthPassOptions } from "./DepthPass";
 export { DENSE_SHADOW_CASTER_INSTANCES, QUALITY_TIER_SHADOW_PCF_TAPS, SHADOW_PCF_TAP_TIERS, applyShadowPcfTapTier, isShadowPcfTapTier, resolveShadowPcfTapTier } from "./shadows/ShadowFilterTier";
@@ -1223,6 +1230,7 @@ export type { GaussianSplatCloud, GaussianSplatDrawInput, GaussianSplatFrame, Ga
 export { pickSceneRenderableHits, pickSceneRenderables } from "./Renderer";
 export type { RendererPrecompileOptions } from "./Renderer";
 export type { CameraLike, RendererAnimationLoop, RendererCameraFrameOptions, RendererCameraPolicy, RendererCameraProjection, RendererFrameCapture, RendererFrameCaptureDiagnosticsSummary, RendererFrameCaptureMetadata, RendererFrameCapturePixelDigest, RendererFrameCapturePixelStats, RendererFrameCaptureRenderSize, RendererFrameCaptureWithMetadata, RendererAppliedOutput, RendererInput, RendererRect, RendererView, RendererOptions, RendererOutputOptions, RendererPostProcessOptions, RendererShadowOptions, RenderSource, ResizeToDisplayOptions, ResizeToDisplayResult, ScenePickHit, ScenePickOptions, RendererProbeFaceOptions } from "./Renderer";
+export type { OutlineStyle } from "./renderer/OutlineStyle";
 export { createRendererPostprocessPasses, createRendererPostprocessPlanDiagnostics } from "./RendererPostprocessPlan";
 export type { RendererPostProcessPassName, RendererPostProcessPassPlan, RendererPostprocessChainCostEstimate, RendererPostprocessExecutionMode, RendererPostprocessPassDiagnostics, RendererPostprocessPlanContext, RendererPostprocessPlanDiagnostics, RendererPostprocessPlannedVsActual, RendererPostprocessPlanOptions, RendererPostprocessTargetFormat } from "./RendererPostprocessPlan";
 export { assertRendererFeatures, createRendererFeatureReport, rendererFeatureCatalog } from "./RendererFeatureGates";
@@ -1509,7 +1517,7 @@ export type { PackedGeometryLease } from "./batching/BatchedGeometryPool.js";
 export type { WeightedTransparencyPhase, WeightedTransparencyViewId, WeightedTransparencyDepth, WeightedTransparencyRect, WeightedTransparencyView, WeightedTransparencySupport, WeightedTransparencyBindings, WeightedTransparencyRequest, WeightedTransparencyResult, WeightedTransparencyAccumulator, WeightedTransparencyFragment } from "./transparency/WeightedTransparency";
 // r187 parity (s11): shared colour format table, typed readback and the typed not-renderable error.
 export { RenderTargetFormatError } from "./textures/RenderTargetFormatError";
-export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "./textures/TextureFormatInfo";
+export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2, packRGBA4444, unpackRGBA4444, packRGBA5551, unpackRGBA5551, expandPackedRGBA } from "./textures/TextureFormatInfo";
 export type { ColorTextureFormat, ExtendedColorTextureFormat, LegacyColorTextureFormat, RenderTargetFormatSupport, RenderTargetPixels, TextureFormatArray, TextureFormatInfo, TextureFormatKind, TextureFormatRenderability } from "./textures/TextureFormatInfo";
 export type { RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetPixelReadOptions } from "./RenderDevice";
 // r187 parity (s11): the public PMREM generator (prefiltered environment from an equirect, a cube map or a scene).
@@ -1525,3 +1533,5 @@ export type { ShaderFailureListener } from "./ShaderFailures";
 export { TileShadowNode, TileShadowNodeHelper, type TileShadowAtlas, type TileShadowGraph, type TileShadowKey } from "./shadows/TileShadowNode";
 export type { ComputeDispatchReceipt } from "./compute/types.js";
 export { createTextureSimulation, type SimulationVariable, type TextureSimulation } from "./compute/TextureSimulation.js";
+
+export { getTextureFormatCapabilities, assertTextureFormatUsage, type TextureFormatCapabilities, type TextureFormatUsage } from "./textures/TextureFormatUsage";

@@ -146,9 +146,13 @@ describe("package/dist root gate parity", () => {
   test("the legacy physics subpath also prepares the browser root's eager physics", () => {
     const script = `
       import assert from "node:assert/strict";
-      import { ensurePhysics, PhysicsWorld } from "@aura3d/engine/physics";
+      import * as browser from "@aura3d/engine/physics";
+      import * as legacy from "./dist/physics/index.js";
+      const { ensurePhysics, PhysicsWorld } = browser;
       import { legacyPhysicsWorldAccess } from "#aura3d/legacy-physics-access";
-      assert.match(import.meta.resolve("@aura3d/engine/physics"), /\\/dist\\/physics\\/index\\.js$/);
+      assert.match(import.meta.resolve("@aura3d/engine/physics"), /\\/dist\\/engine\\/public\\/browser-physics\\.js$/);
+      assert.deepEqual(Object.keys(browser).sort(), Object.keys(legacy).sort());
+      for (const name of Object.keys(legacy)) assert.equal(browser[name], legacy[name], name);
       assert.throws(() => legacyPhysicsWorldAccess.requireReady(), /preloadPhysics/);
       assert.ok(await ensurePhysics());
       assert.equal(legacyPhysicsWorldAccess.requireReady(), PhysicsWorld);

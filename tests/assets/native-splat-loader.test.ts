@@ -859,3 +859,31 @@ describe("bundled KSPLAT and compressed PLY codecs", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 });
+
+it("dispatches a mixed model through GLTFLoader without drawing the splat twice as POINTS", async () => {
+  const { GLTFLoader } = await import("../../packages/assets/src/GLTFLoader");
+  const { LoadContext } = await import("../../packages/assets/src/LoadContext");
+  const doc = JSON.parse(new TextDecoder().decode(gltf().bytes));
+  doc.extensionsUsed = doc.extensionsRequired = ["KHR_gaussian_splatting"];
+  doc.meshes[0].primitives.push({ mode: 0, attributes: { POSITION: 0 } });
+  doc.nodes = [{ translation: [4, 0, 0], children: [1] }, { mesh: 0, translation: [0, 2, 0] }];
+  doc.scenes = [{ nodes: [0] }];
+  const asset = await new GLTFLoader().load({ url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(doc))}` }, new LoadContext());
+  expect(asset.meshes.map(m => m.primitiveIndex)).toEqual([1]);
+  expect(asset.createScene().collectRenderables()).toHaveLength(1);
+  expect(asset.gaussianSplats?.map(c => c.count)).toEqual([1]);
+  expect(asset.gaussianSplats?.[0]?.instances?.[0]?.worldMatrix.slice(12,15)).toEqual([4,2,0]);
+  const { MockRenderDevice } = await import("../../packages/rendering/src/RenderDevice");
+  const { GaussianSplatRenderer } = await import("../../packages/rendering/src/GaussianSplatRenderer");
+  const device = new MockRenderDevice();
+  const data = asset.gaussianSplats![0]!;
+  const renderer = new GaussianSplatRenderer(device, data);
+  const projectionMatrix = [0.1,0,0,0, 0,0.1,0,0, 0,0,0.1,0, 0,0,0,1];
+  for (const tx of [-1, 0, 1]) {
+    const frame = renderer.prepare({ viewMatrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, tx,0,0,1], projectionMatrix,
+      modelMatrix: data.instances![0]!.worldMatrix, viewport: [200, 200] });
+    expect(frame.visibleCount).toBe(1);
+    expect(frame.hitTest(150 + 10 * tx, 60)?.id).toBe(0);
+  }
+  renderer.dispose();
+});

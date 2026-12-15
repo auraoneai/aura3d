@@ -41,11 +41,11 @@ function circleProfile(n: number): ProceduralVec2[] {
   return Array.from({ length: n }, (_, i) => [Math.cos((i / n) * Math.PI * 2), Math.sin((i / n) * Math.PI * 2)] as const);
 }
 
-type V3 = [number, number, number];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+type SweepVector = [number, number, number];
+const cross = (a: SweepVector, b: SweepVector): SweepVector => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: SweepVector, b: SweepVector): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-function rotateAbout(v: V3, axis: V3, angle: number): V3 {
+function rotateAbout(v: SweepVector, axis: SweepVector, angle: number): SweepVector {
   const c = Math.cos(angle), s = Math.sin(angle), k = cross(axis, v), d = dot(axis, v) * (1 - c);
   return [v[0] * c + k[0] * s + axis[0] * d, v[1] * c + k[1] * s + axis[1] * d, v[2] * c + k[2] * s + axis[2] * d];
 }
@@ -53,12 +53,12 @@ function rotateAbout(v: V3, axis: V3, angle: number): V3 {
 /** Shared stations for profiles that must stay rigidly aligned across a bend. */
 export function sampleSweepFrames(curve: ProceduralCurve3, steps: number, twist = 0) {
   const samples = sampleCurve(curve, steps);
-  const T = samples.tangents.map((t) => [t[0], t[1], t[2]] as V3);
+  const T = samples.tangents.map((t) => [t[0], t[1], t[2]] as SweepVector);
 
   // Parallel transport of the normal.
-  const ref: V3 = Math.abs(T[0]![1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const ref: SweepVector = Math.abs(T[0]![1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const first = cross(cross(T[0]!, ref), T[0]!);
-  const N: V3[] = [normalize3(first[0], first[1], first[2])];
+  const N: SweepVector[] = [normalize3(first[0], first[1], first[2])];
   for (let i = 1; i <= steps; i += 1) {
     const p = N[i - 1]!, t = T[i]!;
     const d = dot(p, t);
@@ -134,7 +134,7 @@ export function sweepFrames(
 
   const b = newBuffers();
   const m = profile.length;
-  const ringAt = (i: number, p: ProceduralVec2): V3 => {
+  const ringAt = (i: number, p: ProceduralVec2): SweepVector => {
     const o = samples.points[i]!, r = radii[i]!;
     return [o[0] + (N[i]![0] * p[0] + B[i]![0] * p[1]) * r, o[1] + (N[i]![1] * p[0] + B[i]![1] * p[1]) * r, o[2] + (N[i]![2] * p[0] + B[i]![2] * p[1]) * r];
   };

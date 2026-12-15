@@ -19,7 +19,7 @@ export const ENVIRONMENT_BACKGROUND_PORTABLE_BINDINGS: readonly PortableShaderBi
   { name: "u_environmentBackgroundProjection", kind: "float" },
   { name: "u_environmentGround", kind: "vec4" },
   { name: "u_environmentGroundRadius", kind: "float" },
-  { name: "u_environmentBackgroundRotation", kind: "float" },
+  { name: "u_environmentBackgroundOrientation", kind: "mat4" },
   { name: "u_environmentBackgroundIntensity", kind: "float" },
   { name: "u_environmentBackgroundEncoding", kind: "float" },
   { name: "u_outputColorSpace", kind: "float" },
@@ -65,13 +65,7 @@ fn a3dBackgroundEquirectUv(direction: vec3<f32>) -> vec2<f32> {
   let v = acos(clamp(d.y, -1.0, 1.0)) / 3.14159265359;
   return vec2<f32>(fract(u), clamp(v, 0.0, 1.0));
 }
-fn a3dRotateBackgroundDirection(direction: vec3<f32>, rotation: f32) -> vec3<f32> {
-  let angle = rotation * 6.28318530718;
-  let c = cos(angle);
-  let s = sin(angle);
-  let d = normalize(direction);
-  return normalize(vec3<f32>(c * d.x - s * d.z, d.y, s * d.x + c * d.z));
-}
+
 fn a3dBackgroundDirectionFromNdc(ndc: vec2<f32>) -> vec3<f32> {
   let nearPoint = aura.u_environmentBackgroundInverseViewProjection * vec4<f32>(ndc, -1.0, 1.0);
   let farPoint = aura.u_environmentBackgroundInverseViewProjection * vec4<f32>(ndc, 1.0, 1.0);
@@ -112,7 +106,7 @@ fn a3dBackgroundEncodeOutput(linearColor: vec3<f32>) -> vec3<f32> {
   return mix(color, srgb, step(0.5, aura.u_outputColorSpace));
 }
 @fragment fn fs_main(@location(0) ndc: vec2<f32>) -> @location(0) vec4<f32> {
-  let direction = a3dRotateBackgroundDirection(a3dBackgroundDirectionFromNdc(ndc), aura.u_environmentBackgroundRotation);
+  let direction = (aura.u_environmentBackgroundOrientation * vec4<f32>(a3dBackgroundDirectionFromNdc(ndc), 0.0)).xyz;
   let equirectUv = a3dBackgroundEquirectUv(direction);
   // Both samples run in uniform control flow (implicit-LOD sampling needs it);
   // the projection uniform selects the result.

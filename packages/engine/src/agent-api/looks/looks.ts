@@ -29,7 +29,7 @@ import type { AuraPostPresetId } from "../../contracts/post.js";
 import { worldQueriesSlot } from "../../contracts/world.js";
 import { appExtensionsAll } from "../../contracts/app.js";
 import { resolveQrFlags } from "../../contracts/flags.js";
-import { lookPresets, type AuraLookPreset } from "./lookPresets.js";
+import { lookPresets, sunPosition, type AuraLookPreset } from "./lookPresets.js";
 import { fogDensityForExtent, fogForExtent, heroRig, heroStage } from "./lookStage.js";
 import { authoredLookIds } from "./lookLint.js";
 import { PLAIN_LOOK_GROUP } from "./plainLook.js";
@@ -108,7 +108,7 @@ export function stubLookContractRequirements(provided: readonly MissingContract[
   };
 }
 
-function resolveFlags(options?: AuraLookBuildOptions): QrFlags {
+export function resolveLookFlags(options?: AuraLookBuildOptions): QrFlags {
   if (options?.flags) return options.flags;
   const env = typeof process !== "undefined" && process.env ? process.env : {};
   const url = typeof location !== "undefined" ? location.href : undefined;
@@ -129,7 +129,7 @@ export interface ResolvedLookExpansion {
 }
 
 export function resolveLookExpansion(options?: AuraLookBuildOptions): ResolvedLookExpansion {
-  const flags = resolveFlags(options);
+  const flags = resolveLookFlags(options);
   const mode = expansionOverride(options, flags);
   if (mode === "v0") return { expansion: "v0-current-engine", missingContracts: [] };
   const missing = lookContractRequirements
@@ -267,17 +267,6 @@ export function clampLookOverrides(overrides: AuraLookOverrides | undefined): Au
   return out;
 }
 
-/** Directional key position from sun angles (same basis as lookPresets). */
-function sunPosition(elevationDeg: number, azimuthDeg: number, distance = 24): [number, number, number] {
-  const el = (elevationDeg * Math.PI) / 180;
-  const az = (azimuthDeg * Math.PI) / 180;
-  return [
-    Number((distance * Math.cos(el) * Math.sin(az)).toFixed(3)),
-    Number((distance * Math.sin(el)).toFixed(3)),
-    Number((distance * Math.cos(el) * Math.cos(az)).toFixed(3))
-  ];
-}
-
 /** Derive the preset's sun angles back from its stored key position. */
 function sunAngles(position: readonly [number, number, number]): { elevationDeg: number; azimuthDeg: number } {
   const [x, y, z] = position;
@@ -296,58 +285,18 @@ function sunAngles(position: readonly [number, number, number]): { elevationDeg:
  */
 // Build lazily so asset refs are not initialized during cyclic module
 // evaluation or on paths that never use an HDRI.
-type LookHdriAssets = ReturnType<typeof buildLookHdriAssets>;
-let lookHdriAssetsCache: LookHdriAssets | undefined;
-function buildLookHdriAssets() {
-  return defineAuraAssets({
-    autumnFieldPuresky1k: { type: "texture", format: "hdr", url: "/hdri/autumn_field_puresky_1k.hdr" },
-    kloppenheim06Puresky1k: { type: "texture", format: "hdr", url: "/hdri/kloppenheim_06_puresky_1k.hdr" },
-    studioSmall081k: { type: "texture", format: "hdr", url: "/hdri/studio_small_08_1k.hdr" },
-    // GU47 E-A catalogue: 1k copies of the corpus and library HDRIs
-    // (`aura3d assets optimize --hdri 1k`; licences in public/hdri/ATTRIBUTION.md).
-    belfastSunsetPuresky1k: { type: "texture", format: "hdr", url: "/hdri/belfast_sunset_puresky_1k.hdr" },
-    industrialSunsetPuresky1k: { type: "texture", format: "hdr", url: "/hdri/industrial_sunset_puresky_1k.hdr" },
-    spruitSunrise1k: { type: "texture", format: "hdr", url: "/hdri/spruit_sunrise_1k.hdr" },
-    veniceSunset1k: { type: "texture", format: "hdr", url: "/hdri/venice_sunset_1k.hdr" },
-    rooftopNight1k: { type: "texture", format: "hdr", url: "/hdri/rooftop_night_1k.hdr" },
-    cobblestoneStreetNight1k: { type: "texture", format: "hdr", url: "/hdri/cobblestone_street_night_1k.hdr" },
-    hangarInterior1k: { type: "texture", format: "hdr", url: "/hdri/hangar_interior_1k.hdr" },
-    warmBar1k: { type: "texture", format: "hdr", url: "/hdri/warm_bar_1k.hdr" },
-    museumOfHistory1k: { type: "texture", format: "hdr", url: "/hdri/museum_of_history_1k.hdr" },
-    kloppenheim021k: { type: "texture", format: "hdr", url: "/hdri/kloppenheim_02_1k.hdr" },
-    deepSpaceStarfield1k: { type: "texture", format: "hdr", url: "/hdri/deep_space_starfield_1k.hdr" },
-    outdoorMidday1k: { type: "texture", format: "hdr", url: "/hdri/outdoor-midday_1k.hdr" },
-    sunsetDramatic1k: { type: "texture", format: "hdr", url: "/hdri/sunset-dramatic_1k.hdr" },
-    indoorWorkshop1k: { type: "texture", format: "hdr", url: "/hdri/indoor-workshop_1k.hdr" },
-    // A3D_QR_LOOKS only: Poly Haven qwantani_night_puresky (CC0), the
-    // aura.library.json `night-2k` entry.
-    night2k: { type: "texture", format: "hdr", url: "/hdri/night-2k.hdr" }
-  });
-}
-function lookHdriAssets(): LookHdriAssets {
-  return (lookHdriAssetsCache ??= buildLookHdriAssets());
-}
+type LookHdriFile = `${AuraHdriId}_1k`;
+const hdriCache = new Map<LookHdriFile, AuraAssetRef<"texture">>();
 
-const HDRI_ASSET = {
-  get autumn_field_puresky_1k() { return lookHdriAssets().autumnFieldPuresky1k; },
-  get kloppenheim_06_puresky_1k() { return lookHdriAssets().kloppenheim06Puresky1k; },
-  get studio_small_08_1k() { return lookHdriAssets().studioSmall081k; },
-  get belfast_sunset_puresky_1k() { return lookHdriAssets().belfastSunsetPuresky1k; },
-  get industrial_sunset_puresky_1k() { return lookHdriAssets().industrialSunsetPuresky1k; },
-  get spruit_sunrise_1k() { return lookHdriAssets().spruitSunrise1k; },
-  get venice_sunset_1k() { return lookHdriAssets().veniceSunset1k; },
-  get rooftop_night_1k() { return lookHdriAssets().rooftopNight1k; },
-  get cobblestone_street_night_1k() { return lookHdriAssets().cobblestoneStreetNight1k; },
-  get hangar_interior_1k() { return lookHdriAssets().hangarInterior1k; },
-  get warm_bar_1k() { return lookHdriAssets().warmBar1k; },
-  get museum_of_history_1k() { return lookHdriAssets().museumOfHistory1k; },
-  get kloppenheim_02_1k() { return lookHdriAssets().kloppenheim021k; },
-  get deep_space_starfield_1k() { return lookHdriAssets().deepSpaceStarfield1k; },
-  get "outdoor-midday_1k"() { return lookHdriAssets().outdoorMidday1k; },
-  get "sunset-dramatic_1k"() { return lookHdriAssets().sunsetDramatic1k; },
-  get "indoor-workshop_1k"() { return lookHdriAssets().indoorWorkshop1k; },
-  get "night-2k"() { return lookHdriAssets().night2k; }
-} as const;
+function hdriAsset(file: LookHdriFile): AuraAssetRef<"texture"> {
+  const cached = hdriCache.get(file);
+  if (cached) return cached;
+  // Scaffold ids use lower camel case, even across numbered segments (studioSmall081k).
+  const id = file.replace(/[-_]([a-z0-9])/g, (_, initial: string) => initial.toUpperCase());
+  const ref = defineAuraAssets({ [id]: { type: "texture", format: "hdr", url: `/hdri/${file}.hdr` } })[id]!;
+  hdriCache.set(file, ref);
+  return ref;
+}
 
 /**
  * GU47 E-A: every `AuraHdriId`, in catalogue order. Each ships as `public/hdri/<id>_1k.hdr` (served at
@@ -382,38 +331,15 @@ export function lookHdriUrl(id: AuraHdriId): string {
 
 /** The look's HDRI texture for an override: a catalogue id resolves to its typed 1k ref; a ref passes through. */
 function resolveLookHdri(hdri: AuraHdriId | AuraAssetRef<"texture">): { readonly texture: AuraAssetRef<"texture">; readonly label: string } {
-  if (typeof hdri === "string") return { texture: HDRI_ASSET[`${hdri}_1k`], label: `${hdri}_1k` };
+  if (typeof hdri === "string") return { texture: hdriAsset(`${hdri}_1k`), label: `${hdri}_1k` };
   return { texture: hdri, label: hdri.id };
 }
 
-/**
- * A3D_QR_LOOKS (flag on) upgrades to the v0 expansion. Flag off keeps the
- * frozen §7.1.1 v0 values byte-identical (13-S9 flag-off identity).
- * The §7.1 dark looks had no HDRI at all, so with the flag on they had no IBL
- * (look/no-ibl) and dielectrics/metals showed no specular. They now get a
- * real night-sky HDRI at a low intensity. `background: false` keeps the
- * authored dark backdrop where a starry sky would be wrong (an indoor arcade).
- * space and underwater stay without an HDRI: the corpus has no admitted
- * licensed deep-space or underwater probe, and a sky probe would light them
- * wrongly.
- */
-interface LookQrUpgrade {
-  readonly hdri: keyof typeof HDRI_ASSET;
-  readonly environmentIntensity: number;
-  readonly background: boolean;
-}
-// Measured on gpu-l4 (qr-prd13-looks-capture 38148101893): the night-2k
-// upgrade made night-city (cinematic-scene) and neon-arcade
-// (three-compat-postprocess-scene) darker with fewer highlights (mean 14.5 ->
-// 7.2, p99 205 -> 171, detail 7.6 -> 5.5), i.e. worse than the engine-default
-// environment they fell back to. Withdrawn until a probe beats flag-off; the
-// table and plumbing stay for the next measured candidate.
-const LOOK_QR_UPGRADES: Partial<Record<AuraLookId, LookQrUpgrade>> = {};
-
-/** HDRI files a look references (flag-aware); template scaffolds copy these. */
-export function lookHdriFiles(id: AuraLookId, flags: QrFlags = resolveFlags()): readonly string[] {
-  const upgrade = flags.on("A3D_QR_LOOKS") ? LOOK_QR_UPGRADES[id] : undefined;
-  const hdri = upgrade?.hdri ?? describeOrThrow(id).v0.hdri;
+/** Scaffolds copy the same files for both flag states. The night-2k
+ * replacement darkened the night-city and neon-arcade presets on gpu-l4
+ * (qr-prd13-looks-capture 38148101893), so both use the measured v0 fill. */
+export function lookHdriFiles(id: AuraLookId, _flags?: QrFlags): readonly string[] {
+  const hdri = describeOrThrow(id).v0.hdri;
   return hdri === null ? [] : [`${hdri}.hdr`];
 }
 
@@ -439,7 +365,6 @@ interface LookRig {
    * makes it a C-21 height fog.
    */
   readonly fog?: { readonly color: AuraColor; readonly near: number; readonly far: number; readonly range: boolean; readonly height?: AuraHeightFogSpec };
-  readonly background: AuraColor;
   readonly effects: LookV0["effects"];
   /** temperature/tint/lut are emitted only when defined (the v2 grade reads them, E-C). */
   readonly grade: { readonly contrast: number; readonly saturation: number; readonly temperature?: number; readonly tint?: number; readonly lut?: AuraAssetRef<"lut"> };
@@ -457,8 +382,7 @@ const ADDED_FOG_FAR = 200;
 
 function overrideEnvironment(
   preset: AuraLookPreset,
-  overrides: AuraLookOverrides | undefined,
-  flags: QrFlags
+  overrides: AuraLookOverrides | undefined
 ): Pick<LookRig, "hdri" | "environmentIntensity"> {
   const v0 = preset.v0;
   const intensity = overrides?.environmentIntensity;
@@ -466,15 +390,8 @@ function overrideEnvironment(
     // A no-HDRI look declares environmentIntensity 0 (a fill lights it); an HDRI it gains starts at 1.
     return { hdri: resolveLookHdri(overrides.hdri), environmentIntensity: intensity ?? (v0.hdri === null ? 1 : v0.environmentIntensity) };
   }
-  const upgrade = flags.on("A3D_QR_LOOKS") ? LOOK_QR_UPGRADES[preset.id] : undefined;
-  if (upgrade !== undefined) {
-    return {
-      hdri: { texture: HDRI_ASSET[upgrade.hdri], label: upgrade.hdri, background: upgrade.background },
-      environmentIntensity: intensity ?? upgrade.environmentIntensity
-    };
-  }
   return {
-    hdri: v0.hdri === null ? null : { texture: HDRI_ASSET[v0.hdri], label: v0.hdri },
+    hdri: v0.hdri === null ? null : { texture: hdriAsset(v0.hdri), label: v0.hdri },
     environmentIntensity: intensity ?? v0.environmentIntensity
   };
 }
@@ -528,7 +445,7 @@ function resolveLookPostPreset(preset: AuraLookPreset, post: AuraLookOverrides["
   return preset.applyPostPreset === false ? undefined : preset.post;
 }
 
-function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | undefined, flags: QrFlags): LookRig {
+function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | undefined): LookRig {
   const v0 = preset.v0;
   let keyPosition = v0.key.position;
   if (overrides?.sun) {
@@ -545,7 +462,7 @@ function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | u
   const background = colourBackground ?? v0.background;
   const post = overrides?.post;
   const grade = overrides?.grade;
-  const environment = overrideEnvironment(preset, overrides, flags);
+  const environment = overrideEnvironment(preset, overrides);
   const tint = grade?.tint ?? v0.grade.tint;
   return {
     ...environment,
@@ -557,7 +474,6 @@ function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | u
     key,
     rim: overrideRim(preset, overrides, key),
     fog: overrideFog(preset, overrides, background),
-    background,
     effects: v0.effects,
     grade: {
       contrast: grade?.contrast ?? v0.grade.contrast,
@@ -594,8 +510,8 @@ function lookOutputPresetNode(preset: AuraPostPresetId): AuraSceneNode {
 }
 
 /** Flat v0 children for a preset (the group's contents, and `looks.nodes`). */
-function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undefined, flags: QrFlags): AuraSceneNode[] {
-  const rig = applyOverrides(preset, overrides, flags);
+function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undefined): AuraSceneNode[] {
+  const rig = applyOverrides(preset, overrides);
   const children: AuraSceneNode[] = [];
   if (rig.hdri !== null) {
     children.push(
@@ -617,19 +533,14 @@ function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undef
   children.push(
     lights.directional({
       name: "look key light",
-      position: rig.key.position,
-      intensity: rig.key.intensity,
-      color: rig.key.color,
-      shadow: rig.key.shadow
+      ...rig.key
     }).toJSON()
   );
   if (rig.rim) {
     children.push(
       lights.directional({
         name: "look rim light",
-        position: rig.rim.position,
-        intensity: rig.rim.intensity,
-        color: rig.rim.color
+        ...rig.rim
       }).toJSON()
     );
   }
@@ -671,10 +582,7 @@ function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undef
     const color = bloom?.color ?? overrides?.accent;
     const node = effects.bloom({
       name: "look bloom",
-      ...(color ? { color } : {}),
-      ...(bloom?.intensity !== undefined ? { intensity: bloom.intensity } : {}),
-      ...(bloom?.threshold !== undefined ? { threshold: bloom.threshold } : {}),
-      ...(bloom?.scatter !== undefined ? { scatter: bloom.scatter } : {})
+      ...definedFields({ color: color || undefined, intensity: bloom?.intensity, threshold: bloom?.threshold, scatter: bloom?.scatter })
     }).toJSON();
     // knee/clampLuminance are v2 bloom fields effects.bloom does not copy (GU47(E-C)).
     children.push({ ...withAuthoredFields(node, { knee: bloom?.knee, clampLuminance: bloom?.clampLuminance }), lookEffect: true } as AuraSceneNode);
@@ -697,9 +605,9 @@ function describeOrThrow(id: AuraLookId): AuraLookPreset {
 export function expandLookChildren(
   id: AuraLookId,
   overrides?: AuraLookOverrides,
-  flags: QrFlags = resolveFlags()
+  _flags?: QrFlags
 ): readonly AuraSceneNode[] {
-  return v0Children(describeOrThrow(id), clampLookOverrides(overrides), flags);
+  return v0Children(describeOrThrow(id), clampLookOverrides(overrides));
 }
 
 /**
@@ -796,7 +704,7 @@ function presetImpl(
       clamped?.background !== undefined && clamped.background !== "look"
         ? clamped.background
         : preset.v0.background,
-    children: v0Children(preset, clamped, resolveFlags(options))
+    children: v0Children(preset, clamped)
   } as AuraGroupNode);
 }
 
@@ -829,7 +737,7 @@ export const looks = {
   /** Flat v0 children (same list the group carries). */
   nodes(id: ProfileId, overrides?: AuraLookOverrides): readonly AuraNodeBuilder<AuraSceneNode>[] {
     const preset = describeOrThrow(profileId(id));
-    return v0Children(preset, clampLookOverrides(overrides), resolveFlags()).map((node) => new AuraNodeBuilder(node));
+    return v0Children(preset, clampLookOverrides(overrides)).map((node) => new AuraNodeBuilder(node));
   },
 
   /** v0 only: renderer quality + DPR cap live here, not in authored code.

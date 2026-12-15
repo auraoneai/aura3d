@@ -1,3 +1,4 @@
+import { trackStockFeature } from "../../materials/stockRecord";
 /**
  * GU47 E-D (PRD §3.1): what a per-instance colour multiplies (`instanceColorTarget`).
  *
@@ -82,7 +83,7 @@ export function selectInstanceColorTargetFeature(item: RenderItem, pass: string)
   return target === "base" ? undefined : target;
 }
 
-const FEATURE: ShaderFeature = {
+const FEATURE: ShaderFeature = trackStockFeature({
   id: A3D_INSTANCE_COLOR_TARGET_FEATURE,
   owner: "prd04",
   flag: "A3D_QR_MATERIALS",
@@ -93,7 +94,7 @@ const FEATURE: ShaderFeature = {
     : { A3D_INSTANCE_COLOR_EMISSIVE: true },
   chunks: [A3D_INSTANCE_EMISSIVE_VTX_PARS_CHUNK, A3D_INSTANCE_EMISSIVE_VTX_END_CHUNK, A3D_INSTANCE_EMISSIVE_FRAG_PARS_CHUNK, A3D_INSTANCE_EMISSIVE_FRAG_CALL_CHUNK],
   hooks: ["vertex:pars", "vertex:end", "fragment:pars", "fragment:emissive"]
-};
+});
 export const isInstanceColorReplaySafeFeature = makeShaderFeatureReplayGuard([FEATURE]);
 
 export const isStockInstanceColorTargetFeature = stockFeatureVerifier([FEATURE]);

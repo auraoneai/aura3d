@@ -26,7 +26,7 @@ describe("receipt gate: audit parsing", () => {
 
   it("finds shipped rows, including 'shipped (static checks)', and skips headers and other labels", () => {
     const rows = parseAuditRows(AUDIT);
-    expect(rows.map((row: { slug: string; shipped: boolean }) => [row.slug, row.shipped])).toEqual([
+    expect(rows.map((row) => [row.slug, row.shipped])).toEqual([
       ["looks-preset-id", true],
       ["tsl-62-names-compute", false],
       ["other-effects-ao", false],
@@ -44,10 +44,10 @@ describe("receipt gate: audit parsing", () => {
 
   it("parses the real audit: shipped rows exist, every slug is unique, every shipped row names its proof", () => {
     const rows = parseAuditRows(readFileSync("docs/comparisons/aura3d-capability-audit.md", "utf8"));
-    const shipped = rows.filter((row: { shipped: boolean }) => row.shipped);
+    const shipped = rows.filter((row) => row.shipped);
     expect(shipped.length).toBeGreaterThan(20);
-    expect(new Set(rows.map((row: { slug: string }) => row.slug)).size).toBe(rows.length);
-    expect(shipped.filter((row: { proofKind: string | null }) => row.proofKind === null).map((row: { capability: string }) => row.capability)).toEqual([]);
+    expect(new Set(rows.map((row) => row.slug)).size).toBe(rows.length);
+    expect(shipped.filter((row) => row.proofKind === null).map((row) => row.capability)).toEqual([]);
   });
 
   it("holds on the real repo: proofs exist, receipts are valid, and any stale pixel receipt is named for regeneration", () => {
@@ -55,9 +55,9 @@ describe("receipt gate: audit parsing", () => {
     // This unit test must not break the version bump itself, so it asserts structure, not the current minor.
     const result = checkReceipts({});
     expect(result.invalid).toEqual([]);
-    expect(result.missing.filter((row: { kind: string }) => row.kind !== "pixel")).toEqual([]);
-    const regenerating = new Set(result.regenerate.map((entry: { slug: string }) => entry.slug.toLowerCase()));
-    for (const row of result.missing as Array<{ reason: string }>) {
+    expect(result.missing.filter((row) => row.kind !== "pixel")).toEqual([]);
+    const regenerating = new Set(result.regenerate.map((entry) => entry.slug.toLowerCase()));
+    for (const row of result.missing) {
       const dirs = row.reason.replace(/^no \S+ receipt for /, "").split(", ");
       for (const dir of dirs) expect(regenerating.has(dir.toLowerCase())).toBe(true);
     }
@@ -86,7 +86,7 @@ describe("receipt gate: checkReceipts", () => {
     mkdirSync(join(root, "evidence/receipts", slug), { recursive: true });
     writeFileSync(join(root, "evidence/receipts", slug, `${version}.json`), JSON.stringify(body));
   }
-  const missingSlugs = () => checkReceipts({ repoRoot: root }).missing.map((row: { slug: string }) => row.slug);
+  const missingSlugs = () => checkReceipts({ repoRoot: root }).missing.map((row) => row.slug);
 
   it("fails when a pixel row has no receipt and names it; a cli row passes on its test path", () => {
     expect(checkReceipts({ repoRoot: root }).pass).toBe(false);
@@ -96,7 +96,7 @@ describe("receipt gate: checkReceipts", () => {
   it("fails a cli row whose named test does not exist, and a shipped row with no Proof", () => {
     writeFileSync(join(root, "docs/comparisons/aura3d-capability-audit.md"), AUDIT.replace("cli: tests/a.spec.ts", "cli: tests/gone.test.ts").replace("pixel: looks-preset", "—"));
     const result = checkReceipts({ repoRoot: root });
-    expect(result.missing.map((row: { reason: string }) => row.reason)).toEqual([
+    expect(result.missing.map((row) => row.reason)).toEqual([
       expect.stringContaining("no Proof cell"),
       expect.stringContaining("tests/gone.test.ts")
     ]);

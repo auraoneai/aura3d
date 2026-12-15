@@ -14,10 +14,10 @@ import "../lanes/index.js";
 // consumers): `instances.mesh` throws "instancedMesh module was not loaded" without the first one.
 import "../agent-api/nodes/instancedMesh.js";
 import "../agent-api/nodes/batched.js";
-export { preloadPhysics } from "../agent-api/index.js";
+export { preloadPhysics } from "../agent-api/coreExports.js";
 
 // ── Live surface (§6.6 keep-set) ────────────────────────────────────────
-export { AnimationController, appExtensionsAll, asRuntimeCompiled, atmosphere, auditArtDirection, AuraAdvancedLightingUnavailableError, AuraColorParseError, AuraSceneBuilder, batched, bindGameTouchControls, bindRuntimeCompiled, blendSkyBandColor, camera, cameras, captionCueAtTime, captureFromUrl, characterAssembly, characters, charts, checkSpatialInvariants, city, clearFocus, Clock, cloneSkinned, combatFrameAdvantage, compilePromptEpisodePlan, compilePromptPlanV2, compilerSlot, compileScene, composeWorldMatrix, compute, computeLineDistances, createAnimationPerformanceCoverage, createAnimationRenderOutputPackageMetadata, createArchitectureKit, createAssetDiagnostics, createAudioStemManifest, createAuraApp, createAuraRouteHealthSnapshot, createAuraText3DGeometry, createAuraVoiceBridgePackage, createAuraVoiceVisemeTrack, createCameraPathFromPreset, createCinematicKit, createCollisionLayers, createCombatAi, createDiagnosticsPanel, createDigitalTwinKit, createEnvironment, createFightingGameKit, createFrameLoop, createGame, createGameApp, createGameArcadeVehicle, createGameAudio, createGlbBlendshapeVisemeCue, createInitialDiagnostics, createMeshSurfaceQuery, createPrimitiveMouthVisemeCues, createProductConfiguratorKit, createProductionRuntimeCollectedLights, createPromptAnimationDeterministicScreenshotFixtureMetadata, createShotPlaybackPlan, createSmartCityKit, createVehicleChassis, createVehicleDriverAi, decomposeMatrix, defineAuraAssets, defineDubMap, defineModelAssets, definePromptPlan, DIAGNOSTIC_ONLY_FIELDS, DIAGNOSTICS_SECTION_KEYS, diagnosticsSectionsAll, distanceLod, distributeInRegion, effects, enforceFrameBudget, environments, eulerToQuaternion, fat, fitSizeToRegion, focusCameraIntent, focusObject, focusSemanticRegion, game, gameFeel, games, geometry, glbVisemeBlendshapeExample, groundedFittedModelPosition, groundedRenderedAssetPlacement, group, groups, helpers, installShotPlayback, instances, interactions, labels, lights, line, lines, lookLint, looks, loop, material, model, modelsEnabledFromUrl, nodeHandleExtensionFor, nodeHandleExtensionsAll, nodeHandlerFor, nodeHandlersAll, normalizeLinePositions, optionCoverageRows, parseAuraColor, parseAuraColorSrgb, particles, physics, placedBounds, placedBoundsFromAsset, planLayeredSceneComposition, planScatterInstances, planSkyBackdrop, platformerCompositionSpec, points, pointStreamOf, postPresets, prefabs, primitiveMouthVisemeExample, primitives, product, promptPlanToScene, promptRecipes, raycast, raycastFirst, registerAppExtension, registerDiagnosticsSection, registerEnvironmentSource, registerLookLintRule, registerNodeHandleExtension, registerNodeHandler, registerOptionCoverage, renderer, resolveBoundsAnchor, resolveCameraFrame, resolveChaseFraming, resolveEnvironment, resolveQrFlags, resolveSemanticRegion, sampleAuraVoiceBridgeAtTime, sampleCameraPath, sampleShotPlaybackPlan, sampleVisemeTrack, scatterWindOffset, scene, sceneKits, SCREEN_FEEL_BLACKBOARD_KEY, segments, setCompilerImpl, shadows, skyBandCountForRamp, snapshotDiagnostics, solar, solveCombatFrameData, solvePlatformerMotion, sprite, sprites, StubActorAnimationApi, StubAppAtmosphere, StubAppEffects, stubCameraRigFactories, StubFeelBus, StubLightingRuntime, StubModelMaterialHandle, StubPostSurface, StubTimeController, surfaces, text3D, timeline, tsl, ui, updateCompiledScene, validateAuraVoiceBridgePackage, validateCombatFrameData, vehicleChassisSpecFromBounds, WIND_CHUNK, workflows, worldQueriesSlot } from "../agent-api/index.js";
+export { AnimationController, appExtensionsAll, asRuntimeCompiled, atmosphere, auditArtDirection, AuraAdvancedLightingUnavailableError, AuraColorParseError, AuraSceneBuilder, batched, bindGameTouchControls, bindRuntimeCompiled, blendSkyBandColor, camera, cameras, captionCueAtTime, captureFromUrl, characterAssembly, characters, charts, checkSpatialInvariants, city, clearFocus, Clock, cloneSkinned, combatFrameAdvantage, compilePromptEpisodePlan, compilePromptPlanV2, compilerSlot, compileScene, composeWorldMatrix, compute, computeLineDistances, createAnimationPerformanceCoverage, createAnimationRenderOutputPackageMetadata, createArchitectureKit, createAssetDiagnostics, createAudioStemManifest, createAuraApp, createAuraRouteHealthSnapshot, createAuraText3DGeometry, createAuraVoiceBridgePackage, createAuraVoiceVisemeTrack, createCameraPathFromPreset, createCinematicKit, createCollisionLayers, createCombatAi, createDiagnosticsPanel, createDigitalTwinKit, createEnvironment, createFightingGameKit, createFrameLoop, createGame, createGameApp, createGameArcadeVehicle, createGameAudio, createGlbBlendshapeVisemeCue, createInitialDiagnostics, createMeshSurfaceQuery, createPrimitiveMouthVisemeCues, createProductConfiguratorKit, createProductionRuntimeCollectedLights, createPromptAnimationDeterministicScreenshotFixtureMetadata, createShotPlaybackPlan, createSmartCityKit, createVehicleChassis, createVehicleDriverAi, decomposeMatrix, defineAuraAssets, defineDubMap, defineModelAssets, definePromptPlan, DIAGNOSTIC_ONLY_FIELDS, DIAGNOSTICS_SECTION_KEYS, diagnosticsSectionsAll, distanceLod, distributeInRegion, effects, enforceFrameBudget, environments, eulerToQuaternion, fat, fitSizeToRegion, focusCameraIntent, focusObject, focusSemanticRegion, game, gameFeel, games, geometry, glbVisemeBlendshapeExample, groundedFittedModelPosition, groundedRenderedAssetPlacement, group, groups, helpers, installShotPlayback, instances, interactions, labels, lights, line, lines, lookLint, looks, loop, material, model, modelsEnabledFromUrl, nodeHandleExtensionFor, nodeHandleExtensionsAll, nodeHandlerFor, nodeHandlersAll, normalizeLinePositions, optionCoverageRows, parseAuraColor, parseAuraColorSrgb, particles, physics, placedBounds, placedBoundsFromAsset, planLayeredSceneComposition, planScatterInstances, planSkyBackdrop, platformerCompositionSpec, points, pointStreamOf, postPresets, prefabs, primitiveMouthVisemeExample, primitives, product, promptPlanToScene, promptRecipes, raycast, raycastFirst, registerAppExtension, registerDiagnosticsSection, registerEnvironmentSource, registerLookLintRule, registerNodeHandleExtension, registerNodeHandler, registerOptionCoverage, renderer, resolveBoundsAnchor, resolveCameraFrame, resolveChaseFraming, resolveEnvironment, resolveQrFlags, resolveSemanticRegion, sampleAuraVoiceBridgeAtTime, sampleCameraPath, sampleShotPlaybackPlan, sampleVisemeTrack, scatterWindOffset, scene, sceneKits, SCREEN_FEEL_BLACKBOARD_KEY, segments, setCompilerImpl, shadows, skyBandCountForRamp, snapshotDiagnostics, solar, solveCombatFrameData, solvePlatformerMotion, sprite, sprites, StubActorAnimationApi, StubAppAtmosphere, StubAppEffects, stubCameraRigFactories, StubFeelBus, StubLightingRuntime, StubModelMaterialHandle, StubPostSurface, StubTimeController, surfaces, text3D, timeline, tsl, ui, updateCompiledScene, validateAuraVoiceBridgePackage, validateCombatFrameData, vehicleChassisSpecFromBounds, WIND_CHUNK, workflows, worldQueriesSlot } from "../agent-api/coreExports.js";
 export type { AuraModelAssetEntry, AuraModelAssetRefs, AuraModelAssetSet, AuraModelAssetsOptions, AuraSceneInit, A3DAppLifecycleSnapshot, A3DDisposable, AnyNodeHandler, AppExtension, ArtDirectionViolation, AuraActorAnimationApi, AuraActorAnimationStateSnapshot, AuraAnimationAssetLike, AuraAnimationDiagnostics, AuraAntiAliasMode, AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions, AuraApp, AuraAppAtmosphere, AuraAppEffects, AuraAppExtensionMap, AuraAppTarget, AuraAssetBudget, AuraAssetDecodersOption, AuraAssetDefinition, AuraAssetLodLevel, AuraAssetLodOption, AuraAssetMap, AuraAssetRef, AuraAssetRefIdentity, AuraAssetRequiredDecoder, AuraAssetsOption, AuraAssetVariants, AuraAutoExposureOptions, AuraBatchedGeometryInput, AuraBatchedMeshHandle, AuraBatchedMeshMode, AuraBatchedMeshOptions, AuraBatchedNode, AuraBiomeId, AuraBiomeRig, AuraBodyHandle, AuraBoneAttachSpec, AuraBoneMaskSpec, AuraBoneSocket, AuraCameraController, AuraCameraLayer, AuraCameraOption, AuraCameraPose, AuraCameraRailOptions, AuraCameraRig, AuraCameraRigContext, AuraCameraRigFactories, AuraCameraSequence, AuraCameraSequencePlayback, AuraCameraShot, AuraCameraSpec, AuraCameraSubject, AuraCompiledFeature, AuraComputeBuffer, TslCompileResult, TslEvalContext, TslInput, TslMaterialNodeOptions, TslType, TslUniformKind, TslUniformOptions, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface, AuraCreateAppAnimationOptions, AuraCustomGeometrySpec, AuraCustomPostPass, AuraDecalOptions, AuraDegradation, AuraDegradationCode, AuraDiagnostics, AuraDiagnosticsSectionKey, AuraDirectionalShadowOptions, AuraEaseName, AuraEffectInstanceHandle, AuraEffectsDiagnostics, AuraEnvironmentSource, AuraEnvironmentSourceKind, AuraEnvironmentSourceResolution, AuraEulerOrder, AuraFatLineOptions, AuraFeelBus, AuraFeelEventSpec, AuraFovKickLayer, AuraHeightFogSpec, AuraHeightQuery, AuraHelperBaseOptions, AuraInstancedBufferView, AuraInstancedGeometryInput, AuraInstancedMeshBoundingSphere, AuraInstancedMeshHandle, AuraLightingDiagnostics, AuraLightingModel, AuraLightingOptions, AuraLightingRuntime, AuraLightsApiAdditions, AuraLineNode, AuraLineOptions, AuraLinePositionsInput, AuraLocalShadowOptions, AuraLookDiagnostics, AuraLookId, AuraLookLintCode, AuraLookLintContext, AuraLookLintFinding, AuraLookLintRule, AuraLookNode, AuraLookOverrides, AuraLoopOptions, AuraMaterialDiagnostics, AuraMaterialSpec, AuraMaterialTextureSlot, AuraModelColliderOption, AuraModelLodOption, AuraModelMaterialHandle, AuraModelMaterialOverride, AuraNamedAnimationClipDefinition, AuraNodeHandleExtensionMap, AuraNodeInput, AuraNodeKindMap, AuraOutputDiagnostics, AuraOutputOptions, AuraOutputOverlay, AuraOutputSurface, AuraPhysicsRuntime, AuraPointsNode, AuraPointsOptions, AuraPointStreamColorFormat, AuraPointStreamControls, AuraPointStreamDirtyRange, AuraPointStreamHandle, AuraPointStreamLease, AuraPointStreamNodeSpec, AuraPointStreamSpec, AuraPointStreamStats, AuraPointStreamWriteOptions, AuraPostDiagnostics, AuraPostPreset, AuraPostPresetId, AuraPostSurface, AuraPunchLayer, AuraQuat, AuraRendererMaterialOptions, AuraResolvedClipInfo, AuraResolvedMaterialInfo, AuraRootLodLevelSpec, AuraRootMotionSpec, AuraRootVec3, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistryV2, AuraSceneNode, AuraSceneSnapshot, AuraScreenFeelUniforms, AuraShadowOptions, AuraSkyNode, AuraSkySpec, AuraSkySunSpec, AuraSpriteNode, AuraSpriteOptions, AuraStudioLookId, AuraTimeController, AuraToneMappingOperator, AuraTransformSpec, AuraTraumaLayer, AuraVec3, AuraVfxEffectSpec, AuraVfxKind, AuraVolumetricFogSpec, AuraWindSpec, AuraWorldQualityTier, AuraWorldQueries, AuraWorldTransform, CameraPath, CameraPresetId, CaptureContext, CharacterAssemblyPlan, ClonedSkinnedModel, CloneSkinnedModelInput, CloneSkinnedOptions, CombatAi, CombatAiAggression, CombatFrameAdvantage, CombatFrameData, CompiledActor, CompiledScene, CompilerImpl, CreateGameOptions, DiagnosticsSection, DriverRoute, FightingGameSnapshot, FocusResult, FrameLoopCallback, FrameLoopFrame, FrameLoopOptions, FrameLoopSnapshot, FrameLoopSource, Game, GameAcceptance, GameArcadeVehicle, GameArcadeVehicleInput, GameArcadeVehicleState, GameAudio, GameAudioContextLike, GameAudioOptions, GameBeacon, GameBudgets, GameCombatEvent, GameCombatMove, GameCombatWorld, GameCombatWorldSnapshot, GameEffectsController, GameEntryV2, GameFallingBlockAction, GameFallingBlocksEvent, GameFallingBlocksSnapshot, GameFxKind, GameFxLayer, GameGenre, GameInputController, GameInputReplayEvent, GameInputReplayPlan, GameKitRect, GamePlatformerSnapshot, GameRacingKit, GameRacingSnapshot, GameScenario, GameSession, GameSessionState, GameShell, GameShellLayout, GroundRaycaster, Hud, HudMountOptions, HudWidgetSpec, MeshSurfaceQuery, NodeHandleExtension, NodeHandler, OptionCoverageRow, PauseReason, QrFlagInput, RebuildTier, RenderSourceContributions, RouteHealthQualityGate, RuntimeCompiledSceneInternals, RuntimeNodeHandleLike, SceneCompileContext, SceneQueryHit, SceneQueryTarget, SceneRay, SceneRaycastCamera, SceneRaycastInput, SceneRaycastOptions, SemanticRegion, SurfaceSample, TouchControls, TouchPreset, TransitionSpec, VehicleChassis, VehicleDriverAi, VehiclePose, VehicleSurface, VehicleVec3 } from "../agent-api/index.js";
 // `model.unverifiedUrl(url, options)`: a model loaded from a URL with no SHA-256 (docs/api/parity-loading.md).
 export type { AuraUnverifiedModelUrlOptions } from "../agent-api/index.js";
@@ -26,35 +26,35 @@ export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingO
 // `environments.hdri({ url })`: an HDR environment from a URL (docs/api/parity-loading.md).
 export type { AuraHdriBuilder, AuraHdriUrlOptions } from "../agent-api/index.js";
 // Opt-in spatial DOM capability and scene-driven debug helpers.
-export { loadFont } from "../agent-api/index.js";
+export { loadFont } from "../agent-api/coreExports.js";
 // Solver-independent runtime adapter; callers provide the physics world.
-export { AURA_SPEC_CONSTRUCTIBLE_SHAPES, createPhysicsRuntime } from "../agent-api/index.js";
+export { AURA_SPEC_CONSTRUCTIBLE_SHAPES, createPhysicsRuntime } from "../agent-api/coreExports.js";
 export type { AuraWorldTextOptions, FontAsset, FontAssetMetadata, FontLoadOptions, FontLoaderPlatform, LoadedFont, TextDirection } from "../agent-api/index.js";
-export { SPATIAL_DOM_LABEL_CAPABILITY } from "../agent-api/index.js";
+export { SPATIAL_DOM_LABEL_CAPABILITY } from "../agent-api/coreExports.js";
 export type { AuraDynamicHelper, AuraDynamicHelperOptions } from "../agent-api/index.js";
 // three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
 export type { AuraBoxHelperOptions, AuraCameraHelperMatrix, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "../agent-api/index.js";
 export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "../agent-api/index.js";
-export { bindOrbitPointer, createOrbitRig } from "../agent-api/index.js";
-export { bindPointerInteractions } from "../agent-api/index.js";
+export { bindOrbitPointer, createOrbitRig } from "../agent-api/coreExports.js";
+export { bindPointerInteractions } from "../agent-api/coreExports.js";
 export type { AuraPointerInteractionApp, AuraPointerInteractionBindOptions, AuraPointerInteractionEvent, AuraPointerInteractionPhase } from "../agent-api/index.js";
-export { PointCloudIndex, InstanceIndex, pixelTolerance, createSpatialPicker, bindSpatialPicking, worldToCss, cssToNdc, planLabelOverlay, createLabelOverlay, measureDistance, measurePointFromHit, createDistanceAnnotation, createPointAnnotation, annotationOverlayLabel, serializeAnnotation, parseAnnotation } from "../agent-api/index.js";
+export { PointCloudIndex, InstanceIndex, pixelTolerance, createSpatialPicker, bindSpatialPicking, worldToCss, cssToNdc, planLabelOverlay, createLabelOverlay, measureDistance, measurePointFromHit, createDistanceAnnotation, createPointAnnotation, annotationOverlayLabel, serializeAnnotation, parseAnnotation } from "../agent-api/coreExports.js";
 export type { PickRay, PickTolerance, PointPickOptions, PointPickHit, PointCloudIndexOptions, InstanceLocalBounds, InstancePickOptions, InstancePickHit, InstanceIndexOptions, SpatialPickViewport, SpatialPickOptions, SpatialPointHit, SpatialInstanceHit, SpatialPickHit, SpatialPickerSources, SpatialPicker, SpatialPickEventType, SpatialPickEvent, SpatialPickBindOptions, SpatialPickBinding, CssViewport, CssProjection, OverlayLabel, PlacedOverlayLabel, LabelOverlayOptions, LabelOverlay, MeasurePoint, AnnotationRecord, AnnotationOptions } from "../agent-api/index.js";
 export type { AuraOrbitRig, OrbitRigOptions } from "../agent-api/camera/rigs/orbit.js";
 // QA and replay kit (docs/api/qa-kit.md).
 export { analyzeQaAudioSamples, createCountedRng, createFixedStepLoop, createQaOfflineAudio, createQaRunMonitor, findNonFinitePaths, fixedStepLoop, hashQaPixels, installQaHooks, installQaTelemetryHooks, installVirtualGamepads, qaErrorGlobalName, qaHookGlobalName, readQaParams } from "../qa/index.js";
 export type { FixedStepLoop, FixedStepLoopOptions, InstalledQaHooks, InstalledQaTelemetryHooks, QaAudioTelemetry, QaCountedRng, QaFindNonFiniteOptions, QaFrameSample, QaFrameTiming, QaHookApp, QaHooks, QaHooksOptions, QaNonFiniteEntry, QaOfflineAudio, QaOfflineAudioBufferLike, QaOfflineAudioContextFactory, QaOfflineAudioContextLike, QaOfflineAudioOptions, QaParamSchema, QaParamSpec, QaParamValues, QaPixelDigest, QaPixels, QaRunMonitor, QaRunMonitorOptions, QaStandardHooks, QaStepTiming, QaStuckStatus, QaTelemetryHooks, QaTelemetryHooksOptions, QaTelemetryMethods, QaTelemetrySnapshot, QaVirtualGamepadButtonSnapshot, QaVirtualGamepadSnapshot, QaVirtualGamepads, QaVirtualGamepadsOptions, QaVirtualPadButton, QaVirtualPadSlot } from "../qa/index.js";
 // Skinned and typed GLB actors: attach them to the app render loop (docs/api/skinned-actors.md).
-export { attachRootRenderSource } from "../agent-api/index.js";
+export { attachRootRenderSource } from "../agent-api/coreExports.js";
 export type { RootRenderSourceBridge, TypedGLBActor } from "../agent-api/index.js";
 // ── Former deprecated union (§6.6 step 3). The deprecated root values were removed in 5.0.0
 // (docs/migration/4-to-5.md, B14); what remains here is live or type-only. ──
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { createScatterRandom, mergeStatic, mergeStaticByKey, scatterAlongPath, scatterInArea, scatterTransforms, splitScatterByDistance } from "../agent-api/index.js";
+export { createScatterRandom, mergeStatic, mergeStaticByKey, scatterAlongPath, scatterInArea, scatterTransforms, splitScatterByDistance } from "../agent-api/coreExports.js";
 export type { AuraMergeStaticOptions, AuraScatterAlongPathOptions, AuraScatterArea, AuraScatterExclusion, AuraScatterInAreaOptions, AuraScatterPoint, AuraScatterRange, AuraScatterSide, AuraStaticPart } from "../agent-api/index.js";
 export type { A3DEnvironment } from "../agent-api/index.js";
 
-export { AnimationAction } from "../agent-api/index.js";
+export { AnimationAction } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
 export type { AuraColor } from "../agent-api/index.js";
 /** @deprecated Internal or advanced helper outside the supported authoring path; no replacement. Type-only export retained in 5.0.0 (public signatures and `@aura3d/react` still reference these types); removal no earlier than 6.0.0. */
@@ -70,43 +70,43 @@ export type { AuraLightNode } from "../agent-api/index.js";
 /** @deprecated Internal or advanced helper outside the supported authoring path; no replacement. Type-only export retained in 5.0.0 (public signatures and `@aura3d/react` still reference these types); removal no earlier than 6.0.0. */
 export type { AuraModelOptions } from "../agent-api/index.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { AuraNodeBuilder } from "../agent-api/index.js";
+export { AuraNodeBuilder } from "../agent-api/coreExports.js";
 /** @deprecated Internal or advanced helper outside the supported authoring path; no replacement. Type-only export retained in 5.0.0 (public signatures and `@aura3d/react` still reference these types); removal no earlier than 6.0.0. */
 export type { AuraPerformanceQuality } from "../agent-api/index.js";
 /** @deprecated Internal or advanced helper outside the supported authoring path; no replacement. Type-only export retained in 5.0.0 (public signatures and `@aura3d/react` still reference these types); removal no earlier than 6.0.0. */
 export type { AuraPrimitiveNode } from "../agent-api/index.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { character } from "../agent-api/index.js";
+export { character } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { collectAuraSceneEvidence } from "../agent-api/index.js";
+export { collectAuraSceneEvidence } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { collectPromptAnimationEvidence } from "../agent-api/index.js";
+export { collectPromptAnimationEvidence } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { compilePromptPlan } from "../agent-api/index.js";
+export { compilePromptPlan } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { createAnimationController } from "../agent-api/index.js";
+export { createAnimationController } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { createCaptionTimingProof } from "../agent-api/index.js";
+export { createCaptionTimingProof } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { decals } from "../agent-api/index.js";
+export { decals } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { editor } from "../agent-api/index.js";
+export { editor } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { evaluatePromptAnimationPublishReadiness } from "../agent-api/index.js";
+export { evaluatePromptAnimationPublishReadiness } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
 export type { GamePlatformerEvent } from "../agent-api/index.js";
 /** @deprecated Internal or advanced helper outside the supported authoring path; no replacement. Type-only export retained in 5.0.0 (public signatures and `@aura3d/react` still reference these types); removal no earlier than 6.0.0. */
 export type { CharacterAssemblyValidationReport } from "../agent-api/index.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { navigation } from "../agent-api/index.js";
+export { navigation } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { sky } from "../agent-api/index.js";
+export { sky } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { validatePlatformerMotion } from "../agent-api/index.js";
+export { validatePlatformerMotion } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { water } from "../agent-api/index.js";
+export { water } from "../agent-api/coreExports.js";
 // Live public path (not deprecated): documented and used by shipped templates, games or skills.
-export { weather } from "../agent-api/index.js";
+export { weather } from "../agent-api/coreExports.js";
 
 // ── Lane-facing leaves consumed by shipped tests (prd02/prd03 contract
 // impls) — these names live on leaf modules, not the agent-api barrel, so
@@ -141,7 +141,7 @@ export {
   racketSports,
   solveArmElbow,
   stepRacketBallPhysics
-} from "../agent-api/index.js";
+} from "../agent-api/coreExports.js";
 export type {
   ArcadeKartGameKit,
   ArcadeKartGameKitOptions,
@@ -203,28 +203,35 @@ export { clearGlbResourceCache, configureGlbResourceCache, GLB_RESOURCE_CACHE_DE
 export type { GlbResourceCacheOptions, GlbResourceCacheSnapshot } from "../production-runtime/GlbResourceCache.js";
 // GU47 pass 4 (game-lane handoffs): cinematic letterbox bars (`controller.addLayer`, release / open) and the rain and
 // snow option type (size, seed).
-export { createCinematicBarsLayer } from "../agent-api/index.js";
+export { createCinematicBarsLayer } from "../agent-api/coreExports.js";
 export type { AuraCinematicBarsLayer, AuraCinematicBarsOptions } from "../agent-api/index.js";
 export type { AuraWeatherEffectOptions } from "../agent-api/nodes/effects.js";
 
 // threejs-parity ST-01 (lane L4): the `texture.*` namespace + live handle type.
-export { texture, TextureHandle } from "../agent-api/index.js";
+export { texture, TextureHandle } from "../agent-api/coreExports.js";
 export type { AuraNativeTextureLoadOptions } from "../agent-api/index.js";
 // threejs-parity SC-04: WebXR entry points.
-export { xr } from "../agent-api/index.js";
+export { xr } from "../agent-api/coreExports.js";
 export type { AuraXRPlaneMeshOptions, AuraXRPoseEvent } from "../agent-api/index.js";
-export { gaussianSplat, gaussianSplatBackendDiagnostic } from "../agent-api/index.js";
+export { gaussianSplat, gaussianSplatBackendDiagnostic } from "../agent-api/coreExports.js";
 export type { AuraGaussianSplatBackendDiagnostic, AuraGaussianSplatColorSpace, AuraGaussianSplatFormat, AuraGaussianSplatNode, AuraGaussianSplatOptions } from "../agent-api/index.js";
-export { scalarVolume } from "../agent-api/index.js";
+export { scalarVolume } from "../agent-api/coreExports.js";
 export type { AuraScalarVolumeFormat, AuraScalarVolumeNode, AuraScalarVolumeOptions } from "../agent-api/index.js";
-export { clipping, AuraClipGroup } from "../agent-api/index.js";
+export { clipping, AuraClipGroup } from "../agent-api/coreExports.js";
 export type { AuraClipPlane, AuraClipScope, AuraClipOptions, AuraGlobalClipOptions, AuraClipGroupSnapshot } from "../agent-api/index.js";
 export type { AuraXRButtonHandle, AuraXRButtonOptions, AuraXRDeviceBridge, AuraXREnterResult, AuraXREventMap, AuraXREventName, AuraXRFrameEvent, AuraXRMode, AuraXRRuntime, AuraXRSceneHelperOptions, AuraXRSceneHelpers, AuraXRSessionInit, AuraXRSessionProvenance, AuraXRVisual } from "../agent-api/index.js";
 export type { AuraTextureRef, AuraTextureWrapMode, AuraTextureMinFilter, AuraTextureMagFilter, AuraTextureColorSpace, AuraTextureDataOptions, AuraTextureCanvasOptions, AuraTextureVideoOptions, AuraTextureCompressedOptions, AuraTextureDepthOptions, AuraTextureCubeOptions, AuraTextureDataArrayOptions, AuraTextureLoadOptions } from "../agent-api/index.js";
 export type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination } from "../agent-api/nodes/types/runtime.js";
 // 5.1 additive: renderer counters type that `app.info` returns, and the `app.precompile()` result.
 export type { AuraRendererInfo, AuraPrecompileResult } from "../agent-api/nodes/types/runtime.js";
-export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "../agent-api/index.js";
+/** @deprecated Import AuraMatcapMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraMatcapMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraDepthPreviewMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraDepthPreviewMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraDistanceMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraDistanceMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraShadowMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraShadowMaterialOptions } from "./renderer.js";
 // camera.frame geometry (docs/agents/api-signatures.md): pure bounds + lens + aspect + fill -> pose.
 export { frameCameraPose, measureFrameFill } from "../agent-api/camera/frameSubject.js";
 export type { AuraFrameAngle, AuraFrameBounds, AuraFramePose, AuraFramePoseOptions } from "../agent-api/camera/frameSubject.js";
@@ -234,16 +241,58 @@ export type { AuraCameraAutoOptions } from "../agent-api/camera/autoFrame.js";
 export { computeCameraClearance } from "../agent-api/camera/clearance.js";
 export type { AuraCameraClearanceBox, AuraCameraClearanceCircle, AuraCameraClearanceMode, AuraCameraClearanceObstacle, AuraCameraClearanceOptions, AuraCameraClearanceResult, AuraCameraClearanceVerticalExtent } from "../agent-api/camera/clearance.js";
 export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOptions } from "../agent-api/nodes/effects.visual.js";
-export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
-export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
+/** @deprecated Import AuraCausticsMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraCausticsMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraLightBeamMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraLightBeamMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraStrataMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraStrataMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraStrataSlopeOptions from @aura3d/engine/renderer. */
+export type { AuraStrataSlopeOptions } from "./renderer.js";
+/** @deprecated Import AuraClassicMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraClassicMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraClassicTexCoords from @aura3d/engine/renderer. */
+export type { AuraClassicTexCoords } from "./renderer.js";
+/** @deprecated Import AuraClassicTexture from @aura3d/engine/renderer. */
+export type { AuraClassicTexture } from "./renderer.js";
+/** @deprecated Import AuraClassicToonOptions from @aura3d/engine/renderer. */
+export type { AuraClassicToonOptions } from "./renderer.js";
+/** @deprecated Import AuraLambertMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraLambertMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraPhongMaterialOptions from @aura3d/engine/renderer. */
+export type { AuraPhongMaterialOptions } from "./renderer.js";
+/** @deprecated Import AuraShaderHook from @aura3d/engine/renderer. */
+export type { AuraShaderHook } from "./renderer.js";
+/** @deprecated Import AuraShaderHookChunk from @aura3d/engine/renderer. */
+export type { AuraShaderHookChunk } from "./renderer.js";
+/** @deprecated Import AuraShaderHookSource from @aura3d/engine/renderer. */
+export type { AuraShaderHookSource } from "./renderer.js";
+/** @deprecated Import ShadowView from @aura3d/engine/renderer. */
+export type { ShadowView } from "./renderer.js";
+/** @deprecated Import ShadowViewMap from @aura3d/engine/renderer. */
+export type { ShadowViewMap } from "./renderer.js";
+/** @deprecated Import AuraStrokeSource from @aura3d/engine/renderer. */
+export type { AuraStrokeSource } from "./renderer.js";
+/** @deprecated Import AuraLineNodes from @aura3d/engine/renderer. */
+export type { AuraLineNodes } from "./renderer.js";
+/** @deprecated Import MaterialBindings from @aura3d/engine/renderer. */
+export type { MaterialBindings } from "./renderer.js";
+/** @deprecated Import NativeImageParser from @aura3d/engine/renderer. */
+export type { NativeImageParser } from "./renderer.js";
+/** @deprecated Import AuraShaderHookStages from @aura3d/engine/renderer. */
+export type { AuraShaderHookStages } from "./renderer.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";
 export type { AuraXRControllerProfile, AuraXRControllerResponse } from "../agent-api/xr/XRInputRig.js";
 export type { AuraXRHandSkin } from "../agent-api/xr/XRHandSkin.js";
 
 export { shadowViewer } from "../agent-api/nodes/shadowViewer.js";
-export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
 
-export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "../agent-api/nodes/strokes.js";
-export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
-export { clips, materials, type MaterialBindings } from "@aura3d/assets/browser";
-export type { NativeImageParser } from "@aura3d/assets/importers";
+export { strokePath, strokeSegments, wireframeStrokeGeometry } from "../agent-api/nodes/strokes.js";
+export { clips, materials } from "@aura3d/assets/runtime";
+
+export { probes, lighting } from "../agent-api/coreExports.js";
+
+export { defineModelViewer } from "./defineModelViewer.js";
+export { defineStage } from "./defineStage.js";
+
+export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";

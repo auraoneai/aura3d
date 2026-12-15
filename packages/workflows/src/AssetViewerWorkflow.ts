@@ -1,4 +1,3 @@
-import { createRenderableScene, loadRenderableAsset } from "@aura3d/assets/browser";
 import type { LoadRenderableAssetOptions } from "@aura3d/assets/browser";
 import { createWorkflowDiagnostics } from "./WorkflowDiagnostics";
 import type { AssetViewerWorkflowOptions, AssetViewerWorkflowResult } from "./WorkflowTypes";
@@ -11,7 +10,9 @@ export async function createAssetViewerWorkflow(options: AssetViewerWorkflowOpti
     manager: options.manager,
     type: options.type
   };
-  const asset = await loadRenderableAsset(options.url, loadOptions);
+  const url = options.url;
+  const { createRenderableScene, loadRenderableAsset } = await import("./assetViewerLoaders.js");
+  const asset = await loadRenderableAsset(url, loadOptions);
   const scene = await createRenderableScene(asset, {
     camera: options.camera ?? "auto-frame",
     lighting: options.lighting ?? "studioProduct",

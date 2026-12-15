@@ -197,7 +197,7 @@
   },
   "imports": {
     "#aura3d/ensure-physics": {
-      "browser": "./dist/engine/public/browser-physics.js",
+      "browser": "./dist/engine/public/browser-physics-init.js",
       "default": "./dist/physics/ensure.js"
     },
     "#aura3d/legacy-physics-access": {

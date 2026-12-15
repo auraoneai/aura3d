@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { createAnimationController, createFixedStepLoop, type AuraVec3 } from "@aura3d/engine";
 import { createGame } from "@aura3d/engine/game";
 import marketing from "../../../marketing/package.json";
@@ -25,7 +26,7 @@ Object.assign(window, { __auraShowcase: state, __a3dWowRuntime: state });
 
 async function openDeck() {
   const game = createGame({
-    id: "ember-courier", target: viewport, scene: buildStage, renderer: { backend: "webgl2" },
+    id: "ember-courier", target: viewport, scene: buildStage, renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "webgl2" },
     pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1.12, dither: true },
     // The deck is dry steel: frame-wide screen-space reflections would make it read wet at the chase camera's grazing
     // angle. (The 6.0 walkway puddles are gone: under the night grade they read as flat black holes in the plates, and
@@ -84,9 +85,12 @@ async function openDeck() {
     facing = Math.PI;
     launch.blur();
   }
-  launch.addEventListener("click", start);
-  element("restart").addEventListener("click", () => { reset(); start(); });
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  launch.addEventListener("click", start, { signal });
+  element("restart").addEventListener("click", () => { reset(); start(); }, { signal });
   function step(dt: number) {
+    if (signal.aborted) return;
     const input = game.input;
     if (!input) return;
     if (input.consume("restart")) { reset(); return; }
@@ -148,6 +152,7 @@ async function openDeck() {
   }
   const loop=createFixedStepLoop({ stepSeconds:1/60, isActive:()=>state.status==="running"&&!game.session.paused,step });
   app.onFrame(({frame,dt,time})=>{
+    if (signal.aborted) return;
     state.frames=state.frameCount=frame;
     pose(Math.min(dt,0.12));
     if(!firstPresented || time<nextRead) return;
@@ -163,16 +168,29 @@ async function openDeck() {
       launch.disabled=false; status.textContent=""; loop.start();
     }
   });
-  reduced.addEventListener("change",()=>{state.reducedMotion=reduced.matches;});
+  reduced.addEventListener("change",()=>{state.reducedMotion=reduced.matches;}, { signal });
   app.onDeviceLost(()=>fail("Graphics device lost."));
-  app.onDeviceRestored(()=>{state.status="loading";state.error="";});
-  window.addEventListener("pagehide",e=>{if(!e.persisted){loop.stop();game.dispose();}});
+  app.onDeviceRestored(()=>{if (!signal.aborted) {state.status="loading";state.error="";}});
+  // A host can dispose the app directly without navigating away. The simulation
+  // owns a separate frame callback. createGame handles shell disposal.
+  app.onRenderTermination?.(event => {
+    if (event.state !== "disposed") return;
+    state.status = "disposed";
+    delete document.body.dataset.sceneReady;
+    lifetime.abort();
+    loop.stop();
+    controller.dispose();
+  });
+  window.addEventListener("pagehide", e => {
+    if (!e.persisted) void game.dispose();
+  }, { signal });
   reset();
   game.start();
   await game.ready();
-  firstPresented=true;
+  if (!signal.aborted) firstPresented=true;
 }
 function fail(error:unknown) {
+  if (state.status === "disposed") return;
   state.status="error";state.error=error instanceof Error?error.message:String(error);
   delete document.body.dataset.sceneReady;
   status.textContent="The relay deck could not start. Reload to reconnect.";

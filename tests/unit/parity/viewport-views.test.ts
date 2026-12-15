@@ -1207,11 +1207,37 @@ describe("Renderer native drawing-path integration", () => {
           depthFormat: "depth24plus-stencil8", depthAttachmentView: {}, depthSampleView: {},
           loadOp: "load", depthClearValue: 1, stencilClearValue: 0, submit };
       } });
-      expect(renderer.render({ source, target }).drawingPath).toMatchObject({ requested: mode, active: mode, triangles: 1 });
+      const viewport = rect(0, 0, 17, 11);
+      expect(() => renderer.render({ source, target, viewport, loadOps: { depth: "load" } })).toThrow(/load operations/);
+      expect(() => renderer.render({ source, target, viewport: rect(0, 0, 80, 40) })).toThrow(/viewport or scissor/);
+      expect(renderer.render({ source, target, viewport, scissor: viewport, loadOps: { color: "clear" } }).drawingPath)
+        .toMatchObject({ requested: mode, active: mode, triangles: 1 });
       expect(submit).toHaveBeenCalledTimes(1);
       expect(fake.submissions).toHaveLength(1);
       expect(attachment.written).toEqual([null]);
       expect(fake.passes.at(-2)!.depthStencilAttachment).toMatchObject({ depthLoadOp: "clear", stencilLoadOp: "clear" });
+    } finally { renderer.dispose(); }
+  });
+
+  it("submits meshlet culling and resolves a multisampled offscreen HDR view", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 80, height: 40, drawingPath: { mode: "meshlet", allowFallback: false } });
+    const device = renderer.device as MockRenderDevice;
+    const fake = makeNative();
+    attachNative(device, fake);
+    const target = device.createRenderTarget({ width: 17, height: 11, depth: "texture", format: "rgba16f", sampleCount: 4 });
+    const submit = vi.fn(), resolveView = {}, colorView = {};
+    Object.assign(device, { getNativeDeferredSurface: () => ({
+      generation: 1, width: 17, height: 11, sampleCount: 4, colorFormat: "rgba16float", colorView, resolveView,
+      depthFormat: "depth24plus-stencil8", depthAttachmentView: {}, depthSampleView: {},
+      loadOp: "load", depthClearValue: 1, stencilClearValue: 0, submit
+    }) });
+    try {
+      const result = renderer.render({ source: { renderItems: [triangle()], cameraPolicy: "identity" }, target });
+      expect(result.drawingPath).toMatchObject({ requested: "meshlet", active: "meshlet", computeDispatches: 1, submittedMeshlets: 1 });
+      const attachments = fake.passes.at(-1)!.colorAttachments as { view: object; resolveTarget: object }[];
+      expect(attachments[0]!.view).toBe(colorView);
+      expect(attachments[0]!.resolveTarget).toBe(resolveView);
+      expect(submit).toHaveBeenCalledTimes(1);
     } finally { renderer.dispose(); }
   });
 

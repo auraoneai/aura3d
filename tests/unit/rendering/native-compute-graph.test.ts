@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ComputeBuffer, ComputePipeline, ComputeSampler, createComputeContext } from "../../../packages/rendering/src/compute/ComputeContext.js";
-import type { ComputeGPUDeviceLike, ComputeRenderOwner } from "../../../packages/rendering/src/compute/types.js";
+import type { ComputeGPUDeviceLike, ComputeRenderOwner, ComputePipelineSpec } from "../../../packages/rendering/src/compute/types.js";
 import type { RenderBuffer } from "../../../packages/rendering/src/RenderDevice.js";
 import { Texture } from "../../../packages/rendering/src/Texture.js";
 import { compileShaderGraph, packShaderGraphStorage, shaderGraphStorageLayout, type ShaderGraphDocument } from "../../../packages/rendering/src/program/ShaderGraphCompiler.js";
@@ -246,6 +246,27 @@ describe("compiled graph compute bindings", () => {
     const fakePipeline = new ComputePipeline(f.ctx, 99, f.pipeline.native, { entryPoint: "main", workgroupSize: [4, 1, 1], bindings: f.pipeline.bindings, label: undefined });
     expect(() => f.ctx.dispatch({ pipeline: fakePipeline, bindings: {}, workgroups: [1] })).toThrow(/not created by this compute context/);
     expect(f.submissions).toHaveLength(0);
+  });
+
+  it.each(["2d-array", "3d"] as const)("rejects incompatible %s storage allocations before encoding", dimension => {
+    const f = graphFixture();
+    const texture = new Texture({ width: 2, height: 2, dimension, usage: ["storage"],
+      ...(dimension === "3d" ? { depth: 3 } : { layers: 3 }) });
+    const native = f.owner.getNativeTexture(texture);
+    const spec = { wgsl: "@compute @workgroup_size(1) fn main() {}",
+      bindings: [{ binding: 0, type: "storage-texture", viewDimension: dimension }] } satisfies ComputePipelineSpec;
+    expect(() => f.ctx.createPipeline({ ...spec, bindings: [{ ...spec.bindings[0]!, viewDimension: "cube" as const }] })).toThrow(/cube storage/);
+    const pipeline = f.ctx.createPipeline(spec);
+    const run = () => f.ctx.dispatch({ pipeline, bindings: { 0: texture }, workgroups: [1] });
+    Object.assign(native, { dimension: dimension === "3d" ? "2d" : "3d" });
+    expect(run).toThrow(/native texture dimension/);
+    Object.assign(native, { dimension: dimension === "3d" ? "3d" : "2d", depthOrArrayLayers: 2 });
+    expect(run).toThrow(/layer count/);
+    expect(f.submissions).toHaveLength(0);
+    Object.assign(native, { depthOrArrayLayers: 3 });
+    run();
+    expect(f.submissions).toHaveLength(1);
+    f.ctx.dispose(); texture.dispose();
   });
 
   it("checks actual native allocation sample count, mip count, usage, format and ownership", () => {

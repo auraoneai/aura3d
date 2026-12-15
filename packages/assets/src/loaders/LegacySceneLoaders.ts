@@ -1,3 +1,4 @@
+import { LDrawPalette, type LDrawColor } from "./LDrawPalette";
 import { asNode, asNums, indexedFaces, vrmlPrimitive, type VrNode } from "./VrmlGeometry";
 import { legacyMaterials, embedLegacyTextures, type LegacyMap, type LegacyMaterial as Material } from "./LegacyTextureMaps";
 import { parseBoundedXml, type XmlNode } from "./BoundedXml";
@@ -27,21 +28,39 @@ export interface LegacySceneOptions extends Model3MFArchiveLimits {
   readonly maxDependencyBytes?: number;
 }
 type LDrawPoint = readonly [number, number, number];
+interface LDrawSource {
+  readonly subfile: string;
+  readonly instance: number;
+}
+interface LDrawSurface extends LDrawSource {
+  readonly colorCode: string;
+  readonly rgba: LDrawColor["rgba"];
+  readonly doubleSided: boolean;
+  /** Merged index range. Surface order also matches glTF mesh order. */
+  readonly start: number;
+  readonly count: number;
+}
+interface ResolvedLDrawEdge extends LDrawEdge, LDrawSource {
+  readonly rgba: LDrawColor["rgba"];
+}
 export interface LDrawEdge {
   readonly colorCode: string;
   readonly points: readonly [LDrawPoint, LDrawPoint];
   readonly controls?: readonly [LDrawPoint, LDrawPoint];
 }
+// Saved imports may predate colour resolution and per-instance edge provenance.
+type StoredLDrawEdge = LDrawEdge & Partial<ResolvedLDrawEdge>;
 export interface LegacySceneImport {
+  readonly surfaces?: readonly LDrawSurface[];
   /** Pass each edge to lines.conditional when controls exist, otherwise lines.segments. */
-  readonly edges?: readonly LDrawEdge[];
+  readonly edges?: readonly StoredLDrawEdge[];
   readonly format: "amf" | "3ds" | "vrml" | "ldraw";
   readonly gltf: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
   readonly dependencies: readonly string[];
 }
 export interface LoadedLegacySceneAsset extends GLTFAsset {
-  readonly legacyScene: { readonly edges?: readonly LDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
+  readonly legacyScene: { readonly surfaces?: readonly LDrawSurface[]; readonly edges?: readonly StoredLDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
 }
 
 const DEFAULTS = { maxFileBytes: 32 * 1024 * 1024, maxVertices: 250_000, maxTriangles: 250_000,
@@ -507,20 +526,61 @@ async function expandLDraw(input: string | ArrayBuffer | Uint8Array, options: LD
     return {entry:first,text:files.get(first)!.text};
   };
   const start=split(root,options.baseUrl);
-  const meshByColor=new Map<string,{positions:number[];indices:number[]}>();
+  const meshes: Array<LDrawSource & { color: LDrawColor; doubleSided: boolean; positions: number[]; indices: number[] }> = [];
   // Row-major affine matrices; points are column vectors.
   const identity=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
   const multiply=(a:number[],b:number[])=>Array.from({length:16},(_,i)=>{const row=Math.floor(i/4),col=i%4;return a[row*4]!*b[col]!+a[row*4+1]!*b[4+col]!+a[row*4+2]!*b[8+col]!+a[row*4+3]!*b[12+col]!;});
-  const edges: LDrawEdge[] = [];
-  const color=(raw:string,current:string)=>raw==="16"?current:raw;
-  const group=(key:string)=>{let g=meshByColor.get(key);if(!g){g={positions:[],indices:[]};meshByColor.set(key,g);}return g;};
-  const process=async(source:string,url:string|undefined,matrix:number[],currentColor:string,stack:Set<string>,depth:number):Promise<void>=>{
+  const edges: ResolvedLDrawEdge[] = [];
+  const process = async (
+    source: string, url: string | undefined, matrix: number[], currentColor: LDrawColor,
+    stack: Set<string>, depth: number, subfile: string, parentPalette: LDrawPalette,
+    inverted: boolean, parentClip: boolean
+  ): Promise<void> => {
     if(depth>bound.maxDepth)throw new RangeError("LDRAW_DEPTH_LIMIT: nested references too deep");
     if(++instances>bound.maxNodes)throw new RangeError("LDRAW_NODE_LIMIT: too many expanded part instances");
+    const instance = instances;
+    const palette = new LDrawPalette(scene.diagnostics, parentPalette);
+    const color = (raw: string) => raw === "16" ? currentColor : palette.resolve(raw);
+    const groups = new Map<string, (typeof meshes)[number]>();
+    let certified = false, clip = true, clockwise = false, invertNext = false;
+    function group(paint: LDrawColor) {
+      const doubleSided = !(certified && clip && parentClip);
+      const key = JSON.stringify([paint.code, paint.rgba, doubleSided]);
+      let mesh = groups.get(key);
+      if (!mesh) {
+        mesh = { subfile, instance, color: paint, doubleSided, positions: [], indices: [] };
+        groups.set(key, mesh);
+        meshes.push(mesh);
+      }
+      return mesh;
+    }
     for(const line of source.split(/\r\n|\n|\r/)) {
       checkAbort(options.signal); const words=line.trim().split(/\s+/); if(!words[0])continue;
       const type=words[0];
-      if(type==="0") {if(/^!(?:TEXMAP|COLOUR|DATA)$/i.test(words[1]??"") || /^(?:BFC|!:)$/i.test(words[1]??""))scene.diagnostics.add(`LDRAW_UNSUPPORTED_META_${(words[1]??"").replace(/\W/g,"").toUpperCase()}`);continue;}
+      const invertChild = invertNext;
+      invertNext = false;
+      if (invertChild && type !== "1") scene.diagnostics.add("LDRAW_BFC_UNUSED_INVERTNEXT");
+      if (type === "0") {
+        const meta = words[1]?.toUpperCase();
+        if (meta === "!COLOUR") palette.define(words);
+        else if (meta === "BFC") {
+          for (const command of words.slice(2).map(word => word.toUpperCase())) {
+            switch (command) {
+              case "CERTIFY": certified = true; clockwise = false; break;
+              case "NOCERTIFY": certified = false; break;
+              case "CW": clockwise = true; break;
+              case "CCW": clockwise = false; break;
+              case "CLIP": clip = true; break;
+              case "NOCLIP": clip = false; break;
+              case "INVERTNEXT": invertNext = true; break;
+              default: scene.diagnostics.add("LDRAW_UNSUPPORTED_BFC_COMMAND");
+            }
+          }
+        } else if (meta === "!TEXMAP" || meta === "!DATA" || meta === "!:") {
+          scene.diagnostics.add("LDRAW_UNSUPPORTED_META_" + meta.replace(/\W/g,""));
+        }
+        continue;
+      }
       if(type==="1") {
         if(words.length<15)throw new Error("LDRAW_SYNTAX: malformed subfile reference");
         const data=words.slice(2,14).map((v)=>num(v,"subfile transform")); const rawName=words.slice(14).join(" ").replace(/\\/g,"/");
@@ -540,17 +600,26 @@ async function expandLDraw(input: string | ArrayBuffer | Uint8Array, options: LD
         const identityKey=localFile ? `mpd:${key}` : `url:${part.url}`;
         if(stack.has(identityKey))throw new Error("LDRAW_DEPENDENCY_CYCLE: recursive part");
         const [x,y,z,a,b,c,d,e,f,g,h,i]=data; const childMatrix=[a!,b!,c!,x!, d!,e!,f!,y!, g!,h!,i!,z!, 0,0,0,1];
-        const next=new Set(stack);next.add(identityKey);await process(part.text,part.url,multiply(matrix,childMatrix),color(words[1]!,currentColor),next,depth+1);
+        const next = new Set(stack);
+        next.add(identityKey);
+        // A reflection and INVERTNEXT independently reverse subtree winding.
+        const mirrored = a! * (e!*i! - f!*h!) - b! * (d!*i! - f!*g!) + c! * (d!*h! - e!*g!) < 0;
+        await process(part.text, part.url, multiply(matrix,childMatrix), color(words[1]!), next,
+          depth + 1, localFile ? key : part.url ?? rawName, palette,
+          (inverted !== mirrored) !== invertChild, parentClip && clip);
       } else if(type==="3"||type==="4") {
         const pointCount=type==="3"?3:4;if(words.length!==2+pointCount*3)throw new Error("LDRAW_SYNTAX: invalid polygon");
-        const numbers=words.slice(2).map((v)=>num(v,"polygon coordinate")), out=group(color(words[1]!,currentColor));
+        const numbers=words.slice(2).map((v)=>num(v,"polygon coordinate")), out=group(color(words[1]!));
         vertices+=pointCount;faces+=pointCount-2;if(vertices>bound.maxVertices||faces>bound.maxTriangles)throw new RangeError("LDRAW_GEOMETRY_LIMIT: expanded geometry exceeds limit");
         const offset=out.positions.length/3;
         for(let j=0;j<pointCount;j++) {const x=numbers[j*3]!,y=numbers[j*3+1]!,z=numbers[j*3+2]!;
           const px=matrix[0]!*x+matrix[1]!*y+matrix[2]!*z+matrix[3]!,py=matrix[4]!*x+matrix[5]!*y+matrix[6]!*z+matrix[7]!,pz=matrix[8]!*x+matrix[9]!*y+matrix[10]!*z+matrix[11]!;
           out.positions.push(px*.0004,-py*.0004,-pz*.0004);
         }
-        out.indices.push(offset,offset+1,offset+2);if(pointCount===4)out.indices.push(offset,offset+2,offset+3);
+        const reverse = clockwise !== inverted;
+        for (let j = 1; j < pointCount - 1; j++) {
+          out.indices.push(offset, offset + j + (reverse ? 1 : 0), offset + j + (reverse ? 0 : 1));
+        }
       } else if (type === "2" || type === "5") {
         const count = type === "2" ? 2 : 4;
         if (words.length !== 2 + 3 * count) throw new Error("LDRAW_SYNTAX: invalid edge");
@@ -561,18 +630,32 @@ async function expandLDraw(input: string | ArrayBuffer | Uint8Array, options: LD
           const row = (i: number) => num((matrix[i]! * x! + matrix[i + 1]! * y! + matrix[i + 2]! * z! + matrix[i + 3]!) * 0.0004, "transformed edge");
           return [row(0), -row(4), -row(8)];
         };
-        edges.push({ colorCode: color(words[1]!, currentColor), points: [point(2), point(5)],
+        const paint = words[1] === "24" ? currentColor : color(words[1]!);
+        edges.push({ subfile, instance, colorCode: words[1] === "24" ? "24" : paint.code,
+          rgba: words[1] === "24" ? paint.edge : paint.rgba, points: [point(2), point(5)],
           ...(type === "5" ? { controls: [point(8), point(11)] as const } : {}) });
       }
       else scene.diagnostics.add(`LDRAW_UNSUPPORTED_LINE_TYPE_${type}`);
     }
+    if (invertNext) scene.diagnostics.add("LDRAW_BFC_UNUSED_INVERTNEXT");
   };
-  await process(start.text,options.baseUrl,identity,"7",new Set(start.entry?[`mpd:${start.entry}`]:[]),0);
-  return { scene, meshByColor, edges };
+  const palette = new LDrawPalette(scene.diagnostics);
+  await process(start.text, options.baseUrl, identity, palette.resolve("7"),
+    new Set(start.entry ? ["mpd:" + start.entry] : []), 0, start.entry || (/^data:/i.test(options.baseUrl ?? "") ? "" : options.baseUrl ?? ""),
+    palette, false, true);
+  let offset = 0;
+  const surfaces: LDrawSurface[] = meshes.map(({ subfile, instance, color, doubleSided, indices }) => {
+    const start = offset;
+    offset += indices.length;
+    return { subfile, instance, colorCode: color.code, rgba: color.rgba, doubleSided, start, count: indices.length };
+  });
+  return { scene, meshes, surfaces, edges };
 }
 
 export interface MergedLDrawObject {
-  /** Single indexed triangle mesh in metres, with contiguous index ranges per LDraw colour. */
+  /** Available on new merges. Older records may contain only mesh groups. */
+  readonly surfaces?: readonly LDrawSurface[];
+  /** Single indexed triangle mesh in metres, with index ranges per instance, colour and culling state. */
   readonly mesh: {
     readonly positions: Float32Array;
     readonly indices: Uint32Array;
@@ -584,6 +667,17 @@ export interface MergedLDrawObject {
   readonly dependencies: readonly string[];
 }
 
+interface ResolvedLDrawObject extends MergedLDrawObject {
+  readonly surfaces: readonly LDrawSurface[];
+  readonly lines: readonly ResolvedLDrawEdge[];
+  readonly conditionalEdges: readonly Required<ResolvedLDrawEdge>[];
+}
+
+interface ParsedLDraw extends LegacySceneImport {
+  readonly surfaces: readonly LDrawSurface[];
+  readonly edges: readonly ResolvedLDrawEdge[];
+}
+
 /**
  * Flatten a document and its subfiles into one mesh and two edge sets.
  * Endpoints and conditional control points share the polygon transform and units.
@@ -591,48 +685,48 @@ export interface MergedLDrawObject {
  */
 export async function mergeLDrawObject(
   input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}
-): Promise<MergedLDrawObject> {
-  const { scene, meshByColor, edges } = await expandLDraw(input, options);
+): Promise<ResolvedLDrawObject> {
+  const { scene, meshes, surfaces, edges } = await expandLDraw(input, options);
   let components = 0, count = 0;
-  for (const mesh of meshByColor.values()) {
+  for (const mesh of meshes) {
     components += mesh.positions.length;
     count += mesh.indices.length;
   }
   const positions = new Float32Array(components), indices = new Uint32Array(count);
   const groups: { colorCode: string; start: number; count: number }[] = [];
   let offset = 0, start = 0;
-  for (const [colorCode, mesh] of meshByColor) {
+  for (const mesh of meshes) {
+    const colorCode = mesh.color.code;
     positions.set(mesh.positions, offset);
     groups.push({ colorCode, start, count: mesh.indices.length });
     for (const index of mesh.indices) indices[start++] = offset / 3 + index;
     offset += mesh.positions.length;
   }
   if (!positions.every(Number.isFinite)) throw new RangeError("LDRAW_GEOMETRY: non-finite transformed position");
-  const lines: LDrawEdge[] = [], conditionalEdges: Required<LDrawEdge>[] = [];
+  const lines: ResolvedLDrawEdge[] = [], conditionalEdges: Required<ResolvedLDrawEdge>[] = [];
   for (const edge of edges) {
     if (edge.controls) conditionalEdges.push({ ...edge, controls: edge.controls });
     else lines.push(edge);
   }
-  return { mesh: { positions, indices, groups }, lines, conditionalEdges,
+  return { mesh: { positions, indices, groups }, surfaces, lines, conditionalEdges,
     diagnostics: [...scene.diagnostics], dependencies: [...scene.dependencies] };
 }
 
 /** LDraw lines 1 through 5, including MPD embedded files and nested external
  * parts. The remaining line/meta types are reported instead of invented. */
-export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<LegacySceneImport> {
-  const { scene, meshByColor, edges } = await expandLDraw(input, options);
-  const palette:Record<string,number[]>={"0":[.051,.051,.051],"1":[0,.333,.749],"2":[.145,.478,.239],"4":[.769,.102,.035],"7":[.627,.647,.655],"14":[.969,.804,.184],"15":[.957,.957,.957]};
-  for(const [key,mesh] of meshByColor){
-    let rgb=palette[key];if(/^0x2[0-9a-f]{6}$/i.test(key)){const n=parseInt(key.slice(3),16);rgb=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
-    if(!rgb){scene.diagnostics.add(`LDRAW_UNSUPPORTED_COLOR_${key}`);rgb=[.8,.8,.8];}
-    const index=scene.materials.length;scene.materials.push({name:`LDraw ${key}`,color:[...rgb,1],doubleSided:true});
-    const meshIndex=scene.addMesh({name:`LDraw ${key}`,positions:mesh.positions,indices:mesh.indices,material:index});scene.addNode({name:`LDraw ${key}`,mesh:meshIndex});
+export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<ParsedLDraw> {
+  const { scene, meshes, surfaces, edges } = await expandLDraw(input, options);
+  for (const mesh of meshes) {
+    const name = "LDraw " + mesh.color.code;
+    const material = scene.materials.push({ name, color: [...mesh.color.rgba], doubleSided: mesh.doubleSided }) - 1;
+    const meshIndex = scene.addMesh({ name, positions: mesh.positions, indices: mesh.indices, material });
+    scene.addNode({ name: mesh.subfile || name, mesh: meshIndex });
   }
-  if (edges.length && !meshByColor.size) {
-    return { format: "ldraw", edges, diagnostics: [...scene.diagnostics], dependencies: [...scene.dependencies],
+  if (edges.length && !meshes.length) {
+    return { format: "ldraw", edges, surfaces, diagnostics: [...scene.diagnostics], dependencies: [...scene.dependencies],
       gltf: { asset: { version: "2.0" }, scenes: [{}], scene: 0 } };
   }
-  return { ...scene.result(), edges };
+  return { ...scene.result(), edges, surfaces };
 }
 
 function archivePath(base: string, raw: string): string {
@@ -700,7 +794,7 @@ abstract class LegacyLoader implements AssetLoader<LoadedLegacySceneAsset> {
     const synthetic=`data:model/gltf+json,${encodeURIComponent(JSON.stringify(parsed.gltf))}`, inner=await this.inner.load({url:synthetic,type:"gltf",signal},new LoadContext({signal}));
     if(signal?.aborted){this.inner.dispose(inner);checkAbort(signal);}
     const loaderDiagnostics={...inner.loaderDiagnostics,features:[...inner.loaderDiagnostics.features,`${this.type}-native-import`],unsupportedFeatures:[...inner.loaderDiagnostics.unsupportedFeatures,...parsed.diagnostics]};
-    const wrapper:LoadedLegacySceneAsset={...inner,url:request.url,legacyScene:{...(parsed.edges ? {edges:parsed.edges} : {}),format:parsed.format,diagnostics:parsed.diagnostics,dependencies:parsed.dependencies},get disposed(){return inner.disposed;},loaderDiagnostics,createScene:(opts)=>inner.createScene(opts),toJSON:()=>({...inner.toJSON(),url:request.url,loaderDiagnostics})};
+    const wrapper:LoadedLegacySceneAsset={...inner,url:request.url,legacyScene:{...(parsed.surfaces ? {surfaces:parsed.surfaces} : {}),...(parsed.edges ? {edges:parsed.edges} : {}),format:parsed.format,diagnostics:parsed.diagnostics,dependencies:parsed.dependencies},get disposed(){return inner.disposed;},loaderDiagnostics,createScene:(opts)=>inner.createScene(opts),toJSON:()=>({...inner.toJSON(),url:request.url,loaderDiagnostics})};
     this.owned.set(wrapper,inner);
     try {request.onProgress?.({url:request.url,phase:"complete",loadedBytes:bytes.length,totalBytes:bytes.length});} catch(error){this.owned.delete(wrapper);this.inner.dispose(inner);throw error;}
     return wrapper;

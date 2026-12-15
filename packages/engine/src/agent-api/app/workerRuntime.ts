@@ -7,6 +7,7 @@ import type { AuraWorkerEndpoint, AuraWorkerFrameResult, AuraWorkerHostEndpoint,
 import { applyWorkerNodePatch, collectWorkerPatchTransferables, type AuraWorkerAppCall } from "./workerPatch.js";
 import { isCoarsePointerDevice, setWorkerCoarsePointer } from "../platform.js";
 import { bindWorkerAtmosphere, type WorkerAtmosphereBinding } from "./workerAtmosphere.js";
+import { createWorkerChainReceiver } from "./workerPostChains.js";
 import { createWorkerEffectsReplayer } from "./workerEffects.js";
 import type { AuraRuntimeNodeRegistry } from "../nodes/types.js";
 import type { AuraAssetsOption } from "../../contracts/assets.js";
@@ -680,6 +681,8 @@ type WorkerRendererFactory = (canvas: OffscreenCanvas, scene: AuraSceneSnapshot,
  * keeps the current scene.
  */
 export interface AuraWorkerRuntimeOptions {
+  /** Resolve device-bound scenes, history, targets and texture IDs inside the worker. */
+  readonly postResources?: () => import("../post/postDag.js").PostGraphResources;
   /**
    * Override for custom devices or browser-shaped source tests. The default
    * compiles Aura3D scenes. Custom renderers own their asset acquisitions and
@@ -755,7 +758,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   let postBridge: typeof import("../postBridge.js") | undefined;
   let outputBridge: typeof import("../../lanes/prd01/outputSurface.js") | undefined;
   let flagsModule: typeof import("../../contracts/flags.js") | undefined;
-  let postSurface: import("../../contracts/post.js").AuraPostSurface | undefined;
+  let postSurface: import("../postBridge.js").Prd03PostSurface | undefined;
+  const chainReceiver = createWorkerChainReceiver(options.postResources);
+  const postFrames = new Set<() => void>();
   const postPassReleases = new Map<number, () => void>();
   // 5.4 `app.atmosphere` calls: the live worker atmospheres (one per mounted renderer) and the merged state that a
   // new mount replays without a transition (a remount rebuilds the atmosphere).
@@ -763,9 +768,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const effectsReplayer = createWorkerEffectsReplayer();
   // 5.4 `app.lighting`: one PRD-02 lighting runtime per mounted renderer (keyed by its runtime node registry, as the
   // main-thread extension is keyed by app.nodes); the environment state is replayed on a new mount.
-  type WorkerLighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(name?: string): void; setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: number): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
+  type WorkerLighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(name?: string): void; setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: import("@aura3d/scene").EnvironmentRotation): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
   const liveLightings = new Set<WorkerLighting>();
-  const lightingState: { shadowAutoUpdate?: boolean; intensity?: number; rotation?: number; environment?: readonly unknown[] } = {};
+  const lightingState: { shadowAutoUpdate?: boolean; intensity?: number; rotation?: import("@aura3d/scene").EnvironmentRotation; environment?: readonly unknown[] } = {};
   const replayLighting = (lighting: WorkerLighting): void => {
     if (lightingState.shadowAutoUpdate !== undefined) lighting.setShadowAutoUpdate(lightingState.shadowAutoUpdate);
     if (lightingState.environment) lighting.setEnvironment(lightingState.environment[0], { ...(lightingState.environment[1] as object | undefined), crossfadeSeconds: 0 });
@@ -775,7 +780,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const applyLightingCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
     if (call === "lighting.setShadowAutoUpdate") lightingState.shadowAutoUpdate = args[0] as boolean;
     else if (call === "lighting.setEnvironmentIntensity") lightingState.intensity = args[0] as number;
-    else if (call === "lighting.setEnvironmentRotation") lightingState.rotation = args[0] as number;
+    else if (call === "lighting.setEnvironmentRotation") lightingState.rotation = args[0] as import("@aura3d/scene").EnvironmentRotation;
     else if (call === "lighting.setEnvironment") {
       lightingState.environment = [...args];
       // A swap with its own intensity / yaw supersedes the earlier separate calls.
@@ -1025,13 +1030,22 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     // compiler reads for this canvas, and custom passes register under its scope. Same flags as the worker renderer.
     if (!postSurface) {
       const flags = flagsModule!.qrFlagsWithAnimationMixer(flagsModule!.resolveQrFlags({ ...(renderFlags?.qualityRebuild === undefined ? {} : { options: renderFlags.qualityRebuild }), ...(renderFlags?.url === undefined ? {} : { url: renderFlags.url }) }), renderFlags?.animationMixer);
-      postSurface = new postBridge.Prd03PostSurface(flags, canvas as unknown as ConstructorParameters<typeof postBridge.Prd03PostSurface>[1]);
+      postSurface = new postBridge.Prd03PostSurface(flags, canvas as unknown as ConstructorParameters<typeof postBridge.Prd03PostSurface>[1],
+        undefined, render => {
+          postFrames.add(render);
+          return () => { postFrames.delete(render); };
+        });
     }
     switch (call) {
       case "post.setEffect": postSurface.setEffect(args[0] as string, args[1] as Record<string, number | string | boolean | number[]>); break;
       case "post.setEffectEnabled": postSurface.setEffectEnabled(args[0] as string, args[1] as boolean); break;
       case "post.setQualityTier": postSurface.setQualityTier(args[0] as Parameters<NonNullable<typeof postSurface>["setQualityTier"]>[0]); break;
       case "post.setPassUniform": postSurface.setPassUniform?.(args[0] as string, args[1] as string, args[2] as number | readonly number[]); break;
+      case "post.setChain":
+      case "post.addChain":
+      case "post.editChain":
+        chainReceiver.apply(postSurface, call, args);
+        break;
       case "post.addPostPass": {
         const token = args[0] as number;
         postPassReleases.get(token)?.();
@@ -1239,6 +1253,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       if (suspended()) return;
       if (!renderer) throw new AuraWorkerError("Worker renderer is not initialized.", "not-initialized");
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
+      for (const render of postFrames) render();
       const drawCalls = renderer.renderAsync ? await renderer.renderAsync(frame.time) : renderer.render(frame.time);
       if (suspended()) return;
       if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
@@ -1271,6 +1286,10 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
       }
       try { await scheduler.dispose(); } catch (error) { failures.push(error); }
       try { await tail; } catch (error) { failures.push(error); }
+      try { chainReceiver.dispose(); } catch (error) { failures.push(error); }
+      try { postSurface?.dispose(); } catch (error) { failures.push(error); }
+      postFrames.clear();
+      postPassReleases.clear();
       try { await disposeRenderer(); } catch (error) { failures.push(error); }
       for (const handle of sceneTextures) { try { handle.dispose(); } catch (error) { failures.push(error); } }
       sceneTextures.clear();
@@ -1429,6 +1448,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
             if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device is lost; wait for restoration.", "device-lost", "recoverable");
             if (typeof canvas.convertToBlob !== "function") throw new AuraWorkerError("OffscreenCanvas PNG capture is unavailable.", "screenshot-unavailable", "recoverable");
             const time = lastFrame?.time ?? 0;
+            for (const render of postFrames) render();
             const drawCalls = renderer.renderAsync ? await renderer.renderAsync(time) : renderer.render(time);
             if (closing || controller.signal.aborted) throw cancelled();
             if (renderer.deviceLost?.()) throw new AuraWorkerError("Renderer device was lost while capturing.", "device-lost", "recoverable");
@@ -1645,6 +1665,10 @@ type WorkerTextureSnapshot = {
   readonly levels: readonly (WorkerTextureMip | null)[];
   readonly suppliedMipCount: number;
   readonly colorSpace: "linear" | "srgb";
+  /** Raw pixels retain their source encoding even when GPU storage is linear. */
+  readonly transfer?: "linear" | "srgb";
+  readonly primaries?: "srgb" | "display-p3";
+  readonly colorRole?: "color" | "data";
   readonly flipY: boolean;
   readonly generateMipmaps: boolean;
   readonly dynamic: boolean;
@@ -1836,7 +1860,7 @@ function snapshotTransferableScene(scene: AuraSceneSnapshot, transfers: readonly
       const snapshot: WorkerTextureSnapshot = {
         kind: WORKER_TEXTURE_KIND, id: ref.id, width: texture.width, height: texture.height, format: "rgba8",
         levels: [{ width: texture.width, height: texture.height, data: pixels }], suppliedMipCount: 0,
-        colorSpace: texture.colorSpace, flipY: texture.flipY, generateMipmaps: texture.generateMipmaps, dynamic: texture.dynamic,
+        colorSpace: texture.colorSpace, colorRole: texture.colorRole, flipY: texture.flipY, generateMipmaps: texture.generateMipmaps, dynamic: texture.dynamic,
         usage: [...texture.usage] as WorkerTextureSnapshot["usage"],
         wrapS: ref.wrapS, wrapT: ref.wrapT, repeat: [...ref.repeat], offset: [...ref.offset], center: [...ref.center],
         rotation: ref.rotation, anisotropy: ref.anisotropy, minFilter: ref.minFilter, magFilter: ref.magFilter, canvasSource: true
@@ -1867,7 +1891,8 @@ function snapshotTransferableScene(scene: AuraSceneSnapshot, transfers: readonly
     const snapshot: WorkerTextureSnapshot = {
       kind: WORKER_TEXTURE_KIND, id: ref.id, width: texture.width, height: texture.height,
       format: texture.format as WorkerTextureFormat, levels, suppliedMipCount: texture.mipLevels.length,
-      colorSpace: texture.colorSpace, flipY: texture.flipY,
+      colorSpace: texture.colorSpace, colorRole: texture.colorRole, flipY: texture.flipY,
+      transfer: texture.transfer, primaries: texture.primaries,
       generateMipmaps: texture.generateMipmaps, dynamic: texture.dynamic,
       usage: [...texture.usage] as WorkerTextureSnapshot["usage"],
       wrapS: ref.wrapS, wrapT: ref.wrapT, repeat: [...ref.repeat], offset: [...ref.offset], center: [...ref.center],
@@ -2051,7 +2076,13 @@ function validateWorkerTextureSnapshot(value: WorkerTextureSnapshot): number {
     || !Number.isSafeInteger(value.suppliedMipCount) || value.suppliedMipCount < 0 || value.suppliedMipCount > value.levels.length
     || (value.dynamic && (value.suppliedMipCount > 0 || value.levels.length !== 1))
     || !["linear", "srgb"].includes(value.colorSpace) || typeof value.flipY !== "boolean" || typeof value.generateMipmaps !== "boolean" || typeof value.dynamic !== "boolean"
-    || (value.format === "r32f" && value.colorSpace !== "linear")
+    || (value.format !== "rgba8" && value.colorSpace !== "linear")
+    || (value.transfer !== undefined && !["linear", "srgb"].includes(value.transfer))
+    || (value.primaries !== undefined && !["srgb", "display-p3"].includes(value.primaries))
+    || (value.colorRole !== undefined && !["color", "data"].includes(value.colorRole))
+    || (value.colorRole === "data" && value.colorSpace !== "linear")
+    || ((value.format === "r32f" || value.colorRole === "data" || value.canvasSource)
+      && ((value.transfer !== undefined && value.transfer !== value.colorSpace) || value.primaries === "display-p3"))
     || !Array.isArray(value.usage) || !value.usage.includes("sampled") || !value.usage.includes("copy-dst")
     || value.usage.some((usage) => !["sampled", "copy-src", "copy-dst"].includes(usage)) || new Set(value.usage).size !== value.usage.length
     || !["clamp", "repeat", "mirror"].includes(value.wrapS) || !["clamp", "repeat", "mirror"].includes(value.wrapT)
@@ -2105,7 +2136,7 @@ function createWorkerCanvasTexture(snapshot: WorkerTextureSnapshot): TextureHand
   const { width, height } = snapshot;
   const pixels = snapshot.levels[0]!.data as Uint8ClampedArray | Uint8Array;
   const sampler = { wrapS: snapshot.wrapS, wrapT: snapshot.wrapT, anisotropy: snapshot.anisotropy, minFilter: snapshot.minFilter, magFilter: snapshot.magFilter };
-  const common = { width, height, format: "rgba8" as const, colorSpace: snapshot.colorSpace, generateMipmaps: snapshot.generateMipmaps,
+  const common = { width, height, format: "rgba8" as const, colorSpace: snapshot.colorSpace, colorRole: snapshot.colorRole, generateMipmaps: snapshot.generateMipmaps,
     usage: snapshot.usage };
   const canvas = typeof OffscreenCanvas === "function" && typeof ImageData === "function" ? new OffscreenCanvas(width, height) : undefined;
   const context = canvas?.getContext("2d") as OffscreenCanvasRenderingContext2D | null | undefined;
@@ -2249,6 +2280,7 @@ function rehydrateWorkerScene(scene: AuraSceneSnapshot, owned: ReadonlySet<Textu
       const backing = new Texture({ width: snapshot.width, height: snapshot.height, format: snapshot.format,
         ...(supplied ? { mipLevels: snapshot.levels.slice(0, supplied) as WorkerTextureMip[] } : { data: snapshot.levels[0]!.data }),
         mipLevelCount: snapshot.levels.length,
+        colorRole: snapshot.colorRole, transfer: snapshot.transfer, primaries: snapshot.primaries,
         colorSpace: snapshot.colorSpace, flipY: snapshot.flipY, generateMipmaps: snapshot.generateMipmaps, dynamic: snapshot.dynamic,
         usage: snapshot.usage, label: "worker-texture-snapshot" });
       let handle: TextureHandle;

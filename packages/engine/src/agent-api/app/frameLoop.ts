@@ -9,7 +9,7 @@ import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.js";
 import { createProductionSceneRenderer } from "./mountRenderer.js";
 import { setVisualDefaults, visualDefaultsReport } from "./visualDefaults.js";
-import { applyRenderPathToCanvas, canvasMsaaDirectPathBlockers, directPathVetoReasons, resolveAppRenderPath, takeDecodedDirectPathBlockers, wantsPreservedDrawingBuffer } from "./renderPath.js";
+import { recordCanvasContextMsaa, applyRenderPathToCanvas, canvasMsaaDirectPathBlockers, directPathVetoReasons, resolveAppRenderPath, takeDecodedDirectPathBlockers, wantsPreservedDrawingBuffer } from "./renderPath.js";
 import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
 import { explicitMountQualityTier, resolveMountQuality } from "../compiler/renderer.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
@@ -119,6 +119,11 @@ export async function startProductionRender(
   // HDR-target route off for this renderer only; the app's own flags are untouched.
   // RP-01/RP-03: reasons found after an earlier mount on this canvas (a custom post pass) keep it off the direct path.
   // 5.7.0: a canvas whose WebGL2 context an earlier HDR-route mount created without MSAA stays on the HDR target.
+  const hostContext = options.renderer?.context;
+  if (hostContext && hostContext.canvas === canvas) {
+    const attributes = hostContext.getContextAttributes();
+    if (attributes) recordCanvasContextMsaa(canvas, attributes.antialias === true);
+  }
   let renderPath = resolveAppRenderPath(snapshot, options, qrFlags, { extraBlockers: [...directPathVetoReasons(canvas), ...canvasMsaaDirectPathBlockers(canvas)] });
   diagnosticsState.renderPath = renderPath.report;
   pushWarnings(diagnosticsState, renderPath.warnings);
@@ -908,6 +913,14 @@ export async function startProductionRender(
         syncedWidth = width; syncedHeight = height;
       }
       renderer.resetTemporalHistory?.("performance-quality");
+    },
+    requestFrameCapture(frame, objectIds, captureOptions) {
+      if (disposed || pendingFrames || !renderer.requestFrameCapture) throw new Error("Frame capture unavailable");
+      renderer.requestFrameCapture(frame, objectIds, captureOptions);
+    },
+    getFrameCapture(frame) {
+      if (disposed || pendingFrames || !renderer.getFrameCapture) throw new Error("Frame capture unavailable");
+      return renderer.getFrameCapture(frame);
     },
     async inspectFrame(options) {
       if (disposed || pendingFrames || !renderer.inspectFrame) throw new Error("Frame inspection unavailable");

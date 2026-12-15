@@ -39,7 +39,7 @@ export function parseCubeLut(text: string): LutTexture3D {
     }
     if (keyword === "LUT_3D_SIZE") {
       const parsed = Number(rest);
-      if (!Number.isInteger(parsed) || parsed <= 0) {
+      if (!Number.isInteger(parsed) || parsed < 2 || size !== null) {
         throw new Error(`CUBE_LUT_SIZE_INVALID: ${rest}`);
       }
       if (parsed > MAX_LUT_SIZE) {
@@ -50,12 +50,14 @@ export function parseCubeLut(text: string): LutTexture3D {
     }
     if (keyword === "DOMAIN_MIN") {
       const v = parseVec3(rest);
-      if (v) domainMin = v;
+      if (!v) throw new Error("CUBE_LUT_MALFORMED: invalid DOMAIN_MIN.");
+      domainMin = v;
       continue;
     }
     if (keyword === "DOMAIN_MAX") {
       const v = parseVec3(rest);
-      if (v) domainMax = v;
+      if (!v) throw new Error("CUBE_LUT_MALFORMED: invalid DOMAIN_MAX.");
+      domainMax = v;
       continue;
     }
     if (keyword === "TITLE" || keyword === "LUT_1D_INPUT_RANGE" || keyword === "LUT_3D_INPUT_RANGE") {
@@ -76,6 +78,9 @@ export function parseCubeLut(text: string): LutTexture3D {
     throw new Error(`CUBE_LUT_MALFORMED: expected ${size * size * size} data rows for size ${size}, found ${rows.length}.`);
   }
 
+  if (domainMax.some((upper, index) => upper <= domainMin[index]!)) {
+    throw new Error("CUBE_LUT_MALFORMED: expected increasing domain.");
+  }
   const data = new Float32Array(size * size * size * 4);
   for (let i = 0; i < rows.length; i += 1) {
     const [r, g, b] = rows[i]!;
@@ -86,5 +91,6 @@ export function parseCubeLut(text: string): LutTexture3D {
     data[base + 2] = (b - domainMin[2]) / (domainMax[2] - domainMin[2]);
     data[base + 3] = 1;
   }
+  if (!data.every(Number.isFinite)) throw new Error("CUBE_LUT_MALFORMED: non-finite table.");
   return { size, data };
 }

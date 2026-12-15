@@ -98,3 +98,18 @@ describe("Serpentine Sky Run sfx on the cue bank matches the original hand-writt
     expect(f.ofKind("source").length).toBe(sources + 1);
   });
 });
+
+it("does not load audio or recreate the synth when disposed during unlock", async () => {
+  const f = createFakeContext("running");
+  const fetched: string[] = [];
+  const sfx = createSfx({ context: f.ctx, fetchBytes: async url => { fetched.push(url); return new ArrayBuffer(0); } });
+  sfx.unlock();
+  sfx.dispose();
+  await flush();
+  f.calls.length = 0;
+  sfx.unlock();
+  await flush();
+  sfx.jump();
+  expect(fetched).toEqual([]);
+  expect(f.calls).toEqual([]);
+});

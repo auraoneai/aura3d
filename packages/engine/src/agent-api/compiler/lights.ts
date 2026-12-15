@@ -20,8 +20,8 @@ import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 // Deep import (lane-15 package export map untouched; FlagshipFoundation pattern).
 import type { AuraLightData } from "@aura3d/rendering";
 import type { PhotometricProfileTable } from "@aura3d/rendering";
-// threejs-parity AD-16: LightProbe SH9 evaluation (same deep-import pattern).
-import { evaluateSH9Radiance } from "@aura3d/rendering";
+import { sumProbeSH } from "./probeSH.js";
+
 
 export function createProductionRuntimeFallbackLights(flags?: { on(name: string): boolean }): readonly CollectedLight[] {
   // PRD-02: under A3D_QR_LIGHTING the authored-defaults fallback light rig is
@@ -152,10 +152,8 @@ export function createProductionRuntimeCollectedLight(
   castsShadow: boolean
 ): CollectedLight {
   const rect = descriptor.kind === "rect-area";
-  // Neither a finite rect nor its legacy spot approximation has a
-  // two-sided shadow map. Do not advertise one for the opt-in path.
-  const supportedShadow = castsShadow && !(descriptor.twoSided === true
-    && (rect || descriptor.authoredLight === "rect" || descriptor.authoredLight === "softbox"));
+  // Finite emitters and their legacy proxies have no supported shadow map.
+  const supportedShadow = castsShadow && !rect && descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox";
   const source: Light = descriptor.kind === "directional"
     ? new DirectionalLight(descriptor.name)
     : descriptor.kind === "point"
@@ -329,9 +327,8 @@ export function physicalLightDescriptor(node: AuraLightNode, name: string): Phys
         penumbra: 0,
         decay: 0,
         shadowPriority: 1,
-        shadowRequested,
-        shadowDisabled,
-        shadowOptions,
+        shadowRequested: false,
+        shadowDisabled: true,
         authoredLight: node.light,
         authoredWidth: node.width ?? 1,
         authoredHeight: node.height ?? 1,
@@ -362,7 +359,7 @@ export function selectShadowedLights(
 ): ShadowedLightSelection {
   const max = options.max ?? 4;
   const autoSun = options.autoSunShadow ?? true;
-  const requested = descriptors.filter((d) => d.shadowRequested && !d.shadowDisabled);
+  const requested = descriptors.filter((d) => d.kind !== "rect-area" && d.shadowRequested && !d.shadowDisabled);
   const casters: PhysicalLightDescriptor[] = [...requested].sort((a, b) =>
     b.shadowPriority - a.shadowPriority || a.name.localeCompare(b.name)
   );
@@ -526,6 +523,7 @@ export interface HemisphereIrradiance {
 
 /** C-36 light-handler output under A3D_QR_LIGHTING. */
 export interface Prd02CollectedLights {
+  readonly probeSH?: Float32Array;
   readonly descriptors: readonly PhysicalLightDescriptor[];
   readonly hemisphere: readonly HemisphereIrradiance[];
   readonly ambientIntensity: number;
@@ -561,18 +559,11 @@ export function collectPrd02Lights(snapshot: AuraSceneSnapshot): Prd02CollectedL
       });
       return;
     }
-    // threejs-parity AD-16: LightProbe — SH9 radiance evaluated ±direction
-    // becomes the hemisphere irradiance pair; no `sh` = colour pair direct.
     if (node.light === "probe") {
+      if (node.sh) return;
       const direction = normalize3((node.position ?? [0, 1, 0]) as AuraVec3);
-      let skyColor = colorToLinearRgb(node.color ?? "#ffffff");
-      let groundColor = colorToLinearRgb((node as { groundColor?: AuraColor }).groundColor ?? "#352f28");
-      const sh = node.sh;
-      if (sh && sh.length === 27) {
-        const coeffs = Float32Array.from(sh);
-        skyColor = evaluateSH9Radiance(coeffs, direction[0], direction[1], direction[2]);
-        groundColor = evaluateSH9Radiance(coeffs, -direction[0], -direction[1], -direction[2]);
-      }
+      const skyColor = colorToLinearRgb(node.color ?? "#ffffff");
+      const groundColor = colorToLinearRgb((node as { groundColor?: AuraColor }).groundColor ?? "#352f28");
       hemisphere.push({
         ...(node.name !== undefined ? { name: node.name } : {}),
         skyColor,
@@ -588,7 +579,8 @@ export function collectPrd02Lights(snapshot: AuraSceneSnapshot): Prd02CollectedL
       descriptors.push(descriptor);
     }
   });
-  return { descriptors, hemisphere, ambientIntensity };
+  const probeSH = sumProbeSH(lightNodes);
+  return { descriptors, hemisphere, ambientIntensity, ...(probeSH ? { probeSH } : {}) };
 }
 
 export function prd02DescriptorNode(descriptor: PhysicalLightDescriptor): AuraLightNode | undefined {
@@ -875,6 +867,7 @@ interface RuntimeLightControl {
   /** Preserve the mounted position while following later ancestor transforms for profiled lights. */
   profileWorldOffset?: AuraVec3;
   lastProfileWorldPosition?: AuraVec3;
+  lastTargetPosition?: AuraVec3;
   /** Signature of the values last written into each collected light (skips no-op writes). */
   readonly written: WeakMap<CollectedLight, string>;
   /** Node fields of an ambient / hemisphere / probe light before the first write (restored values). */
@@ -1004,9 +997,9 @@ function consumePendingPatches(control: RuntimeLightControl, binding: RuntimeLig
   if (control.pending.length === 0) return;
   for (const { patch, seconds } of control.pending) {
     if (patch.color !== undefined) control.color = startChannel(colorToLinearRgb(patch.color), seconds);
-    const intensity = patch.intensity ?? (patch.power !== undefined
+    const intensity = patch.power !== undefined && (authoredLight === "point" || authoredLight === "spot" || patch.intensity === undefined)
       ? lightPowerToIntensity(authoredLight, patch.power, binding?.base.width, binding?.base.height)
-      : undefined);
+      : patch.intensity;
     if (intensity !== undefined) control.intensity = startChannel(intensity, seconds);
     if (patch.distance !== undefined) control.range = startChannel(patch.distance, seconds);
     if (patch.direction !== undefined) control.direction = startChannel(patch.direction, seconds);
@@ -1098,7 +1091,7 @@ function boundProfileLightsForNode(lights: readonly CollectedLight[], node: Aura
     index = new WeakMap();
     for (const light of lights) {
       const binding = runtimeLightBindings.get(light);
-      if (!binding || (!light.photometricProfile && !projectedSpotImages.has(light))) continue;
+      if (!binding || (!light.photometricProfile && !projectedSpotImages.has(light) && !binding.sourceNode.targetHandle)) continue;
       const list = index.get(binding.sourceNode);
       if (list) list.push(light);
       else index.set(binding.sourceNode, [light]);
@@ -1115,11 +1108,23 @@ export function updateRuntimePhotometricLights(
   lights: readonly CollectedLight[],
   timeSeconds: number
 ): void {
+  // Defer aiming until all regular handle writes (including animated lamps)
+  // have been applied. Validate the dependency graph before writing any aim.
+  let aims: Map<string, { node: AuraLightNode; lamp: AuraRuntimeNodeHandle; target: AuraRuntimeNodeHandle }> | undefined;
   for (const node of nodes) {
     if (node.kind !== "light") continue;
     const bound = boundProfileLightsForNode(lights, node);
     if (bound.length === 0) continue;
-    const handle = runtimeNodeHandleForSceneNode(runtime, sourceSceneNodeOf(node) ?? node);
+    const handle = runtimeNodeHandleForSceneNode(runtime, sourceSceneNodeOf(node) ?? node)
+      ?? (node.runtime?.id ? runtime?.get(node.runtime.id) : undefined);
+    if (node.targetHandle) {
+      const target = runtime?.get(node.targetHandle.id);
+      if (!target) throw new Error("Missing light target: " + node.targetHandle.id);
+      if (!handle || bound.length !== 1) throw new Error("Cannot resolve unique lamp for target " + target.id);
+      aims ??= new Map();
+      aims.set(handle.id, { node, lamp: handle, target });
+      continue;
+    }
     // A reused source object or missing handle cannot establish one instance's
     // effective ancestry, so leave profile rendering explicitly unavailable.
     if (!handle || bound.length !== 1) {
@@ -1130,6 +1135,29 @@ export function updateRuntimePhotometricLights(
       continue;
     }
     updateRuntimeLight(node, handle, lights, timeSeconds);
+  }
+  if (!aims) return;
+  const resolved = new Set<string>();
+  for (const id of aims.keys()) {
+    const chain = new Set<string>();
+    let cursor = id;
+    while (aims.has(cursor) && !resolved.has(cursor)) {
+      if (chain.has(cursor)) throw new Error("Cyclic light target: " + cursor);
+      chain.add(cursor);
+      cursor = aims.get(cursor)!.target.id;
+    }
+    for (const seen of chain) resolved.add(seen);
+  }
+  // In the legacy renderer no compiler update runs first. Flush any pending
+  // lamp position channels before another light reads them as its target.
+  for (const { node, lamp } of aims.values()) {
+    const state = runtimeLightControls.get(lamp);
+    if (state?.pending.length || state?.position) updateRuntimeLight(node, lamp, lights, timeSeconds);
+  }
+  for (const { node, lamp, target } of aims.values()) {
+    const position = target.getWorldPosition();
+    if (!position.every(Number.isFinite)) throw new RangeError("Invalid world position for light target " + target.id);
+    updateRuntimeLight(node, lamp, lights, timeSeconds, position);
   }
 }
 
@@ -1166,7 +1194,8 @@ export function updateRuntimeLight(
   node: AuraLightNode,
   handle: RuntimeLightHandleLike | undefined,
   lights: readonly CollectedLight[],
-  timeSeconds: number
+  timeSeconds: number,
+  targetPosition?: AuraVec3
 ): void {
   if (!handle) return;
   const bySource = boundProfileLightsForNode(lights, node);
@@ -1202,6 +1231,7 @@ export function updateRuntimeLight(
   }
   // Steady state: nothing queued, no blend running and the handle unchanged since the last frame.
   if (!rect && state.pending.length === 0 && typeof handle.version === "number" && handle.version === state.lastVersion && !lightChannelsRunning(state)
+      && (!targetPosition || sameVec3(targetPosition, state.lastTargetPosition, 0))
       && sameVec3(profileWorldPosition, state.lastProfileWorldPosition) && state.lastEffectiveVisible === effectiveVisible
       && (node.light !== "spot" || state.shown.spotAngle === bound[0]?.spotAngle)) return;
   const primary = bound.find((light) => runtimeLightBindings.get(light)?.part === 0) ?? bound[0]!;
@@ -1224,7 +1254,7 @@ export function updateRuntimeLight(
   // Parent-group offset, captured at the first update (mount, before any handle write); 0 for top-level nodes.
   state.offset ??= [base.position[0] - handle.position[0], base.position[1] - handle.position[1], base.position[2] - handle.position[2]];
   if (profileWorldPosition) {
-    state.profileWorldOffset ??= (photometricWorldPose.has(primary) || projectedSpotImages.has(primary))
+    state.profileWorldOffset ??= (node.targetHandle || photometricWorldPose.has(primary) || projectedSpotImages.has(primary))
       ? [0, 0, 0]
       : [base.position[0] - profileWorldPosition[0], base.position[1] - profileWorldPosition[1], base.position[2] - profileWorldPosition[2]];
   }
@@ -1263,7 +1293,11 @@ export function updateRuntimeLight(
   const orientation = rect ? handle.getWorldQuaternion?.() : undefined;
   const rotation = orientation && (node.rotation || node.quaternion || orientation[0] || orientation[1] || orientation[2])
     ? rotationQuaternion(orientation) : undefined;
-  const aimed: AuraVec3 = rotation && !node.target && !node.lookAt ? [-rotation[8]!, -rotation[9]!, -rotation[10]!]
+  if (targetPosition) state.lastTargetPosition = [...targetPosition] as AuraVec3;
+  const aimPoint = targetPosition ?? state.lastTargetPosition;
+  const aimed: AuraVec3 = aimPoint
+    ? (sameVec3(position, aimPoint, 1e-9) ? base.direction : normalizedDirection(position, aimPoint))
+    : rotation && !node.target && !node.lookAt ? [-rotation[8]!, -rotation[9]!, -rotation[10]!]
     : moved ? binding.aim(position) : base.direction;
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)

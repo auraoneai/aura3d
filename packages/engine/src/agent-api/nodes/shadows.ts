@@ -2,9 +2,29 @@
 
 import type { AuraColor, AuraPrimitiveNode, AuraVec3 } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { primitives } from "./primitives.js";
+import { primitive, primitives } from "./primitives.js";
 import { material } from "./material.js";
-import { planarGeometry, planarShadow } from "./planarShadow.js";
+import { defineAuraDynamicGeometry } from "../RootGeometry.js";
+import { planarGeometry, type AuraPlanarShadowOptions } from "./planarShadow.js";
+
+/** Add this world-space mesh at the scene root. Each depth-passing fragment claims its stencil bit once per frame. */
+function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPrimitiveNode> {
+  const bit = options.stencilBit ?? 0x80;
+  if (!Number.isInteger(bit) || bit < 1 || bit > 128 || (bit & (bit - 1)) !== 0) {
+    throw new RangeError("shadows.planar: stencilBit must select one of eight bits");
+  }
+  return primitive("custom", {
+    name: options.name ?? "planar shadow",
+    geometry: defineAuraDynamicGeometry(planarGeometry(options)),
+    castShadow: false, receiveShadow: false, renderOrder: options.renderOrder,
+    material: material.basic({
+      color: options.color ?? "#000000", opacity: options.opacity ?? 0.35, transparent: true,
+      side: "double", forceSinglePass: true, depthTest: true, depthWrite: false,
+      polygonOffset: { factor: -1, units: -1 },
+      stencil: { func: "not-equal", ref: bit, funcMask: bit, writeMask: bit, zPass: "replace" }
+    })
+  });
+}
 
 export const shadows = {
   planar: planarShadow,

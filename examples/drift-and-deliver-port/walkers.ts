@@ -5,7 +5,7 @@
  * two crossings, stopping 12 m short of each crossing, so they never step onto the carriageway the courier drives on.
  * The 456 static instanced pedestrians stay as the background crowd.
  */
-import { model } from "@aura3d/engine";
+import { model, type AuraApp } from "@aura3d/engine";
 import { IDOL_ASSETS as assets } from "../../apps/showcase-drift-and-deliver-port/src/idol-assets";
 import { PITCH, STREET_LINES, noise } from "./world";
 
@@ -138,6 +138,36 @@ type Handle = {
   /** Optional so test doubles without animation support still place walkers. */
   setAnimation?(a: { clip: string; loop: boolean; speed: number } | undefined): unknown;
 };
+
+/**
+ * The boot camera faces +Z along the start street. Stage every parked slot
+ * inside even a portrait frustum, then return it below the road before the
+ * loading screen lifts. Compile while the actors are in view. Otherwise
+ * the first moving poses can be skipped while their shader is pending.
+ * Await each submission before moving the actors out of the frustum.
+ */
+export async function warmWalkerPalettes(
+  node: (id: string) => Required<Pick<Handle, "setPosition" | "setAnimation">>,
+  start: { x: number; z: number },
+  renderer: Pick<AuraApp, "stepAsync" | "precompile">,
+  disposed: () => boolean
+): Promise<void> {
+  const slots = Array.from({ length: WALKER_POOL }, (_, i) => node(walkerNodeId(i)));
+  try {
+    slots.forEach((handle, i) => {
+      handle.setPosition(start.x + (i % 4 - 1.5) * 0.6, 0, start.z + 4 + Math.floor(i / 4));
+      handle.setAnimation({ clip: WALKER_CLIPS.walk, loop: true, speed: 1.05 });
+    });
+    // Start playback, then submit two moving poses for the current and
+    // previous bone textures. The driving clock stays at the starting line.
+    await renderer.stepAsync(1 / 30);
+    if (disposed()) return;
+    await renderer.precompile?.();
+    for (let pose = 0; pose < 2 && !disposed(); pose++) await renderer.stepAsync(1 / 30);
+  } finally {
+    if (!disposed()) for (const handle of slots) handle.setPosition(0, -60, 0);
+  }
+}
 
 /** Per-frame placement; re-sends a clip only when a slot's clip changes (`clips` remembers what each slot plays). */
 export function placeWalkers(node: (id: string) => Handle, cx: number, cz: number, t: number, clips: (string | null)[]): void {

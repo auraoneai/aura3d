@@ -17,11 +17,12 @@ interface CaseResult {
   readonly inner: { readonly max: number; readonly min: number }; readonly dataUrl: string; readonly failure?: string;
 }
 interface CaptureSummary { readonly source: string; readonly faceSize: number; readonly mipCount: number; readonly sharp: readonly (readonly number[])[]; readonly rough: readonly (readonly number[])[] }
+interface FilterDiagnostics { filters: number; workerFilters: number; cacheHits: number; readbackBytes: number; captureMs: number }
 export interface PmremResult {
   readonly status: string; readonly error?: string; readonly backend: string;
-  readonly environment: { readonly faceSize: number; readonly mipCount: number; readonly roughness: readonly number[] };
+  readonly environment: { readonly diagnostics: FilterDiagnostics; readonly faceSize: number; readonly mipCount: number; readonly roughness: readonly number[] };
   readonly cases: readonly CaseResult[];
-  readonly capture: { readonly backend?: string; readonly async?: CaptureSummary; readonly asyncError?: string; readonly sync?: CaptureSummary; readonly syncError?: string; readonly targetsAlive?: number | null; readonly failure?: string };
+  readonly capture: { readonly diagnostics?: FilterDiagnostics; readonly backend?: string; readonly async?: CaptureSummary; readonly repeated?: CaptureSummary; readonly totalDiagnostics?: FilterDiagnostics; readonly asyncError?: string; readonly sync?: CaptureSummary; readonly syncError?: string; readonly targetsAlive?: number | null; readonly failure?: string };
   readonly disposed: readonly boolean[];
 }
 
@@ -105,18 +106,24 @@ export function assertPmrem(result: PmremResult, backend: "webgl2" | "webgpu"): 
   expect(capture.failure ?? "", `${backend} scene capture must run`).toBe("");
   expect(capture.asyncError ?? "", `${backend} fromSceneAsync must run`).toBe("");
   expect([capture.async?.source, capture.async?.faceSize, capture.async?.mipCount], `${backend} captured environment`).toEqual(["scene", 64, 3]);
+  expect(result.environment.diagnostics).toMatchObject({ filters: 1, workerFilters: 1, cacheHits: 1 });
+  expect(capture.repeated, "cached scene survives disposal of the first handle").toEqual(capture.async);
+  expect(capture.diagnostics).toMatchObject({ filters: 1, workerFilters: 1, cacheHits: 1, readbackBytes: 6 * 64 * 64 * 16 });
+  expect(capture.diagnostics!.captureMs).toBeGreaterThanOrEqual(0);
   expect(capture.targetsAlive, `${backend} capture targets are released`).toBe(0);
+  for (const summary of backend === "webgl2" ? [capture.async!, capture.sync!] : [capture.async!]) {
+    // Mip 0 is the capture itself: the box's radiance on +X (above 1: the capture is half float), nothing elsewhere.
+    summary.sharp[0]!.forEach((value, channel) => expect(Math.abs(value - [3, 1.5, 0.75][channel]!), `+X face holds the box radiance, channel ${channel}`).toBeLessThanOrEqual(0.002));
+    for (let face = 1; face < 6; face += 1) expect(Math.max(...summary.sharp[face]!), `face ${face} of mip 0 is empty`).toBeLessThan(0.01);
+    // The roughest mip spreads the box: dimmer on +X, light on the four neighbouring faces, none on the opposite face.
+    expect(summary.rough[0]![0]!, "rough +X is dimmer than the box").toBeLessThan(1.5);
+    expect(summary.rough[0]![0]!, "rough +X still holds light").toBeGreaterThan(0.1);
+    for (const face of [2, 3, 4, 5]) expect(summary.rough[face]![0]!, `rough mip bleeds into neighbouring face ${face}`).toBeGreaterThan(0.004);
+    expect(summary.rough[1]![0]!, "the opposite face stays dark").toBeLessThan(0.004);
+  }
   if (backend === "webgl2") {
-    for (const summary of [capture.async!, capture.sync!]) {
-      // Mip 0 is the capture itself: the box's radiance on +X (above 1: the capture is half float), nothing elsewhere.
-      summary.sharp[0]!.forEach((value, channel) => expect(Math.abs(value - [3, 1.5, 0.75][channel]!), `+X face holds the box radiance, channel ${channel}`).toBeLessThan(0.02));
-      for (let face = 1; face < 6; face += 1) expect(Math.max(...summary.sharp[face]!), `face ${face} of mip 0 is empty`).toBeLessThan(0.01);
-      // The roughest mip spreads the box: dimmer on +X, light on the four neighbouring faces, none on the opposite face.
-      expect(summary.rough[0]![0]!, "rough +X is dimmer than the box").toBeLessThan(1.5);
-      expect(summary.rough[0]![0]!, "rough +X still holds light").toBeGreaterThan(0.1);
-      for (const face of [2, 3, 4, 5]) expect(summary.rough[face]![0]!, `rough mip bleeds into neighbouring face ${face}`).toBeGreaterThan(0.004);
-      expect(summary.rough[1]![0]!, "the opposite face stays dark").toBeLessThan(0.004);
-    }
+    expect(capture.totalDiagnostics?.readbackBytes).toBe(12 * 64 * 64 * 16);
+    expect(capture.totalDiagnostics!.captureMs).toBeGreaterThan(capture.diagnostics!.captureMs);
     expect(capture.sync, "blocking capture equals the asynchronous capture").toEqual(capture.async);
   } else {
     // WebGPU cannot block on a readback: the blocking form says so with a typed code.

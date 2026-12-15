@@ -42,6 +42,8 @@ look renders flat on a void.
 
 1. Restate the prompt as scene intent: subject, scene family, camera, lighting,
    effects, interaction, and what a screenshot must visibly show.
+   For an externally clocked primitive preview, check the installed exports and
+   follow the [6.1 stage timing example](../aura3d-core/references/pitfalls.md).
 2. Pick the starting point in this order: a template, then a scene kit, then
    `prefabs.*`, and when no clean GLB exists, sculpt multi-part, multi-material
    procedural `@aura3d/engine` models (`primitives.extrude`, `primitives.lathe`,

@@ -1,3 +1,4 @@
+import { programCacheSlot } from "../contracts/program";
 /**
  * T0-26 — real consumer for the PRD-02 shadow system (flag A3D_QR_LIGHTING).
  *
@@ -30,6 +31,7 @@ import { isLightVisibleInHierarchy, type CollectedLight } from "../LightCollecto
 import type { RenderDevice } from "../RenderDevice";
 import { Sampler } from "../Sampler";
 import { createPoissonDiskShadowKernel, createShadowFilterKernel, type ShadowFilterKernel } from "../ShadowMap";
+import { localShadowFilter, MAX_SHADOW_SOFTNESS_TEXELS } from "./ReceiverFilter";
 import { isShadowPcfTapTier } from "./ShadowFilterTier";
 import { TextureBinding } from "../TextureBinding";
 import type { QrFlags } from "../contracts/core";
@@ -68,6 +70,9 @@ interface Prd02ShadowsConfigLike {
   readonly variance?: ShadowSystemConfigInput["variance"];
   readonly enabled?: boolean;
   readonly mapSize?: number;
+  readonly requestedCascadeCount?: number;
+  readonly cascadeReductionReason?: string;
+  readonly blend?: number;
   readonly cascades?: number;
   readonly maxDistance?: number;
   readonly splitLambda?: number;
@@ -79,9 +84,10 @@ interface Prd02ShadowsConfigLike {
   readonly normalBiasUnits?: "texel" | "world";
   readonly pcfTapTier?: number;
   readonly softness?: number;
+  readonly filterQuality?: import("./ReceiverFilter").ShadowFilterQuality;
   readonly fit?: ShadowSystemConfigInput["fit"];
   /** `defaulted`: turned on by the 6.0 visual defaults, not authored, so the runtime governor may step it down. */
-  readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean };
+  readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number };
 }
 
 interface ShadowOptionsLike {
@@ -128,12 +134,16 @@ export function prd02ShadowConfig(
       : requestedFilter === "vsm" ? "vsm" : requestedFilter === "pcss" ? "pcss" : "pcf";
   const fit = fixedShadowBoxOf(compiled?.fit);
   // A fixed `shadow.fit` box is one cascade by definition (5.7.0).
-  const cascades = fit ? 1 : clampCascades(compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades);
+  const request = compiled?.requestedCascadeCount ?? compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades;
+  const cascades = fit || !csmOn ? 1 : clampCascades(compiled?.cascades ?? request);
   const far = cameraFar ?? 200;
   return {
     enabled: (compiled?.enabled ?? true) && options?.enabled !== false,
     mapSize: compiled?.mapSize ?? options?.size ?? tier.shadow.mapSize,
-    cascades: csmOn ? cascades : 1,
+    cascades,
+    requestedCascadeCount: request,
+    ...(request > cascades ? { cascadeReductionReason: fit ? "fixed-fit" : !csmOn ? "csm-disabled" : compiled?.cascadeReductionReason ?? "cascade-limit" } : {}),
+    blend: compiled?.blend ?? 0,
     maxDistance: compiled?.maxDistance !== undefined ? Math.min(far, compiled.maxDistance) : far,
     splitLambda: compiled?.splitLambda ?? options?.cascadeLambda ?? 0.6,
     filter,
@@ -143,12 +153,18 @@ export function prd02ShadowConfig(
     autoBias: compiled?.autoBias ?? (compiled?.bias === undefined && options?.bias === undefined),
     normalBiasUnits: compiled?.normalBiasUnits ?? "texel",
     normalBias: compiled?.normalBias ?? DEFAULT_NORMAL_BIAS_TEXELS,
+    ...(compiled?.filterQuality ? { filterQuality: compiled.filterQuality } : {}),
     ...(isShadowPcfTapTier(compiled?.pcfTapTier) ? { pcfTapTier: compiled.pcfTapTier } : {}),
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
     ...(fit ? { fit } : {}),
     // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
-    ...(filter !== "hard" && filter !== "vsm" && typeof compiled?.contactHardening?.lightSize === "number" && compiled.contactHardening.lightSize > 0
-      ? { contactHardening: { lightSize: compiled.contactHardening.lightSize, ...(typeof compiled.softness === "number" && compiled.softness > 0 ? { minRadiusTexels: compiled.softness } : {}) } }
+    ...(filter !== "hard" && filter !== "vsm" && compiled?.softness !== 0 && (filter === "pcss" || (compiled?.contactHardening?.lightSize ?? 0) > 0)
+      ? { contactHardening: {
+          lightSize: compiled?.contactHardening?.lightSize ?? 0.05,
+          ...(compiled?.contactHardening?.maxRadiusTexels !== undefined ? { maxRadiusTexels: compiled.contactHardening.maxRadiusTexels } : {}),
+          ...(compiled?.filterQuality === "balanced" ? { balanced: true } : compiled?.filterQuality === "economy" ? { economy: true } : {}),
+          ...(compiled?.softness !== undefined ? { minRadiusTexels: Math.min(8, compiled.softness) } : {})
+        } }
       : {})
   };
 }
@@ -257,7 +273,7 @@ const shadowSystems = new WeakMap<RenderDevice, { config: ShadowSystemConfigInpu
  * frame; keying on them rebuilt the system, its shader library and every depth program each frame.
  */
 export function shadowSystemStructuralKey(config: ShadowSystemConfigInput): string {
-  return `${config.enabled}|${config.maxDistance}|${config.splitLambda}|${config.filter}`;
+  return `${config.enabled}|${config.maxDistance}|${config.splitLambda}|${config.blend ?? 0}|${config.filter}`;
 }
 
 export function shadowSystemForDevice(device: RenderDevice, config: ShadowSystemConfigInput): Prd02ShadowSystem {
@@ -489,6 +505,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
     ? {
       ...steppedConfig,
+      ...(runtimeClamp.maxShadowCascades !== undefined && runtimeClamp.maxShadowCascades < rawConfig.cascades
+        ? { cascadeReductionReason: "runtime-budget" } : {}),
       cascades: runtimeClamp.maxShadowCascades !== undefined
         ? (Math.min(rawConfig.cascades, runtimeClamp.maxShadowCascades) as 1 | 2 | 3 | 4)
         : rawConfig.cascades,
@@ -505,7 +523,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   bridgeReasons.set(input.device, "rendered");
   const system = shadowSystemForDevice(input.device, config);
   const near = camera.near ?? 0.1;
-  // Only the legacy per-item cascade selection is known to skip safely: a receiver on the lookup chunk picks per fragment.
+  // Only legacy per-item receivers may safely ignore the extent of the receiver.
   const cameraWorld = concrete?.transform.worldMatrix;
   const eye = input.cameraPosition ?? input.frameCamera?.eye ?? observed?.camera?.position
     ?? (cameraWorld ? [cameraWorld[12], cameraWorld[13], cameraWorld[14]] as const : undefined);
@@ -550,19 +568,24 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     : undefined;
   frozenViews.delete(system);
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
-    if (reused) bridgeReasons.set(input.device, "reused");
+    const kept = !!reused || (!sun && !updateRequest && system.reusedLocalAtlas);
+    if (kept) bridgeReasons.set(input.device, "reused");
     if (views) frozenViews.set(system, views);
-    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, !!reused);
+    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, kept);
     return result;
   };
   // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.
   const cascadeUse = !updateRequest && (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
     && (eye !== undefined || viewMatrix !== undefined) && input.receivers !== undefined && !prd02LookupConsumerExists(input.receivers)
-    ? { receivers: input.receivers, camera: { ...(eye ? { eye } : {}), ...(viewMatrix ? { viewMatrix } : {}) } }
+    ? { receivers: input.receivers, camera: {
+      perFragment: programCacheSlot.provided || input.receivers.some(item => (baseMaterialOf(item) as { graphMaterial?: boolean } | undefined)?.graphMaterial),
+      ...(eye ? { eye } : {}), ...(viewMatrix ? { viewMatrix } : {})
+    } }
     : undefined;
   // The fitter lerps between the VP's near/far corners, so it gets the
   // camera's real clip range; `config.maxDistance` caps the cascade splits.
   const uniforms = reused?.frame.uniforms ?? system.update({
+    automaticLocalUpdates: !updateRequest,
     partial,
     // A reversed camera's matrix is re-expressed in standard depth by the fitter.
     camera: { viewProjectionMatrix: camera.viewProjectionMatrix, near, far: camera.far ?? 200, ...(cameraDepthOf(camera) ? { depth: cameraDepthOf(camera) } : {}) },
@@ -582,7 +605,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     if (!localShadows.rawTexture && !localShadows.texture) {
       return bail("no-local-tiles", prd02ShadowSystemDiagnostics(config, system, false));
     }
-    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused });
+    bridgedFrames.set(input.device, { uniforms, config, system, reused: !!reused || (!updateRequest && system.reusedLocalAtlas) });
     recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
     return rendered(localOnlyShadowMap(localShadows));
   }
@@ -606,7 +629,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   return rendered({
     ...first,
     cascades: resolved.map(({ fit, map }) => {
-      const cascade = { index: fit.index, near: previousFar, far: fit.splitFar, shadowMap: map };
+      const cascade = { index: fit.index, near: previousFar, far: fit.splitFar, blendStart: fit.blendStart, shadowMap: map };
       previousFar = fit.splitFar;
       return cascade;
     }),
@@ -620,6 +643,9 @@ const LOCAL_NORMAL_BIAS_TEXELS = 1;
 /** `shadows/ShadowSystem.ts` ATLAS_SIZE, for a mock atlas texture without a width. */
 const LOCAL_ATLAS_FALLBACK_SIZE = 1024;
 
+const LOCAL_NEAREST_COMPARE = new Sampler({
+  minFilter: "nearest", magFilter: "nearest", addressU: "clamp-to-edge", addressV: "clamp-to-edge", compare: "less-equal"
+});
 const LOCAL_COMPARE = new Sampler({
   minFilter: "linear",
   magFilter: "linear",
@@ -686,7 +712,11 @@ function bridgeLocalShadows(
   const receivers = new Float32Array(24);
   for (const [light, slot] of slots) {
     const options = light.localShadow;
-    const flags = (options?.bias !== undefined ? 1 : 0) + (options?.normalBiasUnits === "world" ? 2 : 0);
+    const code = localShadowFilter(options).code;
+    // All slots share one sampler. Use nearest if any slot has an explicit
+    // kernel. The last spare scale component tells legacy slots to interpolate.
+    if (code !== 0) texelScale[7] = 1;
+    const flags = 4 * code + (options?.bias !== undefined ? 1 : 0) + (options?.normalBiasUnits === "world" ? 2 : 0);
     const faces = light.kind === "point" && !blockSlots ? 6 : 1;
     for (let face = 0; face < faces; face++) {
       receivers.set([options?.intensity ?? 1, options?.bias ?? 0, options?.normalBias ?? LOCAL_NORMAL_BIAS_TEXELS, flags], 4 * (slot + face));
@@ -697,7 +727,7 @@ function bridgeLocalShadows(
     slots,
     ...(atlas && slots.size > 0 ? {
       rawTexture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: NEAREST_CLAMP, required: true }),
-      ...(atlas.format === "depth24" ? { texture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: LOCAL_COMPARE, required: true }) } : {})
+      ...(atlas.format === "depth24" ? { texture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: texelScale[7] ? LOCAL_NEAREST_COMPARE : LOCAL_COMPARE, required: true }) } : {})
     } : {}),
     atlasSize,
     matrices: uniforms.localShadowMatrices,
@@ -746,7 +776,7 @@ function bridgeShadowMap(
     // Convert the authored offset once, using this cascade’s world-space texel size.
     normalBias: Math.max(0, config.normalBias) * (config.normalBiasUnits === "world" ? 1 : texelWorld),
     texelSize: [texel, texel],
-    filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness),
+    filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness, config.filterQuality),
     ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier }),
     ...(config.contactHardening && contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)
       ? { pcss: contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)! } : {})
@@ -754,7 +784,7 @@ function bridgeShadowMap(
 }
 
 /** Largest `shadow.softness` the bridged forward kernel honours, in shadow-map texels; larger values clamp to it. */
-export const MAX_SHADOW_SOFTNESS_TEXELS = 8;
+export { MAX_SHADOW_SOFTNESS_TEXELS } from "./ReceiverFilter";
 
 const HARD_BRIDGE_KERNEL = createShadowFilterKernel({ filter: "none" });
 /** The bridge's kernel before `shadow.softness` existed: 3 x 3 nearest taps one texel apart. `softness` unset or 1 returns it. */
@@ -795,18 +825,22 @@ function softBridgeKernel(softness: number): ShadowFilterKernel {
  * - `softness > 2`: 32-tap Poisson disk with the RMS reach of that grid; clamps at `MAX_SHADOW_SOFTNESS_TEXELS`.
  *
  * `"pcf"`, `"pcss"` and the tier filters (`"castano"`, `"vogel"`) share this kernel on the bridge: the receiver shaders
- * sample raw depth with nearest filtering, and none of them runs a PCSS blocker search.
+ * sample raw depth with nearest filtering. PBR receivers replace it with PCSS when requested.
  */
-export function prd02BridgeShadowFilterKernel(filter: string, softness: number | undefined): ShadowFilterKernel {
+export function prd02BridgeShadowFilterKernel(filter: string, softness: number | undefined, quality?: import("./ReceiverFilter").ShadowFilterQuality): ShadowFilterKernel {
   if (filter === "hard" || filter === "vsm") return HARD_BRIDGE_KERNEL;
-  if (softness === undefined || softness === 1 || !Number.isFinite(softness)) return DEFAULT_BRIDGE_KERNEL;
-  if (softness <= 0) return HARD_BRIDGE_KERNEL;
-  const clamped = Math.min(MAX_SHADOW_SOFTNESS_TEXELS, softness);
-  const cached = softBridgeKernels.get(clamped);
+  if (!quality && (softness === undefined || softness === 1 || !Number.isFinite(softness))) return DEFAULT_BRIDGE_KERNEL;
+  if (softness !== undefined && softness <= 0) return HARD_BRIDGE_KERNEL;
+  const clamped = Math.min(MAX_SHADOW_SOFTNESS_TEXELS, softness ?? 1);
+  // Non-overlapping ranges for automatic, 3x3 and 5x5 grids.
+  const key = clamped + (quality === "quality" ? 18 : quality ? 9 : 0);
+  const cached = softBridgeKernels.get(key);
   if (cached) return cached;
   // An animated softness would otherwise grow the cache without bound.
   if (softBridgeKernels.size >= SOFT_KERNEL_CACHE_LIMIT) softBridgeKernels.clear();
-  const kernel = softBridgeKernel(clamped);
-  softBridgeKernels.set(clamped, kernel);
+  const kernel = quality
+    ? createShadowFilterKernel({ filter: "pcf", pcfRadius: clamped / (quality === "quality" ? 2 : 1), pcfSamples: quality === "quality" ? 25 : 9 })
+    : softBridgeKernel(clamped);
+  softBridgeKernels.set(key, kernel);
   return kernel;
 }

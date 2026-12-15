@@ -13,12 +13,25 @@ let active: MutableDiagnostics | undefined;
 
 /** Marks `owner` as a publisher of page-global route state. Called once per app that has not opted out. */
 export function enrollRouteState(owner: MutableDiagnostics): void {
+  // A new publisher must not inherit a stopped game shell's marker.
+  if (!routePublishers.size && typeof document !== "undefined") {
+    const dataset = document.body?.dataset;
+    if (dataset?.aura3dReady === "false") delete dataset.aura3dReady;
+  }
   routePublishers.add(owner);
 }
 
 /** Stops `owner` publishing and clears the page globals when it was the last publisher. */
 export function releaseRouteState(owner: MutableDiagnostics): void {
-  if (routePublishers.delete(owner)) resetRouteState(owner);
+  if (!routePublishers.delete(owner)) return;
+  resetRouteState(owner);
+  // A background shell can set the page marker to false in its termination
+  // listener even when the published scene belongs to another app.
+  if (!routePublishers.size || typeof document === "undefined") return;
+  const dataset = document.body?.dataset;
+  if (dataset?.aura3dReady !== "false") return;
+  if (active) dataset.aura3dReady = settled.get(active)!.status === "ready" ? "true" : "error";
+  else delete dataset.aura3dReady;
 }
 
 /** Withdraw a superseded frame. Restore the most recently settled live peer, if any. */
@@ -34,7 +47,9 @@ export function resetRouteState(owner: MutableDiagnostics): void {
   }
   if (typeof document !== "undefined" && document.body) {
     const dataset = document.body.dataset;
-    delete dataset.aura3dReady;
+    // The engine publishes true/error. An explicit false belongs to the
+    // shell and signals a completed shutdown only on the final release.
+    if (routePublishers.size || dataset.aura3dReady !== "false") delete dataset.aura3dReady;
     delete dataset.aura3dDrawCalls;
     delete dataset.aura3dRuntimeBackend;
     delete dataset.aura3dRendererMode;

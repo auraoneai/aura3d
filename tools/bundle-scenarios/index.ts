@@ -179,6 +179,7 @@ function auraSourceAlias(): Plugin {
     ["@aura3d/rendering/lean-runtime", "packages/rendering/src/lean-runtime.ts"],
     ["@aura3d/rendering/lean-core-runtime", "packages/rendering/src/lean-core-runtime.ts"],
     ["@aura3d/assets", "packages/assets/src/browser-index.ts"],
+    ["@aura3d/assets/runtime", "packages/assets/src/runtime.ts"],
     ["@aura3d/assets/gltf-runtime", "packages/assets/src/gltf-runtime.ts"],
     ["@aura3d/scene", "packages/scene/src/index.ts"],
     ["@aura3d/scene/math", "packages/scene/src/MathTypes.ts"],

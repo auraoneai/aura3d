@@ -97,7 +97,7 @@ const factory = (builder: string) => (builder === "material.metal" ? material.me
 
 /** A map modifier acts only on a bound map. */
 const TEXTURE_BASE: Record<string, AuraMaterialSpec> = {
-  normalScale: { normal: mapA }, occlusionStrength: { occlusionMap: mapA }, clearcoatNormalScale: { clearcoatNormalMap: mapA },
+  normalMapType: { normal: mapA }, normalScale: { normal: mapA }, occlusionStrength: { occlusionMap: mapA }, clearcoatNormalScale: { clearcoatNormalMap: mapA },
   texCoords: { texture: mapA }, texTransforms: { texture: mapA }, sampling: { texture: mapA }, slotSampling: { texture: mapA },
   textureAnisotropy: { texture: mapA }
 };

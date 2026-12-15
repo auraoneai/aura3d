@@ -6,13 +6,18 @@ import type { MemorySample, RouteKind } from "./r187-route-roster";
 
 interface LiveApp {
   info?: { memory: MemorySample; render: { frame: number } };
+  capture?(options: { type: "png-blob" }): Promise<Blob>;
   pause(): void;
   disposeAsync(): Promise<void>;
 }
 interface Host {
   __r187Resources: () => { live: MemorySample; created: MemorySample };
   __AURA3D_LIVE_APPS__?: { count(): number; all(): LiveApp[] };
-  __AURA3D_ROUTE_READY__?: { ready?: boolean; status?: string };
+  __AURA3D_ROUTE_READY__?: {
+    ready?: boolean;
+    status?: string;
+    diagnostics?: { renderer?: { backendSelection?: { active: string; deviceLost?: boolean } } };
+  };
   __bzStartup?: { phase: string; error: string | null; startedAt: number; updatedAt: number };
   __a3dLookDev?: { status: string; result?: { drawCalls: number } };
   __RIG_PARITY__?: { ready: boolean; compare(i: number): Promise<{ differing: number; litPixels: number }> };
@@ -40,7 +45,22 @@ export async function waitForPresentation(page: Page, kind: RouteKind, bunker: b
     const canvas = canvases.filter((c) => c.width && c.height && c.clientWidth && c.clientHeight)
       .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
     if (!canvas) return false;
-    return { drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls), backend: body.aura3dRuntimeBackend,
+    // The runtime name identifies the implementation. Only the renderer selection identifies the API used to draw.
+    const selection = marker?.diagnostics?.renderer?.backendSelection;
+    if (selection?.deviceLost) throw new Error("Route renderer device lost");
+    // Duneglide renders warm-up frames beneath its loading screen. Record the
+    // first user-visible frame on the showcase, deployed alias and example.
+    const silt = ["/apps/showcase-silt-and-signal-port/", "/apps/duneglide/", "/examples/silt-and-signal-port/"];
+    if (silt.includes(window.location.pathname) && document.getElementById("loading")?.getClientRects().length) return false;
+    let opaqueSurface = false;
+    if (selection?.active === "webgpu") {
+      try {
+        const context = canvas.getContext("webgpu") as unknown as { getConfiguration?(): { alphaMode?: string } | null } | null;
+        opaqueSurface = context?.getConfiguration?.()?.alphaMode === "opaque";
+      } catch { /* Canvas transferred to a worker. */ }
+    }
+    return { opaqueSurface, drawCalls: Number(body.aura3dDrawCalls ?? lookdev?.result?.drawCalls),
+      backend: selection?.active, runtime: body.aura3dRuntimeBackend,
       marker: signal, dataset: body.aura3dReady, startup, presentedMs: performance.now(),
       index: canvases.indexOf(canvas), width: canvas.width, height: canvas.height };
   }, { kind, bunker }, { timeout: bunker ? 370_000 : 180_000 });
@@ -83,11 +103,40 @@ export function changedState(before: Snapshot, idle: Snapshot, after: Snapshot):
   return [...keys].filter((key) => before.state[key] === idle.state[key] && idle.state[key] !== after.state[key]);
 }
 
-export async function capture(page: Page, index: number, info: TestInfo, name: string) {
+// Chromium can composite a HUD over a missing WebGPU layer even when the
+// engine's target is valid. Allow clipped edges, reject a mostly absent layer.
+export function checkSurfaceOpacity(opaqueSurface: boolean, opaqueRatio: number) {
+  if (opaqueSurface && opaqueRatio < 0.5) throw new Error("Opaque WebGPU canvas missing from browser composition");
+}
+
+export async function capture(page: Page, index: number, info: TestInfo, name: string, opaqueSurface: boolean) {
   const bytes = await page.locator("canvas").nth(index).screenshot({ type: "png", timeout: 90_000 });
   writeFileSync(info.outputPath(name + ".png"), bytes);
   await info.attach(name, { path: info.outputPath(name + ".png"), contentType: "image/png" });
   const stats = analyzePng(bytes);
+  // Keep the browser image as the presentation gate. A direct frame helps distinguish
+  // an empty render target from a compositor that presented only the DOM overlay.
+  if (process.env.R187_COMPARE_CAPTURE === "1") {
+    const encoded = await page.evaluate(async () => {
+      const apps = (window as unknown as Host).__AURA3D_LIVE_APPS__?.all();
+      if (apps?.length !== 1 || !apps[0]?.capture) return null;
+      const frame = await apps[0].capture({ type: "png-blob" });
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => resolve(String(reader.result).split(",")[1]!);
+        reader.readAsDataURL(frame);
+      });
+    });
+    if (encoded) {
+      const direct = Buffer.from(encoded, "base64");
+      const path = info.outputPath(name + "-engine.png");
+      writeFileSync(path, direct);
+      await info.attach(name + "-engine", { path, contentType: "image/png" });
+      console.log("R187_FRAME_COMPARISON", name, JSON.stringify({ browser: stats, engine: analyzePng(direct) }));
+    }
+  }
+  checkSurfaceOpacity(opaqueSurface, stats.opaqueRatio);
   // Reject a solid clear, a tiny canvas, and a black frame even when UI text changed outside the viewport.
   if (stats.width < 64 || stats.height < 64 || stats.lumaMean < 2 || stats.lumaVariance < 4 || stats.uniqueColorBuckets < 8) {
     throw new Error(`Unusable ${name} pixels ${JSON.stringify(stats)}`);

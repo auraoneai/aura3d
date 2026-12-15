@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { pointVertexEnd } from "../../../packages/engine/src/agent-api/compiler/shaders/billboards";
 import { DEFAULT_PARTICLE_MAX_SCREEN } from "../../../packages/rendering/src/vfx/ParticleBatchPass";
 
 const read = (path: string): string => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 
-// CPU mirror of the attenuated-point vertex math in packages/engine/src/agent-api/compiler/lines.ts.
+// CPU mirror of the attenuated-point vertex math in packages/engine/src/agent-api/compiler/shaders/billboards.ts.
 function attenuatedPointPx(size: number, renderHeightPx: number, clipW: number): number {
   const raw = (size * (0.5 * renderHeightPx)) / Math.max(clipW, 1e-3);
   return Math.min(raw, 0.12 * renderHeightPx);
@@ -24,9 +25,10 @@ describe("point and particle on-screen size clamp (real GPUs allow huge point si
   });
 
   it("the shader source carries the same cap and the near cull, so the CPU mirror cannot drift", () => {
-    const lines = read("packages/engine/src/agent-api/compiler/lines.ts");
-    expect(lines).toContain("gl_PointSize = min(a3dPointPx, 0.12 * u_resolutionFarTime.y);");
-    expect(lines).toContain("if (gl_Position.w < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);");
+    expect(pointVertexEnd).toContain("a3dPointPx *= (0.5 * u_resolutionFarTime.y) / max(gl_Position.w, 1e-3);");
+    expect(pointVertexEnd).toContain("a3dPointPx = min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y);");
+    expect(pointVertexEnd).toContain("gl_PointSize = min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y);");
+    expect(pointVertexEnd).toContain("if (gl_Position.w < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);");
     for (const path of ["packages/rendering/src/shaders/unlit.vert.glsl", "packages/rendering/src/ShaderLibraryCore.ts"]) {
       expect(read(path)).toContain("min(max(u_pointSize, 1.0), 256.0)");
     }

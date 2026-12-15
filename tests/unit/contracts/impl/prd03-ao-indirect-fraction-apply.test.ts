@@ -17,7 +17,8 @@ import { AO_FALLBACK_STRENGTH_MAX, aoFallbackStrength } from "../../../../packag
 
 /** CPU mirror of the GLSL apply weight (keep in sync with GTAO_APPLY_GLSL). */
 function applyWeight(alpha: number, luma: number, sky: boolean, fallback: number): number {
-  const w = alpha >= 1.5 ? Math.min(Math.max(alpha - 2, 0), 1) : fallback * (luma <= 4 ? 1 : 0);
+  const payload = alpha % 4;
+  const w = payload >= 1.5 ? Math.min(Math.max(payload - 2, 0), 1) : fallback * (luma <= 4 ? 1 : 0);
   return sky ? 0 : w;
 }
 const applyLuma = (luma: number, ao: number, w: number) => luma * (1 + (ao - 1) * w);
@@ -31,9 +32,11 @@ describe("§6.3 AO indirect-fraction apply", () => {
   });
 
   it("the GLSL and WGSL applies decode the tag, mask sky and restore alpha", () => {
+    expect(GTAO_APPLY_GLSL).toContain("float payload = mod(hdr.a, 4.0);");
+    expect(GTAO_APPLY_WGSL).toContain("let payload = hdr.a % 4.0;");
     for (const src of [GTAO_APPLY_GLSL, GTAO_APPLY_WGSL]) {
-      expect(src).toContain("hdr.a >= 1.5");
-      expect(src).toContain("clamp(hdr.a - 2.0, 0.0, 1.0)");
+      expect(src).toContain("payload >= 1.5");
+      expect(src).toContain("clamp(payload - 2.0, 0.0, 1.0)");
       expect(src).toMatch(/min\(hdr\.a, 1\.0\)/);
       expect(src).toMatch(/1\.0 - sky/);
     }
@@ -45,6 +48,14 @@ describe("§6.3 AO indirect-fraction apply", () => {
     expect(applyLuma(10, 0.3, applyWeight(2 + 1, 10, false, 0.1))).toBeCloseTo(3, 6);
     // Half-indirect crease: AO darkens only the indirect half.
     expect(applyLuma(10, 0.3, applyWeight(2.5, 10, false, 0.1))).toBeCloseTo(6.5, 6);
+  });
+
+  it("discards the higher alpha bits without altering the indirect fraction or legacy path", () => {
+    for (const offset of [4, 8, 12]) {
+      expect(applyWeight(offset + 2.5, 10, false, 0.1)).toBe(0.5);
+      expect(applyWeight(offset + 1, 1, false, 0.1)).toBe(0.1);
+      expect(applyWeight(offset + 3, 1, true, 0.1)).toBe(0);
+    }
   });
 
   it("sky never darkens, tagged or not", () => {

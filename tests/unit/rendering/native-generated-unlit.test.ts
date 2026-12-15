@@ -38,7 +38,7 @@ describe("native generated unlit source", () => {
       .toEqual([["u_baseColorMap", 1, 2], ["u_emissiveMap", 3, 4]]);
     expect(program.vertex).toContain("material.model * mat4x4f(instance0, instance1, instance2, instance3) * local");
     expect(program.vertex).toContain("let local = material.geometry * vec4f(position, 1.0)");
-    expect(program.fragment).toContain("generatedUnlitMapUv(input.uv1, material.baseUv, material.mapControls.x)");
+    expect(program.fragment).toContain("generatedUnlitMapUv(mappedUv(input.uv1, input.world - frame.cameraPositionNear.xyz, cross(dpdy(input.world), dpdx(input.world))), material.baseUv, material.mapControls.x)");
     expect(program.fragment).toContain("generatedUnlitClipRetains(input.world, input.local)");
     expect(program.fragment).toContain("exp(-max(input.world.y, 0.0) * material.fogParams.w)");
     expect(program.fragment).toContain("generatedUnlitEncodeOutput(color)");
@@ -64,8 +64,12 @@ describe("native generated unlit source", () => {
     const uniforms = new Map<string, UniformValue>(createClippingUniforms(clipping));
     uniforms.set("u_baseColorTextureOffset", [0.25, 0.5]);
     uniforms.set("u_baseColorTextureScale", [2, 3]);
+    uniforms.set("u_baseColorLinear", [0, 0.25, -0.5, 0]);
+    uniforms.set("u_baseColorMapping", [2, 1, 0.125, 0.75]);
     const bytes = packGeneratedUnlitMaterialUniforms(uniforms);
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseLinear! + 8, true)).toBe(-0.5);
+    expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseMapping! + 12, true)).toBe(0.75);
     expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipControl!, true)).toBe(2);
     expect([0, 1, 2, 3].map(index => view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipGroups! + 16 + index * 4, true))).toEqual([1, 2, 1, 1]);
     expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipPlanes! + 12, true)).toBe(-2);
@@ -307,6 +311,8 @@ describe("native generated unlit WebGPU submission", () => {
       expect(fixture.modules.some(value => value.code.includes("generatedUnlitClipRetains(input.world, input.local)"))).toBe(true);
       const packed = fixture.writes.get("clipped-line-generated-unlit-material")!;
       const view = new DataView(packed.buffer, packed.byteOffset, packed.byteLength);
+      expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseLinear! + 8, true)).toBe(0);
+      expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseMapping! + 12, true)).toBe(0);
       expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipControl!, true)).toBe(1);
       expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipPlanes! + 12, true)).toBe(-1);
       const before = fixture.submissions.length;

@@ -52,3 +52,60 @@ export class Time {
     });
   }
 }
+
+/** Frame clock for RAF timestamps (milliseconds). Readings remain in seconds until the next update. */
+export class FrameTimer {
+  private previous?: number;
+  private elapsed = 0;
+  private delta = 0;
+  private scale = 1;
+  private source?: Pick<Document, "hidden" | "addEventListener" | "removeEventListener">;
+  private readonly visibilityChanged = () => {
+    this.previous = undefined;
+    this.delta = 0;
+  };
+
+  update(timestamp = performance.now()): this {
+    if (!Number.isFinite(timestamp)) throw new RangeError("Timer timestamp must be finite.");
+    if (this.source?.hidden) this.visibilityChanged();
+    else {
+      this.delta = Math.max(0, timestamp - (this.previous ?? timestamp)) * this.scale / 1000;
+      this.previous = Math.max(this.previous ?? timestamp, timestamp);
+      this.elapsed += this.delta;
+    }
+    return this;
+  }
+
+  getDelta(): number { return this.delta; }
+  getElapsed(): number { return this.elapsed; }
+  getTimescale(): number { return this.scale; }
+  setTimescale(scale: number): this {
+    if (!Number.isFinite(scale) || scale < 0) throw new RangeError("Timer scale must be finite and non-negative.");
+    this.scale = scale;
+    return this;
+  }
+
+  /** Rebase without discarding accumulated simulation time. */
+  reset(timestamp?: number): this {
+    if (timestamp !== undefined && !Number.isFinite(timestamp)) throw new RangeError("Timer timestamp must be finite.");
+    this.previous = timestamp;
+    this.delta = 0;
+    return this;
+  }
+
+  connect(source: Pick<Document, "hidden" | "addEventListener" | "removeEventListener">): this {
+    if (this.source === source) return this;
+    this.disconnect();
+    this.source = source;
+    source.addEventListener("visibilitychange", this.visibilityChanged);
+    return this;
+  }
+
+  disconnect(): this {
+    this.source?.removeEventListener("visibilitychange", this.visibilityChanged);
+    this.source = undefined;
+    return this.reset();
+  }
+
+  dispose(): void { this.disconnect(); }
+}

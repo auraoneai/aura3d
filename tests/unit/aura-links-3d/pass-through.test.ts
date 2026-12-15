@@ -5,6 +5,8 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readAccessor, readGlbFile } from "../../../packages/aura3d-cli/src/skin/gltf";
+import { assets } from "../../../apps/showcase-aura-links-3d/src/aura-assets.route";
 import { buildIdolTreeBatches } from "../../../apps/showcase-aura-links-3d/src/art/idolModels";
 import { buildCourseTreeBatches } from "../../../apps/showcase-aura-links-3d/src/art/proceduralModels";
 import { COURSES, buildHoleTerrain } from "../../../apps/showcase-aura-links-3d/src/game/courses";
@@ -12,7 +14,7 @@ import { idolBroadleafKey, treeIsBroadleaf } from "../../../apps/showcase-aura-l
 import { CLUBS, launchBall, makeRng, predictLanding, stepBall } from "../../../apps/showcase-aura-links-3d/src/game/sim";
 import { canopyClearance, treesBlockingShot } from "../../../apps/showcase-aura-links-3d/src/game/treeClearance";
 import {
-  IDOL_TREE_COLLIDER, PROC_TREE_COLLIDER, PROC_TREE_SCALE_DIV, courseTreeSpots, holeSceneSeed, treeColliders, visibleTreeColliders
+  CONIFER_COLLIDER, IDOL_TREE_COLLIDER, PROC_TREE_COLLIDER, PROC_TREE_SCALE_DIV, courseTreeSpots, holeSceneSeed, treeColliders, visibleTreeColliders
 } from "../../../apps/showcase-aura-links-3d/src/game/treeSpots";
 import type { BallState, CourseId, HoleTerrain, ShotEnv, TreeObstacle, Vec3 } from "../../../apps/showcase-aura-links-3d/src/game/types";
 
@@ -163,8 +165,30 @@ describe("tree colliders are the drawn trees, minus the hidden ones", () => {
     expect(a.length).toBeGreaterThan(10);
   });
 
+  for (const kind of ["cypress", "pine"] as const) {
+    it(`${kind} collider follows the shipped crown and trunk`, () => {
+      const asset = kind === "pine" ? assets.linksPineTree : assets.linksCypressTree;
+      const glb = readGlbFile(`public${asset.url}`);
+      expect(glb.json.nodes).toEqual([{ mesh: 0 }]);
+      const vertices = glb.json.meshes![0]!.primitives.flatMap((prim) =>
+        readAccessor(glb, prim.attributes.POSITION!).rows.map(([x,y,z]) => ({ y: y!, r: Math.hypot(x!, z!) })));
+      const profile = CONIFER_COLLIDER[kind];
+      const leaves = vertices.filter(v => v.r > 0.15);
+      const trunk = vertices.filter(v => v.y < profile.canopyY0).map(v => v.r).sort((a,b) => a-b);
+      expect(trunk.length).toBeGreaterThan(5);
+      expect(Math.abs(trunk[Math.floor(trunk.length / 2)]! - profile.trunkR)).toBeLessThan(0.02);
+      expect(profile.canopyY0).toBeCloseTo(Math.min(...leaves.map(v => v.y)), 3);
+      expect(profile.canopyY1).toBeCloseTo(Math.max(...vertices.map(v => v.y)), 3);
+      const inside = leaves.filter(v => {
+        const t = (v.y - profile.canopyY0) / (profile.canopyY1 - profile.canopyY0);
+        return v.r <= profile.canopyR + t * (profile.canopyTopR - profile.canopyR);
+      });
+      expect(inside.length / leaves.length).toBeGreaterThanOrEqual(0.95);
+    });
+  }
+
   for (const id of ["stAuroras", "mapleHollow", "cloudTerrace", "neonBay"] as const) {
-    it(`${id}: collider dims match the drawn Idol broadleaves and procedural pines`, () => {
+    it(`${id}: collider dims match the drawn Idol broadleaves and pine/cypress models`, () => {
       const c = COURSES[id as CourseId];
       if (!c) return;
       const theme = c.dressing.theme;
@@ -199,19 +223,23 @@ describe("tree colliders are the drawn trees, minus the hidden ones", () => {
           expect(Math.hypot((col.trunkX ?? col.x) - col.x, (col.trunkZ ?? col.z) - col.z)).toBeLessThan(col.canopyR * 0.3);
           checked += 1;
         });
-        // procedural pines (conifer trunks batch): base as drawn (coniferBaseY), scale h / 6.3
-        const trunks = nodes.find((n) => n.name === "conifer-trunks");
+        let conifer = 0;
         spots.forEach((sp, i) => {
           if (treeIsBroadleaf(theme, i)) return;
-          const inst = trunks.instances.find((x: any) => Math.hypot(x.position[0] - sp.x, x.position[2] - sp.z) < 1e-6);
-          expect(inst, `${id} pine ${i}`).toBeTruthy();
-          const s = inst.scale[1];
-          expect(s).toBeCloseTo(sp.h / PROC_TREE_SCALE_DIV, 6);
+          const kind = conifer++ % 3 === 0 ? "cypress" : "pine";
+          const asset = kind === "pine" ? assets.linksPineTree : assets.linksCypressTree;
+          const batch = nodes.find(n => n.asset?.url === asset.url);
+          const inst = batch?.instances.find((x: any) => Math.hypot(x.position[0] - sp.x, x.position[2] - sp.z) < 1e-6);
+          expect(inst, `${id} ${kind} ${i}`).toBeTruthy();
+          const s = Math.max(2.5, sp.h / 1.85);
+          expect(inst.scale).toEqual([s * 0.85, s, s * 0.85]);
           const col = colliders[i]!;
-          const tall = theme === "dunes" ? 0.94 : 1;
-          expect(col.trunkR).toBeCloseTo(PROC_TREE_COLLIDER.trunkR * s, 6);
-          expect(col.canopyY0).toBeCloseTo(inst.position[1] + PROC_TREE_COLLIDER.pine.canopyY0 * s * tall, 6);
-          expect(col.canopyY1).toBeCloseTo(inst.position[1] + PROC_TREE_COLLIDER.pine.canopyY1 * s * tall, 6);
+          const g = CONIFER_COLLIDER[kind];
+          expect(col.trunkR).toBeCloseTo(g.trunkR * inst.scale[0], 6);
+          expect(col.canopyR).toBeCloseTo(g.canopyR * inst.scale[0], 6);
+          expect(col.canopyTopR!).toBeCloseTo(g.canopyTopR * inst.scale[0], 6);
+          expect(col.canopyY0).toBeCloseTo(inst.position[1] + g.canopyY0 * s, 6);
+          expect(col.canopyY1).toBeCloseTo(inst.position[1] + g.canopyY1 * s, 6);
           checked += 1;
         });
         expect(checked).toBe(spots.length);

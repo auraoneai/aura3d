@@ -1,3 +1,4 @@
+import type { AuraApp } from "./nodes/types/runtime.js";
 import type {
   AuraAppFrame,
   AuraAppFrameCallback,
@@ -463,6 +464,38 @@ export function createGameAppRuntime<TApp extends AuraAppHandle>(
     }
   };
 
+  let offTermination: (() => void) | undefined;
+  const releaseRuntime = () => {
+    if (disposed) return;
+    disposeCount += 1;
+    status = "disposed";
+    disposed = true;
+    offTermination?.();
+    offTermination = undefined;
+    for (const task of pendingPresentationRafs) {
+      task.active = false;
+      for (const waiter of task.waiters) waiter.task = undefined;
+      task.waiters.clear();
+      cancelPresentationRaf(task);
+    }
+    pendingPresentationRafs.clear();
+    for (const waiter of [...presentedWaiters]) {
+      waiter.settled = true;
+      presentedWaiters.delete(waiter);
+      waiter.cleanup();
+      const error = new Error("GameAppRuntime was disposed before a frame was presented.") as Error & { code: string };
+      error.name = "AbortError";
+      error.code = "A3D_GAME_RUNTIME_DISPOSED";
+      waiter.reject(error);
+    }
+    loopFrameUnsubscribe();
+    loopTickUnsubscribe?.();
+    internalFrameUnsubscribe();
+    frameCallbacks.clear();
+    for (const input of ownedInputs) input.dispose();
+    loop.dispose();
+  };
+
   const runtime: GameAppRuntime<TApp> = {
     kind: "aura-game-app-runtime",
     app,
@@ -629,36 +662,18 @@ export function createGameAppRuntime<TApp extends AuraAppHandle>(
     },
     dispose() {
       if (disposed) return snapshotEvidence();
-      disposeCount += 1;
-      status = "disposed";
-      disposed = true;
-      for (const task of pendingPresentationRafs) {
-        task.active = false;
-        for (const waiter of task.waiters) waiter.task = undefined;
-        task.waiters.clear();
-        cancelPresentationRaf(task);
-      }
-      pendingPresentationRafs.clear();
-      for (const waiter of [...presentedWaiters]) {
-        waiter.settled = true;
-        presentedWaiters.delete(waiter);
-        waiter.cleanup();
-        const error = new Error("GameAppRuntime was disposed before a frame was presented.") as Error & { code: string };
-        error.name = "AbortError";
-        error.code = "A3D_GAME_RUNTIME_DISPOSED";
-        waiter.reject(error);
-      }
-      loopFrameUnsubscribe();
-      loopTickUnsubscribe?.();
-      internalFrameUnsubscribe();
-      frameCallbacks.clear();
-      for (const input of ownedInputs) input.dispose();
-      loop.dispose();
+      releaseRuntime();
       app.dispose();
       return snapshotEvidence();
     }
   };
 
+  // A host can dispose the underlying app directly via the live-app registry.
+  // Stop our independent RAF and inputs without calling back into app.dispose().
+  const lifecycle = app as TApp & Pick<AuraApp, "onRenderTermination">;
+  offTermination = lifecycle.onRenderTermination?.((event) => {
+    if (event.state === "disposed") releaseRuntime();
+  });
   if (options.autoStart !== false) runtime.start();
   return runtime;
 }

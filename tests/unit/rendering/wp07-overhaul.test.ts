@@ -414,7 +414,7 @@ describe("WP-07 D4: LegacyPost lazy bloom ping-pong & v2Stages compact float for
     }
   });
 
-  it("allocates rgba16f instead of rgba32f for v2Stages auto-exposure and GTAO depth scratch when far <= 65000", () => {
+  it("keeps auto-exposure compact and GTAO depth at full precision even at short range", () => {
     const { canvas } = fakeWebGLCanvas();
     const flags = resolveQrFlags({ options: { A3D_QR_CORE: true, A3D_QR_POST: true } });
     const device = WebGL2Device.create({ canvas });
@@ -452,7 +452,11 @@ describe("WP-07 D4: LegacyPost lazy bloom ping-pong & v2Stages compact float for
       out.exposureCompletion?.commit();
       out.outputLease?.release();
       device.endFrame();
-      expect(created.filter((rt) => rt.format === "rgba32f")).toEqual([]);
+      // Half-float depth steps cause self-occlusion even at far = 500.
+      expect(created.filter((rt) => rt.format === "rgba32f")).toEqual([
+        { width: 128, height: 128, format: "rgba32f" },
+        { width: 64, height: 64, format: "rgba32f" }
+      ]);
       expect(created.some((rt) => rt.width === 1 && rt.height === 1 && rt.format === "rgba16f")).toBe(true);
       expect(created.some((rt) => rt.width === 128 && rt.height === 128 && rt.format === "rgba16f")).toBe(true);
       hdrSource.dispose();

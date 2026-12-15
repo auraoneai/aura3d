@@ -1,3 +1,4 @@
+import { unchangedStockRecord } from "../materials/stockRecord";
 /**
  * `program/FeatureSelect.ts` (PRD-01 §6.4, C-02, T0-05) — per-draw
  * `ShaderFeature.select` + `bindUniforms`, and the generated-path
@@ -97,6 +98,13 @@ export function stockFeatureVerifier(features: readonly ShaderFeature[]): (featu
   return (feature) => {
     const snapshot = snapshots.get(feature);
     if (!snapshot || Object.getPrototypeOf(feature) !== snapshot.prototype) return false;
+    if (unchangedStockRecord(feature)) {
+      // A previously absent field could still appear through Object.prototype.
+      for (let i = 0; i < keys.length; i++) {
+        if (!snapshot.descriptors[i] && keys[i]! in feature) return false;
+      }
+      return true;
+    }
     for (let i = 0; i < keys.length; i++) {
       if (!unchangedDataProperty(feature, snapshot.prototype, keys[i]!, snapshot.descriptors[i])) return false;
     }

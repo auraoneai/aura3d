@@ -1,3 +1,4 @@
+import { createPassRing } from "./PassTimestamps";
 import type { RendererGpuScopedResult, RendererGpuScopedTimingBackend, RendererGpuTimingToken } from "../RendererTiming";
 
 interface Resource { destroy(): void }
@@ -48,9 +49,10 @@ function release(resource?: Resource): void {
  * No waiting for the queue and no use of CPU time as a GPU measurement.
  */
 export function registerFrameTimer(owner: object, native: object, generation: number, capacity = 32): void {
+  retireFrameTimer(owner);
   const device = native as TimestampDevice;
   if (!device.features?.has("timestamp-query") || typeof device.createQuerySet !== "function") return;
-  retireFrameTimer(owner);
+  const passRing = createPassRing(device, generation, Math.min(capacity, 8));
   const slots: Slot[] = [];
   const settled: RendererGpuScopedResult[] = [];
   let disposed = false;
@@ -77,11 +79,11 @@ export function registerFrameTimer(owner: object, native: object, generation: nu
     }
   }
 
-  function settle(slot: Slot, token: RendererGpuTimingToken, durationMs: number | null): void {
+  function settle(slot: Slot, token: RendererGpuTimingToken, durationMs: number | null, reason?: string): void {
     if (slot.token !== token) return;
     delete slot.token;
     slot.mapping = false;
-    settled.push({ token, label: token.label, durationMs });
+    settled.push({ token, label: token.label, durationMs, ...(durationMs === null ? { reason: reason ?? "Invalid GPU timestamp interval" } : {}) });
   }
   function marker(slot: Slot, token: RendererGpuTimingToken, start: boolean): void {
     const encoder = device.createCommandEncoder();
@@ -119,20 +121,22 @@ export function registerFrameTimer(owner: object, native: object, generation: nu
         } catch { /* Invalid mapping is a discarded sample. */ }
         try { slot.read.unmap(); } catch { duration = null; }
         settle(slot, token, duration);
-      }, () => settle(slot, token, null));
-    } catch { settle(slot, token, null); }
+      }, () => settle(slot, token, null, "GPU timestamp readback rejected"));
+    } catch { settle(slot, token, null, "GPU timestamp resolve failed"); }
   }
   const poll = (): RendererGpuScopedResult[] => settled.splice(0);
   const backend: RendererGpuScopedTimingBackend = {
     get supported() { return !disposed; },
+    beginPassFrame: passRing.begin,
     beginScope, endScope, poll, pollWithoutAging: poll, begin: beginScope,
     end(token) { endScope(token); return undefined; },
     collectAvailable: () => poll().flatMap(result => result.durationMs === null ? [] : [{ ...result, durationMs: result.durationMs }]),
     dispose() {
       if (disposed) return;
       disposed = true;
+      passRing.dispose();
       for (const slot of slots) {
-        if (slot.token) settle(slot, slot.token, null);
+        if (slot.token) settle(slot, slot.token, null, "GPU timestamp device retired");
         release(slot.queries);
         release(slot.resolve);
         release(slot.read);

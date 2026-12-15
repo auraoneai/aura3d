@@ -33,6 +33,7 @@ export interface SiltAudio {
   thunder(delaySeconds: number, strength: number): void;
   setMuted(muted: boolean): void;
   setHidden(hidden: boolean): void;
+  dispose(): void;
   /** Music bed: title loop, flight bed (play, pause and scene cards), or the end sting then the title loop. */
   setScreen(screen: SiltScreen): void;
   /** QA: sample ids decoded and failed so far and the current music bed (null before the first gesture). */
@@ -181,6 +182,12 @@ export function createSiltAudio(chapter: number): SiltAudio {
         return;
       }
       void ctx?.resume();
+    },
+    dispose() {
+      samples?.dispose();
+      samples = null;
+      ctx = null;
+      void manager.dispose().catch(() => undefined);
     },
     setHidden(hidden) {
       pageHidden = hidden;

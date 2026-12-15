@@ -41,6 +41,7 @@ import {
 } from "./art/proceduralModels";
 import { ENVIRONMENT_GAIN, EVENING_FILL, EVENING_FOG_FAR, EVENING_FOG_NEAR, KEY_GAIN, EVENING_SURFACES, LANTERN_GLOW, LANTERN_POOL, WOODBLOCK_POST, DISTRICT_LOOKS, lanternGlowAt, linearToHex, lookAtDistance, nearestLanterns, type DistrictId, type LanternGlow, type LookMode } from "./districtLook";
 import { lanternPoolSize, lightRig, shadowTuneFromSearch } from "./lighting";
+import { warmRunnerPools } from "./warmPools";
 import { SCARF, registerNinjaVfx, type NinjaVfx, type NinjaVfxEvent } from "./vfx";
 import { DASH_KICK_DEG, DASH_KICK_HALFLIFE, ROLL_HALFLIFE, blendIntro, cinematicsOn, gateConeLanterns, laneRoll, winPose, type ShotPose } from "./cinematics";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
@@ -276,6 +277,7 @@ export interface WorldOptions {
 }
 
 export interface WorldRuntime {
+  warmPools(): void;
   update(state: SimState, dt: number, time: number, events: readonly SimEvent[]): void;
   resetCamera(): void;
   /** GU47 NR-18 intro: 0 on the title card, rising to 1 at the end of the countdown; null once the run is live. */
@@ -961,6 +963,13 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
   const hideWeapons = (i: number): void => { for (const k of ["blade", "club", "orb"]) node(`${k}-${i}`).setVisible(false); };
 
   return {
+    warmPools() {
+      // The final visual slot is the Ember variant of the Sage rig.
+      warmRunnerPools(app, node, actors.length + 1, (slot, show, x, y, z) => {
+        const actor = actors[slot === emberVisualSlot ? SAGE : slot]!;
+        syncProceduralActorSceneNodes(node, slot, actor, show, x, y, z);
+      }, evening, enemySlots.map(slot => slotModels[slot]!), vfx ? app.effects : undefined);
+    },
     update(state, dt, time, events) {
       const s = state.s;
       const rigFrame = options.impactRig ? options.impactRig.step(dt) : { simDt: dt, frozen: false, shakeOffset: [0, 0, 0] as const, shakeRoll: 0, fovDeltaDeg: 0 };

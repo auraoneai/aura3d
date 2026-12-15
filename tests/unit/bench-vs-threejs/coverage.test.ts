@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { frozenInventory, seedLedger, validateCoverage } from "../../../tools/bench-vs-threejs/visual/coverage.mjs";
+import { dispositionCounts, frozenInventory, seedLedger, validateCoverage } from "../../../tools/bench-vs-threejs/visual/coverage.mjs";
 
 const candidate = "a".repeat(40);
 const identity = { candidate, lockfileSha256: "b".repeat(64), tarballSetSha256: "c".repeat(64) };
@@ -164,4 +164,86 @@ it("rejects duplicate evidence, software devices and receipts without actual mea
     "R187-001 WebGPU/Windows: software renderer in physical cell",
     "R187-001 WebGL2/macOS: missing or invalid raw fixture, output or assertions"
   ]));
+});
+
+it("requires a verified result for each distinct assigned test even when every platform has a pass", () => {
+  const fx = fixture();
+  fx.ledger.rows[0]!.testIds.push("readback", "readback");
+  fx.ledger.rows[1]!.children[0]!.testIds.push("child-draw");
+  expect(validateCoverage(fx)).toEqual(expect.arrayContaining([
+    "R187-001: duplicate assigned test ID",
+    "R187-001: no verified result for assigned test readback",
+    "R187-002/positionLocal: no verified result for assigned test child-draw"
+  ]));
+});
+
+function installedFixture(change: Record<string, unknown> = {}) {
+  const fx = fixture();
+  const artifacts = new Map<string, string>();
+  Object.assign(fx.identity, { strict: true });
+  const child = fx.ledger.rows[1]!.children[0]!;
+  for (const requirement of [...fx.ledger.rows, child]) {
+    for (const item of requirement.evidence) {
+      const input = item.artifact + ".input";
+      const output = item.artifact + ".output";
+      const bytes = "fixture " + requirement.id;
+      artifacts.set(input, bytes);
+      item.fixtureSha256 = digest(bytes);
+      const fields = { ...receipt(requirement.id, item), fixtureSha256: item.fixtureSha256 };
+      const raw = JSON.stringify({ ...fields, assertions: [{ name: "pixels", expected: 100, actual: 100 }], ...change });
+      artifacts.set(output, raw);
+      const record = JSON.stringify({ ...fields, input, output, outputSha256: digest(raw) });
+      artifacts.set(item.artifact, record);
+      item.artifactSha256 = digest(record);
+    }
+  }
+  fx.readArtifact = (path: string) => artifacts.get(path)!;
+  return fx;
+}
+
+it("validates raw measurements and reports recorded dispositions under the frozen owner", () => {
+  const fx = installedFixture();
+  expect(validateCoverage(fx)).toEqual([]);
+  const owner = fx.inventory[0]!.owner!;
+  fx.ledger.rows[0]!.owner = "substitute";
+  fx.ledger.rows[1] = fx.ledger.rows[0]!;
+  const counts = dispositionCounts(fx.inventory, fx.ledger);
+  expect(counts.totals).toEqual({ duplicate: 1, missing: 1 });
+  expect(counts.byOwner[owner].duplicate).toBe(1);
+  expect(counts.byOwner.substitute).toBeUndefined();
+});
+
+it.each([
+  { lockfileSha256: "0".repeat(64) },
+  { tarballSetSha256: "1".repeat(64) },
+  { fixtureSha256: "2".repeat(64) },
+  { comparator: "0.186.0" },
+  { assertions: [{ name: "pixels", expected: [], actual: [] }] },
+  { assertions: [{ name: "pixels", expected: null, actual: null }] }
+])("rejects a correctly hashed but unbound or empty raw result %o", (change) => {
+  expect(validateCoverage(installedFixture(change))).toContain(
+    "R187-001 WebGL2/macOS: missing or invalid raw fixture, output or assertions"
+  );
+});
+
+it("rejects an implementation outside candidate history and foreign unsupported probes", () => {
+  const fx = installedFixture();
+  const row = fx.ledger.rows[0]!;
+  row.implementationCommit = "0".repeat(40);
+  row.evidence.push({ ...row.evidence[0]!, platform: "optional", status: "unsupported",
+    tarballSetSha256: "0".repeat(64), ...{ reason: "no adapter", capabilityProbe: "adapter" } });
+  expect(validateCoverage(fx)).toEqual(expect.arrayContaining([
+    "R187-001: implementation commit is outside the candidate history",
+    "R187-001 WebGL2/optional: evidence identity mismatch"
+  ]));
+});
+
+it("cannot opt out of release validation by dropping the last row from the inventory", async () => {
+  const { readFileSync } = await import("node:fs");
+  const requirements = JSON.parse(readFileSync("tools/bench-vs-threejs/visual/requirements.json", "utf8"));
+  const inventory = frozenInventory().slice(0, -1);
+  const ledger = seedLedger(inventory, candidate, requirements);
+  const problems = validateCoverage({ inventory, requirements, ledger, identity, readArtifact: () => "" });
+  expect(problems).toContain("inventory differs from frozen register");
+  expect(problems).toContain("missing row R187-798");
 });

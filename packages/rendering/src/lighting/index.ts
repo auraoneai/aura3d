@@ -1,3 +1,4 @@
+export * from "./NativeProbeSceneBake.js";
 /** Optional native lighting, baking and probe utilities. */
 export * from "./NativeLightProbeGrid.js";
 export * from "./NativeLightBaking.js";

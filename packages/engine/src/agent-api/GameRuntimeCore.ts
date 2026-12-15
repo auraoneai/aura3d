@@ -1,5 +1,6 @@
 /* Solver-independent game runtime. Physical worlds use an explicit entry access. */
 import { Shape as PhysicsShapeFactory } from "@aura3d/physics/solverless";
+import { isOverlayKey } from "./keyboardShortcuts.js";
 import { addVec3, vec3 } from "./GameVectorMath.js";
 import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "./physics/PhysicsWorldAccess.js";
 import type { GameEffectKind, GameEffectsOptions, MutableGameEffectInstance } from "./vfx/gameEffects.js";
@@ -2238,7 +2239,7 @@ export function createGameInput(
   };
   const onKeyDown = (event: Event) => withLiveState(() => {
     const keyboard = event as KeyboardEvent;
-    if (keyboard.repeat) return;
+    if (keyboard.repeat || isOverlayKey(keyboard)) return;
     markDevice("keyboard");
     const code = keyboard.code || fallbackCodeForKey(keyboard.key);
     if (code) pressBinding(code);

@@ -63,6 +63,28 @@ test.describe("shape-shift-sprint", () => {
     await server.close();
   });
 
+  test("host disposal stops road updates even after a visibility change", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`${server.origin}${ROUTE}?autoplay=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (window as unknown as Win).__AURA_SHAPE_SHIFT__?.ready());
+    const result = await page.evaluate(async () => {
+      const hooks = (window as unknown as Win).__AURA_SHAPE_SHIFT__;
+      const registry = (window as unknown as {
+        __AURA3D_LIVE_APPS__: { all(): { pause(): void; disposeAsync(): Promise<void> }[] };
+      }).__AURA3D_LIVE_APPS__;
+      const [app] = registry.all();
+      if (!app) throw new Error("Shape Shift Sprint has no live app");
+      app.pause();
+      await app.disposeAsync();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return { ready: hooks.ready(), nodes: hooks.nodeCount() };
+    });
+    expect(errors).toEqual([]);
+    expect(result).toEqual({ ready: false, nodes: 0 });
+  });
+
   test("boots on WebGL2, matches shapes across wall rows, bursts on 3 mismatches, and replays deterministically", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

@@ -1,3 +1,7 @@
+import { TEXTURE_MAPPING_GLSL, mappedBaseUv } from "../shaders/textureMapping";
+import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
+import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
+import { applyOutputGlsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
 import { readOutputCode, DISPLAY_TRANSFER_GLSL, MATERIAL_NOISE_GLSL } from "../output/materialOutput";
 /**
  * `program/ProgramGenerator.ts` (PRD-01 §6.4, §8.1, §8.5, §8.7) — C-02 real impl.
@@ -54,6 +58,7 @@ import { isStockPrd10WindDeform } from "../world/vegetation/shaders/wind.js";
 import { BRDF_CHUNK_GLSL } from "./chunks/brdf.glsl";
 import { NORMAL_CHUNK_GLSL } from "./chunks/normal.glsl";
 import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL, INSTANCING_VERTEX_BODY_GLSL } from "./chunks/instancing.glsl";
+import { ALPHA_HASH, ALPHA_HASH_GLSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./alphaHash";
 import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
@@ -374,6 +379,12 @@ layout(location = 2) in vec2 a_uv;
 #ifdef A3D_NEED_UV1
 layout(location = 7) in vec2 a_uv1;
 #endif
+#ifdef A3D_NEED_UV2
+layout(location = 13) in vec2 a_uv2;
+#endif
+#ifdef A3D_NEED_UV3
+layout(location = 15) in vec2 a_uv3;
+#endif
 #ifdef VERTEX_COLORS
 layout(location = 4) in vec4 a_color;
 #endif`;
@@ -493,6 +504,9 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "uniform mat4 u_normalMatrix;",
     "#ifdef A3D_LOG_DEPTH\nuniform mat4 u_a3dLogDepthView;\nout float v_a3dLogDepth;\n#endif",
     "uniform float u_pointSize;",
+    "#ifdef A3D_PARITY_POINT_ATTENUATION",
+    "uniform float u_pointMaxScreen;",
+    "#endif",
     VERTEX_ATTRIBUTES,
     // A deform hook alone (e.g. wind without the prd06 deform chunk) does not declare `a_tangent`: declare it unless a spliced chunk already does.
     ...(defines.A3D_HAS_TANGENT && !state.decls.some((declaration) => /\bin\s+vec4\s+a_tangent\b/.test(declaration)) ? ["layout(location = 3) in vec4 a_tangent;"] : []),
@@ -510,12 +524,15 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
       ? declaration.replace("in vec4 a_a3dInstanceEmissive;", "layout(location = 14) in vec4 a_a3dInstanceEmissive;")
       : declaration),
     "out vec3 v_worldPosition;",
+    "#ifdef USE_NORMAL_MAP\nout mat3 v_objectNormalBasis;\n#endif",
     "#ifdef A3D_CLIPPING\nout vec3 v_a3dClipLocal;\nout vec3 v_a3dClipWorld;\n#endif",
     ...(graphFor(f)?.material?.varyings.includes("positionLocal") ? ["out vec3 v_a3dGraphLocalPosition;"] : []),
     ...(graphFor(f)?.material?.varyings.includes("normalLocal") ? ["out vec3 v_a3dGraphLocalNormal;"] : []),
     "#ifdef A3D_NEED_NORMAL\nout vec3 v_normal;\n#endif",
     "#ifdef A3D_NEED_UV0\nout vec2 v_uv;\n#endif",
     "#ifdef A3D_NEED_UV1\nout vec2 v_uv1;\n#endif",
+    "#ifdef A3D_NEED_UV2\nout vec2 v_uv2;\n#endif",
+    "#ifdef A3D_NEED_UV3\nout vec2 v_uv3;\n#endif",
     "#ifdef A3D_INSTANCE_VOLUME_TRANSFORM\nflat out vec3 v_a3dVolumeColumn0;\nflat out vec3 v_a3dVolumeColumn1;\nflat out vec3 v_a3dVolumeColumn2;\n#endif",
     "#ifdef VERTEX_COLORS\nout vec4 v_color;\n#endif",
     // #1140: per-instance colour reaches the fragment (legacy instanced-pbr multiplies base rgba).
@@ -534,6 +551,13 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     deformCall,
     "  transformed = a3dDeformPos.xyz;",
     INSTANCING_VERTEX_BODY_GLSL,
+    `#ifdef USE_NORMAL_MAP
+  mat3 normalLinear = mat3(instanceMatrix) * mat3(u_geometryMatrix);
+#ifdef A3D_SKINNING
+  normalLinear *= a3dMapSkin;
+#endif
+  v_objectNormalBasis = mat3(u_normalMatrix) * (abs(determinant(normalLinear)) > 1e-8 ? transpose(inverse(normalLinear)) : mat3(1.0));
+#endif`,
     "#ifdef A3D_INSTANCE_VOLUME_TRANSFORM\n  mat3 a3dVolumeLinear = mat3(u_modelMatrix * instanceMatrix * u_geometryMatrix);\n  v_a3dVolumeColumn0 = a3dVolumeLinear[0];\n  v_a3dVolumeColumn1 = a3dVolumeLinear[1];\n  v_a3dVolumeColumn2 = a3dVolumeLinear[2];\n#endif",
     ...graphVertexBody(f),
     ...worldHooks,
@@ -547,6 +571,8 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#endif",
     "#ifdef A3D_NEED_UV0\n  v_uv = a_uv;\n#endif",
     "#ifdef A3D_NEED_UV1\n  v_uv1 = a_uv1;\n#endif",
+    "#ifdef A3D_NEED_UV2\n  v_uv2 = a_uv2;\n#endif",
+    "#ifdef A3D_NEED_UV3\n  v_uv3 = a_uv3;\n#endif",
     "#ifdef VERTEX_COLORS\n  v_color = a_color;\n#ifdef A3D_MORPH\n  a3dApplyMorphColor(v_color);\n#endif\n#endif",
     "#ifdef USE_INSTANCING_COLOR\n  v_instanceColor = a_instanceColor;\n#endif",
     "  gl_Position = u_viewProjection * a3dWorld;",
@@ -570,6 +596,10 @@ uniform float u_metallic;
 uniform float u_roughness;
 uniform vec3 u_emissiveColor;
 uniform float u_emissiveStrength;
+uniform float u_emissionOnly;
+#ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
+uniform float u_specularGlossinessMap;
+#endif
 uniform float u_ior;
 uniform vec3 u_specularColorFactor;
 uniform float u_specularIntensity;
@@ -748,6 +778,12 @@ in vec2 v_uv;
 #ifdef A3D_NEED_UV1
 in vec2 v_uv1;
 #endif
+#ifdef A3D_NEED_UV2
+in vec2 v_uv2;
+#endif
+#ifdef A3D_NEED_UV3
+in vec2 v_uv3;
+#endif
 #ifdef VERTEX_COLORS
 in vec4 v_color;
 #endif
@@ -768,10 +804,10 @@ const FRAGMENT_VISIBILITY_GLSL = `
 in vec3 v_a3dClipLocal;
 in vec3 v_a3dClipWorld;
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 bool a3dClipRetains(vec3 worldPosition, vec3 localPosition) {
-  for (int group = 0; group < 2; ++group) {
+  for (int group = 0; group < 8; ++group) {
     if (float(group) >= u_a3dClipGroupCount) break;
     vec4 params = u_a3dClipGroups[group];
     int offset = int(params.x);
@@ -852,7 +888,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   // #1225: a draw with a bound forward shadow map (cascades > 0) scales the
   // shadow-casting light by the legacy forward shadow factor.
   const shadowed = forwardShadowReceive(f);
-  const shadowCall = forwardContactHardening(f) ? "a3dForwardLightShadowPcss" : "a3dForwardLightShadow";
+  const shadowCall = f.shadows.cascades > 1 ? "a3dCascadeVisibility" : forwardContactHardening(f) ? "a3dForwardLightShadowPcss" : "a3dForwardLightShadow";
   const contactShadowed = f.lighting === "lit" && f.pass === "forward" && f.shadows.contact;
   const pointShadowed = f.features[LEGACY_POINT_SHADOW_FEATURE] === true;
   const spotShadowed = f.features[LEGACY_SPOT_SHADOW_FEATURE] === true;
@@ -875,10 +911,30 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "      vec3 a3dRectRight = a3dRectRightRaw / max(length(a3dRectRightRaw), 0.00001);",
     "      vec3 a3dRectUp = a3dRectUpRaw / max(length(a3dRectUpRaw), 0.00001);",
     "      vec2 a3dRectDimensions = max(a3dRectSize.xy, vec2(0.0));",
-    "      float a3dRectSampleArea = a3dRectDimensions.x * a3dRectDimensions.y * 0.25;",
-    "      for (int a3dRectSample = 0; a3dRectSample < 4; ++a3dRectSample) {",
-    "        vec2 a3dRectSign = vec2((a3dRectSample == 0 || a3dRectSample == 2) ? -1.0 : 1.0, a3dRectSample < 2 ? -1.0 : 1.0);",
-    "        vec3 a3dRectSamplePosition = a3dRectPosition.xyz + 0.28867513459 * (a3dRectRight * a3dRectDimensions.x * a3dRectSign.x + a3dRectUp * a3dRectDimensions.y * a3dRectSign.y);",
+    // Integrate in asinh coordinates centred on the mirror ray. Every cell
+    // uses two Gauss nodes per axis, with the exact coordinate Jacobian.
+    "      vec3 rectDelta = a3dRectPosition.xyz - v_worldPosition;",
+    "      float rectPlane = dot(rectDelta, a3dRectNormal);",
+    "      if (a3dRectUpData.w <= 0.5 && rectPlane >= 0.0) continue;",
+    "      vec3 rectRay = reflect(-V, N);",
+    "      float rectDen = dot(rectRay, a3dRectNormal);",
+    "      float rectT = rectPlane * rectDen > 0.0 ? abs(rectPlane) / max(abs(rectDen), 0.00001) : 0.0;",
+    "      vec3 rectHit = rectT * rectRay - rectDelta;",
+    "      vec2 rectHalf = 0.5 * a3dRectDimensions;",
+    "      vec2 rectFocus = clamp(vec2(dot(rectHit, a3dRectRight), dot(rectHit, a3dRectUp)), -rectHalf, rectHalf);",
+    "      float rectScale = max(0.00001, abs(rectPlane) * min(1.0, 2.0 * material.roughness * material.roughness * max(0.08, dot(N,V))));",
+    "      vec2 rectStart = -asinh((rectHalf + rectFocus) / rectScale);",
+    "      vec2 rectExtent = asinh((rectHalf - rectFocus) / rectScale) - rectStart;",
+    `      ivec2 rectCells = ivec2(clamp(ceil(rectExtent / ${RECT_CELL_SPAN}), vec2(1.0), vec2(${RECT_MAX_CELLS}.0)));`,
+    "      vec2 rectStep = rectExtent / vec2(rectCells);",
+    "      for (int a3dRectSample = 0; a3dRectSample < 4 * rectCells.x * rectCells.y; ++a3dRectSample) {",
+    "        int rectCell = a3dRectSample / 4;",
+    "        vec2 a3dRectSign = vec2((a3dRectSample & 1) == 0 ? -1.0 : 1.0, (a3dRectSample & 2) == 0 ? -1.0 : 1.0);",
+    "        vec2 rectQ = rectStart + (vec2(rectCell % rectCells.x, rectCell / rectCells.x) + 0.5 + 0.28867513459 * a3dRectSign) * rectStep;",
+    "        vec2 rectCoord = rectFocus + rectScale * sinh(rectQ);",
+    "        vec2 rectWeight = rectScale * cosh(rectQ) * rectStep;",
+    "        float a3dRectSampleArea = rectWeight.x * rectWeight.y * 0.25;",
+    "        vec3 a3dRectSamplePosition = a3dRectPosition.xyz + a3dRectRight * rectCoord.x + a3dRectUp * rectCoord.y;",
     "        vec3 a3dRectToSample = a3dRectSamplePosition - v_worldPosition;",
     "        float a3dRectDistance = length(a3dRectToSample);",
     "        L = a3dRectDistance > 0.0001 ? a3dRectToSample / a3dRectDistance : -a3dRectNormal;",
@@ -937,10 +993,12 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
 
 /** UV sets affect the variant; offset/scale/rotation stay live uniforms. */
 function uvVarying(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): string {
-  return f.maps[slot]?.uvSet === 1 ? "v_uv1" : "v_uv";
+  return `v_uv${f.maps[slot]?.uvSet || ""}`;
 }
 function uvExpr(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): string {
-  const uv = uvVarying(f, slot);
+  const rawUv = uvVarying(f, slot);
+  const uv = slot === "baseColor" && f.pass === "forward"
+    ? mappedBaseUv(rawUv, f.lighting === "lit") : rawUv;
   if (!f.maps[slot] || slot === "diffuseRoughness" || slot === "bump") return uv;
   return `a3dCoreMapUv(${uv}, u_${slot}TextureOffset, u_${slot}TextureScale, u_${slot}TextureRotation)`;
 }
@@ -1052,9 +1110,14 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       // WP-04 authored-tangent identity: with a TANGENT attribute the map is
       // applied in the authored frame (materials/authoredTangent.ts); the
       // derivative frame above remains the fallback for untangented geometry.
-      body.push("#ifdef A3D_PRD04_TANGENT_FRAME");
       body.push(`  vec3 a3dNormalTexel = texture(u_normalMap, ${uvExpr(f, "normal")}).xyz * 2.0 - 1.0;`);
-      body.push("  if (dot(v_prd04Tangent.xyz, v_prd04Tangent.xyz) > 0.0) N = a3dAuthoredMapNormal(a3dAuthoredTangentFrame(geometryNormal, v_prd04Tangent, a3dPrd04FaceDirection()), a3dNormalTexel, u_normalScale);");
+      body.push(`  if (u_normalAxes.z > 0.5) {
+    vec3 objectMapped = v_objectNormalBasis * a3dNormalTexel;
+    if (dot(objectMapped, objectMapped) > 1e-12) N = normalize(objectMapped)${f.doubleSided ? " * (gl_FrontFacing ? 1.0 : -1.0)" : ""};
+  }
+#ifdef A3D_PRD04_TANGENT_FRAME
+  else`);
+      body.push("  if (dot(v_prd04Tangent.xyz, v_prd04Tangent.xyz) > 0.0) N = a3dAuthoredMapNormal(a3dAuthoredTangentFrame(geometryNormal, v_prd04Tangent, a3dPrd04FaceDirection()), vec3(a3dNormalTexel.xy * a3dNormalGains(), a3dNormalTexel.z), 1.0);");
       body.push("#endif");
     } else {
       body.push("  vec3 N = geometryNormal;");
@@ -1087,8 +1150,13 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   }
   a3dBaseColor *= texture(u_baseColorMap, irisUv);`);
   } else body.push(`#ifdef USE_BASE_COLOR_MAP\n  a3dBaseColor *= texture(u_baseColorMap, ${uvExpr(f, "baseColor")});\n#endif`);
+  if (f.features[SOURCE_PREMULTIPLIED]) body.push("  a3dBaseColor.rgb = a3dBaseColor.a > 0.0 ? a3dBaseColor.rgb / a3dBaseColor.a : vec3(0.0);");
   body.push("  float a3dMetallic = u_metallic;");
   body.push("  float a3dRoughness = u_roughness;");
+  body.push(`#ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
+  vec4 a3dSpecularColorTexel = texture(u_specularColorTexture, A3D_LOBE_UV_SPECULAR_COLOR);
+  if (u_specularGlossinessMap > 0.5) a3dRoughness = 1.0 - (1.0 - u_roughness) * a3dSpecularColorTexel.a;
+#endif`);
   body.push("#ifdef USE_METALLIC_ROUGHNESS_MAP");
   body.push(`  vec2 a3dMr = texture(u_metallicRoughnessMap, ${uvExpr(f, "metallicRoughness")}).bg;`);
   body.push("  a3dMetallic *= a3dMr.x;");
@@ -1152,8 +1220,8 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       else body.push("#if defined(A3D_ENV_SAMPLE)\n  vec3 a3dLobeIrradiance = a3dEnvIrradiance;\n#elif defined(LIGHT_HEMISPHERE)\n  vec3 a3dLobeIrradiance = a3dProcIrradiance;\n#elif defined(A3D_LOCAL_DIFFUSE_IRRADIANCE)\n  vec3 a3dLobeIrradiance = a3dVolumeOnly;\n#else\n  vec3 a3dLobeIrradiance = vec3(0.0);\n#endif");
       if (defines.A3D_LOBE_DIFFUSE_TRANSMISSION) {
         if (prd02IblReplacesIndirect) {
-          body.push("  vec3 a3dBackEnvIrradiance = a3dSH9Irradiance(a3dRotateY(-N, u_envRotation)) * u_envDiffuseIntensity;");
-          body.push("  vec3 a3dBackHemi = mix(u_hemiGround, u_hemiSky, dot(-N, u_hemiDirection) * 0.5 + 0.5);");
+          body.push("  vec3 a3dBackEnvIrradiance = a3dSH9Irradiance(mat3(u_envOrientation) * (-N)) * u_envDiffuseIntensity;");
+          body.push("  vec3 a3dBackHemi = a3dFoldedSH9(-N, u_lightSH) + mix(u_hemiGround, u_hemiSky, dot(-N, u_hemiDirection) * 0.5 + 0.5);");
           body.push("  vec3 a3dBackAmbientExitRadiance = u_ambientIrradiance + a3dBackHemi * RECIPROCAL_PI;");
         } else {
           body.push("  vec3 a3dBackAmbientExitRadiance = u_environmentColor * u_environmentIntensity * RECIPROCAL_PI;");
@@ -1176,6 +1244,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   if (graph?.fragment.outputs.opacity) body.push(`  a3dAlpha *= ${graph.fragment.outputs.opacity};`);
   if (alphaHooks.length > 0) body.push(...alphaHooks.map((s) => indent(s)));
   body.push("  a3dAlpha = a3dApplyAlpha(a3dAlpha);");
+  if (f.features[ALPHA_HASH]) body.push("  if (a3dAlpha <= a3dAlphaHash(v_worldPosition)) discard;");
   // C-05 coverage: HDR alpha marks drawn pixels for OutputPass. Opaque and
   // (non-A2C) masked surfaces are fully covering; A2C needs the real alpha.
   if (f.alphaMode === "opaque") body.push("  a3dAlpha = 1.0;");
@@ -1198,6 +1267,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     body.push("  a3dColor = a3dApplyFog(a3dColor, a3dFogDepth, v_worldPosition);");
   }
   if (endHooks.length > 0) body.push(...endHooks.map((s) => indent(s)));
+  if (lit) body.push("  if (u_emissionOnly > 0.5) a3dColor = a3dEmissive;");
   const outputPolicy = readOutputCode(f.features);
   if (outputSrgb) {
     body.push("  a3dColor = a3dEncodeForCanvas(a3dColor);");
@@ -1208,9 +1278,19 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   // Derivative-based normal, bump and anisotropy shading must run before
   // divergent clipping discards so derivatives remain defined at cut edges.
   body.push("#ifdef A3D_CLIPPING\n  if (a3dClipped) discard;\n#endif");
+  if (f.features[OUTPUT_PREMULTIPLIED]) body.push("  a3dColor *= a3dAlpha;");
   if (weighted === "accumulation") body.push("  outColor = a3dWeightedAccumulation(a3dColor, a3dAlpha, a3dFragmentDepth);");
   else if (weighted === "revealage") body.push("  outColor = vec4(0.0, 0.0, 0.0, clamp(a3dAlpha, 0.0, 1.0));");
   else body.push("  outColor = vec4(a3dColor, a3dAlpha);");
+  const guide = f.features["a3d.sceneGuide"];
+  if (guide === "worldNormal") body.push("  outColor = vec4(geometryNormal, 1.0);");
+  if (guide === "id") body.push("  outColor = u_sceneId;");
+  if (guide === "velocity") body.push(`
+    vec4 nowClip = u_viewProjection * vec4(v_worldPosition, 1.0);
+    vec4 prevClip = u_scenePrevious * vec4(v_worldPosition, 1.0);
+    outColor = prevClip.w > 1e-6 ? vec4((nowClip.xy / nowClip.w - prevClip.xy / prevClip.w) * u_sceneHalfSize, 0.0, 1.0) : vec4(0.0);`);
+  if (guide === "normal") body.push("  outColor = vec4(normalize(mat3(u_view) * N) * (1.0 + clamp(material.metallic, 0.0, 1.0)), clamp(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0, 65504.0));");
+  if (guide === "material") body.push("  outColor = vec4(clamp(material.specularColorBlended, 0.0, 1.0), material.roughness);");
   if (f.features[SSR_GUIDES] === true) {
     body.push("  a3dSsrNormalDepth = vec4(normalize(mat3(u_view) * N) * (1.0 + clamp(material.metallic, 0.0, 1.0)), clamp(-(u_view * vec4(v_worldPosition, 1.0)).z, 0.0, 65504.0));");
     body.push("  a3dSsrSpecular = vec4(clamp(material.specularColorBlended, 0.0, 1.0), material.roughness);");
@@ -1234,6 +1314,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(weighted ? [WEIGHTED_TRANSPARENCY_GLSL] : []),
     MATERIAL_UNIFORMS,
     CORE_MAP_TRANSFORMS_GLSL,
+    TEXTURE_MAPPING_GLSL,
     ...(defines.A3D_IRRADIANCE_VOLUME ? [IRRADIANCE_VOLUME_GLSL] : []),
     ...nativeDiffuseDeclarations(defines),
     ...(defines.A3D_LOCAL_PROBE ? [PROBE_BOX_CHUNK_GLSL, "uniform float u_a3dLocalProbeIntensity;"] : []),
@@ -1241,6 +1322,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(withBrdf ? [BRDF_CHUNK_GLSL] : []),
     ...(lit || f.maps.normal ? [NORMAL_CHUNK_GLSL] : []),
     ALPHA_CHUNK_GLSL,
+    ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),
     ...(lit && defines.A3D_PHOTOMETRIC_PROFILE ? [PHOTOMETRIC_PROFILE_GLSL] : []),
     ...(lit && defines.A3D_PROJECTED_SPOT ? [projectorDeclarationsGLSL(projectorSuffixes(f.features)), PROJECTED_SPOT_GLSL] : []),
     ...(lit ? [defines.LIGHTS_CLUSTERED && defines.A3D_PHOTOMETRIC_PROFILE
@@ -1249,8 +1331,8 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(lit && f.shadows.contact ? [CONTACT_SHADOW_MASK_GLSL] : []),
     ...(lit && (defines.A3D_LEGACY_POINT_SHADOW || defines.A3D_LEGACY_SPOT_SHADOW)
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
-    ...(forwardShadowReceive(f) ? [SHADOW_FORWARD_CHUNK_GLSL] : []),
-    ...(forwardContactHardening(f) ? [SHADOW_CONTACT_HARDENING_CHUNK_GLSL] : []),
+    ...(forwardShadowReceive(f) ? [cascadeReceiverGlsl(f.shadows.cascades,
+      SHADOW_FORWARD_CHUNK_GLSL + (forwardContactHardening(f) ? SHADOW_CONTACT_HARDENING_CHUNK_GLSL : ""), forwardContactHardening(f))] : []),
     ...(forwardLocalShadowReceive(f) ? [f.features["a3d.varianceAtlas"] === true ? SHADOW_VARIANCE_ATLAS_GLSL : SHADOW_LOCAL_CHUNK_GLSL] : []),
     ...(f.fog !== "none" ? [FOG_DEFAULT_CHUNK_GLSL] : []),
     ...(outputSrgb && outputPolicy % 3 === 2 ? [MATERIAL_NOISE_GLSL] : []),
@@ -1264,7 +1346,7 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
   vec3 globalRadiance = vec3(0.0);
 #ifdef A3D_ENV_SAMPLE
   ${prd02IblReplacesIndirect
-    ? "globalRadiance = textureLod(u_envSpecular, a3dRotateY(direction, u_envRotation), a3dRoughnessToLod(roughness)).rgb * u_envSpecularIntensity;"
+    ? "globalRadiance = a3dProbeRadiance(direction, roughness);"
     : "globalRadiance = a3dSampleEnvironment(direction, roughness * 8.0);"}
 #endif
 #ifdef LIGHT_HEMISPHERE
@@ -1280,6 +1362,8 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
 }`] : []),
     "layout(location = 0) out vec4 outColor;",
     "#if defined(BACKGROUND_COVERAGE) || defined(A3D_DEPTH_COVERAGE)\nlayout(location = 1) out vec4 outCoverage;\n#endif",
+    ...(guide === "id" ? ["uniform vec4 u_sceneId;"] : []),
+    ...(guide === "velocity" ? ["uniform mat4 u_scenePrevious;", "uniform vec2 u_sceneHalfSize;"] : []),
     ...(f.features[SSR_GUIDES] === true ? [
       "layout(location = 1) out vec4 a3dSsrNormalDepth;",
       "layout(location = 2) out vec4 a3dSsrSpecular;"
@@ -1296,9 +1380,10 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
 function depthFragmentSource(f: ProgramFeatures, defines: Record<string, string | number | true>, marker: string): string {
   const body: string[] = ["void main() {"];
   body.push(FRAGMENT_VISIBILITY_BODY_GLSL);
-  if (f.alphaMode === "mask") {
+  if (f.alphaMode === "mask" || f.features[ALPHA_HASH]) {
     body.push(`#ifdef USE_BASE_COLOR_MAP\n  float a3dAlpha = texture(u_baseColorMap, ${uvExpr(f, "baseColor")}).a * u_baseColor.a;\n#else\n  float a3dAlpha = u_baseColor.a;\n#endif`);
     body.push("  a3dApplyAlpha(a3dAlpha);");
+    if (f.features[ALPHA_HASH]) body.push("  if (a3dAlpha <= a3dAlphaHash(v_worldPosition)) discard;");
   }
   body.push("#ifdef A3D_CLIPPING\n  if (a3dClipped) discard;\n#endif");
   if (f.pass === "distance") {
@@ -1319,6 +1404,7 @@ function depthFragmentSource(f: ProgramFeatures, defines: Record<string, string 
     "uniform vec4 u_baseColor;",
     CORE_MAP_TRANSFORMS_GLSL,
     ALPHA_CHUNK_GLSL,
+    ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),
     DEPTH_CHUNK_GLSL,
     ...(f.pass === "distance" ? [DISTANCE_CHUNK_PARS_GLSL] : []),
     "layout(location = 0) out vec4 outColor;",
@@ -1387,11 +1473,14 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
     for (const [slot, bit] of Object.entries(mapBits)) {
       if (!ext.maps.includes(slot)) continue;
       defines[`${token}_${defineToken(bit)}`] = true;
-      if (ext.mapUvSets?.[slot] === 1) defines.A3D_NEED_UV1 = true;
-      else defines.A3D_NEED_UV0 = true;
+      const uvSet = ext.mapUvSets?.[slot] ?? 0;
+      defines[`A3D_NEED_UV${uvSet}`] = true;
       if (mapSeen.has(slot)) continue;
       mapSeen.add(slot);
-      const uv = ext.mapUvSets?.[slot] === 1 ? "v_uv1" : "v_uv";
+      const uv = `v_uv${uvSet || ""}`;
+      if (slot === "clearcoatNormal" || slot === "anisotropy") {
+        out.mapDeclarations.push(`#define A3D_FRAME_MATCH_${defineToken(slot)} (u_generatedTangentUv == 0.0 || u_generatedTangentUv == ${uvSet + 1}.0)`);
+      }
       out.mapDeclarations.push(`uniform mat3 u_${slot}TextureUvTransform;\n#define A3D_LOBE_UV_${defineToken(slot)} (u_${slot}TextureUvTransform * vec3(${uv}, 1.0)).xy`);
     }
     emitDeclaration(state, lobe.chunks.pars);
@@ -1419,10 +1508,8 @@ export function generateProgramImpl(features: ProgramFeatures, options: Generate
 }
 
 /**
- * Produce source for offline validation/integration work only. This does not
- * enable the native renderer: ProgramCache still calls generateProgramImpl,
- * and the current WebGPU device rejects the weighted descriptor. The preview
- * also cannot authorize ProgramCache's built-in WGSL reflection bridge.
+ * Produce a frozen offline preview. Only the runtime generator can
+ * authorize ProgramCache's built-in WGSL reflection bridge.
  */
 export function generateWeightedTransparencyWgslPreview(
   features: ProgramFeatures, options: GenerateProgramOptions = {}
@@ -1469,7 +1556,7 @@ function weightedPreviewFeatures(f: ProgramGraphFeatures): ProgramGraphFeatures 
     || !["none", "pmrem-cube", "equirect"].includes(f.environment)
     || !["lambert", "burley"].includes(f.diffuseModel)) invalid();
   for (const map of Object.values(f.maps)) {
-    if (map && ((map.uvSet !== 0 && map.uvSet !== 1) || typeof map.transform !== "boolean")) invalid();
+    if (map && ((![0, 1, 2, 3].includes(map.uvSet)) || typeof map.transform !== "boolean")) invalid();
   }
   const fraction = f.features["prd03.indirectFraction"];
   const shadowFilter = f.features["prd02.shadowFilter"];
@@ -1490,6 +1577,11 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     && normalized.features["a3d.nativePrimitive"] === undefined
     ? { ...normalized, features: { ...normalized.features, "a3d.nativePrimitive": "triangles" } }
     : normalized;
+  const sceneGuide = f.features["a3d.sceneGuide"];
+  if (sceneGuide !== undefined && (!["id", "worldNormal", "normal", "velocity", "material"].includes(String(sceneGuide)) ||
+      f.pass !== "forward" || f.lighting !== "lit" || f.alphaMode === "blend" || f.backgroundCoverage ||
+      f.features[SSR_GUIDES] || f.features[DEPTH_COVERAGE_FEATURE] || f.features[SELECTIVE_BLOOM_FEATURE] ||
+      f.features[OUTPUT_HOOK_FEATURE] || f.features[PROGRAM_TRANSPARENCY_FEATURE])) throw new Error("POST_SCENE_PROGRAM_UNSUPPORTED");
   if (f.features[SSR_GUIDES] && (f.pass !== "forward" || f.lighting !== "lit" || f.alphaMode === "blend" || f.backgroundCoverage ||
       f.features[DEPTH_COVERAGE_FEATURE] || f.features[SELECTIVE_BLOOM_FEATURE] || f.features[PROGRAM_TRANSPARENCY_FEATURE])) {
     throw new Error("SSR_GUIDE_OUTPUTS_CONFLICT");
@@ -1547,7 +1639,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
       throw new Error("WEIGHTED_TRANSPARENCY_REQUIRES_LINEAR_TARGET");
     }
     if (f.target === "wgsl") {
-      if (!sourceOnlyWeightedWgsl) throw new Error("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL: use sorted transparency");
+      if (wgslEmitter) throw new Error("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL: use sorted transparency");
       if (f.features[PROGRAM_LOG_DEPTH_FEATURE] !== undefined && f.features[PROGRAM_LOG_DEPTH_FEATURE] !== false) {
         throw new Error("WEIGHTED_TRANSPARENCY_WGSL_LOG_DEPTH_UNSUPPORTED");
       }
@@ -1616,7 +1708,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   // Varying/attribute needs shared by both stages (drives A3D_NEED_* in each).
   if (f.lighting === "lit" || (f.pass === "forward" && f.flatShading)) defines.A3D_NEED_NORMAL = true;
   if (Object.values(f.maps).some((m) => m && (m.uvSet ?? 0) === 0)) defines.A3D_NEED_UV0 = true;
-  if (Object.values(f.maps).some((m) => m && m.uvSet === 1)) defines.A3D_NEED_UV1 = true;
+  for (const map of Object.values(f.maps)) if (map) defines[`A3D_NEED_UV${map.uvSet}`] = true;
   if (graph?.builtins.includes("uv0")) defines.A3D_NEED_UV0 = true;
   if (graph?.builtins.includes("uv1")) defines.A3D_NEED_UV1 = true;
   if (nativeLightmap !== undefined) defines[nativeUv === 1 ? "A3D_NEED_UV1" : "A3D_NEED_UV0"] = true;
@@ -1677,17 +1769,18 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   if (f.target === "wgsl") {
     // Reuse the same validated, resource-aware templates used by the native
     // device. Their descriptor validators explicitly reject unsupported axes.
-    // Remove the source-only axis just for template validation, never from
-    // the returned descriptor or cache key. The native device still rejects it.
+    // The phase is applied after validating the underlying forward template.
+    // Keep it in the returned descriptor and cache key.
+    const weightedPhase = weighted === "accumulation" || weighted === "revealage";
     const nativeFeatures = { ...f.features };
-    if (sourceOnlyWeightedWgsl) delete nativeFeatures[PROGRAM_TRANSPARENCY_FEATURE];
-    const nativeDescriptor = sourceOnlyWeightedWgsl
+    if (weightedPhase) delete nativeFeatures[PROGRAM_TRANSPARENCY_FEATURE];
+    const nativeDescriptor = weightedPhase
       ? { ...descriptor, features: { ...f, features: nativeFeatures } }
       : descriptor;
     const native = f.lighting === "unlit"
       ? createGeneratedUnlitProgram(nativeDescriptor)
       : createGeneratedPbrProgram(nativeDescriptor);
-    const fragment = sourceOnlyWeightedWgsl
+    const fragment = weightedPhase
       ? composeWeightedWgslFragment(native.vertex, native.fragment, f, weighted as WeightedWgslPhase,
         native.resources.filter(({ uniform }) => uniform !== "u_boneTexture" && uniform !== "u_morphTexture").length)
       : native.fragment;
@@ -1701,7 +1794,8 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   const vertex = vertexSource(f, contributions, defines, marker);
   const fragment =
     f.pass === "forward"
-      ? forwardFragmentSource(f, contributions, defines, marker, fragmentState, lobes, prd02IblReplacesIndirect, e3Conjunction)
+      ? applyOutputGlsl(forwardFragmentSource(f, contributions, defines, marker, fragmentState, lobes, prd02IblReplacesIndirect, e3Conjunction),
+        outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "glsl"))
       : depthFragmentSource(f, defines, marker);
   const generated: GeneratedProgram = { key, vertex, fragment, defines, descriptor };
   // 4.7.x selective bloom: record producer provenance while the ordinary

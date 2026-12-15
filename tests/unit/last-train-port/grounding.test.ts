@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { IDOL_ASSETS } from "../../../apps/showcase-last-train-port/src/idol-assets";
+import { assets } from "../../../apps/showcase-last-train-port/src/aura-assets.route";
 import { footprint, groundAt } from "../../../examples/last-train-port/grounding";
 import { landmarkSlim } from "../../../examples/last-train-port/idolModels";
 import type { RouteData, SimData, Tables } from "../../../examples/last-train-port/sim";
@@ -11,13 +11,13 @@ const data: SimData = {
   route: JSON.parse(readFileSync("examples/last-train-port/data/route.json", "utf8")) as RouteData,
   tables: JSON.parse(readFileSync("examples/last-train-port/data/tables.json", "utf8")) as Tables
 };
-const bounds = (key: string): readonly number[] => (IDOL_ASSETS as unknown as Record<string, { bounds: readonly number[] }>)[key]!.bounds;
+const bounds = (key: string): readonly number[] => assets[key as keyof typeof assets].bounds;
 
-type Node = { kind?: string; name?: string; position?: number[]; rotation?: number[]; asset?: { id?: string }; transforms?: { position: number[]; rotation?: number[]; scale?: number }[]; instances?: { position: number[]; rotation?: number[]; scale?: number }[]; children?: Node[]; scale?: number[] };
+type Node = { kind?: string; name?: string; position?: number[]; rotation?: number[]; asset?: { id?: string }; transforms?: { position: number[]; rotation?: number[]; scale?: number | number[] }[]; instances?: { position: number[]; rotation?: number[]; scale?: number | number[] }[]; children?: Node[]; scale?: number[] };
 function walk(n: Node, out: Node[]): void {
   out.push(n);
   for (const c of n.children ?? []) walk(c, out);
-  for (const v of Object.values(n)) if (Array.isArray(v)) for (const c of v) if (c && typeof c === "object" && "kind" in c) walk(c as Node, out);
+  for (const v of Object.values(n)) if (v !== n.children && Array.isArray(v)) for (const c of v) if (c && typeof c === "object" && "kind" in c) walk(c as Node, out);
 }
 
 /** Base y vs the ground sampled under the footprint corners: never above the lowest ground (floating), at most 0.25 m into it. */
@@ -28,13 +28,14 @@ function expectGrounded(label: string, x: number, y: number, z: number, halfX: n
   expect(y, `${label} sinks too deep`).toBeGreaterThan(Math.max(...g) - maxSink);
 }
 
-describe("Lamplight Line Idol grounding (nothing floats on uneven ground)", () => {
+describe("Lamplight Line model grounding (nothing floats on uneven ground)", () => {
   for (const look of ["bands", "original"] as const) {
-    it(`every Idol set piece and townsfolk sits on the sampled ground under its footprint (${look})`, { timeout: 120_000 }, () => {
+    it(`set pieces and townsfolk sit on the sampled ground under its footprint (${look})`, { timeout: 120_000 }, () => {
       const world = buildWorld(data, look);
       const nodes: Node[] = [];
       walk(world.scene.toJSON() as unknown as Node, nodes);
       let checked = 0;
+      let houses = 0;
       for (const n of nodes) {
         const id = n.asset?.id ?? "";
         if (n.kind !== "model" || !id.startsWith("ll") || id === "llTram" || /^llPax|^llMotorman|^llWalker/.test(id)) continue;
@@ -44,7 +45,10 @@ describe("Lamplight Line Idol grounding (nothing floats on uneven ground)", () =
           const [bx, , bz] = bounds(id);
           for (const t of list) {
             const s = t.scale ?? 1;
-            expectGrounded(`${n.name} ${id}`, t.position[0]!, t.position[1]!, t.position[2]!, (bx! / 2) * s, (bz! / 2) * s, t.rotation?.[1] ?? 0, id.startsWith("llFolk") ? 0.1 : 0.25);
+            const sx = typeof s === "number" ? s : s[0]!;
+            const sz = typeof s === "number" ? s : s[2]!;
+            if (id.startsWith("llTownhouse") || id.startsWith("llHouse")) houses++;
+            expectGrounded(`${n.name} ${id}`, t.position[0]!, t.position[1]!, t.position[2]!, (bx! / 2) * sx, (bz! / 2) * sz, t.rotation?.[1] ?? 0, id.startsWith("llFolk") ? 0.1 : 0.25);
             checked++;
           }
         } else if (n.position) {
@@ -60,6 +64,7 @@ describe("Lamplight Line Idol grounding (nothing floats on uneven ground)", () =
         expectGrounded(n.name, n.position[0]!, n.position[1]!, n.position[2]!, bx! / 2, bz! / 2, n.rotation?.[1] ?? 0);
         checked++;
       }
+      expect(houses).toBe(36);
       expect(checked).toBeGreaterThan(36 + 6 + 6 + 12 + 2 + 50);
     });
   }

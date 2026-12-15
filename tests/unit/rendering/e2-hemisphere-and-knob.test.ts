@@ -9,6 +9,7 @@
  *   rule toJSON applies; resolution now applies it.
  * - LIGHT-07: the environment knob is recomputed when runtime adds change the environment or light nodes.
  */
+import { foldIrradianceBasis } from "../../../packages/rendering/src/environment/SphericalHarmonics";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AuraSceneSnapshot } from "@aura3d/engine";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
@@ -75,12 +76,21 @@ describe("LIGHT-08: lights-only scenes bind the hemisphere as a directional pair
     expect(resolution.ambient?.intensity).toBeCloseTo(0.4, 6);
   });
 
-  it("a second, differently aimed hemisphere is folded into the ambient as its flat mean", () => {
-    const tilted = { ...hemi, name: "h2", intensity: 0.2, position: [1, 0, 0] };
-    const terms = prd02LightTerms(snapshot([hemi, tilted]));
-    expect(terms.hemisphere!.sky[0]).toBeCloseTo(sky[0]! * 0.8, 6);
-    const mean = [0, 1, 2].map((i) => ((sky[i]! + ground[i]!) / 2) * 0.2);
-    expect(terms.ambient!.intensity).toBeCloseTo(Math.max(...mean), 5);
+  it("sums orthogonal fills on six normals without duplicating ambient", () => {
+    const red = { ...hemi, color: "#ff0000", groundColor: "#000000", intensity: 1, position: [0, 1, 0] };
+    const blue = { ...hemi, color: "#0000ff", groundColor: "#000000", intensity: 0.8, position: [1, 0, 0] };
+    const terms = prd02LightTerms(snapshot([red, blue]));
+    expect(terms.ambient).toBeNull();
+    const term = terms.hemisphere!;
+    for (const n of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]] as const) {
+      const basis = foldIrradianceBasis(n[0], n[1], n[2]);
+      const t = (1 + term.direction.reduce((sum, d, i) => sum + d*n[i]!, 0)) / 2;
+      const rgb = term.sky.map((s, i) => t*s + (1-t)*term.ground[i]! +
+        basis.reduce((sum, value, band) => sum + value*term.probeSH![3*band+i]!, 0));
+      expect(rgb[0]).toBeCloseTo((1+n[1])/2, 6);
+      expect(rgb[1]).toBeCloseTo(0, 6);
+      expect(rgb[2]).toBeCloseTo((1+n[0])*0.4, 6);
+    }
   });
 
   it("the hemisphere direction follows the light position (three's HemisphereLight up)", () => {
@@ -167,7 +177,7 @@ describe("Background and ForwardPass carry the pair to the PRD-02 chunk", () => 
   });
 
   it("the chunk applies the pair as a Lambert term outside the probe's multiscatter irradiance", () => {
-    expect(LIGHTING_IBL_CALL_GLSL).toContain("vec3 a3dHemiIrradiance = mix(u_hemiGround, u_hemiSky, dot(N, u_hemiDirection) * 0.5 + 0.5);");
+    expect(LIGHTING_IBL_CALL_GLSL).toContain("vec3 a3dHemiIrradiance = a3dFoldedSH9(N, u_lightSH) + mix(u_hemiGround, u_hemiSky, dot(N, u_hemiDirection) * 0.5 + 0.5);");
     expect(LIGHTING_IBL_CALL_GLSL).toContain("a3dPrd02Irradiance - u_ambientIrradiance - a3dHemiIrradiance");
     expect(LIGHTING_IBL_CALL_GLSL).toContain("(u_ambientIrradiance + a3dHemiIrradiance * 0.31830989) * material.diffuseContribution");
   });

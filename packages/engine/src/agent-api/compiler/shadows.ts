@@ -206,6 +206,8 @@ export interface ShadowSystemConfig {
   /** Per-cascade/local map size — the C-27 tier value (default) or a per-light override. */
   readonly mapSize: 1024 | 2048 | 4096;
   /** Cascade count: "auto" resolves to 1 when scene radius ≤ 15 m, else the tier value. */
+  readonly requestedCascadeCount?: number;
+  readonly cascadeReductionReason?: string;
   readonly cascades: 1 | 2 | 3 | 4;
   readonly maxDistance: number;              // min(camera.far, 150)
   readonly splitLambda: number;              // 0.75 practical split
@@ -230,6 +232,7 @@ export interface ShadowSystemConfig {
    * which keeps the default kernel (the same as 1).
    */
   readonly softness?: number;
+  readonly filterQuality?: "economy" | "balanced" | "quality";
   /**
    * The sun's `shadow.fit` box (5.7.0): one cascade over a fixed light-space box, so the light matrix and the world size of
    * a shadow-map texel do not follow the camera. Absent for `fit: "camera"` or unset (the camera-fit cascades).
@@ -237,9 +240,9 @@ export interface ShadowSystemConfig {
   readonly fit?: ResolvedShadowFit;
   /**
    * The sun's `shadow.contactHardening` request with its resolved `lightSize` (angular diameter in radians). Absent
-   * unless the author set `contactHardening: true`.
+   * when disabled. Either filter "pcss" or contactHardening enables the search.
    */
-  readonly contactHardening?: { readonly lightSize: number; readonly defaulted?: boolean };
+  readonly contactHardening?: { readonly lightSize: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number };
 }
 
 /** Default `shadow.lightSize` of a contact-hardening sun shadow: an angular diameter of 0.05 rad (about 2.9 degrees). */
@@ -375,7 +378,7 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
-  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number | readonly [number, number]; readonly intensity?: number; readonly normalBiasUnits?: "texel" | "world"; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
+  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number | readonly [number, number]; readonly intensity?: number; readonly normalBiasUnits?: "texel" | "world"; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly filterQuality?: "economy" | "balanced" | "quality"; readonly maxRadiusTexels?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
   tier: AuraQualityTier,
   options: {
     readonly cameraFar?: number;
@@ -408,6 +411,7 @@ export function resolveShadowSystemConfig(
   const cascades = fit ? 1 : (cascadesOpt === undefined || cascadesOpt === "auto")
     ? (radius <= 15 ? 1 : (dense ? (Math.min(settings.shadow.cascades, 2) as 1 | 2 | 3 | 4) : settings.shadow.cascades))
     : (cascadesOpt as 1 | 2 | 3 | 4);
+  const requestedCascadeCount = typeof cascadesOpt === "number" ? cascadesOpt : settings.shadow.cascades;
   const requestedSize = sunOptions?.mapSize ?? settings.shadow.mapSize;
   if (typeof requestedSize !== "number" || !Number.isSafeInteger(requestedSize) || requestedSize < 1) {
     throw new RangeError("SHADOW_MAP_SIZE_INVALID: directional shadows require a positive square map size");
@@ -420,18 +424,32 @@ export function resolveShadowSystemConfig(
   // Evidence for audits and the remote A/B (tests/browser/shadow-filter-tier-ab.spec.ts): the tap tier this page resolved.
   setCompileEvidence("__A3D_SHADOW_TAP_TIER__", { tier: tapTier.tier, reason: tapTier.reason, casterInstances: allCasterInstances, quality: tier });
   const softness = resolveShadowSoftness(sunOptions?.softness);
-  const authoredContactHardening = resolveContactHardening(sunOptions);
-  const filter = AUTHORED_FILTERS.has(sunOptions?.filter as string) ? sunOptions!.filter! : FILTER_BY_TIER[settings.shadow.filter];
-  const contactHardening = authoredContactHardening
-    ?? (options.contactHardeningDefault === true && sunOptions?.contactHardening === undefined && filter !== "hard" && !variance
-      && descriptors.some((d) => (d.kind === "directional" || d.kind === undefined) && !d.shadowDisabled)
-      ? { lightSize: resolveContactHardening({ contactHardening: true, lightSize: sunOptions?.lightSize })!.lightSize, defaulted: true }
-      : undefined);
+  const { filterQuality, maxRadiusTexels } = sunOptions ?? {};
+  if (filterQuality !== undefined && filterQuality !== "quality" && filterQuality !== "economy" && filterQuality !== "balanced") throw new RangeError("SHADOW_FILTER_QUALITY_INVALID");
+  if (maxRadiusTexels !== undefined && (!Number.isFinite(maxRadiusTexels) || maxRadiusTexels < 0.5 || maxRadiusTexels > 32)) {
+    throw new RangeError("SHADOW_RADIUS_CAP_INVALID: expected 0.5 to 32 texels");
+  }
+  // 6.1: explicit PCF remains fixed even on canvases with contact hardening on by default.
+  const useDefault = options.contactHardeningDefault === true && sunOptions?.contactHardening === undefined
+    && sunOptions?.filter === undefined && settings.shadow.filter !== "pcf2"
+    && descriptors.some((d) => (d.kind === "directional" || d.kind === undefined) && !d.shadowDisabled);
+  const requested = resolveContactHardening({
+    contactHardening: sunOptions?.contactHardening ?? (sunOptions?.filter === "pcss" || useDefault),
+    lightSize: sunOptions?.lightSize
+  });
+  const contactHardening = !variance && softness !== 0 && sunOptions?.filter !== "hard" && requested
+    ? { ...requested, ...(useDefault ? { defaulted: true } : {}), ...(maxRadiusTexels !== undefined ? { maxRadiusTexels } : {}) }
+    : undefined;
+  const authored = AUTHORED_FILTERS.has(sunOptions?.filter as string) ? sunOptions!.filter! : FILTER_BY_TIER[settings.shadow.filter];
+  const filter = variance ? "vsm" : softness === 0 ? "hard" : authored === "pcss" && !contactHardening ? "pcf"
+    : authored === "hard" && contactHardening ? "pcss" : authored;
   const enabled = descriptors.some((d) => d.shadowRequested && !d.shadowDisabled);
   return {
     enabled,
     mapSize,
     cascades,
+    requestedCascadeCount,
+    ...(requestedCascadeCount > cascades ? { cascadeReductionReason: fit ? "fixed-fit" : dense ? "dense-instances" : "small-scene" } : {}),
     maxDistance: Math.min(options.cameraFar ?? 150, sunOptions?.maxDistance ?? 150),
     splitLambda: sunOptions?.splitLambda ?? 0.75,
     blend: sunOptions?.blend ?? 0.1,
@@ -444,6 +462,7 @@ export function resolveShadowSystemConfig(
     bias: sunOptions?.bias ?? 0,
     normalBias: Math.max(0, sunOptions?.normalBias ?? 1.5),
     sceneRadius: radius,
+    ...(filterQuality ? { filterQuality } : {}),
     pcfTapTier: tapTier.tier,
     pcfTapReason: tapTier.reason,
     ...(softness === undefined ? {} : { softness }),

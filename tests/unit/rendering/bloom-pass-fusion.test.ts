@@ -65,6 +65,30 @@ function twoDimensional(image: Float64Array, w: number, h: number, radius: numbe
 }
 
 describe("bloom pass fusion", () => {
+  it("the folded linear box matches the four-tap downsample on even and odd axes, including clamped blur taps", () => {
+    // The box factors by axis. A single LINEAR fetch is equivalent to the
+    // two offsets only when the destination is exactly half the source.
+    for (const width of [1, 2, 19, 23, 45, 80, 160, 320]) {
+      const output = Math.ceil(width / 2);
+      const image = new Float64Array(width).map((_, x) => (x * x + 3 * x) % 17);
+      const sample = (uv: number): number => {
+        const pos = width * uv - 0.5;
+        const x = Math.floor(pos);
+        const t = pos - x;
+        return fetch(image, width, 1, x, 0) * (1 - t) + fetch(image, width, 1, x + 1, 0) * t;
+      };
+      const mip = new Float64Array(output).map((_, x) => {
+        const uv = (x + 0.5) / output;
+        return (sample(uv - 0.5 / width) + sample(uv + 0.5 / width)) / 2;
+      });
+      for (let tap = -24; tap < output + 24; ++tap) {
+        const uv = (Math.min(output - 1, Math.max(0, tap)) + 0.5) / output;
+        const folded = width === 2 * output ? sample(uv) : (sample(uv - 0.5 / width) + sample(uv + 0.5 / width)) / 2;
+        expect(folded).toBeCloseTo(fetch(mip, output, 1, tap, 0), 11);
+      }
+    }
+  });
+
   it("a single 2-D Gaussian pass equals the separable pair, edges included", () => {
     let seed = 5;
     const next = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x100000000; };

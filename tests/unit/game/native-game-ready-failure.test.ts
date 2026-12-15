@@ -170,6 +170,8 @@ function makeGame(backend: Backend = "webgl2") {
     id: "synthetic-ready", target: null, autoStart: false, scene: () => scene()
   });
 
+  // The session watches host disposal independently of any pending ready().
+  const sessionListeners = [...terminationListeners];
   return {
     game,
     runtime,
@@ -182,6 +184,11 @@ function makeGame(backend: Backend = "webgl2") {
     loseDuringSubscription() { loseDuringSubscribe = true; },
     currentWaiters: () => waiters.size,
     currentListeners: () => lossListeners.size + terminationListeners.size,
+    expectOnlySessionListener() {
+      expect(lossListeners.size).toBe(0);
+      expect(sessionListeners).toHaveLength(1);
+      expect([...terminationListeners]).toEqual(sessionListeners);
+    },
     present(count: number) {
       drawCalls = count;
       evidence.frame += 1;
@@ -222,7 +229,7 @@ describe("public game readiness failure and lifetime", () => {
       const result = h.game.ready();
       await expect(result).rejects.toMatchObject({ code: "mount-failed", message: "Synthetic mount failure" });
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 
@@ -233,7 +240,7 @@ describe("public game readiness failure and lifetime", () => {
     try {
       await expect(h.game.ready()).rejects.toMatchObject({ code: "strict-mount", message: "Synthetic strict failure" });
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 
@@ -269,7 +276,7 @@ describe("public game readiness failure and lifetime", () => {
       h.emitFailure();
       await rejected;
       await flush();
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
       expect(h.currentWaiters()).toBe(0);
     } finally { await h.game.dispose(); }
   });
@@ -282,7 +289,7 @@ describe("public game readiness failure and lifetime", () => {
       h.failFirstFrame();
       await rejected;
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 
@@ -295,7 +302,7 @@ describe("public game readiness failure and lifetime", () => {
       await rejected;
       await flush();
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
       // One independent first-frame beacon waiter may still exist.
       expect(h.currentWaiters()).toBeLessThanOrEqual(1);
     } finally { await h.game.dispose(); }
@@ -307,7 +314,7 @@ describe("public game readiness failure and lifetime", () => {
     try {
       await expect(h.game.ready()).rejects.toMatchObject({ code: "device-lost" });
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 
@@ -320,7 +327,7 @@ describe("public game readiness failure and lifetime", () => {
       h.emitLoss();
       await rejected;
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 
@@ -330,7 +337,7 @@ describe("public game readiness failure and lifetime", () => {
     try {
       await expect(h.game.ready()).rejects.toMatchObject({ code: "frame-failed" });
       expect(h.game.session.state).not.toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 
@@ -340,7 +347,7 @@ describe("public game readiness failure and lifetime", () => {
     try {
       await expect(h.game.ready()).rejects.toMatchObject({ code: "device-lost" });
       await flush();
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
       expect(h.game.session.state).not.toBe("playing");
     } finally { await h.game.dispose(); }
   });
@@ -369,7 +376,7 @@ describe("public game readiness failure and lifetime", () => {
       h.present(3);
       await expect(ready).resolves.toBeUndefined();
       expect(h.game.session.state).toBe("playing");
-      expect(h.currentListeners()).toBe(0);
+      h.expectOnlySessionListener();
     } finally { await h.game.dispose(); }
   });
 

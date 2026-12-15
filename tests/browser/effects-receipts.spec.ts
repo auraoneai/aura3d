@@ -29,8 +29,8 @@ import {
  */
 
 const SPEC = "tests/browser/effects-receipts.spec.ts";
-const SCENE = "tests/browser/receipts-harness.ts effectScene(): typed GLB subject, floor, reference bar, far colour block, one directional light";
-const ROOM_SCENE = "tests/browser/receipts-harness.ts occlusionRoom(): floor, two walls in a concave corner, two crates resting against them, directional key plus hemisphere fill; off frame = same node at intensity 0";
+const SCENE = "tests/browser/receipts-harness.ts effectScene(): typed GLB subject, floor, reference bar, far colour block, one directional light, neutral display grade in control, tier defaults disabled";
+const ROOM_SCENE = "tests/browser/receipts-harness.ts occlusionRoom(): floor, two walls in a concave corner, two crates resting against them, directional key plus hemisphere fill; single-bounce GTAO at intensity 2, off frame = same node at intensity 0";
 const CARD_SCENE = "tests/browser/receipts-harness.ts cardScene(): eleven evenly lit grey tiles (24..240) on a mid-grey field; off frame = identity colour grade";
 
 interface EffectCase {
@@ -64,6 +64,7 @@ const cases: readonly EffectCase[] = [
     checks: (off, on, delta) => ({
       aoRequested: on.diagnostics.ambientOcclusionPass,
       v2ChainServedBothFrames: on.diagnostics.post.v2Outcome === "v2" && off.diagnostics.post.v2Outcome === "v2",
+      gtaoExecutedBothFrames: [off, on].every(frame => frame.diagnostics.post.stagesRan.some(stage => stage.startsWith("S2:gtao-"))),
       offFrameSameChain: off.diagnostics.actualPasses.join(",") === on.diagnostics.actualPasses.join(","),
       changedPixelFractionAtLeast2pc: delta.changedPixelFraction >= 0.02,
       meanChannelDeltaAtLeast1: delta.meanAbsoluteChannelDelta >= 1,
@@ -105,6 +106,7 @@ const cases: readonly EffectCase[] = [
     variant: "fx-depth-of-field",
     describe: "effects.depthOfField blurs out-of-focus depth (lower edge energy)",
     checks: (off, on, delta) => ({
+      depthOfFieldExecuted: on.diagnostics.post.stagesRan.some(stage => stage.startsWith("S6:dof-")),
       edgeEnergyReduced: on.metrics.edgeEnergy <= off.metrics.edgeEnergy * 0.95,
       changedPixelFractionAtLeast2pc: delta.changedPixelFraction >= 0.02
     })
@@ -125,6 +127,7 @@ test.describe("effect pixel receipts", () => {
   const consoleProblems: string[] = [];
 
   test.beforeAll(async ({ browser }) => {
+    test.setTimeout(240_000);
     server = await startExampleDevServer();
     page = await browser.newPage({ viewport: { width: 600, height: 400 } });
     page.on("pageerror", (error) => consoleProblems.push(`pageerror: ${error.message}`));
@@ -147,6 +150,10 @@ test.describe("effect pixel receipts", () => {
     expect(baseline.diagnostics.drawCalls).toBeGreaterThan(0);
     expect(baseline.metrics.nonBlackRatio).toBeGreaterThan(0.1);
     expect(baseline.diagnostics.ambientOcclusionPass).toBe(false);
+    for (const pass of ["bloom", "ssao", "ssr", "depth-of-field"]) {
+      expect(baseline.diagnostics.requestedPasses).not.toContain(pass);
+      expect(baseline.diagnostics.actualPasses).not.toContain(pass);
+    }
   });
 
   const rendered = new Map<string, FrameResult>();

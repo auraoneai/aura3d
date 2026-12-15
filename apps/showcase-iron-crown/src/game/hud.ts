@@ -181,7 +181,7 @@ function el<T extends HTMLElement>(doc: Document, id: string): T {
   return node as T;
 }
 
-export function createHud(doc: Document, cb: HudCallbacks): Hud {
+export function createHud(doc: Document, cb: HudCallbacks, signal?: AbortSignal): Hud {
   const fightHudRoot = doc.getElementById("fight-hud");
   if (fightHudRoot) {
     for (const [k, v] of Object.entries(HUD_THEMES.fighting)) {
@@ -217,7 +217,7 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
     nameP1.title = fullNames[0];
     nameP2.title = fullNames[1];
   };
-  narrow?.addEventListener?.("change", paintNames);
+  narrow?.addEventListener?.("change", paintNames, { signal });
   const pipsP1 = el<HTMLDivElement>(doc, "fh-pips-p1");
   const pipsP2 = el<HTMLDivElement>(doc, "fh-pips-p2");
   const timer = el<HTMLDivElement>(doc, "fh-timer");
@@ -248,8 +248,8 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
     }
   };
   syncTopbarOffset();
-  window.addEventListener("resize", syncTopbarOffset);
-  window.requestAnimationFrame(syncTopbarOffset);
+  window.addEventListener("resize", syncTopbarOffset, { signal });
+  const topbarFrame = window.requestAnimationFrame(syncTopbarOffset);
   const menus: Record<Exclude<MenuId, null>, HTMLElement> = {
     mode: el(doc, "menu-mode"),
     versus: el(doc, "menu-versus"),
@@ -304,7 +304,7 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
         selections[gridName] = item.id;
         host.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
         onPick?.(item.id);
-      });
+      }, { signal });
       host.append(btn);
     }
   }
@@ -383,23 +383,23 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
       const el = (e.target as HTMLElement | null)?.closest?.("button") as HTMLButtonElement | null;
       el?.blur();
     },
-    true
+    { capture: true, signal }
   );
   doc.querySelectorAll<HTMLButtonElement>("[data-mode-pick]").forEach((btn) => {
-    btn.addEventListener("click", () => cb.onMode(btn.dataset.modePick as ModeId));
+    btn.addEventListener("click", () => cb.onMode(btn.dataset.modePick as ModeId), { signal });
   });
   doc.querySelectorAll<HTMLButtonElement>("#ic-modes button[data-mode]").forEach((btn) => {
-    btn.addEventListener("click", () => cb.onMode(btn.dataset.mode as ModeId));
+    btn.addEventListener("click", () => cb.onMode(btn.dataset.mode as ModeId), { signal });
   });
   doc.querySelectorAll<HTMLButtonElement>("#ic-venues button[data-stage]").forEach((btn) => {
-    btn.addEventListener("click", () => cb.onStage(btn.dataset.stage as StageId));
+    btn.addEventListener("click", () => cb.onStage(btn.dataset.stage as StageId), { signal });
   });
   doc.querySelectorAll<HTMLButtonElement>("#ic-fighters button[data-fighter]").forEach((btn) => {
-    btn.addEventListener("click", () => cb.onFighter(btn.dataset.fighter as FighterId));
+    btn.addEventListener("click", () => cb.onFighter(btn.dataset.fighter as FighterId), { signal });
   });
-  doc.getElementById("ic-autopilot")?.addEventListener("click", () => cb.onAutopilotToggle());
+  doc.getElementById("ic-autopilot")?.addEventListener("click", () => cb.onAutopilotToggle(), { signal });
   doc.querySelectorAll<HTMLButtonElement>("[data-menu-close]").forEach((btn) => {
-    btn.addEventListener("click", () => cb.onMenuBack());
+    btn.addEventListener("click", () => cb.onMenuBack(), { signal });
   });
   el<HTMLButtonElement>(doc, "versus-fight").addEventListener("click", () =>
     cb.onVersusFight({
@@ -407,39 +407,39 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
       cpu: selections["fighter-cpu"] as FighterId,
       stage: selections.stage as StageId,
       difficulty: selections.difficulty as Difficulty
-    })
+    }), { signal }
   );
   el<HTMLButtonElement>(doc, "ladder-start").addEventListener("click", () =>
-    cb.onLadderStart(selections["fighter-ladder"] as FighterId)
+    cb.onLadderStart(selections["fighter-ladder"] as FighterId), { signal }
   );
   el<HTMLButtonElement>(doc, "studio-apply").addEventListener("click", () =>
-    cb.onStudioApply(selections["fighter-studio"] as FighterId, selections.palette as PaletteId)
+    cb.onStudioApply(selections["fighter-studio"] as FighterId, selections.palette as PaletteId), { signal }
   );
   el<HTMLButtonElement>(doc, "studio-fight").addEventListener("click", () =>
-    cb.onStudioFight(selections["fighter-studio"] as FighterId, selections.palette as PaletteId)
+    cb.onStudioFight(selections["fighter-studio"] as FighterId, selections.palette as PaletteId), { signal }
   );
-  el<HTMLButtonElement>(doc, "pause-resume").addEventListener("click", cb.onPauseResume);
-  el<HTMLButtonElement>(doc, "pause-rematch").addEventListener("click", cb.onPauseRematch);
-  el<HTMLButtonElement>(doc, "pause-quit").addEventListener("click", cb.onPauseQuit);
-  el<HTMLButtonElement>(doc, "pause-controls").addEventListener("click", cb.onPauseControls);
-  labReset.addEventListener("click", cb.onLabReset);
+  el<HTMLButtonElement>(doc, "pause-resume").addEventListener("click", cb.onPauseResume, { signal });
+  el<HTMLButtonElement>(doc, "pause-rematch").addEventListener("click", cb.onPauseRematch, { signal });
+  el<HTMLButtonElement>(doc, "pause-quit").addEventListener("click", cb.onPauseQuit, { signal });
+  el<HTMLButtonElement>(doc, "pause-controls").addEventListener("click", cb.onPauseControls, { signal });
+  labReset.addEventListener("click", cb.onLabReset, { signal });
   frameDataBtn.addEventListener("click", () => {
     const next = frameDataBtn.getAttribute("aria-pressed") !== "true";
     frameDataBtn.setAttribute("aria-pressed", String(next));
     cb.onFrameData(next);
-  });
+  }, { signal });
   labStance.querySelectorAll<HTMLButtonElement>("button[data-stance]").forEach((btn) => {
     btn.addEventListener("click", () => {
       labStance.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       cb.onLabStance(btn.dataset.stance ?? "stand");
-    });
+    }, { signal });
   });
 
   let resultPrimary: (() => void) | undefined;
   let resultAlt: (() => void) | undefined;
-  el<HTMLButtonElement>(doc, "result-primary").addEventListener("click", () => resultPrimary?.());
-  el<HTMLButtonElement>(doc, "result-alt").addEventListener("click", () => resultAlt?.());
-  el<HTMLButtonElement>(doc, "result-menu").addEventListener("click", cb.onPauseQuit);
+  el<HTMLButtonElement>(doc, "result-primary").addEventListener("click", () => resultPrimary?.(), { signal });
+  el<HTMLButtonElement>(doc, "result-alt").addEventListener("click", () => resultAlt?.(), { signal });
+  el<HTMLButtonElement>(doc, "result-menu").addEventListener("click", cb.onPauseQuit, { signal });
 
   function showMenuSafe(id: MenuId): void {
     for (const [key, menu] of Object.entries(menus)) {
@@ -448,6 +448,12 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
   }
 
   let announceTimer = 0;
+  let cancelTimer = 0;
+  signal?.addEventListener("abort", () => {
+    window.cancelAnimationFrame(topbarFrame);
+    window.clearTimeout(announceTimer);
+    window.clearTimeout(cancelTimer);
+  }, { once: true });
 
   return {
     setNames(p1, p2) {
@@ -549,7 +555,8 @@ export function createHud(doc: Document, cb: HudCallbacks): Hud {
     },
     cancelFlash() {
       cancelLine.classList.add("hit");
-      window.setTimeout(() => cancelLine.classList.remove("hit"), 700);
+      window.clearTimeout(cancelTimer);
+      cancelTimer = window.setTimeout(() => cancelLine.classList.remove("hit"), 700);
     },
     showMenu(id) {
       for (const [key, menu] of Object.entries(menus)) {

@@ -1,3 +1,4 @@
+import { timedPass } from "./PassTimestamps";
 import { RenderDeviceError, type RenderTarget } from "../RenderDevice";
 import {
   GAUSSIAN_SPLAT_TRANSFER_WGSL,
@@ -108,9 +109,9 @@ export class WebGPUGaussianSplatColorAdapter implements GaussianSplatColorAdapte
     if (!device.createBindGroup || !device.createCommandEncoder) throw new RenderDeviceError("WebGPU cannot encode Gaussian splat color transfer", "GAUSSIAN_SPLAT_NATIVE_UNAVAILABLE");
     const group = device.createBindGroup({ label: "gaussian-splat-color-transfer", layout, entries: [{ binding: 0, resource: source.view }] });
     const encoder = device.createCommandEncoder({ label: "gaussian-splat-color-transfer" });
-    const pass = encoder.beginRenderPass({
+    const pass = encoder.beginRenderPass(timedPass(device, "render", {
       label: "gaussian-splat-color-transfer", colorAttachments: [{ view: destination.view, loadOp: "load", storeOp: "store" }]
-    });
+    }, "GaussianSplatSurface.pass"));
     if (!pass.setBindGroup || !pass.setScissorRect) {
       pass.end();
       throw new RenderDeviceError("WebGPU cannot bind or clip Gaussian splat color transfer", "GAUSSIAN_SPLAT_NATIVE_UNAVAILABLE");

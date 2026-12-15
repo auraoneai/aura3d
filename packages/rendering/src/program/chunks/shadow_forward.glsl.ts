@@ -1,3 +1,4 @@
+import { localFilterGlsl } from "./local_filter";
 import { VARIANCE_RECEIVER_GLSL } from "../../shadows/VarianceReceiver";
 /**
  * `shadow_forward` chunk — directional/spot shadow-map receive for the
@@ -97,7 +98,7 @@ export const SHADOW_PCSS_FACTOR_GLSL = /* glsl */ `
 // Tap i of a count-tap disk of radius 1 (golden-angle spiral), turned by a per-pixel angle.
 vec2 a3dShadowDiskTap(int index, float count, float rotation) {
   float angle = float(index) * 2.39996323 + rotation;
-  return sqrt((float(index) + 0.5) / count) * vec2(cos(angle), sin(angle));
+  return sqrt(max((float(index) + 0.5) / max(count, 1.0), 0.0)) * vec2(cos(angle), sin(angle));
 }
 
 // Depth change of the receiver's plane per unit of shadow-map UV. The sun's map is orthographic, so the rows of the
@@ -109,7 +110,7 @@ vec2 a3dShadowPlaneDepthGradient(vec3 normal) {
   vec3 vCrossN = cross(rowV, normal);
   float det = dot(rowU, vCrossN);
   float scale = length(rowU) * length(rowV);
-  if (abs(det) < 0.0001 * scale) return vec2(0.0);
+  if (abs(det) <= 0.0001 * scale) return vec2(0.0);
   vec2 gradient = vec2(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
   // A plane almost edge-on to the light: cap the slope at tangent 8, like the fixed-kernel path.
   float cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
@@ -124,16 +125,18 @@ float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
   vec2 uv = projected.xy * 0.5 + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
   float projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  vec2 gradient = a3dShadowPlaneDepthGradient(normalize(normal));
+  vec2 gradient = a3dShadowPlaneDepthGradient(normal / max(length(normal), 0.0001));
   // Stored depth is constant over a texel, so the receiver keeps one texel of plane slope as margin.
   float bias = u_shadowMapBias + (abs(gradient.x) * u_shadowMapTexelSize.x + abs(gradient.y) * u_shadowMapTexelSize.y);
   float rotation = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   // Blocker search: the mean depth distance from the occluders in reach to the receiver's plane.
+  int blockers = u_shadowPcss.w > 0.5 ? 8 : 16;
+  int taps = u_shadowPcss.w > 1.5 ? 12 : blockers * 2;
   float searchRadius = clamp(projectedDepth * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
   float occluderDistance = 0.0;
   float occluders = 0.0;
-  for (int i = 0; i < 16; ++i) {
-    vec2 tap = a3dShadowDiskTap(i, 16.0, rotation) * searchRadius * u_shadowMapTexelSize;
+  for (int i = 0; i < blockers; ++i) {
+    vec2 tap = a3dShadowDiskTap(i, float(blockers), rotation) * searchRadius * u_shadowMapTexelSize;
     float gap = projectedDepth + dot(gradient, tap) - bias - texture(u_shadowMapTexture, uv + tap).r;
     if (gap > 0.0) { occluderDistance += gap; occluders += 1.0; }
   }
@@ -141,11 +144,11 @@ float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
   // Penumbra estimate: the radius grows with the distance between the occluder and the receiver.
   float radius = clamp(occluderDistance / occluders * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
   float shadowed = 0.0;
-  for (int i = 0; i < 32; ++i) {
-    vec2 tap = a3dShadowDiskTap(i, 32.0, rotation) * radius * u_shadowMapTexelSize;
+  for (int i = 0; i < taps; ++i) {
+    vec2 tap = a3dShadowDiskTap(i, float(taps), rotation) * radius * u_shadowMapTexelSize;
     shadowed += projectedDepth + dot(gradient, tap) - bias > texture(u_shadowMapTexture, uv + tap).r ? 1.0 : 0.0;
   }
-  return mix(1.0, 1.0 - shadowed / 32.0, clamp(u_shadowMapStrength, 0.0, 1.0));
+  return mix(1.0, 1.0 - shadowed / float(taps), clamp(u_shadowMapStrength, 0.0, 1.0));
 }
 
 `;
@@ -304,6 +307,23 @@ vec4 a3dLocalShadowClip(int tile, int face, vec3 lightPosition, vec3 point) {
   return u_localShadowMatrices[tile] * vec4(face < 0 ? point : a3dLocalCubeFaceView(point - lightPosition, face), 1.0);
 }
 
+${variance ? "" : `
+float a3dLocalLegacyCompare(vec2 uv, float reference, vec4 rect) {
+  if (u_localShadowTexelScale[1].w < 0.5) return texture(u_localShadowAtlas, vec3(uv, reference));
+  vec2 texel = u_localShadowAtlasTexel;
+  vec2 pixel = uv / texel - 0.5;
+  vec2 f = fract(pixel);
+  vec2 lo = max((floor(pixel) + 0.5) * texel, rect.xy + 0.5 * texel);
+  vec2 hi = min(lo + texel, rect.xy + rect.zw - 0.5 * texel);
+  float a = texture(u_localShadowAtlas, vec3(lo, reference));
+  float b = texture(u_localShadowAtlas, vec3(hi.x, lo.y, reference));
+  float c = texture(u_localShadowAtlas, vec3(lo.x, hi.y, reference));
+  float d = texture(u_localShadowAtlas, vec3(hi, reference));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+`}
+${localFilterGlsl(variance ? "a3dVarianceAtlasCompare(uv, reference)" : "a3dLocalLegacyCompare(uv, reference, rect)",
+    variance ? "a3dShadowVisibility(texture(u_localShadowAtlas, tap), reference)" : "texture(u_localShadowAtlas, vec3(tap, reference))")}
 float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosition, vec3 normal, vec3 toLight) {
   vec3 n = normalize(normal);
   vec4 axis = a3dLocalShadowClip(tile, face, lightPosition, worldPosition);
@@ -313,7 +333,7 @@ float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosit
   float nDotL = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   float slope = min(sqrt(max(1.0 - nDotL * nDotL, 0.0)) / max(nDotL, 0.05), 8.0);
   vec4 tuning = u_localShadowReceivers[tile];
-  vec3 receiver = worldPosition + n * (tuning.z * (tuning.w >= 2.0 ? 1.0 : texelWorld));
+  vec3 receiver = worldPosition + n * (tuning.z * (mod(tuning.w, 4.0) >= 2.0 ? 1.0 : texelWorld));
   vec4 tilePosition = a3dLocalShadowClip(tile, face, lightPosition, receiver);
   if (tilePosition.w <= 0.0) return 1.0;
   vec3 projected = tilePosition.xyz / tilePosition.w;
@@ -328,7 +348,7 @@ float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosit
   }
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
-  float lit = ${variance ? "a3dVarianceAtlasCompare(uv, reference)" : "texture(u_localShadowAtlas, vec3(uv, reference))"};
+  float lit = a3dLocalFilter(uv, reference, rect, tuning.w);
   return mix(1.0, lit, clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
 }
 

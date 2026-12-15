@@ -25,7 +25,7 @@ import { createAudio } from "./audio";
 import { applyMotorsportHudTheme, districtLayers, drawDial, slamStamp, ticketText } from "./hud";
 import { BOARD, boardPose, textOrigin, textWidth } from "./board";
 import { bannerNodes } from "./banners";
-import { INTRO, SIDE_SHOT, headlightFlare, introPose, introWanted, orbitPose, sideShotPose, sideShotWanted, type CarPose } from "./cinema";
+import { INTRO, SIDE_SHOT, headlightFlare, introPose, introWanted, orbitPose, sideShotPose, sideShotWanted, warmIntroViews, type CarPose } from "./cinema";
 import { courierBraking, createPitch, placeHalos, stepPitch } from "./brakes";
 import { createBlackFrameWatch, healParams, healStage, type BlackFrameWatch } from "@aura3d/debug";
 import { createLoadingProgress } from "../shared/loading-progress";
@@ -39,7 +39,7 @@ import {
 import { buildDropoffParcelKioskNode, dropoffKioskPose, kioskSolid } from "./art/proceduralModels";
 import { idolCourierNode, idolEnabled } from "./idol";
 import { IDOL_WHEEL_LAYOUT, TRAFFIC_WHEEL_IDS, advanceShownSpin, courierWheelPlacement, idolCourierWheelPoses, stepTrafficWheels } from "./wheels";
-import { WALKER_POOL, placeWalkers, walkerNodes } from "./walkers";
+import { WALKER_POOL, placeWalkers, walkerNodes, warmWalkerPalettes } from "./walkers";
 import { toArrays } from "./mesh";
 import { snapChase, stepChase, type ChaseState } from "./chase";
 import { beamGeometry, beamSpec } from "./headlights";
@@ -297,6 +297,7 @@ const DROP_PAD_RADIUS = 6;
 
 let app: AuraApp | undefined;
 let ready = false;
+let disposed = false;
 let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
 let renderTime = 0;
 let frames = 0;
@@ -1163,9 +1164,23 @@ async function boot(): Promise<void> {
     effects: { contactHardeningShadows: false },
     scene: buildScene()
   });
+  // The host can dispose the renderer while the game still owns a queued tick.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    settled = false;
+    stopTick();
+    clearInterval(progressTimer);
+    handles.clear();
+    shiftRuntime = null;
+    hooks.uninstall();
+    silence();
+  });
   loadingProgress.set(0.2);
   bootPhase = "Uploading the city to the GPU";
   await app.ready();
+  if (disposed) return;
   mark("appReady");
   loadingProgress.set(0.6);
   bootPhase = "Compiling shaders";
@@ -1173,25 +1188,39 @@ async function boot(): Promise<void> {
   // Start unlocks once the programs settle; the sky HDRI and texture upgrades keep streaming in behind the splash
   // (on software GL the HDRI took over 45 s, and Start used to wait for it).
   if (config.warm) warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
+  if (disposed) return;
+  if (config.warm && config.models && config.idol) {
+    await warmWalkerPalettes(node, car, app, () => disposed);
+    if (disposed) return;
+  }
+  if (config.warm && introWanted(shiftLook, config.manual, config.autostart, document.body.classList.contains("reduced-motion"))) {
+    const renderer = app;
+    const camera = renderer.camera!;
+    const pose = camera.presented();
+    if (config.models && config.idol) placeWalkers(node, car.x, car.z, walkerClock, walkerClips);
+    warmIntroViews(car, { position: [...pose.position], target: [...pose.target], fov: pose.fov },
+      view => camera.setPose(view, { cut: true }), () => renderer.step(STEP));
+  }
   mark("programsSettled");
   clearInterval(progressTimer);
   if (look.shift) shiftRuntime = createShiftRuntime(app, look, look.furniture.lamps, skid, { reducedMotion: () => document.body.classList.contains("reduced-motion"), reducedFlash: () => config.reducedFlash || document.body.classList.contains("reduced-motion"), ...(config.at !== undefined ? { at: config.at } : {}), ...(config.ies ? { iesHeadlight: true } : {}) });
   ready = true;
   blackWatch = createBlackFrameWatch(canvas, { enabled: config.heal, storageKey: HEAL_STORAGE_KEY, ...(config.healFrames ? { fastFrames: config.healFrames } : {}) });
-  loadingProgress.done();
-  $("loading").classList.add("hidden");
   const start = $<HTMLButtonElement>("start");
   start.disabled = false;
-  start.focus();
   syncQa();
   placeDropoff();
   render(0);
   updateHud();
+  loadingProgress.done();
+  $("loading").classList.add("hidden");
+  start.focus();
   if (config.autostart) begin();
   const envStatus = $("env-status");
   if (config.warm && (config.warmEnv || config.warmTex)) {
     envStatus.classList.remove("hidden");
     const full = await warmPrograms(app, { waitForEnvironment: config.warmEnv, environmentTimeoutMs: config.warmEnvMs, waitForTextures: config.warmTex, textureTimeoutMs: config.warmEnvMs });
+    if (disposed) return;
     warmResult = { ...full, durationMs: (warmResult?.durationMs ?? 0) + full.durationMs };
   }
   envStatus.classList.add("hidden");
@@ -1220,7 +1249,7 @@ const isDocumentHidden = (): boolean =>
   document.visibilityState === "hidden" || Boolean(document.hidden);
 
 function scheduleTick(): void {
-  if (rafId !== 0 || isDocumentHidden()) return;
+  if (disposed || rafId !== 0 || isDocumentHidden()) return;
   rafId = requestAnimationFrame(tick);
 }
 
@@ -1233,7 +1262,7 @@ function stopTick(): void {
 
 function tick(now: number): void {
   rafId = 0;
-  if (isDocumentHidden()) return;
+  if (disposed || isDocumentHidden()) return;
   scheduleTick();
   const dt = Math.min(1 / 24, Math.max(0.001, (now - lastTick) / 1000));
   lastTick = now;
@@ -1261,6 +1290,7 @@ addEventListener("blur", () => {
 });
 // Pause rAF and silence WebAudio immediately while the document is hidden; resume cleanly when visible.
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isDocumentHidden()) {
     stopTick();
     if (!config.manual) {
@@ -1286,4 +1316,4 @@ function reportError(error: unknown): void {
   console.error(error);
 }
 
-boot().catch(reportError);
+boot().catch(error => { if (!disposed) reportError(error); });

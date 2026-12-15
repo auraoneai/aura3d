@@ -29,7 +29,7 @@ import {
   a3d_prd10_wind,
   type GrassChunkDraw
 } from "@aura3d/rendering/world";
-import { colorToRgba } from "../../agent-api/index.js";
+import { colorToRgba } from "../../agent-api/colorUtils.js";
 import { resolveTierValue, terrainRecordFor, type TerrainRecord } from "../../agent-api/world/terrain.js";
 import type { AuraGrassNode, AuraGrassOptions } from "../../agent-api/world/scatter.js";
 import { tierForSettings } from "./WorldFramePasses.js";

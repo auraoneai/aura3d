@@ -233,7 +233,7 @@ describe("root multiview precompile", () => {
       lease = packet.lease;
       signalEntered();
       await gate;
-      return { compiledPrograms: 0, durationMs: 0 };
+      return { compiledPrograms: 0, durationMs: 0, maxGeneratedVariantsPerView: null, variants: [], fallbackReasons: [] };
     });
     const job = f.controller.precompile!();
     try {

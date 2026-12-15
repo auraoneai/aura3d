@@ -27,10 +27,11 @@ import {
   mergeAuraGeometries,
   normalizeGeometryAttributes
 } from "../RootGeometry.js";
-import { convexParityMesh, edgesParityMesh, wireframeStrokeGeometry, type ConvexPointInput } from "@aura3d/rendering";
+import { wireframeFromGeometry } from "../geometry/wireframe.js";
+import { convexParityMesh, edgesParityMesh, type ConvexPointInput } from "@aura3d/rendering";
 import { buildUVAtlas } from "../geometry/UVAtlas.js";
 import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
-import { geometry as geometryJSON } from "@aura3d/assets/browser";
+import { geometry as geometryJSON } from "@aura3d/assets/runtime";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
@@ -46,7 +47,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    * reads it (`handle.setGeometry` accepts any custom geometry), so an authored
    * `dynamic` is rejected instead of being carried as a silent no-op.
    */
-  define: (spec: Omit<AuraCustomGeometrySpec, "kind">): AuraCustomGeometrySpec => {
+  define: (spec: Parameters<typeof defineAuraCustomGeometry>[0]): AuraCustomGeometrySpec => {
     if (spec && typeof spec === "object" && spec.dynamic !== undefined) {
       throw Object.assign(new Error(
         "AURA_GEOMETRY_OPTION_UNSUPPORTED: geometry.define does not read \"dynamic\"; the flag has no runtime effect " +
@@ -113,24 +114,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    */
   wireframe: (source: AuraCustomGeometrySpec): AuraCustomGeometrySpec => {
     assertTriangleGeometry(source, "wireframe", true);
-    const normalized = normalizeGeometryAttributes(source);
-    // The edge generator accepts index ranges for groups. Provide sequential
-    // indices for a non-indexed source so its groups have the same meaning.
-    const indices = normalized.indices
-      ? Array.from(normalized.indices)
-      : source.groups?.length ? Array.from({ length: normalized.vertexCount }, (_, i) => i) : undefined;
-    const mesh = wireframeStrokeGeometry({
-      positions: normalized.positions, colors: normalized.colors,
-      indices,
-      groups: source.groups
-    });
-    return {
-      kind: "aura-custom-geometry",
-      positions: mesh.positions,
-      indices: [],
-      ...(mesh.colors ? { colors: mesh.colors } : {}),
-      topology: "lines"
-    };
+    return wireframeFromGeometry(source);
   },
   /**
    * threejs-parity AD-07 (L2-07): three's `ConvexGeometry(points)` — QuickHull

@@ -3,7 +3,7 @@
  * Provider: PRD 04. Flag: A3D_QR_MATERIALS.
  */
 
-import type { AuraColor, AuraAssetRef, AuraMaterialSpec } from "../agent-api/nodes/types.js";
+import type { AuraColor, AuraAssetRef, AuraMaterialSpec, AuraTextureRef } from "../agent-api/nodes/types.js";
 import type { AuraRuntimeNodeHandle } from "../agent-api/nodes/types/runtime.js";
 import type { AuraMaterialRimSpec } from "../agent-api/nodes/types";
 
@@ -21,6 +21,14 @@ export type AuraMaterialTextureSlot =
   | "transmission" | "thickness" | "iridescence" | "iridescenceThickness" | "anisotropy";
 
 export interface AuraModelMaterialOverride {
+  readonly envMap?: Exclude<NonNullable<AuraMaterialSpec["envMap"]>, { readonly cubeCamera: string }>;
+  readonly envMapRotation?: number;
+  /** Replace individual glTF slots with loaded handles. The caller retains ownership. */
+  readonly texture?: AuraTextureRef;
+  readonly occlusionMap?: AuraTextureRef;
+  readonly occlusionStrength?: number;
+  readonly texCoords?: Pick<NonNullable<AuraMaterialSpec["texCoords"]>, "baseColor" | "occlusion">;
+  readonly texTransforms?: Pick<NonNullable<AuraMaterialSpec["texTransforms"]>, "baseColor" | "occlusion">;
   readonly fog?: boolean;
   readonly target?: string | RegExp | readonly (string | RegExp)[];
   /**
@@ -66,6 +74,12 @@ export interface AuraModelMaterialOverride {
   // `handle.materials.setMaterialOverrides` changes scalars, not render state.
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
+  /** Use stable world-space stochastic coverage for translucent surfaces. */
+  readonly alphaHash?: boolean;
+  /** Source RGB is already multiplied by its alpha. */
+  readonly premultipliedAlpha?: boolean;
+  /** Override opacity-based transparent queue selection. Explicit blend mode wins. */
+  readonly transparent?: boolean;
   /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
   readonly dithering?: boolean;
   /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
@@ -104,6 +118,8 @@ export interface AuraModelMaterialOverride {
   readonly blendEquation?: import("../agent-api/nodes/materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
   /** Faces to draw (three.js `side`): `"front"`, `"back"` or `"double"`. Default: what the file says. */
   readonly side?: "front" | "back" | "double";
+  readonly doubleSided?: boolean;
+  readonly shadowSide?: "front" | "back" | "double";
   /**
    * `true` lights each triangle with its own face normal (three.js `flatShading`). Unlike the options above it can
    * also be changed after load with `handle.materials.setMaterialOverrides`.

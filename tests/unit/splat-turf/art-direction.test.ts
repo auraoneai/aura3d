@@ -96,16 +96,16 @@ describe("splat turf art direction", () => {
     for (const id of ["paint", "road", "edges", "strips"]) expect(names).toContain(id);
     for (const gone of ["arena-glass-0", "ink-rover-glass", "bot-trim", "bot-beacons", "can-nozzles", "props"]) expect(names).not.toContain(gone);
 
-    // Matte arena curb surface (`roughness >= 0.42`) and toned-down SSR (`intensity <= 0.14`)
+    // The 6.0 wet-ink reflection boost leaves the matte curb above the reflection roughness threshold.
     const edgesNode = nodes.find((n) => n.name === "edges") as { material?: { roughness?: number; clearcoat?: number } } | undefined;
     expect(edgesNode?.material?.roughness).toBeGreaterThanOrEqual(0.42);
     expect(edgesNode?.material?.clearcoat ?? 0).toBe(0);
     const ssrNode = nodes.find((n) => n.name === "ssr" || n.effect === "screenSpaceReflections") as
-      | { intensity?: number; params?: { intensity?: number } }
+      | { intensity?: number; roughness?: number; params?: { intensity?: number; roughness?: number } }
       | undefined;
     const ssrIntensity = Number(ssrNode?.intensity ?? ssrNode?.params?.intensity ?? 0);
-    expect(ssrIntensity).toBeGreaterThan(0);
-    expect(ssrIntensity).toBeLessThanOrEqual(0.14);
+    expect(ssrIntensity).toBeCloseTo(0.32, 6);
+    expect(ssrNode?.roughness ?? ssrNode?.params?.roughness).toBeCloseTo(0.18, 6);
   });
 
   it("builds finite multi-material Street-Sport Ink Arena assemblies and physical sight-glass", () => {

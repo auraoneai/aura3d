@@ -5,8 +5,8 @@
 // Each method below either has exactly the semantics of an existing native call (and is written through it), or throws
 // a RangeError that names the native call for that node kind. None of them is ever a silent no-op.
 
-import type { AuraColor, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
-import type { AuraLightPatch } from "../nodes/types/runtime.js";
+import type { AuraColor, AuraMaterialSpec, AuraSceneNode } from "../nodes/types.js";
+import type { AuraLightPatch, MountedRuntimeNodeHandle as AuraRuntimeNodeHandle } from "../nodes/types/runtime.js";
 import { assertAuraColorOption } from "../color.js";
 
 type AliasMethod = "setColor" | "setIntensity" | "setOpacity" | "setEmissive";

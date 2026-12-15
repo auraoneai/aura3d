@@ -35,24 +35,35 @@ export interface AuraStructuralQAResult {
 
 type DeprecatedQA<T> = T & AuraDeprecatedVisualQA;
 
+function nodeName(node: AuraSceneNode): string {
+  return "name" in node ? node.name ?? "" : "";
+}
+
+/** Count each node once, even when several of its markers match. */
+function countNamed(names: readonly string[], ...markers: string[]): number {
+  let count = 0;
+  for (const name of names) {
+    for (const marker of markers) {
+      if (!name.includes(marker)) continue;
+      count++;
+      break;
+    }
+  }
+  return count;
+}
+
 export function validateMaterialVisualQA(nodes: readonly AuraSceneNode[]): DeprecatedQA<AuraMaterialVisualQAResult> {
   const flattened = groups.flatten(nodes);
-  const names = flattened.map((node) => "name" in node ? node.name ?? "" : "");
+  const names = flattened.map(nodeName);
   const specs = flattened
     .filter((node): node is AuraPrimitiveNode | AuraModelNode => (node.kind === "primitive" || node.kind === "model") && Boolean(node.material))
     .map((node) => node.material!)
     .filter(Boolean);
   const lowerNames = names.map((name) => name.toLowerCase());
   const labelsCount = flattened.filter((node): node is AuraLabelNode => node.kind === "label").length +
-    lowerNames.filter((name) => name.includes("material label")).length;
-  const plinths = lowerNames.filter((name) => name.includes("label plinth") || name.includes("swatch plinth") || name.includes("material comparison")).length;
-  const reflectionCards = lowerNames.filter((name) =>
-    name.includes("reflection card") ||
-    name.includes("reflection strip") ||
-    name.includes("contrast card") ||
-    name.includes("softbox reflection") ||
-    name.includes("environment reflection")
-  ).length;
+    countNamed(lowerNames, "material label");
+  const plinths = countNamed(lowerNames, "label plinth", "swatch plinth", "material comparison");
+  const reflectionCards = countNamed(lowerNames, "reflection card", "reflection strip", "contrast card", "softbox reflection", "environment reflection");
   const hasNamed = (needle: string) => lowerNames.some((name) => name.includes(needle));
   const classSpecs: Record<string, AuraMaterialSpec | undefined> = {
     chrome: specs.find((spec) => (spec.metalness ?? spec.metallic ?? 0) > 0.85 && (spec.roughness ?? 1) < 0.12) ?? specs.find((_, index) => lowerNames[index]?.includes("chrome")),
@@ -103,14 +114,14 @@ export function validateMaterialVisualQA(nodes: readonly AuraSceneNode[]): Depre
 
 export function validateNeonVisualQA(nodes: readonly AuraSceneNode[]): DeprecatedQA<AuraNeonVisualQAResult> {
   const flattened = groups.flatten(nodes);
-  const names = flattened.map((node) => "name" in node ? node.name ?? "" : "");
-  const ringCount = names.filter((name) => name.includes("neon tunnel tube ring") || name.includes("receding neon tunnel top segment")).length;
+  const names = flattened.map(nodeName);
+  const ringCount = countNamed(names, "neon tunnel tube ring", "receding neon tunnel top segment");
   const hasFog = flattened.some((node) => node.kind === "effect" && node.effect === "fog");
   const bloom = flattened.find((node): node is AuraEffectNode => node.kind === "effect" && node.effect === "bloom");
   const hasBloom = Boolean(bloom);
   const hasReflections = names.some((name) => name.includes("reflection streak") || name.includes("glossy black neon tunnel floor"));
   const hasDepthCues = names.some((name) => name.includes("vanishing") || name.includes("receding"));
-  const overexposureRisk = (bloom?.intensity ?? 0) > 1 || names.filter((name) => name.includes("tiny vanishing point glow")).length > 2;
+  const overexposureRisk = (bloom?.intensity ?? 0) > 1 || countNamed(names, "tiny vanishing point glow") > 2;
   const problems: string[] = [];
   if (ringCount < 24) problems.push(`expected at least 24 tunnel ring/depth elements, found ${ringCount}`);
   if (!hasFog) problems.push("missing fog depth cue");
@@ -135,11 +146,11 @@ export function validateNeonVisualQA(nodes: readonly AuraSceneNode[]): Deprecate
 
 export function validateChartVisualQA(nodes: readonly AuraSceneNode[]): DeprecatedQA<AuraChartVisualQAResult> {
   const flattened = groups.flatten(nodes);
-  const names = flattened.map((node) => "name" in node ? node.name ?? "" : "");
-  const bars = names.filter((name) => name.includes("height-colored data bar")).length;
-  const labelsCount = flattened.filter((node) => node.kind === "label").length + names.filter((name) => name.includes("label chip") || name.includes("value label")).length;
-  const legends = names.filter((name) => name.includes("legend swatch")).length;
-  const selectedOutlines = names.filter((name) => name.includes("selected data bar outline")).length;
+  const names = flattened.map(nodeName);
+  const bars = countNamed(names, "height-colored data bar");
+  const labelsCount = flattened.filter((node) => node.kind === "label").length + countNamed(names, "label chip", "value label");
+  const legends = countNamed(names, "legend swatch");
+  const selectedOutlines = countNamed(names, "selected data bar outline");
   const problems: string[] = [];
   if (bars < 36) problems.push(`expected at least 36 bars, found ${bars}`);
   if (labelsCount < 12) problems.push(`expected grounded axis/title/value labels, found ${labelsCount}`);
@@ -268,25 +279,17 @@ export function validatePrimitiveHumanoidVisualQA(nodes: readonly AuraSceneNode[
 
 export function validateCityVisualQA(nodes: readonly AuraSceneNode[], options: { readonly changed?: AuraCityStateChangeEvidence } = {}): DeprecatedQA<AuraCityVisualQAResult> {
   const flattened = groups.flatten(nodes);
-  const names = flattened.map((node) => "name" in node ? node.name ?? "" : "");
+  const names = flattened.map(nodeName);
   const buildings = flattened.reduce((total, node) => {
     if (!("name" in node) || !node.name?.includes("city tower")) return total;
     return total + (node.kind === "primitive" && node.instances?.length ? node.instances.length : 1);
   }, 0);
-  const windows = names.filter((name) => name.includes("window column")).length;
-  const streets = names.filter((name) => name.includes("road") || name.includes("street") || name.includes("avenue")).length;
-  const crosswalks = names.filter((name) => name.includes("crosswalk")).length;
-  const lights = names.filter((name) => name.includes("street lamp") || name.includes("street light") || name.includes("headlight") || name.includes("lamp glow")).length;
-  const props = names.filter((name) => name.includes("bench") || name.includes("tree") || name.includes("sign") || name.includes("car body") || name.includes("traffic signal")).length;
-  const facadeDetails = names.filter((name) =>
-    name.includes("facade") ||
-    name.includes("storefront") ||
-    name.includes("awning") ||
-    name.includes("roof") ||
-    name.includes("door") ||
-    name.includes("balcony") ||
-    name.includes("ledge")
-  ).length;
+  const windows = countNamed(names, "window column");
+  const streets = countNamed(names, "road", "street", "avenue");
+  const crosswalks = countNamed(names, "crosswalk");
+  const lights = countNamed(names, "street lamp", "street light", "headlight", "lamp glow");
+  const props = countNamed(names, "bench", "tree", "sign", "car body", "traffic signal");
+  const facadeDetails = countNamed(names, "facade", "storefront", "awning", "roof", "door", "balcony", "ledge");
   const instancing = collectCityInstancingPlan(nodes);
   const dayNightChanged = Boolean(options.changed && options.changed.changedNodeNames.length >= 4);
   const problems: string[] = [];
@@ -319,22 +322,16 @@ export function validateCityVisualQA(nodes: readonly AuraSceneNode[], options: {
 
 export function validateProductVisualQA(nodes: readonly AuraSceneNode[], diagnostics?: AuraProductDiagnostics): DeprecatedQA<AuraProductVisualQAResult> {
   const flattened = groups.flatten(nodes);
-  const names = flattened.map((node) => "name" in node ? node.name ?? "" : "");
+  const names = flattened.map(nodeName);
   const modelNodes = flattened.filter((node): node is AuraModelNode => node.kind === "model");
   const model = modelNodes[0];
   const softboxes = flattened.filter((node) =>
     node.kind === "light" && (node.light === "softbox" || node.light === "rect" || node.light === "studio")
-  ).length + names.filter((name) => name.includes("softbox")).length;
-  const reflectionCards = names.filter((name) => name.includes("reflection card") || name.includes("highlight card") || name.includes("softbox reflection")).length;
-  const contactShadows = names.filter((name) => name.includes("contact shadow")).length;
-  const materialReadabilityCues = names.filter((name) =>
-    name.includes("sneaker mesh") ||
-    name.includes("rubber sole") ||
-    name.includes("lace detail") ||
-    name.includes("rim softbox") ||
-    name.includes("fill product photography")
-  ).length;
-  const inspectionGuides = names.filter((name) => name.includes("fit to bounds") || name.includes("normalized asset") || name.includes("bracket")).length;
+  ).length + countNamed(names, "softbox");
+  const reflectionCards = countNamed(names, "reflection card", "highlight card", "softbox reflection");
+  const contactShadows = countNamed(names, "contact shadow");
+  const materialReadabilityCues = countNamed(names, "sneaker mesh", "rubber sole", "lace detail", "rim softbox", "fill product photography");
+  const inspectionGuides = countNamed(names, "fit to bounds", "normalized asset", "bracket");
   const provenance = model ? createAssetProvenance(model.asset) : diagnostics?.provenance;
   const typedAssetProvenance = Boolean(provenance && provenance.source !== "unsafe-url");
   const cleanHeroMode = diagnostics?.cleanHeroMode ?? (inspectionGuides === 0 && !names.some((name) => name.includes("provenance badge")));
@@ -373,14 +370,14 @@ export function validateProductVisualQA(nodes: readonly AuraSceneNode[], diagnos
 
 export function validateSolarVisualQA(nodes: readonly AuraSceneNode[]): DeprecatedQA<AuraSolarVisualQAResult> {
   const flattened = groups.flatten(nodes);
-  const names = flattened.map((node) => "name" in node ? node.name ?? "" : "");
-  const planets = names.filter((name) => name.includes("material labeled orbiting planet")).length;
-  const orbitSegments = names.filter((name) => name.includes("orbit path segment")).length;
+  const names = flattened.map(nodeName);
+  const planets = countNamed(names, "material labeled orbiting planet");
+  const orbitSegments = countNamed(names, "orbit path segment");
   const labelsCount = flattened.filter((node): node is AuraLabelNode => node.kind === "label" && node.name?.includes("collision-avoiding orbit label") === true).length +
-    names.filter((name) => name.includes("readable planet label")).length;
-  const leaderLines = names.filter((name) => name.includes("attached label leader line")).length;
-  const stars = names.filter((name) => name.includes("background star")).length;
-  const dust = names.filter((name) => name.includes("solar dust depth mote")).length;
+    countNamed(names, "readable planet label");
+  const leaderLines = countNamed(names, "attached label leader line");
+  const stars = countNamed(names, "background star");
+  const dust = countNamed(names, "solar dust depth mote");
   // Keyed on the shader tag, not node names: the prefab names its sun nodes "glowing labeled sun" and
   // "transparent golden sun corona", so a name match on "sun shader core" could never be satisfied.
   const hasSunShader = flattened.some((node) => node.kind === "primitive" && node.material?.shader === "solar-sun");

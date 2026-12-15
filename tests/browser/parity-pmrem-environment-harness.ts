@@ -80,13 +80,19 @@ async function sceneCapture(): Promise<Record<string, unknown>> {
   });
   const out: Record<string, unknown> = { backend: renderer.device.kind };
   try {
-    const later = await pmrem.fromSceneAsync(renderer, items, { near: 0.1, far: 50 });
+    const capture = () => pmrem.fromSceneAsync(renderer, items, { near: 0.1, far: 50, generation: 1 });
+    const later = await capture();
     out.async = summarize(later);
     later.dispose();
+    const repeated = await capture();
+    out.repeated = summarize(repeated);
+    repeated.dispose();
+    out.diagnostics = pmrem.diagnostics;
   } catch (error) { out.asyncError = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : String(error); }
   try {
     const now = pmrem.fromScene(renderer, items, { near: 0.1, far: 50 });
     out.sync = summarize(now);
+    out.totalDiagnostics = pmrem.diagnostics;
     now.dispose();
   } catch (error) { out.syncError = (error as { code?: string }).code ?? String(error); }
   out.targetsAlive = (renderer.device.getDiagnostics() as { renderTargets?: number }).renderTargets ?? null;
@@ -143,10 +149,14 @@ async function authoredCubeCapture(): Promise<void> {
   let faceMaxChannels: number[] = [];
   const faceDrawCalls: number[] = [];
   let mipCount = 0;
+  let captureDevice: Renderer["device"] | undefined;
   const renderProbeFace = Renderer.prototype.renderProbeFace;
   Renderer.prototype.renderProbeFace = function (...args) {
     const diagnostics = renderProbeFace.apply(this, args);
-    if (args[2].label.startsWith("wall-cube-cube-")) faceDrawCalls[args[1]] = diagnostics.drawCalls;
+    if (args[2].label.startsWith("wall-cube-cube-")) {
+      captureDevice = this.device;
+      faceDrawCalls[args[1]] = diagnostics.drawCalls;
+    }
     return diagnostics;
   };
   const original = CubeCameraReflectionCapture.prototype.captureAsync;
@@ -154,24 +164,31 @@ async function authoredCubeCapture(): Promise<void> {
     const result = await original.apply(this, args);
     if (result.probe.id === "wall-cube") {
       mipCount = result.texture.mipLevelCount;
-      faceMaxChannels = [];
-      samples.push(result.texture.cubeFaces.map((face) => {
-        const mip = face.mipLevels[0]!;
-        const data = mip.data as Uint8Array;
-        let maxChannel = 0;
-        for (let pixel = 0; pixel < data.length; pixel += 4) {
-          maxChannel = Math.max(maxChannel, data[pixel]!, data[pixel + 1]!, data[pixel + 2]!);
+      // Filtered cubes are GPU-only. Inspect the published layers before a later capture can replace them.
+      const device = captureDevice;
+      const layers = this.filteredFaces;
+      if (!device?.readRenderTargetPixels || layers?.length !== 6) throw new Error("Missing GPU cube layers or typed readback");
+      const faces = await Promise.all(layers.map(async target => {
+        const pixels = await device.readRenderTargetPixels!({ target, mipLevel: 0 });
+        if (!(pixels instanceof Float32Array) || pixels.length !== target.width * target.height * 4) {
+          throw new Error("Expected linear HDR pixels on the filtered cube");
         }
-        faceMaxChannels.push(maxChannel);
-        const offset = ((mip.height >> 1) * mip.width + (mip.width >> 1)) * 4;
-        return Array.from(data.subarray(offset, offset + 3));
+        let maxChannel = 0;
+        for (let pixel = 0; pixel < pixels.length; pixel += 4) {
+          maxChannel = Math.max(maxChannel, pixels[pixel]!, pixels[pixel + 1]!, pixels[pixel + 2]!);
+        }
+        const offset = ((target.height >> 1) * target.width + (target.width >> 1)) * 4;
+        return { maxChannel: maxChannel * 255, center: Array.from(pixels.subarray(offset, offset + 3), value => value * 255) };
       }));
+      faceMaxChannels = faces.map(face => face.maxChannel);
+      samples.push(faces.map(face => face.center));
     }
     return result;
   };
   try {
     const app = createAuraApp(stage, {
       scene: authored,
+      preserveDrawingBuffer: true,
       autoStart: false,
       resize: false,
       pixelRatio: 1,
@@ -188,21 +205,23 @@ async function authoredCubeCapture(): Promise<void> {
         if (!wall) throw new Error(`Missing wall ${index}`);
         wall.setMaterial(faceColor(colors[(index + 1) % colors.length]!));
       });
+      // Each screenshotAsync submits one frame and snapshots the full presented canvas.
+      // Use it as the render itself: a separate step would advance the two-frame capture cadence.
+      const centerPixel = async () => {
+        const frame = await readPresented(app);
+        if (frame.width !== stage.width || frame.height !== stage.height) throw new Error("Unexpected reflection frame dimensions");
+        const center = ((frame.height >> 1) * frame.width + (frame.width >> 1)) * 4;
+        if (frame.data[center + 3] !== 255) throw new Error("Missing opaque reflector in presented frame");
+        return Array.from(frame.data.subarray(center, center + 3));
+      };
       const count = samples.length;
       await app.stepAsync(1 / 60);
       const held = samples.length === count;
-      await app.stepAsync(1 / 60);
-      if (!held || samples.length !== count + 1 || !before) throw new Error("The cube did not follow its two-frame capture interval");
-      const centerPixel = async () => {
-        const presented = await readPresented(app);
-        const center = ((presented.height >> 1) * presented.width + (presented.width >> 1)) * 4;
-        return Array.from(presented.data.subarray(center, center + 3));
-      };
       const reflected = await centerPixel();
+      if (!held || samples.length !== count + 1 || !before) throw new Error("The cube did not follow its two-frame capture interval");
       app.nodes.require("cube-reflector").setMaterial(reflector(1));
-      await app.stepAsync(1 / 60);
-      if (samples.length !== count + 1) throw new Error("The roughness comparison must use the same cube capture");
       const roughReflected = await centerPixel();
+      if (samples.length !== count + 1) throw new Error("The roughness comparison must use the same cube capture");
       window.__R187_AUTHORED_CUBE__ = {
         backend: String(app.backend),
         samples: [before, samples.at(-1)!],
@@ -272,10 +291,13 @@ async function renderCase(id: string, build: () => AuraSceneBuilder): Promise<Ca
 
 async function main(): Promise<void> {
   const pmrem = environments.pmrem({ faceSize: 128 });
-  const strip: PrefilteredEnvironment = pmrem.fromEquirectangular(stripEquirect());
+  await pmrem.warmUpAsync();
+  const source = stripEquirect();
+  const strip: PrefilteredEnvironment = await pmrem.fromEquirectangularAsync(source);
+  (await pmrem.fromEquirectangularAsync(source)).dispose();
   const flatHalf = pmrem.fromEquirectangular({ width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.5) });
   pmrem.dispose();
-  const environment = { faceSize: strip.faceSize, mipCount: strip.mipCount, roughness: Array.from({ length: strip.mipCount }, (_, level) => strip.roughnessOfMip(level)) };
+  const environment = { diagnostics: pmrem.diagnostics, faceSize: strip.faceSize, mipCount: strip.mipCount, roughness: Array.from({ length: strip.mipCount }, (_, level) => strip.roughnessOfMip(level)) };
 
   const cases: CaseResult[] = [];
   const run = async (id: string, build: () => AuraSceneBuilder): Promise<void> => {

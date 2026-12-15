@@ -2,8 +2,7 @@ import type { ProgramFeatures } from "../contracts/program";
 import { DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE } from "./ProgramFeatures";
 
 /**
- * Source-only weighted transparency. This is not a WebGPU capability claim:
- * the native device does not yet bind this group or consume these shaders.
+ * Weighted transparency group shared by the native forward shaders and device.
  *
  * The opaque depth and color attachments have the same dimensions. Aura's
  * depth origin is a bottom-left GL pixel offset; WebGPU fragment positions and
@@ -185,11 +184,11 @@ export function composeWeightedWgslFragment(
     || (body.match(/\breturn\b/g)?.length ?? 0) !== 1) {
     throw new Error("WEIGHTED_TRANSPARENCY_WGSL_TEMPLATE_CHANGED");
   }
-  const colorName = features.fog === "none" ? "color" : features.lighting === "unlit" ? "unfogged" : "unfoggedColor";
+  const colorName = features.fog === "none" ? (litTemplate ? "litColor" : "color") : features.lighting === "unlit" ? "unfogged" : "unfoggedColor";
   const radiance = features.lighting === "unlit"
     ? "base.rgb + material.emissive.rgb * material.emissive.a"
-    : "directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + material.emissive.rgb * material.emissive.a";
-  const expression = radiance + (features.maps.emissive ? " * emissiveSample" : "");
+    : "directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + linearEmission";
+  const expression = radiance + (!litTemplate && features.maps.emissive ? " * emissiveSample" : "");
   let result = replaceExactlyOnce(fragment,
     litTemplate
       ? `  let ${colorName} = clamp(${expression}, vec3f(0.0), vec3f(65504.0));`

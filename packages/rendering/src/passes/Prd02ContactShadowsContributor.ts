@@ -302,7 +302,8 @@ function validateContactDepthItems(ctx: FrameContributorContext): readonly Rende
     const materialClip = (base as typeof base & { readonly clipping?: typeof clipped.materialClipping })?.clipping;
     const gClip = clipped.globalClipping;
     const mClip = clipped.materialClipping ?? materialClip;
-    if ((gClip && gClip.enabled !== false && !gClip.disposed && (gClip.planes?.length ?? 0) > 0)
+    if (item.inheritedClipping?.some(group => group.enabled !== false && !group.disposed && group.planes.length > 0)
+      || (gClip && gClip.enabled !== false && !gClip.disposed && (gClip.planes?.length ?? 0) > 0)
       || (mClip && mClip.enabled !== false && !mClip.disposed && (mClip.planes?.length ?? 0) > 0)) return "clipping coverage";
     return null;
   }
@@ -452,7 +453,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
         // none of the lit ones): warn only once the mask has gone unsampled for a sustained run of frames.
         const run = (noConsumerRuns.get(this.ctx.device) ?? 0) + 1;
         noConsumerRuns.set(this.ctx.device, run);
-        if (run >= NO_CONSUMER_WARN_FRAMES) warnOnce("effects.contactShadows() has no visible effect: no drawn program samples the mask. The mask darkens the shadow-casting sun's light on materials that receive shadows; textured-PBR materials with glTF extension textures (clearcoat, transmission and similar) do not sample it.");
+        if (run >= NO_CONSUMER_WARN_FRAMES) warnOnce("effects.contactShadows() has no visible effect: no drawn program samples the mask. The mask affects only the shadow-casting sun on eligible opaque receivers.");
       } else if (last.maskedDraws > 0) {
         noConsumerRuns.delete(this.ctx.device);
       }
@@ -625,6 +626,9 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
         }
         // The mask is marched along the shadow-casting sun and only that light's visibility samples it. With no
         // such light there is no direction to march and no consumer, so do not guess one.
+        if (request.lights && request.lights !== "sun") {
+          warnOnce("CONTACT_SHADOW_LIGHTS_UNSUPPORTED: only the shadow-casting sun is marched. Additional shadowed lights retain their shadow maps.");
+        }
         const { sunDirection } = collectShadowSystemLights(ctx);
         if (!sunDirection) {
           setContactShadowMask(ctx.device, undefined);

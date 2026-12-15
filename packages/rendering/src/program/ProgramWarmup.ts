@@ -11,6 +11,7 @@
  */
 
 import type { ProgramFeatures, ProgramCacheLike } from "../contracts/program";
+import { PRD02_IBL_FEATURE } from "../contracts/environment";
 import { RenderDeviceError } from "../RenderDevice";
 import { nextLowerTier, QUALITY_TIERS, type AuraQualityTier } from "../contracts/quality";
 import { normalizeProgramFeatures } from "./ProgramFeatures";
@@ -25,6 +26,8 @@ export interface WarmupInput {
   readonly environments?: readonly ProgramFeatures["environment"][];
   /** Include `pass:"depth"` variants for shadow casters (default true). */
   readonly includeDepth?: boolean;
+  /** Additional coupled effect states. Keep fog/environment pairs intact. */
+  readonly effects?: readonly Pick<ProgramFeatures, "fog" | "environment">[];
 }
 
 /** Tier-dependent feature fields (what `nextLowerTier` changes in generated code). */
@@ -73,12 +76,17 @@ export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier,
 
   for (const material of input.materials) {
     for (const lights of lightBuckets) {
-      for (const environment of environments) {
+      const effects = [...environments.map(environment => ({ environment, fog: material.fog })), ...(input.effects ?? [])];
+      for (const { environment, fog } of effects) {
         for (const shadows of shadowSets) {
           // The forward receiver can only bind a contact mask from a directional light.
           const receiverShadows = shadows.contact && lights.dir === 0 ? { ...shadows, contact: false } : shadows;
-          const base: Partial<ProgramFeatures> = { ...material, lights, shadows: receiverShadows, environment, pass: "forward" };
-          push(base);
+          const base: Partial<ProgramFeatures> = { ...material, fog, lights, shadows: receiverShadows, environment, pass: "forward" };
+          if (environment === "none" && base.features?.[PRD02_IBL_FEATURE] !== undefined && input.effects?.length) {
+            const features = { ...base.features };
+            delete features[PRD02_IBL_FEATURE];
+            push({ ...base, features });
+          } else push(base);
           if (input.includeDepth !== false && material.lighting !== "unlit") {
             push({ ...base, environment: "none", pass: "depth", fog: "none", lighting: "unlit" });
           }

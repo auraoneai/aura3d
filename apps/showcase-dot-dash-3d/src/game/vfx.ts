@@ -9,7 +9,7 @@
 // Reduced flash (PRD §6.3): no light flicker; any light flash is one soft pulse at <= 0.3 of the full pack.
 // Reduced motion: particle counts halve and nothing shakes the camera.
 
-import type { AuraVfxEffectSpec } from "@aura3d/engine";
+import type { AuraApp, AuraVfxEffectSpec } from "@aura3d/engine";
 
 export const VFX_KINDS = {
   solderSpark: "solder-spark",
@@ -78,6 +78,59 @@ export function vfxPack(prefs: VfxPrefs): Readonly<Record<DotDashVfxKind, AuraVf
       ]
     }
   };
+}
+
+/** Compile the sprite and single-light variants under the board during loading.
+ * The atlas caches by sprite, so solder-spark and blown-fuse share one warm draw. */
+export function vfxWarmup(prefs: VfxPrefs): AuraVfxEffectSpec {
+  const sprites = new Set<string>();
+  const layers: Layer[] = [];
+  for (const spec of Object.values(vfxPack(prefs))) {
+    for (const layer of spec.layers) {
+      if (layer.type !== "emitter" || typeof layer.sprite !== "string" || sprites.has(layer.sprite)) continue;
+      sprites.add(layer.sprite);
+      layers.push({ ...layer, count: 1, speed: [0, 0], gravity: 0, life: [1, 1] });
+    }
+  }
+  layers.push(flash(prefs, "#ff5a3c", 1, 0.5, 0.18));
+  return { name: "dd-board-warmup", layers };
+}
+
+type WarmHandle = { readonly alive: boolean; stop(options: { immediate: boolean }): void };
+type BoardRenderer = {
+  readonly effects?: Pick<NonNullable<AuraApp["effects"]>, "registerPreset"> & {
+    burst(name: string, point: [number, number, number], options: { seed: number; camera: false }): WarmHandle;
+  };
+  step(dt: number): void;
+};
+
+/** Request the sprite crops before precompilation. The renderer keeps ticking while the board loads,
+ * so a one-shot may expire before its atlas reaches the GPU. Draw again with the decoded textures
+ * under the opaque board while the loading screen still covers it. */
+export async function warmBoardEffects(
+  app: BoardRenderer, prefs: VfxPrefs, disposed: () => boolean, settleBoard: () => Promise<void>
+): Promise<void> {
+  const preset = vfxWarmup(prefs);
+  let handle: WarmHandle | undefined;
+  function draw(): void {
+    if (disposed() || !app.effects) return;
+    try {
+      if (!handle?.alive) {
+        app.effects.registerPreset(preset.name, preset);
+        handle = app.effects.burst(preset.name, [0, -2, 0], { seed: 1, camera: false });
+        app.step(1 / 60);
+      } else {
+        app.step(0);
+      }
+    } catch { /* Optional effects must never prevent the board from settling. */ }
+  }
+  try {
+    draw();
+    await settleBoard();
+    draw();
+  } finally {
+    if (!disposed()) handle?.stop({ immediate: true });
+  }
 }
 
 /** Particles the worst plausible overlap spawns (a disable chain of 4 plus a dash spark plus a surge ring). */

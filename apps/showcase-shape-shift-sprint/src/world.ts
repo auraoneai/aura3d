@@ -157,6 +157,7 @@ export interface WorldView {
 export interface WorldRuntime {
   update(sim: ShapeShiftSim, aspect: number, view?: WorldView): void;
   warm(on: boolean): void;
+  warmSingleLandmarks(): void;
   readonly nodeCount: number;
   readonly uploadedVertices: number;
 }
@@ -190,8 +191,11 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
 const IDOL_LANDMARK_DIM = { toyCastleIsland: 10, toyBlockTower: 26 } as const;
 const IDOL_CASTLES = [assets.sssCastleIslandCream, assets.sssCastleIslandBlush, assets.sssCastleIslandMint] as const;
 
+const idolLandmarkAsset = (kind: "toyCastleIsland" | "toyBlockTower", variant: number) =>
+  kind === "toyCastleIsland" ? IDOL_CASTLES[variant % IDOL_CASTLES.length]! : assets.sssBlockTower;
+
 function idolLandmarkNode(id: string, kind: "toyCastleIsland" | "toyBlockTower", size: number, variant: number) {
-  const asset = kind === "toyCastleIsland" ? IDOL_CASTLES[variant % 3]! : assets.sssBlockTower;
+  const asset = idolLandmarkAsset(kind, variant);
   return group(id, [
     model(asset, { name: `${id}-idol`, scaleMode: "world", castShadow: false, receiveShadow: false }).scale(size / IDOL_LANDMARK_DIM[kind])
   ]).runtime({ id });
@@ -1027,18 +1031,41 @@ export function buildWorld(options: WorldOptions): World {
       const warmIds = [
         "shield", "wildcard-ring", "hydro-glow", "morph-plasma", "morph-sparks-fb", "morph-ripple-fb",
         "morph-preview-0", "morph-preview-1", "morph-preview-2",
-        "morph-ribbon", "gate-portal-0", "gate-portal-1", "rival-0", "rival-1", ...PLAYER_IDS
+        "morph-ribbon", "rival-0", "rival-1", ...PLAYER_IDS,
+        ...Array.from({ length: POOL.rows }, (_, slot) => `gate-portal-${slot}`),
+        ...Array.from({ length: PILLAR_COUNT }, (_, slot) => `pillar-${slot}`),
+        ...BACKDROP_PIECES.map(piece => piece.id)
       ];
+      // As the island layer drifts out of view, just one copy of a repeated GLB
+      // can remain. Exercise that draw at full size as well as the grouped pass.
+      function warmSingleLandmarks(): void {
+        const seen = new Set<string>();
+        for (const [i, piece] of BACKDROP_PIECES.entries()) {
+          const modelId = (i % 2 === 0 ? MESHY_ASSETS.sssIslandCandyB : idolLandmarkAsset(piece.kind, i)).url;
+          const first = !seen.has(modelId);
+          const h = node(piece.id).setVisible(first);
+          if (!first) continue;
+          h.setScale(1).setPosition((seen.size - 1) * 8, -piece.size * 0.25, -26);
+          seen.add(modelId);
+        }
+        for (let i = 1; i < PILLAR_COUNT; i++) node(`pillar-${i}`).setVisible(false);
+        for (let i = 1; i < POOL.rows; i++) node(`gate-portal-${i}`).setVisible(false);
+        for (const id of PLAYER_IDS) node(id).setVisible(id === "player-0");
+        node("player-0").setPosition(0, PLAYER_BASE_Y[0], 0);
+        node("shield").setPosition(0, PLAYER_BASE_Y[0], 0);
+        node("wildcard-ring").setPosition(0, 0.065, 0);
+      }
+
       function warm(on: boolean): void {
-        const parkY = -50, parkZ = -60;
+        // Exercise both the camera and the shadow pass. The old parking spot
+        // was outside the sun's fitted corridor, so the first gate compiled in play.
+        const parkY = 0, parkZ = -14;
         for (const id of warmIds) {
           const h = node(id).setVisible(on);
           if (on) h.setPosition(0, parkY, parkZ);
         }
-        if (!on) {
-          for (let slot = 0; slot < POOL.rows; slot++) node(`gate-portal-${slot}`).setVisible(false);
-        }
         if (on) {
+          for (const piece of BACKDROP_PIECES) node(piece.id).setScale(0.1);
           road.place(0, 0, parkY, parkZ, 0, 1, 1, 1);
           walls.place(0, 0, parkY, parkZ, 0, 1, 1, 1);
           rims.place(0, 2, parkY, parkZ, 0, 1, 1, 1);
@@ -1048,7 +1075,6 @@ export function buildWorld(options: WorldOptions): World {
           contact.place(0, 12, parkY, parkZ, 0, 1, 1, 1);
           for (const b of batches) b.flush(node(BATCH_IDS[batches.indexOf(b)] as string));
         } else {
-          for (const id of warmIds) node(id).setVisible(false);
           road.collapse(0); walls.collapse(0); rims.collapse(0); tokens.collapse(0); particles.collapse(0); clouds.collapse(0);
           contact.collapse(0);
           for (const b of batches) b.flush(node(BATCH_IDS[batches.indexOf(b)] as string));
@@ -1059,6 +1085,7 @@ export function buildWorld(options: WorldOptions): World {
       return {
         update,
         warm,
+        warmSingleLandmarks,
         get nodeCount() { return handles.size; },
         get uploadedVertices() { return batches.reduce((sum, b) => sum + b.uploadedVertices, 0); }
       };

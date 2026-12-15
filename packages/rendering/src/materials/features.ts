@@ -1,3 +1,4 @@
+import { trackStockFeature } from "./stockRecord";
 /**
  * materials/features.ts — PRD-04 C-02 ShaderFeatures (P3-3):
  *   prd04.uvTransform   (fragment:pars, per-slot mat3, KHR_texture_transform)
@@ -23,29 +24,7 @@ import { capturedTransmissionTarget } from "../forward/transmissionTargetStore.j
 import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect.js";
 import { STANDARD_SLOT_FEATURES, registerStandardSlotChunks } from "./standardSlots.js";
 
-/**
- * KHR_texture_transform matrix per PRD-04 §8.9: `T · R · S` with
- * `R = [[c, -s], [s, c]]`, matching TextureBinding.transformUV and the
- * generated shaders. Returned column-major for a GLSL `mat3` uniform.
- */
-export function uvTransformMatrix(
-  offset: readonly [number, number],
-  rotation: number,
-  scale: readonly [number, number]
-): Float32Array {
-  const c = Math.cos(rotation);
-  const s = Math.sin(rotation);
-  const [sx, sy] = scale;
-  // Matrix rows (column-vector apply M · uv):
-  //   [ c*sx, -s*sy, ox ]
-  //   [ s*sx,  c*sy, oy ]
-  //   [ 0,     0,    1  ]
-  return new Float32Array([
-    c * sx, s * sx, 0,
-    -s * sy, c * sy, 0,
-    offset[0], offset[1], 1
-  ]);
-}
+export { uvTransformMatrix } from "./uvTransformMatrix";
 
 const FLAG = "A3D_QR_MATERIALS";
 const OWNER = "prd04" as const;
@@ -82,7 +61,7 @@ function transformParam(material: ParameterSource | undefined, name: string): Fl
   return v instanceof Float32Array && v.length === 9 ? v : undefined;
 }
 
-const uvTransformFeature: ShaderFeature = {
+const uvTransformFeature: ShaderFeature = trackStockFeature({
   id: "prd04.uvTransform",
   owner: OWNER,
   flag: FLAG,
@@ -106,7 +85,7 @@ const uvTransformFeature: ShaderFeature = {
       if (mat) set(name, mat);
     }
   }
-};
+});
 
 /** Materials needing the tangent frame carry at least one of these params. */
 const TANGENT_FRAME_PARAMS = [
@@ -117,7 +96,7 @@ const TANGENT_FRAME_PARAMS = [
   "u_prd04TangentFrame"
 ] as const;
 
-const tangentFrameFeature: ShaderFeature = {
+const tangentFrameFeature: ShaderFeature = trackStockFeature({
   id: "prd04.tangentFrame",
   owner: OWNER,
   flag: FLAG,
@@ -139,7 +118,7 @@ const tangentFrameFeature: ShaderFeature = {
     // value would still satisfy `#ifdef`).
     return value === true ? { A3D_PRD04_TANGENT_FRAME: 1 } : {};
   }
-};
+});
 
 /**
  * `u_prd04DebugView` numeric channel selector (UniformValue has no string
@@ -160,7 +139,7 @@ export function prd04DebugViewDefineName(value: number): string | undefined {
   return name === undefined ? undefined : `A3D_PRD04_DEBUG_VIEW_${name}${effective ? "EFFECTIVE" : ""}`;
 }
 
-const debugViewFeature: ShaderFeature = {
+const debugViewFeature: ShaderFeature = trackStockFeature({
   id: "prd04.debugView",
   owner: OWNER,
   flag: FLAG,
@@ -175,7 +154,7 @@ const debugViewFeature: ShaderFeature = {
     const name = typeof value === "number" ? prd04DebugViewDefineName(value) : undefined;
     return name === undefined ? {} : { [name]: true };
   }
-};
+});
 
 /**
  * `prd04.transmissionTarget` (P4-2): generated programs sample the lane
@@ -195,7 +174,7 @@ function transmissionFallbackTexture(): Texture {
   return transmissionFallback;
 }
 
-const transmissionTargetFeature: ShaderFeature = {
+const transmissionTargetFeature: ShaderFeature = trackStockFeature({
   id: "prd04.transmissionTarget",
   owner: OWNER,
   flag: "A3D_QR_MATERIALS_TRANSMISSION",
@@ -213,8 +192,10 @@ const transmissionTargetFeature: ShaderFeature = {
     if (input.frameContext?.blackboard.get("prd01.transmissionCapturePlanned") === false) return undefined;
     const base = material instanceof MaterialInstance ? material.baseMaterial : material;
     if (!(base instanceof Material) || base.programFeatures({ flags: input.flags, tier: input.tier }).lighting !== "lit") return undefined;
+    // Keep selection consistent with the forward bucket. The texture only
+    // scales a supplied factor, so it cannot revive a zero override.
     const factor = material.getParameter("u_transmissionFactor");
-    if (typeof factor === "number" && Number.isFinite(factor) && factor > 0) return true;
+    if (factor !== undefined) return typeof factor === "number" && Number.isFinite(factor) && factor > 0 ? true : undefined;
     const name = "u_transmissionTexture";
     const value = material.getParameter(name);
     if (isTextureBinding(value) && value.texture && !value.texture.disposed && material.getParameter(`${name}Enabled`) !== 0) return true;
@@ -267,7 +248,7 @@ const transmissionTargetFeature: ShaderFeature = {
       sampler: Sampler.trilinear({ wrap: "clamp" }), required: true, expectedDimension: "2d" }));
     set("a3d_prd04_transmissionSamplerSize", new Float32Array([width, height]));
   }
-};
+});
 
 /**
  * `prd04.alphaToCoverage` (P5-5): `a3d_prd04_alpha_a2c` splices at `fragment:alpha` for MASK
@@ -276,7 +257,7 @@ const transmissionTargetFeature: ShaderFeature = {
  * carries MSAA samples — on a 0-sample tier the smoothing has nothing to write into and the
  * plain MASK discard path keeps running.
  */
-export const alphaToCoverageFeature: ShaderFeature = {
+export const alphaToCoverageFeature: ShaderFeature = trackStockFeature({
   id: "prd04.alphaToCoverage",
   owner: OWNER,
   flag: FLAG,
@@ -296,14 +277,14 @@ export const alphaToCoverageFeature: ShaderFeature = {
     // second hard cutoff after the smoothstep.
     return value === true ? { A3D_PRD04_ALPHA_TO_COVERAGE: 1, ALPHA_TO_COVERAGE: 1 } : {};
   }
-};
+});
 
 /**
  * `prd04.rim` (#88, R-14-14 §8.10): view-dependent rim emission on lit generated
  * programs. Selected iff the material carries `u_prd04RimStrength > 0`; the rim
  * colour defaults to white and the falloff power to 3 when the material omits them.
  */
-export const rimFeature: ShaderFeature = {
+export const rimFeature: ShaderFeature = trackStockFeature({
   id: "prd04.rim",
   owner: OWNER,
   flag: FLAG,
@@ -323,7 +304,7 @@ export const rimFeature: ShaderFeature = {
     set("u_prd04RimColor", material?.getParameter("u_prd04RimColor") ?? new Float32Array([1, 1, 1]));
     set("u_prd04RimPower", material?.getParameter("u_prd04RimPower") ?? 3);
   }
-};
+});
 
 /** Stable built-in identities, used when a draw must be safe to replay. */
 export const PRD04_SHADER_FEATURES: readonly ShaderFeature[] = [uvTransformFeature, tangentFrameFeature, debugViewFeature, transmissionTargetFeature, alphaToCoverageFeature, rimFeature, ...STANDARD_SLOT_FEATURES];

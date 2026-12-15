@@ -1,3 +1,5 @@
+import { normalOptions } from "./materials/normalOptions";
+import { coatScale } from "./materials/coatScale";
 import type { ExtensionScalarAtlas } from "./ExtensionScalarAtlas";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
 import { legacyPhysicalDescriptor, physicalFeatureSet, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
@@ -49,6 +51,8 @@ export type TexturedPBRTextureSlot =
 export type ExtensionScalarAtlasBinding = ExtensionScalarAtlas;
 
 export interface TexturedPBRMaterialOptions {
+  /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+  readonly vertexColors?: "auto" | "on" | "off";
   readonly characterSurface?: import("./materials/CharacterSurface").CharacterSurface;
   readonly extensionScalarAtlas?: ExtensionScalarAtlasBinding;
   readonly name?: string;
@@ -102,7 +106,8 @@ export interface TexturedPBRMaterialOptions {
     readonly scale?: readonly [number, number];
     readonly rotation?: number;
   };
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly metallicRoughnessTexture?: Texture;
   readonly metallicRoughnessSampler?: Sampler;
   readonly metallicRoughnessTextureTransform?: {
@@ -148,7 +153,7 @@ export interface TexturedPBRMaterialOptions {
     readonly scale?: readonly [number, number];
     readonly rotation?: number;
   };
-  readonly clearcoatNormalScale?: number;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly transmissionFactor?: number;
   readonly transmissionTexture?: Texture;
   readonly transmissionSampler?: Sampler;
@@ -371,7 +376,18 @@ export function isTexturedPbrTextureSlotShaderActive(slot: TexturedPBRTextureSlo
 export class TexturedPBRMaterial extends Material {
   /** PRD-04 P2-8: `hardwareWrap` was requested but the legacy shader lacks the Q-01-2 passthrough. */
   public readonly hardwareWrapPending: boolean;
+  readonly requiresGeneratedLobes: boolean;
   private readonly prd04Options: TexturedPBRMaterialOptions;
+
+  get vertexColors(): "auto" | "on" | "off" {
+    const mode = this.getParameter("u_vertexColorMode");
+    return mode === 1 ? "on" : mode === -1 ? "off" : "auto";
+  }
+
+  set vertexColors(mode: "auto" | "on" | "off") {
+    if (mode !== "auto" && mode !== "on" && mode !== "off") throw new RangeError("vertexColors must be auto, on or off");
+    this.setParameter("u_vertexColorMode", mode === "on" ? 1 : mode === "off" ? -1 : 0);
+  }
 
   constructor(options: TexturedPBRMaterialOptions = {}) {
     const baseColor = options.baseColor ?? [1, 1, 1, 1];
@@ -385,13 +401,14 @@ export class TexturedPBRMaterial extends Material {
     const transmissionParallaxBoxMin = options.transmissionParallaxBoxMin ?? [-1, -1, -1];
     const transmissionParallaxBoxMax = options.transmissionParallaxBoxMax ?? [1, 1, 1];
     const transmissionBackdropResolution = options.transmissionBackdropResolution ?? [1, 1];
-    const shaderVariant = texturedPbrShaderVariant(options);
+    const selection = texturedPbrShaderVariant(options);
+    const shaderVariant = selection === null ? undefined : selection;
     // P2-8: hardware wrap only when the registered legacy textured shader carries Q-01-2's
     // `mode > 2.5` passthrough — without it codes above 1.5 fall into the mirror branch (E38).
     const hardwareWrapActive = options.hardwareWrap === true && legacyTexturedShaderSupportsHardwareWrap();
     const hardwareWrapPending = options.hardwareWrap === true && !hardwareWrapActive;
     const hasTransmissionBackdrop = Boolean(options.transmissionBackdropTexture);
-    if (hasTransmissionBackdrop && shaderVariant) {
+    if (hasTransmissionBackdrop && selection !== undefined) {
       throw new Error("TexturedPBRMaterial transmissionBackdropTexture currently requires the base textured PBR shader variant; combine advanced extension texture variants through a dedicated transmission pass.");
     }
     const transmissionBackdropUniformSchema: readonly MaterialUniformDescriptor[] = hasTransmissionBackdrop ? [
@@ -450,16 +467,9 @@ export class TexturedPBRMaterial extends Material {
     validateNonNegative(options.dispersion ?? 0, "dispersion");
     validateIOR(options.ior ?? 1.5);
     validateNonNegative(options.emissiveStrength ?? 1, "emissiveStrength");
-    const normalScale = options.normalScale ?? 1;
-    if (!Number.isFinite(normalScale) || normalScale < 0) {
-      throw new RangeError("TexturedPBRMaterial normalScale must be finite and non-negative");
-    }
     const occlusionStrength = options.occlusionStrength ?? 1;
     validateUnit(occlusionStrength, "occlusionStrength");
-    const clearcoatNormalScale = options.clearcoatNormalScale ?? 1;
-    if (!Number.isFinite(clearcoatNormalScale) || clearcoatNormalScale < 0) {
-      throw new RangeError("TexturedPBRMaterial clearcoatNormalScale must be finite and non-negative");
-    }
+    const [clearcoatNormalScale, coatYDelta] = coatScale(options.clearcoatNormalScale);
     const requiresTangentFrame = Boolean(options.normalTexture || options.clearcoatNormalTexture);
 
     super({
@@ -567,6 +577,8 @@ export class TexturedPBRMaterial extends Material {
         u_baseColorTextureEnabled: options.baseColorTexture ? 1 : 0,
         u_baseColorTextureOffset: options.baseColorTextureTransform?.offset ?? [0, 0],
         u_baseColorTextureScale: options.baseColorTextureTransform?.scale ?? [1, 1],
+        u_baseColorMapping: [0, 0, 0, 0],
+        u_baseColorLinear: [0, 0, 0, 0],
         u_baseColorTextureRotation: options.baseColorTextureTransform?.rotation ?? 0,
         u_baseColorTextureTexCoord: textureTexCoord(options.textureTexCoords, "baseColor"),
         u_baseColorTextureWrap: samplerWrapMode(options.baseColorSampler, hardwareWrapActive),
@@ -584,7 +596,7 @@ export class TexturedPBRMaterial extends Material {
         u_normalTextureRotation: options.normalTextureTransform?.rotation ?? 0,
         u_normalTextureTexCoord: textureTexCoord(options.textureTexCoords, "normal"),
         u_normalTextureWrap: samplerWrapMode(options.normalSampler, hardwareWrapActive),
-        u_normalScale: normalScale,
+        ...normalOptions(options.normalScale, options.normalMapType),
         u_metallicRoughnessTexture: new TextureBinding({
           name: "u_metallicRoughnessTexture",
           texture: options.metallicRoughnessTexture ?? defaultMetallicRoughnessTexture(),
@@ -671,6 +683,7 @@ export class TexturedPBRMaterial extends Material {
         u_clearcoatNormalTextureTexCoord: textureTexCoord(options.textureTexCoords, "clearcoatNormal"),
         u_clearcoatNormalTextureWrap: samplerWrapMode(options.clearcoatNormalSampler, hardwareWrapActive),
         u_clearcoatNormalScale: clearcoatNormalScale,
+        u_clearcoatNormalYDelta: coatYDelta,
         u_transmissionTexture: new TextureBinding({
           name: "u_transmissionTexture",
           texture: options.transmissionTexture ?? defaultLinearWhiteTexture("default-transmission"),
@@ -741,6 +754,7 @@ export class TexturedPBRMaterial extends Material {
         u_specularTextureRotation: options.specularTextureTransform?.rotation ?? 0,
         u_specularTextureTexCoord: textureTexCoord(options.textureTexCoords, "specular"),
         u_specularTextureWrap: samplerWrapMode(options.specularSampler, hardwareWrapActive),
+        u_specularGlossinessMap: 0,
         u_specularColorTexture: new TextureBinding({
           name: "u_specularColorTexture",
           texture: options.specularColorTexture ?? defaultWhiteTexture("default-specular-color"),
@@ -839,7 +853,7 @@ export class TexturedPBRMaterial extends Material {
         "a_normal",
         "a_uv",
         ...(requiresTangentFrame ? ["a_tangent"] : []),
-        ...(usesSecondaryTexCoord(options.textureTexCoords) ? ["a_uv1"] : [])
+        ...(additionalUvAttributes(options.textureTexCoords))
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,
@@ -918,6 +932,8 @@ export class TexturedPBRMaterial extends Material {
         { name: "u_baseColorTextureEnabled", kind: "float" },
         { name: "u_baseColorTextureOffset", kind: "vec2" },
         { name: "u_baseColorTextureScale", kind: "vec2" },
+        { name: "u_baseColorMapping", kind: "vec4" },
+        { name: "u_baseColorLinear", kind: "vec4" },
         { name: "u_baseColorTextureRotation", kind: "float" },
         { name: "u_baseColorTextureTexCoord", kind: "float" },
         { name: "u_baseColorTextureWrap", kind: "vec2" },
@@ -929,6 +945,7 @@ export class TexturedPBRMaterial extends Material {
         { name: "u_normalTextureWrap", kind: "vec2" },
         { name: "u_normalTextureEnabled", kind: "float" },
         { name: "u_normalScale", kind: "float" },
+        { name: "u_normalAxes", kind: "vec4", required: false },
         { name: "u_metallicRoughnessTexture", kind: "texture2d" },
         { name: "u_metallicRoughnessTextureEnabled", kind: "float" },
         { name: "u_metallicRoughnessTextureOffset", kind: "vec2" },
@@ -973,6 +990,7 @@ export class TexturedPBRMaterial extends Material {
         { name: "u_clearcoatNormalTextureTexCoord", kind: "float", required: false },
         { name: "u_clearcoatNormalTextureWrap", kind: "vec2", required: false },
         { name: "u_clearcoatNormalScale", kind: "float" },
+        { name: "u_clearcoatNormalYDelta", kind: "float", required: false },
         { name: "u_transmissionTexture", kind: "texture2d", required: false },
         { name: "u_transmissionTextureEnabled", kind: "float", required: false },
         { name: "u_transmissionTextureOffset", kind: "vec2", required: false },
@@ -1008,6 +1026,7 @@ export class TexturedPBRMaterial extends Material {
         { name: "u_specularTextureRotation", kind: "float", required: false },
         { name: "u_specularTextureTexCoord", kind: "float", required: false },
         { name: "u_specularTextureWrap", kind: "vec2", required: false },
+        { name: "u_specularGlossinessMap", kind: "float", required: false },
         { name: "u_specularColorTexture", kind: "texture2d", required: false },
         { name: "u_specularColorTextureEnabled", kind: "float", required: false },
         { name: "u_specularColorTextureOffset", kind: "vec2", required: false },
@@ -1058,7 +1077,9 @@ export class TexturedPBRMaterial extends Material {
       ]
     });
     this.hardwareWrapPending = hardwareWrapPending;
+    this.requiresGeneratedLobes = selection === null;
     this.prd04Options = options;
+    if (options.vertexColors !== undefined) this.vertexColors = options.vertexColors;
   }
 
   /**
@@ -1092,14 +1113,15 @@ function textureTexCoord(
   slot: TexturedPBRTextureSlot
 ): number {
   const value = texCoords?.[slot] ?? 0;
-  if (!Number.isInteger(value) || value < 0 || value > 1) {
-    throw new RangeError(`TexturedPBRMaterial ${slot} texCoord must be 0 or 1`);
+  if (!Number.isInteger(value) || value < 0 || value > 3) {
+    throw new RangeError(`TexturedPBRMaterial ${slot} texCoord must be 0 through 3`);
   }
   return value;
 }
 
-function usesSecondaryTexCoord(texCoords: TexturedPBRMaterialOptions["textureTexCoords"]): boolean {
-  return Object.values(texCoords ?? {}).some((value) => value === 1);
+function additionalUvAttributes(texCoords: TexturedPBRMaterialOptions["textureTexCoords"]): string[] {
+  const sets = new Set(Object.values(texCoords ?? {}));
+  return [1, 2, 3].filter(index => sets.has(index)).map(index => `a_uv${index}`);
 }
 
 function samplerWrapMode(sampler: Sampler | undefined, hardwareWrapActive = false): readonly [number, number] {
@@ -1150,7 +1172,8 @@ function addressModeCode(mode: Sampler["addressU"]): number {
   return 0;
 }
 
-function texturedPbrShaderVariant(options: TexturedPBRMaterialOptions): string | undefined {
+// null selects the sparse generated program when no fixed family covers every map.
+function texturedPbrShaderVariant(options: TexturedPBRMaterialOptions): string | undefined | null {
   if (options.extensionScalarAtlas) return DEFAULT_TEXTURED_PBR_EXTENSION_ATLAS_VARIANT;
   const hasClearcoatTextures = Boolean(options.clearcoatTexture || options.clearcoatRoughnessTexture || options.clearcoatNormalTexture);
   const hasTransmissionVolumeTextures = Boolean(
@@ -1170,9 +1193,12 @@ function texturedPbrShaderVariant(options: TexturedPBRMaterialOptions): string |
 
   // Fixed environment/base/shadow samplers leave at most six extension units
   // on WebGL2's guaranteed 16-unit fragment stage. Never silently drop a map.
+  if (hasTransmissionVolumeTextures && (hasSpecularSheenAnisotropyTextures || hasIridescenceTextures)) {
+    return sparseLobeVariant(options);
+  }
   if (hasClearcoatTextures && (hasSheenAnisotropyTextures || hasIridescenceTextures)) {
     if (hasTransmissionVolumeTextures || hasSpecularTextures || (hasSheenAnisotropyTextures && hasIridescenceTextures)) {
-      throw new Error("TexturedPBRMaterial mixed clearcoat extension textures exceed the supported 16-sampler variant budget");
+      return sparseLobeVariant(options);
     }
     return hasSheenAnisotropyTextures
       ? DEFAULT_TEXTURED_PBR_CLEARCOAT_SHEEN_ANISOTROPY_TEXTURES_VARIANT
@@ -1308,4 +1334,15 @@ function extensionAtlasFilter(sampler?: Sampler): readonly [number, number, numb
   if (anisotropy > 16) throw new RangeError("Extension scalar atlas supports at most 16 anisotropic taps");
   return [sampler?.magFilter === "nearest" ? 1 : 0, min.startsWith("nearest") ? 1 : 0,
     min.endsWith("mipmap-linear") ? 2 : min.endsWith("mipmap-nearest") ? 1 : 0, anisotropy];
+}
+
+function sparseLobeVariant(options: TexturedPBRMaterialOptions): null {
+  const slots = [...BASE_TEXTURED_PBR_SHADER_TEXTURE_SLOTS, ...CLEARCOAT_TEXTURE_SLOTS,
+    ...SPECULAR_TEXTURE_SLOTS, ...SHEEN_ANISOTROPY_TEXTURE_SLOTS, ...IRIDESCENCE_TEXTURE_SLOTS,
+    ...TRANSMISSION_VOLUME_TEXTURE_SLOTS, "diffuseRoughness", "bump"];
+  const maps = slots.filter(slot => options[`${slot}Texture` as keyof TexturedPBRMaterialOptions]).length;
+  // Reserve environment, DFG lookup and shadow, plus the frame capture for refractive draws.
+  const reserved = 3 + Number((options.transmissionFactor ?? 0) > 0);
+  if (maps + reserved > 16) throw new Error("TexturedPBRMaterial mixed extension textures exceed the supported 16-sampler variant budget");
+  return null;
 }

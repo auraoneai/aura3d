@@ -11,7 +11,7 @@ export type ClippingPlane = readonly [number, number, number, number];
 export type ClippingSpace = "world" | "local";
 export type ClippingCombination = "intersection" | "union";
 export type ClippingScope = "global" | "material";
-export type ClippingPass = "forward" | "depth" | "shadow";
+export type ClippingPass = "forward" | "depth" | "shadow" | "picking";
 export type ClippingPrimitive = "mesh" | "line" | "point" | "sprite";
 
 export interface ClippingGroupInput {
@@ -50,6 +50,7 @@ export interface ClippingBinding {
 }
 
 export interface ClippingBindingOptions {
+  readonly inherited?: readonly ClippingGroupInput[];
   readonly global?: ClippingGroupInput | null;
   readonly material?: ClippingGroupInput | null;
   readonly pass?: ClippingPass;
@@ -147,7 +148,7 @@ export function createClippingBinding(options: ClippingBindingOptions = {}): Cli
   const primitive = options.primitive ?? "mesh";
   const backend = options.backend ?? "webgl2";
   const maxPlanes = options.maxPlanes ?? DEFAULT_CLIPPING_PLANE_LIMIT;
-  if (pass !== "forward" && pass !== "depth" && pass !== "shadow") throw new RangeError("Unsupported clipping pass.");
+  if (pass !== "forward" && pass !== "depth" && pass !== "shadow" && pass !== "picking") throw new RangeError("Unsupported clipping pass.");
   if (primitive !== "mesh" && primitive !== "line" && primitive !== "point" && primitive !== "sprite") throw new RangeError("Unsupported clipping primitive.");
   if (backend !== "webgl2" && backend !== "webgpu" && backend !== "mock") throw new RangeError("Unsupported clipping backend.");
   if (!Number.isSafeInteger(maxPlanes) || maxPlanes < 0) throw new RangeError("Clipping plane limit must be a nonnegative integer.");
@@ -173,6 +174,7 @@ export function createClippingBinding(options: ClippingBindingOptions = {}): Cli
     groups.push({ scope, offset, count: group.planes.length, space: group.space, combine: group.combine });
   };
   append(options.global, "global");
+  for (const group of options.inherited ?? []) append(group, "material");
   append(options.material, "material");
   return { planes: new Float32Array(all), groups, pass, primitive, backend };
 }
@@ -183,11 +185,11 @@ export function createClippingBinding(options: ClippingBindingOptions = {}): Cli
  * Group and plane edits are uniforms and do not change shader variants.
  */
 export function createClippingUniforms(binding: ClippingBinding): ReadonlyMap<string, number | Float32Array> {
-  if (binding.groups.length > 2 || binding.planes.length > DEFAULT_CLIPPING_PLANE_LIMIT * 4) {
+  if (binding.groups.length > DEFAULT_CLIPPING_PLANE_LIMIT || binding.planes.length > DEFAULT_CLIPPING_PLANE_LIMIT * 4) {
     throw new RangeError("Clipping binding exceeds shader capacity.");
   }
   const planes = new Float32Array(DEFAULT_CLIPPING_PLANE_LIMIT * 4);
-  const groups = new Float32Array(2 * 4);
+  const groups = new Float32Array(DEFAULT_CLIPPING_PLANE_LIMIT * 4);
   planes.set(binding.planes);
   binding.groups.forEach((group, index) => {
     groups.set([group.offset, group.count, group.combine === "union" ? 1 : 0, group.space === "local" ? 1 : 0], index * 4);

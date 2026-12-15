@@ -1,5 +1,9 @@
+import { normalOptions } from "./materials/normalOptions";
+import { coatScale } from "./materials/coatScale";
+import type { TexturedPBRTextureSlot } from "./TexturedPBRMaterial";
+import type { UniformValue } from "./RenderDevice";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
-import { Material, type RenderState } from "./Material";
+import { Material, type MaterialUniformDescriptor, type RenderState } from "./Material";
 import { legacyPhysicalDescriptor, physicalFeatureSet, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial";
 import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
@@ -10,6 +14,12 @@ import { MAX_DATA_TEXTURE_SKINNING_JOINTS } from "./SkinnedUnlitMaterial";
 import { TextureBinding } from "./TextureBinding";
 
 export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
+  readonly textureTexCoords?: Readonly<Partial<Record<TexturedPBRTextureSlot, number>>>;
+  readonly specularTexture?: TextureBinding;
+  readonly specularColorTexture?: TextureBinding;
+  readonly clearcoatRoughnessTexture?: TextureBinding;
+  readonly diffuseTransmissionTexture?: TextureBinding;
+  readonly diffuseTransmissionColorTexture?: TextureBinding;
   readonly fog?: boolean;
   readonly name?: string;
   readonly color?: readonly [number, number, number, number];
@@ -19,13 +29,15 @@ export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
   readonly baseColorTextureScale?: readonly [number, number];
   readonly baseColorTextureRotation?: number;
   readonly normalTexture?: TextureBinding;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly metallicRoughnessTexture?: TextureBinding;
   readonly occlusionTexture?: TextureBinding;
   readonly occlusionStrength?: number;
   readonly emissiveTexture?: TextureBinding;
   readonly clearcoatTexture?: TextureBinding;
   readonly clearcoatNormalTexture?: TextureBinding;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly sheenColorTexture?: TextureBinding;
   readonly sheenRoughnessTexture?: TextureBinding;
   readonly transmissionTexture?: TextureBinding;
@@ -115,7 +127,6 @@ export class SkinnedLitMaterial extends Material {
     validateVec2(options.baseColorTextureOffset ?? [0, 0], "baseColorTextureOffset");
     validateVec2(options.baseColorTextureScale ?? [1, 1], "baseColorTextureScale");
     validateFinite(options.baseColorTextureRotation ?? 0, "baseColorTextureRotation");
-    validateNonNegative(options.normalScale ?? 1, "normalScale");
     validateUnit(options.occlusionStrength ?? 1, "occlusionStrength");
     validateColor3(environmentColor, "environmentColor");
     validateColor3(emissiveColor, "emissiveColor");
@@ -159,12 +170,8 @@ export class SkinnedLitMaterial extends Material {
     }
     const extraInfluences = options.extraInfluences === true;
 
-    // The skinned-lit shader supports glTF extension scalar factors only
-    // (u_clearcoatFactor, u_sheenColorFactor, ...); it declares no extension
-    // texture uniforms. Extension texture options (clearcoatTexture,
-    // sheenColorTexture, ...) are therefore accepted for glTF compatibility but
-    // intentionally NOT declared as uniforms — declaring them would make
-    // MaterialBinding fail validation against the shader.
+    const { attributes, parameters, transformSchema } = skinnedTextureParameters(options);
+    const [coatX, coatDelta] = coatScale(options.clearcoatNormalScale);
     super({
       fog: options.fog,
       name: options.name ?? "skinned-lit",
@@ -180,7 +187,7 @@ export class SkinnedLitMaterial extends Material {
         u_baseColorTextureRotation: options.baseColorTextureRotation ?? 0,
         u_normalTexture: options.normalTexture ?? new TextureBinding({ name: "u_normalTexture", required: false }),
         u_normalTextureEnabled: options.normalTexture ? 1 : 0,
-        u_normalScale: options.normalScale ?? 1,
+        ...normalOptions(options.normalScale, options.normalMapType),
         u_metallicRoughnessTexture: options.metallicRoughnessTexture ?? new TextureBinding({ name: "u_metallicRoughnessTexture", required: false }),
         u_metallicRoughnessTextureEnabled: options.metallicRoughnessTexture ? 1 : 0,
         u_occlusionTexture: options.occlusionTexture ?? new TextureBinding({ name: "u_occlusionTexture", required: false }),
@@ -188,6 +195,7 @@ export class SkinnedLitMaterial extends Material {
         u_occlusionStrength: options.occlusionStrength ?? 1,
         u_emissiveTexture: options.emissiveTexture ?? new TextureBinding({ name: "u_emissiveTexture", required: false }),
         u_emissiveTextureEnabled: options.emissiveTexture ? 1 : 0,
+        ...parameters,
         u_alphaCutoff: 0,
         u_metallic: options.metallic ?? 0,
         u_roughness: options.roughness ?? 0.5,
@@ -212,6 +220,8 @@ export class SkinnedLitMaterial extends Material {
         u_emissiveColor: emissiveColor,
         u_emissiveStrength: options.emissiveStrength ?? 1,
         u_clearcoatFactor: options.clearcoatFactor ?? 0,
+        u_clearcoatNormalScale: coatX,
+        u_clearcoatNormalYDelta: coatDelta,
         u_clearcoatRoughnessFactor: options.clearcoatRoughnessFactor ?? 0,
         u_transmissionFactor: options.transmissionFactor ?? 0,
         u_diffuseTransmissionFactor: options.diffuseTransmissionFactor ?? 0,
@@ -257,9 +267,7 @@ export class SkinnedLitMaterial extends Material {
       requiredAttributes: [
         "a_position",
         "a_normal",
-        ...(usesTextureCoordinates(options) ? ["a_uv"] : []),
-        ...((options.diffuseRoughnessTexture?.texture && options.diffuseRoughnessTextureTexCoord === 1) ||
-          (options.bumpTexture?.texture && options.bumpTextureTexCoord === 1) ? ["a_uv1"] : []),
+        ...attributes,
         ...(options.normalTexture ? ["a_tangent"] : []),
         "a_joints",
         "a_weights",
@@ -267,6 +275,7 @@ export class SkinnedLitMaterial extends Material {
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,
+        ...transformSchema,
         { name: "u_baseColor", kind: "vec4" },
         { name: "u_baseColorTexture", kind: "texture2d", required: false },
         { name: "u_baseColorTextureEnabled", kind: "float" },
@@ -276,6 +285,7 @@ export class SkinnedLitMaterial extends Material {
         { name: "u_normalTexture", kind: "texture2d", required: false },
         { name: "u_normalTextureEnabled", kind: "float" },
         { name: "u_normalScale", kind: "float" },
+        { name: "u_normalAxes", kind: "vec4", required: false },
         { name: "u_metallicRoughnessTexture", kind: "texture2d", required: false },
         { name: "u_metallicRoughnessTextureEnabled", kind: "float" },
         { name: "u_occlusionTexture", kind: "texture2d", required: false },
@@ -367,25 +377,40 @@ export class SkinnedLitMaterial extends Material {
   }
 }
 
-function usesTextureCoordinates(options: SkinnedLitMaterialOptions): boolean {
-  return Boolean(
-    options.diffuseRoughnessTexture?.texture ||
-    options.bumpTexture?.texture ||
-    options.baseColorTexture ||
-    options.normalTexture ||
-    options.metallicRoughnessTexture ||
-    options.occlusionTexture ||
-    options.emissiveTexture ||
-    options.clearcoatTexture ||
-    options.clearcoatNormalTexture ||
-    options.sheenColorTexture ||
-    options.sheenRoughnessTexture ||
-    options.transmissionTexture ||
-    options.iridescenceTexture ||
-    options.iridescenceThicknessTexture ||
-    options.anisotropyTexture ||
-    options.volumeThicknessTexture
-  );
+// The generated programs read these live parameters even for extension
+// uniforms absent from the legacy shader schema.
+function skinnedTextureParameters(options: SkinnedLitMaterialOptions) {
+  const parameters: Record<string, UniformValue> = {};
+  const coords = new Set<number>();
+  const transformSchema: MaterialUniformDescriptor[] = [];
+  for (const slot of [
+    "baseColor", "normal", "metallicRoughness", "occlusion", "emissive", "bump", "diffuseRoughness",
+    "clearcoat", "clearcoatRoughness", "clearcoatNormal", "specular", "specularColor", "sheenColor",
+    "sheenRoughness", "iridescence", "iridescenceThickness", "anisotropy", "volumeThickness",
+    "transmission", "diffuseTransmission", "diffuseTransmissionColor"
+  ] as const) {
+    const binding = options[`${slot}Texture` as const];
+    if (!binding) continue;
+    const coord = options.textureTexCoords?.[slot] ??
+      (slot === "bump" ? options.bumpTextureTexCoord : slot === "diffuseRoughness" ? options.diffuseRoughnessTextureTexCoord : undefined) ?? 0;
+    if (!Number.isInteger(coord) || coord < 0 || coord > 3) throw new RangeError(`${slot} texture texCoord must be in [0, 3]`);
+    if (binding.texture) coords.add(coord);
+    const name = `u_${slot}Texture`;
+    parameters[`${name}TexCoord`] = coord;
+    if (slot === "bump" || slot === "diffuseRoughness") continue; // normalized by pbrSurfaceDetailParameters
+    if (slot !== "baseColor") transformSchema.push(
+      { name: `${name}Offset`, kind: "vec2", required: false },
+      { name: `${name}Scale`, kind: "vec2", required: false },
+      { name: `${name}Rotation`, kind: "float", required: false }
+    );
+    parameters[name] = binding;
+    parameters[`${name}Enabled`] = binding.texture ? 1 : 0;
+    parameters[`${name}Offset`] = slot === "baseColor" ? options.baseColorTextureOffset ?? binding.offset : binding.offset;
+    parameters[`${name}Scale`] = slot === "baseColor" ? options.baseColorTextureScale ?? binding.scale : binding.scale;
+    parameters[`${name}Rotation`] = slot === "baseColor" ? options.baseColorTextureRotation ?? binding.rotation : binding.rotation;
+  }
+  const attributes = [...coords].sort().map(coord => coord ? `a_uv${coord}` : "a_uv");
+  return { attributes, parameters, transformSchema };
 }
 
 function validateColor4(color: readonly [number, number, number, number], label: string): void {

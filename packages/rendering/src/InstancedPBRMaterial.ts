@@ -1,15 +1,18 @@
+import { coatScale } from "./materials/coatScale";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
 import { Material, type RenderState } from "./Material";
 import { legacyPhysicalDescriptor, physicalFeatureSet, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
 import type { PhysicalFeatureSet } from "./materials/PhysicalMaterial";
 import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
-import { PBR_SURFACE_DETAIL_UNIFORM_SCHEMA, pbrSurfaceDetailParameters, type PBRSurfaceDetailOptions } from "./PBRMaterial";
+import { PBR_SURFACE_DETAIL_UNIFORM_SCHEMA, pbrDetailAttributes, pbrSurfaceDetailParameters, type PBRSurfaceDetailOptions } from "./PBRMaterial";
 import { DEFAULT_INSTANCED_PBR_SHADER_NAME } from "./ShaderLibraryCore";
 import { TextureBinding } from "./TextureBinding";
 
 export const MAX_INSTANCED_PBR_INSTANCES = 64;
 
 export interface InstancedPBRMaterialOptions extends PBRSurfaceDetailOptions {
+  /** Multiply by geometry RGBA independently of instance tint. Auto uses compatible color attributes. */
+  readonly vertexColors?: "auto" | "on" | "off";
   readonly name?: string;
   readonly baseColor?: readonly [number, number, number, number];
   readonly renderState?: Partial<RenderState>;
@@ -29,7 +32,7 @@ export interface InstancedPBRMaterialOptions extends PBRSurfaceDetailOptions {
   readonly emissiveStrength?: number;
   readonly clearcoatFactor?: number;
   readonly clearcoatRoughnessFactor?: number;
-  readonly clearcoatNormalScale?: number;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly transmissionFactor?: number;
   readonly diffuseTransmissionFactor?: number;
   readonly diffuseTransmissionColorFactor?: readonly [number, number, number];
@@ -86,6 +89,16 @@ export interface InstancedPBRProceduralEnvironmentMapOptions {
 export class InstancedPBRMaterial extends Material {
   private readonly prd04Options: InstancedPBRMaterialOptions;
 
+  get vertexColors(): "auto" | "on" | "off" {
+    const mode = this.getParameter("u_vertexColorMode");
+    return mode === 1 ? "on" : mode === -1 ? "off" : "auto";
+  }
+
+  set vertexColors(mode: "auto" | "on" | "off") {
+    if (mode !== "auto" && mode !== "on" && mode !== "off") throw new RangeError("vertexColors must be auto, on or off");
+    this.setParameter("u_vertexColorMode", mode === "on" ? 1 : mode === "off" ? -1 : 0);
+  }
+
   constructor(options: InstancedPBRMaterialOptions = {}) {
     const baseColor = options.baseColor ?? [1, 1, 1, 1];
     const environmentColor = options.environmentColor ?? [1, 1, 1];
@@ -132,6 +145,7 @@ export class InstancedPBRMaterial extends Material {
     validateNonNegative(options.dispersion ?? 0, "dispersion");
     validateIOR(options.ior ?? 1.5);
 
+    const [coatX, coatDelta] = coatScale(options.clearcoatNormalScale);
     super({
       name: options.name ?? "instanced-pbr",
       shaderKey: DEFAULT_INSTANCED_PBR_SHADER_NAME,
@@ -164,6 +178,8 @@ export class InstancedPBRMaterial extends Material {
         u_emissiveColor: emissiveColor,
         u_emissiveStrength: options.emissiveStrength ?? 1,
         u_clearcoatFactor: options.clearcoatFactor ?? 0,
+        u_clearcoatNormalScale: coatX,
+        u_clearcoatNormalYDelta: coatDelta,
         u_clearcoatRoughnessFactor: options.clearcoatRoughnessFactor ?? 0,
         u_transmissionFactor: options.transmissionFactor ?? 0,
         u_diffuseTransmissionFactor: options.diffuseTransmissionFactor ?? 0,
@@ -194,9 +210,7 @@ export class InstancedPBRMaterial extends Material {
       },
       requiredAttributes: [
         "a_position", "a_normal",
-        ...(options.diffuseRoughnessTexture?.texture || options.bumpTexture?.texture ? ["a_uv"] : []),
-        ...((options.diffuseRoughnessTexture?.texture && options.diffuseRoughnessTextureTexCoord === 1) ||
-          (options.bumpTexture?.texture && options.bumpTextureTexCoord === 1) ? ["a_uv1"] : [])
+        ...pbrDetailAttributes(options)
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,
@@ -257,6 +271,7 @@ export class InstancedPBRMaterial extends Material {
       ]
     });
     this.prd04Options = options;
+    if (options.vertexColors !== undefined) this.vertexColors = options.vertexColors;
   }
 
   /** C-03 `ProgramFeatureSource` (PRD-04 P3-1): generated-path features from this material's options. Pure — unread by the legacy path. */

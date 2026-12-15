@@ -8,6 +8,12 @@ export interface LineNodeGraph {
   readonly lineDistanceNode?: Expression;
   readonly widthNode?: Expression;
   readonly fragmentNode?: Expression;
+  /** RGB or RGBA tint, mutually exclusive with fragmentNode. */
+  readonly colorNode?: Expression;
+  readonly dashSizeNode?: Expression;
+  readonly gapSizeNode?: Expression;
+  readonly dashScaleNode?: Expression;
+  readonly dashOffsetNode?: Expression;
   readonly opacityNode?: Expression;
   readonly alphaTest?: number;
 }
@@ -74,8 +80,10 @@ function emit(graph: LineNodeGraph, gpu: boolean) {
   const position = slot(graph.positionNode, "position", "linePoint", "vec3");
   const width = slot(graph.widthNode, "width", gpu ? "aura.u_lineWidth" : "u_lineWidth", "float");
   const arc = slot(graph.lineDistanceNode, "distance", "lineArc", "float");
-  const rgba = graph.fragmentNode?.type === "vec4";
-  const tint = slot(graph.fragmentNode, "fragment", gpu ? "vec3f(1.0)" : "vec3(1.0)", rgba ? "vec4" : "vec3");
+  if (graph.fragmentNode && graph.colorNode) throw new Error("Choose either colorNode or fragmentNode");
+  const color = graph.colorNode ?? graph.fragmentNode;
+  const rgba = color?.type === "vec4";
+  const tint = slot(color, "fragment", gpu ? "vec3f(1.0)" : "vec3(1.0)", rgba ? "vec4" : "vec3");
   const opacity = slot(graph.opacityNode, "fragment", "1.0", "float");
   const mask = graph.alphaTest ?? 0;
   if (!(mask >= 0 && mask <= 1)) throw new Error("Line alphaTest requires a value in [0, 1]");
@@ -89,8 +97,14 @@ vec3 linePosition(vec3 linePoint, float lineArc, float lineEdge) { return ${posi
 float lineDistance(vec3 linePoint, float lineArc, float lineEdge) { return ${arc}; }
 float lineWidth(vec3 linePoint, float lineArc, float lineEdge) { return max(0.0, ${width}); }
 `;
+  const dash = (["DashSize", "GapSize", "DashScale", "DashOffset"] as const).map(name => {
+    const key = name === "GapSize" ? "gapSizeNode" : name === "DashScale" ? "dashScaleNode" : name === "DashOffset" ? "dashOffsetNode" : "dashSizeNode";
+    const value = slot(graph[key], "fragment", (gpu ? "aura." : "") + "u_line" + name, "float");
+    return (gpu ? "let" : "float") + " node" + name + " = " + (name.endsWith("Size") ? "max(0.0, " + value + ")" : value) + ";";
+  });
   const fragment = `
   ${gpu ? "let lineArc = distance" : "float lineArc = v_lineDistance"};
+  ${dash.join("\n  ")}
   ${gpu ? "let lineTint" : "vec4 lineTint"} = ${rgba ? tint : vec4 + "(" + tint + ", 1.0)"};
   ${gpu ? "let lineResult = aura.u_baseColor * color" : "vec4 lineResult = u_baseColor * v_lineColor"} * ${vec4}(lineTint.rgb, clamp(lineTint.a * ${opacity}, 0.0, 1.0));
   if (lineResult.a <= 0.0 || lineResult.a < ${literal(mask)}) { discard; }
@@ -100,7 +114,7 @@ float lineWidth(vec3 linePoint, float lineArc, float lineEdge) { return max(0.0,
 }
 
 export function compileLineNodes(graph: LineNodeGraph) {
-  const slots = ["positionNode", "lineDistanceNode", "widthNode", "fragmentNode", "opacityNode", "alphaTest"];
+  const slots = ["positionNode", "lineDistanceNode", "widthNode", "fragmentNode", "colorNode", "dashSizeNode", "gapSizeNode", "dashScaleNode", "dashOffsetNode", "opacityNode", "alphaTest"];
   for (const key of Object.keys(graph)) if (!slots.includes(key)) throw new Error("Unsupported line node slot: " + key);
   const gl = emit(graph, false);
   const wg = emit(graph, true);
@@ -162,9 +176,15 @@ export function applyLineNodes(source: ShaderSources, program?: LineProgram): Sh
   };
   const g = "if (u_lineDashSize > 0.0)";
   const w = "if (aura.u_lineDashSize > 0.0)";
-  const fragment = replace(replace(source.fragment, "uniform vec4 u_baseColor;", "uniform vec4 u_baseColor;\nuniform float u_lineTime;\nflat in float v_lineEdge;"), g, "float lineEdge = v_lineEdge;\n" + gl.fragment + g)
+  const dashBody = (s: string, anchor: string) => {
+    const start = s.indexOf(anchor);
+    if (start < 0) throw new Error("Missing line dash mask");
+    return s.slice(0, start) + s.slice(start).replace(/(?:aura\.)?u_line(DashSize|GapSize|DashScale|DashOffset)/g, "node$1");
+  };
+  const mask = "if (nodeDashSize > 0.0)";
+  const fragment = replace(replace(dashBody(source.fragment, g), "uniform vec4 u_baseColor;", "uniform vec4 u_baseColor;\nuniform float u_lineTime;\nflat in float v_lineEdge;"), mask, "float lineEdge = v_lineEdge;\n" + gl.fragment + mask)
     .replace("outColor = u_baseColor * v_lineColor * vec4(1.0, 1.0, 1.0, coverage);", "outColor = lineResult * vec4(1.0, 1.0, 1.0, coverage);");
-  const nativeFragment = replace(source.webgpu.fragment, w, wg.fragment + w)
+  const nativeFragment = replace(dashBody(source.webgpu.fragment, w), mask, wg.fragment + mask)
     .replace("@fragment fn fs_main(", "@fragment fn fs_main(@location(7) @interpolate(flat) lineEdge: f32, ")
     .replace("return aura.u_baseColor * color * vec4f(1.0, 1.0, 1.0, coverage);", "return lineResult * vec4f(1.0, 1.0, 1.0, coverage);");
   return {

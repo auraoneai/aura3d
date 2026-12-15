@@ -307,3 +307,75 @@ describe("WebGPU compressed 2D-array fallback", () => {
     } finally { texture.dispose(); await f.close(); }
   });
 });
+
+describe("compressed subresource negotiation", () => {
+  it("writes only layer 1 at mip 1 and catches up a second device from retained blocks", async () => {
+    const enabled = await fixture({ features: ["texture-compression-bc"] });
+    const disabled = await fixture();
+    const texture = new Texture({ width: 8, height: 8, dimension: "2d-array", layers: 3,
+      format: "bc1-rgba-unorm", colorSpace: "srgb",
+      mipLevels: [8, 4].map(size => ({ width: size, height: size, data: new Uint8Array(size * size * 3 / 2).fill(1) })),
+      fallbackMipLevels: [8, 4].map(size => ({ width: size, height: size, data: new Uint8Array(size * size * 12).fill(2) })) });
+    try {
+      enabled.device.getNativeTexture(texture);
+      disabled.device.getNativeTexture(texture);
+      expect(texture.compressionInfo(disabled.device)).toEqual({ format: "rgba8", bytes: 960 });
+      expect(texture.compressionInfo(enabled.device)).toEqual({ format: "bc1-rgba-unorm", bytes: 120 });
+      expect(disabled.textures[0]!.descriptor.format).toBe("rgba8unorm-srgb");
+      expect(() => texture.updateMip(1, new Uint8Array(8), { layer: 3 })).toThrow(/range/);
+      expect(() => texture.updateMip(1, new Uint8Array(8), { layer: 1, fallbackData: new Uint8Array(15) })).toThrow(/Decoded/);
+      expect(texture.revision).toBe(0);
+      texture.updateMip(1, new Uint8Array(8).fill(9), { layer: 1, fallbackData: new Uint8Array(64).fill(3) });
+      enabled.device.getNativeTexture(texture);
+      disabled.device.getNativeTexture(texture);
+      expect(enabled.writes).toHaveLength(3);
+      expect(enabled.writes[2]).toMatchObject({ destination: { mipLevel: 1, origin: { z: 1 } },
+        size: { depthOrArrayLayers: 1 }, bytes: Array(8).fill(9) });
+      expect(texture.getMipLevel(1)!.data).toEqual(concat(new Uint8Array(8).fill(1), new Uint8Array(8).fill(9), new Uint8Array(8).fill(1)));
+      expect(texture.getMipLevel(0)!.data).toEqual(new Uint8Array(96).fill(1));
+      expect(disabled.writes).toHaveLength(3);
+      expect(disabled.writes[2]).toMatchObject({ destination: { mipLevel: 1, origin: { z: 1 } }, bytes: Array(64).fill(3) });
+      expect([...texture.fallbackTextureLevels[1]!.data]).toEqual([...Array(64).fill(2), ...Array(64).fill(3), ...Array(64).fill(2)]);
+    } finally { texture.dispose(); await enabled.close(); await disabled.close(); }
+  });
+
+  it("packs decoded opaque BC1 faces in canonical order and changes px mip 1 only", async () => {
+    const f = await fixture();
+    const faces: TextureCubeFace[] = ["nz", "pz", "ny", "py", "nx", "px"];
+    const fallbackCubeFaces = faces.map((face, i) => ({ face, mipLevels: [4, 2].map(size => ({
+      width: size, height: size, data: solidPixels(size, size, [5 - i, 0, 0, 255])
+    })) }));
+    const texture = new Texture({ width: 4, height: 4, format: "bc1-rgb-unorm", fallbackCubeFaces,
+      cubeFaces: faces.map(face => ({ face, mipLevels: [4, 2].map(size => ({ width: size, height: size, data: bc1Solid(0) })) })) });
+    try {
+      f.device.getNativeTexture(texture);
+      expect(f.writes[1]!.size.depthOrArrayLayers).toBe(6);
+      expect(f.writes[1]!.bytes.filter((_, i) => i % 16 === 0)).toEqual([0, 1, 2, 3, 4, 5]);
+      expect(texture.compressionInfo(f.device)).toEqual({ format: "rgba8", bytes: 480 });
+      expect(() => texture.updateMip(1, bc1Solid(0), { face: "px", fallbackData: new Uint8Array(16) })).toThrow(/opaque/);
+      texture.updateMip(1, bc1Solid(0xf800), { face: "px", fallbackData: solidPixels(2, 2, [255, 0, 0, 255]) });
+      f.device.getNativeTexture(texture);
+      expect(f.writes).toHaveLength(3);
+      expect(f.writes[2]).toMatchObject({ destination: { mipLevel: 1, origin: { z: 0 } }, size: { depthOrArrayLayers: 1 },
+        bytes: [...solidPixels(2, 2, [255, 0, 0, 255])] });
+      expect([...texture.fallbackTextureLevels[1]!.data]).toEqual([...f.writes[2]!.bytes, ...f.writes[1]!.bytes.slice(16)]);
+      expect(texture.getMipRevision(0, "px")).toBe(0);
+      expect(texture.getMipRevision(1, "nx")).toBe(0);
+    } finally { texture.dispose(); await f.close(); }
+  });
+
+  it("retains negative values in signed RGTC fallback and aligns physical ASTC tails", async () => {
+    const f = await fixture({ features: ["texture-compression-astc"] });
+    const astc = new Texture({ width: 12, height: 10, format: "astc-6x5-rgba-unorm",
+      mipLevels: [64, 16, 16].map((bytes, i) => ({ width: 12 >> i, height: 10 >> i, data: new Uint8Array(bytes) })) });
+    const signed = new Texture({ width: 3, height: 3, format: "bc4-r-snorm", data: new Uint8Array(8),
+      fallbackMipLevels: [{ width: 3, height: 3, data: new Uint16Array(36).fill(0xbc00) }] });
+    try {
+      f.device.getNativeTexture(astc);
+      expect(f.writes[2]).toMatchObject({ layout: { bytesPerRow: 16, rowsPerImage: 1 }, size: { width: 6, height: 5 } });
+      f.device.getNativeTexture(signed);
+      expect(f.textures[1]!.descriptor.format).toBe("rgba16float");
+      expect(f.writes[3]!.bytes).toEqual([...new Uint8Array(new Uint16Array(36).fill(0xbc00).buffer)]);
+    } finally { astc.dispose(); signed.dispose(); await f.close(); }
+  });
+});

@@ -63,6 +63,21 @@ describe("PointStreamController: replace, partial and bounds", () => {
     expect(c.geometry.bounds.max[0]).toBe(100); // never shrinks on a partial write
   });
 
+  it("publishes lease bounds without scanning stale capacity on a smaller commit", () => {
+    const c = new PointStreamController({ capacity: 8 });
+    const refresh = vi.spyOn(c.geometry, "refreshBounds");
+    const lease = c.lease();
+    lease.positions.set(ramp(8, 100));
+    lease.commit(8);
+    expect(c.geometry.bounds.max).toEqual([700, 0, 350]);
+    lease.positions.set(ramp(2));
+    lease.commit(2);
+    expect(c.geometry.bounds.max).toEqual([1, 0, 0.5]);
+    expect(c.geometry.bounds.min).toEqual([0, -1, 0]);
+    expect(refresh).not.toHaveBeenCalled();
+    c.dispose();
+  });
+
   it("a bounds hint is used verbatim and positions are never scanned", () => {
     const c = new PointStreamController({ capacity: 8, bounds: { min: [-1, -1, -1], max: [1, 1, 1] } });
     c.write(ramp(4, 50));

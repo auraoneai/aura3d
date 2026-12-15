@@ -1,3 +1,4 @@
+import { CUSTOM_TONE_GLSL } from "../shaders/CustomToneCurve";
 /**
  * Output presentation shader. Exposure is applied exactly once by the caller;
  * tone curves operate on linear RGB and precede the sRGB transfer function.
@@ -309,6 +310,7 @@ const LEGACY_NEUTRAL_TONE_MAPPING_GLSL = `vec3 A3dLegacyNeutralToneMapping(vec3 
 `;
 
 export const TONE_MAP_OPERATOR_FUNCTIONS: Readonly<Record<string, string>> = {
+  custom: "CustomToneMapping",
   none: "NoneToneMapping",
   linear: "LinearToneMapping",
   reinhard: "ReinhardToneMapping",
@@ -443,6 +445,7 @@ export function outputFragmentGlsl(options: {
     ...defines,
     OUTPUT_FRAGMENT_PROLOGUE_GLSL,
     TONE_MAPPING_OPERATORS_GLSL,
+    ...(options.toneMapping === "custom" ? [CUSTOM_TONE_GLSL] : []),
     ...(legacyNeutral ? [LEGACY_NEUTRAL_TONE_MAPPING_GLSL] : []),
     OUTPUT_FRAGMENT_EPILOGUE_WITH_GRADE_GLSL
   ].join("\n");

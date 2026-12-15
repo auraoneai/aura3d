@@ -1,3 +1,6 @@
+import { TEXTURE_MAPPING_GLSL, LEGACY_GLOSS_SAMPLE, LEGACY_GLOSS_UNIFORM } from "./shaders/textureMapping";
+import { lineJoinVertex, lineJoinFragment, lineJoinExpansion, lineRoundTest, lineSide } from "./shaders/LineJoins";
+import { LEGACY_COAT_SCALE, LEGACY_COAT_SAMPLE } from "./shaders/physical/legacyCoat.glsl";
 import { SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./webgpu/ProjectionClip";
 import { registerAnimationToonShader } from "./animation/AnimationToonMaterial.js";
@@ -447,7 +450,10 @@ void main() {
     vec3(1.0)
   );
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
   for (int i = 0; i < 64; ++i) {
     if (i >= count) break;
@@ -645,6 +651,8 @@ uniform float u_baseColorTextureEnabled;
 uniform sampler2D u_normalTexture;
 uniform float u_normalTextureEnabled;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform float u_wrinkleStrength;
 uniform sampler2D u_metallicRoughnessTexture;
 uniform float u_metallicRoughnessTextureEnabled;
@@ -821,7 +829,9 @@ vec3 a3dSkinnedPbrNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * u_normalScale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale;
+  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
@@ -1036,7 +1046,10 @@ void main() {
     u_specularColorFactor
   ) * occlusion + emissive;
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
   for (int i = 0; i < 64; ++i) {
     if (i >= count) break;
@@ -1195,6 +1208,8 @@ uniform float u_baseColorTextureEnabled;
 uniform sampler2D u_normalTexture;
 uniform float u_normalTextureEnabled;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform float u_wrinkleStrength;
 uniform sampler2D u_metallicRoughnessTexture;
 uniform float u_metallicRoughnessTextureEnabled;
@@ -1371,7 +1386,9 @@ vec3 a3dSkinnedPbrNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * u_normalScale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale;
+  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
@@ -1586,7 +1603,10 @@ void main() {
     u_specularColorFactor
   ) * occlusion + emissive;
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
   for (int i = 0; i < 64; ++i) {
     if (i >= count) break;
@@ -1817,6 +1837,8 @@ uniform sampler2D u_clusterLightData;
 uniform sampler2D u_clusterLightIndices;
 uniform sampler2D u_normalTexture;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform sampler2D u_shadowMapTexture;
 uniform float u_shadowMapEnabled;
 uniform mat4 u_shadowMapMatrix;
@@ -1878,7 +1900,9 @@ vec3 a3dNormalMappedNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * u_normalScale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale;
+  return normalize(tangent * sampled.x * u_normalScale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirection) {
   if (u_shadowMapEnabled < 0.5) return 1.0;
@@ -2088,7 +2112,10 @@ void main() {
     u_specularColorFactor
   );
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
   for (int i = 0; i < 64; ++i) {
     if (i >= count) break;
@@ -2357,7 +2384,7 @@ uniform float u_occlusionTextureRotation;
 uniform float u_occlusionTextureTexCoord;
 uniform vec2 u_occlusionTextureWrap;
 uniform float u_occlusionStrength;
-uniform float u_clearcoatNormalScale;
+${LEGACY_COAT_SCALE}
 #ifdef A3D_PBR_CLEARCOAT_TEXTURES
 #ifndef A3D_PBR_EXTENSION_ATLAS
 uniform sampler2D u_clearcoatTexture;
@@ -2431,6 +2458,7 @@ uniform vec2 u_specularTextureScale;
 uniform float u_specularTextureRotation;
 uniform float u_specularTextureTexCoord;
 uniform vec2 u_specularTextureWrap;
+${LEGACY_GLOSS_UNIFORM}
 uniform sampler2D u_specularColorTexture;
 uniform float u_specularColorTextureEnabled;
 uniform vec2 u_specularColorTextureOffset;
@@ -2497,6 +2525,8 @@ uniform float u_iridescenceThicknessTextureTexCoord;
 uniform vec2 u_iridescenceThicknessTextureWrap;
 #endif
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+uniform mat4 u_normalMatrix;
 uniform float u_outputColorSpace;
 uniform vec3 u_cameraPosition;
 uniform float u_environmentFogEnabled;
@@ -2528,6 +2558,7 @@ out vec4 outColor;
 uniform float u_contactShadowLightIndex;
 float a3dContactShadowMaskFactor(float kind) { return 1.0; }
 #endif
+${TEXTURE_MAPPING_GLSL}
 vec2 a3dTexturedPbrSelectUv(float texCoord) {
   return texCoord > 0.5 ? v_uv1 : v_uv;
 }
@@ -2591,7 +2622,9 @@ vec3 a3dTexturedPbrApplyNormalSample(vec3 baseNormal, vec4 tangentFrame, vec3 sa
   vec3 n = normalize(baseNormal);
   vec3 tangent = normalize(tangentFrame.xyz);
   vec3 bitangent = normalize(cross(n, tangent) * tangentFrame.w);
-  return normalize(tangent * sampled.x * scale + bitangent * sampled.y * scale + n * max(sampled.z, 0.001));
+  if (u_normalAxes.z > 0.5) return normalize(mat3(u_normalMatrix) * sampled) * (gl_FrontFacing ? 1.0 : -1.0);
+  float scaleY = u_normalAxes.y > 0.5 ? u_normalAxes.x : scale;
+  return normalize(tangent * sampled.x * scale + bitangent * sampled.y * scaleY + n * max(sampled.z, 0.001));
 }
 vec3 a3dTexturedPbrNormal(vec3 baseNormal, vec4 tangentFrame, vec2 uv) {
   vec3 sampled = texture(u_normalTexture, uv).xyz * 2.0 - 1.0;
@@ -2979,7 +3012,9 @@ vec4 a3dAtlasSample(vec2 uv, vec4 rect, float originY, vec2 wrapMode, vec4 filte
 
 void main() {
   a3dLegacySetDiffuseDetail();
-  vec2 baseColorUv = a3dTexturedPbrUv(u_baseColorTextureTexCoord, u_baseColorTextureOffset, u_baseColorTextureScale, u_baseColorTextureRotation);
+  vec2 mappedBaseUv = a3dMappedUv(a3dTexturedPbrSelectUv(u_baseColorTextureTexCoord), v_worldPosition - u_cameraPosition, v_normal) * u_baseColorTextureScale;
+  float baseCos = cos(u_baseColorTextureRotation), baseSin = sin(u_baseColorTextureRotation);
+  vec2 baseColorUv = mat2(baseCos, baseSin, -baseSin, baseCos) * mappedBaseUv + u_baseColorTextureOffset;
   vec2 normalUv = a3dTexturedPbrUv(u_normalTextureTexCoord, u_normalTextureOffset, u_normalTextureScale, u_normalTextureRotation);
   vec2 emissiveUv = a3dTexturedPbrUv(u_emissiveTextureTexCoord, u_emissiveTextureOffset, u_emissiveTextureScale, u_emissiveTextureRotation);
   vec2 metallicRoughnessUv = a3dTexturedPbrUv(u_metallicRoughnessTextureTexCoord, u_metallicRoughnessTextureOffset, u_metallicRoughnessTextureScale, u_metallicRoughnessTextureRotation);
@@ -3075,8 +3110,7 @@ void main() {
 #ifdef A3D_PBR_CLEARCOAT_TEXTURES
   float clearcoatNormalTextureWeight = step(0.5, u_clearcoatNormalTextureEnabled);
   vec3 clearcoatNormalSample = texture(u_clearcoatNormalTexture, a3dTexturedPbrWrapUv(clearcoatNormalUv, u_clearcoatNormalTextureWrap)).xyz * 2.0 - 1.0;
-  vec3 sampledClearcoatNormal = a3dTexturedPbrApplyNormalSample(mappedNormal, v_tangent, clearcoatNormalSample, u_clearcoatNormalScale);
-  clearcoatNormalDirection = normalize(mix(mappedNormal, sampledClearcoatNormal, 0.26 * clearcoatNormalTextureWeight));
+  ${LEGACY_COAT_SAMPLE}
   clearcoatNormalBoost *= mix(1.0, max(0.25, clearcoatNormalSample.z), clearcoatNormalTextureWeight);
 #endif
   float clearcoat = clamp(u_clearcoatFactor * clearcoatNormalBoost, 0.0, 1.0);
@@ -3130,7 +3164,7 @@ void main() {
 #endif
 #ifdef A3D_PBR_SPECULAR_TEXTURES
   specular = clamp(specular * mix(1.0, texture(u_specularTexture, a3dTexturedPbrWrapUv(specularUv, u_specularTextureWrap)).a, step(0.5, u_specularTextureEnabled)), 0.0, 1.0);
-  specularColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(texture(u_specularColorTexture, a3dTexturedPbrWrapUv(specularColorUv, u_specularColorTextureWrap)).rgb), step(0.5, u_specularColorTextureEnabled));
+${LEGACY_GLOSS_SAMPLE}
 #endif
 #ifdef A3D_PBR_SPECULAR_SHEEN_ANISOTROPY_TEXTURES
   sheenColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(texture(u_sheenColorTexture, a3dTexturedPbrWrapUv(sheenColorUv, u_sheenColorTextureWrap)).rgb), step(0.5, u_sheenColorTextureEnabled));
@@ -3266,7 +3300,10 @@ void main() {
   }
 #ifndef A3D_PBR_DISABLE_CLUSTERED_LIGHTING
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
 #else
   int count = min(int(u_lightCount), 16);
@@ -3397,6 +3434,7 @@ out vec4 v_lineColor;
 out float v_lineDistance;
 out vec2 v_lineCap;
 out float v_lineCapFraction;
+${lineJoinVertex}
 
 void main() {
   float along = a_lineCorner.y;
@@ -3439,7 +3477,7 @@ void main() {
   vec2 pixelDirection = pixelLength > 1e-5 ? pixelDelta / pixelLength : vec2(1.0, 0.0);
   vec2 pixelNormal = vec2(-pixelDirection.y, pixelDirection.x);
   float halfPixels = u_lineWidth * u_linePixelRatio * 0.5;
-  float capEnabled = max(u_lineSquareCaps, u_lineRoundCaps);
+${lineJoinExpansion}
   // A clipped endpoint is a cut through the segment, not a new cap.
   float capAtEndpoint = along > 0.5 ? (endT >= 1.0 ? capEnabled : 0.0) : (startT <= 0.0 ? capEnabled : 0.0);
   float capFraction;
@@ -3461,19 +3499,19 @@ void main() {
     float halfWorld = 0.5 * u_lineWidth;
     vec4 viewAnchor = modelView * vec4(a_position, 1.0);
     viewAnchor += along > 0.5 ? clippedEndView - endView : clippedStartView - startView;
-    viewAnchor.xyz += side * a_lineCorner.x * halfWorld;
+    viewAnchor.xyz += side * ${lineSide} * halfWorld;
     viewAnchor.xyz += tangent * (along > 0.5 ? 1.0 : -1.0) * halfWorld * capAtEndpoint;
     gl_Position = u_projectionMatrix * viewAnchor;
     capFraction = halfWorld / max(segmentLength, 1e-6);
   } else {
-    vec2 offset = pixelNormal * a_lineCorner.x * halfPixels;
+    vec2 offset = pixelNormal * ${lineSide} * halfPixels;
     offset += pixelDirection * (along > 0.5 ? 1.0 : -1.0) * halfPixels * capAtEndpoint;
     clipAnchor.xy += offset * (2.0 / u_lineResolution) * clipAnchor.w;
     gl_Position = clipAnchor;
     capFraction = halfPixels / max(pixelLength, 1e-6);
   }
   v_lineCapFraction = capFraction;
-  v_lineCap = vec2(a_lineCorner.x, along > 0.5 ? 1.0 + capFraction * capAtEndpoint : -capFraction * capAtEndpoint);
+  v_lineCap = vec2(${lineSide}, along > 0.5 ? 1.0 + capFraction * capAtEndpoint : -capFraction * capAtEndpoint);
 }
 `,
     portableBindings: [
@@ -3504,6 +3542,7 @@ struct LineOut {
   @location(1) distance: f32,
   @location(2) cap: vec2f,
   @location(3) capFraction: f32,
+  @location(8) @interpolate(flat) roundEnds: vec2f,
 };
 @vertex fn vs_main(
   @location(0) position: vec3f, @location(4) color: vec4f,
@@ -3546,7 +3585,11 @@ struct LineOut {
   if (pixelLength > 0.00001) { pixelDirection = pixelDelta / pixelLength; }
   let pixelNormal = vec2f(-pixelDirection.y, pixelDirection.x);
   let halfPixels = aura.u_lineWidth * aura.u_linePixelRatio * 0.5;
-  let capEnabled = max(aura.u_lineSquareCaps, aura.u_lineRoundCaps);
+  let mask = u32(abs(corner.x)) - 1u;
+  let internalEnds = vec2f(f32(mask & 1u), f32((mask >> 1u) & 1u));
+  let roundJoin = f32((mask >> 2u) & 1u);
+  out.roundEnds = mix(vec2f(-1.0), vec2f(roundJoin), internalEnds);
+  let capEnabled = mix(max(aura.u_lineSquareCaps, aura.u_lineRoundCaps), roundJoin, mix(internalEnds.x, internalEnds.y, along));
   var capAtEndpoint = 0.0;
   if ((along > 0.5 && endT >= 1.0) || (along <= 0.5 && startT <= 0.0)) { capAtEndpoint = capEnabled; }
   var capFraction = 0.0;
@@ -3573,11 +3616,11 @@ struct LineOut {
     let halfWorld = 0.5 * aura.u_lineWidth;
     var viewAnchor = modelView * vec4f(position, 1.0);
     if (along > 0.5) { viewAnchor += clippedEndView - endView; } else { viewAnchor += clippedStartView - startView; }
-    viewAnchor = vec4f(viewAnchor.xyz + side * corner.x * halfWorld + tangent * endSign * halfWorld * capAtEndpoint, viewAnchor.w);
+    viewAnchor = vec4f(viewAnchor.xyz + side * sign(corner.x) * halfWorld + tangent * endSign * halfWorld * capAtEndpoint, viewAnchor.w);
     clip = aura.u_projectionMatrix * viewAnchor;
     capFraction = halfWorld / max(segmentLength, 0.000001);
   } else {
-    let offset = pixelNormal * corner.x * halfPixels + pixelDirection * endSign * halfPixels * capAtEndpoint;
+    let offset = pixelNormal * sign(corner.x) * halfPixels + pixelDirection * endSign * halfPixels * capAtEndpoint;
     clip = vec4f(clipAnchor.xy + offset * (2.0 / aura.u_lineResolution) * clipAnchor.w, clipAnchor.zw);
     capFraction = halfPixels / max(pixelLength, 0.000001);
   }
@@ -3585,12 +3628,12 @@ struct LineOut {
   // reversed frames specialize a3dZeroToOneProjection and pass clip z through.
   out.position = vec4f(clip.xy, ${rasterClipDepthWgsl("clip")}, clip.w);
   out.capFraction = capFraction;
-  out.cap = vec2f(corner.x, select(-capFraction * capAtEndpoint, 1.0 + capFraction * capAtEndpoint, along > 0.5));
+  out.cap = vec2f(sign(corner.x), select(-capFraction * capAtEndpoint, 1.0 + capFraction * capAtEndpoint, along > 0.5));
   return out;
 }`,
       fragment: `// ${DEFAULT_SCREEN_SPACE_LINE_SHADER_MARKER}
 /* @aura3d-bindings */
-@fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(3) capFraction: f32) -> @location(0) vec4f {
+@fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(8) @interpolate(flat) roundEnds: vec2f, @location(3) capFraction: f32) -> @location(0) vec4f {
   let edgeWidth = max(fwidth(cap.x), 0.000001);
   let coverage = select(1.0, clamp(0.5 + (1.0 - abs(cap.x)) / edgeWidth, 0.0, 1.0), aura.u_lineCoverage > 0.5);
   if (aura.u_lineDashSize > 0.0) {
@@ -3599,7 +3642,8 @@ struct LineOut {
     let phase = coordinate - period * floor(coordinate / period);
     if (phase >= aura.u_lineDashSize) { discard; }
   }
-  if (aura.u_lineRoundCaps > 0.5) {
+  let join = select(roundEnds.y, roundEnds.x, cap.y < 0.0);
+  if (select(join, aura.u_lineRoundCaps, join < 0.0) > 0.5) {
     let outside = max(-cap.y, cap.y - 1.0) / max(capFraction, 0.000001);
     if (outside > 0.0 && outside * outside + cap.x * cap.x > 1.0) { discard; }
   }
@@ -3620,6 +3664,7 @@ in vec4 v_lineColor;
 in float v_lineDistance;
 in vec2 v_lineCap;
 in float v_lineCapFraction;
+${lineJoinFragment}
 out vec4 outColor;
 
 void main() {
@@ -3630,7 +3675,7 @@ void main() {
     float phase = mod(v_lineDistance * u_lineDashScale + u_lineDashOffset, period);
     if (phase >= u_lineDashSize) discard;
   }
-  if (u_lineRoundCaps > 0.5) {
+  if (${lineRoundTest}) {
     float outside = max(-v_lineCap.y, v_lineCap.y - 1.0) / max(v_lineCapFraction, 1e-6);
     if (outside > 0.0 && outside * outside + v_lineCap.x * v_lineCap.x > 1.0) discard;
   }

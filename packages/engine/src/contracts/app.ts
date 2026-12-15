@@ -15,7 +15,7 @@ import type { AuraAppAtmosphere } from "./atmosphere";
 import type { AuraWorldQueries } from "./world";
 import type { AuraQualityController } from "@aura3d/rendering/contracts";
 import type { AuraOutputSurface } from "./output";
-import type { AuraPostSurface } from "./post";
+import type { MountedPostSurface } from "./post";
 
 export interface AuraAppExtensionMap {
   lighting: AuraLightingRuntime;            // C-10 prd02
@@ -27,7 +27,7 @@ export interface AuraAppExtensionMap {
   world: AuraWorldQueries;                  // C-26 prd10 (AuraWorldRuntime when real)
   quality: AuraQualityController;           // C-27 prd11
   output: AuraOutputSurface;                // C-05 prd01 (setOutput/setOutputOverlay/capture/onRendererError also flattened onto AuraApp)
-  post: AuraPostSurface;                    // C-13 prd03 (addPostPass/setQualityTier flattened)
+  post: MountedPostSurface;                    // C-13 prd03 (addPostPass/setQualityTier flattened)
 }
 export interface AppExtension<K extends keyof AuraAppExtensionMap> extends RegistryEntry { readonly member: K; create(app: AuraApp, ctx: { readonly flags: QrFlags; readonly options: AuraCreateAppOptions }): AuraAppExtensionMap[K]; dispose?(value: AuraAppExtensionMap[K]): void; }
 

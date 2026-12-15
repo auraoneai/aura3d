@@ -1,3 +1,5 @@
+import { Vector3 } from "@aura3d/math";
+import { toMathMat4, type Scene, type SceneGeometryResolver, type SceneNode } from "@aura3d/scene";
 import { Texture } from "../Texture";
 import { NativeLightingResourceEvents, type NativeLightingResourceChange } from "./NativeLightingResourceEvents";
 
@@ -5,9 +7,9 @@ import { NativeLightingResourceEvents, type NativeLightingResourceChange } from 
  *
  * Values are linear RGB radiance and coverage. Triangles must already carry
  * emitted or direct-lit outgoing radiance; this class does not light geometry
- * on the caller's behalf. Cone tracing uses a box-filtered radiance/coverage
- * pyramid and front-to-back compositing. It is an approximation, not a GPU
- * voxelizer, and exposes that distinction through `execution`.
+ * on the caller's behalf. Manual volumes use a filtered pyramid. Scene volumes
+ * sample base cells on three rays per cone to preserve visibility at depth edges.
+ * Both modes composite radiance front to back.
  */
 /**
  * Three numbers used by the voxel volume: a world-space position or direction, a cell index or per-axis
@@ -132,7 +134,40 @@ export interface VoxelIndirectRenderData {
   readonly levels: readonly VoxelRenderLevel[];
   readonly maxConeSteps: number;
   readonly hemisphereCones: number;
+  /** Scene volumes use base-cell visibility to prevent light leaking through thin walls. */
+  readonly sceneVisibility?: boolean;
   readonly revision: number;
+}
+
+/** Resolve current packed geometry and linear outgoing radiance for visible rigid meshes.
+ * Return null to omit a mesh entirely. Non-emitting walls should return black, opacity one. */
+export interface VoxelSceneSource {
+  readonly scene: Scene;
+  readonly geometry: SceneGeometryResolver;
+  readonly surface: (material: string, node: SceneNode) => Pick<VoxelSurfaceTriangle, "radiance" | "opacity"> | null;
+}
+
+/** Diagnostics for scene collection. Byte counts cover numeric voxel storage, excluding JS metadata. */
+export interface VoxelSceneUpdate {
+  readonly triangles: number;
+  readonly dirtyBricks: number;
+  readonly totalBricks: number;
+  readonly voxelWrites: number;
+  /** RGBA32F base volume only. */
+  readonly baseBytes: number;
+  /** Resident CPU mip arrays including the base, plus the packed texture when available. */
+  readonly volumeBytes: number;
+  readonly updateMs: number;
+}
+
+const BRICK = 4;
+
+function sameBrick(a: PreparedTriangle[], b: PreparedTriangle[]): boolean {
+  return a.length === b.length && a.every((t, i) => {
+    const other = b[i];
+    return t.opacity === other.opacity && t.radiance.every((v, c) => v === other.radiance[c])
+      && t.vertices.every((point, j) => point.every((v, c) => v === other.vertices[j][c]));
+  });
 }
 
 interface TierLimits {
@@ -266,6 +301,9 @@ export class VoxelIndirectLighting {
   private levels: Level[] | null = null;
   private disposed = false;
   private version = 0;
+  private bricks: PreparedTriangle[][] | null = null;
+  private sceneUpdate: VoxelSceneUpdate | null = null;
+  get lastSceneUpdate(): VoxelSceneUpdate | null { return this.sceneUpdate; }
   private renderTexture: Texture | null = null;
   private renderLevels: readonly VoxelRenderLevel[] = [];
   private renderVersion = -1;
@@ -332,6 +370,83 @@ export class VoxelIndirectLighting {
   collectTriangles(triangles: readonly VoxelSurfaceTriangle[], options: { readonly replace?: boolean } = {}): { readonly triangles: number; readonly voxelWrites: number } {
     this.assertLive();
     if (!options || (options.replace !== undefined && typeof options.replace !== "boolean")) throw new TypeError("replace must be a boolean.");
+    const prepared = this.prepare(triangles);
+    if (options.replace) this.data.fill(0);
+    const writes = this.rasterize(prepared);
+    if (options.replace || writes > 0) this.changed();
+    return { triangles: prepared.length, voxelWrites: writes };
+  }
+
+  /** Replace volume contents with the current scene, replaying only changed 4³ bricks.
+   * Ordered, copied triangle lists detect in-place edits, removals and changes in compositing order.
+   * All input and work limits are checked before clearing any previous radiance. */
+  collectScene(source: VoxelSceneSource): VoxelSceneUpdate {
+    this.assertLive();
+    const start = performance.now();
+    const triangles: VoxelSurfaceTriangle[] = [];
+    source.scene.update();
+    source.scene.root.traverseVisible(node => {
+      const draw = node.renderable;
+      if (!draw) return;
+      const surface = source.surface(draw.material, node);
+      if (surface === null) return;
+      if (draw.skinning || draw.instanceTransforms || draw.morphWeights.some(weight => weight !== 0)) {
+        throw new RangeError("Scene voxelization requires rigid, uninstanced meshes");
+      }
+      const { positions, indices } = source.geometry(draw.geometry, node);
+      const count = positions.length / 3;
+      const length = indices?.length ?? count;
+      if (!Number.isSafeInteger(count) || count < 3 || !Number.isSafeInteger(length) || length < 3 || length % 3 ||
+          triangles.length + length / 3 > this.limits.maxTriangles) throw new RangeError("Invalid or oversized voxel geometry");
+      const world = toMathMat4(node.transform.worldMatrix);
+      function vertex(i: number): VoxelVector3 {
+        const index = indices ? indices[i] : i;
+        if (!Number.isInteger(index) || index < 0 || index >= count) throw new RangeError("Invalid voxel geometry index");
+        return world.transformPoint(Vector3.fromArray(positions, index * 3)).toArray();
+      }
+      for (let i = 0; i < length; i += 3) {
+        triangles.push({ vertices: [vertex(i), vertex(i+1), vertex(i+2)], radiance: surface.radiance, opacity: surface.opacity });
+      }
+    });
+    const prepared = this.prepare(triangles);
+    const [nx, ny, nz] = this.resolution.map(n => Math.ceil(n / BRICK));
+    const bins = Array.from({ length: nx * ny * nz }, (): PreparedTriangle[] => []);
+    for (const t of prepared) {
+      const [x0, y0, z0] = t.first.map(n => Math.floor(n / BRICK));
+      const [x1, y1, z1] = t.last.map(n => Math.floor(n / BRICK));
+      for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        bins[(z * ny + y) * nx + x].push(t);
+      }
+    }
+    let dirtyBricks = 0, voxelWrites = 0;
+    for (let i = 0; i < bins.length; i++) {
+      if (this.bricks && sameBrick(this.bricks[i], bins[i])) continue;
+      dirtyBricks++;
+      const first: VoxelVector3 = [(i % nx) * BRICK, (Math.floor(i / nx) % ny) * BRICK, Math.floor(i / (nx * ny)) * BRICK];
+      const last = first.map((n, axis) => Math.min(n + BRICK, this.resolution[axis]) - 1);
+      for (let z = first[2]; z <= last[2]; z++) for (let y = first[1]; y <= last[1]; y++) {
+        this.data.fill(0, indexOf(first[0], y, z, this.resolution), indexOf(last[0]+1, y, z, this.resolution));
+      }
+      voxelWrites += this.rasterize(bins[i], first, last);
+      // A rendered volume already has a pyramid. Repair only ancestors of this brick.
+      if (this.levels) for (let level = 1; level < this.levels.length; level++) {
+        const target = this.levels[level];
+        this.filterRegion(this.levels[level - 1], target,
+          first.map(n => Math.floor(n / target.scale)), last.map(n => Math.floor(n / target.scale)));
+      }
+    }
+    this.bricks = bins;
+    const report = Object.freeze({ triangles: prepared.length, dirtyBricks, totalBricks: bins.length,
+      voxelWrites, baseBytes: this.data.byteLength,
+      volumeBytes: (this.levels?.reduce((sum, level) => sum + level.rgba.byteLength, 0) ?? this.data.byteLength)
+        + (this.renderTexture && !this.renderTexture.disposed ? this.renderTexture.width * this.renderTexture.height * 16 : 0),
+      updateMs: performance.now() - start });
+    this.sceneUpdate = report;
+    if (dirtyBricks) this.changed(true);
+    return report;
+  }
+
+  private prepare(triangles: readonly VoxelSurfaceTriangle[]): PreparedTriangle[] {
     if (!Array.isArray(triangles) || triangles.length > this.limits.maxTriangles) throw new RangeError(`At most ${this.limits.maxTriangles} triangles are allowed per collection.`);
     const prepared: PreparedTriangle[] = [];
     let candidateCells = 0;
@@ -359,13 +474,16 @@ export class VoxelIndirectLighting {
       if (candidateCells > this.limits.maxCandidateCells) throw new RangeError(`Voxel collection exceeds the ${this.limits.maxCandidateCells} candidate-cell limit.`);
       prepared.push({ vertices, radiance: color, opacity: alpha, first, last });
     }
-    if (options.replace) this.data.fill(0);
+    return prepared;
+  }
+
+  private rasterize(prepared: PreparedTriangle[], first = [0, 0, 0] as VoxelVector3, last: readonly number[] = this.resolution): number {
     let writes = 0;
     const half: VoxelVector3 = [this.cellSize[0] / 2, this.cellSize[1] / 2, this.cellSize[2] / 2];
     for (const triangle of prepared) {
-      for (let z = triangle.first[2]; z <= triangle.last[2]; z += 1) {
-        for (let y = triangle.first[1]; y <= triangle.last[1]; y += 1) {
-          for (let x = triangle.first[0]; x <= triangle.last[0]; x += 1) {
+      for (let z = Math.max(first[2], triangle.first[2]); z <= Math.min(last[2], triangle.last[2]); z += 1) {
+        for (let y = Math.max(first[1], triangle.first[1]); y <= Math.min(last[1], triangle.last[1]); y += 1) {
+          for (let x = Math.max(first[0], triangle.first[0]); x <= Math.min(last[0], triangle.last[0]); x += 1) {
             const center: VoxelVector3 = [this.bounds.min[0] + (x + 0.5) * this.cellSize[0], this.bounds.min[1] + (y + 0.5) * this.cellSize[1], this.bounds.min[2] + (z + 0.5) * this.cellSize[2]];
             if (!overlapsCell(triangle.vertices, center, half)) continue;
             const i = indexOf(x, y, z, this.resolution);
@@ -377,8 +495,7 @@ export class VoxelIndirectLighting {
         }
       }
     }
-    if (options.replace || writes > 0) this.changed();
-    return { triangles: prepared.length, voxelWrites: writes };
+    return writes;
   }
 
   clear(): void {
@@ -418,7 +535,7 @@ export class VoxelIndirectLighting {
       this.renderVersion = this.version;
     }
     return { texture: this.renderTexture, bounds: this.bounds, resolution: this.resolution, levels: this.renderLevels,
-      maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones, revision: this.renderVersion };
+      sceneVisibility: !!this.bricks, maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones, revision: this.renderVersion };
   }
 
   /** Trilinearly sample the unfiltered base volume at a world-space location. */
@@ -441,6 +558,23 @@ export class VoxelIndirectLighting {
     const start = options.startDistance ?? Math.min(maximum, Math.min(...this.cellSize) * 0.5);
     if (!Number.isFinite(maximum) || maximum <= 0 || maximum > this.diagonal * 4) throw new RangeError("maxDistance must be positive and no more than four volume diagonals.");
     if (!Number.isFinite(start) || start < 0 || start > maximum) throw new RangeError("startDistance must be between zero and maxDistance.");
+    // Spatial filtering across depth mixes bright and opaque surfaces before visibility
+    // is known. For scene volumes integrate three independent visibility rays per cone.
+    if (this.bricks && halfAngle > 0) {
+      const side = normalized(cross(Math.abs(direction[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], direction), "cone tangent");
+      const rays = [0, -1, 1].map(sign => {
+        const spread = sign * Math.tan(halfAngle * 0.5);
+        return this.traceCone({ ...options, halfAngle: 0, direction: [
+          direction[0] + spread * side[0], direction[1] + spread * side[1], direction[2] + spread * side[2]
+        ] });
+      });
+      const average = (a: number, b: number, c: number) => (2*a + b + c) / 4;
+      const [a, b, c] = rays;
+      const channel = (i: number) => average(a.radiance[i], b.radiance[i], c.radiance[i]);
+      return { radiance: [channel(0), channel(1), channel(2)],
+        transmittance: average(a.transmittance, b.transmittance, c.transmittance),
+        samples: a.samples + b.samples + c.samples, truncated: rays.some(ray => ray.truncated) };
+    }
     let enter = start;
     let exit = maximum;
     for (let axis = 0; axis < 3; axis += 1) {
@@ -454,7 +588,7 @@ export class VoxelIndirectLighting {
       exit = Math.min(exit, Math.max(d0, d1));
     }
     if (enter > exit) return { radiance: [0, 0, 0], transmittance: 1, samples: 0, truncated: false };
-    const levels = this.getLevels();
+    const levels = this.bricks ? [] : this.getLevels();
     // A world-space step must advance at most one cell along the ray even
     // when the grid has different cell sizes along its axes.
     const base = 1 / Math.hypot(direction[0] / this.cellSize[0], direction[1] / this.cellSize[1], direction[2] / this.cellSize[2]);
@@ -462,7 +596,21 @@ export class VoxelIndirectLighting {
     let transmittance = 1;
     let count = 0;
     const result: MutableVector3 = [0, 0, 0];
+    let lastCell = -1;
     while (distance <= exit && count < this.limits.maxConeSteps && transmittance > 1e-4) {
+      if (this.bricks) {
+        const cell = (axis: number) => Math.min(this.resolution[axis] - 1, Math.max(0,
+          Math.floor((origin[axis] + direction[axis] * distance - this.bounds.min[axis]) / this.cellSize[axis])));
+        const i = indexOf(cell(0), cell(1), cell(2), this.resolution);
+        if (lastCell !== i) {
+          for (let c = 0; c < 3; c++) result[c] += transmittance * this.data[i + c];
+          transmittance *= 1 - this.data[i + 3];
+          lastCell = i;
+        }
+        count++;
+        distance += base;
+        continue;
+      }
       const diameter = Math.max(base, 2 * distance * Math.tan(halfAngle));
       const lod = Math.min(levels.length - 1, Math.max(0, Math.log2(diameter / base)));
       const low = Math.floor(lod);
@@ -486,6 +634,15 @@ export class VoxelIndirectLighting {
     const n = normalized(normal, "surface normal");
     const tangent = normalized(cross(Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], n), "tangent");
     const bitangent = cross(n, tangent);
+    // Start outside the receiver's own voxel, even on an exact cell boundary.
+    let origin = position;
+    if (this.bricks) {
+      const cell = position.map((v, i) => Math.floor((v - this.bounds.min[i]) / this.cellSize[i]));
+      if (cell.every((v, i) => v >= 0 && v < this.resolution[i]) && this.data[indexOf(cell[0], cell[1], cell[2], this.resolution) + 3]) {
+        const bias = 1 / Math.max(...n.map((v, i) => Math.abs(v / this.cellSize[i])));
+        origin = [position[0] + n[0]*bias, position[1] + n[1]*bias, position[2] + n[2]*bias];
+      }
+    }
     const count = this.limits.hemisphereCones;
     const result: MutableVector3 = [0, 0, 0];
     let weightSum = 0;
@@ -496,7 +653,7 @@ export class VoxelIndirectLighting {
       const u = Math.cos(azimuth) * ring;
       const v = Math.sin(azimuth) * ring;
       const direction: VoxelVector3 = [n[0] * weight + tangent[0] * u + bitangent[0] * v, n[1] * weight + tangent[1] * u + bitangent[1] * v, n[2] * weight + tangent[2] * u + bitangent[2] * v];
-      const sampled = this.traceCone({ origin: position, direction, maxDistance, halfAngle: count === 1 ? Math.PI / 4 : Math.PI / 6 });
+      const sampled = this.traceCone({ origin, direction, maxDistance, halfAngle: count === 1 ? Math.PI / 4 : Math.PI / 6 });
       for (let channel = 0; channel < 3; channel += 1) result[channel] += sampled.radiance[channel] * weight;
       weightSum += weight;
     }
@@ -507,6 +664,8 @@ export class VoxelIndirectLighting {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.bricks = null;
+    this.sceneUpdate = null;
     this.renderTexture?.dispose();
     this.renderTexture = null;
     this.renderLevels = [];
@@ -516,7 +675,11 @@ export class VoxelIndirectLighting {
   }
 
   private assertLive(): void { if (this.disposed) throw new Error("Voxel indirect lighting volume has been disposed."); }
-  private changed(): void { this.version += 1; this.levels = null; this.changes.emit(this.version); }
+  private changed(scene = false): void {
+    if (!scene) { this.bricks = null; this.sceneUpdate = null; this.levels = null; }
+    this.version += 1;
+    this.changes.emit(this.version);
+  }
 
   private getLevels(): Level[] {
     if (this.levels) return this.levels;
@@ -525,28 +688,35 @@ export class VoxelIndirectLighting {
     while (previous.dimensions.some((n) => n > 1)) {
       const dims: VoxelVector3 = [Math.ceil(previous.dimensions[0] / 2), Math.ceil(previous.dimensions[1] / 2), Math.ceil(previous.dimensions[2] / 2)];
       const data = new Float32Array(dims[0] * dims[1] * dims[2] * 4);
-      for (let z = 0; z < dims[2]; z += 1) for (let y = 0; y < dims[1]; y += 1) for (let x = 0; x < dims[0]; x += 1) {
-        const dest = indexOf(x, y, z, dims);
-        let cells = 0;
-        for (let dz = 0; dz < 2; dz += 1) for (let dy = 0; dy < 2; dy += 1) for (let dx = 0; dx < 2; dx += 1) {
-          const sx = x * 2 + dx; const sy = y * 2 + dy; const sz = z * 2 + dz;
-          if (sx >= previous.dimensions[0] || sy >= previous.dimensions[1] || sz >= previous.dimensions[2]) continue;
-          const source = indexOf(sx, sy, sz, previous.dimensions);
-          // An odd-sized edge cell covers fewer base cells. Weighting by its
-          // actual footprint preserves the volume average at every level.
-          const weight = Math.min(previous.scale, this.resolution[0] - sx * previous.scale)
-            * Math.min(previous.scale, this.resolution[1] - sy * previous.scale)
-            * Math.min(previous.scale, this.resolution[2] - sz * previous.scale);
-          for (let channel = 0; channel < 4; channel += 1) data[dest + channel] += previous.rgba[source + channel] * weight;
-          cells += weight;
-        }
-        for (let channel = 0; channel < 4; channel += 1) data[dest + channel] /= cells;
-      }
-      previous = { dimensions: dims, scale: previous.scale * 2, rgba: data };
+      const target = { dimensions: dims, scale: previous.scale * 2, rgba: data };
+      this.filterRegion(previous, target, [0, 0, 0], dims.map(n => n - 1));
+      previous = target;
       levels.push(previous);
     }
     this.levels = levels;
     return levels;
+  }
+
+  private filterRegion(previous: Level, target: Level, first: readonly number[], last: readonly number[]): void {
+    const { dimensions: dims, rgba: data } = target;
+    for (let z = first[2]; z <= last[2]; z++) for (let y = first[1]; y <= last[1]; y++) for (let x = first[0]; x <= last[0]; x++) {
+      const dest = indexOf(x, y, z, dims);
+      data.fill(0, dest, dest + 4);
+      let cells = 0;
+      for (let dz = 0; dz < 2; dz += 1) for (let dy = 0; dy < 2; dy += 1) for (let dx = 0; dx < 2; dx += 1) {
+        const sx = x * 2 + dx; const sy = y * 2 + dy; const sz = z * 2 + dz;
+        if (sx >= previous.dimensions[0] || sy >= previous.dimensions[1] || sz >= previous.dimensions[2]) continue;
+        const source = indexOf(sx, sy, sz, previous.dimensions);
+        // An odd-sized edge cell covers fewer base cells. Weighting by its
+        // actual footprint preserves the volume average at every level.
+        const weight = Math.min(previous.scale, this.resolution[0] - sx * previous.scale)
+          * Math.min(previous.scale, this.resolution[1] - sy * previous.scale)
+          * Math.min(previous.scale, this.resolution[2] - sz * previous.scale);
+        for (let channel = 0; channel < 4; channel += 1) data[dest + channel] += previous.rgba[source + channel] * weight;
+        cells += weight;
+      }
+      for (let channel = 0; channel < 4; channel += 1) data[dest + channel] /= cells;
+    }
   }
 
   private sampleLevel(level: Level, position: VoxelVector3): [number, number, number, number] {

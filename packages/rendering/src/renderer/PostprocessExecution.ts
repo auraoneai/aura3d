@@ -1,6 +1,9 @@
+import { webgpuTaaEligible } from "./webgpuTaaEligible";
+import { toneCurveUniform } from "../output/customToneCurve";
 // PR 0b-2 carve-out (CONTRACTS.md §3.3) — verbatim move from Renderer.ts; 0 changed logic lines.
 // File: packages/rendering/src/renderer/PostprocessExecution.ts — owner lane 03.
 
+import { resolveOutputPasses } from "./resolveOutputPasses";
 import { resolveHdrGradeUniforms, type HdrGradeInput } from "./hdrGradeUniforms";
 import { standardizeDepthReadback } from "./FrameDepthConvention";
 import type { RenderItem } from "../ForwardPass";
@@ -20,7 +23,7 @@ import { validateWebGPUDepthOfFieldOptions } from "../post/WebGPUDepthOfField";
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } from "./OutlineTargets";
-import { executePostGraphWebGL2 } from "../webgl2/LegacyPost";
+import { webgl2Identity } from "../webgl2/DeviceIdentity";
 import { nativeDofDisplayStagesFor } from "../webgpu/NativeDofDisplayPlan";
 import type { TemporalGpuBindings } from "../TemporalHistory";
 import { markTaaHistoryWritten, markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
@@ -179,6 +182,11 @@ export function postV2ModulesReady(): Promise<void> {
 
 export function collectPostprocess(source: RenderSource | Iterable<RenderItem> | Scene): RendererPostProcessOptions | undefined {
   if (source instanceof Scene || isIterable(source)) return undefined;
+  // Weighted colour must be composited in linear space before presentation.
+  // An explicit postprocess:false keeps the caller's direct route.
+  if (source.transparencyMode === "weighted" && source.postprocess === undefined) {
+    return { sampleCount: 1, toneMapping: { operator: "linear" } };
+  }
   if (source.postprocess === true) return {};
   if (!source.postprocess) return undefined;
   return source.postprocess;
@@ -202,8 +210,9 @@ export function webgpuDepthOfFieldRequested(device: RenderDevice, postprocess: R
   return value !== undefined && value !== false;
 }
 
-type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeIndirectLight" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
+type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "keepDofTargetsWarm" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeIndirectLight" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
   readonly nativeSmaa?: boolean;
+  readonly smaaEdgeMode?: PostPipelineOptions["smaaEdgeMode"];
   readonly customPasses?: readonly PostPassDescriptor[];
   readonly cameraFrame?: RendererPostProcessOptions["cameraFrame"];
 };
@@ -217,8 +226,7 @@ export function nativeDofConflicts(postprocess: RendererPostProcessOptions, pipe
   const add = (condition: unknown, name: string): void => { if (condition) conflicts.push(name); };
   // The native chain runs in the WebGL2 v2 order around DoF: after-depth customs, S2 AO, S3 SSR, S4 god rays,
   // before/after-taa customs, S6 DoF, S7 motion blur (WebGPUDevice.presentLdrPostprocess), so those combine.
-  const nativeTaa = Boolean(postprocess.temporal && postprocess.taa && (pipeline.taa || pipeline.antiAliasing === "taa")
-    && (postprocess.sampleCount ?? 1) === 1 && postprocess.execution !== "cpu-deterministic");
+  const nativeTaa = webgpuTaaEligible(postprocess, pipeline);
   add(pipeline.taa && !nativeTaa, "taa");
   // MSAA: the 4x producer is resolved into the single-sample DoF source when the frame is sealed.
   // SMAA 1x and FXAA both run as native WGSL post-tonemap display AA stages on WebGPU.
@@ -522,13 +530,14 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
   const needsCameraFrame = postprocess.execution !== "cpu-deterministic" && postprocess.cameraFrame !== undefined
     && (Boolean(postprocess.outline && outlineTargetsOf(postprocess.outline) === null) || v2CustomPassesNeedDepth(pipeline, context?.scopeId));
   const cameraFrame = needsCameraFrame ? postprocess.cameraFrame : undefined;
-  if (!effects?.length && !frame && autoExposure === undefined && !nativeDepthOfField && !nativeSceneDepthOfField && !nativeAmbientOcclusion && !nativeIndirectLight && !nativeLut && !nativeDofDisplay && !nativeHdrGrade && !nativeSmaa && !customPasses && !cameraFrame) return undefined;
+  if (!pipeline?.keepDofTargetsWarm && !effects?.length && !frame && autoExposure === undefined && !nativeDepthOfField && !nativeSceneDepthOfField && !nativeAmbientOcclusion && !nativeIndirectLight && !nativeLut && !nativeDofDisplay && !nativeHdrGrade && !nativeSmaa && !customPasses && !cameraFrame) return undefined;
   return { ...(effects?.length ? { nativeEffects: effects } : {}), ...(frame ? { postFrameContext: frame as NonNullable<WebgpuNativePostOptions["postFrameContext"]> } : {}),
     ...(autoExposure !== undefined ? { autoExposure: autoExposure as NonNullable<WebgpuNativePostOptions["autoExposure"]> } : {}),
+    ...(pipeline?.keepDofTargetsWarm === true ? { keepDofTargetsWarm: true } : {}),
     ...(nativeDepthOfField ? { nativeDepthOfField } : {}), ...(nativeSceneDepthOfField ? { nativeSceneDepthOfField } : {}),
     ...(nativeDofDisplay ? { nativeDofDisplay } : {}), ...(nativeLut ? { nativeLut } : {}), ...(nativeHdrGrade ? { nativeHdrGrade } : {}),
     ...(nativeIndirectLight ? { nativeIndirectLight } : {}),
-    ...(nativeAmbientOcclusion ? { nativeAmbientOcclusion } : {}), ...(nativeSmaa ? { nativeSmaa: true } : {}),
+    ...(nativeAmbientOcclusion ? { nativeAmbientOcclusion } : {}), ...(nativeSmaa ? { nativeSmaa: true, smaaEdgeMode: pipeline?.smaaEdgeMode } : {}),
     ...(customPasses ? { customPasses } : {}), ...(cameraFrame ? { cameraFrame } : {}) };
 }
 
@@ -627,7 +636,7 @@ function withWebgpuExposureOutputPass(passes: readonly RendererPostProcessPassPl
 function webgpuOutputPolicyRequested(device: RenderDevice, postprocess: RendererPostProcessOptions): boolean {
   if (device.kind !== "webgpu" || !postprocess.v2 || !postprocess.pipeline || typeof postprocess.pipeline !== "object") return false;
   const pipeline = postprocess.pipeline as PostPipelineOptions;
-  return pipeline.outputColorSpace !== undefined || pipeline.alphaMode !== undefined;
+  return pipeline.outputColorSpace !== undefined || pipeline.alphaMode !== undefined || pipeline.toneMapping === "custom";
 }
 
 /**
@@ -709,6 +718,7 @@ function webgpuOutputDefaults(device: RenderDevice, postprocess: RendererPostPro
   }
   return { outputColorSpace: active,
     ...(pipeline?.toneMapping !== undefined ? { operator: pipeline.toneMapping } : {}),
+    ...(pipeline?.toneMapping === "custom" ? { operator: "linear", customToneCurve: toneCurveUniform(pipeline.customToneCurve) } : {}),
     ...(pipeline?.exposure !== undefined ? { exposure: pipeline.exposure } : {}),
     ...(pipeline?.alphaMode ? { alphaMode: pipeline.alphaMode } : {}) };
 }
@@ -834,7 +844,7 @@ function v2PipelineNeedsDepth(pipeline: unknown): boolean {
  */
 function v2CustomPassesNeedDepth(pipeline: unknown, postScopeId?: object): boolean {
   const bag = pipeline !== null && typeof pipeline === "object" ? (pipeline as { customPasses?: readonly PostPassDescriptor[] }).customPasses : undefined;
-  const wantsDepth = (pass: PostPassDescriptor): boolean => pass.postScopeMatches?.(postScopeId) !== false && pass.inputs.includes("depth");
+  const wantsDepth = (pass: PostPassDescriptor): boolean => pass.postScopeMatches?.(postScopeId) !== false && (pass.inputs.includes("depth") || pass.inputs.includes("normal"));
   return Boolean(bag?.some(wantsDepth)) || registeredPostPasses().some(wantsDepth);
 }
 
@@ -995,7 +1005,7 @@ export class RendererPostprocessPipeline {
       throw new RenderDeviceError("Linear WebGPU canvas output requires an opaque presentation surface", "OUTPUT_ALPHA_MODE_UNAVAILABLE");
     }
     device.presentLdrPostprocess(current, {
-      passes: [{ name: "tone-mapping", options: { operator: "linear", exposure: 1, whitePoint: 1 } }],
+      passes: [{ name: "tone-mapping", options: { operator: "linear", exposure: outputDefaults.exposure ?? 1, whitePoint: 1 } }],
       ...nativePost,
       toneMappingDefaults: { ...outputDefaults, alphaMode: "opaque" }
     });
@@ -1100,6 +1110,9 @@ export class RendererPostprocessPipeline {
     const token = postprocess.postFrameContext?.diagnosticToken;
     const declined = postV2SeamDeclineReason(this.host.device.kind, postprocess, passes, isHdrRenderTarget(current));
     if (declined !== null) {
+      if (this.host.device.kind !== "webgpu" && (postprocess.pipeline as PostPipelineOptions | undefined)?.toneMapping === "custom") {
+        throw new RenderDeviceError("Custom tone curves require native output", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE", { reason: declined });
+      }
       if (postprocessPreservesAlpha(postprocess)) {
         throw new RenderDeviceError("POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE: the requested alpha policy cannot use the legacy postprocess fallback", "POSTPROCESS_OUTPUT_POLICY_UNAVAILABLE", { reason: declined });
       }
@@ -1139,7 +1152,8 @@ export class RendererPostprocessPipeline {
       (postprocess.taa as { temporal?: TemporalGpuBindings } | undefined)?.temporal ??
       (postprocess.motionBlur as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
     const deferHistory = this.host.deferViewPostHistory;
-    executePostGraphWebGL2(host, current, {
+    if (!webgl2Identity) throw new RenderDeviceError("PostGraph v2 requires a WebGL2 device host.", "POST_GRAPH_V2_UNSUPPORTED");
+    webgl2Identity.executePostGraphWebGL2(host, current, {
       pipeline,
       passes: descriptors,
       ...(v2Modules ? { v2: v2Modules } : {}),
@@ -1204,6 +1218,7 @@ export class RendererPostprocessPipeline {
     if (sceneDepth && forwardTarget) webgl2DeviceHost(device)?.resolveMultisampleTarget(forwardTarget as Parameters<WebGL2DeviceHost["resolveMultisampleTarget"]>[0]);
     const outline = (typeof postprocess.outline === "object" ? postprocess.outline : {}) as OutlineTargetOptions;
     outlineTargetPassFor(device).execute({
+      ...outline,
       items: frame.items,
       timeSeconds: frame.timeSeconds,
       targets,
@@ -1214,10 +1229,7 @@ export class RendererPostprocessPipeline {
       depthRange: postprocess.cameraFrame ? { near: postprocess.cameraFrame.near, far: postprocess.cameraFrame.far } : undefined,
       width: this.host.width,
       height: this.host.height,
-      ...(outline.color ? { color: outline.color } : {}),
-      ...(outline.hiddenInkColor ? { hiddenInkColor: outline.hiddenInkColor } : {}),
       ...(outline.width !== undefined ? { radius: outline.width } : {}),
-      ...(outline.opacity !== undefined ? { opacity: outline.opacity } : {}),
       sceneDepth,
       output: outputTarget ?? null
     });
@@ -1229,6 +1241,7 @@ export class RendererPostprocessPipeline {
     if (!current) {
       throw new RenderDeviceError("Renderer postprocess missing forward render target", "POSTPROCESS_TARGET_MISSING");
     }
+    postprocess = resolveOutputPasses(postprocess);
     const nativePost = withWebgpuDepthStages(this.host.device, postprocess, webgpuNativePostOptions(this.host.device, postprocess, current));
     if (webgpuOutputPolicyRequested(this.host.device, postprocess) && postprocess.execution === "cpu-deterministic") {
       throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
@@ -1411,6 +1424,7 @@ export class RendererPostprocessPipeline {
     if (!current) {
       throw new RenderDeviceError("Renderer postprocess missing forward render target", "POSTPROCESS_TARGET_MISSING");
     }
+    postprocess = resolveOutputPasses(postprocess);
     const nativePost = withWebgpuDepthStages(this.host.device, postprocess, webgpuNativePostOptions(this.host.device, postprocess, current));
     if (webgpuOutputPolicyRequested(this.host.device, postprocess) && postprocess.execution === "cpu-deterministic") {
       throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");

@@ -213,6 +213,28 @@ describe("generate-resolution-maps", () => {
     expect(addons.exports["./utils/WorkerPool"].import).toBe("./dist/utils/WorkerPool.js");
   });
 
+  it("keeps the full physics barrel under browser conditions and defers only the readiness bridge", () => {
+    const root = process.cwd();
+    const registry = JSON.parse(readFileSync(join(root, "aura.exports.json"), "utf8")) as AuraExportsFile;
+    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    const expected = {
+      types: "./dist/physics/index.d.ts",
+      browser: "./dist/engine/public/browser-physics.js",
+      import: "./dist/physics/index.js",
+      default: "./dist/physics/index.js"
+    };
+    expect(buildPackageExports(registry)["./physics"]).toEqual(expected);
+    expect(manifest.exports["./physics"]).toEqual(expected);
+    expect(Object.keys(manifest.exports["./physics"])).toEqual(Object.keys(expected));
+    // The barrel imports this bridge. Resolving the bridge back to the public
+    // browser entry would introduce a cycle through the full physics barrel.
+    expect(manifest.imports["#aura3d/ensure-physics"]).toEqual({
+      browser: "./dist/engine/public/browser-physics-init.js",
+      default: "./dist/physics/ensure.js"
+    });
+    expect(manifest.imports["#aura3d/legacy-physics-access"].browser).toBe("./dist/engine/public/browser-physics-access.js");
+  });
+
   it("keeps the engine lighting entrypoint on the same internalized module as the root runtime", () => {
     const aura = JSON.parse(readFileSync(join(process.cwd(), "aura.exports.json"), "utf8")) as AuraExportsFile;
     expect(aura.entries["./lighting"]).toEqual({ source: "packages/rendering/src/lighting/index.ts", conditions: true });

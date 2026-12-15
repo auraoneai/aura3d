@@ -19,6 +19,9 @@ export interface ShaderFailureSourceLine {
 }
 
 export interface ShaderFailureLocation {
+  /** Driver-reported one-based column and span when available. */
+  readonly column?: number;
+  readonly length?: number;
   readonly line: number;
   readonly message: string;
   /** Line in the author's own source when it could be mapped back from the assembled program. */
@@ -27,6 +30,8 @@ export interface ShaderFailureLocation {
 }
 
 export interface ShaderFailureRecord {
+  /** Scene draw label or the affected post stage / generated pipeline identity. */
+  readonly drawId?: string;
   readonly code: ShaderFailureCode;
   readonly material: string;
   readonly shaderKey: string;
@@ -148,8 +153,17 @@ function diagRequested(): boolean {
   }
 }
 
-export function getShaderFailures(store: ShaderFailureStore = legacyStore): readonly ShaderFailureRecord[] {
-  return [...store.records.values()];
+function hasDrawId(record: ShaderFailureRecord): record is Required<ShaderFailureRecord> {
+  return typeof record.drawId === "string";
+}
+
+// A store restored from a previous release can contain records without draw labels.
+function attributedFailure(record: ShaderFailureRecord): Required<ShaderFailureRecord> {
+  return hasDrawId(record) ? record : { ...record, drawId: sanitizeShaderDiagnosticText(record.material) };
+}
+
+export function getShaderFailures(store: ShaderFailureStore = legacyStore): readonly Required<ShaderFailureRecord>[] {
+  return Array.from(store.records.values(), attributedFailure);
 }
 
 export function clearShaderFailures(store: ShaderFailureStore = legacyStore): void {
@@ -182,9 +196,10 @@ export function formatShaderFailure(record: ShaderFailureRecord): string {
 }
 
 /** Records a failure; returns true the first time this (shader, stage) fails (callers log once). */
-export function recordShaderFailure(record: ShaderFailureRecord, store: ShaderFailureStore = legacyStore): { readonly first: boolean; readonly record: ShaderFailureRecord } {
-  const safeRecord: ShaderFailureRecord = {
+export function recordShaderFailure(record: ShaderFailureRecord, store: ShaderFailureStore = legacyStore): { readonly first: boolean; readonly record: Required<ShaderFailureRecord> } {
+  const safeRecord: Required<ShaderFailureRecord> = {
     ...record,
+    drawId: sanitizeShaderDiagnosticText(record.drawId ?? record.material),
     material: sanitizeShaderDiagnosticText(record.material),
     shaderKey: sanitizeShaderDiagnosticText(record.shaderKey),
     message: sanitizeShaderDiagnosticText(record.message),
@@ -199,7 +214,7 @@ export function recordShaderFailure(record: ShaderFailureRecord, store: ShaderFa
   const existing = store.records.get(key);
   if (existing) {
     existing.count += 1;
-    return { first: false, record: existing };
+    return { first: false, record: attributedFailure(existing) };
   }
   if (store.records.size >= MAX_RECORDS) store.records.delete(store.records.keys().next().value as string);
   store.records.set(key, safeRecord);
@@ -217,6 +232,7 @@ export function parseShaderLog(log: string): { readonly line: number; readonly m
     if (!text) continue;
     let match = /^ERROR:\s*\d+:(\d+):\s*(.*)$/i.exec(text);
     if (!match) match = /^\d+\((\d+)\)\s*:\s*error\s*[A-Za-z0-9]*:?\s*(.*)$/i.exec(text);
+    if (!match) match = /(?:^|\s)(?:wgsl:)?(\d+):\d+:\s*error:?\s*(.*)$/i.exec(text);
     if (match) out.push({ line: Number(match[1]), message: (match[2] ?? "").trim() });
   }
   return out;
@@ -262,22 +278,26 @@ export function isShaderFailureError(error: unknown): boolean {
 /** Builds the structured record from a device error plus the program sources that produced it. */
 export function buildShaderFailure(
   error: unknown,
-  material: { readonly name: string; readonly shaderKey: string },
+  material: { readonly name: string; readonly shaderKey: string; readonly drawId?: string },
   sources: ShaderFailureSources,
   mode: ShaderFailureMode
-): ShaderFailureRecord {
+): Required<ShaderFailureRecord> {
   let err: DeviceErrorLike = {};
   let details: Readonly<Record<string, unknown>> = {};
   let rawLog: unknown;
   let stageDetail: unknown;
   let marker: unknown;
   let errorCode: unknown;
+  let line: unknown, column: unknown, length: unknown;
   try {
     err = error && typeof error === "object" ? error as DeviceErrorLike : {};
     details = err.details ?? {};
     rawLog = details.log ?? err.message ?? (typeof error === "string" ? error : "Shader failure");
     stageDetail = details.stage;
     marker = details.marker;
+    line = details.line;
+    column = details.column;
+    length = details.length;
     errorCode = err.code;
   } catch {
     rawLog = "Shader failure (details unavailable)";
@@ -289,13 +309,19 @@ export function buildShaderFailure(
     errorCode === "SHADER_LINK_FAILED" ? "CUSTOM_SHADER_LINK_FAILED" : errorCode === "WGSL_PROGRAM_MISSING" ? "CUSTOM_SHADER_WGSL_MISSING" : "CUSTOM_SHADER_COMPILE_FAILED";
   const locations: ShaderFailureLocation[] = [];
   if (code === "CUSTOM_SHADER_COMPILE_FAILED") {
-    for (const parsed of parseShaderLog(log).slice(0, 5)) {
+    const parsedLog = parseShaderLog(log);
+    if (!parsedLog.length && typeof line === "number" && Number.isSafeInteger(line) && line > 0) {
+      parsedLog.push({ line, message: log });
+    }
+    for (const parsed of parsedLog.slice(0, 5)) {
       const source = (stage === "vertex" ? sources.vertex : stage === "fragment" ? sources.fragment : sources.fragment ?? sources.vertex)?.slice(0, 65536);
       const authored = (stage === "vertex" ? sources.authored?.vertex : sources.authored?.fragment)?.slice(0, 65536);
       const offset = source && authored ? authoredLineOffset(source, authored) : undefined;
       const authoredLine = offset !== undefined && parsed.line > offset ? parsed.line - offset : undefined;
       locations.push({
         line: parsed.line,
+        ...(line === parsed.line && typeof column === "number" && Number.isSafeInteger(column) && column > 0 ? { column } : {}),
+        ...(line === parsed.line && typeof length === "number" && Number.isSafeInteger(length) && length > 0 ? { length } : {}),
         message: parsed.message,
         ...(authoredLine !== undefined ? { authoredLine } : {}),
         window: source ? sourceWindow(source, parsed.line) : []
@@ -306,7 +332,7 @@ export function buildShaderFailure(
     code === "CUSTOM_SHADER_WGSL_MISSING"
       ? `material "${material.name}" has no WGSL program, so it cannot draw on WebGPU (marker ${typeof marker === "string" ? marker : "unknown"})`
       : log.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 3).join(" | ");
-  return { code, material: material.name, shaderKey: material.shaderKey, stage, message, log, locations, mode, count: 1 };
+  return { code, drawId: material.drawId ?? material.name, material: material.name, shaderKey: material.shaderKey, stage, message, log, locations, mode, count: 1 };
 }
 
 /** Multi-line console text for a failure: summary, driver log lines with source windows, and what happens next. */
@@ -321,12 +347,12 @@ export function describeShaderFailure(record: ShaderFailureRecord, consequence: 
 /** Records a failure and logs it once (console.error). Returns the stored record. */
 export function reportShaderFailure(
   error: unknown,
-  material: { readonly name: string; readonly shaderKey: string },
+  material: { readonly name: string; readonly shaderKey: string; readonly drawId?: string },
   sources: ShaderFailureSources,
   mode: ShaderFailureMode,
   consequence: string,
   store: ShaderFailureStore = legacyStore
-): ShaderFailureRecord {
+): Required<ShaderFailureRecord> {
   const { first, record } = recordShaderFailure(buildShaderFailure(error, material, sources, mode), store);
   if (first) {
     console.error(describeShaderFailure(record, sanitizeShaderDiagnosticText(consequence)));

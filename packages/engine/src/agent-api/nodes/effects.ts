@@ -1,8 +1,11 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import type { OutlineStyle } from "@aura3d/rendering";
+import { outlineStyleOf } from "./outlineTargets.js";
 import { reflectionFields, type MirrorReflectionOptions } from "../ssrSelection.js";
 import type { AuraAssetRef, AuraEffectNode, AuraTextureRef, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
+import type { BloomBuilderOptions } from "./effects.post.js";
 import { effects } from "../nodes/effects.composite.js";
 import { createBeamDescriptor, resolveFlipbookUv } from "@aura3d/rendering";
 import type { AuraBlendMode } from "@aura3d/rendering/contracts";
@@ -101,7 +104,7 @@ export type AuraScreenSpaceReflectionsOptions = MirrorReflectionOptions & Omit<A
   readonly thickness?: number;
 };
 /** GU47 E-E: `effects.outline` options (adds `targets`: node names written to the outline ID mask; behaviour in E-E). */
-export type AuraOutlineOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly targets?: readonly string[] };
+export type AuraOutlineOptions = OutlineStyle & Omit<AuraEffectNode, "kind" | "effect"> & { readonly targets?: readonly string[] };
 
 /**
  * Record a GU47 option field on the node only when the caller passed it, so
@@ -185,19 +188,14 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       )
     );
   },
-  cinematicBloom: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
+  cinematicBloom: (options: BloomBuilderOptions = {}) =>
     effects.bloom({
+      ...options,
       intensity: options.intensity ?? 0.58,
       color: options.color ?? "#7dfcff",
       radius: options.radius ?? 0.42,
       threshold: options.threshold ?? 0.72,
-      antiBlowout: options.antiBlowout ?? true,
-      // 6.0: no default `maxIntensity`. It caps the luminance feeding bloom, and the old 0.92 sat barely above the 0.72
-      // threshold (raised thresholds bloomed nothing). Authored values still apply.
-      ...(options.maxIntensity !== undefined ? { maxIntensity: options.maxIntensity } : {}),
-      ...(options.quality !== undefined ? { quality: options.quality } : {}),
-      ...(options.softKnee !== undefined ? { softKnee: options.softKnee } : {}),
-      ...(options.shoulder !== undefined ? { shoulder: options.shoulder } : {})
+      antiBlowout: options.antiBlowout ?? true
     }),
   /**
    * A5 volumetric fog (muse3jsparity-PRD): builds a DISTINCT "volumetric-fog"
@@ -237,6 +235,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       width: options.width ?? 3,
       threshold: options.threshold ?? 0.12,
       intensity: options.intensity ?? 0.9,
+      ...outlineStyleOf(options),
       ...(options.hiddenInkColor !== undefined ? { hiddenInkColor: options.hiddenInkColor } : {})
     }, "targets", options.targets !== undefined ? [...options.targets] : undefined)),
   /**

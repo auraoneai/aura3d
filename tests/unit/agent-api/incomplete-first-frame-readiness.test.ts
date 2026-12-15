@@ -1,3 +1,4 @@
+// invariant: Production readiness must reflect pending program draws even when the mocked frame callback succeeds.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 

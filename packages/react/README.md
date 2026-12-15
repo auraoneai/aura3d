@@ -1,7 +1,7 @@
 # @aura3d/react
 
 `@aura3d/react` connects React components to the public `@aura3d/engine`
-scene API. The declared peers are React 18 or 19 and `@aura3d/engine` `^5.6.0`.
+scene API. Use React 18 or 19 and the `@aura3d/engine` peer range in [package.json](./package.json).
 For the complete readiness contract, use an engine with `app.readiness()`.
 The package ships an ES module and TypeScript declarations. Its model nodes
 use generated `AuraAssetRef<"model">` values from the typed asset pipeline.
@@ -21,6 +21,8 @@ otherwise it reports `legacy-renderer-unavailable`. The older API cannot
 express every cancellation and failure distinction available in newer engines.
 The adapter disposes the app and removes its pointer listeners on cleanup,
 including the cleanup between React StrictMode's development mount passes.
+When React reuses a canvas element, the next app waits for the previous
+app’s asynchronous teardown. Other canvases can mount independently.
 Late readiness from an older scene or an unmounted app is ignored.
 
 Pass `onError(error)` to handle a renderer creation, readiness or scene update
@@ -60,15 +62,34 @@ releases it when its subscribers leave.
 
 An imperative handle is published once the renderer is ready (`handleRef`, or `AuraCanvasWithRef` with a plain
 `ref`), and cleared to `null` on unmount. It is the same object for the life of the app, including `setScene`
-changes:
+changes. This component rotates a mounted cube without rebuilding its scene.
 
-```ts
-const handleRef = useRef<AuraCanvasHandle | null>(null);
-<AuraCanvas scene={builtScene} handleRef={handleRef} onAppChange={(app) => ...} />
-handleRef.current?.update("cube", { rotation: [0, angle, 0], position: [x, 0.5, 0] }); // no render, no setScene
-handleRef.current?.writeInstances("fleet", matrices, count);
-const off = handleRef.current?.onFrame((frame) => ...);
+```tsx
+import { useRef } from "react";
+import { lights, primitives, scene } from "@aura3d/engine";
+import { AuraCanvas, type AuraCanvasHandle } from "@aura3d/react";
+
+const builtScene = scene()
+  .add(lights.ambient({ intensity: 1 }))
+  .add(primitives.box({}).runtime({ id: "cube" }));
+
+export function CubePreview() {
+  const handle = useRef<AuraCanvasHandle | null>(null);
+  const angle = useRef(0);
+  function turn() {
+    if (!handle.current) return;
+    angle.current += Math.PI / 4;
+    handle.current.update("cube", { rotation: [0, angle.current, 0] });
+  }
+  return <>
+    <AuraCanvas scene={builtScene} handleRef={handle} />
+    <button type="button" onClick={turn}>Rotate cube</button>
+  </>;
+}
 ```
+
+For instanced meshes, use `handle.writeInstances(id, matrices, count)`. The
+function returned by `handle.onFrame(callback)` cancels that subscription.
 
 `scene` accepts a builder made with the engine API (nodes tagged `.runtime({ id })`), since declarative children
 can only describe models, cameras, lights and effects. From a child of the canvas,

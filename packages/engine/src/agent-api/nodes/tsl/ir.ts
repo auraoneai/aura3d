@@ -12,9 +12,9 @@ import { parseAuraColorSrgb } from "../../color.js";
 import { matrixDeterminant, matrixInverse, matrixMultiply, matrixTimesVector, matrixTranspose, vectorTimesMatrix } from "./matrix.js";
 
 export type TslType = "float" | "int" | "bool" | "vec2" | "vec3" | "vec4" | "sampler2D" | "mat2" | "mat3" | "mat4";
-export type TslSceneInput = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular";
+export type TslSceneInput = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular";
 export const SCENE_INPUT_TYPES: Record<TslSceneInput, TslType> = {
-  sceneAmbient: "vec3", sceneDiffuse: "vec3", sceneSpecular: "vec3"
+  sceneLightCount: "float", sceneAmbient: "vec3", sceneDiffuse: "vec3", sceneSpecular: "vec3"
 };
 for (let slot = 0; slot < 64; slot++) {
   SCENE_INPUT_TYPES[`sceneLightDirection${slot}`] = "vec3";
@@ -24,7 +24,7 @@ for (let slot = 0; slot < 64; slot++) {
 export type TslBuiltinName = TslSceneInput | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
   // r187 parity (s12)
   | "modelWorldMatrix" | "modelNormalMatrix" | "cameraViewMatrix" | "cameraProjectionMatrix"
-  | "uv1" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing";
+  | "uv1" | "uv2" | "instanceIndex" | "depth" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing";
 
 export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   ...SCENE_INPUT_TYPES,
@@ -39,7 +39,7 @@ export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   modelNormalMatrix: "mat3",
   cameraViewMatrix: "mat4",
   cameraProjectionMatrix: "mat4",
-  uv1: "vec2",
+  uv1: "vec2", uv2: "vec2", instanceIndex: "float", depth: "float",
   vertexColor: "vec4",
   screenCoordinate: "vec2",
   screenSize: "vec2",
@@ -55,9 +55,10 @@ export type TslUnaryOp =
   | "trunc" | "round" | "degrees" | "radians" | "dFdx" | "dFdy" | "fwidth" | "hash" | "bitNot" | "floatBitsToInt" | "intBitsToFloat"
   | "transpose" | "determinant" | "inverse";
 export type TslBinaryOp =
+  | "lightProbeGrid"
   | "add" | "sub" | "mul" | "div" | "mod" | "pow" | "min" | "max" | "step" | "dot" | "cross" | "distance" | "atan2"
   | "lessThan" | "greaterThan" | "lessThanEqual" | "greaterThanEqual" | "equal" | "notEqual" | "and" | "or"
-  | "reflect" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight";
+  | "reflect" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight";
 export type TslTernaryOp = "mix" | "smoothstep" | "clamp" | "select" | "refract" | "faceForward";
 export type TslOpName = TslUnaryOp | TslBinaryOp | TslTernaryOp;
 
@@ -83,7 +84,7 @@ export type TslNodeData =
   | { readonly k: "element"; readonly array: TslUniformArray; readonly index: TslNode }
   | { readonly k: "var"; readonly init: TslNode }
   | { readonly k: "loopIndex" }
-  | { readonly k: "call"; readonly operationId?: string; readonly block: TslBlock; readonly result: TslNode; readonly args: readonly TslNode[] };
+  | { readonly k: "call"; readonly native?: import("./stageFunctions.js").PairedExpression; readonly operationId?: string; readonly block: TslBlock; readonly result: TslNode; readonly args: readonly TslNode[] };
 
 export type TslInput = TslNode | number | boolean | readonly number[] | string;
 
@@ -526,6 +527,10 @@ function matrixOpType(name: TslOpName, types: readonly TslType[]): TslType {
 }
 
 export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType {
+  if (name === "lightProbeGrid") {
+    if (!args.every(arg => arg.type === "vec3")) return tslError("tsl-type-mismatch", "lightProbeGrid needs a vec3 world position and normal");
+    return "vec3";
+  }
   const types = args.map((arg) => arg.type);
   if ((name === "add" || name === "sub" || name === "mul") && types.some(isMat)) return matrixOpType(name, types);
   switch (name) {
@@ -561,7 +566,7 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
     case "bitNot":
       if (types[0] !== "int") tslError("tsl-type-mismatch", "bitNot() needs an int operand");
       return "int";
-    case "bitAnd": case "bitOr": case "bitXor": case "shiftLeft": case "shiftRight":
+    case "modInt": case "bitAnd": case "bitOr": case "bitXor": case "shiftLeft": case "shiftRight":
       if (types[0] !== "int" || types[1] !== "int") tslError("tsl-type-mismatch", `${name}() needs two int operands (convert with int())`);
       return "int";
     case "reflect": case "faceForward": {
@@ -614,13 +619,13 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
 export const ARITY: Readonly<Record<TslOpName, number>> = {
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1, normalize: 1,
   saturate: 1, oneMinus: 1, negate: 1, length: 1, not: 1, toFloat: 1, toInt: 1,
-  add: 2, sub: 2, mul: 2, div: 2, mod: 2, pow: 2, min: 2, max: 2, step: 2, dot: 2, cross: 2, distance: 2, atan2: 2,
+  add: 2, sub: 2, mul: 2, div: 2, mod: 2, pow: 2, min: 2, max: 2, step: 2, dot: 2, cross: 2, lightProbeGrid: 2, distance: 2, atan2: 2,
   lessThan: 2, greaterThan: 2, lessThanEqual: 2, greaterThanEqual: 2, equal: 2, notEqual: 2, and: 2, or: 2,
   mix: 3, smoothstep: 3, clamp: 3, select: 3,
   asin: 1, acos: 1, atan: 1, sinh: 1, cosh: 1, tanh: 1, asinh: 1, acosh: 1, atanh: 1, exp2: 1, log2: 1, inverseSqrt: 1,
   trunc: 1, round: 1, degrees: 1, radians: 1, dFdx: 1, dFdy: 1, fwidth: 1, hash: 1, bitNot: 1, floatBitsToInt: 1, intBitsToFloat: 1,
   transpose: 1, determinant: 1, inverse: 1,
-  reflect: 2, bitAnd: 2, bitOr: 2, bitXor: 2, shiftLeft: 2, shiftRight: 2,
+  reflect: 2, modInt: 2, bitAnd: 2, bitOr: 2, bitXor: 2, shiftLeft: 2, shiftRight: 2,
   refract: 3, faceForward: 3
 };
 
@@ -629,7 +634,7 @@ export function op(name: TslOpName, ...inputs: TslInput[]): TslNode {
   if (inputs.length !== ARITY[name]) tslError("invalid-tsl-graph", `${name}() takes ${ARITY[name]} argument(s), got ${inputs.length}`);
   const args = inputs.map((input) => toNode(input));
   const type = opResultType(name, args);
-  if (args.every((arg) => arg.data.k === "const")) {
+  if (name !== "lightProbeGrid" && args.every((arg) => arg.data.k === "const")) {
     const folded = evalOp(name, args.map((arg) => ({ type: arg.type, value: (arg.data as { value: readonly number[] }).value })), type);
     return constNode(type, folded);
   }
@@ -796,6 +801,7 @@ export function evalOp(name: TslOpName, args: readonly TslValue[], resultType: T
       return [hashScratch.getFloat32(0)];
     case "hash": return [tslHashValue(values[0]![0]!)];
     case "bitNot": return [~values[0]![0]!];
+    case "modInt": return [(values[0]![0]! % values[1]![0]!) || 0];
     case "bitAnd": return [values[0]![0]! & values[1]![0]!];
     case "bitOr": return [values[0]![0]! | values[1]![0]!];
     case "bitXor": return [values[0]![0]! ^ values[1]![0]!];

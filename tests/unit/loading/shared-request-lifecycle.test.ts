@@ -25,7 +25,7 @@ test("shared live handles respect decoder, request, bypass, eviction and clear",
   });
   const [a, b, c] = managers as [AssetManager, AssetManager, AssetManager];
   const url = "/same?key=secret";
-  const handles = await Promise.all([a.load(url), b.load(url)]);
+  const handles = [...await Promise.all([a.load(url), b.load(url)])];
   expect(handles[0]).toBe(handles[1]);
   expect(loader.load).toHaveBeenCalledTimes(1);
   const key = cacheScope.keys()[0]!;

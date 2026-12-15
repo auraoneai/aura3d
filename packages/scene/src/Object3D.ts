@@ -149,6 +149,14 @@ export class Mesh extends Object3D {
     if (options.renderable) this.renderable = toRenderable(options.renderable);
   }
 
+  /** Query using a renderer adapter such as raycast.mesh(item). Refresh the entire parent chain first. */
+  raycast<Ray, Hit>(ray: Ray, adapter: (mesh: Mesh, ray: Ray) => readonly Hit[]): readonly Hit[] {
+    if (!this.renderable) return [];
+    for (let node: SceneNode | null | undefined = this; node; node = node.parent) if (!node.visible) return [];
+    refreshWorldMatrix(this);
+    return adapter(this, ray);
+  }
+
   setRenderable(renderable: Renderable | RenderableDescriptor): this {
     this.renderable = toRenderable(renderable);
     return this;

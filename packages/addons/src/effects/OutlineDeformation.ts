@@ -10,6 +10,25 @@ function affine(values: RenderItem["modelMatrix"]): Mat4 {
   return Array.from(values) as Mat4;
 }
 
+export interface OutlineViewport {
+  /** Dimensions in framebuffer pixels. Supply the current raster matrix unless
+   * each item overrides its modelViewProjectionMatrix. */
+  readonly width: number;
+  readonly height: number;
+  readonly viewProjectionMatrix?: Float32Array | readonly number[];
+}
+
+function screenProjection(item: RenderItem, viewport: OutlineViewport) {
+  const { width, height, viewProjectionMatrix } = viewport;
+  if (![width, height].every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error("Invalid outline viewport dimensions");
+  const matrix = item.modelViewProjectionMatrix ?? viewProjectionMatrix;
+  if (!matrix || matrix.length !== 16 || !matrix.every(Number.isFinite)) throw new Error("Screen outline requires a finite projection");
+  const projection = Array.from(matrix) as Mat4;
+  const mvp = item.modelViewProjectionMatrix ? projection : multiplyMat4(projection, affine(item.modelMatrix));
+  const clip = multiplyMat4(mvp, affine(item.geometryMatrix));
+  return { width, height, clip, inverse: invertMat4(clip) };
+}
+
 function vertexBuffer(geometry: Geometry, semantic: "position" | "normal" | "joints" | "weights" | "joints1" | "weights1" | "uv" | "uv1" | "color"): VertexBuffer {
   const buffer = geometry.getAttributeBuffer(semantic);
   if (buffer.format.streams.find((stream) => stream.slot === buffer.bufferSlot)?.stepMode !== "vertex") {
@@ -42,9 +61,10 @@ function skinStreams(geometry: Geometry, skin: RenderItem["skinning"]) {
  * CPU snapshot of the same morph → skin order as the shared forward and depth shaders.
  * The shell keeps the model and geometry matrices but no second deformation binding.
  */
-export function writeOutlineVertices(item: RenderItem, output: VertexBuffer, width: number, world: boolean, mask?: OutlineMask): void {
+export function writeOutlineVertices(item: RenderItem, output: VertexBuffer, width: number, world: boolean, mask?: OutlineMask, viewport?: OutlineViewport): void {
   const { morphTargets, morphWeights, skinning } = item;
-  if (world && item.instanceTransforms) throw new Error("World-space outline width needs separate draws for instance transforms");
+  if ((world || viewport) && item.instanceTransforms) throw new Error("World and screen outline widths need separate draws for instance transforms");
+  const screen = viewport && screenProjection(item, viewport);
   const inverse = world ? invertMat4(multiplyMat4(affine(item.modelMatrix), affine(item.geometryMatrix))) : undefined;
   if ((morphTargets || morphWeights) && (!morphWeights || !morphTargets || morphTargets.length !== morphWeights.length || !morphWeights.every(Number.isFinite))) {
     throw new Error("Outline morph targets require matching finite weights");
@@ -111,10 +131,30 @@ export function writeOutlineVertices(item: RenderItem, output: VertexBuffer, wid
       }
       const length = Math.hypot(nx, ny, nz);
       if (!Number.isFinite(length) || length < 1e-12) throw new Error(`Outline vertex ${i} has a zero or non-finite normal`);
-      const d = width / length;
-      x += d * (m ? m[0] * nx + m[4] * ny + m[8] * nz : nx);
-      y += d * (m ? m[1] * nx + m[5] * ny + m[9] * nz : ny);
-      z += d * (m ? m[2] * nx + m[6] * ny + m[10] * nz : nz);
+      if (screen) {
+        // Transform the posed tangent plane by inverse transpose. Its XY
+        // coefficients are the normal in NDC. Normalize in the pixel grid,
+        // then pull the offset through the inverse at the same clip depth.
+        const { clip, inverse: inv } = screen;
+        const plane = -(nx * x + ny * y + nz * z);
+        const dx = (inv[0] * nx + inv[1] * ny + inv[2] * nz + inv[3] * plane) / screen.width;
+        const dy = (inv[4] * nx + inv[5] * ny + inv[6] * nz + inv[7] * plane) / screen.height;
+        const projected = Math.hypot(dx, dy);
+        const w = clip[3] * x + clip[7] * y + clip[11] * z + clip[15];
+        if (projected > 1e-12) {
+          const scale = 2 * width * w / projected;
+          const u = dx * scale / screen.width, v = dy * scale / screen.height;
+          const divisor = 1 + inv[3] * u + inv[7] * v;
+          x = (x + inv[0] * u + inv[4] * v) / divisor;
+          y = (y + inv[1] * u + inv[5] * v) / divisor;
+          z = (z + inv[2] * u + inv[6] * v) / divisor;
+        }
+      } else {
+        const d = width / length;
+        x += d * (m ? m[0] * nx + m[4] * ny + m[8] * nz : nx);
+        y += d * (m ? m[1] * nx + m[5] * ny + m[9] * nz : ny);
+        z += d * (m ? m[2] * nx + m[6] * ny + m[10] * nz : nz);
+      }
       if (![x, y, z].every(Number.isFinite)) throw new Error(`Invalid outline position at vertex ${i}`);
       output.setAttribute(i, "position", [x, y, z]);
       if (uv && uvs && mask?.texture) {

@@ -654,7 +654,14 @@ export class RendererFrameHooks {
     if (this.forwardTarget) {
       this.blackboard.set(PRD01_FORWARD_TARGET, this.forwardTarget);
     }
-    const cached = this.contextCache;
+    // The projection clip range belongs to the camera. Only the device knows
+    // the effective precision and storage after raster target selection.
+    const authored = this.input.camera?.depth;
+    const applied = authored && this.input.device.getDepthConvention?.();
+    const raster = applied && applied.mode === authored?.mode && applied.precision ? applied : authored;
+    const prior = this.contextCache?.context.camera?.depth;
+    const cached = prior?.precision === raster?.precision && prior?.depthStorage === raster?.depthStorage
+      && prior?.precisionReason === raster?.precisionReason ? this.contextCache : undefined;
     if (cached && cached.items === items && cached.depthTexture === depthTexture && cached.coverage === this.sceneDepthCoverage
       && cached.rasterViewportIsFull === this.rasterViewportIsFull) {
       this.input.onContext?.(cached.context);
@@ -672,7 +679,12 @@ export class RendererFrameHooks {
     context.frameIndex = this.frameIndex;
     if (this.input.cameraCut !== undefined) context.cameraCut = this.input.cameraCut;
     context.timeSeconds = this.timeSeconds;
-    context.camera = this.input.camera;
+    const effective = raster && authored && raster !== authored
+      ? { ...authored, precision: raster.precision, precisionReason: raster.precisionReason,
+          depthStorage: raster.depthStorage, logRange: raster.logRange ?? authored.logRange }
+      : authored;
+    context.camera = this.input.camera && effective && effective !== authored
+      ? { ...this.input.camera, depth: effective } : this.input.camera;
     if (this.rasterViewProjectionMatrix) context.rasterViewProjectionMatrix = this.rasterViewProjectionMatrix;
     if (this.rasterViewportIsFull !== undefined) context.rasterViewportIsFull = this.rasterViewportIsFull;
     context.source = this.renderSource;
@@ -689,7 +701,7 @@ export class RendererFrameHooks {
             near: this.input.camera?.near ?? 0.1,
             far: this.input.camera?.far ?? 1000,
             orthographic: this.input.camera?.projection === "orthographic",
-            ...(this.input.camera?.depth ? { depth: this.input.camera.depth } : {}),
+            ...(effective ? { depth: effective } : {}),
             ...(this.input.camera?.projectionMatrixInverse ? { projectionMatrixInverse: this.input.camera.projectionMatrixInverse } : {})
           }
         };

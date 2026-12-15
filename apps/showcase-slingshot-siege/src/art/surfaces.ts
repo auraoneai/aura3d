@@ -7,7 +7,9 @@
  * island keeps the painted-toy read while sun and contact shadows pick out grain, blades and wet-rock facets.
  * Draw delta: 0 (the same three island cylinders get maps).
  */
-import { defineAuraAssets, material, type AuraAssetDefinition, type AuraAssetMap, type AuraColor, type AuraMaterialSpec } from "@aura3d/engine";
+import { defineAuraAssets, material, type AuraApp, type AuraAssetDefinition, type AuraAssetMap, type AuraColor, type AuraMaterialSpec } from "@aura3d/engine";
+
+import { INTRO_CUT_SECONDS, introShot } from "../game/presentation";
 
 type TextureAsset = AuraAssetDefinition & { readonly type: "texture"; readonly format: "jpg"; readonly url: string };
 
@@ -54,4 +56,62 @@ export function islandSurface(surface: IslandSurface, color: AuraColor, roughnes
     roughnessMap: surfaces[maps.roughness],
     texTransforms: { normal: { scale }, metallicRoughness: { scale } }
   });
+}
+
+/**
+ * Submit the whole shoreline and both ends of the first flight behind the
+ * loading veil. Autoplay skips the intro. Cut on each zero-delta frame so
+ * smoothing cannot leave the previous view in place during the upload.
+ */
+export async function warmIslandViews(
+  app: Pick<AuraApp, "camera" | "stepAsync" | "nodes">,
+  restoreCamera: () => void,
+  signal: AbortSignal,
+  aspect: number
+): Promise<void> {
+  const camera = app.camera;
+  if (!camera || signal.aborted) return;
+  // The 20.2 m sand shelf extends past both the turf and the rock rim.
+  // Fit the entire island even on portrait screens before the close views.
+  const distance = 16 / Math.max(0.2, Math.min(1, aspect));
+  const overview = { pos: [1.5, distance, 7] as const, tgt: [1.5, 0, 0] as const, fov: 85 };
+  const flight = { pos: [-4.5, 4.5, 8.9] as const, tgt: [2, 1, 0] as const, fov: 50 };
+  const landing = { pos: [1.9, 2.1, 8.9] as const, tgt: [6.4, 0.4, 0] as const, fov: 50 };
+  // The three nested shelves can occlude one another even from above.
+  // Give each surface a clear draw so its 512 normal and 256 roughness
+  // mip chains are uploaded before the low, grazing landing camera.
+  const turf = app.nodes.get("stage-ground");
+  const rim = app.nodes.get("stage-ground-rim");
+  const showTurf = turf?.visible;
+  const showRim = rim?.visible;
+  try {
+    camera.setPose({ position: [...overview.pos], target: [...overview.tgt], fov: overview.fov }, { cut: true });
+    try {
+      if (showTurf) turf?.setVisible(false);
+      if (showRim) rim?.setVisible(false);
+      await app.stepAsync(0);
+      if (signal.aborted) return;
+      if (showRim) {
+        rim?.setVisible(true);
+        await app.stepAsync(0);
+        if (signal.aborted) return;
+      }
+    } finally {
+      if (!signal.aborted) {
+        if (showTurf) turf?.setVisible(true);
+        if (showRim && !rim?.visible) rim?.setVisible(true);
+      }
+    }
+    for (const view of [overview, introShot(INTRO_CUT_SECONDS), flight, landing, introShot(0)]) {
+      camera.setPose({ position: [...view.pos], target: [...view.tgt], fov: view.fov }, { cut: true });
+      await app.stepAsync(0);
+      if (signal.aborted) return;
+    }
+  } finally {
+    if (!signal.aborted) {
+      restoreCamera();
+      camera.cut();
+    }
+  }
+  await app.stepAsync(0);
 }

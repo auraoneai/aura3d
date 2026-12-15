@@ -16,6 +16,8 @@ export function group(
   name: string,
   children: readonly AuraNodeInput[] = [],
   options: AuraTransformSpec & {
+    readonly clippingGroup?: AuraGroupNode["clippingGroup"];
+    readonly bundleGroup?: AuraGroupNode["bundleGroup"];
     readonly animation?: AuraAnimationSpec;
     readonly character?: AuraCharacterRigSpec;
   } = {}
@@ -24,6 +26,8 @@ export function group(
   const pivot = options.pivot === undefined ? undefined : [...options.pivot] as [number, number, number];
   return new AuraNodeBuilder({
     kind: "group",
+    ...(options.clippingGroup ? { clippingGroup: options.clippingGroup } : {}),
+    ...(options.bundleGroup ? { bundleGroup: options.bundleGroup } : {}),
     name,
     position: options.position,
     ...(pivot === undefined ? {} : { pivot }),

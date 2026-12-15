@@ -325,7 +325,7 @@ export type { AuraPostPassOrder } from "../contracts/post.js";
 // composeWorldMatrix) and the error app.lighting.attach* throws.
 export { AuraAdvancedLightingUnavailableError } from "../contracts/lighting.js";
 export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions } from "../contracts/lighting.js";
-export type { AuraPostPassInput } from "../contracts/post.js";
+export type { AuraPostPassInput, MountedPostSurface } from "../contracts/post.js";
 // r187 parity (s10): the mask and output descriptors of a post pass, reachable from the published root as from the in-repo root.
 export type { AuraPostPassMask, AuraPostPassOutput } from "../contracts/post.js";
 export type { AuraPivotTransformSpec } from "../contracts/sceneGraph.js";

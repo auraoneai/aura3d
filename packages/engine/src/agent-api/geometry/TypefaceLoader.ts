@@ -1,4 +1,5 @@
-import { fetchBytes, LoadContext, mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "@aura3d/assets";
+import { fetchBytes, LoadContext, mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { AssetLoader, AssetLoadRequest } from "@aura3d/assets/browser";
 import { parseTypeface, type AuraTypeface, type AuraTypefaceData } from "./TypefaceText.js";
 
 /** Register with AssetManager for shared, reference-counted typeface.json acquisitions. */

@@ -157,34 +157,48 @@ describe("worker canvas and frame scheduling", () => {
     expect(timer.count()).toBe(0);
   });
 
-  it("publishes the controller before an asynchronous first frame and signals only actual presentation", async () => {
+  it.each(["incomplete", "device-lost"])("publishes the controller before an asynchronous first frame and signals only actual presentation (%s)", async (outcome) => {
     const snapshot = scene().add(primitives.box({ name: "box", size: 1 })).toJSON();
     const canvas = { width: 64, height: 64, style: {}, dataset: {}, parentElement: null, clientWidth: 64, clientHeight: 64, getBoundingClientRect: () => ({ width: 64, height: 64 }), getContext: () => null } as unknown as HTMLCanvasElement;
     let finish!: (drawCalls: number) => void;
     let hasLost = false;
+    let incomplete = false;
+    const deviceLoss = vi.fn();
     const pending = new Promise<number>((resolve) => { finish = resolve; });
     const dispose = vi.fn();
     const renderAsync = vi.fn(() => pending);
-    rendererState.renderer = { backend: "webgl2", diagnostics: undefined, render: () => 2, renderAsync, deviceLost: () => hasLost, viewProjection: () => new Float32Array(16), dispose };
+    rendererState.renderer = { backend: "webgl2", diagnostics: undefined, render: () => 2, renderAsync, deviceLost: () => hasLost, presentationIncomplete: () => incomplete, viewProjection: () => new Float32Array(16), dispose };
     const firstFrame = vi.fn();
     const firstFrameFailed = vi.fn();
     let ready!: (controller: { dispose(): void }) => void;
     const controllerReady = new Promise<{ dispose(): void }>((resolve) => { ready = resolve; });
     const mount = startProductionRender(canvas, snapshot, createInitialDiagnostics(snapshot, undefined), { scene: snapshot, autoStart: false, resize: false, frameMode: "async" }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {
       onRendererReady(backend, controller) { expect(backend).toBe("webgl2"); ready(controller); },
+      onDeviceLossDetected: deviceLoss,
       onFirstFrame: firstFrame,
       onFirstFrameFailed: firstFrameFailed
     });
     await Promise.race([controllerReady, mount.then(() => { throw new Error("mount completed before the ready callback"); })]);
     expect(firstFrame).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(renderAsync).toHaveBeenCalledOnce(), { timeout: 1000 });
-    hasLost = true;
+    hasLost = outcome === "device-lost";
+    incomplete = outcome === "incomplete";
     finish(2);
     const controller = await mount;
     expect(firstFrame).not.toHaveBeenCalled();
+    expect(deviceLoss).toHaveBeenCalledTimes(hasLost ? 1 : 0);
     hasLost = false;
+    incomplete = false;
     controller.render(200);
-    expect(firstFrame).toHaveBeenCalledExactlyOnceWith("webgl2");
+    controller.render(220);
+    // Device loss terminates this mount. An incomplete draw can recover on the same mount.
+    if (outcome === "device-lost") {
+      expect(firstFrame).not.toHaveBeenCalled();
+      expect(deviceLoss).toHaveBeenCalledOnce();
+    } else {
+      expect(firstFrame).toHaveBeenCalledExactlyOnceWith("webgl2");
+      expect(deviceLoss).not.toHaveBeenCalled();
+    }
     expect(firstFrameFailed).not.toHaveBeenCalled();
     controller.dispose();
     controller.dispose();

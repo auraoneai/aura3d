@@ -27,14 +27,25 @@ describe("WebGL2 error-check mode default", () => {
     .map((path) => readFileSync(resolve(path), "utf8"))
     .join("\n");
 
-  it("defaults to sampled frame-level checking, never per-operation strict checking", () => {
-    expect(deviceSource).toContain('options.errorCheckMode ?? "sampled"');
+  it("defaults to off to avoid synchronous GL polling", () => {
+    expect(deviceSource).toContain('options.errorCheckMode ?? "off"');
+    expect(deviceSource).not.toContain('options.errorCheckMode ?? "sampled"');
     expect(deviceSource).not.toContain('options.errorCheckMode ?? "strict"');
     expect(deviceSource).not.toContain('options.errorCheckMode ?? "frame"');
   });
 
+  it.each([["strict", true], ["frame", true], ["sampled", true], ["off", false]] as const)(
+    "applies %s error polling to initial post passes", (errorCheckMode, expected) => {
+      const lifecycle = new WebGL2ContextLifecycle(
+        { errorCheckMode } as ConstructorParameters<typeof WebGL2ContextLifecycle>[0],
+        {} as HTMLCanvasElement
+      );
+      expect(lifecycle.shouldSamplePostError()).toBe(expected);
+    }
+  );
+
   it("keeps strict mode available as an explicit opt-in", () => {
-    expect(deviceSource).toContain('export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled";');
+    expect(deviceSource).toContain('export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled" | "off";');
     // The per-operation checks must remain, guarded by the strict mode.
     expect(deviceSource.match(/errorCheckMode === "strict"/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
   });

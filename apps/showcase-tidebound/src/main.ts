@@ -9,8 +9,9 @@ import {
   readAutoplayFlag,
   sfxUrl
 } from "@aura3d/engine/game";
+import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
-import { buildScene, createArtRig } from "./game/art";
+import { buildScene, createArtRig, warmAngler } from "./game/art";
 import {
   DEFAULT_SEED,
   EMPTY_INPUT,
@@ -103,10 +104,13 @@ const hud = mountTideboundHud({
   onToggleMute: () => toggleMute()
 });
 
+const lookOptions = looks.appOptions("outdoor-day");
+const { renderer } = labAppOptions(parseLabFlags(location.search));
 const game = createGame({
   id: "tidebound",
   target: "#app",
-  ...looks.appOptions("outdoor-day"),
+  ...lookOptions,
+  ...(renderer ? { renderer: { ...lookOptions.renderer, ...renderer } } : {}),
   pixelRatio: 1,
   diagnostics: { overlay: false, performancePanel: false },
   scene: buildScene,
@@ -460,17 +464,43 @@ const hooks = installQaHooks("tidebound", {
 hud.setMuted(game.sound?.evidence.muted ?? false);
 hud.setAutoplay(autoplay.enabled);
 
+// The host can dispose the app directly. Both the fixed-step presenter and
+// the game runtime own animation callbacks outside the renderer's frame loop.
+let disposed = false;
+let bootFrame: number | undefined;
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  disposed = true;
+  ready = false;
+  if (bootFrame !== undefined) cancelAnimationFrame(bootFrame);
+  loop.stop();
+  hooks.uninstall();
+  safetyNet.dispose();
+  void game.dispose();
+});
+
 game.start();
-game.ready().then(() => {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+game.ready().then(async () => {
+  if (disposed) return;
+  resetCamera();
+  art.update(sim.state(), 0);
+  await warmAngler(app);
+  if (disposed) return;
+  bootFrame = requestAnimationFrame(() => {
+    bootFrame = requestAnimationFrame(finishBoot);
+  });
+  function finishBoot() {
+    bootFrame = undefined;
+    if (disposed) return;
     ready = true;
     resetCamera();
     present(sim.state(), 0, []);
     loop.start();
     const gate = document.getElementById("boot-gate");
     if (gate) gate.dataset.ready = "true";
-  }));
+  }
 }).catch((error: unknown) => {
+  if (disposed) return;
   hooks.reportError(error);
   const gate = document.getElementById("boot-gate");
   if (gate) gate.textContent = "The tide could not be read. Check the console and reload.";

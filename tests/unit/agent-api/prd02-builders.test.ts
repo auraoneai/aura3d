@@ -5,9 +5,9 @@
 // scene-kit path swaps ambient → preset + shadowed sun (R7).
 
 import { describe, expect, it } from "vitest";
-import { defineAuraAssets, environments, effects, lights, shadows } from "@aura3d/engine";
+import { defineAuraAssets, environments, effects, lights, shadows, probes, lighting } from "@aura3d/engine";
 import {
-  prd02EnvironmentBuilders, prd02KitLighting, probes, resolveShadowSystemConfig,
+  prd02EnvironmentBuilders, prd02KitLighting, resolveShadowSystemConfig,
   type AuraEnvironmentNodeV2
 } from "@aura3d/engine/lanes";
 import { lightingEffectBuilders } from "../../../packages/engine/src/agent-api/nodes/effects.lighting.js";
@@ -88,6 +88,19 @@ describe("prd02 shadows/probes/effects builders", () => {
     expect(blob.kind).toBe("primitive");
     const contact = n(shadows.contact({ footprint: [2, 1] }));
     expect(contact.kind).toBe("primitive");
+  });
+
+  it("lighting.probeFromCube emits a named light and cancels during readback", async () => {
+    const face = new Float32Array(16).fill(1);
+    const source = { size: 2, colorSpace: "linear" as const, async readFace() { return face; } };
+    const light = await lighting.probeFromCube(source, { name: "room", intensity: 2 });
+    expect(light.toJSON()).toMatchObject({ kind: "light", light: "probe", shSpace: "radiance", name: "room", intensity: 2 });
+    expect(light.toJSON().sh).toHaveLength(27);
+    const controller = new AbortController();
+    await expect(lighting.probeFromCube({ ...source, async readFace() {
+      controller.abort();
+      return face;
+    } }, { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
   });
 
   it("probes.reflection + irradianceVolume emit kind:'probe' nodes", () => {

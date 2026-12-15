@@ -4,6 +4,7 @@ import { Texture, type TextureFormat } from "../../../packages/rendering/src/Tex
 import { Sampler } from "../../../packages/rendering/src/Sampler";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
+import * as textureBudget from "../../../packages/rendering/src/textures/TextureBudget";
 import { acquireTextureBudgetLimit, reserveTextureBudget, resetTextureBudgetLedger, textureBudgetReport } from "../../../packages/rendering/src/textures/TextureBudget";
 import type { WebGL2DeviceHost } from "../../../packages/rendering/src/webgl2/DeviceHost";
 import type { WebGL2ResidencyMip } from "../../../packages/rendering/src/webgl2/TextureResidencyAdapter";
@@ -23,6 +24,10 @@ function makeDevice(options: { maxBytes?: number; compressed?: boolean; floatLin
     getError: () => { const value = error; error = 0; return value; },
     isContextLost: () => lost,
     getParameter: (name: number) => name === c("MAX_VERTEX_ATTRIBS") ? 16 : name === c("MAX_TEXTURE_IMAGE_UNITS") ? 16 : name === c("MAX_SAMPLES") ? 4 : name === c("ACTIVE_TEXTURE") ? active : name === c("TEXTURE_BINDING_2D") ? binding : name === c("DRAW_FRAMEBUFFER_BINDING") ? drawFramebuffer : name === c("READ_FRAMEBUFFER_BINDING") ? readFramebuffer : name === c("DEPTH_WRITEMASK") ? depthMask : name === c("DEPTH_CLEAR_VALUE") ? depthClear : 0,
+    getInternalformatParameter: (target: number, format: number, pname: number) => {
+      if (target !== c("RENDERBUFFER") || pname !== c("SAMPLES")) throw new Error("Unexpected WebGL format query");
+      return format === c("RGBA8") ? new Int32Array([4, 2]) : new Int32Array();
+    },
     getExtension: (name: string) => options.compressed && name === "WEBGL_compressed_texture_s3tc" ? { COMPRESSED_RGBA_S3TC_DXT1_EXT: 0x83f1, COMPRESSED_RGB_S3TC_DXT1_EXT: 0x83f0 } : options.floatLinear && name === "OES_texture_float_linear" ? {} : null,
     createTexture: () => failCreate ? null : { id: ++id },
     createFramebuffer: () => ({ id: ++id, kind: "framebuffer" }),
@@ -98,6 +103,32 @@ const signal = () => new AbortController().signal;
 afterEach(() => vi.useRealTimers());
 
 describe("WebGL streamed texture residency", () => {
+  it("reports ordinary uploads and retirements without repeated per-texture budget lookups", async () => {
+    vi.useFakeTimers();
+    const { device, host } = makeDevice();
+    const texture = new Texture({ width: 2, height: 2, data: new Uint8Array(16), generateMipmaps: false });
+    host.textureRegistry.getTextureHandle(texture);
+    const lookup = vi.spyOn(textureBudget, "textureBudgetResidentBytes");
+    try {
+      const first = device.getDiagnostics();
+      expect(first).toMatchObject({ textures: 1, textureBytes: 16, textureFallbacks: 0, compressedTextures: 0, lastError: null });
+      host.lifecycle.restoreError = "restore";
+      host.lifecycle.lastError = "lost";
+      expect(device.getDiagnostics().lastError).toBe("restore; lost");
+      expect(lookup).not.toHaveBeenCalled();
+      host.lifecycle.restoreError = null;
+      texture.dispose();
+      // The identity disappears immediately, but its bytes remain charged until the deletion fence signals.
+      expect(device.getDiagnostics()).toMatchObject({ textures: 0, textureBytes: 16, disposedTextures: 1, lastError: "lost" });
+      await vi.runAllTimersAsync();
+      expect(device.getDiagnostics()).toMatchObject({ textures: 0, textureBytes: 0, disposedTextures: 1 });
+      expect(first).toMatchObject({ textures: 1, textureBytes: 16, disposedTextures: 0, lastError: null });
+    } finally {
+      lookup.mockRestore();
+      device.dispose();
+    }
+  });
+
   it("composes mutable device-wide budget leases without debiting live or retiring allocations", () => {
     const ctx = makeDevice();
     const first = acquireTextureBudgetLimit(20, ctx.device);

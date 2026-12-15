@@ -8,7 +8,7 @@ export interface ThreeCompatCompatibilityWarning {
 
 export function createThreeCompatCompatibilityWarnings(source: string): readonly ThreeCompatCompatibilityWarning[] {
   return [
-    ...(/WebGLRenderer|WebGPURenderer/.test(source) ? [{ code: "renderer-adapter", message: "WebGLRenderer/WebGPURenderer setup maps to createAuraApp (WebGL2 today; WebGPU is flagged, see renderer-warning)." }] : []),
+    ...(/WebGLRenderer|WebGPURenderer/.test(source) ? [{ code: "renderer-adapter", message: "Select the backend through createAuraApp(canvas, { scene, renderer: { backend } }) and await app.ready()." }] : []),
     ...(/OrbitControls|MapControls|TrackballControls|ArcballControls|FlyControls|FirstPersonControls|PointerLockControls|DragControls|TransformControls/.test(source)
       ? [{ code: "controls-adapter", message: "controls classes exist as named exports of @aura3d/engine/controls; they drive an Aura camera-like, not a three renderer." }]
       : []),
@@ -47,27 +47,26 @@ function createExcludedImportWarnings(source: string): readonly ThreeCompatCompa
   }];
 }
 
-/** WebGPU-only surfaces — flagged, not on the live WebGL2 path. */
+/** Distinguish portable material graphs from device-specific kernels. */
 function createWebgpuOnlyWarnings(source: string): readonly ThreeCompatCompatibilityWarning[] {
   const warnings: ThreeCompatCompatibilityWarning[] = [];
   if (/\bthree\/webgpu\b|WebGPURenderer|NodeMaterial/.test(source)) {
     warnings.push({
       code: "webgpu-flagged",
-      message: "createAuraApp mounts WebGL2 on the live path; a WebGPU backend needs Renderer.create({ backend: \"webgpu\" }) behind A3D_QR_WEBGPU. NodeMaterial graphs map to material.node with the supported tsl.* subset (GLSL only; normalNode, roughnessNode, metalnessNode and many three/tsl names are unsupported — see the NodeMaterial row)."
+      message: "For a WebGPU-only app select renderer: { backend: \"webgpu\", allowFallback: false } in createAuraApp. Rebuild supported material.node graphs with Aura tsl.* for WebGL2 and WebGPU, including normalNode, roughnessNode and metalnessNode."
     });
   }
-  // SH-04: GPU computation / compute shaders wait on the WebGPU backend.
-  if (/GPUComputationRenderer|computeShader|\.compute\(/.test(source)) {
+  if (/GPUComputationRenderer|ComputeNode|computeShader|\.compute\s*\(|\bimport\s*\{[^}]*\bcompute\b[^}]*\}\s*from\s*["']three\/tsl["']/.test(source)) {
     warnings.push({
       code: "compute-webgpu-only",
-      message: "SH-04: GPU compute is WebGPU-only — compute.pipeline/buffer/dispatch (WGSL required) exist, but createAuraApp mounts WebGL2 and every compute call throws compute-requires-webgpu until compute.bind(renderer.device) is given a Renderer.create({ backend: \"webgpu\" }) device. GPUComputationRenderer and TSL compute() are not rewritten automatically; hand-port them to WGSL."
+      message: "SH-04 requires WebGPU. After app.ready(), check app.compute.available before allocating resources. Port GPUComputationRenderer and three/tsl compute kernels manually to WGSL using app.compute.pipeline, app.compute.buffer and app.compute.dispatch."
     });
   }
   // WGSL sources only run on the WebGPU backend; the live path needs GLSL.
   if (/\bwgsl\b|@module\s+wgsl|three\/tsl/.test(source)) {
     warnings.push({
       code: "wgsl-webgpu-only",
-      message: "WGSL shaders only execute on the flagged WebGPU backend; the live WebGL2 path requires GLSL — material.custom / app.addPostPass take { glsl } with an optional WGSL sibling."
+      message: "Raw WGSL requires WebGPU. Author GLSL for WebGL2 or use supported Aura tsl.* material graphs that lower to both GLSL and WGSL."
     });
   }
   return warnings;

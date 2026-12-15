@@ -1,3 +1,4 @@
+import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import {createAuraApp} from '@aura3d/engine';
 import marketing from '../../../marketing/package.json';
 import {assets} from './aura-assets';
@@ -48,13 +49,16 @@ function syncInputs() {
     byId<HTMLInputElement>(station+'-'+axis).value=String(Math.round(state[station][i]*1000));
 }
 function fail(error:unknown) {
+  if(state.status==='disposed')return;
   state.status='error';state.error=String(error);delete document.body.dataset.sceneReady;
   statusLine.textContent='Interactive graphics unavailable. The workcell preview is displayed.';syncControls();
 }
 async function start(){
   let eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
-  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:{backend:'webgl2'},pixelRatio:{max:1.65},
+  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:labAppOptions(readLabFlags()).renderer??{backend:'webgl2'},pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
+  const lifetime=new AbortController();
+  const {signal}=lifetime;
   const resize=new ResizeObserver(()=>{
     eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
     app.camera?.setPose({position:eye,target:cameraTarget,fov});
@@ -88,8 +92,8 @@ async function start(){
       state[station][axis==='x'?0:2]=Math.round(value)/1000;
       editRecipe();
     };
-    field.addEventListener('change',change);
-    field.addEventListener('keydown',event=>{if(event.key==='Enter')field.blur();});
+    field.addEventListener('change',change,{signal});
+    field.addEventListener('keydown',event=>{if(event.key==='Enter')field.blur();},{signal});
   });
   // Each run is anchored to monotonic wall time. Sparse frames can skip poses
   // without stretching the programmed cycle or accumulating integration error.
@@ -110,7 +114,7 @@ async function start(){
   }
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)pauseRun('Cycle paused while the workcell was hidden.');
-  });
+  },{signal});
   run.addEventListener('click',()=>{
     if(state.cycleState==='running')pauseRun('Cycle paused.');
     else if(state.reachable){
@@ -119,11 +123,11 @@ async function start(){
       state.cycleState='running';statusLine.textContent='Executing programmed trajectory.';applyPose();
     }
     syncControls();
-  });
+  },{signal});
   reset.addEventListener('click',()=>{
     state.pick=[...pickDefault];state.drop=[...dropDefault];state.cycleCount=0;
     syncInputs();editRecipe();
-  });
+  },{signal});
   // Intersect the camera ray with the fixture plane. Hit-testing and dragging
   // share the same unprojection, so the selected station tracks the pointer after resize.
   const normalize=(p:Point):Point=>{const n=Math.hypot(...p);return [p[0]/n,p[1]/n,p[2]/n];};
@@ -143,15 +147,15 @@ async function start(){
     const p=floorPoint(event);if(!p)return;
     const station=stationIds.find(id=>Math.hypot(state[id][0]-p[0],state[id][2]-p[2])<.15);
     if(station){drag={station,dx:state[station][0]-p[0],dz:state[station][2]-p[2]};canvas.setPointerCapture(event.pointerId);}
-  });
+  },{signal});
   canvas.addEventListener('pointermove',event=>{
     if(!drag)return;const p=floorPoint(event);if(!p)return;
     const station=state[drag.station];
     station[0]=Math.round(Math.max(-1.25,Math.min(1.25,p[0]+drag.dx))*1000)/1000;
     station[2]=Math.round(Math.max(-.68,Math.min(.93,p[2]+drag.dz))*1000)/1000;
     syncInputs();editRecipe();
-  });
-  canvas.addEventListener('lostpointercapture',()=>drag=null);
+  },{signal});
+  canvas.addEventListener('lostpointercapture',()=>drag=null,{signal});
   let ready=false,nextSample=0;
   app.onFrame(({frame})=>{
     state.frameCount=frame;
@@ -170,7 +174,15 @@ async function start(){
   });
   app.onDeviceLost(()=>fail('Graphics device lost.'));
   app.onDeviceRestored(()=>{state.status='loading';state.error='';state.cycleTime=0;state.cycleState='ready';});
-  window.addEventListener('pagehide',e=>{if(!e.persisted){resize.disconnect();app.dispose();}});
+  app.onRenderTermination?.(event=>{
+    if(event.state!=='disposed')return;
+    lifetime.abort();
+    resize.disconnect();
+    state.status='disposed';
+    delete document.body.dataset.sceneReady;
+    syncControls();
+  });
+  window.addEventListener('pagehide',e=>{if(!e.persisted)app.dispose();},{signal});
   await app.readyStrict({stage:'first-frame'});ready=true;
 }
 void start().catch(fail);

@@ -2461,6 +2461,21 @@ export function createAuraAppWithPhysicsWorldAccess(
         if (options?.anticipatedDirectLights?.length && !productionController?.precompile) {
           throw new RenderDeviceError("Anticipated direct lights require a mounted production renderer", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
         }
+        // A previous particle draw can still be using a soft dot while its atlas decodes.
+        // Settle that draw's requests before warmup returns, without holding a renderer lock.
+        const effects = productionController?.precompile && prd07SystemFor(app);
+        if (effects && !effects.disposed && Object.values(effects.spriteStatus()).includes("pending")) {
+          // Keep the caller's deadline across all stages. Bound network waits even when
+          // the renderer itself has no time limit. A failed decode retains the soft dot.
+          const sprites = beginRendererPrecompileRequest(signal, deadline ? undefined : 15_000);
+          const unsubscribe = effects.onDispose(() => sprites.controller.abort());
+          try {
+            await waitForWarmup(effects.spritesSettled(), [sprites.controller.signal, productionMountAbort?.signal]);
+          } finally {
+            unsubscribe();
+            sprites.release();
+          }
+        }
         const requestOptions = deadline ? { ...options, timeoutMs: undefined, signal } : options;
         const work = productionController?.precompile?.(undefined, requestOptions);
         const result = await (signal && work ? waitForWarmup(work, [signal]) : work);
@@ -2731,6 +2746,11 @@ export function createAuraAppWithPhysicsWorldAccess(
     stepAsync(dt = 1 / 60) {
       if (!Number.isFinite(dt) || dt < 0) return Promise.reject(new Error("Aura3D stepAsync requires a finite non-negative delta."));
       if (disposed) return Promise.reject(new Error("Aura3D app is disposed."));
+      // Reject work submitted during loss before it can queue behind a WebGPU
+      // remount and silently advance the simulation on the replacement device.
+      if (pendingWebGPURecovery || currentRenderTermination?.state === "device-lost") {
+        return Promise.reject(new Error("Aura3D rendering device lost. Wait for restoration before stepping."));
+      }
       pendingAsyncSteps += 1;
       const next = asyncSteps.then(async () => {
         await productionMountSettled;
@@ -2801,6 +2821,16 @@ export function createAuraAppWithPhysicsWorldAccess(
         retirementObservers.delete(observe);
       }
     },
+    requestFrameCapture(frame, objectIds, captureOptions) {
+      const controller = productionController;
+      if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.requestFrameCapture) throw new Error("No idle renderer available for frame capture");
+      controller.requestFrameCapture(frame, objectIds, captureOptions);
+    },
+    getFrameCapture(frame) {
+      const controller = productionController;
+      if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
+      return controller.getFrameCapture(frame);
+    },
     async inspectFrame(options) {
       const controller = productionController;
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.inspectFrame) throw new Error("No idle renderer available for inspection");
@@ -2838,10 +2868,13 @@ export function createAuraAppWithPhysicsWorldAccess(
         } } : {})
       } : snapshot;
       // The rest of the report intentionally keeps the last completed frame
-      // while busy or disposed. Its old canvas color is not an active value.
+      // while busy or disposed. Canvas color and borrowed capture availability are live values.
       const outputUnavailable = disposed || rendererBusy || !productionController || Boolean(currentRenderTermination);
       const currentReport = outputUnavailable && report.renderer
-        ? { ...report, renderer: { ...report.renderer, outputColorSpace: "unknown" as const } }
+        ? { ...report, renderer: {
+            ...report.renderer, outputColorSpace: "unknown" as const,
+            ...(report.renderer.frameCapture ? { frameCapture: "unavailable" as const } : {})
+          } }
         : report;
       for (const section of diagnosticsSectionsAll()) {
         const collected = sanitizeDiagnosticValue(section.collect(app, outputUnavailable || rendererSnapshot.backendSelection?.deviceLost ? undefined : rendererSnapshot));

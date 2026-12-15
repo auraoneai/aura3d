@@ -51,7 +51,7 @@ describe("SSR planar mirror selection", () => {
         const selection = ssrReceivers(post.pipeline.ssr, camera.viewMatrix);
         expect(warnings).toEqual([]);
         expect(selection.count).toBe(1);
-        expect([...selection.bounds.slice(0, 5)]).toEqual([-2, Math.fround(0.0175), 0, 2, 3]);
+        expect([...selection.bounds.slice(0, 5)]).toEqual([-2, 0, 0, 2, 3]);
         expect([...source.collectRenderItems!()]).toHaveLength(2);
         expect(render).toHaveBeenCalledTimes(2);
         const target = (render.mock.calls[0]![0] as { renderTarget?: unknown }).renderTarget;

@@ -34,6 +34,23 @@ export function trackR187Resources() {
   for (const name of ["Texture", "Buffer", "QuerySet"]) {
     observe("GPUDevice", "gpu." + name, "create" + name, "destroy", "GPU" + name);
   }
+  // Capture the cause of startup failures before a cancelled asset request
+  // obscures a lost device. Explicit destruction is normal during teardown.
+  const adapter = host.GPUAdapter?.prototype;
+  const requestDevice = adapter?.requestDevice;
+  if (adapter && requestDevice) {
+    adapter.requestDevice = async function (...args) {
+      const result = await requestDevice.apply(this, args) as {
+        addEventListener(type: "uncapturederror", listener: (event: { error: { message: string } }) => void): void;
+        lost: Promise<{ reason: string; message: string }>;
+      };
+      result.addEventListener("uncapturederror", event => console.error("WebGPU uncaptured error", event.error.message));
+      void result.lost.then(info => {
+        if (info.reason !== "destroyed") console.error("WebGPU device lost", info.reason, info.message);
+      });
+      return result;
+    };
+  }
   const device = host.GPUDevice?.prototype;
   const destroyDevice = device?.destroy;
   if (device && destroyDevice) {

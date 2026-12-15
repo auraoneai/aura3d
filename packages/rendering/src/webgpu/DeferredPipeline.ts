@@ -1,3 +1,4 @@
+import { timedPass } from "./PassTimestamps";
 import { RenderDeviceError } from "../RenderDevice";
 import type { RenderItem } from "../contracts/renderItem";
 import { PBRMaterial } from "../PBRMaterial";
@@ -16,6 +17,7 @@ export interface NativeDrawingMaterial {
   /** Metallic and perceptual roughness for the bounded physical path. */
   readonly metallic?: number;
   readonly roughness?: number;
+  readonly diffuseRoughness?: number;
 }
 
 /** World-space triangle mesh. Each triangle indexes one material. */
@@ -237,13 +239,21 @@ export function prepareNativeDrawing(scene: NativeDrawingScene, limits?: NativeD
       if (!allowPhysical) fail(`materials[${index}].shading`, "physical materials require the deferred renderer");
       if (color.slice(0, 3).some(value => value > 1)) fail(`materials[${index}].baseColor`, "physical color channels must be in [0, 1]");
       if (!Number.isFinite(material.metallic) || material.metallic! < 0 || material.metallic! > 1 || !Number.isFinite(material.roughness) || material.roughness! < 0 || material.roughness! > 1) fail(`materials[${index}]`, "physical metallic and roughness must be finite values in [0, 1]");
+      const diffuse = material.diffuseRoughness ?? 0;
+      if (!Number.isFinite(diffuse) || diffuse < 0 || diffuse > 1) fail(`materials[${index}].diffuseRoughness`, "must be finite and in [0, 1]");
       usesPhysical = true;
     }
     materialData.set(color, index * 8);
     materialData.set(emissive, index * 8 + 4);
     // The deferred geometry pass consumes alpha as scratch only after the
     // external opaque-alpha contract has been checked above.
-    if (material.shading === "physical") materialData[index * 8 + 3] = material.metallic!;
+    if (material.shading === "physical") {
+      // Preserve existing zero-default uploads. Two 12-bit UNORM values fit
+      // exactly in a negative f32 integer, including both endpoints.
+      const diffuse = Math.round((material.diffuseRoughness ?? 0) * 4095);
+      materialData[index * 8 + 3] = diffuse === 0 ? material.metallic!
+        : -(diffuse * 4096 + Math.round(material.metallic! * 4095));
+    }
     materialData[index * 8 + 7] = material.shading === "physical" ? 3 + material.roughness! : material.shading === "lambert" ? 2 : 1;
   });
   const vertices = new Float32Array(streamCount * 8);
@@ -318,7 +328,11 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
       if (state.blend || (state.blendMode && state.blendMode !== "opaque") || !state.depthTest || !state.depthWrite || state.depthCompare !== "less-equal" || (state.depthCompareV2 && state.depthCompareV2 !== "less-equal") || state.stencil || state.polygonOffset || state.scissor || state.alphaToCoverage || renderStateHasExtendedCommandFields(state) || state.colorWrite.some(value => !value) || state.cullMode !== "back") fail(`${field}.material.renderState`, "requires the forward renderer");
       if (base.requiredAttributes.includes("a_color")) fail(`${field}.material.vertexColors`, "requires the forward renderer");
       for (const [name, value] of material!.getParameters()) if (isTextureBinding(value) && value.texture) fail(`${field}.material.${name}`, "texture bindings require the forward renderer");
-      if ((material!.getParameter("u_alphaCutoff") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_spriteMode") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_roundPoints") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_instanceCount") as number | undefined ?? 0) !== 0) fail(`${field}.material`, "alpha masks, sprites, round points and material-driven instances require the forward renderer");
+      // Without textures, vertex colors or fades the unlit alpha is constant.
+      // The opaque check below guarantees it passes every cutoff in [0, 1].
+      const cutoff = material!.getParameter("u_alphaCutoff") ?? 0;
+      if (typeof cutoff !== "number" || !Number.isFinite(cutoff) || cutoff < 0 || cutoff > 1 || (physical && cutoff !== 0)) fail(`${field}.material.alphaCutoff`, "requires the forward renderer");
+      if ((material!.getParameter("u_spriteMode") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_roundPoints") as number | undefined ?? 0) !== 0 || (material!.getParameter("u_instanceCount") as number | undefined ?? 0) !== 0) fail(`${field}.material`, "sprites, round points and material-driven instances require the forward renderer");
     }
     const rawColor = material?.getParameter("u_baseColor") ?? [1, 1, 1, 1];
     if (typeof rawColor === "number" || isTextureBinding(rawColor) || rawColor.length !== 4) fail(`${field}.material.baseColor`, "must be a vec4");
@@ -338,7 +352,7 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
         if (typeof value === "number" || isTextureBinding(value) || value.length !== fallback.length || !Array.from(value).every(Number.isFinite)) fail(`${field}.material.${name}`, `must be a finite vec${fallback.length}`);
         return Array.from(value);
       };
-      const unsupportedScalars = ["u_clearcoatFactor", "u_anisotropyStrength", "u_iridescenceFactor", "u_transmissionFactor", "u_volumeThicknessFactor", "u_diffuseTransmissionFactor", "u_dispersion", "u_diffuseRoughness", "u_retroreflection", "u_flatShading", "u_diffuseModel"];
+      const unsupportedScalars = ["u_clearcoatFactor", "u_anisotropyStrength", "u_iridescenceFactor", "u_transmissionFactor", "u_volumeThicknessFactor", "u_diffuseTransmissionFactor", "u_dispersion", "u_retroreflection", "u_flatShading", "u_diffuseModel"];
       // A zero sheen color contributes nothing even when the root material's
       // default sheen roughness selects the otherwise inert lobe.
       const sheenRoughness = scalar("u_sheenRoughnessFactor", 0);
@@ -352,7 +366,10 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
       if (strength < 0 || strength > 1) fail(`${field}.material.u_emissiveStrength`, "physical emissive-strength extensions require the forward renderer");
       const emission = values("u_emissiveColor", [0, 0, 0]).map(value => value * strength) as [number, number, number];
       if (emission.some(value => value < 0 || value > 65504)) fail(`${field}.material.u_emissiveColor`, "must be non-negative and representable");
-      nativeMaterial = { baseColor: color, shading: "physical", metallic, roughness, emissive: emission };
+      const diffuseRoughness = scalar("u_diffuseRoughness", 0);
+      if (diffuseRoughness < 0 || diffuseRoughness > 1) fail(`${field}.material.u_diffuseRoughness`, "must be in [0, 1]");
+      nativeMaterial = { baseColor: color, shading: "physical", metallic, roughness, emissive: emission,
+        ...(diffuseRoughness > 0 ? { diffuseRoughness } : {}) };
     }
     const materialIndex = materials.push(nativeMaterial) - 1;
     const model = multiplyMatrices(item.modelMatrix ?? IDENTITY, item.geometryMatrix ?? IDENTITY);
@@ -733,7 +750,7 @@ export class NativeForwardPipeline extends NativeDrawingOwner {
     try {
       depth = this.device.createTexture({ label: "aura-native-forward-depth", size: [frame.surface.width, frame.surface.height, 1], format: "depth32float", usage: RENDER_ATTACHMENT });
       const encoder = this.device.createCommandEncoder({ label: "aura-native-forward" });
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
+      const pass = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: frame.surface.view, clearValue: frame.clearColor ?? [0, 0, 0, 1], loadOp: "clear", storeOp: "store" }], depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } }, "DeferredPipeline.pass"));
       pass.setPipeline(this.pipeline);
       pass.setBindGroup(0, this.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }] }));
       pass.setVertexBuffer(0, buffers.vertices);
@@ -778,7 +795,13 @@ export class DeferredPipeline extends NativeDrawingOwner {
     this.resolvePipeline = this.device.createRenderPipeline(this.resolveDescriptor("basic"));
   }
   private geometryDescriptor(depthFormat: "depth32float" | "depth24plus-stencil8"): Record<string, unknown> {
-    this.geometryModule ??= this.device.createShaderModule({ code: `${NATIVE_SHARED_WGSL}\nstruct GBuffer { @location(0) albedo: vec4<f32>, @location(1) normal: vec4<f32>, @location(2) emissive: vec4<f32> }; @fragment fn fragmentMain(input: Out) -> GBuffer { let m = materials[input.material]; let n = normalize(input.normal); let grad = max(abs(dpdx(n)), abs(dpdy(n))); let aa = max(grad.x, max(grad.y, grad.z)); var out: GBuffer; out.albedo = m.base; out.normal = vec4<f32>(input.normal, 1.0); out.emissive = m.emissive; if (m.emissive.w >= 3.0) { out.albedo.a = 1.0 + clamp(m.emissive.w - 3.0 + aa, 0.0525, 1.0); out.normal.a = m.base.a; out.emissive.a = 3.0; } return out; }` });
+    this.geometryModule ??= this.device.createShaderModule({ code: `${NATIVE_SHARED_WGSL}\nstruct GBuffer { @location(0) albedo: vec4<f32>, @location(1) normal: vec4<f32>, @location(2) emissive: vec4<f32> }; @fragment fn fragmentMain(input: Out) -> GBuffer { let m = materials[input.material]; let n = normalize(input.normal); let grad = max(abs(dpdx(n)), abs(dpdy(n))); let aa = max(grad.x, max(grad.y, grad.z)); var out: GBuffer; out.albedo = m.base; out.normal = vec4<f32>(input.normal, 1.0); out.emissive = m.emissive; if (m.emissive.w >= 3.0) { out.albedo.a = 1.0 + clamp(m.emissive.w - 3.0 + aa, 0.0525, 1.0); out.normal.a = m.base.a; out.emissive.a = 3.0;
+      if (m.base.a < 0.0) {
+        let packed = u32(-m.base.a);
+        out.normal.a = f32(packed & 4095u) / 4095.0;
+        out.emissive.a += f32(packed >> 12u) / 4095.0;
+      }
+    } return out; }` });
     const module = this.geometryModule;
     return { label: depthFormat === "depth32float" ? "aura-deferred-geometry" : "aura-deferred-shared-depth-geometry", layout: "auto", vertex: { module, entryPoint: "vertexMain", buffers: NATIVE_VERTEX_LAYOUT }, fragment: { module, entryPoint: "fragmentMain", targets: [{ format: "rgba16float" }, { format: "rgba16float" }, { format: "rgba16float" }] }, primitive: { topology: "triangle-list", cullMode: "back" }, depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less-equal" }, multisample: { count: this.sampleCount } };
   }
@@ -892,7 +915,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
       const encoder = this.device.createCommandEncoder({ label: "aura-deferred" });
       if (meshlets?.count) {
         if (!encoder.beginComputePass) throw new RenderDeviceError("meshlet drawing requires compute passes", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "compute" });
-        const compute = encoder.beginComputePass({ label: "aura-meshlet-culling" });
+        const compute = encoder.beginComputePass(timedPass(this.device, "compute", { label: "aura-meshlet-culling" }, "DeferredPipeline.compute"));
         compute.setPipeline(meshlets.computePipeline);
         compute.setBindGroup(0, this.device.createBindGroup({ layout: meshlets.computePipeline.getBindGroupLayout(0), entries: [
           { binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: meshletBounds! } }, { binding: 2, resource: { buffer: meshletIndirect! } }
@@ -900,7 +923,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
         compute.dispatchWorkgroups(meshlets.workgroups);
         compute.end();
       }
-      const geometry = encoder.beginRenderPass({ colorAttachments: [albedo, normal, emissive].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: shared?.depthClearValue ?? 1, depthLoadOp: shared?.loadOp ?? "clear", depthStoreOp: "store", ...(shared?.depthFormat === "depth24plus-stencil8" ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) } });
+      const geometry = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [albedo, normal, emissive].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: shared?.depthClearValue ?? 1, depthLoadOp: shared?.loadOp ?? "clear", depthStoreOp: "store", ...(shared?.depthFormat === "depth24plus-stencil8" ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) } }, "DeferredPipeline.geometry"));
       const geometryPipeline = shared?.depthFormat === "depth24plus-stencil8" ? this.sharedDepthGeometryPipeline! : this.geometryPipeline!;
       geometry.setPipeline(geometryPipeline);
       geometry.setBindGroup(0, this.device.createBindGroup({ layout: geometryPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }] }));
@@ -911,7 +934,7 @@ export class DeferredPipeline extends NativeDrawingOwner {
       } else if (!meshlets && prepared.triangleCount) geometry.draw(prepared.triangleCount * 3);
       geometry.end();
       const resolveTarget = shared?.resolveView ?? (this.sampleCount === 4 ? frame.surface.view : undefined);
-      const resolve = encoder.beginRenderPass({ colorAttachments: [{ view: multisampleOutput ?? frame.surface.view, ...(resolveTarget ? { resolveTarget } : {}), loadOp: shared?.loadOp ?? "clear", clearValue: shared?.clearColor ?? frame.clearColor ?? [0, 0, 0, 1], storeOp: shared || !multisampleOutput ? "store" : "discard" }] });
+      const resolve = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: multisampleOutput ?? frame.surface.view, ...(resolveTarget ? { resolveTarget } : {}), loadOp: shared?.loadOp ?? "clear", clearValue: shared?.clearColor ?? frame.clearColor ?? [0, 0, 0, 1], storeOp: shared || !multisampleOutput ? "store" : "discard" }] }, "DeferredPipeline.resolve"));
       const resolvePipeline = probe ? this.probeResolvePipeline! : prepared.usesPhysical ? this.physicalResolvePipeline! : this.resolvePipeline!;
       resolve.setPipeline(resolvePipeline);
       resolve.setBindGroup(0, this.device.createBindGroup({ layout: resolvePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: albedo }, { binding: 2, resource: normal }, { binding: 3, resource: emissive }, ...(prepared.usesPhysical ? [{ binding: 4, resource: sampledDepth }, { binding: 5, resource: { buffer: buffers.dfg! } }] : []), ...(probe ? [{ binding: 6, resource: { buffer: probeBuffer! } }, { binding: 7, resource: probe.lease.sampler }, { binding: 8, resource: probe.lease.view }] : [])] }));
@@ -1001,7 +1024,7 @@ fn sampleDfg(roughness: f32, ndotv: f32) -> vec2<f32> {
   var material: AuraPhysicalMaterial;
   material.baseColor = a.rgb; material.metalness = metallic; material.roughness = roughness;
   material.ior = 1.5; material.specularIntensity = 1.0; material.specularColorFactor = vec3<f32>(1.0);
-  material.diffuseRoughness = 0.0; material.retroreflection = 0.0;
+  material.diffuseRoughness = clamp(e.a - 3.0, 0.0, 1.0); material.retroreflection = 0.0;
   let ndc = vec3<f32>(p.x / frame.viewport.x * 2.0 - 1.0, 1.0 - p.y / frame.viewport.y * 2.0, textureLoad(sceneDepth, xy, 0) * 2.0 - 1.0);
   let world4 = frame.inverseViewProjection * vec4<f32>(ndc, 1.0); let world = world4.xyz / world4.w;
   let view = normalize(frame.camera.xyz - world);

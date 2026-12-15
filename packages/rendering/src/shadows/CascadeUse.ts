@@ -13,17 +13,21 @@
  */
 
 import { forwardCascadeSelectionDepth, forwardInstanceCascadeCoverage, forwardInstancedCascadeReceiver, renderItemWorldCenter } from "../forward/Lighting";
+import { itemWorldBounds } from "./DirectionalCascadeFitter";
 import type { RenderItem } from "../contracts/renderItem";
 
 export interface CascadeUseFit {
   readonly index: number;
   readonly splitFar: number;
+  readonly splitNear?: number;
+  readonly blendStart?: number;
   /** The cascade's unbiased light view-projection (what the bridge hands the forward pass as `lightMatrix`); needed for instanced receivers. */
   readonly drawViewProjection?: ArrayLike<number>;
 }
 
 /** The camera inputs `ForwardPass` receives as `cameraViewMatrix` / `cameraPosition`; they decide which depth the forward path measures. */
 export interface CascadeUseCamera {
+  readonly perFragment?: boolean;
   readonly viewMatrix?: Float32Array | readonly number[];
   readonly eye?: readonly [number, number, number];
 }
@@ -48,6 +52,24 @@ export function unusedCascadeIndices(
     let pick = fits.length - 1;
     for (let i = 0; i < fits.length; i += 1) if (depth <= fits[i]!.splitFar) { pick = i; break; }
     used.add(pick);
+    // Generated and graph receivers choose per fragment, including both maps
+    // inside a blend. Legacy fit records without a near split are per-item.
+    if (camera.perFragment !== false && fits[0]!.splitNear !== undefined && item.receiveShadow !== false) {
+      const box = itemWorldBounds(item);
+      if (!box || item.morphTargets || item.morphWeights) return undefined;
+      const mid = box.min.map((v, axis) => (v + box.max[axis]!) * 0.5) as [number, number, number];
+      const half = box.max.map((v, axis) => v - mid[axis]!);
+      const center = forwardCascadeSelectionDepth(mid, camera.viewMatrix, camera.eye, 0);
+      const radius = hasView
+        ? half.reduce((sum, h, axis) => sum + Math.abs(h * camera.viewMatrix![axis * 4 + 2]!), 0)
+        : Math.hypot(...half);
+      if (!Number.isFinite(center + radius)) return undefined;
+      for (let i = 0; i < fits.length; i++) {
+        const prev = fits[i - 1];
+        const lower = prev ? prev.blendStart ?? prev.splitFar : 0;
+        if (center + radius >= lower && (i + 1 === fits.length || center - radius <= fits[i]!.splitFar)) used.add(i);
+      }
+    }
     // SI-1: an instanced receiver picks the cascade holding most of its (camera-culled) instance centres. The culled set is only known
     // inside the forward draw, so mark every cascade that holds any instance: the forward pick is always one of them or the centre pick.
     if (forwardInstancedCascadeReceiver(item)) {

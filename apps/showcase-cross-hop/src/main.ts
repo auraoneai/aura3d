@@ -1,7 +1,7 @@
 /** Cross Hop — endless lane-hopper showcase (PRD: docs/prd/cross-hop.md). */
 import { game, createFixedStepLoop } from "@aura3d/engine";
 import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
-import { buildScene, probeScene, bindApp, step, syncVisuals, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
+import { buildScene, probeScene, bindApp, step, syncVisuals, stageGameplayResources, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";
 import { modelProgressFraction, modelLabel, MODEL_PROGRESS_CEIL } from "./game/loadingUx";
 import { defaultLookFor, p4DressFor } from "./game/look";
@@ -13,9 +13,7 @@ import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-fla
 import "./styles.css";
 import { installBlackFrameGuard } from "@aura3d/debug";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
-
-/** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
-const packUrl = (id: string): string => `/packs/cross-hop/${id}.{format}`;
+import { crossHopSound } from "./game/sound";
 
 installBlackFrameGuard();
 
@@ -122,28 +120,7 @@ const g = createGame({
     preset: "lane-swipe",
     bindings: { "swipe-up": "up", "swipe-down": "down", "swipe-left": "left", "swipe-right": "right", tap: "up" }
   },
-  sound: {
-    cues: {
-      // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/cross-hop). Hop and land fire on
-      // every step, so they have numbered variants picked at random (see playCue()).
-      hop: { id: "hop", asset: { url: packUrl("hop-1") }, volume: 0.36 },
-      "hop-2": { id: "hop-2", asset: { url: packUrl("hop-2") }, volume: 0.36 },
-      "hop-3": { id: "hop-3", asset: { url: packUrl("hop-3") }, volume: 0.36 },
-      land: { id: "land", asset: { url: packUrl("land-1") }, volume: 0.28 },
-      "land-2": { id: "land-2", asset: { url: packUrl("land-2") }, volume: 0.28 },
-      coin: { id: "coin", asset: { url: packUrl("coin") }, volume: 0.55 },
-      splat: { id: "splat", asset: { url: packUrl("splat") }, volume: 0.75 },
-      splash: { id: "splash", asset: { url: packUrl("splash") }, volume: 0.7 },
-      burn: { id: "burn", asset: { url: packUrl("burn") }, volume: 0.65 },
-      hawk: { id: "hawk", asset: { url: packUrl("hawk") }, volume: 0.75 },
-      horn: { id: "horn", asset: { url: packUrl("horn") }, volume: 0.55 },
-      rescue: { id: "rescue", asset: { url: packUrl("rescue") }, volume: 0.75 },
-      theme: { id: "theme", bus: "music", asset: { url: packUrl("theme") }, volume: 0.55 },
-      "run-over": { id: "run-over", bus: "music", asset: { url: packUrl("sting-run-over") }, volume: 0.45 },
-      music: { id: "music", bus: "music", loop: true, asset: { url: packUrl("music-bed") }, volume: 0.26 },
-      ui: { id: "ui", asset: { url: packUrl("ui") }, volume: 0.4 }
-    }
-  },
+  sound: crossHopSound,
   juice: (REDUCED_MOTION ? tameJuice(JUICE) : JUICE) as never,
   qualityRebuild: { flags: ["game"] },
   evidence: {
@@ -157,6 +134,9 @@ const g = createGame({
 const app = g.app;
 /** Hop and land variants, picked at random so every step does not sound identical. */
 function playCue(cue: "hop" | "land"): void {
+  // A locked audio context cannot play footsteps. Queuing every hop in an
+  // unattended demo otherwise starts stale one-shots at unlock or disposal.
+  if (!g.sound?.evidence.unlocked || (st.autopilot && navigator.userActivation?.hasBeenActive === false)) return;
   const k = 1 + Math.floor(Math.random() * (cue === "hop" ? 3 : 2));
   void g.sound?.cue(k === 1 ? cue : (`${cue}-${k}` as "hop-2" | "hop-3" | "land-2"));
 }
@@ -180,7 +160,7 @@ function idolModelsLoaded(capMs: number): Promise<void> {
   return new Promise((resolve) => {
     const poll = (): void => {
       const waited = performance.now() - t0;
-      if (!appLoading || waited > capMs || (!appLoading.loading && (appLoading.itemsTotal > 0 || waited > 2000))) resolve();
+      if (signal.aborted || !appLoading || waited > capMs || (!appLoading.loading && (appLoading.itemsTotal > 0 || waited > 2000))) resolve();
       else setTimeout(poll, 50);
     };
     // First check after a tick: a model added by `mountSpectators` starts loading after the node is added.
@@ -210,13 +190,21 @@ const eventLog = game.eventLog({ label: "cross hop events", maxEvents: 40 });
 const impactRig = createImpactRig({ reducedMotion: REDUCED_MOTION });
 const procSfx = createProceduralSfx();
 
-mountUI(document.getElementById("hud") ?? document.body);
+const lifetime = new AbortController();
+const { signal } = lifetime;
+mountUI(document.getElementById("hud") ?? document.body, signal);
 setUiSound(() => g.sound?.cue("ui"));
 setUiHop((dir) => {
   uiQueuedUntil[dir] = performance.now() + 180;
 });
 
 let appReady = false;
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  appReady = false;
+  lifetime.abort();
+  stopWatchingModels();
+});
 
 if (AUTOSTART) {
   st.autopilot = AUTOPLAY;
@@ -238,6 +226,7 @@ if (AUTOSTART) {
 /** 5.0.3 A1: "Ready" means the first frame is on screen (`app.readiness`), not just that the renderer mounted. Bounded so a hidden tab never stalls the run. */
 async function readyForPlay(): Promise<void> {
   await g.ready();
+  if (signal.aborted) return;
   // Idol pass (first-seconds fix): every Idol GLB of the first scene and the first seconds of play is mounted by
   // buildScene (the vehicle, wheel, river and tree pools are parked below the floor until used); the diorama look's
   // spectator critters are mounted here too. Wait for their downloads, then settle every program, the HDRI and every
@@ -245,27 +234,38 @@ async function readyForPlay(): Promise<void> {
   // compiling is skipped, which froze the first seconds of play on the clear colour (lessons-learned R2).
   mountSpectators();
   await idolModelsLoaded(30_000);
+  if (signal.aborted) return;
   loading.set(MODEL_PROGRESS_CEIL, "Drawing the first frame");
   stopWatchingModels();
   const outcome = await Promise.race([
     app.readiness({ stage: "first-frame" }).catch(() => undefined),
     new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 4000))
   ]);
+  if (signal.aborted) return;
   if (outcome && outcome.state === "failed") console.warn(`[cross-hop] first frame not reached: ${outcome.code}`);
   syncVisuals(1);
-  await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  const restoreResources = stageGameplayResources();
+  try {
+    await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  } finally {
+    if (!signal.aborted) restoreResources();
+  }
 }
 
 void loading.track(readyForPlay(), 1, "Ready").then(() => {
+  if (signal.aborted) return;
   loading.done("Ready");
   appReady = true;
   syncVisuals(1);
   document.body.dataset.aura3dReady = "true";
+}).catch((error: unknown) => {
+  if (signal.aborted && error instanceof Error && error.message.startsWith("GAME_DISPOSED_V1:")) return;
+  throw error;
 });
 
 // CH-E7: hold the run while the tab is hidden or the window loses focus.
-document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
-window.addEventListener("blur", () => setPaused(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); }, { signal });
+window.addEventListener("blur", () => setPaused(true), { signal });
 
 function syncViewportAndTouch(): void {
   const coarse = isCoarseViewport();
@@ -274,10 +274,10 @@ function syncViewportAndTouch(): void {
   (g as unknown as { touch?: { setVisible?: (v: boolean) => void } }).touch?.setVisible?.(coarse);
   if (appReady) syncVisuals(loop.alpha);
 }
-window.addEventListener("resize", syncViewportAndTouch);
-window.addEventListener("orientationchange", syncViewportAndTouch);
-window.visualViewport?.addEventListener("resize", syncViewportAndTouch);
-coarsePointerQuery?.addEventListener?.("change", syncViewportAndTouch);
+window.addEventListener("resize", syncViewportAndTouch, { signal });
+window.addEventListener("orientationchange", syncViewportAndTouch, { signal });
+window.visualViewport?.addEventListener("resize", syncViewportAndTouch, { signal });
+coarsePointerQuery?.addEventListener?.("change", syncViewportAndTouch, { signal });
 queueMicrotask(syncViewportAndTouch);
 
 let frames = 0;

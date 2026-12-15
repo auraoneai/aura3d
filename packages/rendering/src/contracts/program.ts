@@ -10,7 +10,7 @@ import type { FrameContributorContext } from "./frameGraph";
 import type { AuraQualityTierSettings } from "./quality";
 import type { UniformValue, RenderDevice, RenderShaderProgram } from "../RenderDevice";
 
-export interface TextureSlotFeature { readonly uvSet: 0 | 1; readonly transform: boolean; }
+export interface TextureSlotFeature { readonly uvSet: 0 | 1 | 2 | 3; readonly transform: boolean; }
 export type ShadowReceiveFeature = { readonly cascades: 0 | 1 | 2 | 3 | 4; readonly pcfTaps: 1 | 4 | 9; readonly localShadows: number; readonly contact: boolean };
 export interface ProgramFeatures {
   readonly pass: "forward" | "depth" | "distance" | "velocity";
@@ -21,6 +21,7 @@ export interface ProgramFeatures {
   readonly alphaMode: "opaque" | "mask" | "blend";
   readonly doubleSided: boolean;
   readonly vertexColors: boolean;
+  readonly vertexColorMode?: "on" | "off";
   readonly flatShading: boolean;
   readonly skinning?: { readonly influences: 4 | 8; readonly palette: "uniform" | "texture" };
   readonly morph?: { readonly targetBucket: 4 | 8 | 16 | 32; readonly normals: boolean; readonly tangents: boolean };
@@ -40,7 +41,7 @@ export interface MaterialExtensionFeature {
   readonly lobe: string;
   readonly maps: readonly string[];
   /** UV selection is structural; per-slot transforms remain live uniforms. */
-  readonly mapUvSets?: Readonly<Record<string, 0 | 1>>;
+  readonly mapUvSets?: Readonly<Record<string, 0 | 1 | 2 | 3>>;
   readonly bits: Readonly<Record<string, string | number | boolean>>;
 }
 

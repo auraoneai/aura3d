@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAuraRuntimeNodeRegistry, runtimeNodeParentedTransform } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
-import { ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
+import { POOL, ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
 import { buildWorld } from "../../../apps/showcase-shape-shift-sprint/src/world";
 
 /**
@@ -34,11 +34,19 @@ describe("shape-shift-sprint transforms are finite (all forms)", () => {
     for (const id of ids) expect(() => runtimeNodeParentedTransform(registry.require(id))).not.toThrow();
 
     const bad: string[] = [];
+    const visible = new Set<string>();
+    const positions = new Map<string, number[]>();
     const anything: unknown = new Proxy(function () {}, { get: () => anything, apply: () => anything });
     const handle = (id: string): unknown => new Proxy({}, {
       get(_t, key: string) {
+        if (key === "setVisible") return (on: boolean) => {
+          if (on) visible.add(id);
+          else visible.delete(id);
+          return handle(id);
+        };
         if (key === "setPosition" || key === "setRotation" || key === "setScale") return (...a: unknown[]) => {
           const flat = a.flat() as unknown[];
+          if (key === "setPosition") positions.set(id, flat as number[]);
           if (!flat.every((v) => typeof v !== "number" || Number.isFinite(v))) bad.push(`${id}.${key}(${JSON.stringify(a)})`);
           return handle(id);
         };
@@ -47,6 +55,22 @@ describe("shape-shift-sprint transforms are finite (all forms)", () => {
       }
     });
     const rt = world.bind({ nodes: { require: handle, get: handle }, camera: anything } as never);
+    rt.warm(true);
+    const portals = Array.from({ length: POOL.rows }, (_, i) => `gate-portal-${i}`);
+    for (const id of [...portals, "player-0", "player-1", "player-2", "rival-0", "rival-1"]) {
+      expect(visible.has(id), id).toBe(true);
+      // All casters must exercise the shadow pass during warm-up, inside the authored corridor.
+      const [x, y, z] = positions.get(id)!;
+      expect(Math.max(Math.abs(x!), Math.abs(y!), Math.abs(z! + 14)), id).toBeLessThan(16);
+    }
+    rt.warmSingleLandmarks();
+    expect([...visible].filter(id => id.startsWith("backdrop-")).sort()).toEqual(["backdrop-castle-0", "backdrop-castle-1", "backdrop-tower-0"]);
+    expect([...visible].filter(id => id.startsWith("player-"))).toEqual(["player-0"]);
+    expect([...visible].filter(id => id.startsWith("gate-portal-"))).toEqual(["gate-portal-0"]);
+    expect([...visible].filter(id => id.startsWith("pillar-"))).toEqual(["pillar-0"]);
+    expect(positions.get("shield")).toEqual(positions.get("player-0"));
+    rt.warm(false);
+    expect(visible.size).toBe(0);
     sim.begin();
     for (const shape of [0, 1, 2] as const) {
       (sim.o as { shapeIndex: number }).shapeIndex = shape;

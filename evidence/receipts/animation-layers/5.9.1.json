@@ -1,0 +1,80 @@
+{
+  "capability": "animation-layers",
+  "version": "5.9.1",
+  "gitSha": "efb4de7ccbe9b4c8297b997552f7f89dbefc3afc",
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "scene": "Soldier: Idle base + Run on an upper-body masked layer, then stopLayer",
+  "frames": [
+    {
+      "file": "evidence/receipts/animation-layers/frames/5.9.1-idle.png",
+      "sha256": "2c8bfffcc49f8250f565e4b1703b656b1d652b30d58a67fce718b5cb511bde73",
+      "meanLuma": 141.31294128388768,
+      "nonBlackRatio": 0.9889583333333334,
+      "label": "Idle only: arms at the sides"
+    },
+    {
+      "file": "evidence/receipts/animation-layers/frames/5.9.1-idle-plus-upper-run.png",
+      "sha256": "aac59404632a50cc7af85d88d166cc31b3826f27abaa5141d6e42f7f8e36fb49",
+      "meanLuma": 141.2753948177422,
+      "nonBlackRatio": 0.9890885416666667,
+      "label": "Idle base + Run on the upper-body layer"
+    },
+    {
+      "file": "evidence/receipts/animation-layers/frames/5.9.1-layer-stopped.png",
+      "sha256": "8a13bd07f18956da4929b3f8c8b95df9d2f0ccea1058585192ac49488e3ce74b",
+      "meanLuma": 141.31167778128352,
+      "nonBlackRatio": 0.9888802083333333,
+      "label": "Upper-body layer stopped"
+    }
+  ],
+  "tests": [
+    "tests/browser/animation-root-receipts.spec.ts",
+    "tests/unit/animation/animation-root-retarget.test.ts"
+  ],
+  "date": "2026-12-15T05:24:53.974Z",
+  "measurements": {
+    "handRangeIdle": 0.016,
+    "handRangeWithLayer": 0.4646,
+    "handRangeAfterStop": 0.0159,
+    "footRangeIdle": 0,
+    "footRangeWithLayer": 0,
+    "footShiftWithLayer": 0,
+    "handShiftWithLayer": 0.3509,
+    "handIdleMean": [
+      0.2871,
+      0.9676,
+      0.1797
+    ],
+    "handLayerMean": [
+      0.2973,
+      1.2296,
+      -0.0536
+    ],
+    "footIdleMean": [
+      -0.092,
+      0.1307,
+      -0.2852
+    ],
+    "footLayerMean": [
+      -0.092,
+      0.1307,
+      -0.2852
+    ],
+    "activeActions": [
+      {
+        "clip": "Idle",
+        "layer": "",
+        "weight": 1,
+        "time": 0.3666666348775221
+      },
+      {
+        "clip": "Run",
+        "layer": "upper",
+        "weight": 1,
+        "time": 0.30000001192092907
+      }
+    ],
+    "changedPixelsIdleVsLayer": 1738,
+    "changedPixelsIdleVsStopped": 83
+  }
+}

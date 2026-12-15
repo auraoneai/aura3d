@@ -537,6 +537,11 @@ function warnLargeDeclarativeProp(value: unknown): void {
   console.warn(`[@aura3d/react] A declarative scene prop holds ${length} elements. Declarative props are serialised on every render and any change rebuilds the scene; push high-frequency or bulk data through the AuraCanvas handle (handle.update / handle.writeInstances) or useAuraNodeUpdate instead.`);
 }
 
+// Effect cleanup is synchronous, but an in-flight mount may still own the GL
+// context until its renderer and asset teardown finish. Coordinate by DOM
+// element so independent canvases can still start immediately.
+const canvasRetirements = new WeakMap<HTMLCanvasElement, Promise<void>>();
+
 export function AuraCanvas(props: AuraCanvasProps): ReactElement {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const assetSecurityContext = useRef<object>({});
@@ -578,7 +583,7 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
   useEffect(() => {
     if (!ref.current) return undefined;
     const canvas = ref.current;
-    const { props: mountProps, builtScene: mountScene } = latest.current;
+    const { props: mountProps } = latest.current;
     let active = true;
     let revision = 0;
     let notified = false;
@@ -609,120 +614,139 @@ export function AuraCanvas(props: AuraCanvasProps): ReactElement {
       // until a key change or a later unmount.
       retire?.();
     };
-    let created: AuraApp;
-    try {
-      created = createAuraApp(canvas, {
-        scene: mountScene,
-        diagnostics: mountProps.diagnostics,
-        pixelRatio: mountProps.pixelRatio,
-        autoStart: mountProps.autoStart,
-        resize: mountProps.resize,
-        // An embedded canvas must not write the host page's globals or read its URL for engine flags.
-        routeState: mountProps.routeState === true,
-        qualityRebuild: { allowUrlFlags: mountProps.allowUrlFlags === true }
-      });
-    } catch (error) {
-      fail(error);
-      return () => { active = false; };
-    }
-    const mount: NonNullable<typeof live.current> = {
-      app: created,
-      sceneKey: latest.current.sceneKey,
-      fail,
-      refreshReadiness(): void {
-        readinessController?.abort();
-        const controller = new AbortController();
-        readinessController = controller;
-        const currentRevision = ++revision;
-        // setScene starts a new renderer mount on the same app. Do not expose
-        // the previous mount's readiness to hooks while that mount is pending.
-        setStatus({});
-        // Re-read readiness after setScene: an earlier mount can settle after a newer one started.
-        void Promise.resolve().then(async () => {
-          if (!active || currentRevision !== revision || !isCurrentMount(mount.sceneKey)) return undefined;
-          if (typeof created.readiness === "function") {
-            return created.readiness({ stage: "renderer", signal: controller.signal });
-          }
-          // Older supported peers expose settled-only ready(), which can also resolve on
-          // failure. Never turn that resolution alone into a successful readiness signal.
-          try {
-            await created.ready();
-            if (controller.signal.aborted) return { state: "cancelled" as const };
-            const diagnostics = created.diagnostics();
-            if (diagnostics.backend === "webgl2" && diagnostics.renderer?.runtime.mounted === true) {
-              return { state: "ready" as const, stage: "renderer" as const, backend: "webgl2" as const };
-            }
-          } catch {
-            // Old runtime errors may contain private URLs; do not copy them into this boundary.
-          }
-          return {
-            state: "failed" as const,
-            code: "legacy-renderer-unavailable",
-            message: "The legacy engine did not confirm that its renderer mounted. Inspect diagnostics or upgrade @aura3d/engine."
-          };
-        }).then(
-          (outcome) => {
-            if (!outcome || !active || currentRevision !== revision || !isCurrentMount(mount.sceneKey)) return;
-            if (outcome.state !== "ready") {
-              fail(new AuraCanvasReadinessError(outcome));
-              return;
-            }
-            setStatus({
-              app: created,
-              sceneKey: mount.sceneKey,
-              options: [diagnosticsKey, mountProps.autoStart, mountProps.pixelRatio, mountProps.resize]
-            });
-            if (!notified) {
-              notified = true;
-              try {
-                mount.handle = createAuraCanvasHandle(created, canvas);
-                mount.handleTarget = latest.current.props.handleRef;
-                assignRef(mount.handleTarget, mount.handle.handle);
-                latest.current.props.onAppChange?.(created);
-                latest.current.props.onReady?.(created);
-              } catch (error) {
-                fail(error);
-              }
-            }
-          },
-          (error: unknown) => {
-            if (active && currentRevision === revision && isCurrentMount(mount.sceneKey)) fail(error);
-          }
-        );
-      }
-    };
-    live.current = mount;
-    const pointerDown = (event: PointerEvent): void => latest.current.props.onPointerDown?.(event);
-    const pointerMove = (event: PointerEvent): void => {
-      latest.current.props.onPointerMove?.(event);
-      latest.current.props.onHover?.(event);
-    };
-    const pointerUp = (event: PointerEvent): void => latest.current.props.onPointerUp?.(event);
-    canvas.addEventListener("pointerdown", pointerDown);
-    canvas.addEventListener("pointermove", pointerMove);
-    canvas.addEventListener("pointerup", pointerUp);
-    retire = () => {
-      if (!active) return;
-      active = false;
-      ++revision;
-      readinessController?.abort();
-      if (live.current === mount) live.current = undefined;
-      canvas.removeEventListener("pointerdown", pointerDown);
-      canvas.removeEventListener("pointermove", pointerMove);
-      canvas.removeEventListener("pointerup", pointerUp);
+    const start = (): void => {
+      if (!active || !isCurrentMount(latest.current.sceneKey)) return;
+      let created: AuraApp;
       try {
-        if (mount.handle) {
-          mount.handle.release();
-          mount.handle = undefined;
-          try { assignRef(mount.handleTarget, null); } catch { /* isolate host callbacks */ }
-          try { latest.current.props.onAppChange?.(undefined); } catch { /* a host callback must not block disposal */ }
-        }
-      } finally {
-        created.dispose();
+        created = createAuraApp(canvas, {
+          scene: latest.current.builtScene,
+          diagnostics: mountProps.diagnostics,
+          pixelRatio: mountProps.pixelRatio,
+          autoStart: mountProps.autoStart,
+          resize: mountProps.resize,
+          // An embedded canvas must not write the host page's globals or read its URL for engine flags.
+          routeState: mountProps.routeState === true,
+          qualityRebuild: { allowUrlFlags: mountProps.allowUrlFlags === true }
+        });
+      } catch (error) {
+        fail(error);
+        return;
       }
+      const mount: NonNullable<typeof live.current> = {
+        app: created,
+        sceneKey: latest.current.sceneKey,
+        fail,
+        refreshReadiness(): void {
+          readinessController?.abort();
+          const controller = new AbortController();
+          readinessController = controller;
+          const currentRevision = ++revision;
+          // setScene starts a new renderer mount on the same app. Do not expose
+          // the previous mount's readiness to hooks while that mount is pending.
+          setStatus({});
+          // Re-read readiness after setScene: an earlier mount can settle after a newer one started.
+          void Promise.resolve().then(async () => {
+            if (!active || currentRevision !== revision || !isCurrentMount(mount.sceneKey)) return undefined;
+            if (typeof created.readiness === "function") {
+              return created.readiness({ stage: "renderer", signal: controller.signal });
+            }
+            // Older supported peers expose settled-only ready(), which can also resolve on
+            // failure. Never turn that resolution alone into a successful readiness signal.
+            try {
+              await created.ready();
+              if (controller.signal.aborted) return { state: "cancelled" as const };
+              const diagnostics = created.diagnostics();
+              if (diagnostics.backend === "webgl2" && diagnostics.renderer?.runtime.mounted === true) {
+                return { state: "ready" as const, stage: "renderer" as const, backend: "webgl2" as const };
+              }
+            } catch {
+              // Old runtime errors may contain private URLs; do not copy them into this boundary.
+            }
+            return {
+              state: "failed" as const,
+              code: "legacy-renderer-unavailable",
+              message: "The legacy engine did not confirm that its renderer mounted. Inspect diagnostics or upgrade @aura3d/engine."
+            };
+          }).then(
+            (outcome) => {
+              if (!outcome || !active || currentRevision !== revision || !isCurrentMount(mount.sceneKey)) return;
+              if (outcome.state !== "ready") {
+                fail(new AuraCanvasReadinessError(outcome));
+                return;
+              }
+              setStatus({
+                app: created,
+                sceneKey: mount.sceneKey,
+                options: [diagnosticsKey, mountProps.autoStart, mountProps.pixelRatio, mountProps.resize]
+              });
+              if (!notified) {
+                notified = true;
+                try {
+                  mount.handle = createAuraCanvasHandle(created, canvas);
+                  mount.handleTarget = latest.current.props.handleRef;
+                  assignRef(mount.handleTarget, mount.handle.handle);
+                  latest.current.props.onAppChange?.(created);
+                  latest.current.props.onReady?.(created);
+                } catch (error) {
+                  fail(error);
+                }
+              }
+            },
+            (error: unknown) => {
+              if (active && currentRevision === revision && isCurrentMount(mount.sceneKey)) fail(error);
+            }
+          );
+        }
+      };
+      live.current = mount;
+      const pointerDown = (event: PointerEvent): void => latest.current.props.onPointerDown?.(event);
+      const pointerMove = (event: PointerEvent): void => {
+        latest.current.props.onPointerMove?.(event);
+        latest.current.props.onHover?.(event);
+      };
+      const pointerUp = (event: PointerEvent): void => latest.current.props.onPointerUp?.(event);
+      canvas.addEventListener("pointerdown", pointerDown);
+      canvas.addEventListener("pointermove", pointerMove);
+      canvas.addEventListener("pointerup", pointerUp);
+      retire = () => {
+        if (!active) return;
+        active = false;
+        ++revision;
+        readinessController?.abort();
+        if (live.current === mount) live.current = undefined;
+        canvas.removeEventListener("pointerdown", pointerDown);
+        canvas.removeEventListener("pointermove", pointerMove);
+        canvas.removeEventListener("pointerup", pointerUp);
+        try {
+          if (mount.handle) {
+            mount.handle.release();
+            mount.handle = undefined;
+            try { assignRef(mount.handleTarget, null); } catch { /* isolate host callbacks */ }
+            try { latest.current.props.onAppChange?.(undefined); } catch { /* a host callback must not block disposal */ }
+          }
+        } finally {
+          created.dispose();
+          if (typeof created.disposeAsync === "function") {
+            const retirement = created.disposeAsync();
+            canvasRetirements.set(canvas, retirement);
+            void retirement.then(() => {
+              if (canvasRetirements.get(canvas) === retirement) canvasRetirements.delete(canvas);
+            }, () => {
+              // Keep the rejected barrier. Reusing this canvas after a failed
+              // retirement is unsafe. A waiting mount reports it via fail().
+            });
+          }
+        }
+      };
+      mount.refreshReadiness();
     };
-    mount.refreshReadiness();
-    return retire;
+    const retiring = canvasRetirements.get(canvas);
+    if (retiring) void retiring.then(start, fail);
+    else start();
+    return () => {
+      if (retire) retire();
+      else active = false;
+    };
   }, [diagnosticsKey, props.autoStart, props.pixelRatio, props.resize]);
   // A replaced `handleRef` moves the live handle to the new ref; the old one is cleared.
   useEffect(() => {
@@ -839,13 +863,14 @@ export function Model(props: ModelProps): ReactElement | null {
     };
   }, [resource]);
   if (!props.suspendOnLoad || props.suspendOnLoad.length === 0) return null;
-  return createElement(
-    Suspense,
-    { fallback: props.fallback ?? null },
-    resource && ownedResource === resource
-      ? createElement(ModelPreloader, { resource })
-      : props.fallback ?? null
-  );
+  // Until the client owns this preload, render the same plain fallback on
+  // the server and during hydration. An empty Suspense boundary here would
+  // still be dehydrated when the external store publishes its client state.
+  if (!resource || ownedResource !== resource) {
+    return createElement(Fragment, null, props.fallback ?? null);
+  }
+  return createElement(Suspense, { fallback: props.fallback ?? null },
+    createElement(ModelPreloader, { resource }));
 }
 
 export function Camera(_props: CameraProps): null {
