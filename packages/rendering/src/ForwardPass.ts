@@ -3494,7 +3494,7 @@ export class ForwardPass extends BaseRenderPass {
     if (item) {
       // A glTF/custom-geometry color belongs to the draw's geometry, not to a
       // shared physical material. Select it independently for each lit draw.
-      if ((record.lighting === "lit" || item.geometry.submittedPrograms) && physicalVertexColorsForGeometry(item.geometry, device)) {
+      if ((record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, device)) {
         record = { ...record, vertexColors: true };
       }
       const before = mf.extensions.find((extension) => extension.lobe === "diffuse-transmission" || extension.lobe === "KHR_materials_diffuse_transmission");

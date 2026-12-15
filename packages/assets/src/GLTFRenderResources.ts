@@ -143,9 +143,8 @@ export interface GLTFRenderResourceOptions {
    */
   readonly deduplicateIdenticalMaterials?: boolean;
   /**
-   * Optional tangent-generation policy for the decode/load path (C-18). `"legacy"` forces the
-   * in-repo triangle-average generator; under `A3D_QR_MATERIALS` any other value (including
-   * unset) prefers MikkTSpace when the module is registered (PRD-04 P5-4).
+   * A registered module or lazy loader enables MikkTSpace by default. `"legacy"` and
+   * `false` select triangle averaging. `"generate"` and `true` report a missing generator.
    */
   readonly tangents?: boolean | "auto" | "generate" | "legacy";
   /** Estimated texture bytes admitted during decoding; physical GPU residency is tracked by each backend. */
@@ -901,14 +900,12 @@ export async function createGLTFRenderResources(
   // Generated frames can differ across variants. Prepare each distinct normal-map
   // UV once and swap geometry and morph streams alongside the material.
   const geometryVariants = new Map<GLTFMeshAsset, Map<number, Awaited<ReturnType<typeof createGeometry>>>>();
-  const tangentSet = (mesh: GLTFMeshAsset, material: GLTFMaterialAsset | undefined) =>
-    mesh.tangents.length ? 0 : renderUvSlot(material?.normalTexture ?? material?.clearcoat?.normalTexture ?? material?.anisotropy?.texture);
   const mikkTSpaceWanted = options.tangents !== "legacy" && options.tangents !== false
     && (options.materialsR185 === true || options.tangents === "generate" || options.tangents === true || mikkTSpaceAvailable());
   const tangentGeneration = { useMikkTSpace: mikkTSpaceWanted && mikkTSpaceAvailable(), mikkTSpaceWanted };
   const selectGeometry = (variant: string | undefined) => {
     for (const [mesh, byUv] of geometryVariants) {
-      const key = tangentSet(mesh, materialForMesh(asset, mesh, variant));
+      const key = tangentSetForMaterial(mesh, materialForMesh(asset, mesh, variant));
       const { geometry, uvSources, sources, path } = byUv.get(key)!;
       if (geometryLibrary.get(mesh.name) === geometry) continue;
       geometryLibrary.set(mesh.name, geometry);
@@ -939,7 +936,7 @@ export async function createGLTFRenderResources(
       const materials = selectableMaterialsForMesh(asset, mesh, options.materialVariant);
       const byUv = new Map<number, Awaited<ReturnType<typeof createGeometry>>>();
       for (const candidate of materials) {
-        const set = tangentSet(mesh, candidate);
+        const set = tangentSetForMaterial(mesh, candidate);
         if (byUv.has(set)) continue;
         const result = await createGeometry(mesh, [candidate, ...materials], tangentGeneration, loadIssues);
         ownedGeometries.add(result.geometry);
@@ -1900,7 +1897,7 @@ async function createGeometry(
   const needsColor = mesh.colors.length > 0;
   const needsSkinning = mesh.skinIndex !== undefined || mesh.joints.length > 0 || mesh.weights.length > 0;
   const extraInfluences = needsSkinning && Boolean(mesh.weights1?.length);
-  let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, false, needsColor, needsSkinning, extraInfluences);
+  let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsColor, needsSkinning, extraInfluences);
   if (additionalUvs.length) {
     format = new VertexFormat([...format.attributes, ...additionalUvs.map(({ semantic }, i) => ({
       semantic, components: 2 as const, offset: format.stride + i * 8
@@ -1926,7 +1923,7 @@ async function createGeometry(
   // Generate the tangent frame in the UV space the normal map samples
   // (glTF 2.0 normalTextureInfo.texCoord). A TEXCOORD_1 normal map on a mesh
   // without TEXCOORD_0 must not derive tangents from the empty set 0.
-  const tangentTexCoord = renderUvSlot(material?.normalTexture ?? material?.clearcoat?.normalTexture ?? material?.anisotropy?.texture);
+  const tangentTexCoord = tangentSetForMaterial(mesh, material);
   const tangentTexcoords = selectRenderTexcoords(mesh, material, tangentTexCoord);
   const generated = needsTangent && mesh.tangents.length === 0
     ? await generateRenderTangents(mesh, tangentTexcoords, renderNormals, tangentGeneration, loadIssues)
@@ -1980,6 +1977,7 @@ async function createGeometry(
     && mesh.topology === "triangles" && tangentTexcoords.length > 0;
   const geometry = new Geometry(vertices, indices, mesh.topology, mesh.geometry.bounds);
   if (generatedFromUv) geometry.generatedTangentUvSet = tangentTexCoord;
+  if (needsColor) geometry.useVertexColors = true;
   return {
     geometry,
     sources,
@@ -2050,7 +2048,9 @@ async function generateRenderTangents(
       const indices: number[] = [];
       for (let i = 0; i < count; i++) {
         const source = mesh.indices?.[i] ?? i;
-        const t: [number, number, number, number] = [generated[4*i]!, generated[4*i+1]!, generated[4*i+2]!, generated[4*i+3]!];
+        const offset = 4 * i;
+        const t: [number, number, number, number] = [generated[offset]!, generated[offset + 1]!, generated[offset + 2]!, generated[offset + 3]!];
+        if (Math.abs(t[3]) !== 1 || Math.hypot(t[0], t[1], t[2]) < 1e-8) throw new Error("invalid tangent frame");
         const key = `${source}:${t.join(",")}`;
         let index = corners.get(key);
         if (index === undefined) {
@@ -2252,12 +2252,17 @@ function materialNeedsNormals(material: GLTFMaterialAsset | undefined): boolean 
   return material === undefined || !material.unlit;
 }
 
-function materialNeedsTangents(material: GLTFMaterialAsset | undefined): boolean {
-  return Boolean(material?.normalTexture || material?.clearcoat?.normalTexture);
+function tangentSetForMaterial(mesh: GLTFMeshAsset, material: GLTFMaterialAsset | undefined): number {
+  if (mesh.tangents.length) return 0;
+  return renderUvSlot(material?.normalTexture ?? material?.clearcoat?.normalTexture ?? material?.anisotropy?.texture);
 }
 
-function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTangent: boolean, needsUv1: boolean, needsColor: boolean, needsSkinning: boolean, extraInfluences: boolean): VertexFormat {
-  if (!needsColor && !needsSkinning && !needsUv1) {
+function materialNeedsTangents(material: GLTFMaterialAsset | undefined): boolean {
+  return Boolean(material?.normalTexture || material?.clearcoat?.normalTexture || material?.anisotropy?.texture);
+}
+
+function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTangent: boolean, needsColor: boolean, needsSkinning: boolean, extraInfluences: boolean): VertexFormat {
+  if (!needsColor && !needsSkinning && (needsUv || !needsTangent)) {
     if (needsUv && needsTangent) return VertexFormat.P3N3T4T2;
     if (needsUv) return needsNormal ? VertexFormat.P3N3T2 : new VertexFormat([
       { semantic: "position", components: 3, offset: 0 },
@@ -2265,7 +2270,7 @@ function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTa
     ], 20);
     return needsNormal ? VertexFormat.P3N3 : VertexFormat.P3;
   }
-  if (!needsColor && needsSkinning && !needsUv && !extraInfluences) return needsNormal ? VertexFormat.P3N3J4W4 : VertexFormat.P3J4W4;
+  if (!needsColor && needsSkinning && !needsUv && !needsTangent && !extraInfluences) return needsNormal ? VertexFormat.P3N3J4W4 : VertexFormat.P3J4W4;
   const attributes: VertexAttributeDescriptor[] = [{ semantic: "position", components: 3, offset: 0 }];
   let offset = 12;
   if (needsNormal) {
@@ -2278,10 +2283,6 @@ function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTa
   }
   if (needsUv) {
     attributes.push({ semantic: "uv", components: 2, offset });
-    offset += 8;
-  }
-  if (needsUv1) {
-    attributes.push({ semantic: "uv1", components: 2, offset });
     offset += 8;
   }
   if (needsColor) {

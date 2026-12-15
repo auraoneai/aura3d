@@ -6283,7 +6283,7 @@ export class Renderer {
       const nativePrimitive = nativeUnlitPrimitiveForGeometry(item.geometry, this.device, mf.lighting);
       if (nativePrimitive) selectedFeatures["a3d.nativePrimitive"] = nativePrimitive;
       let record = featuresForGeometry({ ...mf, fog: m.fog === false ? "none" : fog, features: selectedFeatures }, has);
-      if ((record.lighting === "lit" || item.geometry.submittedPrograms) && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
+      if ((record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
       // Same bone-texture skinning record ForwardPass draws; a geometry the draw rejects is not warmed.
       try { record = generatedSkinningForGeometry(record, item.geometry, m.name); } catch { continue; }
       const geometryMask = fmtInfo.mask;
