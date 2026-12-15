@@ -59,6 +59,7 @@ import {
   CONTACT_SHADOWS_NO_SUN_REASON,
   CONTACT_SHADOWS_SUB_FLAG,
   createPrd02ContactShadowsContributor,
+  contactDepthItemRelevant,
   isOrthographicFrameCamera,
   prd02ContactShadowDiagnostics
 } from "../../../packages/rendering/src/passes/Prd02ContactShadowsContributor";
@@ -719,6 +720,55 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
         expect(cleanFrame()).toBe(false);
         clean.dispose();
       } finally { material.dispose(); texture.dispose(); dirty.dispose(); }
+    });
+
+    it("leaves off-screen and sub-pixel-far participants out of the mask depth outside strict, without a partial warning", () => {
+      const at = (x: number, y: number, z: number) => { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; m[12] = x; m[13] = y; m[14] = z; return m; };
+      const near: RenderItem = { ...caster, label: "near", modelMatrix: at(0, 0, 0) };
+      const ground: RenderItem = { ...floor, label: "ground", modelMatrix: at(0, -0.5, 0) };
+      const far: RenderItem = { ...caster, label: "far", modelMatrix: at(0, 0, -500) };
+      const offscreen: RenderItem = { ...caster, label: "offscreen", modelMatrix: at(200, 0, 0) };
+      const depthDraws = (items: readonly RenderItem[], flags: readonly string[]) => {
+        const contributor = createPrd02ContactShadowsContributor();
+        const device = new MockRenderDevice();
+        const draw = vi.spyOn(device, "draw");
+        try {
+          runPhase(contributor, ctxFor({ device, items, source: sourceWith({ prd02Contact: {} }), flags: flagsOn(flags) }));
+          expect(contactShadowMask(device)).toBeDefined();
+          return draw.mock.calls.filter(([command]) => command.label !== "prd02-contact-shadow-mask").length;
+        } finally { contributor.dispose?.(); device.dispose(); }
+      };
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        const lenientFlags = ["A3D_QR_LIGHTING"];
+        const base = depthDraws([near, ground], lenientFlags);
+        expect(base).toBeGreaterThan(0);
+        expect(depthDraws([near, ground, far, offscreen], lenientFlags)).toBe(base);
+        expect(warn.mock.calls.some(call => String(call[0]).includes("CONTACT_SHADOW_PARTIAL"))).toBe(false);
+        // Strict keeps the all-participants contract: both are drawn.
+        expect(depthDraws([near, ground, far, offscreen], [...lenientFlags, "A3D_QR_STRICT"])).toBe(base + 2);
+      } finally { warn.mockRestore(); }
+    });
+
+    it("contactDepthItemRelevant: in view and near is relevant; off one side, sub-pixel far, unknown or straddling bounds are decided conservatively", () => {
+      // Camera at the origin looking down -Z: 60 degree vertical field of view, aspect 16:9, column-major.
+      const f = 1 / Math.tan(Math.PI / 6), n = 0.1, fa = 1000, aspect = 16 / 9;
+      const vp = new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, (2 * fa * n) / (n - fa), 0]);
+      const at = (x: number, y: number, z: number) => { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; m[12] = x; m[13] = y; m[14] = z; return m; };
+      const box = (x: number, y: number, z: number): RenderItem => ({ ...caster, modelMatrix: at(x, y, z) });
+      // Mask 640x360: 0.42 m projects to f * 180 * 0.42 / depth = ~131 / depth mask pixels.
+      const relevant = (item: RenderItem) => contactDepthItemRelevant(item, vp, 640, 360, 0.42);
+      expect(relevant(box(0, 0, -10))).toBe(true);
+      expect(relevant(box(0, 0, -100))).toBe(true);
+      expect(relevant(box(0, 0, -200))).toBe(false);
+      expect(relevant(box(500, 0, -10))).toBe(false);
+      expect(relevant(box(0, -500, -10))).toBe(false);
+      // A box through the camera plane, or behind it, is never decided by its projection.
+      expect(relevant(box(0, 0, 0))).toBe(true);
+      // Longer contact lengths reach farther.
+      expect(contactDepthItemRelevant(box(0, 0, -200), vp, 640, 360, 1)).toBe(true);
+      // Morphing participants have no reliable bounds here.
+      expect(relevant({ ...box(0, 0, -200), morphTargets: [], morphWeights: [] } as RenderItem)).toBe(true);
     });
 
     it("a look-alike geometry is still left out: no marker, a patched prototype or an own function", () => {

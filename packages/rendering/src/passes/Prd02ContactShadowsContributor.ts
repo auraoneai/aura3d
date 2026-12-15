@@ -44,6 +44,7 @@ import { createLeanCoreShaderLibrary, type ShaderLibrary } from "../ShaderLibrar
 import { QUALITY_TIERS } from "../contracts/quality";
 import type { AuraQualityTier } from "../contracts/quality";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CONTACT } from "./Prd02SubFlags";
+import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter";
 
 /** Contact-shadow forward guards attached to `ForwardPass` by its module (internal; see the end of ForwardPass.ts). */
 const forwardContactGuards = (): {
@@ -178,8 +179,67 @@ function stockReplaySafeFeature(feature: ReturnType<typeof shaderFeaturesFor>[nu
   return isRegisteredCoreReplaySafeFeature(feature) || isRegisteredStockPrd04ReplaySafeFeature(feature);
 }
 
-function validateContactDepthItems(ctx: FrameContributorContext): readonly RenderItem[] {
+/**
+ * Smallest projected contact length, in mask pixels, at which a participant still matters to the mask. The mask is
+ * half resolution and marches at most `length` metres toward the sun, so a surface farther than the distance at which
+ * `length` covers one mask pixel can neither show a contact shadow nor cast one onto a surface that can.
+ */
+export const CONTACT_DEPTH_MIN_PROJECTED_PIXELS = 1;
+/**
+ * Distance culling never applies within this many contact lengths of the camera, whatever the resolution: contact
+ * shadows are a near-field effect, and a small or thumbnail viewport keeps the near field it would have at full size.
+ */
+export const CONTACT_DEPTH_NEAR_FIELD_LENGTHS = 64;
+
+/**
+ * Screen relevance of one participant to the contact mask, from its world bounds and the raster view-projection.
+ * False when the bounds lie wholly outside one side of the view (the mask never samples them) or when even their
+ * nearest point is beyond the near field (`CONTACT_DEPTH_NEAR_FIELD_LENGTHS`) and so far that the contact march length
+ * projects below `CONTACT_DEPTH_MIN_PROJECTED_PIXELS` mask pixels. Conservative: unknown, morphing or camera-straddling bounds are relevant. The pixel bound uses the largest
+ * screen scale of the projection's x and y rows, so it over-estimates the projected length in every direction.
+ * @internal Exported for unit tests.
+ */
+export function contactDepthItemRelevant(
+  item: RenderItem,
+  viewProjection: ArrayLike<number>,
+  maskWidth: number,
+  maskHeight: number,
+  contactLength: number
+): boolean {
+  if (item.morphTargets !== undefined || item.morphWeights !== undefined) return true;
+  const bounds = itemWorldBounds(item);
+  if (!bounds) return true;
+  const m = viewProjection;
+  let left = 0, right = 0, below = 0, above = 0, minW = Infinity;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = corner & 1 ? bounds.max[0] : bounds.min[0];
+    const y = corner & 2 ? bounds.max[1] : bounds.min[1];
+    const z = corner & 4 ? bounds.max[2] : bounds.min[2];
+    const cw = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+    if (!(cw > 0)) return true;
+    const cx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+    const cy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+    if (cx < -cw) left += 1; else if (cx > cw) right += 1;
+    if (cy < -cw) below += 1; else if (cy > cw) above += 1;
+    if (cw < minW) minW = cw;
+  }
+  if (left === 8 || right === 8 || below === 8 || above === 8) return false;
+  if (minW < contactLength * CONTACT_DEPTH_NEAR_FIELD_LENGTHS) return true;
+  const scaleX = Math.hypot(m[0]!, m[4]!, m[8]!) * maskWidth / 2;
+  const scaleY = Math.hypot(m[1]!, m[5]!, m[9]!) * maskHeight / 2;
+  const projected = contactLength * Math.max(scaleX, scaleY) / minW;
+  return !(projected < CONTACT_DEPTH_MIN_PROJECTED_PIXELS);
+}
+
+function validateContactDepthItems(ctx: FrameContributorContext, contactLength: number): readonly RenderItem[] {
   const strict = ctx.flags.on("A3D_QR_STRICT");
+  // Outside strict, participants that cannot matter to this frame's mask (off screen, or so far that the march length
+  // is below a mask pixel) are left out of its depth before their material proof: they cost neither the proof nor a
+  // depth draw, and their pixels read the (equally far) surface behind them exactly as an excluded participant does.
+  const viewProjection = ctx.rasterViewProjectionMatrix ?? ctx.camera?.viewProjectionMatrix;
+  const maskWidth = Math.max(1, Math.floor(ctx.width / 2));
+  const maskHeight = Math.max(1, Math.floor(ctx.height / 2));
+  const cullIrrelevant = !strict && viewProjection !== undefined && viewProjection.length === 16 && Number.isFinite(contactLength) && contactLength > 0;
   const fail = (item: RenderItem, reason: string): never => {
     throw new RenderDeviceError(`Contact shadow camera depth cannot represent ${reason}`, "CONTACT_SHADOW_DEPTH_UNSUPPORTED", { label: item.label, reason });
   };
@@ -224,6 +284,9 @@ function validateContactDepthItems(ctx: FrameContributorContext): readonly Rende
   for (const item of ctx.items) {
     // A per-draw callback aborts every forward draw while a mask is published, so it cannot be left out.
     if (item.onBeforeRender) fail(item, "a draw callback that may change the scene");
+    // The geometry proof comes first: it shows the item and geometry fields the relevance test reads are plain data.
+    if (cullIrrelevant && forwardContactGeometrySafe(item, ctx.flags, true, initialMemo)
+      && !contactDepthItemRelevant(item, viewProjection!, maskWidth, maskHeight, contactLength)) continue;
     const excludedReason = checkBuiltInItem(item, initialMemo);
     if (excludedReason === null) candidates.push(item);
     else recordExcluded(item, excludedReason);
@@ -494,7 +557,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
           recordUnavailable(this.ctx, `degraded:${degraded}`, `CONTACT_SHADOW_DEGRADED: ${degraded}. The contact shadow mask is skipped; the scene still draws.`);
           return;
         }
-        try { depthItems = validateContactDepthItems(this.ctx); }
+        try { depthItems = validateContactDepthItems(this.ctx, this.request.length ?? 0.25); }
         catch (error) {
           if (strict || !(error instanceof RenderDeviceError) || error.code !== "CONTACT_SHADOW_DEPTH_UNSUPPORTED") throw error;
           // A participant the mask's camera depth cannot represent: degrade to no mask for the frame instead of failing the mount.
