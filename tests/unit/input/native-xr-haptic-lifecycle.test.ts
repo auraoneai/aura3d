@@ -40,6 +40,31 @@ const input = (...actuators: Array<{ pulse?(intensity: number, duration: number)
 });
 
 describe("native XR haptic and reference-space lifetime", () => {
+  it("freezes button snapshots and targets only the selected left source through removal", async () => {
+    const session = new Session(), pending = deferred<boolean>();
+    const left = vi.fn(() => pending.promise), stale = vi.fn(() => true), right = vi.fn(() => true);
+    const buttons = [{ pressed: false, touched: true, value: 0.25 }, { pressed: true, touched: true, value: 1 }];
+    const source = { handedness: "left" as const, gamepad: { buttons, hapticActuators: [{ pulse: left }, { pulse: stale }] } };
+    session.inputSources.push({ ...input({ pulse: right }), handedness: "right" }, source);
+    const controller = new WebXRSessionController({ xr: { requestSession: async () => session } });
+    await controller.start();
+    const sample = controller.sampleFrame().controllers[1]!;
+    buttons[0]!.value = 1;
+    expect(sample.buttons).toEqual([{ pressed: false, touched: true, value: 0.25 }, { pressed: true, touched: true, value: 1 }]);
+    expect(Object.isFrozen(sample.buttons)).toBe(true);
+    expect(Object.isFrozen(sample.buttons![0])).toBe(true);
+    const pulse = controller.pulseHaptics(0.3, 42, sample.id);
+    expect(left).toHaveBeenCalledExactlyOnceWith(0.3, 42);
+    session.inputSources.pop();
+    session.fire("inputsourceschange", { removed: [source] });
+    pending.resolve(true);
+    await expect(pulse).resolves.toBe(1);
+    await expect(controller.pulseHaptics(0.3, 42, sample.id)).resolves.toBe(0);
+    expect(right).not.toHaveBeenCalled();
+    expect(stale).not.toHaveBeenCalled();
+    await controller.end();
+  });
+
   it("preserves successful pulse counts, arguments and false results across live inputs", async () => {
     const session = new Session();
     const first = vi.fn(() => true), declined = vi.fn(() => false), last = vi.fn(async () => true);

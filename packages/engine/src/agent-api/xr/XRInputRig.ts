@@ -1,12 +1,15 @@
 import type {
   A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample, WebXRHandSample
 } from "@aura3d/input";
+import type { AnimationPose } from "@aura3d/animation";
+import { Quaternion, Vector3 } from "@aura3d/math";
+import { nearestHandHit, type XRHandHit, type XRHandTarget } from "./XRHandPointer.js";
 import type { AuraQuat } from "../../contracts/sceneGraph.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import { group } from "../nodes/groups.js";
 import { model } from "../nodes/model.js";
 import { primitives } from "../nodes/primitives.js";
-import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
+import type { AuraAssetRef, AuraColor, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import type { AuraXRRuntime } from "./types.js";
 import { resolveXRHandSkinPose, type AuraXRHandSkin } from "./XRHandSkin.js";
 
@@ -102,6 +105,12 @@ export interface AuraXRInputSlotEventMap {
   readonly pinchend: AuraXRInputEvent;
 }
 
+interface ControllerAsset {
+  readonly asset: AuraAssetRef<"model">;
+  /** Named components address GLB bones. An omitted name drives the entire model. */
+  readonly responses?: readonly AuraXRControllerResponse[];
+}
+
 /**
  * Choices for the default controller model.
  *
@@ -112,6 +121,10 @@ export interface AuraXRInputSlotEventMap {
  * xr.inputRig({ nodes: app.nodes, runtime: app.xr, controllerModels: { color: "#3b82f6" } });
  */
 export interface AuraXRControllerModelOptions {
+  readonly profiles?: Readonly<Record<string, Partial<Record<A3DXRHandedness, ControllerAsset>>>>;
+  /** Optional asynchronous preparation shared by all slots using the same asset. */
+  readonly prepare?: (asset: AuraAssetRef<"model">, signal: AbortSignal) => Promise<void>;
+  readonly onError?: (asset: AuraAssetRef<"model">, error: unknown) => void;
   readonly color?: AuraColor;
 }
 
@@ -122,12 +135,14 @@ export interface AuraXRControllerProfile {
 }
 
 export interface AuraXRControllerResponse {
-  /** Suffix of the response node id, relative to the profile model id. Omit to target the model root. */
+  /** GLB bone name or builder node id suffix. Omit to target the model root. */
   readonly node?: string;
   readonly input: "axis" | "button" | "pressed" | "touched";
   readonly index: number;
   readonly position?: readonly [AuraVec3, AuraVec3];
   readonly rotation?: readonly [AuraVec3, AuraVec3];
+  /** Remap the normalized input before interpolating response endpoints. */
+  readonly curve?: (value: number) => number;
   readonly visibleWhenActive?: boolean;
 }
 
@@ -141,6 +156,9 @@ export interface AuraXRControllerResponse {
  * xr.inputRig({ nodes: app.nodes, runtime: app.xr, pointers: { length: 2, color: "#22d3ee" } });
  */
 export interface AuraXRPointerOptions {
+  readonly mode?: "ray" | "hand";
+  /** Hand mode samples targets from the midpoint of the thumb and index tips. */
+  readonly targets?: readonly XRHandTarget[] | (() => readonly XRHandTarget[]);
   /** Length in metres. Defaults to 5. */
   readonly length?: number;
   readonly color?: AuraColor;
@@ -156,8 +174,10 @@ export interface AuraXRPointerOptions {
  * xr.inputRig({ nodes: app.nodes, runtime: app.xr, handModels: { color: "#f5d0b5", fallbackJointRadius: 0.01 } });
  */
 export interface AuraXRHandModelOptions {
+  readonly primitive?: "sphere" | "box";
+  readonly skins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
   readonly color?: AuraColor;
-  /** Sphere radius used for a joint whose radius the device does not report. Defaults to 0.008 metres. */
+  /** Radius used for a joint whose radius the device does not report. Defaults to 0.008 metres. */
   readonly fallbackJointRadius?: number;
 }
 
@@ -181,18 +201,17 @@ export interface AuraXRInputRigOptions {
   /** Number of input slots created up front. Defaults to 2; more are added when the session reports more sources. */
   readonly slots?: number;
   /**
-   * Put a procedural controller model (handle, head and trigger, built from
-   * primitives) under each grip node. It is a generic shape, not the model of
-   * the user's actual device. Defaults to false.
+   * Select a handed model by profile, falling back to a procedural controller
+   * while loading or when the device is unknown. Defaults to false.
    */
   readonly controllerModels?: boolean | AuraXRControllerModelOptions;
   /** Authored models keyed by WebXR profile id, matched in the browser's preference order. */
   readonly controllerProfiles?: Readonly<Record<string, AuraXRControllerProfile>>;
-  /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
+  /** Draw a target ray or a hand cursor. Defaults to false. */
   readonly pointers?: boolean | AuraXRPointerOptions;
-  /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
+  /** Draw a skinned hand or joint primitives sized from tracked radii. Defaults to false. */
   readonly handModels?: boolean | AuraXRHandModelOptions;
-  /** Optional skinned GLBs driven by local joint transforms. Sphere models remain a fallback when enabled. */
+  /** Optional skinned GLBs driven by local joint transforms. Joint primitives remain a fallback when enabled. */
   readonly handSkins?: Readonly<Partial<Record<"left" | "right", AuraXRHandSkin>>>;
   /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
   readonly pinchDistance?: number;
@@ -239,6 +258,9 @@ export interface AuraXRInputSlot {
   readonly handTracked: boolean;
   /** True between `pinchstart` and `pinchend`. */
   readonly pinching: boolean;
+  readonly pointerHit: XRHandHit | undefined;
+  /** Hide the cursor and suppress target queries while holding an object. */
+  setPointerAttached(attached: boolean): void;
   /** Number of successful actuator pulses on this slot, zero when disconnected. */
   pulse(intensity?: number, duration?: number): Promise<number>;
   /** The node that follows one hand joint. Its local scale is 1; `jointRadius` gives the joint's size. */
@@ -287,7 +309,11 @@ interface SlotState {
   /** Id of the slot's root node and prefix of every node under it, for example `xr-input/0`. */
   readonly base: string;
   readonly jointRadii: Map<AuraXRHandJointName, number>;
-  profile?: AuraXRControllerProfile;
+  profile?: AuraXRControllerProfile | ControllerAsset;
+  profileHand?: A3DXRHandedness;
+  skin?: AuraXRHandSkin;
+  pointerHit?: XRHandHit;
+  attached?: boolean;
   readonly listeners: Map<string, Set<SlotListener>>;
   sourceId: number | undefined;
   handedness: A3DXRHandedness;
@@ -345,7 +371,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   }
   const add = registry.add.bind(registry);
   const get = registry.get.bind(registry);
-  if ((options.controllerProfiles || options.handSkins) && !registry.remove) throw new TypeError("XR models need a removable node registry");
+
   const prefix = options.idPrefix ?? "xr-input";
   const pinchDistance = options.pinchDistance ?? 0.015;
   if (!Number.isFinite(pinchDistance) || pinchDistance <= 0) throw new RangeError("XR pinch distance must be a positive number of metres.");
@@ -354,6 +380,8 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const controllerModel = options.controllerModels === true ? {} : options.controllerModels || undefined;
   const pointer = options.pointers === true ? {} : options.pointers || undefined;
   const handModel = options.handModels === true ? {} : options.handModels || undefined;
+  const skins = handModel?.skins ?? options.handSkins;
+  if ((options.controllerProfiles || controllerModel?.profiles || skins) && !registry.remove) throw new TypeError("XR models need a removable node registry");
   const fallbackRadius = handModel?.fallbackJointRadius ?? 0.008;
   const pointerLength = pointer?.length ?? 5;
   if (pointer && (!Number.isFinite(pointerLength) || pointerLength <= 0)) throw new RangeError("XR pointer length must be a positive number of metres.");
@@ -390,7 +418,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       );
     }
     const rayChildren: AuraSceneNode[] = [];
-    if (pointer) {
+    if (pointer && pointer.mode !== "hand") {
       // A unit box spans -0.5 to 0.5: scaled to the length and moved half its length forward, it runs from the origin along -Z.
       rayChildren.push(hiddenNode(primitives.box({
         name: `xr pointer ${index}`, scale: [0.002, 0.002, pointerLength], position: [0, 0, -pointerLength / 2], castShadow: false, receiveShadow: false,
@@ -398,11 +426,15 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       }).runtime({ id: `${base}/target-ray/pointer` })));
     }
     const jointNodes = XR_HAND_JOINT_NAMES.map((name) => hiddenNode(group(`xr ${name} ${index}`, handModel ? [
-      hiddenNode(primitives.sphere({
+      hiddenNode(primitives[handModel.primitive ?? "sphere"]({
         name: `xr ${name} model ${index}`, scale: fallbackRadius * 2, castShadow: false,
         material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
       }).runtime({ id: `${base}/hand/${name}/model` }))
     ] : []).runtime({ id: `${base}/hand/${name}` })));
+    if (pointer?.mode === "hand") jointNodes.push(hiddenNode(primitives.sphere({
+      name: `xr hand cursor ${index}`, scale: 0.012, castShadow: false, receiveShadow: false,
+      material: { color: pointer.color ?? "#ffffff", emissive: pointer.color ?? "#ffffff", emissiveIntensity: 1 }
+    }).runtime({ id: `${base}/hand/cursor` })));
     // The slot root stays visible at the origin; it only groups the three tracked nodes.
     return group(`xr input ${index}`, [
       hiddenNode(group(`xr grip ${index}`, gripChildren).runtime({ id: `${base}/grip` })),
@@ -453,6 +485,12 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       get targetRayTracked() { return state.targetRayTracked; },
       get handTracked() { return state.handTracked; },
       get pinching() { return state.pinching; },
+      get pointerHit() { return state.pointerHit; },
+      setPointerAttached(attached) {
+        if (disposed) return;
+        state.attached = attached;
+        if (attached) hideCursor(state);
+      },
       pulse(intensity, duration) {
         return state.sourceId === undefined || disposed ? Promise.resolve(0)
           : options.runtime?.pulse?.(state.sourceId, intensity, duration) ?? Promise.resolve(0);
@@ -496,41 +534,83 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   };
   const showGrip = (slot: SlotState, visible: boolean): void => {
     show(slot, "grip", visible);
-    if (controllerModel) for (const part of CONTROLLER_PARTS) show(slot, `grip/model/${part}`, visible && !slot.profile);
     const model = slot.profile && get(profileId(slot));
+    if (controllerModel) for (const part of CONTROLLER_PARTS) show(slot, `grip/model/${part}`, visible && !model);
     if (model && model.visible !== visible) model.setVisible(visible);
   };
 
   const profileId = (slot: SlotState): string => `${slot.base}/grip/profile`;
+  // Async completions only update cache state. Only the current frame may mount a model.
+  const assetKey = (asset: AuraAssetRef<"model">) => JSON.stringify([asset.id, asset.url, asset.hash ?? asset.sha256]);
+  const cache = new Map<string, { abort: AbortController; ready: boolean; template: AuraSceneNode }>();
   const updateProfile = (slot: SlotState, controller: WebXRControllerSample): void => {
-    if (!options.controllerProfiles) return;
-    const profile = controller.profiles.map((id) => Object.hasOwn(options.controllerProfiles!, id) ? options.controllerProfiles![id] : undefined).find(Boolean);
+    const assets = controllerModel?.profiles;
+    if (!assets && !options.controllerProfiles) return;
+    const profile = controller.profiles.map((key) =>
+      (assets && Object.hasOwn(assets, key) ? assets[key]?.[controller.handedness] : undefined) ??
+      (options.controllerProfiles && Object.hasOwn(options.controllerProfiles, key) ? options.controllerProfiles[key] : undefined)
+    ).find(Boolean);
     const id = profileId(slot);
-    if (profile !== slot.profile) {
-      if (slot.profile) registry.remove!(id);
+    if (profile !== slot.profile || slot.profileHand !== controller.handedness) {
+      if (slot.profile && get(id)) registry.remove!(id);
       slot.profile = profile;
+      slot.profileHand = controller.handedness;
     }
     if (!profile) return;
     if (!get(id)) {
-      const built = profile.build(id, controller.handedness);
+      let built: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>;
+      if ("asset" in profile) {
+        const { asset } = profile;
+        const key = assetKey(asset);
+        let entry = cache.get(key);
+        if (!entry) {
+          const abort = new AbortController();
+          const prepared = { abort, ready: !controllerModel?.prepare, template: model(asset, { scaleMode: "world" }).toJSON() };
+          cache.set(key, prepared);
+          if (controllerModel?.prepare) {
+            const prepare = controllerModel.prepare;
+            void Promise.resolve().then(() => abort.signal.aborted ? undefined : prepare(asset, abort.signal))
+              .then(() => { prepared.ready = true; }, error => {
+                if (!abort.signal.aborted) controllerModel.onError?.(asset, error);
+              });
+          }
+          entry = prepared;
+        }
+        if (!entry.ready) return;
+        built = entry.template;
+      } else built = profile.build(id, controller.handedness);
       add(("toJSON" in built ? built : new AuraNodeBuilder(built)).runtime({ id }), { parent: `${slot.base}/grip` });
     }
+    const bones: AnimationPose["bones"] = Object.create(null);
     for (const response of profile.responses ?? []) {
-      const target = get(response.node ? `${id}/${response.node}` : id);
-      if (!target) continue;
       const button = controller.buttons?.[response.index];
-      const weight = response.input === "axis"
+      const input = response.input === "axis"
         ? (Math.min(1, Math.max(-1, controller.axes[response.index] ?? 0)) + 1) * 0.5
         : response.input === "button" ? Math.min(1, Math.max(0, button?.value ?? 0))
         : Number(Boolean(response.input === "pressed" ? button?.pressed : button?.touched));
+      const weight = Math.max(0, Math.min(1, response.curve?.(input) ?? input));
+      if (!Number.isFinite(weight)) continue;
+      if ("asset" in profile && response.node) {
+        const rotation = response.rotation && mixVector(response.rotation, weight);
+        bones[response.node] = {
+          ...bones[response.node],
+          ...(response.position ? { position: new Vector3(...mixVector(response.position, weight)) } : {}),
+          ...(rotation ? { rotation: Quaternion.fromEuler(...rotation, "ZYX") } : {}),
+          ...(response.visibleWhenActive ? { scale: weight > (response.input === "axis" ? 0.5 : 0) ? new Vector3(1, 1, 1) : new Vector3(0, 0, 0) } : {})
+        };
+        continue;
+      }
+      const target = get(response.node ? `${id}/${response.node}` : id);
+      if (!target) continue;
       if (response.position) target.setPosition(...mixVector(response.position, weight));
       if (response.rotation) target.setRotation(...mixVector(response.rotation, weight));
       if (response.visibleWhenActive && response.node) target.setVisible(weight > (response.input === "axis" ? 0.5 : 0));
     }
+    if (Object.keys(bones).length) get(id)?.setAnimationPose({ bones });
   };
   const showTargetRay = (slot: SlotState, visible: boolean): void => {
     show(slot, "target-ray", visible);
-    if (pointer) show(slot, "target-ray/pointer", visible);
+    if (pointer && pointer.mode !== "hand") show(slot, "target-ray/pointer", visible);
   };
   const showJoint = (slot: SlotState, name: AuraXRHandJointName, visible: boolean, showModel = visible): void => {
     show(slot, `hand/${name}`, visible);
@@ -538,8 +618,12 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   };
   const skinId = (slot: SlotState): string => `${slot.base}/hand/skin`;
   const updateHandSkin = (slot: SlotState, hand: WebXRHandSample | undefined): boolean => {
-    const skin = hand && hand.handedness !== "none" ? options.handSkins?.[hand.handedness] : undefined;
+    const skin = hand && hand.handedness !== "none" ? skins?.[hand.handedness] : undefined;
     const id = skinId(slot);
+    if (skin && skin !== slot.skin) {
+      if (get(id)) registry.remove!(id);
+      slot.skin = skin;
+    }
     let handle = get(id);
     const pose = skin && hand ? resolveXRHandSkinPose(skin, hand) : undefined;
     if (!pose || !skin) {
@@ -564,10 +648,16 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     return true;
   };
 
+  const hideCursor = (slot: SlotState): void => {
+    slot.pointerHit = undefined;
+    if (pointer?.mode === "hand") show(slot, "hand/cursor", false);
+  };
+
   const hideSlot = (slot: SlotState): void => {
     slot.gripTracked = false;
     slot.targetRayTracked = false;
     slot.handTracked = false;
+    hideCursor(slot);
     showGrip(slot, false);
     showTargetRay(slot, false);
     show(slot, "hand", false);
@@ -587,9 +677,11 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     if (slot.sourceId === undefined) return;
     if (slot.pinching) { slot.pinching = false; emit(slot, "pinchend"); }
     hideSlot(slot);
-    if (slot.profile) registry.remove!(profileId(slot));
-    if (options.handSkins && get(skinId(slot))) registry.remove!(skinId(slot));
+    if (slot.profile && get(profileId(slot))) registry.remove!(profileId(slot));
+    if (skins && get(skinId(slot))) registry.remove!(skinId(slot));
     slot.profile = undefined;
+    slot.skin = undefined;
+    slot.attached = false;
     emit(slot, "disconnected");
     slot.sourceId = undefined;
     slot.controller = undefined;
@@ -601,7 +693,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     const tracked = hand !== undefined && hand.tracked;
     slot.handTracked = tracked;
     show(slot, "hand", tracked);
-    const skinVisible = options.handSkins ? updateHandSkin(slot, hand) : false;
+    const skinVisible = skins ? updateHandSkin(slot, hand) : false;
     for (const name of XR_HAND_JOINT_NAMES) {
       const sample = tracked ? hand.joints[name] : undefined;
       if (!sample || !sample.position) {
@@ -614,12 +706,21 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
         ...(sample.orientation ? { rotation: quaternionToEulerZYX(normalizedQuaternion(sample.orientation)) } : {})
       });
       slot.jointRadii.set(name, sample.radius);
-      // A unit sphere has radius 0.5, so a scale of two radii gives the joint's size.
+      // Both primitives span one unit at scale 1.
       if (handModel) live(slot, `hand/${name}/model`).setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
       showJoint(slot, name, true, !skinVisible);
     }
     const thumb = tracked ? hand.joints["thumb-tip"]?.position : undefined;
     const index = tracked ? hand.joints["index-finger-tip"]?.position : undefined;
+    if (pointer?.mode === "hand" && hand && thumb && index && !slot.attached) {
+      const origin = mixVector([thumb, index], 0.5);
+      const ray = slot.controller?.targetRayMatrix;
+      const orientation = ray ? quaternionFromRotationMatrix(ray) : hand.joints["index-finger-tip"]?.orientation;
+      const direction = new Quaternion(...(orientation ?? [0, 0, 0, 1] as const)).normalize().rotateVector(new Vector3(0, 0, -1));
+      const targets = typeof pointer.targets === "function" ? pointer.targets() : pointer.targets ?? [];
+      slot.pointerHit = nearestHandHit(origin, [direction.x, direction.y, direction.z], pointerLength, targets);
+      live(slot, "hand/cursor").setPosition(...(slot.pointerHit?.point ?? origin)).setVisible(true);
+    } else hideCursor(slot);
     if (thumb && index) {
       const distance = Math.hypot(thumb[0] - index[0], thumb[1] - index[1], thumb[2] - index[2]);
       // Release at a slightly larger distance than the press, so a pinch held at the limit does not flicker.
@@ -628,6 +729,14 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     } else if (slot.pinching) {
       slot.pinching = false;
       emit(slot, "pinchend");
+    }
+  };
+
+  const cancelUnused = (): void => {
+    for (const [key, entry] of cache) {
+      if (entry.ready || slots.some(({ profile }) => profile && "asset" in profile && assetKey(profile.asset) === key)) continue;
+      cache.delete(key);
+      entry.abort.abort();
     }
   };
 
@@ -654,6 +763,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       showTargetRay(slot, slot.targetRayTracked);
       updateHand(slot, hands.get(controller.id));
     });
+    cancelUnused();
   };
 
   const clear = (): void => {
@@ -661,6 +771,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       disconnect(slot);
       hideSlot(slot);
     }
+    cancelUnused();
   };
 
   const removers: (() => void)[] = [];
@@ -700,6 +811,8 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       if (disposed) return;
       clear();
       disposed = true;
+      for (const entry of cache.values()) entry.abort.abort();
+      cache.clear();
       for (const remove of removers) remove();
       // Removing a slot's root also removes everything under it, including nodes the app parented to its grip.
       for (const slot of slots) {
