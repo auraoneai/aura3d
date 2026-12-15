@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { InstanceBuffer } from "../../packages/rendering/src/resources/InstanceBuffer";
+import { fxKindCapacity } from "../../packages/game/src/juice/fx";
 import { IMPACT_FX, warmImpactFx } from "../../apps/showcase-vault-breakers/src/impact-fx";
 import { createPoolFxLayer, fxPoolNodeName } from "../../packages/game/src/juice/fxPoolLayer";
 
@@ -24,8 +26,10 @@ describe("Vault Breakers impact effects", () => {
     expect(warm.draws.size).toBe(2);
     for (const { kind } of Object.values(IMPACT_FX)) {
       const pose = warm.draws.get(fxPoolNodeName(kind))!;
-      expect(pose).toHaveLength(16);
-      expect(pose[13]! + pose[5]!).toBeLessThan(0);
+      expect(pose).toHaveLength(16 * fxKindCapacity("high"));
+      for (let offset = 0; offset < pose.length; offset += 16) {
+        expect(pose[offset + 13]! + pose[offset + 5]!).toBeLessThan(0);
+      }
     }
     for (let i = 0; i < 32; i++) warm.fx.tick(1 / 60);
     expect(warm.fx.liveCount).toBe(0);
@@ -35,5 +39,48 @@ describe("Vault Breakers impact effects", () => {
     warm.fx.tick(1 / 60);
     cold.fx.tick(1 / 60);
     expect(warm.draws).toEqual(cold.draws);
+  });
+
+  it("keeps vertex buffer bytes flat when overlapping impacts pass the initial 16 slots", () => {
+    let bytes = 0;
+    const device = {
+      createBuffer(_kind: string, size: number) {
+        bytes += size;
+        return { dispose() { bytes -= size; } };
+      },
+      updateBuffer() {}
+    } as unknown as ConstructorParameters<typeof InstanceBuffer>[0];
+    const buffer = new InstanceBuffer(device, 64, { colors: true });
+    const submit = (count: number) => {
+      buffer.setMatrices(new Float32Array(count * 16), count);
+      buffer.setColors(new Float32Array(count * 4));
+    };
+    const initial = bytes;
+    submit(18);
+    expect(bytes - initial).toBe(1056);
+    buffer.dispose();
+
+    const table = tableFx();
+    warmImpactFx(table.fx);
+    table.fx.tick(1 / 60);
+    for (const { kind, color, count } of Object.values(IMPACT_FX)) {
+      const mesh = new InstanceBuffer(device, 64, { colors: true });
+      const draw = () => {
+        const pose = table.draws.get(fxPoolNodeName(kind))!;
+        mesh.setMatrices(new Float32Array(pose), pose.length / 16);
+        mesh.setColors(new Float32Array(pose.length / 4));
+      };
+      draw();
+      const warmed = bytes;
+      for (let i = 0; i < 32; i++) table.fx.tick(1 / 60);
+      for (let i = 0; i < 4; i++) {
+        table.fx.burst(kind, [0, 0.42, 0], { count, color });
+        table.fx.tick(1 / 60);
+        draw();
+        expect(bytes).toBe(warmed);
+      }
+      mesh.dispose();
+      expect(bytes).toBe(0);
+    }
   });
 });
