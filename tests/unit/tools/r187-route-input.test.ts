@@ -164,3 +164,21 @@ describe("F8 Bunker Zero input", () => {
     expect(await selectRouteMode(page as unknown as Page, "/apps/showcase-bunker-zero/")).toBeUndefined();
   });
 });
+
+describe("F8 Shape Shift Sprint", () => {
+  it.each([true, false])("waits for play after handling the first-run dialog (new player %s)", async firstRun => {
+    const actions: string[] = [];
+    const waitFor = vi.fn();
+    const page = {
+      evaluate: async () => false,
+      locator: (selector: string) => ({
+        isVisible: async () => selector === "#btn-start" || firstRun,
+        click: async () => { actions.push(selector); },
+        waitFor
+      })
+    };
+    expect(await selectRouteMode(page as unknown as Page, "/apps/showcase-shape-shift-sprint/")).toBe("start Shape Shift Sprint");
+    expect(actions).toEqual(firstRun ? ["#btn-start", "#btn-howto-close"] : ["#btn-start"]);
+    expect(waitFor).toHaveBeenCalledWith({ state: "hidden", timeout: 10_000 });
+  });
+});

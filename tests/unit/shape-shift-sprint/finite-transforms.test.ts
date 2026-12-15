@@ -63,6 +63,12 @@ describe("shape-shift-sprint transforms are finite (all forms)", () => {
       const [x, y, z] = positions.get(id)!;
       expect(Math.max(Math.abs(x!), Math.abs(y!), Math.abs(z! + 14)), id).toBeLessThan(16);
     }
+    rt.warmSingleLandmarks();
+    expect([...visible].filter(id => id.startsWith("backdrop-")).sort()).toEqual(["backdrop-castle-0", "backdrop-castle-1", "backdrop-tower-0"]);
+    expect([...visible].filter(id => id.startsWith("player-"))).toEqual(["player-0"]);
+    expect([...visible].filter(id => id.startsWith("gate-portal-"))).toEqual(["gate-portal-0"]);
+    expect([...visible].filter(id => id.startsWith("pillar-"))).toEqual(["pillar-0"]);
+    expect(positions.get("shield")).toEqual(positions.get("player-0"));
     rt.warm(false);
     expect(visible.size).toBe(0);
     sim.begin();

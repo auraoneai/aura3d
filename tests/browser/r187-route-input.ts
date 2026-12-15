@@ -24,6 +24,13 @@ const demos = new Map([
 ]);
 
 export async function selectRouteMode(page: Page, source: string): Promise<string | undefined> {
+  if (source === "/apps/showcase-shape-shift-sprint/" && await page.locator("#btn-start").isVisible()) {
+    await activate(page, "#btn-start");
+    // First-time players must acknowledge the instructions before the game advances.
+    if (await page.locator("#btn-howto-close").isVisible()) await activate(page, "#btn-howto-close");
+    await page.locator("#splash-screen").waitFor({ state: "hidden", timeout: 10_000 });
+    return "start Shape Shift Sprint";
+  }
   if (source === "/apps/showcase-bunker-zero/" && await page.locator("#bz-intro-go").isVisible()) {
     // The first-run dialog pauses the simulation and intercepts canvas input.
     await activate(page, "#bz-intro-go");

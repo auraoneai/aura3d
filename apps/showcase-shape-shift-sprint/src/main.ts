@@ -405,6 +405,10 @@ async function boot(): Promise<void> {
   try {
     runtime.warm(true);
     warmResult = await warmPrograms(app, { maxFrames: 6 });
+    if (disposed) return;
+    runtime.warmSingleLandmarks();
+    app.step(0);
+    await app.precompile?.();
   } catch (error) {
     qa.reportError(error);
   } finally {

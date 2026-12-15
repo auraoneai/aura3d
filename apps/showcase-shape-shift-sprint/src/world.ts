@@ -157,6 +157,7 @@ export interface WorldView {
 export interface WorldRuntime {
   update(sim: ShapeShiftSim, aspect: number, view?: WorldView): void;
   warm(on: boolean): void;
+  warmSingleLandmarks(): void;
   readonly nodeCount: number;
   readonly uploadedVertices: number;
 }
@@ -190,8 +191,11 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
 const IDOL_LANDMARK_DIM = { toyCastleIsland: 10, toyBlockTower: 26 } as const;
 const IDOL_CASTLES = [assets.sssCastleIslandCream, assets.sssCastleIslandBlush, assets.sssCastleIslandMint] as const;
 
+const idolLandmarkAsset = (kind: "toyCastleIsland" | "toyBlockTower", variant: number) =>
+  kind === "toyCastleIsland" ? IDOL_CASTLES[variant % IDOL_CASTLES.length]! : assets.sssBlockTower;
+
 function idolLandmarkNode(id: string, kind: "toyCastleIsland" | "toyBlockTower", size: number, variant: number) {
-  const asset = kind === "toyCastleIsland" ? IDOL_CASTLES[variant % 3]! : assets.sssBlockTower;
+  const asset = idolLandmarkAsset(kind, variant);
   return group(id, [
     model(asset, { name: `${id}-idol`, scaleMode: "world", castShadow: false, receiveShadow: false }).scale(size / IDOL_LANDMARK_DIM[kind])
   ]).runtime({ id });
@@ -1032,6 +1036,26 @@ export function buildWorld(options: WorldOptions): World {
         ...Array.from({ length: PILLAR_COUNT }, (_, slot) => `pillar-${slot}`),
         ...BACKDROP_PIECES.map(piece => piece.id)
       ];
+      // As the island layer drifts out of view, just one copy of a repeated GLB
+      // can remain. Exercise that draw at full size as well as the grouped pass.
+      function warmSingleLandmarks(): void {
+        const seen = new Set<string>();
+        for (const [i, piece] of BACKDROP_PIECES.entries()) {
+          const modelId = (i % 2 === 0 ? MESHY_ASSETS.sssIslandCandyB : idolLandmarkAsset(piece.kind, i)).url;
+          const first = !seen.has(modelId);
+          const h = node(piece.id).setVisible(first);
+          if (!first) continue;
+          h.setScale(1).setPosition((seen.size - 1) * 8, -piece.size * 0.25, -26);
+          seen.add(modelId);
+        }
+        for (let i = 1; i < PILLAR_COUNT; i++) node(`pillar-${i}`).setVisible(false);
+        for (let i = 1; i < POOL.rows; i++) node(`gate-portal-${i}`).setVisible(false);
+        for (const id of PLAYER_IDS) node(id).setVisible(id === "player-0");
+        node("player-0").setPosition(0, PLAYER_BASE_Y[0], 0);
+        node("shield").setPosition(0, PLAYER_BASE_Y[0], 0);
+        node("wildcard-ring").setPosition(0, 0.065, 0);
+      }
+
       function warm(on: boolean): void {
         // Exercise both the camera and the shadow pass. The old parking spot
         // was outside the sun's fitted corridor, so the first gate compiled in play.
@@ -1061,6 +1085,7 @@ export function buildWorld(options: WorldOptions): World {
       return {
         update,
         warm,
+        warmSingleLandmarks,
         get nodeCount() { return handles.size; },
         get uploadedVertices() { return batches.reduce((sum, b) => sum + b.uploadedVertices, 0); }
       };
