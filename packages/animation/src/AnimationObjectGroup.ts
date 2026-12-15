@@ -209,6 +209,11 @@ export class AnimationObjectGroup implements AnimationObjectGroupLike {
     return this.subscriptions.get(path)?.byBinding.get(binding)?.active === true;
   }
 
+  /** Cached members still own their pending write until uncached. */
+  isBindingRetained_(path: string, binding: PropertyBindingLike): boolean {
+    return this.subscriptions.get(path)?.byBinding.has(binding) === true;
+  }
+
   /** Unsubscribe only this path; previously returned arrays become inert. */
   unsubscribe_(path: string): void {
     this.assertNotPreparing();

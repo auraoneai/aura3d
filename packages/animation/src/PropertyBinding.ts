@@ -47,6 +47,7 @@ export interface AnimationObjectGroupLike {
   readonly nCachedObjects_: number;
   subscribe_: (path: string, parsedPath?: ParsedTrackName) => readonly PropertyBindingLike[];
   /** Optional constant-time membership check for an existing subscription. */
+  isBindingRetained_?: (path: string, binding: PropertyBindingLike) => boolean;
   isBindingActive_?: (path: string, binding: PropertyBindingLike) => boolean;
 }
 
@@ -445,9 +446,8 @@ const defaultSetValue = PropertyBinding.prototype.setValue;
 /**
  * Fans a path out over active group members. Each operation snapshots the
  * active binding identities at its start. New members wait for the next
- * operation; members removed, uncached, unsubscribed or disposed before their
- * turn are skipped. A member removed and reactivated before its turn remains
- * eligible if it still has the same binding. Nested calls take new snapshots.
+ * operation. Removal preserves the pending write. Explicit uncache, unsubscribe
+ * and disposal release the binding and cancel pending work. Nested calls take new snapshots.
  */
 export class PropertyBindingComposite implements PropertyBindingLike {
   private readonly targetGroup: AnimationObjectGroupLike;
@@ -487,9 +487,10 @@ export class PropertyBindingComposite implements PropertyBindingLike {
 
   setValue(value: AnimationValue): void {
     for (const binding of this.activeSnapshot()) {
-      if (!this.isActive(binding)) continue;
+      const retained = () => this.targetGroup.isBindingRetained_?.(this.path, binding) ?? this.bindings.includes(binding);
+      if (!retained()) continue;
       if (binding instanceof PropertyBinding && binding.setValue === defaultSetValue) {
-        binding[writeForGroup](value, () => this.isActive(binding));
+        binding[writeForGroup](value, retained);
       } else {
         binding.setValue(value);
       }

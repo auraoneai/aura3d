@@ -1,4 +1,5 @@
 import type { Quat, Vec3 } from "./Keyframe.js";
+import { invertAffineMat4 } from "./affine.js";
 import type { Skeleton } from "./Skeleton.js";
 
 /**
@@ -14,6 +15,8 @@ export interface CcdIkLink {
   readonly bone: string | number;
   /** `false` stops the solver at this link: it and the links after it are left alone. */
   readonly enabled?: boolean;
+  /** Per-link cap in radians for a single sweep. */
+  readonly maxAngle?: number;
   /**
    * Axis in the bone's own space. The bone then only turns about this axis, like an elbow or a
    * knee: after each step its rotation keeps its angle and takes this axis.
@@ -292,24 +295,33 @@ export class CcdIkSolver {
         if (link.enabled === false) break;
         const worlds = this.skeleton.worldMatricesBuffer();
         const o = index * 16;
-        // World rotation of the link as three unit axes (the scale is divided out; a mirrored
-        // bone keeps a right-handed frame by flipping its first axis).
-        const axes: [Vec3, Vec3, Vec3] = [unit(worlds, o), unit(worlds, o + 4), unit(worlds, o + 8)];
-        const determinant = dot(axes[0], cross(axes[1], axes[2]));
-        if (determinant < 0) axes[0] = [-axes[0][0], -axes[0][1], -axes[0][2]];
+        // Undo the full parent affine transform, including reflections and shear.
+        // Multiplying by the link scale cancels its own inverse scale so the
+        // delta applies in the link's rotation frame before local scaling.
+        const inverse = invertAffineMat4(worlds, o);
+        if (!inverse) continue;
+        const scale = bones[index]!.scale;
+        const direction = ([x, y, z]: Vec3) => normalize([
+          scale[0] * (inverse[0] * x + inverse[4] * y + inverse[8] * z),
+          scale[1] * (inverse[1] * x + inverse[5] * y + inverse[9] * z),
+          scale[2] * (inverse[2] * x + inverse[6] * y + inverse[10] * z)
+        ]);
         const origin: Vec3 = [worlds[o + 12]!, worlds[o + 13]!, worlds[o + 14]!];
         const e = effector * 16;
         const toEffector: Vec3 = [worlds[e + 12]! - origin[0], worlds[e + 13]! - origin[1], worlds[e + 14]! - origin[2]];
         const toTarget: Vec3 = [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]];
         // Both directions in the link's own frame, so the turn can be appended to its local rotation.
-        const a = normalize([dot(axes[0], toEffector), dot(axes[1], toEffector), dot(axes[2], toEffector)]);
-        const b = normalize([dot(axes[0], toTarget), dot(axes[1], toTarget), dot(axes[2], toTarget)]);
+        const a = direction(toEffector);
+        const b = direction(toTarget);
         if (a === undefined || b === undefined) continue;
         let angle = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
         if (angle < 1e-5) continue;
         if (chain.minAngle !== undefined && angle < chain.minAngle) angle = chain.minAngle;
         if (chain.maxAngle !== undefined && angle > chain.maxAngle) angle = chain.maxAngle;
-        const axis = normalize(cross(a, b));
+        if (link.maxAngle !== undefined) angle = Math.min(angle, link.maxAngle);
+        const axis = normalize(cross(a, b)) ?? (dot(a, b) < 0
+          ? normalize(link.hinge ?? cross(a, Math.abs(a[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]))
+          : undefined);
         if (axis === undefined) continue;
         const half = angle / 2, s = Math.sin(half);
         const bone = bones[index]!;
@@ -399,4 +411,3 @@ const normalize = (v: Vec3): Vec3 | undefined => {
   const length = Math.hypot(v[0], v[1], v[2]);
   return length <= 1e-12 ? undefined : [v[0] / length, v[1] / length, v[2] / length];
 };
-const unit = (m: ArrayLike<number>, offset: number): Vec3 => normalize([m[offset]!, m[offset + 1]!, m[offset + 2]!]) ?? [0, 0, 0];

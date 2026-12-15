@@ -121,9 +121,8 @@ describe("custom interpolant on a track", () => {
     expect(AnimationUtils.subclip(clip, "part", 0, 90, 30).tracks[0]!.sample(0.5)).toBe(0.5);
     // Additive form subtracts the reference value 0 from every key: the curve is unchanged.
     expect(makeClipAdditive(clip).tracks[0]!.sample(0.5)).toBe(0.5);
-    // The function is not part of the JSON form.
-    expect(JSON.stringify(eased.toJSON())).not.toContain("interpolant");
-    expect(AnimationTrack.fromJSON(eased.toJSON()).sample(0.5)).toBe(2);
+    expect(() => eased.toJSON()).toThrow(/custom interpolant/);
+    expect(() => clip.toJSON()).toThrow(/custom interpolant/);
   });
 
   it("keeps custom interpolant segments even when their key values are identical", () => {

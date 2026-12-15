@@ -3,7 +3,7 @@ import { AnimationObjectGroup } from "../../../packages/animation/src/AnimationO
 import { PropertyBinding, type AnimationObjectGroupLike, type PropertyBindingLike } from "../../../packages/animation/src/PropertyBinding.js";
 
 describe("animation group composite reentrancy", () => {
-  test("removals take effect immediately and new members wait for the next write", () => {
+  test("removals preserve the pending write and new members wait for the next write", () => {
     const writes: string[] = [];
     let group!: AnimationObjectGroup;
     let changed = false;
@@ -28,8 +28,8 @@ describe("animation group composite reentrancy", () => {
     const binding = PropertyBinding.create(group, ".value");
 
     binding.setValue(1);
-    expect(writes).toEqual(["first", "third"]);
-    expect([first.value, second.value, third.value, late.value]).toEqual([1, 0, 1, 0]);
+    expect(writes).toEqual(["first", "second", "third"]);
+    expect([first.value, second.value, third.value, late.value]).toEqual([1, 1, 1, 0]);
     writes.length = 0;
     group.add(second);
     binding.setValue(2);
@@ -131,7 +131,7 @@ describe("animation group composite reentrancy", () => {
     expect(reads).toBe(1);
   });
 
-  test("a getter that removes its member during lazy binding prevents the write", () => {
+  test("a getter that removes its member during lazy binding preserves the pending write", () => {
     let group!: AnimationObjectGroup;
     let current = 0;
     const first = {
@@ -141,7 +141,7 @@ describe("animation group composite reentrancy", () => {
     const second = { value: 0 };
     group = new AnimationObjectGroup(first, second);
     PropertyBinding.create(group, ".value").setValue(8);
-    expect([current, second.value]).toEqual([0, 8]);
+    expect([current, second.value]).toEqual([8, 8]);
   });
 
   test("a reentrant call gets its own snapshot without repeating the outer member", () => {

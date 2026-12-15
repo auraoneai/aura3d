@@ -1,7 +1,7 @@
 import { AnimationClip } from "./AnimationClip.js";
 import { AnimationTrack } from "./AnimationTrack.js";
 import { Bone } from "./Bone.js";
-import { composeMat4, multiplyMat4, type Keyframe, type Mat4, type Quat, type Vec3 } from "./Keyframe.js";
+import { composeMat4, identityMat4, multiplyMat4, type Keyframe, type Mat4, type Quat, type Vec3 } from "./Keyframe.js";
 import { Skeleton } from "./Skeleton.js";
 import { decomposeAffineMat4, invertAffineMat4 } from "./affine.js";
 
@@ -19,6 +19,9 @@ import { decomposeAffineMat4, invertAffineMat4 } from "./affine.js";
  * };
  */
 export interface RetargetOptions {
+  /** Mesh-parent world transforms. If supplied, map through world into target skeleton space. */
+  readonly sourceParentWorld?: Mat4;
+  readonly targetParentWorld?: Mat4;
   /** Target bone name to source bone name. A target bone that is not listed is matched to the source bone with the same name. */
   readonly names?: Readonly<Record<string, string>>;
   /** Returns the source bone name for a target bone, or `undefined` to leave the bone alone. Takes precedence over `names`. */
@@ -99,7 +102,12 @@ export function retargetPose(target: Skeleton, source: Skeleton, options: Retarg
   const scale = options.scale ?? 1;
   const influence = options.hipInfluence ?? [1, 1, 1];
   const preserve = options.preserveBonePositions ?? true;
-  const sourceWorlds = source.worldMatrices().map(matrix => [...matrix] as unknown as Mat4);
+  const inverseTarget = options.targetParentWorld ? invertAffineMat4(options.targetParentWorld) : identityMat4();
+  if (!inverseTarget) throw new Error("retargetPose: singular target parent matrix.");
+  const conversion = options.sourceParentWorld || options.targetParentWorld
+    ? multiplyMat4(inverseTarget, options.sourceParentWorld ?? identityMat4()) : undefined;
+  const sourceWorlds = source.worldMatrices().map(matrix =>
+    conversion ? multiplyMat4(conversion, matrix) : [...matrix] as unknown as Mat4);
   const kept = preserve ? target.bones.map(bone => bone.translation) : undefined;
   // World matrices of the target as they are rebuilt, parents before children.
   const worlds: Mat4[] = new Array(target.bones.length);
@@ -236,9 +244,9 @@ export function retargetClip(target: Skeleton, source: Skeleton, clip: Animation
     targetPose.bones.forEach((bone, index) => {
       const name = matched[index];
       if (name === undefined) return;
-      if (name === hip) {
+      if (name === hip || options.preserveBonePositions === false) {
         let position = bone.translation;
-        if (options.useFirstFramePosition) {
+        if (name === hip && options.useFirstFramePosition) {
           firstHip ??= position;
           position = [position[0] - firstHip[0], position[1] - firstHip[1], position[2] - firstHip[2]];
         }

@@ -70,7 +70,7 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
 
   /**
    * The custom interpolant of this track, or `undefined` when the keyframes' own interpolation
-   * modes apply. It is a function, so `toJSON` does not store it, and an action or mixer playing
+   * modes apply. It is a function, so `toJSON` rejects it, and an action or mixer playing
    * a clip that holds such a track refuses `serialize()`.
    *
    * @example
@@ -140,6 +140,7 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
   }
 
   toJSON(): SerializedAnimationTrack<T> {
+    if (this.interpolant) throw new Error("AnimationTrack.toJSON: custom interpolants cannot be serialized.");
     return {
       target: this.target,
       valueType: this.valueType,

@@ -99,3 +99,4 @@ export {
   THREE_COMPAT_ANIMATED_GLTF_ASSETS
 } from "./threejs-compatibility/AnimationDiagnostics.js";
 export type { ThreeCompatAnimatedAssetDiagnostic } from "./threejs-compatibility/AnimationDiagnostics.js";
+export * from "./MD2Character.js";

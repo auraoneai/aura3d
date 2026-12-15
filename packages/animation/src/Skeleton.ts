@@ -397,3 +397,60 @@ function decomposeAffine(m: ArrayLike<number>): { translation: Vec3; rotation: Q
   }
   return { translation: [m[12]!, m[13]!, m[14]!], rotation: [x, y, z, w], scale: [sx, sy, sz] };
 }
+
+/** Structural joint API implemented by Aura3D SceneNode. Include all intermediate TRS nodes, parents first. */
+export interface SkeletonSceneNode {
+  readonly name: string;
+  readonly parent?: SkeletonSceneNode | null;
+  readonly transform: {
+    readonly position: Vec3;
+    readonly rotation: Quat;
+    readonly scale: Vec3;
+    setPosition(x: number, y: number, z: number): unknown;
+    setRotation(x: number, y: number, z: number, w: number): unknown;
+    setScale(x: number, y: number, z: number): unknown;
+  };
+}
+
+/**
+ * Bind local TRS both ways. External parents define skeleton space. A clone
+ * detaches the pose and palette from the scene, like a regular Skeleton.
+ */
+export class NodeSkeleton extends Skeleton {
+  private readonly previous = new Float32Array(this.bones.length * 16);
+  private revision = 0;
+  private readonly uploads = new WeakMap<object, number>();
+
+  constructor(nodes: readonly SkeletonSceneNode[], inverseBinds?: readonly Mat4[]) {
+    const indices = new Map(nodes.map((node, index) => [node, index]));
+    if (indices.size !== nodes.length || (inverseBinds && inverseBinds.length !== nodes.length)) {
+      throw new Error("NodeSkeleton requires distinct joints and one inverse bind per joint.");
+    }
+    super(nodes.map((node, index) => {
+      const parentIndex = node.parent ? indices.get(node.parent) ?? -1 : -1;
+      const bone = new Bone({ name: node.name || `joint-${index}`, parentIndex, inverseBindMatrix: inverseBinds?.[index] });
+      const t = node.transform;
+      Object.defineProperties(bone, {
+        translation: { get: () => t.position, set: (value: Vec3) => t.setPosition(...value) },
+        rotation: { get: () => t.rotation, set: (value: Quat) => t.setRotation(...value) },
+        scale: { get: () => t.scale, set: (value: Vec3) => t.setScale(...value) }
+      });
+      return bone;
+    }));
+    if (!inverseBinds) this.calculateInverses();
+  }
+
+  /** Color and shadow passes share a destination key. Use a new key on device restoration. */
+  uploadPalette(destination: object, upload: (palette: Float32Array) => void): boolean {
+    const palette = this.matrixPaletteBuffer();
+    if (!this.revision || palette.some((value, i) => value !== this.previous[i])) {
+      this.previous.set(palette);
+      this.revision++;
+    }
+    const revision = this.revision;
+    if (this.uploads.get(destination) === revision) return false;
+    upload(palette);
+    this.uploads.set(destination, revision);
+    return true;
+  }
+}

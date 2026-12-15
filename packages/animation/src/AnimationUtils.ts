@@ -14,8 +14,11 @@ export function arraySlice<T>(array: ArrayLike<T>, from: number, to: number): T[
   return Array.prototype.slice.call(array, from, to) as T[];
 }
 
-export function convertArray<T>(array: ArrayLike<T> | readonly T[]): readonly T[] | ArrayLike<T> {
-  return Array.isArray(array) ? array : Array.from(array);
+export function convertArray<T>(array: ArrayLike<T>, type?: ArrayConstructor, forceClone?: boolean): readonly T[];
+export function convertArray<T, R extends ArrayLike<T>>(array: ArrayLike<T>, type: new (values: ArrayLike<T>) => R, forceClone?: boolean): R;
+export function convertArray<T>(array: ArrayLike<T>, type: ArrayConstructor | (new (values: ArrayLike<T>) => ArrayLike<T>) = Array, forceClone = false): ArrayLike<T> {
+  if (!forceClone && array.constructor === type) return array;
+  return type === Array ? Array.from(array) : new (type as new (values: ArrayLike<T>) => ArrayLike<T>)(array);
 }
 
 export function isTypedArray(object: unknown): boolean {
@@ -44,7 +47,7 @@ export function sortedArray<T extends ArrayLike<number> | readonly number[]>(val
 
 /**
  * Frame-based subclip keeps keys inside `[startFrame, endFrame)`, drops tracks left
- * empty, and shifts every kept keyframe (and clip event) by `-startFrame/fps`
+ * empty, and shifts every kept keyframe (and clip event) by the earliest retained key
  * so the subclip starts at 0.
  */
 export function subclip(sourceClip: AnimationClip, name: string, startFrame: number, endFrame: number, fps = 30): AnimationClip {
@@ -57,8 +60,16 @@ export function subclip(sourceClip: AnimationClip, name: string, startFrame: num
   if (!Number.isFinite(fps) || fps <= 0) {
     throw new Error(`AnimationUtils.subclip: fps must be a positive finite number, got ${fps}.`);
   }
-  const startTime = startFrame / fps;
+  const windowStart = startFrame / fps;
   const endTime = endFrame / fps;
+  let first = Infinity;
+  for (const track of sourceClip.tracks) {
+    const key = track.keyframes.find(({ time }) => time >= windowStart && time < endTime);
+    if (key) first = Math.min(first, key.time);
+  }
+  // Event-only windows retain their requested origin. Earlier events cannot
+  // be represented on a clip whose first retained key defines time zero.
+  const startTime = Number.isFinite(first) ? first : windowStart;
   const tracks = sourceClip.tracks.flatMap((track) => {
     const keyframes = track.keyframes.flatMap((keyframe, index) => {
       if (keyframe.time < startTime || keyframe.time >= endTime) return [];

@@ -154,7 +154,7 @@ export class AnimationMixer {
   private inertialTransition: { from: AnimationAction; to: AnimationAction; elapsed: number; halfLife: number } | undefined;
   private readonly options: AnimationMixerOptions;
   private readonly root: AnimationActionRoot | undefined;
-  private readonly actionCache = new Map<AnimationClip, Map<AnimationActionRoot | typeof SHARED_ROOT, AnimationAction>>();
+  private readonly actionCache = new Map<AnimationClip, Map<AnimationActionRoot | typeof SHARED_ROOT, Map<AnimationBlendMode, AnimationAction>>>();
   private readonly rootBindings = new Map<AnimationActionRoot, Map<string, RootBinding>>();
   /**
    * Seconds this mixer has advanced, scaled by `timeScale`. `action.startAt(time)` is measured
@@ -178,7 +178,7 @@ export class AnimationMixer {
 
   /**
    * Returns the action that plays `clip` on `root` (default: the mixer's root or target), creating
-   * and registering it on first use. The same clip and root always give the same action, so state
+   * and registering it on first use. The same clip, root and blend mode always give the same action, so state
    * such as weight and loop mode persists. A clip name is looked up in `root.animations`.
    * The action starts stopped: call `play()`. A clip made with `makeClipAdditive` gets an
    * additive action unless `blendMode` says otherwise.
@@ -198,15 +198,18 @@ export class AnimationMixer {
     if (!resolved) throw new Error(`AnimationMixer.clipAction: no clip named "${String(clip)}" on the root's animations.`);
     const key = this.rootKey(root);
     let byRoot = this.actionCache.get(resolved);
-    const cached = byRoot?.get(key);
+    const mode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
+    const modes = byRoot?.get(key) ?? new Map<AnimationBlendMode, AnimationAction>();
+    const cached = modes.get(mode);
     if (cached) return cached;
     const action = new AnimationAction(resolved);
-    action.blendMode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
+    action.blendMode = mode;
     if (!byRoot) {
       byRoot = new Map();
       this.actionCache.set(resolved, byRoot);
     }
-    byRoot.set(key, action);
+    modes.set(mode, action);
+    byRoot.set(key, modes);
     this.actions.push(action);
     actionOwnership.set(action, { mixer: this, root: key === SHARED_ROOT ? undefined : root });
     this.warnedEmptyUpdate = false;
@@ -224,9 +227,9 @@ export class AnimationMixer {
    * declare const armNode: { name: string };
    * mixer.existingAction(waveClip, armNode)?.stop();
    */
-  existingAction(clip: AnimationClip | string, root?: AnimationActionRoot): AnimationAction | undefined {
+  existingAction(clip: AnimationClip | string, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): AnimationAction | undefined {
     const resolved = this.resolveClip(clip, root);
-    return resolved ? this.actionCache.get(resolved)?.get(this.rootKey(root)) : undefined;
+    return resolved ? this.actionCache.get(resolved)?.get(this.rootKey(root))?.get(blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal")) : undefined;
   }
 
   /**
@@ -291,7 +294,7 @@ export class AnimationMixer {
     this.assertAlive();
     const byRoot = this.actionCache.get(clip);
     if (!byRoot) return;
-    for (const action of byRoot.values()) this.forgetAction(action);
+    for (const modes of byRoot.values()) for (const action of modes.values()) this.forgetAction(action);
     this.actionCache.delete(clip);
     this.releaseIdleRoots();
   }
@@ -311,9 +314,9 @@ export class AnimationMixer {
     this.assertAlive();
     const key = this.rootKey(root);
     for (const [clip, byRoot] of this.actionCache) {
-      const action = byRoot.get(key);
-      if (!action) continue;
-      this.forgetAction(action);
+      const modes = byRoot.get(key);
+      if (!modes) continue;
+      for (const action of modes.values()) this.forgetAction(action);
       byRoot.delete(key);
       if (byRoot.size === 0) this.actionCache.delete(clip);
     }
@@ -338,14 +341,17 @@ export class AnimationMixer {
    * declare const armNode: { name: string };
    * mixer.uncacheAction(waveClip, armNode);
    */
-  uncacheAction(clip: AnimationClip, root?: AnimationActionRoot): void {
+  uncacheAction(clip: AnimationClip, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): void {
     this.assertAlive();
     const byRoot = this.actionCache.get(clip);
     const key = this.rootKey(root);
-    const action = byRoot?.get(key);
-    if (!byRoot || !action) return;
+    const modes = byRoot?.get(key);
+    const mode = blendMode ?? (isClipAdditive(clip) ? "additive" : "normal");
+    const action = modes?.get(mode);
+    if (!byRoot || !modes || !action) return;
     this.forgetAction(action);
-    byRoot.delete(key);
+    modes.delete(mode);
+    if (!modes.size) byRoot.delete(key);
     if (byRoot.size === 0) this.actionCache.delete(clip);
     this.releaseIdleRoots();
   }
@@ -1212,6 +1218,12 @@ function blendInto(accumulators: Map<string, TargetAccumulator>, target: string,
 }
 
 function blendBase(current: WeightedAccumulator, type: string, value: AnimationValue, weight: number): void {
+  if (type === "boolean" || type === "string") {
+    // A discrete switch occurs halfway through the incoming contribution.
+    if (weight >= current.weight) current.value = value;
+    current.weight += weight;
+    return;
+  }
   // T1.11 — facade routes through the pose-mixer's kernels under the sub-flag;
   // the legacy body below survives only for flag removal.
   if (poseMixerBlendEnabled()) {
@@ -1423,4 +1435,44 @@ function multiplyQuat(a: [number, number, number, number], b: [number, number, n
     a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
     a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
   ];
+}
+
+/** Standalone access to the same normal, rest-pose and additive kernels used by root actions. */
+export function createPropertyAccumulator(binding: PropertyBindingLike, type: import("./AnimationTrack.js").TrackValueType, size: number) {
+  const width = type === "quaternion" ? 4 : type === "color" || type === "vector3" ? 3 : type === "number-array" ? size : 1;
+  if (!Number.isSafeInteger(size) || size < 1 || width !== size) throw new RangeError("Invalid property accumulator width.");
+  const frame = new Map<string, TargetAccumulator>();
+  let original: AnimationValue | undefined;
+  function validate(value: AnimationValue | undefined): asserts value is AnimationValue {
+    if (value === undefined || !sameShape(type, value) || (Array.isArray(value)
+      ? value.length !== size || !value.every(Number.isFinite)
+      : typeof value === "number" && !Number.isFinite(value))) throw new TypeError("Invalid property sample.");
+  }
+  function save(): void {
+    const value = binding.getValue();
+    validate(value);
+    original = cloneAnimationValue(value);
+    frame.clear();
+  }
+  function accumulate(value: AnimationValue, weight = 1, additive = false): void {
+    validate(value);
+    if (!Number.isFinite(weight) || weight < 0) throw new RangeError("Invalid sample weight.");
+    if (original === undefined) save();
+    blendInto(frame, "", type, value, weight, additive);
+  }
+  function restore(): void {
+    frame.clear();
+    if (original !== undefined) binding.setValue(cloneAnimationValue(original));
+  }
+  return {
+    save, restore, accumulate,
+    accumulateAdditive(value: AnimationValue, weight = 1) { accumulate(value, weight, true); },
+    apply() {
+      const sample = frame.get("");
+      if (!sample) return restore();
+      const value = finalizeRootBlend(sample, original);
+      frame.clear();
+      binding.setValue(value);
+    }
+  };
 }
