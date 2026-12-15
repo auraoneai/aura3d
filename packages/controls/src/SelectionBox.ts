@@ -12,13 +12,26 @@ export interface SelectionBoxHit {
   readonly object: SceneNode;
   /** Present even for a single instance when the renderable has instance transforms. */
   readonly instanceId?: number;
+  /** Stable logical identity, independent of storage slot and instance index. */
+  readonly batchMemberId?: string | number;
 }
-export type SelectionBoxBoundsProvider = (object: SceneNode, instanceId: number | undefined) => SelectionBoxBounds | null | undefined;
+export interface SelectionBoxBatchMember {
+  readonly batchMemberId: string | number;
+  readonly sourceBounds: SelectionBoxBounds;
+  /** Column-major member transform relative to the batch node. */
+  readonly localMatrix: ArrayLike<number>;
+  readonly visible?: boolean;
+}
+export type SelectionBoxBoundsProvider = (object: SceneNode, instanceId: number | undefined, batchMemberId?: string | number) => SelectionBoxBounds | null | undefined;
 export interface SelectionBoxOptions {
-  /** Select objects intersecting the volume, or only those wholly inside it. */
-  readonly mode?: "intersects" | "contains";
+  /** Intersect local bounds, require containment, or test only the transformed bounds center. */
+  readonly mode?: "intersects" | "contains" | "center";
+  /** Limit forward depth in camera space, measured from the camera origin. */
+  readonly maxDepth?: number;
+  /** Resolve current members on each query. An empty iterable skips the batch carrier. */
+  readonly batchMembers?: (object: SceneNode) => Iterable<SelectionBoxBatchMember> | undefined;
   readonly includeInvisible?: boolean;
-  readonly filter?: (object: SceneNode, instanceId: number | undefined) => boolean;
+  readonly filter?: (object: SceneNode, instanceId: number | undefined, batchMemberId?: string | number) => boolean;
   /** Return current local-space bounds, e.g. a skinned pose. Undefined uses localBounds; null skips the node. */
   readonly bounds?: SelectionBoxBoundsProvider;
   readonly depthRange?: "negative-one-to-one" | "zero-to-one";
@@ -192,27 +205,48 @@ export class SelectionBox {
     const top = Math.min(1, Math.max(start.y, end.y));
     if (left > right || bottom > top) return [];
     this.camera.updateCameraMatrices();
-    const inverse = invertMat4(this.camera.viewProjectionMatrix);
-    const frustum = cornersOf({
-      min: [left, bottom, this.options.depthRange === "zero-to-one" ? 0 : -1],
-      max: [right, top, 1]
-    }).map((corner) => unproject(inverse, corner));
+    const metadata = this.camera.projectionMetadata;
+    const range = this.options.depthRange ?? metadata.clipRange;
+    let minZ = range === "zero-to-one" ? 0 : -1;
+    let maxZ = 1;
+    const depth = this.options.maxDepth;
+    if (depth !== undefined) {
+      if (!Number.isFinite(depth) || depth <= 0) throw new RangeError("SelectionBox maxDepth must be positive and finite.");
+      if (metadata.near !== undefined && depth < metadata.near) return [];
+      const projected = clipPoint(this.camera.projectionMatrix, [0, 0, -depth]);
+      const z = projected[2] / projected[3];
+      if (!Number.isFinite(z)) throw new RangeError("SelectionBox cannot project maxDepth.");
+      if (metadata.mode === "reversed") minZ = Math.max(minZ, z);
+      else maxZ = Math.min(maxZ, z);
+      if (maxZ < minZ) return [];
+    }
+    const mode = this.options.mode ?? "intersects";
+    const inverse = mode === "intersects" ? invertMat4(this.camera.viewProjectionMatrix) : undefined;
+    const frustum = inverse ? cornersOf({
+      min: [left, bottom, minZ], max: [right, top, maxZ]
+    }).map((corner) => unproject(inverse, corner)) : [];
+    const planeValues = (point: readonly number[]): readonly number[] => [
+      point[0] - left * point[3], right * point[3] - point[0],
+      point[1] - bottom * point[3], top * point[3] - point[1],
+      point[2] - minZ * point[3], maxZ * point[3] - point[2]
+    ];
     const hits: SelectionBoxHit[] = [];
-    forEachSceneBound(this.root, this.options, (object, bounds, worldMatrix, instanceId) => {
+    forEachSceneBound(this.root, this.options, (object, bounds, worldMatrix, instanceId, batchMemberId) => {
       const matrix = multiplyMat4(this.camera.viewProjectionMatrix, worldMatrix);
-      const corners = cornersOf(bounds).map((point) => clipPoint(matrix, point));
-      const planeValues = (point: readonly number[]): readonly number[] => [
-        point[0] - left * point[3], right * point[3] - point[0],
-        point[1] - bottom * point[3], top * point[3] - point[1],
-        this.options.depthRange === "zero-to-one" ? point[2] : point[2] + point[3],
-        point[3] - point[2]
-      ];
-      const distances = corners.map(planeValues);
-      const matches = this.options.mode === "contains"
-        ? distances.every((values) => values.every((value) => value >= 0))
-        : ![0, 1, 2, 3, 4, 5].some((plane) => distances.every((values) => values[plane] < 0))
-          && intersectsFrustum(cornersOf(bounds).map((corner) => affinePoint(worldMatrix, corner)), frustum);
-      if (matches) hits.push(instanceId === undefined ? { object } : { object, instanceId });
+      const points: readonly Vec[] = mode === "center" ? [[
+        (bounds.min[0] + bounds.max[0]) / 2,
+        (bounds.min[1] + bounds.max[1]) / 2,
+        (bounds.min[2] + bounds.max[2]) / 2
+      ]] : cornersOf(bounds);
+      const distances = points.map((point) => planeValues(clipPoint(matrix, point)));
+      const matches = mode === "intersects"
+        ? ![0, 1, 2, 3, 4, 5].some((plane) => distances.every((values) => values[plane] < 0))
+          && intersectsFrustum(points.map((corner) => affinePoint(worldMatrix, corner)), frustum)
+        : distances.every((values) => values.every((value) => value >= 0));
+      if (matches) hits.push({
+        object, ...(instanceId === undefined ? {} : { instanceId }),
+        ...(batchMemberId === undefined ? {} : { batchMemberId })
+      });
     });
     return hits;
   }
@@ -451,8 +485,8 @@ function earlierThan(event: PointerEvent, gesture: SelectionBoxPending): boolean
 /** Internal traversal shared with InteractiveGroup's native bounds query. */
 export function forEachSceneBound(
   root: SceneNode,
-  options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds">,
-  visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined) => void,
+  options: Pick<SelectionBoxOptions, "includeInvisible" | "filter" | "bounds" | "batchMembers">,
+  visit: (object: SceneNode, bounds: SelectionBoxBounds, worldMatrix: Mat4, instanceId: number | undefined, batchMemberId?: string | number) => void,
   recursive = true
 ): void {
   let ancestor = root;
@@ -464,13 +498,23 @@ export function forEachSceneBound(
     if (!visible && !options.includeInvisible) return;
     const transforms = node.renderable?.instanceTransforms;
     const count = transforms && transforms.length >= 16 ? Math.floor(transforms.length / 16) : 0;
-    const append = (instanceId: number | undefined, matrix: Mat4): void => {
-      if (options.filter && !options.filter(node, instanceId)) return;
-      const provided = options.bounds?.(node, instanceId);
-      const bounds = provided === undefined ? node.localBounds : provided;
-      if (bounds && validBounds(bounds)) visit(node, bounds, matrix, instanceId);
+    const append = (instanceId: number | undefined, matrix: Mat4, member?: SelectionBoxBatchMember): void => {
+      if (options.filter && !options.filter(node, instanceId, member?.batchMemberId)) return;
+      const provided = options.bounds?.(node, instanceId, member?.batchMemberId);
+      const bounds = provided === undefined ? member?.sourceBounds ?? node.localBounds : provided;
+      if (bounds && validBounds(bounds)) visit(node, bounds, matrix, instanceId, member?.batchMemberId);
     };
-    if (count > 0 && transforms) {
+    const members = options.batchMembers?.(node);
+    if (members !== undefined) {
+      for (const member of members) {
+        if (member.visible === false && !options.includeInvisible) continue;
+        const local = Array.from(member.localMatrix);
+        if (local.length !== 16 || !local.every(Number.isFinite)) {
+          throw new RangeError("SelectionBox batch member requires a finite 4x4 local matrix.");
+        }
+        append(undefined, multiplyMat4(node.transform.worldMatrix, local as Mat4), member);
+      }
+    } else if (count > 0 && transforms) {
       for (let index = 0; index < count; index += 1) {
         const instance = Array.from(transforms.slice(index * 16, index * 16 + 16)) as Mat4;
         append(index, multiplyMat4(node.transform.worldMatrix, instance));

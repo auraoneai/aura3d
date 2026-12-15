@@ -1,16 +1,26 @@
 import { pickingRayFromCamera } from "@aura3d/input";
 import { invertMat4, type Camera, type Mat4, type SceneNode } from "@aura3d/scene";
 import type { Vector3Like } from "./NativeControlTypes";
-import { forEachSceneBound, type SelectionBoxBoundsProvider, type SelectionBoxBounds } from "./SelectionBox";
+import { forEachSceneBound, type SelectionBoxOptions, type SelectionBoxBoundsProvider, type SelectionBoxBounds } from "./SelectionBox";
 import { measurePointerContentBox } from "./PointerCoordinates";
 import { acquirePointerCapture, releasePointerCaptureLease } from "./PointerLeases";
 
 export interface InteractiveGroupRay { readonly origin: Vector3Like; readonly direction: Vector3Like }
+/** An adapter can publish XR target-ray poses and selectstart/selectend without DOM capture. */
+export type InteractiveGroupControllerEvent =
+  | { readonly type: "move" | "selectstart" | "selectend"; readonly ray: InteractiveGroupRay }
+  | { readonly type: "cancel" | "disconnect" };
+export interface InteractiveGroupControllerSource {
+  subscribe(listener: (event: InteractiveGroupControllerEvent) => void): () => void;
+}
 export interface InteractiveGroupHit {
   readonly object: SceneNode;
   readonly distance: number;
   readonly point: Vector3Like;
   readonly instanceId?: number;
+  readonly batchMemberId?: string | number;
+  /** Mesh UV from an exact query or normalized local face coordinates from the bounds query. */
+  readonly uv?: readonly [number, number];
 }
 export type InteractiveGroupEventType = "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "pointerenter" | "pointerleave" | "click";
 export interface InteractiveGroupEvent {
@@ -33,6 +43,9 @@ export interface InteractiveGroupOptions {
   readonly rayFromPointer?: (event: PointerEvent) => InteractiveGroupRay;
   /** Supply exact mesh hits (nearest or all) when geometry precision is needed. */
   readonly hitTest?: (ray: InteractiveGroupRay, root: SceneNode, event: PointerEvent) => InteractiveGroupHit | readonly InteractiveGroupHit[] | null | undefined;
+  /** Exact controller hits, e.g. mesh UVs from a triangle raycast. */
+  readonly controllerHitTest?: (ray: InteractiveGroupRay, root: SceneNode, pointerId: number) => InteractiveGroupHit | readonly InteractiveGroupHit[] | null | undefined;
+  readonly batchMembers?: SelectionBoxOptions["batchMembers"];
   /** Current local-space animated bounds used by the built-in bounds query. */
   readonly bounds?: SelectionBoxBoundsProvider;
   /** An alternate blur event target, useful when the canvas is in another window. */
@@ -58,6 +71,9 @@ export class InteractiveGroup {
   private readonly pending = new Map<number, object>();
   private readonly blurTarget?: EventTarget;
   private disposed = false;
+  private readonly activeControllers = new Set<number>();
+  private nextControllerId = -2;
+  private readonly controllers = new Map<InteractiveGroupControllerSource, () => void>();
 
   constructor(readonly options: InteractiveGroupOptions) {
     if (!options.camera && !options.rayFromPointer) {
@@ -90,6 +106,41 @@ export class InteractiveGroup {
     };
   }
 
+  /** Subscribe one controller per source. Negative ids below -1 are reserved for controller events. */
+  connectController(source: InteractiveGroupControllerSource): () => void {
+    if (this.disposed) throw new Error("InteractiveGroup is disposed.");
+    const existing = this.controllers.get(source);
+    if (existing) return existing;
+    const id = this.nextControllerId--;
+    let unsubscribe: (() => void) | undefined;
+    const disconnect = (): void => {
+      if (this.controllers.get(source) !== disconnect) return;
+      this.controllers.delete(source);
+      this.activeControllers.delete(id);
+      try { this.cancel(id, undefined, false); } finally { unsubscribe?.(); }
+    };
+    this.controllers.set(source, disconnect);
+    this.activeControllers.add(id);
+    try {
+      unsubscribe = source.subscribe((input) => {
+        if (this.disposed || this.controllers.get(source) !== disconnect) return;
+        switch (input.type) {
+          case "disconnect": disconnect(); break;
+          case "cancel": this.cancel(id, undefined, false); break;
+          case "move": this.move(id, undefined, input.ray); break;
+          case "selectstart": this.down(id, undefined, input.ray); break;
+          case "selectend": this.up(id, undefined, input.ray); break;
+        }
+      });
+      // A source can report disconnection during subscription.
+      if (this.controllers.get(source) !== disconnect) unsubscribe();
+    } catch (error) {
+      disconnect();
+      throw error;
+    }
+    return disconnect;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -104,6 +155,11 @@ export class InteractiveGroup {
     this.blurTarget?.removeEventListener("blur", this.handleBlur);
     let failure: unknown;
     let failed = false;
+    for (const disconnect of [...this.controllers.values()]) {
+      try { disconnect(); } catch (error) {
+        if (!failed) { failure = error; failed = true; }
+      }
+    }
     for (const id of [...this.pointers.keys()]) {
       try { this.cancel(id, undefined, true); } catch (error) {
         if (!failed) { failure = error; failed = true; }
@@ -113,57 +169,66 @@ export class InteractiveGroup {
     if (failed) throw failure;
   }
 
-  private readonly handleDown = (event: PointerEvent): void => {
-    const id = event.pointerId;
+  private readonly handleDown = (event: PointerEvent): void => this.down(event.pointerId, event);
+
+  private down(id: number, event?: PointerEvent, ray?: InteractiveGroupRay): void {
     if (this.disposed || this.pending.has(id)) return;
     if (this.pointers.get(id)?.pressed) {
       this.cancel(id, event, true);
-      if (this.disposed || this.pending.has(id) || this.pointers.get(id)?.pressed) return;
+      if (this.disposed || this.pending.has(id) || this.pointers.get(id)?.pressed || (ray && !this.activeControllers.has(id))) return;
     }
     const pending = {};
     this.pending.set(id, pending);
     const current = (): boolean => !this.disposed && this.pending.get(id) === pending;
     try {
-      const hit = this.hit(event);
+      const hit = this.hit(id, event, ray);
       if (!current()) return;
       const state = this.pointers.get(id) ?? {};
       this.pointers.set(id, state);
-      this.setHover(state, hit, event);
+      this.setHover(id, state, hit, event);
       if (!current() || this.pointers.get(id) !== state) return;
       if (!hit) { this.pointers.delete(id); return; }
       state.pressed = hit;
-      const capture = {};
+      const capture = event ? {} : undefined;
       state.capture = capture;
-      try { acquirePointerCapture(this.options.element, id, capture); } catch { /* capture can be unsupported or already lost */ }
+      if (capture) {
+        try { acquirePointerCapture(this.options.element, id, capture); } catch { /* capture can be unsupported or already lost */ }
+      }
       if (!current() || this.pointers.get(id) !== state || state.capture !== capture) return;
       this.dispatch("pointerdown", hit, id, event);
     } finally {
       if (this.pending.get(id) === pending) this.pending.delete(id);
     }
-  };
+  }
 
-  private readonly handleMove = (event: PointerEvent): void => {
+  private readonly handleMove = (event: PointerEvent): void => this.move(event.pointerId, event);
+
+  private move(id: number, event?: PointerEvent, ray?: InteractiveGroupRay): void {
     if (this.disposed) return;
-    const hit = this.hit(event);
-    const state = this.pointers.get(event.pointerId) ?? {};
-    this.pointers.set(event.pointerId, state);
-    this.setHover(state, hit, event);
-    if (this.disposed || this.pointers.get(event.pointerId) !== state) return;
+    const hit = this.hit(id, event, ray);
+    if (this.disposed || (ray && !this.activeControllers.has(id))) return;
+    const state = this.pointers.get(id) ?? {};
+    this.pointers.set(id, state);
+    this.setHover(id, state, hit, event);
+    if (this.disposed || this.pointers.get(id) !== state) return;
     if (state.pressed && hit && sameHit(state.pressed, hit)) state.pressed = hit;
-    if (state.pressed ?? hit) this.dispatch("pointermove", (state.pressed ?? hit)!, event.pointerId, event);
-    if (this.disposed || this.pointers.get(event.pointerId) !== state) return;
-    if (state.pressed || state.hover) this.pointers.set(event.pointerId, state);
-    else this.pointers.delete(event.pointerId);
-  };
+    if (state.pressed ?? hit) this.dispatch("pointermove", (state.pressed ?? hit)!, id, event);
+    if (this.disposed || this.pointers.get(id) !== state) return;
+    if (state.pressed || state.hover) this.pointers.set(id, state);
+    else this.pointers.delete(id);
+  }
 
-  private readonly handleUp = (event: PointerEvent): void => {
+  private readonly handleUp = (event: PointerEvent): void => this.up(event.pointerId, event);
+
+  private up(id: number, event?: PointerEvent, ray?: InteractiveGroupRay): void {
     if (this.disposed) return;
-    this.pending.delete(event.pointerId);
-    const state = this.pointers.get(event.pointerId);
+    this.pending.delete(id);
+    const state = this.pointers.get(id);
     if (!state) return;
-    const hit = this.hit(event);
-    this.setHover(state, hit, event);
-    if (this.disposed || this.pointers.get(event.pointerId) !== state) return;
+    const hit = this.hit(id, event, ray);
+    if (this.pointers.get(id) !== state) return;
+    this.setHover(id, state, hit, event);
+    if (this.disposed || this.pointers.get(id) !== state) return;
     if (state.pressed && hit && sameHit(state.pressed, hit)) state.pressed = hit;
     const pressed = state.pressed;
     const capture = state.capture;
@@ -171,21 +236,21 @@ export class InteractiveGroup {
     state.capture = undefined;
     try {
       if (pressed) {
-        this.dispatch("pointerup", pressed, event.pointerId, event);
-        if (!this.disposed && this.pointers.get(event.pointerId) === state && sameHit(pressed, hit)) {
-          this.dispatch("click", hit!, event.pointerId, event);
+        this.dispatch("pointerup", pressed, id, event);
+        if (!this.disposed && this.pointers.get(id) === state && sameHit(pressed, hit)) {
+          this.dispatch("click", hit!, id, event);
         }
       }
     } finally {
-      if (capture) this.releaseCapture(event.pointerId, capture, true);
-      if (this.pointers.get(event.pointerId) === state && !state.pressed) {
-        if (event.pointerType === "touch") this.setHover(state, undefined, event);
-        if (this.pointers.get(event.pointerId) === state && !state.hover && !state.pressed) {
-          this.pointers.delete(event.pointerId);
+      if (capture) this.releaseCapture(id, capture, true);
+      if (this.pointers.get(id) === state && !state.pressed) {
+        if (event?.pointerType === "touch") this.setHover(id, state, undefined, event);
+        if (this.pointers.get(id) === state && !state.hover && !state.pressed) {
+          this.pointers.delete(id);
         }
       }
     }
-  };
+  }
 
   private readonly handleCancel = (event: PointerEvent): void => { this.cancel(event.pointerId, event, true); };
   private readonly handleLostCapture = (event: PointerEvent): void => {
@@ -197,10 +262,11 @@ export class InteractiveGroup {
   private readonly handleLeave = (event: PointerEvent): void => {
     const state = this.pointers.get(event.pointerId);
     if (!state) return;
-    this.setHover(state, undefined, event);
+    this.setHover(event.pointerId, state, undefined, event);
     if (this.pointers.get(event.pointerId) === state && !state.pressed) this.pointers.delete(event.pointerId);
   };
   private readonly handleBlur = (): void => {
+    this.pending.clear();
     for (const id of [...this.pointers.keys()]) this.cancel(id, undefined, true);
   };
 
@@ -223,23 +289,25 @@ export class InteractiveGroup {
     } catch { /* capture may already have been released by the browser */ }
   }
 
-  private setHover(state: PointerState, hit: InteractiveGroupHit | undefined, event: PointerEvent): void {
+  private setHover(id: number, state: PointerState, hit: InteractiveGroupHit | undefined, event?: PointerEvent): void {
     if (sameHit(state.hover, hit)) { state.hover = hit; return; }
     if (state.hover) {
       const previous = state.hover;
       state.hover = undefined;
-      this.dispatch("pointerleave", previous, event.pointerId, event);
-      if (this.disposed || this.pointers.get(event.pointerId) !== state) return;
+      this.dispatch("pointerleave", previous, id, event);
+      if (this.disposed || this.pointers.get(id) !== state) return;
     }
     state.hover = hit;
-    if (hit) this.dispatch("pointerenter", hit, event.pointerId, event);
+    if (hit) this.dispatch("pointerenter", hit, id, event);
   }
 
-  private hit(event: PointerEvent): InteractiveGroupHit | undefined {
-    const ray = this.options.rayFromPointer?.(event) ?? this.cameraRay(event);
-    const candidates = this.options.hitTest
+  private hit(id: number, event?: PointerEvent, controllerRay?: InteractiveGroupRay): InteractiveGroupHit | undefined {
+    const ray = controllerRay ?? this.options.rayFromPointer?.(event!) ?? this.cameraRay(event!);
+    const candidates = event && this.options.hitTest
       ? this.options.hitTest(ray, this.options.root, event)
-      : this.queryBounds(ray);
+      : controllerRay && this.options.controllerHitTest
+        ? this.options.controllerHitTest(controllerRay, this.options.root, id)
+        : this.queryBounds(ray);
     const hits = Array.isArray(candidates) ? candidates : candidates ? [candidates] : [];
     return [...hits].filter((hit) => this.pathTo(hit.object).some((node) => this.listeners.has(node)))
       .sort((a, b) => a.distance - b.distance)[0];
@@ -262,15 +330,20 @@ export class InteractiveGroup {
     }
     const direction = { x: ray.direction.x / length, y: ray.direction.y / length, z: ray.direction.z / length };
     const hits: InteractiveGroupHit[] = [];
-    forEachSceneBound(this.options.root, { bounds: this.options.bounds }, (object, bounds, matrix, instanceId) => {
+    forEachSceneBound(this.options.root, { bounds: this.options.bounds, batchMembers: this.options.batchMembers }, (object, bounds, matrix, instanceId, batchMemberId) => {
       let inverse: Mat4;
       try { inverse = invertMat4(matrix); } catch { return; }
       const origin = point(inverse, ray.origin, 1);
       const localDirection = point(inverse, direction, 0);
-      const distance = intersectBounds(origin, localDirection, bounds);
-      if (distance === undefined) return;
+      const intersection = intersectBounds(origin, localDirection, bounds);
+      if (!intersection) return;
+      const { distance, uv } = intersection;
       const worldPoint = { x: ray.origin.x + direction.x * distance, y: ray.origin.y + direction.y * distance, z: ray.origin.z + direction.z * distance };
-      hits.push(instanceId === undefined ? { object, distance, point: worldPoint } : { object, distance, point: worldPoint, instanceId });
+      hits.push({
+        object, distance, point: worldPoint, uv,
+        ...(instanceId === undefined ? {} : { instanceId }),
+        ...(batchMemberId === undefined ? {} : { batchMemberId })
+      });
     });
     return hits;
   }
@@ -302,7 +375,7 @@ export class InteractiveGroup {
 }
 
 function sameHit(a: InteractiveGroupHit | undefined, b: InteractiveGroupHit | undefined): boolean {
-  return a?.object === b?.object && a?.instanceId === b?.instanceId;
+  return a?.object === b?.object && a?.instanceId === b?.instanceId && a?.batchMemberId === b?.batchMemberId;
 }
 
 function point(m: Mat4, v: Vector3Like, w: number): Vector3Like {
@@ -311,7 +384,8 @@ function point(m: Mat4, v: Vector3Like, w: number): Vector3Like {
     z: m[2] * v.x + m[6] * v.y + m[10] * v.z + m[14] * w };
 }
 
-function intersectBounds(origin: Vector3Like, direction: Vector3Like, bounds: SelectionBoxBounds): number | undefined {
+function intersectBounds(origin: Vector3Like, direction: Vector3Like, bounds: SelectionBoxBounds): { distance: number; uv: readonly [number, number] } | undefined {
+  let face = 2;
   let near = 0;
   let far = Infinity;
   const origins = [origin.x, origin.y, origin.z];
@@ -324,9 +398,15 @@ function intersectBounds(origin: Vector3Like, direction: Vector3Like, bounds: Se
     let a = (bounds.min[axis] - origins[axis]) / directions[axis];
     let b = (bounds.max[axis] - origins[axis]) / directions[axis];
     if (a > b) [a, b] = [b, a];
-    near = Math.max(near, a);
+    if (a >= near) { near = a; face = axis; }
     far = Math.min(far, b);
     if (near > far) return undefined;
   }
-  return near;
+  // Use the two in-plane axes in local order, e.g. XY on an XY panel.
+  const coordinate = (axis: number): number => {
+    const extent = bounds.max[axis] - bounds.min[axis];
+    if (!extent) return 0.5;
+    return Math.max(0, Math.min(1, (origins[axis] + directions[axis] * near - bounds.min[axis]) / extent));
+  };
+  return { distance: near, uv: [coordinate(face === 0 ? 1 : 0), coordinate(face === 2 ? 1 : 2)] };
 }
