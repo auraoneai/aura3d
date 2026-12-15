@@ -162,7 +162,7 @@ export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> =
       detail: { rock: "limestone", amount: 1 }
     },
     gantry: { frame: "#e9e4d6", glow: "#c8321f", glowAmount: 0.6 },
-    post: { bloom: { intensity: 0.62, threshold: 1.0, scatter: 0.6 }, flare: 0, grain: 0.018, heat: { amount: 0, startMetres: 40 }, autoExposure: false, vignette: 0.2 },
+    post: { bloom: { intensity: 0.85, threshold: 1.0, scatter: 0.62 }, flare: 0, grain: 0.018, heat: { amount: 0, startMetres: 40 }, autoExposure: false, vignette: 0.2 },
     grade: { exposure: 1.06, contrast: 1.14, saturation: 1.32, vibrance: 0.38, temperature: 0.03, tint: 0 },
     shadow: SHADOW,
     spray: { kind: "salt", color: "#dcebf4", alpha: 0.09, density: 0.38, windSpeed: 9, size: [0.06, 0.22], height: [0.15, 1.8] },
@@ -189,7 +189,7 @@ export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> =
       detail: { rock: "sandstone", amount: 1 }
     },
     gantry: { frame: "#2b2a2e", glow: "#c8321f", glowAmount: 0.9 },
-    post: { bloom: { intensity: 0.68, threshold: 0.98, scatter: 0.62 }, flare: 0, grain: 0.035, heat: { amount: 1, startMetres: 40 }, autoExposure: false, vignette: 0.22 },
+    post: { bloom: { intensity: 0.92, threshold: 0.98, scatter: 0.64 }, flare: 0, grain: 0.035, heat: { amount: 1, startMetres: 40 }, autoExposure: false, vignette: 0.22 },
     grade: { exposure: 1.05, contrast: 1.14, saturation: 1.28, vibrance: 0.34, temperature: 0.01, tint: 0 },
     shadow: SHADOW,
     spray: { kind: "sand", color: "#dfb484", alpha: 0.12, density: 0.36, windSpeed: 7, size: [0.06, 0.24], height: [0.1, 2.2] },
@@ -216,7 +216,7 @@ export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> =
       detail: { rock: "limestone", amount: 0.7 }
     },
     gantry: { frame: "#cfd8de", glow: "#c8321f", glowAmount: 1.2 },
-    post: { bloom: { intensity: 0.9, threshold: 0.85, scatter: 0.68 }, flare: 0, grain: 0.03, heat: { amount: 0, startMetres: 40 }, autoExposure: true, vignette: 0.26 },
+    post: { bloom: { intensity: 1.2, threshold: 0.85, scatter: 0.7 }, flare: 0, grain: 0.03, heat: { amount: 0, startMetres: 40 }, autoExposure: true, vignette: 0.26 },
     grade: { exposure: 1.02, contrast: 1.12, saturation: 1.16, vibrance: 0.32, temperature: -0.1, tint: 0 },
     shadow: SHADOW,
     spray: { kind: "mist", color: "#c9dbe6", alpha: 0.12, density: 0.5, windSpeed: 5, size: [0.15, 0.6], height: [0.5, 8] },
