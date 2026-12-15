@@ -4,7 +4,7 @@ import { FormatRegistry } from "../../packages/assets/src/FormatRegistry";
 import { GLTFLoader, type GLTFAsset } from "../../packages/assets/src/GLTFLoader";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import {
-  createVOXFormatAdapter, parseVOX, VOXLoader, voxelVolumeToMesh
+  createVOXFormatAdapter, parseVOX, VOXLoader, voxelModelToVolumeTexture, voxelVolumeToMesh
 } from "../../packages/assets/src/importers";
 
 // Small fixtures are built from the public VOX chunk layout. They are generated
@@ -128,6 +128,28 @@ describe("bounded VOX parsing with independent fixtures", () => {
     expect(bounds(second.positions)).toEqual({ min: [3.5, -0.5, -0.5], max: [4.5, 0.5, 0.5] });
     expect(Array.from(second.indices.slice(0, 6))).toEqual([0, 2, 1, 0, 3, 2]);
     expectOutwardTriangles(second.positions, second.normals!, second.indices);
+  });
+
+  it("shares frame-selected instances and converts their local chunk to a bounded volume texture", () => {
+    const file = vox(200, [
+      ...model([2, 3, 2], [[0, 0, 0, 1], [1, 2, 1, 1]]), palette([20, 80, 100, 54]),
+      chunk("LAYR", join(i32(8), dict({ _hidden: "1" }), i32(-1))),
+      group(0, [1, 2, 3]), transform(1, 4, [{}, { _t: "2 3 4", _r: "20" }], {}, 7),
+      transform(2, 4, [{}, { _hidden: "1" }]), transform(3, 4, [{}], {}, 8), shape(4)
+    ]);
+    const first = parseVOX(file, { frame: 0 }), second = parseVOX(file, { frame: 1 });
+    expect(first.instances).toHaveLength(2);
+    expect(first.instances[0]!.model).toBe(first.instances[1]!.model);
+    expect(second.instances).toHaveLength(1);
+    expect(second.instances[0]).toMatchObject({ layer: 7, shapeId: 4, transformId: 1, modelId: 0, transform: { translation: [2, 3, 4] } });
+    expectOutwardTriangles(second.mesh.positions, second.mesh.normals!, second.mesh.indices);
+    const chunkModel = second.instances[0]!.model;
+    const texture = voxelModelToVolumeTexture(chunkModel, second.palette);
+    expect(texture).toMatchObject({ width: 2, height: 3, depth: 2, occupiedVoxels: 2 });
+    expect([...texture.data.slice(44)]).toEqual([20, 80, 100, 54]);
+    expect(texture.data.slice(4, 44).every((v) => v === 0)).toBe(true);
+    expect(() => voxelModelToVolumeTexture(chunkModel, second.palette, { maxOutputBytes: 47 })).toThrow(/ALLOCATION_LIMIT/);
+    expect(() => voxelModelToVolumeTexture({ ...chunkModel, voxels: Uint8Array.of(0,0,0,1, 0,0,0,1) }, second.palette)).toThrow(/duplicate/);
   });
 
   it("resolves packed model instances and layer visibility in a scene graph", () => {

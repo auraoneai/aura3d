@@ -40,6 +40,9 @@ export interface VoxShapeNode {
 export type VoxNode = VoxTransformNode | VoxGroupNode | VoxShapeNode;
 export interface VoxAssetData {
   readonly version: number;
+  readonly frame: number;
+  /** Visible occurrences in traversal order, sharing the original model chunks. */
+  readonly instances: readonly VoxInstance[];
   readonly models: readonly VoxelModel[];
   readonly palette: Uint8Array;
   readonly nodes: readonly VoxNode[];
@@ -85,7 +88,10 @@ function defaultPalette(): Uint8Array {
   return palette;
 }
 type Transform = { readonly rotation: readonly number[]; readonly translation: readonly [number, number, number] };
-const IDENTITY: Transform = { rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1], translation: [0, 0, 0] };
+const IDENTITY: Transform = Object.freeze({
+  rotation: Object.freeze([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+  translation: Object.freeze([0, 0, 0] as const)
+});
 function vector(matrix: readonly number[], value: readonly number[]): [number, number, number] {
   return [matrix[0]! * value[0]! + matrix[1]! * value[1]! + matrix[2]! * value[2]!, matrix[3]! * value[0]! + matrix[4]! * value[1]! + matrix[5]! * value[2]!, matrix[6]! * value[0]! + matrix[7]! * value[1]! + matrix[8]! * value[2]!];
 }
@@ -130,6 +136,49 @@ const FACES = [
   { normal: [0, 0, -1], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }
 ] as const;
 interface ModelInstance { readonly model: VoxelModel; readonly transform: Transform; readonly centered: boolean }
+/** Apply the row-major rotation after centering, then translate in Z-up voxel units. */
+export interface VoxInstance extends ModelInstance {
+  readonly modelId: number;
+  readonly shapeId: number | null;
+  /** Nearest assigned scene layer or -1 for an unlayered instance. */
+  readonly layer: number;
+  readonly transformId: number | null;
+}
+
+export interface VoxVolumeTexture {
+  readonly format: "rgba8unorm";
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+  /** X-fastest RGBA texels in the model's original Z-up coordinates. */
+  readonly data: Uint8Array;
+  readonly occupiedVoxels: number;
+}
+
+/** Convert a SIZE/XYZI chunk to tightly packed texture bytes without baking scene transforms. */
+export function voxelModelToVolumeTexture(model: VoxelModel, palette: Uint8Array, options: VoxelImportLimits = {}): VoxVolumeTexture {
+  const limits = limitsOf(options);
+  checkSize(model.size);
+  const [width, height, depth] = model.size;
+  const cells = width * height * depth;
+  const occupiedVoxels = model.voxels.length / 4;
+  if (palette.length !== 1024 || !Number.isInteger(occupiedVoxels)) throw new Error("VOX_VOLUME: invalid palette or truncated voxel");
+  if (occupiedVoxels > limits.maxVoxelCount) throw new Error("VOX_VOXEL_LIMIT: chunk exceeds maxVoxelCount");
+  // Reserve a bit per cell for duplicate detection, including transparent colors.
+  const maskBytes = Math.ceil(cells / 8);
+  if (cells * 4 + maskBytes > limits.maxOutputBytes) throw new Error("VOX_ALLOCATION_LIMIT: volume texture exceeds import limits");
+  const data = new Uint8Array(cells * 4), mask = new Uint8Array(maskBytes);
+  for (let i = 0; i < model.voxels.length; i += 4) {
+    const x = model.voxels[i]!, y = model.voxels[i + 1]!, z = model.voxels[i + 2]!, color = model.voxels[i + 3]!;
+    if (x >= width || y >= height || z >= depth || !color) throw new Error("VOX_VOLUME: invalid voxel coordinates or palette index");
+    const cell = x + width * (y + height * z), bit = 1 << (cell & 7);
+    if (mask[cell >> 3]! & bit) throw new Error("VOX_VOLUME: duplicate voxel");
+    mask[cell >> 3] = mask[cell >> 3]! | bit;
+    data.set(palette.subarray(color * 4, color * 4 + 4), cell * 4);
+  }
+  return { format: "rgba8unorm", width, height, depth, data, occupiedVoxels };
+}
+
 function buildMesh(instances: readonly ModelInstance[], palette: Uint8Array, limits: Limits): NativeMeshData {
   let inputVoxels = 0, faceCount = 0;
   const occupancies = new WeakMap<VoxelModel, Map<number, number>>();
@@ -363,7 +412,7 @@ export function parseVOX(input: ArrayBuffer | Uint8Array, options: VoxelImportLi
     active.delete(node.id); visited.add(node.id);
   };
   for (const node of nodes) validateGraph(node, 0);
-  const instances: ModelInstance[] = [];
+  const instances: VoxInstance[] = [];
   const choose = <T>(entries: readonly T[], attrs: (entry: T) => Readonly<Record<string, string>>): T => {
     let chosen = entries[0]!, chosenTime = -1;
     for (let i = 0; i < entries.length; i += 1) {
@@ -374,28 +423,28 @@ export function parseVOX(input: ArrayBuffer | Uint8Array, options: VoxelImportLi
     return chosen;
   };
   let visits = 0;
-  const visit = (node: VoxNode, transform: Transform, depth: number): void => {
+  const visit = (node: VoxNode, transform: Transform, depth: number, layer = -1, transformId: number | null = null): void => {
     if (++visits > limits.maxNodes) throw new Error("VOX_NODE_LIMIT: too many instantiated scene nodes");
     if (depth > 256) throw new Error("VOX_SCENE: scene depth limit exceeded");
     if (node.attributes._hidden === "1") return;
     if (node.kind === "transform") {
       if (layers[node.layer]?._hidden === "1") return;
       const selected = choose(node.frames, (entry) => entry);
-      if (selected._hidden !== "1") visit(byId.get(node.child)!, compose(transform, parseTransform(selected)), depth + 1);
+      if (selected._hidden !== "1") visit(byId.get(node.child)!, compose(transform, parseTransform(selected)), depth + 1, node.layer < 0 ? layer : node.layer, node.id);
     } else if (node.kind === "group") {
-      for (const child of node.children) visit(byId.get(child)!, transform, depth + 1);
+      for (const child of node.children) visit(byId.get(child)!, transform, depth + 1, layer, transformId);
     } else {
       const selected = choose(node.models, (entry) => entry.attributes);
       if (selected.attributes._hidden !== "1") {
         if (instances.length >= limits.maxNodes) throw new Error("VOX_NODE_LIMIT: too many model instances");
-        instances.push({ model: models[selected.id]!, transform, centered: true });
+        instances.push({ modelId: selected.id, shapeId: node.id, layer, transformId, model: models[selected.id]!, transform, centered: true });
       }
     }
   };
   if (nodes.length) for (const node of nodes) { if (!referenced.has(node.id)) visit(node, IDENTITY, 0); }
-  else for (const model of models) instances.push({ model, transform: IDENTITY, centered: false });
+  else for (const [modelId, model] of models.entries()) instances.push({ modelId, shapeId: null, layer: -1, transformId: null, model, transform: IDENTITY, centered: false });
   const mesh = buildMesh(instances, palette, limits);
-  return { version, models, palette, nodes, layers, materials, mesh, diagnostics };
+  return { version, frame, instances, models, palette, nodes, layers, materials, mesh, diagnostics };
 }
 const MAX_DICTIONARY_STRING_BYTES = 1024 * 1024;
 

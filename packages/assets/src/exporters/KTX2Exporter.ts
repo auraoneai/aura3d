@@ -1,3 +1,5 @@
+import type { RenderDevice, RenderTarget, Texture } from "@aura3d/rendering";
+import { floatToHalf } from "./HalfSample";
 import type { AuraExportResult, AuraExportWarning } from "./ExportContext";
 
 /** Native KTX2 formats. Every level is tightly packed in layer, face, depth,
@@ -44,6 +46,9 @@ export interface AuraKTX2ExportOptions {
   /** `none` emits raw Vulkan layouts; other names need an injected encoder. */
   readonly encoding?: AuraKTX2Encoding;
   readonly encoder?: AuraKTX2Encoder;
+  /** Only invoked for compressed output when no eager encoder was supplied. */
+  readonly loadEncoder?: (encoding: Exclude<AuraKTX2Encoding, "none">, signal?: AbortSignal) =>
+    AuraKTX2Encoder | undefined | Promise<AuraKTX2Encoder | undefined>;
   readonly signal?: AbortSignal;
   readonly maxBytes?: number;
 }
@@ -95,7 +100,7 @@ function unsupportedProperties(texture: AuraKTX2Texture, options: AuraKTX2Export
   };
   check(texture, ["width", "height", "depth", "layers", "faces", "format", "levels", "orientation", "colorPrimaries", "metadata"], "texture");
   texture.levels.forEach((level, index) => check(level, ["data"], `levels[${index}]`));
-  check(options, ["encoding", "encoder", "signal", "maxBytes"], "options");
+  check(options, ["encoding", "encoder", "loadEncoder", "signal", "maxBytes"], "options");
   if (omitted) warnings.push({ code: "DIAGNOSTICS_TRUNCATED", message: `${omitted} additional unsupported properties were not individually reported.` });
   return warnings;
 }
@@ -270,6 +275,30 @@ function validateEncoded(data: unknown, texture: AuraKTX2Texture, encoding: Aura
     : encoding === "zlib" ? scheme === 3 && vk === FORMAT[texture.format].vk
     : false;
   if (!matches) fail("KTX2_ENCODER_FORMAT", `The encoder output does not match requested ${encoding} encoding`);
+  const primaries = texture.colorPrimaries ?? (FORMAT[texture.format].srgb ? "bt709" : undefined);
+  if ((primaries && v.getUint8(dfdOffset + 13) !== (primaries === "bt709" ? 1 : 0)) ||
+      v.getUint8(dfdOffset + 14) !== (FORMAT[texture.format].srgb ? 2 : 1)) {
+    fail("KTX2_ENCODER_COLOR", "Encoder changed the requested color primaries or transfer function");
+  }
+  if (texture.orientation) {
+    const decoder = new TextDecoder();
+    let orientation: string | undefined;
+    for (let offset = kvdOffset; offset < kvdOffset + kvdLength;) {
+      const remaining = kvdOffset + kvdLength - offset;
+      if (remaining < 4) fail("KTX2_ENCODER_RESULT", "Truncated metadata length");
+      const length = v.getUint32(offset, true);
+      if (!length || align(length, 4) > remaining - 4) fail("KTX2_ENCODER_RESULT", "Invalid metadata length");
+      const entry = data.subarray(offset + 4, offset + 4 + length);
+      const separator = entry.indexOf(0);
+      if (separator < 1) fail("KTX2_ENCODER_RESULT", "Invalid metadata key");
+      if (separator === 14 && decoder.decode(entry.subarray(0, separator)) === "KTXorientation") {
+        if (orientation !== undefined || length > 19) fail("KTX2_ENCODER_RESULT", "Invalid KTXorientation record");
+        orientation = decoder.decode(entry.subarray(separator + 1)).replace(/\0$/, "");
+      }
+      offset += 4 + align(length, 4);
+    }
+    if (orientation !== texture.orientation) fail("KTX2_ENCODER_ORIENTATION", "Encoder changed or omitted the requested row orientation");
+  }
   if (encoding === "basis-etc1s") {
     const offset = v.getBigUint64(64, true), size = v.getBigUint64(72, true);
     if (size === 0n || offset + size > BigInt(data.length)) fail("KTX2_ENCODER_RESULT", "BasisLZ requires valid supercompression global data");
@@ -277,7 +306,6 @@ function validateEncoded(data: unknown, texture: AuraKTX2Texture, encoding: Aura
 }
 async function waitForCodec<T>(promise: T | PromiseLike<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
-  checkAbort(signal);
   return new Promise<T>((resolve, reject) => {
     const abort = (): void => { signal.removeEventListener("abort", abort); reject(new KTX2ExportError("EXPORT_CANCELLED", "KTX2 export was cancelled")); };
     signal.addEventListener("abort", abort, { once: true });
@@ -301,14 +329,20 @@ export async function exportKTX2(texture: AuraKTX2Texture, options: AuraKTX2Expo
     if (!texture.orientation) warnings.push({ code: "KTX2_ORIENTATION_UNSPECIFIED", path: "orientation", message: "The texture orientation was not specified." });
     return { data: writeRaw(texture, maxBytes, options.signal), mimeType: "image/ktx2", warnings, dependencies: [] };
   }
-  if (!options.encoder || typeof options.encoder.name !== "string" || !options.encoder.name || typeof options.encoder.supports !== "function" || typeof options.encoder.encode !== "function") fail("KTX2_ENCODER_UNAVAILABLE", `No supplied encoder supports ${encoding}`, "encoding");
+  let encoder = options.encoder;
+  if (!encoder && options.loadEncoder) {
+    try { encoder = await waitForCodec(options.loadEncoder(encoding, options.signal), options.signal); }
+    catch { checkAbort(options.signal); fail("KTX2_ENCODER_UNAVAILABLE", `Failed to load ${encoding} encoder`, "loadEncoder"); }
+    checkAbort(options.signal);
+  }
+  if (!encoder || typeof encoder.name !== "string" || !encoder.name || typeof encoder.supports !== "function" || typeof encoder.encode !== "function") fail("KTX2_ENCODER_UNAVAILABLE", `No supplied encoder supports ${encoding}`, "encoding");
   let supported: boolean;
-  try { supported = options.encoder.supports(texture, encoding); }
+  try { supported = encoder.supports(texture, encoding); }
   catch { fail("KTX2_ENCODER_CAPABILITY", "The encoder capability check failed", "encoder"); }
   if (typeof supported !== "boolean") fail("KTX2_ENCODER_CAPABILITY", "The encoder capability check must return a boolean", "encoder");
   if (!supported) fail("KTX2_ENCODER_UNAVAILABLE", `No supplied encoder supports ${encoding}`, "encoding");
   let encoded: AuraKTX2EncodeResult;
-  try { encoded = await waitForCodec(options.encoder.encode(texture, { encoding, signal: options.signal, maxBytes }), options.signal); }
+  try { encoded = await waitForCodec(encoder.encode(texture, { encoding, signal: options.signal, maxBytes }), options.signal); }
   catch (error) { if (error instanceof KTX2ExportError) throw error; checkAbort(options.signal); fail("KTX2_ENCODER_FAILED", "The supplied encoder failed", "encoder"); }
   checkAbort(options.signal);
   if (!encoded || typeof encoded !== "object") fail("KTX2_ENCODER_RESULT", "Encoder returned no result");
@@ -318,7 +352,144 @@ export async function exportKTX2(texture: AuraKTX2Texture, options: AuraKTX2Expo
   const warnings: AuraExportWarning[] = [...sourceWarnings, ...(encoded.warnings ?? [])];
   if (encoded.lossless === false) warnings.push({ code: "KTX2_LOSSY_ENCODING", message: `The ${encoding} codec reports that its output is lossy.` });
   else if (encoded.lossless !== true) warnings.push({ code: "KTX2_CODEC_LOSS_UNSPECIFIED", message: `The ${encoding} codec did not declare whether its output is lossless.` });
-  if (texture.orientation !== undefined || texture.colorPrimaries !== undefined || Object.keys(texture.metadata ?? {}).length) warnings.push({ code: "KTX2_CODEC_METADATA_UNVERIFIED", message: "Metadata preservation by the supplied codec has not been independently verified." });
+  if (Object.keys(texture.metadata ?? {}).length) warnings.push({ code: "KTX2_CODEC_METADATA_UNVERIFIED", message: "Metadata preservation by the supplied codec has not been independently verified." });
   if (texture.orientation === undefined) warnings.push({ code: "KTX2_ORIENTATION_UNSPECIFIED", path: "orientation", message: "The texture orientation was not specified." });
   return { data: encoded.data.slice(), mimeType: "image/ktx2", warnings, dependencies: [] };
+}
+
+export interface AuraTextureKTX2Options extends AuraKTX2ExportOptions {
+  /** Row order of retained CPU pixels. The texture upload flip flag does not apply. */
+  readonly orientation: AuraKTX2Orientation;
+  readonly colorPrimaries: NonNullable<AuraKTX2Texture["colorPrimaries"]>;
+  readonly metadata?: AuraKTX2Texture["metadata"];
+}
+
+export interface AuraRenderTargetKTX2Options extends AuraTextureKTX2Options {
+  /** Device rows are bottom-up. Selecting rd reverses each mip's rows. */
+  readonly orientation: "rd" | "ru";
+  readonly attachment: number;
+  /** One layer of an array, cube or volume. Omit for a concrete view. */
+  readonly layer?: number;
+  /** Defaults to the target's attached mip. */
+  readonly mipLevel?: number;
+  /** Defaults to one. Only request levels populated by the renderer. */
+  readonly mipLevelCount?: number;
+}
+
+function liveFormat(texture: Texture, options: AuraTextureKTX2Options): AuraKTX2Format {
+  if (!texture || texture.disposed) fail("KTX2_INVALID_TEXTURE", "A live texture is required");
+  if (!options?.orientation) fail("KTX2_INVALID_ORIENTATION", "Specify the row orientation");
+  if (options.colorPrimaries !== "bt709" && options.colorPrimaries !== "unspecified") fail("KTX2_INVALID_PRIMARIES", "Specify the color primaries");
+  if (texture.colorSpace === "srgb" || texture.format === "rgba8-srgb") {
+    if (options.colorPrimaries !== "bt709") fail("KTX2_INVALID_PRIMARIES", "sRGB requires BT.709 primaries");
+    if (texture.format === "rgba8" || texture.format === "rgba8-srgb") return "rgba8unorm-srgb";
+  } else {
+    switch (texture.format) {
+      case "r8": return "r8unorm";
+      case "rg8": return "rg8unorm";
+      case "rgba8": return "rgba8unorm";
+      case "rgba16f": return "rgba16float";
+      case "rgba32f": return "rgba32float";
+    }
+  }
+  fail("KTX2_UNSUPPORTED_FORMAT", `Cannot represent ${texture.format} with ${texture.colorSpace} transfer`);
+}
+
+/** Snapshot all retained mip levels, including texture edits and cube faces.
+ * GPU-only content must be read from a render target instead. */
+export async function exportTextureKTX2(texture: Texture, options: AuraTextureKTX2Options): Promise<AuraExportResult> {
+  checkAbort(options?.signal);
+  const format = liveFormat(texture, options);
+  const { orientation, colorPrimaries, metadata, ...codec } = options;
+  const maxBytes = limit(codec.maxBytes);
+  const { width, height, dimension } = texture;
+  const cube = dimension === "cube";
+  const faces = cube ? (["px", "nx", "py", "ny", "pz", "nz"] as const) : [undefined];
+  const levels: AuraKTX2Level[] = [];
+  let total = 0;
+  for (let mip = 0; mip < texture.mipLevelCount; mip++) {
+    checkAbort(codec.signal);
+    const images = faces.map(face => {
+      const image = texture.getMipLevel(mip, face);
+      if (!image) fail("KTX2_READBACK_UNAVAILABLE", `Missing retained level ${mip}`);
+      return image.data;
+    });
+    const size = images.reduce((sum, image) => sum + image.byteLength, 0);
+    total += size;
+    if (total * 2 + 65536 > maxBytes) fail("KTX2_MEMORY_LIMIT", "Texture snapshot exceeds maxBytes");
+    const data = new Uint8Array(size);
+    let offset = 0;
+    for (const image of images) {
+      data.set(new Uint8Array(image.buffer, image.byteOffset, image.byteLength), offset);
+      offset += image.byteLength;
+    }
+    levels.push({ data });
+  }
+  return exportKTX2({ width, height, format, levels, orientation, colorPrimaries, metadata,
+    ...(cube ? { faces: 6 } : {}),
+    ...(dimension === "2d-array" ? { layers: texture.layers } : {}),
+    ...(dimension === "3d" ? { depth: texture.depth } : {})
+  }, codec);
+}
+
+/** Read typed RGBA pixels from an Aura3D device. No binding changes or resource
+ * disposal are required of the caller. A cancelled read stays device-owned. */
+export async function exportRenderTargetKTX2(
+  device: Pick<RenderDevice, "readRenderTargetPixels">,
+  target: RenderTarget,
+  options: AuraRenderTargetKTX2Options
+): Promise<AuraExportResult> {
+  checkAbort(options?.signal);
+  if (!target || target.disposed || target.depthOnly) fail("KTX2_INVALID_TARGET", "A live color target is required");
+  if (!device?.readRenderTargetPixels) fail("KTX2_READBACK_UNAVAILABLE", "The device does not support typed readback");
+  const { orientation, colorPrimaries, metadata, attachment, layer,
+    mipLevel = target.attachmentMipLevel ?? 0, mipLevelCount = 1, ...codec } = options;
+  const texture = (target.colorTextures ?? [target.colorTexture])[attachment];
+  if (!Number.isSafeInteger(attachment) || !texture) fail("KTX2_INVALID_ATTACHMENT", "Select a color attachment");
+  const format = liveFormat(texture, options);
+  if (orientation !== "rd" && orientation !== "ru") fail("KTX2_INVALID_ORIENTATION", "Specify rd or ru for a target view");
+  if (!Number.isSafeInteger(mipLevel) || mipLevel < 0 || !Number.isSafeInteger(mipLevelCount) || mipLevelCount < 1 ||
+      mipLevel + mipLevelCount > texture.mipLevelCount) fail("KTX2_INVALID_LEVELS", "Invalid readback mip range");
+  if (target.layerTargets?.length ? layer === undefined || !Number.isSafeInteger(layer) || !target.layerTargets[layer] : layer !== undefined) {
+    fail("KTX2_INVALID_LAYER", "Select exactly one layer of a layered target");
+  }
+  const maxBytes = limit(codec.maxBytes);
+  const { components, componentBytes, float } = FORMAT[format];
+  const width = Math.max(1, Math.floor(texture.width / 2 ** mipLevel));
+  const height = Math.max(1, Math.floor(texture.height / 2 ** mipLevel));
+  const levels: AuraKTX2Level[] = [];
+  let total = 0;
+  for (let i = 0; i < mipLevelCount; i++) {
+    checkAbort(codec.signal);
+    const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i));
+    const size = w * h * components * componentBytes;
+    total += size;
+    if (!Number.isSafeInteger(size) || total * 2 + 65536 + w * h * (float ? 16 : 4) + align(w * components * componentBytes, 256) * h > maxBytes) {
+      fail("KTX2_MEMORY_LIMIT", "Target readback exceeds maxBytes");
+    }
+    const pixels = await waitForCodec(device.readRenderTargetPixels({
+      target, attachment, layer, mipLevel: mipLevel + i, signal: codec.signal
+    }), codec.signal);
+    checkAbort(codec.signal);
+    if (target.disposed || texture.disposed) fail("KTX2_INVALID_TARGET", "Target was disposed during readback");
+    if (!(float ? pixels instanceof Float32Array : pixels instanceof Uint8Array) || pixels.length !== w * h * 4) {
+      fail("KTX2_READBACK_RESULT", "Expected one typed RGBA sample per target pixel");
+    }
+    const data = new Uint8Array(size), view = new DataView(data.buffer);
+    let offset = 0;
+    for (let y = 0; y < h; y++) {
+      const row = orientation === "rd" ? h - y - 1 : y;
+      for (let x = 0; x < w; x++) {
+        for (let c = 0; c < components; c++) {
+          const sample = pixels[(row * w + x) * 4 + c]!;
+          if (componentBytes === 4) view.setFloat32(offset, sample, true);
+          else if (componentBytes === 2) view.setUint16(offset, floatToHalf(sample), true);
+          else data[offset] = sample;
+          offset += componentBytes;
+        }
+      }
+    }
+    levels.push({ data });
+  }
+  return exportKTX2({ width, height, format, levels, orientation, colorPrimaries, metadata }, codec);
 }

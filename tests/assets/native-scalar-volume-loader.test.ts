@@ -148,6 +148,33 @@ describe("native scalar-volume NRRD adapter", () => {
     expect([...asset.data]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
+  it("preserves the transfer range and rotated singleton center for verified detached doubles", async () => {
+    const source = encode(header({ sizes: [3, 1, 2], type: "double", directions: "(0,2,0) (-4,0,0) (0,0,3)" }, "ascii", true));
+    const payload = encode("-1e308 -5e307 0 0 5e307 1e308");
+    serve(source);
+    const integrity = { version: 1 as const, digest: hash(source), requireDependencies: true, dependencies: { "voxels.raw": hash(payload) } };
+    const loader = new ScalarVolumeLoader({ conversion: "preserve-range", detachedData: payload });
+    const asset = await loader.load({ url: detachedUrl, integrity }, new LoadContext());
+    expect(asset.dimensions).toEqual([3, 2, 2]);
+    expect(asset.metadata.sourceDimensions).toEqual([3, 1, 2]);
+    expect(asset.metadata.sourceRange).toEqual([-1e308, 1e308]);
+    expect([...asset.dataToLocal]).toEqual([0,0,-4,0, -4,0,0,0, 0,3,0,0, 3,3,-2,1]);
+    for (let z = 0; z < 2; z++) for (let y = 0; y < 2; y++) for (let x = 0; x < 3; x++) {
+      expect(Math.abs(asset.data[x + 3 * (y + 2 * z)]! - (x / 4 + z / 2))).toBeLessThan(1 / 255);
+    }
+    loader.dispose(asset);
+    expect(() => asset.data).toThrow(/DISPOSED/);
+    await expect(loader.load({ url: detachedUrl, integrity: { ...integrity, dependencies: { "voxels.raw": "0".repeat(64) } } }, new LoadContext())).rejects.toThrow(/integrity mismatch/i);
+  });
+
+  it.each(["int32", "uint32"])("normalizes narrow windows in %s before float32 rounding", async (type) => {
+    const source = await parseNRRD(ascii({ type, sizes: [1, 3, 1], values: "2000000000 2000000001 2000000002" }));
+    const converted = inspectScalarVolume(source, { conversion: "preserve-range" });
+    expect([...converted.data]).toEqual([0,0,0.5,0.5,1,1, 0,0,0.5,0.5,1,1]);
+    expect(() => inspectScalarVolume(source, { conversion: "preserve-range", maxVoxels: 11 })).toThrow(/INVALID_SIZE/);
+    expect(() => inspectScalarVolume(source, { conversion: "preserve-range", maxOutputBytes: 59 })).toThrow(/INVALID_SIZE/);
+  });
+
   it("supports gzip through the verified scientific loader", async () => {
     const compressed = gzipSync(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8));
     serve(join(encode(header({}, "gzip")), compressed));
