@@ -58,7 +58,7 @@ function assertModelEnvMap(envMap: AuraMaterialSpec["envMap"]): void {
   if (envMap === undefined) return;
   if (envMap && typeof envMap === "object" && !Array.isArray(envMap) && Object.keys(envMap).length === 1) {
     if (typeof envMap.cubeCamera === "string" && envMap.cubeCamera.length > 0) return;
-    if (envMap.texture || envMap.probe) return;
+    if (envMap.texture?.kind === "aura-texture-ref" || envMap.probe?.kind === "environment-probe") return;
   }
   modelOptionError("model.material.envMap expects one named cubeCamera, texture handle or environment probe");
 }

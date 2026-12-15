@@ -62,8 +62,9 @@ export function graphPcssGlsl(cascade: boolean): string {
   if (!cascade) return source;
   return source
     .replace("uniform vec4 u_shadowPcss;", "uniform vec4 u_graphCascadePcss[4];")
+    // Route every gradient call to this cascade regardless of the normal expression.
+    .replace(/a3dShadowPlaneDepthGradient\((?!\s*vec3\b)/g, "a3dShadowPlaneDepthGradient(cascade, ")
     .replace("a3dShadowPlaneDepthGradient(vec3 normal)", "a3dShadowPlaneDepthGradient(int cascade, vec3 normal)")
-    .replace("a3dShadowPlaneDepthGradient(normalize", "a3dShadowPlaneDepthGradient(cascade, normalize")
     .replace("a3dForwardShadowFactorPcss(vec3", "a3dForwardShadowFactorPcss(int cascade, vec3")
     .replaceAll("u_shadowMapMatrix", "u_graphCascadeMatrices[cascade]")
     .replaceAll("u_shadowMapEnabled", "u_graphCascadeCount")
