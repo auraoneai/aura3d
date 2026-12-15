@@ -1,17 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { startExampleDevServer } from "./example-dev-server";
 
-test.use({
-  launchOptions: { args: [
-    "--enable-unsafe-webgpu",
-    "--ignore-gpu-blocklist",
-    "--enable-unsafe-swiftshader",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-features=Vulkan",
-    "--use-vulkan=swiftshader"
-  ] }
-});
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter();
 
 test("dispatches with GPU-authored workgroup counts on WebGPU", async ({ page }, testInfo) => {
   test.setTimeout(180_000);

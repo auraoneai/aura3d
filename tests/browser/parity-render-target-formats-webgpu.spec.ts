@@ -2,23 +2,9 @@ import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertFormats, runFormatsHarness } from "./parity-render-target-formats-cases";
 
-/**
- * three.js r187 parity (s11): the render-target and data-texture format cases on the WebGPU back end, with the same
- * assertions as the WebGL2 run (`parity-render-target-formats-cases.ts`).
- *
- * The launch flags add `--enable-features=Vulkan --use-vulkan=swiftshader` to the repository's flags, which is what
- * gives this machine a working software WebGPU adapter. Playwright accepts launch options only at the top level of a
- * file, which is why the WebGPU run is a file of its own.
- *
- * The adapter is software (SwiftShader). A pass here shows that the WGSL compiles, the formats allocate and the
- * expected values come back; it is not evidence for WebGPU on a hardware GPU.
- */
-test.use({
-  launchOptions: {
-    args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
-      "--enable-features=Vulkan", "--use-vulkan=swiftshader"]
-  }
-});
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter();
 
 test.describe("r187 parity s11: render-target and data-texture formats on WebGPU", () => {
   let server: ExampleDevServer;

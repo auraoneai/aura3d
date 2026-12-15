@@ -2,23 +2,9 @@ import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertAntiAliasCases, assertChainCases, assertCustomPassCases, runHarness, runPendingWindow } from "./parity-post-cases";
 
-/**
- * three.js r187 parity (s10): the post-processing cases on the WebGPU back end, with the same pixel assertions as
- * the WebGL2 run (`parity-post-cases.ts`).
- *
- * The launch flags add `--enable-features=Vulkan --use-vulkan=swiftshader`: without them the first frame presented
- * to a WebGPU canvas destroys the device. Playwright accepts launch options only at the top level of a file, which
- * is why the WebGPU run is a file of its own.
- *
- * The adapter is software (SwiftShader). A pass here shows that the generated WGSL compiles and draws the expected
- * pixels; it is not evidence for WebGPU on a hardware GPU.
- */
-test.use({
-  launchOptions: {
-    args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
-      "--enable-features=Vulkan", "--use-vulkan=swiftshader"]
-  }
-});
+import { parityAdapter } from "./parity-adapter";
+
+parityAdapter();
 
 test.describe("r187 parity s10: post-processing on WebGPU", () => {
   let server: ExampleDevServer;
