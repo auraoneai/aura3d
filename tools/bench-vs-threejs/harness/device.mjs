@@ -15,12 +15,21 @@ async function loadGraph(job) {
   const graphSha256 = await sha256(bytes);
   const moduleURL = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
   try {
-    const { metadata, runtime, createProbe, load } = await import(moduleURL);
-    if (metadata?.id !== job.id || metadata.arm !== job.arm ||
+    const { metadata, runtime, createProbe, fixture, load } = await import(moduleURL);
+    if (fixture?.id !== job.id || typeof createProbe !== "function" || typeof load !== "function" ||
+        metadata?.id !== job.id || metadata.arm !== job.arm ||
         (job.arm === "aura" ? (!runtime.aura || runtime.three) :
           (runtime.aura || String(runtime.three?.REVISION) !== "187"))) throw new Error("isolated arm mismatch");
-    return { metadata, graphSha256, runtime, createProbe, load };
+    return { metadata, graphSha256, runtime, createProbe, fixture, load };
   } finally { URL.revokeObjectURL(moduleURL); }
+}
+
+// Copy the serializable fixture definition before mounting. Generated asset
+// bytes are bound separately by fixtureIdentity at staging.
+function definition(fixture) {
+  if (!fixture) return undefined;
+  return JSON.parse(JSON.stringify(fixture), (_, value) =>
+    value && typeof value === "object" ? Object.freeze(value) : value);
 }
 
 function png(canvas) {
@@ -48,7 +57,14 @@ export async function connectDevice(job, graph, canvas, probe) {
   let timer, gpu, scene, start, elapsed, firstDrawMs, firstUsefulMs, peakBytes = 0;
   const samples = [];
   const options = {
-    ...runtime, canvas, load, backend: job.backend,
+    ...runtime, canvas, backend: job.backend, quality: job.quality,
+    async load(params) {
+      const { width, height, resizeWidth, resizeHeight, seed, recipe, loop, backend, quality } = params;
+      const workload = Object.freeze({ fixture: definition(graph.fixture), width, height, resizeWidth, resizeHeight,
+        seed, recipe, loop, backend, quality });
+      const handle = await load(params);
+      return Object.assign(handle, { workload });
+    },
     assetUrl: path => new URL("/" + path.replace(/^marketing\/public\//, ""), location.origin).href,
     async mounted(handle) {
       scene = handle;

@@ -46,6 +46,10 @@ export function reference(options, sample, control) {
 export function lifecycle(options, sample, render, release, context, capture) {
   let current, disposed = false;
   return {
+    context() {
+      if (disposed) throw new Error("disposed fixture");
+      return context();
+    },
     diagnostics() {
       if (disposed) throw new Error("disposed fixture");
       const ctx = context();

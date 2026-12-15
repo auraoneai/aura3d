@@ -314,6 +314,10 @@ export function loaders(buildScene) {
       } catch (error) { assets.release(); throw error; }
     }
     return {
+      context() {
+        if (disposed) throw new Error("disposed fixture");
+        return renderer?.context;
+      },
       frame(index) {
         if (disposed) throw new Error("disposed motion fixture");
         if (scene.actors && renderer && index !== 0 && index !== previous + 1) throw new Error("clip replay requires successive samples from frame zero");

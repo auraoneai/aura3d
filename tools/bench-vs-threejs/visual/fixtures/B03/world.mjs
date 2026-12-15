@@ -60,6 +60,10 @@ export function loaders(buildScene, sampleFrame, controls) {
     let disposed = false;
     let latest;
     return {
+      context() {
+        if (disposed) throw new Error("disposed fixture");
+        return session?.inputs;
+      },
       frame(index) {
         if (disposed) throw new Error("Disposed fixture");
         latest = undefined;
