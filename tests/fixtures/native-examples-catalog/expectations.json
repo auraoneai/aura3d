@@ -1496,7 +1496,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "0eec2154bbf61128adf7da380c874499b934e9e72dd9520f87a34f15a4699a91"
+          "sha256": "51f3b22023e1b122736b1f8abe65d4642e7a82d646037bd5bdb4f80894ab674d"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
