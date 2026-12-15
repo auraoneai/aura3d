@@ -53,6 +53,7 @@ function nativeFixture() {
       writeTexture() {},
       submit(commands: readonly { draws: readonly Draw[] }[]) {
         for (const command of commands) for (const draw of command.draws) {
+          if (draw.label.startsWith("weighted-transparency-")) { events.push(draw.label); continue; }
           if (draw.label.startsWith("webgpu-")) {
             postPasses.push(draw.label);
             if (draw.label === "webgpu-native-effect-0-afterimage-pass") {
@@ -66,6 +67,7 @@ function nativeFixture() {
           if (!buffer) throw new Error("missing generated material buffer");
           const view = new DataView(buffer.bytes.buffer, buffer.bytes.byteOffset, buffer.bytes.byteLength);
           const offset = GENERATED_UNLIT_MATERIAL_OFFSETS.baseColor!;
+          if (view.byteLength < offset + 16) { events.push(draw.label); continue; }
           const vertex0 = draw.vertex ? new DataView(draw.vertex.bytes.buffer, draw.vertex.bytes.byteOffset).getFloat32(0, true) : undefined;
           draws.push({ ...draw, vertex0, color: [0, 1, 2, 3].map(index => view.getFloat32(offset + index * 4, true)) });
           events.push(`submit:${draw.label}:${draw.mode}`);
@@ -109,6 +111,8 @@ function nativeFixture() {
     },
     createSampler: () => ({}),
     createShaderModule: (descriptor: object) => descriptor,
+    createBindGroupLayout: (layout: object) => layout,
+    createPipelineLayout: (layout: object) => layout,
     createRenderPipeline: () => ({ getBindGroupLayout: (index: number) => ({ index }) }),
     createBindGroup: (descriptor: Group) => descriptor,
     createCommandEncoder() {
@@ -727,4 +731,27 @@ describe("native afterimage authored-frame transactions", () => {
       expect(b.renderer.finishTemporalFrame(2)).toBe(true);
     } finally { a.renderer.dispose(); b.renderer.dispose(); }
   });
+});
+
+it("binds opaque depth in both native WebGPU weighted phases and resolves over the scene", async () => {
+  const f = await afterimageRendererFixture();
+  const geometry = Geometry.triangle();
+  const alpha = new UnlitMaterial({ name: "weighted-alpha", color: [1, 0, 0, 0.5],
+    renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" } });
+  const opaque = new UnlitMaterial({ name: "opaque" });
+  const groups = vi.spyOn(f.native, "createBindGroup");
+  try {
+    const source = { ...f.source, shadow: false as const, environmentLighting: false as const,
+      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry, material: alpha }],
+      postprocess: { ...f.source.postprocess, sampleCount: 1 } };
+    for (let frame = 0; frame < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) {
+      f.renderer.render(source);
+    }
+    expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+    const bindings = groups.mock.calls.map(([group]) => group).filter(group => group.label === "weighted-depth");
+    expect(bindings).toHaveLength(2);
+    expect(bindings[0]!.entries[1]!.resource.texture).toBeDefined();
+    expect(bindings[0]!.entries[1]!.resource.texture).toBe(bindings[1]!.entries[1]!.resource.texture);
+    expect(f.events).toContain("weighted-transparency-composite-pass");
+  } finally { groups.mockRestore(); f.renderer.dispose(); geometry.dispose(); alpha.dispose(); opaque.dispose(); }
 });

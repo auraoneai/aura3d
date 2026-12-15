@@ -1,3 +1,4 @@
+import { resolveAoKernel, type AoKernelControls } from "../post/AoKernel";
 /**
  * Native WebGPU ambient occlusion.
  *
@@ -101,7 +102,8 @@ fn fs_ssao(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 `;
 
 /** Authored GTAO fields the native stage reads (a subset of `GtaoOptions`). */
-export interface WebGPUGtaoOptions {
+export interface WebGPUGtaoOptions extends AoKernelControls {
+  readonly mode?: "ssao" | "gtao" | "sao";
   readonly radius?: number;
   readonly intensity?: number;
   readonly falloff?: number;
@@ -111,7 +113,8 @@ export interface WebGPUGtaoOptions {
   readonly fallbackStrength?: number;
 }
 
-export interface NormalizedWebGPUGtao {
+export interface NormalizedWebGPUGtao extends AoKernelControls {
+  readonly mode?: "ssao" | "gtao" | "sao";
   readonly radius: number;
   readonly intensity: number;
   readonly falloff: number;
@@ -126,6 +129,7 @@ export function normalizeWebGPUGtaoOptions(options: WebGPUGtaoOptions = {}): Nor
   const finite = (value: number | undefined, fallback: number): number => typeof value === "number" && Number.isFinite(value) ? value : fallback;
   const fallback = finite(options.fallbackStrength, WEBGPU_AO_FALLBACK_STRENGTH_MAX);
   return {
+    ...options,
     radius: finite(options.radius, 0.35),
     intensity: finite(options.intensity, 1),
     falloff: finite(options.falloff, 1),
@@ -222,9 +226,10 @@ export interface WebGPUGtaoCamera {
   readonly orthographic: boolean;
 }
 
-/** `GtaoParams` (96 bytes): inverse projection, then the scalar block. */
+/** `GtaoParams` (96 bytes) plus SSAO distance interval, count and projection when requested. */
 export function packWebGPUGtaoUniforms(camera: WebGPUGtaoCamera, options: NormalizedWebGPUGtao, frameIndex: number): Float32Array {
-  const data = new Float32Array(24);
+  const kernel = resolveAoKernel(options);
+  const data = new Float32Array(kernel.ssao ? 44 : 24);
   for (let index = 0; index < 16; index += 1) data[index] = Number(camera.projectionMatrixInverse[index] ?? 0);
   if (!data.subarray(0, 16).every(Number.isFinite)) throw new RangeError("POSTPROCESS_PROJECTION_INVERSE_INVALID");
   data[16] = Math.abs(Number(camera.projectionMatrix[5] ?? 1));
@@ -232,13 +237,17 @@ export function packWebGPUGtaoUniforms(camera: WebGPUGtaoCamera, options: Normal
   data[18] = options.radius;
   data[19] = options.intensity;
   data[20] = options.falloff;
-  data[21] = 1; // distance exponent (v2 S2 binds 1)
-  data[22] = 1; // thickness (v2 S2 binds 1)
-  data[23] = Number.isSafeInteger(frameIndex) && frameIndex >= 0 ? frameIndex % 16777216 : 0;
+  data[21] = kernel.exponent;
+  data[22] = kernel.thickness;
+  if (kernel.ssao) {
+    data.set([kernel.min, kernel.max, kernel.samples, 0], 24);
+    data.set(camera.projectionMatrix, 28);
+  }
+  data[23] = kernel.ssao ? kernel.seed : Number.isSafeInteger(frameIndex) && frameIndex >= 0 ? frameIndex % 16777216 : 0;
   return data;
 }
 
-export function webgpuGtaoFragment(directions: 2 | 4, steps: 4 | 6): string {
+export function webgpuGtaoFragment(directions: 2 | 4, steps: 4 | 6, ssao = false, guided = false): string {
   return /* wgsl */ `struct GtaoParams {
   inv_proj: mat4x4<f32>,
   proj11: f32,
@@ -249,10 +258,12 @@ export function webgpuGtaoFragment(directions: 2 | 4, steps: 4 | 6): string {
   distance_exponent: f32,
   thickness: f32,
   frame_index: f32,
+  ${ssao ? "bounds: vec4f, projection: mat4x4f," : ""}
 };
 
 @group(0) @binding(0) var<uniform> u_gtao: GtaoParams;
 @group(0) @binding(2) var u_linear_depth_half: texture_2d<f32>;
+${guided ? "@group(0) @binding(3) var u_surface: texture_2d<f32>;" : ""}
 
 const GTAO_DIRECTIONS: i32 = ${directions};
 const GTAO_STEPS: i32 = ${steps};
@@ -339,7 +350,34 @@ fn fs_gtao(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
   }
   let uv = position.xy * texel;
   let center = gtao_view_position(uv, depth);
-  let normal = gtao_depth_normal(pixel, texel, center, depth);
+  var normal = gtao_depth_normal(pixel, texel, center, depth);
+  ${guided ? `let surface = textureLoad(u_surface, vec2i(uv * vec2f(textureDimensions(u_surface))), 0);
+  if (length(surface.xyz) >= 0.99 && abs(surface.w-depth) <= max(0.001, depth*0.002)) {
+    normal = normalize(surface.xyz);
+  }` : ""}
+  ${ssao ? `let ref_axis = select(vec3f(1,0,0),vec3f(0,0,1),abs(normal.z) < 0.99);
+  let tangent = normalize(cross(ref_axis, normal));
+  let bitangent = cross(normal, tangent);
+  let phase = gtao_rotation(pixel, u32(u_gtao.frame_index)) * 2.0 * GTAO_PI;
+  var blocked = 0.0;
+  for (var i = 0; i < i32(u_gtao.bounds.z); i++) {
+    let t = (f32(i) + 0.5) / u_gtao.bounds.z;
+    let phi = phase + f32(i) * 2.39996323;
+    let ray = normal * sqrt(1.0-t) + sqrt(t)*(cos(phi)*tangent + sin(phi)*bitangent);
+    let probe = center + ray * u_gtao.radius * (0.1 + 0.9 * fract((f32(i)+0.5)*0.75487766));
+    let clip = u_gtao.projection * vec4f(probe, 1.0);
+    if (clip.w <= 0.0) { continue; }
+    let q = clip.xy / clip.w * vec2f(0.5,-0.5) + 0.5;
+    if (any(q < vec2f(0)) || any(q >= vec2f(1))) { continue; }
+    let tap = vec2i(q*size);
+    let z = gtao_depth(tap);
+    if (z <= 0.0 || z >= -probe.z - 0.0001) { continue; }
+    let delta = gtao_view_position((vec2f(tap)+0.5)/size,z)-center;
+    let d = length(delta);
+    if (d < u_gtao.bounds.x || d > u_gtao.bounds.y || d >= u_gtao.radius || dot(normal,delta) <= 0.0001) { continue; }
+    blocked += pow(1.0-d/u_gtao.radius, max(u_gtao.falloff,0.0001));
+  }
+  return vec4f(1.0-clamp(u_gtao.intensity*blocked/u_gtao.bounds.z,0.0,1.0),0,0,1);` : `
   let projected_radius = u_gtao.radius * u_gtao.proj11 * size.y * 0.5;
   let radius_px = min(projected_radius / select(max(depth, 1e-6), 1.0, gtao_is_ortho()), 96.0);
   let rotation = gtao_rotation(pixel, u32(u_gtao.frame_index));
@@ -359,7 +397,7 @@ fn fs_gtao(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
   }
   let occlusion = sum / f32(2 * GTAO_DIRECTIONS);
   let visibility = 1.0 - clamp(u_gtao.intensity, 0.0, 1.0) * clamp(occlusion, 0.0, 1.0);
-  return vec4<f32>(visibility, 0.0, 0.0, 1.0);
+  return vec4<f32>(visibility, 0.0, 0.0, 1.0);`}
 }
 `;
 }
@@ -408,14 +446,14 @@ fn fs_ao_denoise(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f3
 
 /** `AoApplyParams` (16 bytes). An infinite far plane uses the sky sentinel. */
 export function packWebGPUAoApplyUniforms(far: number, options: NormalizedWebGPUGtao): Float32Array {
-  return new Float32Array([Number.isFinite(far) ? far : WEBGPU_AO_SKY_DEPTH, options.fallbackStrength, options.multiBounce ? 1 : 0, 0]);
+  return new Float32Array([Number.isFinite(far) ? far : WEBGPU_AO_SKY_DEPTH, options.fallbackStrength, options.multiBounce ? 1 : 0, Number(resolveAoKernel(options).visualize)]);
 }
 
 export const WEBGPU_AO_APPLY_FRAGMENT = /* wgsl */ `struct AoApplyParams {
   far: f32,
   fallback_strength: f32,
   multi_bounce: f32,
-  _pad: f32,
+  visualize: f32,
 };
 
 @group(0) @binding(0) var<uniform> u_apply: AoApplyParams;
@@ -466,6 +504,7 @@ fn fs_ao_apply(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
   }
   let ao_mb = select(ao, ao_multi_bounce(ao), u_apply.multi_bounce > 0.5);
   let sky = step(u_apply.far * 0.999, full_z);
+  if (u_apply.visualize > 0.5) { return vec4f(vec3f(mix(ao, 1.0, sky)), 1.0); }
   var w: f32;
   if (hdr.a >= 1.5) {
     // Tagged generated-program pixel: alpha = 2 + f_ind (prd03.indirectFraction).

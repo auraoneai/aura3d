@@ -34,6 +34,7 @@ export interface WebGPUDepthDecode {
 
 /** One frame of native S4 god rays. `lightUv` is bottom-left uv (WebGL2 convention). */
 export interface WebGPUGodRaysRequest {
+  readonly shadow?: import("../renderer/GodRayShadow").GodRayShadow & { readonly viewToLight: readonly number[] };
   readonly decode: WebGPUDepthDecode;
   readonly lightUv: readonly [number, number];
   readonly lightClipW: number;
@@ -176,6 +177,7 @@ export function resolveWebGPUDepthDecode(camera: WebGPUDepthEffectCamera): WebGP
 
 /** Pipeline `godRays` bag fields (a subset of `GodRayOptions`). */
 export interface WebGPUGodRaysOptions {
+  readonly shadow?: import("../renderer/GodRayShadow").GodRayShadow;
   readonly samples?: number;
   readonly decay?: number;
   readonly weight?: number;
@@ -206,7 +208,10 @@ export function resolveWebGPUGodRays(god: WebGPUGodRaysOptions, camera: WebGPUDe
   const lightUv: [number, number] = clipW !== 0 ? [(clipX / clipW) * 0.5 + 0.5, (clipY / clipW) * 0.5 + 0.5] : [0.5, 0.5];
   const samples = Math.round(clamp(finiteOr(god.samples, 32), 1, 128));
   const intensity = finiteOr(god.intensity, 0.7);
+  const invVP = god.shadow && invertColumnMajor4(camera.viewProjectionMatrix);
+  if (god.shadow && !invVP) throw new RenderDeviceError("Shadow shafts require invertible view projection", "POSTPROCESS_PROJECTION_INVERSE_INVALID");
   return {
+    ...(god.shadow && invVP ? { shadow: { ...god.shadow, viewToLight: multiply(god.shadow.matrix, multiply(invVP, camera.projectionMatrix)) } } : {}),
     decode,
     lightUv: [finiteOr(lightUv[0], 0.5), finiteOr(lightUv[1], 0.5)],
     lightClipW: finiteOr(clipW, -1),
@@ -775,4 +780,84 @@ fn fs_volumetric_light(@builtin(position) position: vec4<f32>) -> @location(0) v
   return vec4<f32>(clamp(before.rgb + u.color.rgb * boost + vec3<f32>(dither), vec3<f32>(0.0), vec3<f32>(1.0)), before.a);
 }
 `);
+}
+
+/** March in view depth, then jointly upsample against the full-resolution scene depth. */
+export function shadowShaftFragment(multisampled: boolean, blend: boolean): string {
+  return memo(`shadowShaft:${multisampled}:${blend}`, () => `${DECODE_STRUCT_WGSL}
+struct Shaft {
+  decode: DepthDecode,
+  viewToLight: mat4x4<f32>,
+  settings: vec4<f32>, // shadow bias, strength, medium, step count
+  color: vec4<f32>,
+}
+@group(0) @binding(0) var<uniform> u: Shaft;
+@group(0) @binding(1) var linearSampler: sampler;
+@group(0) @binding(2) var scene: texture_2d<f32>;
+${depthBinding(3, multisampled)}
+@group(0) @binding(4) var guide: texture_2d<f32>;
+${LOAD_DEPTH_WGSL}
+${decodeFunctionsWgsl("u.decode")}
+@fragment
+fn shaft(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+  let size = vec2<i32>(textureDimensions(scene));
+  let halfSize = max(size / 2, vec2<i32>(1));
+  let uv = position.xy / vec2<f32>(${blend ? "size" : "halfSize"});
+  let glUv = vec2<f32>(uv.x, 1.0 - uv.y);
+  let z = min(a3dLinearDepthAtGlUv(glUv), min(u.decode.params.y, 1e8));
+  let base = textureSampleLevel(scene, linearSampler, uv, 0.0);
+  ${blend ? `
+  let center = uv * vec2<f32>(halfSize);
+  var sum = vec3<f32>(0.0);
+  var total = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let cell = clamp(vec2<i32>(center) + vec2<i32>(x,y), vec2<i32>(0), halfSize - 1);
+      let tap = textureLoad(guide, cell, 0);
+      let delta = vec2<f32>(cell) + 0.5 - center;
+      let factor = exp(-dot(delta, delta) - 24.0 * abs(tap.a - log2(1.0 + z)));
+      sum += factor * tap.rgb;
+      total += factor;
+    }
+  }
+  return vec4<f32>(base.rgb + sum / max(total, 0.0001), base.a);
+  ` : `
+  let clip = glUv * 2.0 - 1.0;
+  let a = u.decode.invProj * vec4<f32>(clip, 0.25, 1.0);
+  let b = u.decode.invProj * vec4<f32>(clip, 0.75, 1.0);
+  let diff = b.xyz / b.w - a.xyz / a.w;
+  let ray = diff / -diff.z;
+  let origin = a.xyz / a.w + ray * (a.z / a.w);
+  let medium = u.settings.z;
+  let dz = select(z, min(z, 10.0 / max(medium, 1e-10)), medium > 0.0) / u.settings.w;
+  let tau = medium * length(ray) * dz;
+  let attenuation = exp(-tau);
+  var weight = select(1.0 / u.settings.w, 1.0 - attenuation, tau > 0.0);
+  var sum = 0.0;
+  for (var i = 0; i < i32(u.settings.w); i++) {
+    let q = u.viewToLight * vec4<f32>(origin + ray * ((f32(i) + 0.5) * dz), 1.0);
+    let p = q.xyz / q.w * 0.5 + 0.5;
+    var visibility = 1.0;
+    if (all(p >= vec3<f32>(0.0)) && all(p < vec3<f32>(1.0))) {
+      let dims = vec2<i32>(textureDimensions(guide));
+      let cell = vec2<i32>(p.xy * vec2<f32>(dims));
+      let stored = textureLoad(guide, vec2<i32>(cell.x, dims.y - 1 - cell.y), 0).r;
+      if (p.z - u.settings.x > stored) { visibility -= u.settings.y; }
+    }
+    sum += weight * visibility;
+    weight *= attenuation;
+  }
+  return vec4<f32>(u.color.rgb * sum, log2(1.0 + z));
+  `}
+}`);
+}
+
+export function shadowShaftUniforms(request: WebGPUGodRaysRequest): Float32Array {
+  const shadow = request.shadow!;
+  const out = new Float32Array(44);
+  writeDecode(out, 0, request.decode);
+  out.set(shadow.viewToLight, 20);
+  out.set([shadow.bias, shadow.strength, request.medium, request.samples], 36);
+  out.set(request.color.map(v => v * request.intensity), 40);
+  return out;
 }

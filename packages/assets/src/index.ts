@@ -380,3 +380,6 @@ export { clips, geometry as geometryJSON } from "./JSONAssetLoaders.js";
 export { materials, type MaterialBindings } from "./MaterialLoader.js";
 
 export { scene as objectScene, loadObjectDocument, type ObjectSceneAsset } from "./ObjectDocument";
+
+// CPU-only display LUT admission, shared with the root post bridge.
+export { parseColorCube, bakeColorLutTexture } from "./loaders/ColorLutLoaders";

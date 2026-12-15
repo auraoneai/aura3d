@@ -125,10 +125,22 @@ export interface AuraGlitchOptions extends AuraNativePostBaseOptions {
   /** Horizontal channel separation in pixels at full intensity. */
   readonly separation?: number;
 }
-export interface AuraTransitionOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly progress?: number }
+export interface AuraTransitionOptions extends AuraNativePostBaseOptions {
+  readonly texture: AuraTextureRef;
+  readonly progress?: number;
+  /** Live output A, defaulting to the chain input. Texture supplies output B. */
+  readonly from?: AuraTextureRef;
+  readonly mask?: AuraTextureRef;
+  readonly softness?: number;
+}
 export interface AuraLensDirtOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly intensity?: number }
 export interface AuraPostMaskOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly invert?: boolean; readonly opacity?: number }
-export interface AuraAfterimageOptions extends AuraNativePostBaseOptions { readonly decay?: number }
+export interface AuraAfterimageOptions extends AuraNativePostBaseOptions {
+  /** Fraction of prior alpha retained per frame. */
+  readonly decay?: number;
+  /** Minimum prior display luminance retained, inclusive. */
+  readonly cutoff?: number;
+}
 
 function nativePostNumber(value: number | undefined, fallback: number, field: string, min: number, max: number): number {
   const resolved = value ?? fallback;
@@ -183,6 +195,9 @@ export const postEffectBuilders = {
   }),
   transition: (options: AuraTransitionOptions) => nativePostNode("transition", options, {
     texture: nativePostTexture(options?.texture, "transition"),
+    ...(options.from ? { transitionFrom: nativePostTexture(options.from, "transition") } : {}),
+    ...(options.mask ? { mask: nativePostTexture(options.mask, "transition") } : {}),
+    ...(options.softness !== undefined ? { softness: nativePostNumber(options.softness, 0, "softness", 0, 1) } : {}),
     progress: nativePostNumber(options?.progress, 0, "progress", 0, 1)
   }),
   lensDirt: (options: AuraLensDirtOptions) => nativePostNode("lens-dirt", options, {
@@ -201,6 +216,7 @@ export const postEffectBuilders = {
   },
   clearMask: (options: AuraNativePostBaseOptions = {}) => nativePostNode("clear-mask", options, {}),
   afterimage: (options: AuraAfterimageOptions = {}) => nativePostNode("afterimage", options, {
+    ...(options.cutoff !== undefined ? { cutoff: nativePostNumber(options.cutoff, 0, "cutoff", 0, 1) } : {}),
     decay: nativePostNumber(options.decay, 0.85, "decay", 0, 1)
   }),
   bloom: (options: BloomBuilderOptions = {}) => {
@@ -253,10 +269,21 @@ export const postEffectBuilders = {
       ...options, kind: "effect", effect: "indirect-light", mode: "screen",
       postAuthored: Object.keys(options)
     }),
-  ambientOcclusion: (options: Omit<AuraEffectNode, "kind" | "effect" | "mode"> & { mode?: "sao" | "gtao" } = {}) =>
+  ambientOcclusion: (options: Omit<AuraEffectNode, "kind" | "effect" | "mode"> & { mode?: "sao" | "gtao" | "ssao" } = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "ambient-occlusion",
+      ...(options.thickness !== undefined ? { thickness: options.thickness } : {}),
+      ...(options.distanceExponent !== undefined ? { distanceExponent: options.distanceExponent } : {}),
+      ...(options.normalSource !== undefined ? { normalSource: options.normalSource } : {}),
+      ...(options.output !== undefined ? { output: options.output } : {}),
+      ...(options.samples !== undefined ? { samples: options.samples } : {}),
+      ...(options.noiseSeed !== undefined ? { noiseSeed: options.noiseSeed } : {}),
+      ...(options.minDistance !== undefined ? { minDistance: options.minDistance } : {}),
+      ...(options.maxDistance !== undefined ? { maxDistance: options.maxDistance } : {}),
+      ...(options.directions !== undefined ? { directions: options.directions } : {}),
+      ...(options.steps !== undefined ? { steps: options.steps } : {}),
+
       ...(options.mode ? { mode: options.mode } : {}),
       ...(options.mode === "sao" ? {
         scale: options.scale ?? 1, bias: options.bias ?? 0.002, depthCutoff: options.depthCutoff ?? 0.5
@@ -314,6 +341,11 @@ export const postEffectBuilders = {
    * rigid triangles. Unsupported deforming/transparent geometry emits a named warning.
    */
   antiAlias: (options: AuraAntiAliasOptions = {}) => {
+    if ((options.exact !== undefined && (typeof options.exact !== "boolean" || options.mode !== "fxaa")) ||
+        (options.jittered !== undefined && (typeof options.jittered !== "boolean" || options.mode !== "smaa")) ||
+        (options.edgeMode !== undefined && (options.mode !== "smaa" || !["color", "luma", "alpha"].includes(options.edgeMode)))) {
+      throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "exact requires FXAA. edgeMode (color/luma/alpha) and jittered require SMAA.");
+    }
     if (options.sampleLevel !== undefined && (options.mode !== "ssaa" ||
       !Number.isInteger(options.sampleLevel) || options.sampleLevel < 0 || options.sampleLevel > 5)) {
       throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "sampleLevel requires SSAA and an integer from 0 to 5.");
@@ -322,6 +354,9 @@ export const postEffectBuilders = {
       kind: "effect",
       effect: "anti-alias",
       name: options.name ?? "anti alias",
+      ...(options.exact !== undefined ? { exact: options.exact } : {}),
+      ...(options.jittered !== undefined ? { jittered: options.jittered } : {}),
+      ...(options.edgeMode !== undefined ? { edgeMode: options.edgeMode } : {}),
       ...(options.sampleLevel !== undefined ? { sampleLevel: options.sampleLevel } : {}),
       mode: (options.mode ?? "fxaa") as AuraEffectNode["mode"],
       intensity: options.intensity ?? 1,
@@ -454,8 +489,8 @@ export const postEffectBuilders = {
     }
     const inputs = options.inputs ?? ["color"];
     for (const input of inputs) {
-      if (!["color", "depth", "velocity", "normal", "reactive"].includes(input)) {
-        throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass input ${String(input)} is not color|depth|velocity|normal|reactive`);
+      if (!["color", "depth", "velocity", "normal", "reactive", "previousDepth"].includes(input)) {
+        throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass input ${String(input)} is not color|depth|velocity|normal|reactive|previousDepth`);
       }
     }
     const textures = options.textures;
@@ -507,10 +542,10 @@ export interface AuraShaderPassOptions {
   readonly uniforms?: Readonly<Record<string, number | readonly number[]>>;
   /**
    * `normal` samples view-space normals reconstructed from this frame's depth
-   * (`u_normal`, WebGL2 HDR anchors); `reactive` borrows a caller-populated
-   * current-frame mask on WebGL2 HDR paths.
+   * (`u_normal`). HDR temporal guides include `u_reactive`, `u_previousDepth`
+   * and unjittered current minus previous UV in `u_velocity.xy`.
    */
-  readonly inputs?: readonly ("color" | "depth" | "velocity" | "normal" | "reactive")[];
+  readonly inputs?: readonly ("color" | "depth" | "velocity" | "normal" | "reactive" | "previousDepth")[];
   /** v2 anchor — defaults from a named `order` slot when omitted. */
   readonly insertAt?: PostInsertAt;
   readonly order?: AuraPostPassOrder;

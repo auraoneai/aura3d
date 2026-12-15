@@ -23,6 +23,13 @@ uniform float u_falloff;
 uniform float u_distanceExponent;
 uniform float u_thickness;
 uniform int u_frameIndex;
+#ifdef AURA_AO_SHADING
+uniform highp sampler2D u_surface;
+#endif
+#ifdef AURA_SSAO
+uniform vec2 u_distanceRange;
+uniform int u_samples;
+#endif
 out vec4 o_color;
 
 #ifndef AURA_GTAO_DIRECTIONS
@@ -129,6 +136,40 @@ void main() {
   vec2 uv = gl_FragCoord.xy * texel;
   vec3 center = auraViewPosition(uv, depth);
   vec3 normal = auraDepthNormal(pixel, texel, center, depth);
+#ifdef AURA_AO_SHADING
+  vec4 surface = texture(u_surface, uv);
+  if (length(surface.xyz) >= 0.99 && abs(surface.w-depth) <= max(0.001, depth*0.002)) {
+    normal = normalize(surface.xyz);
+  }
+#endif
+#ifdef AURA_SSAO
+  // Cosine-weighted hemisphere in the tangent frame. Project each test
+  // point and compare the actual surface distance, not just its z offset.
+  vec3 refAxis = abs(normal.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
+  vec3 tangent = normalize(cross(refAxis, normal));
+  vec3 bitangent = cross(normal, tangent);
+  float phase = auraRotation(pixel, u_frameIndex) * 2.0 * AURA_PI;
+  float blocked = 0.0;
+  for (int i = 0; i < u_samples; ++i) {
+    float t = (float(i) + 0.5) / float(u_samples);
+    float phi = phase + float(i) * 2.39996323;
+    vec3 ray = normal * sqrt(1.0-t) + sqrt(t)*(cos(phi)*tangent + sin(phi)*bitangent);
+    vec3 probe = center + ray * u_radius * (0.1 + 0.9 * fract((float(i)+0.5)*0.75487766));
+    vec4 clip = u_projMatrix * vec4(probe, 1.0);
+    if (clip.w <= 0.0) continue;
+    vec2 q = clip.xy / clip.w * 0.5 + 0.5;
+    if (any(lessThan(q,vec2(0))) || any(greaterThanEqual(q,vec2(1)))) continue;
+    ivec2 tap = ivec2(q*size);
+    float z = auraDepth(tap);
+    if (z <= 0.0 || z >= -probe.z - 0.0001) continue;
+    vec3 delta = auraViewPosition((vec2(tap)+0.5)/size,z)-center;
+    float d = length(delta);
+    if (d < u_distanceRange.x || d > u_distanceRange.y || d >= u_radius || dot(normal,delta) <= 0.0001) continue;
+    blocked += pow(1.0-d/u_radius, max(u_falloff,0.0001));
+  }
+  o_color = vec4(1.0-clamp(u_intensity*blocked/float(u_samples),0.0,1.0),0,0,1);
+  return;
+#endif
   float projectedRadius = u_radius * abs(u_projMatrix[1][1]) * size.y * 0.5;
   float radiusPx = min(projectedRadius / (u_ortho ? 1.0 : max(depth, 1e-6)), 96.0);
   float rotation = auraRotation(pixel, u_frameIndex);

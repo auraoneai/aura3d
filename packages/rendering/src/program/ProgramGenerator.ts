@@ -1477,10 +1477,8 @@ export function generateProgramImpl(features: ProgramFeatures, options: Generate
 }
 
 /**
- * Produce source for offline validation/integration work only. This does not
- * enable the native renderer: ProgramCache still calls generateProgramImpl,
- * and the current WebGPU device rejects the weighted descriptor. The preview
- * also cannot authorize ProgramCache's built-in WGSL reflection bridge.
+ * Produce a frozen offline preview. Only the runtime generator can
+ * authorize ProgramCache's built-in WGSL reflection bridge.
  */
 export function generateWeightedTransparencyWgslPreview(
   features: ProgramFeatures, options: GenerateProgramOptions = {}
@@ -1605,7 +1603,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
       throw new Error("WEIGHTED_TRANSPARENCY_REQUIRES_LINEAR_TARGET");
     }
     if (f.target === "wgsl") {
-      if (!sourceOnlyWeightedWgsl) throw new Error("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL: use sorted transparency");
+      if (wgslEmitter) throw new Error("WEIGHTED_TRANSPARENCY_UNSUPPORTED_WGSL: use sorted transparency");
       if (f.features[PROGRAM_LOG_DEPTH_FEATURE] !== undefined && f.features[PROGRAM_LOG_DEPTH_FEATURE] !== false) {
         throw new Error("WEIGHTED_TRANSPARENCY_WGSL_LOG_DEPTH_UNSUPPORTED");
       }
@@ -1735,17 +1733,18 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   if (f.target === "wgsl") {
     // Reuse the same validated, resource-aware templates used by the native
     // device. Their descriptor validators explicitly reject unsupported axes.
-    // Remove the source-only axis just for template validation, never from
-    // the returned descriptor or cache key. The native device still rejects it.
+    // The phase is applied after validating the underlying forward template.
+    // Keep it in the returned descriptor and cache key.
+    const weightedPhase = weighted === "accumulation" || weighted === "revealage";
     const nativeFeatures = { ...f.features };
-    if (sourceOnlyWeightedWgsl) delete nativeFeatures[PROGRAM_TRANSPARENCY_FEATURE];
-    const nativeDescriptor = sourceOnlyWeightedWgsl
+    if (weightedPhase) delete nativeFeatures[PROGRAM_TRANSPARENCY_FEATURE];
+    const nativeDescriptor = weightedPhase
       ? { ...descriptor, features: { ...f, features: nativeFeatures } }
       : descriptor;
     const native = f.lighting === "unlit"
       ? createGeneratedUnlitProgram(nativeDescriptor)
       : createGeneratedPbrProgram(nativeDescriptor);
-    const fragment = sourceOnlyWeightedWgsl
+    const fragment = weightedPhase
       ? composeWeightedWgslFragment(native.vertex, native.fragment, f, weighted as WeightedWgslPhase,
         native.resources.filter(({ uniform }) => uniform !== "u_boneTexture" && uniform !== "u_morphTexture").length)
       : native.fragment;

@@ -586,8 +586,8 @@ export interface NativeWebGPUDofFrameSubmission {
  * and the frame camera that linearizes the source's own depth attachment.
  */
 export interface NativeAmbientOcclusionRequest {
-  readonly options: {
-    readonly mode?: "sao" | "gtao";
+  readonly options: import("./post/AoKernel").AoKernelControls & {
+    readonly mode?: "sao" | "gtao" | "ssao";
     readonly scale?: number;
     readonly bias?: number;
     readonly depthCutoff?: number;

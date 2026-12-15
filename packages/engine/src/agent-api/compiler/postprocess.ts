@@ -13,13 +13,14 @@ import { groups } from "../nodes/groups.js";
 import { mediaMatches } from "../platform.js";
 import { mergeLookColorGrade } from "../looks/lookGrade.js";
 import { resolveCameraClipping } from "../RootRuntimeSupport.js";
-import { QUALITY_TIERS, postOnlyTierFor, resolvePostAntiAlias, resolvePostTier, resolveVolumetricFog, postVelocityCoverage, runtimeQualityStateFor, type CollectedLight, type RendererPostProcessOptions } from "@aura3d/rendering";
+import { QUALITY_TIERS, postOnlyTierFor, resolvePostAntiAlias, webgpuTaaEligible, resolvePostTier, resolveVolumetricFog, postVelocityCoverage, runtimeQualityStateFor, type CollectedLight, type RendererPostProcessOptions } from "@aura3d/rendering";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import { lights } from "../nodes/lights.js";
 import { outlineTargetsField } from "../nodes/outlineTargets.js";
 import {
   applyRuntimePostOverrides,
   authoredPostContextFor,
+  reconstructionForCanvas,
   createRootPostPipeline,
   recordSubmittedPostprocess,
   validatePostEffectNode,
@@ -165,7 +166,7 @@ export function createProductionRuntimePostprocess(
   if (extendedSsr && authoredPostContext?.compatPost3) {
     throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "SSR mirror selection and attenuation require post v2");
   }
-  const postFlagOn = authoredPostContext?.flags.post === true || extendedSsr;
+  const postFlagOn = authoredPostContext?.flags.post === true || extendedSsr || !!(authoredAntiAlias?.exact || authoredAntiAlias?.jittered || authoredAntiAlias?.edgeMode);
   const resolvedTier = resolvePostQualityTier(authoredPostContext?.qualityTier ?? null, attach?.canvas);
   // `postAuthored` carries the authored/default split: a node whose list lacks
   // `mode` counts as `auto` (the factory's `mode ?? "fxaa"` fill is a default,
@@ -182,13 +183,15 @@ export function createProductionRuntimePostprocess(
   // "auto") so the tier's sampleCount reaches the forward target instead of
   // falling through to a renderer-internal default with no diagnostics.
   const runtimeQuality = runtimeQualityStateFor(attach?.canvas);
+  const reconstruction = reconstructionForCanvas(attach?.canvas);
   const resolvedAa = postFlagOn || authoredAaMode === "ssaa"
     ? resolvePostAntiAlias({
       settings: QUALITY_TIERS[resolvedTier],
       tier: resolvedTier,
-      authored: authoredAaMode,
+      authored: reconstruction.requested ? "taa" : authoredAaMode,
+      exact: authoredAntiAlias?.exact === true,
       renderPixels: Math.max(1, Math.round(renderWidth)) * Math.max(1, Math.round(renderHeight)),
-      ...(runtimeQuality?.pinnedSampleCount !== undefined ? { pinnedSampleCount: runtimeQuality.pinnedSampleCount } : {}),
+      ...(!reconstruction.requested && runtimeQuality?.pinnedSampleCount !== undefined ? { pinnedSampleCount: runtimeQuality.pinnedSampleCount } : {}),
       // Compile-time facts: a static frame qualifies (moving 0/0). When the
       // route's geometry cannot support temporal inputs, mark one mover
       // without history so TAA resolves to its coverage fallback.
@@ -209,7 +212,8 @@ export function createProductionRuntimePostprocess(
     runtimeQuality.pinnedSampleCount = resolvedAa.sampleCount;
   }
   // A resolved coverage fallback must not leave the legacy TAA twin active.
-  const taaRequested = (resolvedAa ? resolvedAa.mode : authoredAntiAlias?.mode) === "taa";
+  const taaRequested = resolvedAa?.mode === "smaa" && authoredAaMode === "smaa" && authoredAntiAlias?.jittered === true
+    ? temporalSupported : (resolvedAa ? resolvedAa.mode : authoredAntiAlias?.mode) === "taa";
   const temporalRequested = temporalSupported && (Boolean(authoredMotionBlur) || taaRequested);
   const sceneKey = productionTemporalSceneKey(authoredSnapshot, attach?.temporalSceneIdentity);
   const fxaaRequested = resolvedAa ? resolvedAa.mode === "fxaa" : (authoredAntiAlias?.mode ?? "fxaa") === "fxaa";
@@ -224,7 +228,10 @@ export function createProductionRuntimePostprocess(
     // output stage and the device support a final linear-to-display transfer.
     targetFormat: postFlagOn && authoredPostContext?.output?.toneMapping === "none" ? "rgba8" : "rgba16f",
     ...(temporalRequested ? {
-      temporal: { sceneKey, ...(attach?.frameTime !== undefined ? { frameTime: attach.frameTime } : {}) },
+      temporal: { sceneKey,
+        ...(reconstruction.temporal && taaRequested ? {
+          reconstruction: "temporal" as const, outputWidth: renderWidth, outputHeight: renderHeight
+        } : {}), ...(attach?.frameTime !== undefined ? { frameTime: attach.frameTime } : {}) },
       ...(authoredMotionBlur ? { motionBlur: { samples: 8, scale: clampNumber(authoredMotionBlur.intensity ?? .5, 0, 2) } } : {}),
       ...(taaRequested ? { taa: { blend: .9 } } : {})
     } : {}),
@@ -432,10 +439,12 @@ export function createProductionRuntimePostprocess(
         // Phase 4: stamp the §8.6 TAA bag only when TAA actually runs — a
         // coverage fallback (msaa/smaa + TAA_VELOCITY_COVERAGE) must not
         // re-arm it through the `pipeline.taa` presence check in v2Stages.
-        ...((resolvedAa ? resolvedAa.mode === "taa" : authoredAntiAlias?.mode === "taa") ? {
+        ...(authoredAntiAlias?.edgeMode ? { smaaEdgeMode: authoredAntiAlias.edgeMode } : {}),
+        ...(taaRequested ? {
           taa: {
-            feedbackMin: 0.88,
-            feedbackMax: 0.97,
+            feedbackMin: Math.min(0.88, reconstruction.confidence),
+            feedbackMax: Math.min(0.97, reconstruction.confidence),
+            ...(reconstruction.temporal ? { reconstruction: "temporal" as const } : {}),
             varianceGamma: 1.0,
             upscale: Boolean((pipelineResult.options.renderScale ?? 1) < 1),
             sharpness: typeof authoredAntiAlias?.sharpness === "number" ? authoredAntiAlias.sharpness : 0.2
@@ -549,8 +558,7 @@ function webgpuDepthStagesMissing(post: RendererPostProcessOptions, nativeDepthS
   if (!v2Bag) return missing;
   const bag = post.pipeline as { ssr?: unknown; taa?: unknown; antiAliasing?: unknown };
   if (bag.ssr && !native("ssr")) missing.push("ssr");
-  if ((bag.taa || bag.antiAliasing === "taa") && (!native("taa") || !post.temporal || !post.taa
-    || post.execution === "cpu-deterministic" || (post.sampleCount ?? 1) !== 1)) missing.push("taa");
+  if ((bag.taa || bag.antiAliasing === "taa") && (!native("taa") || !webgpuTaaEligible(post, bag))) missing.push("taa");
   return missing;
 }
 

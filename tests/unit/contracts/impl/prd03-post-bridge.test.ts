@@ -57,7 +57,9 @@ describe("postBridge §7.1 — field validation", () => {
     // the validator accepts (no POST_FIELD_UNSUPPORTED diagnostic).
     for (const [effect, fields] of Object.entries(POST_EFFECT_FIELDS)) {
       for (const field of fields) {
-        const node = effectNode(effect, { [field]: 1 });
+        // Outline styles require a target, even when only one style field is being probed.
+        const value = field === "pattern" || field === "hiddenPattern" ? "stripes" : field === "hiddenInkColor" ? "#102030" : 1;
+        const node = effectNode(effect, effect === "outline" ? { [field]: value, targets: ["subject"] } : { [field]: 1 });
         const diagnostics = validatePostEffectNode(node) ?? [];
         const unsupported = diagnostics.find((d) => d.code === "POST_FIELD_UNSUPPORTED" && d.field === field);
         expect(unsupported, `${effect}.${field} allowlisted but rejected`).toBeUndefined();

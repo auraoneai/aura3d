@@ -27,12 +27,15 @@ describe("post/ToneOperators independent equation references", () => {
     expect(goldens.source).not.toMatch(/three|port/i);
   });
   it("operator list is the v2 OutputPass set", () => {
-    expect([...POST_TONE_OPERATORS].sort()).toEqual(["aces", "agx", "linear", "neutral", "reinhard"]);
+    expect([...POST_TONE_OPERATORS].sort()).toEqual(["aces", "agx", "cineon", "linear", "neutral", "reinhard"]);
   });
 
   for (const operator of POST_TONE_OPERATORS) {
     it(`${operator}: 64 golden triples`, () => {
-      const rows = goldens.operators[operator];
+      const rows = operator === "cineon" ? goldens.cases.map(({ rgb }) => rgb.map(channel => {
+        const x = Math.max(0, channel * goldens.exposure - 0.004);
+        return ((6.2 * x ** 2 + 0.5 * x) / (6.2 * x ** 2 + 1.7 * x + 0.06)) ** 2.2;
+      })) : goldens.operators[operator];
       expect(rows).toHaveLength(64);
       goldens.cases.forEach(({ rgb }, i) => {
         const got = applyToneOperator(operator, rgb, goldens.exposure);

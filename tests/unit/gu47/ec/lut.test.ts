@@ -102,7 +102,7 @@ describe("engine bridge: colorGrade({ lut }) delivery", () => {
   it("emits { source, cube, intensity } once the .cube is loaded", () => {
     preloadPostLut("/aura-assets/grade.cube", TEAL_ORANGE);
     const { options, diagnostics } = pipeline({ kind: "aura-asset-ref", id: "grade", type: "lut", url: "/aura-assets/grade.cube" }, { lutIntensity: 0.6 });
-    expect(options.lut).toEqual({ source: "/aura-assets/grade.cube", cube: TEAL_ORANGE, intensity: 0.6 });
+    expect(options.lut).toEqual({ source: "/aura-assets/grade.cube", cube: TEAL_ORANGE, data: expect.objectContaining({ size: 33 }), intensity: 0.6 });
     expect(diagnostics.some((d) => d.code.startsWith("POST_LUT"))).toBe(false);
   });
 

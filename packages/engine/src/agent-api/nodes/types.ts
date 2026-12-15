@@ -1230,6 +1230,10 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly seed?: number;
   readonly texture?: AuraTextureRef;
   readonly progress?: number;
+  readonly transitionFrom?: AuraTextureRef;
+  readonly mask?: AuraTextureRef;
+  readonly softness?: number;
+  readonly cutoff?: number;
   readonly invert?: boolean;
   readonly opacity?: number;
   readonly decay?: number;
@@ -1267,9 +1271,15 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** S10b display grade, supplied as a served cube, a typed asset reference or a baked table. */
   readonly lut?: string | AuraAssetRef<"lut"> | import("@aura3d/assets/importers").BakedColorLut;
   /** Effect-specific anti-aliasing, ambient occlusion or indirect light mode. */
-  readonly mode?: "sao" | "gtao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
+  readonly mode?: "sao" | "gtao" | "ssao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
   /** SSAA draws 2^sampleLevel subpixel samples per simulation frame (0–5, default 2). */
   readonly sampleLevel?: number;
+  /** Select FXAA even on a multisample-capable tier. */
+  readonly exact?: boolean;
+  /** SMAA edge signal. Default is max color and alpha contrast. */
+  readonly edgeMode?: "color" | "luma" | "alpha";
+  /** Combine SMAA with the view's jittered temporal resolve. */
+  readonly jittered?: boolean;
   /**
    * CCR-03-3 (additive, PRD-03): the option keys the caller actually passed to
    * the effect factory. Inert — never consumed by the legacy bridge; the v2
@@ -1302,6 +1312,16 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** Spiral obscurance bias and depth discontinuity cutoff, in scene units. */
   readonly bias?: number;
   readonly depthCutoff?: number;
+  readonly thickness?: number;
+  readonly distanceExponent?: number;
+  readonly normalSource?: "depth" | "shading";
+  readonly output?: "raw" | "filtered" | "composite";
+  readonly directions?: 2 | 4;
+  readonly steps?: 4 | 6;
+  readonly noiseSeed?: number;
+  readonly minDistance?: number;
+  readonly maxDistance?: number;
+
   /** Screen-space indirect light receiver reflectance and offscreen irradiance. */
   readonly diffuseColor?: AuraColor;
   readonly probeColor?: AuraColor;
@@ -1335,6 +1355,7 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** Volumetric height reference in world units (muse3jsparity-PRD A5). */
   readonly heightReference?: number;
   /** Lane 514 `effects.godRays`: unit direction TOWARD the light for the S4 stage when the source is a directional light. */
+  readonly godRayShadow?: "sun";
   readonly godRayDirection?: AuraVec3;
   readonly emissionRate?: number;
   readonly gravity?: number;
@@ -2227,6 +2248,7 @@ export type AuraSceneBackgroundImage =
     };
 
 export interface AuraSceneSnapshot {
+  readonly transparencyMode?: "sorted" | "weighted";
   readonly schema: "aura3d-scene-snapshot/1.0";
   /** JSON-safe scene-wide clipping state, in world coordinates. */
   readonly clipping?: AuraClipGroupSnapshot;

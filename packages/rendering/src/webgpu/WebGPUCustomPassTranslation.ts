@@ -175,6 +175,7 @@ export function planTranslatedCustomPassDraw(args: {
   readonly colorView: unknown;
   /** Linear view depth of this frame, or `null` when the chain cannot provide it. */
   readonly depthView: () => unknown | null;
+  readonly guideView?: ((input: string) => unknown | null) | undefined;
   /** Native sampled view of a texture; throws when the texture cannot be sampled on this device. */
   readonly textureView: (texture: Texture) => unknown;
   /** Views of the saved outputs the pass reads, by sampler uniform name. */
@@ -191,10 +192,12 @@ export function planTranslatedCustomPassDraw(args: {
   for (const texture of translation.textures) {
     if (texture.name === "u_color") { views.push(args.colorView); continue; }
     if (texture.builtin) {
-      const declared = texture.name === "u_depthLinear" && pass.inputs.includes("depth");
-      const view = declared ? args.depthView() : args.textureView(customPassBlankTexture());
+      const input = texture.name === "u_depthLinear" ? "depth" : texture.name.slice(2);
+      const declared = pass.inputs.some(name => name === input);
+      const view = !declared ? args.textureView(customPassBlankTexture())
+        : input === "depth" ? args.depthView() : args.guideView?.(input);
       if (!view) {
-        recordPostSkipped(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:depth`, token);
+        recordPostSkipped(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:${input}`, token);
         return null;
       }
       views.push(view);

@@ -4309,6 +4309,7 @@ export class WebGL2Device implements RenderDevice {
       ["program", this.gl.getParameter(this.gl.CURRENT_PROGRAM) ? "bound" : null],
       ["arrayBuffer", this.gl.getParameter(this.gl.ARRAY_BUFFER_BINDING) ? "bound" : null],
       ["elementArrayBuffer", this.gl.getParameter(this.gl.ELEMENT_ARRAY_BUFFER_BINDING) ? "bound" : null],
+      ["viewport", Array.from(viewport).join(",")],
       ["viewportWidth", this.host.lifecycle.viewportWidth],
       ["viewportHeight", this.host.lifecycle.viewportHeight],
       ["actualViewportWidth", viewport[2] ?? 0],
