@@ -6,3 +6,4 @@ export { WebGPUScalarVolumeRenderer } from "./webgpu/ScalarVolumePass.js";
 export type { WebGPUScalarVolumeDraw } from "./webgpu/ScalarVolumePass.js";
 export type { VolumeDimensions, VolumePlane, VolumeColor, VolumeSamples, VolumeTransferStop, ScalarVolumeData, VolumeRendererOptions, VolumeRenderMode, VolumeDrawOptions, VolumeRendererDiagnostics, VolumeFrameLease } from "./VolumeRenderer.js";
 export type { ScalarVolumeBounds, ScalarVolumeDrawRecord } from "./renderer/ScalarVolumeFrame.js";
+export type { VolumeSampleGraph } from "./program/VolumeSampleGraph.js";

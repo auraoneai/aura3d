@@ -1,6 +1,6 @@
 import { AuraNodeBuilder } from "./builder.js";
 import type { AuraAssetRef, AuraRuntimeNodeSpec, AuraTransformSpec } from "./types.js";
-import type { VolumePlane, VolumeRenderMode, VolumeTransferStop } from "@aura3d/rendering/volumetrics";
+import type { VolumeSampleGraph, VolumePlane, VolumeRenderMode, VolumeTransferStop } from "@aura3d/rendering/volumetrics";
 
 /** Scalar formats supported by the first root-scene volume path. */
 export type AuraScalarVolumeFormat = "nrrd" | "nhdr";
@@ -18,6 +18,8 @@ export interface AuraScalarVolumeOptions extends AuraTransformSpec {
   /** Scalar values in source units. Omission selects the finite sample range. */
   readonly domain?: readonly [number, number];
   /** Linear, unpremultiplied RGBA transfer stops in source scalar units. */
+  /** Optional graph transfer for raymarch mode. Slice mode uses transfer stops. */
+  readonly sampleGraph?: VolumeSampleGraph;
   readonly transfer?: readonly VolumeTransferStop[];
   /** Planes keep points with ax + by + cz + d >= 0 in the unit cube. */
   readonly clipPlanes?: readonly VolumePlane[];
@@ -140,6 +142,7 @@ export function scalarVolume(asset: AuraAssetRef<"scalar-volume">, options: Aura
     ...(node.quaternion ? { quaternion: [...node.quaternion] as [number, number, number, number] } : {}),
     ...(Array.isArray(node.scale) ? { scale: [...node.scale] as [number, number, number] } : {}),
     ...(node.domain ? { domain: [...node.domain] as [number, number] } : {}),
+    ...(node.sampleGraph !== undefined ? { sampleGraph: structuredClone(node.sampleGraph) } : {}),
     ...(node.transfer ? { transfer: node.transfer.map((stop) => ({ value: stop.value, color: [...stop.color] as [number, number, number, number] })) } : {}),
     ...(node.clipPlanes ? { clipPlanes: node.clipPlanes.map((plane) => [...plane] as [number, number, number, number]) } : {}),
     ...(node.mode ? { mode: { ...node.mode } } : {})

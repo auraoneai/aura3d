@@ -1,3 +1,4 @@
+import { compileVolumeSample, type VolumeSampleGraph } from "../program/VolumeSampleGraph";
 import { RenderDeviceError, type RenderDevice, type RenderShaderProgram, type ShaderSources, type UniformValue } from "../RenderDevice";
 import { RenderPipeline } from "../RenderPipeline";
 import { Sampler } from "../Sampler";
@@ -57,7 +58,9 @@ const VERTEX_WGSL = `
 // Scalar samples use explicit eight-corner textureLoad interpolation so that
 // an r32float volume works on devices without float32-filterable. Coordinates,
 // depth and blending follow WebGPU's zero-to-one depth convention.
-const FRAGMENT_WGSL = `
+export function volumeFragmentWgsl(graph?: VolumeSampleGraph): string {
+  const transfer = graph === undefined ? undefined : compileVolumeSample(graph, "wgsl");
+  return `
 // a3d.scalar-volume-webgpu
 /* @aura3d-bindings */
 struct VolumeOutput { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 };
@@ -91,6 +94,7 @@ fn colorAt(point: vec3<f32>) -> vec4<f32> {
     (aura.u_domain.y / scale - aura.u_domain.x / scale), 0.0, 1.0);
   return textureSampleLevel(u_transferTexture, u_transferSampler, vec2<f32>((value * 255.0 + 0.5) / 256.0, 0.5), 0.0);
 }
+${transfer?.declarations ?? ""}
 @fragment fn fs_main(@builtin(position) fragment: vec4<f32>) -> VolumeOutput {
   let ndc = vec2<f32>(fragment.x * 2.0 / aura.u_size.x - 1.0, 1.0 - fragment.y * 2.0 / aura.u_size.y);
   let nearH = aura.u_inverseMvp * vec4<f32>(ndc, 0.0, 1.0);
@@ -152,8 +156,8 @@ fn colorAt(point: vec3<f32>) -> vec4<f32> {
       let t = first + (f32(i) + 0.5) * stepSize;
       let point = origin + direction * t;
       if (!permitted(point)) { continue; }
-      let color = colorAt(point);
-      let alpha = 1.0 - pow(max(1.0 - color.a, 0.0), stepSize * 128.0 * aura.u_density);
+${transfer?.sample ?? `      let color = colorAt(point);
+      let alpha = 1.0 - pow(max(1.0 - color.a, 0.0), stepSize * 128.0 * aura.u_density);`}
       if (alpha > 0.0 && hit < 0.0) { hit = t; }
       result = vec4<f32>(result.rgb + (1.0 - result.a) * alpha * color.rgb,
         result.a + (1.0 - result.a) * alpha);
@@ -167,11 +171,12 @@ fn colorAt(point: vec3<f32>) -> vec4<f32> {
   return output;
 }
 `;
+}
 
 export const WEBGPU_SCALAR_VOLUME_SHADER: ShaderSources = {
   label: "aura-scalar-volume-webgpu", marker: "a3d.scalar-volume-webgpu",
   vertex: VERTEX_GLSL, fragment: FRAGMENT_GLSL,
-  webgpu: { vertex: VERTEX_WGSL, fragment: FRAGMENT_WGSL },
+  webgpu: { vertex: VERTEX_WGSL, fragment: volumeFragmentWgsl() },
   portableBindings: [
     { name: "u_mvp", kind: "mat4", required: true },
     { name: "u_inverseMvp", kind: "mat4", required: true },
@@ -339,7 +344,9 @@ export class WebGPUScalarVolumeRenderer {
     let shader: RenderShaderProgram | undefined;
     let pipeline: RenderPipeline | undefined;
     try {
-      shader = device.createShaderProgram(WEBGPU_SCALAR_VOLUME_SHADER);
+      shader = device.createShaderProgram(options.sampleGraph === undefined ? WEBGPU_SCALAR_VOLUME_SHADER : {
+        ...WEBGPU_SCALAR_VOLUME_SHADER, webgpu: { vertex: VERTEX_WGSL, fragment: volumeFragmentWgsl(options.sampleGraph) }
+      });
       vertex = new VertexBuffer(VertexFormat.P3, 3);
       vertex.setAttribute(0, "position", [-1, -1, 0]);
       vertex.setAttribute(1, "position", [3, -1, 0]);

@@ -1,3 +1,4 @@
+import { compileVolumeSample, type VolumeSampleGraph } from "./program/VolumeSampleGraph";
 import type { RenderDevice } from "./RenderDevice";
 import type { DepthClipRange, DepthConvention, DepthMode } from "./DepthConvention";
 import { webgl2DeviceHost } from "./webgl2/Counters";
@@ -25,6 +26,8 @@ export interface ScalarVolumeData {
 export interface VolumeRendererOptions extends ScalarVolumeData {
   /** Defaults to the finite min/max of the data. */
   readonly domain?: readonly [number, number];
+  /** Raymarch transfer. Slices continue to use the transfer table. */
+  readonly sampleGraph?: VolumeSampleGraph;
   readonly transfer?: readonly VolumeTransferStop[];
   /** Samples per ray. Opacity is corrected for the resulting step length. */
   readonly sampleCount?: number;
@@ -159,6 +162,7 @@ interface DeferredProgramResources {
  * reversed (either clip range) and logarithmic frame depth are.
  */
 export class VolumeRenderer {
+  private readonly fragmentSource: string;
   private readonly gl: WebGL2RenderingContext;
   private readonly device?: RenderDevice;
   private readonly host?: WebGL2DeviceHost;
@@ -226,6 +230,7 @@ export class VolumeRenderer {
     if (!gl || typeof gl.texImage3D !== "function" || typeof gl.createVertexArray !== "function") {
       throw new Error("VolumeRenderer: a WebGL2 context is required.");
     }
+    this.fragmentSource = volumeFragmentGlsl(options.sampleGraph);
     this.gl = gl;
     this.device = device;
     this.maxVoxels = positiveInteger(options.maxVoxels ?? DEFAULT_MAX_VOXELS, MAX_VOXELS, "maxVoxels");
@@ -872,7 +877,7 @@ export class VolumeRenderer {
       this.validateDeviceDimensions(this.dimensions);
       allocations = this.reserveDeviceAllocations([volumeBytes, TRANSFER_SIZE * 4, 1]);
       assertCurrent();
-      program = createProgram(gl);
+      program = createProgram(gl, this.fragmentSource);
       assertCurrent();
       vao = gl.createVertexArray();
       assertCurrent();
@@ -1114,7 +1119,7 @@ function assertNoGlError(gl: WebGL2RenderingContext, phase: string): void {
   if (error !== gl.NO_ERROR) throw new Error(`VolumeRenderer: WebGL error 0x${error.toString(16)} ${phase}.`);
 }
 
-function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
+function createProgram(gl: WebGL2RenderingContext, fragmentSource: string): WebGLProgram {
   const compile = (kind: number, source: string): WebGLShader => {
     const shader = gl.createShader(kind);
     if (!shader) throw new Error("VolumeRenderer: shader allocation failed.");
@@ -1131,7 +1136,7 @@ function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
   let fragment: WebGLShader | null = null;
   let program: WebGLProgram | null = null;
   try {
-    fragment = compile(gl.FRAGMENT_SHADER, VOLUME_FRAGMENT_SHADER);
+    fragment = compile(gl.FRAGMENT_SHADER, fragmentSource);
     program = gl.createProgram();
     if (!program) throw new Error("VolumeRenderer: program allocation failed.");
     gl.attachShader(program, vertex);
@@ -1260,7 +1265,9 @@ void main() {
   gl_Position = vec4(v_ndc, 0.0, 1.0);
 }`;
 
-const VOLUME_FRAGMENT_SHADER = `#version 300 es
+export function volumeFragmentGlsl(graph?: VolumeSampleGraph): string {
+  const transfer = graph === undefined ? undefined : compileVolumeSample(graph, "glsl");
+  return `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler3D;
@@ -1343,6 +1350,7 @@ vec4 colorAt(vec3 p) {
   float value = clamp((scalarAt(p) / scale - u_domain.x / scale) / (u_domain.y / scale - u_domain.x / scale), 0.0, 1.0);
   return texture(u_transfer, vec2((value * 255.0 + 0.5) / 256.0, 0.5));
 }
+${transfer?.declarations ?? ""}
 void main() {
   // Near/far clip depth of the frame convention: reversed frames put the near
   // plane at +1 (or 1 in a zero-to-one clip range).
@@ -1401,8 +1409,8 @@ void main() {
       float t = first + (float(i) + 0.5) * stepSize;
       vec3 point = origin + direction * t;
       if (!allowed(point)) continue;
-      vec4 color = colorAt(point);
-      float alpha = 1.0 - pow(max(1.0 - color.a, 0.0), stepSize * 128.0 * u_density);
+${transfer?.sample ?? `      vec4 color = colorAt(point);
+      float alpha = 1.0 - pow(max(1.0 - color.a, 0.0), stepSize * 128.0 * u_density);`}
       if (alpha > 0.0 && hit < 0.0) hit = t;
       result.rgb += (1.0 - result.a) * alpha * color.rgb;
       result.a += (1.0 - result.a) * alpha;
@@ -1417,3 +1425,4 @@ void main() {
     : clamp(mix(u_depthRange.x, u_depthRange.y, ndcDepth), 0.0, 1.0);
   outColor = result;
 }`;
+}
