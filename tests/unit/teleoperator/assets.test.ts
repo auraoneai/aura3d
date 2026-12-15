@@ -27,19 +27,33 @@ describe("grid dispatch per-app asset manifest (RH-06, C6, 100% @aura3d/engine p
   });
 });
 
-describe("grid dispatch Idol wow pass assets", () => {
-  it("every route-local Idol model has a provenance record, a brand-free key, and an admitted file in the shared public tree", async () => {
+describe("grid dispatch route assets", () => {
+  it("every route-local model has a provenance record, a brand-free key, and an admitted file in the shared public tree", async () => {
     const { assets: routeAssets } = await import("../../../apps/showcase-teleoperator/src/aura-assets.route");
     const keys = Object.keys(routeAssets);
-    expect(keys.length).toBe(30);
+    const meshy = ["gdSfBrownstone", "gdSfOfficeTower", "gdSfPyramid", "gdSfVictorian"];
+    expect(keys.filter((key) => !meshy.includes(key))).toHaveLength(30);
+    expect(keys).toEqual(expect.arrayContaining(meshy));
+    const catalog = JSON.parse(readFileSync(join(root, "aura.assets.json"), "utf8")) as {
+      assets: { id: string; provenance?: { evidence?: string[] } }[];
+    };
     for (const key of keys) {
       expect(key).toMatch(/^gd[A-Z]/);
       expect(key).not.toMatch(/waymo|cybercab|cybertruck|corvette|tesla|jaguar|zoox|transamerica|coit/i);
-      const provDir = "apps/showcase-teleoperator/assets/idol";
-      const prov = JSON.parse(readFileSync(join(root, provDir, `${key}.idol.json`), "utf8")) as { schema: string; key: string };
-      expect(prov.schema).toBe("aura3d.idol-provenance/1");
-      expect(prov.key).toBe(key);
-      const url = (routeAssets as Record<string, { url: string }>)[key]!.url;
+      const { url, hash } = routeAssets[key as keyof typeof routeAssets];
+      if (meshy.includes(key)) {
+        const entry = catalog.assets.find((item) => item.id === key);
+        expect(entry, key).toMatchObject({
+          type: "model", format: "glb", url, hash,
+          provenance: { sourceFamily: "meshy", license: "Proprietary", sourcePath: `public${url}` }
+        });
+        expect(entry?.provenance?.evidence?.join(" ")).toContain("apps/showcase-teleoperator/src/meshy-assets.ts");
+      } else {
+        const provDir = "apps/showcase-teleoperator/assets/idol";
+        const prov = JSON.parse(readFileSync(join(root, provDir, `${key}.idol.json`), "utf8")) as { schema: string; key: string };
+        expect(prov.schema).toBe("aura3d.idol-provenance/1");
+        expect(prov.key).toBe(key);
+      }
       expect(existsSync(join(root, "public", url)), url).toBe(true);
     }
   });

@@ -1093,10 +1093,10 @@ test("workstream5 GLTFLoader imports glTF perspective and orthographic cameras i
   assert.equal((cameras[0] as PerspectiveCamera).near, 0.1);
   assert.equal((cameras[0] as PerspectiveCamera).far, 250);
   assert.deepEqual(cameras[0]?.transform.position, [2, 3, 4]);
-  assert.equal((cameras[1] as OrthographicCamera).left, -4);
-  assert.equal((cameras[1] as OrthographicCamera).right, 4);
-  assert.equal((cameras[1] as OrthographicCamera).bottom, -2);
-  assert.equal((cameras[1] as OrthographicCamera).top, 2);
+  assert.equal((cameras[1] as OrthographicCamera).left, -8);
+  assert.equal((cameras[1] as OrthographicCamera).right, 8);
+  assert.equal((cameras[1] as OrthographicCamera).bottom, -4);
+  assert.equal((cameras[1] as OrthographicCamera).top, 4);
   assert.equal((cameras[1] as OrthographicCamera).near, 0.25);
   assert.equal((cameras[1] as OrthographicCamera).far, 120);
   assert.equal(asset.toJSON().cameras[0]?.perspective?.zfar, 250);
@@ -2799,8 +2799,9 @@ test("workstream5 glTF render resources bind material textures, samplers, UV tra
   assert.equal(binding.sampler.magFilter, "nearest");
   assert.equal(binding.sampler.addressU, "mirror-repeat");
   assert.equal(binding.sampler.addressV, "clamp-to-edge");
-  assert.equal(binding.sampler.maxAnisotropy, 8);
-  assert.equal(normalBinding.sampler.maxAnisotropy, 8);
+  // Nearest filtering cannot use the trilinear anisotropy boost.
+  assert.equal(binding.sampler.maxAnisotropy, 1);
+  assert.equal(normalBinding.sampler.maxAnisotropy, 1);
   assert.deepEqual(binding.offset, [0.25, 0.5]);
   assert.deepEqual(binding.scale, [2, 3]);
   assert.equal(binding.rotation, 0.5);
@@ -3428,16 +3429,23 @@ test("workstream5 GLTFLoader rejects malformed morph target descriptors and weig
     nodes: [{ name: "morph-validation-node", mesh: 0 }],
     scenes: [{ nodes: [0] }]
   };
-  type MutableMorphGLTF = typeof base & {
+  type MutableMorphGLTF = Omit<typeof base, "meshes"> & {
     meshes: [{
       weights?: unknown;
       primitives: [{ targets?: unknown }];
     }];
   };
+  const rgb = structuredClone(base) as MutableMorphGLTF;
+  rgb.meshes[0]!.primitives[0]!.targets = [{ COLOR_0: 1 }];
+  const colorAsset = await new GLTFLoader().load(
+    { url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(rgb))}` }, new LoadContext()
+  );
+  assert.deepEqual(colorAsset.meshes[0]?.morphTargets[0]?.colors, [[0, 0, 0.25], [0, 0, 0.5], [0, 0, 1]]);
   const cases: readonly [string, (gltf: MutableMorphGLTF) => void, RegExp][] = [
     ["targets not array", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = { POSITION: 1 }; }, /targets must be an array/],
     ["target not object", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [null]; }, /morph target 0 must be an object/],
-    ["unsupported color target", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [{ COLOR_0: 1 }]; }, /attribute COLOR_0 is unsupported/],
+    ["unsupported color set", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [{ COLOR_1: 1 }]; }, /attribute COLOR_1 is unsupported/],
+    ["color count mismatch", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [{ COLOR_0: 2 }]; }, /COLOR_0 count mismatch/],
     ["negative target accessor", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [{ POSITION: -1 }]; }, /POSITION accessor must be a non-negative integer/],
     ["target count mismatch", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [{ POSITION: 2 }]; }, /POSITION count mismatch/],
     ["tangent count mismatch", (gltf) => { gltf.meshes[0]!.primitives[0]!.targets = [{ TANGENT: 2 }]; }, /TANGENT count mismatch/],

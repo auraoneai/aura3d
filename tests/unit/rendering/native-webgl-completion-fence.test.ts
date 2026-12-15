@@ -231,12 +231,14 @@ describe("WebGL2 submitted-work completion", () => {
 
   it("rejects and cleans pending waits on disposal without affecting another device", async () => {
     const ctx = makeContext();
-    const other = ctx.createDevice();
+    expect(() => ctx.createDevice()).toThrow(/canvas already in use/);
+    const other = makeContext();
     const first = ctx.device.waitForSubmittedWork();
     const firstAssertion = expect(first).rejects.toMatchObject({ code: "DISPOSED_DEVICE" });
-    const second = other.waitForSubmittedWork();
-    ctx.statuses.set(ctx.created[1]!.id, ctx.constants.ALREADY_SIGNALED!);
+    const second = other.device.waitForSubmittedWork();
+    other.statuses.set(other.created[0]!.id, other.constants.ALREADY_SIGNALED!);
     ctx.device.dispose();
+    expect(matching(other.calls, "deleteSync")).toHaveLength(0);
     await firstAssertion;
     expect(matching(ctx.calls, "deleteSync").map(call => call.args[0])).toEqual([ctx.created[0]]);
     expect(ctx.device.supportsSubmittedWorkCompletion()).toBe(false);
@@ -244,7 +246,8 @@ describe("WebGL2 submitted-work completion", () => {
     await vi.advanceTimersByTimeAsync(0);
     await second;
     expect(matching(ctx.calls, "deleteSync").map(call => call.args[0])).toEqual(ctx.created);
-    other.dispose();
+    expect(matching(other.calls, "deleteSync").map(call => call.args[0])).toEqual(other.created);
+    other.device.dispose();
   });
 
   it("cleans a fence returned after reentrant disposal during allocation", async () => {

@@ -57,7 +57,13 @@ describe("native drawing adapter contracts", () => {
     const foreignWrapper = { baseMaterial: base, getParameter: instance.getParameter.bind(instance), getParameters: instance.getParameters.bind(instance) } as unknown as MaterialInstance;
     expect(nativeDrawingSceneFromRenderItems([{ ...item(), material: foreignWrapper }]).materials[0]!.baseColor).toEqual([0.8, 0.4, 0.2, 1]);
     instance.setOverride("u_alphaCutoff", 0.5);
-    expect(() => nativeDrawingSceneFromRenderItems([{ ...item(), material: instance }])).toThrow(/alpha masks/);
+    // Fully opaque constant color survives every valid cutoff.
+    expect(nativeDrawingSceneFromRenderItems([{ ...item(), material: instance }]).materials[0]!.baseColor).toEqual([0.8, 0.4, 0.2, 1]);
+    instance.setOverride("u_baseColor", [0.8, 0.4, 0.2, 0.25]);
+    expect(() => nativeDrawingSceneFromRenderItems([{ ...item(), material: instance }])).toThrow(/transparent materials/);
+    instance.clearOverride("u_baseColor");
+    instance.setOverride("u_alphaCutoff", 1.01);
+    expect(() => nativeDrawingSceneFromRenderItems([{ ...item(), material: instance }])).toThrow(/alphaCutoff/);
     instance.clearOverride("u_alphaCutoff");
     instance.setOverride("u_instanceCount", 2);
     expect(() => nativeDrawingSceneFromRenderItems([{ ...item(), material: instance }])).toThrow(/material-driven instances/);
