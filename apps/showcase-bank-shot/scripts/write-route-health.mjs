@@ -13,11 +13,9 @@ const modelIds = [
   ...Array.from({ length: 16 }, (_, number) => `bankShotBall${String(number).padStart(2, "0")}`)
 ];
 const initialPrimaryAssets = ["bankShotTable", "bankShotCue", "bankShotBall00"];
-const audioIds = [
-  "bankShotAmbientHallSfx", "bankShotBallHitSfx", "bankShotComboChimeSfx", "bankShotCueStrikeSfx",
-  "bankShotCushionHitSfx", "bankShotEightWinSfx", "bankShotFoulWhistleSfx", "bankShotPocketDropSfx",
-  "bankShotRackClearSfx", "bankShotRackFailSfx"
-];
+// The synthesized bankShot*Sfx WAV cues were retired: the route plays its ElevenLabs sample pack
+// (audio/elevenlabs.spec.json, assets/packs/bank-shot), so no typed audio assets remain to validate.
+const audioIds = [];
 
 function files(directory) {
   return readdirSync(directory).sort().flatMap((name) => {
