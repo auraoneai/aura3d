@@ -168,3 +168,29 @@ describe("WP18 route evidence aggregation", () => {
     expect(read).not.toHaveBeenCalled();
   });
 });
+
+it("reports uncaptured GPU errors and unexpected loss while allowing normal teardown", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const listen = vi.fn();
+  class Adapter {
+    async requestDevice(reason: string) {
+      return { addEventListener: listen, lost: Promise.resolve({ reason, message: "device detail" }) };
+    }
+  }
+  vi.stubGlobal("window", { GPUAdapter: Adapter });
+  vi.stubGlobal("document", { addEventListener: vi.fn() });
+  try {
+    trackR187Resources();
+    const adapter = new Adapter();
+    await adapter.requestDevice("destroyed");
+    expect(log).not.toHaveBeenCalled();
+    expect(listen).toHaveBeenCalledWith("uncapturederror", expect.any(Function));
+    listen.mock.calls[0]![1]({ error: { message: "invalid pipeline" } });
+    expect(log).toHaveBeenCalledWith("WebGPU uncaptured error", "invalid pipeline");
+    await adapter.requestDevice("unknown");
+    expect(log).toHaveBeenCalledWith("WebGPU device lost", "unknown", "device detail");
+  } finally {
+    log.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
