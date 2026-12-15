@@ -3601,7 +3601,7 @@
       },
       "source": {
         "path": "apps/showcase-teleoperator/src/main.ts",
-        "sha256": "abddbb86e6f8b545cbf723991856ae88b732dcc57ab9b5a0bd3c46e42feae86c"
+        "sha256": "4c869e47638ded257e48bf94b2e2fb767c5a20dfc66c7d60053c9cd681e4607d"
       },
       "sourceDependencies": [
         {
