@@ -4,7 +4,7 @@ import { Renderer } from "../../packages/rendering/src/Renderer.ts";
 // Occlusion queries observe the actual forward draw, with its real depth test.
 // An ID-only replay could draw a fighter the original color pass skipped.
 // Chromium may report binary visibility, so never interpret the sums as area.
-function observe(gpu) {
+function observe(gpu, canvas, onPresent) {
   const capacity = 512;
   const queries = gpu.createQuerySet({ type: "occlusion", count: capacity });
   const resolve = gpu.createBuffer({ size: capacity * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
@@ -16,7 +16,32 @@ function observe(gpu) {
     prototype[method] = create(original);
     restore.push(() => { prototype[method] = original; });
   };
-  let device, actor;
+  // stepAsync can cross a browser presentation boundary. Snapshot the canvas
+  // immediately after submitting a command buffer that writes its swapchain.
+  const surface = canvas.getContext("webgpu");
+  const textures = new WeakSet(), views = new WeakSet(), outputs = new WeakSet(), buffers = new WeakSet();
+  wrap(GPUCanvasContext.prototype, "getCurrentTexture", original => function() {
+    const texture = original.call(this);
+    if (this === surface) textures.add(texture);
+    return texture;
+  });
+  wrap(GPUTexture.prototype, "createView", original => function(...args) {
+    const view = original.apply(this, args);
+    if (textures.has(this)) views.add(view);
+    return view;
+  });
+  wrap(GPUCommandEncoder.prototype, "finish", original => function(...args) {
+    const buffer = original.apply(this, args);
+    if (outputs.has(this)) buffers.add(buffer);
+    return buffer;
+  });
+  let device, actor, projection;
+  wrap(GPUQueue.prototype, "submit", original => function(commands) {
+    const list = Array.from(commands);
+    const result = original.call(this, list);
+    if (this === gpu.queue && list.some(buffer => buffers.has(buffer))) onPresent(projection);
+    return result;
+  });
   const passes = new WeakSet();
   const pipelines = new WeakMap();
   const draws = [], reports = [];
@@ -31,6 +56,7 @@ function observe(gpu) {
     if (target.device === gpu && !item.sceneGuide && !item.depthOutput &&
         /^(player|rival)(-idol)?$/.test(item.diagnosticNodeId)) {
       device = target;
+      if (this.options.cameraViewProjectionMatrix) projection = Array.from(this.options.cameraViewProjectionMatrix);
       actor = item.diagnosticNodeId.split("-")[0];
     }
     try { return original.call(this, target, item, ...args); }
@@ -43,6 +69,7 @@ function observe(gpu) {
     return encoder;
   });
   wrap(GPUCommandEncoder.prototype, "beginRenderPass", original => function(desc) {
+    if (Array.from(desc.colorAttachments).some(color => views.has(color?.view) || views.has(color?.resolveTarget))) outputs.add(this);
     if (!encoders.has(this) || desc.occlusionQuerySet || !desc.colorAttachments.length) return original.call(this, desc);
     const pass = original.call(this, { ...desc, occlusionQuerySet: queries });
     passes.add(pass);
@@ -106,7 +133,7 @@ function observe(gpu) {
   };
 }
 
-export async function run({ app, special, count }, { evict, capture }) {
+export async function run({ app, special, count, crops }, { evict, capture }) {
   const gpu = app.canvas.getContext("webgpu").getConfiguration().device;
   const errors = [];
   const onError = event => errors.push(event.error.message);
@@ -119,7 +146,22 @@ export async function run({ app, special, count }, { evict, capture }) {
   const ctx = sheet.getContext("2d", { willReadFrequently: true });
   const frames = [];
   const evicted = [];
-  const probe = observe(gpu);
+  // Flush any outstanding mount/warm submissions without advancing gameplay.
+  // Their work must finish before query indices are allocated to frame zero.
+  app.pause();
+  await app.stepAsync(0);
+  await gpu.queue.onSubmittedWorkDone();
+  const image = document.createElement("canvas");
+  const snapshot = image.getContext("2d", { willReadFrequently: true });
+  let boxes, submissions = 0, png;
+  const probe = observe(gpu, app.canvas, projection => {
+    if (image.width !== app.canvas.width) image.width = app.canvas.width;
+    if (image.height !== app.canvas.height) image.height = app.canvas.height;
+    snapshot.drawImage(app.canvas, 0, 0);
+    boxes = projection ? crops(projection) : window.__AURA_QA__?.crops;
+    submissions++;
+    if (capture) png = new Promise(resolve => app.canvas.toBlob(blob => resolve(blob?.size ?? 0)));
+  });
   try {
     for (let i = 0; i < 240; i++) {
       if (i === 20) {
@@ -128,15 +170,15 @@ export async function run({ app, special, count }, { evict, capture }) {
         special();
         if (count() !== 1) throw new Error("First special did not fire");
       }
+      submissions = 0;
+      png = undefined;
       await app.stepAsync(1 / 60);
-      // Start PNG encoding before the readback fence to overlap both operations.
-      const png = capture ? new Promise(resolve => app.canvas.toBlob(blob => resolve(blob?.size ?? 0))) : undefined;
       const lit = ["fighter-p1", "fighter-p2"].map((name, side) => {
-        const crop = window.__AURA_QA__?.crops?.find(box => box.name === name);
+        const crop = boxes?.find(box => box.name === name);
         if (!crop) return 0;
         const x = (i % 16) * 64 + side * 32, y = Math.floor(i / 16) * 48;
-        const { width, height } = app.canvas;
-        ctx.drawImage(app.canvas, crop.x * width, crop.y * height, crop.w * width, crop.h * height, x, y, 32, 48);
+        const { width, height } = image;
+        ctx.drawImage(image, crop.x * width, crop.y * height, crop.w * width, crop.h * height, x, y, 32, 48);
         const rgba = ctx.getImageData(x + 8, y + 8, 16, 32).data;
         let pixels = 0;
         for (let j = 0; j < rgba.length; j += 4) {
@@ -145,7 +187,7 @@ export async function run({ app, special, count }, { evict, capture }) {
         return pixels;
       });
       const result = await probe.sample();
-      frames.push({ index: i, specials: count(), ...result, lit, bytes: await png });
+      frames.push({ index: i, specials: count(), submissions, lit, boxes: boxes?.slice(0, 4), bytes: await png, ...result });
     }
     await gpu.queue.onSubmittedWorkDone();
     return { frames, evicted, sheet: sheet.toDataURL().split(",")[1], errors: errors.concat(app.diagnostics().errors.map(String)) };

@@ -7,7 +7,7 @@ import { parityAdapter } from "./parity-adapter";
 type Replay = { capture: boolean; evict: boolean };
 type Result = {
   frames: Array<{
-    index: number; specials: number; draws: number; visible: { player: number; rival: number };
+    index: number; specials: number; submissions: number; draws: number; visible: { player: number; rival: number };
     lit: [number, number]; programs: string[]; reports: Array<null | { count: number; presentationHeld?: boolean }>; bytes?: number;
   }>;
   sheet: string;
@@ -49,6 +49,10 @@ test.describe("F2 Iron Crown WebGPU", () => {
           state.config = { ...state.config, mode: "lab" };
           return fieldReplay({
             app, count: () => state.stats.specials,
+            crops: vp => fightCrops(vp, [
+              { id: "p1", position: P1.body.position },
+              { id: "p2", position: CPU.body.position }
+            ]),
             special() {
               combat.setActor(P1.nodeId, { meter: METER_MAX });
               snap();
@@ -121,7 +125,7 @@ test.describe("F2 Iron Crown WebGPU", () => {
       expect(result.evicted.length > 0).toBe(scenario.evict);
       let held = 0;
       for (const frame of result.frames) {
-        const message = JSON.stringify(frame);
+        const message = JSON.stringify({ ...frame, programs: frame.programs.length, reports: frame.reports.map(report => report?.count ?? 0) });
         expect(frame.specials, message).toBe(frame.index < 20 ? 0 : 1);
         expect(frame.reports.length, message).toBeGreaterThan(0);
         expect(Math.min(...frame.lit), message).toBeGreaterThan(0);
@@ -133,6 +137,7 @@ test.describe("F2 Iron Crown WebGPU", () => {
           held++;
           continue;
         }
+        expect(frame.submissions, message).toBeGreaterThan(0);
         expect(frame.programs.length, message).toBeGreaterThan(0);
         expect(frame.visible.player, message).toBeGreaterThan(0);
         expect(frame.visible.rival, message).toBeGreaterThan(0);
