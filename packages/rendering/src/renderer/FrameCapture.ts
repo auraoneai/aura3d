@@ -64,6 +64,11 @@ export class FrameCapture {
     const previous = device.getRenderTarget?.();
     if (previous === undefined) throw new Error("FRAME_CAPTURE_TARGET_STATE");
     const draws = captureGuideItems(items, request.ids);
+    // Only a request explicitly assigning zero to the background and every
+    // object can resolve a constant mask. Validate every object above even
+    // then. This permits HDR-only reads of non-replayable portable surfaces
+    // without substituting geometry or claiming a material silhouette.
+    const radianceOnly = request.ids.get("$background") === 0 && [...request.ids.values()].every(id => id === 0);
     if (this.storage && (this.storage.generation !== device.generation || this.storage.guide.disposed ||
         this.storage.guide.width !== width || this.storage.guide.height !== height)) this.release();
     if (!this.storage) {
@@ -84,7 +89,7 @@ export class FrameCapture {
       // Switching targets resolves MSAA before the fullscreen conversion.
       device.setRenderTarget(guide);
       device.clear(bytes(request.ids.get("$background") ?? 0));
-      draw(draws);
+      if (!radianceOnly) draw(draws);
     } finally { device.setRenderTarget(previous); }
     this.result = { ...resolver.resolve(scene, guide), frame: request.frame };
   }

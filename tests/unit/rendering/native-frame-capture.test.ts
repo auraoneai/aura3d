@@ -73,6 +73,30 @@ describe("Native renderer frame capture", () => {
     for (const texture of gpu.createTexture.mock.results) expect(texture.value.destroy).toHaveBeenCalledOnce();
   });
 
+  it("omits the ID replay only for explicit all-zero HDR captures and still validates coverage keys", () => {
+    const { capture, resolve, draws, device } = fixture();
+    const zero = new Map([["crate", 0], ["$background", 0]]);
+    capture.request({}, zero);
+    capture.begin();
+    resolve();
+    capture.finish(true);
+    expect(draws).toEqual(["flush", "resolve"]);
+    expect(device.clear).toHaveBeenCalledWith([0, 0, 0, 0]);
+    for (const ids of [new Map([["crate", 0]]), new Map(zero).set("$background", 1), new Map(zero).set("crate", 1)]) {
+      draws.length = 0;
+      capture.request({}, ids);
+      capture.begin();
+      resolve();
+      capture.finish(true);
+      expect(draws).toEqual(["guide", "flush", "resolve"]);
+    }
+    capture.request({}, new Map([["$background", 0]]));
+    capture.begin();
+    expect(resolve).toThrow("UNKNOWN_OBJECT");
+    capture.finish(false);
+    capture.cancel();
+  });
+
   it("rejects incomplete or wrong-size frames and restores the scene target after draw failure", () => {
     const { capture, device, scene, gpu } = fixture();
     const token = {};

@@ -6,7 +6,11 @@ type Backend = "webgpu" | "webgl2";
 type Mode = "clear" | "fixed" | "pcss" | "near";
 type Frame = { radiance: Float32Array; ids: Uint32Array };
 const size = 256;
-const poses = [-0.25, 0, 0.25];
+// Place boundaries on pixel edges so single-sample control IDs match HDR
+// coverage even when the color attachment is multisampled.
+const unit = 6 / size;
+const laneWidth = 50 * unit;
+const poses = [-10 * unit, 0, 10 * unit];
 const families = ["pbr", "classic", "graph", "custom"];
 const pbr = () => material.pbr({ color: "#ffffff", roughness: 1, metallic: 0 });
 
@@ -61,14 +65,14 @@ async function replay(backend: Backend, split: boolean, mode: Mode) {
       intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 6, depth: 30 }, mapSize: 1024, contactHardening: mode === "pcss" || mode === "near", lightSize: 0.12 } }))
     .add(lights.point({ name: "north", color: "#00ff00", position: [0, 4, -3], intensity: 30, distance: 20, shadow: true }))
     .add(lights.point({ name: "south", color: "#0000ff", position: [0, 4, 4], intensity: 30, distance: 20, shadow: true }))
-    .add(primitives.box({ name: "bar", size: [7, 0.1, 0.46], material: pbr(), castShadow: mode !== "clear" })
+    .add(primitives.box({ name: "bar", size: [7, 0.1, 20 * unit], material: pbr(), castShadow: mode !== "clear" })
       .position(0, mode === "near" ? 0.65 : 1, 0).runtime({ id: "bar" }));
   const surfaces = split ? [pbr(), material.lambert({ color: "#ffffff" }),
     material.node({ colorNode: tsl.vec3(1, 1, 1), roughnessNode: tsl.float(1), metalnessNode: tsl.float(0) }), custom()]
     : families.map(pbr);
   for (const [index, name] of families.entries()) {
-    road = road.add(primitives.plane({ name, size: [1.2, 1, 6], material: surfaces[index]!, receiveShadow: true, castShadow: false })
-      .position((index - 1.5) * 1.2, 0, 0).runtime({ id: name }));
+    road = road.add(primitives.plane({ name, size: [laneWidth, 1, 6], material: surfaces[index]!, receiveShadow: true, castShadow: false })
+      .position((index - 1.5) * laneWidth, 0, 0).runtime({ id: name }));
   }
   const app = createAuraApp(canvas, {
     scene: road, autoStart: false, pixelRatio: 1, resize: false, strict: true,
@@ -87,8 +91,10 @@ async function replay(backend: Backend, split: boolean, mode: Mode) {
     for (const x of poses) {
       app.camera!.setPose(pose(x));
       const token = Object.freeze({ x, mode, split });
-      const ids = new Map(families.map((name, i) => [name, i + 1] as const));
-      app.requestFrameCapture!(token, ids.set("bar", 5).set("$background", 6));
+      // Only generated PBR controls provide object masks. Portable shaders
+      // can change their silhouette, so request HDR alone for split draws.
+      const ids = new Map(families.map((name, i) => [name, split ? 0 : i + 1] as const));
+      app.requestFrameCapture!(token, ids.set("bar", split ? 0 : 5).set("$background", split ? 0 : 6));
       await app.stepAsync(1 / 60);
       const targets = app.getFrameCapture!(token);
       if (targets.frame !== token || canvas.width !== size || canvas.height !== size) throw new Error("Mismatched native frame");
@@ -106,9 +112,10 @@ async function replay(backend: Backend, split: boolean, mode: Mode) {
       if (pixels.ids.length !== size ** 2 || pixels.radiance.length !== size ** 2 * 3 || !pixels.radiance.every(Number.isFinite)) {
         throw new Error("Incomplete or nonfinite road capture");
       }
+      if (split && pixels.ids.some(id => id !== 0)) throw new Error("Unexpected ID in radiance-only capture");
       frames.push(pixels);
       const lighting = app.lighting!.diagnostics();
-      diagnostics.push({ x, split, mode, adapter, errors: app.diagnostics().errors.map(String),
+      diagnostics.push({ x, split, mode, adapter, capture: split ? "radiance-only" : "radiance-and-ids", errors: app.diagnostics().errors.map(String),
         locals: lighting.localShadowLights, dropped: lighting.droppedFeatures,
         blockers: lighting.shadows.find(row => row.light === "sun")?.blockerTaps ?? 0 });
     }
@@ -138,13 +145,34 @@ function transition(values: number[]) {
 }
 
 function compare(clear: Frame, near: Frame, fixed: Frame, soft: Frame, referenceClear: Frame, referenceSoft: Frame) {
-  for (const other of [clear, near, fixed, referenceClear, referenceSoft]) {
-    if (!soft.ids.every((id, i) => id === other.ids[i])) throw new Error("Control and split road masks differ");
+  const mask = referenceClear.ids;
+  if (!mask.every((id, i) => id === referenceSoft.ids[i])) throw new Error("PBR control masks differ");
+  // Independently check the split draw in linear RGB. The three primaries
+  // must illuminate every receiver in the clear pass. Even in a shadow one
+  // opposing light must remain visible, including at the material seams.
+  for (let pixel = 0; pixel < mask.length; pixel++) {
+    const id = mask[pixel]!;
+    if (id === 5) continue; // Occluding bar
+    const i = pixel * 3;
+    if (id === 6) {
+      if (Math.max(clear.radiance[i]!, clear.radiance[i + 1]!, clear.radiance[i + 2]!) > 0.001) {
+        throw new Error("Split road outside control silhouette at " + pixel);
+      }
+      continue;
+    }
+    if (id < 1 || id > 4 || Math.min(clear.radiance[i]!, clear.radiance[i + 1]!, clear.radiance[i + 2]!) <= 0.001) {
+      throw new Error("Missing split road illumination at pixel " + pixel + " in " + families[id - 1]);
+    }
+    for (const shot of [near, fixed, soft]) {
+      if (Math.max(shot.radiance[i]!, shot.radiance[i + 1]!, shot.radiance[i + 2]!) <= 0.001) {
+        throw new Error("Missing shadowed road pixel " + pixel + " in " + families[id - 1]);
+      }
+    }
   }
   return families.flatMap((family, lane) => {
-    const xs = Array.from({ length: size }, (_, i) => i).filter(x => soft.ids[16 * size + x] === lane + 1);
+    const xs = Array.from({ length: size }, (_, i) => i).filter(x => mask[16 * size + x] === lane + 1);
     if (xs.length < 48 || xs.at(-1)! - xs[0]! + 1 !== xs.length) throw new Error("Incomplete road lane " + family);
-    if (lane && soft.ids[16 * size + xs[0]! - 1] !== lane) throw new Error("Gap before " + family);
+    if (lane && mask[16 * size + xs[0]! - 1] !== lane) throw new Error("Gap before " + family);
     return ["sun", "north", "south"].map((light, channel) => {
       let maxError = 0, displacement = 0, filterDelta = 0, missing = 0;
       let width = 0, nearWidth = 0;
@@ -156,7 +184,7 @@ function compare(clear: Frame, near: Frame, fixed: Frame, soft: Frame, reference
         const actual = [], reference = [], control = [], closer = [];
         for (let y = begin; y < begin + 92; y++) {
           const pixel = y * size + x;
-          if (soft.ids[pixel] !== lane + 1) throw new Error("Receiver coverage changed within shadow probe");
+          if (mask[pixel] !== lane + 1) throw new Error("Receiver coverage changed within shadow probe");
           const i = pixel * 3 + channel;
           actual.push(ratio(soft, clear, i));
           reference.push(ratio(referenceSoft, referenceClear, i));
