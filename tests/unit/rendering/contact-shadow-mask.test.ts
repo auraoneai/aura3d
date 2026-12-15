@@ -610,6 +610,29 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
     } finally { warn.mockRestore(); unregister(); contributor.dispose?.(); device.dispose(); }
   });
 
+  it("re-proves participants after a custom feature select, which may change a participant pass 1 already proved", () => {
+    const victim: RenderItem = { ...floor, label: "victim", geometry: Geometry.litCube(1) };
+    const unregister = registerShaderFeature({
+      id: "test.contact-mutating-select", owner: "prd02", flag: "A3D_QR_LIGHTING", chunks: [], hooks: ["vertex:world"],
+      select: () => {
+        // An own function on a built-in vertex buffer is a callback a replayed draw could reach.
+        (victim.geometry.vertexBuffer as unknown as Record<string, unknown>).hook ??= () => undefined;
+        return undefined;
+      },
+      defines: () => ({})
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const contributor = createPrd02ContactShadowsContributor();
+    const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }), items: [caster, victim], flags: flagsOn(["A3D_QR_LIGHTING"]) });
+    const device = ctx.device as MockRenderDevice;
+    try {
+      device.beginFrame(ctx.width, ctx.height);
+      contributor.passes!("shadows", ctx)[0]!.execute({ device, width: ctx.width, height: ctx.height });
+      expect(warn.mock.calls.some(call => String(call[0]).includes("CONTACT_SHADOW_PARTIAL") && String(call[0]).includes("victim"))).toBe(true);
+      device.endFrame();
+    } finally { warn.mockRestore(); unregister(); contributor.dispose?.(); device.dispose(); victim.geometry.dispose(); }
+  });
+
   describe("participants the mask depth can reproduce stay in it (C2-01b)", () => {
     const lenient = () => flagsOn(["A3D_QR_LIGHTING", "A3D_QR_MATERIALS"]);
     const maskDraws = (items: readonly RenderItem[], flags = lenient()) => {
