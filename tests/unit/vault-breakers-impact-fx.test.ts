@@ -60,10 +60,10 @@ describe("Vault Breakers impact effects", () => {
     expect(bytes - initial).toBe(1056);
     buffer.dispose();
 
-    const table = tableFx();
-    warmImpactFx(table.fx);
-    table.fx.tick(1 / 60);
     for (const { kind, color, count } of Object.values(IMPACT_FX)) {
+      const table = tableFx();
+      warmImpactFx(table.fx);
+      table.fx.tick(1 / 60);
       const mesh = new InstanceBuffer(device, 64, { colors: true });
       const draw = () => {
         const pose = table.draws.get(fxPoolNodeName(kind))!;

@@ -59,14 +59,42 @@ describe("aura-diamond first-contact program warm", () => {
         if (failed && warming) throw new Error("renderer lost");
         return { drawCalls: 311 };
       } };
-      const result = warmContactPrograms(app, () => events.push("lights"), doc as unknown as Document, (on, covered) => {
+      const result = warmContactPrograms(app, () => events.push("lights"), doc as unknown as Document, (pass, covered) => {
         expect(covered).toBe(true);
-        warming = on;
-        events.push(on ? "enable" : "disable");
+        warming = pass !== null;
+        events.push(String(pass));
       });
       if (failed) await expect(result).rejects.toThrow("renderer lost");
       else await expect(result).resolves.toMatchObject({ frames: 3 });
-      expect(events).toEqual(["cover", "enable", "submit:0", "lights", ...(failed ? ["frame"] : ["frame", "frame", "frame"]), "disable", "restored", "uncover"]);
+      expect(events).toEqual([
+        "cover", "0", "submit:0", "1", "submit:0", "walkup", "submit:0", "contact", "submit:0", "lights",
+        ...(failed ? ["frame"] : ["frame", "frame", "frame"]), "null", "submit:0", "uncover"
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("still submits both skinned poses behind a loading cover if capture fails", async () => {
+    let time = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => time);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => callback(time += 250));
+    const fallback = { style: { cssText: "" }, setAttribute: vi.fn(), remove: vi.fn() };
+    const doc = { createElement: vi.fn(() => fallback), body: { appendChild: vi.fn() } };
+    const submit = vi.fn(async () => {});
+    const stages = vi.fn();
+    try {
+      await warmContactPrograms({
+        screenshotAsync: async () => { throw new Error("no capture"); },
+        diagnostics: () => ({ drawCalls: 311 }),
+        stepAsync: submit
+      }, vi.fn(), doc as unknown as Document, stages);
+      expect(doc.createElement).toHaveBeenCalledWith("div");
+      expect(doc.body.appendChild).toHaveBeenCalledWith(fallback);
+      expect(stages.mock.calls).toEqual([[0, true], [1, true], ["walkup", true], ["contact", true], [null, true]]);
+      expect(submit).toHaveBeenCalledTimes(5);
+      expect(fallback.remove).toHaveBeenCalledOnce();
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();
@@ -85,14 +113,21 @@ describe("Diamond field warmup", () => {
   it("stages every skinned fielder and coach and moves the ball through the ribbon threshold", () => {
     const fielders = ["f-c", "f-1b", "f-2b", "f-ss", "f-3b", "f-lf", "f-cf", "f-rf"];
     const players = [...fielders, "pitcher", "batter", "coach1b", "coach3b"];
+    const equipment = ["runner-0", "runner-1", "runner-2", "runner-0-cap", "runner-1-cap", "runner-2-cap",
+      "pitcher-cap", "glove-pitcher", "glove-f-cf", "catcherMitt"];
     const helpers = ["ball", "pci", "aim", "zoneFrame"];
-    const handles = Object.fromEntries([...players, ...helpers].map((id) => [id, { setPosition: vi.fn(), setVisible: vi.fn() }]));
+    const handles = Object.fromEntries([...players, ...equipment, ...helpers].map((id) => [id, { setPosition: vi.fn(), setVisible: vi.fn() }]));
     const target = [0, 2, -18] as const;
     stageDiamondField(handles, fielders, target, 0);
     stageDiamondField(handles, fielders, target, 1);
     for (const id of players) {
       const [x, y, z] = handles[id]!.setPosition.mock.calls[0]!;
       expect(Math.hypot(x, y - 2, z + 18)).toBeLessThan(2);
+      expect(handles[id]!.setVisible).not.toHaveBeenCalled();
+    }
+    for (const id of equipment) {
+      const [x, y, z] = handles[id]!.setPosition.mock.calls[0]!;
+      expect(Math.hypot(x, y - 2, z + 18)).toBeLessThan(2.2);
       expect(handles[id]!.setVisible).not.toHaveBeenCalled();
     }
     for (const id of helpers) expect(handles[id]!.setVisible).toHaveBeenCalledWith(true);

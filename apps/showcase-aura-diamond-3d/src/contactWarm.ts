@@ -63,20 +63,23 @@ const nextFrame = (): Promise<void> =>
     });
   });
 
+export type DiamondWarmPass = 0 | 1 | "walkup" | "contact" | null;
+
 /**
  * Covers the canvas with a still of the current frame, runs `fire` (the effects to warm), and waits for
- * `contactWarmSettled`. Without a still (no screenshot API) the warm still runs; it is only ever called while loading.
+ * `contactWarmSettled`. A solid loading cover keeps the staged actors hidden if the capture API is unavailable.
  */
 export async function warmContactPrograms(
   app: ContactWarmApp,
   fire: () => void,
   doc: Document = document,
-  setLoadingVariants?: (on: boolean, covered: boolean) => void
+  setLoadingVariants?: (pass: DiamondWarmPass, covered: boolean) => void
 ): Promise<{ frames: number; ms: number; covered: boolean }> {
   // No renderer counters (headless stub, no GPU): nothing compiles, so nothing to warm.
   if (!(counters(app).drawCalls > 0)) return { frames: 0, ms: 0, covered: false };
   await nextFrame();
-  let cover: HTMLImageElement | null = null;
+  const baseline = counters(app).drawCalls;
+  let cover: HTMLElement | null = null;
   try {
     const shot = await app.screenshotAsync?.();
     if (shot?.dataUrl) {
@@ -86,22 +89,34 @@ export async function warmContactPrograms(
       img.setAttribute("aria-hidden", "true");
       img.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;pointer-events:none;z-index:1;";
       img.src = shot.dataUrl;
-      await img.decode().catch(() => undefined);
+      await img.decode();
       doc.body.appendChild(img);
       cover = img;
     }
   } catch {
     cover = null;
   }
-  const baseline = counters(app).drawCalls;
+  if (!cover && setLoadingVariants && doc.body) {
+    cover = doc.createElement("div");
+    cover.id = "diamond-warm-cover";
+    cover.setAttribute("aria-hidden", "true");
+    cover.style.cssText = "position:fixed;inset:0;background:#0b1727;pointer-events:none;z-index:1;";
+    doc.body.appendChild(cover);
+  }
   const started = performance.now();
   const samples: ContactWarmSample[] = [];
   try {
-    // Warm the runner meshes and walk-up DOF across actual render frames.
-    setLoadingVariants?.(true, cover !== null);
-    // Submit the ordinary stadium lighting with the lens enabled before the
-    // contact lights change material variants. A timer tick alone can precede
-    // an asynchronous WebGPU presentation.
+    // A stationary skin reuses one palette. Submit two different poses under
+    // stadium lighting, then the actual low walk-up camera before contact.
+    // Await each submission so WebGPU cannot coalesce the two poses.
+    if (setLoadingVariants && cover) {
+      for (const pass of [0, 1, "walkup"] as const) {
+        setLoadingVariants(pass, true);
+        if (app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
+        else await nextFrame();
+      }
+    }
+    setLoadingVariants?.("contact", cover !== null);
     if (setLoadingVariants && app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
     fire();
     while (!contactWarmSettled(baseline, samples)) {
@@ -110,9 +125,12 @@ export async function warmContactPrograms(
     }
   } finally {
     try {
-      setLoadingVariants?.(false, cover !== null);
+      setLoadingVariants?.(null, cover !== null);
       // Let the normal actor update hide the temporary runners before revealing the field.
-      if (cover && setLoadingVariants) await nextFrame();
+      if (cover && setLoadingVariants) {
+        if (app.stepAsync) await app.stepAsync(0).catch(() => nextFrame());
+        else await nextFrame();
+      }
     } finally {
       cover?.remove();
     }
@@ -141,6 +159,16 @@ export function stageDiamondField(
   players.forEach((id, i) => {
     handles[id]?.setPosition(x + ((i % 4) - 1.5) * 0.8, y - 0.9, z + Math.floor(i / 4) - 1);
   });
+  // Helmets, gloves and the mitt have independent world transforms. They
+  // do not follow staged roots until the next equipment-solver update.
+  for (const [i, id] of ["pitcher", "batter", ...fielders, "runner-0", "runner-1", "runner-2"].entries()) {
+    const px = x + ((i % 4) - 1.5) * 0.7;
+    const pz = z + Math.floor(i / 4) - 1.5;
+    if (id.startsWith("runner-")) handles[id]?.setPosition(px, y - 0.9, pz);
+    handles[`${id}-cap`]?.setPosition(px, y + 0.8, pz);
+    handles[`glove-${id}`]?.setPosition(px, y, pz);
+  }
+  handles.catcherMitt?.setPosition(x, y, z);
   // Move the ball enough to exercise the speed-dependent ribbon without
   // altering the flight, spin or pitch presented to the simulation.
   handles.ball?.setPosition(x + (frame % 2 ? 1.5 : -1.5), y, z);

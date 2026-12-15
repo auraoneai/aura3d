@@ -223,7 +223,7 @@ import { warmPrograms } from "@aura3d/engine/game";
 import { stageDiamondField, warmContactPrograms } from "./contactWarm";
 import { IDOL_GRIP, headgearKind, idolHeadgearFit, idolHeadgearWorld, idolKeyForActor, idolPoseForActor, type IdolAthleteKey, type IdolHeadgearFit } from "./idol/drive";
 import type { IdolPoseResult } from "./idol/athlete";
-import { PoseSmoother, batterMotion, diamondMotionPose, headingFix, mocapClipFor } from "./idol/mocap";
+import { PoseSmoother, batterMotion, diamondMotionPose, headingFix, mocapClipFor, mocapGamePose } from "./idol/mocap";
 import { BallSpin } from "../art/ballSpin";
 import { idolAthletesEnabled } from "./idol/drive";
 
@@ -912,6 +912,8 @@ function boot(): void {
     }
   }
   let warmingWalkup = false;
+  let warmPose: 0 | 1 | null = null;
+  const walkupCamera = walkupShot().keys[0]!;
   let warmingField = false;
   /**
    * The first contact and the first home run used to blank the field for a frame (real GPU: the crack and home-run flash
@@ -921,20 +923,26 @@ function boot(): void {
    * both flipbooks for 0.2 s.
    */
   function warmContactVariants(): Promise<unknown> {
-    const warmDof = sceneCtx.tier === "high" && !holdPlay;
+    // Resolve the loaded park's own handles and socket the kit before drawing
+    // a runner. A hidden helmet otherwise misses the first presentation.
+    bindHandles();
+    applyUniforms();
+    attachBatSocket();
+    const warmDof = gu47Fx && sceneCtx.tier === "high" && !holdPlay;
     const warmField = idolAthletesEnabled() && !holdPlay;
-    if (!gu47Fx || (reducedFlash && !warmDof && !warmField)) return Promise.resolve();
+    if ((!gu47Fx || reducedFlash) && !warmDof && !warmField) return Promise.resolve();
     return warmContactPrograms(app as any, () => {
-      if (reducedFlash) return;
+      if (!gu47Fx || reducedFlash) return;
       const at: Vec3 = [G.cam.target[0], Math.max(0.3, G.cam.target[1]), G.cam.target[2]];
       burstVfx(juiceFxKind("crack", G.park), at);
       burstVfx(juiceFxKind("homer", G.park), [0, -40, 0]);
       triggerFlipbookBurst("sparks", at, 0.2);
       triggerFlipbookBurst("dust", at, 0.2);
-    }, document, (on, covered) => {
-      const clearWarmTrail = warmingField && !on;
-      warmingField = on && covered && warmField;
-      warmingWalkup = on && warmDof;
+    }, document, (pass, covered) => {
+      const clearWarmTrail = warmingField && (pass === null || pass === "walkup");
+      warmingField = covered && warmField && pass !== null && pass !== "walkup";
+      warmPose = warmingField && typeof pass === "number" ? pass : null;
+      warmingWalkup = (pass === "walkup" || pass === "contact") && warmDof;
       applyShotDof(warmingWalkup, 3);
       if (clearWarmTrail) ballTrail?.clear();
     }).catch(() => undefined);
@@ -3881,7 +3889,15 @@ function boot(): void {
       flipbookSparksUntil = 0;
     }
 
-    if (warmingField) stageDiamondField(H, FIELDER_IDS, G.cam.target, framesRendered);
+    if (warmingField) {
+      if (warmPose !== null) {
+        // Sample an independent clip directly. The held simulation, actor
+        // blend clocks and gameplay grip solve remain on their opening pose.
+        const pose = mocapGamePose("Sprint", warmPose * 0.12, true);
+        for (const id of idolActors.keys()) driveIdolActor(id, pose);
+      }
+      stageDiamondField(H, FIELDER_IDS, G.cam.target, framesRendered);
+    }
     if (el.catchPrompt) el.catchPrompt.classList.toggle("show", !!G.catchPrompt && G.phase === "batted");
 
     void dt;
@@ -3953,7 +3969,7 @@ function boot(): void {
       fov = seq.pose.fov;
     }
     applyCineBars(seq?.bars ?? 0);
-    if (!warmingWalkup) applyShotDof(seq?.dof ?? false, seq ? Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) : 0);
+    if (!warmingWalkup && warmPose === null) applyShotDof(seq?.dof ?? false, seq ? Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) : 0);
     applyShotBlur(seq?.motionBlur ?? false);
     // Reduced motion (PRD 6.3): entering or leaving a sequence is a cut, not an eased move.
     const cut = reducedMotion && (seq !== null) !== lastSeqActive;
@@ -3972,6 +3988,10 @@ function boot(): void {
     const poseEye: Vec3 = [c.eye[0] + sh[0] * 0.22, c.eye[1] + sh[1] * 0.22, c.eye[2] + sh[2] * 0.14];
     const poseTarget: Vec3 = [c.target[0] + sh[0] * 0.08, c.target[1] + sh[1] * 0.08, c.target[2]];
     try {
+      if (warmingWalkup && !warmingField && !qaCam) {
+        (app as any).camera?.setPose?.({ position: walkupCamera.eye, target: walkupCamera.target, fov: walkupCamera.fov });
+        return;
+      }
       (app as any).camera?.setPose?.({ position: poseEye, target: poseTarget, fov: clamp(c.fov - fovPunch * 0.45, 28, 62) });
     } catch {
       /* camera override best-effort */
@@ -4297,16 +4317,10 @@ function boot(): void {
     // hides, so the first pitch never lands on a frozen clear-colour frame while programs compile.
     loading.set(0.95, "warming");
     warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
-    bindHandles();
     await warmContactVariants();
     loading.done("ready");
     // A2: publish `backendSelection` and `readiness` for `?diag=1` and the QA hooks.
     void publishBackendReport(app as any, (window as any).__AURA3D_GAME_DIAMOND__ ?? undefined);
-    bindHandles();
-    applyUniforms();
-    // Socket the bat to the (now loaded) batter rig; the calibration probe
-    // resolves the actor fit scale within a couple of frames.
-    attachBatSocket();
     updateActors(0.016, simTime);
     updateCamera(0.016);
     updateHud(0.016);

@@ -428,9 +428,10 @@ async function boot(): Promise<void> {
   render(STEP);
   const renderer = app;
   if (renderer.camera) {
-    warmOpening(CH, renderer.camera, id => renderer.nodes.get(id),
+    await warmOpening(CH, renderer.camera, id => renderer.nodes.get(id),
       (kind, position) => STORM ? renderer.effects?.burst(kind, position, { camera: false }) : undefined,
-      () => stepCumulusFrame(renderer, STEP));
+      dt => stepCumulusFrame(renderer, dt), () => renderer.precompile?.(undefined, { signal }), signal);
+    if (signal.aborted) return;
     stepCumulusFrame(renderer, 0);
   }
   warmResult = await warmPrograms(app, { environmentTimeoutMs: 15_000, textureTimeoutMs: 15_000 });

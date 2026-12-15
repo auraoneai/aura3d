@@ -16,13 +16,15 @@ interface OpeningView { position: V3; target: V3; fov: number }
  * Stage the opening encounters in one camera cut while the loader covers
  * the canvas. This does not tick the game, its event queue or its presenter.
  */
-export function warmOpening(
+export async function warmOpening(
   chapter: Chapter,
   camera: { presented(): OpeningView; setPose(view: OpeningView, opts: { cut: boolean }): void },
   node: (id: string) => OpeningNode | undefined,
   burst: (kind: string, position: V3) => { stop(options: { immediate: boolean }): void } | undefined,
-  draw: () => void
-): void {
+  draw: (dt: number) => void,
+  precompile: () => Promise<unknown> | undefined,
+  signal: AbortSignal
+): Promise<void> {
   const { position, target, fov } = camera.presented();
   const staged: { handle: OpeningNode; position: V3; visible: boolean }[] = [];
   const bursts: NonNullable<ReturnType<typeof burst>>[] = [];
@@ -48,13 +50,21 @@ export function warmOpening(
       const effect = burst(kind, at(10, 0, 2));
       if (effect) bursts.push(effect);
     }
-    draw();
+    // The first particle draw requests the sprite sheets and may still use
+    // a soft dot. Keep the emitters alive through decoding, then submit the
+    // actual textures without advancing their lifetimes or the simulation.
+    draw(1 / 60);
+    await precompile();
+    if (!signal.aborted) draw(0);
   } finally {
-    for (const effect of bursts) effect.stop({ immediate: true });
-    for (const entry of staged) {
-      entry.handle.setPosition(...entry.position);
-      entry.handle.setVisible(entry.visible);
+    // Host disposal releases the scene and effects and invalidates all handles.
+    if (!signal.aborted) {
+      for (const effect of bursts) effect.stop({ immediate: true });
+      for (const entry of staged) {
+        entry.handle.setPosition(...entry.position);
+        entry.handle.setVisible(entry.visible);
+      }
+      camera.setPose({ position, target, fov }, { cut: true });
     }
-    camera.setPose({ position, target, fov }, { cut: true });
   }
 }
