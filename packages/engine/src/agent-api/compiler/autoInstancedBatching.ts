@@ -173,6 +173,7 @@ export function coalesceStaticPrimitiveRenderItems(
     readonly material: PBRMaterial | UnlitMaterial;
   }
   const groups = new Map<string, CandidateMember[]>();
+  let lastGroupKey: string | undefined, lastGroupedIndex = -2, groupStart = 0;
 
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i]!;
@@ -220,6 +221,8 @@ export function coalesceStaticPrimitiveRenderItems(
       item.drawRange !== undefined ||
       item.geometryMatrix !== undefined ||
       item.frustumCulled === false ||
+      item.onBeforeShadow !== undefined || item.onAfterShadow !== undefined ||
+      item.inheritedClipping !== undefined ||
       item.globalClipping !== undefined ||
       item.materialClipping !== undefined ||
       item.cubeCameraEnvMap !== undefined ||
@@ -246,7 +249,17 @@ export function coalesceStaticPrimitiveRenderItems(
     const vbId = autoInstancedObjectId(state, geo.vertexBuffer);
     const ibId = autoInstancedObjectId(state, geo.indexBuffer);
     const matId = autoInstancedObjectId(state, item.material);
-    const groupKey = `${vbId}:${ibId}:${matId}:${item.castShadow !== false ? 1 : 0}:${item.receiveShadow !== false ? 1 : 0}:${item.layerMask ?? 1}:${item.renderOrder ?? 0}:${item.bloomWeight ?? 1}:${item.includeInAutoFrame === true ? 1 : 0}`;
+    const baseKey = `${vbId}:${ibId}:${matId}:${item.castShadow !== false ? 1 : 0}:${item.receiveShadow !== false ? 1 : 0}:${item.layerMask ?? 1}:${item.renderOrder ?? 0}:${item.bloomWeight ?? 1}:${item.includeInAutoFrame === true ? 1 : 0}`;
+    // Explicit groups preserve submission order. Only merge adjacent opaque
+    // members and never fold a sibling across a different group or callback.
+    let groupKey = baseKey;
+    if (item.bundleGroup) {
+      const key = `${baseKey}:group:${autoInstancedObjectId(state, item.bundleGroup)}`;
+      if (lastGroupKey !== key || lastGroupedIndex !== i - 1) groupStart = i;
+      lastGroupedIndex = i;
+      lastGroupKey = key;
+      groupKey = `${key}:${groupStart}`;
+    }
     let bucket = groups.get(groupKey);
     if (!bucket) {
       bucket = [];
@@ -318,6 +331,7 @@ export function coalesceStaticPrimitiveRenderItems(
         modelMatrix: AUTO_INSTANCED_IDENTITY_MATRIX,
         instanceTransforms: transforms,
         label: leader.item.label,
+        ...(leader.item.bundleGroup ? { bundleGroup: leader.item.bundleGroup } : {}),
         castShadow: leader.item.castShadow,
         receiveShadow: leader.item.receiveShadow,
         includeInAutoFrame: leader.item.includeInAutoFrame,

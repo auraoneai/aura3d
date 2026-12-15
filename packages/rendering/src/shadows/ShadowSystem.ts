@@ -429,7 +429,7 @@ export class Prd02ShadowSystem {
         const clipItem = prepared as RenderItem & { readonly globalClipping?: ClippingGroupInput; readonly materialClipping?: ClippingGroupInput };
         const base = prepared.material instanceof MaterialInstance ? prepared.material.baseMaterial : prepared.material;
         const clipping = createClippingBinding({
-          global: clipItem.globalClipping,
+          global: clipItem.globalClipping, inherited: clipItem.inheritedClipping,
           material: clipItem.materialClipping ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping,
           pass: "shadow",
           primitive: prepared.geometry.topology === "lines" ? "line" : prepared.geometry.topology === "points" ? "point" : "mesh",

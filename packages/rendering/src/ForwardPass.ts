@@ -1,7 +1,7 @@
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
-import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
+import { sceneDepthLinearizeUniform, remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
 import { conditionalLineVisible } from "./forward/ConditionalLine";
 import { Geometry } from "./Geometry";
@@ -32,7 +32,7 @@ import { BaseRenderPass, type RenderPass, type RenderPassContext } from "./Rende
 import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } from "./ShaderChunks";
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
-import { announceShaderFailure, formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
+import { formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
 import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { type ShadowFilterKernel } from "./ShadowMap";
 import type { ShadowPcfTapTier } from "./shadows/ShadowFilterTier";
@@ -743,7 +743,7 @@ export function staticForwardFeatureInputs(
       || input.getParameter !== MaterialInstance.prototype.getParameter))
     || item.onBeforeRender || item.onAfterRender || item.skinning || item.morphTargets?.length
     || item.instanceTransforms || item.instanceAttributes?.length || item.instanceColors || item.instanceEmissive
-    || item.environmentCube || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
+    || item.environmentCube || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
     || ADVANCED_LIGHTING_BINDING in item || PRD02_ITEM_PROBE_BINDINGS in item || PRD02_ITEM_IRRADIANCE_BINDINGS in item) return undefined;
   const features = shaderFeaturesFor(flags);
   if (!features.every(feature => stockSelectiveFeature(feature) || stockStaticFeatures(feature)
@@ -1429,7 +1429,7 @@ export class ForwardPass extends BaseRenderPass {
           || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
           || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
           || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
-          || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
+          || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
           || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
           || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
           || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })
@@ -2594,6 +2594,19 @@ export class ForwardPass extends BaseRenderPass {
     // GU47 E-D: `a3d_lights` / sun / hemisphere / fog built-ins for `material.custom` programs (reflection-guarded).
     if (!rawStages && baseMaterial instanceof PortableShaderMaterial) {
       applyCustomShaderLightingUniforms(this.options, itemFog, shader, uniforms, this.customFrameCache);
+      const linearize = this.options.frameContext?.sceneDepth?.linearize;
+      if (linearize && shader.reflection.uniforms.has("u_a3dDepthLinearize")) {
+        uniforms.set("u_a3dDepthLinearize", sceneDepthLinearizeUniform(linearize));
+      }
+      if (linearize?.projectionMatrixInverse && shader.reflection.uniforms.has("u_a3dInverseProjection")) {
+        uniforms.set("u_a3dInverseProjection", linearize.projectionMatrixInverse);
+      }
+      if (shader.reflection.uniforms.has("u_a3dDepthState")) {
+        const depth = device.getDepthConvention?.() ?? linearize?.depth;
+        uniforms.set("u_a3dDepthState", [depth?.clearValue ?? 1, depth?.biasSign ?? 1,
+          (this.options.projectionClipRange ?? linearize?.depth?.clipRange) === "zero-to-one" ? 1 : 0,
+          depth?.precision === "full" ? 1 : depth?.precision === "reduced" ? -1 : 0]);
+      }
       if (baseMaterial.graphLightingModel === "metallic-roughness") {
         applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
         applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
@@ -3093,7 +3106,7 @@ export class ForwardPass extends BaseRenderPass {
   /** Records a compile/link/WGSL failure, logs it once, and returns how the item is handled. Strict rethrows. */
   private handleShaderFailure(error: unknown, material: Material, device: RenderDevice, item?: RenderItem): ShaderFailureMode {
     const strict = rendererQrFlags(device).on("A3D_QR_STRICT");
-    const mode = resolveShaderFailureMode(strict);
+    const mode = resolveShaderFailureMode(strict, shaderFailureStoreFor(device));
     let sources: { vertex?: string; fragment?: string } = {};
     const defines = this.legacyDetailDefines(material, device, item);
     const key = item ? graphDrawShaderKey(material, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope) : material.shaderKey;
@@ -3108,13 +3121,12 @@ export class ForwardPass extends BaseRenderPass {
     const authored = (material as { readonly shaderAuthoredSource?: { readonly vertex?: string; readonly fragment?: string } }).shaderAuthoredSource;
     const record = reportShaderFailure(
       error,
-      material,
+      { name: material.name, shaderKey: key, drawId: item?.label ?? material.name },
       { ...sources, ...(authored ? { authored } : {}) },
       mode,
-      mode === "throw" ? "Strict mode: failing the frame." : mode === "magenta" ? "Drawing it magenta; other draws continue." : "The item is skipped; every other draw continues."
+      mode === "throw" ? "Strict mode: failing the frame." : mode === "magenta" ? "Drawing it magenta; other draws continue." : "The item is skipped; every other draw continues.",
+      shaderFailureStoreFor(device)
     );
-    // Tell the app that owns this device (its `onShaderError` callbacks). The record and the mode stay where they were.
-    announceShaderFailure(record, shaderFailureStoreFor(device));
     if (mode === "throw") {
       throw new RenderDeviceError(formatShaderFailure(record), record.code, { material: record.material, stage: record.stage, log: record.log, locations: record.locations });
     }
@@ -4175,7 +4187,7 @@ export function resolveForwardClipping(
   const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
   const material = options.materialClippingFor?.(item) ?? item.materialClipping
     ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping;
-  return createClippingBinding({ global: item.globalClipping ?? options.globalClipping, material, pass: "forward",
+  return createClippingBinding({ inherited: item.inheritedClipping, global: item.globalClipping ?? options.globalClipping, material, pass: "forward",
     primitive: item.geometry.topology === "lines" ? "line" : item.geometry.topology === "points" ? "point" : "mesh",
     backend: device.kind, maxPlanes: options.clippingPlaneLimit });
 }

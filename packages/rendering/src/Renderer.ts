@@ -32,6 +32,7 @@ import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagn
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
+import { trackGeometries, geometryCount, resetGeometryCount } from "./renderer/GeometryStats";
 import { beginRendererPrecompileRequest } from "./renderer/PrecompileRequest";
 import { collectItemBounds, isIterable, renderableWorldBounds, sceneFromSource, toMat4 } from "./renderer/RenderShared";
 import { RendererShadowOrchestrator, collectForwardShadowMap, collectRendererShadowOptions } from "./renderer/ShadowOrchestration";
@@ -54,6 +55,7 @@ import { type CollectedLight, LightCollector } from "./LightCollector";
 import { Geometry, type Bounds3 } from "./Geometry";
 import { type MorphTargetDelta } from "./MorphTarget";
 import { computeSkinnedGeometryBounds, computeSkinnedMorphTargetWeightedBounds } from "./SkinningBounds";
+import { noteRequestedSamples } from "./DeviceRuntime";
 import { guardRenderPassTarget, RenderGraph } from "./RenderGraph";
 import { resourceDisposalPending } from "./ResourceLifecycle";
 import { PostStageTrace, type PostStageTraceSession, type PostStageTraceEvent } from "./renderer/PostStageTrace";
@@ -489,6 +491,8 @@ function benchmarkResourceGuard(items: readonly RenderItem[], device: RenderDevi
  * ```
  */
 export interface RendererOptions extends RenderBackendOptions {
+  /** Fraction of the source per dimension. Omit to follow the live quality tier. */
+  readonly transmissionResolutionScale?: number;
   /** Optional WebGPU drawing path; advanced paths fail closed unless fallback is allowed. */
   readonly drawingPath?: RendererDrawingPathOptions;
   readonly width?: number;
@@ -572,7 +576,15 @@ export interface ResizeToDisplayResult {
  * Handle of a loop started by `Renderer.startAnimationLoop`. `running` is true until `stop()` is called;
  * `stop()` cancels the pending animation frame and can be called more than once.
  */
+export interface RendererAnimationClock {
+  requestAnimationFrame(callback: (timeMs: number, frame?: unknown) => void): number;
+  cancelAnimationFrame(id: number): void;
+}
+
 export interface RendererAnimationLoop {
+  /** Switch to browser RAF, an XR session, or explicit stepping. */
+  setClock(clock: RendererAnimationClock | "manual"): void;
+  step(timeMs: number): void;
   readonly running: boolean;
   stop(): void;
 }
@@ -795,7 +807,18 @@ export interface RendererInput {
   readonly frameId?: number;
 }
 
+interface RendererPrecompileReport {
+  readonly compiledPrograms: number;
+  readonly durationMs: number;
+  readonly maxGeneratedVariantsPerView: number | null;
+  readonly variants: readonly { readonly view: number; readonly key: string; readonly ready: boolean;
+    readonly kind: "program" | "pipeline"; readonly fallbackReason?: string }[];
+  readonly fallbackReasons: readonly string[];
+}
+
 export interface RendererPrecompileOptions {
+  /** Additional fog and environment combinations for every declared light scenario. */
+  readonly anticipatedEffects?: WarmupInput["effects"];
   /** Stop waiting and prevent further native warmup work; already issued GPU compilation cannot be cancelled. */
   readonly signal?: AbortSignal;
   /** Optional time limit in milliseconds for this precompile request. */
@@ -807,6 +830,7 @@ export interface RendererPrecompileOptions {
 }
 
 interface PrecompileVariantPlan {
+  readonly effects?: WarmupInput["effects"];
   readonly anticipated: readonly ProgramFeatures["lights"][];
   readonly maxVariants?: number;
 }
@@ -1225,6 +1249,15 @@ export class Renderer {
   private readonly nativeDrawingPipelines?: RendererNativeDrawingPipelines;
   private lastDrawingPath: RendererDrawingPathDiagnostics | null = null;
   private lastBenchmarkMaskFrame: RendererBenchmarkMaskFrame | null = null;
+  private transmissionScale?: number;
+  get transmissionResolutionScale(): number | undefined { return this.transmissionScale; }
+  set transmissionResolutionScale(scale: number | undefined) {
+    if (scale !== undefined && (!(scale > 0 && scale <= 1) || !Number.isFinite(scale))) {
+      throw new RangeError("transmissionResolutionScale must be in (0, 1].");
+    }
+    this.transmissionScale = scale;
+  }
+
   private readonly transmissionViews = new Map<string | number, { readonly frameId: number; readonly diagnostics: Prd04TransmissionDiagnostics }>();
   transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[] {
     return [...this.transmissionViews.values()].filter(entry => entry.frameId === this.authoredFrameId)
@@ -1325,6 +1358,7 @@ export class Renderer {
    * any in-flight frame cleanup finish. Use a separate history per renderer.
    */
   constructor(device: RenderDevice, options: RendererOptions & { readonly shaderLibrary: ShaderLibrary; readonly nativeDrawingPipelines?: RendererNativeDrawingPipelines }, temporalHistory: TemporalHistory) {
+    this.transmissionResolutionScale = options.transmissionResolutionScale;
     if (rendererTemporalHistoryOwners.has(temporalHistory)) {
       throw new RenderDeviceError("TemporalHistory is already owned by another renderer", "TEMPORAL_HISTORY_IN_USE");
     }
@@ -1581,11 +1615,17 @@ export class Renderer {
     sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene,
     camera?: CameraLike,
     options: RendererPrecompileOptions = {}
-  ): Promise<{ readonly compiledPrograms: number; readonly durationMs: number }> {
+  ): Promise<RendererPrecompileReport> {
     this.assertAlive();
     assertWarmupActive([options.signal]);
     const anticipated = anticipatedLightBuckets(options);
-    const maxVariants = options.maxGeneratedVariantsPerView ?? (anticipated.length ? 128 : undefined);
+    const effects = options.anticipatedEffects?.map(({ fog, environment }) => {
+      if (!["none", "linear", "exp", "exp2", "height", "volumetric"].includes(fog) || !["none", "pmrem-cube", "equirect"].includes(environment)) {
+        throw new RenderDeviceError("Invalid anticipated effect combination", "PRECOMPILE_EFFECT_INVALID");
+      }
+      return { fog, environment };
+    });
+    const maxVariants = options.maxGeneratedVariantsPerView ?? (anticipated.length || effects?.length ? 128 : undefined);
     if (maxVariants !== undefined && (!Number.isSafeInteger(maxVariants) || maxVariants < 1)) {
       throw new RenderDeviceError("The precompile variant budget must be a positive integer", "PRECOMPILE_VARIANT_BUDGET_INVALID");
     }
@@ -1597,7 +1637,7 @@ export class Renderer {
       assertWarmupActive([controller.signal]);
       operation = beginPrd07RendererOperation(this);
       restoreFlags = this.bindPrd07OperationFlags(operation, true, true);
-      return await this.precompileWithPrd07Operation(sourceOrInput, camera, operation, controller.signal, { anticipated, maxVariants });
+      return await this.precompileWithPrd07Operation(sourceOrInput, camera, operation, controller.signal, { anticipated, maxVariants, effects });
     } finally {
       release();
       this.precompileControllers.delete(controller);
@@ -1612,9 +1652,9 @@ export class Renderer {
     operation: Prd07RendererOperation | undefined,
     signal: AbortSignal,
     variantPlan: PrecompileVariantPlan
-  ): Promise<{ readonly compiledPrograms: number; readonly durationMs: number }> {
+  ): Promise<RendererPrecompileReport> {
     assertWarmupActive([signal]);
-    if (variantPlan.anticipated.length && !qrGeneratedProgramsOn(rendererQrFlags(this.device))) {
+    if ((variantPlan.anticipated.length || variantPlan.effects?.length) && !qrGeneratedProgramsOn(rendererQrFlags(this.device))) {
       throw new RenderDeviceError("Anticipated direct lights require generated forward programs", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
     }
     const generation = this.device.generation;
@@ -1633,6 +1673,8 @@ export class Renderer {
     // program. A later unsupported view must not leave an earlier view partly
     // compiled. Capture the updated camera and its culling frustum now because
     // multiple views may reuse the same mutable camera with different sizes.
+    const variants: RendererPrecompileReport["variants"][number][] = [];
+    const fallbackReasons = new Set<string>();
     const checkedViews = views?.map((view) => {
       assertWarmupActive([signal]);
       sceneFromSource(normalized.source)?.updateWorldTransforms();
@@ -1690,11 +1732,19 @@ export class Renderer {
         variantPlan
       ), [signal]);
       if (operation) refreshPrd07WarmupSnapshot(operation), assertPrd07RendererOperation(operation);
+      if (warmed) {
+        for (const feature of collectWarmupFeatures(warmed.input, warmed.tier, variantPlan.maxVariants)) {
+          variants.push({ view: index, key: programKey(feature), kind: "program", ready: true });
+        }
+      } else fallbackReasons.add("generated-programs-disabled");
       // WP-03: direct-to-canvas forward draws have a target identity known
       // before the frame; build their native pipelines now (no presentation).
       if (warmed && !views && this.warmOutputSrgb && this.drawingPathOptions.mode === "forward" && collectRenderTarget(source) === undefined) {
-        await this.warmForwardPipelinesForPrecompile(collected.items, warmed, generation, signal);
-      }
+        const reason = await this.warmForwardPipelinesForPrecompile(collected.items, warmed, generation, signal, (key, ready, fallbackReason) => {
+          variants.push({ view: index, key, kind: "pipeline", ready, ...(fallbackReason ? { fallbackReason } : {}) });
+        });
+        if (reason) fallbackReasons.add(reason);
+      } else if (this.device.kind === "webgpu") fallbackReasons.add("target-requires-live-frame");
       } finally { endPrd07RendererView(prd07View); }
     }
     assertWarmupActive([signal]);
@@ -1702,6 +1752,7 @@ export class Renderer {
     // App-managed frames need contributor collection before native admission;
     // do not speculate about their native pipeline identity here.
     if (!operation) await this.warmNativeDrawingForPrecompile(sourceOrInput, normalized.source, views, generation, signal);
+    else if (this.device.kind === "webgpu") fallbackReasons.add("contributors-require-live-frame");
     assertWarmupActive([signal]);
     if (operation) refreshPrd07WarmupSnapshot(operation), assertPrd07RendererOperation(operation);
     const afterDiagnostics = this.device.getDiagnostics();
@@ -1709,6 +1760,7 @@ export class Renderer {
       ? afterDiagnostics.shaders
       : afterDiagnostics.programCompileCount ?? before;
     return {
+      variants, maxGeneratedVariantsPerView: variantPlan.maxVariants ?? null, fallbackReasons: [...fallbackReasons],
       compiledPrograms: Math.max(0, after - before),
       durationMs: (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt
     };
@@ -2050,7 +2102,11 @@ export class Renderer {
       readonly frame: number;
     };
     readonly memory: {
+      /** Unique scene geometries since device creation or restore, until disposal. */
       readonly geometries: number;
+      readonly buffers: number;
+      readonly shaderModules: number;
+      readonly pipelines: number;
       readonly textures: number;
       readonly renderTargets?: number;
       readonly programs?: number;
@@ -2068,10 +2124,13 @@ export class Renderer {
         frame: this.submittedFrames
       },
       memory: {
-        geometries: d.buffers,
+        geometries: geometryCount(this.device),
+        buffers: d.buffers,
+        shaderModules: d.shaderModules ?? 0,
+        pipelines: d.pipelines ?? 0,
         textures: d.textures ?? 0,
         ...(d.renderTargets !== undefined ? { renderTargets: d.renderTargets } : {}),
-        programs: d.shaders
+        programs: d.pipelines ?? 0
       },
       ...(d.approximateGpuMemoryBytes !== undefined || memoryBytes > 0
         ? { approximateGpuMemoryBytes: d.approximateGpuMemoryBytes ?? memoryBytes }
@@ -2105,13 +2164,69 @@ export class Renderer {
    * }
    * ```
    */
-  startAnimationLoop(callback: (timeMs: number, renderer: Renderer) => void): RendererAnimationLoop {
+  startAnimationLoop(callback: (timeMs: number, renderer: Renderer, frame?: unknown) => void,
+    clock: RendererAnimationClock | "manual" = globalThis): RendererAnimationLoop {
     this.assertAlive();
     this.animationLoop?.stop();
     const loop = new RendererAnimationLoopImpl(this, callback);
     this.animationLoop = loop;
-    loop.start();
+    loop.setClock(clock);
     return loop;
+  }
+
+  /** Yield the device synchronously between frames. Bindings are restored even on exceptions. */
+  withExternalContext<T>(action: (gl: WebGL2RenderingContext) => T): T {
+    this.assertAlive();
+    if (!this.device.withExternalContext) throw new RenderDeviceError("WebGL2 context required", "CONTEXT_UNAVAILABLE");
+    return this.device.withExternalContext(action);
+  }
+
+  resetState(): void {
+    this.assertAlive();
+    if (!this.device.resetState) throw new RenderDeviceError("WebGL2 context required", "CONTEXT_UNAVAILABLE");
+    this.device.resetState();
+  }
+
+  /** Upload into the draw cache. Input textures stay caller-owned. The returned handle owns only new targets. */
+  async prepareResources(options: {
+    readonly textures?: readonly Texture[];
+    readonly targets?: readonly RenderTargetDescriptor[];
+    readonly signal?: AbortSignal;
+  }): Promise<{ readonly targets: readonly RenderTarget[]; dispose(): void }> {
+    const generation = this.device.generation;
+    const check = () => {
+      options.signal?.throwIfAborted();
+      this.assertAlive();
+      if (this.device.contextLost || generation !== this.device.generation) throw new RenderDeviceError("Device changed during preparation", "CONTEXT_LOST");
+      if (this.device.activeFrameToken) throw new RenderDeviceError("Cannot prepare resources during rendering", "FRAME_ALREADY_ACTIVE");
+    };
+    const targets: RenderTarget[] = [];
+    const dispose = () => {
+      const errors: unknown[] = [];
+      for (const target of targets) if (!target.disposed) {
+        try { target.dispose(); } catch (error) { errors.push(error); }
+      }
+      if (errors.length) throw new AggregateError(errors, "Resource preparation cleanup failed");
+    };
+    try {
+      check();
+      for (const descriptor of options.targets ?? []) {
+        targets.push(this.device.createRenderTarget(descriptor));
+        await Promise.resolve();
+        check();
+      }
+      for (const texture of new Set(options.textures)) {
+        if (texture.disposed) throw new RenderDeviceError("Texture is disposed", "DISPOSED_RESOURCE");
+        if (!this.device.prepareTexture) throw new RenderDeviceError("Texture preparation unavailable", "TEXTURE_PREPARATION_UNAVAILABLE");
+        this.device.prepareTexture(texture);
+        await Promise.resolve();
+        check();
+      }
+      return { targets: Object.freeze(targets), dispose };
+    } catch (error) {
+      try { dispose(); } catch (cleanup) { throw new AggregateError([error, cleanup], "Resource preparation failed"); }
+      throw error;
+    }
   }
   private readonly temporalHistory: TemporalHistory;
   private releasingLostDeviceResources = false;
@@ -3165,15 +3280,18 @@ export class Renderer {
     items: readonly RenderItem[],
     warmed: { readonly input: WarmupInput; readonly perItem: ReadonlyMap<RenderItem, readonly Partial<ProgramFeatures>[]>; readonly tier: AuraQualityTier; readonly cache: ReturnType<typeof rendererProgramCache> },
     generation: number | undefined,
-    signal: AbortSignal
-  ): Promise<void> {
+    signal: AbortSignal,
+    onVariant: (key: string, ready: boolean, reason?: string) => void
+  ): Promise<string | undefined> {
     const native = this.device as RenderDevice & { warmRenderPipelines?: WebGPUDevice["warmRenderPipelines"] };
-    if (this.device.kind !== "webgpu" || typeof native.warmRenderPipelines !== "function") return;
+    if (this.device.kind !== "webgpu") return;
+    if (typeof native.warmRenderPipelines !== "function") return "native-warmup-unavailable";
     const requests = forwardPipelineWarmRequests(items, warmed.perItem, warmed.input, warmed.tier, warmed.cache, { width: this.width, height: this.height });
-    if (requests.length === 0) return;
+    if (requests.length === 0) return items.length ? "layout-requires-live-draw" : undefined;
     assertWarmupActive([signal]);
     if (this.device.contextLost || this.device.generation !== generation) throw new RenderDeviceError("Device changed during precompile", "DEVICE_LOST");
-    await native.warmRenderPipelines.call(this.device, requests, { signal });
+    const outcome = await native.warmRenderPipelines.call(this.device, requests, { signal, onVariant });
+    return outcome.skipped ? "native-variants-skipped" : undefined;
   }
 
   /**
@@ -4585,6 +4703,7 @@ export class Renderer {
       renderScale: this.renderScale, globalClipping: clippingFrame.hasActiveGlobal(), transmission: transmissionRequested, deferred: deferredInFrame });
     const directTransmission = transmissionRequested && !postprocess && !qrOutput;
     frameHooks.frameContext(items).blackboard.set("prd01.transmissionCapturePlanned", transmissionRequested);
+    if (this.transmissionScale !== undefined) frameHooks.frameContext(items).blackboard.set("prd04.transmissionResolutionScale", this.transmissionScale);
     if (directTransmission && (!this.device.getRenderTarget || ((!this.directLinearClearValid || !this.outputClearColor) && this.clearColor.slice(0, 3).some(value => value !== 0)))) {
       throw new RenderDeviceError("Direct transmission requires a restorable target and a known linear clear color", "TRANSMISSION_LINEAR_TARGET_REQUIRED");
     }
@@ -4726,6 +4845,7 @@ export class Renderer {
       // Retain the ordered logical casters before clipping and shadow checks.
       // Provenance is fallback data, not permission to draw a physical batch.
       items = expandLogicalBatchItems(items);
+      trackGeometries(this.device, items);
       assertSpriteFrameCamera(items, forwardCamera.consistent, routePost, rendererQrFlags(this.device));
       this.assertTrustedTransmissionFlags(items, transmissionFlags);
       if (!postprocess && !qrOutput && transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") && items.some(itemReportsTransmissionLobe) &&
@@ -5577,6 +5697,7 @@ export class Renderer {
       renderScale: this.renderScale, globalClipping: clippingFrame.hasActiveGlobal(), transmission: transmissionRequested, deferred: deferredInFrame });
     const directTransmission = transmissionRequested && !postprocess && !qrOutput;
     frameHooks.frameContext(items).blackboard.set("prd01.transmissionCapturePlanned", transmissionRequested);
+    if (this.transmissionScale !== undefined) frameHooks.frameContext(items).blackboard.set("prd04.transmissionResolutionScale", this.transmissionScale);
     if (directTransmission && (!this.device.getRenderTarget || ((!this.directLinearClearValid || !this.outputClearColor) && this.clearColor.slice(0, 3).some(value => value !== 0)))) {
       throw new RenderDeviceError("Direct transmission requires a restorable target and a known linear clear color", "TRANSMISSION_LINEAR_TARGET_REQUIRED");
     }
@@ -5690,6 +5811,7 @@ export class Renderer {
       }
       assertPackedLoopLogicalItems(items);
       items = expandLogicalBatchItems(items);
+      trackGeometries(this.device, items);
       assertSpriteFrameCamera(items, forwardCamera.consistent, routePost, rendererQrFlags(this.device));
       this.assertTrustedTransmissionFlags(items, transmissionFlags);
       if (!postprocess && !qrOutput && transmissionFlags.on("A3D_QR_MATERIALS_TRANSMISSION") && items.some(itemReportsTransmissionLobe) &&
@@ -6419,6 +6541,7 @@ export class Renderer {
     const cache = rendererProgramCache(this.device, flags);
     const perItem = new Map<RenderItem, Partial<ProgramFeatures>[]>();
     let input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage, perItem);
+    if (variantPlan?.effects?.length) input = { ...input, effects: variantPlan.effects };
     const current = input.lights?.[0];
     if (current && variantPlan?.anticipated.length) {
       input = { ...input, lights: [current, ...variantPlan.anticipated.map((lights) => ({ ...lights, hemisphere: current.hemisphere }))] };
@@ -6688,6 +6811,7 @@ export class Renderer {
     // A cleanup callback can construct another renderer on this device.
     // Never dispose its shared caches or device after ownership returns.
     if (rendererDeviceDisposalOwners.get(this.device) === this.deviceDisposalOwner && !rendererDeviceOwners.has(this.device)) {
+      resetGeometryCount(this.device);
       release(() => disposeRendererProgramCaches(this.device));
       if (!rendererDeviceOwners.has(this.device)) release(() => this.disposeOwnedDevice());
     }
@@ -6866,6 +6990,7 @@ export class Renderer {
       sampleCount,
       ...depthPrecision
     });
+    noteRequestedSamples(target, 4);
     this.hdrMsaaMrtDegraded = coverage;
     this.hdrMsaaDepthDegraded = this.device.kind === "webgpu" && !coverage;
     this.hdrSceneTarget = { target, key };
@@ -7262,37 +7387,61 @@ function expandSceneBounds(bounds: SceneBounds3, radius: number): SceneBounds3 {
 }
 class RendererAnimationLoopImpl implements RendererAnimationLoop {
   private requestId: number | null = null;
-  public running = false;
+  private clock: RendererAnimationClock | "manual" = "manual";
+  private revision = 0;
+  private stopped = false;
+  private ticking = false;
+  get running(): boolean { return !this.stopped; }
 
   constructor(
     private readonly renderer: Renderer,
-    private readonly callback: (timeMs: number, renderer: Renderer) => void
+    private readonly callback: (timeMs: number, renderer: Renderer, frame?: unknown) => void
   ) {}
 
-  start(): void {
-    if (typeof requestAnimationFrame !== "function" || typeof cancelAnimationFrame !== "function") {
+  setClock(clock: RendererAnimationClock | "manual"): void {
+    if (this.stopped) return;
+    if (clock !== "manual" && (typeof clock.requestAnimationFrame !== "function" || typeof clock.cancelAnimationFrame !== "function")) {
       throw new RenderDeviceError("Renderer animation loops require requestAnimationFrame", "ANIMATION_LOOP_UNAVAILABLE");
     }
-    this.running = true;
-    this.requestId = requestAnimationFrame((timeMs) => this.tick(timeMs));
+    this.cancel();
+    this.clock = clock;
+    this.schedule();
+  }
+
+  step(timeMs: number): void {
+    if (this.stopped) return;
+    if (this.clock !== "manual" || this.ticking || !Number.isFinite(timeMs)) throw new RenderDeviceError("Invalid manual step", "ANIMATION_STEP_INVALID");
+    this.tick(timeMs);
   }
 
   stop(): void {
-    this.running = false;
-    if (this.requestId !== null) {
-      cancelAnimationFrame(this.requestId);
-      this.requestId = null;
-    }
+    this.stopped = true;
+    this.cancel();
   }
 
-  private tick(timeMs: number): void {
-    if (!this.running) {
-      return;
-    }
-    this.callback(timeMs, this.renderer);
-    if (this.running) {
-      this.requestId = requestAnimationFrame((nextTimeMs) => this.tick(nextTimeMs));
-    }
+  private cancel(): void {
+    ++this.revision;
+    const id = this.requestId;
+    this.requestId = null;
+    if (id !== null && this.clock !== "manual") this.clock.cancelAnimationFrame(id);
+  }
+
+  private schedule(): void {
+    if (this.stopped || this.clock === "manual") return;
+    const revision = ++this.revision;
+    this.requestId = this.clock.requestAnimationFrame((time, frame) => {
+      if (revision !== this.revision || this.stopped) return;
+      this.requestId = null;
+      this.tick(time, frame);
+      if (revision === this.revision) this.schedule();
+    });
+  }
+
+  private tick(timeMs: number, frame?: unknown): void {
+    this.ticking = true;
+    try { this.callback(timeMs, this.renderer, frame); }
+    catch (error) { this.stop(); throw error; }
+    finally { this.ticking = false; }
   }
 }
 function readCanvasCssSize(canvas: HTMLCanvasElement | OffscreenCanvas, axis: "width" | "height"): number {
@@ -7480,7 +7629,7 @@ function assertNativeDofItems(items: readonly RenderItem[], flags: QrFlags): voi
   for (const item of items) {
     if ((item.geometry.topology !== "triangles" && item.geometry.topology !== "lines") || item.skinning || item.morphTargets || item.morphWeights || item.instanceTransforms
       || item.instanceCount !== undefined || item.instanceColors || item.instanceAttributes || item.instanceEmissive
-      || item.environmentCube || item.cubeCameraEnvMap || item.globalClipping || item.materialClipping
+      || item.environmentCube || item.cubeCameraEnvMap || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping
       || item.lodFade !== undefined || item.cameraFade !== undefined || item.userData || hasCombinedDrawIntent(item)) {
       throw new RenderDeviceError("Native depth of field requires opaque unlit triangles or lines without deformation or instancing", "NATIVE_DOF_SCENE_UNSUPPORTED", { label: item.label });
     }
@@ -7681,7 +7830,7 @@ function preflightClippedShadowSource(source: RenderSource | Iterable<RenderItem
   };
   const itemMayClip = (item: unknown): boolean => {
     if (!item || typeof item !== "object") return false;
-    if (potentiallyActiveGroup(Object.getOwnPropertyDescriptor(item, "globalClipping")) ||
+    if (Object.getOwnPropertyDescriptor(item, "inheritedClipping") || potentiallyActiveGroup(Object.getOwnPropertyDescriptor(item, "globalClipping")) ||
         potentiallyActiveGroup(Object.getOwnPropertyDescriptor(item, "materialClipping"))) return true;
     const materialProperty = Object.getOwnPropertyDescriptor(item, "material");
     if (!materialProperty) return false;
@@ -7746,10 +7895,11 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     const material = snapshot(materialFor?.call(options, item) ?? item.materialClipping
       ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping, "material");
     const nodeLine = base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME && base.getParameter("u_lineTime") !== undefined;
-    if (!nodeLine && !global && !material && planeLimit === undefined) { items.set(item, item); return item; }
+    const inherited = item.inheritedClipping?.map(group => snapshot(group, "material")!);
+    if (!inherited?.length && !nodeLine && !global && !material && planeLimit === undefined) { items.set(item, item); return item; }
     // Validate the stricter scene budget before either forward or shadow
     // submits; shadow can safely use the same snapshots with its default cap.
-    const binding = createClippingBinding({ global, material, backend: device.kind, pass: "forward",
+    const binding = createClippingBinding({ global, inherited, material, backend: device.kind, pass: "forward",
       primitive: item.geometry.topology === "lines" ? "line" : item.geometry.topology === "points" ? "point" : "mesh",
       maxPlanes: planeLimit });
     assertForwardClippingSupported(item, binding, { flags: rendererQrFlags(device), cameraViewMatrix, shaderLibrary });
@@ -7758,7 +7908,7 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     const rasterView = cameraViewMatrix ?? (cameraProjectionMatrix ? identityMat4() : undefined);
     const cameraFacing = (nodeLine || binding.groups.length > 0) && rasterView && cameraProjectionMatrix
       && (base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME || item.material?.getParameter("u_spriteMode") === 1);
-    const fields = { ...item, ...(global ? { globalClipping: global } : {}), ...(material ? { materialClipping: material } : {}),
+    const fields = { ...item, ...(inherited ? { inheritedClipping: Object.freeze(inherited) } : {}), ...(global ? { globalClipping: global } : {}), ...(material ? { materialClipping: material } : {}),
       ...(cameraFacing ? { clippingRasterCamera: Object.freeze({ viewMatrix: Float32Array.from(rasterView!), projectionMatrix: Float32Array.from(cameraProjectionMatrix!) }) } : {}) };
     const result = isEnginePackedBatchItem(item) ? createEnginePackedBatchItem(fields)
       : isEngineBatchInstanceItem(item) ? createEngineBatchInstanceItem(fields) : fields;
@@ -7773,7 +7923,7 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
   return { mayClip: sourceGlobal != null || materialFor != null, hasMaterialResolver: materialFor != null, snapshot: snapshotItem,
     setCameraViewMatrix: (matrix, projection) => { cameraViewMatrix = matrix; cameraProjectionMatrix = projection; },
     assertShadow: item => assertDepthClippingSupported(item, createClippingBinding({
-      global: item.globalClipping, material: item.materialClipping, backend: device.kind, pass: "shadow", maxPlanes: planeLimit
+      global: item.globalClipping, inherited: item.inheritedClipping, material: item.materialClipping, backend: device.kind, pass: "shadow", maxPlanes: planeLimit
     }), device),
     hasActiveGlobal: () => sourceGlobal == null ? false : createClippingBinding({ global: snapshot(sourceGlobal, "global"), backend: device.kind, maxPlanes: planeLimit }).groups.length > 0 };
 }
@@ -7895,7 +8045,7 @@ function assertForwardPhaseOrder(
 
 function itemMayClip(item: RenderItem): boolean {
   const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-  return item.globalClipping != null || item.materialClipping != null ||
+  return !!item.inheritedClipping?.length || item.globalClipping != null || item.materialClipping != null ||
     (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping != null;
 }
 
@@ -7906,7 +8056,7 @@ function sourceMayClip(source: RenderSource | Iterable<RenderItem> | Scene): boo
 function itemHasActiveClipping(item: RenderItem): boolean {
   const active = (group: ClippingGroupInput | undefined): boolean => Boolean(group && group.enabled !== false && !group.disposed && group.planes.length);
   const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-  return active(item.globalClipping) || active(item.materialClipping ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping);
+  return !!item.inheritedClipping?.some(active) || active(item.globalClipping) || active(item.materialClipping ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping);
 }
 export function collectRenderItems(
   source: RenderSource | Iterable<RenderItem> | Scene,

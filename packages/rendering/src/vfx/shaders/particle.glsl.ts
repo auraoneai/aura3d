@@ -148,6 +148,7 @@ vec3 a3dParticleEncodeOutput(vec3 linearColor) {
 
 #if SOFT_PARTICLES
 float a3dSceneViewZ(float depth) {
+  if (u_depthLinearize.w == 2.0) return u_depthLinearize.x * pow(u_depthLinearize.y / u_depthLinearize.x, depth);
   if (u_depthLinearize.w > 0.5) depth = 1.0 - depth; // reversed depth: back to standard window depth
   if (u_depthLinearize.z > 0.5) return mix(u_depthLinearize.x, u_depthLinearize.y, depth);
   return u_depthLinearize.x * u_depthLinearize.y /

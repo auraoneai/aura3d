@@ -603,6 +603,17 @@ describe("WebGPU-shaped renderer transmission", () => {
         expect((bindings!.entries.find((entry) => entry.binding === 62)!.resource as { texture: unknown }).texture).toBe(device.getNativeTexture(map));
       }
       expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: true, mipCount: direct ? 3 : 2 }]);
+      if (direct) {
+        renderer.resize(1280, 720);
+        renderer.transmissionResolutionScale = .5;
+        renderer.render({ ...input, frameId: 2 });
+        expect(renderer.transmissionDiagnostics()[0]).toMatchObject({ width: 640, height: 360, mipCount: 10, scale: .5 });
+        renderer.resize(640, 360);
+        renderer.transmissionResolutionScale = .25;
+        await renderer.renderAsync({ ...input, frameId: 3 });
+        expect(renderer.transmissionDiagnostics()[0]).toMatchObject({ width: 160, height: 90, mipCount: 8, scale: .25 });
+        expect(() => { renderer.transmissionResolutionScale = 0; }).toThrow(RangeError);
+      }
       if (mappedVolume) {
         const instance = new MaterialInstance(glass);
         instance.setOverride("u_transmissionFactor", 0);

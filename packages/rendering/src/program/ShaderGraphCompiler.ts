@@ -2372,10 +2372,10 @@ fn auraGraphFog(color: vec3<f32>, world: vec3<f32>, screen: vec2<f32>) -> vec3<f
 
 const GRAPH_CLIPPING_GLSL = `
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 bool auraGraphIsClipped(vec3 localPosition, vec3 worldPosition) {
-  for (int g = 0; g < 2; g++) {
+  for (int g = 0; g < 8; g++) {
     if (float(g) >= u_a3dClipGroupCount) break;
     vec4 group = u_a3dClipGroups[g];
     vec3 point = group.w > 0.5 ? localPosition : worldPosition;
@@ -2393,7 +2393,7 @@ bool auraGraphIsClipped(vec3 localPosition, vec3 worldPosition) {
 
 const GRAPH_CLIPPING_WGSL = `
 fn auraGraphIsClipped(localPosition: vec3<f32>, worldPosition: vec3<f32>) -> bool {
-  for (var g = 0u; g < 2u; g++) {
+  for (var g = 0u; g < 8u; g++) {
     if (f32(g) >= aura.u_a3dClipGroupCount) { break; }
     let group = aura.u_a3dClipGroups[g];
     let point = select(worldPosition, localPosition, group.w > 0.5);
@@ -2415,13 +2415,13 @@ in vec3 v_a3dGraphDepthLocal;
 in vec3 v_a3dGraphDepthWorld;
 in float v_a3dGraphViewDistance;
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 uniform vec2 u_a3dLogDepthRange;
 uniform float u_a3dLogDepthEnabled;
 out vec4 a3dDepthColor;
 void main() {
-  for (int g = 0; g < 2; g++) {
+  for (int g = 0; g < 8; g++) {
     if (float(g) >= u_a3dClipGroupCount) break;
     vec4 group = u_a3dClipGroups[g];
     vec3 point = group.w > 0.5 ? v_a3dGraphDepthLocal : v_a3dGraphDepthWorld;
@@ -2463,7 +2463,7 @@ ${varyings.map((name, index) => `  @location(${index}) v_${name}: ${wgslType(BUI
 };
 struct AuraGraphDepthOutput { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32, };
 @fragment fn fs_main(input: AuraGraphDepthInput) -> AuraGraphDepthOutput {
-  for (var g = 0u; g < 2u; g++) {
+  for (var g = 0u; g < 8u; g++) {
     if (f32(g) >= aura.u_a3dClipGroupCount) { break; }
     let group = aura.u_a3dClipGroups[g];
     let point = select(input.worldPosition, input.localPosition, group.w > 0.5);

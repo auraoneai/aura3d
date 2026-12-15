@@ -77,6 +77,7 @@ export interface NativePipelineWarmupJob<T> {
   isCached(): boolean;
   /** Issue the native compile (prefer the async entry point). */
   create(): T | Promise<T>;
+  onFailure?(error: unknown): void | Promise<void>;
   /** Store a compiled variant in the cache the draw/dispatch path reads. */
   publish(value: T): void;
 }
@@ -128,6 +129,10 @@ export async function warmNativePipelineVariants<T>(
       // compile is not (the real draw/dispatch reports its own error).
       assertWarmupActive(signals);
       assertCurrent();
+      if (job.onFailure) {
+        await waitForWarmup(Promise.resolve(job.onFailure(error)), signals);
+        assertCurrent();
+      }
       if (!speculative) throw error;
       skipped += 1;
       continue;

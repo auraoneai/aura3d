@@ -16,7 +16,7 @@ import { VertexFormat } from "../../VertexFormat.js";
 import { TextureBinding } from "../../TextureBinding.js";
 import { Sampler } from "../../Sampler.js";
 import type { Texture } from "../../Texture.js";
-import { depthModeId } from "../../DepthConvention.js";
+import { sceneDepthLinearizeUniform } from "../../DepthConvention.js";
 import { FRAME_RESOURCES, type FrameContributorContext } from "../../contracts/frameGraph.js";
 import { PRD01_FORWARD_TARGET } from "../../renderer/FrameGraph.js";
 import { sceneDepthCopyTexture } from "../../vfx/SceneDepthAdapter.js";
@@ -246,8 +246,7 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
       };
       try {
         if (!borrowedColor && colorSrc && s.colorTarget && s.programColor) drawCopy(s.colorTarget, s.programColor, colorSrc);
-        const { near, far, orthographic, depth } = ctx.sceneDepth.linearize;
-        drawCopy(s.depthTarget!, s.programDepth, depthSrc, new Float32Array([near, far, orthographic ? 1 : 0, depthModeId(depth)]));
+        drawCopy(s.depthTarget!, s.programDepth, depthSrc, new Float32Array(sceneDepthLinearizeUniform(ctx.sceneDepth.linearize)));
       } finally {
         device.setRenderTarget(previousTarget);
       }

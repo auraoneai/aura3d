@@ -94,7 +94,7 @@ describe("generated forward clipping", () => {
       }
       const clipped = device.drawCommands[1]!;
       expect(clipped.uniforms?.get("u_a3dClipGroupCount")).toBe(2);
-      expect(Array.from(clipped.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 2, 1, 1]);
+      expect(Array.from(clipped.uniforms!.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 2, 1, 1, ...new Array(24).fill(0)]);
       expect(Array.from((clipped.uniforms!.get("u_a3dClipPlanes") as Float32Array).slice(0, 12)))
         .toEqual([1, 0, 0, -2, 0, 1, 0, -3, 0, 0, 1, 1]);
       const firstPlanes = clipped.uniforms!.get("u_a3dClipPlanes") as Float32Array;

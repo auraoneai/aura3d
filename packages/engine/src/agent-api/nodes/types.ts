@@ -1163,6 +1163,8 @@ export interface AuraPrimitiveNode extends AuraTransformSpec {
 }
 
 export interface AuraGroupNode extends AuraTransformSpec {
+  readonly clippingGroup?: import("./clipping").AuraClipGroup;
+  readonly bundleGroup?: { readonly revision: number };
   readonly kind: "group";
   readonly name?: string;
   readonly children: readonly AuraSceneNode[];
@@ -1516,6 +1518,8 @@ export interface AuraRendererQualityProfile {
 }
 
 export interface AuraCreateAppRendererOptions {
+  /** Borrow an existing WebGL2 context on this exact canvas until disposal. The host retains ownership. */
+  readonly context?: WebGL2RenderingContext;
   /** Opt in to per-view admission of measured punctual-light profiles. Default false. */
   readonly photometricProfiles?: boolean;
   /**
@@ -1635,6 +1639,8 @@ export interface AuraRendererFrameTiming {
  * reported.
  */
 export interface AuraRendererDiagnosticReport {
+  readonly deviceCapabilities?: RenderDeviceDiagnostics["deviceCapabilities"];
+  readonly passSurfaces?: RenderDeviceDiagnostics["passSurfaces"];
   /** Frame-wide device totals and per-view material guide execution. Draw IDs are bounded forward candidates. */
   readonly frameResources?: {
     readonly frameNumber: number;

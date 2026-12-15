@@ -56,6 +56,7 @@ layout(location=0) out vec4 fragColor;
 layout(location=2) out vec4 o_reactive;
 #ifdef BILATERAL
 float linearizeDepth(float d) {
+  if (u_depthLinearize.w == 2.0) return u_depthLinearize.x * pow(u_depthLinearize.y / u_depthLinearize.x, d);
   if (u_depthLinearize.w > 0.5) d = 1.0 - d; // reversed depth: back to standard window depth
   float z = d * 2.0 - 1.0;
   return u_depthLinearize.z > 0.5

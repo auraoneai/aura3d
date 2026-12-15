@@ -32,7 +32,7 @@ import type { AuraEffectNode, AuraModelNode, AuraPrimitiveNode, AuraSceneNode, A
 import type { GltfBounds } from "../nodes/types/runtime.js";
 import type { AuraEulerOrder, AuraQuat, AuraWorldTransform } from "../../contracts/sceneGraph.js";
 import { SCENE_GRAPH_SHEAR, composeTRSInto, decomposeMatrix, eulerToQuaternion, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into, quaternionMultiply } from "../sceneGraph.js";
-import { animatedPosition, animatedRotation, captureFlattenSceneNodes, flattenSceneNodes as legacyFlattenSceneNodes, createModelMatrix as legacyCreateModelMatrix, lowerLookNode, markLookNodeLowered, primitiveSize, resolveModelFitScale, type SceneFlattenOptions, type SceneFlattenVisit, type SceneGroupSpan } from "../sceneMath.js";
+import { inheritDrawState, animatedPosition, animatedRotation, captureFlattenSceneNodes, flattenSceneNodes as legacyFlattenSceneNodes, createModelMatrix as legacyCreateModelMatrix, lowerLookNode, markLookNodeLowered, primitiveSize, resolveModelFitScale, type SceneFlattenOptions, type SceneFlattenVisit, type SceneGroupSpan } from "../sceneMath.js";
 import { assertValidPivot, assertValidPivotTree, hasNonzeroPivot } from "../pivotGuard.js";
 
 export { SCENE_GRAPH_SHEAR };
@@ -325,7 +325,7 @@ function flattenInto(
       const groupWorld = hasTransform(node) ? cache.world(node, parentWorld) : parentWorld;
       const visible = parentVisible && (node as typeof node & { readonly visible?: boolean }).visible !== false;
       flattenInto(visits === undefined ? node.children : [], groupWorld, node.lookAt ?? parentLookAt, cache, options, out, visible,
-        captured?.children, spans, authored && spans ? [...ancestors, node] : ancestors, authored,
+        captured?.children, spans, authored && (spans || node.clippingGroup || node.bundleGroup) ? [...ancestors, node] : ancestors, authored,
         ancestorHasPivot || hasNonzeroPivot(node.pivot));
       if (span) span.end = out.length;
       continue;
@@ -340,7 +340,15 @@ function flattenInto(
       sourceSceneNodes.set(hidden, sourceSceneNodeOf(flattened) ?? node);
       flattened = hidden;
     }
-    out.push(flattened);
+    const scoped = inheritDrawState(flattened, ancestors);
+    if (scoped !== flattened) {
+      const world = worldTransforms.get(flattened);
+      const parent = parentTransforms.get(flattened);
+      if (world) worldTransforms.set(scoped, world);
+      if (parent) parentTransforms.set(scoped, parent);
+      sourceSceneNodes.set(scoped, sourceSceneNodeOf(flattened) ?? node);
+    }
+    out.push(scoped);
   }
 }
 

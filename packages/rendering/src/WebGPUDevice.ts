@@ -1,3 +1,4 @@
+import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { describeDepthAttachment, depthBindingError, depthBindings, isDepthBindingKind } from "./DepthBinding";
 import { validateMotionVelocity } from "./post/LensInputs";
 import { applyOutputWgsl } from "./ShaderTemplateHooks";
@@ -7,6 +8,7 @@ import { dispatchClusterBins } from "./webgpu/ClusterBins";
 import { ViewClear } from "./webgpu/ViewClear";
 import { FIRST_SHARED_UNIFORM } from "./UniformsGroup";
 import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
+import { reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor } from "./ShaderFailures";
 import { registerFrameTimer, retireFrameTimer } from "./webgpu/FrameTimestamps";
 import { WEBGPU_EXTENSION_ATLAS_WGSL, webgpuExtensionAtlasUniforms } from "./WebGPUExtensionAtlas";
 import { ssrReceivers } from "./post/SsrReceivers";
@@ -532,6 +534,7 @@ export interface WebGPUShaderModuleLike {
       readonly message: string;
       readonly lineNum?: number;
       readonly linePos?: number;
+      readonly length?: number;
     }[];
   }>;
 }
@@ -620,6 +623,7 @@ export interface WebGPUCanvasConfigurationLike {
  * into. Legacy `instanceAttributes` streams are bound per draw and not warmed.
  */
 export interface WebGPURenderPipelineWarmRequest {
+  readonly drawId?: string;
   readonly shader: RenderShaderProgram;
   readonly vertexFormat?: VertexFormat;
   readonly topology: PrimitiveTopology;
@@ -1707,6 +1711,7 @@ export class WebGPUDevice implements RenderDevice {
   private nativeForwardBundleDisposalInFlight = false;
   private nativeForwardBundleDisposalError: unknown;
   private nativeForwardBundleExecutions = 0;
+  private nativeForwardBundleBuilds = 0;
   private nativeForwardBundleActive = false;
   private readonly nativeForwardBundlePins = new Set<object>();
   private readonly nativeForwardBundleRetirements = new Set<{ destroy(): void }>();
@@ -2042,6 +2047,7 @@ export class WebGPUDevice implements RenderDevice {
       // block-compressed texture formats; request optional features whenever the
       // adapter offers them (never a creation requirement).
       const optionalFeatures = [
+        "timestamp-query",
         FLOAT_DEPTH_STENCIL_FEATURE,
         "texture-compression-astc",
         "texture-compression-etc2",
@@ -2116,6 +2122,7 @@ export class WebGPUDevice implements RenderDevice {
       }
       constructorStarted = true;
       const owner = new WebGPUDevice(adapter, device, canvasContext, presentationFormat, options, gpu, canvasOwner, lease);
+      owner.requestedDeviceFeatures = [...requestedFeatures];
       let owners = nativeDeviceOwners.get(device);
       if (!owners) nativeDeviceOwners.set(device, owners = new Set());
       owners.add(owner);
@@ -4421,6 +4428,7 @@ export class WebGPUDevice implements RenderDevice {
       this.flushNativeRenderTargetClear(this.activeRenderTarget);
     }
     this.activeRenderTarget = target as WebGPURenderTarget | null;
+    this.passSurfaces.bind(this, target);
   }
 
   /** Generate each level from the immediately finer level in queue order. */
@@ -5291,6 +5299,7 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("Frame dimensions must be positive", "INVALID_FRAME_SIZE", { width, height });
     }
     this.frameActive = true;
+    this.passSurfaces.beginFrame();
     try {
       this.pruneNativeForwardBundles();
       this.nativeFrameEpoch += 1;
@@ -5866,6 +5875,7 @@ export class WebGPUDevice implements RenderDevice {
       ["nativeRenderPipelinesCreated", this.nativeRenderPipelinesCreated],
       ["nativeRenderPasses", this.nativeRenderPasses],
       ["nativeForwardBundleExecutions", this.nativeForwardBundleExecutions],
+      ["nativeForwardBundleBuilds", this.nativeForwardBundleBuilds],
       ["nativeTextureUploads", this.nativeTextureUploads],
       ["nativeTextureReadbacks", this.nativeTextureReadbacks],
       ["nativeTextureBindings", this.nativeTextureBindings],
@@ -5907,20 +5917,52 @@ export class WebGPUDevice implements RenderDevice {
     return this.drawCalls;
   }
 
+  private readonly passSurfaces = new PassSurfaces();
+  private capabilityReport?: DeviceCapabilities;
+  beginPassObservation(name: string): (failed: boolean) => void {
+    return this.passSurfaces.beginPass(this, name);
+  }
+
+  private requestedDeviceFeatures: readonly string[] = [];
+  prepareTexture(texture: Texture): void {
+    this.assertAlive();
+    this.getNativeSampledTexture(texture);
+  }
+
+  private capabilitiesForGeneration(): DeviceCapabilities {
+    if (this.capabilityReport?.generation === this.generation) return this.capabilityReport;
+    const limits: Record<string, number> = {};
+    const native = this.device.limits;
+    if (native) for (const key in native) if (Number.isFinite(native[key])) limits[key] = native[key];
+    const features = this.device.features;
+    const enabled = features && Symbol.iterator in features ? Array.from(features as Iterable<string>)
+      : this.requestedDeviceFeatures.filter(feature => features?.has(feature));
+    return this.capabilityReport = deviceCapabilities(this, limits, this.requestedDeviceFeatures, enabled);
+  }
+
   getDiagnostics(): RenderDeviceDiagnostics {
     const liveRenderTargets = [...this.renderTargets].filter((target) => !target.disposed);
     // Include converted and expanded instance streams until their native fences retire.
     const bufferBytes = [...this.buffers].filter((buffer) => !buffer.disposed).reduce((total, buffer) => total + buffer.byteLength, this.vertexConversionBytes);
     const sampledTextures = [...this.nativeSampledTextures.keys()].filter((texture) => !texture.disposed);
+    let shaderModules = 0, pipelines = this.webgpuPostPipelines.size;
+    for (const shader of this.shaders) {
+      if (shader.disposed) continue;
+      shaderModules += shader.modules.length + shader.atlasVertexModules.size + shader.skinningVertexModules.size
+        + (shader.nativeColorDefaultModule ? 1 : 0);
+      pipelines += shader.renderPipelines.size;
+    }
     const fallbackCount = this.nativeFallbackTextures.size;
     const fallbackBytes = sampledTextures.reduce((total, texture) => total + (this.nativeCompressedFallbackBytes.get(texture) ?? 0), 0);
     // The ledger retains charges for fence-retired allocations until native
     // destruction, including a replacement coexisting with its predecessor.
     const textureBytes = textureBudgetReport(this).textureBytes;
     return {
+      ...(!this.disposed && !this.contextLost ? { deviceCapabilities: this.capabilitiesForGeneration(), passSurfaces: this.passSurfaces.snapshot() } : {}),
       drawCalls: this.drawCalls,
       buffers: [...this.buffers].filter((buffer) => !buffer.disposed).length + this.vertexConversionCount,
       shaders: [...this.shaders].filter((shader) => !shader.disposed).length,
+      shaderModules, pipelines,
       renderTargets: liveRenderTargets.length,
       maxRenderTargetSampleCount: Math.max(1, ...liveRenderTargets.map((target) => target.sampleCount)),
       textures: liveRenderTargets.reduce((total, target) => total + (target.colorTextures?.length ?? 1), 0) + sampledTextures.length + fallbackCount,
@@ -9350,7 +9392,7 @@ export class WebGPUDevice implements RenderDevice {
   private validateGeneratedClippingPacket(uniforms: DrawCommand["uniforms"], selected: boolean): void {
     const rawCount = uniforms?.get("u_a3dClipGroupCount");
     if (rawCount === undefined && !selected) return;
-    if (typeof rawCount !== "number" || !Number.isInteger(rawCount) || rawCount < 0 || rawCount > 2 || (!selected && rawCount > 0)) {
+    if (typeof rawCount !== "number" || !Number.isInteger(rawCount) || rawCount < 0 || rawCount > 8 || (!selected && rawCount > 0)) {
       throw new RenderDeviceError("Generated PBR clipping group count does not match the selected program", "WEBGPU_PBR_CLIPPING_INVALID");
     }
     if (rawCount === 0) return;
@@ -9360,7 +9402,7 @@ export class WebGPUDevice implements RenderDevice {
       const result = Array.from(value as ArrayLike<number>);
       return result.length === length && result.every(number => Number.isFinite(number) && Number.isFinite(Math.fround(number))) ? result : null;
     };
-    const planes = read("u_a3dClipPlanes", 32), groups = read("u_a3dClipGroups", 8);
+    const planes = read("u_a3dClipPlanes", 32), groups = read("u_a3dClipGroups", 32);
     if (!planes || !groups) throw new RenderDeviceError("Generated PBR clipping requires finite plane and group packets", "WEBGPU_PBR_CLIPPING_INVALID");
     for (let group = 0; group < rawCount; group += 1) {
       const [offset, count, union, local] = groups.slice(group * 4, group * 4 + 4);
@@ -9532,7 +9574,8 @@ export class WebGPUDevice implements RenderDevice {
    * this device generation rejects with `DEVICE_LOST` and nothing compiled for
    * it is published.
    */
-  async warmRenderPipelines(requests: readonly WebGPURenderPipelineWarmRequest[], options: { readonly signal?: AbortSignal } = {}): Promise<NativePipelineWarmupOutcome> {
+  async warmRenderPipelines(requests: readonly WebGPURenderPipelineWarmRequest[], options: { readonly signal?: AbortSignal;
+    readonly onVariant?: (key: string, ready: boolean, reason?: string) => void } = {}): Promise<NativePipelineWarmupOutcome> {
     this.assertAlive();
     const lifetime = new AbortController();
     const lost = new RenderDeviceError("Device lost during pipeline warmup", "DEVICE_LOST");
@@ -9544,9 +9587,19 @@ export class WebGPUDevice implements RenderDevice {
       for (const request of requests) {
         let job: NativePipelineWarmupJob<WebGPURenderPipelineLike> | null;
         try { job = this.nativeRenderPipelineWarmJob(request); } catch { job = null; }
-        if (job) jobs.push(job); else unresolved += 1;
+        if (job) jobs.push(job);
+        else {
+          unresolved++;
+          options.onVariant?.(request.drawId ?? request.shader.label, false, "layout-requires-live-draw");
+        }
       }
       const outcome = await warmNativePipelineVariants(this.device, jobs, { signals: [lifetime.signal, options.signal], assertCurrent });
+      if (options.onVariant) {
+        for (const job of new Map(jobs.map(job => [job.key, job])).values()) {
+          const ready = job.isCached();
+          options.onVariant(job.key, ready, ready ? undefined : "native-compilation-failed");
+        }
+      }
       return { ...outcome, skipped: outcome.skipped + unresolved };
     } finally {
       removeLossListener();
@@ -9613,6 +9666,30 @@ export class WebGPUDevice implements RenderDevice {
     return {
       key,
       isCached: () => shader.renderPipelines.has(key),
+      onFailure: async error => {
+        const store = shaderFailureStoreFor(this);
+        const mode = resolveShaderFailureMode(false, store);
+        const identity = { name: shader.label, shaderKey: key, drawId: request.drawId ?? shader.label };
+        const consequence = mode === "throw" ? "Pipeline warmup failed." : "The exact layout will be retried on draw.";
+        let diagnosed = false;
+        // GPUPipelineError itself need not say which module failed. Query the
+        // very modules used by this layout, without compiling a substitute.
+        for (const [stage, module] of [["vertex", vertexModule], ["fragment", fragmentModule]] as const) {
+          if (stage === "fragment" && fragmentModule === vertexModule) continue;
+          let info;
+          try { info = await (module as WebGPUShaderModuleLike).getCompilationInfo?.(); }
+          catch { continue; }
+          if (this.disposed || this.contextLost || shader.disposed) return;
+          const diagnostic = info?.messages.find(message => message.type === "error");
+          if (!diagnostic) continue;
+          reportShaderFailure({ code: "SHADER_COMPILE_FAILED", details: {
+            stage, log: diagnostic.message, line: diagnostic.lineNum, column: diagnostic.linePos, length: diagnostic.length
+          } }, identity, {}, mode, consequence, store);
+          diagnosed = true;
+        }
+        if (!diagnosed) reportShaderFailure(error, identity, {}, mode, consequence, store);
+        if (mode === "throw") throw error;
+      },
       create: () => {
         if (shader.disposed) throw new RenderDeviceError("Cannot warm a disposed shader", "DISPOSED_RESOURCE", { shaderId: shader.id });
         const descriptor = this.nativeRenderPipelineDescriptor(shader, explicitLayout, vertexModule, fragmentModule, resolvedState);
@@ -10108,7 +10185,16 @@ export class WebGPUDevice implements RenderDevice {
     frameSnapshot.set(frameBuffer.bytes.subarray(128, 192), 128);
     const packed = packGeneratedUnlitMaterialUniforms(command.uniforms ?? new Map(), false);
     const generation = this.generation;
+    const group = command.bundleGroup;
+    const revision = group?.revision ?? 0;
+    if (!Number.isSafeInteger(revision) || revision < 0) return false;
+    const contentVersions = sources.slice(0, -1).map(buffer => buffer.writeRevision);
+    const viewKey = () => JSON.stringify([this.viewportWidth, this.viewportHeight, this.viewportOverride,
+      this.scissorOverride, this.scissorTestOn, this.persistentViewportRect, this.viewStateTarget?.id,
+      this.activeRenderTarget?.width, this.activeRenderTarget?.height, this.canvasTargetGeneration]);
+    const view = viewKey();
     const identity: (object | string | number | null)[] = [
+      group ?? null, revision, this.activeRenderTarget ?? null, view, ...contentVersions,
       generation, shader, pipeline, pipelineKey, frameBuffer, index ?? null, indexHandle ?? null,
       command.indexType ?? "uint16", command.indexCount ?? 0, command.firstIndex ?? 0,
       command.vertexCount, command.firstVertex ?? 0, sampleCount, hasDepthStencil ? this.activeDepthStencilFormat() : "",
@@ -10133,6 +10219,8 @@ export class WebGPUDevice implements RenderDevice {
             !this.frameActive || this.frameToken !== frameToken ||
             this.nativeFrameEpoch !== frameEpoch || this.activeRenderTarget !== target || target?.disposed ||
             this.forwardPassProfiler || this.#nativeDofActive || this.gaussianSplatBorrowedDepth ||
+            group !== command.bundleGroup || (group?.revision ?? 0) !== revision || viewKey() !== view ||
+            contentVersions.some((version, i) => sources[i]!.writeRevision !== version) ||
             command.shader !== shader || shader.disposed || shader.generatedUnlit !== generated ||
             JSON.stringify(generated) !== shaderIdentity.unlitFingerprint || command.vertexBuffer !== originalVertex ||
             shader.nativeUniformLayout !== "generated-program-unlit" || shader.renderPipelines.get(pipelineKey) !== pipeline ||
@@ -10237,6 +10325,7 @@ export class WebGPUDevice implements RenderDevice {
           assertCurrent();
           entry = { identity, generation, shader, buffers: [...new Set(sources)], uniform, frameUniform, materialGroup, frameGroup, live: true };
           this.nativeForwardBundleResources.add(entry);
+          this.nativeForwardBundleBuilds += 1;
         } catch (error) {
           for (const { buffer, registered } of allocated) {
             try { if (registered) this.retireNative(buffer); else this.retireUnregisteredNative(buffer); } catch { /* Preserve the creation failure. */ }

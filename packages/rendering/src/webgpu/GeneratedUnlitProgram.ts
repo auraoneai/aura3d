@@ -58,7 +58,7 @@ const fields: readonly { readonly name: string; readonly type: ShaderDataType; r
   { name: "geometry", type: mat4, wgsl: "mat4x4f" },
   ...["baseColor", "emissive", "baseUv", "emissiveUv", "mapControls", "alphaControls", "fogColor", "fogParams", "pointRaster"].map(name => ({ name, type: vec4, wgsl: "vec4f" })),
   { name: "clipPlanes", type: { kind: "array", element: vec4, length: 8 }, wgsl: "array<vec4f, 8>" },
-  { name: "clipGroups", type: { kind: "array", element: vec4, length: 2 }, wgsl: "array<vec4f, 2>" },
+  { name: "clipGroups", type: { kind: "array", element: vec4, length: 8 }, wgsl: "array<vec4f, 8>" },
   { name: "clipControl", type: vec4, wgsl: "vec4f" },
   { name: "packedLoopColor", type: vec4, wgsl: "vec4f" },
   // Logarithmic frames: u_a3dLogDepthView and (near, far) from u_a3dLogDepthRange.
@@ -98,7 +98,7 @@ const FRAME = `struct AuraFrame {
 @group(1) @binding(0) var<uniform> frame: AuraFrame;`;
 
 const CLIPPING = `fn generatedUnlitClipRetains(world: vec3f, local: vec3f) -> bool {
-  for (var group = 0u; group < 2u; group += 1u) {
+  for (var group = 0u; group < 8u; group += 1u) {
     if (f32(group) >= material.clipControl.x) { break; }
     let params = material.clipGroups[group];
     let point = select(world, local, params.w > 0.5);
@@ -365,7 +365,7 @@ export function packGeneratedUnlitMaterialUniforms(uniforms: ReadonlyMap<string,
   const scalar = (name: string, fallback = 0): number => numbers(uniforms, name, 1, [fallback])[0]!;
   const uv = (name: string): number[] => [...numbers(uniforms, `${name}Offset`, 2, [0, 0]), ...numbers(uniforms, `${name}Scale`, 2, [1, 1])];
   const planes = numbers(uniforms, "u_a3dClipPlanes", 32, new Array<number>(32).fill(0));
-  const groups = numbers(uniforms, "u_a3dClipGroups", 8, new Array<number>(8).fill(0));
+  const groups = numbers(uniforms, "u_a3dClipGroups", 32, new Array<number>(32).fill(0));
   return writeShaderData(deformed ? DEFORMED_UNLIT_MATERIAL_LAYOUT : GENERATED_UNLIT_MATERIAL_LAYOUT, {
     ...(deformed ? deformationUniforms(uniforms) : {}),
     model: numbers(uniforms, "u_modelMatrix", 16, IDENTITY), geometry: numbers(uniforms, "u_geometryMatrix", 16, IDENTITY),
@@ -378,7 +378,7 @@ export function packGeneratedUnlitMaterialUniforms(uniforms: ReadonlyMap<string,
     fogParams: [...numbers(uniforms, "u_fogRange", 2, [0, 1]), scalar("u_fogDensity"), scalar("u_fogHeightFalloff")],
     pointRaster: [scalar("u_pointSize", 1), ...numbers(uniforms, "u_a3dPointViewport", 2, [1, 1]), scalar("u_pointMaxScreen", 0.12)],
     clipPlanes: Array.from({ length: 8 }, (_, index) => planes.slice(index * 4, index * 4 + 4)),
-    clipGroups: Array.from({ length: 2 }, (_, index) => groups.slice(index * 4, index * 4 + 4)),
+    clipGroups: Array.from({ length: 8 }, (_, index) => groups.slice(index * 4, index * 4 + 4)),
     clipControl: [scalar("u_a3dClipGroupCount"), 0, 0, 0],
     packedLoopColor: memberColor,
     logDepthView: numbers(uniforms, "u_a3dLogDepthView", 16, IDENTITY),

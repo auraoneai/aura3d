@@ -28,6 +28,34 @@ async function fixture() {
 }
 
 describe("renderer depth preflight", () => {
+  it("reports distinct effect and light variants without presentation and enforces the view budget", async () => {
+    const f = await fixture();
+    try {
+      const camera = { viewProjectionMatrix: IDENTITY, projectionMetadata: STANDARD };
+      const options = { anticipatedEffects: [{ fog: "linear", environment: "none" }], anticipatedDirectLights: [{ directional: 2, point: 1 }] } as const;
+      const report = await f.renderer.precompile(f.source, camera, options);
+      expect(report.maxGeneratedVariantsPerView).toBe(128);
+      expect(report.variants.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(report.variants.map(v => v.key)).size).toBe(report.variants.length);
+      expect(report.variants.every(v => v.ready && v.view === 0)).toBe(true);
+      await expect(f.renderer.precompile(f.source, camera, { ...options, maxGeneratedVariantsPerView: 1 }))
+        .rejects.toMatchObject({ code: "PRECOMPILE_VARIANT_BUDGET_EXCEEDED" });
+      expect(f.begin).not.toHaveBeenCalled();
+    } finally { f.dispose(); }
+  });
+
+  it("counts ten references to one indexed mesh once until disposal", async () => {
+    const f = await fixture();
+    try {
+      expect(f.geometry.indexBuffer).toBeTruthy();
+      const items = Array.from({ length: 10 }, (_, i) => ({ geometry: f.geometry, material: f.material, label: String(i) }));
+      await f.renderer.renderAsync({ source: { renderItems: items, cameraPolicy: "identity", frustumCulling: false } });
+      expect(f.renderer.info.memory.geometries).toBe(1);
+      expect(f.renderer.info.memory.buffers).toBeGreaterThan(1);
+      f.geometry.dispose();
+      expect(f.renderer.info.memory.geometries).toBe(0);
+    } finally { f.dispose(); }
+  });
   it.each([
     { mode: "standard", clipRange: "zero-to-one" },
     { mode: "reversed", clipRange: "zero-to-one" },

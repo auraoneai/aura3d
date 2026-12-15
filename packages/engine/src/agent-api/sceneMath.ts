@@ -441,6 +441,25 @@ export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | u
 
 type MutableSceneGroupSpan = { -readonly [K in keyof SceneGroupSpan]: SceneGroupSpan[K] };
 
+const inheritedDrawState = Symbol("aura.inheritedDrawState");
+type DrawState = Pick<import("@aura3d/rendering").RenderItem, "bundleGroup" | "inheritedClipping">;
+
+/** Store state on the flattened occurrence, never on a shared source node or material. */
+export function inheritDrawState(node: AuraSceneNode, ancestors: SceneGroupSpan["ancestors"]): AuraSceneNode {
+  if (!ancestors.some(group => group.clippingGroup || group.bundleGroup)) return node;
+  const inheritedClipping = ancestors.flatMap(group => group.clippingGroup ? [group.clippingGroup] : []);
+  let bundleGroup: DrawState["bundleGroup"];
+  for (const group of ancestors) if (group.bundleGroup) bundleGroup = group.bundleGroup;
+  return { ...node, [inheritedDrawState]: {
+    ...(bundleGroup ? { bundleGroup } : {}),
+    ...(inheritedClipping.length ? { inheritedClipping } : {})
+  } } as AuraSceneNode;
+}
+
+export function drawStateOf(node: object): DrawState | undefined {
+  return (node as { [inheritedDrawState]?: DrawState })[inheritedDrawState];
+}
+
 function flattenSceneNodesInternal(
   nodes: readonly AuraSceneNode[],
   parentTransform: AuraTransformSpec,
@@ -479,7 +498,7 @@ function flattenSceneNodesInternal(
         if (captureVisits) visits.push({ node, children });
         continue;
       }
-      flattened.push(applyAuraParentTransform(node, parent));
+      flattened.push(inheritDrawState(applyAuraParentTransform(node, parent), ancestors));
       if (captureVisits) visits.push({ node });
     }
     return visits;

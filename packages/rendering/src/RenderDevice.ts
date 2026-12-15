@@ -675,6 +675,7 @@ export interface LdrPostprocessPresentationOptions {
 }
 
 export interface DrawCommand<TUniform extends RecursiveUniformValue = UniformValue> {
+  readonly bundleGroup?: { readonly revision: number };
   readonly label?: string;
   readonly topology: PrimitiveTopology;
   readonly renderState?: RenderCommandState;
@@ -829,6 +830,11 @@ export interface PendingProgramDraw {
 }
 
 export interface RenderDeviceDiagnostics {
+  readonly deviceCapabilities?: import("./DeviceRuntime").DeviceCapabilities;
+  readonly passSurfaces?: readonly import("./DeviceRuntime").PassSurface[];
+  /** Live retained shader modules and compiled render pipelines (linked programs on GL). */
+  readonly shaderModules?: number;
+  readonly pipelines?: number;
   /** Actual work for this view. Analytic fallback allocates no froxel slices. */
   readonly volumetricFog?: {
     readonly mode: "analytic" | "froxel-medium" | "froxel-high";
@@ -1118,6 +1124,10 @@ export interface ViewLoadOps {
 }
 
 export interface RenderDevice {
+  beginPassObservation?(name: string): (failed: boolean) => void;
+  prepareTexture?(texture: Texture): void;
+  resetState?(): void;
+  withExternalContext?<T>(action: (gl: WebGL2RenderingContext) => T): T;
   readonly maxShadowAtlasSize?: number;
   /** Clear selected aspects inside the current scissor. */
   clearView?(color: readonly [number, number, number, number], ops: ViewLoadOps): void;

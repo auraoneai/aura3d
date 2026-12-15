@@ -54,6 +54,8 @@ export function itemReportsTransmissionLobe(item: RenderItem): boolean {
 /** Values describe the current frame's submitted capture, not GPU completion. */
 export interface Prd04TransmissionDiagnostics {
   readonly targetActive: boolean;
+  readonly width?: number;
+  readonly height?: number;
   readonly format: "rgba16f" | "rgba32f" | "rgba8" | null;
   readonly mipCount: number;
   readonly scale: number | null;

@@ -963,6 +963,9 @@ export interface AuraRendererInfo {
   };
   readonly memory: {
     readonly geometries: number;
+    readonly buffers?: number;
+    readonly shaderModules?: number;
+    readonly pipelines?: number;
     readonly textures: number;
     readonly renderTargets?: number;
     readonly programs?: number;
@@ -976,6 +979,10 @@ export interface AuraRendererInfo {
 
 /** SR-07 (L7): `app.precompile()` result — how many programs/materials compiled ahead of first frame. */
 export interface AuraPrecompileResult {
+  readonly maxGeneratedVariantsPerView?: number | null;
+  readonly variants?: readonly { readonly view: number; readonly key: string; readonly ready: boolean;
+    readonly kind: "program" | "pipeline"; readonly fallbackReason?: string }[];
+  readonly fallbackReasons?: readonly string[];
   readonly compiledPrograms: number;
   readonly durationMs: number;
 }

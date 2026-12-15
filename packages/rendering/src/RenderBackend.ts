@@ -6,6 +6,8 @@ import type { WebGPULike } from "./WebGPUDevice";
 import type { TextureBudgetPolicy } from "./textures/TextureBudget";
 
 export interface RenderBackendOptions {
+  /** Borrow an existing WebGL2 context on this exact canvas until disposal. The host retains ownership. */
+  readonly context?: WebGL2RenderingContext;
   readonly backend?: RenderBackendKind;
   readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
   readonly antialias?: boolean;
@@ -30,6 +32,9 @@ export interface RenderBackendOptions {
 
 export async function createRenderDevice(options: RenderBackendOptions = {}): Promise<RenderDevice> {
   const backend = options.backend ?? "webgl2";
+  if (options.context !== undefined && backend !== "webgl2") {
+    throw new RenderDeviceError("A borrowed context requires WebGL2", "CONTEXT_BACKEND_CONFLICT");
+  }
   if (backend === "mock") {
     return new MockRenderDevice();
   }
@@ -37,7 +42,7 @@ export async function createRenderDevice(options: RenderBackendOptions = {}): Pr
     if (!options.canvas) {
       throw new RenderDeviceError("WebGL2 backend requires a canvas", "MISSING_CANVAS");
     }
-    const webglOptions: WebGL2DeviceOptions = { canvas: options.canvas };
+    const webglOptions: WebGL2DeviceOptions = { canvas: options.canvas, ...(options.context !== undefined ? { context: options.context } : {}) };
     if (options.antialias !== undefined) {
       Object.assign(webglOptions, { antialias: options.antialias });
     }

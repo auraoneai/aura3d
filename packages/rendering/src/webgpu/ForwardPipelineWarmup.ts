@@ -43,7 +43,7 @@ export function forwardPipelineWarmRequests(
     for (const features of collectWarmupFeatures({ ...input, materials: variants, includeDepth: false }, tier)) {
       const shader = peek.call(cache, features);
       if (!shader) continue;
-      requests.push({ shader, vertexFormat: item.geometry.vertexBuffer.format, topology, renderState, target: null, canvasSize });
+      requests.push({ drawId: item.label ?? base.name, shader, vertexFormat: item.geometry.vertexBuffer.format, topology, renderState, target: null, canvasSize });
     }
   }
   return requests;

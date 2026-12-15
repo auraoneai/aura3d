@@ -787,7 +787,7 @@ describe("depth geometry transforms", () => {
       expect(uniforms.get("u_a3dClipModel")).toEqual(model);
       expect(uniforms.get("u_instanceMatrices")).toEqual(new Float32Array(instance));
       expect(uniforms.get("u_a3dClipGroupCount")).toBe(2);
-      expect(Array.from(uniforms.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+      expect(Array.from(uniforms.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
       const skinned = transform(uniforms.get("u_jointMatrices") as Float32Array, [...uploaded, 1]);
       const geometryLocal = transform(uniforms.get("u_geometryMatrix") as readonly number[], skinned);
       const placed = transform(uniforms.get("u_instanceMatrices") as Float32Array, geometryLocal);

@@ -31,7 +31,7 @@ import { ssrReceivers } from "./SsrReceivers";
 import { hasSsrGuides } from "./SsrMaterialGuides";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { getRenderAttachmentIdentity, RenderDeviceError, validateRenderAttachmentAccess, type RenderTarget } from "../RenderDevice";
-import { reportShaderFailure, shaderFailureStoreFor } from "../ShaderFailures";
+import { reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor } from "../ShaderFailures";
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import {
   registeredPostPasses,
@@ -554,6 +554,9 @@ function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fr
   if (vertex !== VERTEX) key += `:vertex:${vertex}`;
   const cached = state.programs.get(key);
   if (cached) return cached;
+  const store = shaderFailureStoreFor(state.device);
+  const mode = resolveShaderFailureMode(rendererQrFlags(state.device).on("A3D_QR_STRICT"), store);
+  const consequence = mode === "throw" ? "Strict mode: failing the frame." : "The post stage falls back to the legacy chain.";
   const compile = (type: number, source: string): WebGLShader => {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source);
@@ -566,11 +569,9 @@ function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fr
         { code: "SHADER_COMPILE_FAILED", details: { log: log ?? "", stage: type === gl.VERTEX_SHADER ? "vertex" : "fragment" } },
         { name: `post:${key}`, shaderKey: `post:${key}` },
         { vertex, fragment },
-        "skip",
-        "The post stage falls back to the legacy chain; the failing pass is not applied.",
-        shaderFailureStoreFor(state.device)
+        mode, consequence, store
       );
-      throw new RenderDeviceError(`v2 post shader compile failed: ${log}`, "POST_GRAPH_V2_UNSUPPORTED", { key });
+      throw new RenderDeviceError(`v2 post shader compile failed: ${log}`, mode === "throw" ? "CUSTOM_POST_SHADER_FAILED" : "POST_GRAPH_V2_UNSUPPORTED", { key });
     }
     return shader;
   };
@@ -591,11 +592,9 @@ function program(state: PostV2State, gl: WebGL2RenderingContext, key: string, fr
       { code: "SHADER_LINK_FAILED", details: { log: log ?? "" } },
       { name: `post:${key}`, shaderKey: `post:${key}` },
       { vertex, fragment },
-      "skip",
-      "The post stage falls back to the legacy chain; the failing pass is not applied.",
-      shaderFailureStoreFor(state.device)
+      mode, consequence, store
     );
-    throw new RenderDeviceError(`v2 post program link failed: ${log}`, "POST_GRAPH_V2_UNSUPPORTED", { key });
+    throw new RenderDeviceError(`v2 post program link failed: ${log}`, mode === "throw" ? "CUSTOM_POST_SHADER_FAILED" : "POST_GRAPH_V2_UNSUPPORTED", { key });
   }
   state.programs.set(key, prog);
   return prog;

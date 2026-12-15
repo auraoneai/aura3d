@@ -265,7 +265,7 @@ uniform float u_baseColorTextureRotation;
 in vec3 v_a3dClipLocal;
 in vec3 v_a3dClipWorld;
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 #endif
 #if A3D_DEPTH_LOGARITHMIC
@@ -295,7 +295,7 @@ void main() {
 #if A3D_DEPTH_CLIPPING
   // Each group keeps all (intersection) or any (union) of its retained
   // half-spaces; the global and material groups themselves are ANDed.
-  for (int groupIndex = 0; groupIndex < 2; groupIndex++) {
+  for (int groupIndex = 0; groupIndex < 8; groupIndex++) {
     if (float(groupIndex) >= u_a3dClipGroupCount) break;
     vec4 group = u_a3dClipGroups[groupIndex];
     vec3 point = group.w > 0.5 ? v_a3dClipLocal : v_a3dClipWorld;
@@ -758,7 +758,7 @@ export function prd02DepthVariantDefines(
     A3D_DEPTH_ALPHA_UV1: alpha.map === 1 ? 1 : 0,
     A3D_DEPTH_ALPHA_VERTEX: alpha.vertex ? 1 : 0,
     A3D_DEPTH_ALPHA_MEMBER: alpha.member ? 1 : 0,
-    A3D_DEPTH_INSTANCE_ATTR: 0,
+    A3D_DEPTH_INSTANCE_ATTR: key.instanced && key.features["prd02.depthInstanceAttr"] !== undefined ? 1 : 0,
     A3D_DEPTH_CLIPPING: clipping ? 1 : 0,
     A3D_DEPTH_LOGARITHMIC: logarithmic ? 1 : 0,
     A3D_DEPTH_WORLD: clipping || logarithmic ? 1 : 0
@@ -819,7 +819,7 @@ export function prd02DepthWgsl(
   if (world) bindings.push({ name: "u_a3dClipModel", kind: "mat4" });
   if (clipping) bindings.push(
     { name: "u_a3dClipPlanes", kind: "vec4", arrayLength: 8 },
-    { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 2 },
+    { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 8 },
     { name: "u_a3dClipGroupCount", kind: "float" }
   );
   if (logarithmic) bindings.push({ name: "u_a3dLogDepthView", kind: "mat4" }, { name: "u_a3dLogDepthRange", kind: "vec2" });
@@ -949,7 +949,7 @@ ${logarithmic ? "struct FragmentOutput { @location(0) color: vec4<f32>, @builtin
   depthAlpha *= textureSample(u_baseColorTextureTexture, u_baseColorTextureSampler, depthUv).a;` : ""}
   ${alphaOptions.member ? "depthAlpha *= aura.u_a3dPackedLoopColor.a;" : ""}
   if (depthAlpha < aura.u_alphaCutoff) { discard; }` : ""}
-  ${clipping ? `for (var g = 0u; g < 2u; g++) {
+  ${clipping ? `for (var g = 0u; g < 8u; g++) {
     if (f32(g) >= aura.u_a3dClipGroupCount) { break; }
     let group = aura.u_a3dClipGroups[g];
     let point = select(input.worldPosition, input.localPosition, group.w > 0.5);

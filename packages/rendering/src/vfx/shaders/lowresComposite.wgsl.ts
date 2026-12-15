@@ -33,6 +33,7 @@ fn viewDepth(uv: vec2<f32>) -> f32 {
   let pixel = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1));
   let raw = textureLoad(u_sceneDepthTexture, pixel, 0);
   let p = aura.u_depthLinearize;
+  if (p.w == 2.0) { return p.x * pow(p.y / p.x, raw); }
   let d = select(raw, 1.0 - raw, p.w > 0.5);
   if (p.z > 0.5) { return mix(p.x, p.y, d); }
   return p.x * p.y / max(mix(p.y, p.x, d), 1e-6);

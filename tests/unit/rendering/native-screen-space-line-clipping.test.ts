@@ -78,7 +78,7 @@ describe("screen-space line clipping source contract", () => {
         expect(program.reflection.uniforms.has(name)).toBe(true);
       }
       expect(program.reflection.uniformDetails.get("u_a3dClipPlanes")?.arraySize).toBe(8);
-      expect(program.reflection.uniformDetails.get("u_a3dClipGroups")?.arraySize).toBe(2);
+      expect(program.reflection.uniformDetails.get("u_a3dClipGroups")?.arraySize).toBe(8);
     } finally { device.dispose(); }
   });
 
@@ -90,7 +90,7 @@ describe("screen-space line clipping source contract", () => {
     for (const code of modules) {
       expect(code).toContain("u_a3dClipInverseLineTransform: mat4x4<f32>");
       expect(code).toContain("u_a3dClipPlanes: array<vec4<f32>, 8>");
-      expect(code).toContain("u_a3dClipGroups: array<vec4<f32>, 2>");
+      expect(code).toContain("u_a3dClipGroups: array<vec4<f32>, 8>");
     }
     expect(vertex.indexOf("aura.u_a3dClipInverseLineTransform * clip"))
       .toBeLessThan(vertex.indexOf("out.position = vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);"));
