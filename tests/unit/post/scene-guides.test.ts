@@ -5,14 +5,14 @@ import { generateProgramImpl } from "../../../packages/rendering/src/program/Pro
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import { createSceneOutputs } from "../../../packages/engine/src/agent-api/post/sceneOutputs";
 import { scenePass, type ScenePassOptions } from "../../../packages/engine/src/agent-api/post/scenePass";
-import type { Renderer, RenderItem, RenderTarget } from "@aura3d/rendering";
+import type { RenderDeviceDiagnostics, Renderer, RenderItem, RenderTarget } from "@aura3d/rendering";
 
 const channels = ["id", "normal", "velocity", "material"] as const;
 const transform = (x: number) => [1,0,0,0, 0,1,0,0, 0,0,1,0, x,0,0,1];
 
 function fixtures() {
   const device = {
-    kind: "webgpu", deviceCapabilities: { limits: { maxColorAttachments: 2 } },
+    kind: "webgpu", getDiagnostics: () => ({ deviceCapabilities: { limits: { maxColorAttachments: 2 } } }),
     createRenderTarget: (data: { colorAttachments: { format: string }[] }) =>
       ({ ...data, colorTextures: data.colorAttachments, colorTexture: data.colorAttachments[0], dispose: vi.fn() })
   };
@@ -54,6 +54,21 @@ describe("scene guide planes", () => {
     expect(session.planes()).toHaveLength(0);
     session.draw(scene(0.3), destination, draw);
     expect(items[10]![0]!.sceneGuide!.previousClip[12]).toBe(0);
+  });
+
+  it("withholds pending surfaces while reporting the actual submitted draws", () => {
+    const { renderer, destination, scene } = fixtures();
+    const cost = vi.fn();
+    const session = createSceneOutputs(renderer, { channels, onCost: cost });
+    let calls = 0;
+    const result = session.draw(scene(0), destination, (_, report) => {
+      calls++;
+      report?.({ drawCalls: calls, pendingProgramDraws: { count: calls === 3 ? 1 : 0, draws: [] } } as unknown as RenderDeviceDiagnostics);
+      return destination;
+    });
+    expect(result).toEqual({});
+    expect(session.planes()).toHaveLength(0);
+    expect(cost).toHaveBeenCalledWith(expect.objectContaining({ submittedAuxiliaryDraws: 10 }));
   });
 
   it("limits custom writers to the device budget and rejects duplicate IDs", () => {

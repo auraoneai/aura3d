@@ -1,5 +1,5 @@
 import { sceneAttachments, type SceneOutputOptions } from "./sceneOutputs.js";
-import type { CameraLike, Renderer, RendererInput, RenderItem, RenderMaterial, RenderSource, RenderTarget } from "@aura3d/rendering";
+import type { CameraLike, RenderDeviceDiagnostics, Renderer, RendererInput, RenderItem, RenderMaterial, RenderSource, RenderTarget } from "@aura3d/rendering";
 import type { AuraCustomPostPass } from "../../contracts/post.js";
 import { withDefaultPostPassAnchor } from "./postChain.js";
 
@@ -29,7 +29,7 @@ export function snapshotScenePass(options: ScenePassOptions): ScenePassOptions {
 }
 
 /** Passes draw before the main frame. Never enter a renderer recursively from inside its own post stages. */
-export function drawScenePass(options: ScenePassOptions): RenderTarget {
+export function drawScenePass(options: ScenePassOptions, report?: (frame: RenderDeviceDiagnostics) => void): RenderTarget {
   const target = typeof options.destination === "function" ? options.destination() : options.destination;
   if (!target || target.disposed || target.colorTexture.disposed || target.depthOnly || (target.dimension ?? "2d") !== "2d") {
     throw new Error(`POSTPROCESS_SCENE_DESTINATION_INVALID:${options.viewKey}`);
@@ -73,9 +73,10 @@ export function drawScenePass(options: ScenePassOptions): RenderTarget {
         camera: options.camera, target, ...(options.viewport ? { viewport: options.viewport } : {}),
         loadOps: { color: "clear", depth: "clear", stencil: "clear", clearColor: [0, 0, 0, 0] } });
     }
-    options.renderer.render({ source, camera: options.camera, target,
+    const frame = options.renderer.render({ source, camera: options.camera, target,
       ...(options.viewport ? { viewport: options.viewport } : {}),
       ...(options.stencilWriter ? { loadOps: { color: "load", depth: "load", stencil: "load" } as const } : options.clear ? { loadOps: options.clear } : {}) });
+    if (frame) report?.(frame);
   } finally {
     if (device && previous !== undefined && device.getRenderTarget?.() !== previous) device.setRenderTarget(previous);
     if (convention && convention !== device?.getDepthConvention?.()) device?.setDepthConvention?.(convention);

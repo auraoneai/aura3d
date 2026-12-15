@@ -750,9 +750,16 @@ export class Prd03PostSurface implements AuraPostSurface {
           }
           if (!scene) return;
           const frame = outputs ? snapshotScenePass(scene) : scene;
-          const target = drawScenePass(frame);
-          outputs?.draw(frame, target, drawScenePass);
-          sceneTexture = target.colorTexture;
+          let pending = false;
+          try {
+            const target = drawScenePass(frame, result => { pending = !!result.pendingProgramDraws?.count; });
+            if (outputs && pending) { outputs.reset(); return; }
+            outputs?.draw(frame, target, drawScenePass);
+            if (!outputs || outputs.planes().length) sceneTexture = target.colorTexture;
+          } catch (error) {
+            outputs?.reset();
+            throw error;
+          }
         } else outputs?.reset();
       };
       try {

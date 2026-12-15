@@ -1,6 +1,6 @@
 import { sceneGuideHistory } from "./sceneGuides.js";
 import type { RenderItem, RenderMaterial, Renderer, RenderTarget, Texture } from "@aura3d/rendering";
-import type { ScenePassOptions } from "./scenePass.js";
+import type { drawScenePass, ScenePassOptions } from "./scenePass.js";
 
 /**
  * ID is little-endian RGBA8. Normal stores view-space N * (1 + metallic) and
@@ -22,7 +22,7 @@ export interface SceneOutputOptions {
   readonly objectId?: (item: RenderItem, instance: number) => number;
   /** Optional custom MRT writer. Without it, use the original masked or opaque PBR draw for each guide. */
   readonly material?: (attachments: readonly SceneAttachment[]) => RenderMaterial;
-  readonly onCost?: (cost: { sceneDraws: number; auxiliaryDraws: number; bytesPerPixel: number; auxiliaryItemDraws?: number }) => void;
+  readonly onCost?: (cost: { sceneDraws: number; auxiliaryDraws: number; bytesPerPixel: number; auxiliaryItemDraws?: number; submittedAuxiliaryDraws?: number }) => void;
 }
 
 export function sceneAttachments(options: SceneOutputOptions): SceneAttachment[] {
@@ -39,7 +39,7 @@ export function createSceneOutputs(renderer: Pick<Renderer, "device">, options: 
   const device = renderer.device;
   // WebGPU's scissored clear is a single-output draw.
   const history = sceneGuideHistory();
-  const limits = device.deviceCapabilities?.limits;
+  const limits = device.getDiagnostics?.().deviceCapabilities?.limits;
   const limit = !options.material || (scopedViewport && device.kind === "webgpu") ? 1 : Math.min(
     options.maxAttachments ?? 4, limits?.maxColorAttachments ?? 4, limits?.MAX_DRAW_BUFFERS ?? 4,
     Math.floor((limits?.maxColorAttachmentBytesPerSample ?? 32) / 8));
@@ -70,12 +70,14 @@ export function createSceneOutputs(renderer: Pick<Renderer, "device">, options: 
   return {
     dispose, reset,
     planes: () => published,
-    draw(scene: ScenePassOptions, color: RenderTarget, render: (options: ScenePassOptions) => RenderTarget) {
+    draw(scene: ScenePassOptions, color: RenderTarget, render: typeof drawScenePass) {
       const textures: Record<string, Texture> = {};
       published.length = 0;
       try {
         if (scene.stencilWriter) throw new Error("POST_SCENE_STENCIL_OUTPUTS");
         const prepared = options.material ? undefined : history.prepare({ ...scene, outputs: options }, color);
+        let submitted: number | undefined;
+        let pending = false;
         for (const group of groups) {
           const { attachments } = group;
           let target = group.target;
@@ -98,12 +100,17 @@ export function createSceneOutputs(renderer: Pick<Renderer, "device">, options: 
             renderItems: prepared.objects.map(item => ({ ...item, sceneGuide: { ...item.sceneGuide!, channel } }))
           } : scene.scene;
           render({ ...settings, scene: source, destination: target, ...(group.material ? { override: group.material } : {}),
-            clear: { color: "clear", depth: "clear", clearColor: [0, 0, 0, 0] } });
+            clear: { color: "clear", depth: "clear", clearColor: [0, 0, 0, 0] } }, frame => {
+            submitted = (submitted ?? 0) + frame.drawCalls;
+            if (frame.pendingProgramDraws?.count) pending = true;
+          });
           attachments.forEach(({ channel }, index) => { published.push({ target, index }); textures[`a3d_scene_${channel}`] = planes[index]!; });
         }
-        prepared?.commit();
-        options.onCost?.({ ...(prepared ? { auxiliaryItemDraws: prepared.objects.length * groups.length } : {}), sceneDraws: 1 + groups.length, auxiliaryDraws: groups.length,
+        options.onCost?.({ ...(submitted !== undefined ? { submittedAuxiliaryDraws: submitted } : {}), ...(prepared ? { auxiliaryItemDraws: prepared.objects.length * groups.length } : {}), sceneDraws: 1 + groups.length, auxiliaryDraws: groups.length,
           bytesPerPixel: channels.reduce((sum, c) => sum + (c.format === "rgba8" ? 4 : 8), 0) });
+        // Pending programs may leave the previous image untouched. Never publish a partial set.
+        if (pending) { reset(); return {}; }
+        prepared?.commit();
         return textures;
       } catch (error) {
         dispose();

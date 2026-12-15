@@ -2229,13 +2229,13 @@ export class ForwardPass extends BaseRenderPass {
     if (!combined && !preflight) this.applyLightUniforms(material, photometric?.selection.packed ?? projected?.selection.packed);
     let shader: RenderShaderProgram | undefined;
     const clippedLine = clipping.groups.length > 0 && baseMaterial instanceof ScreenSpaceLineMaterial;
-    const knownFailure = clippedLine || photometric || projected || this.options.weightedTransparency ? undefined : this.shaderFailureOutcome(baseMaterial, device, item);
+    const knownFailure = item.sceneGuide || clippedLine || photometric || projected || this.options.weightedTransparency ? undefined : this.shaderFailureOutcome(baseMaterial, device, item);
     if (knownFailure !== undefined && selective?.enabled) invalidateSelectiveBloomFrame(selective, "shader-failure");
     if (knownFailure === undefined) {
       try {
         shader = this.getShader(baseMaterial, device, item, clipping, photometric, projected, staticCapture);
       } catch (error) {
-        if (this.options.weightedTransparency) throw error;
+        if (item.sceneGuide || this.options.weightedTransparency) throw error;
         if (this.options.nativeDepthCoverage) throw error;
         if (combined && isShaderFailureError(error)) return false;
         if (clipping.groups.length > 0) throw error;
