@@ -1,3 +1,4 @@
+import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
 import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
 import { Geometry } from "./Geometry";
@@ -95,7 +96,7 @@ import { SkinningPaletteUploadManager, applyGpuMorphUniforms, resolveRenderGeome
 import { resolveContactShadowMask, type ContactShadowMaskScope } from "./forward/contactShadowMaskStore.js";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, applyClusteredLightingUniforms, applyForwardLocalShadowUniforms, applyForwardShadowMapUniforms, resolveForwardClusteredLighting, selectForwardShadowMap, DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, packForwardShadowPcfSamples, prd02ShadowStrengthDefault } from "./forward/Lighting.js";
 import { applyShadowPcfTapTier } from "./shadows/ShadowFilterTier";
-import { createForwardDrawCommand, flushMultiDrawQueue, submitDraw } from "./forward/DrawSubmit.js";
+import { createForwardDrawCommand, flushMultiDrawQueue, submitDraw, submitMaterialFaces } from "./forward/DrawSubmit.js";
 import { bindVelocityUniforms, isReplaySafeVelocityBinder, velocityFramePrepared } from "./forward/Velocity.js";
 import { A3D_INSTANCE_EMISSIVE_ATTRIBUTE, isInstanceColorReplaySafeFeature, isStockInstanceColorTargetFeature, materialInstanceColorTarget, registerInstanceColorTargetFeature } from "./shaders/chunks/instance_color_target.glsl";
 import { PRD02_IBL_SHADER_FEATURE } from "./shaders/Prd02IblFeature";
@@ -2316,7 +2317,7 @@ export class ForwardPass extends BaseRenderPass {
     }
     const usesGeometryMatrix = shader.reflection.uniforms.has("u_geometryMatrix")
       && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial && baseMaterial.graphSourcesPristine));
-    if (item.instanceTransforms && baseMaterial.renderState.cullMode !== "none" && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
+    if (item.instanceTransforms && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
       for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
         this.drawItem(device, expanded);
@@ -2836,6 +2837,7 @@ export class ForwardPass extends BaseRenderPass {
           }
         }
         const drawBindings = { item, vertexBuffer: submittedVertex,
+          mirrored: pipeline.renderState.forceSinglePass === false && renderItemHasNegativeHandedness(item, usesGeometryMatrix),
           vertexBuffers: submittedVertices, indexBuffer: submittedIndex, drawRange: submittedRange, uniforms, instanceBinding, nativeStorageBindings,
           checked: (receiverContactIndex >= 0 && device.kind === "webgpu") || Boolean(this.options.nativeDepthCoverage) };
         if (staticCapture) {
@@ -2861,7 +2863,8 @@ export class ForwardPass extends BaseRenderPass {
               combinedUniforms.set(name, value);
             }
             const command = createForwardDrawCommand(pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings);
-            device.drawPortable({ ...command, uniforms: combinedUniforms }, drawBindings.checked);
+            submitMaterialFaces(command, pipeline.renderState, drawBindings.mirrored,
+              face => device.drawPortable!({ ...face, uniforms: combinedUniforms }, drawBindings.checked));
           } else if (generated && this.lastProgramFeatures?.features[SSR_GUIDES] === true) {
             submitSsrDraw(device, () => submitDraw(device, pipeline, submittedGeometry, instanceBinding.count, submittedRange, drawBindings));
           } else {
@@ -3278,7 +3281,7 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
     const options = this.options;
-    const input = !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
+    const input = !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
@@ -3370,6 +3373,14 @@ export class ForwardPass extends BaseRenderPass {
     // Plain look on the direct path: the same Khronos PBR Neutral curve the output pass runs for it.
     if (this.options.outputColorSpace === "srgb" && device.kind === "webgl2" && directOutputTone(device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
     const selectedFeatures = { ...mf.features, ...selected };
+    const outputPolicy = materialOutputCode(material.renderState);
+    if (outputPolicy) {
+      const format = device.getRenderTarget?.()?.colorTexture?.format;
+      const canTag = (format === "rgba16f" || format === "rgba32f") && mf.alphaMode !== "blend"
+        && !material.renderState.alphaToCoverage && !outputAlphaPreserving(device)
+        && !this.options.nativeDepthCoverage && !this.options.weightedTransparency;
+      if (this.options.outputColorSpace === "srgb" || canTag) selectedFeatures[MATERIAL_OUTPUT] = outputPolicy;
+    }
     // This feature is issued only by the frame-owned checked packet, never by
     // a material or a registered shader feature.
     delete selectedFeatures[PROJECTED_SPOT_FEATURE];

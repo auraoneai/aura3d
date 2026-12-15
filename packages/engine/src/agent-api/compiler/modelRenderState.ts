@@ -14,7 +14,7 @@ import type { AuraMaterialSpec } from "../nodes/types.js";
 import { lowerMaterialRenderOptions, materialCullMode, type MaterialRenderOptionSource } from "./materialRenderState.js";
 
 /** The override fields this module reads; `AuraModelMaterialOverride` and `AuraMaterialSpec` both carry them. */
-export const MODEL_RENDER_STATE_KEYS = ["depthTest", "depthFunc", "depthWrite", "polygonOffset", "colorWrite", "stencil", "blendEquation", "side"] as const;
+export const MODEL_RENDER_STATE_KEYS = ["forceSinglePass", "dithering", "toneMapped", "depthTest", "depthFunc", "depthWrite", "polygonOffset", "colorWrite", "stencil", "blendEquation", "side"] as const;
 
 /** A preset builder records the options it filled in itself here; only authored options reach an imported model. */
 const PRESET_DEFAULTS = Symbol.for("aura3d.presetDefaults");

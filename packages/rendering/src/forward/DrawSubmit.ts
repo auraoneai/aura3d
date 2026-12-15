@@ -17,6 +17,7 @@ export interface SubmitDrawBindings {
   readonly nativeStorageBindings?: DrawCommand["nativeStorageBindings"];
   /** Require an actual native submission; such a draw cannot be deferred. */
   readonly checked?: boolean;
+  readonly mirrored?: boolean;
   readonly instanceBinding: { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[] };
 }
 
@@ -56,6 +57,19 @@ export function createForwardDrawCommand(
   return command;
 }
 
+/** Split only explicitly layered, blended triangles at submission, after sorting. */
+export function submitMaterialFaces(
+  command: DrawCommand, state: RenderPipeline["renderState"], mirrored: boolean, draw: (command: DrawCommand) => void
+): void {
+  if (state.forceSinglePass !== false || state.cullMode !== "none" || command.topology !== "triangles" ||
+      !(state.blend || (state.blendMode !== undefined && state.blendMode !== "opaque"))) {
+    draw(command);
+    return;
+  }
+  draw({ ...command, renderState: { ...state, cullMode: mirrored ? "back" : "front" } });
+  draw({ ...command, renderState: { ...state, cullMode: mirrored ? "front" : "back" } });
+}
+
 export function submitDraw(
   device: RenderDevice,
   pipeline: RenderPipeline,
@@ -67,12 +81,12 @@ export function submitDraw(
   const command = createForwardDrawCommand(pipeline, geometry, instanceCount, ranges, bindings);
   if (bindings.checked) {
     if (!device.drawChecked) throw new RenderDeviceError("Checked forward submission is unavailable", "FORWARD_CHECKED_SUBMISSION_UNAVAILABLE", { label: bindings.item.label });
-    device.drawChecked(command);
+    submitMaterialFaces(command, pipeline.renderState, !!bindings.mirrored, face => device.drawChecked!(face));
     return;
   }
   // Submit each logical draw immediately. Deferred batching can run an earlier
   // draw after a later callback and bypass a public device.draw override.
-  device.draw(command);
+  submitMaterialFaces(command, pipeline.renderState, !!bindings.mirrored, face => device.draw(face));
 }
 
 /** Compatibility hook for callers that used to flush deferred forward draws. */

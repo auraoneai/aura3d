@@ -41,6 +41,12 @@ export interface StencilState {
 }
 
 export interface RenderState {
+  /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
+  readonly forceSinglePass?: boolean;
+  /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
+  readonly dithering?: boolean;
+  /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
+  readonly toneMapped?: boolean;
   readonly depthTest: boolean;
   readonly depthWrite: boolean;
   readonly cullMode: CullMode;
@@ -86,7 +92,8 @@ export interface RenderState {
 
 /** True when a state uses command-state fields beyond the base material set. */
 export function renderStateHasExtendedCommandFields(state: Partial<RenderState>): boolean {
-  return (state.frontFace !== undefined && state.frontFace !== "ccw")
+  return state.dithering !== undefined || state.toneMapped === false || state.forceSinglePass === false
+    || (state.frontFace !== undefined && state.frontFace !== "ccw")
     || (state.sampleMask !== undefined && state.sampleMask !== 0xffffffff)
     || (state.blendConstant !== undefined && state.blendConstant.some((value) => value !== 0))
     || state.blendedDepthWrite !== undefined
@@ -397,6 +404,9 @@ function validateShaderVariant(variant: string | undefined): string | undefined 
 }
 
 export function validateRenderState(state: RenderState): RenderState {
+  for (const key of ["forceSinglePass", "dithering", "toneMapped"] as const) {
+    if (state[key] !== undefined && typeof state[key] !== "boolean") throw new RangeError(key + " must be a boolean");
+  }
   const blends = state.blend || (state.blendMode !== undefined && state.blendMode !== "opaque");
   // Extended command-state fields share the device contract's validation.
   validateRenderCommandState({

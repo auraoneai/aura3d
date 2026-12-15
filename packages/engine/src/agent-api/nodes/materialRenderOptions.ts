@@ -147,6 +147,12 @@ export interface AuraBlendEquationSpec {
  * ```
  */
 export interface AuraMaterialRenderOptions {
+  /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
+  readonly forceSinglePass?: boolean;
+  /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
+  readonly dithering?: boolean;
+  /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
+  readonly toneMapped?: boolean;
   /** `false` draws the material without testing against the depth buffer (three.js `depthTest`). Default `true`. */
   readonly depthTest?: boolean;
   /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */

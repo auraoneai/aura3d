@@ -2250,7 +2250,8 @@ export function runV2LdrTail(
   /** CCR-03-12 (Phase 6): C-13 custom-pass frame context (source/items/sceneDepth). */
   frameContext?: PostFrameContextBag,
   encodedSurface?: EncodedDisplaySurfaceLease,
-  deferHistory?: (completion: import("../renderer/RendererHost").PostHistoryCompletion) => void
+  deferHistory?: (completion: import("../renderer/RendererHost").PostHistoryCompletion) => void,
+  materialSource?: RenderTarget
 ): void {
   const diagnosticToken = frameContext?.diagnosticToken;
   const recordStage = (stage: string): void => recordPostStage(stage, diagnosticToken);
@@ -2267,6 +2268,17 @@ export function runV2LdrTail(
   const gl = host.gl;
   const state = v2State(host);
   const ldrGl = asGlTarget(ldr);
+  const bindMaterialOutput = (prog: WebGLProgram): void => {
+    gl.uniform1i(gl.getUniformLocation(prog, "u_ditherEnabled"), pipeline.dither === false ? 0 : 1);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_materialEnabled"), materialSource ? 1 : 0);
+    if (materialSource) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, asGlTarget(materialSource).colorHandle);
+      gl.bindSampler(2, null);
+      gl.uniform1i(gl.getUniformLocation(prog, "u_materialScene"), 2);
+      gl.activeTexture(gl.TEXTURE0);
+    } else gl.uniform1i(gl.getUniformLocation(prog, "u_materialScene"), 0);
+  };
   const w = ldr.width, h = ldr.height;
   const vignette = pipeline.vignette as { intensity?: number; smoothness?: number; roundness?: number; color?: unknown } | undefined;
   const grain = pipeline.filmGrain as { intensity?: number; size?: number; luminanceResponse?: number } | undefined;
@@ -2323,6 +2335,7 @@ export function runV2LdrTail(
     gl.bindTexture(gl.TEXTURE_2D, ldrGl.colorHandle);
     bindLut(gl, prog);
     gl.uniform1i(gl.getUniformLocation(prog, "u_source"), 0);
+    bindMaterialOutput(prog);
     gl.uniform1i(gl.getUniformLocation(prog, "u_outputAlphaMode"), outputAlphaMode);
     gl.uniform2f(gl.getUniformLocation(prog, "u_texelSize"), 1 / w, 1 / h);
     gl.uniform2f(gl.getUniformLocation(prog, "u_outputTexel"), 1 / w, 1 / h);
@@ -2545,8 +2558,8 @@ export function runV2LdrTail(
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, asGlTarget(current).colorHandle);
     gl.uniform1i(gl.getUniformLocation(prog, "u_source"), 0);
+    bindMaterialOutput(prog);
     gl.uniform1i(gl.getUniformLocation(prog, "u_outputAlphaMode"), outputAlphaMode);
-    if (p3) gl.uniform1i(gl.getUniformLocation(prog, "u_ditherEnabled"), pipeline.dither ? 1 : 0);
     gl.uniform2f(gl.getUniformLocation(prog, "u_texelSize"), 1 / w, 1 / h);
     gl.uniform1f(gl.getUniformLocation(prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
     gl.uniform1f(gl.getUniformLocation(prog, "u_grainIntensity"), grain?.intensity ?? 0);

@@ -109,9 +109,10 @@ void main() {
 
   float sky = step(u_far * 0.999, fullZ);
   float w;
-  if (hdr.a >= 1.5) {
+  float payload = mod(hdr.a, 4.0);
+  if (payload >= 1.5) {
     // Tagged generated-program pixel: alpha = 2 + f_ind (prd03.indirectFraction).
-    w = clamp(hdr.a - 2.0, 0.0, 1.0);
+    w = clamp(payload - 2.0, 0.0, 1.0);
   } else {
     // Legacy / custom-shader pixel: no f_ind, conservative fallback.
     float luma = dot(hdr.rgb, vec3(0.2126, 0.7152, 0.0722));

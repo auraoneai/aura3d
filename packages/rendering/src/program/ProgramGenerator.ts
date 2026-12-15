@@ -1,3 +1,4 @@
+import { readOutputCode, DISPLAY_TRANSFER_GLSL, MATERIAL_NOISE_GLSL } from "../output/materialOutput";
 /**
  * `program/ProgramGenerator.ts` (PRD-01 §6.4, §8.1, §8.5, §8.7) — C-02 real impl.
  *
@@ -1208,7 +1209,13 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     body.push("  a3dColor = a3dApplyFog(a3dColor, a3dFogDepth, v_worldPosition);");
   }
   if (endHooks.length > 0) body.push(...endHooks.map((s) => indent(s)));
-  if (outputSrgb) body.push("  a3dColor = a3dEncodeForCanvas(a3dColor);");
+  const outputPolicy = readOutputCode(f.features);
+  if (outputSrgb) {
+    body.push("  a3dColor = a3dEncodeForCanvas(a3dColor);");
+    if (outputPolicy % 3 === 2) body.push("  a3dColor += a3dMaterialNoise(gl_FragCoord.xy);");
+  } else if (outputPolicy && f.alphaMode !== "blend") {
+    body.push(`  a3dAlpha += ${4 * outputPolicy}.0;`);
+  }
   // Derivative-based normal, bump and anisotropy shading must run before
   // divergent clipping discards so derivatives remain defined at cut edges.
   body.push("#ifdef A3D_CLIPPING\n  if (a3dClipped) discard;\n#endif");
@@ -1255,7 +1262,8 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(forwardContactHardening(f) ? [SHADOW_CONTACT_HARDENING_CHUNK_GLSL] : []),
     ...(forwardLocalShadowReceive(f) ? [SHADOW_LOCAL_CHUNK_GLSL] : []),
     ...(f.fog !== "none" ? [FOG_DEFAULT_CHUNK_GLSL] : []),
-    ...(outputSrgb ? [f.features[PROGRAM_OUTPUT_TONE_FEATURE] === "neutral" ? OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL : OUTPUT_SRGB_CHUNK_GLSL] : []),
+    ...(outputSrgb && outputPolicy % 3 === 2 ? [MATERIAL_NOISE_GLSL] : []),
+    ...(outputSrgb ? [outputPolicy >= 3 ? DISPLAY_TRANSFER_GLSL : f.features[PROGRAM_OUTPUT_TONE_FEATURE] === "neutral" ? OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL : OUTPUT_SRGB_CHUNK_GLSL] : []),
     ...lobeChunks.mapDeclarations,
     // Lobe pars + feature declarations + every call chunk's requires, in
     // requires-first order (T0-05).

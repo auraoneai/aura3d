@@ -1,3 +1,5 @@
+import { MATERIAL_NOISE_GLSL } from "../output/materialOutput";
+
 /**
  * Legacy WebGL2 LDR postprocess fragment shader, compiled per feature variant.
  *
@@ -51,6 +53,8 @@ uniform int u_toneOperator;
 uniform int u_inputColorSpace;
 uniform int u_outputColorSpace;
 uniform float u_exposure;
+uniform int u_deferMaterialOutput;
+${MATERIAL_NOISE_GLSL}
 uniform float u_whitePoint;
 uniform float u_gamma;
 uniform int u_hasColorGrade;
@@ -298,6 +302,15 @@ float luma(vec3 color) {
 void main() {
   vec3 center = finalColorAt(v_uv);
   float alpha = texture(u_source, clamp(v_uv, vec2(0.0), vec2(1.0))).a;
+#if LDR_TONE
+  if (u_deferMaterialOutput == 0 && alpha >= 4.0) {
+    float code = floor(alpha * 0.25);
+    if (code >= 3.0) center = encodeColor(clamp(texture(u_source, v_uv).rgb, 0.0, 1.0));
+    if (mod(code, 3.0) == 2.0) center += a3dMaterialNoise(gl_FragCoord.xy);
+    outColor = vec4(center, 1.0);
+    return;
+  }
+#endif
 #if LDR_FXAA
   vec3 north = finalColorAt(v_uv + vec2(0.0, -u_texelSize.y));
   vec3 south = finalColorAt(v_uv + vec2(0.0, u_texelSize.y));

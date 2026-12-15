@@ -67,7 +67,7 @@ const CUSTOM_MODEL_SHADER_KEYS = new Set([
   // The graph adapter supplies these paired programs internally.
   "graphDepth", "graphSkinning", "graphStorage",
   // r187 parity (s04): per-material render state.
-  "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
+  "forceSinglePass", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
   // r187 parity (s04b): the wireframe flag, set on the material the actor creates.
   "wireframe"
 ]);

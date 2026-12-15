@@ -316,7 +316,7 @@ export class OutputPass implements OutputPassLike, DisposableResource {
         uniforms.set("u_coverage", new TextureBinding({ name: "u_coverage", texture: coverageTexture, required: true }));
       }
       uniforms.set("u_exposure", options.exposure);
-      uniforms.set("u_dither", options.dithering ? 1 : 0);
+      uniforms.set("u_dither", options.deferMaterialOutput ? -1 : options.dithering ? 1 : 0);
       if (this.device.kind === "webgpu") {
         const outputHeight = output === "canvas" ? this.device.captureState().get("viewportHeight") : output.height;
         if ((typeof outputHeight !== "number" || !Number.isFinite(outputHeight) || outputHeight <= 0) && options.dithering) {

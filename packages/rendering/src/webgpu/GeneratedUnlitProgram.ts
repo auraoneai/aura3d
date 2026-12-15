@@ -1,3 +1,4 @@
+import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_WGSL } from "../output/materialOutput";
 /** Generated forward unlit variants for native WebGPU draws. */
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
 import type { GeneratedPbrDescriptor } from "./GeneratedPbrProgram";
@@ -168,7 +169,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   for (const [name, map] of Object.entries(f.maps)) {
     if (map && (name !== "baseColor" && name !== "emissive" || (map.uvSet !== 0 && map.uvSet !== 1))) unsupported(`maps.${name}`, `map ${name}`);
   }
-  const allowedFeatures = new Set(["a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite"] : [])]);
+  const allowedFeatures = new Set([MATERIAL_OUTPUT, "a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite"] : [])]);
   for (const [name, value] of Object.entries(f.features)) {
     if (value !== false && !allowedFeatures.has(name)) unsupported(`features.${name}`, `feature ${name}`);
     if ((name === "a3d.clipping" || name === "a3d.output.srgb" || name === "a3d.packedLoopColor" || name === PROGRAM_LOG_DEPTH_FEATURE) && typeof value !== "boolean") unsupported(`features.${name}`, `invalid ${name}`);
@@ -267,7 +268,12 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
 }`;
   const textureDecls = resources.map(resource => `@group(0) @binding(${resource.samplerBinding}) var ${resource.uniform}Sampler: sampler;\n@group(0) @binding(${resource.textureBinding}) var ${resource.uniform}Texture: texture_2d<f32>;`).join("\n");
   const uv = (set: 0 | 1): string => set === 0 ? "input.uv" : "input.uv1";
-  const fragment = `${MATERIAL}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap ? MAP_UV : ""}\n${outputSrgb ? OUTPUT : ""}\n${prd07Fog ? prd07FogWgsl() : ""}
+  const policy = readOutputCode(f.features);
+  const transfer = policy >= 3 ? "a3dDisplayTransfer" : "generatedUnlitEncodeOutput";
+  const encoded = transfer + "(color)" + (policy % 3 === 2 ? " + vec3f(a3dMaterialNoise(input.position.xy))" : "");
+  const tag = !outputSrgb && f.alphaMode !== "blend" && !alphaToCoverage && policy ? " + " + (4 * policy) + ".0" : "";
+  const fragment = `${MATERIAL}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap ? MAP_UV : ""}\n${outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT) : ""}
+${outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}\n${prd07Fog ? prd07FogWgsl() : ""}
 struct FragmentInput { @builtin(position) position: vec4f, ${varyings} };
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}
@@ -288,8 +294,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${writesDepthCoverage
     ? `return GeneratedDepthCoverageOutput(vec4f(color, 1.0), vec4f(1.0, 0.0, 0.0, 0.0));` /* depth coverage rejects logarithmic depth (depthCoverageUnsupportedReason) */
     : logDepth
-      ? `return GeneratedLogDepthOutput(vec4f(${outputSrgb ? "generatedUnlitEncodeOutput(color)" : "color"}, ${tagged ? "2.0" : f.alphaMode === "blend" ? "base.a" : alphaToCoverage ? "a3dCoverage" : "1.0"}), generatedUnlitLogFragmentDepth(input.world));`
-      : `return vec4f(${outputSrgb ? "generatedUnlitEncodeOutput(color)" : "color"}, ${tagged ? "2.0" : f.alphaMode === "blend" ? "base.a" : alphaToCoverage ? "a3dCoverage" : "1.0"});`}
+      ? `return GeneratedLogDepthOutput(vec4f(${outputSrgb ? encoded : "color"}, ${tagged ? "2.0" : f.alphaMode === "blend" ? "base.a" : alphaToCoverage ? "a3dCoverage" : "1.0"}${tag}), generatedUnlitLogFragmentDepth(input.world));`
+      : `return vec4f(${outputSrgb ? encoded : "color"}, ${tagged ? "2.0" : f.alphaMode === "blend" ? "base.a" : alphaToCoverage ? "a3dCoverage" : "1.0"}${tag});`}
 }`;
   return Object.freeze<GeneratedUnlitProgram>({ vertex, fragment, vertexEntryPoint: "vs_main", fragmentEntryPoint: "fs_main",
     materialBinding: { group: 0, binding: 0, byteLength: GENERATED_UNLIT_MATERIAL_LAYOUT.size },
@@ -297,7 +303,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     requiredVertexLocations: [0, ...(uv0 ? [2] : []), ...(point ? [3] : []), ...(f.vertexColors ? [4] : []), ...(uv1 ? [7] : [])],
     requiredInstanceLocations: f.instancing ? [8, 9, 10, 11, ...(f.instancing.color ? [12] : [])] : [],
     primitive, rasterTopology: isPoint ? "triangles" : primitive, point, sprite, clipping, packedLoopColor, writesDepthCoverage, logarithmicDepth: logDepth, alphaToCoverage,
-    fog: f.fog as GeneratedUnlitProgram["fog"], prd07Fog: prd07Fog !== undefined, requiresFloatColorAttachment: tagged });
+    fog: f.fog as GeneratedUnlitProgram["fog"], prd07Fog: prd07Fog !== undefined, requiresFloatColorAttachment: tagged || tag !== "" });
 }
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;

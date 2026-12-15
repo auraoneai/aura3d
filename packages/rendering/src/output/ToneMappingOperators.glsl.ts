@@ -270,8 +270,14 @@ void main() {
   // The legacy opaque coverage mix operates on already-composited RGB. It
   // cannot independently tone-map translucent foreground and a raw background.
   vec3 display = mix(clamp(hdr, 0.0, 1.0), TONE_MAP(hdr * u_exposure), a3dCoverage);
+  float materialCode = 0.0;
+#ifndef OUTPUT_ALPHA_PRESERVE
+  if (u_dither >= 0.0) materialCode = floor(scene.a * 0.25);
+  if (materialCode >= 3.0) display = scene.rgb;
+#endif
   vec3 encoded = a3dLinearToSRGB(clamp(a3dOutputGamut(display), 0.0, 1.0));
-  if (u_dither > 0.5) encoded += a3dTriangularNoise(gl_FragCoord.xy) / 255.0;
+  float ditherMode = mod(materialCode, 3.0);
+  if (ditherMode == 2.0 || (ditherMode == 0.0 && u_dither > 0.5)) encoded += a3dTriangularNoise(gl_FragCoord.xy) / 255.0;
 #ifdef OUTPUT_OVERLAY
   encoded = a3dApplyOutputOverlay(encoded, v_uv);
 #endif
@@ -369,7 +375,7 @@ const OUTPUT_COLOR_GRADE_CALL_GLSL = `#ifdef OUTPUT_COLOR_GRADE
 const OUTPUT_MAIN_ANCHOR = "void main() {\n";
 const OUTPUT_CLEAR_CLAMP_ANCHOR = "  vec3 display = mix(clamp(hdr, 0.0, 1.0), TONE_MAP(hdr * u_exposure), a3dCoverage);\n";
 const OUTPUT_CLEAR_CLAMP_REPLACEMENT = "  vec3 display = mix(a3dClampClear(hdr), TONE_MAP(hdr * u_exposure), a3dCoverage);\n";
-const OUTPUT_ENCODE_ANCHOR = "  vec3 encoded = a3dLinearToSRGB(clamp(a3dOutputGamut(display), 0.0, 1.0));\n";
+const OUTPUT_ENCODE_ANCHOR = "  float materialCode = 0.0;\n";
 function spliceOnce(source: string, anchor: string, insert: string): string {
   const index = source.indexOf(anchor);
   if (index < 0 || source.indexOf(anchor, index + 1) >= 0) throw new Error(`Output epilogue anchor must appear exactly once: ${anchor.trim()}`);

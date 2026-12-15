@@ -356,12 +356,15 @@ ${options.overlay ? OUTPUT_OVERLAY_WGSL : ""}${options.colorGrade ? `\n${gradeWg
   ${options.vignette ? "hdr = a3dLinearVignette(hdr, uv);" : ""}
   let coverage = ${coverage};
   // Coverage mixes already-composited light; it cannot independently tone-map foreground and raw background.
-  ${options.colorGrade ? "var" : "let"} display = mix(${clearClamp}, ${toneFunction}(hdr * aura.u_exposure), coverage);${options.colorGrade ? "\n  display = a3dOutputColorGrade(display, uv);" : ""}
+  ${options.colorGrade || alphaMode === "opaque" ? "var" : "let"} display = mix(${clearClamp}, ${toneFunction}(hdr * aura.u_exposure), coverage);${options.colorGrade ? "\n  display = a3dOutputColorGrade(display, uv);" : ""}
+  let materialCode = ${alphaMode === "opaque" ? "select(0.0, floor(scene.a * 0.25), aura.u_dither >= 0.0)" : "0.0"};
+  ${alphaMode === "opaque" ? "if (materialCode >= 3.0) { display = scene.rgb; }" : ""}
   var encoded = a3dLinearToSrgb(clamp(a3dOutputGamut(display), vec3<f32>(0.0), vec3<f32>(1.0)));
   // Match GLSL's bottom-left gl_FragCoord in the full destination framebuffer,
   // independent of the HDR input's size or a sub-viewport's origin.
   let glPixel = vec2<f32>(position.x, aura.u_outputHeight - position.y);
-  if (aura.u_dither > 0.5) { encoded = encoded + vec3<f32>(a3dTriangularNoise(glPixel) / 255.0); }
+  let ditherMode = materialCode % 3.0;
+  if (ditherMode == 2.0 || (ditherMode == 0.0 && aura.u_dither > 0.5)) { encoded = encoded + vec3<f32>(a3dTriangularNoise(glPixel) / 255.0); }
   ${options.overlay ? "encoded = a3dApplyOutputOverlay(encoded, uv);" : ""}
   ${alphaMode !== "opaque" ? "if (scene.a <= 0.0) { encoded = vec3<f32>(0.0); } else { encoded = clamp(encoded, vec3<f32>(0.0), vec3<f32>(1.0)); }" : ""}
   ${alphaMode === "premultiplied" ? "encoded = encoded * clamp(scene.a, 0.0, 1.0);" : ""}

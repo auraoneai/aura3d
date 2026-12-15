@@ -63,6 +63,12 @@ export interface AuraModelMaterialOverride {
   // three.js r187 parity (s04b): per-material render state on an imported material. The types and defaults are the
   // ones of `AuraMaterialSpec` (`agent-api/nodes/materialRenderOptions.ts`). They take effect when the model loads:
   // `handle.materials.setMaterialOverrides` changes scalars, not render state.
+  /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
+  readonly forceSinglePass?: boolean;
+  /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
+  readonly dithering?: boolean;
+  /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
+  readonly toneMapped?: boolean;
   /**
    * `false` draws the material without testing against the depth buffer (three.js `depthTest`).
    *

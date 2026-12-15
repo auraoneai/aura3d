@@ -17,7 +17,7 @@ import type { AuraMaterialSpec } from "./types.js";
  * The render-state option names every wrapped builder accepts. `shadowSide` is lowered by the same function as the
  * others (`lowerMaterialRenderOptions`), so it is carried with them.
  */
-export const MATERIAL_RENDER_OPTION_KEYS = ["depthTest", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation", "shadowSide", "wireframe"] as const;
+export const MATERIAL_RENDER_OPTION_KEYS = ["forceSinglePass", "depthTest", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation", "shadowSide", "wireframe"] as const;
 
 /** One of the render-state option names. */
 export type AuraMaterialRenderOptionKey = (typeof MATERIAL_RENDER_OPTION_KEYS)[number];

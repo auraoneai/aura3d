@@ -392,6 +392,7 @@ const WEBGPU_MIP_AREA_FRAGMENT = `
 // ACES is the WebGL2 output curve (ACES_FILMIC_GLSL): the 1/0.6 viewing scale, the ACES working-gamut rows, Hill's
 // RRT+ODT fit and the display rows, so a WebGPU frame tone-maps like the default backend.
 const WEBGPU_NATIVE_TONE_FRAGMENT = `
+${MATERIAL_NOISE_WGSL}
 fn a3dNativeRows(v: vec3<f32>, r0: vec3<f32>, r1: vec3<f32>, r2: vec3<f32>) -> vec3<f32> {
  return vec3<f32>(dot(r0, v), dot(r1, v), dot(r2, v));
 }
@@ -422,7 +423,10 @@ ${WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL}
 @group(0) @binding(0) var<uniform> params: vec4<f32>;
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var source: texture_2d<f32>;
-@fragment fn fs_tone(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+@group(0) @binding(3) var originalScene: texture_2d<f32>;
+@fragment fn fs_tone(@location(0) uv: vec2<f32>, @builtin(position) pos: vec4f) -> @location(0) vec4<f32> {
+ let raw = textureLoad(originalScene, vec2i(pos.xy), 0);
+ let code = floor(raw.a * 0.25);
  let sample = textureSample(source, linearSampler, uv);
  var c = max(sample.rgb * params.x / params.w, vec3<f32>(0.0));
  if (params.y > 7.5) { c = a3dNativeToneNeutralKhronos(c); }
@@ -433,8 +437,10 @@ ${WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL}
  else if (params.y > 2.5) { let toe=max(c-vec3<f32>(0.004),vec3<f32>(0.0)); c=min((toe*(6.2*toe+vec3<f32>(0.5)))/(toe*(6.2*toe+vec3<f32>(1.7))+vec3<f32>(0.06)),c*1.08); }
  else if (params.y > 1.5) { c = a3dNativeToneAces(c); }
  else if (params.y > 0.5) { c = c / (vec3<f32>(1.0) + c); }
+ if (code >= 3.0) { c = max(raw.rgb, vec3f(0.0)); }
  if (params.z > 0.5) { c = select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), c * 12.92, c <= vec3<f32>(0.0031308)); }
- return vec4<f32>(c, sample.a);
+ if (code % 3.0 == 2.0) { c += vec3f(a3dMaterialNoise(pos.xy)); }
+ return vec4<f32>(c, min(sample.a, 1.0));
 }`;
 // The matrix converts linear sRGB primaries to linear Display-P3. Both
 // encodings then use the same nonlinear output transfer on unorm canvases.
@@ -7214,9 +7220,11 @@ export class WebGPUDevice implements RenderDevice {
           const toneOutputNative = displayP3 ? this.requireP3ResolvedColor(target, false) : undefined;
           this.runWebGPUFullscreenPass({ label: "webgpu-tone", fragment: displayP3 ? WEBGPU_NATIVE_TONE_P3_FRAGMENT : WEBGPU_NATIVE_TONE_FRAGMENT, entryPoint: "fs_tone",
             uniforms: new Float32Array([exposure, operatorId, tone.outputColorSpace === "srgb" || displayP3 || (!options.outputTarget && tone.outputColorSpace === undefined) ? 1 : 0, whitePoint]),
-            views: [toneSource.nativeView], target,
+            views: [toneSource.nativeView, postSource.nativeView], target,
             ...(displayP3 ? { protectedSubmission: true,
-              accesses: [{ resource: toneSourceNative!, mode: "read" as const }, { resource: toneOutputNative!, mode: "write" as const }],
+              accesses: [{ resource: toneSourceNative!, mode: "read" as const },
+                ...(postSource === toneSource ? [] : [{ resource: this.requireP3ResolvedColor(postSource, true), mode: "read" as const }]),
+                { resource: toneOutputNative!, mode: "write" as const }],
               beforeSubmit: () => {
                 if (this.requireP3ResolvedColor(toneSource, true) !== toneSourceNative || this.requireP3ResolvedColor(target, false) !== toneOutputNative) {
                   throw new RenderDeviceError("Display-P3 tone resources changed before submission", "WEBGPU_PRESENTATION_STALE");

@@ -103,11 +103,12 @@ fn fs_gtao_apply(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4<
 
   let sky = step(u_params.far * 0.999, full_z);
   var w: f32;
-  if (hdr.a >= 1.5) {
+  let payload = hdr.a % 4.0;
+  if (payload >= 1.5) {
     // Tagged generated-program pixel: alpha = 2 + f_ind.
-    w = clamp(hdr.a - 2.0, 0.0, 1.0);
+    w = clamp(payload - 2.0, 0.0, 1.0);
   } else if (u_params.ao_indirect_fraction != 0) {
-    w = clamp(hdr.a, 0.0, 1.0);
+    w = clamp(payload, 0.0, 1.0);
   } else {
     let luma = dot(hdr.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
     w = u_params.ao_fallback_strength * step(luma, 4.0);

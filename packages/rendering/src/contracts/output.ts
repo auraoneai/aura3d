@@ -12,6 +12,8 @@ export interface OutputPassOptions {
   readonly toneMapping: AuraToneMappingOperatorLike;
   readonly exposure: number;
   readonly dithering: boolean;
+  /** A later display pass owns material output compositing and the one dither. */
+  readonly deferMaterialOutput?: boolean;
   readonly backgroundCoverage: boolean;
   /** Requested display primaries and transfer; canvas presentation negotiates this against the actual context. */
   readonly outputColorSpace?: "srgb" | "display-p3";

@@ -17,6 +17,27 @@ import { FXAA_185_FNS_GLSL } from "./fxaa.glsl.js";
 import { DISPLAY_LUT_FETCH_GLSL } from "./displayGrade.glsl.js";
 
 const FINALIZE_FNS_GLSL = /* glsl */ `
+uniform int u_ditherEnabled;
+uniform int u_materialEnabled;
+uniform sampler2D u_materialScene;
+
+vec3 finalizeMaterial(vec3 disp, vec2 uv, bool p3) {
+  float code = 0.0;
+  if (u_materialEnabled != 0) {
+    ivec2 size = textureSize(u_materialScene, 0);
+    vec4 raw = texelFetch(u_materialScene, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
+    code = floor(raw.a * 0.25);
+    if (code >= 3.0) {
+      vec3 c = p3 ? mat3(0.822461969,0.033194199,0.017082631, 0.177538031,0.966805801,0.072397441, 0.0,0.0,0.910519929) * raw.rgb : raw.rgb;
+      c = clamp(c, 0.0, 1.0);
+      disp = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+    }
+  }
+  float mode = mod(code, 3.0);
+  if (mode == 2.0 || (mode == 0.0 && u_ditherEnabled != 0)) disp += triangularDither(gl_FragCoord.xy, u_frame);
+  return disp;
+}
+
 float luma709(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 vec3 rcas(sampler2D tex, vec2 uv, vec2 texel, float sharpness) {
@@ -64,7 +85,7 @@ void main() {
     ? rcas(u_source, v_uv, u_texelSize, u_rcasSharpness)
     : source.rgb;
   disp += filmGrain(gl_FragCoord.xy, u_frame, u_grainIntensity, u_grainSize, u_grainLuminanceResponse, luma709(disp));
-  disp += triangularDither(gl_FragCoord.xy, u_frame);
+  disp = finalizeMaterial(disp, v_uv, false);
   vec4 result = vec4(clamp(disp, 0.0, 1.0), source.a);
   if (u_outputAlphaMode == 1) result.a = 1.0;
   if (u_outputAlphaMode == 2) result.rgb *= result.a;
@@ -80,7 +101,6 @@ export const FINALIZE_P3_GLSL = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_source;
 uniform float u_frame;
-uniform int u_ditherEnabled;
 uniform int u_outputAlphaMode; // 0 straight, 1 opaque, 2 premultiplied
 uniform float u_grainIntensity;
 uniform float u_grainSize;
@@ -95,7 +115,7 @@ void main() {
   vec4 source = texture(u_source, v_uv);
   vec3 encoded = source.rgb;
   if (u_grainIntensity > 0.0) encoded += filmGrain(gl_FragCoord.xy, u_frame, u_grainIntensity, u_grainSize, u_grainLuminanceResponse, luma709(encoded));
-  if (u_ditherEnabled != 0) encoded += triangularDither(gl_FragCoord.xy, u_frame);
+  encoded = finalizeMaterial(encoded, v_uv, true);
   vec4 result = vec4(clamp(encoded, 0.0, 1.0), source.a);
   if (u_outputAlphaMode == 1) result.a = 1.0;
   if (u_outputAlphaMode == 2) result.rgb *= result.a;
@@ -157,7 +177,7 @@ void main() {
   vec4 color = ApplyFXAA(u_source, u_texelSize, uv);
   vec3 disp = color.rgb;
   disp += filmGrain(gl_FragCoord.xy, u_frame, u_grainIntensity, u_grainSize, u_grainLuminanceResponse, luma709(disp));
-  disp += triangularDither(gl_FragCoord.xy, u_frame);
+  disp = finalizeMaterial(disp, v_uv, false);
   vec4 result = vec4(clamp(disp, 0.0, 1.0), color.a);
   if (u_outputAlphaMode == 1) result.a = 1.0;
   if (u_outputAlphaMode == 2) result.rgb *= result.a;

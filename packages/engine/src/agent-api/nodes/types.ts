@@ -400,6 +400,12 @@ export interface AuraMaterialSpec {
   // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
   /** `false` draws without testing against the depth buffer (three.js `depthTest`). Default `true`. */
   readonly depthTest?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthTest"];
+  /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
+  readonly forceSinglePass?: boolean;
+  /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
+  readonly dithering?: boolean;
+  /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
+  readonly toneMapped?: boolean;
   /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
   readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
   /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */
@@ -3254,6 +3260,8 @@ export interface AuraCustomMaterialSpec {
    */
   readonly castShadow?: boolean;
   // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
+  /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
+  readonly forceSinglePass?: boolean;
   /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
   readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
   /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */

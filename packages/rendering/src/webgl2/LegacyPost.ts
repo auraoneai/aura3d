@@ -950,6 +950,7 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_toneOperator"), toneOperator);
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_inputColorSpace"), colorSpaceId(stringOption(toneOptions, "inputColorSpace", "linear")));
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_outputColorSpace"), colorSpaceId(stringOption(toneOptions, "outputColorSpace", "linear")));
+    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_deferMaterialOutput"), toneOptions.deferMaterialOutput ? 1 : 0);
     this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_exposure"), numberOption(toneOptions, "exposure", 1));
     this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_whitePoint"), Math.max(0.0001, numberOption(toneOptions, "whitePoint", 1)));
     this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_gamma"), Math.max(0.0001, numberOption(toneOptions, "gamma", 2.2)));
@@ -3444,7 +3445,13 @@ export function executePostGraphWebGL2(
   const outputPassTone = v2 ? outputPassRouteTone(v2Passes, pipeline, source, host, requiresOutputPolicy, admitDisplayPasses,
     workSource !== source && !(workSource as WebGL2RenderTarget).depthTextureHandle) : undefined;
   if (outputPassTone?.fxaa) tailPipeline = { ...tailPipeline, antiAliasing: "fxaa" };
-  const needsTail = Boolean(v2 && (outputPassTone?.fxaa || v2.v2NeedsLdrTail(tailPipeline, request.frameContext?.diagnosticToken, request.frameContext?.scopeId)));
+  // Use the original HDR source for the policy and protected RGB. Intervening
+  // HDR filters are free to replace alpha and accumulate bloom.
+  const materialSource = request.frameContext?.items.some(({ material }) => {
+    const state = material && ("baseMaterial" in material ? material.baseMaterial : material).renderState;
+    return state && (state.dithering !== undefined || state.toneMapped === false);
+  }) ? source : undefined;
+  const needsTail = Boolean(v2 && (materialSource || outputPassTone?.fxaa || v2.v2NeedsLdrTail(tailPipeline, request.frameContext?.diagnosticToken, request.frameContext?.scopeId)));
   ldrTailLease = needsTail && v2
     ? acquireV2TargetForPresent(host, v2, { width: source.width, height: source.height, format: "rgba8" })
     : undefined;
@@ -3533,6 +3540,7 @@ export function executePostGraphWebGL2(
         toneMapping: outputPassTone.operator,
         exposure: pipelineForOut.exposure,
         dithering: false,
+        deferMaterialOutput: !!materialSource,
         backgroundCoverage: false,
         fullCoverage: true,
         outputColorSpace,
@@ -3553,7 +3561,7 @@ export function executePostGraphWebGL2(
       for (const lease of owned) lease.release();
     }
     if (ldrTailTarget) {
-      v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface, deferTailHistory);
+      v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface, deferTailHistory, materialSource);
       tailOutputScope?.assertCurrent();
     }
     host.device.setRenderTarget(request.outputTarget ?? null);
@@ -3595,7 +3603,7 @@ export function executePostGraphWebGL2(
     host.post.presentLdrPostprocess(workSource, {
       passes,
       ...(ldrTailTarget ?? request.outputTarget ? { outputTarget: ldrTailTarget ?? request.outputTarget } : {}),
-      toneMappingDefaults: { outputColorSpace: "srgb" },
+      toneMappingDefaults: { outputColorSpace: "srgb", ...(needsTail && materialSource ? { deferMaterialOutput: true } : {}) },
       depthRange: {
         near: request.depthRange?.near ?? request.pipeline.depthRange.near,
         far: request.depthRange?.far ?? request.pipeline.depthRange.far
@@ -3613,7 +3621,7 @@ export function executePostGraphWebGL2(
       recordPostSkipped("POSTPROCESS_AFTER_BLOOM_UNUSED:before-tonemap-custom-passes", request.frameContext?.diagnosticToken);
     }
   if (ldrTailTarget && v2) {
-    v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface, deferTailHistory);
+    v2.runV2LdrTail(host, ldrTailTarget, tailPipeline, request.outputTarget, request.frameContext, encodedSurface, deferTailHistory, materialSource);
     tailOutputScope?.assertCurrent();
   }
   } catch (error) {

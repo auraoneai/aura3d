@@ -28,6 +28,9 @@ export interface MaterialRenderOptionSource extends AuraMaterialRenderOptions {
 
 /** The part of a `RenderState` the render-state options decide. A field is present only when its option is set. */
 export interface MaterialRenderStatePatch {
+  forceSinglePass?: boolean;
+  dithering?: boolean;
+  toneMapped?: boolean;
   depthTest?: boolean;
   depthCompare?: "always" | "less-equal";
   depthCompareV2?: AuraDepthFunc;
@@ -124,6 +127,13 @@ export function lowerMaterialRenderOptions(
   includeDefaults = false
 ): MaterialRenderStatePatch {
   const patch: MaterialRenderStatePatch = {};
+  for (const key of ["forceSinglePass", "dithering", "toneMapped"] as const) {
+    const value = options[key];
+    if (value !== undefined) {
+      if (typeof value !== "boolean") fail(owner, key + " must be a boolean");
+      patch[key] = value;
+    }
+  }
   if (options.depthTest !== undefined) {
     if (typeof options.depthTest !== "boolean") fail(owner, "depthTest must be a boolean");
     patch.depthTest = options.depthTest;
