@@ -131,7 +131,9 @@ it("keeps production constraints independent of benchmark claims", () => {
   expect(failed()).toHaveLength(7);
 });
 
-const auditOk = "| Capability | Label | Code | Evidence |\n|---|---|---|---|\n| `createAuraApp` | shipped | x | y |\n";
+const auditOk = "| Capability | Label | Code | Evidence |\n|---|---|---|---|\n| `createAuraApp` | shipped | x | y |\n" +
+  ["tsl (62 names), compute, WebGPU backend", "xr", "React adapter @aura3d/react", "migrate three codemod"]
+    .map(name => `| ${name} | shipped | source | evidence |\n`).join("");
 const mappingsOk = 'export const T = [\n { construct: "A", mapping: "exact", note: "" },\n { construct: "B", mapping: "approximate", note: "" },\n];\n';
 
 const evaluate = (fx = passingFixture(), over: Record<string, unknown> = {}) =>
@@ -339,6 +341,17 @@ describe("bench gate: targets", () => {
     expect(byId(evaluate(passingFixture(), { auditMarkdown: md }), "C1").measured).toBe("3 of 3 unresolved");
     expect(byId(evaluate(passingFixture(), { auditMarkdown: "" }), "C1").status).toBe("NO-DATA");
     expect(byId(evaluate(passingFixture(), { auditMarkdown: null }), "C1").status).toBe("NO-DATA");
+  });
+
+  it("C1 refuses to pass a trimmed or duplicated audit", () => {
+    const lines = auditOk.trimEnd().split("\n");
+    for (const line of lines.slice(-4)) {
+      for (const auditMarkdown of [auditOk.replace(line, ""), auditOk + line]) {
+        expect(byId(evaluate(passingFixture(), { auditMarkdown }), "C1").status).toBe("NO-DATA");
+      }
+    }
+    const current = readFileSync(join(REPO, "docs/comparisons/aura3d-capability-audit.md"), "utf8");
+    expect(countUnresolvedAuditRows(current).invalidGroups).toEqual([]);
   });
 
   it("M1 counts mapping rows and ignores the type declaration; fidelity is read when mapping is absent", () => {
