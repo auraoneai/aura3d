@@ -5,6 +5,7 @@
  * and to WGSL, so one source gives one result on WebGL2 and WebGPU.
  */
 
+import { tslDisplay, encodeSrgb, decodeSrgb } from "./display.js";
 import {
   If,
   TSL_BUILTIN_TYPES,
@@ -216,10 +217,23 @@ export const TSL_UTIL_NAMES = [
   "premultiplyAlpha", "unpremultiplyAlpha",
   "toneMapping", "linearToneMapping", "reinhardToneMapping", "cineonToneMapping", "acesFilmicToneMapping", "agxToneMapping", "neutralToneMapping",
   "blendBurn", "blendDodge", "blendScreen", "blendOverlay", "blendColor",
-  "tangentWorld", "bitangentWorld", "normalMap"
+  "tangentWorld", "bitangentWorld", "normalMap", "colorPrimaries", "bumpMap", "renderOutput"
 ] as const;
 
 export const tslUtils = {
+  ...tslDisplay,
+  /** Prepare scene-linear RGB(A) for the renderer. The display transfer is deferred to its output stage.
+   * Leave toneMapping at none when the renderer already applies a tone curve. */
+  renderOutput(input: TslInput, options: {
+    readonly source?: import("@aura3d/rendering").A3DColorPrimaries;
+    readonly toneMapping?: TslToneOperator;
+    readonly exposure?: TslInput;
+  } = {}): TslNode {
+    const linear = tslDisplay.colorPrimaries(input, options.source ?? "srgb", "srgb");
+    const exposure = requireType(toNode(options.exposure ?? 1), ["float"], "renderOutput() exposure");
+    const rgb = toneMapping(options.toneMapping ?? "none", linear.type === "vec4" ? linear.xyz : linear, exposure);
+    return linear.type === "vec4" ? construct("vec4", [rgb, linear.w]) : rgb;
+  },
   /**
    * Maps x from the range inLow..inHigh to outLow..outHigh (0..1 by default) without clamping.
    * @example
@@ -446,7 +460,7 @@ export const tslUtils = {
    */
   sRGBTransferOETF: (linear: TslInput): TslNode => {
     const x = rgbOf(linear, "sRGBTransferOETF()");
-    return op("mix", op("mul", x, 12.92), op("sub", op("mul", op("pow", x, 1 / 2.4), 1.055), 0.055), op("step", 0.0031308, x));
+    return encodeSrgb(x);
   },
   /**
    * Decodes sRGB to linear light (IEC 61966-2-1): x / 12.92 below 0.04045, else ((x + 0.055) / 1.055)^2.4.
@@ -457,7 +471,7 @@ export const tslUtils = {
    */
   sRGBTransferEOTF: (encoded: TslInput): TslNode => {
     const x = rgbOf(encoded, "sRGBTransferEOTF()");
-    return op("mix", op("div", x, 12.92), op("pow", op("div", op("add", x, 0.055), 1.055), 2.4), op("step", 0.04045, x));
+    return decodeSrgb(x);
   },
   /**
    * Multiplies a colour's red, green and blue by its alpha.

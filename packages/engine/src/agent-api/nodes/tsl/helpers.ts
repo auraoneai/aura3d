@@ -1,9 +1,10 @@
+import { shaderGraphMathHelpers } from "@aura3d/rendering/shader-graph";
 /**
  * r187 parity (s12) — shader functions the TSL emitters declare when a node needs more than one expression. Each is
  * written once per language from its definition; a stage declares only the ones it uses.
  */
 
-export type TslHelperName = "hash" | "inverse2" | "inverse3" | "inverse4";
+export type TslHelperName = "modInt" | "hash" | "inverse2" | "inverse3" | "inverse4";
 
 /**
  * `hash`: the bits of the 32-bit float seed through an integer mixer, the top 24 bits scaled to 0..1 (see
@@ -14,22 +15,7 @@ export type TslHelperName = "hash" | "inverse2" | "inverse3" | "inverse4";
  * cofactors are built from the six 2 x 2 minors of the two upper and the two lower rows (Laplace expansion).
  */
 const SOURCES: Readonly<Record<TslHelperName, { readonly glsl?: string; readonly wgsl: string }>> = {
-  hash: {
-    glsl: [
-      "float tslHash(float seed) {",
-      "  uint h = (seed == 0.0 ? 0u : floatBitsToUint(seed)) + 0x9e3779b9u;",
-      "  h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu; h ^= h >> 16u;",
-      "  return float(h >> 8u) / 16777216.0;",
-      "}"
-    ].join("\n"),
-    wgsl: [
-      "fn tslHash(seed: f32) -> f32 {",
-      "  var h: u32 = select(bitcast<u32>(seed), 0u, seed == 0.0) + 0x9e3779b9u;",
-      "  h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu; h ^= h >> 16u;",
-      "  return f32(h >> 8u) / 16777216.0;",
-      "}"
-    ].join("\n")
-  },
+  ...shaderGraphMathHelpers,
   inverse2: {
     wgsl: [
       "fn tslInverse2(m: mat2x2<f32>) -> mat2x2<f32> {",

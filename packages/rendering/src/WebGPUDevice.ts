@@ -715,7 +715,7 @@ export interface WebGPUBindGroupLayoutEntryLike {
   readonly buffer?: { readonly type: "uniform" | "storage" | "read-only-storage" };
   readonly sampler?: { readonly type: "filtering" | "non-filtering" | "comparison" };
   readonly texture?: { readonly sampleType: "float" | "unfilterable-float" | "depth" | "uint" | "sint"; readonly viewDimension: "2d" | "2d-array" | "3d" | "cube"; readonly multisampled?: boolean };
-  readonly storageTexture?: { readonly access: "write-only" | "read-only"; readonly format: string; readonly viewDimension: "2d" };
+  readonly storageTexture?: { readonly access: "write-only" | "read-only"; readonly format: string; readonly viewDimension: "2d" | "2d-array" | "3d" };
 }
 
 export interface WebGPUBindGroupLike {}
@@ -852,6 +852,8 @@ export interface WebGPURenderPassEncoderLike {
   setBindGroup?(index: number, bindGroup: WebGPUBindGroupLike): void;
   setIndexBuffer?(buffer: WebGPUBufferLike, indexFormat: "uint16" | "uint32"): void;
   draw(vertexCount: number, instanceCount?: number, firstVertex?: number): void;
+  drawIndirect?(buffer: WebGPUBufferLike, offset: number): void;
+  drawIndexedIndirect?(buffer: WebGPUBufferLike, offset: number): void;
   drawIndexed?(indexCount: number, instanceCount?: number, firstIndex?: number): void;
   executeBundles?(bundles: readonly object[]): void;
   end(): void;
@@ -9889,8 +9891,8 @@ export class WebGPUDevice implements RenderDevice {
         if (stages & 2) counts.fragmentBuffers += 1;
         entry = { binding, visibility: stages, buffer: { type: declaration.access === "read" ? "read-only-storage" : "storage" } };
       } else {
-        if (resource.kind !== "storage-texture" || !["read", "write"].includes(declaration.access) || (declaration.access === "write" && visibility !== "fragment") || (declaration.viewDimension ?? "2d") !== "2d"
-          || !formatSet.has(declaration.format) || resource.texture.dimension !== "2d") {
+        if (resource.kind !== "storage-texture" || !["read", "write"].includes(declaration.access) || (declaration.access === "write" && visibility !== "fragment") || !["2d", "2d-array", "3d"].includes(declaration.viewDimension ?? "2d")
+          || !formatSet.has(declaration.format) || resource.texture.dimension !== (declaration.viewDimension ?? "2d")) {
           throw new RenderDeviceError("Unsupported storage texture layout or access", "WEBGPU_STORAGE_LAYOUT_UNSUPPORTED", { group, binding });
         }
         if (declaration.access === "read" && !this.gpu?.wgslLanguageFeatures?.has("readonly_and_readwrite_storage_textures")) {
@@ -9902,7 +9904,7 @@ export class WebGPUDevice implements RenderDevice {
         }
         if (stages & 1) counts.vertexTextures += 1;
         if (stages & 2) counts.fragmentTextures += 1;
-        entry = { binding, visibility: stages, storageTexture: { access: declaration.access === "read" ? "read-only" : "write-only", format: declaration.format, viewDimension: "2d" } };
+        entry = { binding, visibility: stages, storageTexture: { access: declaration.access === "read" ? "read-only" : "write-only", format: declaration.format, viewDimension: declaration.viewDimension ?? "2d" } };
       }
       while (groups.length <= group) groups.push([]);
       groups[group]!.push(entry);
@@ -10069,7 +10071,7 @@ export class WebGPUDevice implements RenderDevice {
         shader.entryPoints.some((point, i) => point !== shaderIdentity.entryPoints[i]) ||
         shader.nativeUniformLayout !== "generated-program-unlit" || shader.generatedUnlit.primitive !== "triangles" ||
         shader.generatedUnlit.resources.length !== 0 || shader.generatedUnlit.deformationResources.length !== 0 || shader.generatedUnlit.packedLoopColor ||
-        command.topology !== "triangles" || (command.instanceCount ?? 1) !== 1 ||
+        command.indirect || command.topology !== "triangles" || (command.instanceCount ?? 1) !== 1 ||
         (command.instanceAttributes?.length ?? 0) !== 0 || (command.nativeStorageBindings?.length ?? 0) !== 0 ||
         command.vertexFormat?.streams.some(stream => stream.stepMode !== "vertex") ||
         command.vertexFormat?.attributes.some(needsNativeVertexConversion) ||
@@ -10609,7 +10611,19 @@ export class WebGPUDevice implements RenderDevice {
       this.reseedDiscardedMsaaColor(this.activeRenderTarget);
     }
     // Batched draws share one encoder (and one pass while the attachments match) and submit together at the flush.
-    const batchable = this.#drawBatchingEnabled && this.#drawBatchWindows > 0 && !pointCheck
+    const indirect = command.indirect;
+    const offset = indirect?.offset ?? 0;
+    const args = indirect && this.getNativeStorageBuffer(indirect.buffer);
+    if (indirect && args) {
+      const bytes = command.indexBuffer ? 20 : 16;
+      if (!(args.usage & BUFFER_USAGE.INDIRECT) || !Number.isSafeInteger(offset) || offset < 0 || offset % 4 !== 0 ||
+          offset + bytes > Math.min(args.size, indirect.buffer.byteLength) || command.instanceCount !== undefined ||
+          command.firstVertex !== undefined || command.firstIndex !== undefined || pointCheck || this.vertexConversionCheck ||
+          command.nativeStorageBindings?.some(binding => binding.kind === "storage-buffer" && binding.buffer === indirect.buffer)) {
+        throw new RenderDeviceError("Indirect draw needs an aligned, non-aliased INDIRECT buffer and no direct offsets, instance count or vertex conversion", "WEBGPU_INDIRECT_DRAW_INVALID");
+      }
+    }
+    const batchable = !indirect && this.#drawBatchingEnabled && this.#drawBatchWindows > 0 && !pointCheck
       && !this.gaussianSplatBorrowedDepth && !this.forwardPassProfiler
       && !shader.sharedUniformSizes.length && !(command.nativeStorageBindings?.length) && !this.vertexConversionCheck;
     if (!batchable) this.flushDrawBatch();
@@ -11165,7 +11179,8 @@ export class WebGPUDevice implements RenderDevice {
       if (frameGroup) setGroup(1, frameGroup);
       for (const [group, binding] of storageGroups) setGroup(group, binding);
       if (command.indexBuffer) {
-        if (!pass.setIndexBuffer || !pass.drawIndexed) {
+        if (args && (!pass.setIndexBuffer || !pass.drawIndexedIndirect)) throw new RenderDeviceError("Indexed indirect draw is unavailable", "INDIRECT_DRAW_UNSUPPORTED");
+        if (!pass.setIndexBuffer || (!args && !pass.drawIndexed)) {
           endPass();
           passTimer?.cancel();
           if (uniformBuffer) this.releaseTransientUniform(uniformBuffer);
@@ -11180,7 +11195,11 @@ export class WebGPUDevice implements RenderDevice {
           pass.setIndexBuffer(indexHandle, indexFormat);
           if (bound) { bound.indexBuffer = indexHandle; bound.indexFormat = indexFormat; }
         }
-        pass.drawIndexed(command.indexCount ?? this.indicesFor(command).length, command.instanceCount ?? 1, command.firstIndex ?? 0);
+        if (args) pass.drawIndexedIndirect!(args, offset);
+        else pass.drawIndexed!(command.indexCount ?? this.indicesFor(command).length, command.instanceCount ?? 1, command.firstIndex ?? 0);
+      } else if (args) {
+        if (!pass.drawIndirect) throw new RenderDeviceError("Indirect draw is unavailable", "INDIRECT_DRAW_UNSUPPORTED");
+        pass.drawIndirect(args, offset);
       } else {
         pass.draw(command.vertexCount, command.instanceCount ?? 1, command.firstVertex ?? 0);
       }
@@ -11201,6 +11220,7 @@ export class WebGPUDevice implements RenderDevice {
         const previous = batchAccesses.get(resource);
         batchAccesses.set(resource, previous === undefined || previous === mode ? mode : "readwrite");
       };
+      if (args) access(args, "read");
       for (const buffer of streams.buffers.values()) access(buffer, "read");
       if (frameBuffer) access(nativeBufferHandle(frameBuffer), "read");
       if (command.indexBuffer) access(nativeBufferHandle(this.requireBuffer(command.indexBuffer)), "read");
@@ -11475,7 +11495,7 @@ export class WebGPUDevice implements RenderDevice {
         if (!binding.texture.usage.includes("storage")) throw new RenderDeviceError("Texture was not created for storage use", "WEBGPU_STORAGE_TEXTURE_REQUIRED", { name: binding.name });
         const actualFormat = webgpuSampledTextureFormat(binding.texture, binding.texture.format);
         if (binding.format && binding.format !== actualFormat) throw new RenderDeviceError("Storage texture format does not match", "WEBGPU_STORAGE_TEXTURE_FORMAT_MISMATCH", { name: binding.name, expected: binding.format, actual: actualFormat });
-        resource = this.cachedTextureView(this.getNativeTexture(binding.texture), explicitStorageLayout ? "2d:0:1" : "default", explicitStorageLayout ? { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 } : undefined);
+        resource = this.cachedTextureView(this.getNativeTexture(binding.texture), explicitStorageLayout ? `${binding.texture.dimension}:0:1` : "default", explicitStorageLayout ? { dimension: binding.texture.dimension, baseMipLevel: 0, mipLevelCount: 1 } : undefined);
       }
       const entries = groups.get(binding.group) ?? [];
       entries.push({ binding: binding.binding, resource });

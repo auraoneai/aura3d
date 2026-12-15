@@ -6,6 +6,20 @@ import type { TslBlock, TslNode } from "./ir.js";
  * A mutable variable, loop counter or statement-bearing call cannot be moved.
  */
 export function hoistImplicitSamples(block: TslBlock, emit: (node: TslNode) => void): void {
+  // A non-invariant gradient can still contain a derivative of invariant
+  // coordinates (e.g. dFdx(uv) * loopScale). Only lift that derivative.
+  const derivatives = new Set<TslNode>();
+  function liftDerivatives(node: TslNode): void {
+    if (derivatives.has(node)) return;
+    derivatives.add(node);
+    const d = node.data;
+    if (d.k === "op" && (d.op === "dFdx" || d.op === "dFdy" || d.op === "fwidth") && visit(node)) {
+      emit(node);
+    } else if (d.k === "op" || d.k === "construct" || d.k === "matrix") {
+      d.args.forEach(liftDerivatives);
+    } else if (d.k === "swizzle") liftDerivatives(d.src);
+    else if (d.k === "call") liftDerivatives(d.result);
+  }
   const invariant = new Map<TslNode, boolean>();
   function visit(node: TslNode): boolean {
     const cached = invariant.get(node);
@@ -32,7 +46,7 @@ export function hoistImplicitSamples(block: TslBlock, emit: (node: TslNode) => v
           // Gradient expressions may themselves contain screen-space derivatives.
           for (const grad of d.gradients) {
             if (visit(grad)) emit(grad);
-            else safe = false;
+            else { liftDerivatives(grad); safe = false; }
           }
         } else if (safe) emit(node);
         break;
@@ -63,4 +77,30 @@ export function hoistImplicitSamples(block: TslBlock, emit: (node: TslNode) => v
     }
   }
   walk(block);
+}
+
+/** Preserve invariant texture/derivative temporaries across writes, but recompute mutable reads. */
+export function invalidateMutable(scopes: readonly Map<TslNode, string>[]): void {
+  const seen = new Map<TslNode, boolean>();
+  function readsMutable(node: TslNode): boolean {
+    const cached = seen.get(node);
+    if (cached !== undefined) return cached;
+    const d = node.data;
+    let mutable = false;
+    switch (d.k) {
+      case "var": case "loopIndex": mutable = true; break;
+      case "op": case "construct": case "matrix": mutable = d.args.some(readsMutable); break;
+      case "swizzle": mutable = readsMutable(d.src); break;
+      case "element": mutable = readsMutable(d.index); break;
+      case "texture": mutable = readsMutable(d.uv) || !!(d.level && readsMutable(d.level)) || !!d.gradients?.some(readsMutable); break;
+      case "call": mutable = !d.block.length && readsMutable(d.result); break;
+    }
+    seen.set(node, mutable);
+    return mutable;
+  }
+  for (const scope of scopes) for (const node of scope.keys()) if (readsMutable(node)) scope.delete(node);
+}
+
+export function leaveBlock(block: TslBlock, names: Map<TslNode, unknown>): void {
+  for (const statement of block) if (statement.s === "decl") names.delete(statement.node);
 }

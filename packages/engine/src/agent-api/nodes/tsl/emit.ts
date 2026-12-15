@@ -22,9 +22,12 @@ import {
   type TslStatement
 } from "./ir.js";
 import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
-import { migrateTslShaderGraph, shaderGraphMaterial } from "../shaderGraph.js";
+import { assertRegisteredCall } from "./operations.js";
+import { ShaderGraphError } from "@aura3d/rendering/shader-graph";
+import { migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial } from "../shaderGraph.js";
 import { emitTslWgsl } from "./emitWgsl.js";
-import { hoistImplicitSamples } from "./sampling.js";
+import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
+import { pairedExpression } from "./stageFunctions.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../compiler/customMaterial.js";
 
@@ -123,12 +126,14 @@ const INFIX: Partial<Record<TslOpName, string>> = {
   add: "+", sub: "-", mul: "*", div: "/",
   lessThan: "<", greaterThan: ">", lessThanEqual: "<=", greaterThanEqual: ">=", equal: "==", notEqual: "!=", and: "&&", or: "||"
 };
-const VARYING: Readonly<Record<"positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "vertexColor", { readonly name: string; readonly type: TslType }>> = {
+const VARYING: Readonly<Record<"positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "instanceIndex" | "vertexColor", { readonly name: string; readonly type: TslType }>> = {
   positionLocal: { name: "vTslPositionLocal", type: "vec3" },
   positionWorld: { name: "vTslPositionWorld", type: "vec3" },
   normalLocal: { name: "vTslNormalLocal", type: "vec3" },
   normalWorld: { name: "vTslNormalWorld", type: "vec3" },
   uv: { name: "vTslUv", type: "vec2" },
+  uv2: { name: "vTslUv2", type: "vec2" },
+  instanceIndex: { name: "vTslInstance", type: "float" },
   uv1: { name: "vTslUv1", type: "vec2" },
   vertexColor: { name: "vTslColor", type: "vec4" }
 };
@@ -138,7 +143,7 @@ const GLSL_FRAME_BUILTIN: Partial<Record<TslBuiltinName, string>> = {
   cameraViewMatrix: "viewMatrix", cameraProjectionMatrix: "projectionMatrix", screenSize: "uResolution"
 };
 /** Engine vertex attributes a node material can read beyond position, normal and the first UV set. */
-export const TSL_EXTRA_ATTRIBUTES = { uv1: { name: "a_uv1", type: "vec2" }, vertexColor: { name: "a_color", type: "vec4" } } as const;
+export const TSL_EXTRA_ATTRIBUTES = { uv2: { name: "uv2", type: "vec2" }, uv1: { name: "a_uv1", type: "vec2" }, vertexColor: { name: "a_color", type: "vec4" } } as const;
 
 export function formatFloat(value: number): string {
   if (!Number.isFinite(value)) tslError("invalid-tsl-graph", "non-finite number in shader literal");
@@ -193,7 +198,7 @@ class StageEmitter {
   /** Shader functions this stage calls (declared ahead of `main`). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment") {}
+  constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment", private readonly trace?: Map<string, TslNode>) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -213,6 +218,7 @@ class StageEmitter {
 
   private materialize(node: TslNode, expr: string): string {
     const name = `t${this.temp++}`;
+    this.trace?.set(name, node);
     this.line(`${GLSL_TYPE[node.type]} ${name} = ${expr};`);
     return this.remember(node, name);
   }
@@ -265,6 +271,7 @@ class StageEmitter {
           if (this.stage !== "fragment") tslError("invalid-tsl-graph", "gradient sampling requires the fragment stage");
           return this.materialize(node, `textureGrad(${inputs}, ${this.expr(d.gradients[0])}, ${this.expr(d.gradients[1])})`);
         }
+        if (this.stage === "fragment" && this.depth !== 1) tslError("invalid-tsl-graph", "a control-dependent UV needs explicit level or gradients");
         return this.materialize(node, `texture(${inputs})`);
       }
       case "element": {
@@ -282,12 +289,16 @@ class StageEmitter {
         return name;
       }
       case "call": {
+        assertRegisteredCall(node);
+        if (d.native) return this.materialize(node, pairedExpression(d.native, this.stage, "glsl", d.args.map(arg => this.expr(arg))));
         // Call-site semantics: arguments are evaluated before the body, so a texture or other
         // expensive argument is computed once outside any loop/branch the body contains.
         for (const arg of d.args) this.expr(arg);
         if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));
         this.statements(d.block);
-        return this.remember(node, this.expr(d.result));
+        const result = this.expr(d.result);
+        leaveBlock(d.block, this.names);
+        return this.remember(node, result);
       }
     }
   }
@@ -296,13 +307,14 @@ class StageEmitter {
     if (name.startsWith("scene")) throw new NeedsSceneBindings();
     const frame = GLSL_FRAME_BUILTIN[name];
     if (frame) return frame;
-    if (name === "screenCoordinate" || name === "frontFacing") {
+    if (name === "depth" || name === "screenCoordinate" || name === "frontFacing") {
       if (this.stage === "vertex") tslError("invalid-tsl-graph", `${name} exists per fragment only: it cannot be used in positionNode or inside varying()`);
+      if (name === "depth") return "gl_FragCoord.z";
       if (name === "frontFacing") return "gl_FrontFacing";
       // Pixels from the top-left corner, y down, on both back ends (GLSL window coordinates have y up).
       return this.materialize(node, "vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y)");
     }
-    if (name === "uv1" || name === "vertexColor") {
+    if (name === "uv2" || name === "uv1" || name === "vertexColor") {
       if (this.stage === "vertex") {
         this.program.extraAttributes.add(name);
         return TSL_EXTRA_ATTRIBUTES[name].name;
@@ -311,6 +323,7 @@ class StageEmitter {
       return VARYING[name].name;
     }
     if (this.stage === "vertex") {
+      if (name === "instanceIndex") return "float(gl_InstanceID)";
       if (name === "positionLocal") return "position";
       if (name === "normalLocal") return "normal";
       if (name === "uv") return "uv";
@@ -343,6 +356,9 @@ class StageEmitter {
       case "transpose": case "determinant": case "inverse": return `${name}(${this.expr(args[0]!)})`;
       case "floatBitsToInt": case "intBitsToFloat": return `${name}(${this.expr(args[0]!)})`;
       case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
+      case "modInt":
+        this.helpers.add("modInt");
+        return `tslModInt(${this.expr(args[0]!)}, ${this.expr(args[1]!)})`;
       case "hash":
         this.helpers.add("hash");
         return `tslHash(${this.coerce(this.expr(args[0]!), args[0]!.type, "float")})`;
@@ -392,6 +408,7 @@ class StageEmitter {
     this.depth++;
     this.scopes.push(new Map());
     this.statements(block);
+    leaveBlock(block, this.names);
     this.scopes.pop();
     this.depth--;
   }
@@ -415,6 +432,7 @@ class StageEmitter {
           ? rhs
           : this.coerce(rhs, statement.value.type, statement.target.type);
         this.line(`${name} ${statement.op ?? ""}= ${fix};`);
+        invalidateMutable(this.scopes);
         break;
       }
       case "if": {
@@ -436,7 +454,9 @@ class StageEmitter {
         const name = `tslLoopI${this.varCounter++}`;
         this.names.set(statement.index, name);
         this.line(`for (int ${name} = ${start}; ${name} < ${end}; ${name}++) {`);
+        invalidateMutable(this.scopes);
         this.nested(statement.block);
+        this.names.delete(statement.index);
         this.line("}");
         break;
       }
@@ -455,34 +475,49 @@ function need(node: TslInput | undefined, label: string, allowed: readonly TslTy
 
 /** Compile a node-material description into a `material.custom` spec with paired GLSL and WGSL stages (and the generated sources). */
 export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileResult {
-  try {
-    return compileDirect(options);
-  } catch (error) {
-    if (!(error instanceof NeedsSceneBindings)) throw error;
-    // Only a certified native graph can borrow the renderer's light, shadow and IBL bindings.
-    const migrated = migrateTslShaderGraph(options);
-    const spec = shaderGraphMaterial({ ...options, ...migrated }).custom!;
-    const uniforms = (migrated.graph.resources ?? []).map(resource => {
-      const specType = resource.kind === "texture2d" ? "texture2d" : resource.type!;
-      const type = specType === "texture2d" ? "sampler2D" : specType === "f32" ? "float" : specType === "i32" ? "int" : specType;
-      return { name: spec.uniformAliases?.[resource.name] ?? resource.name, specType, type: type as TslType };
-    });
-    return { spec, vertex: spec.glsl.vertex!, fragment: spec.glsl.fragment, uniforms,
-      wgsl: { vertex: spec.wgsl!.vertex!, fragment: spec.wgsl!.fragment! } };
+  if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
+    tslError("tsl-unsupported-output", "Use material.node for native points and sprite draw controls");
   }
+  const native = options.normalNode !== undefined || options.roughnessNode !== undefined ||
+    options.metalnessNode !== undefined || options.shadowVisibilityNode !== undefined;
+  if (!native) {
+    // Preserve existing WebGPU graph keys. Unsupported unlit expressions such as
+    // dynamic loops still have a paired direct emitter.
+    if (options.backend === "wgsl") {
+      try {
+        return graphStages(options, migrateTslTree(options));
+      } catch (error) {
+        if (!(error instanceof ShaderGraphError) || !error.diagnostics.some(d => d.code === "legacy-unsupported")) throw error;
+      }
+    }
+    try {
+      return compileDirect(options);
+    } catch (error) {
+      if (!(error instanceof NeedsSceneBindings)) throw error;
+    }
+  }
+  return graphStages(options, migrateTslShaderGraph(options));
+}
+
+function graphStages(options: TslMaterialNodeOptions, migrated: ReturnType<typeof migrateTslShaderGraph>): TslCompileResult {
+  const spec = shaderGraphMaterial({ ...options, ...migrated }).custom!;
+  const uniforms = (migrated.graph.resources ?? []).map(resource => {
+    const specType = resource.kind === "texture2d" ? "texture2d" : resource.type!;
+    const type = specType === "texture2d" ? "sampler2D" : specType === "f32" ? "float" : specType === "i32" ? "int" : specType;
+    return { name: spec.uniformAliases?.[resource.name] ?? resource.name, specType, type: type as TslType };
+  });
+  return { spec, vertex: spec.glsl.vertex!, fragment: spec.glsl.fragment, uniforms,
+    wgsl: { vertex: spec.wgsl!.vertex!, fragment: spec.wgsl!.fragment! } };
 }
 
 class NeedsSceneBindings extends Error {}
 
-function compileDirect(options: TslMaterialNodeOptions): TslCompileResult {
-  if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined || options.shadowVisibilityNode !== undefined) {
-    tslError("tsl-unsupported-output", "Use material.node for native points, sprite and shadow outputs");
-  }
-  for (const key of ["normalNode", "roughnessNode", "metalnessNode"] as const) {
-    if (options[key] !== undefined) {
-      tslError("tsl-unsupported-output", `tsl.compile does not support ${key}: use the native material.node adapter for automatic metallic-roughness shading. Supported outputs: colorNode, emissiveNode, opacityNode, positionNode, alphaTest`);
-    }
-  }
+export interface TslSourceTrace {
+  readonly glsl: Map<string, TslNode>;
+  readonly wgsl: Map<string, TslNode>;
+}
+
+export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSourceTrace): TslCompileResult {
   if (options.alphaTest !== undefined && (!Number.isFinite(options.alphaTest) || options.alphaTest < 0 || options.alphaTest > 1)) {
     tslError("invalid-tsl-graph", "alphaTest must be a number in 0..1");
   }
@@ -495,7 +530,7 @@ function compileDirect(options: TslMaterialNodeOptions): TslCompileResult {
   const program = new Program();
 
   // Fragment first: it discovers which varyings the vertex stage must write.
-  const fe = new StageEmitter(program, "fragment");
+  const fe = new StageEmitter(program, "fragment", trace?.glsl);
   const colorExpr = fe.expr(color);
   fe.line(`${color.type === "vec4" ? "vec4" : "vec3"} tslColor = ${colorExpr};`);
   fe.line("vec3 tslRgb = tslColor.rgb;");
@@ -515,7 +550,8 @@ function compileDirect(options: TslMaterialNodeOptions): TslCompileResult {
     else if (key === "positionWorld") ve.line(`${target} = (modelMatrix * vec4(tslPosition, 1.0)).xyz;`);
     else if (key === "normalLocal") ve.line(`${target} = normal;`);
     else if (key === "normalWorld") ve.line(`${target} = normalize(normalMatrix * normal);`);
-    else if (key === "uv1" || key === "vertexColor") {
+    else if (key === "instanceIndex") ve.line(`${target} = float(gl_InstanceID);`);
+    else if (key === "uv2" || key === "uv1" || key === "vertexColor") {
       program.extraAttributes.add(key);
       ve.line(`${target} = ${TSL_EXTRA_ATTRIBUTES[key].name};`);
     }
@@ -560,7 +596,7 @@ function compileDirect(options: TslMaterialNodeOptions): TslCompileResult {
   }
 
   // The WGSL twin reuses the registry, so a uniform node has one name in both languages (all are registered by now).
-  const wgsl = emitTslWgsl({ registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest, fog: options.fog === true });
+  const wgsl = emitTslWgsl({ trace: trace?.wgsl, registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest, fog: options.fog === true });
   const wgslVertex = wgsl.vertexNeed === "own" ? wgsl.vertex : wgsl.vertexNeed === "world" ? DEPTH_REMAPPED_WORLD_WGSL_VERTEX : DEPTH_REMAPPED_WGSL_VERTEX;
 
   const spec: AuraCustomMaterialSpec = {
@@ -578,4 +614,32 @@ function compileDirect(options: TslMaterialNodeOptions): TslCompileResult {
     ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {})
   };
   return { spec, vertex, fragment, uniforms: compiled, wgsl: { vertex: wgsl.vertex, fragment: wgsl.fragment } };
+}
+
+/** Lower an expression against the fullscreen post ABI. The post runtime translates this
+ * source to WGSL with its own binding layout and render-target coordinate convention. */
+export function emitPostFragment(color: TslNode, resolve: (node: TslNode) => string | undefined): string {
+  class PostEmitter extends StageEmitter {
+    override expr(node: TslNode): string {
+      const input = resolve(node);
+      if (input !== undefined) return input;
+      if (node.data.k === "builtin") {
+        switch (node.data.name) {
+          case "uv": return "v_uv";
+          case "time": return "u_time";
+          case "screenSize": return "(vec2(1.0) / u_texelSize)";
+          case "screenCoordinate": return "(vec2(v_uv.x, 1.0 - v_uv.y) / u_texelSize)";
+          default: return tslError("invalid-tsl-graph", `Post pass cannot access material builtin ${node.data.name}`);
+        }
+      }
+      if (node.data.k === "varying" || node.data.k === "uniform" || node.data.k === "element") {
+        return tslError("invalid-tsl-graph", "Use pass attachments and constants in a fullscreen post expression");
+      }
+      return super.expr(node);
+    }
+  }
+  const emitter = new PostEmitter(new Program(), "fragment");
+  const result = emitter.expr(color);
+  emitter.line(`outColor = ${color.type === "vec4" ? result : `vec4(${result}, 1.0)`};`);
+  return [...tslHelperDeclarations(emitter.helpers, "glsl"), "void main() {", ...emitter.body, "}"].join("\n");
 }

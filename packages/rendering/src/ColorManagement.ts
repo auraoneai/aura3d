@@ -135,8 +135,8 @@ export function createColorConversionSamples(samples: readonly number[] = [0, 0.
  * Both display spaces use the sRGB transfer function but have different D65
  * primaries. A linear space can contain negative values and values above one.
  */
-export type A3DManagedColorSpace = "linear-srgb" | "srgb" | "linear-display-p3" | "display-p3";
-export type A3DColorPrimaries = "srgb" | "display-p3";
+export type A3DManagedColorSpace = "linear-srgb" | "srgb" | "linear-display-p3" | "display-p3" | "linear-rec2020" | "extended-srgb";
+export type A3DColorPrimaries = "srgb" | "display-p3" | "rec2020";
 export type A3DColorTransfer = "linear" | "srgb";
 export type A3DAlphaMode = "straight" | "premultiplied";
 export type A3DColorGamutMapping = "preserve" | "clip";
@@ -160,13 +160,14 @@ type Color3 = [number, number, number];
 type Matrix3 = [Color3, Color3, Color3];
 type Color4 = readonly [number, number, number, number];
 
-// CIE xy chromaticities: IEC sRGB and Display-P3 primaries, both with a D65
+// CIE xy chromaticities: IEC sRGB, Display-P3 and BT.2020 primaries, all with a D65
 // white. Construct their RGB-to-XYZ transforms from the chromaticities and white
 // rather than rounding a precomputed conversion matrix.
 const WHITE_D65: readonly [number, number] = [0.3127, 0.3290];
 const PRIMARY_CHROMATICITIES: Readonly<Record<A3DColorPrimaries, readonly [readonly [number, number], readonly [number, number], readonly [number, number]]>> = {
   srgb: [[0.64, 0.33], [0.30, 0.60], [0.15, 0.06]],
-  "display-p3": [[0.68, 0.32], [0.265, 0.69], [0.15, 0.06]]
+  "display-p3": [[0.68, 0.32], [0.265, 0.69], [0.15, 0.06]],
+  rec2020: [[0.708, 0.292], [0.170, 0.797], [0.131, 0.046]]
 };
 
 function multiplyMatrixVector(matrix: Matrix3, value: readonly [number, number, number]): Color3 {
@@ -202,11 +203,13 @@ function primaryToXyz(primaries: A3DColorPrimaries): Matrix3 {
 
 const TO_XYZ: Readonly<Record<A3DColorPrimaries, Matrix3>> = {
   srgb: primaryToXyz("srgb"),
-  "display-p3": primaryToXyz("display-p3")
+  "display-p3": primaryToXyz("display-p3"),
+  rec2020: primaryToXyz("rec2020")
 };
 const FROM_XYZ: Readonly<Record<A3DColorPrimaries, Matrix3>> = {
   srgb: inverseMatrix(TO_XYZ.srgb),
-  "display-p3": inverseMatrix(TO_XYZ["display-p3"])
+  "display-p3": inverseMatrix(TO_XYZ["display-p3"]),
+  rec2020: inverseMatrix(TO_XYZ.rec2020)
 };
 
 function requireFinite(value: number, name: string): void {
@@ -218,12 +221,14 @@ function requireLegacyColorSpace(space: unknown): asserts space is A3DColorSpace
 }
 
 function requirePrimaries(primaries: A3DColorPrimaries): void {
-  if (primaries !== "srgb" && primaries !== "display-p3") throw new RangeError(`Unsupported color primaries: ${String(primaries)}.`);
+  if (primaries !== "srgb" && primaries !== "display-p3" && primaries !== "rec2020") throw new RangeError(`Unsupported color primaries: ${String(primaries)}.`);
 }
 
 function colorSpaceParts(space: A3DManagedColorSpace): { readonly primaries: A3DColorPrimaries; readonly transfer: A3DColorTransfer } {
   switch (space) {
     case "linear-srgb": return { primaries: "srgb", transfer: "linear" };
+    case "linear-rec2020": return { primaries: "rec2020", transfer: "linear" };
+    case "extended-srgb":
     case "srgb": return { primaries: "srgb", transfer: "srgb" };
     case "linear-display-p3": return { primaries: "display-p3", transfer: "linear" };
     case "display-p3": return { primaries: "display-p3", transfer: "srgb" };

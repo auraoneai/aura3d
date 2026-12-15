@@ -1580,7 +1580,7 @@ function bindingsForGraph(graph: ShaderGraphCompileResult): { readonly wgsl: str
       throw invalid(`compiled graph resource ${candidate.name} has an invalid host schema`);
     }
     if (candidate.name !== expected.name || candidate.kind !== expected.kind || candidate.type !== expected.type ||
-      candidate.access !== expected.access || candidate.format !== expected.format || candidate.group !== expected.group ||
+      candidate.viewDimension !== expected.viewDimension || candidate.access !== expected.access || candidate.format !== expected.format || candidate.group !== expected.group ||
       candidate.binding !== expected.binding || candidate.shaderName !== expected.shaderName || candidate.samplerBinding !== expected.samplerBinding ||
       !sameGraphDataType(expected.dataType, candidate.dataType)) {
       throw invalid(`compiled graph resource ${candidate.name} disagrees with its WGSL declaration or host schema`);
@@ -1597,7 +1597,7 @@ function bindingsForGraph(graph: ShaderGraphCompileResult): { readonly wgsl: str
         bindings.push({ ...base, type: resource.access === "read" ? "read-only-storage" : "storage", minBindingSize: graphBufferLayout(resource, 1).size });
         break;
       case "storage-texture":
-        bindings.push({ ...base, type: "storage-texture", viewDimension: "2d", format: resource.format,
+        bindings.push({ ...base, type: "storage-texture", viewDimension: resource.viewDimension ?? "2d", format: resource.format,
           access: resource.access === "read_write" ? "readwrite" : resource.access ?? "write" });
         break;
       case "depth2d":

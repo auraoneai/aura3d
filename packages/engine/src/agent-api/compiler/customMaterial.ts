@@ -671,7 +671,7 @@ function declaredCustomAttributes(vertexSource: string): readonly string[] {
 function declaredGraphAttributes(vertexSource: string): readonly string[] {
   const line = /^\s*\/\/ @aura3d-graph-attributes:([A-Za-z0-9_,]+)\s*$/m.exec(vertexSource);
   if (!line) return [];
-  const allowed = new Set(["a_position", "a_normal", "a_uv", "a_uv1"]);
+  const allowed = new Set(["a_position", "a_normal", "a_uv", "a_uv1", "uv2"]);
   const attributes = line[1]!.split(",");
   if (attributes.some((name) => !allowed.has(name))) invalidSpec("material.node", "graph declares an unsupported geometry attribute");
   return attributes;
@@ -685,7 +685,7 @@ function declaredGraphAttributes(vertexSource: string): readonly string[] {
 function declaredTslAttributes(vertexSource: string): readonly string[] {
   const line = /^\s*\/\/ @aura3d-tsl-attributes:([A-Za-z0-9_,]+)\s*$/m.exec(vertexSource);
   if (!line) return [];
-  const allowed = new Set(["a_uv1", "a_color"]);
+  const allowed = new Set(["a_uv1", "uv2", "a_color"]);
   const attributes = line[1]!.split(",");
   if (attributes.some((name) => !allowed.has(name))) invalidSpec("material.node", "node material declares an unsupported geometry attribute");
   return attributes;

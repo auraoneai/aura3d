@@ -45,7 +45,34 @@ const pointDepth = (offset: TslInput, range: TslInput): TslNode => {
   return delta.length().div(scalar(range).max(0.0001));
 };
 
+const sceneLightCount = input("sceneLightCount");
+
 export const tslLighting = {
+  /** Number of selected slots at this fragment, after the renderer's budget and fallback policy. */
+  sceneLightCount,
+  /** Sum only selected responses. The static maximum should match the renderer's cluster budget. */
+  clusteredLights(maximum: number, response: (light: ReturnType<typeof sceneLight>, slot: number) => TslInput): TslNode {
+    if (!Number.isInteger(maximum) || maximum < 1 || maximum > 64) return tslError("invalid-tsl-graph", "clusteredLights maximum must be in 1..64");
+    const terms = Array.from({ length: maximum }, (_, slot) => {
+      const contribution = toNode(response(sceneLight(slot), slot));
+      if (contribution.type !== "vec3") return tslError("tsl-type-mismatch", "clusteredLights response must be vec3");
+      return op("select", sceneLightCount.greaterThan(slot), contribution, [0, 0, 0]);
+    });
+    return terms.reduce((sum, term) => sum.add(term));
+  },
+  /** Query an existing cluster packet by bottom-left pixel coordinate and window depth. */
+  clusterDiagnostics(packet: import("@aura3d/rendering").ClusteredForwardLightingDiagnostics, x: number, y: number, depth = 0) {
+    if (![x, y, depth].every(Number.isFinite) || x < 0 || y < 0 || x >= packet.viewportWidth || y >= packet.viewportHeight || depth < 0 || depth > 1) {
+      return tslError("invalid-tsl-graph", "clusterDiagnostics requires a pixel inside the viewport and depth in 0..1");
+    }
+    const slice = Math.min(Math.floor(depth * packet.depthSlices), packet.depthSlices - 1);
+    const index = (slice * packet.gridHeight + Math.floor(y / 64)) * packet.gridWidth + Math.floor(x / 64);
+    return {
+      index, selectedIds: packet.selectedIds[index]!, count: packet.indexedPerCluster[index]!,
+      requested: packet.requestedPerCluster[index]!, overflow: packet.droppedPerCluster[index]!,
+      fallback: packet.fallbackPolicy
+    } as const;
+  },
   /** Query cosine-integrated irradiance in the grid attached with app.lighting.attachIndirect. */
   lightProbeGrid(world: TslInput = shadowPositionWorld, normal: TslInput = new TslNode("vec3", { k: "builtin", name: "normalWorld" })): TslNode {
     return op("lightProbeGrid", world, normal);

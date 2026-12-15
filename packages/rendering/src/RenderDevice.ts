@@ -129,7 +129,7 @@ export type NativeShaderStorageLayout = {
   readonly visibility: "vertex" | "fragment" | "vertex-fragment";
 } & (
   | { readonly kind: "storage-buffer"; readonly access: "read" | "read_write" }
-  | { readonly kind: "storage-texture"; readonly access: "read" | "write" | "read_write"; readonly format: string; readonly viewDimension?: "2d" }
+  | { readonly kind: "storage-texture"; readonly access: "read" | "write" | "read_write"; readonly format: string; readonly viewDimension?: "2d" | "2d-array" | "3d" }
 );
 
 export interface NativeShaderStages {
@@ -692,6 +692,9 @@ export interface DrawCommand<TUniform extends RecursiveUniformValue = UniformVal
   readonly firstIndex?: number;
   readonly shader?: RenderShaderProgram;
   readonly uniforms?: ReadonlyMap<string, TUniform>;
+  /** WebGPU drawIndirect (4 words) or drawIndexedIndirect (5 words) from a shared storage buffer.
+   * vertexCount / indexCount still describe the available geometry for validation. */
+  readonly indirect?: { readonly buffer: RenderBuffer; readonly offset?: number };
   /** Device-owned storage resources; this command borrows them until submitted work completes. */
   readonly nativeStorageBindings?: readonly NativeStorageBinding[];
 }
@@ -2291,6 +2294,7 @@ export class MockRenderDevice implements RenderDevice {
 
   draw(command: DrawCommand): void {
     this.assertAlive();
+    if (command.indirect) throw new RenderDeviceError("Indirect draws require WebGPU", "INDIRECT_DRAW_UNSUPPORTED");
     this.assertFrame();
     if (command.renderState?.colorAttachments !== undefined) {
       const target = this.activeRenderTarget;

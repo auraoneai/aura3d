@@ -151,7 +151,7 @@ describe("portable graph expression operations", () => {
     const integer = tsl.uniform(3, { type: "int" });
     expect(() => shaderGraph.fromTsl({ opacityNode: tsl.sqrt(integer) })).toThrow(/legacy-unsupported.*int to f32/);
     expect(() => shaderGraph.fromTsl({ colorNode: tsl.vec3(integer) })).toThrow(/legacy-unsupported.*int to float in a vector constructor/);
-    expect(() => shaderGraph.fromTsl({ opacityNode: tsl.lessThanEqual(tsl.time, 1) })).toThrow(/legacy-unsupported.*lessThanEqual/);
+    expect(() => shaderGraph.fromTsl({ opacityNode: tsl.lessThanEqual(tsl.time, 1) })).toThrow(/output opacity cannot use bool/);
   });
 
   it.each([2, 3, 4] as const)("expands a scalar dividend across a vec%i", (width) => {
