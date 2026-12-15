@@ -134,10 +134,25 @@ describe("aura3d animation import: sources", () => {
     expect(code).toBe(0);
     expect(json.clips[0]).toMatchObject({ name: "punch", sourceClip: "Take 001", format: "fbx", flips: 0 });
     expect(json.clips[0].duration).toBeCloseTo(1, 3);
-    expect(json.clips[0].diagnostics.join(" ")).toMatch(/FBX_ANIMATION_EULER_APPROXIMATION/);
+    expect(json.clips[0].diagnostics).toEqual([]);
     const glb = readGlbFile(join(dir, "hero.glb"));
     expect(dot(dirOf(glb, "punch", 1, "LeftArm", "LeftForeArm"), LOWERED)).toBeGreaterThan(0.999);
     expect(dot(dirOf(glb, "punch", 0.5, "LeftArm", "LeftForeArm"), [Math.cos(deg(-40)), Math.sin(deg(-40)), 0])).toBeGreaterThan(0.99);
+  });
+
+  it("reports an FBX time shift and preserves the relative rotation keys", async () => {
+    writeFileSync(join(dir, "rig.glb"), buildRigGlb(HUMANOID));
+    writeFileSync(join(dir, "shift.fbx"), fbxText(HUMANOID, [
+      { time: -0.5, rot: { LeftArm: [0, 0, 0] } },
+      { time: 0, rot: { LeftArm: [-65, 0, 0] } },
+      { time: 0.5, rot: { LeftArm: [-80, 0, 0] } }
+    ]));
+    const { code, json } = await cliJson("shift=shift.fbx", "--onto", "rig.glb", "--out", "shift.glb");
+    expect(code).toBe(0);
+    expect(json.clips[0].diagnostics.join(" ")).toMatch(/FBX_ANIMATION_TIME_SHIFT/);
+    expect(json.clips[0].duration).toBeCloseTo(1, 3);
+    const glb = readGlbFile(join(dir, "shift.glb"));
+    expect(dot(dirOf(glb, "shift", 0.5, "LeftArm", "LeftForeArm"), [Math.cos(deg(-65)), Math.sin(deg(-65)), 0])).toBeGreaterThan(0.999);
   });
 
   it("GLB clip -> a different rig (a clip authored on the named skeleton, retargeted onto the Idol pilot rig)", async () => {

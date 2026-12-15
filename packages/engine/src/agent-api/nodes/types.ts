@@ -3468,6 +3468,8 @@ export type AuraAttributeArray = Float32Array | readonly number[] | readonly Aur
 
 /** SG-05 (L2): `geometry.dynamic(spec)` / `handle.setGeometry(spec)` — accepts typed arrays or tuples. */
 export interface AuraDynamicGeometrySpec {
+  /** Authored local bounds retained when replacing vertex data with setGeometry. */
+  readonly bounds?: AuraCustomGeometrySpec["bounds"];
   readonly positions: Float32Array | readonly number[] | readonly AuraVec3[];
   readonly normals?: Float32Array | readonly number[] | readonly AuraVec3[];
   readonly tangents?: AuraCustomGeometrySpec["tangents"];

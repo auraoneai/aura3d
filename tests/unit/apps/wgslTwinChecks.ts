@@ -65,7 +65,9 @@ export function checkWgslTwin(_name: string, spec: AuraCustomMaterialSpec, insta
 /** Adding the twin leaves the GLSL stages WebGL2 draws byte for byte. */
 export function checkGlslUnchanged(specs: readonly (readonly [string, AuraCustomMaterialSpec, ...unknown[]])[]): void {
   for (const [, spec] of specs) {
-    const { wgsl: _wgsl, ...glslOnly } = spec;
+    // Compare the forward GLSL against a forward-only control. The paired
+    // depth and skinning variants require WGSL and cannot be used by that control.
+    const { wgsl: _wgsl, depthStages: _depth, skinningStages: _skin, ...glslOnly } = spec;
     const a = createCustomShaderMaterial(glslOnly as AuraCustomMaterialSpec, "rr-glsl-a");
     const b = createCustomShaderMaterial(spec, "rr-glsl-b");
     try {

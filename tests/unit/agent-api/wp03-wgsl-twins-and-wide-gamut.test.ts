@@ -63,7 +63,10 @@ describe("WP-03: 7 built-in WGSL material & post twins", () => {
 
     const depthInk = resolveToonPass({ inkSource: "depth", fadeDistance: 60 });
     expect(depthInk.usesDepth).toBe(true);
-    expect(depthInk.wgsl).toContain("values: array<vec4<f32>, 10>");
+    expect(Object.keys(depthInk.uniforms)).toHaveLength(10);
+    expect(Object.keys(depthInk.uniforms)[9]).toBe("u_depth_texel");
+    expect(depthInk.wgsl).toContain("values: array<vec4<f32>, 11>");
+    expect(depthInk.wgsl).toContain("u_toon.values[10].xy");
     expect(depthInk.wgsl).toContain("@group(0) @binding(3) var u_depthLinear: texture_2d<f32>;");
     expect(depthInk.wgsl).toContain("textureLoad(u_depthLinear");
 
