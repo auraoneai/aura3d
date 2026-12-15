@@ -30,6 +30,12 @@ export function browserLauncher({ startBrowser, origins }) {
         if (["warning", "error"].includes(msg.type())) errors.push(msg.text());
       });
       const origin = site[job.arm];
+      page.on("request", request => {
+        const target = new URL(request.url());
+        if (["http:", "https:"].includes(target.protocol) && target.origin !== origin.origin) {
+          errors.push("unexpected benchmark dependency origin " + target.origin);
+        }
+      });
       const assertClean = () => {
         if (errors.length) throw new Error(errors.join("\n"));
         if (new URL(page.url()).origin !== origin.origin) throw new Error("unexpected arm origin");
