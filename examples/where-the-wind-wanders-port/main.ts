@@ -17,7 +17,7 @@ import { readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import { CAMERA_FOLLOW, CAMERA_OFFSET, LETTERS, VIRTUAL_STEP_MS, createState, expandScript, nearbyInteraction, stepFrame, type Action, type FrameInput, type ScriptSegment, type WindState } from "./sim";
 import { createCaptionQueue } from "./captions";
 import { footstepCell } from "./locomotion";
-import { createWindPresenter, viewOf } from "./presentation";
+import { createWindPresenter, createWindRenderClock, viewOf } from "./presentation";
 import { buildWorld, type WorldRuntime } from "./world";
 import { createAudio } from "./audio";
 import { STORY, createUi, renderWaxSealPips } from "./ui";
@@ -53,6 +53,7 @@ let ready = false;
 const lifetime = new AbortController();
 const { signal } = lifetime;
 let renderTime = 0;
+const renderDelta = createWindRenderClock();
 const presenter = createWindPresenter(() => state);
 let frames = 0;
 const held = new Set<string>();
@@ -269,7 +270,7 @@ function render(dtMs: number, live = false): void {
   if (!app || !runtime) return;
   runtime.update(live ? viewOf(state, presenter.present(loop, true)) : state, dtMs / 1000, renderTime, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   updateBars();
-  app.step(0);
+  app.step(renderDelta(renderTime));
   frames++;
 }
 
@@ -378,7 +379,7 @@ function tick(now: number): void {
   loop.tick(now);
   if (!ready || manual) return;
   if (!started || paused) {
-    renderTime += dtMs / 1000;
+    if (!paused) renderTime += dtMs / 1000;
     updatePrompt();
     render(VIRTUAL_STEP_MS);
     return;
