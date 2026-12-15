@@ -91,10 +91,10 @@ describe("R-23 spec validation", () => {
     expect(() => defineAuraCustomGeometry({ ...base, attributes })).toThrow(/unsupported.*divisor/i);
   });
 
-  it("caps the attribute count at the location pool size", () => {
+  it("defers the attribute limit to pipeline binding", () => {
     expect(MAX_CUSTOM_VERTEX_ATTRIBUTES).toBe(CUSTOM_ATTRIBUTE_LOCATION_POOL.length);
     const many = Object.fromEntries(Array.from({ length: MAX_CUSTOM_VERTEX_ATTRIBUTES + 1 }, (_, i) => [`attr${i}`, { itemSize: 1 as const, data: new Float32Array(4) }]));
-    expect(() => defineAuraCustomGeometry({ ...base, attributes: many })).toThrowError(/at most 11/);
+    expect(() => defineAuraCustomGeometry({ ...base, attributes: many })).not.toThrow();
     const ok = Object.fromEntries(Array.from({ length: MAX_CUSTOM_VERTEX_ATTRIBUTES }, (_, i) => [`attr${i}`, { itemSize: 1 as const, data: new Float32Array(4) }]));
     expect(() => defineAuraCustomGeometry({ ...base, attributes: ok })).not.toThrow();
   });
@@ -600,6 +600,44 @@ describe("R-23 through the real renderer (mock device)", () => {
         .toThrow(/missing attributes required by its material|RENDER_ITEM_GEOMETRY_MATERIAL_CONTRACT/);
     } finally {
       renderer.dispose();
+    }
+  });
+});
+
+describe("WP11 named instance streams", () => {
+  it("submits 1,024 offsets in one draw and preserves the edited mesh slot identity", async () => {
+    const { instancedMesh } = await import("../../../packages/engine/src/agent-api/nodes/instancedMesh");
+    const { instances } = await import("../../../packages/engine/src/agent-api/nodes/instances");
+    const instanceAttributes = { offset: { itemSize: 3 as const, data: new Float32Array(1024 * 3) } };
+    const primitive = instances.box({ transforms: Array.from({ length: 1024 }, () => ({})), instanceAttributes });
+    primitive.setInstanceAttributeAt(301, "offset", [1, 2, 3]);
+    const node = primitive.toJSON();
+    const geometry = createProductionPrimitiveGeometry(node);
+    const mesh = instancedMesh(geometry, undefined, 1024, { instanceAttributes });
+    const renderer = await Renderer.create({ backend: "mock", width: 4, height: 4 });
+    try {
+      const { raycast } = await import("../../../packages/engine/src/agent-api/SceneQueries");
+      mesh.setMatrixAt(301, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 8, 0, -5, 1]);
+      const pick = () => raycast({ origin: [8, 0, 0], direction: [0, 0, -1] },
+        { nodes: [mesh.toJSON()], mode: "mesh", firstHitOnly: true })[0]?.instanceId;
+      expect(pick()).toBe(301);
+      mesh.setInstanceAttributeAt(301, "offset", [1, 2, 3]);
+      expect(pick()).toBe(301);
+      expect(mesh.state.instanceAttributes![0]!.data).toEqual(node.instanceAttributes![0]!.data);
+      expect(node.instanceAttributes![0]!.data.filter(Boolean)).toEqual(Float32Array.of(1, 2, 3));
+      const material = createCustomShaderMaterial({ glsl: {
+        vertex: "in vec3 offset;\nvoid main() { gl_Position = u_modelViewProjection * vec4(position + offset, 1.0); }",
+        fragment: "out vec4 o; void main() { o = vec4(1.0); }"
+      } });
+      renderer.render([{ geometry, material, label: "offsets", instanceTransforms: mesh.instanceMatrix.array, instanceAttributes: node.instanceAttributes! }]);
+      const draws = (renderer.device as MockRenderDevice).drawCommands.filter(c => c.label === "offsets");
+      expect(draws).toHaveLength(1);
+      expect(draws[0]?.instanceCount).toBe(1024);
+      expect(draws[0]?.instanceAttributes).toMatchObject([{ shaderName: "offset", components: 3, stride: 12 }]);
+    } finally {
+      renderer.dispose();
+      mesh.dispose();
+      geometry.dispose();
     }
   });
 });

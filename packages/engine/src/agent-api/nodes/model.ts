@@ -43,10 +43,6 @@ function modelOptionError(message: string): never {
 
 function validateModelOptions(asset: AuraAssetRef<"model">, options: AuraModelOptions): void {
   validateModelColliderOption(asset, options);
-  const embedded: unknown = options.embeddedLights;
-  if (embedded !== undefined && typeof embedded !== "boolean") {
-    modelOptionError("model.embeddedLights accepts true or false");
-  }
   const lod = options.lod;
   if (lod !== undefined && lod !== false && lod !== "auto") {
     if (!lod || typeof lod !== "object" || "levels" in lod) {
@@ -99,6 +95,19 @@ export function buildModel<TAsset extends AuraAssetRef<"model">>(
   if (guard.builder === "model") validateModelOptions(asset, options);
   else if (guard.builder === "instances.model") validateModelColliderOption(asset, options);
   const colliderBuilder = guard.builder === "model" || guard.builder === "instances.model";
+  const embedded = options.embeddedLights;
+  if (embedded !== undefined && typeof embedded !== "boolean" && embedded !== "additive" && embedded !== "replace") {
+    if (!embedded || typeof embedded !== "object" || !["replace", "additive"].includes(embedded.mode)
+      || Object.keys(embedded).some((key) => key !== "mode" && key !== "shadows")) {
+      modelOptionError("model.embeddedLights accepts true or false, additive, replace, or a mode with shadow selectors");
+    }
+    if (embedded.shadows !== undefined && (!Array.isArray(embedded.shadows) || embedded.shadows.some((selector) =>
+      !selector || typeof selector !== "object" || !Object.hasOwn(selector, "light") ||
+      Object.entries(selector).some(([key, value]) => !["light", "node", "instance"].includes(key)
+        || typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)))) {
+      modelOptionError("model.embeddedLights.shadows requires non-negative light indices with optional node and instance indices");
+    }
+  }
   const ignored = modelIgnoredOptions(options, guard);
   return new AuraNodeBuilder({
     kind: "model",
@@ -134,7 +143,7 @@ export function buildModel<TAsset extends AuraAssetRef<"model">>(
     ...(guard.builder === "model" && options.lod !== undefined ? { lod: options.lod } : {}),
     ...(colliderBuilder && options.collider !== undefined ? { collider: options.collider } : {}),
     wrinkle: options.wrinkle,
-    ...(guard.builder === "model" && options.embeddedLights === true ? { embeddedLights: true as const } : {})
+    ...(colliderBuilder && embedded ? { embeddedLights: embedded } : {})
   });
 }
 

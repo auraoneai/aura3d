@@ -392,7 +392,8 @@ export function registerBatchedColorConverter(fn: BatchedColorConverter): void {
 export type InstancedMeshFactory = (
   geometry: AuraBatchedGeometryInput,
   material: AuraMaterialSpec | undefined,
-  count: number
+  count: number,
+  options?: import("./instanceAttributes.js").AuraInstanceAttributeOptions
 ) => import("./instancedMesh.js").AuraInstancedMeshHandle;
 
 let instancedMeshFactoryImpl: InstancedMeshFactory | undefined;
@@ -427,6 +428,7 @@ export class BatchedMeshState {
   readonly mode: AuraBatchedMeshMode;
   readonly maxVertices?: number;
   readonly maxIndices?: number;
+  instanceAttributes?: readonly import("./instanceAttributes.js").InstanceField[];
   /** Flat mat4s, column-major — exactly the `InstanceBufferLike.setMatrices` layout. */
   readonly matrices: Float32Array;
   /** Flat rgba quads — exactly the `InstanceBufferLike.setColors` layout. */

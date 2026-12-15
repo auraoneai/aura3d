@@ -201,19 +201,16 @@ describe("independent required glTF texture-transform pointers", () => {
     "extensions/KHR_materials_clearcoat/clearcoatTexture",
     "extensions/KHR_materials_transmission/transmissionTexture",
     "extensions/KHR_materials_sheen/sheenColorTexture"
-  ])("does not admit required %s transforms that lack an actor runtime binding", async (path) => {
-    const required = document({ targets: one(path, "offset") });
-    await expect(load(required)).rejects.toThrow(/unsupported required animation pointer/);
-    const optional = await load(document({ required: false, targets: one(path, "offset") }));
-    try {
-      expect(optional.animations[0]!.tracks[0]!.target).toBe(publicTarget(path, "offset"));
-      const instance = await actor(document({ required: false, targets: one(path, "offset") }), `optional-${path}`);
+  ])("drives required and optional %s transforms on a loaded actor", async (path) => {
+    for (const required of [true, false]) {
+      const doc = document({ required, targets: one(path, "offset") });
+      const instance = await actor(doc, `extension-${required}-${path}`);
       try {
-        expect(instance.playClip("uv", 1)).toMatchObject({
-          materialTracksApplied: 0, materialBindingIssues: [{ target: publicTarget(path, "offset"), reason: "unsupported" }]
-        });
+        expect(instance.playClip("uv", 0.5)).toMatchObject({ materialTracksApplied: 1, missingTargets: [] });
+        const uniform = `u_${path.split("/").at(-1)}Offset`;
+        expect(instance.pipeline.resources.materialLibrary.get(name)!.getParameter(uniform)).toEqual([expect.closeTo(0.1), expect.closeTo(0.2)]);
       } finally { instance.dispose(); }
-    } finally { new GLTFLoader().dispose(optional); }
+    }
   });
 
   it("requires the transform extension and an actual authored target without changing optional diagnostics", async () => {
@@ -252,10 +249,22 @@ describe("independent required glTF texture-transform pointers", () => {
     await expect(load(doc)).rejects.toThrow(/unsupported required animation pointer/);
   });
 
-  it("rejects duplicate material identities and spec/gloss or unlit slots that use a different source", async () => {
+  it("keeps separately addressable material indices when identical definitions are deduplicated", async () => {
+    const doc = document({ targets: one("normalTexture", "rotation") });
+    doc.materials.push({ ...doc.materials[0], name: "other" });
+    const source = await load(doc);
+    const resources = await createGLTFRenderResources(source, { imageDecoder, deduplicateIdenticalMaterials: true });
+    try {
+      expect(resources.materialLibrary.get(name)).not.toBe(resources.materialLibrary.get("other"));
+    } finally { resources.dispose(); new GLTFLoader().dispose(source); }
+  });
+
+  it("resolves duplicate material names and rejects spec/gloss or unlit slots that use a different source", async () => {
     const duplicate = document({ targets: one("normalTexture", "rotation") });
     duplicate.materials.push({ name });
-    await expect(load(duplicate)).rejects.toThrow(/unsupported required animation pointer/);
+    const source = await load(duplicate);
+    expect(source.requiredTextureAnimationTargets?.[0]).toMatchObject({ materialIndex: 0, materialName: name });
+    new GLTFLoader().dispose(source);
     const unlit = document({ unlit: true, targets: one("normalTexture", "rotation") });
     await expect(load(unlit)).rejects.toThrow(/unsupported required animation pointer/);
     const specGloss = document({ targets: one("pbrMetallicRoughness/baseColorTexture", "offset") });

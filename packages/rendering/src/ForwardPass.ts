@@ -839,6 +839,9 @@ export interface RenderItemInstanceAttribute {
   readonly data: Float32Array | readonly number[];
   readonly normalized?: boolean;
   readonly divisor?: number;
+  /** Float elements per record and field offset within a shared source. */
+  readonly stride?: number;
+  readonly offset?: number;
 }
 
 /**
@@ -2327,18 +2330,21 @@ export class ForwardPass extends BaseRenderPass {
     // GU47 E-D: a `material.custom` vertex shader that reads `instanceMatrix` / `instanceColor` draws every instance in
     // one call from the same per-instance attribute buffer the generated path uses (no split, no per-instance expansion).
     const authorInstancing = item.instanceTransforms !== undefined && !generated && supportsAuthorInstancing(shader);
+    const namedInstancing = item.instanceTransforms !== undefined && !generated && !authorInstancing
+      && baseMaterial instanceof PortableShaderMaterial
+      && item.instanceAttributes?.some(field => shader.reflection.attributes.has(field.shaderName));
     // Phase 6: generated programs only know attribute-matrix instancing — the
     // uniform fallback (`u_instanceMatrices[64]`) exists only in the frozen
     // legacy library, so the >64 split and no-support expansion never apply
     // on this path.
-    if (item.instanceTransforms && !generated && !authorInstancing && !supportsInstanceAttributes(shader) && instanceTransformCount(item) > MAX_GPU_INSTANCES) {
+    if (item.instanceTransforms && !generated && !authorInstancing && !namedInstancing && !supportsInstanceAttributes(shader) && instanceTransformCount(item) > MAX_GPU_INSTANCES) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be split across legacy draws", "INSTANCE_STREAM_SPLIT_UNSUPPORTED", {});
       for (const batch of splitInstanceTransforms(item.instanceTransforms)) {
         this.drawItem(device, { ...item, instanceTransforms: batch, ...(item.instanceCount !== undefined ? { instanceCount: batch.length / 16 } : {}) });
       }
       return;
     }
-    if (item.instanceTransforms && !generated && !authorInstancing && !supportsInstanceAttributes(shader) && !supportsInstanceUniforms(shader)) {
+    if (item.instanceTransforms && !generated && !authorInstancing && !namedInstancing && !supportsInstanceAttributes(shader) && !supportsInstanceUniforms(shader)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for this shader", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
       for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
         this.drawItem(device, expanded);
@@ -2629,7 +2635,9 @@ export class ForwardPass extends BaseRenderPass {
           throw new RenderDeviceError("Shader graph skinning palette was not bound", "GRAPH_SKINNING_PALETTE_UNAVAILABLE", { material: baseMaterial.name });
         }
       }
-      const instanceBinding = item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing)
+      const instanceBinding = namedInstancing
+        ? namedInstanceBinding(device, item)
+        : item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing)
         : plainInstanceBinding(device, shader, item.instanceCount ?? 1, generated || hasInstanceVertexStreams(item.geometry));
       let geometry: Geometry | undefined;
       try {
@@ -3560,7 +3568,8 @@ export class ForwardPass extends BaseRenderPass {
     const attrsId = ForwardPass.weakId(ForwardPass.requiredAttributeIds, () => ForwardPass.nextRequiredAttributeId++, baseMaterial.requiredAttributes);
     // `renderStateForItem` returns the SAME object for the unflipped case, so
     // the flip bit is the only per-item term needed in the key.
-    const key = `${shader.id}|${vertexFormatId}|${geometry.topology ?? "triangles"}|${renderStateId}:${wireframeLines ? 2 : itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
+    const instanceLayout = item.instanceAttributes?.map(field => [field.shaderName, field.components, field.stride, field.offset, field.divisor]);
+    const key = `${shader.id}|${vertexFormatId}|${instanceLayout ? JSON.stringify(instanceLayout) : ""}|${geometry.topology ?? "triangles"}|${renderStateId}:${wireframeLines ? 2 : itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
     let cache = ForwardPass.pipelineCaches.get(device);
     if (!cache) {
       cache = new Map();
@@ -3578,7 +3587,7 @@ export class ForwardPass extends BaseRenderPass {
           ? baseMaterial.requiredAttributes.filter((attribute) =>
               !["a_uv", "a_uv1", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
               || geometry.vertexBuffer.format.attributes.some((a) => a.semantic === attribute || a.shaderName === attribute))
-          : legacyRequiredAttributes(baseMaterial, item)
+          : legacyRequiredAttributes(baseMaterial, item).filter(name => !item.instanceAttributes?.some(field => field.shaderName === name))
       });
       cache.set(key, pipeline);
     }
@@ -4032,7 +4041,8 @@ function fogModeUniform(mode: ForwardEnvironmentFogMode, label: string | undefin
 }
 
 function validateMaterialGeometryContract(item: RenderItem, material: Material, geometry: Geometry): void {
-  const missing = legacyRequiredAttributes(material, item).filter((attribute) => !geometryHasAttribute(geometry, attribute));
+  const missing = legacyRequiredAttributes(material, item).filter(attribute =>
+    !geometryHasAttribute(geometry, attribute) && !item.instanceAttributes?.some(field => field.shaderName === attribute));
   if (missing.length === 0) {
     return;
   }
@@ -6159,6 +6169,12 @@ function applyInstanceBinding(
   };
 }
 
+/** A custom shader can use named offsets without declaring matrix or color inputs. */
+function namedInstanceBinding(device: RenderDevice, item: RenderItem) {
+  const count = validateInstanceTransformSource(item).length / 16;
+  return { count, ...createExtraInstanceAttributeBindings(device, item, count, false) };
+}
+
 function createExtraInstanceAttributeBindings(
   device: RenderDevice,
   item: RenderItem,
@@ -6178,17 +6194,22 @@ function createExtraInstanceAttributeBindings(
 
   const attributes: InstanceVertexAttribute[] = [];
   const buffers: RenderBuffer[] = [];
+  for (const descriptor of descriptors) validateInstanceAttributeDescriptor(descriptor, instanceCount, item.label);
+  const shared = new Map<RenderItemInstanceAttribute["data"], RenderBuffer>();
   for (const descriptor of descriptors) {
-    validateInstanceAttributeDescriptor(descriptor, instanceCount, item.label);
     const data = descriptor.data instanceof Float32Array ? descriptor.data : new Float32Array(descriptor.data);
-    const stride = descriptor.components * 4;
-    const buffer = device.createBuffer("vertex", data.byteLength, data);
-    buffers.push(buffer);
+    const stride = (descriptor.stride ?? descriptor.components) * 4;
+    let buffer = shared.get(descriptor.data);
+    if (!buffer) {
+      buffer = device.createBuffer("vertex", data.byteLength, data);
+      shared.set(descriptor.data, buffer);
+      buffers.push(buffer);
+    }
     attributes.push({
       buffer,
       shaderName: descriptor.shaderName,
       components: descriptor.components,
-      offset: 0,
+      offset: (descriptor.offset ?? 0) * 4,
       stride,
       normalized: descriptor.normalized ?? false,
       divisor: descriptor.divisor ?? 1
@@ -6209,13 +6230,16 @@ function validateInstanceAttributeDescriptor(descriptor: RenderItemInstanceAttri
     });
   }
   const data = descriptor.data instanceof Float32Array ? descriptor.data : new Float32Array(descriptor.data);
-  if (data.length !== instanceCount * descriptor.components || !Array.from(data).every(Number.isFinite)) {
+  const { divisor = 1, stride = descriptor.components, offset = 0 } = descriptor;
+  const expectedLength = Math.ceil(instanceCount / divisor) * stride;
+  if (!Number.isSafeInteger(divisor) || divisor < 1 || !Number.isSafeInteger(stride) || !Number.isSafeInteger(offset)
+    || offset < 0 || offset + descriptor.components > stride || data.length !== expectedLength || !data.every(Number.isFinite)) {
     throw new RenderDeviceError("Instance attribute data must contain finite values for every instance", "INSTANCE_ATTRIBUTE_CONTRACT", {
       label,
       shaderName: descriptor.shaderName,
       components: descriptor.components,
       dataLength: data.length,
-      expectedLength: instanceCount * descriptor.components
+      expectedLength
     });
   }
 }

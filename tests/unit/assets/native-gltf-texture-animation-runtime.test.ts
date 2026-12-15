@@ -336,7 +336,7 @@ describe("glTF texture-transform animation", () => {
       .toContainEqual({ target: baseOffset, reason: "unsupported" });
     const unsupportedPath = target("extensions.KHR_materials_clearcoat.clearcoatTexture", "offset");
     expect(animation.applyAnimationValues("extension", 0, new Map([[unsupportedPath, [0.1, 0.2]]])).materialBindingIssues)
-      .toContainEqual({ target: unsupportedPath, reason: "unsupported" });
+      .toContainEqual({ target: unsupportedPath, reason: "missing-map" });
     unlit.dispose(); skin.dispose(); plain.dispose(); map.dispose();
   });
 });

@@ -3,6 +3,7 @@
 // its transform, its animation and its visibility.
 
 import { DirectionalLight, PointLight, SpotLight, type Light } from "@aura3d/scene";
+import type { AuraModelNode } from "../nodes/types.js";
 import type { CollectedLight } from "@aura3d/rendering";
 
 /** The part of an actor this module reads: its scene graph of imported nodes. */
@@ -48,44 +49,55 @@ function uniformScale(m: ArrayLike<number>): number {
  * `modelMatrix` is the matrix the model is drawn with (placement, fit and parents), so a light moves, turns and scales
  * with its model. Per the specification a light shines down its node's local -z axis, a spot cone is measured from that
  * axis, and a point or spot light without `range` reaches to infinity (range 0 here). A range and a position scale with
- * the model; an intensity does not. A hidden light node, or one under a hidden node, is skipped. None casts a shadow.
+ * the model; an intensity does not. A hidden light node, or one under a hidden node, is skipped. Shadows are selected by source indices.
  *
  * The file's intensity is used as it is written, the way three.js `GLTFLoader` uses it: the number a file gives a
  * directional light is the irradiance on a surface facing it, and the number it gives a point or spot light is divided
  * by the squared distance. These are the units `lights.directional` and the renderer's point lights already use.
  */
-export function collectEmbeddedModelLights(actor: EmbeddedLightSource, modelMatrix: ArrayLike<number>): CollectedLight[] {
+export function collectEmbeddedModelLights(
+  actor: EmbeddedLightSource, modelMatrix: ArrayLike<number>, policy: AuraModelNode["embeddedLights"] = true,
+  instanceTransforms?: Float32Array
+): CollectedLight[] {
   const scene = actor.pipeline.resources.scene;
   const lights = scene.collectLights();
   if (lights.length === 0) return [];
   scene.updateWorldTransforms();
-  const scale = uniformScale(modelMatrix);
   const collected: CollectedLight[] = [];
-  for (const light of lights) {
-    if (hidden(light)) continue;
-    const kind = light instanceof DirectionalLight ? "directional" : light instanceof SpotLight ? "spot" : light instanceof PointLight ? "point" : undefined;
-    if (!kind) continue;
-    const local = light.transform.worldMatrix as ArrayLike<number>;
-    const position = transformPoint(modelMatrix, local[12]!, local[13]!, local[14]!);
-    const localForward = transformDirection(local, 0, 0, -1);
-    const direction = transformDirection(modelMatrix, localForward[0], localForward[1], localForward[2]);
-    const authoredRange = light.userData.gltfLightRange;
-    const range = light instanceof PointLight || light instanceof SpotLight
-      ? (typeof authoredRange === "number" && authoredRange > 0 ? authoredRange * scale : 0)
-      : 0;
-    collected.push({
-      kind,
-      color: colorOf(light),
-      intensity: light.intensity,
-      position,
-      direction,
-      range,
-      spotAngle: light instanceof SpotLight ? light.angle : 0,
-      penumbra: light instanceof SpotLight ? light.penumbra : 0,
-      castsShadow: false,
-      layerMask: light.layerMask,
-      source: light
-    });
-  }
+  const shadows = typeof policy === "object" ? policy.shadows : undefined;
+  const place = (matrix: ArrayLike<number>, instance: number) => {
+    const scale = uniformScale(matrix);
+    for (const light of lights) {
+      if (hidden(light)) continue;
+      const kind = light instanceof DirectionalLight ? "directional" : light instanceof SpotLight ? "spot" : light instanceof PointLight ? "point" : undefined;
+      if (!kind) continue;
+      const local = light.transform.worldMatrix as ArrayLike<number>;
+      const position = transformPoint(matrix, local[12]!, local[13]!, local[14]!);
+      const localForward = transformDirection(local, 0, 0, -1);
+      const direction = transformDirection(matrix, localForward[0], localForward[1], localForward[2]);
+      const authoredRange = light.userData.gltfLightRange;
+      const range = light instanceof PointLight || light instanceof SpotLight
+        ? (typeof authoredRange === "number" && authoredRange > 0 ? authoredRange * scale : 0)
+        : 0;
+      collected.push({
+        kind,
+        color: colorOf(light),
+        intensity: light.intensity,
+        position,
+        direction,
+        range,
+        spotAngle: light instanceof SpotLight ? light.angle : 0,
+        penumbra: light instanceof SpotLight ? light.penumbra : 0,
+        castsShadow: shadows?.some((selector) => selector.light === light.userData.gltfLightIndex &&
+          (selector.node === undefined || selector.node === light.userData.gltfNodeIndex) &&
+          (selector.instance === undefined || selector.instance === instance)) ?? false,
+        layerMask: light.layerMask,
+        source: light
+      });
+    }
+  };
+  if (instanceTransforms) {
+    for (let i = 0; i < instanceTransforms.length; i += 16) place(instanceTransforms.subarray(i, i + 16), i / 16);
+  } else place(modelMatrix, 0);
   return collected;
 }

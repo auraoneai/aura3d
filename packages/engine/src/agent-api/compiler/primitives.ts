@@ -1334,8 +1334,11 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
   if (normalized.uv1s) { attributes.push({ semantic: "uv1", components: 2, offset: cursor }); cursor += 8; }
   if (normalized.colors) { attributes.push({ semantic: "color", components: 4, offset: cursor }); cursor += 16; }
   // R-23: custom attributes follow the built-ins in name order and bind by
-  // their GLSL name; locations come from the stable pool.
-  const customLocations = assignCustomAttributeLocations(normalized.custom.map((entry) => entry.name));
+  // their GLSL name. Reserve only built-ins present on this geometry.
+  const customLocations = assignCustomAttributeLocations(normalized.custom.map((entry) => entry.name), {
+    occupied: new VertexFormat(attributes).attributes.map(attribute => attribute.shaderLocation),
+    maxVertexAttributes: Math.max(16, attributes.length + normalized.custom.length)
+  });
   for (const entry of normalized.custom) {
     const layout = customAttributeLayout(spec.attributes![entry.name]!);
     cursor = alignVertexOffset(cursor, Math.min(4, layout.bytes * entry.itemSize));

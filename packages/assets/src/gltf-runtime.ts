@@ -47,3 +47,5 @@ export type { TextureResidencyAdapter, TextureResidencyDemand, TextureResidencyL
 export type { GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
 export { createBuiltinFormatRegistry } from "./BuiltinFormatRegistry.js";
 export { assertBuiltinModelFormatMetadata, findBuiltinModelFormat, resolveBuiltinModelFormat } from "./BuiltinModelFormats.js";
+
+export { animatedTextureInfo, animatedTextureSlots } from "./GLTFAnimatedTextureSlots.js";

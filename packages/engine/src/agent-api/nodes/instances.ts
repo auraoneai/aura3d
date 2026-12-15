@@ -15,6 +15,7 @@ import { createInstancedModelNode, type InstancedModelVec3 } from "../../instanc
 import { defineAuraCustomGeometry, type AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { material } from "./material.js";
 import { lights } from "./lights.js";
+import { instanceFields, setInstanceField, type AuraInstanceAttributeOptions } from "./instanceAttributes.js";
 import { instancedMeshFactory } from "./batchedState.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { normalizeWind, type AuraWindOptions } from "../world/wind.js";
@@ -46,7 +47,7 @@ type InstanceColorTarget = "base" | "emissive" | "both";
 export type AuraInstanceWindOption = boolean | (AuraWindOptions & { readonly assetHeight?: number });
 
 /** The options every `instances.<primitive>` builder takes. */
-export type AuraInstancedPrimitiveOptions = AuraPrimitiveOptions & {
+export type AuraInstancedPrimitiveOptions = AuraPrimitiveOptions & AuraInstanceAttributeOptions & {
   readonly transforms: readonly AuraTransformSpec[];
   readonly colors?: readonly AuraColor[];
   /** GU47 E-G: what the instance `colors` tint (default `"base"`). */
@@ -538,8 +539,9 @@ export const instances = /* @__PURE__ */ lazyNamespace(() => ({
   mesh: (
     geometry: import("./instancedMesh.js").AuraInstancedGeometryInput,
     material: AuraMaterialSpec | undefined,
-    count: number
-  ) => instancedMeshFactory()(geometry, material, count),
+    count: number,
+    options?: AuraInstanceAttributeOptions
+  ) => instancedMeshFactory()(geometry, material, count, options),
   /**
    * Many copies of your own mesh in one instanced draw. `spec` is a custom geometry, most easily made with
    * `geometry.define({ positions, indices })` (optional `normals`, `uvs`, `colors`); it is validated at once and
@@ -766,7 +768,6 @@ const UNAPPLIED_INSTANCED_MODEL_OPTIONS: Readonly<Record<string, string>> = {
   chunkSize: "the scatter placements block it configures is never promoted to a world scatter node. Remove it",
   shadowLod: "the scatter placements block it configures is never promoted to a world scatter node. Remove it, or use castShadow",
   impostor: "the scatter placements block it configures is never promoted to a world scatter node. Remove it",
-  embeddedLights: "the lights inside the model file are placed once per model, not once per instance. Remove it, or use the lights option for one point light per instance"
 };
 
 function unappliedInstancedModelOptions(options: AuraInstancedModelOptions): { readonly unappliedOptions?: readonly string[] } {
@@ -793,7 +794,7 @@ function instancedModelOptionKeys(): readonly string[] {
 // `instances` / `instanceColors` option would be overwritten, so it is OPTION_IGNORED.
 let cachedInstancedPrimitiveBuilderKeys: readonly string[] | null = null;
 function instancedPrimitiveBuilderKeys(): readonly string[] {
-  return (cachedInstancedPrimitiveBuilderKeys ??= [...INSTANCED_PRIMITIVE_OPTION_KEYS, "instanceColorTarget", "wind"]
+  return (cachedInstancedPrimitiveBuilderKeys ??= [...INSTANCED_PRIMITIVE_OPTION_KEYS, "instanceAttributes", "instanceColorTarget", "wind"]
     .filter((key) => key !== "instances" && key !== "instanceColors"));
 }
 
@@ -851,12 +852,20 @@ function packScatterPlacements(
   };
 }
 
-export function instancedPrimitive(primitiveName: AuraPrimitiveNode["primitive"], options: AuraInstancedPrimitiveOptions): AuraNodeBuilder<AuraPrimitiveNode> {
+export class AuraInstancedPrimitiveHandle extends AuraNodeBuilder<AuraPrimitiveNode> {
+  setInstanceAttributeAt(index: number, name: string, value: ArrayLike<number>): this {
+    const node = this.toJSON();
+    setInstanceField(node.instanceAttributes, node.instances?.length ?? 0, index, name, value);
+    return this;
+  }
+}
+
+export function instancedPrimitive(primitiveName: AuraPrimitiveNode["primitive"], options: AuraInstancedPrimitiveOptions): AuraInstancedPrimitiveHandle {
   const pivoted = validateInstancePivots(options, options.transforms);
   if (pivoted && options.lod?.levels.length) throw new Error("PIVOT_UNSUPPORTED_LOD: pivoted primitive instances cannot use distance LOD.");
   // Zero transforms is valid (a pool that is empty this frame): the compiler skips the node with INSTANCES_EMPTY.
   if (options.colors && options.colors.length !== options.transforms.length) throw new Error("Aura3D instance color count must match transform count.");
-  const { transforms, colors, instanceColorTarget, wind, ...primitiveOptions } = options;
+  const { transforms, colors, instanceAttributes, instanceColorTarget, wind, ...primitiveOptions } = options;
   // The OPTION_IGNORED note names `instances.<kind>` and accepts `transforms` / `colors` (anim-phys-07).
   const built = primitive(primitiveName, { ...primitiveOptions, instances: transforms, instanceColors: colors }, {
     builder: `instances.${primitiveName}`,
@@ -865,16 +874,16 @@ export function instancedPrimitive(primitiveName: AuraPrimitiveNode["primitive"]
   });
   const instanceWind = resolveInstanceWind(wind);
   const ignoredOptions = instanceDiagnostics(built.toJSON(), options.transforms, pivoted);
-  if (!pivoted && instanceColorTarget === undefined && !instanceWind && ignoredOptions === undefined) return built;
   // GU47 E-G (WP-7): stamp the colour target for the renderer (GU47(E-D) node
   // field) and opt the node into wind without the WORLD lane.
   const base = built.toJSON();
   const node: AuraPrimitiveNode & { readonly instanceColorTarget?: InstanceColorTarget; readonly instanceWind?: AuraInstanceWind } = {
     ...base,
+    ...(instanceAttributes ? { instanceAttributes: instanceFields(instanceAttributes, transforms.length) } : {}),
     ...(pivoted ? { frustumCulled: false } : {}),
     ...(ignoredOptions ? { ignoredOptions } : {}),
     ...(instanceColorTarget !== undefined ? { instanceColorTarget } : {}),
     ...(instanceWind ? { instanceWind, userData: adoptInstanceWind(base.userData, instanceWind) } : {})
   };
-  return new AuraNodeBuilder<AuraPrimitiveNode>(node);
+  return new AuraInstancedPrimitiveHandle(node);
 }

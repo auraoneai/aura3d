@@ -10,6 +10,7 @@
  * a decompose-to-spec fallback. `computeBoundingSphere` unions the geometry
  * bounds transformed by every live instance matrix.
  */
+import { instanceFields, setInstanceField, type AuraInstanceAttributeOptions } from "./instanceAttributes.js";
 import { AuraNodeBuilder } from "./builder.js";
 import {
   BatchedMeshState,
@@ -133,6 +134,13 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
     return this.state.getMatrixAt(index, out);
   }
 
+  setInstanceAttributeAt(index: number, name: string, value: ArrayLike<number>): this {
+    if (this.state.disposed) throw new Error("Instanced mesh is disposed");
+    setInstanceField(this.state.instanceAttributes, this.capacity, index, name, value);
+    this.state.version += 1;
+    return this;
+  }
+
   setColorAt(index: number, color: AuraColor | readonly number[]): this {
     this.state.setColorAt(index, color);
     return this;
@@ -222,10 +230,12 @@ let nextInstancedId = 1;
 export function instancedMesh(
   geometry: AuraBatchedGeometryInput,
   material: AuraMaterialSpec | undefined,
-  count: number
+  count: number,
+  options: AuraInstanceAttributeOptions = {}
 ): AuraInstancedMeshHandle {
   const id = `instanced-${nextInstancedId++}`;
   const state = new BatchedMeshState({ id, capacity: count, instanced: true });
+  if (options.instanceAttributes) state.instanceAttributes = instanceFields(options.instanceAttributes, count);
   state.addGeometry(geometry);
   const node: AuraBatchedNode = {
     kind: "batched",

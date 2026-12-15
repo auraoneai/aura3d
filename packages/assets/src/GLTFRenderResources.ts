@@ -823,6 +823,15 @@ export async function createGLTFRenderResources(
   // When deduplication is enabled, materials with identical definitions share one runtime instance
   // so renderer static batching (which keys on material identity) can collapse them. Declared before
   // the try block so `setMaterialVariant` (R11) can rebuild missing contract variants on rebind.
+  // A pointer can animate an initially identical material independently of its peers.
+  const animatedMaterials = new Set<GLTFMaterialAsset>();
+  if (options.deduplicateIdenticalMaterials) {
+    for (const clip of asset.animations) for (const track of clip.tracks) {
+      const match = /^\/materials\/(\d+)\//.exec(asset.animationPointerForTrack?.(track)?.pointer ?? "");
+      const source = match && asset.materials[Number(match[1])];
+      if (source) animatedMaterials.add(source);
+    }
+  }
   const sharedMaterials = options.deduplicateIdenticalMaterials
     ? new Map<string, Promise<Material>>()
     : null;
@@ -842,7 +851,7 @@ export async function createGLTFRenderResources(
     material: (typeof asset.materials)[number],
     contract: Parameters<typeof createMaterial>[3]
   ): Promise<Material> => {
-    if (!sharedMaterials) {
+    if (!sharedMaterials || animatedMaterials.has(material)) {
       return ownMaterial(createMaterial(asset, material, getTexture, contract, options.materialRenderStateOverrides, options.materialsR185, { materialsTransmission: options.materialsTransmission, transmission: options.transmission }, (failed) => ownedMaterials.add(failed)));
     }
     // The contract participates in the key: the same glTF material under two different runtime

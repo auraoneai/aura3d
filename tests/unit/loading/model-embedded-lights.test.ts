@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GLTFLoader, LoadContext, createGLTFRenderResources } from "@aura3d/assets";
-import { model, instances } from "@aura3d/engine";
+import { model } from "../../../packages/engine/src/agent-api/nodes/model";
+import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
 import { collectEmbeddedModelLights } from "../../../packages/engine/src/agent-api/compiler/modelEmbeddedLights";
 import { litQuad } from "../../browser/parity-loading-gltf-fixtures";
 
@@ -88,13 +89,14 @@ describe("model embeddedLights option", () => {
     expect(model(asset, { embeddedLights: true }).toJSON().embeddedLights).toBe(true);
   });
 
-  it("rejects a value that is not a boolean", () => {
+  it("rejects an unknown policy or invalid shadow selector", () => {
+    expect(() => model(asset, { embeddedLights: { mode: "additive", shadows: [{ light: -1 }] } })).toThrow(/shadow/);
     expect(() => model(asset, { embeddedLights: "embedded" as never })).toThrow(/model\.embeddedLights accepts true or false/);
   });
 
-  it("is reported as ignored on instances.model", () => {
+  it("retains lights on instances.model", () => {
     const node = instances.model(asset, { transforms: [{ position: [0, 0, 0] }], embeddedLights: true }).toJSON() as { embeddedLights?: unknown; unappliedOptions?: readonly string[] };
-    expect(node.embeddedLights).toBeUndefined();
-    expect(node.unappliedOptions?.join("\n")).toContain('option "embeddedLights" is accepted but not applied');
+    expect(node.embeddedLights).toBe(true);
+    expect(node.unappliedOptions?.join("\n") ?? "").not.toContain('option "embeddedLights" is accepted but not applied');
   });
 });

@@ -109,8 +109,9 @@ describe("required animation-pointer channels", () => {
     expect(asset.loaderDiagnostics.unsupportedFeatures).toContain(`animation-pointer-unsupported:${pointer}`);
   });
 
-  it("rejects ambiguous required material identities and directional-light range", async () => {
-    await expect(load({ required: true, materials: [{ name: "Paint" }, { name: "Paint" }] })).rejects.toThrow(/unsupported required animation pointer/);
+  it("resolves repeated material names by index and rejects directional-light range", async () => {
+    const asset = await load({ required: true, materials: [{ name: "Paint" }, { name: "Paint" }] });
+    expect(asset.animations[0]?.tracks[0]?.target).toBe("material:Paint.pbrMetallicRoughness.metallicFactor");
     await expect(load({ required: true, pointer: "/extensions/KHR_lights_punctual/lights/0/range", lights: [{ type: "directional" }] })).rejects.toThrow(/unsupported required animation pointer/);
   });
 

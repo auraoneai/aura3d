@@ -110,12 +110,12 @@ export const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[]
   entry("KHR_materials_variants", "material", "parsed-with-limits", ["GLTFLoader", "createGLTFRenderResources"], ["Variant mappings and runtime selection are available; authoring/persistence workflow parity remains bounded."], limitedRender),
   entry("KHR_animation_pointer", "animation", "parsed-with-limits", ["GLTFLoader", "GLTFSceneAnimationRuntime", "TypedGLBActor"], [
     "Node TRS/weights, a bounded material-uniform allowlist, and scene-light intensity/color/range tracks can apply at runtime.",
-    "KHR_texture_transform offset, scale and rotation tracks can bind only these five core texture slots: pbrMetallicRoughness/baseColorTexture, pbrMetallicRoughness/metallicRoughnessTexture, normalTexture, occlusionTexture and emissiveTexture.",
+    "KHR_texture_transform offset, scale and rotation tracks bind core and extension maps with matching per-slot shader uniforms.",
     "Required texture-transform pointers need an authored target and compatible source/UV set at import. Playback needs a compatible live shader/map, while pending bindings may resolve later; unlit, skinned and specular-glossiness configurations have narrower support.",
-    "Material-extension texture transforms can be imported when optional but are not runtime-bound; required pointers to them are rejected.",
+    "Converted specular-glossiness extension texture slots have no direct animation binding.",
     "Imported light tracks address the source definition and update its live node instances; missing lights and unsupported range bindings are diagnosed.",
     "Generic mixer blends that merge distinct source identities or source and manual tracks into the same target are reported missing. Source identity is in-memory only: cloning or serializing tracks or scenes loses it, and reconstructed name tracks use ordinary name matching.",
-    "Camera leaves and unmapped material or extension-object leaves remain diagnostic-only when optional and are rejected when required."
+    "Perspective and orthographic projection fields bind by camera index. Unmapped material or extension-object leaves remain diagnostic-only when optional and are rejected when required."
   ], limitedAll)
 ];
 

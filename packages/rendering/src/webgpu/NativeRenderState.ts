@@ -115,7 +115,7 @@ function positiveLimit(value: number, name: string): void {
 export function resolveNativeVertexLayouts(format: VertexFormat, limits: NativeVertexLimits = {}): readonly (NativeVertexBufferLayout | null)[] {
   const layouts: (NativeVertexBufferLayout | null)[] = [];
   for (const stream of format.streams) {
-    if (stream.stepMode === "instance" && stream.divisor !== 1) fail("WEBGPU_VERTEX_DIVISOR_UNSUPPORTED", `stream ${stream.slot} instance divisor must be one`);
+    // WebGPUDevice expands repeated source records before native binding.
     while (layouts.length <= stream.slot) layouts.push(null);
     layouts[stream.slot] = {
       arrayStride: stream.stride,
@@ -160,6 +160,7 @@ export function validateNativeVertexLayouts(layouts: readonly (NativeVertexBuffe
   positiveLimit(maxBuffers, "maxVertexBuffers"); positiveLimit(maxAttributes, "maxVertexAttributes"); positiveLimit(maxStride, "maxVertexBufferArrayStride");
   if (layouts.length > maxBuffers) fail("WEBGPU_VERTEX_BUFFER_LIMIT", `vertex layouts require ${layouts.length} slots, limit is ${maxBuffers}`);
   const locations = new Set<number>();
+  const occupied = () => layouts.flatMap(layout => layout?.attributes.map(a => a.shaderLocation) ?? []).sort((a,b) => a-b).join(", ");
   const resolved = layouts.map((layout, slot) => {
     if (layout === null) return null;
     if (!Number.isSafeInteger(layout.arrayStride) || layout.arrayStride < 0 || layout.arrayStride > maxStride || layout.arrayStride % 4 !== 0) {
@@ -169,7 +170,7 @@ export function validateNativeVertexLayouts(layouts: readonly (NativeVertexBuffe
     if (stepMode !== "vertex" && stepMode !== "instance") fail("WEBGPU_VERTEX_LAYOUT_INVALID", `stream ${slot} has an invalid step mode`);
     const attributes = layout.attributes.map((attribute) => {
       nonnegativeInteger(attribute.shaderLocation, "shader location");
-      if (attribute.shaderLocation >= maxAttributes) fail("WEBGPU_VERTEX_ATTRIBUTE_LIMIT", `shader location ${attribute.shaderLocation} exceeds the device limit ${maxAttributes}`);
+      if (attribute.shaderLocation >= maxAttributes) fail("WEBGPU_VERTEX_ATTRIBUTE_LIMIT", `shader location ${attribute.shaderLocation} exceeds the device limit ${maxAttributes}, occupied slots [${occupied()}]`);
       if (locations.has(attribute.shaderLocation)) fail("WEBGPU_VERTEX_LOCATION_CONFLICT", `shader location ${attribute.shaderLocation} is used more than once`);
       locations.add(attribute.shaderLocation);
       const size = vertexFormatSize(attribute.format);

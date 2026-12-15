@@ -713,8 +713,9 @@ export interface AuraModelOptions extends AuraTransformSpec {
    * lights are supported; a point or spot light without `range` reaches to infinity, as the specification says. The
    * file's intensity is used as written, as three.js does: a directional light of intensity 1 lights a facing surface
    * like `lights.directional({ intensity: 1 })`, and a point or spot light's intensity falls off with the squared
-   * distance. They add to the scene's other lights and cast no shadows. `instances.model` does not apply this option
-   * and reports it as ignored.
+   * distance. Each model instance gets the lights in its own placement. "replace" removes external lights
+   * for the frame while retaining other models' lights. Shadow selectors use the glTF light definition index,
+   * optionally restricted to a particular glTF node and zero-based model instance. No shadows by default.
    *
    * @example
    * import { model, scene } from "@aura3d/engine";
@@ -722,7 +723,10 @@ export interface AuraModelOptions extends AuraTransformSpec {
    * const lamp = model.unverifiedUrl("/models/street-lamp.glb");
    * scene().add(model(lamp, { name: "lamp", position: [2, 0, 0], embeddedLights: true }));
    */
-  readonly embeddedLights?: boolean;
+  readonly embeddedLights?: boolean | "additive" | "replace" | {
+    readonly mode: "additive" | "replace";
+    readonly shadows?: readonly { readonly light: number; readonly node?: number; readonly instance?: number }[];
+  };
 }
 
 export interface AuraPrimitiveOptions extends AuraTransformSpec {
@@ -1128,7 +1132,7 @@ export interface AuraModelNode extends AuraTransformSpec {
    * const node = model(model.unverifiedUrl("/models/lamp.glb"), { embeddedLights: true }).toJSON();
    * console.log(node.embeddedLights === true);
    */
-  readonly embeddedLights?: true;
+  readonly embeddedLights?: Exclude<AuraModelOptions["embeddedLights"], false | undefined>;
 }
 
 export interface AuraPrimitiveNode extends AuraTransformSpec {
@@ -1147,6 +1151,7 @@ export interface AuraPrimitiveNode extends AuraTransformSpec {
   readonly runtime?: AuraRuntimeNodeSpec;
   readonly instances?: readonly AuraTransformSpec[];
   readonly instanceColors?: readonly AuraColor[];
+  readonly instanceAttributes?: readonly import("./instanceAttributes.js").InstanceField[];
   /** GU47 E-D: what `instanceColors` multiply; stamped by `instances.*({ instanceColorTarget })` (lane E-G). Absent = `"base"`. */
   readonly instanceColorTarget?: AuraInstanceColorTarget;
   readonly geometry?: AuraCustomGeometrySpec;
@@ -1254,8 +1259,8 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly shadows?: number;
   /** Recorded color-grade highlight gain: no native grade target yet, warned when set. */
   readonly highlights?: number;
-  /** Reserved color-grade LUT asset id: recorded on the node, not yet sampled by the native grade. */
-  readonly lut?: string;
+  /** S10b display grade, supplied as a served cube, a typed asset reference or a baked table. */
+  readonly lut?: string | AuraAssetRef<"lut"> | import("@aura3d/assets/importers").BakedColorLut;
   /** Effect-specific anti-aliasing, ambient occlusion or indirect light mode. */
   readonly mode?: "sao" | "gtao" | "screen" | "fxaa" | "taa" | "ssaa" | "off";
   /** SSAA draws 2^sampleLevel subpixel samples per simulation frame (0–5, default 2). */
@@ -1298,6 +1303,9 @@ export interface AuraEffectNode extends AuraTransformSpec {
   /** CCR-03-11 §8.9: metric DoF controls — metres, f-stop, focal length (mm). */
   readonly focusDistance?: number;
   readonly fStop?: number;
+  /** Sensor height in mm, 1–100 (24 by default). Lens bounds are 0.01–1000 mm,
+   * f/0.1–128, focus beyond focal length + 1 mm and at most 100 km, CoC 0–64 px. */
+  readonly sensorHeightMm?: number;
   readonly focalLength?: number;
   /** CCR-03-11 §8.6: authored TAA sharpening override (defaults 0.2 at Ultra). */
   readonly sharpness?: number;
@@ -3222,7 +3230,7 @@ export interface AuraTextureLoadOptions {
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
-export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture3d" | "depth2d";
+export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d";
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }

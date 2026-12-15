@@ -36,6 +36,7 @@ import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { assertDepthPreviewTarget } from "./depthPreviewTarget.js";
 import { sourceSceneNodeOf } from "../compiler/sceneGraph.js";
 import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
+import { packInstanceFields } from "./instanceAttributes.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { colorToRgba } from "../colorUtils.js";
@@ -346,6 +347,7 @@ export function createBatchedLoopItems(
         modelMatrix: Float32Array.from(member.modelMatrix),
         instanceTransforms: Float32Array.from(batchedIdentityMatrix),
         instanceColors: Float32Array.from(member.color),
+        ...(state.instanceAttributes ? { instanceAttributes: packInstanceFields(state.instanceAttributes, [member.batchMemberSlot]) } : {}),
         temporalObjectKey: member.temporalObjectKey,
         castShadow: member.castShadow,
         ...(member.renderOrder === undefined ? {} : { renderOrder: member.renderOrder }),
@@ -451,6 +453,7 @@ function emitBatchedItems(
         layerMask: node.layers,
         instanceTransforms: transforms,
         instanceColors: colors,
+        ...(state.instanceAttributes ? { instanceAttributes: packInstanceFields(state.instanceAttributes, list) } : {}),
         castShadow: (node as { castShadow?: boolean }).castShadow ?? true
       } as RenderItem;
       // A batched.mesh bucket may combine multiple logical members. A

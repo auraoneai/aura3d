@@ -401,6 +401,7 @@ export { createAuraTuneOverlay } from "../devtools/AuraTuneOverlay.js";
 export type { AuraTuneChangeEvent, AuraTuneChoiceSpec, AuraTuneClipboardLike, AuraTuneNumberSpec, AuraTuneOverlay, AuraTuneOverlayOptions, AuraTuneSchema, AuraTuneSpec, AuraTuneStorageLike, AuraTuneValues } from "../devtools/AuraTuneOverlay.js";
 export { batched, batchedNodeHandler, registerBatchedDrawShader, batchedStateFor, batchedStateForNode, registerBatchedState, BatchedMeshState, AuraBatchedMeshHandle } from "./nodes/batched.js";
 export type { AuraBatchedGeometryInput, AuraBatchedMeshMode, AuraBatchedMeshOptions, AuraBatchedEmitReport } from "./nodes/batched.js";
+export type { AuraInstanceAttribute, AuraInstanceAttributes, AuraInstanceAttributeOptions } from "./nodes/instanceAttributes.js";
 export { instancedMesh, AuraInstancedMeshHandle } from "./nodes/instancedMesh.js";
 export type { AuraInstancedMeshBoundingSphere, AuraInstancedBufferView, AuraInstancedGeometryInput } from "./nodes/instancedMesh.js";
 export { lights } from "./nodes/lights.js";

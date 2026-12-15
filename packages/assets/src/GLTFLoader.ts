@@ -1,3 +1,4 @@
+import { animatedTextureInfo, animatedTextureSlots } from "./GLTFAnimatedTextureSlots";
 import { GLTFPluginRegistry, GLTFPluginSession, type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins";
 import {
   PointLight,
@@ -950,7 +951,7 @@ export interface GLTFLightAsset {
   readonly authoredRange?: number;
 }
 
-/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` uses an infinite far plane and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
   readonly name: string;
   readonly type: "perspective" | "orthographic";
@@ -1374,6 +1375,10 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         if (!targets) return undefined;
         const nodeIndex = trackNodeIndices.get(track);
         if (nodeIndex !== undefined) return targets.nodes.has(nodeIndex);
+        const camera = /^camera-index:(\d+)\./.exec(track.target);
+        if (camera && trackAnimationPointers.has(track)) {
+          return [...targets.nodes].some((index) => json.nodes?.[index]?.camera === Number(camera[1]));
+        }
         const light = getGLTFLightAnimationTrackIdentity(track);
         return light?.owner === lights ? targets.lights.has(light.definitionIndex) : undefined;
       },
@@ -2669,7 +2674,7 @@ function createCameraAssets(json: GLTFJson): readonly GLTFCameraAsset[] {
       }
       const znear = resolveCameraPositive(camera.perspective.znear, `camera ${index} perspective.znear`);
       const zfar = camera.perspective.zfar === undefined
-        ? 1000
+        ? Infinity
         : resolveCameraPositive(camera.perspective.zfar, `camera ${index} perspective.zfar`);
       if (zfar <= znear) {
         throw new RangeError(`glTF camera ${index} perspective.zfar must be greater than znear`);
@@ -3466,7 +3471,8 @@ function createAnimationClips(
         const resolved = resolveAnimationPointerBinding(json, pointer);
         const textureTransformLeaf = materialTextureTransformPointerLeaf(pointer);
         const nodeWeightCount = animationPointerNodeWeightCount(json, pointer);
-        const requiredOutputType = pointerRequired ? requiredAnimationPointerOutputType(json, pointer) : undefined;
+        const cameraPointer = resolved?.target.startsWith("camera-index:") === true;
+        const requiredOutputType = cameraPointer ? "SCALAR" : pointerRequired ? requiredAnimationPointerOutputType(json, pointer) : undefined;
         if (!resolved || isMeshWeightAnimationPointer(pointer) || (pointerRequired && !requiredOutputType) ||
             (textureTransformLeaf && !hasMaterialTextureTransformPointerTarget(json, pointer))) {
           if (pointerRequired) {
@@ -3478,7 +3484,7 @@ function createAnimationClips(
         }
         const interpolation = resolveAnimationInterpolation(sampler.interpolation, animationIndex, channelIndex);
         const textureScalar = isMaterialTextureScalarPointer(pointer);
-        if ((pointerRequired || nodeWeightCount !== undefined) && (json.accessors?.[sampler.input]?.type !== "SCALAR" || json.accessors?.[sampler.input]?.componentType !== 5126 || json.accessors?.[sampler.input]?.normalized)) {
+        if ((pointerRequired || cameraPointer || nodeWeightCount !== undefined) && (json.accessors?.[sampler.input]?.type !== "SCALAR" || json.accessors?.[sampler.input]?.componentType !== 5126 || json.accessors?.[sampler.input]?.normalized)) {
           throw new Error(`glTF animation ${animationIndex} channel ${channelIndex} ${pointer} requires a float SCALAR input accessor`);
         }
         const expectedOutputType = requiredOutputType ?? (nodeWeightCount === undefined ? undefined : "SCALAR");
@@ -3504,8 +3510,8 @@ function createAnimationClips(
         }
         const times = readAccessor(json, buffers, sampler.input, accessorCache).map((row) => row[0] ?? 0);
         const output = readAccessor(json, buffers, sampler.output, accessorCache);
-        if (textureScalar || pointerRequired || textureTransformLeaf || nodeWeightCount !== undefined) {
-          if ((pointerRequired || textureTransformLeaf || nodeWeightCount !== undefined) && times.length === 0) {
+        if (textureScalar || pointerRequired || cameraPointer || textureTransformLeaf || nodeWeightCount !== undefined) {
+          if ((pointerRequired || cameraPointer || textureTransformLeaf || nodeWeightCount !== undefined) && times.length === 0) {
             throw new Error(`glTF animation ${animationIndex} channel ${channelIndex} ${pointer} requires at least one input time`);
           }
           let previous = -Infinity;
@@ -3515,7 +3521,7 @@ function createAnimationClips(
             }
             previous = time;
           }
-          const scalarValues = textureScalar || textureTransformLeaf === "rotation" || nodeWeightCount !== undefined;
+          const scalarValues = cameraPointer || textureScalar || textureTransformLeaf === "rotation" || nodeWeightCount !== undefined;
           if (output.some((row) => row.some((value) => !Number.isFinite(value)) || (scalarValues && row.length !== 1))) {
             throw new Error(`glTF animation ${animationIndex} channel ${channelIndex} ${pointer} requires finite ${scalarValues ? "scalar " : ""}values and tangents`);
           }
@@ -3589,37 +3595,21 @@ function isMeshWeightAnimationPointer(pointer: string): boolean {
   return match !== null && match[0] === pointer;
 }
 
-type CoreAnimatedTextureField =
-  | "baseColorTexture" | "metallicRoughnessTexture" | "normalTexture" | "occlusionTexture" | "emissiveTexture";
+const ANIMATED_TEXTURE_FIELDS = new Map<string, typeof animatedTextureSlots[number][1]>(
+  animatedTextureSlots.map(([path, slot]) => [path, slot])
+);
 
-// These are the exact textureInfo paths consumed by GLTFSceneAnimationRuntime
-// and its actor material adapter. Extension textureInfo paths remain parseable
-// when optional, but must not be advertised as required runtime support.
-const CORE_ANIMATED_TEXTURE_FIELDS = new Map<string, CoreAnimatedTextureField>([
-  ["pbrMetallicRoughness/baseColorTexture", "baseColorTexture"],
-  ["pbrMetallicRoughness/metallicRoughnessTexture", "metallicRoughnessTexture"],
-  ["normalTexture", "normalTexture"],
-  ["occlusionTexture", "occlusionTexture"],
-  ["emissiveTexture", "emissiveTexture"]
-]);
-
-function coreTextureTransformPointer(pointer: string): {
+function textureTransformPointer(pointer: string): {
   readonly materialIndex: number;
-  readonly field: CoreAnimatedTextureField;
+  readonly field: typeof animatedTextureSlots[number][1];
   readonly leaf: MaterialTextureTransformLeaf;
 } | undefined {
   const match = /^\/materials\/(0|[1-9]\d*)\/(.+)\/extensions\/KHR_texture_transform\/(offset|scale|rotation)$/.exec(pointer);
   if (!match || match[0] !== pointer) return undefined;
   const materialIndex = Number(match[1]);
-  const field = CORE_ANIMATED_TEXTURE_FIELDS.get(match[2]!);
+  const field = ANIMATED_TEXTURE_FIELDS.get(match[2]!);
   if (!Number.isSafeInteger(materialIndex) || !field) return undefined;
   return { materialIndex, field, leaf: match[3] as MaterialTextureTransformLeaf };
-}
-
-function coreTextureInfo(material: GLTFMaterial, field: CoreAnimatedTextureField): GLTFTextureInfo | undefined {
-  return field === "baseColorTexture" || field === "metallicRoughnessTexture"
-    ? material.pbrMetallicRoughness?.[field]
-    : material[field];
 }
 
 function collectRequiredTextureAnimationTargets(
@@ -3631,12 +3621,12 @@ function collectRequiredTextureAnimationTargets(
   for (const clip of clips) {
     for (const track of clip.tracks) {
       const provenance = pointers.get(track);
-      const pointer = provenance?.required ? coreTextureTransformPointer(provenance.pointer) : undefined;
+      const pointer = provenance?.required ? textureTransformPointer(provenance.pointer) : undefined;
       if (!pointer) continue;
       const material = materials[pointer.materialIndex];
-      const info = material?.[pointer.field];
+      const info = animatedTextureInfo(material, pointer.field) as GLTFResolvedTextureInfo | undefined;
       // Never silently omit an image prerequisite if the source-to-runtime
-      // material mapping stops preserving one of the admitted core slots.
+      // material mapping stops preserving one of the admitted slots.
       if (!material || !info) throw new Error(`glTF required texture animation has no resolved texture: ${provenance!.pointer}`);
       targets.push(Object.freeze({
         clipName: clip.name,
@@ -3669,19 +3659,17 @@ function requiredAnimationPointerOutputType(json: GLTFJson, pointer: string): "S
   const index = Number(materialPointer[1]);
   const material = Number.isSafeInteger(index) ? json.materials?.[index] : undefined;
   if (!material || (material.name !== undefined && (typeof material.name !== "string" || !material.name.trim()))) return undefined;
-  const name = material.name ?? `material-${index}`;
-  if ((json.materials ?? []).some((other, otherIndex) => otherIndex !== index && (other.name ?? `material-${otherIndex}`) === name)) return undefined;
-  const transform = coreTextureTransformPointer(pointer);
+  const transform = textureTransformPointer(pointer);
   if (transform) {
-    const info = coreTextureInfo(material, transform.field);
+    const info = animatedTextureInfo(material, transform.field, true) as GLTFTextureInfo | undefined;
     if (!usesGLTFExtension(json, "KHR_texture_transform") || !info ||
         !hasMaterialTextureTransformPointerTarget(json, pointer)) return undefined;
     const unlit = material.extensions?.KHR_materials_unlit !== undefined;
     const specularGlossiness = material.extensions?.KHR_materials_pbrSpecularGlossiness !== undefined;
     // Unlit ignores the other core maps, while the spec/gloss conversion can
     // substitute a different source for these metallic-roughness slots.
-    if ((unlit && transform.field !== "baseColorTexture") ||
-        (specularGlossiness && (transform.field === "baseColorTexture" || transform.field === "metallicRoughnessTexture"))) return undefined;
+    if ((unlit && transform.field !== "baseColor") ||
+        (specularGlossiness && (transform.field === "baseColor" || transform.field === "metallicRoughness"))) return undefined;
     const texCoord = info.extensions?.KHR_texture_transform?.texCoord ?? info.texCoord ?? 0;
     // Native PBR supports UV0/UV1. The unlit shader only samples UV0.
     if (texCoord > 1 || (unlit && texCoord !== 0)) return undefined;
@@ -3722,6 +3710,7 @@ function requiredAnimationPointerOutputType(json: GLTFJson, pointer: string): "S
  * diagnose-and-drop behavior):
  * - `/nodes/{i}/translation|rotation|scale` → `<nodeName>.<path>` (vector3/quaternion)
  * - `/nodes/{i}/weights`, `/meshes/{i}/weights` → `<name>.weights` (number-array)
+ * - `/cameras/{i}/{projection}/{field}` → `camera-index:<i>.<projection>.<field>` (scalar)
  * - `/materials/{i}/<property…>` → `material:<name>.<property…>` (scalar/vector3/number-array by leaf)
  * - `/extensions/KHR_lights_punctual/lights/{i}/intensity|color|range` and the short
  *   `/lights/{i}/…` form → `light:<name>.<property>`, or `light-index:<i>.<property>`
@@ -3844,6 +3833,17 @@ export function resolveAnimationPointerBinding(json: GLTFJson, pointer: string):
   const index = Number(indexRaw);
   if (!Number.isInteger(index) || index < 0) return undefined;
 
+  if (root === "cameras") {
+    const camera = json.cameras?.[index];
+    if (!camera || String(index) !== indexRaw || rest.length !== 2 || rest[0] !== camera.type) return undefined;
+    const leaf = rest[1]!;
+    const fields = camera.type === "perspective" ? ["yfov", "aspectRatio"] : ["xmag", "ymag"];
+    if (!fields.includes(leaf) && leaf !== "znear" && leaf !== "zfar") return undefined;
+    const projection = camera[camera.type];
+    if (!projection || !Object.hasOwn(projection, leaf)) return undefined;
+    return { pointer, target: `camera-index:${index}.${camera.type}.${leaf}`, valueType: "scalar" };
+  }
+
   if (root === "nodes") {
     if (!/^(?:0|[1-9]\d*)$/.test(indexRaw) || !Number.isSafeInteger(index) || rest.length !== 1) return undefined;
     const node = json.nodes?.[index];
@@ -3887,7 +3887,7 @@ export function resolveAnimationPointerBinding(json: GLTFJson, pointer: string):
     // The render resource loader preserves an explicitly blank name. Do not
     // silently address a different, synthesized material for these channels.
     if ((textureScalar || textureTransformLeaf) && material.name !== undefined && (typeof material.name !== "string" || material.name.trim().length === 0)) return undefined;
-    const materialName = typeof material.name === "string" && material.name.trim().length > 0 ? material.name : `material-${index}`;
+    const materialName = uniqueMaterialNames(json.materials!)[index]!;
     const leaf = rest[rest.length - 1] ?? "";
     const valueType = textureScalar || textureTransformLeaf === "rotation" ? "scalar"
       : textureTransformLeaf ? "number-array" : pointerLeafValueType(leaf);
@@ -5678,6 +5678,7 @@ function createSceneNodeForGLTFNode(
   let node: SceneNode;
   if (source.camera !== undefined) {
     node = createCameraNodeForGLTFNode(scene, source, nodeIndex, nodeName, cameras);
+    node.userData.gltfCameraIndex = source.camera;
     applyGLTFNodeMetadata(node, source, nodeIndex);
     return node;
   }
@@ -5696,6 +5697,7 @@ function createSceneNodeForGLTFNode(
   }
   const lightNode = scene.createLight(light.type, nodeName);
   registerGLTFLightSceneInstance(lightNode, lights, lightIndex, punctualLightPointerName(light.name, lightIndex));
+  lightNode.userData.gltfLightIndex = lightIndex;
   lightNode.color = [...light.color];
   lightNode.intensity = light.intensity;
   if (light.authoredRange !== undefined) lightNode.userData.gltfLightRange = light.authoredRange;

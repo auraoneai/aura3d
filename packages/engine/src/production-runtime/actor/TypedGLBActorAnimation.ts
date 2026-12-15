@@ -7,7 +7,7 @@
 // with the `animation`/`actor` free variables turned into parameters.
 
 import { isTextureBinding, type Material, type Texture, type TextureBinding } from "@aura3d/rendering";
-import { parseGLTFRuntimeMaterialKey } from "@aura3d/assets/gltf-runtime";
+import { animatedTextureInfo, animatedTextureSlots, parseGLTFRuntimeMaterialKey } from "@aura3d/assets/gltf-runtime";
 import type {
   GLTFSceneAnimationApplyResult,
   GLTFSceneAnimationMaterialSink,
@@ -17,8 +17,8 @@ import type {
 } from "@aura3d/assets/gltf-runtime";
 import type { TypedGLBActor, TypedGLBActorEvidence, TypedGLBActorMorphApplyResult } from "../TypedGLBActor";
 
-type AnimatedTextureSlot = "baseColor" | "metallicRoughness" | "normal" | "occlusion" | "emissive";
-const ANIMATED_TEXTURE_SLOTS: readonly AnimatedTextureSlot[] = ["baseColor", "metallicRoughness", "normal", "occlusion", "emissive"];
+type AnimatedTextureSlot = typeof animatedTextureSlots[number][1];
+const ANIMATED_TEXTURE_SLOTS = animatedTextureSlots.map((entry) => entry[1]);
 type TextureSnapshot = { readonly binding: TextureBinding; readonly texture: Texture | null };
 interface TextureAnimationSnapshotState {
   readonly bindings: Map<Material, Map<AnimatedTextureSlot, TextureSnapshot | undefined>>;
@@ -47,8 +47,8 @@ function registerTextureAnimationOwner(material: Material, owner: object): boole
 }
 
 function textureTransformParameter(parameter: string): { slot: AnimatedTextureSlot; component: "Offset" | "Scale" | "Rotation" } | undefined {
-  const match = /^u_(baseColor|metallicRoughness|normal|occlusion|emissive)Texture(Offset|Scale|Rotation)$/.exec(parameter);
-  return match ? { slot: match[1] as AnimatedTextureSlot, component: match[2] as "Offset" | "Scale" | "Rotation" } : undefined;
+  const match = /^u_([A-Za-z]+)Texture(Offset|Scale|Rotation)$/.exec(parameter);
+  return match && ANIMATED_TEXTURE_SLOTS.includes(match[1] as AnimatedTextureSlot) ? { slot: match[1] as AnimatedTextureSlot, component: match[2] as "Offset" | "Scale" | "Rotation" } : undefined;
 }
 
 function textureAnimationValueMatches(actual: unknown, expected: number | readonly [number, number]): boolean {
@@ -157,9 +157,8 @@ export function createGLBActorAnimationMaterialResolver(
     if (!definition) return { status: "unsupported" };
     if (slot && !definition[slot]) return { status: "missing-map" };
     if (physical && (!definition[physical] || definition.unlit || definition.pbrSpecularGlossiness)) return { status: "unsupported" };
-    const transformSlot = transform ? `${transform.slot}Texture` as const : undefined;
-    if (transformSlot && !definition[transformSlot]) return { status: "missing-map" };
-    const textureInfo = transformSlot ? definition[transformSlot] : undefined;
+    const textureInfo = transform && animatedTextureInfo(definition, transform.slot);
+    if (transform && !textureInfo) return { status: "missing-map" };
     if (textureInfo && typeof textureInfo === "object") {
       const info = textureInfo as { readonly texture?: number; readonly image?: number };
       // A failed decode can leave a ready, live 1px fallback bound. Its UVs do
@@ -259,7 +258,7 @@ export function createGLBActorAnimationMaterialResolver(
     const materials = boundMaterials(name);
     let failedTexture = false;
     if (slot) {
-      const info = definition[slot];
+      const info = transform ? animatedTextureInfo(definition, transform.slot) : definition[slot as "normalTexture" | "occlusionTexture"];
       if (!info) return { status: "unavailable", reason: "missing-source-map" };
       if (typeof info === "object") {
         const source = info as { readonly texture?: number; readonly image?: number };
@@ -299,7 +298,7 @@ export function createGLBActorAnimationMaterialResolver(
         return isTextureBinding(texture) && !texture.ready;
       })) return { status: "pending", reason: "missing-map" };
 
-      const info = definition[`${transform.slot}Texture` as const] as { readonly texCoord?: number } | undefined;
+      const info = animatedTextureInfo(definition, transform.slot) as { readonly texCoord?: number } | undefined;
       const usesOtherCoreMaps = Boolean(definition.normalTexture || definition.metallicRoughnessTexture ||
         definition.occlusionTexture || definition.emissiveTexture);
       const incompatibleBuiltin = materials.some((material) => {
@@ -345,6 +344,50 @@ export function createGLBActorAnimationMaterialResolver(
       // receives one write even if it appears under multiple aliases.
       setAnimationParameter: (parameter, value) => {
         for (const material of boundMaterials(name)) material.setParameter(parameter, value);
+      },
+      applyAnimationUniforms: (parameters, value) => {
+        const materials = boundMaterials(name);
+        if (!materials.length) return "unsupported";
+        if (materials.some((material) => material.disposed)) return "disposed";
+        if (materials.some((material) => registerTextureAnimationOwner(material, owner))) return "ambiguous";
+        for (const [key, material] of resources.materialLibrary?.entries() ?? []) {
+          if (materials.includes(material) && parseGLTFRuntimeMaterialKey(key).material !== name) return "ambiguous";
+        }
+        // Only write spellings present in this shader. An absent parameter cannot
+        // be rolled back through Material's public setter.
+        const writes = materials.flatMap((material) => parameters.flatMap((parameter) => {
+          const previous = material.getParameter(parameter);
+          return previous === undefined ? [] : [{ material, parameter, previous }];
+        }));
+        if (new Set(writes.map((write) => write.material)).size !== materials.length) return "unsupported";
+        let touched = 0;
+        try {
+          for (const { material, parameter } of writes) {
+            touched++;
+            material.setParameter(parameter, value);
+          }
+          const current = boundMaterials(name);
+          if (current.length !== materials.length || materials.some((entry, i) => current[i] !== entry)) {
+            throw new Error("Material aliases changed during animation");
+          }
+          for (const { material, parameter } of writes) {
+            const actual = material.getParameter(parameter);
+            if (typeof value === "number" ? typeof actual !== "number" || Math.fround(actual) !== Math.fround(value)
+              : !(Array.isArray(actual) || actual instanceof Float32Array) || actual.length !== value.length ||
+                value.some((component, i) => Math.fround(component) !== Math.fround(actual[i]!))) {
+              throw new Error(`Material animation failed to retain ${parameter}`);
+            }
+          }
+        } catch (error) {
+          const failures: unknown[] = [];
+          for (let i = touched - 1; i >= 0; i--) {
+            const { material, parameter, previous } = writes[i]!;
+            try { material.setParameter(parameter, previous); } catch (rollbackError) { failures.push(rollbackError); }
+          }
+          if (failures.length) throw new AggregateError([error, ...failures], "Material animation write and rollback failed.");
+          throw error;
+        }
+        return "applied";
       },
       animationParameterStatus: (parameter) => inspect(name, parameter).status,
       animationParameterAvailability: (parameter) => availability(name, parameter),

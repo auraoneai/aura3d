@@ -45,16 +45,34 @@ export function isCustomAttributeSemantic(semantic: VertexAttributeSemantic): se
 }
 
 /**
- * Stable location assignment: names are sorted ascending (code-unit order) and
- * take the pool in order, so a geometry's layout never depends on the order the
- * author listed its attributes in.
+ * Stable legacy preferences followed by every unoccupied location. CPU geometry
+ * can supply a provisional capacity. At draw time the device limit is authoritative.
  */
-export function assignCustomAttributeLocations(names: readonly string[]): ReadonlyMap<string, number> {
-  if (names.length > CUSTOM_ATTRIBUTE_LOCATION_POOL.length) {
-    throw new Error(`At most ${CUSTOM_ATTRIBUTE_LOCATION_POOL.length} custom vertex attributes are supported per geometry, got ${names.length}`);
+export function assignCustomAttributeLocations(names: readonly string[], options: {
+  readonly maxVertexAttributes?: number;
+  readonly occupied?: readonly (number | { readonly location: number; readonly columns?: number })[];
+} = {}): ReadonlyMap<string, number> {
+  const limit = options.maxVertexAttributes ?? 16;
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Invalid maxVertexAttributes");
+  const used = new Set<number>();
+  for (const binding of options.occupied ?? [0, 1, 2, 4, 7]) {
+    const { location, columns = 1 } = typeof binding === "number" ? { location: binding } : binding;
+    if (!Number.isSafeInteger(location) || location < 0 || !Number.isInteger(columns) || columns < 1 || columns > 4 || location + columns > limit) {
+      throw new RangeError(`Invalid occupied vertex slots at ${location} with ${columns} columns, limit ${limit}`);
+    }
+    for (let column = 0; column < columns; column++) used.add(location + column);
   }
-  const sorted = [...new Set(names)].sort();
-  return new Map(sorted.map((name, index) => [name, CUSTOM_ATTRIBUTE_LOCATION_POOL[index]!]));
+  const preferred = CUSTOM_ATTRIBUTE_LOCATION_POOL.filter(slot => slot < limit && !used.has(slot));
+  let next = 0;
+  const result = new Map<string, number>();
+  for (const name of [...new Set(names)].sort()) {
+    while (used.has(next)) next++;
+    const location = preferred.shift() ?? next;
+    if (location >= limit) throw new RangeError(`At most ${limit - used.size + result.size} custom vertex attributes fit. Cannot bind ${name}, limit ${limit}, occupied slots [${[...used].sort((a,b) => a-b).join(", ")}]`);
+    used.add(location);
+    result.set(name, location);
+  }
+  return result;
 }
 
 /** Storage type in the vertex buffer; offsets and strides are measured in bytes. */
@@ -67,7 +85,7 @@ export interface VertexStreamDescriptor {
   readonly slot: number;
   readonly stride: number;
   readonly stepMode?: VertexStepMode;
-  /** WebGL instance divisor; WebGPU supports only 1 and rejects other values. */
+  /** Instances per source record. WebGPU expands repeated records on upload. */
   readonly divisor?: number;
 }
 
@@ -370,7 +388,7 @@ export class VertexFormat {
   }
 }
 
-function defaultShaderLocation(semantic: VertexAttributeSemantic): number {
+export function defaultShaderLocation(semantic: VertexAttributeSemantic): number {
   if (isCustomAttributeSemantic(semantic)) {
     throw new Error(`Custom vertex attribute ${semantic} requires an explicit shaderLocation (use assignCustomAttributeLocations)`);
   }

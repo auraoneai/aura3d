@@ -358,7 +358,7 @@ describe("native WebGPU vertex layouts", () => {
     expect(validateNativeVertexLayouts([{ arrayStride: 0, attributes: [{ shaderLocation: 0, offset: 0, format: "float32" }] }])[0]?.arrayStride).toBe(0);
   });
 
-  it("rejects unrepresentable integer-to-float formats, odd packed widths, and instance divisors", () => {
+  it("rejects unrepresentable integer-to-float formats, odd packed widths, and accepts expanded instance layouts", () => {
     const make = (type: "uint8" | "int32", components: 1 | 2, integer = false) => new VertexFormat([{ semantic: "position", components, offset: 0, type, integer }], type === "uint8" ? 4 : 8);
     expect(() => resolveNativeVertexLayouts(make("uint8", 1))).toThrow(/FORMAT_UNSUPPORTED/);
     expect(() => resolveNativeVertexLayouts(make("uint8", 2))).toThrow(/FORMAT_UNSUPPORTED/);
@@ -368,7 +368,7 @@ describe("native WebGPU vertex layouts", () => {
     expect(() => resolveNativeVertexLayouts(three8)).toThrow(/FORMAT_UNSUPPORTED/);
     expect(() => resolveNativeVertexLayouts(three16)).toThrow(/FORMAT_UNSUPPORTED/);
     const instanced = new VertexFormat([{ semantic: "position", components: 3, offset: 0 }, { semantic: "custom:instance", components: 4, offset: 0, bufferSlot: 1, shaderLocation: 1 }], 12, [{ slot: 1, stride: 16, stepMode: "instance", divisor: 2 }]);
-    expect(() => resolveNativeVertexLayouts(instanced)).toThrow(/DIVISOR_UNSUPPORTED/);
+    expect(resolveNativeVertexLayouts(instanced)[1]?.stepMode).toBe("instance");
   });
 });
 
@@ -420,4 +420,39 @@ describe("integer shader-input pixel specification", () => {
     const pixels = [0, 1].map((instance) => shade(fetchInteger(ids.data, layouts[1]!.arrayStride, attribute.offset, "uint32", instance)));
     expect(pixels).toEqual([[0, 255, 0, 255], [0, 0, 255, 255]]);
   });
+});
+
+it.each([1, 2])("WebGL2 binds interleaved fields with divisor %i and preserves the neighboring scale", divisor => {
+  const format = new VertexFormat([
+    { semantic: "position", components: 3, offset: 0 },
+    { semantic: "custom:tint", shaderLocation: 3, bufferSlot: 1, offset: 0, components: 3 },
+    { semantic: "custom:scale", shaderLocation: 5, bufferSlot: 1, offset: 12, components: 1 }
+  ], 12, [{ slot: 1, stride: 16, stepMode: "instance", divisor }]);
+  const stream = new VertexBuffer(format, 2, 1);
+  const steps = new Map<number, number>();
+  const offsets = new Map<number, [number, number]>();
+  const gl = {
+    FLOAT: 0x1406, ARRAY_BUFFER: 0x8892,
+    getExtension: () => null, bindBuffer() {}, enableVertexAttribArray() {},
+    vertexAttribDivisor: (slot: number, value: number) => steps.set(slot, value),
+    vertexAttribPointer: (slot: number, _components: number, _type: number, _normalized: boolean, stride: number, offset: number) =>
+      offsets.set(slot, [stride, offset])
+  };
+  const binder = new WebGL2DrawCallBinder({ gl, maxVertexAttributes: 16,
+    stateCache: { onInvalidate() {}, bindBuffer: (_target: number, _handle: unknown, bind: () => void) => bind() } } as never);
+  binder.bindVertexFormat({ reflection: { attributes: new Map([["tint", 3], ["scale", 5]]) } } as never, format,
+    new Map([[1, { handle: "interleaved" }]]) as never);
+  expect([...steps]).toEqual([[3, divisor], [5, divisor]]);
+  expect([...offsets]).toEqual([[3, [16, 0]], [5, [16, 12]]]);
+  stream.setAttribute(0, "custom:tint", [1, 0, 0]);
+  stream.setAttribute(1, "custom:tint", [0, 1, 0]);
+  stream.setAttribute(1, "custom:scale", [7]);
+  const values = (slot: number) => Array.from({ length: 2 * divisor }, (_, i) => {
+    const [stride, offset] = offsets.get(slot)!;
+    return new DataView(stream.data).getFloat32(Math.floor(i / steps.get(slot)!) * stride + offset, true);
+  });
+  expect(values(3)).toEqual(divisor === 2 ? [1, 1, 0, 0] : [1, 0]);
+  stream.setAttribute(1, "custom:tint", [0.5, 0.5, 0]);
+  expect(values(3)).toEqual(divisor === 2 ? [1, 1, 0.5, 0.5] : [1, 0.5]);
+  expect(values(5)).toEqual(divisor === 2 ? [0, 0, 7, 7] : [0, 7]);
 });
