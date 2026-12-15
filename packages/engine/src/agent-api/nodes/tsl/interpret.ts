@@ -106,6 +106,13 @@ function uniformValue(node: TslNode, override: number | boolean | readonly numbe
 
 export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslValue {
   const env = new Map<TslNode, number[]>();
+  // Share expression results within one evaluation, as the shader emitters do.
+  // A write starts a new scope so a loop never reuses its previous iteration.
+  const expressions = new Map<TslNode, TslValue>();
+  const write = (target: TslNode, data: number[]) => {
+    expressions.clear();
+    env.set(target, data);
+  };
   let steps = 0;
 
   const builtin = (name: TslBuiltinName): readonly number[] => {
@@ -124,15 +131,15 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       if (++steps > MAX_STEPS) tslError("invalid-tsl-graph", "interpreter step limit exceeded");
       switch (statement.s) {
         case "decl":
-          env.set(statement.node, [...value((statement.node.data as { init: TslNode }).init).value]);
+          write(statement.node, [...value((statement.node.data as { init: TslNode }).init).value]);
           break;
         case "assign": {
           const target = statement.target;
           const rhs = value(statement.value);
-          if (statement.op === undefined) env.set(target, [...rhs.value]);
+          if (statement.op === undefined) write(target, [...rhs.value]);
           else {
             const name = statement.op === "+" ? "add" : statement.op === "-" ? "sub" : statement.op === "*" ? "mul" : "div";
-            env.set(target, evalOp(name, [{ type: target.type, value: env.get(target)! }, rhs], target.type));
+            write(target, evalOp(name, [{ type: target.type, value: env.get(target)! }, rhs], target.type));
           }
           break;
         }
@@ -147,7 +154,7 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
           const end = value(statement.end).value[0]!;
           if (end - start > TSL_MAX_STATIC_LOOP) tslError("invalid-tsl-graph", "loop exceeds the iteration limit");
           for (let i = start; i < end; i++) {
-            env.set(statement.index, [i]);
+            write(statement.index, [i]);
             run(statement.block);
           }
           break;
@@ -157,6 +164,14 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
   };
 
   const value = (n: TslNode): TslValue => {
+    const cached = expressions.get(n);
+    if (cached) return cached;
+    const result = compute(n);
+    if (n.data.k !== "call") expressions.set(n, result);
+    return result;
+  };
+
+  const compute = (n: TslNode): TslValue => {
     const d = n.data;
     switch (d.k) {
       case "const": return { type: n.type, value: d.value };

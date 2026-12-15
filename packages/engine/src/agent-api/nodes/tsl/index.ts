@@ -32,6 +32,7 @@ export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
 import { TSL_MATH_NAMES, tslMath } from "./math.js";
 import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { tslMaterialX } from "./materialX.js";
 import { TSL_UTIL_NAMES, tslUtils } from "./utils.js";
 export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
@@ -151,7 +152,8 @@ export const TSL_SUPPORTED_NAMES = [
   // r187 parity (s12)
   ...TSL_MATH_NAMES,
   ...TSL_ACCESSOR_NAMES,
-  ...TSL_UTIL_NAMES
+  ...TSL_UTIL_NAMES,
+  ...Object.keys(tslMaterialX) as (keyof typeof tslMaterialX)[]
 ] as const;
 
 const tslCore = {
@@ -211,16 +213,17 @@ const PROBES: ReadonlySet<string> = new Set([
 type TslCoreMembers = typeof tslCore;
 type TslMathMembers = typeof tslMath;
 type TslAccessorMembers = typeof tslAccessors;
+type MaterialXMembers = typeof tslMaterialX;
 type TslUtilMembers = typeof tslUtils;
 
 /**
  * The type of the `tsl` namespace: the original subset plus the math, accessor and utility members. It is an
- * interface that extends the four parts, and not one object built with spreads, so that each member keeps its
+ * interface that extends the factory groups, and not one object built with spreads, so that each member keeps its
  * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
  */
-interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers {}
+interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers, MaterialXMembers {}
 
-const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils };
+const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils, ...tslMaterialX };
 
 /**
  * The `tsl` namespace. Reading a name that is not part of the supported set
