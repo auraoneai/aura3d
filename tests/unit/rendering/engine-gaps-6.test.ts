@@ -102,3 +102,16 @@ describe("6.0 engine gaps: bloom intensity is the authored value (gap 6)", () =>
     expect(mapBloomOptionsV2(legacy, 5).options.intensity).toBe(1.4);
   });
 });
+
+describe("6.0 engine gaps: the default vignette darkens the corners only (gap 12)", () => {
+  it("smoothness 2: ~3% half way to the side edge, under 20% in the 16:9 corners", async () => {
+    const { DEFAULT_VIGNETTE_NODE } = await import("../../../packages/engine/src/agent-api/app/visualDefaults");
+    const node = DEFAULT_VIGNETTE_NODE as unknown as { intensity: number; smoothness: number };
+    expect(node.smoothness).toBe(2);
+    // displayGrade: disp *= 1 - (|p| * intensity) ^ smoothness, p.x aspect-corrected.
+    const darken = (x: number, y: number) => Math.pow(Math.min(1, Math.hypot(x * 16 / 9, y) * node.intensity), node.smoothness);
+    expect(darken(0.5, 0)).toBeLessThan(0.04);
+    expect(darken(1, 1)).toBeLessThan(0.2);
+    expect(darken(1, 1)).toBeGreaterThan(0.1);
+  });
+});
