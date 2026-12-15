@@ -34,15 +34,18 @@ test.describe(`parity: array camera (${backend})`, () => {
       canvas.height = height;
       document.body.append(canvas);
       const renderer = await Renderer.create({ backend, canvas, width, height, clearColor: [0, 0, 0, 1], preserveDrawingBuffer: true });
-      // The frame as bytes, rows bottom-up (the order a framebuffer read gives), copied out through
-      // a 2D canvas in the same task as the draw. This works on both back ends.
+      // Freeze the presented image synchronously. Direct drawImage(GPUCanvas)
+      // can see a transparent surface before Chromium resolves the GPU copy.
       const scratch = document.createElement("canvas");
       scratch.width = width;
       scratch.height = height;
       const scratchContext = scratch.getContext("2d", { willReadFrequently: true })!;
-      const readFrame = (): Uint8Array => {
+      const readFrame = async (url: string): Promise<Uint8Array> => {
         scratchContext.clearRect(0, 0, width, height);
-        scratchContext.drawImage(canvas, 0, 0);
+        const snapshot = new Image();
+        snapshot.src = url;
+        await snapshot.decode();
+        scratchContext.drawImage(snapshot, 0, 0);
         const top = scratchContext.getImageData(0, 0, width, height).data;
         const rows = new Uint8Array(top.length);
         for (let y = 0; y < height; y++) rows.set(top.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
@@ -66,7 +69,8 @@ test.describe(`parity: array camera (${backend})`, () => {
 
       const views = array.views(width, height);
       const diagnostics = renderer.render({ source: items, views });
-      const pixels: Uint8Array = readFrame();
+      const png = canvas.toDataURL("image/png");
+      const pixels = await readFrame(png);
       const classify = (r: number, g: number, b: number): number =>
         r > 180 && g < 80 && b < 80 ? 0 : g > 180 && r < 80 && b < 80 ? 1 : b > 180 && r < 80 && g < 80 ? 2 : r > 180 && g > 180 && b < 80 ? 3 : -1;
       // Per cell (bottom-left origin, as readPixels returns rows bottom-up): pixel count per colour and centroid.
@@ -87,12 +91,11 @@ test.describe(`parity: array camera (${backend})`, () => {
         }
         return { id: view.id, viewport: view.viewport, counts, centreX: total ? sumX / total : -1, centreY: total ? sumY / total : -1, aspect: view.camera.aspect };
       });
-      const png = canvas.toDataURL("image/png");
 
       // Changing one camera changes only its own cell.
       array.cameras[2]!.camera.transform.setPosition(80, 0, 2);
       renderer.render({ source: items, views: array.views(width, height) });
-      const after: Uint8Array = readFrame();
+      const after = await readFrame(canvas.toDataURL("image/png"));
       const changedPerCell = views.map((view: any) => {
         let changed = 0;
         const { x, y, width: w, height: h } = view.viewport;
