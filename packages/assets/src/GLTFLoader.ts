@@ -500,6 +500,12 @@ export interface GLTFLoaderDiagnostics {
   readonly extensionSupport?: GLTFExtensionSupportEvaluation;
   /** Extension payloads actually present in the source, excluding declarations and extras. */
   readonly extensionPayloads?: readonly string[];
+  /** Source associations retained even after decoding compressed accessors. */
+  readonly extensionBindings?: {
+    readonly geometries: Readonly<Record<string, readonly string[]>>;
+    readonly textures: readonly (readonly string[])[];
+    readonly materials: readonly (readonly string[])[];
+  };
   readonly unsupportedFeatures: readonly string[];
   readonly meshCount: number;
   readonly primitiveCount: number;
@@ -1359,7 +1365,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         : Object.freeze({ meshIndex: node.mesh, skinIndex: node.skin })
     );
     const loadProfile = createGLTFLoaderLoadProfileDiagnostics(document, buffers, images, accessorCache);
-    const loaderDiagnostics = createGLTFLoaderDiagnostics(json, {
+    const loaderDiagnostics = createGLTFLoaderDiagnostics(document.json, {
       images,
       textures,
       materials,
@@ -1532,9 +1538,11 @@ function createGeometryAsset(
 function extensionPayloadNames(json: GLTFJson): string[] {
   const found = new Set<string>();
   const pending: unknown[] = [json];
+  const seen = new WeakSet<object>();
   while (pending.length) {
     const value = pending.pop();
-    if (!value || typeof value !== "object" || ArrayBuffer.isView(value)) continue;
+    if (!value || typeof value !== "object" || ArrayBuffer.isView(value) || seen.has(value)) continue;
+    seen.add(value);
     for (const [key, child] of Object.entries(value)) {
       if (key === "extensions" && child && typeof child === "object") {
         for (const name of Object.keys(child)) found.add(name);
@@ -1543,6 +1551,25 @@ function extensionPayloadNames(json: GLTFJson): string[] {
     }
   }
   return [...found].sort();
+}
+
+function sourceGeometryExtensions(json: GLTFJson, mesh: GLTFMeshAsset): readonly string[] {
+  const primitive = json.meshes?.[mesh.sourceMeshIndex]?.primitives[mesh.primitiveIndex];
+  if (!primitive) return [];
+  const names = new Set(Object.keys(primitive.extensions ?? {}));
+  const accessors = { ...primitive.attributes, ...(primitive.indices === undefined ? {} : { indices: primitive.indices }) };
+  for (const [semantic, index] of Object.entries(accessors)) {
+    const accessor = json.accessors?.[index];
+    if (!accessor) continue;
+    if (usesGLTFExtension(json, "KHR_mesh_quantization") && accessor.componentType !== 5126 &&
+      (/^(POSITION|NORMAL|TANGENT)$/.test(semantic) || (semantic.startsWith("TEXCOORD_") &&
+        (!accessor.normalized || accessor.componentType === 5120 || accessor.componentType === 5122)))) {
+      names.add("KHR_mesh_quantization");
+    }
+    if (accessor.bufferView === undefined) continue;
+    for (const name of Object.keys(json.bufferViews?.[accessor.bufferView]?.extensions ?? {})) names.add(name);
+  }
+  return [...names];
 }
 
 function createGLTFLoaderDiagnostics(
@@ -1559,6 +1586,9 @@ function createGLTFLoaderDiagnostics(
   extensionSupport: GLTFExtensionSupportEvaluation
 ): GLTFLoaderDiagnostics {
   const extensionsUsed = [...new Set([...(json.extensionsUsed ?? []), ...(json.extensionsRequired ?? [])])].sort();
+  const geometries = Object.fromEntries(asset.meshes.map(mesh => [mesh.name, sourceGeometryExtensions(json, mesh)]));
+  const extensionPayloads = new Set(extensionsUsed.length ? extensionPayloadNames(json) : []);
+  for (const names of Object.values(geometries)) for (const name of names) extensionPayloads.add(name);
   const materialFeatures = [...new Set(asset.materials.flatMap(materialFeatureNames))].sort();
   const textureSlots = [...new Set(asset.materials.flatMap(materialTextureSlotNames))].sort();
   const unsupportedFeatures = collectUnsupportedFeatureDiagnostics(json, asset.materials);
@@ -1608,7 +1638,13 @@ function createGLTFLoaderDiagnostics(
     features: [...features].sort(),
     extensionsUsed,
     extensionsRequired: [...(json.extensionsRequired ?? [])].sort(),
-    extensionPayloads: extensionsUsed.length ? extensionPayloadNames(json) : [],
+    extensionPayloads: [...extensionPayloads].sort(),
+    extensionBindings: {
+      geometries,
+      materials: (json.materials ?? []).map(material => Object.keys(material.extensions ?? {})),
+      textures: (json.textures ?? []).map((texture, i) => Object.entries(texture.extensions ?? {})
+        .filter(([, entry]) => entry?.source === asset.textures[i]?.source).map(([name]) => name))
+    },
     unsupportedExtensions: extensionSupport.notAcceptedUsed,
     extensionSupport,
     unsupportedFeatures,

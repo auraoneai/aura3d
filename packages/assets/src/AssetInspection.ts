@@ -244,7 +244,8 @@ export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResourc
   const visibleNodes = new Set(scene.collectRenderables().map(({ node }) => node));
   const nodes: SceneNode[] = [];
   scene.root.traverse(node => { if (node.renderable) nodes.push(node); });
-  const sources = new Map(asset.materials.map(material => [material.name, material]));
+  const sources = new Map(asset.materials.map((material, index) => [material.name, { material, index }]));
+  const associations = asset.loaderDiagnostics.extensionBindings;
   const meshes = new Map(asset.meshes.map(mesh => [mesh.name, mesh]));
   const extensionDraws = extensionSupport.requested.map(({ name, parseSupport }) => {
     const parsed = parseSupport !== "unsupported" && (asset.loaderDiagnostics.extensionPayloads?.includes(name)
@@ -254,7 +255,8 @@ export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResourc
       for (const node of nodes) {
         const renderable = node.renderable!;
         const sourceName = parseGLTFRuntimeMaterialKey(renderable.material).material;
-        const source = sources.get(sourceName);
+        const entry = sources.get(sourceName);
+        const source = entry?.material;
         const mesh = meshes.get(renderable.geometry);
         const label = `${node.name}:${renderable.geometry}`;
         const material = resources.materialLibrary.get(renderable.material);
@@ -264,13 +266,17 @@ export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResourc
         const features = observed?.features;
         const lobe = name.replace(/^(KHR|EXT)_materials_/, "").replaceAll("_", "-");
         const prefix = lobe.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+        const geometryInput = associations?.geometries[renderable.geometry]?.includes(name) === true;
+        const textureInput = name === "EXT_texture_avif" || name === "EXT_texture_webp" || name === "KHR_texture_basisu";
         const slots = source ? materialTextureSlots(source).filter(info =>
+          textureInput ? associations?.textures[info.texture]?.includes(name) :
           name === "KHR_texture_transform" ? !!info.transform :
           name === "KHR_materials_unlit" ? source.unlit && info.slot === "baseColor" :
           name === "KHR_materials_emissive_strength" ? info.slot === "emissive" :
           info.slot.startsWith(prefix)) : [];
-        const applicable = source && materialExtensions(source).includes(name)
-          || (name === "KHR_texture_transform" && slots.length > 0)
+        const applicable = geometryInput || (entry && (associations?.materials[entry.index]?.includes(name)
+          ?? materialExtensions(entry.material).includes(name)))
+          || ((textureInput || name === "KHR_texture_transform") && slots.length > 0)
           || (name === "KHR_materials_variants" && !!mesh?.materialVariants.length)
           || (name === "EXT_mesh_gpu_instancing" && !!renderable.instanceTransforms);
         if (!applicable) continue;
@@ -281,7 +287,7 @@ export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResourc
         const sampled = disabled ? false : !observed ? undefined : slots.length
           ? bindings.some(draw => draw.sampled)
           : name === "KHR_materials_unlit" ? features?.lighting === "unlit" || material?.shaderKey.includes("unlit") === true
-          : name === "KHR_materials_variants" ? true
+          : name === "KHR_materials_variants" || geometryInput ? true
           : name === "EXT_mesh_gpu_instancing" ? !!features?.instancing
           : features?.extensions.some(ext => ext.lobe === name || ext.lobe === lobe);
         draws.push({ label, bound, sampled, disabled: disabled || sampled === false, slots: slots.map(info => info.slot) });
