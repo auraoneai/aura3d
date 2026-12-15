@@ -30,7 +30,7 @@ describe("material display and face policies", () => {
   it("draws back then front within the original sort slot without mutating shared state", () => {
     const state = { blend: true, depthWrite: false, depthTest: true, depthCompare: "less-equal", cullMode: "none",
       colorWrite: [true, true, true, true], forceSinglePass: false } as const;
-    const command = { topology: "triangles", renderState: state } as DrawCommand;
+    const command: DrawCommand = { topology: "triangles", renderState: state, vertexBuffer: new VertexBuffer(VertexFormat.P3N3, 3), vertexCount: 3 };
     const draws: DrawCommand[] = [];
     submitMaterialFaces(command, state, false, face => draws.push(face));
     submitMaterialFaces(command, state, true, face => draws.push(face));
