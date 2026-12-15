@@ -968,7 +968,7 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
       warmRunnerPools(app, node, actors.length + 1, (slot, show, x, y, z) => {
         const actor = actors[slot === emberVisualSlot ? SAGE : slot]!;
         syncProceduralActorSceneNodes(node, slot, actor, show, x, y, z);
-      }, evening, vfx ? app.effects : undefined);
+      }, evening, enemySlots.map(slot => slotModels[slot]!), vfx ? app.effects : undefined);
     },
     update(state, dt, time, events) {
       const s = state.s;

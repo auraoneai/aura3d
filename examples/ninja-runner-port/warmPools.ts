@@ -1,5 +1,6 @@
 import type { AuraApp, AuraAppEffects } from "@aura3d/engine";
 import { groundFrame } from "./course";
+import type { CharacterId } from "./models";
 import { NINJA_PRESETS } from "./vfx";
 
 /** The sim advances separately. Engine emitters and ribbons need elapsed seconds even on the title screen. */
@@ -20,13 +21,21 @@ export function warmRunnerPools(
   actorCount: number,
   showActor: (slot: number, show: boolean, x: number, y: number, z: number) => void,
   evening: boolean,
+  enemyModels: readonly CharacterId[],
   effects?: Pick<AuraAppEffects, "burst">
 ): void {
   const props = [
     "barrier-0", "barrier-band-0", "barrier-top-0", "beam-0", "plank-0", "strap-0", "beampiece-0",
-    "hero-blade", "blade-0", "club-0", "orb-0", "threat-0", "shuriken-0", "shuriken-star-0",
+    "hero-blade", "orb-0", "threat-0", "shuriken-0", "shuriken-star-0",
     "pickup-prop-0", "pickup-prop-1", "aura", "spiralorb", "spiralorb-sparks", "slash-arcs"
   ];
+  // The renderer owns each GLB instance separately. Slot zero is a soldier,
+  // so staging only that slot missed both heavy rigs and all the other scouts.
+  // Keep the compact index from enemySlots rather than the actor array index.
+  for (const [index, model] of enemyModels.entries()) {
+    if (model === "brute") props.push(`club-${index}`);
+    if (model === "soldier" || model === "scout") props.push(`blade-${index}`);
+  }
   if (evening) props.push("spark-burst-0", "smoke-step-0");
   const shown: WarmNode[] = [];
   const bursts: ReturnType<AuraAppEffects["burst"]>[] = [];
