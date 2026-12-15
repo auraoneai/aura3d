@@ -22,7 +22,7 @@ import {
   rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
 import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
-import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
+import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraVec3 } from "./types.js";
 
 /**
  * Options shared by every live helper.
@@ -78,7 +78,7 @@ export interface AuraLiveHelper {
   dispose(): void;
 }
 
-type LiveApp = Pick<AuraApp, "nodes">;
+type LiveApp = { readonly nodes: AuraRuntimeNodeRegistry };
 type LiveSink = GlyphSink<LiveLineColor>;
 type Target = string | AuraRuntimeNodeHandle;
 
@@ -945,7 +945,7 @@ export function meshNormalsOf(app: LiveApp, target: Target, options: AuraLiveHel
 }
 
 /** Reconstruct a transported live helper beside the renderer, using its actual pose and draw registry. */
-export function mountWorkerHelper(nodes: AuraApp["nodes"], node: AuraLineNode): AuraLiveHelper {
+export function mountWorkerHelper(nodes: AuraRuntimeNodeRegistry, node: AuraLineNode): AuraLiveHelper {
   const { label, target, options, data } = node.userData!.auraLiveHelper as {
     label: string; target?: string; options: AuraLiveHelperOptions; data?: LiveLineData;
   };
