@@ -6584,7 +6584,7 @@
       },
       "source": {
         "path": "apps/showcase-shape-shift-sprint/src/main.ts",
-        "sha256": "0618f22af35664cfb6b501d34c4d728d2435e5e62a2a7b16c82f07f975d693c9"
+        "sha256": "8f22810728ab9f365a3009be664e980dfdb49d0915f85bdce9c823ba70e8122d"
       },
       "sourceDependencies": [
         {
@@ -6593,7 +6593,7 @@
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
-          "sha256": "a8b7a36f766fc1ab684e36f7634750f4d528b4f6f0cc4982e8a400049893482a"
+          "sha256": "ffd5e854379d9561d374bfd14594690bc4491efc0f216eca7d81ef50fc3aec0e"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/look.ts",
