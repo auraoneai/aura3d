@@ -29,10 +29,13 @@ export const LINE_COLOR = "#fbfbf5";
  * `rubber-roughness` are grayscale roughness fields (rendering/ProceduralMaterialTextures.ts KIND_SLOT), and bound as a
  * normal they tilted the acrylic and regolith courts away from the sun (black speckle on acrylic, a black Moon court).
  * Every family now takes a fine fabric-normal grain (at the broadcast distance a roughness field would not read).
+ * 6.0: acrylic takes the isotropic `soil-normal` micro-grain instead. The fabric twill is a +-45 degree weave by
+ * construction, and under the 6.0 clearcoat specular the hard court read as diagonal hatching across the whole floor
+ * (it stayed with AO and SSR off on real GPU; it was the grain, not the post stages).
  */
 const grain = (kind: SurfaceKind) => {
   switch (kind) {
-    case "acrylic": return material.proceduralTexture("fabric-normal", { scale: 120, strength: 0.08, contrast: 0.5 });
+    case "acrylic": return material.proceduralTexture("soil-normal", { scale: 8, strength: 0.015, contrast: 0.5 });
     case "turf": return material.proceduralTexture("fabric-normal", { scale: 72, strength: 0.4, contrast: 0.62 });
     case "clay": return material.proceduralTexture("fabric-normal", { scale: 96, strength: 0.3, contrast: 0.6 });
     case "regolith": return material.proceduralTexture("fabric-normal", { scale: 64, strength: 0.2, contrast: 0.55 });

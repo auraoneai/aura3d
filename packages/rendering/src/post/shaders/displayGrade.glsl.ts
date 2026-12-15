@@ -80,11 +80,13 @@ void main() {
     disp = a3dDisplayLut(disp);
   }
   if (u_vignetteIntensity > 0.0) {
-    // §8.12: roundness-aspect corrected len, mix toward vignetteColor.
+    // §8.12: roundness-aspect corrected len, mix toward vignetteColor. 6.0: the exponent is 1.5 + smoothness / 4 (2 at the
+    // default smoothness 2, never at or under 1), so the centre stays untouched; `^ smoothness` darkened the whole frame
+    // for smoothness < 1. The same curve runs in every vignette stage (finalize, LDR, tone-map, WebGPU DOF display).
     vec2 p = (v_uv - 0.5) * 2.0;
     p.x *= (u_resolution.x / u_resolution.y) * u_vignetteRoundness;
     float len = length(p) * u_vignetteIntensity;
-    disp *= mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), u_vignetteSmoothness));
+    disp *= mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(u_vignetteSmoothness, 0.0)));
   }
   outColor = vec4(disp, source.a);
 }

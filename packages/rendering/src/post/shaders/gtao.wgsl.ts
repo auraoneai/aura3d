@@ -142,7 +142,11 @@ fn fs_gtao(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4<f32> {
     sum = sum + positive + negative;
   }
   let occlusion = sum / f32(2 * AURA_GTAO_DIRECTIONS);
-  let visibility = 1.0 - clamp(u_params.intensity, 0.0, 1.0) * clamp(occlusion, 0.0, 1.0);
+  // 6.0: intensity <= 1 scales the occlusion (1 = the 5.x look); above 1 (up to 3) it is an exponent on the visibility,
+  // which deepens contact and crevices much more than open, barely occluded areas (5.x clamped it to 1, a no-op).
+  let k = clamp(u_params.intensity, 0.0, 3.0);
+  let occluded = clamp(occlusion, 0.0, 1.0);
+  let visibility = select(pow(1.0 - occluded, k), 1.0 - k * occluded, k <= 1.0);
   return vec4<f32>(visibility, 0.0, 0.0, 1.0);
 }
 `;

@@ -259,6 +259,42 @@ describe("catalog-driven showcase route aliases", () => {
     expect(existsSync(join(dist, "apps", pretty))).toBe(false);
   });
 
+  it("a single-route build (onlyRoute) refreshes that route's aliases and keeps every other route's rules", () => {
+    // A full build wrote aliases for two routes.
+    const second = { appFolder: "showcase-second-port", url: "/apps/second-game/" };
+    write(join(root, "apps", second.appFolder, "index.html"), "<html>second source</html>");
+    write(join(dist, "apps", second.appFolder, "index.html"), html.replace("game-a1b2", "game-a1b2"));
+    const full = { schema, games: [{ ...game }, { ...unchanged }, second] };
+    const allRoutes = [...routes, second.appFolder];
+    build({ catalog: full, routes: allRoutes });
+    const before = output("_redirects");
+    expect(before).toContain("# alias /apps/second-game/ /apps/showcase-second-port/");
+    // Rebuild only the first route with new HTML and a new route-local directory; the stale-alias check used to throw.
+    write(join(dist, "apps", old, "index.html"), html.replace("<body>", "<body><!-- rebuilt -->"));
+    write(join(dist, "apps", old, "sfx", "hit.txt"), "hit");
+    write(join(dist, "apps", pretty, "stale-dir", "x.txt"), "stale");
+    expect(() => build({ catalog: full, routes: allRoutes, onlyRoute: old })).not.toThrow();
+    const after = output("_redirects");
+    expect(output(`apps/${pretty}/index.html`)).toContain("<!-- rebuilt -->");
+    expect(output(`apps/${pretty}/sfx/hit.txt`)).toBe("hit");
+    expect(existsSync(join(dist, "apps", pretty, "stale-dir"))).toBe(false);
+    // The other route's marker and rules are untouched; the rebuilt route gained its new directory rule.
+    const rulesOf = (text: string, prefix: string) => text.split("\n").filter((line) => line.startsWith(prefix)).sort();
+    expect(rulesOf(after, "/apps/second-game/")).toEqual(rulesOf(before, "/apps/second-game/"));
+    expect(after).toContain("# alias /apps/second-game/ /apps/showcase-second-port/");
+    expect(after).toContain(`${prettyUrl}sfx/* ${oldUrl}sfx/:splat 200`);
+    expect(after.match(/# BEGIN AURA3D CATALOG ROUTE ALIASES/g)).toHaveLength(1);
+    // Idempotent.
+    build({ catalog: full, routes: allRoutes, onlyRoute: old });
+    expect(output("_redirects")).toBe(after);
+  });
+
+  it("single-route mode still rejects a changed alias URL for another source", () => {
+    build();
+    expect(() => planAliasRedirects([{ appFolder: unchanged.appFolder, slug: pretty, url: prettyUrl, sourceUrl: `/apps/${unchanged.appFolder}/` }],
+      new Map([[unchanged.appFolder, []]]), output("_redirects"), { preserveOtherRoutes: true })).toThrow(/Stale generated alias/);
+  });
+
   it("rejects stale generated mappings and unexpected files on incremental runs", () => {
     build();
     const redirects = output("_redirects");

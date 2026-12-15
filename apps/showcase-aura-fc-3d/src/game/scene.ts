@@ -274,18 +274,10 @@ export function hybridLookOverrides(venue: VenueId, gates: FcEngineGates = fcEng
 export const HYBRID_SHADOW_EXTENT = 34;
 
 /**
- * 6.0 uplift: the hybrid scene authors its own AO (`fc-ao`) and bloom. The post bridge takes the FIRST AO and bloom
- * node in scene order, and the look group comes first, so the look's default-strength AO and bloom used to win and the
- * authored ones were dropped (POST_DUPLICATE_STAGE). Strip them from the look group on the hybrid path.
+ * 6.0 uplift: production-strength GTAO under boots, ball, goal frames and the stand tiers (was 0.48 / 0.65 m). It sits
+ * next to the look's AO and bloom; the engine resolves the duplicate stages by source (authored > look > default), so the
+ * look group keeps them and diagnostics().post.warnings names the winner (POST_DUPLICATE_STAGE).
  */
-export function stripLookAoBloom(lookGroup: any): any {
-  return {
-    ...lookGroup,
-    children: (lookGroup.children ?? []).filter((n: any) => n?.name !== "look ambient occlusion" && n?.name !== "look bloom" && n?.effect !== "bloom")
-  };
-}
-
-/** 6.0 uplift: production-strength GTAO under boots, ball, goal frames and the stand tiers (was 0.48 / 0.65 m). */
 export const HYBRID_AO = { intensity: 1.35, radius: 1.0, density: 0.9 } as const;
 /** 6.0 uplift: contact shadows under players and the ball (was 0.92 / 0.44). */
 export const HYBRID_CONTACT_SHADOWS = { intensity: 1.0, length: 0.5 } as const;
@@ -1422,7 +1414,7 @@ export function buildFcScene(venue: VenueId = "munich", opts: FcSceneOptions = {
           exposureEv: ol.exposureEv
         }).toJSON() as any)
       : hybrid
-        ? stripLookAoBloom(stripLookDof(looks.preset(ol.look, hybridLookOverrides(venue, fcEngineGates(undefined, opts.engineGates))).toJSON() as any))
+        ? stripLookDof(looks.preset(ol.look, hybridLookOverrides(venue, fcEngineGates(undefined, opts.engineGates))).toJSON() as any)
         : venueLookNode(venue, fcEngineGates(undefined, opts.engineGates)))
     .addMany(pitchNodes(v, mode))
     .addMany(goalNodes(-1, hybrid, v.accent))

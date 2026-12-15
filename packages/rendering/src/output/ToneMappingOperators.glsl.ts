@@ -217,7 +217,7 @@ vec3 a3dLinearVignette(vec3 color, vec2 uv) {
   vec2 p = (uv - 0.5) * 2.0;
   p.x *= u_vignette.w * u_vignette.z;
   float len = length(p) * u_vignette.x;
-  return color * mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), u_vignette.y));
+  return color * mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(u_vignette.y, 0.0)));
 }
 #endif
 #ifdef OUTPUT_OVERLAY

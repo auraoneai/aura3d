@@ -90,6 +90,10 @@ fn projectToUv(viewPos: vec3<f32>) -> vec2<f32> {
   return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
 }
 
+// Not a reflection receiver (sky, depth cliff, matte or unguided pixel): the composite filter skips it. A receiver
+// whose ray missed returns vec4(0).
+const NOT_RECEIVER = vec4f(-1.0, 0.0, 0.0, 0.0);
+
 @fragment
 fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
   // The full-res pixel under this half-res texel, and its +x / +y neighbours, at exact pixel centres: the GLSL
@@ -98,7 +102,7 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let pixel = select(min(floor(fragCoord.xy * 2.0), u_ssr.size - vec2f(1.0)), floor(fragCoord.xy), u_ssr.receiverCount >= 0.0);
   let uv = (pixel + vec2<f32>(0.5)) / u_ssr.size;
   let z = linearDepthAt(uv);
-  if (z <= 0.0 || z >= u_ssr.far * 0.999) { return vec4<f32>(0.0); }
+  if (z <= 0.0 || z >= u_ssr.far * 0.999) { return NOT_RECEIVER; }
   let p = viewPosition(uv, z);
   if (u_ssr.receiverCount >= 0.0) {
     let world = (u_ssr.inverseView * vec4f(p, 1.0)).xyz;
@@ -108,7 +112,7 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
       let delta = abs(world - receiver.xyz);
       selected = selected || (delta.x <= receiver.w && delta.z <= u_ssr.receivers[2 * i + 1].x && delta.y <= max(0.001, z * 0.0005));
     }
-    if (!selected) { return vec4f(0.0); }
+    if (!selected) { return NOT_RECEIVER; }
   }
   let uvxPos = (pixel + vec2<f32>(1.5, 0.5)) / u_ssr.size;
   let uvxNeg = (pixel + vec2<f32>(-0.5, 0.5)) / u_ssr.size;
@@ -131,11 +135,11 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let stepY = min(abs(zyPos - z), abs(z - zyNeg));
   let planarTol = max(0.055, z * 0.018 + perspectiveScale * 0.85);
   let stepTol = max(0.28, z * 0.075 + perspectiveScale * 1.35);
-  if (ddx > planarTol || ddy > planarTol || stepX > stepTol || stepY > stepTol) { return vec4<f32>(0.0); }
+  if (ddx > planarTol || ddy > planarTol || stepX > stepTol || stepY > stepTol) { return NOT_RECEIVER; }
   ${guided ? `let surface = textureLoad(u_ssrNormalDepth, vec2i(pixel), 0);
   let specular = textureLoad(u_ssrSpecular, vec2i(pixel), 0);
   let normalLength = length(surface.xyz);
-  if (normalLength < 0.99 || abs(surface.w - z) > max(z * 0.002, 0.001)) { return vec4f(0.0); }
+  if (normalLength < 0.99 || abs(surface.w - z) > max(z * 0.002, 0.001)) { return NOT_RECEIVER; }
   var n = surface.xyz / normalLength;
   let metallic = clamp(normalLength - 1.0, 0.0, 1.0);
   let f0 = specular.rgb;
@@ -149,7 +153,7 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
 
   let roughnessGate = (1.0 - smoothstep(0.35, 0.5, roughness)) * mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   let facing = 1.0 - smoothstep(0.0, 0.6, r.z);
-  if (roughnessGate <= 0.0 || facing <= 0.0) { return vec4<f32>(0.0); }
+  if (roughnessGate <= 0.0 || facing <= 0.0) { return NOT_RECEIVER; }
 
   let steps = i32(u_ssr.steps);
   let stepLength = u_ssr.maxDistance / f32(steps);
@@ -235,12 +239,30 @@ struct SsrCompositeUniforms {
 fn fs_ssr_composite(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
   let pixel = vec2<i32>(fragCoord.xy);
   let src = textureLoad(u_color, pixel, 0);
+  // Every binding stays referenced (the auto layout strips unreferenced ones and the bind group would not match).
+  _ = u_sampler;
   if (u_composite.masked > 0.5) {
     let reflection = textureLoad(u_reflection, pixel, 0);
-    return vec4f(src.rgb + reflection.rgb * reflection.a * u_composite.intensity, src.a);
+    return vec4f(src.rgb + max(reflection.rgb, vec3f(0.0)) * reflection.a * u_composite.intensity, src.a);
   }
-  let refl = textureSampleLevel(u_reflection, u_sampler, fragCoord.xy / vec2<f32>(textureDimensions(u_color)), 0.0);
-  return vec4<f32>(src.rgb + refl.rgb * refl.a * u_composite.intensity, src.a);
+  // 6.0: 3x3 tent over the half-res trace around this pixel, receivers only (.r >= 0). The spatial denoise of the
+  // per-pixel march offset (it drew diagonal hatching on flat courts unfiltered) and the upsample; a pixel the trace did
+  // not treat as a receiver keeps its forward colour, so nothing bleeds off the reflective surface.
+  let traceSize = vec2<i32>(textureDimensions(u_reflection));
+  let halfPos = (vec2f(pixel) + 0.5) * vec2f(traceSize) / vec2f(textureDimensions(u_color));
+  let c = clamp(vec2<i32>(floor(halfPos)), vec2<i32>(0), traceSize - 1);
+  if (textureLoad(u_reflection, c, 0).r < 0.0) { return src; }
+  var sum = vec3f(0.0);
+  var total = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let t = textureLoad(u_reflection, clamp(c + vec2<i32>(x, y), vec2<i32>(0), traceSize - 1), 0);
+      let w = select(1.0, 2.0, x == 0) * select(1.0, 2.0, y == 0) * step(0.0, t.r);
+      sum += t.rgb * t.a * w;
+      total += w;
+    }
+  }
+  return vec4f(src.rgb + sum / max(total, 1e-4) * u_composite.intensity, src.a);
 }
 `;
 

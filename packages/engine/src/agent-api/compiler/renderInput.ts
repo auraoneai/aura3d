@@ -898,6 +898,9 @@ function createProductionRuntimeRendererInputOwned(
         receiveShadow: currentNode.receiveShadow,
         ...(actorClipping ? { materialClipping: actorClipping } : {}),
         ...(bloomMaterial?.bloom === undefined ? {} : { bloomWeight: bloomMaterial.bloom }),
+        // 6.0: a GLB material override (`model(asset, { material: material.pbr({ envMap: { cubeCamera } }) })`, or a
+        // runtime material) reflects its cube-camera probe like a code-built primitive does; it was primitives only.
+        ...(bloomMaterial?.envMap?.cubeCamera ? { cubeCameraEnvMap: bloomMaterial.envMap.cubeCamera } : {}),
         // threejs-parity L7/SG-09: spec parity fields (see primitive path below).
         renderOrder: currentNode.renderOrder, frustumCulled: modelInstances && actorPivoted ? false : currentNode.frustumCulled,
         layerMask: currentNode.layers, userData: currentNode.userData,

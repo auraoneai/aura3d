@@ -58,7 +58,12 @@ export type AuraProceduralTextureKind =
   | "fabric-normal"
   | "rubber-roughness"
   | "brushed-metal-anisotropy"
-  | "plastic-micro-scratch";
+  | "plastic-micro-scratch"
+  /** 6.0 terrain detail normals for the `normal` slot: grass blades in clumps, ridged rock, wind-ripple sand, clumpy soil with pebbles. */
+  | "grass-normal"
+  | "rock-normal"
+  | "sand-ripple-normal"
+  | "soil-normal";
 
 export interface AuraProceduralTextureSpec {
   readonly kind: "aura-procedural-texture";

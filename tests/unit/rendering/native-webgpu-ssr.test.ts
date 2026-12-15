@@ -164,7 +164,8 @@ describe("W3 native WebGPU SSR: options, frame and uniforms", () => {
 
   it("the WGSL references every binding the auto layout must keep", () => {
     for (const name of ["u_ssr.", "u_sampler", "u_color", "u_depth"]) expect(SSR_TRACE_WGSL.split(name).length).toBeGreaterThan(2);
-    for (const name of ["u_composite.intensity", "u_sampler,", "u_color,", "u_reflection,"]) expect(SSR_COMPOSITE_WGSL).toContain(name);
+    // 6.0: the composite filters the trace with textureLoad; a phony assignment keeps the sampler binding referenced.
+    for (const name of ["u_composite.intensity", "_ = u_sampler;", "u_color,", "u_reflection,"]) expect(SSR_COMPOSITE_WGSL).toContain(name);
   });
 });
 

@@ -25,11 +25,13 @@ The 6.0 opt-out defaults (ambient occlusion, screen-space reflections,
 contact-hardening sun shadows, bloom, grade, transmission, decals and glTF LOD)
 have these limits. Upgrade notes and opt-outs: [`docs/migration/5-to-6.md`](../../migration/5-to-6.md).
 
-- **SSR reads one roughness per frame.** The forward pass writes no per-pixel
-  roughness (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`), so the SSR default runs only
-  in scenes with a glossy surface, using that surface's roughness as the hint. A
-  matte floor in such a scene can look wet at grazing angles; opt out with
-  `effects: { screenSpaceReflections: false }`.
+- **SSR falls back to one roughness per frame without material guides.** S3 reads
+  per-pixel roughness from the forward pass, except on deferred frames, Gaussian
+  splats, scalar volumes and custom shader draws (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`),
+  where the node's roughness hint applies to every pixel. A matte floor on such a
+  frame can look wet next to a glossy surface; opt out with
+  `effects: { screenSpaceReflections: false }`. The SSR default runs only in scenes
+  with a glossy surface.
 - **AO can double-darken GLBs with baked AO** (Bunker Zero and Aura Links were
   flagged as at risk); opt out with `effects: { ambientOcclusion: false }`.
 - **Contact hardening costs frame rate** on outdoor sun-shadow games until the
