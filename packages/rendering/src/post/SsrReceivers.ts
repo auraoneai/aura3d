@@ -1,3 +1,4 @@
+import { ssrDistribution, type SsrEnvironment } from "./SsrEnvironment";
 import { temporalCanAccumulate } from "../TemporalMath";
 import type { TemporalGpuBindings } from "../TemporalHistory";
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
@@ -10,6 +11,7 @@ export function ssrReceivers(options: unknown, view?: ArrayLike<number>) {
     mirrorReceivers?: readonly number[][];
     opacity?: number;
     stochastic?: boolean;
+    missEnvironment?: SsrEnvironment;
     distanceFalloff?: number;
     fresnel?: boolean;
   } | undefined;
@@ -23,9 +25,11 @@ export function ssrReceivers(options: unknown, view?: ArrayLike<number>) {
       bounds.set(receiver.length === 5 ? [...receiver, 1, 0, 0, 0, 0, 1] : receiver, 12 * count++);
     }
   }
-  const inverseView = count && view ? Float32Array.from(invertMat4(Array.from(view) as unknown as Mat4)) : undefined;
+  if (bag?.missEnvironment && !view) throw new Error("SSR environment requires a view matrix");
+  const environment = bag?.missEnvironment && ssrDistribution(bag.missEnvironment);
+  const inverseView = (count || environment) && view ? Float32Array.from(invertMat4(Array.from(view) as unknown as Mat4)) : undefined;
   return {
-    masked, count, bounds, inverseView, stochastic: bag?.stochastic === true,
+    masked, count, bounds, inverseView, environment, stochastic: bag?.stochastic === true,
     opacity: Math.min(1, Math.max(0, bag?.opacity ?? 1)),
     falloff: Math.max(0, bag?.distanceFalloff ?? 1),
     fresnel: bag?.fresnel !== false

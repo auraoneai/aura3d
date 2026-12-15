@@ -9,10 +9,13 @@ export interface MirrorReflectionOptions {
   readonly opacity?: number;
   /** Sample one spatially stratified GGX microfacet per pixel. */
   readonly stochastic?: boolean;
+  /** Optional linear RGB lat-long map for misses. Use on receivers without
+   * forward IBL. Increment revision after editing RGB in place. */
+  readonly missEnvironment?: { readonly width: number; readonly height: number; readonly rgb: readonly number[]; readonly revision: number };
 }
 
 export function reflectionFields(options: MirrorReflectionOptions): MirrorReflectionOptions {
-  const { mirrorIds, distanceFalloff, fresnel, opacity, stochastic } = options;
+  const { mirrorIds, distanceFalloff, fresnel, opacity, stochastic, missEnvironment } = options;
   if (mirrorIds !== undefined && (!Array.isArray(mirrorIds) || mirrorIds.some(id => typeof id !== "string" || !id.trim()))) {
     throw new TypeError("SSR mirrorIds must be an array of nonempty IDs");
   }
@@ -23,6 +26,7 @@ export function reflectionFields(options: MirrorReflectionOptions): MirrorReflec
   if (fresnel !== undefined && typeof fresnel !== "boolean") throw new TypeError("Invalid SSR fresnel");
   if (stochastic !== undefined && typeof stochastic !== "boolean") throw new TypeError("Invalid SSR stochastic");
   return {
+    ...(missEnvironment !== undefined ? { missEnvironment } : {}),
     ...(stochastic !== undefined ? { stochastic } : {}),
     ...(ids ? { mirrorIds: ids } : {}),
     ...(distanceFalloff !== undefined ? { distanceFalloff } : {}),

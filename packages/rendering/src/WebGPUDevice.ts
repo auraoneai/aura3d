@@ -152,7 +152,8 @@ import { WebGPULinearDepth, linearizeWebGPUDepthSample, type WebGPULinearDepthDr
 import { NATIVE_DOF_CA_WGSL, NATIVE_DOF_FINALIZE_WGSL, NATIVE_DOF_VIGNETTE_WGSL, nativeDofCustomAnchorPrecedesDof, type NativeDofDisplayStages } from "./webgpu/NativeDofDisplayStages";
 import { WebGPUDepthOfField, nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions, type WebGPUDepthOfFieldDraw } from "./post/WebGPUDepthOfField";
 import { resolveWebGPUSsrOptions, validateWebGPUSsrFrame, webgpuSsrCompositeUniforms, webgpuSsrTraceUniforms } from "./post/WebGPUScreenSpaceReflections";
-import { ssrHistoryTrace, SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
+import type { SsrDistribution } from "./post/SsrEnvironment";
+import { ssrEnvironmentTrace, ssrHistoryTrace, SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
 import { nativeScreenControls, validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
 import { NATIVE_EFFECT_WGSL } from "./webgpu/NativeEffectShaders.wgsl";
 import { invertMat4, type Mat4 } from "@aura3d/scene";
@@ -1766,6 +1767,7 @@ export class WebGPUDevice implements RenderDevice {
   private nativeSsrPasses = 0;
   /** S10b user LUTs (one rgba8unorm 3-D texture per `.cube` source, LRU 4), valid for one device generation. */
   private readonly webgpuLuts = new Map<string, { readonly texture: WebGPUTextureLike & { destroy(): void }; readonly view: unknown; readonly size: number; readonly generation: number }>();
+  private ssrEnv?: { data: SsrDistribution; texture: WebGPUTextureLike & { destroy(): void }; generation: number; view: unknown };
   private readonly webgpuLutFailed = new Set<string>();
   private nativeTaaPasses = 0;
   private nativeTemporalBindings = 0;
@@ -6433,12 +6435,32 @@ export class WebGPUDevice implements RenderDevice {
       format: "rgba16f", depth: false, label: "a3d-webgpu-ssr-trace" });
     let out: RenderTarget | undefined;
     try {
-      const fragment = history ? ssrHistoryTrace(guided, multisampled) : guided ? (multisampled ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL)
+      const data = receivers.environment;
+      const fragment = data ? ssrEnvironmentTrace(guided, multisampled, !!history) : history ? ssrHistoryTrace(guided, multisampled) : guided ? (multisampled ? SSR_GUIDED_TRACE_MSAA_WGSL : SSR_GUIDED_TRACE_WGSL)
         : multisampled ? SSR_TRACE_MSAA_WGSL : SSR_TRACE_WGSL;
       const views = [src.nativeView, depthView];
       if (guided) views.push(dsrc.nativeExtraColors[0]!.view, dsrc.nativeExtraColors[1]!.view);
       if (history) views.push(this.requireRenderTarget(history.color).nativeView, this.requireRenderTarget(history.depth).nativeView);
-      this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}${guided ? "-material" : ""}${history ? "-history" : ""}`, fragment, entryPoint: "fs_ssr_trace",
+      if (data) {
+        if (this.ssrEnv?.data !== data || this.ssrEnv.generation !== this.generation) {
+          if (!this.device.queue.writeTexture) throw new Error("Missing WebGPU SSR environment uploader");
+          const size = [data.width, data.height * 2, 1] as const;
+          const texture = this.device.createTexture({ label: "a3d-ssr-env", size, format: "rgba16float",
+            usage: TEXTURE_USAGE.TEXTURE_BINDING | TEXTURE_USAGE.COPY_DST }) as WebGPUTextureLike & { destroy(): void };
+          this.registerNativeCleanup(texture, []);
+          try {
+            this.device.queue.writeTexture({ texture }, data.pixels, { bytesPerRow: data.width * 8 }, size);
+            const view = texture.createView();
+            if (this.ssrEnv?.generation === this.generation) this.retireNative(this.ssrEnv.texture);
+            this.ssrEnv = { data, texture, generation: this.generation, view };
+          } catch (error) {
+            this.retireNative(texture);
+            throw error;
+          }
+        }
+        views.push(this.ssrEnv.view);
+      }
+      this.runWebGPUFullscreenPass({ label: `webgpu-ssr-trace-${ssr.steps}${multisampled ? "-msaa" : ""}${guided ? "-material" : ""}${history ? "-history" : ""}${data ? "-env" : ""}`, fragment, entryPoint: "fs_ssr_trace",
         uniforms: webgpuSsrTraceUniforms(frame, ssr, src.width, src.height, receivers, history), views, target: trace });
       out = this.transientPostTarget({ width: src.width, height: src.height, format, depth: false, label: "a3d-webgpu-ssr" });
       const traceView = this.requireRenderTarget(trace).nativeView;

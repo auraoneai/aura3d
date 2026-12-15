@@ -1,3 +1,4 @@
+import { uploadSsrEnvironment, type SsrDistribution } from "./SsrEnvironment";
 /**
  * PRD-03 Phase 3 — the transitional v2 GPU stage driver (deferred chunk:
  * imported only through `post/v2Entry` from `PostprocessExecution`).
@@ -126,6 +127,7 @@ function asGlTarget(target: RenderTarget): GlTarget {
 }
 
 interface PostV2State {
+  ssrEnv?: { data: SsrDistribution; texture: WebGLTexture };
   readonly device: WebGL2DeviceHost["device"];
   readonly programs: Map<string, WebGLProgram>;
   readonly vao: WebGLVertexArrayObject;
@@ -1740,11 +1742,21 @@ export function runV2HdrStages(
     else if (!receivers.masked) recordSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE");
     const previousDepthUnit = inputs.length;
     if (history) inputs.push(asGlTarget(history.depth).colorHandle);
-    const traceProg = program(state, gl, `ssr-trace-${ssr.steps}${guided ? "-material" : ""}`, withDefines(SSR_TRACE_GLSL, {
-      AURA_SSR_STEPS: ssr.steps, ...(guided ? { AURA_SSR_MATERIAL: 1 } : {})
+    const envUnit = inputs.length;
+    if (receivers.environment) {
+      if (state.ssrEnv?.data !== receivers.environment) {
+        const texture = uploadSsrEnvironment(gl, receivers.environment);
+        if (state.ssrEnv) gl.deleteTexture(state.ssrEnv.texture);
+        state.ssrEnv = { data: receivers.environment, texture };
+      }
+      inputs.push(state.ssrEnv.texture);
+    }
+    const traceProg = program(state, gl, `ssr-trace-${ssr.steps}${guided ? "-material" : ""}${receivers.environment ? "-env" : ""}`, withDefines(SSR_TRACE_GLSL, {
+      AURA_SSR_STEPS: ssr.steps, ...(receivers.environment ? { AURA_SSR_ENV: 1 } : {}), ...(guided ? { AURA_SSR_MATERIAL: 1 } : {})
     }));
     recordStage(`S3:ssr-${ssr.steps}${history ? ":history" : ""}`);
     draw(host, state, traceProg, asGlTarget(trace), inputs, (g) => {
+      if (receivers.environment) g.uniform1i(g.getUniformLocation(traceProg, "u_ssrEnv"), envUnit);
       g.uniform1i(g.getUniformLocation(traceProg, "u_currentHdr"), 2);
       if (guided) {
         g.uniform1i(g.getUniformLocation(traceProg, "u_ssrNormalDepth"), 3);
@@ -1768,7 +1780,7 @@ export function runV2HdrStages(
       g.uniform1i(g.getUniformLocation(traceProg, "u_fresnel"), Number(receivers.fresnel));
       if (receivers.inverseView) {
         g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_inverseView"), false, receivers.inverseView);
-        g.uniform4fv(g.getUniformLocation(traceProg, "u_receivers[0]"), receivers.bounds);
+        if (receivers.count) g.uniform4fv(g.getUniformLocation(traceProg, "u_receivers[0]"), receivers.bounds);
       }
     });
     const compositedLease = scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
@@ -2822,6 +2834,8 @@ export function disposeNativePostEffects(host: WebGL2DeviceHost): void {
     state.programs.clear();
     add(() => gl.deleteVertexArray(state.vao));
     add(() => gl.deleteTexture(state.identityLut));
+    const environment = state.ssrEnv;
+    if (environment) add(() => gl.deleteTexture(environment.texture));
     if (state.blankTex !== state.identityLut) add(() => gl.deleteTexture(state.blankTex));
     if (state.smaa.area) { const area = state.smaa.area; add(() => gl.deleteTexture(area)); }
     if (state.smaa.search) { const search = state.smaa.search; add(() => gl.deleteTexture(search)); }

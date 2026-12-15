@@ -1,3 +1,4 @@
+import { SSR_ENV_WGSL } from "./ssrEnvironment";
 /**
  * W3 — WGSL screen-space reflections for the native WebGPU post chain.
  *
@@ -27,7 +28,9 @@
 /** Byte size of `SsrTraceUniforms` (four mat4, 16 scalars, 48 triples of vec4). */
 export const SSR_TRACE_UNIFORM_BYTES = 2624;
 
-function traceShader(guided: boolean, history = false): string {
+function traceShader(guided: boolean, history = false, env = false): string {
+  const miss = env ? `let axis = normalize((u_ssr.inverseView * vec4f(reflect(v, n), 0.0)).xyz);
+    return vec4f(envMiss(axis, roughness, pixel) * fresnel, roughnessGate);` : "return vec4<f32>(0.0);";
   return /* wgsl */ `
 struct SsrTraceUniforms {
   projection: mat4x4<f32>,
@@ -61,6 +64,8 @@ ${guided ? `@group(0) @binding(4) var u_ssrNormalDepth: texture_2d<f32>;
 ${history ? `@group(0) @binding(${guided ? 6 : 4}) var u_history: texture_2d<f32>;
 @group(0) @binding(${guided ? 7 : 5}) var u_historyDepth: texture_2d<f32>;` : ""}
 
+${env ? `@group(0) @binding(${4 + (guided ? 2 : 0) + (history ? 2 : 0)}) var u_ssrEnv: texture_2d<f32>;
+${SSR_ENV_WGSL}` : ""}
 fn ssrNdc(uv: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
 }
@@ -171,6 +176,9 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
 
   let roughnessGate = (1.0 - smoothstep(0.35, 0.5, roughness)) * mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   let facing = 1.0 - smoothstep(0.0, 0.6, r.z);
+  let cosTheta = clamp(dot(-v, n), 0.0, 1.0);
+  let fresnel = select(vec3f(1.0), mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0)), u_ssr.fresnelEnabled > 0.5);
+  ${env ? `if (roughnessGate > 0.0 && facing <= 0.0) { ${miss} }` : ""}
   if (roughnessGate <= 0.0 || facing <= 0.0) { return NOT_RECEIVER; }
 
   let steps = i32(u_ssr.steps);
@@ -214,14 +222,12 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
     prevBehind = behind;
     prev = q;
   }
-  if (hitUv.x < 0.0) { return vec4<f32>(0.0); }
+  if (hitUv.x < 0.0) { ${miss} }
 
   let edge = abs(hitUv * 2.0 - 1.0);
   let edgeFade = 1.0 - smoothstep(0.82, 0.99, max(edge.x, edge.y));
   var distanceFade = 1.0;
   if (u_ssr.falloff > 0.0) { distanceFade = pow((1.0 - travelled) * (1.0 - travelled * 0.65), u_ssr.falloff); }
-  let cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  let fresnel = select(vec3f(1.0), mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0)), u_ssr.fresnelEnabled > 0.5);
   let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
   var current = textureSampleLevel(u_color, u_sampler, hitUv, 0.0).rgb;
   ${history ? `let prevClip = u_ssr.viewToPrevClip * vec4f(hitPos, 1.0);
@@ -317,4 +323,15 @@ const historyTraces = [false, true].map(guided => {
 });
 export function ssrHistoryTrace(guided: boolean, multisampled: boolean): string {
   return historyTraces[Number(guided)]![multisampled ? 1 : 0];
+}
+
+const environmentTraces = new Map<number, string>();
+export function ssrEnvironmentTrace(guided: boolean, multisampled: boolean, history: boolean): string {
+  const key = Number(guided) + 2 * Number(multisampled) + 4 * Number(history);
+  const cached = environmentTraces.get(key);
+  if (cached) return cached;
+  const source = traceShader(guided, history, true);
+  const result = multisampled ? source.replace("var u_depth: texture_depth_2d;", "var u_depth: texture_depth_multisampled_2d;") : source;
+  environmentTraces.set(key, result);
+  return result;
 }

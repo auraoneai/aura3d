@@ -56,12 +56,16 @@ export function ssrDistribution(source: SsrEnvironment): SsrDistribution {
   const mass = new Float64Array(count);
   function emit(i: number, alias: number, probability: number) {
     const base = (count + i) * 4;
-    const q = Math.round(2048 * probability) / 2048;
-    pixels[base] = toHalfFloat(q);
+    const high = Math.floor(2048 * probability);
+    const low = Math.round((2048 * probability - high) * 2048);
+    const q = (high + low / 2048) / 2048;
+    pixels[base] = toHalfFloat(high / 2048);
+    pixels[base + 3] = toHalfFloat(low / 2048);
     pixels[base + 1] = toHalfFloat(alias % width);
     pixels[base + 2] = toHalfFloat(Math.floor(alias / width));
     mass[i] = mass[i]! + q;
     mass[alias] = mass[alias]! + (1 - q);
+
   }
   while (small.length && large.length) {
     const i = small.pop()!, j = large.pop()!;

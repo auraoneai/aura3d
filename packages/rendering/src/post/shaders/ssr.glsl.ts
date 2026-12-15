@@ -1,3 +1,4 @@
+import { SSR_ENV_GLSL } from "./ssrEnvironment";
 /**
  * GU47 E-C (EC-6) — S3 screen-space reflections for the v2 post chain
  * (WebGL2, GLSL ES 3.00). Off unless the scene authors
@@ -45,6 +46,9 @@ uniform sampler2D u_currentHdr;
 #ifdef AURA_SSR_MATERIAL
 uniform highp sampler2D u_ssrNormalDepth;
 uniform highp sampler2D u_ssrSpecular;
+#endif
+#ifdef AURA_SSR_ENV
+${SSR_ENV_GLSL}
 #endif
 uniform int u_ortho;
 uniform float u_far;
@@ -169,6 +173,15 @@ void main() {
   roughnessGate *= mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   // Rays heading back toward the camera leave the screen or hit back faces.
   float facing = 1.0 - smoothstep(0.0, 0.6, r.z);
+  float cosTheta = clamp(dot(-v, n), 0.0, 1.0);
+  vec3 fresnel = u_fresnel == 0 ? vec3(1.0) : mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
+#ifdef AURA_SSR_ENV
+  if (roughnessGate > 0.0 && facing <= 0.0) {
+    vec3 axis = normalize((u_inverseView * vec4(reflect(v, n), 0.0)).xyz);
+    o_color = vec4(envMiss(axis, roughness, pixel) * fresnel, roughnessGate);
+    return;
+  }
+#endif
   if (roughnessGate <= 0.0 || facing <= 0.0) { o_color = AURA_SSR_NOT_RECEIVER; return; }
 
   float stepLength = u_maxDistance / float(AURA_SSR_STEPS);
@@ -218,7 +231,15 @@ void main() {
     prevBehind = behind;
     prev = q;
   }
-  if (hitUv.x < 0.0) { o_color = vec4(0.0); return; }
+  if (hitUv.x < 0.0) {
+#ifdef AURA_SSR_ENV
+    vec3 axis = normalize((u_inverseView * vec4(reflect(v, n), 0.0)).xyz);
+    o_color = vec4(envMiss(axis, roughness, pixel) * fresnel, roughnessGate);
+#else
+    o_color = vec4(0.0);
+#endif
+    return;
+  }
 
   vec2 sourceUv = hitUv;
   bool historyValid = false;
@@ -236,8 +257,6 @@ void main() {
   float edgeFade = 1.0 - smoothstep(0.85, 1.0, max(edge.x, edge.y));
   float distanceFade = (1.0 - travelled) * (1.0 - travelled * 0.65);
   distanceFade = u_distanceFalloff == 0.0 ? 1.0 : pow(distanceFade, u_distanceFalloff);
-  float cosTheta = clamp(dot(-v, n), 0.0, 1.0);
-  vec3 fresnel = u_fresnel == 0 ? vec3(1.0) : mix(f0, vec3(1.0), pow(1.0 - cosTheta, 5.0));
   float confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
   vec3 current = textureLod(u_currentHdr, hitUv, 0.0).rgb;
   vec3 rawRadiance = current;
