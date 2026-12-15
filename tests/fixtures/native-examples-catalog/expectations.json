@@ -6134,7 +6134,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "d5f7f67b8ec4aa458fba7c794702afb05d79e7e54eea1d08f604a16dc4d0a800"
+        "sha256": "766f90d21acff849c390d65676cc2db56ccaf5d64150959392d8793a6ec3180f"
       },
       "sourceDependencies": [
         {
@@ -6584,7 +6584,7 @@
       },
       "source": {
         "path": "apps/showcase-shape-shift-sprint/src/main.ts",
-        "sha256": "9f2ff245bb645f07461906f87ea6d1e8f223d9ca4c7f023faf31393cda22a4cc"
+        "sha256": "0618f22af35664cfb6b501d34c4d728d2435e5e62a2a7b16c82f07f975d693c9"
       },
       "sourceDependencies": [
         {
@@ -7098,7 +7098,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-tidebound/src/game/art.ts",
-          "sha256": "d2b4b3788fbb9f975904864f6d6f7ee2e1cf215d0d503c2d69d6ad35d60455bd"
+          "sha256": "608206c2ed1301ac0824e54262b56263901304ca4c306ac0f486e330c6f4b2c5"
         },
         {
           "path": "apps/showcase-tidebound/src/game/contract.ts",

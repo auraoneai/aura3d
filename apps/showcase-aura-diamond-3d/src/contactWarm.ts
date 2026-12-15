@@ -66,7 +66,12 @@ const nextFrame = (): Promise<void> =>
  * Covers the canvas with a still of the current frame, runs `fire` (the effects to warm), and waits for
  * `contactWarmSettled`. Without a still (no screenshot API) the warm still runs; it is only ever called while loading.
  */
-export async function warmContactPrograms(app: ContactWarmApp, fire: () => void, doc: Document = document): Promise<{ frames: number; ms: number; covered: boolean }> {
+export async function warmContactPrograms(
+  app: ContactWarmApp,
+  fire: () => void,
+  doc: Document = document,
+  setWalkupDof?: (on: boolean) => void
+): Promise<{ frames: number; ms: number; covered: boolean }> {
   // No renderer counters (headless stub, no GPU): nothing compiles, so nothing to warm.
   if (!(counters(app).drawCalls > 0)) return { frames: 0, ms: 0, covered: false };
   await nextFrame();
@@ -91,12 +96,16 @@ export async function warmContactPrograms(app: ContactWarmApp, fire: () => void,
   const started = performance.now();
   const samples: ContactWarmSample[] = [];
   try {
+    // The first walk-up also needs four DOF programs and three pooled targets.
+    // Keep them active across real frames while the loading still is in place.
+    setWalkupDof?.(true);
     fire();
     while (!contactWarmSettled(baseline, samples)) {
       await nextFrame();
       samples.push({ ...counters(app), elapsedMs: performance.now() - started });
     }
   } finally {
+    setWalkupDof?.(false);
     cover?.remove();
   }
   return { frames: samples.length, ms: Math.round(performance.now() - started), covered: cover !== null };

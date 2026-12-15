@@ -906,6 +906,7 @@ function boot(): void {
       /* fx best-effort */
     }
   }
+  let warmingWalkup = false;
   /**
    * The first contact and the first home run used to blank the field for a frame (real GPU: the crack and home-run flash
    * lights and the first spark flipbook compile new programs, and their draws are skipped meanwhile; src/contactWarm.ts).
@@ -914,13 +915,18 @@ function boot(): void {
    * both flipbooks for 0.2 s.
    */
   function warmContactVariants(): Promise<unknown> {
-    if (!gu47Fx || reducedFlash) return Promise.resolve();
+    const warmDof = sceneCtx.tier === "high" && !holdPlay;
+    if (!gu47Fx || (reducedFlash && !warmDof)) return Promise.resolve();
     return warmContactPrograms(app as any, () => {
+      if (reducedFlash) return;
       const at: Vec3 = [G.cam.target[0], Math.max(0.3, G.cam.target[1]), G.cam.target[2]];
       burstVfx(juiceFxKind("crack", G.park), at);
       burstVfx(juiceFxKind("homer", G.park), [0, -40, 0]);
       triggerFlipbookBurst("sparks", at, 0.2);
       triggerFlipbookBurst("dust", at, 0.2);
+    }, document, (on) => {
+      warmingWalkup = on && warmDof;
+      applyShotDof(warmingWalkup, 3);
     }).catch(() => undefined);
   }
   const fx = createFxParticlePass({
@@ -3925,7 +3931,7 @@ function boot(): void {
       fov = seq.pose.fov;
     }
     applyCineBars(seq?.bars ?? 0);
-    applyShotDof(seq?.dof ?? false, seq ? Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) : 0);
+    if (!warmingWalkup) applyShotDof(seq?.dof ?? false, seq ? Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) : 0);
     applyShotBlur(seq?.motionBlur ?? false);
     // Reduced motion (PRD 6.3): entering or leaving a sequence is a cut, not an eased move.
     const cut = reducedMotion && (seq !== null) !== lastSeqActive;

@@ -50,6 +50,7 @@ const presenter = createShapePresenter(() => shownOf(sim, rig.cur));
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
 let ready = false;
+let disposed = false;
 let steps = 0;
 /**
  * `?autoplay=1` (aliases `?autopilot=1`, `?autostart=1`): skip the title, the computer plays through the normal `Input`
@@ -320,6 +321,7 @@ function showResults(score: number): void {
   if (config.manual || isPageHidden()) { paint(final, true); return; }
   const startedAt = performance.now();
   const step = (): void => {
+    if (disposed) return;
     if (isPageHidden()) { paint(final, true); return; }
     const t = Math.min(1, (performance.now() - startedAt) / 800);
     paint(Math.floor(final * (1 - Math.pow(1 - t, 3))), t >= 1);
@@ -377,10 +379,21 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // The game owns its frame loop independently of the renderer.
+  app.onRenderTermination?.(({ state }) => {
+    if (state !== "disposed") return;
+    disposed = true;
+    ready = false;
+    loop.stop();
+    runtime = undefined;
+    qa.uninstall();
+    sound.dispose();
+  });
   // 5.8.0 `app.loading`: the bar follows the scene model loads while `app.ready()` is pending.
   const stopFollowingModels = followAppLoading(loading, app.loading, 0.1, 0.5);
   await loading.track(app.ready(), 1);
   stopFollowingModels();
+  if (disposed) return;
   loading.set(0.5);
   runtime = world.bind(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight));
@@ -391,6 +404,7 @@ async function boot(): Promise<void> {
   } catch (error) {
     qa.reportError(error);
   }
+  if (disposed) return;
   runtime.warm(false);
   ready = true;
   loading.done();
@@ -470,6 +484,7 @@ function setPaused(on: boolean): void {
   loop.resetAccumulator();
 }
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isPageHidden()) {
     dropInput();
     loop.stop();

@@ -3,9 +3,9 @@
  * and home-run flash lights (art/vfx.ts) are the presets that need the warm; the settle rule decides when the loading
  * still may lift. Measured numbers from the real-GPU probe are used as fixtures.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { diamondVfxPresets, juiceFxKind } from "../../../apps/showcase-aura-diamond-3d/art/vfx";
-import { CONTACT_WARM, contactWarmSettled, type ContactWarmSample } from "../../../apps/showcase-aura-diamond-3d/src/contactWarm";
+import { CONTACT_WARM, contactWarmSettled, warmContactPrograms, type ContactWarmSample } from "../../../apps/showcase-aura-diamond-3d/src/contactWarm";
 import { PARK_ORDER } from "../../../apps/showcase-aura-diamond-3d/src/rules";
 
 const frames = (rows: ReadonlyArray<readonly [number, number]>, dtMs = 50): ContactWarmSample[] =>
@@ -16,7 +16,7 @@ describe("aura-diamond first-contact program warm", () => {
     for (const park of PARK_ORDER) {
       const presets = diamondVfxPresets(park, { reducedMotion: false, reducedFlash: false });
       expect(presets[juiceFxKind("crack", park)].layers.some((l) => l.type === "light"), park).toBe(true);
-      // Reduced flash has no light layers, so nothing needs warming (the game skips the warm then).
+      // Reduced flash has no light layers, so only the walk-up effect needs warming on High.
       const calm = diamondVfxPresets(park, { reducedMotion: false, reducedFlash: true });
       for (const spec of Object.values(calm)) expect(spec.layers.some((l) => l.type === "light")).toBe(false);
     }
@@ -38,6 +38,34 @@ describe("aura-diamond first-contact program warm", () => {
     expect(contactWarmSettled(base, missing)).toBe(false);
     const compiling = frames(Array.from({ length: 20 }, (_, i) => [320, 149 + i] as const));
     expect(contactWarmSettled(base, compiling)).toBe(false);
+  });
+
+  it.each([false, true])("keeps walk-up DOF active during loading and releases it on exit (failure=%s)", async (failed) => {
+    const events: string[] = [];
+    let warming = false;
+    let time = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => time);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      time += 250;
+      if (warming) events.push("frame");
+      callback(time);
+    });
+    try {
+      const app = { diagnostics: () => {
+        if (failed && warming) throw new Error("renderer lost");
+        return { drawCalls: 311 };
+      } };
+      const result = warmContactPrograms(app, () => {}, {} as Document, (on) => {
+        warming = on;
+        events.push(on ? "enable" : "disable");
+      });
+      if (failed) await expect(result).rejects.toThrow("renderer lost");
+      else await expect(result).resolves.toMatchObject({ frames: 3 });
+      expect(events).toEqual(failed ? ["enable", "frame", "disable"] : ["enable", "frame", "frame", "frame", "disable"]);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("never holds the boot past the cap", () => {
