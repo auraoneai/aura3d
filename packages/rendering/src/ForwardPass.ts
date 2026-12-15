@@ -2211,14 +2211,14 @@ export class ForwardPass extends BaseRenderPass {
       throw new RenderDeviceError("Shader graph storage resources require WebGPU", "GRAPH_STORAGE_BACKEND_UNSUPPORTED", { material: baseMaterial.name });
     }
     validateGraphGeometry(baseMaterial, item, device);
-    const graphPhysical = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
-    const graphContactIndex = graphPhysical ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
+    const graphReceiver = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel !== undefined;
+    const graphContactIndex = graphReceiver ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
     graphDrawShaderKey(baseMaterial, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope);
     if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness"
         && this.shadedLights().some((light) => light.kind === "rect-area")) {
       throw new RenderDeviceError("Physical shader graphs do not yet support rectangular area lights", "GRAPH_RECT_LIGHT_UNSUPPORTED", { material: baseMaterial.name });
     }
-    if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness") {
+    if (graphReceiver) {
       const shadow = this.options.shadowMap;
       const directionalShadowActive = shadow && ((shadow.cascades?.length ?? 0) > 0
         ? shadow.cascades!.some((cascade) => cascade.shadowMap.strength !== 0)
@@ -2300,16 +2300,16 @@ export class ForwardPass extends BaseRenderPass {
       && this.shadedLights().some((light) => (light as LocalShadowedLight).localShadowSlot !== undefined);
     const litPhysical = this.lastProgramFeatures?.lighting === "lit" || LEGACY_PBR_DETAIL_SHADERS.has(baseMaterial.shaderKey)
       || baseMaterial.shaderKey === "aura3d/pbr-normal-map"
-      || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness");
+      || graphReceiver;
     const receiverContactIndex = litPhysical ? contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) : -1;
-    if ((graphPhysical && receiverContactIndex !== graphContactIndex)
+    if ((graphReceiver && receiverContactIndex !== graphContactIndex)
       || (this.lastProgramFeatures?.lighting === "lit" && this.lastProgramFeatures.shadows.contact !== (receiverContactIndex >= 0))) {
       throw new RenderDeviceError("The contact shadow selection changed during shader acquisition", "CONTACT_SHADOW_MASK_STALE", {});
     }
     validateContactShadowReceiver(baseMaterial, receiverContactIndex, this.contactMaskScope);
     if (litPhysical && item.receiveShadow !== false && localShadowAtlas && activeLocalShadows
       && !shader.reflection.uniforms.has("u_localShadowAtlas")
-      && (!(baseMaterial instanceof PortableShaderMaterial) || baseMaterial.graphLightingModel === "metallic-roughness")) {
+      && (!(baseMaterial instanceof PortableShaderMaterial) || graphReceiver)) {
       throw new RenderDeviceError("The selected physical shader cannot receive local shadow atlas tiles", "LOCAL_SHADOW_RECEIVER_UNSUPPORTED", { material: baseMaterial.name });
     }
     if (baseMaterial instanceof PortableShaderMaterial && (baseMaterial.graphMaterial || baseMaterial.graphSkinningShaderKeys) && item.skinning) {
@@ -2652,8 +2652,8 @@ export class ForwardPass extends BaseRenderPass {
           uniforms.set("u_graphBackdropSize", new Float32Array([capture.width, capture.height]));
         }
         applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
-        applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
       }
+      if (graphReceiver) applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
       if (shader.reflection.uniforms.has("u_a3dClipRange") && (baseMaterial.graphMaterial || PortableShaderMaterial.hasGraphClippingContract(baseMaterial))) {
         // The frame camera's convention names its projection range (zero-to-one
         // for a reversed WebGPU frame rebuilt for native clip depth).
@@ -4924,7 +4924,7 @@ function graphSkinningShaderKey(material: Material, item: RenderItem, device: Re
 /** Graph shadows are per-draw variants so inactive resources consume no slots. */
 function graphDrawShaderKey(material: Material, item: RenderItem, device: RenderDevice, shadow: ForwardShadowMapOptions | undefined, lights: readonly CollectedLight[], environment: EnvironmentLightingOptions | undefined, contactMaskScope?: ContactShadowMaskScope): string {
   const base = lodSkinningShaderKey(material, item) ?? graphSkinningShaderKey(material, item, device);
-  if (!(material instanceof PortableShaderMaterial) || material.graphLightingModel !== "metallic-roughness") return base;
+  if (!(material instanceof PortableShaderMaterial) || !material.graphLightingModel) return base;
   let mask = 0;
   if (item.receiveShadow !== false && shadow) {
     const directional = lights.some((light) => light.kind === "directional" && light.castsShadow);
@@ -4938,11 +4938,14 @@ function graphDrawShaderKey(material: Material, item: RenderItem, device: Render
     if (shadow.localShadows && shadow.localShadows.strength !== 0 && lights.some((light) => (light as LocalShadowedLight).localShadowSlot !== undefined)) mask |= 8;
   }
   if (contactShadowLightIndex(contactMaskScope, item, lights) >= 0) mask |= 128;
-  const probes = prd02ItemProbeBindings(item, device);
-  const volume = prd02ItemIrradianceBindings(item, device);
-  const taggedProbes = prd02ItemProbeBindings(item);
-  const globalCube = graphGlobalEnvironmentCube(environment, taggedProbes ? globalEnvironmentItem(item, taggedProbes) : item);
-  const environmentMask = (probes ? 1 : 0) | (volume ? 2 : 0) | (globalCube ? 4 : 0);
+  let environmentMask = 0;
+  if (material.graphLightingModel === "metallic-roughness") {
+    const probes = prd02ItemProbeBindings(item, device);
+    const volume = prd02ItemIrradianceBindings(item, device);
+    const taggedProbes = prd02ItemProbeBindings(item);
+    const globalCube = graphGlobalEnvironmentCube(environment, taggedProbes ? globalEnvironmentItem(item, taggedProbes) : item);
+    environmentMask = (probes ? 1 : 0) | (volume ? 2 : 0) | (globalCube ? 4 : 0);
+  }
   const key = material.graphLightingVariant(base, mask, environmentMask);
   if (!key) throw new RenderDeviceError("Shader graph has no compatible lighting variant", "GRAPH_LIGHTING_VARIANT_UNSUPPORTED", { material: material.name, mask, environmentMask });
   return key;

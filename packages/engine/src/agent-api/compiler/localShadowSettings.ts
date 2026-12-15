@@ -1,10 +1,10 @@
-import type { AuraLocalShadowOptions } from "../../contracts/lighting.js";
+import type { AuraShadowOptions } from "../../contracts/lighting.js";
 
 /** The per-light shadow settings of a spot / point descriptor, validated (`SHADOW_CAMERA_INVALID`). */
 export function resolveLocalShadowSettings(options: {
   readonly mapSize?: unknown;
   readonly camera?: unknown;
-} & Pick<AuraLocalShadowOptions, "filter" | "softness" | "filterQuality" | "intensity" | "bias" | "normalBias" | "normalBiasUnits"> | undefined) {
+} & Pick<AuraShadowOptions, "filter" | "softness" | "filterQuality" | "intensity" | "bias" | "normalBias" | "normalBiasUnits"> | undefined) {
   const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown; readonly focus?: unknown } | undefined;
   const positive = (value: unknown, name: string): number | undefined => {
     if (value === undefined) return undefined;

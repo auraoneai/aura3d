@@ -1,4 +1,4 @@
-import { camera, createAuraApp, lights, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
 import { auditArtDirection, snapshotForAudit, type GameArtDirection } from "@aura3d/game/art";
 
 const tier = { particles: 0, shadowMap: 1024, cascades: 1, textureMax: 1024 } as const;
@@ -17,34 +17,9 @@ const direction: GameArtDirection = {
 
 export interface Setup { spots: number; point: boolean; budget?: number }
 
-// Measure whole frames with and without shadow refresh on the same static scene.
-// A paired timer query covers every draw. Keep wall time separate on adapters
-// without GPU timers and never attribute the entire frame to shadows.
-async function timeFrame(gl: WebGL2RenderingContext, step: () => Promise<void>) {
-  const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
-  const query = timer && gl.createQuery();
-  try {
-    if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
-    const start = performance.now();
-    try { await step(); } finally { if (query) gl.endQuery(timer.TIME_ELAPSED_EXT); }
-    gl.finish();
-    const wallMs = performance.now() - start;
-    if (query) {
-      for (let n = 0; n < 60; n++) {
-        await new Promise(resolve => setTimeout(resolve, 5));
-        if (gl.getParameter(timer.GPU_DISJOINT_EXT)) break;
-        if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
-          return { wallMs, gpuMs: Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6 };
-        }
-      }
-    }
-    return { wallMs, gpuMs: null };
-  } finally { if (query) gl.deleteQuery(query); }
-}
-
 async function measure({ spots, point, budget }: Setup) {
   const canvas = document.querySelector("canvas")!;
-  let builder = scene().camera(camera.perspective({ position: [0, 9, 9], target: [0, 0, 0], fov: 40 }));
+  let builder = scene().background("#000000").camera(camera.perspective({ position: [0, 9, 9], target: [0, 0, 0], fov: 40 }));
   if (point) builder = builder.add(lights.point({ name: "lamp", position: [-2, 3, 0], intensity: 300, distance: 20, shadow: true }));
   for (let i = 0; i < spots; i++) {
     builder = builder.add(lights.spot({
@@ -53,11 +28,13 @@ async function measure({ spots, point, budget }: Setup) {
     }));
   }
   const lighting = budget === undefined ? {} : { maxShadowedLights: budget };
+  const white = () => material.pbr({ color: "#ffffff", roughness: 1, metalness: 0 });
   const app = createAuraApp(canvas, {
     autoStart: false, resize: false, pixelRatio: 1, lighting,
     renderer: { qualityProfile: "production", backend: "webgl2", allowFallback: false, shaderFailures: "throw" },
-    scene: builder.add(primitives.box({ name: "caster", size: 1, castShadow: true }).position(0, 0.5, 0))
-      .add(primitives.plane({ name: "floor", size: [12, 1, 12], receiveShadow: true, castShadow: false }))
+    output: { toneMapping: "none", dither: false },
+    scene: builder.add(primitives.box({ name: "caster", size: 1, material: white(), castShadow: true }).position(0, 0.5, 0))
+      .add(primitives.plane({ name: "floor", size: [12, 1, 12], material: white(), receiveShadow: true, castShadow: false }))
   });
   try {
     await app.ready();
@@ -65,22 +42,39 @@ async function measure({ spots, point, budget }: Setup) {
     if (!gl || !app.lighting || app.backend !== "webgl2") throw new Error("Missing production WebGL2 lighting");
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
     const adapter = String(gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
-    const step = async () => { await app.stepAsync!(1 / 60); };
-    for (let i = 0; i < 4; i++) await step();
+    // The renderer already opens TIME_ELAPSED_EXT queries. Nesting an outer
+    // query invalidates WebGL state. Use its completed frame timings instead.
+    const step = async () => {
+      const start = performance.now();
+      await app.stepAsync!(1 / 60);
+      const wallMs = performance.now() - start;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return wallMs;
+    };
+    for (let i = 0; i < 10; i++) await step();
     app.lighting.setShadowAutoUpdate!(false);
     await step();
     const initial = app.lighting.diagnostics().shadowUpdates!;
-    const samples = [];
-    for (let i = 0; i < 5; i++) {
-      const cached = await timeFrame(gl, step);
-      app.lighting.requestShadowUpdate!();
-      const redraw = await timeFrame(gl, step);
-      samples.push({ cached, redraw });
-    }
+    // Queries resolve late. Keep each mode steady for an entire block and
+    // discard the first eight submissions (the timer's pending limit).
+    const block = async (redraw: boolean) => {
+      const samples = [];
+      const seen = new Set<number>();
+      for (let i = 0; i < 20; i++) {
+        if (redraw) app.lighting!.requestShadowUpdate!();
+        const wallMs = await step();
+        const timing = app.diagnostics().renderer?.frameTiming;
+        if (!timing || seen.has(timing.frameNumber)) continue;
+        seen.add(timing.frameNumber);
+        if (i >= 8) samples.push({ wallMs, frameNumber: timing.frameNumber, gpuMs: timing.gpuMs, reason: timing.gpuReason });
+      }
+      return samples;
+    };
+    const samples = { cached: await block(false), redraw: await block(true) };
     const diag = app.lighting.diagnostics();
     const snapshot = snapshotForAudit(app, { assets: {} });
     const faces = diag.shadows.filter(row => row.light.startsWith("local-")).map(row => {
-      const counts = (row as { faceDrawCounts?: readonly number[] }).faceDrawCounts;
+      const counts = row.faceDrawCounts;
       if (!counts || !row.sampled) throw new Error("Missing submitted shadow faces for " + row.light);
       return counts;
     });

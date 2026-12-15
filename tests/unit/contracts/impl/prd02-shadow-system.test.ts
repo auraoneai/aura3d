@@ -211,7 +211,7 @@ describe("Prd02ShadowSystem", () => {
     left[12] = -16;
     right[12] = 16;
     const localLights = [-20, 20].map((x, shadowIndex) => ({
-      shadowIndex, cubeBlock: true, kind: "point" as const, position: [x, 0, 0] as const, direction: [0, -1, 0] as const, range: 10
+      shadowIndex, cubeBlock: true, kind: "point" as const, position: [x, 0, 0] as readonly [number, number, number], direction: [0, -1, 0] as const, range: 10
     }));
     const draw = (automaticLocalUpdates = true, dynamic = false) => {
       device.beginFrame(512, 512);

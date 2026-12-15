@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { createCustomShaderMaterial } from "../../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { DepthPass, ForwardPass, Geometry, MockRenderDevice, PBRMaterial, globalShaderSource, type RenderItem } from "../../../../packages/rendering/src";
+import { Texture } from "../../../../packages/rendering/src/Texture";
+import { TextureBinding } from "../../../../packages/rendering/src/TextureBinding";
 import { UniformsGroup } from "../../../../packages/rendering/src/UniformsGroup";
 import { customDepthShaderKeyOf } from "../../../../packages/rendering/src/DepthPass";
 
@@ -227,6 +229,28 @@ describe("portable shadow stages", () => {
     expect(globalShaderSource(depth)).toBeUndefined();
   });
 
+  it("draws a visibility-only receiver under a scene cube without requiring graph IBL", () => {
+    const material = createCustomShaderMaterial({ lightVisibility: true,
+      glsl: { fragment: "out vec4 color; void main() { color = vec4(a3dLightVisibility(0, vec3(0.0), vec3(0.0,1.0,0.0), gl_FragCoord.xyz)); }" },
+      wgsl: { fragment: "@fragment fn fs_main(@builtin(position) p: vec4f) -> @location(0) vec4f { return vec4f(a3dLightVisibility(0, vec3f(0.0), vec3f(0.0,1.0,0.0), p.xyz)); }" }
+    });
+    const texture = new Texture({ width: 1, height: 1, dimension: "cube", label: "road-environment",
+      cubeFaces: (["px", "nx", "py", "ny", "pz", "nz"] as const).map(face => ({
+        face, mipLevels: [{ width: 1, height: 1, data: new Uint8Array([64, 128, 192, 255]) }]
+      })) });
+    const geometry = Geometry.litCube(1);
+    const device = new MockRenderDevice();
+    try {
+      const environmentCube = new TextureBinding({ name: "u_environmentCube", texture, expectedDimension: "cube" });
+      device.beginFrame(8, 8);
+      new ForwardPass({ items: [{ geometry, environmentCube, material, modelMatrix: IDENTITY, label: "road" }] })
+        .execute({ device, width: 8, height: 8 });
+      device.endFrame();
+      expect(device.drawCommands).toHaveLength(1);
+      expect(device.drawCommands[0]!.uniforms!.has("u_graphGlobalEnvCube")).toBe(false);
+    } finally { geometry.dispose(); texture.dispose(); material.dispose(); device.dispose(); }
+  });
+
   it("uses graph light visibility with the active cascade, point, local and contact packets", () => {
     const material = createCustomShaderMaterial({ lightVisibility: true,
       glsl: { fragment: "out vec4 color; void main() { color = vec4(a3dLightVisibility(0, vec3(0.0), vec3(0.0,1.0,0.0), gl_FragCoord.xyz)); }" },
@@ -244,7 +268,9 @@ describe("portable shadow stages", () => {
         const validation = spawnSync("glslangValidator", ["--stdin", "-S", "frag"], { input: pair.fragment, encoding: "utf8" });
         if (!validation.error) expect(validation.status, validation.stdout).toBe(0);
         expect(pair.webgpu!.fragment).not.toContain("material.");
-        expect(pair.portableBindings?.map(binding => binding.name)).toContain(sun === 1 ? "u_shadowPcss" : "u_graphCascadePcss");
+        const names = pair.portableBindings!.map(binding => binding.name);
+          expect(new Set(names).size).toBe(names.length);
+          expect(names).toContain(sun === 1 ? "u_shadowPcss" : "u_graphCascadePcss");
       }
     } finally { material.dispose(); }
   });

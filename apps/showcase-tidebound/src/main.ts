@@ -464,17 +464,39 @@ const hooks = installQaHooks("tidebound", {
 hud.setMuted(game.sound?.evidence.muted ?? false);
 hud.setAutoplay(autoplay.enabled);
 
+// The host can dispose the app directly. Both the fixed-step presenter and
+// the game runtime own animation callbacks outside the renderer's frame loop.
+let disposed = false;
+let bootFrame: number | undefined;
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  disposed = true;
+  ready = false;
+  if (bootFrame !== undefined) cancelAnimationFrame(bootFrame);
+  loop.stop();
+  hooks.uninstall();
+  safetyNet.dispose();
+  void game.dispose();
+});
+
 game.start();
 game.ready().then(() => {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  if (disposed) return;
+  bootFrame = requestAnimationFrame(() => {
+    bootFrame = requestAnimationFrame(finishBoot);
+  });
+  function finishBoot() {
+    bootFrame = undefined;
+    if (disposed) return;
     ready = true;
     resetCamera();
     present(sim.state(), 0, []);
     loop.start();
     const gate = document.getElementById("boot-gate");
     if (gate) gate.dataset.ready = "true";
-  }));
+  }
 }).catch((error: unknown) => {
+  if (disposed) return;
   hooks.reportError(error);
   const gate = document.getElementById("boot-gate");
   if (gate) gate.textContent = "The tide could not be read. Check the console and reload.";

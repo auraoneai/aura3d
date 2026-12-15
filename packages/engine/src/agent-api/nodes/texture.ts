@@ -37,7 +37,7 @@ import {
   type TextureUpdateRegion
 } from "@aura3d/rendering";
 import { getAppAssetDecoders } from "../appAssetDecoderRegistry.js";
-import { decodeKTX2Texture, MAX_KTX2_INPUT_BYTES, fetchBytes, AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
+import { fetchBytes, AssetManager, ImageLoader, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import type { WebGPUDevice } from "@aura3d/rendering/webgpu";
@@ -137,25 +137,8 @@ interface VideoLikeSource {
 
 let nextTextureHandleId = 1;
 
-/**
- * Handle → device texture backings. The frozen `AuraTextureRef` type cannot
- * carry the `Texture`, so the compiler resolves it through this registry —
- * `resolveAuraTextureRef` in `compiler/textures.ts` is the only consumer.
- */
-const textureHandleBackings = new WeakMap<AuraTextureRef, Texture>();
-
-/** Distinguish an unbacked reference from a handle whose owned texture was disposed. */
-export function auraTextureRefBackingStatus(ref: AuraTextureRef): "missing" | "disposed" | "live" {
-  const backing = textureHandleBackings.get(ref);
-  return backing === undefined ? "missing" : backing.disposed ? "disposed" : "live";
-}
-
-/** Internal bridge (compiler/textures.ts): the live `Texture` behind a ref. */
-export function auraTextureRefTexture(ref: AuraTextureRef | null | undefined): Texture | null {
-  if (!ref || ref.kind !== "aura-texture-ref") return null;
-  const backing = textureHandleBackings.get(ref);
-  return backing && !backing.disposed ? backing : null;
-}
+import { auraTextureRefTexture, textureHandleBackings } from "../materials/textureBacking.js";
+export { auraTextureRefBackingStatus, auraTextureRefTexture } from "../materials/textureBacking.js";
 
 /**
  * ST-02: live handle for a user-created texture — three's `Texture` field
@@ -1399,6 +1382,8 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       ensureTextureOwnerActive(signal);
       if (/\.ktx2(?:[?#].*)?$/i.test(rawUrl)) {
         if (options.flipY) throw new AuraRuntimeError("unsupported-texture", "KTX2 uses its encoded orientation and cannot apply flipY");
+        const { decodeKTX2Texture, MAX_KTX2_INPUT_BYTES } = await awaitOwnedTextureWork(import("../lazy/ktx2Texture.js"), signal);
+        ensureTextureOwnerActive(signal);
         const bytes = await awaitOwnedTextureWork(fetchBytes(url, signal, ({ loaded, total }) => {
           progress({ url, item: url, loaded, total: total ?? loaded });
         }, { ...request, maxBytes: Math.min(request?.maxBytes ?? MAX_KTX2_INPUT_BYTES, MAX_KTX2_INPUT_BYTES) }), signal);
@@ -1438,6 +1423,8 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
         return handle;
       }
       if (/\.exr(?:[?#].*)?$/i.test(rawUrl)) {
+        const { EXRLoader, LoadContext } = await awaitOwnedTextureWork(import("../lazy/exrTexture.js"), signal);
+        ensureTextureOwnerActive(signal);
         const decoded = await awaitOwnedTextureWork(new EXRLoader()
           .setDataType(options.hdrType ?? "half")
           .setPart(options.exr?.part ?? 0)

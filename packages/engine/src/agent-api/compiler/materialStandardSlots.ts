@@ -11,7 +11,7 @@
 
 import { PortableShaderMaterial, Sampler, TextureBinding, type Material } from "@aura3d/rendering";
 import type { AuraTextureRef } from "../nodes/types.js";
-import { resolveAuraTextureRef } from "./textures.js";
+import { resolveAuraTextureRef } from "../materials/textureBacking.js";
 
 import {
   MAPS, MATERIAL_DISPLACEMENT_SCALE_PARAM, MATERIAL_DISPLACEMENT_BIAS_PARAM, MATERIAL_LIGHT_MAP_INTENSITY_PARAM,

@@ -1,3 +1,5 @@
+import { productionTextureImageStates, resolveAuraTextureRef, type AuraTextureRefBinding, type ProductionTextureImage } from "../materials/textureBacking.js";
+export { resolveAuraTextureRef, type AuraTextureRefBinding, type ProductionTextureImage };
 import { auraTextureRefSampler, auraTextureRefTransform, isAuraTextureRef } from "../materials/textureBinding.js";
 export { auraTextureRefSampler, auraTextureRefTransform, isAuraTextureRef };
 import { materialEmission } from "./materialEnergy.js";
@@ -331,7 +333,6 @@ function throwIfTextureAborted(signal?: AbortSignal): void {
  * `PRIMITIVE_TEXTURE_DECODE_FALLBACK_MS`, a decoded `<img>` of the same blob (see `decodeProductionImageFallback`).
  * Both carry `width`, `height` and `close()`, and both are a `TexImageSource`.
  */
-export type ProductionTextureImage = ImageBitmap | (HTMLImageElement & { close(): void });
 
 // One CPU-pixel map for both transports: native `bitmapAsset.ts` fills it for PNGs it decodes
 // eagerly; the lazy path below fills it on the first CPU request.
@@ -348,7 +349,6 @@ interface PendingProductionTexturePixels {
 const pendingProductionTexturePixels = new WeakMap<ProductionTextureImage, PendingProductionTexturePixels>();
 // Identity works for both the <img> fallback and bitmaps from another realm,
 // including non-PNG / unsupported PNG sources that need canvas readback.
-const productionTextureImageStates = new WeakMap<ProductionTextureImage, "live" | "released">();
 
 function trackProductionTextureImage(bitmap: ProductionTextureImage): void {
   if (!productionTextureImageStates.has(bitmap)) productionTextureImageStates.set(bitmap, "live");
@@ -1974,32 +1974,6 @@ export function mipChainBytesCoarseToFine(width: number, height: number): readon
 // device bindings. The handle's mutable three-`Texture` fields — wrapS/wrapT,
 // minFilter/magFilter, anisotropy, repeat/offset/rotation/center — are the
 // authored sampling + transform state for every slot the handle binds into.
-
-export interface AuraTextureRefBinding {
-  readonly texture: Texture;
-  readonly sampler: Sampler;
-  readonly transform: AuraTextureTransform;
-}
-
-/**
- * Resolve a live handle to its device binding. Throws `unsupported-texture`
- * (fail-closed — a dropped handle would silently render magenta/white rather
- * than the authored image) when the handle has no backing texture, e.g. after
- * `dispose()`.
- */
-export function resolveAuraTextureRef(ref: AuraTextureRef): AuraTextureRefBinding {
-  const texture = auraTextureRefTexture(ref);
-  if (!texture) {
-    throw new AuraRuntimeError(
-      "unsupported-texture",
-      `texture handle "${ref.id}" has no backing device texture (disposed or never uploaded)`
-    );
-  }
-  if (texture.source && productionTextureImageStates.get(texture.source as ProductionTextureImage) === "released") {
-    throw new AuraRuntimeError("unsupported-texture", `texture handle "${ref.id}" references a released shared texture image`);
-  }
-  return { texture, sampler: auraTextureRefSampler(ref), transform: auraTextureRefTransform(ref) };
-}
 
 /**
  * CPU-readable RGBA pixels for a handle's texture — needed where the compiler

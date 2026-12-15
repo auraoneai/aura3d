@@ -874,7 +874,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
       ...(graphAttributes.length && graphDepthOf(spec) ? { graphDisplaced: true } : {}),
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
-      ...(visibility || !raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
+      ...(visibility ? { graphLightingModel: "visibility-only" as const } : !raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
     });
     this.motionHook = certifiedGraphSpec ? motionHookBySpec.get(spec) : undefined;
     this.graphShadowTemplate = graphAttributes.length || visibility || (certifiedGraphSpec && spec.depthStages) ? fullSources : undefined;

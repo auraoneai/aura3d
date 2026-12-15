@@ -80,6 +80,8 @@ async function replay(backend: Backend, split: boolean, mode: Mode) {
   let adapter = "";
   try {
     await app.ready();
+    // Exclude the production environment contribution from direct-light ratios.
+    app.lighting!.setEnvironmentIntensity(0);
     if (app.backend !== backend) throw new Error("Unexpected backend " + app.backend);
     for (let i = 0; i < 3; i++) await app.stepAsync(1 / 60);
     for (const x of poses) {

@@ -121,7 +121,7 @@ function replayPoses() {
       app.step(dt);
       const writes = uploads.filter(w => instanceBuffers.has(w.buffer));
       return {
-        workload: JSON.stringify(draws),
+        workload: draws.slice(),
         draws: draws.length, buffers: instanceBuffers.size,
         instances: draws.reduce((sum, d) => sum + (d[2]! > 1 ? d[2]! : 0), 0),
         allocated: Array.from(instanceBuffers).reduce<number>((n, buffer) => n + (allocations.get(buffer) ?? 0), 0),
@@ -133,7 +133,15 @@ function replayPoses() {
     for (let i = 0; i < 6; ++i) {
       const { workload, ...animated } = frame(1 / 60);
       const { workload: replay, ...frozen } = frame(0);
-      results.push({ animated, frozen, matched: workload === replay });
+      const first = workload.findIndex((command, i) => {
+        const other = replay[i];
+        return !other || command.length !== other.length || command.some((value, j) => value !== other[j]);
+      });
+      const matched = first === -1 && workload.length === replay.length;
+      const index = first === -1 ? workload.length : first;
+      results.push({ animated, frozen, matched, ...(!matched ? {
+        difference: { index, animated: workload[index], frozen: replay[index] }
+      } : {}) });
     }
     return { results, lost: gl.isContextLost(), error: gl.getError() };
   } finally {
@@ -171,6 +179,8 @@ test("F7 isolated Cross Hop replays the same visible poses without instance writ
     expect(live.end.state.time).toBeGreaterThan(live.start.state.time);
     expect(live.end.movers).toBeGreaterThan(0);
     const replay = await page.evaluate(replayPoses);
+    // The remote line reporter does not retain in-memory attachments on failure.
+    console.log("F7_CROSS_HOP", JSON.stringify({ frameMs: live.frameMs, replay }));
     await info.attach("cross-hop-webgl2.json", { body: JSON.stringify({ live, replay }), contentType: "application/json" });
     expect(replay.lost).toBe(false);
     expect(replay.error).toBe(0);

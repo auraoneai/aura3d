@@ -254,7 +254,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         const shadow = { mapSize: 256, filter: "pcf", filterQuality: "quality", softness } as const;
         const light = kind === "sun"
           ? lights.directional({ position: [-16, 16, 0], target: [0, 0, 0], intensity: 2,
-              shadow: { ...shadow, fit: { center: [0, 0, 0], extent: 8, depth: 40 } } })
+              shadow: { ...shadow, mapSize: 512, fit: { center: [0, 0, 0], extent: 8, depth: 40 } } })
           : lights.spot({ position: [-16, 16, 0], target: [0, 0, 0], intensity: 1024, distance: 100,
               angle: Math.atan(8 / Math.hypot(16, 16)), penumbra: 0, shadow });
         const session = await mount(backend, [

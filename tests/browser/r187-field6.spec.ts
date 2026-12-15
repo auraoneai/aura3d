@@ -34,12 +34,12 @@ for (const { name, setup, faces, violation } of cases) {
     expect(result.lights.filter(light => light.shadow)).toHaveLength(setup.spots + Number(setup.point));
     expect(result.faces.map(row => row.length).sort()).toEqual(faces);
     for (const row of result.faces) expect(row.some(draws => draws > 0)).toBe(true);
-    expect(result.renders).toBe(5);
-    expect(result.reuses).toBe(5);
+    expect(result.renders).toBe(20);
+    expect(result.reuses).toBe(20);
     for (const mode of ["cached", "redraw"] as const) {
-      const samples = result.samples.map(pair => pair[mode]);
+      const samples = result.samples[mode];
       expect(samples.some(frame => frame.wallMs > 0)).toBe(true);
-      if (vendor) expect(samples.some(frame => frame.gpuMs !== null && frame.gpuMs > 0), "physical GPU timer " + mode).toBe(true);
+      if (vendor) expect(samples.filter(frame => frame.gpuMs !== null && frame.gpuMs > 0).length, "physical GPU timer " + mode).toBeGreaterThanOrEqual(3);
     }
     for (const genre of ["stealth", "salvage", "billiards"] as const) {
       const issues = result[genre];

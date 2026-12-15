@@ -141,14 +141,15 @@ const DEPTH_INSTANCE_ATTRIBUTE_NAMES = ["a_instanceMatrix0", "a_instanceMatrix1"
 export const DEPTH_INSTANCE_BUFFER_CACHE_LIMIT = 64;
 
 /**
- * SI-6: persistent per-caster instance buffers for dense (attribute-mode) depth draws, per device. The key is the caster's
- * `instanceTransforms` array, which the renderer passes through from the node unchanged frame to frame. Every cascade draws the same
- * casters, so after the first cascade of a frame `InstanceBuffer.setMatrices` finds identical contents and skips the upload, and the VAO
- * keyed by the buffer id stays cached. Before this each dense caster created and disposed a vertex buffer and a VAO per cascade per frame.
+ * SI-6: persistent per-caster instance buffers for dense (attribute-mode) depth draws, per device.
+ * GLB meshes recompose their transforms into new arrays each frame. Use their stable logical draw
+ * identity when present, falling back to the source array for unkeyed draws. This only selects storage:
+ * setMatrices and setColors still compare the actual contents on every cascade, including in-place edits.
  * Map order is LRU order (a hit is re-inserted at the end).
  */
+type DepthInstanceKey = NonNullable<RenderItem["temporalObjectKey"]>;
 type DepthInstanceEntry = { readonly buffer: InstanceBuffer; readonly capacity: number };
-const depthInstanceBuffers = new WeakMap<RenderDevice, Map<object, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }>>();
+const depthInstanceBuffers = new WeakMap<RenderDevice, Map<DepthInstanceKey, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }>>();
 const validatedGraphSkinning = new WeakMap<RenderItem["geometry"], {
   readonly jointCount: number;
   readonly instanceCount: number;
@@ -157,7 +158,7 @@ const validatedGraphSkinning = new WeakMap<RenderItem["geometry"], {
   readonly buffers: readonly { readonly buffer: object; readonly revision: number }[];
 }>();
 
-export function depthInstanceBufferFor(device: RenderDevice, key: object, matrices: Float32Array, colors?: Float32Array): InstanceBuffer {
+export function depthInstanceBufferFor(device: RenderDevice, key: DepthInstanceKey, matrices: Float32Array, colors?: Float32Array): InstanceBuffer {
   let cache = depthInstanceBuffers.get(device);
   if (!cache) {
     cache = new Map();
@@ -178,7 +179,7 @@ export function depthInstanceBufferFor(device: RenderDevice, key: object, matric
   }
   cache.set(key, variants);
   while (cache.size > DEPTH_INSTANCE_BUFFER_CACHE_LIMIT) {
-    const [oldestKey, oldest] = cache.entries().next().value as [object, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }];
+    const [oldestKey, oldest] = cache.entries().next().value as [DepthInstanceKey, { plain?: DepthInstanceEntry; colored?: DepthInstanceEntry }];
     cache.delete(oldestKey);
     oldest.plain?.buffer.dispose();
     oldest.colored?.buffer.dispose();
@@ -1485,7 +1486,7 @@ export class DepthPass extends BaseRenderPass {
     }
     let instanceAttributes: readonly InstanceVertexAttribute[] | null = null;
     if (attributeMode && instanceTransforms) {
-      const buffer: RenderBuffer = depthInstanceBufferFor(device, caster.instanceTransforms as object, instanceTransforms).bind().matrixBuffer;
+      const buffer: RenderBuffer = depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, instanceTransforms).bind().matrixBuffer;
       instanceAttributes = DEPTH_INSTANCE_ATTRIBUTE_NAMES.map((shaderName, column) => ({ buffer, shaderName, components: 4 as const, offset: column * 16, stride: 64, divisor: 1 }));
     }
     for (let batch = 0; batch < batchCount; batch += 1) {
@@ -1738,7 +1739,7 @@ export class DepthPass extends BaseRenderPass {
       throw new RenderDeviceError("Instance colors must contain finite values for every instance", "INSTANCE_ATTRIBUTE_CONTRACT", { label: caster.label });
     }
     set("u_a3dInstanceColors", colors ? 1 : 0);
-    const instanceBuffers = authorInstancing && transforms ? depthInstanceBufferFor(device, caster.instanceTransforms as object, transforms, colors).bind() : null;
+    const instanceBuffers = authorInstancing && transforms ? depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, transforms, colors).bind() : null;
     const draw = (model: Mat4, label: string, instanced: boolean, useItemNormalMatrix: boolean, instanceBase = 0): void => {
       const uniforms = new Map(shared);
       this.bindDepthUniforms(uniforms, clip, model, logarithmic);
