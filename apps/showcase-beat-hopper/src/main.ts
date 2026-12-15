@@ -23,7 +23,7 @@ import { AUTOPLAY_PARAMS, AUTOPLAY_RESULTS_SECONDS, Autopilot, autoplayRequested
 import { BeatHopperSound, diffSounds, type FrameState } from "./audio";
 import { ScreenFx, flashFor, flashStrength } from "./fx";
 import { ChaseCamera, cardPose, createBeatPresenter, shownOf } from "./presentation";
-import { buildWorld, type WorldRuntime } from "./world";
+import { BLOOM_BASE, buildWorld, type WorldRuntime } from "./world";
 import { Hud, hudElements } from "./hud";
 import { QA_CROPS, beatPulse } from "./look";
 
@@ -196,7 +196,7 @@ function render(live = false): void {
     if (!config.manual) {
       const pulse = reducedMotion ? 0 : beatPulse(shown?.t ?? sim.o.t, CONFIG.BEAT);
       try {
-        app.post?.setEffect("bloom", { intensity: reducedMotion ? 0.22 : 0.26 + 0.10 * pulse });
+        app.post?.setEffect("bloom", { intensity: reducedMotion ? BLOOM_BASE : BLOOM_BASE + 0.3 * pulse });
       } catch {
         /* stub post surface */
       }
