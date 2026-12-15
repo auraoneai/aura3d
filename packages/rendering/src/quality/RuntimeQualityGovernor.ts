@@ -39,6 +39,14 @@
  *    the step. If it is not at least 5% faster (`INEFFECTIVE_STEP_GAIN`), the step bought nothing (a CPU-bound app
  *    loses quality for no frame time): it is reverted at once, recorded in `ineffective` (and as an `ineffective`
  *    decision), and the governor stops descending for the session. Recovery steps up still apply.
+ *  - severe overrun (frame time over budget x 1.35, under ~44 fps at a 60 fps target): the frame is far from any
+ *    vsync-jitter reading, so the governor converges at the pre-6.0 pace instead of taking ~6 s per rung. A window of 30
+ *    frames is enough to decide (the window and its latest 30 frames must both be severe), the overrun must hold for 2 s,
+ *    and the step's effect is measured on the first 30-frame window at least 1 s later. A step that helped but leaves the
+ *    frame severe goes on to the next rung at once; a step that bought nothing on a frame the CPU does not bound goes
+ *    straight on to the next rung too (the rungs are cumulative, so the useless reduction stays only while a deeper rung
+ *    needs it; if that rung is ineffective too the governor returns to the last useful rung). A GPU-bound route at half rate (Thermal Drift on the 6.0.0 gate: 30 ms, light CPU body)
+ *    used to need ~15 s to reach its first rung and ~25 s to reach the resolution rung.
  * The pre-6.0 rule (p95 of 120 frames over budget on three windows) tripped on ordinary vsync jitter: a route presenting
  * 58-60 fps has a p95 just over 16.67 ms, so it stepped the 6.0 defaults down on capable machines and, with the step up
  * gated on p95 < 13.3 ms (impossible under a 60 Hz vsync), never recovered.
@@ -280,6 +288,12 @@ const BUDGET_STRIDE = 15;
 const BUDGET_TRIM = 0.05;
 /** Overrun threshold over the target frame time: a ~15% frame-rate drop (16.67 ms -> 19.2 ms, 60 -> 52 fps). */
 export const BUDGET_OVERRUN_FACTOR = 1.15;
+/** Severe overrun over the target frame time (22.5 ms at 60 fps, under ~44 fps): the fast path in the file header. */
+export const BUDGET_SEVERE_OVERRUN_FACTOR = 1.35;
+/** Severe overrun: frames a window needs before it can decide, how long the overrun must hold, and the effect delay. */
+const SEVERE_MIN_WINDOW = 30;
+const SEVERE_SUSTAIN_MS = 2000;
+const SEVERE_COOLDOWN_MS = 1000;
 /** A frame time at or under target x this (vsync-locked at the target) counts toward a step up. */
 export const BUDGET_RECOVERY_FACTOR = 1.05;
 /** A step down must cut the frame time by at least this share within the observation window, or it is reverted. */
@@ -326,7 +340,19 @@ export class RuntimeQualityGovernor {
   private underSinceMs: number | null = null;
   private readonly decisionLog: RuntimeQualityDecision[] = [];
   /** Budgeted policy: the step down whose effect is still to be measured (frame time that triggered it), else null. */
-  private pendingEffect: { readonly rung: RuntimeQualityRung; readonly from: RuntimeQualityRung; readonly atMs: number; readonly beforeMs: number } | null = null;
+  private pendingEffect: {
+    readonly rung: RuntimeQualityRung;
+    /** The last rung that helped (a skipped-through ineffective rung keeps its origin). */
+    readonly from: RuntimeQualityRung;
+    readonly atMs: number;
+    readonly beforeMs: number;
+    /** Taken on a severe overrun: measured after `SEVERE_COOLDOWN_MS`, not the full step cooldown. */
+    readonly severe: boolean;
+    /** This step already went on past an ineffective rung; if it is ineffective too, return to `from`. */
+    readonly chained: boolean;
+  } | null = null;
+  /** Severe overrun: the time of the first evaluation of the current unbroken run over the severe threshold, else null. */
+  private severeSinceMs: number | null = null;
   private readonly ineffectiveLog: RuntimeQualityIneffectiveStep[] = [];
   /** Budgeted policy: set once a step down proved ineffective on a CPU-bound frame; no further step down this session. */
   private descentStopped = false;
@@ -437,6 +463,7 @@ export class RuntimeQualityGovernor {
     this.underWindows = 0;
     this.overSinceMs = null;
     this.underSinceMs = null;
+    this.severeSinceMs = null;
   }
 
   private sampleP95Window(nowMs: number, eligible?: Readonly<EligibleCosts>): RuntimeQualityStepResult {
@@ -477,7 +504,9 @@ export class RuntimeQualityGovernor {
   /** Budgeted policy: see the file header. */
   private sampleBudgetWindow(nowMs: number): RuntimeQualityStepResult {
     this.budgetSamples += 1;
-    if (this.budgetSamples < BUDGET_WINDOW || (this.budgetSamples - BUDGET_WINDOW) % BUDGET_STRIDE !== 0) return this.unchangedResult(nowMs);
+    // A full window decides every BUDGET_STRIDE frames; a partial one (from SEVERE_MIN_WINDOW frames) only on a severe overrun.
+    if (this.budgetSamples < SEVERE_MIN_WINDOW || (this.budgetSamples - SEVERE_MIN_WINDOW) % BUDGET_STRIDE !== 0) return this.unchangedResult(nowMs);
+    const fullWindow = this.budgetSamples >= BUDGET_WINDOW;
     const sorted = [...this.longFrameMs].sort((a, b) => a - b);
     // Trimmed mean, not the median: under vsync a 46 fps route presents mostly 16.7 ms frames with every third one at
     // 33.3 ms, so its median reads 16.7 ms while its real frame time is 21.7 ms.
@@ -487,14 +516,27 @@ export class RuntimeQualityGovernor {
     const p90Ms = percentileSorted(sorted, 0.9);
     const p95Ms = percentileSorted(sorted, 0.95);
     const overrunMs = this.targetFrameMs * BUDGET_OVERRUN_FACTOR;
+    // Severe reads the latest SEVERE_MIN_WINDOW frames too, so the tail of a loading phase that has already ended does not
+    // keep a full window severe.
+    const recent = [...this.longFrameMs.slice(-SEVERE_MIN_WINDOW)].sort((x, y) => x - y);
+    const recentKept = recent.slice(0, Math.max(1, recent.length - Math.floor(recent.length * BUDGET_TRIM)));
+    const recentMs = recentKept.reduce((sum, ms) => sum + ms, 0) / recentKept.length;
+    const severeMs = this.targetFrameMs * BUDGET_SEVERE_OVERRUN_FACTOR;
+    const severe = medianMs > severeMs && recentMs > severeMs;
+    if (!fullWindow && !severe) {
+      // A partial window that is not a severe overrun decides nothing (and breaks a severe run).
+      this.severeSinceMs = null;
+      return this.unchangedResult(nowMs);
+    }
     const over = medianMs > overrunMs;
-    const under = medianMs <= this.targetFrameMs * BUDGET_RECOVERY_FACTOR && p90Ms <= overrunMs;
+    const under = fullWindow && medianMs <= this.targetFrameMs * BUDGET_RECOVERY_FACTOR && p90Ms <= overrunMs;
     this.overSinceMs = over ? this.overSinceMs ?? nowMs : null;
     this.underSinceMs = under ? this.underSinceMs ?? nowMs : null;
+    this.severeSinceMs = severe ? this.severeSinceMs ?? nowMs : null;
     const previousRung = this.currentRung;
-    // Effect check: the first full window measured at least the step cooldown after a step down.
+    // Effect check: the first window measured at least the step cooldown (severe: SEVERE_COOLDOWN_MS) after a step down.
     const pending = this.pendingEffect;
-    if (pending && nowMs - pending.atMs >= this.stepDownCooldownMs) {
+    if (pending && nowMs - pending.atMs >= (pending.severe ? SEVERE_COOLDOWN_MS : this.stepDownCooldownMs) && (fullWindow || pending.severe)) {
       this.pendingEffect = null;
       if (pending.rung === previousRung && medianMs > pending.beforeMs * (1 - INEFFECTIVE_STEP_GAIN)) {
         // CPU-bound (the CPU body alone exceeds the budget): no rung can help, so stop descending. Otherwise only this
@@ -502,24 +544,37 @@ export class RuntimeQualityGovernor {
         const cpuSorted = [...this.longCpuMs].sort((a, b) => a - b);
         const cpuKept = cpuSorted.slice(0, Math.max(1, cpuSorted.length - Math.floor(cpuSorted.length * BUDGET_TRIM)));
         const cpuMs = cpuKept.reduce((sum, ms) => sum + ms, 0) / cpuKept.length;
-        if (cpuMs >= this.targetFrameMs) this.descentStopped = true;
+        const cpuBound = cpuMs >= this.targetFrameMs;
+        if (cpuBound) this.descentStopped = true;
         else this.skipThroughRung = Math.max(this.skipThroughRung, pending.rung);
         this.ineffectiveLog.push({
           rung: pending.rung, steppedAtMs: pending.atMs, revertedAtMs: nowMs,
           beforeMs: Math.round(pending.beforeMs * 100) / 100, afterMs: Math.round(medianMs * 100) / 100
         });
+        // Severe GPU-bound overrun, first ineffective rung of this descent: go straight on to the next rung (it includes
+        // this rung's reduction) and measure it against the same frame time; if it fails too, return to `pending.from`.
+        if (!cpuBound && severe && pending.severe && !pending.chained && this.nextDownRung(previousRung) <= 4) {
+          return this.stepBudget(nowMs, "down", { p95Ms, medianMs }, undefined, { from: pending.from, beforeMs: pending.beforeMs });
+        }
         return this.stepBudget(nowMs, "up", { p95Ms, medianMs, ineffective: true }, pending.from);
       }
+      // Effective, but the frame is still severely over budget: the window since the step already shows it, go on.
+      if (pending.rung === previousRung && severe && pending.severe && !this.descentStopped && this.nextDownRung(previousRung) <= 4) {
+        return this.stepBudget(nowMs, "down", { p95Ms, medianMs }, undefined, { severe: true });
+      }
     }
+    const severeReady = this.severeSinceMs !== null && nowMs - this.severeSinceMs >= Math.min(SEVERE_SUSTAIN_MS, this.sustainDownMs) &&
+      nowMs - this.lastStepMs >= Math.min(SEVERE_COOLDOWN_MS, this.stepDownCooldownMs);
+    const sustainedReady = fullWindow && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs;
     const direction =
-      this.nextDownRung(previousRung) <= 4 && !this.descentStopped && this.overSinceMs !== null && nowMs - this.overSinceMs >= this.sustainDownMs && nowMs - this.lastStepMs >= this.stepDownCooldownMs
+      this.nextDownRung(previousRung) <= 4 && !this.descentStopped && !this.pendingEffect && (severeReady || sustainedReady)
         ? "down"
         : previousRung > this.effectiveCeilingRung(nowMs) && this.underSinceMs !== null && nowMs - this.underSinceMs >= this.sustainUpMs &&
             nowMs - this.lastStepDownMs >= this.stepUpCooldownMs
           ? "up"
           : null;
     if (direction === null) return this.unchangedResult(nowMs);
-    return this.stepBudget(nowMs, direction, { p95Ms, medianMs });
+    return this.stepBudget(nowMs, direction, { p95Ms, medianMs }, undefined, direction === "down" && severe ? { severe: true } : undefined);
   }
 
   /** The rung a budgeted step down from `rung` lands on: one lower, past any rung that proved ineffective. */
@@ -531,14 +586,23 @@ export class RuntimeQualityGovernor {
     nowMs: number,
     direction: "down" | "up",
     measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows" | "ineffective">,
-    revertTo?: RuntimeQualityRung
+    revertTo?: RuntimeQualityRung,
+    /** Step down: a severe-overrun step (fast effect check), or a skip-through that keeps the last useful rung. */
+    effect?: { readonly severe?: boolean; readonly from?: RuntimeQualityRung; readonly beforeMs?: number }
   ): RuntimeQualityStepResult {
     const previousRung = this.currentRung;
     this.currentRung = (direction === "down"
       ? (this.strictP95 ? previousRung + 1 : this.nextDownRung(previousRung))
       : revertTo ?? previousRung - 1) as RuntimeQualityRung;
     this.pendingEffect = !this.strictP95 && direction === "down" && measurement.medianMs !== undefined
-      ? { rung: this.currentRung, from: previousRung, atMs: nowMs, beforeMs: measurement.medianMs }
+      ? {
+        rung: this.currentRung,
+        from: effect?.from ?? previousRung,
+        atMs: nowMs,
+        beforeMs: effect?.beforeMs ?? measurement.medianMs,
+        severe: effect?.severe === true || effect?.from !== undefined,
+        chained: effect?.from !== undefined
+      }
       : null;
     if (direction === "down" && this.lastStepDirection === "up" && nowMs - this.lastStepUpMs <= this.bounceWindowMs) {
       this.bounceCount += 1;
