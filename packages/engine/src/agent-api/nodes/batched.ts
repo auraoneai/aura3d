@@ -48,6 +48,7 @@ import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveNode, AuraRuntimeNodeHandle } from "./types.js";
 import {
   allocBatchedStateId,
+  instanceBuckets,
   batchedIdentityMatrix,
   BatchedMeshState,
   batchedStateForNode,
@@ -320,6 +321,10 @@ export function createBatchedLoopItems(
     .filter((member) => member.sourceRange.count > 0);
   if (!members.length) return { items: Object.freeze([]), release() {} };
   const materialClipping = getMaterialClipping(node.material);
+  // Use one queue depth for this ordered batch. Re-sorting members by radial
+  // distance would undo view-space ordering (and any custom permutation).
+  const queueCenter = state.sortObjects && (sortCamera?.transparent || state.customSort)
+    ? [nodeWorld[12]!, nodeWorld[13]!, nodeWorld[14]!] as const : undefined;
   const items = members.map((member): RenderItem => {
       const slotMorph = state.morphInfluencesAt(member.batchMemberSlot);
       const hasMorph = Boolean(slotMorph && member.sourceGeometry.morphTargets?.length && slotMorph.some((w) => w !== 0));
@@ -329,6 +334,7 @@ export function createBatchedLoopItems(
         : undefined;
       const logical: RenderItem & { readonly temporalObjectKey: object } = {
         geometry: member.sourceGeometry,
+        ...(queueCenter ? { boundingBoxCenter: queueCenter } : {}),
         material,
         // Both forward and depth receive the same clamped source interval;
         // an authored Infinity is meaningful on geometry but not as an item
@@ -416,37 +422,12 @@ function emitBatchedItems(
   if (mode === "instanced") {
     // Native capture performs its own sort. A user sorter must run just once.
     const orderedSlots = state.orderedLiveSlots(sortCamera);
-    // Keep adjacent runs when order is observable. Global regrouping of A/B/A
-    // would otherwise submit A/A/B, changing alpha compositing.
-    const preserveOrder = state.sortObjects && (sortCamera?.transparent || state.customSort !== null);
-    let previousKey: string | undefined;
-    let run = 0;
-    // One item per (geometry, morph-weight-signature) bucket; unmorphed instances stay single-draw.
-    const buckets = new Map<string, { readonly gid: number; readonly weights: readonly number[] | undefined; readonly slots: number[] }>();
-    for (const slot of orderedSlots) {
-      const gid = state.geometryIdAt(slot);
-      const geometry = state.geometryAt(gid);
-      const rawWeights = state.morphInfluencesAt(slot);
-      const targetCount = geometry?.morphTargets?.length ?? 0;
-      const activeWeights = targetCount > 0 && rawWeights && rawWeights.some((w) => w !== 0)
-        ? Array.from({ length: targetCount }, (_, i) => rawWeights[i] ?? 0)
-        : undefined;
-      const signature = activeWeights ? `${gid}:${activeWeights.join(",")}` : String(gid);
-      if (preserveOrder && previousKey !== signature) run++;
-      previousKey = signature;
-      const key = preserveOrder ? String(run) : signature;
-      let bucket = buckets.get(key);
-      if (!bucket) {
-        bucket = { gid, weights: activeWeights, slots: [] };
-        buckets.set(key, bucket);
-      }
-      bucket.slots.push(slot);
-    }
+    const buckets = instanceBuckets(state, orderedSlots, sortCamera);
     const items: RenderItem[] = [];
     const pseudo = pseudoNodeFor(node, [{}]);
     const materialKey = node.material ?? SHARED_DEFAULT_MATERIAL;
     const distinctGeometries = new Set<number>();
-    for (const { gid, weights, slots: list } of buckets.values()) {
+    for (const { gid, weights, slots: list } of buckets) {
       const geometry = state.geometryAt(gid);
       if (!geometry) continue;
       distinctGeometries.add(gid);

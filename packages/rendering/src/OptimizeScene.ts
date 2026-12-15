@@ -1,7 +1,6 @@
-import type { RenderItem, RenderMaterial } from "./ForwardPass";
+import { forwardItemBucket, type RenderItem, type RenderMaterial } from "./ForwardPass";
 import type { StaticBatchOptions, StaticBatchResult } from "./SceneOptimization";
 import { geometryContentKey, materialSnapshotKey } from "./batching/ContentKeys";
-import { MaterialInstance } from "./MaterialInstance";
 
 export interface SceneOptimizationInput extends RenderItem {
   readonly sourceId: string | number;
@@ -24,8 +23,8 @@ const supported = new Set(["sourceId", "geometry", "material", "modelMatrix", "l
 
 function signature(item: SceneOptimizationInput): string | undefined {
   const { geometry, material } = item;
-  const base = material instanceof MaterialInstance ? material.baseMaterial : material;
-  if (item.static === false || item.animated || item.transparent || base.renderState.blend ||
+  const bucket = forwardItemBucket(item);
+  if (item.static === false || item.animated || item.transparent || bucket === "transparent" || bucket === "transmission" ||
       geometry.morphTargets?.length || geometry.groups?.length || geometry.drawRange ||
       Object.keys(item).some(key => !supported.has(key))) return;
   for (const stream of geometry.vertexBuffer.format.streams) {
