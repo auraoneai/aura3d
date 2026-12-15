@@ -63,3 +63,25 @@ export class InstancePool {
     }
   }
 }
+
+/**
+ * Empty pools are hidden on the title screen, so normal program warmup misses
+ * their meshes and textures. Stage just one slot of each behind the boot veil.
+ * The race loop must not submit instances until the original view is restored.
+ */
+export async function warmEmptyPools(pools: readonly InstancePool[], warm: () => Promise<void>): Promise<void> {
+  const staged: InstancePool[] = [];
+  try {
+    for (const pool of pools) {
+      if (pool.count !== 0 || !pool.add(0, 0.5, -5, 0, 0, 0, 0.2)) continue;
+      staged.push(pool);
+      pool.commit();
+    }
+    await warm();
+  } finally {
+    for (const pool of staged) {
+      pool.begin();
+      pool.commit();
+    }
+  }
+}
