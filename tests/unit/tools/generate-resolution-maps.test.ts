@@ -213,6 +213,21 @@ describe("generate-resolution-maps", () => {
     expect(addons.exports["./utils/WorkerPool"].import).toBe("./dist/utils/WorkerPool.js");
   });
 
+  it("keeps the full physics barrel under browser conditions and defers only the readiness bridge", () => {
+    const root = process.cwd();
+    const registry = JSON.parse(readFileSync(join(root, "aura.exports.json"), "utf8")) as AuraExportsFile;
+    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    // The browser bridge exposes initialization only. Publishing it in place
+    // of the barrel would hide PhysicsWorld and the rest of the legacy API.
+    expect(buildPackageExports(registry)["./physics"]).toBe("./dist/physics/index.js");
+    expect(manifest.exports["./physics"]).toBe("./dist/physics/index.js");
+    expect(manifest.imports["#aura3d/ensure-physics"]).toEqual({
+      browser: "./dist/engine/public/browser-physics.js",
+      default: "./dist/physics/ensure.js"
+    });
+    expect(manifest.imports["#aura3d/legacy-physics-access"].browser).toBe("./dist/engine/public/browser-physics-access.js");
+  });
+
   it("keeps the engine lighting entrypoint on the same internalized module as the root runtime", () => {
     const aura = JSON.parse(readFileSync(join(process.cwd(), "aura.exports.json"), "utf8")) as AuraExportsFile;
     expect(aura.entries["./lighting"]).toEqual({ source: "packages/rendering/src/lighting/index.ts", conditions: true });

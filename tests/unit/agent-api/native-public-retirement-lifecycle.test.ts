@@ -352,7 +352,7 @@ describe("public app retirement with real mock-device ownership", () => {
     const precompile = vi.spyOn(renderer, "precompile").mockImplementation(async () => {
       entered.resolve();
       await release.promise;
-      return { compiledPrograms: 0, durationMs: 0 };
+      return { compiledPrograms: 0, durationMs: 0, maxGeneratedVariantsPerView: null, variants: [], fallbackReasons: [] };
     });
     const original = device.dispose.bind(device);
     let fail = true;

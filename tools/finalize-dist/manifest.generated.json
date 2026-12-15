@@ -542,9 +542,7 @@
     {
       "name": "./physics",
       "source": "packages/physics/src/index.ts",
-      "dist": "./dist/physics/index.js",
-      "browser": "packages/engine/src/public/browser-physics.ts",
-      "browserDist": "./dist/engine/public/browser-physics.js"
+      "dist": "./dist/physics/index.js"
     },
     {
       "name": "./physics/solverless",
