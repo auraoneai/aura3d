@@ -157,6 +157,7 @@ export async function run({ app, special, count, crops }, { evict, capture }) {
   const probe = observe(gpu, app.canvas, projection => {
     if (image.width !== app.canvas.width) image.width = app.canvas.width;
     if (image.height !== app.canvas.height) image.height = app.canvas.height;
+    snapshot.globalCompositeOperation = "copy";
     snapshot.drawImage(app.canvas, 0, 0);
     boxes = projection ? crops(projection) : window.__AURA_QA__?.crops;
     submissions++;
