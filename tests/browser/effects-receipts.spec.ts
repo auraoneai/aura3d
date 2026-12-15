@@ -30,7 +30,7 @@ import {
 
 const SPEC = "tests/browser/effects-receipts.spec.ts";
 const SCENE = "tests/browser/receipts-harness.ts effectScene(): typed GLB subject, floor, reference bar, far colour block, one directional light, neutral display grade in control, tier defaults disabled";
-const ROOM_SCENE = "tests/browser/receipts-harness.ts occlusionRoom(): floor, two walls in a concave corner, two crates resting against them, directional key plus hemisphere fill; single-bounce GTAO, off frame = same node at intensity 0";
+const ROOM_SCENE = "tests/browser/receipts-harness.ts occlusionRoom(): floor, two walls in a concave corner, two crates resting against them, directional key plus hemisphere fill; single-bounce GTAO at intensity 2, off frame = same node at intensity 0";
 const CARD_SCENE = "tests/browser/receipts-harness.ts cardScene(): eleven evenly lit grey tiles (24..240) on a mid-grey field; off frame = identity colour grade";
 
 interface EffectCase {

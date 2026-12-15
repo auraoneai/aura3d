@@ -277,7 +277,7 @@ function effectScene(id: EffectVariantId) {
   if (id === "fx-ao-room-off" || id === "fx-ao-room") {
     // Measure the indirect attenuation alone, before the optional bounce-light compensation.
     return occlusionRoom(effects.ambientOcclusion({
-      name: "room ambient occlusion", intensity: id === "fx-ao-room" ? 1 : 0, radius: 0.6, multiBounce: false
+      name: "room ambient occlusion", intensity: id === "fx-ao-room" ? 2 : 0, radius: 0.6, multiBounce: false
     }));
   }
   if (id === "fx-contact-room-off" || id === "fx-contact-room") {
