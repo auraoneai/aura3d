@@ -1,3 +1,4 @@
+import { TEXTURE_MAPPING_WGSL } from "../materials/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverWgsl } from "../shadows/CascadeReceiver";
 import { applyOutputWgsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
@@ -174,7 +175,7 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
     "procGround", "procSpecular", "controls", "direct", "localCenterA", "localHalfA", "localOriginA",
     "localCenterB", "localHalfB", "localOriginB", "localWeights", "volumeMin", "volumeMax", "volumeGrid",
     "baseUv", "diffuseUv", "bumpUv", "normalUv", "metalRoughUv", "occlusionUv", "emissiveUv",
-    "mapControls", "detailControls", "normalControls", "coreMapControls", "coat", "iridescence", "anisotropy", "bone", "morph"].map((name) => ({ name, type: vec4, wgsl: "vec4f" })),
+    "baseMapping", "baseLinear", "mapControls", "detailControls", "normalControls", "coreMapControls", "coat", "iridescence", "anisotropy", "bone", "morph"].map((name) => ({ name, type: vec4, wgsl: "vec4f" })),
   ...["specularTransform", "specularColorTransform", "sheenColorTransform", "sheenRoughnessTransform", "coatTransform", "coatRoughnessTransform", "coatNormalTransform", "iridescenceTransform", "iridescenceThicknessTransform", "anisotropyTransform"].map((name) => ({ name, type: mat3, wgsl: "mat3x3f" })),
   { name: "lightSH", type: { kind: "array", element: vec4, length: 7 }, wgsl: "array<vec4f, 7>" },
   { name: "sh", type: { kind: "array", element: vec4, length: 7 }, wgsl: "array<vec4f, 7>" },
@@ -1387,6 +1388,7 @@ ${logDepth ? LOG_DEPTH_WGSL : ""}
 ${mode.uv0 || mode.uv1 || mode.uv2 || mode.uv3 ? MAP_UV_WGSL : ""}${standardSlotFragmentDeclarationsWgsl(slots)}
 ${mode.outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT_WGSL) : ""}
 ${mode.outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}
+${mode.baseMap ? TEXTURE_MAPPING_WGSL : ""}
 struct FragmentInput { @builtin(position) position: vec4f, @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
 ${writesSsrGuides ? `struct GeneratedSsrOutput { @location(0) color: vec4f, @location(1) normalDepth: vec4f, @location(2) specular: vec4f, ${logDepth ? "@builtin(frag_depth) depth: f32," : ""} };` : ""}
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
@@ -1450,7 +1452,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let anisotropySample = textureSample(u_anisotropyTextureTexture, u_anisotropyTextureSampler, anisotropyUv);
   let anPositionDx = dpdx(input.worldPosition); let anPositionDy = dpdy(input.worldPosition);
   let anUvDx = dpdx(anisotropyUv); let anUvDy = dpdy(anisotropyUv); let anUvDet = anUvDx.x * anUvDy.y - anUvDx.y * anUvDy.x;` : ""}
-  ${mode.baseMap && mode.coat ? `var irisUv = generatedMapUv(${uv("baseColor")}, material.baseUv, material.mapControls.x);
+  ${mode.baseMap && mode.coat ? `var irisUv = generatedMapUv(mappedUv(${uv("baseColor")}, -view, geometryNormal), material.baseUv, material.mapControls.x);
   if (material.characterLayers.x > 0.0) {
     let irisDx = dpdx(input.worldPosition);
     let irisDy = dpdy(input.worldPosition);
@@ -1460,7 +1462,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let irisMask = 1.0 - smoothstep(material.characterLayers.y * 0.9, material.characterLayers.y, length(irisUv - vec2f(0.5)));
     if (abs(area) > 1e-16) { irisUv -= offset * irisMask * material.characterLayers.x / (area * max(0.25, dot(view, geometryNormal))); }
   }` : ""}
-  let ${mode.wetness ? "dryBase" : "base"} = material.baseColor${f.vertexColors ? " * input.color" : ""}${mode.baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, ${mode.coat ? "irisUv" : `generatedMapUv(${uv("baseColor")}, material.baseUv, material.mapControls.x)`})` : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${packedLoopColor ? " * vec4f(1.0, 1.0, 1.0, material.packedLoopColor.a)" : ""}${standardSlotAlphaFactorWgsl(slots)};
+  let ${mode.wetness ? "dryBase" : "base"} = material.baseColor${f.vertexColors ? " * input.color" : ""}${mode.baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, ${mode.coat ? "irisUv" : `generatedMapUv(mappedUv(${uv("baseColor")}, -view, geometryNormal), material.baseUv, material.mapControls.x)`})` : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${packedLoopColor ? " * vec4f(1.0, 1.0, 1.0, material.packedLoopColor.a)" : ""}${standardSlotAlphaFactorWgsl(slots)};
   ${mode.alphaToCoverage ? GENERATED_ALPHA_TO_COVERAGE_WGSL(`${mode.wetness ? "dryBase" : "base"}.a`, "material.controls.x") : f.alphaMode === "mask" ? `if (${mode.wetness ? "dryBase" : "base"}.a < material.controls.x) { discard; }` : ""}
   ${mode.wetness ? "let base = vec4f(a3dWetAlbedo(max(dryBase.rgb, vec3f(0.0)), 1.0), dryBase.a);" : ""}
   let metallic = material.surface.x${mode.metalRoughMap ? " * metalRoughSample.x" : ""};
@@ -2181,6 +2183,8 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     localHalfB: numbers(uniforms, "u_prd02ProbeHalfB", 4, [0, 0, 0, 0]), localOriginB: numbers(uniforms, "u_prd02ProbeOriginB", 4, [0, 0, 0, 0]),
     localWeights: numbers(uniforms, "u_prd02ProbeWeights", 4, [0, 0, 1, 1]),
     volumeMin, volumeMax, volumeGrid,
+    baseMapping: numbers(uniforms, "u_baseColorMapping", 4, [0, 0, 0, 0]),
+    baseLinear: numbers(uniforms, "u_baseColorLinear", 4, [0, 0, 0, 0]),
     baseUv: mapTransform(uniforms, "u_baseColorTexture"), diffuseUv: mapTransform(uniforms, "u_diffuseRoughnessTexture"), bumpUv: mapTransform(uniforms, "u_bumpTexture"), normalUv: mapTransform(uniforms, "u_normalTexture"),
     metalRoughUv: mapTransform(uniforms, "u_metallicRoughnessTexture"), occlusionUv: mapTransform(uniforms, "u_occlusionTexture"), emissiveUv: mapTransform(uniforms, "u_emissiveTexture"),
     mapControls: [scalar(uniforms, "u_baseColorTextureRotation", 0), scalar(uniforms, "u_diffuseRoughnessTextureRotation", 0), scalar(uniforms, "u_bumpTextureRotation", 0), scalar(uniforms, "u_bumpFactor", 0)],

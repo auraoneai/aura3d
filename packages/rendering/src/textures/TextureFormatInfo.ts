@@ -550,3 +550,41 @@ export function decodeTextureStorage(
   }
   return output;
 }
+
+function quantizeChannel(value: number, max: number): number {
+  return Math.round(Math.min(1, Math.max(0, value)) * max);
+}
+
+/** Normalized RGBA to UNSIGNED_SHORT_4_4_4_4, red in the high nibble. */
+export function packRGBA4444(r: number, g: number, b: number, a: number): number {
+  return (quantizeChannel(r, 15) << 12) | (quantizeChannel(g, 15) << 8) | (quantizeChannel(b, 15) << 4) | quantizeChannel(a, 15);
+}
+
+/** Normalized RGBA to UNSIGNED_SHORT_5_5_5_1, alpha in bit zero. */
+export function packRGBA5551(r: number, g: number, b: number, a: number): number {
+  return (quantizeChannel(r, 31) << 11) | (quantizeChannel(g, 31) << 6) | (quantizeChannel(b, 31) << 1) | quantizeChannel(a, 1);
+}
+
+export function unpackRGBA4444(word: number): [number, number, number, number] {
+  return [((word >>> 12) & 15) / 15, ((word >>> 8) & 15) / 15, ((word >>> 4) & 15) / 15, (word & 15) / 15];
+}
+
+export function unpackRGBA5551(word: number): [number, number, number, number] {
+  return [((word >>> 11) & 31) / 31, ((word >>> 6) & 31) / 31, ((word >>> 1) & 31) / 31, word & 1];
+}
+
+/** Expand packed words into portable rgba8 upload bytes, with optional channel routing. */
+export function expandPackedRGBA(
+  words: Uint16Array, format: "rgba4444" | "rgba5551",
+  swizzle: readonly [number, number, number, number] = [0, 1, 2, 3]
+): Uint8Array {
+  if (!(words instanceof Uint16Array) || (format !== "rgba4444" && format !== "rgba5551")) throw new TypeError("Expected packed 4444 or 5551 words");
+  if (swizzle.length !== 4 || !swizzle.every(index => Number.isInteger(index) && index >= 0 && index <= 3)) throw new RangeError("Invalid RGBA channel swizzle");
+  const unpack = format === "rgba4444" ? unpackRGBA4444 : unpackRGBA5551;
+  const bytes = new Uint8Array(words.length * 4);
+  for (let i = 0; i < words.length; ++i) {
+    const rgba = unpack(words[i]!);
+    for (let c = 0; c < 4; ++c) bytes[i * 4 + c] = Math.round(255 * rgba[swizzle[c]!]!);
+  }
+  return bytes;
+}

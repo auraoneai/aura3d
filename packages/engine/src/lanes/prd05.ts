@@ -7,7 +7,7 @@
  * `createAuraApp` itself (owner-15 file) — lane tests and the eventual wiring
  * both go through these.
  */
-import type { AssetDecoderRegistry } from "@aura3d/assets/browser";
+
 import { registeredTypedGLBActors, typedGLBActorForNode } from "../production-runtime/actor/TypedGLBActorMaterials.js";
 import "../agent-api/compiler/diagnosticOnly.prd05.js";
 
@@ -22,17 +22,7 @@ export {
   type TypedGLBActorDecoderOptions
 } from "../agent-api/AssetDecoders.js";
 
-const appAssetDecoders = new WeakMap<object, AssetDecoderRegistry>();
-
-/** Associates a decoder registry with an app instance (Q-15-1 exposure slot). */
-export function attachAppAssetDecoders(app: object, registry: AssetDecoderRegistry): void {
-  appAssetDecoders.set(app, registry);
-}
-
-/** The per-app registry created by `createAppAssetDecoders`, or `undefined`. */
-export function getAppAssetDecoders(app: object): AssetDecoderRegistry | undefined {
-  return appAssetDecoders.get(app);
-}
+export { attachAppAssetDecoders, getAppAssetDecoders } from "../agent-api/appAssetDecoderRegistry.js";
 
 /**
  * PRD-05 §6.7 look-dev seam — reaches the compiled GLB actor through the

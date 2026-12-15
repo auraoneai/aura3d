@@ -36,6 +36,7 @@ export type {
   ShaderDataValue
 } from "./webgpu/ShaderDataLayout";
 export { BufferUploadCounter, MockRenderBuffer, MockRenderDevice, MockRenderTarget, MockShaderProgram, RenderDeviceError, getRenderAttachmentIdentity, validateRenderAttachmentAccess, validateRenderTargetDescriptor } from "./RenderDevice";
+export type { FramebufferCopyOptions } from "./renderer/FramebufferCopy";
 export type { RenderAttachmentIdentity, RenderResourceCopyOptions, RenderResourceReadbackOptions, RenderOutputColorSpace, RenderOutputColorSpaceNegotiation, NativeStorageBinding } from "./RenderDevice";
 export {
   buildGpuTargetInventory,
@@ -497,6 +498,8 @@ export { UniformsGroup, UniformsLib } from "./UniformsGroup";
 export type { UniformGroupField, UniformGroupValue } from "./UniformsGroup";
 export { UniformLayout } from "./UniformLayout";
 export type { UniformFieldDescriptor, UniformFieldLayout, UniformFieldType } from "./UniformLayout";
+export { depthBindings, depthBindingError, isDepthBindingKind } from "./DepthBinding";
+export type { DepthBindingKind, DepthAttachmentDescriptor } from "./DepthBinding";
 export { isTextureBinding, TextureBinding } from "./TextureBinding";
 export type { TextureBindingDescriptor, TextureBindingValidation, TextureTransformDescriptor } from "./TextureBinding";
 /*
@@ -1512,7 +1515,7 @@ export type { PackedGeometryLease } from "./batching/BatchedGeometryPool.js";
 export type { WeightedTransparencyPhase, WeightedTransparencyViewId, WeightedTransparencyDepth, WeightedTransparencyRect, WeightedTransparencyView, WeightedTransparencySupport, WeightedTransparencyBindings, WeightedTransparencyRequest, WeightedTransparencyResult, WeightedTransparencyAccumulator, WeightedTransparencyFragment } from "./transparency/WeightedTransparency";
 // r187 parity (s11): shared colour format table, typed readback and the typed not-renderable error.
 export { RenderTargetFormatError } from "./textures/RenderTargetFormatError";
-export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "./textures/TextureFormatInfo";
+export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2, packRGBA4444, unpackRGBA4444, packRGBA5551, unpackRGBA5551, expandPackedRGBA } from "./textures/TextureFormatInfo";
 export type { ColorTextureFormat, ExtendedColorTextureFormat, LegacyColorTextureFormat, RenderTargetFormatSupport, RenderTargetPixels, TextureFormatArray, TextureFormatInfo, TextureFormatKind, TextureFormatRenderability } from "./textures/TextureFormatInfo";
 export type { RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetPixelReadOptions } from "./RenderDevice";
 // r187 parity (s11): the public PMREM generator (prefiltered environment from an equirect, a cube map or a scene).
@@ -1528,3 +1531,5 @@ export type { ShaderFailureListener } from "./ShaderFailures";
 export { TileShadowNode, TileShadowNodeHelper, type TileShadowAtlas, type TileShadowGraph, type TileShadowKey } from "./shadows/TileShadowNode";
 export type { ComputeDispatchReceipt } from "./compute/types.js";
 export { createTextureSimulation, type SimulationVariable, type TextureSimulation } from "./compute/TextureSimulation.js";
+
+export { getTextureFormatCapabilities, assertTextureFormatUsage, type TextureFormatCapabilities, type TextureFormatUsage } from "./textures/TextureFormatUsage";

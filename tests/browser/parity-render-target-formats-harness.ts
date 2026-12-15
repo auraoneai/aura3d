@@ -6,6 +6,7 @@
  * what one fragment shader wrote. `parity-render-target-formats-cases.ts` holds the assertions; the WebGL2 and WebGPU
  * specs run the same cases.
  */
+import { createRenderTarget, resizeRenderTarget } from "../../packages/engine/src/public/renderTarget";
 import {
   RenderTargetFormatError, Sampler, Texture, TextureBinding, VertexFormat, createRenderDevice, getWebGL2ErrorMessage, getWebGPUErrorMessage, isWebGL2Available,
   isWebGPUAvailable, listColorTextureFormats, packR11G11B10F, requestWebGPUAvailability, packRGB10A2, packRGB9E5, toHalfFloat,
@@ -54,7 +55,7 @@ void main() { gl_Position = vec4(a_position.xy, u_z * 2.0 - 1.0, 1.0); }`;
 const VERTEX_WGSL = `/* @aura3d-bindings */
 @vertex fn vs_main(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> { return vec4<f32>(position.xy, aura.u_z, 1.0); }`;
 
-function shader(device: RenderDevice, name: string, glslBody: string, wgslBody: string, bindings: readonly { name: string; kind: "float" | "vec4" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d"; required?: boolean; sampleType?: "uint" | "sint" }[]): RenderShaderProgram {
+function shader(device: RenderDevice, name: string, glslBody: string, wgslBody: string, bindings: readonly { name: string; kind: "float" | "vec4" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d" | "depth-cube" | "depth-cube-compare"; required?: boolean; sampleType?: "uint" | "sint" }[]): RenderShaderProgram {
   const marker = `@aura3d-shader:parity-s11-${name}`;
   return device.createShaderProgram({
     label: `parity-s11-${name}`, marker,
@@ -196,7 +197,8 @@ async function run(): Promise<Record<string, unknown>> {
   const depth: unknown[] = [];
   for (const depthFormat of ["depth16", "depth24", "depth32f", "depth24-stencil8", "depth32f-stencil8"] as const) {
     depth.push({ depthFormat, result: await attempt(async () => {
-      const target = device.createRenderTarget({ width: SIZE, height: SIZE, format: "rgba8", depth: "texture", depthFormat, label: `parity-s11-${depthFormat}` });
+      const previous = createRenderTarget({ device }, { width: 2, height: 2, format: "rgba8", depth: "texture", depthFormat, label: `parity-s11-${depthFormat}` });
+      const target = resizeRenderTarget({ device }, previous, SIZE, SIZE);
       const sampled = device.createRenderTarget({ width: SIZE, height: SIZE, format: "r32f", depth: false, label: `parity-s11-${depthFormat}-sampled` });
       try {
         // Near (z = 0.25) red first, then far (z = 0.75) green: the depth test must keep red.
@@ -211,10 +213,52 @@ async function run(): Promise<Record<string, unknown>> {
         } finally { device.endFrame(); device.setRenderTarget(null); }
         const color = centre(await read(target));
         fill(sampled, depthRead, new Map<string, unknown>([["u_z", 0.5], ["u_depth", new TextureBinding({ name: "u_depth", texture: target.depthTexture!, sampler: NEAREST, required: true })]]), [0, 0, 0, 0]);
-        return { color, sampledDepth: centre(await read(sampled))[0], depthStorage: target.depthStorage ?? "fixed", hasDepthTexture: target.depthTexture !== undefined };
+        const stencilColors: number[][] = [];
+        if (depthFormat.includes("stencil")) {
+          for (const [reference, value] of [[7, [0, 0, 1, 1]], [6, [0, 1, 0, 1]], [7, [1, 0, 0, 1]]] as const) {
+            const write = stencilColors.length === 0;
+            fill(target, programs.float, new Map<string, unknown>([["u_value", value], ["u_z", 0.5]]), null,
+              { ...STATE, stencil: { reference, compare: write ? "always" : "equal", depthPass: write ? "replace" : "keep" } });
+            stencilColors.push(centre(await read(target)));
+          }
+        }
+        return { color, stencilColors, retired: previous.depthTexture?.disposed, attachment: target.depthTexture?.depthAttachment, sampledDepth: centre(await read(sampled))[0], depthStorage: target.depthStorage ?? "fixed", hasDepthTexture: target.depthTexture !== undefined };
       } finally { target.dispose(); sampled.dispose(); }
     }) });
   }
+
+  const depthCube = await attempt(async () => {
+    const source = device.createRenderTarget({ width: SIZE, height: SIZE, dimension: "cube", depthCompare: true, depthFormat: "depth32f" });
+    const output = device.createRenderTarget({ width: SIZE, height: SIZE, format: "rgba32f", depth: false });
+    const sample = shader(device, "depth-cube",
+      `uniform highp samplerCube u_raw;
+       uniform highp samplerCubeShadow u_shadow;
+       uniform vec4 u_axis;
+       out vec4 o;
+       void main() { o = vec4(texture(u_raw, u_axis.xyz).r, texture(u_shadow, u_axis), 0., 1.); }`,
+      `@fragment fn fs_main() -> @location(0) vec4<f32> {
+        return vec4<f32>(textureSample(u_rawTexture, u_rawSampler, aura.u_axis.xyz),
+          textureSampleCompare(u_shadowTexture, u_shadowSampler, aura.u_axis.xyz, aura.u_axis.w), 0.0, 1.0);
+      }`, [{ name: "u_raw", kind: "depth-cube" }, { name: "u_shadow", kind: "depth-cube-compare" }, { name: "u_axis", kind: "vec4" }]);
+    try {
+      const axes = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]];
+      source.layerTargets!.forEach((target, i) => {
+        fill(target, programs.float, new Map<string, unknown>([["u_z", (i + 1) / 8], ["u_value", [1,1,1,1]]]), [0,0,0,0], DEPTH_STATE);
+      });
+      const raw = new TextureBinding({ name: "u_raw", texture: source.depthTexture!, sampler: NEAREST });
+      const values = [];
+      for (const compare of ["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"] as const) {
+        const shadow = new TextureBinding({ name: "u_shadow", texture: source.depthTexture!, sampler: new Sampler({ compare, minFilter: "nearest", magFilter: "nearest" }) });
+        const pixels = [];
+        for (const axis of axes) {
+          fill(output, sample, new Map<string, unknown>([["u_z", 0.5], ["u_axis", [...axis, 0.5]], ["u_raw", raw], ["u_shadow", shadow]]), null);
+          pixels.push(centre(await read(output)));
+        }
+        values.push({ compare, pixels });
+      }
+      return values;
+    } finally { sample.dispose(); source.dispose(); output.dispose(); }
+  });
 
   // 6. Cube, array and 3D targets in the new formats: each face, layer and slice holds its own value.
   const layered: unknown[] = [];
@@ -427,7 +471,7 @@ async function run(): Promise<Record<string, unknown>> {
 
   const diagnostics = device.getDiagnostics();
   device.dispose();
-  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, layered, data, dataLayered, targetSampling, edges, partial, mips, availability,
+  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, depthCube, layered, data, dataLayered, targetSampling, edges, partial, mips, availability,
     lastError: (diagnostics as { lastError?: unknown }).lastError ?? null };
 }
 

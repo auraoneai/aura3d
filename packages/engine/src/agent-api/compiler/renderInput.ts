@@ -33,6 +33,7 @@ import { createProductionRuntimeShadowOptions } from "./shadows.js";
 import { runtimeShadowUpdateRequest } from "./shadowUpdate.js";
 import { applyNodeMaterialExtras, setMaterialInstanceColorTarget } from "../../production-runtime/ModelMaterialOverrides.js";
 import { applyMaterialShadingFlags } from "./materialShadingFlags.js";
+import { refreshTextureSlots } from "./textures.js";
 import { applyMaterialStandardSlots } from "./materialStandardSlots.js";
 import { camera } from "../nodes/camera.js";
 import { instances } from "../nodes/instances.js";
@@ -979,6 +980,7 @@ function createProductionRuntimeRendererInputOwned(
     // GU47 E-D: the spec's `rim` and the node's `instanceColorTarget` reach the material this draw uses (writes on change only).
     applyNodeMaterialExtras(drawMaterial, currentState.node.material, currentState.node.instanceColorTarget);
     applyMaterialShadingFlags(drawMaterial, levelMaterial); // r187 parity (s04): flatShading
+    refreshTextureSlots(drawMaterial);
     applyMaterialStandardSlots(drawMaterial, levelMaterial); // r187 parity (s08): displacementMap, alphaMap, lightMap
     const authoredMorphs = resource.geometry.morphTargets;
     const runtimeId = currentState.node.runtime?.id;

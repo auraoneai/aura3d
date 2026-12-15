@@ -1,6 +1,8 @@
+import { MipEdits, type MipBox } from "./textures/MipEdits";
 import { isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
 /** BC1 RGB and RGBA have identical blocks but different alpha semantics. */
-export type TextureCompressedFormat = "bc1-rgb-unorm" | "bc1-rgba-unorm" | "bc3-rgba-unorm" | "etc2-rgba8unorm" | "astc-4x4-rgba-unorm" | "bc7-rgba-unorm" | "etc2-rgb8unorm";
+import { compressedTextureByteLength, isCompressedTextureFormat, type TextureCompressedFormat } from "./textures/CompressedBlocks";
+export * from "./textures/CompressedBlocks";
 export type TextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f" | "depth24" | TextureCompressedFormat | ExtendedColorTextureFormat;
 export type TextureColorSpace = "linear" | "srgb";
 export type TexturePixelData = Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array | Int8Array | Int16Array | Uint32Array | Int32Array;
@@ -42,8 +44,10 @@ export interface TextureDescriptor {
   readonly label?: string;
   readonly data?: TexturePixelData;
   readonly mipLevels?: readonly TextureMipLevelDescriptor[];
+  readonly depthAttachment?: import("./DepthBinding").DepthAttachmentDescriptor;
   readonly cubeFaces?: readonly TextureCubeFaceDescriptor[];
   readonly source?: TexImageSource;
+  readonly fallbackCubeFaces?: readonly TextureCubeFaceDescriptor[];
   readonly fallbackData?: Uint8Array | Uint8ClampedArray;
   readonly fallbackMipLevels?: readonly TextureMipLevelDescriptor[];
   /** C-18 (PR 0a): layer count when `dimension` is "2d-array" (morph textures). */
@@ -156,6 +160,7 @@ export class Texture {
   public readonly width: number;
   public readonly height: number;
   public readonly dimension: TextureDimension;
+  public readonly depthAttachment?: import("./DepthBinding").DepthAttachmentDescriptor;
   public readonly format: TextureFormat;
   /**
    * threejs-parity ST-02 (L4): mutable — a handle may re-point the colour
@@ -167,6 +172,12 @@ export class Texture {
   public set colorSpace(value: TextureColorSpace) {
     if (value !== "linear" && value !== "srgb") throw new Error(`Unsupported texture color space: ${value}`);
     if (value !== "linear" && (this.format === "r32f" || this.usage?.includes("storage"))) throw new Error("r32f and storage textures require linear color space");
+    if (this.dimension === "2d-array" || this.dimension === "3d") {
+      if (this.format === "rgba8-srgb" && value !== "srgb") throw new Error("rgba8-srgb requires srgb color space");
+      if (value === "srgb" && this.format !== "rgba8" && this.format !== "rgba8-srgb" && !isCompressedTextureFormat(this.format)) {
+        throw new Error(`${this.format} textures require linear color space`);
+      }
+    }
     this._colorSpace = value;
   }
   public readonly label: string;
@@ -178,6 +189,21 @@ export class Texture {
   public readonly source: TexImageSource | null;
   /** threejs-parity ST-02 (L4): see {@link TextureDescriptor.flipY}. */
   public flipY: boolean;
+  public premultiplyAlpha = false;
+
+  /** Convert a private upload copy, preserving the source shared by other views. */
+  public uploadPixels<T extends TexturePixelData>(pixels: T): T {
+    if (!this.premultiplyAlpha) return pixels;
+    if (this.format !== "rgba8" || !(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray)) {
+      throw new TypeError("Texture alpha unpack requires RGBA8 pixels");
+    }
+    const copy = pixels.slice();
+    for (let i = 0; i < copy.length; i += 4) {
+      const alpha = copy[i + 3]! / 255;
+      for (let j = i; j < i + 3; j++) copy[j] = Math.round(copy[j]! * alpha);
+    }
+    return copy as T;
+  }
   /** threejs-parity ST-02 (L4): see {@link TextureDescriptor.generateMipmaps}. */
   public generateMipmaps: boolean;
   public readonly fallbackData: Uint8Array | null;
@@ -203,6 +229,7 @@ export class Texture {
     this.height = descriptor.height;
     this.dimension = descriptor.dimension ?? (descriptor.cubeFaces ? "cube" : "2d");
     this.format = descriptor.format ?? "rgba8";
+    this.depthAttachment = descriptor.depthAttachment;
     this.colorSpace = descriptor.colorSpace ?? (this.format === "rgba8-srgb" ? "srgb" : "linear");
     this.label = descriptor.label ?? "texture";
     if (!["2d", "cube", "2d-array", "3d"].includes(this.dimension)) throw new Error(`Unsupported texture dimension: ${this.dimension}`);
@@ -244,7 +271,15 @@ export class Texture {
             ? descriptor.fallbackData
             : new Uint8Array(descriptor.fallbackData.buffer, descriptor.fallbackData.byteOffset, descriptor.fallbackData.byteLength))
       : null;
-    this.fallbackMipLevels = descriptor.fallbackMipLevels
+    if (descriptor.fallbackCubeFaces && (this.dimension !== "cube" || descriptor.fallbackMipLevels || !isCompressedTextureFormat(this.format))) {
+      throw new Error("Decoded cube faces require a compressed cube without other fallback levels");
+    }
+    if (isCompressedTextureFormat(this.format) && /^bc[456]/.test(this.format) && this.colorSpace !== "linear") {
+      throw new Error("RGTC and BC6H require linear color space");
+    }
+    this.fallbackMipLevels = descriptor.fallbackCubeFaces
+      ? this.packFallbackFaces(descriptor.fallbackCubeFaces)
+      : descriptor.fallbackMipLevels
       ? (copyCpuData ? cloneMipLevels(descriptor.fallbackMipLevels, "fallbackMipLevels") : Object.freeze(descriptor.fallbackMipLevels.map((level) => ({ ...level }))))
       : [];
     this.dynamic = descriptor.dynamic === true;
@@ -294,7 +329,7 @@ export class Texture {
       throw new Error("dynamic textures must be flat, non-compressed 2D textures (an image source is allowed for canvas/video re-uploads)");
     }
     if (this.dimension === "cube") {
-      if (this.data || this.mipLevels.length > 0 || this.source || this.fallbackData || this.fallbackMipLevels.length > 0) {
+      if (this.data || this.mipLevels.length > 0 || this.source || this.fallbackData || (this.fallbackMipLevels.length > 0 && !isCompressedTextureFormat(this.format))) {
         throw new Error("Cube textures must define cubeFaces instead of 2D data, mipLevels, source, or fallbacks");
       }
       if (descriptor.renderAttachment === true) {
@@ -307,6 +342,7 @@ export class Texture {
         throw new Error("Depth cube textures require renderAttachment allocation");
       }
       validateCubeFaces(this.cubeFaces, this.width, this.height, this.format);
+      if (this.fallbackMipLevels.length) this.validateFallback(this.fallbackMipLevels);
       return;
     }
     if (this.cubeFaces.length > 0) {
@@ -334,25 +370,7 @@ export class Texture {
       if (this.fallbackData && this.fallbackData.byteLength !== this.width * this.height * this.layers * 4) {
         throw new Error("Compressed texture fallbackData must contain exactly width * height * layers * 4 RGBA8 bytes");
       }
-      for (const [index, level] of this.fallbackTextureLevels.entries()) {
-        if (!(level.data instanceof Uint8Array) || level.data.byteLength !== level.width * level.height * this.layers * 4) {
-          throw new Error(`Compressed texture fallback mip level ${index} must contain exactly width * height * layers * 4 RGBA8 bytes`);
-        }
-      }
-      if (this.fallbackTextureLevels.length > 0 && (this.fallbackTextureLevels[0]?.width !== this.width || this.fallbackTextureLevels[0]?.height !== this.height)) {
-        throw new Error("Compressed texture first fallback mip level must match width and height");
-      }
-      if (this.fallbackTextureLevels.length > 0) validateMipDimensions(this.fallbackTextureLevels, this.width, this.height, 1, this.dimension, "fallbackMipLevels");
-      if (this.format === "bc1-rgb-unorm" && this.fallbackTextureLevels.length > 0) {
-        if (this.fallbackTextureLevels.length !== this.mipLevelCount) {
-          throw new Error("BC1 RGB fallback must contain every allocated mip level");
-        }
-        for (const level of this.fallbackTextureLevels) {
-          for (let alpha = 3; alpha < level.data.length; alpha += 4) {
-            if (level.data[alpha] !== 255) throw new Error("BC1 RGB fallback alpha must be opaque");
-          }
-        }
-      }
+      if (this.fallbackTextureLevels.length) this.validateFallback(this.fallbackTextureLevels, this.format === "bc1-rgb-unorm");
     } else {
       if (this.source && this.format !== "rgba8") {
         throw new Error("TexImageSource uploads are only supported for rgba8 textures");
@@ -407,6 +425,7 @@ export class Texture {
     this.fallbackReplacement = null;
     this.mipOverrides.clear();
     this.mipRevisions.clear();
+    this.mipEdits.clear();
     this.fullContentRevision = 0;
     this.contentMarkPending = false;
     this.pendingUpdateRegion = null;
@@ -492,6 +511,7 @@ export class Texture {
   // Per-subresource revisions are never consumed: two devices can independently
   // catch up even when another device has already uploaded the same edit.
   private readonly mipOverrides = new Map<string, TextureMipLevel>();
+  private readonly mipEdits = new Map<string, MipEdits>();
   private readonly mipRevisions = new Map<string, number>();
   // A caller can mutate any retained subresource before a full-content mark.
   // Keep that revision for every device, even after one device acknowledges it.
@@ -517,28 +537,70 @@ export class Texture {
   public replaceFallbackLevels(levels: readonly TextureMipLevelDescriptor[]): void {
     if (this.disposed) throw new Error("Cannot replace the fallback of a disposed texture");
     if (!isCompressedTextureFormat(this.format)) throw new Error("Fallback levels are only valid for compressed textures");
-    if (this.dimension === "cube" || this.dimension === "3d") throw new Error("Decoded fallbacks are only supported for 2d and 2d-array compressed textures");
     const cloned = cloneMipLevels(levels, "fallbackMipLevels");
-    validateMipDimensions(cloned, this.width, this.height, this.depth, this.dimension, "fallbackMipLevels");
-    if (cloned.length > this.mipLevelCount) throw new Error("Fallback levels cannot exceed the allocated mip levels");
-    for (const [index, level] of cloned.entries()) {
-      if (!(level.data instanceof Uint8Array) || level.data.byteLength !== level.width * level.height * this.layers * 4) {
-        throw new Error(`Compressed texture fallback mip level ${index} must contain exactly width * height * layers * 4 RGBA8 bytes`);
-      }
-    }
-    if (this.format === "bc1-rgb-unorm") {
-      if (cloned.length !== this.mipLevelCount) throw new Error("BC1 RGB fallback must contain every allocated mip level");
-      for (const level of cloned) {
-        for (let alpha = 3; alpha < level.data.byteLength; alpha += 4) {
-          if (level.data[alpha] !== 255) throw new Error("BC1 RGB fallback alpha must be opaque");
-        }
-      }
-    }
+    this.validateFallback(cloned);
     // The replacement supersedes the constructor fallback for the current content.
     this.fallbackInvalid = true;
     this.fallbackReplacement = cloned;
     this._needsUpdate = true;
     this.revision += 1;
+  }
+
+  private readonly compressionResults = new WeakMap<object, { readonly format: TextureFormat; readonly bytes: number }>();
+  /** Current compressed or decoded storage, separately negotiated by each device. */
+  compressionInfo(device: object) { return this.disposed ? undefined : this.compressionResults.get(device); }
+  /** @internal */
+  recordCompression(device: object, bytes?: number, decoded = false): void {
+    if (bytes === undefined) this.compressionResults.delete(device);
+    else this.compressionResults.set(device, { format: decoded ? this.fallbackFormat : this.format, bytes });
+  }
+
+  /** Signed and HDR blocks require floating-point decoded samples. */
+  get fallbackFormat(): "rgba16f" | "rgba8" {
+    return this.format.endsWith("-snorm") && isCompressedTextureFormat(this.format) || this.format.startsWith("bc6h-") ? "rgba16f" : "rgba8";
+  }
+
+  private validateFallback(levels: readonly TextureMipLevel[], complete = true): void {
+    validateMipDimensions(levels, this.width, this.height, this.depth, this.dimension, "fallbackMipLevels");
+    if ((complete && levels.length !== this.mipLevelCount) || levels.length > this.mipLevelCount) {
+      throw new Error("Compressed fallback must contain every allocated mip level");
+    }
+    const layers = this.dimension === "cube" ? 6 : this.layers;
+    for (const [index, level] of levels.entries()) {
+      const valid = this.fallbackFormat === "rgba16f" ? level.data instanceof Uint16Array : level.data instanceof Uint8Array;
+      if (!valid || level.data.byteLength !== level.width * level.height * layers * bytesPerPixel(this.fallbackFormat)) {
+        throw new Error(`Compressed texture fallback mip level ${index} must contain exactly width * height * layers * 4 ${this.fallbackFormat} components`);
+      }
+      if (this.format === "bc1-rgb-unorm" || this.format === "etc2-rgb8unorm" || this.format.endsWith("bpp-rgb-unorm")) {
+        for (let alpha = 3; alpha < level.data.length; alpha += 4) {
+          if (level.data[alpha] !== 255) throw new Error("RGB fallback alpha must be opaque");
+        }
+      }
+    }
+  }
+
+  private packFallbackFaces(faces: readonly TextureCubeFaceDescriptor[]): TextureMipLevel[] {
+    const decoded = cloneCubeFaces(faces);
+    validateCubeFaces(decoded, this.width, this.height, this.fallbackFormat);
+    const ordered = ["px", "nx", "py", "ny", "pz", "nz"].map(name => decoded.find(item => item.face === name)!);
+    return ordered[0]!.mipLevels.map(({ width, height }, mip) => {
+      const stride = width * height * 4;
+      const data = this.fallbackFormat === "rgba16f" ? new Uint16Array(stride * 6) : new Uint8Array(stride * 6);
+      ordered.forEach(({ mipLevels }, face) => data.set(mipLevels[mip]!.data, face * stride));
+      return { width, height, data };
+    });
+  }
+
+  replaceFallbackFaces(faces: readonly TextureCubeFaceDescriptor[]): void {
+    if (this.dimension !== "cube") throw new Error("Decoded faces require a compressed cube");
+    this.replaceFallbackLevels(this.packFallbackFaces(faces));
+  }
+
+  /** Latest contiguous layer edit, usable only when the device has all earlier edits. */
+  private readonly compressedEdits = new Map<number, { previous: number; start: number; count: number }>();
+  compressedRange(level: number, since: number) {
+    const edit = this.compressedEdits.get(level);
+    return edit && since >= edit.previous && this.fullContentRevision <= since ? edit : undefined;
   }
 
   /** Current full-subresource data, or null if it has no CPU content or is disposed. */
@@ -555,9 +617,17 @@ export class Texture {
     return Math.max(this.fullContentRevision, this.mipRevisions.get(this.mipKey(level, face)) ?? 0);
   }
 
+  /** @internal Null means this device needs a complete mip upload. */
+  public getMipPatches(level: number, previous: number, face?: TextureCubeFace) {
+    const edits = this.mipEdits.get(this.mipKey(level, face));
+    if (!edits || previous < this.fullContentRevision) return null;
+    const mip = this.getMipLevel(level, face);
+    return mip ? edits.since(previous, this.getMipRevision(level, face), mip, bytesPerPixel(this.format)) : null;
+  }
+
   /**
    * Replace one complete mip (and one cube face where applicable), or merge a
-   * bounded 3D region into a complete, CPU-authoritative retained mip. Such a
+   * bounded rectangle or volume into a complete, CPU-authoritative retained mip. Such a
    * mip must not have GPU-only writes. Inputs are snapshotted; other mips are
    * neither modified nor regenerated.
    */
@@ -566,37 +636,120 @@ export class Texture {
     if (!this.usage.includes("copy-dst")) throw new Error("Texture mip updates require copy-dst usage");
     if (this.source || this.format === "depth24") throw new Error("Source-backed and depth textures cannot accept mip data");
     const editRevision = this.revision;
-    const key = this.mipKey(level, options.face);
+    const face = options.face;
+    const key = this.mipKey(level, face);
     const width = mipExtent(this.width, level);
     const height = mipExtent(this.height, level);
     const depth = this.dimension === "3d" ? mipExtent(this.depth, level) : 1;
     const planes = this.dimension === "2d-array" ? this.layers : depth;
+    const partial = options.layer !== undefined || options.layerCount !== undefined;
+    if (partial && (this.dimension !== "2d-array" || !isCompressedTextureFormat(this.format) || options.region)) {
+      throw new Error("Layer ranges require a compressed array mip");
+    }
+    if (options.fallbackData && (!isCompressedTextureFormat(this.format) || options.region)) throw new Error("Decoded data requires compressed blocks");
     const region = options.region;
+    let box: MipBox | undefined;
     if (region !== undefined) {
-      if (this.dimension !== "3d" || isCompressedTextureFormat(this.format)) throw new Error("Mip regions require an uncompressed 3d texture");
+      if (isCompressedTextureFormat(this.format)) throw new Error("Mip regions require an uncompressed texture");
       if (this.usage.includes("storage") || this.usage.includes("render-attachment") || getRenderTargetTextureOwner(this) !== undefined) {
-        throw new Error("3d mip regions require CPU-authoritative texture contents, not GPU-writable storage");
+        throw new Error("Mip regions require CPU-authoritative texture contents, not GPU-writable storage");
       }
       const retained = this.getMipLevel(level);
-      if (!retained) throw new Error("3d mip regions require a complete retained mip; initialize it with updateMip first");
-      const merged = mergeVolumeTextureUpdate(retained, data, region, width, height, depth, this.format);
-      if (this.disposed || this.revision !== editRevision) throw new Error("Texture changed during the 3d mip region update");
-      this.mipOverrides.set(key, merged);
+      if (!retained) throw new Error("Mip regions require a complete retained mip; initialize it with updateMip first");
+      if (!region || typeof region !== "object") throw new Error("Texture update requires a valid region");
+      const { x, y, width: w, height: h, layer } = region;
+      if (this.dimension === "3d") {
+        if (!("z" in region) || !("depth" in region) || layer !== undefined) throw new Error("3d texture update regions require z and depth, not an array layer");
+        box = { x, y, width: w, height: h, z: region.z, depth: region.depth };
+      } else {
+        if ("z" in region || "depth" in region) throw new Error("3d texture update coordinates only apply to 3d textures");
+        if (layer !== undefined && this.dimension !== "2d-array") throw new Error("Texture update layer only applies to 2d-array textures");
+        box = { x, y, width: w, height: h, z: layer ?? 0, depth: 1 };
+      }
+      const merged = mergeMipRegion(retained, data, box, width, height, planes, this.format);
+      if (this.disposed || this.revision !== editRevision) throw new Error("Texture changed during the mip region update");
+      this.mipOverrides.set(key, this.dimension === "3d" ? merged : { width, height, data: merged.data });
     } else if (isCompressedTextureFormat(this.format)) {
       if (!(data instanceof Uint8Array)) throw new Error("Compressed mip data must be Uint8Array bytes");
-      const expected = compressedTextureByteLength(width, height, this.format) * planes;
-      if (data.byteLength !== expected) throw new Error(`Compressed mip ${level} for ${this.format} must contain ${expected} bytes`);
-      this.mipOverrides.set(key, { width, height, data: clonePixelData(data) });
-      this.fallbackReplacement = null;
+      const start = options.layer ?? 0;
+      const count = options.layerCount ?? (partial ? 1 : planes);
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(count) || start < 0 || count < 1 || start + count > planes) {
+        throw new Error("Compressed layer range is outside the mip");
+      }
+      const stride = compressedTextureByteLength(width, height, this.format);
+      if (data.byteLength !== stride * count) throw new Error(`Compressed mip ${level} for ${this.format} must contain ${stride * count} bytes`);
+      const retained = partial ? this.getMipLevel(level)?.data : data;
+      if (!(retained instanceof Uint8Array) || retained.byteLength !== stride * planes) throw new Error("Layer updates require a retained mip");
+      const merged = new Uint8Array(retained);
+      if (partial) merged.set(data, start * stride);
+      let decoded: TextureMipLevel[] | null = null;
+      if (options.fallbackData) {
+        decoded = [...this.fallbackTextureLevels];
+        const pixels = decoded[level]?.data;
+        const offset = options.face ? ["px","nx","py","ny","pz","nz"].indexOf(options.face) : start;
+        if (!pixels || pixels.constructor !== options.fallbackData.constructor || options.fallbackData.length !== width * height * count * 4) {
+          throw new Error("Decoded update requires matching retained fallback pixels");
+        }
+        const replacement = pixels.slice();
+        replacement.set(options.fallbackData, offset * width * height * 4);
+        decoded[level] = { width, height, data: replacement };
+        this.validateFallback(decoded);
+      }
+      if (this.disposed || this.revision !== editRevision) throw new Error("Texture changed during compressed mip update");
+      if (partial) this.compressedEdits.set(level, { previous: this.getMipRevision(level), start, count });
+      else this.compressedEdits.delete(level);
+      this.mipOverrides.set(key, { width, height, data: merged });
+      this.fallbackReplacement = decoded;
     } else {
       validateTexturePixelData(data, width * planes, height, this.format, `mip ${level}`);
       this.mipOverrides.set(key, { width, height, ...(this.dimension === "3d" ? { depth } : {}), data: clonePixelData(data) });
     }
     this.generateMipmaps = false;
     this.revision += 1;
+    if (box) {
+      const edits = this.mipEdits.get(key) ?? new MipEdits();
+      edits.append({ previous: this.getMipRevision(level, face), revision: this.revision, box });
+      this.mipEdits.set(key, edits);
+    } else this.mipEdits.delete(key);
     this.mipRevisions.set(key, this.revision);
     this._needsUpdate = true;
     // A later full mark may describe bytes changed after this distinct edit.
+    this.contentMarkPending = false;
+  }
+
+  /** Replace complete array layers atomically. Only the listed slices become dirty. */
+  public updateLayers(layers: readonly { readonly layer: number; readonly data: TexturePixelData }[], level = 0): void {
+    if (this.disposed || this.dimension !== "2d-array" || isCompressedTextureFormat(this.format)
+      || !this.usage.includes("copy-dst") || this.usage.includes("storage") || this.usage.includes("render-attachment")
+      || getRenderTargetTextureOwner(this)) throw new Error("Layer batches require a CPU-authoritative uncompressed array texture");
+    const revision = this.revision;
+    const key = this.mipKey(level);
+    const mip = this.getMipLevel(level);
+    if (!mip) throw new Error("Layer batches require a retained mip");
+    if (!layers.length) return;
+    const { width, height } = mip;
+    const stride = width * height * bytesPerPixel(this.format);
+    const data = clonePixelData(mip.data);
+    const output = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const seen = new Set<number>();
+    for (const { layer, data: pixels } of layers) {
+      if (!Number.isInteger(layer) || layer < 0 || layer >= this.layers || seen.has(layer)) throw new Error("Invalid or duplicate texture layer");
+      validateUpdatePixelData(pixels, stride, this.format, "texture array layer");
+      output.set(new Uint8Array(pixels.buffer, pixels.byteOffset, stride), layer * stride);
+      seen.add(layer);
+    }
+    if (this.disposed || this.revision !== revision) throw new Error("Texture changed during layer batch");
+    this.mipOverrides.set(key, { width, height, data });
+    const edits = this.mipEdits.get(key) ?? new MipEdits();
+    for (const z of seen) {
+      const previous = this.getMipRevision(level);
+      this.revision++;
+      edits.append({ previous, revision: this.revision, box: { x: 0, y: 0, z, width, height, depth: 1 } });
+      this.mipRevisions.set(key, this.revision);
+    }
+    this.mipEdits.set(key, edits);
+    this.generateMipmaps = false;
+    this._needsUpdate = true;
     this.contentMarkPending = false;
   }
 
@@ -681,6 +834,7 @@ export class Texture {
     if (isCompressedTextureFormat(this.format)) { this.fallbackInvalid = true; this.fallbackReplacement = null; }
     this._needsUpdate = true;
     this.revision += 1;
+    this.mipEdits.clear();
     this.fullContentRevision = this.revision;
     this.contentMarkPending = true;
   }
@@ -692,6 +846,23 @@ export class Texture {
    * ready — per-frame video upload without an app-level driver.
    */
   public pollContentRevision?: () => void;
+
+  private sourceCosts?: { readbackCount: number; readbackBytes: number; generatedMipLevels: number; generatedMipBytes: number };
+
+  /** Cumulative RGBA8 source work across devices. Readbacks include mip pixels,
+   * exclude row padding, and are zero for native copies. Mips exclude level 0. */
+  get sourceUploadCosts() {
+    return { readbackCount: 0, readbackBytes: 0, generatedMipLevels: 0, generatedMipBytes: 0, ...this.sourceCosts };
+  }
+
+  /** @internal Record source work independently of GPU residency and upload padding. */
+  recordSourceWork(readbackBytes: number, generatedMipLevels: number, generatedMipBytes: number): void {
+    const costs = this.sourceCosts ??= this.sourceUploadCosts;
+    if (readbackBytes > 0) costs.readbackCount++;
+    costs.readbackBytes += readbackBytes;
+    costs.generatedMipLevels += generatedMipLevels;
+    costs.generatedMipBytes += generatedMipBytes;
+  }
 
   /** @internal A producer-owned native texture has no uploadable CPU storage. */
   public readonly borrowedWebGPU?: boolean;
@@ -767,6 +938,7 @@ export class Texture {
     this.revision += 1;
     if (merged) this.mipOverrides.set("texture:0", merged);
     else this.mipOverrides.delete("texture:0");
+    this.mipEdits.delete("texture:0");
     this.mipRevisions.set("texture:0", this.revision);
     this.contentMarkPending = false;
   }
@@ -808,9 +980,13 @@ function mergeTextureUpdate(texture: Texture, data: TexturePixelData, region?: T
 }
 
 export interface TextureMipUpdateOptions {
+  readonly layer?: number;
+  readonly layerCount?: number;
+  /** Matching decoded pixels for the same subresource, preserving other decoded levels. */
+  readonly fallbackData?: Uint8Array | Uint16Array;
   readonly face?: TextureCubeFace;
   /** Tightly packed texels, x fastest, then rows (y), then depth slices (z). */
-  readonly region?: {
+  readonly region?: TextureUpdateRegion | {
     readonly x: number;
     readonly y: number;
     readonly z: number;
@@ -830,36 +1006,35 @@ export interface TextureUpdateRegion {
   readonly layer?: number;
 }
 
-function mergeVolumeTextureUpdate(
+function mergeMipRegion(
   retained: TextureMipLevel,
   data: TexturePixelData,
-  region: NonNullable<TextureMipUpdateOptions["region"]>,
+  region: MipBox,
   width: number,
   height: number,
   depth: number,
   format: TextureFormat
 ): TextureMipLevel {
-  if (!region || typeof region !== "object") throw new Error("3d texture update requires a valid region");
-  const { x, y, z, width: regionWidth, height: regionHeight, depth: regionDepth, layer } = region;
-  if (layer !== undefined) throw new Error("3d texture update regions use z, not an array layer");
+  if (!region || typeof region !== "object") throw new Error("Texture update requires a valid region");
+  const { x, y, z, width: regionWidth, height: regionHeight, depth: regionDepth } = region;
   if (![x, y, z, regionWidth, regionHeight, regionDepth, width, height, depth].every(Number.isSafeInteger)
     || x < 0 || y < 0 || z < 0 || regionWidth < 1 || regionHeight < 1 || regionDepth < 1) {
-    throw new Error("3d texture update region origin and size must be safe non-negative and positive integers");
+    throw new Error("Texture update region origin and size must be safe non-negative and positive integers");
   }
   if (x + regionWidth > width || y + regionHeight > height || z + regionDepth > depth) {
-    throw new Error("3d texture update region exceeds the mip bounds");
+    throw new Error("Texture update region exceeds the mip bounds");
   }
   const pixelBytes = bytesPerPixel(format);
   const retainedBytes = width * height * depth * pixelBytes;
   const regionBytes = regionWidth * regionHeight * regionDepth * pixelBytes;
   if (!Number.isSafeInteger(retainedBytes) || !Number.isSafeInteger(regionBytes)) {
-    throw new Error("3d texture update dimensions exceed safe byte accounting");
+    throw new Error("Texture update dimensions exceed safe byte accounting");
   }
   if (retained.width !== width || retained.height !== height || (retained.depth !== undefined && retained.depth !== depth)) {
-    throw new Error("3d texture update requires retained contents matching the mip dimensions");
+    throw new Error("Texture update requires retained contents matching the mip dimensions");
   }
-  validateTexturePixelData(retained.data, width * depth, height, format, "retained 3d mip");
-  validateUpdatePixelData(data, regionBytes, format, "3d texture update region");
+  validateTexturePixelData(retained.data, width * depth, height, format, "retained mip");
+  validateUpdatePixelData(data, regionBytes, format, "Texture update region");
 
   // Clone before writing so previous uploads and caller-held mip arrays remain
   // untouched, including when the input aliases the retained pixels.
@@ -961,32 +1136,6 @@ export function isFloatColorTextureFormat(format: TextureFormat): boolean {
   // texels are uploaded as written, never mip-generated and never sRGB.
   const kind = isExtendedColorTextureFormat(format) ? textureFormatInfo(format)?.kind : undefined;
   return kind === "float" || kind === "uint" || kind === "sint";
-}
-
-export function isCompressedTextureFormat(format: TextureFormat): format is TextureCompressedFormat {
-  return format === "bc1-rgb-unorm" || format === "bc1-rgba-unorm" || format === "bc3-rgba-unorm" || format === "etc2-rgba8unorm" || format === "astc-4x4-rgba-unorm" || format === "bc7-rgba-unorm" || format === "etc2-rgb8unorm";
-}
-
-export function compressedTextureByteLength(width: number, height: number, format: TextureCompressedFormat): number {
-  const blocksWide = Math.max(1, Math.ceil(width / 4));
-  const blocksHigh = Math.max(1, Math.ceil(height / 4));
-  return blocksWide * blocksHigh * compressedBlockByteLength(format);
-}
-
-export function compressedBlockByteLength(format: TextureCompressedFormat): number {
-  switch (format) {
-    case "bc1-rgb-unorm":
-    case "bc1-rgba-unorm":
-    case "etc2-rgb8unorm":
-      return 8;
-    case "bc3-rgba-unorm":
-    case "etc2-rgba8unorm":
-    case "astc-4x4-rgba-unorm":
-    case "bc7-rgba-unorm":
-      return 16;
-    default:
-      throw new Error(`UNSUPPORTED_COMPRESSED_FORMAT:${format}`);
-  }
 }
 
 function cloneMipLevels(levels: readonly TextureMipLevelDescriptor[], label: string): TextureMipLevel[] {

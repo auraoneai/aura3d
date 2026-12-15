@@ -51,7 +51,7 @@ export { createRenderTarget, defineRenderTarget } from "./renderTarget.js";
 // not-renderable error, the per-device support query, typed readback and resize.
 export { getRenderTargetFormatSupport, readRenderTargetPixels, readRenderTargetPixelsSync, resizeRenderTarget } from "./renderTarget.js";
 export type { RenderTargetHost } from "./renderTarget.js";
-export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "@aura3d/rendering";
+export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2, packRGBA4444, unpackRGBA4444, packRGBA5551, unpackRGBA5551, expandPackedRGBA } from "@aura3d/rendering";
 // r187 parity (s11): stand-alone availability checks (three's capabilities/WebGL.js and WebGPU.js).
 export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "@aura3d/rendering";
 export type { ContextLossSupport } from "@aura3d/rendering";
@@ -86,3 +86,6 @@ export * from "../production-runtime/index.js";
 // through the removed `@aura3d/engine/rendering` subpath.
 export { AnimationToonMaterial, quantizeToonBand } from "@aura3d/rendering";
 export type { CollectedLight } from "@aura3d/rendering";
+
+export { getTextureFormatCapabilities, assertTextureFormatUsage, type TextureFormatCapabilities, type TextureFormatUsage } from "@aura3d/rendering";
+export type { FramebufferCopyOptions } from "@aura3d/rendering";

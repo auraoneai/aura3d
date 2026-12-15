@@ -10,9 +10,7 @@ import { assertPmrem, runPmremHarness } from "./parity-pmrem-environment-cases";
  * gives this machine a working software WebGPU adapter. The adapter is software (SwiftShader): a pass is not evidence
  * for WebGPU on a hardware GPU.
  *
- * Scene capture on WebGPU: `fromSceneAsync` runs and returns an environment, but the captured radiance is not asserted
- * here. The harness draws a low-level `PBRMaterial` through a bare `Renderer`, and on software WebGPU that draw
- * produces black pixels with or without this work (measured on the base as well), so the capture has nothing to hold.
+ * Scene capture checks the same directional HDR radiance as WebGL2.
  */
 test.use({
   launchOptions: {

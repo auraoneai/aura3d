@@ -23,7 +23,8 @@ const GL = {
   TEXTURE_COMPARE_MODE: 0x884c,
   TEXTURE_COMPARE_FUNC: 0x884d,
   COMPARE_REF_TO_TEXTURE: 0x884e,
-  LEQUAL: 0x0203,
+  NEVER: 0x0200, LESS: 0x0201, EQUAL: 0x0202, LEQUAL: 0x0203,
+  GREATER: 0x0204, NOTEQUAL: 0x0205, ALWAYS: 0x0207,
   GEQUAL: 0x0206,
   NEAREST: 0x2600,
   LINEAR: 0x2601,
@@ -68,6 +69,18 @@ const FLAGS_OFF = resolveQrFlags({ options: ["none"] });
 describe("prd02 C-12 WebGL2SamplerRegistry (device mock)", () => {
   beforeEach(() => setRendererQrFlags(FLAGS_ON));
   afterEach(() => setRendererQrFlags(FLAGS_OFF));
+
+  it("uses distinct hardware cube comparison predicates even without the lighting flag", () => {
+    setRendererQrFlags(FLAGS_OFF);
+    const { host, calls } = mockHost();
+    const registry = new WebGL2SamplerRegistry(host);
+    const predicates = ["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"] as const;
+    predicates.forEach((compare, index) => {
+      registry.getSamplerHandle(new Sampler({ compare }), GL.TEXTURE_CUBE_MAP, undefined, true);
+      expect(paramsOf(calls).get(GL.TEXTURE_COMPARE_FUNC)).toBe(GL.NEVER + index);
+    });
+    expect(() => new Sampler({ compare: "invalid" as never })).toThrow(/predicate/);
+  });
 
   it("compare sampler → COMPARE_REF_TO_TEXTURE + LEQUAL, filters forced LINEAR", () => {
     const { host, calls } = mockHost();
@@ -143,6 +156,23 @@ describe("prd02 C-12 WebGL2SamplerRegistry (device mock)", () => {
     expect(paramsOf(calls).get(GL.TEXTURE_MIN_FILTER)).toBe(GL.LINEAR);
   });
 
+  it("keeps all nine S/T wrap pairs independent from default and explicit R", () => {
+    const modes = { clamp: GL.CLAMP_TO_EDGE, repeat: GL.REPEAT, mirror: GL.MIRRORED_REPEAT };
+    for (const wrapS of ["clamp", "repeat", "mirror"] as const) {
+      for (const wrapT of ["clamp", "repeat", "mirror"] as const) {
+        for (const wrapR of [undefined, "clamp", "repeat", "mirror"] as const) {
+          const { host, calls } = mockHost();
+          const sampler = Sampler.fromThree({ wrapS, wrapT, wrapR, minFilter: "nearest", magFilter: "nearest" });
+          new WebGL2SamplerRegistry(host).getSamplerHandle(sampler, GL.TEXTURE_CUBE_MAP);
+          const params = paramsOf(calls);
+          expect(params.get(GL.TEXTURE_WRAP_S)).toBe(modes[wrapS]);
+          expect(params.get(GL.TEXTURE_WRAP_T)).toBe(modes[wrapT]);
+          expect(params.get(GL.TEXTURE_WRAP_R)).toBe(modes[wrapR ?? "clamp"]);
+        }
+      }
+    }
+  });
+
   it("flag off: C-12 fields inert, legacy mapping byte-identical", () => {
     setRendererQrFlags(FLAGS_OFF);
     const { host, calls } = mockHost();
@@ -164,16 +194,16 @@ describe("prd02 C-12 WebGL2SamplerRegistry (device mock)", () => {
     // 5.0 (26eae82e2, S5-WP05-02 3D/array/cube resources): an explicit
     // third-axis mode is resource semantics and is honoured with the flag off
     // too (see native-dynamic-textures "third-axis address modes distinct");
-    // without addressW the R axis still falls back to addressV.
+    // omitting addressW clamps independently of V.
     expect(p.get(GL.TEXTURE_WRAP_R)).toBe(GL.REPEAT);
     expect(p.get(GL.TEXTURE_MIN_FILTER)).toBe(GL.LINEAR_MIPMAP_LINEAR); // no downgrade
     const fallback = mockHost();
     new WebGL2SamplerRegistry(fallback.host).getSamplerHandle(
-      new Sampler({ mirror: true, addressV: "clamp-to-edge", minFilter: "linear-mipmap-linear" }),
+      new Sampler({ mirror: true, addressV: "repeat", minFilter: "linear-mipmap-linear" }),
       GL.TEXTURE_CUBE_MAP,
       texture
     );
-    expect(paramsOf(fallback.calls).get(GL.TEXTURE_WRAP_R)).toBe(GL.CLAMP_TO_EDGE); // falls back to addressV
+    expect(paramsOf(fallback.calls).get(GL.TEXTURE_WRAP_R)).toBe(GL.CLAMP_TO_EDGE);
     // legacy key shape unchanged (6 fields)
     expect(reg.samplerKey(new Sampler({ compare: "less-equal" }), GL.TEXTURE_2D).split("|")).toHaveLength(6);
   });

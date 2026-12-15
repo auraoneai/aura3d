@@ -2454,6 +2454,76 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
     } finally { material.dispose(); device.dispose(); }
   });
 
+  it("pairs array and 2D comparison samplers with the declared depth view", async () => {
+    const mock = nativeDevice();
+    const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => mock.native }, device: mock.native });
+    try {
+      const array = device.createRenderTarget({ width: 2, height: 2, dimension: "2d-array", layers: 3, depthCompare: true });
+      const flat = device.createRenderTarget({ width: 2, height: 2, depthCompare: true, depthFormat: "depth16" });
+      expect(flat.depthTexture?.depthAttachment).toMatchObject({ format: "depth16", stencil: false, comparison: true });
+      expect(() => device.createRenderTarget({ width: 2, height: 2, depthCompare: true, depth: false })).toThrow(/single-sample depth/);
+      const sampler = new Sampler({ compare: "greater-equal" });
+      const material = createCustomShaderMaterial({
+        glsl: { fragment: "out vec4 color; void main() { color = vec4(texture(arr, vec4(0.5,0.5,1.,0.5)) + texture(plane, vec3(0.5))); }" },
+        wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { let p = vec2<f32>(0.5); return vec4<f32>(textureSampleCompare(u_arrTexture, u_arrSampler, p, 1, 0.5) + textureSampleCompare(u_planeTexture, u_planeSampler, p, 0.5)); }" },
+        uniforms: {
+          arr: { type: "depth2d-array-compare", value: new TextureBinding({ name: "arr", texture: array.depthTexture!, sampler }) },
+          plane: { type: "depth2d-compare", value: new TextureBinding({ name: "plane", texture: flat.depthTexture!, sampler }) }
+        }
+      });
+      try {
+        expect(material.sources.glsl.fragment).toContain("uniform highp sampler2DArrayShadow u_arr;");
+        expect(material.sources.glsl.fragment).toContain("uniform highp sampler2DShadow u_plane;");
+        const shader = material.compile(device).program!;
+        const uniforms = new MaterialBinding().bind(material, shader).uniforms;
+        device.beginFrame(2, 2);
+        device.setRenderTarget(device.createRenderTarget({ width: 2, height: 2, depth: false }));
+        device.draw({ topology: "triangles", vertexBuffer: device.createBuffer("vertex", 36), vertexFormat: VertexFormat.P3, vertexCount: 3, shader, uniforms });
+        device.endFrame();
+        expect(mock.modules.some(source => source.includes("var u_arrTexture: texture_depth_2d_array;") && source.includes("var u_planeTexture: texture_depth_2d;"))).toBe(true);
+        expect(mock.layouts.some(layout => layout.entries.filter(entry => entry.sampler?.type === "comparison").length === 2)).toBe(true);
+      } finally { material.dispose(); }
+    } finally { device.dispose(); }
+  });
+
+  it("binds shared cube depth views with independent raw and comparison samplers", async () => {
+    const mock = nativeDevice();
+    const samplers = vi.spyOn(mock.native, "createSampler");
+    const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => mock.native }, device: mock.native });
+    const source = device.createRenderTarget({ width: 4, height: 4, dimension: "cube", depthCompare: true, depthPrecision: "float", stencil: false });
+    expect(source.depthTexture?.depthAttachment).toEqual({ format: "depth32f", precision: "float", stencil: false, aspect: "depth-only", comparison: true });
+    expect(source.layerTargets).toHaveLength(6);
+    for (const face of source.layerTargets!) expect(face.depthTexture).toBe(source.depthTexture);
+    const output = device.createRenderTarget({ width: 2, height: 2, depth: false });
+    const vertexBuffer = device.createBuffer("vertex", 36);
+    try {
+      for (const compare of ["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"] as const) {
+        const shadow = new TextureBinding({ name: "shadow", texture: source.depthTexture!, sampler: new Sampler({ compare }) });
+        const spec = {
+          glsl: { fragment: "out vec4 color; void main() { color = vec4(texture(raw, vec3(1.,0.,0.)).r + texture(shadow, vec4(1.,0.,0.,0.5))); }" },
+          wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { let d = vec3<f32>(1,0,0); return vec4<f32>(textureSample(u_rawTexture, u_rawSampler, d) + textureSampleCompare(u_shadowTexture, u_shadowSampler, d, 0.5)); }" },
+          uniforms: { raw: { type: "depth-cube" as const, value: source.depthTexture! }, shadow: { type: "depth-cube-compare" as const, value: shadow } }
+        };
+        const material = createCustomShaderMaterial(spec);
+        try {
+          expect(material.sources.glsl.fragment).toContain("uniform highp samplerCubeShadow u_shadow;");
+          const program = material.compile(device).program!;
+          const uniforms = new MaterialBinding().bind(material, program).uniforms;
+          device.beginFrame(2, 2);
+          device.setRenderTarget(output);
+          device.draw({ topology: "triangles", vertexBuffer, vertexFormat: VertexFormat.P3, vertexCount: 3, shader: program, uniforms });
+          device.endFrame();
+          expect(samplers).toHaveBeenCalledWith(expect.objectContaining({ compare }));
+          expect(mock.modules.some(source => source.includes("var u_shadowSampler: sampler_comparison;") && source.includes("var u_rawTexture: texture_depth_cube;"))).toBe(true);
+          expect(mock.groups.at(-1)!.entries.filter(entry => (entry.resource as { descriptor?: { dimension?: string } }).descriptor?.dimension === "cube")).toHaveLength(2);
+          expect(() => createCustomShaderMaterial({ ...spec, uniforms: { ...spec.uniforms, raw: { type: "depth-cube", value: shadow } } })).toThrow(/non-comparison/);
+        } finally { material.dispose(); }
+      }
+      source.dispose();
+      expect(source.depthTexture!.disposed).toBe(true);
+    } finally { device.dispose(); }
+  });
+
   it("binds declared 3D colour and depth target textures and rejects wrong texture kinds", async () => {
     const mock = nativeDevice();
     const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => mock.native }, device: mock.native });

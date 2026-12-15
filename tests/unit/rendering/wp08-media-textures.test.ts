@@ -123,6 +123,61 @@ describe("WP08 generated and live texture inputs", () => {
     expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
+  it("coalesces presented video frames and cancels the live subscription on release", () => {
+    const callbacks: VideoFrameRequestCallback[] = [];
+    const video = {
+      videoWidth: 2, videoHeight: 2, currentTime: 0, readyState: 4,
+      requestVideoFrameCallback: vi.fn((fn: VideoFrameRequestCallback) => callbacks.push(fn) - 1),
+      cancelVideoFrameCallback: vi.fn()
+    };
+    const handle = texture.video({ video });
+    const backing = handle.texture;
+    const poll = backing.pollContentRevision!;
+    const initial = backing.revision;
+    video.currentTime++;
+    poll();
+    expect(backing.revision).toBe(initial);
+    const present = (n: number) => callbacks[n]!(0, { presentedFrames: n + 1 } as VideoFrameCallbackMetadata);
+    present(0);
+    present(1);
+    poll();
+    poll();
+    expect(backing.revision).toBe(initial + 1);
+    present(2);
+    poll();
+    expect(backing.revision).toBe(initial + 2);
+    handle.dispose();
+    expect(video.cancelVideoFrameCallback).toHaveBeenCalledWith(3);
+    present(3);
+    poll();
+    expect(callbacks).toHaveLength(4);
+    expect(backing.revision).toBe(initial + 2);
+    expect(backing.source).toBeNull();
+  });
+
+  it("polls for available frames when video registration fails and ignores buffered readiness changes", () => {
+    const video = {
+      videoWidth: 1, videoHeight: 1, currentTime: 0, readyState: 1,
+      requestVideoFrameCallback() { throw new Error("unsupported"); },
+      cancelVideoFrameCallback: vi.fn()
+    };
+    const handle = texture.video({ video });
+    const poll = handle.texture.pollContentRevision!;
+    const initial = handle.texture.revision;
+    poll();
+    expect(handle.texture.revision).toBe(initial);
+    video.readyState = 2;
+    poll();
+    video.readyState = 4;
+    poll();
+    expect(handle.texture.revision).toBe(initial + 1);
+    video.currentTime = 1;
+    poll();
+    expect(handle.texture.revision).toBe(initial + 2);
+    handle.dispose();
+    expect(video.cancelVideoFrameCallback).not.toHaveBeenCalled();
+  });
+
   it("borrows a native view, validates each generation, and imports video per call", async () => {
     const copy = vi.fn(), submit = vi.fn(), destroy = vi.fn(), importExternalTexture = vi.fn(() => ({}));
     const producerDevice: WebGPUDeviceLike = {
@@ -140,7 +195,15 @@ describe("WP08 generated and live texture inputs", () => {
     try {
       expect(() => texture.external({ ...options, producerDevice: {} })).toThrow(/Foreign/);
       expect(() => texture.external({ ...options, native: { ...native, usage: 2 } })).toThrow(/sampleable/);
+      expect(() => texture.external({ ...options, generation: generation + 1 })).toThrow(/Stale/);
+      let producerGeneration = generation;
+      const rotating = { ...native, createView() { producerGeneration++; return view; } };
+      expect(() => texture.external({ ...options, native: rotating, currentGeneration: () => producerGeneration })).toThrow(/Stale/);
+      expect(() => device.resourceInterop.assertUsable(rotating)).toThrow();
+      const sibling = texture.external(options);
       const handle = texture.external(options);
+      sibling.dispose();
+      expect(device.getNativeTexture(handle.texture)).toBe(native);
       const binding = new TextureBinding({ texture: handle.texture, name: "test" });
       const sample = () => device["createNativeSampledTextureBinding"](binding)?.view;
       expect(sample()).toBe(view);

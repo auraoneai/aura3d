@@ -44,6 +44,7 @@ import { Bounds3 as SceneBounds3, Camera, DirectionalLight, Light, PerspectiveCa
 import { Frustum, type Ray } from "@aura3d/math";
 import { createRenderDevice, type RenderBackendOptions } from "./RenderBackend";
 import { PortableShaderMaterial } from "./PortableShaderMaterial";
+import { copyFramebuffer, type FramebufferCopyOptions } from "./renderer/FramebufferCopy";
 import { type DrawCommand, type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
 import { ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, EnvironmentBackgroundPass, type EnvironmentBackgroundOptions } from "./EnvironmentBackgroundPass";
 import { authorizeRendererStaticUnlitPairs, ForwardPass, forwardProgramPreflights, sameForwardFeatureInputs, staticForwardFeatureInputs, type EnvironmentLightingOptions, type ForwardEnvironmentFogOptions, type ForwardShadowMapOptions, type RenderItem, type RenderMaterial, type SkinningPaletteBinding, type SelectiveBloomFrame } from "./ForwardPass";
@@ -1115,6 +1116,12 @@ export class Renderer {
     if (owned && source.collectRenderItems === owned.collect && source.renderItems == null && source.scene == null) {
       Renderer.bindCompilerFrameItems(copy, items);
     }
+  }
+
+  /** Copy the active or named target after resolve, or stage and present one supplied frame. */
+  async copyFramebuffer(options: FramebufferCopyOptions): Promise<void> {
+    this.assertAlive();
+    return copyFramebuffer(this, this.width, this.height, options);
   }
 
   public readonly device: RenderDevice;

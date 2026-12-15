@@ -8,7 +8,7 @@ import { resolveCompressedTextureFormatReal, textureUploadFormat } from "./Textu
 export interface WebGL2ResidencyMip {
   readonly data: TexturePixelData;
   /** Decoded RGBA8 for a compressed source when its native format cannot be used. */
-  readonly fallbackData?: Uint8Array;
+  readonly fallbackData?: Uint8Array | Uint16Array;
 }
 
 /** Structural counterpart of the assets controller contract; no rendering-to-assets dependency. */
@@ -158,7 +158,7 @@ export class WebGL2TextureResidencyAdapter {
     let bytes = 0;
     for (const level of source.levels.slice(-levelCount)) {
       bytes += selection.compressed ? compressedTextureByteLength(level.width, level.height, texture.format as Parameters<typeof compressedTextureByteLength>[2])
-        : level.width * level.height * (selection.fallback ? 4 : bytesPerPixel(texture.format));
+        : level.width * level.height * (bytesPerPixel(selection.fallback ? texture.fallbackFormat : texture.format));
       if (!Number.isSafeInteger(bytes)) throw new Error("Streamed texture allocation exceeds safe integer byte accounting");
     }
     return bytes;
@@ -204,7 +204,8 @@ export class WebGL2TextureResidencyAdapter {
             gl.compressedTexImage2D(gl.TEXTURE_2D, index, selection.internalFormat, metadata.width, metadata.height, 0, mip.value.data as Uint8Array);
           } else {
             const format = selection.fallback
-              ? { internalFormat: texture.colorSpace === "srgb" ? gl.SRGB8_ALPHA8 : gl.RGBA, format: gl.RGBA, type: gl.UNSIGNED_BYTE }
+              ? texture.fallbackFormat === "rgba16f" ? { internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT }
+              : { internalFormat: texture.colorSpace === "srgb" ? gl.SRGB8_ALPHA8 : gl.RGBA, format: gl.RGBA, type: gl.UNSIGNED_BYTE }
               : textureUploadFormat(gl, texture);
             gl.texImage2D(gl.TEXTURE_2D, index, format.internalFormat, metadata.width, metadata.height, 0, format.format, format.type, selection.fallback ? mip.value.fallbackData! : mip.value.data);
           }
@@ -400,7 +401,10 @@ function validatePixels(texture: Texture, metadata: { readonly width: number; re
   const pixels = metadata.width * metadata.height;
   if (isCompressedTextureFormat(texture.format)) {
     if (!(data instanceof Uint8Array) || data.byteLength !== compressedTextureByteLength(metadata.width, metadata.height, texture.format)) throw new Error("Invalid compressed streamed mip bytes");
-    if (selection.fallback && (!(value.fallbackData instanceof Uint8Array) || value.fallbackData.byteLength !== pixels * 4)) throw new Error("Compressed streamed mip requires its exact decoded RGBA8 fallback");
+    if (selection.fallback && (!value.fallbackData || value.fallbackData.byteLength !== pixels * bytesPerPixel(texture.fallbackFormat)
+      || !(texture.fallbackFormat === "rgba16f" ? value.fallbackData instanceof Uint16Array : value.fallbackData instanceof Uint8Array))) {
+      throw new Error(`Compressed streamed mip requires its exact decoded ${texture.fallbackFormat.toUpperCase()} fallback`);
+    }
     if (selection.fallback && (texture.format === "bc1-rgb-unorm" || texture.format === "etc2-rgb8unorm")) {
       for (let offset = 3; offset < value.fallbackData!.length; offset += 4) if (value.fallbackData![offset] !== 255) throw new Error("Opaque RGB mip fallback must have opaque alpha");
     }

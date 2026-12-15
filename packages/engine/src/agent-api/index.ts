@@ -215,6 +215,8 @@ export type { AuraWorldTextOptions } from "./nodes/text3d.js";
 export { loadFont } from "@aura3d/rendering";
 export type { FontAsset, FontAssetMetadata, FontLoadOptions, FontLoaderPlatform, LoadedFont, TextDirection } from "@aura3d/rendering";
 // threejs-parity ST-01 (lane L4): the `texture.*` namespace + live handle type.
+export type { SharedTextureSource, TextureViewOptions } from "./nodes/sharedTextureSource.js";
+export type { AuraTextureMapping, AuraTextureMatrix } from "./nodes/textureMapping.js";
 export { texture, TextureHandle } from "./nodes/texture.js";
 export type { AuraNativeTextureLoadOptions } from "./nodes/loadNativeTexture.js";
 export type { AuraTextureRef, AuraTextureWrapMode, AuraTextureMinFilter, AuraTextureMagFilter, AuraTextureColorSpace, AuraTextureDataOptions, AuraTextureCanvasOptions, AuraTextureVideoOptions, AuraTextureCompressedOptions, AuraTextureDepthOptions, AuraTextureCubeOptions, AuraTextureDataArrayOptions, AuraTextureLoadOptions } from "./nodes/types.js";

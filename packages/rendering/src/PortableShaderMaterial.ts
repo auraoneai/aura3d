@@ -1,3 +1,4 @@
+import { depthBindingError, isDepthBindingKind, depthBindings } from "./DepthBinding";
 import { MAX_SHARED_UNIFORMS, type UniformsGroup } from "./UniformsGroup";
 import { Material, type MaterialUniformDescriptor, type MaterialUniformKind, type RenderState } from "./Material";
 import { cloneMaterialUniformValue } from "./MaterialInstance";
@@ -432,7 +433,7 @@ export class PortableShaderMaterial extends Material {
     if (diagnostic) return diagnostic;
     // Keep the existing binding-time rule: unlike optional 2D textures, 3D
     // and depth declarations have no compatible neutral fallback.
-    if ((descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || descriptor.kind === "depth2d") && isTextureBinding(value) && !value.texture) {
+    if ((descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || isDepthBindingKind(descriptor.kind)) && isTextureBinding(value) && !value.texture) {
       return `Material uniform ${name} requires a bound ${descriptor.kind} texture`;
     }
     return null;
@@ -575,7 +576,9 @@ function portableShaderKey(name: string): string {
 function portableKind(kind: PortableShaderUniformDescriptor["kind"]): PortableShaderBinding["kind"] {
   switch (kind) {
     case "float": case "i32": case "u32": case "bool": case "vec2": case "vec3": case "vec4": case "mat4": case "data":
-    case "texture2d": case "texture2d-array": case "texture3d": case "depth2d": return kind;
+    case "texture2d": case "texture2d-array": case "texture3d": return kind;
+    case "depth2d": case "depth2d-array": case "depth-cube":
+    case "depth2d-compare": case "depth2d-array-compare": case "depth-cube-compare": return kind;
     default: throw new Error(`Portable shader uniforms do not support ${String(kind)}; use a supported scalar/vector/matrix or texture kind`);
   }
 }
@@ -664,7 +667,7 @@ function portableBindings(sources: PortableShaderSources, uniforms: readonly Por
 }
 
 function isFrameTexture(kind: PortableShaderBinding["kind"]): boolean {
-  return kind === "texture2d" || kind === "texture2d-array" || kind === "texture3d" || kind === "texture-cube" || kind === "depth2d";
+  return kind === "texture2d" || kind === "texture2d-array" || kind === "texture3d" || kind === "texture-cube" || isDepthBindingKind(kind);
 }
 
 function withMarker(source: string, marker: string): string {
@@ -709,7 +712,7 @@ function validatePortableShaderSources(
   for (const uniform of uniforms) {
     if (uniform.required !== false && !reflected.uniforms.has(uniform.name)) diagnostics.push(`GLSL is missing schema uniform ${uniform.name}`);
     const expected = uniform.kind === "i32" ? "int" : uniform.kind === "u32" ? "uint" : uniform.kind === "bool" ? "bool"
-      : uniform.kind === "texture2d-array" ? "sampler2DArray" : uniform.kind === "texture3d" ? "sampler3D" : uniform.kind === "depth2d" ? "sampler2D" : undefined;
+      : uniform.kind === "texture2d-array" ? "sampler2DArray" : uniform.kind === "texture3d" ? "sampler3D" : isDepthBindingKind(uniform.kind) ? depthBindings[uniform.kind].glsl : undefined;
     const declared = reflected.uniformDetails.get(uniform.name)?.type;
     if (expected && declared && declared !== expected) diagnostics.push(`GLSL uniform ${uniform.name} must be ${expected} for ${uniform.kind}, got ${declared}`);
     if (uniform.arrayLength !== undefined && declared && reflected.uniformDetails.get(uniform.name)?.arraySize !== uniform.arrayLength) {
@@ -729,11 +732,14 @@ function validatePortableShaderSources(
 }
 
 function portableUniformValueDiagnostic(descriptor: PortableShaderUniformDescriptor, value: RecursiveUniformValue): string | null {
-  if (descriptor.kind === "texture2d" || descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || descriptor.kind === "depth2d") {
+  if (descriptor.kind === "texture2d" || descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || isDepthBindingKind(descriptor.kind)) {
     if (!isTextureBinding(value)) return `Portable uniform ${descriptor.name} must be ${descriptor.kind}`;
     if (value.texture && descriptor.kind === "texture2d-array" && value.texture.dimension !== "2d-array") return `Portable uniform ${descriptor.name} must be a 2d-array texture`;
     if (value.texture && descriptor.kind === "texture3d" && value.texture.dimension !== "3d") return `Portable uniform ${descriptor.name} must be a 3d texture`;
-    if (value.texture && descriptor.kind === "depth2d" && (value.texture.dimension !== "2d" || value.texture.format !== "depth24")) return `Portable uniform ${descriptor.name} must be a 2d depth texture`;
+    if (value.texture && isDepthBindingKind(descriptor.kind)) {
+      const error = depthBindingError(descriptor.kind, value);
+      if (error) return `Portable uniform ${descriptor.name} ${error}`;
+    }
     return null;
   }
   if (isTextureBinding(value)) return `Portable uniform ${descriptor.name} must be ${descriptor.kind}, got texture2d`;

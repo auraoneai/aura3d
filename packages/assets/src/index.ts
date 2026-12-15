@@ -199,6 +199,10 @@ export type {
   BlenderExportValidationReport,
   BlenderExportValidationStatus
 } from "./BlenderExportValidation";
+export { decodeKTX2Texture } from "./AssetDecoderRegistry.js";
+export { MAX_KTX2_INPUT_BYTES } from "./KTX2BasisTextureTranscoder.js";
+export { draco, type DracoDecodeOptions, type DracoLoadOptions } from "./DracoLoader.js";
+export type { DracoGeometry } from "./GLTFCompressionDecoders.js";
 export { createDracoDecoder, createMeshoptDecoder } from "./GLTFCompressionDecoders";
 export type {
   GLTFDracoAttribute,

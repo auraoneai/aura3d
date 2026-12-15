@@ -24,7 +24,7 @@ import { assertSdfTextMaterialSupported, rootSdfFontAtlas, text3D } from "../nod
 import { compileSdfTextSnapshot } from "./text.js";
 import { ownBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope, type BuiltinGlyphLease } from "./BuiltinGlyphAtlas.js";
 import { clamp01 } from "../sceneMath.js";
-import { hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
+import { TextureBinding, type Material, hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
 import type { AuraQualityTier, AuraTextureSampling, AuraTextureWrap, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraMaterialTextureSlot } from "../../contracts/materials.js";
 import { typedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
@@ -1483,7 +1483,14 @@ export async function upgradeProductionPrimitiveResource(
     const textureMipBytes = Array.from({ length: longestChain }, (_, index) => chains.reduce((sum, chain) =>
       sum + (chain[index - (longestChain - chain.length)] ?? 0), 0));
     const textureBytes = Math.round(loadedBaseBytes * (4 / 3)) + nativeChains.reduce((sum, chain) => sum + chain.reduce((a, b) => a + b, 0), 0);
-    const texCoords = spec?.texCoords;
+    const texCoords = {
+      baseColor: baseColorRef?.channel,
+      normal: intent.normalRef?.channel,
+      metallicRoughness: roughnessRef?.channel ?? metalnessRef?.channel,
+      occlusion: intent.occlusionRef?.channel,
+      emissive: intent.emissiveRef?.channel,
+      ...spec?.texCoords
+    };
     // C3: every root textured slot shares one capability-gated sampler request
     // (default 8x where supported; the renderer clamps to the device maximum).
     // PRD-04 P2-7 flag-on: trilinear samplers honour spec.sampling / spec.slotSampling
@@ -1588,7 +1595,7 @@ export async function upgradeProductionPrimitiveResource(
         ? {
           textureTexCoords: {
             ...Object.fromEntries(extensionEntries.map(([slot, map]) => [boundSlot(slot), map.texCoord])),
-            ...Object.fromEntries(extensionRefs.map((slot) => [boundSlot(slot), texCoords?.[slot] ?? 0])),
+            ...Object.fromEntries(extensionRefs.map((slot) => [boundSlot(slot), texCoords?.[slot] ?? resolvedExtensionRefs[slot]?.channel ?? 0])),
             ...(baseColorTexture && (texCoords?.baseColor ?? 0) > 0 ? { baseColor: 1 as const } : {}),
             ...(normalTexture && (texCoords?.normal ?? 0) > 0 ? { normal: 1 as const } : {}),
             ...(metallicRoughnessTexture && (texCoords?.metallicRoughness ?? 0) > 0 ? { metallicRoughness: 1 as const } : {}),
@@ -1598,6 +1605,15 @@ export async function upgradeProductionPrimitiveResource(
         }
         : {})
     });
+    const liveSlots = [
+      ["baseColor", baseColorRef], ["normal", intent.normalRef], ["occlusion", intent.occlusionRef], ["emissive", intent.emissiveRef],
+      ...extensionRefs.map(slot => [slot, resolvedExtensionRefs[slot]] as const)
+    ] as const;
+    for (const [slot, ref] of liveSlots) {
+      if (!ref || (unlit && slot !== "baseColor")) continue;
+      const name = extensionRefs.includes(slot as RootExtensionTextureSlot) ? boundSlot(slot as RootExtensionTextureSlot) : slot;
+      trackTextureSlot(upgradedMaterial, name, ref, spec?.texCoords?.[slot], spec?.texTransforms?.[slot], slotWarn);
+    }
     const texturedCutoff = productionPrimitiveAlphaCutoff(node);
     if (texturedCutoff > 0) upgradedMaterial.setParameter("u_alphaCutoff", texturedCutoff);
     let currentGeneration = true;
@@ -1994,6 +2010,7 @@ export function auraTextureRefSampler(ref: AuraTextureRef): Sampler {
   return Sampler.fromThree({
     wrapS: ref.wrapS,
     wrapT: ref.wrapT,
+    wrapR: ref.wrapR ?? "clamp",
     minFilter: ref.minFilter,
     magFilter: ref.magFilter,
     anisotropy: ref.anisotropy
@@ -2013,6 +2030,12 @@ export function auraTextureRefSampler(ref: AuraTextureRef): Sampler {
  *   offset' = offset + center − L·center
  */
 export function auraTextureRefTransform(ref: AuraTextureRef): AuraTextureTransform {
+  if (ref.matrix) {
+    const m = ref.matrix;
+    const rotation = Math.atan2(m[1], m[0]);
+    const scale: [number, number] = [Math.hypot(m[0], m[1]), m[4] * Math.cos(rotation) - m[3] * Math.sin(rotation)];
+    return { matrix: m, offset: [m[6], m[7]], scale, rotation };
+  }
   const [sx, sy] = ref.repeat;
   const [cx, cy] = ref.center;
   const [ox, oy] = ref.offset;
@@ -2129,4 +2152,55 @@ export function mergedTransform(
   const sy = Math.hypot(m01, m11);
   const rotation = Math.atan2(m10, m00);
   return { offset: [ox, oy], scale: [sx, sy], rotation };
+}
+
+
+const textureRefreshers = new WeakMap<Material, Array<() => void>>();
+
+/** Refresh immutable sampler bindings and the program's UV-set selection after live handle edits. */
+export function refreshTextureSlots(material: Material): void {
+  const slots = textureRefreshers.get(material);
+  if (slots && !material.disposed) for (const refresh of slots) refresh();
+}
+
+export function trackTextureSlot(
+  material: Material, slot: string, ref: AuraTextureRef, channel?: 0 | 1,
+  authored?: AuraTextureTransform, warn: (message: string) => void = () => {}
+): void {
+  const name = `u_${slot}Texture`;
+  const initial = material.getParameter(name);
+  if (!(initial instanceof TextureBinding) || initial.texture !== auraTextureRefTexture(ref)) return;
+  let previous = "";
+  const refresh = () => {
+    const m = ref.mapping;
+    const mapping = m && m.mode !== "uv" ? [m.mode === "reflection" ? 1 : 2, m.projection === "cube-uv" ? 1 : 0, m.orientation ?? 0, m.refractionRatio ?? 0.98] : [0, 0, 0, 0];
+    const signature = [ref.wrapS, ref.wrapT, ref.wrapR, ref.minFilter, ref.magFilter, ref.anisotropy,
+      ref.repeat, ref.offset, ref.center, ref.rotation, ref.channel, ref.matrix, mapping].join("|");
+    if (signature === previous) return;
+    const binding = resolveAuraTextureRef(ref);
+    const matrix = slot === "baseColor" && material instanceof TexturedPBRMaterial ? ref.matrix : undefined;
+    const transform = mergedTransform(warn, slot, authored, matrix ? { offset: [matrix[6], matrix[7]] } : binding.transform)!;
+    material.setParameter(name, new TextureBinding({ name, texture: binding.texture, sampler: binding.sampler,
+      required: initial.required, expectedDimension: initial.expectedDimension, expectedColorSpace: initial.expectedColorSpace, transform }));
+    material.setParameter(name + "Offset", transform.offset ?? [0, 0]);
+    material.setParameter(name + "Scale", transform.scale ?? [1, 1]);
+    material.setParameter(name + "Rotation", transform.rotation ?? 0);
+    if (material instanceof TexturedPBRMaterial) {
+      material.setParameter(name + "TexCoord", channel ?? ref.channel ?? 0);
+      const wrap = material.getParameter(name + "Wrap");
+      if (Array.isArray(wrap) && wrap[0] !== 3) {
+        const code = (mode: TextureAddressMode) => mode === "repeat" ? 1 : mode === "mirror-repeat" ? 2 : 0;
+        material.setParameter(name + "Wrap", [code(binding.sampler.addressU), code(binding.sampler.addressV)]);
+      }
+      if (slot === "baseColor") {
+        material.setParameter("u_baseColorMapping", mapping);
+        material.setParameter("u_baseColorLinear", matrix ? [matrix[0]-1, matrix[1], matrix[3], matrix[4]-1] : [0, 0, 0, 0]);
+      }
+    }
+    previous = signature;
+  };
+  refresh();
+  const callbacks = textureRefreshers.get(material) ?? [];
+  callbacks.push(refresh);
+  textureRefreshers.set(material, callbacks);
 }

@@ -6,7 +6,7 @@
 import { RenderDeviceError } from "../RenderDevice";
 import { Texture, bytesPerPixel, compressedTextureByteLength, currentTextureDisposeEpoch, getRenderTargetTextureOwner, isCompressedTextureFormat, isFloatColorTextureFormat, type TextureCubeFace, type TextureMipLevel, type TexturePixelData, type TextureUpdateRegion } from "../Texture";
 import { WEBGL_CUBE_FACES } from "../WebGL2Device";
-import { applyTextureBudget, beginTextureBudgetResize, DEFAULT_TEXTURE_BUDGET_POLICY, releaseTextureBudget, reserveTextureBudget, retireTextureBudget, setTextureBudgetResidentBytes, TextureBudgetExceededError } from "../textures/TextureBudget";
+import { applyTextureBudget, beginTextureBudgetResize, DEFAULT_TEXTURE_BUDGET_POLICY, releaseTextureBudget, reserveTextureBudget, retireTextureBudget, textureBudgetResidentBytes, setTextureBudgetResidentBytes, TextureBudgetExceededError } from "../textures/TextureBudget";
 import { resolveCompressedTextureFormatSlot } from "../contracts/textureFormats";
 import { rendererQrFlags } from "../renderer/FrameGraph";
 import type { WebGL2DeviceHost } from "./DeviceHost";
@@ -404,7 +404,7 @@ export class WebGL2TextureRegistry {
   }
 
   /** A depth-only, fully initialized fallback for an absent comparison sampler. */
-  getFallbackDepthTextureHandle(dimension: "2d" | "cube" | "2d-array", compare: "less-equal" | "greater-equal"): WebGLTexture {
+  getFallbackDepthTextureHandle(dimension: "2d" | "cube" | "2d-array", compare: import("../contracts/blend").DepthCompare): WebGLTexture {
     const key = `${dimension}:${compare}`;
     const existing = this.shadowFallbacks.get(key);
     if (existing) return existing;
@@ -447,7 +447,7 @@ export class WebGL2TextureRegistry {
           gl.disable(gl.SCISSOR_TEST);
           gl.disable(gl.RASTERIZER_DISCARD);
           gl.depthMask(true);
-          gl.clearDepth(compare === "greater-equal" ? 0 : 1);
+          gl.clearDepth(compare === "greater-equal" || compare === "greater" ? 0 : 1);
           const faces = dimension === "cube" ? WEBGL_CUBE_FACES : [undefined];
           for (const face of faces) {
             if (dimension === "2d-array") gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, handle, 0, 0);
@@ -746,7 +746,7 @@ export class WebGL2TextureRegistry {
         // original texture. Do not revive that stale fallback during downscale.
         const fallbackLevels = original.fallbackTextureLevels.length === 0 ? [] : completeUploadLevels(texture.fallbackTextureLevels);
         assertLive();
-        if (fallbackLevels.length === 0 || texture.dimension === "cube") {
+        if (fallbackLevels.length !== texture.mipLevelCount) {
           throw new RenderDeviceError(needsOpaqueFallback
             ? "Opaque BC1 RGB blocks need RGBA8 fallback data because WebGL may expose transparent alpha"
             : "Compressed texture format is not supported and no RGBA8 fallback data was provided", "COMPRESSED_TEXTURE_UNSUPPORTED", { label: texture.label, format: texture.format, needsOpaqueFallback });
@@ -772,12 +772,13 @@ export class WebGL2TextureRegistry {
         assertLive();
         setTextureBudgetResidentBytes(original, sourceByteLength(size, texture.generateMipmaps), this.host.device);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, Number(texture.flipY));
+        if (texture.premultiplyAlpha) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
         assertLive();
         submittedStorage = true;
-        gl.texImage2D(gl.TEXTURE_2D, 0, rgba8TextureInternalFormat(gl, texture), gl.RGBA, gl.UNSIGNED_BYTE, texture.source);
+        gl.texImage2D(gl.TEXTURE_2D, 0, rgba8TextureInternalFormat(gl, texture), gl.RGBA, gl.UNSIGNED_BYTE, imageUploadSource(texture.source, texture.premultiplyAlpha));
         assertLive();
         this.sourceSizes.set(original, size);
-        this.configureSourceMips(texture, assertLive);
+        this.configureSourceMips(texture, size, assertLive);
       } else if (texture.dimension === "2d-array" || texture.dimension === "3d") {
         const format = textureUploadFormat(gl, texture);
         const depth = texture.dimension === "3d" ? texture.depth : texture.layers;
@@ -827,7 +828,7 @@ export class WebGL2TextureRegistry {
           throw new RenderDeviceError("WebGL texture upload failed", "TEXTURE_UPLOAD_FAILED", { label: original.label, error: storageError });
         }
         if (data) {
-          gl.texSubImage2D(target, 0, 0, 0, texture.width, texture.height, format.format, format.type, texturePixelUploadData(data, texture.format));
+          gl.texSubImage2D(target, 0, 0, 0, texture.width, texture.height, format.format, format.type, texturePixelUploadData(texture.uploadPixels(data), texture.format));
           assertLive();
         }
         this.setLevelRange(target, levelCount, assertLive);
@@ -842,7 +843,7 @@ export class WebGL2TextureRegistry {
         if (data === null) uploadedBase = null;
         assertLive();
         submittedStorage = true;
-        gl.texImage2D(target, 0, format.internalFormat, texture.width, texture.height, 0, format.format, format.type, data ? texturePixelUploadData(data, texture.format) : null);
+        gl.texImage2D(target, 0, format.internalFormat, texture.width, texture.height, 0, format.format, format.type, data ? texturePixelUploadData(texture.uploadPixels(data), texture.format) : null);
         assertLive();
         if (isFloatColorTextureFormat(texture.format)) {
           this.setLevelRange(target, 1, assertLive);
@@ -871,6 +872,9 @@ export class WebGL2TextureRegistry {
     this.assertTextureUploadLive(original);
     this.assertUploadSucceeded(original);
     this.assertTextureUploadLive(original);
+    if (mode === "compressed" || mode === "fallback") {
+      original.recordCompression(this.host.device, textureBudgetResidentBytes(original, this.host.device), mode === "fallback");
+    }
     this.textureUploadModes.set(original, mode);
     this.textures.set(original, handle);
     this.textureColorSpaces.set(original, colorSpace);
@@ -895,7 +899,7 @@ export class WebGL2TextureRegistry {
     }
     const imageBitmap = Object.prototype.toString.call(source) === "[object ImageBitmap]"
       || (typeof ImageBitmap !== "undefined" && source instanceof ImageBitmap);
-    if (imageBitmap && texture.flipY) {
+    if (imageBitmap && texture.flipY && !texture.premultiplyAlpha) {
       // WebGL ignores UNPACK_FLIP_Y for an ImageBitmap; 4.7.x uploaded it unflipped. Keep that outside strict mode (`A3D_QR_STRICT`
       // still rejects) and say so once, instead of failing the whole mount.
       if (rendererQrFlags(this.host.device).on("A3D_QR_STRICT")) {
@@ -958,7 +962,7 @@ export class WebGL2TextureRegistry {
     assertLive();
   }
 
-  private configureSourceMips(texture: Texture, assertLive: () => void): void {
+  private configureSourceMips(texture: Texture, size: readonly [number, number], assertLive: () => void): void {
     const gl = this.host.gl;
     assertLive();
     if (texture.generateMipmaps) {
@@ -966,6 +970,7 @@ export class WebGL2TextureRegistry {
       assertLive();
       gl.generateMipmap(gl.TEXTURE_2D);
       assertLive();
+      texture.recordSourceWork(0, fullMipCount(...size) - 1, sourceByteLength(size, true) - sourceByteLength(size, false));
     } else this.setLevelRange(gl.TEXTURE_2D, 1, assertLive);
   }
 
@@ -1111,15 +1116,16 @@ export class WebGL2TextureRegistry {
       try {
         if (!resize) setTextureBudgetResidentBytes(texture, sourceByteLength(size, texture.generateMipmaps), this.host.device);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, Number(texture.flipY));
+        if (texture.premultiplyAlpha) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
         assertLive();
         if (oldSize && oldSize[0] === size[0] && oldSize[1] === size[1]) {
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, texture.source);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, imageUploadSource(texture.source, texture.premultiplyAlpha));
         } else {
           redefined = true;
-          gl.texImage2D(gl.TEXTURE_2D, 0, rgba8TextureInternalFormat(gl, texture), gl.RGBA, gl.UNSIGNED_BYTE, texture.source);
+          gl.texImage2D(gl.TEXTURE_2D, 0, rgba8TextureInternalFormat(gl, texture), gl.RGBA, gl.UNSIGNED_BYTE, imageUploadSource(texture.source, texture.premultiplyAlpha));
         }
         assertLive();
-        this.configureSourceMips(texture, assertLive);
+        this.configureSourceMips(texture, size, assertLive);
         this.assertUploadSucceeded(texture);
         assertLive();
         this.sourceSizes.set(texture, size);
@@ -1148,46 +1154,51 @@ export class WebGL2TextureRegistry {
           if (!fullRefresh && texture.getMipRevision(level, face) <= previousRevision) continue;
           const mip = texture.getMipLevel(level, face);
           assertLive();
-          if (mip) this.uploadCompressedRevision(texture, level, face, mip, internalFormat, assertLive);
+          if (mip) this.uploadCompressedRevision(texture, level, face, mip, internalFormat, assertLive, fullRefresh ? -1 : previousRevision);
         }
       }
-    } else if (pendingRegion && uploadRevision === previousRevision + 1 && (texture.dimension === "2d" || texture.dimension === "2d-array")
+    } else if (!texture.premultiplyAlpha && pendingRegion && uploadRevision === previousRevision + 1 && (texture.dimension === "2d" || texture.dimension === "2d-array")
       && this.uploadRetainedRegion(texture, pendingRegion, assertLive)) {
       if (texture.dimension === "2d" && texture.mipLevels.length === 0 && texture.mipLevelCount === 1 && !isFloatColorTextureFormat(texture.format)) {
         this.configureDataMips(texture, assertLive);
       }
-    } else if (texture.dimension === "cube" || texture.mipLevels.length > 0 || texture.mipLevelCount > 1 || texture.dimension === "3d") {
+    } else {
       const format = textureUploadFormat(gl, texture);
       const faces = texture.dimension === "cube" ? WEBGL_CUBE_FACES : [undefined];
-      const fullRefresh = requiresFullMipRefresh(texture, faces, previousRevision, uploadRevision);
+      // Repeated edits to one mip need not force unrelated levels to refresh.
+      const metadataOnly = !faces.some(face => {
+        for (let level = 0; level < texture.mipLevelCount; level++) {
+          if (texture.getMipRevision(level, face) > previousRevision) return true;
+        }
+        return false;
+      });
       for (const face of faces) {
         for (let level = 0; level < texture.mipLevelCount; level += 1) {
           assertLive();
-          if (!fullRefresh && texture.getMipRevision(level, face) <= previousRevision) continue;
+          if (!metadataOnly && texture.getMipRevision(level, face) <= previousRevision) continue;
           const mip = texture.getMipLevel(level, face);
           assertLive();
           if (!mip) continue;
-          if (texture.dimension === "3d" || texture.dimension === "2d-array") {
+          const volume = texture.dimension === "3d" || texture.dimension === "2d-array";
+          const faceTarget = face ? cubeFaceTarget(gl, face) : target;
+          const patches = texture.getMipPatches(level, previousRevision, face);
+          if (patches) {
+            for (const { x, y, z, width, height, depth, data } of patches) {
+              const pixels = texturePixelUploadData(texture.uploadPixels(data), texture.format);
+              if (volume) gl.texSubImage3D(target, level, x, y, z, width, height, depth, format.format, format.type, pixels);
+              else gl.texSubImage2D(faceTarget, level, x, y, width, height, format.format, format.type, pixels);
+              assertLive();
+            }
+          } else if (volume) {
             this.uploadVolumeLevel(texture, level, mip, format, assertLive);
           } else {
-            const faceTarget = face ? cubeFaceTarget(gl, face) : target;
-            gl.texSubImage2D(faceTarget, level, 0, 0, mip.width, mip.height, format.format, format.type, texturePixelUploadData(mip.data, texture.format));
+            gl.texSubImage2D(faceTarget, level, 0, 0, mip.width, mip.height, format.format, format.type, texturePixelUploadData(texture.uploadPixels(mip.data), texture.format));
             assertLive();
           }
+          if (texture.dimension === "2d" && texture.mipLevels.length === 0 && texture.mipLevelCount === 1 && !isFloatColorTextureFormat(texture.format)) {
+            this.configureDataMips(texture, assertLive);
+          }
         }
-      }
-    } else {
-      const format = textureUploadFormat(gl, texture);
-      const data = texture.getMipLevel(0)?.data;
-      assertLive();
-      if (data && texture.dimension === "2d-array") {
-        const mip = texture.getMipLevel(0);
-        assertLive();
-        if (mip) this.uploadVolumeLevel(texture, 0, mip, format, assertLive);
-      } else if (data) {
-        gl.texSubImage2D(target, 0, 0, 0, texture.width, texture.height, format.format, format.type, texturePixelUploadData(data, texture.format));
-        assertLive();
-        if (!isFloatColorTextureFormat(texture.format)) this.configureDataMips(texture, assertLive);
       }
     }
     assertLive();
@@ -1218,13 +1229,18 @@ export class WebGL2TextureRegistry {
     return true;
   }
 
-  private uploadCompressedRevision(texture: Texture, level: number, face: TextureCubeFace | undefined, mip: TextureMipLevel, internalFormat: number, assertLive: () => void): void {
+  private uploadCompressedRevision(texture: Texture, level: number, face: TextureCubeFace | undefined, mip: TextureMipLevel, internalFormat: number, assertLive: () => void, since: number): void {
     const gl = this.host.gl;
     const target = face ? cubeFaceTarget(gl, face) : textureTarget(gl, texture);
     const key = `${face ?? "texture"}:${level}`;
     const initialized = this.compressedLevels.get(texture) ?? new Set<string>();
     if (texture.dimension === "2d-array") {
-      if (initialized.has(key)) gl.compressedTexSubImage3D(target, level, 0, 0, 0, mip.width, mip.height, texture.layers, internalFormat, mip.data);
+      if (initialized.has(key)) {
+        const range = texture.compressedRange(level, since);
+        const stride = mip.data.byteLength / texture.layers;
+        const data = range ? mip.data.subarray(range.start * stride, (range.start + range.count) * stride) : mip.data;
+        gl.compressedTexSubImage3D(target, level, 0, 0, range?.start ?? 0, mip.width, mip.height, range?.count ?? texture.layers, internalFormat, data);
+      }
       else gl.compressedTexImage3D(target, level, internalFormat, mip.width, mip.height, texture.layers, 0, mip.data);
     } else if (initialized.has(key)) {
       gl.compressedTexSubImage2D(target, level, 0, 0, mip.width, mip.height, internalFormat, mip.data);
@@ -1282,11 +1298,20 @@ export class WebGL2TextureRegistry {
   uploadRgba8FallbackTexture(texture: Texture, fallbackLevels: readonly { readonly width: number; readonly height: number; readonly data: TexturePixelData }[], assertLive: () => void = () => this.assertTextureUploadLive(texture)): void {
     const gl = this.host.gl;
     const target = textureTarget(gl, texture);
-    const internalFormat = texture.dimension === "2d-array" && texture.colorSpace === "linear" ? gl.RGBA8 : rgba8TextureInternalFormat(gl, texture);
+    const half = texture.fallbackFormat === "rgba16f";
+    const type = half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+    const internalFormat = half ? gl.RGBA16F : texture.dimension === "2d-array" && texture.colorSpace === "linear" ? gl.RGBA8 : rgba8TextureInternalFormat(gl, texture);
     for (const [levelIndex, level] of fallbackLevels.entries()) {
       assertLive();
-      if (texture.dimension === "2d-array") gl.texImage3D(target, levelIndex, internalFormat, level.width, level.height, texture.layers, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixelUploadData(level.data, "rgba8"));
-      else gl.texImage2D(target, levelIndex, internalFormat, level.width, level.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixelUploadData(level.data, "rgba8"));
+      const pixels = texturePixelUploadData(level.data, texture.fallbackFormat);
+      if (texture.dimension === "cube") {
+        const stride = level.width * level.height * 4;
+        WEBGL_CUBE_FACES.forEach((face, i) => {
+          assertLive();
+          gl.texImage2D(cubeFaceTarget(gl, face), levelIndex, internalFormat, level.width, level.height, 0, gl.RGBA, type, level.data.subarray(i * stride, (i + 1) * stride));
+        });
+      } else if (texture.dimension === "2d-array") gl.texImage3D(target, levelIndex, internalFormat, level.width, level.height, texture.layers, 0, gl.RGBA, type, pixels);
+      else gl.texImage2D(target, levelIndex, internalFormat, level.width, level.height, 0, gl.RGBA, type, pixels);
       assertLive();
     }
     this.setLevelRange(target, fallbackLevels.length, assertLive);
@@ -1349,6 +1374,7 @@ export class WebGL2TextureRegistry {
   private forgetTextureHandle(texture: Texture): WebGLTexture | undefined {
     const handle = this.textures.get(texture);
     this.textures.delete(texture);
+    texture.recordCompression(this.host.device);
     this.textureUploadModes.delete(texture);
     this.textureUploadRevisions.delete(texture);
     this.sourceSizes.delete(texture);
@@ -1531,6 +1557,24 @@ function shouldGenerateDataMipmaps(texture: Texture): boolean {
 function shouldAutoGenerateMipmaps(texture: Texture): boolean | undefined {
   if (texture.dimension !== "2d" || texture.mipLevels.length > 0 || texture.mipLevelCount > 1 || isCompressedTextureFormat(texture.format)) return undefined;
   return texture.source ? texture.generateMipmaps : shouldGenerateDataMipmaps(texture);
+}
+
+// ImageBitmap ignores WebGL unpack flags. A canvas supplies premultiplied pixels
+// and preserves the normal UNPACK_FLIP_Y_WEBGL path for these views.
+function imageUploadSource(source: TexImageSource, premultiply: boolean): TexImageSource {
+  if (!premultiply || typeof ImageBitmap === "undefined" || !(source instanceof ImageBitmap)) return source;
+  const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(source.width, source.height)
+    : typeof document !== "undefined" ? document.createElement("canvas") : undefined;
+  if (canvas) {
+    canvas.width = source.width;
+    canvas.height = source.height;
+    const context = canvas.getContext("2d");
+    if (context && "drawImage" in context) {
+      context.drawImage(source, 0, 0);
+      return canvas;
+    }
+  }
+  throw new RenderDeviceError("Premultiplied ImageBitmap upload requires a 2D canvas", "UNSUPPORTED_TEXTURE_FORMAT");
 }
 
 function sourceDimensions(texture: Texture): readonly [number, number] {

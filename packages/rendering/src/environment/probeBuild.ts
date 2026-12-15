@@ -408,13 +408,23 @@ export function buildRoomFaces(faceSize: number, exposure = NEUTRAL_ROOM_EXPOSUR
   return faces;
 }
 
-/** 90° perspective view-projection for cube capture at `position`. Row-major, GL clip space. */
+/** 90° perspective view-projection for cube capture at `position`. Column-major, GL clip space. */
 export function cubeFaceViewProjection(
   face: 0 | 1 | 2 | 3 | 4 | 5,
   position: readonly [number, number, number] = [0, 0, 0],
   near = 0.05,
   far = 100
 ): Float32Array {
+  return cubeFaceCamera(face, position, near, far).viewProjection;
+}
+
+/** Separate camera transforms for standalone materials that bind view and projection individually. */
+export function cubeFaceCamera(
+  face: 0 | 1 | 2 | 3 | 4 | 5,
+  position: readonly [number, number, number] = [0, 0, 0],
+  near = 0.05,
+  far = 100
+) {
   const basis = CUBE_FACE_BASIS; // GL face basis: up = −V, right = U
   const [n, ux, vx] = basis[face]!;
   // view = lookAt along +n with up derived from the face basis (vx is "down" on the face).
@@ -450,7 +460,7 @@ export function cubeFaceViewProjection(
       out[c * 4 + r] = s;
     }
   }
-  return out;
+  return { viewMatrix: new Float32Array(view), projectionMatrix: new Float32Array(proj), viewProjection: out };
 }
 
 

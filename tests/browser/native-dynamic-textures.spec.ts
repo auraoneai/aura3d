@@ -59,7 +59,7 @@ async function makeRenderer(backend) {
   // WebGPU: observe every native GPUTexture the selected device allocates and
   // destroys. The real adapter and device are used; only their texture factory
   // is instrumented, so presentation and validation stay native.
-  let webgpu;
+  let webgpu, producerDevice;
   if (backend === "webgpu" && navigator.gpu) {
     const gpu = navigator.gpu;
     webgpu = {
@@ -70,7 +70,7 @@ async function makeRenderer(backend) {
         if (!adapter) return adapter;
         const requestDevice = adapter.requestDevice.bind(adapter);
         adapter.requestDevice = async (descriptor) => {
-          const native = await requestDevice(descriptor);
+          const native = producerDevice = await requestDevice(descriptor);
           const createGpuTexture = native.createTexture.bind(native);
           native.createTexture = (textureDescriptor) => {
             const handle = createGpuTexture(textureDescriptor);
@@ -106,11 +106,11 @@ async function makeRenderer(backend) {
     return current.pipeline;
   };
   return {
-    canvas, device,
+    canvas, device, producerDevice,
     nativeTexture(tex) { return device.getNativeTexture ? device.getNativeTexture(tex) : createdHandles.at(-1); },
-    async sample(tex, coord = [0.5, 0.5, 0], lod = 0) {
+    async sample(tex, coord = [0.5, 0.5, 0], lod = 0, sampling = sampler) {
       const pipeline = pipelineFor(tex.dimension);
-      const uniforms = new Map([["u_texture", new TextureBinding({ name: "u_texture", texture: tex, sampler, required: true })],
+      const uniforms = new Map([["u_texture", new TextureBinding({ name: "u_texture", texture: tex, sampler: sampling, required: true })],
         ["u_coord", coord], ["u_lod", lod]]);
       device.beginFrame(4, 4);
       try {
@@ -188,14 +188,15 @@ async function canvasChanges(backend) {
   ctx.fillStyle = "#ff0000"; ctx.fillRect(0, 0, 2, 1);
   ctx.fillStyle = "#0000ff"; ctx.fillRect(0, 1, 2, 1);
   const handle = textureApi.canvas({ canvas: source, colorSpace: "linear", flipY: true });
-  handle.generateMipmaps = false;
   try {
     const top = await renderer.sample(handle.texture, [0.25, 0.75, 0]);
     const bottom = await renderer.sample(handle.texture, [0.25, 0.25, 0]);
     const storage = renderer.nativeTexture(handle.texture);
-    ctx.fillStyle = "#00ff00"; ctx.fillRect(0, 1, 2, 1); handle.needsUpdate = true;
+    ctx.fillStyle = "#00ff00"; ctx.fillRect(0, 1, 1, 1); handle.needsUpdate = true;
     const changed = await renderer.sample(handle.texture, [0.25, 0.25, 0]);
     const untouched = await renderer.sample(handle.texture, [0.25, 0.75, 0]);
+    const upperRight = await renderer.sample(handle.texture, [0.75, 0.75, 0]);
+    const lowerRight = await renderer.sample(handle.texture, [0.75, 0.25, 0]);
     const storageReused = renderer.nativeTexture(handle.texture) === storage;
     source.width = 4; source.height = 4; ctx = source.getContext("2d");
     ctx.fillStyle = "#ff00ff"; ctx.fillRect(0, 0, 4, 4); handle.needsUpdate = true;
@@ -203,16 +204,18 @@ async function canvasChanges(backend) {
     const dimensions = [source.width, source.height];
     handle.dispose();
     const cleanup = await renderer.dispose();
-    return { top, bottom, changed, untouched, resized, dimensions, storageReused, disposed: handle.texture.disposed, cleanup };
+    return { top, bottom, changed, untouched, upperRight, lowerRight, costs: handle.texture.sourceUploadCosts, resized, dimensions, storageReused, disposed: handle.texture.disposed, cleanup };
   } catch (error) { handle.dispose(); await renderer.dispose().catch(() => {}); throw error; }
 }
 
 async function subresources(backend) {
   const renderer = await makeRenderer(backend);
-  const array = new Texture({ width: 2, height: 2, dimension: "2d-array", layers: 2, mipLevelCount: 2,
-    data: new Uint8Array([...fill(red, 4), ...fill(blue, 4)]), colorSpace: "linear", generateMipmaps: false });
+  const array = new Texture({ width: 2, height: 2, dimension: "2d-array", layers: 3, mipLevelCount: 2,
+    data: new Uint8Array([...fill(red, 4), ...fill(blue, 4), ...fill(red, 4)]), colorSpace: "linear", generateMipmaps: false });
   const volume = new Texture({ width: 2, height: 2, depth: 2, dimension: "3d", mipLevelCount: 2,
     data: new Uint8Array([...fill(red, 4), ...fill(blue, 4)]), colorSpace: "linear", generateMipmaps: false });
+  const tile = new Texture({ width: 4, height: 4, generateMipmaps: false,
+    data: new Uint8Array(Array.from({ length: 16 }, (_, i) => color((i % 4) * 85, Math.floor(i / 4) * 85, 0)).flat()) });
   try {
     const array0 = await renderer.sample(array, [0.25, 0.25, 0]);
     const array1 = await renderer.sample(array, [0.25, 0.25, 1]);
@@ -220,23 +223,44 @@ async function subresources(backend) {
     const arrayChanged = await renderer.sample(array, [0.25, 0.25, 1]);
     const arrayOtherLayer = await renderer.sample(array, [0.25, 0.25, 0]);
     const arrayOtherPixel = await renderer.sample(array, [0.75, 0.75, 1]);
-    array.updateMip(1, new Uint8Array([...yellow, ...magenta]));
+    array.updateMip(1, new Uint8Array([...yellow, ...magenta, ...blue]));
     const arrayMip0 = await renderer.sample(array, [0.5, 0.5, 0], 1);
     const arrayMip1 = await renderer.sample(array, [0.5, 0.5, 1], 1);
     const baseAfterMip = await renderer.sample(array, [0.25, 0.25, 1]);
+    array.updateLayers([{ layer: 0, data: fill(yellow, 4) }, { layer: 2, data: fill(magenta, 4) }]);
+    const batch = [];
+    for (let layer = 0; layer < 3; layer++) batch.push(await renderer.sample(array, [0.25, 0.25, layer]));
     const volumeFront = await renderer.sample(volume, [0.25, 0.25, 0.25]);
     const volumeBack = await renderer.sample(volume, [0.25, 0.25, 0.75]);
     volume.updateMip(1, new Uint8Array(green));
     const volumeMip = await renderer.sample(volume, [0.5, 0.5, 0.5], 1);
     const volumeBase = await renderer.sample(volume, [0.25, 0.25, 0.75]);
+    const wrapped = [], wrappedW = [];
+    const modes = ["clamp-to-edge", "repeat", "mirror-repeat"];
+    for (const addressU of modes) {
+      for (const addressV of modes) {
+        const nearest = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressU, addressV });
+        for (const uv of [-0.375, 1.375]) wrapped.push(await renderer.sample(tile, [uv, uv, 0], 0, nearest));
+      }
+    }
+    for (const addressW of [undefined, ...modes]) {
+      const nearest = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressV: "repeat", addressW });
+      for (const z of [-0.25, 1.25]) wrappedW.push(await renderer.sample(volume, [0.25, 0.25, z], 0, nearest));
+    }
+    volume.updateMip(0, new Uint8Array(yellow), { region: { x: 0, y: 0, z: 1, width: 1, height: 1, depth: 1 } });
+    const box = [];
+    for (const z of [0.25, 0.75]) for (const y of [0.25, 0.75]) for (const x of [0.25, 0.75]) {
+      box.push(await renderer.sample(volume, [x, y, z]));
+    }
+    const mipAfterBox = await renderer.sample(volume, [0.5, 0.5, 0.5], 1);
     let invalidRegion = false, invalidMip = false, invalidBlock = false;
     try { array.update(new Uint8Array(green), { x: 2, y: 0, width: 1, height: 1, layer: 0 }); } catch { invalidRegion = true; }
     try { volume.updateMip(1, new Uint8Array(8)); } catch { invalidMip = true; }
     try { new Texture({ width: 4, height: 4, format: "etc2-rgb8unorm", mipLevels: [{ width: 4, height: 4, data: new Uint8Array(7) }] }); } catch { invalidBlock = true; }
-    array.dispose(); volume.dispose();
-    return { array0, array1, arrayChanged, arrayOtherLayer, arrayOtherPixel, arrayMip0, arrayMip1, baseAfterMip,
+    array.dispose(); volume.dispose(); tile.dispose();
+    return { wrapped, wrappedW, batch, box, mipAfterBox, array0, array1, arrayChanged, arrayOtherLayer, arrayOtherPixel, arrayMip0, arrayMip1, baseAfterMip,
       volumeFront, volumeBack, volumeMip, volumeBase, invalidRegion, invalidMip, invalidBlock, cleanup: await renderer.dispose() };
-  } catch (error) { array.dispose(); volume.dispose(); await renderer.dispose().catch(() => {}); throw error; }
+  } catch (error) { array.dispose(); volume.dispose(); tile.dispose(); await renderer.dispose().catch(() => {}); throw error; }
 }
 
 async function compressedCube() {
@@ -289,21 +313,69 @@ async function videoChanges(backend) {
   let renderer, handle;
   try {
     renderer = await makeRenderer(backend);
-    await video.play(); await nextVideoFrame(video);
+    const track = stream.getVideoTracks()[0];
+    const present = async (color) => {
+      const presented = nextVideoFrame(video);
+      ctx.fillStyle = color; ctx.fillRect(0, 0, 16, 16);
+      track.requestFrame?.();
+      await presented;
+    };
+    await video.play();
+    await present("#ff0000");
     handle = textureApi.video({ video, colorSpace: "linear" });
-    const firstTime = video.currentTime, first = await renderer.sample(handle.texture);
-    ctx.fillStyle = "#0000ff"; ctx.fillRect(0, 0, 16, 16);
-    let secondTime = firstTime;
-    for (let attempt = 0; attempt < 8 && secondTime <= firstTime; attempt++) { await nextVideoFrame(video); secondTime = video.currentTime; }
-    // A decoded frame after repaint is required; sampling itself polls revision.
-    await nextVideoFrame(video); secondTime = video.currentTime;
+    let uploads = 0;
+    handle.texture.onSourceUploaded = () => { uploads++; };
+    const first = await renderer.sample(handle.texture);
+    await present("#00ff00");
     const second = await renderer.sample(handle.texture);
+    video.pause();
+    const paused = await renderer.sample(handle.texture);
+    const pausedAgain = await renderer.sample(handle.texture);
     handle.dispose();
-    video.pause(); video.srcObject = null; stream.getTracks().forEach((track) => track.stop());
-    return { first, second, firstTime, secondTime, stopped: stream.getTracks().every((track) => track.readyState === "ended"),
+    video.srcObject = null; stream.getTracks().forEach((track) => track.stop());
+    return { first, second, paused, pausedAgain, uploads, stopped: stream.getTracks().every((track) => track.readyState === "ended"),
       disposed: handle.texture.disposed, cleanup: await renderer.dispose() };
   } catch (error) {
     handle?.dispose(); video.pause(); video.srcObject = null; stream.getTracks().forEach((track) => track.stop()); await renderer?.dispose().catch(() => {}); throw error;
+  }
+}
+
+async function externalChanges() {
+  const renderer = await makeRenderer("webgpu");
+  const { producerDevice, device } = renderer;
+  const native = producerDevice.createTexture({ size: [1, 1], format: "rgba8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  let generation = device.generation, handle;
+  let copies = 0, destroys = 0;
+  const destroy = native.destroy.bind(native);
+  native.destroy = () => { destroys++; destroy(); };
+  const encoder = producerDevice.createCommandEncoder.bind(producerDevice);
+  producerDevice.createCommandEncoder = (...args) => {
+    const commands = encoder(...args);
+    const copy = commands.copyTextureToTexture.bind(commands);
+    commands.copyTextureToTexture = (src, dst, size) => {
+      if (src.texture === native || dst.texture === native) copies++;
+      return copy(src, dst, size);
+    };
+    return commands;
+  };
+  try {
+    const update = color => producerDevice.queue.writeTexture({ texture: native }, new Uint8Array(color), {}, [1, 1]);
+    update(red);
+    handle = textureApi.external({ device, producerDevice, native, generation, currentGeneration: () => generation });
+    const first = await renderer.sample(handle.texture);
+    update(green);
+    const second = await renderer.sample(handle.texture);
+    const sameNative = renderer.nativeTexture(handle.texture) === native;
+    generation++;
+    let staleRejected = false;
+    try { renderer.nativeTexture(handle.texture); } catch (error) { staleRejected = /stale/i.test(error.message); }
+    handle.dispose();
+    const engineDestroys = destroys;
+    destroy();
+    return { first, second, copies, engineDestroys, sameNative, staleRejected, cleanup: await renderer.dispose() };
+  } catch (error) {
+    handle?.dispose(); destroy(); await renderer.dispose().catch(() => {}); throw error;
   }
 }
 
@@ -359,6 +431,7 @@ window.runNativeDynamicTextures = async (backend, probe) => {
   if (probe === "canvas") return canvasChanges(backend);
   if (probe === "subresources") return subresources(backend);
   if (probe === "video") return videoChanges(backend);
+  if (probe === "external") return externalChanges();
   if (probe === "app-isolation") return appIsolation(backend);
   if (probe === "compressed-cube") return compressedCube();
   throw new Error("Unknown probe: " + probe);
@@ -437,7 +510,8 @@ function expectCleanup(value: unknown): void {
 }
 
 for (const backend of ["webgl2", "webgpu"] as const) {
-  for (const probe of ["data", "canvas", "subresources", "video", "app-isolation"] as const) {
+  for (const probe of ["data", "canvas", "subresources", "video", "app-isolation", "external"] as const) {
+    if (probe === "external" && backend !== "webgpu") continue;
     test(`${backend}: dynamic ${probe} reaches sampled pixels and releases owned resources`, async ({ page }, testInfo) => {
       test.setTimeout(120_000);
       const errors: string[] = [];
@@ -465,19 +539,35 @@ for (const backend of ["webgl2", "webgpu"] as const) {
       } else if (probe === "canvas") {
         expectPixel(result.top, expected.red); expectPixel(result.bottom, expected.blue);
         expectPixel(result.changed, expected.green); expectPixel(result.untouched, expected.red);
+        expectPixel(result.upperRight, expected.red); expectPixel(result.lowerRight, expected.blue);
         expectPixel(result.resized, expected.magenta);
+        expect(result.costs).toEqual({ readbackCount: backend === "webgpu" ? 7 : 0,
+          readbackBytes: backend === "webgpu" ? 124 : 0, generatedMipLevels: 4, generatedMipBytes: 28 });
         expect(result).toMatchObject({ dimensions: [4, 4], storageReused: true, disposed: true });
       } else if (probe === "subresources") {
         expectPixel(result.array0, expected.red); expectPixel(result.array1, expected.blue);
         expectPixel(result.arrayChanged, expected.green); expectPixel(result.arrayOtherLayer, expected.red);
         expectPixel(result.arrayOtherPixel, expected.blue); expectPixel(result.arrayMip0, expected.yellow);
         expectPixel(result.arrayMip1, expected.magenta); expectPixel(result.baseAfterMip, expected.green);
+        expect(result.batch).toEqual([expected.yellow, expected.green, expected.magenta]);
+        const indices = [[0, 3], [2, 1], [1, 2]];
+        expect(result.wrapped).toEqual(indices.flatMap(u => indices.flatMap(v =>
+          [0, 1].map(i => [u[i]! * 85, v[i]! * 85, 0, 255]))));
+        expect(result.wrappedW).toEqual([expected.red, expected.blue, expected.red, expected.blue,
+          expected.blue, expected.red, expected.red, expected.blue]);
+        expect(result.box).toEqual([expected.red, expected.red, expected.red, expected.red,
+          expected.yellow, expected.blue, expected.blue, expected.blue]);
+        expect(result.mipAfterBox).toEqual(expected.green);
         expectPixel(result.volumeFront, expected.red); expectPixel(result.volumeBack, expected.blue);
         expectPixel(result.volumeMip, expected.green); expectPixel(result.volumeBase, expected.blue);
         expect(result).toMatchObject({ invalidRegion: true, invalidMip: true, invalidBlock: true });
+      } else if (probe === "external") {
+        expectPixel(result.first, expected.red); expectPixel(result.second, expected.green);
+        expect(result).toMatchObject({ copies: 0, engineDestroys: 0, sameNative: true, staleRejected: true });
       } else if (probe === "video") {
-        expectPixel(result.first, expected.red, 24); expectPixel(result.second, expected.blue, 24);
-        expect(result.secondTime as number).toBeGreaterThan(result.firstTime as number);
+        expectPixel(result.first, expected.red, 24); expectPixel(result.second, expected.green, 24);
+        expectPixel(result.paused, expected.green, 24); expectPixel(result.pausedAgain, expected.green, 24);
+        expect(result.uploads).toBe(2);
         expect(result).toMatchObject({ stopped: true, disposed: true });
       } else {
         const red = result.first as number[], blue = result.second as number[], green = result.firstChanged as number[];

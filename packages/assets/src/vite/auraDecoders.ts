@@ -1,6 +1,7 @@
 /** Vite deployment of Aura3D's optional same-origin decoder assets. */
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { cp, copyFile, mkdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import type { AuraDecoderManifest } from "../DecoderManifest.js";
@@ -27,6 +28,23 @@ const MODULE_CODECS: Readonly<Record<string, { source: string; name: string }>> 
   [path.join("basis", "basis_transcoder.mjs")]: { source: path.join("basis", "basis_transcoder.js"), name: "BASIS" },
   [path.join("draco", "draco_decoder.mjs")]: { source: path.join("draco", "draco_decoder.js"), name: "DracoDecoderModule" }
 };
+
+// The glTF-only WASM omits point clouds. Publish the full Apache-2.0
+// decoder from the installed draco3d dependency beside its glTF sibling.
+const FULL_DRACO_MODULE = path.join("draco", "standalone.mjs");
+const FULL_DRACO_WASM = path.join("draco", "standalone.wasm");
+function standaloneDecoderFile(relative: string): string | Uint8Array | undefined {
+  if (relative !== FULL_DRACO_MODULE && relative !== FULL_DRACO_WASM) return undefined;
+  const resolve = createRequire(import.meta.url).resolve;
+  if (relative === FULL_DRACO_WASM) return readFileSync(resolve("draco3d/draco_decoder.wasm"));
+  const source = readFileSync(resolve("draco3d/draco_decoder_nodejs.js"), "utf8");
+  return `// Google Draco 1.5.7, Apache-2.0 (LICENSE.txt). Aura3D added ESM bindings.
+const module = undefined, exports = undefined, define = undefined, process = undefined;
+const importScripts = globalThis.importScripts ?? (() => { throw new TypeError("importScripts unavailable"); });
+${source}
+export default DracoDecoderModule;
+`;
+}
 
 const MIME: Readonly<Record<string, string>> = {
   ".js": "text/javascript",
@@ -260,7 +278,7 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
         return;
       }
       const worker = request.relative === path.join("basis", "ktx2.worker.js");
-      const moduleCodec = root() === VENDOR_ROOT ? moduleCodecSource(request.relative) : undefined;
+      const moduleCodec = root() === VENDOR_ROOT ? (standaloneDecoderFile(request.relative) ?? moduleCodecSource(request.relative)) : undefined;
       if (moduleCodec !== undefined) {
         res.statusCode = 200;
         res.setHeader("Content-Type", request.mime);
@@ -365,6 +383,11 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
         const source = moduleCodecSource(relative);
         if (source === undefined) throw new Error(`Missing module decoder source ${codec.source}`);
         await writeFile(path.join(target, relative), source);
+      }
+      if (selected.has("draco")) {
+        for (const relative of [FULL_DRACO_MODULE, FULL_DRACO_WASM]) {
+          await writeFile(path.join(target, relative), standaloneDecoderFile(relative)!);
+        }
       }
       if (selected.has("basis")) {
         const destination = path.join(target, "basis", "ktx2.worker.js");

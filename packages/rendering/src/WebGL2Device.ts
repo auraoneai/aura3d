@@ -1,3 +1,4 @@
+import { describeDepthAttachment } from "./DepthBinding";
 import { cellScale, COLOR_CELLS_GLSL } from "./post/ColorCells";
 import { stereoUniforms, type StereoComposite, STEREO_GLSL } from "./post/StereoComposite";
 import { FIRST_SHARED_UNIFORM, MAX_SHARED_UNIFORMS } from "./UniformsGroup";
@@ -3298,7 +3299,7 @@ export class WebGL2Device implements RenderDevice {
     }
 
     const depthTexture = depthTextureHandle
-      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", label: `${descriptor.label ?? "render-target"}-depth`, renderAttachment: true })
+      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment: describeDepthAttachment(descriptor, floatDepth, depthStorage.stencil), label: `${descriptor.label ?? "render-target"}-depth`, renderAttachment: true })
       : undefined;
     const target = new WebGL2RenderTarget(
       this.nextId++,
@@ -3547,35 +3548,36 @@ export class WebGL2Device implements RenderDevice {
         if (!depthTextureHandle) {
           throw new RenderDeviceError("Failed to allocate WebGL render target", "WEBGL_ALLOCATION_FAILED", { label });
         }
+        const depthTarget = dimension === "3d" ? gl.TEXTURE_2D_ARRAY : textureTarget;
         depthTexture = new Texture({
           width: descriptor.width,
           height: descriptor.height,
-          format: "depth24",
+          format: "depth24", depthAttachment: describeDepthAttachment(descriptor, floatDepth, depthStorage.stencil),
           label: `${label}-depth`,
-          dimension,
+          dimension: dimension === "3d" ? "2d-array" : dimension,
           layers: dimension === "2d" ? undefined : layerCount,
           renderAttachment: true
         });
-        gl.bindTexture(textureTarget, depthTextureHandle);
-        gl.texParameteri(textureTarget, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(textureTarget, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindTexture(depthTarget, depthTextureHandle);
+        gl.texParameteri(depthTarget, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(depthTarget, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(depthTarget, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(depthTarget, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         if (depthCompare) {
-          gl.texParameteri(textureTarget, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-          gl.texParameteri(textureTarget, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+          gl.texParameteri(depthTarget, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+          gl.texParameteri(depthTarget, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
         }
         const exactDepth = floatDepth || namedDepth !== undefined;
         const internalFormat = exactDepth ? depthStorage.internalFormat : hasStencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24;
         const pixelFormat = exactDepth ? depthStorage.format : hasStencil ? gl.DEPTH_STENCIL : gl.DEPTH_COMPONENT;
         const pixelType = exactDepth ? depthStorage.type : hasStencil ? gl.UNSIGNED_INT_24_8 : gl.UNSIGNED_INT;
         submittedStorage = true;
-        if (dimension === "2d-array") {
-          gl.texImage3D(textureTarget, 0, internalFormat, descriptor.width, descriptor.height, layerCount, 0, pixelFormat, pixelType, null);
+        if (dimension === "2d-array" || dimension === "3d") {
+          gl.texImage3D(depthTarget, 0, internalFormat, descriptor.width, descriptor.height, layerCount, 0, pixelFormat, pixelType, null);
         } else if (dimension === "cube") {
-          gl.texStorage2D(textureTarget, 1, internalFormat, descriptor.width, descriptor.height);
+          gl.texStorage2D(depthTarget, 1, internalFormat, descriptor.width, descriptor.height);
         } else {
-          gl.texImage2D(textureTarget, 0, internalFormat, descriptor.width, descriptor.height, 0, pixelFormat, pixelType, null);
+          gl.texImage2D(depthTarget, 0, internalFormat, descriptor.width, descriptor.height, 0, pixelFormat, pixelType, null);
         }
       }
 
@@ -3614,7 +3616,7 @@ export class WebGL2Device implements RenderDevice {
           const depthAttachment = hasStencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
           if (dimension === "cube") {
             gl.framebufferTexture2D(gl.FRAMEBUFFER, depthAttachment, gl.TEXTURE_CUBE_MAP_POSITIVE_X + layer, depthTextureHandle, 0);
-          } else if (dimension === "2d-array") {
+          } else if (dimension === "2d-array" || dimension === "3d") {
             gl.framebufferTextureLayer(gl.FRAMEBUFFER, depthAttachment, depthTextureHandle, 0, layer);
           } else {
             gl.framebufferTexture2D(gl.FRAMEBUFFER, depthAttachment, gl.TEXTURE_2D, depthTextureHandle, 0);
@@ -3696,7 +3698,7 @@ export class WebGL2Device implements RenderDevice {
         gl,
         {
           dimension,
-          layers: layerCount > 1 ? layerCount : undefined,
+          layers: dimension === "2d" ? undefined : layerCount,
           depthOnly: descriptor.depthOnly,
           colorTextures: colorTextures.length > 1 ? colorTextures : undefined,
           extraColorHandles: colorHandles.slice(1),
@@ -3708,7 +3710,7 @@ export class WebGL2Device implements RenderDevice {
         }
       );
       target.onDispose = () => this.forgetRenderTargetTextures(target);
-      if (layerCount > 1) {
+      if (dimension !== "2d") {
         const children: RenderTarget[] = layerFramebuffers.map(
           (framebuffer, layer) =>
             new WebGL2RenderTarget(
@@ -3965,7 +3967,10 @@ export class WebGL2Device implements RenderDevice {
     try {
       if (read.mipLevel) readMip = this.transferFramebuffer(source, read.mipLevel);
       if (write.mipLevel) drawMip = this.transferFramebuffer(destination, write.mipLevel);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readMip ?? (source.sampleCount > 1 ? source.drawFramebuffer : source.framebuffer));
+      // A multisample blit cannot translate its rectangle. Resolve first, then
+      // copy from the single-sample image (also valid after MSAA discard).
+      if (source.sampleCount > 1) this.resolveMultisampleTarget(source);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readMip ?? source.framebuffer);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, drawMip ?? destination.drawFramebuffer);
       if (aspect === "color") {
         sourceReadBuffer = gl.getParameter(gl.READ_BUFFER) as GLenum;

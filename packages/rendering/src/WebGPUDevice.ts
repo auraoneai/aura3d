@@ -1,3 +1,4 @@
+import { describeDepthAttachment, depthBindingError, depthBindings, isDepthBindingKind } from "./DepthBinding";
 import { validateMotionVelocity } from "./post/LensInputs";
 import { applyOutputWgsl } from "./ShaderTemplateHooks";
 import { cellScale, COLOR_CELLS_WGSL } from "./post/ColorCells";
@@ -116,7 +117,7 @@ import { parseCubeLut } from "./post/CubeLut";
 import type { LutTexture3D } from "./post/PostGraph";
 import type { FrameContributorContext } from "./contracts/frameGraph";
 import type { Sampler, TextureMagFilter, TextureMinFilter } from "./Sampler";
-import { Texture, bytesPerPixel, claimRenderTargetTextureOwner, compressedTextureByteLength, getRenderTargetTextureOwner, isCompressedTextureFormat, type TextureCubeFace, type TextureFormat, type TexturePixelData } from "./Texture";
+import { Texture, bytesPerPixel, claimRenderTargetTextureOwner, compressedLayout, compressedTextureByteLength, getRenderTargetTextureOwner, isCompressedTextureFormat, type TextureCubeFace, type TextureFormat, type TexturePixelData } from "./Texture";
 import { decodeTextureStorage, isColorTextureFormat, isIntegerTextureFormat, textureFormatInfo, type RenderTargetFormatSupport, type RenderTargetPixels } from "./textures/TextureFormatInfo";
 import { assertWebGPURenderable, webgpuClearValue, webgpuColorFormatName, webgpuDepthFormatHasStencil, webgpuFormatResolvable, webgpuNamedDepthFormat, webgpuRenderTargetFormatSupport } from "./webgpu/ColorFormats";
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
@@ -585,6 +586,7 @@ export interface WebGPUTextureLike {
 }
 
 export interface WebGPUSamplerDescriptorLike {
+  readonly compare?: import("./contracts/blend").DepthCompare;
   readonly minFilter?: "nearest" | "linear";
   readonly magFilter?: "nearest" | "linear";
   readonly mipmapFilter?: "nearest" | "linear";
@@ -711,7 +713,7 @@ export interface WebGPUBindGroupLayoutEntryLike {
   readonly binding: number;
   readonly visibility: number;
   readonly buffer?: { readonly type: "uniform" | "storage" | "read-only-storage" };
-  readonly sampler?: { readonly type: "filtering" | "non-filtering" };
+  readonly sampler?: { readonly type: "filtering" | "non-filtering" | "comparison" };
   readonly texture?: { readonly sampleType: "float" | "unfilterable-float" | "depth" | "uint" | "sint"; readonly viewDimension: "2d" | "2d-array" | "3d" | "cube"; readonly multisampled?: boolean };
   readonly storageTexture?: { readonly access: "write-only" | "read-only"; readonly format: string; readonly viewDimension: "2d" };
 }
@@ -759,6 +761,7 @@ export interface WebGPUCommandEncoderLike {
 }
 
 export interface WebGPUImageCopyTextureLike {
+  readonly premultipliedAlpha?: boolean;
   readonly texture: WebGPUTextureLike;
   readonly mipLevel?: number;
   readonly origin?: {
@@ -884,7 +887,7 @@ export interface WebGPUDeviceOptions {
 /** Device-local streaming contract; kept structural to avoid an assets dependency. */
 export interface WebGPUResidencyMip {
   readonly data: TexturePixelData;
-  readonly fallbackData?: Uint8Array;
+  readonly fallbackData?: Uint8Array | Uint16Array;
 }
 export interface WebGPUResidencySource {
   readonly texture: object;
@@ -2447,10 +2450,10 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("Texture changed after streaming preparation", "WEBGPU_RESIDENCY_SOURCE_INVALID");
     }
     if (!Number.isInteger(count) || count < 1 || count > source.levels.length) throw new RenderDeviceError("Invalid texture streaming mip count", "WEBGPU_RESIDENCY_SOURCE_INVALID");
-    const fallback = needsNativeCompressedFallback(texture.format, this.device.features);
+    const fallback = needsNativeCompressedFallback(texture.format, this.device.features, source.levels[source.levels.length - count]!);
     let bytes = 0;
     for (const level of source.levels.slice(-count)) {
-      bytes += fallback ? level.width * level.height * 4 : isCompressedTextureFormat(texture.format)
+      bytes += fallback ? level.width * level.height * bytesPerPixel(texture.fallbackFormat) : isCompressedTextureFormat(texture.format)
         ? compressedTextureByteLength(level.width, level.height, texture.format) : level.width * level.height * bytesPerPixel(texture.format);
       if (!Number.isSafeInteger(bytes)) throw new TextureBudgetExceededError("Streamed texture allocation exceeds safe byte accounting.");
     }
@@ -2483,8 +2486,8 @@ export class WebGPUDevice implements RenderDevice {
       || levels.some((level, index) => level.level !== firstIndex + index)) {
       throw new RenderDeviceError("Texture streaming mip tail is invalid or exceeds device limits", "WEBGPU_RESIDENCY_SOURCE_INVALID");
     }
-    const fallback = needsNativeCompressedFallback(texture.format, this.device.features);
-    const format: TextureFormat = fallback ? "rgba8" : texture.format;
+    const fallback = needsNativeCompressedFallback(texture.format, this.device.features, first);
+    const format: TextureFormat = fallback ? texture.fallbackFormat : texture.format;
     for (const [index, level] of levels.entries()) {
       const metadata = source.levels[firstIndex + index]!;
       const data = fallback ? level.value.fallbackData : level.value.data;
@@ -2514,11 +2517,11 @@ export class WebGPUDevice implements RenderDevice {
         assertSourceCurrent();
         const metadata = source.levels[firstIndex + index]!;
         const data = fallback ? level.value.fallbackData! : level.value.data;
-        const compressed = isCompressedTextureFormat(format);
-        const bytesPerRow = compressed ? Math.ceil(metadata.width / 4) * compressedBlockBytes(format) : metadata.width * bytesPerPixel(format);
-        const rowsPerImage = compressed ? Math.ceil(metadata.height / 4) : metadata.height;
+        const layout = isCompressedTextureFormat(format) ? compressedLayout(metadata.width, metadata.height, format) : null;
+        const bytesPerRow = layout?.bytesPerRow ?? metadata.width * bytesPerPixel(format);
+        const rowsPerImage = layout?.rowsPerImage ?? metadata.height;
         this.performNativeTextureUpload(native, () => this.device.queue.writeTexture!({ texture: native!, mipLevel: index }, data, { bytesPerRow, rowsPerImage },
-          { width: metadata.width, height: metadata.height, depthOrArrayLayers: 1 }));
+          { width: layout?.width ?? metadata.width, height: layout?.height ?? metadata.height, depthOrArrayLayers: 1 }));
         this.nativeTextureUploads += 1;
         assertSourceCurrent();
       }
@@ -3653,12 +3656,15 @@ export class WebGPUDevice implements RenderDevice {
     }
     // Throws RenderTargetFormatError when this device cannot render into the format.
     if (descriptor.depthOnly !== true) this.assertRenderableColorFormat(descriptor.format ?? "rgba8", descriptor);
-    if (descriptor.depthCompare !== true && (descriptor.dimension === "cube" || descriptor.dimension === "2d-array" || descriptor.dimension === "3d" || descriptor.depthOnly === true)) {
+    if (descriptor.depthCompare) {
+      validateRenderTargetDescriptor(descriptor);
+      descriptor = { ...descriptor, depth: "texture" };
+    }
+    if (descriptor.dimension === "cube" || descriptor.dimension === "2d-array" || descriptor.dimension === "3d" || descriptor.depthOnly === true) {
       return this.createLayeredRenderTarget(descriptor);
     }
-    if ((descriptor.dimension !== undefined && descriptor.dimension !== "2d") || descriptor.layers !== undefined || descriptor.depthCompare === true) {
-      // Comparison targets need a native comparison-sampler binding path.
-      throw new RenderDeviceError("WebGPU depth-compare render targets are not yet implemented", "UNSUPPORTED_RENDER_TARGET_FEATURE", {
+    if ((descriptor.dimension !== undefined && descriptor.dimension !== "2d") || descriptor.layers !== undefined) {
+      throw new RenderDeviceError("Invalid WebGPU render target dimension or layers", "UNSUPPORTED_RENDER_TARGET_FEATURE", {
         label: descriptor.label, dimension: descriptor.dimension ?? "2d"
       });
     }
@@ -3772,12 +3778,12 @@ export class WebGPUDevice implements RenderDevice {
       multisampleRegistered = true;
     } else releaseMultisample();
     const depthTexture = hasSampleableDepth
-      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", renderAttachment: true, label: `${descriptor.label ?? "render-target"}-depth` })
+      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment: describeDepthAttachment(descriptor, depthSelection.storage === "float", depthSelection.format.includes("stencil")), renderAttachment: true, label: `${descriptor.label ?? "render-target"}-depth` })
       : undefined;
     // This alias names the actual 4x attachment, never a resolved depth
     // texture. Only the dedicated multisampled portable binding accepts it.
     const multisampledDepthTexture = nativeDepthTexture && hasDepth && !depthIsTransient && sampleCount === 4
-      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", renderAttachment: true, label: `${descriptor.label ?? "render-target"}-multisampled-depth` })
+      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment: describeDepthAttachment(descriptor, depthSelection.storage === "float", depthSelection.format.includes("stencil")), renderAttachment: true, label: `${descriptor.label ?? "render-target"}-multisampled-depth` })
       : undefined;
     const nativeView = nativeTexture?.createView(requestedMipCount > 1 ? { baseMipLevel: 0, mipLevelCount: 1 } : undefined) ?? null;
     let disposalAccounted = false;
@@ -3925,8 +3931,8 @@ export class WebGPUDevice implements RenderDevice {
           ...(dimension === "2d-array" ? { layers: layerCount } : volume ? { depth: layerCount } : {}), renderAttachment: true,
           ...(format === "rgba8-srgb" ? { colorSpace: "srgb" as const } : {}) });
       const depthTexture = hasDepth
-        ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", label: `${label}-depth`, dimension,
-          ...(dimension === "2d-array" ? { layers: layerCount } : {}), renderAttachment: true })
+        ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment: describeDepthAttachment(descriptor, depthSelection.storage === "float", depthSelection.format.includes("stencil")), label: `${label}-depth`, dimension: volume ? "2d-array" : dimension,
+          ...(volume || dimension === "2d-array" ? { layers: layerCount } : {}), renderAttachment: true })
         : undefined;
       let children: WebGPURenderTarget[] = [];
       let disposalAccounted = false;
@@ -9807,8 +9813,10 @@ export class WebGPUDevice implements RenderDevice {
     let bindingIndex = 1;
     for (const descriptor of shader.portableBindings) {
       if (!isPortableTexture(descriptor.kind)) continue;
-      if (descriptor.kind === "depth2d" || descriptor.kind === "depth2d-multisampled") {
-        groupZero.push({ binding: bindingIndex++, visibility: 3, texture: { sampleType: "depth", viewDimension: "2d", ...(descriptor.kind === "depth2d-multisampled" ? { multisampled: true } : {}) } });
+      if (isDepthBindingKind(descriptor.kind) || descriptor.kind === "depth2d-multisampled") {
+        const depth = depthBindings[descriptor.kind === "depth2d-multisampled" ? "depth2d" : descriptor.kind];
+        if (depth.sampler) groupZero.push({ binding: bindingIndex++, visibility: 3, sampler: { type: depth.sampler } });
+        groupZero.push({ binding: bindingIndex++, visibility: 3, texture: { sampleType: "depth", viewDimension: depth.dimension, ...(descriptor.kind === "depth2d-multisampled" ? { multisampled: true } : {}) } });
         continue;
       }
       const binding = uniformTextureBinding(command.uniforms, descriptor.name);
@@ -11814,13 +11822,13 @@ export class WebGPUDevice implements RenderDevice {
     level: { readonly width: number; readonly height: number; readonly data: ArrayBufferView }, mipLevel: number): void {
     const width = Math.max(1, Math.floor(texture.width / 2 ** mipLevel));
     const height = Math.max(1, Math.floor(texture.height / 2 ** mipLevel));
-    const layers = texture.dimension === "2d-array" ? texture.layers : 1;
-    const byteLength = width * height * layers * 4;
-    if (level.width !== width || level.height !== height || !(level.data instanceof Uint8Array) ||
+    const layers = texture.dimension === "cube" ? 6 : texture.layers;
+    const byteLength = width * height * layers * bytesPerPixel(texture.fallbackFormat);
+    if (level.width !== width || level.height !== height || !(texture.fallbackFormat === "rgba16f" ? level.data instanceof Uint16Array : level.data instanceof Uint8Array) ||
         !Number.isSafeInteger(byteLength) || level.data.byteLength !== byteLength) {
       throw new RenderDeviceError("Compressed texture requires correctly sized decoded RGBA8 fallback mips", "WEBGPU_TEXTURE_FORMAT_UNSUPPORTED", { format: texture.format, mipLevel });
     }
-    if (texture.format === "bc1-rgb-unorm" || texture.format === "etc2-rgb8unorm") {
+    if (level.data instanceof Uint8Array && (texture.format === "bc1-rgb-unorm" || texture.format === "etc2-rgb8unorm")) {
       for (let alpha = 3; alpha < level.data.length; alpha += 4) {
         if (level.data[alpha] !== 255) {
           throw new RenderDeviceError("Decoded RGB texture fallback must have opaque alpha", "WEBGPU_TEXTURE_FORMAT_UNSUPPORTED", { format: texture.format, mipLevel });
@@ -11832,7 +11840,7 @@ export class WebGPUDevice implements RenderDevice {
   private validateNativeCompressedFallback(texture: Texture): void {
     const levels = texture.fallbackTextureLevels;
     const colorSpace: unknown = texture.colorSpace;
-    if ((texture.dimension !== "2d" && texture.dimension !== "2d-array") ||
+    if ((texture.dimension !== "2d" && texture.dimension !== "2d-array" && texture.dimension !== "cube") ||
         !Number.isSafeInteger(texture.width) || texture.width < 1 || !Number.isSafeInteger(texture.height) || texture.height < 1 ||
         !Number.isSafeInteger(texture.layers) || texture.layers < 1 || !Number.isSafeInteger(texture.mipLevelCount) || texture.mipLevelCount < 1 ||
         texture.mipLevelCount > Math.floor(Math.log2(Math.max(texture.width, texture.height))) + 1 ||
@@ -11889,7 +11897,7 @@ export class WebGPUDevice implements RenderDevice {
         this.performNativeTextureUpload(nativeTexture, () => copyExternalImageToTexture.call(
             this.device.queue,
             { source, flipY: texture.flipY },
-            { texture: nativeTexture },
+            { texture: nativeTexture, ...(texture.premultiplyAlpha ? { premultipliedAlpha: true } : {}) },
             { width, height, depthOrArrayLayers: 1 }
           ));
         this.nativeTextureUploads += 1;
@@ -11918,9 +11926,9 @@ export class WebGPUDevice implements RenderDevice {
     const dataMipPlan = planNativeDataMipmaps(texture);
     let format = texture.format;
     let fallback = false;
-    if (needsNativeCompressedFallback(format, this.device.features)) {
+    if (needsNativeCompressedFallback(format, this.device.features, texture)) {
       this.validateNativeCompressedFallback(texture);
-      format = "rgba8";
+      format = texture.fallbackFormat;
       fallback = true;
     }
     const depthOrArrayLayers = texture.dimension === "cube" ? 6 : texture.dimension === "2d-array" ? texture.layers : texture.dimension === "3d" ? texture.depth : 1;
@@ -11937,7 +11945,7 @@ export class WebGPUDevice implements RenderDevice {
     const uploaded = dataMipPlan
       ? this.writeNativeGeneratedDataMipmaps(texture, nativeTexture, dataMipPlan.mipLevelCount, assertCurrent)
       : fallback
-      ? this.writeNativeTextureLevels(texture, nativeTexture, texture.fallbackTextureLevels, "rgba8", assertCurrent)
+      ? this.writeNativeTextureLevels(texture, nativeTexture, texture.fallbackTextureLevels, texture.fallbackFormat, assertCurrent)
       : this.writeNativeTextureSubresources(texture, nativeTexture, true, assertCurrent);
     if (!uploaded) return null;
     const view = nativeTexture.createView(texture.dimension === "cube" ? { dimension: "cube" } : texture.dimension === "3d" ? { dimension: "3d" } : texture.dimension === "2d-array" ? { dimension: "2d-array" } : undefined);
@@ -12059,6 +12067,12 @@ export class WebGPUDevice implements RenderDevice {
     });
     const view = native.createView();
     if (!view) throw new RenderDeviceError("Missing borrowed texture view", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE");
+    // Producer callbacks (including a wrapped createView) may rotate the
+    // generation or dispose the device before we acquire the borrowing lease.
+    if (currentGeneration && currentGeneration() !== generation) {
+      throw new RenderDeviceError("Stale external texture generation", "WEBGPU_RESIDENCY_STALE");
+    }
+    this.assertAlive();
     const release = this.resourceInterop.borrowSampled(native);
     borrowedTextures.set(texture, { owner: this, generation, native, view, currentGeneration });
     texture.onDispose(() => { borrowedTextures.delete(texture); release(); });
@@ -12131,7 +12145,7 @@ export class WebGPUDevice implements RenderDevice {
       let registered = false;
       const revision = texture.revision;
       const restoreDirty = texture.beginUploadAttempt();
-      const arrayFallbackColorSpace = texture.dimension === "2d-array" && needsNativeCompressedFallback(texture.format, this.device.features)
+      const arrayFallbackColorSpace = texture.dimension === "2d-array" && needsNativeCompressedFallback(texture.format, this.device.features, texture)
         ? texture.colorSpace : undefined;
       const assertSourceCurrent = (): void => {
         this.assertAlive();
@@ -12154,7 +12168,7 @@ export class WebGPUDevice implements RenderDevice {
         if (maxDimension !== undefined && (actualSize[0] > maxDimension || actualSize[1] > maxDimension)) {
           throw new TextureBudgetExceededError(`Texture ${texture.label} exceeds the maximum texture dimension.`);
         }
-        const fallback = needsNativeCompressedFallback(budgeted.format, this.device.features);
+        const fallback = needsNativeCompressedFallback(budgeted.format, this.device.features, budgeted);
         if (fallback) this.validateNativeCompressedFallback(budgeted);
         const residentBytes = fallback ? budgeted.fallbackByteLength : nativeSampledResidentBytes(budgeted, actualSize);
         setTextureBudgetResidentBytes(texture, residentBytes, this);
@@ -12171,6 +12185,7 @@ export class WebGPUDevice implements RenderDevice {
         assertSourceCurrent();
         this.nativeSampledTextures.set(texture, resource);
         this.nativeBudgetedTextures.set(texture, budgeted);
+        if (isCompressedTextureFormat(texture.format)) texture.recordCompression(this, residentBytes, fallback);
         if (fallback) {
           this.nativeCompressedFallbackBytes.set(texture, residentBytes);
           this.nativeCompressedFallbackData.set(texture, budgeted.fallbackTextureLevels.map((level) => level.data));
@@ -12195,6 +12210,7 @@ export class WebGPUDevice implements RenderDevice {
         this.nativeSampledTextures.delete(texture);
         this.nativeBudgetedTextures.delete(texture);
         this.nativeCompressedFallbackBytes.delete(texture);
+        texture.recordCompression(this);
         this.nativeCompressedFallbackData.delete(texture);
         this.nativeSampledTextureSizes.delete(texture);
         this.nativeSampledTextureLayouts.delete(texture);
@@ -12265,7 +12281,7 @@ export class WebGPUDevice implements RenderDevice {
     for (let mip = 0; mip < mipLevelCount; mip += 1) {
       assertGenerationCurrent();
       const authored = mip < texture.mipLevelCount ? texture.getMipLevel(mip) : null;
-      const level: ReturnType<Texture["getMipLevel"]> = authored ?? (previous ? filterNativeDataMip(previous, colorSpace) : null);
+      const level: ReturnType<Texture["getMipLevel"]> = authored ? { ...authored, data: texture.uploadPixels(authored.data) } : (previous ? filterNativeDataMip(previous, colorSpace) : null);
       if (!level) throw new RenderDeviceError("Data mip generation requires a base level", "WEBGPU_DATA_MIP_GENERATION_UNSUPPORTED");
       const width = Math.max(1, Math.floor(texture.width / 2 ** mip));
       const height = Math.max(1, Math.floor(texture.height / 2 ** mip));
@@ -12295,13 +12311,33 @@ export class WebGPUDevice implements RenderDevice {
         const key = `${face ?? "texture"}:${mip}`;
         const revision = texture.getMipRevision(mip, face);
         if (!force && revisions.get(key) === revision) continue;
-        const compressed = isCompressedTextureFormat(texture.format);
-        const bytesPerRow = compressed ? Math.ceil(level.width / 4) * compressedBlockBytes(texture.format) : level.width * bytesPerPixel(texture.format);
-        const rowsPerImage = compressed ? Math.ceil(level.height / 4) : level.height;
+        const previous = revisions.get(key);
+        const patches = force || previous === undefined ? null : texture.getMipPatches(mip, previous, face);
+        if (patches) {
+          for (const { x, y, z, width, height, depth, data } of patches) {
+            this.performNativeTextureUpload(native, () => write.call(this.device.queue,
+              { texture: native, mipLevel: mip, origin: { x, y, z: face ? faceIndex : z } }, texture.uploadPixels(data),
+              { bytesPerRow: width * bytesPerPixel(texture.format), rowsPerImage: height },
+              { width, height, depthOrArrayLayers: depth }));
+            this.nativeTextureUploads += 1;
+            assertCurrent();
+          }
+          revisions.set(key, revision);
+          anyChanged = true;
+          continue;
+        }
+        const layout = isCompressedTextureFormat(texture.format) ? compressedLayout(level.width, level.height, texture.format) : null;
+        const range = layout && !force && previous !== undefined ? texture.compressedRange(mip, previous) : undefined;
+        const data = layout && range ? level.data.subarray(range.start * layout.byteLength, (range.start + range.count) * layout.byteLength)
+          : texture.uploadPixels(level.data);
+        const bytesPerRow = layout?.bytesPerRow ?? level.width * bytesPerPixel(texture.format);
+        const rowsPerImage = layout?.rowsPerImage ?? level.height;
+        const depthOrArrayLayers = texture.dimension === "3d" ? level.depth ?? Math.max(1, texture.depth >> mip)
+          : texture.dimension === "2d-array" ? range?.count ?? texture.layers : 1;
         this.performNativeTextureUpload(native, () => {
           if (dispatchClusterBins(this.device, texture, native)) return;
-          write.call(this.device.queue, { texture: native, mipLevel: mip, ...(face ? { origin: { z: faceIndex } } : {}) }, level.data,
-          { bytesPerRow, rowsPerImage }, { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "3d" ? level.depth ?? Math.max(1, texture.depth >> mip) : texture.dimension === "2d-array" ? texture.layers : 1 });
+          write.call(this.device.queue, { texture: native, mipLevel: mip, ...(face || range ? { origin: { z: range?.start ?? faceIndex } } : {}) }, data,
+            { bytesPerRow, rowsPerImage }, { width: layout?.width ?? level.width, height: layout?.height ?? level.height, depthOrArrayLayers });
         });
         this.nativeTextureUploads += 1;
         assertCurrent();
@@ -12343,7 +12379,7 @@ export class WebGPUDevice implements RenderDevice {
         { texture: nativeTexture, mipLevel, ...(texture.dimension === "2d-array" ? { origin: { z: 0 } } : {}) },
         level.data,
         { bytesPerRow: level.width * levelBytesPerPixel, rowsPerImage: level.height },
-        { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "2d-array" ? texture.layers : 1 }
+        { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "cube" ? 6 : texture.layers }
       ));
       this.nativeTextureUploads += 1;
       assertCurrent();
@@ -12390,7 +12426,7 @@ export class WebGPUDevice implements RenderDevice {
         this.performNativeTextureUpload(nativeTexture, () => copyExternalImageToTexture.call(
           this.device.queue,
           { source, flipY: texture.flipY },
-          { texture: nativeTexture },
+          { texture: nativeTexture, ...(texture.premultiplyAlpha ? { premultipliedAlpha: true } : {}) },
           { width, height, depthOrArrayLayers: 1 }
         ));
         this.nativeTextureUploads += 1;
@@ -12424,7 +12460,7 @@ export class WebGPUDevice implements RenderDevice {
       const levels = texture.fallbackTextureLevels;
       const written = this.nativeCompressedFallbackData.get(texture);
       if (!written || written.length !== levels.length || levels.some((level, index) => level.data !== written[index])) {
-        this.writeNativeTextureLevels(texture, nativeTexture, levels, "rgba8", assertCurrent);
+        this.writeNativeTextureLevels(texture, nativeTexture, levels, texture.fallbackFormat, assertCurrent);
         this.nativeCompressedFallbackData.set(texture, levels.map((level) => level.data));
       }
       return true;
@@ -12450,6 +12486,7 @@ export class WebGPUDevice implements RenderDevice {
       this.nativeSampledTextures.delete(texture);
       this.nativeBudgetedTextures.delete(texture);
       this.nativeCompressedFallbackBytes.delete(texture);
+      texture.recordCompression(this);
       this.nativeCompressedFallbackData.delete(texture);
       this.nativeSampledTextureRevisions.delete(texture);
       this.nativeSampledTextureGeneratedMips.delete(texture);
@@ -13027,9 +13064,14 @@ export class WebGPUDevice implements RenderDevice {
           throw new RenderDeviceError("Portable texture binding is disposed", "DISPOSED_RESOURCE", { binding: descriptor.name });
         }
         const binding = uniformTextureBinding(command.uniforms, descriptor.name);
-        if (descriptor.kind === "depth2d" || descriptor.kind === "depth2d-multisampled") {
+        if (isDepthBindingKind(descriptor.kind) || descriptor.kind === "depth2d-multisampled") {
           const multisampled = descriptor.kind === "depth2d-multisampled";
-          const target = [...this.renderTargets].find((candidate) => !candidate.disposed
+          const kind = descriptor.kind === "depth2d-multisampled" ? "depth2d" : descriptor.kind;
+          const depth = depthBindings[kind];
+          if (!binding || depthBindingError(kind, binding)) {
+            throw new RenderDeviceError("Matching depth texture and sampler required", "WEBGPU_DEPTH_BINDING_REQUIRED", { binding: descriptor.name, kind });
+          }
+          const target = [...this.renderTargets].find((candidate) => !candidate.disposed && !candidate.layerParent
             && (multisampled ? candidate.multisampledDepthTexture === binding?.texture : candidate.depthTexture === binding?.texture));
           if (!target?.nativeDepthTexture || target.sampleCount !== (multisampled ? 4 : 1)) {
             throw new RenderDeviceError("Matching same-device sampleable depth target is required", "WEBGPU_DEPTH_BINDING_REQUIRED", { binding: descriptor.name, multisampled });
@@ -13037,7 +13079,16 @@ export class WebGPUDevice implements RenderDevice {
           this.resourceInterop.assertUsable(target.nativeDepthTexture);
           if (target.nativeNeedsClear) this.flushNativeRenderTargetClear(target);
           if (target.nativeNeedsClear) throw new RenderDeviceError("Sampleable depth target could not be initialized", "WEBGPU_DEPTH_BINDING_REQUIRED", { binding: descriptor.name });
-          entries.push({ binding: bindingIndex++, resource: this.depthOnlyView(target.nativeDepthTexture) });
+          if (depth.sampler) {
+            if (!this.device.createSampler) throw new RenderDeviceError("Depth sampling requires native samplers", "WEBGPU_DEPTH_BINDING_REQUIRED");
+            const sampler = depth.sampler === "comparison"
+              ? this.nativeSampler({ ...webgpuSamplerDescriptor(binding.sampler), compare: binding.sampler.compare })
+              : this.nativeSampler({ minFilter: "nearest", magFilter: "nearest", mipmapFilter: "nearest" });
+            entries.push({ binding: bindingIndex++, resource: sampler });
+          }
+          const view = depth.dimension === "2d" ? this.depthOnlyView(target.nativeDepthTexture)
+            : this.cachedTextureView(target.nativeDepthTexture, `depth:${depth.dimension}`, { aspect: "depth-only", dimension: depth.dimension });
+          entries.push({ binding: bindingIndex++, resource: view });
           actualTextureCount += 1;
           continue;
         }
@@ -13420,7 +13471,8 @@ function nativeTextureSourceLevels(texture: Texture): readonly {
     } else {
       context.drawImage(source as CanvasImageSource, 0, 0, levelWidth, levelHeight);
     }
-    const pixels = context.getImageData(0, 0, levelWidth, levelHeight).data;
+    const pixels = texture.uploadPixels(context.getImageData(0, 0, levelWidth, levelHeight).data);
+    texture.recordSourceWork(pixels.byteLength, level > 0 ? 1 : 0, level > 0 ? pixels.byteLength : 0);
     const sourceBytesPerRow = levelWidth * 4;
     const bytesPerRow = alignTo(sourceBytesPerRow, 256);
     if (bytesPerRow === sourceBytesPerRow) {
@@ -13483,24 +13535,24 @@ function webgpuSampledTextureFormat(texture: Texture, format: TextureFormat): st
   if (format !== "rgba8" && isColorTextureFormat(format)) return webgpuColorFormatName(format);
   if (format === "bc1-rgb-unorm") throw new RenderDeviceError("WebGPU BC1 RGB requires a decoded opaque RGBA8 fallback", "WEBGPU_TEXTURE_FORMAT_UNSUPPORTED", { format });
   if (isCompressedTextureFormat(format)) {
-    const native = format === "astc-4x4-rgba-unorm" ? "astc-4x4-unorm" : format;
+    const native = format.startsWith("astc-") ? format.replace("-rgba-", "-") : format;
     return texture.colorSpace === "srgb" ? `${native}-srgb` : native;
   }
   return texture.colorSpace === "srgb" ? "rgba8unorm-srgb" : "rgba8unorm";
 }
 
-function needsNativeCompressedFallback(format: TextureFormat, features: WebGPUDeviceLike["features"]): boolean {
-  return isCompressedTextureFormat(format) && (format === "bc1-rgb-unorm" || !features?.has(compressedTextureFeature(format)));
+function needsNativeCompressedFallback(format: TextureFormat, features: WebGPUDeviceLike["features"], size: { width: number; height: number }): boolean {
+  if (!isCompressedTextureFormat(format)) return false;
+  if (format === "bc1-rgb-unorm" || format.startsWith("pvrtc-") || !features?.has(compressedTextureFeature(format))) return true;
+  // WebGPU requires an aligned base extent; smaller mips use rounded physical copy extents.
+  const physical = compressedLayout(size.width, size.height, format);
+  return physical.width !== size.width || physical.height !== size.height;
 }
 
 function compressedTextureFeature(format: TextureFormat): string {
   if (format.startsWith("bc")) return "texture-compression-bc";
   if (format.startsWith("etc2")) return "texture-compression-etc2";
   return "texture-compression-astc";
-}
-
-function compressedBlockBytes(format: TextureFormat): number {
-  return format === "bc1-rgba-unorm" || format === "etc2-rgb8unorm" ? 8 : 16;
 }
 
 function nativeTextureUsage(texture: Texture): number {
@@ -13539,7 +13591,7 @@ function webgpuSamplerDescriptor(sampler: Sampler): WebGPUSamplerDescriptorLike 
     ...(mipmapFilter ? { mipmapFilter } : { mipmapFilter: "nearest", lodMaxClamp: 0.25 }),
     addressModeU: sampler.addressU,
     addressModeV: sampler.addressV,
-    ...(sampler.addressW ? { addressModeW: sampler.addressW } : {})
+    addressModeW: sampler.addressW ?? "clamp-to-edge"
   };
   const maxAnisotropy = webgpuMaxAnisotropy(sampler.maxAnisotropy, minFilter, magFilter, mipmapFilter);
   return maxAnisotropy === undefined ? descriptor : { ...descriptor, maxAnisotropy };
@@ -13942,7 +13994,14 @@ function injectPortableBindings(source: string, bindings: readonly PortableShade
   const textures = bindings
     .filter((binding) => isPortableTexture(binding.kind))
     .map((binding) => {
-      if (binding.kind === "depth2d" || binding.kind === "depth2d-multisampled") return `@group(0) @binding(${textureBinding++}) var ${binding.name}Texture: ${binding.kind === "depth2d-multisampled" ? "texture_depth_multisampled_2d" : "texture_depth_2d"};`;
+      if (isDepthBindingKind(binding.kind) || binding.kind === "depth2d-multisampled") {
+        const depth = depthBindings[binding.kind === "depth2d-multisampled" ? "depth2d" : binding.kind];
+        const suffix = binding.kind === "depth2d-multisampled" ? "multisampled_2d" : depth.dimension.replace("-", "_");
+        const sampler = depth.sampler
+          ? `@group(0) @binding(${textureBinding++}) var ${binding.name}Sampler: ${depth.sampler === "comparison" ? "sampler_comparison" : "sampler"};\n`
+          : "";
+        return `${sampler}@group(0) @binding(${textureBinding++}) var ${binding.name}Texture: texture_depth_${suffix};`;
+      }
       const sampler = textureBinding++;
       const texture = textureBinding++;
       return `@group(0) @binding(${sampler}) var ${binding.name}Sampler: sampler;\n@group(0) @binding(${texture}) var ${binding.name}Texture: texture_${binding.kind === "texture3d" ? "3d" : binding.kind === "texture2d-array" ? "2d_array" : binding.kind === "texture-cube" ? "cube" : "2d"}<${binding.sampleType === "uint" ? "u32" : binding.sampleType === "sint" ? "i32" : "f32"}>;`;
@@ -13955,7 +14014,7 @@ function injectPortableBindings(source: string, bindings: readonly PortableShade
 }
 
 function isPortableTexture(kind: PortableShaderBinding["kind"]): boolean {
-  return kind === "texture2d" || kind === "texture2d-array" || kind === "texture-cube" || kind === "texture3d" || kind === "depth2d" || kind === "depth2d-multisampled";
+  return kind === "texture2d" || kind === "texture2d-array" || kind === "texture-cube" || kind === "texture3d" || isDepthBindingKind(kind) || kind === "depth2d-multisampled";
 }
 
 function portableShaderDataType(kind: PortableShaderBinding["kind"]): ShaderDataType {
