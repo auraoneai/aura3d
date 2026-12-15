@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import { ALL_SCENES, SCENES, computeTally, networkOf } from "./harness/tally.mjs";
 import { ARM_KEYS, THREE_R187_VERSION, auraRun, classifyRenderer, pickAuraArm } from "./shared/arms.mjs";
 import { isHarnessReadPixels } from "./shared/console.mjs";
+import { verifiedProduction } from "./production-evidence.mjs";
 import { productionTargets } from "./production.mjs";
 import { evaluateAmbition } from "./ambition.mjs";
 import requiredTargets from "./required-targets.json" with { type: "json" };
@@ -360,8 +361,9 @@ export function main(argv) {
       extra
     });
     report.candidate = args.candidate ?? null;
-    report.production = productionTargets(args.candidate, extra.production);
-    report.ambition = evaluateAmbition({ candidate: args.candidate, evidence: extra.ambition });
+    const evidenceRoot = resolve(args["evidence-root"] ?? REPO_ROOT + "/evidence/vs-threejs");
+    report.production = productionTargets(args.candidate, verifiedProduction(args.candidate, extra.production, evidenceRoot));
+    report.ambition = evaluateAmbition({ candidate: args.candidate, evidence: extra.ambition, evidenceRoot });
   } catch (error) {
     console.error(`bench gate: ${error.message}`);
     return 2;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { productionTargets } from "../../../tools/bench-vs-threejs/production.mjs";
@@ -83,6 +84,37 @@ function productionFixture() {
       webgpuAvailable: true, webgpu: webgl2, webgl2, trackedEyes: 2, session: "immersive-vr", passed: true
     }))
   };
+}
+
+function writeProductionFixture(root: string) {
+  const dir = join(root, CANDIDATE, "production");
+  mkdirSync(dir, { recursive: true });
+  const write = (record: unknown) => {
+    const json = JSON.stringify(record);
+    const hash = createHash("sha256").update(json).digest("hex");
+    writeFileSync(join(dir, hash), json);
+    return hash;
+  };
+  const data = JSON.parse(JSON.stringify(productionFixture()));
+  data.lockfileSha256 = write({ fixture: "lock" });
+  data.tarballSetSha256 = write({ candidate: CANDIDATE, tarballs: [write("fixture-package")] });
+  const identity = { candidate: CANDIDATE, comparator: data.comparator, tarballSetSha256: data.tarballSetSha256, lockfileSha256: data.lockfileSha256 };
+  data.sources = {};
+  for (const key of ["forest", "allocation", "download"]) {
+    data[key].aura.workloadSha256 = data[key].three.workloadSha256 = write({ workload: key });
+  }
+  for (const key of ["mountMs", "firstFrame", "forest", "allocation", "download"]) {
+    data.sources[key] = write({ identity, key, measurement: data[key] });
+  }
+  for (const name of Object.keys(data.scale)) for (const point of data.scale[name]) {
+    const frameMs = [...Array(10).fill(1), ...Array(9).fill(2), 3];
+    point.rawSha256 = write({ identity, key: name + "/" + point.size, frameMs });
+  }
+  for (const cell of data.hardware) {
+    delete cell.rawSha256;
+    cell.rawSha256 = write({ identity, key: cell.cell, measurement: cell });
+  }
+  return { ...data, recordSha256: write(data) };
 }
 
 it("keeps production constraints independent of benchmark claims", () => {
@@ -442,12 +474,15 @@ describe("bench gate: T1 and exit codes", () => {
       writeFileSync(join(dir, "mappings.ts"), mappingsOk);
       writeFileSync(join(dir, "gpu.json"), JSON.stringify(passingFixture("aura-auto", GPU).results));
       const gate = join(REPO, "tools/bench-vs-threejs/gate.mjs");
-      const common = [gate, "--candidate", CANDIDATE, "--results", join(dir, "results.json"), "--static", join(dir, "static.json"), "--extra", join(dir, "extra.json"), "--audit", join(dir, "audit.md"), "--mappings", join(dir, "mappings.ts")];
+      const common = [gate, "--evidence-root", dir, "--candidate", CANDIDATE, "--results", join(dir, "results.json"), "--static", join(dir, "static.json"), "--extra", join(dir, "extra.json"), "--audit", join(dir, "audit.md"), "--mappings", join(dir, "mappings.ts")];
       const complete = [...common, "--gpu-results", join(dir, "gpu.json")];
       const noProduction = spawnSync("node", [...complete, "--claim", "P1"], { encoding: "utf8" });
       expect(noProduction.status).toBe(1);
       expect(noProduction.stdout).toContain("GATE FAILED: mount");
       writeFileSync(join(dir, "extra.json"), JSON.stringify({ ...extra, production: productionFixture() }));
+      expect(spawnSync("node", [...complete, "--claim", "P1"], { encoding: "utf8" }).status).toBe(1);
+      const production = writeProductionFixture(dir);
+      writeFileSync(join(dir, "extra.json"), JSON.stringify({ ...extra, production }));
       expect(spawnSync("node", [...complete, "--claim", "P1"], { encoding: "utf8" }).status).toBe(0);
       expect(spawnSync("node", [...complete, "--claim", "W1"], { encoding: "utf8" }).status).toBe(1);
       const failed = spawnSync("node", [...common, "--claim", "P1"], { encoding: "utf8" });
@@ -458,6 +493,8 @@ describe("bench gate: T1 and exit codes", () => {
       expect(spawnSync("node", [gate], { encoding: "utf8" }).status).toBe(2);
       execFileSync("node", [...complete, "--json", join(dir, "out.json")]);
       expect(JSON.parse(readFileSync(join(dir, "out.json"), "utf8")).targets).toHaveLength(16);
+      writeFileSync(join(dir, CANDIDATE, "production", production.hardware[0].rawSha256), "changed");
+      expect(spawnSync("node", complete, { encoding: "utf8" }).status).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
