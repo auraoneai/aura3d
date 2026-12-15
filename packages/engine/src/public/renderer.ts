@@ -95,9 +95,21 @@ export type { SharedTextureSource, TextureViewOptions, AuraTextureMapping, AuraT
 export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
 
 export type {
-  AuraIrradianceVolumeOptions, AuraProbeNode, AuraReflectionProbeOptions, ProbeCubeSource, ProbeCubeReadback,
-  ProbeSceneCapture, SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap
+  AuraIrradianceVolumeOptions, AuraProbeNode as AuraEnvironmentCaptureNode,
+  AuraReflectionProbeOptions as AuraReflectionCaptureOptions,
+  SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap
 } from "../agent-api/index.js";
+
+/** @deprecated Use AuraEnvironmentCaptureNode. */
+export type { AuraProbeNode } from "../agent-api/index.js";
+/** @deprecated Use AuraReflectionCaptureOptions. */
+export type { AuraReflectionProbeOptions } from "../agent-api/index.js";
+/** @deprecated Import ProbeCubeSource from @aura3d/engine/lighting. */
+export type { ProbeCubeSource } from "../agent-api/index.js";
+/** @deprecated Import ProbeCubeReadback from @aura3d/engine/lighting. */
+export type { ProbeCubeReadback } from "../agent-api/index.js";
+/** @deprecated Import ProbeSceneCapture from @aura3d/engine/lighting. */
+export type { ProbeSceneCapture } from "../agent-api/index.js";
 
 export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
 

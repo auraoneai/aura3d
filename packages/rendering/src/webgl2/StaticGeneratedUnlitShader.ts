@@ -1,3 +1,4 @@
+import { multiviewUnlitVertex } from "../shaders/multiviewUnlit";
 import type { ShaderSources } from "../RenderDevice";
 import type { ProgramFeatures } from "../contracts/program";
 import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../program/ProgramGenerator";
@@ -103,11 +104,7 @@ function assertStaticGeneratedUnlitSource(ordinary: ShaderSources): void {
  * on world position. No inverse or clip-space round trip is needed here. */
 export function deriveGeneratedUnlitMultiviewSource(ordinary: ShaderSources): ShaderSources {
   assertStaticGeneratedUnlitSource(ordinary);
-  const vertex = ordinary.vertex
-    .replace("#version 300 es", "#version 300 es\n#extension GL_OVR_multiview2 : require")
-    .replace("void main() {", "layout(num_views = 2) in;\nuniform mat4 u_xrRightVP;\nvoid main() {")
-    .replace("gl_Position = u_viewProjection * a3dWorld;",
-      "gl_Position = (gl_ViewID_OVR == 0u ? u_viewProjection : u_xrRightVP) * a3dWorld;");
+  const vertex = multiviewUnlitVertex(ordinary.vertex);
   return { label: "aura3d/xr-generated-unlit", marker: ordinary.marker, vertex, fragment: ordinary.fragment };
 }
 

@@ -54,7 +54,7 @@ export interface AuraLookPreset {
 }
 
 /** Directional key position from sun angles (distance 24, Y up, azimuth CW from +Z). */
-function sunPosition(elevationDeg: number, azimuthDeg: number, distance = 24): AuraVec3 {
+export function sunPosition(elevationDeg: number, azimuthDeg: number, distance = 24): [number, number, number] {
   const el = (elevationDeg * Math.PI) / 180;
   const az = (azimuthDeg * Math.PI) / 180;
   return [

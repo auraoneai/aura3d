@@ -46,12 +46,13 @@ function harness(extensions: Record<string, unknown>) {
   } as unknown as WebGL2RenderingContext;
   const host = {
     gl,
+    device: {},
     stateCache: { invalidate: () => undefined },
     counters: { releasedTextureHandles: 0 },
     textureBudgetPolicy: undefined,
     lifecycle: { readError: () => null }
   } as unknown as WebGL2DeviceHost;
-  return { registry: new WebGL2TextureRegistry(host), calls };
+  return { registry: new WebGL2TextureRegistry(host), calls, device: host.device };
 }
 
 function compressed(format: TextureCompressedFormat, colorSpace: "srgb" | "linear", withFallback = false): Texture {
@@ -82,8 +83,10 @@ function withoutProvider(): void {
 describe("05-C16 TextureUpload consumes the C-16 slot", () => {
   it("A3D_QR_ASSETS on: sRGB ASTC uploads COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR", () => {
     setRendererQrFlags(ASSETS_ON);
-    const { registry, calls } = harness({ WEBGL_compressed_texture_astc: ASTC });
-    registry.getTextureHandle(compressed("astc-4x4-rgba-unorm", "srgb"));
+    const { registry, calls, device } = harness({ WEBGL_compressed_texture_astc: ASTC });
+    const texture = compressed("astc-4x4-rgba-unorm", "srgb");
+    registry.getTextureHandle(texture);
+    expect(texture.compressionInfo(device)).toEqual({ format: "astc-4x4-rgba-unorm", bytes: 16 });
     expect(compressedInternalFormats(calls)).toEqual([ASTC.COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR]);
   });
 
@@ -105,8 +108,10 @@ describe("05-C16 TextureUpload consumes the C-16 slot", () => {
 
   it("A3D_QR_ASSETS on: sRGB DXT1 without s3tc_srgb falls back to RGBA8 instead of a linear upload", () => {
     setRendererQrFlags(ASSETS_ON);
-    const { registry, calls } = harness({ WEBGL_compressed_texture_s3tc: S3TC });
-    registry.getTextureHandle(compressed("bc1-rgba-unorm", "srgb", true));
+    const { registry, calls, device } = harness({ WEBGL_compressed_texture_s3tc: S3TC });
+    const texture = compressed("bc1-rgba-unorm", "srgb", true);
+    registry.getTextureHandle(texture);
+    expect(texture.compressionInfo(device)).toEqual({ format: "rgba8", bytes: 64 });
     expect(compressedInternalFormats(calls)).toEqual([]);
     expect(calls.some((call) => call.name === "texImage2D")).toBe(true);
   });

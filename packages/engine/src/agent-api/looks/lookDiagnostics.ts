@@ -5,14 +5,12 @@
 // documented empty value `{ id: null, expansion: "none", missingContracts: [],
 // lint: [] }`.
 
-import type { QrFlags } from "@aura3d/rendering/contracts";
 import { environmentProbeFactorySlot, particleRenderHookSlot } from "@aura3d/rendering/contracts";
 import type { AuraApp } from "../index.js";
 import type { DiagnosticsSection } from "../../contracts/diagnostics.js";
-import { resolveQrFlags } from "../../contracts/flags.js";
 import type { AuraLookDiagnostics, AuraLookLintContext } from "../../contracts/looks.js";
 import { lookLint } from "../../contracts/looks.js";
-import { looks, resolveLookExpansion } from "./looks.js";
+import { looks, resolveLookExpansion, resolveLookFlags } from "./looks.js";
 import { reportWithFindings } from "./lookReport.js";
 import { diagnoseLook, type AuraLookFinding, type AuraLookObservation } from "./lookRepair.js";
 
@@ -35,12 +33,6 @@ const EMPTY_LOOK_DIAGNOSTICS: AuraLookDiagnostics = {
   lint: []
 };
 
-function sectionFlags(): QrFlags {
-  const env = typeof process !== "undefined" && process.env ? process.env : {};
-  const url = typeof location !== "undefined" ? location.href : undefined;
-  return resolveQrFlags({ url, env });
-}
-
 export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
   id: "look",
   key: "look",
@@ -48,7 +40,7 @@ export const lookDiagnosticsSection: DiagnosticsSection<AuraLookDiagnostics> = {
   flag: "A3D_QR_LOOKS",
 
   collect(app: AuraApp, renderer): AuraLookDiagnostics {
-    const flags = sectionFlags();
+    const flags = resolveLookFlags();
     if (!flags.on("A3D_QR_LOOKS")) return EMPTY_LOOK_DIAGNOSTICS;
     const snapshot = app.scene;
     const { expansion, missingContracts } = resolveLookExpansion({ flags });
