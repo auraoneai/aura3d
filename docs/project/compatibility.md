@@ -1,6 +1,6 @@
 # Compatibility Matrix
 
-Version: 6.1.1; matrix revision: `native-browser-support/1`.
+Version: 6.1.2; matrix revision: `native-browser-support/1`.
 
 Current release: Aura3D 6.0.0 (major). See the
 [4.x to 5.0 migration guide](../migration/4-to-5.md) for the earlier major upgrade.

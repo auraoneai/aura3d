@@ -1,8 +1,27 @@
 # Changelog
 
-Version: 6.1.1
+Version: 6.1.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 6.1.2 (2026-12-15)
+
+A performance patch. A real-GPU gate of 6.1 against 5.9.1 on the same machine (M4 Pro, ANGLE Metal, 1280x720) found nine showcase routes below 90% of their 5.9.1 frame rate; the causes were engine CPU work added in 6.0 and 6.1.
+
+- **Contact shadows:**
+  - The contact-mask depth skips items that are off screen or too far away to show a contact shadow (contact length under one half-resolution pixel). Items within 64 contact lengths of the camera are always kept, and strict mode is unchanged.
+  - The contact proof checks a material's texture bindings as one list and reuses clean texture proofs for up to 60 frames. Prototypes are still checked every pass, and an unproven object is still refused.
+  - Effect: the contact pass fell from 3.6 ms to 1.7 ms on Shadowstep Gauntlet.
+- **Shadow casters:** each caster's alpha check is answered once per frame; a degradable masked depth no longer builds an `Error` per caster per cascade; the contact-hardening receiver uniform and the cascaded-shadow, fog and environment uniforms are patched in place on WebGPU.
+- **Batching:** batched members are culled and sorted without per-member allocation.
+- **Showcase routes:** Vault Breakers builds route evidence only when read; Cross Hop updates flipbook progress through uniforms instead of swapping materials; Ramayan opts out of the default SSR and contact hardening on its GPU-fill-bound scene.
+- **Result vs 5.9.1:** Vault Breakers 132%, Cross Hop 106%, Saltwind 92%, Lamplight 92%, Shadowstep about 90–95%, Ramayan about 99% with the opt-out.
+
+### Known limits
+
+- Thermal Drift runs at about 78% of 5.9.1. It is GPU-fill bound (Dawn command scheduling about 17.5 ms per frame against 0.25 ms in 5.9.1) and renders at full resolution until the governor steps down; the governor does not go below 0.85 render scale.
+- Craterline GP runs at 85–89% of 5.9.1.
+- Slingshot Siege is GPU-bound and noisy: 87–94% of 5.9.1.
 
 ## 6.1.1 (2026-12-15)
 
