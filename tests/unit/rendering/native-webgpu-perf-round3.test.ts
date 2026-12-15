@@ -84,6 +84,37 @@ describe("WebGPU perf round 3: uniform dependency snapshots", () => {
   });
 });
 
+describe("6.0.0 gate: cascade, fog and environment uniforms patch in place", () => {
+  it("rewrites the per-frame CSM, fog and environment uniforms to exactly the bytes of a full repack", () => {
+    const vec4 = (seed: number) => [seed, seed + 0.25, seed + 0.5, seed + 0.75];
+    const uniforms = baseUniforms();
+    const set = (map: Map<string, UniformValue>, seed: number) => {
+      for (const [index, name] of ["u_csmFar", "u_csmStart", "u_csmNormal", "u_csmRadius", "u_csmDepth"].entries()) map.set(name, vec4(seed + index));
+      map.set("u_csmMatrices", Float32Array.from({ length: 64 }, (_, index) => seed + index / 16));
+      map.set("u_fogColor", [seed / 10, 0.5, 0.25]); map.set("u_fogDensity", seed / 100);
+      map.set("u_envDiffuseIntensity", seed / 3); map.set("u_envSpecularIntensity", seed / 5); map.set("u_environmentMapIntensity", seed / 7);
+      map.set("u_fogA", vec4(seed * 2)); map.set("u_fogB", vec4(seed * 3));
+    };
+    set(uniforms, 1);
+    const { result: before, snapshot } = recordUniformReads(uniforms, pack);
+    const next = new Map(uniforms);
+    set(next, 2);
+    const differing = diffUniformSnapshot(snapshot!, next, 24) as number[];
+    expect(differing.length).toBe(13);
+    const bytes = before.slice();
+    for (const index of differing) {
+      const { name, length } = uniformSnapshotEntry(snapshot!, index);
+      expect(patchGeneratedPbrMaterialUniform(bytes, name, next.get(name), length, false), name).toBe(true);
+    }
+    expect(bytes).toEqual(pack(next));
+    // Without u_fogMode the prd07 fog fields are not read, so u_fogA never reaches a snapshot.
+    const noFog = new Map(uniforms); noFog.delete("u_fogMode");
+    expect(recordUniformReads(noFog, pack).snapshot!.names).not.toContain("u_fogA");
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_csmMatrices", new Float32Array(60), 64, false)).toBe(false);
+    expect(patchGeneratedPbrMaterialUniform(before.slice(), "u_csmNormal", [0, 0, Number.NaN, 0], 4, false)).toBe(false);
+  });
+});
+
 describe("WebGPU perf round 3: render-state memo", () => {
   const input = (overrides: Partial<NativeRenderStateInput> = {}): NativeRenderStateInput => ({
     state: { depthTest: true, depthWrite: true, cullMode: "back", blend: false, depthCompare: "less-equal" },
