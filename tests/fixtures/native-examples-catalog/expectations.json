@@ -1500,7 +1500,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "b6aaaa9c694a3fc847bd6c48431a3d309e85bee67d543cb3fcb1be248d553f3a"
+          "sha256": "e94e40a7033a579f463313c7645d48448f9701bf63b93dce0cae00c968620c82"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
@@ -3887,7 +3887,7 @@
       },
       "source": {
         "path": "examples/drift-and-deliver-port/main.ts",
-        "sha256": "03c7e30bef237221114e48ab34d7d9fc874d8133188868a013e8ae7c6f0a3d68"
+        "sha256": "9bd09f8b3805882991fb9c01ec3923f9010f0fef7f4c30fa6096293ed6f0626a"
       },
       "sourceDependencies": [
         {
@@ -3988,7 +3988,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
-          "sha256": "03c7e30bef237221114e48ab34d7d9fc874d8133188868a013e8ae7c6f0a3d68"
+          "sha256": "9bd09f8b3805882991fb9c01ec3923f9010f0fef7f4c30fa6096293ed6f0626a"
         },
         {
           "path": "examples/drift-and-deliver-port/chase.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "c8c33b4aed180b755495ea64e5baa9441e91083e5e08b04d07a665526235ca63"
+          "sha256": "a8cdcbcd39fe64235e95c523861954108087c5984c9ce21052bc7dbd624c3173"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "c8c33b4aed180b755495ea64e5baa9441e91083e5e08b04d07a665526235ca63"
+          "sha256": "a8cdcbcd39fe64235e95c523861954108087c5984c9ce21052bc7dbd624c3173"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
