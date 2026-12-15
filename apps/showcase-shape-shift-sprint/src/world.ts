@@ -1027,18 +1027,21 @@ export function buildWorld(options: WorldOptions): World {
       const warmIds = [
         "shield", "wildcard-ring", "hydro-glow", "morph-plasma", "morph-sparks-fb", "morph-ripple-fb",
         "morph-preview-0", "morph-preview-1", "morph-preview-2",
-        "morph-ribbon", "gate-portal-0", "gate-portal-1", "rival-0", "rival-1", ...PLAYER_IDS
+        "morph-ribbon", "rival-0", "rival-1", ...PLAYER_IDS,
+        ...Array.from({ length: POOL.rows }, (_, slot) => `gate-portal-${slot}`),
+        ...Array.from({ length: PILLAR_COUNT }, (_, slot) => `pillar-${slot}`),
+        ...BACKDROP_PIECES.map(piece => piece.id)
       ];
       function warm(on: boolean): void {
-        const parkY = -50, parkZ = -60;
+        // Exercise both the camera and the shadow pass. The old parking spot
+        // was outside the sun's fitted corridor, so the first gate compiled in play.
+        const parkY = 0, parkZ = -14;
         for (const id of warmIds) {
           const h = node(id).setVisible(on);
           if (on) h.setPosition(0, parkY, parkZ);
         }
-        if (!on) {
-          for (let slot = 0; slot < POOL.rows; slot++) node(`gate-portal-${slot}`).setVisible(false);
-        }
         if (on) {
+          for (const piece of BACKDROP_PIECES) node(piece.id).setScale(0.1);
           road.place(0, 0, parkY, parkZ, 0, 1, 1, 1);
           walls.place(0, 0, parkY, parkZ, 0, 1, 1, 1);
           rims.place(0, 2, parkY, parkZ, 0, 1, 1, 1);
@@ -1048,7 +1051,6 @@ export function buildWorld(options: WorldOptions): World {
           contact.place(0, 12, parkY, parkZ, 0, 1, 1, 1);
           for (const b of batches) b.flush(node(BATCH_IDS[batches.indexOf(b)] as string));
         } else {
-          for (const id of warmIds) node(id).setVisible(false);
           road.collapse(0); walls.collapse(0); rims.collapse(0); tokens.collapse(0); particles.collapse(0); clouds.collapse(0);
           contact.collapse(0);
           for (const b of batches) b.flush(node(BATCH_IDS[batches.indexOf(b)] as string));

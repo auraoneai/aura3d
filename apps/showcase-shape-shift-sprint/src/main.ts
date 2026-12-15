@@ -396,16 +396,22 @@ async function boot(): Promise<void> {
   if (disposed) return;
   loading.set(0.5);
   runtime = world.bind(app);
-  runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-  runtime.warm(true);
+  // Warm before assigning live batch slots: warm(false) collapses the temporary
+  // slot zero, and the first update must still write the real road and gates there.
+  // Keep the overlapping warm-up models behind the splash until the first real draw.
+  const opacity = canvas.style.opacity;
+  canvas.style.opacity = "0";
   loading.set(0.65);
   try {
+    runtime.warm(true);
     warmResult = await warmPrograms(app, { maxFrames: 6 });
   } catch (error) {
     qa.reportError(error);
+  } finally {
+    canvas.style.opacity = opacity;
+    if (!disposed) runtime.warm(false);
   }
   if (disposed) return;
-  runtime.warm(false);
   ready = true;
   loading.done();
   const loadBar = document.getElementById("load-bar");
