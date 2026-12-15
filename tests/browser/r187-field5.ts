@@ -35,9 +35,14 @@ void main() {
 }`
     },
     wgsl: {
-      vertex: `struct RoadVertex { @builtin(position) clip: vec4f, @location(0) world: vec3f }
+      // At z = -12 the legacy projection yields clip.z = -1/239, just
+      // outside WebGPU's depth range. Match graph and classic projection.
+      vertex: `override a3dZeroToOneProjection: bool = false;
+struct RoadVertex { @builtin(position) clip: vec4f, @location(0) world: vec3f }
 @vertex fn vs_main(@location(0) position: vec3f) -> RoadVertex {
-  return RoadVertex(aura.u_modelViewProjection * vec4f(position, 1.0),
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  let depth = select((clip.z + clip.w) * 0.5, clip.z, a3dZeroToOneProjection);
+  return RoadVertex(vec4f(clip.xy, depth, clip.w),
                     (aura.u_modelMatrix * vec4f(position, 1.0)).xyz);
 }`,
       fragment: `@fragment fn fs_main(@builtin(position) clip: vec4f, @location(0) world: vec3f) -> @location(0) vec4f {
