@@ -149,6 +149,35 @@ describe("bounded legacy scene imports",()=>{
    await expect(loader.load({...request,integrity:{...request.integrity,dependencies:{}}},new LoadContext())).rejects.toThrow(/integrity/i);
   } finally {globalThis.fetch=old;}
  });
+ it("loads an unwrapped KMZ relative to its sole DAE, preserving local textures and rejecting ambiguity", async () => {
+  const file = (name: string): [string, Buffer] => [name, Buffer.from(dae.replace("original.png", "../images/red.png"))];
+  const standalone = zip([file("models/model.DAE"), ["images/red.png", png()]], true);
+  const wrapped = zip([["doc.kml", Buffer.from(kml)], ["models/model.dae", Buffer.from(dae)], ["images/red.png", png()]], true);
+  const parsed = await parseKMZ(standalone);
+  expect(parsed.kmlPath).toBeUndefined();
+  expect(parsed.modelPath).toBe("models/model.DAE");
+  await expect(parseKMZ(zip([file("a.dae"), file("b.DAE")]))).rejects.toThrow(/exactly one DAE/);
+  await expect(parseKMZ(zip([["doc.kml", Buffer.from("<kml/>")], file("a.dae")]))).rejects.toThrow(/Model/);
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).startsWith("data:")) throw new Error("unexpected network request");
+    return original(input, init);
+  };
+  try {
+    const load = async (bytes: Buffer) => {
+      const loader = new KMZLoader(), asset = await loader.load({url:dataUrl(bytes),type:"kmz"},new LoadContext());
+      try {
+        expect(asset.images).toHaveLength(1);
+        expect(asset.materials[0]!.baseColorTexture).toBeDefined();
+        const image = Buffer.from(asset.images[0]!.data!);
+        expect(image).toEqual(png());
+        return {positions: asset.meshes[0]!.positions, image};
+      } finally { loader.dispose(asset); }
+    };
+    expect(await load(standalone)).toEqual(await load(wrapped));
+    await expect(load(zip([["model.dae", Buffer.from(dae.replace("original.png", "https://example.test/red.png"))]]))).rejects.toThrow(/KMZ_DEPENDENCY_PATH/);
+  } finally { globalThis.fetch = original; }
+ });
  it("loads a KMZ KML/Collada model and remapped embedded texture without network access",async()=>{
   const bytes=zip([["doc.kml",Buffer.from(kml)],["models/model.dae",Buffer.from(dae)],["images/red.png",png()]],true), parsed=await parseKMZ(bytes);
   expect(parsed.modelPath).toBe("models/model.dae");expect(parsed.diagnostics).toContain("KMZ_UNSUPPORTED_GEOGRAPHIC_LOCATION");

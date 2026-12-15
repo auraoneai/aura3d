@@ -1,3 +1,5 @@
+import { asNode, asNums, indexedFaces, vrmlPrimitive, type VrNode } from "./VrmlGeometry";
+import { legacyMaterials, embedLegacyTextures, type LegacyMap, type LegacyMaterial as Material } from "./LegacyTextureMaps";
 import { parseBoundedXml, type XmlNode } from "./BoundedXml";
 /* Format references used for this independent implementation:
  * ISO/ASTM 52915 (AMF): https://www.iso.org/standard/74640.html
@@ -83,9 +85,8 @@ function required(node: XmlNode | undefined, name: string): XmlNode { const resu
 function value(node: XmlNode | undefined, name: string): string { return required(node, name).text.trim(); }
 function all(node: XmlNode, name: string): XmlNode[] { const out: XmlNode[] = [], pending = [node]; while (pending.length) { const next = pending.pop()!; if (local(next) === name) out.push(next); for(const entry of next.children) pending.push(entry); } return out; }
 
-interface Mesh { name: string; positions: number[]; indices: number[]; normals?: number[]; texcoords?: number[]; material?: number }
+interface Mesh { name: string; positions: number[]; indices: number[]; normals?: number[]; texcoords?: number[]; colors?: number[]; material?: number }
 interface SceneNode { name?: string; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; children?: number[] }
-interface Material { name?: string; color: number[]; doubleSided?: boolean }
 class SceneBuilder {
   meshes: Mesh[] = []; nodes: SceneNode[] = []; roots: number[] = []; materials: Material[] = []; diagnostics = new Set<string>(); dependencies = new Set<string>();
   vertices = 0; triangles = 0; readonly bounds: ReturnType<typeof limits>;
@@ -112,14 +113,16 @@ class SceneBuilder {
     const meshes = this.meshes.map((mesh) => {
       const attributes: Record<string, number> = { POSITION: append(mesh.positions, "VEC3") };
       if (mesh.normals) attributes.NORMAL = append(mesh.normals, "VEC3");
+      if (mesh.colors) attributes.COLOR_0 = append(mesh.colors, "VEC3");
       if (mesh.texcoords) attributes.TEXCOORD_0 = append(mesh.texcoords, "VEC2");
       return { name: mesh.name, primitives: [{ attributes, indices: append(mesh.indices, "SCALAR", true), ...(mesh.material === undefined ? {} : { material: mesh.material }) }] };
     });
     const data = Uint8Array.from(bytes);
+    const converted = legacyMaterials(this.materials, this.dependencies, this.bounds.maxDependencies);
     return { format: this.format, diagnostics: [...this.diagnostics], dependencies: [...this.dependencies], gltf: {
       asset: { version: "2.0", generator: "Aura3D legacy import" }, buffers: [{ byteLength: data.length, uri: `data:application/octet-stream;base64,${base64(data)}` }],
       bufferViews: views, accessors, meshes, nodes: this.nodes, scenes: [{ nodes: this.roots }], scene: 0,
-      materials: this.materials.map((m) => ({ name: m.name, doubleSided: m.doubleSided ?? false, pbrMetallicRoughness: { baseColorFactor: m.color, metallicFactor: 0, roughnessFactor: 1 }, ...(m.color[3]! < 1 ? { alphaMode: "BLEND" } : {}) }))
+      ...converted
     } };
   }
 }
@@ -220,13 +223,12 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
   return scene.result();
 }
 
-/** Autodesk 3D Studio chunk format (revision 0.91). Geometry and UVs are
- * supported; animation, local-coordinate chunks and material maps are explicit
- * diagnostics. The file has no dependable physical unit, so 1 unit = 1 metre. */
+/** Autodesk 3D Studio chunk format (revision 0.91). Meshes carry their local
+ * axes, material groups and mapped UVs. Animation remains diagnostic. The file has no dependable physical unit, so 1 unit = 1 metre. */
 export function parse3DS(input: ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): LegacySceneImport {
   checkAbort(options.signal); const bound = limits(options), bytes = inputBytes(input, bound.maxFileBytes), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const scene = new SceneBuilder("3ds", options); scene.diagnostics.add("3DS_UNIT_ASSUMED_METERS");
-  interface ObjectData { name: string; positions: number[]; faces: number[]; uv?: number[]; groups: Map<string, number[]> }
+  interface ObjectData { name: string; positions: number[]; faces: number[]; uv?: number[]; matrix?: number[]; groups: Map<string, number[]> }
   const objects: ObjectData[] = [], materials = new Map<string, number>(); let chunkCount=0;
   const ensure = (at: number, size: number, end: number) => { if (at < 0 || size < 0 || at + size > end) throw new Error("3DS_TRUNCATED: chunk exceeds parent"); };
   const stringAt = (at: number, end: number): [string, number] => {
@@ -244,6 +246,11 @@ export function parse3DS(input: ArrayBuffer | Uint8Array, options: LegacySceneOp
   };
   const parseMaterial = (start: number, end: number): void => {
     let name = "", color = [1,1,1,1];
+    const maps: NonNullable<Material["maps"]> = {};
+    const roles: Record<number, keyof typeof maps> = {
+      0xa200:"diffuse", 0xa204:"specular", 0xa210:"opacity", 0xa220:"reflection",
+      0xa230:"bump", 0xa33a:"secondary", 0xa33d:"emissive"
+    };
     chunks(start, end, 3, (id, begin, finish) => {
       if (id === 0xa000) [name] = stringAt(begin, finish);
       else if (id === 0xa020) chunks(begin, finish, 4, (colorId, from, to) => {
@@ -251,12 +258,35 @@ export function parse3DS(input: ArrayBuffer | Uint8Array, options: LegacySceneOp
         else if (colorId === 0x0011 || colorId === 0x0012) { ensure(from, 3, to); color = [bytes[from]!/255,bytes[from+1]!/255,bytes[from+2]!/255,1]; }
         else scene.diagnostics.add(`3DS_UNSUPPORTED_COLOR_CHUNK_${colorId.toString(16)}`);
       });
-      else if ([0xa200,0xa210,0xa220,0xa230,0xa33a].includes(id)) scene.diagnostics.add("3DS_UNSUPPORTED_TEXTURE_MAP");
+      else if (roles[id]) {
+        const role = roles[id];
+        if (maps[role]) throw new Error("3DS_DUPLICATE: repeated texture map");
+        const scale = [1,1], offset = [0,0];
+        const map: LegacyMap = {uri:"", scale, offset};
+        chunks(begin, finish, 4, (part, from, to) => {
+          if (part === 0xa300) [map.uri] = stringAt(from, to);
+          else if (part === 0xa351) {
+            ensure(from, 2, to);
+            const flags = view.getUint16(from,true);
+            map.wrapS = map.wrapT = flags & 16 ? 33071 : flags & 2 ? 33648 : 10497;
+          } else if ([0xa354,0xa356,0xa358,0xa35a,0xa35c].includes(part)) {
+            ensure(from, 4, to);
+            const value = num(view.getFloat32(from,true), "3DS texture transform");
+            if (part === 0xa35c) map.rotation = value;
+            else if (part < 0xa358) scale[(part - 0xa354)/2] = value;
+            else offset[(part - 0xa358)/2] = value;
+          } else scene.diagnostics.add("3DS_UNSUPPORTED_MAP_CHUNK_" + part.toString(16));
+        });
+        maps[role] = map;
+        if (role !== "diffuse" && role !== "specular" && role !== "emissive" && role !== "bump") {
+          scene.diagnostics.add("3DS_METADATA_ONLY_" + role.toUpperCase() + "_MAP");
+        }
+      }
       else scene.diagnostics.add(`3DS_UNSUPPORTED_MATERIAL_CHUNK_${id.toString(16)}`);
     });
     if (!name || materials.has(name) || color.some((x) => !Number.isFinite(x) || x < 0 || x > 1)) throw new Error("3DS_MATERIAL: invalid or duplicate material");
     if(materials.size>=bound.maxNodes)throw new RangeError("3DS_MATERIAL_LIMIT: too many materials");
-    materials.set(name, scene.materials.length); scene.materials.push({ name, color, doubleSided: true });
+    materials.set(name, scene.materials.length); scene.materials.push({ name, color, maps, doubleSided: true });
   };
   const parseObject = (start: number, end: number) => {
     const [name, after] = stringAt(start, end), object: ObjectData = { name, positions: [], faces: [], groups: new Map() }; objects.push(object);
@@ -267,7 +297,7 @@ export function parse3DS(input: ArrayBuffer | Uint8Array, options: LegacySceneOp
       if (id !== 0x4100) { scene.diagnostics.add(`3DS_UNSUPPORTED_OBJECT_CHUNK_${id.toString(16)}`); return; }
       const seen=new Set<number>();
       chunks(begin, finish, 4, (meshId, from, to) => {
-        if ([0x4110,0x4120,0x4140].includes(meshId)) { if(seen.has(meshId))throw new Error("3DS_DUPLICATE: repeated geometry chunk"); seen.add(meshId); }
+        if ([0x4110,0x4120,0x4140,0x4160].includes(meshId)) { if(seen.has(meshId))throw new Error("3DS_DUPLICATE: repeated geometry chunk"); seen.add(meshId); }
         if (meshId === 0x4110) {
           ensure(from, 2, to); const count = view.getUint16(from,true); ensure(from + 2, count * 12, to);
           if (count > bound.maxVertices) throw new RangeError("3DS_GEOMETRY_LIMIT: too many vertices");
@@ -286,7 +316,16 @@ export function parse3DS(input: ArrayBuffer | Uint8Array, options: LegacySceneOp
         } else if (meshId === 0x4140) {
           ensure(from,2,to); const count=view.getUint16(from,true); ensure(from+2,count*8,to); object.uv=[];
           for(let i=0;i<count;i++) object.uv.push(view.getFloat32(from+2+i*8,true),view.getFloat32(from+6+i*8,true));
-        } else if (meshId === 0x4160) scene.diagnostics.add("3DS_UNSUPPORTED_LOCAL_COORDINATE_SYSTEM");
+        } else if (meshId === 0x4160) {
+          ensure(from,48,to);
+          const m = Array.from({length:12}, (_,i) => num(view.getFloat32(from+4*i,true), "3DS local matrix"));
+          // Both the input and output axes change from Z-up to Y-up,
+          // since the position stream has already been converted.
+          object.matrix = [
+            m[0],m[2],-m[1],0, m[6],m[8],-m[7],0,
+            -m[3],-m[5],m[4],0, m[9],m[11],-m[10],1
+          ];
+        }
         else scene.diagnostics.add(`3DS_UNSUPPORTED_MESH_CHUNK_${meshId.toString(16)}`);
       });
     });
@@ -303,16 +342,14 @@ export function parse3DS(input: ArrayBuffer | Uint8Array, options: LegacySceneOp
     for (const [name, faces] of object.groups) {
       const material=materials.get(name); if(material===undefined) throw new Error("3DS_MATERIAL: unknown material reference");
       const indices:number[]=[]; for(const face of faces) { if(assigned.has(face)) throw new Error("3DS_MATERIAL: overlapping face groups"); assigned.add(face); indices.push(...object.faces.slice(face*3,face*3+3)); }
-      if(indices.length) { const mesh=scene.addMesh({name:object.name,positions:[...object.positions],indices,texcoords:object.uv,material}); scene.addNode({name:object.name,mesh}); }
+      if(indices.length) { const mesh=scene.addMesh({name:object.name,positions:[...object.positions],indices,texcoords:object.uv,material}); scene.addNode({name:object.name,mesh,matrix:object.matrix}); }
     }
     const remaining:number[]=[]; for(let i=0;i<object.faces.length/3;i++) if(!assigned.has(i)) remaining.push(...object.faces.slice(i*3,i*3+3));
-    if(remaining.length) { const mesh=scene.addMesh({name:object.name,positions:object.positions,indices:remaining,texcoords:object.uv}); scene.addNode({name:object.name,mesh}); }
+    if(remaining.length) { const mesh=scene.addMesh({name:object.name,positions:object.positions,indices:remaining,texcoords:object.uv}); scene.addNode({name:object.name,mesh,matrix:object.matrix}); }
   }
   return scene.result();
 }
 
-interface VrNode { kind: string; fields: Record<string, VrValue> }
-type VrValue = number | string | boolean | number[] | VrNode | VrNode[] | null;
 /** A deliberately narrow VRML97 reader; unhandled field grammars fail closed. */
 export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): LegacySceneImport {
   checkAbort(options.signal); const bound=limits(options), text=utf8(inputBytes(input,bound.maxFileBytes));
@@ -331,6 +368,10 @@ export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: Leg
     Shape:{appearance:"node",geometry:"node"}, Appearance:{material:"node",texture:"node",textureTransform:"node"},
     Material:{diffuseColor:"v3",emissiveColor:"v3",specularColor:"v3",ambientIntensity:"n",shininess:"n",transparency:"n"},
     IndexedFaceSet:{coord:"node",coordIndex:"list",ccw:"bool",solid:"bool",convex:"bool",creaseAngle:"n",color:"node",colorIndex:"list",colorPerVertex:"bool",normal:"node",normalIndex:"list",normalPerVertex:"bool",texCoord:"node",texCoordIndex:"list"},
+    Box:{size:"v3"}, Sphere:{radius:"n"}, Cylinder:{radius:"n",height:"n",top:"bool",bottom:"bool",side:"bool"},
+    Cone:{bottomRadius:"n",height:"n",side:"bool",bottom:"bool"},
+    ImageTexture:{url:"urls",repeatS:"bool",repeatT:"bool"},
+    TextureTransform:{center:"v2",rotation:"n",scale:"v2",translation:"v2"},
     Coordinate:{point:"list"}, Normal:{vector:"list"}, Color:{color:"list"}, TextureCoordinate:{point:"list"}
   };
   const node=(depth:number):VrNode|null=>{
@@ -339,22 +380,33 @@ export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: Leg
     if(name==="NULL")return null;
     if(name==="USE") { const id=take(), found=definitions.get(id); if(!found)throw new Error(`VRML_USE: unknown or cyclic DEF ${id}`); return found; }
     if(name==="DEF") { def=take(); if(definitions.has(def))throw new Error("VRML_DEF: duplicate definition"); name=take(); }
-    const grammar=fields[name]; if(!grammar)throw new Error(`VRML_UNSUPPORTED_NODE: ${name}`);
+    const grammar=fields[name]; if(!Object.hasOwn(fields,name))throw new Error(`VRML_UNSUPPORTED_NODE: ${name}`);
     if(++count>bound.maxNodes)throw new RangeError("VRML_NODE_LIMIT: too many nodes");
-    expect("{"); const result:VrNode={kind:name,fields:{}};
+    expect("{"); const result:VrNode={kind:name,name:def,fields:{}};
     while(peek()!=="}") {
-      const key=take(), type=grammar[key]; if(!type)throw new Error(`VRML_UNSUPPORTED_FIELD: ${name}.${key}`);
+      const key=take(), type=grammar[key]; if(!Object.hasOwn(grammar,key))throw new Error(`VRML_UNSUPPORTED_FIELD: ${name}.${key}`);
       if(Object.hasOwn(result.fields,key))throw new Error("VRML_SYNTAX: duplicate field");
       if(type==="node") result.fields[key]=node(depth+1);
       else if(type==="nodes") { const values:VrNode[]=[]; if(peek()==="[") { take(); while(peek()!=="]") {const n=node(depth+1);if(n)values.push(n);} expect("]"); } else { const n=node(depth+1);if(n)values.push(n); } result.fields[key]=values; }
-      else if(type==="list")result.fields[key]=list(); else if(type==="bool")result.fields[key]=boolean(); else if(type==="n")result.fields[key]=scalar(); else result.fields[key]=vector(type==="v3"?3:4);
+      else if (type === "urls") {
+        const many = peek() === "[";
+        if (many) take();
+        let first = "";
+        while (!many || peek() !== "]") {
+          const url = take();
+          if (!url.startsWith('"') || !url.endsWith('"')) throw new Error("VRML_TEXTURE: expected quoted URL");
+          first ||= JSON.parse(url);
+          if (!many) break;
+        }
+        if (many) expect("]");
+        result.fields[key] = first;
+      }
+      else if(type==="list")result.fields[key]=list(); else if(type==="bool")result.fields[key]=boolean(); else if(type==="n")result.fields[key]=scalar(); else result.fields[key]=vector(type==="v2"?2:type==="v3"?3:4);
     }
     expect("}"); if(def)definitions.set(def,result); return result;
   };
   const roots:VrNode[]=[]; while(cursor<tokens.length){const n=node(0);if(n)roots.push(n);}
   const scene=new SceneBuilder("vrml",options);
-  const asNode=(v:VrValue|undefined):VrNode|undefined => v && typeof v==="object" && !Array.isArray(v) ? v : undefined;
-  const asNums=(v:VrValue|undefined, fallback:number[]):number[]=>Array.isArray(v) && v.every((n)=>typeof n==="number") ? v as number[] : fallback;
   const visit=(n:VrNode, depth:number):number|undefined=>{
     if(depth>bound.maxDepth)throw new RangeError("VRML_DEPTH_LIMIT: nesting too deep"); checkAbort(options.signal);
     if(n.kind==="Group"||n.kind==="Transform") {
@@ -363,38 +415,66 @@ export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: Leg
       const rotation=asNums(n.fields.rotation,[0,0,1,0]), len=Math.hypot(...rotation.slice(0,3));
       if(len===0 && rotation[3]!==0)throw new Error("VRML_TRANSFORM: zero rotation axis");
       const h=rotation[3]!/2, factor=len ? Math.sin(h)/len : 0;
-      const out:SceneNode={name:n.kind,translation:asNums(n.fields.translation,[0,0,0]),rotation:[rotation[0]!*factor,rotation[1]!*factor,rotation[2]!*factor,Math.cos(h)],scale:asNums(n.fields.scale,[1,1,1]),children:[]};
+      const out:SceneNode={name:n.name ?? n.kind,translation:asNums(n.fields.translation,[0,0,0]),rotation:[rotation[0]!*factor,rotation[1]!*factor,rotation[2]!*factor,Math.cos(h)],scale:asNums(n.fields.scale,[1,1,1]),children:[]};
       const index=scene.addNode(out,false);
       for(const c of (Array.isArray(n.fields.children)? n.fields.children:[]) as VrNode[]) {const childIndex=visit(c,depth+1);if(childIndex!==undefined)out.children!.push(childIndex);}
       return index;
     }
     if(n.kind!=="Shape")throw new Error(`VRML_UNSUPPORTED_ROOT: ${n.kind}`);
-    const geometry=asNode(n.fields.geometry); if(!geometry || geometry.kind!=="IndexedFaceSet")throw new Error("VRML_UNSUPPORTED_GEOMETRY: expected IndexedFaceSet");
-    const coord=asNode(geometry.fields.coord); if(!coord || coord.kind!=="Coordinate")throw new Error("VRML_GEOMETRY: Coordinate required");
-    const positions=asNums(coord.fields.point,[]), coordIndex=asNums(geometry.fields.coordIndex,[]);
-    if(positions.length%3 || positions.length/3>bound.maxVertices)throw new Error("VRML_GEOMETRY: invalid coordinate count");
-    if(geometry.fields.convex===false)throw new Error("VRML_UNSUPPORTED_CONCAVE_FACE: convex FALSE");
-    for(const field of ["color","normal","texCoord"])if(geometry.fields[field] || geometry.fields[`${field}Index`])scene.diagnostics.add(`VRML_UNSUPPORTED_${field.toUpperCase()}`);
-    if(geometry.fields.creaseAngle && geometry.fields.creaseAngle!==0)scene.diagnostics.add("VRML_UNSUPPORTED_CREASE_ANGLE");
-    const indices:number[]=[], face:number[]=[];
-    const flush=()=>{if(!face.length)return;if(face.length<3)throw new Error("VRML_GEOMETRY: face has fewer than three vertices");
-      for(let i=1;i+1<face.length;i++) { if(geometry.fields.ccw===false) indices.push(face[0]!,face[i+1]!,face[i]!);else indices.push(face[0]!,face[i]!,face[i+1]!); if(indices.length/3>bound.maxTriangles)throw new RangeError("VRML_GEOMETRY_LIMIT: too many faces"); } face.length=0;};
-    for(const i of coordIndex) {if(i===-1)flush();else if(!Number.isSafeInteger(i)||i<0||i>=positions.length/3)throw new Error("VRML_INDEX: coordinate outside array");else face.push(i);} flush();
-    let material:number|undefined; const appearance=asNode(n.fields.appearance);
-    if(appearance) {
-      if(appearance.kind!=="Appearance")throw new Error("VRML_APPEARANCE: expected Appearance");
-      if(appearance.fields.texture || appearance.fields.textureTransform)scene.diagnostics.add("VRML_UNSUPPORTED_TEXTURE");
-      const mat=asNode(appearance.fields.material);
-      if(mat) {
-        if(mat.kind!=="Material")throw new Error("VRML_MATERIAL: expected Material");
-        const diffuse=asNums(mat.fields.diffuseColor,[.8,.8,.8]), alpha=1-(typeof mat.fields.transparency==="number"?mat.fields.transparency:0);
-        if([...diffuse,alpha].some((x)=>x<0||x>1))throw new RangeError("VRML_MATERIAL: color out of range");
-        if(mat.fields.emissiveColor||mat.fields.specularColor||mat.fields.shininess||mat.fields.ambientIntensity)scene.diagnostics.add("VRML_UNSUPPORTED_MATERIAL_PROPERTIES");
-        material=scene.materials.length;scene.materials.push({color:[...diffuse,alpha],doubleSided:geometry.fields.solid===false});
+    const geometry = asNode(n.fields.geometry);
+    if (!geometry) throw new Error("VRML_GEOMETRY: missing geometry");
+    const data = geometry.kind === "IndexedFaceSet"
+      ? indexedFaces(geometry, bound.maxVertices - scene.vertices, bound.maxTriangles - scene.triangles)
+      : vrmlPrimitive(geometry);
+    if (geometry.fields.creaseAngle && !data.normals) scene.diagnostics.add("VRML_UNSUPPORTED_CREASE_ANGLE");
+    const appearance = asNode(n.fields.appearance);
+    if (appearance && appearance.kind !== "Appearance") throw new Error("VRML_APPEARANCE: expected Appearance");
+    const mat = asNode(appearance?.fields.material);
+    const image = asNode(appearance?.fields.texture);
+    const transform = asNode(appearance?.fields.textureTransform);
+    if (mat && mat.kind !== "Material") throw new Error("VRML_MATERIAL: expected Material");
+    if (image && image.kind !== "ImageTexture") throw new Error("VRML_TEXTURE: expected ImageTexture");
+    if (transform && transform.kind !== "TextureTransform") throw new Error("VRML_TEXTURE: expected TextureTransform");
+    let material: number | undefined;
+    if (mat || image || geometry.fields.solid === false) {
+      const diffuse = asNums(mat?.fields.diffuseColor, mat ? [.8,.8,.8] : [1,1,1]);
+      const alpha = 1 - Number(mat?.fields.transparency ?? 0);
+      const emissive = asNums(mat?.fields.emissiveColor,[0,0,0]);
+      const specular = asNums(mat?.fields.specularColor,[0,0,0]);
+      const ambientIntensity = Number(mat?.fields.ambientIntensity ?? .2);
+      const shininess = Number(mat?.fields.shininess ?? .2);
+      if ([...diffuse,alpha,...emissive,...specular,ambientIntensity,shininess].some(x => x < 0 || x > 1)) {
+        throw new RangeError("VRML_MATERIAL: component out of range");
       }
+      const mapped: Material = {name: mat?.name, color:[...diffuse,alpha], doubleSided:geometry.fields.solid === false,
+        emissive, specular, roughness: Math.sqrt(2/(2+128*shininess)), extras:{ambientIntensity,shininess}};
+      if (image?.fields.url) {
+        mapped.maps = {diffuse: {
+          uri: String(image.fields.url),
+          wrapS: image.fields.repeatS === false ? 33071 : 10497,
+          wrapT: image.fields.repeatT === false ? 33071 : 10497,
+          center: asNums(transform?.fields.center,[0,0]),
+          scale: asNums(transform?.fields.scale,[1,1]),
+          offset: asNums(transform?.fields.translation,[0,0]),
+          rotation: Number(transform?.fields.rotation ?? 0)
+        }};
+        if (!data.texcoords) {
+          // VRML97's default projection uses the two largest bounding-box axes.
+          const lo = [Infinity,Infinity,Infinity], hi = [-Infinity,-Infinity,-Infinity];
+          data.positions.forEach((v,i) => {lo[i%3] = Math.min(lo[i%3],v); hi[i%3] = Math.max(hi[i%3],v);});
+          const extent = hi.map((v,i) => v-lo[i]);
+          const [u,v] = [0,1,2].sort((a,b) => extent[b]-extent[a]);
+          const span = extent[u] || 1;
+          data.texcoords = [];
+          for (let i=0; i<data.positions.length; i+=3) {
+            data.texcoords.push((data.positions[i+u]-lo[u])/span,(data.positions[i+v]-lo[v])/span);
+          }
+        }
+      }
+      material = scene.materials.push(mapped)-1;
     }
-    if(material===undefined && geometry.fields.solid===false){material=scene.materials.length;scene.materials.push({color:[1,1,1,1],doubleSided:true});}
-    const mesh=scene.addMesh({name:"VRML shape",positions:[...positions],indices,material}); return scene.addNode({name:"Shape",mesh},false);
+    const mesh = scene.addMesh({...data,name:geometry.name ?? n.name ?? "VRML shape",material});
+    return scene.addNode({name:n.name ?? "Shape",mesh},false);
   };
   for(const root of roots) {const index=visit(root,0);if(index!==undefined)scene.roots.push(index);}
   return scene.result();
@@ -564,12 +644,18 @@ function archivePath(base: string, raw: string): string {
   return parts.join("/");
 }
 
-export interface KMZImport { readonly kmlPath: string; readonly modelPath: string; readonly diagnostics: readonly string[]; readonly modelSource: string; readonly resources: ReadonlyMap<string, Uint8Array>; readonly aliases: ReadonlyMap<string, string> }
-/** A single KML Model is resolved strictly inside its verified KMZ package. */
+export interface KMZImport { readonly kmlPath?: string; readonly modelPath: string; readonly diagnostics: readonly string[]; readonly modelSource: string; readonly resources: ReadonlyMap<string, Uint8Array>; readonly aliases: ReadonlyMap<string, string> }
+/** Resolve a KML Model or, only when KML is absent, a unique archive-local DAE. */
 export async function parseKMZ(input: ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): Promise<KMZImport> {
   checkAbort(options.signal); const bound=limits(options), bytes=inputBytes(input,bound.maxFileBytes);
   const entries=await read3MFPackageEntries(bytes,{...options,maxArchiveBytes:Math.min(bound.maxFileBytes,options.maxArchiveBytes??bound.maxFileBytes),maxEntryBytes:Math.min(bound.maxFileBytes,options.maxEntryBytes??bound.maxFileBytes),maxExpandedBytes:Math.min(bound.maxDependencyBytes,options.maxExpandedBytes??bound.maxDependencyBytes),maxEntries:Math.min(options.maxEntries??2048,2048),maxCompressionRatio:Math.min(options.maxCompressionRatio??1000,1000)});
   const kmls=[...entries.keys()].filter((name)=>/\.kml$/i.test(name));
+  if (!kmls.length) {
+    const models = [...entries.keys()].filter((name) => /\.dae$/i.test(name));
+    if (models.length !== 1) throw new Error("KMZ_MODEL: archive without KML requires exactly one DAE, found " + models.length);
+    const modelPath = models[0]!;
+    return { modelPath, modelSource: utf8(entries.get(modelPath)!), diagnostics: [], resources: entries, aliases: new Map() };
+  }
   if(kmls.length!==1)throw new Error("KMZ_DOCUMENT: expected exactly one KML document");
   const kmlPath=kmls[0]!, root=xml(utf8(entries.get(kmlPath)!),options);
   if(local(root)!=="kml")throw new Error("KMZ_DOCUMENT: expected kml root");
@@ -622,8 +708,20 @@ abstract class LegacyLoader implements AssetLoader<LoadedLegacySceneAsset> {
   dispose(asset:LoadedLegacySceneAsset):void {this.inner.dispose(this.owned.get(asset)??asset);this.owned.delete(asset);}
 }
 export class AMFLoader extends LegacyLoader { readonly type="amf";protected readonly extensions=["amf"]; protected parseBytes(bytes:Uint8Array,options:LegacySceneOptions):Promise<LegacySceneImport>{return parseAMF(bytes,options);} }
-export class TDSLoader extends LegacyLoader { readonly type="3ds";protected readonly extensions=["3ds"]; protected async parseBytes(bytes:Uint8Array,options:LegacySceneOptions):Promise<LegacySceneImport>{return parse3DS(bytes,options);} }
-export class VRMLLoader extends LegacyLoader { readonly type="vrml";protected readonly extensions=["wrl","vrml"]; protected async parseBytes(bytes:Uint8Array,options:LegacySceneOptions):Promise<LegacySceneImport>{return parseVRML(bytes,options);} }
+export class TDSLoader extends LegacyLoader {
+  readonly type="3ds";
+  protected readonly extensions=["3ds"];
+  protected parseBytes(bytes:Uint8Array,options:LegacySceneOptions,request:AssetLoadRequest,context:LoadContext):Promise<LegacySceneImport> {
+    return embedLegacyTextures(parse3DS(bytes,options), request, context, options.signal, limits(options).maxDependencyBytes, base64);
+  }
+}
+export class VRMLLoader extends LegacyLoader {
+  readonly type="vrml";
+  protected readonly extensions=["wrl","vrml"];
+  protected parseBytes(bytes:Uint8Array,options:LegacySceneOptions,request:AssetLoadRequest,context:LoadContext):Promise<LegacySceneImport> {
+    return embedLegacyTextures(parseVRML(bytes,options), request, context, options.signal, limits(options).maxDependencyBytes, base64);
+  }
+}
 export class LDrawLoader extends LegacyLoader {
   readonly type="ldraw";protected readonly extensions=["ldr","mpd","dat"];
   protected parseBytes(bytes:Uint8Array,options:LegacySceneOptions,request:AssetLoadRequest,context:LoadContext):Promise<LegacySceneImport>{

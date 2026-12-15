@@ -410,6 +410,45 @@ Connections: {
     const oversized=Buffer.from(png); oversized.writeUInt32BE(9000,16); oversized.writeUInt32BE(crc32(oversized.subarray(12,29)),29);
     await expect(loader.parse(colladaSource,{baseUrl:url,resolveDependency:()=>`data:image/png;base64,${oversized.toString("base64")}`})).rejects.toThrow(/pixel limit/i);
   });
+  it("binds a Z-up animated skin to secondary UVs, transparent diffuse alpha and disconnected lines", async () => {
+    const source = colladaSource
+      .replace("</phong>", '<transparent opaque="A_ONE"><texture texture="sampler" texcoord="TEXCOORD0"/></transparent><transparency><float>0.5</float></transparency></phong>')
+      .replace('target="#mat"/>', 'target="#mat"><bind_vertex_input semantic="TEXCOORD0" input_semantic="TEXCOORD" input_set="1"/></instance_material>')
+      .replace("<p>0 0 1 1 2 2</p>", '<input semantic="TEXCOORD" source="#uv" offset="2" set="1"/><p>0 0 2 1 1 0 2 2 1</p>')
+      .replace("</mesh>", `<lines count="1"><input semantic="VERTEX" source="#verts"/><p>2 0</p></lines>
+        <linestrips count="2"><input semantic="VERTEX" source="#verts"/><p>0 1 2</p><p>0 2</p></linestrips></mesh>`);
+    const options = { resolveDependency: () => "data:image/png;base64," + Buffer.from(png).toString("base64") };
+    const parsed = parseCollada(source, options);
+    expect(parsed.gltf.nodes?.at(-1)?.matrix).toEqual([0.01,0,0,0, 0,0,-0.01,0, 0,0.01,0,0, 0,0,0,1]);
+    expect(parsed.diagnostics).toEqual([]);
+    const loader = new ColladaLoader(), asset = await loader.parse(source, options);
+    try {
+      expect(asset.materials[0]).toMatchObject({ alphaMode: "BLEND", baseColorFactor: [1,1,1,0.5], baseColorTexture: { texCoord: 1 } });
+      expect(asset.meshes[0]!.texcoordSets).toEqual([[[0,0],[1,0],[0,1]], [[0,1],[0,0],[1,0]]]);
+      expect(asset.meshes.map((mesh) => mesh.topology)).toEqual(["triangles", "lines", "lines"]);
+      expect(asset.meshes[1]!.positions).toEqual([[0,1,0],[0,0,0]]);
+      expect(asset.meshes[2]!.positions).toEqual([[0,0,0],[1,0,0],[1,0,0],[0,1,0],[0,0,0],[0,1,0]]);
+      expect(asset.meshes[2]!.weights).toHaveLength(6);
+      expect(asset.animations[0]!.tracks.find((track) => track.target === "joint.translation")?.sample(0.5)).toEqual([1,0,0]);
+    } finally { loader.dispose(asset); }
+    expect(() => parseCollada(source, { ...options, maxVertices: 10 })).toThrow(/maxVertices/);
+    expect(() => parseCollada(source.replace(' set="1"', ' set="4294967294"'), options)).toThrow(/set limit/);
+    expect(() => parseCollada(source.replace("<p>2 0</p>", "<p>2</p>"), options)).toThrow(/pairs/);
+  });
+  it("keeps texture selections distinct across instances of one Collada mesh", () => {
+    const source = colladaSource.replace(/<instance_controller url="#skin">(.+?)<\/instance_controller>/, '<instance_geometry url="#geo">$1</instance_geometry>')
+      .replace("<p>0 0 1 1 2 2</p>", '<input semantic="TEXCOORD" source="#uv" offset="0" set="1"/><p>0 0 1 1 2 2</p>')
+      .replace("</visual_scene>", `<node id="other"><instance_geometry url="#geo"><bind_material><technique_common>
+        <instance_material symbol="body" target="#mat"><bind_vertex_input semantic="TEXCOORD0" input_semantic="TEXCOORD" input_set="1"/></instance_material>
+        </technique_common></bind_material></instance_geometry></node></visual_scene>`);
+    const { gltf } = parseCollada(source, {baseUrl:"https://example.test/a.dae"});
+    expect(gltf.meshes?.map((mesh) => gltf.materials?.[mesh.primitives[0]!.material!]!.pbrMetallicRoughness?.baseColorTexture?.texCoord)).toEqual([0,1]);
+  });
+  it.each([["A_ONE",0.125],["A_ZERO",0.875],["RGB_ONE",0.1063],["RGB_ZERO",0.8937]] as const)("maps Collada %s opacity", (mode, alpha) => {
+    const source = colladaSource.replace("</phong>", `<transparent opaque="${mode}"><color>1 0 0 0.25</color></transparent><transparency><float>0.5</float></transparency></phong>`);
+    const { gltf } = parseCollada(source, {baseUrl:"https://example.test/a.dae"});
+    expect(gltf.materials?.[0]?.pbrMetallicRoughness?.baseColorFactor?.[3]).toBeCloseTo(alpha);
+  });
   it("triangulates Collada concave polygons and reports external documents", async () => {
     const source = `<COLLADA version="1.4.1"><library_geometries><geometry id="g"><mesh>
       <source id="p"><float_array id="a" count="15">0 0 0 2 0 0 2 2 0 1 1 0 0 2 0</float_array><technique_common><accessor source="#a" count="5" stride="3"/></technique_common></source>

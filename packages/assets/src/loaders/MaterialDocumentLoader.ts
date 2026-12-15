@@ -3,14 +3,16 @@ import { fetchBytes } from "../LoaderFetch";
 import type { LoadContext } from "../LoadContext";
 import type { AssetHandle } from "../AssetHandle";
 import { createMaterialFromDescriptor } from "../MaterialLoader";
-import type { Material } from "@aura3d/rendering";
+import type { ShaderGraphDocument, ShaderGraphNode, ShaderGraphOperation } from "@aura3d/rendering/shader-graph";
+import type { Material, Texture } from "@aura3d/rendering";
 
 /** Independent MaterialX 1.38/1.39 subset. Colors are used as authored; no color-space transform is implicit. */
 export type MaterialXNumericValue = number | readonly number[];
 export type MaterialXExpression =
   | { readonly kind: "constant"; readonly value: MaterialXNumericValue }
-  | { readonly kind: "image"; readonly uri: string; readonly channels: number }
-  | { readonly kind: "operation"; readonly operation: "add" | "subtract" | "multiply" | "divide" | "mix" | "clamp" | "convert"; readonly args: readonly MaterialXExpression[]; readonly outputType?: string }
+  | { readonly kind: "texcoord"; readonly index: 0 | 1 }
+  | { readonly kind: "image"; readonly uri: string; readonly channels: number; readonly texcoord?: MaterialXExpression }
+  | { readonly kind: "operation"; readonly operation: "extract" | "add" | "subtract" | "multiply" | "divide" | "mix" | "clamp" | "convert"; readonly args: readonly MaterialXExpression[]; readonly outputType?: string }
   | { readonly kind: "unsupported"; readonly node: string };
 
 export interface MaterialXDiagnostic {
@@ -71,6 +73,7 @@ export interface MaterialXParseOptions {
 }
 
 export interface MaterialXSampleOptions {
+  readonly uv1?: readonly [number, number];
   readonly uv?: readonly [number, number];
   /** Samples a decoded image dependency in its declared color space. */
   readonly sampleImage?: (uri: string, uv: readonly [number, number], channels: number) => MaterialXNumericValue;
@@ -80,7 +83,7 @@ const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 const MAX_NODES = 20000;
 const MAX_DEPTH = 128;
 const MAX_DEPENDENCIES = 512;
-const OP_NODES = new Set(["constant", "image", "add", "subtract", "multiply", "divide", "mix", "clamp", "convert"]);
+const OP_NODES = new Set(["texcoord", "extract", "constant", "image", "add", "subtract", "multiply", "divide", "mix", "clamp", "convert"]);
 const SURFACE_NODES = new Set(["standard_surface", "surface_unlit"]);
 const STRUCTURAL_NODES = new Set(["nodegraph", "surfacematerial", "displacement"]);
 
@@ -319,6 +322,13 @@ export function parseMaterialXDocument(text: string, options: MaterialXParseOpti
       const input = (name: string, fallback: MaterialXNumericValue): MaterialXExpression => portExpr(node.inputs[name], node.scope, fallback);
       const remember = (expression: MaterialXExpression): MaterialXExpression => { expressionCache.set(id, expression); return expression; };
       if (node.category === "constant") return remember(input("value", 0));
+      if (node.category === "texcoord") {
+        const set = input("index", 0);
+        const index = set.kind === "constant" ? set.value : undefined;
+        if ((index !== 0 && index !== 1) || (node.type && node.type !== "vector2")) throw new Error(`MATERIALX_TEXCOORD: ${id} requires vector2 UV set 0 or 1.`);
+        return remember({ kind: "texcoord", index });
+      }
+      if (node.category === "extract") return remember({ kind: "operation", operation: "extract", args: [input("in", 0), input("index", 0)] });
       if (node.category === "image") {
         const file = node.inputs.file;
         if (!file?.value || file.nodeName || file.nodeGraph || file.interfaceName) throw new Error(`MATERIALX_IMAGE: ${id} requires a literal filename.`);
@@ -326,12 +336,12 @@ export function parseMaterialXDocument(text: string, options: MaterialXParseOpti
         if (/<(?:UDIM|UVTILE)>/i.test(uri)) throw new Error(`MATERIALX_UDIM_UNSUPPORTED: ${id}.`);
         dependencies.add(uri);
         if (dependencies.size > MAX_DEPENDENCIES) throw new RangeError("MATERIALX_LIMIT: too many dependencies.");
-        for (const key of Object.keys(node.inputs)) if (key !== "file") {
+        for (const key of Object.keys(node.inputs)) if (key !== "file" && key !== "texcoord") {
           diagnostics.push({ code: "MATERIALX_IMAGE_SETTING_UNSUPPORTED", severity: "warning", node: id, message: `Image input ${key} must be applied by the image sampler.` });
         }
         if (node.attributes.colorspace && node.attributes.colorspace !== "none") diagnostics.push({ code: "MATERIALX_COLORSPACE_UNCONVERTED", severity: "warning", node: id, message: `Image color space ${node.attributes.colorspace} is not converted automatically.` });
         const channels = node.type === "color4" || node.type === "vector4" ? 4 : node.type === "float" ? 1 : node.type === "vector2" ? 2 : 3;
-        return remember({ kind: "image", uri, channels });
+        return remember({ kind: "image", uri, channels, ...(node.inputs.texcoord ? { texcoord: input("texcoord", [0, 0]) } : {}) });
       }
       if (node.category === "add" || node.category === "subtract" || node.category === "multiply" || node.category === "divide") {
         return remember({ kind: "operation", operation: node.category, args: [input("in1", 0), input("in2", node.category === "multiply" || node.category === "divide" ? 1 : 0)] });
@@ -383,7 +393,6 @@ export function parseMaterialXDocument(text: string, options: MaterialXParseOpti
       if (!displacementNode) throw new Error(`MATERIALX_MISSING_NODE: ${displacementRef.nodeName ?? displacementRef.nodeGraph}.`);
       if (displacementNode.category === "displacement") {
         displacement = { value: portExpr(displacementNode.inputs.displacement, displacementNode.scope, 0), scale: portExpr(displacementNode.inputs.scale, displacementNode.scope, 1), space: "tangent" };
-        diagnostics.push({ code: "MATERIALX_DISPLACEMENT_REQUIRES_GEOMETRY", severity: "warning", node: name, message: "Apply the translated displacement to geometry; the material object alone does not change vertex positions." });
       } else diagnostics.push({ code: "MATERIALX_UNSUPPORTED_DISPLACEMENT", severity: "error", node: name, message: `${displacementNode.category} is not a displacement node.` });
     } else if (displacementRef) diagnostics.push({ code: "MATERIALX_UNSUPPORTED_DISPLACEMENT", severity: "error", node: name, message: "Only named displacement nodes are supported." });
     materials.push({ name, model: surface.category as MaterialXSurface["model"], parameters, ...(displacement ? { displacement } : {}) });
@@ -424,10 +433,14 @@ export function evaluateMaterialXExpression(expression: MaterialXExpression, opt
         output = node.value;
       } else if (node.kind === "unsupported") {
         throw new Error(`MATERIALX_UNSUPPORTED_NODE: ${node.node}.`);
+      } else if (node.kind === "texcoord") {
+        output = (node.index === 1 ? options.uv1 : options.uv) ?? [0, 0];
       } else if (node.kind === "image") {
         if (!options.sampleImage) throw new Error(`MATERIALX_IMAGE_SAMPLER_REQUIRED: ${node.uri}.`);
         if (!Number.isInteger(node.channels) || node.channels < 1 || node.channels > 4) throw new Error("MATERIALX_IMAGE: invalid channel count.");
-        const sampled = options.sampleImage(node.uri, options.uv ?? [0, 0], node.channels);
+        const uv = node.texcoord ? evaluate(node.texcoord) : options.uv ?? [0, 0];
+        if (typeof uv === "number" || uv.length !== 2) throw new Error(`MATERIALX_TYPE: ${node.uri} requires vector2 coordinates.`);
+        const sampled = options.sampleImage(node.uri, [uv[0]!, uv[1]!], node.channels);
         const values = broadcast(sampled, node.channels);
         if (values.some((v) => !Number.isFinite(v))) throw new Error("MATERIALX_VALUE: image sample is not finite.");
         output = node.channels === 1 ? values[0]! : values;
@@ -435,7 +448,11 @@ export function evaluateMaterialXExpression(expression: MaterialXExpression, opt
         const expected = node.operation === "convert" ? 1 : node.operation === "mix" || node.operation === "clamp" ? 3 : 2;
         if (node.args.length !== expected) throw new Error("MATERIALX_TYPE: wrong operation arity.");
         const args = node.args.map(evaluate);
-        if (node.operation === "convert") {
+        if (node.operation === "extract") {
+          const [source, index] = args;
+          if (!source || typeof source === "number" || typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= source.length) throw new Error("MATERIALX_EXTRACT: invalid vector index.");
+          output = source[index]!;
+        } else if (node.operation === "convert") {
           const targetLengths: Record<string, number> = { float: 1, integer: 1, color3: 3, color4: 4, vector2: 2, vector3: 3, vector4: 4 };
           const length = targetLengths[node.outputType ?? ""];
           if (!length) throw new Error(`MATERIALX_CONVERSION_UNSUPPORTED: ${node.outputType ?? "missing output type"}.`);
@@ -478,8 +495,209 @@ export function evaluateMaterialXExpression(expression: MaterialXExpression, opt
   return evaluate(expression);
 }
 
-/** Material translation evaluated at one UV. Dynamic textures require a graph-capable renderer for per-fragment evaluation. */
-export function createMaterialXMaterial(surface: MaterialXSurface, options: MaterialXSampleOptions = {}): Material {
+export interface MaterialXGraphOptions {
+  /** Borrowed textures keyed by resolved image dependency URI. */
+  readonly textures?: ReadonlyMap<string, Texture>;
+  /** Local tangent and handedness for vector displacement on a constant-tangent surface. */
+  readonly tangent?: readonly [number, number, number, 1 | -1];
+}
+
+export interface MaterialXGraph {
+  readonly graph: ShaderGraphDocument;
+  readonly uniforms: Readonly<Record<string, Texture>>;
+  readonly transparent: boolean;
+}
+
+/** Supply the namespace from @aura3d/engine/shader-graph-runtime for dynamic materials. */
+export interface MaterialXGraphRuntime<Spec> {
+  shaderGraphMaterial(options: MaterialXGraph): { readonly custom?: Spec };
+  createCustomShaderMaterial(spec: Spec, name?: string): Material;
+}
+
+const widthOf = (value: MaterialXNumericValue) => typeof value === "number" ? 1 : value.length;
+
+// Fold only closed subgraphs. Cache by identity so sharing an output across
+// shader stages cannot multiply the work, even for a deep diamond graph.
+function foldMaterialX(surface: MaterialXSurface): MaterialXSurface {
+  const cache = new Map<MaterialXExpression, MaterialXExpression>();
+  const active = new Set<MaterialXExpression>();
+  function fold(expr: MaterialXExpression): MaterialXExpression {
+    const known = cache.get(expr);
+    if (known) return known;
+    if (active.has(expr) || active.size >= MAX_DEPTH) throw new Error(`MATERIALX_CYCLE: ${surface.name}.`);
+    if (cache.size >= MAX_NODES) throw new RangeError("MATERIALX_LIMIT: expression graph is too large.");
+    active.add(expr);
+    let result = expr;
+    if (expr.kind === "operation") {
+      const args = expr.args.map(fold);
+      const expected = expr.operation === "convert" ? 1 : expr.operation === "mix" || expr.operation === "clamp" ? 3 : 2;
+      if (args.length !== expected) throw new Error(`MATERIALX_TYPE: wrong arity for ${expr.operation}.`);
+      if (expr.operation === "divide" && args[1]?.kind === "constant") {
+        const divisor = args[1].value;
+        if (divisor === 0 || (typeof divisor !== "number" && divisor.includes(0))) throw new Error("MATERIALX_DIVIDE_BY_ZERO: graph division by zero.");
+      }
+      result = { ...expr, args };
+      if (args.every(arg => arg.kind === "constant")) result = { kind: "constant", value: evaluateMaterialXExpression(result) };
+    } else if (expr.kind === "image" && expr.texcoord) {
+      result = { ...expr, texcoord: fold(expr.texcoord) };
+    } else if (expr.kind === "unsupported" || expr.kind === "constant") {
+      evaluateMaterialXExpression(expr);
+    }
+    active.delete(expr);
+    cache.set(expr, result);
+    return result;
+  }
+  const parameters = Object.fromEntries(Object.entries(surface.parameters).map(([name, expr]) => [name, fold(expr)]));
+  const d = surface.displacement;
+  return { ...surface, parameters, ...(d ? { displacement: { ...d, value: fold(d.value), scale: fold(d.scale) } } : {}) };
+}
+
+/** Return options for shaderGraphMaterial, without creating or owning GPU resources. */
+export function createMaterialXGraph(surface: MaterialXSurface, options: MaterialXGraphOptions = {}): MaterialXGraph {
+  return lowerMaterialX(foldMaterialX(surface), options);
+}
+
+function lowerMaterialX(surface: MaterialXSurface, options: MaterialXGraphOptions): MaterialXGraph {
+  const nodes: ShaderGraphNode[] = [];
+  const uniforms: Record<string, Texture> = {};
+  const images = new Map<string, string>();
+  const types = ["f32", "vec2", "vec3", "vec4"] as const;
+  type Term = { id: string; width: number };
+  const cache = new Map<MaterialXExpression, Term>();
+  function emit(op: ShaderGraphOperation, width: number, args: Term[] = [], extras: Pick<ShaderGraphNode, "components" | "name" | "value" | "resource"> = {}): Term {
+    const type = types[width - 1];
+    if (!type) throw new Error(`MATERIALX_TYPE: invalid width ${width}.`);
+    const id = "mx" + nodes.length;
+    nodes.push({ id, op, type, inputs: args.map(arg => arg.id), ...extras });
+    return { id, width };
+  }
+  const literal = (value: MaterialXNumericValue) => emit("constant", widthOf(value), [], { value });
+  const input = (name: string, width: number) => emit("input", width, [], { name });
+  const swizzle = (arg: Term, components: string) => emit("swizzle", components.length, [arg], { components });
+  function expand(arg: Term, width: number): Term {
+    if (arg.width === width) return arg;
+    if (arg.width !== 1) throw new Error("MATERIALX_TYPE: incompatible graph vector widths.");
+    return emit("construct", width, Array<Term>(width).fill(arg));
+  }
+  function convert(arg: Term, type?: string): Term {
+    const width = type === "integer" || type === "float" ? 1 : type === "vector2" ? 2 :
+      type === "color3" || type === "vector3" ? 3 : type === "color4" || type === "vector4" ? 4 : 0;
+    if (!width) throw new Error(`MATERIALX_CONVERSION_UNSUPPORTED: ${type}.`);
+    if (width === 1) {
+      const x = arg.width === 1 ? arg : swizzle(arg, "x");
+      return type === "integer" ? emit("mul", 1, [emit("sign", 1, [x]), emit("floor", 1, [emit("abs", 1, [x])])]) : x;
+    }
+    if (width === 4 && arg.width === 3) return emit("construct", 4, [arg, literal(1)]);
+    if (width === 3 && arg.width === 4) return swizzle(arg, "xyz");
+    return expand(arg, width);
+  }
+  function lower(expr: MaterialXExpression): Term {
+    const known = cache.get(expr);
+    if (known) return known;
+    const result = translate(expr);
+    cache.set(expr, result);
+    return result;
+  }
+  function translate(expr: MaterialXExpression): Term {
+    switch (expr.kind) {
+      case "constant": return literal(expr.value);
+      case "unsupported": throw new Error(`MATERIALX_UNSUPPORTED_NODE: ${expr.node}.`);
+      case "texcoord": return input("uv" + expr.index, 2);
+      case "image": {
+        const uv = expr.texcoord ? lower(expr.texcoord) : input("uv0", 2);
+        if (uv.width !== 2) throw new Error(`MATERIALX_TYPE: ${expr.uri} requires vector2 coordinates.`);
+        let resource = images.get(expr.uri);
+        if (!resource) {
+          const texture = options.textures?.get(expr.uri);
+          if (!texture || texture.disposed || texture.dimension !== "2d" || texture.format === "depth24") throw new Error(`MATERIALX_TEXTURE_REQUIRED: ${expr.uri}.`);
+          resource = "mxImage" + images.size;
+          images.set(expr.uri, resource);
+          uniforms[resource] = texture;
+        }
+        const sample = emit("textureSample", 4, [uv], { resource });
+        if (!Number.isInteger(expr.channels) || expr.channels < 1 || expr.channels > 4) throw new Error(`MATERIALX_IMAGE: ${expr.uri} invalid channel count.`);
+        return expr.channels === 4 ? sample : swizzle(sample, "xyzw".slice(0, expr.channels));
+      }
+      case "operation": {
+        const args = expr.args.map(lower);
+        const first = args[0]!;
+        if (expr.operation === "convert") return convert(first, expr.outputType);
+        if (expr.operation === "extract") {
+          const index = expr.args[1];
+          const i = index?.kind === "constant" ? index.value : undefined;
+          if (typeof i !== "number" || first.width === 1 || !Number.isInteger(i) || i < 0 || i >= first.width) throw new Error("MATERIALX_EXTRACT: requires a constant vector index.");
+          return swizzle(first, "xyzw"[i]!);
+        }
+        const op = { add: "add", multiply: "mul", divide: "div", subtract: "sub", mix: "mix", clamp: "clamp" } as const;
+        const width = Math.max(...args.map(a => a.width));
+        return emit(op[expr.operation], width, args.map(arg => expand(arg, width)));
+      }
+    }
+  }
+  const p = surface.parameters;
+  const channel = (name: string, width: number) => {
+    const arg = lower(p[name]!);
+    if (arg.width !== width) throw new Error(`MATERIALX_TYPE: ${name} requires ${width} channel(s).`);
+    return arg;
+  };
+  // The graph BRDF has no extension lobes. Never silently drop authored factors.
+  const defaults: Record<string, MaterialXNumericValue> = { transmission: 0, specular: 1, specular_color: [1, 1, 1], specular_IOR: 1.5, coat: 0, sheen: 0 };
+  for (const [name, value] of Object.entries(defaults)) {
+    const expr = p[name];
+    if (expr && (expr.kind !== "constant" || JSON.stringify(expr.value) !== JSON.stringify(value))) throw new Error(`MATERIALX_GRAPH_UNSUPPORTED: ${surface.name}.${name}.`);
+  }
+  const opacity = p.opacity!;
+  if (opacity.kind === "constant") {
+    const rgb = broadcast(opacity.value, 3);
+    if (rgb.some(v => Math.abs(v - rgb[0]!) > 1e-6)) throw new Error("MATERIALX_COLORED_OPACITY_UNSUPPORTED: Aura materials use scalar alpha.");
+  }
+  // Scalar-to-color conversion is the lossless dynamic opacity path.
+  if (opacity.kind !== "constant" && !(opacity.kind === "operation" && opacity.operation === "convert" && lower(opacity.args[0]!).width === 1)) {
+    throw new Error("MATERIALX_COLORED_OPACITY_UNSUPPORTED: convert scalar alpha to color3.");
+  }
+  const alpha = swizzle(channel("opacity", 3), "x");
+  const emission = emit("mul", 3, [channel("emission_color", 3), expand(channel("emission", 1), 3)]);
+  const outputs: Record<string, string> = { color: emission.id, opacity: alpha.id };
+  if (surface.model === "standard_surface") {
+    outputs.color = emit("mul", 3, [channel("base_color", 3), expand(channel("base", 1), 3)]).id;
+    outputs.emissive = emission.id;
+    outputs.roughness = channel("specular_roughness", 1).id;
+    outputs.metalness = channel("metalness", 1).id;
+  }
+  if (surface.displacement) {
+    const value = lower(surface.displacement.value), scale = lower(surface.displacement.scale);
+    if (scale.width !== 1 || (value.width !== 1 && value.width !== 3)) throw new Error("MATERIALX_TYPE: displacement requires float or vector3 and scalar scale.");
+    const normal = emit("normalize", 3, [input("normalLocal", 3)]);
+    let offset: Term;
+    if (value.width === 1) {
+      offset = emit("mul", 3, [normal, expand(value, 3)]);
+    } else {
+      const tangent = options.tangent;
+      if (!tangent || tangent.some(v => !Number.isFinite(v)) || Math.hypot(tangent[0], tangent[1], tangent[2]) === 0 || Math.abs(tangent[3]) !== 1) throw new Error(`MATERIALX_TANGENT_REQUIRED: ${surface.name}.`);
+      const axis = literal(tangent.slice(0, 3));
+      const b = emit("normalize", 3, [emit("cross", 3, [normal, axis])]);
+      const t = emit("cross", 3, [b, normal]);
+      const along = (dir: Term, c: string) => emit("mul", 3, [dir, expand(swizzle(value, c), 3)]);
+      const bitangent = emit("mul", 3, [b, literal([tangent[3], tangent[3], tangent[3]])]);
+      offset = emit("add", 3, [emit("add", 3, [along(t, "x"), along(bitangent, "y")]), along(normal, "z")]);
+    }
+    outputs.position = emit("add", 3, [input("positionLocal", 3), emit("mul", 3, [offset, expand(scale, 3)])]).id;
+  }
+  const resources = Array.from(images.values(), name => ({ name, kind: "texture2d" as const }));
+  return { graph: { version: 1, stage: "material", nodes, resources, outputs }, uniforms,
+    transparent: opacity.kind !== "constant" || broadcast(opacity.value, 3)[0]! < 1 };
+}
+
+/** Constant surfaces retain the descriptor path. Dynamic surfaces use the native graph adapter. */
+export function createMaterialXMaterial<Spec = never>(source: MaterialXSurface, options: MaterialXSampleOptions & MaterialXGraphOptions & { readonly graphRuntime?: MaterialXGraphRuntime<Spec> } = {}): Material {
+  const surface = foldMaterialX(source);
+  if (surface.displacement || Object.values(surface.parameters).some(expr => expr.kind !== "constant")) {
+    const graph = lowerMaterialX(surface, options);
+    if (!options.graphRuntime) throw new Error(`MATERIALX_GRAPH_RUNTIME_REQUIRED: pass @aura3d/engine/shader-graph-runtime for ${surface.name}.`);
+    const { custom } = options.graphRuntime.shaderGraphMaterial(graph);
+    if (!custom) throw new Error(`MATERIALX_GRAPH_MATERIAL: ${surface.name}.`);
+    return options.graphRuntime.createCustomShaderMaterial(custom, surface.name);
+  }
   const get = (name: string): MaterialXNumericValue => evaluateMaterialXExpression(surface.parameters[name]!, options);
   const scalar = (name: string): number => {
     const value = get(name);
