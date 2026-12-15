@@ -180,7 +180,7 @@ function idolModelsLoaded(capMs: number): Promise<void> {
   return new Promise((resolve) => {
     const poll = (): void => {
       const waited = performance.now() - t0;
-      if (!appLoading || waited > capMs || (!appLoading.loading && (appLoading.itemsTotal > 0 || waited > 2000))) resolve();
+      if (signal.aborted || !appLoading || waited > capMs || (!appLoading.loading && (appLoading.itemsTotal > 0 || waited > 2000))) resolve();
       else setTimeout(poll, 50);
     };
     // First check after a tick: a model added by `mountSpectators` starts loading after the node is added.
@@ -210,13 +210,22 @@ const eventLog = game.eventLog({ label: "cross hop events", maxEvents: 40 });
 const impactRig = createImpactRig({ reducedMotion: REDUCED_MOTION });
 const procSfx = createProceduralSfx();
 
-mountUI(document.getElementById("hud") ?? document.body);
+const lifetime = new AbortController();
+const { signal } = lifetime;
+mountUI(document.getElementById("hud") ?? document.body, signal);
 setUiSound(() => g.sound?.cue("ui"));
 setUiHop((dir) => {
   uiQueuedUntil[dir] = performance.now() + 180;
 });
 
 let appReady = false;
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  appReady = false;
+  lifetime.abort();
+  stopWatchingModels();
+  void g.dispose();
+});
 
 if (AUTOSTART) {
   st.autopilot = AUTOPLAY;
@@ -238,6 +247,7 @@ if (AUTOSTART) {
 /** 5.0.3 A1: "Ready" means the first frame is on screen (`app.readiness`), not just that the renderer mounted. Bounded so a hidden tab never stalls the run. */
 async function readyForPlay(): Promise<void> {
   await g.ready();
+  if (signal.aborted) return;
   // Idol pass (first-seconds fix): every Idol GLB of the first scene and the first seconds of play is mounted by
   // buildScene (the vehicle, wheel, river and tree pools are parked below the floor until used); the diorama look's
   // spectator critters are mounted here too. Wait for their downloads, then settle every program, the HDRI and every
@@ -245,27 +255,33 @@ async function readyForPlay(): Promise<void> {
   // compiling is skipped, which froze the first seconds of play on the clear colour (lessons-learned R2).
   mountSpectators();
   await idolModelsLoaded(30_000);
+  if (signal.aborted) return;
   loading.set(MODEL_PROGRESS_CEIL, "Drawing the first frame");
   stopWatchingModels();
   const outcome = await Promise.race([
     app.readiness({ stage: "first-frame" }).catch(() => undefined),
     new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 4000))
   ]);
+  if (signal.aborted) return;
   if (outcome && outcome.state === "failed") console.warn(`[cross-hop] first frame not reached: ${outcome.code}`);
   syncVisuals(1);
   await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
 }
 
 void loading.track(readyForPlay(), 1, "Ready").then(() => {
+  if (signal.aborted) return;
   loading.done("Ready");
   appReady = true;
   syncVisuals(1);
   document.body.dataset.aura3dReady = "true";
+}).catch((error: unknown) => {
+  if (signal.aborted && error instanceof Error && error.message.startsWith("GAME_DISPOSED_V1:")) return;
+  throw error;
 });
 
 // CH-E7: hold the run while the tab is hidden or the window loses focus.
-document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
-window.addEventListener("blur", () => setPaused(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); }, { signal });
+window.addEventListener("blur", () => setPaused(true), { signal });
 
 function syncViewportAndTouch(): void {
   const coarse = isCoarseViewport();
@@ -274,10 +290,10 @@ function syncViewportAndTouch(): void {
   (g as unknown as { touch?: { setVisible?: (v: boolean) => void } }).touch?.setVisible?.(coarse);
   if (appReady) syncVisuals(loop.alpha);
 }
-window.addEventListener("resize", syncViewportAndTouch);
-window.addEventListener("orientationchange", syncViewportAndTouch);
-window.visualViewport?.addEventListener("resize", syncViewportAndTouch);
-coarsePointerQuery?.addEventListener?.("change", syncViewportAndTouch);
+window.addEventListener("resize", syncViewportAndTouch, { signal });
+window.addEventListener("orientationchange", syncViewportAndTouch, { signal });
+window.visualViewport?.addEventListener("resize", syncViewportAndTouch, { signal });
+coarsePointerQuery?.addEventListener?.("change", syncViewportAndTouch, { signal });
 queueMicrotask(syncViewportAndTouch);
 
 let frames = 0;
