@@ -275,7 +275,7 @@ export const AURA_EXPORT_CAPABILITIES = {
   ply: { encodings: ["ascii", "binary_little_endian", "binary_big_endian"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], attributes: ["position", "normal", "texcoord", "color"], animation: false, dependencies: false },
   stl: { encodings: ["ascii", "binary"], hierarchy: "baked", geometry: ["triangles"], attributes: ["facet-normal"], animation: false, dependencies: false },
   usdz: { containers: ["usdz"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "preview-surface-pbr-textures", cameras: true, lights: "directional-point-spot", animation: "trs-clip-variants;optional-native-translation-and-scale-splines;warned-fallbacks", skin: "usdskel-up-to-64-influences", morph: "position-and-normal-blendshapes", dependencies: "embedded", metadata: true },
-  draco: { encoder: "injected", geometry: ["triangles", "points"], materials: false, animation: false },
+  draco: { encoder: "injected-or-lazy", geometry: ["triangles", "points"], materials: false, animation: false },
   exr: { compression: ["none", "rle", "piz"], piz: "native-wavelet-or-injected-encoder; ineffective-compression-uses-warned-raw-blocks", attachments: "explicit", layers: "explicit", channels: ["float", "half"] },
   ktx2: { formats: ["r8unorm", "rg8unorm", "rgba8unorm", "rgba8unorm-srgb", "rgba16float", "rgba32float"], compression: "injected", mipLevels: true, metadata: true }
 } as const;
@@ -753,7 +753,7 @@ export function sceneFromGLTFAsset(asset: GLTFAsset, scene?: Scene): AuraExportS
     }
     const candidate = node as SceneNode & { kind?: string; color?: unknown; intensity?: number; range?: number; angle?: number; penumbra?: number; fovYRadians?: number; aspect?: number; near?: number; far?: number; left?: number; right?: number; bottom?: number; top?: number; zoom?: number };
     let camera: number | undefined, light: number | undefined;
-    if (candidate.fovYRadians !== undefined) { camera = cameras.length; cameras.push({ name: node.name, type: "perspective", perspective: { yfov: candidate.fovYRadians, znear: candidate.near!, zfar: candidate.far, aspectRatio: candidate.aspect } }); }
+    if (candidate.fovYRadians !== undefined) { camera = cameras.length; cameras.push({ name: node.name, type: "perspective", perspective: { yfov: candidate.fovYRadians, znear: candidate.near!, ...(candidate.far === Infinity ? {} : { zfar: candidate.far }), aspectRatio: candidate.aspect } }); }
     else if (candidate.left !== undefined && candidate.right !== undefined && candidate.bottom !== undefined && candidate.top !== undefined) { camera = cameras.length; cameras.push({ name: node.name, type: "orthographic", orthographic: { xmag: (candidate.right - candidate.left) / (2 * (candidate.zoom ?? 1)), ymag: (candidate.top - candidate.bottom) / (2 * (candidate.zoom ?? 1)), znear: candidate.near!, zfar: candidate.far! } }); }
     if (candidate.kind === "point" || candidate.kind === "directional" || candidate.kind === "spot") {
       const c = candidate.color as readonly number[] | { x: number; y: number; z: number } | undefined;
