@@ -986,7 +986,7 @@ const sceneNodeFields = new Set<PropertyKey>([
 
 const renderableFields = new Set<PropertyKey>([
   "geometry", "material", "layerMask", "castShadow", "receiveShadow", "skinning",
-  "morphWeights", "instanceTransforms", "instanceColors"
+  "morphWeights", "instanceTransforms", "instanceColors", "instanceStreams"
 ]);
 
 const typedArrayPrototypes = new Set<object>([
@@ -1089,6 +1089,7 @@ function cloneState(value: unknown, values: Map<object, unknown>): unknown {
     copy.skinning = cloneState(value.skinning, values) as Renderable["skinning"];
     copy.morphWeights = cloneState(value.morphWeights, values) as number[];
     copy.instanceTransforms = cloneState(value.instanceTransforms, values) as Float32Array | undefined;
+    copy.instanceStreams = cloneState(value.instanceStreams, values) as Renderable["instanceStreams"];
     copy.instanceColors = cloneState(value.instanceColors, values) as Float32Array | undefined;
     copyOwnState(value, copy, values, false, renderableFields);
     return copy;

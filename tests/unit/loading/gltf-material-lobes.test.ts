@@ -19,21 +19,25 @@ const info = (n: number, set1 = false) => ({
   extensions: { KHR_texture_transform: { offset: [n / 10, n / 20], scale: [1 + n, 2 + n], rotation: n / 4 } }
 });
 
-async function load(extensions: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+async function load(extensions: Record<string, unknown>, extra: Record<string, unknown> = {}, skinned = false) {
   const builder = new GltfBuilder();
-  const { attributes, indices } = addQuad(builder, { uv1: QUAD_UV_MIRRORED });
+  const { attributes, indices } = addQuad(builder, { uv1: QUAD_UV_MIRRORED, skinned });
   builder.image(solidPng(WHITE), "image/png");
   const document = builder.build({
     extensionsUsed: [...Object.keys(extensions), "KHR_texture_transform"],
-    scenes: [{ nodes: [0] }],
-    nodes: [{ name: "Quad", mesh: 0 }],
+    scenes: [{ nodes: skinned ? [0, 1] : [0] }],
+    nodes: skinned ? [{ name: "Quad", mesh: 0, skin: 0 }, { name: "Joint" }] : [{ name: "Quad", mesh: 0 }],
+    ...(skinned ? { skins: [{ joints: [1] }] } : {}),
     meshes: [{ name: "QuadMesh", primitives: [{ attributes, indices, material: 0 }] }],
     materials: [{ name: "Surface", pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.5 }, extensions, ...extra }],
     textures: [{ source: 0 }]
   });
   const asset = await new GLTFLoader().load({ url: `data:model/gltf+json;base64,${document.toString("base64")}`, format: "gltf" }, new LoadContext());
   const resources = await createGLTFRenderResources(asset, { imageDecoder });
-  const material = resources.materialLibrary.get("Surface")!;
+  const material = skinned
+    ? [...resources.materialLibrary.values()].find(entry => entry.shaderKey.includes("skinned"))!
+    : resources.materialLibrary.get("Surface")!;
+  expect(material).toBeDefined();
   const number = (name: string): number => material.getParameter(name) as number;
   const vector = (name: string): number[] => Array.from(material.getParameter(name) as ArrayLike<number>);
   /** The texture bound to `name`: its colour space, its transform parameters and the UV attribute it samples. */
@@ -69,6 +73,30 @@ const close = (actual: readonly number[], want: readonly number[], label: string
 };
 
 describe("glTF physical material extensions reach the runtime material", () => {
+  it("keeps coat, backlight, anisotropy and film maps independent on a skinned primitive", async () => {
+    const m = await load({
+      KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatTexture: info(1), clearcoatRoughnessTexture: info(2, true), clearcoatNormalTexture: info(3) },
+      KHR_materials_diffuse_transmission: { diffuseTransmissionFactor: 1, diffuseTransmissionTexture: info(4, true), diffuseTransmissionColorTexture: info(5) },
+      KHR_materials_iridescence: { iridescenceFactor: 1, iridescenceTexture: info(6, true), iridescenceThicknessTexture: info(7) },
+      KHR_materials_anisotropy: { anisotropyStrength: 1, anisotropyTexture: info(8, true) }
+    }, {}, true);
+    try {
+      ["clearcoat", "clearcoatRoughness", "clearcoatNormal", "diffuseTransmission", "diffuseTransmissionColor",
+        "iridescence", "iridescenceThickness", "anisotropy"].forEach((name, index) => {
+        closeSlot(m.slot(`u_${name}Texture`), expected(index + 1, index === 4 ? "srgb" : "linear", index % 2 === 1), name);
+      });
+    } finally { m.resources.dispose(); }
+  });
+
+  it("marks only archived specular RGB textures for linear alpha gloss conversion", async () => {
+    const m = await load({ KHR_materials_pbrSpecularGlossiness: { glossinessFactor: 0.75, specularGlossinessTexture: info(2, true) } });
+    try {
+      expect(m.number("u_roughness")).toBe(0.25);
+      expect(m.number("u_specularGlossinessMap")).toBe(1);
+      closeSlot(m.slot("u_specularColorTexture"), expected(2, "srgb", true), "specularGlossiness");
+    } finally { m.resources.dispose(); }
+  });
+
   it("KHR_materials_clearcoat: factor, roughness, and three textures", async () => {
     const m = await load({ KHR_materials_clearcoat: {
       clearcoatFactor: 0.8, clearcoatTexture: info(1), clearcoatRoughnessFactor: 0.3, clearcoatRoughnessTexture: info(2, true),
@@ -208,5 +236,33 @@ describe("glTF physical material extensions reach the runtime material", () => {
     try { expect(custom.number("u_dispersion")).toBeCloseTo(0.4, 6); } finally { custom.resources.dispose(); }
     const fallback = await load({ KHR_materials_transmission: { transmissionFactor: 1 }, KHR_materials_volume: { thicknessFactor: 1 }, KHR_materials_dispersion: {} });
     try { expect(fallback.asset.dispersion).toBe(0); } finally { fallback.resources.dispose(); }
+  });
+});
+
+describe("transmission and skinned texture fidelity", () => {
+  it.each([false, true])("preserves scalar pane color, roughness, and transmission with skinned=%s", async skinned => {
+    const m = await load({ KHR_materials_transmission: { transmissionFactor: 0.875 } }, {
+      pbrMetallicRoughness: { baseColorFactor: [1, 0.9, 0.8, 1], metallicFactor: 0, roughnessFactor: 0.125 }
+    }, skinned);
+    try {
+      expect(m.number("u_transmissionFactor")).toBe(0.875);
+      expect(m.number("u_roughness")).toBe(0.125);
+      close(m.vector("u_baseColor"), [1, 0.9, 0.8, 1], "pane");
+    } finally { m.resources.dispose(); }
+  });
+
+  it("retains independent sheen, specular, thickness and bump slots on a moving skin", async () => {
+    const m = await load({
+      KHR_materials_specular: { specularTexture: info(1), specularColorTexture: info(2, true) },
+      KHR_materials_sheen: { sheenColorFactor: [1, 1, 1], sheenColorTexture: info(3, true), sheenRoughnessTexture: info(4) },
+      KHR_materials_transmission: { transmissionFactor: 1 },
+      KHR_materials_volume: { thicknessFactor: 0.5, thicknessTexture: info(5, true) },
+      EXT_materials_bump: { bumpFactor: 1, bumpTexture: info(6, true) }
+    }, { normalTexture: info(7) }, true);
+    try {
+      ["specular", "specularColor", "sheenColor", "sheenRoughness", "volumeThickness", "bump", "normal"].forEach((slot, i) => {
+        closeSlot(m.slot(`u_${slot}Texture`), expected(i + 1, slot.endsWith("Color") ? "srgb" : "linear", [1, 2, 4, 5].includes(i)), slot);
+      });
+    } finally { m.resources.dispose(); }
   });
 });

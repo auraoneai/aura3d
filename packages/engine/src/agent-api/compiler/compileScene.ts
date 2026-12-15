@@ -1,3 +1,4 @@
+import { mixedSplatRoots } from "./runtimeDraws.js";
 // C-36 real implementation (PRD-15 T3.11) — `compileScene`/`updateCompiledScene`
 // wrapping the moved legacy bridge functions, active under `A3D_QR_COMPILER`.
 //
@@ -197,7 +198,48 @@ function batchContext(ctx: SceneCompileContext, sceneClipping: boolean): SceneCo
   return Object.assign(Object.create(ctx) as SceneCompileContext, { auraBatchSceneClipping: sceneClipping, auraBatchFrameOwnership: true });
 }
 
+const mixedClouds = new WeakMap<TypedGLBActor, { data: GaussianSplatData; renderer: RuntimeGaussianSplatDraw["renderer"] }[]>();
+
+async function mountModelSplats(ctx: MountSceneCompileContext, actor: TypedGLBActor): Promise<void> {
+  const clouds = actor.pipeline?.asset?.gaussianSplats;
+  if (!clouds?.length) return;
+  const device = (ctx.renderer as { readonly device?: RenderDevice } | undefined)?.device;
+  if (!device) throw new Error("Mixed splat models require a render device");
+  const { GaussianSplatRenderer } = await import("../lazy/renderingLazy.js");
+  const mounted: { data: GaussianSplatData; renderer: RuntimeGaussianSplatDraw["renderer"] }[] = [];
+  mixedClouds.set(actor, mounted);
+  for (const data of clouds) {
+    if (data.instances?.length === 0) continue;
+    mounted.push({ data, renderer: new GaussianSplatRenderer(device, data) });
+  }
+}
+
+function modelSplatDraws(entries: readonly ProductionRuntimeActorEntry[]): RuntimeGaussianSplatDraw[] {
+  const draws: RuntimeGaussianSplatDraw[] = [];
+  for (const { actor, node } of entries) {
+    const roots = mixedSplatRoots.get(actor);
+    if (!roots) continue;
+    for (const { renderer, data } of mixedClouds.get(actor) ?? []) {
+      for (let start = 0; start < roots.length; start += 16) {
+        const root = Float32Array.from({ length: 16 }, (_, i) => roots[start + i]!);
+        for (const instance of data.instances ?? [undefined]) {
+          const modelMatrix = new Float32Array(16);
+          if (instance) multiplyMat4Into(modelMatrix, root, Float32Array.from(instance.worldMatrix));
+          else modelMatrix.set(root);
+          draws.push({ renderer, modelMatrix, colorSpace: data.metadata.colorSpace, layerMask: node.layers ?? 1,
+            frustumCulled: node.frustumCulled ?? true, renderOrder: node.renderOrder ?? 0,
+            worldBounds: splatWorldBounds(data, modelMatrix, undefined) });
+        }
+      }
+    }
+  }
+  return draws;
+}
+
 function retireCompiledActor(ctx: MountSceneCompileContext, actor: TypedGLBActor): void {
+  for (const { renderer } of mixedClouds.get(actor) ?? []) renderer.dispose();
+  mixedClouds.delete(actor);
+  mixedSplatRoots.delete(actor);
   if (ctx.textureResidency) ctx.textureResidency.retireActor(actor);
   else actor.dispose();
 }
@@ -1461,6 +1503,8 @@ export class CompiledSceneImpl implements CompiledScene {
           if (this.disposed || !this.liveNodes.includes(modelNode)) { retireCompiledActor(ctx, actor); return; }
           try {
             assertFramePivotSupported(modelNode, ctx.runtimeNodes, frameUsesLegacyModelMatrix(ctx.runtimeOwner ?? ctx.canvas), actor);
+            await mountModelSplats(ctx, actor);
+            if (this.disposed || !this.liveNodes.includes(modelNode)) { retireCompiledActor(ctx, actor); return; }
             ctx.textureResidency?.trackActor(actor);
           }
           catch (error) { retireCompiledActor(ctx, actor); throw error; }
@@ -1905,6 +1949,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
           for (const { node, actor } of loaded) {
             assertFramePivotSupported(node, mount.runtimeNodes, frameUsesLegacyModelMatrix(mount.runtimeOwner ?? canvas), actor);
           }
+          for (const { actor } of loaded) await mountModelSplats(mount, actor);
           for (const { actor } of loaded) mount.textureResidency?.trackActor(actor);
         }
         catch (error) {
@@ -2115,7 +2160,8 @@ function updateCompiledSceneReal(
   const reusedSource = reuseRenderItems(impl, input.source, runtime);
   const mergedSource = mergeContributions(mergeContributions(reusedSource, impl.persistentContributions), contributions) as RenderSource & { gaussianSplats?: readonly RuntimeGaussianSplatDraw[]; scalarVolumes?: readonly RuntimeScalarVolumeDraw[] };
   inheritBuiltinGlyphFrame(input.source, mergedSource);
-  if (impl.splatLeases.size > 0) mergedSource.gaussianSplats = splatDraws(impl.splatLeases.values(), runtime);
+  const mixed = modelSplatDraws(impl.actorEntries);
+  if (impl.splatLeases.size > 0 || mixed.length) mergedSource.gaussianSplats = [...splatDraws(impl.splatLeases.values(), runtime), ...mixed];
   if (impl.volumeLeases.size > 0) {
     const device = (ctx.renderer as { readonly device?: RenderDevice } | undefined)?.device;
     if (!device) throw new Error("SCALAR_VOLUME_BACKEND_UNSUPPORTED: WebGL2 or WebGPU is required");

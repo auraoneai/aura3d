@@ -519,3 +519,55 @@ describe("GaussianSplatRenderer", () => {
     device.dispose();
   });
 });
+
+it("picks stable nearest IDs inside projected ellipses and reports unavailable GPU projection", async () => {
+  const renderer = new GaussianSplatRenderer(new MockRenderDevice(), cloud([[0,0,0.6], [0,0,0.2], [0,0,0.2]], {
+    ids: new Uint32Array([100, 42, 99]),
+    scales: new Float32Array([0.2,0.02,0.1, 0.2,0.02,0.1, 0.2,0.02,0.1])
+  }));
+  const input = { viewMatrix: identity, projectionMatrix: identity, viewport: [200, 200] as const };
+  const frame = await renderer.prepareAsync(input, { gpuProjection: {} as never });
+  expect(frame.projectionBackend).toBe("cpu");
+  expect(frame.projectionFallbackReason).toMatch(/compute projection unavailable/);
+  expect(frame.hitTest(130, 100)?.id).toBe(42);
+  expect(frame.hitTest(100, 130)).toBeUndefined();
+  const moved = renderer.prepare({ ...input, cameraPosition: [0, 0, 1] });
+  expect(moved.hitTest(100, 100)?.id).toBe(100);
+  expect(frame.hitTest(100, 100)?.id).toBe(42);
+  renderer.dispose();
+});
+
+it("reuses computed projection only for the matching camera and frees every readback buffer", async () => {
+  const renderer = new GaussianSplatRenderer(new MockRenderDevice(), cloud([[0, 0, 0.2]]));
+  let allocated = 0, released = 0, dispatches = 0;
+  const device = {
+    queue: { writeBuffer() {}, submit() {} },
+    createShaderModule: () => ({}),
+    createComputePipelineAsync: async () => ({ getBindGroupLayout: () => ({}) }),
+    createBindGroup: () => ({}),
+    createBuffer() {
+      allocated++;
+      return { destroy() { released++; }, mapAsync: async () => {}, unmap() {},
+        getMappedRange: () => new Float32Array([0, 0, 0.2, 1, 25, 0, 25, 1]).buffer };
+    },
+    createCommandEncoder: () => ({
+      beginComputePass: () => ({ setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() { dispatches++; }, end() {} }),
+      copyBufferToBuffer() {}, finish() {}
+    })
+  };
+  renderer.enableGpuSort({ device, sorter: {} } as never);
+  await Promise.resolve();
+  const input = { viewMatrix: identity, projectionMatrix: identity, viewport: [100, 100] as const };
+  expect(renderer.prepare(input).projectionBackend).toBe("cpu");
+  const moved = { ...input, viewMatrix: [...identity.slice(0, 12), 0.5, 0, 0, 1] };
+  expect(renderer.prepare(moved).hitTest(75, 50)?.id).toBe(0);
+  for (let n = 0; n < 10; n++) await Promise.resolve();
+  expect(renderer.prepare(input).projectionBackend).toBe("gpu");
+  const changed = renderer.prepare(moved);
+  expect(changed.projectionBackend).toBe("cpu");
+  expect(changed.hitTest(75, 50)?.id).toBe(0);
+  renderer.dispose();
+  for (let n = 0; n < 10; n++) await Promise.resolve();
+  expect(dispatches).toBe(2);
+  expect(released).toBe(allocated);
+});

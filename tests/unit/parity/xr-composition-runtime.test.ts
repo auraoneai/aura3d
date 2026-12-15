@@ -163,3 +163,17 @@ it("acquires new eye images after tracking resumes and ignores stale animation c
   expect(renderFrame).toHaveBeenCalledTimes(4);
   expect(device.withXRView.mock.calls.map(([target]) => target)).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
 });
+
+it("unwinds an owned WebGPU session lost while installing its projection layer", async () => {
+  const { runtime, device, session, projection } = setup();
+  session.updateRenderState.mockImplementationOnce(async () => {
+    Object.assign(device, { contextLost: true });
+  });
+  const result = await runtime.enter("immersive-vr", { presentation: "webgpu" });
+  expect(result).toMatchObject({ started: false, reason: "render-path-unavailable", presentation: { active: "flat" } });
+  expect(session.requestAnimationFrame).not.toHaveBeenCalled();
+  expect(session.end).toHaveBeenCalledOnce();
+  expect(projection.destroy).toHaveBeenCalledOnce();
+  expect(runtime.isPresenting).toBe(false);
+  expect(runtime.canPresent?.({ presentation: "webgpu" })).toBe(false);
+});

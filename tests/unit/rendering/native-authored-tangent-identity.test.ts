@@ -86,6 +86,15 @@ describe("authored tangent frame reference", () => {
 });
 
 describe("generated WGSL uses the authored frame for every tangent-space map", () => {
+  it("reconstructs a second UV frame only for generated tangents on the wrong set", () => {
+    const { program, generated } = generate({ maps: { normal: { uvSet: 0, transform: false } },
+      extensions: [coatNormal, { ...anisotropyMap, mapUvSets: { anisotropy: 1 } }], features: tangentFeatures });
+    expect(program.fragment.match(/material.coat.w == 0.0 \|\| material.coat.w == 2.0/g)).toHaveLength(2);
+    const glsl = (generated as unknown as { fragment: string }).fragment;
+    expect(glsl).toContain("#define A3D_FRAME_MATCH_ANISOTROPY (u_generatedTangentUv == 0.0 || u_generatedTangentUv == 2.0)");
+    expect(glsl).toContain("if ( A3D_FRAME_MATCH_CLEARCOAT_NORMAL )");
+  });
+
   it("routes the tangent varying and applies the authored frame to normal, coat normal and anisotropy maps", () => {
     const { program } = generate({ maps: { normal: { uvSet: 0, transform: false } }, extensions: [coatNormal, anisotropyMap],
       features: tangentFeatures, doubleSided: true });

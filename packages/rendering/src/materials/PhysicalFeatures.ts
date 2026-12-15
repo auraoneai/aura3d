@@ -172,7 +172,7 @@ function computePhysicalFeatureSet(
     observe?.(lobe);
     const feature = lobe.feature(input);
     if (!feature) continue;
-    const mapUvSets: Record<string, 0 | 1> = {};
+    const mapUvSets: Record<string, 0 | 1 | 2 | 3> = {};
     for (const slot of feature.maps) mapUvSets[slot] = descriptor.textures[slot as PhysicalMapSlot]?.texCoord ?? 0;
     extensions.push({
       ...feature,
@@ -184,7 +184,7 @@ function computePhysicalFeatureSet(
     && (descriptor.diffuseTransmission?.factor || descriptor.textures.diffuseTransmission || descriptor.textures.diffuseTransmissionColor)) {
     const slots = (["diffuseTransmission", "diffuseTransmissionColor"] as const).filter((slot) => descriptor.textures[slot]);
     extensions.push({ lobe: "KHR_materials_diffuse_transmission", maps: slots,
-      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, descriptor.textures[slot]!.texCoord])) as Record<string, 0 | 1>, bits: {} });
+      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, descriptor.textures[slot]!.texCoord])) as Record<string, 0 | 1 | 2 | 3>, bits: {} });
   }
   const maps: { -readonly [K in CoreMapSlot]?: ProgramFeatures["maps"][K] } = {};
   for (const slot of CORE_MAP_SLOTS) {
@@ -373,8 +373,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       continue;
     }
     const coord = source.getParameter(names.texCoord);
-    if (coord !== undefined && coord !== 0 && coord !== 1) throw new RangeError(`${slot} texture texCoord must be 0 or 1`);
-    maps[slot] = { uvSet: coord === 1 ? 1 : 0, transform: false };
+    if (coord !== undefined && coord !== 0 && coord !== 1 && coord !== 2 && coord !== 3) throw new RangeError(`${slot} texture texCoord must be 0 through 3`);
+    maps[slot] = { uvSet: coord === 1 || coord === 2 || coord === 3 ? coord : 0, transform: false };
   }
   const selectedExtensions = [...record.extensions];
   if (ctx?.flags.on("A3D_QR_MATERIALS")) {
@@ -429,8 +429,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       bits[bit] = slots.has(slot);
       if (!slots.has(slot)) { delete mapUvSets[slot]; continue; }
       const coord = source.getParameter(names.texCoord);
-      if (coord !== undefined && coord !== 0 && coord !== 1) throw new RangeError(`${slot} texture texCoord must be 0 or 1`);
-      mapUvSets[slot] = coord === 1 ? 1 : coord === 0 ? 0 : (mapUvSets[slot] ?? 0);
+      if (coord !== undefined && coord !== 0 && coord !== 1 && coord !== 2 && coord !== 3) throw new RangeError(`${slot} texture texCoord must be 0 through 3`);
+      mapUvSets[slot] = coord === 0 || coord === 1 || coord === 2 || coord === 3 ? coord : (mapUvSets[slot] ?? 0);
     }
     return { ...ext, maps: [...slots], mapUvSets, bits };
   });
@@ -534,7 +534,7 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
     textures[slot] = {
       texture,
       sampler: resolveLegacySampler(dynamic[`${slot}Sampler`] ?? bound),
-      texCoord: coord === 1 ? 1 : 0,
+      texCoord: coord === 1 || coord === 2 || coord === 3 ? coord : 0,
       ...(transform ? { transform } : {})
     };
   }

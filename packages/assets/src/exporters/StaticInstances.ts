@@ -32,7 +32,7 @@ export function staticWarnings(scene: AuraExportScene) {
   return findUnsupportedExportProperties({
     ...scene,
     nodes: scene.nodes.map((node) => {
-      if (!node.instances) return node;
+      if (!node.instances || node.instances.streams) return node;
       const { instances, ...rest } = node;
       return rest;
     })

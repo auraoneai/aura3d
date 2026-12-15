@@ -144,6 +144,29 @@ describe("native drawing adapter contracts", () => {
 });
 
 describe("native drawing resource lifetime", () => {
+  it("preserves independent diffuse roughness and metallic values on mixed deferred draws", () => {
+    const mock = mockDevice();
+    mock.device.queue.onSubmittedWorkDone.mockImplementation(() => new Promise<void>(() => {}));
+    const pipeline = new DeferredPipeline(mock.device, { outputFormat: "rgba8unorm" });
+    const scene = nativeDrawingSceneFromRenderItems([undefined, 0, 0.5, 1].map(diffuseRoughness => ({
+      geometry: Geometry.litTriangle(),
+      material: new PBRMaterial({ metallic: 0.25, roughness: 0.75, diffuseRoughness })
+    })), { physicalModel: "generated-metallic-roughness" });
+    pipeline.render({ ...frame(), scene, physical: { cameraPosition: [0, 0, 3] },
+      light: { direction: [0, 0, 1], color: [1, 1, 1], ambient: [0, 0, 0] } });
+    const data = mock.uploads.find(upload => upload.label === "aura-native-materials")!.data;
+    expect(data[3]).toBe(0.25);
+    expect(data[11]).toBe(data[3]);
+    for (const i of [2, 3]) {
+      const packed = -data[i * 8 + 3]!;
+      expect((packed & 4095) / 4095).toBeCloseTo(0.25, 3);
+      expect((packed >>> 12) / 4095).toBeCloseTo(i === 2 ? 0.5 : 1, 3);
+      expect(data[i * 8 + 7]).toBe(3.75);
+    }
+    expect(mock.modules.some(code => code.includes("material.diffuseRoughness = clamp(e.a - 3.0"))).toBe(true);
+    pipeline.dispose();
+  });
+
   it("uploads physical material and DFG data, inverse projection and a sampleable depth attachment", () => {
     const mock = mockDevice();
     mock.device.queue.onSubmittedWorkDone.mockImplementation(() => new Promise<void>(() => {}));

@@ -14,6 +14,7 @@
  * report what the legacy chain executes today.
  */
 
+import { outlineStyleFields, validOutlineStyleField, outlineTargetsOfNode } from "./nodes/outlineTargets.js";
 import { reflectionFields } from "./ssrSelection.js";
 import {
   createRendererPostprocessPlanDiagnostics,
@@ -904,6 +905,9 @@ function runtimePatchValue(effectName: string, key: string, value: unknown, effe
     }
     return Object.freeze([...(value as string[])]);
   }
+  if (effectId === "outline" && outlineStyleFields.some((field) => field === key) && !validOutlineStyleField(key, value)) {
+    return reject("expects a valid outline style value");
+  }
   if (key === "hiddenInkColor") {
     if (typeof value !== "string") return reject("expects a CSS color string");
     colorToRgba(value);
@@ -1065,7 +1069,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   afterimage: ["decay"],
   // GU47 E-E (WP-5): `targets` names the nodes whose silhouettes get ink
   // (compiled to renderer match keys by `nodes/outlineTargets.ts`).
-  outline: ["color", "width", "threshold", "targets", "hiddenInkColor"]
+  outline: ["color", "width", "threshold", "targets", "hiddenInkColor", ...outlineStyleFields]
 };
 
 /**
@@ -1122,13 +1126,16 @@ export function validatePostEffectNode(node: AuraEffectNode): readonly PostField
       message: "effects.depthOfField sensorHeightMm must be between 1 and 100 mm."
     });
   }
-  if (node.effect === "outline" && node.hiddenInkColor !== undefined && !Array.isArray((node as { readonly targets?: unknown }).targets)) {
-    diagnostics.push({
-      code: "POST_FIELD_UNSUPPORTED",
-      effect: "outline",
-      field: "hiddenInkColor",
-      message: 'effects.outline field "hiddenInkColor" requires targeted outlines (set "targets").'
-    });
+  if (node.effect === "outline" && outlineTargetsOfNode(node) === undefined) {
+    for (const field of ["hiddenInkColor", ...outlineStyleFields]) {
+      if (Reflect.get(node, field) === undefined) continue;
+      diagnostics.push({
+        code: "POST_FIELD_UNSUPPORTED",
+        effect: "outline",
+        field,
+        message: `effects.outline field "${field}" requires targeted outlines (set "targets").`
+      });
+    }
   }
   // §7.1 applies to AUTHORED fields: `postAuthored` (CCR-03-3) lists the keys
   // the caller actually wrote — factory-default own keys are excluded. Nodes

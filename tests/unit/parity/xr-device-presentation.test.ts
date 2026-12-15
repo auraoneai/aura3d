@@ -80,3 +80,37 @@ it("attaches both array slices for a compatible pair and replays incompatible dr
   expect(gl.deleteFramebuffer).toHaveBeenCalledTimes(2);
   expect(device.setExternalFramebuffer).toHaveBeenLastCalledWith(null, 0, 0);
 });
+
+it("respects reversed array slices and rejects a broken second subimage before either draw", async () => {
+  const createView = vi.fn((descriptor: unknown) => descriptor);
+  const texture = { createView, width: 20, height: 20, depthOrArrayLayers: 2, format: "rgba8unorm" };
+  const descriptors = [{ baseArrayLayer: 1, arrayLayerCount: 1 }, { baseArrayLayer: 0, arrayLayerCount: 1 }];
+  const right = { ...viewport };
+  vi.stubGlobal("XRGPUBinding", class {
+    createProjectionLayer() { return {}; }
+    getViewSubImage(_layer: object, view: typeof eyes[number]) {
+      const i = eyes.indexOf(view);
+      return { viewport: i ? right : viewport, colorTexture: texture, getViewDescriptor: () => descriptors[i] };
+    }
+  });
+  const device = {
+    nativeGpuDevice: {}, xrColorFormat: texture.format, setViewport: vi.fn(), resetViewport: vi.fn(),
+    withXRView: vi.fn((_view: unknown, _w: number, _h: number, draw: () => void) => draw())
+  };
+  const driver = await openXRDevicePresentation(device, { enabledFeatures: ["webgpu"], updateRenderState: vi.fn() }, "webgpu", {});
+  const render = vi.fn();
+  expect(driver!.draw(eyes, render)).toBe(2);
+  expect(device.withXRView.mock.calls.map(([view]) => view)).toEqual(descriptors);
+  right.y = 6;
+  expect(() => driver!.draw(eyes, render)).toThrow("viewport");
+  right.y = 2;
+  descriptors[1]!.baseArrayLayer = 2;
+  expect(() => driver!.draw(eyes, render)).toThrow("array slice");
+  expect(render).toHaveBeenCalledTimes(2);
+  descriptors[1]!.baseArrayLayer = 0;
+  expect(driver!.draw(eyes, () => { Object.assign(device, { contextLost: true }); })).toBe(1);
+  createView.mockClear();
+  expect(driver!.draw(eyes, render)).toBe(0);
+  expect(createView).not.toHaveBeenCalled();
+  driver!.dispose();
+});

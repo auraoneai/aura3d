@@ -19,12 +19,13 @@ import { createLeanCoreShaderLibrary, type ShaderLibrary } from "../ShaderLibrar
 import { prd02DepthFeatures, registerPrd02DepthShader, resolvePrd02ShadowCasterVariant } from "../shadows/Prd02DepthShaderLibrary";
 import { QUALITY_TIERS } from "../contracts/quality";
 import { rendererQrFlags } from "./FrameGraph";
+import { outlineInkStyles, type OutlineStyle } from "./OutlineStyle";
 import type { DepthConvention } from "../DepthConvention";
 
 /** Shader marker of the ink program. */
 export const OUTLINE_TARGET_SHADER_MARKER = "@aura3d-shader:gu47_outline_targets";
 export const OUTLINE_TARGET_MASK_LABEL = "a3d.gu47.outlineTargetMask";
-/** Widest ring the ink shader samples (the compiler clamps `width` to 1..6 px). */
+/** Maximum solid ink width. Optional glow samples two more pixels. */
 export const OUTLINE_TARGET_MAX_RADIUS = 6;
 /** Window-space depth slack for the visibility test (the mask and the forward pass rasterize the same geometry). */
 export const OUTLINE_TARGET_DEPTH_BIAS = 2e-4;
@@ -37,10 +38,10 @@ export const OUTLINE_TARGET_DIRECTIONS: readonly (readonly [number, number])[] =
 ];
 
 /** The renderer's outline options with the GU47 field (`RendererPostProcessOptions.outline`). */
-export interface OutlineTargetOptions {
+export interface OutlineTargetOptions extends OutlineStyle {
   /** Node names whose silhouettes get ink; when present the full-frame luma outline does not run. */
   readonly targets?: readonly string[];
-  readonly color?: readonly [number, number, number, number];
+  readonly color?: readonly [number, number, number, number?];
   readonly hiddenInkColor?: readonly [number, number, number, number];
   readonly width?: number;
   readonly opacity?: number;
@@ -151,6 +152,8 @@ uniform sampler2D u_outlineScene;
 uniform vec4 u_outlineColor;
 uniform vec4 u_outlineHiddenColor;
 uniform vec4 u_outlineParams;
+uniform vec4 u_outlineVisibleStyle;
+uniform vec4 u_outlineHiddenStyle;
 uniform vec2 u_outlineTexel;
 layout(location = 0) out vec4 o_color;
 const vec2 OUTLINE_DIRS[8] = vec2[8](${DIRECTIONS_GLSL});
@@ -160,26 +163,32 @@ int coverageAt(vec2 uv) {
   if (d >= ${OUTLINE_TARGET_EMPTY_DEPTH.toFixed(5)}) return 0;
   return u_outlineParams.z < 0.5 || d <= texture(u_outlineScene, uv).r + u_outlineParams.y ? 1 : 2;
 }
+float inkAlpha(vec4 style, float dist, vec2 pixel) {
+  vec2 cell = mod(pixel, 4.0);
+  if (style.w == 1.0 && mod(pixel.x + pixel.y, 8.0) >= 4.0) return 0.0;
+  if (style.w == 2.0 && max(cell.x, cell.y) >= 2.0) return 0.0;
+  float halo = style.y * max(0.0, 1.0 - (dist - style.x) / 3.0);
+  return style.z * (dist <= style.x ? 1.0 : halo);
+}
 void main() {
   int center = coverageAt(v_uv);
   if (center == 1) discard;
-  bool hidden = false;
-  for (int step = 1; step <= ${OUTLINE_TARGET_MAX_RADIUS}; step++) {
+  float visible = 10.0;
+  float hidden = 10.0;
+  for (int step = 1; step <= ${OUTLINE_TARGET_MAX_RADIUS + 2}; step++) {
     if (float(step) > u_outlineParams.x) break;
     for (int k = 0; k < 8; k++) {
       int neighbor = coverageAt(v_uv + OUTLINE_DIRS[k] * float(step) * u_outlineTexel);
-      if (neighbor == 1) {
-        o_color = u_outlineColor;
-        return;
-      }
-      hidden = hidden || (center == 0 && neighbor == 2);
+      if (neighbor == 1) visible = min(visible, float(step));
+      if (center == 0 && neighbor == 2) hidden = min(hidden, float(step));
     }
+    if (visible <= u_outlineVisibleStyle.x && u_outlineHiddenColor.a == 0.0) break;
   }
-  if (hidden && u_outlineHiddenColor.a > 0.0) {
-    o_color = u_outlineHiddenColor;
-    return;
-  }
-  discard;
+  vec2 pixel = floor(vec2(v_uv.x, 1.0 - v_uv.y) / u_outlineTexel);
+  float a = inkAlpha(u_outlineVisibleStyle, visible, pixel) * u_outlineColor.a;
+  float b = inkAlpha(u_outlineHiddenStyle, hidden, pixel) * u_outlineHiddenColor.a;
+  if (max(a,b) <= 0.0) discard;
+  o_color = a >= b ? vec4(u_outlineColor.rgb, a) : vec4(u_outlineHiddenColor.rgb, b);
 }
 `;
 
@@ -218,23 +227,33 @@ fn outlineCoverageAt(pixel: vec2<i32>) -> i32 {
   let scene = textureLoad(u_outlineSceneTexture, pixel, 0);
   return select(2, 1, select(d <= scene + aura.u_outlineParams.y, d >= scene - aura.u_outlineParams.y, reversed));
 }
+fn inkAlpha(style: vec4f, dist: f32, pixel: vec2<i32>) -> f32 {
+  let cell = pixel % vec2<i32>(4);
+  if (style.w == 1.0 && (pixel.x + pixel.y) % 8 >= 4) { return 0.0; }
+  if (style.w == 2.0 && max(cell.x, cell.y) >= 2) { return 0.0; }
+  let halo = style.y * max(0.0, 1.0 - (dist - style.x) / 3.0);
+  return style.z * select(halo, 1.0, dist <= style.x);
+}
 @fragment fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
   let pixel = vec2<i32>(position.xy);
   let center = outlineCoverageAt(pixel);
   if (center == 1) { discard; }
-  var hidden = false;
+  var visible = 10.0;
+  var hidden = 10.0;
   let dirs = array<vec2<i32>, 8>(${DIRECTIONS_WGSL});
-  for (var step: i32 = 1; step <= ${OUTLINE_TARGET_MAX_RADIUS}; step += 1) {
+  for (var step: i32 = 1; step <= ${OUTLINE_TARGET_MAX_RADIUS + 2}; step += 1) {
     if (f32(step) > aura.u_outlineParams.x) { break; }
     for (var k: i32 = 0; k < 8; k += 1) {
       let neighbor = outlineCoverageAt(pixel + dirs[k] * step);
-      if (neighbor == 1) { return aura.u_outlineColor; }
-      hidden = hidden || (center == 0 && neighbor == 2);
+      if (neighbor == 1) { visible = min(visible, f32(step)); }
+      if (center == 0 && neighbor == 2) { hidden = min(hidden, f32(step)); }
     }
+    if (visible <= aura.u_outlineVisibleStyle.x && aura.u_outlineHiddenColor.a == 0.0) { break; }
   }
-  if (hidden && aura.u_outlineHiddenColor.a > 0.0) { return aura.u_outlineHiddenColor; }
-  discard;
-  return vec4<f32>(0.0);
+  let a = inkAlpha(aura.u_outlineVisibleStyle, visible, pixel) * aura.u_outlineColor.a;
+  let b = inkAlpha(aura.u_outlineHiddenStyle, hidden, pixel) * aura.u_outlineHiddenColor.a;
+  if (max(a,b) <= 0.0) { discard; }
+  return select(vec4f(aura.u_outlineHiddenColor.rgb, b), vec4f(aura.u_outlineColor.rgb, a), a >= b);
 }
 `;
 
@@ -250,12 +269,14 @@ export const OUTLINE_TARGET_WEBGPU_SHADER: ShaderSources = {
     { name: "u_outlineScene", kind: "depth2d", required: true },
     { name: "u_outlineColor", kind: "vec4", required: true },
     { name: "u_outlineHiddenColor", kind: "vec4", required: true },
+    { name: "u_outlineVisibleStyle", kind: "vec4", required: true },
+    { name: "u_outlineHiddenStyle", kind: "vec4", required: true },
     { name: "u_outlineParams", kind: "vec4", required: true },
     { name: "u_outlineTexel", kind: "vec2", required: true }
   ]
 };
 
-export interface OutlineTargetPassInput {
+export interface OutlineTargetPassInput extends OutlineStyle {
   /** This frame's render items (the renderer's `postFrameContext.items`). */
   readonly items: readonly RenderItem[];
   readonly targets: readonly string[];
@@ -272,7 +293,7 @@ export interface OutlineTargetPassInput {
   readonly width: number;
   readonly height: number;
   /** RGBA 0..255 (the compiler's outline colour). Default the compiler default #ff9822. */
-  readonly color?: readonly [number, number, number, number];
+  readonly color?: readonly [number, number, number, number?];
   /** RGBA 0..255 for the occluded silhouette, opt-in and only drawn with scene depth. */
   readonly hiddenInkColor?: readonly [number, number, number, number];
   /** Ring width in px, 1..6. Default 3. */
@@ -332,7 +353,8 @@ export class OutlineTargetPass {
 
   execute(input: OutlineTargetPassInput): OutlineTargetRecord {
     const device = this.device;
-    const radius = Math.max(1, Math.min(OUTLINE_TARGET_MAX_RADIUS, Math.round(input.radius ?? 3)));
+    const styles = outlineInkStyles(input, input.radius ?? 3, input.timeSeconds);
+    const radius = styles.visible[0];
     const targetItems = selectOutlineTargetItems(input.items, input.targets);
     const webgpu = device.kind === "webgpu";
     // WebGPU binds the scene depth as a single-sample depth2d texture; a multisampled one draws the ring x-ray style.
@@ -362,7 +384,8 @@ export class OutlineTargetPass {
       const features = prd02DepthFeatures();
       const flags = rendererQrFlags();
       new DepthPass({
-        casters: targetItems,
+        // A coarse shadow proxy must never replace the selected surface.
+        casters: targetItems.map(item => item.shadowGeometry ? { ...item, shadowGeometry: undefined } : item),
         viewProjectionMatrix: input.viewProjectionMatrix,
         cameraPosition: input.cameraPosition,
         timeSeconds: input.timeSeconds,
@@ -398,9 +421,11 @@ export class OutlineTargetPass {
         uniforms: new Map<string, UniformValue>([
           ["u_outlineMask", new TextureBinding({ name: "u_outlineMask", texture: maskDepth, sampler: NEAREST() })],
           ["u_outlineScene", new TextureBinding({ name: "u_outlineScene", texture: sceneDepth ?? maskDepth, sampler: NEAREST() })],
-          ["u_outlineColor", [color[0] / 255, color[1] / 255, color[2] / 255, opacity * (color[3] / 255)]],
+          ["u_outlineColor", [color[0] / 255, color[1] / 255, color[2] / 255, opacity * ((color[3] ?? 255) / 255)]],
           ["u_outlineHiddenColor", [hidden[0] / 255, hidden[1] / 255, hidden[2] / 255, sceneDepth ? opacity * (hidden[3] / 255) : 0]],
-          ["u_outlineParams", [radius, OUTLINE_TARGET_DEPTH_BIAS, sceneDepth ? 1 : 0, reversed ? 1 : 0]],
+          ["u_outlineVisibleStyle", styles.visible],
+          ["u_outlineHiddenStyle", styles.hidden],
+          ["u_outlineParams", [styles.reach, OUTLINE_TARGET_DEPTH_BIAS, sceneDepth ? 1 : 0, reversed ? 1 : 0]],
           ["u_outlineTexel", [1 / width, 1 / height]]
         ])
       });

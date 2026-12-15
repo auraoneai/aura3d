@@ -60,6 +60,21 @@ function descriptor(overrides: Partial<ProgramFeatures> = {}): GeneratedPbrDescr
 }
 
 describe("generated native PBR program contract", () => {
+  it.each(["wgsl", "glsl300es"] as const)("keeps four skinned UV sets and RGBA independent in %s", target => {
+    const features = normalizeProgramFeatures({
+      target, lighting: "lit", vertexColors: true, alphaMode: "blend",
+      maps: { baseColor: { uvSet: 0, transform: false }, normal: { uvSet: 1, transform: false },
+        occlusion: { uvSet: 2, transform: false }, emissive: { uvSet: 3, transform: false } },
+      features: { "prd06.deform": "skin4" }
+    });
+    const generated = generateProgramImpl(features, { flags });
+    for (const set of [1, 2, 3]) {
+      expect(generated.vertex).toContain(`uv${set}`);
+      expect(generated.fragment).toContain(target === "wgsl" ? `input.uv${set}` : `v_uv${set}`);
+    }
+    expect(generated.vertex).toContain(target === "wgsl" ? "output.color" : "v_color");
+  });
+
   it("emits the selected PBR WGSL through the real program generator with the same resource manifest", () => {
     const features = normalizeProgramFeatures({
       target: "wgsl", lighting: "lit", vertexColors: true, alphaMode: "mask", fog: "linear",
@@ -552,6 +567,8 @@ describe("generated native PBR program contract", () => {
       { lobe: "dispersion", bits: {}, maps: [] }
     ] });
     const mapped = createGeneratedPbrProgram(generateProgramImpl(mappedFeatures, { flags }).descriptor!);
+    expect([degraded.transmissionSampleMode, program.transmissionSampleMode, mapped.transmissionSampleMode])
+      .toEqual(["missing-capture", "single", "spectral-rgb"]);
     expect([mapped.transmissionMap, mapped.materialVolume, mapped.thicknessMap, mapped.dispersion]).toEqual([true, true, true, true]);
     expect(mapped.requiredVertexLocations).toEqual([0, 1, 2, 7]);
     expect(mapped.resources).toEqual(expect.arrayContaining([
@@ -643,7 +660,7 @@ describe("generated native PBR program contract", () => {
     expect(linear.fragment).toContain("let eyeDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;");
     expect(linear.fragment).toContain("select(eyeDepth, length(input.worldPosition - frame.cameraPositionNear.xyz)");
     expect(linear.fragment).toContain("select(smoothstep(0.0, 1.0, tFog), tFog, material.fogColor.w >= 2.0)");
-    expect(linear.fragment.indexOf("let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount)"))
+    expect(linear.fragment.indexOf("let litColor = mix(unfoggedColor, material.fogColor.rgb, fogAmount)"))
       .toBeLessThan(linear.fragment.indexOf("generatedEncodeOutput(color)"));
     const exp2 = make("exp2");
     expect(exp2.fragment).toContain("let fogDistance = fogDensity * fogDepth");
@@ -774,6 +791,27 @@ describe("generated native PBR program contract", () => {
       extensions: [{ lobe: "emissive-strength", maps: ["emissive"], bits: { map: true } }] }))).toThrow(/emissive-strength map metadata/);
   });
 
+  it("separates linear emission and legacy glossiness from ordinary specular draws", () => {
+    const features = normalizeProgramFeatures({ lighting: "lit", maps: { emissive: { uvSet: 0, transform: false } },
+      extensions: [{ lobe: "specular", maps: ["specularColor"], bits: { specularMap: false, specularColorMap: true } }] });
+    const gl = generateProgramImpl(features, { flags });
+    const program = createGeneratedPbrProgram(gl.descriptor!);
+    expect(program.fragment).toContain("1.0 - (1.0 - material.surface.y) * specularColorTexel.a");
+    expect(program.fragment).toContain("select(litColor, linearEmission, material.direct.w > 0.5)");
+    const samples = [1, 4].map(strength => {
+      const bytes = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([
+        ["u_emissiveColor", [0.2, 0.5, 0.75]], ["u_emissiveStrength", strength],
+        ["u_emissionOnly", 1], ["u_specularGlossinessMap", 1]
+      ]));
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const read = (field: string, index: number) => view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS[field]! + index * 4, true);
+      expect(read("direct", 3)).toBe(1);
+      expect(read("specular", 3)).toBe(1);
+      return [0, 1, 2].map(index => read("emissive", index) * read("emissive", 3));
+    });
+    samples[1]!.forEach((value, i) => expect(value / samples[0]![i]!).toBeCloseTo(4));
+  });
+
   it("uses independent UV sets, transforms and channels for specular and sheen maps", () => {
     const lobeFeatures: ProgramFeatures["extensions"] = [
       { lobe: "KHR_materials_specular", maps: ["specular", "specularColor"], mapUvSets: { specular: 0 as const, specularColor: 1 as const }, bits: { specularMap: true, specularColorMap: true } },
@@ -873,7 +911,7 @@ describe("generated native PBR program contract", () => {
     expect(() => createGeneratedPbrProgram(altered({ lights: { ...lights, clustered: true } }))).toThrow(/LIGHTS_CLUSTERED/);
     expect(() => createGeneratedPbrProgram(altered({ lights: { ...lights, rect: 3 as never } }))).toThrow(/rectangular light bucket/);
     expect(() => createGeneratedPbrProgram(altered({ shadows: { ...shadow, cascades: 1 } }))).toThrow(/shadow/);
-    expect(() => createGeneratedPbrProgram(altered({ maps: { normal: { uvSet: 2 as never, transform: false } } }))).toThrow(/unsupported UV set/);
+    expect(() => createGeneratedPbrProgram(altered({ maps: { normal: { uvSet: 4 as never, transform: false } } }))).toThrow(/unsupported UV set/);
     expect(() => createGeneratedPbrProgram(altered({ fog: "volumetric" }))).toThrow(/fog/);
     expect(() => createGeneratedPbrProgram({ ...base, activeFeatures: [...base.activeFeatures, { id: "unknown.effect", value: true }] })).toThrow(/unknown.effect/);
     expect(() => createGeneratedPbrProgram({ ...base, activeExtensions: [...base.activeExtensions, { lobe: "volume", maps: [], bits: {} }] })).toThrow(/volume/);
@@ -1135,6 +1173,17 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     device.draw(morphDraw);
     expect(layouts.some(layout => layout.entries.some(entry => entry.binding === 49 && (entry.texture as { sampleType?: string })?.sampleType === "unfilterable-float"))).toBe(true);
     expect(groups.some(group => group.entries.some(entry => entry.binding === 49))).toBe(true);
+    const unlit = generateProgramImpl(normalizeProgramFeatures({
+      lighting: "unlit", features: { "a3d.nativePrimitive": "triangles", "prd06.deform": "skin4|morph4n|k8" }
+    }), { flags });
+    const unlitShader = device.createShaderProgram({ label: "unlit-skinned-morphed", marker: GENERATED_PROGRAM_MARKER,
+      vertex: unlit.vertex, fragment: unlit.fragment, generatedProgram: unlit.descriptor! });
+    const combined = new Map([...morphUniforms, ...uniforms]);
+    device.draw({ ...draw, shader: unlitShader, uniforms: combined });
+    expect(groups.some(group => [48, 49].every(binding => group.entries.some(entry => entry.binding === binding)))).toBe(true);
+    expect(modules.some(module => module.label?.includes("unlit-skinned-morphed-vertex-skin-uint") && module.code.includes("@location(5) joints: vec4u"))).toBe(true);
+    combined.delete("u_morphTexture");
+    expect(() => device.draw({ ...draw, shader: unlitShader, uniforms: combined })).toThrow(/morph texture/i);
     const badMorph = new Map(morphUniforms); badMorph.set("u_morphActiveIndex4", [0, 4, 0, 0]);
     expect(() => device.draw({ ...morphDraw, uniforms: badMorph })).toThrow(/morph texture or active weights/i);
     const tangentFeatures = normalizeProgramFeatures({ ...morphFeatures, features: { "prd06.deform": "morph4t|k8" } });
@@ -1668,7 +1717,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
       expect(shader).toContain("material.diffuseTransmissionTransform * vec3f(input.uv, 1.0)");
       expect(shader).toContain("material.diffuseTransmissionColorTransform * vec3f(input.uv1, 1.0)");
       expect(shader).toContain("let backNl = clamp(-dot(n, light.direction)");
-      expect(shader).toContain("let color = mix(unfoggedColor, material.fogColor.rgb, fogAmount)");
+      expect(shader).toContain("let litColor = mix(unfoggedColor, material.fogColor.rgb, fogAmount)");
       const bytes = writes.get("diffuse-forward-generated-pbr-material")!;
       const packed = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const values = GENERATED_PBR_MATERIAL_OFFSETS.diffuseTransmission!;

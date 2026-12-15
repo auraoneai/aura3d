@@ -1,5 +1,7 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import type { OutlineStyle } from "@aura3d/rendering";
+import { outlineStyleOf } from "./outlineTargets.js";
 import { reflectionFields, type MirrorReflectionOptions } from "../ssrSelection.js";
 import type { AuraAssetRef, AuraEffectNode, AuraTextureRef, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
@@ -100,7 +102,7 @@ export type AuraScreenSpaceReflectionsOptions = MirrorReflectionOptions & Omit<A
   readonly thickness?: number;
 };
 /** GU47 E-E: `effects.outline` options (adds `targets`: node names written to the outline ID mask; behaviour in E-E). */
-export type AuraOutlineOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly targets?: readonly string[] };
+export type AuraOutlineOptions = OutlineStyle & Omit<AuraEffectNode, "kind" | "effect"> & { readonly targets?: readonly string[] };
 
 /**
  * Record a GU47 option field on the node only when the caller passed it, so
@@ -234,6 +236,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       width: options.width ?? 3,
       threshold: options.threshold ?? 0.12,
       intensity: options.intensity ?? 0.9,
+      ...outlineStyleOf(options),
       ...(options.hiddenInkColor !== undefined ? { hiddenInkColor: options.hiddenInkColor } : {})
     }, "targets", options.targets !== undefined ? [...options.targets] : undefined)),
   /**

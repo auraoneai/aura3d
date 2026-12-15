@@ -2609,6 +2609,15 @@ export class ForwardPass extends BaseRenderPass {
       for (const hook of forwardDrawHooks) hook.bind(item, shader, (name, value) => uniforms.set(name, value));
     }
     if (generated && this.lastProgramFeatures) {
+      // Reused generated programs must reset both switches on ordinary draws.
+      if (this.lastProgramFeatures.lighting === "lit") {
+        // Zero identifies authored tangent data, 1..4 identify generated UV0..UV3.
+        if (this.lastProgramFeatures.features["prd04.tangentFrame"]) {
+          uniforms.set("u_generatedTangentUv", (item.geometry.generatedTangentUvSet ?? -1) + 1);
+        }
+        if (!uniforms.has("u_emissionOnly")) uniforms.set("u_emissionOnly", 0);
+        if (!uniforms.has("u_specularGlossinessMap")) uniforms.set("u_specularGlossinessMap", 0);
+      }
       // C-02 `ShaderFeature.bindUniforms` for the features this draw selected.
       bindShaderFeatureUniforms(this.lastProgramFeatures.features, rendererQrFlags(device), item,
         (name, value) => uniforms.set(name, value), this.options.frameContext,
@@ -2922,6 +2931,11 @@ export class ForwardPass extends BaseRenderPass {
           if (photometric?.active) this.photometricUnsupported("submission-failed", "Photometric draw submission failed; the frame was stopped.");
           if (projected?.active) this.projectedSpotUnsupported("submission-failed", "Projected-spot draw submission failed; the frame was stopped.");
           throw error;
+        }
+        if (item.geometry.submittedPrograms && item.temporalObjectKey && typeof item.temporalObjectKey === "object") {
+          item.geometry.submittedPrograms.set(item.temporalObjectKey, {
+            material: baseMaterial, features: this.lastProgramFeatures, uniforms: shader.reflection.uniforms
+          });
         }
         // The packet's lifetime is scoped to this draw; do not leave it in a
         // deferred multi-draw queue across another item's mutation callback.
@@ -3480,7 +3494,7 @@ export class ForwardPass extends BaseRenderPass {
     if (item) {
       // A glTF/custom-geometry color belongs to the draw's geometry, not to a
       // shared physical material. Select it independently for each lit draw.
-      if (record.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, device)) {
+      if ((record.lighting === "lit" || item.geometry.submittedPrograms) && physicalVertexColorsForGeometry(item.geometry, device)) {
         record = { ...record, vertexColors: true };
       }
       const before = mf.extensions.find((extension) => extension.lobe === "diffuse-transmission" || extension.lobe === "KHR_materials_diffuse_transmission");
@@ -3605,7 +3619,7 @@ export class ForwardPass extends BaseRenderPass {
         renderState,
         requiredAttributes: this.lastProgramFeatures
           ? baseMaterial.requiredAttributes.filter((attribute) =>
-              !["a_uv", "a_uv1", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
+              !["a_uv", "a_uv1", "a_uv2", "a_uv3", "a_color", "a_tangent", "a_joints", "a_weights", "a_joints1", "a_weights1"].includes(attribute)
               || geometry.vertexBuffer.format.attributes.some((a) => a.semantic === attribute || a.shaderName === attribute))
           : legacyRequiredAttributes(baseMaterial, item).filter(name => !item.instanceAttributes?.some(field => field.shaderName === name))
       });

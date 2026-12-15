@@ -1,4 +1,4 @@
-import { writeOutlineVertices } from "./OutlineDeformation";
+import { writeOutlineVertices, type OutlineViewport } from "./OutlineDeformation";
 import { cutoutMaterial, maskFormat, type OutlineMask } from "./OutlineCutout";
 import {
   DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME,
@@ -11,14 +11,23 @@ import {
   type CameraLike, type ShaderLibrary, type PortableShaderMaterial, type MaterialInstance, type RenderItem, type Renderer
 } from "@aura3d/rendering";
 
-export interface OutlineOutputOptions {
-  /** Defaults to local units. World width compensates for non-uniform model and geometry transforms. */
-  readonly widthSpace?: "local" | "world";
-  /** Pass the renderer's shader library for vertex or texture alpha cutouts. */
-  readonly shaderLibrary?: ShaderLibrary;
+export type { OutlineViewport } from "./OutlineDeformation";
+
+export interface ToonHullProfile {
   readonly width?: number;
   readonly color?: readonly [number, number, number] | readonly [number, number, number, number];
   readonly opacity?: number;
+}
+
+export interface OutlineOutputOptions extends ToonHullProfile {
+  /** Defaults to local units. World widths compensate for scaling. Screen widths use framebuffer pixels and require a viewport. */
+  readonly widthSpace?: "local" | "world" | "screen";
+  /** Live ink overrides. MaterialInstance entries win over base material entries.
+   * Use width 0 on the output to ink only profiled materials. For independent
+   * banding pair this with effects.toon({ outline: 0 }). */
+  readonly profiles?: ReadonlyMap<NonNullable<RenderItem["material"]>, ToonHullProfile>;
+  /** Pass the renderer's shader library for vertex or texture alpha cutouts. */
+  readonly shaderLibrary?: ShaderLibrary;
   /**
    * The default rejects alpha-to-coverage, textured or vertex/
    * instance alpha on blended materials, unknown shaders or variants, custom
@@ -32,6 +41,12 @@ export interface OutlineOutputOptions {
   readonly maxVertices?: number;
   readonly maxIndices?: number;
   readonly maxItems?: number;
+}
+
+function validateProfile(width: number, opacity: number, color: NonNullable<ToonHullProfile["color"]>): void {
+  if (!Number.isFinite(width) || width < 0) throw new RangeError("Outline width must be finite and non-negative");
+  if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new RangeError("Outline opacity must be in [0, 1]");
+  if (color.length < 3 || color.length > 4 || color.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) throw new RangeError("Outline color must contain three or four values in [0, 1]");
 }
 
 type ShellMaterial = UnlitMaterial | PortableShaderMaterial;
@@ -57,7 +72,8 @@ const KNOWN_OUTLINE_SHADERS = new Set([
  * and materials, replacing them on the next items() call or dispose().
  */
 export class OutlineOutput {
-  private readonly world: boolean;
+  private readonly widthSpace: NonNullable<OutlineOutputOptions["widthSpace"]>;
+  private readonly profiles: OutlineOutputOptions["profiles"];
   private readonly library?: ShaderLibrary;
   private readonly width: number;
   private readonly color: readonly [number, number, number, number];
@@ -73,19 +89,18 @@ export class OutlineOutput {
   private building = false;
 
   constructor(options: OutlineOutputOptions = {}) {
-    if (options.widthSpace !== undefined && !["local", "world"].includes(options.widthSpace)) throw new Error("Invalid outline widthSpace");
-    this.world = options.widthSpace === "world";
+    if (options.widthSpace !== undefined && !["local", "world", "screen"].includes(options.widthSpace)) throw new Error("Invalid outline widthSpace");
+    this.widthSpace = options.widthSpace ?? "local";
+    this.profiles = options.profiles;
     this.library = options.shaderLibrary;
-    this.width = options.width ?? 0.03;
+    this.width = options.width ?? (this.widthSpace === "screen" ? 1 : 0.03);
     this.opacity = options.opacity ?? 1;
     this.alphaMode = options.alphaMode ?? "strict";
     this.maxVertices = options.maxVertices ?? 1_000_000;
     this.maxIndices = options.maxIndices ?? 3_000_000;
     this.maxItems = options.maxItems ?? 16_384;
     const color = options.color ?? [0, 0, 0, 1];
-    if (!Number.isFinite(this.width) || this.width < 0) throw new RangeError("Outline width must be finite and non-negative");
-    if (!Number.isFinite(this.opacity) || this.opacity < 0 || this.opacity > 1) throw new RangeError("Outline opacity must be in [0, 1]");
-    if (color.length < 3 || color.length > 4 || color.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) throw new RangeError("Outline color must contain three or four values in [0, 1]");
+    validateProfile(this.width, this.opacity, color);
     if (this.alphaMode !== "strict" && this.alphaMode !== "geometry") throw new RangeError("Invalid outline alphaMode");
     if (!Number.isSafeInteger(this.maxVertices) || this.maxVertices < 1 || this.maxVertices > 1_000_000) throw new RangeError("Outline maxVertices must be in [1, 1000000]");
     if (!Number.isSafeInteger(this.maxIndices) || this.maxIndices < 1 || this.maxIndices > 3_000_000) throw new RangeError("Outline maxIndices must be in [1, 3000000]");
@@ -94,18 +109,18 @@ export class OutlineOutput {
   }
 
   /** Returned shell resources stay live until the next items() call or disposal. */
-  items(source: Iterable<RenderItem>): readonly RenderItem[] {
+  items(source: Iterable<RenderItem>, viewport?: OutlineViewport): readonly RenderItem[] {
     this.assertAlive();
     if (this.building) throw new Error("Outline output is already building items");
     this.building = true;
     try {
-      return this.buildItems(source);
+      return this.buildItems(source, viewport);
     } finally {
       this.building = false;
     }
   }
 
-  private buildItems(source: Iterable<RenderItem>): readonly RenderItem[] {
+  private buildItems(source: Iterable<RenderItem>, viewport?: OutlineViewport): readonly RenderItem[] {
     this.cleanupRetired();
     const allocated: OwnedOutline[] = [];
     const result: RenderItem[] = [];
@@ -117,9 +132,18 @@ export class OutlineOutput {
         this.assertAlive();
         itemCount += 1;
         if (itemCount > this.maxItems) throw new RangeError("Outline item budget exceeded");
+        const sourceMaterial = item.material;
+        const profile = sourceMaterial && this.profiles && (this.profiles.get(sourceMaterial) ??
+          ("baseMaterial" in sourceMaterial ? this.profiles.get(sourceMaterial.baseMaterial) : undefined));
+        const width = profile?.width ?? this.width;
+        const opacity = profile?.opacity ?? this.opacity;
+        const ink = profile?.color ?? this.color;
+        if (profile) validateProfile(width, opacity, ink);
+        if (!width || !opacity || ink[3] === 0) continue;
+        if (this.widthSpace === "screen" && !viewport) throw new Error("Screen outline width requires a viewport");
         const coverage = materialAlpha(item, this.alphaMode, this.library);
-        const alpha = coverage.alpha * this.opacity * this.color[3];
-        if (alpha === 0 || this.width === 0) continue;
+        const alpha = coverage.alpha * opacity * (ink[3] ?? 1);
+        if (alpha === 0) continue;
         const geometry = item.geometry;
         if (geometry.topology !== "triangles") throw new Error("Object-space outlines require triangle geometry");
         const vertices = geometry.vertexBuffer;
@@ -136,11 +160,11 @@ export class OutlineOutput {
         let shell: Geometry | undefined;
         let material: ShellMaterial | undefined;
         try {
-          writeOutlineVertices(item, expanded, this.width, this.world, coverage.mask);
+          writeOutlineVertices(item, expanded, width, this.widthSpace === "world", coverage.mask, this.widthSpace === "screen" ? viewport : undefined);
           shell = new Geometry(expanded, geometry.indexBuffer ? new IndexBuffer(geometry.indexBuffer.data, vertices.vertexCount) : null);
           shell.drawRange = geometry.drawRange;
           shell.groups = geometry.groups;
-          const color = [this.color[0], this.color[1], this.color[2], alpha] as const;
+          const color = [ink[0], ink[1], ink[2], alpha] as const;
           material = coverage.mask ? cutoutMaterial(coverage.mask, color) : new UnlitMaterial({ color, renderState: { cullMode: "front", depthTest: true, depthWrite: alpha >= 1, blend: alpha < 1 } });
           allocated.push({ geometry: shell, material });
         } catch (error) {
@@ -151,6 +175,8 @@ export class OutlineOutput {
         result.push({
           geometry: shell,
           material,
+          materialClipping: item.materialClipping,
+          globalClipping: item.globalClipping,
           label: item.label ? `${item.label}:outline` : "outline",
           drawRange: item.drawRange,
           modelMatrix: item.modelMatrix,
@@ -184,14 +210,14 @@ export class OutlineOutput {
   }
 
   /** Render the source and its shells in a single ordinary renderer frame. */
-  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike): ReturnType<Renderer["render"]> {
+  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike, viewport?: OutlineViewport): ReturnType<Renderer["render"]> {
     this.assertAlive();
     const originals: RenderItem[] = [];
     for (const item of source) {
       if (originals.length >= this.maxItems) throw new RangeError("Outline item budget exceeded");
       originals.push(item);
     }
-    return renderer.render([...originals, ...this.items(originals)], camera);
+    return renderer.render([...originals, ...this.items(originals, viewport)], camera);
   }
 
   dispose(): void {

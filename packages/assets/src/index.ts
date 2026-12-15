@@ -1,3 +1,5 @@
+export { setMikkTSpaceLoader, setMikkTSpaceModule, mikkTSpaceAvailable } from "./MikkTSpaceTangents";
+export type { MikkTSpaceModule } from "./MikkTSpaceTangents";
 export { AssetCache, AssetCacheKeyError } from "./AssetCache";
 export type { AssetCacheSnapshot } from "./AssetCache";
 export { AssetDependencyGraph } from "./AssetDependencyGraph";
@@ -5,6 +7,7 @@ export { inspectGLTFAsset } from "./AssetInspection";
 export type {
   GLTFAnimationInspection,
   GLTFAssetInspectionReport,
+  GLTFExtensionDrawInspection,
   GLTFDependencyInspection,
   GLTFMaterialInspection,
   GLTFMaterialTextureSlotInspection,
@@ -284,6 +287,7 @@ export type {
   GLTFRenderResourceDiagnostics,
   GLTFRenderResourceDiagnosticsOptions,
   GLTFRenderResourceLoadIssue,
+  GLTFTangentPath,
   GLTFRenderResourceTextureSlotDiagnostic,
   GLTFRenderQualityPreset,
   GLTFRendererInput,

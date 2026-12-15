@@ -108,7 +108,7 @@ import { deriveStaticBatchUnlitShaderSource, inspectStaticBatchUnlitProgram } fr
 import { WebGLBatchSubmissionState } from "./webgl2/BatchExecutionCapability";
 import { planStaticUnlitPair, type StaticUnlitPairPlanInput, type StaticUnlitPairRect } from "./renderer/StaticUnlitPairPlan";
 import { planStaticGeneratedUnlitPair, type StaticGeneratedUnlitPairPlanInput } from "./renderer/StaticGeneratedUnlitPairPlan";
-import { deriveStaticGeneratedUnlitPairSource, getRecordedStaticGeneratedUnlitSources, inspectStaticGeneratedUnlitPairProgram } from "./webgl2/StaticGeneratedUnlitShader";
+import { deriveGeneratedUnlitMultiviewSource, deriveStaticGeneratedUnlitPairSource, getRecordedStaticGeneratedUnlitSources, inspectStaticGeneratedUnlitPairProgram } from "./webgl2/StaticGeneratedUnlitShader";
 import { computeProgramKey, type ProgramFeatures } from "./contracts/program";
 import type { GaussianSplatColorAdapter } from "./GaussianSplatColorComposite";
 import { deriveShaderDataLayout } from "./webgpu/ShaderDataLayout";
@@ -1658,22 +1658,51 @@ export class WebGL2Device implements RenderDevice {
 
   get xrGLContext(): WebGL2RenderingContext { return this.gl; }
 
-  private xrStereo?: { transform: readonly number[]; fallback: boolean };
+  private xrStereo?: { transform: readonly number[]; rightVP: readonly number[] | undefined; fallback: boolean };
+  private xrGenerated?: { ordinary: ShaderSources; program: RenderShaderProgram };
   private xrUnlit?: RenderShaderProgram;
 
   /** A false result asks the presentation driver to replay into individual slices. */
-  withXRMultiview(transform: readonly number[], draw: () => void): boolean {
+  withXRMultiview(transform: readonly number[], draw: () => void, rightVP?: readonly number[]): boolean {
     if (this.xrStereo) throw new Error("Nested XR multiview draw");
-    const stereo = { transform, fallback: false };
+    if (transform.length !== 16 || !transform.every(Number.isFinite) ||
+        (rightVP && (rightVP.length !== 16 || !rightVP.every(Number.isFinite)))) return false;
+    const stereo = { transform, rightVP, fallback: false };
     this.xrStereo = stereo;
     try { draw(); return !stereo.fallback; }
     finally { delete this.xrStereo; }
   }
 
+  declineXRMultiview(): boolean {
+    if (!this.xrStereo) return false;
+    this.xrStereo.fallback = true;
+    return true;
+  }
+
   private stereoCommand(command: DrawCommand): DrawCommand | null {
     const stereo = this.xrStereo!;
-    if (stereo.fallback || command.renderState?.blend || !command.shader ||
-        this.staticUnlitOrdinaryPrograms.get(command.shader) !== this.shaderGeneration) return null;
+    const state = command.renderState;
+    if (stereo.fallback || state?.blend || (state?.blendMode && state.blendMode !== "opaque") ||
+        !command.shader || command.shader.disposed) return null;
+    const generated = this.staticGeneratedOrdinaryPrograms.get(command.shader);
+    if (generated) {
+      if (!stereo.rightVP || generated.generation !== this.shaderGeneration ||
+          !staticGeneratedReflectionCurrent(command.shader, generated.reflection)) return null;
+      const ordinary = generated.sources;
+      if (!this.xrGenerated || this.xrGenerated.program.disposed ||
+          (this.xrGenerated.program as WebGL2ShaderProgram).nativeInvalid ||
+          this.xrGenerated.ordinary.vertex !== ordinary.vertex || this.xrGenerated.ordinary.fragment !== ordinary.fragment) {
+        try {
+          const program = this.createShaderProgram(deriveGeneratedUnlitMultiviewSource(ordinary));
+          this.xrGenerated?.program.dispose();
+          this.xrGenerated = { ordinary, program };
+        } catch { return null; }
+      }
+      const uniforms = new Map(command.uniforms);
+      uniforms.set("u_xrRightVP", stereo.rightVP);
+      return { ...command, shader: this.xrGenerated.program, uniforms };
+    }
+    if (this.staticUnlitOrdinaryPrograms.get(command.shader) !== this.shaderGeneration) return null;
     if (!this.xrUnlit || this.xrUnlit.disposed || (this.xrUnlit as WebGL2ShaderProgram).nativeInvalid) {
       const source = getStaticUnlitSources()?.ordinary;
       if (!source) return null;
@@ -2203,6 +2232,7 @@ export class WebGL2Device implements RenderDevice {
    * for validating draw compatibility, callbacks and resource lifetimes.
    */
   supportsMultiDrawElementsInstanced(): boolean {
+    if (this.xrStereo && !this.host.activeRenderTarget) return false;
     try {
       const generation = this.shaderGeneration;
       if (this.host.disposed || this.isDeviceLost()) return false;
@@ -2325,6 +2355,7 @@ export class WebGL2Device implements RenderDevice {
 
   /** Capture only facts that can be rechecked without executing either draw. */
   private staticUnlitPairEvidence(first: DrawCommand, second: DrawCommand): StaticUnlitPairEvidence | undefined {
+    if (this.xrStereo && !this.host.activeRenderTarget) return undefined;
     try {
       if (!staticUnlitDeviceMethodsCurrent(this) || this.host.disposed || this.host.contextLost || this.isDeviceLost()
         || !this.host.lifecycle.frameActive || this.gaussianSplatBorrowedDepth || this.host.errorCheckMode === "strict") return undefined;
@@ -2499,6 +2530,7 @@ export class WebGL2Device implements RenderDevice {
 
   private staticGeneratedUnlitPairEvidence(first: DrawCommand, second: DrawCommand,
     options: StaticGeneratedUnlitPairOptions): StaticGeneratedUnlitPairEvidence | undefined {
+    if (this.xrStereo && !this.host.activeRenderTarget) return undefined;
     try {
       if (!staticUnlitDeviceMethodsCurrent(this) || this.host.disposed || this.host.contextLost || this.isDeviceLost()
         || !this.host.lifecycle.frameActive || this.gaussianSplatBorrowedDepth || this.host.errorCheckMode === "strict") return undefined;

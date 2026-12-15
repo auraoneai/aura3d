@@ -269,20 +269,12 @@ describe("glTF asset inspection", () => {
 
       expect(report.renderResources).toMatchObject({
         drawItems: 1,
-        unsupportedTexCoordDrawItems: 1,
+        unsupportedTexCoordDrawItems: 0,
         generatedTangentUvMismatchDrawItems: clearcoat ? 1 : 0
       });
-      expect(report.renderResources!.materialFidelityDiagnostics).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          issue: "unsupported-texcoord-set",
-          slot: "baseColor",
-          texCoord: 2,
-          renderedTexCoord: 0,
-          nodeName: "material-fidelity-node",
-          geometryKey: "material-fidelity-mesh",
-          materialKey: "material-fidelity-material"
-        })
-      ]));
+      expect(report.renderResources!.textureDraws).toContainEqual(expect.objectContaining({
+        slot: "baseColor", texCoord: 2, bound: true
+      }));
       const mismatches = report.renderResources!.materialFidelityDiagnostics
         .filter((diagnostic) => diagnostic.issue === "generated-tangent-uv-mismatch");
       expect(mismatches).toEqual(clearcoat ? [expect.objectContaining({
@@ -292,10 +284,8 @@ describe("glTF asset inspection", () => {
         detail: expect.stringContaining("generated tangents are derived from TEXCOORD_1")
       })] : []);
       const warningCodes = report.warnings.map((warning) => warning.code);
-      expect(warningCodes).toEqual(expect.arrayContaining([
-        "ASSET_VIEWER_MULTI_UV_RENDER_FALLBACK",
-        "GLTF_RENDER_RESOURCE_TEXCOORD_DOWNGRADED"
-      ]));
+      expect(warningCodes).toContain("ASSET_VIEWER_MULTI_UV_RENDER_ACTIVE");
+      expect(warningCodes).not.toContain("GLTF_RENDER_RESOURCE_TEXCOORD_DOWNGRADED");
       expect(warningCodes.includes("GLTF_RENDER_RESOURCE_TANGENT_UV_MISMATCH")).toBe(clearcoat);
     } finally {
       resources.dispose();
@@ -520,7 +510,7 @@ describe("glTF asset inspection", () => {
         name: "KHR_materials_transmission",
         status: "parsed-with-limits",
         requiredAccepted: true,
-        knownLimits: [expect.stringContaining("screen-space/refraction parity remains blocked")]
+        knownLimits: [expect.stringContaining("opaque scene capture")]
       })
     ]);
 
@@ -531,17 +521,17 @@ describe("glTF asset inspection", () => {
       expect(material).toBeTruthy();
       expect(material?.renderState.blend).toBe(false);
       expect(material?.renderState.depthWrite).toBe(true);
-      expect(material?.getParameter("u_transmissionFactor")).toBe(0);
+      expect(material?.getParameter("u_transmissionFactor")).toBe(1);
       expect(material?.getParameter("u_transmissionFallbackEnergy")).toBe(0);
-      expect(material?.getParameter("u_baseColor")).toEqual([0.028, 0.036, 0.044, 1]);
-      expect(material?.getParameter("u_roughness")).toBe(0.72);
+      expect(material?.getParameter("u_baseColor")).toEqual([1, 1, 1, 1]);
+      expect(material?.getParameter("u_roughness")).toBe(0);
       expect(createGLTFRenderResourceDiagnostics(resources).fallbackWhiteDrawItems).toBe(0);
     } finally {
       resources.dispose();
     }
   });
 
-  it("keeps double-sided opaque KHR_materials_transmission fallback materials culled and out of no-depth overlay mode", async () => {
+  it("keeps double-sided opaque KHR_materials_transmission fallback materials double-sided and depth-writing", async () => {
     const asset = await new GLTFLoader().load(
       { url: createTransmissionGlassGltfUrl("OPAQUE", true), type: "gltf" },
       new LoadContext()
@@ -551,10 +541,10 @@ describe("glTF asset inspection", () => {
     try {
       const material = resources.materialLibrary.get("transmission-glass");
       expect(material).toBeTruthy();
-      expect(material?.renderState.cullMode).toBe("back");
+      expect(material?.renderState.cullMode).toBe("none");
       expect(material?.renderState.blend).toBe(false);
       expect(material?.renderState.depthWrite).toBe(true);
-      expect(material?.getParameter("u_transmissionFactor")).toBe(0);
+      expect(material?.getParameter("u_transmissionFactor")).toBe(1);
     } finally {
       resources.dispose();
     }
@@ -600,7 +590,7 @@ describe("glTF asset inspection", () => {
       expect(material?.renderState.cullMode).toBe("back");
       expect(material?.renderState.blend).toBe(false);
       expect(material?.renderState.depthWrite).toBe(true);
-      expect(material?.getParameter("u_transmissionFactor")).toBe(0);
+      expect(material?.getParameter("u_transmissionFactor")).toBe(1);
     } finally {
       resources.dispose();
     }

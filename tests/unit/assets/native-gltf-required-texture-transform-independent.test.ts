@@ -325,9 +325,15 @@ describe("independent required glTF texture-transform pointers", () => {
       instance.dispose();
       new GLTFLoader().dispose(source);
     }
-    await expect(load(document({ targets: target, transformTexCoord: 2 }))).rejects.toThrow(/unsupported required animation pointer/);
-    await expect(load(document({ unlit: true, targets: one("pbrMetallicRoughness/baseColorTexture", "offset"), transformTexCoord: 1 })))
-      .rejects.toThrow(/unsupported required animation pointer/);
+    const unsupported = document({ targets: target, transformTexCoord: 4 });
+    const attributes = unsupported.meshes[0].primitives[0].attributes;
+    attributes.TEXCOORD_4 = attributes.TEXCOORD_1;
+    await expect(load(unsupported)).rejects.toThrow(/unsupported required animation pointer/);
+    const unlit = await actor(document({ unlit: true, targets: one("pbrMetallicRoughness/baseColorTexture", "offset"), transformTexCoord: 1 }), "required-unlit-uv1");
+    try {
+      expect(unlit.playClip("uv", 1).materialTracksApplied).toBe(1);
+      expect(unlit.pipeline.resources.materialLibrary.get(name)!.getParameter("u_baseColorTextureTexCoord")).toBe(1);
+    } finally { unlit.dispose(); }
   });
 
   it("records the selected image source, including an image shared by another texture alias", async () => {
@@ -499,18 +505,19 @@ describe("independent required glTF texture-transform pointers", () => {
     } finally { unregister(); }
   });
 
-  it("supports a skinned base map only where the shader can preserve the authored slot and UV set", async () => {
+  it.each([0, 1, 2, 3])("animates independent skinned maps on TEXCOORD_%i", async texCoord => {
     const base = "pbrMetallicRoughness/baseColorTexture";
-    const supported = await actor(document({ skinned: true, targets: one(base, "offset") }), "required-skinned-base");
+    const doc = document({ skinned: true, targets: [...one(base, "offset"), ...one("normalTexture", "scale")], transformTexCoord: texCoord });
+    const attributes = doc.meshes[0].primitives[0].attributes;
+    if (texCoord > 1) attributes[`TEXCOORD_${texCoord}`] = attributes.TEXCOORD_1;
+    const instance = await actor(doc, `required-skinned-uv${texCoord}`);
     try {
-      expect(supported.playClip("uv", 1)).toMatchObject({ materialTracksApplied: 1, missingTargets: [] });
-    } finally { supported.dispose(); }
-    await expect(actor(document({ skinned: true, targets: one("normalTexture", "offset") }), "required-skinned-normal"))
-      .rejects.toMatchObject({ code: "GLTF_REQUIRED_ANIMATION_POINTER_BINDING_UNAVAILABLE", reason: "unsupported" });
-    await expect(actor(document({ skinned: true, targets: one(base, "offset"), transformTexCoord: 1 }), "required-skinned-uv1"))
-      .rejects.toMatchObject({ code: "GLTF_REQUIRED_ANIMATION_POINTER_BINDING_UNAVAILABLE", reason: "unsupported" });
-    await expect(actor(document({ skinned: true, targets: one(base, "offset"), extraSlots: ["normalTexture"] }), "required-skinned-shared-uv"))
-      .rejects.toMatchObject({ code: "GLTF_REQUIRED_ANIMATION_POINTER_BINDING_UNAVAILABLE", reason: "unsupported" });
+      expect(instance.playClip("uv", 1)).toMatchObject({ materialTracksApplied: 2, missingTargets: [] });
+      const material = [...instance.pipeline.resources.materialLibrary.values()].find(m => m.shaderKey.includes("skinned"))!;
+      expect(material.getParameter("u_normalTextureTexCoord")).toBe(texCoord);
+      expect(material.getParameter("u_normalTextureScale")).toEqual([2, 3]);
+      expect(material.getParameter("u_baseColorTextureOffset")).toEqual([expect.closeTo(0.2), expect.closeTo(0.4)]);
+    } finally { instance.dispose(); }
   });
 
   it("applies required base-color transforms through the real unlit actor shader contract", async () => {

@@ -181,6 +181,6 @@ export const MAP_DEFINES: readonly [keyof ProgramFeatures["maps"], string][] = [
   ["bump", "USE_BUMP_MAP"]
 ];
 
-export function mapUvSet(slot: TextureSlotFeature | undefined): 0 | 1 {
+export function mapUvSet(slot: TextureSlotFeature | undefined): TextureSlotFeature["uvSet"] {
   return slot?.uvSet ?? 0;
 }

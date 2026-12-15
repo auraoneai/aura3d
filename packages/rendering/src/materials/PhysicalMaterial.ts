@@ -159,7 +159,7 @@ export interface PhysicalMapBinding {
   readonly texture: Texture;
   readonly sampler: Sampler;
   /** glTF texCoord index (KHR_texture_transform may override). */
-  readonly texCoord: 0 | 1;
+  readonly texCoord: 0 | 1 | 2 | 3;
   /** Column-major mat3 from `uvTransformMatrix` (KHR_texture_transform T·R·S). */
   readonly transform?: Float32Array | readonly number[];
 }
