@@ -38,9 +38,10 @@ describe("Saltwind Highway GU47 look table (WP-32)", () => {
     expect(SALTWIND_LOOK.halo.post.autoExposure).toBe(true);
     // 6.0 uplift: production-strength bloom (lamps, tail lights and the halo city glow read), thresholds kept at or
     // above ~1 on the day routes so the sky never blooms
-    expect(SALTWIND_LOOK.sunbreak.post.bloom).toMatchObject({ intensity: 0.62, threshold: 1.0 });
-    expect(SALTWIND_LOOK.redline.post.bloom).toMatchObject({ intensity: 0.68, threshold: 0.98 });
-    expect(SALTWIND_LOOK.halo.post.bloom).toMatchObject({ intensity: 0.9, threshold: 0.85 });
+    // 6.0 pass 2: 6.0 keeps the authored bloom intensity (it was capped at 0.92), so each row runs at full strength.
+    expect(SALTWIND_LOOK.sunbreak.post.bloom).toMatchObject({ intensity: 0.85, threshold: 1.0 });
+    expect(SALTWIND_LOOK.redline.post.bloom).toMatchObject({ intensity: 0.92, threshold: 0.98 });
+    expect(SALTWIND_LOOK.halo.post.bloom).toMatchObject({ intensity: 1.2, threshold: 0.85 });
     expect(new Set(SALTWIND_VARIANTS.map((v) => SALTWIND_LOOK[v].hdri))).toEqual(new Set(["belfast_sunset_puresky", "industrial_sunset_puresky", "rooftop_night"]));
   });
 

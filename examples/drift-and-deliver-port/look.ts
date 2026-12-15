@@ -414,16 +414,21 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     if (opts.fog) b.add(effects.fog({ name: "haze", mode: "linear", color: row.fog.color, near: row.fog.near, far: row.fog.far, maxOpacity: row.fog.maxOpacity }));
     // 6.0 uplift: AO that reads in doorways, under awnings, along kerbs and under every car (was 0.62 / 0.85); the small
     // radius keeps it in the contacts so the sunlit facades keep their colour
-    if (high && !mobileTrim && opts.ao) b.add(effects.ambientOcclusion({ name: "ao", intensity: 1.0, radius: 0.55 }));
+    // 6.0 pass 2: 1.0 -> 2.0 (above 1 the intensity is an exponent on visibility since 6.0), so kerbs, doorways and the
+    // wheel arches go deep while the sunlit facades keep their colour
+    if (high && !mobileTrim && opts.ao) b.add(effects.ambientOcclusion({ name: "ao", intensity: 2.0, radius: 0.6 }));
     // GC-L3: crisp contact shadows under cars, tires, posts and grounded street props (Desktop High tier)
     if (high && !mobileTrim && opts.shadow) b.add(effects.contactShadows({ length: 0.6, thickness: 0.14, steps: 16, intensity: 1, lights: "sun" }));
     if (opts.post) {
-      b.add(effects.cinematicBloom({ intensity: row.bloom.intensity, threshold: row.bloom.threshold, radius: 0.42, color: "#ffffff", maxIntensity: 0.85 }));
+      // 6.0 pass 2: maxIntensity bounds only the luminance feeding bloom on 6.0 (0.85 sat under every row's threshold, so
+      // the engine swapped in its default clamp); 10 lets brake halos, lamps and sun glints bloom at the row's strength.
+      b.add(effects.cinematicBloom({ intensity: row.bloom.intensity, threshold: row.bloom.threshold, radius: 0.46, color: "#ffffff", maxIntensity: 10 }));
       b.add(effects.colorGrade({ name: "grade", contrast: row.grade.contrast, saturation: row.grade.saturation, vibrance: row.grade.vibrance, temperature: row.grade.temperature, exposure: SHIFT_GRADE_EXPOSURE }));
       b.add(effects.vignette({ name: "vignette", intensity: row.vignette, smoothness: 0.72 }));
       if (high && !mobileTrim) {
         // the golden row is "just after summer rain": the wet slate tile and the clearcoat fleet carry the reflections
-        b.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.58, maxDistance: 30, roughness: 0.2, thickness: 0.28 }));
+        // 6.0 pass 2: 0.58 -> 0.85; SSR reads each pixel's roughness now, so dry asphalt stays matte
+        b.add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.85, maxDistance: 36, roughness: 0.2, thickness: 0.28 }));
         b.add(effects.filmGrain({ name: "grain", intensity: row.grain }));
         if (!opts.reducedMotion) b.add(effects.motionBlur({ name: "motion-blur", shutter: SHIFT_MOTION_BLUR.shutter, maxBlur: SHIFT_MOTION_BLUR.maxBlur }));
       }

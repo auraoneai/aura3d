@@ -135,10 +135,12 @@ export const LOOKS: Readonly<Record<HeatsinkLookId, HeatsinkLookRow>> = {
     assets: { sentryModel: true, heavyModel: true },
     fog: { color: linearOf("#0b0d1c"), hex: "#0b0d1c", near: 165, far: 540, districtMix: 0.025, districtMetres: 120 },
     /* 6.0 uplift iteration 2: HDR conduits and veins (1.55 -> 2.9) and the hex grid seams (0.6 -> 2.6) glow saturated past the bloom threshold */
-    causeway: { glass: 1, veinHdr: 2.9, seams: 2.6 },
-    /* 6.0 uplift: bloom at the noise-risk ceiling with the threshold at HDR white, so thruster cores, lane beacons, gate
-     * neon and causeway veins visibly glow while the sky (below white) does not bloom (was 0.34 / 1.18: barely any glow) */
-    bloom: { intensity: 0.6, threshold: 1.0 },
+    /* 6.0 pass 2: veins 2.9 -> 3.6 and seams 2.6 -> 3.4, hot enough to throw a bloom halo across the obsidian */
+    causeway: { glass: 1, veinHdr: 3.6, seams: 3.4 },
+    /* 6.0 uplift: bloom with the threshold at HDR white, so thruster cores, lane beacons, gate neon and causeway veins
+     * visibly glow while the sky (below white) does not bloom (was 0.34 / 1.18: barely any glow). Pass 2: 0.6 -> 1.05,
+     * now that 6.0 keeps the authored intensity (it was capped at 0.92) */
+    bloom: { intensity: 1.05, threshold: 1.0 },
     /* IC-09 split tone: teal shadows, amber highlights, cyber-neon contrast so the warm band stays the primary warm field.
      * 6.0 uplift: a filmic grade at production strength (contrast 1.1 -> 1.18, saturation 1.12 -> 1.2, deeper split tone) */
     grade: { exposure: 1.18, contrast: 1.16, saturation: 1.22, vibrance: 0.3, temperature: -0.05, tint: 0.03, shadows: [0.86, 1.02, 1.12], highlights: [1.1, 1.0, 0.86] },

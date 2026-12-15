@@ -106,7 +106,8 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       key: { color: "#f3f5fa", intensity: 2.4, shadow: { filter: "pcf", mapSize: 2048, softness: 1.5, fit: FIGHT_LANE_SHADOW_FIT } },
       grade: { contrast: 1.32, saturation: 1.14, temperature: -0.06, tint: 0 }
     },
-    rim: { color: "#dce9ff", intensity: 18 },
+    // 6.0 pass 2: 18 -> 24, so the cool rims cut both fighters out of the deeper AO set and mirror in the deck.
+    rim: { color: "#dce9ff", intensity: 24 },
     ringKey: { color: "#f6f1ea", intensity: 6 },
     ringFill: { color: "#d6e4ff", intensity: 3.5 },
     // The two key cones ended at the fighters' shoulders (z -0.15): forge haze over the pair. The warmth stays in the
@@ -118,7 +119,8 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
     vignette: 0.4,
     bloom: { intensity: 0.22, threshold: 1.4 },
     followSpot: { color: "#f6f6f4", intensity: 30 },
-    mirror: 0.7,
+    // 6.0 pass 2: 0.7 -> 1 (SSR now fades by each pixel's roughness, so only the polished obsidian mirrors).
+    mirror: 1,
     spawnDisc: "#4a434f",
     contact: { intensity: 1, length: 0.45 }
   },
