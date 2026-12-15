@@ -383,7 +383,9 @@ export function buildWorld(options: WorldOptions): World {
   }));
   // WP-23: Screen-space AO + contact shadows + rain-wet roof SSR + AgX cinematicBloom + clean radial godRays on High.
   // 6.0 uplift: GTAO at production strength (was 0.68) so eaves, lantern posts, walls and the runner's feet sit in the street.
-  if (high) builder.add(effects.ambientOcclusion({ name: "ao", intensity: 1, radius: 1.8, falloff: 0.75 }));
+  // 6.0 pass 2: intensity 1 -> 1.9; above 1 the 6.0 GTAO takes it as an exponent on visibility, so eaves, fence feet,
+  // lantern bases and the runner's contact darken hard while the open path stays lit (same cost as intensity 1).
+  if (high) builder.add(effects.ambientOcclusion({ name: "ao", intensity: 1.9, radius: 1.8, falloff: 0.75 }));
   if (evening) {
     const post = WOODBLOCK_POST;
     if (high) {
@@ -433,7 +435,11 @@ export function buildWorld(options: WorldOptions): World {
     const spec = geometry.define({ positions: f32(m.positions), normals: f32(m.normals), uvs: f32(m.uvs), indices: Uint32Array.from(m.indices) });
     const groundMat = evening && key.startsWith("tiles|")
       ? material.ceramic({ color: m.tint, roughness: 0.24, clearcoat: 0.84, clearcoatRoughness: 0.08, texture: m.surf.albedo as never, textureAnisotropy: 8, ...(m.surf.normal ? { normal: m.surf.normal, normalScale: 1 } : {}) })
-      : mapped(m.surf, m.tint, m.rough);
+      : key.startsWith("grass|")
+        // 6.0 pass 2: the verges take the engine's grass-blade detail normal (6.0 terrain normals) over the painted
+        // grass albedo, so the lawns break up under the low sun instead of reading as flat green felt.
+        ? material.pbr({ color: m.tint, roughness: m.rough, texture: m.surf.albedo as never, textureAnisotropy: 8, normal: material.proceduralTextures.grass({ scale: 6, strength: 0.75 }), normalScale: 1.2 })
+        : mapped(m.surf, m.tint, m.rough);
     builder.add(geometry.custom(spec, { name: `ground-${key}`, material: groundMat, castShadow: false, receiveShadow: true }));
   }
   const floor = buildTownFloor(520, 1030, 130, TOWN_FLOOR_Y);
