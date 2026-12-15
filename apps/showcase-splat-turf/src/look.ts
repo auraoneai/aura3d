@@ -29,8 +29,10 @@ export const LOOK = {
   post: {
     // 6.0 uplift: production bloom on the HDR sun disc, carnival bulbs, cans and paint bursts; a filmic sunlit grade
     // (warm highlights, plum-cool lift, vibrance on the paint) and a plum vignette that frames the kart.
-    bloom: { intensity: 0.6, threshold: 0.8, scatter: 0.62 },
-    grade: { contrast: 1.24, saturation: 1.22, vibrance: 0.34, temperature: 0.08, tint: 0.03, lift: [-0.014, -0.016, -0.004] as [number, number, number], gain: [1.05, 1.0, 0.96] as [number, number, number] },
+    // 6.0 pass 2: threshold above the cream deck and pale sky (0.8 bloomed both into a milky veil over the whole frame
+    // now that 6.0 stops capping the bloom input); a firmer grade restores the carnival paint.
+    bloom: { intensity: 0.55, threshold: 1.05, scatter: 0.62 },
+    grade: { contrast: 1.36, saturation: 1.4, vibrance: 0.34, temperature: 0.08, tint: 0.03, lift: [-0.014, -0.016, -0.004] as [number, number, number], gain: [1.05, 1.0, 0.96] as [number, number, number] },
     vignette: { intensity: 0.34, smoothness: 2, color: "#2b1c3d" }
   },
   road: "#ffffff",
