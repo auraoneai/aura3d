@@ -1,0 +1,143 @@
+import { Fn, TslNode, construct, op, swizzle, toNode, tslError, type TslInput, type TslType } from "./ir.js";
+
+type Fields = Readonly<Record<string, TslInput>>;
+type Nodes<T> = { readonly [K in keyof T]: TslNode };
+const invalid = (why: string): never => tslError("invalid-tsl-graph", why);
+const checkName = (name: string) => {
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) invalid(`Invalid graph identifier "${name}"`);
+};
+
+/** Structures are lowered field by field. Unused fields cost no shader instructions. */
+function struct<T extends Fields>(fields: T): Nodes<T> {
+  return Object.freeze(Object.fromEntries(Object.entries(fields).map(([key, value]) => {
+    checkName(key);
+    return [key, toNode(value)];
+  }))) as Nodes<T>;
+}
+
+type Layout = Readonly<Record<string, Exclude<TslType, "sampler2D">>>;
+
+/** Named parameters with checked types and an inline lexical statement block. */
+function defineFunction<T extends Layout>(layout: T, output: TslType, body: (args: Nodes<T>) => TslInput) {
+  const keys = Object.keys(layout);
+  const invoke = Fn((...args) => body(Object.fromEntries(keys.map((k, i) => [k, args[i]])) as Nodes<T>));
+  return (values: { readonly [K in keyof T]: TslInput }) => {
+    const inputs = struct(values);
+    if (Object.keys(inputs).length !== keys.length || keys.some(k => inputs[k]?.type !== layout[k])) {
+      return tslError("tsl-type-mismatch", "Function arguments must match the named parameter types");
+    }
+    const result = invoke(...keys.map(k => inputs[k]!));
+    if (result.type !== output) return tslError("tsl-type-mismatch", `Expected ${output} function result, got ${result.type}`);
+    return result;
+  };
+}
+
+/** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
+interface GraphContext {
+  property(name: string, input?: TslInput): TslNode;
+  share(name: string, build: () => TslInput): TslNode;
+  invalidate(): void;
+  child(): GraphContext;
+}
+
+function context(parent?: { property(name: string): TslNode; revision(): number }): GraphContext {
+  const bindings = new Map<string, TslNode>();
+  const shared = new Map<string, TslNode>();
+  let version = 0, inherited = parent?.revision();
+  function invalidate() { shared.clear(); version++; }
+  function revision(): number {
+    const current = parent?.revision();
+    if (current !== inherited) {
+      invalidate();
+      inherited = current;
+    }
+    return version;
+  }
+  function property(name: string, input?: TslInput): TslNode {
+    checkName(name);
+    if (input === undefined) return bindings.get(name) ?? parent?.property(name) ?? invalid(`Unknown graph property ${name}`);
+    const node = toNode(input);
+    const existing = bindings.get(name);
+    if (existing && existing.type !== node.type) return tslError("tsl-type-mismatch", `Cannot change the type of ${name}`);
+    if (node !== existing) {
+      bindings.set(name, node);
+      invalidate();
+    }
+    return node;
+  }
+  function share(name: string, build: () => TslInput): TslNode {
+    checkName(name);
+    revision();
+    const existing = shared.get(name);
+    if (existing) return existing;
+    const node = toNode(build());
+    shared.set(name, node);
+    return node;
+  }
+  return { property, share, invalidate, child: () => context({ property, revision }) };
+}
+
+/** A rectangular matrix is stored as column expressions in both dialects. */
+function rectangular<C extends 2 | 3 | 4, R extends 2 | 3 | 4>(width: C, height: R) {
+  return (...values: TslInput[]) => {
+    const columns: TslNode[] = [];
+    const nodes = values.map(toNode);
+    if (nodes.length === width && nodes.every(n => n.type === `vec${height}`)) {
+      columns.push(...nodes);
+    } else if (nodes.length === width * height && nodes.every(n => n.type === "float" || n.type === "int")) {
+      for (let i = 0; i < width; ++i) columns.push(construct(`vec${height}`, nodes.slice(i * height, (i + 1) * height)));
+    } else return tslError("tsl-type-mismatch", `mat${width}x${height} takes ${width} vec${height} columns or ${width * height} scalars`);
+    return Object.freeze({
+      width, height, columns: Object.freeze(columns),
+      mul(vector: TslInput): TslNode {
+        const v = toNode(vector);
+        if (v.type !== `vec${width}`) return tslError("tsl-type-mismatch", `Expected vec${width} matrix operand`);
+        return columns.map((c, i) => c.mul(swizzle(v, "xyzw"[i]!))).reduce((a, b) => a.add(b));
+      }
+    });
+  };
+}
+
+/** An explicitly stepped clock. Pass uniforms to evaluate(), or a handle's setUniform to step(). */
+function frameContext(prefix = "tslFrame") {
+  checkName(prefix);
+  const frameId = new TslNode("int", { k: "uniform", name: prefix + "Id", specType: "i32", value: 0 });
+  const deltaTime = new TslNode("float", { k: "uniform", name: prefix + "Delta", specType: "f32", value: 0 });
+  const time = new TslNode("float", { k: "uniform", name: prefix + "Time", specType: "f32", value: 0 });
+  const uniforms = new Map([[frameId, 0], [deltaTime, 0], [time, 0]]);
+  function step(seconds: number, setUniform?: (name: string, value: number) => void,
+    active?: readonly { readonly name: string }[]) {
+    if (!Number.isFinite(seconds) || seconds < 0) invalid("Frame delta must be finite and nonnegative");
+    uniforms.set(frameId, uniforms.get(frameId)! + 1);
+    uniforms.set(deltaTime, seconds);
+    uniforms.set(time, uniforms.get(time)! + seconds);
+    for (const [node, value] of uniforms) {
+      if (node.data.k !== "uniform") continue;
+      const name = node.data.name!;
+      if (!active || active.some(binding => binding.name === name)) setUniform?.(name, value);
+    }
+  }
+  return { frameId, deltaTime, time, uniforms, step };
+}
+
+/** One sampler shared across the three projections. Squared normal components blend continuously at seams. */
+function triplanarTexture(handle: unknown, scale: TslInput = 1,
+  position: TslInput = new TslNode("vec3", { k: "builtin", name: "positionWorld" }),
+  normal: TslInput = new TslNode("vec3", { k: "builtin", name: "normalWorld" })) {
+  const p = toNode(position), n = toNode(normal);
+  if (p.type !== "vec3" || n.type !== "vec3" || toNode(scale).type !== "float") {
+    return tslError("tsl-type-mismatch", "Triplanar projection needs scalar scale and vec3 position and normal");
+  }
+  const coords = p.mul(scale);
+  const weights = n.mul(n).div(op("max", op("dot", n, n), 1e-10));
+  const sampler = new TslNode("sampler2D", { k: "uniform", value: handle, specType: "texture2d" });
+  return ["yz", "zx", "xy"].map((axes, i) =>
+    new TslNode("vec4", { k: "texture", sampler, uv: swizzle(coords, axes) }).mul(swizzle(weights, "xyz"[i]!))
+  ).reduce((a, b) => a.add(b));
+}
+
+export const tslFlow = {
+  context: (): GraphContext => context(), struct, defineFunction, frameContext, triplanarTexture,
+  mat2x3: rectangular(2, 3), mat2x4: rectangular(2, 4), mat3x2: rectangular(3, 2),
+  mat3x4: rectangular(3, 4), mat4x2: rectangular(4, 2), mat4x3: rectangular(4, 3)
+};

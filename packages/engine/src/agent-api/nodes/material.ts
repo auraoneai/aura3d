@@ -12,7 +12,7 @@ import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 import { graphRegistry } from "./graphRegistry.js";
 import { importNodeObjects } from "./importNodeObjects.js";
-import { migrateTslShaderGraph, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
+import { shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterialInspector, proceduralTexture } from "../nodes/materialTools.js";
 import { neon } from "../nodes/neon.js";
 import { createPhysicalMaterialSpec, resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
@@ -862,37 +862,6 @@ function shadowMaterialBase(options: AuraShadowMaterialOptions = {}): AuraMateri
 /** `material.node`: a persistent graph or the TSL expression API (see the `material` namespace). */
 function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec {
   if ("graph" in options) return shaderGraphMaterial(options);
-  if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined || options.shadowVisibilityNode !== undefined) {
-    return shaderGraphMaterial({ ...options, ...migrateTslShaderGraph(options) });
-  }
-  // Keep the established GLSL path for its imperative Fn/If/Loop surface.
-  // New output channels and WGSL use the typed graph adapter.
-  if (options.backend === "wgsl" || options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined) {
-    // r187 parity (s12): the TSL emitter writes WGSL too, so a `backend: "wgsl"` tree the graph adapter cannot
-    // express (Fn / If / Loop blocks, operations without a graph equivalent) takes the direct path, which used to
-    // be GLSL only. Trees the adapter accepts keep their established graph program.
-    const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
-    let migrated: ReturnType<typeof migrateTslShaderGraph>;
-    try {
-      migrated = migrateTslShaderGraph(options);
-    } catch (error) {
-      const outsideGraph = !lit && error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
-      if (!outsideGraph) throw error;
-      return materialNode(options);
-    }
-    return shaderGraphMaterial({
-      graph: migrated.graph,
-      uniforms: migrated.uniforms,
-      backend: options.backend,
-      transparent: options.transparent,
-      depthWrite: options.depthWrite,
-      depthTest: options.depthTest,
-      side: options.side,
-      blending: options.blending,
-      fog: options.fog,
-      defines: options.defines
-    });
-  }
   return materialNode(options);
 }
 

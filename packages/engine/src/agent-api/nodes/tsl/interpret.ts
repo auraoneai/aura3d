@@ -4,6 +4,7 @@
  * check numeric results of the exact graph the GLSL emitter lowers.
  */
 
+import { leaveBlock } from "./sampling.js";
 import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, tslError, type TslBlock, type TslSceneInput, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
 
 export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly number[] | number>> {
@@ -63,6 +64,9 @@ export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly n
    * tsl.evaluate(tsl.uv(1), { uv1: [0.25, 0.75] });
    */
   readonly uv1?: readonly number[];
+  readonly uv2?: readonly number[];
+  readonly instanceIndex?: number;
+  readonly depth?: number;
   /**
    * Vertex colour (red, green, blue, alpha) at the evaluation point.
    * @example
@@ -121,6 +125,10 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
   let steps = 0;
 
   const builtin = (name: TslBuiltinName): readonly number[] => {
+    if (typeof context.sceneLightCount === "number") {
+      const light = /^sceneLight(Direction|Radiance|Visibility)(\d+)$/.exec(name);
+      if (light && Number(light[2]) >= context.sceneLightCount) return light[1] === "Visibility" ? [1] : [0, 0, 0];
+    }
     const value = context[name];
     if (value === undefined) return tslError("invalid-tsl-graph", `evaluateTsl context is missing "${name}"`);
     const list = typeof value === "number" ? [value] : typeof value === "boolean" ? [value ? 1 : 0] : value;
@@ -140,6 +148,7 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
           break;
         case "assign": {
           const target = statement.target;
+          if (!env.has(target)) return tslError("invalid-tsl-graph", "assignment outside declaring block");
           const rhs = value(statement.value);
           if (statement.op === undefined) write(target, [...rhs.value]);
           else {
@@ -150,8 +159,8 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
         }
         case "if": {
           const taken = statement.branches.find((branch) => value(branch.cond).value[0] === 1);
-          if (taken) run(taken.block);
-          else if (statement.otherwise) run(statement.otherwise);
+          const branch = taken?.block ?? statement.otherwise;
+          if (branch) { run(branch); leaveBlock(branch, env); expressions.clear(); }
           break;
         }
         case "loop": {
@@ -161,7 +170,10 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
           for (let i = start; i < end; i++) {
             write(statement.index, [i]);
             run(statement.block);
+            leaveBlock(statement.block, env);
           }
+          env.delete(statement.index);
+          expressions.clear();
           break;
         }
       }
@@ -227,7 +239,10 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       }
       case "call": {
         run(d.block);
-        return value(d.result);
+        const result = value(d.result);
+        leaveBlock(d.block, env);
+        expressions.clear();
+        return result;
       }
     }
   };

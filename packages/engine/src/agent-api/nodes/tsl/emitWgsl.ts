@@ -26,11 +26,12 @@ import {
   type TslStatement,
   type TslType
 } from "./ir.js";
-import { hoistImplicitSamples } from "./sampling.js";
+import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
+import { pairedExpression } from "./stageFunctions.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
-export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "vertexColor";
+export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "instanceIndex" | "vertexColor";
 
 /** Uniform registry shared with the GLSL emitter, so both languages name a uniform node identically. */
 export interface TslWgslUniformRegistry {
@@ -38,6 +39,7 @@ export interface TslWgslUniformRegistry {
 }
 
 export interface TslWgslInput {
+  readonly trace?: Map<string, TslNode> | undefined;
   readonly registry: TslWgslUniformRegistry;
   readonly color: TslNode;
   readonly emissive: TslNode | undefined;
@@ -122,6 +124,8 @@ const VARYING: Readonly<Record<TslVaryingKey, { readonly name: string; readonly 
   normalLocal: { name: "vTslNormalLocal", type: "vec3" },
   normalWorld: { name: "vTslNormalWorld", type: "vec3" },
   uv: { name: "vTslUv", type: "vec2" },
+  uv2: { name: "vTslUv2", type: "vec2" },
+  instanceIndex: { name: "vTslInstance", type: "float" },
   uv1: { name: "vTslUv1", type: "vec2" },
   vertexColor: { name: "vTslColor", type: "vec4" }
 };
@@ -163,14 +167,14 @@ class WgslStage {
   /** Fragment stage: the varyings it reads. Vertex stage: unused. */
   readonly varyings = new Set<TslVaryingKey>();
   /** Vertex stage: the attributes its expressions read. */
-  readonly attributes = new Set<"normal" | "uv" | "uv1" | "color">();
+  readonly attributes = new Set<"normal" | "uv" | "uv1" | "uv2" | "instanceIndex" | "color">();
   /** Fragment stage: reads the window position or the facing flag, which arrive as entry-point parameters. */
   usesFragCoord = false;
   usesFrontFacing = false;
   /** Shader functions this stage calls (declared at module scope). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings) {}
+  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings, private readonly trace?: Map<string, TslNode>) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -190,6 +194,7 @@ class WgslStage {
 
   private materialize(node: TslNode, expr: string): string {
     const name = `t${this.temp++}`;
+    this.trace?.set(name, node);
     this.line(`let ${name}: ${WGSL_TYPE[node.type]} = ${expr};`);
     return this.remember(node, name);
   }
@@ -279,10 +284,13 @@ class WgslStage {
         return name;
       }
       case "call": {
+        if (d.native) return this.materialize(node, pairedExpression(d.native, this.stage, "wgsl", d.args.map(arg => this.expr(arg))));
         for (const arg of d.args) this.expr(arg);
         if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));
         this.statements(d.block);
-        return this.remember(node, this.expr(d.result));
+        const result = this.expr(d.result);
+        leaveBlock(d.block, this.names);
+        return this.remember(node, result);
       }
     }
   }
@@ -298,22 +306,23 @@ class WgslStage {
   private builtin(node: TslNode, name: TslBuiltinName): string {
     const frame = FRAME_BUILTIN[name];
     if (frame) return frame;
-    if (name === "screenCoordinate" || name === "frontFacing") {
+    if (name === "depth" || name === "screenCoordinate" || name === "frontFacing") {
       if (this.stage === "vertex") tslError("invalid-tsl-graph", `${name} exists per fragment only: it cannot be used in positionNode or inside varying()`);
       if (name === "frontFacing") { this.usesFrontFacing = true; return "tslFrontFacing"; }
       this.usesFragCoord = true;
       // Pixels from the top-left corner, y down: the WebGPU framebuffer's own convention.
-      return "tslFragCoord.xy";
+      return name === "depth" ? "tslFragCoord.z" : "tslFragCoord.xy";
     }
-    if (name === "uv1" || name === "vertexColor") {
+    if (name === "uv2" || name === "uv1" || name === "vertexColor") {
       if (this.stage === "vertex") {
-        this.attributes.add(name === "uv1" ? "uv1" : "color");
-        return name === "uv1" ? "uv1" : "color";
+        this.attributes.add(name === "vertexColor" ? "color" : name);
+        return name === "vertexColor" ? "color" : name;
       }
       this.varyings.add(name);
       return `input.${VARYING[name].name}`;
     }
     if (this.stage === "vertex") {
+      if (name === "instanceIndex") { this.attributes.add(name); return "f32(instanceIndex)"; }
       if (name === "positionLocal") return "position";
       if (name === "uv") { this.attributes.add("uv"); return "uv"; }
       if (name === "positionWorld") return this.materialize(node, "(aura.u_modelMatrix * vec4<f32>(position, 1.0)).xyz");
@@ -362,6 +371,9 @@ class WgslStage {
       case "shiftLeft": return `(${this.expr(args[0]!)} << u32(${this.expr(args[1]!)}))`;
       case "shiftRight": return `(${this.expr(args[0]!)} >> u32(${this.expr(args[1]!)}))`;
       case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
+      case "modInt":
+        this.helpers.add("modInt");
+        return `tslModInt(${this.expr(args[0]!)}, ${this.expr(args[1]!)})`;
       case "hash":
         this.helpers.add("hash");
         return `tslHash(${to(0, "float")})`;
@@ -410,6 +422,7 @@ class WgslStage {
     this.depth++;
     this.scopes.push(new Map());
     this.statements(block);
+    leaveBlock(block, this.names);
     this.scopes.pop();
     this.depth--;
   }
@@ -433,6 +446,7 @@ class WgslStage {
           ? rhs
           : this.coerce(rhs, statement.value.type, statement.target.type);
         this.line(`${name} ${statement.op ?? ""}= ${fix};`);
+        invalidateMutable(this.scopes);
         break;
       }
       case "if": {
@@ -454,7 +468,9 @@ class WgslStage {
         const name = `tslLoopI${this.varCounter++}`;
         this.names.set(statement.index, name);
         this.line(`for (var ${name}: i32 = ${start}; ${name} < ${end}; ${name}++) {`);
+        invalidateMutable(this.scopes);
         this.nested(statement.block);
+        this.names.delete(statement.index);
         this.line("}");
         break;
       }
@@ -471,7 +487,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
 
   // Fragment first: it decides which varyings the vertex stage writes (the GLSL emitter does the same).
   const customVaryings: CustomVaryings = new Map();
-  const fe = new WgslStage(input.registry, "fragment", customVaryings);
+  const fe = new WgslStage(input.registry, "fragment", customVaryings, input.trace);
   const colorExpr = fe.expr(color);
   fe.line(`let tslColor: ${WGSL_TYPE[color.type]} = ${colorExpr};`);
   fe.line("var tslRgb: vec3<f32> = tslColor.rgb;");
@@ -527,6 +543,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     else if (key === "positionWorld") ve.line(`${target} = (aura.u_modelMatrix * vec4<f32>(tslPosition, 1.0)).xyz;`);
     else if (key === "normalLocal") { ve.attributes.add("normal"); ve.line(`${target} = normal;`); }
     else if (key === "normalWorld") { ve.attributes.add("normal"); ve.line(`${target} = normalize((aura.u_normalMatrix * vec4<f32>(normal, 0.0)).xyz);`); }
+    else if (key === "instanceIndex") { ve.attributes.add(key); ve.line(`${target} = f32(instanceIndex);`); }
+    else if (key === "uv2") { ve.attributes.add(key); ve.line(`${target} = uv2;`); }
     else if (key === "uv1") { ve.attributes.add("uv1"); ve.line(`${target} = uv1;`); }
     else if (key === "vertexColor") { ve.attributes.add("color"); ve.line(`${target} = color;`); }
     else { ve.attributes.add("uv"); ve.line(`${target} = uv;`); }
@@ -546,6 +564,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     ...(ve.attributes.has("uv") ? ["@location(2) uv: vec2<f32>"] : []),
     // The geometry's fixed stream locations: vertex colour is 4, the second UV set is 7.
     ...(ve.attributes.has("color") ? ["@location(4) color: vec4<f32>"] : []),
+    ...(ve.attributes.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []),
+    ...(ve.attributes.has("uv2") ? ["@location(14) uv2: vec2<f32>"] : []),
     ...(ve.attributes.has("uv1") ? ["@location(7) uv1: vec2<f32>"] : [])
   ];
   const vertex = [

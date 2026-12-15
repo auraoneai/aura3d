@@ -145,8 +145,8 @@ export function importNodeObjects(input: NodeObjectDocument | string, hooks: Nod
       }
       case "UVNode":
         allowed();
-        if (node.index !== undefined && node.index !== 0 && node.index !== 1) return fail("unsupported-op", id, "UV set " + node.index);
-        value = new TslNode("vec2", { k: "builtin", name: node.index ? "uv1" : "uv" });
+        if (node.index !== undefined && node.index !== 0 && node.index !== 1 && node.index !== 2) return fail("unsupported-op", id, "UV set " + node.index);
+        value = new TslNode("vec2", { k: "builtin", name: node.index === 2 ? "uv2" : node.index ? "uv1" : "uv" });
         break;
       case "TextureNode": {
         allowed("uvNode");

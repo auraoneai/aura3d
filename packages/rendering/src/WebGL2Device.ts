@@ -1691,6 +1691,7 @@ export class WebGL2Device implements RenderDevice {
   }
 
   draw(command: DrawCommand): void {
+    if (command.indirect) throw new RenderDeviceError("Indirect draws require WebGPU", "INDIRECT_DRAW_UNSUPPORTED");
     this.host.lifecycle.assertFrame();
     let effectiveCommand = command;
     if (this.gaussianSplatBorrowedDepth) {
@@ -2184,6 +2185,7 @@ export class WebGL2Device implements RenderDevice {
     this.assertOutsideGaussianSplatDraw();
     this.host.lifecycle.assertFrame();
     for (const command of draws as readonly DrawCommand[]) {
+      if (command.indirect) throw new RenderDeviceError("Indirect draws require WebGPU", "INDIRECT_DRAW_UNSUPPORTED");
       this.validateStencilAttachment(command);
       this.validateDrawAttachmentHazards(command);
     }

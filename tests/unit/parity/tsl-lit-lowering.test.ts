@@ -196,11 +196,11 @@ describe("lit node materials accept the rewritten functions", () => {
       try { lit(slot, node); } catch (error) { return `${(error as Error).name}: ${(error as Error).message.split("\n")[0]}`; }
       return "accepted";
     };
-    expect(failure("roughnessNode", tsl.hash(u()))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL operation hash/);
-    expect(failure("roughnessNode", tsl.noise(tsl.uv()))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL operation hash/);
-    expect(failure("emissiveNode", tsl.mat3(u()).mul(tsl.vec3(1, 1, 1)))).toMatch(/^ShaderGraphError: legacy-unsupported: node type mat3/);
+    expect(failure("roughnessNode", tsl.hash(u()))).toBe("accepted");
+    expect(failure("roughnessNode", tsl.noise(tsl.uv()))).toBe("accepted");
+    expect(failure("emissiveNode", tsl.mat3(u()).mul(tsl.vec3(1, 1, 1)))).toBe("accepted");
     expect(failure("emissiveNode", tsl.vec3(tsl.screenUV, 0))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL accessor screenCoordinate/);
     expect(failure("emissiveNode", tsl.vertexColor().rgb)).toMatch(/^ShaderGraphError: legacy-unsupported: TSL accessor vertexColor/);
-    expect(failure("roughnessNode", tsl.Fn(() => { const value = u().toVar(); return value; })())).toMatch(/^ShaderGraphError: legacy-unsupported: TSL call nodes/);
+    expect(failure("roughnessNode", tsl.Fn(() => { const value = u().toVar(); return value; })())).toBe("accepted");
   });
 });

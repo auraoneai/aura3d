@@ -152,7 +152,7 @@ describe("tsl accessors: values", () => {
     expect(tsl.varying(tsl.vec3(1, 2, 3)).data.k).toBe("const");
     expect(codeOf(() => tsl.varying(tsl.frontFacing))).toBe("tsl-type-mismatch");
     expect(codeOf(() => tsl.varying(tsl.modelWorldMatrix))).toBe("tsl-type-mismatch");
-    expect(codeOf(() => tsl.uv(2))).toBe("tsl-unsupported-node");
+    expect(codeOf(() => tsl.uv(3))).toBe("tsl-unsupported-node");
     // A matrix of the wrong size in the context is named instead of read out of range.
     expect(codeOf(() => tsl.evaluate(tsl.modelPosition, { modelWorldMatrix: [1, 0, 0, 0, 1, 0, 0, 0, 1] }))).toBe("invalid-tsl-graph");
     expect(codeOf(() => tsl.evaluate(tsl.modelPosition, {}))).toBe("invalid-tsl-graph");

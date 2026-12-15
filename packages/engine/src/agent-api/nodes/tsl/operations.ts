@@ -3,6 +3,16 @@ import {
   type TslBuiltinName, type TslInput, type TslOpName
 } from "./ir.js";
 
+// Operation ids are portable names, not proof that a call was built by a registry.
+const registeredCalls = new WeakMap<TslNode, Factory>();
+
+export function assertRegisteredCall(node: TslNode): void {
+  const d = node.data;
+  if (d.k === "call" && d.operationId !== undefined && !registeredCalls.has(node)) {
+    invalid(`Unregistered operation: ${d.operationId}`);
+  }
+}
+
 const specs = { float: "f32", int: "i32", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4" } as const;
 type ValueType = keyof typeof specs;
 type Tuple<T extends readonly ValueType[], V> = { -readonly [I in keyof T]: V };
@@ -36,7 +46,9 @@ export function createOperationRegistry() {
       }
       const result = build(...args as Tuple<T, TslNode>);
       if (!(result instanceof TslNode) || result.type !== output) return tslError("tsl-type-mismatch", `${id} must return ${output}`);
-      return new TslNode(output, { k: "call", operationId: id, args, block: [], result });
+      const call = new TslNode(output, Object.freeze({ k: "call" as const, operationId: id, args: Object.freeze(args), block: [], result }));
+      registeredCalls.set(call, factory);
+      return call;
     };
     factories.set(id, factory);
     return factory;
@@ -61,7 +73,7 @@ export function createOperationRegistry() {
         case "construct": entry = [d.k, d.args.map(visit)]; break;
         case "swizzle": entry = [d.k, d.comps, visit(d.src)]; break;
         case "call":
-          if (!d.operationId || !factories.has(d.operationId)) return invalid("Unregistered operation");
+          if (!d.operationId || !factories.has(d.operationId) || registeredCalls.get(node) !== factories.get(d.operationId)) return invalid("Unregistered operation");
           entry = [d.k, d.operationId, d.args.map(visit)];
           break;
         default: return invalid(`Cannot serialize ${d.k}`);

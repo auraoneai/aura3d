@@ -25,17 +25,23 @@ import {
   type TslInput,
   type TslType
 } from "./ir.js";
-import { compileTslMaterial, type TslCompileResult, type TslMaterialNodeOptions } from "./emit.js";
+import { migrateTslShaderGraph, shaderGraphMaterial } from "../shaderGraph.js";
+import { compileTslMaterial, emitPostFragment, type TslCompileResult, type TslMaterialNodeOptions } from "./emit.js";
 
 export { Fn, If, Loop, TslNode, compileTslMaterial };
 export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
 import { TSL_MATH_NAMES, tslMath } from "./math.js";
 import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { tslFlow } from "./flow.js";
 import { tslBsdf } from "./bsdf.js";
+import { createNodesCompiler } from "./nodesCompiler.js";
 import { createOperationRegistry } from "./operations.js";
+import { tslCompute } from "./compute.js";
+import { stageFunctions } from "./stageFunctions.js";
 import { tslLighting } from "./lighting.js";
 import { tslMaterialX } from "./materialX.js";
+import { buildPostPass, type TslPassInputs } from "./display.js";
 import { TSL_UTIL_NAMES, tslUtils } from "./utils.js";
 export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
@@ -107,7 +113,7 @@ function texture(handle: unknown, uvNode?: TslInput, options: {
   return new TslNode("vec4", { k: "texture", sampler, uv });
 }
 
-/** `uv(index?)`: the first (0) or second (1) UV set. Delegates to `tslUv`; kept as its own function so `tsl.uv` keeps its 5.7 declaration. */
+/** `uv(index?)`: geometry UV channel 0, 1 or 2. Delegates to `tslUv`; kept as its own function so `tsl.uv` keeps its 5.7 declaration. */
 function uvNode(index = 0): TslNode {
   return tslUv(index);
 }
@@ -151,19 +157,27 @@ export const TSL_SUPPORTED_NAMES = [
   "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log",
   "step", "atan2", "saturate", "oneMinus", "negate", "select",
   "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not",
-  "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat",
+  "translator", "Fn", "If", "Loop", "floatBitsToInt", "intBitsToFloat",
   // r187 parity (s12)
   ...TSL_MATH_NAMES,
   ...TSL_ACCESSOR_NAMES,
-  ...TSL_UTIL_NAMES,
+  ...TSL_UTIL_NAMES, "pass",
+  ...Object.keys(tslFlow) as (keyof typeof tslFlow)[],
+  ...Object.keys(tslCompute) as (keyof typeof tslCompute)[],
+  ...Object.keys(stageFunctions) as (keyof typeof stageFunctions)[],
   ...Object.keys(tslLighting) as (keyof typeof tslLighting)[],
   ...Object.keys(tslMaterialX) as (keyof typeof tslMaterialX)[],
   ...Object.keys(tslBsdf) as (keyof typeof tslBsdf)[],
-  "createOperationRegistry"
+  "createNodesCompiler", "createOperationRegistry"
 ] as const;
 
 const tslCore = {
+  /** Build an HDR post pass from borrowed scene inputs before the renderer's final display transfer. */
+  pass: (name: string, build: (inputs: TslPassInputs) => TslInput) => buildPostPass(emitPostFragment, name, build),
+  ...tslCompute,
+  ...stageFunctions,
   ...tslLighting,
+  createNodesCompiler,
   createOperationRegistry,
   positionLocal: builtin("positionLocal"),
   positionWorld: builtin("positionWorld"),
@@ -172,7 +186,7 @@ const tslCore = {
   time: builtin("time"),
   cameraPosition: builtin("cameraPosition"),
   /**
-   * `uv(index)`: the geometry's first UV set, or the second with `uv(1)`.
+   * `uv(index)`: UV channel 0, 1 or 2. Supply channel 2 as a vec2 custom attribute named uv2.
    * @example
    * import { material, tsl } from "@aura3d/engine";
    *
@@ -207,6 +221,8 @@ const tslCore = {
   Fn,
   If,
   Loop,
+  /** Load the optional GLSL and ShaderToy readers, linker and shader writers. */
+  translator: () => import("./translator.js"),
   /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
@@ -218,6 +234,7 @@ const PROBES: ReadonlySet<string> = new Set([
   "then", "toJSON", "constructor", "asymmetricMatch", "$$typeof", "nodeType", "inspect", "toString", "valueOf", "__esModule", "prototype", "length", "name", "tagName"
 ]);
 
+type TslFlowMembers = typeof tslFlow;
 type TslBsdfMembers = typeof tslBsdf;
 type TslCoreMembers = typeof tslCore;
 type TslMathMembers = typeof tslMath;
@@ -230,13 +247,13 @@ type TslUtilMembers = typeof tslUtils;
  * interface that extends the factory groups, and not one object built with spreads, so that each member keeps its
  * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
  */
-interface TslNamespace extends TslCoreMembers, TslBsdfMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers, MaterialXMembers {}
+interface TslNamespace extends TslCoreMembers, TslFlowMembers, TslBsdfMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers, MaterialXMembers {}
 
-const tslAll: TslNamespace = { ...tslCore, ...tslBsdf, ...tslMath, ...tslAccessors, ...tslUtils, ...tslMaterialX };
+const tslAll: TslNamespace = { ...tslCore, ...tslFlow, ...tslBsdf, ...tslMath, ...tslAccessors, ...tslUtils, ...tslMaterialX };
 
 /**
  * The `tsl` namespace. Reading a name that is not part of the supported set
- * (for example `triplanarTexture`, `pmremTexture`, `storage`) throws
+ * (for example `unsupportedExample`) throws
  * `tsl-unsupported-node` so a ported graph fails loudly at authoring time.
  */
 export const tsl: TslNamespace = new Proxy(tslAll, {
@@ -248,6 +265,10 @@ export const tsl: TslNamespace = new Proxy(tslAll, {
 
 /** `material.node({ colorNode, emissiveNode, opacityNode, positionNode, ... })` → a `material.custom` spec with paired GLSL and WGSL stages. */
 export function materialNode(options: TslMaterialNodeOptions): AuraMaterialSpec {
+  // Per-draw controls resolve on the CPU and do not produce shader stages.
+  if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
+    return shaderGraphMaterial({ ...options, ...migrateTslShaderGraph(options) });
+  }
   const { spec } = compileTslMaterial(options);
   assertAuraCustomMaterialSpec(spec, "material.node");
   return { kind: "custom", custom: spec };
