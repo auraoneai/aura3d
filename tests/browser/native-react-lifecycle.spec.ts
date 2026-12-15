@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { join, relative, resolve, sep } from "node:path";
 import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
+import { reactFrame, recordReactLifecycle } from "./native-react-receipt";
 import { NATIVE_BUNDLE_EXTERNALS } from "./native-bundle-externals";
 
 /**
@@ -21,6 +22,7 @@ const expect = baseExpect.configure({ timeout: 60_000 });
 
 interface Consumer {
   readonly directory: string;
+  readonly engineVersion: string;
   readonly reactVersion: string;
   readonly reactDomVersion: string;
   readonly adapterPackageHash: string;
@@ -118,8 +120,11 @@ function consumerFor(major: PeerMajor): Consumer {
     walk(packageRoot);
     return digest.digest("hex");
   };
+  const engineVersion = JSON.parse(readFileSync(join(directory, "node_modules/@aura3d/engine/package.json"), "utf8")).version as string;
+  if (engineVersion !== JSON.parse(readFileSync("package.json", "utf8")).version) throw new Error("Installed React consumer engine version mismatch");
   const consumer = {
     directory,
+    engineVersion,
     reactVersion,
     reactDomVersion,
     adapterPackageHash: hashInstalledPackage("@aura3d/react"),
@@ -612,6 +617,8 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(initial.frameCount);
         expect((await snapshot(page)).currentAppId).toBe(initial.currentAppId);
 
+        const hydrated = await reactFrame(page);
+
         // Updating scene props and callback closures must retain the app and use the latest handlers.
         await invoke(page, "update");
         await expect(page.locator("#probe")).toHaveAttribute("data-revision", "1");
@@ -622,6 +629,10 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         await expect.poll(async () => (await snapshot(page)).pointer).toEqual(["down:1", "move:1", "up:1"]);
         expect((await snapshot(page)).currentAppId).toBe(initial.currentAppId);
         expect((await snapshot(page)).readyCount).toBe(1);
+
+        const priorFrame = (await snapshot(page)).frameCount;
+        await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(priorFrame);
+        const updated = await reactFrame(page);
 
         // Two Model subscribers of the same resource suspend on one flight.
         await page.evaluate(() => (window as unknown as { __auraReactTest: BrowserHarness }).__auraReactTest.start("shared"));
@@ -677,6 +688,14 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         expect(hydrationErrors).toEqual([]);
         expect((await snapshot(page)).recoverableErrors).toEqual([]);
         expect(pageErrors.filter((error) => !/asset preload failed/i.test(error))).toEqual([]);
+        recordReactLifecycle(hydrated, updated, consumer.engineVersion, {
+          reactVersion: consumer.reactVersion, reactDomVersion: consumer.reactDomVersion,
+          enginePackageHash: consumer.enginePackageHash, adapterPackageHash: consumer.adapterPackageHash,
+          hydrationReusedCanvas: initial.hydrationReusedCanvas, drawCalls: initial.readyProofs[0]!.drawCalls,
+          readyCount: afterLate.readyCount, retiredCount: afterLate.retiredCount, liveGlObjects: afterLate.liveGlObjects,
+          livePointerListeners: afterLate.livePointerListeners, pendingAnimationFrames: afterLate.pendingAnimationFrames,
+          latePreloadCancelled: afterLate.abortedFlights.includes("late"), duplicateFrames: afterLate.duplicateFrames
+        });
       } finally {
         await server.close();
       }
