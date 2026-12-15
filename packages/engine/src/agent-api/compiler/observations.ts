@@ -1,3 +1,4 @@
+import { resolveVarianceShadow } from "./varianceShadow.js";
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) from agent-api/index.ts.
 // 4.0 Live Fix E3: createProductionRuntimeCollectedLights gained the
 // flag-gated physical-descriptor path (see below).
@@ -397,7 +398,9 @@ export function createProductionRuntimeCollectedLights(
   // A3D_QR_COMPILER is dev, so shipped scenes keep the legacy descriptors
   // byte-identical until captures promote the conjunction away. Ambient and
   // hemisphere resolve through the environment path in both modes.
-  if (flags !== undefined && flags.on("A3D_QR_COMPILER") && prd02LightingOn(flags)) {
+  const varianceRequested = flattened.some(node => node.kind === "light" && typeof node.shadow === "object" && node.shadow?.filter === "vsm");
+  if (varianceRequested && !prd02LightingOn(flags)) throw new RangeError("SHADOW_VSM_LIGHTING_REQUIRED: variance maps require physical lighting");
+  if (varianceRequested || (flags !== undefined && flags.on("A3D_QR_COMPILER") && prd02LightingOn(flags))) {
     const physical = collectPrd02Lights({ ...snapshot, nodes: flattened }).descriptors;
     if (physical.length === 0) return createProductionRuntimeFallbackLights(flags);
     // GU47 E-B: the PRD-02 shadow system renders the sun plus local tiles, so the physical path selects the single
@@ -414,8 +417,9 @@ export function createProductionRuntimeCollectedLights(
       // Per-light local shadows: a casting spot / point light carries its own map size and camera planes when the app
       // set a budget, or when the light itself sets `shadow.camera` (an option no earlier scene can carry).
       const ownCamera = (descriptor.shadowOptions as { readonly camera?: unknown } | undefined)?.camera !== undefined;
-      const light = (perLightShadows !== undefined || ownCamera) && collected.castsShadow && (collected.kind === "spot" || collected.kind === "point")
-        ? { ...collected, localShadow: resolveLocalShadowSettings(descriptor.shadowOptions as { readonly mapSize?: unknown; readonly camera?: unknown } | undefined) }
+      const variance = resolveVarianceShadow(collected.kind, descriptor.shadowOptions);
+      const light = (perLightShadows !== undefined || ownCamera || variance) && collected.castsShadow && (collected.kind === "spot" || collected.kind === "point")
+        ? { ...collected, localShadow: { ...resolveLocalShadowSettings(descriptor.shadowOptions as { readonly mapSize?: unknown; readonly camera?: unknown } | undefined), ...(variance ? { variance } : {}) } }
         : collected;
       // GU47 E-B: the per-frame light update drives this light from the node's runtime handle.
       const node = prd02DescriptorNode(descriptor);

@@ -1,5 +1,6 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
+import { resolveVarianceShadow } from "./varianceShadow.js";
 import { cachedSearchParams } from "../../contracts/urlCache.js";
 import type { AuraRendererRuntimeObservation, AuraSceneSnapshot, AuraVec3 } from "../nodes/types.js";
 import { resolveProductionRuntimeShadowTuning } from "../compiler/observations.js";
@@ -209,7 +210,8 @@ export interface ShadowSystemConfig {
   readonly maxDistance: number;              // min(camera.far, 150)
   readonly splitLambda: number;              // 0.75 practical split
   readonly blend: number;                    // 0.1 cascade blend band
-  readonly filter: "hard" | "pcf" | "pcss" | "castano" | "vogel";
+  readonly variance?: ReturnType<typeof resolveVarianceShadow>;
+  readonly filter: "hard" | "pcf" | "pcss" | "vsm" | "castano" | "vogel";
   /** Hard removal fraction in full shadow — 1.0 under the flag (E-category fix). */
   readonly strength: number;
   /** Normalized constant bias; 0 = auto. */
@@ -263,7 +265,7 @@ export interface ResolvedShadowFit {
   readonly depth?: number;
 }
 
-const AUTHORED_FILTERS: ReadonlySet<string> = new Set(["hard", "pcf", "pcss"]);
+const AUTHORED_FILTERS: ReadonlySet<string> = new Set(["hard", "pcf", "pcss", "vsm"]);
 
 const FILTER_BY_TIER: Readonly<Record<"pcf2" | "pcf3" | "pcf5", ShadowSystemConfig["filter"]>> = {
   pcf2: "hard",
@@ -371,7 +373,7 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
-  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss"; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
+  descriptors: readonly { readonly kind?: string; readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss" | "vsm"; readonly blurSamples?: number; readonly varianceFloor?: number; readonly lightBleedReduction?: number; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
   tier: AuraQualityTier,
   options: {
     readonly cameraFar?: number;
@@ -388,6 +390,8 @@ export function resolveShadowSystemConfig(
   const sunOptions = descriptors.find((d) =>
     (d.kind === "directional" || d.kind === undefined) && d.shadowRequested && !d.shadowDisabled
   )?.shadowOptions;
+  for (const d of descriptors) resolveVarianceShadow(d.kind, d.shadowOptions);
+  const variance = resolveVarianceShadow("directional", sunOptions);
   const cascadesOpt = sunOptions?.cascades;
   const denseBudget = denseShadowBudgetEnabled();
   // The cascade-cap kill switch (__A3D_DENSE_SHADOWS__) controls only the cascade cap; the tap tier always sees the real caster count.
@@ -411,7 +415,7 @@ export function resolveShadowSystemConfig(
   const authoredContactHardening = resolveContactHardening(sunOptions);
   const filter = AUTHORED_FILTERS.has(sunOptions?.filter as string) ? sunOptions!.filter! : FILTER_BY_TIER[settings.shadow.filter];
   const contactHardening = authoredContactHardening
-    ?? (options.contactHardeningDefault === true && sunOptions?.contactHardening === undefined && filter !== "hard"
+    ?? (options.contactHardeningDefault === true && sunOptions?.contactHardening === undefined && filter !== "hard" && !variance
       && descriptors.some((d) => (d.kind === "directional" || d.kind === undefined) && !d.shadowDisabled)
       ? { lightSize: resolveContactHardening({ contactHardening: true, lightSize: sunOptions?.lightSize })!.lightSize, defaulted: true }
       : undefined);
@@ -425,6 +429,7 @@ export function resolveShadowSystemConfig(
     blend: sunOptions?.blend ?? 0.1,
     // An authored filter wins over the tier's (5.7.0); unset keeps the tier filter.
     filter,
+    ...(variance ? { variance } : {}),
     strength: 1.0,
     bias: sunOptions?.bias ?? 0,
     normalBias: sunOptions?.normalBias ?? 1.5 * texelWorld,

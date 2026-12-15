@@ -78,7 +78,14 @@ export interface AuraShadowOptions {
    * `"pcf"` the soft kernel `softness` scales on every tier, `"pcss"` currently draws the same kernel as `"pcf"` (no
    * receiver runs a PCSS blocker search yet; see `lightSize`).
    */
-  readonly filter?: "hard" | "pcf" | "pcss";
+  readonly filter?: "hard" | "pcf" | "pcss" | "vsm";
+  /** VSM only. Odd Gaussian tap count per axis in [1,31], default 7. The two passes filter nearest caster
+   * depths for directional and spot lights. Point lights must explicitly choose a different filter. */
+  readonly blurSamples?: number;
+  /** Minimum variance in normalized depth squared [1e-8,1], default 0.00002. */
+  readonly varianceFloor?: number;
+  /** Suppress light leakage by remapping the one-sided probability bound from this threshold to 1. Default 0.2, range [0,0.99]. */
+  readonly lightBleedReduction?: number;
   /**
    * Penumbra width of the sun's shadow, in shadow-map texels: the reach of the PCF kernel around each receiver, the
    * counterpart of three.js `light.shadow.radius`. Default 1 (the 3 x 3 kernel one texel apart every release before 5.7.0

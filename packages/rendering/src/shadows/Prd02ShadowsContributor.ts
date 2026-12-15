@@ -127,7 +127,7 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     const bridged = takePrd02BridgedShadowFrame(ctx.device);
     if (bridged) {
       ctx.blackboard.set(SHADOW_BLACKBOARD_KEY, bridged.uniforms);
-      recordPrd02ShadowDiagnostics(ctx.device, prd02ShadowSystemDiagnostics(bridged.config, bridged.system, true));
+      recordPrd02ShadowDiagnostics(ctx.device, prd02ShadowSystemDiagnostics(bridged.config, bridged.system, true, bridged.reused));
       return;
     }
     // Allocate cascades only for a forward consumer of a3d_prd02_shadow_lookup.
@@ -142,6 +142,9 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     const config = shadowSystemConfigFromSource(ctx);
     const casters = ctx.items.filter(prd02ShadowCasterEligible);
     const { sunDirection, localLights } = collectShadowSystemLights(ctx);
+    if (config.filter === "vsm" || localLights.some(light => light.variance)) {
+      throw new RenderDeviceError("VSM requires a raw moment receiver. The comparison-only lookup chunk cannot sample moments.", "SHADOW_VSM_COMPARISON_UNSUPPORTED");
+    }
     const system = shadowSystemForDevice(ctx.device, config);
     const uniforms: Prd02ShadowFrameUniforms | null = ctx.camera
       ? system.update({

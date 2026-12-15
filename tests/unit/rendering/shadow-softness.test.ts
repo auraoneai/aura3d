@@ -32,7 +32,9 @@ import {
   prd02BridgeShadowFilterKernel,
   prd02ShadowConfig
 } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
-import { resolveShadowSoftness, resolveShadowSystemConfig } from "../../../packages/engine/src/agent-api/compiler/shadows";
+import { createProductionRuntimeCollectedLights } from "../../../packages/engine/src/agent-api/compiler/observations";
+import { prd02ShadowDiagnostics } from "../../../packages/rendering/src/shadows/Prd02ShadowDiagnostics";
+import { createPrd02ShadowOptions, resolveShadowSoftness, resolveShadowSystemConfig } from "../../../packages/engine/src/agent-api/compiler/shadows";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import type { AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 
@@ -90,6 +92,37 @@ function bridgedSamples(prd02Shadows: Record<string, unknown>) {
 function rms(samples: readonly { readonly x: number; readonly y: number }[]): number {
   return Math.sqrt(samples.reduce((sum, s) => sum + s.x * s.x + s.y * s.y, 0) / samples.length);
 }
+
+describe("compiled variance shadows", () => {
+  it("keeps per-light sample counts, overrides default PCSS and skips both passes on a frozen frame", () => {
+    const snapshot = { nodes: [
+      { kind: "light", light: "directional", position: [3, 6, 3], shadow: { filter: "vsm", blurSamples: 3 } },
+      { kind: "light", light: "spot", position: [0, 4, 0], target: [0, 0, 0], shadow: { filter: "vsm", blurSamples: 15, mapSize: 512 } }
+    ] } as unknown as AuraSceneSnapshot;
+    const collectedLights = createProductionRuntimeCollectedLights(snapshot, FLAGS_ON, { shadowTier: "high" });
+    const shadow = { ...createPrd02ShadowOptions(snapshot, { tier: "high", contactHardeningDefault: true }),
+      prd02ShadowUpdate: { autoUpdate: false, version: 0 } };
+    expect(shadow.prd02Shadows?.contactHardening).toBeUndefined();
+    const device = new MockRenderDevice();
+    const draw = () => {
+      device.beginFrame(64, 64);
+      const map = executePrd02BridgedShadowMap({ device, source: { collectedLights, shadow } as never, items: [caster], camera: camera(), flags: FLAGS_ON });
+      device.endFrame();
+      return map;
+    };
+    const first = draw();
+    expect(first?.texture.texture?.format).toBe("rgba16f");
+    expect(first?.localShadows?.rawTexture?.texture?.format).toBe("rgba16f");
+    expect(prd02ShadowDiagnostics(device)?.shadows.map(row => [row.filter, row.blurSamples])).toEqual([["vsm", 3], ["vsm", 15]]);
+    expect(prd02ShadowDiagnostics(device)?.variancePassCount).toBe(4);
+    expect(draw()).toBe(first);
+    expect(prd02ShadowDiagnostics(device)?.variancePassCount).toBe(0);
+    shadow.prd02ShadowUpdate.version++;
+    expect(draw()).not.toBe(first);
+    expect(prd02ShadowDiagnostics(device)?.variancePassCount).toBe(4);
+    device.dispose();
+  });
+});
 
 describe("compiler: shadow.softness and an explicit shadow.filter (resolveShadowSystemConfig)", () => {
   it("leaves softness out of the config when unset, so the default config is unchanged", () => {

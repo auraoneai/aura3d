@@ -64,6 +64,7 @@ const BRIDGE_SLOPE_BIAS = 0.5;
 type SourceLike = RenderSource | Iterable<RenderItem> | unknown;
 
 interface Prd02ShadowsConfigLike {
+  readonly variance?: ShadowSystemConfigInput["variance"];
   readonly enabled?: boolean;
   readonly mapSize?: number;
   readonly cascades?: number;
@@ -121,7 +122,7 @@ export function prd02ShadowConfig(
   // soft filter maps to the filtered compare pipeline.
   const filter: ShadowSystemConfigInput["filter"] =
     kill.shadowFilter === "legacy-grid" || requestedFilter === "hard" ? "hard"
-      : requestedFilter === "pcss" ? "pcss" : "pcf";
+      : requestedFilter === "vsm" ? "vsm" : requestedFilter === "pcss" ? "pcss" : "pcf";
   const fit = fixedShadowBoxOf(compiled?.fit);
   // A fixed `shadow.fit` box is one cascade by definition (5.7.0).
   const cascades = fit ? 1 : clampCascades(compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades);
@@ -133,6 +134,7 @@ export function prd02ShadowConfig(
     maxDistance: compiled?.maxDistance !== undefined ? Math.min(far, compiled.maxDistance) : far,
     splitLambda: compiled?.splitLambda ?? options?.cascadeLambda ?? 0.6,
     filter,
+    ...(filter === "vsm" && compiled?.variance ? { variance: compiled.variance } : {}),
     strength: compiled?.strength ?? options?.strength ?? 1,
     bias: compiled?.bias ?? options?.bias ?? 0,
     normalBias: compiled?.normalBias ?? DEFAULT_NORMAL_BIAS_TEXELS,
@@ -140,7 +142,7 @@ export function prd02ShadowConfig(
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
     ...(fit ? { fit } : {}),
     // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
-    ...(filter !== "hard" && typeof compiled?.contactHardening?.lightSize === "number" && compiled.contactHardening.lightSize > 0
+    ...(filter !== "hard" && filter !== "vsm" && typeof compiled?.contactHardening?.lightSize === "number" && compiled.contactHardening.lightSize > 0
       ? { contactHardening: { lightSize: compiled.contactHardening.lightSize, ...(typeof compiled.softness === "number" && compiled.softness > 0 ? { minRadiusTexels: compiled.softness } : {}) } }
       : {})
   };
@@ -188,6 +190,7 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
         // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
         ...(light.localShadow ? {
           cubeBlock: true,
+          ...(light.localShadow.variance ? { variance: light.localShadow.variance } : {}),
           ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
           ...(light.localShadow.near !== undefined ? { near: light.localShadow.near } : {}),
           ...(light.localShadow.far !== undefined ? { far: light.localShadow.far } : {}),
@@ -278,6 +281,7 @@ export interface Prd02BridgedShadowFrame {
   readonly uniforms: Prd02ShadowFrameUniforms;
   readonly config: ShadowSystemConfigInput;
   readonly system: Prd02ShadowSystem;
+  readonly reused?: boolean;
 }
 
 const bridgedFrames = new WeakMap<RenderDevice, Prd02BridgedShadowFrame>();
@@ -483,6 +487,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     cascades: config.cascades,
     maxDistance: config.maxDistance,
     fit: config.fit,
+    variance: config.variance,
     sunDirection: sun,
     cameraViewProjection: camera.viewProjectionMatrix,
     localLights: localLights.map((light) => light.input)
@@ -491,10 +496,10 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const reused = updateRequest ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
   if (reused) {
     bridgeReasons.set(input.device, "reused");
-    bridgedFrames.set(input.device, reused.frame);
+    bridgedFrames.set(input.device, { ...reused.frame, reused: true });
     recordPrd02ShadowDiagnostics(
       input.device,
-      prd02ShadowSystemDiagnostics(reused.frame.config, reused.frame.system, true)
+      prd02ShadowSystemDiagnostics(reused.frame.config, reused.frame.system, true, true)
     );
     return reused.result;
   }
@@ -734,7 +739,7 @@ function softBridgeKernel(softness: number): ShadowFilterKernel {
  * sample raw depth with nearest filtering, and none of them runs a PCSS blocker search.
  */
 export function prd02BridgeShadowFilterKernel(filter: string, softness: number | undefined): ShadowFilterKernel {
-  if (filter === "hard") return HARD_BRIDGE_KERNEL;
+  if (filter === "hard" || filter === "vsm") return HARD_BRIDGE_KERNEL;
   if (softness === undefined || softness === 1 || !Number.isFinite(softness)) return DEFAULT_BRIDGE_KERNEL;
   if (softness <= 0) return HARD_BRIDGE_KERNEL;
   const clamped = Math.min(MAX_SHADOW_SOFTNESS_TEXELS, softness);

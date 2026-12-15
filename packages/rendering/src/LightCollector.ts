@@ -68,6 +68,7 @@ export interface CollectedLight {
 
 /** Per-light shadow settings of a spot or point caster; see `CollectedLight.localShadow`. */
 export interface CollectedLocalShadow {
+  readonly variance?: import("./shadows/VarianceShadow").VarianceSettings;
   /** Edge of the spot's tile or of one cube face, in px. */
   readonly mapSize?: number;
   /** Shadow camera near plane, world units. */

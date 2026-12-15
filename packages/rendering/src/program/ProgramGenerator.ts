@@ -58,7 +58,7 @@ import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
 import { PROJECTED_SPOT_GLSL } from "../lighting/ProjectedSpotShader";
-import { SHADOW_CONTACT_HARDENING_CHUNK_GLSL, SHADOW_FORWARD_CHUNK_GLSL, SHADOW_LOCAL_CHUNK_GLSL, legacyPunctualShadowChunk } from "./chunks/shadow_forward.glsl";
+import { SHADOW_CONTACT_HARDENING_CHUNK_GLSL, SHADOW_FORWARD_CHUNK_GLSL, SHADOW_LOCAL_CHUNK_GLSL, SHADOW_VARIANCE_ATLAS_GLSL, legacyPunctualShadowChunk } from "./chunks/shadow_forward.glsl";
 import { CONTACT_SHADOW_MASK_GLSL } from "../shaders/chunks/contact_shadow_mask.glsl";
 import { INDIRECT_DEFAULT_CHUNK_GLSL } from "./chunks/indirect_default.glsl";
 import { FOG_DEFAULT_CHUNK_GLSL } from "./chunks/fog_default.glsl";
@@ -1260,7 +1260,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
     ...(forwardShadowReceive(f) ? [SHADOW_FORWARD_CHUNK_GLSL] : []),
     ...(forwardContactHardening(f) ? [SHADOW_CONTACT_HARDENING_CHUNK_GLSL] : []),
-    ...(forwardLocalShadowReceive(f) ? [SHADOW_LOCAL_CHUNK_GLSL] : []),
+    ...(forwardLocalShadowReceive(f) ? [f.features["a3d.varianceAtlas"] === true ? SHADOW_VARIANCE_ATLAS_GLSL : SHADOW_LOCAL_CHUNK_GLSL] : []),
     ...(f.fog !== "none" ? [FOG_DEFAULT_CHUNK_GLSL] : []),
     ...(outputSrgb && outputPolicy % 3 === 2 ? [MATERIAL_NOISE_GLSL] : []),
     ...(outputSrgb ? [outputPolicy >= 3 ? DISPLAY_TRANSFER_GLSL : f.features[PROGRAM_OUTPUT_TONE_FEATURE] === "neutral" ? OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL : OUTPUT_SRGB_CHUNK_GLSL] : []),

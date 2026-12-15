@@ -1,3 +1,4 @@
+import { VARIANCE_RECEIVER_GLSL } from "../../shadows/VarianceReceiver";
 /**
  * `shadow_forward` chunk — directional/spot shadow-map receive for the
  * generated forward program (#1225).
@@ -39,10 +40,17 @@ export const SHADOW_FORWARD_FACTOR_GLSL = /* glsl */ `float a3dForwardShadowFact
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;
@@ -248,14 +256,26 @@ float a3dLegacySpotShadow(float kind, float castsShadow, vec3 lightPosition, vec
  * [0,1]^3, clip w = depth along the tile axis). Biases are in tile texels at the receiver's depth: the receiver moves
  * along its normal, then toward the light (same tile UV, nearer depth) before the hardware 2x2 compare.
  */
-export const SHADOW_LOCAL_CHUNK_GLSL = /* glsl */ `
-uniform highp sampler2DShadow u_localShadowAtlas;
+function localShadowChunk(variance: boolean): string {
+  return /* glsl */ `
+uniform highp ${variance ? "sampler2D" : "sampler2DShadow"} u_localShadowAtlas;
 uniform mat4 u_localShadowMatrices[6];
 uniform vec4 u_localShadowRects[6];
 uniform vec4 u_localShadowTexelScale[2];
 // x strength, y constant bias, z slope bias, w normal offset (bias terms in tile texels)
 uniform vec4 u_localShadowParams;
 uniform vec2 u_localShadowAtlasTexel;
+${variance ? VARIANCE_RECEIVER_GLSL + `float a3dVarianceAtlasCompare(vec2 uv, float reference) {
+  vec2 texel = u_localShadowAtlasTexel;
+  vec2 pixel = uv / texel - 0.5;
+  vec2 f = fract(pixel);
+  vec2 origin = (floor(pixel) + 0.5) * texel;
+  float a = a3dShadowVisibility(texture(u_localShadowAtlas, origin), reference);
+  float b = a3dShadowVisibility(texture(u_localShadowAtlas, origin + vec2(texel.x, 0.0)), reference);
+  float c = a3dShadowVisibility(texture(u_localShadowAtlas, origin + vec2(0.0, texel.y)), reference);
+  float d = a3dShadowVisibility(texture(u_localShadowAtlas, origin + texel), reference);
+  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+}` : ""}
 
 // Block plan (u_localShadowTexelScale[1].z > 0.5, shadows/LocalShadowBlocks.ts): a point light owns one slot, its six
 // cube faces packed 3 x 2 in the slot's rect. The slot matrix is the face projection alone, so the receiver is first
@@ -297,7 +317,7 @@ float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosit
   }
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
-  float lit = texture(u_localShadowAtlas, vec3(uv, reference));
+  float lit = ${variance ? "a3dVarianceAtlasCompare(uv, reference)" : "texture(u_localShadowAtlas, vec3(uv, reference))"};
   return mix(1.0, lit, clamp(u_localShadowParams.x, 0.0, 1.0));
 }
 
@@ -317,3 +337,6 @@ float a3dLocalLightShadow(float kind, float slot, vec3 lightPosition, vec3 world
   return a3dLocalShadowTile(tile, face, lightPosition, worldPosition, normal, toLight);
 }
 `;
+}
+export const SHADOW_LOCAL_CHUNK_GLSL = localShadowChunk(false);
+export const SHADOW_VARIANCE_ATLAS_GLSL = localShadowChunk(true);

@@ -65,6 +65,7 @@ export function frozenShadowKey(input: {
   readonly cascades: number;
   readonly maxDistance: number;
   readonly fit: { readonly center: readonly number[]; readonly halfExtents: readonly number[]; readonly depth?: number } | undefined;
+  readonly variance?: import("./VarianceShadow").VarianceSettings;
   readonly sunDirection: readonly number[] | null;
   readonly cameraViewProjection: ArrayLike<number>;
   readonly localLights: readonly {
@@ -78,6 +79,7 @@ export function frozenShadowKey(input: {
     readonly near?: number;
     readonly far?: number;
     readonly focus?: number;
+    readonly variance?: import("./VarianceShadow").VarianceSettings;
   }[];
 }): string {
   const sun = !input.sunDirection
@@ -87,9 +89,10 @@ export function frozenShadowKey(input: {
       : `camera:${Array.from(input.cameraViewProjection).join(",")}`}`;
   const local = input.localLights.map((light) => [
     light.kind, light.size ?? 0, light.cubeBlock === true ? 1 : 0, light.position.join(","), light.direction.join(","),
-    light.range, light.outerAngleRadians ?? 0, light.near ?? 0, light.far ?? 0, light.focus ?? 1
+    light.range, light.outerAngleRadians ?? 0, light.near ?? 0, light.far ?? 0, light.focus ?? 1,
+    light.variance?.blurSamples, light.variance?.varianceFloor, light.variance?.lightBleedReduction
   ].join(":")).join(";");
-  return `${input.generation ?? 0}|${input.mapSize}|${input.cascades}|${input.maxDistance}|${sun}|${local}`;
+  return `${input.generation ?? 0}|${input.mapSize}|${input.cascades}|${input.maxDistance}|${sun}|${local}|${input.variance ? JSON.stringify(input.variance) : ""}`;
 }
 
 /** The kept frame for `device` when it was drawn by `system` for the same `request.version` and `key`. */

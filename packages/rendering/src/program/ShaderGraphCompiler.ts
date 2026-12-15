@@ -1,3 +1,4 @@
+import { VARIANCE_RECEIVER_GLSL, VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
 /**
  * Serializable Aura3D shader graph IR and compiler. The IR never accepts source
  * text: identifiers, types, data flow and control flow are validated before
@@ -1322,6 +1323,7 @@ uniform vec2 u_clusterGridSize;
 uniform vec2 u_clusterViewportSize;
 uniform sampler2D u_clusterLightData;
 uniform sampler2D u_clusterLightIndices;
+${VARIANCE_RECEIVER_GLSL}
 // @graph-shadow begin contact
 uniform sampler2D u_contactShadowMask;
 uniform float u_contactShadowMaskStrength;
@@ -1359,7 +1361,7 @@ float auraGraphShadow(vec3 world, vec3 n, vec3 l) {
     vec4 tap = u_shadowPcfSamples[i];
     float weight = max(tap.z, 0.0);
     float receiver = depth - u_shadowMapBias - slope * max(1.0, length(tap.xy));
-    occlusion += (receiver > texture(u_shadowMapTexture, uv + tap.xy * u_shadowMapTexelSize).r ? 1.0 : 0.0) * weight;
+    occlusion += (1.0 - a3dShadowVisibility(texture(u_shadowMapTexture, uv + tap.xy * u_shadowMapTexelSize), receiver)) * weight;
     weights += weight;
   }
   return mix(1.0, 1.0 - (weights > 0.0 ? occlusion / weights : 0.0), clamp(u_shadowMapStrength, 0.0, 1.0));
@@ -1420,18 +1422,18 @@ uniform sampler2D u_graphCascadeTexture2;
 // @graph-shadow begin cascade4
 uniform sampler2D u_graphCascadeTexture3;
 // @graph-shadow end cascade4
-float auraGraphCascadeDepth(int cascade, vec2 uv) {
-  if (cascade == 0) return texture(u_graphCascadeTexture0, uv).r;
+vec4 auraGraphCascadeDepth(int cascade, vec2 uv) {
+  if (cascade == 0) return texture(u_graphCascadeTexture0, uv);
 // @graph-shadow begin cascade2
-  if (cascade == 1) return texture(u_graphCascadeTexture1, uv).r;
+  if (cascade == 1) return texture(u_graphCascadeTexture1, uv);
 // @graph-shadow end cascade2
 // @graph-shadow begin cascade3
-  if (cascade == 2) return texture(u_graphCascadeTexture2, uv).r;
+  if (cascade == 2) return texture(u_graphCascadeTexture2, uv);
 // @graph-shadow end cascade3
 // @graph-shadow begin cascade4
-  if (cascade == 3) return texture(u_graphCascadeTexture3, uv).r;
+  if (cascade == 3) return texture(u_graphCascadeTexture3, uv);
 // @graph-shadow end cascade4
-  return 1.0;
+  return vec4(1.0);
 }
 float auraGraphSunShadow(vec3 world, vec3 n, vec3 l) {
   int count = clamp(int(u_graphCascadeCount), 0, 4);
@@ -1459,7 +1461,7 @@ float auraGraphSunShadow(vec3 world, vec3 n, vec3 l) {
     vec4 tap = u_graphCascadeSamples[cascade * 32 + i];
     float weight = max(tap.z, 0.0);
     float receiver = depth - params.y - slope * max(1.0, length(tap.xy));
-    occlusion += (receiver > auraGraphCascadeDepth(cascade, uv + tap.xy * texel.xy) ? 1.0 : 0.0) * weight;
+    occlusion += (1.0 - a3dShadowVisibility(auraGraphCascadeDepth(cascade, uv + tap.xy * texel.xy), receiver)) * weight;
     weights += weight;
   }
   return mix(1.0, 1.0 - (weights > 0.0 ? occlusion / weights : 0.0), clamp(params.x, 0.0, 1.0));
@@ -1516,16 +1518,17 @@ float auraGraphAtlasCompare(vec2 uv, float reference) {
   vec2 base = floor(pixel);
   vec2 f = fract(pixel);
   vec2 origin = (base + 0.5) * u_localShadowAtlasTexel;
-  float a = step(reference, texture(u_localShadowAtlas, origin).r);
-  float b = step(reference, texture(u_localShadowAtlas, origin + vec2(u_localShadowAtlasTexel.x, 0.0)).r);
-  float c = step(reference, texture(u_localShadowAtlas, origin + vec2(0.0, u_localShadowAtlasTexel.y)).r);
-  float d = step(reference, texture(u_localShadowAtlas, origin + u_localShadowAtlasTexel).r);
+  float a = a3dShadowVisibility(texture(u_localShadowAtlas, origin), reference);
+  float b = a3dShadowVisibility(texture(u_localShadowAtlas, origin + vec2(u_localShadowAtlasTexel.x, 0.0)), reference);
+  float c = a3dShadowVisibility(texture(u_localShadowAtlas, origin + vec2(0.0, u_localShadowAtlasTexel.y)), reference);
+  float d = a3dShadowVisibility(texture(u_localShadowAtlas, origin + u_localShadowAtlasTexel), reference);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 world, vec3 n, vec3 l) {
   if (u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) return 1.0;
   int tile = int(slot + 0.5) - 1;
   if (kind < 1.5) {
+    if (u_localShadowTexelScale[1].z > 0.5) return 1.0;
     vec3 direction = world - lightPosition;
     vec3 a = abs(direction);
     tile += a.x >= a.y && a.x >= a.z ? (direction.x >= 0.0 ? 0 : 1) : (a.y >= a.z ? (direction.y >= 0.0 ? 2 : 3) : (direction.z >= 0.0 ? 4 : 5));
@@ -1669,6 +1672,7 @@ fn auraGraphContactShadow(screen: vec2<f32>) -> f32 {
   return mix(1.0, mask, clamp(aura.u_contactShadowMaskStrength, 0.0, 1.0));
 }
 // @graph-shadow end contact
+${VARIANCE_RECEIVER_WGSL}
 fn auraGraphSamplePixel(image: texture_2d<f32>, imageSampler: sampler, pixel: vec2<i32>) -> vec4<f32> {
   let size = vec2<f32>(textureDimensions(image));
   return textureSampleLevel(image, imageSampler, (vec2<f32>(pixel) + vec2<f32>(0.5)) / size, 0.0);
@@ -1709,29 +1713,29 @@ fn auraGraphShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
     if (i >= count) { break; }
     let sampleData = aura.u_shadowPcfSamples[u32(i)];
     let offset = sampleData.xy * aura.u_shadowMapTexelSize;
-    let stored = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, sampleUv + vec2<f32>(offset.x, -offset.y), 0.0).r;
+    let stored = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, sampleUv + vec2<f32>(offset.x, -offset.y), 0.0);
     let bias = aura.u_shadowMapBias + slopeBias * max(1.0, length(sampleData.xy));
     let weight = max(sampleData.z, 0.0);
-    occlusion += select(0.0, weight, receiver - bias > stored);
+    occlusion += weight * (1.0 - a3dShadowVisibility(stored, receiver - bias));
     weights += weight;
   }
   return mix(1.0, 1.0 - select(0.0, occlusion / max(weights, 0.0001), weights > 0.0), clamp(aura.u_shadowMapStrength, 0.0, 1.0));
 }
 // @graph-shadow end directional
 // @graph-shadow begin cascade
-fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> f32 {
+fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
   let sampleUv = vec2<f32>(uv.x, 1.0 - uv.y);
-  if (cascade == 0u) { return textureSampleLevel(u_graphCascadeTexture0Texture, u_graphCascadeTexture0Sampler, sampleUv, 0.0).r; }
+  if (cascade == 0u) { return textureSampleLevel(u_graphCascadeTexture0Texture, u_graphCascadeTexture0Sampler, sampleUv, 0.0); }
 // @graph-shadow begin cascade2
-  if (cascade == 1u) { return textureSampleLevel(u_graphCascadeTexture1Texture, u_graphCascadeTexture1Sampler, sampleUv, 0.0).r; }
+  if (cascade == 1u) { return textureSampleLevel(u_graphCascadeTexture1Texture, u_graphCascadeTexture1Sampler, sampleUv, 0.0); }
 // @graph-shadow end cascade2
 // @graph-shadow begin cascade3
-  if (cascade == 2u) { return textureSampleLevel(u_graphCascadeTexture2Texture, u_graphCascadeTexture2Sampler, sampleUv, 0.0).r; }
+  if (cascade == 2u) { return textureSampleLevel(u_graphCascadeTexture2Texture, u_graphCascadeTexture2Sampler, sampleUv, 0.0); }
 // @graph-shadow end cascade3
 // @graph-shadow begin cascade4
-  if (cascade == 3u) { return textureSampleLevel(u_graphCascadeTexture3Texture, u_graphCascadeTexture3Sampler, sampleUv, 0.0).r; }
+  if (cascade == 3u) { return textureSampleLevel(u_graphCascadeTexture3Texture, u_graphCascadeTexture3Sampler, sampleUv, 0.0); }
 // @graph-shadow end cascade4
-  return 1.0;
+  return vec4f(1.0);
 }
 fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
   let count = clamp(i32(aura.u_graphCascadeCount), 0, 4);
@@ -1761,7 +1765,7 @@ fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
     let tap = aura.u_graphCascadeSamples[cascade * 32u + i];
     let weight = max(tap.z, 0.0);
     let receiver = depth - params.y - slope * max(1.0, length(tap.xy));
-    occlusion += select(0.0, weight, receiver > auraGraphCascadeDepth(cascade, uv + tap.xy * texel.xy));
+    occlusion += weight * (1.0 - a3dShadowVisibility(auraGraphCascadeDepth(cascade, uv + tap.xy * texel.xy), receiver));
     weights += weight;
   }
   return mix(1.0, 1.0 - select(0.0, occlusion / max(weights, 0.0001), weights > 0.0), clamp(params.x, 0.0, 1.0));
@@ -1802,8 +1806,8 @@ fn auraGraphSpotShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
 }
 // @graph-shadow end spot
 // @graph-shadow begin local
-fn auraGraphAtlasDepth(uv: vec2<f32>) -> f32 {
-  return textureSampleLevel(u_localShadowAtlasTexture, u_localShadowAtlasSampler, vec2<f32>(uv.x, 1.0 - uv.y), 0.0).r;
+fn auraGraphAtlasDepth(uv: vec2<f32>) -> vec4f {
+  return textureSampleLevel(u_localShadowAtlasTexture, u_localShadowAtlasSampler, vec2<f32>(uv.x, 1.0 - uv.y), 0.0);
 }
 fn auraGraphAtlasCompare(uv: vec2<f32>, reference: f32) -> f32 {
   let texel = aura.u_localShadowAtlasTexel;
@@ -1811,16 +1815,17 @@ fn auraGraphAtlasCompare(uv: vec2<f32>, reference: f32) -> f32 {
   let base = floor(pixel);
   let f = fract(pixel);
   let origin = (base + vec2<f32>(0.5)) * texel;
-  let a = select(0.0, 1.0, reference <= auraGraphAtlasDepth(origin));
-  let b = select(0.0, 1.0, reference <= auraGraphAtlasDepth(origin + vec2<f32>(texel.x, 0.0)));
-  let c = select(0.0, 1.0, reference <= auraGraphAtlasDepth(origin + vec2<f32>(0.0, texel.y)));
-  let d = select(0.0, 1.0, reference <= auraGraphAtlasDepth(origin + texel));
+  let a = a3dShadowVisibility(auraGraphAtlasDepth(origin), reference);
+  let b = a3dShadowVisibility(auraGraphAtlasDepth(origin + vec2<f32>(texel.x, 0.0)), reference);
+  let c = a3dShadowVisibility(auraGraphAtlasDepth(origin + vec2<f32>(0.0, texel.y)), reference);
+  let d = a3dShadowVisibility(auraGraphAtlasDepth(origin + texel), reference);
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
   if (aura.u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) { return 1.0; }
   var tile = i32(slot + 0.5) - 1;
   if (kind < 1.5) {
+    if (aura.u_localShadowTexelScale[1].z > 0.5) { return 1.0; }
     let direction = world - lightPosition;
     let a = abs(direction);
     var face = 0;

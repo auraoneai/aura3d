@@ -49,14 +49,17 @@ import { createClippingBinding, type ClippingGroupInput } from "../ClippingPlane
 import { MaterialInstance } from "../MaterialInstance";
 import { expandLogicalBatchItems } from "../batching/BatchMembers";
 
+import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, varianceKernel, type VarianceSettings } from "./VarianceShadow";
+
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
 export interface ShadowSystemConfigInput {
+  readonly variance?: VarianceSettings;
   readonly enabled: boolean;
   readonly mapSize: number;
   readonly cascades: 1 | 2 | 3 | 4;
   readonly maxDistance: number;
   readonly splitLambda: number;
-  readonly filter: "hard" | "pcf" | "pcss";
+  readonly filter: "hard" | "pcf" | "pcss" | "vsm";
   readonly strength: number;
   readonly bias: number;
   readonly normalBias: number;
@@ -84,6 +87,7 @@ export interface ShadowSystemSun {
 }
 
 export interface ShadowSystemLocalLight {
+  readonly variance?: VarianceSettings;
   readonly shadowIndex: number;
   readonly kind: "spot" | "point";
   readonly position: readonly [number, number, number];
@@ -174,6 +178,11 @@ function disposePreparedShadowDraws(draws: readonly PreparedShadowDraw[]): void 
 }
 
 export class Prd02ShadowSystem {
+  private variancePass?: VarianceShadowPass;
+  private readonly filteredCascades = new Map<number, Texture>();
+  private filteredAtlas?: Texture;
+  private readonly localVariance = new Map<number, VarianceSettings>();
+  private variancePassCount = 0;
   private cascadeTargets: (RenderTarget | null)[] = [];
   private atlasTarget: RenderTarget | null = null;
   private lastFits: DirectionalCascadeFit[] = [];
@@ -216,6 +225,10 @@ export class Prd02ShadowSystem {
   }
 
   private resetFrameState(): void {
+    this.filteredCascades.clear();
+    this.localVariance.clear();
+    this.filteredAtlas = undefined;
+    this.variancePassCount = 0;
     this.lastFits = [];
     this.lastTiles = [];
     this.lastSlots = null;
@@ -228,6 +241,13 @@ export class Prd02ShadowSystem {
 
   private updateFrame(frame: ShadowSystemFrame): Prd02ShadowFrameUniforms {
     const { camera } = frame;
+    if (this.config.filter === "vsm") varianceKernel(this.config.variance ?? DEFAULT_VARIANCE_SETTINGS);
+    for (const light of frame.localLights ?? []) {
+      if (!light.variance) continue;
+      if (light.kind === "point") throw new RenderDeviceError("Point VSM is unsupported. Choose PCF.", "SHADOW_VSM_POINT_UNSUPPORTED");
+      varianceKernel(light.variance);
+      this.localVariance.set(light.shadowIndex, light.variance);
+    }
     const fixedBox = this.config.fit;
     // A fixed box is camera-independent, so its oversize-caster scale is the box, not the camera's shadow distance.
     const shadowDistance = fixedBox
@@ -349,6 +369,7 @@ export class Prd02ShadowSystem {
       withStandardDeviceDepth(this.device, () => {
         this.renderCascades(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, prepared);
         this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared);
+        if (casters.length) this.filterVariance(skip);
       });
       uniforms = this.frameUniforms();
     } catch (error) {
@@ -429,6 +450,8 @@ export class Prd02ShadowSystem {
     readonly cascadeCount: number;
     readonly tiles: number;
     readonly localLights: number;
+    readonly variancePassCount: number;
+    readonly localVariance: readonly (VarianceSettings | undefined)[];
     readonly casterVariants: readonly string[];
     readonly droppedFeatures: readonly string[];
     readonly skippedCascades: readonly number[];
@@ -437,6 +460,8 @@ export class Prd02ShadowSystem {
       skippedCascades: this.lastSkippedCascades,
       cascadeCount: this.lastFits.length,
       tiles: this.lastTiles.length,
+      variancePassCount: this.variancePassCount,
+      localVariance: [...new Set(this.lastTiles.map(tile => tile.lightIndex))].map(index => this.localVariance.get(index)),
       localLights: new Set(this.lastTiles.map((tile) => tile.lightIndex)).size,
       casterVariants: this.lastVariants,
       droppedFeatures: this.lastDropped
@@ -489,6 +514,8 @@ export class Prd02ShadowSystem {
   dispose(): void {
     this.resetFrameState();
     for (const target of this.cascadeTargets) target?.dispose();
+    this.variancePass?.dispose();
+    this.variancePass = undefined;
     this.cascadeTargets = [];
     this.atlasTarget?.dispose();
     this.atlasTarget = null;
@@ -673,6 +700,26 @@ export class Prd02ShadowSystem {
     }
   }
 
+  private filterVariance(skip?: ReadonlySet<number>): void {
+    if (this.config.filter === "vsm") {
+      for (const { index } of this.lastFits) {
+        if (skip?.has(index)) continue;
+        const source = this.cascadeTargets[index]!;
+        const rect = { x: 0, y: 0, width: source.width, height: source.height };
+        const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
+        this.variancePass ??= new VarianceShadowPass(this.device);
+        this.filteredCascades.set(index, this.variancePass.filter(source, "cascade-" + index, [{ rect, settings }]));
+        this.variancePassCount += 2;
+      }
+    }
+    if (this.atlasTarget && this.lastTiles.some(tile => this.localVariance.has(tile.lightIndex))) {
+      this.variancePass ??= new VarianceShadowPass(this.device);
+      const views = this.lastTiles.map(tile => ({ rect: tile.scissor, settings: this.localVariance.get(tile.lightIndex) }));
+      this.filteredAtlas = this.variancePass.filter(this.atlasTarget, "atlas", views);
+      this.variancePassCount += 2 * views.filter(view => view.settings).length;
+    }
+  }
+
   private frameUniforms(): Prd02ShadowFrameUniforms {
     const cascadeMatrices = new Float32Array(MAX_CASCADE_TEXTURES * 16);
     const cascadeSplits = new Float32Array(4).fill(1);
@@ -709,7 +756,7 @@ export class Prd02ShadowSystem {
     const cascadeTextures: (Texture | null)[] = [];
     for (let i = 0; i < MAX_CASCADE_TEXTURES; i += 1) {
       const target = this.cascadeTargets[i];
-      cascadeTextures.push(target ? (this.device.kind === "webgpu" ? target.colorTexture : target.depthTexture ?? null) : null);
+      cascadeTextures.push(this.filteredCascades.get(i) ?? (target ? (this.device.kind === "webgpu" ? target.colorTexture : target.depthTexture ?? null) : null));
     }
     return {
       cascadeTexture: cascadeTextures[0] ?? null,
@@ -717,7 +764,7 @@ export class Prd02ShadowSystem {
       cascadeMatrices,
       cascadeSplits,
       cascadeTexelWorld,
-      atlasTexture: this.atlasTarget ? (this.device.kind === "webgpu" ? this.atlasTarget.colorTexture : this.atlasTarget.depthTexture ?? null) : null,
+      atlasTexture: this.filteredAtlas ?? (this.atlasTarget ? (this.device.kind === "webgpu" ? this.atlasTarget.colorTexture : this.atlasTarget.depthTexture ?? null) : null),
       localShadowData,
       localShadowMatrices,
       localShadowIndexData,

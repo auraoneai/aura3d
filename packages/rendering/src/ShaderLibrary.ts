@@ -252,10 +252,17 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;
@@ -836,10 +843,17 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;
@@ -1379,10 +1393,17 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;
@@ -1879,10 +1900,17 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;
@@ -2589,10 +2617,17 @@ float a3dTexturedPbrShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDire
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;

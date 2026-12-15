@@ -11,6 +11,7 @@ import type { RenderPassContext } from "../../../packages/rendering/src/RenderPa
 import { ShadowMap } from "../../../packages/rendering/src/ShadowMap";
 import { ShadowPass } from "../../../packages/rendering/src/ShadowPass";
 import { createLeanCoreShaderLibrary } from "../../../packages/rendering/src/ShaderLibraryCore";
+import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS } from "../../../packages/rendering/src/shadows/VarianceShadow";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
@@ -101,6 +102,27 @@ function withoutFrameToken(device: MockRenderDevice): MockRenderDevice {
 }
 
 describe("checked WebGPU shadow publication", () => {
+  it("submits both VSM axes through the native binding path and restores the target on a failed submission", async () => {
+    const f = await nativeDevice();
+    const source = f.device.createRenderTarget({ width: 8, height: 8, format: "rgba16f", depth: true });
+    const pass = new VarianceShadowPass(f.device);
+    const views = [{ rect: { x: 0, y: 0, width: 8, height: 8 }, settings: DEFAULT_VARIANCE_SETTINGS }];
+    try {
+      f.device.beginFrame(8, 8);
+      f.device.setRenderTarget(source);
+      f.device.clearRenderTarget([1, 1, 1, 1]);
+      f.rejectNext();
+      expect(() => pass.filter(source, "cascade-0", views)).toThrow("injected queue failure");
+      expect(f.device.getRenderTarget()).toBe(source);
+      f.events.length = 0;
+      const result = pass.filter(source, "cascade-0", views);
+      expect(result.format).toBe("rgba16f");
+      expect(f.events.filter(event => event === "draw")).toHaveLength(2);
+      expect(f.device.getRenderTarget()).toBe(source);
+      f.device.endFrame();
+    } finally { pass.dispose(); source.dispose(); f.device.dispose(); }
+  });
+
   it("keeps legacy unclipped third-party shadows but rejects clipped or packed fallback before clear", () => {
     const f = mockWebGPU();
     const device = withoutFrameToken(f.device);

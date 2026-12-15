@@ -1,3 +1,4 @@
+import { VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
 import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_WGSL } from "../output/materialOutput";
 /**
  * Native generated forward PBR variants. ProgramGenerator supplies the resolved
@@ -673,10 +674,10 @@ const FORWARD_SHADOW_WGSL = `fn generatedForwardShadow(world: vec3f, normal: vec
     if (i >= count) { break; }
     let tap = material.shadowSamples[u32(i)];
     let offset = tap.xy * material.shadowTexel.xy;
-    let stored = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2f(uv.x + offset.x, 1.0 - uv.y - offset.y), 0.0).r;
+    let stored = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2f(uv.x + offset.x, 1.0 - uv.y - offset.y), 0.0);
     let bias = material.shadowParams.z + slopeBias * max(1.0, length(tap.xy));
     let weight = max(tap.z, 0.0);
-    shadowed += select(0.0, weight, receiver - bias > stored);
+    shadowed += weight * (1.0 - a3dShadowVisibility(stored, receiver - bias));
     totalWeight += weight;
   }
   var occlusion = 0.0;
@@ -784,18 +785,18 @@ fn generated${name}Shadow(world: vec3f, normal: vec3f, toLight: vec3f) -> f32 {
 
 // The WebGPU atlas stores depth in a color texture. Reconstruct the 2x2
 // filtered comparison used by the WebGL depth-comparison sampler.
-const LOCAL_SHADOW_WGSL = `fn generatedAtlasDepth(uv: vec2f) -> f32 {
-  return textureSampleLevel(u_localShadowAtlasTexture, u_localShadowAtlasSampler, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
+const LOCAL_SHADOW_WGSL = `fn generatedAtlasDepth(uv: vec2f) -> vec4f {
+  return textureSampleLevel(u_localShadowAtlasTexture, u_localShadowAtlasSampler, vec2f(uv.x, 1.0 - uv.y), 0.0);
 }
 fn generatedAtlasCompare(uv: vec2f, reference: f32) -> f32 {
   let texel = material.localShadowTexel.xy;
   let pixel = uv / texel - vec2f(0.5);
   let base = floor(pixel); let fraction = fract(pixel);
   let origin = (base + vec2f(0.5)) * texel;
-  let a = select(0.0, 1.0, reference <= generatedAtlasDepth(origin));
-  let b = select(0.0, 1.0, reference <= generatedAtlasDepth(origin + vec2f(texel.x, 0.0)));
-  let c = select(0.0, 1.0, reference <= generatedAtlasDepth(origin + vec2f(0.0, texel.y)));
-  let d = select(0.0, 1.0, reference <= generatedAtlasDepth(origin + texel));
+  let a = a3dShadowVisibility(generatedAtlasDepth(origin), reference);
+  let b = a3dShadowVisibility(generatedAtlasDepth(origin + vec2f(texel.x, 0.0)), reference);
+  let c = a3dShadowVisibility(generatedAtlasDepth(origin + vec2f(0.0, texel.y)), reference);
+  let d = a3dShadowVisibility(generatedAtlasDepth(origin + texel), reference);
   return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
 // Block plan (material.localShadowScales[1].z > 0.5, shadows/LocalShadowBlocks.ts): a point light owns one slot, its
@@ -1268,6 +1269,7 @@ ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
 ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}
+${(f.shadows.cascades || f.shadows.localShadows) && directEnabled ? VARIANCE_RECEIVER_WGSL : ""}
 ${f.shadows.cascades && directEnabled ? FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : "") : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
 ${spotShadow ? standaloneShadowWgsl("spot") : ""}

@@ -3,9 +3,11 @@ import type { Prd02ShadowSystem, ShadowSystemConfigInput } from "./ShadowSystem"
 
 /** Latest observed shadow frame for the C-31 `shadows` diagnostics section. */
 export interface Prd02ShadowDiagnostics {
+  readonly variancePassCount?: number;
   readonly shadows: readonly {
     readonly light: string;
     readonly filter: string;
+    readonly blurSamples?: number;
     readonly casterVariants: readonly string[];
     readonly sampled: boolean;
     /** Sun row only: cascades fitted this frame. */
@@ -36,14 +38,17 @@ export function clearPrd02ShadowDiagnostics(device: RenderDevice): void {
 export function prd02ShadowSystemDiagnostics(
   config: ShadowSystemConfigInput,
   system: Prd02ShadowSystem,
-  rendered: boolean
+  rendered: boolean,
+  reused = false
 ): Prd02ShadowDiagnostics {
   const diag = system.diagnostics();
   return {
+    variancePassCount: reused ? 0 : diag.variancePassCount,
     shadows: [
       {
         light: "sun",
         filter: config.filter,
+        ...(config.filter === "vsm" ? { blurSamples: config.variance?.blurSamples ?? 7 } : {}),
         casterVariants: diag.casterVariants,
         sampled: rendered && diag.cascadeCount > 0,
         cascadeCount: diag.cascadeCount,
@@ -51,7 +56,8 @@ export function prd02ShadowSystemDiagnostics(
       },
       ...Array.from({ length: diag.localLights }, (_, i) => ({
         light: `local-${i}`,
-        filter: config.filter,
+        filter: diag.localVariance[i] ? "vsm" : "pcf",
+        ...(diag.localVariance[i] ? { blurSamples: diag.localVariance[i]!.blurSamples } : {}),
         casterVariants: diag.casterVariants,
         sampled: rendered
       }))
