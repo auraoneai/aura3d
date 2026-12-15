@@ -44,6 +44,22 @@ export interface FracturePlane {
 }
 
 export interface ConvexFractureOptions {
+  /** World-space impact axis. Exclusive with explicit planes and pieces. */
+  readonly impact?: {
+    readonly point: FractureVec3;
+    readonly normal: FractureVec3;
+    /** Number of planes through the axis, normally giving twice as many shards. Default 3. */
+    readonly radialCuts?: number;
+    /** Additional seeded splits of the largest remaining shards. Default 0. */
+    readonly secondaryCuts?: number;
+  };
+  /** Column-major affine local-to-world matrix elements. Default identity. */
+  readonly worldMatrix?: ArrayLike<number>;
+  /** Total parent mass (uniform density). Defaults to the local volume. */
+  readonly mass?: number;
+  /** World-space center-of-mass velocity and angular velocity in radians per second. */
+  readonly velocity?: FractureVec3;
+  readonly angularVelocity?: FractureVec3;
   /** Exact target fragment count for seeded cuts; defaults to 2. */
   readonly pieces?: number;
   /** Integer in [0, 2^32 - 1]. Identical inputs and seed give identical output. */
@@ -72,6 +88,10 @@ export interface ConvexFractureFragment {
   readonly geometry: FractureGeometry;
   readonly volume: number;
   readonly centroid: FractureVec3;
+  readonly mass: number;
+  /** World-space velocity at this fragment's center of mass. */
+  readonly velocity: FractureVec3;
+  readonly angularVelocity: FractureVec3;
 }
 
 export interface ConvexFractureResult {
@@ -237,11 +257,24 @@ function parseSolid(input: ConvexFractureInput): { solid: Solid; epsilon: number
   }
   // A closed oriented mesh is convex iff every vertex lies on or behind every
   // outward face plane. This deliberately rejects concavities and cavities.
-  for (const face of faces) {
-    const n = face.normal, origin = face.points[0]!;
-    for (const p of used.values()) {
-      if (dot(n, sub(p, origin)) > epsilon * 4) throw new Error("Fracture only supports convex solids without cavities.");
+  for (const [i, face] of faces.entries()) {
+    const origin = face.points[0]!;
+    const supports = (n: Vec): boolean => {
+      for (const p of used.values()) if (dot(n, sub(p, origin)) > epsilon * 4) return false;
+      return true;
+    };
+    if (supports(face.normal)) continue;
+    // On recutting, a very narrow triangle's float32 edges can amplify
+    // rounding error in the cross product. Check the stored plane only if
+    // it agrees with the winding, contains this face and supports the solid.
+    if (input.normals) {
+      const k = 3 * (indexed ? indexed[3 * i]! : 3 * i);
+      const hint: Vec = [input.normals[k]!, input.normals[k+1]!, input.normals[k+2]!];
+      const n = scale(hint, 1 / length(hint));
+      if (dot(n, face.normal) > 0.999999 &&
+          face.points.every(p => Math.abs(dot(n, sub(p, origin))) <= epsilon) && supports(n)) continue;
     }
+    throw new Error("Fracture only supports convex solids without cavities.");
   }
   return { solid, epsilon, extent };
 }
@@ -264,11 +297,14 @@ function clipPolygon(points: readonly Vec[], plane: NormalizedPlane, side: 1 | -
     const a = points[i]!, b = points[(i + 1) % points.length]!;
     const da = side * (dot(plane.normal, a) - plane.constant);
     const db = side * (dot(plane.normal, b) - plane.constant);
-    const insideA = da <= epsilon, insideB = db <= epsilon;
-    if (insideA) out.push(a);
-    if (insideA !== insideB) {
-      const t = Math.max(0, Math.min(1, da / (da - db)));
-      out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
+    if (da <= epsilon) out.push(a);
+    // Keep on-plane endpoints exact. Interpolate each shared edge from the
+    // same endpoint even when adjacent faces traverse it in reverse.
+    if ((da < -epsilon && db > epsilon) || (db < -epsilon && da > epsilon)) {
+      const forward = side * da < 0;
+      const start = forward ? a : b, end = forward ? b : a;
+      const t = forward ? da / (da - db) : db / (db - da);
+      out.push([start[0] + t * (end[0] - start[0]), start[1] + t * (end[1] - start[1]), start[2] + t * (end[2] - start[2])]);
     }
   }
   const compact: Vec[] = [];
@@ -309,8 +345,10 @@ function splitSolid(solid: Solid, plane: NormalizedPlane, capMaterial: number, e
     const a = clipPolygon(face.points, plane, 1, epsilon);
     const b = clipPolygon(face.points, plane, -1, epsilon);
     for (const p of a) if (Math.abs(dot(plane.normal, p) - plane.constant) <= epsilon * 2) remember(p);
-    if (a.length >= 3) { negative.faces.push({ points: a, normal: face.normal, material: face.material }); triangles += a.length === 3 ? 1 : a.length; }
-    if (b.length >= 3) { positive.faces.push({ points: b, normal: face.normal, material: face.material }); triangles += b.length === 3 ? 1 : b.length; }
+    // A later fan cut can touch a previous cap along several collinear
+    // edges. Only keep a face on a side if it has area on that side.
+    if (a.length >= 3 && a.some(p => dot(plane.normal, p) - plane.constant < -epsilon)) { negative.faces.push({ points: a, normal: face.normal, material: face.material }); triangles += a.length === 3 ? 1 : a.length; }
+    if (b.length >= 3 && b.some(p => dot(plane.normal, p) - plane.constant > epsilon)) { positive.faces.push({ points: b, normal: face.normal, material: face.material }); triangles += b.length === 3 ? 1 : b.length; }
     if (triangles > triangleBudget) throw new RangeError("Fracture triangle budget exceeded.");
   }
   if (crossSection.length < 3) throw new Error("Fracture plane produced a degenerate cross-section.");
@@ -356,6 +394,40 @@ function makeGeometry(solid: Solid): FractureGeometry {
   return { kind: "aura-custom-geometry", positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Uint32Array(indices), bounds: { min, max }, groups };
 }
 
+function finiteVector(value: FractureVec3, name: string): Vec {
+  if (!value || value.length !== 3 || !value.every(Number.isFinite)) throw new TypeError(`Fracture ${name} requires three finite coordinates.`);
+  return [value[0], value[1], value[2]];
+}
+
+function fractureFrame(matrix: ArrayLike<number> = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]) {
+  if (matrix.length !== 16 || !Array.from(matrix).every(Number.isFinite) ||
+      matrix[3] !== 0 || matrix[7] !== 0 || matrix[11] !== 0 || matrix[15] !== 1) {
+    throw new RangeError("Fracture worldMatrix must be a finite affine matrix.");
+  }
+  const column = (i: number): Vec => [matrix[i]!, matrix[i + 1]!, matrix[i + 2]!];
+  const x = column(0), y = column(4), z = column(8);
+  const determinant = dot(x, cross(y, z));
+  if (!Number.isFinite(determinant) || determinant === 0) throw new RangeError("Fracture worldMatrix must be invertible.");
+  return { x, y, z, translation: column(12) };
+}
+
+function impactPlanes(impact: NonNullable<ConvexFractureOptions["impact"]>, frame: ReturnType<typeof fractureFrame>): NormalizedPlane[] {
+  const { x, y, z, translation } = frame;
+  const offset = sub(finiteVector(impact.point, "impact point"), translation);
+  const axis = normalizePlane({ normal: impact.normal, constant: 0 }).normal;
+  const count = boundedInteger(impact.radialCuts ?? 3, 1, MAX_FRAGMENTS, "radialCuts");
+  const tangent = cross(axis, Math.abs(axis[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]);
+  const u = scale(tangent, 1 / length(tangent)), v = cross(axis, u);
+  return Array.from({ length: count }, (_, i) => {
+    const angle = Math.PI * i / count;
+    const a = Math.cos(angle), b = Math.sin(angle);
+    const n: Vec = [a*u[0] + b*v[0], a*u[1] + b*v[1], a*u[2] + b*v[2]];
+    // Substitute world = A * local + translation into each plane equation.
+    // This also preserves the fan under shear and nonuniform scale.
+    return normalizePlane({ normal: [dot(n, x), dot(n, y), dot(n, z)], constant: dot(n, offset) });
+  });
+}
+
 /**
  * Cut a closed convex solid into independently renderable pieces. With `planes`,
  * every supplied plane is applied to every piece it actually intersects. With
@@ -374,9 +446,19 @@ export function fractureConvex(input: ConvexFractureInput, options: ConvexFractu
   if (options.planes !== undefined && (!Array.isArray(options.planes) || options.planes.length > MAX_FRAGMENTS)) {
     throw new RangeError(`planes must be an array of at most ${MAX_FRAGMENTS} planes.`);
   }
-  const planes = options.planes?.map(normalizePlane);
+  if (options.impact && (options.planes !== undefined || options.pieces !== undefined)) {
+    throw new Error("Fracture impact cannot be combined with planes or pieces.");
+  }
+  const frame = fractureFrame(options.worldMatrix);
+  const velocity = finiteVector(options.velocity ?? [0, 0, 0], "velocity");
+  const angularVelocity = finiteVector(options.angularVelocity ?? [0, 0, 0], "angularVelocity");
+  const secondary = boundedInteger(options.impact?.secondaryCuts ?? 0, 0, maxFragments - 1, "secondaryCuts");
+  const planes = options.impact ? impactPlanes(options.impact, frame) : options.planes?.map(normalizePlane);
   const { solid, epsilon, extent } = parseSolid(input);
   if (triangleCount(solid) > maxTriangles) throw new RangeError("Fracture triangle budget exceeded.");
+  const parent = measure(solid);
+  const totalMass = options.mass ?? parent.volume;
+  if (!(totalMass > 0) || !Number.isFinite(totalMass)) throw new RangeError("Fracture mass must be positive and finite.");
   let solids: Solid[] = [solid];
   if (planes) {
     for (const plane of planes) {
@@ -393,10 +475,13 @@ export function fractureConvex(input: ConvexFractureInput, options: ConvexFractu
       }
       solids = next;
     }
-  } else {
+  }
+  if (!planes || secondary > 0) {
+    const target = planes ? solids.length + secondary : desired;
+    if (target > maxFragments) throw new RangeError("Fracture fragment budget exceeded.");
     let state = seed;
     const random = (): number => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
-    while (solids.length < desired) {
+    while (solids.length < target) {
       let chosen = 0, largest = -Infinity;
       for (let i = 0; i < solids.length; i++) {
         const volume = measure(solids[i]!).volume;
@@ -418,7 +503,15 @@ export function fractureConvex(input: ConvexFractureInput, options: ConvexFractu
   let fragments: ConvexFractureFragment[] = solids.map((piece) => {
     const mass = measure(piece);
     if (mass.volume <= extent ** 3 * 1e-14) throw new Error("Fracture produced a degenerate fragment.");
-    return { geometry: makeGeometry(piece), volume: mass.volume, centroid: mass.centroid };
+    const relative = sub(mass.centroid, parent.centroid);
+    const worldOffset = (i: number) => frame.x[i]! * relative[0] + frame.y[i]! * relative[1] + frame.z[i]! * relative[2];
+    const spin = cross(angularVelocity, [worldOffset(0), worldOffset(1), worldOffset(2)]);
+    return {
+      geometry: makeGeometry(piece), volume: mass.volume, centroid: mass.centroid,
+      mass: totalMass * (mass.volume / parent.volume),
+      velocity: finiteVector([velocity[0] + spin[0], velocity[1] + spin[1], velocity[2] + spin[2]], "fragment velocity"),
+      angularVelocity: [...angularVelocity] as Vec,
+    };
   });
   let disposed = false;
   return {

@@ -7,6 +7,9 @@ export interface RoundedBoxParityParams {
   readonly depth?: number;
   readonly segments?: number;
   readonly radius?: number;
+  /** "grid" preserves uniform subdivision spacing. "arcLength" measures the
+   * straight span plus the two 45-degree bevels along each face midline. */
+  readonly uvLayout?: "grid" | "arcLength";
 }
 
 type Axis = 0 | 1 | 2;
@@ -92,6 +95,9 @@ export function roundedBoxParityMesh(params: RoundedBoxParityParams = {}): Parit
   if (!dims.every(validDimension) || !validDimension(requestedRadius) || !Number.isInteger(requestedSegments) || requestedSegments < 0) {
     throw new RangeError("Rounded box dimensions and radius must be nonnegative; segments must be a nonnegative integer");
   }
+  if (params.uvLayout !== undefined && params.uvLayout !== "grid" && params.uvLayout !== "arcLength") {
+    throw new RangeError("Rounded box uvLayout must be grid or arcLength");
+  }
   const segments = requestedSegments;
   if (segments === 0) return boxParityMesh(...dims);
   const subdivisions = segments * 2 + 1;
@@ -107,6 +113,15 @@ export function roundedBoxParityMesh(params: RoundedBoxParityParams = {}): Parit
     if (i <= segments) return -half[axis]! + radius * i / segments;
     return inner[axis]! + radius * (i - segments - 1) / segments;
   };
+  const coordinate = (i: number, axis: Axis): number => {
+    if (params.uvLayout !== "arcLength" || radius === 0) return i / subdivisions;
+    // Projection normalizes (radius, offset) so equal grid steps do not
+    // cover equal angles. Mirror the first bevel for the opposite edge.
+    const step = Math.min(i, subdivisions - i);
+    const angle = Math.PI / 4 - Math.atan((segments - step) / segments);
+    const fraction = angle * radius / (2 * inner[axis]! + Math.PI / 2 * radius);
+    return i <= segments ? fraction : 1 - fraction;
+  };
   FACES.forEach((face, materialIndex) => {
     const start = positions.length / 3;
     const vertex = (col: number, row: number): void => {
@@ -121,7 +136,7 @@ export function roundedBoxParityMesh(params: RoundedBoxParityParams = {}): Parit
       if (length === 0) normal[face.normal] = face.sign;
       for (let axis = 0; axis < 3; axis += 1) positions.push(radius > 0 ? nearest[axis]! + radius * normal[axis]! : point[axis]!);
       normals.push(...normal);
-      uvs.push(col / subdivisions, row / subdivisions);
+      uvs.push(coordinate(col, face.u), coordinate(row, face.v));
     };
     for (let row = 0; row < subdivisions; row += 1) for (let col = 0; col < subdivisions; col += 1) {
       vertex(col, row);

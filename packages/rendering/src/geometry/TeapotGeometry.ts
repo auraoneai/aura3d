@@ -18,7 +18,13 @@ export interface TeapotGeometryOptions {
   /** Number of subdivisions per side of each patch, from 1 to 64. */
   readonly segments?: number;
   readonly body?: boolean;
+  /** Bottom cap. Defaults to the body selection, can be emitted independently. */
+  readonly base?: boolean;
   readonly lid?: boolean;
+  /** Match the rim exactly (default). False leaves an inset lid edge. */
+  readonly fitLid?: boolean;
+  /** Vertical scale relative to the authored aspect, default 1. */
+  readonly aspect?: number;
   readonly spout?: boolean;
   readonly handle?: boolean;
 }
@@ -115,6 +121,8 @@ export function teapotGeometry(options: TeapotGeometryOptions = {}): ParityMesh 
   if (!Number.isFinite(size) || size < 1e-100 || size > 1e100) {
     throw new RangeError("teapotGeometry: size must be between 1e-100 and 1e100");
   }
+  const aspect = options.aspect ?? 1;
+  if (!Number.isFinite(aspect) || aspect <= 0) throw new RangeError("teapotGeometry: aspect must be positive and finite");
   const floatSize = Math.fround(size);
   if (!(floatSize > 0) || !Number.isFinite(floatSize)) {
     throw new RangeError("teapotGeometry: size must be representable as a positive finite float32 value");
@@ -151,8 +159,14 @@ export function teapotGeometry(options: TeapotGeometryOptions = {}): ParityMesh 
           length = Math.hypot(...normal);
         }
         if (length < 1e-12) throw new Error("teapotGeometry: degenerate patch cannot provide a normal");
+        if (aspect !== 1) {
+          // Inverse transpose for a vertical stretch, including pole normals.
+          normal = [normal[0], normal[1] / aspect, normal[2]];
+          length = Math.hypot(...normal);
+          if (!Number.isFinite(length) || length === 0) throw new RangeError("teapotGeometry: unrepresentable aspect");
+        }
         const x = point[0] * size;
-        const y = point[1] * size;
+        const y = point[1] * size * aspect;
         const z = point[2] * size;
         const offset = (row * (segments + 1) + column) * 3;
         floatPositions[offset] = x;
@@ -214,9 +228,10 @@ export function teapotGeometry(options: TeapotGeometryOptions = {}): ParityMesh 
     }
   };
 
-  const component = (materialIndex: number, profiles: readonly CubicProfile[]): void => {
+  const component = (materialIndex: number, profiles: readonly CubicProfile[], include = (_section: number) => true): void => {
     const start = indices.length;
     profiles.forEach((profile, section) => {
+      if (!include(section)) return;
       for (let quarter = 0; quarter < 4; quarter += 1) emit(revolution(profile, quarter), section, profiles.length, quarter, false);
     });
     groups.push({ start, count: indices.length - start, materialIndex });
@@ -227,14 +242,16 @@ export function teapotGeometry(options: TeapotGeometryOptions = {}): ParityMesh 
     groups.push({ start, count: indices.length - start, materialIndex });
   };
 
-  if (options.body ?? true) component(0, [
+  const body = options.body ?? true;
+  const base = options.base ?? body;
+  if (body || base) component(0, [
     [[0, -0.65], [0.02, -0.65], [0.06, -0.65], [0.08, -0.65]],
     [[0.08, -0.65], [0.58, -0.65], [0.78, -0.42], [0.78, -0.1]],
     [[0.78, -0.1], [0.78, 0.22], [0.6, 0.44], [0.48, 0.46]],
     [[0.48, 0.46], [0.48, 0.5], [0.52, 0.52], [0.52, 0.54]],
-  ]);
+  ], (section) => section === 0 ? base : body);
   if (options.lid ?? true) component(1, [
-    [[0.52, 0.54], [0.46, 0.58], [0.34, 0.59], [0.2, 0.59]],
+    [[options.fitLid === false ? 0.50 : 0.52, 0.54], [0.46, 0.58], [0.34, 0.59], [0.2, 0.59]],
     [[0.2, 0.59], [0.16, 0.6], [0.16, 0.69], [0.12, 0.7]],
     [[0.12, 0.7], [0.12, 0.75], [0.07, 0.76], [0, 0.76]],
   ]);
