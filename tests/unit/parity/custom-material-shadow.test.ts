@@ -80,7 +80,8 @@ describe("6.0: contact hardening reaches every a3d_shadow receiver (F5)", () => 
       const built = createCustomShaderMaterial(spec);
       expect(built.sources.glsl!.fragment).toContain("uniform vec4 u_shadowPcss;");
       expect(built.sources.glsl!.fragment).toContain("a3dForwardShadowFactorPcss(");
-      // The WebGPU twin reads the same value through the shared WGSL chunk.
+      // Both WebGPU receivers must include the same renderer-owned shadow functions exactly once.
+      expect(built.sources.wgsl!.fragment.split(A3D_SHADOW_WGSL.trim())).toHaveLength(2);
       expect(built.sources.wgsl!.fragment).toContain("aura.u_shadowPcss.x > 0.0");
       expect(compiledBindings(built).some((binding) => binding.name === "u_shadowPcss")).toBe(true);
       built.dispose();

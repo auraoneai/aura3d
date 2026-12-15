@@ -1,4 +1,4 @@
-import { shadowFragmentGLSL, shadowFragmentWGSL } from "../shadowSurface.js";
+import { shadowFragmentGLSL, shadowFragmentWGSL } from "../../materials/shadowSurface.js";
 
 export function punctualShadowFragmentGlsl(light: "point" | "spot", helper = false): string {
   const prefix = `u_${light}Shadow`;

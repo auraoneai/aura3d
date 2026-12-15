@@ -15,7 +15,7 @@ import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialRimSpec, AuraMaterialSpec, AuraTextureRef } from "./types.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { auraTextureRefTexture } from "./texture.js";
-import { A3D_SHADOW_WGSL } from "@aura3d/rendering";
+import { WGSL_SUN_SHADOW } from "../materials/shadowSurface.js";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
 
 /**
@@ -643,9 +643,6 @@ const WGSL_RIM = `fn a3dRim(n: vec3<f32>, v: vec3<f32>, color: vec3<f32>, power:
   let edge = exp2(clamp(power, 0.1, 16.0) * log2(max(1.0 - facing, 1e-4)));
   return color * (clamp(intensity, 0.0, 16.0) * edge);
 }`;
-
-/** The key light's shadow: the shared WGSL `a3d_shadow` chunk (fixed PCF, or contact hardening when the map carries it). */
-const WGSL_SUN_SHADOW = A3D_SHADOW_WGSL;
 
 /** Scene diffuse environment light, the WGSL form of the `a3d_ibl` chunk's `a3dEnvDiffuse`. */
 const WGSL_ENV_DIFFUSE = `fn a3dEnvShComponent(index: u32) -> f32 { return aura.u_a3dEnvSh[index / 4u][index % 4u]; }

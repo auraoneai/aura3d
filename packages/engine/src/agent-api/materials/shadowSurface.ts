@@ -1,5 +1,8 @@
 import { A3D_SHADOW_WGSL } from "@aura3d/rendering";
 
+/** Shared key-light receiver for the classic and shadow-only material stages. */
+export const WGSL_SUN_SHADOW = A3D_SHADOW_WGSL;
+
 export const SPECIAL_SURFACE_VERTEX_GLSL = `
 #define A3D_REQUIRES_VERTEX_NORMAL 1
 out vec3 vSpecialWorld;
@@ -42,7 +45,7 @@ void main() {
 }`;
 
 export const shadowFragmentWGSL = (output = "return vec4<f32>(aura.u_shadowColor, aura.u_shadowOpacity * clamp(1.0 - visibility, 0.0, 1.0));"): string => `
-${A3D_SHADOW_WGSL}
+${WGSL_SUN_SHADOW}
 fn specialShadowVisibility(world: vec3<f32>, normal: vec3<f32>, fragCoord: vec2<f32>) -> f32 {
   if (aura.u_shadowMapEnabled < 0.5) { return 1.0; }
   let clip = aura.u_shadowMapMatrix * vec4<f32>(world + normal * aura.u_shadowMapNormalBias, 1.0);

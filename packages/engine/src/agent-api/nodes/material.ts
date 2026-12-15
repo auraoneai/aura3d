@@ -3,7 +3,7 @@ import { combinedShadow, punctualShadowFragmentGlsl, punctualShadowFragmentWgsl 
 import { pbrHooks } from "./material.pbrHooks.js";
 import { velocityMaterial } from "./material.velocity.js";
 import { depthSurfaceKeys } from "./depthPreviewTarget.js";
-import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "./shadowSurface.js";
+import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "../materials/shadowSurface.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 // PRD-04 P2-10 (R15): presets record their defaulted fields via AURA_PRESET_DEFAULTS.
 
