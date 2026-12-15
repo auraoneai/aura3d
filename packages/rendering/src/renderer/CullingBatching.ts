@@ -99,7 +99,9 @@ export function cullExplicitRenderItems(
   /** 02-S5: receives culled items with `castShadow !== false`. */
   culledShadowCasters?: RenderItem[],
   /** threejs-parity L7/SG-10: `camera.layers.mask` — items outside are dropped. */
-  cameraLayerMask?: number
+  cameraLayerMask?: number,
+  /** The drawing renderer's flags (skinned draws: joint-box bounds under `A3D_QR_ANIMATION`). */
+  flags?: QrFlags
 ): readonly RenderItem[] {
   const passesLayers = (item: RenderItem): boolean =>
     cameraLayerMask === undefined || ((item.layerMask ?? 1) & cameraLayerMask) !== 0;
@@ -125,7 +127,7 @@ export function cullExplicitRenderItems(
       continue;
     }
     diagnostics.frustumTestedObjects += 1;
-    const bounds = explicitRenderItemWorldBounds(item);
+    const bounds = explicitRenderItemWorldBounds(item, flags);
     box[0] = bounds.min[0]; box[1] = bounds.min[1]; box[2] = bounds.min[2];
     box[3] = bounds.max[0]; box[4] = bounds.max[1]; box[5] = bounds.max[2];
     if (cull(box, 1, planes, verdict) === 0) {
@@ -157,20 +159,21 @@ export function culledCastersReachingView(
   culled: readonly RenderItem[],
   receivers: readonly RenderItem[],
   frustum: Frustum | undefined,
-  travel: readonly [number, number, number] | undefined
+  travel: readonly [number, number, number] | undefined,
+  flags?: QrFlags
 ): readonly RenderItem[] {
   if (culled.length === 0 || !frustum || !travel) return [];
   const length = Math.hypot(travel[0], travel[1], travel[2]);
   if (!Number.isFinite(length) || length === 0 || travel[1] / length > -1e-3) return [];
   const dir = [travel[0] / length, travel[1] / length, travel[2] / length] as const;
   let floorY = Infinity;
-  for (const item of receivers) floorY = Math.min(floorY, explicitRenderItemWorldBounds(item).min[1]);
+  for (const item of receivers) floorY = Math.min(floorY, explicitRenderItemWorldBounds(item, flags).min[1]);
   const planes = packFrustumPlanes(frustum.planes);
   const box = new Float64Array(6);
   const verdict = new Uint8Array(1);
   const kept: RenderItem[] = [];
   for (const item of culled) {
-    const b = explicitRenderItemWorldBounds(item);
+    const b = explicitRenderItemWorldBounds(item, flags);
     const reachY = Number.isFinite(floorY) ? Math.min(floorY, b.min[1]) : b.min[1];
     const t = Math.max(0, (b.max[1] - reachY) / -dir[1]);
     for (let axis = 0; axis < 3; axis += 1) {
@@ -183,10 +186,10 @@ export function culledCastersReachingView(
   return kept;
 }
 
-function explicitRenderItemWorldBounds(item: RenderItem): SceneBounds3 {
+function explicitRenderItemWorldBounds(item: RenderItem, flags?: QrFlags): SceneBounds3 {
   const modelMatrix = toMat4(item.modelMatrix ?? identityMat4(), "modelMatrix", item.label);
   if (item.skinning) {
-    const local = skinnedItemLocalBounds(item.geometry, item.skinning);
+    const local = skinnedItemLocalBounds(item.geometry, item.skinning, flags);
     return boundsFromLocal(local, modelMatrix, item.instanceTransforms);
   }
   return boundsFromLocal(item.geometry.bounds, modelMatrix, item.instanceTransforms);

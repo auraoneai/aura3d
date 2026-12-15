@@ -159,4 +159,15 @@ describe("T2.6 per-joint skinned bounds (CesiumMan, 50 clip-sampled poses)", () 
       expect(flagged.max[axis]!).toBeGreaterThanOrEqual(legacy.max[axis]! - 1e-6);
     }
   });
+
+  it("frame culling uses the drawing renderer's flags, not the module default (6.0: per-vertex skinning every frame)", async () => {
+    const { geometry, jointCount, poses } = await loadCesiumRig();
+    setRendererQrFlags(FLAGS_OFF);
+    const binding: SkinningPaletteBinding = { jointCount, matrices: poses[4]! };
+    // The explicit flags select the joint-box path even though the module default has no A3D_QR_ANIMATION.
+    const viaFlags = skinnedItemLocalBounds(geometry, binding, FLAGS_ON);
+    const jointBoxes = computeSkinnedGeometryBoundsFromJointBoxes(geometry, { jointCount, matrices: poses[4]! });
+    expect(viaFlags.min).toEqual(jointBoxes.min);
+    expect(viaFlags.max).toEqual(jointBoxes.max);
+  });
 });

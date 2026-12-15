@@ -10,11 +10,17 @@ import type { VertexAttributeSemantic, VertexFormat } from "../VertexFormat";
 import { computeSkinnedGeometryBounds, computeSkinnedGeometryBoundsFromJointBoxes } from "../SkinningBounds";
 import { paletteKeyOf } from "../SkinningUniforms";
 import { rendererQrFlags } from "./FrameGraph";
+import type { QrFlags } from "../contracts/core";
 import { toMat4 } from "./RenderShared";
 import { Bounds3 as SceneBounds3, identityMat4 } from "@aura3d/scene";
 
-export function skinnedItemLocalBounds(geometry: Geometry, skinning: SkinningPaletteBinding): Bounds3 {
-  if (rendererQrFlags().on("A3D_QR_ANIMATION")) {
+/**
+ * `flags` are the drawing renderer's (`rendererQrFlags(device)`). 6.0: without them the module-level default flags
+ * decided, which carry no `A3D_QR_ANIMATION` in an app, so frame culling fell to the exact per-vertex CPU skinning of
+ * every skinned draw on every frame (Iron Crown with a reflection probe, whose WebGPU frames are asynchronous: 60 to 30 fps).
+ */
+export function skinnedItemLocalBounds(geometry: Geometry, skinning: SkinningPaletteBinding, flags: QrFlags = rendererQrFlags()): Bounds3 {
+  if (flags.on("A3D_QR_ANIMATION")) {
     // T2.6 — per-joint AABBs keyed on `paletteKey`: two actors sharing one
     // geometry keep independent caches (E26); actors without a stamped
     // palette key fall back to their own geometry-keyed bucket — kept separate
