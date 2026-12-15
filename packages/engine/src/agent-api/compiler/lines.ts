@@ -129,11 +129,13 @@ const paritySpriteFeature: ShaderFeature = {
 let shaderFeaturesRegistered = false;
 
 /**
- * Registers the L6 chunks + features. Runs at module import: `handlers.ts`
- * imports the handler objects below, and registry activation stays gated on
- * `A3D_PARITY_LINES` (flag-off selects nothing, so other draws are untouched).
+ * Registers the L6 chunks + features. Runs at module import (this module is a lazy
+ * chunk loaded for line/points/sprite nodes), and `compiler/lensFlare.ts` calls it
+ * because its flare elements are `spriteMode` billboards that native WebGPU draws only
+ * through `prd15.paritySprite`. Registry activation stays gated on `A3D_PARITY_LINES`
+ * (flag-off selects nothing, so other draws are untouched). Idempotent.
  */
-function registerParityShaderFeatures(): void {
+export function registerParityShaderFeatures(): void {
   if (shaderFeaturesRegistered) return;
   shaderFeaturesRegistered = true;
 
