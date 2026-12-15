@@ -409,7 +409,8 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   if (look.post.vignette !== null) b.add(effects.vignette({ name: "vignette", intensity: look.post.vignette }));
   else b.add(effects.vignette({ name: "vignette" }));
   /* 6.0 uplift: GTAO at full strength (0.74 / 1.25 m -> 1.0 / 1.6 m) so rotor ducts, gate feet and canyon creases ground */
-  if (look.post.ao) b.add(effects.ambientOcclusion({ name: "gtao", intensity: 0.9, radius: 1.5, multiBounce: true }));
+  /* 6.0 pass 2: 0.9 -> 2.0, an exponent on visibility above 1 since 6.0: gate feet, rail posts, arches and canyon creases go deep */
+  if (look.post.ao) b.add(effects.ambientOcclusion({ name: "gtao", intensity: 2.0, radius: 1.5, multiBounce: true }));
   /* 6.0 uplift: full-strength contact shadows with longer rays (0.35 m / 0.68 -> 0.6 m / 1.0) so the hovering craft sits on the deck */
   if (look.post.contactShadows) b.add(effects.contactShadows({ length: 0.6, thickness: 0.1, steps: 16, intensity: 1 }));
   if (look.post.ssr !== null && look.post.ssr !== undefined) b.add(effects.screenSpaceReflections({ name: "ssr", intensity: look.post.ssr, maxDistance: 64, roughness: 0.1, thickness: 0.28 }));
