@@ -53,10 +53,13 @@ export const BZ_HDRI_GAIN = 7;
  * subterranean tactical contrast/saturation grade, vignette, and subtle film grain.
  */
 export const BZ_POST = {
-  ao: { intensity: 0.68, radius: 0.55 },
+  // 6.0 at production strength (was AO 0.68 / 0.55, contrast 1.16, saturation 0.86, vignette 0.36): GTAO darkens the
+  // wall-floor seams, door reveals, crate stacks and pilaster bases across a 3 m cell; the grade restores contrast the
+  // HDRI fill flattened, and a deeper vignette closes the corridor around the crosshair.
+  ao: { intensity: 1.45, radius: 0.85 },
   bloom: { threshold: 0.9, intensity: 0.3 },
-  grade: { contrast: 1.16, saturation: 0.86 },
-  vignette: 0.36,
+  grade: { contrast: 1.26, saturation: 0.94 },
+  vignette: 0.46,
   grain: 0.03,
   toneMapping: "agx"
 } as const;

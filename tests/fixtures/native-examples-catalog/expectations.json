@@ -3089,7 +3089,7 @@
       },
       "source": {
         "path": "apps/showcase-bunker-zero/src/main.ts",
-        "sha256": "73fc27a98dedbe1edb9b39cdfc70a87f1903f4cd3ca50e4776543fe4dfeb2d93"
+        "sha256": "d31429bab9a04776a79930d628c603688e5304d63b2fdef982548413baeaf750"
       },
       "sourceDependencies": [
         {
@@ -3098,7 +3098,7 @@
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/look.ts",
-          "sha256": "86f6770eb44ee2728ee7cf9155fc009135f3a3023ba891e185f634725972532e"
+          "sha256": "af4a303a80bd7e29f2f567c1375324c7e5cb912da35b6fefd1324442f0d543bb"
         },
         {
           "path": "apps/showcase-bunker-zero/src/art/motion.ts",
@@ -3440,11 +3440,11 @@
         },
         {
           "path": "apps/showcase-iron-crown/src/game/look.ts",
-          "sha256": "04d429f5e4fd1180528d95fca68813a30681f94d74b5f3945fbd33a2a9f249b0"
+          "sha256": "65c1a238f62707ecdfbb86e2b49c415d899b0b9743cb3c5a7ef30a1df69f9398"
         },
         {
           "path": "apps/showcase-iron-crown/src/game/arena.ts",
-          "sha256": "db0bc019ae3561bea06cf9bb2b6fbc99156393fa03b6bb95eba3e1d9e4826305"
+          "sha256": "da68f7027d528c52b29926f640da44f05714372123dca627729331188520a73a"
         },
         {
           "path": "apps/showcase-iron-crown/src/game/originalLook.ts",
