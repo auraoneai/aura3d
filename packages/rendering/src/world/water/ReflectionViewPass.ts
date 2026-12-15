@@ -59,11 +59,12 @@ export function planReflection(ctx: FrameContributorContext, request: Reflection
   const fwd: Vector3 = [-v[2]!, -v[6]!, -v[10]!];
   const up: Vector3 = [v[1]!, v[5]!, v[9]!];
   const target: Vector3 = [eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]];
-  if (Math.abs(eye[1] - request.planeY) < 1e-5 || camera.projection === "orthographic") return null;
+  if (Math.abs(eye[1] - request.planeY) < 1e-5) return null;
   const mirror = computePlanarMirrorCamera(eye, target, up, { point: [0, request.planeY, 0], normal: [0, 1, 0] });
   const projection = Float32Array.from(camera.projectionMatrix);
   // Account for the horizontal flip when the eye has an asymmetric frustum.
-  projection[8] = -projection[8]!;
+  const offset = camera.projection === "orthographic" ? 12 : 8;
+  projection[offset] = -projection[offset]!;
   // The reflection pass uses standard OpenGL clip coordinates.
   for (const i of [2, 6, 10, 14]) {
     const z = camera.depth?.projectionClipRange === "zero-to-one" ? 2 * projection[i]! - projection[i+1]! : projection[i]!;

@@ -60,6 +60,22 @@ describe("R187 oriented planar captures", () => {
     parent.dispose();
   });
 
+  it("samples owned GPU targets without synchronous readback and retires both textures", () => {
+    const device = new MockRenderDevice();
+    device.readPixels = () => { throw new Error("No synchronous readback"); };
+    const mirror = new PlanarReflectionCapture(device, 0, { resolution: 8 });
+    const glass = new GlassRefractionCapture(device, { resolution: 8 });
+    const reflected = mirror.captureTexture(() => {}, [0,2,3], [0,0,0], [0,1,0], perspectiveMat4(Math.PI/3,1,0.1,100));
+    const refracted = glass.captureTexture(() => {}, { thickness: 1, roughness: 0 });
+    expect(refracted.transmittance).toBeCloseTo(Math.exp(-0.35));
+    expect(reflected.texture).not.toBe(refracted.texture);
+    expect(device.getRenderTarget()).toBeNull();
+    mirror.dispose();
+    glass.dispose();
+    expect(reflected.texture.disposed).toBe(true);
+    expect(refracted.texture.disposed).toBe(true);
+  });
+
   it("packs a vertical receiver and stochastic GGX selection in the native uniforms", () => {
     const options = reflectionFields({ mirrorIds: ["vertical"], stochastic: true });
     const selection = ssrReceivers({ ...options, mirrorReceivers: [mirrorReceiver(Float32Array.from(identity))] }, identity);

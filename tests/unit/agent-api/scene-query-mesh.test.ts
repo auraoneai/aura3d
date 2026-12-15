@@ -307,8 +307,10 @@ describe("exact scene queries", () => {
     const anonymous = { kind: "batched" as const, name: "anonymous-batch", maxInstances: 1, geometries: [triangle], instances: [{}] };
     const named = { kind: "batched" as const, name: "named-batch", runtime: { id: "named-batch" }, position: [4, 0, 0] as const, maxInstances: 1, geometries: [triangle], instances: [{}] };
     const parent = { kind: "group" as const, runtime: { id: "batch-parent" }, position: [3, 0, 0] as const, visible: false, children: [anonymous, named] };
+    // Keep both members in frame through the final move to x=10. The production camera now
+    // culls offscreen batches before submission, independently of the ancestor's visibility.
     const snapshot = {
-      nodes: [parent], camera: { mode: "orbit", position: [0, 4, 10], target: [0, 0, 0] }, background: "#000000", diagnostics: { enabled: false }
+      nodes: [parent], camera: { mode: "orbit", position: [5, 4, 25], target: [5, 0, 0] }, background: "#000000", diagnostics: { enabled: false }
     } as unknown as AuraSceneSnapshot;
     const renderSnapshot = { ...snapshot, nodes: flattenTaggingMountedRoots(snapshot.nodes, flattenNodesWithLineWorldMatrices) };
     const flags = resolveQrFlags({ options: { A3D_QR_COMPILER: true, A3D_PARITY_BATCHING: true, A3D_QR_CORE: false } });

@@ -90,6 +90,19 @@ describe("staged generated WebGPU point source", () => {
     expect(program.vertex.indexOf("a3dPointCenterInSceneClip(clip)")).toBeLessThan(program.vertex.indexOf("a3dPointExpandSceneClip(clip, pointCorner"));
   });
 
+  it.each([400, 800])("packs the custom point cap and applies it at target height %i", height => {
+    const source = pointSource(1);
+    expect(source.vertex).toContain("uniform float u_pointMaxScreen;");
+    expect(source.vertex).toContain("min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y)");
+    const bytes = packGeneratedUnlitMaterialUniforms(new Map<string, UniformValue>([["u_pointSize", 2], ["u_pointMaxScreen", 0.08]]));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const offset = GENERATED_UNLIT_MATERIAL_OFFSETS.pointRaster!;
+    const cap = view.getFloat32(offset + 12, true);
+    const diameter = (depth: number) => Math.min(view.getFloat32(offset, true) * 0.5 * height / depth, cap * height);
+    expect(diameter(1)).toBeCloseTo(height * 0.08);
+    expect(diameter(40)).toBeCloseTo(height / 40);
+  });
+
   it("rejects point-raster parameters that collapse or overflow at shader precision", () => {
     const valid = { size: 12, targetHeight: 1080, viewportWidth: 640.5, viewportHeight: 360, attenuated: true };
     expect(() => validateNativePointRasterInputs(valid)).not.toThrow();

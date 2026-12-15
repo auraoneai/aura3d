@@ -32,6 +32,12 @@ import { computeStereoEyes } from "../stereoMath.js";
 import { isAuraCameraArrayNode, isAuraCameraStereoNode, isAuraCubeCameraNode, type AuraCameraArrayNode, type AuraCameraStereoNode, type AuraCubeCameraNode } from "../nodes/cameras.js";
 import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, type AuraGlassSurfaceNode, type AuraMirrorSurfaceNode } from "../nodes/surfaces.js";
 
+import { surfaceFrame } from "./paneProjection.js";
+import { localMatrixOf } from "../sceneGraph.js";
+import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
+import { worldTransformOf } from "./sceneGraph.js";
+export { glassPaneViewProjection } from "./paneProjection.js";
+
 export interface ProductionParitySurfaces {
   /**
    * Runs this frame's cube-camera and mirror captures and returns the source
@@ -69,12 +75,6 @@ interface GlassState {
   readonly resolution: number;
   readonly absorption: number;
 }
-
-import { surfaceFrame } from "./paneProjection.js";
-import { localMatrixOf } from "../sceneGraph.js";
-import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
-import { worldTransformOf } from "./sceneGraph.js";
-export { glassPaneViewProjection } from "./paneProjection.js";
 
 const rectangle = [[0,0], [1,0], [1,1], [0,0], [1,1], [0,1]] as const;
 
@@ -326,7 +326,7 @@ export function createProductionParitySurfaces(
       throw new Error("WEBGPU_PROBE_CAPTURE_ASYNC_REQUIRED: configure frameMode as async for cube camera capture");
     }
     const baseItems = (): readonly RenderItem[] => [
-      ...(source.collectRenderItems?.() ?? source.renderItems ?? [])
+      ...(source.collectRenderItems?.() ?? []), ...(source.renderItems ?? [])
     ];
     const { eye: mainEye } = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
 
@@ -418,10 +418,13 @@ export function createProductionParitySurfaces(
               environmentLighting: source.environmentLighting, environmentFog: source.environmentFog,
               frustumCulling: source.frustumCulling
             };
+            const direct = renderer.device.kind === "webgpu";
+            let transmission = 1;
             let result;
             if (node.surface === "mirror") {
               const state = ensureMirror(node, key);
-              result = state.capture.capture(frame => {
+              const capture = direct ? state.capture.captureTexture.bind(state.capture) : state.capture.capture.bind(state.capture);
+              result = capture(frame => {
                 renderer.render({ ...scene, renderTarget: frame.renderTarget, cameraPosition: [...frame.mirror.eye] }, {
                   viewProjectionMatrix: frame.viewProjectionMatrix, viewMatrix: frame.viewMatrix,
                   projectionMatrix: frame.oblique.projectionMatrix
@@ -429,24 +432,31 @@ export function createProductionParitySurfaces(
               }, eye, pane.target, pane.vertical, pane.projectionMatrix, { point: pane.centre, normal: pane.normal });
               if (ids?.includes(name)) receivers.set(name, mirrorReceiver(pane.modelMatrix));
             } else {
+              const resolution = direct ? Math.max(1, Math.round(node.resolution / (1 + 8 * node.roughness))) : node.resolution;
               let state = glasses.get(key);
-              if (state && (state.resolution !== node.resolution || state.absorption !== node.absorption)) {
+              if (state && (state.resolution !== resolution || state.absorption !== node.absorption)) {
                 state.capture.dispose();
                 glasses.delete(key);
                 state = undefined;
               }
               if (!state) {
                 state = {
-                  capture: new GlassRefractionCapture(renderer.device, { resolution: node.resolution, absorption: node.absorption, label: `${name}-glass` }),
-                  resolution: node.resolution, absorption: node.absorption
+                  capture: new GlassRefractionCapture(renderer.device, { resolution, absorption: node.absorption, label: `${name}-glass` }),
+                  resolution, absorption: node.absorption
                 };
                 glasses.set(key, state);
               }
-              result = state.capture.capture(renderTarget => {
+              const render = (renderTarget: import("@aura3d/rendering").RenderTarget) => {
                 renderer.render({ ...scene, renderTarget, cameraPosition: [...eye] }, {
                   viewProjectionMatrix: pane.viewProjection, viewMatrix: pane.viewMatrix, projectionMatrix: pane.projectionMatrix
                 });
-              }, { thickness: node.thickness, roughness: node.roughness });
+              };
+              const optics = { thickness: node.thickness, roughness: node.roughness };
+              if (direct) {
+                const sampled = state.capture.captureTexture(render, optics);
+                transmission = sampled.transmittance;
+                result = sampled;
+              } else result = state.capture.capture(render, optics);
             }
             const triangles = node.geometry ?? rectangle;
             const signature = JSON.stringify([triangles, pane.uv(0, 0), pane.uv(0, 1)]);
@@ -463,12 +473,14 @@ export function createProductionParitySurfaces(
               shapes.set(key, shape);
             }
             const mirror = node.surface === "mirror";
+            const [r, g, b, a] = node.tint === undefined ? [1, 1, 1, 1] as const : colorToLinearRgba(node.tint);
             items.push({
               geometry: shape.geometry, modelMatrix: pane.modelMatrix, includeInAutoFrame: false,
               material: new TexturedUnlitMaterial({
                 name: name + (mirror ? " planar mirror" : " refractor glass"), texture: result.texture,
                 renderState: { cullMode: "none" },
-                ...(node.tint !== undefined ? { color: colorToLinearRgba(node.tint) } : {})
+                color: [r * transmission, g * transmission, b * transmission, a],
+                ...(direct ? { textureTransform: { offset: [0, 1] as const, scale: [1, -1] as const } } : {})
               }),
               label: name + (mirror ? " planar mirror sampling live mirror target r" : " glass sampling its self-captured thickness-tinted refraction r") + result.revision
             });

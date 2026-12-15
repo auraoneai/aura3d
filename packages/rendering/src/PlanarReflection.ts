@@ -97,10 +97,11 @@ export function computeObliqueClipProjection(
   if (!Number.isFinite(clipBias) || clipBias < 0) throw new RangeError("Oblique clipBias must be finite and non-negative.");
   const m = [...projectionMatrix];
   const sign = (value: number): number => (value >= 0 ? 1 : -1);
-  const qx = (sign(clipPlane[0]!) + m[8]!) / m[0]!;
-  const qy = (sign(clipPlane[1]!) + m[9]!) / m[5]!;
-  const qz = -1;
-  const qw = (1 + m[10]!) / m[14]!;
+  const orthographic = m[15] === 1 && m[11] === 0 && m[10]! < 0;
+  const qx = (sign(clipPlane[0]!) + (orthographic ? -m[12]! : m[8]!)) / m[0]!;
+  const qy = (sign(clipPlane[1]!) + (orthographic ? -m[13]! : m[9]!)) / m[5]!;
+  const qz = orthographic ? (1 - m[14]!) / m[10]! : -1;
+  const qw = orthographic ? 1 : (1 + m[10]!) / m[14]!;
   if (![qx, qy, qz, qw].every(Number.isFinite)) {
     throw new RangeError("Oblique clip projection is degenerate for this projection matrix.");
   }
@@ -115,8 +116,8 @@ export function computeObliqueClipProjection(
   ];
   m[2] = scaled[0];
   m[6] = scaled[1];
-  m[10] = scaled[2] + 1 - clipBias;
-  m[14] = scaled[3];
+  m[10] = scaled[2] - m[11]! - clipBias;
+  m[14] = scaled[3] - m[15]!;
   return { projectionMatrix: m, clipPlane };
 }
 
@@ -296,7 +297,7 @@ export interface PlanarReflectionCaptureResult {
 }
 
 /**
- * Renderer-owned mirror path for one horizontal reflector plane.
+ * Renderer-owned mirror path for one movable reflector plane.
  *
  * Owns the mirror render target, binds the oblique near-plane clip
  * projection for every capture, and exposes the mirrored scene color as a
@@ -362,6 +363,14 @@ export class PlanarReflectionCapture {
     };
   }
 
+  /** Sample the owned target directly on devices without synchronous readback. */
+  captureTexture(...args: Parameters<PlanarReflectionCapture["capture"]>) {
+    const [render, ...camera] = args;
+    const frame = this.computeFrame(...camera);
+    const texture = captureTarget(this.device, this.target, this.resolution, this.clearColor, () => render(frame), () => this.target.colorTexture);
+    return { texture, revision: ++this.revision };
+  }
+
   capture(
     renderScene: PlanarReflectionSceneRenderer,
     eye: Vector3,
@@ -371,7 +380,8 @@ export class PlanarReflectionCapture {
     plane: WorldPlane = { point: [0, this.planeY, 0], normal: [0, 1, 0] }
   ): PlanarReflectionCaptureResult {
     const frame = this.computeFrame(eye, target, up, projectionMatrix, plane);
-    const pixels = capturePixels(this.device, frame.renderTarget, this.resolution, this.clearColor, () => renderScene(frame));
+    const pixels = captureTarget(this.device, frame.renderTarget, this.resolution, this.clearColor, () => renderScene(frame),
+      () => this.device.readPixels(0, 0, this.resolution, this.resolution));
     const pixelHash = hashPixels(pixels);
     const changedPixelCount = this.previousPixels ? countChangedPixels(this.previousPixels, pixels) : pixels.length / 4;
     this.previousPixels = new Uint8Array(pixels);
@@ -494,6 +504,15 @@ export class GlassRefractionCapture {
     });
   }
 
+  /** Direct texture path. The consuming material applies transmittance.
+   * Use a reduced capture grid for the roughness footprint on this path. */
+  captureTexture(render: GlassRefractionSceneRenderer, options: { readonly thickness: number; readonly roughness: number }) {
+    this.assertAlive();
+    const params = resolveGlassRefractionParams({ ...options, absorption: this.absorption, maxBlurTexels: this.maxBlurTexels });
+    const texture = captureTarget(this.device, this.target, this.resolution, this.clearColor, () => render(this.target), () => this.target.colorTexture);
+    return { texture, transmittance: params.transmittance, revision: ++this.revision };
+  }
+
   capture(
     renderScene: GlassRefractionSceneRenderer,
     options: { readonly thickness: number; readonly roughness: number }
@@ -505,7 +524,8 @@ export class GlassRefractionCapture {
       absorption: this.absorption,
       maxBlurTexels: this.maxBlurTexels,
     });
-    const scenePixels = capturePixels(this.device, this.target, this.resolution, this.clearColor, () => renderScene(this.target));
+    const scenePixels = captureTarget(this.device, this.target, this.resolution, this.clearColor, () => renderScene(this.target),
+      () => this.device.readPixels(0, 0, this.resolution, this.resolution));
     const blurred = boxBlurPixels(scenePixels, this.resolution, this.resolution, Math.round(params.blurRadiusTexels));
     const output = applyTransmittance(blurred, params.transmittance);
     const tintedPixelCount = countChangedPixels(scenePixels, output);
@@ -565,8 +585,8 @@ function validateClearColor(value: readonly [number, number, number, number]): r
 
 const capturing = new WeakSet<RenderTarget>();
 
-function capturePixels(device: RenderDevice, target: RenderTarget, size: number,
-  color: readonly [number, number, number, number], render: () => void): Uint8Array {
+function captureTarget<T>(device: RenderDevice, target: RenderTarget, size: number,
+  color: readonly [number, number, number, number], render: () => void, consume: () => T): T {
   if (capturing.has(target)) throw new Error("Recursive planar capture");
   const previous = device.getRenderTarget?.() ?? null;
   capturing.add(target);
@@ -581,7 +601,7 @@ function capturePixels(device: RenderDevice, target: RenderTarget, size: number,
     }
     render();
     device.setRenderTarget(target);
-    return device.readPixels(0, 0, size, size);
+    return consume();
   } finally {
     capturing.delete(target);
     device.setRenderTarget(previous);
