@@ -10,7 +10,8 @@
  *   `extrudePolygonMesh` swept delta/canard airfoils, and `stratifiedCliffMesh` slag headwalls.
  * - WebGPU-clean physical materials: `material.physical` (`opacity: 0.42, clearcoat: 1, ior: 1.52`,
  *   `castShadow: false`) for tinted canopies & cryo shields, `clearcoat: 0, sheen: 0` on all
- *   instanced batches, and `practical: true` on every emissive surface (`emissiveIntensity > 0.1`).
+ *   instanced batches, and `practical: true` on every emissive surface (`emissiveIntensity > 0.1`). 6.0 uplift: every emissive
+ *   here is 2.2x its 5.9 value so practicals clear the 0.9 bloom threshold and glow.
  */
 import {
   game,
@@ -276,7 +277,7 @@ export const MAT_AFTERBURNER_PLASMA: AuraMaterialSpec = material.emissive({
   name: "td rear afterburner plasma",
   color: "#ff6a14",
   emissive: "#ff580c",
-  emissiveIntensity: 1.55,
+  emissiveIntensity: 3.41,
   roughness: 0.18,
   practical: true
 });
@@ -285,7 +286,7 @@ export const MAT_AFTERBURNER_CYAN: AuraMaterialSpec = material.emissive({
   name: "td rear cryo afterburner",
   color: "#18c8ff",
   emissive: "#0eb8ff",
-  emissiveIntensity: 1.5,
+  emissiveIntensity: 3.3,
   roughness: 0.18,
   practical: true
 });
@@ -294,7 +295,7 @@ export const MAT_TAIL_STROBE_RED: AuraMaterialSpec = material.emissive({
   name: "td tail navigation strobe",
   color: "#ff244c",
   emissive: "#ff1c40",
-  emissiveIntensity: 1.45,
+  emissiveIntensity: 3.19,
   roughness: 0.2,
   practical: true
 });
@@ -303,7 +304,7 @@ export const MAT_FURNACE_MOLTEN: AuraMaterialSpec = material.emissive({
   name: "td molten slag core",
   color: "#ff6e1a",
   emissive: "#ff5c12",
-  emissiveIntensity: 1.85,
+  emissiveIntensity: 4.07,
   roughness: 0.2,
   clearcoat: 0,
   sheen: 0,
@@ -314,7 +315,7 @@ export const MAT_CRYO_CORE: AuraMaterialSpec = material.emissive({
   name: "td cryo coolant core",
   color: "#22ccff",
   emissive: "#16bef5",
-  emissiveIntensity: 1.7,
+  emissiveIntensity: 3.74,
   roughness: 0.16,
   clearcoat: 0,
   sheen: 0,
@@ -325,7 +326,7 @@ export const MAT_BOOST_AMBER: AuraMaterialSpec = material.emissive({
   name: "td turbo boost chevron",
   color: "#ffb800",
   emissive: "#ffa014",
-  emissiveIntensity: 1.75,
+  emissiveIntensity: 3.85,
   roughness: 0.18,
   clearcoat: 0,
   sheen: 0,
@@ -336,7 +337,7 @@ export const MAT_BEACON_STROBE: AuraMaterialSpec = material.emissive({
   name: "td foundry warning beacon",
   color: "#ff3b1f",
   emissive: "#ff3018",
-  emissiveIntensity: 1.65,
+  emissiveIntensity: 3.63,
   roughness: 0.2,
   clearcoat: 0,
   sheen: 0,
@@ -517,7 +518,7 @@ export const MAT_BATCH_HOLO_FRAME: AuraMaterialSpec = (() => {
     texture: telemetry,
     emissive: "#8ae0ff",
     emissiveMap: telemetry,
-    emissiveIntensity: 1.45,
+    emissiveIntensity: 3.19,
     roughness: 0.24,
     metalness: 0.18,
     clearcoat: 0,
@@ -530,7 +531,7 @@ export const MAT_LASER_BOLT: AuraMaterialSpec = material.emissive({
   name: "td plasma laser bolt",
   color: "#ff5c26",
   emissive: "#ff4d1f",
-  emissiveIntensity: 1.95,
+  emissiveIntensity: 4.29,
   roughness: 0.12,
   clearcoat: 0,
   sheen: 0,
@@ -558,7 +559,7 @@ export const MAT_DRONE_EMISSIVE_TRIM: AuraMaterialSpec = material.emissive({
   name: "td drone plasma strobe trim",
   color: "#ffffff",
   emissive: "#ffffff",
-  emissiveIntensity: 1.55,
+  emissiveIntensity: 3.41,
   roughness: 0.18,
   practical: true
 });
@@ -567,7 +568,7 @@ export const MAT_BATCH_EMISSIVE_GLOW: AuraMaterialSpec = material.emissive({
   name: "td batched foundry emissive",
   color: "#ffffff",
   emissive: "#ffffff",
-  emissiveIntensity: 1.72,
+  emissiveIntensity: 3.78,
   roughness: 0.18,
   clearcoat: 0,
   sheen: 0,

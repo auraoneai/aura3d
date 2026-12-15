@@ -365,7 +365,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {
@@ -962,7 +962,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {
@@ -1426,7 +1426,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {
@@ -1841,7 +1841,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {
@@ -2351,7 +2351,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {
@@ -2808,7 +2808,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {
@@ -3333,7 +3333,7 @@
           },
           {
             "node": "sun-gate-ring",
-            "emissiveIntensity": 0.9,
+            "emissiveIntensity": 2.4,
             "practical": true
           },
           {

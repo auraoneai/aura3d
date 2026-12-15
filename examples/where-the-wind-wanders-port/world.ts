@@ -734,14 +734,17 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
     const post = lookPostFor(options.daylightKey ?? 0);
     const duskBoot = isDuskKey(options.daylightKey ?? 0);
     builder
-      .add(effects.fog({ name: "valley-fog", mode: "linear", color: "#cfe4dc", near: 165, far: 520, maxOpacity: 0.24 }))
+      // 6.0 uplift: atmospheric valley haze under the 5.9 view-depth linear fog: it starts at 90 m, so the far bank,
+      // windmill ridge and hills layer back into blue-green air instead of only the horizon fading
+      .add(effects.fog({ name: "valley-fog", mode: "linear", color: "#cfe4dc", near: 90, far: 480, maxOpacity: 0.34 }))
       .add(effects.bloom({ name: "bloom", ...post.bloom, knee: 0.35, clampLuminance: 8 }))
       .add(effects.colorGrade({ name: "grade", ...post.grade, temperature: duskBoot ? 0.12 : 0.07, shadows: [0.97, 0.99, 1.03], highlights: [1.03, 1.01, 0.97] }))
       .add(effects.vignette({ name: "vignette", ...post.vignette }));
     if (options.quality !== "low") {
-      builder.add(effects.contactShadows({ length: 0.28, thickness: 0.05, steps: 16, intensity: 0.65, lights: "sun" }));
-      builder.add(effects.ambientOcclusion({ name: "valley-ao", intensity: 0.42, radius: 0.72, multiBounce: true }));
-      builder.add(effects.screenSpaceReflections({ name: "tarn-ssr", intensity: 0.12, maxDistance: 32, roughness: 0.16, thickness: 0.25 }));
+      // 6.0 uplift: production-strength grounding (contact shadows, GTAO on the cottage, fences, props and grass roots)
+      builder.add(effects.contactShadows({ length: 0.6, thickness: 0.12, steps: 16, intensity: 1, lights: "sun" }));
+      builder.add(effects.ambientOcclusion({ name: "valley-ao", intensity: 1.5, radius: 1.4, falloff: 0.8, multiBounce: false }));
+      builder.add(effects.screenSpaceReflections({ name: "tarn-ssr", intensity: 0.3, maxDistance: 32, roughness: 0.16, thickness: 0.25 }));
       const bootShafts = shaftPatch(DAYLIGHT_KEYS[options.daylightKey ?? 0]?.godRays ?? 0);
       if (bootShafts) {
         builder.add(effects.godRays({ name: "meadow-shafts", source: "sun", intensity: bootShafts.intensity, decay: 0.94, samples: 48, color: "#ffe7bd", density: bootShafts.godRayDensity, medium: 0.16 }));

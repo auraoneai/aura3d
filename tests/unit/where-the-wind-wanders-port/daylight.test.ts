@@ -130,6 +130,6 @@ describe("GU47 phase 3 daylight", () => {
     expect(lookPostFor(0)).toBe(DAY_POST);
     expect(lookPostFor(5)).toBe(DUSK_POST);
     expect(DAY_POST.bloom.threshold).toBeGreaterThan(DUSK_POST.bloom.threshold);
-    expect(DUSK_POST.grade).toEqual({ contrast: 1.1, saturation: 1.14, exposure: 1.05 });
+    expect(DUSK_POST.grade).toEqual({ contrast: 1.14, saturation: 1.14, exposure: 1.05 });
   });
 });

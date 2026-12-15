@@ -273,7 +273,13 @@ void main() {
   gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
 }`;
 
+/*
+ * 6.0 uplift: the slate board takes the shared sun-shadow include (`a3d_shadow`, field finding F5) so the orbs, ball,
+ * coils and pylons cast onto it, and each 4 m slate is a raised tile (3 cm proud of its seams and lane grooves) bent into
+ * the shading normal through the screen-space surface gradient, so the key's specular and the SSR break on every seam.
+ */
 const DECK_FRAGMENT = /* glsl */ `
+#include <a3d_shadow>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vTone;
@@ -297,6 +303,12 @@ void main() {
   float laneLine = 1.0 - smoothstep(0.022, 0.022 + fwx * 1.5, xl);
   float seam = max(acrossLine, laneLine * 0.85) * up;
   base *= 1.0 - 0.34 * seam;
+  float slateH = 0.03 * up * (1.0 - smoothstep(0.86, 1.0, seamZ)) * smoothstep(0.0, 0.1, xl) * (1.0 - smoothstep(0.15, 0.5, fwz));
+  vec3 bdx = dFdx(vWorld), bdy = dFdy(vWorld);
+  vec3 br1 = cross(bdy, N), br2 = cross(N, bdx);
+  float bdet = dot(bdx, br1);
+  N = normalize(abs(bdet) * N - sign(bdet) * (dFdx(slateH) * br1 + dFdy(slateH) * br2) + N * 1e-7);
+  float sun = a3dSunShadowAuto(vWorld, N);
 
   float dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.42 - uDrift * 2.6) * 0.85;
   float field = dipolePhase + cos(vLocal.z * 0.28 + vWorld.x * 0.9 - uDrift * 1.9) * 0.65;
@@ -310,8 +322,8 @@ void main() {
 
   vec3 L = normalize(vec3(-0.35, 0.82, 0.45));
   vec3 H = normalize(L + V);
-  float lit = 0.78 + 0.24 * max(dot(N, L), 0.0);
-  float spec = pow(max(dot(N, H), 0.0), 84.0) * 0.55 * up;
+  float lit = 0.62 + 0.44 * max(dot(N, L), 0.0) * mix(0.3, 1.0, sun);
+  float spec = pow(max(dot(N, H), 0.0), 84.0) * 0.7 * up * sun;
   float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
   vec3 col = base * lit + conduitGlow + vRefl * (0.09 + 0.58 * fres) * up + vec3(0.94, 0.97, 1.0) * spec;
   outColor = vec4(mix(col, vFog.rgb, vFog.a), 1.0);
@@ -462,6 +474,7 @@ void main() {
 /* ------------------------------------------------------------------ Exported Specs */
 
 export const deckSpec = (): CustomSpec => ({
+  receiveShadow: true,
   glsl: { vertex: DECK_VERTEX, fragment: DECK_FRAGMENT },
   wgsl: { vertex: DECK_VERTEX_WGSL, fragment: DECK_FRAGMENT_WGSL },
   uniforms: {

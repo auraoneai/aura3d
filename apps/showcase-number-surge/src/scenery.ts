@@ -296,7 +296,13 @@ const towerSpec = (windows: number, corners: number, base: string): CustomSpec =
 
 /* ------------------------------------------------------------ road deck and neon strips (replace the flat road look) */
 
+/*
+ * 6.0 uplift: the deck takes the shared sun-shadow include (`a3d_shadow`, field finding F5) so the ball, gates and
+ * gantries cast onto it, and each 1.85 x 2 m deck panel is a raised tile with bevelled seams 3 cm deep: a procedural
+ * height bent into the shading normal through the screen-space surface gradient, so the key's specular rakes the seams.
+ */
 const DECK_FRAGMENT = /* glsl */ `
+#include <a3d_shadow>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -307,15 +313,23 @@ void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(nsSunDir);
-  vec3 H = normalize(L + V);
   vec2 g = vec2(vLocal.x / 1.85, vLocal.z / 2.0);
   vec2 w = fwidth(g) * 1.1;
   vec2 a = abs(fract(g - 0.5) - 0.5) / max(w, vec2(1e-4));
   float line = 1.0 - min(min(a.x, a.y), 1.0);
+  vec2 pf = fract(g);
+  float detail = 1.0 - smoothstep(0.12, 0.4, max(w.x, w.y));
+  float tileH = 0.03 * detail * smoothstep(0.0, 0.07, pf.x) * (1.0 - smoothstep(0.93, 1.0, pf.x)) * smoothstep(0.0, 0.07, pf.y) * (1.0 - smoothstep(0.93, 1.0, pf.y));
+  vec3 bdx = dFdx(vWorld), bdy = dFdy(vWorld);
+  vec3 br1 = cross(bdy, N), br2 = cross(N, bdx);
+  float bdet = dot(bdx, br1);
+  N = normalize(abs(bdet) * N - sign(bdet) * (dFdx(tileH) * br1 + dFdy(tileH) * br2) + N * 1e-7);
+  vec3 H = normalize(L + V);
+  float sun = a3dSunShadowAuto(vWorld, N);
   float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.6);
-  float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.42;
+  float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.62 * sun;
   float laneRail = exp(-abs(abs(vWorld.x) - 1.55) * 5.5);
-  vec3 col = nsBase * (0.78 + 0.34 * max(dot(N, L), 0.0));
+  vec3 col = nsBase * (0.62 + 0.5 * max(dot(N, L), 0.0) * mix(0.35, 1.0, sun));
   col += nsLine * line * 0.22;
   col += nsLine * laneRail * 0.14;
   col += vec3(0.95, 0.88, 1.0) * spec;
@@ -325,6 +339,7 @@ void main() {
 }`;
 
 export const deckSpec = (base: Rgb, line: Rgb, sunDir: Rgb = [-0.42, 0.72, 0.48]): CustomSpec => ({
+  receiveShadow: true,
   glsl: { vertex: LIT_VERTEX(false), fragment: DECK_FRAGMENT },
   wgsl: { vertex: litVertexWgsl(false), fragment: DECK_FRAGMENT_WGSL },
   uniforms: {

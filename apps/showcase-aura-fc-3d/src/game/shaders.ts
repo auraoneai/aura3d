@@ -422,7 +422,7 @@ void main() {
 
   float goalWave = goalFlash * (0.55 + 0.45 * sin(along * 0.8 - uTime * 16.0));
   float energy = clamp((ribbonA * 0.72 + ribbonB * 0.34 + goalWave) * segDivider, 0.0, 1.4);
-  vec3 panel = mix(baseColor * 0.55, accentColor * (1.25 + goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
+  vec3 panel = mix(baseColor * 0.55, accentColor * (2.4 + goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
   vec3 housing = vec3(0.03, 0.045, 0.06);
   outColor = vec4(mix(housing, panel, bezel), 1.0);
 }`;
@@ -451,7 +451,7 @@ void main() {
 
   let goalWave = aura.u_goalFlash * (0.55 + 0.45 * sin(along * 0.8 - aura.u_time * 16.0));
   let energy = clamp((ribbonA * 0.72 + ribbonB * 0.34 + goalWave) * segDivider, 0.0, 1.4);
-  let panel = mix(aura.u_baseColor * 0.55, aura.u_accentColor * (1.25 + aura.u_goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
+  let panel = mix(aura.u_baseColor * 0.55, aura.u_accentColor * (2.4 + aura.u_goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
   let housing = vec3<f32>(0.03, 0.045, 0.06);
   return vec4<f32>(mix(housing, panel, bezel), 1.0);
 }`);

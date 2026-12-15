@@ -48,6 +48,8 @@ export interface ToyboxWorldPalette {
   readonly fog: string;
   readonly fogLow: string;
   readonly sunTint: string;
+  /** 6.0 uplift: the world's filmic grade (white balance -1..1, tint, vibrance), pushed to the post `colorGrade`. */
+  readonly grade: { readonly temperature: number; readonly tint: number; readonly vibrance: number };
 }
 
 /** Six milestone Toybox Worlds cycling every 750 points while keeping the cream track + candy primaries crisp. */
@@ -59,7 +61,8 @@ export const TOYBOX_WORLDS: readonly ToyboxWorldPalette[] = [
     low: "#bae0fa",
     fog: "#f8d8c0",
     fogLow: "#dad1f0",
-    sunTint: "#fff1d8"
+    sunTint: "#fff1d8",
+    grade: { temperature: 0.06, tint: 0.02, vibrance: 0.26 }
   },
   {
     name: "Mint Cloudworks",
@@ -68,7 +71,8 @@ export const TOYBOX_WORLDS: readonly ToyboxWorldPalette[] = [
     low: "#c2f2ea",
     fog: "#f4e6d2",
     fogLow: "#ccebe6",
-    sunTint: "#f6ffe6"
+    sunTint: "#f6ffe6",
+    grade: { temperature: -0.06, tint: -0.04, vibrance: 0.24 }
   },
   {
     name: "Carousel Sunset",
@@ -77,7 +81,8 @@ export const TOYBOX_WORLDS: readonly ToyboxWorldPalette[] = [
     low: "#ffd3ba",
     fog: "#f9d0b4",
     fogLow: "#e4c9eb",
-    sunTint: "#ffe2bd"
+    sunTint: "#ffe2bd",
+    grade: { temperature: 0.16, tint: 0.06, vibrance: 0.28 }
   },
   {
     name: "Berry Sorbet Bay",
@@ -86,7 +91,8 @@ export const TOYBOX_WORLDS: readonly ToyboxWorldPalette[] = [
     low: "#f6d4ea",
     fog: "#fae0d4",
     fogLow: "#e2cef2",
-    sunTint: "#ffeaf2"
+    sunTint: "#ffeaf2",
+    grade: { temperature: 0.04, tint: 0.1, vibrance: 0.26 }
   },
   {
     name: "Starlight Toybox",
@@ -95,7 +101,8 @@ export const TOYBOX_WORLDS: readonly ToyboxWorldPalette[] = [
     low: "#b9dcf7",
     fog: "#f2decb",
     fogLow: "#cbd4f2",
-    sunTint: "#eaf4ff"
+    sunTint: "#eaf4ff",
+    grade: { temperature: -0.12, tint: 0.04, vibrance: 0.22 }
   },
   {
     name: "Prism Crown",
@@ -104,7 +111,8 @@ export const TOYBOX_WORLDS: readonly ToyboxWorldPalette[] = [
     low: "#d7eefc",
     fog: "#faebd4",
     fogLow: "#dcd8f5",
-    sunTint: "#fff5dc"
+    sunTint: "#fff5dc",
+    grade: { temperature: 0.08, tint: -0.02, vibrance: 0.3 }
   }
 ] as const;
 
@@ -116,6 +124,7 @@ export interface ToyboxWorldLinear {
   readonly fog: Rgb;
   readonly fogLow: Rgb;
   readonly sunTint: Rgb;
+  readonly grade: { readonly temperature: number; readonly tint: number; readonly vibrance: number };
 }
 
 const WORLDS_LINEAR: readonly ToyboxWorldLinear[] = TOYBOX_WORLDS.map((w) => ({
@@ -125,7 +134,8 @@ const WORLDS_LINEAR: readonly ToyboxWorldLinear[] = TOYBOX_WORLDS.map((w) => ({
   low: hexToLinear(w.low),
   fog: hexToLinear(w.fog),
   fogLow: hexToLinear(w.fogLow),
-  sunTint: hexToLinear(w.sunTint)
+  sunTint: hexToLinear(w.sunTint),
+  grade: w.grade
 }));
 
 const lerpRgb = (a: Rgb, b: Rgb, t: number): Rgb => [
@@ -151,7 +161,12 @@ export function sampleToyboxWorld(cursor: number): ToyboxWorldLinear {
     low: lerpRgb(a.low, b.low, smooth),
     fog: lerpRgb(a.fog, b.fog, smooth),
     fogLow: lerpRgb(a.fogLow, b.fogLow, smooth),
-    sunTint: lerpRgb(a.sunTint, b.sunTint, smooth)
+    sunTint: lerpRgb(a.sunTint, b.sunTint, smooth),
+    grade: {
+      temperature: a.grade.temperature + (b.grade.temperature - a.grade.temperature) * smooth,
+      tint: a.grade.tint + (b.grade.tint - a.grade.tint) * smooth,
+      vibrance: a.grade.vibrance + (b.grade.vibrance - a.grade.vibrance) * smooth
+    }
   };
 }
 

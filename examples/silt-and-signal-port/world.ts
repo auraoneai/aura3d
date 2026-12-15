@@ -82,6 +82,21 @@ type Scene = ReturnType<typeof scene>;
 export type Rgb = readonly [number, number, number];
 export type CustomSpec = Parameters<typeof material.custom>[0];
 
+/**
+ * 6.0 uplift (production strength): GTAO always on, a longer view-depth fog ramp, a fuller bloom and the terrain's
+ * normal maps driven hard enough that wind ripples in the sand and tufts in the orchard grass catch the low sun.
+ */
+export const UPLIFT = {
+  ao: { intensity: 1.5, radius: 1.8 },
+  fogNearScale: 0.6,
+  fogOpacityLift: 0.06,
+  bloomScale: 1.7,
+  /** The renderer's bloom-noise-risk rule flags intensity above 0.62. */
+  bloomMax: 0.62,
+  sandNormalScale: 1.6,
+  grassNormalScale: 1.5
+} as const;
+
 const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** 0xRRGGBB (sRGB) to a linear RGB triple. */
 export const hexLinear = (hex: number): Rgb => [srgbToLinear(((hex >> 16) & 255) / 255), srgbToLinear(((hex >> 8) & 255) / 255), srgbToLinear((hex & 255) / 255)];
@@ -468,8 +483,10 @@ function addInkedRig(builder: Scene, chapter: number, options: BuildOptions): vo
   for (const [i, position] of practicalPositions(chapter, look.practicals).entries()) {
     builder.add(lights.point({ name: `silt practical ${i}`, position, color: PRACTICAL_COLOR, intensity: 2.4, distance: 70 }));
   }
+  // 6.0 uplift: the 5.9 view-depth linear fog starts at 60% of the authored near, so the mesas, aqueduct and far dunes
+  // layer into the haze (aerial perspective) instead of only the horizon greying out.
   builder.add(effects.fog({
-    mode: "linear", near: look.fog.near, far: look.fog.far, color: look.fog.color, maxOpacity: look.fog.maxOpacity
+    mode: "linear", near: Math.round(look.fog.near * UPLIFT.fogNearScale), far: look.fog.far, color: look.fog.color, maxOpacity: Math.min(0.42, look.fog.maxOpacity + UPLIFT.fogOpacityLift)
   } as unknown as Parameters<typeof effects.fog>[0]));
   // DG-S4: subtle shafts in ch0/ch2 only, capped low so gameplay dunes never wash out in white haze
   if (look.godRays && !options.low) {
@@ -477,16 +494,17 @@ function addInkedRig(builder: Scene, chapter: number, options: BuildOptions): vo
   }
   // DG-L5 + WP-29 grounding: contact shadows; optional heavy G-buffer SSAO / SSR only when explicitly requested
   if (!options.low) {
-    builder.add(effects.contactShadows({ intensity: 0.9, length: 0.45 }));
+    builder.add(effects.contactShadows({ intensity: 1, length: 0.8, thickness: 0.3, steps: 16 }));
     const rawSearch = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
-    if (rawSearch?.get("ssao") === "1") {
-      builder.add(effects.ambientOcclusion({ intensity: 0.38, radius: 0.82, falloff: 1.5, multiBounce: true }));
+    // 6.0 uplift: production GTAO on by default (adobe walls, arches, market stalls, rider); `?ssao=0` turns it off.
+    if (rawSearch?.get("ssao") !== "0") {
+      builder.add(effects.ambientOcclusion({ intensity: UPLIFT.ao.intensity, radius: UPLIFT.ao.radius, falloff: 0.8, multiBounce: false }));
     }
     if (rawSearch?.get("ssr") === "1") {
       builder.add(effects.screenSpaceReflections({ intensity: look.rain ? 0.46 : 0.26, maxDistance: 24, roughness: 0.18, thickness: 0.25 }));
     }
   }
-  builder.add(effects.bloom({ intensity: look.bloom.intensity, threshold: look.bloom.threshold, knee: 0.42, scatter: 0.44, clampLuminance: 8 }));
+  builder.add(effects.bloom({ intensity: Math.min(UPLIFT.bloomMax, look.bloom.intensity * UPLIFT.bloomScale), threshold: look.bloom.threshold, knee: 0.5, scatter: 0.6, clampLuminance: 8 }));
   // exposure + AgX cinema-warm LUT live on the output (main.ts); the grade keeps exposure 1 so the two never stack
   builder.add(effects.colorGrade({ contrast: look.grade.contrast, saturation: look.grade.saturation, exposure: 1, temperature: look.grade.temperature }));
   // DG-S5: rain only in the storm chapter, an explicit volume count (Low and reduced motion halve it); lightning (storm.ts)
@@ -746,9 +764,9 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
     castShadow: !buildOptions.low && !usesOriginalTerrain(chapter),
     receiveShadow: true,
     material: orchard
-      ? pbr({ color: "#e4ead2", texture: assets.grassColor, normal: assets.grassNormal, roughnessMap: assets.grassRough, normalScale: 0.9, roughness: 0.92 })
+      ? pbr({ color: "#e4ead2", texture: assets.grassColor, normal: assets.grassNormal, roughnessMap: assets.grassRough, normalScale: UPLIFT.grassNormalScale, roughness: 0.92 })
       : inked
-      ? pbr({ color: look.night ? "#b7a48a" : "#f0dcc0", texture: assets.groundColor, normal: assets.groundNormal, roughnessMap: assets.groundRough, normalScale: 0.6, roughness: 1 })
+      ? pbr({ color: look.night ? "#b7a48a" : "#f0dcc0", texture: assets.groundColor, normal: assets.groundNormal, roughnessMap: assets.groundRough, normalScale: UPLIFT.sandNormalScale, roughness: 1 })
       : pbr({ color: grassTint, texture: assets.grassColor, normal: assets.grassNormal, roughnessMap: assets.grassRough, normalScale: 0.9, roughness: 1 })
   }).runtime({ id: "terrain" }));
   // WP-29 paired GLSL+WGSL wind-rippled desert sand + sparkling mineral mica-glint veil over open dunes (opt-in via ?veil=1 to avoid full-valley transparent overdraw)

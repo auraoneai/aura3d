@@ -6,6 +6,7 @@
  * (sorted) sit at 3, 5, 6.
  */
 import { WGSL_CLIP, WGSL_POW, WGSL_SHOULDER, wgslStage } from "../../../examples/shared/runner-kit/index";
+import { WGSL_A3D_SHADOW } from "../../../examples/shared/wgsl-author-lights";
 
 const VARYING = (tone: boolean): string => /* wgsl */ `
 struct ToyVarying {
@@ -30,9 +31,23 @@ ${tone ? "  out.vTone = tone;" : ""}
 }`);
 }
 
+/** 6.0: `RELIEF_GLSL` (raised deck panels through the surface gradient). */
+const RELIEF_WGSL = /* wgsl */ `
+  let rc = vUv * aura.u_reliefCells;
+  let rf = fract(rc);
+  let rw = fwidth(rc);
+  let rDetail = 1.0 - smoothstep(0.08, 0.3, max(rw.x, rw.y));
+  let rH = aura.u_reliefHeight * rDetail * smoothstep(0.0, 0.06, rf.x) * (1.0 - smoothstep(0.94, 1.0, rf.x)) * smoothstep(0.0, 0.06, rf.y) * (1.0 - smoothstep(0.94, 1.0, rf.y));
+  let rdx = dpdx(vWorld);
+  let rdy = dpdy(vWorld);
+  let rr1 = cross(rdy, N);
+  let rr2 = cross(N, rdx);
+  let rdet = dot(rdx, rr1);
+  N = normalize(abs(rdet) * N - sign(rdet) * (dpdx(rH) * rr1 + dpdy(rH) * rr2) + N * 1e-7);`;
+
 /** `FRAGMENT(tone, stripes)` with dual-lobe clearcoat highlight + milestone world sunTint. */
-export function toyFragmentWgsl(tone: boolean, stripes = false): string {
-  return wgslStage([WGSL_POW, WGSL_SHOULDER], /* wgsl */ `
+export function toyFragmentWgsl(tone: boolean, stripes = false, shadow = false, relief = false): string {
+  return wgslStage(shadow ? [WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW] : [WGSL_POW, WGSL_SHOULDER], /* wgsl */ `
 fn ramp(d: f32) -> f32 {
   let c = d * 0.5 + 0.5;
   let fw = fwidth(c) * 0.5;
@@ -43,6 +58,7 @@ fn ramp(d: f32) -> f32 {
   let toCam = aura.u_cameraPosition - vWorld;
   if (dot(N, toCam) < 0.0) { N = -N; }
   let V = normalize(toCam);
+${relief ? RELIEF_WGSL : ""}
   let uvGrain = 1.0 + (sin(vUv.x * 37.699) * cos(vUv.y * 25.132)) * 0.014 * aura.u_clearcoat;
   var base = aura.u_baseColor${tone ? " * vTone" : ""} * uvGrain;
 ${stripes ? "  base = mix(aura.u_stripeA, aura.u_stripeB, step(0.5, fract(vWorld.z / aura.u_stripePeriod)));" : ""}
@@ -52,11 +68,12 @@ ${stripes ? "  base = mix(aura.u_stripeA, aura.u_stripeB, step(0.5, fract(vWorld
   let L1 = normalize(vec3<f32>(5.0, 11.0, 7.5));
   let L2 = normalize(vec3<f32>(-7.0, 6.0, -6.0));
   let keyLight = vec3<f32>(0.68, 0.60, 0.48) * aura.u_sunTint;
-  let lit = hemi + keyLight * ramp(dot(N, L1)) + vec3<f32>(0.14, 0.19, 0.33) * ramp(dot(N, L2));
+  let sunVis = ${shadow ? "mix(0.42, 1.0, a3dSunShadowAuto(vWorld, N))" : "1.0"};
+  let lit = hemi + keyLight * ramp(dot(N, L1)) * sunVis + vec3<f32>(0.14, 0.19, 0.33) * ramp(dot(N, L2));
   var c = shoulder(base * lit);
   let H = normalize(L1 + V);
   let ndh = max(dot(N, H), 0.0);
-  let coatSpec = (a3dPow(ndh, 68.0) * 0.44 + a3dPow(ndh, 16.0) * 0.12) * aura.u_clearcoat;
+  let coatSpec = (a3dPow(ndh, 68.0) * 0.44 + a3dPow(ndh, 16.0) * 0.12) * aura.u_clearcoat * sunVis;
   c = c + aura.u_sunTint * coatSpec;
   let rim = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
   c = c + mix(vec3<f32>(1.0, 0.88, 0.76), aura.u_sunTint, 0.45) * rim * aura.u_rimStrength;

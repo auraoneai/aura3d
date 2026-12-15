@@ -22,7 +22,8 @@
  *     result, which already carries the nearest reflection probe's IBL — the
  *     reflection fades to the probe instead of to black.
  *
- * SSR_COMPOSITE_GLSL (full-res): `hdr + reflection · confidence · intensity`.
+ * SSR_COMPOSITE_GLSL (full-res): `hdr + reflection · confidence · intensity`, the half-res trace filtered by a 3x3
+ *   tent over receiver texels (6.0: the spatial denoise of the per-pixel march offset; non-receivers write .r = -1).
  *
  * AURA_SSR_MATERIAL reads same-frame forward guides. Only a frame without
  * guides uses the old node roughness hint and default dielectric F0.
@@ -55,6 +56,9 @@ uniform float u_distanceFalloff;
 uniform int u_fresnel;
 uniform float u_roughness;           // surface roughness hint; cutoff 0.5
 out vec4 o_color;
+// Not a reflection receiver (sky, depth cliff, matte or unguided pixel): the composite filter skips it, so no
+// neighbouring reflection bleeds onto it. A receiver whose ray missed writes vec4(0).
+const vec4 AURA_SSR_NOT_RECEIVER = vec4(-1.0, 0.0, 0.0, 0.0);
 
 #ifndef AURA_SSR_STEPS
 #define AURA_SSR_STEPS 24
@@ -84,7 +88,7 @@ void main() {
   vec2 pixel = u_receiverCount >= 0 ? floor(gl_FragCoord.xy) : min(floor(gl_FragCoord.xy * 2.0), fullSize - 1.0);
   vec2 uv = (pixel + vec2(0.5)) / fullSize;
   float z = linearDepthAt(uv);
-  if (z <= 0.0 || z >= u_far * 0.999) { o_color = vec4(0.0); return; }
+  if (z <= 0.0 || z >= u_far * 0.999) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   vec3 p = viewPosition(uv, z);
   if (u_receiverCount >= 0) {
     vec3 world = (u_inverseView * vec4(p, 1.0)).xyz;
@@ -98,7 +102,7 @@ void main() {
       selected = selected || (abs(dot(delta, extent.yzw)) <= receiver.w && abs(dot(delta, axisV)) <= extent.x
         && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
     }
-    if (!selected) { o_color = vec4(0.0); return; }
+    if (!selected) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   }
   vec2 uvxPos = (pixel + vec2(1.5, 0.5)) / fullSize;
   vec2 uvxNeg = (pixel + vec2(-0.5, 0.5)) / fullSize;
@@ -119,7 +123,7 @@ void main() {
   float stepY = min(abs(zyPos - z), abs(z - zyNeg));
   float planarTol = max(0.055, z * 0.018 + perspectiveScale * 0.85);
   float stepTol = max(0.28, z * 0.075 + perspectiveScale * 1.35);
-  if (ddx > planarTol || ddy > planarTol || stepX > stepTol || stepY > stepTol) { o_color = vec4(0.0); return; }
+  if (ddx > planarTol || ddy > planarTol || stepX > stepTol || stepY > stepTol) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   vec3 n = normalize(cross(dx, dy));
   vec3 f0 = vec3(0.04);
   float roughness = u_roughness;
@@ -129,7 +133,7 @@ void main() {
   vec4 specular = texelFetch(u_ssrSpecular, ivec2(pixel), 0);
   // An unlit/foreign draw may be in front. Never borrow its occluded material.
   float normalLength = length(surface.xyz);
-  if (normalLength < 0.99 || abs(surface.w - z) > max(z * 0.002, 0.001)) { o_color = vec4(0.0); return; }
+  if (normalLength < 0.99 || abs(surface.w - z) > max(z * 0.002, 0.001)) { o_color = AURA_SSR_NOT_RECEIVER; return; }
   n = surface.xyz / normalLength;
   metallic = clamp(normalLength - 1.0, 0.0, 1.0);
   f0 = specular.rgb;
@@ -155,16 +159,20 @@ void main() {
   roughnessGate *= mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   // Rays heading back toward the camera leave the screen or hit back faces.
   float facing = 1.0 - smoothstep(0.0, 0.6, r.z);
-  if (roughnessGate <= 0.0 || facing <= 0.0) { o_color = vec4(0.0); return; }
+  if (roughnessGate <= 0.0 || facing <= 0.0) { o_color = AURA_SSR_NOT_RECEIVER; return; }
 
   float stepLength = u_maxDistance / float(AURA_SSR_STEPS);
+  // 6.0: per-pixel march offset (interleaved gradient noise over the traced texel) instead of the same step positions
+  // on every pixel, which drew one band per step across flat floors. The composite's 3x3 receiver filter removes the
+  // pattern the offset leaves (the WebGPU trace always had the offset and no filter: diagonal hatching on courts).
+  float jitter = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) * 0.85;
   vec3 prev = p;
   vec3 hitPos = p;
   vec2 hitUv = vec2(-1.0);
   float travelled = 0.0;
   bool prevBehind = false;
   for (int i = 1; i <= AURA_SSR_STEPS; ++i) {
-    vec3 q = p + r * (stepLength * float(i));
+    vec3 q = p + r * (stepLength * max(0.12, float(i) - jitter));
     vec2 quv = projectToUv(q);
     if (quv.x < 0.0 || quv.x > 1.0 || quv.y < 0.0 || quv.y > 1.0) break;
     float sceneZ = linearDepthAt(quv);
@@ -245,15 +253,38 @@ void main() {
 
 export const SSR_COMPOSITE_GLSL = /* glsl */ `${HEADER}
 uniform sampler2D u_color;      // full-res HDR
-uniform sampler2D u_reflection; // half-res trace (.a = confidence)
+uniform sampler2D u_reflection; // half-res trace (.a = confidence; .r < 0 = not a receiver)
 uniform float u_intensity;
 out vec4 o_color;
 
 void main() {
   ivec2 pixel = ivec2(gl_FragCoord.xy);
   vec4 src = texelFetch(u_color, pixel, 0);
-  vec4 refl = all(equal(textureSize(u_reflection, 0), textureSize(u_color, 0))) ? texelFetch(u_reflection, pixel, 0) : texture(u_reflection, (vec2(pixel) + 0.5) / vec2(textureSize(u_color, 0)));
-  o_color = vec4(src.rgb + refl.rgb * refl.a * u_intensity, src.a);
+  ivec2 traceSize = textureSize(u_reflection, 0);
+  ivec2 colorSize = textureSize(u_color, 0);
+  if (all(equal(traceSize, colorSize))) {
+    // Full-resolution masked (mirror receiver) trace: kept sharp.
+    vec4 refl = texelFetch(u_reflection, pixel, 0);
+    o_color = vec4(src.rgb + max(refl.rgb, vec3(0.0)) * refl.a * u_intensity, src.a);
+    return;
+  }
+  // 6.0: 3x3 tent over the half-res trace around this pixel, receivers only. It is the spatial denoise of the jittered
+  // march (flat floors showed hatching without it) and the upsample; a pixel the trace did not treat as a receiver
+  // keeps its forward colour, so nothing bleeds off the reflective surface.
+  vec2 halfPos = (vec2(pixel) + 0.5) * vec2(traceSize) / vec2(colorSize);
+  ivec2 c = clamp(ivec2(floor(halfPos)), ivec2(0), traceSize - 1);
+  if (texelFetch(u_reflection, c, 0).r < 0.0) { o_color = src; return; }
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  for (int y = -1; y <= 1; ++y) {
+    for (int x = -1; x <= 1; ++x) {
+      vec4 t = texelFetch(u_reflection, clamp(c + ivec2(x, y), ivec2(0), traceSize - 1), 0);
+      float w = (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0) * step(0.0, t.r);
+      sum += t.rgb * t.a * w;
+      total += w;
+    }
+  }
+  o_color = vec4(src.rgb + sum / max(total, 1e-4) * u_intensity, src.a);
 }
 `;
 

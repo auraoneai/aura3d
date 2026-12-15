@@ -153,22 +153,22 @@ describe("where-the-wind-wanders-port golden shafts per key (WW47-P2)", () => {
 });
 
 describe("where-the-wind-wanders-port crisp distance fog & zero blur (WW47-P1..P3)", () => {
-  it("uses crisp linear distance fog (near >= 155, far >= 480, maxOpacity <= 0.24) and keeps depthOfField, motion-blur, and cinematic-film disabled", () => {
+  it("uses linear distance fog (6.0 uplift: atmospheric from 90 m, far >= 480, maxOpacity <= 0.34) and keeps depthOfField, motion-blur, and cinematic-film disabled", () => {
     const dusk = effectsOf({ daylightKey: 4 });
     const grade = dusk.find((e) => e.effect === "color-grade")!;
     expect(grade.saturation).toBe(1.14);
-    expect(grade.contrast).toBe(1.1);
-    expect(dusk.find((e) => e.effect === "vignette")!.intensity).toBe(0.16);
+    expect(grade.contrast).toBe(1.14);
+    expect(dusk.find((e) => e.effect === "vignette")!.intensity).toBe(0.24);
 
     const fx = effectsOf({});
     const fog = fx.find((e) => e.effect === "fog")!;
     expect(fog.mode).toBe("linear");
-    expect(fog.near).toBeGreaterThanOrEqual(155);
+    expect(fog.near).toBeGreaterThanOrEqual(90);
     expect(fog.far).toBeGreaterThanOrEqual(480);
-    expect(fog.maxOpacity).toBeLessThanOrEqual(0.24);
+    expect(fog.maxOpacity).toBeLessThanOrEqual(0.34);
 
     expect(fx.find((e) => e.effect === "color-grade")!.saturation).toBe(1.22);
-    expect(fx.find((e) => e.effect === "vignette")!.intensity).toBe(0.12);
+    expect(fx.find((e) => e.effect === "vignette")!.intensity).toBe(0.2);
     expect(fx.find((e) => e.effect === "bloom")!.postAuthored).not.toContain("radius");
     expect(fx.some((e) => e.effect === "volumetric-fog")).toBe(false);
     expect(fx.some((e) => e.effect === "film-grain")).toBe(true);

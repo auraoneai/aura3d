@@ -130,7 +130,7 @@ export function lutFields(g: VenueLook["grade"]): { lut?: string; lutIntensity: 
  */
 export function ssrFor(venueId?: string | null): { intensity: number; maxDistance: number } {
   const key = venueId ?? "hard";
-  return key === "grass" || key === "clay" ? { intensity: 0.06, maxDistance: 14 } : { intensity: 0.10, maxDistance: 16 };
+  return key === "grass" || key === "clay" ? { intensity: 0.08, maxDistance: 14 } : { intensity: 0.2, maxDistance: 18 };
 }
 
 /** Runtime post effect names (E-C `app.post.setEffect`). */
@@ -148,16 +148,16 @@ export function postEffects(venueId?: string | null, rig: Pick<BroadcastCameraRi
   const look = venueLook(venueId);
   const g = look.grade;
   return [
-    effects.bloom({ intensity: g.bloom.intensity, threshold: g.bloom.threshold, radius: 0.45 }),
+    effects.bloom({ intensity: g.bloom.intensity, threshold: g.bloom.threshold, radius: 0.6 }),
     effects.vignette({ intensity: g.vignette, smoothness: 0.65 }),
     // TT-P3: the venue's authored .cube on top of the contrast / saturation / white-balance grade.
     effects.colorGrade({ contrast: g.contrast, saturation: g.saturation, temperature: g.temperature, tint: g.tint, ...lutFields(g) }),
-    effects.contactShadows({ length: 0.35, thickness: 0.06, intensity: 0.9, lights: "sun" }),
+    effects.contactShadows({ length: 0.6, thickness: 0.08, intensity: 1, lights: "sun" }),
     // GU47 phase 4 (rubric shadows / ibl_reflections): GTAO grounds the stands, bench, chair and boards (High+ tiers), and the
     // screen-space reflection stage traces the courts. GU47 phase 7: `roughness` is the frame-wide surface roughness the S3
     // trace assumes (full strength at 0.35 or less, zero at 0.5; lane e6 section 1), so 0.5 zeroed every reflection
     // (SSR_ROUGHNESS_GATED). 0.3 lets it run; the venue row sets how strong it reads (sealed acrylic vs turf and clay).
-    effects.ambientOcclusion({ intensity: 0.9, radius: 0.9, falloff: 1 }),
+    effects.ambientOcclusion({ intensity: 1.3, radius: 0.9, falloff: 1 }),
     effects.screenSpaceReflections({ ...ssrFor(venueId), roughness: 0.3, thickness: 0.3 }),
     // TT-P2: long-lens DOF (the engine's tier resolution runs it at High / Ultra only; no stage on Medium or Low).
     effects.depthOfField({ focusDistance: dof.focusDistance, fStop: dof.fStop, focalLength: dof.focalLength })

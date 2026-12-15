@@ -97,7 +97,7 @@ export interface SaltwindLookRow {
     readonly autoExposure: boolean;
     readonly vignette: number;
   };
-  readonly grade: { readonly exposure: number; readonly contrast: number; readonly saturation: number; readonly temperature: number; readonly tint: number };
+  readonly grade: { readonly exposure: number; readonly contrast: number; readonly saturation: number; readonly vibrance: number; readonly temperature: number; readonly tint: number };
   readonly shadow: {
     readonly cascades: 1;
     readonly maxDistance: number;
@@ -122,6 +122,24 @@ const SHADOW = {
   fit: { center: [0, 0, -24], extent: [26, 16], depth: 48 }
 } as const;
 
+/**
+ * 6.0 uplift: camera motion blur from the cinematic chain (renderer velocity, S7; the post tier runs it on High and Ultra
+ * only). Off under reduced motion. `shutter` 0.14 (maxBlur 6 px) streaks the verge and barriers at 200 km/h while the car, which the chase
+ * camera holds still on screen, stays sharp.
+ */
+export const SALTWIND_MOTION_BLUR = { shutter: 0.14, maxBlur: 6 } as const;
+
+/** Reduced motion as main.ts resolves it (saved menu switch first, then the OS setting); read once when the scene is built. */
+export function saltwindReducedMotion(): boolean {
+  try {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem("saltwind-highway:reduced-motion") : null;
+    if (saved === "1" || saved === "0") return saved === "1";
+  } catch {
+    // storage blocked: fall through to the OS setting
+  }
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> = {
   sunbreak: {
     id: "sunbreak",
@@ -134,18 +152,18 @@ export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> =
     sun: { elevationDeg: 22, azimuthDeg: -112, color: "#ffd09a", intensity: 4.1 },
     fill: { kind: "sea-bounce", color: "#6fb6cc", intensity: 0.48, elevationDeg: 8, azimuthDeg: -110 },
     gantryPoints: null,
-    sky: { zenith: "#0d4da6", horizon: "#5aa4e0", band: "#8ec4ec", bandAmount: 0.06, clouds: [0.08, 0.05], night: 0 },
+    sky: { zenith: "#0842b4", horizon: "#4a9cec", band: "#86c2f2", bandAmount: 0.06, clouds: [0.08, 0.05], night: 0 },
     ambient: { sky: "#6ea9dc", skyGain: 0.48, ground: "#b89f72", groundGain: 0.22 },
     fog: { color: "#6eb0e4", near: 1680, far: 6800, density: 0.000035 },
     surfaces: {
       asphalt: [0.032, 0.038, 0.048], roadGloss: 0.44,
-      rockA: "#dfd0b2", rockB: "#c4964e", grass: "#7d9646", sand: "#e6dbc4",
-      deepWater: "#083e56", shallowWater: "#14868c", whitecaps: 0.62, beam: 0.3, tail: 0, lampPool: 0, sheen: 0.1,
+      rockA: "#e8c99a", rockB: "#cc8a3a", grass: "#6e9e2e", sand: "#ecd8b4",
+      deepWater: "#03305e", shallowWater: "#0a8fa2", whitecaps: 0.62, beam: 0.3, tail: 0, lampPool: 0, sheen: 0.1,
       detail: { rock: "limestone", amount: 1 }
     },
     gantry: { frame: "#e9e4d6", glow: "#c8321f", glowAmount: 0.6 },
-    post: { bloom: { intensity: 0.3, threshold: 1.1, scatter: 0.55 }, flare: 0, grain: 0.018, heat: { amount: 0, startMetres: 40 }, autoExposure: false, vignette: 0.18 },
-    grade: { exposure: 0.96, contrast: 1.16, saturation: 1.2, temperature: 0.02, tint: 0 },
+    post: { bloom: { intensity: 0.62, threshold: 1.0, scatter: 0.6 }, flare: 0, grain: 0.018, heat: { amount: 0, startMetres: 40 }, autoExposure: false, vignette: 0.2 },
+    grade: { exposure: 1.06, contrast: 1.14, saturation: 1.32, vibrance: 0.38, temperature: 0.03, tint: 0 },
     shadow: SHADOW,
     spray: { kind: "salt", color: "#dcebf4", alpha: 0.09, density: 0.38, windSpeed: 9, size: [0.06, 0.22], height: [0.15, 1.8] },
     wind: [6, -1.5]
@@ -166,13 +184,13 @@ export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> =
     fog: { color: "#7cb2de", near: 1480, far: 5800, density: 0.000045 },
     surfaces: {
       asphalt: [0.038, 0.041, 0.05], roadGloss: 0.48,
-      rockA: "#c97444", rockB: "#863b22", grass: "#8c7c3e", sand: "#d69e64",
-      deepWater: "#0e5868", shallowWater: "#2e9296", whitecaps: 0.3, beam: 0.45, tail: 0, lampPool: 0, sheen: 0.1,
+      rockA: "#d86a34", rockB: "#8e3216", grass: "#8e8230", sand: "#e09a54",
+      deepWater: "#06466e", shallowWater: "#1c98a2", whitecaps: 0.3, beam: 0.45, tail: 0, lampPool: 0, sheen: 0.1,
       detail: { rock: "sandstone", amount: 1 }
     },
     gantry: { frame: "#2b2a2e", glow: "#c8321f", glowAmount: 0.9 },
-    post: { bloom: { intensity: 0.45, threshold: 1.0, scatter: 0.6 }, flare: 0, grain: 0.035, heat: { amount: 1, startMetres: 40 }, autoExposure: false, vignette: 0.22 },
-    grade: { exposure: 0.98, contrast: 1.15, saturation: 1.16, temperature: -0.01, tint: 0 },
+    post: { bloom: { intensity: 0.68, threshold: 0.98, scatter: 0.62 }, flare: 0, grain: 0.035, heat: { amount: 1, startMetres: 40 }, autoExposure: false, vignette: 0.22 },
+    grade: { exposure: 1.05, contrast: 1.14, saturation: 1.28, vibrance: 0.34, temperature: 0.01, tint: 0 },
     shadow: SHADOW,
     spray: { kind: "sand", color: "#dfb484", alpha: 0.12, density: 0.36, windSpeed: 7, size: [0.06, 0.24], height: [0.1, 2.2] },
     wind: [5, 0.5]
@@ -198,8 +216,8 @@ export const SALTWIND_LOOK: Readonly<Record<SaltwindVariant, SaltwindLookRow>> =
       detail: { rock: "limestone", amount: 0.7 }
     },
     gantry: { frame: "#cfd8de", glow: "#c8321f", glowAmount: 1.2 },
-    post: { bloom: { intensity: 0.45, threshold: 1.05, scatter: 0.6 }, flare: 0, grain: 0.03, heat: { amount: 0, startMetres: 40 }, autoExposure: true, vignette: 0.22 },
-    grade: { exposure: 0.95, contrast: 1.08, saturation: 1.0, temperature: -0.08, tint: 0 },
+    post: { bloom: { intensity: 0.9, threshold: 0.85, scatter: 0.68 }, flare: 0, grain: 0.03, heat: { amount: 0, startMetres: 40 }, autoExposure: true, vignette: 0.26 },
+    grade: { exposure: 1.02, contrast: 1.12, saturation: 1.16, vibrance: 0.32, temperature: -0.1, tint: 0 },
     shadow: SHADOW,
     spray: { kind: "mist", color: "#c9dbe6", alpha: 0.12, density: 0.5, windSpeed: 5, size: [0.15, 0.6], height: [0.5, 8] },
     wind: [3.5, -0.5]

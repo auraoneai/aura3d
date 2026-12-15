@@ -77,9 +77,13 @@ https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md
   `app.diagnostics().visualDefaults` for what is on, opted out or stepped down.
 - **Baked-AO GLBs go too dark.** AO on top of a texture's baked AO double-darkens
   creases: `effects: { ambientOcclusion: false }`.
-- **Matte floors look wet.** SSR reads one roughness per frame, so a matte floor in
-  a scene with one glossy surface can shine at grazing angles:
-  `effects: { screenSpaceReflections: false }`.
+- **Matte floors look wet.** SSR reads each pixel's roughness, except on frames
+  without forward material guides (`POST_SSR_MATERIAL_INPUTS_UNAVAILABLE`: deferred,
+  splats, scalar volumes, custom shader draws), where a matte floor next to a glossy
+  surface can shine: `effects: { screenSpaceReflections: false }`.
+- **Your AO or bloom next to a look.** The scene's node wins over the look's same
+  stage in any order (`POST_DUPLICATE_STAGE` names the winner); do not strip the
+  look's. AO `intensity` takes 0-3 and bloom `intensity` 0-4.
 - **Frame cost.** Contact hardening costs frame rate on outdoor sun-shadow scenes
   until the governor's first step. The governor (on `quality: "auto"`) steps down
   only after a sustained overrun, when frame time stays above the target x 1.15

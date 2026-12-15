@@ -1292,8 +1292,9 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   }, options, material.emissive),
   /**
    * Describes a built-in generated pattern for a texture slot, with no image file: `"fabric-normal"`,
-   * `"rubber-roughness"`, `"brushed-metal-anisotropy"` or `"plastic-micro-scratch"`. `scale` (default 1) is how many
-   * times the pattern repeats and `strength` (default 1) how pronounced it is. Returns a plain spec for the `normal`,
+   * `"rubber-roughness"`, `"brushed-metal-anisotropy"`, `"plastic-micro-scratch"`, or (6.0) the terrain detail normals
+   * `"grass-normal"`, `"rock-normal"`, `"sand-ripple-normal"` and `"soil-normal"` for the `normal` slot. `scale`
+   * (default 1) is how many times the pattern repeats and `strength` (default 1) how pronounced it is. Returns a plain spec for the `normal`,
    * `roughnessMap`, `metalnessMap`, `occlusionMap` and `emissiveMap` options; the pixels are generated when the scene
    * compiles.
    *
@@ -1315,7 +1316,15 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     fabric: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("fabric-normal", { scale: 18, strength: 0.42, contrast: 0.62, ...options }),
     rubber: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("rubber-roughness", { scale: 28, strength: 0.7, contrast: 0.82, ...options }),
     brushedMetal: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("brushed-metal-anisotropy", { scale: 42, strength: 0.44, contrast: 0.68, direction: [1, 0, 0], ...options }),
-    plastic: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("plastic-micro-scratch", { scale: 22, strength: 0.26, contrast: 0.5, ...options })
+    plastic: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("plastic-micro-scratch", { scale: 22, strength: 0.26, contrast: 0.5, ...options }),
+    /** 6.0: grass-blade detail normal (blades stretched along v, in clumps) for turf, fairways and lawns. */
+    grass: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("grass-normal", { scale: 4, strength: 0.55, contrast: 0.55, ...options }),
+    /** 6.0: ridged, cracked rock detail normal for cliffs, boulders and rubble. */
+    rock: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("rock-normal", { scale: 3, strength: 0.7, contrast: 0.6, ...options }),
+    /** 6.0: wind-ripple sand detail normal (ripples run along v); bunkers, dunes and beaches. */
+    sand: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("sand-ripple-normal", { scale: 10, strength: 0.45, contrast: 0.5, ...options }),
+    /** 6.0: clumpy soil with scattered pebbles; paths, infields, clay and dirt. */
+    soil: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options })
   },
   /**
    * Flattens a material into a named record of its thirteen editable numbers (`roughness`, `metalness`,

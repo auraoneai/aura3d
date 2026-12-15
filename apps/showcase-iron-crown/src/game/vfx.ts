@@ -58,9 +58,10 @@ const FULL_PRESETS: Readonly<Record<IronCrownVfxKind, AuraVfxEffectSpec>> = {
   "ic-special-burst": {
     name: "ic-special-burst",
     layers: [
-      { type: "emitter", preset: "aura-burst", count: 36, speed: [2.4, 5.4], life: [0.3, 0.75], gravity: -1.5, color: MOLTEN_GOLD, intensity: 3, size: [0.04, 0.1], spread: 1, additive: true, maxScreen: 0.03 },
-      { type: "emitter", preset: "ring", count: 24, speed: [3.4, 4.2], life: [0.25, 0.4], gravity: 0, color: MOLTEN_GOLD, intensity: 2.2, size: [0.04, 0.07], spread: 1, additive: true, direction: [0, 0.05, 0], sprite: "ring" },
-      { type: "light", intensity: 7, range: 6, duration: 0.3, color: MOLTEN_GOLD }
+      // 6.0: HDR-hot (well over the venue bloom threshold of 1.4) so a special reads as a blooming burst, not flat sparks.
+      { type: "emitter", preset: "aura-burst", count: 36, speed: [2.4, 5.4], life: [0.3, 0.75], gravity: -1.5, color: MOLTEN_GOLD, intensity: 6, size: [0.04, 0.1], spread: 1, additive: true, maxScreen: 0.03 },
+      { type: "emitter", preset: "ring", count: 24, speed: [3.4, 4.2], life: [0.25, 0.4], gravity: 0, color: MOLTEN_GOLD, intensity: 4.5, size: [0.04, 0.07], spread: 1, additive: true, direction: [0, 0.05, 0], sprite: "ring" },
+      { type: "light", intensity: 12, range: 6, duration: 0.3, color: MOLTEN_GOLD }
     ]
   },
   "ic-ko-shower": {

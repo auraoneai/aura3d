@@ -4,6 +4,7 @@
  * Mapping notes: runner-kit/shaders-wgsl.ts (`tone` is the batches' only custom attribute, so it sits at 3).
  */
 import { WGSL_CLIP, WGSL_POW, wgslStage } from "../../../examples/shared/runner-kit/index";
+import { WGSL_A3D_SHADOW } from "../../../examples/shared/wgsl-author-lights";
 
 /** `FOG_GLSL`. */
 const FOG = /* wgsl */ `
@@ -155,20 +156,30 @@ export const TOWER_FRAGMENT_WGSL = wgslStage([H21, FOG], /* wgsl */ `
   return vec4<f32>(col, 1.0);
 }`);
 
-export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
+export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, WGSL_A3D_SHADOW], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
-  let N = normalize(vNormal);
+  var N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
   let L = normalize(aura.u_nsSunDir);
-  let H = normalize(L + V);
   let g = vec2<f32>(vLocal.x / 1.85, vLocal.z / 2.0);
   let w = fwidth(g) * 1.1;
   let a = abs(fract(g - vec2<f32>(0.5)) - vec2<f32>(0.5)) / max(w, vec2<f32>(1e-4));
   let line = 1.0 - min(min(a.x, a.y), 1.0);
+  let pf = fract(g);
+  let detail = 1.0 - smoothstep(0.12, 0.4, max(w.x, w.y));
+  let tileH = 0.03 * detail * smoothstep(0.0, 0.07, pf.x) * (1.0 - smoothstep(0.93, 1.0, pf.x)) * smoothstep(0.0, 0.07, pf.y) * (1.0 - smoothstep(0.93, 1.0, pf.y));
+  let bdx = dpdx(vWorld);
+  let bdy = dpdy(vWorld);
+  let br1 = cross(bdy, N);
+  let br2 = cross(N, bdx);
+  let bdet = dot(bdx, br1);
+  N = normalize(abs(bdet) * N - sign(bdet) * (dpdx(tileH) * br1 + dpdy(tileH) * br2) + N * 1e-7);
+  let H = normalize(L + V);
+  let sun = a3dSunShadowAuto(vWorld, N);
   let fres = a3dPow(1.0 - clamp(V.y, 0.0, 1.0), 3.6);
-  let spec = a3dPow(max(dot(N, H), 0.0), 64.0) * 0.42;
+  let spec = a3dPow(max(dot(N, H), 0.0), 64.0) * 0.62 * sun;
   let laneRail = exp(-abs(abs(vWorld.x) - 1.55) * 5.5);
-  var col = aura.u_nsBase * (0.78 + 0.34 * max(dot(N, L), 0.0));
+  var col = aura.u_nsBase * (0.62 + 0.5 * max(dot(N, L), 0.0) * mix(0.35, 1.0, sun));
   col = col + aura.u_nsLine * line * 0.22;
   col = col + aura.u_nsLine * laneRail * 0.14;
   col = col + vec3<f32>(0.95, 0.88, 1.0) * spec;

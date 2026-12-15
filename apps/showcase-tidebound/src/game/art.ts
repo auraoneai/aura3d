@@ -7,6 +7,7 @@
  */
 import {
   camera,
+  effects,
   geometry,
   group,
   instances,
@@ -2012,6 +2013,20 @@ function buildSplashVfx(index: number) {
   ], { position: [0, -999, 0] }).runtime({ id: `vfx-splash-${index}` });
 }
 
+/**
+ * 6.0 post content: GTAO sized for the 80 m diorama camera so rock crevices, palm bases and the dock pilings darken, and an
+ * edge vignette. Not mounted, from the 6.0 real-GPU pass: a `probes.reflection` capture at the skiff (it fails on this
+ * scene's screen-space fishing line, "Shader is not registered: aura3d/screen-space-line", and the safety net reloads the
+ * page) and `effects.contactShadows` (it drew the rigged angler as a white silhouette).
+ */
+function lagoonPostNodes(): AuraSceneNode[] {
+  return [
+    effects.ambientOcclusion({ name: "lagoon gtao", intensity: 1.35, radius: 1.4, falloff: 0.6, multiBounce: true }).toJSON() as AuraSceneNode,
+    // smoothness 2.2 keeps the darkening at the frame edges (a low smoothness darkens the whole lagoon).
+    effects.vignette({ name: "lagoon vignette", intensity: 0.35, smoothness: 2.2 }).toJSON() as AuraSceneNode
+  ];
+}
+
 /** Build the complete original coastal diorama and all runtime art nodes. */
 export function buildScene(): AuraSceneSnapshot {
   const water = world.water({
@@ -2031,7 +2046,9 @@ export function buildScene(): AuraSceneSnapshot {
     ],
     normalScale: 0.45,
     normalSpeed: 0.35,
-    reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "ibl" },
+    // 6.0: screen-space reflections on the water surface from the high tier (rocks, palms and the skiff mirror into
+    // the lagoon); the IBL sky stays the fallback below it.
+    reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: true, high: true, ultra: true },
     foam: { shoreDepth: 0.18, crest: 0.78 },
     underwater: true,
@@ -2095,11 +2112,15 @@ export function buildScene(): AuraSceneSnapshot {
       background: "#f4dcb8",
       fog: { color: "#f4dcb8" },
       fogDensityScale: 0.08,
-      exposureEv: -0.16,
-      grade: { saturation: 1.14, contrast: 1.04 },
+      exposureEv: -0.08,
+      // 6.0: a richer late-afternoon grade (was saturation 1.14 / contrast 1.04), exposure -0.16 -> -0.08 to hold the
+      // shallows' brightness under the SSR water, and a real bloom on the sun glints across the swell and the foam
+      // crests (was 0.08 at threshold 1.5, which never fired; 1.35 keeps the angler's white hat from flaring).
+      grade: { saturation: 1.2, contrast: 1.13, temperature: 0.08 },
       key: { color: "#ffe2b0" },
-      post: { bloom: { intensity: 0.08, threshold: 1.5 } }
+      post: { bloom: { intensity: 0.26, threshold: 1.35, knee: 0.4, scatter: 0.62 } }
     }))
+    .addMany(lagoonPostNodes())
     .addMany(submerged)
     .add(waterNode)
     .add(home)
@@ -2343,7 +2364,7 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
     boatWaterY = sampleWater(WORLD.boatSpawn.x, WORLD.boatSpawn.z, 0);
     get("boat")?.setPosition(WORLD.boatSpawn.x, boatWaterY + 0.025, WORLD.boatSpawn.z).setRotation(0, -heading, 0);
     get("player")
-      ?.setPosition(WORLD.playerSpawn.x, WORLD.groundY + 0.95, WORLD.playerSpawn.z)
+      ?.setPosition(WORLD.playerSpawn.x, WORLD.groundY + 0.95, WORLD.playerSpawn.z) // fit-grounding: ok (pelvis-height group; the angler model sits at -0.95 inside it, feet on the ground)
       .setRotation(0, -WORLD.playerSpawn.heading, 0);
     get("rod")
       ?.setPosition(

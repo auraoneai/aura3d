@@ -216,7 +216,7 @@ fn a3dLinearVignette(color: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
   var p = (uv - vec2<f32>(0.5)) * 2.0;
   p.x = p.x * aura.u_vignette.w * aura.u_vignette.z;
   let len = length(p) * aura.u_vignette.x;
-  return color * mix(vec3<f32>(1.0), aura.u_vignetteColor, pow(clamp(len, 0.0, 1.0), aura.u_vignette.y));
+  return color * mix(vec3<f32>(1.0), aura.u_vignetteColor, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(aura.u_vignette.y, 0.0)));
 }`;
 
 const OUTPUT_OVERLAY_WGSL = `

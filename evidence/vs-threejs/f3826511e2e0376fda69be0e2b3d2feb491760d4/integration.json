@@ -1,0 +1,1401 @@
+{
+  "workPackage": "WP01",
+  "candidate": "f3826511e2e0376fda69be0e2b3d2feb491760d4",
+  "main": "7d75537a53b2f4cdd56de951509dfb51b227c7dc",
+  "inherited": "f7efb8f2c2224a0b65409c3e8642dd1c8c6a6b80",
+  "audit": "751be33c7a312de653df509ef78331d72a65b850",
+  "originalMain": "d36f6811b322c669fd67d93dc7dd418044f154ea",
+  "executionBase": "709ea6eaa8d2073e6e78465e9a2db29cd6d94994",
+  "matrix": "722b2ead64ce4e7f3eb651307b0801ada8e1589b",
+  "auditToMain": [
+    "Aura3DPRD-6.1.md",
+    "docs/comparisons/threejs-r187-parity/plan/R187-6.0-source-review.csv",
+    "llms.txt",
+    "marketing/content/llms-core.txt",
+    "marketing/public/.well-known/llms.txt",
+    "marketing/public/llms.txt",
+    "public/llms.txt",
+    "tools/agent-docs/simulation.ts",
+    "vite.config.ts"
+  ],
+  "mainToCandidate": [
+    "packages/addons/src/effects/OutlineCutout.ts",
+    "packages/addons/src/effects/OutlineDeformation.ts",
+    "packages/addons/src/effects/OutlineOutput.ts",
+    "packages/assets/src/MigrationLoaders.ts",
+    "packages/assets/src/MigrationMeshLoaders.ts",
+    "packages/assets/src/MigrationTextureLoaders.ts",
+    "packages/assets/src/browser-index.ts",
+    "packages/assets/src/index.ts",
+    "packages/aura3d-cli/src/commands/prd15/index.ts",
+    "packages/aura3d-cli/src/migrate-three/emit.ts",
+    "packages/aura3d-cli/src/migrate-three/mappings.ts",
+    "packages/aura3d-cli/src/migrate-three/portModule.ts",
+    "packages/aura3d-cli/src/migrate-three/portRegistry.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.animation.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.audio.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.buffer.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.controls.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.formats.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.geo.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.helpers.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.instance.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.light.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.line.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.load.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.post.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.special.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.targets.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.texture.ts",
+    "packages/aura3d-cli/src/migrate-three/ports.tracks.ts",
+    "packages/controls/src/TrackballControls.ts",
+    "packages/debug/src/PhysicsDebugAdapter.ts",
+    "packages/debug/src/SceneHelpers.ts",
+    "packages/debug/src/index.ts",
+    "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+    "packages/engine/src/agent-api/app/frameLoop.ts",
+    "packages/engine/src/agent-api/app/inspectFrame.ts",
+    "packages/engine/src/agent-api/app/rendererOptions.ts",
+    "packages/engine/src/agent-api/app/visualDefaults.ts",
+    "packages/engine/src/agent-api/compiler/paritySurfaces.ts",
+    "packages/engine/src/agent-api/compiler/postprocess.ts",
+    "packages/engine/src/agent-api/compiler/primitives.ts",
+    "packages/engine/src/agent-api/compiler/renderer.ts",
+    "packages/engine/src/agent-api/compiler/resolveFrameFeatures.ts",
+    "packages/engine/src/agent-api/compiler/textures.ts",
+    "packages/engine/src/agent-api/geometry/ImportedGeometry.ts",
+    "packages/engine/src/agent-api/looks/coldStartLook.ts",
+    "packages/engine/src/agent-api/looks/lookDiagnostics.ts",
+    "packages/engine/src/agent-api/looks/lookRepair.ts",
+    "packages/engine/src/agent-api/looks/lookReport.ts",
+    "packages/engine/src/agent-api/looks/lookStage.ts",
+    "packages/engine/src/agent-api/looks/looks.ts",
+    "packages/engine/src/agent-api/nodes/cameras.ts",
+    "packages/engine/src/agent-api/nodes/material.classic.ts",
+    "packages/engine/src/agent-api/nodes/material.ts",
+    "packages/engine/src/agent-api/nodes/shaderGraph.ts",
+    "packages/engine/src/agent-api/nodes/tsl/accessors.ts",
+    "packages/engine/src/agent-api/nodes/tsl/emit.ts",
+    "packages/engine/src/agent-api/nodes/tsl/emitWgsl.ts",
+    "packages/engine/src/agent-api/nodes/tsl/graphLowering.ts",
+    "packages/engine/src/agent-api/nodes/tsl/index.ts",
+    "packages/engine/src/agent-api/nodes/tsl/interpret.ts",
+    "packages/engine/src/agent-api/nodes/tsl/ir.ts",
+    "packages/engine/src/agent-api/nodes/tsl/sampling.ts",
+    "packages/engine/src/agent-api/nodes/types.ts",
+    "packages/engine/src/agent-api/nodes/types/runtime.ts",
+    "packages/engine/src/agent-api/postBridge.ts",
+    "packages/engine/src/agent-api/procedural/index.ts",
+    "packages/engine/src/agent-api/procedural/noise.ts",
+    "packages/engine/src/agent-api/rendererDiagnostics.ts",
+    "packages/engine/src/agent-api/world/environmentProfile.ts",
+    "packages/engine/src/agent-api/world/index.ts",
+    "packages/engine/src/agent-api/world/water.ts",
+    "packages/engine/src/agent-api/xr/XRCompositionLayers.ts",
+    "packages/engine/src/agent-api/xr/XRDevicePresentation.ts",
+    "packages/engine/src/agent-api/xr/XREstimatedLight.ts",
+    "packages/engine/src/agent-api/xr/XRHandSkin.ts",
+    "packages/engine/src/agent-api/xr/XRInputRig.ts",
+    "packages/engine/src/agent-api/xr/XRPlaneMeshes.ts",
+    "packages/engine/src/agent-api/xr/index.ts",
+    "packages/engine/src/agent-api/xr/types.ts",
+    "packages/engine/src/agent-api/xr/xrButton.ts",
+    "packages/engine/src/agent-api/xr/xrDepth.ts",
+    "packages/engine/src/agent-api/xr/xrRuntime.ts",
+    "packages/engine/src/agent-api/xr/xrViewOverride.ts",
+    "packages/engine/src/contracts/atmosphere.ts",
+    "packages/engine/src/production-runtime/world/WaterRuntime.ts",
+    "packages/engine/src/public/devtools.ts",
+    "packages/engine/src/public/geometry-tools.ts",
+    "packages/engine/src/public/renderTarget.ts",
+    "packages/engine/src/public/renderer.ts",
+    "packages/input/src/WebXRSessionController.ts",
+    "packages/math/src/Curves.ts",
+    "packages/math/src/Interpolant.ts",
+    "packages/math/src/curves/NURBSCurve.ts",
+    "packages/math/src/curves/NURBSSurface.ts",
+    "packages/math/src/independent/mutable/Box3.ts",
+    "packages/math/src/independent/mutable/Line3.ts",
+    "packages/math/src/independent/mutable/SphericalHarmonics3.ts",
+    "packages/physics-rapier/src/runtime.ts",
+    "packages/react/src/index.ts",
+    "packages/rendering/src/ForwardPass.ts",
+    "packages/rendering/src/Geometry.ts",
+    "packages/rendering/src/PBRMaterial.ts",
+    "packages/rendering/src/RenderDevice.ts",
+    "packages/rendering/src/Renderer.ts",
+    "packages/rendering/src/TemporalHistory.ts",
+    "packages/rendering/src/TexturedPBRMaterial.ts",
+    "packages/rendering/src/WebGL2Device.ts",
+    "packages/rendering/src/WebGPUDevice.ts",
+    "packages/rendering/src/atmosphere/CloudLayer.ts",
+    "packages/rendering/src/atmosphere/MediumIntegrator.ts",
+    "packages/rendering/src/atmosphere/ScatteringTable.ts",
+    "packages/rendering/src/atmosphere/VolumetricFogPass.ts",
+    "packages/rendering/src/atmosphere/shaders/volumetric-apply.glsl.ts",
+    "packages/rendering/src/atmosphere/shaders/volumetric-inject.glsl.ts",
+    "packages/rendering/src/atmosphere/shaders/volumetric-integrate.glsl.ts",
+    "packages/rendering/src/contracts/frameGraph.ts",
+    "packages/rendering/src/geometry/GeometryAttribute.ts",
+    "packages/rendering/src/index.ts",
+    "packages/rendering/src/materials/CharacterSurface.ts",
+    "packages/rendering/src/post/CharacterDiffusion.ts",
+    "packages/rendering/src/post/SsrMaterialGuides.ts",
+    "packages/rendering/src/post/WebGPUScreenSpaceReflections.ts",
+    "packages/rendering/src/post/shaders/ssr.glsl.ts",
+    "packages/rendering/src/post/shaders/ssr.wgsl.ts",
+    "packages/rendering/src/post/v2Stages.ts",
+    "packages/rendering/src/program/ProgramGenerator.ts",
+    "packages/rendering/src/quality/RuntimeQualityGovernor.ts",
+    "packages/rendering/src/renderer/FrameGraph.ts",
+    "packages/rendering/src/renderer/PostprocessExecution.ts",
+    "packages/rendering/src/renderer/ViewResourcePlan.ts",
+    "packages/rendering/src/shaders/physical/lobe_calls.glsl.ts",
+    "packages/rendering/src/shadows/Prd02ShadowBridge.ts",
+    "packages/rendering/src/vfx/LowResParticles.ts",
+    "packages/rendering/src/vfx/ParticleBatchPass.ts",
+    "packages/rendering/src/vfx/ParticleInstanceLayout.ts",
+    "packages/rendering/src/vfx/contributors.ts",
+    "packages/rendering/src/vfx/shaders/lowresComposite.glsl.ts",
+    "packages/rendering/src/vfx/shaders/lowresComposite.wgsl.ts",
+    "packages/rendering/src/vfx/shaders/particle.glsl.ts",
+    "packages/rendering/src/vfx/shaders/particle.wgsl.ts",
+    "packages/rendering/src/webgl2/ContextLifecycle.ts",
+    "packages/rendering/src/webgpu/GeneratedPbrProgram.ts",
+    "packages/rendering/src/webgpu/WebGPUDepthEffects.ts",
+    "packages/rendering/src/webgpu/WebGPUTemporal.ts",
+    "packages/rendering/src/world/index.ts",
+    "packages/rendering/src/world/water/ReflectionViewPass.ts",
+    "packages/rendering/src/world/water/SceneCopyFallback.ts",
+    "packages/rendering/src/world/water/WaterMaterial.ts",
+    "packages/rendering/src/world/water/shaders/flowingWater.ts",
+    "packages/rendering/src/world/water/shaders/water.ts",
+    "packages/scene/src/MigrationCamera.ts",
+    "packages/scene/src/SceneGeometry.ts",
+    "packages/scene/src/index.ts",
+    "tests/browser/bench-vs-threejs.spec.ts",
+    "tests/browser/character-surface.spec.ts",
+    "tests/browser/gu47/effects-ssr.spec.ts",
+    "tests/browser/gu47/post-receipts.ts",
+    "tests/browser/native-react-lifecycle.spec.ts",
+    "tests/browser/parity-render-target-formats-cases.ts",
+    "tests/browser/parity-render-target-formats-harness.ts",
+    "tests/browser/r187-device.ts",
+    "tests/browser/r187-native-resources.ts",
+    "tests/browser/r187-route-baseline.json",
+    "tests/browser/r187-route-evidence.ts",
+    "tests/browser/r187-route-lifecycle.spec.ts",
+    "tests/browser/r187-route-observation.ts",
+    "tests/browser/r187-route-roster.ts",
+    "tests/browser/view-resource-plan.spec.ts",
+    "tests/browser/xr-depth-occlusion.spec.ts",
+    "tests/fixtures/migrate-three/cases.animation.mjs",
+    "tests/fixtures/migrate-three/cases.audio.mjs",
+    "tests/fixtures/migrate-three/cases.buffer.mjs",
+    "tests/fixtures/migrate-three/cases.controls.mjs",
+    "tests/fixtures/migrate-three/cases.formats.mjs",
+    "tests/fixtures/migrate-three/cases.geo.mjs",
+    "tests/fixtures/migrate-three/cases.helpers.mjs",
+    "tests/fixtures/migrate-three/cases.instance.mjs",
+    "tests/fixtures/migrate-three/cases.light.mjs",
+    "tests/fixtures/migrate-three/cases.line.mjs",
+    "tests/fixtures/migrate-three/cases.load.mjs",
+    "tests/fixtures/migrate-three/cases.mjs",
+    "tests/fixtures/migrate-three/cases.post.mjs",
+    "tests/fixtures/migrate-three/cases.special.mjs",
+    "tests/fixtures/migrate-three/cases.targets.mjs",
+    "tests/fixtures/migrate-three/cases.texture.mjs",
+    "tests/fixtures/migrate-three/cases.tracks.mjs",
+    "tests/fixtures/migrate-three/generate.mjs",
+    "tests/fixtures/migrate-three/goldens.json",
+    "tests/fixtures/migrate-three/goldens.r185.json",
+    "tests/fixtures/migrate-three/ports.mjs",
+    "tests/qr/prd07/unit/lowres-particles.test.ts",
+    "tests/unit/agent-api/xr-depth-occlusion.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-fidelity.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-override-lensflare.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-animation.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-audio.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-buffer.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-controls.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-formats.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-geo.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-instance.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-light.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-load.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-module.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-post.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-special.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-targets.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-port-texture.test.ts",
+    "tests/unit/aura3d-cli/migrate-three-wp30-specialized-materials.test.ts",
+    "tests/unit/aura3d-cli/migrationConsumer.ts",
+    "tests/unit/bench-vs-threejs/ambition.test.ts",
+    "tests/unit/bench-vs-threejs/coverage.test.ts",
+    "tests/unit/bench-vs-threejs/gate.test.ts",
+    "tests/unit/contracts/impl/prd10-water.test.ts",
+    "tests/unit/contracts/impl/prd10-world-graph.test.ts",
+    "tests/unit/debug/native-helpers.test.ts",
+    "tests/unit/debug/outline-deformation.test.ts",
+    "tests/unit/debug/rapier-debug.test.ts",
+    "tests/unit/engine/visual-defaults-6.test.ts",
+    "tests/unit/gu47/ec/ssr.test.ts",
+    "tests/unit/gu47/eg/water-medium.test.ts",
+    "tests/unit/gu47/eg/water-programs-compile.test.ts",
+    "tests/unit/gu47/eg/water-programs-webgpu.test.ts",
+    "tests/unit/input/parity-xr-input-rig.test.ts",
+    "tests/unit/looks/look-repair-61.test.ts",
+    "tests/unit/math/native-rational-curves.test.ts",
+    "tests/unit/math/wp14-math.test.ts",
+    "tests/unit/parity/tsl-sampling.test.ts",
+    "tests/unit/parity/tsl-wgsl.test.ts",
+    "tests/unit/parity/xr-device-presentation.test.ts",
+    "tests/unit/parity/xr.test.ts",
+    "tests/unit/react/canvas-error-lifecycle.test.ts",
+    "tests/unit/react/embedding-handle.test.ts",
+    "tests/unit/rendering/character-surface.test.ts",
+    "tests/unit/rendering/native-generated-pbr.test.ts",
+    "tests/unit/rendering/native-independent-generated-pbr.test.ts",
+    "tests/unit/rendering/native-particles-webgpu.test.ts",
+    "tests/unit/rendering/native-pbr-detail-shaders.test.ts",
+    "tests/unit/rendering/native-webgpu-depth-effects.test.ts",
+    "tests/unit/rendering/native-webgpu-dof-public-routing.test.ts",
+    "tests/unit/rendering/native-webgpu-ssr.test.ts",
+    "tests/unit/rendering/native-webgpu-taa-root.test.ts",
+    "tests/unit/rendering/r187-mip-transfers.test.ts",
+    "tests/unit/rendering/ssr-material-guides.test.ts",
+    "tests/unit/rendering/view-resource-plan.test.ts",
+    "tests/unit/rendering/webgpu-rtt-mock.ts",
+    "tests/unit/rendering/wp06-webgpu-parity.test.ts",
+    "tests/unit/rendering/wp21-cloud-deck.test.ts",
+    "tests/unit/rendering/wp23-quality-controls.test.ts",
+    "tests/unit/rendering/wp23-runtime-quality.test.ts",
+    "tests/unit/rendering/xr-output.test.ts",
+    "tests/unit/tools/matched-harness.test.ts",
+    "tests/unit/tools/r187-consumer-profiles.test.ts",
+    "tests/unit/tools/r187-route-lifecycle.test.ts",
+    "tests/unit/tools/visual-scoring.test.ts",
+    "tools/bench-vs-threejs/ambition.mjs",
+    "tools/bench-vs-threejs/gate.mjs",
+    "tools/bench-vs-threejs/harness/extract.mjs",
+    "tools/bench-vs-threejs/harness/matched-arm.mjs",
+    "tools/bench-vs-threejs/harness/matched-browser.mjs",
+    "tools/bench-vs-threejs/harness/matched.mjs",
+    "tools/bench-vs-threejs/harness/r187-consumer.mjs",
+    "tools/bench-vs-threejs/harness/tally.mjs",
+    "tools/bench-vs-threejs/integration.mjs",
+    "tools/bench-vs-threejs/integration.test.mjs",
+    "tools/bench-vs-threejs/production-targets.json",
+    "tools/bench-vs-threejs/production.mjs",
+    "tools/bench-vs-threejs/visual/addon-families.json",
+    "tools/bench-vs-threejs/visual/capture.d.mts",
+    "tools/bench-vs-threejs/visual/capture.mjs",
+    "tools/bench-vs-threejs/visual/coverage.mjs",
+    "tools/bench-vs-threejs/visual/fixture-identity.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B01/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B01/studio.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B01/surfaces.test.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B02/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B03/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B03/mount.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B03/world.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B03/world.test.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B04/daylight.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B04/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B05/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B06/bust.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B06/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B06/motion.test.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B06/paired.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B07/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B08/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B09/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B10/fixture.mjs",
+    "tools/bench-vs-threejs/visual/fixtures/B10/prepare.mjs",
+    "tools/bench-vs-threejs/visual/generate-addon-families.mjs",
+    "tools/bench-vs-threejs/visual/generate-tsl-families.mjs",
+    "tools/bench-vs-threejs/visual/manifest.json",
+    "tools/bench-vs-threejs/visual/requirements.json",
+    "tools/bench-vs-threejs/visual/requirements.mjs",
+    "tools/bench-vs-threejs/visual/score.mjs",
+    "tools/bench-vs-threejs/visual/tsl-families.json",
+    "tools/bench-vs-threejs/visual/validate.mjs",
+    "tools/packed-consumer-check/index.ts",
+    "tools/packed-consumer-check/r187-accounting.ts",
+    "tools/packed-consumer-check/r187-cube-browser.ts",
+    "tools/packed-consumer-check/r187-esbuild.ts",
+    "tools/packed-consumer-check/r187-profiles.ts"
+  ],
+  "branches": [
+    {
+      "ref": "origin/parity/d1-game",
+      "tip": "5e96c31d65c34d06e0e1b9f0ddd8a3c1f6a78079",
+      "base": "5e96c31d65c34d06e0e1b9f0ddd8a3c1f6a78079",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/d2-devtools",
+      "tip": "97105aa47ec88e43b81c729cea9817808f1f0c7b",
+      "base": "97105aa47ec88e43b81c729cea9817808f1f0c7b",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/d3-tools",
+      "tip": "04fe78e5d2e1c1076275f4bec9ae83c1398134bb",
+      "base": "04fe78e5d2e1c1076275f4bec9ae83c1398134bb",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/d5-root",
+      "tip": "57d7b8936027bcf7ef433a6d858e7164b90f95f3",
+      "base": "57d7b8936027bcf7ef433a6d858e7164b90f95f3",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s02-bundle",
+      "tip": "200f34845bb5e778e054b89f3c606c678e7abe50",
+      "base": "200f34845bb5e778e054b89f3c606c678e7abe50",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s03-framecost",
+      "tip": "4e4e26f417c3e95a0a346e733f21da32c25fdd6c",
+      "base": "4e4e26f417c3e95a0a346e733f21da32c25fdd6c",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s04-materials",
+      "tip": "8955edea028ff2d33c0ef137ef2a573666e96311",
+      "base": "8955edea028ff2d33c0ef137ef2a573666e96311",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s05-loading",
+      "tip": "66a51d939683a57cd537f05ef103b56fae2f6746",
+      "base": "66a51d939683a57cd537f05ef103b56fae2f6746",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s05b-formats",
+      "tip": "2d1e4c3dd652b5755d7fae684556b0327e37f3c0",
+      "base": "2d1e4c3dd652b5755d7fae684556b0327e37f3c0",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s06-animation",
+      "tip": "7cb5f510cb424f9f4e0d751b258d8e86dff2a91e",
+      "base": "7cb5f510cb424f9f4e0d751b258d8e86dff2a91e",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s07-geometry",
+      "tip": "283309074d91c0fed6c2447fd2f58b521980e9ac",
+      "base": "283309074d91c0fed6c2447fd2f58b521980e9ac",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s07b-addons",
+      "tip": "e6113c6d2a7ef9c829754ae705ed7acb2b880c69",
+      "base": "e6113c6d2a7ef9c829754ae705ed7acb2b880c69",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s08-shading",
+      "tip": "93719a25cd6ec01996a73e24884cfd3b75053d9f",
+      "base": "93719a25cd6ec01996a73e24884cfd3b75053d9f",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s09-lights",
+      "tip": "c8344c4940bee10c6bbec76ddeb3424ab9de4fa0",
+      "base": "c8344c4940bee10c6bbec76ddeb3424ab9de4fa0",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s10-post",
+      "tip": "527c9919d000778252fcad58e6eb944a28388f66",
+      "base": "527c9919d000778252fcad58e6eb944a28388f66",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s11-textures",
+      "tip": "dc64aedb66e47be3a0baf4c5263a375e3fb4212c",
+      "base": "dc64aedb66e47be3a0baf4c5263a375e3fb4212c",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s12-webgpu",
+      "tip": "ecb92558d9f520bd86ec9343575efe1acf2d1daf",
+      "base": "ecb92558d9f520bd86ec9343575efe1acf2d1daf",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/parity/s13-math-audio-xr",
+      "tip": "62aec47776ceb4835ec294a609ed68fe5935a982",
+      "base": "62aec47776ceb4835ec294a609ed68fe5935a982",
+      "patches": [],
+      "candidatePatches": [],
+      "paths": [],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "already integrated",
+      "historicalDecision": null,
+      "adopted": []
+    },
+    {
+      "ref": "origin/wip/parity-d1-game",
+      "tip": "7f13945a3545688048a03a871e818805cce9fb20",
+      "base": "5e96c31d65c34d06e0e1b9f0ddd8a3c1f6a78079",
+      "patches": [
+        "+ 7f13945a3545688048a03a871e818805cce9fb20"
+      ],
+      "candidatePatches": [
+        "+ 7f13945a3545688048a03a871e818805cce9fb20"
+      ],
+      "paths": [
+        "packages/assets/src/GLTFExtensionSupport.ts",
+        "packages/assets/src/GLTFLoader.ts"
+      ],
+      "differsAtMain": [
+        "packages/assets/src/GLTFExtensionSupport.ts",
+        "packages/assets/src/GLTFLoader.ts"
+      ],
+      "differsAtCandidate": [
+        "packages/assets/src/GLTFExtensionSupport.ts",
+        "packages/assets/src/GLTFLoader.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "d1-game",
+        "tip": "7f13945a3545688048a03a871e818805cce9fb20",
+        "replay": "Rejected",
+        "reason": "WP07 verifies the current GLTF extension and loader behavior before extracting any needed change."
+      },
+      "adopted": [
+        "25681f1cce51651ce7e0368dedc96b24f4e7a12a"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s02-bundle",
+      "tip": "de383d5d4da7649ebe586ce9ac92acd42be79d6e",
+      "base": "200f34845bb5e778e054b89f3c606c678e7abe50",
+      "patches": [
+        "+ de383d5d4da7649ebe586ce9ac92acd42be79d6e"
+      ],
+      "candidatePatches": [
+        "+ de383d5d4da7649ebe586ce9ac92acd42be79d6e"
+      ],
+      "paths": [
+        "docs/api/parity-bundle-size.md",
+        "packages/engine/src/agent-api/app/actorAnimationHandle.ts",
+        "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+        "packages/engine/src/agent-api/characters/clone.ts",
+        "packages/engine/src/agent-api/publishedUnion.ts",
+        "packages/engine/src/lanes/prd04.ts",
+        "packages/engine/src/lanes/prd06.ts",
+        "packages/engine/src/production-runtime/TypedGLBActor.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimation.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts"
+      ],
+      "differsAtMain": [
+        "docs/api/parity-bundle-size.md",
+        "packages/engine/src/agent-api/app/actorAnimationHandle.ts",
+        "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+        "packages/engine/src/agent-api/characters/clone.ts",
+        "packages/engine/src/agent-api/publishedUnion.ts",
+        "packages/engine/src/lanes/prd04.ts",
+        "packages/engine/src/lanes/prd06.ts",
+        "packages/engine/src/production-runtime/TypedGLBActor.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimation.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts"
+      ],
+      "differsAtCandidate": [
+        "docs/api/parity-bundle-size.md",
+        "packages/engine/src/agent-api/app/actorAnimationHandle.ts",
+        "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+        "packages/engine/src/agent-api/characters/clone.ts",
+        "packages/engine/src/agent-api/publishedUnion.ts",
+        "packages/engine/src/lanes/prd04.ts",
+        "packages/engine/src/lanes/prd06.ts",
+        "packages/engine/src/production-runtime/TypedGLBActor.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimation.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s02-bundle",
+        "tip": "de383d5d4da7649ebe586ce9ac92acd42be79d6e",
+        "replay": "Rejected",
+        "reason": "WP04 compares the lazy actor and animation edges against the installed package graph."
+      },
+      "adopted": [
+        "200f34845bb5e778e054b89f3c606c678e7abe50",
+        "25681f1cce51651ce7e0368dedc96b24f4e7a12a"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s04-materials",
+      "tip": "a57d630b6d7f419f738841e49fe844a9c5d305af",
+      "base": "8955edea028ff2d33c0ef137ef2a573666e96311",
+      "patches": [
+        "+ a57d630b6d7f419f738841e49fe844a9c5d305af"
+      ],
+      "candidatePatches": [
+        "+ a57d630b6d7f419f738841e49fe844a9c5d305af"
+      ],
+      "paths": [
+        "packages/engine/src/agent-api/compiler/customMaterial.ts",
+        "packages/engine/src/agent-api/compiler/materialShadingFlags.ts",
+        "packages/engine/src/agent-api/compiler/modelMaterials.ts",
+        "packages/engine/src/agent-api/compiler/optionCoverage.ts",
+        "packages/engine/src/agent-api/compiler/primitives.ts",
+        "packages/engine/src/agent-api/nodes/material.ts",
+        "packages/engine/src/agent-api/nodes/materialOptionCarrier.ts",
+        "packages/engine/src/agent-api/nodes/optionDiagnostics.ts",
+        "packages/engine/src/agent-api/nodes/types.ts",
+        "packages/engine/src/contracts/materials.ts",
+        "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",
+        "packages/rendering/src/ForwardPass.ts",
+        "packages/rendering/src/Geometry.ts",
+        "packages/rendering/src/forward/WireframeDraw.ts",
+        "packages/rendering/src/geometry/WireframeGeometry.ts",
+        "packages/rendering/src/index.ts",
+        "tests/browser/parity-material-render-state-cases.ts",
+        "tests/browser/parity-material-render-state-harness.ts",
+        "tests/browser/parity-material-render-state-webgpu.spec.ts",
+        "tests/browser/parity-material-render-state.spec.ts",
+        "tests/unit/agent-api/guessable-api-aliases.test.ts",
+        "tests/unit/agent-api/guessed-names-n7.test.ts",
+        "tests/unit/agent-api/native-depth-preview.test.ts",
+        "tests/unit/agent-api/native-normal-preview-wp30.test.ts",
+        "tests/unit/agent-api/option-coverage.test.ts",
+        "tests/unit/materials/material-wireframe.test.ts",
+        "tests/unit/materials/model-material-render-state.test.ts"
+      ],
+      "differsAtMain": [
+        "packages/engine/src/agent-api/compiler/customMaterial.ts",
+        "packages/engine/src/agent-api/compiler/modelMaterials.ts",
+        "packages/engine/src/agent-api/compiler/optionCoverage.ts",
+        "packages/engine/src/agent-api/compiler/primitives.ts",
+        "packages/engine/src/agent-api/nodes/material.ts",
+        "packages/engine/src/agent-api/nodes/materialOptionCarrier.ts",
+        "packages/engine/src/agent-api/nodes/types.ts",
+        "packages/engine/src/contracts/materials.ts",
+        "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",
+        "packages/rendering/src/ForwardPass.ts",
+        "packages/rendering/src/Geometry.ts",
+        "packages/rendering/src/index.ts",
+        "tests/unit/agent-api/option-coverage.test.ts",
+        "tests/unit/materials/model-material-render-state.test.ts"
+      ],
+      "differsAtCandidate": [
+        "packages/engine/src/agent-api/compiler/customMaterial.ts",
+        "packages/engine/src/agent-api/compiler/modelMaterials.ts",
+        "packages/engine/src/agent-api/compiler/optionCoverage.ts",
+        "packages/engine/src/agent-api/compiler/primitives.ts",
+        "packages/engine/src/agent-api/nodes/material.ts",
+        "packages/engine/src/agent-api/nodes/materialOptionCarrier.ts",
+        "packages/engine/src/agent-api/nodes/types.ts",
+        "packages/engine/src/contracts/materials.ts",
+        "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",
+        "packages/rendering/src/ForwardPass.ts",
+        "packages/rendering/src/Geometry.ts",
+        "packages/rendering/src/index.ts",
+        "tests/unit/agent-api/option-coverage.test.ts",
+        "tests/unit/materials/model-material-render-state.test.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s04-materials",
+        "tip": "a57d630b6d7f419f738841e49fe844a9c5d305af",
+        "replay": "Rejected",
+        "reason": "WP05 checks material options, imported model overrides and render-state propagation together."
+      },
+      "adopted": [
+        "fe7d8bb540fc0bb218fc3611cec2ca709806f072"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s05-loading",
+      "tip": "7fbfddc9feeb66c8dd969693730d61d3b00ba68c",
+      "base": "66a51d939683a57cd537f05ef103b56fae2f6746",
+      "patches": [
+        "+ 7fbfddc9feeb66c8dd969693730d61d3b00ba68c"
+      ],
+      "candidatePatches": [
+        "+ 7fbfddc9feeb66c8dd969693730d61d3b00ba68c"
+      ],
+      "paths": [
+        "packages/rendering/src/production-runtime/PBRHDRPipeline.ts",
+        "packages/rendering/src/production-runtime/RadianceResolution.ts",
+        "tests/unit/loading/hdr-radiance-orientations.test.ts"
+      ],
+      "differsAtMain": [
+        "packages/rendering/src/production-runtime/PBRHDRPipeline.ts",
+        "packages/rendering/src/production-runtime/RadianceResolution.ts",
+        "tests/unit/loading/hdr-radiance-orientations.test.ts"
+      ],
+      "differsAtCandidate": [
+        "packages/rendering/src/production-runtime/PBRHDRPipeline.ts",
+        "packages/rendering/src/production-runtime/RadianceResolution.ts",
+        "tests/unit/loading/hdr-radiance-orientations.test.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s05-loading",
+        "tip": "7fbfddc9feeb66c8dd969693730d61d3b00ba68c",
+        "replay": "Rejected",
+        "reason": "WP07/WP08 review Radiance axis orientation and resolution edge cases against the active decoder."
+      },
+      "adopted": [
+        "63583829513b3ec8017e371f012da9797c320838"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s07b-addons",
+      "tip": "6b383432a103306945866e0621da4c237f76c5cf",
+      "base": "e6113c6d2a7ef9c829754ae705ed7acb2b880c69",
+      "patches": [
+        "+ 6b383432a103306945866e0621da4c237f76c5cf"
+      ],
+      "candidatePatches": [
+        "+ 6b383432a103306945866e0621da4c237f76c5cf"
+      ],
+      "paths": [
+        "docs/comparisons/threejs-r187-parity/updates/s07b-addons.csv"
+      ],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s07b-addons",
+        "tip": "6b383432a103306945866e0621da4c237f76c5cf",
+        "replay": "Superseded",
+        "reason": "Preserve the CSV observations as historical context. The frozen register tracks the requirements."
+      },
+      "adopted": [
+        "25681f1cce51651ce7e0368dedc96b24f4e7a12a"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s08-shading",
+      "tip": "14b5a3eb5b5a4cf9915b796892f1b8b667c37512",
+      "base": "93719a25cd6ec01996a73e24884cfd3b75053d9f",
+      "patches": [
+        "+ 14b5a3eb5b5a4cf9915b796892f1b8b667c37512"
+      ],
+      "candidatePatches": [
+        "+ 14b5a3eb5b5a4cf9915b796892f1b8b667c37512"
+      ],
+      "paths": [
+        "packages/engine/src/agent-api/compiler/autoInstancedBatching.ts",
+        "packages/engine/src/agent-api/compiler/materialStandardSlots.ts",
+        "packages/engine/src/agent-api/compiler/modelMaterials.ts",
+        "packages/engine/src/agent-api/compiler/optionCoverage.ts",
+        "packages/engine/src/agent-api/compiler/primitives.ts",
+        "packages/engine/src/agent-api/compiler/renderInput.ts",
+        "packages/engine/src/agent-api/nodes/material.ts",
+        "packages/engine/src/agent-api/nodes/types.ts",
+        "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",
+        "tests/browser/parity-standard-slots-checks.ts",
+        "tests/browser/parity-standard-slots-harness.html",
+        "tests/browser/parity-standard-slots-harness.ts",
+        "tests/browser/parity-standard-slots-webgpu.spec.ts",
+        "tests/browser/parity-standard-slots.spec.ts",
+        "tests/unit/parity-shading/standard-pbr-option-probes.test.ts",
+        "tests/unit/parity-shading/standard-pbr-slots-engine.test.ts"
+      ],
+      "differsAtMain": [
+        "packages/engine/src/agent-api/compiler/materialStandardSlots.ts",
+        "packages/engine/src/agent-api/compiler/modelMaterials.ts",
+        "packages/engine/src/agent-api/compiler/optionCoverage.ts",
+        "packages/engine/src/agent-api/compiler/primitives.ts",
+        "packages/engine/src/agent-api/compiler/renderInput.ts",
+        "packages/engine/src/agent-api/nodes/material.ts",
+        "packages/engine/src/agent-api/nodes/types.ts",
+        "packages/engine/src/production-runtime/ModelMaterialOverrides.ts"
+      ],
+      "differsAtCandidate": [
+        "packages/engine/src/agent-api/compiler/materialStandardSlots.ts",
+        "packages/engine/src/agent-api/compiler/modelMaterials.ts",
+        "packages/engine/src/agent-api/compiler/optionCoverage.ts",
+        "packages/engine/src/agent-api/compiler/primitives.ts",
+        "packages/engine/src/agent-api/compiler/renderInput.ts",
+        "packages/engine/src/agent-api/nodes/material.ts",
+        "packages/engine/src/agent-api/nodes/types.ts",
+        "packages/engine/src/production-runtime/ModelMaterialOverrides.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s08-shading",
+        "tip": "14b5a3eb5b5a4cf9915b796892f1b8b667c37512",
+        "replay": "Rejected",
+        "reason": "WP05 reviews surface-slot propagation through primitives, imported models and instancing."
+      },
+      "adopted": [
+        "e930ba12bfaa807f0bd97a6ce2882862b3058930"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s09-lights",
+      "tip": "9ac34e710599da3d1481ac67c38982c13fe6ab3a",
+      "base": "c8344c4940bee10c6bbec76ddeb3424ab9de4fa0",
+      "patches": [
+        "+ 9ac34e710599da3d1481ac67c38982c13fe6ab3a"
+      ],
+      "candidatePatches": [
+        "+ 9ac34e710599da3d1481ac67c38982c13fe6ab3a"
+      ],
+      "paths": [
+        "docs/api/parity-lights-shadows.md",
+        "docs/comparisons/threejs-r187-parity/updates/s09-lights.csv",
+        "tests/browser/parity-lights-shadows-checks.ts",
+        "tests/browser/parity-lights-shadows-harness.ts"
+      ],
+      "differsAtMain": [
+        "docs/api/parity-lights-shadows.md",
+        "tests/browser/parity-lights-shadows-checks.ts",
+        "tests/browser/parity-lights-shadows-harness.ts"
+      ],
+      "differsAtCandidate": [
+        "docs/api/parity-lights-shadows.md",
+        "tests/browser/parity-lights-shadows-checks.ts",
+        "tests/browser/parity-lights-shadows-harness.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s09-lights",
+        "tip": "9ac34e710599da3d1481ac67c38982c13fe6ab3a",
+        "replay": "Rejected",
+        "reason": "WP06 reconciles the existing light/shadow checks with F3–F6 and the decay sweep."
+      },
+      "adopted": [
+        "25681f1cce51651ce7e0368dedc96b24f4e7a12a"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s11-textures",
+      "tip": "e352ea749feeb57fb2bf9c0fc28c4cd32795d7f6",
+      "base": "dc64aedb66e47be3a0baf4c5263a375e3fb4212c",
+      "patches": [
+        "+ e352ea749feeb57fb2bf9c0fc28c4cd32795d7f6"
+      ],
+      "candidatePatches": [
+        "+ e352ea749feeb57fb2bf9c0fc28c4cd32795d7f6"
+      ],
+      "paths": [
+        "docs/comparisons/threejs-r187-parity/updates/s11-textures.csv"
+      ],
+      "differsAtMain": [],
+      "differsAtCandidate": [],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s11-textures",
+        "tip": "e352ea749feeb57fb2bf9c0fc28c4cd32795d7f6",
+        "replay": "Superseded",
+        "reason": "Preserve the CSV observations as historical context. WP08 verifies the specific texture paths."
+      },
+      "adopted": [
+        "25681f1cce51651ce7e0368dedc96b24f4e7a12a"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s12-webgpu",
+      "tip": "0b65d8608b096ed7d9d070baccc529bbeae41dd3",
+      "base": "ecb92558d9f520bd86ec9343575efe1acf2d1daf",
+      "patches": [
+        "+ 0b65d8608b096ed7d9d070baccc529bbeae41dd3"
+      ],
+      "candidatePatches": [
+        "+ 0b65d8608b096ed7d9d070baccc529bbeae41dd3"
+      ],
+      "paths": [
+        "packages/editor-runtime/src/ShaderGraphModel.ts",
+        "packages/engine/src/agent-api/nodes/shaderGraph.ts",
+        "packages/engine/src/agent-api/nodes/tsl/graphLowering.ts",
+        "packages/rendering/src/program/ShaderGraphCompiler.ts"
+      ],
+      "differsAtMain": [
+        "packages/editor-runtime/src/ShaderGraphModel.ts",
+        "packages/engine/src/agent-api/nodes/shaderGraph.ts",
+        "packages/engine/src/agent-api/nodes/tsl/graphLowering.ts",
+        "packages/rendering/src/program/ShaderGraphCompiler.ts"
+      ],
+      "differsAtCandidate": [
+        "packages/editor-runtime/src/ShaderGraphModel.ts",
+        "packages/engine/src/agent-api/nodes/shaderGraph.ts",
+        "packages/engine/src/agent-api/nodes/tsl/graphLowering.ts",
+        "packages/rendering/src/program/ShaderGraphCompiler.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s12-webgpu",
+        "tip": "0b65d8608b096ed7d9d070baccc529bbeae41dd3",
+        "replay": "Rejected",
+        "reason": "WP10 verifies graph lowering and actual generated pipeline compilation before adopting fragment-level changes."
+      },
+      "adopted": [
+        "ac15d75600f787551f756dfbe83106f090cf29ab"
+      ]
+    },
+    {
+      "ref": "origin/wip/parity-s13-math-audio-xr",
+      "tip": "1859c233d378150b4051ddab7f83da7d7eb88178",
+      "base": "62aec47776ceb4835ec294a609ed68fe5935a982",
+      "patches": [
+        "+ 1859c233d378150b4051ddab7f83da7d7eb88178"
+      ],
+      "candidatePatches": [
+        "+ 1859c233d378150b4051ddab7f83da7d7eb88178"
+      ],
+      "paths": [
+        "docs/api/parity-math-audio-xr.md",
+        "docs/comparisons/threejs-r187-parity/updates/s13-math-audio-xr-games.md",
+        "docs/comparisons/threejs-r187-parity/updates/s13-math-audio-xr.csv",
+        "tests/unit/math/parity-math-classes.test.ts"
+      ],
+      "differsAtMain": [
+        "docs/api/parity-math-audio-xr.md",
+        "docs/comparisons/threejs-r187-parity/updates/s13-math-audio-xr-games.md",
+        "docs/comparisons/threejs-r187-parity/updates/s13-math-audio-xr.csv",
+        "tests/unit/math/parity-math-classes.test.ts"
+      ],
+      "differsAtCandidate": [
+        "docs/api/parity-math-audio-xr.md",
+        "docs/comparisons/threejs-r187-parity/updates/s13-math-audio-xr-games.md",
+        "docs/comparisons/threejs-r187-parity/updates/s13-math-audio-xr.csv",
+        "tests/unit/math/parity-math-classes.test.ts"
+      ],
+      "disposition": "superseded",
+      "historicalDecision": {
+        "suffix": "s13-math-audio-xr",
+        "tip": "1859c233d378150b4051ddab7f83da7d7eb88178",
+        "replay": "Rejected",
+        "reason": "WP14–WP16 compare the proposed tests and documentation to the current math, audio and XR implementations."
+      },
+      "adopted": [
+        "25681f1cce51651ce7e0368dedc96b24f4e7a12a"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "name": "actor split and lazy clone",
+      "revision": "200f34845bb5e778e054b89f3c606c678e7abe50",
+      "rollback": "7dc8865aa9d1e4ebc63905759d8ecc5c59eb0f98",
+      "refs": [
+        "s02-bundle"
+      ],
+      "sources": [
+        "packages/engine/src/agent-api/characters/clone.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts",
+        "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts"
+      ],
+      "regressions": [
+        "tests/unit/engine/glb-actor-eager-seams.test.ts",
+        "tests/unit/engine/native-clone-credential-cache.test.ts",
+        "tests/unit/consumer-bundle/one-cube-critical-path.test.ts",
+        "tests/browser/parity-bundle-lazy-model.spec.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/engine/src/agent-api/characters/clone.ts": "96dfb96b3362d52b64cf510248ad7279d003d88d",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts": "f724395d997bc3ed2a2809459e97ccae5df22e94",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts": "8c13099dc17d075b1281a867b63eb9dedde3b96f",
+          "tests/browser/parity-bundle-lazy-model.spec.ts": "bf6765cea95bbdf2b8de750c59acbc15d7b52f42",
+          "tests/unit/consumer-bundle/one-cube-critical-path.test.ts": "fc3c08a5b5854a04bc499fa3ce85229cd34c219b",
+          "tests/unit/engine/glb-actor-eager-seams.test.ts": "83b0747a7395cb31c4945c72f175ad594a7c433c",
+          "tests/unit/engine/native-clone-credential-cache.test.ts": "181b4f60ecc96a01b403b61ada8a43e3372aa22e"
+        },
+        "audit": {
+          "packages/engine/src/agent-api/characters/clone.ts": "96dfb96b3362d52b64cf510248ad7279d003d88d",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts": "f724395d997bc3ed2a2809459e97ccae5df22e94",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts": "ae90f1541b423c7658c62ab06d44d4b17707c270",
+          "tests/browser/parity-bundle-lazy-model.spec.ts": "bf6765cea95bbdf2b8de750c59acbc15d7b52f42",
+          "tests/unit/consumer-bundle/one-cube-critical-path.test.ts": "fc3c08a5b5854a04bc499fa3ce85229cd34c219b",
+          "tests/unit/engine/glb-actor-eager-seams.test.ts": "83b0747a7395cb31c4945c72f175ad594a7c433c",
+          "tests/unit/engine/native-clone-credential-cache.test.ts": "181b4f60ecc96a01b403b61ada8a43e3372aa22e"
+        },
+        "main": {
+          "packages/engine/src/agent-api/characters/clone.ts": "96dfb96b3362d52b64cf510248ad7279d003d88d",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts": "f724395d997bc3ed2a2809459e97ccae5df22e94",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts": "ae90f1541b423c7658c62ab06d44d4b17707c270",
+          "tests/browser/parity-bundle-lazy-model.spec.ts": "bf6765cea95bbdf2b8de750c59acbc15d7b52f42",
+          "tests/unit/consumer-bundle/one-cube-critical-path.test.ts": "fc3c08a5b5854a04bc499fa3ce85229cd34c219b",
+          "tests/unit/engine/glb-actor-eager-seams.test.ts": "83b0747a7395cb31c4945c72f175ad594a7c433c",
+          "tests/unit/engine/native-clone-credential-cache.test.ts": "181b4f60ecc96a01b403b61ada8a43e3372aa22e"
+        },
+        "candidate": {
+          "packages/engine/src/agent-api/characters/clone.ts": "96dfb96b3362d52b64cf510248ad7279d003d88d",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts": "f724395d997bc3ed2a2809459e97ccae5df22e94",
+          "packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts": "ae90f1541b423c7658c62ab06d44d4b17707c270",
+          "tests/browser/parity-bundle-lazy-model.spec.ts": "bf6765cea95bbdf2b8de750c59acbc15d7b52f42",
+          "tests/unit/consumer-bundle/one-cube-critical-path.test.ts": "fc3c08a5b5854a04bc499fa3ce85229cd34c219b",
+          "tests/unit/engine/glb-actor-eager-seams.test.ts": "83b0747a7395cb31c4945c72f175ad594a7c433c",
+          "tests/unit/engine/native-clone-credential-cache.test.ts": "181b4f60ecc96a01b403b61ada8a43e3372aa22e"
+        }
+      },
+      "missing": [],
+      "disposition": "inherited"
+    },
+    {
+      "name": "async cube camera",
+      "revision": "b5450bdd2b8e8c2e09e27210b4cf056e543b5ebc",
+      "rollback": "eae3ca1f9be89efc6f5de17c1f0ad60288e74979",
+      "refs": [],
+      "sources": [
+        "packages/rendering/src/CubeCamera.ts"
+      ],
+      "regressions": [
+        "tests/browser/parity-cube-camera.spec.ts",
+        "tests/browser/parity-cube-camera-webgpu.spec.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/rendering/src/CubeCamera.ts": "80607d2b94b01ce164260ae913bee8b3ac767b55",
+          "tests/browser/parity-cube-camera-webgpu.spec.ts": "2d2059c7d6b9a4f1f28f5f078c71d4fab2143181",
+          "tests/browser/parity-cube-camera.spec.ts": "90fbd43d22a7e42c18569221a5daacb419e262b0"
+        },
+        "audit": {
+          "packages/rendering/src/CubeCamera.ts": "19a5d0370f8c131759fafd4b54615659743bb519",
+          "tests/browser/parity-cube-camera-webgpu.spec.ts": "2d2059c7d6b9a4f1f28f5f078c71d4fab2143181",
+          "tests/browser/parity-cube-camera.spec.ts": "90fbd43d22a7e42c18569221a5daacb419e262b0"
+        },
+        "main": {
+          "packages/rendering/src/CubeCamera.ts": "19a5d0370f8c131759fafd4b54615659743bb519",
+          "tests/browser/parity-cube-camera-webgpu.spec.ts": "2d2059c7d6b9a4f1f28f5f078c71d4fab2143181",
+          "tests/browser/parity-cube-camera.spec.ts": "90fbd43d22a7e42c18569221a5daacb419e262b0"
+        },
+        "candidate": {
+          "packages/rendering/src/CubeCamera.ts": "19a5d0370f8c131759fafd4b54615659743bb519",
+          "tests/browser/parity-cube-camera-webgpu.spec.ts": "2d2059c7d6b9a4f1f28f5f078c71d4fab2143181",
+          "tests/browser/parity-cube-camera.spec.ts": "90fbd43d22a7e42c18569221a5daacb419e262b0"
+        }
+      },
+      "missing": [],
+      "disposition": "inherited"
+    },
+    {
+      "name": "authored cube capture",
+      "revision": "1bfb3409efe2d05905a4ea413bf710c10ffbd63a",
+      "rollback": "709ea6eaa8d2073e6e78465e9a2db29cd6d94994",
+      "refs": [],
+      "sources": [
+        "packages/rendering/src/CubeCamera.ts"
+      ],
+      "regressions": [
+        "tests/unit/rendering/parity-cube-camera.test.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/rendering/src/CubeCamera.ts": "80607d2b94b01ce164260ae913bee8b3ac767b55",
+          "tests/unit/rendering/parity-cube-camera.test.ts": "a7757f167c26a45dde505a2182104eab95ad3fac"
+        },
+        "audit": {
+          "packages/rendering/src/CubeCamera.ts": "19a5d0370f8c131759fafd4b54615659743bb519",
+          "tests/unit/rendering/parity-cube-camera.test.ts": "1508f08471b5e9e0cceb76e26a5ecf79fca16a04"
+        },
+        "main": {
+          "packages/rendering/src/CubeCamera.ts": "19a5d0370f8c131759fafd4b54615659743bb519",
+          "tests/unit/rendering/parity-cube-camera.test.ts": "1508f08471b5e9e0cceb76e26a5ecf79fca16a04"
+        },
+        "candidate": {
+          "packages/rendering/src/CubeCamera.ts": "19a5d0370f8c131759fafd4b54615659743bb519",
+          "tests/unit/rendering/parity-cube-camera.test.ts": "1508f08471b5e9e0cceb76e26a5ecf79fca16a04"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "direct canvas preflight",
+      "revision": "46cd971c1779782438e16034faa3892fe82f9058",
+      "rollback": "1bfb3409efe2d05905a4ea413bf710c10ffbd63a",
+      "refs": [],
+      "sources": [
+        "packages/rendering/src/ForwardPass.ts"
+      ],
+      "regressions": [
+        "tests/unit/rendering/transient-light-program-fallback.test.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/rendering/src/ForwardPass.ts": "bad9ed2c96560045203ae135952c5f7d12014e9f",
+          "tests/unit/rendering/transient-light-program-fallback.test.ts": "3b1c32f5c0e014d9f7a045385679618c6eee65cf"
+        },
+        "audit": {
+          "packages/rendering/src/ForwardPass.ts": "082df0d0ad0349f2b32fbe1de7e5fe4c2f6fb724",
+          "tests/unit/rendering/transient-light-program-fallback.test.ts": "3679f1b1cffcfd26aa3290495b05d99b41d8c4bf"
+        },
+        "main": {
+          "packages/rendering/src/ForwardPass.ts": "082df0d0ad0349f2b32fbe1de7e5fe4c2f6fb724",
+          "tests/unit/rendering/transient-light-program-fallback.test.ts": "3679f1b1cffcfd26aa3290495b05d99b41d8c4bf"
+        },
+        "candidate": {
+          "packages/rendering/src/ForwardPass.ts": "65ed6bea0e62f98fd79b235d8f18cd3163bfe009",
+          "tests/unit/rendering/transient-light-program-fallback.test.ts": "3679f1b1cffcfd26aa3290495b05d99b41d8c4bf"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "material wireframe",
+      "revision": "fe7d8bb540fc0bb218fc3611cec2ca709806f072",
+      "rollback": "46cd971c1779782438e16034faa3892fe82f9058",
+      "refs": [
+        "s04-materials"
+      ],
+      "sources": [
+        "packages/engine/src/agent-api/compiler/materialShadingFlags.ts"
+      ],
+      "regressions": [
+        "tests/unit/materials/material-wireframe.test.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/engine/src/agent-api/compiler/materialShadingFlags.ts": "6362b26f4064bd67fd8ba911f45c77b4f907bada"
+        },
+        "audit": {
+          "packages/engine/src/agent-api/compiler/materialShadingFlags.ts": "6db9a5a3a8e718cbac49375a12b1cd173a48e36e",
+          "tests/unit/materials/material-wireframe.test.ts": "30822297ac234ccad51f3e8ef1da02864ff4c196"
+        },
+        "main": {
+          "packages/engine/src/agent-api/compiler/materialShadingFlags.ts": "6db9a5a3a8e718cbac49375a12b1cd173a48e36e",
+          "tests/unit/materials/material-wireframe.test.ts": "30822297ac234ccad51f3e8ef1da02864ff4c196"
+        },
+        "candidate": {
+          "packages/engine/src/agent-api/compiler/materialShadingFlags.ts": "6db9a5a3a8e718cbac49375a12b1cd173a48e36e",
+          "tests/unit/materials/material-wireframe.test.ts": "30822297ac234ccad51f3e8ef1da02864ff4c196"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "HDR orientation",
+      "revision": "63583829513b3ec8017e371f012da9797c320838",
+      "rollback": "fe7d8bb540fc0bb218fc3611cec2ca709806f072",
+      "refs": [
+        "s05-loading"
+      ],
+      "sources": [
+        "packages/rendering/src/production-runtime/RadianceResolution.ts"
+      ],
+      "regressions": [
+        "tests/unit/loading/hdr-radiance-orientations.test.ts"
+      ],
+      "snapshots": {
+        "inherited": {},
+        "audit": {
+          "packages/rendering/src/production-runtime/RadianceResolution.ts": "96846c19b3d282c4f4199c0326c37ae7ccaa49d2",
+          "tests/unit/loading/hdr-radiance-orientations.test.ts": "e0c82777e9d23a06d2f6982e994e83b2f841770f"
+        },
+        "main": {
+          "packages/rendering/src/production-runtime/RadianceResolution.ts": "96846c19b3d282c4f4199c0326c37ae7ccaa49d2",
+          "tests/unit/loading/hdr-radiance-orientations.test.ts": "e0c82777e9d23a06d2f6982e994e83b2f841770f"
+        },
+        "candidate": {
+          "packages/rendering/src/production-runtime/RadianceResolution.ts": "96846c19b3d282c4f4199c0326c37ae7ccaa49d2",
+          "tests/unit/loading/hdr-radiance-orientations.test.ts": "e0c82777e9d23a06d2f6982e994e83b2f841770f"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "shader derivatives",
+      "revision": "ac15d75600f787551f756dfbe83106f090cf29ab",
+      "rollback": "63583829513b3ec8017e371f012da9797c320838",
+      "refs": [
+        "s12-webgpu"
+      ],
+      "sources": [
+        "packages/rendering/src/program/ShaderGraphCompiler.ts"
+      ],
+      "regressions": [
+        "tests/unit/rendering/native-shader-graph-extra-ops.test.ts",
+        "tests/unit/parity/tsl-lit-lowering.test.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/rendering/src/program/ShaderGraphCompiler.ts": "c4ee5a4643804a67c17fcf0f62851c501ef1e5c9",
+          "tests/unit/parity/tsl-lit-lowering.test.ts": "80489eef64637621bce25375c45a1ead6d9b9a48",
+          "tests/unit/rendering/native-shader-graph-extra-ops.test.ts": "0fa5f5b587d6506aa2ea70fb0e29d965514dd3e5"
+        },
+        "audit": {
+          "packages/rendering/src/program/ShaderGraphCompiler.ts": "16cdd5d7da7cf666a2411a52e83c067e7e34ae54",
+          "tests/unit/parity/tsl-lit-lowering.test.ts": "242cb55977db68d932168742dfe85d04e0b86dba",
+          "tests/unit/rendering/native-shader-graph-extra-ops.test.ts": "fb2ba8da9bc5b582e892fa6e3e0d7ce89b2dc6b5"
+        },
+        "main": {
+          "packages/rendering/src/program/ShaderGraphCompiler.ts": "16cdd5d7da7cf666a2411a52e83c067e7e34ae54",
+          "tests/unit/parity/tsl-lit-lowering.test.ts": "242cb55977db68d932168742dfe85d04e0b86dba",
+          "tests/unit/rendering/native-shader-graph-extra-ops.test.ts": "fb2ba8da9bc5b582e892fa6e3e0d7ce89b2dc6b5"
+        },
+        "candidate": {
+          "packages/rendering/src/program/ShaderGraphCompiler.ts": "16cdd5d7da7cf666a2411a52e83c067e7e34ae54",
+          "tests/unit/parity/tsl-lit-lowering.test.ts": "242cb55977db68d932168742dfe85d04e0b86dba",
+          "tests/unit/rendering/native-shader-graph-extra-ops.test.ts": "fb2ba8da9bc5b582e892fa6e3e0d7ce89b2dc6b5"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "GLTF extensions and inventory reconciliation",
+      "revision": "25681f1cce51651ce7e0368dedc96b24f4e7a12a",
+      "rollback": "ac15d75600f787551f756dfbe83106f090cf29ab",
+      "refs": [
+        "d1-game",
+        "s02-bundle",
+        "s07b-addons",
+        "s09-lights",
+        "s11-textures",
+        "s13-math-audio-xr"
+      ],
+      "sources": [
+        "packages/assets/src/GLTFExtensionSupport.ts",
+        "packages/assets/src/GLTFLoader.ts",
+        "docs/api/parity-bundle-size.md"
+      ],
+      "regressions": [
+        "tests/assets/gltf-extension-support.test.ts",
+        "tests/browser/parity-lights-shadows.spec.ts",
+        "tests/unit/math/parity-math-classes.test.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "docs/api/parity-bundle-size.md": "def5aacb0cee21ac396bc034913d5258d5ac2b55",
+          "packages/assets/src/GLTFExtensionSupport.ts": "c2b446cf69c78442183cae980381ef2b7c70950e",
+          "packages/assets/src/GLTFLoader.ts": "fee2dbe50c8b50c439ddea9f84a970f6e03e09c5",
+          "tests/assets/gltf-extension-support.test.ts": "4059e5e83706b8fe0a24814681ec808e7d8014dd",
+          "tests/browser/parity-lights-shadows.spec.ts": "233045bb28c5f12dee11c9a42922202d41619263",
+          "tests/unit/math/parity-math-classes.test.ts": "3b9fb1adcbd35b52074d001053e4bdf2473af20d"
+        },
+        "audit": {
+          "docs/api/parity-bundle-size.md": "24dc4a78de902d36c32d61a656751cb4621e0219",
+          "packages/assets/src/GLTFExtensionSupport.ts": "ed0c28df66af94b99d392f54ec8920034f92341d",
+          "packages/assets/src/GLTFLoader.ts": "b57885ade5163b989be4c437886f8a2d043ba283",
+          "tests/assets/gltf-extension-support.test.ts": "4059e5e83706b8fe0a24814681ec808e7d8014dd",
+          "tests/browser/parity-lights-shadows.spec.ts": "233045bb28c5f12dee11c9a42922202d41619263",
+          "tests/unit/math/parity-math-classes.test.ts": "86cfd1cb4c9ea72fd7e1f1ff753795379525d657"
+        },
+        "main": {
+          "docs/api/parity-bundle-size.md": "24dc4a78de902d36c32d61a656751cb4621e0219",
+          "packages/assets/src/GLTFExtensionSupport.ts": "ed0c28df66af94b99d392f54ec8920034f92341d",
+          "packages/assets/src/GLTFLoader.ts": "b57885ade5163b989be4c437886f8a2d043ba283",
+          "tests/assets/gltf-extension-support.test.ts": "4059e5e83706b8fe0a24814681ec808e7d8014dd",
+          "tests/browser/parity-lights-shadows.spec.ts": "233045bb28c5f12dee11c9a42922202d41619263",
+          "tests/unit/math/parity-math-classes.test.ts": "86cfd1cb4c9ea72fd7e1f1ff753795379525d657"
+        },
+        "candidate": {
+          "docs/api/parity-bundle-size.md": "24dc4a78de902d36c32d61a656751cb4621e0219",
+          "packages/assets/src/GLTFExtensionSupport.ts": "ed0c28df66af94b99d392f54ec8920034f92341d",
+          "packages/assets/src/GLTFLoader.ts": "b57885ade5163b989be4c437886f8a2d043ba283",
+          "tests/assets/gltf-extension-support.test.ts": "4059e5e83706b8fe0a24814681ec808e7d8014dd",
+          "tests/browser/parity-lights-shadows.spec.ts": "233045bb28c5f12dee11c9a42922202d41619263",
+          "tests/unit/math/parity-math-classes.test.ts": "86cfd1cb4c9ea72fd7e1f1ff753795379525d657"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "surface slots",
+      "revision": "e930ba12bfaa807f0bd97a6ce2882862b3058930",
+      "rollback": "25681f1cce51651ce7e0368dedc96b24f4e7a12a",
+      "refs": [
+        "s08-shading"
+      ],
+      "sources": [
+        "packages/engine/src/agent-api/compiler/materialStandardSlots.ts"
+      ],
+      "regressions": [
+        "tests/unit/parity-shading/standard-pbr-option-probes.test.ts",
+        "tests/browser/parity-standard-slots.spec.ts"
+      ],
+      "snapshots": {
+        "inherited": {},
+        "audit": {
+          "packages/engine/src/agent-api/compiler/materialStandardSlots.ts": "f441d74a1707ef3f1c699fe8c967073b85ae59a5",
+          "tests/browser/parity-standard-slots.spec.ts": "9fdb5b43ba8c9c88c07328bae8deae59bf82afe5",
+          "tests/unit/parity-shading/standard-pbr-option-probes.test.ts": "3167f101120cbc3e855fe40739b2be89c4540e0b"
+        },
+        "main": {
+          "packages/engine/src/agent-api/compiler/materialStandardSlots.ts": "f441d74a1707ef3f1c699fe8c967073b85ae59a5",
+          "tests/browser/parity-standard-slots.spec.ts": "9fdb5b43ba8c9c88c07328bae8deae59bf82afe5",
+          "tests/unit/parity-shading/standard-pbr-option-probes.test.ts": "3167f101120cbc3e855fe40739b2be89c4540e0b"
+        },
+        "candidate": {
+          "packages/engine/src/agent-api/compiler/materialStandardSlots.ts": "f441d74a1707ef3f1c699fe8c967073b85ae59a5",
+          "tests/browser/parity-standard-slots.spec.ts": "9fdb5b43ba8c9c88c07328bae8deae59bf82afe5",
+          "tests/unit/parity-shading/standard-pbr-option-probes.test.ts": "3167f101120cbc3e855fe40739b2be89c4540e0b"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    },
+    {
+      "name": "off-center cube probes",
+      "revision": "7ad9f37ab60fb5a42bb8dae7828cc4257a4c2ad5",
+      "rollback": "e8eb6533cb928508d1a6e73f4a8533666d730cc9",
+      "refs": [],
+      "sources": [
+        "packages/rendering/src/ReflectionProbe.ts"
+      ],
+      "regressions": [
+        "tests/unit/environments/cube-camera-probe.test.ts",
+        "tests/browser/parity-pmrem-environment-webgpu.spec.ts"
+      ],
+      "snapshots": {
+        "inherited": {
+          "packages/rendering/src/ReflectionProbe.ts": "d7a7a04bf3e6f5a29af1435b311382209a59317a",
+          "tests/browser/parity-pmrem-environment-webgpu.spec.ts": "14576ad07fbdf77623caf36961083e656faea95c"
+        },
+        "audit": {
+          "packages/rendering/src/ReflectionProbe.ts": "77ad21476ffcbab4fa7de3357c92e4c7ae9ae3e8",
+          "tests/browser/parity-pmrem-environment-webgpu.spec.ts": "fed560bdfd09d395b616ebbc36759ec385b1852f",
+          "tests/unit/environments/cube-camera-probe.test.ts": "80dd6203caa0d24e84ec12d7fbbe03ccc4340118"
+        },
+        "main": {
+          "packages/rendering/src/ReflectionProbe.ts": "77ad21476ffcbab4fa7de3357c92e4c7ae9ae3e8",
+          "tests/browser/parity-pmrem-environment-webgpu.spec.ts": "fed560bdfd09d395b616ebbc36759ec385b1852f",
+          "tests/unit/environments/cube-camera-probe.test.ts": "80dd6203caa0d24e84ec12d7fbbe03ccc4340118"
+        },
+        "candidate": {
+          "packages/rendering/src/ReflectionProbe.ts": "77ad21476ffcbab4fa7de3357c92e4c7ae9ae3e8",
+          "tests/browser/parity-pmrem-environment-webgpu.spec.ts": "fed560bdfd09d395b616ebbc36759ec385b1852f",
+          "tests/unit/environments/cube-camera-probe.test.ts": "80dd6203caa0d24e84ec12d7fbbe03ccc4340118"
+        }
+      },
+      "missing": [],
+      "disposition": "recovered-before-audit"
+    }
+  ],
+  "problems": [],
+  "regressionStatus": "unverified",
+  "scope": "Committed Git ancestry and file identities only"
+}

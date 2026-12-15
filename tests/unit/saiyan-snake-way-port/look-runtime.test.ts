@@ -54,8 +54,9 @@ describe("serpentine-sky-run look driver (SSR-01, SSR-02, SSR-05, SSR-06)", () =
     expect(f.lights.get("fill")!.intensity).toBe(0.6);
     expect(f.lights.get("sky fill")!.intensity).toBe(0.6);
     expect(f.env).toBe(0.6);
-    expect(f.effects.get("bloom")).toEqual({ intensity: 0.45, threshold: 0.85 });
-    expect(f.effects.get("colorGrade")!.temperature).toBe(0.08);
+    expect(f.effects.get("bloom")).toEqual({ intensity: 0.72, threshold: 0.8 }); // 6.0 uplift: production bloom
+    expect(f.effects.get("colorGrade")!.temperature).toBe(0.1);
+    expect(f.effects.get("colorGrade")!.vibrance).toBe(0.22);
     expect(f.exposure).toBe(1.14); // GU47 phase 3: rose exposure 1.1 -> 1.14
     // GU47 phase 2: the stage is a god-ray stage (flare on) but the volumetric pass stays off (VOLUMETRIC_SHAFTS)
     expect(f.enabled.get("volumetricFog")).toBe(false);

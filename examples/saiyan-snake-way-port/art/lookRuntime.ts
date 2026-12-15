@@ -7,7 +7,7 @@
  * `?look=original` never calls this: the specs' default uniforms are the pre-GU47 constants.
  */
 import type { ResolvedLook, Rgb } from "./colorScript";
-import { sunDirection } from "./colorScript";
+import { SERPENT_VIBRANCE, sunDirection } from "./colorScript";
 
 type V3 = readonly [number, number, number];
 
@@ -153,7 +153,7 @@ export function createLookDriver(app: LookAppLike, node: (id: string) => LookNod
         writes++;
       }
       if (moved("grade", [look.temperature, look.tint, look.saturation, look.contrast], 5e-3)) {
-        app.post?.setEffect("colorGrade", { temperature: look.temperature, tint: look.tint, saturation: look.saturation, contrast: look.contrast });
+        app.post?.setEffect("colorGrade", { temperature: look.temperature, tint: look.tint, saturation: look.saturation, contrast: look.contrast, vibrance: SERPENT_VIBRANCE });
         writes++;
       }
       if (moved("exposure", look.exposure, 5e-3)) { app.setOutput?.({ exposure: look.exposure }); writes++; }

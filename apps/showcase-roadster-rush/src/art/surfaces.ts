@@ -28,15 +28,17 @@ export const ASPHALT_MIN_MICRO_ROUGHNESS = 0.16;
 /** Barrier tiling along the 380 m run. */
 export const CONCRETE_REPEAT: readonly [number, number] = [95, 1];
 
-/** The PBR deck: coarse aggregate asphalt with controlled damp clearcoat and damped normal relief so sun glare stays smooth. */
+/**
+ * The PBR deck: coarse aggregate asphalt with damped normal relief. 6.0 uplift: dry (no clearcoat), so the default and
+ * authored SSR and the low sun do not turn the matte deck into a wet mirror; the clearcoat paint carries the reflections.
+ */
 export function asphaltMaterial(): ReturnType<typeof material.pbr> {
   const scale = ASPHALT_REPEAT;
   return material.pbr({
     color: "#5d616c",
     roughness: Math.max(ASPHALT_MIN_MICRO_ROUGHNESS, ASPHALT_ROUGHNESS),
     metalness: 0.03,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.34,
+    clearcoat: 0,
     texture: surfaces.apexAsphaltColor,
     normal: surfaces.apexAsphaltNormal,
     normalScale: 0.58,
@@ -173,7 +175,7 @@ export function asphaltRutSpec(): CustomSpec {
       rutSkyColor: { type: "vec3", value: [0.18, 0.36, 0.78] },
       rutSunColor: { type: "vec3", value: [1.0, 0.58, 0.26] },
       rutSunDir: { type: "vec3", value: [0.08, 0.14, -0.987] },
-      rutSunGain: { type: "f32", value: 0.62 }
+      rutSunGain: { type: "f32", value: 0.3 }
     },
     transparent: true,
     depthWrite: false,

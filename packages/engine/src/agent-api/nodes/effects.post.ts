@@ -68,6 +68,9 @@ export interface AuraColorGradeOptions extends Omit<AuraEffectNode, "kind" | "ef
 }
 
 /** Grade fields the factory forwards verbatim when authored (the v2 bridge reads them; §7.1 allowlist). */
+/** Upper clamp of `effects.bloom({ intensity })` on every path (the v2 chain's [0, 4]); a clamped value is reported. */
+export const BLOOM_MAX_INTENSITY = 4;
+
 const COLOR_GRADE_PASS_THROUGH = ["temperature", "tint", "vibrance", "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"] as const;
 
 import { effects } from "../nodes/effects.composite.js";
@@ -223,17 +226,17 @@ export const postEffectBuilders = {
     const antiBlowout = options.antiBlowout ?? true;
     const maxIntensity = options.maxIntensity ?? 0.92;
     const authoredIntensity = options.intensity ?? 0.35;
-    const intensity = antiBlowout
-      ? Math.min(maxIntensity, Math.max(0.05, authoredIntensity))
-      : authoredIntensity;
+    // 6.0: the authored intensity is honoured on every path, clamped to [0, BLOOM_MAX_INTENSITY] (4). 5.x capped it at
+    // `maxIntensity` (0.92) here, so the compat/legacy bloom pass and diagnostics read 0.92 while the v2 chain read the
+    // authored value. `antiBlowout` / `maxIntensity` now only bound the bloom source luminance (v2 `clampLuminance`).
+    // A clamped value keeps the authored number in `postIntensity` so the bridges report BLOOM_INTENSITY_CLAMPED.
+    const intensity = Number.isFinite(authoredIntensity) ? Math.min(BLOOM_MAX_INTENSITY, Math.max(0, authoredIntensity)) : 0.35;
     return new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "bloom",
       // GU47 pass 4 (g07, g08, g12): keep an authored name so rigs can find or replace the look's bloom.
       ...(options.name !== undefined ? { name: options.name } : {}),
       intensity,
-      // §7.1: the v2 chain does not cap intensity (antiBlowout/maxIntensity
-      // map to clampLuminance), so keep the authored value when capped.
       ...(intensity !== authoredIntensity && Number.isFinite(authoredIntensity) ? { postIntensity: authoredIntensity } : {}),
       color: options.color ?? "#ffffff",
       radius: options.radius ?? 0.38,
@@ -258,7 +261,8 @@ export const postEffectBuilders = {
       radius: options.radius ?? 0.48,
       threshold: options.threshold ?? 0.68,
       antiBlowout: options.antiBlowout ?? true,
-      maxIntensity: options.maxIntensity ?? 0.92,
+      // 6.0: no default luminance cap (see effects.cinematicBloom); an authored `maxIntensity` still applies.
+      ...(options.maxIntensity !== undefined ? { maxIntensity: options.maxIntensity } : {}),
       postAuthored: Object.keys(options).filter((key) => key !== "postAuthored"),
       ...(options.quality !== undefined ? { quality: options.quality } : {}),
       ...(options.softKnee !== undefined ? { softKnee: options.softKnee } : {}),

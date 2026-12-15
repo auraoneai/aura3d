@@ -479,7 +479,16 @@ void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 albedo = vTone;
-  if (mapMix > 0.001) albedo *= mix(vec3(1.0), texture(surfaceMap, vUv * mapScale).rgb * 1.9, mapMix);
+  vec3 surfaceTex = texture(surfaceMap, vUv * mapScale).rgb;
+  if (mapMix > 0.001) albedo *= mix(vec3(1.0), surfaceTex * 1.9, mapMix);
+  /* 6.0 uplift: derivative bump from the tiled map's luminance (height in metres = luma x bumpScale), so grass tufts,
+     rock strata and mesa bands answer the low sun and the cascaded shadow with relief (Mikkelsen surface gradient). */
+  float bumpH = dot(surfaceTex, vec3(0.3333)) * bumpScale * step(0.001, mapMix);
+  vec3 dpx = dFdx(vW), dpy = dFdy(vW);
+  vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+  float det = dot(dpx, r1);
+  vec3 surfGrad = sign(det) * (dFdx(bumpH) * r1 + dFdy(bumpH) * r2);
+  n = normalize(abs(det) * n - surfGrad + n * 1e-6);
   float ndl = dot(n, sunDirW);
   float wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0);
   float lit = 0.62 * wrap * wrap + 0.38 * max(ndl, 0.0);

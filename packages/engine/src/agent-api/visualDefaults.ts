@@ -105,13 +105,19 @@ export const DEFAULT_GRADE_NODE: AuraEffectNode = Object.freeze({
   postAuthored: Object.freeze(["contrast", "saturation", "vibrance"]) as readonly string[]
 } as unknown as AuraEffectNode);
 
-/** Default vignette that rides with the grade default (`grade: false` drops both). */
+/**
+ * Default vignette that rides with the grade default (`grade: false` drops both). The stage darkens by
+ * `(|p| x intensity) ^ (1.5 + smoothness / 4)` (p = aspect-corrected offset, 0 at the centre, 1 at the vertical edge;
+ * the exponent stays above 1, so the centre is untouched for any smoothness). Smoothness 2 darkens only towards the
+ * corners: ~3% half way to the side edge, ~13% at the side edge, ~17% in the corners at 16:9. The first 6.0 default
+ * (smoothness 0.6 on the old `^ smoothness` curve) darkened ~35% half way to the edge.
+ */
 export const DEFAULT_VIGNETTE_NODE: AuraEffectNode = Object.freeze({
   kind: "effect",
   effect: "vignette",
   name: "aura default vignette",
   intensity: 0.2,
-  smoothness: 0.6,
+  smoothness: 2,
   postAuthored: Object.freeze(["intensity", "smoothness"]) as readonly string[]
 } as unknown as AuraEffectNode);
 

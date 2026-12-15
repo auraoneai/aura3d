@@ -18,6 +18,7 @@ import { MaterialInstance } from "../MaterialInstance.js";
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
 import { isTextureBinding, TextureBinding } from "../TextureBinding.js";
 import { Sampler } from "../Sampler.js";
+import { Texture } from "../Texture.js";
 import { capturedTransmissionTarget } from "../forward/transmissionTargetStore.js";
 import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect.js";
 import { STANDARD_SLOT_FEATURES, registerStandardSlotChunks } from "./standardSlots.js";
@@ -185,6 +186,15 @@ const debugViewFeature: ShaderFeature = {
  * a captured target can be pinned on the material for tests. The legacy
  * per-material `transmissionBackdropTexture` option is never read here.
  */
+let transmissionFallback: Texture | undefined;
+/** 1x1 linear backdrop for a transmissive draw on a frame without a transmission capture (dim neutral grey). */
+function transmissionFallbackTexture(): Texture {
+  if (!transmissionFallback || transmissionFallback.disposed) {
+    transmissionFallback = new Texture({ width: 1, height: 1, data: new Uint8Array([24, 24, 24, 255]), colorSpace: "linear", label: "prd04-transmission-fallback" });
+  }
+  return transmissionFallback;
+}
+
 const transmissionTargetFeature: ShaderFeature = {
   id: "prd04.transmissionTarget",
   owner: OWNER,
@@ -198,6 +208,9 @@ const transmissionTargetFeature: ShaderFeature = {
   select(input: ShaderFeatureSelectInput) {
     const material = input.item.material as ParameterSource | undefined;
     if (!material) return undefined;
+    // 6.0: a frame that captures no transmission (reflection-probe and irradiance faces) draws transmissive materials
+    // as their opaque lobe instead of binding a capture that does not exist (Vault Breakers: black frame every frame).
+    if (input.frameContext?.blackboard.get("prd01.transmissionCapturePlanned") === false) return undefined;
     const base = material instanceof MaterialInstance ? material.baseMaterial : material;
     if (!(base instanceof Material) || base.programFeatures({ flags: input.flags, tier: input.tier }).lighting !== "lit") return undefined;
     const factor = material.getParameter("u_transmissionFactor");
@@ -238,10 +251,17 @@ const transmissionTargetFeature: ShaderFeature = {
       }
     } else {
       const captured = capturedTransmissionTarget(frame);
-      if (!captured) throw new RenderDeviceError("Current frame transmission capture is unavailable", "TRANSMISSION_CAPTURE_UNAVAILABLE", { label: item.label });
-      texture = captured.texture;
-      width = captured.width;
-      height = captured.height;
+      if (captured) {
+        texture = captured.texture;
+        width = captured.width;
+        height = captured.height;
+      } else {
+        // 6.0: a draw that selected transmission on a frame without its capture (a view or capture pass that plans none)
+        // refracts a neutral backdrop instead of throwing, which failed the whole frame (black) every frame.
+        texture = transmissionFallbackTexture();
+        width = 1;
+        height = 1;
+      }
     }
     set("a3d_prd04_transmissionSampler", new TextureBinding({ name: "a3d_prd04_transmissionSampler", texture,
       sampler: Sampler.trilinear({ wrap: "clamp" }), required: true, expectedDimension: "2d" }));

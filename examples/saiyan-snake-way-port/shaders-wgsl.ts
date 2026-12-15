@@ -428,6 +428,15 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
   let depth = clamp(-vCross.y / 16.0, 0.0, 1.0);
   let streak = n2(vec2<f32>(vCross.x * 1.9 + vCross.y * 0.7, s * 0.16));
   let fres = a3dPow(1.0 - max(dot(N, V), 0.0), 2.0);
+  // 6.0 uplift: raised flagstone pillows through the surface gradient (see the GLSL twin).
+  let pillow = smoothstep(0.0, 0.18, f.x) * (1.0 - smoothstep(0.82, 1.0, f.x)) * smoothstep(0.0, 0.18, f.y) * (1.0 - smoothstep(0.82, 1.0, f.y));
+  let plateH = 0.045 * pillow * detail * mix(0.35, 1.0, top);
+  let bdx = dpdx(vWorld);
+  let bdy = dpdy(vWorld);
+  let br1 = cross(bdy, N);
+  let br2 = cross(N, bdx);
+  let bdet = dot(bdx, br1);
+  let bumpN = normalize(abs(bdet) * N - sign(bdet) * (dpdx(plateH) * br1 + dpdy(plateH) * br2) + N * 1e-7);
 
   var rough = 0.52;
   var albedo: vec3<f32>;
@@ -441,8 +450,7 @@ export const ROAD_FRAGMENT_WGSL = stage([MATH, NOISE, ATMOSPHERE_LIVE, SUN_SHADO
     let film = vec3<f32>(0.5) + 0.5 * cos(6.2831853 * (vec3<f32>(0.0, 0.33, 0.67) + fres * 0.9 + tint * 0.6));
     albedo = mix(albedo, albedo * film * 1.08, 0.07 * top * detail);
   } else {
-    let bevelSlope = vec2<f32>(smoothstep(0.18, 0.0, f.x) - smoothstep(0.82, 1.0, f.x), smoothstep(0.18, 0.0, f.y) - smoothstep(0.82, 1.0, f.y)) * detail * mix(0.35, 1.0, top);
-    N = normalize(N + vec3<f32>(bevelSlope.x * 0.22, 0.0, bevelSlope.y * 0.22));
+    N = bumpN;
     rough = mix(0.42, 0.88, clamp((1.0 - joint) * 0.72 + tint * 0.32, 0.0, 1.0));
     let overlap = mix(1.0, 0.70 + 0.30 * smoothstep(0.0, 0.85, 1.0 - f.y), detail);
     var plate = mix(aura.u_roadPearl * 0.84, aura.u_roadPearl * 1.03, 0.5 + 0.5 * tint) * mix(0.80, 1.06, bevel) * overlap;

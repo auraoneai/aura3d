@@ -1092,6 +1092,9 @@ export function buildWorld(options: WorldOptions): World {
     const post = look.post;
     builder
       .add(effects.cinematicBloom({ name: "bloom", color: "#fff5ea", intensity: post.bloom.intensity, threshold: post.bloom.threshold, radius: post.bloom.radius, softKnee: post.bloom.knee }))
+      // 6.0 uplift: the look's grounding is drawn: contact shadows under the ball, gates, rails and props, and GTAO.
+      .add(effects.contactShadows({ ...post.contactShadows }))
+      .add(effects.ambientOcclusion({ name: "ao", intensity: post.ao.intensity, radius: post.ao.radius, falloff: 0.8, multiBounce: false }))
       .add(effects.colorGrade({ name: "grade", contrast: post.grade.contrast, saturation: post.grade.saturation, temperature: post.grade.temperature, gain: post.grade.gain }))
       .add(effects.vignette({ name: "vignette", intensity: post.vignette.intensity, color: post.vignette.color }))
       .add(effects.antiAlias({ name: "aa", mode: post.antiAlias }))

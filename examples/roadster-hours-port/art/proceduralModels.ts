@@ -101,8 +101,8 @@ export function createSaltwindMaterialPalette() {
     roughness: 0.14,
     metallic: 0.66,
     clearcoat: 1,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 0.96
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 1.45
   });
   return {
     roadsterTeal: britishRacingTeal,
@@ -111,9 +111,9 @@ export function createSaltwindMaterialPalette() {
       color: "#ffffff",
       roughness: 0.16,
       metallic: 0.62,
-      clearcoat: 0.96,
-      clearcoatRoughness: 0.045,
-      envMapIntensity: 0.92
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.4
     }),
     trafficFarPaint: material.pbr({
       color: "#ffffff",
@@ -185,23 +185,32 @@ export function createSaltwindMaterialPalette() {
     windshieldGlass: material.studioGlass({
       color: "#1b2834",
       tint: "#233646",
-      attenuationColor: "#172532",
-      attenuationDistance: 0.85,
-      roughness: 0.05,
-      opacity: 0.42,
-      transmission: 0.52,
-      thickness: 0.28,
-      ior: 1.5,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 0.78
-    }),
-    trafficCabinGlass: material.clearcoatPaint({
-      color: "#0b1422",
-      roughness: 0.05,
-      metallic: 0.38,
+      attenuationColor: "#2a4458",
+      attenuationDistance: 0.6,
+      roughness: 0.03,
+      opacity: 0.32,
+      transmission: 0.88,
+      thickness: 0.12,
+      ior: 1.52,
       clearcoat: 1,
-      clearcoatRoughness: 0.025
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.25
+    }),
+    // 6.0 uplift: tinted cabin glass through the transmission path (thin pane, smoked attenuation), so the cabin and the
+    // far side read through it instead of a black lacquer slab; the clearcoat keeps the sky streak across it.
+    trafficCabinGlass: material.glass({
+      color: "#16222e",
+      roughness: 0.04,
+      metallic: 0,
+      opacity: 0.55,
+      transmission: 0.7,
+      thickness: 0.06,
+      ior: 1.52,
+      attenuationColor: "#1c2c3a",
+      attenuationDistance: 0.35,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.3
     }),
     tireRubber: material.blackRubber({
       color: "#111318",
@@ -210,12 +219,12 @@ export function createSaltwindMaterialPalette() {
     headlampGlow: material.glowingEmissive({
       color: "#fff4d4",
       emissive: "#ffe4a8",
-      emissiveIntensity: 2.2
+      emissiveIntensity: 4.6
     }),
     taillampRuby: material.glowingEmissive({
       color: "#6b0a12",
       emissive: "#e81922",
-      emissiveIntensity: 3.2
+      emissiveIntensity: 5.4
     }),
     fresnelBeaconGold: material.glowingEmissive({
       color: "#fff4d2",

@@ -121,7 +121,8 @@ export const KEY_SHADOW = {
   fit: { center: [0, 0, -20] as const, extent: [24, 16] as const, depth: 44 }
 } as const;
 /** Screen-space contact shadows from the key (wall feet, props, drone undersides). */
-export const CONTACT_SHADOWS = { intensity: 0.78, length: 0.34, steps: 12 } as const;
+/** 6.0 uplift: full-strength contact shadows with longer rays (0.78 / 0.34 m / 12 -> 1 / 0.6 m / 16) so hovering drones sit on the deck. */
+export const CONTACT_SHADOWS = { intensity: 1, length: 0.6, thickness: 0.1, steps: 16 } as const;
 
 export const IDS = {
   deckEven: "road-deck-even",
@@ -253,7 +254,7 @@ export const LAVA_POOL_SCALE: readonly [number, number, number] = [
   LAVA_POOL.size[2] / GUTTER.size[2]
 ];
 /** Wall chevron emissive intensity, before the HS-15 heat gain. */
-export const CHEVRON_INTENSITY = 1.65;
+export const CHEVRON_INTENSITY = 3.4; // 6.0 uplift: 1.65 -> 3.4 so the wall chevrons bloom and streak in the wet deck
 
 /** Initial transforms spread along the road, so every instanced node starts with honest bounds. */
 const along = (count: number, x: number, y: number, spacing: number) =>
@@ -261,7 +262,7 @@ const along = (count: number, x: number, y: number, spacing: number) =>
 
 export const emissive = (color: string, intensity: number) =>
   material.emissive({ color, emissive: color, emissiveIntensity: intensity, practical: true });
-export const spineMaterial = (color: string) => emissive(color, 1.45);
+export const spineMaterial = (color: string) => emissive(color, 3.2); // 6.0 uplift: 1.45 -> 3.2
 
 export interface SceneOptions {
   readonly circuit: CircuitSpec;
@@ -376,8 +377,9 @@ export function circuitReflections(look: CircuitLook): AuraNodeBuilder<AuraScene
     effects.screenSpaceReflections({
       name: "td wet road ssr",
       intensity: look.reflections.ssr,
-      roughness: Math.min(0.35, look.road.roughness),
-      maxDistance: 42,
+      // 6.0 uplift: a wet stage, so a sharper hint (0.7x the deck roughness) and longer rays pull the city lights into the deck
+      roughness: Math.min(0.35, look.road.roughness * 0.7),
+      maxDistance: 64,
       thickness: 0.3
     })
   ];
@@ -416,7 +418,7 @@ export function circuitWeather(look: CircuitLook, reducedMotion: boolean): AuraN
 }
 
 /** HS-05 atmosphere and WP-07 post stack (`cinematicBloom`, `colorGrade` foundry LUT, `ambientOcclusion`, `contactShadows`). */
-export function circuitPost(look: CircuitLook, options: { readonly exposureEv?: number; readonly ambientOcclusion?: boolean } = {}): AuraNodeBuilder<AuraSceneNode>[] {
+export function circuitPost(look: CircuitLook, options: { readonly exposureEv?: number; readonly ambientOcclusion?: boolean; readonly reducedMotion?: boolean } = {}): AuraNodeBuilder<AuraSceneNode>[] {
   const out: AuraNodeBuilder<AuraSceneNode>[] = [
     effects.fog({
       name: "td fog",
@@ -434,6 +436,7 @@ export function circuitPost(look: CircuitLook, options: { readonly exposureEv?: 
       exposure: Math.pow(2, options.exposureEv ?? look.exposureEv),
       contrast: look.grade.contrast,
       saturation: look.grade.saturation,
+      vibrance: look.grade.vibrance,
       temperature: look.grade.temperature,
       tint: look.grade.tint,
       lut: luts.heatsinkFoundryLut as unknown as AuraLutAssetRef,
@@ -444,17 +447,23 @@ export function circuitPost(look: CircuitLook, options: { readonly exposureEv?: 
       intensity: look.bloom.intensity,
       threshold: look.bloom.threshold,
       color: look.bloom.color,
-      radius: 0.26,
+      // 6.0 uplift: wider glow on headlights, sodium lamps, slag gutters and nacelle rings (radius 0.26 -> 0.42). On the v2
+      // chain `maxIntensity` becomes the bloom input's `clampLuminance`: the old 0.62 cap (with threshold 0.8) starved the
+      // bloom to a 0.8-0.62 band, i.e. nothing glowed. 16 still clips single-pixel fireflies on the wet deck.
+      radius: 0.42,
       antiBlowout: true,
-      maxIntensity: 0.62,
+      maxIntensity: 16,
       softKnee: 0.35,
       shoulder: 0.78
     }),
     effects.vignette({ name: "td vignette", intensity: look.vignette, smoothness: 0.65 })
   ];
-  if (options.ambientOcclusion !== false) out.push(effects.ambientOcclusion({ name: "td ambient occlusion", intensity: 0.52, radius: 0.72 }));
+  // 6.0 uplift: GTAO at production strength (0.52 / 0.72 m -> 0.95 / 1.2 m): gantries, wall feet and drone ducts ground
+  if (options.ambientOcclusion !== false) out.push(effects.ambientOcclusion({ name: "td ambient occlusion", intensity: 0.8, radius: 1.1, multiBounce: true }));
   out.push(effects.contactShadows({ ...CONTACT_SHADOWS, lights: "shadowed" }));
   if (look.grain > 0) out.push(effects.filmGrain({ name: "td film grain", intensity: look.grain }));
+  // 6.0 uplift: cruise speed motion blur from the cinematic chain (boost raises it to `boostMotionBlur`); none on reduced motion
+  if (options.reducedMotion !== true) out.push(effects.motionBlur({ name: "td motion blur", intensity: look.cruiseMotionBlur, maxBlur: 8, samples: 8 }));
   if (look.volumetricFog) {
     const v = look.volumetricFog;
     out.push(effects.volumetricFog({ name: "td dust god rays", color: v.color, density: v.density, intensity: v.intensity, godRayDensity: v.godRayDensity }));
@@ -473,6 +482,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
     .add(circuitSkyDome(look))
     .addMany(circuitLights(look))
     .addMany(circuitPost(look, {
+      reducedMotion,
       ...(options.exposureEv !== undefined ? { exposureEv: options.exposureEv } : {}),
       ...(options.ambientOcclusion === false ? { ambientOcclusion: false } : {})
     }))
@@ -590,14 +600,14 @@ export function playerFoundryLivery(color: string): AuraModelMaterialOverride {
   const soot = Number.parseInt("14110f", 16);
   const ch = (shift: number) => Math.round(((n >> shift) & 255) * (1 - PLAYER_IRON.towardsSoot) + ((soot >> shift) & 255) * PLAYER_IRON.towardsSoot);
   const iron = `#${[ch(16), ch(8), ch(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-  const paint = material.carPaint({ color: iron, metallic: PLAYER_IRON.metallic, roughness: PLAYER_IRON.roughness, clearcoat: 0.92, clearcoatRoughness: 0.06, envMapIntensity: 1.9 });
-  return { color: iron, colorMode: "multiply", clearcoat: paint.clearcoat ?? 0.92, clearcoatRoughness: paint.clearcoatRoughness ?? 0.06, metallic: paint.metallic ?? PLAYER_IRON.metallic, roughness: paint.roughness ?? PLAYER_IRON.roughness, envMapIntensity: paint.envMapIntensity ?? 1.9, rim: { ...DRONE_HEAT_RIM, intensity: PLAYER_IRON.rimIntensity } };
+  const paint = material.carPaint({ color: iron, metallic: PLAYER_IRON.metallic, roughness: PLAYER_IRON.roughness, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
+  return { color: iron, colorMode: "multiply", clearcoat: paint.clearcoat ?? 1, clearcoatRoughness: paint.clearcoatRoughness ?? 0.03, metallic: paint.metallic ?? PLAYER_IRON.metallic, roughness: paint.roughness ?? PLAYER_IRON.roughness, envMapIntensity: paint.envMapIntensity ?? 2.2, rim: { ...DRONE_HEAT_RIM, intensity: PLAYER_IRON.rimIntensity } };
 }
 
 export function droneLivery(color: string): AuraModelMaterialOverride {
   const lifted = liftTowardsWhite(color, 0.3);
-  const paint = material.carPaint({ color: lifted, metallic: 0.52, roughness: 0.28, clearcoat: 0.88, clearcoatRoughness: 0.08, envMapIntensity: 1.8 });
-  return { color: lifted, colorMode: "multiply", clearcoat: paint.clearcoat ?? 0.88, clearcoatRoughness: paint.clearcoatRoughness ?? 0.08, metallic: paint.metallic ?? 0.52, roughness: paint.roughness ?? 0.28, envMapIntensity: paint.envMapIntensity ?? 1.8, rim: DRONE_HEAT_RIM };
+  const paint = material.carPaint({ color: lifted, metallic: 0.52, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 2 });
+  return { color: lifted, colorMode: "multiply", clearcoat: paint.clearcoat ?? 1, clearcoatRoughness: paint.clearcoatRoughness ?? 0.04, metallic: paint.metallic ?? 0.52, roughness: paint.roughness ?? 0.28, envMapIntensity: paint.envMapIntensity ?? 2, rim: DRONE_HEAT_RIM };
 }
 
 /**

@@ -444,7 +444,7 @@ export const APEX_PROCEDURAL_MATERIALS = {
       roughness: 0.18,
       clearcoat: 0,
       emissive: "#ffae00",
-      emissiveIntensity: 1.35,
+      emissiveIntensity: 2.6,
       practical: true
     }),
   powerupEmblemMaterial: (color: string): AuraMaterialSpec =>
@@ -455,7 +455,7 @@ export const APEX_PROCEDURAL_MATERIALS = {
       clearcoat: 0.85,
       clearcoatRoughness: 0.08,
       emissive: color,
-      emissiveIntensity: 1.45,
+      emissiveIntensity: 2.4,
       practical: true
     }),
   heroTailLightbarMaterial: (hot: boolean): AuraMaterialSpec =>

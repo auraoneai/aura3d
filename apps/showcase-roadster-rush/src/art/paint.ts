@@ -78,7 +78,20 @@ export function apexBrushedAlloyMaterial(color = "#cfd8e3"): AuraMaterialSpec {
 
 /** Dark smoked cockpit canopy visor (`material.studioGlass`) with softened specular IBL to suppress horizon chatter. */
 export function apexCanopyGlassMaterial(): AuraMaterialSpec {
-  return material.studioGlass({ color: "#0b1424", roughness: 0.12, opacity: 0.86, envMapIntensity: 0.54 });
+  // 6.0 uplift: real transmissive smoked glass (5.9 transmission + volume path): the helmet reads through a cobalt-tinted
+  // shell, the sunset IBL draws a sharp highlight on it, and a little dispersion fringes the edges.
+  return material.studioGlass({
+    color: "#22344f",
+    roughness: 0.04,
+    opacity: 0.74,
+    transmission: 1,
+    thickness: 0.35,
+    ior: 1.52,
+    attenuationColor: "#3c66a8",
+    attenuationDistance: 0.55,
+    dispersion: 0.03,
+    envMapIntensity: 1.35
+  });
 }
 
 /** Sculpted carrier launch ramp deck: brushed anodized tangerine steel with subtle warm guide glow. */

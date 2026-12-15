@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateCubeLut } from "../../../packages/aura3d-cli/src/admission/cubeLut";
 import { parseCubeLut } from "../../../packages/rendering/src/post/CubeLut";
-import { APEX_LOOK, APEX_PALETTE, hexToUnit } from "../../../apps/showcase-roadster-rush/src/art/look";
+import { APEX_LOOK, APEX_PALETTE, APEX_VIBRANCE, hexToUnit } from "../../../apps/showcase-roadster-rush/src/art/look";
 import {
   APEX_LUT_INTENSITY,
   APEX_LUT_SIZE,
@@ -86,8 +86,8 @@ describe("Apex Overdrive apex-bluehour display LUT (GU47 AO-P1)", () => {
 
   it("patches the one look grade node with the white balance and the LUT (no LUT field without a URL)", () => {
     const patch = apexGradePatch(APEX_LOOK[2], "/apps/showcase-roadster-rush/src/assets/luts/apex-bluehour.cube");
-    expect(patch).toEqual({ temperature: APEX_LOOK[2].grade.temperature, tint: APEX_LOOK[2].grade.tint, lut: "/apps/showcase-roadster-rush/src/assets/luts/apex-bluehour.cube", lutIntensity: APEX_LUT_INTENSITY });
-    expect(apexGradePatch(APEX_LOOK[0], null)).toEqual({ temperature: APEX_LOOK[0].grade.temperature, tint: APEX_LOOK[0].grade.tint });
+    expect(patch).toEqual({ temperature: APEX_LOOK[2].grade.temperature, tint: APEX_LOOK[2].grade.tint, vibrance: APEX_VIBRANCE, lut: "/apps/showcase-roadster-rush/src/assets/luts/apex-bluehour.cube", lutIntensity: APEX_LUT_INTENSITY });
+    expect(apexGradePatch(APEX_LOOK[0], null)).toEqual({ temperature: APEX_LOOK[0].grade.temperature, tint: APEX_LOOK[0].grade.tint, vibrance: APEX_VIBRANCE });
     expect(APEX_LUT_INTENSITY).toBeGreaterThan(0);
     expect(APEX_LUT_INTENSITY).toBeLessThanOrEqual(1);
   });

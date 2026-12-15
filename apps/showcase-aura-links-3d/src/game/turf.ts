@@ -58,12 +58,13 @@ export const TEXEL_SIZE: Record<LinksMaskKind | LinksNormalKind, number> = {
 /** One mow stripe pair per 18 m of the line of play (two 9 m stripes). */
 export const MOW_TILE_METRES = 18;
 
+// 6.0 uplift: blade normal relief up ~50% (firstCut 0.55 -> 0.75, fairway 0.45 -> 0.7, fringe 0.38 -> 0.55, green 0.28 -> 0.4)
 const turf = (roughKind: LinksNormalKind, roughScale: number, bunkerKind: LinksNormalKind, opts: { roughness?: number; sheen?: number } = {}): Record<LinksSurfaceSlot, LinksSurface> => ({
   rough: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: roughKind, tileMetres: 1, scale: roughScale }, roughness: opts.roughness ?? 0.9, sheen: 0 },
-  firstCut: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: "blades", tileMetres: 1, scale: 0.55 }, roughness: 0.84, sheen: opts.sheen !== undefined ? opts.sheen * 0.55 : 0.18 },
-  fairway: { mask: { kind: "mow", tileMetres: MOW_TILE_METRES }, normal: { kind: "blades", tileMetres: 1, scale: 0.45 }, roughness: 0.76, sheen: opts.sheen ?? 0.38 },
-  fringe: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.38 }, roughness: 0.68, sheen: (opts.sheen ?? 0.38) * 0.85 },
-  green: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.28 }, roughness: 0.52, sheen: (opts.sheen ?? 0.38) + 0.1 },
+  firstCut: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: "blades", tileMetres: 1, scale: 0.75 }, roughness: 0.84, sheen: opts.sheen !== undefined ? opts.sheen * 0.55 : 0.18 },
+  fairway: { mask: { kind: "mow", tileMetres: MOW_TILE_METRES }, normal: { kind: "blades", tileMetres: 1, scale: 0.7 }, roughness: 0.76, sheen: opts.sheen ?? 0.38 },
+  fringe: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.55 }, roughness: 0.68, sheen: (opts.sheen ?? 0.38) * 0.85 },
+  green: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.4 }, roughness: 0.52, sheen: (opts.sheen ?? 0.38) + 0.1 },
   bunker: {
     mask: null,
     normal: { kind: bunkerKind, tileMetres: bunkerKind === "regolith" ? 2 : 1, scale: 0.68 },
@@ -80,7 +81,9 @@ const turf = (roughKind: LinksNormalKind, roughScale: number, bunkerKind: LinksN
  * regolith on Mare (dusty: no fairway sheen).
  */
 export const TURF_SURFACES: Record<CourseTheme, Record<LinksSurfaceSlot, LinksSurface>> = {
-  dunes: turf("clumps", 0.8, "sand"),
+  // 6.0 uplift (round 2): less cut-grass sheen on the dunes (0.38 -> 0.24): at the tee camera's grazing angle the pale
+  // sheen over a pale sky read as a milky veil on the fairway
+  dunes: turf("clumps", 0.8, "sand", { sheen: 0.24 }),
   parkland: turf("clumps", 0.6, "sand", { sheen: 0.3 }),
   volcanic: turf("basalt", 0.75, "sand", { roughness: 0.96 }),
   alpine: turf("clumps", 0.55, "sand"),
@@ -173,7 +176,8 @@ function band(t: number, stripes: number, edge: number): number {
 
 /** Mowing mask: light stripes near 255, dark near 222 (about 14% darker once decoded), banded along u only. */
 export function mowStripeTexels(size = TEXEL_SIZE.mow, seed = 0x11a5): TexelBlock {
-  return greyBlock(size, (u, v) => 222 + 33 * band(u, 2, 0.2) + 6 * (tiledNoise(u, v, 4, seed) - 0.5));
+  // 6.0 uplift: broadcast-visible stripes (222..255 -> 205..255)
+  return greyBlock(size, (u, v) => 205 + 50 * band(u, 2, 0.2) + 6 * (tiledNoise(u, v, 4, seed) - 0.5));
 }
 
 /** Rough mottling: tuft-scale clumps and a finer grain, 196..255 (multiplied over the rough colour). */
@@ -263,4 +267,5 @@ export function courseTextureBytes(theme: CourseTheme): number {
  * sRGB lift for a material colour under a grey mask, so the masked surface keeps about the 4.6.2 mean colour (255 over the
  * mask's mean byte: mow stripes about 238, rough patches about 228).
  */
-export const MASK_COLOR_LIFT: Record<LinksMaskKind, number> = { mow: 1.07, patch: 1.12 };
+// 6.0 uplift: mow 1.07 -> 1.11 keeps the fairway mean with the deeper 205..255 stripes
+export const MASK_COLOR_LIFT: Record<LinksMaskKind, number> = { mow: 1.11, patch: 1.12 };

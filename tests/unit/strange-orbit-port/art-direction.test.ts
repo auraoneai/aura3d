@@ -110,7 +110,9 @@ describe("strange-orbit-port art direction", () => {
       const nodes = buildWorld({ vehicle, rider: 0, quality: "high", ghost: true }).scene.toJSON().nodes as readonly AnyNode[];
       const names = new Set(nodes.map((n) => n.name));
       expect(nodes.filter((n) => n.kind === "model").map((n) => n.name)).toEqual(["course-side-boulders-meshy", ...(vehicle === "bike" ? [...[0, 1, 2, 3, 4, 5].map((i) => `rider-${i}-rider`), "ghost-rider-rider"] : [])]);
-      expect(nodes.filter((n) => n.effect === "motion-blur" || n.effect === "depth-of-field")).toHaveLength(0);
+      // 6.0 uplift: one racing motion-blur stage (High gouache, driven by the post director); still no depth of field
+      expect(nodes.filter((n) => n.effect === "motion-blur").map((n) => n.name)).toEqual(["speed-blur"]);
+      expect(nodes.filter((n) => n.effect === "depth-of-field")).toHaveLength(0);
       for (let i = 0; i < 6; i++) {
         for (const sub of ["model", "fairing", "wheelF", "wheelR", "nozzleL", "nozzleR", "coneL", "coneR", "torso", "visor"]) {
           expect(names.has(`rider-${i}-${sub}`)).toBe(true);
@@ -136,9 +138,10 @@ describe("strange-orbit-port art direction", () => {
 
       if (vehicle === "bike") {
         // Idol pass: rider-less wheel-less Idol body, Idol wheels (rolled by world.ts), blur discs, a rigged racer; covered parts empty.
-        type Kid = { kind?: string; asset?: { id?: string }; material?: { opacity?: number } };
+        type Kid = { kind?: string; name?: string; asset?: { id?: string }; material?: { opacity?: number } };
         const kids = (name: string) => ((nodes.find((n) => n.name === name) as { children?: readonly Kid[] } | undefined)?.children ?? []);
-        expect(kids("rider-0-model").map((c) => c.asset?.id)).toEqual([HERO_BIKES[0]]);
+        // the Idol body plus its emissive head/tail lamp group (6.0 uplift)
+        expect(kids("rider-0-model").map((c) => c.asset?.id ?? c.name)).toEqual([HERO_BIKES[0], "rider-0-model-lamps"]);
         expect(kids("rider-0-wheelF").map((c) => c.asset?.id)).toEqual(["cgBikeWheelWide"]);
         expect(kids("rider-0-wheelR").map((c) => c.asset?.id)).toEqual(["cgBikeWheelWide"]);
         expect(names.has("rider-0-blurF") && names.has("rider-0-blurR")).toBe(true);

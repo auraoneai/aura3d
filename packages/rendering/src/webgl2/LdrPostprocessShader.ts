@@ -231,7 +231,7 @@ vec3 vignetteLinear(vec3 color, vec2 uv) {
   vec2 p = (uv - 0.5) * 2.0;
   p.x *= (u_texelSize.y / u_texelSize.x) * u_vignetteRoundness;
   float len = length(p) * u_vignetteIntensity;
-  return color * mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), u_vignetteSmoothness));
+  return color * mix(vec3(1.0), u_vignetteColor, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(u_vignetteSmoothness, 0.0)));
 }
 #endif
 

@@ -4,7 +4,7 @@
  * Presentation only: the sim in main.ts reads the field constants exported here (BASES, FIELDER_SPOTS) unchanged.
  */
 import { camera, effects, game, geometry, groups, instances, lights, looks, material, primitives, scene, sky, text3D, world, type AuraCustomGeometrySpec, type AuraLookOverrides } from "@aura3d/engine";
-import { PARK_LOOKS, lookPlan, parkPracticals, type DiamondLookPlan, type DiamondLookVariant, type DiamondSkyMode, type DiamondTier } from "../art/look";
+import { GU47_CONTACT_SHADOWS, PARK_LOOKS, TURF_NORMAL_SCALE, lookPlan, parkPracticals, type DiamondLookPlan, type DiamondLookVariant, type DiamondSkyMode, type DiamondTier } from "../art/look";
 import { baseballSeamTextures, batWoodTexture, flipbookAtlasSpec, ivyBrickTexture, turfTextures } from "./turfTextures";
 import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
 import { boardTexture } from "./boardTexture";
@@ -203,7 +203,7 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
         sheen: 0.42,
         sheenRoughness: 0.54,
         sheenColor: grassSheenColor,
-        ...(tex ? { texture: tex.mowMask as any, normal: tex.bladeNormal as any, normalScale: turf.normalScale?.grass ?? 0.6 } : {})
+        ...(tex ? { texture: tex.mowMask as any, normal: tex.bladeNormal as any, normalScale: turf.normalScale?.grass ?? TURF_NORMAL_SCALE.grass } : {})
       })
     : material.pbr({ color: park.grass, roughness: 0.94 });
   const grassAlt = material.pbr({ color: park.grassAlt, roughness: 0.94 });
@@ -215,8 +215,8 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
         metallic: 0,
         clearcoat: clayClearcoat,
         clearcoatRoughness: 0.56,
-        ...(tex && (turf.normalScale?.clay ?? 0.5) > 0
-          ? { normal: tex.clayNormal as any, normalScale: turf.normalScale?.clay ?? 0.5, roughnessMap: tex.clayRoughness as any }
+        ...(tex && (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) > 0
+          ? { normal: tex.clayNormal as any, normalScale: turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay, roughnessMap: tex.clayRoughness as any }
           : {})
       })
     : material.pbr({ color: park.dirt, roughness: 0.96 });
@@ -227,8 +227,8 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
         metallic: 0,
         clearcoat: clayClearcoat + 0.07,
         clearcoatRoughness: 0.48,
-        ...(tex && (turf.normalScale?.clay ?? 0.5) > 0
-          ? { normal: tex.clayNormal as any, normalScale: (turf.normalScale?.clay ?? 0.5) * 1.15, roughnessMap: tex.clayRoughness as any }
+        ...(tex && (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) > 0
+          ? { normal: tex.clayNormal as any, normalScale: (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) * 1.15, roughnessMap: tex.clayRoughness as any }
           : {})
       })
     : dirt;
@@ -421,7 +421,7 @@ export function fieldInstanceTransforms(park: ParkSpec): {
 function scoreboardScreenMaterial(ctx: DiamondSceneContext): ReturnType<typeof material.emissive> {
   const board = ctx.variant === "gu47" ? boardTexture() : null;
   if (!board) return material.emissive({ color: "#0d2436", emissive: "#1b4a66", emissiveIntensity: 0.9 });
-  return material.emissive({ color: "#0a1410", emissive: "#ffffff", emissiveMap: board.handle as any, emissiveIntensity: 1.1, roughness: 0.6 });
+  return material.emissive({ color: "#0a1410", emissive: "#ffffff", emissiveMap: board.handle as any, emissiveIntensity: 2.4, roughness: 0.6 }); // 6.0 uplift: 1.1 -> 2.4 so the board crosses the bloom threshold
 }
 
 export function buildStandsNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAULT_SCENE_CONTEXT): any[] {
@@ -1008,8 +1008,8 @@ export function buildActorsNodes(ctx: DiamondSceneContext = DEFAULT_SCENE_CONTEX
     const isHardHelmet = id === "batter" || id.startsWith("runner-") || id === "f-c";
     const capMat = gu47
       ? isHardHelmet
-        ? material.clearcoatPaint({ color: "#1b2a41", roughness: CAP_ROUGHNESS, clearcoat: 0.84, clearcoatRoughness: 0.14 })
-        : material.fabric({ color: "#1b2a41", roughness: 0.60, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.36, sheenRoughness: 0.56 })
+        ? material.clearcoatPaint({ color: "#1b2a41", roughness: CAP_ROUGHNESS, clearcoat: 1, clearcoatRoughness: 0.06 })
+        : material.fabric({ color: "#1b2a41", roughness: 0.60, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.58, sheenRoughness: 0.5 })
       : material.pbr({ color: "#1b2a41", roughness: isHardHelmet ? CAP_ROUGHNESS : 0.60 });
     const beltMat = material.physical({ color: "#23272f", roughness: 0.56, clearcoat: 0, envMapIntensity: 0.12 });
     // Idol athletes: the team cap / helmet is sized to clear the generated head (src/idol/drive.ts idolHeadgearFit).
@@ -1048,8 +1048,12 @@ export function buildActorsNodes(ctx: DiamondSceneContext = DEFAULT_SCENE_CONTEX
               color: ballColor,
               roughness: 0.44,
               metallic: 0.02,
-              clearcoat: 0.22,
-              clearcoatRoughness: 0.36,
+              // 6.0 uplift: a broadcast-visible leather gloss and fibre sheen (was clearcoat 0.22 / 0.36, no sheen).
+              clearcoat: 0.45,
+              clearcoatRoughness: 0.26,
+              sheen: 0.3,
+              sheenRoughness: 0.5,
+              sheenColor: "#ffffff",
               ...(ballSeams ? { normal: ballSeams.normal as any, normalScale: 0.55, roughnessMap: ballSeams.roughness as any, ...(ballSeams.color ? { texture: ballSeams.color as any } : {}) } : {})
             })
           : material.pbr({ color: ballColor, roughness: 0.55 })
@@ -1141,13 +1145,26 @@ function lookGroupNode(plan: DiamondLookPlan): any {
   let children: any[] = group.children ?? [];
   if (QA_FLAGS.noAo) {
     children = children.filter((c: any) => c.effect !== "ambient-occlusion");
-  } else if (plan.variant === "gu47") {
+  } else if (plan.ao) {
+    // 6.0 uplift: production-strength GTAO (was 0.48 / 0.65 m, which also hid the engine's 6.0 AO default).
+    const ao = plan.ao;
     const hasAo = children.some((c: any) => c.effect === "ambient-occlusion");
     if (hasAo) {
-      children = children.map((c: any) => (c.effect === "ambient-occlusion" ? { ...c, intensity: 0.48, radius: 0.65 } : c));
+      children = children.map((c: any) => (c.effect === "ambient-occlusion" ? { ...c, intensity: ao.intensity, radius: ao.radius } : c));
     } else {
-      children = [...children, effects.ambientOcclusion({ intensity: 0.48, radius: 0.65 }).toJSON()];
+      children = [...children, effects.ambientOcclusion({ intensity: ao.intensity, radius: ao.radius }).toJSON()];
     }
+  }
+  const split = plan.broadcastGrade;
+  if (split) {
+    // 6.0 uplift: broadcast split-tone (cool shadows, warm highlights, vibrance) folded into the look's own grade node, as
+    // authored v2 grade fields (`postAuthored`), so one grade stage carries contrast, saturation and the split.
+    const extra = { vibrance: split.vibrance, shadows: [...split.shadows], highlights: [...split.highlights] };
+    children = children.map((c: any) => {
+      if (c.effect !== "color-grade") return c;
+      const authored: string[] = c.postAuthored ?? [];
+      return { ...c, ...extra, postAuthored: [...new Set([...authored, ...Object.keys(extra)])] };
+    });
   }
   const keyShadow = plan.keyShadow;
   if (keyShadow) {
@@ -1263,7 +1280,7 @@ export function buildParkScene(park: ParkSpec, ctx: DiamondSceneContext = DEFAUL
     sc.add(
       effects.contactShadows(
         ctx.variant === "gu47"
-          ? { intensity: 1.0, length: 0.46, thickness: 0.09, steps: 16, lights: "sun" }
+          ? { ...GU47_CONTACT_SHADOWS }
           : { intensity: 0.75, length: 0.3 }
       )
     );

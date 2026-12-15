@@ -115,8 +115,36 @@ export const WHEEL_BLUR_RATE = 25;
  */
 export const WHEEL_SPIN_SHOWN_MAX = 18;
 
-/** 5.7.1 clearcoat sheen override for the Idol bike fairings so painted shells catch the low grazing sun. */
-const IDOL_BIKE_CLEARCOAT_OVERRIDES = [{ clearcoat: 0.9, clearcoatRoughness: 0.12 }] as const;
+/**
+ * 6.0 uplift: production car-paint lacquer on the Idol bike fairings (glTF clearcoat path on the one baked material): full
+ * clearcoat, a near-mirror coat and a stronger reflection of the captured nebula/planet probe, so the painted shells carry
+ * sharp sky and planet highlights. The GLBs carry one material each (no separate visor/screen slot for glass).
+ */
+export const IDOL_BIKE_CLEARCOAT_OVERRIDES = [{ clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 3.2, roughness: 0.28 }] as const;
+
+/**
+ * 6.0 uplift: emissive head and tail lamps on each Idol bike body (GLB frame, +Z front, just inside the measured nose and
+ * tail cowl), bright enough to cross the bloom threshold so the pack reads as lit machines. y = lamp height per livery.
+ */
+const BIKE_LAMPS: Readonly<Record<IdolBikeKey, { readonly head: number; readonly tail: number }>> = {
+  cgBikeMotoSol: { head: 0.7, tail: 0.86 },
+  cgBikeMotoCobalt: { head: 0.72, tail: 0.92 },
+  cgBikeMotoCrimson: { head: 0.69, tail: 0.88 },
+  cgBikeVioletNR: { head: 0.63, tail: 0.74 },
+  cgBikeSandNR2: { head: 0.76, tail: 0.78 },
+  cgBikeTealNR: { head: 0.74, tail: 0.78 }
+};
+export const HEADLAMP_MATERIAL: AuraMaterialSpec = material.glowingEmissive({ color: "#fff4e0", emissive: "#fff1d6", emissiveIntensity: 18, roughness: 0.1, clearcoat: 0, sheen: 0 });
+export const TAIL_LAMP_MATERIAL: AuraMaterialSpec = material.glowingEmissive({ color: "#ff3b2a", emissive: "#ff2a1a", emissiveIntensity: 26, roughness: 0.2, clearcoat: 0, sheen: 0 });
+
+function bikeLampsNode(key: IdolBikeKey, name: string) {
+  const lamps = BIKE_LAMPS[key];
+  const t = bikeBodyTransform(key);
+  return group(name, [
+    primitives.sphere({ name: `${name}-head`, size: [0.2, 0.13, 0.08], position: [0, lamps.head, 0.93], material: HEADLAMP_MATERIAL, castShadow: false, receiveShadow: false }),
+    primitives.sphere({ name: `${name}-tail`, size: [0.36, 0.12, 0.08], position: [0, lamps.tail, -0.93], material: TAIL_LAMP_MATERIAL, castShadow: false, receiveShadow: false })
+  ], { position: t.position, rotation: t.rotation, scale: t.scale });
+}
 
 function bikeBodyModel(key: IdolBikeKey, name: string, opts: { readonly castShadow: boolean; readonly receiveShadow: boolean; readonly material?: AuraMaterialSpec }) {
   return model(assets[key], {
@@ -131,7 +159,10 @@ function bikeBodyModel(key: IdolBikeKey, name: string, opts: { readonly castShad
 
 /** `rider-i-model`: the Idol bike body with its tucked rider (the wheels stay the separate spinning procedural parts). */
 export function createIdolBikeBodyNode(options: { readonly id: string; readonly key: IdolBikeKey; readonly castShadow: boolean }): GroupBuilder {
-  return group(options.id, [bikeBodyModel(options.key, `${options.id}-idol`, { castShadow: options.castShadow, receiveShadow: true })]).runtime({ id: options.id });
+  return group(options.id, [
+    bikeBodyModel(options.key, `${options.id}-idol`, { castShadow: options.castShadow, receiveShadow: true }),
+    bikeLampsNode(options.key, `${options.id}-lamps`)
+  ]).runtime({ id: options.id });
 }
 
 /** A rig part the Idol body already shows (fairing, torso, visor, nozzles): kept as an empty node so the rig ids exist. */

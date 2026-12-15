@@ -89,15 +89,21 @@ export interface PostFrame {
 }
 
 /**
- * SO47-P2 / P3: motion blur ramps 0..0.6 and CA sits at 0.0015 only while boosting or in zero-G (High tier, not
- * reduced motion); depth of field only in the menu and results.
+ * 6.0 racing motion blur (High gouache, not reduced motion): the post director's `motionBlur` level times `shutter` is the
+ * motion-blur stage's shutter; `cruise` is the level while racing without boost, `maxBlur` the stage's pixel cap.
+ */
+export const RACING_MOTION_BLUR = { cruise: 0.2, shutter: 0.6, maxBlur: 10, intensity: 1 } as const;
+
+/**
+ * SO47-P2 / P3: motion blur ramps to 0.6 while boosting (6.0: and sits at RACING_MOTION_BLUR.cruise while racing), CA sits
+ * at 0.0015 only while boosting or in zero-G (High tier, not reduced motion); depth of field only in the menu and results.
  */
 export function createPostDirector(row: LookRow, high: boolean, reducedMotion: boolean): { update(dt: number, input: { readonly boosting: boolean; readonly zeroG: boolean; readonly phase: string }): PostFrame } {
   const allowed = high && !reducedMotion && row.id === "gouache";
   let blur = 0;
   return {
     update(dt, input) {
-      const target = allowed && input.boosting && input.phase === "racing" ? 0.6 : 0;
+      const target = allowed && input.phase === "racing" ? (input.boosting ? 0.6 : RACING_MOTION_BLUR.cruise) : 0;
       blur += (target - blur) * (1 - Math.exp(-dt * 5));
       if (blur < 0.005) blur = target === 0 ? 0 : blur;
       const ca = allowed && input.phase === "racing" && (input.boosting || input.zeroG) ? 0.0015 : 0;

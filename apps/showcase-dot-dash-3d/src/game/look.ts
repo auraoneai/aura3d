@@ -317,7 +317,11 @@ export const ARCADE = {
   /** Key light (overhead, the only shadow caster) and the low IBL fill (never drawn). */
   key: { position: [4, 30, 9] as const, color: "#ffffff", intensity: 1.4, shadowSoftness: 1.5 },
   ibl: 0.3,
-  bloom: { intensity: 0.56, threshold: 0.74, radius: 0.46 },
+  /** 6.0 uplift: the neon walls, pellets and actors carry a full halo (was 0.56 / 0.74 / 0.46, a faint rim). */
+  bloom: { intensity: 1.2, threshold: 0.4, radius: 0.72 },
+  /** 6.0 uplift: GTAO and contact shadows ground the relic sentries, courier and perimeter racks on the black deck. */
+  ao: { intensity: 1.6, radius: 0.9, falloff: 0.8 },
+  contactShadows: { intensity: 1, length: 0.6, thickness: 0.25 },
   toneMapping: "neutral" as const,
   neutralCurve: "khronos" as const,
   exposure: 1

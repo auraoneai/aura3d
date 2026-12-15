@@ -308,17 +308,17 @@
       },
       {
         "node": "board-aura-slam",
-        "emissiveIntensity": 0.55,
+        "emissiveIntensity": 2.4,
         "practical": true
       },
       {
         "node": "board-world-tour",
-        "emissiveIntensity": 0.55,
+        "emissiveIntensity": 2.4,
         "practical": true
       },
       {
         "node": "board-venue-score",
-        "emissiveIntensity": 0.55,
+        "emissiveIntensity": 2.4,
         "practical": true
       },
       {

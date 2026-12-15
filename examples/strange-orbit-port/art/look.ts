@@ -40,7 +40,7 @@ export interface LookRow {
   readonly fog: { readonly color: string; readonly density: number; readonly maxOpacity: number; readonly heightMist: number } | null;
   readonly post: {
     readonly bloom: { readonly intensity: number; readonly threshold: number; readonly radius: number };
-    readonly grade: { readonly contrast: number; readonly saturation: number };
+    readonly grade: { readonly contrast: number; readonly saturation: number; readonly vibrance?: number };
     readonly vignette: { readonly intensity: number; readonly smoothness: number };
     readonly grain: { readonly intensity: number; readonly size: number } | null;
   };
@@ -69,13 +69,13 @@ export const GIANT_POSITION: Vec3 = [-880, 70, 120];
 
 export const GOUACHE_SKY_GRADIENT = {
   name: "lunar-sky-gradient",
-  zenith: "#01030a",
-  horizon: "#12363c",
+  zenith: "#02051a",
+  horizon: "#0f4650",
   ground: "#05080f",
   mid: [
-    { color: "#17384b", blend: [-0.04, 0.14] },
-    { color: "#49334f", blend: [0.08, 0.3] },
-    { color: "#875445", blend: [0.2, 0.46] }
+    { color: "#123f5e", blend: [-0.04, 0.14] },
+    { color: "#5a2f66", blend: [0.08, 0.3] },
+    { color: "#a8553a", blend: [0.2, 0.46] }
   ],
   zenithBlend: [0.2, 0.88],
   groundBlend: [0, 0.2],
@@ -117,14 +117,17 @@ export const LOOKS: Readonly<Record<OrbitLook, LookRow>> = {
     // Crisp airless lunar vacuum: near-zero haze so the starlit black cosmos and 600-900 m crater ridge read razor-sharp.
     fog: { color: "#050912", density: 0.00028, maxOpacity: 0.24, heightMist: 0.15 },
     post: {
-      bloom: { intensity: 0.24, threshold: 0.82, radius: 0.46 },
-      grade: { contrast: 1.22, saturation: 1.3 },
-      vignette: { intensity: 0.3, smoothness: 0.64 },
+      // 6.0 uplift: a high threshold so the sunlit regolith never blooms; only the hot lamps, boost cones, crystals,
+      // gate glows and beacons cross it. Vivid gouache grade (saturation + vibrance) instead of extra contrast.
+      bloom: { intensity: 0.45, threshold: 0.96, radius: 0.5 },
+      grade: { contrast: 1.24, saturation: 1.6, vibrance: 0.45 },
+      vignette: { intensity: 0.34, smoothness: 0.62 },
       grain: { intensity: 0.025, size: 1.5 }
     },
     camera: { baseFov: 64, boostKick: 11, landingKick: 5, leanRollDeg: 2.2 },
     planet: { position: GIANT_POSITION, size: 520, ring: false, moon: false },
-    exposureEV: 0.88,
+    // 6.0 uplift: +0.22 EV compensates the stronger AO so the mean luma holds the 5.9 frame's
+    exposureEV: 1.1,
     signature: { brush: 1, splitTone: 1 }
   },
   original: {

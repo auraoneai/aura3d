@@ -4,6 +4,7 @@
  */
 import { hexToLinear } from "../../../examples/shared/runner-kit/look-utils";
 import { WGSL_CLIP, WGSL_POW, wgslStage } from "../../../examples/shared/runner-kit/shaders-wgsl";
+import { WGSL_A3D_SHADOW } from "../../../examples/shared/wgsl-author-lights";
 import { LOOK } from "./look";
 
 /** `hexVec`: linear-RGB constant for an sRGB hex, matching the GLSL constants. */
@@ -246,7 +247,7 @@ export const DECK_VERTEX_WGSL = wgslStage([WGSL_CLIP, WGSL_POW, SKY_FN, FOG_FN, 
   return out;
 }`);
 
-export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
+export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -270,6 +271,14 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   let laneLine = 1.0 - smoothstep(0.022, 0.022 + fwx * 1.5, xl);
   let seam = max(acrossLine, laneLine * 0.85) * up;
   base = base * (1.0 - 0.34 * seam);
+  let slateH = 0.03 * up * (1.0 - smoothstep(0.86, 1.0, seamZ)) * smoothstep(0.0, 0.1, xl) * (1.0 - smoothstep(0.15, 0.5, fwz));
+  let bdx = dpdx(vWorld);
+  let bdy = dpdy(vWorld);
+  let br1 = cross(bdy, N);
+  let br2 = cross(N, bdx);
+  let bdet = dot(bdx, br1);
+  N = normalize(abs(bdet) * N - sign(bdet) * (dpdx(slateH) * br1 + dpdy(slateH) * br2) + N * 1e-7);
+  let sun = a3dSunShadowAuto(vWorld, N);
 
   /* Animated magnetic dipole isolines across the polished dark-glass / ferrofluid slate board */
   let dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.42 - aura.u_uDrift * 2.6) * 0.85;
@@ -284,8 +293,8 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
 
   let L = normalize(vec3<f32>(-0.35, 0.82, 0.45));
   let H = normalize(L + V);
-  let lit = 0.78 + 0.24 * max(dot(N, L), 0.0);
-  let spec = a3dPow(max(dot(N, H), 0.0), 84.0) * 0.55 * up;
+  let lit = 0.62 + 0.44 * max(dot(N, L), 0.0) * mix(0.3, 1.0, sun);
+  let spec = a3dPow(max(dot(N, H), 0.0), 84.0) * 0.7 * up * sun;
   let fres = 0.04 + 0.96 * a3dPow(1.0 - max(dot(N, V), 0.0), 4.2);
   var col = base * lit + conduitGlow + vRefl * (0.09 + 0.58 * fres) * up + vec3<f32>(0.94, 0.97, 1.0) * spec;
   return vec4<f32>(mix(col, vFog.rgb, vFog.a), 1.0);

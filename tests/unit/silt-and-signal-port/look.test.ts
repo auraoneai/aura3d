@@ -62,9 +62,10 @@ describe("GU47 WP-34 look table", () => {
       const list = nodes(c);
       const fog = list.find((n) => n.effect === "fog")!;
       expect(fog.mode).toBe("linear");
-      expect(fog.near).toBeGreaterThanOrEqual(240);
+      // 6.0 uplift: the aerial perspective starts at 60% of the authored near (still clear of the gameplay dunes).
+      expect(fog.near).toBeGreaterThanOrEqual(150);
       expect(fog.far).toBeGreaterThanOrEqual(1400);
-      expect(fog.maxOpacity).toBeLessThanOrEqual(0.36);
+      expect(fog.maxOpacity).toBeLessThanOrEqual(0.42);
       const bloom = list.find((n) => n.effect === "bloom")!;
       expect(bloom.threshold).toBe(1);
       expect(bloom.postAuthored).not.toContain("radius");

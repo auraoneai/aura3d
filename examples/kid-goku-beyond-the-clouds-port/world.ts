@@ -225,6 +225,8 @@ const SHADOW_DEV: Record<string, unknown> = ((): Record<string, unknown> => {
   return o;
 })();
 export const SUN_FLARE_ID = "sun-flare";
+/** 6.0 uplift: the storm row's ambient occlusion (patched over the look preset's AO stage at bind). */
+export const CUMULUS_AO = { intensity: 1, radius: 2, falloff: 0.75 } as const;
 export function lookNodes(row: CumulusLookRow): unknown[] {
   const out: unknown[] = [];
   if (row.authoredSunPos) {
@@ -272,18 +274,19 @@ export function lookNodes(row: CumulusLookRow): unknown[] {
   }));
   out.push(effects.cinematicBloom({
     name: "look bloom", intensity: row.bloom.intensity, threshold: row.bloom.threshold,
-    color: row.sun.color, radius: 0.42, antiBlowout: true, maxIntensity: 0.88, softKnee: 0.25, shoulder: 0.65
+    color: row.sun.color, radius: 0.5, antiBlowout: true, maxIntensity: 1.6, softKnee: 0.35, shoulder: 0.65
   }));
   out.push(effects.colorGrade({
     name: "grade", exposure: row.grade.exposure, contrast: row.grade.contrast, saturation: row.grade.saturation,
     ...(row.grade.temperature !== undefined ? { temperature: row.grade.temperature } : {}),
     ...(row.grade.tint !== undefined ? { tint: row.grade.tint } : {}),
     ...(row.grade.lift ? { lift: [...row.grade.lift] as [number, number, number] } : {}),
-    ...(row.grade.gain ? { gain: [...row.grade.gain] as [number, number, number] } : {})
+    ...(row.grade.gain ? { gain: [...row.grade.gain] as [number, number, number] } : {}),
+    ...(row.grade.vibrance !== undefined ? { vibrance: row.grade.vibrance } : {})
   }));
   out.push(effects.vignette({ name: "vignette", intensity: row.vignette.intensity, smoothness: row.vignette.smoothness }));
-  out.push(effects.contactShadows({ length: 0.34, thickness: 0.065, intensity: 0.92 }));
-  out.push(effects.screenSpaceReflections({ name: "puddle-ssr", intensity: 0.48, roughness: 0.22, maxDistance: 22, thickness: 0.25 }));
+  out.push(effects.contactShadows({ length: 0.46, thickness: 0.07, intensity: 1 }));
+  out.push(effects.screenSpaceReflections({ name: "puddle-ssr", intensity: 0.62, roughness: 0.22, maxDistance: 22, thickness: 0.25 }));
   // CD-09: crepuscular god rays through the storm towers (High/Ultra only, switched by art/post.ts) and the sun's lens flare, which
   // world.ts keeps on the sun direction from the camera every frame; zero DOF or film blur.
   out.push(effects.volumetricFog({ name: "god-rays", density: 0.0002, color: row.sun.color, intensity: 0.16, godRayDensity: CUMULUS_GOD_RAY_DENSITY }));
@@ -353,12 +356,12 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
   const sampling = { wrap: "repeat" as const, anisotropy: 8 };
   ground.road.forEach((m, i) => {
     const rid = `road-${i}`;
-    b.add(geometry.custom(plainGeometry(m), { name: rid, castShadow: false, material: material.pbr({ color: ACTIVE_LOOK.road.color, roughness: ACTIVE_LOOK.road.roughness, metallic: 0, specularIntensity: 0.1, texture: ASSETS.pathColor, normal: ASSETS.pathNormal, normalScale: 1.12, sampling }), side: "double" } as never).runtime({ id: rid }));
+    b.add(geometry.custom(plainGeometry(m), { name: rid, castShadow: false, material: material.pbr({ color: ACTIVE_LOOK.road.color, roughness: ACTIVE_LOOK.road.roughness, metallic: 0, specularIntensity: 0.1, texture: ASSETS.pathColor, normal: ASSETS.pathNormal, normalScale: 1.9, sampling }), side: "double" } as never).runtime({ id: rid }));
     cullables.push({ id: rid, ...boundsOf(m), range: 580 });
     triangles += m.indices.length / 3; chunks++;
   });
-  ground.grass.forEach((m, i) => addMesh(m, `grass-${i}`, scenerySpec({ map: grassMap, mapMix: 0.72, mapScale: 0.9, rim: 0.16, sun: 1.2 }), undefined, false, 560));
-  ground.slope.forEach((m, i) => addMesh(m, `slope-${i}`, scenerySpec({ map: rockMap, mapMix: 0.58, mapScale: 0.5, rim: 0.26 }), undefined, true, 620));
+  ground.grass.forEach((m, i) => addMesh(m, `grass-${i}`, scenerySpec({ map: grassMap, mapMix: 0.72, mapScale: 0.9, rim: 0.16, sun: 1.2, bump: 0.05 }), undefined, false, 560));
+  ground.slope.forEach((m, i) => addMesh(m, `slope-${i}`, scenerySpec({ map: rockMap, mapMix: 0.58, mapScale: 0.5, rim: 0.26, bump: 0.16 }), undefined, true, 620));
   const scatter = buildScatter(ch);
   scatter.trees.forEach((m, i) => addMesh(m, `trees-${i}`, scenerySpec({ rim: 0.36 }), undefined, false, CULL.trees));
   // low-poly trees and dome bushes near the road only in the procedural kit: Meshy lush bushes replace the dome blobs
@@ -393,12 +396,12 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
       drawNodes++;
     }
   }
-  scatter.rocks.forEach((m, i) => addMesh(m, `rocks-${i}`, scenerySpec({ map: rockMap, mapMix: 0.52, mapScale: 1.2, rim: 0.2 }), undefined, false, CULL.rocks));
+  scatter.rocks.forEach((m, i) => addMesh(m, `rocks-${i}`, scenerySpec({ map: rockMap, mapMix: 0.52, mapScale: 1.2, rim: 0.2, bump: 0.07 }), undefined, false, CULL.rocks));
   scatter.flowers.forEach((m, i) => addMesh(m, `flowers-${i}`, scenerySpec({ sun: 1.5, rim: 0.14 }), undefined, false, CULL.flowers));
   buildValleyForest(ch).forEach((m, i) => addMesh(m, `valley-forest-${i}`, scenerySpec({ rim: 0.22, sun: 1.0 }), undefined, false, 560));
   const mesas = buildMesas(ch);
   if (!HERO_SET) {
-    mesas.meshes.forEach((m, i) => addMesh(m, `mesas-${i}`, scenerySpec({ map: rockMap, mapMix: 0.38, mapScale: 0.18, rim: 0.32 })));
+    mesas.meshes.forEach((m, i) => addMesh(m, `mesas-${i}`, scenerySpec({ map: rockMap, mapMix: 0.38, mapScale: 0.18, rim: 0.32, bump: 0.5 })));
   }
   /* procedural multi-part instanced set pieces along the road (material.pbr with clearcoat:0, sheen:0) */
   const place = (list: readonly { pos: V3; scale: number; yaw: number; pitch?: number; roll?: number }[]) => list.map((p) => ({ position: p.pos, rotation: [p.pitch ?? 0, p.yaw, p.roll ?? 0] as V3, scale: p.scale }));
@@ -450,7 +453,7 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
     for (const n of buildInstancedStormTowers("storm-towers", towerTransformsA, 0)) { b.add(n); drawNodes++; }
     for (const n of buildInstancedStormTowers("storm-towers-b", towerTransformsB, 31)) { b.add(n); drawNodes++; }
   }
-  buildObstacles(ch).forEach((m, i) => addMesh(m, `obstacles-${i}`, scenerySpec({ map: rockMap, mapMix: 0.4, mapScale: 1.5 }), undefined, false, 340));
+  buildObstacles(ch).forEach((m, i) => addMesh(m, `obstacles-${i}`, scenerySpec({ map: rockMap, mapMix: 0.4, mapScale: 1.5, bump: 0.06 }), undefined, false, 340));
   addMesh(buildBridges(ch), "bridges", scenerySpec({ rim: 0.15 }));
   addMesh(buildGorgePosts(ch), "gorge-posts", scenerySpec({ rim: 0.25 }));
   /* WP-29: multi-material curved-roof Sky Hermit Cottage ("home-hut") facing the track (-right), with earthen mound behind */
@@ -615,6 +618,9 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
   let postStates: Readonly<Record<string, boolean>> = {};
   const quality = app.quality; // B2: typed AuraApp.quality (no partial cast)
   if (cinematic) postStates = applyCumulusPostPlan(app.post, cumulusPostPlan({ tier: quality?.tier, coarsePointer: coarse }));
+  /* 6.0 uplift: the look preset's GTAO at production strength (was the preset's soft default), so the hero, steeds, rocks,
+     trees and set pieces sit on the track; patched once (post overrides merge, no scene rebuild) */
+  if (cinematic) { try { app.post?.setEffect("ambientOcclusion", CUMULUS_AO); } catch { /* no runtime AO on this chain */ } }
   const cullShown = new Map<string, boolean>();
   let footsteps = 0;
   /* finale camera: the hut and its mound are solid, and the eye stays above the ground around the home frame */

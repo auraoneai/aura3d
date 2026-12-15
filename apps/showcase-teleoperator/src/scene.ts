@@ -234,8 +234,10 @@ export function godRayNodes(look: SkyLook) {
  */
 export function groundingNodes() {
   return [
-    effects.contactShadows({ length: 0.62, thickness: 0.09, steps: 16, intensity: 1, lights: "shadowed" }),
-    effects.ambientOcclusion({ name: "grid ao", intensity: 0.78, radius: 0.85, density: 0.64, color: "#05080d", multiBounce: true })
+    // 6.0 uplift: production-strength grounding: longer contact shadows and full-strength GTAO over a 2.6 m radius so cars,
+    // kerbs, lamp posts and facade reveals sit in the street instead of floating on it.
+    effects.contactShadows({ length: 0.9, thickness: 0.14, steps: 16, intensity: 1, lights: "shadowed" }),
+    effects.ambientOcclusion({ name: "grid ao", intensity: 1, radius: 2.6, falloff: 0.8, density: 0.64, color: "#05080d", multiBounce: false })
   ];
 }
 

@@ -166,7 +166,8 @@ export const LOOKS: Readonly<Record<LookId, SplatLook>> = {
       bounceIntensity: 0.42,
       bounceDirection: [0.2, -0.35, 1],
       rim: { color: "#ffb27a", intensity: 0.56, threshold: 0.62 },
-      fogDensity: 0.0021,
+      // 6.0 uplift: less toon haze (was 0.0021) so the deeper grade reads instead of a rose veil.
+      fogDensity: 0.0014,
       gloss: { ball: 0.68, fresh: 0.78, drySeconds: 2.2, shininess: 56 },
       canvas: { weave: 0.055, streak: 0.065 },
       skyReflect: 1.15,
@@ -209,12 +210,13 @@ export const LOOKS: Readonly<Record<LookId, SplatLook>> = {
     environment: { kind: "hdri", id: "kloppenheim_06_puresky", intensity: 0.82, rotationDeg: 145, fallback: "sunset" },
     backdropLights: "from-toon",
     post: {
-      bloom: { intensity: 0.36, threshold: 0.85, scatter: 0.52, radius: 0.38, knee: 0.25 },
-      contactShadows: { length: 0.35, thickness: 0.06, steps: 16, intensity: 0.72, lights: "shadowed" },
-      ao: { intensity: 0.34, radius: 0.62, density: 0.55 },
+      // 6.0 uplift: production strength (was bloom 0.36, contact shadows 0.72 over 0.35, AO 0.34 and neither drawn).
+      bloom: { intensity: 0.72, threshold: 0.78, scatter: 0.62, radius: 0.55, knee: 0.4 },
+      contactShadows: { length: 0.75, thickness: 0.12, steps: 16, intensity: 1, lights: "shadowed" },
+      ao: { intensity: 1, radius: 1.8, density: 0.55 },
       ssr: { intensity: 0.12, roughness: 0.18, maxDistance: 24, thickness: 0.25 },
-      vignette: { intensity: 0.2, color: "#3a2440" },
-      grade: { contrast: 1.08, saturation: 1.1, temperature: 0.04, gain: 1.12 },
+      vignette: { intensity: 0.32, color: "#3a2440" },
+      grade: { contrast: 1.26, saturation: 1.2, temperature: 0.04, gain: 1.08 },
       outline: { color: "#3b1f3f", width: 1.5, targets: ["ball", "gates", "rails"] },
       antiAlias: "fxaa",
       dof: { fStop: 2, focalLength: 50, maxBlur: 6 }

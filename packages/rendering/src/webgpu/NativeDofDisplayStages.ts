@@ -42,7 +42,7 @@ export const NATIVE_DOF_VIGNETTE_WGSL = /* wgsl */ `
     var p = (uv - vec2<f32>(0.5)) * 2.0;
     p.x = p.x * (params[2].x / params[2].y) * v.z;
     let len = length(p) * v.x;
-    disp = disp * mix(vec3<f32>(1.0), params[1].xyz, pow(clamp(len, 0.0, 1.0), v.y));
+    disp = disp * mix(vec3<f32>(1.0), params[1].xyz, pow(clamp(len, 0.0, 1.0), 1.5 + 0.25 * max(v.y, 0.0)));
   }
   return vec4<f32>(disp, c.a);
 }`;

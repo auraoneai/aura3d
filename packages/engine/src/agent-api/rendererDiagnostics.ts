@@ -125,7 +125,7 @@ export function createRendererDiagnosticReport(
       : "text3D sdf backend is recorded but unmounted: the production bridge samples the SDF atlas at mount, so textPixelBacked stays false until render");
   }
   if (taaWithheld) warnings.push("TEMPORAL_INPUTS_UNAVAILABLE: taa has no native submission");
-  // GU47 e6 (g01 handoff): the S3 trace has no per-pixel roughness, so the node's `roughness` is the surface roughness
+  // GU47 e6 (g01 handoff), 6.0: on frames without forward-pass material guides the S3 trace has no per-pixel roughness, so the node's `roughness` is the surface roughness
   // assumed for every pixel, not a cutoff. 0.5 or more gates every pixel to zero (the stage runs and adds nothing);
   // 0.35..0.5 scales every reflection down. Aura Slam, Bunker Zero and Aura Diamond authored 0.5 as a "cutoff".
   const ssrGate = ssrNode ? ssrRoughnessGate((ssrNode as { readonly roughness?: unknown }).roughness) : 1;

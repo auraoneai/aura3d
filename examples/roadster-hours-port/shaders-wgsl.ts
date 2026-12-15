@@ -334,7 +334,7 @@ export const WATER_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
   }
   let N = normalize(vec3<f32>(-g.x, 1.0, -g.y));
   let ndv = max(dot(N, V), 0.0);
-  let F = (0.02 + 0.98 * a3dPow(clamp(1.0 - ndv, 0.0, 1.0), 5.0)) * 0.9;
+  let F = (0.06 + 0.94 * a3dPow(clamp(1.0 - ndv, 0.0, 1.0), 5.0)) * 0.98;
   var R = reflect(-V, N);
   R.y = abs(R.y) + 0.005;
   R = normalize(R);
@@ -342,7 +342,7 @@ export const WATER_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
 
   let alpha = clamp(sqrt(0.0025 + lost * 2.0 + sq(foot / max(dist, 1.0)) * 3.0), 0.07, 0.6);
   let H = normalize(aura.u_sunDir + V);
-  let glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.25 * max(aura.u_sunDir.y + 0.15, 0.0);
+  let glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.45 * max(aura.u_sunDir.y + 0.15, 0.0);
   var sunSpec = aura.u_sunColor * min(glitter, 30.0);
 
   let depthMix = clamp(0.5 + crest * 1.4, 0.0, 1.0);
@@ -355,7 +355,7 @@ export const WATER_FRAGMENT_WGSL = stage([MATH, ATMOS], /* wgsl */ `
   let lit = body * (aura.u_ambSky * 1.5 + aura.u_sunColor * 0.24 * max(aura.u_sunDir.y, 0.0)) + aura.u_shallowWater * aura.u_sunColor * (sss * 0.34 + caustic * 0.28);
   let Rg = reflect(-V, N);
   let path = a3dPow(max(dot(Rg, aura.u_sunDir), 0.0), 42.0) * min(aura.u_whitecaps * 1.5, 1.0) * max(aura.u_sunDir.y + 0.12, 0.0);
-  sunSpec = sunSpec + aura.u_sunColor * path * 0.72;
+  sunSpec = sunSpec + aura.u_sunColor * path * 1.1;
   var col = mix(lit, reflected, clamp(F, 0.0, 1.0)) + sunSpec;
   if (aura.u_whitecaps > 0.0) {
     let wdir = normalize(aura.u_windVec + vec2<f32>(1e-4, 0.0));

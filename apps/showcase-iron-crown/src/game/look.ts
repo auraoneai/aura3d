@@ -255,7 +255,7 @@ export const STAGE_LOOKS: Readonly<Record<StageId, StageLookRow>> = {
       { name: "crown forge smoke shaft left", position: [-5.8, 6.2, -6.2], direction: [0.52, -0.62, 0.58], color: "#ff7a3a", intensity: 0.08, length: 6, coneAngle: 0.18 },
       { name: "crown forge smoke shaft right", position: [5.8, 6.2, -6.2], direction: [-0.52, -0.62, 0.58], color: "#ff7a3a", intensity: 0.08, length: 6, coneAngle: 0.18 }
     ],
-    floor: { name: "obsidian with gold inlay", base: "#0a080d", plank: "#14111b", roughness: 0.19, metallic: 0.24, clearcoat: 0.44, inlay: MOLTEN_GOLD, inlayGlow: 0.26, mirror: true }
+    floor: { name: "obsidian with gold inlay", base: "#0a080d", plank: "#14111b", roughness: 0.12, metallic: 0.24, clearcoat: 1, inlay: MOLTEN_GOLD, inlayGlow: 0.26, mirror: true }
   },
   "neo-tokyo-rooftop": {
     stage: "neo-tokyo-rooftop",

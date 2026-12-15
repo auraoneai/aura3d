@@ -435,7 +435,11 @@ export function paintFragmentWgsl(receive: boolean): string {
   albedo = mix(albedo, vec3<f32>(0.6, 0.4, 0.15) * (0.9 + 0.2 * bristle), pathEdge * 0.42 * aura.u_paintAmt);
   let e = 0.12;
   let h0 = vnoise(p * 2.4);
-  let n = normalize(vNormal + vec3<f32>((vnoise(p * 2.4 + vec2<f32>(e, 0.0)) - h0), 0.0, (vnoise(p * 2.4 + vec2<f32>(0.0, e)) - h0)) * 0.9);
+  let s0 = fbm(p * 0.6);
+  let tussock = vec2<f32>(vnoise(p * 2.4 + vec2<f32>(e, 0.0)) - h0, vnoise(p * 2.4 + vec2<f32>(0.0, e)) - h0) * 2.4;
+  let swell = vec2<f32>(fbm(p * 0.6 + vec2<f32>(e, 0.0)) - s0, fbm(p * 0.6 + vec2<f32>(0.0, e)) - s0) * 6.0;
+  let relief = tussock + swell;
+  let n = normalize(vNormal + vec3<f32>(relief.x, 0.0, relief.y));
   let view = normalize(aura.u_cameraPosition - vWorld);
   var lit = lightSurface(albedo, n, 0.9 + 0.1 * brush, 0.35, 0.0, view, vWorld);
 ${receive ? "  lit = lit * (1.0 - heroContact(vWorld));" : ""}

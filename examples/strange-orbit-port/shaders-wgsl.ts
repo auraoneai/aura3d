@@ -392,12 +392,12 @@ fn fbm3(p0: vec3<f32>) -> f32 {
   let c1 = fbm3(d * 2.4 + vec3<f32>(1.7, 0.3, 4.1));
   let c2 = fbm3(d * 5.1 + vec3<f32>(c1 * 1.6) + vec3<f32>(9.2, 2.2, 0.7));
   let cloud = a3dPow(clamp(c1 * 1.25, 0.0, 1.0), 2.2);
-  let purple = ${gouache ? "vec3<f32>(0.04, 0.16, 0.22)" : "vec3<f32>(0.30, 0.11, 0.46)"};
-  let teal = ${gouache ? "vec3<f32>(0.08, 0.32, 0.28)" : "vec3<f32>(0.04, 0.34, 0.42)"};
-  let amber = ${gouache ? "vec3<f32>(0.62, 0.26, 0.11)" : "vec3<f32>(0.66, 0.30, 0.11)"};
+  let purple = ${gouache ? "vec3<f32>(0.05, 0.22, 0.36)" : "vec3<f32>(0.30, 0.11, 0.46)"};
+  let teal = ${gouache ? "vec3<f32>(0.05, 0.44, 0.36)" : "vec3<f32>(0.04, 0.34, 0.42)"};
+  let amber = ${gouache ? "vec3<f32>(0.88, 0.30, 0.07)" : "vec3<f32>(0.66, 0.30, 0.11)"};
   var neb = mix(purple, teal, vec3<f32>(smoothstep(0.30, 0.75, c2)));
   neb = mix(neb, amber, vec3<f32>(smoothstep(0.55, 0.9, fbm3(d * 1.7 + vec3<f32>(3.3, 8.8, 1.1))) * 0.7));
-  col = col + neb * cloud * (${gouache ? "0.04 + 0.36 * band" : "0.10 + 0.55 * band"});
+  col = col + neb * cloud * (${gouache ? "0.06 + 0.62 * band" : "0.10 + 0.55 * band"});
   col = col + ${gouache ? "vec3<f32>(0.22, 0.18, 0.13)" : "vec3<f32>(0.20, 0.17, 0.30)"} * band * a3dPow(c2, 1.7) * ${gouache ? "0.28" : "0.5"};
   let lane = smoothstep(0.52, 0.74, fbm3(d * 3.4 + vec3<f32>(5.5, 1.2, 7.7)));
   col = col * (1.0 - 0.55 * lane * band);

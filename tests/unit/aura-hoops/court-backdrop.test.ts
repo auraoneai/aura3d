@@ -28,10 +28,13 @@ describe("aura-hoops GU47 phase 4 backdrop and floor finish", () => {
   });
 
   it("keeps the S3 roughness gate fully open (phase 7: no SSR_ROUGHNESS_GATED)", () => {
-    for (const id of ["manila", "shanghai", "orbit"] as const) {
+    // 6.0 uplift: SSR on Rucker too, with a per-court roughness hint (blur) capped at the fully open 0.35.
+    for (const id of ["rucker", "manila", "shanghai", "orbit"] as const) {
       const [node] = courtReflectionNodes(courtRig(id));
-      const built = (node as unknown as { readonly value: { readonly roughness?: number } }).value;
-      expect(built.roughness).toBe(0.3);
+      const built = (node as unknown as { readonly value: { readonly roughness?: number; readonly intensity?: number } }).value;
+      expect(built.roughness).toBe(COURT_FLOOR_FINISH[id].ssrRoughness);
+      expect(built.roughness).toBeLessThanOrEqual(0.35);
+      expect(built.intensity).toBeGreaterThanOrEqual(0.4);
       expect(ssrRoughnessGate(built.roughness)).toBe(1);
       const report = renderer.diagnostics(scene().add(node));
       expect(report.warnings.some((w) => w.startsWith("SSR_ROUGHNESS_GATED"))).toBe(false);

@@ -400,6 +400,14 @@ void main() {
   float depth = clamp(-vCross.y / 16.0, 0.0, 1.0);
   float streak = n2(vec2(vCross.x * 1.9 + vCross.y * 0.7, s * 0.16));
   float fres = pow(1.0 - max(dot(N, V), 0.0), 2.0);
+  // 6.0 uplift: each flagstone is a raised pillow 4.5 cm proud of its joints; the relief bends the shading normal through
+  // the screen-space surface gradient (correct on every bend and roll of the road, unlike a world-axis offset).
+  float pillow = smoothstep(0.0, 0.18, f.x) * (1.0 - smoothstep(0.82, 1.0, f.x)) * smoothstep(0.0, 0.18, f.y) * (1.0 - smoothstep(0.82, 1.0, f.y));
+  float plateH = 0.045 * pillow * detail * mix(0.35, 1.0, top);
+  vec3 bdx = dFdx(vWorld), bdy = dFdy(vWorld);
+  vec3 br1 = cross(bdy, N), br2 = cross(N, bdx);
+  float bdet = dot(bdx, br1);
+  vec3 bumpN = normalize(abs(bdet) * N - sign(bdet) * (dFdx(plateH) * br1 + dFdy(plateH) * br2) + N * 1e-7);
 
   float rough = 0.52;
   vec3 albedo;
@@ -416,8 +424,7 @@ void main() {
   } else {
     // GU47 SSR-08 + WP-27: carved cyclopean jade-marble flagstones & sculpted dragon-scale bolsters with height-derived
     // bevel normal relief, celadon moss in kerb crevices, gilded bolster ridge trim, and roughness variation (0.42..0.88).
-    vec2 bevelSlope = vec2(smoothstep(0.18, 0.0, f.x) - smoothstep(0.82, 1.0, f.x), smoothstep(0.18, 0.0, f.y) - smoothstep(0.82, 1.0, f.y)) * detail * mix(0.35, 1.0, top);
-    N = normalize(N + vec3(bevelSlope.x * 0.22, 0.0, bevelSlope.y * 0.22));
+    N = bumpN;
     rough = mix(0.42, 0.88, clamp((1.0 - joint) * 0.72 + tint * 0.32, 0.0, 1.0));
     float overlap = mix(1.0, 0.70 + 0.30 * smoothstep(0.0, 0.85, 1.0 - f.y), detail);
     vec3 plate = mix(roadPearl * 0.84, roadPearl * 1.03, 0.5 + 0.5 * tint) * mix(0.80, 1.06, bevel) * overlap;

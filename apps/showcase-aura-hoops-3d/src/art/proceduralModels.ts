@@ -317,8 +317,8 @@ export function buildAthleteRestyleOverrides(
   kit: { readonly jersey: string; readonly shorts: string; readonly socks: string },
   lookOriginal: boolean
 ): AuraModelMaterialOverride[] {
-  const jerseyFabric = material.fabric({ color: kit.jersey, roughness: 0.62, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.2, sheenRoughness: 0.62 });
-  const shortsFabric = material.fabric({ color: kit.shorts, roughness: 0.64, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.18, sheenRoughness: 0.64 });
+  const jerseyFabric = material.fabric({ color: kit.jersey, roughness: 0.62, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.45, sheenRoughness: 0.5 });
+  const shortsFabric = material.fabric({ color: kit.shorts, roughness: 0.64, clearcoat: 0, envMapIntensity: 0.10, sheen: 0.4, sheenRoughness: 0.52 });
   const sneakerUpper = material.sneakerMesh({ color: "#e2e8f0", roughness: 0.66, clearcoat: 0, envMapIntensity: 0.12, sheen: 0.16 });
   const sneakerSole = material.sneakerRubber({ color: "#111827", roughness: 0.78 });
   const fabricOverride = (target: RegExp, spec: AuraMaterialSpec, color: string): AuraModelMaterialOverride => ({

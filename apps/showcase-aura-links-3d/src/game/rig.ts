@@ -9,7 +9,7 @@
  * (CaddieIdle clip), tour bag and cart.
  * `?golfer=old` / `?look=original`: the 14-joint procedural golfer (`buildArticulatedGolferNode`) and procedural props.
  */
-import { game, material, model, primitives } from "@aura3d/engine";
+import { game, material, model, primitives, type AuraModelMaterialOverride } from "@aura3d/engine";
 import { gripQToEulerZYX } from "@aura3d/engine/game";
 import {
   buildArticulatedGolferNode,
@@ -162,6 +162,11 @@ export interface GolferRig {
   readonly joints?: GolferJointHandles;
 }
 
+/** 6.0 uplift: cloth sheen on the Idol golfer's and caddie's kit (written only to materials that carry sheen). */
+export const GOLFER_KIT_OVERRIDES: readonly AuraModelMaterialOverride[] = [{ sheen: 0.45, sheenRoughness: 0.55 }];
+/** 6.0 uplift: clearcoat on the tour bag's vinyl and the cart's painted body. */
+export const LACQUER_OVERRIDES: readonly AuraModelMaterialOverride[] = [{ clearcoat: 0.7, clearcoatRoughness: 0.16 }];
+
 export function buildGolferNodes(fit: GolferFit, refined = false): any[] {
   const rt = (name: string) => game.runtimeNode(name);
   const v = VARIANTS[golferVariant];
@@ -199,15 +204,15 @@ export function buildGolferNodes(fit: GolferFit, refined = false): any[] {
       .runtime(rt("golfer-ring")),
     ...(idol
       ? [
-          model(assets[idolKey], { name: "golfer-body", scaleMode: "world", castShadow: true, receiveShadow: true })
+          model(assets[idolKey], { name: "golfer-body", scaleMode: "world", castShadow: true, receiveShadow: true, materialOverrides: GOLFER_KIT_OVERRIDES })
             .animate({ clip: v.ready, loop: true, speed: v.readySpeed })
             .runtime(rt("golfer-body")),
-          model(assets.linksIdolCaddie, { name: "caddy-body", scaleMode: "world", castShadow: true, receiveShadow: true })
+          model(assets.linksIdolCaddie, { name: "caddy-body", scaleMode: "world", castShadow: true, receiveShadow: true, materialOverrides: GOLFER_KIT_OVERRIDES })
             .animate({ clip: "idle", loop: true, speed: 0.9 })
             .runtime(rt("caddy-body")),
-          model(assets.linksIdolTourBag, { name: "golfer-bag", scaleMode: "world", castShadow: true, receiveShadow: true })
+          model(assets.linksIdolTourBag, { name: "golfer-bag", scaleMode: "world", castShadow: true, receiveShadow: true, materialOverrides: LACQUER_OVERRIDES })
             .runtime(rt("golfer-bag")),
-          model(assets.linksIdolGolfCart, { name: "golfer-cart", scaleMode: "world", castShadow: true, receiveShadow: true })
+          model(assets.linksIdolGolfCart, { name: "golfer-cart", scaleMode: "world", castShadow: true, receiveShadow: true, materialOverrides: LACQUER_OVERRIDES })
             .runtime(rt("golfer-cart"))
         ]
       : [

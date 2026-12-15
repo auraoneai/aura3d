@@ -11,6 +11,7 @@ import {
   TOON_TONE_VERTEX, TOON_TONE_VERTEX_WGSL, gradientSkyOptions, hexToLinear, sunAngles, wgslStage, type CustomSpec,
   type Rgb, type SkyStop
 } from "../../../../examples/shared/runner-kit/index";
+import { WGSL_A3D_SHADOW } from "../../../../examples/shared/wgsl-author-lights";
 
 export interface Haze {
   readonly color: Rgb;
@@ -45,6 +46,61 @@ function hazedWgsl(src: string): string {
       "  let hz = smoothstep(aura.u_hazeNear, aura.u_hazeFar, length(vWorld - aura.u_cameraPosition)) * aura.u_hazeMax;",
       "  return vec4<f32>(mix(col, aura.u_hazeColor, hz), aura.u_alpha);"
     ].join("\n"));
+}
+
+/**
+ * 6.0 uplift (field finding F5): the `hazed` kit toon program for the gesso deck, taking the shared sun-shadow include
+ * (`a3d_shadow`; WGSL: examples/shared/wgsl-author-lights.ts) so the kart, rollers, cans and props cast onto the deck, and
+ * laid in raised gesso tiles (`cells` across the segment's UV, seams `height` metres deep) bent into the shading normal
+ * through the screen-space surface gradient. Apply to a `hazed(...)` spec.
+ */
+export function sunShadowedDeck(spec: CustomSpec, cells: readonly [number, number], height = 0.025): CustomSpec {
+  const glsl = spec.glsl as { vertex: string; fragment: string };
+  const keyGlsl = "vec3(0.70, 0.64, 0.58) * ramp(dot(N, L1))";
+  const flipGlsl = "if (dot(N, cameraPosition - vWorld) < 0.0) N = -N;";
+  const keyWgsl = "vec3<f32>(0.70, 0.64, 0.58) * ramp(dot(N, L1))";
+  const flipWgsl = "if (dot(N, aura.u_cameraPosition - vWorld) < 0.0) { N = -N; }";
+  if (!glsl.fragment.includes(keyGlsl) || !glsl.fragment.includes(flipGlsl)) throw new Error("splat-turf deck: hazed toon fragment changed");
+  const reliefGlsl = [
+    flipGlsl,
+    "  vec2 rc = vUv * deckCells; vec2 rf = fract(rc); vec2 rw = fwidth(rc);",
+    "  float rH = deckRelief * (1.0 - smoothstep(0.08, 0.3, max(rw.x, rw.y))) * smoothstep(0.0, 0.05, rf.x) * (1.0 - smoothstep(0.95, 1.0, rf.x)) * smoothstep(0.0, 0.05, rf.y) * (1.0 - smoothstep(0.95, 1.0, rf.y));",
+    "  vec3 rdx = dFdx(vWorld), rdy = dFdy(vWorld); vec3 rr1 = cross(rdy, N), rr2 = cross(N, rdx); float rdet = dot(rdx, rr1);",
+    "  N = normalize(abs(rdet) * N - sign(rdet) * (dFdx(rH) * rr1 + dFdy(rH) * rr2) + N * 1e-7);"
+  ].join("\n");
+  const fragment = `#include <a3d_shadow>\n${glsl.fragment}`
+    .replace(flipGlsl, reliefGlsl)
+    .replace(keyGlsl, `${keyGlsl} * mix(0.45, 1.0, a3dSunShadowAuto(vWorld, N))`);
+  let wgsl = spec.wgsl;
+  if (wgsl?.vertex && wgsl.fragment) {
+    const src = wgsl.fragment;
+    if (!src.includes(keyWgsl) || !src.includes(flipWgsl)) throw new Error("splat-turf deck: hazed toon WGSL changed");
+    const nl = src.indexOf("\n");
+    const reliefWgsl = [
+      "var N = normalize(vNormal);",
+      `  ${flipWgsl}`,
+      "  let rc = vUv * aura.u_deckCells; let rf = fract(rc); let rw = fwidth(rc);",
+      "  let rH = aura.u_deckRelief * (1.0 - smoothstep(0.08, 0.3, max(rw.x, rw.y))) * smoothstep(0.0, 0.05, rf.x) * (1.0 - smoothstep(0.95, 1.0, rf.x)) * smoothstep(0.0, 0.05, rf.y) * (1.0 - smoothstep(0.95, 1.0, rf.y));",
+      "  let rdx = dpdx(vWorld); let rdy = dpdy(vWorld); let rr1 = cross(rdy, N); let rr2 = cross(N, rdx); let rdet = dot(rdx, rr1);",
+      "  N = normalize(abs(rdet) * N - sign(rdet) * (dpdx(rH) * rr1 + dpdy(rH) * rr2) + N * 1e-7);"
+    ].join("\n");
+    const body = `${src.slice(0, nl + 1)}${WGSL_A3D_SHADOW}\n${src.slice(nl + 1)}`
+      .replace(`var N = normalize(vNormal);\n  ${flipWgsl}`, reliefWgsl)
+      .replace(keyWgsl, `${keyWgsl} * mix(0.45, 1.0, a3dSunShadowAuto(vWorld, N))`);
+    if (!body.includes("aura.u_deckCells")) throw new Error("splat-turf deck: kit toon WGSL normal lines changed");
+    wgsl = { vertex: wgsl.vertex, fragment: body };
+  }
+  return {
+    ...spec,
+    receiveShadow: true,
+    glsl: { vertex: glsl.vertex, fragment },
+    ...(wgsl ? { wgsl } : {}),
+    uniforms: {
+      ...spec.uniforms,
+      deckCells: { type: "vec2", value: [...cells] },
+      deckRelief: { type: "f32", value: height }
+    }
+  };
 }
 
 /** Warm sky light, plum bounce, peach key and haze; the road keeps reading white (key + hemi stay near 1). */

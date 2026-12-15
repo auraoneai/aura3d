@@ -67,11 +67,12 @@ function stripManagedBlock(text) {
   const bare = lines.map((line) => line.replace(/\r$/, ""));
   const begins = bare.flatMap((line, i) => line === BEGIN ? [i] : []);
   const ends = bare.flatMap((line, i) => line === END ? [i] : []);
-  if (!begins.length && !ends.length) return { base: text, previous: new Map() };
+  if (!begins.length && !ends.length) return { base: text, previous: new Map(), previousRules: [] };
   if (begins.length !== 1 || ends.length !== 1 || begins[0] >= ends[0]) {
     throw new Error("Malformed or duplicate generated alias block in _redirects");
   }
   const previous = new Map();
+  const previousRules = [];
   for (const line of bare.slice(begins[0] + 1, ends[0])) {
     if (line.startsWith("# alias ")) {
       const match = /^# alias (\S+) (\S+)$/.exec(line);
@@ -84,11 +85,13 @@ function stripManagedBlock(text) {
       previous.set(match[1], match[2]);
     } else if (line && !line.startsWith("#") && !/^\S+\s+\S+\s+200$/.test(line)) {
       throw new Error("Malformed generated alias rule in _redirects");
+    } else if (line && !line.startsWith("#")) {
+      previousRules.push(line);
     }
   }
   const before = lines.slice(0, begins[0]).join("\n");
   const after = lines.slice(ends[0] + 1).join("\n");
-  return { base: before ? `${before}\n${after}` : after, previous };
+  return { base: before ? `${before}\n${after}` : after, previous, previousRules };
 }
 
 function redirectPattern(source) {
@@ -138,15 +141,38 @@ function parseRedirects(text) {
   return rules;
 }
 
-export function planAliasRedirects(aliases, entriesByApp, existingRedirects = "") {
-  const { base, previous } = stripManagedBlock(existingRedirects);
+/**
+ * `options.preserveOtherRoutes` (single-route builds, `AURA3D_ONLY_ROUTE`): `aliases` are the rebuilt route's only. Their
+ * generated rules are refreshed (an old alias of the same source route is replaced), and every other route's alias marker
+ * and rules in the existing block are kept verbatim, so rebuilding one route into a full dist neither throws "Stale
+ * generated alias" for the routes it did not build nor drops their rewrites.
+ */
+export function planAliasRedirects(aliases, entriesByApp, existingRedirects = "", options = {}) {
+  const { base, previous, previousRules } = stripManagedBlock(existingRedirects);
   const current = new Map(aliases.map((alias) => [alias.url, alias.sourceUrl]));
   if (current.size !== aliases.length) throw new Error("Duplicate catalog alias URL");
-  for (const [url, sourceUrl] of previous) {
-    if (current.get(url) !== sourceUrl) {
-      throw new Error(`Stale generated alias ${url}; clean the build output before rebuilding`);
+  const preserved = [];
+  if (options.preserveOtherRoutes) {
+    const rebuiltSources = new Set([...(options.rebuiltSourceUrls ?? []), ...aliases.map((alias) => alias.sourceUrl)]);
+    for (const [url, sourceUrl] of previous) {
+      if (current.has(url)) {
+        if (current.get(url) !== sourceUrl) throw new Error(`Stale generated alias ${url}; clean the build output before rebuilding`);
+        continue;
+      }
+      // An old alias of a rebuilt route is refreshed (dropped); another route's alias is kept as built.
+      if (!rebuiltSources.has(sourceUrl)) preserved.push({ url, sourceUrl });
+    }
+  } else {
+    for (const [url, sourceUrl] of previous) {
+      if (current.get(url) !== sourceUrl) {
+        throw new Error(`Stale generated alias ${url}; clean the build output before rebuilding`);
+      }
     }
   }
+  const preservedRules = previousRules
+    .map((line) => line.split(/\s+/))
+    .filter(([source]) => preserved.some((alias) => source.startsWith(alias.url)))
+    .map(([source, destination, status]) => ({ source, destination, status, pattern: redirectPattern(source) }));
 
   const existing = parseRedirects(base);
   const generated = [];
@@ -195,7 +221,7 @@ export function planAliasRedirects(aliases, entriesByApp, existingRedirects = ""
   // Because Pages evaluates rules top-to-bottom, every rule starting at the first
   // wildcard/placeholder counts against the 100 dynamic-rule budget, so static
   // rules in marketing/public/_redirects must precede wildcard rules.
-  const all = [...existing, ...generated];
+  const all = [...existing, ...preservedRules, ...generated];
   const isDynamic = (rule) => /[*:]/.test(rule.source);
   const dynamic = all.filter(isDynamic).length;
   const firstDynamicIndex = all.findIndex(isDynamic);
@@ -206,11 +232,13 @@ export function planAliasRedirects(aliases, entriesByApp, existingRedirects = ""
       `Cloudflare Pages _redirects rule limit exceeded (${dynamic} wildcard, ${effectiveDynamic} effective dynamic from first wildcard, ${effectiveStatic} static)`,
     );
   }
-  if (!aliases.length) return { text: base, previous, rules: generated };
+  if (!aliases.length && !preserved.length) return { text: base, previous, rules: generated };
   const block = [
     BEGIN,
     "# Generated from tools/site/games.catalog.json; edit the catalog, not this block.",
+    ...preserved.map((alias) => `# alias ${alias.url} ${alias.sourceUrl}`),
     ...aliases.map((alias) => `# alias ${alias.url} ${alias.sourceUrl}`),
+    ...preservedRules.map((rule) => `${rule.source} ${rule.destination} ${rule.status}`),
     ...generated.map((rule) => `${rule.source} ${rule.destination} ${rule.status}`),
     END,
     ""

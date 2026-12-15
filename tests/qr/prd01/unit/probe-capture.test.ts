@@ -198,3 +198,42 @@ describe("S12 (b) per-item environment cube override", () => {
     expect(cubes).toEqual([sceneCube]);
   });
 });
+
+describe("6.0: probe faces render what the main frame renders", () => {
+  it("a screen-space line resolves its shader in a probe face (Tidebound: 'Shader is not registered: aura3d/screen-space-line')", async () => {
+    const { ScreenSpaceLineMaterial } = await import("@aura3d/rendering");
+    const { Geometry: G } = await import("../../../../packages/rendering/src/Geometry");
+    const renderer = await Renderer.create({ backend: "mock", width: 16, height: 16 });
+    const device = (renderer as unknown as { device: { createRenderTarget(d: { width: number; height: number }): unknown } }).device;
+    const target = device.createRenderTarget({ width: 128, height: 128 });
+    const s = spy(renderer);
+    try {
+      const line = {
+        geometry: G.screenSpaceLineSegments([{ start: [0, 0, -1], end: [1, 0, -2] }]),
+        material: new ScreenSpaceLineMaterial({ width: 2, resolution: [128, 128], pixelRatio: 1 }),
+        modelMatrix: IDENTITY
+      } as unknown as RenderItem;
+      const diagnostics = renderer.renderProbeFace([item(), line], 0, target as never, new Float32Array(IDENTITY));
+      expect(diagnostics.lastError ?? null).toBeNull();
+      expect(s.labels.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("transmission is not selected on a frame that plans no capture, and a missing capture binds a fallback instead of throwing", async () => {
+    const { PRD04_SHADER_FEATURES } = await import("../../../../packages/rendering/src/materials/features");
+    const feature = PRD04_SHADER_FEATURES.find((f) => f.id === "prd04.transmissionTarget")!;
+    const glass = new PBRMaterial({});
+    (glass as unknown as { setParameter(n: string, v: unknown): void }).setParameter("u_transmissionFactor", 1);
+    const flags = { values: {}, on: () => true } as never;
+    const tier = { msaaSamples: 0 } as never;
+    const blackboard = new Map<string, unknown>([["prd01.transmissionCapturePlanned", false]]);
+    const probeFrame = { blackboard } as never;
+    expect(feature.select!({ item: item({ material: glass }), pass: "forward", tier, flags, frameContext: probeFrame })).toBeUndefined();
+    const bound = new Map<string, unknown>();
+    expect(() => feature.bindUniforms!(true, item({ material: glass }), (name, value) => bound.set(name, value), undefined as never)).not.toThrow();
+    expect((bound.get("a3d_prd04_transmissionSampler") as TextureBinding).texture?.label).toBe("prd04-transmission-fallback");
+    expect(Array.from(bound.get("a3d_prd04_transmissionSamplerSize") as Float32Array)).toEqual([1, 1]);
+  });
+});

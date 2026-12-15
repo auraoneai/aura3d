@@ -715,7 +715,7 @@ async function boot(): Promise<void> {
         toneMapping: "agx",
         exposure: lookExposure(config.look, typeof location !== "undefined" ? location.search : null),
         dither: true,
-        ...(gradingLut ? { lut: { texture: gradingLut.texture, size: gradingLut.size, intensity: 0.28 } } : {}),
+        ...(gradingLut ? { lut: { texture: gradingLut.texture, size: gradingLut.size, intensity: 0.15 } } : {}),
         ...lab.output
       }
       : { toneMapping: "aces", exposure: lookExposure(config.look, typeof location !== "undefined" ? location.search : null), dither: false, ...lab.output },

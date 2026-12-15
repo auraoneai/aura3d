@@ -195,7 +195,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     sun: null, nightKey: NIGHT_KEY,
     floodlights: FLOODLIGHTS,
     fog: { color: "#0b1426", density: 0.0028, near: 76, far: 300, volumetricAtHigh: false, lightCones: 4 },
-    grade: { preset: "arena-fight", exposure: 1.32, contrast: 1.26, saturation: 1.12, temperature: -0.05, tint: 0, bloom: { intensity: 0.22, threshold: 0.94 }, vignette: 0.24, lut: "slam-hard", lutIntensity: 0.7 },
+    grade: { preset: "arena-fight", exposure: 1.22, contrast: 1.34, saturation: 1.28, temperature: -0.08, tint: 0, bloom: { intensity: 0.3, threshold: 0.92 }, vignette: 0.34, lut: "slam-hard", lutIntensity: 0.7 },
     signature: { burst: "hard-skid", burstColor: particle("hard"), markColor: "#c9d6e3", markOpacity: 0.42, markLifetime: 9 },
     crowd: true, wind: 0
   },
@@ -206,7 +206,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     sun: { elevationDeg: 40, azimuthDeg: 120, color: "#fff1dc", intensity: 2.6, lightSize: 0.9, colorTemperatureK: 5600 },
     floodlights: [],
     fog: { color: "#cfdbe6", density: 0.0021, near: 84, far: 320, volumetricAtHigh: false, lightCones: 0 },
-    grade: { preset: "daylight-outdoor", exposure: 1, contrast: 1.08, saturation: 1.08, temperature: 0.04, tint: -0.02, bloom: { intensity: 0.11, threshold: 0.95 }, vignette: 0.14, lut: "slam-grass", lutIntensity: 1 },
+    grade: { preset: "daylight-outdoor", exposure: 1, contrast: 1.2, saturation: 1.14, temperature: 0.06, tint: -0.02, bloom: { intensity: 0.3, threshold: 0.9 }, vignette: 0.26, lut: "slam-grass", lutIntensity: 1 },
     signature: { burst: "grass-flick", burstColor: particle("grass"), markColor: "#cfe0b4", markOpacity: 0.32, markLifetime: 12 },
     crowd: true, wind: 0.35
   },
@@ -227,7 +227,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     sun: { elevationDeg: 18, azimuthDeg: 250, color: "#ffc27a", intensity: 4.6, lightSize: 0.6, colorTemperatureK: 3400 },
     floodlights: [],
     fog: { color: "#e3a46a", density: 0.003, near: 74, far: 290, volumetricAtHigh: false, lightCones: 0 },
-    grade: { preset: "cinematic-film", exposure: 1.5, contrast: 1.22, saturation: 1.13, temperature: 0.16, tint: 0.02, bloom: { intensity: 0.15, threshold: 0.91 }, vignette: 0.24, lut: "slam-clay", lutIntensity: 1 },
+    grade: { preset: "cinematic-film", exposure: 1.45, contrast: 1.3, saturation: 1.18, temperature: 0.18, tint: 0.02, bloom: { intensity: 0.36, threshold: 0.86 }, vignette: 0.32, lut: "slam-clay", lutIntensity: 1 },
     signature: { burst: "clay-puff", burstColor: particle("clay"), markColor: "#8e3e1f", markOpacity: 0.55, markLifetime: 900 },
     crowd: true, wind: 0.2
   },
@@ -240,7 +240,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     sun: { elevationDeg: 52, azimuthDeg: 160, color: "#fffaf0", intensity: 4.6, lightSize: 0.4, colorTemperatureK: 6200 },
     floodlights: [],
     fog: { color: "#e8d2b0", density: 0.0036, near: 68, far: 268, volumetricAtHigh: false, lightCones: 0 },
-    grade: { preset: "daylight-outdoor", exposure: 1.1, contrast: 1.22, saturation: 1.14, temperature: 0.08, tint: 0, bloom: { intensity: 0.1, threshold: 0.95 }, vignette: 0.12, lut: "slam-desert", lutIntensity: 1 },
+    grade: { preset: "daylight-outdoor", exposure: 1.1, contrast: 1.28, saturation: 1.16, temperature: 0.1, tint: 0, bloom: { intensity: 0.28, threshold: 0.9 }, vignette: 0.24, lut: "slam-desert", lutIntensity: 1 },
     signature: { burst: "hard-skid", burstColor: particle("desert"), markColor: "#d7c19c", markOpacity: 0.4, markLifetime: 9 },
     crowd: true, wind: 0.5
   },
@@ -261,7 +261,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     sun: { elevationDeg: 22, azimuthDeg: 290, color: "#ffc596", intensity: 3.8, lightSize: 0.6, colorTemperatureK: 3600 },
     floodlights: [],
     fog: { color: "#f2dcc0", density: 0.0025, near: 78, far: 305, volumetricAtHigh: false, lightCones: 0 },
-    grade: { preset: "cinematic-film", exposure: 1.2, contrast: 1.22, saturation: 1.15, temperature: 0.06, tint: 0, bloom: { intensity: 0.15, threshold: 0.91 }, vignette: 0.2, lut: "slam-beach", lutIntensity: 0.6 },
+    grade: { preset: "cinematic-film", exposure: 1.2, contrast: 1.3, saturation: 1.2, temperature: 0.08, tint: 0, bloom: { intensity: 0.36, threshold: 0.86 }, vignette: 0.3, lut: "slam-beach", lutIntensity: 0.6 },
     signature: { burst: "hard-skid", burstColor: particle("beach"), markColor: "#b9e3df", markOpacity: 0.38, markLifetime: 9 },
     crowd: true, wind: 0.6
   },
@@ -274,7 +274,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     fog: null,
     // GU47 phase 3 (blind panel: grey, desaturated, muddy): a cleaner grade with the LUT at 0.55 so the cobalt court, the
     // crowd and the Earth keep their colour against the neutral regolith; contrast carries the hard lunar light.
-    grade: { preset: "space", exposure: 1.2, contrast: 1.24, saturation: 1.04, temperature: -0.02, tint: 0, bloom: { intensity: 0.12, threshold: 0.92 }, vignette: 0.22, lut: "slam-moon", lutIntensity: 0.55 },
+    grade: { preset: "space", exposure: 1.2, contrast: 1.32, saturation: 1.08, temperature: -0.04, tint: 0, bloom: { intensity: 0.34, threshold: 0.86 }, vignette: 0.3, lut: "slam-moon", lutIntensity: 0.55 },
     signature: { burst: "regolith-drift", burstColor: particle("moon"), markColor: "#6f747a", markOpacity: 0.5, markLifetime: 30 },
     crowd: true, wind: 0
   }

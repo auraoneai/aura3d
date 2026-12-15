@@ -80,15 +80,15 @@ describe("CD-03 / CD-04 / CD-07 / CD-08 / CD-10 look nodes", () => {
     expect(CUMULUS_LOOK[0].fog.density).toBeLessThanOrEqual(0.0006);
     expect(nodes.some((n) => n.effect === "depth-of-field" || n.effect === "cinematic-film")).toBe(false);
   });
-  it("one grade node after the look merge: temperature +0.08, warm gain, cool lift; one bloom; vignette 0.2", () => {
+  it("one grade node after the look merge: temperature +0.12 (6.0 uplift), warm gain, cool lift; one bloom; vignette 0.36", () => {
     const grades = mergeLookColorGrade(nodes as never[]).filter((n: Node) => n.kind === "effect" && n.effect === "color-grade") as Node[];
     expect(grades).toHaveLength(1);
-    expect(grades[0]).toMatchObject({ temperature: 0.08 });
+    expect(grades[0]).toMatchObject({ temperature: 0.12, vibrance: 0.24 });
     const gain = grades[0]!.gain as number[], lift = grades[0]!.lift as number[];
     expect(gain[0]!).toBeGreaterThan(gain[2]!);
     expect(lift[2]!).toBeGreaterThan(lift[0]!);
     expect(nodes.filter((n) => n.kind === "effect" && n.effect === "bloom")).toHaveLength(1);
-    expect(nodes.find((n) => n.effect === "vignette")).toMatchObject({ intensity: 0.2 });
+    expect(nodes.find((n) => n.effect === "vignette")).toMatchObject({ intensity: 0.36, smoothness: 2 });
   });
   it("the look's single AO node plus contact shadows", () => {
     expect(nodes.filter((n) => n.kind === "effect" && n.effect === "ambient-occlusion")).toHaveLength(1);

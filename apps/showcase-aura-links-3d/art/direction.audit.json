@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-aura-links-3d/art/direction.ts",
-  "sourceSha256": "1391325cb7aa21e0c1bf70ac984f922c250434a6f3546c81713f947e4870f3b1",
+  "sourceSha256": "7315e8f4597b6d26e0cd0bb9ee5146f6af877506c01680085e35029aabee0025",
   "id": "showcase-aura-links-3d",
   "genre": "golf-physics",
   "signatureEffect": "Golf-broadcast camera language: a three-shot hole flyover under letterbox bars, a live shot tracer on every drive and a low cup cam on short putts.",
@@ -17,7 +17,7 @@
   },
   "environment": {
     "hdri": "kloppenheim_06_puresky",
-    "background": "hdri"
+    "background": "sky"
   },
   "violations": [],
   "snapshot": {
@@ -278,7 +278,7 @@
       "practicals": 4,
       "environment": {
         "hdri": "kloppenheim_06_puresky",
-        "background": "hdri"
+        "background": "sky"
       },
       "exposureEV": 0
     },

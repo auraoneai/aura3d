@@ -212,7 +212,8 @@ const glow = (name: string, emissiveIntensity: number, roughness = 0.35, extra: 
   material.pbr({ name, color: "#ffffff", emissive: "#ffffff", emissiveIntensity, roughness, metalness: 0, clearcoat: 0, sheen: 0, envMapIntensity: 0.1, practical: true, ...extra });
 
 /** Emissive strengths: the courier is the brightest thing on screen, then the sentries, then pellets, then the walls. */
-export const ARCADE_EMISSIVE = { courier: 2.35, sentry: 1.85, eye: 1.4, cell: 2.1, dot: 1.42, neon: 1.15, glow: 0.95 } as const;
+/** 6.0 uplift: every strength x1.5 (same order) so the neon walls and beads reach the bloom as HDR light. */
+export const ARCADE_EMISSIVE = { courier: 3.5, sentry: 2.8, eye: 2.1, cell: 3.15, dot: 2.13, neon: 1.72, glow: 1.4 } as const;
 
 export const ARCADE_MATERIALS = {
   neon: glow("maze neon outline", ARCADE_EMISSIVE.neon, 0.5),

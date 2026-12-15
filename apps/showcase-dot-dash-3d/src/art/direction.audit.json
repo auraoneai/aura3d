@@ -150,25 +150,25 @@
       {
         "name": "actor glow disc",
         "node": "actor glow discs",
-        "emissiveIntensity": 0.95,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
         "name": "maze neon outline",
         "node": "maze neon",
-        "emissiveIntensity": 1.15,
+        "emissiveIntensity": 1.72,
         "practical": true
       },
       {
         "name": "data pellet",
         "node": "pellets",
-        "emissiveIntensity": 1.42,
+        "emissiveIntensity": 2.13,
         "practical": true
       },
       {
         "name": "power cell",
         "node": "power cells",
-        "emissiveIntensity": 2.1,
+        "emissiveIntensity": 3.15,
         "practical": true
       },
       {
@@ -186,7 +186,7 @@
       {
         "name": "courier gold dome",
         "node": "courier",
-        "emissiveIntensity": 2.35,
+        "emissiveIntensity": 3.5,
         "practical": true
       },
       {
@@ -198,31 +198,31 @@
       {
         "name": "sentry drone shell",
         "node": "sentry blitz",
-        "emissiveIntensity": 1.85,
+        "emissiveIntensity": 2.8,
         "practical": true
       },
       {
         "name": "sentry drone shell",
         "node": "sentry sly",
-        "emissiveIntensity": 1.85,
+        "emissiveIntensity": 2.8,
         "practical": true
       },
       {
         "name": "sentry drone shell",
         "node": "sentry flick",
-        "emissiveIntensity": 1.85,
+        "emissiveIntensity": 2.8,
         "practical": true
       },
       {
         "name": "sentry drone shell",
         "node": "sentry dim",
-        "emissiveIntensity": 1.85,
+        "emissiveIntensity": 2.8,
         "practical": true
       },
       {
         "name": "sentry eyes",
         "node": "eyes",
-        "emissiveIntensity": 1.4,
+        "emissiveIntensity": 2.1,
         "practical": true
       },
       {
