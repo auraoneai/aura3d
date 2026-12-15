@@ -53,6 +53,17 @@ function normalized(vector: readonly number[]): number[] {
   return vector.map((value) => value / length);
 }
 
+it("keeps 6.0 geometry.define callers relative while accepting absolute positions", () => {
+  const define: (spec: Omit<AuraCustomGeometrySpec, "kind">) => AuraCustomGeometrySpec = geometry.define;
+  const relative = define({ positions: vertices, indices, morphTargets: [{ positions: positionDeltas }] });
+  const absolute = geometry.define({
+    positions: vertices, indices, morphMode: "absolute",
+    morphTargets: [{ positions: vertices.map((v, i) => v + positionDeltas[i]!) }]
+  });
+  expect(values(relative.morphTargets?.[0]?.positions)).toEqual(positionDeltas);
+  expect(values(absolute.morphTargets?.[0]?.positions)).toEqual(positionDeltas);
+});
+
 describe("custom geometry morph normal and tangent channels", () => {
   it("retains named normal and tangent deltas in the public static and dynamic builders", () => {
     const source = morph();

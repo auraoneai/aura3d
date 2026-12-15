@@ -109,7 +109,9 @@ export class OutlineOutput {
   }
 
   /** Returned shell resources stay live until the next items() call or disposal. */
-  items(source: Iterable<RenderItem>, viewport?: OutlineViewport): readonly RenderItem[] {
+  items(source: Iterable<RenderItem>): readonly RenderItem[];
+  items(source: Iterable<RenderItem>, viewport?: OutlineViewport): readonly RenderItem[];
+  items(source: Iterable<RenderItem>, viewport: OutlineViewport | undefined = undefined): readonly RenderItem[] {
     this.assertAlive();
     if (this.building) throw new Error("Outline output is already building items");
     this.building = true;
@@ -139,11 +141,14 @@ export class OutlineOutput {
         const opacity = profile?.opacity ?? this.opacity;
         const ink = profile?.color ?? this.color;
         if (profile) validateProfile(width, opacity, ink);
-        if (!width || !opacity || ink[3] === 0) continue;
+        // Profile selection can opt individual items out. Legacy local/world
+        // calls still validate their source material even for an invisible shell.
+        const disabled = !width || !opacity || ink[3] === 0;
+        if (disabled && (this.profiles || this.widthSpace === "screen")) continue;
         if (this.widthSpace === "screen" && !viewport) throw new Error("Screen outline width requires a viewport");
         const coverage = materialAlpha(item, this.alphaMode, this.library);
         const alpha = coverage.alpha * opacity * (ink[3] ?? 1);
-        if (alpha === 0) continue;
+        if (disabled || alpha === 0) continue;
         const geometry = item.geometry;
         if (geometry.topology !== "triangles") throw new Error("Object-space outlines require triangle geometry");
         const vertices = geometry.vertexBuffer;
@@ -210,7 +215,9 @@ export class OutlineOutput {
   }
 
   /** Render the source and its shells in a single ordinary renderer frame. */
-  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike, viewport?: OutlineViewport): ReturnType<Renderer["render"]> {
+  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike): ReturnType<Renderer["render"]>;
+  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike, viewport?: OutlineViewport): ReturnType<Renderer["render"]>;
+  render(renderer: Pick<Renderer, "render">, source: Iterable<RenderItem>, camera?: CameraLike, viewport: OutlineViewport | undefined = undefined): ReturnType<Renderer["render"]> {
     this.assertAlive();
     const originals: RenderItem[] = [];
     for (const item of source) {

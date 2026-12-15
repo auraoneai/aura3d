@@ -5,6 +5,34 @@ import {
   MaterialInstance, TexturedPBRMaterial, VertexBuffer, VertexFormat
 } from "../../../packages/rendering/src";
 
+describe("OutlineOutput 6.0 callers", () => {
+  it("supports mapping batches with the original method as a callback", () => {
+    const geometry = Geometry.litTriangle();
+    const output = new OutlineOutput({ widthSpace: "world", width: 0.2 });
+    const batches = [[{ geometry }]].map(output.items, output);
+    expect(batches[0]).toHaveLength(1);
+    expect(output.items.length).toBe(1);
+    expect(output.render.length).toBe(3);
+    output.dispose();
+    geometry.dispose();
+  });
+
+  it("keeps validating source materials for disabled legacy shells while profiles can skip them", () => {
+    const geometry = Geometry.litTriangle();
+    const material = new SkinnedLitMaterial();
+    material.dispose();
+    for (const options of [{ width: 0 }, { opacity: 0 }, { color: [0, 0, 0, 0] as const }]) {
+      const output = new OutlineOutput(options);
+      expect(() => output.items([{ geometry, material }])).toThrow(/disposed material/);
+      output.dispose();
+    }
+    const selective = new OutlineOutput({ width: 0, profiles: new Map() });
+    expect(selective.items([{ geometry, material }])).toEqual([]);
+    selective.dispose();
+    geometry.dispose();
+  });
+});
+
 describe("R187-695 animated inverted hull", () => {
   it("registers a jaw bend plus lip morph over 30 frames and retires each previous pose", () => {
     const vertices = new VertexBuffer(VertexFormat.P3N3J4W4, 3);
