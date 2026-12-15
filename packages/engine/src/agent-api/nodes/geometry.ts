@@ -28,7 +28,7 @@ import {
   normalizeGeometryAttributes
 } from "../RootGeometry.js";
 import { wireframeFromGeometry } from "../geometry/wireframe.js";
-import { convexParityMesh, edgesParityMesh, type ConvexPointInput } from "@aura3d/rendering";
+import { convexParityMesh, edgesParityMesh, type ConvexPointInput, type Geometry } from "@aura3d/rendering";
 import { buildUVAtlas } from "../geometry/UVAtlas.js";
 import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
 import { geometry as geometryJSON } from "@aura3d/assets/runtime";
@@ -37,7 +37,7 @@ import { lazyNamespace } from "../lazyNamespace.js";
 
 export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
   load: geometryJSON.load,
-  parse: geometryJSON.parse,
+  parse: geometryJSON.parse as (input: unknown) => Geometry,
   /**
    * Define a mesh. Named attributes accept packed or interleaved typed data:
    * `itemSize` is the component count, while `stride` and `offset` are in

@@ -77,6 +77,7 @@ const packageEntryPoints = new Map<string, string>([
   ["@aura3d/assets", "/packages/assets/src/browser-index.ts"],
   ["@aura3d/assets/browser", "/packages/assets/src/browser-index.ts"],
   ["@aura3d/assets/runtime", "/packages/assets/src/runtime.ts"],
+  ["@aura3d/assets/object-document", "/packages/assets/src/ObjectDocument.ts"],
   ["@aura3d/assets/gltf-runtime", "/packages/assets/src/gltf-runtime.ts"],
   ["@aura3d/input", "/packages/input/src/index.ts"],
   ["@aura3d/controls", "/packages/controls/src/index.ts"],

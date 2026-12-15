@@ -1,6 +1,7 @@
 import { ssrDistribution, type SsrEnvironment } from "./SsrEnvironment";
 import { temporalCanAccumulate } from "../TemporalMath";
 import type { TemporalGpuBindings } from "../TemporalHistory";
+import type { RenderTarget } from "../RenderDevice";
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 
 /** Reuse the forward camera's depth. The mirror capture is in a different
@@ -38,12 +39,19 @@ export function ssrReceivers(options: unknown, view?: ArrayLike<number>) {
 
 export type SsrReceivers = ReturnType<typeof ssrReceivers>;
 
+export interface SsrHistory {
+  readonly color: RenderTarget;
+  readonly depth: RenderTarget;
+  readonly viewToPrevClip: Float32Array;
+  readonly jitter: readonly [number, number];
+}
+
 /** Borrow only the same view's last committed color/depth pair. Perspective
  * clip w is positive view distance. Orthographic w cannot validate depth. */
 export function ssrHistory(
   temporal: Pick<TemporalGpuBindings, "historyValid" | "history" | "v2"> | undefined,
   view: ArrayLike<number> | undefined, orthographic: boolean
-) {
+): SsrHistory | undefined {
   const v2 = temporal?.v2;
   if (!temporal || !view || orthographic || !v2 || v2.resetReason ||
       !temporalCanAccumulate(temporal.historyValid, v2.unsupportedMotion) ||
@@ -56,5 +64,3 @@ export function ssrHistory(
   if (!viewToPrevClip.every(Number.isFinite) || !jitter.every(Number.isFinite)) return undefined;
   return { color: temporal.history, depth: v2.linZ, viewToPrevClip, jitter };
 }
-
-export type SsrHistory = NonNullable<ReturnType<typeof ssrHistory>>;
