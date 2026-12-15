@@ -1,3 +1,4 @@
+import { FRAME_STRUCT, logDepthWgsl, mapUvWgsl, encodeOutputWgsl } from "./GeneratedMaterial.wgsl";
 import { FORWARD_SHADOW_PCSS_WGSL } from "../shadows/GraphPcss";
 import { TEXTURE_MAPPING_WGSL } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
@@ -261,11 +262,6 @@ export const GENERATED_PBR_MATERIAL_OFFSETS: Readonly<Record<string, number>> = 
 );
 
 const MATERIAL_STRUCT = `struct GeneratedPbrMaterial {\n${MATERIAL_FIELDS.map(({ name, wgsl }) => `  ${name}: ${wgsl},`).join("\n")}\n};\n@group(0) @binding(0) var<uniform> material: GeneratedPbrMaterial;`;
-const FRAME_STRUCT = `struct AuraFrame {
-  view: mat4x4f, projection: mat4x4f, viewProjection: mat4x4f, previousViewProjection: mat4x4f,
-  cameraPositionNear: vec4f, resolutionFarTime: vec4f, exposureFlags: vec4f,
-};
-@group(1) @binding(0) var<uniform> frame: AuraFrame;`;
 
 /** `prd04.instanceColorTarget` (shaders/chunks/instance_color_target.glsl.ts; named here to keep this module free of Material imports). */
 const INSTANCE_COLOR_TARGET_FEATURE = "prd04.instanceColorTarget";
@@ -1053,10 +1049,7 @@ fn generatedVolumeIrradiance(world: vec3f, n: vec3f, globalIrradiance: vec3f) ->
   return mix(globalIrradiance, local, fade);
 }`;
 
-const MAP_UV_WGSL = `fn generatedMapUv(uv: vec2f, transform: vec4f, angle: f32) -> vec2f {
-  let p = uv * transform.zw; let c = cos(angle); let s = sin(angle);
-  return vec2f(c * p.x - s * p.y, s * p.x + c * p.y) + transform.xy;
-}`;
+const MAP_UV_WGSL = mapUvWgsl("generated");
 
 const CLEARCOAT_WGSL = `fn generatedClearcoatDirect(n: vec3f, v: vec3f, l: vec3f, roughness: f32) -> vec3f {
   let nl = clamp(dot(n, l), 0.0, 1.0); let nv = clamp(dot(n, v), 0.0, 1.0);
@@ -1085,25 +1078,9 @@ const ANISOTROPY_WGSL = `fn generatedAnisotropicGgx(n: vec3f, v: vec3f, l: vec3f
   return a3dPhysicalFresnel(f0, f90, dot(v, h)) * distribution * visibility;
 }`;
 
-const OUTPUT_WGSL = `fn generatedEncodeOutput(linear: vec3f) -> vec3f {
-  let c = max(linear, vec3f(0.0)) / 0.6;
-  let v = vec3f(dot(vec3f(0.59719, 0.35458, 0.04823), c), dot(vec3f(0.076, 0.90834, 0.01566), c), dot(vec3f(0.0284, 0.13383, 0.83777), c));
-  let fit = ((v + vec3f(0.0245786)) * v - vec3f(0.000090537)) / ((0.983729 * v + vec3f(0.432951)) * v + vec3f(0.238081));
-  let display = clamp(vec3f(dot(vec3f(1.60475, -0.53108, -0.07367), fit), dot(vec3f(-0.10208, 1.10813, -0.00605), fit), dot(vec3f(-0.00327, -0.07276, 1.07602), fit)), vec3f(0.0), vec3f(1.0));
-  return select(display * 12.92, 1.055 * pow(display, vec3f(1.0 / 2.4)) - vec3f(0.055), display >= vec3f(0.0031308));
-}`;
+const OUTPUT_WGSL = encodeOutputWgsl("generated");
 
-/**
- * Logarithmic fragment depth, identical to the WebGL2 generated programs:
- * clamp(ln(max(d, near) / near) / ln(far / near), 0, 1), with d the forward
- * view distance of the interpolated world position (bound per draw from the
- * frame's u_a3dLogDepthView and u_a3dLogDepthRange).
- */
-const LOG_DEPTH_WGSL = `fn generatedLogFragmentDepth(world: vec3f) -> f32 {
-  let distance = -(material.logDepthView * vec4f(world, 1.0)).z;
-  let range = material.logDepthRange.xy;
-  return clamp(log(max(distance, range.x) / range.x) / log(range.y / range.x), 0.0, 1.0);
-}`;
+const LOG_DEPTH_WGSL = logDepthWgsl("generated");
 
 /** Compose a validated, feature-specific WGSL program and exact binding manifest. */
 export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): GeneratedPbrProgram {
@@ -1207,8 +1184,9 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
 }` : "";
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const mapBasis = mode.normalMap ? "@location(13) normalX: vec3f, @location(14) normalY: vec3f, @location(15) normalZ: vec3f," : "";
+  const varyings = `{ @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };`;
   const vertex = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
-struct VertexOutput { @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
+struct VertexOutput ${varyings}
 fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   let a = transform[0].xyz; let b = transform[1].xyz; let c = transform[2].xyz;
   let crossBC = cross(b, c); let det = dot(a, crossBC);
@@ -1351,7 +1329,7 @@ ${mode.uv0 || mode.uv1 || mode.uv2 || mode.uv3 ? MAP_UV_WGSL : ""}${standardSlot
 ${mode.outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT_WGSL) : ""}
 ${mode.outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}
 ${mode.baseMap ? TEXTURE_MAPPING_WGSL : ""}
-struct FragmentInput { @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };
+struct FragmentInput ${varyings}
 ${writesSsrGuides ? `struct GeneratedSsrOutput { @location(0) color: vec4f, @location(1) normalDepth: vec4f, @location(2) specular: vec4f, ${logDepth ? "@builtin(frag_depth) depth: f32," : ""} };` : ""}
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}
