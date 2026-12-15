@@ -63,6 +63,7 @@ export async function connectDevice(job, graph, canvas, probe) {
   } : {};
   const options = {
     captureMasks: visual,
+    ...(visual && id === "B03" && job.roomPass ? { variant: job.roomPass } : {}),
     ...(visual && id === "B01" ? { coatPass: job.coatPass } : {}),
     ...(visual && id === "B02" ? { absorptionPass: job.absorptionPass } : {}),
     ...(visual && id === "B05" ? { waterIsolation: job.waterIsolation } : {}),
@@ -140,7 +141,9 @@ export async function connectDevice(job, graph, canvas, probe) {
       const { width, height } = canvas;
       const sample = { ...probe.sample({ context, index: context.frame.index, frame: context.frame, scene, gpu }),
         ...mobile(context.frame, context) };
-      if (context.unsupportedMasks?.length) {
+      const pairedMirror = id === "B03" && job.roomPass === "direct" && context.roomPass === "direct" &&
+        context.unsupportedMasks?.length === 1 && context.unsupportedMasks[0] === "off-screen-chair";
+      if (context.unsupportedMasks?.length && !pairedMirror) {
         throw new Error("unresolved projected masks for " + id + ": " + context.unsupportedMasks.join(", "));
       }
       let captured;
@@ -158,7 +161,7 @@ export async function connectDevice(job, graph, canvas, probe) {
       const [display, planes, [gpuMs]] = await Promise.all([png(canvas),
         (gl ? readGL : readGPU)(gpu, targets, width, height), timer.resolve()]);
       const { taskMs, compileMs, heapBytes, gpuBytes, transferBytes, ...record } = sample;
-      const variant = { B01: "coatPass", B02: "absorptionPass", B05: "waterIsolation", B06: "b06ShadowPass", B08: "revealEdge", B10: "mobilePass" }[id];
+      const variant = { B01: "coatPass", B02: "absorptionPass", B03: "roomPass", B05: "waterIsolation", B06: "b06ShadowPass", B08: "revealEdge", B10: "mobilePass" }[id];
       if (variant && job[variant] !== undefined) {
         if (context[variant] !== job[variant]) throw new Error("incorrect fixture pass: " + variant);
         record[variant] = context[variant];

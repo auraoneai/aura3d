@@ -2,6 +2,7 @@
 const controls = {
   B01: ["coatPass", "primary", "alternate"],
   B02: ["absorptionPass", "primary", "clear"],
+  B03: ["roomPass", "direct", "reflection"],
   B05: ["waterIsolation", "full", "no-shore", "no-caustics"],
   B06: ["b06ShadowPass", "lit", "no-casters"],
   B08: ["revealEdge", false, true],
@@ -11,7 +12,7 @@ const controls = {
 export const controlKey = id => controls[id]?.[0];
 
 export function captureVariants(job) {
-  const spec = job.mode === "visual" && controls[job.id];
+  const spec = job.mode === "visual" && (job.id !== "B03" || job.recipe === "isolation") && controls[job.id];
   if (!spec) return [job];
   const [key, ...values] = spec;
   return values.map(value => ({ ...job, [key]: value }));
@@ -52,6 +53,22 @@ export async function composeCapture(job, frames, index, width, height) {
     case "B01":
     case "B02":
       return { ...first, isolation: { variant: second[controlKey(job.id)] } };
+    case "B03": {
+      // On the direct-only mirror, score the location where the reflection
+      // would have appeared. Never replace the direct color or radiance.
+      const { fixture } = await import("../visual/fixtures/B03/fixture.mjs");
+      const chair = fixture.masks.indexOf("off-screen-chair") + 1;
+      const ids = first.ids.slice();
+      let projected = 0;
+      for (let i = 0; i < ids.length; i++) {
+        if (ids[i] === chair) throw new Error("unexpected reflection in direct pass");
+        if (second.ids[i] !== chair) continue;
+        if (ids[i] !== 0) throw new Error("reflection overlaps another room mask");
+        ids[i] = chair;
+        projected++;
+      }
+      return { ...first, ids, isolation: { projectedChairPixels: projected } };
+    }
     case "B05": {
       const fixture = await import("../visual/fixtures/B05/fixture.mjs");
       const state = fixture.sampleFrame(index, options);

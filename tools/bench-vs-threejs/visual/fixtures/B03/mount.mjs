@@ -33,6 +33,7 @@ export function projectedIds(data) {
 function maskDiagnostics(data, objectIds) {
   return {
     ...(data.waterIsolation ? { waterIsolation: data.waterIsolation } : {}),
+    ...(data.id === "B03" && { roomPass: data.variant }),
     unsupportedMasks: Object.keys(data.maskGaps),
     maskGaps: data.maskGaps,
     backgroundMaskId: objectIds.get("$background") ?? 0

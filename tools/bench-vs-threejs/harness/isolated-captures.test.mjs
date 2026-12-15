@@ -69,3 +69,18 @@ test("offline verification derives shadow IDs again and refuses changed control 
   writeFileSync(join(root, controls[1].radiance.path), "changed");
   await assert.rejects(verifyControls(root, record, sample), /digest mismatch/);
 });
+
+test("B03 isolation measures the reflection footprint without replacing direct light", async () => {
+  const room = { ...job, id: "B03", recipe: "isolation" };
+  const frames = pair().map((frame, i) => ({
+    ...frame, ...captureVariants(room)[i], ids: Uint32Array.from([1, i ? 3 : 0, 4])
+  }));
+  assert.equal(captureVariants({ ...room, recipe: "matched" }).length, 1);
+  const result = await composeCapture(room, frames, 3, 3, 1);
+  assert.deepEqual([...result.ids], [1, 3, 4]);
+  assert.equal(result.radiance, frames[0].radiance);
+  assert.equal(result.display, frames[0].display);
+  assert.equal(frames[0].ids[1], 0);
+  frames[0].ids[1] = 4;
+  await assert.rejects(composeCapture(room, frames, 3, 3, 1), /overlaps/);
+});

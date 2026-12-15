@@ -101,7 +101,7 @@ export async function verifyControls(root, record, sample) {
     const path = base + ".pass" + i;
     assert(row.runId === record.runId && row.index === record.frame && row.timeUs === record.timeUs &&
       hash(JSON.stringify(row.camera)) === record.cameraSha256 &&
-      [...fields, "arm", "mode", "coatPass", "absorptionPass", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
+      [...fields, "arm", "mode", "coatPass", "absorptionPass", "roomPass", "waterIsolation", "b06ShadowPass", "revealEdge", "mobilePass"]
         .every(k => row.variant[k] === expected[k]) &&
       row.display.path === path + ".png" && row.ids.path === path + ".ids" && row.radiance.path === path + ".exr",
       "substituted isolation input");
