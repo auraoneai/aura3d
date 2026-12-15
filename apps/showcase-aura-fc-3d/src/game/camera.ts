@@ -43,6 +43,16 @@ export const INTRO_RAIL_S = 4;
 
 export interface ShotPose { eye: Vec3; target: Vec3; fov: number }
 
+/**
+ * Aerial establishing shot for GPU warm-up. The broadcast and tunnel cameras both cull the ends of
+ * the pitch, deferring the first upload of the keepers, cranes and trophy until play moves downfield.
+ * Keep the full stands in view even on narrow phones. The target stays at the centre spot.
+ */
+export function stadiumWarmPose(aspect: number): ShotPose {
+  const target: Vec3 = [0, 0, 0];
+  return { ...fitCameraToAspect([0, 72, 24], target, 62, aspect), target };
+}
+
 /** Gantry shot over the play: `followX` is the eased ball x, `ballZ` the ball's z (the eye eases toward near-side play). */
 export function broadcastPose(followX: number, ballX: number, ballZ: number): ShotPose {
   const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

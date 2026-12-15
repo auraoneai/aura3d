@@ -30,7 +30,7 @@ import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./g
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
 import { fcQaCrops } from "./game/qaCrops";
-import { fitCameraToAspect, broadcastPose, originalBroadcastPose, hybridBroadcastPose, introRailPose, replayPose, fullTimeOrbitPose, INTRO_RAIL_S } from "./game/camera";
+import { fitCameraToAspect, stadiumWarmPose, broadcastPose, originalBroadcastPose, hybridBroadcastPose, introRailPose, replayPose, fullTimeOrbitPose, INTRO_RAIL_S } from "./game/camera";
 import { createReplayBuffer, type ReplayFrame, type ReplayPlayback } from "./game/replay";
 import { bindScoreboardText, shownScore } from "./game/scoreboard3d";
 import { loadSave } from "./game/save";
@@ -610,6 +610,12 @@ function boot(): void {
   let lastPhaseForCrowd = "";
   let lastSimPhase = "";
   let appReady = false;
+  let warmingStadium = false;
+  function frameStadium(): void {
+    const aspect = canvas && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : window.innerWidth / Math.max(1, window.innerHeight);
+    const shot = stadiumWarmPose(aspect);
+    app.camera?.setPose({ position: shot.eye, target: shot.target, fov: shot.fov });
+  }
   // `?autoplay=1` (alias `?autopilot=1`, legacy `?demo=1`): CPU v CPU from boot, looping venue to venue (modes.ts)
   let autopilot = autoplayRequested(params);
   sim.setAutopilot(autopilot);
@@ -923,7 +929,8 @@ function boot(): void {
       }
 
       /* ---- ambient world tick ---- */
-      if (appReady) {
+      // Pose the referee and touchline fans during warm-up so their skinning resources exist on the first pan.
+      if (appReady || warmingStadium) {
         if (s.goalFlashT <= 0) goalSide = 0;
         const activeTurfBurst = turfBurst && now - turfBurst.startAt < 0.56
           ? { x: turfBurst.x, z: turfBurst.z, age: now - turfBurst.startAt }
@@ -943,7 +950,8 @@ function boot(): void {
       }
 
       /* ---- camera ---- */
-      updateCamera(dt);
+      if (warmingStadium || venueHold) frameStadium();
+      else updateCamera(dt);
       reelShown = scoreReel(s.score);
 
 
@@ -1242,6 +1250,18 @@ function boot(): void {
     .then(async () => {
       loading.set(0.5, "Warming");
       if (idolBodiesEnabled()) await preloadIdolDrivers();
+      // Warm the whole venue first, then settle the actual opening shot before handing control to the player.
+      warmingStadium = true;
+      try {
+        frameStadium();
+        await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
+      } catch (error) {
+        console.warn("[fc3d] stadium warm-up failed", error);
+      } finally {
+        warmingStadium = false;
+        updateCamera(0);
+        app.cutCamera?.();
+      }
       warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 }).catch(() => null);
     })
     .finally(() => {

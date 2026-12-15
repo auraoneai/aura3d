@@ -267,6 +267,18 @@ export type { AuraShaderHook } from "./renderer.js";
 export type { AuraShaderHookChunk } from "./renderer.js";
 /** @deprecated Import AuraShaderHookSource from @aura3d/engine/renderer. */
 export type { AuraShaderHookSource } from "./renderer.js";
+/** @deprecated Import ShadowView from @aura3d/engine/renderer. */
+export type { ShadowView } from "./renderer.js";
+/** @deprecated Import ShadowViewMap from @aura3d/engine/renderer. */
+export type { ShadowViewMap } from "./renderer.js";
+/** @deprecated Import AuraStrokeSource from @aura3d/engine/renderer. */
+export type { AuraStrokeSource } from "./renderer.js";
+/** @deprecated Import AuraLineNodes from @aura3d/engine/renderer. */
+export type { AuraLineNodes } from "./renderer.js";
+/** @deprecated Import MaterialBindings from @aura3d/engine/renderer. */
+export type { MaterialBindings } from "./renderer.js";
+/** @deprecated Import NativeImageParser from @aura3d/engine/renderer. */
+export type { NativeImageParser } from "./renderer.js";
 /** @deprecated Import AuraShaderHookStages from @aura3d/engine/renderer. */
 export type { AuraShaderHookStages } from "./renderer.js";
 export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";
