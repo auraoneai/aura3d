@@ -145,13 +145,13 @@ export const SKY_LOOKS: Readonly<Record<SkyId, SkyLook>> = {
     fog: { mode: "linear", color: MARINE_FOG, near: 150, far: 520, density: 0, heightDensity: 0, heightFalloff: 0, heightReference: 28, start: 150, maxOpacity: 0.24, sunInscatter: 0.03 },
     marine: { base: 30, top: 48, color: "#4d6672", opacity: 0.84, reach: 260 },
     output: { toneMapping: "agx", fallback: "aces", exposure: 1.24 },
-    bloom: { intensity: 0.28, threshold: 0.84, radius: 0.45 },
-    grade: { contrast: 1.15, saturation: 1.12, temperature: 0.18, tint: -0.02 },
+    bloom: { intensity: 0.72, threshold: 0.78, radius: 0.6 },
+    grade: { contrast: 1.22, saturation: 1.16, temperature: 0.18, tint: -0.02 },
     lut: { preset: "cinema-warm", intensity: 0.26 },
     vignette: 0.22,
     godRays: { density: 0.08, color: "#ffb878", intensity: 0.06 },
     grain: 0.03,
-    street: { lampEmissive: 2.5, sodiumPoints: 2, sodiumPower: 980, lightPools: 0.42, windowGlow: 0.36, headlights: 0.45, asphalt: { color: "#1d222b", roughness: 0.3 }, ground: "#201b20", water: "#1b3658", drizzle: false },
+    street: { lampEmissive: 4.2, sodiumPoints: 2, sodiumPower: 980, lightPools: 0.42, windowGlow: 0.6, headlights: 0.45, asphalt: { color: "#1d222b", roughness: 0.3 }, ground: "#201b20", water: "#1b3658", drizzle: false },
     scanStrength: 0.78
   },
   noon: {
@@ -167,7 +167,7 @@ export const SKY_LOOKS: Readonly<Record<SkyId, SkyLook>> = {
     marine: { base: 72, top: 112, color: "#9ebcd2", opacity: 0.22, reach: 340 },
     output: { toneMapping: "aces", fallback: "aces", exposure: 1.14 },
     // GD-08: threshold 0.95 keeps the white pod out of the bloom (no halo).
-    bloom: { intensity: 0.18, threshold: 0.95, radius: 0.35 },
+    bloom: { intensity: 0.34, threshold: 0.95, radius: 0.45 },
     grade: { contrast: 1.15, saturation: 1.08, temperature: 0.02, tint: 0 },
     lut: { preset: "broadcast-crisp", intensity: 0.22 },
     vignette: 0.18,
@@ -199,13 +199,13 @@ export const SKY_LOOKS: Readonly<Record<SkyId, SkyLook>> = {
     fog: { mode: "linear", color: "#8fa2ae", near: 150, far: 520, density: 0, heightDensity: 0, heightFalloff: 0, heightReference: 12, start: 150, maxOpacity: 0.28, sunInscatter: 0.03 },
     marine: { base: 12, top: 26, color: "#6c8794", opacity: 0.94, reach: 200 },
     output: { toneMapping: "aces", fallback: "aces", exposure: 1.08 },
-    bloom: { intensity: 0.1, threshold: 0.9, radius: 0.4 },
+    bloom: { intensity: 0.32, threshold: 0.85, radius: 0.55 },
     grade: { contrast: 1.06, saturation: 0.88, temperature: -0.06, tint: 0 },
     lut: { preset: "broadcast-crisp", intensity: 0.18 },
     vignette: 0.2,
     godRays: { density: 0.08, color: "#dfe8ee", intensity: 0.11 },
     grain: 0.04,
-    street: { lampEmissive: 1.6, sodiumPoints: 2, sodiumPower: 600, lightPools: 0.2, windowGlow: 0.35, headlights: 1, asphalt: { color: "#272c33", roughness: 0.7 }, ground: "#334155", water: "#3b5266", drizzle: false },
+    street: { lampEmissive: 2.8, sodiumPoints: 2, sodiumPower: 600, lightPools: 0.2, windowGlow: 0.55, headlights: 1, asphalt: { color: "#272c33", roughness: 0.7 }, ground: "#334155", water: "#3b5266", drizzle: false },
     scanStrength: 0.9
   },
   night: {
@@ -235,13 +235,13 @@ export const SKY_LOOKS: Readonly<Record<SkyId, SkyLook>> = {
     fog: { mode: "linear", color: "#283440", near: 160, far: 540, density: 0, heightDensity: 0, heightFalloff: 0, heightReference: 36, start: 160, maxOpacity: 0.2, sunInscatter: 0 },
     marine: { base: 36, top: 60, color: "#3d3833", opacity: 0.55, reach: 240 },
     output: { toneMapping: "aces", fallback: "aces", exposure: 1.16 },
-    bloom: { intensity: 0.55, threshold: 0.72, radius: 0.55 },
+    bloom: { intensity: 0.92, threshold: 0.66, radius: 0.68 },
     grade: { contrast: 1.18, saturation: 1.08, temperature: 0.08, tint: 0 },
     lut: { preset: "cinema-warm", intensity: 0.28 },
     vignette: 0.22,
     godRays: null,
     grain: 0.055,
-    street: { lampEmissive: 3.0, sodiumPoints: 3, sodiumPower: 1400, lightPools: 0.6, windowGlow: 1, headlights: 1.8, asphalt: { color: "#15191f", roughness: 0.22 }, ground: "#0b0f19", water: "#081c2e", drizzle: true },
+    street: { lampEmissive: 4.6, sodiumPoints: 3, sodiumPower: 1400, lightPools: 0.6, windowGlow: 1.3, headlights: 1.8, asphalt: { color: "#15191f", roughness: 0.22 }, ground: "#0b0f19", water: "#081c2e", drizzle: true },
     scanStrength: 1.25
   }
 };

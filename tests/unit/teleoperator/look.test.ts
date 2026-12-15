@@ -173,9 +173,9 @@ describe("grid dispatch GD-08 tone mapping and post per sky", () => {
     for (const sky of ["noon", "fog", "night"] as const) expect(skyOutput(SKY_LOOKS[sky]).toneMapping).toBe("aces");
   });
 
-  it("noon bloom threshold 0.95 (no white-pod halo), fog low bloom, night bloom 0.55", () => {
+  it("noon bloom threshold 0.95 (no white-pod halo), fog low bloom, night bloom 0.92 (6.0 uplift)", () => {
     expect(post("noon", "bloom")).toMatchObject({ threshold: 0.95 });
-    expect(post("night", "bloom")!.intensity).toBe(0.55);
+    expect(post("night", "bloom")!.intensity).toBe(0.92);
     expect(post("fog", "bloom")!.intensity).toBeLessThan(post("golden", "bloom")!.intensity!);
     expect(post("fog", "bloom")!.intensity).toBeLessThan(post("noon", "bloom")!.intensity!);
   });
@@ -234,8 +234,8 @@ describe("grid dispatch GD-02 sodium night street", () => {
     }
     expect(SKY_LOOKS.night.street.sodiumPoints).toBe(3);
   });
-  it("night lamp globes emissive 3.0, hemisphere ground #3a2a1c", () => {
-    expect(SKY_LOOKS.night.street.lampEmissive).toBe(3);
+  it("night lamp globes emissive 4.6 (6.0 uplift), hemisphere ground #3a2a1c", () => {
+    expect(SKY_LOOKS.night.street.lampEmissive).toBe(4.6);
     expect(SKY_LOOKS.night.hemisphere.ground).toBe("#3a2a1c");
   });
   it("nearestLamps: the closest rows in front of the camera, both sides, nearest first", () => {
