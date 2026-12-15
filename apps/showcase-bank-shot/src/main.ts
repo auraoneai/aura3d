@@ -8,6 +8,7 @@ import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flag
 import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
+import { warmBankHall } from "./hall-warmup";
 import { buildBankScene, BALL_DIAMETER, LAMP_NODE } from "./scene";
 import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
 import { DRAG_DEG_PER_PX, FINE_AIM_SCALE, createBankCamera, rayToPlane, type CameraInputs, type CameraPhase } from "./camera-rig";
@@ -768,7 +769,9 @@ installQaHooks("bank-shot", {
 });
 
 // ---- frame loop ------------------------------------------------------------------
+let warmingHall = false;
 app.onFrame(({ dt }) => {
+  if (warmingHall) return;
   // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   frame += 1;
   (bankShotGame.touch as { update?: () => void } | null)?.update?.();
@@ -821,6 +824,7 @@ app.onFrame(({ dt }) => {
 // draw and reads a cleared buffer, which walks the self-heal ladder down on a healthy frame.
 let renderedFrames = 0;
 app.onRender?.(() => {
+  if (warmingHall) return;
   renderedFrames += 1;
   safetyNet.sample(renderedFrames);
 });
@@ -838,6 +842,21 @@ syncVisuals();
 syncHud();
 publishEvidence();
 void bankShotGame.ready().then(() => {
+  if (bankShotGame.runtime.disposed) return;
+  const camera = app.camera;
+  if (camera && app.backend === "webgl2") {
+    warmingHall = true;
+    try {
+      warmBankHall(viewAspect(), bankCamera.pose, !lampHidden, (pose, showLamp) => {
+        setLampVisible(showLamp);
+        camera.setPose(pose);
+        app.cutCamera?.();
+        app.step(0);
+      }, ["cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"].map(handle));
+    } finally {
+      warmingHall = false;
+    }
+  }
   qaReady = true;
   publishEvidence();
 });
