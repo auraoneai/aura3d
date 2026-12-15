@@ -210,7 +210,7 @@ describe("forward clustered-lighting resolution ownership", () => {
       throw cleanupFailure;
     });
     const dispose = vi.fn(() => { throw cleanupFailure; });
-    const alias: ClusteredForwardLightingResources = {
+    const alias: typeof original = {
       ...original,
       lightIndices: new TextureBinding({ name: "u_clusterLightIndices", texture: shared }),
       dispose
@@ -231,7 +231,7 @@ describe("forward clustered-lighting resolution ownership", () => {
     created.push(original);
     const [shared, unrelated] = texturesOf(original);
     const disposeTexture = vi.spyOn(shared, "dispose");
-    const alias: ClusteredForwardLightingResources = {
+    const alias: typeof original = {
       ...original,
       lightIndices: new TextureBinding({ name: "u_clusterLightIndices", texture: shared }),
       dispose() {
@@ -254,7 +254,7 @@ describe("forward clustered-lighting resolution ownership", () => {
     const original = clusteredModule.createClusteredForwardLighting(clusteredLights(), 8, 8);
     created.push(original);
     const [data, indices] = texturesOf(original);
-    const inaccessible: ClusteredForwardLightingResources = {
+    const inaccessible: typeof original = {
       ...original,
       get lightData(): TextureBinding { throw new Error("binding unavailable"); },
       dispose() { throw cleanupFailure; }

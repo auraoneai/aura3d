@@ -3,9 +3,9 @@
 // editor. tests/unit/agent-api/animation-root-examples.test.ts keeps each region below in
 // sync with the markdown.
 import { camera, createAuraApp, defineModelAssets, lights, model, primitives, scene } from "../../../packages/engine/src/agent-api/index";
-import type { AuraActorAnimationApi, AuraApp, AuraRuntimeNodeHandle } from "../../../packages/engine/src/agent-api/index";
+import type { AuraActorAnimationApi, AuraApp } from "../../../packages/engine/src/agent-api/index";
 
-type Actor = AuraRuntimeNodeHandle & { readonly animation: AuraActorAnimationApi };
+type Actor = ReturnType<AuraApp["nodes"]["require"]> & { readonly animation: AuraActorAnimationApi };
 
 declare const canvas: HTMLCanvasElement;
 declare const soldierSha256: string;
