@@ -26,7 +26,7 @@ import { drawStateOf } from "../sceneMath.js";
  * C-07 `InstanceBufferLike.setMatrices/setColors` contract — writes are the
  * real GPU-write path (L5-01), not a decompose-to-spec stub.
  */
-import { Geometry, Renderer, WebGL2Device } from "@aura3d/rendering";
+import { Geometry, Renderer, type WebGL2Device } from "@aura3d/rendering";
 import type { Bounds3 } from "@aura3d/rendering";
 import { createEngineBatchInstanceItem, createEnginePackedBatchItem, packedLoopProducerMemberCurrent, rememberPackedLoopMember, registerBatchedDrawShader, transferPackedLoopMember } from "@aura3d/rendering";
 import type { PackedGeometryLease, RenderItem } from "@aura3d/rendering";
@@ -229,10 +229,13 @@ function assertSingleBatchMaterial(node: AuraBatchedNode): void {
   }
 }
 
+const isWebGL2Device = (Renderer as unknown as Record<symbol, (device: unknown) => device is WebGL2Device>)[
+  Symbol.for("@aura3d/rendering/is-webgl2-device/v1")];
+
 /** Select a recoverable logical route only for an actual capable renderer. */
 function packedBatchedExecutionAvailable(ctx: SceneCompileContext): boolean {
   try {
-    if (!(ctx.renderer instanceof Renderer) || !(ctx.renderer.device instanceof WebGL2Device)) return false;
+    if (!(ctx.renderer instanceof Renderer) || !isWebGL2Device?.(ctx.renderer.device)) return false;
     const device = ctx.renderer.device;
     return device.supportsMultiDrawElementsInstanced() && device.supportsSubmittedWorkCompletion();
   } catch { return false; }

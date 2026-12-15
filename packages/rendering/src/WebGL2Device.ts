@@ -101,7 +101,8 @@ import { WebGL2SamplerRegistry } from "./webgl2/Samplers";
 import { canMultiDraw, WebGL2DrawCallBinder, type StaticUnlitPairUniformPlan, type GeneratedStaticUnlitPairUniformPlan } from "./webgl2/MultiDraw";
 import { AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock";
 import { WebGL2ReadbackProbe } from "./webgl2/Probe";
-import { WebGL2LegacyPostPipeline } from "./webgl2/LegacyPost";
+import { registerWebGL2Identity } from "./webgl2/DeviceIdentity";
+import { executePostGraphWebGL2, WebGL2LegacyPostPipeline } from "./webgl2/LegacyPost";
 import { DEFAULT_BLOOM_FUSION, type BloomFusionConfig } from "./webgl2/BloomFusion";
 import { cubeFaceTarget, rgba8TextureInternalFormat, textureUploadFormat, resolveRenderTargetFormat, renderTargetSampleFilter, resolveCompressedTextureFormat, magFilter, minFilter, addressMode } from "./webgl2/TextureFormats";
 import { beginWebGL2TargetPixelRead, readWebGL2TargetPixels, webgl2FormatMaxSamples, webgl2NamedDepthStorage, webgl2RenderTargetFormatSupport, type WebGL2TargetRead } from "./webgl2/ColorFormats";
@@ -515,17 +516,7 @@ function renderTargetTextureBytes(descriptor: RenderTargetDescriptor): number {
   return total;
 }
 
-/**
- * MAX_TEXTURE_SIZE of the canvas's WebGL2 context (4096 when unavailable).
- * Lives in the device owner file so callers never touch getContext
- * themselves (single-renderer gate). Moved from the engine's deleted
- * safe-basic webglRuntime in Live Fix E6.
- */
-export function webGL2MaxTextureSize(canvas: HTMLCanvasElement): number {
-  // If this probe creates the context before the device does, it must not
-  // lock the canvas into the browser's default stencil:false configuration.
-  return Number(canvas.getContext("webgl2", { stencil: true })?.getParameter(WebGL2RenderingContext.MAX_TEXTURE_SIZE) ?? 4096);
-}
+export { webGL2MaxTextureSize } from "./RenderBackend";
 
 /** C-08 named uniform-block → binding-point assignment applied post-link (T0-02). */
 const NAMED_UNIFORM_BLOCK_BINDINGS: ReadonlyArray<readonly [blockName: string, binding: number]> = [
@@ -5086,3 +5077,5 @@ function throwIfWebGLResourceTransferAborted(signal: AbortSignal | undefined): v
   error.name = "AbortError";
   throw error;
 }
+
+registerWebGL2Identity(WebGL2Device, executePostGraphWebGL2);

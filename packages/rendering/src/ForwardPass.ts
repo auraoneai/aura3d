@@ -126,7 +126,8 @@ import { stageCombinedDrawData, type StagedCombinedDrawData } from "./batching/C
 import { withCombinedDrawCarrier, isActiveCombinedDrawCarrier } from "./batching/CombinedDrawCarrier";
 import { packedLoopDrawDataCurrent, retainPackedLoopDrawData } from "./batching/BatchMembers";
 import { drawDataBindingFor } from "./batching/DrawDataTexture";
-import { WebGL2Device } from "./WebGL2Device";
+import type { WebGL2Device } from "./WebGL2Device";
+import { isWebGL2Device, webgl2Identity } from "./webgl2/DeviceIdentity";
 import { staticGeneratedCacheCapability, type StaticGeneratedCacheCapability } from "./program/StaticGeneratedCacheCapability";
 
 export type { RenderItem };
@@ -639,42 +640,35 @@ function staticUnlitItemSafe(item: RenderItem, generated = false): boolean {
   return !item.drawRange || replayBuiltinObject(item.drawRange, Object.prototype);
 }
 
-const staticPairDeviceDraw = WebGL2Device.prototype.draw;
-const staticPairBufferCheck = WebGL2Device.prototype.hasStaticUnlitPairBuffers;
-const staticPairPrepare = WebGL2Device.prototype.prepareStaticUnlitPair;
-const staticPairSubmit = WebGL2Device.prototype.submitStaticUnlitPair;
 const staticPairMaterialBind = MaterialBinding.prototype.bind;
 const staticPairMaterialBindRecursive = MaterialBinding.prototype.bindRecursive;
 const staticPairMaterialBindGenerated = MaterialBinding.prototype.bindGenerated;
 const staticPairPipelineCommand = RenderPipeline.prototype.createDrawCommand;
 const staticPairShaderCompile = ShaderModule.prototype.compile;
 const staticPairShaderPeek = ShaderModule.prototype.peek;
-const staticGeneratedPairProgram = WebGL2Device.prototype.hasStaticGeneratedUnlitProgram;
-const staticGeneratedPairPrepare = WebGL2Device.prototype.prepareStaticGeneratedUnlitPair;
-const staticGeneratedPairSubmit = WebGL2Device.prototype.submitStaticGeneratedUnlitPair;
-const staticGeneratedDeviceDescriptors = ["hasStaticGeneratedUnlitProgram", "prepareStaticGeneratedUnlitPair", "submitStaticGeneratedUnlitPair"]
-  .map((name) => [name, Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)] as const);
+const staticGeneratedDeviceDescriptors = ["hasStaticGeneratedUnlitProgram", "prepareStaticGeneratedUnlitPair", "submitStaticGeneratedUnlitPair"];
 const staticPairDeviceDescriptors = ["draw", "createBuffer", "updateBuffer", "createShaderProgram", "isDeviceLost", "disposed", "contextLost", "generation",
-  "hasStaticUnlitPairBuffers", "snapshotStaticUnlitBuffer", "prepareStaticUnlitPair", "submitStaticUnlitPair"]
-  .map((name) => [name, Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)] as const);
+  "hasStaticUnlitPairBuffers", "snapshotStaticUnlitBuffer", "prepareStaticUnlitPair", "submitStaticUnlitPair"];
 
-function staticPairDeviceCurrent(device: RenderDevice): device is WebGL2Device {
-  if (!(device instanceof WebGL2Device) || Object.getPrototypeOf(device) !== WebGL2Device.prototype) return false;
-  return staticPairDeviceDescriptors.every(([name, before]) => {
+function webGLMethodsCurrent(device: WebGL2Device, names: readonly string[]): boolean {
+  if (!webgl2Identity) return false;
+  const { ctor, methods } = webgl2Identity;
+  return names.every((name) => {
+    const before = methods[name];
     if (!before || Object.hasOwn(device, name)) return false;
-    const after = Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name);
+    const after = Object.getOwnPropertyDescriptor(ctor.prototype, name);
     return !!after && after.value === before.value && after.get === before.get && after.set === before.set
       && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
   });
 }
 
+function staticPairDeviceCurrent(device: RenderDevice): device is WebGL2Device {
+  return isWebGL2Device(device) && Object.getPrototypeOf(device) === webgl2Identity?.ctor.prototype
+    && webGLMethodsCurrent(device, staticPairDeviceDescriptors);
+}
+
 function staticGeneratedDeviceCurrent(device: WebGL2Device): boolean {
-  return staticGeneratedDeviceDescriptors.every(([name, before]) => {
-    if (!before || Object.hasOwn(device, name)) return false;
-    const after = Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name);
-    return !!after && after.value === before.value && after.get === before.get && after.set === before.set
-      && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
-  });
+  return webGLMethodsCurrent(device, staticGeneratedDeviceDescriptors);
 }
 
 interface StaticGeneratedCapture {
@@ -1856,8 +1850,8 @@ export class ForwardPass extends BaseRenderPass {
       const flags = rendererQrFlags(device);
       const generated = qrGeneratedProgramsOn(flags);
       if (!authorization || !staticPairDeviceCurrent(device) || !authorization() || device.disposed || device.contextLost
-        || device.draw !== staticPairDeviceDraw || device.hasStaticUnlitPairBuffers !== staticPairBufferCheck
-        || device.prepareStaticUnlitPair !== staticPairPrepare || device.submitStaticUnlitPair !== staticPairSubmit
+        || device.draw !== webgl2Identity?.methods.draw?.value || device.hasStaticUnlitPairBuffers !== webgl2Identity?.methods.hasStaticUnlitPairBuffers?.value
+        || device.prepareStaticUnlitPair !== webgl2Identity?.methods.prepareStaticUnlitPair?.value || device.submitStaticUnlitPair !== webgl2Identity?.methods.submitStaticUnlitPair?.value
         || this.drawItem !== ForwardPass.staticPairDrawItem || this.materialBinding.bind !== staticPairMaterialBind
         || this.materialBinding.bindRecursive !== staticPairMaterialBindRecursive
         || this.getShader !== ForwardPass.staticPairGetShader
@@ -1877,9 +1871,9 @@ export class ForwardPass extends BaseRenderPass {
       if (generated) {
         const cache = rendererProgramCachePeek(device, flags);
         if (!qrCoreGeneratorOn(flags) || this.options.outputColorSpace !== "srgb" || !this.staticPairAuraFrame
-          || !staticGeneratedDeviceCurrent(device) || device.hasStaticGeneratedUnlitProgram !== staticGeneratedPairProgram
-          || device.prepareStaticGeneratedUnlitPair !== staticGeneratedPairPrepare
-          || device.submitStaticGeneratedUnlitPair !== staticGeneratedPairSubmit
+          || !staticGeneratedDeviceCurrent(device) || device.hasStaticGeneratedUnlitProgram !== webgl2Identity?.methods.hasStaticGeneratedUnlitProgram?.value
+          || device.prepareStaticGeneratedUnlitPair !== webgl2Identity?.methods.prepareStaticGeneratedUnlitPair?.value
+          || device.submitStaticGeneratedUnlitPair !== webgl2Identity?.methods.submitStaticGeneratedUnlitPair?.value
           || this.programFeaturesFor !== ForwardPass.staticPairProgramFeatures || this.materialBinding.bindGenerated !== staticPairMaterialBindGenerated
           || MaterialBinding.prototype.bindGenerated !== staticPairMaterialBindGenerated
           || !cache || !staticGeneratedCacheCapability(cache)) return false;
@@ -1938,7 +1932,7 @@ export class ForwardPass extends BaseRenderPass {
         return cache !== undefined && cache === firstGenerated.cache && staticGeneratedCacheCapability(cache) === firstGenerated.capability
           && firstGenerated.capability.peekReady(firstGenerated.features) === firstGenerated.program
           && firstGenerated.capability.peekReady(secondGenerated.features) === secondGenerated.program
-          && staticGeneratedDeviceCurrent(device) && device.hasStaticGeneratedUnlitProgram === staticGeneratedPairProgram
+          && staticGeneratedDeviceCurrent(device) && device.hasStaticGeneratedUnlitProgram === webgl2Identity?.methods.hasStaticGeneratedUnlitProgram?.value
           && device.hasStaticGeneratedUnlitProgram(firstGenerated.program, firstGenerated.features)
           && device.hasStaticGeneratedUnlitProgram(secondGenerated.program, secondGenerated.features);
       };
@@ -3294,8 +3288,8 @@ export class ForwardPass extends BaseRenderPass {
         const capability = cache && staticGeneratedCacheCapability(cache);
         const features = this.lastProgramFeatures;
         const program = capability?.peekReady(features);
-        if (!cache || !capability || !program || !(device instanceof WebGL2Device) || !staticGeneratedDeviceCurrent(device)
-          || device.hasStaticGeneratedUnlitProgram !== staticGeneratedPairProgram
+        if (!cache || !capability || !program || !isWebGL2Device(device) || !staticGeneratedDeviceCurrent(device)
+          || device.hasStaticGeneratedUnlitProgram !== webgl2Identity?.methods.hasStaticGeneratedUnlitProgram?.value
           || !device.hasStaticGeneratedUnlitProgram(program, features)) return undefined;
         staticCapture.generated = { cache, capability, features, program };
         return program;

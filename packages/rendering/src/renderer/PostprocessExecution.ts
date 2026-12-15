@@ -23,7 +23,7 @@ import { validateWebGPUDepthOfFieldOptions } from "../post/WebGPUDepthOfField";
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } from "./OutlineTargets";
-import { executePostGraphWebGL2 } from "../webgl2/LegacyPost";
+import { webgl2Identity } from "../webgl2/DeviceIdentity";
 import { nativeDofDisplayStagesFor } from "../webgpu/NativeDofDisplayPlan";
 import type { TemporalGpuBindings } from "../TemporalHistory";
 import { markTaaHistoryWritten, markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
@@ -1151,7 +1151,8 @@ export class RendererPostprocessPipeline {
       (postprocess.taa as { temporal?: TemporalGpuBindings } | undefined)?.temporal ??
       (postprocess.motionBlur as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
     const deferHistory = this.host.deferViewPostHistory;
-    executePostGraphWebGL2(host, current, {
+    if (!webgl2Identity) throw new RenderDeviceError("PostGraph v2 requires a WebGL2 device host.", "POST_GRAPH_V2_UNSUPPORTED");
+    webgl2Identity.executePostGraphWebGL2(host, current, {
       pipeline,
       passes: descriptors,
       ...(v2Modules ? { v2: v2Modules } : {}),

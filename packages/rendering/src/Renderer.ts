@@ -146,6 +146,7 @@ import type { MeshletPipeline } from "./webgpu/MeshletPipeline";
 import type { VisibilityBufferPipeline } from "./webgpu/VisibilityBufferPipeline";
 import { assertWarmupActive, waitForWarmup } from "./webgpu/NativePipelineWarmup";
 import { forwardPipelineWarmRequests } from "./webgpu/ForwardPipelineWarmup";
+import { isWebGL2Device } from "./webgl2/DeviceIdentity";
 import type { WebGPUDevice } from "./WebGPUDevice";
 import type { GaussianSplatRenderer } from "./GaussianSplatRenderer";
 
@@ -9159,6 +9160,7 @@ function deviceDrawCalls(device: RenderDevice): number {
  * engine's backend selection reads the WebGPU native depth-of-field gap through
  * this symbol before any WebGPU context is taken on the canvas.
  */
+Object.defineProperty(Renderer, Symbol.for("@aura3d/rendering/is-webgl2-device/v1"), { value: isWebGL2Device });
 Object.defineProperty(Renderer, Symbol.for("@aura3d/rendering/webgpu-dof-gap/v1"), { value: webgpuNativeDofGap, configurable: true });
 // W3: post stages the native WebGPU chain runs over sampleable depth, for the engine pre-mount backend check.
 Object.defineProperty(Renderer, Symbol.for("@aura3d/rendering/webgpu-native-depth-stages/v1"), { value: () => webgpuNativeDepthPostStages(), configurable: true });

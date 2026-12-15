@@ -14,7 +14,7 @@ import { resolveBloomWeight } from "../postprocess/NativeBloomPyramid";
 import type { RendererPostProcessOptions } from "../Renderer";
 import { postV2ModulesAvailable } from "./PostprocessExecution";
 import { webgl2DeviceHost } from "../webgl2/Counters";
-import { WebGL2Device } from "../WebGL2Device";
+import { webgl2Identity } from "../webgl2/DeviceIdentity";
 import { isStockPrd02ShadowsContributor } from "../shadows/Prd02ShadowsContributor";
 import { isStockPrd02ContactShadowsContributor, isStockPrd02DepthFeature } from "../passes/Prd02ContactShadowsContributor";
 import { isStockPrd02ProbesContributor } from "../probes/Prd02ProbesContributor";
@@ -22,12 +22,10 @@ import { isStockPrd07Contributor } from "../vfx/contributors";
 import { depthVariantFeaturesFor, isStockDepthVariantFeature } from "../contracts/shadows";
 import { selectiveContributorTag } from "./FrameGraph";
 
-const builtinPromoteMultisample = WebGL2Device.prototype.promoteSelectiveBloomMultisample;
 const selectiveDeviceMethods = [
   "beginFrame", "draw", "multiDrawElementsInstanced", "createRenderTarget", "setRenderTarget",
   "getRenderTarget", "clear", "clearRenderTarget", "promoteSelectiveBloomMultisample"
 ] as const;
-const builtinDeviceMethods = selectiveDeviceMethods.map((name) => Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)?.value);
 const screenFeelFingerprint = captureFrameContributor(SCREEN_FEEL_CONTRIBUTOR);
 const postTierFingerprint = captureFrameContributor(POST_ONLY_TIER_CONTRIBUTOR);
 
@@ -133,9 +131,11 @@ export function selectiveBloomSourceSafe(source: unknown): boolean {
 
 /** Optional setup must not call application-installed device wrappers. */
 function selectiveDeviceIsBuiltin(device: RenderDevice): boolean {
-  return Object.getPrototypeOf(device) === WebGL2Device.prototype && selectiveDeviceMethods.every((name, index) =>
+  if (!webgl2Identity) return false;
+  const { ctor: WebGL2Device, methods } = webgl2Identity;
+  return Object.getPrototypeOf(device) === WebGL2Device.prototype && selectiveDeviceMethods.every((name) =>
     Object.getOwnPropertyDescriptor(device, name) === undefined &&
-    Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)?.value === builtinDeviceMethods[index]);
+    Object.getOwnPropertyDescriptor(WebGL2Device.prototype, name)?.value === methods[name]?.value);
 }
 
 type BloomRequest = { readonly selective?: unknown; readonly selectiveRequested?: unknown; readonly selectiveUnsupportedSource?: unknown };
@@ -226,6 +226,9 @@ export function createSelectiveBloomTarget(
     if (!framebuffer || target.sampleCount !== 1 || target.colorTextures?.[0] !== target.colorTexture ||
         target.colorTextures?.[1]?.format !== format || (depthTexture && !target.depthTexture)) return null;
     if (sampleCount > 1) {
+      if (!webgl2Identity) return null;
+      const { ctor: WebGL2Device, methods } = webgl2Identity;
+      const builtinPromoteMultisample = methods.promoteSelectiveBloomMultisample?.value;
       if (Object.getPrototypeOf(device) !== WebGL2Device.prototype ||
           Object.getOwnPropertyDescriptor(device, "promoteSelectiveBloomMultisample") !== undefined ||
           WebGL2Device.prototype.promoteSelectiveBloomMultisample !== builtinPromoteMultisample ||
