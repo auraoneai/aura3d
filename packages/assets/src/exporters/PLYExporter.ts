@@ -1,9 +1,8 @@
+import { staticWarnings, traverseInstances, instanceTint, type Tint } from "./StaticInstances";
 import {
-  findUnsupportedExportProperties,
   readAttributeNormalized,
   transformNormal,
   transformPosition,
-  traverseScene,
   type AuraExportAttribute,
   type AuraExportPrimitive,
   type AuraExportResult,
@@ -31,6 +30,7 @@ type PrimitiveJob = {
   sourceVertexCount: number;
   reverseWinding: boolean;
   normalsUsable: boolean;
+  tint: Tint | undefined;
 };
 
 const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
@@ -68,7 +68,7 @@ export function exportPLY(scene: AuraExportScene, options: PLYExportOptions = {}
   let hasAlpha = false;
   let transformed = false;
 
-  traverseScene(scene, (node, nodeIndex, world) => {
+  traverseInstances(scene, (node, nodeIndex, world, instanceColor) => {
     checkAbort(options.signal);
     visitedNodes.add(nodeIndex);
     if (node.mesh === undefined) return;
@@ -92,6 +92,8 @@ export function exportPLY(scene: AuraExportScene, options: PLYExportOptions = {}
       const normal = primitive.attributes.NORMAL;
       const uv = primitive.attributes.TEXCOORD_0;
       const color = primitive.attributes.COLOR_0;
+      const expanded = primitive.material === undefined ? undefined : scene.materials?.[primitive.material]?.metadata?.aura3dInstanceTint;
+      const tint = instanceColor ?? (Array.isArray(expanded) && expanded.length === 4 ? instanceTint(expanded, 0) : undefined);
       checkAttribute(normal, 3, sourceVertexCount, `${path}.attributes.NORMAL`);
       checkAttribute(uv, 2, sourceVertexCount, `${path}.attributes.TEXCOORD_0`);
       if (color && color.itemSize !== 3 && color.itemSize !== 4) throw new TypeError(`${path}.attributes.COLOR_0 must have 3 or 4 components`);
@@ -115,18 +117,18 @@ export function exportPLY(scene: AuraExportScene, options: PLYExportOptions = {}
       if (primitive.targets?.length) warn("MORPH_TARGETS_UNSUPPORTED", "PLY does not retain morph targets.", path);
       if (primitive.material !== undefined) warn("MATERIAL_UNSUPPORTED", "PLY does not retain the primitive material or its textures.", path);
       const determinant = determinant3(world);
-      jobs.push({ primitive, path, world: [...world], base: vertexCount, vertexCount: jobVertices, sourceVertexCount, reverseWinding: determinant < 0, normalsUsable });
+      jobs.push({ primitive, tint, path, world: [...world], base: vertexCount, vertexCount: jobVertices, sourceVertexCount, reverseWinding: determinant < 0, normalsUsable });
       vertexCount += jobVertices;
       if (mode === "triangles") faceCount += count / 3;
       else if (mode === "lines") edgeCount += count / 2;
       else pointCount += jobVertices;
       hasNormal ||= !!normal;
       hasUv ||= !!uv;
-      hasColor ||= !!color;
-      hasAlpha ||= color?.itemSize === 4;
+      hasColor ||= !!color || !!tint;
+      hasAlpha ||= color?.itemSize === 4 || !!tint;
     }
   }, options.signal);
-  warnings.push(...findUnsupportedExportProperties(scene));
+  warnings.push(...staticWarnings(scene));
   if (vertexCount > 0xffffffff || faceCount > 0xffffffff || edgeCount > 0xffffffff) throw new RangeError("PLY element count exceeds 32-bit limits");
   if (scene.nodes.length > 1 || scene.nodes.some((node) => (node.children?.length ?? 0) > 0)) warn("SCENE_HIERARCHY_FLATTENED", "PLY stores a flat mesh and does not retain scene node hierarchy.");
   if (transformed) warn("TRANSFORMS_BAKED", "World transforms are baked into PLY vertex positions and normals.");
@@ -194,7 +196,8 @@ export function exportPLY(scene: AuraExportScene, options: PLYExportOptions = {}
     if (hasColor) {
       const sourceColor = primitive.attributes.COLOR_0;
       const color = sourceColor ? readAttributeNormalized(sourceColor, sourceIndex) : [1, 1, 1, 1];
-      if (sourceColor && color.some((component) => component < 0 || component > 1) && !outOfRangeColorJobs.has(job)) {
+      if (job.tint) for (let c = 0; c < 4; c++) color[c] = (color[c] ?? 1) * job.tint[c]!;
+      if (color.some((component) => component < 0 || component > 1) && !outOfRangeColorJobs.has(job)) {
         warn("COLOR_RANGE_NONSTANDARD", "Color values outside 0..1 are preserved as doubles; readers expecting normalized float colors may reject or clamp them.", `${job.path}.attributes.COLOR_0`);
         outOfRangeColorJobs.add(job);
       }

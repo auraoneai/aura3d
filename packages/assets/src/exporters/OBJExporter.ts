@@ -1,10 +1,10 @@
+import { staticWarnings, traverseInstances, tintedMaterial, type Tint } from "./StaticInstances";
 import {
-  findUnsupportedExportProperties,
   readAttributeNormalized,
   transformNormal,
   transformPosition,
-  traverseScene,
   type AuraExportAttribute,
+  type AuraExportMaterial,
   type AuraExportResult,
   type AuraExportScene,
   type AuraExportWarning
@@ -124,9 +124,10 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
   }
 
   if ((scene.materials?.length ?? 0) > 1_000_000) throw new Error("OBJ scene exceeds material count limit");
-  for (let i = 0; i < (scene.materials?.length ?? 0); i++) {
+  function writeMaterial(material: AuraExportMaterial): string {
     checkAbort(options.signal);
-    const material = scene.materials![i];
+    const i = materialNames.length;
+    if (i >= 1_000_000) throw new Error("OBJ scene exceeds material count limit");
     const originalName = material.name ?? `material_${i}`;
     const name = uniqueLabel(originalName, usedMaterialNames);
     materialNames.push(name);
@@ -173,6 +174,18 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
       }
     }
     appendMtl("");
+    return name;
+  }
+  for (const material of scene.materials ?? []) writeMaterial(material);
+  const variants = new Map<string, string>();
+  function materialFor(id: number | undefined, tint?: Tint): string {
+    if (!tint) return id === undefined ? "aura_default" : materialNames[id]!;
+    const key = `${id}:${tint.join(",")}`;
+    const existing = variants.get(key);
+    if (existing) return existing;
+    const name = writeMaterial(tintedMaterial(id === undefined ? undefined : scene.materials![id], tint, materialNames.length));
+    variants.set(key, name);
+    return name;
   }
   appendMtl("newmtl aura_default", "Kd 1 1 1", "d 1", "");
 
@@ -206,12 +219,12 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
     pendingUncoloredPrimitives.length = 0;
   };
 
-  traverseScene(scene, (node, nodeIndex, world) => {
+  traverseInstances(scene, (node, nodeIndex, world, tint) => {
     checkAbort(options.signal);
     if (++visitCount > 1_000_000) throw new Error("OBJ scene traversal exceeds its instance limit");
     reached.add(nodeIndex);
     const path = `nodes[${nodeIndex}]`;
-    if (hasTransform(node)) warn("TRANSFORM_BAKED", path, "Node transform was baked into OBJ vertex coordinates");
+    if (node.instances || hasTransform(node)) warn("TRANSFORM_BAKED", path, "Node transform was baked into OBJ vertex coordinates");
     if (node.metadata && Object.keys(node.metadata).length) {
       const encoded = encodeMetadata(node.metadata);
       if (encoded === undefined) warn("METADATA_LOST", `${path}.metadata`, "Node metadata is not JSON-compatible and could not be written as an OBJ comment");
@@ -298,7 +311,7 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
         const groupName = uniqueLabel(requestedGroup, groupNames);
         if (groupName !== requestedGroup) warn("GROUP_NAME_CHANGED", primitivePath, "OBJ group name was shortened or made unique");
         append(`g ${groupName}`);
-        append(`usemtl ${primitive.material === undefined ? "aura_default" : materialNames[primitive.material]}`);
+        append(`usemtl ${materialFor(primitive.material, tint)}`);
         let warnedColorRange = false;
         for (let index = 0; index < vertexCount; index++) {
           if ((index & 4095) === 0) checkAbort(options.signal);
@@ -346,7 +359,7 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
       }
     }
   }, options.signal);
-  for (const warning of findUnsupportedExportProperties(scene)) warnings.push(warning);
+  for (const warning of staticWarnings(scene)) warnings.push(warning);
   for (let i = 0; i < scene.nodes.length; i++) if (!reached.has(i)) warn("UNREACHABLE_NODE_LOST", `nodes[${i}]`, "Node is not reachable from any scene root");
   for (let i = 0; i < meshes.length; i++) if (!reachedMeshes.has(i)) warn("UNREACHABLE_MESH_LOST", `meshes[${i}]`, "Mesh is not referenced by a reachable node");
   for (const name of sourceDependencies.keys()) if (!emittedDependencies.has(name)) warn("DEPENDENCY_LOST", `dependencies.${name}`, "Dependency is not referenced by an exported material");

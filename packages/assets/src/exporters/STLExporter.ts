@@ -1,4 +1,6 @@
-import { findUnsupportedExportProperties, readAttributeNormalized, transformPosition, traverseScene, type AuraExportAttribute, type AuraExportPrimitive, type AuraExportResult, type AuraExportScene } from "./ExportContext";
+import { invertMat4, type Mat4 } from "@aura3d/scene";
+import { multiply, staticWarnings, traverseInstances } from "./StaticInstances";
+import { traverseScene, readAttributeNormalized, transformPosition, type AuraExportPrimitive, type AuraExportResult, type AuraExportScene } from "./ExportContext";
 
 /** STL stores independent triangle facets. It has no general scene or material model. */
 export const STL_EXPORT_CAPABILITIES = Object.freeze({
@@ -19,6 +21,8 @@ export const STL_EXPORT_CAPABILITIES = Object.freeze({
 export interface STLExportOptions {
   /** Binary STL is the default. ASCII supports a separately named solid per primitive. */
   readonly binary?: boolean;
+  /** Convert from scene.metersPerUnit to this many metres per output unit. Defaults to unchanged coordinates. */
+  readonly outputMetersPerUnit?: number;
   readonly signal?: AbortSignal;
   /** Limit encoded bytes. Defaults to 128 MiB. */
   readonly maxBytes?: number;
@@ -31,6 +35,9 @@ type Matrix = readonly number[];
 type ExportWarning = AuraExportResult["warnings"][number];
 interface FacetSource {
   readonly primitive: AuraExportPrimitive;
+  readonly weights: readonly number[];
+  readonly palette: readonly Matrix[] | undefined;
+  readonly unitScale: number;
   readonly matrix: Matrix;
   readonly name: string;
   readonly path: string;
@@ -46,7 +53,7 @@ const DEFAULT_MAX_TRIANGLES = 1_000_000;
  * transformed positions, including reflections and non-uniform scale; winding
  * is reversed for reflections to preserve the original outward orientation. An
  * STL facet cannot retain per-vertex shading normals. Input distances are emitted
- * unchanged in scene units, because STL does not declare a unit convention.
+ * in scene units unless outputMetersPerUnit requests conversion. STL has no standard unit field.
  *
  * Only triangle primitives are written. The result's `warnings` name everything the format drops, such as
  * materials, hierarchy and animation.
@@ -69,7 +76,7 @@ export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}
   const maxTriangles = positiveLimit(options.maxTriangles, DEFAULT_MAX_TRIANGLES, 5_000_000, "maxTriangles");
   checkAbort(signal);
   if (scene.nodes.length > 1_000_000 || (scene.meshes?.length ?? 0) > 1_000_000) throw new Error("STL: scene node or mesh limit exceeded");
-  const warnings: ExportWarning[] = [...(scene.sourceWarnings ?? []), ...findUnsupportedExportProperties(scene)];
+  const warnings: ExportWarning[] = [...(scene.sourceWarnings ?? []), ...staticWarnings(scene)];
   const sources: FacetSource[] = [];
   let triangleCount = 0;
 
@@ -82,9 +89,13 @@ export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}
   if (scene.materials?.length) warn("MATERIALS_LOST", "materials", "STL cannot preserve materials or their texture bindings.");
   if (scene.nodes.length) warn("HIERARCHY_FLATTENED", "nodes", "Node hierarchy and transforms are flattened into facet positions.");
   if (scene.metersPerUnit !== undefined && (!Number.isFinite(scene.metersPerUnit) || scene.metersPerUnit <= 0)) throw new Error("STL: metersPerUnit must be finite and positive");
-  warn("UNITS_UNDECLARED", undefined, scene.metersPerUnit === undefined
+  const outputUnit = options.outputMetersPerUnit ?? scene.metersPerUnit;
+  if (options.outputMetersPerUnit !== undefined && (!Number.isFinite(outputUnit) || options.outputMetersPerUnit <= 0 || scene.metersPerUnit === undefined)) throw new Error("STL: unit conversion requires positive finite metersPerUnit and outputMetersPerUnit");
+  const unitScale = outputUnit === undefined ? 1 : scene.metersPerUnit! / outputUnit;
+  if (!Number.isFinite(unitScale) || unitScale <= 0) throw new Error("STL: invalid unit conversion");
+  warn("UNITS_UNDECLARED", undefined, outputUnit === undefined
     ? "STL has no unit declaration; coordinates are in the input scene units."
-    : `STL has no unit declaration; coordinates are unchanged at ${scene.metersPerUnit} metres per input unit.`);
+    : `STL has no unit declaration; coordinates are written at ${outputUnit} metres per output unit.`);
   if (scene.upAxis !== undefined || scene.uvOrigin !== undefined) warn("COORDINATE_CONVENTION_LOST", undefined, "STL cannot declare the source up axis or UV origin; coordinates are not converted.");
 
   const usedNodes = new Set<number>();
@@ -94,7 +105,11 @@ export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}
   let visited = 0;
   let visitedPrimitives = 0;
   const maxVisits = 1_000_000;
-  traverseScene(scene, (node, nodeIndex, matrix) => {
+  const worlds = new Map<number, Matrix>();
+  const palettes = new Map<number, Matrix[]>();
+  if (scene.skins?.length) traverseScene(scene, (_, index, world) => { worlds.set(index, world); }, signal);
+  traverseInstances(scene, (node, nodeIndex, matrix) => {
+    if (node.instances?.colors && !usedNodes.has(nodeIndex)) warn("INSTANCE_COLOR_LOST", `nodes[${nodeIndex}].instances.colors`, "STL cannot retain per-instance colors.");
     checkAbort(signal);
     if (++visited > maxVisits) throw new Error("STL: scene traversal limit exceeded");
     usedNodes.add(nodeIndex);
@@ -108,6 +123,26 @@ export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}
       if (!Number.isSafeInteger(node.mesh) || node.mesh < 0 || !scene.meshes || node.mesh >= scene.meshes.length) throw new Error(`STL: invalid mesh index at nodes[${nodeIndex}]`);
       const mesh = scene.meshes[node.mesh];
       usedMeshes.add(node.mesh);
+      const weights = node.weights ?? mesh.weights ?? [];
+      if (!weights.every(Number.isFinite)) throw new Error("STL: non-finite morph weights");
+      let palette = palettes.get(nodeIndex);
+      if (node.skin !== undefined && !palette) {
+        const skin = scene.skins![node.skin]!;
+        const bind = skin.inverseBindMatrices;
+        if (bind && (bind.itemSize !== 16 || bind.values.length !== skin.joints.length * 16)) throw new Error("STL: invalid inverse bind matrices");
+        const meshWorld = worlds.get(nodeIndex)!;
+        const inverse = invertMat4(meshWorld as Readonly<Mat4>);
+        palette = skin.joints.map((joint, i) => {
+          const world = worlds.get(joint);
+          if (!world) throw new Error("STL: unreachable skin joint");
+          // Keep coincident mesh/joint frames exact, including decimal ASCII coordinates.
+          const relative = world.every((v, i) => v === meshWorld[i])
+            ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+            : multiply(inverse, world);
+          return bind ? multiply(relative, readAttributeNormalized(bind, i)) : relative;
+        });
+        palettes.set(nodeIndex, palette);
+      }
       if (mesh.weights?.length) warn("MORPH_TARGETS_LOST", `meshes[${node.mesh}].weights`, "STL cannot store morph weights.");
       mesh.primitives.forEach((primitive, primitiveIndex) => {
         const path = `meshes[${node.mesh}].primitives[${primitiveIndex}]`;
@@ -143,7 +178,10 @@ export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}
         if (!binary && name !== rawName) warn("NAME_SANITIZED", path, "The solid name was sanitized or made unique to preserve distinct solid boundaries.");
         // A negative determinant reflects the mesh. Reverse the facet so its
         // outward orientation follows the inverse-transpose normal transform.
-        sources.push({ primitive, matrix, name, path, count, reversed: determinant3(matrix) < 0 });
+        if (primitive.targets?.some((target) => target.POSITION && target.POSITION.itemSize !== 3)) throw new Error("STL: morph positions require VEC3 deltas");
+        if (weights.length > (primitive.targets?.length ?? 0) && weights.slice(primitive.targets?.length ?? 0).some((w) => w !== 0)) throw new Error("STL: missing weighted morph target");
+        if (palette && !primitive.attributes.JOINTS_0) throw new Error("STL: missing skin influences");
+        sources.push({ primitive, weights, palette, unitScale, matrix, name, path, count, reversed: determinant3(matrix) < 0 });
       });
     }
   }, signal);
@@ -197,22 +235,52 @@ export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}
 }
 
 function eachFacet(source: FacetSource, binary: boolean, signal: AbortSignal | undefined, callback: (normal: Vec3, a: Vec3, b: Vec3, c: Vec3) => void): void {
-  const attribute = source.primitive.attributes.POSITION;
   const indices = source.primitive.indices;
   for (let i = 0; i < source.count; i += 3) {
     if ((i & 4095) === 0) checkAbort(signal);
-    const a = transformedPosition(attribute, indices ? indices[i] : i, source.matrix, source.path, binary);
+    const a = transformedPosition(source, indices ? indices[i] : i, binary);
     const bIndex = source.reversed ? i + 2 : i + 1;
     const cIndex = source.reversed ? i + 1 : i + 2;
-    const b = transformedPosition(attribute, indices ? indices[bIndex] : bIndex, source.matrix, source.path, binary);
-    const c = transformedPosition(attribute, indices ? indices[cIndex] : cIndex, source.matrix, source.path, binary);
+    const b = transformedPosition(source, indices ? indices[bIndex] : bIndex, binary);
+    const c = transformedPosition(source, indices ? indices[cIndex] : cIndex, binary);
     callback(facetNormal(a, b, c, source.path), a, b, c);
   }
 }
 
-function transformedPosition(attribute: AuraExportAttribute, index: number, m: Matrix, path: string, binary: boolean): Vec3 {
-  const p = transformPosition(m, readAttributeNormalized(attribute, index));
+function transformedPosition(source: FacetSource, index: number, binary: boolean): Vec3 {
+  const { primitive, matrix, path, palette, weights, unitScale } = source;
+  const local = readAttributeNormalized(primitive.attributes.POSITION, index);
+  for (let i = 0; i < weights.length; i++) {
+    const delta = primitive.targets?.[i]?.POSITION;
+    if (!weights[i] || !delta) continue;
+    const offset = readAttributeNormalized(delta, index);
+    for (let c = 0; c < 3; c++) local[c] += offset[c] * weights[i];
+  }
+  if (palette) {
+    const posed = [0, 0, 0];
+    let total = 0;
+    for (let set = 0; ; set++) {
+      const ids = primitive.attributes[`JOINTS_${set}`];
+      const influences = primitive.attributes[`WEIGHTS_${set}`];
+      if (!ids && !influences) break;
+      if (ids?.itemSize !== 4 || influences?.itemSize !== 4 || ids.normalized) throw new Error("STL: invalid skin influence set");
+      const joints = readAttributeNormalized(ids, index);
+      const factors = readAttributeNormalized(influences, index);
+      for (let j = 0; j < 4; j++) {
+        const factor = factors[j];
+        if (factor === 0) continue;
+        const joint = palette[joints[j]];
+        if (!joint || factor < 0) throw new Error("STL: invalid skin influence");
+        const point = transformPosition(joint, local);
+        for (let c = 0; c < 3; c++) posed[c] += point[c] * factor;
+        total += factor;
+      }
+    }
+    if (total > 0) for (let c = 0; c < 3; c++) local[c] = posed[c] / total;
+  }
+  const p = transformPosition(matrix, local);
   for (let i = 0; i < 3; i++) {
+    p[i] *= unitScale;
     if (binary) p[i] = Math.fround(p[i]);
     if (!Number.isFinite(p[i])) throw new Error(`STL: non-finite or unrepresentable position at ${path}`);
   }

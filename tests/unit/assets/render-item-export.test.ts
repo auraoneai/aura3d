@@ -160,6 +160,17 @@ describe("sceneFromRenderItems", () => {
       expect(expanded.nodes.every((node) => node.mesh === 0 && node.instances === undefined)).toBe(true);
       expect(expanded.meshes).toHaveLength(1);
 
+      const tinted = { ...instanced, instanceColors: new Float32Array([1,0,0,1, 0,1,0,0.5, 1,0,0,1]) };
+      const colored = sceneFromRenderItems([tinted], { instances: "expand" });
+      expect(colored.nodes.map(node => node.mesh)).toEqual([1, 2, 1]);
+      expect(colored.sourceWarnings).toEqual([]);
+      const retained = sceneFromRenderItems([tinted]);
+      const coloredPly = parsePLY(bytesOf(exportPLY(colored).data));
+      expect(coloredPly.colors).toEqual(parsePLY(bytesOf(exportPLY(retained).data)).colors);
+      expect([...coloredPly.colors!.slice(0, 4)]).toEqual([1, 0, 0, 1]);
+      const coloredObj = new TextDecoder().decode(bytesOf(exportOBJ(colored).data));
+      expect(coloredObj.match(/^usemtl .+$/gm)).toEqual(["usemtl pbr_tint_1", "usemtl pbr_tint_2", "usemtl pbr_tint_1"]);
+
       const ranged = sceneFromRenderItems([{ geometry: box, material, drawRange: { start: 6, count: 12 } }]);
       expect(Array.from(ranged.meshes![0]!.primitives[0]!.indices!)).toEqual(Array.from(box.indexBuffer!.data.subarray(6, 18)));
 
@@ -320,10 +331,10 @@ describe("exporting a procedurally built scene and reading it back", () => {
       const expanded = parseSTL(bytesOf(exportSTL(sceneFromRenderItems([item], { instances: "expand" })).data));
       expect(expanded.indices.length / 3).toBe(3 * perBox);
       expectBounds(bounds(triples(expanded.positions)), { min: [-0.5, -0.5, -0.5], max: [8.5, 0.5, 0.5] });
-      // Without expansion the STL writer writes one copy and says the instances were not represented.
+      // Retained instances must produce the same world-space facets.
       const kept = exportSTL(sceneFromRenderItems([item]));
-      expect(parseSTL(bytesOf(kept.data)).indices.length / 3).toBe(perBox);
-      expect(kept.warnings.map((warning) => warning.code)).toContain("UNSUPPORTED_PROPERTY");
+      expect(parseSTL(bytesOf(kept.data)).positions).toEqual(expanded.positions);
+      expect(kept.warnings.map((warning) => warning.code)).not.toContain("UNSUPPORTED_PROPERTY");
     } finally { box.dispose(); material.dispose(); }
   });
 });

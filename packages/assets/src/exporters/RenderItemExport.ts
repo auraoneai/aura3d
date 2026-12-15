@@ -1,3 +1,4 @@
+import { instanceTint, multiply, tintedMaterial } from "./StaticInstances";
 import type { Geometry, Material, RenderItem } from "@aura3d/rendering";
 import type {
   AuraExportAttribute, AuraExportInstances, AuraExportMaterial, AuraExportMesh, AuraExportNode, AuraExportPrimitive, AuraExportScene, AuraExportWarning
@@ -13,8 +14,8 @@ export interface RenderItemExportOptions {
   readonly filter?: (item: RenderItem, index: number) => boolean;
   /**
    * `keep` (default) writes an instanced item as one node with per-instance transforms, which glTF stores as
-   * `EXT_mesh_gpu_instancing`. `expand` writes one node per instance. Use `expand` for OBJ, STL, PLY and USDZ:
-   * those formats have no instancing, and their writers would otherwise write a single copy.
+   * `EXT_mesh_gpu_instancing`. `expand` writes one node per instance. OBJ, STL and PLY automatically
+   * expand retained instances. Use `expand` for writers without instance traversal.
    */
   readonly instances?: "keep" | "expand";
 }
@@ -28,16 +29,6 @@ const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
 const IDENTITY: readonly number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** Texture bindings the renderer supplies per scene or per frame, as opposed to a material's own maps. */
 const SCENE_TEXTURE_BINDING = /^u_(?:environment|lightData|extensionScalarAtlas|transmissionBackdrop)/;
-
-function multiply(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
-  const out = new Array<number>(16);
-  for (let column = 0; column < 4; column += 1) for (let row = 0; row < 4; row += 1) {
-    let sum = 0;
-    for (let k = 0; k < 4; k += 1) sum += a[k * 4 + row]! * b[column * 4 + k]!;
-    out[column * 4 + row] = sum;
-  }
-  return out;
-}
 
 function matrixOf(value: ArrayLike<number> | undefined, path: string): number[] | undefined {
   if (value === undefined) return undefined;
@@ -243,16 +234,32 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
     if (item.instanceTransforms !== undefined) {
       const source = item.instanceTransforms;
       const count = Math.min(item.instanceCount ?? Math.floor(source.length / 16), Math.floor(source.length / 16));
+      if (!Number.isSafeInteger(count) || count < 0 || count > 1_000_000 || source.length % 16 || count !== (item.instanceCount ?? count)) throw new RangeError(`${path} has invalid instance transforms or count`);
+      if (item.instanceColors && item.instanceColors.length < count * 4) throw new RangeError(`${path} requires one RGBA per instance`);
       const transforms = new Float32Array(count * 16);
       for (let instance = 0; instance < count; instance += 1) {
         const one = Array.from({ length: 16 }, (_, element) => source[instance * 16 + element]!);
         transforms.set(local && !isIdentity(local) ? multiply(one, local) : one, instance * 16);
       }
       if (options.instances === "expand") {
-        if (item.instanceColors) warn("INSTANCE_COLOR_LOST", `${path}.instanceColors`, "Per-instance colours are not kept when instances are expanded into separate nodes.");
+        const tintedMeshes = new Map<string, number>();
         for (let instance = 0; instance < count; instance += 1) {
           const world = multiply(model, transforms.subarray(instance * 16, instance * 16 + 16));
-          nodes.push({ ...(name ? { name: `${name}-${instance}` } : {}), ...(isIdentity(world) ? {} : { matrix: world }), mesh });
+          let expandedMesh = mesh;
+          if (item.instanceColors) {
+            const tint = instanceTint(item.instanceColors, instance * 4);
+            const key = tint.join(",");
+            expandedMesh = tintedMeshes.get(key) ?? meshes.length;
+            if (!tintedMeshes.has(key)) {
+              const sourceMesh = meshes[mesh]!;
+              const variant = tintedMaterial(material === undefined ? undefined : materials[material], tint, materials.length);
+              // PLY has no materials. Retain the separate multiplier for its COLOR_0 stream.
+              const materialId = materials.push({ ...variant, metadata: { aura3dInstanceTint: tint } }) - 1;
+              meshes.push({ ...sourceMesh, primitives: sourceMesh.primitives.map((p) => ({ ...p, material: materialId })) });
+              tintedMeshes.set(key, expandedMesh);
+            }
+          }
+          nodes.push({ ...(name ? { name: `${name}-${instance}` } : {}), ...(isIdentity(world) ? {} : { matrix: world }), mesh: expandedMesh });
         }
         continue;
       }
