@@ -374,7 +374,7 @@
         },
         {
           "path": "packages/engine/src/public/index.ts",
-          "sha256": "ec0c645ff573f4140571edb14217f1571e0d9486277a59f6c083e66110030ad6"
+          "sha256": "930358006cbe074c8d4eec91f3876c39ba6958fce48d7db8fa7e5b189bc786f2"
         },
         {
           "path": "packages/input/src/index.ts",
@@ -2546,7 +2546,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-fc-3d/src/main.ts",
-        "sha256": "3e29918121fbdb7ea81c07168819f2c814bff29146275e6ccbb861f5a5bf5906"
+        "sha256": "c8cc252f5006ddfcb15e4524b96ca92b603a81f136e1c6b8d4d1ae855f1b5941"
       },
       "sourceDependencies": [
         {
@@ -2555,7 +2555,7 @@
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/camera.ts",
-          "sha256": "099f63b0f3786c3957a35a9e8539fb744fa4d170b4e77f3fa15aee0862551d4a"
+          "sha256": "a12601778fb91ed96ef0431b1b7da98dadcde9942c48aa7726db4e77f4ff7ea0"
         },
         {
           "path": "apps/showcase-aura-fc-3d/src/game/sim.ts",
@@ -2788,7 +2788,7 @@
       },
       "source": {
         "path": "apps/showcase-pips-big-leap/src/main.ts",
-        "sha256": "7d092ca30435833f2e354a75327749d02eb26227af3e0c8ce40bbaad437b75a4"
+        "sha256": "6c6bf5be867fdfd32548dec84536e3f7f2d7692b13d4ed241b9bd54d1ee1b730"
       },
       "sourceDependencies": [
         {
@@ -4500,12 +4500,12 @@
       },
       "source": {
         "path": "examples/ninja-runner-port/main.ts",
-        "sha256": "e2917e6d938783773e2a43a5b7496d94364e0791f47dc49a8851c3ccc14fd51a"
+        "sha256": "2e0191157f8ddde1f1741721670e5202468ad03b654bd27d1e9c60ccf009cb4b"
       },
       "sourceDependencies": [
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "98269ba18264463beeec4a84dcf49c7a3d989298b28f4351dcde722a42a94f01"
+          "sha256": "2a296fbc515fb8b5d259ffe3e146ccbe94810993ca2283bad67ae596118aefad"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
@@ -4625,7 +4625,7 @@
         },
         {
           "path": "examples/ninja-runner-port/main.ts",
-          "sha256": "e2917e6d938783773e2a43a5b7496d94364e0791f47dc49a8851c3ccc14fd51a"
+          "sha256": "2e0191157f8ddde1f1741721670e5202468ad03b654bd27d1e9c60ccf009cb4b"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -4633,7 +4633,7 @@
         },
         {
           "path": "examples/ninja-runner-port/world.ts",
-          "sha256": "98269ba18264463beeec4a84dcf49c7a3d989298b28f4351dcde722a42a94f01"
+          "sha256": "2a296fbc515fb8b5d259ffe3e146ccbe94810993ca2283bad67ae596118aefad"
         },
         {
           "path": "examples/ninja-runner-port/scenery.ts",
