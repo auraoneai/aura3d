@@ -662,7 +662,9 @@ function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undef
     } as AuraSceneNode);
   }
   if (rig.effects.includes("ambientOcclusion")) {
-    children.push(effects.ambientOcclusion({ name: "look ambient occlusion" }).toJSON());
+    // `lookEffect`: an authored AO or bloom next to the look drives the stage instead of the look's (postBridge
+    // resolvePostStagePrecedence), also for `looks.nodes()` children that sit outside an `aura-look:` group.
+    children.push({ ...effects.ambientOcclusion({ name: "look ambient occlusion" }).toJSON(), lookEffect: true } as AuraSceneNode);
   }
   if (rig.bloom !== false && (rig.effects.includes("bloom") || rig.bloom !== undefined)) {
     const bloom = rig.bloom;
@@ -675,7 +677,7 @@ function v0Children(preset: AuraLookPreset, overrides: AuraLookOverrides | undef
       ...(bloom?.scatter !== undefined ? { scatter: bloom.scatter } : {})
     }).toJSON();
     // knee/clampLuminance are v2 bloom fields effects.bloom does not copy (GU47(E-C)).
-    children.push(withAuthoredFields(node, { knee: bloom?.knee, clampLuminance: bloom?.clampLuminance }));
+    children.push({ ...withAuthoredFields(node, { knee: bloom?.knee, clampLuminance: bloom?.clampLuminance }), lookEffect: true } as AuraSceneNode);
   }
   if (rig.outputPreset !== undefined) children.push(lookOutputPresetNode(rig.outputPreset));
   // "antiAlias-msaa" is a renderer setting, not a node — it flows through

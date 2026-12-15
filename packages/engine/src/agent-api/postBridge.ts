@@ -447,7 +447,9 @@ export function collectPostSection(app: AuraApp): PostSectionReport {
           ? `option-ignored:${diagnostic.effect}.${diagnostic.field}`
           : diagnostic.field
             ? `${diagnostic.code}:${diagnostic.effect}.${diagnostic.field}`
-            : `${diagnostic.code}:${diagnostic.effect}`)
+            : diagnostic.code === "POST_DUPLICATE_STAGE" && diagnostic.winner
+              ? `${diagnostic.code}:${diagnostic.effect}:${diagnostic.winner.name ?? diagnostic.winner.effect}(${diagnostic.winner.source}) over ${(diagnostic.dropped ?? []).map((c) => `${c.name ?? c.effect}(${c.source})`).join(",")}`
+              : `${diagnostic.code}:${diagnostic.effect}`)
     ],
     source: "agent-api/postBridge.ts + RendererPostprocessPlanDiagnostics"
   };
@@ -1094,10 +1096,137 @@ export const POST_EFFECT_INERT_FIELDS: Readonly<Record<string, readonly string[]
 
 export interface PostFieldDiagnostic {
   readonly code: "POST_FIELD_UNSUPPORTED" | "post-field-deprecated" | "BLOOM_THRESHOLD_BELOW_HDR_WHITE" | "preset-capability-degraded" | "post-tier-disabled" | "EFFECT_PENDING_GPU_PASS" | "POST_DUPLICATE_STAGE"
-    | "POST_LUT_PENDING" | "POST_LUT_UNAVAILABLE" | "POST_SELECTIVE_BLOOM_UNAVAILABLE" | "POST_SSR_MATERIAL_INPUTS_UNAVAILABLE";
+    | "BLOOM_INTENSITY_CLAMPED" | "POST_LUT_PENDING" | "POST_LUT_UNAVAILABLE" | "POST_SELECTIVE_BLOOM_UNAVAILABLE" | "POST_SSR_MATERIAL_INPUTS_UNAVAILABLE";
   readonly effect: string;
   readonly field?: string;
   readonly message: string;
+  /** POST_DUPLICATE_STAGE: the node that drives the stage and the nodes dropped for it, with their source. */
+  readonly winner?: PostStageCandidate;
+  readonly dropped?: readonly PostStageCandidate[];
+}
+
+/** Where a post effect node came from: the app/scene, a look preset, or a 6.0 visual default. */
+export type PostEffectSource = "authored" | "look" | "default";
+
+export interface PostStageCandidate {
+  readonly effect: string;
+  readonly name?: string;
+  readonly source: PostEffectSource;
+}
+
+/** authored > look > 6.0 default. */
+const POST_SOURCE_RANK: Readonly<Record<PostEffectSource, number>> = { authored: 3, look: 2, default: 1 };
+
+/**
+ * The post stage an effect node drives, for the effects whose stage takes one node. `color-grade` is not here: an
+ * authored grade next to the look's merges field by field (looks/lookGrade.ts). Fog nodes are not post stages.
+ */
+const POST_SINGLE_NODE_STAGES: Readonly<Record<string, string>> = {
+  "ambient-occlusion": "S2",
+  "contact-occlusion": "S2",
+  "indirect-light": "S2-indirect",
+  "screen-space-reflections": "S3-ssr",
+  "god-rays": "S4-god-rays",
+  "depth-of-field": "S6-dof",
+  "motion-blur": "S7-motion-blur",
+  bloom: "S9-bloom",
+  "chromatic-aberration": "S10-chromatic-aberration",
+  vignette: "S11-vignette",
+  "film-grain": "S12-film-grain"
+};
+
+const isLookGroup = (node: AuraSceneNode): boolean =>
+  node.kind === "group" && typeof node.name === "string" && node.name.startsWith("aura-look:");
+
+/**
+ * Source of every effect node in the snapshot tree: a node inside an `aura-look:<id>` group (at any depth) or carrying
+ * a look marker (`lookEffect`, `lookGrade`; `looks.nodes()` children) is the look's; a 6.0 visual default node
+ * (`aura default ...`) is a default; everything else is authored by the app or scene.
+ */
+export function postEffectSources(tree: readonly AuraSceneNode[]): Map<AuraEffectNode, PostEffectSource> {
+  const sources = new Map<AuraEffectNode, PostEffectSource>();
+  const walk = (list: readonly AuraSceneNode[], inLook: boolean): void => {
+    for (const node of list) {
+      if (node.kind === "group") {
+        const children = (node as { readonly children?: readonly AuraSceneNode[] }).children;
+        if (children) walk(children, inLook || isLookGroup(node));
+        continue;
+      }
+      if (node.kind !== "effect") continue;
+      const marked = node as unknown as { readonly lookEffect?: unknown; readonly lookGrade?: unknown };
+      const isDefault = typeof node.name === "string" && node.name.startsWith("aura default ");
+      sources.set(node, isDefault ? "default" : inLook || marked.lookEffect === true || marked.lookGrade === true ? "look" : "authored");
+    }
+  };
+  walk(tree, false);
+  return sources;
+}
+
+/** Same-source S2 tie-break (T0-29): an SAO ambient-occlusion node, then ambient-occlusion, then contact-occlusion. */
+function s2Preference(node: AuraEffectNode): number {
+  if (node.effect === "ambient-occlusion") return node.mode === "sao" ? 2 : 1;
+  return 0;
+}
+
+/**
+ * 6.0: one node per single-node post stage, chosen deterministically regardless of scene order. An explicitly authored
+ * app/scene effect wins over the look's same-stage effect, which wins over a 6.0 default (authored > look > default).
+ * Same source: the S2 rule (SAO ambient-occlusion > ambient-occlusion > contact-occlusion), else the first in scene
+ * order. Every stage with more than one node reports `POST_DUPLICATE_STAGE` naming the winner, the dropped nodes and
+ * why. Nodes the tree does not contain (built by hand) count as authored.
+ */
+export function resolvePostStagePrecedence(
+  tree: readonly AuraSceneNode[],
+  nodes: readonly AuraSceneNode[]
+): { readonly nodes: readonly AuraSceneNode[]; readonly diagnostics: readonly PostFieldDiagnostic[] } {
+  const byStage = new Map<string, AuraEffectNode[]>();
+  for (const node of nodes) {
+    if (node.kind !== "effect") continue;
+    const stage = POST_SINGLE_NODE_STAGES[node.effect];
+    if (!stage) continue;
+    const list = byStage.get(stage);
+    if (list) list.push(node);
+    else byStage.set(stage, [node]);
+  }
+  if (![...byStage.values()].some((list) => list.length > 1)) return { nodes, diagnostics: [] };
+  const sources = postEffectSources(tree);
+  const sourceOf = (node: AuraEffectNode): PostEffectSource => sources.get(node) ?? "authored";
+  const candidate = (node: AuraEffectNode): PostStageCandidate => ({
+    effect: node.effect,
+    ...(typeof node.name === "string" ? { name: node.name } : {}),
+    source: sourceOf(node)
+  });
+  const label = (c: PostStageCandidate): string => `${c.name ? `"${c.name}" ` : ""}(${c.effect}, ${c.source})`;
+  const dropped = new Set<AuraEffectNode>();
+  const diagnostics: PostFieldDiagnostic[] = [];
+  for (const [stage, list] of byStage) {
+    if (list.length < 2) continue;
+    let winner = list[0]!;
+    for (const node of list.slice(1)) {
+      const rank = POST_SOURCE_RANK[sourceOf(node)] - POST_SOURCE_RANK[sourceOf(winner)];
+      if (rank > 0 || (rank === 0 && stage === "S2" && s2Preference(node) > s2Preference(winner))) winner = node;
+    }
+    const losers = list.filter((node) => node !== winner);
+    for (const node of losers) dropped.add(node);
+    const stageId = stage === "S2" ? (winner.mode === "sao" ? "S2-sao" : "S2-gtao") : stage;
+    const win = candidate(winner);
+    const lost = losers.map(candidate);
+    const outranked = lost.filter((c) => POST_SOURCE_RANK[c.source] < POST_SOURCE_RANK[win.source]);
+    const reason = outranked.length === lost.length
+      ? `an ${win.source} effect overrides a ${[...new Set(lost.map((c) => c.source))].join("/")} one (authored > look > 6.0 default)`
+      : stage === "S2"
+        ? "same source: ambient-occlusion drives S2 over contact-occlusion (run the post-v2 codemod to merge contactOcclusion)"
+        : "same source: the first in scene order drives it";
+    diagnostics.push({
+      code: "POST_DUPLICATE_STAGE",
+      effect: stageId,
+      message: `POST_DUPLICATE_STAGE: ${list.length} effect nodes (${list.map((node) => node.effect).join(" + ")}) target stage ${stageId}; `
+        + `${label(win)} drives it and ${lost.map(label).join(", ")} ${lost.length === 1 ? "is" : "are"} dropped: ${reason}.`,
+      winner: win,
+      dropped: lost
+    });
+  }
+  return { nodes: nodes.filter((node) => node.kind !== "effect" || !dropped.has(node)), diagnostics };
 }
 
 function isAuthored(node: AuraEffectNode, field: string): boolean {
@@ -1445,14 +1574,24 @@ export function mapBloomOptionsV2(node: AuraEffectNode, mipLevels: 3 | 5 | 6): {
     Number.isFinite(maxIntensity) ? maxIntensity : antiBlowout ? V2_BLOOM_DEFAULTS.clampLuminance : V2_BLOOM_DEFAULTS.clampLuminance);
   const tintAuthored = isAuthored(node, "color");
   const tint = tintAuthored ? rgbField(node, "color", { r: 1, g: 1, b: 1 }) : { r: 1, g: 1, b: 1 };
+  // `postIntensity` is the authored value when the builder (or a pre-6.0 node's antiBlowout cap) changed it.
+  const rawIntensity = isAuthored(node, "intensity") && typeof node.postIntensity === "number" && Number.isFinite(node.postIntensity)
+    ? node.postIntensity
+    : authoredNumber(node, "intensity", V2_BLOOM_DEFAULTS.intensity);
+  const intensity = Math.min(4, Math.max(0, rawIntensity));
+  if (intensity !== rawIntensity) {
+    diagnostics.push({
+      code: "BLOOM_INTENSITY_CLAMPED",
+      effect: "bloom",
+      field: "intensity",
+      message: `bloom intensity ${rawIntensity} is outside [0, 4]; rendered at ${intensity}.`
+    });
+  }
   return {
     options: {
       threshold: Math.min(64, Math.max(0, threshold)),
       knee: Math.min(1, Math.max(0, authoredNumber(node, "knee", V2_BLOOM_DEFAULTS.knee))),
-      // `postIntensity` is the authored value before the legacy antiBlowout cap.
-      intensity: Math.min(4, Math.max(0, isAuthored(node, "intensity") && typeof node.postIntensity === "number" && Number.isFinite(node.postIntensity)
-        ? node.postIntensity
-        : authoredNumber(node, "intensity", V2_BLOOM_DEFAULTS.intensity))),
+      intensity,
       scatter: Math.min(1, Math.max(0, Number.isFinite(scatterAuthored) ? scatterAuthored : Number.isFinite(radiusAlias) ? radiusAlias : V2_BLOOM_DEFAULTS.scatter)),
       tint: [tint.r, tint.g, tint.b] as const,
       clampLuminance,
@@ -1501,7 +1640,11 @@ export function createRootPostPipeline(
   // overrides the preset's same-effect node field by field. Presets naming
   // agx/neutral render that operator (GU47 E-C, EC-3).
   // CR-4: a grade authored next to a look wins over the look's grade field by field (looks/lookGrade.ts).
-  const authoredEffectNodes = mergeLookColorGrade(nodes.filter((node): node is AuraEffectNode => node.kind === "effect"));
+  // 6.0: one node per single-node stage, authored > look > 6.0 default regardless of scene order (Aura FC lost its own
+  // AO and bloom to the look's, which came first). The dropped nodes are reported, never silently lost.
+  const staged = resolvePostStagePrecedence(snapshot.nodes, nodes);
+  diagnostics.push(...staged.diagnostics);
+  const authoredEffectNodes = mergeLookColorGrade(staged.nodes.filter((node): node is AuraEffectNode => node.kind === "effect"));
   // GU47 E-A handoff: a look's declared post preset (the `output.preset` child
   // `looks.preset` emits, or a v1 look node's preset) applies when the app
   // authors no `output.preset`. Authored `output` fields still win over the
@@ -1536,29 +1679,12 @@ export function createRootPostPipeline(
   // §6.9/§8.4 (Phase 3): ambient-occlusion and contact-occlusion both target
   // S2 (GTAO by default, SAO on request). `radius` is interpreted in
   // metres flag-on; contactOcclusion is ambientOcclusion with a 0.2 m
-  // default radius.
-  //
-  // T0-29 (#979): six legacy games author both nodes (the post-v2 codemod
-  // merges them, §APIs). Throwing here failed the production mount, so with
-  // `post` on those routes drew 0 calls. The bridge now applies the codemod's
-  // merge at runtime: the ambient-occlusion node drives S2, the extra AO
-  // node is dropped and reported as `POST_DUPLICATE_STAGE` (a diagnostic, not
-  // a mount failure).
-  const aoNodes = effectNodes.flatMap((node): AuraEffectNode[] => {
-    if (node.kind !== "effect") return [];
-    return node.effect === "ambient-occlusion" || node.effect === "contact-occlusion" ? [node] : [];
-  });
-  const aoNode = aoNodes.find((node) => node.effect === "ambient-occlusion" && node.mode === "sao")
-    ?? aoNodes.find((node) => node.effect === "ambient-occlusion") ?? aoNodes[0];
+  // default radius. T0-29 (#979) / 6.0: `resolvePostStagePrecedence` above
+  // leaves one S2 node (authored > look > default, then the SAO/AO/contact
+  // rule) and reports the rest as POST_DUPLICATE_STAGE instead of throwing.
+  const aoNode = effectNodes.find((node): node is AuraEffectNode =>
+    node.kind === "effect" && (node.effect === "ambient-occlusion" || node.effect === "contact-occlusion"));
   const aoStage = aoNode?.mode === "sao" ? "S2-sao" : "S2-gtao";
-  if (aoNodes.length > 1) {
-    diagnostics.push({
-      code: "POST_DUPLICATE_STAGE",
-      effect: aoStage,
-      message: `POST_DUPLICATE_STAGE: ${aoNodes.length} AO effect nodes (${aoNodes.map((node) => node.effect).join(" + ")}) target stage ${aoStage}; `
-        + `${aoNode!.effect} drives it and the rest are dropped (run the post-v2 codemod to merge contactOcclusion).`
-    });
-  }
 
   // §6.9: the god-ray light is the strongest DIRECTIONAL light in the
   // compiled RenderSource — direction TOWARD the light for the S4 project.

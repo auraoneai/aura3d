@@ -22,6 +22,7 @@ import {
   authoredPostContextFor,
   createRootPostPipeline,
   recordSubmittedPostprocess,
+  resolvePostStagePrecedence,
   validatePostEffectNode,
   type PostFieldDiagnostic
 } from "../postBridge.js";
@@ -99,7 +100,9 @@ export function createProductionRuntimePostprocess(
   // `setEffectEnabled` overrides apply to the compiler bag too (bloom pass
   // params, tone exposure, the legacy DOF/MB/SSR twins), keyed by the canvas
   // so two apps on one page never share them. Idempotent with the bridge.
-  const nodes = applyRuntimePostOverrides(groups.flatten(snapshot.nodes), attach?.canvas);
+  // 6.0: one node per single-node post stage (authored > look > default, regardless of scene order), the same choice
+  // the v2 bridge makes, so the legacy pass bag and the `authored` report name the node that renders.
+  const nodes = applyRuntimePostOverrides(resolvePostStagePrecedence(snapshot.nodes, groups.flatten(snapshot.nodes)).nodes, attach?.canvas);
   const authoredBloom = nodes.find((node): node is AuraEffectNode => node.kind === "effect" && node.effect === "bloom");
   // A5: the DISTINCT volumetric-fog node submits the depth-aware inscatter
   // pass (renderer-owned depth attaches automatically); quality "off" (or no
@@ -235,9 +238,8 @@ export function createProductionRuntimePostprocess(
         // factory's antiBlowout/maxIntensity cap (`postIntensity` keeps the
         // pre-cap value) is a legacy safeguard; v2 maps it to clampLuminance
         // and accepts intensity in [0, 4].
-        intensity: postFlagOn
-          ? clampNumber(authoredBloom?.postIntensity ?? authoredBloom?.intensity ?? 0.3, 0, 4)
-          : clampNumber(authoredBloom?.intensity ?? 0.3, 0, 2),
+        // 6.0: both routes honour the authored intensity, clamped to [0, 4] (BLOOM_INTENSITY_CLAMPED reports a clamp).
+        intensity: clampNumber(authoredBloom?.postIntensity ?? authoredBloom?.intensity ?? 0.3, 0, 4),
         // Public bloom radius follows the normalized UnrealBloomPass-style
         // control used by routes and prefabs (normally 0..1), while the native
         // separable blur consumes an integer pixel kernel. Preserve legacy
@@ -372,6 +374,10 @@ export function createProductionRuntimePostprocess(
     if (nodeDiagnostics) fieldDiagnostics.push(...nodeDiagnostics);
   }
   const strictPostFields = postFlagOn && !authoredPostContext?.compatPost3;
+  const rawBloomIntensity = authoredBloom?.postIntensity ?? authoredBloom?.intensity;
+  if (!strictPostFields && typeof rawBloomIntensity === "number" && (rawBloomIntensity > 4 || rawBloomIntensity < 0)) {
+    fieldDiagnostics.push({ code: "BLOOM_INTENSITY_CLAMPED", effect: "bloom", field: "intensity", message: `bloom intensity ${rawBloomIntensity} is outside [0, 4]; rendered at ${clampNumber(rawBloomIntensity, 0, 4)}.` });
+  }
   // Q-03-2 (#95): flag-on, an authored effect whose serving chain has no GPU
   // pass is reported, never silently run on the CPU or dropped. On the
   // compat.post "3.0" legacy route, film grain and chromatic aberration have no
