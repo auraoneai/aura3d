@@ -80,6 +80,22 @@ export function vfxPack(prefs: VfxPrefs): Readonly<Record<DotDashVfxKind, AuraVf
   };
 }
 
+/** Compile the sprite and single-light variants under the board during loading.
+ * The atlas caches by sprite, so solder-spark and blown-fuse share one warm draw. */
+export function vfxWarmup(prefs: VfxPrefs): AuraVfxEffectSpec {
+  const sprites = new Set<string>();
+  const layers: Layer[] = [];
+  for (const spec of Object.values(vfxPack(prefs))) {
+    for (const layer of spec.layers) {
+      if (layer.type !== "emitter" || typeof layer.sprite !== "string" || sprites.has(layer.sprite)) continue;
+      sprites.add(layer.sprite);
+      layers.push({ ...layer, count: 1, speed: [0, 0], gravity: 0, life: [1, 1] });
+    }
+  }
+  layers.push(flash(prefs, "#ff5a3c", 1, 0.5, 0.18));
+  return { name: "dd-board-warmup", layers };
+}
+
 /** Particles the worst plausible overlap spawns (a disable chain of 4 plus a dash spark plus a surge ring). */
 export function worstCaseLive(prefs: VfxPrefs): number {
   const pack = vfxPack(prefs);

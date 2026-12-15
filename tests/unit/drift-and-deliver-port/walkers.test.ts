@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { idolClipRig, maxTravel } from "./idolClipDispatch";
 import { PITCH, STREET_LINES } from "../../../examples/drift-and-deliver-port/world";
-import { WALKER_CLIPS, WALKER_KEYS, WALKER_POOL, assignWalkers, walkerPose, walkersNear } from "../../../examples/drift-and-deliver-port/walkers";
+import { WALKER_CLIPS, WALKER_KEYS, WALKER_POOL, assignWalkers, walkerNodeId, walkerPose, walkersNear, warmWalkerPalettes } from "../../../examples/drift-and-deliver-port/walkers";
 
 describe("Gridlock Courier Idol sidewalk walkers (render only)", () => {
   it("advance along their sidewalk, stay on the 6.6-7.6 m band and 12 m clear of crossings, and are deterministic", () => {
@@ -56,6 +56,28 @@ describe("Gridlock Courier Idol sidewalk walkers (render only)", () => {
       }
     }
   }, 180_000);
+
+  it("warms both bone palettes for every pooled slot and returns every slot to its parked position", () => {
+    const slots = Array.from({ length: WALKER_POOL }, () => ({
+      position: [0, -60, 0],
+      setPosition(x: number, y: number, z: number) { this.position = [x, y, z]; },
+      clip: "",
+      setAnimation(spec?: { clip: string }) { this.clip = spec?.clip ?? ""; }
+    }));
+    const start = { x: 30, z: -120 };
+    const initial = slots.map(slot => slot.position);
+    const byId = new Map(slots.map((slot, i) => [walkerNodeId(i), slot]));
+    const node = (id: string) => byId.get(id)!;
+    let poses = 0;
+    warmWalkerPalettes(node, start, () => {
+      expect(slots.every(slot => slot.clip === WALKER_CLIPS.walk && Math.abs(slot.position[0]! - start.x) < 1 && slot.position[1] === 0 && slot.position[2]! > start.z)).toBe(true);
+      poses++;
+    });
+    expect(poses).toBe(2);
+    expect(slots.map(slot => slot.position)).toEqual(initial);
+    expect(() => warmWalkerPalettes(node, start, () => { throw new Error("frame failure"); })).toThrow("frame failure");
+    expect(slots.map(slot => slot.position)).toEqual(initial);
+  });
 
   it("main.ts steps the engine by frame time (the clip mixer needs dt; app.step(0) froze Idol clips in the bind T-pose)", () => {
     const main = readFileSync("examples/drift-and-deliver-port/main.ts", "utf8");

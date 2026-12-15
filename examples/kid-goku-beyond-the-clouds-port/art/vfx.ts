@@ -9,9 +9,15 @@
  * speed lines 10 + landing dust 10 + falls spray 5 = 85; splash and landing dust never fire together); reduced motion halves every
  * emission (PRD §6.3). These run beside the port's pooled point sprites (fx.ts), which stay for the per-step dust and wisps.
  */
-import { type AuraTrailOptions, type AuraVfxEffectSpec } from "@aura3d/engine";
+import { type AuraApp, type AuraTrailOptions, type AuraVfxEffectSpec } from "@aura3d/engine";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
 import { CUMULUS_PALETTE } from "./look";
+
+/** Advance the engine's particle lifetimes alongside the world, including ambient spray during pauses.
+ * The game simulation uses its own fixed step. Explicit zero-delta captures still hold the visual clock. */
+export function stepCumulusFrame(app: Pick<AuraApp, "step">, dt: number): void {
+  app.step(Math.max(0, Math.min(0.1, dt)));
+}
 
 export type CumulusVfxKind = "pearl-spark" | "cloud-puff" | "puddle-splash" | "storm-mist" | "speed-lines" | "landing-dust" | "falls-spray";
 

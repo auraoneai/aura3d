@@ -11,6 +11,7 @@ import "../../apps/showcase-port-shared/hud-tokens.css";
 import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, installQaHooks, texture, type AuraApp } from "@aura3d/engine";
 import { HUD_THEMES, createGradingLut, hudThemeFontFaces, readAutoplayFlag, registerGameFonts, warmPrograms } from "@aura3d/engine/game";
 import { ACTIVE_LOOK } from "./art/look";
+import { stepCumulusFrame } from "./art/vfx";
 import { cumulusCrops } from "./art/qa";
 import { CUMULUS_RIDGE } from "./chapter";
 import { Game, type Difficulty } from "./game";
@@ -167,7 +168,7 @@ function render(dt = STEP): void {
   try {
     const live = !manual && game.phase === "playing";
     runtime.update(live ? viewOf(game, presenter.present(stepper, true)) : game, dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), pending);
-    app.step(0);
+    stepCumulusFrame(app, dt);
     frames++;
   } catch (error) {
     errors.push(String((error as Error)?.stack ?? error));

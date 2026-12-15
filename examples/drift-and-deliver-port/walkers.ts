@@ -139,6 +139,30 @@ type Handle = {
   setAnimation?(a: { clip: string; loop: boolean; speed: number } | undefined): unknown;
 };
 
+/**
+ * The boot camera faces +Z along the start street. Stage every parked slot
+ * inside even a portrait frustum, then return it below the road before the
+ * loading screen lifts. Two distinct poses fill both bone texture buffers.
+ * This runs synchronously, without advancing the driving simulation.
+ */
+export function warmWalkerPalettes(
+  node: (id: string) => Required<Pick<Handle, "setPosition" | "setAnimation">>,
+  start: { x: number; z: number },
+  drawPose: () => void
+): void {
+  const slots = Array.from({ length: WALKER_POOL }, (_, i) => node(walkerNodeId(i)));
+  try {
+    slots.forEach((handle, i) => {
+      handle.setPosition(start.x + (i % 4 - 1.5) * 0.6, 0, start.z + 4 + Math.floor(i / 4));
+      handle.setAnimation({ clip: WALKER_CLIPS.walk, loop: true, speed: 1.05 });
+    });
+    drawPose();
+    drawPose();
+  } finally {
+    for (const handle of slots) handle.setPosition(0, -60, 0);
+  }
+}
+
 /** Per-frame placement; re-sends a clip only when a slot's clip changes (`clips` remembers what each slot plays). */
 export function placeWalkers(node: (id: string) => Handle, cx: number, cz: number, t: number, clips: (string | null)[]): void {
   assignWalkers(cx, cz, t).forEach((p, slot) => {

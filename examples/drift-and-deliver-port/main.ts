@@ -39,7 +39,7 @@ import {
 import { buildDropoffParcelKioskNode, dropoffKioskPose, kioskSolid } from "./art/proceduralModels";
 import { idolCourierNode, idolEnabled } from "./idol";
 import { IDOL_WHEEL_LAYOUT, TRAFFIC_WHEEL_IDS, advanceShownSpin, courierWheelPlacement, idolCourierWheelPoses, stepTrafficWheels } from "./wheels";
-import { WALKER_POOL, placeWalkers, walkerNodes } from "./walkers";
+import { WALKER_POOL, placeWalkers, walkerNodes, warmWalkerPalettes } from "./walkers";
 import { toArrays } from "./mesh";
 import { snapChase, stepChase, type ChaseState } from "./chase";
 import { beamGeometry, beamSpec } from "./headlights";
@@ -1185,20 +1185,24 @@ async function boot(): Promise<void> {
   // (on software GL the HDRI took over 45 s, and Start used to wait for it).
   if (config.warm) warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
   if (disposed) return;
+  if (config.warm && config.models && config.idol) {
+    const renderer = app;
+    warmWalkerPalettes(node, car, () => renderer.step(STEP));
+  }
   mark("programsSettled");
   clearInterval(progressTimer);
   if (look.shift) shiftRuntime = createShiftRuntime(app, look, look.furniture.lamps, skid, { reducedMotion: () => document.body.classList.contains("reduced-motion"), reducedFlash: () => config.reducedFlash || document.body.classList.contains("reduced-motion"), ...(config.at !== undefined ? { at: config.at } : {}), ...(config.ies ? { iesHeadlight: true } : {}) });
   ready = true;
   blackWatch = createBlackFrameWatch(canvas, { enabled: config.heal, storageKey: HEAL_STORAGE_KEY, ...(config.healFrames ? { fastFrames: config.healFrames } : {}) });
-  loadingProgress.done();
-  $("loading").classList.add("hidden");
   const start = $<HTMLButtonElement>("start");
   start.disabled = false;
-  start.focus();
   syncQa();
   placeDropoff();
   render(0);
   updateHud();
+  loadingProgress.done();
+  $("loading").classList.add("hidden");
+  start.focus();
   if (config.autostart) begin();
   const envStatus = $("env-status");
   if (config.warm && (config.warmEnv || config.warmTex)) {

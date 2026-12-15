@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AuraVfxEffectSpec } from "@aura3d/engine";
-import { dustMotesOptions, registerVfxPack, VFX_KINDS, VFX_LIVE_CAP, vfxPack, worstCaseLive } from "../../../apps/showcase-dot-dash-3d/src/game/vfx";
+import { dustMotesOptions, registerVfxPack, VFX_KINDS, VFX_LIVE_CAP, vfxPack, vfxWarmup, worstCaseLive } from "../../../apps/showcase-dot-dash-3d/src/game/vfx";
 
 const prefSets = [
   { reducedMotion: false, reducedFlash: false },
@@ -19,6 +19,22 @@ describe("dot-dash-3d VFX pack", () => {
     expect(registerVfxPack({ registerPreset: (kind) => { seen.push(kind); } }, prefSets[0]!)).toBe(true);
     expect(seen.sort()).toEqual(Object.values(VFX_KINDS).sort());
     expect(registerVfxPack(null, prefSets[0]!)).toBe(false);
+  });
+
+  it("warms every gameplay sprite once with one stationary particle and a single local light", () => {
+    for (const prefs of prefSets) {
+      const warm = vfxWarmup(prefs);
+      const packLayers = Object.values(vfxPack(prefs)).flatMap(spec => spec.layers);
+      const sprites = (layers: AuraVfxEffectSpec["layers"]) => layers.filter(l => l.type === "emitter").map(l => l.sprite);
+      expect(sprites(warm.layers).sort()).toEqual([...new Set(sprites(packLayers))].sort());
+      expect(sprites(warm.layers)).toEqual(expect.arrayContaining(["spark-streak", "debris-chips"]));
+      expect(particles(warm)).toBe(sprites(warm.layers).length);
+      expect(warm.layers.filter(l => l.type === "light")).toHaveLength(1);
+      for (const layer of warm.layers) {
+        if (layer.type === "emitter") expect(layer).toMatchObject({ speed: [0, 0], gravity: 0, count: 1 });
+        else expect(layer).toMatchObject({ type: "light", range: 0.5, at: 0 });
+      }
+    }
   });
 
   it("keeps the worst overlap at or under 60 live particles on every setting", () => {
