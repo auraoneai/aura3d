@@ -319,7 +319,7 @@ export function materialRoutesToGeneratedProgram(
   liveExtensions?: readonly MaterialExtensionFeature[]
 ): boolean {
   if (!materialUsesGeneratedProgram(material)) return false;
-  if (route.core) return true;
+  if (route.core || material.getParameter("u_vertexColorMode") === -1 || material.getParameter("u_vertexColorMode") === 1) return true;
   return route.lobes && (liveExtensions ?? material.programFeatures(ctx).extensions).length > 0;
 }
 

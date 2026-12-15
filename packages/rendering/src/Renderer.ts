@@ -1,3 +1,5 @@
+import { depthOutputHook } from "./shaders/depthOutput";
+import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import type { ShaderGraphDocument, ShaderGraphTarget } from "./program/ShaderGraphCompiler";
 import type { TemporalFrameOptions, TemporalHistory } from "./TemporalHistory";
 import { planForwardAttachments, type InspectedView, type ViewAttachment } from "./renderer/ViewResourcePlan";
@@ -1265,7 +1267,13 @@ export class Renderer {
   private readonly transmissionViews = new Map<string | number, { readonly frameId: number; readonly diagnostics: Prd04TransmissionDiagnostics }>();
   transmissionDiagnostics(): readonly Prd04TransmissionDiagnostics[] {
     return [...this.transmissionViews.values()].filter(entry => entry.frameId === this.authoredFrameId)
-      .map(({ diagnostics }) => ({ ...diagnostics, issues: [...diagnostics.issues] }));
+      .map(({ diagnostics }) => ({
+        ...diagnostics, issues: [...diagnostics.issues],
+        ...(diagnostics.targetActive || !diagnostics.dispersion ? {} : {
+          dispersion: diagnostics.dispersion.map(entry => ({ ...entry, activeBands: 0 as const, bandIors: [],
+            neutralizedBy: [...new Set([...entry.neutralizedBy, "capture-unavailable"])] }))
+        })
+      }));
   }
   private failTransmissionDiagnostics(): void {
     for (const [view, entry] of this.transmissionViews) {
@@ -6460,6 +6468,7 @@ export class Renderer {
       const fmtInfo = warmupVertexFormatInfo(item.geometry.vertexBuffer.format);
       const has = fmtInfo.has;
       const selectedFeatures = { ...mf.features, ...selected };
+      if (item.depthOutput) selectedFeatures[OUTPUT_HOOK_FEATURE] = depthOutputHook(item.depthOutput);
       // Warm the variant ForwardPass selects from the active frame convention.
       delete selectedFeatures["a3d.logarithmicDepth"];
       if (this.device.getDepthConvention?.()?.mode === "logarithmic") selectedFeatures["a3d.logarithmicDepth"] = true;
@@ -6471,7 +6480,7 @@ export class Renderer {
       const nativePrimitive = nativeUnlitPrimitiveForGeometry(item.geometry, this.device, mf.lighting);
       if (nativePrimitive) selectedFeatures["a3d.nativePrimitive"] = nativePrimitive;
       let record = featuresForGeometry({ ...mf, fog: m.fog === false ? "none" : fog, features: selectedFeatures }, has);
-      if ((record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
+      if (record.vertexColorMode !== "off" && (record.lighting === "lit" || item.geometry.useVertexColors) && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
       // Same bone-texture skinning record ForwardPass draws; a geometry the draw rejects is not warmed.
       try { record = generatedSkinningForGeometry(record, item.geometry, m.name); } catch { continue; }
       const geometryMask = fmtInfo.mask;

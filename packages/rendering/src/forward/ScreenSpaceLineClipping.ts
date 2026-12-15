@@ -148,9 +148,9 @@ export function createClippedScreenSpaceLineShader(source: ShaderSources): Shade
   out.position = vec4f(clip.xy, ${rasterClipDepthWgsl("clip")}, clip.w);`, "WGSL expanded corner");
 
   let webgpuFragment = replaceExactlyOnce(source.webgpu.fragment, "/* @aura3d-bindings */", `/* @aura3d-bindings */\n${WGSL_CLIPPING}`, "WGSL clipping declarations");
-  const fragmentSignature = "@fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(3) capFraction: f32) -> @location(0) vec4f {";
+  const fragmentSignature = "@fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(8) @interpolate(flat) roundEnds: vec2f, @location(3) capFraction: f32) -> @location(0) vec4f {";
   webgpuFragment = replaceExactlyOnce(webgpuFragment, fragmentSignature,
-    "@fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(3) capFraction: f32, @location(4) clipLocal: vec3f, @location(5) clipWorld: vec3f, @location(6) clipInvalid: f32) -> @location(0) vec4f {\n  if (clipInvalid > 0.0) { discard; }\n  if (a3dLineIsClipped(clipLocal, clipWorld)) { discard; }", "WGSL fragment entry");
+    "@fragment fn fs_main(@location(0) color: vec4f, @location(1) distance: f32, @location(2) cap: vec2f, @location(8) @interpolate(flat) roundEnds: vec2f, @location(3) capFraction: f32, @location(4) clipLocal: vec3f, @location(5) clipWorld: vec3f, @location(6) clipInvalid: f32) -> @location(0) vec4f {\n  if (clipInvalid > 0.0) { discard; }\n  if (a3dLineIsClipped(clipLocal, clipWorld)) { discard; }", "WGSL fragment entry");
 
   return {
     ...source,

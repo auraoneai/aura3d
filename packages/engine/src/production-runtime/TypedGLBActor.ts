@@ -928,6 +928,7 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
   let customMaterial: Material | undefined;
   const scopedMaterials = new Map<string, Material>();
   const ownedScopedMaterials = new Set<Material>();
+  const ownedBrushMaps = new Set<import("../agent-api/nodes/texture.js").TextureHandle>();
   /** Declared uniforms each slot material samples from the replaced authored material. */
   const authoredSlotBindings = new Map<Material, readonly string[]>();
   let customSlotPlan: Map<string, CustomSlotPlanEntry> | undefined;
@@ -1316,6 +1317,15 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
     });
     return pending;
   };
+  for (const [index, override] of typedOverrides.entries()) {
+    const asset = override.brush?.anisotropyMap;
+    if (!asset || asset.kind !== "aura-asset-ref") continue;
+    const { texture } = await import("../agent-api/nodes/texture.js");
+    const brushRequest = await actorRequest({ ...options, asset, request: asset.request });
+    const handle = await texture.load(asset.url, { request: brushRequest, signal: parentSignal, colorSpace: "linear", flipY: false });
+    ownedBrushMaps.add(handle);
+    typedOverrides[index] = { ...override, brush: { ...override.brush, anisotropyMap: handle } };
+  }
   if (typedOverrides.length > 0) setMaterialOverrides(typedOverrides);
   if (options.tint) setTint(options.tint);
   const staticConsolidation = options.consolidateStaticMeshes
@@ -1564,6 +1574,7 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
       }
       cleanup(() => animation.dispose());
       cleanup(releaseCustomTextureWork);
+      for (const map of ownedBrushMaps) cleanup(() => map.dispose());
       cleanup(() => customMaterial?.dispose());
       for (const material of ownedScopedMaterials) cleanup(() => material.dispose());
       for (const item of staticConsolidation?.renderItems ?? []) {
@@ -1654,6 +1665,7 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
     } else {
       cleanup(() => animationForCleanup?.dispose());
       cleanup(releaseCustomTextureWork);
+      for (const map of ownedBrushMaps) cleanup(() => map.dispose());
       cleanup(() => customMaterial?.dispose());
       for (const material of ownedScopedMaterials) cleanup(() => material.dispose());
       cleanup(() => disposePipeline(pipeline, options.runtimeOwner, !useResourceCache));

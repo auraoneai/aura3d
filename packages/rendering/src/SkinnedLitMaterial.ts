@@ -1,4 +1,5 @@
 import { normalOptions } from "./materials/normalOptions";
+import { coatScale } from "./materials/coatScale";
 import type { TexturedPBRTextureSlot } from "./TexturedPBRMaterial";
 import type { UniformValue } from "./RenderDevice";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
@@ -36,6 +37,7 @@ export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
   readonly emissiveTexture?: TextureBinding;
   readonly clearcoatTexture?: TextureBinding;
   readonly clearcoatNormalTexture?: TextureBinding;
+  readonly clearcoatNormalScale?: number | readonly [number, number];
   readonly sheenColorTexture?: TextureBinding;
   readonly sheenRoughnessTexture?: TextureBinding;
   readonly transmissionTexture?: TextureBinding;
@@ -169,6 +171,7 @@ export class SkinnedLitMaterial extends Material {
     const extraInfluences = options.extraInfluences === true;
 
     const { attributes, parameters, transformSchema } = skinnedTextureParameters(options);
+    const [coatX, coatDelta] = coatScale(options.clearcoatNormalScale);
     super({
       fog: options.fog,
       name: options.name ?? "skinned-lit",
@@ -217,6 +220,8 @@ export class SkinnedLitMaterial extends Material {
         u_emissiveColor: emissiveColor,
         u_emissiveStrength: options.emissiveStrength ?? 1,
         u_clearcoatFactor: options.clearcoatFactor ?? 0,
+        u_clearcoatNormalScale: coatX,
+        u_clearcoatNormalYDelta: coatDelta,
         u_clearcoatRoughnessFactor: options.clearcoatRoughnessFactor ?? 0,
         u_transmissionFactor: options.transmissionFactor ?? 0,
         u_diffuseTransmissionFactor: options.diffuseTransmissionFactor ?? 0,

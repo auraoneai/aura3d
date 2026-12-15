@@ -1646,6 +1646,7 @@ function materialHasEmissiveContribution(material: Material): boolean {
 
 function materialSamplesTextureSlot(material: Material, slot: TexturedPBRTextureSlot): boolean {
   if (material.shaderKey !== DEFAULT_TEXTURED_PBR_SHADER_NAME) return true;
+  if (material instanceof TexturedPBRMaterial && material.requiresGeneratedLobes) return true;
   return isTexturedPbrTextureSlotShaderActive(slot, material.shaderVariant);
 }
 
@@ -2465,6 +2466,7 @@ async function createMaterial(
       diffuseRoughnessTextureTexCoord: renderUvSlot(material.diffuseRoughness?.texture),
       bumpFactor: material.bump?.factor ?? 0,
       bumpTexture,
+      bumpTextureTransform: material.bump?.texture?.transform,
       bumpTextureTexCoord: renderUvSlot(material.bump?.texture),
       metallic: material.metallicFactor,
       roughness: material.roughnessFactor,
@@ -2475,6 +2477,7 @@ async function createMaterial(
       diffuseTransmissionTexture,
       diffuseTransmissionColorTexture,
       clearcoatNormalTexture,
+      clearcoatNormalScale: renderNormalMapScale(asset, material.clearcoat?.normalTexture),
       specularTexture,
       specularColorTexture,
       sheenColorTexture,
@@ -2535,6 +2538,7 @@ async function createMaterial(
       diffuseRoughnessTextureTexCoord: renderUvSlot(material.diffuseRoughness?.texture),
       bumpFactor: material.bump?.factor ?? 0,
       bumpTexture,
+      bumpTextureTransform: material.bump?.texture?.transform,
       bumpTextureTexCoord: renderUvSlot(material.bump?.texture)
     });
     return finishMaterial(runtimeMaterial);

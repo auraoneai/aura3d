@@ -48,7 +48,7 @@ const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
   "normal", "normalScale", "roughnessMap", "diffuseRoughnessMap", "bumpMap", "bumpFactor",
   "metalnessMap", "emissiveMap", "clearcoatMap",
   "clearcoatRoughnessMap", "clearcoatNormalMap", "clearcoatNormalScale", "sheenColorMap",
-  "sheenRoughnessMap", "iridescenceMap", "iridescenceThicknessMap", "anisotropyMap",
+  "sheenRoughnessMap", "iridescenceMap", "iridescenceThicknessMap",
   "specularIntensityMap", "specularColorMap", "transmissionMap", "thicknessMap",
   "texCoords", "texTransforms", "sampling", "slotSampling", "textureAnisotropy", "envMap"
 ];
@@ -66,7 +66,8 @@ const CUSTOM_MODEL_SHADER_KEYS = new Set([
   "glsl", "wgsl", "uniforms", "uniformAliases", "defines", "precision", "transparent", "depthWrite",
   "depthTest", "side", "blending", "fog", "patch", "receiveShadow", "castShadow",
   // The graph adapter supplies these paired programs internally.
-  "graphDepth", "graphSkinning", "graphStorage",
+  "graphDepth", "graphSkinning", "graphStorage", "depthStages", "skinningStages", "uniformGroups",
+  "requiredFeatures", "programRevision", "wgslPatch", "rawAttributes", "rawTransforms",
   // r187 parity (s04): per-material render state.
   "forceSinglePass", "shadowSide", "dithering", "toneMapped", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
   // r187 parity (s04b): the wireframe flag, set on the material the actor creates.
@@ -104,12 +105,16 @@ function modelMaterialTarget(target: unknown, index: number): ((name: string) =>
 
 function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly AuraModelMaterialOverride[] | undefined) {
   const material = node.material;
+  const hasReplacement = (slot: string): boolean =>
+    (slot === "baseColor" && material?.texture !== undefined) ||
+    (slot === "occlusion" && material?.occlusionMap !== undefined) ||
+    (slot === "anisotropy" && material?.anisotropyMap !== undefined);
   for (const key of UNSUPPORTED_MODEL_TEXTURE_OPTIONS) {
     // r187 parity (s08): the UV sets of displacementMap, alphaMap and lightMap are applied to imported materials.
     if (key === "envMap" && material?.envMap?.texture) continue;
-    if (key === "texCoords" && material?.texCoords !== undefined && Object.keys(material.texCoords).every((slot) => slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap" || (slot === "baseColor" && material.texture) || (slot === "occlusion" && material.occlusionMap))) continue;
-    if (key === "texTransforms" && material?.texTransforms && Object.keys(material.texTransforms).every(slot =>
-      (slot === "baseColor" && material.texture) || (slot === "occlusion" && material.occlusionMap))) continue;
+    if (key === "texCoords" && material?.texCoords && Object.keys(material.texCoords).every(slot =>
+      slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap" || hasReplacement(slot))) continue;
+    if (key === "texTransforms" && material?.texTransforms && Object.keys(material.texTransforms).every(hasReplacement)) continue;
     if (material?.[key] !== undefined) {
       modelOptionError(`model.material.${key} cannot replace or configure imported texture slots`);
     }
@@ -161,7 +166,7 @@ function customModelMaterialFactory(materialSpec: AuraMaterialSpec, name: string
   for (const [key, value] of Object.entries(materialSpec)) {
     // Whole-model clipping is attached to the render item separately; a slot
     // does not yet have a corresponding clipping attachment.
-    if (value !== undefined && key !== "kind" && key !== "custom" && key !== "name" && (slot || key !== "clipping")) {
+    if (value !== undefined && key !== "kind" && key !== "custom" && key !== "name" && key !== "allowOverride" && (slot || (key !== "clipping" && key !== "shadowLightIds"))) {
       customMaterialError(`model custom material field '${key}' is not applied; configure the shader through material.custom instead`);
     }
   }
@@ -176,7 +181,8 @@ function customModelMaterialFactory(materialSpec: AuraMaterialSpec, name: string
       throw error;
     }
     const material = createCustomShaderMaterial(spec, materialSpec.name ?? name);
-    if (context?.skinned && (!material.graphMaterial || !PortableShaderMaterial.hasGraphClippingContract(material))) {
+    if (context?.skinned && !(spec.skinningStages && material.graphSkinningShaderKeys && material.graphSkinningDepthShaderKeys)
+      && (!material.graphMaterial || !PortableShaderMaterial.hasGraphClippingContract(material))) {
       const error = new Error("MODEL_CUSTOM_MATERIAL_UNSUPPORTED: skinned custom shaders require certified paired forward/depth skinning variants with live palette bindings");
       Object.assign(error, { code: "MODEL_CUSTOM_MATERIAL_UNSUPPORTED" });
       try { material.dispose(); } catch (cleanupError) {
@@ -213,7 +219,11 @@ export function applyModelTintBridge(node: AuraModelNode): Record<string, unknow
     modelOptionError("model.materialOverrides must be an array");
   }
   if (node.material?.kind === "depth-preview") {
-    throw new Error("DEPTH_PREVIEW_MODEL_UNSUPPORTED: depth previews currently support primitives, not imported models");
+    if (!node.material.depthPreview) modelOptionError("missing depth preview range");
+    // Keep the imported surface so its skin, morphs, UVs and alpha mask survive.
+    // The normal override bridge still owns displacement, alpha maps and exempt custom slots.
+    const { kind: _kind, depthPreview, ...surface } = node.material;
+    return applyModelTintBridge({ ...node, material: { ...surface, side: depthPreview.side, depthWrite: true } });
   }
   if (node.material?.kind === "custom") {
     const name = `model(${node.name ?? node.asset.id}).material`;

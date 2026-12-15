@@ -1,3 +1,4 @@
+import { volumeProgramCode, type VolumeProgram } from "./shaders/volume/program.js";
 import { compileVolumeSample, type VolumeSampleGraph } from "./program/VolumeSampleGraph";
 import type { RenderDevice } from "./RenderDevice";
 import type { DepthClipRange, DepthConvention, DepthMode } from "./DepthConvention";
@@ -28,6 +29,7 @@ export interface VolumeRendererOptions extends ScalarVolumeData {
   readonly domain?: readonly [number, number];
   /** Raymarch transfer. Slices continue to use the transfer table. */
   readonly sampleGraph?: VolumeSampleGraph;
+  readonly program?: VolumeProgram;
   readonly transfer?: readonly VolumeTransferStop[];
   /** Samples per ray. Opacity is corrected for the resulting step length. */
   readonly sampleCount?: number;
@@ -230,7 +232,7 @@ export class VolumeRenderer {
     if (!gl || typeof gl.texImage3D !== "function" || typeof gl.createVertexArray !== "function") {
       throw new Error("VolumeRenderer: a WebGL2 context is required.");
     }
-    this.fragmentSource = volumeFragmentGlsl(options.sampleGraph);
+    this.fragmentSource = volumeFragmentGlsl(options.sampleGraph, options.program);
     this.gl = gl;
     this.device = device;
     this.maxVoxels = positiveInteger(options.maxVoxels ?? DEFAULT_MAX_VOXELS, MAX_VOXELS, "maxVoxels");
@@ -1265,7 +1267,8 @@ void main() {
   gl_Position = vec4(v_ndc, 0.0, 1.0);
 }`;
 
-export function volumeFragmentGlsl(graph?: VolumeSampleGraph): string {
+export function volumeFragmentGlsl(graph?: VolumeSampleGraph, program?: VolumeProgram): string {
+  const march = volumeProgramCode(program, false);
   const transfer = graph === undefined ? undefined : compileVolumeSample(graph, "glsl");
   return `#version 300 es
 precision highp float;
@@ -1404,13 +1407,15 @@ void main() {
   } else {
     float stepSize = (last - first) / float(u_steps);
     if (stepSize <= 0.0 || u_density <= 0.0) discard;
+    ${march.setup}
     for (int i = 0; i < 512; ++i) {
-      if (i >= u_steps || result.a >= 0.995) break;
+      if (i >= u_steps${march.guard}) break;
       float t = first + (float(i) + 0.5) * stepSize;
       vec3 point = origin + direction * t;
       if (!allowed(point)) continue;
+${march.select}${march.finish}
 ${transfer?.sample ?? `      vec4 color = colorAt(point);
-      float alpha = 1.0 - pow(max(1.0 - color.a, 0.0), stepSize * 128.0 * u_density);`}
+      float alpha = 1.0 - pow(max(1.0 - color.a, 0.0), ${program && program.type !== "composite" ? "" : "stepSize * 128.0 * "}u_density);`}
       if (alpha > 0.0 && hit < 0.0) hit = t;
       result.rgb += (1.0 - result.a) * alpha * color.rgb;
       result.a += (1.0 - result.a) * alpha;

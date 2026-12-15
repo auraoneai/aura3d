@@ -1,3 +1,5 @@
+import { GRAPH_CLIPPING_GLSL, GRAPH_CLIPPING_WGSL } from "./shaders/portableClipping";
+import { portableSurface } from "./shaders/portableSurface";
 import { depthBindingError, isDepthBindingKind, depthBindings } from "./DepthBinding";
 import { MAX_SHARED_UNIFORMS, type UniformsGroup } from "./UniformsGroup";
 import { Material, type MaterialUniformDescriptor, type MaterialUniformKind, type RenderState } from "./Material";
@@ -304,6 +306,8 @@ export class PortableShaderMaterial extends Material {
   get graphTransmission(): boolean {
     return !!this.graphLightingModel && this.sources.glsl.fragment.includes("uniform sampler2D u_graphBackdrop;");
   }
+  static readonly clippingChunks = Object.freeze({ glsl: GRAPH_CLIPPING_GLSL, wgsl: GRAPH_CLIPPING_WGSL });
+  static readonly surfaceChunks = portableSurface;
   readonly graphLightingModel: "metallic-roughness" | undefined;
   readonly graphMaterial: boolean;
   readonly graphDisplaced: boolean;
@@ -374,6 +378,11 @@ export class PortableShaderMaterial extends Material {
    * Rebuild the graph material to receive a camera-depth contact mask again. */
   get graphSourcesPristine(): boolean {
     return this.graphSourcesPristineValue;
+  }
+
+  /** A source replacement invalidates certification until the adapter rebuilds the paired programs. */
+  get pairedClipping(): boolean {
+    return graphClippingVerifiers.has(this) || !this.graphSourcesPristine;
   }
 
   /** Whether this adapter-issued graph still has its paired clipping stages. */
@@ -469,7 +478,7 @@ export class PortableShaderMaterial extends Material {
     this.shaderLibrary.replace(this.sourcePair(sources, bindings));
     this.sourcesValue = sources;
     this.bindings = bindings;
-    if (this.graphMaterial) {
+    if (this.graphMaterial || graphClippingVerifiers.has(this)) {
       this.graphSourcesPristineValue = false;
       graphClippingVerifiers.delete(this);
     }
@@ -586,8 +595,8 @@ function portableShaderKey(name: string): string {
 function portableKind(kind: PortableShaderUniformDescriptor["kind"]): PortableShaderBinding["kind"] {
   switch (kind) {
     case "float": case "i32": case "u32": case "bool": case "vec2": case "vec3": case "vec4": case "mat4": case "data":
-    case "textureCube": return "texture-cube";
     case "texture2d": case "texture2d-array": case "texture3d": return kind;
+    case "textureCube": return "texture-cube";
     case "depth2d": case "depth2d-array": case "depth-cube":
     case "depth2d-compare": case "depth2d-array-compare": case "depth-cube-compare": return kind;
     default: throw new Error(`Portable shader uniforms do not support ${String(kind)}; use a supported scalar/vector/matrix or texture kind`);
@@ -663,7 +672,8 @@ function referencedFrameBindings(sources: PortableShaderSources, uniforms: reado
 function portableBindings(sources: PortableShaderSources, uniforms: readonly PortableShaderUniform[]): readonly PortableShaderBinding[] {
   const frame = sources.wgsl?.raw ? [] : referencedFrameBindings(sources, uniforms);
   const bindings: PortableShaderBinding[] = [
-    ...(sources.wgsl?.raw ? [] : BUILTIN_BINDINGS).map((binding) => ({ ...binding })),
+    ...(sources.wgsl?.raw ? (sources.wgsl.rawTransforms ?? []).map(name => ({ name, kind: "mat4" as const, required: true }))
+      : BUILTIN_BINDINGS.map((binding) => ({ ...binding }))),
     ...frame.filter((binding) => !isFrameTexture(binding.kind)).map((binding) => ({ ...binding })),
     ...uniforms.map(({ name, kind, required, arrayLength, dataType }) => ({
       name, kind: portableKind(kind), required,
@@ -694,9 +704,17 @@ function validatePortableShaderSources(
   marker: string
 ): readonly string[] {
   const diagnostics: string[] = [];
-  const names = new Set<string>();
+  const names = new Set<string>(sources.wgsl?.rawTransforms ?? []);
+  if (sources.wgsl?.raw) {
+    for (const stage of ["vertex", "fragment"] as const) {
+      if (!sources.glsl?.[stage]?.trim()) diagnostics.push("Missing raw GLSL " + stage + " stage");
+      if (!sources.wgsl[stage]?.trim()) diagnostics.push("Missing raw WGSL " + stage + " stage");
+    }
+  }
   for (const uniform of uniforms) {
-    if (!/^u_[A-Za-z0-9_]+$/.test(uniform.name)) diagnostics.push(`Uniform ${uniform.name} must be a valid u_-prefixed identifier`);
+    if (sources.wgsl?.raw) {
+      if (!/^[A-Za-z_]\w*$/.test(uniform.name) || /^(gl_|__|_$)/.test(uniform.name)) diagnostics.push("Invalid raw uniform " + uniform.name);
+    } else if (!/^u_[A-Za-z0-9_]+$/.test(uniform.name)) diagnostics.push(`Uniform ${uniform.name} must be a valid u_-prefixed identifier`);
     if (names.has(uniform.name) || (!sources.wgsl?.raw && BUILTIN_BINDINGS.some((binding) => binding.name === uniform.name))) diagnostics.push(`Duplicate or reserved uniform: ${uniform.name}`);
     if (!sources.wgsl && uniform.kind === "data") diagnostics.push(`GLSL data uniform ${uniform.name} requires a portable WGSL schema`);
     names.add(uniform.name);
@@ -746,7 +764,7 @@ function portableUniformValueDiagnostic(descriptor: PortableShaderUniformDescrip
   if (descriptor.kind === "texture2d" || descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || descriptor.kind === "textureCube" || isDepthBindingKind(descriptor.kind)) {
     if (!isTextureBinding(value)) return `Portable uniform ${descriptor.name} must be ${descriptor.kind}`;
     if (value.texture && descriptor.kind === "texture2d-array" && value.texture.dimension !== "2d-array") return `Portable uniform ${descriptor.name} must be a 2d-array texture`;
-    if (value.texture && descriptor.kind === "textureCube" && value.texture.dimension !== "cube") return `Portable uniform ${descriptor.name} must be a cube texture`;
+    if (value.texture && descriptor.kind === "textureCube" && (value.texture.dimension !== "cube" || value.texture.format === "depth24")) return `Portable uniform ${descriptor.name} must be a color cube texture`;
     if (value.texture && descriptor.kind === "texture3d" && value.texture.dimension !== "3d") return `Portable uniform ${descriptor.name} must be a 3d texture`;
     if (value.texture && isDepthBindingKind(descriptor.kind)) {
       const error = depthBindingError(descriptor.kind, value);

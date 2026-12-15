@@ -230,7 +230,7 @@ function graphSkinningDepthKey(source: RenderItem, material: GraphDepthMaterial,
 function depthUsesGeometryMatrix(source: RenderItem): boolean {
   const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
   return customDepthShaderKeyOf(source.material) === undefined
-    || (base instanceof PortableShaderMaterial && base.graphMaterial && base.graphSourcesPristine);
+    || (base instanceof PortableShaderMaterial && (base.graphMaterial || base.pairedClipping) && base.graphSourcesPristine);
 }
 
 const depthDegradedWarned = new Set<string>();
@@ -368,7 +368,7 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
       const geometryFeatures = featuresForGeometry(materialFeatures, has);
       const map = geometryFeatures.maps.baseColor;
       if (map) features["prd02.depthAlphaMap"] = map.uvSet;
-      if (geometryFeatures.vertexColors || (materialFeatures.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, device))) {
+      if (geometryFeatures.vertexColors || (materialFeatures.vertexColorMode !== "off" && materialFeatures.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, device))) {
         features["prd02.depthAlphaVertex"] = true;
       }
       if (instanceAlpha) {
@@ -554,7 +554,7 @@ export function assertDepthClippingSupported(source: RenderItem, clip: ClippingB
     throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", { label: source.label });
   }
   const graph = base as GraphDepthMaterial | undefined;
-  if (graph?.graphMaterial) {
+  if (graph && (graph.graphMaterial || (base instanceof PortableShaderMaterial && base.pairedClipping))) {
     if (!PortableShaderMaterial.hasGraphClippingContract(graph)) {
       throw new RenderDeviceError("The graph does not provide a certified depth clipping program", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label });
     }
@@ -1326,12 +1326,12 @@ export class DepthPass extends BaseRenderPass {
     if (graphMaterial?.graphRequiresWebGPU && device.kind !== "webgpu") {
       throw new RenderDeviceError("Shader graph storage resources require WebGPU", "GRAPH_STORAGE_BACKEND_UNSUPPORTED", { label: source.label });
     }
-    if (source.skinning && graphMaterial?.graphMaterial && !sourceBase?.disposed) {
+    if (source.skinning && (graphMaterial?.graphMaterial || graphMaterial?.graphSkinningDepthShaderKeys) && !sourceBase?.disposed) {
       const inputs = graphDepthJointInputs(source, device);
       validateGraphDepthSkinning(source);
       customKey = graphSkinningDepthKey(source, graphMaterial, inputs);
     }
-    if (clip.groups.length > 0 && graphMaterial?.graphMaterial
+    if (clip.groups.length > 0 && (graphMaterial?.graphMaterial || (sourceBase instanceof PortableShaderMaterial && sourceBase.pairedClipping))
       && (!PortableShaderMaterial.hasGraphClippingContract(graphMaterial)
         || (customKey !== undefined && !PortableShaderMaterial.hasGraphClippingContract(graphMaterial, customKey, "depth")))) {
       throw new RenderDeviceError("The selected graph depth shader does not preserve clipping", "DEPTH_CLIPPING_PROGRAM_UNSUPPORTED", { label: source.label, key: customKey });
@@ -1788,6 +1788,7 @@ export class DepthPass extends BaseRenderPass {
           ...(drawRange.start > 0 ? { firstIndex: drawRange.start } : {})
         });
       }
+      if (base instanceof PortableShaderMaterial) base.uniformGroups.forEach((group, index) => group.bind(device, index));
       if (portableUniforms.size) {
         if (device.kind !== "webgpu" || !device.drawPortable) {
           throw new RenderDeviceError("Portable depth submission is unavailable", "PORTABLE_UNIFORM_BACKEND_UNSUPPORTED", { label: caster.label });

@@ -266,3 +266,31 @@ describe("frame-owned transmission capture", () => {
     contributor.dispose();
   });
 });
+
+describe("per-view effective dispersion", () => {
+  it.each([[0, [1.5]], [8, [1.4, 1.5, 1.6]], [40, [1, 1.5, 2]]] as const)("resolves dispersion %s after capture", (strength, bands) => {
+    const params: Record<string, number> = { u_ior: 1.5, u_dispersion: strength, u_volumeThicknessFactor: 1.2, u_transmissionFactor: 1 };
+    const frame = context(fakeDevice(), { view: "left", items: [{ material: { getParameter: (name: string) => params[name] } }] });
+    expect(prd04TransmissionDiagnostics(frame).dispersion?.[0]?.activeBands).toBe(0);
+    const contributor = new TransmissionFrameContributor();
+    capture(contributor, frame);
+    expect(prd04TransmissionDiagnostics(frame)).toMatchObject({
+      viewId: "left", targetActive: true,
+      dispersion: [{ activeBands: bands.length, bandIors: bands, neutralizedBy: strength ? [] : ["zero-dispersion"] }]
+    });
+    params.u_volumeThicknessFactor = 0;
+    expect(prd04TransmissionDiagnostics(frame).dispersion?.[0]?.neutralizedBy).toContain("zero-thickness");
+    releaseTransmissionFrame(frame);
+    expect(prd04TransmissionDiagnostics(frame).dispersion?.[0]?.activeBands).toBe(0);
+  });
+
+  it("does not revive an explicitly disabled factor from a map", () => {
+    const texture = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 0, 0, 255]) });
+    const params = new Map<string, unknown>([["u_transmissionFactor", 0], ["u_dispersion", 8],
+      ["u_transmissionTexture", new TextureBinding({ name: "u_transmissionTexture", texture })]]);
+    const frame = context(fakeDevice(), { items: [{ material: { getParameter: (name: string) => params.get(name) } }] });
+    expect(new TransmissionFrameContributor().passes("transmission", frame)).toEqual([]);
+    expect(prd04TransmissionDiagnostics(frame).dispersion?.[0]?.neutralizedBy).toContain("transmission-disabled");
+    texture.dispose();
+  });
+});

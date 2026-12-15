@@ -36,7 +36,7 @@ void main() {
 }
 
 /** Built-in fragment entry points return either a vec4 or an MRT struct whose first field is color. */
-export function applyOutputWgsl(fragment: string, statements?: string): string {
+export function applyOutputWgsl(fragment: string, statements?: string, world?: string): string {
   if (!statements) return fragment;
   const entry = fragment.indexOf("@fragment");
   const start = fragment.indexOf("{", entry);
@@ -46,11 +46,12 @@ export function applyOutputWgsl(fragment: string, statements?: string): string {
   const field = /->\s*Generated(?:Ssr|DepthCoverage|LogDepth)Output\b/.test(signature) ? ".color" : "";
   if (!field && !/->\s*@location\(0\)\s*vec4(?:f|<f32>)/.test(signature)) throw new Error("Unsupported WGSL output type");
   const body = fragment.slice(start, end);
+  const worldArg = world && statements.includes("a3dWorld") ? world : undefined;
   const patched = body.replace(/\breturn\s+([^;]+);/g, (_, result: string) =>
-    `{ var a3dResult = ${result}; a3dResult${field} = a3dTemplateColor(a3dResult${field}); return a3dResult; }`);
+    `{ var a3dResult = ${result}; a3dResult${field} = a3dTemplateColor(a3dResult${field}${worldArg ? ", " + worldArg : ""}); return a3dResult; }`);
   if (body === patched) throw new Error("Missing WGSL output return");
   return fragment.slice(0, start) + patched + fragment.slice(end) + `
-fn a3dTemplateColor(inputColor: vec4f) -> vec4f {
+fn a3dTemplateColor(inputColor: vec4f${worldArg ? ", a3dWorld: vec3f" : ""}) -> vec4f {
   var color = inputColor;
   ${statements}
   return color;

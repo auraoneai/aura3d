@@ -1504,6 +1504,7 @@ export async function upgradeProductionPrimitiveResource(
       color: [scalars.baseColor[0], scalars.baseColor[1], scalars.baseColor[2], scalars.opacity],
       renderState: productionPrimitiveRenderState(node, scalars.opacity)
     }) : new TexturedPBRMaterial({
+      vertexColors: spec?.vertexColors,
       name: productionPrimitiveMaterialLabel("a3d-production-textured-primitive", node, resource.name),
       ...(qrMaterials ? { hardwareWrap: true } : {}),
       fog: spec?.fog,
@@ -1520,7 +1521,7 @@ export async function upgradeProductionPrimitiveResource(
       occlusionStrength: clamp01(spec?.occlusionStrength ?? 1),
       clearcoatFactor: scalars.clearcoat,
       clearcoatRoughnessFactor: clamp01(spec?.clearcoatRoughness ?? 0.34),
-      clearcoatNormalScale: Math.max(0, spec?.clearcoatNormalScale ?? 1),
+      clearcoatNormalScale: spec?.clearcoatNormalScale ?? 1,
       ...extensionOptions,
       // No authored sheen: no sheen factors, so the program carries no sheen lobe (a sheen map still selects it).
       ...(primitiveCarriesSheen(scalars.sheenColor, spec?.sheenRoughness) ? { sheenColorFactor: [scalars.sheenColor[0], scalars.sheenColor[1], scalars.sheenColor[2]], sheenRoughnessFactor: clamp01(spec?.sheenRoughness ?? 0.3) } : {}),

@@ -42,6 +42,9 @@ export interface RenderItem {
   readonly conditionalLine?: import("../forward/ConditionalLine").ConditionalLine;
   readonly geometry: Geometry;
   readonly material?: RenderMaterial;
+  /** Use the regular surface vertex and discard stages, then emit linear view depth. */
+  readonly depthOutput?: { readonly near: number; readonly far: number; readonly packing: "normalized" | "packed" };
+  readonly shadowLightIds?: readonly string[];
   /**
    * Per-surface selective-bloom weight. The default is 1; the renderer clamps
    * finite values to [0, 2]. This is draw data, not an HDR alpha/coverage value.

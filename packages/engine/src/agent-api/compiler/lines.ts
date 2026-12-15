@@ -1,4 +1,8 @@
 import { drawStateOf } from "../sceneMath.js";
+import { billboardMaps } from "./billboardMaps.js";
+import { pointQuads } from "./pointQuads.js";
+import { billboardMaterial, billboardPars, pointVertexEnd, pointVertexPars } from "./shaders/billboards.js";
+import { surfaceOutputs } from "../nodes/depthPreviewTarget.js";
 import { compilePrimitiveControl } from "../nodes/primitiveGraph.js";
 // threejs-parity lane L6 (docs/workflows/threejs-parity-gaps.md §5.6):
 // C-36 node handlers for `kind: "line" | "points" | "sprite"` (SG-06/07/08,
@@ -23,15 +27,11 @@ import { compilePrimitiveControl } from "../nodes/primitiveGraph.js";
 
 import {
   Geometry,
-  IndexBuffer,
   ScreenSpaceLineMaterial,
-  Texture,
-  TextureBinding,
   UnlitMaterial,
   VertexBuffer,
   VertexFormat,
   createSpriteQuadGeometry,
-  generateProceduralMaterialTexture,
   isTextureBinding,
   type RenderItem,
   type RenderMaterial
@@ -39,7 +39,7 @@ import {
 import { registerShaderChunk, registerStaticForwardShaderFeature, type ShaderFeature, type ShaderFeatureSelectInput } from "@aura3d/rendering/contracts";
 import type { NodeHandler, SceneCompileContext } from "../../contracts/compiler.js";
 import type { RenderState } from "@aura3d/rendering";
-import type { AuraLineNode, AuraMaterialSpec, AuraMaterialTextureInput, AuraPointsNode, AuraSpriteNode, AuraRuntimeNodeHandle, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
+import type { AuraLineNode, AuraMaterialSpec, AuraPointsNode, AuraSpriteNode, AuraRuntimeNodeHandle, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { normalizeGeometryAttributes } from "../RootGeometry.js";
 import { runtimeNodeEffectiveVisibility, runtimeNodeQueryState } from "../app/runtimeNodes.js";
@@ -70,20 +70,26 @@ const SPRITE_VERTEX_END = "a3d_prd15_sprite_vertex_end";
 const POINT_ATTENUATE_BIT = 1;
 const POINT_MAP_BIT = 2;
 const POINT_ROUND_BIT = 4;
+const POINT_QUAD_BIT = 8;
+const POINT_UNCAPPED_BIT = 16;
+const BILLBOARD_MASK_BIT = 32;
+const POINT_TRANSFORM_BIT = 64;
+const POINTS_VERTEX_PARS = "a3d_prd15_points_vertex_pars";
 
 const parityPointsFeature: ShaderFeature = {
   id: "prd15.parityPoints",
   owner: "prd15",
   flag: L6_FLAG,
-  hooks: ["fragment:pars", "vertex:end", "fragment:material"],
-  chunks: [POINTS_PARS, POINTS_VERTEX_END, POINTS_MATERIAL],
+  hooks: ["vertex:pars", "fragment:pars", "vertex:end", "fragment:material"],
+  chunks: [POINTS_VERTEX_PARS, POINTS_PARS, POINTS_VERTEX_END, POINTS_MATERIAL],
   select(input: ShaderFeatureSelectInput) {
     const material = input.item.material as RenderMaterial | undefined;
     const get = (name: string): unknown => (material as { getParameter?: (n: string) => unknown } | undefined)?.getParameter?.(name);
-    // The sprite material shares UnlitMaterial — never let the billboard quad
-    // take the gl_PointCoord path.
-    if (get("u_spriteMode") === 1) return undefined;
-    let bits = 0;
+    let bits = isTextureBinding(get("u_billboardMask")) ? BILLBOARD_MASK_BIT : 0;
+    if (get("u_spriteMode") === 1) return bits || undefined;
+    if (get("u_pointTransformed") === 1) bits |= POINT_TRANSFORM_BIT;
+    if (get("u_pointQuad") === 1) bits |= POINT_QUAD_BIT;
+    if (get("u_pointUncapped") === 1) bits |= POINT_UNCAPPED_BIT;
     if (get("u_pointSizeAttenuation") === 1) bits |= POINT_ATTENUATE_BIT;
     if (isTextureBinding(get("u_pointMap"))) bits |= POINT_MAP_BIT;
     if (get("u_roundPoints") === 1) bits |= POINT_ROUND_BIT;
@@ -93,6 +99,10 @@ const parityPointsFeature: ShaderFeature = {
     const bits = typeof value === "number" ? value : 0;
     const out: Record<string, string | number | true> = { A3D_PARITY_POINTS: 1 };
     if (bits & POINT_ATTENUATE_BIT) out.A3D_PARITY_POINT_ATTENUATION = 1;
+    if (bits & POINT_TRANSFORM_BIT) out.A3D_POINT_TRANSFORM = 1;
+    if (bits & POINT_QUAD_BIT) out.A3D_POINT_QUAD = 1;
+    if (bits & POINT_UNCAPPED_BIT) out.A3D_POINT_UNCAPPED = 1;
+    if (bits & BILLBOARD_MASK_BIT) out.A3D_BILLBOARD_MASK = 1;
     if (bits & POINT_MAP_BIT) out.A3D_PARITY_POINT_MAP = 1;
     if (bits & POINT_ROUND_BIT) out.A3D_PARITY_POINT_ROUND = 1;
     return out;
@@ -126,40 +136,10 @@ function registerParityShaderFeatures(): void {
   if (shaderFeaturesRegistered) return;
   shaderFeaturesRegistered = true;
 
-  registerShaderChunk({
-    name: POINTS_PARS,
-    owner: "prd15",
-    stage: "fragment",
-    glsl: `#ifdef A3D_PARITY_POINT_MAP\nuniform sampler2D u_pointMap;\n#endif`
-  });
-  registerShaderChunk({
-    name: POINTS_VERTEX_END,
-    owner: "prd15",
-    stage: "vertex",
-    // three.js PointsMaterial.sizeAttenuation: size · pixelRatio · (0.5·CSS height ÷ view depth), which is
-    // size · (0.5·device height ÷ view depth). u_pointSize carries the bare `size` here;
-    // u_resolutionFarTime.y is the render-target height in device px.
-    // The cap (default 12% of the render-target height) and the near cull keep a point that passes close to the camera, or a
-    // huge authored size, from becoming a screen-filling disc on GPUs that allow very large point sizes.
-    glsl: `#ifdef A3D_PARITY_POINT_ATTENUATION
-{
-  float a3dPointPx = u_pointSize * (0.5 * u_resolutionFarTime.y) / max(gl_Position.w, 1e-3);
-  gl_PointSize = min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y);
-  if (gl_Position.w < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-}
-#endif`
-  });
-  registerShaderChunk({
-    name: POINTS_MATERIAL,
-    owner: "prd15",
-    stage: "fragment",
-    glsl: `#ifdef A3D_PARITY_POINT_MAP
-a3dBaseColor *= texture(u_pointMap, gl_PointCoord);
-#endif
-#ifdef A3D_PARITY_POINT_ROUND
-if (length(gl_PointCoord - vec2(0.5)) > 0.5) discard;
-#endif`
-  });
+  registerShaderChunk({ name: POINTS_VERTEX_PARS, owner: "prd15", stage: "vertex", glsl: pointVertexPars });
+  registerShaderChunk({ name: POINTS_PARS, owner: "prd15", stage: "fragment", glsl: billboardPars });
+  registerShaderChunk({ name: POINTS_VERTEX_END, owner: "prd15", stage: "vertex", glsl: pointVertexEnd });
+  registerShaderChunk({ name: POINTS_MATERIAL, owner: "prd15", stage: "fragment", glsl: billboardMaterial });
   registerShaderChunk({
     name: SPRITE_PARS,
     owner: "prd15",
@@ -245,6 +225,10 @@ function canvasDpr(ctx: SceneCompileContext): number {
 }
 
 interface ParityRecord {
+  maps?: ReturnType<typeof billboardMaps>;
+  quads?: Geometry;
+  quadRevision?: number;
+  quadCount?: number;
   graphControl?: ReturnType<typeof compilePrimitiveControl>;
   readonly geometry: Geometry;
   material: UnlitMaterial | ScreenSpaceLineMaterial;
@@ -266,6 +250,8 @@ function makeRecord(geometry: Geometry, material: UnlitMaterial | ScreenSpaceLin
     lineSegments,
     lastDistanceMatrix,
     dispose() {
+      this.maps?.dispose();
+      this.quads?.dispose();
       geometry.dispose();
       this.material.dispose();
     }
@@ -373,7 +359,7 @@ interface LineData {
   readonly indices?: readonly number[];
 }
 
-function segmentsForData(data: LineData, mode: AuraLineNode["line"], label: string): LineSegment[] {
+function segmentsForData(data: LineData, mode: AuraLineNode["line"], label: string, join?: AuraLineNode["join"]): LineSegment[] {
   const order = data.indices ?? data.positions.map((_, i) => i);
   const positions = order.map((i) => {
     const point = data.positions[i];
@@ -384,6 +370,7 @@ function segmentsForData(data: LineData, mode: AuraLineNode["line"], label: stri
   if (positions.length !== 0 && positions.length < (mode === "loop" ? 3 : 2)) throw new Error(`${label} has too few points`);
   if (mode === "segments" && positions.length % 2) throw new Error(`${label} requires an even number of points`);
   return lineSegmentPairs(mode, positions.length).map(([start, end]) => ({
+    ...(mode === "fat" && join ? { join, joinStart: start !== 0, joinEnd: end !== positions.length - 1 } : {}),
     ...(data.distances ? { startDistance: data.distances[order[start]!]!, endDistance: data.distances[order[end]!]! } : {}),
     start: positions[start]!,
     end: positions[end]!,
@@ -461,47 +448,6 @@ function withWorldDistances(segments: readonly LineSegment[], matrix: Float32Arr
   });
 }
 
-/**
- * Best-effort compile-time texture resolution (SG-07/SG-08):
- *  - `aura-procedural-texture` specs rasterize through
- *    `generateProceduralMaterialTexture` (exported by `@aura3d/rendering`).
- *  - `aura-texture-ref`/`aura-asset-ref` resolve through the async texture
- *    pipeline owned by lanes L4/L7 — until that seam lands the ref degrades to
- *    a recorded `option-ignored` (never a silent wrong-texture draw). A live
- *    `Texture` instance smuggled on the ref is honoured for tests/fixtures.
- */
-function resolveParityMapTexture(
-  input: AuraMaterialTextureInput | undefined,
-  ctx: SceneCompileContext,
-  nodeId: string,
-  slotLabel: string
-): Texture | undefined {
-  if (input === undefined) return undefined;
-  const maybe = input as { readonly kind?: string; readonly texture?: unknown };
-  if (maybe.texture instanceof Texture) return maybe.texture;
-  if (maybe.kind === "aura-procedural-texture") {
-    const spec = input as { readonly texture: string; readonly scale: number; readonly strength: number; readonly contrast?: number; readonly direction?: AuraVec3 };
-    try {
-      const generated = generateProceduralMaterialTexture(spec.texture as Parameters<typeof generateProceduralMaterialTexture>[0], {
-        scale: spec.scale,
-        strength: spec.strength,
-        ...(spec.contrast !== undefined ? { contrast: spec.contrast } : {}),
-        ...(spec.direction !== undefined ? { direction: spec.direction } : {})
-      });
-      return new Texture({ width: generated.width, height: generated.height, data: generated.data, colorSpace: "srgb", label: `${nodeId}-${slotLabel}` });
-    } catch (error) {
-      ctx.degrade({ code: "option-ignored", nodeId, message: `${slotLabel} procedural map failed to rasterize: ${error instanceof Error ? error.message : String(error)}` });
-      return undefined;
-    }
-  }
-  ctx.degrade({
-    code: "option-ignored",
-    nodeId,
-    message: `${slotLabel} map refs (aura-asset-ref / aura-texture-ref) resolve through the async texture pipeline (lane L4/L7) — pass an aura-procedural-texture spec for compile-time maps`
-  });
-  return undefined;
-}
-
 function runtimeIdOf(node: { readonly runtime?: { readonly id?: string }; readonly name?: string }): string {
   return node.runtime?.id ?? node.name ?? "anonymous";
 }
@@ -525,6 +471,7 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
     return new ScreenSpaceLineMaterial({
       fog: node.material?.fog,
       ...(node.nodes ? { nodes: node.nodes } : {}),
+      cap: node.cap,
       name: `${label}.fat`, color: rgba, width: width ?? 1,
       worldUnits: node.worldUnits === true,
       resolution: [Math.max(1, mountCanvas(ctx).width ?? 1), Math.max(1, mountCanvas(ctx).height ?? 1)],
@@ -597,7 +544,7 @@ function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial
   if (node.explicitDistances && node.distances?.length !== positions.length) throw new Error(`${label} distances must match positions length`);
   const data = initial ?? { positions, colors: node.linearColors ?? node.colors?.map(parseAuraColor),
     distances: node.explicitDistances ? node.distances : undefined };
-  const segmentsList = segmentsForData(data, node.line, label);
+  const segmentsList = segmentsForData(data, node.line, label, style.join ?? (style.cap ? "round" : undefined));
   validateLineDashOptions(style, label);
   validateLineStrokeOptions(style, label);
   const dashed = style.dashed === true || (style.dashSize ?? 0) > 0;
@@ -695,7 +642,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
       // Query snapshots incorporate queued writes after setGeometry. Before a
       // query snapshot exists, replay the handle's copied writes on our data.
       if (!query?.geometry && updates.length) data = applyLineUpdates(data, updates);
-      const segments = segmentsForData(data, lineNode.line, record.label);
+      const segments = segmentsForData(data, lineNode.line, record.label, lineNode.join ?? (lineNode.cap ? "round" : undefined));
       const matrix = modelMatrixFor(lineNode, handle);
       if (record.kind === "fat") {
         record.geometry.updateScreenSpaceLineSegments(withWorldDistances(segments, matrix));
@@ -807,7 +754,6 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
         ? vertexColorsGeometry(positions, n.colors as readonly string[], "points", label)
         : Geometry.points(positions);
     }
-    const map = resolveParityMapTexture(n.map, ctx, runtimeIdOf(n), "points.map");
     const rgba = materialRgba(n.material, [1, 1, 1, 1]);
     const material = new UnlitMaterial({
       fog: n.material?.fog,
@@ -818,13 +764,14 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
       pointMaxScreen: n.maxScreen,
       alphaTest: n.alphaTest ?? graph?.graph.alphaTest,
       vertexColors: hasColors,
-      map: map ? new TextureBinding({ name: "u_pointMap", texture: map }) : undefined,
       renderState: graph
         ? { blend: n.transparent ?? graph.transparent, depthWrite: n.material?.depthWrite ?? !graph.transparent, depthTest: n.material?.depthTest ?? true }
-        : transparentRenderState(n.material, n.transparent)
+        : transparentRenderState(n.material, n.transparent ?? (n.alphaMap && !n.alphaTest ? true : undefined))
     });
     const record = makeRecord(geometry, material, "points", label);
     record.graphControl = graphControl;
+    record.maps = billboardMaps(material, false, runtimeIdOf(n), ctx);
+    record.maps.update(n.map, n.alphaMap);
     pointsRecords.set(node, record);
     out.feature("vfx.parityLines");
   },
@@ -840,18 +787,33 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
     const frame = record.graphControl?.(_timeSeconds);
     if (frame && frame.sizeOrAngle <= 0) return;
     if (frame) record.material.setParameter("u_baseColor", frame.rgba);
-    record.material.setParameter("u_pointSize", (frame?.sizeOrAngle ?? n.size ?? 1) * (attenuated ? 1 : canvasDpr(ctx)));
+    record.maps?.update(n.map, n.alphaMap);
+    const size = (frame?.sizeOrAngle ?? n.size ?? 1) * (attenuated ? 1 : canvasDpr(ctx));
+    record.material.setParameter("u_pointSize", size);
     const materialClipping = materialClippingFor(n, handle);
     // A stream draws only its committed prefix; zero points draws nothing (the range is a draw-count change, never a rebuild).
     const streamCount = n.stream ? pointStreamControllerFor(n.stream)?.drawCount : undefined;
     if (streamCount === 0) return;
+    const count = streamCount ?? record.geometry.vertexBuffer.vertexCount;
+    const nativeQuad = (ctx.renderer as { device?: { kind?: string } } | undefined)?.device?.kind === "webgpu";
+    const expand = attenuated ? n.maxPointSize !== undefined : size > Math.min(n.maxPointSize ?? 64, 256);
+    const quad = expand && !nativeQuad;
+    if (record.material.getParameter("u_pointQuad") !== Number(quad)) record.material.setParameter("u_pointQuad", Number(quad));
+    const uncapped = expand && (!attenuated || n.maxScreen === undefined);
+    if (record.material.getParameter("u_pointUncapped") !== Number(uncapped)) record.material.setParameter("u_pointUncapped", Number(uncapped));
+    if (quad && (!record.quads || record.quadRevision !== record.geometry.vertexBuffer.revision || record.quadCount !== count)) {
+      record.quads = pointQuads(record.geometry, count, record.quads);
+      record.quadRevision = record.geometry.vertexBuffer.revision;
+      record.quadCount = count;
+    }
     out.addItems([
       {
-        geometry: record.geometry,
+        geometry: quad ? record.quads! : record.geometry,
+        ...(quad ? { frustumCulled: false } : {}),
         material: record.material,
         ...drawStateOf(node),
         ...(materialClipping ? { materialClipping } : {}),
-        ...(streamCount === undefined ? {} : { drawRange: { start: 0, count: streamCount } }),
+        ...(streamCount === undefined ? {} : { drawRange: { start: 0, count: streamCount * (quad ? 6 : 1) } }),
         modelMatrix: modelMatrixFor(n, handle),
         label: record.label
       } satisfies RenderItem
@@ -861,8 +823,12 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
     const record = pointsRecords.get(node);
     if (record) {
       const stream = (node as AuraPointsNode).stream;
-      if (stream) disposePointStreamController(stream);
-      else record.dispose();
+      if (stream) {
+        disposePointStreamController(stream);
+        record.maps?.dispose();
+        record.quads?.dispose();
+        record.material.dispose();
+      } else record.dispose();
       pointsRecords.delete(node);
     }
   }
@@ -885,27 +851,23 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
     const graphControl = graph && compilePrimitiveControl(graph, "sprite", color);
     const label = `l6.sprite.${runtimeIdOf(n)}`;
     const geometry = createSpriteQuadGeometry();
-    const map = resolveParityMapTexture(n.map, ctx, runtimeIdOf(n), "sprite.map");
     const material = new UnlitMaterial({
       fog: n.material?.fog,
       name: label,
       color: [color[0], color[1], color[2], rgba[3]],
       spriteMode: true,
-      alphaTest: graph?.graph.alphaTest,
+      alphaTest: n.material?.alphaCutoff ?? graph?.graph.alphaTest,
       spriteCenter: n.center,
       spriteRotation: n.spriteRotation,
       spriteSizeAttenuation: n.sizeAttenuation !== false,
       renderState: graph
         ? { blend: graph.transparent, depthWrite: n.material?.depthWrite ?? !graph.transparent, depthTest: n.material?.depthTest ?? true }
-        : transparentRenderState(n.material, undefined)
+        : transparentRenderState(n.material, (n.map || n.alphaMap) && !n.alphaTest ? true : undefined)
     });
-    // Sprite maps ride the standard baseColor slot (USE_BASE_COLOR_MAP,
-    // sampled at v_uv) — never the gl_PointCoord point map.
-    if (map) {
-      material.setParameter("u_baseColorTexture", new TextureBinding({ name: "u_baseColorMap", texture: map }));
-    }
     const record = makeRecord(geometry, material, "sprite", label);
     record.graphControl = graphControl;
+    record.maps = billboardMaps(material, true, runtimeIdOf(n), ctx);
+    record.maps.update(n.map, n.alphaMap);
     spriteRecords.set(node, record);
     out.feature("vfx.parityLines");
   },
@@ -913,6 +875,8 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
     const record = spriteRecords.get(node);
     if (!record) return;
     if (!isVisible(node as AuraSpriteNode, handle)) return;
+    const sprite = node as AuraSpriteNode;
+    record.maps?.update(sprite.map, sprite.alphaMap);
     const frame = record.graphControl?.(_timeSeconds);
     // A flattened group may have captured a copy before the live handle edited the source.
     const current = handle && "snapshot" in handle ? runtimeNodeQueryState(handle) : undefined;
@@ -928,6 +892,7 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
         geometry: record.geometry,
         material: record.material,
         ...drawStateOf(node),
+        ...surfaceOutputs((node as AuraSpriteNode).material),
         ...(materialClipping ? { materialClipping } : {}),
         modelMatrix: modelMatrixFor(node as AuraSpriteNode, handle),
         label: record.label

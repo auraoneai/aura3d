@@ -225,6 +225,7 @@ export function coalesceStaticPrimitiveRenderItems(
       item.inheritedClipping !== undefined ||
       item.globalClipping !== undefined ||
       item.materialClipping !== undefined ||
+      item.depthOutput !== undefined ||
       item.cubeCameraEnvMap !== undefined ||
       item.environmentCube !== undefined ||
       item.shadowGeometry !== undefined ||

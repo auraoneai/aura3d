@@ -254,7 +254,7 @@ export function applyForwardShadowMapUniforms(
   }
   const filterKernel = applyShadowPcfTapTier(shadowMap.filterKernel ?? DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, shadowMap.pcfTapTier);
   const pcfSamples = packForwardShadowPcfSamples(filterKernel, item.label);
-  const shadowed = !receiveShadowDisabled(item);
+  const shadowed = !receiveShadowDisabled(item) && (!item.shadowLightIds || item.shadowLightIds.includes(shadowMap.lightId ?? "directional"));
   uniforms.set("u_shadowMapTexture", shadowMap.texture);
   uniforms.set("u_shadowMapEnabled", shadowed ? 1 : 0);
   uniforms.set("u_shadowMapMatrix", toMat4Uniform(shadowMap.lightMatrix, "shadowMap.lightMatrix", item.label));
@@ -400,7 +400,7 @@ export function applyForwardPointShadowMapUniforms(
     });
   }
   const filterKernel = applyShadowPcfTapTier(pointShadowMap.filterKernel ?? DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, pcfTapTier);
-  const pointShadowed = !receiveShadowDisabled(item);
+  const pointShadowed = !receiveShadowDisabled(item) && (!item.shadowLightIds || item.shadowLightIds.includes(pointShadowMap.lightId ?? "point"));
   uniforms.set("u_pointShadowMapTexture", pointShadowMap.texture);
   uniforms.set("u_pointShadowMapEnabled", pointShadowed ? 1 : 0);
   uniforms.set("u_pointShadowLightPosition", pointShadowMap.lightPosition);
@@ -526,7 +526,7 @@ export function applyForwardSpotShadowMapUniforms(
     });
   }
   const filterKernel = applyShadowPcfTapTier(spotShadowMap.filterKernel ?? DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, pcfTapTier);
-  const spotShadowed = !receiveShadowDisabled(item);
+  const spotShadowed = !receiveShadowDisabled(item) && (!item.shadowLightIds || item.shadowLightIds.includes(spotShadowMap.lightId ?? "spot"));
   uniforms.set("u_spotShadowMapTexture", spotShadowMap.texture);
   uniforms.set("u_spotShadowMapEnabled", spotShadowed ? 1 : 0);
   uniforms.set("u_spotShadowLightPosition", spotShadowMap.lightPosition);

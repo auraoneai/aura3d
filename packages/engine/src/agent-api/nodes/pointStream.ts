@@ -26,7 +26,11 @@ export interface AuraPointStreamSpec {
   readonly sizeAttenuation?: boolean;
   /** Maximum attenuated diameter as a fraction of target height, (0, 1]. Default 0.12. */
   readonly maxScreen?: number;
+  /** Device-pixel limit for native points. Explicit limits use quads for depth-dependent sizes. */
+  readonly maxPointSize?: number;
   readonly map?: AuraMaterialTextureInput;
+  /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
+  readonly alphaMap?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;
   readonly material?: AuraMaterialSpec;
@@ -126,8 +130,11 @@ function assertSpec(spec: AuraPointStreamSpec): void {
   if (spec.maxScreen !== undefined && (!Number.isFinite(spec.maxScreen) || spec.maxScreen <= 0 || spec.maxScreen > 1 || Math.fround(spec.maxScreen) === 0)) {
     throw new RangeError("points.stream maxScreen must be in (0, 1].");
   }
+  if (spec.maxPointSize !== undefined && (!Number.isFinite(spec.maxPointSize) || spec.maxPointSize <= 0)) {
+    throw new RangeError("points maxPointSize must be positive and finite");
+  }
   const size = spec.size ?? 1;
-  if (!Number.isFinite(size) || size <= 0) throw new Error("points size must be a positive finite number (GL clamps oversize to ALIASED_POINT_SIZE_RANGE)");
+  if (!Number.isFinite(size) || size <= 0) throw new Error("points size must be a positive finite number");
   if (spec.alphaTest !== undefined && (!Number.isFinite(spec.alphaTest) || spec.alphaTest < 0 || spec.alphaTest > 1)) {
     throw new Error("points alphaTest must be finite in [0, 1]");
   }
@@ -153,7 +160,9 @@ export function pointStream(spec: AuraPointStreamSpec): AuraNodeBuilder<AuraPoin
     size: spec.size ?? 1,
     sizeAttenuation: spec.sizeAttenuation,
     maxScreen: spec.maxScreen,
+    maxPointSize: spec.maxPointSize,
     map: spec.map,
+    alphaMap: spec.alphaMap,
     alphaTest: spec.alphaTest,
     transparent: spec.transparent,
     material: spec.material,

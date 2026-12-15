@@ -1,3 +1,4 @@
+import { volumeProgramCode, type VolumeProgram } from "../shaders/volume/program.js";
 import { compileVolumeSample, type VolumeSampleGraph } from "../program/VolumeSampleGraph";
 import { RenderDeviceError, type RenderDevice, type RenderShaderProgram, type ShaderSources, type UniformValue } from "../RenderDevice";
 import { RenderPipeline } from "../RenderPipeline";
@@ -58,7 +59,8 @@ const VERTEX_WGSL = `
 // Scalar samples use explicit eight-corner textureLoad interpolation so that
 // an r32float volume works on devices without float32-filterable. Coordinates,
 // depth and blending follow WebGPU's zero-to-one depth convention.
-export function volumeFragmentWgsl(graph?: VolumeSampleGraph): string {
+export function volumeFragmentWgsl(graph?: VolumeSampleGraph, program?: VolumeProgram): string {
+  const march = volumeProgramCode(program, true);
   const transfer = graph === undefined ? undefined : compileVolumeSample(graph, "wgsl");
   return `
 // a3d.scalar-volume-webgpu
@@ -151,13 +153,15 @@ ${transfer?.declarations ?? ""}
   } else {
     let stepSize = (last - first) / aura.u_steps;
     if (stepSize <= 0.0) { discard; }
+    ${march.setup}
     for (var i: i32 = 0; i < 512; i += 1) {
-      if (f32(i) >= aura.u_steps || result.a >= 0.995) { break; }
+      if (f32(i) >= aura.u_steps${march.guard}) { break; }
       let t = first + (f32(i) + 0.5) * stepSize;
       let point = origin + direction * t;
       if (!permitted(point)) { continue; }
+${march.select}${march.finish}
 ${transfer?.sample ?? `      let color = colorAt(point);
-      let alpha = 1.0 - pow(max(1.0 - color.a, 0.0), stepSize * 128.0 * aura.u_density);`}
+      let alpha = 1.0 - pow(max(1.0 - color.a, 0.0), ${program && program.type !== "composite" ? "" : "stepSize * 128.0 * "}aura.u_density);`}
       if (alpha > 0.0 && hit < 0.0) { hit = t; }
       result = vec4<f32>(result.rgb + (1.0 - result.a) * alpha * color.rgb,
         result.a + (1.0 - result.a) * alpha);
@@ -344,8 +348,8 @@ export class WebGPUScalarVolumeRenderer {
     let shader: RenderShaderProgram | undefined;
     let pipeline: RenderPipeline | undefined;
     try {
-      shader = device.createShaderProgram(options.sampleGraph === undefined ? WEBGPU_SCALAR_VOLUME_SHADER : {
-        ...WEBGPU_SCALAR_VOLUME_SHADER, webgpu: { vertex: VERTEX_WGSL, fragment: volumeFragmentWgsl(options.sampleGraph) }
+      shader = device.createShaderProgram(options.sampleGraph === undefined && options.program === undefined ? WEBGPU_SCALAR_VOLUME_SHADER : {
+        ...WEBGPU_SCALAR_VOLUME_SHADER, webgpu: { vertex: VERTEX_WGSL, fragment: volumeFragmentWgsl(options.sampleGraph, options.program) }
       });
       vertex = new VertexBuffer(VertexFormat.P3, 3);
       vertex.setAttribute(0, "position", [-1, -1, 0]);

@@ -114,7 +114,10 @@ a3dDiffuseTransmissionColor = clamp(a3dDiffuseTransmissionColor, 0.0, 1.0);
 `, ["a3d_prd04_diffuse_transmission_pars"]);
 
 export const A3D_PRD04_DIFFUSE_TRANSMISSION_DIRECT_CALL = chunk("a3d_prd04_diffuse_transmission_direct_call", /* glsl */ `{
-  float backNl = max(-dot(N, L), 0.0);
+  // The red transmittance includes optical thickness and the green map
+  // sample. Widen the backlit terminator, keeping full backlight normalized.
+  float skinWrap = u_skinShape.w * u_skinShape.y * a3dDiffuseTransmissionColor.r;
+  float backNl = clamp((skinWrap - dot(N, L)) / (1.0 + skinWrap), 0.0, 1.0);
   float viewNl = max(dot(N, V), 0.0);
   if (backNl > 0.0 && viewNl > 0.0) {
     vec3 viewF = F_Schlick(material.specularColor, material.specularIntensity, viewNl);
@@ -191,6 +194,8 @@ uniform sampler2D u_clearcoatRoughnessTexture;
 #ifdef A3D_LOBE_CLEARCOAT_NORMAL_MAP
 uniform sampler2D u_clearcoatNormalTexture;
 uniform float u_clearcoatNormalScale;
+uniform float u_clearcoatNormalYDelta;
+vec2 a3dCoatScale() { return vec2(u_clearcoatNormalScale, u_clearcoatNormalScale + u_clearcoatNormalYDelta); }
 vec3 a3dPrd04CoatNormal( vec3 position, vec3 normal, vec2 uv ) {
 	vec3 dx = dFdx( position ), dy = dFdy( position );
 	vec2 ux = dFdx( uv ), uy = dFdy( uv );
@@ -202,7 +207,7 @@ vec3 a3dPrd04CoatNormal( vec3 position, vec3 normal, vec2 uv ) {
 	bitangent -= normal * dot( bitangent, normal );
 	if ( dot( tangent, tangent ) < 1e-12 || dot( bitangent, bitangent ) < 1e-12 ) return normal;
 	vec3 mapNormal = texture( u_clearcoatNormalTexture, uv ).xyz * 2.0 - 1.0;
-	mapNormal.xy *= u_clearcoatNormalScale;
+	mapNormal.xy *= a3dCoatScale();
 	vec3 result = normalize( tangent ) * mapNormal.x + normalize( bitangent ) * mapNormal.y + normal * mapNormal.z;
 	return dot( result, result ) > 1e-12 ? normalize( result ) : normal;
 }
@@ -227,7 +232,7 @@ export const A3D_PRD04_CLEARCOAT_CALL = chunk("a3d_prd04_clearcoat_call", /* gls
 	// Sampled outside the branch (implicit LOD); the authored frame wins.
 	vec3 a3dCoatTexel = texture( u_clearcoatNormalTexture, A3D_LOBE_UV_CLEARCOAT_NORMAL ).xyz * 2.0 - 1.0;
 	if ( A3D_FRAME_MATCH_CLEARCOAT_NORMAL ) {
-		if ( a3dPrd04TangentAuthored ) a3dCoatNormal = a3dAuthoredMapNormal( mat3( a3dPrd04TangentT, a3dPrd04TangentB, geometryNormal ), a3dCoatTexel, u_clearcoatNormalScale );
+		if ( a3dPrd04TangentAuthored ) a3dCoatNormal = a3dAuthoredMapNormal( mat3( a3dPrd04TangentT, a3dPrd04TangentB, geometryNormal ), vec3(a3dCoatTexel.xy * a3dCoatScale(), a3dCoatTexel.z), 1.0 );
 	}
 #endif
 #endif

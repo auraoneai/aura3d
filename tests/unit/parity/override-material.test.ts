@@ -179,3 +179,23 @@ describe("scene().overrideMaterial — validation", () => {
     expect(materialOf(builder.toJSON().nodes[0]!)).toBe(OVERRIDE);
   });
 });
+
+it("applies a depth override to mixed LOD, GLB, batch and billboard nodes, preserving exemptions and restoring slots", () => {
+  const exempt = { ...OWN, allowOverride: false };
+  const masked = { ...OWN, alphaMode: "mask" as const, alphaCutoff: 0.42 };
+  const lod = groups.lod({ levels: [{ maxDistance: 5, children: [primitives.box({ material: masked })] },
+    { children: [primitives.sphere({ material: exempt })] }] });
+  const slots = [{ target: "trim", metallic: 1 }];
+  const builder = scene().add(lod).add(modelNode({ materialOverrides: slots }))
+    .add(sprites.sprite({ material: OWN })).add(batched.mesh({ maxInstances: 1, material: OWN }));
+  const before = builder.toJSON();
+  const original = JSON.stringify(before.nodes);
+  const during = builder.overrideMaterial(material.depth({ packing: "packed" })).toJSON();
+  const children = (during.nodes[0] as AuraGroupNode).children;
+  expect(materialOf(children[0]!)).toMatchObject({ kind: "depth-preview", alphaCutoff: 0.42 });
+  expect(materialOf(children[1]!)).toBe(exempt);
+  for (const node of during.nodes.slice(1)) expect(materialOf(node)).toMatchObject({ depthPreview: { packing: "packed" } });
+  expect(during.nodes[1]).not.toHaveProperty("materialOverrides");
+  expect(JSON.stringify(before.nodes)).toBe(original);
+  expect(JSON.stringify(builder.overrideMaterial(null).toJSON().nodes)).toBe(original);
+});

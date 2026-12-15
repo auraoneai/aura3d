@@ -6,11 +6,10 @@
  * their normal `node.material` input. Authored nodes are never mutated, so
  * `overrideMaterial(null)` restores the originals exactly.
  *
- * Mesh-like = `primitive` (incl. its `instances` and distance-LOD levels),
- * `model`, and `batched`/`instances.mesh`. Lines, points, sprites and
- * procedural character parts keep their own materials: their shaders are
- * topology-specific and a mesh material cannot stand in for them.
+ * Sprite and point graphs apply only to compatible topologies. Depth
+ * overrides retain billboard placement and native alpha/displacement inputs.
  */
+import { depthSurfaceKeys } from "./depthPreviewTarget.js";
 import type { AuraMaterialSpec, AuraSceneNode } from "./types.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
@@ -26,7 +25,8 @@ export function assertAuraOverrideMaterial(spec: unknown): asserts spec is AuraM
     throw new AuraRuntimeError("invalid-material-spec", `${OWNER} received a node/builder, not a material spec`);
   }
   if (record.kind === "depth-preview") {
-    throw new Error("DEPTH_PREVIEW_OVERRIDE_UNSUPPORTED: scene overrides may include models and batches; assign material.depth to triangle primitives instead");
+    if (!record.depthPreview) throw new AuraRuntimeError("invalid-material-spec", "Missing depth preview range");
+    return;
   }
   if (record.kind !== undefined && record.kind !== "custom") {
     throw new AuraRuntimeError("invalid-material-spec", `${OWNER} received a "${String(record.kind)}" object, not a material spec`);
@@ -34,23 +34,42 @@ export function assertAuraOverrideMaterial(spec: unknown): asserts spec is AuraM
   if (record.kind === "custom") assertAuraCustomMaterialSpec(record.custom, OWNER);
 }
 
+function replace(original: AuraMaterialSpec | undefined, spec: AuraMaterialSpec): AuraMaterialSpec | undefined {
+  if (original?.allowOverride === false) return original;
+  if (spec.kind !== "depth-preview" || !spec.depthPreview) return spec;
+  const retained = Object.fromEntries(depthSurfaceKeys.flatMap(key =>
+    original?.[key] === undefined ? [] : [[key, original[key]]]));
+  if (original?.alphaMode === "mask" && original.alphaCutoff === undefined) retained.alphaCutoff = 0.5;
+  return { ...retained, ...spec, depthPreview: { packing: "normalized", ...spec.depthPreview } };
+}
+
 function overrideNode(node: AuraSceneNode, spec: AuraMaterialSpec): AuraSceneNode {
+  if (node.kind === "group") return { ...node, children: node.children.map(child => overrideNode(child, spec)) };
+  if (spec.primitiveGraph) {
+    const outputs = spec.primitiveGraph.graph.outputs;
+    if ((node.kind === "sprite" && outputs?.spriteRotation) || (node.kind === "points" && outputs?.pointSize)) {
+      return { ...node, material: replace(node.material, spec) };
+    }
+    return node;
+  }
   switch (node.kind) {
-    case "group":
-      return { ...node, children: node.children.map((child) => overrideNode(child, spec)) };
     case "primitive": {
-      const lod = node.lod
-        ? { ...node.lod, levels: node.lod.levels.map((level) => ({ ...level, material: spec })) }
-        : undefined;
-      return { ...node, material: spec, ...(lod ? { lod } : {}) };
+      if (node.text3D || node.geometry?.topology === "points") return node;
+      const lod = node.lod && { ...node.lod, levels: node.lod.levels.map(level => ({
+        ...level, material: replace(level.material ?? node.material, spec)
+      })) };
+      return { ...node, material: replace(node.material, spec), ...(lod ? { lod } : {}) };
     }
     case "model": {
-      // Per-slot C-15 overrides would otherwise win over the scene override.
-      const { materialOverrides: _slotOverrides, ...rest } = node as typeof node & { readonly materialOverrides?: unknown };
-      return { ...rest, material: spec } as AuraSceneNode;
+      if (node.material?.allowOverride === false) return node;
+      const { materialOverrides, ...rest } = node;
+      const exempt = materialOverrides?.filter(slot => slot.material?.allowOverride === false);
+      return { ...rest, material: replace(node.material, spec), ...(exempt?.length ? { materialOverrides: exempt } : {}) };
     }
+    case "sprite":
+      return spec.kind === "depth-preview" ? { ...node, material: replace(node.material, spec) } : node;
     case "batched":
-      return { ...node, material: spec };
+      return { ...node, material: replace(node.material, spec) };
     default:
       return node;
   }

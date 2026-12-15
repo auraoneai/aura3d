@@ -135,6 +135,8 @@ export type NativeShaderStorageLayout = {
 export interface NativeShaderStages {
   /** Complete authored stages with explicit bindings. */
   readonly raw?: boolean;
+  /** Engine matrices in authored block order for raw stages. */
+  readonly rawTransforms?: readonly ("u_modelViewProjection" | "u_modelMatrix" | "u_normalMatrix" | "u_geometryMatrix")[];
   readonly vertex: string;
   readonly fragment: string;
   readonly storageBindings?: readonly NativeShaderStorageLayout[];

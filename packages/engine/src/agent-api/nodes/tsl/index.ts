@@ -154,7 +154,7 @@ const binary = (name: Parameters<typeof op>[0]) => (a: TslInput, b: TslInput): T
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
 export const TSL_SUPPORTED_NAMES = [
   "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition",
-  "uniform", "uniformCell", "uniformArray", "texture", "color", "float", "int", "bool", "vec2", "vec3", "vec4",
+  "uniform", "uniformCell", "uniformArray", "texture", "waterRefraction", "color", "float", "int", "bool", "vec2", "vec3", "vec4",
   "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross",
   "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log",
   "step", "atan2", "saturate", "oneMinus", "negate", "select",
@@ -199,6 +199,29 @@ const tslCore = {
   uniformArray,
   floatBitsToInt: unary("floatBitsToInt"), intBitsToFloat: unary("intBitsToFloat"),
   texture,
+  /**
+   * Distort a scene-color copy with a matching positive linear depth copy.
+   * Use nearest, clamp-to-edge samplers for both copies so foreground texels
+   * cannot bleed across a silhouette. UV offsets are in screen fractions.
+   */
+  waterRefraction: (options: {
+    readonly sceneColor: unknown;
+    readonly linearDepth: unknown;
+    readonly uv: TslInput;
+    readonly offset: TslInput;
+    readonly waterDepth: TslInput;
+  }): TslNode => {
+    const uv = toNode(options.uv);
+    const water = toNode(options.waterDepth);
+    const offset = toNode(options.offset);
+    if (uv.type !== "vec2" || offset.type !== "vec2" || water.type !== "float") {
+      return tslError("tsl-type-mismatch", "waterRefraction requires vec2 uv and offset and float waterDepth");
+    }
+    const thickness = texture(options.linearDepth, uv, { level: 0 }).r.sub(water);
+    const candidate = uv.add(offset.mul(thickness.mul(0.45).clamp())).clamp();
+    const behind = texture(options.linearDepth, candidate, { level: 0 }).r.greaterThanEqual(water);
+    return texture(options.sceneColor, op("select", behind, candidate, uv), { level: 0 }).rgb;
+  },
   color,
   float,
   int,

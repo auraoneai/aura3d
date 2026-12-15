@@ -14,7 +14,7 @@ import { PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl } from "../
 import { validatePrd07FogMetadata } from "./GeneratedPbrProgram";
 
 export interface GeneratedUnlitTextureResource {
-  readonly uniform: "u_baseColorMap" | "u_emissiveMap" | "u_pointMap";
+  readonly uniform: "u_baseColorMap" | "u_emissiveMap" | "u_pointMap" | "u_billboardMask";
   readonly samplerBinding: number;
   readonly textureBinding: number;
   readonly dimension: "2d";
@@ -70,6 +70,8 @@ const fields: readonly { readonly name: string; readonly type: ShaderDataType; r
   { name: "sprite", type: vec4, wgsl: "vec4f" },
   { name: "spriteViewToWorld", type: mat4, wgsl: "mat4x4f" },
   { name: "spriteWorldToObject", type: mat4, wgsl: "mat4x4f" },
+  { name: "pointUv", type: vec4, wgsl: "vec4f" },
+  { name: "maskUv", type: vec4, wgsl: "vec4f" },
   // PRD-07 forward fog (`prd07.fog`), packed from the u_fog* uniforms of the GLSL chunk.
   ...PRD07_FOG_WGSL_FIELDS.map(({ name, length }) => length
     ? { name, type: { kind: "array", element: vec4, length } as ShaderDataType, wgsl: `array<vec4f, ${length}>` }
@@ -182,7 +184,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   for (const [name, map] of Object.entries(f.maps)) {
     if (map && (name !== "baseColor" && name !== "emissive" || ![0, 1, 2, 3].includes(map.uvSet))) unsupported(`maps.${name}`, `map ${name}`);
   }
-  const allowedFeatures = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", MATERIAL_OUTPUT, "a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite"] : [])]);
+  const allowedFeatures = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", MATERIAL_OUTPUT, "a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite", "prd15.parityPoints"] : [])]);
   for (const [name, value] of Object.entries(f.features)) {
     if (value !== false && !allowedFeatures.has(name)) unsupported(`features.${name}`, `feature ${name}`);
     if ((name === "a3d.clipping" || name === "a3d.output.srgb" || name === "a3d.packedLoopColor" || name === PROGRAM_LOG_DEPTH_FEATURE) && typeof value !== "boolean") unsupported(`features.${name}`, `invalid ${name}`);
@@ -190,7 +192,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   const logDepth = f.features[PROGRAM_LOG_DEPTH_FEATURE] === true;
   const active = new Map<string, string | number | boolean>();
   for (const feature of descriptor.activeFeatures) {
-    if (active.has(feature.id) || !["prd06.deform", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "a3d.packedLoopColor", ALPHA_TO_COVERAGE_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite"] : [])].includes(feature.id)
+    if (active.has(feature.id) || !["prd06.deform", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "a3d.packedLoopColor", ALPHA_TO_COVERAGE_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite", "prd15.parityPoints"] : [])].includes(feature.id)
       || f.features[feature.id] !== feature.value) unsupported("activeFeatures", `contributor ${feature.id}`);
     active.set(feature.id, feature.value);
   }
@@ -199,7 +201,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   if ((active.has("a3d.packedLoopColor") && !packedLoopColor) || (f.features["a3d.packedLoopColor"] === true) !== packedLoopColor) unsupported("features.a3d.packedLoopColor", "inactive packed member color");
   if (packedLoopColor && (f.alphaMode !== "opaque" || f.instancing || isPoint)) unsupported("features.a3d.packedLoopColor", "packed member color with nonopaque, instanced or point draws");
   const pointValue = active.get("prd15.parityPoints");
-  if (pointValue !== undefined && (typeof pointValue !== "number" || !Number.isInteger(pointValue) || pointValue < 1 || pointValue > 7)) {
+  if (pointValue !== undefined && (typeof pointValue !== "number" || !Number.isInteger(pointValue) || pointValue < 1 || pointValue > 119 || (pointValue & 8) !== 0)) {
     unsupported("activeFeatures.prd15.parityPoints", "invalid point feature bits");
   }
   const inactivePointValue = f.features["prd15.parityPoints"];
@@ -215,6 +217,13 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   const sprite = active.has("prd15.paritySprite");
   if ((sprite && active.get("prd15.paritySprite") !== true) || (!sprite && f.features["prd15.paritySprite"] !== undefined && f.features["prd15.paritySprite"] !== false)) {
     unsupported("features.prd15.paritySprite", "inconsistent prd15.paritySprite metadata");
+  }
+  const transformed = (pointBits & 64) !== 0;
+  if (transformed && !point?.mapped) unsupported("features.prd15.parityPoints", "transformed point UVs require a map");
+  const mask = (pointBits & 32) !== 0;
+  const uncapped = (pointBits & 16) !== 0;
+  if (!isPoint && pointBits !== 0 && (!sprite || pointBits !== 32 || f.maps.baseColor?.uvSet !== 0)) {
+    unsupported("features.prd15.parityPoints", "only UV0 sprite masks can use point sampling on triangles");
   }
   const outputSrgb = f.features["a3d.output.srgb"] === true;
   // As on WebGL2, alpha-to-coverage draws keep coverage alpha and skip the indirect-fraction tag.
@@ -255,6 +264,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
     ENVMAP_TYPE_EQUIRECT: f.environment === "equirect", ENVMAP_TYPE_CUBE_UV: f.environment === "pmrem-cube",
     A3D_ENV_SAMPLE: f.environment !== "none", LIGHTS_CLUSTERED: f.lights.clustered, LIGHT_HEMISPHERE: f.lights.hemisphere,
     SHADOW_CONTACT: f.shadows.contact, A3D_PARITY_POINTS: pointBits !== 0, A3D_PARITY_SPRITE: sprite,
+    A3D_POINT_TRANSFORM: transformed, A3D_BILLBOARD_MASK: mask, A3D_POINT_UNCAPPED: uncapped,
     A3D_PARITY_POINT_ATTENUATION: Boolean(point?.attenuated), A3D_PARITY_POINT_MAP: Boolean(point?.mapped), A3D_PARITY_POINT_ROUND: Boolean(point?.round)
   };
   for (const [name, present] of Object.entries(expected)) {
@@ -271,6 +281,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   const resources: GeneratedUnlitTextureResource[] = [];
   if (baseMap) resources.push({ uniform: "u_baseColorMap", samplerBinding: 1, textureBinding: 2, dimension: "2d", sampleType: "filterable-float" });
   if (emissiveMap) resources.push({ uniform: "u_emissiveMap", samplerBinding: 3, textureBinding: 4, dimension: "2d", sampleType: "filterable-float" });
+  if (mask) resources.push({ uniform: "u_billboardMask", samplerBinding: 7, textureBinding: 8, dimension: "2d", sampleType: "filterable-float" });
   if (point?.mapped) resources.push({ uniform: "u_pointMap", samplerBinding: 5, textureBinding: 6, dimension: "2d", sampleType: "filterable-float" });
   const instanceStart = skinning === 8 ? 10 : 8;
   const instanceLocations = f.instancing ? Array.from({ length: f.instancing.color ? 5 : 4 }, (_, i) => instanceStart + i) : [];
@@ -293,7 +304,7 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
   let clip = frame.viewProjection * world;`}
   ${point ? `var expanded = A3dPointExpansion(vec4f(2.0, 2.0, 2.0, 1.0), 1.0);
   if (a3dPointCanExpand(clip, ${point.attenuated}) && a3dPointCenterInSceneClip(clip)) {
-    let pixels = a3dPointPixelSize(material.pointRaster.x, frame.resolutionFarTime.y, clip.w, ${point.attenuated}, material.pointRaster.w);
+    let pixels = ${uncapped ? point.attenuated ? "material.pointRaster.x * (0.5 * frame.resolutionFarTime.y) / max(clip.w, 1e-3)" : "material.pointRaster.x" : `a3dPointPixelSize(material.pointRaster.x, frame.resolutionFarTime.y, clip.w, ${point.attenuated}, material.pointRaster.w)`};
     expanded = a3dPointExpandSceneClip(clip, pointCorner, pixels, material.pointRaster.yz);
   }
   output.position = vec4f(expanded.clip.xy, ${rasterClipDepthWgsl("expanded.clip")}, expanded.clip.w);
@@ -313,13 +324,13 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
   const tag = !outputSrgb && f.alphaMode !== "blend" && !alphaToCoverage && policy ? " + " + (4 * policy) + ".0" : "";
   const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
   const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
-${materialStruct}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap ? MAP_UV : ""}\n${baseMap ? TEXTURE_MAPPING_WGSL : ""}\n${outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT) : ""}
+${materialStruct}\n${FRAME}\n${textureDecls}\n${point ? NATIVE_POINT_WGSL : ""}\n${clipping ? CLIPPING : ""}\n${logDepth ? LOG_DEPTH : ""}\n${baseMap || emissiveMap || point?.mapped || mask ? MAP_UV : ""}\n${baseMap ? TEXTURE_MAPPING_WGSL : ""}\n${outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT) : ""}
 ${outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}\n${prd07Fog ? prd07FogWgsl() : ""}
 struct FragmentInput { @builtin(position) position: vec4f, ${varyings} };
 ${writesDepthCoverage ? "struct GeneratedDepthCoverageOutput { @location(0) color: vec4f, @location(1) depthCoverage: vec4f, };" : ""}
 ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };" : ""}
 @fragment fn fs_main(input: FragmentInput) -> ${writesDepthCoverage ? "GeneratedDepthCoverageOutput" : logDepth ? "GeneratedLogDepthOutput" : "@location(0) vec4f"} {
-  ${premultiplied ? "var" : "let"} base = material.baseColor${f.vertexColors ? " * input.color" : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, generatedUnlitMapUv(${unlitMappedBaseUv(uv(baseMap.uvSet))}, material.baseUv, material.mapControls.x))` : ""}${point?.mapped ? " * textureSample(u_pointMapTexture, u_pointMapSampler, input.pointCoord)" : ""}${packedLoopColor ? " * material.packedLoopColor" : ""};
+  ${premultiplied ? "var" : "let"} base = material.baseColor${f.vertexColors ? " * input.color" : ""}${f.instancing?.color ? " * input.instanceColor" : ""}${baseMap ? ` * textureSample(u_baseColorMapTexture, u_baseColorMapSampler, generatedUnlitMapUv(${unlitMappedBaseUv(uv(baseMap.uvSet))}, material.baseUv, material.mapControls.x))` : ""}${point?.mapped ? transformed ? " * textureSample(u_pointMapTexture, u_pointMapSampler, generatedUnlitMapUv(input.pointCoord, material.pointUv, material.mapControls.z))" : " * textureSample(u_pointMapTexture, u_pointMapSampler, input.pointCoord)" : ""}${mask ? ` * vec4f(1.0, 1.0, 1.0, textureSample(u_billboardMaskTexture, u_billboardMaskSampler, generatedUnlitMapUv(${point ? "input.pointCoord" : "input.uv"}, material.maskUv, material.mapControls.w)).g)` : ""}${packedLoopColor ? " * material.packedLoopColor" : ""};
   ${emissiveMap ? `let emissiveSample = textureSample(u_emissiveMapTexture, u_emissiveMapSampler, generatedUnlitMapUv(${uv(emissiveMap.uvSet)}, material.emissiveUv, material.mapControls.y)).rgb;` : ""}
   ${point ? "if (input.pointInvalid > 0.0) { discard; }" : ""}
   ${point?.round ? "if (!a3dPointInRoundFootprint(input.pointCoord)) { discard; }" : ""}
@@ -341,7 +352,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       ? `return GeneratedLogDepthOutput(vec4f(${outputSrgb ? encoded : "color"}${f.features[OUTPUT_PREMULTIPLIED] ? " * base.a" : ""}, ${tagged ? "2.0" : f.alphaMode === "blend" ? "base.a" : alphaToCoverage ? "a3dCoverage" : "1.0"}${tag}), generatedUnlitLogFragmentDepth(input.world));`
       : `return vec4f(${outputSrgb ? encoded : "color"}${f.features[OUTPUT_PREMULTIPLIED] ? " * base.a" : ""}, ${tagged ? "2.0" : f.alphaMode === "blend" ? "base.a" : alphaToCoverage ? "a3dCoverage" : "1.0"}${tag});`}
 }`;
-  return Object.freeze<GeneratedUnlitProgram>({ vertex, fragment: applyOutputWgsl(fragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl")),
+  return Object.freeze<GeneratedUnlitProgram>({ vertex, fragment: applyOutputWgsl(fragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl"), "input.world"),
     vertexEntryPoint: "vs_main", fragmentEntryPoint: "fs_main",
     materialBinding: { group: 0, binding: 0, byteLength: deformed ? DEFORMED_UNLIT_MATERIAL_LAYOUT.size : GENERATED_UNLIT_MATERIAL_LAYOUT.size },
     frameBinding: { group: 1, binding: 0, minimumByteLength: 304 }, resources,
@@ -380,7 +391,8 @@ export function packGeneratedUnlitMaterialUniforms(uniforms: ReadonlyMap<string,
     baseMapping: numbers(uniforms, "u_baseColorMapping", 4, [0, 0, 0, 0]),
     baseLinear: numbers(uniforms, "u_baseColorLinear", 4, [0, 0, 0, 0]),
     baseUv: uv("u_baseColorTexture"), emissiveUv: uv("u_emissiveTexture"),
-    mapControls: [scalar("u_baseColorTextureRotation"), scalar("u_emissiveTextureRotation"), 0, 0],
+    pointUv: uv("u_pointMap"), maskUv: uv("u_billboardMask"),
+    mapControls: [scalar("u_baseColorTextureRotation"), scalar("u_emissiveTextureRotation"), scalar("u_pointMapRotation"), scalar("u_billboardMaskRotation")],
     alphaControls: [scalar("u_alphaCutoff"), 0, 0, 0],
     fogColor: [...numbers(uniforms, "u_fogColor", 3, [0, 0, 0]), scalar("u_fogSelection")],
     fogParams: [...numbers(uniforms, "u_fogRange", 2, [0, 1]), scalar("u_fogDensity"), scalar("u_fogHeightFalloff")],

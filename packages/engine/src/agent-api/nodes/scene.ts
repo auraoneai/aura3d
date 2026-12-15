@@ -215,8 +215,9 @@ export class AuraSceneBuilder {
    * (including instanced and distance-LOD ones), model and `instances.mesh` /
    * `batched.mesh` node renders with `spec` instead of its own material;
    * geometry and per-node transforms are untouched. Pass `null` to restore the
-   * authored materials. Lines, points, sprites and procedural character parts
-   * keep their own materials. Applies to nodes authored before `toJSON()`/mount
+   * authored materials. Set allowOverride to false on a material to exempt it.
+   * Point and sprite graphs replace only matching topologies. Billboard sprites
+   * also accept depth overrides. Applies to nodes authored before `toJSON()`/mount
    * (nodes added later at runtime through the app keep their own material).
    */
   overrideMaterial(spec: AuraMaterialSpec | null): this {

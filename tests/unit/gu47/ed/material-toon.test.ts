@@ -16,7 +16,7 @@ describe("GU47 ED-2 material.toon", () => {
     expect(spec.kind).toBe("custom");
     expect(spec.custom?.fog).toBe(true);
     expect(spec.custom?.castShadow).toBe(true);
-    expect(spec.custom?.glsl.fragment).toContain("#include <a3d_lights>");
+    expect(spec.custom?.glsl.fragment).toContain("#include <a3d_shadow>");
     expect(spec.custom?.glsl.vertex).toContain("instanceMatrix");
   });
 
@@ -34,8 +34,8 @@ describe("GU47 ED-2 material.toon", () => {
   it("compiles on the mock device: banded lights, hemisphere fill, scene fog wrapper, depth program", () => {
     const instance = createCustomShaderMaterial(toonMaterial({ color: "#3366ff", steps: 4, shadowColor: "#101830" }).custom!);
     const fragment = instance.sources.glsl!.fragment;
-    expect(fragment).toContain("a3dToonRamp(light, toonSteps, 0.08)");
-    expect(fragment).toContain("vec3 a3dDirect(vec3 N, vec3 V, vec3 albedo, float roughness, vec3 worldPos)");
+    expect(fragment).toContain("clToonBand(dot(N, L) * 0.5 + 0.5, u_toonSteps)");
+    expect(fragment).toContain("auraGraphAtlasShadow(kind, u_lightData[base + 4].w");
     expect(fragment).toContain("a3dApplyEnvironmentFog(outColor.rgb, a3dFragWorldPosition())");
     expect(fragment).not.toContain("a3dRim(");
     expect(instance.customDepthShaderKey).toBeDefined();
@@ -52,9 +52,9 @@ describe("GU47 ED-2 material.toon", () => {
     expect(uniforms.toonRamp!.type).toBe("texture2d");
     const instance = createCustomShaderMaterial(spec.custom!);
     const fragment = instance.sources.glsl!.fragment;
-    expect(fragment).toContain("a3dRim(N, V, toonRimColor, toonRimPower, toonRimIntensity)");
-    expect(fragment).toContain("texture(toonRamp, vec2(light, 0.5))");
-    expect(fragment).not.toContain("a3dToonRamp(light, toonSteps, 0.08)");
+    expect(fragment).toContain("a3dRim(N, V, u_toonRimColor, u_toonRimPower, u_toonRimIntensity)");
+    expect(fragment).toContain("texelFetch(u_toonRamp");
+    expect(fragment).not.toContain("clToonBand(dot(N, L) * 0.5 + 0.5, u_toonSteps)");
     expect(instance.compile(new MockRenderDevice()).ok).toBe(true);
     instance.dispose();
   });

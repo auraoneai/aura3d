@@ -1460,12 +1460,12 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     var bitangent = (coatPositionDy * coatUvDx.x - coatPositionDx * coatUvDy.x) / coatUvDet;
     tangent -= geometryNormal * dot(tangent, geometryNormal); bitangent -= geometryNormal * dot(bitangent, geometryNormal);
     if (dot(tangent, tangent) >= 0.000000000001 && dot(bitangent, bitangent) >= 0.000000000001) {
-      let mapped = normalize(tangent) * coatNormalTexel.x * material.coat.z + normalize(bitangent) * coatNormalTexel.y * material.coat.z + geometryNormal * coatNormalTexel.z;
+      let mapped = normalize(tangent) * coatNormalTexel.x * material.coat.z + normalize(bitangent) * coatNormalTexel.y * material.transmission.w + geometryNormal * coatNormalTexel.z;
       if (dot(mapped, mapped) > 0.000000000001) { coatNormal = normalize(mapped); }
     }
   }
   ${mode.tangent ? `authoredTangentPresent = hasTangent && (material.coat.w == 0.0 || material.coat.w == ${mode.lobeMaps.clearcoatNormal + 1}.0);
-  if (authoredTangentPresent) { coatNormal = a3dAuthoredMapNormal(authoredFrame, coatNormalTexel, material.coat.z); }` : ""}` : ""}` : ""}
+  if (authoredTangentPresent) { coatNormal = a3dAuthoredMapNormal(authoredFrame, vec3f(coatNormalTexel.xy * vec2f(material.coat.z, material.transmission.w), coatNormalTexel.z), 1.0); }` : ""}` : ""}` : ""}
   ${mode.iridescence ? `var iridescenceStrength = clamp(material.iridescence.x${mode.lobeMaps.iridescence !== undefined ? " * iridescenceSample" : ""}, 0.0, 1.0);
   let iridescenceThickness = mix(material.iridescence.z, material.iridescence.w, ${mode.lobeMaps.iridescenceThickness !== undefined ? "clamp(iridescenceThicknessSample, 0.0, 1.0)" : "1.0"});
   if (iridescenceThickness <= 0.0) { iridescenceStrength = 0.0; }
@@ -1610,7 +1610,9 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let sheenDirectCompensation = a3dFastSheenCompensation(sheenViewWeight, sheenLightWeight, sheenIntensity);
     directDiffuse += directResult.diffuse * sheenDirectCompensation${f.diffuseModel === "burley" ? " * generatedBurley(n, view, light.direction, roughness)" : ""};
     directSpecular += directResult.specular * sheenDirectCompensation;` : `directDiffuse += directResult.diffuse${f.diffuseModel === "burley" ? " * generatedBurley(n, view, light.direction, roughness)" : ""}; directSpecular += directResult.specular;`}
-    ${mode.diffuseTransmission ? `let backNl = clamp(-dot(n, light.direction), 0.0, 1.0); let frontNv = clamp(dot(n, view), 0.0, 1.0);
+    ${mode.diffuseTransmission ? `let skinWrap = material.skinShape.w * material.skinShape.y * diffuseTransmissionColor.r;
+    let backNl = clamp((skinWrap - dot(n, light.direction)) / (1.0 + skinWrap), 0.0, 1.0);
+    let frontNv = clamp(dot(n, view), 0.0, 1.0);
     if (backNl > 0.0 && frontNv > 0.0) {
       let f90 = clamp(pbr.specularIntensity, 0.0, 1.0);
       let available = vec3f(1.0) - clamp(max(a3dPhysicalFresnel(diffuseF0, f90, frontNv), a3dPhysicalFresnel(diffuseF0, f90, backNl)), vec3f(0.0), vec3f(1.0));
@@ -1797,7 +1799,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       : `return vec4f(${mode.outputSrgb ? encoded : "clamp(color, vec3f(0.0), vec3f(65504.0))"}${f.features[OUTPUT_PREMULTIPLIED] ? " * alpha" : ""}, alpha);`}
 }`;
   return Object.freeze<GeneratedPbrProgram>({
-    vertex, fragment: applyOutputWgsl(fragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl")),
+    vertex, fragment: applyOutputWgsl(fragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl"), "input.worldPosition"),
     vertexEntryPoint: "vs_main", fragmentEntryPoint: "fs_main",
     materialBinding: { group: 0, binding: 0, byteLength: GENERATED_PBR_MATERIAL_LAYOUT.size },
     frameBinding: { group: 1, binding: 0, minimumByteLength: 304 },
@@ -2182,7 +2184,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     localShadowScales: rows(localScales, 2, 4),
     localShadowParams: numbers(uniforms, "u_localShadowParams", 4, [0, 0, 0, 0]),
     localShadowTexel: [...numbers(uniforms, "u_localShadowAtlasTexel", 2, [1, 1]), ...contactHardeningPair(uniforms)],
-    transmission: [scalar(uniforms, "u_transmissionFactor", 0), ...numbers(uniforms, "a3d_prd04_transmissionSamplerSize", 2, [1, 1]), 0],
+    transmission: [scalar(uniforms, "u_transmissionFactor", 0), ...numbers(uniforms, "a3d_prd04_transmissionSamplerSize", 2, [1, 1]), scalar(uniforms, "u_clearcoatNormalScale", 1) + scalar(uniforms, "u_clearcoatNormalYDelta", 0)],
     advancedMin: numbers(uniforms, `${advancedPrefix}Min`, 4, [0, 0, 0, 0]),
     advancedMax: numbers(uniforms, `${advancedPrefix}Max`, 4, [1, 1, 1, 0]),
     advancedDimensions: numbers(uniforms, advancedPrefix === "u_a3dNativeVoxel" ? `${advancedPrefix}Resolution` : `${advancedPrefix}Dimensions`, 4, [1, 1, 1, 0]),
