@@ -50535,7 +50535,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -90990,7 +90990,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -169538,7 +169538,7 @@ export declare const materials: typeof _materials;
 ## @aura3d/engine/animation
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -175083,7 +175083,7 @@ export declare class MD2CharacterComplex<R extends {
 ## @aura3d/engine/assets
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -183411,7 +183411,7 @@ export { HDRLoaderThreeCompat as HDRLoader } from "./loaders/HDRLoader.js";
 ## @aura3d/engine/audio
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -186804,7 +186804,7 @@ export interface SynthVoice {
 ## @aura3d/engine/controls
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -190629,7 +190629,7 @@ export declare class SelectionHelper {
 ## @aura3d/engine/devtools
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -248956,7 +248956,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -298318,7 +298318,7 @@ export declare function withColdStartLook(snapshot: AuraSceneSnapshot, animation
 ## @aura3d/engine/ecs
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -298985,7 +298985,7 @@ export declare class CameraSystem implements System {
 ## @aura3d/engine/editor-runtime
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -301567,7 +301567,7 @@ export declare class TransformCommand implements Command {
 ## @aura3d/engine/game
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -334623,7 +334623,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -418605,7 +418605,7 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 ## @aura3d/engine/game/art
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -422696,7 +422696,7 @@ export declare function canvasBlankCheck(rgba: Uint8ClampedArray, width: number,
 ## @aura3d/engine/game/capture
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -455461,7 +455461,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -533227,7 +533227,7 @@ export {};
 ## @aura3d/engine/game/styles.css
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -533238,7 +533238,7 @@ This export has no TypeScript declaration (non-code or explicitly blocked target
 ## @aura3d/engine/game/util
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -533292,7 +533292,7 @@ export declare function nowSeconds(): number;
 ## @aura3d/engine/geometry-tools
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -537381,7 +537381,7 @@ export declare class TileCreasedNormalsPlugin {
 ## @aura3d/engine/input
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -538680,7 +538680,7 @@ export type { Gesture } from "./GestureRecognizer.js";
 ## @aura3d/engine/lighting
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -539751,7 +539751,7 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 ## @aura3d/engine/math
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -542690,7 +542690,7 @@ export declare class NURBSVolume {
 ## @aura3d/engine/media-node
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -543315,7 +543315,7 @@ export declare function createCloudRenderAdapter(options?: CreateCloudRenderAdap
 ## @aura3d/engine/physics
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -545999,7 +545999,7 @@ export declare function ensurePhysics(): ReturnType<typeof ensureSolver>;
 ## @aura3d/engine/physics/solverless
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -547251,7 +547251,7 @@ export declare class PhysicsWorld {
 ## @aura3d/engine/physics/world
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -547514,7 +547514,7 @@ export declare const physicsLoadMode: "eager" | "on-demand" | "stripped";
 ## @aura3d/engine/procedural
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -548607,7 +548607,7 @@ export declare function rgbToHsv(r: number, g: number, b: number): {
 ## @aura3d/engine/renderer
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -580714,7 +580714,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -662693,7 +662693,7 @@ export declare function rippleMaterial(options: RippleOptions): AuraMaterialSpec
 ## @aura3d/engine/scatter
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -662924,7 +662924,7 @@ export {};
 ## @aura3d/engine/scene
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -665557,7 +665557,7 @@ export declare function validatedFog(fog: SceneFogSettings): SceneFogSettings;
 ## @aura3d/engine/scene/math
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -665641,7 +665641,7 @@ export declare function decomposeMat4(matrix: Readonly<Mat4>): {
 ## @aura3d/engine/scripting
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -666821,7 +666821,7 @@ export declare function validateNode(node: VisualNode): readonly string[];
 ## @aura3d/engine/sculpt
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -668223,7 +668223,7 @@ export declare function sculptPaintedLimbChain(chain: SdfLimbChain, hexByTag: Re
 ## @aura3d/engine/shader-graph-runtime
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -674256,7 +674256,7 @@ export declare function importNodeObjects(input: NodeObjectDocument | string, ho
 ## @aura3d/engine/v5
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -718976,7 +718976,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -793256,7 +793256,7 @@ export declare function defineStage(options: StageOptions): (target: AuraAppTarg
 ## @aura3d/engine/v5/context
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -793502,7 +793502,7 @@ export { createGameAppWithPhysicsWorldAccess };
 ## @aura3d/engine/v5/game
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -826396,7 +826396,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -910483,7 +910483,7 @@ export declare function createBindingStore(options: BindingStoreOptions): Bindin
 ## @aura3d/engine/v5/internal
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -918160,7 +918160,7 @@ export declare function createGameAppRuntime<TApp extends AuraAppHandle>(app: TA
 ## @aura3d/engine/v5/math/hull
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -918848,7 +918848,7 @@ export declare class ConvexHull {
 ## @aura3d/engine/worker
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -919834,7 +919834,7 @@ export declare function createWorkerFrameScheduler<Input>(options: WorkerFrameSc
 ## @aura3d/engine/workflows
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=87f7730728043d5024f467df4107b9e6d706ea58da91eaf63362d9273a0cd2d9`
+- Packed identity: `archive:@aura3d/engine@6.1.0#contents-sha256=ad0f7559923342946cc9474765ff43434bfc488dc00255536be38d04ad0963af`
 
 ### Export conditions
 
@@ -932568,7 +932568,7 @@ export {};
 ## @aura3d/rendering
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -964584,7 +964584,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -971211,7 +971211,7 @@ export declare function assertTextureFormatUsage(host: {
 ## @aura3d/rendering/contracts
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973157,7 +973157,7 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 ## @aura3d/rendering/contracts/atmosphere
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973202,7 +973202,7 @@ export {};
 ## @aura3d/rendering/contracts/blend
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973247,7 +973247,7 @@ export declare function renderStateKey(state: RenderCommandState): number;
 ## @aura3d/rendering/contracts/core
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973318,7 +973318,7 @@ export declare function createRegistry<E extends RegistryEntry>(name: string): R
 ## @aura3d/rendering/contracts/deform
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973371,7 +973371,7 @@ export declare function buildMorphTargetTexture(item: import("./renderItem.js").
 ## @aura3d/rendering/contracts/device
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973457,7 +973457,7 @@ export declare const renderTargetPoolSlot: ContractSlot<(device: RenderDevice) =
 ## @aura3d/rendering/contracts/environment
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973530,7 +973530,7 @@ export declare const PRD02_IBL_FEATURE: "prd02.ibl";
 ## @aura3d/rendering/contracts/flags.state
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973560,7 +973560,7 @@ export declare const REMOVED_QR_FLAGS: readonly QrFlagName[];
 ## @aura3d/rendering/contracts/frameGraph
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973705,7 +973705,7 @@ export {};
 ## @aura3d/rendering/contracts/frameUniforms
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973763,7 +973763,7 @@ export declare const frameUniformsSlot: ContractSlot<(device: RenderDevice) => F
 ## @aura3d/rendering/contracts/geometry
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -973811,7 +973811,7 @@ export declare const instanceBufferSlot: ContractSlot<(device: RenderDevice, cap
 ## @aura3d/rendering/contracts/index
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -975757,7 +975757,7 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 ## @aura3d/rendering/contracts/materialLobes
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -975817,7 +975817,7 @@ export declare function potentiallyActiveMaterialLobes(flags: QrFlags): readonly
 ## @aura3d/rendering/contracts/output
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -975913,7 +975913,7 @@ export declare function probeHdrTargetFormat(device: RenderDevice): HdrTargetFor
 ## @aura3d/rendering/contracts/particles
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -975970,7 +975970,7 @@ export declare const PARTICLE_PROGRAM_DEFINES: readonly ["PARTICLE_SOURCE", "STR
 ## @aura3d/rendering/contracts/post
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976171,7 +976171,7 @@ export interface PostPipelineOptions {
 ## @aura3d/rendering/contracts/program
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976382,7 +976382,7 @@ export declare const programCacheSlot: ContractSlot<(device: RenderDevice, o?: P
 ## @aura3d/rendering/contracts/quality
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976511,7 +976511,7 @@ export declare class StubQualityController implements AuraQualityController {
 ## @aura3d/rendering/contracts/rendererFactory
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976599,7 +976599,7 @@ export declare const resourceRegistrySlot: ContractSlot<() => ResourceRegistryLi
 ## @aura3d/rendering/contracts/renderItem
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976772,7 +976772,7 @@ export interface RenderItem {
 ## @aura3d/rendering/contracts/renderSource
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976902,7 +976902,7 @@ export interface RenderSource {
 ## @aura3d/rendering/contracts/sampling
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976963,7 +976963,7 @@ export declare const LIGHTING_SAMPLER_DROP_ORDER: readonly ["contact-shadow", "i
 ## @aura3d/rendering/contracts/shaders/CurveModifier
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -976982,7 +976982,7 @@ export declare function curveModifierShaders(pass: AuraCurvePass): ShaderSources
 ## @aura3d/rendering/contracts/shaders/OutlineCutout
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977008,7 +977008,7 @@ export declare function outlineCutoutShaders(mapped: boolean): {
 ## @aura3d/rendering/contracts/shaders/PixelSceneOutput
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977034,7 +977034,7 @@ export declare function pixelSceneShaders(texture: boolean, snap: boolean): {
 ## @aura3d/rendering/contracts/shaders/XRDepth
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977052,7 +977052,7 @@ export declare function xrDepthFragment(format: "luminance-alpha" | "float32" | 
 ## @aura3d/rendering/contracts/shadows
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977130,7 +977130,7 @@ export declare function skinnedWorldBounds(item: RenderItem): Float32Array | nul
 ## @aura3d/rendering/contracts/structuralMemo
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977170,7 +977170,7 @@ export declare class StructuralMemo<V> {
 ## @aura3d/rendering/contracts/testing/ChunkHarness
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977203,7 +977203,7 @@ export declare function buildChunkHarnessProgram(chunks: readonly ShaderChunk[],
 ## @aura3d/rendering/contracts/textureFormats
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977236,7 +977236,7 @@ export declare function resolveCompressedTextureFormatSlot(): ContractSlot<(form
 ## @aura3d/rendering/contracts/velocity
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977308,7 +977308,7 @@ export declare function resetTemporalHistory(reason: TemporalResetReason, target
 ## @aura3d/rendering/extension-scalar-atlas
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -977349,7 +977349,7 @@ export declare function createExtensionScalarAtlas(inputs: Readonly<Partial<Reco
 ## @aura3d/rendering/lanes
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -981369,7 +981369,7 @@ export declare const PRD04_MATERIAL_LOBES: readonly MaterialLobe[];
 export declare function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean;
 /** True only for an unmodified PRD-04 lobe object created by this module. */
 export declare function isStockPrd04Lobe(entry: MaterialLobe): boolean;
-/** Registers all PRD-04 lobes; idempotent (lane barrel + tests may both call). */
+/** Registers all PRD-04 lobes and their backing shader chunks; idempotent. */
 export declare function registerPrd04MaterialLobes(): void;
 //# sourceMappingURL=lobes.d.ts.map
 ```
@@ -985391,7 +985391,7 @@ export {};
 ## @aura3d/rendering/lighting
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -986462,7 +986462,7 @@ export declare function advancedLightingItemBinding(item: RenderItem, frame?: Ad
 ## @aura3d/rendering/production-runtime
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -990431,7 +990431,7 @@ export declare function createNativeFrameGraphBindings(options: NativeFrameGraph
 ## @aura3d/rendering/reference
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -991164,7 +991164,7 @@ export declare function createCinematicDepthHazePass(options?: Partial<Omit<Cine
 ## @aura3d/rendering/reflection-surfaces
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -991299,7 +991299,7 @@ export declare function listReflectionSurfaceKinds(): readonly ReflectionSurface
 ## @aura3d/rendering/shader-graph
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -991876,7 +991876,7 @@ export {};
 ## @aura3d/rendering/volumetrics
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -992509,7 +992509,7 @@ export declare function compileVolumeSample(graph: VolumeSampleGraph, target: Sh
 ## @aura3d/rendering/webgpu
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
@@ -995818,7 +995818,7 @@ export declare function selectVisibleMeshlets(tree: MeshletHierarchy, viewProjec
 ## @aura3d/rendering/world
 
 - Version: `6.1.0`
-- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=1f1bbf02022f4fff3e30ddcaae0c9a06419aedcb07e3630104dac41dca1f8870`
+- Packed identity: `archive:@aura3d/rendering@6.1.0#contents-sha256=840211c9fecba951f1393ad76a127fad3730e68abde7a8c7440436f529df76da`
 
 ### Export conditions
 
