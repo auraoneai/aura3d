@@ -297,7 +297,9 @@ const GRAPH_INPUTS: Readonly<Record<ShaderGraphOperation, number | "variable" | 
   add: 2, sub: 2, mul: 2, div: 2, mod: 2, min: 2, max: 2, pow: 2, dot: 2, cross: 2, distance: 2, atan2: 2, step: 2,
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1,
   saturate: 1, oneMinus: 1, negate: 1, normalize: 1, length: 1, mix: 3, smoothstep: 3, clamp: 3, select: 3,
-  less: 2, greater: 2, equal: 2, dFdx: 1, dFdy: 1
+  less: 2, greater: 2, equal: 2, dFdx: 1, dFdy: 1, lightProbeGrid: 2,
+  modInt: 2, bitAnd: 2, bitOr: 2, bitXor: 2, shiftLeft: 2, shiftRight: 2, bitNot: 1,
+  hash: 1, toInt: 1, toFloat: 1, floatBitsToInt: 1, intBitsToFloat: 1
 };
 const FLOAT_VECTORS: readonly NativeShaderGraphValueType[] = ["vec2", "vec3", "vec4"];
 const FLOAT_VALUES: readonly NativeShaderGraphValueType[] = ["f32", ...FLOAT_VECTORS];
@@ -631,6 +633,11 @@ export class ShaderGraphModel {
       const other = this.graph.nodes.find((entry) => entry.id === otherId);
       return other ? FLOAT_VALUES.includes(other.type) ? [other.type] : [] : FLOAT_VALUES;
     }
+    if (node.op === "lightProbeGrid") return node.type === "vec3" ? ["vec3"] : [];
+    if (["modInt","bitAnd","bitOr","bitXor","bitNot","shiftLeft","shiftRight"].includes(node.op)) return node.type === "i32" ? ["i32"] : [];
+    if (node.op === "toInt" || node.op === "floatBitsToInt") return node.type === "i32" ? ["f32"] : [];
+    if (node.op === "toFloat" || node.op === "intBitsToFloat") return node.type === "f32" ? ["i32"] : [];
+    if (node.op === "hash") return node.type === "f32" ? ["f32"] : [];
     if (FLOAT_COMPONENT_OPERATIONS.has(node.op)) return FLOAT_VALUES.includes(node.type) ? [node.type] : [];
     if (node.op === "negate") return FLOAT_VALUES.includes(node.type) || node.type === "i32" ? [node.type] : [];
     if (node.op === "dot" || node.op === "less" || node.op === "greater" || node.op === "equal") {

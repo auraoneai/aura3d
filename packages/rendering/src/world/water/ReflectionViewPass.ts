@@ -68,7 +68,7 @@ export function planReflection(ctx: FrameContributorContext, request: Reflection
   // The reflection pass uses standard OpenGL clip coordinates.
   for (const i of [2, 6, 10, 14]) {
     const z = camera.depth?.projectionClipRange === "zero-to-one" ? 2 * projection[i]! - projection[i+1]! : projection[i]!;
-    projection[i] = camera.depth?.reversed ? -z : z;
+    projection[i] = camera.depth?.mode === "reversed" ? -z : z;
   }
   let oblique: ReturnType<typeof computeObliqueClipProjection>;
   try {

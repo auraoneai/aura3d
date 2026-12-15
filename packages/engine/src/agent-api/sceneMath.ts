@@ -450,10 +450,10 @@ export function inheritDrawState(node: AuraSceneNode, ancestors: SceneGroupSpan[
   const inheritedClipping = ancestors.flatMap(group => group.clippingGroup ? [group.clippingGroup] : []);
   let bundleGroup: DrawState["bundleGroup"];
   for (const group of ancestors) if (group.bundleGroup) bundleGroup = group.bundleGroup;
-  return { ...node, [inheritedDrawState]: {
+  return Object.assign({}, node, { [inheritedDrawState]: {
     ...(bundleGroup ? { bundleGroup } : {}),
     ...(inheritedClipping.length ? { inheritedClipping } : {})
-  } } as AuraSceneNode;
+  } });
 }
 
 export function drawStateOf(node: object): DrawState | undefined {

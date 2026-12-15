@@ -159,8 +159,7 @@ export function projectEquirectToSH9(
 /** Cosine convolution: multiply band l by A_l = {π, 2π/3, π/4}[l]. */
 export function convolveSH9Irradiance(radiance: Float32Array): Float32Array {
   const bandScale = [Math.PI, (2 * Math.PI) / 3, Math.PI / 4];
-  const out = new Float64Array(27);
-  let totalWeight = 0;
+  const out = new Float32Array(27);
   for (let i = 0; i < 9; i += 1) {
     const l = i === 0 ? 0 : i < 4 ? 1 : 2;
     const s = bandScale[l]!;

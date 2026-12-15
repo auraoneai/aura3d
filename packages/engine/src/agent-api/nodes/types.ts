@@ -1237,7 +1237,7 @@ export interface AuraLightNode extends AuraTransformSpec {
 
 export type AuraEffectType =
   | "fog" | "bloom" | "rain" | "particles" | "ambient-occlusion" | "contact-occlusion" | "indirect-light"
-  | "color-grade" | "anti-alias" | "outline"
+  | "color-grade" | "anti-alias" | "outline" | "film-grain"
   | "screen-space-reflections" | "depth-of-field" | "motion-blur" | "volumetric-fog" | "god-rays" | "snow"
   | "flipbook-sprite" | "light-beam" | "fogVolume"
   | "pixelation" | "halftone" | "dot-screen" | "glitch" | "transition" | "lens-dirt" | "mask" | "clear-mask" | "afterimage";

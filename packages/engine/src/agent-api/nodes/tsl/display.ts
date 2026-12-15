@@ -5,7 +5,7 @@ import { TslNode, construct, op, toNode, tslError, type TslInput } from "./ir.js
 import type { emitPostFragment } from "./emit.js";
 
 const samplers: Record<AuraPostPassInput, string> = {
-  color: "u_color", depth: "u_depthLinear", velocity: "u_velocity", normal: "u_normal", reactive: "u_reactive"
+  color: "u_color", depth: "u_depthLinear", previousDepth: "u_previousDepth", velocity: "u_velocity", normal: "u_normal", reactive: "u_reactive"
 };
 
 /** Borrowed fullscreen inputs. UVs follow the custom post ABI (bottom left origin).
@@ -16,6 +16,7 @@ export interface TslPassInputs {
   readonly texelSize: TslNode;
   readonly color: TslNode;
   readonly depth: TslNode;
+  readonly previousDepth: TslNode;
   readonly normal: TslNode;
   readonly velocity: TslNode;
   readonly reactive: TslNode;
@@ -67,10 +68,10 @@ export function buildPostPass(emit: typeof emitPostFragment, name: string, build
     const sampler = new TslNode("sampler2D", { k: "uniform", specType: "texture2d", value: input });
     handles.set(sampler, input);
     const value = new TslNode("vec4", { k: "texture", sampler, uv: location });
-    return input === "depth" || input === "reactive" ? value.x : input === "velocity" ? value.xy : value;
+    return input === "depth" || input === "previousDepth" || input === "reactive" ? value.x : input === "velocity" ? value.xy : value;
   }
   const result = toNode(build({
-    uv, texelSize, sample, color: sample("color", uv), depth: sample("depth", uv),
+    uv, texelSize, sample, color: sample("color", uv), depth: sample("depth", uv), previousDepth: sample("previousDepth", uv),
     normal: sample("normal", uv), velocity: sample("velocity", uv), reactive: sample("reactive", uv)
   }));
   if (result.type !== "vec3" && result.type !== "vec4") return tslError("tsl-type-mismatch", "pass() must return RGB or RGBA");

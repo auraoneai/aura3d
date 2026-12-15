@@ -122,7 +122,7 @@ export async function startProductionRender(
   const hostContext = options.renderer?.context;
   if (hostContext && hostContext.canvas === canvas) {
     const attributes = hostContext.getContextAttributes();
-    if (attributes) recordCanvasContextMsaa(canvas, attributes.antialias);
+    if (attributes) recordCanvasContextMsaa(canvas, attributes.antialias === true);
   }
   let renderPath = resolveAppRenderPath(snapshot, options, qrFlags, { extraBlockers: [...directPathVetoReasons(canvas), ...canvasMsaaDirectPathBlockers(canvas)] });
   diagnosticsState.renderPath = renderPath.report;
