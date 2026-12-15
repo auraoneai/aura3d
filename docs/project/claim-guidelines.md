@@ -1,6 +1,6 @@
 # Aura3D Claim Guidelines
 
-Version: 6.0.0
+Version: 6.1.0
 
 Current release: Aura3D 6.0.0.
 

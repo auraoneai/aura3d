@@ -11,7 +11,7 @@
 
 Built for agent-written browser 3D; people who write it by hand use the same API. MIT licensed.
 
-**6.1 preview** · [Upgrade from 6.0](https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md) · [Try a reusable stage](#aura3d-61-preview) · [Install the published version](#start-in-five-commands)
+**Aura3D 6.1.0** · [Upgrade from 6.0](https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md) · [What's new in 6.1](#aura3d-61-preview) · [Install](#start-in-five-commands)
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
 
@@ -39,7 +39,7 @@ createAuraApp("#app", {
 
 ## Start in five commands
 
-These commands use the published npm packages. The preview examples below require the 6.1 source branch. Stop the development server before running the final commands in the same terminal.
+Stop the development server before running the final commands in the same terminal.
 
 ```bash
 npx create-aura3d@latest my-scene --template mini-game        # also writes llms.txt and the Aura3D agent skills

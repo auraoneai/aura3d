@@ -1,12 +1,12 @@
 # Changelog
 
-Version: 6.0.0
+Version: 6.1.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
-## Unreleased (6.1.0 preview — source tree on `main`)
+## 6.1.0 (2026-12-15)
 
-The 6.1 implementation line is merged into `main` while package manifests remain at `6.0.0` until the single immutable `6.1.0` candidate passes Phase A and Phase B release qualification. Items below describe implemented source capabilities and their current verification boundaries (unit and software-renderer tests unless stated otherwise; real-GPU hardware qualification, physical XR headset checks and final candidate closure remain open):
+Aura3D 6.1.0 is a minor release over 6.0 adding Three.js r187 rendering/API parity, TSL/WGSL compute, per-pixel SSR material guides, native WebGPU TAA, the opt-in 120-frame p95 runtime quality governor, lean startup bundle splits, governor step-down resource stability, and expanded `aura3d migrate three` coverage (149 exact, 96 approximate, 14 none, 0 pending). Physical XR headset, mobile device farm, and external human survey evaluations remain explicitly bounded and unmeasured:
 
 - **Reusable manual-clock stages (`defineStage`):** mount the same stage definition across independent canvases, advance with `stage.frame(dtSeconds)` and release with `await stage.dispose()`.
 - **TSL/WGSL node graphs and compute:** `tsl.supportedNames` expands from 181 to 341 names across GLSL and WGSL (`docs/api/parity-tsl-webgpu.md`), adding `tsl.compute` (storage buffers/textures, workgroup arrays, integer atomics and barriers — WebGPU WGSL only, refused for WebGL2 at compile time), `app.compute.dispatchIndirect`, MaterialX (`mx_*`), BSDF and lighting helpers, flow/non-square matrices, `tsl.pass`, `tsl.waterRefraction`, UV channel 2 (`uv(2)` / `a_uv2`), explicit mip `level`/`gradients` on `tsl.texture`, and optional GLSL/ShaderToy `tsl.translator`.

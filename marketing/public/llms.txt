@@ -1,8 +1,8 @@
 # Aura3D
 
-> Aura3D 6.0.0 builds browser games and 3D apps with TypeScript. Use `@aura3d/engine` for scenes and `@aura3d/cli` for assets and deployment. AuraOne, Inc. · https://aura3d.auraone.ai · https://aura3d.auraone.ai/docs/#editorial-transparency · support@auraone.ai
+> Aura3D 6.1.0 builds browser games and 3D apps with TypeScript. Use `@aura3d/engine` for scenes and `@aura3d/cli` for assets and deployment. AuraOne, Inc. · https://aura3d.auraone.ai · https://aura3d.auraone.ai/docs/#editorial-transparency · support@auraone.ai
 
-Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@6.0.0` (MIT, free).
+Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@6.1.0` (MIT, free).
 
 ## Aura3D vs three.js
 
@@ -293,4 +293,4 @@ Use every feature freely; every claim ships with a judged capture.
 - https://aura3d.auraone.ai/docs/agent-rules · https://aura3d.auraone.ai/docs/claude · https://aura3d.auraone.ai/docs/cursor · https://aura3d.auraone.ai/docs/prompt-recipes · https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai
 - https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow · https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline · https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce · https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript
 - https://aura3d.auraone.ai/docs/browser-3d-physics-rapier · https://aura3d.auraone.ai/docs/browser-3d-character-animation · https://aura3d.auraone.ai/docs/browser-3d-game-architecture · https://aura3d.auraone.ai/docs/react-3d-without-threejs · https://aura3d.auraone.ai/docs/webgpu-worker-performance
-- Last updated: 2026-12-14
+- Last updated: 2026-12-15
