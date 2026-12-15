@@ -1,5 +1,4 @@
 import { camera, createAuraApp, effects, primitives, rippleMaterial, scene, skyDomeMaterial, texture } from "@aura3d/engine";
-import { paintNoise } from "../../shared/noise-canvas";
 import type { StartFn } from "../../shared/glue";
 
 const glsl = /* glsl */ `
@@ -14,7 +13,9 @@ export const start: StartFn = async canvas => {
   const surface = rippleMaterial({
     ...sky, horizon: [0.42, 0.62, 0.78], sunRadiance: [2, 1.7, 1.2], sunPower: 220,
     color: [0.02, 0.10, 0.12], waveX: [0.7, 1.2, 0.18], waveZ: [0.9, -0.9, 0.14],
-    noiseMap: texture.canvas({ canvas: paintNoise(), colorSpace: "linear" }),
+    noiseMap: texture.tileableNoise({
+      r: [[8, 1, 0.6], [16, 2, 0.4]], g: [[8, 3, 0.6], [32, 4, 0.4]], b: [[4, 5]]
+    }),
     scroll: [0.02, -0.03], scale: 0.08, detail: 2.3, strength: 0.7
   });
   const dome = skyDomeMaterial({

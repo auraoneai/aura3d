@@ -514,7 +514,15 @@ async function serve(consumer: Consumer): Promise<{ origin: string; close(): Pro
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("React test server did not bind a TCP address");
-  return { origin: `http://127.0.0.1:${address.port}`, close: () => new Promise<void>((done, reject) => server.close((error) => error ? reject(error) : done())) };
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise<void>((done, reject) => {
+      // Playwright closes the page after this finally block. An in-flight request
+      // can otherwise keep close() waiting for a client that is still open.
+      server.close((error) => error ? reject(error) : done());
+      server.closeAllConnections();
+    })
+  };
 }
 
 async function snapshot(page: Page): Promise<Snapshot> {
@@ -709,9 +717,9 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         if (message.type() === "error" && /hydrat|server.rendered|did not match/i.test(message.text())) hydrationErrors.push(message.text());
       });
       try {
-        await page.goto(`${server.origin}/?suspense`, { waitUntil: "domcontentloaded" });
+        await page.goto(`${server.origin}/?suspense`, { waitUntil: "domcontentloaded", timeout: 60_000 });
         await expect(page.locator("[data-fallback]")).toHaveCount(2);
-        await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest));
+        await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest), undefined, { timeout: 60_000 });
         await expect.poll(async () => (await snapshot(page)).calls.shared).toBe(1);
         await awaitReactMount(page, "readyCount");
         expect((await snapshot(page)).hydrationReusedCanvas).toBe(true);

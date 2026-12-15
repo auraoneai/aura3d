@@ -42,6 +42,7 @@ import type { AssetHandle, AuraEXRTextureData, TextureDescriptorAsset } from "@a
 import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import type { WebGPUDevice } from "@aura3d/rendering/webgpu";
+import { tileableNoisePixels, type TileableNoiseOptions } from "./tileableNoise.js";
 import { flakeNormals, type FlakeOptions } from "./flakeNormals.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { SharedTextureSource, sharedSourceOf } from "./sharedTextureSource.js";
@@ -1103,6 +1104,22 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       }
       return shared;
     } catch (error) { handle.dispose(); throw error; }
+  },
+
+  /**
+   * Seeded periodic value noise packed as a linear RGBA8 texture. No DOM is required.
+   * Each channel sums [period, seed, amplitude = 1] octaves. Like a canvas, the
+   * texture clamps at the edges. Set wrapS and wrapT to "repeat" to tile across UVs.
+   *
+   * @example
+   * const grain = texture.tileableNoise({ size: 128, r: [[4, 42, 0.7], [16, 23, 0.3]] });
+   * grain.wrapS = grain.wrapT = "repeat";
+   */
+  tileableNoise(options: TileableNoiseOptions): TextureHandle {
+    return new TextureHandle(new Texture({
+      ...tileableNoisePixels(options), colorSpace: "linear", generateMipmaps: true,
+      copyCpuData: false, label: "texture.tileableNoise"
+    }));
   },
 
   flakes(options: FlakeOptions = {}): TextureHandle {
