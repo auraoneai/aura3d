@@ -272,7 +272,8 @@ export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVari
     // The masked-depth contract could not reproduce the forward coverage (specialized primitive, packed member, per-instance
     // alpha, alpha providers, legacy program). That is an optional shadow/depth refinement, not invalid input: outside strict
     // mode the caster is drawn as an opaque caster (a conservative, slightly blockier shadow) and the frame still renders.
-    if (!(error instanceof RenderDeviceError) || !MASKED_DEPTH_DEGRADABLE.has(error.code) || rendererQrFlags(device).on("A3D_QR_STRICT")) throw error;
+    if (!(error instanceof DepthAlphaDegrade)) throw error;
+    if (rendererQrFlags(device).on("A3D_QR_STRICT")) throw new RenderDeviceError(error.message, error.code, error.details);
     warnDepthDegradedOnce("DEPTH_ALPHA_MASK_DEGRADED", item.label, `uses a masked depth contract this device cannot reproduce (${error.code}); it casts as an opaque caster.`);
     const features: Record<string, string | number | boolean> = { ...key.features };
     delete features["prd02.depthAlphaMap"];
@@ -283,10 +284,14 @@ export function depthAlphaVariantForItem(item: RenderItem, key: ShadowCasterVari
   }
 }
 
-const MASKED_DEPTH_DEGRADABLE: ReadonlySet<string> = new Set([
-  "DEPTH_ALPHA_SPECIALIZED_GEOMETRY_UNSUPPORTED", "DEPTH_PACKED_MEMBER_UNSUPPORTED", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED",
-  "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", "DEPTH_ALPHA_FORWARD_MODE_UNSUPPORTED", "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED"
-]);
+/**
+ * A degradable masked-depth refusal. Not an Error: casters that degrade do so on every shadow cascade of every frame,
+ * and constructing an Error there captured a stack trace each time (about 1.7 ms of CPU per frame on Craterline GP).
+ * Strict mode converts it to the RenderDeviceError with the same message, code and details.
+ */
+class DepthAlphaDegrade {
+  constructor(readonly message: string, readonly code: string, readonly details: Readonly<Record<string, unknown>> = {}) {}
+}
 
 function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey, device: RenderDevice, multisample = false): ShadowCasterVariantKey {
   if (!key.alphaTest && !key.alphaHash) return key;
@@ -297,17 +302,17 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
     warnDepthDegradedOnce("DEPTH_ALPHA_COVERAGE_DEGRADED", item.label, "uses alpha-to-coverage; its depth/shadow pass uses the alpha-test cutoff instead.");
   }
   if (item.geometry.topology === "points" || base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME || item.material?.getParameter("u_spriteMode") === 1) {
-    throw new RenderDeviceError("Masked depth requires matching specialized primitive coverage", "DEPTH_ALPHA_SPECIALIZED_GEOMETRY_UNSUPPORTED", { label: item.label });
+    throw new DepthAlphaDegrade("Masked depth requires matching specialized primitive coverage", "DEPTH_ALPHA_SPECIALIZED_GEOMETRY_UNSUPPORTED", { label: item.label });
   }
   if (key.features["prd02.depthAlphaMember"] !== undefined || key.features["prd02.depthInstanceAlpha"] !== undefined) {
-    throw new RenderDeviceError("Packed member depth alpha requires an authenticated loop carrier", "DEPTH_PACKED_MEMBER_UNSUPPORTED", { label: item.label });
+    throw new DepthAlphaDegrade("Packed member depth alpha requires an authenticated loop carrier", "DEPTH_PACKED_MEMBER_UNSUPPORTED", { label: item.label });
   }
   let instanceAlpha = false;
   if (item.instanceTransforms && item.instanceColors && materialInstanceColorTarget(item.material) !== "emissive") {
     const count = item.instanceTransforms.length / 16;
     if (!Number.isSafeInteger(count) || item.instanceColors.length !== count * 4
       || Array.from(item.instanceColors).some((value) => !Number.isFinite(value))) {
-      throw new RenderDeviceError("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+      throw new DepthAlphaDegrade("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
     }
     if (Array.from({ length: count }, (_, index) => item.instanceColors![index * 4 + 3]).some((alpha) => alpha !== 1)) {
       if (!key.instanced || (item.instanceCount !== undefined && item.instanceCount !== count)
@@ -316,16 +321,16 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
         || item.instanceAttributes !== undefined
         || (base?.renderState.cullMode !== "none" && instancedItemNeedsPerInstanceCullState(item, depthUsesGeometryMatrix(item)))
         || materialInstanceColorTarget(item.material) !== "base") {
-        throw new RenderDeviceError("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+        throw new DepthAlphaDegrade("Depth alpha does not support nontrivial per-instance color alpha", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
       }
       instanceAlpha = true;
     }
   }
   if (item.instanceAttributes?.some((attribute) => attribute.shaderName === "a_instanceColor")) {
-    throw new RenderDeviceError("Depth alpha does not support a custom instance-color stream", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+    throw new DepthAlphaDegrade("Depth alpha does not support a custom instance-color stream", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
   }
   if (instanceAlpha && (!base || !item.material)) {
-    throw new RenderDeviceError("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+    throw new DepthAlphaDegrade("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
   }
   const features: Record<string, string | number | boolean> = { ...key.features };
   delete features["prd02.depthAlphaMap"];
@@ -335,7 +340,7 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
   if (base && item.material) {
     const context = { flags: rendererQrFlags(device), tier: QUALITY_TIERS.high };
     if (item.onBeforeRender || hasForwardDrawHooks()) {
-      throw new RenderDeviceError("Masked depth requires stable forward alpha providers", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label });
+      throw new DepthAlphaDegrade("Masked depth requires stable forward alpha providers", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label });
     }
     if (base instanceof PortableShaderMaterial && isTextureBinding(base.getParameter("u_matcapMap"))
       && isTextureBinding(base.getParameter("u_alphaMapTexture"))) {
@@ -347,7 +352,7 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
     const liveExtensions = route.lobes && item.material instanceof MaterialInstance ? materialFeatures.extensions : undefined;
     if (materialRoutesToGeneratedProgram(base, route, context, liveExtensions)) {
       if (!key.alphaHash && materialFeatures.alphaMode !== "mask") {
-        throw new RenderDeviceError("Masked depth does not match the forward alpha mode", "DEPTH_ALPHA_FORWARD_MODE_UNSUPPORTED", { label: item.label });
+        throw new DepthAlphaDegrade("Masked depth does not match the forward alpha mode", "DEPTH_ALPHA_FORWARD_MODE_UNSUPPORTED", { label: item.label });
       }
       const selected = selectShaderFeatureBits({ item, pass: "forward", ...context });
       for (const feature of shaderFeaturesFor(context.flags)) {
@@ -363,7 +368,7 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
             warnDepthDegradedOnce("DEPTH_ALPHA_COVERAGE_DEGRADED", item.label, "uses alpha-to-coverage; its depth/shadow pass uses the alpha-test cutoff instead.");
             continue;
           }
-          throw new RenderDeviceError("Masked depth cannot reproduce a forward alpha feature", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label, feature: feature.id });
+          throw new DepthAlphaDegrade("Masked depth cannot reproduce a forward alpha feature", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label, feature: feature.id });
         }
       }
       const has = (name: string) => item.geometry.vertexBuffer.format.attributes.some((attribute) => attribute.shaderName === name || `a_${attribute.semantic}` === name);
@@ -379,7 +384,7 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
           InstancedUnlitMaterial.prototype, InstancedPBRMaterial.prototype].includes(Object.getPrototypeOf(base));
         if (!supported || base.shaderVariant !== undefined
           || (item.material instanceof MaterialInstance && Object.getPrototypeOf(item.material) !== MaterialInstance.prototype)) {
-          throw new RenderDeviceError("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+          throw new DepthAlphaDegrade("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
         }
         if (item.instanceTransforms?.length === 16 && !item.skinning && !item.morphTargets && !item.morphWeights && key.alphaTest) {
           features["prd02.depthAlphaMember"] = true;
@@ -391,13 +396,13 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
       }
     } else {
       if (instanceAlpha) {
-        throw new RenderDeviceError("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
+        throw new DepthAlphaDegrade("Instance depth alpha requires a matching native generated forward program", "DEPTH_INSTANCE_ALPHA_UNSUPPORTED", { label: item.label });
       }
       // These legacy shaders use constant material alpha and (except the
       // instanced-PBR shader) the vertex color, but do not sample a base map.
       const supported = [DEFAULT_UNLIT_SHADER_NAME, DEFAULT_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME];
       if (!supported.includes(base.shaderKey) || base.shaderVariant !== undefined) {
-        throw new RenderDeviceError("Masked depth cannot match this legacy forward program", "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED", { label: item.label });
+        throw new DepthAlphaDegrade("Masked depth cannot match this legacy forward program", "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED", { label: item.label });
       }
       if (base.shaderKey !== DEFAULT_INSTANCED_PBR_SHADER_NAME && physicalVertexColorsForGeometry(item.geometry, device)) {
         features["prd02.depthAlphaVertex"] = true;
