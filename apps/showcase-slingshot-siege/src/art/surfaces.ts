@@ -7,7 +7,9 @@
  * island keeps the painted-toy read while sun and contact shadows pick out grain, blades and wet-rock facets.
  * Draw delta: 0 (the same three island cylinders get maps).
  */
-import { defineAuraAssets, material, type AuraAssetDefinition, type AuraAssetMap, type AuraColor, type AuraMaterialSpec } from "@aura3d/engine";
+import { defineAuraAssets, material, type AuraApp, type AuraAssetDefinition, type AuraAssetMap, type AuraColor, type AuraMaterialSpec } from "@aura3d/engine";
+
+import { INTRO_CUT_SECONDS, introShot } from "../game/presentation";
 
 type TextureAsset = AuraAssetDefinition & { readonly type: "texture"; readonly format: "jpg"; readonly url: string };
 
@@ -54,4 +56,24 @@ export function islandSurface(surface: IslandSurface, color: AuraColor, roughnes
     roughnessMap: surfaces[maps.roughness],
     texTransforms: { normal: { scale }, metallicRoughness: { scale } }
   });
+}
+
+/**
+ * Decoding the normal and roughness maps does not upload a culled surface.
+ * Draw the launch, flight and fort views behind the loading veil, including
+ * when autoplay skips the intro. The game clock must stay at zero.
+ */
+export function warmIslandViews(app: Pick<AuraApp, "camera" | "step">, restoreCamera: () => void): void {
+  if (!app.camera) return;
+  const launch = introShot(INTRO_CUT_SECONDS);
+  const fort = introShot(0);
+  try {
+    for (const view of [launch, { pos: [-4.5, 4.5, 8.9] as [number, number, number], tgt: [2, 1, 0] as [number, number, number], fov: 50 }, fort]) {
+      app.camera.setPose({ position: view.pos, target: view.tgt, fov: view.fov });
+      app.step(0);
+    }
+  } finally {
+    restoreCamera();
+  }
+  app.step(0);
 }

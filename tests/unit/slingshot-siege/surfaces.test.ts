@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { warmIslandViews } from "../../../apps/showcase-slingshot-siege/src/art/surfaces";
 import { CHAPTERS } from "../../../apps/showcase-slingshot-siege/src/game/levels";
 import { buildStage } from "../../../apps/showcase-slingshot-siege/src/game/stage";
 
@@ -45,5 +46,23 @@ describe("slingshot-siege island surfaces (SS47-M2)", () => {
     }
     expect(total).toBeLessThan(512 * 1024);
     expect(existsSync(resolve(DIR, "siege-turf-color.jpg"))).toBe(false);
+  });
+});
+
+describe("island map warmup", () => {
+  it("draws the launch, flight and fort views at zero delta, then draws the opening view", () => {
+    const frames: number[] = [];
+    let x = 0;
+    const camera = { setPose: ({ position }: { position: number[] }) => { x = position[0]!; } };
+    const step = (dt?: number) => { expect(dt).toBe(0); frames.push(x); };
+    warmIslandViews({ camera, step } as unknown as Parameters<typeof warmIslandViews>[0], () => { x = 0; });
+    expect(frames).toEqual([-10.8, -4.5, 2.2, 0]);
+  });
+
+  it("restores the real camera and propagates a failed draw", () => {
+    let restored = false;
+    const app = { camera: { setPose() {} }, step() { throw new Error("draw failed"); } };
+    expect(() => warmIslandViews(app as unknown as Parameters<typeof warmIslandViews>[0], () => { restored = true; })).toThrow("draw failed");
+    expect(restored).toBe(true);
   });
 });

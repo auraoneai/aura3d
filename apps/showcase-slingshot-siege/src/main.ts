@@ -45,7 +45,7 @@ import {
   SOLID_BLOCK_MATERIALS, solidBlockMaterial
 } from "./game/stage";
 import { BlockInstancePool, PropInstancePool } from "./game/blockInstances";
-import { islandSurface } from "./art/surfaces";
+import { islandSurface, warmIslandViews } from "./art/surfaces";
 import { coastalSeaSpec, elasticBandMaterial } from "./game/shaders";
 import { sanitizeRenderParams } from "./game/urlGuard";
 import { AMMO_TRAIL_COLOR, FlipbookBurstController, SIEGE_VFX, abilityPreset, breakPreset, registerSiegeVfx } from "./game/vfx";
@@ -1980,6 +1980,8 @@ const bootTimeline: { entry: number; rendererReady: number | null; warmDone: num
     if (routeLifetime.signal.aborted) return;
     bootTimeline.rendererReady = Math.round(performance.now());
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    if (routeLifetime.signal.aborted) return;
+    if (SURFACES && !ORIGINAL_LOOK) warmIslandViews(app, () => updateCamera(0, 0));
     bootTimeline.warmDone = Math.round(performance.now());
   });
   void warmed.then(() => {
