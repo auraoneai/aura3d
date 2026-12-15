@@ -237,15 +237,25 @@ export function parseAliasBuildContract(source: string): ReadonlySet<string> {
     visit(root);
     return result;
   }
-  const identifiers = (nodes: ts.NodeArray<ts.Expression>, names: readonly string[]): boolean =>
-    nodes.length === names.length && names.every((name, i) => ts.isIdentifier(nodes[i]!) && (nodes[i] as ts.Identifier).text === name);
   const builder = functionBody("buildCatalogRouteAliases");
-  const aliasCalls = calls(builder, "catalogRouteAliases");
-  const redirectCalls = calls(builder, "planAliasRedirects");
-  if (!initializers(builder, "aliases").some((node) => aliasCalls.includes(node as ts.CallExpression) &&
-        identifiers((node as ts.CallExpression).arguments, ["catalog", "routes", "reservedRoutes"])) ||
-      !initializers(builder, "plan").some((node) => redirectCalls.includes(node as ts.CallExpression) &&
-        identifiers((node as ts.CallExpression).arguments, ["aliases", "entriesByApp", "existingRedirects"]))) {
+  // Verify the precise filter and redirect options as expressions. In particular,
+  // the build must validate the whole catalog before narrowing the refresh.
+  const printer = ts.createPrinter({ removeComments: true });
+  const expressionText = (node: ts.Expression) => printer.printNode(ts.EmitHint.Expression, node, file);
+  const aliases = initializers(builder, "aliases");
+  const plans = initializers(builder, "plan");
+  const aliasFilter = aliases[0];
+  const plan = plans[0];
+  if (aliases.length !== 1 || !aliasFilter || !ts.isCallExpression(aliasFilter) ||
+      !ts.isPropertyAccessExpression(aliasFilter.expression) || aliasFilter.expression.name.text !== "filter" ||
+      expressionText(aliasFilter.expression.expression) !== "catalogRouteAliases(catalog, routes, reservedRoutes)" ||
+      aliasFilter.arguments.length !== 1 ||
+      expressionText(aliasFilter.arguments[0]!) !== "(alias) => onlyRoute === undefined || alias.appFolder === onlyRoute" ||
+      plans.length !== 1 || !plan || !ts.isCallExpression(plan) ||
+      !ts.isIdentifier(plan.expression) || plan.expression.text !== "planAliasRedirects" ||
+      plan.arguments.length !== 4 ||
+      !["aliases", "entriesByApp", "existingRedirects"].every((name, i) => expressionText(plan.arguments[i]!) === name) ||
+      expressionText(plan.arguments[3]!) !== 'onlyRoute === undefined ? {} : { preserveOtherRoutes: true, rebuiltSourceUrls: [`/apps/${onlyRoute}/`] }') {
     throw new Error("marketing alias builder does not use the catalog and redirect plans");
   }
 
@@ -285,7 +295,13 @@ export function parseAliasBuildContract(source: string): ReadonlySet<string> {
     ["catalog", "catalog"], ["routes", "publicRoutes"], ["reservedRoutes", "reservedAliasRoutes"],
     ["rootDir", "repoRoot"], ["outDir", "distDir"]
   ]);
-  const build = calls(main, "buildCatalogRouteAliases").find((call) => {
+  const builds = calls(main, "buildCatalogRouteAliases");
+  function matchesBuild(call: ts.CallExpression, scoped: boolean): boolean {
+    let branch: ts.Node = call;
+    while (branch.parent && !ts.isIfStatement(branch.parent)) branch = branch.parent;
+    if (!branch.parent || !ts.isIfStatement(branch.parent) ||
+        expressionText(branch.parent.expression) !== "!onlyRoute" ||
+        branch !== (scoped ? branch.parent.elseStatement : branch.parent.thenStatement)) return false;
     const object = call.arguments[0];
     if (call.arguments.length !== 1 || !object || !ts.isObjectLiteralExpression(object)) return false;
     const fields = new Map<string, string>();
@@ -295,9 +311,13 @@ export function parseAliasBuildContract(source: string): ReadonlySet<string> {
         fields.set(property.name.text, property.initializer.text);
       } else return false;
     }
-    return fields.size === expected.size && [...expected].every(([key, value]) => fields.get(key) === value);
-  });
-  if (!build || !calls(main, "assertBuiltRoutes").some((call) => call.pos < build.pos)) {
+    if (scoped && fields.get("onlyRoute") !== "onlyRoute") return false;
+    return fields.size === object.properties.length && fields.size === expected.size + Number(scoped) &&
+      [...expected].every(([key, value]) => fields.get(key) === value);
+  }
+  if (builds.length !== 2 || !builds.some((call) => matchesBuild(call, false)) ||
+      !builds.some((call) => matchesBuild(call, true)) ||
+      !calls(main, "assertBuiltRoutes").some((call) => builds.every((build) => call.pos < build.pos))) {
     throw new Error("marketing build is missing the configured post-build catalog alias step");
   }
   return reserved;

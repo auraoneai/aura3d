@@ -119,6 +119,7 @@ redirected by `marketing/public/_redirects`. They take the same `development sho
 | `showcase-polarity-orbs` | development showcase | Live in the games catalog and the marketing build (added 2026-11-07); no `route-gates.json` entry. Not release-ready. |
 | `showcase-beat-hopper` | development showcase | Live in the games catalog and the marketing build (added 2026-11-07); no `route-gates.json` entry. Not release-ready. |
 | `showcase-ramayan` | development showcase | Live in the games catalog and the marketing build (added after 5.7.2); no `route-gates.json` entry. Not release-ready. |
+| `showcase-tidebound` | development showcase | The inventory lists Tidebound as live and playable at `/apps/showcase-tidebound/`. The catalog and marketing build include it. It has no entry in `route-gates.json`. |
 
 ## Published Interactive Examples Without Release Gates
 

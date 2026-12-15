@@ -359,7 +359,7 @@ const expectedGameIds = [
   "showcase-where-the-wind-wanders-port", "showcase-silt-and-signal-port", "showcase-cloud-runner-port",
   "showcase-shape-shift-sprint", "showcase-number-surge", "showcase-splat-turf", "showcase-polarity-orbs",
   "showcase-beat-hopper", "showcase-ramayan", "showcase-vault-breakers", "showcase-bank-shot",
-  "showcase-patrol-wing", "showcase-blockfall-reactor"
+  "showcase-patrol-wing", "showcase-blockfall-reactor", "showcase-tidebound"
 ];
 const redirectedAliases: Readonly<Record<string, string>> = {
   "showcase-strange-orbit-port": "/apps/craterline-gp/",
@@ -376,7 +376,7 @@ const redirectedAliases: Readonly<Record<string, string>> = {
 };
 
 describe("live game inventory classification", () => {
-  it("covers exactly the 35 generated live game identities", () => {
+  it("covers exactly the 36 generated live game identities", () => {
     expect([...realGames.keys()].sort()).toEqual([...expectedGameIds].sort());
     expect([...realGames.values()].every((game) => game.kind === "game" && game.status === "live")).toBe(true);
     expect(realPlan.aliases.size).toBe(11);
@@ -580,6 +580,18 @@ describe("live game inventory classification", () => {
       'const reservedAliasRoutes = [...retiredPrototypeRoutes, ...supersededPublicRoutes, "aura-clash"];',
       "const reservedAliasRoutes = [];"
     ))).toThrow(/reserved routes/);
+  });
+
+  it.each([
+    ["catalogRouteAliases(catalog, routes, reservedRoutes)", "catalogRouteAliases(catalog, [], reservedRoutes)"],
+    ["alias.appFolder === onlyRoute", "alias.appFolder !== onlyRoute"],
+    ["preserveOtherRoutes: true", "preserveOtherRoutes: false"],
+    ['rebuiltSourceUrls: [`/apps/${onlyRoute}/`]', "rebuiltSourceUrls: []"],
+    ["if (!onlyRoute) {", "if (onlyRoute) {"],
+    ["outDir: distDir, onlyRoute })", "outDir: distDir })"]
+  ])("rejects an unsafe alias refresh when %s is changed", (before, after) => {
+    expect(() => parseAliasBuildContract(realBuildSource.replace(before, after)))
+      .toThrow(/catalog and redirect plans|post-build catalog alias step/);
   });
 
   it("fails before classification on an absent or malformed generated inventory", () => {

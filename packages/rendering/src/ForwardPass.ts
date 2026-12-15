@@ -568,6 +568,8 @@ function builtinParticipantSafe(item: RenderItem, allowPooledGeometry: boolean, 
 }
 
 const staticUnlitItemFields = new Set([
+  // Compiler diagnostics identify the owner and material without changing draw state.
+  "diagnosticNodeId", "diagnosticMaterialName",
   "geometry", "material", "label", "temporalObjectKey", "drawRange", "includeInAutoFrame", "modelMatrix", "normalMatrix",
   "modelViewProjectionMatrix", "boundingBoxCenter", "castShadow", "receiveShadow", "renderOrder", "frustumCulled", "layerMask", "userData"
 ]);
@@ -1707,6 +1709,15 @@ export class ForwardPass extends BaseRenderPass {
     this.executeItems(context, false);
   }
 
+  // Shader preflight must validate the same float32 camera as the real pass
+  // without allocating or updating the device's AuraFrame uniform buffer.
+  private snapshotSpriteCamera() {
+    const view = new Float32Array(toMat4Uniform(this.options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix"));
+    const projection = new Float32Array(toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix"));
+    const viewProjection = new Float32Array(toMat4Uniform(this.options.cameraViewProjectionMatrix ?? identityMatrix(), "cameraViewProjectionMatrix"));
+    return { view, projection, viewProjection };
+  }
+
   private executeItems(context: RenderPassContext, preflight: boolean): void {
     if (this.options.frameContext && this.options.frameContext.device !== context.device) {
       throw new RenderDeviceError("Forward frame context belongs to another device", "FRAME_CONTEXT_DEVICE_MISMATCH");
@@ -1742,10 +1753,8 @@ export class ForwardPass extends BaseRenderPass {
         if ("viewport" in auraFrame) {
           (auraFrame as { viewport: { width: number; height: number } }).viewport = { width: context.width, height: context.height };
         }
-        const view = new Float32Array(toMat4Uniform(this.options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix"));
-        const projection = new Float32Array(toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix"));
-        const viewProjection = new Float32Array(toMat4Uniform(this.options.cameraViewProjectionMatrix ?? identityMatrix(), "cameraViewProjectionMatrix"));
-        this.spriteFrameCamera = { view, projection, viewProjection };
+        this.spriteFrameCamera = this.snapshotSpriteCamera();
+        const { view, projection, viewProjection } = this.spriteFrameCamera;
         auraFrame.update(
           {
             viewMatrix: view,
@@ -3225,7 +3234,7 @@ export class ForwardPass extends BaseRenderPass {
         const { [SELECTIVE_BLOOM_FEATURE]: _signal, ...features } = this.lastProgramFeatures.features;
         this.lastProgramFeatures = { ...this.lastProgramFeatures, features };
       }
-      if (this.lastProgramFeatures.features["prd15.paritySprite"] === true && !spriteCameraMatchesRaster(this.spriteFrameCamera)) {
+      if (this.lastProgramFeatures.features["prd15.paritySprite"] === true && !spriteCameraMatchesRaster(this.spriteFrameCamera ??= this.snapshotSpriteCamera())) {
         throw new RenderDeviceError("Sprite view and projection do not match the raster camera", "SPRITE_CAMERA_MATRIX_UNSUPPORTED", { material: material.name });
       }
       if (this.lastProgramFeatures.features["prd11.drawId"] !== undefined

@@ -409,10 +409,17 @@ describe("L2-04 runtime setGeometry/updateAttribute — no realloc on stable ver
     deltas[deltas.length - 3] = 6;
     const handle = registry.get("dyn")!;
     handle.setGeometry!({ positions, uvs, indices, morphTargets: [{ positions: deltas }] });
-
     expect(sync().geometry.vertexBuffer).toBe(buffer);
     expect(resource.geometry.bounds.max[0]).toBe(10);
     expect(resource.bounds).toEqual(baseBounds);
+
+    const expanded = { min: [-9, baseBounds.min[1], baseBounds.min[2]] as const, max: baseBounds.max };
+    handle.setGeometry!({ positions, uvs, indices, bounds: expanded, morphTargets: [{ positions: deltas }] });
+
+    expect(sync().geometry.vertexBuffer).toBe(buffer);
+    expect(resource.geometry.bounds.max[0]).toBe(10);
+    expect(resource.geometry.bounds.min[0]).toBe(-9);
+    expect(resource.bounds).toEqual(expanded);
 
     handle.updateAttribute!("position", { array: [5, 0, 0], offset: positions.length / 3 - 1 });
     expect(sync().geometry.bounds.max[0]).toBe(11);

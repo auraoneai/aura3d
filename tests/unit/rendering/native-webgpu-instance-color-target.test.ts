@@ -26,7 +26,9 @@ describe("native WebGPU instance colour target", () => {
     expect(both.verifiedFeatures).toContain(A3D_INSTANCE_COLOR_TARGET_FEATURE);
     const program = createGeneratedPbrProgram(both);
     expect(program.fragment).toContain("* input.instanceColor;");
-    expect(program.fragment).toMatch(/\(material\.emissive\.rgb \* material\.emissive\.a[^;]*material\.rim\.rgb[^;]*\) \* input\.instanceColor\.rgb/);
+    expect(program.fragment).toContain("let linearEmission = material.emissive.rgb * material.emissive.a;");
+    expect(program.fragment).toContain("select(litColor, linearEmission * input.instanceColor.rgb, material.direct.w > 0.5)");
+    expect(program.fragment).toMatch(/let litColor = clamp\([^;]*\(linearEmission \+ material\.rim\.rgb[^;]*\) \* input\.instanceColor\.rgb/);
     const plain = createGeneratedPbrProgram(generated({}));
     expect(plain.fragment).not.toContain("input.instanceColor.rgb");
   });
@@ -37,7 +39,9 @@ describe("native WebGPU instance colour target", () => {
     expect(program.vertex).toContain("@location(12) instanceColor: vec4f");
     expect(program.requiredInstanceLocations).toEqual([8, 9, 10, 11, 12]);
     expect(program.fragment).not.toContain("* input.instanceColor;");
-    expect(program.fragment).toMatch(/\(material\.emissive\.rgb \* material\.emissive\.a[^;]*\) \* input\.instanceColor\.rgb/);
+    expect(program.fragment).toContain("let linearEmission = material.emissive.rgb * material.emissive.a;");
+    expect(program.fragment).toContain("select(litColor, linearEmission * input.instanceColor.rgb, material.direct.w > 0.5)");
+    expect(program.fragment).toMatch(/let litColor = clamp\([^;]*\(linearEmission\) \* input\.instanceColor\.rgb/);
   });
 
   it("leaves the emissive term alone without instance colours; fails closed on unverified contributors", () => {

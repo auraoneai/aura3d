@@ -1390,7 +1390,12 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     geometry = new Geometry(vertices, indexBuffer, spec.topology === "lines" ? "lines" : spec.topology === "points" ? "points" : "triangles", renderBounds);
     if (spec.groups) geometry.groups = [...spec.groups];
     if (spec.drawRange) geometry.drawRange = { ...spec.drawRange };
-    if (spec.morphTargets) geometry.morphTargets = spec.morphTargets.map((target) => ({ ...target }));
+    if (spec.morphTargets) {
+      geometry.morphTargets = spec.morphTargets.map((target) => ({ ...target }));
+      // Snapshot the attached deltas with the authored + computed envelope.
+      // Otherwise the first bounds read treats the channels as a later edit.
+      geometry.bounds = renderBounds;
+    }
     return geometry;
   });
 }
@@ -1605,10 +1610,10 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     } else if (geometry.indexBuffer) {
       geometry.replaceIndexBuffer(null);
     }
-    (geometry as { bounds: GltfBounds }).bounds = { min: [...renderBounds.min] as AuraVec3, max: [...renderBounds.max] as AuraVec3 };
     geometry.groups = spec.groups ? [...spec.groups] : undefined;
     geometry.drawRange = spec.drawRange ? { ...spec.drawRange } : undefined;
     geometry.morphTargets = spec.morphTargets ? spec.morphTargets.map((target) => ({ ...target })) : undefined;
+    (geometry as { bounds: GltfBounds }).bounds = { min: [...renderBounds.min] as AuraVec3, max: [...renderBounds.max] as AuraVec3 };
     tracked.bounds = { min: [...bounds.min] as AuraVec3, max: [...bounds.max] as AuraVec3 };
     return;
   }

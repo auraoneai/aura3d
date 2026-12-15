@@ -210,6 +210,12 @@ function lengthValue(value: string | undefined, fallback: number, label: string)
   const result = validNumber(match[1]!, label) * scale[(match[2] ?? "").toLowerCase()]!;
   if (!Number.isFinite(result)) throw new SVGFormatError("INVALID_NUMBER", `${label} overflows`); return result;
 }
+function viewportLength(value: string | undefined, fallback: number, basis: number, label: string): number {
+  if (!value?.trim().endsWith("%")) return lengthValue(value, fallback, label);
+  const result = (validNumber(value.trim().slice(0, -1), label) / 100) * basis;
+  if (!Number.isFinite(result)) throw new SVGFormatError("INVALID_NUMBER", `${label} overflows`);
+  return result;
+}
 function declarations(attrs: Record<string, string>): Record<string, string> {
   const styles: Record<string, string> = { ...attrs };
   if (attrs.style) for (const declaration of attrs.style.split(";")) {
@@ -444,14 +450,26 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
       active.delete(target);
       return;
     }
-    if (tag === "symbol" || (tag === "svg" && (!parent || use))) {
+    if (tag === "symbol" || tag === "svg") {
       let w: number | undefined, h: number | undefined;
       const widthAttr = use?.attrs.width ?? attrs.width, heightAttr = use?.attrs.height ?? attrs.height;
-      if (widthAttr !== undefined) w = lengthValue(widthAttr, 0, "width");
-      if (heightAttr !== undefined) h = lengthValue(heightAttr, 0, "height");
+      const nested = parent && tag === "svg";
+      if (nested) {
+        w = viewportLength(widthAttr, viewport[0], viewport[0], "width");
+        h = viewportLength(heightAttr, viewport[1], viewport[1], "height");
+        const x = viewportLength(attrs.x, 0, viewport[0], "x");
+        const y = viewportLength(attrs.y, 0, viewport[1], "y");
+        matrix = mul(matrix, [1, 0, 0, 1, x, y]);
+      } else {
+        if (widthAttr !== undefined) w = lengthValue(widthAttr, 0, "width");
+        if (heightAttr !== undefined) h = lengthValue(heightAttr, 0, "height");
+      }
       if ((w ?? 0) < 0 || (h ?? 0) < 0) throw new SVGFormatError("INVALID_SHAPE", "negative viewport dimensions");
       if (!parent) { width = w; height = h; }
       if (w === 0 || h === 0) return;
+      if (nested && declarations(attrs).overflow !== "visible") {
+        diagnostics.push({ code: "SVG_VIEWPORT_CLIP_UNSUPPORTED", message: "Nested viewport geometry is transformed without clipping to its rectangle." });
+      }
       viewport = [w ?? viewport[0], h ?? viewport[1]];
       if (attrs.viewBox !== undefined) {
         const box = numbers(attrs.viewBox, "viewBox");
@@ -473,7 +491,8 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
         } else if (preserve.length !== 1) throw new SVGFormatError("UNSUPPORTED_VIEWBOX", "none does not accept meet or slice");
         matrix = mul(matrix, [sx, 0, 0, sy, dx - localBox[0] * sx, dy - localBox[1] * sy]);
       }
-    } else if (tag === "svg") { diagnostics.push({ code: "SVG_NESTED_VIEWPORT_UNSUPPORTED", message: "Nested svg viewports are not implemented; subtree omitted." }); return; }
+      if (matrix.some(n => !Number.isFinite(n))) throw new SVGFormatError("INVALID_TRANSFORM", "viewport transform is not finite");
+    }
     if (shapeTags.has(tag)) {
       const segments = shapeSegments(tag, attrs, maxCommands); commandCount += segments.length;
       if (commandCount > maxCommands) throw new SVGFormatError("PATH_LIMIT", "SVG exceeds maxPathCommands");
