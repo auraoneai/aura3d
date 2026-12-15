@@ -5,7 +5,7 @@ import { material } from "../agent-api/nodes/material.js";
 import { primitive } from "../agent-api/nodes/primitives.js";
 import { scene } from "../agent-api/nodes/scene.js";
 import type {
-  AuraApp, AuraAppTarget, AuraBuiltinPrimitive, AuraCameraSpec, AuraColor,
+  AuraApp, AuraAppTarget, AuraBuiltinPrimitive, AuraCameraSpec, AuraColor, AuraCreateAppOptions,
   AuraPrimitiveOptions, AuraVec3
 } from "../agent-api/nodes/types.js";
 
@@ -18,10 +18,12 @@ export interface StageObject extends Pick<AuraPrimitiveOptions,
   readonly spin?: AuraVec3;
 }
 
-export interface StageOptions {
+export interface StageOptions extends Pick<AuraCreateAppOptions, "effects" | "pixelRatio"> {
   readonly background?: AuraColor;
   readonly camera?: Omit<AuraCameraSpec, "mode">;
   readonly ambient?: number;
+  /** Optional key light. Use shadow to control filtering, resolution and the shadow box. */
+  readonly directional?: Parameters<typeof lights.directional>[0];
   /** Keys are the runtime IDs used by app.nodes. */
   readonly objects: Readonly<Record<string, StageObject>>;
 }
@@ -40,6 +42,7 @@ export interface MountedStage {
  * @example
  * const mount = defineStage({
  *   ambient: 0.7,
+ *   directional: { position: [3, 4, 0], intensity: 3, shadow: true },
  *   objects: { globe: { shape: "sphere", spin: [0, 0.2, 0] }, floor: { shape: "plane", position: [0, -1, 0] } }
  * });
  * const preview = await mount(canvas);
@@ -52,6 +55,7 @@ export function defineStage(options: StageOptions): (target: AuraAppTarget) => P
     if (options.background !== undefined) world.background(options.background);
     if (options.camera !== undefined) world.camera(camera.perspective(options.camera));
     if (options.ambient !== undefined) world.add(lights.ambient({ intensity: options.ambient }));
+    if (options.directional !== undefined) world.add(lights.directional(options.directional));
     const moving: { id: string; spin: AuraVec3; rotation: AuraVec3 }[] = [];
     for (const [id, { shape, color, spin, ...settings }] of Object.entries(options.objects)) {
       if (!id.trim()) throw new TypeError("Stage objects require a nonempty runtime ID");
@@ -66,7 +70,11 @@ export function defineStage(options: StageOptions): (target: AuraAppTarget) => P
         ...settings, ...(color !== undefined && { material: material.pbr({ color }) })
       }).runtime({ id }));
     }
-    const app = createAuraApp(target, { autoStart: false, scene: world });
+    const app = createAuraApp(target, {
+      autoStart: false, scene: world,
+      ...(options.effects !== undefined && { effects: options.effects }),
+      ...(options.pixelRatio !== undefined && { pixelRatio: options.pixelRatio })
+    });
     try {
       await app.ready();
       const tracks = moving.map(({ id, spin, rotation }) => ({ node: app.nodes.require(id), spin, rotation }));

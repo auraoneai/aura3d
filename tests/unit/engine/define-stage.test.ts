@@ -37,6 +37,28 @@ describe("externally clocked scenes", () => {
     expect(setRotation.mock.invocationCallOrder[1]).toBeLessThan(app.step.mock.invocationCallOrder[1]!);
   });
 
+  it("preserves directional shadow settings, ambient fill and per-object shadow flags", async () => {
+    mount();
+    const directional = {
+      position: [3, 4, 0], intensity: 3,
+      shadow: { mapSize: 1024, filter: "pcf", fit: { center: [0, 0, 0], extent: 4, depth: 8 } }
+    } as const;
+    const preview = await defineStage({
+      ambient: 0.2, directional, effects: false, pixelRatio: 1,
+      objects: {
+        cube: { shape: "box", castShadow: true },
+        floor: { shape: "plane", castShadow: false, receiveShadow: true }
+      }
+    })("#preview");
+    const expected = scene()
+      .add(lights.ambient({ intensity: 0.2 }))
+      .add(lights.directional(directional))
+      .add(primitives.box({ castShadow: true }).runtime({ id: "cube" }))
+      .add(primitives.plane({ castShadow: false, receiveShadow: true }).runtime({ id: "floor" }));
+    expect(createAuraApp).toHaveBeenLastCalledWith("#preview", { autoStart: false, scene: expected, effects: false, pixelRatio: 1 });
+    await preview.dispose();
+  });
+
   it("uses independent clocks, authored rotation offsets and static objects", async () => {
     const first = mount(), second = mount();
     const launch = defineStage({ ambient: 0, objects: {
