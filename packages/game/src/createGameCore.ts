@@ -728,6 +728,8 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
   let readySucceeded = false;
   let readyController: AbortController | undefined;
   let disposal: Promise<void> | undefined;
+  let detachTermination: (() => void) | undefined;
+  let hostDisposing = false;
   let sceneTail: Promise<void> = Promise.resolve();
   let resetController: AbortController | undefined;
   let channel: { dispose(): void } = { dispose() {} };
@@ -886,6 +888,7 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
 
       disposed = true;
       signalDisposed();
+      attempt(() => detachTermination?.());
       attempt(() => { if (resetController && !resetController.signal.aborted) resetController.abort(disposedError()); });
       attempt(() => { if (readyController && !readyController.signal.aborted) readyController.abort(disposedError()); });
       attempt(detachLifecycle);
@@ -912,11 +915,12 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
       attempt(() => touch?.dispose());
       attempt(() => transitionOverlay?.remove());
       attempt(() => ownedJuiceOverlay?.remove());
-      // Capture and drain the app's pending GPU/mount work before the runtime
-      // disposes its app. Both calls are idempotent; the async one must begin
-      // first so it can retain the live renderer while it drains.
-      attempt(() => { pending.push(Promise.resolve(app.disposeAsync())); });
-      attempt(() => runtime.dispose());
+      // The host already owns the GPU drain on direct app disposal. In that
+      // case GameAppRuntime releases its own loop on the same terminal event.
+      if (!hostDisposing) {
+        attempt(() => { pending.push(Promise.resolve(app.disposeAsync())); });
+        if (!runtime.disposed) attempt(() => runtime.dispose());
+      }
       attempt(() => {
         if (soundGlobal === undefined || typeof window === "undefined") return;
         const globals = window as unknown as Record<string, unknown>;
@@ -987,5 +991,12 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
     throw error;
   }
 
+  detachTermination = app.onRenderTermination?.((event) => {
+    if (event.state !== "disposed") return;
+    hostDisposing = true;
+    // The host cannot await this listener. Keep the original result on
+    // game.dispose() so callers can still observe asynchronous cleanup errors.
+    void game.dispose().catch(() => undefined);
+  });
   return game;
 }

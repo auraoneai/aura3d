@@ -1524,7 +1524,7 @@
         },
         {
           "path": "packages/game/src/createGameCore.ts",
-          "sha256": "43493bb818313cddd2d1684a9a202f36c26dff16fa095e231bb3efca8ce2781b"
+          "sha256": "bb810ad678e3f427dfaaaa190e3ed9be07a7e4a09c5c5b1eefc16411ff979dd0"
         },
         {
           "path": "packages/game/src/touch/TouchControls.ts",
@@ -2698,7 +2698,7 @@
       },
       "source": {
         "path": "apps/showcase-cross-hop/src/main.ts",
-        "sha256": "4257aab3c34bdcf7f3f3891fe416b6ee1274787b754ee601611a5dad703c4c6e"
+        "sha256": "b8047381d296b9078bea882ea35af7053ac31491018ccf3a24d8d97bed8e4905"
       },
       "sourceDependencies": [
         {
@@ -2788,7 +2788,7 @@
       },
       "source": {
         "path": "apps/showcase-pips-big-leap/src/main.ts",
-        "sha256": "166a698f14e5e07e609a47996f051a7d17851a321978018444ca4dedc8b0b6ef"
+        "sha256": "7d092ca30435833f2e354a75327749d02eb26227af3e0c8ce40bbaad437b75a4"
       },
       "sourceDependencies": [
         {

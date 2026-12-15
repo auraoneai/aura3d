@@ -720,7 +720,6 @@ app.onRenderTermination?.(({ state }) => {
   window.clearTimeout(freezeTimer);
   qa?.uninstall();
   nodeCache.clear();
-  void pipsGame.dispose();
 });
 
 /** FIRST-SECONDS: settle shader programs, the HDRI and every pending Idol texture upgrade (boot and every world swap). */

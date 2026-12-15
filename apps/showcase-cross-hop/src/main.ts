@@ -224,7 +224,6 @@ app.onRenderTermination?.(({ state }) => {
   appReady = false;
   lifetime.abort();
   stopWatchingModels();
-  void g.dispose();
 });
 
 if (AUTOSTART) {
