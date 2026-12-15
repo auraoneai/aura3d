@@ -3440,11 +3440,11 @@
         },
         {
           "path": "apps/showcase-iron-crown/src/game/look.ts",
-          "sha256": "65c1a238f62707ecdfbb86e2b49c415d899b0b9743cb3c5a7ef30a1df69f9398"
+          "sha256": "ba8e938b0de6225c6b56d922b6c2d2dd072b8818f5f900b932b558b3328ff578"
         },
         {
           "path": "apps/showcase-iron-crown/src/game/arena.ts",
-          "sha256": "da68f7027d528c52b29926f640da44f05714372123dca627729331188520a73a"
+          "sha256": "9a92eb872aaca75cf0497e05d312ce4b880fa0e6c49f006dcb8e3e3ea9aa75c7"
         },
         {
           "path": "apps/showcase-iron-crown/src/game/originalLook.ts",
@@ -3693,7 +3693,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "59c68c05dcf45801df3d34bc0c220ccee4e74be1384503d35cb7272ac3be9bca"
+          "sha256": "11c9e02ac377ebab7317c8c0b7ac8c0028f1f352916493ecf1542a92a1ce42bb"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3725,7 +3725,7 @@
         },
         {
           "path": "examples/heatsink-port/art/look.ts",
-          "sha256": "be73a1c3a180ca8baef5c7f4ba2e070f1634c270730c70d7a3f775ef7e66c89c"
+          "sha256": "204a623f25700beb2a24a0b366982ef80f105995babee1cbbb5286e4c7ab4338"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3796,7 +3796,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "59c68c05dcf45801df3d34bc0c220ccee4e74be1384503d35cb7272ac3be9bca"
+          "sha256": "11c9e02ac377ebab7317c8c0b7ac8c0028f1f352916493ecf1542a92a1ce42bb"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3828,7 +3828,7 @@
         },
         {
           "path": "examples/heatsink-port/art/look.ts",
-          "sha256": "be73a1c3a180ca8baef5c7f4ba2e070f1634c270730c70d7a3f775ef7e66c89c"
+          "sha256": "204a623f25700beb2a24a0b366982ef80f105995babee1cbbb5286e4c7ab4338"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -3908,7 +3908,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/phases.ts",
-          "sha256": "374aba5e6c17d43bf69a4de7ca076eec8e49e8de5e5cc360e7089b5b7231e0a9"
+          "sha256": "c226cbabb462f90e70b846ca47518d5af9a30920491168137fc3f749a02db0cf"
         },
         {
           "path": "examples/drift-and-deliver-port/cinema.ts",
@@ -4004,7 +4004,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/phases.ts",
-          "sha256": "374aba5e6c17d43bf69a4de7ca076eec8e49e8de5e5cc360e7089b5b7231e0a9"
+          "sha256": "c226cbabb462f90e70b846ca47518d5af9a30920491168137fc3f749a02db0cf"
         },
         {
           "path": "examples/drift-and-deliver-port/cinema.ts",
@@ -4749,7 +4749,7 @@
       "sourceDependencies": [
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "39e1665e885f23cec553ea1fbc0237eb416013f6899cf39be0ac8d2b0d3617da"
+          "sha256": "c8c33b4aed180b755495ea64e5baa9441e91083e5e08b04d07a665526235ca63"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4773,7 +4773,7 @@
         },
         {
           "path": "examples/roadster-hours-port/art/look.ts",
-          "sha256": "98c8a99b2470e2e71170873fe6d27822e43d8329da27eaab33f33821633cb402"
+          "sha256": "651bc60f5d2db9fb6eb71d04c6e641223f592bac29839a2174c16e9e884ac6fe"
         },
         {
           "path": "examples/roadster-hours-port/index.html",
@@ -4873,7 +4873,7 @@
         },
         {
           "path": "examples/roadster-hours-port/world.ts",
-          "sha256": "39e1665e885f23cec553ea1fbc0237eb416013f6899cf39be0ac8d2b0d3617da"
+          "sha256": "c8c33b4aed180b755495ea64e5baa9441e91083e5e08b04d07a665526235ca63"
         },
         {
           "path": "examples/roadster-hours-port/camera.ts",
@@ -4897,7 +4897,7 @@
         },
         {
           "path": "examples/roadster-hours-port/art/look.ts",
-          "sha256": "98c8a99b2470e2e71170873fe6d27822e43d8329da27eaab33f33821633cb402"
+          "sha256": "651bc60f5d2db9fb6eb71d04c6e641223f592bac29839a2174c16e9e884ac6fe"
         },
         {
           "path": "examples/roadster-hours-port/index.html",

@@ -169,14 +169,15 @@ function printedBed(): AuraMaterialSpec {
     texture: print.base as AuraMaterialSpec["texture"],
     emissive: "#ffffff",
     emissiveMap: print.inserts as AuraMaterialSpec["emissiveMap"],
-    // 6.0: 1.35 -> 1.8, so the lit inserts cross the bloom threshold and glow through the clearcoat.
-    emissiveIntensity: 1.8,
+    // 6.0: 1.35 -> 1.8 -> 2.3 (pass 2), so the lit inserts burn through the clearcoat and bloom into the bed.
+    emissiveIntensity: 2.3,
     practical: true,
     roughness: 0.16,
     metallic: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.035,
-    envMapIntensity: 0.85
+    // 6.0 pass 2: 0.85 -> 1.25, the clearcoat bed carries more of the studio reflections.
+    envMapIntensity: 1.25
   });
 }
 export const CABINET_LACQUER = material.lacquer({ name: "cabinet black lacquer", color: "#0a0810", roughness: 0.2, clearcoat: 1, envMapIntensity: 0.55 });
@@ -213,11 +214,26 @@ const VAULT_STEEL_DARK = material.metal({ name: "vault frame dark steel", color:
 const RUBBER_WHITE = material.rubber({ name: "rubber ring white", color: "#eeeae0", roughness: 0.62 });
 const SLING_PLASTIC = material.lacquer({ name: "slingshot magenta plastic", color: "#6e0f57", roughness: 0.22, clearcoat: 1 });
 /**
- * 6.0: the pop-bumper caps are mother-of-pearl lacquer: a full clearcoat over a thin-film iridescent layer, so each cap
- * shifts gold-to-rose across the dome under the GI lamps. (Measured on the real GPU: transmissive acrylic caps cost the
- * table its 60 Hz frame, the transmission capture pass tipping a ~16 ms frame onto the 33 ms vsync step.)
+ * 6.0: the pop-bumper caps are mother-of-pearl acrylic: a full clearcoat over a thin-film iridescent layer, and (6.0 pass 2)
+ * real transmission, so the cap reads as a lit acrylic dome over its neon ring instead of an opaque lacquer disc. Real GPU
+ * (pass 2): glass caps cost ~5% frame rate; glass plus a playfield reflection probe cost ~18%, so the probe is not mounted.
  */
-const BUMPER_CAP = material.lacquer({ name: "pop bumper pearl cap", color: "#f6efe2", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.75, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 520] });
+const BUMPER_CAP = material.pbr({
+  name: "pop bumper pearl acrylic cap",
+  color: "#fff4e4",
+  roughness: 0.08,
+  metallic: 0,
+  clearcoat: 1,
+  clearcoatRoughness: 0.03,
+  iridescence: 0.75,
+  iridescenceIOR: 1.35,
+  iridescenceThicknessRange: [180, 520],
+  transmission: 0.82,
+  thickness: 0.06,
+  ior: 1.49,
+  attenuationColor: "#ffd27a",
+  attenuationDistance: 0.12
+});
 const BUMPER_BODY = material.lacquer({ name: "pop bumper black body", color: "#120d16", roughness: 0.2, clearcoat: 1 });
 const TARGET_LENS = material.emissive({ name: "drop target housing lens", color: "#3a2208", emissive: "#ffb640", emissiveIntensity: 1.5 });
 const TARGET_HOUSING = material.lacquer({ name: "drop target black housing", color: "#0d0b10", roughness: 0.3, clearcoat: 0.8 });
@@ -243,9 +259,10 @@ export const FLIPPER_TIP_RUBBER = material.blackRubber({ name: "flipper tip rubb
 export const GUIDE_RAMP_GLASS = material.frostedGlass({ name: "guide ramp frosted glass", color: "#38bdf8", opacity: 0.42 });
 const FLOOR = material.reflectiveFloor({ name: "arcade floor", color: "#060509", roughness: 0.3, metallic: 0, clearcoat: 0.5, clearcoatRoughness: 0.1 });
 // 6.0: the neon (bumper rings, sling accents, vault portal) +35% so each lamp blooms into a halo on the clearcoat.
-const BUMPER_NEON_RING = material.neon({ name: "bumper neon ring", color: "#3a2a08", emissive: "#ffc94a", emissiveIntensity: 3.2 });
-const SLING_NEON_ACCENT = material.neon({ name: "slingshot neon accent", color: "#1e0b1a", emissive: "#ff3df0", emissiveIntensity: 2.8 });
-const VAULT_PORTAL_NEON = material.neon({ name: "vault portal neon", color: "#0b1120", emissive: "#38e1ff", emissiveIntensity: 3.1 });
+// 6.0 pass 2: hot neon (bloom keeps its authored strength on 6.0), so each ring throws a halo through its acrylic cap.
+const BUMPER_NEON_RING = material.neon({ name: "bumper neon ring", color: "#3a2a08", emissive: "#ffc94a", emissiveIntensity: 4.6 });
+const SLING_NEON_ACCENT = material.neon({ name: "slingshot neon accent", color: "#1e0b1a", emissive: "#ff3df0", emissiveIntensity: 4 });
+const VAULT_PORTAL_NEON = material.neon({ name: "vault portal neon", color: "#0b1120", emissive: "#38e1ff", emissiveIntensity: 4.4 });
 export const TARGET_ON = material.emissive({ name: "target insert lit", color: "#ffb830", emissive: "#ff9a1f", emissiveIntensity: 1.8 });
 /** A knocked-down target keeps a lit green face (like a lit bank lamp), so a cleared slot reads as a lamp, not a grey box. */
 export const TARGET_DOWN = material.emissive({ name: "target insert down", color: "#0f5a2c", emissive: "#3ddc84", emissiveIntensity: 1.6 });
@@ -814,10 +831,11 @@ export function buildVaultScene(sim: TableSimulation) {
         .scale([0.34, 0.06, 0.12])
         .runtime(game.runtimeNode(`bank-status-${index}`, { tags: ["mission-progress", "bank-lamp"] })).toJSON()
     ),
-    // 6.0: the engine's default GTAO grounds the lanes, inlanes and bumper skirts (no authored AO: the default runs at the
-    // same cost the table already paid); an authored vignette lets the lit playfield glow out of the black cabinet.
-    // smoothness 2.2: the darkening stays at the cabinet edges and corners (a low smoothness darkens the whole frame).
-    effects.vignette({ name: "cabinet vignette", intensity: 0.42, smoothness: 2.2 }),
+    // 6.0 pass 2: deep contact AO (intensity above 1 is an exponent on visibility since 6.0, so the lanes, inlanes, rails
+    // and bumper skirts go dark while the open bed keeps its print), sized for the 9 m table.
+    effects.ambientOcclusion({ name: "table contact gtao", intensity: 2.2, radius: 0.45, falloff: 0.6, multiBounce: true }),
+    // An authored vignette lets the lit playfield glow out of the black cabinet (smoothness 2: the default edge falloff).
+    effects.vignette({ name: "cabinet vignette", intensity: 0.45, smoothness: 2 }),
     // Lights. looks.preset(LOOK_ID) provides the 1 shadowed key; these 4 unshadowed practicals stay within
     // art/direction.ts practicals: 4. Every light sits where its mirror image on the clearcoat bed falls off the
     // playfield for the table camera (the old overhead spot mirrored at z = 2.5, between the slings, as a white sun):
@@ -870,9 +888,10 @@ export function buildVaultScene(sim: TableSimulation) {
       background: BACKGROUND,
       environmentIntensity: 1.05,
       key: { intensity: 1.7, shadow: { softness: 2, filter: "pcf", fit: { center: [0, VISUAL_Y_OFFSET, -0.6], extent: [4.2, 6.2], depth: 24 } } },
-      // One controlled bloom: only lamp values (> 1.1 linear) glow, and no pixel feeds it more than 8. 6.0: production
-      // strength (was 0.22 at threshold 1.4), so the lamps, the lit inserts and the neon rings halo.
-      post: { bloom: { intensity: 0.55, threshold: 1.1, knee: 0.35, scatter: 0.65, clampLuminance: 8 } }
+      // One controlled bloom: only lamp values (> 1.05 linear) glow, and no pixel feeds it more than 10. 6.0: production
+      // strength (was 0.22 at threshold 1.4; pass 2 0.55 -> 0.9 now that 6.0 keeps the authored value), so the lamps,
+      // the lit inserts and the neon rings halo.
+      post: { bloom: { intensity: 0.9, threshold: 1.05, knee: 0.4, scatter: 0.7, clampLuminance: 10 } }
     }))
     .addMany(nodes)
     .camera(camera.perspective({ position: CAMERA_POSITION, target: CAMERA_TARGET, fov: CAMERA_FOV }));

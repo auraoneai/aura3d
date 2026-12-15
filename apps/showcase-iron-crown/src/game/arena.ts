@@ -110,7 +110,8 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           loop: true,
           prewarm: index * 0.43,
           color: p.color,
-          intensity: 0.85,
+          // 6.0 pass 2: HDR-hot flame cores (0.85 -> 1.7) so the braziers cross the 1.4 bloom threshold and halo.
+          intensity: 1.7,
           size: [p.scale * 0.76, p.scale * 1.05],
           blend: "additive"
         })
@@ -126,7 +127,7 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           loop: true,
           prewarm: 0.25 + index * 0.37,
           color: "#ffd68a",
-          intensity: 0.55,
+          intensity: 1.05,
           size: [p.scale * 0.55, p.scale * 0.88],
           blend: "additive"
         })
@@ -317,13 +318,18 @@ export function rimColorOf(fighter: FighterDef, tint?: FighterPalette): AuraColo
  * The hero-floor mirror. `effects.screenSpaceReflections` copies only `name` and `intensity`; the v2 bridge reads
  * `maxDistance`, `roughness` and `thickness` off the node (postBridge POST_EFFECT_FIELDS, E-C EC-6).
  */
-function ssrNode(intensity = 0.16, roughness = 0.34): AuraSceneNode {
+function ssrNode(intensity = 0.16, roughness = 0.34, maxDistance = 16): AuraSceneNode {
   const node = effects.screenSpaceReflections({ name: "hero floor mirror", intensity }).toJSON();
-  return { ...node, maxDistance: 16, roughness, thickness: 0.3 } as AuraSceneNode;
+  return { ...node, maxDistance, roughness, thickness: 0.3 } as AuraSceneNode;
 }
 
-/** 6.0 refined-venue GTAO: strong, short-radius grounding (fighter scale ~1.8 m). */
-export const REFINED_GTAO = { intensity: 1.5, radius: 0.65 } as const;
+/**
+ * 6.0 refined-venue GTAO: strong, short-radius grounding (fighter scale ~1.8 m). Pass 2: 1.5 -> 2.4 (6.0 applies
+ * intensity above 1 as an exponent on visibility, so feet, pillar flutes and throne carving go deep while the open deck
+ * keeps its tone; pass 1's 1.5 was clamped to 1).
+ */
+export const REFINED_GTAO = { intensity: 2.4, radius: 0.8 } as const;
+
 
 /** Post effects the look does not author, per row. Bloom and grade come from the look (one node each). */
 export function arenaPostNodes(row: StageLookRow, contactShadows: boolean): AuraSceneNode[] {
@@ -475,7 +481,9 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       ...(o.contactShadows ? [effects.contactShadows({ intensity: 1, length: Math.max(0.5, look.contact?.length ?? 0.35), thickness: 0.05, steps: 16, lights: "shadowed" }).toJSON()] : []),
       effects.vignette({ name: "iron crown vignette", intensity: look.vignette, smoothness: 0.65 }).toJSON(),
       effects.cinematicBloom({ intensity: look.bloom.intensity, threshold: look.bloom.threshold, color: NEUTRAL_BLOOM_TINT }).toJSON(),
-      ...(look.mirror ? [ssrNode(look.mirror, 0.2)] : []),
+      // 6.0 pass 2: SSR reads per-pixel roughness, so the mirror runs at full strength on the polished deck without
+      // wetting the matte stone. (A box reflection probe over the deck halved the frame rate on the real GPU: not mounted.)
+      ...(look.mirror ? [ssrNode(look.mirror, 0.12, 24)] : []),
       ...(look.cones
         ? [
             effects.lightCone({ name: "crown key cone left", position: [-6.3, 4.8, -5.5], direction: [0.65, -0.42, 0.63], color: look.ringKey.color, intensity: 0.13, length: 8.5, coneAngle: 0.32, softness: 0.65 }).toJSON(),
