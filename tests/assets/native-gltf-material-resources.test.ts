@@ -219,6 +219,15 @@ describe("glTF material resource integration", () => {
     expect(material.requiredAttributes).toContain("a_uv1");
     expect(material.getParameter("u_diffuseRoughness")).toBe(0.65);
     expect(material.getParameter("u_diffuseRoughnessTexture")).toBeInstanceOf(TextureBinding);
+    const colored = { ...doc, extensionsUsed: [...doc.extensionsUsed, "EXT_mesh_gpu_instancing"],
+      nodes: [{ ...doc.nodes[0], extensions: { EXT_mesh_gpu_instancing: { attributes: { _COLOR_0: 4 } } } }, doc.nodes[1]] };
+    const coloredAsset = await new GLTFLoader().load({ url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(colored))}` }, new LoadContext());
+    const coloredResources = await createGLTFRenderResources(coloredAsset, { imageDecoder: pixel });
+    const skinned = coloredResources.scene.collectRenderables()[0]!.renderable;
+    expect(skinned.skinning?.jointCount).toBe(1);
+    expect(skinned.instanceColors).toHaveLength(12);
+    expect(skinned.instanceTransforms).toHaveLength(48);
+    coloredResources.dispose();
     resources.dispose();
   });
 
@@ -347,4 +356,26 @@ describe("glTF material resource integration", () => {
     expect(resources.materialLibrary.get("material-0")?.getParameter("u_baseColorTextureEnabled")).toBe(1);
     resources.dispose();
   });
+});
+
+it("reports the selected image and permits only an optional AVIF codec fallback", async () => {
+  const document = { ...documentFor([{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }]),
+    extensionsUsed: ["EXT_texture_avif"], images: [{ uri: "data:image/png;base64,AA==" }, { uri: "data:image/avif;base64,AA==" }],
+    textures: [{ source: 0, extensions: { EXT_texture_avif: { source: 1 } } }] };
+  const load = (extensionsRequired: string[]) => new GLTFLoader().load({
+    url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify({ ...document, extensionsRequired }))}`
+  }, new LoadContext());
+  const asset = await load([]);
+  const options = { failOnMissingTexture: true, avifFallback: "unsupported-codec" as const };
+  const supported = await createGLTFRenderResources(asset, { ...options, imageDecoder: () => pixel() });
+  expect(supported.selectedTextureImages?.get(0)).toBe(1);
+  supported.dispose();
+  const imageDecoder: GLTFImageDecoder = (_, index) => {
+    if (index === 1) throw Object.assign(new Error("AVIF unavailable"), { name: "NotSupportedError" });
+    return pixel();
+  };
+  const alternate = await createGLTFRenderResources(asset, { ...options, imageDecoder });
+  expect(alternate.selectedTextureImages?.get(0)).toBe(0);
+  alternate.dispose();
+  await expect(createGLTFRenderResources(await load(["EXT_texture_avif"]), { ...options, imageDecoder })).rejects.toThrow();
 });

@@ -293,7 +293,7 @@ export function createProductionRuntimePostprocess(
           Math.round(outlineChannels[0] * 255),
           Math.round(outlineChannels[1] * 255),
           Math.round(outlineChannels[2] * 255),
-          255
+          outlineTargets.targets ? Math.round(outlineChannels[3] * 255) : 255
         ] as const,
         width: Math.max(1, Math.min(6, Math.round(authoredOutline.width ?? 3))),
         threshold: clampNumber(authoredOutline.threshold ?? 0.12, 0, 4),

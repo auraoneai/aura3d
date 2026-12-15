@@ -7,6 +7,12 @@ import { ValidationError } from "@aura3d/core";
  */
 export const MAX_RENDERABLE_SKINNING_JOINTS = 1024;
 
+export type InstanceStreams = Readonly<Record<string, {
+  readonly values: Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Uint32Array;
+  readonly itemSize: 1 | 2 | 3 | 4;
+  readonly normalized?: boolean;
+}>>;
+
 /**
  * Plain-data description of what a node draws, accepted by `new Renderable(...)` and by the `renderable`
  * option of a mesh. `geometry` and `material` are keys into the render source's libraries. `layerMask`
@@ -36,6 +42,7 @@ export interface RenderableDescriptor {
   };
   morphWeights?: readonly number[];
   instanceTransforms?: Float32Array | readonly number[];
+  instanceStreams?: InstanceStreams;
   instanceColors?: Float32Array | readonly number[];
 }
 
@@ -63,6 +70,7 @@ export class Renderable {
   skinning?: RenderableDescriptor["skinning"];
   morphWeights: number[];
   instanceTransforms?: Float32Array;
+  instanceStreams?: InstanceStreams;
   instanceColors?: Float32Array;
 
   constructor(descriptor: RenderableDescriptor) {
@@ -93,6 +101,14 @@ export class Renderable {
         throw new ValidationError("RENDERABLE_INSTANCES", "Renderable instanceTransforms must contain one or more finite mat4 values.");
       }
       this.instanceTransforms = new Float32Array(values);
+    }
+    if (descriptor.instanceStreams) {
+      this.instanceStreams = Object.fromEntries(Object.entries(descriptor.instanceStreams).map(([name, stream]) => {
+        if (!/^_[a-zA-Z0-9_]+$/.test(name) || name === "_COLOR_0" || ![1, 2, 3, 4].includes(stream.itemSize)
+          || !this.instanceTransforms || stream.values.length !== this.instanceTransforms.length / 16 * stream.itemSize
+          || !stream.values.every(Number.isFinite)) throw new ValidationError("RENDERABLE_INSTANCE_STREAM", "Invalid instance stream " + name);
+        return [name, { ...stream, values: stream.values.slice() }];
+      }));
     }
     if (descriptor.instanceColors !== undefined) {
       const values = Array.from(descriptor.instanceColors);

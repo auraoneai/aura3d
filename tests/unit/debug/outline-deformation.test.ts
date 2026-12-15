@@ -110,3 +110,55 @@ describe("R187-695 animated inverted hull", () => {
     geometry.dispose();
   });
 });
+
+describe("R187-695/708 independently styled toon hulls", () => {
+  it("keeps the assigned pixel widths on two touching surfaces over a joint and morph cycle", () => {
+    const vertices = new VertexBuffer(VertexFormat.P3N3J4W4, 3);
+    for (let i = 0; i < 3; i++) {
+      vertices.setAttribute(i, "position", [i === 1 ? 0.25 : 0, i === 2 ? 0.25 : 0, 0]);
+      vertices.setAttribute(i, "normal", [1, 0, 0]);
+      vertices.setAttribute(i, "weights", [1, 0, 0, 0]);
+    }
+    const geometry = new Geometry(vertices);
+    const base = new SkinnedLitMaterial();
+    const left = new MaterialInstance(base), right = new MaterialInstance(base);
+    const output = new OutlineOutput({
+      widthSpace: "screen", width: 0,
+      profiles: new Map<SkinnedLitMaterial | MaterialInstance, { width: number; color: readonly [number, number, number] }>([
+        [base, { width: 2, color: [1, 0, 0] }],
+        [right, { width: 5, color: [0, 1, 0] }]
+      ])
+    });
+    const viewport = { width: 800, height: 400, viewProjectionMatrix: [
+      0.5,0,0,0, 0,1,0,0, 0,0,-1,-1, 0,0,-0.2,0
+    ] };
+    expect(() => output.items([{ geometry, material: left }])).toThrow(/viewport/);
+    for (let i = 0; i < 30; i++) {
+      const angle = i / 30 * 2 * Math.PI;
+      const c = Math.cos(angle), s = Math.sin(angle), depth = 3 + s;
+      const morph = 0.125 * c;
+      const skinning = { jointCount: 1, matrices: new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,-depth,1]) };
+      const morphTargets = [{ positions: [[0,0.125,0], [0,0.125,0], [0,0.125,0]] }] as const;
+      const items = [left, right].map((material, j) => ({
+        material, geometry, skinning, morphTargets, morphWeights: [c],
+        modelMatrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0.25*c*j,0.25*s*j,0,1]
+      }));
+      const shells = output.items([...items, { geometry }], viewport);
+      expect(shells).toHaveLength(2);
+      shells.forEach((shell, j) => {
+        const [x,y,z] = shell.geometry.vertexBuffer.getAttribute(0, "position");
+        // Independent projection: both axes are 200 framebuffer pixels/unit at depth one.
+        const width = j === 0 ? 2 : 5;
+        expect((x! + morph * s) * 200 / depth).toBeCloseTo(c * width, 3);
+        expect((y! - morph * c) * 200 / depth).toBeCloseTo(s * width, 3);
+        expect(z).toBeCloseTo(-depth);
+        expect(shell.material?.getParameter("u_baseColor")).toEqual(j ? [0,1,0,1] : [1,0,0,1]);
+        expect(shell.skinning).toBeUndefined();
+        expect(shell.morphWeights).toBeUndefined();
+      });
+    }
+    output.dispose();
+    geometry.dispose();
+    base.dispose();
+  });
+});

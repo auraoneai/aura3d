@@ -8,6 +8,7 @@ export interface TexturedUnlitMaterialOptions {
   readonly fog?: boolean;
   readonly name?: string;
   readonly texture: Texture;
+  readonly texCoord?: number;
   readonly sampler?: Sampler;
   readonly textureTransform?: {
     readonly offset?: readonly [number, number];
@@ -40,6 +41,8 @@ export class TexturedUnlitMaterial extends Material {
   constructor(options: TexturedUnlitMaterialOptions) {
     const color = options.color ?? [1, 1, 1, 1];
     validateColor(color);
+    const coord = options.texCoord ?? 0;
+    if (!Number.isInteger(coord) || coord < 0 || coord > 3) throw new RangeError("Unlit texture texCoord must be in [0, 3]");
     super({
       fog: options.fog,
       name: options.name ?? "textured-unlit",
@@ -47,6 +50,7 @@ export class TexturedUnlitMaterial extends Material {
       renderState: options.renderState,
       parameters: {
         u_baseColor: color,
+        u_baseColorTextureTexCoord: coord,
         u_baseColorTexture: new TextureBinding({
           name: "u_baseColorTexture",
           texture: options.texture,
@@ -64,7 +68,7 @@ export class TexturedUnlitMaterial extends Material {
         u_instanceCount: 0,
         u_instanceAttributeMode: 0
       },
-      requiredAttributes: ["a_position", "a_uv"],
+      requiredAttributes: ["a_position", coord ? `a_uv${coord}` : "a_uv"],
       uniformSchema: [
         { name: "u_baseColor", kind: "vec4" },
         { name: "u_baseColorTexture", kind: "texture2d" },

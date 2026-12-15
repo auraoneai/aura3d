@@ -1,3 +1,4 @@
+import { mixedSplatRoots } from "./runtimeDraws.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraColor, AuraModelNode, AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource } from "../nodes/types.js";
@@ -738,6 +739,7 @@ function createProductionRuntimeRendererInputOwned(
   for (const [actorIndex, entry] of actorEntries.entries()) {
     // Register before visibility/LOD/empty-instance checks: skipped entries
     // must publish an empty list instead of retaining the preceding frame.
+    mixedSplatRoots.delete(entry.actor);
     const actorQueryItems = queryItemsFor(entry.node);
     const actorHandle = renderableRuntimeHandle(entry.node, runtimeNodes);
     if (actorHandle && !runtimeNodeEffectiveVisibility(actorHandle)) continue;
@@ -871,6 +873,7 @@ function createProductionRuntimeRendererInputOwned(
         }
       }
     }
+    if (entry.actor.pipeline?.asset?.gaussianSplats?.length) mixedSplatRoots.set(entry.actor, modelInstanceAttach.instanceTransforms ?? modelMatrix);
     const policy = currentNode.embeddedLights;
     if (policy) {
       const imported = collectEmbeddedModelLights(entry.actor, modelMatrix, policy, modelInstanceAttach.instanceTransforms);

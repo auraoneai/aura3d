@@ -3,6 +3,8 @@ export type VertexAttributeSemantic =
   | "normal"
   | "uv"
   | "uv1"
+  | "uv2"
+  | "uv3"
   | "tangent"
   | "color"
   | "joints"
@@ -409,6 +411,10 @@ export function defaultShaderLocation(semantic: VertexAttributeSemantic): number
       return 6;
     case "uv1":
       return 7;
+    case "uv2":
+      return 13;
+    case "uv3":
+      return 15;
     case "joints1":
       return 8;
     case "weights1":
@@ -435,6 +441,10 @@ function defaultShaderName(semantic: VertexAttributeSemantic): string {
       return "a_uv";
     case "uv1":
       return "a_uv1";
+    case "uv2":
+      return "a_uv2";
+    case "uv3":
+      return "a_uv3";
     case "tangent":
       return "a_tangent";
     case "color":

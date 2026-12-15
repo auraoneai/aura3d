@@ -34,10 +34,8 @@ export interface AuraXRSessionInit {
 }
 
 /**
- * The narrow slice of the render device the XR path needs. Both members are
- * OPTIONAL and capability-checked: a device without them cannot render into
- * an XR framebuffer, and `app.xr.enter()` then refuses to start a session
- * instead of presenting a black headset.
+ * XR checks for a WebGPU view lease or WebGL framebuffer bridge before
+ * starting presentation. Both paths need a persistent viewport.
  *
  * Contract a device must honour:
  * - `setExternalFramebuffer(fb, w, h)`: until it is called again with `null`,
@@ -55,6 +53,12 @@ export interface AuraXRSessionInit {
  * framebuffer, and the per-eye viewports still apply.
  */
 export interface AuraXRDeviceBridge {
+  readonly contextLost?: boolean;
+  readonly disposed?: boolean;
+  readonly nativeGpuDevice?: unknown;
+  readonly xrColorFormat?: string;
+  /** Borrow a compositor-owned GPUTextureView for this synchronous draw only. */
+  withXRView?(view: unknown, width: number, height: number, draw: () => void): void;
   onDeviceLost?(listener: () => void): () => void;
   setXRDepthOcclusion?(draw: ((gl: WebGL2RenderingContext, reversed: boolean) => void) | undefined): void;
   setExternalFramebuffer?(framebuffer: unknown | null, width: number, height: number): void;

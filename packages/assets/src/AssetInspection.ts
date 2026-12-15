@@ -1,3 +1,4 @@
+import { parseGLTFRuntimeMaterialKey } from "./GLTFLoader";
 import type { AnimationClip } from "@aura3d/animation";
 import type { Texture } from "@aura3d/rendering";
 import type { SceneNode } from "@aura3d/scene";
@@ -202,7 +203,22 @@ export interface GLTFDependencyInspection {
   readonly kind: "buffer" | "image" | "texture";
 }
 
+export interface GLTFExtensionDrawInspection {
+  readonly name: string;
+  readonly required: boolean;
+  readonly parsed: boolean;
+  readonly draws: readonly {
+    label: string;
+    bound: boolean;
+    /** Selected by the submitted shader. Undefined until a matching draw is observed. */
+    sampled: boolean | undefined;
+    disabled: boolean;
+    slots: readonly string[];
+  }[];
+}
+
 export interface GLTFAssetInspectionReport {
+  readonly extensionDraws: readonly GLTFExtensionDrawInspection[];
   readonly extensionSupport: GLTFExtensionSupportEvaluation;
   readonly renderResources?: GLTFRenderResourceDiagnostics;
   readonly sceneHierarchy: readonly GLTFSceneHierarchyNodeInspection[];
@@ -221,11 +237,61 @@ export interface GLTFAssetInspectionReport {
 export function inspectGLTFAsset(asset: GLTFAsset, resources?: GLTFRenderResources): GLTFAssetInspectionReport {
   const scene = resources?.scene ?? asset.createScene();
   const renderResources = resources ? createGLTFRenderResourceDiagnostics(resources) : undefined;
+  const extensionSupport = asset.loaderDiagnostics.extensionSupport ?? evaluateGLTFExtensionSupport(
+    asset.loaderDiagnostics.extensionsUsed, asset.loaderDiagnostics.extensionsRequired
+  );
+  // Include hidden descendants as disabled even when the render queue excludes them.
+  const visibleNodes = new Set(scene.collectRenderables().map(({ node }) => node));
+  const nodes: SceneNode[] = [];
+  scene.root.traverse(node => { if (node.renderable) nodes.push(node); });
+  const sources = new Map(asset.materials.map(material => [material.name, material]));
+  const meshes = new Map(asset.meshes.map(mesh => [mesh.name, mesh]));
+  const extensionDraws = extensionSupport.requested.map(({ name, parseSupport }) => {
+    const parsed = parseSupport !== "unsupported" && (asset.loaderDiagnostics.extensionPayloads?.includes(name)
+      ?? asset.materials.some(material => materialExtensions(material).includes(name)));
+    const draws: GLTFExtensionDrawInspection["draws"][number][] = [];
+    if (resources && renderResources && parsed) {
+      for (const node of nodes) {
+        const renderable = node.renderable!;
+        const sourceName = parseGLTFRuntimeMaterialKey(renderable.material).material;
+        const source = sources.get(sourceName);
+        const mesh = meshes.get(renderable.geometry);
+        const label = `${node.name}:${renderable.geometry}`;
+        const material = resources.materialLibrary.get(renderable.material);
+        const geometry = resources.geometryLibrary.get(renderable.geometry);
+        const submitted = geometry?.submittedPrograms?.get(node);
+        const observed = submitted && submitted.material === material ? submitted : undefined;
+        const features = observed?.features;
+        const lobe = name.replace(/^(KHR|EXT)_materials_/, "").replaceAll("_", "-");
+        const prefix = lobe.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+        const slots = source ? materialTextureSlots(source).filter(info =>
+          name === "KHR_texture_transform" ? !!info.transform :
+          name === "KHR_materials_unlit" ? source.unlit && info.slot === "baseColor" :
+          name === "KHR_materials_emissive_strength" ? info.slot === "emissive" :
+          info.slot.startsWith(prefix)) : [];
+        const applicable = source && materialExtensions(source).includes(name)
+          || (name === "KHR_texture_transform" && slots.length > 0)
+          || (name === "KHR_materials_variants" && !!mesh?.materialVariants.length)
+          || (name === "EXT_mesh_gpu_instancing" && !!renderable.instanceTransforms);
+        if (!applicable) continue;
+        const bindings = renderResources.textureDraws.filter(draw =>
+          draw.label === label && draw.material === material?.name && slots.some(info => info.slot === draw.slot));
+        const bound = !!geometry && !!material && (slots.length === 0 || bindings.some(draw => draw.bound));
+        const disabled = !visibleNodes.has(node) || !bound || (source?.unlit === true && name.startsWith("KHR_materials_") && name !== "KHR_materials_unlit" && name !== "KHR_materials_variants");
+        const sampled = disabled ? false : !observed ? undefined : slots.length
+          ? bindings.some(draw => draw.sampled)
+          : name === "KHR_materials_unlit" ? features?.lighting === "unlit" || material?.shaderKey.includes("unlit") === true
+          : name === "KHR_materials_variants" ? true
+          : name === "EXT_mesh_gpu_instancing" ? !!features?.instancing
+          : features?.extensions.some(ext => ext.lobe === name || ext.lobe === lobe);
+        draws.push({ label, bound, sampled, disabled: disabled || sampled === false, slots: slots.map(info => info.slot) });
+      }
+    }
+    return { name, required: asset.loaderDiagnostics.extensionsRequired.includes(name), parsed, draws };
+  });
   return {
-    extensionSupport: asset.loaderDiagnostics.extensionSupport ?? evaluateGLTFExtensionSupport(
-      asset.loaderDiagnostics.extensionsUsed,
-      asset.loaderDiagnostics.extensionsRequired
-    ),
+    extensionSupport,
+    extensionDraws,
     ...(renderResources ? { renderResources } : {}),
     sceneHierarchy: inspectSceneHierarchy(scene),
     meshes: asset.meshes.map(inspectMesh),
@@ -556,10 +622,10 @@ function createGLTFInspectionWarnings(
   const hasMultiUvMaterial = asset.materials.some((material) => new Set(renderedMaterialTextureSlots(material).map((slot) => slot.texCoord)).size > 1);
   const hasSupportedMultiUvMaterial = asset.materials.some((material) => {
     const texCoordSets = new Set(renderedMaterialTextureSlots(material).map((slot) => slot.texCoord));
-    return texCoordSets.size > 1 && [...texCoordSets].every((texCoord) => texCoord === 0 || texCoord === 1);
+    return texCoordSets.size > 1 && [...texCoordSets].every((texCoord) => texCoord >= 0 && texCoord <= 3);
   });
   const hasUnsupportedMultiUvMaterial = asset.materials.some((material) =>
-    renderedMaterialTextureSlots(material).some((slot) => slot.texCoord > 1)
+    renderedMaterialTextureSlots(material).some((slot) => slot.texCoord > 3)
   );
   const hasMorphWeightAnimation = asset.animations.some((clip) => clip.tracks.some((track) => track.target.endsWith(".weights") && track.valueType === "number-array"));
   const hasRootMotionTrack = asset.animations.some((clip) => clip.tracks.some((track) =>
@@ -637,22 +703,22 @@ function createGLTFInspectionWarnings(
   if (unbackedTransmissionMaterials.length > 0) {
     push(
       "GLTF_TRANSMISSION_REFRACTION_FALLBACK",
-      `KHR_materials_transmission material(s) ${summarizeMaterialNames(unbackedTransmissionMaterials)} require scene-color refraction for full fidelity; the current WebGL render path uses a bounded alpha/specular fallback instead of true refraction.`,
-      "Treat these materials as parsed-with-limits; use authored BLEND glass or implement a backdrop/refraction render path before claiming full transmission fidelity."
+      `KHR_materials_transmission material(s) ${summarizeMaterialNames(unbackedTransmissionMaterials)} require a scene-color capture for refraction. Without a capture, the renderer may degrade transmission.`,
+      "Check the renderer transmission diagnostics for the active frame and verify that the opaque scene target has a valid mip chain."
     );
   }
   if (hasSupportedMultiUvMaterial) {
     push(
       "ASSET_VIEWER_MULTI_UV_RENDER_ACTIVE",
-      "The asset uses multiple texture coordinate sets in one material, and the render path binds TEXCOORD_0/TEXCOORD_1 so each texture slot can sample its declared set.",
-      "Keep arbitrary multi-UV parity scoped to two UV sets until assets with TEXCOORD_2+ have render and browser evidence."
+      "The asset uses multiple texture coordinate sets in one material, and the render path binds TEXCOORD_0 through TEXCOORD_3 so each texture slot can sample its declared set.",
+      "Inspect textureDraws to verify each bound UV channel."
     );
   }
   if (hasMultiUvMaterial && hasUnsupportedMultiUvMaterial) {
     push(
       "ASSET_VIEWER_MULTI_UV_RENDER_FALLBACK",
-      "The asset uses texture coordinate sets beyond TEXCOORD_1; the current render path supports two UV streams and falls back for higher sets.",
-      "Keep full arbitrary multi-UV material parity blocked until render materials bind and sample TEXCOORD_2+."
+      "The asset uses texture coordinate sets beyond TEXCOORD_3. The current render path supports four UV streams and falls back for higher sets.",
+      "Keep full arbitrary multi-UV material parity blocked until render materials bind and sample TEXCOORD_4+."
     );
   }
   if (asset.textures.some((texture) => /\.ktx2(?:[?#]|$)/i.test(asset.images[texture.source]?.uri ?? ""))) {
@@ -691,7 +757,7 @@ function createGLTFInspectionWarnings(
         .map((diagnostic) => `${diagnostic.nodeName}:${diagnostic.slot}:TEXCOORD_${diagnostic.texCoord}->TEXCOORD_${diagnostic.renderedTexCoord}`);
       push(
         "GLTF_RENDER_RESOURCE_TEXCOORD_DOWNGRADED",
-        `Render resources downgrade ${renderResources.unsupportedTexCoordDrawItems} draw item(s) that reference TEXCOORD_2 or higher: ${labels.join(", ")}.`,
+        `Render resources downgrade ${renderResources.unsupportedTexCoordDrawItems} draw item(s) that reference TEXCOORD_4 or higher: ${labels.join(", ")}.`,
         "Bind and sample the authored texture coordinate set before counting this material as full glTF texture parity."
       );
     }

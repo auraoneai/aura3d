@@ -44,9 +44,14 @@ it("WebGPU borrows a single frame view, restores canvas on failure and rejects n
     expect(() => device.withXRView({}, 1, 1, vi.fn())).toThrow("overlapping");
     device.beginFrame(10, 10);
     expect(device.getNativeRenderSurface()).toMatchObject({ width: 40, height: 30, view: eye });
-    device.endFrame();
     throw new Error("eye interrupted");
   })).toThrow("eye interrupted");
+  expect(device.captureState().get("frameActive")).toBe(false);
+  expect(() => device.withXRView(eye, Infinity, 30, vi.fn())).toThrow("Invalid");
+  device.withXRView(eye, 40, 30, () => {
+    device.beginFrame(10, 10);
+    device.endFrame();
+  });
   device.beginFrame(10, 10);
   expect(device.getNativeRenderSurface().view).toBe(canvasView);
   device.endFrame();

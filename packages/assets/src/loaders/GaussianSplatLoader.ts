@@ -682,6 +682,33 @@ async function parseGltf(bytes: Uint8Array, format: "gltf" | "glb", options: Gau
     if (buffer.length < expected || total > limits(options).maxInputBytes) throw new RangeError("glTF buffer truncated or input byte limit exceeded");
     buffers.push(buffer.subarray(0, expected));
   }
+  const clouds = await decodeClouds(doc, buffers, sceneIndex, selections, format, options);
+  const primary = clouds[0]!, visibleBounds = clouds.flatMap((cloud) => cloud.instances?.length === 0 ? [] : [cloud.sceneBounds ?? cloud.bounds]);
+  let assetBounds: SplatBounds | undefined;
+  if (visibleBounds.length) {
+    const min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    for (const bounds of visibleBounds) for (let axis = 0; axis < 3; axis++) { min[axis] = Math.min(min[axis]!, bounds.min[axis]!); max[axis] = Math.max(max[axis]!, bounds.max[axis]!); }
+    assetBounds = { min, max };
+  }
+  return { ...primary, ...(clouds.length > 1 ? { additionalClouds: clouds.slice(1) } : {}), ...(assetBounds ? { assetBounds } : {}) };
+}
+
+/** Reuse admitted model buffers without a second fetch, data URI or GLB unpack. */
+export async function decodeModelSplats(json: import("../GLTFLoader").GLTFJson, buffers: readonly ArrayBuffer[], format: "gltf" | "glb", signal?: AbortSignal): Promise<GaussianSplatData[]> {
+  const doc = json as unknown as GltfDocument;
+  const options = { signal };
+  const selections = (doc.meshes ?? []).flatMap((mesh, meshIndex) => (mesh.primitives ?? []).flatMap((primitive, primitiveIndex) =>
+    primitive.extensions?.KHR_gaussian_splatting === undefined ? [] : [{ meshIndex, primitiveIndex }]));
+  if (selections.length > 100_000) throw new RangeError("glTF splat cloud budget exceeded");
+  const clouds = await decodeClouds(doc, buffers.map(buffer => new Uint8Array(buffer)), gltfIndexScene(doc, gltfSceneNodes(doc, options)), selections, format, options);
+  // GLTFLoader renders the raw glTF axes for mesh positions and world matrices.
+  // Apply the same identity basis to embedded splats so sibling centers coincide.
+  // Standalone splat imports retain their own orientation convention.
+  return clouds.map(cloud => ({ ...cloud, metadata: { ...cloud.metadata, coordinateSystem: "RUB" } }));
+}
+
+async function decodeClouds(doc: GltfDocument, buffers: readonly Uint8Array[], sceneIndex: GltfSceneIndex | undefined,
+  selections: readonly { meshIndex: number; primitiveIndex: number }[], format: "gltf" | "glb", options: GaussianSplatParseOptions): Promise<GaussianSplatData[]> {
   const budget = limits(options), clouds: GaussianSplatData[] = [];
   let usedPoints = 0, usedBytes = 0;
   for (const { meshIndex, primitiveIndex } of selections) {
@@ -694,14 +721,7 @@ async function parseGltf(bytes: Uint8Array, format: "gltf" | "glb", options: Gau
     usedBytes += cloud.count * (14 + shSize(cloud.shDegree)) * 4 + (cloud.instances?.length ?? 0) * 128;
     clouds.push(cloud);
   }
-  const primary = clouds[0]!, visibleBounds = clouds.flatMap((cloud) => cloud.instances?.length === 0 ? [] : [cloud.sceneBounds ?? cloud.bounds]);
-  let assetBounds: SplatBounds | undefined;
-  if (visibleBounds.length) {
-    const min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-    for (const bounds of visibleBounds) for (let axis = 0; axis < 3; axis++) { min[axis] = Math.min(min[axis]!, bounds.min[axis]!); max[axis] = Math.max(max[axis]!, bounds.max[axis]!); }
-    assetBounds = { min, max };
-  }
-  return { ...primary, ...(clouds.length > 1 ? { additionalClouds: clouds.slice(1) } : {}), ...(assetBounds ? { assetBounds } : {}) };
+  return clouds;
 }
 
 async function parseGltfPrimitive(doc: GltfDocument, buffers: readonly Uint8Array[], sceneIndex: GltfSceneIndex | undefined, meshIndex: number, primitiveIndex: number, format: "gltf" | "glb", options: GaussianSplatParseOptions): Promise<GaussianSplatData> {

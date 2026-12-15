@@ -17,3 +17,6 @@ export interface RuntimeGaussianSplatDraw {
   readonly frustumCulled: boolean;
   readonly renderOrder: number;
 }
+
+/** Live actor placements after visibility, normalization, animation and parent transforms. */
+export const mixedSplatRoots = new WeakMap<object, ArrayLike<number>>();

@@ -4348,7 +4348,7 @@ export class WebGPUDevice implements RenderDevice {
     const colored = vertexLocations?.length === 2 && vertexLocations[0] === 0 && vertexLocations[1] === 4
       && nativeDofVertexColorSupported(vertexFormat);
     if (!program || !program.writesDepthCoverage || (program.primitive !== "triangles" && program.primitive !== "lines") || program.point || program.clipping ||
-        program.fog !== "none" || program.packedLoopColor || program.resources.length || program.requiredInstanceLocations.length ||
+        program.fog !== "none" || program.packedLoopColor || program.resources.length || program.deformationResources.length || program.requiredInstanceLocations.length ||
         (!plain && !colored) || command.topology !== program.primitive || (command.instanceCount ?? 1) !== 1 || (command.instanceAttributes?.length ?? 0) ||
         (command.nativeStorageBindings?.length ?? 0) || command.renderState?.stencil || command.renderState?.scissor ||
         !identity?.unlitFingerprint || JSON.stringify(program) !== identity.unlitFingerprint ||
@@ -9552,8 +9552,8 @@ export class WebGPUDevice implements RenderDevice {
     const format = request.vertexFormat;
     const liveAttributes = format && nativePipelineAttributes(format, shader.nativeInputs);
     let jointKinds: readonly ("float" | "uint" | "sint")[] = [];
-    if (shader.generatedPbr && (shader.nativeUniformLayout === "generated-program-ambient-pbr" || shader.nativeUniformLayout === "generated-program-pbr")) {
-      const skinning = shader.generatedPbr.skinning ?? null;
+    if (shader.generatedPbr || shader.generatedUnlit?.skinning) {
+      const skinning = (shader.generatedPbr ?? shader.generatedUnlit)?.skinning ?? null;
       const locations = skinning === 8 ? [5, 8] : skinning ? [5] : [];
       const kinds: ("float" | "uint" | "sint")[] = [];
       for (const location of locations) {
@@ -9657,11 +9657,12 @@ export class WebGPUDevice implements RenderDevice {
       shader.nativeColorDefaultModule = this.device.createShaderModule?.({ label: `${shader.label}-vertex-default-color`, code: shader.nativeColorDefaultVertex! });
     }
     let vertexModule = useDefaultColor ? shader.nativeColorDefaultModule : shader.modules[0];
-    if (shader.generatedPbr?.skinning && jointKinds.some(kind => kind !== "float")) {
+    const generated = shader.generatedPbr ?? shader.generatedUnlit;
+    if (generated?.skinning && jointKinds.some(kind => kind !== "float")) {
       const key = jointKinds.join(":");
       vertexVariant = `skin:${key}`;
       if (!shader.skinningVertexModules.has(key)) {
-        let source = shader.generatedPbr.vertex;
+        let source = generated.vertex;
         for (const [index, kind] of jointKinds.entries()) {
           if (kind === "float") continue;
           const name = index === 0 ? "joints" : "joints1", location = index === 0 ? 5 : 8;
@@ -9908,7 +9909,9 @@ export class WebGPUDevice implements RenderDevice {
 
   /** Load-only textures need explicit unfilterable layouts, including rgba32float. */
   private generatedPbrDeformLayout(shader: WebGPUShaderProgram): { readonly key: string; readonly groups: readonly (readonly WebGPUBindGroupLayoutEntryLike[])[] } | null {
-    const program = shader.generatedPbr;
+    const unlit = shader.generatedUnlit;
+    const program = shader.generatedPbr ?? (unlit?.deformationResources.length
+      ? { resources: [...unlit.resources, ...unlit.deformationResources] } : undefined);
     if (!program || !program.resources.some(resource => resource.sampleType === "unfilterable-float")) return null;
     if (!this.device.createBindGroupLayout || !this.device.createPipelineLayout) {
       throw new RenderDeviceError("Generated PBR load-only textures require explicit texture layouts", "WEBGPU_GENERATED_PBR_LAYOUT_UNAVAILABLE");
@@ -10055,7 +10058,7 @@ export class WebGPUDevice implements RenderDevice {
         shader.modules.length !== shaderIdentity.modules.length || shader.modules.some((module, i) => module !== shaderIdentity.modules[i]) ||
         shader.entryPoints.some((point, i) => point !== shaderIdentity.entryPoints[i]) ||
         shader.nativeUniformLayout !== "generated-program-unlit" || shader.generatedUnlit.primitive !== "triangles" ||
-        shader.generatedUnlit.resources.length !== 0 || shader.generatedUnlit.packedLoopColor ||
+        shader.generatedUnlit.resources.length !== 0 || shader.generatedUnlit.deformationResources.length !== 0 || shader.generatedUnlit.packedLoopColor ||
         command.topology !== "triangles" || (command.instanceCount ?? 1) !== 1 ||
         (command.instanceAttributes?.length ?? 0) !== 0 || (command.nativeStorageBindings?.length ?? 0) !== 0 ||
         command.vertexFormat?.streams.some(stream => stream.stepMode !== "vertex") ||
@@ -10405,10 +10408,11 @@ export class WebGPUDevice implements RenderDevice {
       }
       const format = command.vertexFormat;
       const hasCommandInstanceAttrs = (command.instanceAttributes?.length ?? 0) > 0;
+      const jointLocations = program.skinning === 8 ? [5, 8] : program.skinning ? [5] : [];
       const unlitVerifiedSet = !hasCommandInstanceAttrs && format ? validatedUnlitVertexFormats.get(shader) : undefined;
       if (!format || hasCommandInstanceAttrs || !unlitVerifiedSet?.has(format)) {
-        if (program.requiredVertexLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && !attribute.integer
-          && attribute.components === (location === 4 ? 4 : location === 2 || location === 3 || location === 7 ? 2 : 3)
+        if (program.requiredVertexLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
+          && attribute.components === (location === 0 ? 3 : [2, 3, 7, 13, 15].includes(location) ? 2 : 4)
           && format.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
           throw new RenderDeviceError("Generated unlit requires its selected position, color and UV attributes", "WEBGPU_VERTEX_LOCATION_MISSING", { required: program.requiredVertexLocations });
         }
@@ -10421,6 +10425,15 @@ export class WebGPUDevice implements RenderDevice {
           let set = unlitVerifiedSet;
           if (!set) { set = new WeakSet(); validatedUnlitVertexFormats.set(shader, set); }
           set.add(format);
+        }
+      }
+      if (program.skinning) {
+        jointKinds = jointLocations.map(location => {
+          const attribute = format!.attributes.find(candidate => candidate.shaderLocation === location)!;
+          return !attribute.integer ? "float" : attribute.type.startsWith("uint") ? "uint" : "sint";
+        });
+        if (jointKinds.some((kind, index) => program.jointKinds[index] != null && program.jointKinds[index] !== kind)) {
+          throw new RenderDeviceError("Unlit joint inputs do not match the generated program", "WEBGPU_SKINNING_JOINT_TYPE_MISMATCH", { jointKinds, expected: program.jointKinds });
         }
       }
       const bound = this.uniformBufferBindings.get(0);
@@ -10476,7 +10489,7 @@ export class WebGPUDevice implements RenderDevice {
         const skinning = shader.generatedPbr?.skinning ?? null;
         const jointLocations = skinning === 8 ? [5, 8] : skinning ? [5] : [];
         if (required.some(location => !attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
-          && attribute.components === (GENERATED_PBR_VEC4_LOCATIONS.has(location) ? 4 : location === 2 || location === 7 ? 2 : 3)
+          && attribute.components === (GENERATED_PBR_VEC4_LOCATIONS.has(location) ? 4 : [2, 7, 13, 15].includes(location) ? 2 : 3)
           && pbrFormat?.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
           throw new RenderDeviceError(shader.generatedPbr ? "Generated PBR requires its declared position, normal and UV attributes, and any selected color or deformation attributes" : "Generated PBR requires position at location 0 and UV at location 2", "WEBGPU_VERTEX_LOCATION_MISSING", { required });
         }
@@ -10605,7 +10618,7 @@ export class WebGPUDevice implements RenderDevice {
       : shader.nativeUniformLayout === "generated-program-ambient-pbr"
         ? this.createNativeSampledTextureBinding(generatedBaseBinding)
         : null;
-    const generatedTextures = shader.generatedPbr?.resources.map(resource => {
+    const generatedTextures = (shader.generatedPbr?.resources ?? shader.generatedUnlit?.deformationResources)?.map(resource => {
       const binding = uniformTextureBinding(command.uniforms, resource.uniform);
       if ("colorSpace" in resource && resource.colorSpace === "linear" && binding?.texture && binding.texture.colorSpace !== "linear") {
         throw new RenderDeviceError("Generated PBR scalar data maps require linear textures", "WEBGPU_PBR_DATA_COLOR_SPACE_UNSUPPORTED", { binding: resource.uniform });
@@ -10694,7 +10707,7 @@ export class WebGPUDevice implements RenderDevice {
         return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
       }
       if (resource.uniform === "u_morphTexture") {
-        const texture = binding?.texture, morph = shader.generatedPbr?.morph;
+        const texture = binding?.texture, morph = (shader.generatedPbr ?? shader.generatedUnlit)?.morph;
         const width = uniformNumber(command.uniforms?.get("u_morphTexWidth"), 0);
         const stride = uniformNumber(command.uniforms?.get("u_morphStride"), 0);
         const count = uniformNumber(command.uniforms?.get("u_morphActiveCount"), 0);
@@ -10732,7 +10745,7 @@ export class WebGPUDevice implements RenderDevice {
           }
         }
         if (!morph || !texture || texture.disposed || !["rgba16f", "rgba32f"].includes(texture.format) || texture.colorSpace !== "linear" || !texture.usage.includes("sampled")
-          || width !== texture.width || !Number.isSafeInteger(width) || width < 1 || stride !== (morph.tangents ? 3 : morph.normals ? 2 : 1)
+          || width !== texture.width || !Number.isSafeInteger(width) || width < 1 || (stride !== 4 && stride !== (morph.tangents ? 3 : morph.normals ? 2 : 1))
           || texture.layers !== morph.bucket || texture.width * texture.height < (lastVertex + 1) * stride
           || !Number.isSafeInteger(count) || count < 0 || count > morph.maxActive || indices.length < count || weights.length < count
           || indices.length > morph.maxActive || weights.length > morph.maxActive || indices.length % 4 !== 0 || weights.length % 4 !== 0
@@ -12733,7 +12746,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   private createNativeGeneratedUnlitUniformBuffer(command: DrawCommand): TransientUniform {
-    const data = packGeneratedUnlitMaterialUniforms(command.uniforms ?? new Map(), Boolean(command.shader && this.requireShader(command.shader).generatedUnlit?.packedLoopColor));
+    const program = command.shader ? this.requireShader(command.shader).generatedUnlit : undefined;
+    const data = packGeneratedUnlitMaterialUniforms(command.uniforms ?? new Map(), program?.packedLoopColor, Boolean(program?.skinning || program?.morph));
     return this.acquireTransientUniform(`${command.label ?? "draw"}-generated-unlit-material`, data);
   }
 
@@ -12850,6 +12864,9 @@ export class WebGPUDevice implements RenderDevice {
     data[128] = uniformNumber(command.uniforms?.get("u_normalTextureEnabled"), normalBinding ? 1 : 0);
     data[129] = uniformNumber(command.uniforms?.get("u_normalScale"), 1);
     data[130] = uniformNumber(command.uniforms?.get("u_occlusionStrength"), 1);
+    // Reuse an unused vec4 without changing any subsequent uniform offsets.
+    data.set(uniformVec3(command.uniforms?.get("u_emissiveColor")) ?? [0, 0, 0], 132);
+    data[135] = uniformNumber(command.uniforms?.get("u_emissiveStrength"), 1);
     data[160] = uniformNumber(command.uniforms?.get("u_alphaCutoff"), 0);
     data[161] = uniformNumber(command.uniforms?.get("u_transmissionFactor"), 0);
     data[162] = uniformNumber(command.uniforms?.get("u_diffuseTransmissionFactor"), 0);
@@ -13052,14 +13069,27 @@ export class WebGPUDevice implements RenderDevice {
 
   withXRView(view: unknown, width: number, height: number, draw: () => void): void {
     this.assertAlive();
-    if (!view || this.xrOutput || this.frameActive || !(width > 0 && height > 0)) {
+    if (!view || this.xrOutput || this.frameActive || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
       throw new RenderDeviceError("Invalid or overlapping XR output", "INVALID_XR_OUTPUT");
     }
     this.xrOutput = { view, width, height };
     this.canvasTargetGeneration++;
+    const previousTarget = this.activeRenderTarget;
+    const previousViewport = this.persistentViewportRect;
+    this.activeRenderTarget = null;
     try { draw(); } finally {
-      this.xrOutput = null;
-      this.canvasTargetGeneration++;
+      try {
+        // A renderer can throw between beginFrame and endFrame. Close any
+        // unfinished batch while the borrowed attachments are still valid.
+        if (this.frameActive && !this.disposed && !this.contextLost) this.endFrame();
+      } finally {
+        this.xrOutput = null;
+        this.frameActive = false;
+        this.frameToken = null;
+        this.persistentViewportRect = previousViewport;
+        this.activeRenderTarget = previousTarget?.disposed ? null : previousTarget;
+        this.canvasTargetGeneration++;
+      }
     }
   }
 
@@ -14415,7 +14445,7 @@ function nativeUniformStruct(): string {
   joint1: mat4x4<f32>,
   morph0: vec4<f32>,
   // (joint palette appended at struct end below as \`joints\` for 96-joint WebGL2 parity)
-  morph1: vec4<f32>,
+  emissive: vec4<f32>,
   morph2: vec4<f32>,
   morph3: vec4<f32>,
   morph4: vec4<f32>,
@@ -14708,7 +14738,7 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
   }
   let legacyDirect = (diffuse + specular) * nDotL * 2.25 * shadow;
   let litOpaqueLinearColor = environment + select(legacyDirect, clusteredDirect, u_draw.materialFlags.w > 0.5)
-    ${atlas ? "+ atlasExtensionLighting(normal, tangentFrame, viewDirection, lightDirection, uv, uv1, shadow, environmentExtensionRadiance, f0, roughness) + u_atlas.emissive.rgb * u_atlas.factors.y * mix(vec3<f32>(1.0), textureSample(u_emissiveTexture, u_emissiveSampler, atlasUv(4u, uv, uv1)).rgb, u_atlas.maps[4].control.z)" : ""};
+    ${atlas ? "+ atlasExtensionLighting(normal, tangentFrame, viewDirection, lightDirection, uv, uv1, shadow, environmentExtensionRadiance, f0, roughness) + u_atlas.emissive.rgb * u_atlas.factors.y * mix(vec3<f32>(1.0), textureSample(u_emissiveTexture, u_emissiveSampler, atlasUv(4u, uv, uv1)).rgb, u_atlas.maps[4].control.z)" : "+ u_draw.emissive.rgb * u_draw.emissive.w"};
   let opaqueLinearColor = litOpaqueLinearColor;
   let transmittedTint = baseColor * u_draw.params.w * (0.18 + 0.42 * clamp(1.0 - roughness, 0.0, 1.0)) + environmentSpecularContribution * 1.35;
   let linearColor = mix(opaqueLinearColor, opaqueLinearColor * 0.22 + transmittedTint, transmission);

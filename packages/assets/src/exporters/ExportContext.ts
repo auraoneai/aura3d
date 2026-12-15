@@ -31,6 +31,7 @@ export interface AuraExportDocument {
 }
 export interface AuraExportMesh { readonly name?: string; readonly primitives: readonly AuraExportPrimitive[]; readonly weights?: readonly number[] }
 export interface AuraExportInstances {
+  readonly streams?: import("@aura3d/scene").InstanceStreams;
   readonly transforms: Float32Array | readonly number[];
   readonly colors?: Float32Array | readonly number[];
 }
@@ -270,7 +271,7 @@ export interface AuraExportScene {
 /** Independently declared support boundaries for the interchange entrypoint.
  * A warning in a particular result remains authoritative for that input. */
 export const AURA_EXPORT_CAPABILITIES = {
-  gltf: { containers: ["gltf", "glb"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "core-pbr-and-material-extensions", cameras: true, lights: "punctual", skin: true, morph: true, instancing: "EXT_mesh_gpu_instancing-trs-and-custom-_COLOR_0;no-skin-or-shear;colors-require-consumer-adapter;max-1000000-colored-instances", animation: ["LINEAR", "STEP", "CUBICSPLINE"], dependencies: "embedded-or-external", metadata: true },
+  gltf: { containers: ["gltf", "glb"], hierarchy: true, geometry: ["triangles", "lines", "points"], materials: "core-pbr-and-material-extensions", cameras: true, lights: "punctual", skin: true, morph: true, instancing: "EXT_mesh_gpu_instancing-trs-and-custom-streams;no-shear;colors-require-consumer-adapter;max-1000000-colored-instances", animation: ["LINEAR", "STEP", "CUBICSPLINE"], dependencies: "embedded-or-external", metadata: true },
   obj: { containers: ["obj", "mtl"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], materials: "mtl", animation: false, dependencies: "external", metadata: "comments" },
   ply: { encodings: ["ascii", "binary_little_endian", "binary_big_endian"], hierarchy: "baked", geometry: ["triangles", "lines", "points"], attributes: ["position", "normal", "texcoord", "color"], animation: false, dependencies: false },
   stl: { encodings: ["ascii", "binary"], hierarchy: "baked", geometry: ["triangles"], attributes: ["facet-normal"], animation: false, dependencies: false },
@@ -743,6 +744,7 @@ export function sceneFromGLTFAsset(asset: GLTFAsset, scene?: Scene): AuraExportS
         else {
           instances = {
             transforms: new Float32Array(node.renderable.instanceTransforms),
+            ...(node.renderable.instanceStreams ? { streams: Object.fromEntries(Object.entries(node.renderable.instanceStreams).map(([name, stream]) => [name, { ...stream, values: stream.values.slice() }])) } : {}),
             ...(node.renderable.instanceColors === undefined ? {} : { colors: new Float32Array(node.renderable.instanceColors) })
           };
           if (node.renderable.instanceColors !== undefined) warn("INSTANCE_COLOR_TARGET_UNAVAILABLE", `nodes[${index}].renderable.instanceColors`, "The snapshot does not contain the runtime material's instance-color target; the exported custom color convention uses the base-color target.");

@@ -22,6 +22,7 @@ export interface ProductionGLTFRenderPipelineOptions {
   readonly request?: Omit<AssetLoadRequest, "url" | "type">;
   readonly assetName?: string;
   readonly imageDecoder?: GLTFImageDecoder;
+  readonly avifFallback?: GLTFRenderResourceOptions["avifFallback"];
   readonly dracoDecoder?: GLTFDracoDecoder;
   readonly meshoptDecoder?: GLTFMeshoptDecoder;
   readonly materialVariant?: GLTFRenderResourceOptions["materialVariant"];
@@ -553,6 +554,7 @@ export async function loadProductionGLTFRenderPipeline(options: ProductionGLTFRe
       ...(request ? { request } : {}),
       ...(request?.integrity ? { failOnMissingTexture: true } : {}),
       ...(imageDecoder ? { imageDecoder } : {}),
+      ...(options.avifFallback ? { avifFallback: options.avifFallback } : {}),
       ...(ktx2BasisTranscoderOptions ? { ktx2BasisTranscoderOptions } : {}),
       ...(options.materialVariant !== undefined ? { materialVariant: options.materialVariant } : {}),
       ...(options.sceneIndex !== undefined ? { sceneIndex: options.sceneIndex } : {}),

@@ -164,7 +164,7 @@ export const A3D_PRD04_SPECULAR_IOR_CALL = chunk("a3d_prd04_specular_ior_call", 
 	strengthTexel = texture( u_specularTexture, A3D_LOBE_UV_SPECULAR ).a;
 #endif
 #ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
-	colorTexel = texture( u_specularColorTexture, A3D_LOBE_UV_SPECULAR_COLOR ).rgb;
+	colorTexel = a3dSpecularColorTexel.rgb;
 #endif
 	vec3 specColor = a3dPrd04SpecIorFactors( u_specularColorFactor, u_specularIntensity, colorTexel, strengthTexel, material.specularIntensity );
 	material.specularColor = a3dPrd04SpecIorSpecularColor( material.ior, specColor, material.specularIntensity );
@@ -226,7 +226,9 @@ export const A3D_PRD04_CLEARCOAT_CALL = chunk("a3d_prd04_clearcoat_call", /* gls
 #ifdef A3D_PRD04_TANGENT_FRAME
 	// Sampled outside the branch (implicit LOD); the authored frame wins.
 	vec3 a3dCoatTexel = texture( u_clearcoatNormalTexture, A3D_LOBE_UV_CLEARCOAT_NORMAL ).xyz * 2.0 - 1.0;
-	if ( a3dPrd04TangentAuthored ) a3dCoatNormal = a3dAuthoredMapNormal( mat3( a3dPrd04TangentT, a3dPrd04TangentB, geometryNormal ), a3dCoatTexel, u_clearcoatNormalScale );
+	if ( A3D_FRAME_MATCH_CLEARCOAT_NORMAL ) {
+		if ( a3dPrd04TangentAuthored ) a3dCoatNormal = a3dAuthoredMapNormal( mat3( a3dPrd04TangentT, a3dPrd04TangentB, geometryNormal ), a3dCoatTexel, u_clearcoatNormalScale );
+	}
 #endif
 #endif
 	a3dPrd04ClearcoatInit( a3dLobes, u_clearcoatFactor, u_clearcoatRoughnessFactor, a3dCcTex, a3dCcRoughTex, a3dCoatNormal, a3dPrd04GeometryRoughness( geometryNormal ) );
@@ -379,6 +381,9 @@ export const A3D_PRD04_ANISOTROPY_CALL = chunk("a3d_prd04_anisotropy_call", /* g
 	vec3 a3dAnDx = dFdx( v_worldPosition ), a3dAnDy = dFdy( v_worldPosition );
 	vec2 a3dAnUx = dFdx( a3dAnUv ), a3dAnUy = dFdy( a3dAnUv );
 	float a3dAnDet = a3dAnUx.x * a3dAnUy.y - a3dAnUx.y * a3dAnUy.x;
+	// A generated tangent belongs to its source UV set. Keep an authored
+	// frame intact, but reconstruct mismatched generated frames after deformation.
+	if ( !A3D_FRAME_MATCH_ANISOTROPY ) a3dPrd04TangentAuthored = false;
 	if ( !a3dPrd04TangentAuthored && abs( a3dAnDet ) > 1e-8 ) {
 		vec3 tangent = ( a3dAnDx * a3dAnUy.y - a3dAnDy * a3dAnUx.y ) / a3dAnDet;
 		vec3 bitangent = ( a3dAnDy * a3dAnUx.x - a3dAnDx * a3dAnUy.x ) / a3dAnDet;
@@ -528,6 +533,7 @@ export const A3D_PRD04_TANGENT_FRAME_STATE = chunk("a3d_prd04_tangent_frame_stat
 out vec4 v_prd04Tangent;
 #else
 in vec4 v_prd04Tangent;
+uniform float u_generatedTangentUv;
 vec3 a3dPrd04TangentT = vec3( 0.0 );
 vec3 a3dPrd04TangentB = vec3( 0.0 );
 // True when T/B come from the authored TANGENT attribute (WP-04 identity).

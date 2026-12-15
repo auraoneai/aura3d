@@ -1020,6 +1020,7 @@ export interface ScenePickHit {
   readonly hitPoint?: readonly [number, number, number];
   readonly pointIndex?: number;
   readonly instanceIndex?: number;
+  readonly instanceId?: number;
 }
 
 export interface ScenePickOptions {
@@ -4419,6 +4420,13 @@ export class Renderer {
     // contributors see the same v2/legacy resource names the graph writes.
     const routePost = collectPostprocess(source);
     const route = resolveCoreOutputPostRoute(qrCoreOutputOn(rendererQrFlags(this.device)), routePost, routePost ? this.host.post.v2SeamDeclineFor(routePost) : null);
+    // A left-eye visibility list cannot stand in for the other eye after
+    // culling. Replay before touching view-local targets and temporal history.
+    if ((collectionDiagnostics.culledObjects > 0 || routePost || route.qrOutput || explicitRenderTarget) &&
+        this.device.declineXRMultiview?.()) {
+      this.frameStatsMonitor?.end();
+      return this.device.getDiagnostics();
+    }
     this.assertOutputAlphaRoute(routePost, route.qrOutput);
     if (!resolvedCamera && cameraPolicy === "auto-frame") {
       const autoFrame = createAutoFrameCamera(source, items, this.width, this.height);
@@ -6256,7 +6264,7 @@ export class Renderer {
       const nativePrimitive = nativeUnlitPrimitiveForGeometry(item.geometry, this.device, mf.lighting);
       if (nativePrimitive) selectedFeatures["a3d.nativePrimitive"] = nativePrimitive;
       let record = featuresForGeometry({ ...mf, fog: m.fog === false ? "none" : fog, features: selectedFeatures }, has);
-      if (record.lighting === "lit" && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
+      if ((record.lighting === "lit" || item.geometry.submittedPrograms) && physicalVertexColorsForGeometry(item.geometry, this.device)) record = { ...record, vertexColors: true };
       // Same bone-texture skinning record ForwardPass draws; a geometry the draw rejects is not warmed.
       try { record = generatedSkinningForGeometry(record, item.geometry, m.name); } catch { continue; }
       const geometryMask = fmtInfo.mask;
@@ -7107,6 +7115,16 @@ export function pickSceneRenderableHits(
       hits.push(...pickPoints(node, geometry, ray, node.transform.worldMatrix, renderable.instanceTransforms, options.pointRadius));
       continue;
     }
+    if (renderable.instanceTransforms && renderable.instanceStreams?._ID) {
+      const ids = renderable.instanceStreams._ID.values;
+      collectInstanceWorldMatrices(node.transform.worldMatrix, renderable.instanceTransforms).forEach((matrix, instanceIndex) => {
+        const local = renderableWorldBounds(geometry, matrix, undefined, morphTargets, renderable.morphWeights, renderable.skinning);
+        const box = geometry.topology === "lines" && options.lineRadius !== undefined ? expandSceneBounds(local, options.lineRadius) : local;
+        const point = ray.intersectBox(box.toMathBox());
+        if (point) hits.push({ node, geometry, bounds: box, distance: point.distanceTo(ray.origin), hitPoint: point.toArray(), instanceIndex, instanceId: ids[instanceIndex] });
+      });
+      continue;
+    }
     const pickBounds = geometry.topology === "lines" && options.lineRadius !== undefined
       ? expandSceneBounds(bounds, options.lineRadius)
       : bounds;
@@ -7145,6 +7163,7 @@ function pickPoints(
           distance,
           hitPoint: worldPoint,
           pointIndex,
+          instanceId: node.renderable?.instanceStreams?._ID?.values[instanceIndex],
           instanceIndex: instanceTransforms ? instanceIndex : undefined
         });
       }
@@ -8784,7 +8803,7 @@ interface WarmupVertexFormatInfo {
 }
 
 const warmupVertexFormatMemo = new WeakMap<object, WarmupVertexFormatInfo>();
-const WARMUP_MASK_ATTRS = ["a_uv", "a_uv1", "a_color", "a_joints", "a_weights", "a_joints1", "a_weights1"] as const;
+const WARMUP_MASK_ATTRS = ["a_uv", "a_uv1", "a_uv2", "a_uv3", "a_color", "a_joints", "a_weights", "a_joints1", "a_weights1"] as const;
 
 function warmupVertexFormatInfo(format: RenderItem["geometry"]["vertexBuffer"]["format"]): WarmupVertexFormatInfo {
   let info = warmupVertexFormatMemo.get(format);

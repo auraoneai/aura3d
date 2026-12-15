@@ -50,7 +50,7 @@ export interface RendererPostprocessPlanOptions {
   readonly ssr?: SSROptions | false;
   readonly taa?: TAAOptions | RendererTaaOptions | false;
   /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
-  readonly outline?: (OutlineOptions & Pick<OutlineTargetOptions, "targets" | "hiddenInkColor">) | boolean;
+  readonly outline?: (OutlineOptions & OutlineTargetOptions) | boolean;
   readonly fxaa?: FXAAOptions | boolean;
   /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
   readonly pipeline?: unknown;

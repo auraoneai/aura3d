@@ -213,6 +213,14 @@ function disposeUnownedGeometryBuffer(buffer: GeometryBuffer): void {
  * ```
  */
 export class Geometry {
+  /** UV index for a synthesized frame. Authored tangents have no such restriction. */
+  generatedTangentUvSet?: number;
+  /** @internal Opt-in inspection of the last submitted forward program for each scene node. */
+  submittedPrograms?: WeakMap<object, {
+    material: object;
+    features: import("./contracts/program").ProgramFeatures | undefined;
+    uniforms: ReadonlySet<string>;
+  }>;
   private cachedBounds!: Bounds3;
   private boundsBuffer?: VertexBuffer;
   private boundsRevision = -1;

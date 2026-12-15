@@ -1236,6 +1236,8 @@ export interface RenderDevice {
   setExternalFramebuffer?(framebuffer: unknown | null, width: number, height: number): void;
   /** Seed the main eye's depth attachment with calibrated real-world depth before opaque geometry. */
   drawXRDepthOcclusion?(): void;
+  /** Request separate eye passes. True only while recording a multiview attempt. */
+  declineXRMultiview?(): boolean;
   /** True when a retained viewport or external framebuffer overrides default output. */
   hasDefaultOutputOverride?(): boolean;
   /** threejs-parity L7/SC-01 (P2): scissor rect in target pixels; gated by `setScissorTest`. */

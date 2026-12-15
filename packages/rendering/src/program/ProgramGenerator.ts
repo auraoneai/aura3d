@@ -374,6 +374,12 @@ layout(location = 2) in vec2 a_uv;
 #ifdef A3D_NEED_UV1
 layout(location = 7) in vec2 a_uv1;
 #endif
+#ifdef A3D_NEED_UV2
+layout(location = 13) in vec2 a_uv2;
+#endif
+#ifdef A3D_NEED_UV3
+layout(location = 15) in vec2 a_uv3;
+#endif
 #ifdef VERTEX_COLORS
 layout(location = 4) in vec4 a_color;
 #endif`;
@@ -516,6 +522,8 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#ifdef A3D_NEED_NORMAL\nout vec3 v_normal;\n#endif",
     "#ifdef A3D_NEED_UV0\nout vec2 v_uv;\n#endif",
     "#ifdef A3D_NEED_UV1\nout vec2 v_uv1;\n#endif",
+    "#ifdef A3D_NEED_UV2\nout vec2 v_uv2;\n#endif",
+    "#ifdef A3D_NEED_UV3\nout vec2 v_uv3;\n#endif",
     "#ifdef A3D_INSTANCE_VOLUME_TRANSFORM\nflat out vec3 v_a3dVolumeColumn0;\nflat out vec3 v_a3dVolumeColumn1;\nflat out vec3 v_a3dVolumeColumn2;\n#endif",
     "#ifdef VERTEX_COLORS\nout vec4 v_color;\n#endif",
     // #1140: per-instance colour reaches the fragment (legacy instanced-pbr multiplies base rgba).
@@ -547,6 +555,8 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#endif",
     "#ifdef A3D_NEED_UV0\n  v_uv = a_uv;\n#endif",
     "#ifdef A3D_NEED_UV1\n  v_uv1 = a_uv1;\n#endif",
+    "#ifdef A3D_NEED_UV2\n  v_uv2 = a_uv2;\n#endif",
+    "#ifdef A3D_NEED_UV3\n  v_uv3 = a_uv3;\n#endif",
     "#ifdef VERTEX_COLORS\n  v_color = a_color;\n#ifdef A3D_MORPH\n  a3dApplyMorphColor(v_color);\n#endif\n#endif",
     "#ifdef USE_INSTANCING_COLOR\n  v_instanceColor = a_instanceColor;\n#endif",
     "  gl_Position = u_viewProjection * a3dWorld;",
@@ -570,6 +580,10 @@ uniform float u_metallic;
 uniform float u_roughness;
 uniform vec3 u_emissiveColor;
 uniform float u_emissiveStrength;
+uniform float u_emissionOnly;
+#ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
+uniform float u_specularGlossinessMap;
+#endif
 uniform float u_ior;
 uniform vec3 u_specularColorFactor;
 uniform float u_specularIntensity;
@@ -747,6 +761,12 @@ in vec2 v_uv;
 #endif
 #ifdef A3D_NEED_UV1
 in vec2 v_uv1;
+#endif
+#ifdef A3D_NEED_UV2
+in vec2 v_uv2;
+#endif
+#ifdef A3D_NEED_UV3
+in vec2 v_uv3;
 #endif
 #ifdef VERTEX_COLORS
 in vec4 v_color;
@@ -937,7 +957,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
 
 /** UV sets affect the variant; offset/scale/rotation stay live uniforms. */
 function uvVarying(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): string {
-  return f.maps[slot]?.uvSet === 1 ? "v_uv1" : "v_uv";
+  return `v_uv${f.maps[slot]?.uvSet || ""}`;
 }
 function uvExpr(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): string {
   const uv = uvVarying(f, slot);
@@ -1089,6 +1109,10 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   } else body.push(`#ifdef USE_BASE_COLOR_MAP\n  a3dBaseColor *= texture(u_baseColorMap, ${uvExpr(f, "baseColor")});\n#endif`);
   body.push("  float a3dMetallic = u_metallic;");
   body.push("  float a3dRoughness = u_roughness;");
+  body.push(`#ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
+  vec4 a3dSpecularColorTexel = texture(u_specularColorTexture, A3D_LOBE_UV_SPECULAR_COLOR);
+  if (u_specularGlossinessMap > 0.5) a3dRoughness = 1.0 - (1.0 - u_roughness) * a3dSpecularColorTexel.a;
+#endif`);
   body.push("#ifdef USE_METALLIC_ROUGHNESS_MAP");
   body.push(`  vec2 a3dMr = texture(u_metallicRoughnessMap, ${uvExpr(f, "metallicRoughness")}).bg;`);
   body.push("  a3dMetallic *= a3dMr.x;");
@@ -1198,6 +1222,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     body.push("  a3dColor = a3dApplyFog(a3dColor, a3dFogDepth, v_worldPosition);");
   }
   if (endHooks.length > 0) body.push(...endHooks.map((s) => indent(s)));
+  if (lit) body.push("  if (u_emissionOnly > 0.5) a3dColor = a3dEmissive;");
   const outputPolicy = readOutputCode(f.features);
   if (outputSrgb) {
     body.push("  a3dColor = a3dEncodeForCanvas(a3dColor);");
@@ -1387,11 +1412,14 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
     for (const [slot, bit] of Object.entries(mapBits)) {
       if (!ext.maps.includes(slot)) continue;
       defines[`${token}_${defineToken(bit)}`] = true;
-      if (ext.mapUvSets?.[slot] === 1) defines.A3D_NEED_UV1 = true;
-      else defines.A3D_NEED_UV0 = true;
+      const uvSet = ext.mapUvSets?.[slot] ?? 0;
+      defines[`A3D_NEED_UV${uvSet}`] = true;
       if (mapSeen.has(slot)) continue;
       mapSeen.add(slot);
-      const uv = ext.mapUvSets?.[slot] === 1 ? "v_uv1" : "v_uv";
+      const uv = `v_uv${uvSet || ""}`;
+      if (slot === "clearcoatNormal" || slot === "anisotropy") {
+        out.mapDeclarations.push(`#define A3D_FRAME_MATCH_${defineToken(slot)} (u_generatedTangentUv == 0.0 || u_generatedTangentUv == ${uvSet + 1}.0)`);
+      }
       out.mapDeclarations.push(`uniform mat3 u_${slot}TextureUvTransform;\n#define A3D_LOBE_UV_${defineToken(slot)} (u_${slot}TextureUvTransform * vec3(${uv}, 1.0)).xy`);
     }
     emitDeclaration(state, lobe.chunks.pars);
@@ -1469,7 +1497,7 @@ function weightedPreviewFeatures(f: ProgramGraphFeatures): ProgramGraphFeatures 
     || !["none", "pmrem-cube", "equirect"].includes(f.environment)
     || !["lambert", "burley"].includes(f.diffuseModel)) invalid();
   for (const map of Object.values(f.maps)) {
-    if (map && ((map.uvSet !== 0 && map.uvSet !== 1) || typeof map.transform !== "boolean")) invalid();
+    if (map && ((![0, 1, 2, 3].includes(map.uvSet)) || typeof map.transform !== "boolean")) invalid();
   }
   const fraction = f.features["prd03.indirectFraction"];
   const shadowFilter = f.features["prd02.shadowFilter"];
@@ -1616,7 +1644,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   // Varying/attribute needs shared by both stages (drives A3D_NEED_* in each).
   if (f.lighting === "lit" || (f.pass === "forward" && f.flatShading)) defines.A3D_NEED_NORMAL = true;
   if (Object.values(f.maps).some((m) => m && (m.uvSet ?? 0) === 0)) defines.A3D_NEED_UV0 = true;
-  if (Object.values(f.maps).some((m) => m && m.uvSet === 1)) defines.A3D_NEED_UV1 = true;
+  for (const map of Object.values(f.maps)) if (map) defines[`A3D_NEED_UV${map.uvSet}`] = true;
   if (graph?.builtins.includes("uv0")) defines.A3D_NEED_UV0 = true;
   if (graph?.builtins.includes("uv1")) defines.A3D_NEED_UV1 = true;
   if (nativeLightmap !== undefined) defines[nativeUv === 1 ? "A3D_NEED_UV1" : "A3D_NEED_UV0"] = true;

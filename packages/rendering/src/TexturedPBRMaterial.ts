@@ -839,7 +839,7 @@ export class TexturedPBRMaterial extends Material {
         "a_normal",
         "a_uv",
         ...(requiresTangentFrame ? ["a_tangent"] : []),
-        ...(usesSecondaryTexCoord(options.textureTexCoords) ? ["a_uv1"] : [])
+        ...(additionalUvAttributes(options.textureTexCoords))
       ],
       uniformSchema: [
         ...PBR_SURFACE_DETAIL_UNIFORM_SCHEMA,
@@ -1092,14 +1092,15 @@ function textureTexCoord(
   slot: TexturedPBRTextureSlot
 ): number {
   const value = texCoords?.[slot] ?? 0;
-  if (!Number.isInteger(value) || value < 0 || value > 1) {
-    throw new RangeError(`TexturedPBRMaterial ${slot} texCoord must be 0 or 1`);
+  if (!Number.isInteger(value) || value < 0 || value > 3) {
+    throw new RangeError(`TexturedPBRMaterial ${slot} texCoord must be 0 through 3`);
   }
   return value;
 }
 
-function usesSecondaryTexCoord(texCoords: TexturedPBRMaterialOptions["textureTexCoords"]): boolean {
-  return Object.values(texCoords ?? {}).some((value) => value === 1);
+function additionalUvAttributes(texCoords: TexturedPBRMaterialOptions["textureTexCoords"]): string[] {
+  const sets = new Set(Object.values(texCoords ?? {}));
+  return [1, 2, 3].filter(index => sets.has(index)).map(index => `a_uv${index}`);
 }
 
 function samplerWrapMode(sampler: Sampler | undefined, hardwareWrapActive = false): readonly [number, number] {

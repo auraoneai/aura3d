@@ -80,7 +80,7 @@ function occurrences(source: string, token: string): number {
  * comparison. Substitution retains the original identity-instance multiply,
  * geometry and view-projection operations and the complete fragment stage.
  */
-export function deriveStaticGeneratedUnlitPairSource(ordinary: ShaderSources): ShaderSources {
+function assertStaticGeneratedUnlitSource(ordinary: ShaderSources): void {
   const descriptor = ordinary.generatedProgram;
   const features = descriptor?.features as ProgramGraphFeatures | undefined;
   if (!descriptor || !features || ordinary.marker !== GENERATED_PROGRAM_MARKER
@@ -97,6 +97,22 @@ export function deriveStaticGeneratedUnlitPairSource(ordinary: ShaderSources): S
     || TRANSFORM_ANCHORS.some((anchor) => occurrences(ordinary.vertex, anchor) !== 1)) {
     throw new Error("Static generated unlit pair source differs from the proven transform");
   }
+}
+
+/** Preserve AuraFrame for the first eye and use the second projection directly
+ * on world position. No inverse or clip-space round trip is needed here. */
+export function deriveGeneratedUnlitMultiviewSource(ordinary: ShaderSources): ShaderSources {
+  assertStaticGeneratedUnlitSource(ordinary);
+  const vertex = ordinary.vertex
+    .replace("#version 300 es", "#version 300 es\n#extension GL_OVR_multiview2 : require")
+    .replace("void main() {", "layout(num_views = 2) in;\nuniform mat4 u_xrRightVP;\nvoid main() {")
+    .replace("gl_Position = u_viewProjection * a3dWorld;",
+      "gl_Position = (gl_ViewID_OVR == 0u ? u_viewProjection : u_xrRightVP) * a3dWorld;");
+  return { label: "aura3d/xr-generated-unlit", marker: ordinary.marker, vertex, fragment: ordinary.fragment };
+}
+
+export function deriveStaticGeneratedUnlitPairSource(ordinary: ShaderSources): ShaderSources {
+  assertStaticGeneratedUnlitSource(ordinary);
   const vertex = ordinary.vertex.replace(MODEL_DECLARATION, MODEL_PAIR_DECLARATION)
     .replace(/\bu_modelMatrix\b/g, `${STATIC_GENERATED_UNLIT_PAIR_MODEL_UNIFORM}[gl_InstanceID]`);
   return { label: STATIC_GENERATED_UNLIT_PAIR_LABEL, marker: ordinary.marker, vertex, fragment: ordinary.fragment };

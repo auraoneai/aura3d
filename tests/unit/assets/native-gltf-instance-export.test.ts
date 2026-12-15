@@ -293,8 +293,8 @@ describe("public glTF instancing export", () => {
       { mutate: (d) => { d.nodes[0].extensions.EXT_mesh_gpu_instancing.attributes._COLOR_0 = 8; }, error: /_COLOR_0 references missing accessor/ },
       { mutate: (d) => { delete d.nodes[0].mesh; }, error: /_COLOR_0 requires a valid mesh/ },
       { mutate: (d) => { d.nodes[0].mesh = 100; }, error: /_COLOR_0 requires a valid mesh/ },
-      { mutate: (d) => { d.nodes[0].skin = 0; }, error: /_COLOR_0 cannot be combined with a skin/ },
-      { mutate: (d) => { d.nodes[0].extensions.EXT_mesh_gpu_instancing.attributes._UNKNOWN = 2; }, error: /attribute _UNKNOWN is unsupported/ }
+      { mutate: (d) => { d.nodes[0].skin = 0; }, error: /missing skin/ },
+      { mutate: (d) => { d.nodes[0].extensions.EXT_mesh_gpu_instancing.attributes.UNKNOWN = 2; }, error: /attribute UNKNOWN is unsupported/ }
     ];
     for (const { mutate, error } of cases) {
       const document = make();
@@ -505,10 +505,11 @@ describe("public glTF instancing export", () => {
     expect(() => exportGLTF(skinned)).toThrow(/GLTF_UNSUPPORTED_INSTANCING.*skin/);
   });
 
-  it("reports loss to other exporters instead of treating an uninstanced fallback as equivalent", () => {
+  it("reports custom stream loss when OBJ bakes positions", () => {
     const source = fixture();
-    const input = { ...source, nodes: [source.nodes[0]!, { ...source.nodes[1]!, instances: { transforms: matrices } }] };
+    const input = { ...source, nodes: [source.nodes[0]!, { ...source.nodes[1]!, instances: { transforms: matrices, streams: { _ID: { itemSize: 1 as const, values: new Uint16Array([23, 24]) } } } }] };
     const result = exportOBJ(input);
+    expect(result.warnings.filter(w => w.code === "TRANSFORM_BAKED" && w.path === "nodes[1]")).toHaveLength(2);
     expect(result.warnings).toContainEqual(expect.objectContaining({ code: "UNSUPPORTED_PROPERTY", path: "nodes[1].instances" }));
     const plain = glb(exportGLTF(source, { binary: true }).data).doc;
     expect(plain.extensionsUsed ?? []).not.toContain("EXT_mesh_gpu_instancing");
@@ -531,4 +532,34 @@ describe("public glTF instancing export", () => {
     scene.dispose();
     loader.dispose(asset);
   });
+});
+
+it("round-trips 150 typed IDs, normalized custom lanes, colors and placements through live scene export", async () => {
+  const source = fixture();
+  const transforms = new Float32Array(150 * 16);
+  for (let i = 0; i < 150; i++) {
+    transforms.set(matrices.subarray(0, 16), i * 16);
+    transforms[i * 16 + 12] = i;
+  }
+  const colors = Float32Array.from({ length: 600 }, (_, i) => (i % 4 === 3 ? 1 : i / 600));
+  const streams = {
+    _ID: { itemSize: 1 as const, values: Uint32Array.from({ length: 150 }, (_, i) => 0xff000000 + i) },
+    _MASK: { itemSize: 2 as const, normalized: true, values: Int8Array.from({ length: 300 }, (_, i) => i - 128) }
+  };
+  const loader = new GLTFLoader();
+  const read = (scene: AuraExportScene) => loader.load({ url: url(exportGLTF(scene, { binary: true }).data) }, new LoadContext());
+  const first = await read({ ...source, nodes: [source.nodes[0]!, { ...source.nodes[1]!, instances: { transforms, colors, streams } }] });
+  const second = await read(sceneFromGLTFAsset(first, first.createScene()));
+  const target = second.createScene().findByName("Instances")[0]!.renderable!;
+  expect(target.instanceStreams).toEqual(streams);
+  expect(target.instanceColors).toEqual(colors);
+  expect(target.instanceTransforms).toEqual(transforms);
+  const { pickSceneRenderables } = await import("../../../packages/rendering/src/Renderer");
+  const { Ray, Vector3 } = await import("../../../packages/math/src");
+  const resources = await createGLTFRenderResources(second);
+  for (let i = 0; i < 150; i++) {
+    const hit = pickSceneRenderables(resources, new Ray(new Vector3(12.25 + 2 * i, 23.25, 100), new Vector3(0, 0, -1)));
+    expect(hit?.instanceId).toBe(streams._ID.values[i]);
+  }
+  resources.dispose();
 });

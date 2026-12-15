@@ -107,13 +107,17 @@ test.describe(`parity: array camera (${backend})`, () => {
       const lit = items.map((item, i) => ({ ...item, material: new PBRMaterial({
         baseColor: [...colours[i]!, 1], metallic: 0, roughness: 1, emissiveColor: colours[i], emissiveStrength: 1
       }) }));
+      // Sample the submitted composite directly for the long replay. A 2D
+      // canvas snapshot can trail a WebGPU swapchain on physical adapters.
+      const target = renderer.device.createRenderTarget({ width, height, format: "rgba8", depth: false, label: "array-replay" });
       for (const batch of [items, lit]) {
+        const family = batch === items ? "unlit" : "pbr";
         for (let frame = 0; frame < 120; frame++) {
           for (let cell = 0; cell < 4; cell++) {
             array.cameras[cell]!.camera.transform.setPosition(((frame + cell) % 4) * 40, 0, 4);
           }
-          renderer.render({ source: { renderItems: batch, environmentLighting: false, shadow: false }, views: array.views(width, height) });
-          const image = readFrame();
+          const report = renderer.render({ source: { renderItems: batch, environmentLighting: false, shadow: false, renderTarget: target }, views: array.views(width, height) });
+          const image = await renderer.device.readRenderTarget({ target });
           for (let cell = 0; cell < 4; cell++) {
             const { x, y, width: w, height: h } = views[cell]!.viewport;
             const expected = (frame + cell) % 4;
@@ -122,13 +126,17 @@ test.describe(`parity: array camera (${backend})`, () => {
               const i = (py * width + px) * 4;
               const actual = classify(image[i]!, image[i + 1]!, image[i + 2]!);
               if (actual === expected) hits++;
-              else if (actual >= 0) throw new Error(`stale ID ${actual} in cell ${cell}, frame ${frame}`);
+              else if (actual >= 0) throw new Error(`${family} stale ID ${actual} in cell ${cell}, frame ${frame}`);
             }
-            if (hits < 700 || hits > 1100) throw new Error(`cell ${cell}, frame ${frame} has ${hits} correct pixels`);
+            if (hits < 700 || hits > 1100) {
+              const offset = ((y + h / 2) * width + x + w / 2) * 4;
+              throw new Error(`${family} cell ${cell}, frame ${frame} has ${hits} correct pixels, center ${image.slice(offset, offset + 4)}, draws ${report.drawCalls}, error ${report.lastError}`);
+            }
           }
         }
         for (const item of batch) item.material.dispose();
       }
+      target.dispose();
       const active = renderer.device.kind;
       renderer.dispose();
       geometry.dispose();

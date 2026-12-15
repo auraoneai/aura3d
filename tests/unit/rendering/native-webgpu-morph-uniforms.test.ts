@@ -3,6 +3,7 @@ import "../../../packages/rendering/src/lanes/prd01";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { MorphUnlitMaterial } from "../../../packages/rendering/src/MorphUnlitMaterial";
+import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import { DEFAULT_MORPH_UNLIT_SHADER_NAME } from "../../../packages/rendering/src/ShaderLibraryCore";
@@ -34,6 +35,7 @@ function harness(limits: { readonly maxUniformBufferBindingSize?: number; readon
     limits: { maxUniformBufferBindingSize: limits.maxUniformBufferBindingSize ?? 65536, maxBufferSize: limits.maxBufferSize ?? 1_000_000,
       maxVertexBuffers: 8, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048 },
     queue: {
+      writeTexture() {},
       writeBuffer(buffer: NativeBuffer, offset: number, data: ArrayBuffer | ArrayBufferView) {
         const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
         buffer.bytes.set(bytes, offset);
@@ -325,4 +327,25 @@ describe("native WebGPU morph uniforms", () => {
       expect(f.submissions[0]!.uniforms.byteLength).not.toBe(4208);
     } finally { frame.dispose(); ordinary.dispose(); f.close(); }
   });
+});
+
+it("keeps each lit array-camera ID in the native PBR emission uniform across submissions", async () => {
+  const f = await rendererHarness();
+  const mesh = Geometry.litCube(1);
+  const materials = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0]].map(
+    color => new PBRMaterial({ emissiveColor: [color[0]!, color[1]!, color[2]!], emissiveStrength: 0.75 }));
+  try {
+    for (const material of materials) {
+      f.renderer.render({ renderItems: [{ geometry: mesh, material }], cameraPolicy: "identity",
+        environmentLighting: false, shadow: false, frustumCulling: false });
+    }
+    expect(f.submissions.map(draw => [...floatData(draw).slice(132, 136)])).toEqual([
+      [1, 0, 0, 0.75], [0, 1, 0, 0.75], [0, 0, 1, 0.75], [1, 1, 0, 0.75]
+    ]);
+    expect(f.modules.some(module => module.code.includes("u_draw.emissive.rgb * u_draw.emissive.w"))).toBe(true);
+  } finally {
+    f.renderer.dispose();
+    mesh.dispose();
+    for (const material of materials) material.dispose();
+  }
 });

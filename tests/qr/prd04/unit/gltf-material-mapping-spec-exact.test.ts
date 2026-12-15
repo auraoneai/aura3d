@@ -115,24 +115,17 @@ describe("gltf material mapping spec-exact (CompareTransmission)", () => {
     expect(gold.getParameter("u_metallic")).toBe(1);
   });
 
-  it("still applies the unbacked-scalar rewrite when the QR path is off", async () => {
-    const materials = await materialsFor(await loadAsset(COMPARE_TRANSMISSION_GLB), {});
+  it.each<GLTFRenderResourceOptions>([
+    {}, { materialsR185: true }, { materialsR185: true, materialsTransmission: true, transmission: "off" },
+    { materialsR185: true, materialsTransmission: true, transmission: "auto" }
+  ])("retains authored scalar transmission and depth writes for %j", async options => {
+    const materials = await materialsFor(await loadAsset(COMPARE_TRANSMISSION_GLB), options);
     const transmission = materials.get("glTF Transmission")!;
-
-    // Legacy path: scalar transmission on an OPAQUE material is approximated — dark
-    // transmission stand-in color, culled backfaces, zeroed factor and fallback energy.
-    expect(transmission.getParameter("u_transmissionFactor")).toBe(0);
-    expect(transmission.getParameter("u_transmissionFallbackEnergy")).toBe(0);
-    const baseColor = transmission.getParameter("u_baseColor") as readonly number[];
-    expect(baseColor[0]).toBeCloseTo(0.028, 3);
-  });
-
-  it("keeps the unbacked-scalar rewrite when the sub-flag is off but materialsR185 is on", async () => {
-    const materials = await materialsFor(await loadAsset(COMPARE_TRANSMISSION_GLB), { materialsR185: true });
-    const transmission = materials.get("glTF Transmission")!;
-    expect(transmission.getParameter("u_transmissionFactor")).toBe(0);
-    const baseColor = transmission.getParameter("u_baseColor") as readonly number[];
-    expect(baseColor[0]).toBeCloseTo(0.028, 3);
+    expect(transmission.getParameter("u_transmissionFactor")).toBe(1);
+    expect(transmission.getParameter("u_transmissionFallbackEnergy")).toBe(options.transmission === "auto" ? 0.08 : 0);
+    expect(transmission.getParameter("u_baseColor")).toEqual([1, 1, 1, 1]);
+    expect(transmission.renderState.blend).toBe(false);
+    expect(transmission.renderState.depthWrite).toBe(true);
   });
 
   it("maps metallicRoughness/occlusion texture slots and samplers", async () => {

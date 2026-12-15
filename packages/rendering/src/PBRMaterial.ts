@@ -48,8 +48,8 @@ export function pbrSurfaceDetailParameters(options: PBRSurfaceDetailOptions): Re
 }
 
 function detailTexCoord(value: number | undefined, label: string): number {
-  if (value !== undefined && value !== 0 && value !== 1) {
-    throw new RangeError(`PBR ${label} texture texCoord must be 0 or 1`);
+  if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 3)) {
+    throw new RangeError(`PBR ${label} texture texCoord must be in [0, 3]`);
   }
   return value ?? 0;
 }

@@ -1201,6 +1201,7 @@ export class RendererPostprocessPipeline {
     if (sceneDepth && forwardTarget) webgl2DeviceHost(device)?.resolveMultisampleTarget(forwardTarget as Parameters<WebGL2DeviceHost["resolveMultisampleTarget"]>[0]);
     const outline = (typeof postprocess.outline === "object" ? postprocess.outline : {}) as OutlineTargetOptions;
     outlineTargetPassFor(device).execute({
+      ...outline,
       items: frame.items,
       timeSeconds: frame.timeSeconds,
       targets,
@@ -1211,10 +1212,7 @@ export class RendererPostprocessPipeline {
       depthRange: postprocess.cameraFrame ? { near: postprocess.cameraFrame.near, far: postprocess.cameraFrame.far } : undefined,
       width: this.host.width,
       height: this.host.height,
-      ...(outline.color ? { color: outline.color } : {}),
-      ...(outline.hiddenInkColor ? { hiddenInkColor: outline.hiddenInkColor } : {}),
       ...(outline.width !== undefined ? { radius: outline.width } : {}),
-      ...(outline.opacity !== undefined ? { opacity: outline.opacity } : {}),
       sceneDepth,
       output: outputTarget ?? null
     });

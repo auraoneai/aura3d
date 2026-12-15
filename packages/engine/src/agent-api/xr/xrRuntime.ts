@@ -573,6 +573,12 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
           } else warnings.push("XR fixed foveation is unavailable.");
         }
         if (!current() || !next.active) return cancelled();
+        // The device may have been lost while awaiting projection setup,
+        // before the session's loss listener could be installed.
+        if (nextPresentation.kind === "native" && nextPresentation.driver.kind === "webgpu" &&
+            (device.contextLost || device.disposed || device !== options.getDevice())) {
+          return fail("render-path-unavailable", "The WebGPU XR device was lost or replaced during projection setup.");
+        }
         const effective = nextPresentation.layer.fixedFoveation;
         const width = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferWidth : (nextPresentation.layer as AuraXRProjectionLayerLike).textureWidth;
         const height = nextPresentation.kind === "base" ? nextPresentation.layer.framebufferHeight : (nextPresentation.layer as AuraXRProjectionLayerLike).textureHeight;
