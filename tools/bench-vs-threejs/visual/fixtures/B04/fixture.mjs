@@ -1,3 +1,4 @@
+import { instrument } from "./instrument.mjs";
 import { unpackFoliage } from "./readback.mjs";
 import { measureCascades, submittedCascades } from "./cascades.mjs";
 import { foliageDraws, rootProbes } from "./foliage.mjs";
@@ -112,8 +113,8 @@ export function measureGates(observations) {
 
 const worlds = loaders(buildDrawScene, sampleFrame, controls);
 export const { loadReference } = worlds;
-export const loadComparator = (options = {}) => captureWorld("loadComparator", options);
-export const loadAura = (options = {}) => captureWorld("loadAura", options);
+export const loadComparator = (options = {}) => instrument("loadComparator", options, captureWorld, sampleFrame, controls);
+export const loadAura = (options = {}) => instrument("loadAura", options, captureWorld, sampleFrame, controls);
 
 // A normal capture still reports the unresolved mask. Activate the receiver
 // pass only when the device supplies independent filtered shadow planes.
@@ -129,6 +130,7 @@ function captureWorld(loader, options) {
     scene.nodes[0].mask = "cascade-boundaries";
     delete scene.maskGaps["cascade-boundaries"];
     drawScene = scene;
+    options.onDrawScene?.(scene);
     return scene;
   };
   let previous = 0;
