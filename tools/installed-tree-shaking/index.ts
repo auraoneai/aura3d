@@ -277,10 +277,27 @@ export async function measureSlice(root: string, project: NativeConsumerProject,
   if (slice.id === "root") {
     const inputs = result.metafile.inputs;
     const contributions = Object.values(result.metafile.outputs).flatMap(output => Object.entries(output.inputs));
-    for (const suffix of ["/engine/public/index.js", "/engine/agent-api/index.js"]) {
-      const entry = Object.entries(inputs).find(([path]) => /(?:^|\/)node_modules\/@aura3d\/engine\/dist\//u.test(path.replaceAll("\\", "/")) && path.replaceAll("\\", "/").endsWith(suffix));
-      const emitted = entry ? contributions.filter(([path]) => path === entry[0]).reduce((sum, [, value]) => sum + value.bytesInOutput, 0) : 0;
-      checks.push({ id: `root-removes-unused-${suffix.includes("public") ? "public" : "agent"}-code`, pass: !!entry && emitted < entry[1].bytes, detail: `${suffix}: ${emitted}/${entry?.[1].bytes ?? 0} bytes retained` });
+    // The public root can forward through coreExports without loading the
+    // compatibility barrel. Require byte removal from every reachable barrel.
+    for (const [name, suffixes] of [
+      ["public", ["/engine/public/index.js"]],
+      ["agent", ["/engine/agent-api/index.js", "/engine/agent-api/coreExports.js"]]
+    ] as const) {
+      const entries = Object.entries(inputs).filter(([path]) => {
+        const normalized = path.replaceAll("\\", "/");
+        return /(?:^|\/)node_modules\/@aura3d\/engine\/dist\//u.test(normalized) &&
+          suffixes.some(suffix => normalized.endsWith(suffix));
+      }).map(([path, input]) => ({
+        path,
+        bytes: input.bytes,
+        emitted: contributions.filter(([key]) => key === path).reduce((sum, [, value]) => sum + value.bytesInOutput, 0)
+      }));
+      checks.push({
+        id: `root-removes-unused-${name}-code`,
+        pass: entries.length > 0 && entries.every(entry => entry.emitted < entry.bytes),
+        detail: entries.map(entry => `${entry.path}: ${entry.emitted}/${entry.bytes} bytes retained`).join(", ") ||
+          `Missing ${name} barrel`
+      });
     }
   }
   if (slice.id === "root") checks.push({ id: "root-excludes-game", pass: retainedEngineGame === 0, detail: `${retainedEngineGame} retained game bytes` });
@@ -361,6 +378,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2), root
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, `${JSON.stringify(result, null, 2)}\n`);
   console.log(`Installed tree-shaking ${result.pass ? "PASS" : "FAIL"}: ${checks.length - failures.length}/${checks.length}; ${relative(root, output)}`);
+  for (const failure of failures) console.error(failure);
   if (!result.pass) process.exitCode = 1;
 }
 
