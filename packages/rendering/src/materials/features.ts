@@ -214,8 +214,10 @@ const transmissionTargetFeature: ShaderFeature = trackStockFeature({
     if (input.frameContext?.blackboard.get("prd01.transmissionCapturePlanned") === false) return undefined;
     const base = material instanceof MaterialInstance ? material.baseMaterial : material;
     if (!(base instanceof Material) || base.programFeatures({ flags: input.flags, tier: input.tier }).lighting !== "lit") return undefined;
+    // Keep selection consistent with the forward bucket. The texture only
+    // scales a supplied factor, so it cannot revive a zero override.
     const factor = material.getParameter("u_transmissionFactor");
-    if (typeof factor === "number" && Number.isFinite(factor) && factor > 0) return true;
+    if (factor !== undefined) return typeof factor === "number" && Number.isFinite(factor) && factor > 0 ? true : undefined;
     const name = "u_transmissionTexture";
     const value = material.getParameter(name);
     if (isTextureBinding(value) && value.texture && !value.texture.disposed && material.getParameter(`${name}Enabled`) !== 0) return true;

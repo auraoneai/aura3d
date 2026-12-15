@@ -852,7 +852,15 @@ describe("PBR detail shader integration", () => {
     const transmissionFlags = { values: { A3D_QR_MATERIALS: true, A3D_QR_MATERIALS_TRANSMISSION: true },
       on: (name: string) => name === "A3D_QR_MATERIALS" || name === "A3D_QR_MATERIALS_TRANSMISSION" };
     const geometry = Geometry.texturedCube(1), material = new PBRMaterial(), instance = new MaterialInstance(material);
-    const texture = pixel(), mapped = new TexturedPBRMaterial({ transmissionTexture: texture });
+    class MapOnlyMaterial extends TexturedPBRMaterial {
+      constructor(texture: Texture) {
+        super({ transmissionTexture: texture });
+        this.parameters.delete("u_transmissionFactor");
+      }
+    }
+    const texture = pixel(), mapped = new MapOnlyMaterial(texture);
+    const textured = new TexturedPBRMaterial({ transmissionTexture: texture });
+    const mappedInstance = new MaterialInstance(textured);
     const blended = new PBRMaterial({ transmissionFactor: 0.0001, renderState: { blend: true, depthWrite: false } });
     const unlit = new UnlitMaterial();
     unlit.setParameter("u_transmissionFactor", 0.5);
@@ -868,6 +876,14 @@ describe("PBR detail shader integration", () => {
       expect(forwardItemBucket({ geometry, material: instance })).toBe("opaque");
       expect(selected(mapped)).toBe(true);
       expect(forwardItemBucket({ geometry, material: mapped })).toBe("transmission");
+      expect(selected(textured)).toBeUndefined();
+      expect(forwardItemBucket({ geometry, material: textured })).toBe("opaque");
+      mappedInstance.setOverride("u_transmissionFactor", 0.1);
+      expect(selected(mappedInstance)).toBe(true);
+      expect(forwardItemBucket({ geometry, material: mappedInstance })).toBe("transmission");
+      mappedInstance.setOverride("u_transmissionFactor", 0);
+      expect(selected(mappedInstance)).toBeUndefined();
+      expect(forwardItemBucket({ geometry, material: mappedInstance })).toBe("opaque");
       mapped.setParameter("u_transmissionTextureEnabled", 0);
       expect(selected(mapped)).toBeUndefined();
       expect(forwardItemBucket({ geometry, material: mapped })).toBe("opaque");
@@ -878,10 +894,10 @@ describe("PBR detail shader integration", () => {
       expect(forwardItemBucket({ geometry, material: blended })).toBe("transparent");
       expect(selected(unlit)).toBeUndefined();
       expect(forwardItemBucket({ geometry, material: unlit })).toBe("opaque");
-    } finally { geometry.dispose(); material.dispose(); mapped.dispose(); blended.dispose(); unlit.dispose(); texture.dispose(); }
+    } finally { geometry.dispose(); material.dispose(); mapped.dispose(); textured.dispose(); blended.dispose(); unlit.dispose(); texture.dispose(); }
   });
 
-  it("binds only a live frame-scoped transmission capture or a complete pinned texture", () => {
+  it("uses a neutral fallback outside the live transmission frame and validates pinned textures", () => {
     const transmissionFlags = { values: { A3D_QR_MATERIALS_TRANSMISSION: true }, on: (name: string) => name === "A3D_QR_MATERIALS_TRANSMISSION" };
     const device = new MockRenderDevice(), geometry = Geometry.box(), material = new PBRMaterial({ transmissionFactor: 0.0001 });
     const target = device.createRenderTarget({ width: 1, height: 1 });
@@ -894,15 +910,22 @@ describe("PBR detail shader integration", () => {
       return result;
     };
     try {
-      expect(() => bind()).toThrow(/transmission capture is unavailable/i);
+      const expectFallback = (result: Map<string, UniformValue>) => {
+        const sampler = result.get("a3d_prd04_transmissionSampler") as TextureBinding;
+        expect(sampler.texture).not.toBe(target.colorTexture);
+        expect(sampler.texture?.data).toEqual(new Uint8Array([24, 24, 24, 255]));
+        expect(sampler.texture?.colorSpace).toBe("linear");
+        expect(Array.from(result.get("a3d_prd04_transmissionSamplerSize") as Float32Array)).toEqual([1, 1]);
+      };
+      expectFallback(bind());
       publishCapturedTransmissionTarget(frame, target, 1);
       const uniforms = bind(frame), sampled = uniforms.get("a3d_prd04_transmissionSampler") as TextureBinding;
       expect(sampled.texture).toBe(target.colorTexture);
       expect(sampled.sampler.minFilter).toBe("linear-mipmap-linear");
       expect(Array.from(uniforms.get("a3d_prd04_transmissionSamplerSize") as Float32Array)).toEqual([1, 1]);
-      expect(() => bind({ ...frame, frameIndex: 5 })).toThrow(/transmission capture is unavailable/i);
+      expectFallback(bind({ ...frame, frameIndex: 5 }));
       clearCapturedTransmissionTarget(frame);
-      expect(() => bind(frame)).toThrow(/transmission capture is unavailable/i);
+      expectFallback(bind(frame));
       material.setParameter("u_prd04TransmissionTarget", new TextureBinding({ name: "pinned", texture: pinned }));
       expect((bind().get("a3d_prd04_transmissionSampler") as TextureBinding).texture).toBe(pinned);
       material.setParameter("u_prd04TransmissionTargetSize", [2, 1]);
@@ -1164,7 +1187,9 @@ describe("PBR detail shader integration", () => {
     expect(program.fragment).toContain("u_clearcoatRoughnessTextureUvTransform * vec3(v_uv, 1.0)");
     expect(program.fragment).toContain("a3dPrd04CoatNormal( v_worldPosition, geometryNormal, A3D_LOBE_UV_CLEARCOAT_NORMAL )");
     expect(otherProgram.fragment).toContain("texture( u_specularTexture, A3D_LOBE_UV_SPECULAR ).a");
-    expect(otherProgram.fragment).toContain("texture( u_specularColorTexture, A3D_LOBE_UV_SPECULAR_COLOR ).rgb");
+    expect(otherProgram.fragment).toContain("vec4 a3dSpecularColorTexel = texture(u_specularColorTexture, A3D_LOBE_UV_SPECULAR_COLOR);");
+    expect(otherProgram.fragment).toContain("colorTexel = a3dSpecularColorTexel.rgb;");
+    expect(otherProgram.fragment).toContain("if (u_specularGlossinessMap > 0.5) a3dRoughness = 1.0 - (1.0 - u_roughness) * a3dSpecularColorTexel.a;");
     expect(program.fragment).toContain("texture( u_transmissionTexture, A3D_LOBE_UV_TRANSMISSION ).r");
     expect(program.fragment).toContain("texture( u_volumeThicknessTexture, A3D_LOBE_UV_VOLUME_THICKNESS ).g");
     const filtered = featuresForGeometry(record, (attribute) => attribute === "a_uv1");
@@ -1274,7 +1299,7 @@ describe("PBR detail shader integration", () => {
     const features = normalizeProgramFeatures(material.programFeatures(ctx));
     const program = generateProgramImpl(features);
     const fragment = program.fragment;
-    for (const [slot, uv] of [["baseColor", "v_uv1"], ["normal", "v_uv"], ["metallicRoughness", "v_uv1"], ["occlusion", "v_uv"], ["emissive", "v_uv1"]] as const) {
+    for (const [slot, uv] of [["baseColor", "a3dMappedUv(v_uv1, v_worldPosition - u_cameraPositionNear.xyz, geometryNormal)"], ["normal", "v_uv"], ["metallicRoughness", "v_uv1"], ["occlusion", "v_uv"], ["emissive", "v_uv1"]] as const) {
       expect(fragment).toContain(`a3dCoreMapUv(${uv}, u_${slot}TextureOffset, u_${slot}TextureScale, u_${slot}TextureRotation)`);
     }
     expect(fragment).toContain("mix(1.0, texture(u_occlusionMap, a3dCoreMapUv(v_uv, u_occlusionTextureOffset, u_occlusionTextureScale, u_occlusionTextureRotation)).r, clamp(u_occlusionStrength, 0.0, 1.0))");

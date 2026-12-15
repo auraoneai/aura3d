@@ -1,4 +1,6 @@
 {
+  "tidebound": { "path": "/apps/showcase-tidebound/", "query": "?seed=42&autoplay=1", "settleMs": 8000, "steps": [
+    { "shot": "harbor" }, { "burst": { "count": 8, "everyMs": 500, "label": "autoplay" } } ] },
   "top-tennis": { "path": "/apps/showcase-top-tennis/", "settleMs": 8000, "steps": [
     { "shot": "idle" }, { "press": "Space" }, { "wait": 1500, "shot": "serve" } ] },
   "teleoperator": { "path": "/apps/showcase-teleoperator/", "settleMs": 10000, "steps": [
