@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createCustomShaderMaterial, customMaterialCacheKey } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
 import { A3D_AUTHOR_GLSL_CHUNKS, A3D_AUTHOR_WGSL_CHUNKS, A3D_SHADOW_WGSL, MockRenderDevice } from "../../../packages/rendering/src";
 import { SHADOW_CONTACT_HARDENING_CHUNK_GLSL, SHADOW_FORWARD_FACTOR_GLSL, SHADOW_PCSS_FACTOR_GLSL } from "../../../packages/rendering/src/program/chunks/shadow_forward.glsl";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material.js";
 import { WGSL_A3D_SHADOW } from "../../../examples/shared/wgsl-author-lights";
+
+function compiledBindings(material: ReturnType<typeof createCustomShaderMaterial>) {
+  const device = new MockRenderDevice();
+  const create = vi.spyOn(device, "createShaderProgram");
+  expect(material.compile(device).ok).toBe(true);
+  expect(create).toHaveBeenCalledOnce();
+  return create.mock.calls[0]![0].portableBindings ?? [];
+}
 
 const FRAGMENT = "in vec3 vWorld; in vec3 vN; out vec4 outColor;\nvoid main() { outColor = vec4(vec3(a3dSunShadowAuto(vWorld, vN)), 1.0); }";
 const VERTEX = "out vec3 vWorld; out vec3 vN;\nvoid main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz; vN = normalMatrix * normal; gl_Position = modelViewProjectionMatrix * vec4(position, 1.0); }";
@@ -74,7 +82,7 @@ describe("6.0: contact hardening reaches every a3d_shadow receiver (F5)", () => 
       expect(built.sources.glsl!.fragment).toContain("a3dForwardShadowFactorPcss(");
       // The WebGPU twin reads the same value through the shared WGSL chunk.
       expect(built.sources.wgsl!.fragment).toContain("aura.u_shadowPcss.x > 0.0");
-      expect(built.bindings.some((binding) => binding.name === "u_shadowPcss")).toBe(true);
+      expect(compiledBindings(built).some((binding) => binding.name === "u_shadowPcss")).toBe(true);
       built.dispose();
     }
   });
@@ -94,7 +102,7 @@ describe("6.0: WGSL a3d_shadow author chunk (D)", () => {
     expect(fragment).not.toContain("#include");
     expect(fragment.match(/fn a3dSunShadow\(/g)).toHaveLength(1);
     expect(fragment).toContain(A3D_SHADOW_WGSL.trim());
-    const names = new Set(built.bindings.map((binding) => binding.name));
+    const names = new Set(compiledBindings(built).map((binding) => binding.name));
     for (const name of ["u_shadowMapEnabled", "u_shadowMapMatrix", "u_shadowPcfSamples", "u_shadowPcss", "u_a3dSunDirection"]) expect(names.has(name)).toBe(true);
     built.dispose();
   });
