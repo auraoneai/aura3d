@@ -1,3 +1,4 @@
+import { solveLSCM } from "./LSCM.js";
 import type { AuraCustomGeometrySpec, AuraVec2Attribute } from "../RootGeometry.js";
 import { assertGeometryMorphChannels } from "./MorphChannels.js";
 
@@ -76,9 +77,15 @@ export interface UVAtlasOptions {
    */
   readonly unfoldMaxDihedralRadians?: number;
   /**
+   * Least squares conformal mapping over intrinsic charts. The default dihedral
+   * cut is PI/3. Explicit seams and packing constraints still apply. A failed
+   * solve keeps the initial unfolding. Degenerate faces get isolated 1px charts.
+   */
+  readonly solver?: "lscm";
+  /**
    * Maximum candidate/final triangle-pair checks in bounded projection mode.
    * Defaults to 2,000,000; values must be integers from 0 through 4,000,000.
-   * It requires `maxNormalDeviationRadians` or `unfoldMaxDihedralRadians` and
+   * It requires a projection, unfolding or LSCM option and
    * bounds total work across charts.
    */
   readonly maxOverlapChecks?: number;
@@ -105,6 +112,8 @@ export interface UVAtlasRect {
  * rectangle.
  */
 export interface UVAtlasChart {
+  /** Present for LSCM requests. Identifies fallback charts. */
+  readonly solver?: "lscm" | "unfold" | "degenerate";
   /** Chart number, counted from 0 in the order charts were found. */
   readonly id: number;
   /** Original triangle numbers, in source index order. */
@@ -170,9 +179,10 @@ export class UVAtlasError extends Error {
 
 type Vec2 = readonly [number, number];
 type Vec3 = readonly [number, number, number];
-type Face = { readonly vertices: readonly [number, number, number]; readonly points: readonly [Vec3, Vec3, Vec3]; readonly normal: Vec3 };
+type Face = { readonly degenerate?: boolean; readonly vertices: readonly [number, number, number]; readonly points: readonly [Vec3, Vec3, Vec3]; readonly normal: Vec3 };
 type Edge = { readonly a: number; readonly b: number; readonly faces: number[] };
 type Chart = {
+  solver?: UVAtlasChart["solver"];
   readonly id: number;
   readonly origin: Vec3;
   readonly axisX: Vec3;
@@ -201,8 +211,9 @@ const MAX_QUANTIZATION_RELATIVE_ERROR = 0.01;
  * bounded projection of gently curved faces or intrinsic unfolding over
  * manifold edges; folds, explicit cuts and non-manifold edges remain seams.
  * Both opt-in modes validate distortion and non-overlap after conversion to
- * the actual float32 UVs. Unfolding splits incompatible curved loops and is
- * not a general surface parameterization algorithm.
+ * the actual float32 UVs. Selecting solver "lscm" relaxes intrinsic loop
+ * constraints, minimizes conformal error and measures quantization against
+ * the resulting chart. It does not guarantee isometric edge lengths.
  *
  * Triangle order is unchanged, so groups and draw ranges remain valid. Seam
  * vertices are duplicated; source attributes and morphs are copied, never
@@ -241,7 +252,9 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
   const density = options?.texelDensity ?? 32;
   const planeTolerance = options?.planeTolerance ?? 1e-6;
   const normalDeviation = options?.maxNormalDeviationRadians;
-  const unfoldAngle = options?.unfoldMaxDihedralRadians;
+  if (options?.solver !== undefined && options.solver !== "lscm") invalid("Unknown UV solver");
+  const lscm = options?.solver === "lscm";
+  const unfoldAngle = options?.unfoldMaxDihedralRadians ?? (lscm ? Math.PI / 3 : undefined);
   if (!Number.isFinite(density) || density <= 0) invalid("texelDensity must be finite and positive");
   if (!Number.isFinite(planeTolerance) || planeTolerance < 0) invalid("planeTolerance must be finite and non-negative");
   if (normalDeviation !== undefined && (typeof normalDeviation !== "number" || !Number.isFinite(normalDeviation) || normalDeviation < 0 || normalDeviation > MAX_NORMAL_DEVIATION_RADIANS)) {
@@ -295,10 +308,16 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
     const crossProduct = cross(e0, e1);
     const length = magnitude(crossProduct);
     const scale = Math.max(magnitude(e0), magnitude(e1), magnitude(subtract(points[2], points[1])));
-    if (!Number.isFinite(length) || scale === 0 || length <= scale * scale * 1e-12) invalid(`triangle ${faceIndex} is degenerate`);
-    const normal = multiply(crossProduct, 1 / length);
+    const degenerate = scale === 0 || length <= scale * scale * 1e-12;
+    if (!Number.isFinite(length) || (degenerate && !lscm)) invalid(`triangle ${faceIndex} is degenerate`);
+    // Synthetic coordinates are for packing only. The output still copies the
+    // original positions, including repeated corners and zero-area triangles.
+    if (degenerate) {
+      points[0] = [0, 0, 0]; points[1] = [1 / density, 0, 0]; points[2] = [0, 1 / density, 0];
+    }
+    const normal: Vec3 = degenerate ? [0, 0, 1] : multiply(crossProduct, 1 / length);
     if (bounded && !normal.every(Number.isFinite)) capacity(`triangle ${faceIndex} exceeds bounded chart precision`);
-    faces.push({ vertices: tri, points, normal });
+    faces.push({ vertices: tri, points, normal, degenerate });
     for (let corner = 0; corner < 3; corner += 1) {
       const a = Math.min(tri[corner]!, tri[(corner + 1) % 3]!);
       const b = Math.max(tri[corner]!, tri[(corner + 1) % 3]!);
@@ -318,7 +337,7 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
   }
   const adjacency: number[][] = Array.from({ length: triangleCount }, () => []);
   for (const [key, edge] of edges) {
-    if (edge.faces.length === 2 && !explicitSeams.has(key)) {
+    if (edge.faces.length === 2 && !explicitSeams.has(key) && !edge.faces.some(i => faces[i]!.degenerate)) {
       adjacency[edge.faces[0]!]!.push(edge.faces[1]!);
       adjacency[edge.faces[1]!]!.push(edge.faces[0]!);
     }
@@ -334,6 +353,17 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
     const axisX = normalize(subtract(first.points[1], first.points[0]));
     const axisY = cross(first.normal, axisX);
     const chart: Chart = { id: charts.length, origin: first.points[0], axisX, axisY, normal: first.normal, faces: [], projected: [], ...(unfoldAngle === undefined ? {} : { coordinates: new Map<number, Vec2>() }), minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    if (first.degenerate) {
+      chart.solver = "degenerate";
+      chart.faces.push(seed);
+      chart.minX = chart.minY = 0;
+      chart.maxX = chart.maxY = 1 / density;
+      assigned[seed] = chart.id;
+      charts.push(chart);
+      options.onProgress?.(++processed, triangleCount);
+      checkCancelled(options);
+      continue;
+    }
     if (chart.coordinates) {
       first.vertices.forEach((vertex, corner) => chart.coordinates!.set(vertex, project(chart, first.points[corner]!)));
     }
@@ -364,7 +394,7 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
             const edge = edges.get(edgeKey(vertex, face.vertices[(corner + 1) % 3]!))!;
             return edge.faces.some((other) => other !== candidate && assigned[other] === chart.id && !withinUnfoldDihedral(face, faces[other]!, unfoldAngle));
           })) continue;
-          const unfolded = unfoldFace(chart, faces[faceIndex]!, face);
+          const unfolded = unfoldFace(chart, faces[faceIndex]!, face, lscm);
           if (!unfolded) continue;
           projected = unfolded.points;
           candidateCoordinate = unfolded.coordinate;
@@ -387,6 +417,34 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
         queue.push(candidate);
       }
     }
+    if (lscm) {
+      chart.solver = "unfold";
+      const patch = chart.faces.map(id => faces[id]!);
+      const solution = solveLSCM(patch, chart.coordinates!, () => checkCancelled(options));
+      if (solution) {
+        const triangles = patch.map(face => face.vertices.map(id => solution.get(id)!));
+        const valid = triangles.every((points, i) => {
+          if (!(orient(points[0]!, points[1]!, points[2]!) > 0)) return false;
+          for (let j = 0; j < i; j++) {
+            consumeOverlapCheck();
+            if (triangleIntersectionArea(triangles[j]!, points) > 0) return false;
+          }
+          return true;
+        });
+        if (valid) {
+          chart.solver = "lscm";
+          chart.minX = chart.minY = Infinity;
+          chart.maxX = chart.maxY = -Infinity;
+          for (const [vertex, point] of solution) {
+            chart.coordinates!.set(vertex, point);
+            chart.minX = Math.min(chart.minX, point[0]);
+            chart.maxX = Math.max(chart.maxX, point[0]);
+            chart.minY = Math.min(chart.minY, point[1]);
+            chart.maxY = Math.max(chart.maxY, point[1]);
+          }
+        }
+      }
+    }
     charts.push(chart);
   }
   packCharts(charts, width, height, gutter, density, options);
@@ -403,14 +461,16 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
     if ((offset & 255) === 0) checkCancelled(options);
     const source = sourceIndices[offset]!;
     const chart = charts[assigned[Math.floor(offset / 3)]!]!;
-    const key = `${chart.id}:${source}`;
+    const key = `${chart.id}:${chart.solver === "degenerate" ? offset : source}`;
     let output = mapped.get(key);
     if (output === undefined) {
       if (outputToSource.length >= maxVertices) capacity(`output vertex count exceeds ${maxVertices}`);
       output = outputToSource.length;
       mapped.set(key, output);
       outputToSource.push(source);
-      const point = chart.coordinates?.get(source) ?? project(chart, getPosition(positions, source));
+      const point = chart.solver === "degenerate"
+        ? project(chart, faces[chart.faces[0]!]!.points[offset % 3]!)
+        : chart.coordinates?.get(source) ?? project(chart, getPosition(positions, source));
       const px = (point[0] - chart.minX) * density;
       const py = (point[1] - chart.minY) * density;
       const placement = chart.placement!;
@@ -440,6 +500,7 @@ export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): U
     const p = chart.placement!;
     return {
       id: chart.id,
+      ...(chart.solver ? { solver: chart.solver } : {}),
       triangles: [...chart.faces].sort((a, b) => a - b),
       pixelBounds: { x: p.x, y: p.y, width: p.width, height: p.height },
       contentBounds: { x: p.x + gutter, y: p.y + gutter, width: p.width - 2 * gutter, height: p.height - 2 * gutter },
@@ -524,7 +585,7 @@ function chartFacePoints(chart: Chart, face: Face): Vec2[] {
 }
 
 /** Place a face isometrically across its already-mapped, oriented parent edge. */
-function unfoldFace(chart: Chart, parent: Face, face: Face): { points: Vec2[]; coordinate?: { vertex: number; point: Vec2 } } | undefined {
+function unfoldFace(chart: Chart, parent: Face, face: Face, relaxLoop: boolean): { points: Vec2[]; coordinate?: { vertex: number; point: Vec2 } } | undefined {
   const coordinates = chart.coordinates!;
   let edge = -1;
   for (let corner = 0; corner < 3; corner += 1) {
@@ -552,7 +613,7 @@ function unfoldFace(chart: Chart, parent: Face, face: Face): { points: Vec2[]; c
   if (!proposed.every(Number.isFinite)) return undefined;
   const vertex = face.vertices[third]!;
   const existing = coordinates.get(vertex);
-  if (existing) {
+  if (existing && !relaxLoop) {
     // Closing a curved loop is allowed only if the existing UV is the same
     // isometric position to floating-point precision. Otherwise start a new
     // chart rather than hiding the loop's intrinsic distortion.
@@ -638,10 +699,15 @@ function validateBoundedProjection(
         capacity(`triangle ${faceIndex} cannot preserve bounded chart winding at float32 precision`);
       }
 
+      // A conformal solve can intentionally change metric lengths. Measure
+      // float32 quantization against the solved double-precision chart.
+      const reference: readonly Vec3[] = chart.solver && chart.solver !== "degenerate"
+        ? chartFacePoints(chart, face).map(([u, v]): Vec3 => [u, v, 0])
+        : face.points;
       const pixelLengths: number[] = [];
       for (let edge = 0; edge < 3; edge += 1) {
         const next = (edge + 1) % 3;
-        const expected = magnitude(subtract(face.points[next]!, face.points[edge]!)) * density;
+        const expected = magnitude(subtract(reference[next]!, reference[edge]!)) * density;
         const actual = Math.hypot((uv[next]![0] - uv[edge]![0]) * width, (uv[next]![1] - uv[edge]![1]) * height);
         const allowance = coordinateError + Number.EPSILON * 128 * Math.max(1, expected, actual);
         if (!Number.isFinite(expected) || !(expected > 0) || !Number.isFinite(actual) ||
@@ -654,8 +720,8 @@ function validateBoundedProjection(
       const edgeA: Vec2 = [(uv[1][0] - uv[0][0]) * width, (uv[1][1] - uv[0][1]) * height];
       const edgeB: Vec2 = [(uv[2][0] - uv[0][0]) * width, (uv[2][1] - uv[0][1]) * height];
       const actualArea = edgeA[0] * edgeB[1] - edgeA[1] * edgeB[0];
-      const sourceEdgeA = subtract(face.points[1], face.points[0]);
-      const sourceEdgeB = subtract(face.points[2], face.points[0]);
+      const sourceEdgeA = subtract(reference[1]!, reference[0]!);
+      const sourceEdgeB = subtract(reference[2]!, reference[0]!);
       const sourceArea = magnitude(cross(sourceEdgeA, sourceEdgeB)) * density * density;
       // Account for cancellation in the source cross product as well as UV
       // quantization; very ill-conditioned triangles fail instead of acquiring
@@ -774,6 +840,7 @@ function remapGeometry(input: UVAtlasGeometry, remap: Uint32Array, indices: numb
     ...(input.morphTargets ? { morphTargets: input.morphTargets.map(({ tangents, ...target }) => ({
       ...target,
       positions: copyVertexData(target.positions, 3, remap, vertexCount) as Float32Array | readonly number[],
+      ...(target.colors !== undefined ? { colors: copyColors(target.colors, remap, vertexCount) as Float32Array | readonly number[] } : {}),
       ...(target.normals !== undefined ? { normals: copyVertexData(target.normals, 3, remap, vertexCount) as Float32Array | readonly number[] } : {}),
       ...(preserveTangents && tangents !== undefined ? { tangents: copyVertexData(tangents, 3, remap, vertexCount) as Float32Array | readonly number[] } : {})
     })) } : {}),

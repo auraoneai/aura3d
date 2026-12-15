@@ -36,6 +36,8 @@ export interface SVGStyle {
 export interface SVGShape {
   readonly id?: string;
   readonly sourceElement: string;
+  readonly fillPaint?: SVGGradient;
+  readonly strokePaint?: SVGGradient;
   readonly segments: readonly SVGPathSegment[];
   readonly transform: SVGMatrix;
   readonly style: SVGStyle;
@@ -208,13 +210,17 @@ function lengthValue(value: string | undefined, fallback: number, label: string)
   const result = validNumber(match[1]!, label) * scale[(match[2] ?? "").toLowerCase()]!;
   if (!Number.isFinite(result)) throw new SVGFormatError("INVALID_NUMBER", `${label} overflows`); return result;
 }
-function styleFrom(parent: SVGStyle, attrs: Record<string, string>, diagnostics: SVGDiagnostic[], element: string): SVGStyle {
+function declarations(attrs: Record<string, string>): Record<string, string> {
   const styles: Record<string, string> = { ...attrs };
   if (attrs.style) for (const declaration of attrs.style.split(";")) {
     if (!declaration.trim()) continue; const colon = declaration.indexOf(":");
     if (colon < 0) throw new SVGFormatError("INVALID_STYLE", "style declaration is missing colon");
     styles[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim();
   }
+  return styles;
+}
+function styleFrom(parent: SVGStyle, attrs: Record<string, string>, diagnostics: SVGDiagnostic[], element: string): SVGStyle {
+  const styles = declarations(attrs);
   const own = (name: string, fallback: string): string => {
     const value = styles[name]?.trim(); return !value || value === "inherit" ? fallback : value;
   };
@@ -230,7 +236,6 @@ function styleFrom(parent: SVGStyle, attrs: Record<string, string>, diagnostics:
   if ((element === "g" || element === "svg") && localOpacity < 1) diagnostics.push({ code: "SVG_GROUP_OPACITY", message: "Group opacity is multiplied into child opacity; isolated overlap compositing is not represented." });
   const color = own("color", parent.color);
   const fill = own("fill", parent.fill).replace(/^currentColor$/i, color), stroke = own("stroke", parent.stroke).replace(/^currentColor$/i, color);
-  if (/url\(/i.test(fill) || /url\(/i.test(stroke)) diagnostics.push({ code: "SVG_PAINT_SERVER_UNSUPPORTED", message: "Paint-server references are retained as strings and are not resolved." });
   const dash = own("stroke-dasharray", parent.strokeDasharray.length ? parent.strokeDasharray.join(" ") : "none");
   const dasharray = dash === "none" ? [] : dash.split(/[\s,]+/).filter(Boolean).map((v) => lengthValue(v, 0, "stroke-dasharray"));
   if (dasharray.some((n) => n < 0)) throw new SVGFormatError("INVALID_STYLE", "negative stroke dash length");
@@ -271,7 +276,82 @@ function shapeSegments(tag: string, attrs: Record<string, string>, maxCommands: 
   }
   return [];
 }
-interface SVGState { readonly tag: string; readonly matrix: SVGMatrix; readonly style: SVGStyle; readonly skip: boolean }
+interface SVGNode {
+  readonly tag: string;
+  readonly rawTag: string;
+  readonly attrs: Record<string, string>;
+  readonly children: SVGNode[];
+}
+interface SVGState {
+  readonly matrix: SVGMatrix;
+  readonly style: SVGStyle;
+  readonly viewport: SVGPoint;
+}
+/** Resolved local paint in gradient coordinates. Colors are linear RGBA. */
+export interface SVGGradient {
+  readonly id: string;
+  readonly kind: "linear" | "radial";
+  readonly units: "userSpaceOnUse" | "objectBoundingBox";
+  readonly transform: SVGMatrix;
+  readonly spread: "pad" | "repeat" | "reflect";
+  /** Linear endpoints or the focal and center points of a radial gradient. */
+  readonly start: SVGPoint;
+  readonly end: SVGPoint;
+  readonly radius: number;
+  readonly stops: readonly { readonly offset: number; readonly color: SVGColor }[];
+}
+
+function localReference(node: SVGNode, ids: Map<string, SVGNode>): SVGNode {
+  const href = node.attrs.href ?? node.attrs["xlink:href"] ?? "";
+  const target = href.startsWith("#") && ids.get(href.slice(1));
+  if (!target) throw new SVGFormatError("INVALID_REFERENCE", "expected a local SVG fragment");
+  return target;
+}
+
+function resolvePaint(paint: string, ids: Map<string, SVGNode>, viewport: SVGPoint, maxDepth: number, remainingStops: number): SVGGradient | undefined {
+  if (!/url\(/i.test(paint)) return;
+  const match = /^url\(\s*(["']?)#([^\s"')]+)\1\s*\)$/i.exec(paint);
+  const id = match?.[2], node = id && ids.get(id);
+  if (!node || !id) throw new SVGFormatError("UNSUPPORTED_PAINT", "expected a local gradient");
+  const chain: SVGNode[] = [];
+  let stops: SVGNode[] = [];
+  for (let current = node; ; current = localReference(current, ids)) {
+    if (!["linearGradient", "radialGradient"].includes(current.tag)) throw new SVGFormatError("UNSUPPORTED_PAINT", "expected a gradient element");
+    if (chain.includes(current)) throw new SVGFormatError("CYCLIC_REFERENCE", "recursive SVG gradient");
+    if (chain.length >= maxDepth) throw new SVGFormatError("DEPTH_LIMIT", "gradient exceeds maxDepth");
+    chain.push(current);
+    if (!stops.length) {
+      stops = current.children.filter(child => child.tag === "stop");
+      if (stops.length > remainingStops) throw new SVGFormatError("ELEMENT_LIMIT", "expanded gradient stops exceed maxElements");
+    }
+    if (current.attrs.href === undefined && current.attrs["xlink:href"] === undefined) break;
+  }
+  if (!stops.length) throw new SVGFormatError("UNSUPPORTED_PAINT", "gradient has no stops");
+  const attrs: Record<string, string> = Object.assign({}, ...chain.reverse().map(item => declarations(item.attrs)));
+  const units = attrs.gradientUnits ?? "objectBoundingBox", spread = attrs.spreadMethod ?? "pad";
+  if (units !== "userSpaceOnUse" && units !== "objectBoundingBox") throw new SVGFormatError("UNSUPPORTED_PAINT", "unknown gradient units");
+  if (spread !== "pad" && spread !== "repeat" && spread !== "reflect") throw new SVGFormatError("UNSUPPORTED_PAINT", "unknown spread method");
+  const scalar = (value: string, scale = 1): number => value.endsWith("%")
+    ? validNumber(value.slice(0, -1), "percentage") / 100 * scale : lengthValue(value, 0, "gradient");
+  const [w, h] = units === "objectBoundingBox" ? [1, 1] as const : viewport;
+  const radial = node.tag === "radialGradient";
+  const end: SVGPoint = radial ? [scalar(attrs.cx ?? "50%", w), scalar(attrs.cy ?? "50%", h)]
+    : [scalar(attrs.x2 ?? "100%", w), scalar(attrs.y2 ?? "0%", h)];
+  const start: SVGPoint = radial ? [attrs.fx ? scalar(attrs.fx, w) : end[0], attrs.fy ? scalar(attrs.fy, h) : end[1]]
+    : [scalar(attrs.x1 ?? "0%", w), scalar(attrs.y1 ?? "0%", h)];
+  const radius = radial ? scalar(attrs.r ?? "50%", Math.hypot(w, h) / Math.SQRT2) : 0;
+  if (radius < 0 || (radial && scalar(attrs.fr ?? "0") !== 0)) throw new SVGFormatError("UNSUPPORTED_PAINT", "invalid radius or unsupported focal radius");
+  let previous = 0;
+  return { id, kind: radial ? "radial" : "linear", units, spread, start, end, radius,
+    transform: attrs.gradientTransform ? parseSVGTransform(attrs.gradientTransform) : IDENTITY,
+    stops: stops.map(stop => {
+      const css = declarations(stop.attrs);
+      const [r, g, b, a] = parseSVGColor((css["stop-color"] ?? "black").replace(/^currentColor$/i, css.color ?? attrs.color ?? "black"));
+      previous = Math.max(previous, Math.min(1, scalar(css.offset ?? "0")));
+      return { offset: previous, color: [r, g, b, a * Math.max(0, Math.min(1, scalar(css["stop-opacity"] ?? "1")))] as SVGColor };
+    }) };
+}
+
 /** Parse SVG 1.1/2 path and basic-shape documents without external entity or network access. */
 export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAsset {
   const maxBytes = positiveLimit(options.maxBytes, 16 * 1024 * 1024, "maxBytes");
@@ -279,7 +359,9 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
   const maxElements = positiveLimit(options.maxElements, 100_000, "maxElements"), maxDepth = positiveLimit(options.maxDepth, 256, "maxDepth");
   const maxCommands = positiveLimit(options.maxPathCommands, 1_000_000, "maxPathCommands");
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) throw new SVGFormatError("UNSUPPORTED_XML", "DTD and entity declarations are forbidden");
-  const stack: SVGState[] = [], diagnostics: SVGDiagnostic[] = [], shapes: SVGShape[] = [];
+  const ids = new Map<string, SVGNode>(), active = new Set<SVGNode>();
+  let root: SVGNode | undefined;
+  const stack: SVGNode[] = [], diagnostics: SVGDiagnostic[] = [], shapes: SVGShape[] = [];
   let width: number | undefined, height: number | undefined, viewBox: [number, number, number, number] | undefined;
   let position = 0, elementCount = 0, commandCount = 0, sawRoot = false, closedRoot = false;
   while (position < source.length) {
@@ -287,7 +369,7 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
     if (open < 0) { if (source.slice(position).trim()) throw new SVGFormatError("INVALID_XML", "unexpected trailing text"); break; }
     const text = source.slice(position, open);
     if (text.trim() && !stack.length) throw new SVGFormatError("INVALID_XML", "text outside the SVG root");
-    if (text.trim() && !stack[stack.length - 1]?.skip) diagnostics.push({ code: "SVG_TEXT_UNSUPPORTED", message: "Text content is not converted to outlines." });
+    if (text.trim() && !["title", "desc", "metadata"].includes(stack.at(-1)?.tag ?? "")) diagnostics.push({ code: "SVG_TEXT_UNSUPPORTED", message: "Text content is not converted to outlines." });
     if (source.startsWith("<!--", open)) { const end = source.indexOf("-->", open + 4); if (end < 0) throw new SVGFormatError("INVALID_XML", "unterminated comment"); position = end + 3; continue; }
     if (source.startsWith("<?", open)) { const end = source.indexOf("?>", open + 2); if (end < 0) throw new SVGFormatError("INVALID_XML", "unterminated processing instruction"); position = end + 2; continue; }
     let close = open + 1, quote = "";
@@ -296,7 +378,7 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
     const raw = source.slice(open + 1, close).trim(); position = close + 1;
     if (raw.startsWith("!")) throw new SVGFormatError("UNSUPPORTED_XML", "declarations and CDATA are unsupported");
     if (raw.startsWith("/")) {
-      const name = raw.slice(1).trim(); if (!/^[\w:.-]+$/.test(name) || !stack.length || stack[stack.length - 1]!.tag !== name) throw new SVGFormatError("INVALID_XML", `mismatched close tag ${name}`);
+      const name = raw.slice(1).trim(); if (!/^[\w:.-]+$/.test(name) || !stack.length || stack[stack.length - 1]!.rawTag !== name) throw new SVGFormatError("INVALID_XML", `mismatched close tag ${name}`);
       stack.pop(); if (!stack.length) closedRoot = true; continue;
     }
     if (closedRoot) throw new SVGFormatError("INVALID_XML", "multiple root elements");
@@ -307,9 +389,42 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
     if (++elementCount > maxElements) throw new SVGFormatError("ELEMENT_LIMIT", "SVG exceeds maxElements");
     if (stack.length + 1 > maxDepth) throw new SVGFormatError("DEPTH_LIMIT", "SVG exceeds maxDepth");
     if (!sawRoot) { if (tag !== "svg") throw new SVGFormatError("INVALID_XML", "root element must be svg"); sawRoot = true; }
-    const parent = stack[stack.length - 1];
+    const node: SVGNode = { tag, rawTag, attrs, children: [] };
+    if (stack.length) stack.at(-1)!.children.push(node);
+    else root = node;
+    if (attrs.id) {
+      if (ids.has(attrs.id)) throw new SVGFormatError("INVALID_XML", "duplicate SVG id");
+      ids.set(attrs.id, node);
+    }
+    if (!selfClosing) stack.push(node);
+    else if (!stack.length) closedRoot = true;
+  }
+  if (!root || stack.length) throw new SVGFormatError("INVALID_XML", "missing or unclosed SVG root");
+
+  // Walk after indexing so forward references and inherited styles work at each use site.
+  const containers = new Set(["svg", "symbol", "g", "a"]);
+  const shapeTags = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
+  let expanded = 0, resolvedStops = 0;
+  const paints = new Map<string, SVGGradient>();
+  const bind = (paint: string, viewport: SVGPoint): SVGGradient | undefined => {
+    if (!/url\(/i.test(paint)) return;
+    const key = `${viewport[0]}:${viewport[1]}:${paint}`;
+    const cached = paints.get(key);
+    if (cached) return cached;
+    const gradient = resolvePaint(paint, ids, viewport, maxDepth, maxElements - resolvedStops);
+    if (gradient) {
+      resolvedStops += gradient.stops.length;
+      paints.set(key, gradient);
+    }
+    return gradient;
+  };
+  const visit = (node: SVGNode, depth: number, parent?: SVGState, use?: SVGNode): void => {
+    if (++expanded > maxElements) throw new SVGFormatError("ELEMENT_LIMIT", "expanded SVG exceeds maxElements");
+    if (depth > maxDepth) throw new SVGFormatError("DEPTH_LIMIT", "expanded SVG exceeds maxDepth");
+    const { tag, attrs } = node;
+    if (tag === "defs" || (tag === "symbol" && !use) || ["linearGradient", "radialGradient", "title", "desc", "metadata"].includes(tag)) return;
     let matrix = parent?.matrix ?? IDENTITY;
-    let skip = parent?.skip ?? false;
+    let viewport: SVGPoint = parent?.viewport ?? [300, 150];
     if (attrs.transform) matrix = mul(matrix, parseSVGTransform(attrs.transform));
     if (matrix.some((n) => !Number.isFinite(n))) throw new SVGFormatError("INVALID_TRANSFORM", "nested transform is not finite");
     const style = styleFrom(parent?.style ?? INITIAL_STYLE, attrs, diagnostics, tag);
@@ -319,41 +434,62 @@ export function parseSVG(source: string, options: SVGImportOptions = {}): SVGAss
       }
     }
     const display = attrs.style?.split(";").map((s) => s.trim()).find((s) => /^display\s*:/.test(s))?.split(":").slice(1).join(":").trim() ?? attrs.display;
-    if (display === "none") skip = true;
-    if (tag === "svg" && !parent) {
-      if (attrs.width !== undefined) width = lengthValue(attrs.width, 0, "width");
-      if (attrs.height !== undefined) height = lengthValue(attrs.height, 0, "height");
-      if ((width !== undefined && width < 0) || (height !== undefined && height < 0)) throw new SVGFormatError("INVALID_SHAPE", "negative viewport dimensions");
+    if (display === "none") return;
+    if (tag === "use") {
+      const target = localReference(node, ids);
+      if (active.has(target)) throw new SVGFormatError("CYCLIC_REFERENCE", "recursive SVG use");
+      matrix = mul(matrix, [1, 0, 0, 1, lengthValue(attrs.x, 0, "x"), lengthValue(attrs.y, 0, "y")]);
+      active.add(target);
+      visit(target, depth + 1, { matrix, style, viewport }, node);
+      active.delete(target);
+      return;
+    }
+    if (tag === "symbol" || (tag === "svg" && (!parent || use))) {
+      let w: number | undefined, h: number | undefined;
+      const widthAttr = use?.attrs.width ?? attrs.width, heightAttr = use?.attrs.height ?? attrs.height;
+      if (widthAttr !== undefined) w = lengthValue(widthAttr, 0, "width");
+      if (heightAttr !== undefined) h = lengthValue(heightAttr, 0, "height");
+      if ((w ?? 0) < 0 || (h ?? 0) < 0) throw new SVGFormatError("INVALID_SHAPE", "negative viewport dimensions");
+      if (!parent) { width = w; height = h; }
+      if (w === 0 || h === 0) return;
+      viewport = [w ?? viewport[0], h ?? viewport[1]];
       if (attrs.viewBox !== undefined) {
         const box = numbers(attrs.viewBox, "viewBox");
         if (box.length !== 4 || box[2]! <= 0 || box[3]! <= 0) throw new SVGFormatError("INVALID_VIEWBOX", "viewBox must have positive width and height");
-        viewBox = box as [number, number, number, number];
-        const viewportWidth = width ?? viewBox[2], viewportHeight = height ?? viewBox[3];
+        const localBox = box as [number, number, number, number];
+        if (!parent) viewBox = localBox;
+        viewport = [localBox[2], localBox[3]];
+        const viewportWidth = w ?? localBox[2], viewportHeight = h ?? localBox[3];
         const preserve = (attrs.preserveAspectRatio ?? "xMidYMid meet").trim().split(/\s+/);
-        let sx = viewportWidth / viewBox[2], sy = viewportHeight / viewBox[3], dx = 0, dy = 0;
+        let sx = viewportWidth / localBox[2], sy = viewportHeight / localBox[3], dx = 0, dy = 0;
         if (preserve[0] !== "none") {
           const align = /^(xMin|xMid|xMax)(YMin|YMid|YMax)$/.exec(preserve[0]!);
           if (!align || (preserve[1] && !["meet", "slice"].includes(preserve[1])) || preserve.length > 2) throw new SVGFormatError("UNSUPPORTED_VIEWBOX", "unsupported preserveAspectRatio");
           const scale = preserve[1] === "slice" ? Math.max(sx, sy) : Math.min(sx, sy); sx = sy = scale;
           if (preserve[1] === "slice") diagnostics.push({ code: "SVG_VIEWPORT_CLIP_UNSUPPORTED", message: "The slice viewport transform is applied but its clipping rectangle is not." });
-          const remainingX = viewportWidth - viewBox[2] * sx, remainingY = viewportHeight - viewBox[3] * sy;
+          const remainingX = viewportWidth - localBox[2] * sx, remainingY = viewportHeight - localBox[3] * sy;
           dx = remainingX * (align[1] === "xMid" ? 0.5 : align[1] === "xMax" ? 1 : 0);
           dy = remainingY * (align[2] === "YMid" ? 0.5 : align[2] === "YMax" ? 1 : 0);
         } else if (preserve.length !== 1) throw new SVGFormatError("UNSUPPORTED_VIEWBOX", "none does not accept meet or slice");
-        matrix = mul(matrix, [sx, 0, 0, sy, dx - viewBox[0] * sx, dy - viewBox[1] * sy]);
+        matrix = mul(matrix, [sx, 0, 0, sy, dx - localBox[0] * sx, dy - localBox[1] * sy]);
       }
-    } else if (tag === "svg") { diagnostics.push({ code: "SVG_NESTED_VIEWPORT_UNSUPPORTED", message: "Nested svg viewports are not implemented; subtree omitted." }); skip = true; }
-    const containers = new Set(["svg", "g", "a"]), shapeTags = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
-    if (!skip && shapeTags.has(tag)) {
+    } else if (tag === "svg") { diagnostics.push({ code: "SVG_NESTED_VIEWPORT_UNSUPPORTED", message: "Nested svg viewports are not implemented; subtree omitted." }); return; }
+    if (shapeTags.has(tag)) {
       const segments = shapeSegments(tag, attrs, maxCommands); commandCount += segments.length;
       if (commandCount > maxCommands) throw new SVGFormatError("PATH_LIMIT", "SVG exceeds maxPathCommands");
-      if (segments.length && style.visible) shapes.push({ ...(attrs.id ? { id: attrs.id } : {}), sourceElement: tag, segments, transform: matrix, style });
-    } else if (!skip && !containers.has(tag)) {
-      diagnostics.push({ code: "SVG_ELEMENT_UNSUPPORTED", message: `SVG ${tag} is unsupported and its subtree is omitted.` }); skip = true;
+      if (segments.length && style.visible) {
+        const fillPaint = bind(style.fill, viewport);
+        const strokePaint = bind(style.stroke, viewport);
+        shapes.push({ ...(attrs.id ? { id: attrs.id } : {}), sourceElement: tag, segments, transform: matrix, style,
+          ...(fillPaint && { fillPaint }), ...(strokePaint && { strokePaint }) });
+      }
+    } else if (containers.has(tag)) {
+      for (const child of node.children) visit(child, depth + 1, { matrix, style, viewport });
+    } else {
+      diagnostics.push({ code: "SVG_ELEMENT_UNSUPPORTED", message: `SVG ${tag} is unsupported and its subtree is omitted.` });
     }
-    if (!selfClosing) stack.push({ tag: rawTag, matrix, style, skip }); else if (!stack.length) closedRoot = true;
-  }
-  if (!sawRoot || stack.length) throw new SVGFormatError("INVALID_XML", "missing or unclosed SVG root");
+  };
+  visit(root, 1);
   return { format: "svg", ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}), ...(viewBox ? { viewBox } : {}), shapes, diagnostics, coordinateSystem: "svg-y-down" };
 }
 
@@ -508,7 +644,7 @@ function joinHole(shell: SVGPoint[], hole: SVGPoint[], allHoles: readonly SVGPoi
 /** Tessellate simple contours and nested holes under nonzero/evenodd winding; crossing contours fail explicitly. */
 export function createSVGFillGeometry(shape: SVGShape, options: SVGGeometryOptions = {}): SVGMesh {
   if (shape.style.fill === "none" || shape.style.fillOpacity === 0 || shape.style.opacity === 0 || !shape.style.visible) return emptyMesh();
-  if (/url\(/i.test(shape.style.fill)) throw new SVGFormatError("UNSUPPORTED_PAINT", "paint server is not a solid fill");
+  if (!shape.fillPaint && /url\(/i.test(shape.style.fill)) throw new SVGFormatError("UNSUPPORTED_PAINT", "paint server is not a solid fill");
   const maxVertices = positiveLimit(options.maxVertices, 4096, "maxVertices");
   if (maxVertices > 4096) throw new SVGFormatError("POINT_LIMIT", "fill tessellation is limited to 4096 vertices");
   const contours = flattenSVGShape(shape, { ...options, maxPoints: Math.min(options.maxPoints ?? maxVertices, maxVertices) }).map(cleaned).filter((p) => p.length >= 3);
@@ -625,7 +761,7 @@ function dashContours(contours: readonly (readonly SVGPoint[])[], style: SVGStyl
 export function createSVGStrokeGeometry(shape: SVGShape, options: SVGGeometryOptions = {}): SVGMesh {
   const style = shape.style;
   if (style.stroke === "none" || style.strokeWidth === 0 || style.strokeOpacity === 0 || style.opacity === 0 || !style.visible) return emptyMesh();
-  if (/url\(/i.test(style.stroke)) throw new SVGFormatError("UNSUPPORTED_PAINT", "paint server is not a solid stroke");
+  if (!shape.strokePaint && /url\(/i.test(style.stroke)) throw new SVGFormatError("UNSUPPORTED_PAINT", "paint server is not a solid stroke");
   const maxVertices = positiveLimit(options.maxVertices, 1_000_000, "maxVertices");
   const maxPoints = positiveLimit(options.maxPoints, 1_000_000, "maxPoints");
   const contours = dashContours(flattenSVGShape({ ...shape, transform: IDENTITY }, options), style, maxPoints), vertices: number[] = [], indices: number[] = [];
@@ -675,7 +811,7 @@ export function createSVGStrokeGeometry(shape: SVGShape, options: SVGGeometryOpt
         const crossD = d1[0] * d2[1] - d1[1] * d2[0];
         const t = ((b[0] - a[0]) * d2[1] - (b[1] - a[1]) * d2[0]) / crossD;
         const m: SVGPoint = [a[0] + d1[0] * t, a[1] + d1[1] * t];
-        if (Math.hypot(m[0] - p[0], m[1] - p[1]) <= half * style.strokeMiterlimit) { triangle(a, m, b); continue; }
+        if (Math.hypot(m[0] - p[0], m[1] - p[1]) <= half * style.strokeMiterlimit) { triangle(a, p, b); triangle(a, m, b); continue; }
         triangle(a, p, b);
       } else triangle(a, p, b);
     }
@@ -688,7 +824,7 @@ export function createSVGStrokeGeometry(shape: SVGShape, options: SVGGeometryOpt
   return { positions: Float32Array.from(vertices), indices: Uint32Array.from(indices) };
 }
 
-type SVGColor = readonly [number, number, number, number];
+export type SVGColor = readonly [number, number, number, number];
 /** Resolve common CSS color syntax. Unsupported paint syntax never silently changes color. */
 export function parseSVGColor(value: string): SVGColor {
   const named: Readonly<Record<string, string>> = { black: "#000000", silver: "#c0c0c0", gray: "#808080", grey: "#808080", white: "#ffffff", maroon: "#800000", red: "#ff0000", purple: "#800080", fuchsia: "#ff00ff", green: "#008000", lime: "#00ff00", olive: "#808000", yellow: "#ffff00", navy: "#000080", blue: "#0000ff", teal: "#008080", aqua: "#00ffff", orange: "#ffa500", rebeccapurple: "#663399", transparent: "#00000000" };
@@ -722,7 +858,92 @@ export function parseSVGColor(value: string): SVGColor {
   return [toLinear(rgba[0]), toLinear(rgba[1]), toLinear(rgba[2]), rgba[3]];
 }
 
-/** Build a glTF scene through Aura3D's loader, retaining solid paints and authored node order. */
+function gradientSampler(shape: SVGShape, paint: SVGGradient, options: SVGGeometryOptions) {
+  let matrix = shape.transform;
+  if (paint.units === "objectBoundingBox") {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const ring of flattenSVGShape({ ...shape, transform: IDENTITY }, options)) {
+      for (const [x, y] of ring) {
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    }
+    matrix = mul(matrix, [x1 - x0, 0, 0, y1 - y0, x0, y0]);
+  }
+  const [a,b,c,d,e,f] = mul(matrix, paint.transform);
+  const det = a * d - b * c;
+  if (!det) throw new SVGFormatError("UNSUPPORTED_PAINT", "singular gradient transform");
+  const [x0, y0] = paint.start, dx = paint.end[0] - x0, dy = paint.end[1] - y0;
+  const norm = dx * dx + dy * dy;
+  const stops = paint.stops;
+  const srgb = (v: number) => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+  const linear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  return (x: number, y: number) => {
+    const u = (d * (x - e) - c * (y - f)) / det - x0;
+    const v = (a * (y - f) - b * (x - e)) / det - y0;
+    const dot = u * dx + v * dy;
+    let t = norm ? dot / norm : 1;
+    if (paint.kind === "radial" && !paint.radius) t = 1;
+    if (paint.kind === "radial" && paint.radius) {
+      // Solve |p - focus - t * (center - focus)| = t * radius.
+      const k = paint.radius ** 2 - norm;
+      if (k <= 0) throw new SVGFormatError("UNSUPPORTED_PAINT", "focus must lie inside radial gradient");
+      t = (Math.sqrt(dot * dot + k * (u * u + v * v)) - dot) / k;
+    }
+    if (paint.spread === "repeat") t -= Math.floor(t);
+    if (paint.spread === "reflect") t = 1 - Math.abs(((t % 2 + 2) % 2) - 1);
+    let low = 0, high = stops.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (stops[mid]!.offset <= t) low = mid + 1; else high = mid;
+    }
+    const left = stops[Math.max(0, low - 1)]!, right = stops[Math.min(low, stops.length - 1)]!;
+    const w = left === right ? 0 : (t - left.offset) / (right.offset - left.offset);
+    const color = left.color.map((value, i) => i === 3
+      ? value + w * (right.color[i]! - value)
+      : linear(srgb(value) * (1 - w) + srgb(right.color[i]!) * w));
+    return { x, y, color, t, nextStop: stops[low]?.offset ?? Infinity };
+  };
+}
+
+// A single vertex color at each corner loses interior stops. Refine only where
+// linear vertex interpolation would visibly differ from the authored ramp.
+function paintMesh(shape: SVGShape, mesh: SVGMesh, paint: SVGGradient, options: SVGGeometryOptions) {
+  const sample = gradientSampler(shape, paint, options);
+  const positions: number[] = [], colors: number[] = [];
+  const limit = Math.min(options.maxVertices ?? 1_000_000, 1_000_000);
+  type Vertex = ReturnType<typeof sample>;
+  const emit = (a: Vertex, b: Vertex, c: Vertex, depth: number): void => {
+    const tri = [a, b, c];
+    if (depth < 7) {
+      const mid = tri.map((p, i) => {
+        const q = tri[(i + 1) % 3]!;
+        return sample((p.x + q.x) / 2, (p.y + q.y) / 2);
+      });
+      if (mid.some((m, i) => {
+        const p = tri[i]!, q = tri[(i + 1) % 3]!;
+        return m.color.some((v, k) => Math.abs(v - (p.color[k]! + q.color[k]!) / 2) > 1 / 255) ||
+          p.nextStop < q.t || q.nextStop < p.t;
+      })) {
+        const ab = mid[0]!, bc = mid[1]!, ca = mid[2]!;
+        emit(a, ab, ca, depth + 1); emit(ab, b, bc, depth + 1);
+        emit(ca, bc, c, depth + 1); emit(ab, bc, ca, depth + 1);
+        return;
+      }
+    }
+    if (positions.length / 3 + 3 > limit) throw new SVGFormatError("POINT_LIMIT", "gradient mesh exceeds maxVertices");
+    for (const p of tri) { positions.push(p.x, p.y, 0); colors.push(...p.color); }
+  };
+  const vertex = (i: number) => {
+    const offset = mesh.indices[i]! * 3;
+    return sample(mesh.positions[offset]!, mesh.positions[offset + 1]!);
+  };
+  for (let i = 0; i < mesh.indices.length; i += 3) emit(vertex(i), vertex(i + 1), vertex(i + 2), 0);
+  return { positions: Float32Array.from(positions), colors: Float32Array.from(colors),
+    indices: Uint32Array.from({ length: positions.length / 3 }, (_, i) => i) };
+}
+
+/** Build a glTF scene through Aura3D's loader, retaining solid and gradient paints and authored node order. */
 export async function createSVGGLTFAsset(asset: SVGAsset, options: SVGGeometryOptions = {}): Promise<GLTFAsset> {
   const chunks: Uint8Array[] = [], views: Array<{ buffer: number; byteOffset: number; byteLength: number }> = [];
   const accessors: Array<Record<string, unknown>> = [], materials: Array<Record<string, unknown>> = [], meshes: Array<Record<string, unknown>> = [], nodes: Array<Record<string, unknown>> = [];
@@ -737,9 +958,12 @@ export async function createSVGGLTFAsset(asset: SVGAsset, options: SVGGeometryOp
   };
   const append = (shape: SVGShape, geometry: SVGMesh, paint: string, opacity: number, suffix: string): void => {
     if (!geometry.indices.length) return;
-    const rgba = parseSVGColor(paint), alpha = rgba[3] * opacity;
+    const gradient = suffix === "fill" ? shape.fillPaint : shape.strokePaint;
+    const rgba: SVGColor = gradient ? [1, 1, 1, 1] : parseSVGColor(paint), alpha = rgba[3] * opacity;
     if (alpha <= 0) return;
-    const positions = new Float32Array(geometry.positions), indices = new Uint32Array(geometry.indices);
+    const painted = gradient && paintMesh(shape, geometry, gradient, options);
+    const positions = painted?.positions ?? new Float32Array(geometry.positions);
+    const indices = painted?.indices ?? new Uint32Array(geometry.indices);
     // SVG is y-down; glTF is y-up. Reversing triangle order preserves +Z-facing surfaces.
     for (let i = 1; i < positions.length; i += 3) positions[i] = -positions[i]!;
     for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2]!, indices[i + 1]!];
@@ -755,7 +979,9 @@ export async function createSVGGLTFAsset(asset: SVGAsset, options: SVGGeometryOp
     const material = materials.length; materials.push({ name: `${shape.id ?? shape.sourceElement}-${suffix}-paint`, doubleSided: true, alphaMode: "BLEND",
       pbrMetallicRoughness: { baseColorFactor: [rgba[0], rgba[1], rgba[2], alpha], metallicFactor: 0, roughnessFactor: 1 }, extensions: { KHR_materials_unlit: {} } });
     const name = `${shape.id ?? shape.sourceElement}-${suffix}-${meshes.length}`;
-    meshes.push({ name, primitives: [{ attributes: { POSITION: positionAccessor, NORMAL: normalAccessor }, indices: indexAccessor, material }] });
+    const attributes: Record<string, number> = { POSITION: positionAccessor, NORMAL: normalAccessor };
+    if (painted) attributes.COLOR_0 = accessors.push({ bufferView: add(painted.colors), componentType: 5126, count: positions.length / 3, type: "VEC4" }) - 1;
+    meshes.push({ name, primitives: [{ attributes, indices: indexAccessor, material }] });
     nodes.push({ name, mesh: meshes.length - 1 });
   };
   for (const shape of asset.shapes) {

@@ -83,7 +83,7 @@ function scanNewCalls(source: string): NewCall[] {
   }
   return calls;
 }
-const LOADER_LOAD = /\b([A-Za-z0-9_]+)\.(load(?:Async)?)\s*\(/g;
+const LOADER_LOAD = /\b([A-Za-z0-9_]+)\.(load(?:Async)?|parse)\s*\(/g;
 const LOADER_DECL = /\b(?:const|let|var)\s+([A-Za-z0-9_]+)\s*=\s*new\s+(?:THREE\.)?([A-Za-z0-9_]+)/g;
 const THREE_IMPORT = /\bfrom\s+["'](three(?:\/[^"']*)?)["']/g;
 // SC-04: `VRButton.createButton(renderer)` / `ARButton.createButton(renderer)` and the `renderer.xr.*` WebXRManager surface.
@@ -157,7 +157,7 @@ export function parseThreeSource(source: string): ThreeConstruct[] {
       // only real loader types qualify — `mat.load()` must not become
       // `ShaderMaterial.load` just because `mat` was a `new`.
       const method = m[2];
-      if (resolved && LOADER_NAMES.has(resolved) && (method === "load" || resolved === "HDRLoader" || resolved === "RGBELoader")) {
+      if (resolved && LOADER_NAMES.has(resolved) && (method === "load" || resolved === "FontLoader" || (method === "loadAsync" && (resolved === "HDRLoader" || resolved === "RGBELoader")))) {
         constructs.push({ construct: `${resolved}.${method}`, line, args: "" });
       }
     }
