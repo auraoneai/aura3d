@@ -28,7 +28,14 @@ export function sampleFrame(index, options = {}) {
     transforms["chair-" + part] = { position: [chairX + x, y, 2.56 + z] };
     transforms["virtual-" + part] = { position: [chairX + x, y, 2 * mirrorZ - 2.56 - z] };
   }
-  return { ...state, camera: camera([2 * u - state.cutOffset, 1.6, 2 - 4 * u], [0.5 + u, 1.1, -3], 60), transforms };
+  // Pan from the east opening to the swinging door, keeping the reflected
+  // seat in view. The dolly path and vertical field of view stay fixed.
+  const blend = (start, end) => {
+    const t = Math.min(1, Math.max(0, (index - start) / (end - start)));
+    return t * t * (3 - 2 * t);
+  };
+  const aim = 0.5 + u + 2.2 * (1 - blend(20, 84)) - 2.05 * blend(60, 104) * (1 - blend(125, 175));
+  return { ...state, camera: camera([2 * u - state.cutOffset, 1.6, 2 - 4 * u], [aim, 1.1, -3], 60), transforms };
 }
 
 // One diffuse bounce from the red wall to a neutral vertical receiver at
@@ -157,7 +164,11 @@ export function buildScene(options = {}) {
     box("portal-left", [-3.9,1.5,-3.05], [0.2,3,0.1], wall),
     box("portal-lintel", [-3.15,2.6,-3.05], [1.3,0.8,0.1], wall),
     box("portal-right", [-2.25,1.5,-3.05], [0.5,3,0.1], wall),
-    box("portal-ground", [-3.15,-0.05,-4.55], [1.3,0.1,3.1], "#293140", { mask: "portal" }),
+    // The oblique shot sees the return walls before the back of the passage.
+    // Keep the reveals in the opaque wall and label only the room beyond.
+    ...[-3.85,-2.45].map(x => box("portal-return-" + x, [x,1.1,-4.575], [0.1,2.2,2.95], "#385768", { mask: "portal" })),
+    box("portal-ceiling", [-3.15,2.25,-4.575], [1.3,0.1,2.95], "#486577", { mask: "portal" }),
+    box("portal-ground", [-3.15,-0.05,-4.525], [1.3,0.1,3.05], "#293140", { mask: "portal" }),
     box("portal-end", [-3.15,1.1,-6.1], [1.3,2.2,0.1], "#457080", { mask: "portal" }),
     box("door", [-3.15,1.1,-3], [1.3,2.2,0.06], "#976342", { dynamic: true }),
     box("mirror-right", [3.8,1.5,-3.05], [0.4,3,0.1], wall),
@@ -174,8 +185,13 @@ export function buildScene(options = {}) {
     }
   }
   if (variant === "reflection") {
-    nodes.push(box("virtual-floor", [0,-0.05,-6], [8,0.1,6], "#b3aca0"),
-      box("virtual-back-wall", [0,1.5,-9.05], [8,3,0.1], wall));
+    // Close the mirror recess separately so its side rays cannot see the
+    // passage or the sky. No shared coplanar floor with the portal.
+    nodes.push(box("virtual-floor", [0.8,-0.05,-6], [5.6,0.1,6], "#b3aca0"),
+      box("virtual-ceiling", [0.8,3.05,-6], [5.6,0.1,6], wall),
+      box("virtual-west", [-2.05,1.5,-6.05], [0.1,3,5.9], "#d32b24"),
+      box("virtual-east", [3.65,1.5,-6.05], [0.1,3,5.9], wall),
+      box("virtual-back-wall", [0.8,1.5,-9.05], [5.6,3,0.1], wall));
   } else nodes.push(box("mirror-off", [0.8,1.35,-3.05], [5.6,2.7,0.1], wall));
   const capture = options.captureMasks === true || !!options.requestTargets;
   const maskGaps = {
@@ -184,10 +200,9 @@ export function buildScene(options = {}) {
       contact: "Contact patches share the floor with unshadowed pixels",
       "red-bounce": "The neutral receivers share the step draws"
     }),
-    window: "The aperture exposes the background, while its surround is opaque",
     ...(variant === "reflection" ? {} : { "off-screen-chair": "Planar reflection disabled" })
   };
-  return { id: fixture.id, masks: fixture.masks, maskGaps, variant, background: "#c8e5ff", nodes: capture ? roomSurfaces(nodes, variant) : nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
+  return { id: fixture.id, masks: fixture.masks, maskGaps, variant, backgroundMask: "window", background: "#c8e5ff", nodes: capture ? roomSurfaces(nodes, variant) : nodes, lamps, indirect: bounceLights(variant), assets: fixture.assets };
 }
 
 export function controls(state) {
@@ -212,3 +227,39 @@ export function measureGates(observations) {
 }
 
 export const { loadAura, loadComparator, loadReference } = loaders(buildScene, sampleFrame, controls);
+
+// Compare a rendered object-ID plane to an independent, registered reference
+// in the same row order. Count both sides of each four-connected boundary
+// once. Keep interior and exterior errors separate from the edge denominator.
+export function measureOpenings(state, observed, reference) {
+  const { width, height } = state;
+  if (![width,height].every(n => Number.isSafeInteger(n) && n > 0) ||
+      ![observed,reference].every(ids => ids instanceof Uint32Array && ids.length === width * height) ||
+      observed.buffer === reference.buffer) throw new RangeError("Expected separate registered ID planes");
+  const windowId = fixture.masks.indexOf("window") + 1, portalId = fixture.masks.indexOf("portal") + 1;
+  const zone = id => id === windowId || id === portalId ? id : 0;
+  const counts = () => ({ visible: 0, expected: 0, missing: 0, outside: 0 });
+  const window = counts(), portal = counts(), regions = { [windowId]: window, [portalId]: portal };
+  let edgePixels = 0, leakedPixels = 0, chairPixels = 0;
+  const chairId = fixture.masks.indexOf("off-screen-chair") + 1;
+  for (let i = 0; i < reference.length; i++) {
+    if (reference[i] > fixture.masks.length || observed[i] > fixture.masks.length) throw new RangeError("Unknown B03 ID");
+    const actual = zone(observed[i]), expected = zone(reference[i]);
+    if (observed[i] === chairId) chairPixels++;
+    if (actual) regions[actual].visible++;
+    if (expected) regions[expected].expected++;
+    if (actual !== expected) {
+      if (actual) regions[actual].outside++;
+      if (expected) regions[expected].missing++;
+    }
+    const x = i % width;
+    if ((x && zone(reference[i-1]) !== expected) ||
+        (x+1 < width && zone(reference[i+1]) !== expected) ||
+        (i >= width && zone(reference[i-width]) !== expected) ||
+        (i+width < reference.length && zone(reference[i+width]) !== expected)) {
+      edgePixels++;
+      if (actual !== expected) leakedPixels++;
+    }
+  }
+  return { window, portal, edgePixels, leakedPixels, chairPixels };
+}

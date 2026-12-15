@@ -92,6 +92,20 @@ export function measureWaterline(state, attachments) {
   return { samples, heightErrorCm: 100 * Math.max(...errors) };
 }
 
+// Read one attachment pair at a time. Retain the measured edges for audit
+// without holding 240 full-resolution float and integer buffers in memory.
+export async function measureWaterlineSequence(readFrame, options = {}) {
+  const frames = [];
+  let heightErrorCm = 0;
+  for (let index = 0; index < 240; index++) {
+    const state = sampleFrame(index, options);
+    const measured = measureWaterline(state, await readFrame(state));
+    frames.push({ index, ...measured });
+    heightErrorCm = Math.max(heightErrorCm, measured.heightErrorCm);
+  }
+  return { frames, heightErrorCm };
+}
+
 export function controls(state) {
   const [x,y,z] = state.camera.position;
   return { waterClearance: y - heightAt(x,z,state.time), buoyHeight: heightAt(0.94,0,state.time),
@@ -102,12 +116,14 @@ export function measureGates(observations) {
   let heightErrorCm = 0, nonfinite = 0, changedDisabledPool = 0, attenuationError = 0;
   let observedCross = -1, referenceCross = -1;
   if (observations?.length !== 240) throw new Error("Expected full B05 loop");
+  const includeStaff = observations.some(o => o && "waterline" in o);
   for (const [index, o] of observations.entries()) {
     if (o.index !== index || typeof o.submerged !== "boolean") throw new Error("Missing ordered water sample");
     const state = sampleFrame(index, { loop: o.loop });
     if (referenceCross < 0 && state.submerged) referenceCross = index;
     if (observedCross < 0 && o.submerged) observedCross = index;
-    if (o.waterline) {
+    if (includeStaff) {
+      if (!o.waterline) throw new Error("Missing waterline frame");
       const frame = sampleFrame(index, { loop: o.loop, width: o.width, height: o.height });
       heightErrorCm = Math.max(heightErrorCm, measureWaterline(frame, o.waterline).heightErrorCm);
     }

@@ -164,7 +164,8 @@ test("Aura requests targets after updating transforms and before every step", as
     },
     requestTargets(owner, frame, ids) {
       assert.equal(owner, app);
-      assert.deepEqual(new Set(ids.keys()), mounted);
+      assert.deepEqual(new Set(ids.keys()), new Set([...mounted, "$background"]));
+      assert.equal(ids.get("$background"), 5);
       assert.equal(ids.get("virtual-back"), 3);
       assert.equal(ids.get("floor-corners"), 1);
       assert.equal(ids.get("floor-contact"), 2);
@@ -174,7 +175,8 @@ test("Aura requests targets after updating transforms and before every step", as
     }
   });
   try {
-    assert.deepEqual(session.context().unsupportedMasks, ["window"]);
+    assert.deepEqual(session.context().unsupportedMasks, []);
+    assert.equal(session.context().backgroundMaskId, 5);
     for (const index of [0, 90, 120, 180, 239]) {
       events.length = 0;
       session.frame(index);

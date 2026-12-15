@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { buildScene, heightAt, measureWaterline, sampleFrame } from "./fixture.mjs";
+import { buildScene, heightAt, measureWaterline, measureWaterlineSequence, sampleFrame } from "./fixture.mjs";
 import { staffColumns } from "./waterline.mjs";
 import { projectedIds } from "../B03/mount.mjs";
 
@@ -63,4 +63,15 @@ test("B05 refuses stale, blank, nonfinite, absent and ambiguous readbacks", () =
   assert.throws(() => measureWaterline(state,raw), /Missing/);
   raw.ids.fill(0);
   assert.throws(() => measureWaterline(state,raw), /Missing/);
+});
+
+test("B05 streamed sequence includes every frame and rejects substituted captures", async () => {
+  const options = { width: 320, height: 180, loop: "reset" };
+  const sequence = await measureWaterlineSequence(state =>
+    probe(state, state.index === 123 ? 0.09 : 0, "top-left"), options);
+  assert.equal(sequence.frames.length, 240);
+  assert.equal(sequence.heightErrorCm, sequence.frames[123].heightErrorCm);
+  assert.ok(sequence.heightErrorCm > 7);
+  await assert.rejects(measureWaterlineSequence(state =>
+    probe(sampleFrame(0, options), 0, "top-left"), options), /Invalid/);
 });
