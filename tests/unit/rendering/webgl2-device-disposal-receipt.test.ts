@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
 import { webgl2DeviceHost } from "../../../packages/rendering/src/webgl2/Counters";
+import { gpuTimingBackendForDevice } from "../../../packages/rendering/src/quality/DeviceProbe";
 
 type FenceStatus = "signaled" | "timeout" | "failed";
 
 /** A fake WebGL2 context whose fence creation and fence status the test controls. */
-function makeDevice() {
+function makeDevice(timers = false) {
+  const queries = new Set<object>();
+  const deleteQuery = vi.fn((handle: object) => queries.delete(handle));
   const constants = new Map<string, number>([["NO_ERROR", 0]]);
   const constant = (name: string): number => {
     if (!constants.has(name)) constants.set(name, 0x1000 + constants.size);
@@ -18,7 +21,13 @@ function makeDevice() {
   const methods: Record<string, unknown> = {
     getError: () => 0,
     getParameter: () => 16,
-    getExtension: () => null,
+    getExtension: (name: string) => timers && name === "EXT_disjoint_timer_query_webgl2" ? { TIME_ELAPSED_EXT: 1 } : null,
+    createQuery: () => {
+      const handle = {};
+      queries.add(handle);
+      return handle;
+    },
+    deleteQuery,
     isContextLost: () => lost,
     createBuffer: () => ({}),
     createFramebuffer: () => ({}),
@@ -55,7 +64,7 @@ function makeDevice() {
   const device = WebGL2Device.create({ canvas });
   const host = webgl2DeviceHost(device)!;
   return {
-    device, registry: host.textureRegistry, deleted, fence,
+    device, registry: host.textureRegistry, deleted, fence, queries, deleteQuery,
     lose: () => {
       lost = true;
       for (const listener of [...(listeners.get("webglcontextlost") ?? [])]) listener({ preventDefault() {} } as Event);
@@ -74,6 +83,20 @@ async function resolvedWithoutTimers(promise: Promise<void>): Promise<boolean> {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("WebGL2Device.whenDisposed", () => {
+  it("releases outstanding frame queries on device disposal, including an open query", async () => {
+    const ctx = makeDevice(true);
+    const timing = gpuTimingBackendForDevice(ctx.device)!;
+    timing.end(timing.begin("pending"), 1);
+    timing.begin("open");
+    expect(ctx.queries.size).toBe(2);
+    ctx.device.dispose();
+    await ctx.device.whenDisposed();
+    ctx.device.dispose();
+    expect(ctx.queries.size).toBe(0);
+    expect(ctx.deleteQuery).toHaveBeenCalledTimes(2);
+    expect(gpuTimingBackendForDevice(ctx.device)).toBeNull();
+  });
+
   it("rejects before disposal has started", async () => {
     const ctx = makeDevice();
     try {

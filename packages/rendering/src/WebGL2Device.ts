@@ -88,6 +88,7 @@ import {
   type BloomQualityPreset,
 } from "./postprocess/NativeBloomPyramid";
 import { WebGL2Counters } from "./webgl2/Counters";
+import { disposeWebGL2DeviceTiming } from "./quality/DeviceProbe";
 import { createWebGL2DeviceProbe } from "./webgl2/Probe";
 import type { DeviceCounters, DeviceProbe } from "./contracts/device";
 import type { WebGL2DeviceHost } from "./webgl2/DeviceHost";
@@ -4669,6 +4670,7 @@ export class WebGL2Device implements RenderDevice {
     const add = (action: () => boolean | void): void => { actions.add(action); };
     const generation = this.shaderGeneration;
     const nativeValid = (): boolean => generation === this.shaderGeneration && !this.host.contextLost;
+    add(() => disposeWebGL2DeviceTiming(this));
     for (const cancel of [...this.cancelParallelCompiles]) add(cancel);
     for (const shader of this.shaders) add(() => {
       if (!nativeValid()) shader.nativeInvalid = true;

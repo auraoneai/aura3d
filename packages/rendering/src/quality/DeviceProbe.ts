@@ -102,7 +102,7 @@ export function gpuTimingBackendForDevice(device: RenderDevice): RendererGpuTimi
   }
   let backend: RendererGpuTimingBackend | null = null;
   const host = webgl2DeviceHost(device);
-  if (host && device.probe?.timerQuery) {
+  if (host && !host.disposed && device.probe?.timerQuery) {
     backend = createWebGL2GpuTimingBackend(host.gl, {
       contextGeneration: () => device.generation, contextLost: () => host.contextLost
     });
@@ -112,6 +112,13 @@ export function gpuTimingBackendForDevice(device: RenderDevice): RendererGpuTimi
 }
 
 const frameStatsByDevice = new WeakMap<RenderDevice, { backend: RendererGpuTimingBackend | null; stats: FrameStats }>();
+
+/** Renderer instances share timing queries until their WebGL2 device closes. */
+export function disposeWebGL2DeviceTiming(device: RenderDevice): void {
+  gpuBackends.get(device)?.dispose?.();
+  gpuBackends.delete(device);
+  frameStatsByDevice.delete(device);
+}
 
 /**
  * The single per-device `FrameStats` ring that owns (and alone polls) the
