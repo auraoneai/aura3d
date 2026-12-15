@@ -135,6 +135,7 @@ if (isCoarsePointer && !(dprParam > 0)) {
   try { app.setPixelRatio?.(pixelRatioMax); } catch { /* optional */ }
 }
 let appReady = false;
+let disposed = false;
 // A1: shared loading/readiness helper drives the engine shell loading progress.
 const loading = createLoadingProgress({ shell: g.shell });
 loading.set(0.1, "Building board");
@@ -158,6 +159,7 @@ if (isPageHidden()) {
 const FREEZE_MS = Number(params.get("freeze") ?? 0);
 let captureFrozen = false;
 if (FREEZE_MS > 0) setTimeout(() => {
+  if (disposed) return;
   captureFrozen = true;
   try { g.session?.pause?.("user"); } catch { /* */ }
   try { app.pause(); } catch { /* */ }
@@ -197,6 +199,7 @@ window.addEventListener("blur", () => {
   autoPause();
 });
 document.addEventListener("visibilitychange", () => {
+  if (disposed) return;
   if (isPageHidden()) {
     autoPause();
     try { app.pause(); } catch { /* */ }
@@ -298,7 +301,7 @@ function popScore(x: number, y: number, points: number): void {
 }
 
 // QA hooks (window.__AURA_DOT_DASH_3D__): state for specs and capture tools; `sim()` is the live simulation object.
-installQaHooks("dot-dash-3d", {
+const hooks = installQaHooks("dot-dash-3d", {
   ready: () => appReady,
   state: () => evidenceExtra(),
   app: () => app,
@@ -343,7 +346,20 @@ if (AUTOSTART) {
   tickUI();
 }
 
+// A host can retire the app directly. Stop the game runtime's separate frame
+// scheduler before it can step the disposed renderer again.
+app.onRenderTermination?.(({ state }) => {
+  if (state !== "disposed") return;
+  disposed = true;
+  appReady = false;
+  document.removeEventListener("pointerdown", tryHum);
+  document.removeEventListener("keydown", tryHum);
+  hooks.uninstall();
+  void g.dispose();
+});
+
 void loading.track(g.ready(), 1, "Starting").then(async () => {
+  if (disposed) return;
   // Idol wow pass: the courier, hunter and pylon GLBs (about 27 MB, all mounted at boot; hunters parked off-board)
   // stream in after the mount, so their texture upgrades and new program variants used to compile in the first seconds
   // of play (draws skipped: a frozen board). Settle every program, the IBL and every texture upgrade before the loop
@@ -352,6 +368,7 @@ void loading.track(g.ready(), 1, "Starting").then(async () => {
   try {
     await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
   } catch { /* warm-up is best effort; the game still starts */ }
+  if (disposed) return;
   loading.done("Ready");
   appReady = true;
   // A2: backend selection + readiness report for diagnostics and capture tools (read-only).

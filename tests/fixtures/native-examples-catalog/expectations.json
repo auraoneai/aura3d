@@ -2990,7 +2990,7 @@
       },
       "source": {
         "path": "apps/showcase-dot-dash-3d/src/main.ts",
-        "sha256": "b0122434b774e6ef108048580ef036ccc0e6c1d2790e3e7ba27b15c0ba5b96e8"
+        "sha256": "a3d065a226250d2b7365836d08b01f5a5810060f133c6f89b8f3433facfe08f1"
       },
       "sourceDependencies": [
         {
@@ -3887,7 +3887,7 @@
       },
       "source": {
         "path": "examples/drift-and-deliver-port/main.ts",
-        "sha256": "03c7e30bef237221114e48ab34d7d9fc874d8133188868a013e8ae7c6f0a3d68"
+        "sha256": "41ee9f7316726a8489dfecf692f2693a15caa7fd0256377534d70ec697d1796e"
       },
       "sourceDependencies": [
         {
@@ -3988,7 +3988,7 @@
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
-          "sha256": "03c7e30bef237221114e48ab34d7d9fc874d8133188868a013e8ae7c6f0a3d68"
+          "sha256": "41ee9f7316726a8489dfecf692f2693a15caa7fd0256377534d70ec697d1796e"
         },
         {
           "path": "examples/drift-and-deliver-port/chase.ts",

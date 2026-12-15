@@ -98,7 +98,7 @@ export const SHADOW_PCSS_FACTOR_GLSL = /* glsl */ `
 // Tap i of a count-tap disk of radius 1 (golden-angle spiral), turned by a per-pixel angle.
 vec2 a3dShadowDiskTap(int index, float count, float rotation) {
   float angle = float(index) * 2.39996323 + rotation;
-  return sqrt((float(index) + 0.5) / count) * vec2(cos(angle), sin(angle));
+  return sqrt(max((float(index) + 0.5) / max(count, 1.0), 0.0)) * vec2(cos(angle), sin(angle));
 }
 
 // Depth change of the receiver's plane per unit of shadow-map UV. The sun's map is orthographic, so the rows of the
@@ -110,7 +110,7 @@ vec2 a3dShadowPlaneDepthGradient(vec3 normal) {
   vec3 vCrossN = cross(rowV, normal);
   float det = dot(rowU, vCrossN);
   float scale = length(rowU) * length(rowV);
-  if (abs(det) < 0.0001 * scale) return vec2(0.0);
+  if (abs(det) <= 0.0001 * scale) return vec2(0.0);
   vec2 gradient = vec2(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
   // A plane almost edge-on to the light: cap the slope at tangent 8, like the fixed-kernel path.
   float cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
@@ -125,7 +125,7 @@ float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
   vec2 uv = projected.xy * 0.5 + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
   float projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
-  vec2 gradient = a3dShadowPlaneDepthGradient(normalize(normal));
+  vec2 gradient = a3dShadowPlaneDepthGradient(normal / max(length(normal), 0.0001));
   // Stored depth is constant over a texel, so the receiver keeps one texel of plane slope as margin.
   float bias = u_shadowMapBias + (abs(gradient.x) * u_shadowMapTexelSize.x + abs(gradient.y) * u_shadowMapTexelSize.y);
   float rotation = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
