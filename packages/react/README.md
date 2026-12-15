@@ -62,15 +62,34 @@ releases it when its subscribers leave.
 
 An imperative handle is published once the renderer is ready (`handleRef`, or `AuraCanvasWithRef` with a plain
 `ref`), and cleared to `null` on unmount. It is the same object for the life of the app, including `setScene`
-changes:
+changes. This component rotates a mounted cube without rebuilding its scene.
 
-```ts
-const handleRef = useRef<AuraCanvasHandle | null>(null);
-<AuraCanvas scene={builtScene} handleRef={handleRef} onAppChange={(app) => ...} />
-handleRef.current?.update("cube", { rotation: [0, angle, 0], position: [x, 0.5, 0] }); // no render, no setScene
-handleRef.current?.writeInstances("fleet", matrices, count);
-const off = handleRef.current?.onFrame((frame) => ...);
+```tsx
+import { useRef } from "react";
+import { lights, primitives, scene } from "@aura3d/engine";
+import { AuraCanvas, type AuraCanvasHandle } from "@aura3d/react";
+
+const builtScene = scene()
+  .add(lights.ambient({ intensity: 1 }))
+  .add(primitives.box({}).runtime({ id: "cube" }));
+
+export function CubePreview() {
+  const handle = useRef<AuraCanvasHandle | null>(null);
+  const angle = useRef(0);
+  function turn() {
+    if (!handle.current) return;
+    angle.current += Math.PI / 4;
+    handle.current.update("cube", { rotation: [0, angle.current, 0] });
+  }
+  return <>
+    <AuraCanvas scene={builtScene} handleRef={handle} />
+    <button type="button" onClick={turn}>Rotate cube</button>
+  </>;
+}
 ```
+
+For instanced meshes, use `handle.writeInstances(id, matrices, count)`. The
+function returned by `handle.onFrame(callback)` cancels that subscription.
 
 `scene` accepts a builder made with the engine API (nodes tagged `.runtime({ id })`), since declarative children
 can only describe models, cameras, lights and effects. From a child of the canvas,

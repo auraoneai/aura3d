@@ -1,0 +1,43 @@
+{
+  "capability": "react-19-lifecycle",
+  "version": "5.9.1",
+  "gitSha": "40c837681b6233ab451ddd005875f827a19b2ef1",
+  "renderer": "swiftshader",
+  "scene": "Packed StrictMode AuraCanvas with two GLB triangles, resized after hydration and updated in place",
+  "frames": [
+    {
+      "file": "evidence/receipts/react-19-lifecycle/5.9.1/hydrated.png",
+      "label": "hydrated",
+      "sha256": "2c5a8f07ca3a502c74618e08e8aba6aea476a34ef36576c4877365e434104559",
+      "meanLuma": 29.05,
+      "nonBlackRatio": 1
+    },
+    {
+      "file": "evidence/receipts/react-19-lifecycle/5.9.1/updated.png",
+      "label": "updated",
+      "sha256": "4b7dab73561ce0900cd65f9afbbc868ab3663ed5b167c3108b192ceb91f74984",
+      "meanLuma": 45.54,
+      "nonBlackRatio": 1
+    }
+  ],
+  "tests": [
+    "tests/browser/native-react-lifecycle.spec.ts"
+  ],
+  "date": "2026-12-15T05:44:33.336Z",
+  "checks": {
+    "reactVersion": "19.3.1",
+    "reactDomVersion": "19.3.1",
+    "enginePackageHash": "0122f02f53f1c42fcb69c1024bd9c97d52e8ff9581a2cf74335132886d78d3fa",
+    "adapterPackageHash": "013f1326c47f589de369765473e87096459ecc23bcf6ff83acbb6717edd1b2eb",
+    "hydrationReusedCanvas": true,
+    "drawCalls": 3,
+    "readyCount": 5,
+    "retiredCount": 5,
+    "liveGlObjects": 0,
+    "livePointerListeners": 0,
+    "pendingAnimationFrames": 0,
+    "latePreloadCancelled": true,
+    "duplicateFrames": 0,
+    "meanChannelDelta": 16.38
+  }
+}
