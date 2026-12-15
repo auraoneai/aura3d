@@ -1476,6 +1476,37 @@ function spawnFlipbook(
   else activeFlipbooks.push(entry);
 }
 
+interface FlipbookHandle {
+  setMaterial?(material: never): unknown;
+  setUniform?(name: string, value: number): unknown;
+}
+/** Per quad slot: the material it carries and the quantized progress / alpha last written to its uniforms. */
+const flipbookSlotState = new Map<string, { handle: FlipbookHandle; material: unknown; qp: number; qa: number }>();
+
+/**
+ * One material per (kind, tint) and the 24-step progress / 12-step alpha as uniform writes. Swapping a material per
+ * step rebuilt the quad's production shader material (source validation included) several times a frame: ~1.9 ms of
+ * CPU per frame on the 6.1.0 real-GPU gate. Same quantized values, so the same frames.
+ */
+function applyFlipbookFrame(h: FlipbookHandle, f: ActiveFlipbook, p: number, alpha: number): void {
+  const qp = Math.min(24, Math.max(0, Math.round(p * 24)));
+  const qa = Math.min(12, Math.max(0, Math.round(alpha * 12)));
+  if (!h.setUniform) {
+    h.setMaterial?.(cachedFlipbookMaterial(f.kind, f.tint, p, alpha) as never);
+    return;
+  }
+  const id = `${f.kind}-${f.slot}`;
+  const material = cachedFlipbookMaterial(f.kind, f.tint, 0, 0);
+  let state = flipbookSlotState.get(id);
+  if (!state || state.handle !== h || state.material !== material) {
+    h.setMaterial?.(material as never);
+    state = { handle: h, material, qp: -1, qa: -1 };
+    flipbookSlotState.set(id, state);
+  }
+  if (state.qp !== qp) { h.setUniform("progress", qp / 24); state.qp = qp; }
+  if (state.qa !== qa) { h.setUniform("alphaScale", qa / 12); state.qa = qa; }
+}
+
 const flipbookMatCache = new Map<string, unknown>();
 function cachedFlipbookMaterial(kind: "ripple" | "dust", tint: readonly [number, number, number], p: number, alpha: number): unknown {
   const qp = Math.min(24, Math.max(0, Math.round(p * 24)));
@@ -1531,7 +1562,7 @@ function syncFlipbooks(dt: number): void {
     h.setPosition(f.x, f.y, f.z);
     h.setScale([sc, 1, sc]);
     try {
-      h.setMaterial?.(cachedFlipbookMaterial(f.kind, f.tint, p, alpha) as never);
+      applyFlipbookFrame(h as unknown as FlipbookHandle, f, p, alpha);
     } catch { /* custom material hot-update best-effort */ }
   }
 }
