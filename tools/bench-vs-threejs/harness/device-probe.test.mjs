@@ -115,9 +115,15 @@ test("visual targets must be current, explicit, distinct and renderer-owned", ()
   context.targets.ids.framebuffer.texture = texture = {};
   gpu.texStorage2D(gpu.TEXTURE_2D, 1, gpu.R32UI, 1280, 720);
   assert.equal(probe.attachments(context), context.targets);
+  probe.sample({ scene, gpu, index: 0, frame });
+  assert.equal(probe.attachments(context), context.targets);
+  assert.throws(() => probe.sample({ scene, gpu, index: 0, frame }), /current frame/);
   context.targets.frame = { ...frame };
   assert.throws(() => probe.attachments(context), /resolved/);
   assert.throws(() => probe.attachments({ ...context, app: {} }), /owner/);
+  context.targets.frame = frame;
+  scene.frame(1);
+  assert.throws(() => probe.attachments(context), /capture frame/);
 });
 
 test("no successful defaults for unavailable or incomplete evidence", () => {

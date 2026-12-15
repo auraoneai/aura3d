@@ -84,7 +84,7 @@ export function createProbe(canvas, job) {
   const { performance } = view;
   const gl = job.backend === "webgl2";
   const undo = [];
-  let gpu, scene, ledger, current, taskMs, next = 0, disposed = false, error;
+  let gpu, scene, ledger, current, sampledVisual, taskMs, next = 0, disposed = false, error;
   function listen(object, name) {
     const fail = () => { error = name; };
     object.addEventListener(name, fail);
@@ -140,6 +140,7 @@ export function createProbe(canvas, job) {
       requireData(identity.quality === workload.quality, "native quality");
       hook(scene, "frame", render => index => {
         requireData(!current && index === next % manifest.frames, "frame order");
+        sampledVisual = undefined;
         ledger?.begin();
         const start = performance.now();
         current = render(index);
@@ -149,13 +150,16 @@ export function createProbe(canvas, job) {
       return { ...identity, workload, recipe: workload.recipe, seed: workload.seed, loop: workload.loop };
     },
     attachments(context) {
-      requireData(!disposed && current && context.canvas === canvas && context.frame === current, "capture frame");
+      // Sample counters before the comparison arm draws its diagnostic targets.
+      // Keep the sampled frame identifiable only until the next render starts.
+      const captureFrame = current ?? sampledVisual;
+      requireData(!disposed && captureFrame && context.canvas === canvas && context.frame === captureFrame, "capture frame");
       const mounted = scene.context();
       requireData(context.app === mounted.app && context.renderer === mounted.renderer, "capture owner");
       // Only explicitly identified, resolved, pre-transfer linear color and
       // object-ID attachments qualify. Never guess from format or draw order.
       const targets = context.targets;
-      requireData(targets?.frame === current && targets.gpu === gpu && targets.radiance && targets.ids,
+      requireData(targets?.frame === captureFrame && targets.gpu === gpu && targets.radiance && targets.ids,
         "resolved linear and ID targets");
       if (gl) {
         const { radiance, ids } = targets;
@@ -204,6 +208,7 @@ export function createProbe(canvas, job) {
         missingDraws: Math.max(0, state.draws - draws), errors: state.errors, fallback: state.fallback,
         renderScale: w / frame.width, exposureEV, passes, gpuBytes, steadyBytes, heapBytes, taskMs, compileMs,
         transferBytes: transferBytes(performance), timeOrigin: performance.timeOrigin };
+      sampledVisual = job.mode === "visual" ? frame : undefined;
       next++;
       current = undefined;
       return sample;
