@@ -97,15 +97,15 @@ describe("pips-big-leap shell", () => {
     expect(main).toContain("EVIDENCE_INTERVAL_MS = 250");
   });
 
-  it("LIGHT-06 QA knob: ambientOcclusion:false drops only the look AO node", () => {
-    const names = (opts?: { ambientOcclusion?: boolean }) => {
-      const nodes = (buildWorld(worldSpec("w1"), opts).scene.toJSON() as unknown as { nodes: { name?: string; children?: { name?: string }[] }[] }).nodes;
-      const look = nodes.find((n) => (n.name ?? "").startsWith("aura-look:"));
-      return (look?.children ?? []).map((c) => c.name);
-    };
-    expect(names()).toContain("look ambient occlusion");
-    const off = names({ ambientOcclusion: false });
-    expect(off).not.toContain("look ambient occlusion");
-    expect(off.length).toBe(names().length - 1);
+  it("LIGHT-06 QA knob: ambientOcclusion:false drops only the diorama AO node (6.0: it replaces the look AO)", () => {
+    const tree = (opts?: { ambientOcclusion?: boolean }) =>
+      (buildWorld(worldSpec("w1"), opts).scene.toJSON() as unknown as { nodes: { name?: string; children?: { name?: string }[] }[] }).nodes;
+    const lookChildren = (opts?: { ambientOcclusion?: boolean }) => (tree(opts).find((n) => (n.name ?? "").startsWith("aura-look:"))?.children ?? []).map((c) => c.name);
+    const top = (opts?: { ambientOcclusion?: boolean }) => tree(opts).map((n) => n.name);
+    expect(lookChildren()).not.toContain("look ambient occlusion");
+    expect(top()).toContain("pip diorama ao");
+    expect(top({ ambientOcclusion: false })).not.toContain("pip diorama ao");
+    expect(top({ ambientOcclusion: false }).length).toBe(top().length - 1);
+    expect(lookChildren({ ambientOcclusion: false })).toEqual(lookChildren());
   });
 });

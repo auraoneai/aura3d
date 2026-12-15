@@ -288,6 +288,28 @@ function buildIdolBannerTorch(id: string, withFlame: boolean) {
   return group(id, parts).runtime({ id });
 }
 
+/**
+ * 6.0 uplift (production strength): GTAO on the huts, shrines, trees and cliffs; contact shadows under the cast;
+ * the terrain detail textures double as bump maps so the ground carries real relief; per-act atmospheric fog starts
+ * nearer (5.9 view-depth linear fog) so the far trees and canyon walls layer into the haze; and a fuller bloom.
+ */
+export const RAMAYAN_UPLIFT = {
+  ao: { name: "ramayan ao", intensity: 1.5, radius: 1.5, falloff: 0.8, multiBounce: false },
+  contactShadows: { intensity: 1, length: 0.7, thickness: 0.25, steps: 16 as const },
+  terrainBump: 2.2,
+  fogNearScale: 0.55,
+  fogOpacityLift: 0.1,
+  bloomScale: 2
+} as const;
+
+/** One act's atmospheric fog and bloom at uplift strength. */
+function actAtmosphere(fog: { readonly color: string; readonly near: number; readonly far: number; readonly maxOpacity: number }, bloom: { readonly threshold: number; readonly intensity: number; readonly radius: number }) {
+  return [
+    effects.fog({ mode: "linear", color: fog.color, near: Math.round(fog.near * RAMAYAN_UPLIFT.fogNearScale), far: fog.far, maxOpacity: Math.min(0.72, fog.maxOpacity + RAMAYAN_UPLIFT.fogOpacityLift) }),
+    effects.bloom({ threshold: Math.min(1.0, bloom.threshold), intensity: bloom.intensity * RAMAYAN_UPLIFT.bloomScale, radius: bloom.radius + 0.1 })
+  ] as const;
+}
+
 /** Build the complete Aura3D scene for the simulation's current act. */
 export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta: ActWorldMeta } {
   const act = sim.act;
@@ -339,8 +361,7 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           shadow: { softness: 2.0, bias: 0.0018, fit: { center: [0, 0, -8], extent: 64 } }
         })
       )
-      .add(effects.fog({ mode: "linear", color: "#9ebee6", near: 92, far: 260, maxOpacity: 0.32 }))
-      .add(effects.bloom({ threshold: 1.18, intensity: 0.2, radius: 0.48 }));
+      .addMany([...actAtmosphere({ color: "#9ebee6", near: 92, far: 260, maxOpacity: 0.32 }, { threshold: 1.18, intensity: 0.2, radius: 0.48 })]);
   } else if (act === "forest") {
     s.add(
       sky.gradient({
@@ -375,8 +396,7 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           shadow: { softness: 2.5, bias: 0.002, fit: { center: [0, 0, 5], extent: 48 } }
         })
       )
-      .add(effects.fog({ mode: "linear", color: "#5e7d6c", near: 28, far: 100, maxOpacity: 0.64 }))
-      .add(effects.bloom({ threshold: 1.08, intensity: 0.32, radius: 0.56 }));
+      .addMany([...actAtmosphere({ color: "#5e7d6c", near: 28, far: 100, maxOpacity: 0.64 }, { threshold: 1.08, intensity: 0.32, radius: 0.56 })]);
   } else if (act === "crag") {
     s.add(
       sky.gradient({
@@ -418,8 +438,7 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           shadow: { softness: 2, bias: 0.0018, fit: { center: [0, 4, 2], extent: 32 } }
         })
       )
-      .add(effects.fog({ mode: "linear", color: "#c9856d", near: 38, far: 155, maxOpacity: 0.46 }))
-      .add(effects.bloom({ threshold: 1.08, intensity: 0.36, radius: 0.55 }));
+      .addMany([...actAtmosphere({ color: "#c9856d", near: 38, far: 155, maxOpacity: 0.46 }, { threshold: 1.08, intensity: 0.36, radius: 0.55 })]);
   } else {
     // Act 4: Canyon Sky-Flight
     s.add(
@@ -462,9 +481,10 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           shadow: { softness: 2, bias: 0.002, fit: { center: [0, 16, 80], extent: 90 } }
         })
       )
-      .add(effects.fog({ mode: "linear", color: "#d99d89", near: 92, far: 300, maxOpacity: 0.52 }))
-      .add(effects.bloom({ threshold: 1.05, intensity: 0.34, radius: 0.56 }));
+      .addMany([...actAtmosphere({ color: "#d99d89", near: 92, far: 300, maxOpacity: 0.52 }, { threshold: 1.05, intensity: 0.34, radius: 0.56 })]);
   }
+
+  s.add(effects.ambientOcclusion({ ...RAMAYAN_UPLIFT.ao })).add(effects.contactShadows({ ...RAMAYAN_UPLIFT.contactShadows }));
 
   // 2. Hero prince archer (rigged Idol `rmHeroPrince` + live held Recurve Bow, or procedural fallback under ?idol=off)
   if (useIdol) {
@@ -623,6 +643,8 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
       material: material.pbr({
         color: "#ffffff",
         texture: assets.rmValleyDetail,
+        bumpMap: assets.rmValleyDetail,
+        bumpFactor: RAMAYAN_UPLIFT.terrainBump,
         sampling: { wrap: "repeat" },
         textureAnisotropy: 8,
         roughness: 0.94,
@@ -984,6 +1006,8 @@ function addForestWorld(s: AuraSceneBuilder, _sim: EmberbowSim, useIdol: boolean
       material: material.pbr({
         color: "#ffffff",
         texture: assets.rmForestMoss,
+        bumpMap: assets.rmForestMoss,
+        bumpFactor: RAMAYAN_UPLIFT.terrainBump,
         sampling: { wrap: "repeat" },
         textureAnisotropy: 8,
         roughness: 0.94,

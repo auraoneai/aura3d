@@ -6,6 +6,7 @@
 // art-direction test can audit the authored scene without mounting the game.
 import {
   camera,
+  effects,
   game,
   group,
   instances,
@@ -97,10 +98,10 @@ const mat = {
   glass: material.glass({ name: "containment glass", color: "#bfeeff", opacity: 0.18, roughness: 0.03 }),
   wall: material.pbr({ name: "bay wall", color: "#0a0d16", roughness: 0.62, metalness: 0.25 }),
   floor: material.reflectiveFloor({ name: "reactor deck", color: "#0b0e17", roughness: 0.32 }),
-  ion: material.neon({ name: "ion strip", color: ION, emissive: ION, emissiveIntensity: 1.1 }),
+  ion: material.neon({ name: "ion strip", color: ION, emissive: ION, emissiveIntensity: 2.2 }),
   ionDim: material.neon({ name: "ion trim", color: "#1c5f86", emissive: ION, emissiveIntensity: 0.35 }),
-  grid: material.neon({ name: "well grid", color: "#13243a", emissive: "#2a5c8c", emissiveIntensity: 0.28 }),
-  screen: material.neon({ name: "console screen", color: "#0b2236", emissive: "#3fb6ff", emissiveIntensity: 0.75 }),
+  grid: material.neon({ name: "well grid", color: "#13243a", emissive: "#2a5c8c", emissiveIntensity: 0.5 }),
+  screen: material.neon({ name: "console screen", color: "#0b2236", emissive: "#3fb6ff", emissiveIntensity: 1.4 }),
   label: material.neon({ name: "bay label", color: "#9fdcff", emissive: "#9fdcff", emissiveIntensity: 0.55 })
 } satisfies Record<string, AuraMaterialSpec>;
 
@@ -261,7 +262,7 @@ function warningPylon(side: -1 | 1): AuraNodeInput[] {
     cyl(`pylon ${id} post`, 0.16, 1.0, mat.gunmetal, [x, y0 + 0.6, z]),
     ...Array.from({ length: 4 }, (_, i) => cyl(`pylon ${id} hazard band ${i}`, 0.2, 0.1, i % 2 === 0 ? mat.hazard : mat.rubber, [x, y0 + 0.32 + i * 0.12, z])),
     cyl(`pylon ${id} lamp seat`, 0.26, 0.06, mat.steel, [x, y0 + 1.12, z]),
-    primitives.sphere({ name: `pylon ${id} beacon`, material: material.neon({ color: HEAT_ORANGE, emissive: HEAT_ORANGE, emissiveIntensity: 0.6 }), castShadow: false })
+    primitives.sphere({ name: `pylon ${id} beacon`, material: material.neon({ color: HEAT_ORANGE, emissive: HEAT_ORANGE, emissiveIntensity: 1.8 }), castShadow: false })
       .position(x, y0 + 1.25, z)
       .scale(0.2)
       .runtime(game.runtimeNode(`beacon-${id}`, { tags: ["beacon", "sim-driven"] })),
@@ -328,7 +329,7 @@ export function ventNodes(): AuraNodeInput[] {
 
 export function ventMaterial(glow: number, quad: boolean, shimmer = 0) {
   const color = quad ? QUAD_GOLD : ION;
-  return material.neon({ color, emissive: color, emissiveIntensity: 0.3 + glow * 2.4 + shimmer * 0.5 });
+  return material.neon({ color, emissive: color, emissiveIntensity: 0.6 + glow * 2.8 + shimmer * 0.6 });
 }
 
 /** Core practical light at rest; the core "breathes" around it (coreAmbient). */
@@ -445,7 +446,7 @@ export function settledTransforms(board: Board): { body: AuraTransformSpec[]; co
 }
 
 export const cellBodyMaterial = material.clearcoat({ name: "cell lacquer", color: "#ffffff", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06 });
-export function cellCoreMaterial(intensity = 0.85) {
+export function cellCoreMaterial(intensity = 1.6) {
   return material.neon({ name: "cell core", color: "#ffffff", emissive: "#ffffff", emissiveIntensity: intensity });
 }
 
@@ -476,7 +477,7 @@ export function settledNodes(board: Board): AuraNodeInput[] {
 /** Active piece body: the piece hue, a touch brighter than settled cells, with a faint glow so it leads the frame. */
 export function activeBodyMaterial(kind: Piece) {
   const c = pieceColors[kind];
-  return material.clearcoat({ name: `active ${kind} lacquer`, color: shade(c, 0.78), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: c, emissiveIntensity: 0.12, practical: true });
+  return material.clearcoat({ name: `active ${kind} lacquer`, color: shade(c, 0.78), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: c, emissiveIntensity: 0.5, practical: true });
 }
 
 export function activeNodes(): AuraNodeInput[] {
@@ -606,10 +607,14 @@ export function buildScene(board: Board) {
       background: "#05070c",
       exposureEv: 0.05,
       grade: { contrast: 1.1, saturation: 1.12, temperature: -0.04 },
-      post: { bloom: { intensity: 0.32, threshold: 1.05, knee: 0.25 } },
+      // 6.0 uplift: a real neon bloom (the lacquered cells, ion strips and core cross 0.85) instead of a 0.32 trace.
+      post: { bloom: { intensity: 0.9, threshold: 0.85, knee: 0.45, scatter: 0.7 } },
       key: { intensity: 1.9, shadow: { softness: 4, fit: { center: [0, boardCenterY, -0.4], extent: [7.5, 4.6], depth: 14 } } },
       rim: { color: ION, intensity: 0.9, azimuthDeg: 160 }
     }))
+    // 6.0 uplift: production GTAO in the cabinet seams and under stacked cells, plus contact shadows on the deck.
+    .add(effects.ambientOcclusion({ name: "reactor ao", intensity: 1.6, radius: 0.55, falloff: 0.8, multiBounce: false }))
+    .add(effects.contactShadows({ intensity: 1, length: 0.45, thickness: 0.2, steps: 16 }))
     .add(lights.point({ name: "core vessel practical", color: ION, intensity: CORE_LIGHT_BASE, position: [...CORE_LIGHT_CENTRE] }).runtime(game.runtimeNode("core-light", { tags: ["core", "sim-driven"] })))
     .addMany([...cabinetNodes(), ...boardFrameNodes(), ...settledNodes(board), ...activeNodes(), ...flashNodes(), ...holdNodes()])
     .camera(camera.orthographic({ position: frame.position, target: frame.target, orthographicSize: frame.orthographicSize }));

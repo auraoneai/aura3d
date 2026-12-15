@@ -50,9 +50,9 @@ const BOSS_FELT_OVERRIDES: readonly AuraModelMaterialOverride[] = [
   { sheen: 0.32, sheenColor: "#d99b72", sheenRoughness: 0.58, rim: { color: "#ffb878", power: 2.4, intensity: 0.4 } }
 ];
 /** Collectibles read as treasure against the felt meadow: a bright rim plus a faint warm glow (<= 0.1, the art audit's emissive-as-fill limit). */
-const SEED_GLOW: readonly AuraModelMaterialOverride[] = [{ emissive: "#ffc23d", emissiveIntensity: 0.1, rim: { color: "#fff1b0", power: 2.2, intensity: 0.5 } }];
-const ACORN_GLOW: readonly AuraModelMaterialOverride[] = [{ emissive: "#e8a02a", emissiveIntensity: 0.1, rim: { color: "#ffe6a0", power: 2.3, intensity: 0.45 } }];
-const HEART_GLOW: readonly AuraModelMaterialOverride[] = [{ emissive: "#e0303a", emissiveIntensity: 0.1, rim: { color: "#ffc0c0", power: 2.3, intensity: 0.42 } }];
+const SEED_GLOW: readonly AuraModelMaterialOverride[] = [{ emissive: "#ffc23d", emissiveIntensity: 0.9, rim: { color: "#fff1b0", power: 2.2, intensity: 0.5 } }];
+const ACORN_GLOW: readonly AuraModelMaterialOverride[] = [{ emissive: "#e8a02a", emissiveIntensity: 0.35, rim: { color: "#ffe6a0", power: 2.3, intensity: 0.45 } }];
+const HEART_GLOW: readonly AuraModelMaterialOverride[] = [{ emissive: "#e0303a", emissiveIntensity: 0.6, rim: { color: "#ffc0c0", power: 2.3, intensity: 0.42 } }];
 
 /** Idol clip names baked by the generator (in-place loops). */
 export const PIP_IDOL_CLIPS = { idle: "idle", walk: "walk", run: "run", jump: "jump" } as const;

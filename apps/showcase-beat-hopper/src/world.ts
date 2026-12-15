@@ -50,6 +50,9 @@ import {
 type Scene = ReturnType<typeof scene>;
 type NodeHandle = ReturnType<AuraApp["nodes"]["require"]>;
 
+/** 6.0 uplift: the neon bloom base intensity; `main.ts` pulses it on the beat. */
+export const BLOOM_BASE = 0.72;
+
 const STRIPES = 40;
 const DASHES = 36;
 const DASH_PERIOD = 4;
@@ -823,12 +826,13 @@ export function buildWorld(_options: WorldOptions): World {
       maxOpacity: 0.18,
       color: FOG_COLOR
     }))
-    .add(effects.contactShadows({ length: 0.25, thickness: 0.18, steps: 12, intensity: 0.6 }))
-    .add(effects.ambientOcclusion({ name: "ao", intensity: 0.4, radius: 0.6 }))
-    .add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.34, roughness: 0.18, maxDistance: 32 }))
-    .add(effects.cinematicBloom({ name: "bloom", intensity: 0.28, threshold: 1.08, radius: 0.36, color: "#ffffff" }))
-    .add(effects.colorGrade({ name: "grade", contrast: 1.09, saturation: 1.06, temperature: -0.02, tint: 0.0, gain: 1.0 }))
-    .add(effects.vignette({ name: "vignette", intensity: 0.24, color: "#09061a" }));
+    /* 6.0 uplift: production-strength contact shadows, GTAO, mirrored-stage SSR and a neon bloom that the lane tiles, rails and hero emissives cross */
+    .add(effects.contactShadows({ length: 0.7, thickness: 0.3, steps: 16, intensity: 1 }))
+    .add(effects.ambientOcclusion({ name: "ao", intensity: 1.5, radius: 1.3, falloff: 0.85, multiBounce: false }))
+    .add(effects.screenSpaceReflections({ name: "ssr", intensity: 0.58, roughness: 0.16, maxDistance: 40 }))
+    .add(effects.cinematicBloom({ name: "bloom", intensity: BLOOM_BASE, threshold: 1.0, knee: 0.45, radius: 0.62, color: "#ffffff" }))
+    .add(effects.colorGrade({ name: "grade", contrast: 1.16, saturation: 1.2, vibrance: 0.2, temperature: -0.03, tint: 0.0, gain: 1.04 }))
+    .add(effects.vignette({ name: "vignette", intensity: 0.34, color: "#09061a" }));
 
   return {
     scene: builder,

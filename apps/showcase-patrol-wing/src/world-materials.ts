@@ -37,6 +37,13 @@ export const ISLAND_GROUND_PALETTE: IslandGroundPalette = {
   sand: "#c3ae86"
 };
 
+/** 6.0 uplift: relief heights (metres) of the derivative bump: rolling meso swells, micro tussocks, strata ledges on rock. */
+export const TERRAIN_BUMP = { meso: 2.4, micro: 0.55, strata: 1.4 } as const;
+const bumpDefines = (src: string): string => src
+  .replaceAll("TERRAIN_BUMP_MESO", TERRAIN_BUMP.meso.toFixed(2))
+  .replaceAll("TERRAIN_BUMP_MICRO", TERRAIN_BUMP.micro.toFixed(2))
+  .replaceAll("TERRAIN_BUMP_STRATA", TERRAIN_BUMP.strata.toFixed(2));
+
 const GLSL_VERTEX = `out vec3 vVisWorld;
 out vec3 vVisNormal;
 void main() {
@@ -52,6 +59,19 @@ const GLSL_FRAGMENT = `#include <a3d_lights>
 in vec3 vVisWorld;
 in vec3 vVisNormal;
 out vec4 outColor;
+// 6.0 uplift: derivative bump mapping (Mikkelsen surface gradient) from the same noise the albedo uses, so
+// ridges, strata ledges and grass tussocks shade with the sun instead of reading as painted-on colour.
+vec3 pwBump(vec3 N, vec3 pos, float h) {
+  vec3 dpx = dFdx(pos);
+  vec3 dpy = dFdy(pos);
+  float dhx = dFdx(h);
+  float dhy = dFdy(h);
+  vec3 r1 = cross(dpy, N);
+  vec3 r2 = cross(N, dpx);
+  float det = dot(dpx, r1);
+  vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+  return normalize(abs(det) * N - grad);
+}
 void main() {
   vec3 N = normalize(vVisNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = normalize(cameraPosition - vVisWorld);
@@ -82,7 +102,9 @@ void main() {
   sand = mix(sand * 0.62, sand, smoothstep(0.05, 0.45, p.y));
   albedo = mix(albedo, sand, shore * (1.0 - rockMix * 0.6));
   float roughness = mix(0.92, 0.78, rockMix);
-  vec3 color = a3dDirect(N, V, albedo, roughness, vVisWorld) + albedo * a3dEnvDiffuse(N);
+  float relief = meso * TERRAIN_BUMP_MESO + micro * TERRAIN_BUMP_MICRO * (1.0 - shore) + rockMix * (strata * TERRAIN_BUMP_STRATA + micro * TERRAIN_BUMP_MICRO);
+  vec3 Nb = pwBump(N, vVisWorld, relief);
+  vec3 color = a3dDirect(Nb, V, albedo, roughness, vVisWorld) + albedo * a3dEnvDiffuse(Nb);
   outColor = vec4(color, 1.0);
 }`;
 
@@ -137,6 +159,8 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   if (!frontFacing) { N = -N; }
   let V = (aura.u_cameraPosition - vVisWorld) / max(length(aura.u_cameraPosition - vVisWorld), 1e-4);
   let p = vVisWorld;
+  let dpx = dpdx(p);
+  let dpy = dpdy(p);
   let macro = pwFbm(p * 0.009 + vec3<f32>(3.1, 0.0, 7.7), 4);
   let meso = pwFbm(p * 0.05 + vec3<f32>(11.0, 4.0, 2.0), 4);
   let micro = pwFbm(p * 0.6, 3);
@@ -159,7 +183,15 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   sand = mix(sand * 0.62, sand, smoothstep(0.05, 0.45, p.y));
   albedo = mix(albedo, sand, shore * (1.0 - rockMix * 0.6));
   let roughness = mix(0.92, 0.78, rockMix);
-  let lit = a3dDirect(N, V, albedo, roughness, vVisWorld) + albedo * a3dEnvDiffuse(N);
+  let relief = meso * TERRAIN_BUMP_MESO + micro * TERRAIN_BUMP_MICRO * (1.0 - shore) + rockMix * (strata * TERRAIN_BUMP_STRATA + micro * TERRAIN_BUMP_MICRO);
+  let dhx = dpdx(relief);
+  let dhy = dpdy(relief);
+  let r1 = cross(dpy, N);
+  let r2 = cross(N, dpx);
+  let det = dot(dpx, r1);
+  let grad = sign(det) * (dhx * r1 + dhy * r2);
+  let Nb = normalize(abs(det) * N - grad);
+  let lit = a3dDirect(Nb, V, albedo, roughness, vVisWorld) + albedo * a3dEnvDiffuse(Nb);
   return vec4<f32>(a3dApplyEnvironmentFog(lit, vVisWorld, fragCoord.xy), 1.0);
 }`;
 }
@@ -168,9 +200,10 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
 export function islandGroundMaterial(palette: IslandGroundPalette = ISLAND_GROUND_PALETTE): AuraMaterialSpec {
   const base = strataWgsl();
   const wgslFragment = base ? groundFragmentWgsl(base.fragment) : undefined;
+  const wgslGround = wgslFragment ? bumpDefines(wgslFragment) : undefined;
   return material.custom({
-    glsl: { vertex: GLSL_VERTEX, fragment: GLSL_FRAGMENT },
-    ...(base && wgslFragment ? { wgsl: { vertex: base.vertex, fragment: wgslFragment } } : {}),
+    glsl: { vertex: GLSL_VERTEX, fragment: bumpDefines(GLSL_FRAGMENT) },
+    ...(base && wgslGround ? { wgsl: { vertex: base.vertex, fragment: wgslGround } } : {}),
     uniforms: {
       groundGrass: { type: "vec3", value: [...lin(palette.grass)] },
       groundGrassDry: { type: "vec3", value: [...lin(palette.grassDry)] },

@@ -38,6 +38,15 @@ import {
 } from "./art/proceduralModels";
 import { WALKER_POOL, intersectsWalkerZone, placeWalkers, townFrame, walkerNodes, walkersReady } from "./walkers";
 
+/** 6.0 uplift: production-strength AO, bloom on the practicals and a firmer grade (Lamplight Line keeps its night legibility). */
+export const LAMPLIGHT_UPLIFT = {
+  ao: { intensity: 1, radius: 2.4, falloff: 0.7, multiBounce: false },
+  bloomScale: 1.35,
+  contrastLift: 0.18,
+  saturationLift: 0.08,
+  vignetteLift: 0.08
+} as const;
+
 /** Lateral bands (m, station frame) where the standing townsfolk wait, and the platform folk's along half-range (m). */
 export const STANDING_FOLK = { platform: [2.95, 2.95], plaza: [-4.45, -3.55], platformAlong: 9.5 } as const;
 /** Largest footprint half-diagonal of a standing Idol townsperson (llFolk5, 0.83 x 0.56 m, at the 1.08 max scale; any yaw), m. */
@@ -454,15 +463,18 @@ function addBandLighting(b: Scene, data: SimData, band: BandId, includeProbes: b
   if (includeProbes && !FX.has("noprobes")) for (const probeNode of stationReflectionProbes(data, STATION_PROBE_RESOLUTION, 2)) b.add(probeNode);
   if (!FX.has("nofog")) b.add(effects.fog({ name: "haze", mode: "linear", color: row.fog.color, near: row.fog.near, far: row.fog.far, maxOpacity: row.fog.maxOpacity, density: row.fog.density }));
   // GU47 LT-03: screen-space contact shadows from the key (riders, benches, tram skirts); the engine skips them on Low.
-  if (!FX.has("nocontact")) b.add(effects.contactShadows({ length: 0.58, thickness: 0.09, intensity: 0.94, lights: "shadowed" }));
+  // 6.0 uplift: longer, full-strength contact shadows so riders, benches and the tram skirt sit on the cobbles.
+  if (!FX.has("nocontact")) b.add(effects.contactShadows({ length: 0.95, thickness: 0.14, intensity: 1, steps: 16, lights: "shadowed" }));
   // Wet station platform & brushed steel rail reflections (roughness 0.22 <= 0.35 full-strength gate).
   if (!FX.has("nossr")) b.add(effects.screenSpaceReflections({ name: "ssr", intensity: row.practicals.platformPoint > 0 ? 0.62 : 0.36, maxDistance: 24, roughness: 0.22, thickness: 0.25 }));
   // GU47 LT-07: GTAO default-on in the band look (`?fx=noao` drops it); the engine drops it on the Low tier.
-  if (!FX.has("noao")) b.add(effects.ambientOcclusion({ name: "ao" }));
-  if (!FX.has("nobloom")) b.add(effects.cinematicBloom({ name: "bloom", color: "#fff6ea", intensity: row.bloom.intensity * 0.58, threshold: Math.max(0.92, row.bloom.threshold), radius: 0.4, antiBlowout: true, maxIntensity: 0.72 }));
+  // 6.0 uplift: production GTAO (full strength over 2.4 m) in the arcades, window reveals, tram bogies and under the crowd;
+  // the lamps, windows and tram bulbs bloom at full strength (was x0.58 with a 0.72 cap and a 0.92 floor).
+  if (!FX.has("noao")) b.add(effects.ambientOcclusion({ name: "ao", ...LAMPLIGHT_UPLIFT.ao }));
+  if (!FX.has("nobloom")) b.add(effects.cinematicBloom({ name: "bloom", color: "#fff6ea", intensity: row.bloom.intensity * LAMPLIGHT_UPLIFT.bloomScale, threshold: Math.max(0.6, row.bloom.threshold - 0.05), radius: 0.62, clampLuminance: 12 }));
   // GU47 LT-07 + 5.7.2: E-C white balance paired with zero-asset `CINEMA_WARM_LUT` bound on `app` output.
-  if (!FX.has("nograde")) b.add(effects.colorGrade({ name: "grade", contrast: row.grade.contrast, saturation: row.grade.saturation, exposure: Math.min(1.16, row.exposure * 0.84), temperature: row.grade.temperature * 0.65, tint: row.grade.tint }));
-  if (!FX.has("novignette")) b.add(effects.vignette({ name: "vignette", intensity: row.vignette, smoothness: 0.7 }));
+  if (!FX.has("nograde")) b.add(effects.colorGrade({ name: "grade", contrast: row.grade.contrast + LAMPLIGHT_UPLIFT.contrastLift, saturation: row.grade.saturation + LAMPLIGHT_UPLIFT.saturationLift, exposure: Math.min(1.16, row.exposure * 0.84), temperature: row.grade.temperature * 0.65, tint: row.grade.tint }));
+  if (!FX.has("novignette")) b.add(effects.vignette({ name: "vignette", intensity: row.vignette + LAMPLIGHT_UPLIFT.vignetteLift, smoothness: 0.7 }));
   if (!FX.has("nograin")) b.add(effects.filmGrain({ name: "grain", intensity: GRAIN }));
   // GU47 LT-06: subtle god rays in band B only (High tier); no tilt-shift DoF blur and no sun-flare tint ring over the train.
   if (row.godRays && !FX.has("nogodrays")) b.add(effects.volumetricFog({ name: "god-rays", density: GOD_RAY_DENSITY, color: row.key.color, intensity: 0.1, godRayDensity: 0.18 }));

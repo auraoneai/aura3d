@@ -447,14 +447,16 @@ export function chapterPracticals(row: ChapterLook): StageNode[] {
 export function chapterPost(row: ChapterLook, options: StageOptions): StageNode[] {
   const out: StageNode[] = [
     effects.depthOfField({ name: SIEGE_DOF_NODE, maxBlur: row.dof.maxBlur, tiltShift: { bandCenter: 0.54, bandWidth: row.dof.bandWidth, angleDeg: 0 } }),
-    effects.contactShadows({ length: 0.22, thickness: 0.08, steps: 16, intensity: 0.34, lights: "sun" }),
+    // 6.0 uplift: full-strength contact shadows under every block, plank and raider (was 0.34 over 0.22).
+    effects.contactShadows({ length: 0.55, thickness: 0.12, steps: 16, intensity: 1, lights: "sun" }),
     { ...effects.cinematicBloom({ threshold: row.bloom.threshold, intensity: row.bloom.intensity, color: "#fff4e6" }).toJSON(), name: "siege bloom" }
   ];
   if (row.chapter === 2 && !options.reducedMotion) {
     out.push(effects.godRays({ name: "siege greenhouse sunbeams", intensity: 0.24, decay: 0.93, samples: 32, color: "#fff5dc", medium: 0.14 }));
   }
   if (options.ambientOcclusion !== false) {
-    out.push(effects.ambientOcclusion({ name: SIEGE_AO_NODE, radius: 0.48, intensity: 0.72, density: 0.62, multiBounce: false }));
+    // 6.0 uplift: production GTAO (1.7 over a miniature 0.7 m) in the masonry joints, under the timber and round the windmill.
+    out.push(effects.ambientOcclusion({ name: SIEGE_AO_NODE, radius: 0.7, intensity: 1.7, falloff: 0.8, density: 0.62, multiBounce: false }));
   }
   if (!options.reducedMotion) out.push(effects.vignette({ intensity: row.vignette }));
   out.push(effects.antiAlias({ mode: "fxaa" }));

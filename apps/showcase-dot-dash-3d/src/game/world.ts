@@ -185,6 +185,8 @@ export function buildScene(): unknown {
     // Neon bloom on what glows (walls, pellets, actors); FXAA for the thin outlines. No vignette, grain, fringing,
     // fog, depth of field or grade: the floor stays black and the colours stay saturated.
     .add(effects.cinematicBloom({ name: "neon bloom", intensity: ARCADE.bloom.intensity, threshold: ARCADE.bloom.threshold, radius: ARCADE.bloom.radius }))
+    .add(effects.ambientOcclusion({ name: "arcade ao", ...ARCADE.ao, multiBounce: false }))
+    .add(effects.contactShadows({ ...ARCADE.contactShadows, steps: 16 }))
     .add(effects.antiAlias({ mode: "fxaa" }))
     // Low IBL fill (never drawn) so the relic models keep their shape; one overhead key casts the only shadows.
     .add(environments.hdri({ name: "arcade ibl", texture: lookAssets.workshopHdr, intensity: ARCADE.ibl, rotation: 0, background: false })

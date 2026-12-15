@@ -68,7 +68,8 @@ describe("beat-hopper art direction", () => {
     const bloomNode = nodes.find((n) => n.effect === "bloom");
     expect(bloomNode).toBeDefined();
     expect(Number(bloomNode?.threshold)).toBeGreaterThanOrEqual(1.0);
-    expect(Number(bloomNode?.intensity)).toBeLessThanOrEqual(0.35);
+    // 6.0 uplift: a production-strength neon bloom; the HDR-only threshold above keeps the wash out.
+    expect(Number(bloomNode?.intensity)).toBeLessThanOrEqual(0.8);
     expect(bloomNode?.color).toBe("#ffffff");
 
     // Vertex color (`COLOR_0`) preservation across dynamic & batched PBR meshes

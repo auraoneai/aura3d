@@ -328,7 +328,7 @@ export const CRYSTAL_OVERRIDES: readonly AuraModelMaterialOverride[] = [
 
 /** PBL-M2 gold seeds: sun-seed gold emissive lift and a warm rim on the pickup GLB (textures kept). */
 export const SEED_OVERRIDES: readonly AuraModelMaterialOverride[] = [
-  { emissive: PIP_PALETTE.sunSeed, emissiveIntensity: 0.45, metallic: 0.7, roughness: 0.3, rim: { color: "#ffe39a", power: 3, intensity: 0.7 } }
+  { emissive: PIP_PALETTE.sunSeed, emissiveIntensity: 1.4, metallic: 0.7, roughness: 0.3, rim: { color: "#ffe39a", power: 3, intensity: 0.7 } }
 ];
 
 /**
@@ -340,10 +340,17 @@ export const PIP_GLOSS: readonly AuraModelMaterialOverride[] = PIP_PLUSH_OVERRID
 export const BOSS_GLOSS: readonly AuraModelMaterialOverride[] = BOSS_BRAMBLE_OVERRIDES;
 
 /** Contact shadows under Pip and the props (phase 4: stronger and longer so the hero grounds). */
-export const CONTACT_SHADOWS = { intensity: 1.0, length: 0.42 } as const;
+/** 6.0 uplift: longer screen-space contact shadows so feet, props and platform lips read grounded. */
+export const CONTACT_SHADOWS = { intensity: 1.0, length: 0.8, thickness: 0.35 } as const;
+
+/**
+ * 6.0 uplift: the diorama's own GTAO at production strength. The look's default AO node (radius 0.35 m,
+ * intensity 1) barely touched the clay plinths; a 1.1 m radius at 1.6 shades every platform lip, root and arch.
+ */
+export const DIORAMA_AO = { name: "pip diorama ao", intensity: 1.6, radius: 1.1, falloff: 0.85, multiBounce: false } as const;
 
 /** Sun-Gate ring: sun-seed gold, a practical (the portal is a light source, not fill). */
-export const GATE_RING_MATERIAL: AuraMaterialSpec = material.emissive({ color: PIP_PALETTE.sunSeed, emissive: PIP_PALETTE.sunSeed, emissiveIntensity: 0.9, practical: true });
+export const GATE_RING_MATERIAL: AuraMaterialSpec = material.emissive({ color: PIP_PALETTE.sunSeed, emissive: PIP_PALETTE.sunSeed, emissiveIntensity: 2.4, practical: true });
 
 /** Instance transform of a platform body / felt top on a unit rounded box. */
 export function slabTransforms(p: PlatSpec, platHeight: number): { readonly body: AuraTransformSpec; readonly top: AuraTransformSpec } {
@@ -620,7 +627,7 @@ export function ambientEmitterNode(look: WorldLook, scale: PresentationScale, he
 
 /** PBL-P1 corner vignette (also the below-High stand-in for the miniature lens). */
 export function vignetteNode(look: WorldLook): DioramaNode {
-  return effects.vignette({ name: dioramaName.vignette, intensity: look.post.vignette.intensity, color: look.post.vignette.color, smoothness: 0.55, roundness: 0.8 });
+  return effects.vignette({ name: dioramaName.vignette, intensity: Math.min(0.32, look.post.vignette.intensity + 0.14), color: look.post.vignette.color, smoothness: 0.55, roundness: 0.8 });
 }
 
 /**
