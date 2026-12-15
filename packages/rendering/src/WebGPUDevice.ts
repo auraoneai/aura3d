@@ -5790,6 +5790,7 @@ export class WebGPUDevice implements RenderDevice {
       if (base.disposed || typeof size !== "number" || (attenuation !== 0 && attenuation !== 1) || (round !== 0 && round !== 1)
         || (sprite !== undefined && sprite !== 0) || point.attenuated !== (attenuation === 1) || point.round !== (round === 1)
         || point.mapped !== isTextureBinding(map) || !equal(uniforms?.get("u_pointSize"), size)
+        || !equal(uniforms?.get("u_pointMaxScreen"), material.getParameter("u_pointMaxScreen"))
         || !equal(uniforms?.get("u_pointSizeAttenuation"), attenuation) || !equal(uniforms?.get("u_roundPoints"), round)
         || !equal(uniforms?.get("u_pointMap"), map) || !equal(uniforms?.get("u_alphaCutoff"), alpha) || !equal(uniforms?.get("u_baseColor"), color)
         || !equal(uv, [viewport.width, viewport.height]) || !matrixMatches("u_modelMatrix", item.modelMatrix)
@@ -5806,7 +5807,7 @@ export class WebGPUDevice implements RenderDevice {
         || JSON.stringify({ ...base.renderState, cullMode: "none" }) !== state || command.renderState?.scissor) {
         throw new RenderDeviceError("Point material features or render state changed", "WEBGPU_POINT_MATERIAL_STALE");
       }
-      validateNativePointRasterInputs({ size, targetHeight: viewport.targetHeight, viewportWidth: viewport.width, viewportHeight: viewport.height, attenuated: point.attenuated });
+      validateNativePointRasterInputs({ size, targetHeight: viewport.targetHeight, viewportWidth: viewport.width, viewportHeight: viewport.height, attenuated: point.attenuated, maxScreen: material.getParameter("u_pointMaxScreen") as number | undefined });
       const currentPacked = packGeneratedUnlitMaterialUniforms(command.uniforms ?? new Map(), proof.program.packedLoopColor);
       if (currentPacked.length !== packed.length || currentPacked.some((byte, index) => byte !== packed[index])
         || textures.some(entry => command.uniforms?.get(entry.name) !== entry.binding || entry.texture?.disposed || entry.texture?.revision !== entry.revision)) {

@@ -291,7 +291,7 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
   let clip = frame.viewProjection * world;`}
   ${point ? `var expanded = A3dPointExpansion(vec4f(2.0, 2.0, 2.0, 1.0), 1.0);
   if (a3dPointCanExpand(clip, ${point.attenuated}) && a3dPointCenterInSceneClip(clip)) {
-    let pixels = a3dPointPixelSize(material.pointRaster.x, frame.resolutionFarTime.y, clip.w, ${point.attenuated});
+    let pixels = a3dPointPixelSize(material.pointRaster.x, frame.resolutionFarTime.y, clip.w, ${point.attenuated}, material.pointRaster.w);
     expanded = a3dPointExpandSceneClip(clip, pointCorner, pixels, material.pointRaster.yz);
   }
   output.position = vec4f(expanded.clip.xy, ${rasterClipDepthWgsl("expanded.clip")}, expanded.clip.w);
@@ -376,7 +376,7 @@ export function packGeneratedUnlitMaterialUniforms(uniforms: ReadonlyMap<string,
     alphaControls: [scalar("u_alphaCutoff"), 0, 0, 0],
     fogColor: [...numbers(uniforms, "u_fogColor", 3, [0, 0, 0]), scalar("u_fogSelection")],
     fogParams: [...numbers(uniforms, "u_fogRange", 2, [0, 1]), scalar("u_fogDensity"), scalar("u_fogHeightFalloff")],
-    pointRaster: [scalar("u_pointSize", 1), ...numbers(uniforms, "u_a3dPointViewport", 2, [1, 1]), 0],
+    pointRaster: [scalar("u_pointSize", 1), ...numbers(uniforms, "u_a3dPointViewport", 2, [1, 1]), scalar("u_pointMaxScreen", 0.12)],
     clipPlanes: Array.from({ length: 8 }, (_, index) => planes.slice(index * 4, index * 4 + 4)),
     clipGroups: Array.from({ length: 2 }, (_, index) => groups.slice(index * 4, index * 4 + 4)),
     clipControl: [scalar("u_a3dClipGroupCount"), 0, 0, 0],

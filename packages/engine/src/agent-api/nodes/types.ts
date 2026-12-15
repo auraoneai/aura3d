@@ -3466,6 +3466,8 @@ export interface AuraPointsNode extends AuraTransformSpec {
   readonly stream?: import("./pointStream.js").AuraPointStreamNodeSpec;
   readonly size?: number;
   readonly sizeAttenuation?: boolean;
+  /** Maximum attenuated diameter as a fraction of target height, (0, 1]. Default 0.12. */
+  readonly maxScreen?: number;
   readonly map?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;

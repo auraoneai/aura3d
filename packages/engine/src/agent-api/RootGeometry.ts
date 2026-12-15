@@ -224,7 +224,33 @@ export function selectAuraRootLodLevel(
   return { levelIndex: selected, reason: "hysteresis-hold" };
 }
 
-export function defineAuraCustomGeometry(spec: Omit<AuraCustomGeometrySpec, "kind">): AuraCustomGeometrySpec {
+/** Absolute input is canonicalized once. All stored specs contain deltas, including after serialization. */
+function admitMorphTargets(targets: readonly AuraGeometryMorphTargetSpec[], base: NormalizedGeometryAttributes, mode: "absolute" | "relative" = "relative"): AuraGeometryMorphTargetSpec[] {
+  if (mode === "relative") return targets.map(target => ({ ...target }));
+  const result = targets.map((target, index) => {
+    const delta = (channel: "positions" | "normals" | "tangents" | "colors"): Float32Array => {
+      const source = target[channel]!;
+      const stream = base[channel];
+      const stride = channel === "tangents" ? 4 : source.length / base.vertexCount;
+      if (!stream || stream.length !== stride * base.vertexCount) {
+        throw geometryOperationError("AURA_GEOMETRY_INCOMPATIBLE", `morphTargets[${index}].${channel}`, `Absolute morph ${channel} require a matching base stream.`);
+      }
+      return Float32Array.from(source, (value, i) => value - stream[channel === "tangents" ? i + Math.floor(i / 3) : i]!);
+    };
+    return {
+      ...target, positions: delta("positions"),
+      ...(target.normals && { normals: delta("normals") }),
+      ...(target.tangents && { tangents: delta("tangents") }),
+      ...(target.colors && { colors: delta("colors") })
+    };
+  });
+  assertGeometryMorphChannels(result, base.vertexCount);
+  return result;
+}
+
+export function defineAuraCustomGeometry(input: Omit<AuraCustomGeometrySpec, "kind"> & { readonly morphMode?: "absolute" | "relative" }): AuraCustomGeometrySpec {
+  const { morphMode, ...spec } = input;
+  if (morphMode !== undefined && morphMode !== "relative" && morphMode !== "absolute") throw new RangeError("Invalid morphMode.");
   const normalized = normalizeGeometryAttributes(spec);
   validateGeometryMetadata(spec, normalized);
   const lines = spec.topology === "lines";
@@ -253,7 +279,7 @@ export function defineAuraCustomGeometry(spec: Omit<AuraCustomGeometrySpec, "kin
     ...(spec.attributes ? { attributes: cloneCustomAttributes(spec.attributes) } : {}),
     ...(spec.groups ? { groups: [...spec.groups] } : {}),
     ...(spec.drawRange ? { drawRange: { ...spec.drawRange } } : {}),
-    ...(spec.morphTargets ? { morphTargets: spec.morphTargets.map((target) => ({ ...target })) } : {}),
+    ...(spec.morphTargets ? { morphTargets: admitMorphTargets(spec.morphTargets, normalized, morphMode) } : {}),
     ...(spec.topology ? { topology: spec.topology } : {}),
     ...(spec.dynamic === true ? { dynamic: true } : {}),
     ...(spec.bounds ? { bounds: { min: [...spec.bounds.min] as AuraRootVec3, max: [...spec.bounds.max] as AuraRootVec3 } } : {})
@@ -576,7 +602,8 @@ function srgbToLinear(value: number): number {
 }
 
 /** SG-05: `geometry.dynamic(spec)` — validate and tag the spec as a runtime-mutable target. */
-export function defineAuraDynamicGeometry(spec: {
+export function defineAuraDynamicGeometry(input: {
+  readonly morphMode?: "absolute" | "relative";
   readonly positions: AuraVec3Attribute;
   readonly normals?: AuraVec3Attribute;
   readonly tangents?: AuraCustomGeometrySpec["tangents"];
@@ -591,6 +618,8 @@ export function defineAuraDynamicGeometry(spec: {
   readonly morphTargets?: readonly AuraGeometryMorphTargetSpec[];
   readonly bounds?: { readonly min: AuraRootVec3; readonly max: AuraRootVec3 };
 }): AuraCustomGeometrySpec {
+  const { morphMode, ...spec } = input;
+  if (morphMode !== undefined && morphMode !== "relative" && morphMode !== "absolute") throw new RangeError("Invalid morphMode.");
   if (spec.topology !== undefined && spec.topology !== "triangles" && spec.topology !== "points") {
     throw new Error(`Aura3D geometry.dynamic topology must be "triangles" or "points", got ${String(spec.topology)}.`);
   }
@@ -615,7 +644,7 @@ export function defineAuraDynamicGeometry(spec: {
     ...(spec.topology === "points" ? { topology: "points" as const } : {}),
     ...(spec.groups ? { groups: [...spec.groups] } : {}),
     ...(spec.drawRange ? { drawRange: { ...spec.drawRange } } : {}),
-    ...(spec.morphTargets ? { morphTargets: spec.morphTargets.map((target) => ({ ...target })) } : {}),
+    ...(spec.morphTargets ? { morphTargets: admitMorphTargets(spec.morphTargets, normalized, morphMode) } : {}),
     ...(spec.bounds ? { bounds: { min: [...spec.bounds.min] as AuraRootVec3, max: [...spec.bounds.max] as AuraRootVec3 } } : {}),
     dynamic: true
   };

@@ -1,3 +1,4 @@
+import { FrameTimer } from "./Time.js";
 import { DisposableStack } from "./Disposable.js";
 import { EngineLoop, type FrameContext } from "./EngineLoop.js";
 import { resolveEngineConfig, type EngineConfig, type ResolvedEngineConfig } from "./EngineConfig.js";
@@ -24,6 +25,7 @@ export interface EnginePlugin {
 }
 
 export class Engine {
+  static timer(): FrameTimer { return new FrameTimer(); }
   readonly config: ResolvedEngineConfig;
   readonly events = new EventBus<EngineEvents>((error) => this.events.emit("error", error));
   readonly diagnostics = new Diagnostics();

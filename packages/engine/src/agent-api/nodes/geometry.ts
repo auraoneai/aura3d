@@ -46,7 +46,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    * reads it (`handle.setGeometry` accepts any custom geometry), so an authored
    * `dynamic` is rejected instead of being carried as a silent no-op.
    */
-  define: (spec: Omit<AuraCustomGeometrySpec, "kind">): AuraCustomGeometrySpec => {
+  define: (spec: Parameters<typeof defineAuraCustomGeometry>[0]): AuraCustomGeometrySpec => {
     if (spec && typeof spec === "object" && spec.dynamic !== undefined) {
       throw Object.assign(new Error(
         "AURA_GEOMETRY_OPTION_UNSUPPORTED: geometry.define does not read \"dynamic\"; the flag has no runtime effect " +

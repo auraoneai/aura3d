@@ -7,14 +7,32 @@
  * camera into a renderer-owned target (`PlanarReflectionCapture`, oblique
  * near-plane clip) and submits a reflector item sampling that texture.
  *
- * Mirrors are horizontal planes (`y = position[1]`), matching the engine's
- * planar-reflection capture contract.
+ * Mirrors default to XZ and panes to XY before node transforms.
  */
 
 import type { AuraColor, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 
-export interface AuraMirrorOptions {
+interface PaneOptions extends Pick<AuraTransformSpec, "rotation" | "scale" | "pivot" | "rotationOrder" | "quaternion"> {
+  /** Local plane through the node origin. Up is projected onto this plane. */
+  readonly plane?: { readonly normal: AuraVec3; readonly up?: AuraVec3 };
+  /** Triangle list in normalized pane coordinates [0,1]². Defaults to a rectangle. */
+  readonly geometry?: readonly (readonly [number, number])[];
+}
+
+function paneFields({ plane, geometry, rotation, scale, pivot, rotationOrder, quaternion }: PaneOptions): PaneOptions {
+  if (geometry && (geometry.length < 3 || geometry.length % 3 !== 0
+    || geometry.some(p => p.length !== 2 || p.some(v => !Number.isFinite(v) || v < 0 || v > 1)))) {
+    throw new RangeError("Surface geometry requires normalized triangle coordinates.");
+  }
+  return {
+    ...(plane && { plane }), ...(geometry && { geometry }), ...(rotation && { rotation }),
+    ...(scale !== undefined && { scale }), ...(pivot && { pivot }), ...(rotationOrder && { rotationOrder }),
+    ...(quaternion && { quaternion })
+  };
+}
+
+export interface AuraMirrorOptions extends PaneOptions {
   readonly name?: string;
   /** Mirror surface size `[width, depth]` in world units (default [4, 4]). */
   readonly size?: readonly [number, number];
@@ -22,12 +40,12 @@ export interface AuraMirrorOptions {
   readonly resolution?: number;
   /** Reflector tint multiplied over the captured texture (default white). */
   readonly tint?: AuraColor;
-  /** Mirror plane center; `position[1]` is the reflection plane height. */
+  /** Mirror plane center. */
   readonly position?: AuraVec3;
   readonly runtime?: import("./types.js").AuraRuntimeNodeSpec;
 }
 
-export interface AuraMirrorSurfaceNode extends AuraTransformSpec {
+export interface AuraMirrorSurfaceNode extends AuraTransformSpec, PaneOptions {
   readonly kind: "surface";
   readonly surface: "mirror";
   readonly name?: string;
@@ -38,7 +56,7 @@ export interface AuraMirrorSurfaceNode extends AuraTransformSpec {
   readonly runtime?: import("./types.js").AuraRuntimeNodeSpec;
 }
 
-export interface AuraGlassOptions {
+export interface AuraGlassOptions extends PaneOptions {
   readonly name?: string;
   /** Pane size `[width, height]` in world units (default [3, 2]); the pane lies in the XY plane. */
   readonly size?: readonly [number, number];
@@ -57,7 +75,7 @@ export interface AuraGlassOptions {
   readonly runtime?: import("./types.js").AuraRuntimeNodeSpec;
 }
 
-export interface AuraGlassSurfaceNode extends AuraTransformSpec {
+export interface AuraGlassSurfaceNode extends AuraTransformSpec, PaneOptions {
   readonly kind: "surface";
   readonly surface: "glass";
   readonly name?: string;
@@ -91,6 +109,7 @@ export const surfaces = {
    */
   mirror: (options: AuraMirrorOptions = {}) =>
     new AuraNodeBuilder<AuraSceneNode>({
+      ...paneFields(options),
       kind: "surface",
       surface: "mirror",
       name: options.name ?? "mirror",
@@ -121,6 +140,7 @@ export const surfaces = {
     const absorption = options.absorption ?? 0.35;
     if (!Number.isFinite(absorption) || absorption < 0) throw new RangeError("surfaces.glass absorption must be finite and non-negative.");
     return new AuraNodeBuilder<AuraSceneNode>({
+      ...paneFields(options),
       kind: "surface",
       surface: "glass",
       name: options.name ?? "glass",

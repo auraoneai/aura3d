@@ -1998,7 +1998,24 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
       onSceneNodeChange?.(handle);
       return this;
     },
-    setRotation(x, y, z) {
+    setCenter(x: number, y: number) {
+      if (node.kind !== "sprite") throw new TypeError("setCenter requires a sprite.");
+      if (![x, y].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) throw new RangeError("Sprite center must be in [0, 1].");
+      Object.assign(node, { center: [x, y] });
+      bumpVersion();
+      onSceneNodeChange?.(handle);
+      return this;
+    },
+    setRotation(x: number, y?: number, z?: number) {
+      if (y === undefined || z === undefined) {
+        if (node.kind !== "sprite" || y !== undefined || z !== undefined) throw new TypeError("Only sprites accept a single rotation angle.");
+        if (!Number.isFinite(x)) throw new RangeError("Sprite angle must be finite.");
+        if (node.material?.primitiveGraph) throw new Error("A sprite graph controls its own rotation.");
+        Object.assign(node, { spriteRotation: x });
+        bumpVersion();
+        onSceneNodeChange?.(handle);
+        return this;
+      }
       assertNoGeneratedInstanceLightMutation(handle);
       assertWeatherMutation(handle, { rotation: [x, y, z] });
       const target = local();

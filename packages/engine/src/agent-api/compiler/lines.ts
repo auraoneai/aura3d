@@ -138,12 +138,12 @@ function registerParityShaderFeatures(): void {
     // three.js PointsMaterial.sizeAttenuation: size · pixelRatio · (0.5·CSS height ÷ view depth), which is
     // size · (0.5·device height ÷ view depth). u_pointSize carries the bare `size` here;
     // u_resolutionFarTime.y is the render-target height in device px.
-    // The cap (12% of the render-target height) and the near cull keep a point that passes close to the camera, or a
+    // The cap (default 12% of the render-target height) and the near cull keep a point that passes close to the camera, or a
     // huge authored size, from becoming a screen-filling disc on GPUs that allow very large point sizes.
     glsl: `#ifdef A3D_PARITY_POINT_ATTENUATION
 {
   float a3dPointPx = u_pointSize * (0.5 * u_resolutionFarTime.y) / max(gl_Position.w, 1e-3);
-  gl_PointSize = min(a3dPointPx, 0.12 * u_resolutionFarTime.y);
+  gl_PointSize = min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y);
   if (gl_Position.w < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 #endif`
@@ -813,6 +813,7 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
       color: rgba,
       pointSize: n.size ?? 1,
       sizeAttenuation: n.sizeAttenuation !== false,
+      pointMaxScreen: n.maxScreen,
       alphaTest: n.alphaTest ?? graph?.graph.alphaTest,
       vertexColors: hasColors,
       map: map ? new TextureBinding({ name: "u_pointMap", texture: map }) : undefined,
@@ -910,8 +911,10 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
     if (!record) return;
     if (!isVisible(node as AuraSpriteNode, handle)) return;
     const frame = record.graphControl?.(_timeSeconds);
+    const sprite = node as AuraSpriteNode;
+    record.material.setParameter("u_spriteCenter", sprite.center ?? [0.5, 0.5]);
+    record.material.setParameter("u_spriteRotation", frame?.sizeOrAngle ?? sprite.spriteRotation ?? 0);
     if (frame) {
-      record.material.setParameter("u_spriteRotation", frame.sizeOrAngle);
       record.material.setParameter("u_baseColor", frame.rgba);
     }
     const materialClipping = materialClippingFor(node as AuraSpriteNode, handle);

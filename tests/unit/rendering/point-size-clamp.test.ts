@@ -25,7 +25,7 @@ describe("point and particle on-screen size clamp (real GPUs allow huge point si
 
   it("the shader source carries the same cap and the near cull, so the CPU mirror cannot drift", () => {
     const lines = read("packages/engine/src/agent-api/compiler/lines.ts");
-    expect(lines).toContain("gl_PointSize = min(a3dPointPx, 0.12 * u_resolutionFarTime.y);");
+    expect(lines).toContain("gl_PointSize = min(a3dPointPx, u_pointMaxScreen * u_resolutionFarTime.y);");
     expect(lines).toContain("if (gl_Position.w < 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);");
     for (const path of ["packages/rendering/src/shaders/unlit.vert.glsl", "packages/rendering/src/ShaderLibraryCore.ts"]) {
       expect(read(path)).toContain("min(max(u_pointSize, 1.0), 256.0)");

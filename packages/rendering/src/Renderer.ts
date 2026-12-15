@@ -835,6 +835,8 @@ export interface RendererRect {
 }
 
 export interface RendererView {
+  /** Draws whose textures or projection depend on this eye. */
+  readonly additionalRenderItems?: readonly RenderItem[];
   /** Operations apply to this view’s independent render target. */
   readonly loadOps?: import("./RenderDevice").ViewLoadOps;
   readonly sorting?: ForwardPassOptions["sorting"];
@@ -7393,7 +7395,9 @@ function viewFrameInput(
     : isIterable(normalized.source) ? inheritProbeSourceOwner(normalized.source, { renderItems: normalized.source }) : normalized.source;
   const { views: _views, ...rest } = base;
   return {
-    source: inheritProbeSourceOwner(base, { ...rest, ...(target ? { renderTarget: target } : {}), ...(view.cameraPosition ? { cameraPosition: view.cameraPosition } : {}), ...(view.postprocess !== undefined ? { postprocess: view.postprocess } : {}) }),
+    source: inheritProbeSourceOwner(base, { ...rest,
+      ...(view.additionalRenderItems?.length ? { renderItems: [...(rest.renderItems ?? []), ...view.additionalRenderItems] } : {}),
+      ...(target ? { renderTarget: target } : {}), ...(view.cameraPosition ? { cameraPosition: view.cameraPosition } : {}), ...(view.postprocess !== undefined ? { postprocess: view.postprocess } : {}) }),
     camera: view.camera,
     sorting: view.sorting,
     loadOps: view.loadOps
@@ -7470,7 +7474,7 @@ function assertNativeDofItems(items: readonly RenderItem[], flags: QrFlags): voi
   if (!qrCoreGeneratorOn(flags) || !forwardDrawReplaySafe(items, flags)) {
     throw new RenderDeviceError("Native depth of field requires trusted generated forward draws", "NATIVE_DOF_SCENE_UNSUPPORTED");
   }
-  const defaults = new Set(["u_baseColor", "u_pointSize", "u_roundPoints", "u_pointSizeAttenuation", "u_alphaCutoff",
+  const defaults = new Set(["u_baseColor", "u_pointSize", "u_pointMaxScreen", "u_roundPoints", "u_pointSizeAttenuation", "u_alphaCutoff",
     "u_spriteMode", "u_spriteRotation", "u_spriteCenter", "u_spriteSizeAttenuation", "u_modelViewProjection",
     "u_instanceMatrices", "u_instanceCount", "u_instanceAttributeMode"]);
   for (const item of items) {
