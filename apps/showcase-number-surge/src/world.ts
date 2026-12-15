@@ -112,6 +112,7 @@ const KEY_SUN_DIR: Rgb = (() => {
  */
 const IDOL_RIG = { guard: 1.31 } as const;
 const IDOL_FACE_PLUS_Z = -Math.PI / 2;
+const isGolemCaptain = (slot: number): boolean => slot % 3 === 1;
 
 function idolRiggedSlot(id: string, asset: typeof assets.nsGuardRig, height: number, faceYaw: number) {
   return group(id, [
@@ -533,7 +534,7 @@ export function buildWorld(options: WorldOptions): World {
     ;
   // Idol wow pass + Meshy-6 Boss Golem: central captain is Meshy Boss Golem, flankers are rigged Idol guards.
   for (let i = 0; i < CONFIG.WALLS * 3; i++) {
-    if (i % 3 === 1) {
+    if (isGolemCaptain(i)) {
       builder.add(
         group(`boss-guards-${i}`, [
           model(MESHY_ASSETS.nsBossGolem, {
@@ -685,11 +686,11 @@ export function buildWorld(options: WorldOptions): World {
       node("ball-label");
       node("ball-shadow");
       node("hazard-saws");
-      // Idol clips (engine pose mixer; main.ts steps the app by frame time): staggered run phases for the squad,
-      // idle for the guards.
+      // Only the flanking guards have an idle clip. Each central golem is a static mesh.
       for (let i = 0; i < CONFIG.WALLS * 3; i++) {
         node(`boss-guards-${i}`);
-        node(`boss-guards-${i}-body`).setAnimation({ clip: "idle", loop: true, speed: 1, duration: 2.533, startTime: (i * 0.71) % 2.533 });
+        const body = node(`boss-guards-${i}-body`);
+        if (!isGolemCaptain(i)) body.setAnimation({ clip: "idle", loop: true, speed: 1, duration: 2.533, startTime: (i * 0.71) % 2.533 });
       }
       node("sparks-burst").setVisible(false);
       node("smash-flipbook-sparks").setVisible(false);

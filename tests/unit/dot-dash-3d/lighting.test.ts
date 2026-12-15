@@ -31,7 +31,7 @@ function sceneNodes(): SceneNode[] {
 
 const isShadowed = (n: SceneNode): boolean => n.shadow === true || (typeof n.shadow === "object" && n.shadow !== null);
 
-/** Arcade-readability pass: one overhead key, a low undrawn IBL, no off-maze clutter. */
+/** Arcade-readability pass: one overhead key, a low undrawn IBL, only the six mainframe props on the perimeter. */
 describe("dot-dash-3d arcade lighting and clutter", () => {
   it("one shadowed overhead directional key, no ambient / hemisphere / point / spot lights", () => {
     const lights = sceneNodes().filter((n) => n.kind === "light");
@@ -50,13 +50,20 @@ describe("dot-dash-3d arcade lighting and clutter", () => {
     expect(env[0]!.background).toBe(false);
   });
 
-  it("draws nothing off the maze: no bench, lamp, pylons, gem caches, models, silkscreen or lens clutter", () => {
+  it("keeps the mainframe perimeter clear of unrelated props and lens clutter", () => {
     const nodes = sceneNodes();
     const names = nodes.map((n) => n.name ?? "");
     for (const gone of ["walnut bench", "anti-static mat", "workshop wall", "pegboard", "desk lamp", "silk title", "mounting holes"]) {
       expect(names.some((n) => n.includes(gone)), gone).toBe(false);
     }
-    expect(nodes.filter((n) => n.kind === "model")).toHaveLength(0);
+    const perimeter = nodes.filter((n) => n.kind === "model" && n.position?.[1] !== -999);
+    expect(perimeter.map((n) => n.name).sort()).toEqual([
+      "meshy-chip-ml", "meshy-chip-mr", "meshy-rack-bl", "meshy-rack-br", "meshy-rack-fl", "meshy-rack-fr"
+    ]);
+    for (const prop of perimeter) {
+      expect(Math.abs(prop.position![0]!)).toBeGreaterThanOrEqual(12.6);
+      expect(prop.position![1]).toBe(0);
+    }
     expect(names.some((n) => n.startsWith("gem-cache"))).toBe(false);
     const json = JSON.stringify(buildScene());
     for (const fx of ["vignette", "chromaticAberration", "filmGrain", "fog", "screenSpaceReflections", "particles"]) {

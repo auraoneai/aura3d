@@ -14,7 +14,7 @@ import { buildWorld } from "../../../apps/showcase-number-surge/src/world";
  * through that path: arms leave the T-pose and the body moves. The value-evolution escort squad beside the ball was
  * removed (owner review: unexplained clutter), so no crowd slots are mounted.
  */
-type N = { kind?: string; name?: string; scaleMode?: string; children?: N[]; runtime?: { id?: string } };
+type N = { kind?: string; name?: string; scaleMode?: string; targetHeight?: number; asset?: { id?: string }; children?: N[]; runtime?: { id?: string } };
 const walk = (list: readonly N[], out: N[] = []): N[] => { for (const n of list) { out.push(n); if (n.children) walk(n.children, out); } return out; };
 
 async function drive(file: string, clip: string, speed: number) {
@@ -52,12 +52,31 @@ async function drive(file: string, clip: string, speed: number) {
 }
 
 describe("number-surge rigged Idol riot guards (no escort squad)", () => {
-  it("mounts one world-scale rigged body per guard slot and no escort squad", () => {
-    const all = walk(buildWorld({ sim: new NumberSurgeSim(7), aspect: 16 / 9 }).scene.toJSON().nodes as unknown as N[]);
+  it("mounts a golem captain between two world-scale rigged flankers per wall and no escort squad", () => {
+    const world = buildWorld({ sim: new NumberSurgeSim(7), aspect: 16 / 9 });
+    const snapshot = world.scene.toJSON();
+    const all = walk(snapshot.nodes as unknown as N[]);
+    const nodes = createAuraRuntimeNodeRegistry(snapshot);
+    world.bind({ nodes, camera: {} } as never);
     expect(all.some((n) => /crowd/.test(n.name ?? "") || /crowd/.test(n.runtime?.id ?? ""))).toBe(false);
     const bodies = all.filter((n) => n.kind === "model" && /^boss-guards-\d+-body$/.test(n.name ?? ""));
     expect(bodies).toHaveLength(12);
-    for (const b of bodies) expect(b.scaleMode).toBe("world");
+    const byId = new Map(bodies.map((body) => [body.runtime?.id, body]));
+    for (let i = 0; i < 12; i++) {
+      const id = `boss-guards-${i}-body`;
+      const body = byId.get(id);
+      expect(body?.name).toBe(id);
+      const animation = nodes.require(id).snapshot().animation;
+      if (i % 3 === 1) {
+        expect(animation, id).toBeUndefined();
+        expect(body?.asset?.id).toBe("nsBossGolem");
+        expect(body?.targetHeight).toBe(4.2);
+      } else {
+        expect(animation, id).toMatchObject({ clip: "idle", loop: true });
+        expect(body?.asset?.id).toBe("nsGuardRig");
+        expect(body?.scaleMode).toBe("world");
+      }
+    }
     const main = readFileSync("apps/showcase-number-surge/src/main.ts", "utf8");
     expect(main).not.toMatch(/app\.step\(0\)/);
   }, 60_000);
