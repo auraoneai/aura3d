@@ -87,6 +87,7 @@ import { createWebGL2DeviceProbe } from "./webgl2/Probe";
 import type { DeviceCounters, DeviceProbe } from "./contracts/device";
 import type { WebGL2DeviceHost } from "./webgl2/DeviceHost";
 import { WebGL2ContextLifecycle } from "./webgl2/ContextLifecycle";
+import { withXRLighting, type XRLightFrame } from "./webgl2/XRLighting";
 import { WebGL2TextureRegistry } from "./webgl2/TextureUpload";
 import { reserveTextureBudget, textureBudgetResidentBytes, textureBudgetUsage } from "./textures/TextureBudget";
 import { WebGL2TextureResidencyAdapter } from "./webgl2/TextureResidencyAdapter";
@@ -3842,6 +3843,11 @@ export class WebGL2Device implements RenderDevice {
   setExternalFramebuffer(framebuffer: unknown | null, width: number, height: number): void {
     this.assertOutsideGaussianSplatDraw();
     this.host.lifecycle.setExternalFramebuffer(framebuffer as WebGLFramebuffer | null, width, height);
+  }
+
+  withXRLighting<T>(source: import("./contracts/renderSource").RenderSource, frame: XRLightFrame,
+    submit: (source: import("./contracts/renderSource").RenderSource) => T): T {
+    return withXRLighting(this.host, source, frame, submit);
   }
 
   private xrDepthDraw?: (gl: WebGL2RenderingContext, reversed: boolean) => void;

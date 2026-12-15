@@ -2,7 +2,7 @@ import type { WebXRDepthSample } from "@aura3d/input";
 
 export function readXRDepthMeters(depth: WebXRDepthSample, x: number, y: number): number | null {
   const { data, dataFormat, transform: m, width, height, rawValueToMeters } = depth;
-  if (!data || !dataFormat || !m || !Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
+  if (!data || !validDepth(depth) || !m ||
       !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return null;
   const w = m[3]! * x + m[7]! * y + m[15]!;
   const u = (m[0]! * x + m[4]! * y + m[12]!) / w;
@@ -15,6 +15,16 @@ export function readXRDepthMeters(depth: WebXRDepthSample, x: number, y: number)
   const raw = dataFormat === "float32" ? bytes.getFloat32(offset, true) : bytes.getUint16(offset, true);
   const meters = raw * rawValueToMeters;
   return raw > 0 && Number.isFinite(meters) && meters > 0 ? meters : null;
+}
+
+function validDepth(sample: WebXRDepthSample): boolean {
+  const { width, height, data, dataFormat, transform, rawValueToMeters, texture, textureType, imageIndex } = sample;
+  if (!Number.isSafeInteger(width) || width <= 0 || !Number.isSafeInteger(height) || height <= 0 ||
+      !Number.isFinite(rawValueToMeters) || rawValueToMeters <= 0 || !transform || transform.length !== 16 ||
+      !transform.every(Number.isFinite) || !dataFormat || !["float32", "unsigned-short", "luminance-alpha"].includes(dataFormat)) return false;
+  if (data) return data.byteLength >= width * height * (dataFormat === "float32" ? 4 : 2);
+  return !!texture && (textureType === "texture-array" ? Number.isInteger(imageIndex) && imageIndex! >= 0 :
+    textureType === null || textureType === "texture");
 }
 
 type Format = NonNullable<WebXRDepthSample["dataFormat"]>;
@@ -158,7 +168,7 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
     const mask = gl.getParameter(gl.COLOR_WRITEMASK);
     const write = gl.getParameter(gl.DEPTH_WRITEMASK);
     const func = gl.getParameter(gl.DEPTH_FUNC);
-    const capabilities = [gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.POLYGON_OFFSET_FILL, gl.RASTERIZER_DISCARD];
+    const capabilities = [gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.POLYGON_OFFSET_FILL, gl.RASTERIZER_DISCARD, gl.SAMPLE_COVERAGE, gl.SAMPLE_ALPHA_TO_COVERAGE];
     const enabled = capabilities.map(cap => gl.isEnabled(cap));
     try {
       if (sample.data) {
@@ -192,18 +202,16 @@ export function createXRDepthOcclusion(): XRDepthOcclusion {
   return {
     dispose,
     forEye(samples, view) {
-      if (!samples.length) { dispose(); return; }
-      const sample = samples.find(s => s.eye === view.eye);
-      if (!sample) return;
-      const { width, height, data, dataFormat, transform, rawValueToMeters, texture, textureType, imageIndex } = sample;
-      if (!Number.isSafeInteger(width) || width <= 0 || !Number.isSafeInteger(height) || height <= 0 ||
-          !Number.isFinite(rawValueToMeters) || rawValueToMeters <= 0 || !transform || transform.length !== 16 ||
-          !transform.every(Number.isFinite) || view.projectionMatrix.length !== 16 || !view.projectionMatrix.every(Number.isFinite) ||
-          !dataFormat || !["float32", "unsigned-short", "luminance-alpha"].includes(dataFormat)) return;
-      if (data) {
-        if (data.byteLength < width * height * (dataFormat === "float32" ? 4 : 2)) return;
-      } else if (!texture || (textureType === "texture-array" ? !Number.isInteger(imageIndex) || imageIndex! < 0 :
-          textureType !== null && textureType !== "texture")) return;
+      const usable = samples.filter(validDepth);
+      if (!usable.length) { dispose(); return; }
+      if (context && upload && !usable.some(sample => sample.data)) {
+        context.deleteTexture(upload);
+        upload = null;
+        pixels = new Float32Array(0);
+        width = height = 0;
+      }
+      const sample = usable.find(s => s.eye === view.eye);
+      if (!sample || view.projectionMatrix.length !== 16 || !view.projectionMatrix.every(Number.isFinite)) return;
       return (gl, reversed) => draw(gl, sample, view.projectionMatrix, reversed);
     }
   };

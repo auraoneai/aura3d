@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { resolveXRBackend } from "../../../packages/engine/src/agent-api/xr/xrBackend";
 import { WebXRSessionController } from "../../../packages/input/src/WebXRSessionController";
 import { createAuraXRRuntime, type AuraXRRuntimeOptions } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
 import { createXRButton, type AuraXRButtonElementLike } from "../../../packages/engine/src/agent-api/xr/xrButton";
@@ -427,7 +428,7 @@ class FakeElement implements AuraXRButtonElementLike {
   }
 }
 
-function makeButton(rig: ReturnType<typeof makeRig>, extra: { mode?: "immersive-vr" | "immersive-ar" } = {}) {
+function makeButton(rig: ReturnType<typeof makeRig>, extra: Partial<Parameters<typeof createXRButton>[0]> = {}) {
   const elements: FakeElement[] = [];
   const parent = { appendChild: vi.fn() };
   const handle = createXRButton({
@@ -442,7 +443,7 @@ function makeButton(rig: ReturnType<typeof makeRig>, extra: { mode?: "immersive-
 describe("xr.button()", () => {
   it("shows CHECKING, then ENTER VR when supported, and appends to the parent", async () => {
     const rig = makeRig();
-    const { handle, element, parent } = makeButton(rig);
+    const { handle, element, parent } = makeButton(rig, { mode: "immersive-vr" });
     expect(element.textContent).toBe("CHECKING VR");
     expect(element.disabled).toBe(true);
     await flush();
@@ -456,7 +457,7 @@ describe("xr.button()", () => {
 
   it("shows VR NOT SUPPORTED, disabled, with an explanatory title when unsupported", async () => {
     const rig = makeRig({ supported: false });
-    const { handle, element } = makeButton(rig);
+    const { handle, element } = makeButton(rig, { mode: "immersive-vr" });
     await flush();
     expect(handle.state).toBe("unsupported");
     expect(element.textContent).toBe("VR NOT SUPPORTED");
@@ -480,7 +481,7 @@ describe("xr.button()", () => {
     const elements: FakeElement[] = [];
     createXRButton({ app: { xr: runtime }, document: { createElement: () => { const el = new FakeElement(); elements.push(el); return el; } } });
     await flush();
-    expect(elements[0]!.textContent).toBe("VR NOT SUPPORTED");
+    expect(elements[0]!.textContent).toBe("XR NOT SUPPORTED");
   });
 
   it("click enters the session (STOP while presenting) and the next click exits", async () => {
@@ -497,7 +498,7 @@ describe("xr.button()", () => {
     expect(rig.runtime.isPresenting).toBe(false);
     expect(rig.session.ended).toBe(true);
     expect(handle.state).toBe("ready");
-    expect(element.textContent).toBe("ENTER VR");
+    expect(element.textContent).toBe("ENTER AR");
   });
 
   it("disables entry during graphics preflight when no drawable device is available", async () => {
@@ -650,5 +651,176 @@ describe("migrate-three XR rows (approximate: verified against the iwer emulator
     for (const specifier of ["three/addons/webxr/VRButton.js", "three/addons/webxr/ARButton.js", "three/examples/jsm/webxr/VRButton.js", "three/examples/jsm/webxr/ARButton.js"]) {
       expect(THREE_COMPAT_CODEMOD_IMPORTS[specifier]).toMatch(/xr\.button/);
     }
+  });
+});
+
+describe("XR negotiation and attachment", () => {
+  it.each([
+    [true, false, "immersive-ar"], [false, true, "immersive-vr"],
+    [true, true, "immersive-ar"], [false, false, null]
+  ] as const)("chooses the first supported mode (AR=%s, VR=%s)", async (ar, vr, expected) => {
+    const rig = makeRig();
+    rig.system.isSessionSupported.mockResolvedValueOnce(ar).mockResolvedValueOnce(vr);
+    const { handle, element } = makeButton(rig, { sessionInit: { requiredFeatures: ["anchors"] } });
+    await flush();
+    expect(element.disabled).toBe(!expected);
+    element.click();
+    element.click();
+    // No await between the click and requestSession.
+    expect(rig.requestSession).toHaveBeenCalledTimes(expected ? 1 : 0);
+    if (expected) expect(rig.requestSession).toHaveBeenCalledWith(expected, expect.objectContaining({ requiredFeatures: ["anchors"] }));
+    await flush();
+    handle.dispose();
+    await rig.runtime.exit();
+  });
+
+  it("preserves preference order and re-arms synchronous entry after denied permission", async () => {
+    const rig = makeRig();
+    rig.requestSession.mockRejectedValueOnce(new Error("denied"));
+    const { element, handle } = makeButton(rig, { modePreference: ["immersive-vr", "immersive-ar"] });
+    await flush();
+    element.click();
+    await flush();
+    expect(handle.mode).toBe("immersive-vr");
+    element.click();
+    expect(rig.requestSession).toHaveBeenCalledTimes(2);
+    await flush();
+    handle.dispose();
+    await rig.runtime.exit();
+  });
+
+  it("resolves a drawable backend before canvas acquisition and preserves flat mode without WebXR", async () => {
+    try {
+      vi.stubGlobal("navigator", { gpu: { requestAdapter() {} } });
+      expect(resolveXRBackend("auto")).toBeUndefined();
+      vi.stubGlobal("navigator", { gpu: { requestAdapter() {} }, xr: { requestSession() {} } });
+      vi.stubGlobal("XRGPUBinding", undefined);
+      expect(resolveXRBackend("webgpu")).toBe("webgl2");
+      const rig = makeRig();
+      expect((await rig.runtime.enter("immersive-ar", { presentation: "webgpu" })).presentation?.active).toBe("webgl-stereo");
+      rig.session.tick(1);
+      expect(rig.seen.map(draw => draw.camera?.eye)).toEqual(["left", "right"]);
+      expect(rig.calls.pause).toHaveBeenCalledOnce();
+      await rig.runtime.exit();
+      expect(rig.calls.resume).toHaveBeenCalledOnce();
+      vi.stubGlobal("XRGPUBinding", class {});
+      expect(resolveXRBackend("auto")).toBe("webgpu");
+      expect(resolveXRBackend("webgl2")).toBe("webgl2");
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("holds the canvas lease until a late permission grant is closed", async () => {
+    const rig = makeRig();
+    const replacement = makeRig({ key: rig.key });
+    let grant!: (session: FakeSession) => void;
+    rig.requestSession.mockReturnValueOnce(new Promise(resolve => { grant = resolve; }));
+    const opening = rig.runtime.enter();
+    await flush();
+    expect(rig.requestSession).toHaveBeenCalledOnce();
+    await rig.runtime.exit();
+    expect((await replacement.runtime.enter()).reason).toBe("already-presenting");
+    expect(replacement.requestSession).not.toHaveBeenCalled();
+    grant(rig.session);
+    expect((await opening).reason).toBe("cancelled");
+    expect(rig.session.ended).toBe(true);
+    expect(rig.session.rafHandle).toBe(0);
+    expect((await replacement.runtime.enter()).started).toBe(true);
+    await replacement.runtime.exit();
+  });
+
+  it("restores in-flight render state before releasing a cancelled borrowed session", async () => {
+    const rig = makeRig();
+    const init = { mode: "immersive-ar", ownership: "borrowed" } as const;
+    let settle!: () => void;
+    const updating = new Promise<void>(resolve => { settle = resolve; });
+    vi.spyOn(rig.session, "updateRenderState").mockImplementationOnce(() => updating);
+    const opening = rig.runtime.attach!(rig.session as never, init);
+    await flush();
+    expect(rig.session.updateRenderState).toHaveBeenCalledOnce();
+    const closing = rig.runtime.exit();
+    await flush();
+    const other = makeRig();
+    expect((await other.runtime.attach!(rig.session as never, init)).reason).toBe("already-presenting");
+    settle();
+    await closing;
+    expect((await opening).reason).toBe("cancelled");
+    expect(rig.session.updates).toEqual([{ baseLayer: null }]);
+    expect((await other.runtime.attach!(rig.session as never, init)).started).toBe(true);
+    await other.runtime.exit();
+    expect(rig.session.ended).toBe(false);
+  });
+
+  it("releases a borrowed session across 20 remounts, background, loss and native end", async () => {
+    const key = {};
+    const session = Object.assign(new FakeSession(), { visibilityState: "visible", renderState: { depthNear: 0.4, depthFar: 500 } });
+    const init = { mode: "immersive-ar", ownership: "borrowed" } as const;
+    for (let cycle = 0; cycle < 20; cycle++) {
+      const remove = vi.fn();
+      const onDeviceLost = vi.fn((_listener: () => void) => remove);
+      const device = { setViewport: vi.fn(), setExternalFramebuffer: vi.fn(), onDeviceLost };
+      const rig = makeRig({ key, getDevice: () => device });
+      const stale = session.rafCallback;
+      expect((await rig.runtime.attach!(session as never, init)).started).toBe(true);
+      const other = makeRig();
+      expect((await other.runtime.attach!(session as never, init)).reason).toBe("already-presenting");
+      const before = session.rafHandle;
+      stale?.(0, {});
+      expect(session.rafHandle).toBe(before);
+      session.visibilityState = "hidden";
+      session.tick(1);
+      expect(rig.seen).toHaveLength(0);
+      session.visibilityState = "visible";
+      session.tick(2);
+      expect(rig.seen).toHaveLength(2);
+      expect(session.rafHandle).toBe(before + 2);
+      if (cycle === 19) {
+        for (const listener of [...session.listeners.get("end")!]) listener();
+      } else {
+        if (cycle % 2) onDeviceLost.mock.calls[0]![0]();
+        await rig.runtime.exit();
+        expect(session.updates.at(-1)).toMatchObject({ depthNear: 0.4, depthFar: 500, baseLayer: null });
+      }
+      expect(session.ended).toBe(false);
+      expect(session.cancelAnimationFrame).toHaveBeenCalledTimes(cycle + 1);
+      expect(rig.calls.resume).toHaveBeenCalledOnce();
+      expect(remove).toHaveBeenCalledOnce();
+      expect(session.listeners.get("end")?.size).toBe(0);
+      rig.runtime.dispose();
+      other.runtime.dispose();
+    }
+    const owned = makeRig();
+    await owned.runtime.attach!(owned.session as never, { ...init, ownership: "owned" });
+    await owned.runtime.exit();
+    expect(owned.session.ended).toBe(true);
+  });
+
+  it("preserves hit yaw, invalidates anchors on reset and cancels the source once", async () => {
+    const cancel = vi.fn();
+    const reset = new Set<() => void>();
+    const space = {
+      addEventListener: (_type: string, listener: () => void) => reset.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => reset.delete(listener)
+    };
+    const session = { requestReferenceSpace: async () => space, requestHitTestSource: async () => ({ cancel }) };
+    const controller = new WebXRSessionController({ optionalFeatures: ["hit-test"], xr: { requestSession: async () => session as never } });
+    await controller.start();
+    const sample = () => controller.sampleFrame({ getHitTestResults: () => [
+      { getPose: () => ({ transform: { matrix: translation(1, 2, 3) } }) },
+      { getPose: () => ({ transform: { position: [1, 2, 3], orientation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] } }),
+        createAnchor: async () => ({ anchorSpace: {}, delete: vi.fn() }) }
+    ] }).hitTests;
+    const hits = sample();
+    expect(hits[0]!.normal).toEqual(hits[1]!.normal);
+    expect(hits[0]!.position).toEqual(hits[1]!.position);
+    const yaw = hits.map(hit => Math.atan2(hit.matrix![8]!, hit.matrix![10]!) * 180 / Math.PI);
+    expect(yaw[1]! - yaw[0]!).toBeCloseTo(90, 2);
+    expect(hits[0]!.spaceId).toBe(hits[1]!.spaceId);
+    for (const listener of reset) listener();
+    await expect(controller.createAnchor(hits[1]!)).rejects.toThrow(/unavailable/);
+    expect(sample()[0]!.spaceId).not.toBe(hits[0]!.spaceId);
+    await controller.end();
+    await controller.dispose();
+    expect(reset.size).toBe(0);
+    expect(cancel).toHaveBeenCalledOnce();
   });
 });

@@ -98,6 +98,8 @@ export interface AuraXREnterResult {
     readonly referenceSpace?: string;
     readonly framebufferWidth?: number;
     readonly framebufferHeight?: number;
+    readonly requestedFramebufferScaleFactor?: number;
+    readonly requestedFoveation?: number;
     readonly effectiveFoveation?: number;
     readonly hitTest: boolean;
     readonly lightEstimation: boolean;
@@ -163,8 +165,12 @@ export interface AuraXRRuntime {
   attach?(session: A3DXRSessionLike, options: AuraXRSessionInit & { readonly mode: AuraXRMode; readonly ownership: "owned" | "borrowed" }): Promise<AuraXREnterResult>;
   /** Update native clipping distances without changing the app's flat camera. */
   setClipRange?(near: number, far: number): Promise<void>;
-  /** Current eye while the app draws, null outside renderFrame. */
   readonly layers?: import("./XRCompositionLayers.js").AuraXRLayers | null;
+  /** Eyes available during renderFrame. Empty outside the frame. */
+  readonly views?: readonly AuraXRViewCamera[];
+  /** Change the XR origin or masks before the next eye pair, including from the pose callback. */
+  setViewOptions?(options: Pick<AuraXRSessionInit, "origin" | "eyeMasks">): void;
+  /** Current eye while the app draws, null outside renderFrame. */
   readonly currentView?: AuraXRViewCamera | null;
   /** Pulse only the specified active source, identified by its sampled id. */
   pulse?(sourceId: number, intensity?: number, duration?: number): Promise<number>;

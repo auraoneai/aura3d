@@ -148,6 +148,7 @@ export class WebGL2ContextLifecycle {
 
   /** Forget answers that belong to one context generation (on loss and on restore). */
   private forgetContextState(): void {
+    this.externalFramebuffer = this.externalSize = this.persistentViewportRect = null;
     this.contextAttributes = null;
     this.host.stateCache.invalidate();
   }

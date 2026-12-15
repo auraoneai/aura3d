@@ -59,6 +59,7 @@ import { markTiming, mediaMatches } from "../platform.js";
 import { QUALITY_TIERS, resolveTierSettings, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { prd07FogRuntimeState } from "./fog.js";
+import { submitXREye } from "../xr/xrLightFrame.js";
 import { applyXRViewOverride } from "../xr/xrViewOverride.js";
 import { withPrd01ColorParsing } from "./color.js";
 import { withCompileEvidence } from "./compileEvidence.js";
@@ -1587,7 +1588,8 @@ export async function createProductionRuntimeSceneRenderer(
               ), time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
-              latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device);
+              latestDeviceDiagnostics = submitXREye(canvas, productionRenderer.device, source, (litSource) =>
+                renderProductionSourceWithProbesInFrame(productionRenderer, litSource, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device));
               const frameBridge = rootRenderSourceForFrame(input);
               if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {
                 frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);

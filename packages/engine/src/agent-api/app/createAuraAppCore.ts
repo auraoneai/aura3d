@@ -69,6 +69,7 @@ import { bindAtmosphereRuntimeOwner, disposeAtmosphereExtension } from "../vfx/a
 import { bindPrd07AppRuntimeOwner, disposePrd07SystemFor, prd07MountAuthorityFor, prd07SystemFor } from "../vfx/effects-api.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import { sanitizeDiagnosticText, sanitizeDiagnosticValue } from "../sanitizeDiagnostics.js";
+import { resolveXRBackend } from "../xr/xrBackend.js";
 import { createAuraXRRuntime } from "../xr/xrRuntime.js";
 import type { AuraXRDeviceBridge } from "../xr/types.js";
 import { createWorkerRootApp } from "./workerRootApp.js";
@@ -268,10 +269,8 @@ export function createAuraAppWithPhysicsWorldAccess(
   // 5.4 N7: same-meaning tone-mapping spellings ("aces-filmic", "ACESFilmicToneMapping") map to the operator; unknown names throw.
   options = normalizeAppToneMapping(options);
   // A canvas cannot switch from a WebGPU context to WebGL once acquired.
-  if (options.xr && (globalThis.navigator as { xr?: unknown } | undefined)?.xr) {
-    const gpu = options.xr.backend !== "webgl2" && "XRGPUBinding" in globalThis && "gpu" in globalThis.navigator;
-    options = { ...options, renderer: { ...options.renderer, backend: gpu ? "webgpu" : "webgl2" } };
-  }
+  const xrBackend = resolveXRBackend(options.xr?.backend);
+  if (xrBackend) options = { ...options, renderer: { ...options.renderer, backend: xrBackend } };
   // Reject invalid presentation policy before any canvas/context acquisition.
   resolveAppOutputColorPolicy({ ...options.renderer?.output, ...options.output });
   // 6.0: an invalid `effects` opt-out throws EFFECTS_OPTION_INVALID here, not at mount.

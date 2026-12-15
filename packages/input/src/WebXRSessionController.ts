@@ -765,8 +765,9 @@ function sampleHitTest(hit: A3DXRHitTestResultLike, referenceSpace: A3DXRReferen
   const position = vector3(pose?.transform?.position ?? hit.position) ?? (m ? [m[12]!, m[13]!, m[14]!] as const : null);
   if (!position) return null;
   const rotation = quaternion(pose?.transform?.orientation);
-  const normal = vector3(hit.normal) ?? (m ? [m[4]!, m[5]!, m[6]!] as const : rotation ? rotateUp(rotation) : [0, 1, 0] as const);
-  return m ? { position, normal, matrix: m } : { position, normal };
+  const transform = m ?? (rotation && hitMatrix(rotation, position));
+  const normal = vector3(hit.normal) ?? (transform ? [transform[4]!, transform[5]!, transform[6]!] as const : [0, 1, 0] as const);
+  return transform ? { position, normal, matrix: transform } : { position, normal };
 }
 function samplePlane(id: number, plane: A3DXRPlaneLike, frame: A3DXRFrameLike | undefined, base: A3DXRReferenceSpaceLike): WebXRPlaneSample {
   return {
@@ -785,9 +786,18 @@ function sampleLight(value: A3DXRLightEstimateLike): WebXRLightSample {
   return { direction: vector3(value.primaryLightDirection), intensity: vector3(value.primaryLightIntensity),
     sphericalHarmonics: Array.from(value.sphericalHarmonicsCoefficients ?? [], finiteOrZero) };
 }
-function rotateUp(q: readonly [number, number, number, number]): readonly [number, number, number] {
+// Preserve yaw even when a pose provider supplies only position + quaternion.
+function hitMatrix(q: readonly [number, number, number, number], position: readonly [number, number, number]): readonly number[] | null {
   const [x, y, z, w] = q;
-  return [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)];
+  const norm = x*x + y*y + z*z + w*w;
+  if (!Number.isFinite(norm) || norm < 1e-12) return null;
+  const s = 2 / norm;
+  return [
+    1 - s*(y*y + z*z), s*(x*y + z*w), s*(x*z - y*w), 0,
+    s*(x*y - z*w), 1 - s*(x*x + z*z), s*(y*z + x*w), 0,
+    s*(x*z + y*w), s*(y*z - x*w), 1 - s*(x*x + y*y), 0,
+    ...position, 1
+  ];
 }
 function components(value: A3DXRPointLike | undefined): readonly number[] | null {
   if (!value) return null;

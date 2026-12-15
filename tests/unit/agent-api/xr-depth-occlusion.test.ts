@@ -77,7 +77,12 @@ it("installs depth only on tracked eyes during synchronous render and releases t
   const observed: boolean[] = [];
   let draw: ((gl: WebGL2RenderingContext, reversed: boolean) => void) | undefined;
   let tick!: (time: number, frame: import("../../../packages/input/src/WebXRSessionController").A3DXRFrameLike) => void;
+  let hide!: () => void;
   const session = {
+    visibilityState: "visible",
+    addEventListener(name: string, listener: (event: object) => void) {
+      if (name === "visibilitychange") hide = () => { session.visibilityState = "hidden"; listener({}); };
+    },
     depthUsage: "cpu-optimized" as const, depthDataFormat: "unsigned-short" as const,
     requestReferenceSpace: async () => ({}), updateRenderState() {}, end: async () => {},
     requestAnimationFrame(callback: typeof tick) { tick = callback; return 1; }
@@ -99,19 +104,56 @@ it("installs depth only on tracked eyes during synchronous render and releases t
   try {
     const result = await runtime.enter("immersive-ar", { depthSensing: { usagePreference: ["cpu-optimized"], dataFormatPreference: ["unsigned-short"] } });
     expect(result.started).toBe(true);
-    tick(10, {
+    const tracked: import("../../../packages/input/src/WebXRSessionController").A3DXRFrameLike = {
       getViewerPose: () => ({ views }),
       getDepthInformation: view => view.eye === "left" ? {
         data: new Uint16Array([1000]), width: 1, height: 1, rawValueToMeters: 0.001, normDepthBufferFromNormView: { matrix: identity }
       } : null
-    });
+    };
+    tick(10, tracked);
     expect(draw).toBeUndefined();
     tick(20, { getViewerPose: () => ({ views }) });
     expect(observed).toEqual([true, false, false, false]);
     expect(gl.deleteTexture).toHaveBeenCalledTimes(1);
     expect(gl.drawArrays).toHaveBeenCalledTimes(1);
+    tick(30, tracked);
+    hide();
+    expect(runtime.lastSample).toBeNull();
+    expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
   } finally {
     await runtime.exit();
   }
+  expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
+});
+
+it("drops the pooled upload on corrupt frames and when switching to native depth", () => {
+  const pass = createXRDepthOcclusion();
+  const gl = recordingGL();
+  pass.forEye([cpu], eye)!(gl, false);
+  const truncated = { ...cpu, width: 2 };
+  expect(readXRDepthMeters(truncated, 0, 0)).toBeNull();
+  expect(pass.forEye([truncated], eye)).toBeUndefined();
   expect(gl.deleteTexture).toHaveBeenCalledTimes(1);
+  pass.forEye([cpu], eye)!(gl, false);
+  const texture = { native: true };
+  pass.forEye([{ ...cpu, data: null, texture }], eye)!(gl, true);
+  expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
+  pass.dispose();
+  expect(gl.deleteTexture).not.toHaveBeenCalledWith(texture);
+});
+
+it("decodes one-metre stereo occluders for near and far card interiors", () => {
+  const width = 12, height = 8;
+  for (const side of ["left", "right"] as const) {
+    const transform = identity.slice();
+    if (side === "right") { transform[0] = -1; transform[12] = 1; }
+    const data = new Uint16Array(width * height);
+    for (let i = 0; i < data.length; i++) if ((i % width < width / 2) === (side === "left")) data[i] = 1000;
+    const sample = { ...cpu, eye: side, data, width, height, transform };
+    for (let i = 0; i < data.length; i++) {
+      const real = readXRDepthMeters(sample, (i % width + 0.5) / width, (Math.floor(i / width) + 0.5) / height);
+      expect(0.5 < (real ?? Infinity)).toBe(true);
+      expect(2 < (real ?? Infinity)).toBe(i % width >= width / 2);
+    }
+  }
 });

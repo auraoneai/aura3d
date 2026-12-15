@@ -90,6 +90,7 @@ export { IndexBuffer } from "./IndexBuffer";
 export { Geometry, computeBounds } from "./Geometry";
 export { GeometryAttribute } from "./geometry/GeometryAttribute";
 export type { GeometryAttributeData, GeometryAttributeSource } from "./geometry/GeometryAttribute";
+export type { ObjectLoaderGeometryJSON } from "./geometry/ObjectLoaderGeometry";
 export type { BoundingSphere3, GeometryJSON } from "./geometry/GeometryOps";
 export type { Bounds3, BoxGeometryOptions, CapsuleGeometryOptions, CylinderGeometryOptions, GeometryDrawRange, GeometryGroup, GeometryMorphTarget, PlaneGeometryOptions, ScreenSpaceLineSegment, TorusGeometryOptions, UVSphereGeometryOptions } from "./Geometry";
 export { createPrimitiveGeometry, clearPrimitiveGeometryCache, primitiveGeometryCacheSize } from "./geometry/Primitives";
@@ -155,6 +156,7 @@ export { blendQueueForState, blendStateIsTransparent, blendModeDefaultDepthWrite
 export type { BlendQueue } from "./BlendModes";
 export { ResolutionGovernor, RESOLUTION_GOVERNOR_STEP, RESOLUTION_GOVERNOR_DOWN_FACTOR, RESOLUTION_GOVERNOR_UP_FACTOR } from "./ResolutionGovernor";
 export type { ResolutionGovernorOptions } from "./ResolutionGovernor";
+export { CanvasTarget, XRRenderTarget } from "./DisplayTargets";
 export { resolveCanvasPixelRatio, resolveCanvasContextAttributes, watchDevicePixelRatio } from "./renderer/PixelRatio";
 export type { AuraResolutionOptions, AuraCanvasContextAttributes } from "./renderer/PixelRatio";
 export { applyMorphTargets, computeMorphTargetEnvelopeBounds, computeMorphTargetWeightedBounds } from "./MorphTarget";
@@ -1520,3 +1522,5 @@ export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWeb
 export { onShaderFailure } from "./ShaderFailures";
 export type { ShaderFailureListener } from "./ShaderFailures";
 export { TileShadowNode, TileShadowNodeHelper, type TileShadowAtlas, type TileShadowGraph, type TileShadowKey } from "./shadows/TileShadowNode";
+export type { ComputeDispatchReceipt } from "./compute/types.js";
+export { createTextureSimulation, type SimulationVariable, type TextureSimulation } from "./compute/TextureSimulation.js";

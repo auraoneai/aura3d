@@ -31,6 +31,7 @@ export interface AuraXRButtonOptions {
    * may omit it), so a plain `AuraApp` is accepted here and a missing runtime throws a clear error.
    */
   readonly app: { readonly xr?: AuraXRRuntime | undefined };
+  /** Defaults to auto, trying immersive AR before VR. An explicit mode overrides modePreference. */
   readonly mode?: AuraXRMode | "auto";
   readonly modePreference?: readonly AuraXRMode[];
   readonly sessionInit?: AuraXRSessionInit;
@@ -57,12 +58,13 @@ const modeName = (mode: AuraXRMode): string => (mode === "immersive-ar" ? "AR" :
  */
 export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle {
   const modes: readonly AuraXRMode[] = options.mode && options.mode !== "auto" ? [options.mode]
-    : options.modePreference ?? (options.mode === "auto" ? ["immersive-ar", "immersive-vr"] : ["immersive-vr"]);
+    : options.modePreference ?? ["immersive-ar", "immersive-vr"];
   let mode = modes[0] ?? "immersive-vr";
   let revision = 0;
   const documentLike = options.document ?? (globalThis.document as unknown as AuraXRButtonDocumentLike | undefined);
   if (!documentLike) throw new Error("xr.button requires a DOM document (pass `document` outside a browser).");
   const element = documentLike.createElement("button");
+  element.setAttribute("type", "button");
   Object.assign(element.style, {
     position: "absolute",
     bottom: "20px",
@@ -86,7 +88,7 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
 
   const render = (next: AuraXRButtonState, title = ""): void => {
     state = next;
-    const kind = modeName(mode);
+    const kind = modes.length !== 1 && (next === "unsupported" || next === "checking") ? "XR" : modeName(mode);
     element.textContent = options.labels?.[next] ?? {
       checking: `CHECKING ${kind}`, ready: `ENTER ${kind}`, presenting: "STOP", unsupported: `${kind} NOT SUPPORTED`
     }[next];
@@ -124,7 +126,11 @@ export function createXRButton(options: AuraXRButtonOptions): AuraXRButtonHandle
     const check = ++revision;
     void xr.enter(mode, options.sessionInit).then((result) => {
       if (disposed || check !== revision || result.started || xr.isPresenting) return;
-      render(result.reason === "unsupported" || result.reason === "no-webxr" ? "unsupported" : "ready", result.message ?? "");
+      // Entry consumes the runtime's support preflight. Re-arm it before
+      // accepting a retry so requestSession stays in the click gesture.
+      void refresh().then(() => {
+        if (!disposed && revision === check + 1 && state === "ready") element.title = result.message ?? "";
+      });
     });
   };
   element.addEventListener("click", onClick);
