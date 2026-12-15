@@ -35,6 +35,8 @@ import type { TemporalIdentity } from "./velocity";
  * ```
  */
 export interface RenderItem {
+  /** Local edge endpoints and two face controls, evaluated separately for each view. */
+  readonly conditionalLine?: import("../forward/ConditionalLine").ConditionalLine;
   readonly geometry: Geometry;
   readonly material?: RenderMaterial;
   /**

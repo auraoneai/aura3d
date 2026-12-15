@@ -1,0 +1,76 @@
+import type { AuraCustomMaterialSpec } from "../nodes/types.js";
+import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+
+type StagePair = { readonly vertex: string; readonly fragment: string };
+export type RawMaterialOptions = Pick<AuraCustomMaterialSpec, "uniforms" | "depthTest" | "depthWrite" | "side" | "transparent" | "blending"> & {
+  readonly glsl: StagePair;
+  readonly wgsl: StagePair;
+  /** Attribute name to explicit location, identical in both backends. */
+  readonly attributes: Readonly<Record<string, number>>;
+};
+
+const types: Record<string, [string, string]> = {
+  f32: ["float", "f32"], i32: ["int", "i32"], u32: ["uint", "u32"],
+  vec2: ["vec2", "vec2<f32>"], vec3: ["vec3", "vec3<f32>"], vec4: ["vec4", "vec4<f32>"],
+  color3: ["vec3", "vec3<f32>"], mat4: ["mat4", "mat4x4<f32>"]
+};
+const uncomment = (source: string) => source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, " ");
+function fail(reason: string): never {
+  throw new AuraRuntimeError("invalid-material-spec", `material.raw: ${reason}`);
+}
+
+/** Validate declarations on scratch strings. Only the original sources reach the renderer. */
+export function assertRawShader(spec: AuraCustomMaterialSpec): void {
+  if (spec.defines || spec.patch || spec.fog || spec.receiveShadow || spec.castShadow ||
+      "graphDepth" in spec || "graphStorage" in spec || "graphSkinning" in spec) fail("raw stages cannot request source generation");
+  const attributes = spec.rawAttributes;
+  if (!attributes || typeof attributes !== "object" || Array.isArray(attributes) || !("a_position" in attributes)) fail("provide an explicit a_position layout");
+  if (!spec.glsl.vertex || !spec.wgsl?.vertex || !spec.wgsl.fragment) fail("both backends require vertex and fragment stages");
+  const vertex = uncomment(spec.glsl.vertex), fragment = uncomment(spec.glsl.fragment);
+  const gpu = { vertex: uncomment(spec.wgsl.vertex), fragment: uncomment(spec.wgsl.fragment) };
+  for (const stage of [vertex, fragment]) {
+    if (!/^\s*#version\s+300\s+es\b/.test(stage) || stage.match(/\bvoid\s+main\s*\(/g)?.length !== 1) fail("each GLSL stage needs #version 300 es and one main");
+  }
+  if (!/@vertex\b/.test(gpu.vertex) || !/@fragment\b/.test(gpu.fragment)) fail("missing WGSL entry point");
+  const locations = new Set<number>();
+  const declarations = [...vertex.matchAll(/layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*in\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)\s*;/g)];
+  if (declarations.length !== Object.keys(attributes).length) fail("GLSL input count differs from attributes");
+  for (const [name, location] of Object.entries(attributes)) {
+    if (!Number.isSafeInteger(location) || location < 0 || locations.has(location)) fail(`invalid or duplicate location for ${name}`);
+    locations.add(location);
+    const declaration = declarations.find(match => match[3] === name && Number(match[1]) === location);
+    if (!declaration || !new RegExp(`@location\\s*\\(\\s*${location}\\s*\\)`).test(gpu.vertex)) fail(`missing input ${name} at location ${location}`);
+  }
+  const declaredUniforms = new Map<string, string>();
+  for (const source of [vertex, fragment]) {
+    const seen = new Set<string>();
+    const declarations = [...source.matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)\s*;/g)];
+    if (declarations.length !== (source.match(/\buniform\b/g)?.length ?? 0)) fail("unsupported GLSL uniform declaration");
+    for (const match of declarations) {
+      const name = match[2]!, type = match[1]!;
+      if (seen.has(name) || (declaredUniforms.has(name) && declaredUniforms.get(name) !== type)) fail(`conflicting GLSL uniform ${name}`);
+      seen.add(name);
+      declaredUniforms.set(name, type);
+    }
+  }
+  const members: string[] = [];
+  for (const [name, uniform] of Object.entries(spec.uniforms ?? {})) {
+    const type = typeof uniform === "string" ? uniform : uniform.type;
+    const pair = types[type];
+    if (!pair || !name.startsWith("u_")) fail("use explicit u_ names and numeric scalar, vector or mat4 uniforms");
+    if (declaredUniforms.get(name) !== pair[0]) fail(`missing GLSL uniform ${name}`);
+    members.push(name + ":" + pair[1]);
+  }
+  if (declaredUniforms.size !== members.length) fail("GLSL declarations differ from the explicit uniform block");
+  // The portable uploader packs numeric fields in declaration order at group 0 binding 0.
+  let found = false;
+  for (const source of Object.values(gpu)) {
+    const compact = source.replace(/\s/g, "");
+    if (!compact.includes("@binding(")) continue;
+    const block = compact.match(/@group\(0\)@binding\(0\)var<uniform>\w+:(\w+);/);
+    if (!members.length || !block || compact.match(/@binding\(/g)?.length !== 1 ||
+        !compact.replace(/,}/g, "}").includes(`struct${block[1]}{${members.join(",")}}`)) fail("WGSL uniform block must match the explicit group 0 binding 0 layout");
+    found = true;
+  }
+  if (members.length && !found) fail("missing WGSL uniform block");
+}

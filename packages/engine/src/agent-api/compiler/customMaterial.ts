@@ -70,6 +70,7 @@ import {
 } from "@aura3d/rendering";
 import type { BlendMode } from "@aura3d/rendering/contracts";
 import { shaderGraphGlslFieldNames } from "@aura3d/rendering/shader-graph";
+import { assertRawShader } from "./rawShader.js";
 import { AuraRuntimeError } from "./errors.js";
 import { applyMaterialRenderOptions, lowerMaterialRenderOptions } from "./materialRenderState.js";
 import { parseAuraColorSrgb } from "../color.js";
@@ -202,13 +203,13 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
   const loweredOwners = new Map<string, string>();
   for (const [name, uniform] of Object.entries(uniforms)) {
     if (!/^[A-Za-z_]\w*$/.test(name)) invalidSpec(owner, `uniform name "${name}" is not a valid identifier`);
-    if (RESERVED_UNIFORM_NAMES.has(name)) {
+    if (spec.rawAttributes === undefined && RESERVED_UNIFORM_NAMES.has(name)) {
       invalidSpec(owner, `uniform name "${name}" is reserved for a generated built-in`);
     }
     // The authored name is lowered to `u_<name>`, so `time` becomes the
     // prelude's own `u_time` and would fail GLSL compile with a redefinition.
     const lowered = name.startsWith("u_") ? name : `u_${name}`;
-    if (builtinLoweredUniformNames().has(lowered)) {
+    if (spec.rawAttributes === undefined && builtinLoweredUniformNames().has(lowered)) {
       invalidSpec(
         owner,
         `uniform "${name}" lowers to "${lowered}", which collides with a generated built-in declaration ` +
@@ -268,6 +269,7 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
   if (spec.blending === "custom" && spec.blendEquation === undefined) {
     invalidSpec(owner, "blending \"custom\" needs blendEquation: { equation, src, dst } — or use normal/additive/subtractive/multiply");
   }
+  if (spec.rawAttributes !== undefined) assertRawShader(spec as unknown as AuraCustomMaterialSpec);
   // r187 parity (s04): depthFunc, polygonOffset, colorWrite, stencil and blendEquation are validated here, at the builder.
   try { lowerMaterialRenderOptions(spec, owner); } catch (error) { invalidSpec(owner, error instanceof Error ? error.message.replace(`${owner}: `, "") : String(error)); }
   const transparent = spec.transparent === true || (spec.blending !== undefined && spec.blending !== "normal") || spec.blendEquation !== undefined;
@@ -903,6 +905,7 @@ const normalizeHashableValue = (value: unknown): unknown => {
 /** FNV-1a over the canonical spec — identical specs share one program cache entry. */
 export function customMaterialCacheKey(spec: AuraCustomMaterialSpec): string {
   const canonical = stableSpecStringify({
+    ...(spec.rawAttributes ? { rawAttributes: spec.rawAttributes } : {}),
     glsl: spec.glsl,
     wgsl: spec.wgsl ?? null,
     graphDepth: graphDepthOf(spec) ?? null,
@@ -1158,18 +1161,19 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     const uniforms = lowerUniforms(spec);
     const graphStorage = graphStorageOf(spec);
     const includes = bakeIncludes(spec.patch);
-    const vertexSource = modernizeVertexAttributes(spec.glsl.vertex ?? DEFAULT_GLSL_VERTEX);
-    const customAttributes = declaredCustomAttributes(vertexSource);
-    const graphAttributes = declaredGraphAttributes(vertexSource);
-    const tslAttributes = declaredTslAttributes(vertexSource);
-    const glslVertex = injectPreamble(
+    const raw = spec.rawAttributes;
+    const vertexSource = raw ? spec.glsl.vertex! : modernizeVertexAttributes(spec.glsl.vertex ?? DEFAULT_GLSL_VERTEX);
+    const customAttributes = raw ? [] : declaredCustomAttributes(vertexSource);
+    const graphAttributes = raw ? [] : declaredGraphAttributes(vertexSource);
+    const tslAttributes = raw ? [] : declaredTslAttributes(vertexSource);
+    const glslVertex = raw ? vertexSource : injectPreamble(
       adapterPreprocessor.preprocess(vertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
       vertexPreamble(uniforms, vertexSource),
       "vertex"
     );
-    const fogged = withSceneFog(spec, withShadowInclude(spec), graphAttributes.length > 0);
+    const fogged = raw ? { source: spec.glsl.fragment, applied: false } : withSceneFog(spec, withShadowInclude(spec), graphAttributes.length > 0);
     const fragmentSource = fogged.source;
-    const glslFragment = injectPreamble(
+    const glslFragment = raw ? fragmentSource : injectPreamble(
       adapterPreprocessor.preprocess(fragmentSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
       fragmentPreamble(uniforms, fragmentSource),
       "fragment"
@@ -1178,7 +1182,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       glsl: { vertex: glslVertex, fragment: glslFragment },
       ...(spec.wgsl
         ? {
-          wgsl: {
+          wgsl: raw ? { raw: true, vertex: spec.wgsl.vertex!, fragment: spec.wgsl.fragment! } : {
             vertex: wgslStage(spec.wgsl.vertex, DEFAULT_WGSL_VERTEX, spec.patch),
             fragment: wgslStage(spec.wgsl.fragment, "", spec.patch),
             ...(graphStorage ? { storageBindings: graphStorage.forwardLayouts } : {})
@@ -1194,11 +1198,11 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       sources,
       uniforms,
       renderState: customRenderState(spec),
-      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes, ...tslAttributes])],
+      requiredAttributes: raw ? Object.keys(raw) : [...new Set(["a_position", ...customAttributes, ...graphAttributes, ...tslAttributes])],
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
       ...(graphAttributes.length && graphDepthOf(spec) ? { graphDisplaced: true } : {}),
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
-      ...(/^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
+      ...(!raw && /^\s*\/\/ @aura3d-graph-lighting:metallic-roughness\s*$/m.test(vertexSource) ? { graphLightingModel: "metallic-roughness" as const } : {})
     });
     this.graphShadowTemplate = graphAttributes.length ? fullSources : undefined;
     this.fogUnapplied = spec.fog === true && !fogged.applied;

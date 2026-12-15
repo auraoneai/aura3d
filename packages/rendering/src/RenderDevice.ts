@@ -131,6 +131,8 @@ export type NativeShaderStorageLayout = {
 );
 
 export interface NativeShaderStages {
+  /** Complete authored stages with explicit bindings. */
+  readonly raw?: boolean;
   readonly vertex: string;
   readonly fragment: string;
   readonly storageBindings?: readonly NativeShaderStorageLayout[];

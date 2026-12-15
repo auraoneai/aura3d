@@ -105,6 +105,8 @@ export class ShaderLibrary {
 
   compileSource(name: string, options: ShaderPreprocessOptions = {}): CompiledShaderSource {
     const shader = this.get(name);
+    if (shader.webgpu?.raw) return { label: name, marker: shader.marker, vertex: shader.vertex, fragment: shader.fragment,
+      webgpu: shader.webgpu, portableBindings: shader.portableBindings };
     // Include precedence (lowest → highest): global `registerShaderChunk`
     // chunks, this library's own chunks (built-ins + registerChunk), then
     // per-call `options.includes` — the SH-09 patch map lands in the last tier
@@ -169,7 +171,7 @@ export class ShaderLibrary {
     if (!shader.vertex.includes(shader.marker) || !shader.fragment.includes(shader.marker)) {
       throw new Error(`Shader ${shader.name} must include marker ${shader.marker} in both stages`);
     }
-    if (shader.webgpu && (!shader.webgpu.vertex.includes(shader.marker) || !shader.webgpu.fragment.includes(shader.marker))) {
+    if (shader.webgpu && !shader.webgpu.raw && (!shader.webgpu.vertex.includes(shader.marker) || !shader.webgpu.fragment.includes(shader.marker))) {
       throw new Error(`Shader ${shader.name} must include marker ${shader.marker} in both WebGPU stages`);
     }
     if ((shader.webgpu === undefined) !== (shader.portableBindings === undefined)) {
@@ -607,10 +609,17 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    float storedDepth = texture(u_shadowMapTexture, uv + offset).r;
+    vec4 moments = texture(u_shadowMapTexture, uv + offset);
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
-    shadowed += (receiverDepth > storedDepth ? 1.0 : 0.0) * weight;
+    float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
+    if (moments.a < 0.0) {
+      float gap = max(0.0, receiverDepth - (moments.r + moments.b));
+      float variance = max(moments.g * moments.g, 1e-8);
+      float bleed = clamp(-moments.a - 1.0, 0.0, 0.99);
+      occluded = 1.0 - clamp((variance / (variance + gap * gap) - bleed) / (1.0 - bleed), 0.0, 1.0);
+    }
+    shadowed += occluded * weight;
     totalWeight += weight;
   }
   float occlusion = totalWeight > 0.0 ? shadowed / totalWeight : 0.0;

@@ -196,5 +196,14 @@ export function fat(options: AuraFatLineOptions): AuraNodeBuilder<AuraLineNode> 
   return new AuraNodeBuilder(lineNode("fat", options, 2, "lines.fat"));
 }
 
+/** LDraw-style conditional segments. Each endpoint pair has a pair of control points. */
+export function conditional(options: Omit<AuraLineOptions, "dashed" | "dashSize" | "gapSize" | "dashOffset"> &
+  { readonly controls: AuraLinePositionsInput }): AuraNodeBuilder<AuraLineNode> {
+  const node = lineNode("segments", options, 2, "lines.conditional");
+  const controls = normalizeLinePositions(options.controls, 2, "lines.conditional controls");
+  if (controls.length !== node.positions.length) throw new Error("lines.conditional requires two controls per segment");
+  return new AuraNodeBuilder<AuraLineNode>({ ...node, controls });
+}
+
 /** `lines.*` namespace (SG-06/AD-08). */
-export const lines = { line, loop, segments, fat } as const;
+export const lines = { line, loop, segments, fat, conditional } as const;

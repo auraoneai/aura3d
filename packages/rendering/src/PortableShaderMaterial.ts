@@ -301,12 +301,12 @@ export class PortableShaderMaterial extends Material {
   constructor(options: PortableShaderMaterialOptions) {
     const shaderKey = portableShaderKey(options.name);
     const uniforms = snapshotPortableUniforms(options.uniforms ?? []);
-    const marker = `@aura3d-portable:${shaderKey}`;
+    const marker = options.sources.wgsl?.raw ? "main" : `@aura3d-portable:${shaderKey}`;
     const diagnostics = validatePortableShaderSources(options.sources, uniforms, marker);
     if (diagnostics.length > 0) throw new PortableShaderCompilationError(diagnostics);
     const bindings = portableBindings(options.sources, uniforms);
     const requiredAttributes = options.requiredAttributes ?? ["a_position"];
-    const needsNormal = /^\s*#define\s+A3D_REQUIRES_VERTEX_NORMAL\s+1\s*$/m.test(options.sources.glsl.vertex);
+    const needsNormal = !options.sources.wgsl?.raw && /^\s*#define\s+A3D_REQUIRES_VERTEX_NORMAL\s+1\s*$/m.test(options.sources.glsl.vertex);
     super({
       name: options.name,
       shaderKey,
@@ -422,6 +422,7 @@ export class PortableShaderMaterial extends Material {
 
   /** Replaces both backend stages atomically; the renderer recompiles on its next draw. */
   hotReload(sources: PortableShaderSources): void {
+    if (sources.wgsl?.raw || this.sourcesValue.wgsl?.raw) throw new Error("Rebuild raw stages with their explicit layout");
     if (this.disposed) throw new Error(`Material ${this.name} is disposed`);
     const uniforms = this.uniformSchema.map((descriptor) => ({ ...descriptor, value: this.getRecursiveParameter(descriptor.name)! }));
     const diagnostics = validatePortableShaderSources(sources, uniforms, this.marker);
@@ -494,6 +495,8 @@ export class PortableShaderMaterial extends Material {
    * global shader-source registry so the renderer-owned library resolves it.
    */
   protected sourcePair(sources: PortableShaderSources, bindings: readonly PortableShaderBinding[] = this.bindings): ShaderSourcePair {
+    if (sources.wgsl?.raw) return { name: this.shaderKey, marker: this.marker, ...sources.glsl,
+      webgpu: sources.wgsl, portableBindings: bindings };
     return {
       name: this.shaderKey,
       marker: this.marker,
@@ -600,9 +603,9 @@ function referencedFrameBindings(sources: PortableShaderSources, uniforms: reado
 }
 
 function portableBindings(sources: PortableShaderSources, uniforms: readonly PortableShaderUniform[]): readonly PortableShaderBinding[] {
-  const frame = referencedFrameBindings(sources, uniforms);
+  const frame = sources.wgsl?.raw ? [] : referencedFrameBindings(sources, uniforms);
   const bindings: PortableShaderBinding[] = [
-    ...BUILTIN_BINDINGS.map((binding) => ({ ...binding })),
+    ...(sources.wgsl?.raw ? [] : BUILTIN_BINDINGS).map((binding) => ({ ...binding })),
     ...frame.filter((binding) => !isFrameTexture(binding.kind)).map((binding) => ({ ...binding })),
     ...uniforms.map(({ name, kind, required, arrayLength, dataType }) => ({
       name, kind: portableKind(kind), required,
@@ -636,11 +639,12 @@ function validatePortableShaderSources(
   const names = new Set<string>();
   for (const uniform of uniforms) {
     if (!/^u_[A-Za-z0-9_]+$/.test(uniform.name)) diagnostics.push(`Uniform ${uniform.name} must be a valid u_-prefixed identifier`);
-    if (names.has(uniform.name) || BUILTIN_BINDINGS.some((binding) => binding.name === uniform.name)) diagnostics.push(`Duplicate or reserved uniform: ${uniform.name}`);
+    if (names.has(uniform.name) || (!sources.wgsl?.raw && BUILTIN_BINDINGS.some((binding) => binding.name === uniform.name))) diagnostics.push(`Duplicate or reserved uniform: ${uniform.name}`);
     if (!sources.wgsl && uniform.kind === "data") diagnostics.push(`GLSL data uniform ${uniform.name} requires a portable WGSL schema`);
     names.add(uniform.name);
     try { portableKind(uniform.kind); } catch (error) { diagnostics.push(error instanceof Error ? error.message : String(error)); }
   }
+  if (sources.wgsl?.raw) return diagnostics;
   const reflected = reflectShaderSources({
     label: "portable-validation",
     marker,

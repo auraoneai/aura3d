@@ -13393,6 +13393,12 @@ function createNativeShaderSources(sources: ShaderSources): {
   readonly generatedPbr?: GeneratedPbrProgram;
   readonly generatedUnlit?: GeneratedUnlitProgram;
 } {
+  if (sources.webgpu?.raw) {
+    const bindings = snapshotPortableBindings(sources.portableBindings ?? []);
+    return { vertex: sources.webgpu.vertex, fragment: sources.webgpu.fragment,
+      entryPoints: [inferWGSLVertexEntryPoint(sources.webgpu.vertex) ?? "vs_main", inferWGSLFragmentEntryPoint(sources.webgpu.fragment) ?? "fs_main"],
+      uniformLayout: bindings.length ? "portable" : "passthrough", portableBindings: bindings };
+  }
   if (sources.webgpu && sources.portableBindings &&
     (sources.portableBindings.length > 0 || sources.webgpu.vertex.includes(PORTABLE_BINDINGS_MARKER) || sources.webgpu.fragment.includes(PORTABLE_BINDINGS_MARKER))) {
     const portableBindings = snapshotPortableBindings(sources.portableBindings);

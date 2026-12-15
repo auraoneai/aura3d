@@ -1,6 +1,7 @@
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
 import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
+import { conditionalLineVisible } from "./forward/ConditionalLine";
 import { Geometry } from "./Geometry";
 import { VertexBuffer } from "./VertexBuffer";
 import { IndexBuffer } from "./IndexBuffer";
@@ -2088,6 +2089,7 @@ export class ForwardPass extends BaseRenderPass {
 
   private drawItemBody(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture, preflight = false): boolean | void {
     let item = sourceItem;
+    if (item.conditionalLine && !conditionalLineVisible(item.conditionalLine, item.modelMatrix, this.options.cameraViewProjectionMatrix)) return;
     // An instanced item with zero instances draws nothing (never a contract throw that blanks the frame).
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return;
     if (item.instanceCount !== undefined && (!Number.isSafeInteger(item.instanceCount) || item.instanceCount < 1)) {
@@ -2519,9 +2521,9 @@ export class ForwardPass extends BaseRenderPass {
     // atlas; generated WebGL retains the depth-comparison sampler.
     const atlas = this.options.shadowMap?.localShadows;
     const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
-    if ((graphRawAtlas || (generated && device.kind === "webgpu")) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
-      // Graph materials read tiles only: on a block-plan frame (texelScale[6], shadows/LocalShadowBlocks.ts) they bind no atlas.
-      if (item.receiveShadow !== false && atlas && activeLocalShadows && !(graphRawAtlas && atlas.texelScale[6] === 1)) {
+    if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f"))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
+      // Block-plan spot matrices already address one tile. Graph point lookups still require six consecutive tiles.
+      if (item.receiveShadow !== false && atlas && activeLocalShadows && !(graphRawAtlas && atlas.texelScale[6] === 1 && atlas.rawTexture?.texture?.format !== "rgba16f")) {
         const raw = atlas.rawTexture;
         if (!raw || !raw.texture || !raw.validate().ok || raw.texture.dimension !== "2d" || raw.sampler.compare !== undefined
           || raw.sampler.minFilter !== "nearest" || raw.sampler.magFilter !== "nearest"
@@ -2541,7 +2543,8 @@ export class ForwardPass extends BaseRenderPass {
       applyForwardLocalShadowUniforms(atlas, item, shader, uniforms);
     }
     applyOutputColorSpaceUniform(this.options.outputColorSpace ?? "srgb", item, shader, uniforms);
-    applyCameraUniforms(this.options.cameraPosition, item, shader, uniforms);
+    const rawStages = baseMaterial instanceof PortableShaderMaterial && baseMaterial.sources.wgsl?.raw;
+    if (!rawStages) applyCameraUniforms(this.options.cameraPosition, item, shader, uniforms);
     applyAlphaCutoffUniform(item, shader, uniforms);
     applyWrinkleUniform(item, shader, uniforms);
     if (this.options.weightedTransparency) {
@@ -2554,17 +2557,17 @@ export class ForwardPass extends BaseRenderPass {
       uniforms.set("u_a3dTransparencyReversedDepth", bindings.reversedDepth);
       uniforms.set("u_a3dTransparencyInputPremultiplied", 0);
     }
-    applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
+    if (!rawStages) applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
       baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial);
     // threejs-parity SH-02: the frame-scoped built-ins `material.custom` shaders
     // may declare (u_time/u_resolution/u_viewMatrix/u_projectionMatrix) — bound
     // only when the program actually reflects them, mirroring applyCameraUniforms.
-    applyCustomShaderFrameUniforms(this.options, this.frameWidth, this.frameHeight, shader, uniforms);
+    if (!rawStages) applyCustomShaderFrameUniforms(this.options, this.frameWidth, this.frameHeight, shader, uniforms);
     if (clippedLine && typeof uniforms.get("u_lineWorldUnits") === "number" && (uniforms.get("u_lineWorldUnits") as number) > 0.5) {
       bindClippedLineRasterCamera(this.options, uniforms);
     }
     // GU47 E-D: `a3d_lights` / sun / hemisphere / fog built-ins for `material.custom` programs (reflection-guarded).
-    if (baseMaterial instanceof PortableShaderMaterial) {
+    if (!rawStages && baseMaterial instanceof PortableShaderMaterial) {
       applyCustomShaderLightingUniforms(this.options, itemFog, shader, uniforms, this.customFrameCache);
       if (baseMaterial.graphLightingModel === "metallic-roughness") {
         applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
@@ -3332,6 +3335,9 @@ export class ForwardPass extends BaseRenderPass {
       { item, pass: "forward", tier, flags, frameContext: this.options.frameContext },
       selective?.enabled && selective.valid ? (feature) => { if (!stockSelectiveFeature(feature)) invalidateSelectiveBloomFrame(selective, "shader-feature"); } : undefined
     ) : {};
+    if (device.kind === "webgl2" && axes.shadows.localShadows && this.options.shadowMap?.localShadows?.rawTexture?.texture?.format === "rgba16f") {
+      selected["a3d.varianceAtlas"] = true;
+    }
     if (selective?.enabled && selective.valid) selected[SELECTIVE_BLOOM_FEATURE] = true;
     // WebGPU: the f_ind alpha tag needs a floating colour target (`validateGeneratedPbrTarget`). A display-space rgba8 scene
     // target (`output.toneMapping: "none"`) refused the whole mount; such a draw keeps its untagged program instead.

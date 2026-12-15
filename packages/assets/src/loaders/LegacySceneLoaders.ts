@@ -23,14 +23,22 @@ export interface LegacySceneOptions extends Model3MFArchiveLimits {
   readonly maxDependencies?: number;
   readonly maxDependencyBytes?: number;
 }
+type LDrawPoint = readonly [number, number, number];
+export interface LDrawEdge {
+  readonly colorCode: string;
+  readonly points: readonly [LDrawPoint, LDrawPoint];
+  readonly controls?: readonly [LDrawPoint, LDrawPoint];
+}
 export interface LegacySceneImport {
+  /** Pass each edge to lines.conditional when controls exist, otherwise lines.segments. */
+  readonly edges?: readonly LDrawEdge[];
   readonly format: "amf" | "3ds" | "vrml" | "ldraw";
   readonly gltf: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
   readonly dependencies: readonly string[];
 }
 export interface LoadedLegacySceneAsset extends GLTFAsset {
-  readonly legacyScene: { readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
+  readonly legacyScene: { readonly edges?: readonly LDrawEdge[]; readonly format: string; readonly diagnostics: readonly string[]; readonly dependencies: readonly string[] };
 }
 
 const DEFAULTS = { maxFileBytes: 32 * 1024 * 1024, maxVertices: 250_000, maxTriangles: 250_000,
@@ -417,7 +425,7 @@ export interface LDrawImportOptions extends LegacySceneOptions {
    * scoped LoadContext policy and verifies external bytes before decoding. */
   readonly resolveDependency?: (name: string, containingDocument: string | undefined, signal?: AbortSignal) => Promise<{ readonly url: string; readonly text: string }>;
 }
-/** LDraw lines 1, 3 and 4, including MPD embedded files and nested external
+/** LDraw lines 1 through 5, including MPD embedded files and nested external
  * parts. The remaining line/meta types are reported instead of invented. */
 export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, options: LDrawImportOptions = {}): Promise<LegacySceneImport> {
   checkAbort(options.signal); const bound=limits(options), root=utf8(inputBytes(input,bound.maxFileBytes)), scene=new SceneBuilder("ldraw",options);
@@ -445,6 +453,7 @@ export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, optio
   // Row-major affine matrices; points are column vectors.
   const identity=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
   const multiply=(a:number[],b:number[])=>Array.from({length:16},(_,i)=>{const row=Math.floor(i/4),col=i%4;return a[row*4]!*b[col]!+a[row*4+1]!*b[4+col]!+a[row*4+2]!*b[8+col]!+a[row*4+3]!*b[12+col]!;});
+  const edges: LDrawEdge[] = [];
   const color=(raw:string,current:string)=>raw==="16"?current:raw;
   const group=(key:string)=>{let g=meshByColor.get(key);if(!g){g={positions:[],indices:[]};meshByColor.set(key,g);}return g;};
   const process=async(source:string,url:string|undefined,matrix:number[],currentColor:string,stack:Set<string>,depth:number):Promise<void>=>{
@@ -484,7 +493,19 @@ export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, optio
           out.positions.push(px*.0004,-py*.0004,-pz*.0004);
         }
         out.indices.push(offset,offset+1,offset+2);if(pointCount===4)out.indices.push(offset,offset+2,offset+3);
-      } else if(type==="2"||type==="5")scene.diagnostics.add("LDRAW_UNSUPPORTED_LINES");
+      } else if (type === "2" || type === "5") {
+        const count = type === "2" ? 2 : 4;
+        if (words.length !== 2 + 3 * count) throw new Error("LDRAW_SYNTAX: invalid edge");
+        vertices += count;
+        if (vertices > bound.maxVertices) throw new RangeError("LDRAW_GEOMETRY_LIMIT: expanded geometry exceeds limit");
+        const point = (index: number): LDrawPoint => {
+          const [x, y, z] = words.slice(index, index + 3).map(v => num(v, "edge coordinate"));
+          const row = (i: number) => num((matrix[i]! * x! + matrix[i + 1]! * y! + matrix[i + 2]! * z! + matrix[i + 3]!) * 0.0004, "transformed edge");
+          return [row(0), -row(4), -row(8)];
+        };
+        edges.push({ colorCode: color(words[1]!, currentColor), points: [point(2), point(5)],
+          ...(type === "5" ? { controls: [point(8), point(11)] as const } : {}) });
+      }
       else scene.diagnostics.add(`LDRAW_UNSUPPORTED_LINE_TYPE_${type}`);
     }
   };
@@ -495,7 +516,11 @@ export async function parseLDraw(input: string | ArrayBuffer | Uint8Array, optio
     const index=scene.materials.length;scene.materials.push({name:`LDraw ${key}`,color:[...rgb,1],doubleSided:true});
     const meshIndex=scene.addMesh({name:`LDraw ${key}`,positions:mesh.positions,indices:mesh.indices,material:index});scene.addNode({name:`LDraw ${key}`,mesh:meshIndex});
   }
-  return scene.result();
+  if (edges.length && !meshByColor.size) {
+    return { format: "ldraw", edges, diagnostics: [...scene.diagnostics], dependencies: [...scene.dependencies],
+      gltf: { asset: { version: "2.0" }, scenes: [{}], scene: 0 } };
+  }
+  return { ...scene.result(), edges };
 }
 
 function archivePath(base: string, raw: string): string {
@@ -557,7 +582,7 @@ abstract class LegacyLoader implements AssetLoader<LoadedLegacySceneAsset> {
     const synthetic=`data:model/gltf+json,${encodeURIComponent(JSON.stringify(parsed.gltf))}`, inner=await this.inner.load({url:synthetic,type:"gltf",signal},new LoadContext({signal}));
     if(signal?.aborted){this.inner.dispose(inner);checkAbort(signal);}
     const loaderDiagnostics={...inner.loaderDiagnostics,features:[...inner.loaderDiagnostics.features,`${this.type}-native-import`],unsupportedFeatures:[...inner.loaderDiagnostics.unsupportedFeatures,...parsed.diagnostics]};
-    const wrapper:LoadedLegacySceneAsset={...inner,url:request.url,legacyScene:{format:parsed.format,diagnostics:parsed.diagnostics,dependencies:parsed.dependencies},get disposed(){return inner.disposed;},loaderDiagnostics,createScene:(opts)=>inner.createScene(opts),toJSON:()=>({...inner.toJSON(),url:request.url,loaderDiagnostics})};
+    const wrapper:LoadedLegacySceneAsset={...inner,url:request.url,legacyScene:{...(parsed.edges ? {edges:parsed.edges} : {}),format:parsed.format,diagnostics:parsed.diagnostics,dependencies:parsed.dependencies},get disposed(){return inner.disposed;},loaderDiagnostics,createScene:(opts)=>inner.createScene(opts),toJSON:()=>({...inner.toJSON(),url:request.url,loaderDiagnostics})};
     this.owned.set(wrapper,inner);
     try {request.onProgress?.({url:request.url,phase:"complete",loadedBytes:bytes.length,totalBytes:bytes.length});} catch(error){this.owned.delete(wrapper);this.inner.dispose(inner);throw error;}
     return wrapper;

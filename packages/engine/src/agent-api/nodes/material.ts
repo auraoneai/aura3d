@@ -4,6 +4,8 @@
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraEditableMaterialParameters, AuraMaterialCapabilityDiagnostics, AuraMaterialCapabilityInput, AuraMaterialInspectorPanel, AuraMaterialSpec, AuraMaterialVisualQAResult, AuraProceduralTextureSpec, AuraSceneNode, AuraTextureRef, AuraToonMaterialOptions, AuraVec3 } from "../nodes/types.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
+import type { RawMaterialOptions } from "../compiler/rawShader.js";
+import { woodNode, type AuraWoodOptions } from "./wood.js";
 import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 import { graphRegistry } from "./graphRegistry.js";
@@ -981,6 +983,17 @@ const DEPTH_PREVIEW_CARRY = {
 } as const;
 
 export const material = /* @__PURE__ */ lazyNamespace(() => ({
+  /** Complete explicit GLSL and WGSL stages. Numeric u_ uniforms use group 0 binding 0 in declaration order. */
+  raw: ({ attributes, ...stages }: RawMaterialOptions): AuraMaterialSpec => {
+    const custom = { ...stages, rawAttributes: { ...attributes } };
+    assertAuraCustomMaterialSpec(custom, "material.raw");
+    return { kind: "custom", custom };
+  },
+
+  /** Solid timber in local space. Use woodNode directly to compose other node materials. */
+  woodNode,
+  wood: (options: AuraWoodOptions = {}): AuraMaterialSpec => nodeMaterial({ colorNode: woodNode(options), backend: "wgsl" }),
+
   /**
    * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
    * is required (GLSL is authoritative — `createAuraApp` mounts WebGL2);

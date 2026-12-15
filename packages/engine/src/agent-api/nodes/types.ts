@@ -3232,6 +3232,8 @@ export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[]
  * `out vec4 outColor;`) and write to it. The GLSL ES 3.00 version directive is added for you.
  */
 export interface AuraCustomMaterialSpec {
+  /** When present, both shader pairs are complete and must pass through unchanged. */
+  readonly rawAttributes?: Readonly<Record<string, number>>;
   readonly glsl: { readonly vertex?: string; readonly fragment: string };
   readonly wgsl?: { readonly vertex?: string; readonly fragment?: string };
   readonly uniforms?: Readonly<Record<string, AuraCustomUniformSpec>>;
@@ -3342,6 +3344,8 @@ export interface AuraLayerMask {
 
 /** SG-06/AD-08 (L6): `lines.line/loop/segments/fat`. Compile → `parity-not-implemented` until L6 lands. */
 export interface AuraLineNode extends AuraTransformSpec {
+  /** Two neighbouring face controls per pair of endpoints. */
+  readonly controls?: readonly AuraVec3[];
   readonly kind: "line";
   readonly line: "line" | "loop" | "segments" | "fat";
   readonly name?: string;

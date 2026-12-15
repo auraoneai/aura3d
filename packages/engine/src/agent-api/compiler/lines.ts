@@ -580,6 +580,10 @@ function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial
   validateLineDashOptions(style, label);
   validateLineStrokeOptions(style, label);
   const dashed = style.dashed === true || (style.dashSize ?? 0) > 0;
+  if (node.controls && (node.line !== "segments" || expandedLineWidth(style) !== undefined || dashed ||
+    normalizeLinePositions(node.controls, 2, label).length !== data.positions.length)) {
+    throw new Error("lines.conditional requires thin segment pairs with matching control points");
+  }
   if (expandedLineWidth(style) !== undefined || dashed) {
     const initialMatrix = modelMatrixFor(node, undefined);
     const geometry = Geometry.screenSpaceLineSegments(withWorldDistances(segmentsList, initialMatrix));
@@ -705,17 +709,27 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
       }
     }
     const materialClipping = materialClippingFor(lineNode, handle);
-    out.addItems([
-      {
-        geometry: record.geometry,
-        material: record.material,
-        ...(materialClipping ? { materialClipping } : {}),
-        modelMatrix,
-        ...(record.material instanceof ScreenSpaceLineMaterial ? { frustumCulled: false } : {}),
-        ...(lineNode.renderOrder === undefined ? {} : { renderOrder: lineNode.renderOrder }),
-        label: record.label
-      } satisfies RenderItem
-    ]);
+    const item = {
+      geometry: record.geometry,
+      material: record.material,
+      ...(materialClipping ? { materialClipping } : {}),
+      modelMatrix,
+      ...(record.material instanceof ScreenSpaceLineMaterial ? { frustumCulled: false } : {}),
+      ...(lineNode.renderOrder === undefined ? {} : { renderOrder: lineNode.renderOrder }),
+      label: record.label
+    } satisfies RenderItem;
+    const controls = lineNode.controls;
+    if (!controls) out.addItems([item]);
+    else {
+      const positions = record.lineData!.positions;
+      if (positions.length !== controls.length) throw new Error("lines.conditional control count changed");
+      const items: RenderItem[] = [];
+      for (let i = 0; i < positions.length; i += 2) {
+        items.push({ ...item, label: `${item.label}.edge.${i / 2}`, castShadow: false,
+          drawRange: { start: i, count: 2 }, conditionalLine: [positions[i]!, positions[i + 1]!, controls[i]!, controls[i + 1]!] });
+      }
+      out.addItems(items);
+    }
   },
   dispose(node) {
     const live = liveLineBindingFor((node as AuraLineNode).runtime);
