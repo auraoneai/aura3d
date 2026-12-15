@@ -54,6 +54,7 @@ project = chromium-gpu-headless
 seconds-per-test = 60
 reason = PRD §4 native-gpu group (WebGPU render/compute, drawing pipelines, splats/volume, worker render) on the GPU probe project. The ACR container has no GPU: adapters are expected to report software or no-data, never physical.
 tests/browser/native-gpu-render-compute.spec.ts
+tests/browser/native-frame-capture.spec.ts tests=2
 tests/browser/native-drawing-pipelines.spec.ts
 tests/browser/native-splats-volume.spec.ts
 tests/browser/native-worker-render.spec.ts
