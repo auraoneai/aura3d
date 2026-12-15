@@ -1,3 +1,4 @@
+import { normalOptions } from "./materials/normalOptions";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
 import { Material, type RenderState } from "./Material";
 import { legacyPhysicalDescriptor, physicalFeatureSet } from "./materials/PhysicalFeatures";
@@ -27,7 +28,8 @@ export interface NormalMappedPBRMaterialOptions {
   readonly emissiveStrength?: number;
   readonly normalTexture: Texture;
   readonly normalSampler?: Sampler;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly renderState?: Partial<RenderState>;
 }
 
@@ -60,10 +62,6 @@ export class NormalMappedPBRMaterial extends Material {
     validateUnit(options.roughness ?? 0.5, "roughness");
     validateNonNegative(options.environmentIntensity ?? DEFAULT_PBR_ENVIRONMENT_INTENSITY, "environmentIntensity");
     validateNonNegative(options.emissiveStrength ?? 1, "emissiveStrength");
-    const normalScale = options.normalScale ?? 1;
-    if (!Number.isFinite(normalScale) || normalScale < 0) {
-      throw new RangeError("PBR normalScale must be finite and non-negative");
-    }
 
     super({
       fog: options.fog,
@@ -102,7 +100,7 @@ export class NormalMappedPBRMaterial extends Material {
           sampler: options.normalSampler,
           required: true
         }),
-        u_normalScale: normalScale,
+        ...normalOptions(options.normalScale, options.normalMapType),
         u_modelViewProjection: identityMatrix(),
         u_normalMatrix: identityMatrix(),
         // P2 instanced-GLB path (muse3jsparity-PRD): zero instances by
@@ -141,6 +139,7 @@ export class NormalMappedPBRMaterial extends Material {
         { name: "u_lightData", kind: "any" },
         { name: "u_normalTexture", kind: "texture2d" },
         { name: "u_normalScale", kind: "float" },
+        { name: "u_normalAxes", kind: "vec4", required: false },
         { name: "u_modelViewProjection", kind: "mat4" },
         { name: "u_normalMatrix", kind: "mat4" },
         { name: "u_instanceMatrices", kind: "any" },

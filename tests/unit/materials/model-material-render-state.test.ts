@@ -62,6 +62,21 @@ describe("imported models: render-state options on the whole model", () => {
     }
   });
 
+  it("resets inherited culling and transparency and resolves each shadow side independently", () => {
+    const sides = { front: "back", back: "front", double: "none" } as const;
+    for (const side of ["front", "back", "double"] as const) {
+      for (const shadowSide of ["front", "back", "double"] as const) {
+        expect(loadedState("Leaf", { materialOverrides: [{ target: "Leaf", side, shadowSide }] }))
+          .toMatchObject({ cullMode: sides[side], shadowCullMode: sides[shadowSide] });
+      }
+    }
+    expect(loadedState("Leaf", { material: material.pbr({ side: "front" }) }, { doubleSided: true }).cullMode).toBe("back");
+    const options = { material: material.pbr({ doubleSided: true, opacity: 0.5 }),
+      materialOverrides: [{ target: "Leaf", doubleSided: false, alphaHash: true }] };
+    expect(loadedState("Leaf", options)).toMatchObject({ cullMode: "back", alphaHash: true, depthWrite: true, blend: false });
+    expect(loadedState("Body", options)).toMatchObject({ cullMode: "none", blend: true });
+  });
+
   it("side and depthWrite override what the file says", () => {
     expect(loadedState("Body", {}).cullMode).toBe("back");
     expect(loadedState("Body", { material: material.pbr({ side: "back" }) }).cullMode).toBe("front");
@@ -218,8 +233,7 @@ describe("imported models: render-state options per material name", () => {
     expect(() => applyModelTintBridge(node({ materialOverrides: [{ target: "Decal", depthFunc: "sometimes" as never }] }))).toThrow(/materialOverrides\[0\].*depthFunc must be one of/);
     expect(() => applyModelTintBridge(node({ material: material.pbr({ stencil: { ref: 999 } }) }))).toThrow(/\.material.*stencil\.ref/);
     expect(() => applyModelTintBridge(node({ materialOverrides: [{ side: "inside" as never }] }))).toThrow(/side must be front, back, or double/);
-    // An option the override does not have is still refused.
-    expect(() => applyModelTintBridge(node({ materialOverrides: [{ alphaHash: true } as never] }))).toThrow(/MODEL_OPTION_UNSUPPORTED.*alphaHash/);
+    expect(() => applyModelTintBridge(node({ materialOverrides: [{ alphaHash: 1 as never }] }))).toThrow(/alphaHash must be a boolean/);
   });
 });
 

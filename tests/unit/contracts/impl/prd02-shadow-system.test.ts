@@ -174,6 +174,34 @@ describe("Prd02ShadowSystem", () => {
     system.dispose();
   });
 
+  it.each([false, true])("culls each cube face, keeps both sides of a seam and clips to range (block=%s)", cubeBlock => {
+    const device = new MockRenderDevice();
+    const system = new Prd02ShadowSystem(device, CONFIG);
+    device.beginFrame(512, 512);
+    try {
+      const draw = (x: number, y: number, z: number) => {
+        const modelMatrix = new Float32Array(identityMat4());
+        modelMatrix.set([x, y, z], 12);
+        const before = device.drawCommands.length;
+        system.update({ camera: plainCamera(), sun: null, casters: [{ ...CASTER, modelMatrix }],
+          localLights: [{ cubeBlock, shadowIndex: 3, kind: "point", position: [0, 0, 0], direction: [0, -1, 0], range: 10 }],
+          flags: FLAGS_ON, tier: TIER });
+        const draws = system.diagnostics().tileDraws.map(tile => tile.draws);
+        expect(draws.reduce((n, count) => n + count, 0)).toBe(device.drawCommands.length - before);
+        return draws;
+      };
+      const axes = [[4,0,0], [-4,0,0], [0,4,0], [0,-4,0], [0,0,4], [0,0,-4]] as const;
+      for (const [i, axis] of axes.entries()) {
+        expect(draw(...axis)).toEqual(axes.map((_, j) => Number(j === i)));
+        for (const [j, other] of axes.entries()) {
+          if (Math.floor(i / 2) === Math.floor(j / 2)) continue;
+          expect(draw(axis[0]+other[0], axis[1]+other[1], axis[2]+other[2])).toEqual(axes.map((_, k) => Number(i === k || j === k)));
+        }
+      }
+      expect(draw(9, 9, 0)).toEqual([0,0,0,0,0,0]);
+    } finally { device.endFrame(); system.dispose(); device.dispose(); }
+  });
+
   it("precompile resolves without a sun/light frame", async () => {
     const device = new MockRenderDevice();
     const system = new Prd02ShadowSystem(device, CONFIG);

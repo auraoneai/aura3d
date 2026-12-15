@@ -27,6 +27,7 @@ import type { AuraInstanceColorTarget, AuraMaterialRimSpec } from "../agent-api/
 import type { AuraModelMaterialOverride } from "../contracts/materials";
 import { parseAuraColor } from "../contracts/sceneGraph";
 import { resolveIridescenceThickness } from "../material-physical/PhysicalMaterialSpec";
+import { importedSlots, applyImportedSlots, type ImportedSlots } from "../agent-api/compiler/importedTextureSlots.js";
 import { applyMaterialStandardSlots, hasMaterialStandardSlots } from "../agent-api/compiler/materialStandardSlots.js";
 
 /** GU47 E-D: a lowered `rim` (linear rgb). Same parameter names as `packages/rendering/src/shaders/chunks/rim.glsl.ts`. */
@@ -76,6 +77,7 @@ export interface TypedGLBActorMaterialOverride {
   readonly wireframe?: boolean;
   /** The model material spec supplying the displacement, alpha and light maps. */
   readonly standardSlots?: AuraMaterialSpec;
+  readonly importedSlots?: ImportedSlots;
 }
 
 /** The material parameter the program generator reads to select the flat-normal variant. */
@@ -258,7 +260,13 @@ function mergeOverride(
   let resolved: TypedGLBActorMaterialOverride | undefined;
   for (const override of overrides) {
     if (override.target && !override.target(materialName)) continue;
+    const previous: ImportedSlots | undefined = resolved?.importedSlots;
     resolved = { ...(resolved ?? {}), ...override };
+    if (previous && override.importedSlots) {
+      resolved = { ...resolved, importedSlots: { ...previous, ...override.importedSlots,
+        texCoords: { ...previous.texCoords, ...override.importedSlots.texCoords },
+        texTransforms: { ...previous.texTransforms, ...override.importedSlots.texTransforms } } };
+    }
   }
   return resolved;
 }
@@ -295,6 +303,12 @@ export function applyMaterialOverrides(
     if (fog !== undefined && !material.disposed && material.fog !== fog) material.setFog(fog);
     setMaterialFlatShading(material, resolved?.flatShading === true);
     if (!material.disposed) setMaterialWireframe(material, resolved?.wireframe === true);
+    if (resolved?.standardSlots?.alphaMap && (resolved.standardSlots.alphaCutoff !== undefined || resolved.standardSlots.alphaMode === "mask")) {
+      material.setParameter("u_alphaCutoff", resolved.standardSlots.alphaCutoff ?? 0.5);
+    } else if (!("u_alphaCutoff" in authored) && material.getParameter("u_alphaCutoff") !== undefined &&
+      material.getParameter("u_alphaMapTexture") !== undefined) {
+      material.setParameter("u_alphaCutoff", 0);
+    }
     applyMaterialStandardSlots(material, resolved?.standardSlots); // r187 parity (s08), written and cleared like the rim
     if (!resolved) continue;
 
@@ -322,6 +336,7 @@ export function applyMaterialOverrides(
       writeToAuthoredKeys(["u_baseColorTextureEnabled"], 0);
       writeToAuthoredKeys(["u_metallicRoughnessTextureEnabled"], 0);
     }
+    if (resolved.importedSlots) applyImportedSlots(material, resolved.importedSlots);
     if (resolved.roughness !== undefined) {
       writeToAuthoredKeys(["u_roughness", "u_roughnessFactor"], resolved.roughness);
     }
@@ -341,7 +356,7 @@ export function applyMaterialOverrides(
       writeToAuthoredKeys(["u_clearcoatRoughnessFactor", "u_clearcoatRoughness"], resolved.clearcoatRoughness);
     }
     if (resolved.envMapIntensity !== undefined) {
-      writeToAuthoredKeys(["u_environmentIntensity", "u_envMapIntensity"], resolved.envMapIntensity);
+      writeToAuthoredKeys(["u_environmentIntensity", "u_envMapIntensity", "u_materialEnvironmentIntensity"], resolved.envMapIntensity);
     }
     if (resolved.opacity !== undefined) {
       if ("u_opacity" in authored || "u_alpha" in authored) writeToAuthoredKeys(["u_opacity", "u_alpha"], resolved.opacity);
@@ -454,9 +469,13 @@ export function lowerModelMaterialOverrides(
   const specRim = authored("rim") ? lowerMaterialRim(spec?.rim) : undefined;
   if (specRim) lowered.push({ rim: specRim });
   // r187 parity (s08): `model(asset, { material: { displacementMap, alphaMap, lightMap } })`.
+  const replacement = importedSlots(spec);
+  if (replacement) lowered.push({ importedSlots: replacement });
   if (spec && hasMaterialStandardSlots(spec)) lowered.push({ standardSlots: spec });
   for (const override of overrides ?? []) {
+    const slots = importedSlots(override);
     lowered.push({
+      ...(slots ? { importedSlots: slots } : {}),
       ...(override.target !== undefined ? { target: targetPredicate(override.target) } : {}),
       ...(override.color !== undefined
         ? override.colorMode === "replace"

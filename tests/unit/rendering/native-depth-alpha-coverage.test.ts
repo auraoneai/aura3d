@@ -94,15 +94,15 @@ describe("standard depth alpha coverage", () => {
     expect(() => prd02DepthWgsl({ ...noSkin, features: { "prd02.depthAlphaMap": 2 } })).toThrow(/metadata/);
     expect(() => prd02DepthVariantDefines({ ...noSkin, features: { "prd02.depthAlphaVertex": "yes" } })).toThrow(/metadata/);
     const hash = { ...noSkin, alphaTest: false, alphaHash: true };
-    expect(() => prd02DepthWgsl(hash)).toThrow(/Alpha-hashed depth/);
+    expect(prd02DepthWgsl(hash).webgpu.fragment).toContain("a3dAlphaHash(input.worldPosition)");
     const library = createLeanCoreShaderLibrary();
     registerPrd02DepthShader(library);
     const device = new MockRenderDevice();
-    try { expect(() => prd02DepthProgram(device, library, hash)).toThrow(/Alpha-hashed depth/); }
+    try { expect(prd02DepthProgram(device, library, hash).reflection.uniforms.has("u_a3dClipModel")).toBe(true); }
     finally { device.dispose(); }
   });
 
-  it("classifies non-opaque blend modes before guarding unsupported shadow hashing", () => {
+  it("hashes explicitly casting non-opaque blend modes in world coordinates", () => {
     const geometry = Geometry.triangle();
     const material = new UnlitMaterial({ renderState: { blendMode: "additive", blend: false } });
     try {
@@ -111,7 +111,7 @@ describe("standard depth alpha coverage", () => {
       expect(prd02ShadowCasterEligible(item)).toBe(true);
       const variant = resolvePrd02ShadowCasterVariant(item, {} as never, {} as never);
       expect(variant.alphaHash).toBe(true);
-      expect(() => prd02DepthWgsl(variant)).toThrow(/Alpha-hashed depth/);
+      expect(prd02DepthWgsl(variant).webgpu.vertex).toContain("output.worldPosition = worldPosition.xyz");
     } finally { geometry.dispose(); material.dispose(); }
   });
 
@@ -121,7 +121,9 @@ describe("standard depth alpha coverage", () => {
     registerPrd02DepthShader(library);
     try {
       for (const map of [undefined, 0, 1] as const) for (const vertex of [false, true]) for (const member of [false, true]) {
-        const selected = prd02DepthVariantForVertexFormat(key(map, vertex, member), format, "webgl2");
+        const base = key(map, vertex, member);
+        const selected = prd02DepthVariantForVertexFormat({ ...base, alphaHash: !member,
+          features: { ...base.features, "prd02.depthInstanceAlpha": !member, "prd02.depthCoverage": member } }, format, "webgl2");
         const source = library.compileSource(PRD02_DEPTH_SHADER_NAME, { defines: prd02DepthVariantDefines(selected) });
         const name = `${map ?? "none"}-${+vertex}-${+member}`;
         const vertexFile = join(directory, `${name}.vert`);

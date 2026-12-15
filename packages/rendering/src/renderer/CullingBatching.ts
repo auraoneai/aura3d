@@ -1,3 +1,4 @@
+import { displacementBounds } from "../materials/displacementBounds";
 // PR 0b-2 carve-out (CONTRACTS.md §3.3) — verbatim move from Renderer.ts; 0 changed logic lines.
 // File: packages/rendering/src/renderer/CullingBatching.ts — owner lane 11.
 
@@ -187,9 +188,9 @@ function explicitRenderItemWorldBounds(item: RenderItem): SceneBounds3 {
   const modelMatrix = toMat4(item.modelMatrix ?? identityMat4(), "modelMatrix", item.label);
   if (item.skinning) {
     const local = skinnedItemLocalBounds(item.geometry, item.skinning);
-    return boundsFromLocal(local, modelMatrix, item.instanceTransforms);
+    return boundsFromLocal(displacementBounds(local, item.material), modelMatrix, item.instanceTransforms);
   }
-  return boundsFromLocal(item.geometry.bounds, modelMatrix, item.instanceTransforms);
+  return boundsFromLocal(displacementBounds(item.geometry.bounds, item.material), modelMatrix, item.instanceTransforms);
 }
 
 function boundsFromLocal(

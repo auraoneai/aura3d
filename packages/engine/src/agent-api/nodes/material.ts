@@ -1,3 +1,4 @@
+import { auraTextureRefTransform } from "../compiler/textures.js";
 import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL, SPECIAL_SURFACE_VERTEX_WGSL } from "./shadowSurface.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 // PRD-04 P2-10 (R15): presets record their defaulted fields via AURA_PRESET_DEFAULTS.
@@ -14,13 +15,14 @@ import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 import { graphRegistry } from "./graphRegistry.js";
 import { importNodeObjects } from "./importNodeObjects.js";
-import { shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
+import { nodeInstance, validateNodeSlots, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterialInspector, proceduralTexture } from "../nodes/materialTools.js";
 import { neon } from "../nodes/neon.js";
 import { createPhysicalMaterialSpec, resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { validateMaterialVisualQA } from "../looks/structuralQA.js";
 import { texture as textureFactory } from "./texture.js";
 import type { FlakeOptions } from "./flakeNormals.js";
+import { copyMaterialSpec } from "./materialCopy.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { causticsMaterial, lightBeamMaterial, strataMaterial } from "./material.visual.js";
 import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
@@ -399,6 +401,9 @@ function bandedToonMaterial(options: AuraToonMaterialOptions): AuraMaterialSpec 
 }
 
 export interface AuraMatcapMaterialOptions {
+  /** Green-channel opacity mask. Uses the handle's UV set, scale, rotation and offset. */
+  readonly alphaMap?: AuraTextureRef;
+  readonly alphaTest?: number;
   readonly map: AuraTextureRef | AuraAssetRef<"texture">;
   readonly color?: AuraColor;
   readonly opacity?: number;
@@ -771,10 +776,49 @@ function matcapMaterialBase(options: AuraMatcapMaterialOptions): AuraMaterialSpe
   if (!options || !options.map) throw new TypeError("material.matcap: map must be a texture handle or typed texture asset");
   if (options.transparent !== undefined && typeof options.transparent !== "boolean") throw new TypeError("material.matcap: transparent must be a boolean");
   const opacity = specialOpacity(options.opacity, "material.matcap");
+  const mask = options.alphaMap;
+  const cutoff = options.alphaTest ?? 0;
+  if (!Number.isFinite(cutoff) || cutoff < 0 || cutoff > 1 || (cutoff > 0 && !mask)) {
+    throw new RangeError("material.matcap: alphaTest must be in [0,1] and requires alphaMap");
+  }
+  if (mask && (mask.kind !== "aura-texture-ref" || mask.colorSpace !== "linear")) throw new TypeError("material.matcap requires a linear alphaMap handle");
+  const uv1 = mask?.channel === 1;
+  const mapping = mask && auraTextureRefTransform(mask);
+  const glsl = mask ? {
+    vertex: (uv1 ? "layout(location = 7) in vec2 a_uv1;\n" : "") + "out vec2 vMaskUv;\n" +
+      SPECIAL_SURFACE_VERTEX_GLSL.replace("void main() {", `void main() { vMaskUv = ${uv1 ? "a_uv1" : "uv"};`),
+    fragment: "in vec2 vMaskUv;\n" + MATCAP_FRAGMENT_GLSL.replace("  outColor = vec4(rgb * matcapColor, sampleColor.a * matcapOpacity);", `
+  float c = cos(alphaMapTextureRotation), s = sin(alphaMapTextureRotation);
+  vec2 maskUv = mat2(c,s,-s,c) * (vMaskUv * alphaMapTextureScale) + alphaMapTextureOffset;
+  float alpha = texture(alphaMapTexture, maskUv).g * matcapOpacity;
+  if (alpha < alphaCutoff) discard;
+  outColor = vec4(rgb * matcapColor, sampleColor.a * alpha);`)
+  } : { vertex: SPECIAL_SURFACE_VERTEX_GLSL, fragment: MATCAP_FRAGMENT_GLSL };
+  const wgsl = mask ? {
+    vertex: SPECIAL_SURFACE_VERTEX_WGSL
+      .replace("struct SpecialVertexOutput {", "struct SpecialVertexOutput { @location(2) maskUv: vec2<f32>,")
+      .replace("a_normal: vec3<f32>)", `a_normal: vec3<f32>, @location(${uv1 ? 7 : 2}) ${uv1 ? "a_uv1" : "a_uv"}: vec2<f32>)`)
+      .replace("output.world =", `output.maskUv = ${uv1 ? "a_uv1" : "a_uv"}; output.world =`),
+    fragment: MATCAP_FRAGMENT_WGSL
+      .replace("fn fs_main(", "fn fs_main(@location(2) maskCoord: vec2<f32>, ")
+      .replace("  return vec4<f32>(rgb * aura.u_matcapColor, sampleColor.a * aura.u_matcapOpacity);", `
+  let c = cos(aura.u_alphaMapTextureRotation);
+  let s = sin(aura.u_alphaMapTextureRotation);
+  let maskUv = mat2x2f(c,s,-s,c) * (maskCoord * aura.u_alphaMapTextureScale) + aura.u_alphaMapTextureOffset;
+  let alpha = textureSample(u_alphaMapTextureTexture, u_alphaMapTextureSampler, maskUv).g * aura.u_matcapOpacity;
+  if (alpha < aura.u_alphaCutoff) { discard; }
+  return vec4<f32>(rgb * aura.u_matcapColor, sampleColor.a * alpha);`)
+  } : { vertex: SPECIAL_SURFACE_VERTEX_WGSL, fragment: MATCAP_FRAGMENT_WGSL };
   return specialMaterial({
-    glsl: { vertex: SPECIAL_SURFACE_VERTEX_GLSL, fragment: MATCAP_FRAGMENT_GLSL },
-    wgsl: { vertex: SPECIAL_SURFACE_VERTEX_WGSL, fragment: MATCAP_FRAGMENT_WGSL },
+    glsl, wgsl,
     uniforms: {
+      ...(mask ? {
+        alphaMapTexture: { type: "texture2d" as const, value: mask },
+        alphaMapTextureScale: { type: "vec2" as const, value: mapping?.scale ?? [1, 1] },
+        alphaMapTextureOffset: { type: "vec2" as const, value: mapping?.offset ?? [0, 0] },
+        alphaMapTextureRotation: { type: "f32" as const, value: mapping?.rotation ?? 0 },
+        alphaCutoff: { type: "f32" as const, value: cutoff }
+      } : {}),
       matcapMap: { type: "texture2d", value: options.map },
       matcapColor: { type: "vec3", value: [...linearRgb(options.color ?? "#ffffff")] },
       matcapOpacity: { type: "f32", value: opacity },
@@ -786,7 +830,7 @@ function matcapMaterialBase(options: AuraMatcapMaterialOptions): AuraMaterialSpe
 }
 
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & Pick<AuraCarriedMaterialOptions, "wireframe"> = {}): AuraMaterialSpec {
+export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraCarriedMaterialOptions, "depthTest" | "depthFunc" | "depthWrite" | "polygonOffset" | "colorWrite" | "stencil" | "wireframe"> = {}): AuraMaterialSpec {
   return carryMaterialRenderOptions("material.depth", options, depthPreviewMaterialBase, DEPTH_PREVIEW_CARRY);
 }
 
@@ -871,20 +915,20 @@ function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptio
 const CARRY_DEPTH_WRITE = { extra: ["depthWrite"] } as const;
 /** `material.toon`: its banded form has neither `depthWrite` nor `side`. */
 const CARRY_DEPTH_WRITE_AND_SIDE = { extra: ["depthWrite", "side"] } as const;
-/**
- * `material.depth` draws a depth preview and needs the standard depth state it was built for; the three options that
- * leave it alone are carried.
- */
+/** Preview range and depth testing are independent. */
 const DEPTH_PREVIEW_CARRY = {
+  extra: ["depthWrite"],
   rejected: {
-    depthTest: "a depth preview is drawn with the depth test on",
-    depthFunc: "a depth preview is drawn with the \"less-equal\" depth function",
     blendEquation: "a depth preview is opaque",
     shadowSide: "a depth preview has no shadow pass of its own"
   }
 } as const;
 
 export const material = /* @__PURE__ */ lazyNamespace(() => ({
+  /** Copy a material specification, retaining live texture and asset handles. */
+  copy: (source: AuraMaterialSpec): AuraMaterialSpec => copyMaterialSpec(source),
+  /** Replace selected options without changing the source or its preset provenance. */
+  with: (source: AuraMaterialSpec, options: Partial<AuraMaterialSpec>): AuraMaterialSpec => copyMaterialSpec(source, options),
   /** Complete explicit GLSL and WGSL stages. Numeric u_ uniforms use group 0 binding 0 in declaration order. */
   raw: ({ attributes, ...stages }: RawMaterialOptions): AuraMaterialSpec => {
     const custom = { ...stages, rawAttributes: { ...attributes } };
@@ -980,10 +1024,14 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    */
   shadow: shadowMaterial,
   graphRegistry,
+  nodeInstance,
   importNodeObjects,
   /** Node material from a persistent graph or the existing TSL expression API. */
   node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & Pick<AuraCarriedMaterialOptions, "wireframe">, renderer?: Renderer): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.node", options, (input = options) => nodeMaterial(applyNodesHandler(input, renderer) ?? input)),
+    carryMaterialRenderOptions("material.node", options, (input = options) => {
+      validateNodeSlots(input);
+      return nodeMaterial(applyNodesHandler(input, renderer) ?? input);
+    }),
 
   /**
    * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or

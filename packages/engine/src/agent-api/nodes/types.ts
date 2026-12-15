@@ -204,6 +204,8 @@ export interface AuraTransformSpec {
 }
 
 export interface AuraMaterialSpec {
+  /** Application metadata. Does not change shader identity. */
+  readonly userData?: Readonly<Record<string, unknown>>;
   /** Uniform graph evaluated by the native points and sprite draw handlers. */
   readonly primitiveGraph?: import("./primitiveGraph.js").PrimitiveGraph;
   readonly name?: string;
@@ -228,6 +230,8 @@ export interface AuraMaterialSpec {
   readonly metalness?: number;
   readonly emissive?: AuraColor;
   readonly emissiveIntensity?: number;
+  /** Default to linear radiance units. legacy-6.0 restores the 1.35 primitive multiplier. */
+  readonly emissiveProfile?: "linear-6.1" | "legacy-6.0";
   readonly opacity?: number;
   /**
    * three.js `side`. `material.pbr` / `material.metal` map `"double"` to `doubleSided: true` and `"front"` to the default; `"back"`
@@ -271,9 +275,13 @@ export interface AuraMaterialSpec {
    * environment map (three's `material.envMap = cubeRenderTarget.texture`).
    * `cubeCamera` names the authored `cameras.cube` node.
    */
-  readonly envMap?: { readonly cubeCamera: string };
+  readonly envMap?: { readonly cubeCamera: string; readonly texture?: never }
+    | { readonly texture: AuraTextureRef; readonly cubeCamera?: never };
+  /** Environment yaw in radians. The same source and mip chain can be shared by many materials. */
+  readonly envMapRotation?: number;
   readonly normal?: AuraMaterialTextureInput;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly roughnessMap?: AuraMaterialTextureInput;
   /** Linear data map modulating the diffuse-lobe roughness. */
   readonly diffuseRoughnessMap?: AuraAssetRef<"texture"> | AuraTextureRef;
@@ -334,6 +342,8 @@ export interface AuraMaterialSpec {
     readonly baseColor?: AuraTextureTransform;
     readonly normal?: AuraTextureTransform;
     readonly metallicRoughness?: AuraTextureTransform;
+    readonly roughness?: AuraTextureTransform;
+    readonly metalness?: AuraTextureTransform;
     readonly diffuseRoughness?: AuraTextureTransform;
     readonly bump?: AuraTextureTransform;
     readonly occlusion?: AuraTextureTransform;
@@ -407,6 +417,12 @@ export interface AuraMaterialSpec {
   readonly depthTest?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthTest"];
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
+  /** Use stable world-space stochastic coverage for translucent surfaces. */
+  readonly alphaHash?: boolean;
+  /** Source RGB is already multiplied by its alpha. */
+  readonly premultipliedAlpha?: boolean;
+  /** Override opacity-based transparent queue selection. Explicit blend mode wins. */
+  readonly transparent?: boolean;
   /** Override the output stage's dither for this surface. Omit to inherit the frame setting. */
   readonly dithering?: boolean;
   /** Set false for display-referred linear colors that bypass exposure and the tone curve. */
@@ -3270,7 +3286,7 @@ export interface AuraTextureLoadOptions {
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
-export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | import("@aura3d/rendering").DepthBindingKind;
+export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | "textureCube" | import("@aura3d/rendering").DepthBindingKind;
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }
@@ -3323,6 +3339,8 @@ export interface AuraCustomMaterialSpec {
   /** Map authored uniform names to validated shader identifiers. */
   readonly uniformAliases?: Readonly<Record<string, string>>;
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
+  /** Default GLSL fragment float precision. Explicit shader declarations take precedence. */
+  readonly precision?: "highp" | "mediump" | "lowp";
   readonly transparent?: boolean;
   readonly depthWrite?: boolean;
   readonly depthTest?: boolean;
@@ -3339,6 +3357,9 @@ export interface AuraCustomMaterialSpec {
    * Honours the light's `shadow` options (cascades, bias, normalBias, filter). GLSL only.
    */
   readonly receiveShadow?: boolean;
+  /** Portable per-light visibility. Call a3dLightVisibility(index, world, normal, screen)
+   * in both fragment stages, with gl_FragCoord.xyz or the WGSL position.xyz. */
+  readonly lightVisibility?: boolean;
   /**
    * GU47 E-D: cast shadows with the author vertex shader. The shadow depth pass then runs this material's
    * `glsl.vertex` (the matrix built-ins carry the light's view-projection) with a depth-only fragment, so vertex
@@ -3346,9 +3367,17 @@ export interface AuraCustomMaterialSpec {
    * (today's behaviour). Whether the node casts at all is still the node's `castShadow`. GLSL only.
    */
   readonly castShadow?: boolean;
+  /** Paired depth fragments. Both stages inherit the visible vertex shader, uniforms and varyings.
+   * Write projected depth in RGB and discard uncovered fragments as in the visible stage. */
+  readonly shadowDepth?: { readonly glsl: string; readonly wgsl: string };
+  /** Point-face override. u_shadowPoint.xyz is the light position, .w is the shadow far plane.
+   * Use radial distance for coverage and preserve projected depth for the atlas comparison. */
+  readonly shadowDistance?: { readonly glsl: string; readonly wgsl: string };
   // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
   /** Draw both sides of a blended triangle in one pass (true) or back then front (false). Defaults to one pass. */
   readonly forceSinglePass?: boolean;
+  readonly dithering?: boolean;
+  readonly toneMapped?: boolean;
   /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
   readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
   /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */

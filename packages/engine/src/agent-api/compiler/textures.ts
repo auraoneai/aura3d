@@ -1,3 +1,5 @@
+import { materialEmission } from "./materialEnergy.js";
+import { packMetalRough } from "./metalRoughPacking.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraAssetRef, AuraMaterialSpec, AuraMaterialTextureInput, AuraPrimitiveNode, AuraProceduralTextureSpec, AuraTextureRef, AuraTextureTransform, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource } from "../nodes/types.js";
@@ -1247,6 +1249,7 @@ export async function upgradeProductionPrimitiveResource(
     for (const slot of nativeExtensionSlots) resolvedExtensionRefs[slot] = nativeHandles[slot];
     for (const [slot, ref] of Object.entries(resolvedExtensionRefs) as [RootExtensionTextureSlot, AuraTextureRef][]) {
       const binding = refBindingFor(`ext:${slot}`, ref)!;
+      if (slot === "bump" && binding.texture.colorSpace !== "linear") slotWarn("bumpMap uses red-channel height and requires linear color space");
       if (needsScalarAtlas && ROOT_SCALAR_ATLAS_SLOTS.includes(slot)) {
         const pixels = auraTextureRefPixels(ref);
         if (!pixels) throw fail(`"${resource.name}" extension slot ${slot}Map texture handle has no CPU-readable pixels for the scalar atlas`);
@@ -1315,43 +1318,13 @@ export async function upgradeProductionPrimitiveResource(
       // built from unreadable pixels would silently drop the authored channel.
       throw fail(`"${resource.name}" uses a texture handle for roughness/metalness whose pixels are not CPU-readable (needs data, ImageBitmap, or canvas source)`);
     }
-    if (roughnessSource ?? metalnessSource ?? roughnessRefPixels ?? metalnessRefPixels) {
-      const base = roughnessSource ?? metalnessSource;
-      const refSize = roughnessRefPixels ?? metalnessRefPixels;
-      const size = base ? { width: base.width, height: base.height } : { width: refSize!.width, height: refSize!.height };
-      const buildCompositedTexture = (): Texture => {
-        const readPixels = (bitmap: ProductionTextureImage | undefined): Uint8Array | undefined => {
-          if (!bitmap) return undefined;
-          const decoded = bitmapRgbaPixels(bitmap);
-          if (decoded.width !== size.width || decoded.height !== size.height) {
-            const context = textureReadbackContext(size.width, size.height);
-            context.drawImage(bitmap, 0, 0, size.width, size.height);
-            return new Uint8Array(context.getImageData(0, 0, size.width, size.height).data);
-          }
-          return decoded.data;
-        };
-        const readRefPixels = (pixels: typeof roughnessRefPixels): Uint8Array | undefined => {
-          if (!pixels) return undefined;
-          if (pixels.width !== size.width || pixels.height !== size.height) {
-            throw fail(`"${resource.name}" roughness/metalness texture handles must match the composite size ${size.width}x${size.height} (got ${pixels.width}x${pixels.height})`);
-          }
-          return pixels.data instanceof Uint8Array ? pixels.data : new Uint8Array(pixels.data.buffer, pixels.data.byteOffset, pixels.data.byteLength);
-        };
-        const composited = compositeMetallicRoughnessPixels(
-          readPixels(roughnessSource) ?? readRefPixels(roughnessRefPixels),
-          readPixels(metalnessSource) ?? readRefPixels(metalnessRefPixels),
-          size.width * size.height
-        );
-        return new Texture({ width: size.width, height: size.height, data: composited, colorSpace: "linear", label: `${resource.name}-metallicroughness` });
-      };
-      metallicRoughnessTexture = (!roughnessRefBinding && !metalnessRefBinding)
-        ? ownShared(
-          `bmp-mr:${getBitmapSourceId(roughnessSource)}:${getBitmapSourceId(metalnessSource)}:${size.width}x${size.height}`,
-          buildCompositedTexture
-        )
-        : own(buildCompositedTexture());
-      slots.push("metallicRoughness");
+    if (roughnessRef?.channel !== undefined && metalnessRef?.channel !== undefined &&
+        roughnessRef.channel !== metalnessRef.channel && spec?.texCoords?.metallicRoughness === undefined) {
+      throw fail("roughness and metalness use different UV sets; specify texCoords.metallicRoughness for the packed map");
     }
+    let proceduralRoughness: ProceduralMaterialTexture | undefined;
+    let proceduralMetalness: ProceduralMaterialTexture | undefined;
+    let proceduralMrKey = "";
     const occlusionRefBinding = refBindingFor("occlusion", intent.occlusionRef ?? nativeHandles.occlusion);
     let occlusionTexture = occlusionRefBinding?.texture ?? (occlusionSource
       ? ownShared(
@@ -1423,23 +1396,11 @@ export async function upgradeProductionPrimitiveResource(
         slots.push("normal");
         noteApplied("normal", "normal");
       }
-      const proceduralRoughness = proceduralSources.roughnessMap;
-      const proceduralMetalness = proceduralSources.metalnessMap;
-      if (!metallicRoughnessTexture && (proceduralRoughness ?? proceduralMetalness)) {
-        const gen = proceduralRoughness ?? proceduralMetalness!;
-        const mrKey = `mr:${proceduralKeys.roughnessMap ?? "-"}:${proceduralKeys.metalnessMap ?? "-"}`;
-        metallicRoughnessTexture = ownShared(mrKey, () => {
-          const composited = compositeMetallicRoughnessPixels(
-            proceduralRoughness?.data,
-            proceduralMetalness?.data,
-            gen.width * gen.height
-          );
-          return new Texture({ width: gen.width, height: gen.height, data: composited, colorSpace: "linear", label: "shared-procedural-metallicroughness" });
-        });
-        slots.push("metallicRoughness");
-        if (proceduralRoughness) noteApplied("roughnessMap", "metallicRoughness");
-        if (proceduralMetalness) noteApplied("metalnessMap", "metallicRoughness");
-      }
+      proceduralRoughness = proceduralSources.roughnessMap;
+      proceduralMetalness = proceduralSources.metalnessMap;
+      proceduralMrKey = `${proceduralKeys.roughnessMap ?? "-"}:${proceduralKeys.metalnessMap ?? "-"}`;
+      if (proceduralRoughness) noteApplied("roughnessMap", "metallicRoughness");
+      if (proceduralMetalness) noteApplied("metalnessMap", "metallicRoughness");
       const proceduralOcclusion = proceduralSources.occlusionMap;
       if (!occlusionTexture && proceduralOcclusion) {
         occlusionTexture = ownShared(`occ:${proceduralKeys.occlusionMap}`, () => new Texture({ width: proceduralOcclusion.width, height: proceduralOcclusion.height, data: proceduralOcclusion.data, colorSpace: "linear", label: "shared-procedural-occlusion" }));
@@ -1455,6 +1416,26 @@ export async function upgradeProductionPrimitiveResource(
       for (const applied of proceduralApplied) {
         resource.textureWarnings.push(`material-procedural-applied ${applied} on "${resource.name}"`);
       }
+    }
+    let metallicRoughnessTextureTransform: AuraTextureTransform | undefined;
+    if (roughnessSource || metalnessSource || roughnessRefPixels || metalnessRefPixels || proceduralRoughness || proceduralMetalness) {
+      const transforms = spec?.texTransforms;
+      const rough = mergedTransform(slotWarn, "roughness", transforms?.roughness, roughnessRefBinding?.transform);
+      const metal = mergedTransform(slotWarn, "metalness", transforms?.metalness, metalnessRefBinding?.transform);
+      const createPacked = () => {
+        const packed = packMetalRough(
+          roughnessSource ? bitmapRgbaPixels(roughnessSource) : roughnessRefPixels ?? proceduralRoughness,
+          metalnessSource ? bitmapRgbaPixels(metalnessSource) : metalnessRefPixels ?? proceduralMetalness,
+          rough, metal, roughnessRef, metalnessRef
+        );
+        metallicRoughnessTextureTransform = mergedTransform(slotWarn, "metallicRoughness", transforms?.metallicRoughness, packed.transform);
+        return new Texture({ width: packed.width, height: packed.height, data: packed.data, colorSpace: "linear", label: "shared-metallicroughness" });
+      };
+      metallicRoughnessTextureTransform = transforms?.metallicRoughness;
+      metallicRoughnessTexture = roughnessRefBinding || metalnessRefBinding || rough || metal
+        ? own(createPacked())
+        : ownShared(`bmp-mr:${getBitmapSourceId(roughnessSource)}:${getBitmapSourceId(metalnessSource)}:${proceduralMrKey}`, createPacked);
+      slots.push("metallicRoughness");
     }
     if (slots.length === 0) throw fail(`no texture resolved for "${resource.name}"`);
     // M2 streaming table: resident bytes from the decoded sources (base +
@@ -1532,7 +1513,7 @@ export async function upgradeProductionPrimitiveResource(
       emissiveColor: spec?.emissive
         ? [scalars.emissiveColor[0], scalars.emissiveColor[1], scalars.emissiveColor[2]]
         : emissiveTexture ? [1, 1, 1] : [scalars.emissiveColor[0], scalars.emissiveColor[1], scalars.emissiveColor[2]],
-      emissiveStrength: Math.max(0, spec?.emissiveIntensity ?? (spec?.emissive || emissiveTexture ? 1.35 : 0)),
+      emissiveStrength: materialEmission(spec, !!emissiveTexture),
       occlusionStrength: clamp01(spec?.occlusionStrength ?? 1),
       clearcoatFactor: scalars.clearcoat,
       clearcoatRoughnessFactor: clamp01(spec?.clearcoatRoughness ?? 0.34),
@@ -1571,13 +1552,14 @@ export async function upgradeProductionPrimitiveResource(
         normalTexture,
         normalSampler: normalRefBinding?.sampler ?? slotSamplerFor("normal"),
         normalScale: spec?.normalScale ?? 1,
+        normalMapType: spec?.normalMapType,
         ...(mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)
           ? { normalTextureTransform: mergedTransform(slotWarn, "normal", spec?.texTransforms?.normal, normalRefBinding?.transform)! } : {})
       } : {}),
       ...(metallicRoughnessTexture ? {
         metallicRoughnessTexture,
         metallicRoughnessSampler: slotSamplerFor("metallicRoughness"),
-        metallicRoughnessTextureTransform: spec?.texTransforms?.metallicRoughness
+        metallicRoughnessTextureTransform
       } : {}),
       ...(occlusionTexture ? {
         occlusionTexture,

@@ -15,6 +15,11 @@ vec3 a3dFlatNormal(vec3 pos) {
 #ifdef USE_NORMAL_MAP
 uniform sampler2D u_normalMap;
 uniform float u_normalScale;
+uniform vec4 u_normalAxes;
+in mat3 v_objectNormalBasis;
+vec2 a3dNormalGains() {
+  return vec2(u_normalScale, u_normalAxes.y > 0.5 ? u_normalAxes.x : u_normalScale);
+}
 // three r185 perturbNormal2Arb: screen-space derivative tangent frame.
 // The source note above records the prior fallback. This implementation solves
 // the transformed UV Jacobian directly. T and B follow increasing U and V;
@@ -68,7 +73,7 @@ vec3 a3dTangentNormal(vec3 pos, vec3 surfaceNormal, vec2 mapUv) {
   if (abs(handedness) <= 0.000001 * length(bitangentDirection)) return normal;
   vec3 bitangent = bitangentAxis * (handedness < 0.0 ? -1.0 : 1.0);
 
-  sampled.xy *= u_normalScale;
+  sampled.xy *= a3dNormalGains();
   float sampleMagnitude = max(max(abs(sampled.x), abs(sampled.y)), abs(sampled.z));
   if (!(sampleMagnitude > 0.0)) return normal;
   sampled /= sampleMagnitude;

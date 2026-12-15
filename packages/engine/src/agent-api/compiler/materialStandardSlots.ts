@@ -24,7 +24,7 @@ export const MATERIAL_LIGHT_MAP_INTENSITY_PARAM = "u_lightMapIntensity";
 /** The spec options this module lowers. */
 export const MATERIAL_STANDARD_SLOT_OPTIONS = ["displacementMap", "displacementScale", "displacementBias", "alphaMap", "lightMap", "lightMapIntensity"] as const;
 
-type SlotSpec = Pick<AuraMaterialSpec, "displacementMap" | "displacementScale" | "displacementBias" | "alphaMap" | "lightMap" | "lightMapIntensity" | "texCoords" | "unlit">;
+type SlotSpec = Pick<AuraMaterialSpec, "displacementMap" | "displacementScale" | "displacementBias" | "alphaMap" | "lightMap" | "lightMapIntensity" | "texCoords" | "unlit" | "envMap" | "envMapRotation" | "envMapIntensity">;
 
 const MAPS: readonly { readonly option: "displacementMap" | "alphaMap" | "lightMap"; readonly param: string; readonly defaultUvSet: 0 | 1 }[] = [
   { option: "displacementMap", param: MATERIAL_DISPLACEMENT_TEXTURE_PARAM, defaultUvSet: 0 },
@@ -35,7 +35,7 @@ const MAPS: readonly { readonly option: "displacementMap" | "alphaMap" | "lightM
 
 /** True when the spec sets one of the three maps. */
 export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
-  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined);
+  return spec !== undefined && (spec.displacementMap !== undefined || spec.alphaMap !== undefined || spec.lightMap !== undefined || spec.envMap?.texture !== undefined || spec.envMapRotation !== undefined);
 }
 
 /**
@@ -44,6 +44,8 @@ export function hasMaterialStandardSlots(spec: SlotSpec | undefined): boolean {
  */
 export function assertMaterialStandardSlots(builder: string, spec: SlotSpec | undefined): void {
   if (!spec) return;
+  if (spec.envMap?.texture !== undefined && !isAuraTextureRef(spec.envMap.texture)) throw new TypeError("envMap.texture requires a texture handle");
+  if (spec.envMapRotation !== undefined && !Number.isFinite(spec.envMapRotation)) throw new RangeError("envMapRotation must be finite");
   for (const { option } of MAPS) {
     const value = spec[option] as unknown;
     if (value === undefined || isAuraTextureRef(value)) continue;
@@ -68,7 +70,7 @@ function handleSignature(ref: AuraTextureRef): string {
 }
 
 function slotSignature(spec: SlotSpec): string {
-  let signature = "";
+  let signature = `${spec.envMap?.texture ? handleSignature(spec.envMap.texture) : "-"};${spec.envMapRotation ?? "-"};${spec.envMapIntensity ?? 1};`;
   for (const { option, defaultUvSet } of MAPS) {
     const ref = spec[option];
     signature += ref === undefined ? "-;" : `${handleSignature(ref)}@${spec.texCoords?.[option] ?? defaultUvSet};`;
@@ -94,10 +96,23 @@ export function applyMaterialStandardSlots(material: Material | undefined, spec:
   if (wanted) assertMaterialStandardSlots("material", spec);
   const signature = wanted ? slotSignature(spec) : "";
   if (previous === signature) return false;
+  const envRef = wanted ? spec.envMap?.texture : undefined;
+  if (envRef) {
+    const { texture, sampler } = resolveAuraTextureRef(envRef);
+    if (texture.dimension !== "cube" && texture.dimension !== "2d") throw new TypeError("envMap.texture requires a cube or equirectangular texture");
+    material.setParameter("u_surfaceEnvironment", new TextureBinding({ name: "u_surfaceEnvironment", texture, sampler }));
+    material.setParameter("u_materialEnvironmentIntensity", spec?.envMapIntensity ?? 1);
+  } else if (material.getParameter("u_surfaceEnvironment")) {
+    material.setParameter("u_surfaceEnvironment", new TextureBinding({ name: "u_surfaceEnvironment" }));
+  }
+  if (spec?.envMapRotation !== undefined || material.getParameter("u_surfaceYaw") !== undefined) {
+    material.setParameter("u_surfaceYaw", wanted ? spec.envMapRotation ?? 0 : 0);
+  }
   for (const { option, param, defaultUvSet } of MAPS) {
     const ref = wanted ? spec[option] : undefined;
     if (ref !== undefined) {
       const binding = resolveAuraTextureRef(ref);
+      if (binding.texture.colorSpace !== "linear") throw new TypeError(`${option} requires a linear texture`);
       material.setParameter(param, new TextureBinding({ name: param, texture: binding.texture, sampler: binding.sampler, transform: binding.transform }));
       material.setParameter(`${param}TexCoord`, spec!.texCoords?.[option] ?? ref.channel ?? defaultUvSet);
     } else if (previous !== undefined && previous !== "") {

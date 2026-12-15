@@ -70,6 +70,9 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_contactShadowMaskViewport", kind: "vec2", required: false },
   { name: "u_contactShadowLightIndex", kind: "float", required: false },
   { name: "u_contactShadowMask", kind: "texture2d", required: false },
+  { name: "u_shadowPoint", kind: "vec4", required: false },
+  { name: "u_shadowPcss", kind: "vec4", required: false },
+  { name: "u_graphCascadePcss", kind: "vec4", arrayLength: 4, required: false },
   { name: "u_shadowMapEnabled", kind: "float", required: false },
   { name: "u_shadowMapMatrix", kind: "mat4", required: false },
   { name: "u_shadowMapStrength", kind: "float", required: false },
@@ -179,6 +182,8 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_prd02IrradianceMin", kind: "vec4", required: false },
   { name: "u_prd02IrradianceMax", kind: "vec4", required: false },
   { name: "u_prd02IrradianceGrid", kind: "vec4", required: false },
+  { name: "u_graphBackdrop", kind: "texture2d", required: false },
+  { name: "u_graphBackdropSize", kind: "vec2", required: false },
   { name: "u_graphGlobalEnvCube", kind: "texture-cube", required: false },
   { name: "u_graphGlobalEnvCubeInfo", kind: "vec4", required: false },
   { name: "u_graphGlobalEnvCubeEncoding", kind: "float", required: false },
@@ -295,6 +300,10 @@ export class PortableShaderCompilationError extends Error {
  * ```
  */
 export class PortableShaderMaterial extends Material {
+  /** A per-fragment graph may become transmissive anywhere in this draw. */
+  get graphTransmission(): boolean {
+    return !!this.graphLightingModel && this.sources.glsl.fragment.includes("uniform sampler2D u_graphBackdrop;");
+  }
   readonly graphLightingModel: "metallic-roughness" | undefined;
   readonly graphMaterial: boolean;
   readonly graphDisplaced: boolean;
@@ -434,7 +443,7 @@ export class PortableShaderMaterial extends Material {
     if (diagnostic) return diagnostic;
     // Keep the existing binding-time rule: unlike optional 2D textures, 3D
     // and depth declarations have no compatible neutral fallback.
-    if ((descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || isDepthBindingKind(descriptor.kind)) && isTextureBinding(value) && !value.texture) {
+    if ((descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || descriptor.kind === "textureCube" || isDepthBindingKind(descriptor.kind)) && isTextureBinding(value) && !value.texture) {
       return `Material uniform ${name} requires a bound ${descriptor.kind} texture`;
     }
     return null;
@@ -577,6 +586,7 @@ function portableShaderKey(name: string): string {
 function portableKind(kind: PortableShaderUniformDescriptor["kind"]): PortableShaderBinding["kind"] {
   switch (kind) {
     case "float": case "i32": case "u32": case "bool": case "vec2": case "vec3": case "vec4": case "mat4": case "data":
+    case "textureCube": return "texture-cube";
     case "texture2d": case "texture2d-array": case "texture3d": return kind;
     case "depth2d": case "depth2d-array": case "depth-cube":
     case "depth2d-compare": case "depth2d-array-compare": case "depth-cube-compare": return kind;
@@ -644,7 +654,7 @@ function referencedFrameBindings(sources: PortableShaderSources, uniforms: reado
     isFrameTexture(binding.kind) && new RegExp(`\\b${binding.name}(?:Texture|Sampler)\\b`).test(source)
   )).map((binding) => {
     if (!cascadeCount) return binding;
-    if (["u_graphCascadeMatrices", "u_graphCascadeParams", "u_graphCascadeTexels"].includes(binding.name)) return { ...binding, arrayLength: cascadeCount };
+    if (["u_graphCascadeMatrices", "u_graphCascadePcss", "u_graphCascadeParams", "u_graphCascadeTexels"].includes(binding.name)) return { ...binding, arrayLength: cascadeCount };
     if (binding.name === "u_graphCascadeSamples") return { ...binding, arrayLength: cascadeCount * 32 };
     return binding;
   });
@@ -713,7 +723,7 @@ function validatePortableShaderSources(
   for (const uniform of uniforms) {
     if (uniform.required !== false && !reflected.uniforms.has(uniform.name)) diagnostics.push(`GLSL is missing schema uniform ${uniform.name}`);
     const expected = uniform.kind === "i32" ? "int" : uniform.kind === "u32" ? "uint" : uniform.kind === "bool" ? "bool"
-      : uniform.kind === "texture2d-array" ? "sampler2DArray" : uniform.kind === "texture3d" ? "sampler3D" : isDepthBindingKind(uniform.kind) ? depthBindings[uniform.kind].glsl : undefined;
+      : uniform.kind === "texture2d-array" ? "sampler2DArray" : uniform.kind === "textureCube" ? "samplerCube" : uniform.kind === "texture3d" ? "sampler3D" : isDepthBindingKind(uniform.kind) ? depthBindings[uniform.kind].glsl : undefined;
     const declared = reflected.uniformDetails.get(uniform.name)?.type;
     if (expected && declared && declared !== expected) diagnostics.push(`GLSL uniform ${uniform.name} must be ${expected} for ${uniform.kind}, got ${declared}`);
     if (uniform.arrayLength !== undefined && declared && reflected.uniformDetails.get(uniform.name)?.arraySize !== uniform.arrayLength) {
@@ -733,9 +743,10 @@ function validatePortableShaderSources(
 }
 
 function portableUniformValueDiagnostic(descriptor: PortableShaderUniformDescriptor, value: RecursiveUniformValue): string | null {
-  if (descriptor.kind === "texture2d" || descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || isDepthBindingKind(descriptor.kind)) {
+  if (descriptor.kind === "texture2d" || descriptor.kind === "texture2d-array" || descriptor.kind === "texture3d" || descriptor.kind === "textureCube" || isDepthBindingKind(descriptor.kind)) {
     if (!isTextureBinding(value)) return `Portable uniform ${descriptor.name} must be ${descriptor.kind}`;
     if (value.texture && descriptor.kind === "texture2d-array" && value.texture.dimension !== "2d-array") return `Portable uniform ${descriptor.name} must be a 2d-array texture`;
+    if (value.texture && descriptor.kind === "textureCube" && value.texture.dimension !== "cube") return `Portable uniform ${descriptor.name} must be a cube texture`;
     if (value.texture && descriptor.kind === "texture3d" && value.texture.dimension !== "3d") return `Portable uniform ${descriptor.name} must be a 3d texture`;
     if (value.texture && isDepthBindingKind(descriptor.kind)) {
       const error = depthBindingError(descriptor.kind, value);

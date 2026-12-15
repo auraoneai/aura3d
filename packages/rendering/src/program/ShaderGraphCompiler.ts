@@ -1,3 +1,5 @@
+import { graphPcssGlsl, graphPcssWgsl } from "../shadows/GraphPcss";
+import { graphSurface, surfaceModel, validateSurface } from "./GraphSurface";
 import { GRAPH_PROBE_GLSL, GRAPH_PROBE_WGSL } from "../shaders/advanced-lighting/graph-probe";
 import { CASCADE_SELECT_GLSL, CASCADE_SELECT_WGSL } from "../shadows/CascadeReceiver";
 import { localFilterGlsl, localFilterWgsl } from "./chunks/local_filter";
@@ -134,7 +136,11 @@ export type ShaderGraphStatement =
  * evaluated per vertex. Native draw controls `pointSize` and `spriteRotation` use uniform f32
  * expressions. `shadowVisibility` scales directional shadow opacity in the fragment stage.
  */
-export type ShaderGraphMaterialOutput = "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position" | "pointSize" | "spriteRotation" | "shadowVisibility";
+export type ShaderGraphMaterialOutput =
+  "specular" | "shininess" | "ramp" | "thickness" | "distortion" | "scale" | "power" | "attenuation" | "scatteringColor" |
+  "clearcoat" | "clearcoatRoughness" | "transmission" | "ior" | "sheen" | "sheenColor" | "sheenRoughness" | "iridescence" | "iridescenceThickness" |
+  "anisotropy" | "specularIntensity" | "specularColor" | "diffuseTransmission" | "diffuseTransmissionColor" | "attenuationColor" | "attenuationDistance" |
+  "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position" | "pointSize" | "spriteRotation" | "shadowVisibility";
 /**
  * A whole shader graph as plain, serializable data: version 1, the stage it is for, its nodes and
  * resources and, for a material graph, which node feeds each surface channel (`outputs`). It holds no
@@ -158,6 +164,7 @@ export type ShaderGraphMaterialOutput = "color" | "normal" | "roughness" | "meta
  * ```
  */
 export interface ShaderGraphDocument {
+  readonly lightingModel?: "basic" | "standard" | "physical" | "lambert" | "phong" | "toon" | "sss";
   readonly version: 1;
   readonly stage: "material" | "compute";
   readonly nodes: readonly ShaderGraphNode[];
@@ -285,6 +292,31 @@ const BUILTINS: Readonly<Record<ShaderGraphBuiltin, ShaderGraphValueType>> = {
 };
 const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphValueType[]>> = {
   color: ["vec3", "vec4"], normal: ["vec3"], roughness: ["f32"], metalness: ["f32"], emissive: ["vec3"], opacity: ["f32"], position: ["vec3"],
+  specular: ["vec3"],
+  shininess: ["f32"],
+  ramp: ["f32"],
+  thickness: ["f32"],
+  distortion: ["f32"],
+  scale: ["f32"],
+  power: ["f32"],
+  attenuation: ["f32"],
+  scatteringColor: ["vec3"],
+  clearcoat: ["f32"],
+  clearcoatRoughness: ["f32"],
+  transmission: ["f32"],
+  ior: ["f32"],
+  sheen: ["f32"],
+  sheenColor: ["vec3"],
+  sheenRoughness: ["f32"],
+  iridescence: ["f32"],
+  iridescenceThickness: ["f32"],
+  anisotropy: ["f32"],
+  specularIntensity: ["f32"],
+  specularColor: ["vec3"],
+  diffuseTransmission: ["f32"],
+  diffuseTransmissionColor: ["vec3"],
+  attenuationColor: ["vec3"],
+  attenuationDistance: ["f32"],
   pointSize: ["f32"], spriteRotation: ["f32"], shadowVisibility: ["f32"]
 };
 const ARITY: Readonly<Record<ShaderGraphOperation, number | "construct" | "dynamic">> = {
@@ -1049,7 +1081,9 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
     if (node.op === "output") add("invalid-scope", `output ${String(node.name)} cannot be read in an output initializer`, node.id);
   });
   const topology = (["pointSize", "spriteRotation", "shadowVisibility"] as const).filter(key => outputValues[key] !== undefined);
-  if (["normal", "metalness", "roughness"].some(key => Object.hasOwn(outputValues, key))) {
+  validateSurface(graph, message => add("invalid-output", message));
+  if (surfaceModel(graph) !== "basic") {
+    if (topology.length) add("invalid-output", "Primitive controls cannot use mesh lighting");
     for (const node of byId.values()) if (node.op === "lightProbeGrid" || (node.op === "input" && Object.hasOwn(LIGHT_INPUTS, node.name!))) {
       add("invalid-output", "Custom scene lighting cannot be combined with automatic metallic-roughness lighting", node.id);
     }
@@ -1459,6 +1493,24 @@ function bindingList(resources: readonly ShaderGraphResource[], stage: ShaderGra
 // represented by the author-lighting chunk and therefore remain unsupported.
 // Both backends use the fixed 64-pixel tiles of ClusteredForwardLighting;
 // dividing by viewport/grid would put the boundary inside partial edge tiles.
+/** Uses the exact same light list, shadow samplers and disabled-resource
+ * stripping as sceneLightVisibilityN in compiled material graphs. */
+export function portableLightVisibility(): { glsl: string; wgsl: string } {
+  return {
+    glsl: GRAPH_DIRECT_GLSL + `
+float a3dLightVisibility(int index, vec3 world, vec3 normal, vec3 screen) {
+  if (index < 0) return 1.0;
+  return auraGraphSampleLight(auraGraphLightList(), index, world, normalize(normal)).visibility;
+}`,
+    wgsl: GRAPH_DIRECT_WGSL + `
+fn a3dLightVisibility(index: i32, world: vec3f, normal: vec3f, screen: vec3f) -> f32 {
+  if (index < 0) { return 1.0; }
+  let list = auraGraphLightList(vec3f(screen.x, aura.u_clusterViewportSize.y - screen.y, screen.z));
+  return auraGraphSampleLight(list, index, world, normalize(normal), screen.xy).visibility;
+}`
+  };
+}
+
 const GRAPH_DIRECT_GLSL = `
 uniform float u_lightCount;
 uniform vec4 u_lightData[96];
@@ -1490,7 +1542,9 @@ uniform float u_shadowMapNormalBias;
 uniform vec2 u_shadowMapTexelSize;
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
+${graphPcssGlsl(false)}
 float auraGraphShadow(vec3 world, vec3 n, vec3 l) {
+  if (u_shadowPcss.x > 0.0) return a3dForwardShadowFactorPcss(world + n * u_shadowMapNormalBias, n);
   if (u_shadowMapEnabled < 0.5) return 1.0;
   vec4 clip = u_shadowMapMatrix * vec4(world + n * u_shadowMapNormalBias, 1.0);
   vec3 projected = clip.xyz / max(clip.w, 0.0001);
@@ -1581,7 +1635,9 @@ vec4 auraGraphCascadeDepth(int cascade, vec2 uv) {
   return vec4(1.0);
 }
 ${CASCADE_SELECT_GLSL}
+${graphPcssGlsl(true)}
 float auraGraphCascadeVisibility(int cascade, vec3 world, vec3 n, vec3 l) {
+  if (u_graphCascadePcss[cascade].x > 0.0) return a3dForwardShadowFactorPcss(cascade, world + n * u_graphCascadeParams[cascade].w, n);
   vec4 params = u_graphCascadeParams[cascade];
   vec4 texel = u_graphCascadeTexels[cascade];
   vec4 clip = u_graphCascadeMatrices[cascade] * vec4(world + n * params.w, 1.0);
@@ -1724,7 +1780,7 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
 }
 // @graph-shadow end local
-vec3 auraGraphDirectLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 base, float rough, float metal) {
+vec3 auraGraphSurfaceLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 base, float rough, float metal, vec3 f0) {
   vec3 h = (v + l) / max(length(v + l), 0.0001);
   float nl = clamp(dot(n, l), 0.0, 1.0);
   float nv = clamp(dot(n, v), 0.0001, 1.0);
@@ -1737,9 +1793,11 @@ vec3 auraGraphDirectLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 base, floa
   float lv = nl * sqrt(max(nv * nv * (1.0 - a2) + a2, 0.0));
   float ll = nv * sqrt(max(nl * nl * (1.0 - a2) + a2, 0.0));
   float visibility = 0.5 / max(lv + ll, 0.00001);
-  vec3 f0 = mix(vec3(0.04), base, metal);
   vec3 f = f0 + (vec3(1.0) - f0) * pow(1.0 - vh, 5.0);
   return (base * (1.0 - metal) * (vec3(1.0) - f) * 0.318309886 + distribution * visibility * f) * radiance * nl;
+}
+vec3 auraGraphDirectLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 base, float rough, float metal) {
+  return auraGraphSurfaceLight(n, v, l, radiance, base, rough, metal, mix(vec3(0.04), base, metal));
 }
 struct AuraGraphLight { vec3 direction; vec3 radiance; float visibility; };
 ivec2 auraGraphLightList() {
@@ -1853,7 +1911,7 @@ fn auraGraph${title}Pcf(uv: vec2<f32>, depth: f32, n: vec3<f32>, l: vec3<f32>) -
 // @graph-shadow end ${kind}`;
 }
 
-const GRAPH_LIGHTING_WGSL = `
+const GRAPH_DIRECT_WGSL = `
 // @graph-shadow begin contact
 fn auraGraphContactShadow(screen: vec2<f32>) -> f32 {
   if (aura.u_contactShadowMaskStrength <= 0.0) { return 1.0; }
@@ -1867,6 +1925,9 @@ fn auraGraphSamplePixel(image: texture_2d<f32>, imageSampler: sampler, pixel: ve
   return textureSampleLevel(image, imageSampler, (vec2<f32>(pixel) + vec2<f32>(0.5)) / size, 0.0);
 }
 fn auraGraphDirectLight(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, radiance: vec3<f32>, base: vec3<f32>, rough: f32, metal: f32) -> vec3<f32> {
+  return auraGraphSurfaceLight(n, v, l, radiance, base, rough, metal, mix(vec3<f32>(0.04), base, metal));
+}
+fn auraGraphSurfaceLight(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, radiance: vec3<f32>, base: vec3<f32>, rough: f32, metal: f32, f0: vec3<f32>) -> vec3<f32> {
   let h = (v + l) / max(length(v + l), 0.0001);
   let nl = clamp(dot(n, l), 0.0, 1.0);
   let nv = clamp(dot(n, v), 0.0001, 1.0);
@@ -1879,12 +1940,13 @@ fn auraGraphDirectLight(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, radiance: vec3
   let lv = nl * sqrt(max(nv * nv * (1.0 - a2) + a2, 0.0));
   let ll = nv * sqrt(max(nl * nl * (1.0 - a2) + a2, 0.0));
   let visibility = 0.5 / max(lv + ll, 0.00001);
-  let f0 = mix(vec3<f32>(0.04), base, metal);
   let f = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
   return (base * (1.0 - metal) * (vec3<f32>(1.0) - f) * 0.318309886 + distribution * visibility * f) * radiance * nl;
 }
 // @graph-shadow begin directional
-fn auraGraphShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
+${graphPcssWgsl(false)}
+fn auraGraphShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, screen: vec2f) -> f32 {
+  if (aura.u_shadowPcss.x > 0.0) { return generatedForwardShadowPcss(world, n, screen); }
   if (aura.u_shadowMapEnabled < 0.5) { return 1.0; }
   let lightPosition = aura.u_shadowMapMatrix * vec4<f32>(world + n * aura.u_shadowMapNormalBias, 1.0);
   let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
@@ -1927,7 +1989,9 @@ fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
   return vec4f(1.0);
 }
 ${CASCADE_SELECT_WGSL}
-fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
+${graphPcssWgsl(true)}
+fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, screen: vec2f) -> f32 {
+  if (aura.u_graphCascadePcss[cascade].x > 0.0) { return generatedForwardShadowPcss(cascade, world, n, screen); }
   let params = aura.u_graphCascadeParams[cascade];
   let texel = aura.u_graphCascadeTexels[cascade];
   let clip = aura.u_graphCascadeMatrices[cascade] * vec4<f32>(world + n * params.w, 1.0);
@@ -1950,17 +2014,17 @@ fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: v
   }
   return mix(1.0, 1.0 - select(0.0, occlusion / max(weights, 0.0001), weights > 0.0), clamp(params.x, 0.0, 1.0));
 }
-fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
+fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, screen: vec2f) -> f32 {
   let count = clamp(i32(aura.u_graphCascadeCount), 0, 4);
   if (count == 0) { return 1.0; }
   var viewDepth = 0.0;
   if (aura.u_graphCascadeViewMode < 0.5) { viewDepth = max(-(aura.u_viewMatrix * vec4<f32>(world, 1.0)).z, 0.0); }
   else if (aura.u_graphCascadeViewMode < 1.5) { viewDepth = length(world - aura.u_cameraPosition); }
   let cascade = a3dCascadeIndex(viewDepth, aura.u_graphCascadeSplits, count);
-  let visibility = auraGraphCascadeVisibility(cascade, world, n, l);
+  let visibility = auraGraphCascadeVisibility(cascade, world, n, l, screen);
   let w = a3dCascadeWeight(viewDepth, aura.u_graphCascadeTexels[cascade].w, aura.u_graphCascadeSplits[cascade]);
   if (w > 0.0 && i32(cascade + 1u) < count) {
-    return mix(visibility, auraGraphCascadeVisibility(cascade + 1u, world, n, l), w);
+    return mix(visibility, auraGraphCascadeVisibility(cascade + 1u, world, n, l, screen), w);
   }
   return visibility;
 }
@@ -2128,13 +2192,13 @@ fn auraGraphSampleLight(list: vec2<i32>, i: i32, world: vec3<f32>, n: vec3<f32>,
   }
   var visibility = 1.0;
 // @graph-shadow begin directional
-  if (s.z > 0.5 && d.w < 0.5) { visibility *= auraGraphShadow(world, n, l); }
+  if (s.z > 0.5 && d.w < 0.5) { visibility *= auraGraphShadow(world, n, l, contactScreen); }
 // @graph-shadow end directional
 // @graph-shadow begin contact
   if (s.z > 0.5 && d.w < 0.5 && lightIndex == i32(aura.u_contactShadowLightIndex)) { visibility *= auraGraphContactShadow(contactScreen); }
 // @graph-shadow end contact
 // @graph-shadow begin cascade
-  if (s.z > 0.5 && d.w < 0.5) { visibility *= auraGraphSunShadow(world, n, l); }
+  if (s.z > 0.5 && d.w < 0.5) { visibility *= auraGraphSunShadow(world, n, l, contactScreen); }
 // @graph-shadow end cascade
 // @graph-shadow begin point
   if (s.z > 0.5 && d.w > 0.5 && d.w < 1.5 && distance(p.xyz, aura.u_pointShadowLightPosition) <= 0.0001) { visibility *= auraGraphPointShadow(world, n, l); }
@@ -2157,6 +2221,8 @@ fn auraGraphDirect(n: vec3<f32>, v: vec3<f32>, base: vec3<f32>, rough: f32, meta
   }
   return total;
 }
+`;
+const GRAPH_LIGHTING_WGSL = GRAPH_DIRECT_WGSL + `
 fn auraGraphShComponent(index: u32) -> f32 {
   return aura.u_a3dEnvSh[index / 4u][index % 4u];
 }
@@ -2934,7 +3000,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   const sceneInputs = [...fragmentUsed].filter(name => Object.hasOwn(LIGHT_INPUTS, name));
   const probeGrid = [...nodes.values()].some(node => node.op === "lightProbeGrid");
   const customLighting = sceneInputs.length > 0 || probeGrid;
-  const requiresLighting = customLighting || outputs.normal !== undefined || outputs.roughness !== undefined || outputs.metalness !== undefined;
+  const requiresLighting = customLighting || surfaceModel(graph) !== "basic";
+  const surface = graphSurface(graph, outputs, target === "wgsl");
   const outputTypes = Object.fromEntries(outputEntries.map(([channel, id]) => [channel, nodes.get(id)!.type]));
   const material = {
     vertex: { statements: vertexStatements, outputs: Object.fromEntries(outputEntries.filter(([key]) => materialOutputStage(key) === "vertex").map(([key]) => [key, outputs[key]!])), ...(graphDeclarations.length ? { declarations: graphDeclarations } : {}) },
@@ -3026,7 +3093,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     ].join("\n");
     const fragment = standaloneLit
       ? [
-        ...graphDeclarations, "#include <a3d_ibl>", GRAPH_DIRECT_GLSL, GRAPH_ENVIRONMENT_GLSL, ...(probeGrid ? [GRAPH_PROBE_GLSL] : []), GRAPH_CLIPPING_GLSL, ...varyDecl("in"),
+        ...graphDeclarations, "#include <a3d_ibl>", GRAPH_DIRECT_GLSL, ...surface.declarations, GRAPH_ENVIRONMENT_GLSL, ...(probeGrid ? [GRAPH_PROBE_GLSL] : []), GRAPH_CLIPPING_GLSL, ...varyDecl("in"),
         "in vec3 auraGraph_clipLocal;", "in vec3 auraGraph_clipWorld;",
         "in vec3 auraGraph_surfaceWorldPosition;", "in vec3 auraGraph_surfaceWorldNormal;", "out vec4 outColor;",
         "void main() {", "  if (auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)) discard;", ...builtins(fragmentUsed, false).map((line) => `  ${line}`),
@@ -3042,8 +3109,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
           `  vec3 auraGraph_baseColor = clamp(${rgb}, vec3(0.0), vec3(1.0));`,
           `  float auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, 0.0, 1.0);`,
           `  float auraGraph_metalness = clamp(${outputs.metalness ?? "0.0"}, 0.0, 1.0);`,
-          "  vec3 auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, auraGraph_surfaceWorldPosition);",
-          "  vec3 auraGraph_f0 = mix(vec3(0.04), auraGraph_baseColor, auraGraph_metalness);",
+          `  vec3 auraGraph_f0 = ${surface.f0};`,
+          ...(surface.specialized ? surface.direct : ["  vec3 auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, auraGraph_surfaceWorldPosition);"]),
           "  vec3 auraGraph_fresnel = auraGraph_f0 + (vec3(1.0) - auraGraph_f0) * pow(1.0 - clamp(dot(auraGraph_normal, auraGraph_view), 0.0, 1.0), 5.0);",
         ]),
         "  vec3 auraGraph_reflection = reflect(-auraGraph_view, auraGraph_normal);",
@@ -3065,8 +3132,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
           ...(alphaDiscard ? [`  ${alphaDiscard}`] : []),
           `  outColor = vec4((${rgb}) + (${emission}), (${alpha}) * (${opacity}));`
         ] : [
-          "  vec3 auraGraph_indirect = (auraGraph_ambient + auraGraph_envDiffuse) * auraGraph_baseColor * (1.0 - auraGraph_metalness) * (vec3(1.0) - auraGraph_fresnel) + auraGraph_envSpecular * auraGraph_fresnel;",
-          `  outColor = vec4(auraGraph_direct + auraGraph_indirect + (${emission}), (${alpha}) * (${opacity}));`,
+          `  vec3 auraGraph_indirect = ${surface.indirect};`,
+          `  outColor = vec4(${surface.color} + (${emission}), (${alpha}) * (${opacity}));`,
         ]),
         "}"
       ].join("\n")
@@ -3159,8 +3226,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
         `  let auraGraph_baseColor = clamp(${rgb}, vec3<f32>(0.0), vec3<f32>(1.0));`,
         `  let auraGraph_roughness = clamp(${outputs.roughness ?? "1.0"}, 0.0, 1.0);`,
         `  let auraGraph_metalness = clamp(${outputs.metalness ?? "0.0"}, 0.0, 1.0);`,
-        "  let auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, input.surfaceWorldPosition, vec3<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y, input.position.z), input.position.xy);",
-        "  let auraGraph_f0 = mix(vec3<f32>(0.04), auraGraph_baseColor, auraGraph_metalness);",
+        `  let auraGraph_f0 = ${surface.f0};`,
+        ...(surface.specialized ? surface.direct : ["  let auraGraph_direct = auraGraphDirect(auraGraph_normal, auraGraph_view, auraGraph_baseColor, auraGraph_roughness, auraGraph_metalness, input.surfaceWorldPosition, vec3<f32>(input.position.x, aura.u_clusterViewportSize.y - input.position.y, input.position.z), input.position.xy);"]),
         "  let auraGraph_fresnel = auraGraph_f0 + (vec3<f32>(1.0) - auraGraph_f0) * pow(1.0 - clamp(dot(auraGraph_normal, auraGraph_view), 0.0, 1.0), 5.0);",
       ]),
       "  let auraGraph_reflection = reflect(-auraGraph_view, auraGraph_normal);",
@@ -3183,8 +3250,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
         ...(alphaDiscard ? [`  ${alphaDiscard}`] : []),
         `  let auraGraph_color = (${rgb}) + (${emission});`
       ] : [
-        "  let auraGraph_indirect = (auraGraph_ambient + auraGraph_envDiffuse) * auraGraph_baseColor * (1.0 - auraGraph_metalness) * (vec3<f32>(1.0) - auraGraph_fresnel) + auraGraph_envSpecular * auraGraph_fresnel;",
-        `  let auraGraph_color = auraGraph_direct + auraGraph_indirect + (${emission});`,
+        `  let auraGraph_indirect = ${surface.indirect};`,
+        `  let auraGraph_color = ${surface.color} + (${emission});`,
       ]),
       `  return vec4<f32>(${fog ? "auraGraphFog(auraGraph_color, input.surfaceWorldPosition, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y))" : "auraGraph_color"}, (${alpha}) * (${opacity}));`, "}"
     ].join("\n")

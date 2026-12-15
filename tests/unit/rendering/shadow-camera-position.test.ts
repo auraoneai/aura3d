@@ -541,7 +541,7 @@ describe("scene camera eye in shadow and outline depth passes", () => {
     } finally { system.dispose(); geometry.dispose(); material.dispose(); texture.dispose(); device.dispose(); }
   });
 
-  it.each(["coverage", "blend-mode"] as const)("rejects unsupported %s during shadow warmup without compiling (strict)", async (mode) => {
+  it.each(["coverage", "blend-mode"] as const)("validates %s during shadow warmup (strict)", async (mode) => {
     const device = new MockRenderDevice();
     useWebGPUShape(device);
     setRendererQrFlags(createTrustedQrFlags({ A3D_QR_STRICT: true }), device);
@@ -554,13 +554,17 @@ describe("scene camera eye in shadow and outline depth passes", () => {
     const system = new Prd02ShadowSystem(device, { enabled: true, mapSize: 16, cascades: 1, maxDistance: 50,
       splitLambda: 0.6, filter: "hard", strength: 1, bias: 0, normalBias: 0 });
     try {
-      await expect(system.precompile({ camera: { viewProjectionMatrix: camera.viewProjectionMatrix },
+      const warmup = system.precompile({ camera: { viewProjectionMatrix: camera.viewProjectionMatrix },
         casters: [{ geometry, material, castShadow: true, morphTargets: [{ positions: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }], morphWeights: [0.5] }],
-        flags: FLAGS_ON, tier: QUALITY_TIERS.high })).rejects.toMatchObject({
-        code: mode === "coverage" ? "DEPTH_ALPHA_COVERAGE_UNSUPPORTED" : "DEPTH_ALPHA_HASH_UNSUPPORTED"
-      });
-      expect(system.isPrecompiled).toBe(false);
-      expect(compile).not.toHaveBeenCalled();
+        flags: FLAGS_ON, tier: QUALITY_TIERS.high });
+      if (mode === "coverage") {
+        await expect(warmup).rejects.toMatchObject({ code: "DEPTH_ALPHA_COVERAGE_UNSUPPORTED" });
+        expect(system.isPrecompiled).toBe(false);
+        expect(compile).not.toHaveBeenCalled();
+      } else {
+        await expect(warmup).resolves.toBeUndefined();
+        expect(system.isPrecompiled).toBe(true);
+      }
       expect(device.drawCommands).toHaveLength(0);
       expect(() => geometry.vertexBuffer.getAttribute(0, "position")).not.toThrow();
     } finally { system.dispose(); geometry.dispose(); material.dispose(); device.dispose(); }

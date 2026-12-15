@@ -1,3 +1,4 @@
+import { normalOptions } from "./materials/normalOptions";
 import type { TexturedPBRTextureSlot } from "./TexturedPBRMaterial";
 import type { UniformValue } from "./RenderDevice";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
@@ -27,7 +28,8 @@ export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
   readonly baseColorTextureScale?: readonly [number, number];
   readonly baseColorTextureRotation?: number;
   readonly normalTexture?: TextureBinding;
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly metallicRoughnessTexture?: TextureBinding;
   readonly occlusionTexture?: TextureBinding;
   readonly occlusionStrength?: number;
@@ -123,7 +125,6 @@ export class SkinnedLitMaterial extends Material {
     validateVec2(options.baseColorTextureOffset ?? [0, 0], "baseColorTextureOffset");
     validateVec2(options.baseColorTextureScale ?? [1, 1], "baseColorTextureScale");
     validateFinite(options.baseColorTextureRotation ?? 0, "baseColorTextureRotation");
-    validateNonNegative(options.normalScale ?? 1, "normalScale");
     validateUnit(options.occlusionStrength ?? 1, "occlusionStrength");
     validateColor3(environmentColor, "environmentColor");
     validateColor3(emissiveColor, "emissiveColor");
@@ -183,7 +184,7 @@ export class SkinnedLitMaterial extends Material {
         u_baseColorTextureRotation: options.baseColorTextureRotation ?? 0,
         u_normalTexture: options.normalTexture ?? new TextureBinding({ name: "u_normalTexture", required: false }),
         u_normalTextureEnabled: options.normalTexture ? 1 : 0,
-        u_normalScale: options.normalScale ?? 1,
+        ...normalOptions(options.normalScale, options.normalMapType),
         u_metallicRoughnessTexture: options.metallicRoughnessTexture ?? new TextureBinding({ name: "u_metallicRoughnessTexture", required: false }),
         u_metallicRoughnessTextureEnabled: options.metallicRoughnessTexture ? 1 : 0,
         u_occlusionTexture: options.occlusionTexture ?? new TextureBinding({ name: "u_occlusionTexture", required: false }),
@@ -279,6 +280,7 @@ export class SkinnedLitMaterial extends Material {
         { name: "u_normalTexture", kind: "texture2d", required: false },
         { name: "u_normalTextureEnabled", kind: "float" },
         { name: "u_normalScale", kind: "float" },
+        { name: "u_normalAxes", kind: "vec4", required: false },
         { name: "u_metallicRoughnessTexture", kind: "texture2d", required: false },
         { name: "u_metallicRoughnessTextureEnabled", kind: "float" },
         { name: "u_occlusionTexture", kind: "texture2d", required: false },

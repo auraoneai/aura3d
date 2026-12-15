@@ -1,3 +1,4 @@
+import { normalOptions } from "./materials/normalOptions";
 import type { ExtensionScalarAtlas } from "./ExtensionScalarAtlas";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
 import { legacyPhysicalDescriptor, physicalFeatureSet, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
@@ -102,7 +103,8 @@ export interface TexturedPBRMaterialOptions {
     readonly scale?: readonly [number, number];
     readonly rotation?: number;
   };
-  readonly normalScale?: number;
+  readonly normalScale?: number | readonly [number, number];
+  readonly normalMapType?: "tangent" | "object";
   readonly metallicRoughnessTexture?: Texture;
   readonly metallicRoughnessSampler?: Sampler;
   readonly metallicRoughnessTextureTransform?: {
@@ -450,10 +452,6 @@ export class TexturedPBRMaterial extends Material {
     validateNonNegative(options.dispersion ?? 0, "dispersion");
     validateIOR(options.ior ?? 1.5);
     validateNonNegative(options.emissiveStrength ?? 1, "emissiveStrength");
-    const normalScale = options.normalScale ?? 1;
-    if (!Number.isFinite(normalScale) || normalScale < 0) {
-      throw new RangeError("TexturedPBRMaterial normalScale must be finite and non-negative");
-    }
     const occlusionStrength = options.occlusionStrength ?? 1;
     validateUnit(occlusionStrength, "occlusionStrength");
     const clearcoatNormalScale = options.clearcoatNormalScale ?? 1;
@@ -586,7 +584,7 @@ export class TexturedPBRMaterial extends Material {
         u_normalTextureRotation: options.normalTextureTransform?.rotation ?? 0,
         u_normalTextureTexCoord: textureTexCoord(options.textureTexCoords, "normal"),
         u_normalTextureWrap: samplerWrapMode(options.normalSampler, hardwareWrapActive),
-        u_normalScale: normalScale,
+        ...normalOptions(options.normalScale, options.normalMapType),
         u_metallicRoughnessTexture: new TextureBinding({
           name: "u_metallicRoughnessTexture",
           texture: options.metallicRoughnessTexture ?? defaultMetallicRoughnessTexture(),
@@ -933,6 +931,7 @@ export class TexturedPBRMaterial extends Material {
         { name: "u_normalTextureWrap", kind: "vec2" },
         { name: "u_normalTextureEnabled", kind: "float" },
         { name: "u_normalScale", kind: "float" },
+        { name: "u_normalAxes", kind: "vec4", required: false },
         { name: "u_metallicRoughnessTexture", kind: "texture2d" },
         { name: "u_metallicRoughnessTextureEnabled", kind: "float" },
         { name: "u_metallicRoughnessTextureOffset", kind: "vec2" },

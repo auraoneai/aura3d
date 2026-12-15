@@ -209,13 +209,14 @@ export const STANDARD_DISPLACEMENT_DEPTH_BINDINGS: readonly { readonly name: str
 ];
 
 /** Statement displacing `local` in the native shadow-depth vertex stage, given its `normal` and UV input names. */
-export function standardDisplacementDepthWgsl(uvInput: string): string {
-  return `let stdDisplacementLength = length(normal);
+export function standardDisplacementDepthWgsl(uvInput: string, skinned = false): string {
+  return `let displacementNormal = ${skinned ? "select(normal, (skin * vec4f(normal, 0.0)).xyz, weightSum > 0.0001)" : "normal"};
+  let stdDisplacementLength = length(displacementNormal);
   if (stdDisplacementLength > 0.0001) {
     let stdScaled = ${uvInput} * aura.u_displacementTextureScale;
     let stdCos = cos(aura.u_displacementTextureRotation); let stdSin = sin(aura.u_displacementTextureRotation);
     let stdUv = vec2<f32>(stdCos * stdScaled.x - stdSin * stdScaled.y, stdSin * stdScaled.x + stdCos * stdScaled.y) + aura.u_displacementTextureOffset;
     let stdHeight = textureSampleLevel(u_displacementTextureTexture, u_displacementTextureSampler, stdUv, 0.0).r * aura.u_displacementScale + aura.u_displacementBias;
-    local = vec4<f32>(local.xyz + normal / stdDisplacementLength * stdHeight, local.w);
+    local = vec4<f32>(local.xyz + displacementNormal / stdDisplacementLength * stdHeight, local.w);
   }`;
 }

@@ -525,7 +525,7 @@ describe("depth alpha coverage", () => {
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }
   });
 
-  it("degrades alpha-to-coverage and blended shadow casters to plain depth outside strict mode", () => {
+  it("warns when alpha-to-coverage lacks multisampling outside strict mode", () => {
     const geometry = Geometry.triangle();
     const coverage = new UnlitMaterial({ alphaTest: 0.5, renderState: { alphaToCoverage: true } });
     const blend = new UnlitMaterial({ renderState: { blendMode: "additive" } });
@@ -541,7 +541,7 @@ describe("depth alpha coverage", () => {
     } finally { warn.mockRestore(); geometry.dispose(); coverage.dispose(); blend.dispose(); device.dispose(); }
   });
 
-  it("rejects nontrivial instance alpha, alpha-to-coverage and blended shadow hashes before any draw", () => {
+  it("rejects unsupported legacy instance alpha and single-sample alpha-to-coverage before any draw", () => {
     const geometry = Geometry.triangle();
     const ordinary = new UnlitMaterial();
     const mask = new UnlitMaterial({ alphaTest: 0.5 });
@@ -555,7 +555,7 @@ describe("depth alpha coverage", () => {
       for (const [caster, code] of [
         [{ geometry, material: mask, instanceTransforms: new Float32Array([...identity, ...instance]), instanceColors: new Float32Array([1, 1, 1, 1, 1, 1, 1, 0.5]) }, "DEPTH_INSTANCE_ALPHA_UNSUPPORTED"],
         [{ geometry, material: coverage }, "DEPTH_ALPHA_COVERAGE_UNSUPPORTED"],
-        [{ geometry, material: blend, castShadow: true }, "DEPTH_ALPHA_HASH_UNSUPPORTED"]
+
       ] as const) {
         const pass = new DepthPass({ checkedSubmission: true, clippingPass: "shadow", casters: [{ geometry, material: ordinary }, caster] });
         for (const run of [() => pass.prepare(context), () => pass.execute(context)]) {
@@ -569,6 +569,9 @@ describe("depth alpha coverage", () => {
       new DepthPass({ checkedSubmission: true, clippingPass: "depth", casters: [{ geometry, material: mask,
         instanceTransforms: new Float32Array([...identity, ...instance]), instanceColors: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1]) }] }).execute(context);
       expect(device.drawCommands).toHaveLength(1);
+      new DepthPass({ checkedSubmission: true, clippingPass: "shadow", casters: [{ geometry, material: blend, castShadow: true }] }).execute(context);
+      expect(device.drawCommands[1]!.uniforms?.get("u_a3dClipModel")).toBeDefined();
+      expect(device.drawCommands[1]!.uniforms?.get("u_alphaCutoff")).toBe(0);
       device.endFrame();
     } finally { ordinary.dispose(); mask.dispose(); coverage.dispose(); blend.dispose(); geometry.dispose(); device.dispose(); }
   });

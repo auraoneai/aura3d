@@ -1,3 +1,4 @@
+import { ALPHA_HASH_WGSL } from "../program/alphaHash";
 import type { NativeShaderStages } from "../RenderDevice";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
 
@@ -13,7 +14,8 @@ struct Output {
   @builtin(position) position: vec4<f32>,
   @location(0) current: vec4<f32>,
   @location(1) previous: vec4<f32>,
-  @location(2) previousView: vec4<f32>
+  @location(2) previousView: vec4<f32>,
+  @location(3) world: vec3f
 };
 @vertex fn main(@location(0) a_position: vec3<f32>${deformed ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}) -> Output {
   var result: Output;
@@ -25,6 +27,7 @@ struct Output {
   var prior = aura.u_a3dMotionGeometry * vec4<f32>(${deformed ? "a_previousPosition" : "a_position"}, 1.0);
   ${instanced ? `local = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) * local;
   prior = mat4x4<f32>(a_a3dPrevInstance0, a_a3dPrevInstance1, a_a3dPrevInstance2, a_a3dPrevInstance3) * prior;` : ""}
+  result.world = (aura.u_a3dMotionModel * local).xyz;
   result.current = aura.u_a3dMotionCurrent * local;
   result.previous = aura.u_a3dMotionPrevious * prior;
   result.previousView = aura.u_a3dMotionPreviousView * prior;
@@ -34,11 +37,12 @@ struct Output {
 }`,
     fragment: `// AURA_RENDERER_OBJECT_MOTION
 /* @aura3d-bindings */
+${ALPHA_HASH_WGSL}
 fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
   return clamp((current - previous) * vec2<f32>(0.5, -0.5), vec2<f32>(-0.25), vec2<f32>(0.25));
 }
 @fragment fn main(@builtin(position) position: vec4<f32>, @location(0) current: vec4<f32>,
-    @location(1) previous: vec4<f32>, @location(2) previousView: vec4<f32>) -> @location(0) vec4<f32> {
+    @location(1) previous: vec4<f32>, @location(2) previousView: vec4<f32>, @location(3) world: vec3f) -> @location(0) vec4<f32> {
   let invalid = vec4<f32>(0.0, 0.0, 0.0, 3.0e38);
   if (aura.u_a3dMotionPass > 1.5) {
     let ndc = (position.xy / aura.u_a3dMotionViewport - 0.5) * vec2<f32>(2.0, -2.0) - aura.u_a3dMotionJitter;
@@ -50,6 +54,7 @@ fn motion(current: vec2<f32>, previous: vec2<f32>) -> vec2<f32> {
     if (abs(p.w) < 1e-20) { return invalid; }
     return vec4<f32>(motion(ndc, p.xy / p.w), 0.0, invalid.a);
   }
+  if (aura.u_a3dMotionAlpha >= 0.0 && aura.u_a3dMotionAlpha <= a3dAlphaHash(world)) { discard; }
   if (aura.u_a3dMotionPass > 0.5) {
     return vec4<f32>(aura.u_a3dMotionReactive, 0.0, 0.0, 1.0);
   }

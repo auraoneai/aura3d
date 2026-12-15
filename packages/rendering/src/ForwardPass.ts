@@ -1,5 +1,8 @@
+import { displacementBounds } from "./materials/displacementBounds";
+import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
+import { ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./program/alphaHash";
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
 import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
 import { isSsrTarget, SSR_GUIDES, submitSsrDraw } from "./post/SsrMaterialGuides";
@@ -2595,6 +2598,13 @@ export class ForwardPass extends BaseRenderPass {
     if (!rawStages && baseMaterial instanceof PortableShaderMaterial) {
       applyCustomShaderLightingUniforms(this.options, itemFog, shader, uniforms, this.customFrameCache);
       if (baseMaterial.graphLightingModel === "metallic-roughness") {
+        if (shader.reflection.uniforms.has("u_graphBackdrop")) {
+          const capture = capturedTransmissionTarget(this.options.frameContext);
+          if (!capture) throw new RenderDeviceError("Graph transmission requires an opaque frame capture", "TRANSMISSION_CAPTURE_UNAVAILABLE");
+          uniforms.set("u_graphBackdrop", new TextureBinding({ name: "u_graphBackdrop", texture: capture.texture,
+            sampler: Sampler.trilinear({ wrap: "clamp" }), required: true, expectedDimension: "2d" }));
+          uniforms.set("u_graphBackdropSize", new Float32Array([this.frameWidth, this.frameHeight]));
+        }
         applyGraphEnvironmentShIntensity(this.options.environmentLighting, uniforms, item);
         applyGraphCascadeUniforms(this.options, item, device, shader, uniforms);
       }
@@ -3000,7 +3010,7 @@ export class ForwardPass extends BaseRenderPass {
     const colors = item.instanceColors;
     if (colors !== undefined && !(colors instanceof Float32Array)) return null;
     const typedColors = colors instanceof Float32Array ? colors : undefined;
-    return cullInstancesToFrustum({ viewProjection, modelMatrix: item.modelMatrix, bounds: item.geometry.bounds, transforms, ...(typedColors ? { colors: typedColors } : {}) });
+    return cullInstancesToFrustum({ viewProjection, modelMatrix: item.modelMatrix, bounds: displacementBounds(item.geometry.bounds, item.material), transforms, ...(typedColors ? { colors: typedColors } : {}) });
   }
 
   /**
@@ -3370,7 +3380,8 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
     const options = this.options;
-    const input = !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
+    const input = !material.renderState.alphaHash && material.renderState.premultipliedAlpha === undefined
+      && !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
@@ -3467,6 +3478,10 @@ export class ForwardPass extends BaseRenderPass {
     // Plain look on the direct path: the same Khronos PBR Neutral curve the output pass runs for it.
     if (this.options.outputColorSpace === "srgb" && device.kind === "webgl2" && directOutputTone(device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
     const selectedFeatures = { ...mf.features, ...selected };
+    if (material.renderState.alphaHash) selectedFeatures[ALPHA_HASH] = true;
+    if (material.renderState.premultipliedAlpha) selectedFeatures[SOURCE_PREMULTIPLIED] = true;
+    if (material.renderState.premultipliedAlpha !== undefined && material.renderState.blendMode === "premultiplied"
+        && !this.options.weightedTransparency) selectedFeatures[OUTPUT_PREMULTIPLIED] = true;
     const outputPolicy = materialOutputCode(material.renderState);
     if (outputPolicy) {
       const format = device.getRenderTarget?.()?.colorTexture?.format;
@@ -3533,7 +3548,9 @@ export class ForwardPass extends BaseRenderPass {
       ...(item && isActiveCombinedDrawCarrier(item) ? { instancing: undefined }
         : item?.instanceTransforms ? { instancing: { color: item.instanceColors !== undefined && materialInstanceColorTarget(material) !== "emissive" } } : {}),
       // #1140: a per-item probe cube (PRD-02 S12) is sampled as a cube.
-      ...(environmentItem?.environmentCube?.texture?.dimension === "cube" ? { environment: "pmrem-cube" as const } : {}),
+      ...(surfaceEnvironment(environmentItem)?.texture?.dimension === "2d" ? { environment: "equirect" as const }
+        : surfaceEnvironment(environmentItem)?.texture?.dimension === "cube" || environmentItem?.environmentCube?.texture?.dimension === "cube"
+          ? { environment: "pmrem-cube" as const } : {}),
       backgroundCoverage: this.options.backgroundCoverage === true,
       pass: "forward",
       target: "glsl300es"
@@ -4204,13 +4221,13 @@ function validateDepthPreviewDraw(
   }
   const state = material.renderState;
   if (state.blend || (state.blendMode !== undefined && state.blendMode !== "opaque")
-    || !state.depthTest || !state.depthWrite || (state.depthCompareV2 ?? state.depthCompare) !== "less-equal"
     || state.alphaToCoverage) {
-    throw new RenderDeviceError("Depth preview requires opaque standard depth testing and writing", "DEPTH_PREVIEW_DEPTH_UNSUPPORTED", { label: item.label });
+    throw new RenderDeviceError("Depth preview requires opaque drawing without alpha-to-coverage", "DEPTH_PREVIEW_DEPTH_UNSUPPORTED", { label: item.label });
   }
   const cameraDepth = options.frameContext?.camera?.depth;
   const activeDepth = device.getDepthConvention?.();
   for (const depth of [cameraDepth, activeDepth]) {
+    if (depth?.mode === "reversed" && depth.clearValue === 0 && depth.compare === "greater-equal" && depth.biasSign === -1) continue;
     if (depth && (depth.mode !== "standard" || (depth.requestedMode !== "standard" && !depth.fallbackReason)
       || depth.clearValue !== 1 || depth.compare !== "less-equal" || depth.biasSign !== 1)) {
       throw new RenderDeviceError("Depth preview requires the standard depth convention", "DEPTH_PREVIEW_DEPTH_UNSUPPORTED", { label: item.label });
@@ -4578,7 +4595,9 @@ function ensureGraphProbeCubeBindings(uniforms: Map<string, UniformValue>, mater
 }
 
 function requiresGeneratedEffectsProgram(features: ProgramFeatures): boolean {
-  return features.extensions.length > 0 || features.shadows.contact || features.lights.rect > 0 || features.features[PROGRAM_CLIPPING_FEATURE] === true
+  return features.features[ALPHA_HASH] === true || features.features[SOURCE_PREMULTIPLIED] === true
+    || features.features[OUTPUT_PREMULTIPLIED] === true || features.features[MATERIAL_OUTPUT] !== undefined
+    || features.extensions.length > 0 || features.shadows.contact || features.lights.rect > 0 || features.features[PROGRAM_CLIPPING_FEATURE] === true
     || features.features[LEGACY_POINT_SHADOW_FEATURE] === true || features.features[LEGACY_SPOT_SHADOW_FEATURE] === true
     || features.features[PRD02_LOCAL_PROBE_FEATURE] === true || features.features[PRD02_IRRADIANCE_VOLUME_FEATURE] === true
     || features.features[NATIVE_PROBE_GRID_FEATURE] === true || features.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true
@@ -4698,6 +4717,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
   if (cascades.length > 4) throw new RenderDeviceError("Graph shadow receivers support at most four cascades", "GRAPH_CASCADE_CONTRACT", { count: cascades.length });
   const capacity = Math.max(1, cascades.length);
   const splits = new Float32Array(4), matrices = new Float32Array(capacity * 16), params = new Float32Array(capacity * 4);
+  const pcss = new Float32Array(capacity * 4);
   const texels = new Float32Array(capacity * 4), samples = new Float32Array(capacity * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
   let previousFar = 0;
   for (let index = 0; index < capacity; index += 1) {
@@ -4724,6 +4744,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
     const packed = packForwardShadowPcfSamples(kernel, item.label);
     splits[index] = cascade.far;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
+    if (map.pcss) pcss.set([map.pcss.radiusPerDepth, map.pcss.minRadius, map.pcss.maxRadius, Number(!!map.pcss.economy)], index * 4);
     params.set([strength, bias, slopeBias, normalBias], index * 4);
     texels.set([texel[0]!, texel[1]!, kernel.samples.length, cascade.blendStart ?? cascade.far], index * 4);
     samples.set(packed, index * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
@@ -4736,6 +4757,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
   uniforms.set("u_graphCascadeViewMode", viewMode);
   uniforms.set("u_graphCascadeSplits", splits);
   uniforms.set("u_graphCascadeMatrices", matrices);
+  uniforms.set("u_graphCascadePcss", pcss);
   uniforms.set("u_graphCascadeParams", params);
   uniforms.set("u_graphCascadeTexels", texels);
   uniforms.set("u_graphCascadeSamples", samples);
@@ -5252,7 +5274,8 @@ export function applyGeneratedEnvironmentMapUniforms(
   const reflectsCube = shader.reflection.uniforms.has("u_environmentCubeMap");
   const reflectsEquirect = shader.reflection.uniforms.has("u_environmentMap");
   if (!reflectsCube && !reflectsEquirect) return;
-  const env = environment ? withItemEnvironmentCube(environment, item) : undefined;
+  const env = environment || surfaceEnvironment(item)
+    ? withItemEnvironmentCube(environment ?? { color: [0,0,0], intensity: 0 }, item) : undefined;
   // Source-text reflection (WebGPU) lists both samplers of indirect_default's
   // #if/#elif; pick the one forwardPassFeatureAxes compiled for (the cube wins
   // only when the environment supplies a cube texture).
@@ -5316,7 +5339,7 @@ export function applyGeneratedProceduralEnvironmentUniforms(
   // E3 stage-2b: a PRD-02-IBL draw takes no procedural term at all (the
   // stage-2a knob already zeroed it in the bundle; bare-path bundles are
   // zeroed here so the sampled/probe term can never double-count).
-  if (suppressProcedural) {
+  if (suppressProcedural || surfaceEnvironment(item)) {
     uniforms.set("u_a3dProceduralIntensity", 0);
     uniforms.set("u_a3dProceduralSpecularIntensity", 0);
     return;
@@ -5360,7 +5383,7 @@ export function prd02IblEnvironmentAvailable(
   environment: EnvironmentLightingOptions | undefined,
   _item?: RenderItem
 ): boolean {
-  return environment?.environmentProbe?.sh9?.length === 27;
+  return !surfaceEnvironment(_item) && environment?.environmentProbe?.sh9?.length === 27;
 }
 
 /**
@@ -5558,7 +5581,29 @@ function clearProceduralEnvironmentMapUniforms(
  * reflection probe) replaces the scene environment's cube for that draw only.
  * Items without one get `environment` back unchanged (same object).
  */
+function surfaceEnvironment(item?: RenderItem): TextureBinding | undefined {
+  const binding = item?.material?.getParameter?.("u_surfaceEnvironment");
+  return isTextureBinding(binding) && binding.texture ? binding : undefined;
+}
+
 function withItemEnvironmentCube(environment: EnvironmentLightingOptions, item: RenderItem): EnvironmentLightingOptions {
+  const surface = surfaceEnvironment(item);
+  const yaw = item.material?.getParameter?.("u_surfaceYaw");
+  if (surface?.texture) {
+    const cube = surface.texture.dimension === "cube";
+    const intensity = item.material?.getParameter("u_materialEnvironmentIntensity");
+    return {
+      ...environment, environmentProbe: undefined,
+      environmentMapTexture: cube ? undefined : surface,
+      environmentCubeMapTexture: cube ? surface : undefined,
+      environmentMapEncoding: surface.texture.colorSpace === "srgb" ? "srgb" : "linear",
+      environmentMapIntensity: typeof intensity === "number" ? intensity : 1,
+      environmentMapSpecularIntensity: typeof intensity === "number" ? intensity : 1,
+      environmentMapRotation: typeof yaw === "number" ? yaw : 0,
+      environmentMapMipCount: Math.max(1, surface.texture.cubeFaces[0]?.mipLevels.length ?? surface.texture.mipLevels.length)
+    };
+  }
+  if (typeof yaw === "number") environment = { ...environment, environmentMapRotation: yaw };
   if (!item.environmentCube) return environment;
   // threejs-parity SC-01: the scene's sampled-environment knobs describe the
   // scene environment map, not a draw's own cube. three's `material.envMap`
@@ -6157,6 +6202,7 @@ function isTransmissionRenderItem(item: RenderItem): boolean {
   const material = item.material ?? new UnlitMaterial();
   const baseMaterial = getBaseMaterial(material);
   if (blendQueueForState(baseMaterial.renderState) !== "opaque") return false;
+  if (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphTransmission) return true;
   if (!hasLiveTransmission(material)) return false;
   const flags = { values: {}, on: () => false };
   return baseMaterial.programFeatures({ flags, tier: QUALITY_TIERS.high }).lighting === "lit";
