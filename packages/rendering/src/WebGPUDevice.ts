@@ -6443,7 +6443,7 @@ export class WebGPUDevice implements RenderDevice {
       if (history) views.push(this.requireRenderTarget(history.color).nativeView, this.requireRenderTarget(history.depth).nativeView);
       if (data) {
         if (this.ssrEnv?.data !== data || this.ssrEnv.generation !== this.generation) {
-          if (!this.device.queue.writeTexture) throw new Error("Missing WebGPU SSR environment uploader");
+          if (!this.device.createTexture || !this.device.queue.writeTexture) throw new Error("Missing WebGPU SSR environment uploader");
           const size = [data.width, data.height * 2, 1] as const;
           const texture = this.device.createTexture({ label: "a3d-ssr-env", size, format: "rgba16float",
             usage: TEXTURE_USAGE.TEXTURE_BINDING | TEXTURE_USAGE.COPY_DST }) as WebGPUTextureLike & { destroy(): void };
