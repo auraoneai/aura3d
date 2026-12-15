@@ -875,12 +875,11 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
     const record = spriteRecords.get(node);
     if (!record) return;
     if (!isVisible(node as AuraSpriteNode, handle)) return;
-    const sprite = node as AuraSpriteNode;
-    record.maps?.update(sprite.map, sprite.alphaMap);
     const frame = record.graphControl?.(_timeSeconds);
     // A flattened group may have captured a copy before the live handle edited the source.
     const current = handle && "snapshot" in handle ? runtimeNodeQueryState(handle) : undefined;
     const sprite = current?.node.kind === "sprite" ? current.node : node as AuraSpriteNode;
+    record.maps?.update(sprite.map, sprite.alphaMap);
     record.material.setParameter("u_spriteCenter", sprite.center ?? [0.5, 0.5]);
     record.material.setParameter("u_spriteRotation", frame?.sizeOrAngle ?? sprite.spriteRotation ?? 0);
     if (frame) {

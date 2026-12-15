@@ -723,7 +723,8 @@ describe("ShaderLibrary", () => {
     const library = createDefaultShaderLibrary();
     const compiled = library.compileVariant(DEFAULT_TEXTURED_PBR_SHADER_NAME, DEFAULT_TEXTURED_PBR_SPECULAR_SHEEN_ANISOTROPY_TEXTURES_VARIANT);
 
-    expect(compiled.fragment).toContain("specularColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(texture(u_specularColorTexture, a3dTexturedPbrWrapUv(specularColorUv, u_specularColorTextureWrap)).rgb), step(0.5, u_specularColorTextureEnabled));");
+    expect(compiled.fragment).toContain("vec4 specularColorTexel = texture(u_specularColorTexture, a3dTexturedPbrWrapUv(specularColorUv, u_specularColorTextureWrap));");
+    expect(compiled.fragment).toContain("specularColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(specularColorTexel.rgb), step(0.5, u_specularColorTextureEnabled));");
     expect(compiled.fragment).toContain("sheenColor *= mix(vec3(1.0), a3dTexturedPbrDecodeSrgb(texture(u_sheenColorTexture, a3dTexturedPbrWrapUv(sheenColorUv, u_sheenColorTextureWrap)).rgb), step(0.5, u_sheenColorTextureEnabled));");
   });
 

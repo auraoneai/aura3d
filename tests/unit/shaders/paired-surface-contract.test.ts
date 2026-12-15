@@ -70,7 +70,7 @@ it("shares typed blocks with custom shadow stages and subtracts source from dest
       fragment: "@fragment fn fs()->@location(0) vec4<f32>{return vec4<f32>(1.);}"
     }
   };
-  const shader = new AuraCustomShaderMaterial({ ...stages, uniformGroups: [group], blending: "subtractive", castShadow: true, depthStages: stages, requiredFeatures: ["paired", "depth", "uniformGroups"] });
+  const shader = new AuraCustomShaderMaterial({ ...stages, uniformGroups: [group], blending: "custom", blendEquation: { equation: "reverse-subtract", src: "one", dst: "one", equationAlpha: "add", srcAlpha: "zero", dstAlpha: "one" }, castShadow: true, depthStages: stages, requiredFeatures: ["paired", "depth", "uniformGroups"] });
   try {
     const depth = new ShaderLibrary().compileSource(shader.customDepthShaderKey!);
     expect(depth.webgpu?.sharedUniformSizes).toEqual([group.definition.layout.byteLength]);

@@ -2731,6 +2731,11 @@ export function createAuraAppWithPhysicsWorldAccess(
     stepAsync(dt = 1 / 60) {
       if (!Number.isFinite(dt) || dt < 0) return Promise.reject(new Error("Aura3D stepAsync requires a finite non-negative delta."));
       if (disposed) return Promise.reject(new Error("Aura3D app is disposed."));
+      // Reject work submitted during loss before it can queue behind a WebGPU
+      // remount and silently advance the simulation on the replacement device.
+      if (pendingWebGPURecovery || currentRenderTermination?.state === "device-lost") {
+        return Promise.reject(new Error("Aura3D rendering device lost. Wait for restoration before stepping."));
+      }
       pendingAsyncSteps += 1;
       const next = asyncSteps.then(async () => {
         await productionMountSettled;

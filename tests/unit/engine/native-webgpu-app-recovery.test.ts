@@ -36,7 +36,7 @@ function makeController(idle: Promise<void> = Promise.resolve()) {
   const restoredListeners = new Set<() => void>();
   let lost = false;
   const controller = {
-    render: vi.fn(), dispose: vi.fn(), whenIdle: vi.fn(() => idle), busy: () => false,
+    render: vi.fn(), renderAsync: vi.fn(async () => {}), dispose: vi.fn(), whenIdle: vi.fn(() => idle), busy: () => false,
     onDeviceLost(listener: () => void) { lostListeners.add(listener); return () => { lostListeners.delete(listener); }; },
     onDeviceRestored(listener: () => void) { restoredListeners.add(listener); return () => { restoredListeners.delete(listener); }; },
     deviceLost: () => lost,
@@ -102,6 +102,23 @@ describe("WebGPU app device recovery", () => {
     expect(events).toHaveLength(2);
     harness.mounts[1].resolve(replacement);
     await app.ready();
+    app.dispose();
+  });
+
+  it("rejects steps during loss without replaying them on the replacement device", async () => {
+    const app = makeApp();
+    const old = readyMount(0);
+    await app.ready();
+    old.lose();
+    await flush();
+    const rejected = expect(app.stepAsync(0)).rejects.toThrow(/device lost/i);
+    const replacement = readyMount(1);
+    await app.ready();
+    await rejected;
+    expect(old.renderAsync).not.toHaveBeenCalled();
+    expect(replacement.renderAsync).not.toHaveBeenCalled();
+    await app.stepAsync(0);
+    expect(replacement.renderAsync).toHaveBeenCalledTimes(1);
     app.dispose();
   });
 
