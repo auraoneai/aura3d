@@ -4,7 +4,7 @@
 // Flag on: `lookLint` output, so app.diagnostics().warnings carries the same
 // `look/*` strings app.diagnostics().look.lint reports (§7.2).
 
-import type { AuraSceneSnapshot } from "../nodes/types.js";
+import type { AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
 import { groups } from "../nodes/groups.js";
 import { createProductionPrimitiveTextureIntent } from "../compiler/textures.js";
@@ -53,30 +53,23 @@ export function collectGeneratedCodeWarnings(
   };
   return [
     ...lookLint(snapshot, lintContext).map((finding: { message: string }) => finding.message),
-    ...collectSkippedInlineModelWarnings(snapshot),
-    ...collectUnverifiedUrlModelWarnings(snapshot)
+    ...modelWarnings(groups.flatten(snapshot.nodes))
   ];
 }
 
-/** One note per model declared with `model.unverifiedUrl(url)`, so the skipped SHA-256 check shows in diagnostics. */
-function collectUnverifiedUrlModelWarnings(snapshot: AuraSceneSnapshot): string[] {
-  const warnings: string[] = [];
-  for (const node of groups.flatten(snapshot.nodes)) {
-    if (isRenderableModelNode(node) && createAssetProvenance(node.asset).unverifiedOptIn === true) {
-      warnings.push(`Model "${node.name ?? node.asset.id}" loads through model.unverifiedUrl with no SHA-256 check. For a release build, admit it with assets add and use the typed asset.`);
+/** Inspect each model once while preserving inline warnings before URL warnings. */
+function modelWarnings(nodes: readonly AuraSceneNode[]): string[] {
+  const inline: string[] = [];
+  const unverified: string[] = [];
+  for (const node of nodes) {
+    if (!isRenderableModelNode(node)) continue;
+    const provenance = createAssetProvenance(node.asset);
+    if (provenance.source === "inline-definition") inline.push(formatSkippedInlineModelWarning(node));
+    if (provenance.unverifiedOptIn === true) {
+      unverified.push(`Model "${node.name ?? node.asset.id}" loads through model.unverifiedUrl with no SHA-256 check. For a release build, admit it with assets add and use the typed asset.`);
     }
   }
-  return warnings;
-}
-
-function collectSkippedInlineModelWarnings(snapshot: AuraSceneSnapshot): string[] {
-  const warnings: string[] = [];
-  for (const node of groups.flatten(snapshot.nodes)) {
-    if (isRenderableModelNode(node) && createAssetProvenance(node.asset).source === "inline-definition") {
-      warnings.push(formatSkippedInlineModelWarning(node));
-    }
-  }
-  return warnings;
+  return inline.concat(unverified);
 }
 
 /** 1.0 behaviour — the original collectGeneratedCodeWarnings body, verbatim. */
@@ -103,7 +96,5 @@ function legacyWarnings(snapshot: AuraSceneSnapshot): string[] {
       warnings.push(`Model uses unsafeModelUrl("${node.asset.url}"). Suggested fix: run assets add and use typed assets.`);
     }
   }
-  warnings.push(...collectSkippedInlineModelWarnings(snapshot));
-  warnings.push(...collectUnverifiedUrlModelWarnings(snapshot));
-  return warnings;
+  return warnings.concat(modelWarnings(flatNodes));
 }
