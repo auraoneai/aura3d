@@ -230,7 +230,7 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
   validateGeometryMetadata(spec, normalized);
   let morphBytes = 0;
   for (const [index, target] of (spec.morphTargets ?? []).entries()) {
-    for (const channel of ["positions", "normals", "tangents"] as const) {
+    for (const channel of ["positions", "normals", "tangents", "colors"] as const) {
       const data = target[channel];
       if (data === undefined) continue;
       const field = `morphTargets[${index}].${channel}`;
@@ -394,7 +394,10 @@ export function interleaveAuraAttributes(attributes: Readonly<Record<string, Aur
  * const separate = deinterleaveAuraAttributes(packed);
  * const heat = separate.heat!.data; // Uint8Array [10, 20, 30]
  */
-export function deinterleaveAuraAttributes(input: AuraInterleavedAttributes): Readonly<Record<string, AuraCustomVertexAttributeSpec>> {
+export function deinterleaveAuraAttributes(input: AuraInterleavedAttributes | AuraInterleavedViews): Readonly<Record<string, AuraCustomVertexAttributeSpec>> {
+  if ("buffer" in input) {
+    return Object.fromEntries(Object.entries(input.attributes).map(([name, view]) => [name, deepCloneAuraAttribute(view, input.vertexCount)]));
+  }
   if (!Number.isSafeInteger(input.vertexCount) || input.vertexCount < 0 || !Number.isInteger(input.stride) || input.stride < 0 || input.data.length !== input.vertexCount * input.stride) {
     throw new Error("Invalid interleaved buffer dimensions.");
   }
@@ -452,6 +455,77 @@ function copyCustom(attribute: AttributeLayout, count: number, newToOld: readonl
   return { ...metadata, data } as AuraCustomVertexAttributeSpec;
 }
 
+/** Copy only this attribute's components to owned packed storage, preserving normalization. */
+export function deepCloneAuraAttribute(attribute: AuraCustomVertexAttributeSpec, vertexCount?: number): AuraCustomVertexAttributeSpec {
+  const { count } = layout(attribute, vertexCount);
+  return copyCustom(attribute, count, Array.from({ length: count }, (_, i) => i));
+}
+
+/** Independent, packed geometry with the original vertex order and indexing mode. */
+export function deinterleaveAuraGeometry(spec: AuraCustomGeometrySpec): AuraCustomGeometrySpec {
+  const normalized = normalizeGeometryAttributes(spec);
+  const order = Array.from({ length: normalized.vertexCount }, (_, i) => i);
+  const copy = remapVertices(spec, normalized, order);
+  return { ...copy, indices: spec.indices.length ? copy.indices : spec.indices.slice() };
+}
+
+/** Views share one allocation. Attribute offsets and strides are in elements of the corresponding typed array. */
+export interface AuraInterleavedViews {
+  readonly buffer: ArrayBuffer;
+  readonly byteStride: number;
+  readonly vertexCount: number;
+  readonly attributes: Readonly<Record<string, AuraCustomVertexAttributeSpec & {
+    readonly data: Exclude<AuraCustomVertexAttributeData, readonly number[]>;
+    readonly stride: number;
+    readonly offset: number;
+  }>>;
+}
+
+/**
+ * Interleave typed attributes in name order with natural alignment, preserving integer normalization.
+ * For example, vertex v begins at v * stride + offset in each view. Use the scalar
+ * interleaveAuraAttributes variant for plain number arrays requiring double precision.
+ */
+export function interleaveAuraAttributeViews(
+  attributes: Readonly<Record<string, AuraCustomVertexAttributeSpec>>, requestedVertexCount?: number
+): AuraInterleavedViews {
+  let count = requestedVertexCount;
+  if (count !== undefined && (!Number.isSafeInteger(count) || count < 0)) throw new Error("Invalid vertex count.");
+  let byteStride = 0;
+  let alignment = 1;
+  const fields = Object.keys(attributes).sort().map((name) => {
+    const source = attributes[name];
+    const resolved = layout(source, requestedVertexCount);
+    if (count !== undefined && resolved.count !== count) throw new Error("Interleaved attributes must have equal vertex counts.");
+    count = resolved.count;
+    const storage = attributeStorage(source.data);
+    if (storage === "number") throw new Error("Shared interleaving requires typed arrays.");
+    if (source.normalized && storage === "float32") throw new Error("Normalized attributes require integer storage.");
+    const typed = source.data as Exclude<AuraCustomVertexAttributeData, readonly number[]>;
+    const bytes = typed.BYTES_PER_ELEMENT;
+    alignment = Math.max(alignment, bytes);
+    const byteOffset = Math.ceil(byteStride / bytes) * bytes;
+    byteStride = byteOffset + source.itemSize * bytes;
+    return { name, source, resolved, typed, bytes, byteOffset };
+  });
+  byteStride = Math.ceil(byteStride / alignment) * alignment;
+  const vertexCount = count ?? 0;
+  const buffer = new ArrayBuffer(vertexCount * byteStride);
+  const views: Record<string, AuraInterleavedViews["attributes"][string]> = Object.create(null);
+  for (const { name, source, resolved, typed, bytes, byteOffset } of fields) {
+    const data = new (typed.constructor as { new(buffer: ArrayBuffer): typeof typed })(buffer);
+    const stride = byteStride / bytes;
+    const offset = byteOffset / bytes;
+    for (let i = 0; i < vertexCount; i++) for (let c = 0; c < source.itemSize; c++) {
+      const value = typed[i * resolved.stride + resolved.offset + c];
+      if (!Number.isFinite(value)) throw new Error("Attribute values must be finite.");
+      data[i * stride + offset + c] = value;
+    }
+    views[name] = { ...source, data, stride, offset };
+  }
+  return { buffer, byteStride, vertexCount, attributes: views };
+}
+
 function boundsOf(positions: ArrayLike<number>): { min: AuraRootVec3; max: AuraRootVec3 } | undefined {
   if (!positions.length) return undefined;
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
@@ -496,7 +570,13 @@ function conservativeBounds(positions: ArrayLike<number>, authored: AuraCustomGe
  * // unshared has 6 vertices and indices [0, 1, 2, 4, 5, 3].
  */
 export function remapAuraGeometryVertices(spec: AuraCustomGeometrySpec, newToOld: readonly number[], indexRemap?: readonly number[]): AuraCustomGeometrySpec {
-  const normalized = normalizeGeometryAttributes(spec);
+  return remapVertices(spec, normalizeGeometryAttributes(spec), newToOld, indexRemap);
+}
+
+function remapVertices(
+  spec: AuraCustomGeometrySpec, normalized: ReturnType<typeof normalizeGeometryAttributes>,
+  newToOld: readonly number[], indexRemap?: readonly number[]
+): AuraCustomGeometrySpec {
   validateGeometryMetadata(spec, normalized);
   const oldIndices = indexStream(spec, normalized.vertexCount);
   const first = new Int32Array(normalized.vertexCount).fill(-1);
@@ -518,7 +598,8 @@ export function remapAuraGeometryVertices(spec: AuraCustomGeometrySpec, newToOld
       ...target,
       positions: copyPacked(target.positions, 3, newToOld),
       ...(target.normals !== undefined ? { normals: copyPacked(target.normals, 3, newToOld) } : {}),
-      ...(target.tangents !== undefined ? { tangents: copyPacked(target.tangents, 3, newToOld) } : {})
+      ...(target.tangents !== undefined ? { tangents: copyPacked(target.tangents, 3, newToOld) } : {}),
+      ...(target.colors !== undefined ? { colors: copyPacked(target.colors, target.colors.length === normalized.vertexCount * 4 ? 4 : 3, newToOld) } : {})
     };
   });
   return {
@@ -550,7 +631,7 @@ export interface AuraWeldResult {
 
 /**
  * Weld nearby positions only when every other attribute and morph value agrees exactly.
- * "Nearby" means within `tolerance` (default `0.000001`, in the geometry's units), and "exactly" is strict:
+ * "Nearby" means Euclidean distance at most `tolerance` (default `0.000001`, in the geometry's units), and "exactly" is strict:
  * `0` and `-0` count as different values. A hard edge whose two sides carry different normals therefore
  * stays split; remove the normals first to weld by position alone. The source is not modified.
  *
@@ -586,6 +667,10 @@ export function weldAuraGeometry(spec: AuraCustomGeometrySpec, tolerance = 1e-6)
     extra.push({ data: target.positions, itemSize: 3, stride: 3, offset: 0 });
     if (target.normals) extra.push({ data: target.normals, itemSize: 3, stride: 3, offset: 0 });
     if (target.tangents) extra.push({ data: target.tangents, itemSize: 3, stride: 3, offset: 0 });
+    if (target.colors) {
+      const size = target.colors.length === normalized.vertexCount * 4 ? 4 : 3;
+      extra.push({ data: target.colors, itemSize: size, stride: size, offset: 0 });
+    }
   }
   const position = normalized.positions;
   const buckets = new Map<string, number[]>();
@@ -655,6 +740,50 @@ export function mergeAuraGeometryGroups(spec: AuraCustomGeometrySpec): AuraCusto
 }
 
 /**
+ * Group complete primitives by material in first-use order. Returns owned geometry
+ * plus bidirectional maps of index entries (sequential vertex slots for triangle soup).
+ * Requires a complete partition and a full draw range so no primitive is lost or added.
+ */
+export function regroupAuraGeometryByMaterial(spec: AuraCustomGeometrySpec): {
+  geometry: AuraCustomGeometrySpec;
+  oldToNew: number[];
+  newToOld: number[];
+} {
+  const geometry = deinterleaveAuraGeometry(spec);
+  const vertexCount = geometry.positions.length / 3;
+  const source = indexStream(spec, vertexCount);
+  if (spec.drawRange && (spec.drawRange.start !== 0 || spec.drawRange.count < source.length)) {
+    throw new Error("Material regrouping requires a full draw range.");
+  }
+  const size = spec.topology === "points" ? 1 : spec.topology === "lines" ? 2 : 3;
+  const partition = spec.groups?.length ? spec.groups : [{ start: 0, count: source.length, materialIndex: 0 }];
+  const byMaterial = new Map<number, number[]>();
+  const oldToNew = new Array<number>(source.length).fill(-1);
+  for (const { start, count, materialIndex = 0 } of partition) {
+    if (start % size || count % size) throw new Error("Material groups must contain complete primitives.");
+    if (!count) continue;
+    const slots = byMaterial.get(materialIndex) ?? [];
+    for (let slot = start; slot < start + count; slot++) slots.push(slot);
+    byMaterial.set(materialIndex, slots);
+  }
+  const newToOld: number[] = [];
+  const groups = [];
+  for (const [materialIndex, slots] of byMaterial) {
+    groups.push({ materialIndex, start: newToOld.length, count: slots.length });
+    for (const slot of slots) {
+      if (oldToNew[slot] !== -1) throw new Error("Material groups must not overlap.");
+      oldToNew[slot] = newToOld.length;
+      newToOld.push(slot);
+    }
+  }
+  if (newToOld.length !== source.length) throw new Error("Material groups must cover the entire mesh.");
+  const Index = vertexCount > 65536 ? Uint32Array : Uint16Array;
+  const indices = new Index(newToOld.length);
+  for (let slot = 0; slot < indices.length; slot++) indices[slot] = source[newToOld[slot]];
+  return { geometry: { ...geometry, groups, indices }, oldToNew, newToOld };
+}
+
+/**
  * Convert a triangle strip or fan to indexed triangles, preserving winding.
  * `sourceTopology` says how to read the geometry's index list (or its vertex order when it has none);
  * `"triangles"` just returns a copy. Triangles that repeat a vertex are dropped. Throws for geometry with
@@ -719,7 +848,13 @@ export function convertAuraTriangleTopology(spec: AuraCustomGeometrySpec, source
  * // Every vertex has moved 0.5 along Z: [0, 0, 0.5, 1, 0, 0.5, 1, 1, 0.5, 0, 1, 0.5].
  */
 export function evaluateAuraMorphPositions(spec: AuraCustomGeometrySpec, weights: readonly number[], options: { readonly relative?: boolean } = {}): Float32Array {
-  const normalized = normalizeGeometryAttributes(spec);
+  return evaluateMorphPositions(spec, normalizeGeometryAttributes(spec), weights, options);
+}
+
+function evaluateMorphPositions(
+  spec: AuraCustomGeometrySpec, normalized: ReturnType<typeof normalizeGeometryAttributes>,
+  weights: readonly number[], options: { readonly relative?: boolean }
+): Float32Array {
   assertGeometryMorphChannels(spec.morphTargets, normalized.vertexCount);
   const targets = spec.morphTargets ?? [];
   if (weights.length !== targets.length || weights.some((value) => !Number.isFinite(value))) throw new Error("Supply one finite weight per morph target.");
@@ -737,7 +872,80 @@ export function evaluateAuraMorphPositions(spec: AuraCustomGeometrySpec, weights
   return packed;
 }
 
-function creaseVertexRoots(positions: ArrayLike<number>, indices: readonly number[], faces: readonly (readonly number[])[]): readonly number[] {
+/** Packed local-space joint palette (column-major mat4s) and per-vertex joint influences. */
+export interface AuraGeometrySkin {
+  readonly matrices: ArrayLike<number>;
+  readonly joints: ArrayLike<number>;
+  readonly weights: ArrayLike<number>;
+  /** Defaults to four. */
+  readonly influences?: 4 | 8;
+}
+
+/**
+ * Apply relative (or absolute) morphs before local-space skinning. Matches the shader's
+ * zero-weight fallback and uses the blended linear transform for authored normals.
+ * The output contains unit normals when present, leaving zero vectors unchanged.
+ */
+export function evaluateAuraDeformedAttributes(
+  spec: AuraCustomGeometrySpec, weights: readonly number[],
+  options: { readonly relative?: boolean; readonly skin?: AuraGeometrySkin } = {}
+): { positions: Float32Array; normals?: Float32Array } {
+  const normalized = normalizeGeometryAttributes(spec);
+  const positions = evaluateMorphPositions(spec, normalized, weights, options);
+  const { vertexCount, normals: base } = normalized;
+  const normals = base && Float64Array.from(base);
+  spec.morphTargets?.forEach((target, index) => {
+    if (!target.normals) return;
+    if (!base || !normals) throw new Error("Morph normals require base normals.");
+    for (let i = 0; i < normals.length; i++) {
+      normals[i] += weights[index] * (target.normals[i] - (options.relative === false ? base[i] : 0));
+    }
+  });
+  const skin = options.skin;
+  if (skin) {
+    const { matrices, joints, weights: jointWeights, influences = 4 } = skin;
+    if ((influences !== 4 && influences !== 8) || joints.length !== vertexCount * influences ||
+        jointWeights.length !== joints.length || matrices.length % 16 !== 0) {
+      throw new Error("Invalid skin palette or influence dimensions.");
+    }
+    for (let i = 0; i < matrices.length; i++) if (!Number.isFinite(matrices[i])) throw new Error("Skin matrices must be finite.");
+    const blend = new Float64Array(16);
+    for (let vertex = 0; vertex < vertexCount; vertex++) {
+      blend.fill(0);
+      let total = 0;
+      for (let lane = vertex * influences; lane < (vertex + 1) * influences; lane++) {
+        const weight = jointWeights[lane];
+        if (!Number.isFinite(weight) || weight < 0) throw new Error("Skin weights must be finite and non-negative.");
+        if (weight === 0) continue;
+        const joint = joints[lane];
+        if (!Number.isInteger(joint) || joint < 0 || joint >= matrices.length / 16) throw new Error("Skin joint is outside the palette.");
+        total += weight;
+        for (let i = 0; i < 16; i++) blend[i] += weight * matrices[joint * 16 + i];
+      }
+      if (total <= 1e-4) continue;
+      const offset = vertex * 3;
+      applySkinTransform(positions, offset, blend, true);
+      if (normals) applySkinTransform(normals, offset, blend, false);
+    }
+    if (positions.some((v) => !Number.isFinite(v))) throw new Error("Skinning must produce finite float32 positions.");
+  }
+  if (!normals) return { positions };
+  for (let i = 0; i < normals.length; i += 3) {
+    const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+    if (!Number.isFinite(length)) throw new Error("Deformation must produce finite normals.");
+    if (length > 0) for (let axis = 0; axis < 3; axis++) normals[i + axis] /= length;
+  }
+  return { positions, normals: Float32Array.from(normals) };
+}
+
+function applySkinTransform(data: Float32Array | Float64Array, offset: number, matrix: Float64Array, point: boolean): void {
+  const x = data[offset], y = data[offset + 1], z = data[offset + 2];
+  for (let row = 0; row < 3; row++) {
+    data[offset + row] = x * matrix[row] + y * matrix[4 + row] + z * matrix[8 + row] + (point ? matrix[12 + row] : 0);
+  }
+}
+
+function creaseVertexRoots(positions: ArrayLike<number>, indices: readonly number[], faces: readonly (readonly number[])[], coincident: boolean): readonly number[] {
   const roots = Array.from({ length: positions.length / 3 }, (_, index) => index);
   const positionIds = new Map<string, number>();
   const positionAt = roots.map((vertex) => {
@@ -748,6 +956,7 @@ function creaseVertexRoots(positions: ArrayLike<number>, indices: readonly numbe
     positionIds.set(key, vertex);
     return vertex;
   });
+  if (coincident) return positionAt;
   if (positionIds.size === roots.length) return roots;
   const rootOf = (vertex: number): number => {
     while (roots[vertex] !== vertex) {
@@ -784,7 +993,10 @@ function creaseVertexRoots(positions: ArrayLike<number>, indices: readonly numbe
 }
 
 /**
- * Calculate area-weighted normals at each triangle corner. A corner averages faces within
+ * Calculate normals at each triangle corner. Weight by face area (default) or give
+ * each face equal weight with `weighting: "uniform"`. Use `adjacency: "position"`
+ * to include all exact position matches, even across disconnected corners.
+ * An explicit adjacency setting overrides smoothAcrossSeams. A corner averages faces within
  * `creaseAngle` radians (`0` to pi) that share its source vertex or meet it through a seam
  * with matching edge endpoints and opposite winding. Pass `{ smoothAcrossSeams: false }` to
  * keep coincident disconnected shells separate when they share an edge's positions.
@@ -808,7 +1020,11 @@ function creaseVertexRoots(positions: ArrayLike<number>, indices: readonly numbe
 export function computeAuraCreasedNormals(
   spec: AuraCustomGeometrySpec,
   creaseAngle: number,
-  options: { readonly smoothAcrossSeams?: boolean } = {}
+  options: {
+    readonly smoothAcrossSeams?: boolean;
+    readonly adjacency?: "index" | "edge" | "position";
+    readonly weighting?: "area" | "uniform";
+  } = {}
 ): AuraCustomGeometrySpec {
   if (!Number.isFinite(creaseAngle) || creaseAngle < 0 || creaseAngle > Math.PI) throw new Error("Crease angle must be between zero and pi radians.");
   if (spec.topology && spec.topology !== "triangles") throw new Error("Creased normals require triangle geometry.");
@@ -827,7 +1043,11 @@ export function computeAuraCreasedNormals(
     const ac = [p[c * 3] - p[a * 3], p[c * 3 + 1] - p[a * 3 + 1], p[c * 3 + 2] - p[a * 3 + 2]];
     faces.push([ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]]);
   }
-  const roots = options.smoothAcrossSeams === false ? undefined : creaseVertexRoots(normalized.positions, indices, faces);
+  const adjacency = options.adjacency ?? (options.smoothAcrossSeams === false ? "index" : "edge");
+  if (!["index", "edge", "position"].includes(adjacency)) throw new Error("Invalid crease adjacency.");
+  const weighting = options.weighting ?? "area";
+  if (weighting !== "area" && weighting !== "uniform") throw new Error("Invalid crease weighting.");
+  const roots = adjacency === "index" ? undefined : creaseVertexRoots(normalized.positions, indices, faces, adjacency === "position");
   const incident: number[][] = Array.from({ length: normalized.vertexCount }, () => []);
   for (let i = 0; i < indices.length; i += 3) {
     const vertices = indices.slice(i, i + 3).map((index) => roots?.[index] ?? index);
@@ -843,12 +1063,13 @@ export function computeAuraCreasedNormals(
       const neighbor = faces[neighborIndex];
       const length = Math.hypot(...neighbor);
       if (length > 0 && (face[0] * neighbor[0] + face[1] * neighbor[1] + face[2] * neighbor[2]) / (faceLength * length) >= cosine) {
-        x += neighbor[0]; y += neighbor[1]; z += neighbor[2];
+        const scale = weighting === "uniform" ? 1 / length : 1;
+        x += neighbor[0] * scale; y += neighbor[1] * scale; z += neighbor[2] * scale;
       }
     }
     const length = Math.hypot(x, y, z);
     if (length > 0) { normals[i * 3] = x / length; normals[i * 3 + 1] = y / length; normals[i * 3 + 2] = z / length; }
   }
-  const geometry = remapAuraGeometryVertices(spec, indices, indices.map((_, i) => i));
+  const geometry = remapVertices(spec, normalized, indices, indices.map((_, i) => i));
   return { ...geometry, normals };
 }

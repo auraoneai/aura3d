@@ -1,18 +1,25 @@
 export {
   computeAuraCreasedNormals,
   convertAuraTriangleTopology,
+  deepCloneAuraAttribute,
   deinterleaveAuraAttributes,
+  deinterleaveAuraGeometry,
   estimateAuraGeometryMemory,
+  evaluateAuraDeformedAttributes,
   evaluateAuraMorphPositions,
   interleaveAuraAttributes,
+  interleaveAuraAttributeViews,
   mergeAuraGeometryGroups,
+  regroupAuraGeometryByMaterial,
   remapAuraGeometryVertices,
   weldAuraGeometry
 } from "../agent-api/geometry/GeometryUtilities.js";
 export type {
   AuraAttributeStorage,
   AuraGeometryMemoryEstimate,
+  AuraGeometrySkin,
   AuraInterleavedAttributes,
+  AuraInterleavedViews,
   AuraWeldResult
 } from "../agent-api/geometry/GeometryUtilities.js";
 export {
