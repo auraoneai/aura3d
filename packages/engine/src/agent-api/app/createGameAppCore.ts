@@ -3,7 +3,7 @@ import type { AuraApp, AuraAppTarget, AuraCreateGameAppOptions } from "../nodes/
 import { createGameAppRuntime, type GameAppRuntime } from "../GameAppRuntime.js";
 import type { PhysicsWorldAccess } from "../physics/PhysicsWorldAccess.js";
 import { createAuraAppWithPhysicsWorldAccess } from "./createAuraAppCore.js";
-import { AuraWorkerError } from "./workerRuntime.js";
+import { AuraWorkerError } from "./workerError.js";
 
 /**
  * K2: a game app may render in a worker. Its loop stays on the main thread:

@@ -48,7 +48,21 @@ import { Sampler } from "./Sampler";
 import { UnlitMaterial } from "./UnlitMaterial";
 import { sortRenderQueueItems, type RenderQueueBucket, type RenderQueueSortOptionsFor } from "./performance/RenderItemSorting";
 import { resolveBloomWeight, SELECTIVE_BLOOM_FEATURE } from "./postprocess/NativeBloomPyramid";
-import { registeredVelocityFeature } from "./post/chunks/velocity.glsl";
+import {
+  createRegisteredNativePointQuadArena,
+  isRegisteredCoreReplaySafeFeature,
+  isRegisteredOriginalPrd07FeatureIdentity,
+  isRegisteredStockPrd04Feature,
+  isRegisteredStockPrd04Lobe,
+  isRegisteredStockPrd04ReplaySafeFeature,
+  isRegisteredStockPrd04ReplaySafeLobe,
+  isRegisteredStockSelectiveBloomFeature,
+  isRegisteredStockStaticForwardFeature,
+  isRegisteredVelocityFeature,
+  readRegisteredPrd07WetnessState,
+  registeredOriginalPrd07FeatureFlag,
+  registeredPrd06SkinningPaletteCache
+} from "./program/StockRegistries";
 import { blendQueueForState, blendStateIsTransparent } from "./BlendModes";
 import { renderStateKey } from "./contracts/blend";
 import { MAX_LOCAL_SHADOW_LIGHTS } from "./contracts/shadows";
@@ -64,10 +78,8 @@ import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
-import { bindShaderFeatureUniforms, makeShaderFeatureReplayGuard, selectShaderFeatureBits, stockArrayMatches, stockFeatureVerifier } from "./program/FeatureSelect";
+import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
 import { bindMaterialLobeUniforms, observeSelectiveLobes, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
-import { isPrd04ReplaySafeFeature, isStockPrd04ShaderFeature } from "./materials/features";
-import { isReplaySafePrd04Lobe, isStockPrd04Lobe } from "./materials/lobes";
 import { QUALITY_TIERS, type AuraQualityTierSettings } from "./contracts/quality";
 import { rendererQrFlags } from "./renderer/FrameGraph";
 import { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel } from "./program/directMultiscatter";
@@ -144,21 +156,16 @@ function sameMat4Array(a: Float32Array, b: ArrayLike<number>): boolean {
   return true;
 }
 import { trustedShaderVariantOptions } from "./renderer/TrustedShaderVariants";
-import { NativePointQuadArena, type NativePointQuadDevice } from "./webgpu/NativePointQuads";
+import type { NativePointQuadArena, NativePointQuadDevice } from "./webgpu/NativePointQuads";
 import type { WebGPUNativePointViewport } from "./WebGPUDevice";
 import { frameUniformsSlot } from "./contracts/frameUniforms";
 import { programKey } from "./program/ProgramKey";
-import { isStockPrd02IblBloomFeature } from "./environment/Prd02IblShaderFeature";
-import { isStockPrd07BloomFeature } from "./atmosphere/Prd07ShaderFeatures";
-import { isStockCameraFadeBloomFeature } from "./shaders/camera-fade.glsl";
 import { webgl2DeviceHost } from "./webgl2/Counters";
-import { prd07ForwardFog } from "./atmosphere/fogUniformStore";
-import { prd07WetnessState } from "./atmosphere/shaders/wetness.glsl";
+import { isRegisteredPrd07ForwardFogActive } from "./program/StockRegistries";
 
 
 // PR 0b-2 re-imports for moved carve-out modules (CONTRACTS.md §3.3).
 import { SkinningPaletteUploadManager, applyGpuMorphUniforms, resolveRenderGeometry } from "./forward/Deform.js";
-import { skinningPaletteCache } from "./lanes/prd06.js";
 import { paletteKeyOf } from "./SkinningUniforms.js";
 import { resolveContactShadowMask, type ContactShadowMaskScope } from "./forward/contactShadowMaskStore.js";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, applyClusteredLightingUniforms, applyForwardLocalShadowUniforms, applyForwardShadowMapUniforms, resolveForwardClusteredLighting, selectForwardShadowMap, DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, packForwardShadowPcfSamples, prd02ShadowStrengthDefault } from "./forward/Lighting.js";
@@ -166,14 +173,7 @@ import { applyShadowPcfTapTier } from "./shadows/ShadowFilterTier";
 import { createForwardDrawCommand, flushMultiDrawQueue, submitDraw, submitMaterialFaces } from "./forward/DrawSubmit.js";
 import { bindVelocityUniforms, isReplaySafeVelocityBinder, velocityFramePrepared } from "./forward/Velocity.js";
 import { A3D_INSTANCE_EMISSIVE_ATTRIBUTE, isInstanceColorReplaySafeFeature, isStockInstanceColorTargetFeature, materialInstanceColorTarget, registerInstanceColorTargetFeature } from "./shaders/chunks/instance_color_target.glsl";
-import { PRD02_IBL_SHADER_FEATURE } from "./shaders/Prd02IblFeature";
-import { PRD02_SHADOW_FILTER_FEATURE } from "./shadows/Prd02ShadowFilter";
-import { indirectFractionFeature } from "./post/chunks/indirectFraction.glsl";
 import { outputAlphaPreserving } from "./output/outputAlphaPreservation";
-import { lodDitherFeature } from "./shaders/lod-dither.glsl";
-import { debugViewFeature } from "./shaders/debug-view.glsl";
-import { cameraFadeFeature } from "./shaders/camera-fade.glsl";
-import { isOriginalPrd07FeatureIdentity, originalPrd07FeatureFlag } from "./vfx/replayFeatureIdentity";
 import { isOriginalBatchedDrawFeature } from "./batching/shaders/ParityBatchDraw";
 import { isOriginalPrd11DrawIdFeature } from "./batching/shaders/drawId.glsl";
 import { isOriginalPrd11InstanceEmissiveFeature } from "./batching/shaders/instanceEmissive.glsl";
@@ -228,10 +228,6 @@ const forwardDrawHooks: ForwardDrawHook[] = [];
 
 /** Frame replay must not invoke caller-provided draw hooks a second time. */
 export function hasForwardDrawHooks(): boolean { return forwardDrawHooks.length > 0; }
-
-const isCoreReplaySafeFeature = makeShaderFeatureReplayGuard([
-  PRD02_IBL_SHADER_FEATURE, PRD02_SHADOW_FILTER_FEATURE, indirectFractionFeature, lodDitherFeature, debugViewFeature, cameraFadeFeature
-]);
 
 // A replay proof is scoped to the built-ins loaded with this module. Capture
 // descriptors as well as function identities: replacing a getter, inserting a
@@ -434,14 +430,14 @@ function forwardDrawProvidersVerified(flags: QrFlags, allowCombinedProviders = f
   for (let index = 0; index < active.length; index += 1) {
     const feature = active[index]!;
     if (skipFeature?.(feature)) continue;
-    if (!isCoreReplaySafeFeature(feature) && !isPrd04ReplaySafeFeature(feature) && !isInstanceColorReplaySafeFeature(feature)
+    if (!isRegisteredCoreReplaySafeFeature(feature) && !isRegisteredStockPrd04ReplaySafeFeature(feature) && !isInstanceColorReplaySafeFeature(feature)
       && !(allowCombinedProviders && (isOriginalBatchedDrawFeature(feature) || isOriginalPrd11DrawIdFeature(feature)
         || isOriginalPrd11InstanceEmissiveFeature(feature)))) return false;
   }
   const lobes = potentiallyActiveMaterialLobes(flags);
-  for (let index = 0; index < lobes.length; index += 1) if (!isReplaySafePrd04Lobe(lobes[index]!)) return false;
+  for (let index = 0; index < lobes.length; index += 1) if (!isRegisteredStockPrd04ReplaySafeLobe(lobes[index]!)) return false;
   for (const feature of allShaderFeatures()) {
-    if (isOriginalPrd07FeatureIdentity(feature) && originalPrd07FeatureFlag(feature) === undefined) return false;
+    if (isRegisteredOriginalPrd07FeatureIdentity(feature) && registeredOriginalPrd07FeatureFlag(feature) === undefined) return false;
   }
   return prototypesVerified || replayPrototypesUnchanged();
 }
@@ -453,18 +449,18 @@ function forwardDrawProvidersUnsafeReason(flags: QrFlags, allowCombinedProviders
   if (!isReplaySafeVelocityBinder()) return "velocity-binder";
   if (!prototypesVerified && !replayPrototypesUnchanged()) return "modified-prototypes";
   for (const feature of allShaderFeatures()) {
-    if (isOriginalPrd07FeatureIdentity(feature) && originalPrd07FeatureFlag(feature) === undefined) return `prd07-feature:${feature.id}`;
+    if (isRegisteredOriginalPrd07FeatureIdentity(feature) && registeredOriginalPrd07FeatureFlag(feature) === undefined) return `prd07-feature:${feature.id}`;
   }
   // Activation uses the registry's immutable registration-time flag, so this
   // list is safe to filter without touching a provider's properties. Identity
   // guards inspect descriptors only for known built-in plain objects.
   for (const feature of potentiallyActiveShaderFeatures(flags)) {
     if (skipFeature?.(feature)) continue;
-    if (!isCoreReplaySafeFeature(feature) && !isPrd04ReplaySafeFeature(feature) && !isInstanceColorReplaySafeFeature(feature)
+    if (!isRegisteredCoreReplaySafeFeature(feature) && !isRegisteredStockPrd04ReplaySafeFeature(feature) && !isInstanceColorReplaySafeFeature(feature)
       && !(allowCombinedProviders && (isOriginalBatchedDrawFeature(feature) || isOriginalPrd11DrawIdFeature(feature)
         || isOriginalPrd11InstanceEmissiveFeature(feature)))) return `feature:${String(feature.id)}`;
   }
-  for (const lobe of potentiallyActiveMaterialLobes(flags)) if (!isReplaySafePrd04Lobe(lobe)) return `lobe:${String((lobe as { id?: unknown }).id)}`;
+  for (const lobe of potentiallyActiveMaterialLobes(flags)) if (!isRegisteredStockPrd04ReplaySafeLobe(lobe)) return `lobe:${String((lobe as { id?: unknown }).id)}`;
   return undefined;
 }
 
@@ -562,7 +558,7 @@ function passLightsExtraPrototypesUnchanged(): boolean {
   return prototypesUnchanged(passLightsExtraPrototypes);
 }
 
-const passLightsSkippedFeature = (feature: ShaderFeature): boolean => stockSelectiveFeature(feature) || isOriginalPrd07FeatureIdentity(feature);
+const passLightsSkippedFeature = (feature: ShaderFeature): boolean => stockSelectiveFeature(feature) || isRegisteredOriginalPrd07FeatureIdentity(feature);
 
 /**
  * `sharedPrototypesVerified`: the draw-provider proof just passed in the same synchronous step. A passing proof runs no
@@ -742,9 +738,6 @@ interface StaticUnlitCapture { command?: DrawCommand; generatedRequested?: boole
 // module has already loaded. It is not an authority; the module authenticates
 // its own instances before it is allowed to prewarm.
 const SELECTIVE_CACHE_DISCOVERY = Symbol.for("aura3d.prd01.selectiveBloom.builtinCaches");
-const stockCoreSelectiveFeatures = stockFeatureVerifier([
-  indirectFractionFeature, registeredVelocityFeature, PRD02_SHADOW_FILTER_FEATURE
-]);
 const stockMaterialGetParameter = Material.prototype.getParameter;
 const stockMaterialGetParameters = Material.prototype.getParameters;
 const stockMaterialAssertAlive = Object.getOwnPropertyDescriptor(Material.prototype, "assertAlive")?.value;
@@ -780,11 +773,9 @@ function stockSelectiveMaterial(material: RenderMaterial | undefined): material 
 }
 
 function stockSelectiveFeature(feature: ShaderFeature): boolean {
-  return stockCoreSelectiveFeatures(feature) || isStockPrd04ShaderFeature(feature) || isStockInstanceColorTargetFeature(feature) ||
-    isStockPrd02IblBloomFeature(feature) || isStockPrd07BloomFeature(feature) || isStockCameraFadeBloomFeature(feature);
+  return isRegisteredStockSelectiveBloomFeature(feature) || isRegisteredStockPrd04Feature(feature) || isStockInstanceColorTargetFeature(feature);
 }
 
-const stockStaticFeatures = stockFeatureVerifier([lodDitherFeature, debugViewFeature, cameraFadeFeature]);
 const forwardFeatureMemo = new WeakMap<RenderDevice, WeakMap<RenderMaterial, { key: readonly unknown[]; features: ProgramFeatures }>>();
 
 export function sameForwardFeatureInputs(previous: readonly unknown[], current: readonly unknown[]): boolean {
@@ -805,11 +796,11 @@ export function staticForwardFeatureInputs(
     || item.environmentCube || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
     || ADVANCED_LIGHTING_BINDING in item || PRD02_ITEM_PROBE_BINDINGS in item || PRD02_ITEM_IRRADIANCE_BINDINGS in item) return undefined;
   const features = shaderFeaturesFor(flags);
-  if (!features.every(feature => stockSelectiveFeature(feature) || stockStaticFeatures(feature)
+  if (!features.every(feature => stockSelectiveFeature(feature) || isRegisteredStockStaticForwardFeature(feature)
     || isStaticForwardShaderFeature(feature) || isOriginalPrd11InstanceEmissiveFeature(feature))) return undefined;
   const lobes = materialLobes(flags);
-  if (!lobes.every(isStockPrd04Lobe)) return undefined;
-  const wetness = prd07WetnessState(frame);
+  if (!lobes.every(isRegisteredStockPrd04Lobe)) return undefined;
+  const wetness = readRegisteredPrd07WetnessState(frame);
   const bindings = (input ?? material).textureBindingsSnapshot();
   return [device.generation, flags, features, lobes, material, material.getFeatureRevision(),
     input instanceof MaterialInstance ? input.getFeatureOverrideRevision() : 0,
@@ -817,7 +808,7 @@ export function staticForwardFeatureInputs(
     bindings.reduce((count, binding) => count + Number(binding.texture?.disposed === true), 0),
     material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
     item.label?.startsWith("prd10.wind:") === true,
-    velocityFramePrepared(item), prd07ForwardFog(frame) !== null,
+    velocityFramePrepared(item), isRegisteredPrd07ForwardFogActive(frame),
     wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0, outputAlphaPreserving(device),
     device.getDepthConvention?.()?.mode, directOutputTone(device)];
 }
@@ -2128,8 +2119,8 @@ export class ForwardPass extends BaseRenderPass {
     // "shader-feature"), and only an ordinary program assembled from audited
     // producers can gain the signal output (ProgramGenerator provenance).
     // The velocity MRT writes the same output location as the signal.
-    if (shaderFeaturesFor(flags).includes(registeredVelocityFeature) && flags.on("A3D_QR_POST_VELOCITY_MRT") && velocityFramePrepared()) return "velocity-mrt";
-    if (materialLobes(flags).some((lobe) => !isStockPrd04Lobe(lobe))) return "material-lobe";
+    if (shaderFeaturesFor(flags).some(isRegisteredVelocityFeature) && flags.on("A3D_QR_POST_VELOCITY_MRT") && velocityFramePrepared()) return "velocity-mrt";
+    if (materialLobes(flags).some((lobe) => !isRegisteredStockPrd04Lobe(lobe))) return "material-lobe";
     // The normal warm-up already created this cache. Authenticate both its
     // actual lane provider and built-in implementation without calling either
     // an arbitrary provider or acquire (which can invoke a degradation sink).
@@ -2767,7 +2758,7 @@ export class ForwardPass extends BaseRenderPass {
         (name, value) => uniforms.set(name, value), this.options.frameContext,
         selective?.enabled && selective.valid ? (feature) => { if (!stockSelectiveFeature(feature)) invalidateSelectiveBloomFrame(selective, "shader-feature"); } : undefined);
       if (item.skinning) {
-        skinningPaletteCache?.prime(paletteKeyOf(item.skinning) ?? item.skinning, device);
+        registeredPrd06SkinningPaletteCache()?.prime(paletteKeyOf(item.skinning) ?? item.skinning, device);
       }
       // The post-opaque froxel pass owns these media exactly once. Retain
       // the same generated program and uniform layout for transparent draws.
@@ -2783,7 +2774,7 @@ export class ForwardPass extends BaseRenderPass {
       // lobes this record carries. Material parameters stay authoritative.
       bindMaterialLobeUniforms(this.lastProgramFeatures.extensions, baseMaterial, rendererQrFlags(device),
         (name, value) => { if (!uniforms.has(name)) uniforms.set(name, value); },
-        selective?.enabled && selective.valid ? (lobe) => { if (!isStockPrd04Lobe(lobe)) invalidateSelectiveBloomFrame(selective, "material-lobe"); } : undefined);
+        selective?.enabled && selective.valid ? (lobe) => { if (!isRegisteredStockPrd04Lobe(lobe)) invalidateSelectiveBloomFrame(selective, "material-lobe"); } : undefined);
     }
     if (generated && this.lastProgramFeatures?.features[SELECTIVE_BLOOM_FEATURE] === true && this.options.selectiveBloom?.enabled) {
       uniforms.set("u_a3dBloomWeight", resolveBloomWeight(this.options.selectiveBloom.weights?.get(sourceItem) ?? item.bloomWeight));
@@ -3109,7 +3100,7 @@ export class ForwardPass extends BaseRenderPass {
     shader: RenderShaderProgram, uniforms: Map<string, UniformValue>, material: Material): void {
     let owner = ForwardPass.pointArenas.get(device);
     if (!owner) {
-      owner = { arena: new NativePointQuadArena(device, { maxCpuBytes: 64 * 1024 * 1024, maxGpuBytes: 32 * 1024 * 1024, maxStreamBytes: 32 * 1024 * 1024 }) };
+      owner = { arena: createRegisteredNativePointQuadArena(device, { maxCpuBytes: 64 * 1024 * 1024, maxGpuBytes: 32 * 1024 * 1024, maxStreamBytes: 32 * 1024 * 1024 }) };
       ForwardPass.pointArenas.set(device, owner);
     }
     if (owner.failure !== undefined) {
@@ -3625,7 +3616,7 @@ export class ForwardPass extends BaseRenderPass {
     item: RenderItem | undefined, clipping: ClippingBinding | undefined, photometric: boolean, projected: boolean): ProgramFeatures {
     const selective = this.options.selectiveBloom;
     if (selective?.enabled && selective.valid) {
-      observeSelectiveLobes({ flags, tier }, (lobe) => { if (!isStockPrd04Lobe(lobe)) invalidateSelectiveBloomFrame(selective, "material-lobe"); });
+      observeSelectiveLobes({ flags, tier }, (lobe) => { if (!isRegisteredStockPrd04Lobe(lobe)) invalidateSelectiveBloomFrame(selective, "material-lobe"); });
     }
     const effectiveMaterial = item?.material ?? material;
     const mf = withLiveAlphaCutoff(withLivePhysicalMapFeatures(material.programFeatures({ flags, tier }), effectiveMaterial, { flags, tier }), effectiveMaterial);
@@ -3655,13 +3646,14 @@ export class ForwardPass extends BaseRenderPass {
     if (selective?.enabled && selective.valid) selected[SELECTIVE_BLOOM_FEATURE] = true;
     // WebGPU: the f_ind alpha tag needs a floating colour target (`validateGeneratedPbrTarget`). A display-space rgba8 scene
     // target (`output.toneMapping: "none"`) refused the whole mount; such a draw keeps its untagged program instead.
-    if (device.kind === "webgpu" && selected[indirectFractionFeature.id] !== undefined) {
+    const INDIRECT_FRACTION_FEATURE_ID = "prd03.indirectFraction";
+    if (device.kind === "webgpu" && selected[INDIRECT_FRACTION_FEATURE_ID] !== undefined) {
       const target = device.getRenderTarget?.();
-      if (target && !target.depthOnly && target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f") delete selected[indirectFractionFeature.id];
+      if (target && !target.depthOnly && target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f") delete selected[INDIRECT_FRACTION_FEATURE_ID];
     }
     // Alpha-preserving output keeps opacity in colour alpha, so no draw writes the f_ind tag there (both backends; the
     // feature's own `select` applies the same rule when the frame context names this device).
-    if (selected[indirectFractionFeature.id] !== undefined && outputAlphaPreserving(device)) delete selected[indirectFractionFeature.id];
+    if (selected[INDIRECT_FRACTION_FEATURE_ID] !== undefined && outputAlphaPreserving(device)) delete selected[INDIRECT_FRACTION_FEATURE_ID];
     if (this.options.weightedTransparency) selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
     if (this.options.nativeDepthCoverage) selected[DEPTH_COVERAGE_FEATURE] = true;
     if (mf.lighting === "lit" && mf.alphaMode !== "blend" && !this.options.weightedTransparency &&
@@ -4125,11 +4117,13 @@ export function forwardPassFeatureAxes(
  * `current <-> previous` on every ForwardPass segment.
  */
 export function beginForwardSkinningPaletteFrame(device?: RenderDevice): void {
-  skinningPaletteCache?.beginFrame(device);
+  registeredPrd06SkinningPaletteCache()?.beginFrame(device);
 }
 
 export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./forward/Deform.js";
-export { ensureMorphTargetTexture, releaseMorphTargetTexture, morphTextureDiagnostics } from "./shaders/deform/forwardFeature.js";
+// Morph target texture helpers live in `./shaders/deform/forwardFeature.js` and
+// are re-exported directly from the rendering root barrel to keep `ForwardPass`
+// decoupled from optional prd06 deformation code.
 
 const moduleDependencies = new WeakMap<ShaderModule, { key: string; variantName?: string; revision: number }>();
 

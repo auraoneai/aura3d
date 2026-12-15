@@ -15,6 +15,7 @@
 // pixel evidence yet.
 
 import type { WetnessUniformState } from "./wetness.glsl";
+import { registerPrd07NativeWetnessCpuApplier } from "../../program/StockRegistries";
 
 /** Noise value used by the native path, equal to the WebGL2 white fallback texel. */
 export const PRD07_NATIVE_PUDDLE_NOISE = 1;
@@ -86,3 +87,15 @@ export function applyNativeWetnessMaterialCpu(
     roughness: Math.min(1, Math.max(0.0525, rough + (0.9 - rough) * snow))
   };
 }
+
+let nativeWetnessRegistered = false;
+
+export function ensurePrd07NativeWetnessCpuRegistered(): void {
+  if (nativeWetnessRegistered) return;
+  nativeWetnessRegistered = true;
+  registerPrd07NativeWetnessCpuApplier((albedo, roughness, state) =>
+    applyNativeWetnessMaterialCpu(albedo, roughness, state as WetnessUniformState)
+  );
+}
+
+ensurePrd07NativeWetnessCpuRegistered();

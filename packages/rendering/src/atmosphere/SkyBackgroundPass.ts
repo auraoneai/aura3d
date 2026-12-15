@@ -19,6 +19,7 @@ import type { PackedFogUniforms } from "./HeightFog";
 import { A3D_MAX_FOG_VOLUMES } from "./FogVolumes";
 import { starVisibilityAtSunElevation } from "./StarField";
 import { SKY_BAND_CAPACITY, SKY_GRADIENT_GLOW_CAPACITY, SKY_GRADIENT_MID_CAPACITY, type StylizedGradientFrame } from "./GradientSky";
+import { registerProbeSkyPassFactory } from "../program/StockRegistries";
 
 /** P4-T7 — packed §8.4 fog state the sky fragment consumes when SKY_FOG=1. */
 export interface SkyFogState {
@@ -471,3 +472,5 @@ export function contextViewProjection(ctx: FrameContributorContext): Float32Arra
   const standard = standardViewProjection(vp, ctx.camera?.depth);
   return standard === vp ? vp : Float32Array.from(standard);
 }
+
+registerProbeSkyPassFactory((device) => new SkyBackgroundPass(device));

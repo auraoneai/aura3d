@@ -23,6 +23,12 @@ import { trackStockFeature } from "../../materials/stockRecord";
  */
 import type { ShaderChunk, ShaderFeature } from "../../contracts/program";
 import { outputAlphaPreserving } from "../../output/outputAlphaPreservation";
+import { makeShaderFeatureReplayGuard, stockChunkVerifier, stockFeatureVerifier } from "../../program/FeatureSelect";
+import {
+  registerStockCoreReplaySafeFeatureVerifier,
+  registerStockSelectiveBloomFeatureVerifier,
+  registerStockSignalChunkVerifier
+} from "../../program/StockRegistries";
 
 /** `fragment:pars` — luminance + fraction helper (declaration-level). */
 export const indirectFractionParsChunk: ShaderChunk = {
@@ -113,3 +119,7 @@ export function registerIndirectFractionShader(
   registerChunk(indirectFractionWriteChunk);
   return registerFeature(indirectFractionFeature);
 }
+
+registerStockSignalChunkVerifier(stockChunkVerifier([indirectFractionParsChunk, indirectFractionWriteChunk]));
+registerStockSelectiveBloomFeatureVerifier(stockFeatureVerifier([indirectFractionFeature]));
+registerStockCoreReplaySafeFeatureVerifier(makeShaderFeatureReplayGuard([indirectFractionFeature]));

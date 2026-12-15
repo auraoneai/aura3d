@@ -89,12 +89,14 @@ async function harness(start: ReturnType<typeof scene> = initialScene(), autoSta
     }, allowUrlFlags: false }
   });
   if (autoStart) {
-    // Isolate frame invalidation from the effects system's continuous tick while
-    // keeping its app-owned mount authority and normal disposal path intact.
+    // Isolate frame invalidation from the effects system's continuous tick when
+    // PRD-07 is loaded, while keeping its app-owned mount authority and normal disposal path intact.
     const effects = prd07SystemFor(app);
-    const stopEffectFrames: unknown = effects && Reflect.get(effects, "offFrame");
-    if (typeof stopEffectFrames !== "function") throw new Error("Expected the effects frame subscription");
-    stopEffectFrames();
+    if (effects) {
+      const stopEffectFrames: unknown = Reflect.get(effects, "offFrame");
+      if (typeof stopEffectFrames !== "function") throw new Error("Expected the effects frame subscription");
+      stopEffectFrames();
+    }
   }
   await app.readyStrict({ stage: "first-frame" });
   const fireFrame = (): void => {

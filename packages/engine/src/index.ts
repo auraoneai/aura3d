@@ -1,3 +1,4 @@
+import "./agent-api/app/workerRootApp.js";
 export {
   A3D_APP_WORKFLOW_PRESETS,
   createA3DApp,

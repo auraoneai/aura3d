@@ -29,11 +29,11 @@ import { validateGaussianSplatTransformOptions } from "../nodes/gaussianSplat.js
 import type { AuraScalarVolumeNode } from "../nodes/scalarVolume.js";
 import { validateScalarVolumeNode } from "../nodes/scalarVolume.js";
 // Browser entry: the render worker bundles this module, and the "@aura3d/assets" root re-exports Node-only corpus tooling.
-import { LoadContext, mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { mergeAssetRequestOptions as MergeAssetRequestOptionsFn } from "@aura3d/assets/runtime";
 import type { AssetIntegrity, AssetLoadRequest, GaussianSplatData } from "@aura3d/assets/browser";
 import type { ScalarVolumeAsset } from "@aura3d/assets/importers";
 import type { VolumeFrameLease, VolumeRenderer, WebGPUScalarVolumeRenderer } from "@aura3d/rendering/volumetrics";
-import { createProjectedSpotResource, type ProjectedSpotFrameIdentity, type ProjectedSpotFrameLease, type ProjectedSpotResource } from "./projectedSpotResources.js";
+import type { createProjectedSpotResource as CreateProjectedSpotResourceFn, ProjectedSpotFrameIdentity, ProjectedSpotFrameLease, ProjectedSpotResource } from "./projectedSpotResources.js";
 import type {
   AnyNodeHandler,
   AuraDegradation,
@@ -53,7 +53,6 @@ import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRuntimeAddedCollectedLights, isRenderableModelNode, productionRenderErrorMessage, unsupportedLightModulationDegradations } from "./observations.js";
 import { createAssetProvenance, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
-import { applyModelTintBridge } from "./modelMaterials.js";
 import { createProductionRuntimePrimitiveEntries, disposeProductionPrimitiveMaterial } from "./primitives.js";
 import { withCompileEvidence } from "./compileEvidence.js";
 import { lookupOwnedCanvasContext } from "./ownedCanvasContext.js";
@@ -78,6 +77,7 @@ import { isKnownNodeKind, nodeHandlers, resolveNodeHandler } from "./handlers.js
 import { AuraRuntimeError } from "./errors.js";
 import { bindRuntimeCompiled, compilerSlot } from "../../contracts/compiler.js";
 import type { RuntimeCompiledSceneInternals } from "../../contracts/compiler.js";
+import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 
 /** Models that need a loaded actor at mount (hidden-at-mount models with a runtime handle can be shown later); module-private,
  * identical to the predicate in observations.ts. */
@@ -125,6 +125,8 @@ export interface MountSceneCompileContext extends SceneCompileContext {
   readonly assetOptions?: import("../../contracts/assets.js").AuraAssetsOption;
   readonly textureResidency?: AppTextureResidency;
   readonly builtinGlyphAtlas?: BuiltinGlyphAtlasScope;
+  /** Active renderer drawing path; non-forward native paths require a global PRD-02 probe. */
+  readonly drawingPathMode?: string;
   /** Mount-owned lifecycle hooks for resources compiled after initial mount. */
   readonly onPrimitiveEntriesAdded?: (entries: readonly ProductionRuntimePrimitiveEntry[]) => void;
   readonly onPrimitiveEntriesRemoved?: (entries: readonly ProductionRuntimePrimitiveEntry[]) => void;
@@ -508,7 +510,7 @@ interface VolumeLease {
 }
 
 /** Apply the app and manifest transport policies without weakening either. */
-function scalarVolumeRequest(node: AuraScalarVolumeNode, ctx: MountSceneCompileContext, signal: AbortSignal): AssetLoadRequest {
+function scalarVolumeRequest(node: AuraScalarVolumeNode, ctx: MountSceneCompileContext, signal: AbortSignal, mergeOptions: typeof MergeAssetRequestOptionsFn): AssetLoadRequest {
   const asset = node.asset;
   if (createAssetProvenance(asset).source !== "typed-aura-assets-manifest") {
     throw new Error("Scalar volumes require a typed asset with an admitted SHA-256 hash and provenance");
@@ -526,7 +528,7 @@ function scalarVolumeRequest(node: AuraScalarVolumeNode, ctx: MountSceneCompileC
   const maxBytes = assetBytes !== undefined && appBytes !== undefined ? Math.min(assetBytes, appBytes) : assetBytes ?? appBytes;
   if (asset.request?.expectedUrl && ctx.request?.expectedUrl && asset.request.expectedUrl !== ctx.request.expectedUrl) throw new Error("Conflicting asset expected URLs");
   const integrity = integrities[0] ?? { version: 1 as const, digest: digests[0]! };
-  const options = mergeAssetRequestOptions(asset.request, ctx.request);
+  const options = mergeOptions(asset.request, ctx.request);
   return {
     ...options, url: asset.url, format: asset.format.toLowerCase(), signal,
     ...(allowedOrigins ? { allowedOrigins: [...allowedOrigins] } : {}),
@@ -592,16 +594,16 @@ function createVolumeLease(node: AuraScalarVolumeNode, ctx: MountSceneCompileCon
   let disposed = false;
   const ready = (async () => {
     validateScalarVolumeNode(node);
-    const request = scalarVolumeRequest(node, ctx, controller.signal);
+    const device = (ctx.renderer as { readonly device?: RenderDevice } | undefined)?.device;
+    if (!device || (device.kind !== "webgl2" && device.kind !== "webgpu")) throw new Error("SCALAR_VOLUME_BACKEND_UNSUPPORTED: WebGL2 or WebGPU is required");
+    const [{ ScalarVolumeLoader }, { VolumeRenderer, WebGPUScalarVolumeRenderer }, { LoadContext, mergeAssetRequestOptions }] = await Promise.all([
+      import("../lazy/assetsImportersLazy.js"), import("@aura3d/rendering/volumetrics"), import("../lazy/assetsFetchLazy.js")
+    ]);
+    if (controller.signal.aborted || disposed) throw controller.signal.reason ?? new Error("Scalar volume load cancelled");
+    const request = scalarVolumeRequest(node, ctx, controller.signal, mergeAssetRequestOptions);
     const metadata = node.asset.formatMetadata
       ? { ...node.asset.formatMetadata, ...(node.asset.formatMetadata.source ? { source: { ...node.asset.formatMetadata.source } } : {}) }
       : undefined;
-    const device = (ctx.renderer as { readonly device?: RenderDevice } | undefined)?.device;
-    if (!device || (device.kind !== "webgl2" && device.kind !== "webgpu")) throw new Error("SCALAR_VOLUME_BACKEND_UNSUPPORTED: WebGL2 or WebGPU is required");
-    const [{ ScalarVolumeLoader }, { VolumeRenderer, WebGPUScalarVolumeRenderer }] = await Promise.all([
-      import("../lazy/assetsImportersLazy.js"), import("@aura3d/rendering/volumetrics")
-    ]);
-    if (controller.signal.aborted || disposed) throw controller.signal.reason ?? new Error("Scalar volume load cancelled");
     const context = new LoadContext({ signal: controller.signal, ...mergeAssetRequestOptions({}, request) });
     let asset: ScalarVolumeAsset;
     let release: (() => void | Promise<void>) | undefined;
@@ -739,14 +741,41 @@ class ProjectedSpotSceneResources {
   private readonly byNode = new Map<AuraLightNode, ProjectedSpotEntry>();
   private readonly failures = new Map<AuraLightNode, string>();
   private readonly pending = new Set<Promise<void>>();
+  private readonly pendingNodes = new Set<AuraLightNode>();
   private readonly cleanupFailures: unknown[] = [];
   private closed = false;
+  private factory: typeof CreateProjectedSpotResourceFn | undefined;
+  private factoryLoading: Promise<typeof CreateProjectedSpotResourceFn> | undefined;
 
   constructor(private readonly ctx: MountSceneCompileContext) {}
+
+  ensureFactory(): Promise<typeof CreateProjectedSpotResourceFn> {
+    if (this.factory) return Promise.resolve(this.factory);
+    this.factoryLoading ??= import("./projectedSpotResources.js").then((mod) => {
+      this.factory = mod.createProjectedSpotResource;
+      return mod.createProjectedSpotResource;
+    });
+    return this.factoryLoading;
+  }
 
   add(node: AuraLightNode, notifyOnReady: boolean): Promise<void> | undefined {
     if (!this.ctx.projectedSpotImageAdmissionEnabled || node.light !== "spot" || node.projectedImage === undefined) return undefined;
     if (this.closed) throw new Error("Projected spot scene is disposed");
+    if (!this.factory) {
+      this.pendingNodes.add(node);
+      const pendingLoad = this.ensureFactory().then(() => {
+        if (this.closed || !this.pendingNodes.delete(node)) return undefined;
+        return this.add(node, notifyOnReady);
+      }, (error: unknown) => {
+        this.pendingNodes.delete(node);
+        if (this.ctx.strict) throw error;
+        if (!this.closed) this.report(node, error);
+      });
+      const settled = pendingLoad.then(() => undefined, () => undefined);
+      this.pending.add(settled);
+      void settled.then(() => { this.pending.delete(settled); });
+      return pendingLoad;
+    }
     const asset = node.projectedImage.texture;
     let entry = this.entries.get(asset);
     try {
@@ -754,7 +783,7 @@ class ProjectedSpotSceneResources {
       if (!entry) {
         const renderer = this.ctx.renderer as { readonly device?: RenderDevice; postScopeId?: () => object } | undefined;
         if (!renderer?.device || typeof renderer.postScopeId !== "function") throw new Error("Projected spot renderer ownership is unavailable");
-        const resource = createProjectedSpotResource(asset, {
+        const resource = this.factory(asset, {
           device: renderer.device, owner: renderer.postScopeId(), request: this.ctx.request,
           signal: this.ctx.request?.signal, maxDimension: this.ctx.projectedSpotMaxDimension
         });
@@ -805,6 +834,7 @@ class ProjectedSpotSceneResources {
 
   remove(node: AuraSceneNode): void {
     if (node.kind !== "light") return;
+    this.pendingNodes.delete(node);
     this.failures.delete(node);
     const entry = this.byNode.get(node);
     if (!entry) return;
@@ -819,6 +849,7 @@ class ProjectedSpotSceneResources {
   dispose(): void {
     if (this.closed) return;
     this.closed = true;
+    this.pendingNodes.clear();
     const failures: unknown[] = [];
     for (const entry of this.entries.values()) try { entry.resource.dispose(); } catch (error) { failures.push(error); }
     this.entries.clear(); this.byNode.clear(); this.failures.clear();
@@ -1509,8 +1540,11 @@ export class CompiledSceneImpl implements CompiledScene {
       );
       for (const [index, modelNode] of newModelNodes.entries()) {
         void (async () => {
-          const { createTypedGLBActor } = await import("../../production-runtime/TypedGLBActor.js");
-          const { detectWebGPUCompressedTextureCapabilities, typedGLBActorDecoderOptions } = await import("../AssetDecoders.js");
+          const [{ createTypedGLBActor }, { applyModelTintBridge }, { detectWebGPUCompressedTextureCapabilities, typedGLBActorDecoderOptions }] = await Promise.all([
+            import("../../production-runtime/TypedGLBActor.js"),
+            import("./modelMaterials.js"),
+            import("../AssetDecoders.js")
+          ]);
           const mountCaps = resolveMountCompressedTextureCapabilities(ctx) ?? (
             (ctx.renderer as { readonly device?: { readonly kind?: string } } | undefined)?.device?.kind === "webgpu"
               ? detectWebGPUCompressedTextureCapabilities((ctx.renderer as { readonly device?: unknown }).device as never)
@@ -1915,6 +1949,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
   for (const node of flattened) if (isRenderableModelNode(node)) {
     assertFramePivotSupported(node, mount.runtimeNodes, frameUsesLegacyModelMatrix(mount.runtimeOwner ?? canvas));
   }
+  await ensureOptionalLanesForScene(snapshot.nodes);
   const compileRecords = new Map<AuraSceneNode, NodeCompileRecord>();
   const degradations: AuraDegradation[] = [];
   const recordDegrade = (d: Omit<AuraDegradation, "frame">): void => {
@@ -1938,8 +1973,11 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
    */
   const actorEntries: ProductionRuntimeActorEntry[] = modelNodes.length > 0
     ? await (async () => {
-        const { createTypedGLBActor } = await import("../../production-runtime/TypedGLBActor.js");
-        const { detectWebGPUCompressedTextureCapabilities, typedGLBActorDecoderOptions } = await import("../AssetDecoders.js"); // Q-15-1 (#461)
+        const [{ createTypedGLBActor }, { applyModelTintBridge }, { detectWebGPUCompressedTextureCapabilities, typedGLBActorDecoderOptions }] = await Promise.all([
+          import("../../production-runtime/TypedGLBActor.js"),
+          import("./modelMaterials.js"),
+          import("../AssetDecoders.js")
+        ]); // Q-15-1 (#461)
         const mountCaps = resolveMountCompressedTextureCapabilities(mount) ?? (
           (mount.renderer as { readonly device?: { readonly kind?: string } } | undefined)?.device?.kind === "webgpu"
             ? detectWebGPUCompressedTextureCapabilities((mount.renderer as { readonly device?: unknown }).device as never)
@@ -2010,6 +2048,15 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
     })));
     const splatFailure = splatResults.find((result): result is PromiseRejectedResult => result.status === "rejected");
     if (splatFailure || mount.request?.signal?.aborted) throw splatFailure?.reason ?? mount.request?.signal?.reason ?? new Error("Renderer mount was cancelled");
+    const hasProjectedSpot = flattened.some((node) => node.kind === "light" && node.light === "spot" && node.projectedImage !== undefined);
+    const hasLineLike = flattened.some((node) => node.kind === "line" || node.kind === "points" || node.kind === "sprite");
+    if (hasProjectedSpot || hasLineLike) {
+      await Promise.all([
+        ...(hasProjectedSpot ? [projectedSpots.ensureFactory()] : []),
+        ...(hasLineLike ? [import("./lines.js")] : [])
+      ]);
+      if (mount.request?.signal?.aborted) throw mount.request.signal.reason ?? new Error("Renderer mount was cancelled");
+    }
     const projectedReady: Promise<void>[] = [];
     for (const node of flattened) {
       if (node.kind !== "light" || node.light !== "spot" || node.projectedImage === undefined) continue;
@@ -2229,7 +2276,11 @@ function updateCompiledSceneReal(
         // The old probe owns the frame until a successful preload completes its transition.
         const transition = runtimeEnvironmentTransition(runtime);
         const previous = impl.environmentTransition;
-        const skipNeutralProbe = (resolution.kind === "neutral-room" || resolution.probe === "neutral")
+        const drawingPathMode = ctx.drawingPathMode
+          ?? (ctx.renderer as { readonly drawingPathOptions?: { readonly mode?: string } } | undefined)?.drawingPathOptions?.mode
+          ?? "forward";
+        const skipNeutralProbe = drawingPathMode === "forward"
+          && (resolution.kind === "neutral-room" || resolution.probe === "neutral")
           && effectiveDiffuse === 0
           && effectiveSpecular === 0
           && !resolution.hemisphere

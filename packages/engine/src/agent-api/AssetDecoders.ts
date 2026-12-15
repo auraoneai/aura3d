@@ -1,4 +1,5 @@
-import { AssetDecoderUnavailable, createAssetDecoderRegistry, ensureCompressedTextureSupport } from "@aura3d/assets/runtime";
+import { AssetDecoderUnavailable } from "@aura3d/assets/browser";
+import { createAssetDecoderRegistry, ensureCompressedTextureSupport } from "@aura3d/assets/runtime";
 import type { AssetDecoderId, AssetDecoderRegistry, AuraAssetDecoderSet, CompressedTextureDecoderProbes, CompressedTextureSupportDiagnostics, CompressedTextureSupportRequest, KTX2BasisTargetFormat } from "@aura3d/assets/browser";
 import type { CompressedTextureCapabilities, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraAssetDefinition } from "./index.js";

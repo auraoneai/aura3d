@@ -22,7 +22,7 @@ export interface StageObject extends Pick<AuraPrimitiveOptions,
  * the app's tier defaults including grading and vignette. Other stages use
  * those defaults unless explicitly configured.
  */
-export interface StageOptions extends Pick<AuraCreateAppOptions, "effects" | "pixelRatio"> {
+export interface StageOptions extends Pick<AuraCreateAppOptions, "effects" | "pixelRatio" | "quality"> {
   readonly background?: AuraColor;
   readonly camera?: Omit<AuraCameraSpec, "mode">;
   readonly ambient?: number;

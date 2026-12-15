@@ -18,7 +18,9 @@
 
 import { registerNodeHandleExtension } from "../contracts/runtimeNodes.js";
 import { registerTypedGLBActorExtension } from "../production-runtime/actor/extensions.js";
-import type { RenderItem } from "@aura3d/rendering";
+import { registerPrd06RenderingLane, type RenderItem } from "@aura3d/rendering";
+
+registerPrd06RenderingLane();
 
 // 06-S12 lazy edge: the palette-cache / morph-release internals resolve via a
 // dynamic import on the flag-on path only — skinned or morphed items present —

@@ -4,7 +4,6 @@ import type { AuraColor, AuraLightNode, AuraVec3 } from "./types.js";
 import type { AuraDirectionalShadowOptions, AuraLocalShadowOptions, AuraPhotometricProfile, AuraProjectedLightImage } from "../../contracts/lighting.js";
 import { solarPosition } from "../solarPosition.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { distance } from "../SpatialAnchoring.js";
 import { createLensFlareNode } from "./lensFlare.js";
 import { assertAuraColorOption } from "../color.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";

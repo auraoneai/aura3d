@@ -4,9 +4,6 @@ import { materialEmission } from "./materialEnergy.js";
 
 import type { AuraAssetRef, AuraColor, AuraModelNode, AuraPrimitiveNode, AuraRuntimeNodeRegistry, AuraSceneNode, AuraTransformSpec, AuraVec3, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource, ProductionRuntimePrimitiveState } from "../nodes/types.js";
 import { colorToLinearRgba } from "../colorUtils.js";
-import { animation } from "../nodes/animation.js";
-import { geometry } from "../nodes/geometry.js";
-import { primitive } from "../nodes/primitives.js";
 import { createModelMatrix, primitiveSize, shouldNormalizeModelNode } from "../sceneMath.js";
 import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
 import { lodMarkerOf } from "../lodMarkers.js";
@@ -14,10 +11,9 @@ import { createModelMatrixV2, parentTransformOf } from "./sceneGraph.js";
 import { selectAuraRootLodLevel } from "../RootGeometry.js";
 import { evaluateDistancePrioritizedMipResidency, fetchBytes } from "@aura3d/assets/runtime";
 import type { AssetIntegrity, AssetRequestOptions, TextureStreamingCandidate, TextureStreamingResidency } from "@aura3d/assets/browser";
-import { createPrimitiveGeometry, DepthPreviewMaterial, InstancedUnlitMaterial, PortableShaderMaterial, UnlitMaterial, createDualProbeEnvironmentLightingResources, createProductionEnvironmentLightingResources, type EnvironmentLightingOptions } from "@aura3d/rendering";
-import { createProductionPbrHdrPipelineFromLinear, createProductionPbrHdrPipelineFromRadiance, parseProductionRadianceHDR } from "@aura3d/rendering/production-runtime";
-import { decodeExrEnvironment, type EnvironmentExrOptions } from "../exrEnvironment.js";
-import { decodeRgbeEnvironmentMap, type LinearHdrEnvironmentMapSource } from "@aura3d/rendering";
+import { createPrimitiveGeometry, decodeRgbeEnvironmentMap, DepthPreviewMaterial, InstancedUnlitMaterial, PortableShaderMaterial, UnlitMaterial, createDualProbeEnvironmentLightingResources, createProductionEnvironmentLightingResources, type EnvironmentLightingOptions, type LinearHdrEnvironmentMapSource } from "@aura3d/rendering";
+import type { createProductionPbrHdrPipelineFromRadiance as CreateProductionPbrHdrPipelineFromRadianceFn } from "@aura3d/rendering/production-runtime";
+import type { EnvironmentExrOptions } from "../exrEnvironment.js";
 import type { AuraParityPrimitiveParams } from "@aura3d/rendering";
 import { applyCustomUniformWrites, createCustomShaderMaterial, customUniformWritesFor, syncCustomTextureRefs } from "./customMaterial.js";
 import { normalizeTextureBudgetBytes } from "../app/rendererOptions.js";
@@ -26,7 +22,6 @@ import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureI
 import { applyMaterialStandardSlots, hasMaterialStandardSlots } from "./materialStandardSlots.js";
 import { retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
 import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
-import { material } from "../nodes/material.js";
 import { resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { primitiveFrameState, runtimeMaterialRevision } from "../app/runtimeNodes.js";
 import { applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
@@ -676,8 +671,10 @@ function productionEnvironmentFormat(buffer: ArrayBuffer, format?: string): "exr
 /** Decode Radiance or EXR into top-down, linear equirectangular RGBA pixels. */
 export async function decodeProductionEnvironmentImage(buffer: ArrayBuffer, format?: string, exr?: EnvironmentExrOptions): Promise<LinearHdrEnvironmentMapSource> {
   if (productionEnvironmentFormat(buffer, format) === "exr") {
+    const { decodeExrEnvironment } = await import("../exrEnvironment.js");
     return decodeExrEnvironment(buffer, exr);
   }
+  const { parseProductionRadianceHDR } = await import("../lazy/hdrPipelineLazy.js");
   const radiance = parseProductionRadianceHDR(buffer);
   return decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, exposure: radiance.exposure, data: radiance.rgbe });
 }
@@ -697,10 +694,11 @@ export async function loadProductionEnvironmentImage(source: ProductionEnvironme
 async function loadProductionEnvironmentPipeline(
   source: ProductionEnvironmentAsset,
   options: ProductionEnvironmentRequestOptions,
-  pipelineOptions: Parameters<typeof createProductionPbrHdrPipelineFromRadiance>[1]
+  pipelineOptions: Parameters<typeof CreateProductionPbrHdrPipelineFromRadianceFn>[1]
 ) {
   const bytes = await loadProductionEnvironmentBytes(source, options);
   const format = typeof source === "string" ? undefined : source.format;
+  const { createProductionPbrHdrPipelineFromLinear, createProductionPbrHdrPipelineFromRadiance } = await import("../lazy/hdrPipelineLazy.js");
   if (productionEnvironmentFormat(bytes, format) === "radiance") {
     return createProductionPbrHdrPipelineFromRadiance(bytes, pipelineOptions);
   }
@@ -759,12 +757,9 @@ export async function upgradeProductionEnvironmentHdri(
 
 import { depthSurfaceKeys } from "../nodes/depthPreviewTarget.js";
 import { Geometry, IndexBuffer, InstancedPBRMaterial, PBRMaterial, VertexBuffer, VertexFormat, assignCustomAttributeLocations, computeBounds, customAttributeSemantic, type VertexAttributeDescriptor, type VertexAttributeType } from "@aura3d/rendering";
-import { computeAuraGeometryBounds, computeAuraGeometryNormals, defineAuraCustomGeometry, normalizeGeometryAttributes } from "../RootGeometry.js";
+import { computeAuraGeometryBounds, computeAuraGeometryNormals, normalizeGeometryAttributes } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
-import { instances } from "../nodes/instances.js";
 import type { AuraMaterialSpec, AuraBuiltinPrimitive } from "../nodes/types.js";
-import { renderer } from "../rendererDiagnostics.js";
-import { scene } from "../nodes/scene.js";
 import { colorToLinearRgb } from "../colorUtils.js";
 import type { GltfBounds } from "../nodes/types/runtime.js";
 import { createPlaneGeometry, createBoxGeometry, createSphereGeometry, createCylinderGeometry, createTorusGeometry, createCapsuleApproxGeometry, createQrPrimitiveMesh, instancedDefaultSegmentScale, instancedShadowSegmentScale, INSTANCED_SHADOW_PROXY_MIN_INSTANCES, QrPrimitiveGeometryPool, qrPrimitiveGeometryKey, qrPrimitiveParamsPoolable, type QrPrimitiveGeometryOptions } from "./geometry.js";

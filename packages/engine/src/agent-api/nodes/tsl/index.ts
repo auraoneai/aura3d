@@ -281,7 +281,7 @@ type TslUtilMembers = typeof tslUtils;
  * interface that extends the four parts, and not one object built with spreads, so that each member keeps its
  * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
  */
-interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers {}
+export interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers {}
 
 const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils };
 

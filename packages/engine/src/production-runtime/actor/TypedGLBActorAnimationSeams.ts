@@ -126,6 +126,7 @@ import type {
   TwoBoneIkConstraintSpec
 } from "@aura3d/animation/lanes";
 import type { SkeletonBinding } from "@aura3d/animation/lanes";
+import { registerBoneMaskBuilder } from "../../agent-api/animationMask.js";
 
 // 06-S12 lazy edge: the pose-constraint solver tree (IK/look-at/spring) stays
 // off the "." critical path. `@aura3d/animation` is sideEffects-free but the
@@ -150,6 +151,7 @@ let animationLaneLoading: Promise<unknown> | undefined;
 const ensureAnimationLane = (): void => {
   animationLaneLoading ??= import("@aura3d/animation/lanes").then(
     ({
+      createBoneMask,
       solveTwoBoneIkRotations,
       solveFootIkConstraint,
       createLookAtConstraint,
@@ -158,6 +160,7 @@ const ensureAnimationLane = (): void => {
       createSpringChainFromPreset,
       bindSpringChainToSkeleton
     }) => {
+      registerBoneMaskBuilder(createBoneMask);
       animationLane = {
         solveTwoBoneIkRotations,
         solveFootIkConstraint,

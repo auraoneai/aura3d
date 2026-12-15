@@ -8,7 +8,10 @@
  * Loaded through `packages/engine/src/index.ts` (`export * from "./lanes/index.js"`).
  */
 
+import { registerPrd03RenderingLane } from "@aura3d/rendering";
 import { registerDiagnosticsSection } from "../contracts/diagnostics.js";
+
+registerPrd03RenderingLane();
 import { registerAppExtension } from "../contracts/app.js";
 import type { MountedPostSurface } from "../contracts/post.js";
 import { DIAGNOSTIC_ONLY_FIELDS, registerOptionCoverage } from "../contracts/compiler.js";

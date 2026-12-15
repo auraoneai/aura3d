@@ -6,36 +6,30 @@
 import { RenderDeviceError, type RenderDevice, type RenderTarget } from "../RenderDevice";
 import type { RenderItem } from "../contracts/renderItem";
 import type { QrFlags } from "../contracts/core";
-import { captureFrameContributor, frameContributors, isEmptyStockContributor, matchesFrameContributor, stockFrameFeedOwner, type FrameContributor } from "../contracts/frameGraph";
+import { frameContributors, isEmptyStockContributor, stockFrameFeedOwner, type FrameContributor } from "../contracts/frameGraph";
 import { registeredPostPasses, type PostPassDescriptor, type PostPipelineOptions } from "../contracts/post";
-import { SCREEN_FEEL_CONTRIBUTOR } from "../post/ScreenFeelPass";
-import { POST_ONLY_TIER_CONTRIBUTOR } from "../post/PostQualityTiers";
 import { resolveBloomWeight } from "../postprocess/NativeBloomPyramid";
 import type { RendererPostProcessOptions } from "../Renderer";
 import { postV2ModulesAvailable } from "./PostprocessExecution";
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import { webgl2Identity } from "../webgl2/DeviceIdentity";
-import { isStockPrd02ShadowsContributor } from "../shadows/Prd02ShadowsContributor";
-import { isStockPrd02ContactShadowsContributor, isStockPrd02DepthFeature } from "../passes/Prd02ContactShadowsContributor";
-import { isStockPrd02ProbesContributor } from "../probes/Prd02ProbesContributor";
-import { isStockPrd07Contributor } from "../vfx/contributors";
 import { depthVariantFeaturesFor, isStockDepthVariantFeature } from "../contracts/shadows";
+import {
+  isRegisteredStockEmptyOutputContributor,
+  isRegisteredStockOffscreenContributor,
+  isRegisteredStockPrd02DepthFeature
+} from "../program/StockRegistries";
 import { selectiveContributorTag } from "./FrameGraph";
 
 const selectiveDeviceMethods = [
   "beginFrame", "draw", "multiDrawElementsInstanced", "createRenderTarget", "setRenderTarget",
   "getRenderTarget", "clear", "clearRenderTarget", "promoteSelectiveBloomMultisample"
 ] as const;
-const screenFeelFingerprint = captureFrameContributor(SCREEN_FEEL_CONTRIBUTOR);
-const postTierFingerprint = captureFrameContributor(POST_ONLY_TIER_CONTRIBUTOR);
 
 /** Only these unchanged built-in implementations have an audited contract. */
 export function selectiveContributorContract(contributor: FrameContributor, device: RenderDevice): "offscreen" | "empty-output" | null {
-  if (isStockPrd02ShadowsContributor(contributor) || isStockPrd02ContactShadowsContributor(contributor)) return "offscreen";
-  if (isStockPrd02ProbesContributor(contributor, device) || isStockPrd07Contributor(contributor, device) ||
-      isEmptyStockContributor(contributor) ||
-      matchesFrameContributor(contributor, screenFeelFingerprint) ||
-      matchesFrameContributor(contributor, postTierFingerprint)) return "empty-output";
+  if (isRegisteredStockOffscreenContributor(contributor)) return "offscreen";
+  if (isRegisteredStockEmptyOutputContributor(contributor, device) || isEmptyStockContributor(contributor)) return "empty-output";
   return null;
 }
 
@@ -355,9 +349,9 @@ export function selectiveBloomDecline(
   const contributors = frameContributors(flags);
   const unaudited = contributors.find((c) => !selectiveContributorContract(c, device));
   if (unaudited) return `frame-contributor:${selectiveContributorTag(unaudited)}`;
-  if (contributors.some((c) => isStockPrd02ShadowsContributor(c) || isStockPrd02ContactShadowsContributor(c)) &&
+  if (contributors.some((c) => isRegisteredStockOffscreenContributor(c)) &&
       depthVariantFeaturesFor(flags).some((feature) =>
-        !isStockPrd02DepthFeature(feature) && !isStockDepthVariantFeature(feature))) return "depth-feature";
+        !isRegisteredStockPrd02DepthFeature(feature) && !isStockDepthVariantFeature(feature))) return "depth-feature";
   const sourceReason = selectiveBloomSourceDecline(source);
   if (sourceReason) return sourceReason;
   const mask = host.gl.getParameter(host.gl.COLOR_WRITEMASK) as boolean[] | null;

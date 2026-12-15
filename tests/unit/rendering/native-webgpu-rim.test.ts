@@ -7,6 +7,7 @@ import "../../../packages/rendering/src/lanes/prd01";
 import "../../../packages/rendering/src/lanes/prd02";
 import "../../../packages/rendering/src/lanes/prd03";
 import "../../../packages/rendering/src/lanes/prd04";
+import "../../../packages/rendering/src/lanes/prd06";
 import type { QrFlags } from "../../../packages/rendering/src/contracts/core";
 import type { ProgramFeatures } from "../../../packages/rendering/src/contracts/program";
 import type { UniformValue } from "../../../packages/rendering/src/RenderDevice";

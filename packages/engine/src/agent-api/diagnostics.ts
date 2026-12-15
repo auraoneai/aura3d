@@ -5,10 +5,7 @@ import type { LabelTelemetry, TextBucketSummary } from "./LabelTelemetry.js";
 import type { ProjectedLabel } from "./WorldLabelRenderer.js";
 import { AuraRuntimeError } from "./app/errors.js";
 import { collectAuraSceneEvidence } from "./sceneEvidence.js";
-import { labels } from "./nodes/labels.js";
-import { material } from "./nodes/material.js";
-import { renderer, createRendererDiagnosticReport } from "./rendererDiagnostics.js";
-import { assets } from "./AssetDecoders.js";
+import { createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from "@aura3d/rendering";
 import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/runtime";
 

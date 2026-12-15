@@ -22,6 +22,11 @@ import type { RenderItem } from "../contracts/renderItem";
 import type { ShaderChunk, ShaderFeature } from "../contracts/program";
 import type { DepthVariantFeature } from "../contracts/shadows";
 import type { UniformValue } from "../RenderDevice";
+import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockCoreReplaySafeFeatureVerifier,
+  registerStockStaticForwardFeatureVerifier
+} from "../program/StockRegistries";
 
 const BAYER_GLSL = `float a3dLodBayer4(vec2 p) {
   ivec2 i = ivec2(mod(floor(p), 4.0));
@@ -127,3 +132,6 @@ export const lodDitherDepthFeature: DepthVariantFeature = {
     set("u_lodFade", item.lodFade ?? 1);
   }
 };
+
+registerStockCoreReplaySafeFeatureVerifier(makeShaderFeatureReplayGuard([lodDitherFeature]));
+registerStockStaticForwardFeatureVerifier(stockFeatureVerifier([lodDitherFeature]));

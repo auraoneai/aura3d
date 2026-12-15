@@ -20,6 +20,10 @@ import {
 import type { Texture } from "../Texture";
 import { TextureBinding } from "../TextureBinding";
 import { stockArrayMatches } from "../program/FeatureSelect";
+import {
+  registerStockPrd04LobeVerifier,
+  registerStockPrd04ReplaySafeLobeVerifier
+} from "../program/StockRegistries";
 
 const FLAG = "A3D_QR_MATERIALS";
 /** Generator-owned map slots (u_*Map samplers), never rebound by a lobe. */
@@ -341,3 +345,6 @@ export function registerPrd04MaterialLobes(): void {
   for (const entry of PRD04_MATERIAL_LOBES) registerMaterialLobe(entry);
   registered = true;
 }
+
+registerStockPrd04LobeVerifier(isStockPrd04Lobe);
+registerStockPrd04ReplaySafeLobeVerifier(isReplaySafePrd04Lobe);

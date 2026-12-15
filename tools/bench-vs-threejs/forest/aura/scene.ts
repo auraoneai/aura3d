@@ -33,6 +33,7 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
 
   const app = createAuraApp(canvas, {
     autoStart: false,
+    effects: false,
     resize: false,
     pixelRatio: 1,
     output: { toneMapping: "aces" },

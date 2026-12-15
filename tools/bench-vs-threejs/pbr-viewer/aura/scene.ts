@@ -9,6 +9,7 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   const env = defineAuraAssets({ studio: { type: "texture", format: "hdr", url: "/env.hdr", metadata: { license: "CC0 1.0, Poly Haven studio_small_08 (1k)" } } });
   const app = createAuraApp(canvas, {
     autoStart: false,
+    effects: false,
     resize: false,
     pixelRatio: 1,
     lighting: { shadowAutoUpdate: false },

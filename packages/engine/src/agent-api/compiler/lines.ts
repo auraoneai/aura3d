@@ -38,6 +38,7 @@ import {
 } from "@aura3d/rendering";
 import { registerShaderChunk, registerStaticForwardShaderFeature, type ShaderFeature, type ShaderFeatureSelectInput } from "@aura3d/rendering/contracts";
 import type { NodeHandler, SceneCompileContext } from "../../contracts/compiler.js";
+import { registerNodeHandler } from "../../contracts/compiler.js";
 import type { RenderState } from "@aura3d/rendering";
 import type { AuraLineNode, AuraMaterialSpec, AuraPointsNode, AuraSpriteNode, AuraRuntimeNodeHandle, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
@@ -907,9 +908,13 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
   }
 };
 
-/** L6 handler table entries — imported by `AA/compiler/handlers.ts`. */
+/** L6 handler table entries — registered when `compiler/lines.ts` loads. */
 export const l6NodeHandlers = {
   line: lineNodeHandler,
   points: pointsNodeHandler,
   sprite: spriteNodeHandler
 } as const;
+
+registerNodeHandler(lineNodeHandler);
+registerNodeHandler(pointsNodeHandler);
+registerNodeHandler(spriteNodeHandler);

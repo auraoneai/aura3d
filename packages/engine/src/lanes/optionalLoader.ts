@@ -5,7 +5,8 @@
  */
 import type { AuraSceneNode } from "../agent-api/nodes/types.js";
 
-const loadedOptionalLanes = new Set<string>();
+const loadedOptionalLanes = new Map<string, Promise<unknown>>();
+const resolvedOptionalLanes = new Set<string>();
 const LATE_APP_EXTENSION_SYNC = Symbol.for("aura3d.lateAppExtensionSync");
 
 function flushLateAppExtensions(): void {
@@ -17,17 +18,26 @@ function flushLateAppExtensions(): void {
 }
 
 function loadLaneOnce(key: string, loader: () => Promise<unknown>): Promise<unknown> | null {
-  if (loadedOptionalLanes.has(key)) return null;
-  loadedOptionalLanes.add(key);
-  return loader().catch((error) => {
-    loadedOptionalLanes.delete(key);
-    throw error;
-  });
+  if (resolvedOptionalLanes.has(key)) return null;
+  const existing = loadedOptionalLanes.get(key);
+  if (existing) return existing;
+  const pending = loader().then(
+    (mod) => {
+      resolvedOptionalLanes.add(key);
+      return mod;
+    },
+    (error) => {
+      loadedOptionalLanes.delete(key);
+      throw error;
+    }
+  );
+  loadedOptionalLanes.set(key, pending);
+  return pending;
 }
 
 function scanSceneForOptionalLanes(
   nodes: readonly AuraSceneNode[],
-  needed: { models: boolean; vfx: boolean; instances: boolean; batched: boolean; world: boolean; looks: boolean }
+  needed: { models: boolean; materials: boolean; vfx: boolean; instances: boolean; batched: boolean; world: boolean; looks: boolean }
 ): void {
   for (const raw of nodes) {
     const node = raw as unknown as Record<string, unknown> & { readonly kind?: string };
@@ -44,18 +54,28 @@ function scanSceneForOptionalLanes(
     }
     if (kind === "primitive") {
       if (node.instances !== undefined || node.instanceMatrices !== undefined) needed.instances = true;
+      const mat = node.material as Record<string, unknown> | undefined;
+      if (!mat || (mat.kind !== "custom" && mat.kind !== "unlit" && mat.kind !== "basic")) {
+        needed.materials = true;
+      }
       continue;
     }
     if (kind === "batched") {
       needed.batched = true;
+      const mat = node.material as Record<string, unknown> | undefined;
+      if (!mat || (mat.kind !== "custom" && mat.kind !== "unlit" && mat.kind !== "basic")) {
+        needed.materials = true;
+      }
       continue;
     }
-    if (kind === "effect" || kind === "sky" || kind === "weather" || kind === "particles" || kind === "decal") {
+    if (kind === "effect" || kind === "sky" || kind === "fog" || kind === "weather" || kind === "particles" || kind === "decal") {
       needed.vfx = true;
       continue;
     }
     if (kind === "look") {
       needed.looks = true;
+      needed.materials = true;
+      needed.vfx = true;
       continue;
     }
     if (
@@ -75,7 +95,7 @@ function scanSceneForOptionalLanes(
 }
 
 export async function ensureOptionalLanesForScene(nodes: readonly AuraSceneNode[]): Promise<void> {
-  const needed = { models: false, vfx: false, instances: false, batched: false, world: false, looks: false };
+  const needed = { models: false, materials: false, vfx: false, instances: false, batched: false, world: false, looks: false };
   scanSceneForOptionalLanes(nodes, needed);
   const tasks: Promise<unknown>[] = [];
   if (needed.models) {
@@ -85,6 +105,9 @@ export async function ensureOptionalLanesForScene(nodes: readonly AuraSceneNode[
     if (p4) tasks.push(p4);
     if (p5) tasks.push(p5);
     if (p6) tasks.push(p6);
+  } else if (needed.materials) {
+    const p4 = loadLaneOnce("prd04", () => import("./prd04.js"));
+    if (p4) tasks.push(p4);
   }
   if (needed.vfx) {
     const p7 = loadLaneOnce("prd07", () => import("./prd07.js"));

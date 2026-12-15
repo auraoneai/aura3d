@@ -1103,3 +1103,6 @@ export function createWorkerRootApp(
   Object.defineProperty(app, AURA_APP_CANVAS, { value: canvas, enumerable: false });
   return { kind: "worker", app };
 }
+
+const WORKER_ROOT_APP_FACTORY = Symbol.for("aura3d.worker.createWorkerRootApp");
+(globalThis as Record<symbol, unknown>)[WORKER_ROOT_APP_FACTORY] = createWorkerRootApp;

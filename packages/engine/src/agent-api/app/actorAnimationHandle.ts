@@ -16,8 +16,8 @@ import {
   type Prd06ConstraintSpec,
   type Prd06SpringBonesSpec
 } from "../../production-runtime/actor/TypedGLBActorAnimationSeams.js";
-import { createBoneMask, type AuraHumanoidBoneMap } from "@aura3d/animation/lanes";
-import { boneMaskSkeletonFor, toPoseBoneMaskSpec } from "../animationMask.js";
+import type { AuraHumanoidBoneMap } from "@aura3d/animation/lanes";
+import { boneMaskSkeletonFor, buildBoneMask, toPoseBoneMaskSpec } from "../animationMask.js";
 import type { GLTFSceneAnimationApplyResult } from "@aura3d/assets/gltf-runtime";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { resolveQrFlags } from "../../contracts/flags.js";
@@ -711,7 +711,7 @@ class Prd06ActorAnimationApi extends StubActorAnimationApi {
     const runtime = this.actor!.animation;
     const maskSkeleton = options?.mask !== undefined ? boneMaskSkeletonFor(runtime) : undefined;
     const mask = options?.mask !== undefined && maskSkeleton !== undefined
-      ? createBoneMask(toPoseBoneMaskSpec(options.mask), maskSkeleton)
+      ? buildBoneMask(toPoseBoneMaskSpec(options.mask), maskSkeleton)
       : undefined;
     const additiveWanted = options?.blendMode === "additive";
     const clipName = additiveWanted && typeof runtime.ensureAdditiveClip === "function"

@@ -1889,6 +1889,7 @@ export class WebGPUDevice implements RenderDevice {
   #bindGroupNextObjectId = 1;
   /** Bloom v2 intermediate targets kept across frames, by label. */
   readonly #bloomTargetPool = new Map<string, RenderTarget>();
+  #bloomTargetPoolLastUsed = 0;
   readonly #webgpuPostScopeUses = new Map<string, number>();
   /** Single-use post-chain targets kept across frames (see transientPostTarget). */
   readonly #postTargetPool = new Map<string, { targets: RenderTarget[]; lastUsed: number }>();
@@ -6196,6 +6197,17 @@ export class WebGPUDevice implements RenderDevice {
       pass("webgpu-bloom-v2-composite", WEBGPU_BLOOM_V2_COMPOSITE_FRAGMENT, "fs_bloom_composite",
         new Float32Array([request.intensity, 0, 0, 0]), [src, bloom], composite);
       passes += 1;
+      if (this.#postTransactionDepth > 0) this.#bloomTargetPoolLastUsed = this.#postTransactionSerial;
+      if (this.#bloomTargetPool.size > used.length) {
+        const activeBloomTargets = new Set(used);
+        const failures: unknown[] = [];
+        for (const [label, pooled] of this.#bloomTargetPool) {
+          if (activeBloomTargets.has(pooled)) continue;
+          this.#bloomTargetPool.delete(label);
+          try { if (!pooled.disposed) pooled.dispose(); } catch (error) { failures.push(error); }
+        }
+        if (failures.length) throw new AggregateError(failures, "Failed to trim unused WebGPU bloom targets");
+      }
       this.lastWebGPUBloom = { mipCount, halfFloat: true, targetBytes: [...used, ...owned].reduce((total, target) => total + target.width * target.height * 8, 0),
         compositeGain: request.intensity, passes, executionMode: "webgpu-native-post" };
       this.nativeBloomPasses += passes;
@@ -8112,7 +8124,25 @@ export class WebGPUDevice implements RenderDevice {
     const nativeFormatOverride = (descriptor as { readonly nativeFormatOverride?: string }).nativeFormatOverride ?? "";
     const key = `${descriptor.label}|${descriptor.width}x${descriptor.height}|${descriptor.format ?? ""}|${nativeFormatOverride}|${descriptor.depth === false ? 0 : 1}|${descriptor.sampleCount ?? 1}`;
     let entry = this.#postTargetPool.get(key);
-    if (!entry) { entry = { targets: [], lastUsed: this.#postTransactionSerial }; this.#postTargetPool.set(key, entry); }
+    if (!entry) {
+      // When a stage changes resolution or format without a root resize (e.g. AO halfRes
+      // toggling on post-tier step-down, SSR trace scale, or TAAU output resize), evict
+      // idle targets from prior frames for the same stage label instead of holding both sizes.
+      const labelPrefix = `${descriptor.label}|`;
+      const staleFailures: unknown[] = [];
+      for (const [otherKey, otherEntry] of this.#postTargetPool) {
+        if (!otherKey.startsWith(labelPrefix) || otherEntry.lastUsed >= this.#postTransactionSerial) continue;
+        if (otherEntry.targets.some(candidate => this.#postTargetsInUse.has(candidate))) continue;
+        this.#postTargetPool.delete(otherKey);
+        for (const stale of otherEntry.targets) {
+          this.#postTargetPoolMembers.delete(stale);
+          try { if (!stale.disposed) stale.dispose(); } catch (error) { staleFailures.push(error); }
+        }
+      }
+      if (staleFailures.length) throw new AggregateError(staleFailures, "Failed to trim stale WebGPU post targets on stage resize");
+      entry = { targets: [], lastUsed: this.#postTransactionSerial };
+      this.#postTargetPool.set(key, entry);
+    }
     entry.lastUsed = this.#postTransactionSerial;
     entry.targets = entry.targets.filter(target => !target.disposed && this.renderTargets.has(target as WebGPURenderTarget));
     let target = entry.targets.find(candidate => !this.#postTargetsInUse.has(candidate));
@@ -8131,10 +8161,10 @@ export class WebGPUDevice implements RenderDevice {
 
   /** Immediately evict stale-size pooled post & bloom targets when the root post source resizes. */
   private trimPostTargetPoolForRootSize(width: number, height: number): void {
+    if (this.#postTransactionDepth > 0) return;
     const previous = this.#postLastRootSize;
     this.#postLastRootSize = { width, height };
     if (!previous || (previous.width === width && previous.height === height)) return;
-    if (this.#postTransactionDepth > 0) return;
     const failures: unknown[] = [];
     for (const [key, entry] of this.#postTargetPool) {
       this.#postTargetPool.delete(key);
@@ -8148,6 +8178,7 @@ export class WebGPUDevice implements RenderDevice {
       this.#bloomTargetPool.delete(label);
       try { if (!target.disposed) target.dispose(); } catch (error) { failures.push(error); }
     }
+    this.#bloomTargetPoolLastUsed = 0;
     if (failures.length) throw new AggregateError(failures, "Failed to trim stale WebGPU post targets on resize");
   }
 
@@ -8180,6 +8211,14 @@ export class WebGPUDevice implements RenderDevice {
         this.#postTargetPoolMembers.delete(target);
         try { if (!target.disposed) target.dispose(); } catch (error) { failures.push(error); }
       }
+    }
+    if (this.#bloomTargetPool.size > 0 && this.#bloomTargetPoolLastUsed > 0 &&
+        this.#postTransactionSerial - this.#bloomTargetPoolLastUsed >= 12) {
+      for (const [label, target] of this.#bloomTargetPool) {
+        this.#bloomTargetPool.delete(label);
+        try { if (!target.disposed) target.dispose(); } catch (error) { failures.push(error); }
+      }
+      this.#bloomTargetPoolLastUsed = 0;
     }
     if (failures.length) throw new AggregateError(failures, "Failed to release idle WebGPU post targets");
   }
@@ -15165,7 +15204,7 @@ struct VertexOutput {
 @vertex
 fn ${vertexEntry}(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>) -> VertexOutput {
   var output: VertexOutput;
-  let worldPosition = (u_draw.instance0 * vec4<f32>(position, 1.0)).xyz;
+  let worldPosition = (u_draw.modelMatrix * vec4<f32>(position, 1.0)).xyz;
   output.position = a3dWebGPUClipPosition(u_draw.modelViewProjection * vec4<f32>(position, 1.0));
   output.normal = normalize((u_draw.normalMatrix * vec4<f32>(normal, 0.0)).xyz);
   output.uv = vec2<f32>(0.5, 0.5);
@@ -15199,7 +15238,7 @@ struct VertexOutput {
 @vertex
 fn ${vertexEntry}(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) uv: vec2<f32>${usesTangent ? ", @location(3) tangent: vec4<f32>" : ""}${atlas ? ", @location(4) color: vec4<f32>, @location(7) uv1: vec2<f32>" : ""}) -> VertexOutput {
   var output: VertexOutput;
-  let worldPosition = (u_draw.instance0 * vec4<f32>(position, 1.0)).xyz;
+  let worldPosition = (u_draw.modelMatrix * vec4<f32>(position, 1.0)).xyz;
   output.position = a3dWebGPUClipPosition(u_draw.modelViewProjection * vec4<f32>(position, 1.0));
   output.normal = normalize((u_draw.normalMatrix * vec4<f32>(normal, 0.0)).xyz);
   output.uv = uv;

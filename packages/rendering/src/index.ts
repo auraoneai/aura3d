@@ -133,8 +133,8 @@ export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME
 export type { Std140Field, Std140Layout } from "./resources/UniformBlock";
 export { normalizeProgramFeatures, DEFAULT_PROGRAM_FEATURES, totalLightCount } from "./program/ProgramFeatures";
 export { programKey } from "./program/ProgramKey";
-export { generateProgramImpl, registerProgramWgslEmitter, programDegradationLog, GENERATED_PROGRAM_MARKER } from "./program/ProgramGenerator";
-export type { ProgramDegradation, GenerateProgramOptions } from "./program/ProgramGenerator";
+export { generateProgramImpl, registerProgramWgslEmitter, programDegradationLog, GENERATED_PROGRAM_MARKER } from "./program/ProgramGeneratorCore";
+export type { ProgramDegradation, GenerateProgramOptions } from "./program/ProgramGeneratorCore";
 export { ProgramCache, subscribeProgramReadiness } from "./program/ProgramCache";
 export { ProgramWarmup, collectWarmupFeatures } from "./program/ProgramWarmup";
 export type { WarmupInput, WarmupResult } from "./program/ProgramWarmup";
@@ -773,7 +773,8 @@ export type {
 export { authoredLineOffset, buildShaderFailure, describeShaderFailure, reportShaderFailure, clearShaderFailures, formatShaderFailure, getShaderFailures, isShaderFailureError, parseShaderLog, recordShaderFailure, resolveShaderFailureMode, setShaderFailureMode, sourceWindow, ShaderFailureStore, createShaderFailureStore, shaderFailureStoreFor, bindShaderFailureStore, sanitizeShaderDiagnosticText, type ShaderFailureCode, type ShaderFailureLocation, type ShaderFailureMode, type ShaderFailureRecord, type ShaderFailureSourceLine, type ShaderFailureSources } from "./ShaderFailures";
 export { ForwardPass, SkinningPaletteUploadManager, applyForwardSpotShadowMapUniforms, forwardPassFeatureAxes, splitForwardItems, forwardItemBucket, type ForwardBucket } from "./ForwardPass";
 export { MAX_GPU_INSTANCES, MAX_GPU_MORPH_TARGETS, MAX_GPU_MORPH_VERTICES, MAX_SKINNING_JOINTS } from "./ForwardPass";
-export { ensureMorphTargetTexture, releaseMorphScratchGeometry, releaseMorphTargetTexture, morphTextureDiagnostics } from "./ForwardPass";
+export { releaseMorphScratchGeometry } from "./ForwardPass";
+export { ensureMorphTargetTexture, releaseMorphTargetTexture, morphTextureDiagnostics } from "./shaders/deform/forwardFeature.js";
 export {
   createSpotShadowProjection,
   defaultSpotShadowKernel,
@@ -1373,8 +1374,13 @@ export { RESIDENT_PARTICLE_CAMERA, ResidentGPUParticleRenderer, residentLifecycl
 export type { ResidentGPUParticleOptions, ResidentParticleCPUPhases, ResidentParticleFrame, ResidentParticlePacingControl } from "./effects/ResidentGPUParticleRenderer.js";
 
 // Aura3D Quality Rebuild contract surface (CONTRACTS.md §3.8).
+// Core lane prd01 (C-02 ProgramCache + GLSL ProgramGeneratorCore, C-07 InstanceBuffer,
+// C-08 FrameUniforms) stays side-effect-retained on the root barrel (#1140);
+// `@aura3d/rendering/lanes` keeps full import-time registration and
+// `packages/engine/src/lanes/prd01..prd11` register per-lane.
+import "./lanes/prd01.js";
 export * from "./contracts/index.js";
-export * from "./lanes/index.js";
+export * from "./lane-exports/index.js";
 export { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel, setDirectMultiscatterModel, type DirectMultiscatterModel } from "./program/directMultiscatter.js";
 export { neutralToneCurve, setNeutralToneCurve, type NeutralToneCurve } from "./output/neutralToneCurve.js";
 export { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone, setDirectOutputTone, type DirectOutputTone } from "./output/directOutputTone.js";

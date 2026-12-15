@@ -25,8 +25,7 @@ import { AuraRuntimeError } from "./errors.js";
 import { colorToLinearRgb, colorToLinearRgba } from "../colorUtils.js";
 import { createProductionPrimitiveMaterial, productionPrimitiveAlphaCutoff, productionPrimitiveDiffuseTransmissionOptions, productionPrimitiveMaterialLabel, productionPrimitiveRenderState, productionPrimitiveSpecularOptions, resolveProductionPrimitiveScalars } from "../compiler/primitives.js";
 import { primitiveCarriesSheen } from "./sheenOptions.js";
-import { primitive } from "../nodes/primitives.js";
-import { assertSdfTextMaterialSupported, rootSdfFontAtlas, text3D } from "../nodes/text3d.js";
+import { assertSdfTextMaterialSupported, rootSdfFontAtlas } from "../nodes/text3d.js";
 import { compileSdfTextSnapshot } from "./text.js";
 import { ownBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope, type BuiltinGlyphLease } from "./BuiltinGlyphAtlas.js";
 import { clamp01 } from "../sceneMath.js";
@@ -34,7 +33,6 @@ import { TextureBinding, type Material, hairCoverageMips, Geometry, IndexBuffer,
 import type { AuraQualityTier, AuraTextureSampling, AuraTextureWrap, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraMaterialTextureSlot } from "../../contracts/materials.js";
 import { typedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
-import { material } from "../nodes/material.js";
 
 /**
  * PRD-04 P2-7: sampler resolution context. The renderer (lane 15) supplies the C-27 quality

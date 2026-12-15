@@ -5,7 +5,6 @@ import {
 } from "./ShaderLibraryCore";
 import { createTrustedQrFlags } from "./contracts/core";
 import { normalizeProgramFeatures } from "./program/ProgramFeatures";
-import { generateProgramImpl } from "./program/ProgramGenerator";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 
 export interface ShaderTemplateStages {
@@ -30,6 +29,7 @@ export async function compileShaderTemplate(library: ShaderLibrary, name: string
   const hook = library.outputFeature(name, variant);
   const slot = { uvSet: 0, transform: false } as const;
   const flags = createTrustedQrFlags({ A3D_QR_ANIMATION: true });
+  const { generateProgramImpl } = await import("./program/ProgramGeneratorWgsl");
   const stages = (target: "glsl300es" | "wgsl") => {
     const program = generateProgramImpl(normalizeProgramFeatures({
       target, lighting: skin || normal ? "lit" : "unlit", vertexColors: true,

@@ -8,6 +8,7 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   const assets = defineModelAssets({ soldier: { url: "/model.glb", sha256: SHA256.soldier, animations: ["Idle", "Run"] } }, { license: "three.js examples, Soldier.glb" });
   const app = createAuraApp(canvas, {
     autoStart: false,
+    effects: false,
     resize: false,
     pixelRatio: 1,
     output: { toneMapping: "aces" },

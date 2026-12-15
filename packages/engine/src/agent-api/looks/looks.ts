@@ -30,6 +30,8 @@ import { worldQueriesSlot } from "../../contracts/world.js";
 import { appExtensionsAll } from "../../contracts/app.js";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { lookPresets, sunPosition, type AuraLookPreset } from "./lookPresets.js";
+import { LOOK_POST_PRESET_IDS, lookOutputPreset, resolveLookPostPreset } from "./lookOutputPreset.js";
+export { lookOutputPreset } from "./lookOutputPreset.js";
 import { fogDensityForExtent, fogForExtent, heroRig, heroStage } from "./lookStage.js";
 import { authoredLookIds } from "./lookLint.js";
 import { PLAIN_LOOK_GROUP } from "./plainLook.js";
@@ -178,16 +180,6 @@ type LookPostOverride = NonNullable<AuraLookOverrides["post"]>;
 type LookBloomOptions = Exclude<Exclude<LookPostOverride, string>["bloom"], false | undefined>;
 
 /** The C-13 post preset ids (`AuraPostPresetId`); `satisfies` keeps the table exhaustive. */
-const LOOK_POST_PRESET_IDS = {
-  "product-studio": true,
-  "daylight-outdoor": true,
-  "neon-night": true,
-  space: true,
-  underwater: true,
-  "arena-fight": true,
-  "cinematic-film": true
-} as const satisfies Record<AuraPostPresetId, true>;
-
 function clampLookBloom(bloom: LookBloomOptions): LookBloomOptions {
   return definedFields({
     intensity: clampFinite(bloom.intensity, 0, 4),
@@ -440,11 +432,6 @@ function overrideFog(preset: AuraLookPreset, overrides: AuraLookOverrides | unde
   };
 }
 
-function resolveLookPostPreset(preset: AuraLookPreset, post: AuraLookOverrides["post"]): AuraPostPresetId | undefined {
-  if (typeof post === "string" && Object.prototype.hasOwnProperty.call(LOOK_POST_PRESET_IDS, post)) return post;
-  return preset.applyPostPreset === false ? undefined : preset.post;
-}
-
 function applyOverrides(preset: AuraLookPreset, overrides: AuraLookOverrides | undefined): LookRig {
   const v0 = preset.v0;
   let keyPosition = v0.key.position;
@@ -608,36 +595,6 @@ export function expandLookChildren(
   _flags?: QrFlags
 ): readonly AuraSceneNode[] {
   return v0Children(describeOrThrow(id), clampLookOverrides(overrides));
-}
-
-/**
- * GU47 E-A: the post preset the last look in `nodes` declares through its `output.preset` child (v0 `aura-look:<id>`
- * groups at any depth and v1 `look` nodes), or undefined. GU47(E-C): the post pipeline applies it when the app authors
- * no `output.preset`.
- */
-export function lookOutputPreset(nodes: readonly AuraSceneNode[]): AuraPostPresetId | undefined {
-  let found: AuraPostPresetId | undefined;
-  const visit = (list: readonly AuraSceneNode[]): void => {
-    for (const node of list) {
-      const raw = node as unknown as {
-        readonly kind?: string;
-        readonly look?: AuraLookId;
-        readonly overrides?: AuraLookOverrides;
-        readonly children?: readonly AuraSceneNode[];
-        readonly output?: { readonly preset?: AuraPostPresetId };
-        readonly lookOutput?: boolean;
-      };
-      if (raw.kind === "look" && typeof raw.look === "string" && Object.prototype.hasOwnProperty.call(lookPresets, raw.look)) {
-        const resolved = resolveLookPostPreset(lookPresets[raw.look], raw.overrides?.post);
-        if (resolved !== undefined) found = resolved;
-      } else if (raw.kind === "group") {
-        if (raw.lookOutput === true && raw.output?.preset !== undefined) found = raw.output.preset;
-        visit(raw.children ?? []);
-      }
-    }
-  };
-  visit(nodes);
-  return found;
 }
 
 /** `looks.preset("plain")` defaults: a white key and a white/grey hemisphere that light a lit face close to its albedo. */

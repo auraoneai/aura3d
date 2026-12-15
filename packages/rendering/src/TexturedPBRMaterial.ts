@@ -8,7 +8,7 @@ import { Material, type MaterialUniformDescriptor, type RenderState } from "./Ma
 import { DEFAULT_PBR_ENVIRONMENT_INTENSITY, DEFAULT_PBR_PROCEDURAL_ENVIRONMENT_MAP } from "./PBRLightingDefaults";
 import { PBR_SURFACE_DETAIL_UNIFORM_SCHEMA, pbrSurfaceDetailParameters } from "./PBRMaterial";
 import { Sampler } from "./Sampler";
-import { createDefaultShaderLibrary } from "./ShaderLibrary";
+import { defaultTexturedPbrShaderProbeRevision, readDefaultTexturedPbrFragmentSource } from "./renderer/TrustedShaderLibrary";
 import {
   DEFAULT_TEXTURED_PBR_CLEARCOAT_SHEEN_ANISOTROPY_TEXTURES_VARIANT,
   DEFAULT_TEXTURED_PBR_CLEARCOAT_IRIDESCENCE_TEXTURES_VARIANT,
@@ -1135,14 +1135,9 @@ function samplerWrapMode(sampler: Sampler | undefined, hardwareWrapActive = fals
 }
 
 let hardwareWrapPassthroughSupported: boolean | undefined;
+let hardwareWrapProbeRevision = -1;
 
-const defaultShaderSourceProvider = (): string => {
-  try {
-    return createDefaultShaderLibrary().compileSource(DEFAULT_TEXTURED_PBR_SHADER_NAME).fragment;
-  } catch {
-    return "";
-  }
-};
+const defaultShaderSourceProvider = (): string => readDefaultTexturedPbrFragmentSource();
 let shaderSourceProvider = defaultShaderSourceProvider;
 
 /**
@@ -1151,6 +1146,7 @@ let shaderSourceProvider = defaultShaderSourceProvider;
  */
 export function setTexturedPbrHardwareWrapProbeForTest(provider: (() => string) | null): void {
   hardwareWrapPassthroughSupported = undefined;
+  hardwareWrapProbeRevision = -1;
   shaderSourceProvider = provider ?? defaultShaderSourceProvider;
 }
 
@@ -1160,8 +1156,10 @@ export function setTexturedPbrHardwareWrapProbeForTest(provider: (() => string) 
  * library/compile error reports unsupported so hardware wrap stays inert.
  */
 function legacyTexturedShaderSupportsHardwareWrap(): boolean {
-  if (hardwareWrapPassthroughSupported === undefined) {
+  const revision = shaderSourceProvider === defaultShaderSourceProvider ? defaultTexturedPbrShaderProbeRevision() : -2;
+  if (hardwareWrapPassthroughSupported === undefined || hardwareWrapProbeRevision !== revision) {
     hardwareWrapPassthroughSupported = shaderSourceProvider().includes("mode > 2.5");
+    hardwareWrapProbeRevision = revision;
   }
   return hardwareWrapPassthroughSupported;
 }

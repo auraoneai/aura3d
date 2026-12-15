@@ -3,7 +3,7 @@ import { FrameCaptureSession } from "./frameCapture.js";
 
 import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
 import type { AuraBackend, AuraCreateAppRendererOptions, AuraLightNode, AuraMaterialSpec, AuraModelNode, AuraRendererDiagnosticReport, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, WebGLSceneRenderer } from "../nodes/types.js";
-import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgb, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
+import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
 import { configureBloomFusionDevice, decodedModelDirectPathBlockers, plainLookMaterialBlockers, isAutoDirectRenderPath, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
 import { recordSceneGlossiness, sceneGlossinessOf, visualDefaultsFor } from "../visualDefaults.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
@@ -11,10 +11,9 @@ import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
 import { AuraClipGroup } from "../nodes/clipping.js";
 import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
-import { primitive } from "../nodes/primitives.js";
 import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRendererDiagnosticReport, rendererFrameTimingFromInspection } from "../rendererDiagnostics.js";
-import { clamp01, createViewProjection } from "../sceneMath.js";
+import { createViewProjection } from "../sceneMath.js";
 import { resolveCameraFrame } from "./camera.js";
 import { withLocalShadowLightBudget } from "./observations.js";
 import { createProductionRuntimeCollectedLights, createProductionRuntimePostprocessObservation, createProductionRuntimeShadowObservation, createProductionTexturesObservation, countContributorContentNodes, formatLightModulationWarning, isRenderableModelNode, unsupportedLightModulationDegradations } from "./observations.js";
@@ -26,7 +25,6 @@ import { rendererFeatureReport, rendererInteractiveFeatureReport, validateProduc
 import { normalizeTextureBudgetBytes, normalizeTextureBudgetPolicy, resolveBackendOptions, resolveDrawingPathOptions, resolvePhotometricProfilesOption, resolveProjectedSpotImagesOption, type ResolvedBackendOptions } from "../app/rendererOptions.js";
 import { createProductionRuntimeEnvironment, environmentKnobKey } from "./environment.js";
 import { contactShadowKeyWarning } from "./contactShadowKey.js";
-import { applyModelTintBridge } from "./modelMaterials.js";
 import { createProductionRuntimePrimitiveEntries, observePrimitiveMaterial, primitiveMaterialAppliedRevision, upgradeProductionEnvironmentHdri } from "./primitives.js";
 import { qrPrimitiveGeometryOptions } from "./geometry.js";
 import { assertFramePivotSupported, createProductionRuntimeRendererInput, frameUsesLegacyModelMatrix, inheritBuiltinGlyphFrame, releaseBuiltinGlyphFrameOwner, retainBuiltinGlyphFrame, rootRenderSourceForFrame, setPrd01ModelMatrixCache, withFrameCameraMemo } from "./renderInput.js";
@@ -45,13 +43,10 @@ import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
 import { createProductionRuntimeShadowOptions, describeProductionSpotShadow } from "./shadows.js";
 import { seedRuntimeShadowAutoUpdate } from "./shadowUpdate.js";
 import { clearProductionPrimitiveTextureQueued, isPreparedProductionPrimitiveTextureWorkCurrent, noteProductionPrimitiveTextureQueued, texturePendingMs, prepareProductionPrimitiveTextureWork, upgradeProductionPrimitiveTextures, type PreparedProductionPrimitiveTextureWork } from "./textures.js";
-import { prepareCustomMaterialTextureWork, upgradeCustomMaterialTextures, type PreparedCustomMaterialTextureWork } from "./customTextures.js";
-import { createProductionRuntimeBackgroundImage } from "./backgroundImage.js";
-import { createProductionParitySurfaces } from "./paritySurfaces.js";
-import { createProductionLensFlares } from "./lensFlare.js";
-import { camera } from "../nodes/camera.js";
-import { geometry } from "../nodes/geometry.js";
-import { material } from "../nodes/material.js";
+import type { PreparedCustomMaterialTextureWork } from "./customTextures.js";
+import type { ProductionBackgroundImage } from "./backgroundImage.js";
+import type { ProductionParitySurfaces } from "./paritySurfaces.js";
+import type { ProductionLensFlares } from "./lensFlare.js";
 import { asRuntimeCompiled, compileScene, compilerSlot, updateCompiledScene } from "../../contracts/compiler.js";
 import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import { inheritCompiledBatchFrame, retainCompiledBatchFrame, type MountSceneCompileContext } from "./compileScene.js";
@@ -79,6 +74,27 @@ import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginP
   type Prd07RendererOperation } from "@aura3d/rendering";
 import type { AtmosphereRenderSnapshot } from "../../production-runtime/effects/LiveAtmosphere.js";
 import { reportLookHdriMissing } from "./environmentFallback.js";
+
+function sceneHasNodeKind(nodes: readonly AuraSceneNode[], kinds: ReadonlySet<string>): boolean {
+  for (const node of nodes) {
+    if (kinds.has(node.kind)) return true;
+    if (node.kind === "group" && Array.isArray(node.children) && sceneHasNodeKind(node.children, kinds)) return true;
+  }
+  return false;
+}
+
+function sceneHasCustomMaterial(nodes: readonly AuraSceneNode[]): boolean {
+  for (const node of nodes) {
+    if (node.kind === "primitive" && node.material?.kind === "custom") return true;
+    if (node.kind === "group" && Array.isArray(node.children) && sceneHasCustomMaterial(node.children)) return true;
+  }
+  return false;
+}
+
+const PARITY_SURFACE_KINDS: ReadonlySet<string> = new Set(["cube-camera", "surface", "camera-array", "camera-stereo"]);
+const LENS_FLARE_KINDS: ReadonlySet<string> = new Set(["lensflare"]);
+
+type CustomTexturesModule = typeof import("./customTextures.js");
 
 /** Models that need a loaded actor at mount (hidden-at-mount models with a runtime handle can be shown later); module-private,
  * identical to the predicate in observations.ts. */
@@ -571,7 +587,10 @@ export async function createProductionRuntimeSceneRenderer(
     ? [] // flag-on: the C-36 compile owns entry assembly (see below)
     : modelNodes.length > 0
     ? await (async () => {
-        const { createTypedGLBActor } = await import("../../production-runtime/TypedGLBActor.js");
+        const [{ createTypedGLBActor }, { applyModelTintBridge }] = await Promise.all([
+          import("../../production-runtime/TypedGLBActor.js"),
+          import("./modelMaterials.js")
+        ]);
         // Q-15-1 (#461, C-16 §7.3): with A3D_QR_ASSETS on, compressed GLBs
         // (meshopt/draco/KTX2) require their decoders from /aura-decoders/
         // and fail closed with AssetDecoderUnavailable; flag off spreads {}.
@@ -640,6 +659,7 @@ export async function createProductionRuntimeSceneRenderer(
       const mat = (node as { readonly material?: { readonly custom?: unknown; readonly primitiveGraph?: unknown } }).material;
       return Boolean(mat?.custom || mat?.primitiveGraph);
     });
+  const drawingPathOptions = resolveDrawingPathOptions(rendererOptions);
   const { renderer: productionRenderer, selection: backendSelection } = await selectProductionRenderer({
     canvas,
     width: canvas.width,
@@ -648,7 +668,7 @@ export async function createProductionRuntimeSceneRenderer(
       lazyTemporalHistory: !sceneNeedsTemporalHistory && (isDirectRenderPath(canvas) || !flattened.some((n) => n.kind === "effect")),
       lazyLegacyShaderLibrary: !sceneNeedsLegacyShaderLibrary
     },
-    drawingPath: resolveDrawingPathOptions(rendererOptions),
+    drawingPath: drawingPathOptions,
     ...(textureBudgetPolicy !== undefined ? { textureBudgetPolicy } : {}),
     ...(mountContext?.lighting?.clustered ? { clusteredLighting: mountContext.lighting.clustered } : {}),
     ...(photometricAdmission ? { photometricProfiles: photometricAdmission } : {}),
@@ -888,12 +908,20 @@ export async function createProductionRuntimeSceneRenderer(
       readonly prepared: PreparedProductionPrimitiveTextureWork | undefined;
       readonly preparedCustom: PreparedCustomMaterialTextureWork | undefined;
     };
+    let customTexturesMod: CustomTexturesModule | undefined = sceneHasCustomMaterial(snapshot.nodes)
+      ? await import("./customTextures.js")
+      : undefined;
+    ensureMountActive();
+    const prepareCustomWork = (spec: PrimitiveResource["materialSpec"]): PreparedCustomMaterialTextureWork | undefined => {
+      if (spec?.kind !== "custom" || !customTexturesMod) return undefined;
+      return customTexturesMod.prepareCustomMaterialTextureWork(spec, request, nativeTextureSizeLimit);
+    };
     const captureTextureGeneration = (resource: PrimitiveResource): CapturedTextureGeneration => ({
       material: resource.material,
       spec: resource.materialSpec,
       revision: primitiveMaterialAppliedRevision(resource),
       prepared: prepareProductionPrimitiveTextureWork(resource.materialSpec, request, nativeTextureSizeLimit),
-      preparedCustom: prepareCustomMaterialTextureWork(resource.materialSpec, request, nativeTextureSizeLimit)
+      preparedCustom: prepareCustomWork(resource.materialSpec)
     });
     const trackedPrimitives = new Map<ProductionRuntimePrimitiveEntry, {
       readonly resources: Set<PrimitiveResource>;
@@ -964,8 +992,14 @@ export async function createProductionRuntimeSceneRenderer(
           const current = (): boolean => isCurrentTextureJob(job);
           const pbr = upgradeProductionPrimitiveTextures([oneEntry], warn, textureSizeLimit, undefined, job.controller.signal, committed, current, job.prepared, nativeTextureSizeLimit, flags)
             .catch((error) => { if (isCurrentTextureJob(job)) warn(`textured upgrade pass failed (${error instanceof Error ? error.message : String(error)}); scalar materials retained`); });
-          const custom = upgradeCustomMaterialTextures([oneEntry], warn, undefined, job.controller.signal, committed, current, job.preparedCustom)
-            .catch((error) => { if (isCurrentTextureJob(job)) warn(`custom material texture pass failed (${error instanceof Error ? error.message : String(error)}); white fallback retained`); });
+          const custom = job.spec?.kind === "custom"
+            ? (customTexturesMod ? Promise.resolve(customTexturesMod) : import("./customTextures.js").then((mod) => { customTexturesMod = mod; return mod; }))
+                .then((mod) => {
+                  const prepared = job.preparedCustom ?? mod.prepareCustomMaterialTextureWork(job.spec, request, nativeTextureSizeLimit);
+                  return mod.upgradeCustomMaterialTextures([oneEntry], warn, undefined, job.controller.signal, committed, current, prepared);
+                })
+                .catch((error) => { if (isCurrentTextureJob(job)) warn(`custom material texture pass failed (${error instanceof Error ? error.message : String(error)}); white fallback retained`); })
+            : Promise.resolve();
           void Promise.allSettled([pbr, custom]).then(() => finishTextureJob(job));
         }
         const blockedByCancelledWork = activeTextureJobs >= 4 && cancelledTextureJobs > 0 &&
@@ -986,7 +1020,7 @@ export async function createProductionRuntimeSceneRenderer(
       const prepared = captured && captured.material === material && captured.spec === spec && captured.revision === revision
         ? captured.prepared : prepareProductionPrimitiveTextureWork(spec, request, nativeTextureSizeLimit);
       const preparedCustom = captured && captured.material === material && captured.spec === spec && captured.revision === revision
-        ? captured.preparedCustom : prepareCustomMaterialTextureWork(spec, request, nativeTextureSizeLimit);
+        ? captured.preparedCustom : prepareCustomWork(spec);
       if (disposed || mountAbort.signal.aborted || !trackedPrimitives.has(entry) || textureJobs.has(resource) ||
           resource.material !== material || resource.materialSpec !== spec || !hasCurrentMaterialRevision(entry, resource)) return;
       const job: TextureJob = { entry, resource, material, spec, prepared, preparedCustom,
@@ -1127,17 +1161,88 @@ export async function createProductionRuntimeSceneRenderer(
     // threejs-parity L7/SG-10: `scene().background({ texture | cube })` —
     // async decode like the C1/B3 upgrades; feeds `source.environmentBackground`
     // without ever touching `environmentLighting` (no implicit IBL).
-    const backgroundImage = createProductionRuntimeBackgroundImage(snapshot, (message) => {
-      runtimeWarnings.add(message);
-    }, { request, signal: mountAbort.signal, maxDimension: nativeTextureSizeLimit });
-    // threejs-parity L7/SC-01+AD-15: `cameras.cube`/`surfaces.mirror` captures.
-    const paritySurfaces = createProductionParitySurfaces(productionRenderer, (message) => {
-      runtimeWarnings.add(message);
-    }, mountAbort.signal);
-    // threejs-parity AD-15 (P2): `lights.lensFlare` additive flare sprites, chained after the surfaces.
-    const lensFlares = createProductionLensFlares((message) => {
-      runtimeWarnings.add(message);
-    });
+    const backgroundImage: ProductionBackgroundImage | undefined = snapshot.backgroundImage
+      ? (await import("./backgroundImage.js")).createProductionRuntimeBackgroundImage(snapshot, (message) => {
+          runtimeWarnings.add(message);
+        }, { request, signal: mountAbort.signal, maxDimension: nativeTextureSizeLimit })
+      : undefined;
+    ensureMountActive();
+    // threejs-parity L7/SC-01+AD-15: `cameras.cube`/`surfaces.mirror` captures (loaded on demand).
+    const liveSceneNodes = (): readonly AuraSceneNode[] =>
+      ((runtimeNodes as { sceneWithRuntimeAdditions?: () => AuraSceneSnapshot | undefined } | undefined)?.sceneWithRuntimeAdditions?.() ?? snapshot).nodes;
+    let paritySurfacesImpl: ProductionParitySurfaces | undefined = sceneHasNodeKind(snapshot.nodes, PARITY_SURFACE_KINDS)
+      ? (await import("./paritySurfaces.js")).createProductionParitySurfaces(productionRenderer, (message) => {
+          runtimeWarnings.add(message);
+        }, mountAbort.signal)
+      : undefined;
+    ensureMountActive();
+    let paritySurfacesLoading: Promise<ProductionParitySurfaces | undefined> | undefined;
+    const ensureParitySurfaces = (): Promise<ProductionParitySurfaces | undefined> => {
+      if (paritySurfacesImpl) return Promise.resolve(paritySurfacesImpl);
+      paritySurfacesLoading ??= import("./paritySurfaces.js").then((mod) => {
+        if (disposed || mountAbort.signal.aborted) return undefined;
+        paritySurfacesImpl ??= mod.createProductionParitySurfaces(productionRenderer, (message) => {
+          runtimeWarnings.add(message);
+        }, mountAbort.signal);
+        notifyCommittedResource();
+        return paritySurfacesImpl;
+      });
+      return paritySurfacesLoading;
+    };
+    const paritySurfaces: ProductionParitySurfaces = {
+      prepare(source, snap, nodes, time, aspect, size) {
+        if (paritySurfacesImpl) return paritySurfacesImpl.prepare(source, snap, nodes, time, aspect, size);
+        if (sceneHasNodeKind(liveSceneNodes(), PARITY_SURFACE_KINDS)) void ensureParitySurfaces();
+        return source;
+      },
+      async prepareAsync(source, snap, nodes, time, aspect, size) {
+        if (!paritySurfacesImpl && sceneHasNodeKind(liveSceneNodes(), PARITY_SURFACE_KINDS)) {
+          await ensureParitySurfaces();
+        }
+        return paritySurfacesImpl ? paritySurfacesImpl.prepareAsync(source, snap, nodes, time, aspect, size) : source;
+      },
+      prepareViews(snap, nodes, time, size) {
+        if (paritySurfacesImpl) return paritySurfacesImpl.prepareViews(snap, nodes, time, size);
+        if (sceneHasNodeKind(liveSceneNodes(), PARITY_SURFACE_KINDS)) void ensureParitySurfaces();
+        return undefined;
+      },
+      cubeBindings() {
+        return paritySurfacesImpl ? paritySurfacesImpl.cubeBindings() : new Map();
+      },
+      dispose() {
+        paritySurfacesImpl?.dispose();
+      }
+    };
+    // threejs-parity AD-15 (P2): `lights.lensFlare` additive flare sprites, chained after the surfaces (loaded on demand).
+    let lensFlaresImpl: ProductionLensFlares | undefined = sceneHasNodeKind(snapshot.nodes, LENS_FLARE_KINDS)
+      ? (await import("./lensFlare.js")).createProductionLensFlares((message) => {
+          runtimeWarnings.add(message);
+        })
+      : undefined;
+    ensureMountActive();
+    let lensFlaresLoading: Promise<ProductionLensFlares | undefined> | undefined;
+    const ensureLensFlares = (): Promise<ProductionLensFlares | undefined> => {
+      if (lensFlaresImpl) return Promise.resolve(lensFlaresImpl);
+      lensFlaresLoading ??= import("./lensFlare.js").then((mod) => {
+        if (disposed || mountAbort.signal.aborted) return undefined;
+        lensFlaresImpl ??= mod.createProductionLensFlares((message) => {
+          runtimeWarnings.add(message);
+        });
+        notifyCommittedResource();
+        return lensFlaresImpl;
+      });
+      return lensFlaresLoading;
+    };
+    const lensFlares: ProductionLensFlares = {
+      prepare(source, snap, nodes, time, aspect, viewportHeightPx) {
+        if (lensFlaresImpl) return lensFlaresImpl.prepare(source, snap, nodes, time, aspect, viewportHeightPx);
+        if (sceneHasNodeKind(liveSceneNodes(), LENS_FLARE_KINDS)) void ensureLensFlares();
+        return source;
+      },
+      dispose() {
+        lensFlaresImpl?.dispose();
+      }
+    };
     const prepareLensFlares = (source: ProductionRendererInput["source"], time: number): ProductionRendererInput["source"] =>
       lensFlares.prepare(
         source,
@@ -1165,6 +1270,7 @@ export async function createProductionRuntimeSceneRenderer(
       formatRegistry: mountContext?.formatRegistry,
       assetOptions: mountContext?.assetOptions,
       ...(admittedBuiltinGlyphAtlas ? { builtinGlyphAtlas: admittedBuiltinGlyphAtlas } : {}),
+      ...(drawingPathOptions ? { drawingPathMode: drawingPathOptions.mode } : {}),
       onPrimitiveEntriesAdded: scheduleAddedPrimitiveEntries,
       onPrimitiveEntriesRemoved: untrackPrimitiveEntries,
       ...(textureResidency ? { textureResidency } : {}),
@@ -1745,10 +1851,10 @@ export async function createProductionRuntimeSceneRenderer(
               const frameBridge = rootRenderSourceForFrame(input);
               const needsFullDiagnostics = Boolean(armCapture || (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge));
               // The lock is already held around source preparation and submission.
-              const submitAsync = () => renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, armCapture);
               latestDeviceDiagnostics = !needsFullDiagnostics && rendererPerfControl
-                ? await rendererPerfControl.withLightweightFrameDiagnosticsAsync(submitAsync)
-                : await submitAsync();
+                ? await rendererPerfControl.withLightweightFrameDiagnosticsAsync(() =>
+                  renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, armCapture))
+                : await renderProductionSourceWithProbesInAsyncFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device, () => disposed, armCapture);
               latestDeviceDiagnosticsHydrated = needsFullDiagnostics || !rendererPerfControl;
               if (!disposed) {
                 if (htmlCanvas && frameBridge && getRootRenderSource(htmlCanvas, runtimeOwner) === frameBridge) {

@@ -9,11 +9,10 @@ import { createInitialDiagnostics, snapshotDiagnostics, validateSceneAssets } fr
 import { assertScenePhysicsPivotSupport, createRuntimeScenePhysicsWithAccess, expandInstancePhysicsNodes, instanceTransformFromPhysics, fixedModelBoundsPhysicsGuard, nodePhysicsPosition, pivotPhysicsColliderSync, nodePositionFromPhysics, nodeRotationQuaternion, offsetPhysicsPosition, resolveNodePhysicsOffset, resolveNodePhysicsShape, writeNodeRotationFromBody } from "../nodes/physics-core.js";
 import { hasNonzeroPivot } from "../pivotGuard.js";
 import { colorToLinearRgba } from "../colorUtils.js";
-import { scene, sceneUsesStudioGlass } from "../nodes/scene.js";
+import { sceneUsesStudioGlass } from "../nodes/scene.js";
 import { withFrameFlattenMemo } from "../nodes/groups.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
-import { renderer } from "../rendererDiagnostics.js";
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { animatedPosition, animatedRotation, normalizeSceneSnapshot, scaleToVec3 } from "../sceneMath.js";
 import { validateHdriNode } from "../nodes/assets.js";
@@ -36,7 +35,7 @@ import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, re
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
-import { createGameInput, round } from "../GameRuntimeCore.js";
+import { createGameInput } from "../GameRuntimeCore.js";
 import { createPhysicsRuntime, type AuraPhysicsRuntime } from "../PhysicsRuntime.js";
 import { applyRootParticleQuality, hasRootRenderableContent, initializeRootPerformanceQuality, readRootDiagnosticSnapshot, registerManagedRootApp, reserveRootCanvas, setRootPerformanceQuality, supportsRootParticleQuality, validateRootPerformanceQuality } from "../RootRuntimeSupport.js";
 import type { PhysicsWorldAccess } from "../physics/PhysicsWorldAccess.js";
@@ -66,8 +65,6 @@ import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
 import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
-import { material } from "../nodes/material.js";
-import { assets } from "../AssetDecoders.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { ProductionEffectSystem } from "../../production-runtime/effects/ProductionEffectSystem.js";
@@ -233,10 +230,179 @@ function createLazyXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntime {
     }
   };
 }
-import { createWorkerRootApp } from "./workerRootApp.js";
-import { workerCanvasTransferAttempted } from "./workerRuntime.js";
+import type { createWorkerRootApp as CreateWorkerRootAppFn } from "./workerRootApp.js";
+import { AuraWorkerError } from "./workerError.js";
+import { workerCanvasTransferAttempted } from "./workerCanvasState.js";
 import { coldStartLookApplies, withColdStartLook } from "../looks/coldStartLook.js";
 import { coldStartPlainOutput, isPlainDefaultOutput, plainLookForNextScene, resolvePlainLook } from "../looks/plainLook.js";
+
+const WORKER_ROOT_APP_FACTORY = Symbol.for("aura3d.worker.createWorkerRootApp");
+
+function registeredWorkerRootAppFactory(): typeof CreateWorkerRootAppFn | undefined {
+  return (globalThis as Record<symbol, typeof CreateWorkerRootAppFn | undefined>)[WORKER_ROOT_APP_FACTORY];
+}
+
+function createDeferredWorkerRootApp(
+  physicsAccess: PhysicsWorldAccess,
+  workerCanvas: HTMLCanvasElement | undefined,
+  target: AuraAppTarget,
+  options: AuraCreateAppOptions,
+  reservation: { release(): void } | undefined
+): AuraApp {
+  const workerOpt = options.worker;
+  if (workerOpt && typeof workerOpt === "object" && typeof workerOpt.createWorker !== "function" && workerOpt.fallback === "main-thread") {
+    reservation?.release();
+    const fallbackApp = createAuraAppWithPhysicsWorldAccess(physicsAccess, workerCanvas ?? target, { ...options, worker: undefined });
+    Object.defineProperty(fallbackApp, "execution", {
+      value: { requested: "worker", active: "main-thread", fallbackReason: "worker-unsupported: worker.createWorker is missing, so the app runs on the main thread." },
+      enumerable: true
+    });
+    return fallbackApp;
+  }
+  if (!workerOpt || typeof workerOpt !== "object" || typeof workerOpt.createWorker !== "function") {
+    reservation?.release();
+    throw new AuraWorkerError("worker.createWorker must return a dedicated render worker.", "invalid-worker-option");
+  }
+  if (workerOpt.fallback !== undefined && workerOpt.fallback !== "error" && workerOpt.fallback !== "main-thread") {
+    reservation?.release();
+    throw new AuraWorkerError("worker.fallback must be 'error' or 'main-thread'.", "invalid-worker-option");
+  }
+  if (workerOpt.disposeTimeoutMs !== undefined && (!Number.isFinite(workerOpt.disposeTimeoutMs) || workerOpt.disposeTimeoutMs < 0 || workerOpt.disposeTimeoutMs > 2_147_483_647)) {
+    reservation?.release();
+    throw new AuraWorkerError("worker.disposeTimeoutMs must be within the timer range.", "invalid-worker-option");
+  }
+  const initialSnapshot = normalizeSceneSnapshot(options.scene);
+  const initialDiagnostics = createInitialDiagnostics(initialSnapshot, options.renderer);
+  const initialShaderFailures = createShaderFailureStore();
+  let inner: AuraApp | null = null;
+  let loadError: unknown;
+  let disposed = false;
+  let paused = options.autoStart === false;
+  const pendingOps: Array<(app: AuraApp) => void> = [];
+  const pendingUnsubscribes = new Set<() => void>();
+  const delegate = (fn: (app: AuraApp) => void): void => {
+    if (inner) fn(inner);
+    else if (!disposed) pendingOps.push(fn);
+  };
+  const loading = import("./workerRootApp.js").then((mod) => {
+    if (disposed) {
+      if (!workerCanvas || !workerCanvasTransferAttempted(workerCanvas)) reservation?.release();
+      return null;
+    }
+    let result: ReturnType<typeof CreateWorkerRootAppFn>;
+    try {
+      result = mod.createWorkerRootApp(workerCanvas ?? target, options);
+    } catch (error) {
+      if (!workerCanvas || !workerCanvasTransferAttempted(workerCanvas)) reservation?.release();
+      throw error;
+    }
+    let resolved: AuraApp;
+    if (result.kind === "worker") {
+      resolved = result.app;
+    } else {
+      reservation?.release();
+      resolved = createAuraAppWithPhysicsWorldAccess(physicsAccess, result.target, { ...options, worker: undefined });
+      Object.defineProperty(resolved, "execution", {
+        value: { requested: "worker", active: "main-thread", fallbackReason: result.reason },
+        enumerable: true
+      });
+    }
+    inner = resolved;
+    for (const op of pendingOps.splice(0)) op(resolved);
+    return resolved;
+  }).catch((error: unknown) => {
+    loadError = error;
+    const message = error instanceof Error ? error.message : String(error);
+    initialDiagnostics.errors.push(sanitizeDiagnosticText(message));
+    return null;
+  });
+  const waitInner = async (): Promise<AuraApp> => {
+    const resolved = inner ?? await loading;
+    if (!resolved) throw loadError ?? new AuraWorkerError("Worker app failed to load.", "worker-renderer-failed");
+    return resolved;
+  };
+  const unsupportedLazy = (field: string): never => {
+    throw new AuraWorkerError(`${field} is not supported on a worker-backed app.`, "worker-unsupported");
+  };
+  const app: AuraApp = {
+    async exportScene(exportOptions) { return (await waitInner()).exportScene(exportOptions); },
+    get canvas() { return inner?.canvas ?? workerCanvas; },
+    get execution() { return inner?.execution ?? { requested: "worker" as const, active: "worker" as const }; },
+    get scene() { return inner?.scene ?? initialSnapshot; },
+    get backend() { return inner?.backend ?? "headless"; },
+    get nodes() { return inner ? inner.nodes : createAuraRuntimeNodeRegistry(initialSnapshot); },
+    get physics(): never { return unsupportedLazy("app.physics"); },
+    get compute(): never { return unsupportedLazy("app.compute"); },
+    get runtime() { return inner?.runtime ?? { paused, frame: 0, time: 0, fixedDt: 1 / 60, alpha: 0 }; },
+    setScene(next) { delegate((a) => a.setScene(next)); },
+    setPerformanceQuality(settings) { delegate((a) => a.setPerformanceQuality(settings)); },
+    onFrame(cb) {
+      let off: (() => void) | undefined;
+      let active = true;
+      const cancel = () => { active = false; off?.(); pendingUnsubscribes.delete(cancel); };
+      pendingUnsubscribes.add(cancel);
+      delegate((a) => { if (active) off = a.onFrame(cb); });
+      return cancel;
+    },
+    offFrame(cb) { delegate((a) => a.offFrame(cb)); },
+    input(inputOptions) { return inner ? inner.input(inputOptions) : createGameInput(inputOptions); },
+    pause() { paused = true; delegate((a) => a.pause()); },
+    resume() { paused = false; delegate((a) => a.resume()); },
+    async ready() {
+      const resolved = inner ?? await loading;
+      if (resolved) await resolved.ready();
+    },
+    async readiness(readinessOptions) {
+      if (disposed) return { state: "disposed" };
+      const resolved = inner ?? await loading;
+      if (!resolved) {
+        const msg = loadError instanceof Error ? loadError.message : String(loadError ?? "Worker app failed to load.");
+        return { state: "failed", code: readinessErrorCode(loadError, "worker-renderer-failed"), message: sanitizeDiagnosticText(msg) };
+      }
+      return resolved.readiness(readinessOptions);
+    },
+    async readyStrict(readinessOptions) {
+      return (await waitInner()).readyStrict(readinessOptions);
+    },
+    onDeviceLost(listener) {
+      let off: (() => void) | undefined;
+      let active = true;
+      delegate((a) => { if (active) off = a.onDeviceLost(listener); });
+      return () => { active = false; off?.(); };
+    },
+    onDeviceRestored(listener) {
+      let off: (() => void) | undefined;
+      let active = true;
+      delegate((a) => { if (active) off = a.onDeviceRestored(listener); });
+      return () => { active = false; off?.(); };
+    },
+    deviceLost() { return inner?.deviceLost() ?? false; },
+    step(dt) { delegate((a) => a.step(dt)); },
+    advance(dt) { delegate((a) => a.advance(dt)); },
+    async stepAsync(dt) { return (await waitInner()).stepAsync(dt); },
+    diagnostics() { return inner ? inner.diagnostics() : snapshotDiagnostics(initialDiagnostics, initialShaderFailures); },
+    evidence(evidenceOptions) { return inner ? inner.evidence(evidenceOptions) : collectGameRuntimeEvidenceV105({ runtime: app.runtime, nodes: createAuraRuntimeNodeRegistry(initialSnapshot) }, evidenceOptions); },
+    screenshot() { return inner ? inner.screenshot() : unsupportedLazy("app.screenshot"); },
+    async screenshotAsync() {
+      const target = await waitInner();
+      return target.screenshotAsync ? target.screenshotAsync() : target.screenshot();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      pendingOps.length = 0;
+      for (const cancel of [...pendingUnsubscribes]) cancel();
+      inner?.dispose();
+    },
+    async disposeAsync() {
+      disposed = true;
+      pendingOps.length = 0;
+      const resolved = inner ?? await loading;
+      await resolved?.disposeAsync();
+    }
+  };
+  return app;
+}
 
 type ReadinessStage = "renderer" | "first-frame";
 type ReadyBackend = "webgl2" | "webgpu";
@@ -446,9 +612,13 @@ export function createAuraAppWithPhysicsWorldAccess(
     if (workerCanvas && !reservation) {
       return createAuraAppWithPhysicsWorldAccess(physicsAccess, workerCanvas, { ...options, worker: undefined }, managedCanvasInUse());
     }
-    let result: ReturnType<typeof createWorkerRootApp>;
+    const workerFactory = registeredWorkerRootAppFactory();
+    if (!workerFactory) {
+      return createDeferredWorkerRootApp(physicsAccess, workerCanvas, target, options, reservation);
+    }
+    let result: ReturnType<typeof CreateWorkerRootAppFn>;
     try {
-      result = createWorkerRootApp(workerCanvas ?? target, options);
+      result = workerFactory(workerCanvas ?? target, options);
     } catch (error) {
       if (!workerCanvas || !workerCanvasTransferAttempted(workerCanvas)) reservation?.release();
       throw error;

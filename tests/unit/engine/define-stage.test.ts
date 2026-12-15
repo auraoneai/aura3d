@@ -68,12 +68,37 @@ describe("externally clocked scenes", () => {
     expect(await check({ ...simple, objects: { a: { ...sphere, castShadow: true } } })).toBeUndefined();
     expect(await check({ ...simple, objects: { a: { ...sphere, params: { phiLength: 2 } } } })).toBeUndefined();
     expect(await check({ ...simple, objects: { a: { shape: "sphere", material: material.pbr({ metallic: 1 }) } } })).toBeUndefined();
+    expect(await check({ ...simple, quality: "auto" })).toBe(false);
+    expect(await check({ ...simple, quality: "production" })).toBeUndefined();
+    expect(await check({ ...simple, quality: "cinematic" })).toBeUndefined();
+    expect(await check({ ...simple, quality: "production", effects: false })).toBe(false);
     try {
       for (const search of ["?aura3d-render=production", "?aura3d-render=cinematic", "?aura3d-defaults=all", "?exp=2"]) {
         vi.stubGlobal("location", { search });
         expect(await check(simple)).toBeUndefined();
       }
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("forwards quality to createAuraApp and selects hdr-msaa for quality: production", async () => {
+    mount();
+    const canvas = {} as HTMLCanvasElement;
+    const preview = await defineStage({
+      background: "#000000",
+      camera: { fov: 50, position: [2, 2, 4], target: [0, 0.5, 0] },
+      ambient: 1,
+      quality: "production",
+      objects: { cube: { shape: "box", color: "#d86a3a", spin: [0, 1, 0] } }
+    })(canvas);
+    const options = vi.mocked(createAuraApp).mock.lastCall![1];
+    expect(options.quality).toBe("production");
+    expect(options.effects).toBeUndefined();
+    const snapshot = "toJSON" in options.scene ? options.scene.toJSON() : options.scene;
+    const route = resolveAppRenderPath(snapshot, options, resolveQrFlags({}));
+    expect(route.direct).toBe(false);
+    expect(route.report.path).toBe("hdr-msaa");
+    expect(route.report.quality).toBe("production");
+    await preview.dispose();
   });
 
   it("preserves directional shadow settings, ambient fill and per-object shadow flags", async () => {

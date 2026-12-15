@@ -3,7 +3,6 @@
 import type { AuraAssetDefinition, AuraAssetRef, AuraModelFormat, AuraModelOptions, AuraModelNode } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { defineAuraAssets } from "./assets.js";
-import { material } from "./material.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { formatIgnoredOptions, unreadOptionKeys } from "./optionDiagnostics.js";
 import { currentWorkerAssets } from "@aura3d/core";

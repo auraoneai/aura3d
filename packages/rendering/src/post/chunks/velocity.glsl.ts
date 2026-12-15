@@ -34,6 +34,8 @@
 import type { ShaderChunk, ShaderFeature } from "../../contracts/program";
 import { VELOCITY_MRT } from "../../contracts/velocity";
 import { VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES, velocityFramePrepared } from "../../forward/Velocity";
+import { stockFeatureVerifier } from "../../program/FeatureSelect";
+import { registerStockSelectiveBloomFeatureVerifier, registerStockVelocityFeature } from "../../program/StockRegistries";
 
 export const velocityParsVertexChunk: ShaderChunk = {
   name: "a3d_prd03_velocityParsVertex",
@@ -163,3 +165,6 @@ export function registerVelocityShader(
   registerChunk(velocityWriteFragmentChunk);
   return registerFeature(registeredVelocityFeature);
 }
+
+registerStockVelocityFeature(registeredVelocityFeature);
+registerStockSelectiveBloomFeatureVerifier(stockFeatureVerifier([registeredVelocityFeature]));

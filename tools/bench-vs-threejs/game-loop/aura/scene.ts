@@ -14,6 +14,7 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   const coinNodes = state.coins.map((c, i) => primitives.cylinder({ name: `coin-${i}`, size: [0.8, 0.1, 0.8], material: material.pbr({ color: "#ffd24a", metallic: 0.8, roughness: 0.3 }), castShadow: true }).position(c.x, 0.5, c.z).runtime({ id: `coin-${i}` }));
   const app = createAuraApp(canvas, {
     autoStart: false,
+    effects: false,
     resize: false,
     pixelRatio: 1,
     output: { toneMapping: "aces" },

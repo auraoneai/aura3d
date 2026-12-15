@@ -209,6 +209,10 @@
       "file": "packages/assets/src/runtime.ts"
     },
     {
+      "name": "@aura3d/assets/object-document",
+      "file": "packages/assets/src/ObjectDocument.ts"
+    },
+    {
       "name": "@aura3d/assets/gltf-runtime",
       "file": "packages/assets/src/gltf-runtime.ts"
     },

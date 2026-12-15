@@ -400,3 +400,13 @@ export function createTypedPointsGeometry(positions: Float32Array, colors?: Colo
   // The geometry (and its CPU mirror) is handed to the caller; the controller wrapper is dropped.
   return controller.geometry;
 }
+
+const POINT_STREAM_ATTACH_KEY = Symbol.for("aura3d.pointStream.attachControls");
+const POINT_STREAM_PENDING_KEY = Symbol.for("aura3d.pointStream.pendingControls");
+(globalThis as Record<symbol, unknown>)[POINT_STREAM_ATTACH_KEY] = attachPointStreamControls;
+const pendingStreamHandles = (globalThis as Record<symbol, Array<readonly [AuraRuntimeNodeHandle, AuraPointStreamNodeSpec, () => void]> | undefined>)[POINT_STREAM_PENDING_KEY];
+if (pendingStreamHandles && pendingStreamHandles.length > 0) {
+  for (const [handle, stream, bumpVersion] of pendingStreamHandles.splice(0, pendingStreamHandles.length)) {
+    attachPointStreamControls(handle, stream, bumpVersion);
+  }
+}

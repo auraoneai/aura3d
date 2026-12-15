@@ -15,8 +15,11 @@ import {
   prd11LatestQualityDiagnostics,
   prd11LatestTelemetry,
   registerAuraQualityController,
+  registerPrd11RenderingLane,
   type Prd11FrameTelemetry
 } from "@aura3d/rendering";
+
+registerPrd11RenderingLane();
 import {
   QUALITY_TIERS,
   StubQualityController,

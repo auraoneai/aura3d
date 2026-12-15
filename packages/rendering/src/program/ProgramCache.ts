@@ -19,7 +19,7 @@ import type { ProgramFeatures, ProgramHandle, ProgramCacheLike } from "../contra
 import { programCacheSlot } from "../contracts/program";
 import { RenderDeviceError, type RenderDevice, type RenderShaderProgram, type ShaderSources } from "../RenderDevice";
 import { SELECTIVE_BLOOM_FEATURE } from "../postprocess/NativeBloomPyramid";
-import { generateProgramImpl, generatedProgramSupportsSelectiveBloom, GENERATED_PROGRAM_MARKER, isBuiltinGeneratedWgsl, programDegradationLog, type GenerateProgramOptions, type ProgramDegradation } from "./ProgramGenerator";
+import { generateProgramImpl, generatedProgramSupportsSelectiveBloom, GENERATED_PROGRAM_MARKER, isBuiltinGeneratedWgsl, programDegradationLog, type GenerateProgramOptions, type ProgramDegradation } from "./ProgramGeneratorCore";
 import { normalizeProgramFeatures } from "./ProgramFeatures";
 import { programKey } from "./ProgramKey";
 import { reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, sanitizeShaderDiagnosticText } from "../ShaderFailures";

@@ -19,7 +19,7 @@ import type { RendererHost } from "./RendererHost";
 import { Scene } from "@aura3d/scene";
 import { type PostPassDescriptor, type PostPipelineOptions, registeredPostPasses } from "../contracts/post";
 import type { DofOptions, GtaoOptions, LutTexture3D } from "../post/PostGraph";
-import { validateWebGPUDepthOfFieldOptions } from "../post/WebGPUDepthOfField";
+import { validateWebGPUDepthOfFieldOptions } from "../webgpu/WebGPUDepthOfFieldValidation";
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } from "./OutlineTargets";
@@ -31,7 +31,7 @@ import { postDiagnostics, type PostDiagnosticToken } from "./PostDiagnosticsScop
 import { guardPostprocessPlan } from "../quality/PostprocessGuard";
 import { renderTargetPoolSlot, type RenderTargetPoolLike } from "../contracts/device";
 import { acquireTargetPoolLease, type TargetPoolLease } from "../resources/RenderTargetPoolLease";
-import { resolveWebGPUGodRays, resolveWebGPUMotionBlur, type WebGPUDepthEffectCamera, type WebGPUGodRaysOptions, type WebGPUMotionBlurOptions } from "../webgpu/WebGPUDepthEffects";
+import { resolveWebGPUGodRays, resolveWebGPUMotionBlur, type WebGPUDepthEffectCamera, type WebGPUGodRaysOptions, type WebGPUMotionBlurOptions } from "../webgpu/WebGPUDepthEffectRequests";
 export { postProductionBuild, postSkippedReasons, recordPostSkipped, resetPostSkipped } from "./postSkipped";
 
 /* Q-03-1 (#91, C-28/C-13, behind A3D_QR_TIERS): one C-28 pool per device for

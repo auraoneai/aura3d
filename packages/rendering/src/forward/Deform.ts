@@ -16,8 +16,11 @@ import { isTextureBinding, type TextureBinding } from "../TextureBinding.js";
 import { decideSkinningPalettePath } from "../WebGPUSkinningLimits.js";
 import type { RenderItem } from "../contracts/renderItem.js";
 import { applySkinningUniforms, applySkinningUniformsCached, paletteKeyOf } from "../SkinningUniforms.js";
-import { prd06FlagsOn, skinningPaletteCache } from "../lanes/prd06.js";
-import { bindPrd06MorphTextureUniforms } from "../shaders/deform/forwardFeature.js";
+import {
+  bindRegisteredPrd06MorphTextureUniforms,
+  registeredPrd06FlagsOn,
+  registeredPrd06SkinningPaletteCache
+} from "../program/StockRegistries.js";
 
 export {
   applySkinningUniforms,
@@ -56,11 +59,11 @@ export class SkinningPaletteUploadManager {
    * when `@aura3d/engine` was imported before `@aura3d/rendering`.
    */
   private get paletteCache() {
-    return skinningPaletteCache;
+    return registeredPrd06SkinningPaletteCache();
   }
 
   beginFrame(): void {
-    this.paletteCache.beginFrame();
+    this.paletteCache?.beginFrame();
     this.submissions = 0;
     this.jointsUploaded = 0;
     this.maxJointCount = 0;
@@ -90,7 +93,7 @@ export class SkinningPaletteUploadManager {
       maxUniformJoints: MAX_UNIFORM_SKINNING_JOINTS,
       decisions: [...this.decisions],
       decisionOverflow: this.decisionOverflow,
-      texturesCreatedThisFrame: this.paletteCache.diagnostics().createdThisFrame
+      texturesCreatedThisFrame: this.paletteCache?.diagnostics().createdThisFrame ?? 0
     };
   }
 
@@ -100,11 +103,11 @@ export class SkinningPaletteUploadManager {
    * die with the actor instead of leaking across mounts.
    */
   releasePalette(key: object): void {
-    this.paletteCache.release(key);
+    this.paletteCache?.release(key);
   }
 
   releaseAllPalettes(): void {
-    this.paletteCache.releaseAll();
+    this.paletteCache?.releaseAll();
   }
 
   /** Validate generated deformation before selecting or uploading its palette. */
@@ -154,7 +157,7 @@ export class SkinningPaletteUploadManager {
     // item's draw with it; the item is skipped (recorded as a
     // `skinning-geometry-contract` cpu fallback). Flag-off and strict (C-36)
     // keep the pre-rebuild order and throws verbatim (validated after upload).
-    const degradeOnContract = prd06FlagsOn("A3D_QR_ANIMATION") && !prd06FlagsOn("A3D_QR_STRICT");
+    const degradeOnContract = registeredPrd06FlagsOn("A3D_QR_ANIMATION") && !registeredPrd06FlagsOn("A3D_QR_STRICT");
     const validatedJointCounts = this.validationCountsFor(item.geometry);
     const validationKey = `legacy:${skinning.jointCount}:${itemInstanceCount(item)}`;
     if (degradeOnContract && !validatedJointCounts.has(validationKey)) {
@@ -179,9 +182,10 @@ export class SkinningPaletteUploadManager {
     }
     // T0.10: flag-on + stamped paletteKey → cached C-18 path (texSubImage2D);
     // anything else keeps the verbatim pre-rebuild submission path.
-    const cachedPalette = prd06FlagsOn("A3D_QR_ANIMATION") && paletteKeyOf(skinning) !== null;
+    const cache = this.paletteCache;
+    const cachedPalette = registeredPrd06FlagsOn("A3D_QR_ANIMATION") && paletteKeyOf(skinning) !== null && cache !== undefined;
     const path = cachedPalette
-      ? applySkinningUniformsCached(skinning, material, shader, uniforms, this.paletteCache, device)
+      ? applySkinningUniformsCached(skinning, material, shader, uniforms, cache, device)
       : applySkinningUniforms(skinning, material, shader, uniforms);
     const binding = uniforms.get("u_jointPaletteTexture");
     const transient = !cachedPalette && path === "data-texture" && isTextureBinding(binding) ? binding : undefined;
@@ -325,7 +329,7 @@ export function resolveRenderGeometry(item: RenderItem): Geometry {
   // T2.3: flag-on rewrites one persistent dynamic VBO per source geometry —
   // `upload()` reissues only the dirty range (`bufferSubData`) instead of a
   // fresh `Geometry` + `dispose` every frame. Flag-off stays byte-identical.
-  return prd06FlagsOn("A3D_QR_ANIMATION")
+  return registeredPrd06FlagsOn("A3D_QR_ANIMATION")
     ? resolveRenderGeometryPersistent(item, item.morphTargets, item.morphWeights)
     : applyMorphTargets(item.geometry, item.morphTargets, item.morphWeights);
 }
@@ -515,7 +519,7 @@ export function applyGpuMorphUniforms(
   // lane-side `bindUniforms` consumer until lane 01 wires the C-02 per-item
   // select/bind loop into program acquisition (qr-request Q-01-4).
   if (shader.reflection.uniforms.has("u_morphTexture")) {
-    if (bindPrd06MorphTextureUniforms(item, shader, uniforms)) return true;
+    if (bindRegisteredPrd06MorphTextureUniforms(item, shader, uniforms)) return true;
     // Texture build fell back to CPU (limits/bucket ceiling) — CPU morph below.
     return cpuMorphFallback(shader, uniforms);
   }

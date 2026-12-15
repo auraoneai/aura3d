@@ -1,7 +1,7 @@
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import { attachPointStreamControls } from "../compiler/pointStream.js";
 import type { MountedRuntimeNodeHandle } from "../nodes/types/runtime.js";
+import type { AuraPointStreamNodeSpec } from "../nodes/pointStream.js";
 import type { AuraAnimationSpec, AuraApp, AuraCustomMaterialSpec, AuraLayerMask, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraRuntimeNodeImportedAssetEvidence, AuraRuntimeNodeRegistry, AuraRuntimeNodeSpec, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraUniformValue, AuraVec3 } from "../nodes/types.js";
 import { validateHdriNode } from "../nodes/assets.js";
 import { composeTRSInto, composeWorldMatrixWithLookAt, decomposeMatrix, eulerToQuaternion, identityMat4Into, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into, quaternionConjugate, quaternionMultiply } from "../sceneGraph.js";
@@ -9,13 +9,11 @@ import type { AuraQuat } from "../../contracts/sceneGraph.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
 import { assertDepthPreviewTarget, assertDepthPreviewTargetTree } from "../nodes/depthPreviewTarget.js";
 import { animation } from "../nodes/animation.js";
-import { effects } from "../nodes/effects.composite.js";
 import { cloneRuntimeAnimationPose, cloneRuntimeImportedAssetEvidence, runtimeMorphWeightSanitizer } from "../runtimeEvidence.js";
 import { AuraRuntimeError } from "./errors.js";
 import { createHandleGuessedNameMethods } from "./handleAliases.js";
 import { calculateRuntimeNodeBounds, calculateRuntimeNodeModelBounds, type AuraRuntimeNodeAnimationBindingMetadata, type AuraRuntimeNodeAnimationPoseBindingMetadata, type AuraRuntimeNodeEffectAttachment, type RuntimeNodeVec3 } from "../RuntimeNodeHandle.js";
 import type { AnimationPose } from "@aura3d/animation";
-import { material } from "../nodes/material.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import type { CompiledScene } from "../../contracts/compiler.js";
@@ -2685,7 +2683,16 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
       };
     }
   };
-  if (node.kind === "points" && node.stream) attachPointStreamControls(handle, node.stream, bumpVersion);
+  if (node.kind === "points" && node.stream) {
+    const attacher = (globalThis as Record<symbol, ((h: AuraRuntimeNodeHandle, s: AuraPointStreamNodeSpec, bump: () => void) => void) | undefined>)[Symbol.for("aura3d.pointStream.attachControls")];
+    if (attacher) {
+      attacher(handle, node.stream, bumpVersion);
+    } else {
+      const pendingKey = Symbol.for("aura3d.pointStream.pendingControls");
+      const store = globalThis as Record<symbol, Array<readonly [AuraRuntimeNodeHandle, AuraPointStreamNodeSpec, () => void]> | undefined>;
+      (store[pendingKey] ??= []).push([handle, node.stream, bumpVersion]);
+    }
+  }
   parityL7NodeSpecs.set(handle, node);
   if (node.kind === "primitive") primitiveSnapshots.set(handle, handle.snapshot);
   rebindRuntimeNode.set(handle, (next) => {

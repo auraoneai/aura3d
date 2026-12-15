@@ -27,7 +27,7 @@ import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
 import { shadowFitLegacy } from "./shadowLegacy";
 import { cameraDepthOf, standardViewProjection, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
-import { isStockPrd10WindDeform } from "../world/vegetation/shaders/wind.js";
+import { isRegisteredStockPrd10WindDeform } from "../program/StockRegistries";
 import { LocalShadowUpdates } from "./LocalShadowUpdates";
 import { planLocalShadowAtlas, type AtlasTile } from "./ShadowAtlas";
 import { localShadowClipPlanes, planLocalShadowBlocks, type LocalShadowSlot } from "./LocalShadowBlocks";
@@ -982,7 +982,7 @@ export function buildCascadeCasterCullEntries(
         variant.features[feature.id] !== undefined &&
         feature.hooks.includes("vertex:deform") &&
         feature.id !== "prd06.deform" &&
-        !isStockPrd10WindDeform(feature)
+        !isRegisteredStockPrd10WindDeform(feature)
     );
     // A `castShadow` custom-material caster draws with the author's own vertex
     // stage, so its geometry bounds say nothing about where it lands.

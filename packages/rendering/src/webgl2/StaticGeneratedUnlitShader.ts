@@ -1,7 +1,7 @@
 import { multiviewUnlitVertex } from "../shaders/multiviewUnlit";
 import type { ShaderSources } from "../RenderDevice";
 import type { ProgramFeatures } from "../contracts/program";
-import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../program/ProgramGenerator";
+import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../program/ProgramGeneratorCore";
 import { PROGRAM_OUTPUT_SRGB_FEATURE, type ProgramGraphFeatures } from "../program/ProgramFeatures";
 
 /** Private resource label for the bounded WebGL2 generated-unlit pair. */

@@ -10,8 +10,6 @@ import { formatDiagnosticError } from "../sanitizeDiagnostics.js";
 import { rotationXYZ } from "../sceneMath.js";
 import { normalizeTextureBudgetBytes } from "../app/rendererOptions.js";
 import { colorToLinearRgb } from "../colorUtils.js";
-import { distance3 } from "../nodes/character.js";
-import { primitive } from "../nodes/primitives.js";
 import type { AuraLightNode, AuraSceneSnapshot, ProductionRuntimeLightDescriptor } from "../nodes/types.js";
 import type { AuraDegradation } from "../../contracts/compiler.js";
 import { normalize3 } from "../sceneMath.js";
@@ -611,7 +609,7 @@ function createProductionRuntimeLightDescriptors(
   const height = positiveFinite(node.height, node.light === "softbox" ? 1.6 : 1.2)
     * productionRuntimeLightAxisScale(node.scale, 1);
   const target = node.target ?? node.lookAt ?? [0, 0.75, 0];
-  const targetDistance = Math.max(0.001, distance3(position, target));
+  const targetDistance = Math.max(0.001, Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]));
   const halfDiagonal = Math.hypot(width, height) / 2;
   return [{
     kind: "spot",

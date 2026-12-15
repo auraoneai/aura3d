@@ -4,6 +4,8 @@
  * Equations: glTF 2.0 emission x KHR_materials_emissive_strength (PRD-04 §8).
  */
 import type { ShaderChunk } from "../../contracts/program";
+import { stockChunkVerifier } from "../../program/FeatureSelect";
+import { registerStockSignalChunkVerifier } from "../../program/StockRegistries";
 import WGSL from "../physical-wgsl/emissive_strength.wgsl.js";
 
 const glsl = /* glsl */ `
@@ -17,3 +19,5 @@ export const A3D_PRD04_EMISSIVE_STRENGTH: ShaderChunk = {
   name: "a3d_prd04_emissive_strength", owner: "prd04", glsl, wgsl: WGSL,
   stage: "fragment", requires: ["brdf"]
 };
+
+registerStockSignalChunkVerifier(stockChunkVerifier([A3D_PRD04_EMISSIVE_STRENGTH]));

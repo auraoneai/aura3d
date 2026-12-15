@@ -27,7 +27,7 @@ export const MINI_GOLF_LAYOUT = {
   aimVector: [1, 0, -0.55] as AuraVec3
 } as const;
 
-interface AuraMiniGolfPrefabOptions {
+export interface AuraMiniGolfPrefabOptions {
   readonly ballPosition?: AuraVec3;
   readonly shots?: number;
   readonly score?: number;

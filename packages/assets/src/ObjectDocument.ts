@@ -4,8 +4,152 @@ import {
   Scene, SpotLight, type Mat4, type SceneNode
 } from "@aura3d/scene";
 import type { AnimationClip } from "@aura3d/animation";
-import { clips, geometry } from "./JSONAssetLoaders";
-import { materials } from "./MaterialLoader";
+import { parseGeometry } from "./GeometryJSONParser.js";
+import { materials } from "./MaterialLoader.js";
+
+type ObjectDocumentClipParser = (entry: unknown) => AnimationClip;
+const OBJECT_DOCUMENT_CLIP_PARSER_KEY = Symbol.for("aura3d.assets.objectDocumentClipParser");
+
+/** Register the full `@aura3d/animation` clip parser when `JSONAssetLoaders` is loaded. */
+export function registerObjectDocumentClipParser(parser: ObjectDocumentClipParser): void {
+  (globalThis as Record<symbol, ObjectDocumentClipParser | undefined>)[OBJECT_DOCUMENT_CLIP_PARSER_KEY] = parser;
+}
+
+function normalizeQuat4(q: readonly number[]): [number, number, number, number] {
+  const len = Math.hypot(q[0]!, q[1]!, q[2]!, q[3]!);
+  return len > 1e-12 ? [q[0]! / len, q[1]! / len, q[2]! / len, q[3]! / len] : [0, 0, 0, 1];
+}
+
+function slerpQuat4(a: readonly number[], b: readonly number[], t: number): [number, number, number, number] {
+  const qa = normalizeQuat4(a);
+  let qb = normalizeQuat4(b);
+  let dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+  if (dot < 0) { dot = -dot; qb = [-qb[0], -qb[1], -qb[2], -qb[3]]; }
+  if (dot > 0.9995) {
+    return normalizeQuat4([qa[0] + (qb[0] - qa[0]) * t, qa[1] + (qb[1] - qa[1]) * t, qa[2] + (qb[2] - qa[2]) * t, qa[3] + (qb[3] - qa[3]) * t]);
+  }
+  const theta = Math.acos(Math.min(1, Math.max(-1, dot)));
+  const sinTheta = Math.sin(theta);
+  const w1 = Math.sin((1 - t) * theta) / sinTheta;
+  const w2 = Math.sin(t * theta) / sinTheta;
+  return [qa[0] * w1 + qb[0] * w2, qa[1] * w1 + qb[1] * w2, qa[2] * w1 + qb[2] * w2, qa[3] * w1 + qb[3] * w2];
+}
+
+/** Pure fallback clip parser keeping `ObjectDocument` free of `@aura3d/animation` runtime imports. */
+function parseFallbackClip(input: unknown): AnimationClip {
+  const clip = record(input, "clip");
+  if (!Array.isArray(clip.tracks)) throw new TypeError("Expected clip tracks");
+  const fps = clip.fps ?? 1;
+  if (typeof fps !== "number" || !Number.isFinite(fps) || fps <= 0) throw new RangeError("Expected positive fps");
+  if (clip.duration !== undefined && typeof clip.duration !== "number") throw new TypeError("Expected numeric duration");
+  if (clip.events !== undefined && !Array.isArray(clip.events)) throw new TypeError("Expected clip events");
+  const modeOf = (mode: unknown): "linear" | "step" | "smooth" => {
+    switch (mode) {
+      case undefined: case 2301: case "linear": return "linear";
+      case 2300: case "discrete": case "step": return "step";
+      case 2302: case "smooth": return "smooth";
+      default: throw new TypeError("Unsupported track interpolation");
+    }
+  };
+  const tracks = clip.tracks.map((rawTrack) => {
+    const tr = record(rawTrack, "track");
+    let target: string;
+    let valueType: string;
+    let valueSize: number;
+    let keyframes: Array<{ readonly time: number; readonly value: unknown; readonly interpolation: string }>;
+    if (Array.isArray(tr.keyframes)) {
+      if (typeof tr.target !== "string" || typeof tr.valueType !== "string") throw new TypeError("Expected track target and valueType");
+      target = tr.target;
+      valueType = tr.valueType;
+      keyframes = tr.keyframes.map((entry, idx) => {
+        const kf = record(entry, `keyframes[${idx}]`);
+        return { time: number(kf.time, `keyframes[${idx}].time`), value: kf.value, interpolation: typeof kf.interpolation === "string" ? kf.interpolation : "linear" };
+      });
+      valueSize = typeof tr.valueSize === "number" ? tr.valueSize : valueType === "scalar" ? 1 : valueType === "quaternion" ? 4 : valueType === "vector3" || valueType === "color" ? 3 : 0;
+    } else {
+      if (typeof tr.name !== "string" || typeof tr.type !== "string") throw new TypeError("Expected track name and type");
+      target = tr.name.replace(/^(?:.*\.)?bones\[([^\]]+)\]\./, "$1.").replace(/\.quaternion$/, ".rotation").replace(/\.position$/, ".translation");
+      const rawTimes = tr.times;
+      if (!Array.isArray(rawTimes) || !rawTimes.every(Number.isFinite)) throw new TypeError("Expected finite numbers for times");
+      const times = rawTimes.map((t: number) => t / fps);
+      const mode = modeOf(tr.interpolation);
+      const lower = tr.type.toLowerCase();
+      if (lower === "bool" || lower === "boolean" || lower === "string") {
+        if (tr.interpolation !== undefined && mode !== "step") throw new TypeError("Boolean and string tracks require step interpolation");
+        if (!Array.isArray(tr.values)) throw new TypeError("Expected track values");
+        const discreteValues = tr.values;
+        valueType = lower === "string" ? "string" : "boolean";
+        valueSize = 0;
+        keyframes = times.map((time, idx) => ({ time, value: discreteValues[idx], interpolation: "step" }));
+      } else {
+        const vals = tr.values;
+        if (!Array.isArray(vals) || !vals.every(Number.isFinite)) throw new TypeError("Expected finite numbers for values");
+        valueType = lower === "float" || lower === "number" || lower === "scalar" ? "scalar"
+          : lower === "quaternion" ? "quaternion"
+          : lower === "color" ? "color"
+          : lower === "vector2" || lower === "vector4" ? "number-array"
+          : lower === "vector" || lower === "vector3" ? "vector3"
+          : (() => { throw new TypeError(`Unsupported track type ${lower}`); })();
+        valueSize = valueType === "scalar" ? 1 : valueType === "quaternion" || lower === "vector4" ? 4 : lower === "vector2" ? 2 : 3;
+        keyframes = times.map((time, idx) => ({
+          time,
+          value: valueSize === 1 ? vals[idx]! : vals.slice(idx * valueSize, idx * valueSize + valueSize),
+          interpolation: mode
+        }));
+      }
+    }
+    const cloneValue = (v: unknown): unknown => (Array.isArray(v) ? [...v] : v);
+    const duration = keyframes.length ? keyframes[keyframes.length - 1]!.time : 0;
+    return {
+      target,
+      valueType,
+      valueSize,
+      keyframes,
+      duration,
+      sample(time: number): unknown {
+        if (!Number.isFinite(time)) throw new Error("AnimationTrack sample time must be finite.");
+        if (!keyframes.length) return undefined;
+        if (time <= keyframes[0]!.time) return valueType === "quaternion" ? normalizeQuat4(keyframes[0]!.value as number[]) : cloneValue(keyframes[0]!.value);
+        const last = keyframes[keyframes.length - 1]!;
+        if (time >= last.time) return valueType === "quaternion" ? normalizeQuat4(last.value as number[]) : cloneValue(last.value);
+        for (let i = 0; i < keyframes.length - 1; i += 1) {
+          const a = keyframes[i]!;
+          const b = keyframes[i + 1]!;
+          if (time >= a.time && time <= b.time) {
+            if (a.interpolation === "step" || b.time === a.time) return cloneValue(a.interpolation === "step" && b.time !== a.time && time >= b.time ? b.value : a.value);
+            const t = (time - a.time) / (b.time - a.time);
+            if (valueType === "scalar") return (a.value as number) + ((b.value as number) - (a.value as number)) * t;
+            if (valueType === "quaternion") return slerpQuat4(a.value as number[], b.value as number[], t);
+            if (Array.isArray(a.value) && Array.isArray(b.value)) {
+              return (a.value as number[]).map((av, idx) => av + ((b.value as number[])[idx]! - av) * t);
+            }
+            return t < 1 ? cloneValue(a.value) : cloneValue(b.value);
+          }
+        }
+        return cloneValue(last.value);
+      },
+      toJSON() {
+        return { target, valueType, ...(valueType === "number-array" ? { valueSize } : {}), keyframes: keyframes.map((k) => ({ ...k, value: cloneValue(k.value) })) };
+      }
+    };
+  });
+  const trackDuration = tracks.reduce((max, t) => Math.max(max, t.duration), 0);
+  const duration = clip.duration === undefined || clip.duration === -1 ? trackDuration : clip.duration;
+  const name = typeof clip.name === "string" && clip.name.trim() ? clip.name : "clip-0";
+  const events = Array.isArray(clip.events) ? clip.events.map((e) => ({ ...(e as Record<string, unknown>) })) : [];
+  return {
+    name,
+    duration,
+    tracks,
+    events,
+    toJSON() { return { name, duration, tracks: tracks.map((t) => t.toJSON()), events: events.map((e) => ({ ...e })) }; }
+  } as unknown as AnimationClip;
+}
+
+function parseObjectClip(entry: unknown): AnimationClip {
+  const parser = (globalThis as Record<symbol, ObjectDocumentClipParser | undefined>)[OBJECT_DOCUMENT_CLIP_PARSER_KEY];
+  return parser ? parser(entry) : parseFallbackClip(entry);
+}
 
 type RecordJSON = Record<string, unknown>;
 export interface ObjectSceneAsset {
@@ -89,7 +233,7 @@ function makeGeometry(data: RecordJSON): Geometry {
       depthSegments: segments("depthSegments", 1) }).scale(width, height, depth);
   }
   if (data.type === "SphereGeometry") return Geometry.uvSphere(dimension("radius"), segments("widthSegments", 32), segments("heightSegments", 16));
-  return geometry.parse(data);
+  return parseGeometry(data);
 }
 
 const fields = ["type", "uuid", "name", "matrix", "matrixAutoUpdate", "position", "quaternion", "scale",
@@ -211,7 +355,7 @@ export function loadObjectDocument(input: unknown, options: { textures?: Readonl
       materialLibrary.set(id, material.createMaterial());
       for (const message of material.diagnostics) unsupported.push(`materials[${id}].${message}`);
     }
-    for (const [id, data] of animations) animationLibrary.set(id, clips.parse([data])[0]!);
+    for (const [id, data] of animations) animationLibrary.set(id, parseObjectClip(data));
     const object = read(doc.object, "object");
     scene.root.addChild(object);
     scene.update();

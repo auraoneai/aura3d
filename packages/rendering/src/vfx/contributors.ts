@@ -15,6 +15,7 @@ import {
 import type { RenderSource } from "../contracts/renderSource";
 import type { RenderItem } from "../contracts/renderItem";
 import type { ParticleRenderHook } from "../contracts/particles";
+import { registerPrd07DisposeGpuSimsHook, registerStockEmptyOutputContributorVerifier } from "../program/StockRegistries";
 import type { AuraSkySpecLike } from "../contracts/atmosphere";
 import { frameStatsSlot, type FrameStatsLike } from "../contracts/device";
 import { ParticleBatchPass, type ParticlePassDiagnostics } from "./ParticleBatchPass";
@@ -992,3 +993,6 @@ export function registerPrd07Contributors(): void {
     }
   }
 }
+
+registerStockEmptyOutputContributorVerifier(isStockPrd07Contributor);
+registerPrd07DisposeGpuSimsHook(disposePrd07GpuSimsForOwner);

@@ -18,7 +18,9 @@ import { registerPrd07LookLintRules } from "../agent-api/vfx/lookLint";
 import { skyNodeHandler } from "../agent-api/compiler/sky";
 import { registerPrd07OptionCoverage } from "../agent-api/compiler/effects";
 import { setParticleUpdateMsProvider } from "../agent-api/nodes/particles";
-import { lastParticleUpdateMs } from "@aura3d/rendering";
+import { lastParticleUpdateMs, registerPrd07RenderingLane } from "@aura3d/rendering";
+
+registerPrd07RenderingLane();
 
 // P1-T3 — particle budget diagnostics read the measured `particles` scope
 // through this seam (nodes/ may not value-import @aura3d/rendering).

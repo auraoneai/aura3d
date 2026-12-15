@@ -16,6 +16,7 @@ const convexShapes: ReadonlySet<AuraBuiltinPrimitive> = new Set([
 
 function stageEffects(options: StageOptions): StageOptions["effects"] {
   if (options.effects !== undefined) return options.effects;
+  if (options.quality === "production" || options.quality === "cinematic") return;
   if (options.directional !== undefined || options.ambient === undefined || !(options.ambient > 0 && options.ambient <= 1)) return;
   const objects = Object.values(options.objects);
   const object = objects[0];
@@ -56,7 +57,8 @@ export function defineStageWithApp(createAuraApp: typeof createApp, options: Sta
     const app = createAuraApp(target, {
       autoStart: false, scene: world,
       ...(effects !== undefined && { effects }),
-      ...(options.pixelRatio !== undefined && { pixelRatio: options.pixelRatio })
+      ...(options.pixelRatio !== undefined && { pixelRatio: options.pixelRatio }),
+      ...(options.quality !== undefined && { quality: options.quality })
     });
     try {
       await app.ready();

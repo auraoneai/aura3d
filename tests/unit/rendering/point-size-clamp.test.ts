@@ -32,7 +32,7 @@ describe("point and particle on-screen size clamp (real GPUs allow huge point si
     for (const path of ["packages/rendering/src/shaders/unlit.vert.glsl", "packages/rendering/src/ShaderLibraryCore.ts"]) {
       expect(read(path)).toContain("min(max(u_pointSize, 1.0), 256.0)");
     }
-    expect(read("packages/rendering/src/program/ProgramGenerator.ts")).toContain("gl_PointSize = min(u_pointSize, 256.0);");
+    expect(read("packages/rendering/src/program/ProgramGeneratorCore.ts")).toContain("gl_PointSize = min(u_pointSize, 256.0);");
   });
 
   it("billboard particles are capped by default and a particle at or behind the camera is dropped", () => {

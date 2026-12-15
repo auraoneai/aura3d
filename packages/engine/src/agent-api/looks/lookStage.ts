@@ -2,9 +2,9 @@
 // neutral room, hazy forest under a fixed fog density, dim robot on a floor with a visible edge). Nothing here runs
 // unless a scene calls it, so scenes that author their own look render exactly as before.
 
-import type { AuraColor, AuraGroupNode, AuraLightNode, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
+import type { AuraColor, AuraEffectNode, AuraGroupNode, AuraLightNode, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
-import { effects } from "../nodes/effects.composite.js";
+import { auraColorToHex } from "../color.js";
 import { environments } from "../nodes/environments.composite.js";
 import { lights } from "../nodes/lights.js";
 import { material } from "../nodes/material.js";
@@ -32,12 +32,20 @@ export function fogDensityForExtent(extent: number, haze = 0.35, mode: "exp" | "
 /** Scene fog sized by scene extent instead of a fixed density: `haze` opacity at `extent` world units. */
 export function fogForExtent(options: AuraFogForExtentOptions) {
   const mode = options.mode ?? "exp";
-  return effects.fog({
+  const color = options.color === undefined
+    ? undefined
+    : options.color === "sky"
+      ? "sky"
+      : auraColorToHex(options.color, "effects.fog({ color })");
+  return new AuraNodeBuilder<AuraEffectNode>({
+    kind: "effect",
+    effect: "fog",
     name: options.name ?? "extent fog",
     mode,
-    ...(options.color !== undefined ? { color: options.color } : {}),
-    density: fogDensityForExtent(options.extent, options.haze, mode)
-  });
+    ...(color !== undefined ? { color } : {}),
+    density: fogDensityForExtent(options.extent, options.haze, mode),
+    intensity: undefined
+  } as unknown as AuraEffectNode);
 }
 
 export interface AuraHeroRigOptions {

@@ -92,7 +92,7 @@ class FakeCanvas {
   readonly context: Context = makeContext();
   getBoundingClientRect() { return { width: 64, height: 64, left: 0, top: 0 }; }
   hasAttribute() { return false; }
-  getContext() { return this.context.gl; }
+  getContext(kind: string) { return kind === "webgl2" ? this.context.gl : null; }
   addEventListener() {}
   removeEventListener() {}
 }

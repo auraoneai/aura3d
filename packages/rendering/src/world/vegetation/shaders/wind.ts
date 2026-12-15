@@ -4,6 +4,7 @@
  * `vertex:deform`). Length-preserving offset, quadratic-in-height bend.
  */
 import { shaderChunk, type ShaderChunk } from "../../../contracts/program.js";
+import { registerStockPrd10WindDeformHooks } from "../../../program/StockRegistries.js";
 
 /** `a3dWindOffset` body, shared by the Path S UBO chunk and the Path G deform chunk. */
 const WIND_OFFSET_FN_GLSL = /* glsl */ `
@@ -148,3 +149,5 @@ fn ${fn}(localPos: vec3<f32>, instanceOrigin: vec3<f32>, weights: vec4<f32>, ass
   return normalize(bent) * len - localPos;
 }`;
 }
+
+registerStockPrd10WindDeformHooks(isStockPrd10WindDeform, prd10WindOffsetWgsl);

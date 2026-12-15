@@ -34,6 +34,19 @@ export interface ContactHardeningReceiver {
   readonly balanced?: boolean;
 }
 
+/**
+ * Zero-radius PCSS receiver used when the runtime quality governor steps down a defaulted
+ * contact-hardening shadow: keeps `ForwardShadowMapOptions.pcss` defined (so the compiled
+ * `a3d.shadowContactHardening` shader variant stays cached without mid-session recompilation)
+ * while binding `u_shadowPcss.x = 0` (`u_csmRadius = 0`), branching directly to the fixed PCF
+ * kernel on both GLSL and WGSL receivers.
+ */
+export const DISABLED_CONTACT_HARDENING_RECEIVER: ContactHardeningReceiver = Object.freeze({
+  radiusPerDepth: 0,
+  minRadius: 0,
+  maxRadius: 0
+});
+
 /** Fourth PCSS uniform component. Keep the original quality and economy codes. */
 export function pcssQualityCode(receiver: ContactHardeningReceiver): number {
   return receiver.balanced ? 2 : receiver.economy ? 1 : 0;

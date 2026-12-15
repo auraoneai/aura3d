@@ -105,6 +105,11 @@ const sceneName = params.get("scene") ?? "cube";
 const quality = params.get("quality") ?? "auto";
 /** `?fit=1`: the canvas fills the viewport, resizes with it and uses the engine's default pixel ratio (edge-case spec). */
 const fit = params.get("fit") === "1";
+/**
+ * 6.0 enables visual defaults (AO, SSR, bloom, grade) on `quality: "auto"` unless `effects: false` is passed.
+ * This harness measures the direct path and direct-vs-HDR parity without automatic post defaults (`?effects=1` opts in).
+ */
+const useDefaultEffects = params.get("effects") === "1";
 
 /** Edge-case spec surface: the app, the canvas and scene builders (`cube`, `pbr`, `bloom`) so a spec can setScene / lose context / resize. */
 interface FrameCostEdgeApi {
@@ -177,6 +182,7 @@ async function main(): Promise<void> {
       autoStart: false,
       resize: fit,
       ...(fit ? {} : { pixelRatio: 1 }),
+      ...(useDefaultEffects ? {} : { effects: false }),
       quality: quality as "auto",
       scene: buildScene()
     });

@@ -1,4 +1,4 @@
-import { GLTFSharedTextureCache, mergeAssetRequestOptions, requestIdentityDetails } from "@aura3d/assets/runtime";
+import { GLTFSharedTextureCache, mergeAssetRequestOptions, requestIdentityDetails } from "@aura3d/assets/browser";
 import type { TypedGLBActor, TypedGLBActorAsset, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { valueToken } from "../../production-runtime/GlbResourceCache.js";
 import { modelTextureShareKey } from "../../production-runtime/actor/ModelTextureShare.js";

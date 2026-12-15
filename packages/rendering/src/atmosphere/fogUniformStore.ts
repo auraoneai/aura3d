@@ -17,6 +17,7 @@ import type { FrameContributorContext } from "../contracts/frameGraph";
 import type { PackedFogUniforms, Vec3 } from "./HeightFog";
 import { packFogVolumes, type Prd07FogVolume } from "./FogVolumes";
 import { hasPrd07ManagedFrameContext, requirePrd07ManagedFrame } from "../vfx/Prd07FrameState";
+import { registerPrd07ForwardFogActiveReader } from "../program/StockRegistries";
 
 export interface Prd07ForwardFogState {
   readonly uniforms: PackedFogUniforms;
@@ -36,6 +37,8 @@ export function setPrd07ForwardFog(state: Prd07ForwardFogState | null): void {
 export function prd07ForwardFog(frame?: FrameContributorContext): Prd07ForwardFogState | null {
   return frame === undefined || !hasPrd07ManagedFrameContext(frame) ? forwardFog : requirePrd07ManagedFrame(frame).fog;
 }
+
+registerPrd07ForwardFogActiveReader((frame) => prd07ForwardFog(frame) !== null);
 
 /**
  * `prd07.fog` ShaderFeature.bindUniforms body. Always writes `u_fogMode` so a

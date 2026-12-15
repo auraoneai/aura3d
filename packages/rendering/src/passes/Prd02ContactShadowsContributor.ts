@@ -22,6 +22,7 @@ import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
 import { isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { registerBenchmarkNonSceneContributor } from "../renderer/FrameGraph";
+import { registerStockOffscreenContributorVerifier, registerStockPrd02DepthFeatureVerifier } from "../program/StockRegistries";
 import { MaterialInstance } from "../MaterialInstance";
 import { PortableShaderMaterial } from "../PortableShaderMaterial";
 import { customDepthShaderKeyOf } from "../DepthPass";
@@ -600,6 +601,9 @@ export function isStockPrd02ContactShadowsContributor(contributor: FrameContribu
   const fingerprint = selectiveContributors.get(contributor);
   return fingerprint !== undefined && matchesFrameContributor(contributor, fingerprint);
 }
+
+registerStockOffscreenContributorVerifier(isStockPrd02ContactShadowsContributor);
+registerStockPrd02DepthFeatureVerifier(isStockPrd02DepthFeature);
 
 export function createPrd02ContactShadowsContributor(): FrameContributor {
   prd02DepthFeatures();

@@ -11,7 +11,6 @@ import { createBeamDescriptor, resolveFlipbookUv } from "@aura3d/rendering";
 import type { AuraBlendMode } from "@aura3d/rendering/contracts";
 import type { AuraLegacyParticleFields, AuraParticleEmitterOptions } from "../../contracts/effects.js";
 import type { AuraHeightFogSpec } from "../../contracts/atmosphere.js";
-import { particles } from "./particles.js";
 import { PARTICLE_DEFAULT_ALPHA_OVER_LIFE, PARTICLE_DEFAULT_SIZE_OVER_LIFE } from "./particleDefaults.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { assertWeatherTransformFields } from "../../production-runtime/effects/WeatherTransform.js";

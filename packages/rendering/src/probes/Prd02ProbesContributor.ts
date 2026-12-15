@@ -23,6 +23,7 @@ import { PRD02_ITEM_IRRADIANCE_BINDINGS, PRD02_ITEM_PROBE_BINDINGS, prd02ProbeBi
   type Prd02ItemIrradianceBindings, type Prd02ItemProbeBindings } from "./ProbeBoxProjection";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_PROBES } from "../passes/Prd02SubFlags";
 import { probeSourceOwner, setProbeSourceOwner } from "./ProbeSourceOwner";
+import { registerStockEmptyOutputContributorVerifier } from "../program/StockRegistries";
 
 export { PRD02_LOCAL_PROBE_FEATURE, PRD02_IRRADIANCE_VOLUME_FEATURE, prd02ItemProbeBindings, prd02ItemIrradianceBindings,
   type Prd02ItemProbeBindings, type Prd02ItemIrradianceBindings } from "./ProbeBoxProjection";
@@ -682,6 +683,8 @@ export function isStockPrd02ProbesContributor(contributor: FrameContributor, dev
   // objects from an earlier frame. Empty/default scenes have no such state.
   return !systems.has(device) && fingerprint !== undefined && matchesFrameContributor(contributor, fingerprint);
 }
+
+registerStockEmptyOutputContributorVerifier(isStockPrd02ProbesContributor);
 
 export function createPrd02ProbesContributor(): FrameContributor {
   const contributor: FrameContributor = {

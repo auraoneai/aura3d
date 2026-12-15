@@ -5,6 +5,7 @@ import { VertexBuffer } from "../VertexBuffer";
 import { VertexFormat, type VertexAttributeSemantic } from "../VertexFormat";
 import type { RenderItem } from "../contracts/renderItem";
 import type { WebGPUNativePointViewport } from "../WebGPUDevice";
+import { registerNativePointQuadArenaFactory } from "../program/StockRegistries";
 
 export const NATIVE_POINT_CORNER = "custom:a_pointCorner" as const;
 export const NATIVE_POINT_CORNER_LOCATION = 3;
@@ -645,3 +646,5 @@ function createSnapshot(source: Geometry, range: NativePointSourceRange, cornerS
 }
 
 function copyBounds(bounds: Bounds3): Bounds3 { return { min: [...bounds.min], max: [...bounds.max] }; }
+
+registerNativePointQuadArenaFactory((device, limits) => new NativePointQuadArena(device, limits));

@@ -22,6 +22,10 @@ import { Sampler } from "../Sampler.js";
 import { Texture } from "../Texture.js";
 import { capturedTransmissionTarget } from "../forward/transmissionTargetStore.js";
 import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect.js";
+import {
+  registerStockPrd04FeatureVerifier,
+  registerStockPrd04ReplaySafeFeatureVerifier
+} from "../program/StockRegistries.js";
 import { STANDARD_SLOT_FEATURES, registerStandardSlotChunks } from "./standardSlots.js";
 
 export { uvTransformMatrix } from "./uvTransformMatrix";
@@ -315,6 +319,9 @@ export const isPrd04ReplaySafeFeature = makeShaderFeatureReplayGuard(PRD04_SHADE
 
 /** Used only to decline unauthenticated producers during selective preflight. */
 export const isStockPrd04ShaderFeature = stockFeatureVerifier(PRD04_SHADER_FEATURES);
+
+registerStockPrd04FeatureVerifier(isStockPrd04ShaderFeature);
+registerStockPrd04ReplaySafeFeatureVerifier(isPrd04ReplaySafeFeature);
 
 let registered = false;
 

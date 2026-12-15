@@ -19,6 +19,10 @@
       "types": "./dist/runtime.d.ts",
       "import": "./dist/runtime.js"
     },
+    "./object-document": {
+      "types": "./dist/ObjectDocument.d.ts",
+      "import": "./dist/ObjectDocument.js"
+    },
     "./gltf-runtime": {
       "types": "./dist/gltf-runtime.d.ts",
       "import": "./dist/gltf-runtime.js"

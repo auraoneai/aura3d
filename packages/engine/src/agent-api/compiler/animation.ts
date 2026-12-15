@@ -5,8 +5,7 @@
 // byte-identical to the carve.
 
 import type { AnimationPose } from "@aura3d/animation";
-import { createBoneMask } from "@aura3d/animation/lanes";
-import { boneMaskSkeletonFor, toPoseBoneMaskSpec } from "../animationMask.js";
+import { boneMaskSkeletonFor, buildBoneMask, toPoseBoneMaskSpec } from "../animationMask.js";
 import type { PoseAction } from "@aura3d/animation/lanes";
 import type { AuraAnimationSpec, AuraModelNode, AuraRuntimeNodeRegistry, ProductionRuntimeActorEntry } from "../nodes/types.js";
 import type { AuraRuntimeNodeAnimationBindingMetadata } from "../RuntimeNodeHandle.js";
@@ -98,7 +97,7 @@ type AnimationRuntimeWithMask = Parameters<typeof boneMaskSkeletonFor>[0];
 const animationMaskForRuntime = (runtime: AnimationRuntimeWithMask, spec: AuraAnimationSpec["mask"]): Float32Array | undefined => {
   if (spec === undefined) return undefined;
   const skeleton = boneMaskSkeletonFor(runtime);
-  return skeleton === undefined ? undefined : createBoneMask(toPoseBoneMaskSpec(spec), skeleton);
+  return skeleton === undefined ? undefined : buildBoneMask(toPoseBoneMaskSpec(spec), skeleton);
 };
 
 const recordClipApplyFailure = (nodeId: string | undefined, message: string, cause?: unknown): void => {

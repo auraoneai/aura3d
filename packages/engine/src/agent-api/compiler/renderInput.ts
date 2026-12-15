@@ -6,10 +6,8 @@ import { mixedSplatRoots } from "./runtimeDraws.js";
 
 import type { AuraColor, AuraModelNode, AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, ProductionRuntimePrimitiveResource } from "../nodes/types.js";
 import type { AuraDegradation } from "../../contracts/compiler.js";
-import { geometry } from "../nodes/geometry.js";
 import { groups } from "../nodes/groups.js";
-import { primitive } from "../nodes/primitives.js";
-import { createCameraMatrices, createModelMatrix, shouldNormalizeModelNode } from "../sceneMath.js";
+import { createModelMatrix, shouldNormalizeModelNode } from "../sceneMath.js";
 import { applyProductionActorFootPlanting, applyProductionActorMorphTargets, attachProductionActorEvidence, createProductionRuntimeMetadata, productionActorModelBounds, resolveProductionActorRuntimeState } from "./actors.js";
 import type { AppTextureResidency } from "./textureResidency.js";
 import { withAdvancedLightingOrigin } from "./advancedLightingBridge.js";
@@ -38,9 +36,6 @@ import { applyNodeMaterialExtras, setMaterialInstanceColorTarget } from "../../p
 import { applyMaterialShadingFlags } from "./materialShadingFlags.js";
 import { refreshTextureSlots } from "./textures.js";
 import { applyMaterialStandardSlots } from "./materialStandardSlots.js";
-import { camera } from "../nodes/camera.js";
-import { instances } from "../nodes/instances.js";
-import { material } from "../nodes/material.js";
 import type { AuraStaticModelMatrixCache } from "../sceneGraph.js";
 import { withPrd01ColorParsing } from "./color.js";
 import { withCompileEvidence } from "./compileEvidence.js";

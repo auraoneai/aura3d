@@ -25,7 +25,7 @@ export const start: StartFn = async canvas => {
   const segments = new URLSearchParams(globalThis.location?.search).get("skysegs");
   const [, width = 32, height = 16] = /^(\d+)x(\d+)$/.exec(segments ?? "") ?? [];
   const app = createAuraApp(canvas, {
-    autoStart: false,
+    autoStart: false, effects: false,
     scene: scene().camera(camera.perspective({ fov: 55, far: 1000, position: [0, 2.2, 9], target: [0, 1, -10] }))
       .add(primitives.plane({ size: [80, 1, 80], params: { widthSegments: 96, heightSegments: 96 }, material: surface }).runtime({ id: "water" }))
       .add(primitives.sphere({ size: 600, params: { widthSegments: +width, heightSegments: +height }, castShadow: false, material: dome }))

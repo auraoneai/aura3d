@@ -4,6 +4,7 @@
 
 import { registerShaderChunk, type ShaderChunk } from "../contracts/program";
 import { stockChunkVerifier } from "../program/FeatureSelect";
+import { registerStockSignalChunkVerifier } from "../program/StockRegistries";
 
 export const FOG_CHUNK_NAME = "a3d_prd07_fog" as const;
 export const WETNESS_CHUNK_NAME = "a3d_prd07_wetness" as const;
@@ -30,6 +31,8 @@ const registeredStockChunks = new WeakMap<ShaderChunk, (chunk: ShaderChunk) => b
 export function isStockPrd07BloomChunk(chunk: ShaderChunk): boolean {
   return registeredStockChunks.get(chunk)?.(chunk) === true;
 }
+
+registerStockSignalChunkVerifier(isStockPrd07BloomChunk);
 
 /** Idempotent chunk registration (P1-T1). */
 export function registerPrd07Chunks(): void {

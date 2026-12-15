@@ -20,7 +20,13 @@ import type { RenderItem } from "../contracts/renderItem";
 import type { ShaderChunk, ShaderFeature } from "../contracts/program";
 import type { FrameContributor } from "../contracts/frameGraph";
 import { registeredPostPasses } from "../contracts/post";
-import { stockArrayMatches, stockChunkVerifier, stockFeatureVerifier } from "../program/FeatureSelect";
+import { makeShaderFeatureReplayGuard, stockArrayMatches, stockChunkVerifier, stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockCoreReplaySafeFeatureVerifier,
+  registerStockSelectiveBloomFeatureVerifier,
+  registerStockSignalChunkVerifier,
+  registerStockStaticForwardFeatureVerifier
+} from "../program/StockRegistries";
 
 const BAYER_GLSL = `float a3dBayer4(vec2 p) {
   ivec2 i = ivec2(mod(floor(p), 4.0));
@@ -166,3 +172,8 @@ export function registerCameraFadeShader(registerChunk: (c: ShaderChunk) => void
   registerChunk(cameraFadeDiscardChunk);
   return registerFeature(cameraFadeFeature);
 }
+
+registerStockSignalChunkVerifier(isStockCameraFadeBloomChunk);
+registerStockSelectiveBloomFeatureVerifier(isStockCameraFadeBloomFeature);
+registerStockCoreReplaySafeFeatureVerifier(makeShaderFeatureReplayGuard([cameraFadeFeature]));
+registerStockStaticForwardFeatureVerifier(stockCameraFadeFeature);

@@ -71,6 +71,7 @@ function keyOf(key: PostTargetKey): string {
 
 export class PostResources {
   private readonly free = new Map<string, RenderTarget[]>();
+  private readonly freeIdleSince = new WeakMap<RenderTarget, number>();
   private readonly live = new Map<RenderTarget, ActivePostLease>();
   private readonly backingLeases = new Map<RenderTarget, TargetPoolLease>();
   private readonly retiredBacking = new Set<RenderTarget>();
@@ -81,10 +82,12 @@ export class PostResources {
   private readonly encodedLeaseRevokers = new Map<symbol, () => void>();
   private allocations = 0;
   private generation = 0;
+  private trimGeneration = 0;
   private disposed = false;
   private cleanup?: Cleanup;
   private unsubscribed = false;
   private readonly backingPool: RenderTargetPoolLike;
+  private readonly usesSharedPool: boolean;
   private readonly unsubscribeLoss?: () => void;
   private readonly deviceHook: DevicePostResourcesHook;
 
@@ -95,6 +98,7 @@ export class PostResources {
     // Keep the pool that created the leases even if a caller later changes
     // flags. Re-resolving the factory on release can return a different pool.
     this.backingPool = renderTargetPoolSlot.get(flags)(device);
+    this.usesSharedPool = flags.on("A3D_QR_TIERS") && renderTargetPoolSlot.provided;
     this.deviceHook = {
       resize: (width, height) => {
         if (!this.disposed) this.resize(width, height);
@@ -196,6 +200,7 @@ export class PostResources {
     const cached = this.free.get(id);
     while (cached && cached.length > 0) {
       const candidate = cached.pop()!;
+      this.freeIdleSince.delete(candidate);
       if ((candidate as { disposed?: boolean }).disposed) {
         this.releaseBacking(candidate);
         const failure = this.acquisitionFailure(generation);
@@ -280,6 +285,7 @@ export class PostResources {
     const key = this.keyForTarget(target);
     const list = this.free.get(key) ?? [];
     list.push(target);
+    this.freeIdleSince.set(target, this.trimGeneration);
     this.free.set(key, list);
   }
 
@@ -326,6 +332,7 @@ export class PostResources {
       if (target.width !== width || target.height !== height) retired.add(target);
     }
     for (const target of retired) {
+      this.freeIdleSince.delete(target);
       this.failedReleaseTokens.delete(target);
       this.retiredBacking.add(target);
     }
@@ -334,7 +341,72 @@ export class PostResources {
     });
   }
 
+  /**
+   * Evicts pooled idle targets whose dimensions do not belong to the active post-process render
+   * size (e.g. when `renderScale` changes from 1.0 to 0.85 or the source resizes), and trims the
+   * backing pool immediately so stale-resolution targets are disposed instead of remaining live in
+   * VRAM alongside the new resolution's targets. Active leases are untouched.
+   */
+  evictStaleIdleTargets(keepSizes: readonly { readonly width: number; readonly height: number }[]): void {
+    if (this.disposed) return;
+    const keep = (w: number, h: number): boolean =>
+      keepSizes.some((size) => size.width === w && size.height === h);
+    const retired = new Set<RenderTarget>();
+    for (const [key, list] of this.free) {
+      const [w, h] = key.split(":")[0]!.split("x").map(Number);
+      if (!keep(w!, h!)) {
+        this.free.delete(key);
+        for (const target of list) retired.add(target);
+      }
+    }
+    for (const target of this.retiredBacking) {
+      if (!keep(target.width, target.height)) retired.add(target);
+    }
+    for (const target of retired) {
+      this.freeIdleSince.delete(target);
+      this.failedReleaseTokens.delete(target);
+      this.retiredBacking.add(target);
+    }
+    if (retired.size > 0) {
+      this.withCleanup("Post resource stale-size eviction failed", cleanup => {
+        for (const target of retired) this.attemptBacking(cleanup, target);
+      });
+    }
+    this.pool().trim(0);
+  }
+
   trim(maxIdleFrames: number): void {
+    this.trimGeneration += 1;
+    // When backed by the real C-28 RenderTargetPool (`A3D_QR_TIERS`), keep targets that
+    // were reused on the current frame in `this.free`, but hand targets idle for >1 frame
+    // back to the shared backing pool so `RenderTargetPool.trim(maxIdleFrames)` ages and
+    // disposes them on schedule instead of doubling the idle window.
+    const localLimit = this.usesSharedPool ? Math.min(maxIdleFrames, 1) : maxIdleFrames;
+    const retired = new Set<RenderTarget>();
+    for (const [key, list] of this.free) {
+      const kept: RenderTarget[] = [];
+      for (const target of list) {
+        const idleSince = this.freeIdleSince.get(target) ?? this.trimGeneration;
+        if (!(target as { disposed?: boolean }).disposed && this.trimGeneration - idleSince <= localLimit) {
+          kept.push(target);
+        } else {
+          this.freeIdleSince.delete(target);
+          retired.add(target);
+        }
+      }
+      if (kept.length > 0) this.free.set(key, kept);
+      else this.free.delete(key);
+    }
+    for (const target of this.retiredBacking) retired.add(target);
+    for (const target of retired) {
+      this.failedReleaseTokens.delete(target);
+      this.retiredBacking.add(target);
+    }
+    if (retired.size > 0) {
+      this.withCleanup("Post resource trim failed", cleanup => {
+        for (const target of retired) this.attemptBacking(cleanup, target);
+      });
+    }
     this.pool().trim(maxIdleFrames);
   }
 

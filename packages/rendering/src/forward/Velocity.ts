@@ -477,6 +477,10 @@ export function createScopedVelocityHistory(flags: QrFlags): TemporalHistoryLike
 
 /** Provides the scoped factory only; no module-global history instance exists. */
 export function provideVelocityHistory(): void {
-  velocityHistorySlot.provide({ kind: "v2", createHistory: createBuiltinVelocityHistory });
+  if (!velocityHistorySlot.provided) {
+    velocityHistorySlot.provide({ kind: "v2", createHistory: createBuiltinVelocityHistory });
+  }
   setVelocityUniformBinder(velocityMrtBinder);
 }
+
+if (!velocityHistorySlot.provided) provideVelocityHistory();

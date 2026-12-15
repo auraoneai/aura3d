@@ -5,7 +5,12 @@ import { trackStockFeature } from "../materials/stockRecord";
 // not by itself establish the renderer's async lease or replay safety.
 import type { QrFlagName } from "../contracts/core";
 import type { ShaderFeature } from "../contracts/program";
-import { makeShaderFeatureReplayGuard } from "../program/FeatureSelect";
+import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockPrd07BloomFeatureVerifier,
+  registerStockPrd07ReplayIdentityHooks,
+  registerStockSelectiveBloomFeatureVerifier
+} from "../program/StockRegistries";
 import { FOG_CHUNK_NAME, FOG_APPLY_CHUNK_NAME, WETNESS_CHUNK_NAME, WETNESS_APPLY_CHUNK_NAME } from "../atmosphere/fogChunks";
 import { bindPrd07FogUniforms, prd07ForwardFog } from "../atmosphere/fogUniformStore";
 import { prd07WetnessState } from "../atmosphere/shaders/wetness.glsl";
@@ -65,3 +70,8 @@ export function originalPrd07FeatureFlag(feature: ShaderFeature): QrFlagName | u
   if (!unchangedOriginal(feature)) return undefined;
   return feature === PRD07_FOG_FEATURE ? "A3D_QR_VFX_FOG" : "A3D_QR_VFX";
 }
+
+const isStockPrd07IdentityFeature = stockFeatureVerifier([PRD07_FOG_FEATURE, PRD07_WETNESS_FEATURE]);
+registerStockSelectiveBloomFeatureVerifier(isStockPrd07IdentityFeature);
+registerStockPrd07BloomFeatureVerifier(isStockPrd07IdentityFeature);
+registerStockPrd07ReplayIdentityHooks(isOriginalPrd07FeatureIdentity, originalPrd07FeatureFlag);

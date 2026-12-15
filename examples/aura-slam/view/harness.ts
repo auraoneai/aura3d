@@ -33,18 +33,17 @@ function baseState(venue: string): MatchState {
 async function presentFrame(): Promise<void> {
   const app = renderer.app;
   if (!app || app.renderTermination?.()?.state === "disposed") return;
-  if (typeof app.stepAsync === "function") {
-    await app.stepAsync(0);
-  } else {
-    app.step(0);
-  }
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 100);
-    requestAnimationFrame(() => {
-      clearTimeout(timer);
-      resolve();
+  await app.ready?.();
+  if (!app.running) app.step(0);
+  for (let i = 0; i < 2; i += 1) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 100);
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      });
     });
-  });
+  }
 }
 
 const api = {

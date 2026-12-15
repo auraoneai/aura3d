@@ -4,7 +4,7 @@ import { isOverlayKey } from "./keyboardShortcuts.js";
 import { addVec3, vec3 } from "./GameVectorMath.js";
 import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "./physics/PhysicsWorldAccess.js";
 import type { GameEffectKind, GameEffectsOptions, MutableGameEffectInstance } from "./vfx/gameEffects.js";
-import { createGameEffects, publicGameEffectInstance, resolveEffectAttachmentPosition, defaultEffectColor, defaultEffectDuration, defaultEffectRadius, effectToSceneNode } from "./vfx/gameEffects.js";
+import { createGameEffects } from "./vfx/gameEffects.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraTimeController } from "../contracts/time.js";
 import { createQrGameCameraDirector } from "./camera/gameDirector.js";

@@ -25,11 +25,16 @@ import {
   prd07RendererContextSnapshot, prd07RendererLegacyFog, producePrd07RendererContext, registerPrd07RendererContext, takePrd07RendererOperation,
   type Prd07RendererOperation, type Prd07RendererView
 } from "./vfx/Prd07RendererBridge";
-import { prd07WetnessState, type WetnessUniformState } from "./atmosphere/shaders/wetness.glsl";
-import { SkyBackgroundPass } from "./atmosphere/SkyBackgroundPass";
+import {
+  applyRegisteredNativeWetnessMaterialCpu,
+  createRegisteredProbeSkyPass,
+  disposeRegisteredPrd07GpuSimsForOwner,
+  isRegisteredPrd07ForwardFogActive,
+  readRegisteredPrd07WetnessState,
+  type ProbeSkyPassLike,
+  type WetnessUniformStateLike
+} from "./program/StockRegistries";
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
-import { applyNativeWetnessMaterialCpu } from "./atmosphere/shaders/wetness.wgsl";
-import { disposePrd07GpuSimsForOwner } from "./vfx/contributors";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
 import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
@@ -90,9 +95,9 @@ import { prd11LiveQualityTier, type LiveQualityTierSource } from "./quality/live
 import { MaterialInstance } from "./MaterialInstance";
 import { UnlitMaterial } from "./UnlitMaterial";
 import { renderStateHasExtendedCommandFields } from "./Material";
-import { linearizeWebGPUDepthSample, type WebGPULinearDepthProjection } from "./post/WebGPULinearDepth";
-import { nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions } from "./post/WebGPUDepthOfField";
-import { webgpuNativeDepthPostStages } from "./post/WebGPUScreenSpaceReflections";
+import { linearizeWebGPUDepthSample, type WebGPULinearDepthProjection } from "./post/WebGPULinearDepthMath";
+import { nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions } from "./webgpu/WebGPUDepthOfFieldValidation";
+import { webgpuNativeDepthPostStages } from "./post/WebGPUNativeDepthStages";
 import type { DofOptions } from "./post/PostGraph";
 import type { PostPipelineOptions } from "./contracts/post";
 import { materialLobes } from "./contracts/materialLobes";
@@ -120,7 +125,7 @@ import { PRD02_IBL_FEATURE } from "./contracts/environment";
 import { setOutputAlphaPreserving } from "./output/outputAlphaPreservation";
 import { prd02ItemIrradianceBindings, prd02ItemProbeBindings } from "./probes/ProbeBoxProjection";
 import { inheritProbeSourceOwner } from "./probes/ProbeSourceOwner";
-import { advancedLightingFeatures, advancedLightingItemBinding, type AdvancedLightingFrame } from "./lighting/AdvancedLightingBindings";
+import { ADVANCED_LIGHTING_BINDING, advancedLightingFeatures, advancedLightingItemBinding, type AdvancedLightingFrame } from "./lighting/AdvancedLightingBindings";
 import { PhotometricFrameResources, type PhotometricFrameIdentity, type PhotometricFrameLease, type PhotometricProfileIssue } from "./lighting/PhotometricFrameResources";
 import type { ProjectedSpotFrameLease, ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
 import type { ProjectedSpotIssue } from "./ForwardPass";
@@ -484,7 +489,6 @@ interface DirectPreflightItemSnapshot {
   readonly hasCameraFade: boolean;
   readonly hasLodFade: boolean;
   readonly isWindLabel: boolean;
-  readonly hasAdvancedLighting: boolean;
   readonly hasLocalProbes: boolean;
   readonly hasIrradiance: boolean;
 }
@@ -1522,7 +1526,7 @@ export class Renderer {
   private readonly frameStatsMonitor?: FrameStatsLike;
   /** PRD-02 S12: private graph for `renderProbeFace` (never the main frame graph). */
   private probeGraph?: RenderGraph;
-  private probeSkyPass?: SkyBackgroundPass;
+  private probeSkyPass?: ProbeSkyPassLike;
   private readonly photometricProfiles?: RendererOptions["photometricProfiles"];
   private photometricResources?: PhotometricFrameResources;
   private readonly clusteredLighting: ClusteredForwardLightingOptions;
@@ -1742,7 +1746,7 @@ export class Renderer {
     if (!options.skyOnly) sceneFromSource(source)?.updateWorldTransforms();
     const items = (options.skyOnly ? [] : collectRenderItemsWithDiagnostics(source, vp, undefined, false, undefined, this).items).filter((item) => !item.environmentCube);
     const frameCamera = prd07View ? prd07ProbeCamera(vp) : null;
-    const probeSky = options.sky ? (this.probeSkyPass ??= new SkyBackgroundPass(this.device)) : null;
+    const probeSky = options.sky ? (this.probeSkyPass ??= createRegisteredProbeSkyPass(this.device) ?? undefined) ?? null : null;
     if (probeSky && options.sky) {
       probeSky.setFog(null);
       probeSky.setSpec(options.sky, 0);
@@ -4354,18 +4358,18 @@ export class Renderer {
     if (!cameraPosition || !viewProjection || !cameraPosition.every(Number.isFinite)) return this.deferredFrameFallback("a finite resolved camera is required");
     if (lights.length > 1 || lights.some(light => light.kind !== "directional")) return this.deferredFrameFallback("the deferred physical path supports at most one directional light");
     const probe = environment?.environmentProbe;
-    if (!probe || !prd02IblEnvironmentAvailable(environment)) return this.deferredFrameFallback("a resolved global PRD-02 environment probe is required");
+    if (!probe || probe.sh9?.length !== 27) return this.deferredFrameFallback("a resolved global PRD-02 environment probe is required");
     if (environment?.proceduralMap || !items.length) return this.deferredFrameFallback("procedural environments and empty frames require the full forward renderer");
     const pipeline = postprocess?.pipeline && typeof postprocess.pipeline === "object" ? postprocess.pipeline as { readonly alphaMode?: unknown; readonly backgroundCoverage?: unknown } : undefined;
     if (this.outputOptions.backgroundCoverage || (this.outputOptions.alphaMode && this.outputOptions.alphaMode !== "opaque") || pipeline?.backgroundCoverage || (pipeline?.alphaMode !== undefined && pipeline.alphaMode !== "opaque")) return this.deferredFrameFallback("background coverage or preserved alpha requires the full forward renderer");
     const flags = rendererQrFlags(this.device);
-    let wetness: WetnessUniformState | undefined;
+    let wetness: WetnessUniformStateLike | undefined;
     if (flags.on("A3D_QR_VFX")) {
       // Read the authenticated view packet before choosing the native opaque
       // path. Without puddle noise the wetness response is uniform for each
       // material, so it is applied to the native materials below. The G-buffer
       // has no noise input; a supplied noise texture keeps the forward route.
-      const state = prd07WetnessState(frameContext);
+      const state = readRegisteredPrd07WetnessState(frameContext);
       if (state.wetness > 0 || state.rainRipples > 0 || state.snowCover > 0) {
         if (state.puddleNoise !== null) return this.deferredFrameFallback("PRD-07 puddle-noise textures require the full forward renderer");
         wetness = state;
@@ -4613,7 +4617,8 @@ export class Renderer {
         item.inheritedClipping?.length ||
         item.globalClipping ||
         item.materialClipping ||
-        item.bundleGroup
+        item.bundleGroup ||
+        (item as { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING] !== undefined
       ) {
         return null;
       }
@@ -4639,7 +4644,6 @@ export class Renderer {
         hasCameraFade: item.cameraFade !== undefined,
         hasLodFade: item.lodFade !== undefined,
         isWindLabel: item.label?.startsWith("prd10.wind:") === true,
-        hasAdvancedLighting: advancedLightingItemBinding(item) !== null,
         hasLocalProbes: prd02ItemProbeBindings(item) !== null,
         hasIrradiance: prd02ItemIrradianceBindings(item) !== null
       });
@@ -4756,7 +4760,6 @@ export class Renderer {
         a.hasCameraFade !== b.hasCameraFade ||
         a.hasLodFade !== b.hasLodFade ||
         a.isWindLabel !== b.isWindLabel ||
-        a.hasAdvancedLighting !== b.hasAdvancedLighting ||
         a.hasLocalProbes !== b.hasLocalProbes ||
         a.hasIrradiance !== b.hasIrradiance
       ) {
@@ -7325,10 +7328,13 @@ export class Renderer {
     const cache = rendererProgramCache(this.device, flags);
     let key: unknown[] | undefined;
     if (lights.length <= FORWARD_DIRECT_LIGHT_CAPACITY && cache.stats().pending === 0) {
+      const wetness = readRegisteredPrd07WetnessState(frameContext);
       key = [cache, this.device.generation, flags, tier, this.warmOutputSrgb, directOutputTone(this.device),
         this.device.getDepthConvention?.()?.mode, prewarmClipping, nativeDepthCoverage,
         shaderFeaturesFor(flags), materialLobes(flags),
-        forwardFogMode(environmentFog), environmentLighting?.proceduralMap !== undefined,
+        forwardFogMode(environmentFog), isRegisteredPrd07ForwardFogActive(frameContext),
+        wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0,
+        environmentLighting?.proceduralMap !== undefined,
         environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
         environmentLighting?.environmentMapTexture?.texture !== undefined,
         prd02IblEnvironmentAvailable(environmentLighting),
@@ -7437,7 +7443,7 @@ export class Renderer {
     this.particleCleanupPending = true;
     this.particleCleanupInProgress = true;
     try {
-      disposePrd07GpuSimsForOwner(this.device, this.viewScopeId);
+      disposeRegisteredPrd07GpuSimsForOwner(this.device, this.viewScopeId);
       this.particleCleanupPending = false;
     } finally {
       this.particleCleanupInProgress = false;
@@ -9750,13 +9756,13 @@ function normalizeDefaultLightDirection(direction: readonly [number, number, num
  * neutral puddle noise). The G-buffer adds specular antialiasing after this,
  * so curved surfaces can differ from forward by that small term.
  */
-function deferredWetnessScene(scene: NativeDrawingScene, wetness: WetnessUniformState): NativeDrawingScene {
+function deferredWetnessScene(scene: NativeDrawingScene, wetness: WetnessUniformStateLike): NativeDrawingScene {
   return {
     ...scene,
     materials: scene.materials.map((material) => {
       if (material.shading !== "physical" || material.roughness === undefined) return material;
       const [r, g, b, a] = material.baseColor;
-      const wet = applyNativeWetnessMaterialCpu([r, g, b], Math.min(1, Math.max(0.0525, material.roughness)), wetness);
+      const wet = applyRegisteredNativeWetnessMaterialCpu([r, g, b], Math.min(1, Math.max(0.0525, material.roughness)), wetness);
       return { ...material, baseColor: [wet.albedo[0], wet.albedo[1], wet.albedo[2], a], roughness: wet.roughness };
     })
   };

@@ -1,7 +1,12 @@
 import { trackStockFeature } from "../materials/stockRecord";
 import { PRD02_IBL_FEATURE } from "../contracts/environment";
 import { registerShaderChunk, type ShaderChunk, type ShaderFeature } from "../contracts/program";
-import { stockChunkVerifier, stockFeatureVerifier } from "../program/FeatureSelect";
+import { makeShaderFeatureReplayGuard, stockChunkVerifier, stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockCoreReplaySafeFeatureVerifier,
+  registerStockSelectiveBloomFeatureVerifier,
+  registerStockSignalChunkVerifier
+} from "../program/StockRegistries";
 import { LIGHTING_IBL_CALL_GLSL, LIGHTING_IBL_CHUNK_GLSL } from "../shaders/chunks/lighting_ibl.glsl";
 
 const iblParsChunk: ShaderChunk = {
@@ -47,3 +52,7 @@ export const PRD02_IBL_SHADER_FEATURE: ShaderFeature = trackStockFeature({
 });
 
 export const isStockPrd02IblBloomFeature = stockFeatureVerifier([PRD02_IBL_SHADER_FEATURE]);
+
+registerStockSignalChunkVerifier(isStockPrd02IblBloomChunk);
+registerStockSelectiveBloomFeatureVerifier(isStockPrd02IblBloomFeature);
+registerStockCoreReplaySafeFeatureVerifier(makeShaderFeatureReplayGuard([PRD02_IBL_SHADER_FEATURE]));

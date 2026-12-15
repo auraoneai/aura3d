@@ -13,7 +13,10 @@
  * run once at module load, like every other lane.
  */
 
+import { registerPrd08RenderingLane } from "@aura3d/rendering";
 import { registerAppExtension } from "../contracts/app.js";
+
+registerPrd08RenderingLane();
 import { StubFeelBus, StubTimeController } from "../contracts/time.js";
 import { registerFrameContributor } from "@aura3d/rendering/contracts";
 import { createTimeController } from "../agent-api/time/TimeController.js";

@@ -21,9 +21,8 @@ import { graphRegistry } from "./graphRegistry.js";
 import { importNodeObjects } from "./importNodeObjects.js";
 import { nodeInstance, validateNodeSlots, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterialInspector, proceduralTexture } from "../nodes/materialTools.js";
-import { neon } from "../nodes/neon.js";
 import { createPhysicalMaterialSpec, resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
-import { validateMaterialVisualQA } from "../looks/structuralQA.js";
+import { validateMaterialVisualQA } from "../looks/materialVisualQA.js";
 import { texture as textureFactory } from "./texture.js";
 import type { FlakeOptions } from "./flakeNormals.js";
 import { copyMaterialSpec } from "./materialCopy.js";
@@ -32,7 +31,6 @@ import { causticsMaterial, lightBeamMaterial, strataMaterial } from "./material.
 import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
 import { markStudioMaterial } from "./studioMaterial.js";
 import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
-import { solarPlanetMaterial } from "../nodes/solar.js";
 import { resolveDepthPreviewMaterialOptions, resolveSkinOptics, resolveHairOptics, skinTransmittance, type SkinOptics, type HairOptics } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
 import { basicMaterial, bandedClassicMaterial, classicViewMaterial, type AuraLambertMaterialOptions, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
@@ -48,6 +46,15 @@ import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
  * `spec.color`, which the legacy tint bridge treated as authored intent even when it was a stock
  * preset colour.
  */
+export function solarPlanetMaterial(preset: AuraSolarPlanetMaterialPreset): AuraMaterialSpec {
+  if (preset === "gas-giant") return material.clearcoat({ color: "#f5d0a9", roughness: 0.2, clearcoat: 0.8, envMapIntensity: 0.88 });
+  if (preset === "ice") return material.clearcoat({ color: "#93c5fd", roughness: 0.24, clearcoat: 1, envMapIntensity: 1.05 });
+  if (preset === "moon") return material.pbr({ color: "#cbd5e1", roughness: 0.84, metallic: 0.01 });
+  if (preset === "ringed") return material.emissive({ color: "#fde68a", emissive: "#fde68a", opacity: 0.82 });
+  if (preset === "lava-venus") return material.emissive({ color: "#f59e0b", emissive: "#f97316", emissiveIntensity: 1.35 });
+  return material.pbr({ color: "#a8a29e", roughness: 0.76, metallic: 0.04 });
+}
+
 const MATERIAL_COLOR_KEYS = ["color", "emissive", "sheenColor", "specularColor", "attenuationColor"] as const;
 
 export const AURA_PRESET_DEFAULTS: unique symbol = Symbol.for("aura3d.presetDefaults");

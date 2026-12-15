@@ -49,6 +49,34 @@ async function bundleRenderingEntry(): Promise<string> {
   return result.outputFiles[0]!.text;
 }
 
+async function bundleLanesBarrel(): Promise<string> {
+  // Consumer-shaped entry importing one symbol from `@aura3d/rendering/lanes`
+  // (the 6.0-compat barrel that retains every lane's side-effectful import).
+  const result = await build({
+    stdin: {
+      contents: `export { registerPrd01RenderingLane } from ${JSON.stringify(join(renderingDir, "src/lanes/index.ts"))};`,
+      resolveDir: repoRoot,
+      loader: "ts",
+      sourcefile: "entry-1140-lanes.ts"
+    },
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "browser",
+    treeShaking: true,
+    minify: false,
+    logLevel: "silent"
+  });
+  return result.outputFiles[0]!.text;
+}
+
+function calleePattern(callee: string): RegExp {
+  // esbuild may suffix a renamed binding (`registerShaderChunk2`).
+  const parts = callee.split(".").map((p) => p.replace(/\(\)$/, "").replace(/[$]/g, "\\$"));
+  const head = `${parts[0]}\\d*${callee.split(".")[0]!.endsWith("()") ? "\\(\\)" : ""}`;
+  return new RegExp(`(^|[^\\w$.])${[head, ...parts.slice(1)].join("\\.")}\\(`, "m");
+}
+
 describe("#1140: lane barrels survive production tree-shaking", () => {
   it("keeps the C-02 real program cache and the generator install in a bundled build", async () => {
     const bundle = await bundleRenderingEntry();
@@ -61,25 +89,36 @@ describe("#1140: lane barrels survive production tree-shaking", () => {
   }, 120_000);
 
   it("keeps every lane barrel's top-level provide/register call in a bundled build", async () => {
-    const bundle = await bundleRenderingEntry();
+    const bundle = await bundleLanesBarrel();
     const lanesDir = join(renderingDir, "src/lanes");
-    const barrels = readdirSync(lanesDir).filter((f) => /^prd\d\d\.ts$/.test(f));
+    const laneExportsDir = join(renderingDir, "src/lane-exports");
+    const barrels = readdirSync(lanesDir).filter((f) => /^prd\d\d\.ts$/.test(f)).sort();
     const missing: string[] = [];
-    let checked = 0;
+    let barrelCalls = 0;
+    let registrarCalls = 0;
     for (const file of barrels) {
       const source = readFileSync(join(lanesDir, file), "utf8");
       // Column-0 call statements are the barrel's import-time side effects.
       for (const match of source.matchAll(/^([A-Za-z_$][\w$]*(?:\(\))?(?:\.[A-Za-z_$][\w$]*)*)\(/gm)) {
         const callee = match[1]!;
-        // esbuild may suffix a renamed binding (`registerShaderChunk2`).
-        const parts = callee.split(".").map((p) => p.replace(/\(\)$/, "").replace(/[$]/g, "\\$"));
-        const head = `${parts[0]}\\d*${callee.split(".")[0]!.endsWith("()") ? "\\(\\)" : ""}`;
-        const pattern = new RegExp(`(^|[^\\w$.])${[head, ...parts.slice(1)].join("\\.")}\\(`, "m");
-        checked += 1;
-        if (!pattern.test(bundle)) missing.push(`${file}: ${callee}(`);
+        barrelCalls += 1;
+        if (!calleePattern(callee).test(bundle)) missing.push(`lanes/${file}: ${callee}(`);
       }
     }
-    expect(checked).toBeGreaterThan(40);
+    const exportModules = readdirSync(laneExportsDir).filter((f) => /^prd\d\d\.ts$/.test(f)).sort();
+    for (const file of exportModules) {
+      const source = readFileSync(join(laneExportsDir, file), "utf8");
+      const registrar = source.match(/export function (registerPrd\d\dRenderingLane)\(\): void \{([\s\S]*?)^\}/m);
+      if (!registrar) continue;
+      for (const match of registrar[2]!.matchAll(/(?:^|[^\w$.])([A-Za-z_$][\w$]*(?:\(\))?(?:\.[A-Za-z_$][\w$]*)*)\(/gm)) {
+        const callee = match[1]!;
+        if (!/(?:^|\.)(?:provide|register\w*|installProgramGenerator|ensurePrd\w*|withStockDepthRegistration)$/.test(callee)) continue;
+        registrarCalls += 1;
+        if (!calleePattern(callee).test(bundle)) missing.push(`lane-exports/${file}: ${callee}(`);
+      }
+    }
+    expect(barrelCalls).toBeGreaterThanOrEqual(10);
+    expect(registrarCalls).toBeGreaterThan(40);
     expect(missing).toEqual([]);
   }, 120_000);
 

@@ -19,6 +19,7 @@ import { captureFrameContributor, matchesFrameContributor, type FrameContributor
 import { SHADOW_BLACKBOARD_KEY } from "../contracts/shadows";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { registerBenchmarkNonSceneContributor } from "../renderer/FrameGraph";
+import { registerStockOffscreenContributorVerifier } from "../program/StockRegistries";
 import type { Prd02ShadowFrameUniforms, Prd02ShadowSystem, ShadowSystemConfigInput, ShadowSystemLocalLight } from "./ShadowSystem";
 import { bindShadowFrameUniforms, shadowBindingMaterial } from "./ShadowFrameBinding";
 import { readPrd02KillSwitches } from "../passes/Prd02SubFlags";
@@ -179,6 +180,8 @@ export function isStockPrd02ShadowsContributor(contributor: FrameContributor): b
   const fingerprint = selectiveContributors.get(contributor);
   return fingerprint !== undefined && matchesFrameContributor(contributor, fingerprint);
 }
+
+registerStockOffscreenContributorVerifier(isStockPrd02ShadowsContributor);
 
 export function createPrd02ShadowsContributor(): FrameContributor {
   const contributor: FrameContributor = {

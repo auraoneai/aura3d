@@ -15,6 +15,11 @@ import { trackStockFeature } from "../materials/stockRecord";
  */
 import type { ShaderFeature } from "../contracts/program";
 import type { AuraQualityTierSettings } from "../contracts/quality";
+import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockCoreReplaySafeFeatureVerifier,
+  registerStockSelectiveBloomFeatureVerifier
+} from "../program/StockRegistries";
 
 export type Prd02ShadowFilterName = "hard" | "pcf" | "castano" | "vogel" | "pcss";
 
@@ -62,3 +67,6 @@ export const PRD02_SHADOW_FILTER_FEATURE: ShaderFeature = trackStockFeature({
   chunks: [],
   hooks: []
 });
+
+registerStockSelectiveBloomFeatureVerifier(stockFeatureVerifier([PRD02_SHADOW_FILTER_FEATURE]));
+registerStockCoreReplaySafeFeatureVerifier(makeShaderFeatureReplayGuard([PRD02_SHADOW_FILTER_FEATURE]));

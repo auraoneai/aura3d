@@ -32,7 +32,7 @@ import type { ShaderLibrary } from "../ShaderLibraryCore";
 import { RenderDeviceError, type PortableShaderBinding, type RenderDevice, type RenderShaderProgram } from "../RenderDevice";
 import { shadowCasterVariantId } from "../contracts/shadows";
 import { DENSE_DEPTH_INSTANCE_MIN, denseDepthDrawsEnabled, shadowFitLegacy } from "./shadowLegacy";
-import { isStockPrd10WindDeform, prd10WindOffsetWgsl } from "../world/vegetation/shaders/wind.js";
+import { isRegisteredStockPrd10WindDeform, registeredPrd10WindOffsetWgsl } from "../program/StockRegistries";
 import { isStandardDisplacementDepthFeature } from "../materials/standardSlots.js";
 import { STANDARD_DISPLACEMENT_DEPTH_BINDINGS, STANDARD_DISPLACEMENT_FEATURE, standardDisplacementDepthWgsl } from "../webgpu/GeneratedPbrStandardSlots";
 
@@ -546,7 +546,7 @@ export function composeDepthDeformVertex(
     .sort((a, b) => {
       // Ensure `prd06.deform` (`A3D_DEFORM_ENTRY` / `a3dDeformBeforeWind`) always
       // precedes `prd10.wind` (`#ifdef A3D_DEFORM_ENTRY`) so both compose sequentially.
-      const rank = (f: DepthVariantFeature): number => (isStockPrd06DepthDeform(f) ? 0 : isStockPrd10WindDeform(f) ? 2 : 1);
+      const rank = (f: DepthVariantFeature): number => (isStockPrd06DepthDeform(f) ? 0 : isRegisteredStockPrd10WindDeform(f) ? 2 : 1);
       return rank(a) - rank(b);
     });
   if (deform.length === 0) return vertex;
@@ -776,7 +776,7 @@ export function resolvePrd02ShadowCasterVariant(
     (feature) =>
       features[feature.id] !== undefined &&
       feature.hooks.includes("vertex:deform") &&
-      !isStockPrd10WindDeform(feature) && !isStandardDisplacementDepthFeature(feature) &&
+      !isRegisteredStockPrd10WindDeform(feature) && !isStandardDisplacementDepthFeature(feature) &&
       depthDeformIncompatibility(feature) === null
   );
   const key: ShadowCasterVariantKey = {
@@ -879,12 +879,12 @@ export function prd02DepthWgsl(
   // Stock `prd06.deform` (bone-texture skinning) and stock `prd10.wind`
   // compose sequentially (`deform` then `wind`); any unknown C-18 hook is rejected.
   const deform = selectedDeformFeatures(key, depthFeatures).filter((feature) => depthDeformIncompatibility(feature) === null);
-  const wind = deform.some((feature) => isStockPrd10WindDeform(feature));
+  const wind = deform.some((feature) => isRegisteredStockPrd10WindDeform(feature));
   const prd06 = deform.some((feature) => isStockPrd06DepthDeform(feature));
   // r187 parity (s08): the displacementMap caster stage; its value is the UV set it reads.
   const displaced = deform.find((feature) => isStandardDisplacementDepthFeature(feature));
   const displacementUv1 = displaced !== undefined && key.features[STANDARD_DISPLACEMENT_FEATURE] === "uv1";
-  const unsupportedDeform = deform.filter((feature) => !isStockPrd10WindDeform(feature) && !isStockPrd06DepthDeform(feature) && feature !== displaced);
+  const unsupportedDeform = deform.filter((feature) => !isRegisteredStockPrd10WindDeform(feature) && !isStockPrd06DepthDeform(feature) && feature !== displaced);
   if (unsupportedDeform.length > 0) {
     throw new RenderDeviceError("Native depth shader cannot lower the selected vertex deformation", "WGSL_DEPTH_DEFORM_UNSUPPORTED", { features: unsupportedDeform.map((feature) => feature.id) });
   }
@@ -1002,7 +1002,7 @@ struct DepthOutput {
   ${alphaOptions.vertex ? "@location(4) color: vec4<f32>," : ""}
 };
 ${skinDeclarations}
-${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
+${wind ? nativeDepthWindWgsl() : ""}
 @vertex fn vs_main(
   @location(0) position: vec3<f32>${alphaOptions.map !== undefined ? `, @location(${alphaOptions.map === 1 ? 7 : 2}) uv: vec2<f32>` : ""}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${maskInput}${displacementInputs}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocation}) instance0: vec4<f32>, @location(${instanceLocation + 1}) instance1: vec4<f32>, @location(${instanceLocation + 2}) instance2: vec4<f32>, @location(${instanceLocation + 3}) instance3: vec4<f32>` : ""}
 ) -> DepthOutput {
@@ -1097,10 +1097,12 @@ const NATIVE_DEPTH_WIND_BINDINGS: readonly PortableShaderBinding[] = [
  * set USE_INSTANCING or VERTEX_COLORS, so the instance origin is zero and the weights are the trunk-bend default
  * (1, 1, 0.5, 1).
  */
-const NATIVE_DEPTH_WIND_WGSL = `${prd10WindOffsetWgsl("a3dWindOffsetNative", "aura.u_windDirStrength", "aura.u_windGust", "u_windNoiseTexture", "u_windNoiseSampler")}
+function nativeDepthWindWgsl(): string {
+  return `${registeredPrd10WindOffsetWgsl("a3dWindOffsetNative", "aura.u_windDirStrength", "aura.u_windGust", "u_windNoiseTexture", "u_windNoiseSampler")}
 fn a3dDepthWindOffset(localPos: vec3<f32>, assetHeight: f32) -> vec3<f32> {
   return a3dWindOffsetNative(localPos, vec3<f32>(0.0), vec4<f32>(1.0, 1.0, 0.5, 1.0), assetHeight);
 }`;
+}
 
 // ---------------------------------------------------------------------------
 // Program cache + precompile (C-28)

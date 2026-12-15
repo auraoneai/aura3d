@@ -10,10 +10,13 @@
  * P2-5: registers the C-31 `materials` diagnostics section (AuraMaterialDiagnostics;
  * unmeasurable fields report 0 + `material-program-pending`).
  */
+import { registerPrd04RenderingLane } from "@aura3d/rendering";
 import { registerPrd04TypedGLBActorMaterials } from "../production-runtime/actor/TypedGLBActorMaterials.js";
 import { registerPrd04MaterialDiagnostics } from "../production-runtime/actor/materialDiagnostics.js";
 import { registerPrd04OptionCoverage } from "../agent-api/compiler/diagnosticOnly.prd04.js";
 import { registerTypedGLBActorPartHandle } from "../production-runtime/actor/TypedGLBActorSeams.js";
+
+registerPrd04RenderingLane();
 
 // `handle.part` is registered here, ahead of `handle.materials`, so a model handle has it before the
 // module that loads models has been fetched.

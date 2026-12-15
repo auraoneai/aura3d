@@ -9,6 +9,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import "../../../../packages/rendering/src/index";
+import "../../../../packages/rendering/src/lanes/prd03";
+import "../../../../packages/rendering/src/lanes/prd07";
 import "../../../../packages/engine/src/lanes/prd10";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import { frameContributors, type FrameContributorContext } from "../../../../packages/rendering/src/contracts/frameGraph";

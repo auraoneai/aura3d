@@ -20,8 +20,10 @@ import { BatchedMeshState, batchedStateFor, registerBatchedState, type BatchedMe
 
 import { hostLoading, workerLoading } from "../loading/workerLoading.js";
 import { AuraWorkerError } from "./workerError.js";
+import { markWorkerCanvasTransferAttempted, readWorkerCanvasCssSize, recordWorkerCanvasCssSize, workerCanvasTransferAttempted } from "./workerCanvasState.js";
 
 export { AuraWorkerError } from "./workerError.js";
+export { readWorkerCanvasCssSize, workerCanvasTransferAttempted } from "./workerCanvasState.js";
 
 /**
  * Options of `createWorkerRenderer`. `canvas`, `worker` and `scene` are required. The canvas is transferred to the
@@ -178,18 +180,7 @@ export function supportsWorkerRendering(canvas: HTMLCanvasElement | OffscreenCan
 }
 
 const transferredCanvases = new WeakSet<object>();
-const canvasTransferAttempts = new WeakSet<object>();
-const workerCanvasCssSizes = new WeakMap<object, { readonly width: number; readonly height: number }>();
 const MAX_PENDING_REQUESTS = 128;
-
-export function workerCanvasTransferAttempted(canvas: HTMLCanvasElement | OffscreenCanvas): boolean {
-  return canvasTransferAttempts.has(canvas);
-}
-
-/** Latest tracked CSS/viewport dimensions for a worker-managed canvas (unaffected by frozen `300x150` transferred attributes). */
-export function readWorkerCanvasCssSize(canvas: object): { readonly width: number; readonly height: number } | undefined {
-  return workerCanvasCssSizes.get(canvas);
-}
 
 /** Raw direct-module URL; bundled applications should use createWorkerRendererWorker instead. */
 /**
@@ -275,7 +266,7 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
   validateScene(options.scene);
   const size = options.size ?? options.measureSize?.() ?? measureWorkerCanvas(canvas);
   workerCanvasBackingSize(size);
-  if (size.width > 0 && size.height > 0) workerCanvasCssSizes.set(canvas, { width: size.width, height: size.height });
+  if (size.width > 0 && size.height > 0) recordWorkerCanvasCssSize(canvas, { width: size.width, height: size.height });
   if (options.sceneTransfer?.includes(canvas as Transferable)) throw new AuraWorkerError("The canvas is transferred automatically; do not include it in sceneTransfer.", "invalid-transfer");
   if (options.sceneTransfer && new Set(options.sceneTransfer).size !== options.sceneTransfer.length) {
     throw new AuraWorkerError("Each scene transferable may only appear once.", "invalid-transfer");
@@ -485,7 +476,7 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
     worker.addEventListener("message", onMessage);
     worker.addEventListener("error", onWorkerError);
     worker.addEventListener("messageerror", onWorkerError);
-    canvasTransferAttempts.add(canvas);
+    markWorkerCanvasTransferAttempted(canvas);
     offscreen = typeof (canvas as HTMLCanvasElement).transferControlToOffscreen === "function"
       ? (canvas as HTMLCanvasElement).transferControlToOffscreen()
       : canvas as OffscreenCanvas;
@@ -596,7 +587,7 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
     patch: (ops) => ops.length === 0 ? Promise.resolve() : send({ type: "patch", ops }, collectWorkerPatchTransferables(ops)).then(() => undefined),
     resize(next) {
       try { workerCanvasBackingSize(next); } catch (error) { return Promise.reject(error); }
-      if (next.width > 0 && next.height > 0) workerCanvasCssSizes.set(canvas, { width: next.width, height: next.height });
+      if (next.width > 0 && next.height > 0) recordWorkerCanvasCssSize(canvas, { width: next.width, height: next.height });
       return send({ type: "resize", size: next }).then(() => undefined);
     },
     setVisible: (visible) => send({ type: "visibility", visible }).then(() => undefined),
@@ -2381,7 +2372,7 @@ function installHostEvents(canvas: HTMLCanvasElement, api: AuraWorkerRenderer, c
     if (refresh || !cachedContent) {
       cachedContent = canvasContentGeometry(canvas);
       if (cachedContent.width > 0 && cachedContent.height > 0) {
-        workerCanvasCssSizes.set(canvas, { width: cachedContent.width, height: cachedContent.height });
+        recordWorkerCanvasCssSize(canvas, { width: cachedContent.width, height: cachedContent.height });
       }
     }
     return cachedContent;
@@ -2556,7 +2547,7 @@ function installHostEvents(canvas: HTMLCanvasElement, api: AuraWorkerRenderer, c
             };
           })();
       workerCanvasBackingSize(size);
-      if (size.width > 0 && size.height > 0) workerCanvasCssSizes.set(canvas, { width: size.width, height: size.height });
+      if (size.width > 0 && size.height > 0) recordWorkerCanvasCssSize(canvas, { width: size.width, height: size.height });
       latestSize = { width: size.width, height: size.height, pixelRatio: size.pixelRatio };
     } catch (error) {
       // Measurement and bounds failures happen before the worker is touched.

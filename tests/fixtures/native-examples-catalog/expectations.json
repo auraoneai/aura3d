@@ -374,7 +374,7 @@
         },
         {
           "path": "packages/engine/src/public/index.ts",
-          "sha256": "5effff6ae886fd85478ede97804887c6f57084cb0368440662d7bd06eb8290e4"
+          "sha256": "5a6740d9dc4be63db104f6fa81ddb60d185845d0577521f708e13cba068496a6"
         },
         {
           "path": "packages/input/src/index.ts",
@@ -1400,7 +1400,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/GameRuntimeCore.ts",
-          "sha256": "fd24d9e14456dc6029d636e0e627ccd4c24ddb94fd0a8d442f48329bd94a34bb"
+          "sha256": "787a146631203be819bc2fa94e3e411d5b5dda836cc061ee0fcd63a5cf580bfe"
         },
         {
           "path": "packages/engine/src/agent-api/vehicle/BicycleModel.ts",
@@ -1436,7 +1436,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/extension.ts",
-          "sha256": "33b672b8655095207f926054d72eae72313647725277d7cf1ff61d0dde29c8ac"
+          "sha256": "1943e4194a787a697d005cef9142e080cf524ab1901940a21223502b23073a59"
         },
         {
           "path": "packages/rendering/src/contracts/flags.state.ts",
@@ -1448,15 +1448,15 @@
         },
         {
           "path": "packages/engine/src/lanes/prd08.ts",
-          "sha256": "690002afaca8124924794423dc1a5d7b7feb3c0c96b005b382ded4d3ef343d02"
+          "sha256": "64ea811b050d16f8ba307fffbb0e8d4e9488d90695b01a7a29159f737c3bb4c1"
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "e2553e48eba4f6ce55fa2aa589ee39f7978cfef622d684fec661cfee6f439c14"
+          "sha256": "d471c3c32ff802e2a27182e17e57eecdf47fb2607e72cf9913e8c96893c20cc9"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
-          "sha256": "47a536d6335683e44c49165f6ac1ca8dbfb08975369686bea8345563d495545a"
+          "sha256": "4bf0e8c8faf62e5bcc7a83ba994caaf5a04972ac40d4c1d4be8f35a3b9d1457e"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -1488,7 +1488,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/primitives.ts",
-          "sha256": "9a71d4691b864c4113631b179a5438ced1ef89a9f832edc91f925570d8e2f827"
+          "sha256": "1f218bfde0c69589cc7a3b11ece827399cc3fdfed6fdc3c2b2d9a924ac27374c"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/actors.ts",
@@ -1496,19 +1496,19 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderInput.ts",
-          "sha256": "3a725bd317a4fefe4431f7ddb99c8b4540b7d733070fa0eae57898655ce69437"
+          "sha256": "03cabe8ab5e79af70aa00cb0191cdd3f5fb5d7df3f6d491889d6509b2d661267"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "599e7b71d831f5ea44ffba1ca54f8782989b4d4d8e9679daaedcfc36e12ebe3f"
+          "sha256": "1f2e2a2263d7b772cc8f8c2a7a84e5d83031155e43d5ff9333b6bb0aec544757"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
-          "sha256": "79032b08c0a81681147a81183c9064b5dda0bcd4ecdb7135f7a87c4677d42a5b"
+          "sha256": "1d31c92e48ca800afd7f2aa9b2b88e074d098fe47f12ef85b7861b778cec4009"
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
-          "sha256": "e7a697cb511e7813d4069c57e16969bc9556f42ceb6916e9ef1c87b984287ddb"
+          "sha256": "86d887ba252c275456d99f6c534931c42aab1598920c9d92b5aa6d4a4585ec95"
         },
         {
           "path": "packages/engine/src/production-runtime/actor/extensions.ts",
@@ -2170,7 +2170,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/extension.ts",
-          "sha256": "33b672b8655095207f926054d72eae72313647725277d7cf1ff61d0dde29c8ac"
+          "sha256": "1943e4194a787a697d005cef9142e080cf524ab1901940a21223502b23073a59"
         }
       ],
       "regions": [
@@ -2257,7 +2257,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/extension.ts",
-          "sha256": "33b672b8655095207f926054d72eae72313647725277d7cf1ff61d0dde29c8ac"
+          "sha256": "1943e4194a787a697d005cef9142e080cf524ab1901940a21223502b23073a59"
         }
       ],
       "regions": [
@@ -2352,7 +2352,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/camera/extension.ts",
-          "sha256": "33b672b8655095207f926054d72eae72313647725277d7cf1ff61d0dde29c8ac"
+          "sha256": "1943e4194a787a697d005cef9142e080cf524ab1901940a21223502b23073a59"
         }
       ],
       "regions": [
@@ -2583,7 +2583,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
-          "sha256": "a8c27e384819261b1b34621ab9e8b72d58f47285654d12323f49abbec0ad37bc"
+          "sha256": "7335865c9f4d0182079a392b1c631caf6f6f216b325275d84fd8f6a3ae6f1e6d"
         }
       ],
       "regions": [
@@ -2653,7 +2653,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
-          "sha256": "a8c27e384819261b1b34621ab9e8b72d58f47285654d12323f49abbec0ad37bc"
+          "sha256": "7335865c9f4d0182079a392b1c631caf6f6f216b325275d84fd8f6a3ae6f1e6d"
         }
       ],
       "regions": [
@@ -2739,7 +2739,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/RootRuntimeSupport.ts",
-          "sha256": "a8c27e384819261b1b34621ab9e8b72d58f47285654d12323f49abbec0ad37bc"
+          "sha256": "7335865c9f4d0182079a392b1c631caf6f6f216b325275d84fd8f6a3ae6f1e6d"
         },
         {
           "path": "packages/engine/src/production-runtime/ModelMaterialOverrides.ts",

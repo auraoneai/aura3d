@@ -11,6 +11,10 @@
  */
 import type { ShaderFeature } from "../contracts/program";
 import { stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockPrd07BloomFeatureVerifier,
+  registerStockSelectiveBloomFeatureVerifier
+} from "../program/StockRegistries";
 import { PRD07_FOG_FEATURE, PRD07_WETNESS_FEATURE } from "../vfx/replayFeatureIdentity";
 
 export const PRD07_FOG_SHADER_FEATURE: ShaderFeature = PRD07_FOG_FEATURE;
@@ -18,3 +22,6 @@ export const PRD07_WETNESS_SHADER_FEATURE: ShaderFeature = PRD07_WETNESS_FEATURE
 
 /** Authenticate the original objects and functions, not their public IDs. */
 export const isStockPrd07BloomFeature = stockFeatureVerifier([PRD07_FOG_SHADER_FEATURE, PRD07_WETNESS_SHADER_FEATURE]);
+
+registerStockSelectiveBloomFeatureVerifier(isStockPrd07BloomFeature);
+registerStockPrd07BloomFeatureVerifier(isStockPrd07BloomFeature);

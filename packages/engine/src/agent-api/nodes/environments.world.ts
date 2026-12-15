@@ -13,9 +13,9 @@ import type { AuraEnvironmentNode, AuraEnvironmentOptions, AuraNodeBuilder } fro
 import { envSourceBuilders } from "./environments.js";
 import type { AuraBiomeNode } from "../world/biomes.js";
 import type { AuraBiomeId } from "../../contracts/world.js";
-import { AuraWorldNodeBuilder } from "../world/terrain.js";
+import type { AuraWorldNodeBuilder } from "../world/worldNodeBuilder.js";
 import { worldBuilderSubflagOn } from "../world/flags.js";
-import { worldBiome } from "../world/timeOfDay.js";
+import { worldBiome } from "../world/worldBiome.js";
 import type { AuraDegradation } from "../../contracts/compiler.js";
 
 /** Flag on → biome builder; flag off → studio builder (issue #135: biome isn't in the AuraSceneNode union yet). */

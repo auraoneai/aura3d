@@ -1,3 +1,4 @@
+import "./compiler/lines.js";
 import * as _mt from "./nodes/materialTools.js";
 export function proceduralTexture(texture: Parameters<typeof _mt.proceduralTexture>[0], options?: Parameters<typeof _mt.proceduralTexture>[1]): ReturnType<typeof _mt.proceduralTexture> { return _mt.proceduralTexture(texture, options); }
 export function createMaterialCapabilityDiagnostics(input?: Parameters<typeof _mt.createMaterialCapabilityDiagnostics>[0]): ReturnType<typeof _mt.createMaterialCapabilityDiagnostics> { return _mt.createMaterialCapabilityDiagnostics(input); }

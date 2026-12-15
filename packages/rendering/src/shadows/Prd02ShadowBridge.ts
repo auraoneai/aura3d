@@ -44,7 +44,11 @@ import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
-import { contactHardeningReceiver } from "./ContactHardening";
+import {
+  contactHardeningReceiver,
+  DISABLED_CONTACT_HARDENING_RECEIVER,
+  type ContactHardeningConfig
+} from "./ContactHardening";
 import { recordLocalShadowReceivers } from "./Prd02ShadowDiagnostics";
 import { frozenShadowKey, recordShadowRender, reusableShadowFrame, shadowUpdateRequestOf, shadowUpdateStats, type ShadowUpdateStats } from "./ShadowUpdatePolicy";
 import {
@@ -531,7 +535,8 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   if (sun && rawConfig.enabled && defaultContactHardening && runtimeClamp?.eligibleCosts) {
     runtimeClamp.eligibleCosts.shadowTaps = true;
   }
-  const steppedConfig: ShadowSystemConfigInput = defaultContactHardening && runtimeClamp?.defaultContactHardening === false
+  const contactHardeningSteppedDown = defaultContactHardening && runtimeClamp?.defaultContactHardening === false;
+  const steppedConfig: ShadowSystemConfigInput = contactHardeningSteppedDown
     ? (({ contactHardening: _dropped, ...rest }) => rest)(rawConfig)
     : rawConfig;
   const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
@@ -641,10 +646,11 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     recordPrd02ShadowDiagnostics(input.device, prd02ShadowSystemDiagnostics(config, system, true, !!reused));
     return rendered(localOnlyShadowMap(localShadows));
   }
+  const steppedDownContactHardening = contactHardeningSteppedDown ? rawConfig.contactHardening : undefined;
   const fits = system.cascadeFits();
   const maps = fits.map((fit) => {
     const texture = uniforms.cascadeTextures[fit.index] ?? null;
-    return texture ? { fit, map: bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld) } : null;
+    return texture ? { fit, map: bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld, steppedDownContactHardening) } : null;
   });
   if (maps.length === 0 || maps.some((entry) => entry === null)) {
     return bail(
@@ -795,9 +801,15 @@ function bridgeShadowMap(
   texture: NonNullable<Prd02ShadowFrameUniforms["cascadeTexture"]>,
   lightMatrix: Float32Array,
   config: ShadowSystemConfigInput,
-  texelWorld: number
+  texelWorld: number,
+  steppedDownContactHardening?: ContactHardeningConfig
 ): Omit<ForwardShadowMapOptions, "cascades"> {
   const texel = 1 / Math.max(1, config.mapSize);
+  const pcss = config.contactHardening
+    ? contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)
+    : steppedDownContactHardening && contactHardeningReceiver(lightMatrix, texelWorld, steppedDownContactHardening)
+      ? DISABLED_CONTACT_HARDENING_RECEIVER
+      : undefined;
   return {
     // Unbiased draw VP: the legacy shader maps NDC → [0,1] itself.
     texture: new TextureBinding({ name: "u_shadowMapTexture", texture, sampler: NEAREST_CLAMP, required: true }),
@@ -810,8 +822,7 @@ function bridgeShadowMap(
     texelSize: [texel, texel],
     filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness, config.filterQuality),
     ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier }),
-    ...(config.contactHardening && contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)
-      ? { pcss: contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)! } : {})
+    ...(pcss ? { pcss } : {})
   };
 }
 

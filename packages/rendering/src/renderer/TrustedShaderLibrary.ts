@@ -1,4 +1,4 @@
-import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, ShaderLibrary, type CompiledShaderSource } from "../ShaderLibraryCore";
+import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_TEXTURED_PBR_SHADER_NAME, ShaderLibrary, type CompiledShaderSource } from "../ShaderLibraryCore";
 import { ShaderPreprocessor } from "../ShaderPreprocessor";
 import { registerTrustedVariantLibrary, trustedVariantCacheIsValid } from "./TrustedShaderVariants";
 
@@ -30,6 +30,25 @@ const mapHas = Map.prototype.has;
 const mapEntries = Map.prototype.entries;
 const mapSize = Object.getOwnPropertyDescriptor(Map.prototype, "size")!.get!;
 const defaultLibraries = new WeakMap<ShaderLibrary, LibraryProof>();
+let defaultTexturedPbrFragmentProvider: (() => string) | undefined;
+let defaultTexturedPbrProbeRevision = 0;
+
+/**
+ * Internal probe for TexturedPBRMaterial's hardware-wrap check without
+ * statically retaining the 189 KB legacy ShaderLibrary on lean startup paths.
+ */
+export function defaultTexturedPbrShaderProbeRevision(): number {
+  return defaultTexturedPbrProbeRevision;
+}
+
+export function readDefaultTexturedPbrFragmentSource(): string {
+  if (!defaultTexturedPbrFragmentProvider) return "";
+  try {
+    return defaultTexturedPbrFragmentProvider();
+  } catch {
+    return "";
+  }
+}
 
 function snapshotDescriptors(target: object): ObjectSnapshot {
   return { target, prototype: Object.getPrototypeOf(target) as object | null,
@@ -112,6 +131,11 @@ export function recordDefaultShaderLibrary(library: ShaderLibrary): void {
     const lineSource = copySource(Reflect.apply(originalCompileSource, library, [DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME]) as CompiledShaderSource);
     defaultLibraries.set(library, { revision, library: librarySnapshot, preprocessor: preprocessorSnapshot,
       shaders, shaderEntries, chunks, chunkEntries, variantCache, lineSource });
+    if (Reflect.apply(mapHas, shaders, [DEFAULT_TEXTURED_PBR_SHADER_NAME])) {
+      defaultTexturedPbrFragmentProvider = () =>
+        (Reflect.apply(originalCompileSource, library, [DEFAULT_TEXTURED_PBR_SHADER_NAME]) as CompiledShaderSource).fragment;
+      defaultTexturedPbrProbeRevision += 1;
+    }
     registerTrustedVariantLibrary(library, variantCache, (shaderName) => {
       const proof = baseProof(library);
       return !!proof && (shaderName === undefined || Reflect.apply(mapHas, proof.shaders, [shaderName]));

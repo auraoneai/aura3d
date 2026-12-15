@@ -9,12 +9,11 @@ import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "../physics/Phy
 import { markAuraLazySystemLoaded, markAuraLazySystemRequested } from "../lazySystemEvidence.js";
 import { material } from "./material.js";
 import { performanceNow } from "../platform.js";
-import { primitive, primitives } from "./primitives.js";
+import { primitives } from "./primitives.js";
 import { primitiveSize, flattenSceneSnapshot, scaleToVec3, normalizeSceneSnapshot, resolveModelFitScale, shouldNormalizeModelNode } from "../sceneMath.js";
 import { composeTRSInto, decomposeMatrix, localMatrixOf, multiplyMat4Into } from "../sceneGraph.js";
 import { assertValidPivot, assertValidPivotTree, hasNonzeroPivot } from "../pivotGuard.js";
 import { parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
-import { round } from "../GameRuntimeCore.js";
 import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
 
 type AuraPhysicsBodyOptions = RigidBodyDescriptor & {

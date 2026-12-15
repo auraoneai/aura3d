@@ -6,7 +6,8 @@ import { camera } from "./camera.js";
 import { groups } from "./groups.js";
 import { interactions } from "./interactions.js";
 import { labels } from "./labels.js";
-import { material } from "./material.js";
+import { solarPlanetMaterial } from "./material.js";
+export { solarPlanetMaterial };
 import { prefabs } from "./prefabs/index.js";
 import { timeline } from "./timeline.js";
 import { validateSolarVisualQA } from "../looks/structuralQA.js";
@@ -14,15 +15,6 @@ import { cameraPreset } from "../CameraPresetLibrary.js";
 import { distance } from "../SpatialAnchoring.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
-
-export function solarPlanetMaterial(preset: AuraSolarPlanetMaterialPreset): AuraMaterialSpec {
-  if (preset === "gas-giant") return material.clearcoat({ color: "#f5d0a9", roughness: 0.2, clearcoat: 0.8, envMapIntensity: 0.88 });
-  if (preset === "ice") return material.clearcoat({ color: "#93c5fd", roughness: 0.24, clearcoat: 1, envMapIntensity: 1.05 });
-  if (preset === "moon") return material.pbr({ color: "#cbd5e1", roughness: 0.84, metallic: 0.01 });
-  if (preset === "ringed") return material.emissive({ color: "#fde68a", emissive: "#fde68a", opacity: 0.82 });
-  if (preset === "lava-venus") return material.emissive({ color: "#f59e0b", emissive: "#f97316", emissiveIntensity: 1.35 });
-  return material.pbr({ color: "#a8a29e", roughness: 0.76, metallic: 0.04 });
-}
 
 function solarCameraPreset(): AuraCameraSpec {
   return camera.orbit({ target: [0, 0.18, 0], distance: 7.4, fov: 45 });

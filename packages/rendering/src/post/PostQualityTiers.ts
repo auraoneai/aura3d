@@ -13,7 +13,8 @@
 
 import type { AuraQualityTier, AuraQualityTierSettings } from "../contracts/quality";
 import type { DeviceProbe } from "../contracts/device";
-import { registerFrameContributor, type FrameContributor } from "../contracts/frameGraph";
+import { captureFrameContributor, matchesFrameContributor, registerFrameContributor, type FrameContributor } from "../contracts/frameGraph";
+import { registerStockEmptyOutputContributorVerifier } from "../program/StockRegistries";
 import { TierResolver } from "../quality/TierResolver";
 
 export interface PostTierContext {
@@ -221,3 +222,6 @@ export function registerPostOnlyTierContributor(): void {
   if (releasePostOnlyTierContributor) return;
   releasePostOnlyTierContributor = registerFrameContributor(POST_ONLY_TIER_CONTRIBUTOR);
 }
+
+const postOnlyTierFingerprint = captureFrameContributor(POST_ONLY_TIER_CONTRIBUTOR);
+registerStockEmptyOutputContributorVerifier((contributor) => matchesFrameContributor(contributor, postOnlyTierFingerprint));

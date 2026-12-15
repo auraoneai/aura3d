@@ -29,7 +29,10 @@ import {
   type AuraTimeOfDayOptions
 } from "./biomes.js";
 import { normalizeWind, type AuraWindNode, type AuraWindOptions } from "./wind.js";
-import { AuraWorldNodeBuilder } from "./terrain.js";
+import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
+import { worldBiome } from "./worldBiome.js";
+
+export { worldBiome };
 
 const DEG = Math.PI / 180;
 
@@ -297,27 +300,8 @@ export function rigAtHour(options: AuraTimeOfDayOptions, hour: number): AuraBiom
 
 // ------------------------------------------------------------- builders -----
 
-/** `world.biome(id, overrides?)` → `kind:"biome"` node (§7.1.2). `scope:"environment"` is emitted by the `environments.*` room-biome builders only. */
-let biomeSeq = 0;
 let timeOfDaySeq = 0;
 let windSeq = 0;
-
-export function worldBiome(
-  id: AuraBiomeId,
-  overrides?: AuraBiomeOverrides,
-  scope: "all" | "environment" = "all"
-): AuraWorldNodeBuilder<AuraBiomeNode> {
-  if (!BIOME_RIGS[id]) throw new Error(`BIOME_UNKNOWN:${id}`);
-  const nodeId = `biome-${id}-${++biomeSeq}`;
-  return new AuraWorldNodeBuilder<AuraBiomeNode>({
-    kind: "biome",
-    id: nodeId,
-    name: `biome-${id}`,
-    biome: id,
-    scope,
-    ...(overrides ? { overrides } : {})
-  });
-}
 
 /** `world.timeOfDay(options)` → `kind:"time-of-day"` node (§7.1.3). */
 export function worldTimeOfDay(options: AuraTimeOfDayOptions): AuraWorldNodeBuilder<AuraTimeOfDayNode> {

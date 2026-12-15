@@ -36,6 +36,8 @@
  *     emissive path already consume u_ior, u_specularIntensity,
  *     u_specularColorFactor, u_emissiveStrength; the calls only record state.
  */
+import { stockChunkVerifier } from "../../program/FeatureSelect";
+import { registerStockSignalChunkVerifier } from "../../program/StockRegistries";
 import type { ShaderChunk } from "../../contracts/program";
 import { AUTHORED_TANGENT_GLSL } from "../../materials/authoredTangent";
 
@@ -666,3 +668,5 @@ export const PRD04_CALL_CHUNKS: readonly ShaderChunk[] = [
 	A3D_PRD04_RIM_PARS,
 	A3D_PRD04_RIM_CALL
 ];
+
+registerStockSignalChunkVerifier(stockChunkVerifier([A3D_PRD04_EMISSIVE_STRENGTH_CALL]));

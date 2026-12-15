@@ -83,9 +83,9 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
           .add(lights.ambient({ intensity: 1.5 }))
           .add(lights.directional({ intensity: 1.0, color: "#ffffff", direction: [0, -1, -0.5] }).runtime({ id: "sun" }))
           // Left-only red marker (bit 1 = layers: 2)
-          .add(primitives.box({ scale: [0.35, 0.35, 0.1], layers: 2, material: material.unlit({ color: "#ff1010" }) }).position(-0.25, 0.15, 0))
+          .add(primitives.box({ scale: [0.35, 0.35, 0.1], layers: 2, material: material.basic({ color: "#ff1010" }) }).position(-0.25, 0.15, 0))
           // Right-only green marker (bit 2 = layers: 4)
-          .add(primitives.box({ scale: [0.35, 0.35, 0.1], layers: 4, material: material.unlit({ color: "#10ff10" }) }).position(0.25, 0.15, 0));
+          .add(primitives.box({ scale: [0.35, 0.35, 0.1], layers: 4, material: material.basic({ color: "#10ff10" }) }).position(0.25, 0.15, 0));
         if (usePost) {
           authored = authored
             .add(effects.colorGrade({ contrast: 1.05, saturation: 1.05 }))
@@ -105,8 +105,13 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
 
         const readCanvasHash = (): number => {
           const buf = new Uint8Array(canvas.width * canvas.height * 4);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-          gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          const prevRead = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+          try {
+            gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          } finally {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prevRead);
+          }
           let lit = 0;
           for (let i = 0; i < buf.length; i += 4) if (buf[i]! + buf[i + 1]! + buf[i + 2]! > 30) lit++;
           return lit;
@@ -146,6 +151,12 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
         const OriginalXRWebGLLayer = (globalThis as Record<string, unknown>).XRWebGLLayer;
+        const originalMakeXRCompatible = Object.getOwnPropertyDescriptor(gl, "makeXRCompatible");
+        Object.defineProperty(gl, "makeXRCompatible", {
+          configurable: true,
+          writable: true,
+          value: async () => undefined
+        });
         (globalThis as Record<string, unknown>).XRWebGLLayer = class MockXRWebGLLayer {
           framebuffer = fb;
           framebufferWidth = fbWidth;
@@ -203,9 +214,13 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
 
         const sampleStereoEyes = () => {
           const buf = new Uint8Array(fbWidth * fbHeight * 4);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-          gl.readPixels(0, 0, fbWidth, fbHeight, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          const prevRead = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
+          try {
+            gl.readPixels(0, 0, fbWidth, fbHeight, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+          } finally {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prevRead);
+          }
           const scan = (xStart: number, xEnd: number): EyeStats => {
             let red = 0, green = 0, blue = 0, blueSum = 0;
             for (let y = 0; y < fbHeight; y++) {
@@ -242,7 +257,7 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
               views
             }),
             getPose: (space: unknown) => space === gripSpace
-              ? { transform: { matrix: translate(controllerX, -0.3, 0.2) } }
+              ? { transform: { matrix: translate(controllerX, -0.2, 1.35) } }
               : space === planeSpace
                 ? { transform: { matrix: translate(-0.2, -0.5, -0.2) } }
                 : null
@@ -299,6 +314,8 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
           };
         } finally {
           (globalThis as Record<string, unknown>).XRWebGLLayer = OriginalXRWebGLLayer;
+          if (originalMakeXRCompatible) Object.defineProperty(gl, "makeXRCompatible", originalMakeXRCompatible);
+          else delete (gl as unknown as Record<string, unknown>).makeXRCompatible;
           gl.deleteFramebuffer(fb);
           gl.deleteTexture(colorTex);
           gl.deleteRenderbuffer(depthRb);
@@ -366,6 +383,12 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
       const OriginalXRWebGLLayer = (globalThis as Record<string, unknown>).XRWebGLLayer;
+      const originalMakeXRCompatible = Object.getOwnPropertyDescriptor(gl, "makeXRCompatible");
+      Object.defineProperty(gl, "makeXRCompatible", {
+        configurable: true,
+        writable: true,
+        value: async () => undefined
+      });
       (globalThis as Record<string, unknown>).XRWebGLLayer = class MockXRWebGLLayer {
         framebuffer = fb;
         framebufferWidth = 128;
@@ -397,16 +420,25 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
       app.xr.on("sessionend", () => { ended = true; });
       try {
         const res = await app.xr.attach(fakeSession as never, { mode: "immersive-vr", ownership: "owned" });
-        if (!res.started) throw new Error(`attach failed: ${res.reason}`);
+        if (!res.started) throw new Error(`attach failed: ${res.reason}${res.message ? ` (${res.message})` : ""}`);
         if (!loseExt) {
           await app.xr.exit();
           return { hadLoseExt: false, ended, presenting: app.xr.isPresenting };
         }
         loseExt.loseContext();
-        await new Promise((resolve) => setTimeout(resolve, 60));
+        const deadline = performance.now() + 500;
+        while ((!ended || app.xr.isPresenting) && performance.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
         return { hadLoseExt: true, ended, presenting: app.xr.isPresenting };
       } finally {
         (globalThis as Record<string, unknown>).XRWebGLLayer = OriginalXRWebGLLayer;
+        if (originalMakeXRCompatible) Object.defineProperty(gl, "makeXRCompatible", originalMakeXRCompatible);
+        else delete (gl as unknown as Record<string, unknown>).makeXRCompatible;
+        if (!gl.isContextLost()) {
+          gl.deleteFramebuffer(fb);
+          gl.deleteTexture(color);
+        }
         await app.disposeAsync();
         canvas.remove();
       }

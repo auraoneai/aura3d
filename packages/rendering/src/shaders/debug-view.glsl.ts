@@ -38,6 +38,11 @@ import { trackStockFeature } from "../materials/stockRecord";
  */
 import type { RenderItem } from "../contracts/renderItem";
 import type { ShaderChunk, ShaderFeature } from "../contracts/program";
+import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect";
+import {
+  registerStockCoreReplaySafeFeatureVerifier,
+  registerStockStaticForwardFeatureVerifier
+} from "../program/StockRegistries";
 import type { UniformValue } from "../RenderDevice";
 
 /** `u_prd05DebugView` value → channel define suffix. */
@@ -204,3 +209,6 @@ export const debugViewFeature: ShaderFeature = trackStockFeature({
     set("u_prd05TexelBand", band ?? [0.5, 4]);
   }
 });
+
+registerStockCoreReplaySafeFeatureVerifier(makeShaderFeatureReplayGuard([debugViewFeature]));
+registerStockStaticForwardFeatureVerifier(stockFeatureVerifier([debugViewFeature]));

@@ -10,8 +10,6 @@ import { flattenSceneSnapshot, normalizeSceneSnapshot } from "./sceneMath.js";
 import { groups } from "./nodes/groups.js";
 import { normalizeCreateAppRendererOptions, normalizeTextureBudgetBytes, rendererQualityPresets, rendererQualityProfiles, resolveRendererQualityProfile } from "./app/rendererOptions.js";
 import { rendererColorManagementPreset, sceneExposurePresets } from "./app/colorManagement.js";
-import { shadows } from "./nodes/shadows.js";
-import { text3D } from "./nodes/text3d.js";
 
 export const renderer = {
   colorManagementPreset: (): AuraRendererColorManagementPreset => rendererColorManagementPreset,

@@ -8,8 +8,11 @@
  * both go through these.
  */
 
+import { registerPrd05RenderingLane } from "@aura3d/rendering";
 import { registeredTypedGLBActors, typedGLBActorForNode } from "../production-runtime/actor/TypedGLBActorMaterials.js";
 import "../agent-api/compiler/diagnosticOnly.prd05.js";
+
+registerPrd05RenderingLane();
 
 export {
   createAppAssetDecoders,

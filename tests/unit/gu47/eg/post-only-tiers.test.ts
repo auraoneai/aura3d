@@ -18,8 +18,8 @@ import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags"
 import { createProductionRuntimePostprocess, resolvePostQualityTier } from "../../../../packages/engine/src/agent-api/compiler/postprocess";
 import { recordAuthoredPostContext, resetAuthoredPostContext } from "../../../../packages/engine/src/agent-api/postBridge";
 import { effects } from "../../../../packages/engine/src/agent-api/nodes/effects.composite";
-// Loading the rendering barrel registers the contributor (lanes/prd03.ts).
-import "../../../../packages/rendering/src/index";
+// Loading the prd03 rendering lane barrel registers POST_ONLY_TIER_CONTRIBUTOR.
+import "../../../../packages/rendering/src/lanes/prd03";
 
 function probe(over: Partial<DeviceProbe> = {}): DeviceProbe {
   return {

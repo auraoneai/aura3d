@@ -784,6 +784,8 @@ export const postPipelineSlot: ContractSlot<PostGraphLike> = defineContractSlot<
   new LegacyPostGraph()
 );
 
+if (!postPipelineSlot.provided) postPipelineSlot.provide(new PostGraph());
+
 /** Resolved graph for these flags; call at mount/compile time, never per draw. */
 export function resolvePostGraph(flags: QrFlags): PostGraphLike {
   return postPipelineSlot.get(flags);

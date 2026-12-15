@@ -87,8 +87,8 @@ for (const scene of SCENES) {
       if (lib === "aura-production") {
         const file = join(dir, "scene.ts");
         const source = readFileSync(file, "utf8");
-        const patched = source.replace(/createAuraApp\(canvas, \{/, 'createAuraApp(canvas, { quality: "production",');
-        if (patched === source) throw new Error(`${scene}: no createAuraApp(canvas, { found to inject quality`);
+        const patched = source.replace(/(createAuraApp\(canvas,\s*\{|defineStage\(\s*\{)/, '$1 quality: "production",');
+        if (patched === source) throw new Error(`${scene}: no createAuraApp(canvas, { or defineStage({ found to inject quality`);
         writeFileSync(file, patched);
       }
     }

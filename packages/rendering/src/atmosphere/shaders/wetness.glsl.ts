@@ -9,6 +9,10 @@
 import type { Texture } from "../../Texture";
 import type { FrameContributorContext } from "../../contracts/frameGraph";
 import { hasPrd07ManagedFrameContext, requirePrd07ManagedFrame } from "../../vfx/Prd07FrameState";
+import { registerPrd07WetnessReader } from "../../program/StockRegistries";
+import { ensurePrd07NativeWetnessCpuRegistered } from "./wetness.wgsl";
+
+ensurePrd07NativeWetnessCpuRegistered();
 
 export const PRD07_WETNESS_CHUNK_GLSL = `
 // a3d_prd07_wetness — §6.8 wet-look material response.
@@ -132,3 +136,5 @@ export function applyWetnessMaterialCpu(
     roughness: wetRough + (0.9 - wetRough) * snow
   };
 }
+
+registerPrd07WetnessReader(prd07WetnessState);

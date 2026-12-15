@@ -52,7 +52,7 @@ import { groups } from "./nodes/groups.js";
 import type { AuraApp, AuraCreateAppOptions, AuraEffectNode, AuraSceneNode, AuraSceneSnapshot, AuraTextureRef } from "./nodes/types.js";
 import { expandPostPreset } from "./postPresets.js";
 import { mergeLookColorGrade } from "./looks/lookGrade.js";
-import { lookOutputPreset } from "./looks/looks.js";
+import { lookOutputPreset } from "./looks/lookOutputPreset.js";
 import { colorToRgba } from "./colorUtils.js";
 import { auraTextureRefTexture } from "./nodes/texture.js";
 import { createSceneOutputs } from "./post/sceneOutputs.js";

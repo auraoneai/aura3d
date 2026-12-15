@@ -28,6 +28,7 @@
 
 import type { AuraQualityTierSettings } from "../../contracts/quality.js";
 import type { QrFlags, QrFlagName } from "../../contracts/core.js";
+import { registerPrd06MorphUniformBinder } from "../../program/StockRegistries.js";
 import type { RenderItem } from "../../contracts/renderItem.js";
 import {
   registerStaticForwardShaderFeature,
@@ -367,3 +368,5 @@ export function createPrd06DeformFeature(cache: SkinningPaletteTextureCache, bui
 export function registerPrd06DeformFeature(cache: SkinningPaletteTextureCache, buildMorphTexture: MorphTextureBuilder): () => void {
   return registerStaticForwardShaderFeature(createPrd06DeformFeature(cache, buildMorphTexture));
 }
+
+registerPrd06MorphUniformBinder(bindPrd06MorphTextureUniforms);

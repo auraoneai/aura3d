@@ -5,7 +5,7 @@ import type { AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "../nodes/
 import { AuraRuntimeError } from "./errors.js";
 import type { AuraAntiAliasMode, AuraPostPresetId } from "../../contracts/post.js";
 import { isVisualDefaultNode, withVisualDefaultEffects } from "../visualDefaults.js";
-import { lookOutputPreset } from "../looks/looks.js";
+import { lookOutputPreset } from "../looks/lookOutputPreset.js";
 import { prd03PostPresets } from "../postPresets.js";
 import { colorToRgba } from "../colorUtils.js";
 import { clampNumber, resolveNativeBloomRadius } from "../compiler/observations.js";

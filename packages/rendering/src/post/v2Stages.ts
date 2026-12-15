@@ -157,6 +157,21 @@ interface PostV2State {
   lutBaking?: PostLutBag;
   /** Sources whose `.cube` failed to parse; never retried per frame. */
   readonly lutFailed: Set<string>;
+  /** Last HDR post source dimensions seen by `runV2HdrStages` (for stale scratch eviction). */
+  lastHdrSize?: { readonly width: number; readonly height: number };
+  /** Last LDR post source dimensions seen by `runV2LdrTail` (for stale scratch eviction). */
+  lastLdrSize?: { readonly width: number; readonly height: number };
+  /** Set when `runV2HdrStages` evicted stale sizes on this frame so `runV2LdrTail` keeps new HDR targets. */
+  hdrEvictedBeforeTail?: boolean;
+}
+
+/** Full and half-resolution dimensions actively used by v2 post stages at a given source size. */
+function activePostSizes(width: number, height: number): { readonly width: number; readonly height: number }[] {
+  return [
+    { width, height },
+    { width: Math.max(1, width >> 1), height: Math.max(1, height >> 1) },
+    { width: Math.max(1, Math.ceil(width / 2)), height: Math.max(1, Math.ceil(height / 2)) }
+  ];
 }
 
 /**
@@ -1414,7 +1429,21 @@ export function runV2HdrStages(
   // custom pass is the only consumer of velocity.
   const needsLinZ = mbActive || needsVelocity || wantsAo || wantsGodRays || wantsDof || wantsSsr
     || hdrCustoms.some((pass) => pass.inputs.includes("depth") || pass.inputs.includes("normal"));
-  if (!wantsAo && !wantsGodRays && !wantsCa && !taaActive && !wantsDof && !mbActive && !wantsSsr && !wantsAutoExposure && !wantsGrade && hdrCustoms.length === 0) return { target: source, aoPending: false, skipped };
+  if (!wantsAo && !wantsGodRays && !wantsCa && !taaActive && !wantsDof && !mbActive && !wantsSsr && !wantsAutoExposure && !wantsGrade && hdrCustoms.length === 0) {
+    const existing = states.get(host);
+    if (existing) {
+      const prevHdr = existing.lastHdrSize;
+      existing.lastHdrSize = { width: source.width, height: source.height };
+      if (prevHdr && (prevHdr.width !== source.width || prevHdr.height !== source.height)) {
+        existing.pool.evictStaleIdleTargets(activePostSizes(source.width, source.height));
+        existing.hdrEvictedBeforeTail = true;
+      } else {
+        existing.hdrEvictedBeforeTail = false;
+        existing.pool.trim(12);
+      }
+    }
+    return { target: source, aoPending: false, skipped };
+  }
 
   // The depth/velocity and resolve passes may write before the first custom
   // anchor. Do not overwrite a supplied mask that a later pass will read.
@@ -1475,6 +1504,14 @@ export function runV2HdrStages(
   }
 
   const w = source.width, h = source.height;
+  const prevHdr = state.lastHdrSize;
+  state.lastHdrSize = { width: w, height: h };
+  if (prevHdr && (prevHdr.width !== w || prevHdr.height !== h)) {
+    state.pool.evictStaleIdleTargets(activePostSizes(w, h));
+    state.hdrEvictedBeforeTail = true;
+  } else {
+    state.hdrEvictedBeforeTail = false;
+  }
   const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
   const ao = pipeline.ao as GtaoOptions | undefined;
   const halfResAo = ao?.mode !== "sao" && ao?.halfRes !== false;
@@ -2447,6 +2484,16 @@ export function runV2LdrTail(
     } else gl.uniform1i(gl.getUniformLocation(prog, "u_materialScene"), 0);
   };
   const w = ldr.width, h = ldr.height;
+  const hdrEvicted = state.hdrEvictedBeforeTail === true;
+  state.hdrEvictedBeforeTail = false;
+  const prevLdr = state.lastLdrSize;
+  state.lastLdrSize = { width: w, height: h };
+  if (prevLdr && (prevLdr.width !== w || prevLdr.height !== h) && !hdrEvicted) {
+    state.pool.evictStaleIdleTargets([
+      { width: w, height: h },
+      ...(state.lastHdrSize ? activePostSizes(state.lastHdrSize.width, state.lastHdrSize.height) : [])
+    ]);
+  }
   const vignette = pipeline.vignette as { intensity?: number; smoothness?: number; roundness?: number; color?: unknown } | undefined;
   const grain = pipeline.filmGrain as { intensity?: number; size?: number; luminanceResponse?: number } | undefined;
   const aaFxaa = pipeline.antiAliasing === "fxaa";

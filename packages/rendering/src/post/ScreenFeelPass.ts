@@ -35,7 +35,8 @@
  * `collect`), so the registry, the frame and the diagnostics are unchanged.
  */
 
-import { registerFrameContributor, type FrameContributor, type FrameContributorContext } from "../contracts/frameGraph";
+import { captureFrameContributor, matchesFrameContributor, registerFrameContributor, type FrameContributor, type FrameContributorContext } from "../contracts/frameGraph";
+import { registerStockEmptyOutputContributorVerifier } from "../program/StockRegistries";
 import { registerPostPass, registeredPostPasses, type PostPassDescriptor } from "../contracts/post";
 import type { RenderItem } from "../contracts/renderItem";
 import type { RenderDevice } from "../RenderDevice";
@@ -226,3 +227,6 @@ export function screenFeelFrameState(device: RenderDevice): Readonly<Pick<Screen
   const s = stateFor(device);
   return { uniforms: s.uniforms, appliedThisFrame: s.appliedThisFrame, appliedLastFrame: s.appliedLastFrame, appliedFrames: s.appliedFrames };
 }
+
+const screenFeelFingerprint = captureFrameContributor(SCREEN_FEEL_CONTRIBUTOR);
+registerStockEmptyOutputContributorVerifier((contributor) => matchesFrameContributor(contributor, screenFeelFingerprint));
