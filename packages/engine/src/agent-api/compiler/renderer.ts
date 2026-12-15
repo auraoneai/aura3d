@@ -642,6 +642,7 @@ export async function createProductionRuntimeSceneRenderer(
       output: {
         ...outputPolicy,
         ...(requestedOutput.inputAlphaMode !== undefined ? { inputAlphaMode: requestedOutput.inputAlphaMode } : {}),
+        ...(requestedOutput.customToneCurve !== undefined ? { customToneCurve: requestedOutput.customToneCurve } : {}),
         ...(requestedOutput.toneMapping !== undefined ? { toneMapping: requestedOutput.toneMapping } : {}),
         ...(requestedOutput.exposure !== undefined ? { exposure: requestedOutput.exposure } : {}),
         ...(requestedOutput.dither !== undefined ? { dithering: requestedOutput.dither } : {}),
@@ -1168,11 +1169,13 @@ export async function createProductionRuntimeSceneRenderer(
     // `post/v2Entry` bag. `createPrd03PostSurface` starts that import at mount without waiting; when the first frame won
     // the race the frame could not present. Wait for it (alongside the scene compile) so the first frame after mount is
     // a real one. A failed import is not a mount failure: the renderer presents transparent until a retry lands.
-    const alphaPostModules = outputPolicy.alphaMode !== "opaque" && backendSelection.active === "webgl2" && flags.on("A3D_QR_POST")
+    // Custom curves require the same HDR OutputPass even on opaque canvases.
+    const outputPostModules = backendSelection.active === "webgl2" &&
+      (requestedOutput?.toneMapping === "custom" || (outputPolicy.alphaMode !== "opaque" && flags.on("A3D_QR_POST")))
       ? postV2ModulesReady().catch(() => undefined)
       : undefined;
     const compiledScene = await compileScene(snapshot, sceneCompileCtx);
-    if (alphaPostModules) await alphaPostModules;
+    if (outputPostModules) await outputPostModules;
     markTiming("a3d:mount:compile-scene:resolved");
     const compiled = asRuntimeCompiled(compiledScene);
     activeCompiled = compiled;

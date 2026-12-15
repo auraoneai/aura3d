@@ -454,7 +454,9 @@ struct ToneParameters { base: vec4f, curve: vec4f }
  let raw = textureLoad(originalScene, vec2i(pos.xy), 0);
  let code = floor(raw.a * 0.25);
  let sample = textureSample(source, linearSampler, uv);
- var c = max(sample.rgb * params.x / params.w, vec3<f32>(0.0));
+ var c = sample.rgb * params.x / params.w;
+ // The linear P3 transform needs signed working values until the gamut conversion.
+ if (params.y > 0.5) { c = max(c, vec3f(0.0)); }
  ${custom ? "c = a3dCustomCurve(c, tone.curve);" : `if (params.y > 7.5) { c = a3dNativeToneNeutralKhronos(c); }
  else if (params.y > 6.5) { let x = max(c - vec3<f32>(0.004), vec3<f32>(0.0)); c = clamp(pow((x * (6.2 * x + vec3<f32>(0.5))) / (x * (6.2 * x + vec3<f32>(1.7)) + vec3<f32>(0.06)), vec3<f32>(2.2)), vec3<f32>(0.0), vec3<f32>(1.0)); }
  else if (params.y > 5.5) { c = min(vec3<f32>(1.0), (c * (vec3<f32>(1.0) + c / 7.5)) / (vec3<f32>(1.0) + c)); }
@@ -464,7 +466,9 @@ struct ToneParameters { base: vec4f, curve: vec4f }
  else if (params.y > 1.5) { c = a3dNativeToneAces(c); }
  else if (params.y > 0.5) { c = c / (vec3<f32>(1.0) + c); }
 `}
- if (code >= 3.0) { c = max(raw.rgb, vec3f(0.0)); }
+ if (code >= 3.0) { c = raw.rgb; }
+ ${p3 ? "c = a3dLinearSrgbToDisplayP3(c);" : ""}
+ c = max(c, vec3f(0.0));
  if (params.z > 0.5) { c = select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), c * 12.92, c <= vec3<f32>(0.0031308)); }
  if (code % 3.0 == 2.0) { c += vec3f(a3dMaterialNoise(pos.xy)); }
  return vec4<f32>(c, min(sample.a, 1.0));
@@ -478,8 +482,7 @@ fn a3dLinearSrgbToDisplayP3(c: vec3<f32>) -> vec3<f32> {
    dot(c, vec3<f32>(0.033194199, 0.966805801, 0.0)),
    dot(c, vec3<f32>(0.017082631, 0.072397441, 0.910519929)));
 }
-${fragment.replace(" if (params.z > 0.5)", " c = a3dLinearSrgbToDisplayP3(c);\n if (params.z > 0.5)")}`;
-
+${fragment}`;
 }
 const WEBGPU_NATIVE_TONE_FRAGMENT = nativeToneFragment(false, false);
 const WEBGPU_NATIVE_TONE_P3_FRAGMENT = nativeToneFragment(false, true);

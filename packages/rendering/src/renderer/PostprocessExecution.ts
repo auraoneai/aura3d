@@ -1004,7 +1004,7 @@ export class RendererPostprocessPipeline {
       throw new RenderDeviceError("Linear WebGPU canvas output requires an opaque presentation surface", "OUTPUT_ALPHA_MODE_UNAVAILABLE");
     }
     device.presentLdrPostprocess(current, {
-      passes: [{ name: "tone-mapping", options: { operator: "linear", exposure: 1, whitePoint: 1 } }],
+      passes: [{ name: "tone-mapping", options: { operator: "linear", exposure: outputDefaults.exposure ?? 1, whitePoint: 1 } }],
       ...nativePost,
       toneMappingDefaults: { ...outputDefaults, alphaMode: "opaque" }
     });

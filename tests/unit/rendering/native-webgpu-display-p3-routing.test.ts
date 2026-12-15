@@ -325,6 +325,19 @@ describe("WebGPU Display-P3 final output", () => {
     } finally { f.onDraw(); pass.dispose(); input.dispose(); coverage.dispose(); f.close(); }
   });
 
+  it.each([0, 0.5, 2])("preserves exposure %s without bloom or an authored tone operator", async exposure => {
+    const f = await fixture(), r = rendererFixture(f);
+    const post = { ...r.source, postprocess: { v2: true, targetFormat: "rgba8", toneMapping: false,
+      pipeline: { outputColorSpace: "srgb", toneMapping: "none", exposure } } } as const;
+    try {
+      r.renderer.render(post, r.camera);
+      const tones = f.submitted.filter(pass => pass.draws > 0 && entry(pass) === "fs_tone");
+      expect(tones).toHaveLength(1);
+      const { bytes } = tones[0]!.group as { readonly bytes: Uint8Array };
+      expect([...new Float32Array(bytes.buffer, bytes.byteOffset, 4)]).toEqual([exposure, 0, 1, 1]);
+    } finally { r.close(); f.close(); }
+  });
+
   it("submits a custom linear curve after bloom and before the P3 transfer", async () => {
     const f = await fixture(), r = rendererFixture(f);
     const post = { ...r.source, postprocess: { v2: true, targetFormat: "rgba16f",

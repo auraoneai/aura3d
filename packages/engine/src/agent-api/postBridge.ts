@@ -498,7 +498,8 @@ export function collectExposureSection(app: AuraApp): ExposureSectionReport {
   return {
     present: submitted !== null,
     applied: toneMapping === false ? null : (toneMappingOptions?.exposure ?? (submitted ? 1 : null)),
-    operator: toneMapping === false ? "off" : (toneMappingOptions?.operator ?? (submitted ? "aces" : null)),
+    operator: (submitted?.options.pipeline as PostPipelineOptions | undefined)?.toneMapping === "custom" ? "custom"
+      : toneMapping === false ? "off" : (toneMappingOptions?.operator ?? (submitted ? "aces" : null)),
     whitePoint: toneMappingOptions?.whitePoint ?? null,
     inputColorSpace: toneMappingOptions?.inputColorSpace ?? null,
     outputColorSpace: toneMappingOptions?.outputColorSpace ?? (submitted?.options.pipeline as PostPipelineOptions | undefined)?.outputColorSpace ?? null,

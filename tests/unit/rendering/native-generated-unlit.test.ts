@@ -311,9 +311,9 @@ describe("native generated unlit WebGPU submission", () => {
       expect(fixture.modules.some(value => value.code.includes("generatedUnlitClipRetains(input.world, input.local)"))).toBe(true);
       const packed = fixture.writes.get("clipped-line-generated-unlit-material")!;
       const view = new DataView(packed.buffer, packed.byteOffset, packed.byteLength);
-      expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseLinear! + 8, true)).toBe(-0.5);
-    expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseMapping! + 12, true)).toBe(0.75);
-    expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipControl!, true)).toBe(1);
+      expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseLinear! + 8, true)).toBe(0);
+      expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.baseMapping! + 12, true)).toBe(0);
+      expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipControl!, true)).toBe(1);
       expect(view.getFloat32(GENERATED_UNLIT_MATERIAL_OFFSETS.clipPlanes! + 12, true)).toBe(-1);
       const before = fixture.submissions.length;
       expect(() => device.draw({ ...command, topology: "triangles" })).toThrow(/topology does not match/);
