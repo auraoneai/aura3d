@@ -58,6 +58,9 @@ export interface ShadowSystemConfigInput {
   readonly variance?: VarianceSettings;
   readonly enabled: boolean;
   readonly mapSize: number;
+  readonly requestedCascadeCount?: number;
+  readonly cascadeReductionReason?: string;
+  readonly blend?: number;
   readonly cascades: 1 | 2 | 3 | 4;
   readonly maxDistance: number;
   readonly splitLambda: number;
@@ -74,6 +77,7 @@ export interface ShadowSystemConfigInput {
    * tap. Receiver-side only, so a change retunes the system instead of rebuilding it.
    */
   readonly softness?: number;
+  readonly filterQuality?: import("./ReceiverFilter").ShadowFilterQuality;
   /**
    * `shadow.fit: { center, extent, depth }` (5.7.0): one cascade over this fixed light-space box instead of the camera-fit
    * cascades, so the light matrix and the world size of a texel do not follow the camera. Unset keeps the camera fit.
@@ -279,6 +283,7 @@ export class Prd02ShadowSystem {
           casters,
           mapSize: this.config.mapSize,
           cascadeCount: this.config.cascades,
+          blend: this.config.blend,
           splitLambda: this.config.splitLambda,
           maxDistance: this.config.maxDistance
         })

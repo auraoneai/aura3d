@@ -172,7 +172,7 @@ export function createProductionRuntimeBackgroundImage(
             texture: new TextureBinding({ name: "u_environmentBackgroundTexture", texture, required: true }),
             encoding: "srgb", outputColorSpace: "srgb",
             ...(spec.intensity !== undefined ? { intensity: spec.intensity } : {}),
-            ...(spec.rotation !== undefined ? { rotation: spec.rotation / (2 * Math.PI) } : {})
+            ...(spec.rotation !== undefined ? { orientation: spec.rotation, rotation: (typeof spec.rotation === "number" ? spec.rotation : spec.rotation[1]) / (2 * Math.PI) } : {})
           };
           if (!sourcesCurrent()) { retire(); return cleanupUncertain ? unsettledCleanup() : undefined; }
           options = next;
@@ -198,7 +198,7 @@ export function createProductionRuntimeBackgroundImage(
           texture: new TextureBinding({ name: "u_environmentBackgroundCubeTexture", texture, required: true }),
           encoding: "srgb", outputColorSpace: "srgb",
           ...(spec.cube.intensity !== undefined ? { intensity: spec.cube.intensity } : {}),
-          ...(spec.cube.rotation !== undefined ? { rotation: spec.cube.rotation / (2 * Math.PI) } : {})
+          ...(spec.cube.rotation !== undefined ? { orientation: spec.cube.rotation, rotation: (typeof spec.cube.rotation === "number" ? spec.cube.rotation : spec.cube.rotation[1]) / (2 * Math.PI) } : {})
         };
         if (!sourcesCurrent()) { retire(); return cleanupUncertain ? unsettledCleanup() : undefined; }
         options = next;

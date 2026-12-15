@@ -442,7 +442,7 @@ describe("PBR detail shader integration", () => {
         const start = program.fragment.indexOf("for (int a3dRectSample = 0;");
         const sample = program.fragment.slice(start, program.fragment.indexOf("continue;", start));
         expect(sample).toContain("0.28867513459");
-        expect(program.fragment).toContain("a3dRectDimensions.x * a3dRectDimensions.y * 0.25");
+        expect(program.fragment).toContain("rectWeight.x * rectWeight.y * 0.25");
         // RectAreaLight.twoSided (5.0) packs into up.w: the one-sided arm still clamps the emitter cosine.
         expect(sample).toContain("float a3dRectFacing = dot(a3dRectNormal, -L);");
         expect(sample).toContain("a3dRectUpData.w > 0.5 ? abs(a3dRectFacing) : max(a3dRectFacing, 0.0)");

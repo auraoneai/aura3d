@@ -1,3 +1,5 @@
+import { createEnvironmentTransition } from "../agent-api/compiler/environmentTransition.js";
+import { validateEnvironmentRotation } from "@aura3d/scene";
 /**
  * Lane prd02 barrel — owned by lane 02 (CONTRACTS.md §3.8). Re-exports the
  * flag-path lighting/shadow resolvers and registers the lane's C-34 look
@@ -77,13 +79,14 @@ import {
   explicitEnvironmentResolution,
   prd02AmbientTerm,
   setRuntimeEnvironmentIntensity,
-  environmentProbeOutcome,
+
   noteRuntimeEnvironmentNode,
   requestRuntimeEnvironmentSwap,
+  runtimeEnvironmentSwapState,
   runtimeEnvironmentFrameRotation,
   runtimeEnvironmentNode,
   runtimeEnvironmentRotation,
-  runtimeEnvironmentTextureUrl,
+
   setRuntimeEnvironmentRotation,
   stepRuntimeEnvironment
 } from "../agent-api/compiler/environment.js";
@@ -144,10 +147,10 @@ registerNodeHandler({
       out.feature("lights.ambient");
       return;
     }
-    // threejs-parity AD-16: LightProbe rides the hemisphere channel (SH9
-    // evaluated ±direction inside collectPrd02Lights).
+    // Keep SH9 intact. Only a plain two-colour probe takes the hemisphere path.
     if (light.light === "probe") {
       const collected = collectPrd02Lights({ nodes: [light] } as never);
+      if (collected.probeSH) out.set("prd02.probeSH", collected.probeSH);
       const hemi = collected.hemisphere[0];
       if (hemi) out.set("prd02.hemisphere", hemi);
       out.feature("lights.hemisphere");
@@ -216,8 +219,7 @@ registerNodeHandler({
     if (!owner) return;
     noteRuntimeEnvironmentNode(node, owner);
     if (!firstEnvironmentNodeOfFrame(owner, node, timeSeconds)) return;
-    const device = (ctx.renderer as { readonly device?: object } | undefined)?.device;
-    stepRuntimeEnvironment(owner, timeSeconds, (url) => environmentProbeOutcome(device, url));
+    stepRuntimeEnvironment(owner, timeSeconds);
     const rotation = runtimeEnvironmentFrameRotation(owner, runtimeEnvironmentNode(node as unknown as AuraEnvironmentNodeV2));
     if (rotation !== 0 || runtimeEnvironmentRotation(owner) !== undefined) out.set("environmentProbeRotation", rotation);
   }
@@ -289,7 +291,7 @@ registerOptionCoverage([
  * pre-frame capture. The returned promise acknowledges scheduling, not pixels.
  */
 export class Prd02LightingRuntime {
-  private rotation = 0;
+  private rotation: import("@aura3d/scene").EnvironmentRotation = 0;
   private intensity = 1;
   private device: RenderDevice | null = null;
   private readonly pendingProbes = new Set<string>();
@@ -356,9 +358,9 @@ export class Prd02LightingRuntime {
    * on the render source as `environmentProbeRotation` for probe / IBL sampling and the background (it wins over the
    * environment node's authored `rotation`).
    */
-  setEnvironmentRotation(radians: number): void {
+  setEnvironmentRotation(radians: import("@aura3d/scene").EnvironmentRotation): void {
     if (this.scaleOwner) setRuntimeEnvironmentRotation(this.scaleOwner, radians);
-    else if (!Number.isFinite(radians)) throw new RangeError(`setEnvironmentRotation expects a finite number of radians, got ${String(radians)}.`);
+    else validateEnvironmentRotation(radians);
     this.rotation = radians;
   }
   /**
@@ -410,6 +412,7 @@ export class Prd02LightingRuntime {
     const timings = this.lightingTimings();
     return {
       environment: {
+        transition: runtimeEnvironmentSwapState(this.scaleOwner),
         source: "prd02", faceSize: 0, mipCount: 0, format: "rgba16f",
         shBound: false, backgroundDrawn: false, pmremGpuMs: null
       },
@@ -436,14 +439,9 @@ export class Prd02LightingRuntime {
     if (this.scaleOwner) requestRuntimeShadowUpdate(this.scaleOwner, lightName);
   }
 
-  /**
-   * GU47 E-B: swap the scene environment to `texture` (an `.hdr` texture asset). On a scene with an environment node
-   * the per-frame update lays the texture over it (the probe rebinds), fading the environment term out over the first
-   * half of `crossfadeSeconds` and back in over the second half once the new probe is ready. A scene without one gets
-   * an hdri environment node added (no fade; the neutral floor lights the scene until the probe lands).
-   */
-  setEnvironment(texture: AuraAssetRef<"texture">, opts?: AuraEnvironmentSwapOptions): void {
-    runtimeEnvironmentTextureUrl(texture);
+  /** Preload a typed or URL probe. Scenes without an authored environment receive a runtime node. */
+  setEnvironment(source: import("../agent-api/nodes/hdriSource.js").RuntimeHdriSource, opts?: AuraEnvironmentSwapOptions): void {
+    const { texture, reflectionTexture } = createEnvironmentTransition(source, opts);
     this.environmentRequest = { texture, ...(opts ? { opts } : {}) };
     if (this.app && !this.addedEnvironment && !sceneHasEnvironment(this.app.scene)) {
       if (opts?.crossfadeSeconds !== undefined && (!Number.isFinite(opts.crossfadeSeconds) || opts.crossfadeSeconds < 0)) {
@@ -459,6 +457,7 @@ export class Prd02LightingRuntime {
         name: "runtime environment",
         intensity: 1,
         texture,
+        ...(reflectionTexture ? { reflectionTexture } : {}),
         background: opts?.background ?? false,
         ...(opts?.rotationDeg !== undefined ? { rotation: (opts.rotationDeg * Math.PI) / 180 } : {}),
         runtime: { id: RUNTIME_ENVIRONMENT_NODE_ID }
@@ -466,7 +465,7 @@ export class Prd02LightingRuntime {
       this.addedEnvironment = true;
       return;
     }
-    if (this.scaleOwner) requestRuntimeEnvironmentSwap(this.scaleOwner, texture, opts ?? {});
+    if (this.scaleOwner) requestRuntimeEnvironmentSwap(this.scaleOwner, texture, { ...opts, ...(reflectionTexture ? { reflectionTexture } : {}) });
     else if (opts?.rotationDeg !== undefined) this.rotation = (opts.rotationDeg * Math.PI) / 180;
   }
 

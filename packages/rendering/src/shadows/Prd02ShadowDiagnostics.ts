@@ -1,3 +1,5 @@
+import { localShadowFilter, sunShadowFilter } from "./ReceiverFilter";
+import type { DirectionalCascadeFit } from "./DirectionalCascadeFitter";
 import type { RenderDevice } from "../RenderDevice";
 import type { Prd02ShadowSystem, ShadowSystemConfigInput } from "./ShadowSystem";
 
@@ -17,12 +19,36 @@ function localReceiver(light?: CollectedLight) {
   };
 }
 
+/** Separate targets cover the entire UV square. Never expose mutable GPU staging arrays. */
+export function cascadeSnapshot(fits: readonly DirectionalCascadeFit[]) {
+  const camera = fits[0]?.splitCamera;
+  if (!camera) return undefined;
+  return Object.freeze({
+    camera: Object.freeze({ ...camera, viewProjectionMatrix: Object.freeze(Array.from(camera.viewProjectionMatrix)) }),
+    fits: Object.freeze(fits.map(fit => Object.freeze({
+      index: fit.index, splitNear: fit.splitNear!, splitFar: fit.splitFar, blendStart: fit.blendStart,
+      texelWorld: fit.texelWorld, atlas: Object.freeze([0, 0, 1, 1] as const),
+      drawViewProjection: Object.freeze(Array.from(fit.drawViewProjection)),
+      viewProjection: Object.freeze(Array.from(fit.viewProjection))
+    })))
+  });
+}
+
 /** Latest observed shadow frame for the C-31 `shadows` diagnostics section. */
 export interface Prd02ShadowDiagnostics {
   readonly variancePassCount?: number;
   readonly shadows: readonly {
     readonly light: string;
     readonly filter: string;
+    readonly filterVersion?: "6.1";
+    readonly radius?: number;
+    readonly taps?: number;
+    readonly maxRadius?: number;
+    readonly blockerTaps?: number;
+    readonly lightSize?: number;
+    readonly fallbackTaps?: number;
+    readonly fallbackReceivers?: readonly string[];
+    readonly fallback?: string;
     readonly blurSamples?: number;
     readonly casterVariants: readonly string[];
     readonly sampled: boolean;
@@ -30,6 +56,10 @@ export interface Prd02ShadowDiagnostics {
     readonly camera?: { readonly near?: number; readonly far?: number; readonly fov?: number; readonly width: number; readonly height: number; readonly clamped?: boolean };
     /** Sun row only: cascades fitted this frame. */
     readonly cascadeCount?: number;
+    readonly requestedCascadeCount?: number;
+    readonly resolvedCascadeCount?: number;
+    readonly cascadeReductionReason?: string;
+    readonly cascadeFrame?: ReturnType<typeof cascadeSnapshot>;
     /** Sun row only (SI-5): cascade indices allocated but not redrawn because no receiver can select them (PRD-2 WP-7). */
     readonly skippedCascades?: readonly number[];
   }[];
@@ -60,7 +90,9 @@ export function prd02ShadowSystemDiagnostics(
   reused = false
 ): Prd02ShadowDiagnostics {
   const diag = system.diagnostics();
-  const first = system.cascadeFits()[0];
+  const fits = system.cascadeFits();
+  const first = fits[0];
+  let snapshot: ReturnType<typeof cascadeSnapshot>;
   return {
     variancePassCount: reused ? 0 : diag.variancePassCount,
     shadows: [
@@ -68,22 +100,32 @@ export function prd02ShadowSystemDiagnostics(
         light: "sun",
         receiver: { intensity: config.strength, bias: config.autoBias ? undefined : config.bias, normalBias: config.normalBias, normalBiasUnits: config.normalBiasUnits ?? "texel" },
         ...(first ? { camera: { near: first.near, far: first.far, width: config.mapSize, height: config.mapSize, clamped: config.mapSizeClamped ?? false } } : {}),
-        filter: config.filter,
+        filterVersion: "6.1",
+        ...sunShadowFilter(config),
         ...(config.filter === "vsm" ? { blurSamples: config.variance?.blurSamples ?? 7 } : {}),
         casterVariants: diag.casterVariants,
         sampled: rendered && diag.cascadeCount > 0,
         cascadeCount: diag.cascadeCount,
+        requestedCascadeCount: config.requestedCascadeCount ?? config.cascades,
+        resolvedCascadeCount: diag.cascadeCount,
+        cascadeReductionReason: diag.cascadeCount === 0 ? "no-sun" : config.cascadeReductionReason,
+        get cascadeFrame() { return snapshot ??= cascadeSnapshot(fits); },
         skippedCascades: [...diag.skippedCascades]
       },
-      ...Array.from({ length: diag.localLights }, (_, i) => ({
-        light: `local-${i}`,
-        receiver: localReceiver(localLights.get(system)?.[diag.slots[i]?.lightIndex ?? i]),
-        ...(diag.slots[i] ? { camera: localCamera(diag.slots[i]!) } : {}),
-        filter: diag.localVariance[i] ? "vsm" : "pcf",
-        ...(diag.localVariance[i] ? { blurSamples: diag.localVariance[i]!.blurSamples } : {}),
-        casterVariants: diag.casterVariants,
-        sampled: rendered
-      }))
+      ...Array.from({ length: diag.localLights }, (_, i) => {
+        const light = localLights.get(system)?.[diag.slots[i]?.lightIndex ?? i];
+        const { code: _code, ...kernel } = localShadowFilter(light?.localShadow);
+        return {
+          light: `local-${i}`,
+          receiver: localReceiver(light),
+          ...(diag.slots[i] ? { camera: localCamera(diag.slots[i]!) } : {}),
+          filterVersion: "6.1" as const,
+          ...kernel,
+          ...(diag.localVariance[i] ? { filter: "vsm", blurSamples: diag.localVariance[i]!.blurSamples } : {}),
+          casterVariants: diag.casterVariants,
+          sampled: rendered
+        };
+      })
     ],
     droppedFeatures: config.mapSizeClamped ? [...diag.droppedFeatures, "shadow.mapSize.clamped:sun"] : diag.droppedFeatures
   };

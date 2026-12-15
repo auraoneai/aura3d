@@ -247,3 +247,9 @@ export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSou
 export type { AuraLineNodes } from "../agent-api/nodes/lines.js";
 export { clips, materials, type MaterialBindings } from "@aura3d/assets/browser";
 export type { NativeImageParser } from "@aura3d/assets/importers";
+
+export { probes, lighting } from "../agent-api/index.js";
+export type {
+  AuraIrradianceVolumeOptions, AuraProbeNode, AuraReflectionProbeOptions, ProbeCubeSource, ProbeCubeReadback,
+  ProbeSceneCapture, SceneLightmapOptions, LightmapComputeDevice, ProgressiveLightmap
+} from "../agent-api/index.js";

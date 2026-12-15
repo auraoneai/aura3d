@@ -19,7 +19,8 @@ export { evaluateSH9Irradiance };
  * this corrected implementation.
  */
 export function projectCubeToSH9(faces: readonly Float32Array[], faceSize: number): Float32Array {
-  const out = new Float32Array(27);
+  const out = new Float64Array(27);
+  let totalWeight = 0;
   const step = 2 / faceSize;
   for (let f = 0; f < 6; f += 1) {
     const face = faces[f];
@@ -35,17 +36,19 @@ export function projectCubeToSH9(faces: readonly Float32Array[], faceSize: numbe
         const len = Math.hypot(dx, dy, dz);
         const weight = 4 / (len * len * len * faceSize * faceSize);
         const i = (y * faceSize + x) * 4;
+        totalWeight += weight;
         accumulateBasis(out, dx / len, dy / len, dz / len, face[i]!, face[i + 1]!, face[i + 2]!, weight);
       }
     }
   }
-  return out;
+  const normalization = totalWeight > 0 ? 4 * Math.PI / totalWeight : 0;
+  return Float32Array.from(out, value => value * normalization);
 }
 
 // GL cube-face basis shared with the prefilter/samplers (02 IBL fix).
 const FACE_BASIS = CUBE_FACE_BASIS;
 
-function accumulateBasis(out: Float32Array, x: number, y: number, z: number, r: number, g: number, b: number, w: number): void {
+function accumulateBasis(out: Float64Array, x: number, y: number, z: number, r: number, g: number, b: number, w: number): void {
   const basis = [
     0.282095,
     -0.488603 * y,
@@ -156,7 +159,8 @@ export function projectEquirectToSH9(
 /** Cosine convolution: multiply band l by A_l = {π, 2π/3, π/4}[l]. */
 export function convolveSH9Irradiance(radiance: Float32Array): Float32Array {
   const bandScale = [Math.PI, (2 * Math.PI) / 3, Math.PI / 4];
-  const out = new Float32Array(27);
+  const out = new Float64Array(27);
+  let totalWeight = 0;
   for (let i = 0; i < 9; i += 1) {
     const l = i === 0 ? 0 : i < 4 ? 1 : 2;
     const s = bandScale[l]!;

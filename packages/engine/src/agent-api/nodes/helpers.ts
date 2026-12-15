@@ -737,9 +737,12 @@ export function liveAxes(app: Pick<AuraApp, "nodes">, options: Parameters<typeof
 
 /** `helpers.*` namespace (SC-03): line glyphs and shaded inspection meshes. */
 export const helpers = {
-  /** Read the current camera and ShadowSystem.cascadeFits() after each frame. Empty frames draw nothing. */
-  cascades(app: Pick<AuraApp, "nodes" | "onFrame">, frame: () => CascadeDebugFrame | undefined, options: AuraDynamicHelperOptions = {}) {
-    return dynamic(app, () => build("cascades", cascadeGlyph(frame())), options);
+  /** Follow this app's resolved sun frame, or an explicit debug source. */
+  cascades(app: Pick<AuraApp, "nodes" | "onFrame"> & Partial<Pick<AuraApp, "lighting">>,
+    frame?: (() => CascadeDebugFrame | undefined) | AuraDynamicHelperOptions, options: AuraDynamicHelperOptions = {}) {
+    const read = typeof frame === "function" ? frame
+      : () => app.lighting?.diagnostics().shadows.find(row => row.light === "sun")?.cascadeFrame;
+    return dynamic(app, () => build("cascades", cascadeGlyph(read())), typeof frame === "function" ? options : frame ?? options);
   },
   axes,
   grid,

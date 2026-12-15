@@ -1,3 +1,6 @@
+import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
+import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
+import { applyOutputGlsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
 import { readOutputCode, DISPLAY_TRANSFER_GLSL, MATERIAL_NOISE_GLSL } from "../output/materialOutput";
 /**
  * `program/ProgramGenerator.ts` (PRD-01 §6.4, §8.1, §8.5, §8.7) — C-02 real impl.
@@ -852,7 +855,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   // #1225: a draw with a bound forward shadow map (cascades > 0) scales the
   // shadow-casting light by the legacy forward shadow factor.
   const shadowed = forwardShadowReceive(f);
-  const shadowCall = forwardContactHardening(f) ? "a3dForwardLightShadowPcss" : "a3dForwardLightShadow";
+  const shadowCall = f.shadows.cascades > 1 ? "a3dCascadeVisibility" : forwardContactHardening(f) ? "a3dForwardLightShadowPcss" : "a3dForwardLightShadow";
   const contactShadowed = f.lighting === "lit" && f.pass === "forward" && f.shadows.contact;
   const pointShadowed = f.features[LEGACY_POINT_SHADOW_FEATURE] === true;
   const spotShadowed = f.features[LEGACY_SPOT_SHADOW_FEATURE] === true;
@@ -875,10 +878,30 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "      vec3 a3dRectRight = a3dRectRightRaw / max(length(a3dRectRightRaw), 0.00001);",
     "      vec3 a3dRectUp = a3dRectUpRaw / max(length(a3dRectUpRaw), 0.00001);",
     "      vec2 a3dRectDimensions = max(a3dRectSize.xy, vec2(0.0));",
-    "      float a3dRectSampleArea = a3dRectDimensions.x * a3dRectDimensions.y * 0.25;",
-    "      for (int a3dRectSample = 0; a3dRectSample < 4; ++a3dRectSample) {",
-    "        vec2 a3dRectSign = vec2((a3dRectSample == 0 || a3dRectSample == 2) ? -1.0 : 1.0, a3dRectSample < 2 ? -1.0 : 1.0);",
-    "        vec3 a3dRectSamplePosition = a3dRectPosition.xyz + 0.28867513459 * (a3dRectRight * a3dRectDimensions.x * a3dRectSign.x + a3dRectUp * a3dRectDimensions.y * a3dRectSign.y);",
+    // Integrate in asinh coordinates centred on the mirror ray. Every cell
+    // uses two Gauss nodes per axis, with the exact coordinate Jacobian.
+    "      vec3 rectDelta = a3dRectPosition.xyz - v_worldPosition;",
+    "      float rectPlane = dot(rectDelta, a3dRectNormal);",
+    "      if (a3dRectUpData.w <= 0.5 && rectPlane >= 0.0) continue;",
+    "      vec3 rectRay = reflect(-V, N);",
+    "      float rectDen = dot(rectRay, a3dRectNormal);",
+    "      float rectT = rectPlane * rectDen > 0.0 ? abs(rectPlane) / max(abs(rectDen), 0.00001) : 0.0;",
+    "      vec3 rectHit = rectT * rectRay - rectDelta;",
+    "      vec2 rectHalf = 0.5 * a3dRectDimensions;",
+    "      vec2 rectFocus = clamp(vec2(dot(rectHit, a3dRectRight), dot(rectHit, a3dRectUp)), -rectHalf, rectHalf);",
+    "      float rectScale = max(0.00001, abs(rectPlane) * min(1.0, 2.0 * material.roughness * material.roughness * max(0.08, dot(N,V))));",
+    "      vec2 rectStart = -asinh((rectHalf + rectFocus) / rectScale);",
+    "      vec2 rectExtent = asinh((rectHalf - rectFocus) / rectScale) - rectStart;",
+    `      ivec2 rectCells = ivec2(clamp(ceil(rectExtent / ${RECT_CELL_SPAN}), vec2(1.0), vec2(${RECT_MAX_CELLS}.0)));`,
+    "      vec2 rectStep = rectExtent / vec2(rectCells);",
+    "      for (int a3dRectSample = 0; a3dRectSample < 4 * rectCells.x * rectCells.y; ++a3dRectSample) {",
+    "        int rectCell = a3dRectSample / 4;",
+    "        vec2 a3dRectSign = vec2((a3dRectSample & 1) == 0 ? -1.0 : 1.0, (a3dRectSample & 2) == 0 ? -1.0 : 1.0);",
+    "        vec2 rectQ = rectStart + (vec2(rectCell % rectCells.x, rectCell / rectCells.x) + 0.5 + 0.28867513459 * a3dRectSign) * rectStep;",
+    "        vec2 rectCoord = rectFocus + rectScale * sinh(rectQ);",
+    "        vec2 rectWeight = rectScale * cosh(rectQ) * rectStep;",
+    "        float a3dRectSampleArea = rectWeight.x * rectWeight.y * 0.25;",
+    "        vec3 a3dRectSamplePosition = a3dRectPosition.xyz + a3dRectRight * rectCoord.x + a3dRectUp * rectCoord.y;",
     "        vec3 a3dRectToSample = a3dRectSamplePosition - v_worldPosition;",
     "        float a3dRectDistance = length(a3dRectToSample);",
     "        L = a3dRectDistance > 0.0001 ? a3dRectToSample / a3dRectDistance : -a3dRectNormal;",
@@ -1152,8 +1175,8 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       else body.push("#if defined(A3D_ENV_SAMPLE)\n  vec3 a3dLobeIrradiance = a3dEnvIrradiance;\n#elif defined(LIGHT_HEMISPHERE)\n  vec3 a3dLobeIrradiance = a3dProcIrradiance;\n#elif defined(A3D_LOCAL_DIFFUSE_IRRADIANCE)\n  vec3 a3dLobeIrradiance = a3dVolumeOnly;\n#else\n  vec3 a3dLobeIrradiance = vec3(0.0);\n#endif");
       if (defines.A3D_LOBE_DIFFUSE_TRANSMISSION) {
         if (prd02IblReplacesIndirect) {
-          body.push("  vec3 a3dBackEnvIrradiance = a3dSH9Irradiance(a3dRotateY(-N, u_envRotation)) * u_envDiffuseIntensity;");
-          body.push("  vec3 a3dBackHemi = mix(u_hemiGround, u_hemiSky, dot(-N, u_hemiDirection) * 0.5 + 0.5);");
+          body.push("  vec3 a3dBackEnvIrradiance = a3dSH9Irradiance(mat3(u_envOrientation) * (-N)) * u_envDiffuseIntensity;");
+          body.push("  vec3 a3dBackHemi = a3dFoldedSH9(-N, u_lightSH) + mix(u_hemiGround, u_hemiSky, dot(-N, u_hemiDirection) * 0.5 + 0.5);");
           body.push("  vec3 a3dBackAmbientExitRadiance = u_ambientIrradiance + a3dBackHemi * RECIPROCAL_PI;");
         } else {
           body.push("  vec3 a3dBackAmbientExitRadiance = u_environmentColor * u_environmentIntensity * RECIPROCAL_PI;");
@@ -1249,8 +1272,8 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(lit && f.shadows.contact ? [CONTACT_SHADOW_MASK_GLSL] : []),
     ...(lit && (defines.A3D_LEGACY_POINT_SHADOW || defines.A3D_LEGACY_SPOT_SHADOW)
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
-    ...(forwardShadowReceive(f) ? [SHADOW_FORWARD_CHUNK_GLSL] : []),
-    ...(forwardContactHardening(f) ? [SHADOW_CONTACT_HARDENING_CHUNK_GLSL] : []),
+    ...(forwardShadowReceive(f) ? [cascadeReceiverGlsl(f.shadows.cascades,
+      SHADOW_FORWARD_CHUNK_GLSL + (forwardContactHardening(f) ? SHADOW_CONTACT_HARDENING_CHUNK_GLSL : ""), forwardContactHardening(f))] : []),
     ...(forwardLocalShadowReceive(f) ? [f.features["a3d.varianceAtlas"] === true ? SHADOW_VARIANCE_ATLAS_GLSL : SHADOW_LOCAL_CHUNK_GLSL] : []),
     ...(f.fog !== "none" ? [FOG_DEFAULT_CHUNK_GLSL] : []),
     ...(outputSrgb && outputPolicy % 3 === 2 ? [MATERIAL_NOISE_GLSL] : []),
@@ -1264,7 +1287,7 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
   vec3 globalRadiance = vec3(0.0);
 #ifdef A3D_ENV_SAMPLE
   ${prd02IblReplacesIndirect
-    ? "globalRadiance = textureLod(u_envSpecular, a3dRotateY(direction, u_envRotation), a3dRoughnessToLod(roughness)).rgb * u_envSpecularIntensity;"
+    ? "globalRadiance = a3dProbeRadiance(direction, roughness);"
     : "globalRadiance = a3dSampleEnvironment(direction, roughness * 8.0);"}
 #endif
 #ifdef LIGHT_HEMISPHERE
@@ -1701,7 +1724,8 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   const vertex = vertexSource(f, contributions, defines, marker);
   const fragment =
     f.pass === "forward"
-      ? forwardFragmentSource(f, contributions, defines, marker, fragmentState, lobes, prd02IblReplacesIndirect, e3Conjunction)
+      ? applyOutputGlsl(forwardFragmentSource(f, contributions, defines, marker, fragmentState, lobes, prd02IblReplacesIndirect, e3Conjunction),
+        outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "glsl"))
       : depthFragmentSource(f, defines, marker);
   const generated: GeneratedProgram = { key, vertex, fragment, defines, descriptor };
   // 4.7.x selective bloom: record producer provenance while the ordinary

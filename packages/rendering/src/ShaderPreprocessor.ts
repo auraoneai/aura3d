@@ -1,6 +1,7 @@
 export interface ShaderPreprocessOptions {
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
   readonly includes?: ReadonlyMap<string, string>;
+  readonly wgslIncludes?: ReadonlyMap<string, string>;
 }
 
 export interface ShaderSourceMapEntry {

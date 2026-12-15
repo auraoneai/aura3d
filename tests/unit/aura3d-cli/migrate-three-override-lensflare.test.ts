@@ -74,3 +74,11 @@ describe("codemod: light.shadow.radius → shadow.softness (5.7.0)", () => {
     expect(rows.find((r) => r.construct === "LightShadow.radius")?.mapping).toBe("approximate");
   });
 });
+
+it("emits a single explicit PCF compatibility notice for the deprecated soft mode", () => {
+  const { code, rows } = emitMigratedSource(`import { PCFSoftShadowMap } from "three";
+renderer.shadowMap.type = PCFSoftShadowMap;
+other.shadowMap.type = THREE.PCFSoftShadowMap;`);
+  expect(rows.filter(row => row.construct === "PCFSoftShadowMap")).toHaveLength(1);
+  expect(code).toContain('shadow: { filter: "pcf", softness: 1.5 }');
+});

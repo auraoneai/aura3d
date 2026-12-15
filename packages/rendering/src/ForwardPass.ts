@@ -1,3 +1,4 @@
+import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
 import { MATERIAL_OUTPUT, materialOutputCode } from "./output/materialOutput";
 import { remapDepthCompare, resolveDepthDrawState, type DepthConvention } from "./DepthConvention";
@@ -51,7 +52,7 @@ import { type RenderItem } from "./contracts/renderItem";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
 import { VertexFormat } from "./VertexFormat";
-import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
+import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
@@ -1005,6 +1006,7 @@ export interface ForwardPassOptions {
     readonly onUnsupported: (issue: PhotometricProfileIssue) => void;
   };
   /** Internal renderer-owned pool for WebGPU clustered-forward light textures. */
+  readonly clusteredLighting?: ClusteredForwardLightingOptions;
   readonly clusteredLightingPool?: ClusteredForwardTexturePool;
   /** Internal per-view projected-light admission, cache and frame leases. */
   readonly projectedSpotFrame?: ForwardProjectedSpotFrame;
@@ -1114,6 +1116,8 @@ export interface EnvironmentLightingOptions {
   readonly environmentMapIntensity?: number;
   readonly environmentMapSpecularIntensity?: number;
   readonly environmentMapRotation?: number;
+  readonly environmentOrientation?: import("@aura3d/scene").EnvironmentRotation;
+  readonly environmentProbeBlend?: { readonly next: EnvironmentProbe; readonly weight: number };
   readonly environmentMapMipCount?: number;
   readonly environmentMapEncoding?: "srgb" | "rgbe" | "linear";
   readonly environmentBrdfLutTexture?: TextureBinding;
@@ -1131,6 +1135,7 @@ export interface EnvironmentLightingOptions {
    * binds the pair to `u_hemiSky`/`u_hemiGround`/`u_hemiDirection`, which the chunk evaluates per normal.
    */
   readonly hemisphere?: {
+    readonly probeSH?: Float32Array;
     readonly sky: readonly [number, number, number];
     readonly ground: readonly [number, number, number];
     readonly direction: readonly [number, number, number];
@@ -1276,6 +1281,7 @@ export function forwardShadedLights(
 }
 
 export interface ForwardShadowCascadeOptions {
+  readonly blendStart?: number;
   readonly index: number;
   readonly near: number;
   readonly far: number;
@@ -1717,7 +1723,11 @@ export class ForwardPass extends BaseRenderPass {
       timeSeconds: this.options.timeSeconds ?? 0, viewProjectionMatrix: this.options.cameraViewProjectionMatrix ?? identityMatrix(), frame: this.options.frameContext };
     this.beginFramePools(context.device);
     try {
-      this.clusteredLighting = resolveForwardClusteredLighting(this.shadedLights(), context.width, context.height, this.options.cameraViewProjectionMatrix, this.options.clusteredLightingPool);
+      this.clusteredLighting = resolveForwardClusteredLighting(this.shadedLights(), context.width, context.height, this.options.cameraViewProjectionMatrix, this.options.clusteredLightingPool, {
+        ...this.options.clusteredLighting,
+        observerPosition: this.options.cameraPosition,
+        zeroToOne: (this.options.projectionClipRange ?? this.options.frameContext?.camera?.depth?.clipRange) === "zero-to-one"
+      });
       const flags = rendererQrFlags(context.device);
       if (!preflight && qrGeneratedProgramsOn(flags)) {
         const auraFrame = rendererAuraFrame(context.device, flags);
@@ -2163,6 +2173,10 @@ export class ForwardPass extends BaseRenderPass {
     const clipping = resolveForwardClipping(item, this.options, device);
     assertForwardClippingSupported(item, clipping, { flags: rendererQrFlags(device), cameraViewMatrix: this.spriteFrameCamera?.view ?? this.options.cameraViewMatrix, shaderLibrary: this.shaderLibrary });
     const advancedLighting = advancedLightingItemBinding(item, this.options.frameContext, { deferLightmapContentCheck: true });
+    const graphProbeGrid = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphUsesProbeGrid;
+    if (graphProbeGrid && advancedLighting?.kind !== "probe-grid") {
+      throw new RenderDeviceError("lightProbeGrid requires an attached grid", "ADVANCED_LIGHTING_RESOURCE_UNAVAILABLE", {});
+    }
     if (advancedLighting) {
       if (prd02ItemIrradianceBindings(item, device)) throw new RenderDeviceError("An item cannot combine advanced and volume diffuse lighting", "ADVANCED_LIGHTING_SOURCE_CONFLICT", {});
       if (advancedLighting.kind === "lightmap") {
@@ -2304,7 +2318,7 @@ export class ForwardPass extends BaseRenderPass {
       && !PortableShaderMaterial.hasGraphClippingContract(baseMaterial, shader.label)) {
       throw new RenderDeviceError("Clipping requires a generated forward shader", "FORWARD_CLIPPING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
     }
-    if (advancedLighting && !generated) throw new RenderDeviceError("Advanced lighting requires a generated lit physical program", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
+    if (advancedLighting && !generated && !graphProbeGrid) throw new RenderDeviceError("Advanced lighting requires a generated lit physical program", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", { material: baseMaterial.name });
     if (!generated && litPhysical && hasLiveDiffuseTransmission(material)) {
       throw new RenderDeviceError("Diffuse transmission requires the generated physical receiver", "GENERATED_DIFFUSE_TRANSMISSION_LOBE_UNAVAILABLE", { material: baseMaterial.name });
     }
@@ -2501,6 +2515,7 @@ export class ForwardPass extends BaseRenderPass {
       uniforms,
       this.contactMaskScope
     );
+    if (shader.reflection.uniforms.has("u_csmFar")) applyGeneratedCascadeUniforms(this.options, item, uniforms);
     if (graphContactIndex >= 0 && ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowLightIndex"]
       .some((name) => !shader.reflection.uniforms.has(name))) {
       throw new RenderDeviceError("The selected graph shader lacks the contact shadow contract", "GRAPH_CONTACT_SHADOW_CONTRACT", { material: baseMaterial.name });
@@ -2726,7 +2741,7 @@ export class ForwardPass extends BaseRenderPass {
           const current = advancedLightingItemBinding(item, this.options.frameContext);
           if (!current) throw new RenderDeviceError("Advanced lighting disappeared during draw", "ADVANCED_LIGHTING_RESOURCE_CHANGED", {});
           for (const [name, value] of Object.entries(advancedLightingFeatures(current))) {
-            if (this.lastProgramFeatures?.features[name] !== value) {
+            if (!graphProbeGrid && this.lastProgramFeatures?.features[name] !== value) {
               throw new RenderDeviceError("Advanced lighting changed after shader selection", "ADVANCED_LIGHTING_RESOURCE_CHANGED", { name });
             }
           }
@@ -3300,6 +3315,8 @@ export class ForwardPass extends BaseRenderPass {
         ? this.shaderLibrary.compileVariant(key, material.shaderVariant, options)
         : this.shaderLibrary.compileSource(key, options);
       module = new ShaderModule(specializeForwardLights(source, photometric, projections, tiled));
+      const variantName = key === material.shaderKey ? material.shaderVariant : undefined;
+      moduleDependencies.set(module, { key, variantName, revision: this.shaderLibrary.programRevision(key, variantName) });
       shaderCache.set(cacheKey, module);
     }
     const shader = module.compile(device);
@@ -3338,7 +3355,8 @@ export class ForwardPass extends BaseRenderPass {
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
-    const key = input && [...input, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
+    const outputHook = this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
+    const key = input && [...input, outputHook, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
       forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
       options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
       options.environmentLighting?.environmentMapTexture?.texture !== undefined,
@@ -3349,7 +3367,8 @@ export class ForwardPass extends BaseRenderPass {
       const cached = memo?.get(effective);
       if (cached && sameForwardFeatureInputs(cached.key, key)) return cached.features;
     }
-    const features = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    const base = this.computeProgramFeatures(material, device, flags, tier, item, clipping, photometric, projected);
+    const features = outputHook ? { ...base, features: { ...base.features, [OUTPUT_HOOK_FEATURE]: outputHook } } : base;
     if (key && effective) {
       if (!memo) forwardFeatureMemo.set(device, memo = new WeakMap());
       memo.set(effective, { key, features });
@@ -3782,14 +3801,16 @@ export function forwardFogMode(fog: ForwardPassOptions["environmentFog"]): Progr
  * FORWARD_DIRECT_LIGHT_CAPACITY lights the axes report clustered regardless.
  */
 export function forwardPassFeatureAxes(
-  options: Pick<ForwardPassOptions, "lights" | "shadowMap" | "environmentLighting" | "environmentFog">,
+  options: Pick<ForwardPassOptions, "lights" | "shadowMap" | "environmentLighting" | "environmentFog" | "clusteredLighting">,
   clustered: boolean
 ): Pick<ProgramFeatures, "lights" | "shadows" | "environment" | "fog"> {
   let directional = 0;
   let point = 0;
   let spot = 0;
   let rect = 0;
-  for (const light of options.lights ?? []) {
+  const visible = !clustered && options.clusteredLighting && options.lights && options.lights.length > FORWARD_DIRECT_LIGHT_CAPACITY
+    ? LightUniforms.packWithSelection(options.lights).selected.map(entry => entry.light) : options.lights;
+  for (const light of visible ?? []) {
     if (light.kind === "directional") directional += 1;
     else if (light.kind === "point") point += 1;
     else if (light.kind === "spot") spot += 1;
@@ -3824,6 +3845,8 @@ export function forwardPassFeatureAxes(
 export { SkinningPaletteUploadManager, releaseMorphScratchGeometry } from "./forward/Deform.js";
 export { ensureMorphTargetTexture, releaseMorphTargetTexture, morphTextureDiagnostics } from "./shaders/deform/forwardFeature.js";
 
+const moduleDependencies = new WeakMap<ShaderModule, { key: string; variantName?: string; revision: number }>();
+
 interface ShaderCacheRecord {
   revision: number;
   readonly modules: Map<string, ShaderModule>;
@@ -3841,8 +3864,12 @@ function getForwardPassShaderCache(device: RenderDevice, library: ShaderLibrary)
     record = { revision, modules: new Map<string, ShaderModule>() };
     libraryCaches.set(library, record);
   } else if (record.revision !== revision) {
-    for (const module of record.modules.values()) module.dispose();
-    record.modules.clear();
+    for (const [id, module] of record.modules) {
+      const dep = moduleDependencies.get(module);
+      if (dep && dep.revision === library.programRevision(dep.key, dep.variantName)) continue;
+      module.dispose();
+      record.modules.delete(id);
+    }
     record.revision = revision;
   }
   return record.modules;
@@ -4617,6 +4644,33 @@ const GRAPH_EMPTY_CASCADE_TEXTURES = Array.from({ length: 4 }, (_, index) => new
   sampler: new Sampler({ minFilter: "nearest", magFilter: "nearest" }), expectedDimension: "2d"
 }));
 
+/** Directional filters share one kernel and differ in their light-space conversions. */
+function applyGeneratedCascadeUniforms(options: ForwardPassOptions, item: RenderItem, uniforms: Map<string, UniformValue>): void {
+  const cascades = options.shadowMap?.cascades;
+  if (!cascades || cascades.length < 2 || cascades.length > 4)
+    throw new RenderDeviceError("Missing directional cascade maps", "SHADOW_CASCADE_BINDING_INVALID");
+  const far = new Float32Array(4), start = new Float32Array(4), normal = new Float32Array(4);
+  const radius = new Float32Array(4), matrices = new Float32Array(64);
+  for (const [index, split] of cascades.entries()) {
+    const map = split.shadowMap;
+    far[index] = split.far;
+    start[index] = split.blendStart ?? split.far;
+    normal[index] = map.normalBias ?? 0;
+    radius[index] = map.pcss?.radiusPerDepth ?? 0;
+    matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
+    uniforms.set(index ? `u_csmMap${index}` : "u_shadowMapTexture", map.texture);
+  }
+  const view = options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix;
+  uniforms.set("u_csmDepth", view && view.length === 16 && isFiniteArrayLike(view)
+    ? [-view[2]!, -view[6]!, -view[10]!, -view[14]!] : [0, 0, 0, options.cameraPosition ? 0 : -1]);
+  uniforms.set("u_shadowMapMatrix", matrices.subarray(0, 16));
+  uniforms.set("u_csmFar", far);
+  uniforms.set("u_csmStart", start);
+  uniforms.set("u_csmNormal", normal);
+  uniforms.set("u_csmRadius", radius);
+  uniforms.set("u_csmMatrices", matrices);
+}
+
 /** Per-fragment graph cascade packet. Every map retains its own filter and
  * bias, and disabled receivers get zero cascades and safe fallback textures. */
 function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem, device: RenderDevice, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>): void {
@@ -4652,7 +4706,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
     splits[index] = cascade.far;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
     params.set([strength, bias, slopeBias, normalBias], index * 4);
-    texels.set([texel[0]!, texel[1]!, kernel.samples.length, 0], index * 4);
+    texels.set([texel[0]!, texel[1]!, kernel.samples.length, cascade.blendStart ?? cascade.far], index * 4);
     samples.set(packed, index * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
     uniforms.set(`u_graphCascadeTexture${index}`, texture);
     previousFar = cascade.far;
@@ -5359,6 +5413,9 @@ export function applyPrd02EnvironmentUniforms(
     // EnvironmentLightingOptions rotation is in turns (indirect_default);
     // the PRD-02 chunk's u_envRotation is radians.
     rotation: (env?.environmentMapRotation ?? 0) * Math.PI * 2,
+    orientation: env?.environmentOrientation,
+    blend: env?.environmentProbeBlend,
+    localCube: probe !== sceneProbe,
     diffuseIntensity: knobDiffuse * materialMultiplier,
     specularIntensity: knobSpecular * materialMultiplier
   });
@@ -5381,7 +5438,7 @@ export function applyPrd02EnvironmentUniforms(
  */
 export function prd02AmbientAndHemisphere(env: EnvironmentLightingOptions): {
   readonly ambient: { readonly color: readonly [number, number, number]; readonly intensity: number };
-  readonly hemisphere?: { readonly sky: readonly [number, number, number]; readonly ground: readonly [number, number, number]; readonly intensity: number; readonly direction: readonly [number, number, number] };
+  readonly hemisphere?: { readonly probeSH?: Float32Array; readonly sky: readonly [number, number, number]; readonly ground: readonly [number, number, number]; readonly intensity: number; readonly direction: readonly [number, number, number] };
 } {
   const hemi = env.hemisphere;
   if (!hemi) return { ambient: { color: env.color, intensity: env.intensity } };
@@ -5393,7 +5450,7 @@ export function prd02AmbientAndHemisphere(env: EnvironmentLightingOptions): {
   }
   return {
     ambient: { color: rest, intensity: 1 },
-    hemisphere: { sky: hemi.sky, ground: hemi.ground, intensity: 1, direction: hemi.direction }
+    hemisphere: { ...hemi, intensity: 1 }
   };
 }
 

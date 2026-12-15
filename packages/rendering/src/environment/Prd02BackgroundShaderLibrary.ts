@@ -43,7 +43,7 @@ uniform samplerCube u_environmentBackgroundCubeTexture;
 uniform float u_environmentBackgroundProjection;
 uniform vec4 u_environmentGround;
 uniform float u_environmentGroundRadius;
-uniform float u_environmentBackgroundRotation;
+uniform mat4 u_environmentBackgroundOrientation;
 uniform float u_environmentBackgroundIntensity;
 uniform float u_environmentBackgroundEncoding;
 uniform float u_environmentBackgroundLod;
@@ -57,13 +57,7 @@ vec2 a3dBackgroundEquirectUv(vec3 direction) {
   float v = acos(clamp(d.y, -1.0, 1.0)) / 3.14159265359;
   return vec2(fract(u), clamp(v, 0.0, 1.0));
 }
-vec3 a3dRotateBackgroundDirection(vec3 direction, float rotation) {
-  float angle = rotation * 6.28318530718;
-  float c = cos(angle);
-  float s = sin(angle);
-  vec3 d = normalize(direction);
-  return normalize(vec3(c * d.x - s * d.z, d.y, s * d.x + c * d.z));
-}
+
 vec3 a3dBackgroundDirectionFromNdc(vec2 ndc) {
   vec4 nearPoint = u_environmentBackgroundInverseViewProjection * vec4(ndc, -1.0, 1.0);
   vec4 farPoint = u_environmentBackgroundInverseViewProjection * vec4(ndc, 1.0, 1.0);
@@ -103,7 +97,7 @@ vec3 a3dBackgroundEncodeOutput(vec3 linearColor) {
   return mix(color, srgb, step(0.5, u_outputColorSpace));
 }
 void main() {
-  vec3 direction = a3dRotateBackgroundDirection(a3dBackgroundDirectionFromNdc(v_backgroundNdc), u_environmentBackgroundRotation);
+  vec3 direction = mat3(u_environmentBackgroundOrientation) * a3dBackgroundDirectionFromNdc(v_backgroundNdc);
   vec4 encodedSample = vec4(0.0, 0.0, 0.0, 1.0);
   if (u_environmentBackgroundProjection > 1.5) {
     encodedSample = textureLod(u_environmentBackgroundCubeTexture, direction, u_environmentBackgroundLod);

@@ -1,3 +1,4 @@
+import { validateEnvironmentRotation } from "@aura3d/scene";
 import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { publishHelperPositions } from "../../contracts/liveLines.js";
@@ -1049,7 +1050,7 @@ export function createWorkerRootApp(
   };
   const lighting = {
     setEnvironmentIntensity(value: number) { finite(value, "setEnvironmentIntensity", 0); lightingMirror.setEnvironmentIntensity(value); queueAppCall("lighting.setEnvironmentIntensity", [value]); },
-    setEnvironmentRotation(radians: number) { finite(radians, "setEnvironmentRotation"); lightingMirror.setEnvironmentRotation(radians); queueAppCall("lighting.setEnvironmentRotation", [radians]); },
+    setEnvironmentRotation(radians: import("@aura3d/scene").EnvironmentRotation) { validateEnvironmentRotation(radians); lightingMirror.setEnvironmentRotation(radians); queueAppCall("lighting.setEnvironmentRotation", [radians]); },
     setEnvironment(texture, opts) { lightingMirror.setEnvironment(texture, opts); queueAppCall("lighting.setEnvironment", opts === undefined ? [texture] : [texture, opts]); },
     updateProbe(name: string) {
       if (typeof name !== "string" || !name.trim()) throw new RangeError("probe name must be nonempty");

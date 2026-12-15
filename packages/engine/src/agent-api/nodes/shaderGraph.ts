@@ -236,7 +236,7 @@ const TSL_TYPE: Partial<Record<TslType, ShaderGraphValueType>> = {
 };
 const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   add: "add", sub: "sub", mul: "mul", div: "div", min: "min", max: "max", pow: "pow",
-  dot: "dot", cross: "cross", distance: "distance", atan2: "atan2", step: "step", mod: "mod",
+  dot: "dot", cross: "cross", lightProbeGrid: "lightProbeGrid", distance: "distance", atan2: "atan2", step: "step", mod: "mod",
   sin: "sin", cos: "cos", tan: "tan", abs: "abs", sign: "sign", sqrt: "sqrt", exp: "exp", log: "log",
   fract: "fract", floor: "floor", ceil: "ceil", saturate: "saturate", oneMinus: "oneMinus", negate: "negate",
   normalize: "normalize", length: "length", mix: "mix", smoothstep: "smoothstep", clamp: "clamp", select: "select", lessThan: "less", greaterThan: "greater", equal: "equal",

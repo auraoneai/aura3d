@@ -53,8 +53,11 @@ vec3 a3dDirect(vec3 N, vec3 V, vec3 albedo, float roughness, vec3 worldPos) {
   int count = min(int(u_lightCount), 16);
   if (clustered) {
     vec2 grid = max(u_clusterGridSize, vec2(1.0));
-    ivec2 tile = clamp(ivec2(floor(gl_FragCoord.xy / max(u_clusterViewportSize / grid, vec2(1.0)))), ivec2(0), ivec2(grid) - ivec2(1));
-    clusterIndex = tile.y * int(grid.x) + tile.x;
+    ivec2 tile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / 64.0)), ivec2(0), ivec2(grid) - ivec2(1));
+    int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+    int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+    int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+    clusterIndex = clusterSlice * clusterPlane + tile.y * int(grid.x) + tile.x;
     count = min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64);
   }
   for (int i = 0; i < 64; ++i) {

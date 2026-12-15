@@ -877,7 +877,10 @@ void main() {
     shaded = mix(shaded, shaded * 0.72 + refractionRadiance, transmissionAmount * mix(0.08, 0.58, fallbackEnvironmentTransmissionEnergy));
   }
   ivec2 clusterTile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / vec2(64.0))), ivec2(0), ivec2(u_clusterGridSize) - ivec2(1));
-  int clusterIndex = clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
+  int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
+  int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
+  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterIndex = clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
   int count = u_clusteredLightEnabled > 0.5 ? min(int(texelFetch(u_clusterLightIndices, ivec2(0, clusterIndex), 0).g), 64) : min(int(u_lightCount), 16);
   for (int i = 0; i < 64; ++i) {
     if (i >= count) break;

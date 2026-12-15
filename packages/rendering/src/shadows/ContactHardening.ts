@@ -15,6 +15,8 @@ export interface ContactHardeningConfig {
   readonly lightSize: number;
   /** Smallest filter radius, in shadow-map texels: the softness of the edge at the contact point. Default 1. */
   readonly minRadiusTexels?: number;
+  readonly maxRadiusTexels?: number;
+  readonly economy?: boolean;
 }
 
 /** Largest filter and search radius, in shadow-map texels. 32 taps cover it with a per-pixel rotation. */
@@ -27,6 +29,7 @@ export interface ContactHardeningReceiver {
   /** Smallest and largest radius, in texels. */
   readonly minRadius: number;
   readonly maxRadius: number;
+  readonly economy?: boolean;
 }
 
 /**
@@ -44,6 +47,7 @@ export function contactHardeningReceiver(
   const depthRange = 2 / depthRow;
   const radiusPerDepth = (config.lightSize * depthRange) / (2 * texelWorld);
   if (!Number.isFinite(radiusPerDepth)) return undefined;
-  const minRadius = Math.min(CONTACT_HARDENING_MAX_RADIUS_TEXELS, Math.max(0.5, config.minRadiusTexels ?? 1));
-  return { radiusPerDepth, minRadius, maxRadius: CONTACT_HARDENING_MAX_RADIUS_TEXELS };
+  const maxRadius = Math.min(CONTACT_HARDENING_MAX_RADIUS_TEXELS, Math.max(0.5, config.maxRadiusTexels ?? 32));
+  const minRadius = Math.min(maxRadius, Math.max(0.5, config.minRadiusTexels ?? 1));
+  return { radiusPerDepth, minRadius, maxRadius, ...(config.economy ? { economy: true } : {}) };
 }

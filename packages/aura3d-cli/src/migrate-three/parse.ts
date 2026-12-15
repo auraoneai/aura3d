@@ -125,6 +125,7 @@ const LOADER_NAMES = new Set([
 export function parseThreeSource(source: string): ThreeConstruct[] {
   const constructs: ThreeConstruct[] = [];
   const lines = source.split("\n");
+  let legacySoftShadow = false;
   const seenLoaderTypes = new Set<string>();
   const callsByLine = new Map<number, NewCall[]>();
   for (const call of scanNewCalls(source)) {
@@ -170,6 +171,10 @@ export function parseThreeSource(source: string): ThreeConstruct[] {
       const name = m[1] ?? "";
       // Only a Scene qualifies: `mat.overrideMaterial = …` on an arbitrary object is not three's scene API.
       if (varTypes.get(name) === "Scene" || name === "scene") constructs.push({ construct: "Scene.overrideMaterial", line, args: "" });
+    }
+    if (!legacySoftShadow && /\bshadowMap\s*\.\s*type\s*=\s*(?:THREE\s*\.\s*)?PCFSoftShadowMap\b/.test(text.split("//")[0]!)) {
+      constructs.push({ construct: "PCFSoftShadowMap", line, args: "" });
+      legacySoftShadow = true;
     }
     for (const m of text.matchAll(SHADOW_RADIUS_WRITE)) {
       const rhs = text.slice((m.index ?? 0) + m[0].length).split(/[;,]/)[0]?.trim() ?? "";

@@ -11,7 +11,7 @@ import { TextureBinding } from "../TextureBinding";
 import { Sampler } from "../Sampler";
 import { buildNeutralRoomLegacyProbe, probeToEquirectTexture } from "../environment/probeBuild";
 import { isIterable } from "./RenderShared";
-import { Scene } from "@aura3d/scene";
+import { Scene, type EnvironmentRotation } from "@aura3d/scene";
 import { rendererQrFlags, rendererQrFlagsVersion, withRendererQrFlags } from "./FrameGraph";
 import { readPrd02KillSwitches } from "../passes/Prd02SubFlags";
 
@@ -39,7 +39,7 @@ type RenderSourceWithProbe = RenderSource & {
     readonly blurriness: number;
     readonly intensity: number;
     /** Independent background yaw in radians. Omit to follow the IBL yaw. */
-    readonly rotation?: number;
+    readonly rotation?: EnvironmentRotation;
   };
   /** Resolution intensities for the probe's IBL terms (defaults 1). */
   readonly environmentProbeDiffuseIntensity?: number;
@@ -52,7 +52,8 @@ type RenderSourceWithProbe = RenderSource & {
    * GU47 E-B: the frame's environment yaw (radians about +Y; `setEnvironmentRotation`, `setEnvironment({ rotationDeg })`,
    * the authored hdri `rotation`). Absent = unrotated.
    */
-  readonly environmentProbeRotation?: number;
+  readonly environmentProbeRotation?: EnvironmentRotation;
+  readonly environmentProbeBlend?: EnvironmentLightingOptions["environmentProbeBlend"];
 };
 
 /**
@@ -60,7 +61,8 @@ type RenderSourceWithProbe = RenderSource & {
  * `EnvironmentLightingOptions.environmentMapRotation` multiply by 2π). `undefined` when the source carries none.
  */
 function environmentProbeRotationTurns(source: RenderSource): number | undefined {
-  const radians = (source as RenderSourceWithProbe).environmentProbeRotation;
+  const rad = source.scene?.environment?.rotation ?? (source as RenderSourceWithProbe).environmentProbeRotation;
+  const radians = typeof rad === "number" ? rad : rad?.[1];
   return typeof radians === "number" && Number.isFinite(radians) ? radians / (2 * Math.PI) : undefined;
 }
 
@@ -71,7 +73,7 @@ function environmentProbeRotationTurns(source: RenderSource): number | undefined
 function probeBackgroundRotation(source: RenderSource, explicit: RenderSource["environmentBackground"]): number | undefined {
   if (typeof explicit === "object" && explicit.rotation !== undefined) return explicit.rotation;
   const radians = (source as RenderSourceWithProbe).environmentProbeBackgroundOptions?.rotation;
-  if (radians !== undefined) return radians / (2 * Math.PI);
+  if (radians !== undefined) return (typeof radians === "number" ? radians : radians[1]) / (2 * Math.PI);
   return environmentProbeRotationTurns(source) ?? (typeof explicit === "object" ? undefined : 0);
 }
 
@@ -79,6 +81,7 @@ type HemispherePair = NonNullable<EnvironmentLightingOptions["hemisphere"]>;
 
 function sameHemisphere(a: HemispherePair | null, b: HemispherePair | null): boolean {
   if (a === null || b === null) return a === b;
+  if (a.probeSH?.length !== b.probeSH?.length || a.probeSH?.some((value, i) => value !== b.probeSH?.[i])) return false;
   for (let i = 0; i < 3; i += 1) {
     if (a.sky[i] !== b.sky[i] || a.ground[i] !== b.ground[i] || a.direction[i] !== b.direction[i]) return false;
   }
@@ -109,7 +112,7 @@ export function collectEnvironmentBackground(source: RenderSource | Iterable<Ren
   if (settings) {
     const explicit = source.environmentBackground;
     const overrides = {
-      ...(settings.rotation !== undefined ? { rotation: settings.rotation / (2 * Math.PI) } : {}),
+      ...(settings.rotation !== undefined ? { rotation: (typeof settings.rotation === "number" ? settings.rotation : settings.rotation[1]) / (2 * Math.PI), orientation: settings.rotation } : {}),
       ...(settings.intensity !== undefined ? { intensity: settings.intensity } : {}),
       ...(settings.blur !== undefined ? { blurriness: settings.blur } : {})
     };
@@ -171,13 +174,16 @@ export function resolvePrd02EnvironmentBackground(
   const equirectFilterable = probe.background?.format !== "rgba32f";
   const e3Conjunction = rendererQrFlags().on("A3D_QR_COMPILER") && rendererQrFlags().on("A3D_QR_LIGHTING");
   const rotation = probeBackgroundRotation(source, explicit);
+  const orientation = typeof explicit === "object" && (explicit.orientation !== undefined || explicit.rotation !== undefined)
+    ? explicit.orientation
+    : meta.environmentProbeBackgroundOptions?.rotation ?? source.scene?.environment?.rotation ?? meta.environmentProbeRotation;
   if (probe.background && blurriness === 0 && !(e3Conjunction && !equirectFilterable)) {
     return {
       projection: "equirect",
       ground: meta.environmentProbeBackgroundOptions?.ground,
       texture: new TextureBinding({ name: "u_environmentBackgroundTexture", texture: probe.background, required: true }),
       intensity,
-      rotation,
+      rotation, orientation,
       inverseViewProjectionMatrix: typeof explicit === "object" ? explicit.inverseViewProjectionMatrix : undefined
     };
   }
@@ -191,7 +197,7 @@ export function resolvePrd02EnvironmentBackground(
       sampler: PRD02_BACKGROUND_SAMPLER
     }),
     intensity,
-    rotation,
+    rotation, orientation,
     blurriness,
     mipCount: probe.mipCount,
     inverseViewProjectionMatrix: typeof explicit === "object" ? explicit.inverseViewProjectionMatrix : undefined
@@ -212,9 +218,9 @@ export class EnvironmentLightingCache {
     const fallback = env !== false && isPrd02LegacyFallbackEnvironment(env);
     const key = [device.generation, rendererQrFlagsVersion(device), source.scene?.environment, env, fallback, probe,
       probe?.specularCube, probe?.specularCube.revision, probe?.specularCube.disposed,
-      meta.environmentProbeDiffuseIntensity, meta.environmentProbeSpecularIntensity, meta.environmentProbeRotation,
+      meta.environmentProbeDiffuseIntensity, meta.environmentProbeSpecularIntensity, meta.environmentProbeRotation, meta.environmentProbeBlend,
       ambient?.intensity, ambient?.color[0], ambient?.color[1], ambient?.color[2],
-      ...(hemisphere ? [...hemisphere.sky, ...hemisphere.ground, ...hemisphere.direction] : []),
+      ...(hemisphere ? [...hemisphere.sky, ...hemisphere.ground, ...hemisphere.direction, ...(hemisphere.probeSH ?? [])] : []),
       ...(fallback && env ? [env.intensity, env.color[0], env.color[1], env.color[2],
         env.proceduralMap, env.environmentMapTexture, env.environmentCubeMapTexture] : [])];
     if (this.key?.length === key.length && key.every((value, i) => Object.is(value, this.key![i]))) return this.result;
@@ -234,9 +240,9 @@ export function collectEnvironmentLighting(source: RenderSource | Iterable<Rende
   const mapped = env.environmentMapTexture || env.environmentCubeMapTexture || env.environmentProbe;
   return {
     ...env,
-    ...(rotation !== undefined ? { environmentMapRotation: rotation / (2 * Math.PI) } : {}),
+    ...(rotation !== undefined ? { environmentMapRotation: (typeof rotation === "number" ? rotation : rotation[1]) / (2 * Math.PI), environmentOrientation: rotation } : {}),
     ...(intensity === undefined ? {} : mapped
-      ? { environmentMapIntensity: intensity, environmentMapSpecularIntensity: intensity }
+      ? { environmentMapIntensity: (env.environmentMapIntensity ?? 1) * intensity, environmentMapSpecularIntensity: (env.environmentMapSpecularIntensity ?? env.environmentMapIntensity ?? 1) * intensity }
       : { intensity })
   };
 }
@@ -329,12 +335,15 @@ export function resolvePrd02EnvironmentLighting(source: RenderSource): Environme
   // GU47 E-B handoff: the environment yaw rotates probe/IBL sampling
   // (`environmentMapRotation` turns -> ForwardPass `u_envRotation` radians).
   const rotation = environmentProbeRotationTurns(source);
+  const orientation = source.scene?.environment?.rotation ?? meta.environmentProbeRotation;
   const memo = prd02LightingMemo.get(probe);
   if (memo
     && memo.diffuse === diffuse
     && memo.specular === specular
     && memo.withProbe === withProbe
     && memo.rotation === rotation
+    && memo.result.environmentOrientation === orientation
+    && memo.result.environmentProbeBlend === meta.environmentProbeBlend
     && sameHemisphere(memo.hemisphere, hemisphere)
     && (memo.ambient === null
       ? ambient === null
@@ -364,21 +373,22 @@ export function resolvePrd02EnvironmentLighting(source: RenderSource): Environme
     environmentMapSpecularIntensity: specular,
     environmentMapMipCount: equirect.mipLevels.length,
     environmentMapEncoding: "linear",
-    ...(rotation !== undefined ? { environmentMapRotation: rotation } : {}),
+    ...(rotation !== undefined ? { environmentMapRotation: rotation, environmentOrientation: orientation } : {}),
+    ...(meta.environmentProbeBlend ? { environmentProbeBlend: meta.environmentProbeBlend } : {}),
     // E3 stage-2b: carry the probe itself (cube + SH9) to ForwardPass for
     // the PRD-02 IBL pack. Attached only under the conjunction so the
     // LIGHTING-only lighting object stays byte-identical.
     ...(withProbe
       ? { environmentProbe: probe }
       : {}),
-    ...(hemisphere ? { hemisphere: { sky: [...hemisphere.sky], ground: [...hemisphere.ground], direction: [...hemisphere.direction] } as HemispherePair } : {})
+    ...(hemisphere ? { hemisphere: { ...(hemisphere.probeSH ? { probeSH: hemisphere.probeSH.slice() } : {}), sky: [...hemisphere.sky], ground: [...hemisphere.ground], direction: [...hemisphere.direction] } as HemispherePair } : {})
   };
   prd02LightingMemo.set(probe, {
     diffuse,
     specular,
     withProbe,
     rotation,
-    hemisphere: hemisphere ? { sky: [...hemisphere.sky], ground: [...hemisphere.ground], direction: [...hemisphere.direction] } as HemispherePair : null,
+    hemisphere: hemisphere ? { ...(hemisphere.probeSH ? { probeSH: hemisphere.probeSH.slice() } : {}), sky: [...hemisphere.sky], ground: [...hemisphere.ground], direction: [...hemisphere.direction] } as HemispherePair : null,
     ambient: ambient ? [ambient.color[0], ambient.color[1], ambient.color[2], ambient.intensity] : null,
     result
   });

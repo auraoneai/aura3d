@@ -1,6 +1,8 @@
 import { validateMotionVelocity } from "./post/LensInputs";
+import { applyOutputWgsl } from "./ShaderTemplateHooks";
 import { cellScale, COLOR_CELLS_WGSL } from "./post/ColorCells";
 import { stereoUniforms, type StereoComposite, STEREO_WGSL } from "./post/StereoComposite";
+import { dispatchClusterBins } from "./webgpu/ClusterBins";
 import { ViewClear } from "./webgpu/ViewClear";
 import { FIRST_SHARED_UNIFORM } from "./UniformsGroup";
 import { MATERIAL_NOISE_WGSL } from "./output/materialOutput";
@@ -9307,7 +9309,7 @@ export class WebGPUDevice implements RenderDevice {
       || viewport[0] !== width || viewport[1] !== height
       || (activeViewport !== null && (activeViewport.x !== 0 || activeViewport.y !== 0 || activeViewport.width !== width || activeViewport.height !== height))
       || grid[0] !== Math.ceil(viewport[0] / 64) || grid[1] !== Math.ceil(viewport[1] / 64)
-      || data.width !== 6 || data.height < 1 || indices.width !== 64 || indices.height !== grid[0] * grid[1]) {
+      || data.width !== 6 || data.height < 1 || indices.width !== 64 || indices.height % (grid[0] * grid[1]) !== 0) {
       throw new RenderDeviceError("Generated PBR clustered lighting requires matching live data and fixed-tile index textures", "WEBGPU_CLUSTER_LIGHTING_INVALID");
     }
     const dataPixels = data.getMipLevel(0)?.data, indexPixels = indices.getMipLevel(0)?.data;
@@ -12283,8 +12285,11 @@ export class WebGPUDevice implements RenderDevice {
         const compressed = isCompressedTextureFormat(texture.format);
         const bytesPerRow = compressed ? Math.ceil(level.width / 4) * compressedBlockBytes(texture.format) : level.width * bytesPerPixel(texture.format);
         const rowsPerImage = compressed ? Math.ceil(level.height / 4) : level.height;
-        this.performNativeTextureUpload(native, () => write.call(this.device.queue, { texture: native, mipLevel: mip, ...(face ? { origin: { z: faceIndex } } : {}) }, level.data,
-          { bytesPerRow, rowsPerImage }, { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "3d" ? level.depth ?? Math.max(1, texture.depth >> mip) : texture.dimension === "2d-array" ? texture.layers : 1 }));
+        this.performNativeTextureUpload(native, () => {
+          if (dispatchClusterBins(this.device, texture, native)) return;
+          write.call(this.device.queue, { texture: native, mipLevel: mip, ...(face ? { origin: { z: faceIndex } } : {}) }, level.data,
+          { bytesPerRow, rowsPerImage }, { width: level.width, height: level.height, depthOrArrayLayers: texture.dimension === "3d" ? level.depth ?? Math.max(1, texture.depth >> mip) : texture.dimension === "2d-array" ? texture.layers : 1 });
+        });
         this.nativeTextureUploads += 1;
         assertCurrent();
         revisions.set(key, revision);
@@ -12858,7 +12863,7 @@ export class WebGPUDevice implements RenderDevice {
     data[167] = 1;
     data[168] = uniformNumber(command.uniforms?.get("u_metallicRoughnessTextureEnabled"), metallicRoughnessBinding ? 1 : 0);
     data[169] = uniformNumber(command.uniforms?.get("u_occlusionTextureEnabled"), occlusionBinding ? 1 : 0);
-    data[170] = 0; // materialFlags.z was the product-colour smoothing flag — removed in the PRD 11 Phase 1 freeze
+    data[170] = uniformVec2(command.uniforms?.get("u_clusterViewportSize"))?.[1] ?? 1;
     data[171] = uniformNumber(command.uniforms?.get("u_clusteredLightEnabled"), 0);
     data.set(uniformMat4(command.uniforms?.get("u_normalMatrix")) ?? identityMatrix(), 172);
     const modelMatrix = uniformMat4(command.uniforms?.get("u_modelMatrix")) ?? identityMatrix();
@@ -13659,7 +13664,12 @@ function identityMatrix(): readonly number[] {
   return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 }
 
-function createNativeShaderSources(sources: ShaderSources): {
+export function createNativeShaderSources(sources: ShaderSources) {
+  const native = resolveNativeShaderSources(sources);
+  return sources.wgslOutputHook ? { ...native, fragment: applyOutputWgsl(native.fragment, sources.wgslOutputHook) } : native;
+}
+
+function resolveNativeShaderSources(sources: ShaderSources): {
   readonly vertex: string;
   readonly fragment: string;
   readonly entryPoints: readonly [string, string];
@@ -14604,7 +14614,7 @@ fn a3dNativeShadowFactor(worldPosition: vec3<f32>, normal: vec3<f32>, lightDirec
   return mix(1.0, 1.0 - occlusion, clamp(strength, 0.0, 1.0));
 }
 
-fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worldPosition: vec3<f32>, fragmentPosition: vec2<f32>${atlas ? ", uv1: vec2<f32>, vertexColor: vec4<f32>" : ""}) -> vec4<f32> {
+fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worldPosition: vec3<f32>, fragmentPosition: vec3<f32>${atlas ? ", uv1: vec2<f32>, vertexColor: vec4<f32>" : ""}) -> vec4<f32> {
   var normal = normalize(normalInput);
   if (u_draw.morph0.x > 0.5) {
     normal = perturbNormal(normal, tangentFrame, textureSample(u_normalTexture, u_normalSampler, ${atlas ? "atlasUv(1u, uv, uv1)" : "uv"}).rgb, u_draw.morph0.y);
@@ -14680,8 +14690,11 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
     let indexDimensions = textureDimensions(u_clusterLightIndices);
     let gridWidth = max(i32(u_draw.material.w), 1);
     let tileX = max(i32(fragmentPosition.x) / 64, 0);
-    let tileY = max(i32(fragmentPosition.y) / 64, 0);
-    let clusterIndex = clamp(tileY * gridWidth + tileX, 0, i32(indexDimensions.y) - 1);
+    let tileY = max(i32(u_draw.materialFlags.z - fragmentPosition.y) / 64, 0);
+    let plane = gridWidth * max(1, i32(ceil(u_draw.materialFlags.z / 64.0)));
+    let slices = max(1, i32(indexDimensions.y) / plane);
+    let slice = clamp(i32(fragmentPosition.z * f32(slices)), 0, slices - 1);
+    let clusterIndex = clamp(slice * plane + tileY * gridWidth + tileX, 0, i32(indexDimensions.y) - 1);
     let clusterLightCount = min(i32(textureLoad(u_clusterLightIndices, vec2<i32>(0, clusterIndex), 0).g), 64);
     for (var clusteredIndex = 0; clusteredIndex < 64; clusteredIndex = clusteredIndex + 1) {
       if (clusteredIndex >= clusterLightCount) { break; }
@@ -14746,7 +14759,7 @@ fn ${vertexEntry}(@location(0) position: vec3<f32>, @location(1) normal: vec3<f3
     fragment: `${nativePbrFragmentPrelude(marker)}
 @fragment
 fn ${fragmentEntry}(input: VertexOutput) -> @location(0) vec4<f32> {
-  return shadePbr(input.normal, input.tangent, input.uv, input.worldPosition, input.position.xy);
+  return shadePbr(input.normal, input.tangent, input.uv, input.worldPosition, input.position.xyz);
 }
 `
   };
@@ -14781,7 +14794,7 @@ fn ${vertexEntry}(@location(0) position: vec3<f32>, @location(1) normal: vec3<f3
     fragment: `${nativePbrFragmentPrelude(marker, atlas)}
 @fragment
 fn ${fragmentEntry}(input: VertexOutput) -> @location(0) vec4<f32> {
-  return shadePbr(input.normal, input.tangent, input.uv, input.worldPosition, input.position.xy${atlas ? ", input.uv1, input.color" : ""});
+  return shadePbr(input.normal, input.tangent, input.uv, input.worldPosition, input.position.xyz${atlas ? ", input.uv1, input.color" : ""});
 }
 `
   };
@@ -14836,7 +14849,7 @@ fn ${vertexEntry}(@location(0) position: vec3<f32>, @location(1) normal: vec3<f3
     fragment: `${nativePbrFragmentPrelude(marker)}
 @fragment
 fn ${fragmentEntry}(input: VertexOutput) -> @location(0) vec4<f32> {
-  return shadePbr(input.normal, input.tangent, input.uv, input.worldPosition, input.position.xy);
+  return shadePbr(input.normal, input.tangent, input.uv, input.worldPosition, input.position.xyz);
 }
 `
   };

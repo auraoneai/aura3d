@@ -1,3 +1,4 @@
+import { environmentLookupMatrix } from "@aura3d/scene";
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
 
 /**
@@ -24,9 +25,11 @@ export interface DeferredProbeInput {
   readonly lease: DeferredProbeLease;
   /** Seven vec4s: convolved SH9 in interleaved RGB order, then one padding float. */
   readonly sh: ArrayLike<number>;
+  readonly lightSH?: ArrayLike<number>;
   readonly mipCount: number;
   /** Rotation about world Y in radians, as packed by the forward environment path. */
   readonly rotation: number;
+  readonly orientation?: ArrayLike<number>;
   readonly diffuseIntensity: number;
   readonly specularIntensity: number;
   /** Ambient exit radiance (the 1/pi conversion has already happened). */
@@ -39,7 +42,7 @@ export interface DeferredProbeInput {
 }
 
 export interface PackedDeferredProbe {
-  /** 48 float32 values / 192 bytes in the layout declared by deferredProbeWgsl. */
+  /** 92 float32 values / 368 bytes in the layout declared by deferredProbeWgsl. */
   readonly uniforms: Float32Array;
   /** Identity is preserved so the caller can submit the provider's read lease. */
   readonly lease: DeferredProbeLease;
@@ -85,9 +88,11 @@ export function deferredProbeFromUniforms(
   };
   return {
     lease,
+    ...(uniforms.has("u_lightSH") ? { lightSH: checkedVector(uniforms.get("u_lightSH"), 28, "u_lightSH") } : {}),
     sh: checkedVector(uniforms.get("u_envSH"), 28, "u_envSH"),
     mipCount: scalar("u_envMipCount"),
     rotation: scalar("u_envRotation"),
+    ...(uniforms.has("u_envOrientation") ? { orientation: checkedVector(uniforms.get("u_envOrientation"), 16, "u_envOrientation") } : {}),
     diffuseIntensity: scalar("u_envDiffuseIntensity"),
     specularIntensity: scalar("u_envSpecularIntensity"),
     ambient: vector("u_ambientIrradiance"),
@@ -123,7 +128,9 @@ export function packDeferredProbe(input: DeferredProbeInput, expectedDevice: unk
   const ground = checkedVector(input.hemiGround, 3, "hemiGround");
   const direction = checkedVector(input.hemiDirection, 3, "hemiDirection");
   lease.assertUsable();
-  const packed = new Float32Array(48);
+  const packed = new Float32Array(92);
+  packed.set(input.orientation ? checkedVector(input.orientation, 16, "orientation") : environmentLookupMatrix(rotation), 76);
+  if (input.lightSH) packed.set(checkedVector(input.lightSH, 28, "lightSH"), 48);
   packed.set(sh, 0);
   // Padding never participates in the forward or deferred evaluation.
   packed[27] = 0;
@@ -162,27 +169,28 @@ struct AuraDeferredProbe {
   hemiSky: vec4f,
   hemiGround: vec4f,
   hemiDirection: vec4f,
+  lightSH: array<vec4f, 7>,
+  orientation: mat4x4f,
 };
 @group(${bindings.group}) @binding(${bindings.uniformBinding}) var<uniform> deferredProbe: AuraDeferredProbe;
 @group(${bindings.group}) @binding(${bindings.samplerBinding}) var deferredProbeSampler: sampler;
 @group(${bindings.group}) @binding(${bindings.textureBinding}) var deferredProbeTexture: texture_cube<f32>;
 
-fn a3dDeferredProbeRotateY(d: vec3f, angle: f32) -> vec3f {
-  let c = cos(angle); let s = sin(angle);
-  return vec3f(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
-}
-fn a3dDeferredProbeIrradiance(direction: vec3f) -> vec3f {
-  let n = normalize(a3dDeferredProbeRotateY(direction, deferredProbe.controls.y));
+fn a3dDeferredFoldedSH9(n: vec3f, sh: array<vec4f, 7>) -> vec3f {
   let x = n.x; let y = n.y; let z = n.z;
-  let c0 = deferredProbe.sh[0].xyz; let c1 = vec3f(deferredProbe.sh[0].w, deferredProbe.sh[1].xy);
-  let c2 = vec3f(deferredProbe.sh[1].zw, deferredProbe.sh[2].x); let c3 = deferredProbe.sh[2].yzw;
-  let c4 = deferredProbe.sh[3].xyz; let c5 = vec3f(deferredProbe.sh[3].w, deferredProbe.sh[4].xy);
-  let c6 = vec3f(deferredProbe.sh[4].zw, deferredProbe.sh[5].x); let c7 = deferredProbe.sh[5].yzw;
-  let c8 = deferredProbe.sh[6].xyz;
+  let c0 = sh[0].xyz; let c1 = vec3f(sh[0].w, sh[1].xy);
+  let c2 = vec3f(sh[1].zw, sh[2].x); let c3 = sh[2].yzw;
+  let c4 = sh[3].xyz; let c5 = vec3f(sh[3].w, sh[4].xy);
+  let c6 = vec3f(sh[4].zw, sh[5].x); let c7 = sh[5].yzw;
+  let c8 = sh[6].xyz;
   let irradiance = c0 * 0.282095 + c1 * (-0.488603 * y) + c2 * (0.488603 * z) + c3 * (-0.488603 * x)
     + c4 * (1.092548 * x * y) + c5 * (1.092548 * y * z) + c6 * (0.315392 * (3.0 * z * z - 1.0))
     + c7 * (1.092548 * x * z) + c8 * (0.546274 * (x * x - y * y));
-  return max(irradiance, vec3f(0.0)) * deferredProbe.controls.z;
+  return max(irradiance, vec3f(0.0));
+}
+fn a3dDeferredProbeIrradiance(direction: vec3f) -> vec3f {
+  let n = normalize((deferredProbe.orientation * vec4f(direction, 0.0)).xyz);
+  return a3dDeferredFoldedSH9(n, deferredProbe.sh) * deferredProbe.controls.z;
 }
 fn a3dDeferredProbeIndirect(n: vec3f, view: vec3f, material: AuraPhysicalMaterial, dfg: vec2f) -> AuraPhysicalLightResult {
   let roughness = clamp(material.roughness, 0.0525, 1.0);
@@ -190,9 +198,9 @@ fn a3dDeferredProbeIndirect(n: vec3f, view: vec3f, material: AuraPhysicalMateria
   let bent = normalize(mix(reflected, n, roughness * roughness * roughness * roughness));
   let lod = (max(deferredProbe.controls.x, 1.0) - 1.0) * roughness * (2.0 - roughness);
   let radiance = textureSampleLevel(deferredProbeTexture, deferredProbeSampler,
-    a3dDeferredProbeRotateY(bent, deferredProbe.controls.y), lod).rgb * deferredProbe.controls.w;
+    (deferredProbe.orientation * vec4f(bent, 0.0)).xyz, lod).rgb * deferredProbe.controls.w;
   var result = a3dPhysicalIndirect(dot(n, view), radiance, a3dDeferredProbeIrradiance(n), material, dfg);
-  let hemi = mix(deferredProbe.hemiGround.rgb, deferredProbe.hemiSky.rgb,
+  let hemi = a3dDeferredFoldedSH9(n, deferredProbe.lightSH) + mix(deferredProbe.hemiGround.rgb, deferredProbe.hemiSky.rgb,
     dot(n, deferredProbe.hemiDirection.xyz) * 0.5 + 0.5);
   let diffuseColor = clamp(material.baseColor, vec3f(0.0), vec3f(1.0)) * (1.0 - clamp(material.metalness, 0.0, 1.0));
   result.diffuse += (deferredProbe.ambient.rgb + hemi / A3D_PHYSICAL_PI) * diffuseColor;

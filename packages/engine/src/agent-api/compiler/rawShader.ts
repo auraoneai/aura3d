@@ -21,7 +21,7 @@ function fail(reason: string): never {
 
 /** Validate declarations on scratch strings. Only the original sources reach the renderer. */
 export function assertRawShader(spec: AuraCustomMaterialSpec): void {
-  if (spec.defines || spec.patch || spec.fog || spec.receiveShadow || spec.castShadow ||
+  if (spec.defines || spec.patch || spec.wgslPatch || spec.fog || spec.receiveShadow || spec.castShadow ||
       "graphDepth" in spec || "graphStorage" in spec || "graphSkinning" in spec) fail("raw stages cannot request source generation");
   const attributes = spec.rawAttributes;
   if (!attributes || typeof attributes !== "object" || Array.isArray(attributes) || !("a_position" in attributes)) fail("provide an explicit a_position layout");

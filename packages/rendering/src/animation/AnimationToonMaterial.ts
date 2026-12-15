@@ -1,3 +1,5 @@
+import type { NativeShaderStages, PortableShaderBinding } from "../RenderDevice";
+import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../webgpu/ProjectionClip";
 import { Material, type RenderState } from "../Material.js";
 
 /**
@@ -245,6 +247,8 @@ export interface AnimationToonShaderRegistrar {
     readonly marker: string;
     readonly vertex: string;
     readonly fragment: string;
+    readonly webgpu: NativeShaderStages;
+    readonly portableBindings: readonly PortableShaderBinding[];
   }): void;
 }
 
@@ -253,7 +257,47 @@ export function registerAnimationToonShader(library: AnimationToonShaderRegistra
     name: ANIMATION_TOON_SHADER_NAME,
     marker: ANIMATION_TOON_SHADER_MARKER,
     vertex: ANIMATION_TOON_VERTEX_SOURCE,
-    fragment: ANIMATION_TOON_FRAGMENT_SOURCE
+    fragment: ANIMATION_TOON_FRAGMENT_SOURCE,
+    portableBindings: [
+      { name: "u_modelViewProjection", kind: "mat4" }, { name: "u_modelMatrix", kind: "mat4" },
+      { name: "u_normalMatrix", kind: "mat4" }, { name: "u_baseColor", kind: "vec4" },
+      { name: "u_alphaCutoff", kind: "float" }, { name: "u_toonBands", kind: "float" },
+      { name: "u_toonShadowFloor", kind: "float" }, { name: "u_toonLightDirection", kind: "vec3" },
+      { name: "u_toonLightColor", kind: "vec3" }, { name: "u_toonRimColor", kind: "vec3" },
+      { name: "u_toonRimPower", kind: "float" }, { name: "u_toonRimIntensity", kind: "float" },
+      { name: "u_cameraPosition", kind: "vec3" }
+    ],
+    webgpu: {
+      vertex: `// ${ANIMATION_TOON_SHADER_MARKER}
+/* @aura3d-bindings */
+${ZERO_TO_ONE_PROJECTION_WGSL}
+struct ToonVertex {
+  @builtin(position) clip: vec4f,
+  @location(0) normal: vec3f,
+  @location(1) world: vec3f,
+  @location(2) color: vec4f,
+};
+@vertex fn vs_main(@location(0) position: vec3f, @location(1) normal: vec3f, @location(4) color: vec4f) -> ToonVertex {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  return ToonVertex(vec4f(clip.xy, ${rasterClipDepthWgsl("clip")}, clip.w),
+    (aura.u_normalMatrix * vec4f(normal, 0.0)).xyz, (aura.u_modelMatrix * vec4f(position, 1.0)).xyz, color);
+}`,
+      fragment: `// ${ANIMATION_TOON_SHADER_MARKER}
+/* @aura3d-bindings */
+@fragment fn fs_main(@location(0) normal: vec3f, @location(1) world: vec3f, @location(2) vertexColor: vec4f,
+  @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let n = normalize(select(-normal, normal, front));
+  let view = normalize(aura.u_cameraPosition - world);
+  let ndotl = max(dot(n, normalize(aura.u_toonLightDirection)), 0.0);
+  let steps = clamp(floor(aura.u_toonBands + 0.5), 2.0, 16.0);
+  let band = min(steps - 1.0, floor(ndotl * steps)) / (steps - 1.0);
+  let ramp = mix(aura.u_toonShadowFloor, 1.0, band);
+  let rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), max(aura.u_toonRimPower, 0.0)) * aura.u_toonRimIntensity;
+  let base = aura.u_baseColor * vertexColor;
+  if (base.a < aura.u_alphaCutoff) { discard; }
+  return vec4f(clamp(base.rgb * ramp * aura.u_toonLightColor + aura.u_toonRimColor * rim, vec3f(0.0), vec3f(1.0)), base.a);
+}`
+    }
   });
 }
 

@@ -214,8 +214,8 @@ export interface AuraRuntimeNodeHandle {
   /**
    * GU47 E-B (light nodes; attached under A3D_QR_LIGHTING): retune the light at runtime. Every field is optional and
    * absolute: `color` (sRGB, blended in linear light), `intensity`, `power` (lumens-style unit converted with the
-   * light's kind, point: power / 4π, spot: power / π, rect: power / (π·width·height); ignored when `intensity` is
-   * given), `distance` (range), `direction` (aims a directional / spot light; the aim then stays fixed while the
+   * light's kind, point: power / 4π, spot: power / π, rect: power / (π·width·height); takes precedence over
+   * `intensity` for point and spot lights), `distance` (range), `direction` (aims a directional / spot light; the aim then stays fixed while the
    * light moves, where an unpatched light re-aims at its authored target) and `position` (written through
    * `setPosition`). With `transitionSeconds` the change blends linearly from the value shown on the next frame;
    * otherwise it applies on the next frame. Ambient / hemisphere / probe lights take `color` and `intensity`.

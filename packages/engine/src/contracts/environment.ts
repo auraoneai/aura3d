@@ -11,16 +11,18 @@ export type AuraEnvironmentSourceKind = "explicit" | "biome" | "look" | "time-of
 export interface AuraEnvironmentSourceResolution {
   readonly kind: AuraEnvironmentSourceKind;
   readonly probe: { readonly radiance: AuraVec3 } | { readonly debug: true } | "neutral" | { readonly preset: "neutral" | "studio" | "outdoor" | "sunset" | "night" | "indoor" | "softbox" } | { readonly hdri: string; readonly reflection?: string } | { readonly capture: { readonly include: "sky-only" | "all"; readonly position?: AuraVec3; readonly resolution?: 64 | 128 | 256; readonly near?: number; readonly far?: number; readonly update?: "once" | "on-demand" | { readonly everyNFrames: number } } } | { readonly spaceBake: string } | { readonly prefiltered: string };
-  readonly intensity: number; readonly diffuseIntensity: number; readonly specularIntensity: number; readonly rotation: number;
-  readonly background: false | { readonly ground?: import("../agent-api/nodes/environments.js").AuraGroundProjection; readonly visible: boolean; readonly blurriness: number; readonly intensity: number; readonly rotation?: number };
+  readonly intensity: number; readonly diffuseIntensity: number; readonly specularIntensity: number; readonly rotation: import("@aura3d/scene").EnvironmentRotation;
+  readonly background: false | { readonly ground?: import("../agent-api/nodes/environments.js").AuraGroundProjection; readonly visible: boolean; readonly blurriness: number; readonly intensity: number; readonly rotation?: import("@aura3d/scene").EnvironmentRotation };
   readonly ambient: { readonly color: AuraColor; readonly intensity: number } | null;   // ADDITIVE to IBL (never replaces it)
   /** N3 plain look: the environment keeps its reflections and binds no diffuse fill (authored hemisphere/ambient lights fill instead). */
   readonly diffuseYield?: boolean;
+  readonly authoredGains?: boolean;
   /**
    * Authored hemisphere lights as a directional sky/ground pair (linear rgb, premultiplied by intensity; `direction` is
    * the unit "up" of the light). ADDITIVE to IBL and ambient. Absent or null: no hemisphere contribution.
    */
   readonly hemisphere?: {
+    readonly probeSH?: Float32Array;
     readonly sky: readonly [number, number, number];
     readonly ground: readonly [number, number, number];
     readonly direction: readonly [number, number, number];

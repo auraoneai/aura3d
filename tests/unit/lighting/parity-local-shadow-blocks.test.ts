@@ -198,6 +198,16 @@ describe("the bridge plans blocks for lights with per-light shadow settings", ()
     expect(local.rects[7]! * local.atlasSize).toBeCloseTo(512, 3);
   });
 
+  it("packs distinct hard and quality filters on a shared nearest-comparison atlas", () => {
+    const a = light("a", [-3, 3, 0], { filter: "hard", bias: 0 });
+    const b = light("b", [3, 3, 0], { filter: "pcf", softness: 4, filterQuality: "quality", normalBiasUnits: "world" });
+    const local = bridge([a, b]);
+    expect(local.texelScale[7]).toBe(1);
+    expect(local.texture?.sampler.minFilter).toBe("nearest");
+    expect(local.receivers?.[3]).toBe(4 + 1);
+    expect(local.receivers?.[7]).toBe(4 * (4 * 512 + 1) + 2);
+  });
+
   it("without per-light settings the tile plan is unchanged: the first point light fills the atlas", () => {
     const a = light("a", [-3, 3, 0]);
     const b = light("b", [3, 3, 0]);

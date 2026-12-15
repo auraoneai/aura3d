@@ -142,6 +142,8 @@ export interface NativeShaderStages {
 }
 
 export interface ShaderSources {
+  /** Applied after native marker-based WGSL generation. */
+  readonly wgslOutputHook?: string;
   readonly label: string;
   readonly vertex: string;
   readonly fragment: string;

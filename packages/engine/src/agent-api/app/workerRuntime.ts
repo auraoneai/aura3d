@@ -763,9 +763,9 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const effectsReplayer = createWorkerEffectsReplayer();
   // 5.4 `app.lighting`: one PRD-02 lighting runtime per mounted renderer (keyed by its runtime node registry, as the
   // main-thread extension is keyed by app.nodes); the environment state is replayed on a new mount.
-  type WorkerLighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(name?: string): void; setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: number): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
+  type WorkerLighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(name?: string): void; setEnvironmentIntensity(v: number): void; setEnvironmentRotation(r: import("@aura3d/scene").EnvironmentRotation): void; setEnvironment(t: unknown, o?: unknown): void; updateProbe(n: string): Promise<void>; rebakeIrradiance(n?: string): Promise<void>; dispose(): void };
   const liveLightings = new Set<WorkerLighting>();
-  const lightingState: { shadowAutoUpdate?: boolean; intensity?: number; rotation?: number; environment?: readonly unknown[] } = {};
+  const lightingState: { shadowAutoUpdate?: boolean; intensity?: number; rotation?: import("@aura3d/scene").EnvironmentRotation; environment?: readonly unknown[] } = {};
   const replayLighting = (lighting: WorkerLighting): void => {
     if (lightingState.shadowAutoUpdate !== undefined) lighting.setShadowAutoUpdate(lightingState.shadowAutoUpdate);
     if (lightingState.environment) lighting.setEnvironment(lightingState.environment[0], { ...(lightingState.environment[1] as object | undefined), crossfadeSeconds: 0 });
@@ -775,7 +775,7 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
   const applyLightingCall = (call: AuraWorkerAppCall, args: readonly unknown[]): void => {
     if (call === "lighting.setShadowAutoUpdate") lightingState.shadowAutoUpdate = args[0] as boolean;
     else if (call === "lighting.setEnvironmentIntensity") lightingState.intensity = args[0] as number;
-    else if (call === "lighting.setEnvironmentRotation") lightingState.rotation = args[0] as number;
+    else if (call === "lighting.setEnvironmentRotation") lightingState.rotation = args[0] as import("@aura3d/scene").EnvironmentRotation;
     else if (call === "lighting.setEnvironment") {
       lightingState.environment = [...args];
       // A swap with its own intensity / yaw supersedes the earlier separate calls.

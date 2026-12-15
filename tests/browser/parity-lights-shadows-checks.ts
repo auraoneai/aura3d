@@ -216,6 +216,35 @@ export function defineLightsShadowsTests(backend: Backend): void {
       }
     });
 
+    test("local and sun shadow widths increase monotonically from a binary edge", async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "receiverRadius", backend);
+      for (const kind of ["sun", "spot"] as const) {
+        let previous = -1;
+        for (const radius of [0, 1, 2, 4, 8]) {
+          const id = kind + radius;
+          const frame = frames[id]!;
+          expect(metrics[id]![kind === "sun" ? "sunTaps" : "localTaps"], id).toBe(radius === 0 ? 1 : 25);
+          expect(metrics[id]!.sunBlockers).toBe(0);
+          // The upper edge crosses this band near y=90 for the sun and
+          // y=81 for the spot. Measure intermediate shades relative to the
+          // two endpoints to account for the spot's smooth falloff.
+          let width = 0;
+          for (let x = 124; x < 132; ++x) {
+            const dark = luma(frame, x, 120);
+            const lit = luma(frame, x, 48);
+            expect(lit - dark, id).toBeGreaterThan(50);
+            for (let y = 48; y <= 120; ++y) {
+              const contrast = (luma(frame, x, y) - dark) / (lit - dark);
+              if (contrast > 0.1 && contrast < 0.9) width += 1 / 8;
+            }
+          }
+          if (radius === 0) expect(width, id).toBe(0);
+          expect(width, id).toBeGreaterThan(previous);
+          previous = width;
+        }
+      }
+    });
+
     test(`contact hardening widens the penumbra with the distance from the occluder`, async ({ page }) => {
       const { frames, metrics } = await run(page, server.origin, "contactHardening", backend);
       // Top-down view, 32 px per world unit, mirrored: the wall stands at column 224 and its shadow runs left to
@@ -236,6 +265,10 @@ export function defineLightsShadowsTests(backend: Backend): void {
       const pcss = columns.map((column) => penumbra("pcss", column));
       const fixed = columns.map((column) => penumbra("fixed", column));
       const wide = columns.map((column) => penumbra("wide", column));
+      expect(metrics.pcss).toMatchObject({ sunTaps: 48, sunBlockers: 16 });
+      expect(metrics.economy).toMatchObject({ sunTaps: 24, sunBlockers: 8 });
+      expect(metrics.fixed).toMatchObject({ sunTaps: 9, sunBlockers: 0 });
+      expect(Math.max(...fixed) - Math.min(...fixed)).toBeLessThanOrEqual(1);
       // Occluder 5.5, 4.2, 2.8 and 1.5 world units from the floor: the penumbra narrows toward the wall.
       expect(pcss[0]!).toBeGreaterThan(pcss[1]!);
       expect(pcss[1]!).toBeGreaterThan(pcss[2]!);
@@ -246,7 +279,7 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // 160, of which the 10% to 90% band is about two thirds.
       expect(pcss[2]!).toBeGreaterThanOrEqual(5);
       expect(pcss[2]!).toBeLessThanOrEqual(11);
-      // The fixed kernel (`filter: "pcss"` without contactHardening, the behaviour of earlier releases) has the same
+      // The fixed kernel (`filter: "pcf"`) has the same
       // narrow edge at every distance.
       for (const width of fixed) expect(width).toBeLessThanOrEqual(2);
       // Twice the light size, about twice the penumbra where the 32-texel cap is not reached.

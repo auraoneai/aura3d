@@ -60,8 +60,14 @@ describe("contact hardening: engine option to shadow config", () => {
   const config = (shadowOptions: Record<string, unknown>) =>
     resolveShadowSystemConfig(snapshot, [{ shadowRequested: true, shadowOptions: shadowOptions as never }], "high");
 
-  it("is off unless contactHardening is true: filter pcss alone and lightSize alone change nothing", () => {
-    expect(config({ filter: "pcss", lightSize: 0.3 }).contactHardening).toBeUndefined();
+  it("enables PCSS with either spelling, unless explicitly disabled", () => {
+    expect(config({ filter: "pcss", lightSize: 0.3 }).contactHardening).toEqual({ lightSize: 0.3 });
+    expect(config({ filter: "pcss", contactHardening: false })).toMatchObject({ filter: "pcf" });
+    expect(config({ filter: "pcss", softness: 0 })).toMatchObject({ filter: "hard" });
+    expect(config({ filter: "pcss", maxRadiusTexels: 4, filterQuality: "economy" })).toMatchObject({
+      filterQuality: "economy", contactHardening: { maxRadiusTexels: 4, lightSize: 0.05 }
+    });
+    expect(() => config({ filter: "pcss", maxRadiusTexels: 33 })).toThrow(/SHADOW_RADIUS_CAP_INVALID/);
     expect(config({}).contactHardening).toBeUndefined();
     expect(config({ contactHardening: false, lightSize: 0.3 }).contactHardening).toBeUndefined();
   });
@@ -99,9 +105,12 @@ describe("contact hardening: the bridge hands the receiver values to the forward
     expect(bridged({ contactHardening: { lightSize: 0.1 }, softness: 2.5 }).pcss!.minRadius).toBe(2.5);
   });
 
-  it("without it, and with a hard filter, the map carries no pcss values", () => {
+  it("enables PCSS by name, suppresses it for hard shadows and respects the economy cap", () => {
     expect(bridged({}).pcss).toBeUndefined();
-    expect(bridged({ filter: "pcss" }).pcss).toBeUndefined();
+    expect(bridged({ filter: "pcss" }).pcss).toBeDefined();
+    expect(bridged({ filter: "pcss", softness: 0 }).pcss).toBeUndefined();
+    expect(bridged({ filter: "pcss", filterQuality: "economy", contactHardening: { lightSize: 0.2, maxRadiusTexels: 6 } }).pcss)
+      .toMatchObject({ economy: true, maxRadius: 6 });
     expect(bridged({ contactHardening: { lightSize: 0.1 }, filter: "hard" }).pcss).toBeUndefined();
     expect(prd02ShadowConfig({ shadow: { prd02Shadows: shadows({ contactHardening: { lightSize: 0.1 }, filter: "hard" }) } }, FLAGS_ON, QUALITY_TIERS.high, 80).contactHardening).toBeUndefined();
   });
@@ -168,15 +177,17 @@ describe("contact hardening: a program variant, not part of the default programs
     const program = wgsl(plain);
     for (const name of ["generatedForwardShadowPcss", "generatedShadowDiskTap", "shadowPcss"]) expect(program.fragment).not.toContain(name);
     expect(program.fragment).toContain("light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);");
-    expect(GENERATED_PBR_MATERIAL_LAYOUT.size).toBe(8144);
+    expect(program.materialBinding.byteLength).toBe(GENERATED_PBR_MATERIAL_LAYOUT.size);
     expect(GENERATED_PBR_MATERIAL_OFFSETS.shadowPcss).toBeUndefined();
-    expect(wgsl(variant).materialBinding.byteLength).toBe(8144);
+    expect(wgsl(variant).materialBinding.byteLength).toBe(program.materialBinding.byteLength);
   });
 
   it("WGSL: the variant reads its values from the two free components of localShadowTexel", () => {
     const program = wgsl(variant);
     expect(program.fragment).toContain("if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); }");
-    expect(program.fragment).toContain("let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, 32.0);");
+    expect(program.fragment).toContain("let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, abs(signedCap));");
+    const economy = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([["u_shadowPcss", [128, 1, 6, 1]]]));
+    expect(new DataView(economy.buffer, economy.byteOffset).getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.shadowSamples! + 12, true)).toBe(-6);
     const read = (bytes: Uint8Array) => {
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       return [0, 1, 2, 3].map((index) => view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.localShadowTexel! + index * 4, true));
@@ -186,7 +197,7 @@ describe("contact hardening: a program variant, not part of the default programs
     // No contact hardening: the same bytes as before the feature existed (z and w zero).
     const unset = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([["u_localShadowAtlasTexel", [0.25, 0.5]]]));
     expect(read(unset)).toEqual([0.25, 0.5, 0, 0]);
-    expect(unset.byteLength).toBe(8144);
+    expect(unset.byteLength).toBe(packed.byteLength);
   });
 });
 

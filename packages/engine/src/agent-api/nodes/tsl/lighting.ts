@@ -46,6 +46,10 @@ const pointDepth = (offset: TslInput, range: TslInput): TslNode => {
 };
 
 export const tslLighting = {
+  /** Query cosine-integrated irradiance in the grid attached with app.lighting.attachIndirect. */
+  lightProbeGrid(world: TslInput = shadowPositionWorld, normal: TslInput = new TslNode("vec3", { k: "builtin", name: "normalWorld" })): TslNode {
+    return op("lightProbeGrid", world, normal);
+  },
   sceneLight, shadowPositionWorld, getDistanceAttenuation, BasicShadowFilter, PCFShadowFilter,
   /** Radial depth taps are normalized by the point-light range. */
   BasicPointShadowFilter(offset: TslInput, range: TslInput, depth: TslInput): TslNode {
@@ -62,6 +66,8 @@ export const tslLighting = {
     return variance.div(variance.add(distance.mul(distance))).sub(cutoff).div(cutoff.oneMinus()).saturate();
   },
   /** Read the renderer's filtered transmission for the selected scene light. */
+  /** Visibility at this fragment for a shadow-casting directional light slot. */
+  cascadeVisibility(slot = 0): TslNode { return sceneLight(slot).visibility; },
   shadow(slot: number): TslNode { return sceneLight(slot).visibility; },
   /** Use the native point receiver on the selected point-light slot. */
   pointShadow(slot: number, strength: TslInput = 1): TslNode {

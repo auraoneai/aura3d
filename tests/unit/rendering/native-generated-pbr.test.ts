@@ -227,7 +227,7 @@ describe("generated native PBR program contract", () => {
     expect(program.materialBinding).toEqual({ group: 0, binding: 0, byteLength: GENERATED_PBR_MATERIAL_LAYOUT.size });
     expect(program.resources.map((resource) => [resource.uniform, "samplerBinding" in resource ? resource.samplerBinding : null, resource.textureBinding, resource.dimension])).toEqual([
       ["u_baseColorMap", 1, 2, "2d"], ["u_dfgLut", 3, 4, "2d"],
-      ["u_envSpecular", 5, 6, "cube"]
+      ["u_envNext", 124, 125, "cube"], ["u_envSpecular", 5, 6, "cube"]
     ]);
     expect(program.requiredVertexLocations).toEqual([0, 1, 2]);
     expect(program.requiresFloatColorAttachment).toBe(true);
@@ -239,7 +239,8 @@ describe("generated native PBR program contract", () => {
     expect(program.vertex).toContain("material.normal * vec4f(localNormal, 0.0)");
     expect(program.fragment).toContain("dpdx(geometryNormal)");
     expect(program.fragment).toContain("generatedProbeIrradiance(n)");
-    expect(program.fragment).toContain("material.sh[6].xyz");
+    expect(program.fragment).toContain("sh[6].xyz");
+    expect(program.fragment).toContain("generatedFoldedSH9(n, material.lightSH)");
     expect(program.fragment).toContain("textureSampleLevel(u_envSpecularTexture");
     expect(program.fragment).toContain("generatedSheenAlbedo");
     expect(program.fragment).toContain("material.ambient.rgb * material.ambient.a + irradiance / A3D_PHYSICAL_PI");
@@ -375,7 +376,8 @@ describe("generated native PBR program contract", () => {
     }
     const program = createGeneratedPbrProgram(descriptor());
     expect(program.fragment).toContain("let irradiance = c0 * 0.282095");
-    expect(program.fragment).toContain("return max(irradiance, vec3f(0.0)) * material.probe.z;");
+    expect(program.fragment).toContain("return max(irradiance, vec3f(0.0));");
+    expect(program.fragment).toContain("generatedFoldedSH9(n, material.sh) * material.probe.z;");
   });
 
   it("binds packed non-shadowed direct lights and uses their rough diffuse inputs", () => {
@@ -440,12 +442,12 @@ describe("generated native PBR program contract", () => {
       expect(program.rectLights).toBe(true);
       expect(program.directLightBound).toBe(clustered ? 0 : 1);
       expect(program.fragment).toContain("0.28867513459");
-      expect(program.fragment).toContain("(width * height * 0.25) * emitterCosine * cutoff / max(distanceToLight * distanceToLight, 0.01)");
+      expect(program.fragment).toContain("(weight.x * weight.y * 0.25) * emitterCosine * cutoff / max(distanceToLight * distanceToLight, 0.01)");
       // One-sided emitters clamp the emitter cosine; the packed two-sided bit
       // (areaUp.w, shared with the GLSL path) is the only way to light the back.
       expect(program.fragment).toContain("let facing = dot(emitterNormal, -light.direction);");
       expect(program.fragment).toContain("select(max(facing, 0.0), abs(facing), areaUp.w > 0.5)");
-      expect(program.fragment).toContain("select(1u, 4u, directionKind.w > 2.5)");
+      expect(program.fragment).toContain("sampleCount = 4u * grid.cells.x * grid.cells.y");
       expect(program.fragment).toContain("directDiffuse += directResult.diffuse; directSpecular += directResult.specular");
       expect(program.fragment).toContain("sheenDirect += light.radiance");
       expect(program.fragment).toContain("coatDirect += light.radiance");
@@ -459,12 +461,14 @@ describe("generated native PBR program contract", () => {
       lights: { ...lights, dir: 1, point: 1, spot: 1 }, shadows: { ...shadow, cascades: 3 } });
     const program = createGeneratedPbrProgram(generateProgramImpl(features, { flags }).descriptor!);
     expect(program.resources).toContainEqual({ uniform: "u_shadowMapTexture", samplerBinding: 50, textureBinding: 51, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-    expect(program.fragment).toContain("material.shadowMatrix * vec4f(world + receiverNormal * material.shadowTexel.z, 1.0)");
+    expect(program.fragment).toContain("material.csmMatrices[a3dSplit] * vec4f(world + receiverNormal * material.csmNormal[a3dSplit], 1.0)");
+    expect(program.resources.map(resource => resource.uniform)).toEqual(expect.arrayContaining(["u_csmMap1", "u_csmMap2"]));
     expect(program.fragment).toContain("vec2f(uv.x + offset.x, 1.0 - uv.y - offset.y)");
     expect(program.fragment).toContain("material.shadowSamples[u32(i)]");
-    expect(program.fragment).toContain("receiver - bias > stored");
+    expect(program.fragment).toContain("a3dShadowVisibility(stored, receiver - bias)");
     expect(program.fragment).toContain("let castsShadow = spot.z");
-    expect(program.fragment).toContain("light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction)");
+    expect(program.fragment).toContain("light.radiance *= a3dCascadeVisibility(input.worldPosition, n, light.direction");
+    expect(program.fragment).toContain("a3dCascadeIndex(d, material.csmFar, 3)");
     const samples = new Float32Array(128); samples.set([2, -1, 0.25, 0], 4);
     const packed = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([
       ["u_shadowMapMatrix", Float32Array.from({ length: 16 }, (_, i) => i)],
@@ -1694,7 +1698,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
       new ForwardPass({ items: [{ label: "diffuse-rectangle", geometry, material }], lights: [collectLight(rect)] })
         .execute({ device, width: 8, height: 8 });
       const rectangleShader = modules.find(module => module.code.includes("fn generatedRectLight("))!.code;
-      expect(rectangleShader).toContain("generatedRectLight(colorIntensity, positionRange, directionKind, spot, areaRight, areaUp, sampleIndex");
+      expect(rectangleShader).toContain("generatedRectLight(colorIntensity, positionRange, directionKind, grid, areaRight, areaUp, sampleIndex");
       const rectangleBytes = writes.get("diffuse-rectangle-generated-pbr-material")!;
       const rectanglePacked = new DataView(rectangleBytes.buffer, rectangleBytes.byteOffset, rectangleBytes.byteLength);
       const lightOffset = GENERATED_PBR_MATERIAL_OFFSETS.lights!;

@@ -12,19 +12,18 @@ export const LIGHTING_IBL_CHUNK_GLSL = /* glsl */ `
 uniform samplerCube u_envSpecular;
 uniform sampler2D u_envDfgLut;
 uniform float u_envMipCount;
-uniform float u_envRotation;
+uniform mat4 u_envOrientation;
+uniform samplerCube u_envNext;
+uniform float u_envNextMips;
+uniform float u_envBlend;
 uniform float u_envDiffuseIntensity;
 uniform float u_envSpecularIntensity;
 uniform vec4 u_envSH[7];
+uniform vec4 u_lightSH[7];
 uniform vec3 u_ambientIrradiance;
 uniform vec3 u_hemiSky;
 uniform vec3 u_hemiGround;
 uniform vec3 u_hemiDirection;
-
-vec3 a3dRotateY(vec3 d, float a) {
-  float c = cos(a), s = sin(a);
-  return vec3(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
-}
 
 // (N-1)·r·(2-r) — identical to workers/cpuPrefilter.ts roughnessToLod.
 float a3dRoughnessToLod(float r) {
@@ -32,23 +31,33 @@ float a3dRoughnessToLod(float r) {
   return (u_envMipCount - 1.0) * r * (2.0 - r);
 }
 
+vec3 a3dProbeRadiance(vec3 direction, float r) {
+  vec3 d = mat3(u_envOrientation) * direction;
+  vec3 current = textureLod(u_envSpecular, d, a3dRoughnessToLod(r)).rgb;
+  if (u_envBlend > 0.0) {
+    float lod = (u_envNextMips - 1.0) * r * (2.0 - r);
+    current = mix(current, textureLod(u_envNext, d, lod).rgb, u_envBlend);
+  }
+  return current * u_envSpecularIntensity;
+}
+
 // Unpack 27 folded coefficients from u_envSH[7] and evaluate
 // Ramamoorthi–Hanrahan irradiance at n. packEnvSH already folds the cosine
 // band constants A_l = {π, 2π/3, π/4} into the coefficients, so only the
 // plain real-SH basis Y_lm(n) is applied here (02 IBL fix: the previous
 // constants multiplied A_l a second time).
-vec3 a3dSH9Irradiance(vec3 n) {
+vec3 a3dFoldedSH9(vec3 n, vec4 sh[7]) {
   n = normalize(n);
   float x = n.x, y = n.y, z = n.z;
-  vec3 c0 = u_envSH[0].xyz;
-  vec3 c1 = vec3(u_envSH[0].w, u_envSH[1].x, u_envSH[1].y);
-  vec3 c2 = vec3(u_envSH[1].z, u_envSH[1].w, u_envSH[2].x);
-  vec3 c3 = u_envSH[2].yzw;
-  vec3 c4 = u_envSH[3].xyz;
-  vec3 c5 = vec3(u_envSH[3].w, u_envSH[4].x, u_envSH[4].y);
-  vec3 c6 = vec3(u_envSH[4].z, u_envSH[4].w, u_envSH[5].x);
-  vec3 c7 = u_envSH[5].yzw;
-  vec3 c8 = u_envSH[6].xyz;
+  vec3 c0 = sh[0].xyz;
+  vec3 c1 = vec3(sh[0].w, sh[1].x, sh[1].y);
+  vec3 c2 = vec3(sh[1].z, sh[1].w, sh[2].x);
+  vec3 c3 = sh[2].yzw;
+  vec3 c4 = sh[3].xyz;
+  vec3 c5 = vec3(sh[3].w, sh[4].x, sh[4].y);
+  vec3 c6 = vec3(sh[4].z, sh[4].w, sh[5].x);
+  vec3 c7 = sh[5].yzw;
+  vec3 c8 = sh[6].xyz;
   vec3 E = c0 * 0.282095;
   E += c1 * (-0.488603 * y) + c2 * (0.488603 * z) + c3 * (-0.488603 * x);
   E += c4 * (1.092548 * x * y) + c5 * (1.092548 * y * z);
@@ -57,17 +66,21 @@ vec3 a3dSH9Irradiance(vec3 n) {
   return max(E, vec3(0.0));
 }
 
+vec3 a3dSH9Irradiance(vec3 n) {
+  return a3dFoldedSH9(n, u_envSH);
+}
+
 vec3 a3dIndirectDiffuseIrradiance(vec3 n) {
-  vec3 E = a3dSH9Irradiance(a3dRotateY(n, u_envRotation)) * u_envDiffuseIntensity;
+  vec3 E = a3dSH9Irradiance(mat3(u_envOrientation) * n) * u_envDiffuseIntensity;
   E += u_ambientIrradiance;
-  E += mix(u_hemiGround, u_hemiSky, dot(n, u_hemiDirection) * 0.5 + 0.5);
+  E += a3dFoldedSH9(n, u_lightSH) + mix(u_hemiGround, u_hemiSky, dot(n, u_hemiDirection) * 0.5 + 0.5);
   return E; // caller multiplies by kd*albedo/PI and ao
 }
 
 vec3 a3dEnvSpecularRadiance(vec3 n, vec3 v, float r) {
   vec3 R = reflect(-v, n);
   R = normalize(mix(R, n, r * r * r * r)); // three getIBLRadiance bend
-  return textureLod(u_envSpecular, a3dRotateY(R, u_envRotation), a3dRoughnessToLod(r)).rgb * u_envSpecularIntensity;
+  return a3dProbeRadiance(R, r);
 }
 
 // Lagarde 2014 specular occlusion.
@@ -120,7 +133,7 @@ vec3 a3d_iblDiffuseFresnel(vec3 f0, float roughness, float ndv) {
  */
 export const LIGHTING_IBL_CALL_GLSL = /* glsl */ `
 vec3 a3dPrd02Irradiance = a3dIndirectDiffuseIrradiance(N);
-vec3 a3dHemiIrradiance = mix(u_hemiGround, u_hemiSky, dot(N, u_hemiDirection) * 0.5 + 0.5);
+vec3 a3dHemiIrradiance = a3dFoldedSH9(N, u_lightSH) + mix(u_hemiGround, u_hemiSky, dot(N, u_hemiDirection) * 0.5 + 0.5);
 vec3 a3dEnvIrradiance = max(a3dPrd02Irradiance - u_ambientIrradiance - a3dHemiIrradiance, vec3(0.0));
 #ifdef A3D_LOCAL_DIFFUSE_IRRADIANCE
 a3dEnvIrradiance = a3dLocalDiffuseBlend(a3dEnvIrradiance, v_worldPosition, N);
