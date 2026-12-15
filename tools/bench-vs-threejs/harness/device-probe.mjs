@@ -1,4 +1,5 @@
 import { hook, observeGL } from "./device-gl-ledger.mjs";
+import { observeGPU } from "./device-gpu-ledger.mjs";
 import manifest from "../visual/manifest.json" with { type: "json" };
 
 const count = v => Number.isSafeInteger(v) && v >= 0;
@@ -101,6 +102,17 @@ export function createProbe(canvas, job) {
     }
     return context;
   }, undo);
+  // The isolated arm owns this realm. Observe requestDevice before the
+  // renderer allocates any resources and bind only the configured device.
+  const ledgers = new WeakMap();
+  if (!gl && view.GPUAdapter) {
+    const request = view.GPUAdapter.prototype.requestDevice;
+    hook(view.GPUAdapter.prototype, "requestDevice", () => async function (...args) {
+      const device = await request.apply(this, args);
+      if (!disposed) ledgers.set(device, observeGPU(device, undo));
+      return device;
+    }, undo);
+  }
   listen(canvas, "webglcontextlost");
   listen(performance, "resourcetimingbufferfull");
   performance.setResourceTimingBufferSize(4096);
@@ -118,6 +130,8 @@ export function createProbe(canvas, job) {
       else {
         requireData(job.backend === "webgpu" && canvas.getContext("webgpu")?.getConfiguration()?.device === device, "GPU device");
         gpu = device;
+        ledger = ledgers.get(gpu);
+        requireData(ledger, "instrumented GPU device");
         listen(device, "uncapturederror");
         device.lost.then(() => { error = "device lost"; });
       }
@@ -157,8 +171,7 @@ export function createProbe(canvas, job) {
       const context = scene.context();
       verifyMounted(canvas, context, job.arm);
       const state = rendererState(context, job.backend);
-      const counters = gl ? ledger.read() : context.counters;
-      requireData(gl || counters?.frame === frame && counters.gpu === gpu, "native GPU counters");
+      const counters = ledger.read();
       const { passes, gpuBytes, steadyBytes, compileMs } = counters;
       requireData(count(gpuBytes) && gpuBytes > 0 && count(steadyBytes) && steadyBytes > 0 && gpuBytes >= steadyBytes &&
         Number.isFinite(compileMs) && compileMs >= 0 && Number.isFinite(taskMs) && taskMs >= 0, "device counters");

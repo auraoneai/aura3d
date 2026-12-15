@@ -124,3 +124,60 @@ test("no successful defaults for unavailable or incomplete evidence", () => {
   fixture.inspect();
   assert.throws(fixture.sample, /device counters/);
 });
+
+test("WebGPU follows the configured adapter, actual submissions and destroyed resources", async () => {
+  const { canvas, scene, job } = setup();
+  const noop = () => {};
+  const gpu = Object.assign(new EventTarget(), {
+    adapterInfo: { description: "hardware adapter" }, lost: new Promise(noop), queue: { submit: noop },
+    createBuffer: ({ size }) => ({ size, destroy: noop }),
+    createTexture: () => ({ format: "rgba16float", dimension: "2d", mipLevelCount: 2,
+      width: 4, height: 4, depthOrArrayLayers: 1, sampleCount: 1, destroy: noop }),
+    createRenderPipeline: () => ({}),
+    createCommandEncoder: () => ({
+      finish: () => ({}),
+      beginRenderPass: () => ({ label: "main", setPipeline: noop, draw: noop, drawIndexed: noop,
+        drawIndirect: noop, drawIndexedIndirect: noop, executeBundles: noop })
+    })
+  });
+  class Adapter {
+    requestDevice() {
+      assert.ok(this instanceof Adapter);
+      return Promise.resolve(gpu);
+    }
+  }
+  const original = Adapter.prototype.requestDevice;
+  canvas.ownerDocument.defaultView.GPUAdapter = Adapter;
+  canvas.getContext = () => ({ getConfiguration: () => ({ device: gpu }) });
+  job.backend = scene.workload.backend = "webgpu";
+  const probe = createProbe(canvas, job);
+  await new Adapter().requestDevice();
+  const { app } = scene.context();
+  const diagnostics = app.diagnostics();
+  diagnostics.backend = "webgpu";
+  diagnostics.drawCalls = 1;
+  const buffer = gpu.createBuffer({ size: 64 });
+  gpu.createTexture();
+  buffer.destroy();
+  const pipeline = gpu.createRenderPipeline({});
+  scene.frame = index => {
+    for (const submit of [true, false]) {
+      const encoder = gpu.createCommandEncoder();
+      const pass = encoder.beginRenderPass({});
+      pass.setPipeline(pipeline);
+      if (index === 1) pass.drawIndirect(buffer, 0);
+      else pass.drawIndexed(12, 3);
+      const command = encoder.finish();
+      if (submit) gpu.queue.submit([command]);
+    }
+    return { index, width: 1280, height: 720, camera: { position: [1,2,3] } };
+  };
+  probe.inspect({ scene, gpu });
+  const measured = probe.sample({ scene, gpu, frame: scene.frame(0), index: 0 });
+  assert.deepEqual(measured.passes, [{ name: "main", draws: 1, triangles: 12 }]);
+  assert.equal(measured.gpuBytes, 224);
+  assert.equal(measured.steadyBytes, 160);
+  assert.throws(() => probe.sample({ scene, gpu, frame: scene.frame(1), index: 1 }), /unmeasured GPU draw/);
+  probe.dispose();
+  assert.equal(Adapter.prototype.requestDevice, original);
+});
