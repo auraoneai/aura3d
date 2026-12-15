@@ -502,6 +502,10 @@ describe("prd02 probes contributor (PRD-02 §6.6)", () => {
     const [inside, outside] = applyProbeEnvironmentCubes([itemAt(10), itemAt(0)], device);
     expect(inside.environmentCube).toBeDefined();
     expect(outside.environmentCube).toBeUndefined();
+    // 6.0: draws and frames share one binding per captured cube (a new binding per item per frame defeated binding caches).
+    const [again, second] = applyProbeEnvironmentCubes([itemAt(10), itemAt(10.5)], device);
+    expect(again.environmentCube).toBe(inside.environmentCube);
+    expect(second.environmentCube).toBe(inside.environmentCube);
     for (let frame = 0; frame < 4; frame += 1) prd02BeforeFrame(renderer, source, flags);
     expect(sizes).toHaveLength(6);
     prd02BeforeFrame(renderer, source, flags);
