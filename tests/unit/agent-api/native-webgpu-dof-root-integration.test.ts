@@ -17,7 +17,7 @@ import type { RendererHost } from "../../../packages/rendering/src/renderer/Rend
 function authoredOptions(): RendererPostProcessOptions {
   recordAuthoredPostContext({ flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} });
   return createProductionRuntimePostprocess(scene()
-    .add(effects.depthOfField({ focusDistance: 3, fStop: 4, focalLength: 50, maxBlur: 6 }))
+    .add(effects.depthOfField({ focusDistance: 3, fStop: 4, focalLength: 50, sensorHeightMm: 18, maxBlur: 6 }))
     .add(effects.antiAlias({ mode: "off" }))
     .toJSON(), [], 4, 4);
 }
@@ -119,7 +119,7 @@ describe("root-authored depth of field on native WebGPU", () => {
     try {
       expect(authored.v2).toBe(true);
       expect(authored.depthOfField).toBeTruthy();
-      expect(pipeline.dof).toMatchObject({ focusDistance: 3, fStop: 4, focalLengthMm: 50, maxBlurPx: 6 });
+      expect(pipeline.dof).toMatchObject({ focusDistance: 3, fStop: 4, focalLengthMm: 50, sensorHeightMm: 18, maxBlurPx: 6 });
       expect(createRendererPostprocessPasses(authored).map(pass => pass.name)).toContain("depth-of-field");
       expect(() => validateNativeDofRoute(authored, pipeline, fixture.scopeId)).not.toThrow();
       const withFrame = { ...authored, postFrameContext: fixture.postFrameContext };

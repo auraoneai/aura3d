@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { supportedLens } from "../../../packages/rendering/src/post/LensInputs";
 import {
   independentDofCircleOfConfusionPx,
   independentDofMixPremultipliedRgba,
@@ -26,6 +27,30 @@ const optics = {
 } satisfies IndependentDofOptics;
 
 describe("independent depth-of-field optical reference", () => {
+  it("rejects invalid lenses before drawing and keeps equivalent apertures across sensor formats", () => {
+    for (const bad of [{ sensorHeightMm: 0 }, { sensorHeightMm: 101 }, { focalLengthMm: NaN },
+      { fStop: 0 }, { focusDistance: 0.051 }, { maxBlurPx: 65 }]) expect(supportedLens(bad)).toBe(false);
+    for (const focusDistance of [2, 4, 8]) {
+      const lens = { ...optics, focusDistance, maxBlurPx: 64 };
+      const crop = { ...lens, sensorHeightMm: 12.5, focalLengthMm: 25, fStop: 1 };
+      for (const z of [2, 4, 8]) {
+        const radius = independentDofCircleOfConfusionPx(z, lens, 1080) / 2;
+        const equivalent = independentDofCircleOfConfusionPx(z, crop, 1080) / 2;
+        expect(Math.abs(radius - equivalent)).toBeLessThan(1);
+        expect(radius === 0).toBe(z === focusDistance);
+      }
+    }
+  });
+
+  it("keeps far color out of a mixed footprint on an opaque foreground edge", () => {
+    const result = independentDofPrefilterSamples([
+      { rgba: [1, 0, 0, 1], depthMetres: 1 },
+      { rgba: [0, 0, 1, 1], depthMetres: 8 }
+    ], optics, 1080);
+    expect(result.rgba).toEqual([1, 0, 0, 1]);
+    expect(result.cocPx).toBeLessThan(0);
+  });
+
   it("returns the analytically derived sign and magnitude on either side of focus", () => {
     expect(independentDofCircleOfConfusionPx(5, optics, 1_000)).toBe(0);
     expect(independentDofCircleOfConfusionPx(10, optics, 1_000)).toBeCloseTo(5.05050505050505, 11);

@@ -586,7 +586,7 @@ fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f
   let tileSize = i32(params.x + 0.5);
   let tile = vec2<i32>(position.xy);
   let size = vec2<i32>(textureDimensions(velocityTex));
-  var best = vec2<f32>(0.0);
+  var best = vec4<f32>(0.0);
   var mag = 0.0;
   for (var y = 0; y < 32; y = y + 1) {
     if (y >= tileSize) { break; }
@@ -595,11 +595,11 @@ fn fs_motion_tile(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f
       let p = tile * tileSize + vec2<i32>(x, y);
       if (p.x >= size.x || p.y >= size.y) { continue; }
       let v = textureLoad(velocityTex, p, 0).rg * params.yz;
-      let m = dot(v, v);
-      if (m > mag) { mag = m; best = v; }
+      let m = dot(v.xy, v.xy);
+      if (m > mag) { mag = m; best = vec4<f32>(v, vec2<f32>(p)); }
     }
   }
-  return vec4<f32>(best, 0.0, 1.0);
+  return best;
 }`;
 
 /** 3x3 neighbourhood max of the tile velocities. */
@@ -613,16 +613,16 @@ fn fs_motion_neighbor(@builtin(position) position: vec4<f32>) -> @location(0) ve
   _ = params;
   let tile = vec2<i32>(position.xy);
   let size = vec2<i32>(textureDimensions(tileTex));
-  var best = vec2<f32>(0.0);
+  var best = vec4<f32>(0.0);
   var mag = 0.0;
   for (var y = -1; y <= 1; y = y + 1) {
     for (var x = -1; x <= 1; x = x + 1) {
-      let v = textureLoad(tileTex, clamp(tile + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1)), 0).rg;
-      let m = dot(v, v);
+      let v = textureLoad(tileTex, clamp(tile + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1)), 0);
+      let m = dot(v.xy, v.xy);
       if (m > mag) { mag = m; best = v; }
     }
   }
-  return vec4<f32>(best, 0.0, 1.0);
+  return best;
 }`;
 
 /**
@@ -661,7 +661,11 @@ fn fs_motion_reconstruct(@builtin(position) position: vec4<f32>) -> @location(0)
   let zSelf = linearAtPixel(pixel, size);
   let neighborMax = vec2<i32>(textureDimensions(neighborTex)) - vec2<i32>(1);
   let tile = clamp(pixel / max(i32(u.blur.w + 0.5), 1), vec2<i32>(0), neighborMax);
-  let velocity = clamp(textureLoad(neighborTex, tile, 0).rg, vec2<f32>(-1e10), vec2<f32>(1e10));
+  // Carry the winning sample position so an unrelated plane stays stationary.
+  let winner = textureLoad(neighborTex, tile, 0);
+  let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), sizeI - vec2<i32>(1));
+  if (abs(linearAtPixel(origin, size) - zSelf) >= 0.05) { return src; }
+  let velocity = clamp(winner.rg, vec2<f32>(-1e10), vec2<f32>(1e10));
   var velocityPx = velocity * clamp(u.blur.x, -1e10, 1e10);
   let component = max(abs(velocityPx.x), abs(velocityPx.y));
   if (component == 0.0) { return src; }

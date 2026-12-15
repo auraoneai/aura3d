@@ -20,7 +20,7 @@ import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
 import {
   invertColumnMajor4, resolveWebGPUGodRays, resolveWebGPUMotionBlur, resolveWebGPUVolumetricLight, webgpuGodRaysFragment, webgpuGodRaysUniforms,
-  webgpuMotionReconstructFragment, webgpuMotionVelocityUniforms, webgpuVolumetricLightUniforms, type WebGPUDepthEffectCamera
+  webgpuMotionReconstructFragment, webgpuMotionVelocityUniforms, webgpuMotionTileUniforms, webgpuVolumetricLightUniforms, type WebGPUDepthEffectCamera
 } from "../../../packages/rendering/src/webgpu/WebGPUDepthEffects";
 
 function perspective(fovY: number, aspect: number, near: number, far: number): number[] {
@@ -296,10 +296,29 @@ async function deviceFixture(sampleCount: 1 | 4, cameraGuide = true) {
 }
 
 describe("WebGPU device depth stages", () => {
+  it("scales graph velocity from UV to pixels exactly once and preserves the borrowed texture", async () => {
+    const f = await deviceFixture(1);
+    const cam = camera(), vp = Float32Array.from(cam.viewProjectionMatrix);
+    const velocity = f.device.createRenderTarget({ width: 16, height: 8, format: "rgba32f", depth: false });
+    const scopeId = {}, diagnosticToken = postDiagnostics.begin(scopeId, "main", 1);
+    try {
+      const mb = resolveWebGPUMotionBlur({ velocity, shutter: 1, timeScale: 0.5 },
+        { unjittered: vp, previous: vp, jitterClip: [0, 0], frameTime: 1 / 60 }, cam);
+      expect(webgpuMotionTileUniforms(mb)[1]! * (20 / velocity.width) * mb.shutter).toBeCloseTo(10);
+      f.device.presentLdrPostprocess(f.source, {
+        passes: [{ name: "tone-mapping", options: { operator: "aces" } }], outputTarget: f.outputTarget,
+        nativeMotionBlur: mb, postFrameContext: { scopeId, viewId: "main", frameId: 1, diagnosticToken }
+      });
+      expect(postStagesRan(diagnosticToken)).toContain("S7:velocity-override");
+      expect(f.passes).not.toContain("webgpu-motion-velocity-pass");
+      expect(velocity.disposed).toBe(false);
+    } finally { velocity.dispose(); postDiagnostics.resetScope(scopeId); f.device.dispose(); }
+  });
+
   it("feeds object motion to S5 and S7 for a stationary camera without regenerating velocity from depth", async () => {
     const f = await deviceFixture(1, false);
     setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
-    const owner = new TemporalHistory(), scopeId = {}, cam = camera(), key = {};
+    const owner = new TemporalHistory(), scopeId = {}, cam = camera(), key = {}, instanced = {};
     const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
     const vertices = new VertexBuffer(VertexFormat.P3, 3);
     vertices.floats.set([-1, -1, 0, 1, -1, 0, 0, 1, 0]);
@@ -308,7 +327,10 @@ describe("WebGPU device depth stages", () => {
       for (const frameId of [1, 2]) {
         f.device.beginFrame(16, 8);
         const temporal = owner.prepare(f.device, 16, 8, [
-          { geometry, temporalObjectKey: key, modelMatrix: Float32Array.from(translation(frameId - 1, 0, 0)) }
+          { geometry, temporalObjectKey: key, modelMatrix: Float32Array.from(translation(frameId - 1, 0, 0)) },
+          { geometry, temporalObjectKey: instanced, instanceTransforms: new Float32Array([
+            ...translation(frameId - 1, 0, 0), ...translation(1 - frameId, 0, 0)
+          ]) }
         ], Float32Array.from(cam.viewProjectionMatrix), {
           viewId: "main", frameId, jitter: true, motion: "renderer", projection: Float32Array.from(cam.projectionMatrix)
         });
@@ -387,7 +409,7 @@ describe("WebGPU device depth stages", () => {
       // 5.5.1: both stages bind the one depth-only view of the forward depth attachment (created once per texture).
       expect(f.views.filter(view => view.label === "forward-depth" && (view.descriptor as { aspect?: string } | undefined)?.aspect === "depth-only").length).toBe(1);
       expect(f.modules.some(code => code.includes(sampleCount === 4 ? "texture_depth_multisampled_2d" : "var depthTex: texture_depth_2d"))).toBe(true);
-      expect(postStagesRan(token)).toEqual(expect.arrayContaining(["S4:god-rays-32", "S7:motion-blur-12x16"]));
+      expect(postStagesRan(token)).toEqual(expect.arrayContaining(["S4:god-rays-32", "S7:camera-only-fallback", "S7:motion-blur-12x16"]));
       expect(f.device.captureState().get("nativeDepthStagePasses")).toBe(6);
     } finally { postDiagnostics.resetScope(scopeId); f.device.dispose(); }
   });

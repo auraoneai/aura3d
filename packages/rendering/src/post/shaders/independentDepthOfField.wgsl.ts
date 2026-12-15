@@ -112,6 +112,8 @@ export function independentDofPrefilterSamples(
 ): IndependentDofPrefilterResult {
   if (samples.length < 1 || samples.length > 4) throw new RangeError("A prefilter footprint requires one to four samples");
   const mean = [0, 0, 0, 0];
+  const foreground = [0, 0, 0, 0];
+  let nearCount = 0;
   let count = 0;
   let nearCoc = 0;
   let farCoc = 0;
@@ -123,12 +125,17 @@ export function independentDofPrefilterSamples(
     for (let i = 0; i < 4; i++) mean[i] = mean[i] * ((count - 1) / count) + sample.rgba[i] / count;
     const alpha = sample.rgba[3];
     if (alpha > 0) {
+      if (coc < 0 && alpha === 1) {
+        nearCount++;
+        for (let i = 0; i < 4; i++) foreground[i] = foreground[i] * ((nearCount - 1) / nearCount) + sample.rgba[i] / nearCount;
+      }
       nearCoc = Math.min(nearCoc, coc);
       farCoc += Math.max(coc, 0) * alpha;
       farWeight += alpha;
     }
   }
-  const rgba: IndependentDofPremultipliedRgba = [mean[0], mean[1], mean[2], mean[3]];
+  const color = nearCount ? foreground : mean;
+  const rgba: IndependentDofPremultipliedRgba = [color[0], color[1], color[2], color[3]];
   return { rgba, cocPx: nearCoc < 0 ? nearCoc : farWeight > 0 ? farCoc / farWeight : 0 };
 }
 
@@ -243,6 +250,8 @@ fn independentPrefilter(position: vec4<f32>) -> IndependentDofPrefilter {
   let size = vec2<i32>(textureDimensions(sourceColor, 0));
   let origin = vec2<i32>(position.xy) * 2;
   var rgba = vec4<f32>(0.0);
+  var foreground = vec4<f32>(0.0);
+  var nearCount = 0.0;
   var farCoc = 0.0;
   var farWeight = 0.0;
   var nearCoc = 0.0;
@@ -256,6 +265,10 @@ fn independentPrefilter(position: vec4<f32>) -> IndependentDofPrefilter {
         rgba = independentStableMix(rgba, sourcePixel, 1.0 / count);
         if (sourcePixel.a > 0.0) {
           let coc = independentPixelCoc(p, size);
+          if (coc < 0.0 && sourcePixel.a >= 1.0) {
+            nearCount = nearCount + 1.0;
+            foreground = independentStableMix(foreground, sourcePixel, 1.0 / nearCount);
+          }
           nearCoc = min(nearCoc, coc);
           farCoc = farCoc + max(coc, 0.0) * sourcePixel.a;
           farWeight = farWeight + sourcePixel.a;
@@ -266,7 +279,7 @@ fn independentPrefilter(position: vec4<f32>) -> IndependentDofPrefilter {
   var coc = 0.0;
   if (farWeight > 0.0) { coc = farCoc / farWeight; }
   if (nearCoc < 0.0) { coc = nearCoc; }
-  return IndependentDofPrefilter(rgba, coc);
+  return IndependentDofPrefilter(select(rgba, foreground, nearCount > 0.0), coc);
 }
 `;
 
@@ -359,6 +372,7 @@ fn independentGather(position: vec4<f32>) -> IndependentDofGather {
     let at = clamp(vec2<i32>(round(vec2<f32>(pixel) + offset)), vec2<i32>(0), size - vec2<i32>(1));
     let tap = textureLoad(prefilterColor, at, 0);
     let tapCoc = textureLoad(prefilterCoc, at, 0).r;
+    if (centerCoc < 0.0 && center.a >= 1.0 && tapCoc >= 0.0) { continue; }
     let tapRadius = 0.25 * abs(tapCoc);
     // Only a near tap can spread by its own radius over a focused centre.
     let spread = select(centerRadius, max(centerRadius, tapRadius), tapCoc < 0.0);
@@ -386,7 +400,8 @@ ${INDEPENDENT_DOF_GATHER_COMMON_WGSL}
 export const INDEPENDENT_DOF_GATHER_INFLUENCE_WGSL = /* wgsl */ `
 ${INDEPENDENT_DOF_GATHER_COMMON_WGSL}
 @fragment fn fs_dof_gather_influence(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-  return vec4<f32>(independentGather(position).influence, 0.0, 0.0, 1.0);
+  let signedCoc = textureLoad(prefilterCoc, vec2<i32>(position.xy), 0).r;
+  return vec4<f32>(independentGather(position).influence, signedCoc, 0.0, 1.0);
 }
 `;
 
@@ -422,6 +437,11 @@ fn independentBilinearGather(uv: vec2<f32>) -> vec4<f32> {
   let pixel = clamp(vec2<i32>(position.xy), vec2<i32>(0), size - vec2<i32>(1));
   let original = textureLoad(sourceColor, pixel, 0);
   let uv = (vec2<f32>(pixel) + vec2<f32>(0.5)) / vec2<f32>(size);
+  // A bilinear upsample can mix a far neighbor back into an occluding near texel.
+  let guide = textureLoad(gatheredInfluence, pixel / 2, 0);
+  if (guide.g < 0.0 && original.a >= 1.0) {
+    return independentStableMix(original, textureLoad(gatheredColor, pixel / 2, 0), clamp(guide.r - 0.5, 0.0, 1.0));
+  }
   let filtered = independentBilinearGather(uv);
   let influence = textureSampleLevel(gatheredInfluence, linearClamp, uv, 0.0).r;
   let amount = clamp(influence - 0.5, 0.0, 1.0);

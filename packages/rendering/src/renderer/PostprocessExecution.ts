@@ -571,7 +571,7 @@ function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPost
   const options: Partial<DofOptions> = {
     ...(dof.focusDistance !== undefined ? { focusDistance: dof.focusDistance } : {}), ...(dof.fStop !== undefined ? { fStop: dof.fStop } : {}),
     ...(dof.focalLengthMm !== undefined ? { focalLengthMm: dof.focalLengthMm } : {}), ...(dof.sensorHeightMm !== undefined ? { sensorHeightMm: dof.sensorHeightMm } : {}),
-    ...(dof.maxBlurPx !== undefined ? { maxBlurPx: Math.min(dof.maxBlurPx, 64) } : {}),
+    ...(dof.maxBlurPx !== undefined ? { maxBlurPx: dof.maxBlurPx } : {}),
     ...(dof.tiltShift ? { tiltShift: dof.tiltShift } : {})
   };
   const skyDepthMeters = SCENE_DOF_SKY_DEPTH_METERS, maxGeometryDepthMeters = Math.fround(skyDepthMeters * 0.999);
