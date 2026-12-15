@@ -1309,19 +1309,18 @@ export function tilingSecondUnwrap(uvs: Float32Array): Float32Array {
 }
 
 /**
- * Legacy (flag-off) primitive mesh. The six original kinds keep their bespoke
- * generators byte-for-byte; the ten threejs-parity L2 kinds route through the
- * shared `createPrimitiveGeometry` factory with the node's params.
+ * Preserve legacy defaults for the six original kinds. Authored parameters
+ * must also reach the shared generator for bounds and flag-off geometry.
  */
 function createProductionPrimitiveMesh(primitive: AuraBuiltinPrimitive, node?: AuraPrimitiveNode): ProductionPrimitiveMesh {
-  if (primitive === "sphere") return createSphereGeometry();
-  if (primitive === "capsule") return createCapsuleApproxGeometry();
-  if (primitive === "torus") return createTorusGeometry();
-  if (primitive === "box") return createBoxGeometry();
-  if (primitive === "cylinder") return createCylinderGeometry();
-  if (primitive === "plane") return createPlaneGeometry();
-  // threejs-parity L2: the ten new kinds share the QR generator path (full
-  // segments — the C-27 tier halving only applies under A3D_QR_CORE).
+  if (!node?.params || Object.keys(node.params).length === 0) {
+    if (primitive === "sphere") return createSphereGeometry();
+    if (primitive === "capsule") return createCapsuleApproxGeometry();
+    if (primitive === "torus") return createTorusGeometry();
+    if (primitive === "box") return createBoxGeometry();
+    if (primitive === "cylinder") return createCylinderGeometry();
+    if (primitive === "plane") return createPlaneGeometry();
+  }
   const size = node ? primitiveSize(node) : [1, 1, 1] as const;
   return createQrPrimitiveMesh(qrBuiltinPrimitive(primitive), size, { core: true, primitiveSegments: "full" }, node?.params);
 }

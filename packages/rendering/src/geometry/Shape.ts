@@ -51,8 +51,7 @@ function pointsOf(value: unknown, label: string, segments: number, budget: Verte
   return result;
 }
 
-function extractShape(value: unknown, segments: number): { readonly outline: readonly IndependentShapePoint[]; readonly holes: readonly (readonly IndependentShapePoint[])[] } {
-  const budget: VertexBudget = { remaining: 8_192 };
+function extractShape(value: unknown, segments: number, budget: VertexBudget): { readonly outline: readonly IndependentShapePoint[]; readonly holes: readonly (readonly IndependentShapePoint[])[] } {
   let source: unknown = value;
   if (source && typeof source === "object" && !Array.isArray(source)) {
     const shape = source as SampledShape;
@@ -106,11 +105,38 @@ function assertFloat32TriangleFidelity(positions: readonly number[], indices: re
   }
 }
 
+/** Distinguish an outline of tuples/vectors from a list of outlines or shape objects. */
+export function shapeCollection(input: unknown): readonly unknown[] | undefined {
+  if (!Array.isArray(input) || !input.length) return;
+  const first = input[0];
+  if (Array.isArray(first) ? typeof first[0] !== "object" : !first || typeof first !== "object" || "x" in first || "y" in first) return;
+  if (input.length > Math.floor(8192 / 3)) throw new RangeError("Shape collection exceeds the 8192-vertex capacity.");
+  return input;
+}
+
 /** Build an indexed XY surface with +Z normals and planar UV coordinates. */
 export function shapeParityMesh(params: ShapeParityParams): ParityMesh {
   const curveSegments = params.curveSegments ?? 12;
   validateCurveSegments(curveSegments);
-  const sampled = extractShape(params.shape, curveSegments);
+  const budget = { remaining: 8192 };
+  const shapes = shapeCollection(params.shape);
+  if (!shapes) return planarMesh(params.shape, curveSegments, budget);
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const groups = [];
+  for (const shape of shapes) {
+    const mesh = planarMesh(shape, curveSegments, budget);
+    groups.push({ start: indices.length, count: mesh.indices.length, materialIndex: groups.length });
+    const offset = positions.length / 3;
+    for (const index of mesh.indices) indices.push(index + offset);
+    positions.push(...mesh.positions);
+    normals.push(...mesh.normals);
+    uvs.push(...mesh.uvs);
+  }
+  return { positions, normals, uvs, indices, groups };
+}
+
+function planarMesh(shape: unknown, curveSegments: number, budget: VertexBudget) {
+  const sampled = extractShape(shape, curveSegments, budget);
   // Preserve the established public vertex ordering: clockwise outer contour,
   // counter-clockwise holes, with an optional closing point removed.
   const rings = normalizeIndependentShapeRings(sampled.outline, sampled.holes, "mesh");

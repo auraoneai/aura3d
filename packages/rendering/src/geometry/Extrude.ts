@@ -24,6 +24,7 @@
  * docs/prds/aura3d-native-provenance-record.json.
  */
 import { Vector3 } from "@aura3d/math";
+import { shapeCollection } from "./Shape";
 import { independentExtrude } from "./IndependentExtrude";
 import { computeVertexNormals, isClockWise, removeDupEndPts, resolveCurve3, resolveShape2D, shapeArea, triangulateShape } from "./Support";
 import type { ParityMesh } from "./Support";
@@ -41,6 +42,14 @@ export interface ExtrudeParityParams {
   readonly bevelOffset?: number;
   readonly bevelSegments?: number;
   readonly extrudePath?: unknown;
+  readonly path?: unknown;
+  /** Map each output vertex independently, after winding and sweep transforms. */
+  readonly uvGenerator?: (vertex: {
+    readonly position: readonly [number, number, number];
+    readonly uv: readonly [number, number];
+    readonly surface: "cap" | "wall";
+    readonly shapeIndex: number;
+  }) => readonly [number, number];
 }
 interface Point2 { readonly x: number; readonly y: number }
 interface Layer { readonly points: readonly Vector3[] }
@@ -133,10 +142,51 @@ function conformCapToRings(faces: readonly (readonly number[])[], rings: readonl
 }
 
 /**
- * Emit a non-indexed mesh with cap material group 0 and wall material group 1.
+ * Emit a non-indexed mesh with a cap/wall material pair per shape, starting at 0/1.
  * Bevel end rings extend along path tangents when an extrusion path is given.
  */
 export function extrudeParityMesh(params: ExtrudeParityParams): ParityMesh {
+  if (params.path != null && params.extrudePath != null) throw new RangeError("Extrusion accepts either path or extrudePath.");
+  const extrudePath = params.extrudePath ?? params.path;
+  const shapes = shapeCollection(params.shape);
+  const meshes: ParityMesh[] = [];
+  let count = 0;
+  for (const shape of shapes ?? [params.shape]) {
+    const mesh = extrudeOne({ ...params, shape, extrudePath });
+    count += mesh.positions.length / 3;
+    if (shapes && count > 1_000_000) throw new RangeError("Extrusion collection exceeds 1000000 vertices.");
+    meshes.push(mesh);
+  }
+  const generate = params.uvGenerator;
+  if (generate !== undefined) {
+    if (typeof generate !== "function") throw new TypeError("Extrusion uvGenerator must be a function.");
+    meshes.forEach(({ positions, uvs, groups }, shapeIndex) => {
+      for (const group of groups!) for (let i = group.start; i < group.start + group.count; i++) {
+        const uv = generate({
+          position: [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!],
+          uv: [uvs![i * 2]!, uvs![i * 2 + 1]!],
+          surface: group.materialIndex === 0 ? "cap" : "wall", shapeIndex
+        });
+        if (!uv || uv.length !== 2 || !Number.isFinite(uv[0]) || !Number.isFinite(uv[1]) ||
+            !Number.isFinite(Math.fround(uv[0])) || !Number.isFinite(Math.fround(uv[1]))) {
+          throw new RangeError("Extrusion uvGenerator must return two finite UV coordinates.");
+        }
+        uvs![i * 2] = uv[0];
+        uvs![i * 2 + 1] = uv[1];
+      }
+    });
+  }
+  if (meshes.length === 1) return meshes[0]!;
+  const groups = [];
+  let offset = 0;
+  for (const mesh of meshes) {
+    for (const group of mesh.groups!) groups.push({ ...group, start: group.start + offset, materialIndex: groups.length });
+    offset += mesh.positions.length / 3;
+  }
+  return { positions: meshes.flatMap(mesh => mesh.positions), normals: meshes.flatMap(mesh => mesh.normals!), uvs: meshes.flatMap(mesh => mesh.uvs!), groups };
+}
+
+function extrudeOne(params: ExtrudeParityParams): ParityMesh {
   if (params.extrusionMode !== undefined) {
     if (params.extrusionMode !== "linear") throw new RangeError("Unsupported extrusion mode.");
     if (params.extrudePath != null || (params.bevelEnabled !== undefined && params.bevelEnabled !== false) || params.bevelThickness !== undefined ||

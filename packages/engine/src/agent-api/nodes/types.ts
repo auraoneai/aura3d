@@ -739,11 +739,7 @@ export interface AuraPrimitiveOptions extends AuraTransformSpec {
   readonly params?: AuraPrimitiveParams;
 }
 
-/**
- * threejs-parity SG-03 (docs/workflows/threejs-parity-gaps.md §5.0): union
- * widened at B. Kinds past `"torus"` compile to a `parity-not-implemented`
- * (A3D_PARITY_GEOMETRY) validate error until lane L2 lands the generators.
- */
+/** All built-in kinds supported by the primitive generator registry. */
 export type AuraBuiltinPrimitive =
   | "box" | "sphere" | "plane" | "cylinder" | "capsule" | "torus"
   | "cone" | "circle" | "ring" | "tube" | "lathe" | "extrude" | "shape"
@@ -755,6 +751,15 @@ export type AuraBuiltinPrimitive =
  * fields). Frozen at B; lane L2 consumes them in `R/geometry/*` generators.
  */
 export interface AuraPrimitiveParams {
+  /** Generate stable axis face slots on a box or side and cap slots on a cylinder. */
+  readonly materialGroups?: boolean;
+  /** Plane layout, default XZ facing +Y. XY faces +Z. */
+  readonly orientation?: "xz" | "xy";
+  /** Torus major arc in radians. radialSegments divides the ring, tubularSegments divides the tube. */
+  readonly arc?: number;
+  /** Capsule straight section length, excluding both hemispheres. */
+  readonly bodyHeight?: number;
+  readonly segments?: number;
   /** Mesh radius. Cone: base radius, default 0.5 (unit-sized like the cylinder; it was 1 before, pass 1 for that look). Circle, torusKnot, polyhedron and tube default to 1. */
   readonly radius?: number;
   readonly radiusTop?: number;
@@ -793,11 +798,13 @@ export interface AuraPrimitiveParams {
   readonly path?: unknown;
   /** Alternate spelling for an extrusion path (three's `extrudePath`); specify only one. */
   readonly extrudePath?: unknown;
-  /** lathe profile / shape outline points. */
-  readonly points?: readonly AuraVec3[];
+  /** Lathe radius-height profile. Legacy triples must have Z = 0. */
+  readonly points?: readonly (readonly [number, number] | AuraVec3)[];
   /** `shape` kind outline — a frozen `Shape` (L3) or point list. */
   readonly shape?: unknown;
-  /** Segments per curve when sampling an extruded outline. Defaults to 12. */
+  /** Map each extrusion vertex to a finite UV pair. */
+  readonly uvGenerator?: import("@aura3d/rendering").ExtrudeParityParams["uvGenerator"];
+  /** Segments per curve when sampling a planar or extruded outline. Defaults to 12. */
   readonly curveSegments?: number;
   /** Straight extrusion without bevel settings or a path sweep; `bevelEnabled: false` is allowed. Omit for existing behavior. */
   readonly extrusionMode?: "linear";

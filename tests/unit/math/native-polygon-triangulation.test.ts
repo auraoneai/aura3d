@@ -347,8 +347,8 @@ describe("independent polygon geometry", () => {
     expect(() => earcut([0, 0, 1, 0, 0, 1], [1, 1])).toThrow(/indices/i);
     expect(() => triangulateShape(ring([[0, 0], [1, 0], [0, Number.NaN]]), [])).toThrow(/finite/i);
     expect(triangulateShape(Array.from({ length: 4097 }, () => ({ x: 0, y: 0 })), [])).toEqual([]);
-    expect(() => triangulateShape(square(), Array.from({ length: 4097 }, () => []))).toThrow(/limit/i);
-    expect(() => earcut([], Array.from({ length: 4097 }, () => 0))).toThrow(/limit/i);
+    expect(() => triangulateShape(square(), Array.from({ length: 8193 }, () => []))).toThrow(/limit/i);
+    expect(() => earcut([], Array.from({ length: 8193 }, () => 0))).toThrow(/limit/i);
   });
 
   it("preserves area and planar edge topology for deterministic irregular rings and holes", () => {

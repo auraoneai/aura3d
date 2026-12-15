@@ -1,6 +1,11 @@
 import type { ParityMesh } from "./Support";
 
+interface ElementRange { readonly start: number; readonly count: number }
+
 export interface EdgesInput {
+  readonly groups?: readonly ElementRange[];
+  readonly drawRange?: ElementRange;
+  readonly policy?: "full" | "visible";
   readonly positions: ArrayLike<number>;
   readonly indices?: ArrayLike<number>;
 }
@@ -21,6 +26,25 @@ export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMe
   if (input.positions.length % 3 !== 0) throw new RangeError("Position data must contain complete 3D vertices.");
   const cornerCount = input.indices?.length ?? input.positions.length / 3;
   if (cornerCount % 3 !== 0) throw new RangeError("Edge input must contain complete triangles.");
+  if (input.policy !== undefined && input.policy !== "visible" && input.policy !== "full") throw new RangeError("Unknown edge range policy.");
+  const visible = input.policy === "visible" ? new Uint8Array(cornerCount / 3) : undefined;
+  if (visible) {
+    const full = { start: 0, count: cornerCount };
+    const check = ({ start, count }: ElementRange): void => {
+      if (!Number.isSafeInteger(start) || start < 0 || start % 3 ||
+          (count !== Infinity && (!Number.isSafeInteger(count) || count < 0 || count % 3))) {
+        throw new RangeError("Edge ranges must select complete triangles.");
+      }
+    };
+    const range = input.drawRange ?? full;
+    check(range);
+    for (const group of input.groups?.length ? input.groups : [full]) {
+      check(group);
+      const first = Math.max(range.start, group.start);
+      const end = Math.min(cornerCount, range.start + range.count, group.start + group.count);
+      if (end > first) visible.fill(1, first / 3, end / 3);
+    }
+  }
   const vertexCount = input.positions.length / 3;
   const pointAt = (corner: number): Point => {
     const index = input.indices ? input.indices[corner]! : corner;
@@ -33,6 +57,7 @@ export function edgesParityMesh(input: EdgesInput, thresholdAngle = 1): ParityMe
   const edges = new Map<string, Edge>();
   let order = 0;
   for (let i = 0; i < cornerCount; i += 3) {
+    if (visible && !visible[i / 3]) continue;
     const triangle = [pointAt(i), pointAt(i + 1), pointAt(i + 2)] as const;
     const keys = triangle.map(keyOf);
     if (new Set(keys).size !== 3) continue;

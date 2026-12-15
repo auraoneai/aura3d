@@ -1,28 +1,34 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import type { AuraPrimitiveOptions, AuraPrimitiveNode, AuraPrimitiveParams } from "./types.js";
+import type { AuraBuiltinPrimitive, AuraPrimitiveOptions, AuraPrimitiveNode, AuraPrimitiveParams } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { ignoredOptionsNote, materialIgnoredOptions } from "./optionDiagnostics.js";
 import { assertValidPivot } from "../pivotGuard.js";
 
-/**
- * The six original kinds are unit-sized shapes scaled by `size` / the node
- * transform, so their `params` carry tessellation (and, for cylinder / torus,
- * the profile ratios) only. A shape-defining key such as `radius` or `height`
- * would never take effect, so it is rejected instead of being silently
- * ignored. The SG-03 kinds (cone, circle, ring, ...) read their own params.
- */
-const UNIT_PRIMITIVE_PARAM_KEYS: Readonly<Record<string, readonly string[]>> = {
-  box: ["widthSegments", "heightSegments", "depthSegments"],
-  sphere: ["widthSegments", "heightSegments"],
-  plane: ["widthSegments", "heightSegments"],
-  cylinder: ["radialSegments", "heightSegments", "radiusTop", "radiusBottom", "openEnded"],
-  capsule: ["radialSegments", "capSegments"],
-  torus: ["radialSegments", "tubularSegments", "tube"]
+/** Require every builtin generator to declare the parameters it consumes. */
+const PRIMITIVE_PARAM_KEYS: Readonly<Record<AuraBuiltinPrimitive, readonly (keyof AuraPrimitiveParams)[]>> = {
+  cone: ["radius", "radiusBottom", "height", "radialSegments", "heightSegments", "openEnded", "thetaStart", "thetaLength"],
+  circle: ["radius", "radialSegments", "thetaSegments", "thetaStart", "thetaLength"],
+  ring: ["radius", "innerRadius", "outerRadius", "radialSegments", "thetaSegments", "phiSegments", "thetaStart", "thetaLength"],
+  tube: ["path", "tubularSegments", "radialSegments", "radius", "closed"],
+  extrude: ["shape", "curveSegments", "extrusionMode", "steps", "depth", "bevelEnabled", "bevelThickness", "bevelSize",
+    "bevelOffset", "bevelSegments", "path", "extrudePath", "uvGenerator"],
+  shape: ["shape", "curveSegments"],
+  torusKnot: ["tubularSegments", "radialSegments", "radius", "tubeRadius", "tube", "p", "q"],
+  polyhedron: ["variant", "radius", "detail"],
+  roundedBox: ["widthSegments", "radialSegments", "radius"],
+  lathe: ["points", "phiStart", "phiLength", "radialSegments", "segments"],
+  box: ["widthSegments", "heightSegments", "depthSegments", "materialGroups"],
+  sphere: ["widthSegments", "heightSegments", "phiStart", "phiLength", "thetaStart", "thetaLength"],
+  plane: ["widthSegments", "heightSegments", "orientation"],
+  cylinder: ["radialSegments", "heightSegments", "radiusTop", "radiusBottom", "openEnded", "thetaStart", "thetaLength", "materialGroups"],
+  capsule: ["radialSegments", "capSegments", "heightSegments", "bodyHeight", "radius"],
+  torus: ["radialSegments", "tubularSegments", "tube", "radius", "arc", "thetaStart", "thetaLength"]
 };
 
 const SIZE_HINT: Readonly<Record<string, string>> = {
+  lathe: "params.points",
   box: "size: [width, height, depth]",
   sphere: "size: diameter (radius * 2)",
   plane: "size: [width, 1, depth]",
@@ -31,9 +37,9 @@ const SIZE_HINT: Readonly<Record<string, string>> = {
   torus: "size: overall scale"
 };
 
-export function assertUnitPrimitiveParams(primitiveName: string, params: unknown): void {
-  const allowed = UNIT_PRIMITIVE_PARAM_KEYS[primitiveName];
-  if (allowed === undefined || params === undefined || params === null) return;
+export function assertUnitPrimitiveParams(primitiveName: AuraPrimitiveNode["primitive"], params: unknown): void {
+  if (primitiveName === "custom" || params === undefined || params === null) return;
+  const allowed: readonly string[] = PRIMITIVE_PARAM_KEYS[primitiveName];
   if (typeof params !== "object" || Array.isArray(params)) {
     throw new AuraRuntimeError("invalid-primitive-params", `primitives.${primitiveName}: params must be an object`);
   }
@@ -41,8 +47,9 @@ export function assertUnitPrimitiveParams(primitiveName: string, params: unknown
   if (unused.length === 0) return;
   throw new AuraRuntimeError(
     "invalid-primitive-params",
-    `primitives.${primitiveName}: params ${unused.map((key) => `"${key}"`).join(", ")} ${unused.length === 1 ? "has" : "have"} no effect on this kind ` +
-      `(its shape comes from \`${SIZE_HINT[primitiveName]}\`). Supported params: ${allowed.join(", ")}`
+    `primitives.${primitiveName}: params ${unused.map((key) => `"${key}"`).join(", ")} ${unused.length === 1 ? "has" : "have"} no effect on this kind` +
+      (SIZE_HINT[primitiveName] ? ` (its shape comes from \`${SIZE_HINT[primitiveName]}\`)` : "") +
+      `. Supported params: ${allowed.join(", ")}`
   );
 }
 
@@ -129,15 +136,14 @@ export function primitive(primitiveName: AuraPrimitiveNode["primitive"], options
 }
 
 /**
- * E3-06: three.js `PlaneGeometry(width, height)` reads as a two-number size. `primitives.plane` accepts
- * `size: [width, depth]` and compiles it to the canonical `size: [width, 1, depth]` (the plane lies in XZ), so the
- * node output is identical to writing the three-number form.
+ * Expand a two-number plane size along its authored axes, leaving the normal scale at one.
  */
 export type AuraPlaneOptions = Omit<AuraPrimitiveOptions, "size"> & { readonly size?: AuraPrimitiveOptions["size"] | readonly [number, number] };
 
 function planeOptions(options: AuraPlaneOptions | undefined): AuraPrimitiveOptions | undefined {
   const size = options?.size;
   if (options === undefined || !Array.isArray(size) || size.length !== 2) return options as AuraPrimitiveOptions | undefined;
+  if (options.params?.orientation === "xy") return { ...options, size: [size[0] as number, size[1] as number, 1] };
   return { ...options, size: [size[0] as number, 1, size[1] as number] };
 }
 
@@ -145,8 +151,8 @@ export const primitives = {
   /**
    * A unit cube centred on its origin. `size` sets width, height and depth in world units (one number makes a cube).
    * Returns a node builder: chain `.position()`, `.rotate()` or `.material()` and pass it to `scene().add()`.
-   * It casts shadows unless its material is emissive, and receives them. `params` takes only `widthSegments`,
-   * `heightSegments` and `depthSegments`; any other key throws `AuraRuntimeError` (`invalid-primitive-params`).
+   * Set widthSegments, heightSegments and depthSegments to subdivide each face. With
+   * `params.materialGroups`, slots 0 through 5 correspond to +X, −X, +Y, −Y, +Z, −Z.
    *
    * @example
    * ```ts
@@ -165,7 +171,7 @@ export const primitives = {
   /**
    * A sphere of diameter 1 centred on its origin, so `size` reads as the diameter (a three-number `size` makes an
    * ellipsoid). Default tessellation is 64 by 32 segments; lower it with `params.widthSegments` and
-   * `params.heightSegments` when you draw many. Shape keys such as `radius` are rejected with `AuraRuntimeError`.
+   * `params.heightSegments` when you draw many. Use phiStart/phiLength for longitude and thetaStart/thetaLength for polar angles.
    *
    * @example
    * ```ts
@@ -182,7 +188,7 @@ export const primitives = {
   /**
    * A flat 1 by 1 quad lying on the ground (the XZ plane) with its face pointing up (+Y). `size` is
    * `[width, depth]` or `[width, 1, depth]`. It receives shadows but does not cast them unless you pass
-   * `castShadow: true`. Rotate it to stand it upright as a wall.
+   * `castShadow: true`. Set `params.orientation: "xy"` for a +Z wall with size [width, height].
    *
    * @example
    * ```ts
@@ -198,6 +204,8 @@ export const primitives = {
    * A cylinder along the Y axis, diameter 1 and height 1, centred on its origin. `size` is
    * `[diameter, height, diameter]` (or the short form `[diameter, height]`). `params.radiusTop` and
    * `params.radiusBottom` (default 0.5 each, in unit-shape terms) taper it; `params.openEnded` removes the caps.
+   * With thetaStart or thetaLength, angles run from +Z toward +X. Sweeps and `materialGroups: true`
+   * provide side, top and bottom slots 0, 1 and 2.
    *
    * @example
    * ```ts
@@ -214,6 +222,7 @@ export const primitives = {
    * A cylinder with a rounded cap on each end, along the Y axis. `size` is `[diameter, total height, diameter]`
    * (or `[diameter, height]`). The mesh is built for that size, so the caps stay round however tall it is. The
    * height is raised to at least the diameter, where the capsule becomes a sphere.
+   * Explicit radius and bodyHeight override folded dimensions. heightSegments divides the straight body.
    *
    * @example
    * ```ts
@@ -233,7 +242,8 @@ export const primitives = {
   /**
    * A thin ring (doughnut) that stands in the XY plane, its hole facing +Z. At `size: 1` it is 0.95 across with a
    * tube 0.09 thick. `params.tube` is the tube radius in unit-shape terms (default 0.045, ring radius 0.43).
-   * A two-number `size` is `[ring scale, tube depth scale]`.
+   * The major radius is `params.radius`. radialSegments divides the main arc and tubularSegments
+   * divides the tube sweep (thetaStart and thetaLength), all angles in radians.
    *
    * @example
    * ```ts
@@ -323,7 +333,7 @@ export const primitives = {
   tube: (options?: AuraPrimitiveOptions) => primitive("tube", options),
   /**
    * A surface of revolution: the profile in `params.points` is spun around the Y axis. Each point is
-   * `[radius, height, 0]` and at least two are required, otherwise building the mesh throws.
+   * `[radius, height]` or `[radius, height, 0]` and at least two are required, otherwise building the mesh throws.
    * `params.radialSegments` sets the number of steps around (default 12); `params.phiStart` and `params.phiLength`
    * (radians) make a partial turn.
    *
@@ -345,6 +355,7 @@ export const primitives = {
    * A flat outline pushed out along +Z into a solid. `params.shape` is required (a list of `[x, y]` points or a
    * shape object) and `params.depth` is the thickness (default 1). Edges are bevelled by default, which grows the
    * outline by 0.1 and the depth by 0.2 on each side; pass `bevelEnabled: false` for exact dimensions.
+   * Pass several shapes in `params.shape` for separate cap/wall pairs. `params.uvGenerator` maps each vertex.
    * Use `params.path` or `params.extrudePath` to sweep a profile along a curve, and `params.curveSegments` to sample a curved outline.
    *
    * @example
@@ -361,6 +372,7 @@ export const primitives = {
    */
   extrude: (options?: AuraPrimitiveOptions) => primitive("extrude", options),
   /**
+   * Supply an array of shapes for one material slot per shape. `params.curveSegments` controls path sampling.
    * A flat filled polygon in the XY plane facing +Z, triangulated from the outline in `params.shape` (a list of
    * `[x, y]` points, or a shape object that can carry holes). The outline is required and may hold at most 8192
    * points. Vertex positions are the outline coordinates, so the polygon is not centred for you.

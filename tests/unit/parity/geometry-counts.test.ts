@@ -505,8 +505,7 @@ describe("primitives.box/sphere/plane/cylinder/capsule/torus params are never si
   it("params that cannot take effect throw a named error that points at `size`", () => {
     for (const [kind, factory] of [
       ["sphere", primitives.sphere],
-      ["cylinder", primitives.cylinder],
-      ["capsule", primitives.capsule]
+      ["cylinder", primitives.cylinder]
     ] as const) {
       let error: unknown;
       try {
@@ -521,7 +520,15 @@ describe("primitives.box/sphere/plane/cylinder/capsule/torus params are never si
       expect((error as AuraRuntimeError).message).toContain("size:");
     }
     expect(() => primitives.box({ params: { depth: 2, height: 3 } })).toThrowError(/"depth", "height" have no effect/);
-    expect(() => primitives.torus({ params: { radius: 1 } })).toThrowError(AuraRuntimeError);
+    expect(() => primitives.torus({ params: { radius: 1 } })).not.toThrow();
+    expect(() => primitives.capsule({ params: { radius: 0.5, bodyHeight: 2, heightSegments: 4 } })).not.toThrow();
+  });
+
+  it("expands the plane size on its selected axes and accepts typed lathe pairs", () => {
+    expect(primitives.plane({ size: [2, 3], params: { orientation: "xy" } }).toJSON().size).toEqual([2, 3, 1]);
+    expect(primitives.plane({ size: [2, 3] }).toJSON().size).toEqual([2, 1, 3]);
+    const profile = primitives.lathe({ params: { points: [[1, -1], [2, 0], [1, 1]], segments: 12 } });
+    expect(createPrimitiveGeometry("lathe", profile.toJSON().params, tier).vertexBuffer.vertexCount).toBe(39);
   });
 
   it("supported params, no params, and the SG-03 kinds still build", () => {

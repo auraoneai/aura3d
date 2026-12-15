@@ -92,6 +92,10 @@ export function polyhedronParityMeshFromBase(vertices: readonly number[], indice
   const normals: number[] = [];
   const uvs: number[] = [];
   const subdivisions = detail + 1;
+  // Each base index expands to (detail + 1)² unshared vertices.
+  if (indices.length * subdivisions * subdivisions > 1_000_000) {
+    throw new RangeError("Polyhedron detail exceeds the 1,000,000 output vertex limit");
+  }
   const read = (i: number): Point => [vertices[i * 3]!, vertices[i * 3 + 1]!, vertices[i * 3 + 2]!];
   const project = (p: Point): Point => {
     const unit = normalize(p);

@@ -85,13 +85,14 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
   buildUVAtlas,
   /**
    * threejs-parity SG-04 (L2-06): three's `EdgesGeometry(geometry, thresholdAngle)` —
-   * emits a `"lines"` topology spec holding one segment per sharp edge.
+   * emits one segment per sharp edge. Supply "full" to process the entire
+   * stream or "visible" to intersect groups with the active draw range.
    */
-  edges: (source: AuraCustomGeometrySpec, thresholdAngle = 1): AuraCustomGeometrySpec => {
-    assertTriangleGeometry(source, "edges");
+  edges: (source: AuraCustomGeometrySpec, thresholdAngle = 1, policy?: "full" | "visible"): AuraCustomGeometrySpec => {
+    assertTriangleGeometry(source, "edges", policy !== undefined, policy !== undefined);
     const normalized = normalizeGeometryAttributes(source);
     const mesh = edgesParityMesh(
-      { positions: normalized.positions, indices: normalized.indices ? Array.from(normalized.indices) : undefined },
+      { positions: normalized.positions, indices: normalized.indices, groups: source.groups, drawRange: source.drawRange, policy },
       thresholdAngle
     );
     return {
@@ -451,11 +452,11 @@ function splitAuraGeometryGroups(
   });
 }
 
-function assertTriangleGeometry(source: AuraCustomGeometrySpec, operation: string, supportsGroups = false): void {
+function assertTriangleGeometry(source: AuraCustomGeometrySpec, operation: string, supportsGroups = false, supportsDrawRange = false): void {
   if (source.topology !== undefined && source.topology !== "triangles") {
     throw new Error(`Aura3D geometry.${operation} requires triangle topology; received ${source.topology}.`);
   }
-  if (source.drawRange || (!supportsGroups && source.groups?.length)) {
-    throw new Error(`Aura3D geometry.${operation} cannot represent the supplied groups or drawRange; remove them explicitly before deriving edges.`);
+  if ((!supportsDrawRange && source.drawRange) || (!supportsGroups && source.groups?.length)) {
+    throw new Error(`Aura3D geometry.${operation} cannot represent the supplied groups or drawRange; ${operation === "edges" ? 'choose "full" or "visible" as the third argument' : "remove them explicitly before deriving edges"}.`);
   }
 }

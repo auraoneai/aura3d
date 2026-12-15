@@ -19,7 +19,7 @@ import { VertexBuffer } from "../VertexBuffer";
 import { VertexFormat, type VertexAttributeDescriptor, type VertexStreamDescriptor } from "../VertexFormat";
 import type { AuraPrimitiveTessellation } from "../contracts/geometry";
 import type { AuraQualityTierSettings } from "../contracts/quality";
-import { coneParityMesh } from "./Cone";
+import { coneParityMesh, cylinderParityMesh } from "./Cone";
 import { circleParityMesh } from "./Circle";
 import { ringParityMesh } from "./Ring";
 import { torusKnotParityMesh } from "./TorusKnot";
@@ -43,6 +43,14 @@ export type AuraPrimitiveKind =
  * field optional; generators apply three's own defaults.
  */
 export interface AuraParityPrimitiveParams extends AuraPrimitiveTessellation {
+  /** Generate stable axis face slots on a box or side and cap slots on a cylinder. */
+  readonly materialGroups?: boolean;
+  /** Plane layout, default XZ facing +Y. XY faces +Z. */
+  readonly orientation?: "xz" | "xy";
+  /** Torus major arc in radians. radialSegments divides the ring, tubularSegments divides the tube. */
+  readonly arc?: number;
+  /** Capsule straight section length, excluding both hemispheres. */
+  readonly bodyHeight?: number;
   readonly radius?: number;
   readonly height?: number;
   readonly innerRadius?: number;
@@ -61,6 +69,7 @@ export interface AuraParityPrimitiveParams extends AuraPrimitiveTessellation {
   readonly variant?: "tetrahedron" | "octahedron" | "icosahedron" | "dodecahedron";
   readonly path?: unknown;
   readonly extrudePath?: unknown;
+  readonly uvGenerator?: import("./Extrude").ExtrudeParityParams["uvGenerator"];
   readonly points?: readonly (readonly number[])[];
   readonly shape?: unknown;
   readonly curveSegments?: number;
@@ -88,8 +97,8 @@ const full = (segments: number | undefined, fallback: number, min: number): numb
 /**
  * Cache key: primitive + every resolved generator parameter, so two calls with
  * equal params reuse one CPU template. Each consumer receives independent
- * geometry and buffer ownership. The capsule key carries the quantized aspect
- * `(D.y / min(D.x, D.z))` to 0.01 plus the ellipticity ratio.
+ * geometry and buffer ownership. The capsule key includes exact folded
+ * dimensions, ellipticity and body subdivisions.
  */
 interface PrimitiveTemplate {
   readonly attributes: readonly VertexAttributeDescriptor[];
@@ -247,8 +256,9 @@ export function createPrimitiveGeometry(
     case "sphere": {
       const width = seg(params?.widthSegments, 64, 3);
       const height = seg(params?.heightSegments, 32, 2);
-      key = `sphere|${width}|${height}`;
-      build = () => Geometry.uvSphere(0.5, width, height, { textured: true });
+      const { phiStart, phiLength, thetaStart, thetaLength } = params ?? {};
+      key = `sphere|${width}|${height}|${phiStart}|${phiLength}|${thetaStart}|${thetaLength}`;
+      build = () => Geometry.uvSphere(0.5, width, height, { textured: true, phiStart, phiLength, thetaStart, thetaLength });
       break;
     }
     case "cylinder": {
@@ -257,49 +267,67 @@ export function createPrimitiveGeometry(
       const radiusTop = params?.radiusTop ?? 0.5;
       const radiusBottom = params?.radiusBottom ?? 0.5;
       const openEnded = params?.openEnded ?? false;
-      key = `cylinder|${radial}|${heightSegs}|${radiusTop}|${radiusBottom}|${openEnded}`;
-      build = () =>
-        Geometry.cylinder({ radiusTop, radiusBottom, height: 1, segments: radial, heightSegments: heightSegs, openEnded, textured: true });
+      const { thetaStart, thetaLength, materialGroups } = params ?? {};
+      const swept = thetaStart !== undefined || thetaLength !== undefined || materialGroups === true;
+      key = `cylinder|${radial}|${heightSegs}|${radiusTop}|${radiusBottom}|${openEnded}|${thetaStart}|${thetaLength}|${materialGroups}`;
+      build = () => {
+        const profile = { radiusTop, radiusBottom, height: 1, heightSegments: heightSegs, openEnded };
+        if (!swept) return Geometry.cylinder({ ...profile, segments: radial, textured: true });
+        if (radiusTop < 0 || radiusBottom < 0 || radiusTop + radiusBottom === 0) {
+          throw new RangeError("Cylinder requires nonnegative radii with at least one positive radius");
+        }
+        if (thetaLength !== undefined && (thetaLength <= 0 || thetaLength > 2 * Math.PI)) {
+          throw new RangeError("Cylinder requires a positive thetaLength up to 2π");
+        }
+        const geometry = parityMeshToGeometry(cylinderParityMesh({ ...profile, radialSegments: radial, thetaStart, thetaLength }));
+        if (materialGroups === false) geometry.groups = undefined;
+        return geometry;
+      };
       break;
     }
     case "capsule": {
       const radial = seg(params?.radialSegments, 32, 3);
       const cap = seg(params?.capSegments, 8, 2);
-      // §6.3 folding: D = size ⊙ localScale; radius = 0.5·min(Dx,Dz),
-      // height = max(Dy, 2r); x/z ellipticity via a horizontal-only scale.
+      // Fold the node dimensions unless an explicit radius or body length overrides them.
       const [dx, dy, dz] = effectiveDimensions ?? [1, 1, 1];
-      const minXZ = Math.max(1e-6, Math.min(Math.abs(dx), Math.abs(dz)));
-      const radius = 0.5 * minXZ;
-      const height = Math.max(Math.abs(dy), 2 * radius);
+      const heightSegments = params?.heightSegments ?? 1;
+      if (params?.bodyHeight !== undefined && (!Number.isFinite(params.bodyHeight) || params.bodyHeight < 0)) {
+        throw new RangeError("Capsule bodyHeight must be finite and nonnegative");
+      }
       // rx = radius·ellipticity = Dz/2·(Dx/Dz) = Dx/2, rz = Dz/2 — exact semi-axes.
-      const baseRadius = Math.abs(dz) / 2;
-      const ellipticity = baseRadius > 1e-12 ? Math.abs(dx) / Math.abs(dz) : 1;
-      const aspect = Math.round((Math.abs(dy) / minXZ) * 100) / 100;
-      key = `capsule|${radial}|${cap}|a${aspect}|e${Math.round(ellipticity * 1000) / 1000}|h${height}`;
-      build = () => Geometry.capsule({ radius: baseRadius, height, segments: radial, rings: cap, ellipticity, textured: true });
+      const baseRadius = params?.radius ?? Math.abs(dz) / 2;
+      const ellipticity = params?.radius === undefined && baseRadius > 1e-12 ? Math.abs(dx) / Math.abs(dz) : 1;
+      const height = params?.bodyHeight === undefined
+        ? Math.max(Math.abs(dy), 2 * baseRadius)
+        : params.bodyHeight + 2 * baseRadius;
+      key = `capsule|${radial}|${cap}|${heightSegments}|${baseRadius}|${ellipticity}|${height}`;
+      build = () => Geometry.capsule({ radius: baseRadius, height, heightSegments, segments: radial, rings: cap, ellipticity, textured: true });
       break;
     }
     case "torus": {
       const radial = seg(params?.radialSegments, 64, 3);
       const tubular = seg(params?.tubularSegments, 16, 3);
       const tube = params?.tube ?? 0.045;
-      key = `torus|${radial}|${tubular}|${tube}`;
-      build = () => Geometry.torus({ radius: 0.43, tube, radialSegments: radial, tubularSegments: tubular });
+      const { radius = 0.43, arc = 2 * Math.PI, thetaStart = 0, thetaLength = 2 * Math.PI } = params ?? {};
+      key = `torus|${radial}|${tubular}|${tube}|${radius}|${arc}|${thetaStart}|${thetaLength}`;
+      build = () => Geometry.torus({ radius, tube, arc, thetaStart, thetaLength, radialSegments: radial, tubularSegments: tubular });
       break;
     }
     case "plane": {
       const width = Math.max(1, Math.floor(params?.widthSegments ?? 1));
       const height = Math.max(1, Math.floor(params?.heightSegments ?? 1));
-      key = `plane|${width}|${height}`;
-      build = () => Geometry.litPlane({ widthSegments: width, heightSegments: height, textured: true });
+      const orientation = params?.orientation ?? "xz";
+      key = `plane|${width}|${height}|${orientation}`;
+      build = () => Geometry.litPlane({ widthSegments: width, heightSegments: height, orientation, textured: true });
       break;
     }
     case "box": {
       const width = Math.max(1, Math.floor(params?.widthSegments ?? 1));
       const height = Math.max(1, Math.floor(params?.heightSegments ?? 1));
       const depth = Math.max(1, Math.floor(params?.depthSegments ?? 1));
-      key = `box|${width}|${height}|${depth}`;
-      build = () => Geometry.box({ widthSegments: width, heightSegments: height, depthSegments: depth });
+      const materialGroups = params?.materialGroups ?? false;
+      key = `box|${width}|${height}|${depth}|${materialGroups}`;
+      build = () => Geometry.box({ widthSegments: width, heightSegments: height, depthSegments: depth, materialGroups });
       break;
     }
 
@@ -381,11 +409,16 @@ export function createPrimitiveGeometry(
       return parityMeshToGeometry(tubeParityMesh({ path: params.path, tubularSegments: tubular, radius, radialSegments: radial, closed }));
     }
     case "lathe": {
-      const points = (params?.points ?? []).map((p) => [p[0] ?? 0, p[1] ?? 0] as const);
+      const points = (params?.points ?? []).map((p, index) => {
+        if (!Array.isArray(p) || (p.length !== 2 && p.length !== 3) || (p.length === 3 && p[2] !== 0)) {
+          throw new RangeError(`Lathe points[${index}] must be [radius, height] or a legacy tuple with Z = 0`);
+        }
+        return [p[0]!, p[1]!] as const;
+      });
       if (points.length < 2) {
         throw new Error('createPrimitiveGeometry: "lathe" requires params.points (a 2D profile of at least two points)');
       }
-      const segments = seg(params?.radialSegments, 12, 3);
+      const segments = seg(params?.radialSegments ?? params?.segments, 12, 3);
       const phiStart = params?.phiStart ?? 0;
       const phiLength = params?.phiLength ?? Math.PI * 2;
       return parityMeshToGeometry(latheParityMesh({ points, segments, phiStart, phiLength }));
@@ -409,6 +442,7 @@ export function createPrimitiveGeometry(
         bevelSize: params?.bevelSize,
         bevelOffset: params?.bevelOffset,
         bevelSegments: linear ? params.bevelSegments : Math.max(0, Math.floor(params.bevelSegments ?? 3)),
+        uvGenerator: params.uvGenerator,
         extrudePath: params.extrudePath ?? params.path
       }));
     }
@@ -416,7 +450,7 @@ export function createPrimitiveGeometry(
       if (params?.shape === undefined) {
         throw new Error('createPrimitiveGeometry: "shape" requires params.shape (a Shape or point list)');
       }
-      return parityMeshToGeometry(shapeParityMesh({ shape: params.shape }));
+      return parityMeshToGeometry(shapeParityMesh({ shape: params.shape, curveSegments: params.curveSegments }));
     }
     default:
       throw new Error(`createPrimitiveGeometry: unknown primitive "${String(primitive)}"`);

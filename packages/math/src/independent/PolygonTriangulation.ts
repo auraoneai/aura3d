@@ -7,7 +7,7 @@
  * Adjacent duplicate points, a repeated closing point, and points lying between
  * collinear neighbours are accepted. Other touching or crossing edges fail
  * explicitly. Empty and entirely collinear rings contribute no area.
- * Triangulation accepts at most 4,096 holes and has an eight-million-predicate
+ * Triangulation accepts at most 8,192 holes and has a bounded predicate
  * budget; exceeding either limit throws a RangeError instead of returning
  * partial work. Certified visible fans and convex contours use fast paths that
  * can accommodate large rings; exact-coordinate spatial indexes accelerate
@@ -27,7 +27,7 @@ export interface PolygonPoint {
   readonly y: number;
 }
 
-const MAX_HOLES = 4096;
+const MAX_HOLES = 8192;
 const MAX_PREDICATES = 8_000_000;
 const NORMAL_MIN = 2 ** -1022;
 const ROUNDING_BOUND = 8 * Number.EPSILON;
@@ -81,8 +81,10 @@ function exactCross(a: Vertex, b: Vertex, c: Vertex): bigint {
 class Predicate {
   private operations = 0;
 
-  spend(): void {
-    if (++this.operations > MAX_PREDICATES) throw new RangeError("Polygon triangulation exceeded its operation limit");
+  constructor(private readonly limit = MAX_PREDICATES) {}
+
+  spend(amount = 1): void {
+    if ((this.operations += amount) > this.limit) throw new RangeError("Polygon triangulation exceeded its operation limit");
   }
 
   orientation(a: Vertex, b: Vertex, c: Vertex): number {
@@ -626,17 +628,138 @@ export function isClockWise(pts: readonly PolygonPoint[]): boolean {
   return twiceArea(verticesOf([pts]).rings[0]) < 0n;
 }
 
-function triangulateRings(input: readonly (readonly PolygonPoint[])[]): [number, number, number][] {
-  const pred = new Predicate();
-  const original = verticesOf(input).rings;
+type Triangle = [number, number, number];
+
+// A symbolic shear breaks horizontal ties without perturbing coordinates.
+function sweepOrder(a: Vertex, b: Vertex): number {
+  return b.y - a.y || a.x - b.x;
+}
+
+/** Partition the interior into monotone faces. Each downward edge tracks the
+ * last visible vertex on its right. A split joins that helper immediately,
+ * while a merge must be joined the next time its helper is replaced. */
+function monotoneFaces(rings: Ring[], pred: Predicate): Ring[] {
+  type Event = { prev: Vertex; v: Vertex; next: Vertex; merge: boolean; split: boolean };
+  const events: Event[] = [];
+  const outgoing = new Map<Vertex, Set<Vertex>>();
+  for (const ring of rings) {
+    if ((twiceArea(ring) > 0n) !== (ring === rings[0])) ring.reverse();
+    ring.forEach((v, i) => {
+      const prev = ring[(i + ring.length - 1) % ring.length], next = ring[(i + 1) % ring.length];
+      const reflex = pred.orientation(prev, v, next) < 0;
+      outgoing.set(v, new Set([next]));
+      events.push({ prev, v, next, merge: reflex && sweepOrder(prev, v) < 0 && sweepOrder(next, v) < 0,
+        split: reflex && sweepOrder(prev, v) > 0 && sweepOrder(next, v) > 0 });
+    });
+  }
+  events.sort((a, b) => { pred.spend(); return sweepOrder(a.v, b.v); });
+  const active: { top: Vertex; bottom: Vertex; helper: Event }[] = [];
+  for (const event of events) {
+    const { prev, v, next, merge, split } = event;
+    const join = (other: Vertex): void => {
+      outgoing.get(v)!.add(other);
+      outgoing.get(other)!.add(v);
+    };
+    // A downward edge lies left of the event iff the event is to its left
+    // in directed orientation. Disjointness preserves this order between events.
+    let low = 0, high = active.length;
+    while (low < high) {
+      const mid = (low + high) >> 1, edge = active[mid];
+      if (pred.orientation(edge.top, edge.bottom, v) > 0) low = mid + 1;
+      else high = mid;
+    }
+    const incoming = sweepOrder(prev, v) < 0, descending = sweepOrder(v, next) < 0;
+    if (incoming) {
+      pred.spend(active.length - low);
+      const edge = active.splice(low, 1)[0];
+      if (!edge || edge.top !== prev) throw new RangeError("Polygon sweep lost a boundary edge");
+      if (edge.helper.merge) join(edge.helper.v);
+    }
+    if (split || merge || (!incoming && !descending)) {
+      const left = active[low - 1];
+      if (!left) throw new RangeError("Polygon sweep has no left boundary");
+      if (split || left.helper.merge) join(left.helper.v);
+      left.helper = event;
+    }
+    if (descending) {
+      pred.spend(active.length - low);
+      active.splice(low, 0, { top: v, bottom: next, helper: event });
+    }
+  }
+
+  // Walk each directed edge once, always choosing the clockwise neighbour
+  // of the reverse incoming direction. Boundary edges have only one side.
+  const successor = new Map<Vertex, Map<Vertex, Vertex>>();
+  for (const { v, prev } of events) {
+    const neighbours = outgoing.get(v)!;
+    const rays = [...neighbours, prev];
+    const lower = (p: Vertex) => p.y < v.y || (p.y === v.y && p.x < v.x);
+    rays.sort((a, b) => Number(lower(a)) - Number(lower(b)) || -pred.orientation(v, a, b));
+    const turn = new Map<Vertex, Vertex>();
+    rays.forEach((ray, i) => turn.set(ray, rays[(i + rays.length - 1) % rays.length]));
+    successor.set(v, turn);
+  }
+  const faces: Ring[] = [];
+  for (const [start, neighbours] of outgoing) for (const first of neighbours) {
+    const face: Ring = [];
+    let v = start, next = first;
+    do {
+      if (!outgoing.get(v)!.delete(next)) throw new RangeError("Invalid polygon subdivision");
+      face.push(v);
+      [v, next] = [next, successor.get(next)!.get(v)!];
+    } while (v !== start);
+    faces.push(face);
+  }
+  return faces;
+}
+
+/** Triangulate a counterclockwise monotone face by advancing its two chains.
+ * Keep collinear stack vertices until the opposite chain can see them. */
+function triangulateFace(face: Ring, pred: Predicate): Triangle[] {
+  const left = new Set(face.filter((p, i) => sweepOrder(p, face[(i + 1) % face.length]) < 0));
+  const ordered = face.slice().sort((a, b) => { pred.spend(); return sweepOrder(a, b); });
+  const stack = ordered.slice(0, 2);
+  const result: Triangle[] = [];
+  function emit(a: Vertex, b: Vertex, c: Vertex): void {
+    const turn = pred.orientation(a, b, c);
+    if (!turn) throw new RangeError("Degenerate triangle in polygon subdivision");
+    result.push(turn > 0 ? [a.index, b.index, c.index] : [a.index, c.index, b.index]);
+  }
+  for (let i = 2; i < ordered.length; i++) {
+    const v = ordered[i];
+    if (i === ordered.length - 1 || left.has(v) !== left.has(stack[stack.length - 1])) {
+      while (stack.length > 1) emit(v, stack.pop()!, stack[stack.length - 1]);
+      stack[0] = ordered[i - 1];
+    } else {
+      let last = stack.pop()!;
+      while (stack.length && pred.orientation(v, last, stack[stack.length - 1]) * (left.has(v) ? -1 : 1) > 0) {
+        emit(v, last, stack[stack.length - 1]);
+        last = stack.pop()!;
+      }
+      stack.push(last);
+    }
+    stack.push(v);
+  }
+  return result;
+}
+
+function cleanRings(original: Ring[], pred: Predicate): Ring[] {
   const all = original.map((ring) => cleanRing(ring, pred));
   if (isCollinear(all[0], pred)) return [];
-  const rings = [all[0], ...all.slice(1).filter((ring) => !isCollinear(ring, pred))];
+  return [all[0], ...all.slice(1).filter((ring) => !isCollinear(ring, pred))];
+}
+
+function triangulateRings(input: readonly (readonly PolygonPoint[])[]): [number, number, number][] {
+  const pred = new Predicate(input.length > 64 ? 64_000_000 : MAX_PREDICATES);
+  const original = verticesOf(input).rings;
+  const rings = cleanRings(original, pred);
+  if (!rings.length) return [];
   let triangles = rings.length === 1 ? visibleFan(rings[0], pred) ?? convexFan(rings[0], pred) : null;
   if (triangles === null) {
     const domain = validateRings(rings, pred);
     if (rings.some((ring) => twiceArea(ring) === 0n)) throw new RangeError("Polygon rings must have nonzero area");
-    triangles = clip(joinHoles(rings, domain, pred), domain, pred, rings.length === 1);
+    triangles = rings.length > 64 ? monotoneFaces(rings, pred).flatMap(face => triangulateFace(face, pred))
+      : clip(joinHoles(rings, domain, pred), domain, pred, rings.length === 1);
   }
   const points = original.flat();
   const area = rings.map(twiceArea).map((value) => value < 0n ? -value : value);
@@ -659,7 +782,7 @@ export function triangulateShape(contour: readonly PolygonPoint[], holes: readon
   return triangulateRings(input.map(withoutClosingPoint));
 }
 
-export function earcut(data: ArrayLike<number>, holeIndices: readonly number[] | null, dim = 2): number[] {
+function flatRings(data: ArrayLike<number>, holeIndices: readonly number[] | null, dim: number): PolygonPoint[][] {
   if (!Number.isInteger(dim) || dim < 2) throw new RangeError("Polygon dimension must be an integer of at least 2");
   if (!data || !Number.isSafeInteger(data.length) || data.length < 0 || data.length % dim !== 0) throw new RangeError("Polygon data length must be divisible by its dimension");
   const count = data.length / dim;
@@ -677,7 +800,68 @@ export function earcut(data: ArrayLike<number>, holeIndices: readonly number[] |
     for (let j = offsets[i]; j < offsets[i + 1]; j++) ring.push({ x: data[j * dim], y: data[j * dim + 1] });
     rings.push(ring);
   }
-  return triangulateRings(rings).flat();
+  return rings;
+}
+
+export function earcut(data: ArrayLike<number>, holeIndices: readonly number[] | null, dim = 2): number[] {
+  return triangulateRings(flatRings(data, holeIndices, dim)).flat();
+}
+
+export type PolygonBatch = readonly (readonly PolygonPoint[])[];
+
+/** Worker entry point for earcutAsync. Return local indices for each face. */
+export function triangulatePolygonBatch(batch: PolygonBatch): number[][] {
+  const pred = new Predicate();
+  return batch.map(face => triangulateFace(verticesOf([face]).rings[0], pred).flat());
+}
+
+// A consistently oriented triangle chain whose interior edges cancel and whose
+// boundary equals the face has winding one inside and zero outside. This also
+// excludes overlaps, even for answers received from an external worker.
+function verifyFace(face: Ring, indices: readonly number[]): number[] {
+  if (indices.length !== 3 * (face.length - 2)) throw new RangeError("Incomplete polygon worker result");
+  const edges = new Set<number>();
+  const add = (i: number, j: number): void => {
+    const key = i * face.length + j;
+    if (edges.has(key)) throw new RangeError("Duplicate polygon worker edge");
+    if (!edges.delete(j * face.length + i)) edges.add(key);
+  };
+  for (let i = 0; i < face.length; i++) add((i + 1) % face.length, i);
+  const result: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    if (![a, b, c].every(index => Number.isInteger(index) && index >= 0 && index < face.length) ||
+        exactCross(face[a], face[b], face[c]) <= 0n) throw new RangeError("Invalid polygon worker triangle");
+    add(a, b); add(b, c); add(c, a);
+    result.push(face[a].index, face[b].index, face[c].index);
+  }
+  if (edges.size) throw new RangeError("Polygon worker result does not cover its face");
+  return result;
+}
+
+/** Dispatch up to four independent batches to a caller-owned worker pool.
+ * Send each batch to triangulatePolygonBatch and resolve with its return value.
+ * No partial result is published if any job fails or changes the boundary. */
+export async function earcutAsync(data: ArrayLike<number>, holeIndices: readonly number[] | null,
+  dispatch: (batch: PolygonBatch) => Promise<readonly (readonly number[])[]>, dim = 2): Promise<number[]> {
+  const input = flatRings(data, holeIndices, dim);
+  if (input.length <= 64) return triangulateRings(input).flat();
+  const pred = new Predicate(64_000_000);
+  const rings = cleanRings(verticesOf(input).rings, pred);
+  if (!rings.length) return [];
+  validateRings(rings, pred);
+  const faces = monotoneFaces(rings, pred);
+  const size = Math.ceil(faces.length / 4);
+  const jobs: Promise<number[]>[] = [];
+  for (let i = 0; i < faces.length; i += size) {
+    const chunk = faces.slice(i, i + size);
+    jobs.push((async () => {
+      const reply = await dispatch(chunk.map(face => face.map(({ x, y }) => ({ x, y }))));
+      if (reply.length !== chunk.length) throw new RangeError("Incomplete polygon worker batch");
+      return chunk.flatMap((face, j) => verifyFace(face, reply[j]));
+    })());
+  }
+  return (await Promise.all(jobs)).flat();
 }
 
 export const ShapeUtils = { area: shapeArea, isClockWise, triangulateShape } as const;

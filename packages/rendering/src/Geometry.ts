@@ -49,6 +49,9 @@ export interface CylinderGeometryOptions {
 }
 
 export interface CapsuleGeometryOptions {
+  /** Length between hemisphere centers. Mutually exclusive with total height. */
+  readonly bodyHeight?: number;
+  readonly heightSegments?: number;
   readonly radius?: number;
   readonly height?: number;
   readonly segments?: number;
@@ -60,6 +63,10 @@ export interface CapsuleGeometryOptions {
 
 /** Torus in the XY plane (axis +Z), engine proportions radius 0.43 / tube 0.045. */
 export interface TorusGeometryOptions {
+  /** Sweep around the main ring in radians. Theta controls the tube. */
+  readonly arc?: number;
+  readonly thetaStart?: number;
+  readonly thetaLength?: number;
   readonly radius?: number;
   readonly tube?: number;
   /** Divisions around the main ring (legacy `radialSegments`, default 64). */
@@ -70,6 +77,7 @@ export interface TorusGeometryOptions {
 }
 
 export interface PlaneGeometryOptions {
+  readonly orientation?: "xz" | "xy";
   readonly widthSegments?: number;
   readonly heightSegments?: number;
   /** C-07: emit P3N3T4T2 (uv + tangent) instead of P3N3. Default false = legacy. */
@@ -77,6 +85,8 @@ export interface PlaneGeometryOptions {
 }
 
 export interface BoxGeometryOptions {
+  /** Assign material slots +X, −X, +Y, −Y, +Z, −Z in that order. */
+  readonly materialGroups?: boolean;
   readonly widthSegments?: number;
   readonly heightSegments?: number;
   readonly depthSegments?: number;
@@ -103,6 +113,10 @@ export interface ScreenSpaceLineSegment {
 }
 
 export interface UVSphereGeometryOptions {
+  readonly phiStart?: number;
+  readonly phiLength?: number;
+  readonly thetaStart?: number;
+  readonly thetaLength?: number;
   readonly textured?: boolean;
 }
 
@@ -1144,16 +1158,22 @@ export class Geometry {
   static litPlane(options: PlaneGeometryOptions = {}): Geometry {
     const widthSegments = Math.max(1, Math.floor(options.widthSegments ?? 1));
     const heightSegments = Math.max(1, Math.floor(options.heightSegments ?? 1));
+    const xy = options.orientation === "xy";
+    if (options.orientation !== undefined && !xy && options.orientation !== "xz") {
+      throw new RangeError("Plane orientation must be xy or xz");
+    }
     const textured = options.textured === true;
     const vertexCount = (widthSegments + 1) * (heightSegments + 1);
     const vertices = new VertexBuffer(textured ? VertexFormat.P3N3T4T2 : VertexFormat.P3N3, vertexCount);
     for (let j = 0; j <= heightSegments; j += 1) {
       for (let i = 0; i <= widthSegments; i += 1) {
         const index = j * (widthSegments + 1) + i;
-        vertices.setAttribute(index, "position", [i / widthSegments - 0.5, 0, j / heightSegments - 0.5]);
-        vertices.setAttribute(index, "normal", [0, 1, 0]);
+        const x = i / widthSegments - 0.5;
+        const row = j / heightSegments - 0.5;
+        vertices.setAttribute(index, "position", xy ? [x, row, 0] : [x, 0, row]);
+        vertices.setAttribute(index, "normal", xy ? [0, 0, 1] : [0, 1, 0]);
         if (textured) {
-          vertices.setAttribute(index, "tangent", [1, 0, 0, 1]);
+          vertices.setAttribute(index, "tangent", [1, 0, 0, xy ? 1 : -1]);
           vertices.setAttribute(index, "uv", [i / widthSegments, j / heightSegments]);
         }
       }
@@ -1167,7 +1187,8 @@ export class Geometry {
         const c = a + stride;
         const d = c + 1;
         // CCW from +Y (legacy litPlane winding 0,2,1 / 0,3,2).
-        indices.push(a, d, b, a, c, d);
+        if (xy) indices.push(a, b, d, a, d, c);
+        else indices.push(a, d, b, a, c, d);
       }
     }
     return new Geometry(vertices, new IndexBuffer(indices, vertexCount));
@@ -1242,18 +1263,35 @@ export class Geometry {
     if (!Number.isInteger(segments) || !Number.isInteger(rings) || segments < 3 || rings < 2) {
       throw new Error("Sphere segments and rings must be integers with segments >= 3 and rings >= 2");
     }
+    const phiStart = options.phiStart ?? 0;
+    const phiLength = options.phiLength ?? 2 * Math.PI;
+    const thetaStart = options.thetaStart ?? 0;
+    const thetaLength = options.thetaLength ?? (Math.PI - thetaStart);
+    if (![phiStart, phiLength, thetaStart, thetaLength].every(Number.isFinite) ||
+        phiLength <= 0 || phiLength > 2 * Math.PI || thetaStart < 0 || thetaLength <= 0 ||
+        thetaStart + thetaLength > Math.PI) {
+      throw new RangeError("Sphere requires a positive longitude sweep up to 2π and a polar range within [0, π]");
+    }
+    // Keep the legacy full-grid index layout for callers without angular controls.
+    const ranged = options.phiStart !== undefined || options.phiLength !== undefined ||
+      options.thetaStart !== undefined || options.thetaLength !== undefined;
+    const north = ranged && thetaStart === 0;
+    const south = ranged && thetaStart + thetaLength === Math.PI;
     const textured = options.textured === true;
     const vertexCount = (rings + 1) * (segments + 1);
     const vertices = new VertexBuffer(textured ? VertexFormat.P3N3T4T2 : VertexFormat.P3N3, vertexCount);
     let vertex = 0;
     for (let ring = 0; ring <= rings; ring += 1) {
       const v = ring / rings;
-      const theta = v * Math.PI;
+      const theta = thetaStart + v * thetaLength;
       const sinTheta = Math.sin(theta);
       const cosTheta = Math.cos(theta);
       for (let segment = 0; segment <= segments; segment += 1) {
-        const u = segment / segments;
-        const phi = u * Math.PI * 2;
+        // Each referenced pole belongs to one triangle. Center its UV and tangent over that sector.
+        const offset = north && ring === 0 && segment > 0 ? -0.5 :
+          south && ring === rings && segment < segments ? 0.5 : 0;
+        const u = (segment + offset) / segments;
+        const phi = phiStart + u * phiLength;
         const nx = Math.cos(phi) * sinTheta;
         const ny = cosTheta;
         const nz = Math.sin(phi) * sinTheta;
@@ -1272,7 +1310,8 @@ export class Geometry {
       for (let segment = 0; segment < segments; segment += 1) {
         const a = ring * stride + segment;
         const b = a + stride;
-        indices.push(a, a + 1, b, a + 1, b + 1, b);
+        if (!north || ring > 0) indices.push(a, a + 1, b);
+        if (!south || ring < rings - 1) indices.push(a + 1, b + 1, b);
       }
     }
     return new Geometry(vertices, new IndexBuffer(indices, vertexCount));
@@ -1372,7 +1411,13 @@ export class Geometry {
 
   static capsule(options: CapsuleGeometryOptions = {}): Geometry {
     const radius = options.radius ?? 0.5;
-    const height = options.height ?? 1.8;
+    if (options.bodyHeight !== undefined) {
+      validateNonNegativeFinite(options.bodyHeight, "Capsule bodyHeight");
+      if (options.height !== undefined) throw new RangeError("Specify capsule height or bodyHeight, not both");
+    }
+    const height = options.bodyHeight === undefined ? options.height ?? 1.8 : options.bodyHeight + 2 * radius;
+    const heightSegments = options.heightSegments ?? 1;
+    validateSegments(heightSegments, "Capsule heightSegments", 1);
     const segments = options.segments ?? 48;
     const rings = options.rings ?? 12;
     validatePositiveFinite(radius, "Capsule radius");
@@ -1382,6 +1427,9 @@ export class Geometry {
     }
     validateSegments(segments, "Capsule segments", 3);
     validateSegments(rings, "Capsule rings", 2);
+    if ((segments + 1) * (rings * 2 + heightSegments + 1) > 1_000_000) {
+      throw new RangeError("Capsule exceeds the 1,000,000 vertex limit");
+    }
     const ellipticity = options.ellipticity ?? 1;
     validatePositiveFinite(ellipticity, "Capsule ellipticity");
     const cylinderHalf = height / 2 - radius;
@@ -1392,6 +1440,9 @@ export class Geometry {
 
     for (let ring = 0; ring <= rings; ring += 1) {
       ringDescriptors.push({ theta: (ring / rings) * (Math.PI / 2), centerOffset: cylinderHalf });
+    }
+    for (let span = 1; span < heightSegments && cylinderHalf > 0; span += 1) {
+      ringDescriptors.push({ theta: Math.PI / 2, centerOffset: cylinderHalf * (1 - 2 * span / heightSegments) });
     }
     for (let ring = 0; ring <= rings; ring += 1) {
       ringDescriptors.push({ theta: Math.PI / 2 + (ring / rings) * (Math.PI / 2), centerOffset: -cylinderHalf });
@@ -1442,18 +1493,25 @@ export class Geometry {
     validatePositiveFinite(tube, "Torus tube");
     validateSegments(radialSegments, "Torus radialSegments", 3);
     validateSegments(tubularSegments, "Torus tubularSegments", 3);
+    const arc = options.arc ?? 2 * Math.PI;
+    const thetaStart = options.thetaStart ?? 0;
+    const thetaLength = options.thetaLength ?? 2 * Math.PI;
+    if (![arc, thetaStart, thetaLength].every(Number.isFinite) ||
+        arc <= 0 || arc > 2 * Math.PI || thetaLength <= 0 || thetaLength > 2 * Math.PI) {
+      throw new RangeError("Torus requires finite angles and positive sweeps up to 2π");
+    }
     const textured = options.textured !== false;
     const vertexCount = (radialSegments + 1) * (tubularSegments + 1);
     const vertices = new VertexBuffer(textured ? VertexFormat.P3N3T4T2 : VertexFormat.P3N3, vertexCount);
     let vertex = 0;
     for (let radial = 0; radial <= radialSegments; radial += 1) {
       const u = radial / radialSegments;
-      const phi = u * Math.PI * 2;
+      const phi = u * arc;
       const cosPhi = Math.cos(phi);
       const sinPhi = Math.sin(phi);
       for (let tubeIndex = 0; tubeIndex <= tubularSegments; tubeIndex += 1) {
         const v = tubeIndex / tubularSegments;
-        const theta = v * Math.PI * 2;
+        const theta = thetaStart + v * thetaLength;
         const cosTheta = Math.cos(theta);
         const sinTheta = Math.sin(theta);
         const nx = cosTheta * cosPhi;
@@ -1500,6 +1558,7 @@ export class Geometry {
     const uvs: number[] = [];
     const tangents: number[] = [];
     const indices: number[] = [];
+    const groups: GeometryGroup[] = [];
     const emitFace = (
       normal: readonly [number, number, number],
       tangent: readonly [number, number, number, number],
@@ -1509,6 +1568,12 @@ export class Geometry {
       uSegs: number,
       vSegs: number
     ): void => {
+      if (options.materialGroups) {
+        // Preserve legacy face order in the buffers while indexing materials by axis.
+        const axis = normal.findIndex(component => component !== 0);
+        groups.push({ start: indices.length, count: 6 * uSegs * vSegs,
+          materialIndex: axis * 2 + (normal[axis]! < 0 ? 1 : 0) });
+      }
       const base = positions.length / 3;
       for (let j = 0; j <= vSegs; j += 1) {
         for (let i = 0; i <= uSegs; i += 1) {
@@ -1552,7 +1617,9 @@ export class Geometry {
         vertices.setAttribute(i, "tangent", [tangents[i * 4]!, tangents[i * 4 + 1]!, tangents[i * 4 + 2]!, tangents[i * 4 + 3]!]);
       }
     }
-    return new Geometry(vertices, new IndexBuffer(indices, count));
+    const geometry = new Geometry(vertices, new IndexBuffer(indices, count));
+    if (groups.length) geometry.groups = groups;
+    return geometry;
   }
 
   static cube(size = 1): Geometry {
