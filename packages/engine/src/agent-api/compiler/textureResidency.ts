@@ -27,6 +27,13 @@ export interface AppTextureResidencySnapshot {
   readonly evictedEntries: readonly string[];
   readonly loadingEntries: number;
   readonly unmanagedEntries: readonly string[];
+  readonly fallbackEntries: number;
+  readonly bindings: readonly {
+    readonly label: string;
+    readonly visibleMip: number | null;
+    readonly fallback: boolean;
+    readonly promotionLatencyMs: number | null;
+  }[];
   readonly errors: readonly string[];
 }
 
@@ -194,6 +201,11 @@ export async function createAppTextureResidency(device: object, budgetBytes: num
         residentEntries: current.entries.filter((entry) => entry.residentLevels > 0).length,
         evictedEntries: current.entries.filter((entry) => entry.consumers > 0 && entry.residentLevels === 0).map((entry) => entry.label ?? "texture"),
         loadingEntries: current.entries.filter((entry) => entry.status === "loading").length,
+        fallbackEntries: current.entries.filter((entry) => entry.fallback).length,
+        bindings: current.entries.filter((entry) => entry.consumers > 0).map((entry) => ({
+          label: entry.label ?? "texture", visibleMip: entry.visibleMip,
+          fallback: entry.fallback, promotionLatencyMs: entry.promotionLatencyMs
+        })),
         unmanagedEntries: [...unmanaged.values()], errors
       };
     },

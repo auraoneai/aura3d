@@ -20,7 +20,7 @@ export interface RenderTargetHost {
 }
 
 /** Descriptor each target was created from, so `resizeRenderTarget` can rebuild it. */
-const targetDescriptors = new WeakMap<RenderTarget, RenderTargetDescriptor>();
+const targetDescriptors = new WeakMap<RenderTarget, { descriptor: RenderTargetDescriptor; device: RenderDevice }>();
 
 /**
  * Describe a target before the renderer exists. Each allocation creates a
@@ -76,8 +76,9 @@ export function createRenderTarget(
   host: { readonly device: RenderDevice },
   descriptor: RenderTargetDescriptor
 ): RenderTarget {
-  const target = host.device.createRenderTarget({ label: "engine-render-target", ...descriptor });
-  targetDescriptors.set(target, descriptor);
+  const snapshot = defineRenderTarget(descriptor).descriptor;
+  const target = host.device.createRenderTarget({ label: "engine-render-target", ...snapshot });
+  targetDescriptors.set(target, { descriptor: snapshot, device: host.device });
   return target;
 }
 
@@ -187,7 +188,8 @@ export function readRenderTargetPixelsSync(
  * fixed size, so this allocates a new target from the descriptor the old one
  * was created with, disposes the old one and returns the new one: keep the
  * returned handle and re-bind `colorTexture` wherever the old one was sampled.
- * The contents are not copied. A target that already has the requested size
+ * For arrays and volumes, pass an optional fifth argument to change the slice count.
+ * Reacquire slices from the returned layerTargets. The contents are not copied. A target that already has the requested size
  * is returned unchanged. Only targets made by `createRenderTarget` qualify.
  *
  * @example
@@ -204,15 +206,32 @@ export function readRenderTargetPixelsSync(
  * }
  * ```
  */
-export function resizeRenderTarget(host: RenderTargetHost, target: RenderTarget, width: number, height: number): RenderTarget {
-  const descriptor = targetDescriptors.get(target);
-  if (!descriptor) {
+export function resizeRenderTarget(host: RenderTargetHost, target: RenderTarget, width: number, height: number, layers?: number): RenderTarget {
+  const allocation = targetDescriptors.get(target);
+  if (!allocation || allocation.device !== host.device) {
     throw new RenderDeviceError("resizeRenderTarget needs a target made by createRenderTarget", "INVALID_RENDER_TARGET", { targetId: target.id });
   }
   if (target.disposed) throw new RenderDeviceError("Cannot resize a disposed render target", "DISPOSED_RESOURCE", { targetId: target.id });
-  if (target.width === width && target.height === height) return target;
+  const { descriptor } = allocation;
+  if (target.width === width && target.height === height && (layers === undefined || layers === descriptor.layers)) return target;
+  const active = host.device.getRenderTarget?.();
+  const activeLayer = active ? target.layerTargets?.indexOf(active) ?? -1 : -1;
+  if (activeLayer >= (layers ?? Infinity)) {
+    throw new RenderDeviceError("Cannot remove the active render-target slice", "INVALID_RENDER_ATTACHMENT");
+  }
   // Allocate first: a failed allocation leaves the caller's target intact.
-  const next = createRenderTarget(host, { ...descriptor, width, height });
-  target.dispose();
+  const next = createRenderTarget(host, { ...descriptor, width, height, ...(layers === undefined ? {} : { layers }) });
+  try {
+    if (active === target) host.device.setRenderTarget(next);
+    else if (activeLayer >= 0) host.device.setRenderTarget(next.layerTargets![activeLayer]!);
+    target.dispose();
+  } catch (error) {
+    try {
+      if (active === target || activeLayer >= 0) host.device.setRenderTarget(target.disposed ? null : active!);
+    } finally {
+      next.dispose();
+    }
+    throw error;
+  }
   return next;
 }

@@ -2,7 +2,7 @@
 
 import { RenderDeviceError } from "../RenderDevice";
 import type { TextureMagFilter, TextureMinFilter } from "../Sampler";
-import { Texture, type TextureCompressedFormat, type TextureCubeFace } from "../Texture";
+import { Texture, compressedBlockDescriptor, type TextureCompressedFormat, type TextureCubeFace } from "../Texture";
 import { textureFormatInfo, type ColorTextureFormat } from "../textures/TextureFormatInfo";
 import { assertWebGL2Renderable, webgl2ColorStorage } from "./ColorFormats";
 
@@ -120,8 +120,10 @@ export function resolveCompressedTextureFormat(gl: WebGL2RenderingContext, forma
         const extension = gl.getExtension("WEBGL_compressed_texture_astc");
         return extension ? { internalFormat: extension.COMPRESSED_RGBA_ASTC_4x4_KHR } : null;
       }
-      default:
-        throw new Error(`UNSUPPORTED_COMPRESSED_FORMAT:${format}`);
+      default: {
+        const internalFormat = resolveCompressedTextureFormatReal(format, "linear", gl);
+        return internalFormat === null ? null : { internalFormat };
+      }
     }
   }
 
@@ -198,8 +200,21 @@ export function resolveCompressedTextureFormatReal(
     case "etc2-rgb8unorm":
       if (!gl.getExtension("WEBGL_compressed_texture_etc")) return null;
       return srgb ? GL_COMPRESSED_SRGB8_ETC2 : GL_COMPRESSED_RGB8_ETC2;
-    default:
-      throw new Error(`UNSUPPORTED_COMPRESSED_FORMAT:${String(format)}`);
+    case "bc2-rgba-unorm":
+      if (!gl.getExtension("WEBGL_compressed_texture_s3tc")) return null;
+      return srgb ? gl.getExtension("WEBGL_compressed_texture_s3tc_srgb")?.COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT ?? null : 0x83f2;
+    case "bc4-r-unorm": case "bc4-r-snorm": case "bc5-rg-unorm": case "bc5-rg-snorm":
+      if (srgb || !gl.getExtension("EXT_texture_compression_rgtc")) return null;
+      return (format.startsWith("bc4") ? 0x8dbb : 0x8dbd) + Number(format.endsWith("snorm"));
+    case "bc6h-rgb-float": case "bc6h-rgb-ufloat":
+      if (srgb || !gl.getExtension("EXT_texture_compression_bptc")) return null;
+      return format === "bc6h-rgb-float" ? 0x8e8e : 0x8e8f;
+    default: {
+      const { astcIndex } = compressedBlockDescriptor(format);
+      if (astcIndex !== undefined) return gl.getExtension("WEBGL_compressed_texture_astc") ? (srgb ? 0x93d0 : 0x93b0) + astcIndex : null;
+      if (srgb || !gl.getExtension("WEBGL_compressed_texture_pvrtc")) return null;
+      return 0x8c00 + Number(format.includes("2bpp")) + (format.includes("rgba") ? 2 : 0);
+    }
   }
 }
 

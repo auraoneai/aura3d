@@ -12,6 +12,21 @@ import { MockRenderDevice } from "../../../packages/rendering/src";
 import { createFormatGlDouble } from "../rendering/parity-format-gl-double";
 
 describe("@aura3d/engine/renderer render-target helpers", () => {
+  it("infers linear radiance for float cube descriptors and rejects sRGB before creating a texture", () => {
+    for (const data of [new Float32Array([3, 1.5, 0.75, 1]), Uint16Array.from([3, 1.5, 0.75, 1], toHalfFloat)]) {
+      for (const face of [data, { width: 1, height: 1, data }]) {
+        const faces = Array.from({ length: 6 }, () => face);
+        expect(() => texture.cube({ faces, colorSpace: "srgb" })).toThrow(/linear/);
+        const cube = texture.cube(faces);
+        expect(cube.colorSpace).toBe("linear");
+        cube.dispose();
+      }
+    }
+    const bytes = texture.cube(Array.from({ length: 6 }, () => new Uint8Array(4)));
+    expect(bytes.colorSpace).toBe("srgb");
+    bytes.dispose();
+  });
+
   it("creates targets in the new formats and answers the support query through the device", () => {
     const { device } = createFormatGlDouble({ extensions: ["EXT_color_buffer_float"] });
     const host = { device };
@@ -118,6 +133,7 @@ describe("texture.data formats", () => {
     expect([layers.texture.format, layers.texture.dimension, layers.texture.layers]).toEqual(["rg16f", "2d-array", 3]);
     expect(texture.dataArray({ width: 1, height: 1, depth: 2, format: "r32ui", data: new Uint32Array(2) }).texture.format).toBe("r32ui");
     expect(() => texture.dataArray({ width: 2, height: 1, depth: 3, format: "rg16f", data: new Uint16Array(8) })).toThrow(/exactly 24 bytes/);
+    // @ts-expect-error Array textures only accept native formats.
     expect(() => texture.dataArray({ width: 1, height: 1, depth: 1, format: "rgb8", data: new Uint8Array(3) })).toThrow(/must be rgba8/);
     const volume = texture.data3d({ width: 2, height: 2, depth: 2, format: "r8", data: new Uint8Array(8) });
     expect([volume.texture.format, volume.texture.dimension, volume.texture.depth]).toEqual(["r8", "3d", 2]);

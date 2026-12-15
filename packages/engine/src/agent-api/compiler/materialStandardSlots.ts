@@ -64,7 +64,7 @@ export function assertMaterialStandardSlots(builder: string, spec: SlotSpec | un
 
 /** Every field of a handle that changes the binding built from it. */
 function handleSignature(ref: AuraTextureRef): string {
-  return `${ref.id}|${ref.wrapS}|${ref.wrapT}|${ref.repeat[0]},${ref.repeat[1]}|${ref.offset[0]},${ref.offset[1]}|${ref.rotation}|${ref.center[0]},${ref.center[1]}|${ref.anisotropy}|${ref.minFilter}|${ref.magFilter}`;
+  return `${ref.id}|${ref.channel}|${ref.matrix}|${ref.wrapR}|${ref.wrapS}|${ref.wrapT}|${ref.repeat[0]},${ref.repeat[1]}|${ref.offset[0]},${ref.offset[1]}|${ref.rotation}|${ref.center[0]},${ref.center[1]}|${ref.anisotropy}|${ref.minFilter}|${ref.magFilter}`;
 }
 
 function slotSignature(spec: SlotSpec): string {
@@ -99,7 +99,7 @@ export function applyMaterialStandardSlots(material: Material | undefined, spec:
     if (ref !== undefined) {
       const binding = resolveAuraTextureRef(ref);
       material.setParameter(param, new TextureBinding({ name: param, texture: binding.texture, sampler: binding.sampler, transform: binding.transform }));
-      material.setParameter(`${param}TexCoord`, spec!.texCoords?.[option] ?? defaultUvSet);
+      material.setParameter(`${param}TexCoord`, spec!.texCoords?.[option] ?? ref.channel ?? defaultUvSet);
     } else if (previous !== undefined && previous !== "") {
       // A binding without a texture: the slot's program variant stops being selected.
       material.setParameter(param, new TextureBinding({ name: param }));

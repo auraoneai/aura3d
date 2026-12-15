@@ -1,3 +1,4 @@
+import { describeDepthAttachment } from "./DepthBinding";
 import { stereoUniforms, type StereoComposite, compositeMockStereo } from "./post/StereoComposite";
 import { type VertexFormat } from "./VertexFormat";
 import { isTextureBinding, type TextureBinding } from "./TextureBinding";
@@ -156,7 +157,7 @@ export interface ShaderSources {
   readonly portableBindings?: readonly PortableShaderBinding[];
 }
 
-export type PortableShaderBindingKind = "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | "texture-cube" | "depth2d" | "depth2d-multisampled";
+export type PortableShaderBindingKind = "float" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "mat4" | "data" | "texture2d" | "texture2d-array" | "texture3d" | "texture-cube" | import("./DepthBinding").DepthBindingKind | "depth2d-multisampled";
 
 export interface PortableShaderBinding {
   readonly name: string;
@@ -237,7 +238,7 @@ export interface RenderTargetDescriptor {
   /**
    * PR 0a (CONTRACTS §3.4): texture dimensionality. "cube" renders 6 faces;
    * "2d-array" renders `layers` slices; "3d" renders each of `layers` depth
-   * slices of one volume texture (color only: `depth: false`, single-sample,
+   * slices of one volume texture (depth: false or a separate 2D-array depth texture, single-sample,
    * one mip, no MRT), sampled afterwards as a 3D texture.
    */
   readonly dimension?: "2d" | "cube" | "2d-array" | "3d";
@@ -416,6 +417,9 @@ export function validateRenderTargetDescriptor(descriptor: RenderTargetDescripto
   if (!Number.isSafeInteger(mipLevelCount) || mipLevelCount < 1 || mipLevelCount > maxMipLevels) {
     throw new RenderDeviceError("Render target mipLevelCount exceeds its dimensions", "INVALID_RENDER_TARGET_MIP_COUNT", { mipLevelCount, maxMipLevels });
   }
+  if (descriptor.depthCompare && (descriptor.depth === false || (descriptor.sampleCount ?? 1) !== 1)) {
+    throw new RenderDeviceError("Depth comparison requires a single-sample depth attachment", "UNSUPPORTED_RENDER_TARGET_FEATURE");
+  }
   if (descriptor.depthOnly && ((descriptor.colorAttachments?.length ?? 0) > 0 || descriptor.depth === false)) {
     throw new RenderDeviceError("Depth-only targets require depth and cannot have color attachments", "INVALID_RENDER_TARGET_SIZE");
   }
@@ -433,14 +437,14 @@ export function validateRenderTargetDescriptor(descriptor: RenderTargetDescripto
 }
 
 /**
- * 3D targets render one depth slice at a time into a color volume. Depth,
- * multisampling, MRT and mip chains have no portable per-slice meaning on
+ * 3D targets render into a color volume with optional independent 2D depth layers.
+ * Multisampling, MRT and mip chains have no portable per-slice meaning on
  * both native backends, so they are refused instead of silently dropped.
  */
 function validateVolumeRenderTargetDescriptor(descriptor: RenderTargetDescriptor): void {
   if (descriptor.layers === undefined) throw new RenderDeviceError("3d render targets require `layers` (the volume depth)", "INVALID_RENDER_TARGET_SIZE");
-  if (descriptor.depth !== false || descriptor.depthOnly || descriptor.depthCompare) {
-    throw new RenderDeviceError("3d render targets are color-only; pass depth: false", "UNSUPPORTED_RENDER_TARGET_FEATURE", { dimension: "3d" });
+  if ((descriptor.depth !== false && descriptor.depth !== "texture") || descriptor.depthOnly || descriptor.depthCompare) {
+    throw new RenderDeviceError("3d render targets require depth: false for color-only or depth: 'texture' for per-slice depth", "UNSUPPORTED_RENDER_TARGET_FEATURE", { dimension: "3d" });
   }
   if ((descriptor.sampleCount ?? 1) !== 1 || (descriptor.mipLevelCount ?? 1) !== 1 || (descriptor.colorAttachments?.length ?? 0) > 1) {
     throw new RenderDeviceError("3d render targets must be single-sample, single-mip and single-attachment", "UNSUPPORTED_RENDER_TARGET_FEATURE", { dimension: "3d" });
@@ -1704,8 +1708,13 @@ export class MockRenderDevice implements RenderDevice {
       if (attachment > 0) attachmentPixels.push(new Uint8Array(descriptor.width * descriptor.height * 4));
     }
     const colorTexture = colorTextures[0] ?? new Texture({ width: descriptor.width, height: descriptor.height, format: "rgba8", label: `${label}-colorless`, dimension, renderAttachment: true });
+    const floating = descriptor.depthPrecision === "float" && this.depthPrecisionSupport.floatDepth
+      && (descriptor.stencil === false || this.depthPrecisionSupport.floatDepthStencil);
+    const depthAttachment = describeDepthAttachment(descriptor, floating, descriptor.stencil !== false);
     const depthTexture = depthOnly || descriptor.depth === "texture" || descriptor.depthCompare
-      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", label: `${label}-depth`, dimension, layers: layerCount > 1 ? layerCount : undefined, renderAttachment: true })
+      ? new Texture({ width: descriptor.width, height: descriptor.height, format: "depth24", depthAttachment,
+        label: `${label}-depth`, dimension: dimension === "3d" ? "2d-array" : dimension,
+        layers: dimension === "2d" ? undefined : layerCount, renderAttachment: true })
       : undefined;
     const target = new MockRenderTarget(
       this.nextId++,
@@ -1717,21 +1726,20 @@ export class MockRenderDevice implements RenderDevice {
       descriptor.sampleCount ?? 1,
       {
         dimension,
-        layers: layerCount > 1 ? layerCount : undefined,
+        layers: dimension === "2d" ? undefined : layerCount,
         colorTextures: colorTextures.length > 1 ? colorTextures : undefined,
         attachmentPixels,
-        stencilPixels: descriptor.depth !== false && (descriptor.depthFormat ? descriptor.depthFormat.includes("stencil") : descriptor.stencil !== false)
+        stencilPixels: descriptor.depth !== false && depthAttachment.stencil
           ? new Uint8Array(descriptor.width * descriptor.height) : null,
         depthOnly
       }
     );
-    if (descriptor.depthPrecision === "float" && descriptor.depth !== false && this.depthPrecisionSupport.floatDepth
-      && (descriptor.stencil === false || this.depthPrecisionSupport.floatDepthStencil)) target.depthStorage = "float";
+    if (descriptor.depth !== false && depthAttachment.precision === "float") target.depthStorage = "float";
     // Children below share these same attachment identities with the parent.
     for (const texture of new Set([target.colorTexture, ...(target.colorTextures ?? []), ...(target.depthTexture ? [target.depthTexture] : [])])) {
       claimRenderTargetTextureOwner(texture, this);
     }
-    if (layerCount > 1) {
+    if (dimension !== "2d") {
       const children: RenderTarget[] = [];
       for (let layer = 0; layer < layerCount; layer += 1) {
         const child = new MockRenderTarget(
@@ -1751,6 +1759,7 @@ export class MockRenderDevice implements RenderDevice {
             } : {})
           }
         );
+        child.depthStorage = target.depthStorage;
         children.push(child);
         this.renderTargets.add(child);
       }

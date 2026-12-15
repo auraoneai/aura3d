@@ -68,7 +68,7 @@ export class TextureBinding {
     }
     this.name = descriptor.name;
     this.texture = descriptor.texture ?? null;
-    this.sampler = descriptor.sampler ?? new Sampler();
+    this.sampler = descriptor.sampler ?? new Sampler(this.texture?.format === "depth24" ? { minFilter: "nearest", magFilter: "nearest" } : {});
     this.required = descriptor.required ?? false;
     this.ready = descriptor.ready ?? true;
     this.expectedColorSpace = descriptor.expectedColorSpace;

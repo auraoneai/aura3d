@@ -1,3 +1,4 @@
+import { TEXTURE_MAPPING_GLSL } from "./materials/textureMapping";
 import { SHADER_CHUNKS, validateShaderChunks } from "./ShaderChunks";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./webgpu/ProjectionClip";
 import { registerAnimationToonShader } from "./animation/AnimationToonMaterial.js";
@@ -2540,6 +2541,7 @@ out vec4 outColor;
 uniform float u_contactShadowLightIndex;
 float a3dContactShadowMaskFactor(float kind) { return 1.0; }
 #endif
+${TEXTURE_MAPPING_GLSL}
 vec2 a3dTexturedPbrSelectUv(float texCoord) {
   return texCoord > 0.5 ? v_uv1 : v_uv;
 }
@@ -2991,7 +2993,9 @@ vec4 a3dAtlasSample(vec2 uv, vec4 rect, float originY, vec2 wrapMode, vec4 filte
 
 void main() {
   a3dLegacySetDiffuseDetail();
-  vec2 baseColorUv = a3dTexturedPbrUv(u_baseColorTextureTexCoord, u_baseColorTextureOffset, u_baseColorTextureScale, u_baseColorTextureRotation);
+  vec2 mappedBaseUv = a3dMappedUv(a3dTexturedPbrSelectUv(u_baseColorTextureTexCoord), v_worldPosition - u_cameraPosition, v_normal) * u_baseColorTextureScale;
+  float baseCos = cos(u_baseColorTextureRotation), baseSin = sin(u_baseColorTextureRotation);
+  vec2 baseColorUv = mat2(baseCos, baseSin, -baseSin, baseCos) * mappedBaseUv + u_baseColorTextureOffset;
   vec2 normalUv = a3dTexturedPbrUv(u_normalTextureTexCoord, u_normalTextureOffset, u_normalTextureScale, u_normalTextureRotation);
   vec2 emissiveUv = a3dTexturedPbrUv(u_emissiveTextureTexCoord, u_emissiveTextureOffset, u_emissiveTextureScale, u_emissiveTextureRotation);
   vec2 metallicRoughnessUv = a3dTexturedPbrUv(u_metallicRoughnessTextureTexCoord, u_metallicRoughnessTextureOffset, u_metallicRoughnessTextureScale, u_metallicRoughnessTextureRotation);

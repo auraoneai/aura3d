@@ -22,8 +22,10 @@ function unwrap<T>(source: T | Texture | TextureCarrier): T | Texture {
 }
 
 /** The PMREM generator of `environments.pmrem()`: it also accepts `texture.data` / `texture.cube` handles as sources. */
-export interface AuraPmremGenerator extends Omit<PmremGenerator, "fromEquirectangular" | "fromCubemap"> {
+export interface AuraPmremGenerator extends Omit<PmremGenerator, "fromEquirectangular" | "fromCubemap" | "fromEquirectangularAsync" | "fromCubemapAsync"> {
   fromEquirectangular(source: PmremEquirectSource | Texture | TextureCarrier, options?: PmremOptions): PrefilteredEnvironment;
+  fromEquirectangularAsync(source: PmremEquirectSource | Texture | TextureCarrier, options?: PmremOptions): Promise<PrefilteredEnvironment>;
+  fromCubemapAsync(source: PmremCubeSource | Texture | TextureCarrier, options?: PmremOptions): Promise<PrefilteredEnvironment>;
   fromCubemap(source: PmremCubeSource | Texture | TextureCarrier, options?: PmremOptions): PrefilteredEnvironment;
 }
 
@@ -38,7 +40,7 @@ export const prefilteredEnvBuilders = {
    * A PMREM generator (three's `PMREMGenerator`): prefilter an equirectangular
    * image, a cube map or a rendered scene into an environment whose mips hold
    * one roughness each. Sources may be plain float data, or a `texture.data` /
-   * `texture.cube` handle with `rgba32f` (or `rgba16f` cube) texels. Dispose
+   * `texture.cube` handle with `rgba32f` or `rgba16f` texels. Dispose
    * each environment when the scene no longer uses it; dispose the generator
    * when you are done building.
    *
@@ -66,6 +68,10 @@ export const prefilteredEnvBuilders = {
     return {
       fromEquirectangular: (source: PmremEquirectSource | Texture | TextureCarrier, options?: PmremOptions) => generator.fromEquirectangular(unwrap<PmremEquirectSource>(source), options),
       fromCubemap: (source: PmremCubeSource | Texture | TextureCarrier, options?: PmremOptions) => generator.fromCubemap(unwrap<PmremCubeSource>(source), options),
+      get diagnostics() { return generator.diagnostics; },
+      warmUpAsync: signal => generator.warmUpAsync(signal),
+      fromEquirectangularAsync: (source, options) => generator.fromEquirectangularAsync(unwrap<PmremEquirectSource>(source), options),
+      fromCubemapAsync: (source, options) => generator.fromCubemapAsync(unwrap<PmremCubeSource>(source), options),
       fromScene: (renderer, source, options) => generator.fromScene(renderer, source, options),
       fromSceneAsync: (renderer, source, options) => generator.fromSceneAsync(renderer, source, options),
       dispose: () => generator.dispose()

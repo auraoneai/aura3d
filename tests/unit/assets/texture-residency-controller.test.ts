@@ -890,7 +890,10 @@ describe("device texture residency controller", () => {
     await controller.whenSettled();
     expect(adapter.published.has(fixture.source.texture)).toBe(false);
     adapter.lose();
-    expect(controller.snapshot()).toMatchObject({ usedBytes: 0, retiringBytes: 0 });
+    expect(controller.snapshot()).toMatchObject({
+      usedBytes: 0, retiringBytes: 0,
+      entries: [{ status: "lost", visibleMip: null, fallback: false, promotionLatencyMs: null }]
+    });
     adapter.holdFences = false;
     adapter.restore();
     await controller.whenSettled();

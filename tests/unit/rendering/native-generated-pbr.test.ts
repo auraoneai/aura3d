@@ -696,7 +696,7 @@ describe("generated native PBR program contract", () => {
       { uniform: "u_normalMap", samplerBinding: 20, textureBinding: 21, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" }
     ]);
     expect(program.vertex).toContain("@location(7) uv1: vec2f");
-    expect(program.fragment).toContain("generatedMapUv(input.uv1, material.baseUv, material.mapControls.x)");
+    expect(program.fragment).toContain("generatedMapUv(mappedUv(input.uv1, -view, geometryNormal), material.baseUv, material.mapControls.x)");
     expect(program.fragment).toContain("generatedMapUv(input.uv, material.diffuseUv, material.mapControls.y)");
     expect(program.fragment).toContain("generatedMapUv(input.uv1, material.bumpUv, material.mapControls.z)");
     expect(program.fragment).toContain("generatedMapUv(input.uv, material.normalUv, material.normalControls.x)");
@@ -705,6 +705,7 @@ describe("generated native PBR program contract", () => {
     expect(program.fragment).toContain("let dhdx = dpdx(height); let dhdy = dpdy(height)");
     expect(program.fragment).toContain("n - (dualX * dhdx + dualY * dhdy) / bumpDeterminant");
     const uniforms = new Map<string, UniformValue>([
+      ["u_baseColorMapping", [2, 1, 0.4, 0.5]], ["u_baseColorLinear", [0, 0.25, 0.5, 0]],
       ["u_baseColorTextureOffset", [0.1, 0.2]], ["u_baseColorTextureScale", [2, 3]], ["u_baseColorTextureRotation", 0.3],
       ["u_diffuseRoughnessTextureOffset", [0.4, 0.5]], ["u_diffuseRoughnessTextureScale", [4, 5]], ["u_diffuseRoughnessTextureRotation", 0.6], ["u_diffuseRoughnessTextureEnabled", 1],
       ["u_bumpTextureOffset", [0.7, 0.8]], ["u_bumpTextureScale", [6, 7]], ["u_bumpTextureRotation", 0.9], ["u_bumpTextureEnabled", 1], ["u_bumpFactor", 0.25],
@@ -713,6 +714,7 @@ describe("generated native PBR program contract", () => {
     const bytes = packGeneratedPbrMaterialUniforms(uniforms);
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const get = (name: string, index: number) => view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS[name]! + index * 4, true);
+    expect([get("baseMapping", 0), get("baseMapping", 3), get("baseLinear", 1)]).toEqual([2, 0.5, 0.25]);
     expect([get("baseUv", 0), get("baseUv", 2), get("diffuseUv", 1), get("diffuseUv", 3), get("bumpUv", 2)]).toEqual([expect.closeTo(0.1), 2, 0.5, 5, 6]);
     expect([get("mapControls", 0), get("mapControls", 1), get("mapControls", 2), get("mapControls", 3)]).toEqual([expect.closeTo(0.3), expect.closeTo(0.6), expect.closeTo(0.9), 0.25]);
     expect([get("detailControls", 0), get("detailControls", 1)]).toEqual([1, 1]);

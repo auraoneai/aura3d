@@ -208,6 +208,7 @@ export type { AuraCinematicBarsLayer, AuraCinematicBarsOptions } from "../agent-
 export type { AuraWeatherEffectOptions } from "../agent-api/nodes/effects.js";
 
 // threejs-parity ST-01 (lane L4): the `texture.*` namespace + live handle type.
+export type { SharedTextureSource, TextureViewOptions, AuraTextureMapping, AuraTextureMatrix } from "../agent-api/index.js";
 export { texture, TextureHandle } from "../agent-api/index.js";
 export type { AuraNativeTextureLoadOptions } from "../agent-api/index.js";
 // threejs-parity SC-04: WebXR entry points.

@@ -79,6 +79,7 @@ export type AuraMaterialTextureInput = AuraAssetRef<"texture"> | AuraProceduralT
  * per-slot `*TextureTransform` uniforms.
  */
 export interface AuraTextureTransform {
+  readonly matrix?: import("./textureMapping.js").AuraTextureMatrix;
   readonly offset?: readonly [number, number];
   readonly scale?: readonly [number, number];
   readonly rotation?: number;
@@ -1833,6 +1834,16 @@ export interface AuraRendererDiagnosticReport {
     readonly retiringBytes?: number;
     readonly loadingEntries?: number;
     readonly unmanagedEntries?: readonly string[];
+    /** Logical textures currently served by a prepared device fallback. */
+    readonly fallbackEntries?: number;
+    readonly bindings?: readonly {
+      readonly label: string;
+      /** Finest visible source mip (0 is full resolution), null if unavailable. */
+      readonly visibleMip: number | null;
+      readonly fallback: boolean;
+      /** Milliseconds from budget assignment to publication of the visible promotion. */
+      readonly promotionLatencyMs: number | null;
+    }[];
     readonly errors?: readonly string[];
   };
   readonly antialiasing: AuraRendererQualityPreset["antialiasing"];
@@ -2149,6 +2160,16 @@ export interface AuraRendererRuntimeObservation {
     readonly retiringBytes?: number;
     readonly loadingEntries?: number;
     readonly unmanagedEntries?: readonly string[];
+    /** Logical textures currently served by a prepared device fallback. */
+    readonly fallbackEntries?: number;
+    readonly bindings?: readonly {
+      readonly label: string;
+      /** Finest visible source mip (0 is full resolution), null if unavailable. */
+      readonly visibleMip: number | null;
+      readonly fallback: boolean;
+      /** Milliseconds from budget assignment to publication of the visible promotion. */
+      readonly promotionLatencyMs: number | null;
+    }[];
     readonly errors?: readonly string[];
   };
   readonly warnings?: readonly string[];
@@ -3163,11 +3184,16 @@ export type AuraTextureMagFilter = "nearest" | "linear";
 export type AuraTextureColorSpace = "srgb" | "linear";
 
 export interface AuraTextureRef {
+  channel?: 0 | 1;
+  matrix?: import("./textureMapping.js").AuraTextureMatrix;
+  mapping?: import("./textureMapping.js").AuraTextureMapping;
+  premultiplyAlpha?: boolean;
   readonly kind: "aura-texture-ref";
   /** Stable handle id — also usable anywhere an `AuraAssetRef<"texture">` id is accepted. */
   readonly id: string;
   wrapS: AuraTextureWrapMode;
   wrapT: AuraTextureWrapMode;
+  wrapR?: AuraTextureWrapMode;
   repeat: readonly [number, number];
   offset: readonly [number, number];
   /** UV rotation in radians around `center`. */
@@ -3186,6 +3212,8 @@ export interface AuraTextureRef {
 
 /** ST-03 (L4): create opts per `texture.*` factory; `source` is the live canvas/video/image. */
 export interface AuraTextureDataOptions {
+  /** Byte distance between consecutive source rows. Defaults to tightly packed. */
+  readonly bytesPerRow?: number;
   readonly width: number;
   readonly height: number;
   readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array;
@@ -3195,7 +3223,7 @@ export interface AuraTextureDataOptions {
    * as written: `rg8`, `r16f`, `rg16f`, `r32f`, `rg32f`, the packed
    * `r11f_g11f_b10f`, `rgb9e5`, `rgb10a2` and `rgb10a2ui` (one `Uint32Array`
    * word per texel), and the integer formats `r8ui` ... `rgba32i`.
-   * `rgb8` and `r8` are expanded to RGBA8 on the CPU unless `expand` is false.
+   * `rgb8` always expands to RGBA8. `r8` expands by default.
    */
   readonly format?: "rgba8" | "rgb8" | "r8" | "rgba16f" | "rgba32f" | "depth24" | AuraTextureDataFormat;
   readonly colorSpace?: AuraTextureColorSpace;
@@ -3212,15 +3240,25 @@ export interface AuraTextureDataOptions {
 export type AuraTextureDataFormat = Exclude<import("@aura3d/rendering").ColorTextureFormat, "rgba8" | "rgba16f" | "rgba32f" | "r8">;
 export interface AuraTextureCanvasOptions { readonly canvas: unknown; readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; }
 export interface AuraTextureVideoOptions { readonly video: unknown; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureCompressedOptions { readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
+export interface AuraTextureCompressedOptions {
+  readonly colorSpace?: AuraTextureColorSpace;
+  readonly fallbackMipmaps?: readonly { readonly width: number; readonly height: number; readonly data: Uint8Array | Uint16Array }[];
+  readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
+export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "format" | "expand" | "bytesPerRow"> {
+  readonly depth: number;
+  readonly format?: import("@aura3d/rendering").ColorTextureFormat;
+  readonly wrapR?: AuraTextureWrapMode;
+}
 export interface AuraTextureLoadOptions {
+  /** Borrow a KTX2 registry configured for the target GPU. Defaults to the attached app registry, then RGBA8. */
+  readonly decoderRegistry?: import("@aura3d/assets/browser").AssetDecoderRegistry;
   /** Linear Radiance / OpenEXR storage precision, default half. */
   readonly hdrType?: "half" | "float";
   readonly exr?: Pick<import("@aura3d/assets/browser").AuraEXRParseOptions, "part" | "layer" | "level" | "outputFormat">;
   readonly colorSpace?: AuraTextureColorSpace;
+  /** Defaults to true for images and false for HDR/EXR. KTX2 uses its encoded orientation and rejects true. */
   readonly flipY?: boolean;
   readonly anisotropy?: number;
   readonly app?: AuraApp;
@@ -3232,7 +3270,7 @@ export interface AuraTextureLoadOptions {
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 
-export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | "depth2d";
+export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture2d-array" | "texture3d" | import("@aura3d/rendering").DepthBindingKind;
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }

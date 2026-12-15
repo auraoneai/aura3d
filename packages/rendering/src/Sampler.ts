@@ -18,7 +18,7 @@ export interface SamplerDescriptor {
   readonly addressV?: TextureAddressMode;
   readonly maxAnisotropy?: number;
   /** C-12 (PR 0a): depth-compare sampler mode (PRD 02 shadow compare samplers). */
-  readonly compare?: "less-equal" | "greater-equal";
+  readonly compare?: import("./contracts/blend").DepthCompare;
   /** C-12 (PR 0a): third axis address mode. */
   readonly addressW?: TextureAddressMode;
   /** C-12 (PR 0a): mirror-once address mode for U/V/W when the backend supports it. */
@@ -47,7 +47,7 @@ export class Sampler {
   public readonly addressV: TextureAddressMode;
   public readonly maxAnisotropy: number;
 
-  public readonly compare: "less-equal" | "greater-equal" | undefined;
+  public readonly compare: import("./contracts/blend").DepthCompare | undefined;
   public readonly addressW: TextureAddressMode | undefined;
   public readonly mirror: boolean;
 
@@ -56,6 +56,9 @@ export class Sampler {
     this.magFilter = descriptor.magFilter ?? "linear";
     this.addressU = descriptor.addressU ?? "clamp-to-edge";
     this.addressV = descriptor.addressV ?? "clamp-to-edge";
+    if (descriptor.compare !== undefined && !["never", "less", "equal", "less-equal", "greater", "not-equal", "greater-equal", "always"].includes(descriptor.compare)) {
+      throw new RangeError("Unknown sampler comparison predicate");
+    }
     this.compare = descriptor.compare;
     this.addressW = descriptor.addressW;
     this.mirror = descriptor.mirror ?? false;
@@ -142,6 +145,7 @@ export class Sampler {
   static fromThree(info: {
     readonly wrapS?: number | AuraTextureWrap;
     readonly wrapT?: number | AuraTextureWrap;
+    readonly wrapR?: number | AuraTextureWrap;
     readonly minFilter?: number | TextureMinFilter;
     readonly magFilter?: number | TextureMagFilter;
     readonly anisotropy?: number;
@@ -151,6 +155,7 @@ export class Sampler {
       magFilter: threeToMagFilter(info?.magFilter) ?? "linear",
       addressU: threeToWrapMode(info?.wrapS) ?? "repeat",
       addressV: threeToWrapMode(info?.wrapT) ?? "repeat",
+      addressW: threeToWrapMode(info?.wrapR) ?? "clamp-to-edge",
       maxAnisotropy: info?.anisotropy ?? 1
     });
   }

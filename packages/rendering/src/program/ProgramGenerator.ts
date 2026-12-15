@@ -1,3 +1,4 @@
+import { TEXTURE_MAPPING_GLSL } from "../materials/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
 import { applyOutputGlsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
@@ -963,7 +964,9 @@ function uvVarying(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): str
   return f.maps[slot]?.uvSet === 1 ? "v_uv1" : "v_uv";
 }
 function uvExpr(f: ProgramFeatures, slot: keyof ProgramFeatures["maps"]): string {
-  const uv = uvVarying(f, slot);
+  const rawUv = uvVarying(f, slot);
+  const uv = slot === "baseColor" && f.lighting === "lit" && f.pass === "forward"
+    ? `a3dMappedUv(${rawUv}, v_worldPosition - u_cameraPositionNear.xyz, v_normal)` : rawUv;
   if (!f.maps[slot] || slot === "diffuseRoughness" || slot === "bump") return uv;
   return `a3dCoreMapUv(${uv}, u_${slot}TextureOffset, u_${slot}TextureScale, u_${slot}TextureRotation)`;
 }
@@ -1257,6 +1260,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(weighted ? [WEIGHTED_TRANSPARENCY_GLSL] : []),
     MATERIAL_UNIFORMS,
     CORE_MAP_TRANSFORMS_GLSL,
+    TEXTURE_MAPPING_GLSL,
     ...(defines.A3D_IRRADIANCE_VOLUME ? [IRRADIANCE_VOLUME_GLSL] : []),
     ...nativeDiffuseDeclarations(defines),
     ...(defines.A3D_LOCAL_PROBE ? [PROBE_BOX_CHUNK_GLSL, "uniform float u_a3dLocalProbeIntensity;"] : []),

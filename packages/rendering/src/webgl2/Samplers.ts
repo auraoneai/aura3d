@@ -258,7 +258,7 @@ export class WebGL2SamplerRegistry {
     this.host.gl.samplerParameteri(handle, this.host.gl.TEXTURE_WRAP_T, addressMode(this.host.gl, wrapTMode));
     this.host.counters.samplerParameterUploadCount += 4;
     if (target === this.host.gl.TEXTURE_CUBE_MAP || target === this.host.gl.TEXTURE_2D_ARRAY || target === this.host.gl.TEXTURE_3D) {
-      const wrapRMode = c12 && sampler.mirror ? "mirror-repeat" : (sampler.addressW ?? sampler.addressV);
+      const wrapRMode = c12 && sampler.mirror ? "mirror-repeat" : (sampler.addressW ?? "clamp-to-edge");
       this.host.gl.samplerParameteri(handle, this.host.gl.TEXTURE_WRAP_R, addressMode(this.host.gl, wrapRMode));
       this.host.counters.samplerParameterUploadCount += 1;
     }
@@ -267,7 +267,11 @@ export class WebGL2SamplerRegistry {
       this.host.gl.samplerParameteri(
         handle,
         this.host.gl.TEXTURE_COMPARE_FUNC,
-        sampler.compare === "greater-equal" ? this.host.gl.GEQUAL : this.host.gl.LEQUAL
+        {
+          never: this.host.gl.NEVER, less: this.host.gl.LESS, equal: this.host.gl.EQUAL,
+          "less-equal": this.host.gl.LEQUAL, greater: this.host.gl.GREATER, "not-equal": this.host.gl.NOTEQUAL,
+          "greater-equal": this.host.gl.GEQUAL, always: this.host.gl.ALWAYS
+        }[sampler.compare!]
       );
       this.host.counters.samplerParameterUploadCount += 2;
     }
@@ -313,7 +317,7 @@ export class WebGL2SamplerRegistry {
     if (c12) {
       key.push(sampler.compare ?? "-", sampler.addressW ?? "-", sampler.mirror ? "m" : "-", residentLevels === 1 ? "1l" : "-");
     } else {
-      if (target !== this.host.gl.TEXTURE_2D) key.push(sampler.addressW ?? sampler.addressV);
+      if (target !== this.host.gl.TEXTURE_2D) key.push(sampler.addressW ?? "clamp-to-edge");
       if (forceCompare && sampler.compare !== undefined) key.push(sampler.compare);
     }
     return key.join("|");

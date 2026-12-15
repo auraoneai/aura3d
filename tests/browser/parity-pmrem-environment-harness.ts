@@ -82,6 +82,7 @@ async function sceneCapture(): Promise<Record<string, unknown>> {
   try {
     const later = await pmrem.fromSceneAsync(renderer, items, { near: 0.1, far: 50 });
     out.async = summarize(later);
+    out.diagnostics = pmrem.diagnostics;
     later.dispose();
   } catch (error) { out.asyncError = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : String(error); }
   try {
@@ -272,10 +273,13 @@ async function renderCase(id: string, build: () => AuraSceneBuilder): Promise<Ca
 
 async function main(): Promise<void> {
   const pmrem = environments.pmrem({ faceSize: 128 });
-  const strip: PrefilteredEnvironment = pmrem.fromEquirectangular(stripEquirect());
+  await pmrem.warmUpAsync();
+  const source = stripEquirect();
+  const strip: PrefilteredEnvironment = await pmrem.fromEquirectangularAsync(source);
+  (await pmrem.fromEquirectangularAsync(source)).dispose();
   const flatHalf = pmrem.fromEquirectangular({ width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.5) });
   pmrem.dispose();
-  const environment = { faceSize: strip.faceSize, mipCount: strip.mipCount, roughness: Array.from({ length: strip.mipCount }, (_, level) => strip.roughnessOfMip(level)) };
+  const environment = { diagnostics: pmrem.diagnostics, faceSize: strip.faceSize, mipCount: strip.mipCount, roughness: Array.from({ length: strip.mipCount }, (_, level) => strip.roughnessOfMip(level)) };
 
   const cases: CaseResult[] = [];
   const run = async (id: string, build: () => AuraSceneBuilder): Promise<void> => {

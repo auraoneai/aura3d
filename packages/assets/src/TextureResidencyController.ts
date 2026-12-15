@@ -130,6 +130,12 @@ export interface TextureResidencyEntrySnapshot {
   readonly consumers: number;
   readonly desiredLevels: number;
   readonly residentLevels: number;
+  /** Finest visible source mip, with zero denoting the full resolution. */
+  readonly visibleMip: number | null;
+  /** A prepared device fallback is currently serving one or more consumers. */
+  readonly fallback: boolean;
+  /** Time from funding the next finer mip to publication, including fence waits. */
+  readonly promotionLatencyMs: number | null;
   readonly residentBytes: number;
   readonly status: "lost" | "error" | "loading" | "resident" | "waiting-budget" | "evicted";
   readonly error?: unknown;
@@ -186,6 +192,8 @@ interface Entry<Mip, Allocation> {
   readonly unpreparationFailures: UnpreparationFailure[];
   /** Target to rebuild after making room by retiring an older allocation. */
   resumeLevels?: number;
+  promotionStartedAt?: number;
+  promotionLatencyMs?: number;
   current?: Resident<Allocation>;
   operation?: Operation;
   failed: boolean;
@@ -361,6 +369,9 @@ export class TextureResidencyController<Mip, Allocation extends object> {
       consumers: entry.consumers.size,
       desiredLevels: entry.target,
       residentLevels: entry.current?.levels ?? 0,
+      visibleMip: !lost && entry.current ? entry.levels.length - entry.current.levels : null,
+      fallback: !lost && !entry.current && entry.consumers.size > 0 && entry.preparedGeneration === this.adapter.generation(),
+      promotionLatencyMs: !lost && entry.current ? entry.promotionLatencyMs ?? null : null,
       residentBytes: entry.current?.bytes ?? 0,
       status: lost ? "lost" : entry.failed ? "error" : entry.operation ? "loading" : entry.current ? "resident" : entry.target ? "waiting-budget" : "evicted",
       ...(entry.error === undefined ? {} : { error: entry.error })
@@ -621,6 +632,8 @@ export class TextureResidencyController<Mip, Allocation extends object> {
     for (const entry of this.entries.values()) {
       const target = desired.get(entry) ?? 0;
       if (entry.operation && !operationFits(entry, entry.operation, target)) this.cancelOperation(entry);
+      if (target > (entry.current?.levels ?? 0)) entry.promotionStartedAt ??= performance.now();
+      else entry.promotionStartedAt = undefined;
       entry.target = target;
     }
     this.planDirty = false;
@@ -663,6 +676,9 @@ export class TextureResidencyController<Mip, Allocation extends object> {
       // Never install a resource from that invalidated generation.
       if (this.adapter.isLost() || operation.generation !== this.adapter.generation()) return;
       const previous = entry.current;
+      const publishedAt = performance.now();
+      entry.promotionLatencyMs = entry.promotionStartedAt === undefined ? undefined : publishedAt - entry.promotionStartedAt;
+      entry.promotionStartedAt = operation.target < entry.target ? publishedAt : undefined;
       entry.current = { allocation: allocated.allocation, bytes: actualBytes, levels: operation.target };
       entry.resumeLevels = undefined;
       allocated = undefined;
@@ -778,6 +794,8 @@ export class TextureResidencyController<Mip, Allocation extends object> {
       this.cancelOperation(entry);
       entry.current = undefined;
       entry.resumeLevels = undefined;
+      entry.promotionStartedAt = undefined;
+      entry.promotionLatencyMs = undefined;
       entry.preparedGeneration = undefined;
       entry.pendingRetirements = 0;
       entry.publicationFailure = undefined;

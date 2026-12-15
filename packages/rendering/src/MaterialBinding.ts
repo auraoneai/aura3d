@@ -1,3 +1,4 @@
+import { depthBindingError, isDepthBindingKind } from "./DepthBinding";
 import { Material } from "./Material";
 import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial } from "./PortableShaderMaterial";
@@ -406,12 +407,15 @@ function validateUniformSchemaValue(name: string, kind: string, value: Recursive
   if (kind === "any") {
     return null;
   }
-  if (kind === "texture2d" || kind === "texture2d-array" || kind === "texture3d" || kind === "depth2d" || kind === "textureCube") {
+  if (kind === "texture2d" || kind === "texture2d-array" || kind === "texture3d" || isDepthBindingKind(kind) || kind === "textureCube") {
     if (!isTextureBinding(value)) return `Material uniform ${name} must be ${kind}`;
-    if ((kind === "texture2d-array" || kind === "texture3d" || kind === "depth2d") && !value.texture) return `Material uniform ${name} requires a bound ${kind} texture`;
+    if ((kind === "texture2d-array" || kind === "texture3d" || isDepthBindingKind(kind)) && !value.texture) return `Material uniform ${name} requires a bound ${kind} texture`;
     if (value.texture && kind === "texture2d-array" && value.texture.dimension !== "2d-array") return `Material uniform ${name} must be a 2d-array texture`;
     if (value.texture && kind === "texture3d" && value.texture.dimension !== "3d") return `Material uniform ${name} must be a 3d texture`;
-    if (value.texture && kind === "depth2d" && (value.texture.dimension !== "2d" || value.texture.format !== "depth24")) return `Material uniform ${name} must be a 2d depth texture`;
+    if (isDepthBindingKind(kind)) {
+      const error = depthBindingError(kind, value);
+      if (error) return `Material uniform ${name} ${error}`;
+    }
     return null;
   }
   if (isTextureBinding(value)) {
