@@ -20,14 +20,14 @@
 
 import { mirrorReceiver, type MirrorReflectionOptions } from "../ssrSelection.js";
 import type { CubeCameraReflectionFaceRenderer, Renderer, RenderItem, RenderSource, RendererView, TextureBinding } from "@aura3d/rendering";
-import { CubeCameraReflectionCapture, Geometry, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe, runtimeQualityDeviceStateFor } from "@aura3d/rendering";
+import { CubeCameraReflectionCapture, Geometry, VertexBuffer, VertexFormat, GlassRefractionCapture, PlanarReflectionCapture, TexturedUnlitMaterial, createReflectionProbe, runtimeQualityDeviceStateFor } from "@aura3d/rendering";
 import type { AuraCameraSpec, AuraRuntimeNodeRegistry, AuraSceneSnapshot } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
 import { colorToLinearRgba } from "../colorUtils.js";
 import { cameraFollowTargetIdentity, resolveCameraFrame, sampleCameraFrame, type SmoothedCameraFrame } from "./camera.js";
-import { productionCameraProjectionMetadata, resolveProductionCameraDepth, standardDepthCamera } from "./cameraDepth.js";
+import { productionCameraProjectionMetadata, resolveProductionCameraDepth } from "./cameraDepth.js";
 import { createCameraProjection } from "../RootRuntimeSupport.js";
-import { frustumMat4, invertMat4, lookAtMat4, multiplyMat4, type Mat4 } from "@aura3d/scene/math";
+import { invertMat4, lookAtMat4, multiplyMat4, type Mat4 } from "@aura3d/scene/math";
 import { computeStereoEyes } from "../stereoMath.js";
 import { isAuraCameraArrayNode, isAuraCameraStereoNode, isAuraCubeCameraNode, type AuraCameraArrayNode, type AuraCameraStereoNode, type AuraCubeCameraNode } from "../nodes/cameras.js";
 import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, type AuraGlassSurfaceNode, type AuraMirrorSurfaceNode } from "../nodes/surfaces.js";
@@ -70,44 +70,13 @@ interface GlassState {
   readonly absorption: number;
 }
 
-/**
- * Off-axis view-projection through a pane in the XY plane (Kooima generalized
- * perspective): the frustum's near rectangle is exactly the pane as seen from
- * `eye`, so the capture's u/v axes run along the visible face's u/v. The
- * returned `facing` is +1 when the viewer is on the +Z side.
- */
-export function glassPaneViewProjection(
-  eye: readonly [number, number, number],
-  centre: readonly [number, number, number],
-  size: readonly [number, number],
-  far = 1000
-): {
-  readonly viewProjection: Float32Array;
-  readonly viewMatrix: Mat4;
-  readonly projectionMatrix: Mat4;
-  readonly facing: 1 | -1;
-} | undefined {
-  const offset = eye[2] - centre[2];
-  if (!Number.isFinite(offset) || Math.abs(offset) < 1e-4) return undefined;
-  const facing: 1 | -1 = offset > 0 ? 1 : -1;
-  // Screen basis as seen from the viewer: normal toward the eye, up = +Y.
-  const vr: readonly [number, number, number] = [facing, 0, 0];
-  const halfW = size[0] / 2, halfH = size[1] / 2;
-  const distance = Math.abs(offset);
-  const near = Math.min(0.05, distance * 0.5);
-  const scale = near / distance;
-  const dx = centre[0] - eye[0], dy = centre[1] - eye[1];
-  const left = (dx * vr[0] - halfW) * scale, right = (dx * vr[0] + halfW) * scale;
-  const bottom = (dy - halfH) * scale, top = (dy + halfH) * scale;
-  const projection = frustumMat4(left, right, bottom, top, near, Math.max(far, distance + 1));
-  const view = lookAtMat4([eye[0], eye[1], eye[2]], [eye[0], eye[1], eye[2] - facing], [0, 1, 0]);
-  return {
-    viewProjection: Float32Array.from(multiplyMat4(projection, view)),
-    viewMatrix: view,
-    projectionMatrix: projection,
-    facing
-  };
-}
+import { surfaceFrame } from "./paneProjection.js";
+import { localMatrixOf } from "../sceneGraph.js";
+import { runtimeNodeQueryState } from "../app/runtimeNodes.js";
+import { worldTransformOf } from "./sceneGraph.js";
+export { glassPaneViewProjection } from "./paneProjection.js";
+
+const rectangle = [[0,0], [1,0], [1,1], [0,0], [1,1], [0,1]] as const;
 
 interface CubeCameraState {
   readonly node: AuraCubeCameraNode;
@@ -168,12 +137,6 @@ function validateCameraViewGroups(nodes: readonly CameraViewNode[]): void {
   }
 }
 
-const mirrorPosition = (node: AuraMirrorSurfaceNode, runtimeNodes: AuraRuntimeNodeRegistry | undefined): readonly [number, number, number] => {
-  const id = node.runtime?.id;
-  const handle = id ? runtimeNodes?.get(id) : undefined;
-  return handle?.position ?? node.position ?? [0, 0, 0];
-};
-
 const cubeCameraPosition = (node: AuraCubeCameraNode, runtimeNodes: AuraRuntimeNodeRegistry | undefined): readonly [number, number, number] => {
   const id = node.runtime?.id;
   const handle = id ? runtimeNodes?.get(id) : undefined;
@@ -186,6 +149,7 @@ export function createProductionParitySurfaces(
   signal?: AbortSignal
 ): ProductionParitySurfaces {
   const mirrors = new Map<string, MirrorState>();
+  const shapes = new Map<string, { signature: string; geometry: Geometry }>();
   const glasses = new Map<string, GlassState>();
   const glassKey = (node: AuraGlassSurfaceNode): string => node.runtime?.id ?? node.name ?? "glass";
   const cubeCameras = new Map<string, CubeCameraState>();
@@ -206,9 +170,13 @@ export function createProductionParitySurfaces(
   const mirrorKey = (node: AuraMirrorSurfaceNode): string => node.runtime?.id ?? node.name ?? "mirror";
   const cubeKey = (node: AuraCubeCameraNode): string => node.runtime?.id ?? node.name ?? "cube-camera";
 
-  const ensureMirror = (node: AuraMirrorSurfaceNode): MirrorState => {
-    const key = mirrorKey(node);
+  const ensureMirror = (node: AuraMirrorSurfaceNode, key: string): MirrorState => {
     let state = mirrors.get(key);
+    if (state && state.capture.resolution !== node.resolution) {
+      state.capture.dispose();
+      mirrors.delete(key);
+      state = undefined;
+    }
     if (!state) {
       state = {
         node,
@@ -321,7 +289,7 @@ export function createProductionParitySurfaces(
   type PrepareArgs = Parameters<ProductionParitySurfaces["prepare"]>;
   function prepareFrame(asynchronous: false, ...args: PrepareArgs): RenderSource;
   function prepareFrame(asynchronous: true, ...args: PrepareArgs): RenderSource | Promise<RenderSource>;
-  function prepareFrame(asynchronous: boolean, ...[source, snapshot, runtimeNodes, time, aspect, size]: PrepareArgs): RenderSource | Promise<RenderSource> {
+  function prepareFrame(asynchronous: boolean, ...[source, snapshot, runtimeNodes, time, _aspect, size]: PrepareArgs): RenderSource | Promise<RenderSource> {
     if (disposed) return source;
     const flattened = groups.flatten(snapshot.nodes);
     const mirrorNodes = flattened.filter(isAuraMirrorSurfaceNode);
@@ -331,9 +299,23 @@ export function createProductionParitySurfaces(
       throw new RangeError("CAMERA_VIEWS_SOURCE_CONFLICT: authored camera groups cannot replace existing source views");
     }
     const preparedViews = preflightViews(snapshot, runtimeNodes, time, size, flattened);
-    const { views } = preparedViews;
+    let views = preparedViews.views ?? source.views;
+    const used = new Set<string>();
+    const retire = () => {
+      for (const cache of [mirrors, glasses]) {
+        for (const [key, state] of cache) if (!used.has(key)) {
+          state.capture.dispose();
+          cache.delete(key);
+        }
+      }
+      for (const [key, state] of shapes) if (!used.has(key)) {
+        state.geometry.dispose();
+        shapes.delete(key);
+      }
+    };
     const withViews = (result: RenderSource): RenderSource => {
       const prepared = views ? { ...result, views } : result;
+      retire();
       preparedViews.commit();
       return prepared;
     };
@@ -346,10 +328,7 @@ export function createProductionParitySurfaces(
     const baseItems = (): readonly RenderItem[] => [
       ...(source.collectRenderItems?.() ?? source.renderItems ?? [])
     ];
-    const { eye, target } = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
-    // Cube and mirror captures use standard depth; x/y match the frame projection.
-    const projection = createCameraProjection(standardDepthCamera(resolveProductionCameraDepth(snapshot.camera).projectionCamera), aspect);
-    const extraItems: RenderItem[] = [];
+    const { eye: mainEye } = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes);
 
     function* dueCubeCameras() {
       const quality = runtimeQualityDeviceStateFor(renderer.device);
@@ -416,146 +395,103 @@ export function createProductionParitySurfaces(
       const pipeline = post?.pipeline as { ssr?: MirrorReflectionOptions } | undefined;
       const ids = pipeline?.ssr?.mirrorIds;
       const receivers = new Map<string, number[]>();
-      // AD-15: planar mirror capture + reflector item appended to the frame.
-      for (const node of mirrorNodes) {
-        const state = ensureMirror(node);
-        const position = mirrorPosition(node, runtimeNodes);
-        // The capture owns a fixed-plane target; a moved mirror needs a fresh one.
-        if (Math.abs(state.capture.planeY - position[1]) > 1e-6) {
-          state.capture.dispose();
-          mirrors.set(mirrorKey(node), {
-            node,
-            capture: new PlanarReflectionCapture(renderer.device, position[1], {
-              resolution: node.resolution,
-              label: `${mirrorKey(node)}-mirror`
-            })
-          });
-        }
-        const active = mirrors.get(mirrorKey(node))!;
-        try {
-          const result = active.capture.capture(
-            (frame) => {
-              renderer.render(
-                {
-                  renderItems: baseItems(),
-                  renderTarget: frame.renderTarget,
-                  cameraPolicy: "require",
-                  cameraPosition: [...frame.mirror.eye] as [number, number, number],
-                  environmentLighting: source.environmentLighting,
-                  environmentFog: source.environmentFog,
-                  frustumCulling: source.frustumCulling
-                },
-                {
-                  viewProjectionMatrix: frame.viewProjectionMatrix,
-                  viewMatrix: frame.viewMatrix,
+      const captureEye = (eye: readonly [number, number, number], viewId: string | number | null): RenderItem[] => {
+        const items: RenderItem[] = [];
+        const occurrences = new Map<string, number>();
+        for (const node of [...mirrorNodes, ...glassNodes]) {
+          const name = node.surface === "mirror" ? mirrorKey(node) : glassKey(node);
+          const ordinal = occurrences.get(name) ?? 0;
+          occurrences.set(name, ordinal + 1);
+          const key = JSON.stringify([node.surface, name, ordinal, viewId]);
+          try {
+            const handle = node.runtime?.id ? runtimeNodes?.get(node.runtime.id) : undefined;
+            const matrix = (handle && runtimeNodeQueryState(handle)?.worldMatrix)
+              ?? worldTransformOf(node)?.matrix ?? localMatrixOf(node, new Float32Array(16));
+            const pane = surfaceFrame(node, matrix, eye);
+            if (!pane) {
+              warn(`${node.surface} "${name}" skipped: the camera lies in the pane plane`);
+              continue;
+            }
+            used.add(key);
+            const scene = {
+              renderItems: baseItems(), cameraPolicy: "require" as const, collectedLights: source.collectedLights,
+              environmentLighting: source.environmentLighting, environmentFog: source.environmentFog,
+              frustumCulling: source.frustumCulling
+            };
+            let result;
+            if (node.surface === "mirror") {
+              const state = ensureMirror(node, key);
+              result = state.capture.capture(frame => {
+                renderer.render({ ...scene, renderTarget: frame.renderTarget, cameraPosition: [...frame.mirror.eye] }, {
+                  viewProjectionMatrix: frame.viewProjectionMatrix, viewMatrix: frame.viewMatrix,
                   projectionMatrix: frame.oblique.projectionMatrix
-                }
-              );
-            },
-            eye,
-            target,
-            [0, 1, 0],
-            projection
-          );
-          const tint = node.tint !== undefined ? colorToLinearRgba(node.tint) : undefined;
-          const modelMatrix = new Float32Array([
-            node.size[0], 0, 0, 0,
-            0, 0.035, 0, 0,
-            0, 0, node.size[1], 0,
-            position[0], position[1], position[2], 1
-          ]);
-          if (ids?.includes(mirrorKey(node))) receivers.set(mirrorKey(node), mirrorReceiver(modelMatrix));
-          extraItems.push({
-            geometry: Geometry.texturedCube(1),
-            material: new TexturedUnlitMaterial({
-              name: `${mirrorKey(node)} planar mirror`,
-              texture: result.texture,
-              ...(tint ? { color: tint } : {})
-            }),
-            modelMatrix,
-            includeInAutoFrame: false,
-            label: `${mirrorKey(node)} planar mirror sampling live mirror target r${result.revision}`
-          });
-        } catch (error) {
-          warn(`mirror "${mirrorKey(node)}" capture failed (${error instanceof Error ? error.message : String(error)})`);
-        }
-      }
-
-      // Refractor glass: each pane self-captures the scene behind it from the
-      // viewer (off-axis frustum fitted to the pane), excluding every surface
-      // item appended this frame, then draws the tinted/blurred background.
-      for (const node of glassNodes) {
-        const key = glassKey(node);
-        let state = glasses.get(key);
-        if (state && (state.resolution !== node.resolution || state.absorption !== node.absorption)) {
-          state.capture.dispose();
-          glasses.delete(key);
-          state = undefined;
-        }
-        if (!state) {
-          state = {
-            capture: new GlassRefractionCapture(renderer.device, { resolution: node.resolution, absorption: node.absorption, label: `${key}-glass` }),
-            resolution: node.resolution,
-            absorption: node.absorption
-          };
-          glasses.set(key, state);
-        }
-        const id = node.runtime?.id;
-        const handle = id ? runtimeNodes?.get(id) : undefined;
-        const position = (handle?.position ?? node.position ?? [0, 0, 0]) as readonly [number, number, number];
-        const pane = glassPaneViewProjection([eye[0], eye[1], eye[2]], position, node.size);
-        if (!pane) {
-          warn(`glass "${key}" skipped: the camera lies in the pane plane`);
-          continue;
-        }
-        try {
-          const result = state.capture.capture((renderTarget) => {
-            renderer.render(
-              {
-                renderItems: baseItems(),
-                renderTarget,
-                cameraPolicy: "require",
-                cameraPosition: [eye[0], eye[1], eye[2]],
-                environmentLighting: source.environmentLighting,
-                environmentFog: source.environmentFog,
-                frustumCulling: source.frustumCulling
-              },
-              {
-                viewProjectionMatrix: pane.viewProjection,
-                viewMatrix: pane.viewMatrix,
-                projectionMatrix: pane.projectionMatrix
+                });
+              }, eye, pane.target, pane.vertical, pane.projectionMatrix, { point: pane.centre, normal: pane.normal });
+              if (ids?.includes(name)) receivers.set(name, mirrorReceiver(pane.modelMatrix));
+            } else {
+              let state = glasses.get(key);
+              if (state && (state.resolution !== node.resolution || state.absorption !== node.absorption)) {
+                state.capture.dispose();
+                glasses.delete(key);
+                state = undefined;
               }
-            );
-          }, { thickness: node.thickness, roughness: node.roughness });
-          const tint = node.tint !== undefined ? colorToLinearRgba(node.tint) : undefined;
-          extraItems.push({
-            geometry: Geometry.texturedCube(1),
-            material: new TexturedUnlitMaterial({
-              name: `${key} refractor glass`,
-              texture: result.texture,
-              ...(tint ? { color: tint } : {})
-            }),
-            modelMatrix: new Float32Array([
-              node.size[0], 0, 0, 0,
-              0, node.size[1], 0, 0,
-              0, 0, 0.02, 0,
-              position[0], position[1], position[2], 1
-            ]),
-            includeInAutoFrame: false,
-            label: `${key} glass sampling its self-captured thickness-tinted refraction r${result.revision}`
-          });
-        } catch (error) {
-          warn(`glass "${key}" capture failed (${error instanceof Error ? error.message : String(error)})`);
+              if (!state) {
+                state = {
+                  capture: new GlassRefractionCapture(renderer.device, { resolution: node.resolution, absorption: node.absorption, label: `${name}-glass` }),
+                  resolution: node.resolution, absorption: node.absorption
+                };
+                glasses.set(key, state);
+              }
+              result = state.capture.capture(renderTarget => {
+                renderer.render({ ...scene, renderTarget, cameraPosition: [...eye] }, {
+                  viewProjectionMatrix: pane.viewProjection, viewMatrix: pane.viewMatrix, projectionMatrix: pane.projectionMatrix
+                });
+              }, { thickness: node.thickness, roughness: node.roughness });
+            }
+            const triangles = node.geometry ?? rectangle;
+            const signature = JSON.stringify([triangles, pane.uv(0, 0), pane.uv(0, 1)]);
+            let shape = shapes.get(key);
+            if (!shape || shape.signature !== signature) {
+              const vertices = new VertexBuffer(VertexFormat.P3N3T2, triangles.length);
+              triangles.forEach(([u, v], index) => {
+                vertices.setAttribute(index, "position", [u - 0.5, v - 0.5, 0]);
+                vertices.setAttribute(index, "normal", [0, 0, 1]);
+                vertices.setAttribute(index, "uv", pane.uv(u, v));
+              });
+              shape?.geometry.dispose();
+              shape = { geometry: new Geometry(vertices), signature };
+              shapes.set(key, shape);
+            }
+            const mirror = node.surface === "mirror";
+            items.push({
+              geometry: shape.geometry, modelMatrix: pane.modelMatrix, includeInAutoFrame: false,
+              material: new TexturedUnlitMaterial({
+                name: name + (mirror ? " planar mirror" : " refractor glass"), texture: result.texture,
+                renderState: { cullMode: "none" },
+                ...(node.tint !== undefined ? { color: colorToLinearRgba(node.tint) } : {})
+              }),
+              label: name + (mirror ? " planar mirror sampling live mirror target r" : " glass sampling its self-captured thickness-tinted refraction r") + result.revision
+            });
+          } catch (error) {
+            warn(`${node.surface} "${name}" capture failed (${error instanceof Error ? error.message : String(error)})`);
+          }
         }
+        return items;
+      };
+      const extraItems = views?.length ? [] : captureEye(mainEye, null);
+      if (views?.length && (mirrorNodes.length || glassNodes.length)) {
+        views = views.map((view, index) => ({
+          ...view, additionalRenderItems: [...(view.additionalRenderItems ?? []), ...captureEye(view.cameraPosition ?? mainEye, view.id ?? index)]
+        }));
       }
-
-      if (extraItems.length === 0 && cubeBindings.size === 0) return withViews(source);
+      if (!extraItems.length && !cubeBindings.size && !receivers.size) return withViews(source);
       const bindings = cubeBindings;
       return withViews({
         ...source,
         ...(ids && post ? { postprocess: {
           ...post, pipeline: { ...pipeline, ssr: { ...pipeline?.ssr, mirrorReceivers: [...receivers.values()] } }
         } } : {}),
+        renderItems: undefined,
         collectRenderItems: () => [
           ...baseItems().map((item) => {
             const ref = item.cubeCameraEnvMap;
@@ -595,6 +531,8 @@ export function createProductionParitySurfaces(
       for (const capture of publishedCubes.values()) capture.dispose();
       publishedCubes.clear();
       mirrors.clear();
+      for (const shape of shapes.values()) shape.geometry.dispose();
+      shapes.clear();
       cubeCameras.clear();
       cubeBindings.clear();
     }

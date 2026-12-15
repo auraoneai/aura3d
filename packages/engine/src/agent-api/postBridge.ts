@@ -1057,7 +1057,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "depth-of-field": ["focusDistance", "fStop", "focalLength", "sensorHeightMm", "maxBlur", "tiltShift"],
   "motion-blur": ["shutter", "maxBlur", "samples", "tileSize", "timeScale"],
   // GU47 E-C (EC-6): S3 roughness hint (cutoff 0.5) and hit thickness.
-  "screen-space-reflections": ["mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
+  "screen-space-reflections": ["stochastic", "mirrorIds", "distanceFalloff", "fresnel", "opacity", "maxDistance", "intensity", "roughness", "thickness"],
   pixelation: ["size"],
   halftone: ["size", "angle", "strength", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"],
   "dot-screen": ["size", "angle", "strength", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode"],

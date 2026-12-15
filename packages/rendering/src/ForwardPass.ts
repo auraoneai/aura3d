@@ -568,7 +568,7 @@ const staticUnlitItemFields = new Set([
   "modelViewProjectionMatrix", "boundingBoxCenter", "castShadow", "receiveShadow", "renderOrder", "frustumCulled", "layerMask", "userData"
 ]);
 const staticUnlitParameters = new Set([
-  "u_baseColor", "u_pointSize", "u_roundPoints", "u_pointSizeAttenuation", "u_alphaCutoff", "u_spriteMode",
+  "u_baseColor", "u_pointSize", "u_pointMaxScreen", "u_roundPoints", "u_pointSizeAttenuation", "u_alphaCutoff", "u_spriteMode",
   "u_spriteRotation", "u_spriteCenter", "u_spriteSizeAttenuation", "u_modelViewProjection", "u_instanceMatrices",
   "u_instanceCount", "u_instanceAttributeMode"
 ]);

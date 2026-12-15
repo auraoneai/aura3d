@@ -29,6 +29,7 @@ interface CachedTree {
   readonly positionRevision: number;
   readonly indexRevision: number | undefined;
   readonly positionLayout: string;
+  readonly deformed?: Float32Array;
   readonly positionBytes: Uint8Array;
   readonly indexBytes: Uint8Array | undefined;
   readonly tree: MeshBVH;
@@ -66,7 +67,8 @@ export function sceneQueryTriangleCandidates(
   origin: AuraVec3,
   direction: AuraVec3,
   start: number,
-  end: number
+  end: number,
+  deformed?: Float32Array
 ): readonly number[] | undefined {
   if (start % 3 !== 0 || (end - start) / 3 < MIN_TRIANGLES) return undefined;
   const primary = geometry.vertexBuffer;
@@ -107,7 +109,7 @@ export function sceneQueryTriangleCandidates(
 
   let geometryTrees = trees.get(geometry);
   let cached = geometryTrees?.get(positions);
-  if (!cached || cached.primary !== primary || cached.positions !== positions || cached.indices !== indices ||
+  if (!cached || cached.deformed !== deformed || cached.primary !== primary || cached.positions !== positions || cached.indices !== indices ||
       cached.indexData !== indices?.data || cached.vertexCount !== primary.vertexCount ||
       cached.positionRevision !== positions.revision || cached.indexRevision !== indices?.revision ||
       cached.positionLayout !== positionLayout || !sameBytes(cached.positionBytes, currentPositionBytes) ||
@@ -120,7 +122,7 @@ export function sceneQueryTriangleCandidates(
     const values = new Float32Array(primary.vertexCount * 3);
     const finite = new Uint8Array(primary.vertexCount);
     for (let i = 0; i < primary.vertexCount; i += 1) {
-      const p = positions.getDecodedAttribute(i, "position");
+      const p = deformed ? deformed.subarray(i * 3, i * 3 + 3) : positions.getDecodedAttribute(i, "position");
       if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) continue;
       values[i * 3] = p[0]!;
       values[i * 3 + 1] = p[1]!;
@@ -146,7 +148,7 @@ export function sceneQueryTriangleCandidates(
         (savedIndexBytes !== undefined && !sameBytes(savedIndexBytes, indexBytes(indices)!))) return undefined;
     cached = {
       primary, positions, indices, indexData: indices?.data, vertexCount: primary.vertexCount,
-      positionRevision, indexRevision, positionLayout,
+      positionRevision, indexRevision, positionLayout, deformed,
       positionBytes, indexBytes: savedIndexBytes,
       tree: buildMeshBVH(values, Uint32Array.from(validIndices)),
       offsets
@@ -224,4 +226,85 @@ function rayMayHitTransformedBounds(
 /** Forget a cached tree when a query observes a retired geometry/buffer. */
 export function forgetSceneQueryTree(geometry: Geometry): void {
   trees.delete(geometry);
+  deformations.delete(geometry);
+}
+
+type Morph = readonly { readonly positions?: ArrayLike<number> | readonly AuraVec3[] }[];
+type Skin = import("@aura3d/rendering").RenderItem["skinning"];
+interface Deformation {
+  readonly streams: readonly Uint8Array[];
+  readonly layout: string;
+  readonly inputs: Float64Array;
+  readonly positions: Float32Array;
+}
+const deformations = new WeakMap<Geometry, Deformation>();
+
+/**
+ * Retain only the latest pose per geometry. Public arrays can change without a revision increment,
+ * so verify both vertex bytes and actual active deformation inputs before reusing a pose.
+ */
+export function queryDeformation(
+  geometry: Geometry, morph: Morph | undefined, weights: readonly number[] | undefined,
+  skin: Skin, evaluate: (index: number) => AuraVec3 | undefined
+): Float32Array | undefined {
+  const primary = geometry.vertexBuffer;
+  const count = primary.vertexCount;
+  if (count > MAX_VERTICES || Object.getPrototypeOf(geometry) !== Geometry.prototype ||
+    geometry.getAttributeBuffer !== nativeReaders.geometryAttribute || geometry.getVertexBuffer !== nativeReaders.geometryStream) return;
+  const streams = new Set<VertexBuffer>();
+  const layout = [String(count), String(skin?.extraInfluences), String(skin?.jointCount)];
+  for (const semantic of ["position", "joints", "weights", "joints1", "weights1"] as const) {
+    if (semantic !== "position" && (!skin || !primary.format.hasAttribute(semantic))) continue;
+    const buffer = geometry.getAttributeBuffer(semantic);
+    const stream = buffer.format.streams.find(entry => entry.slot === buffer.bufferSlot);
+    if (stream?.stepMode !== "vertex" || !buffer.data.byteLength || Object.getPrototypeOf(buffer) !== VertexBuffer.prototype ||
+      buffer.getDecodedAttribute !== nativeReaders.vertexDecoded || buffer.getAttribute !== nativeReaders.vertexAttribute ||
+      buffer.readBytes !== nativeReaders.vertexBytes || buffer.format.getAttribute !== nativeReaders.formatAttribute) return;
+    buffer.readBytes(0, 0);
+    streams.add(buffer);
+    layout.push(JSON.stringify([primary.format.getAttribute(semantic), stream]));
+  }
+  const bytes = Array.from(streams, buffer => new Uint8Array(buffer.data));
+  let length = (skin?.jointCount ?? 0) * 16 + (weights?.length ?? 0);
+  morph?.forEach((target, i) => {
+    if (weights![i] && target.positions) {
+      length += count * 3;
+      layout.push(String(i));
+    }
+  });
+  if (length * 8 + count * 12 + bytes.reduce((sum, b) => sum + b.length, 0) > MAX_SNAPSHOT_BYTES) return;
+  const key = layout.join("|");
+  const cached = deformations.get(geometry);
+  // Compare in place on cache hits. Build a new snapshot only after a miss.
+  function visit(inputs: Float64Array, write: boolean): boolean {
+    let cursor = 0;
+    function take(value: number): boolean {
+      if (write) inputs[cursor] = value;
+      return inputs[cursor++] === value;
+    }
+    if (skin) for (let i = 0; i < skin.jointCount * 16; i++) if (!take(skin.matrices[i]!)) return false;
+    for (let i = 0; i < (weights?.length ?? 0); i++) {
+      const weight = weights![i]!;
+      if (!take(weight)) return false;
+      const values = morph![i]!.positions;
+      if (!weight || !values) continue;
+      for (let j = 0; j < values.length; j++) {
+        const v = values[j]!;
+        if (typeof v === "number" ? !take(v) : (!take(v[0]) || !take(v[1]) || !take(v[2]))) return false;
+      }
+    }
+    return cursor === inputs.length;
+  }
+  if (cached?.layout === key && cached.inputs.length === length && cached.streams.length === bytes.length &&
+    bytes.every((data, i) => sameBytes(cached.streams[i]!, data)) && visit(cached.inputs, false)) return cached.positions;
+  const inputs = new Float64Array(length);
+  if (!visit(inputs, true)) return;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const p = evaluate(i);
+    if (!p || !p.every(value => Number.isFinite(Math.fround(value)))) return;
+    positions.set(p, i * 3);
+  }
+  deformations.set(geometry, { streams: bytes.map(data => data.slice()), layout: key, inputs, positions });
+  return positions;
 }

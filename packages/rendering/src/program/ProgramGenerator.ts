@@ -503,6 +503,9 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "uniform mat4 u_normalMatrix;",
     "#ifdef A3D_LOG_DEPTH\nuniform mat4 u_a3dLogDepthView;\nout float v_a3dLogDepth;\n#endif",
     "uniform float u_pointSize;",
+    "#ifdef A3D_PARITY_POINT_ATTENUATION",
+    "uniform float u_pointMaxScreen;",
+    "#endif",
     VERTEX_ATTRIBUTES,
     // A deform hook alone (e.g. wind without the prd06 deform chunk) does not declare `a_tangent`: declare it unless a spliced chunk already does.
     ...(defines.A3D_HAS_TANGENT && !state.decls.some((declaration) => /\bin\s+vec4\s+a_tangent\b/.test(declaration)) ? ["layout(location = 3) in vec4 a_tangent;"] : []),

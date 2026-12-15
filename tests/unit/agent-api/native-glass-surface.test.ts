@@ -106,7 +106,7 @@ describe("surfaces.glass (refractor) self-captures its background", () => {
       expect(warnings).toEqual([]);
       expect(render).toHaveBeenCalledTimes(1);
       const { viewMatrix, projectionMatrix, viewProjectionMatrix } = render.mock.calls[0]![1]!;
-      expect(viewMatrix?.[14]).toBeLessThan(-5);
+      expect(viewMatrix?.[14]).toBeCloseTo(-2); // Pane-aligned view, two units below the pond.
       const eyeDepth = viewMatrix![6]! * -2 + viewMatrix![10]! * 6 + viewMatrix![14]!;
       expect(eyeDepth).toBeCloseTo(0);
       multiplyPlanarMatrices(projectionMatrix!, viewMatrix!).forEach((value, index) =>

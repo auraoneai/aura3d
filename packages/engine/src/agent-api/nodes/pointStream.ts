@@ -24,6 +24,8 @@ export interface AuraPointStreamSpec {
   /** Point size in CSS pixels (same meaning as `points({ size })`). Default 1. */
   readonly size?: number;
   readonly sizeAttenuation?: boolean;
+  /** Maximum attenuated diameter as a fraction of target height, (0, 1]. Default 0.12. */
+  readonly maxScreen?: number;
   readonly map?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;
@@ -121,6 +123,9 @@ function assertSpec(spec: AuraPointStreamSpec): void {
   if (!spec.runtime || typeof spec.runtime.id !== "string" || spec.runtime.id.length === 0) {
     throw new TypeError("points.stream requires runtime: { id } (the id is the handle key for write/lease)");
   }
+  if (spec.maxScreen !== undefined && (!Number.isFinite(spec.maxScreen) || spec.maxScreen <= 0 || spec.maxScreen > 1 || Math.fround(spec.maxScreen) === 0)) {
+    throw new RangeError("points.stream maxScreen must be in (0, 1].");
+  }
   const size = spec.size ?? 1;
   if (!Number.isFinite(size) || size <= 0) throw new Error("points size must be a positive finite number (GL clamps oversize to ALIASED_POINT_SIZE_RANGE)");
   if (spec.alphaTest !== undefined && (!Number.isFinite(spec.alphaTest) || spec.alphaTest < 0 || spec.alphaTest > 1)) {
@@ -147,6 +152,7 @@ export function pointStream(spec: AuraPointStreamSpec): AuraNodeBuilder<AuraPoin
     stream,
     size: spec.size ?? 1,
     sizeAttenuation: spec.sizeAttenuation,
+    maxScreen: spec.maxScreen,
     map: spec.map,
     alphaTest: spec.alphaTest,
     transparent: spec.transparent,

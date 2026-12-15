@@ -91,7 +91,7 @@ export function webgpuSsrTraceUniforms(frame: WebGPUSsrFrame, options: WebGPUSsr
   data.set(frame.inverseProjection, 16);
   data.set([width, height, frame.far, options.maxDistance, options.thickness, options.roughness, options.steps,
     frame.orthographic ? 1 : 0, frame.clipRange === "zero-to-one" ? 1 : 0, frame.clearDepth, 0, 0], 32);
-  data.set([receivers?.falloff ?? 1, receivers?.fresnel === false ? 0 : 1, receivers?.masked ? receivers.count : -1, 0], 44);
+  data.set([receivers?.falloff ?? 1, receivers?.fresnel === false ? 0 : 1, receivers?.masked ? receivers.count : -1, receivers?.stochastic ? 1 : 0], 44);
   if (receivers?.inverseView) {
     data.set(receivers.inverseView, 48);
     data.set(receivers.bounds, 64);

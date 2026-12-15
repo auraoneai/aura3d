@@ -48,7 +48,8 @@ uniform float u_far;
 uniform float u_maxDistance;         // metres along the reflected ray
 uniform float u_thickness;           // metres behind the depth buffer that still count as a hit
 uniform int u_receiverCount;
-uniform vec4 u_receivers[32];
+uniform vec4 u_receivers[48];
+uniform int u_stochastic;
 uniform mat4 u_inverseView;
 uniform float u_distanceFalloff;
 uniform int u_fresnel;
@@ -89,9 +90,13 @@ void main() {
     vec3 world = (u_inverseView * vec4(p, 1.0)).xyz;
     bool selected = false;
     for (int i = 0; i < u_receiverCount; ++i) {
-      vec4 receiver = u_receivers[2 * i];
-      vec3 delta = abs(world - receiver.xyz);
-      selected = selected || (delta.x <= receiver.w && delta.z <= u_receivers[2 * i + 1].x && delta.y <= max(0.001, z * 0.0005));
+      vec4 receiver = u_receivers[3 * i];
+      vec4 extent = u_receivers[3 * i + 1];
+      vec3 axisV = u_receivers[3 * i + 2].xyz;
+      vec3 delta = world - receiver.xyz;
+      vec3 planeN = normalize(cross(extent.yzw, axisV));
+      selected = selected || (abs(dot(delta, extent.yzw)) <= receiver.w && abs(dot(delta, axisV)) <= extent.x
+        && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
     }
     if (!selected) { o_color = vec4(0.0); return; }
   }
@@ -133,6 +138,14 @@ void main() {
   vec3 v = u_ortho == 1 ? vec3(0.0, 0.0, -1.0) : normalize(p);
   if (dot(n, v) > 0.0) n = -n;
   vec3 r = normalize(reflect(v, n));
+  if (u_stochastic == 1 && roughness > 0.0) {
+    vec2 xi = fract(sin(vec2(dot(pixel, vec2(12.9898, 78.233)), dot(pixel, vec2(39.346, 11.135)))) * 43758.5453);
+    float phi = 6.2831853 * xi.x;
+    float slope = roughness * roughness * sqrt(xi.y / max(1.0 - xi.y, 0.00001));
+    vec3 tangent = normalize(cross(abs(n.z) < 0.99 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), n));
+    vec3 micro = normalize(n + slope * (cos(phi) * tangent + sin(phi) * cross(n, tangent)));
+    r = reflect(v, micro);
+  }
 
 #ifdef AURA_SSR_MATERIAL
   float roughnessGate = 1.0 - smoothstep(0.35, 0.5, roughness);
@@ -209,12 +222,21 @@ void main() {
     vec3 history = textureLod(u_color, sourceUv, 0.0).rgb;
     if (length(history - current) <= 0.15 + length(current) * 0.35) rawRadiance = history;
   }
-  vec2 radius = vec2(roughness * roughness * mix(14.0, 10.0, metallic)) / fullSize;
-  vec3 neighbors = textureLod(u_currentHdr, hitUv + vec2(radius.x, 0.0), 0.0).rgb
-                 + textureLod(u_currentHdr, hitUv - vec2(radius.x, 0.0), 0.0).rgb
-                 + textureLod(u_currentHdr, hitUv + vec2(0.0, radius.y), 0.0).rgb
-                 + textureLod(u_currentHdr, hitUv - vec2(0.0, radius.y), 0.0).rgb;
-  rawRadiance = mix(rawRadiance, neighbors * 0.25, min(roughness * 2.0, 0.8));
+  // Reconstruct the first two box-filtered mip levels at the hit. Scratch
+  // HDR attachments have one physical level, so never sample an absent LOD.
+  float lod = clamp(log2(1.0 + roughness * roughness * mix(18.0, 14.0, metallic)), 0.0, 2.0);
+  vec2 texel = vec2(1.0) / fullSize;
+  vec2 center = (floor(hitUv * fullSize) + vec2(0.5)) * texel;
+  vec2 halfTexel = 0.5 * texel;
+  vec3 mip1 = (textureLod(u_currentHdr, center + halfTexel, 0.0).rgb
+             + textureLod(u_currentHdr, center - halfTexel, 0.0).rgb
+             + textureLod(u_currentHdr, center + vec2(halfTexel.x, -halfTexel.y), 0.0).rgb
+             + textureLod(u_currentHdr, center + vec2(-halfTexel.x, halfTexel.y), 0.0).rgb) * 0.25;
+  vec3 mip2 = (textureLod(u_currentHdr, hitUv + texel, 0.0).rgb
+             + textureLod(u_currentHdr, hitUv - texel, 0.0).rgb
+             + textureLod(u_currentHdr, hitUv + vec2(texel.x, -texel.y), 0.0).rgb
+             + textureLod(u_currentHdr, hitUv + vec2(-texel.x, texel.y), 0.0).rgb) * 0.25;
+  rawRadiance = mix(mix(rawRadiance, mip1, min(lod, 1.0)), mip2, max(lod - 1.0, 0.0));
   float peak = max(max(rawRadiance.r, rawRadiance.g), rawRadiance.b);
   vec3 radiance = rawRadiance / (1.0 + max(0.0, peak - 0.85) * 0.55);
   o_color = vec4(radiance * fresnel, confidence);

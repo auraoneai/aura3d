@@ -4,11 +4,14 @@ export interface NativePointRasterInputs {
   readonly viewportWidth: number;
   readonly viewportHeight: number;
   readonly attenuated: boolean;
+  readonly maxScreen?: number;
 }
 
 /** Reject inputs whose selected point-size and pixel-to-clip math is not representable in f32. */
 export function validateNativePointRasterInputs(input: NativePointRasterInputs): void {
   const { size, targetHeight, viewportWidth, viewportHeight, attenuated } = input;
+  const cap = input.maxScreen ?? 0.12;
+  if (!Number.isFinite(cap) || cap <= 0 || cap > 1) throw new RangeError("Invalid native point maxScreen.");
   const raw = [size, targetHeight, viewportWidth, viewportHeight];
   if (typeof attenuated !== "boolean" || !raw.every(value => typeof value === "number" && Number.isFinite(value)) || !Number.isSafeInteger(targetHeight)) {
     throw new RangeError("Native point raster inputs must be positive and representable in f32");
@@ -18,7 +21,7 @@ export function validateNativePointRasterInputs(input: NativePointRasterInputs):
     throw new RangeError("Native point raster inputs must be positive and representable in f32");
   }
   const [size32, height32, width32, viewportHeight32] = values as [number, number, number, number];
-  const pixels = attenuated ? Math.fround(Math.fround(0.12) * height32) : Math.min(size32, 256);
+  const pixels = attenuated ? Math.fround(Math.fround(cap) * height32) : Math.min(size32, 256);
   const product = Math.fround(size32 * Math.fround(0.5 * height32));
   const worstDistance = Math.fround(product / Math.fround(0.05));
   const scaleX = Math.fround(Math.fround(2 * pixels) / width32), scaleY = Math.fround(Math.fround(2 * pixels) / viewportHeight32);
@@ -60,9 +63,9 @@ fn a3dPointCenterInSceneClip(center: vec4f) -> bool {
   return center.w > 0.0 && all(abs(center.xyz) <= vec3f(center.w));
 }
 
-fn a3dPointPixelSize(size: f32, targetHeight: f32, clipW: f32, attenuated: bool) -> f32 {
+fn a3dPointPixelSize(size: f32, targetHeight: f32, clipW: f32, attenuated: bool, maxScreen: f32) -> f32 {
   if (attenuated) {
-    return min(size * (0.5 * targetHeight) / max(clipW, 1e-3), 0.12 * targetHeight);
+    return min(size * (0.5 * targetHeight) / max(clipW, 1e-3), maxScreen * targetHeight);
   }
   return min(size, 256.0);
 }

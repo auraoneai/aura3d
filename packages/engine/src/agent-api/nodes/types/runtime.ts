@@ -189,7 +189,11 @@ export interface AuraRuntimeNodeHandle {
   setPivot(x: number, y: number, z: number): this;
   setTransform(transform: { readonly position?: AuraVec3; readonly rotation?: AuraVec3; readonly scale?: number | AuraVec3; readonly pivot?: AuraVec3 }): this;
   translate(x: number, y: number, z: number): this;
+  /** Sprites only. A single angle rotates the billboard in its screen plane. */
+  setRotation(radians: number): this;
   setRotation(x: number, y: number, z: number): this;
+  /** Sprites only. Origin is the lower-left corner. */
+  setCenter(x: number, y: number): this;
   setScale(scale: number | AuraVec3): this;
   setVisible(visible: boolean): this;
   /** Reshape font-backed world text and update its mounted resources on the next frame. */

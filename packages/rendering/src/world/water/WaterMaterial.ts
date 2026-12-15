@@ -14,7 +14,8 @@
  */
 import type { PortableShaderBinding, ShaderSources } from "../../RenderDevice.js";
 import { a3d_prd10_gerstner } from "./shaders/gerstner.js";
-import { flowBindings, flowingWater, waterSampling } from "./shaders/flowingWater.js";
+import { lowerWaterRadiance, waterRadiance } from "./shaders/waterRadiance.js";
+import { flowBindings, waterSampling } from "./shaders/flowingWater.js";
 import { a3d_prd10_water } from "./shaders/water.js";
 import { a3d_prd10_world_light_fallback } from "../shared/shaders/worldLightFallback.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../webgpu/ProjectionClip.js";
@@ -78,22 +79,7 @@ void main() {
   vec3 T = exp(-u_absorption * thickness);
   transmitted = mix(u_shallowColor, u_deepColor, clamp(1.0 - T.g, 0.0, 1.0));
 #endif
-  vec3 R = reflect(-V, n);
-  vec3 reflected = u_skyHorizonColor;
-  if (u_reflectionMode > 1.5) {
-    vec4 mirror = textureLod(u_planarReflection, suv + n.xz * u_reflectionDistort, 0.0);
-    reflected = mix(reflected, mirror.rgb, mirror.a);
-  } else if (u_reflectionMode > 0.5) {
-    reflected = a3dWaterTrace(v_worldPosition + n * 0.02, R, reflected);
-  }
-  vec3 sunDir = normalize(u_sunDirection);
-  vec3 sunSpec = a3dDirectSpecularGGX(n, V, sunDir, 0.25) * max(dot(n, sunDir), 0.0) * smoothstep(0.12, 0.55, thickness);
-  float reflMix = clamp(F * u_reflectionScale, 0.0, 1.0);
-  vec3 color = mix(transmitted, reflected, reflMix) + sunSpec;
-  float foam = a3dWaterFoam(v_xz, thickness, v_crest);
-  color = mix(color, vec3(0.98, 0.94, 0.84), foam * 0.9);
-  color = a3dApplyFog(color, v_worldPosition);
-  o_color = vec4(color, u_opacity);
+${lowerWaterRadiance("glsl")}
 }
 `;
 
@@ -119,24 +105,19 @@ const WATER_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_viewport", kind: "vec2" },
   { name: "u_near", kind: "float" },
   { name: "u_far", kind: "float" },
-  ...flowBindings(flowingWater),
+  ...flowBindings(waterRadiance.normals),
+  ...Object.values(waterRadiance.inputs),
   { name: "u_viewDepth", kind: "vec4" },
-  { name: "u_opacity", kind: "float" },
   { name: "u_causticScale", kind: "float" },
   { name: "u_causticStrength", kind: "float" },
-  { name: "u_reflectionScale", kind: "float" },
-  { name: "u_normalScale", kind: "float" },
   { name: "u_absorption", kind: "vec3" },
   { name: "u_scatterColor", kind: "vec3" },
   { name: "u_deepColor", kind: "vec3" },
   { name: "u_shallowColor", kind: "vec3" },
   { name: "u_refractionStrength", kind: "float" },
   { name: "u_reflectionMode", kind: "float" },
-  { name: "u_reflectionDistort", kind: "float" },
   { name: "u_foamShoreDepth", kind: "float" },
   { name: "u_foamCrest", kind: "float" },
-  { name: "u_sunDirection", kind: "vec3" },
-  { name: "u_sunColor", kind: "vec3" },
   { name: "u_skyHorizonColor", kind: "vec3" },
   { name: "u_shIrradiance", kind: "vec4", arrayLength: 9 },
   { name: "u_fogColor", kind: "vec3" },
@@ -331,19 +312,7 @@ ${hasScene ? `  let sceneZ = a3dWaterSceneLinearDepth(suv);
   transmitted = refracted * T + aura.u_scatterColor * aura.u_sunColor * (vec3f(1.0) - T);` : `  thickness = max(in.shore, 0.0);
   let T = exp(-aura.u_absorption * thickness);
   transmitted = mix(aura.u_shallowColor, aura.u_deepColor, clamp(1.0 - T.g, 0.0, 1.0));`}
-  let R = reflect(-V, n);
-  var reflected = aura.u_skyHorizonColor;
-  if (aura.u_reflectionMode > 1.5) {
-    let mirror = a3dTex(u_planarReflectionTexture, u_planarReflectionSampler, suv + n.xz * vec2f(1.0, -1.0) * aura.u_reflectionDistort);
-    reflected = mix(reflected, mirror.rgb, mirror.a);
-  } else if (aura.u_reflectionMode > 0.5) {
-    reflected = a3dWaterTrace(in.worldPosition + n * 0.02, R, reflected);
-  }
-  let sunDir = normalize(aura.u_sunDirection);
-  let sunSpec = a3dDirectSpecularGGX(n, V, sunDir, 0.25) * max(dot(n, sunDir), 0.0) * smoothstep(0.12, 0.55, thickness);
-  var color = mix(transmitted, reflected, clamp(F * aura.u_reflectionScale, 0.0, 1.0)) + sunSpec;
-  color = mix(color, vec3f(0.98, 0.94, 0.84), a3dWaterFoam(in.xz, thickness, in.crest) * 0.9);
-  return vec4<f32>(a3dApplyFog(color, in.worldPosition), aura.u_opacity);
+${lowerWaterRadiance("wgsl")}
 }
 `;
 }

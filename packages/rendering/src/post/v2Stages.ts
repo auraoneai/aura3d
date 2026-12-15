@@ -1732,6 +1732,7 @@ export function runV2HdrStages(
       g.uniform1f(g.getUniformLocation(traceProg, "u_maxDistance"), ssr.maxDistance);
       g.uniform1f(g.getUniformLocation(traceProg, "u_thickness"), ssr.thickness);
       g.uniform1f(g.getUniformLocation(traceProg, "u_roughness"), ssr.roughness);
+      g.uniform1i(g.getUniformLocation(traceProg, "u_stochastic"), Number(receivers.stochastic));
       g.uniform1i(g.getUniformLocation(traceProg, "u_receiverCount"), receivers.masked ? receivers.count : -1);
       g.uniform1f(g.getUniformLocation(traceProg, "u_distanceFalloff"), receivers.falloff);
       g.uniform1i(g.getUniformLocation(traceProg, "u_fresnel"), Number(receivers.fresnel));

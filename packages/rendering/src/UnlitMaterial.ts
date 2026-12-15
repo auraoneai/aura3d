@@ -13,6 +13,7 @@ export interface UnlitMaterialOptions {
    * `ALIASED_POINT_SIZE_RANGE` (three.js behaves the same way).
    */
   readonly pointSize?: number;
+  readonly pointMaxScreen?: number;
   /**
    * three.js `PointsMaterial.sizeAttenuation` (SG-07): when true the generated
    * program divides the (device-pixel) point size by view depth so distant
@@ -70,6 +71,8 @@ export class UnlitMaterial extends Material {
     const color = options.color ?? [1, 1, 1, 1];
     validateColor(color);
     validatePointSize(options.pointSize ?? 7);
+    const cap = options.pointMaxScreen ?? 0.12;
+    if (!(cap > 0 && cap <= 1 && Number.isFinite(cap) && Math.fround(cap) > 0)) throw new RangeError("pointMaxScreen must be in (0, 1].");
     const center = options.spriteCenter ?? [0.5, 0.5];
     if (center.length !== 2 || center.some((v) => !Number.isFinite(v))) {
       throw new Error("UnlitMaterial spriteCenter must be two finite numbers");
@@ -82,6 +85,7 @@ export class UnlitMaterial extends Material {
       parameters: {
         u_baseColor: color,
         u_pointSize: options.pointSize ?? 7,
+        u_pointMaxScreen: cap,
         u_roundPoints: options.roundPoints === true ? 1 : 0,
         // SG-07 (L6): generated-path markers — ignored by the legacy shader.
         u_pointSizeAttenuation: options.sizeAttenuation === true ? 1 : 0,
@@ -104,6 +108,7 @@ export class UnlitMaterial extends Material {
       uniformSchema: [
         { name: "u_baseColor", kind: "vec4" },
         { name: "u_pointSize", kind: "float" },
+        { name: "u_pointMaxScreen", kind: "float", required: false },
         { name: "u_roundPoints", kind: "float" },
         { name: "u_pointSizeAttenuation", kind: "float", required: false },
         { name: "u_pointMap", kind: "texture2d", required: false },

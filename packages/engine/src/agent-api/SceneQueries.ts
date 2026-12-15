@@ -31,7 +31,7 @@ import { materialQuerySide } from "./compiler/materialRenderState.js";
 import { sourceSceneNodeOf, worldTransformOf } from "./compiler/sceneGraph.js";
 import { batchedStateForNode } from "./nodes/batchedState.js";
 import { runtimeNodeQueryState } from "./app/runtimeNodes.js";
-import { forgetSceneQueryTree, sceneQueryTriangleCandidates } from "./SceneQueryBVH.js";
+import { forgetSceneQueryTree, sceneQueryTriangleCandidates, queryDeformation } from "./SceneQueryBVH.js";
 import { MaterialInstance, type Geometry, type RenderItem } from "@aura3d/rendering";
 import { intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type LineQueryProjection, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
 import { orthographicMat4, perspectiveMat4 } from "@aura3d/scene/math";
@@ -581,6 +581,22 @@ export function raycast(
   }
 }
 
+/** Bind a live render item to a scene Mesh while retaining its range and vertex-program checks. */
+raycast.mesh = (source: RenderItem | (() => RenderItem)) =>
+  (mesh: import("@aura3d/scene").Mesh, ray: SceneRay): readonly SceneQueryHit[] => {
+    const direction = normalize(ray.direction);
+    if (!direction || !ray.origin.every(Number.isFinite)) return [];
+    const item = typeof source === "function" ? source() : source;
+    const weights = mesh.morphTargetInfluences;
+    const live = {
+      ...item,
+      modelMatrix: mesh.matrixWorld,
+      ...(item.morphTargets && weights?.length ? { morphWeights: weights } : {})
+    };
+    return intersectRenderItem(live, mesh.name, mesh.id, ray.origin, direction, 0, ray.maxDistance ?? Infinity)
+      .sort((a, b) => a.distance - b.distance);
+  };
+
 /** Validated line, points and sprite query settings for one raycast, or undefined when none was asked for. */
 interface GraphPrimitiveQuery {
   readonly lineThreshold?: number;
@@ -1082,14 +1098,8 @@ function intersectReadableGeometry(geometry: Geometry, matrix: Float32Array, ori
     : count;
   const start = Math.max(geometryStart, options.drawRange?.start ?? 0);
   const end = Math.min(geometryEnd, options.drawRange ? options.drawRange.start + options.drawRange.count : count);
-  // The cached tree only rejects impossible static triangles; all accepted
-  // triangles still use the same world-space sidedness, UV and hit calculation.
-  // Live deformation and temporary geometries retain the original full scan.
-  const candidates = !options.temporary && !options.skinning && !options.morph?.length
-    ? sceneQueryTriangleCandidates(geometry, matrix, origin, direction, start, end)
-    : undefined;
   const hitList: SceneQueryHit[] = [];
-  const vertex = (index: number): AuraVec3 | undefined => {
+  const localVertex = (index: number): AuraVec3 | undefined => {
     const p = queryVertexAttribute(geometry, index, "position", options.instanceId);
     let x = p[0]!, y = p[1]!, z = p[2]!;
     options.morph?.forEach((target, targetIndex) => {
@@ -1121,7 +1131,20 @@ function intersectReadableGeometry(geometry: Geometry, matrix: Float32Array, ori
       // a non-unit weight sum divides the blended xyz by the same sum.
       x = sx / totalWeight; y = sy / totalWeight; z = sz / totalWeight;
     }
-    const result = transformPoint(matrix, [x, y, z]);
+    return [x, y, z];
+  };
+  const animated = options.skinning || options.morph?.length;
+  const pose = !options.temporary && (options.skinning || options.morph?.some((target, i) => target.positions && options.morphWeights![i] !== 0))
+    ? queryDeformation(geometry, options.morph, options.morphWeights, options.skinning, localVertex)
+    : undefined;
+  const candidates = !options.temporary && (!animated || pose)
+    ? sceneQueryTriangleCandidates(geometry, matrix, origin, direction, start, end, pose)
+    : undefined;
+  const vertex = (index: number): AuraVec3 | undefined => {
+    const i = index * 3;
+    const local: AuraVec3 | undefined = pose ? [pose[i]!, pose[i + 1]!, pose[i + 2]!] : localVertex(index);
+    if (!local) return;
+    const result = transformPoint(matrix, local);
     return result.every(Number.isFinite) ? result : undefined;
   };
   for (let index = 0; ; index += 1) {

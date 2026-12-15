@@ -20,6 +20,8 @@ export interface AuraPointsOptions {
   readonly size?: number;
   /** Scale point size with view depth (three's `sizeAttenuation`, default true). */
   readonly sizeAttenuation?: boolean;
+  /** Maximum attenuated diameter as a fraction of target height, (0, 1]. Default 0.12. */
+  readonly maxScreen?: number;
   /** Point sprite texture sampled at `gl_PointCoord` (three's `map`). */
   readonly map?: AuraMaterialTextureInput;
   /** Alpha discard threshold in (0, 1] (three's `alphaTest`). */
@@ -61,6 +63,9 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
   } else {
     positions = normalizeLinePositions(rawPositions, 1, "points");
   }
+  if (options.maxScreen !== undefined && (!Number.isFinite(options.maxScreen) || options.maxScreen <= 0 || options.maxScreen > 1 || Math.fround(options.maxScreen) === 0)) {
+    throw new RangeError("points maxScreen must be in (0, 1].");
+  }
   const size = options.size ?? 1;
   if (!Number.isFinite(size) || size <= 0) {
     throw new Error("points size must be a positive finite number (GL clamps oversize to ALIASED_POINT_SIZE_RANGE)");
@@ -75,6 +80,7 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
     colors,
     size,
     sizeAttenuation: options.sizeAttenuation,
+    maxScreen: options.maxScreen,
     map: options.map,
     alphaTest: options.alphaTest,
     transparent: options.transparent,

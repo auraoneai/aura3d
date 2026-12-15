@@ -25,8 +25,8 @@
  * layout strips unreferenced bindings and invalidates the bind group).
  */
 
-/** Byte size of `SsrTraceUniforms` (three mat4, 16 scalars, 16 pairs of vec4). */
-export const SSR_TRACE_UNIFORM_BYTES = 768;
+/** Byte size of `SsrTraceUniforms` (three mat4, 16 scalars, 16 triples of vec4). */
+export const SSR_TRACE_UNIFORM_BYTES = 1024;
 
 function traceShader(guided: boolean): string {
   return /* wgsl */ `
@@ -47,9 +47,9 @@ struct SsrTraceUniforms {
   falloff: f32,
   fresnelEnabled: f32,
   receiverCount: f32,
-  _pad2: f32,
+  stochastic: f32,
   inverseView: mat4x4f,
-  receivers: array<vec4f, 32>,
+  receivers: array<vec4f, 48>,
 };
 
 @group(0) @binding(0) var<uniform> u_ssr: SsrTraceUniforms;
@@ -104,9 +104,13 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
     let world = (u_ssr.inverseView * vec4f(p, 1.0)).xyz;
     var selected = false;
     for (var i = 0; i < i32(u_ssr.receiverCount); i++) {
-      let receiver = u_ssr.receivers[2 * i];
-      let delta = abs(world - receiver.xyz);
-      selected = selected || (delta.x <= receiver.w && delta.z <= u_ssr.receivers[2 * i + 1].x && delta.y <= max(0.001, z * 0.0005));
+      let receiver = u_ssr.receivers[3 * i];
+      let extent = u_ssr.receivers[3 * i + 1];
+      let axisV = u_ssr.receivers[3 * i + 2].xyz;
+      let delta = world - receiver.xyz;
+      let planeN = normalize(cross(extent.yzw, axisV));
+      selected = selected || (abs(dot(delta, extent.yzw)) <= receiver.w && abs(dot(delta, axisV)) <= extent.x
+        && abs(dot(delta, planeN)) <= max(0.001, z * 0.0005));
     }
     if (!selected) { return vec4f(0.0); }
   }
@@ -145,7 +149,15 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let metallic = 0.0;`}
   let v = select(normalize(p), vec3<f32>(0.0, 0.0, -1.0), u_ssr.ortho > 0.5);
   if (dot(n, v) > 0.0) { n = -n; }
-  let r = normalize(reflect(v, n));
+  var r = normalize(reflect(v, n));
+  if (u_ssr.stochastic > 0.5 && roughness > 0.0) {
+    let xi = fract(sin(vec2f(dot(pixel, vec2f(12.9898, 78.233)), dot(pixel, vec2f(39.346, 11.135)))) * 43758.5453);
+    let phi = 6.2831853 * xi.x;
+    let slope = roughness * roughness * sqrt(xi.y / max(1.0 - xi.y, 0.00001));
+    let tangent = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(n.z) < 0.99), n));
+    let micro = normalize(n + slope * (cos(phi) * tangent + sin(phi) * cross(n, tangent)));
+    r = reflect(v, micro);
+  }
 
   let roughnessGate = (1.0 - smoothstep(0.35, 0.5, roughness)) * mix(1.0, 0.38, clamp(roughness * 2.0, 0.0, 1.0));
   let facing = 1.0 - smoothstep(0.0, 0.6, r.z);
@@ -202,12 +214,21 @@ fn fs_ssr_trace(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f3
   let fresnel = select(vec3f(1.0), mix(f0, vec3f(1.0), pow(1.0 - cosTheta, 5.0)), u_ssr.fresnelEnabled > 0.5);
   let confidence = clamp(edgeFade * distanceFade * facing * roughnessGate, 0.0, 0.85);
   let current = textureSampleLevel(u_color, u_sampler, hitUv, 0.0).rgb;
-  let radius = vec2f(roughness * roughness * mix(14.0, 10.0, metallic)) / u_ssr.size;
-  let neighbors = textureSampleLevel(u_color, u_sampler, hitUv + vec2f(radius.x, 0.0), 0.0).rgb
-                + textureSampleLevel(u_color, u_sampler, hitUv - vec2f(radius.x, 0.0), 0.0).rgb
-                + textureSampleLevel(u_color, u_sampler, hitUv + vec2f(0.0, radius.y), 0.0).rgb
-                + textureSampleLevel(u_color, u_sampler, hitUv - vec2f(0.0, radius.y), 0.0).rgb;
-  let rawRadiance = mix(current, neighbors * 0.25, min(roughness * 2.0, 0.8));
+  // Reconstruct the first two box-filtered mip levels at the hit. Scratch
+  // HDR attachments have one physical level, so never sample an absent LOD.
+  let lod = clamp(log2(1.0 + roughness * roughness * mix(18.0, 14.0, metallic)), 0.0, 2.0);
+  let texel = vec2f(1.0) / u_ssr.size;
+  let center = (floor(hitUv * u_ssr.size) + vec2f(0.5)) * texel;
+  let halfTexel = 0.5 * texel;
+  let mip1 = (textureSampleLevel(u_color, u_sampler, center + halfTexel, 0.0).rgb
+             + textureSampleLevel(u_color, u_sampler, center - halfTexel, 0.0).rgb
+             + textureSampleLevel(u_color, u_sampler, center + vec2f(halfTexel.x, -halfTexel.y), 0.0).rgb
+             + textureSampleLevel(u_color, u_sampler, center + vec2f(-halfTexel.x, halfTexel.y), 0.0).rgb) * 0.25;
+  let mip2 = (textureSampleLevel(u_color, u_sampler, hitUv + texel, 0.0).rgb
+             + textureSampleLevel(u_color, u_sampler, hitUv - texel, 0.0).rgb
+             + textureSampleLevel(u_color, u_sampler, hitUv + vec2f(texel.x, -texel.y), 0.0).rgb
+             + textureSampleLevel(u_color, u_sampler, hitUv + vec2f(-texel.x, texel.y), 0.0).rgb) * 0.25;
+  let rawRadiance = mix(mix(current, mip1, min(lod, 1.0)), mip2, max(lod - 1.0, 0.0));
   let peak = max(max(rawRadiance.r, rawRadiance.g), rawRadiance.b);
   let radiance = rawRadiance / (1.0 + max(0.0, peak - 0.85) * 0.55);
   return vec4<f32>(radiance * fresnel, confidence);

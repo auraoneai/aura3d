@@ -5,6 +5,7 @@
  * throw `tsl-unsupported-node` instead of resolving to `undefined`.
  */
 
+import { uniformCell } from "./UniformCell.js";
 import type { AuraMaterialSpec } from "../types.js";
 import { assertAuraCustomMaterialSpec } from "../../materials/customSpec.js";
 import {
@@ -151,7 +152,7 @@ const binary = (name: Parameters<typeof op>[0]) => (a: TslInput, b: TslInput): T
 /** Every name in the supported subset (also the codemod's and docs' source of truth). */
 export const TSL_SUPPORTED_NAMES = [
   "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "time", "cameraPosition",
-  "uniform", "uniformArray", "texture", "color", "float", "int", "bool", "vec2", "vec3", "vec4",
+  "uniform", "uniformCell", "uniformArray", "texture", "color", "float", "int", "bool", "vec2", "vec3", "vec4",
   "add", "sub", "mul", "div", "mod", "mix", "smoothstep", "clamp", "pow", "abs", "min", "max", "dot", "cross",
   "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log",
   "step", "atan2", "saturate", "oneMinus", "negate", "select",
@@ -192,6 +193,7 @@ const tslCore = {
    */
   uv: uvNode,
   uniform,
+  uniformCell,
   uniformArray,
   floatBitsToInt: unary("floatBitsToInt"), intBitsToFloat: unary("intBitsToFloat"),
   texture,
