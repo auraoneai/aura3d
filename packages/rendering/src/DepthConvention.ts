@@ -306,7 +306,7 @@ export function linearizeDepth(depth: number, inverseProjection: ArrayLike<numbe
 /**
  * `u_depthLinearize` for soft-depth consumers (fog apply, soft particles,
  * ribbons, beams, low-res composite): [near, far, orthographic 0|1,
- * reversed 0|1]. The shaders linearize standard window depth; reversed
+ * standard 0 | reversed 1 | logarithmic 2]. The shaders linearize standard window depth; reversed
  * window depth is exactly 1 - standard window depth in both clip ranges, so
  * a reversed frame flips the sample first. Standard frames keep w = 0, which
  * leaves the shader arithmetic unchanged.
@@ -317,7 +317,7 @@ export function sceneDepthLinearizeUniform(linearize: {
   readonly orthographic: boolean;
   readonly depth?: Pick<DepthConvention, "mode">;
 }): [number, number, number, number] {
-  return [linearize.near, linearize.far, linearize.orthographic ? 1 : 0, linearize.depth?.mode === "reversed" ? 1 : 0];
+  return [linearize.near, linearize.far, linearize.orthographic ? 1 : 0, depthModeId(linearize.depth)];
 }
 
 /** Depth encoding of a camera view-projection (absent: standard minus-one-to-one). */

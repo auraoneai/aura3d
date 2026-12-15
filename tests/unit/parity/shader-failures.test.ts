@@ -86,6 +86,7 @@ describe("custom shader compile/link failures are loud and non-fatal", () => {
     expect(record!.code).toBe("CUSTOM_SHADER_COMPILE_FAILED");
     expect(record!.stage).toBe("fragment");
     expect(record!.mode).toBe("skip");
+    expect(record!.drawId).toBe("broken-item");
     expect(record!.log).toContain("redefinition");
     const first = record!.locations[0]!;
     expect(first.message).toContain("redefinition");

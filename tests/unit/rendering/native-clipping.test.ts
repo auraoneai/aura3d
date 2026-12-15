@@ -24,6 +24,9 @@ import {
   validateClippingGroup,
   type ClippingPlane
 } from "../../../packages/rendering/src/ClippingPlanes";
+import { drawStateOf, flattenSceneNodes } from "../../../packages/engine/src/agent-api/sceneMath";
+import { flattenSceneNodesV2 } from "../../../packages/engine/src/agent-api/compiler/sceneGraph";
+import type { AuraSceneNode } from "../../../packages/engine/src/agent-api/nodes/types";
 import { clipping } from "../../../packages/engine/src/agent-api/nodes/clipping";
 import { createArchitectureKit } from "../../../packages/engine/src/agent-api/ApplicationKits";
 import { placedBounds } from "../../../packages/engine/src/agent-api/SpatialAnchoring";
@@ -115,18 +118,54 @@ describe("clipping planes", () => {
     expect(() => createClippingBinding({ global, primitive: "triangles" as never })).toThrow(/primitive/);
   });
 
+  it("keeps the same authored node independent inside and outside nested groups", () => {
+    const outer = clipping.clippingGroup({ planes: [[1, 0, 0, 0]] });
+    const inner = clipping.clippingGroup({ planes: [[0, 1, 0, 0]], clipShadows: true });
+    const bundleGroup = { revision: 1 };
+    const leaf = { kind: "primitive", primitive: "box" } as AuraSceneNode;
+    const nodes: AuraSceneNode[] = [{ kind: "group", clippingGroup: outer, bundleGroup, children: [
+      leaf, { kind: "group", clippingGroup: inner, children: [leaf] }
+    ] }, leaf];
+    for (const flatten of [flattenSceneNodes, flattenSceneNodesV2]) {
+      const [a, b, sibling] = flatten(nodes);
+      expect(drawStateOf(a!)?.inheritedClipping).toEqual([outer]);
+      expect(drawStateOf(b!)?.inheritedClipping).toEqual([outer, inner]);
+      expect(drawStateOf(b!)?.bundleGroup).toBe(bundleGroup);
+      expect(drawStateOf(sibling!)).toBeUndefined();
+      expect(drawStateOf(leaf)).toBeUndefined();
+    }
+  });
+
+  it("shares inherited groups across picking, camera depth and forward, with independent shadow opt-in", () => {
+    const outer = { planes: [[1, 0, 0, 0]] as const, clipShadows: true };
+    const inner = { planes: [[0, 1, 0, 0], [0, 0, 1, 0]] as const, combine: "union" as const };
+    const material = { planes: [[-1, 0, 0, 2]] as const };
+    for (const pass of ["forward", "depth", "picking"] as const) {
+      const binding = createClippingBinding({ inherited: [outer, inner], material, pass });
+      expect(createClippingUniforms(binding).get("u_a3dClipGroupCount")).toBe(3);
+      expect(clippingRetainsPoint(binding, [1, -1, 1])).toBe(true);
+      expect(clippingRetainsPoint(binding, [1, -1, -1])).toBe(false);
+      expect(clippingRetainsPoint(binding, [3, 1, 1])).toBe(false);
+    }
+    const shadow = createClippingBinding({ inherited: [outer, inner], material, pass: "shadow" });
+    expect(clippingRetainsPoint(shadow, [3, -1, -1])).toBe(true);
+    expect(clippingRetainsPoint(shadow, [-1, 1, 1])).toBe(false);
+    expect(clippingRetainsPoint(createClippingBinding({ material }), [-1, -1, -1])).toBe(true);
+    expect(() => createClippingBinding({ inherited: Array(8).fill(outer), material, pass: "picking" })).toThrow(/limit of 8/);
+  });
+
   it("packs the shared shader layout, clearing inactive slots after updates", () => {
     const global = { planes: [[1, 0, 0, -2]] as const };
     const material = { planes: [[0, 1, 0, 0], [0, 0, 1, 3]] as const, combine: "union" as const, space: "local" as const };
     const first = createClippingUniforms(createClippingBinding({ global, material }));
     expect(first.get("u_a3dClipGroupCount")).toBe(2);
-    expect(Array.from(first.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 2, 1, 1]);
+    expect(Array.from(first.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 2, 1, 1, ...new Array(24).fill(0)]);
     const planes = first.get("u_a3dClipPlanes") as Float32Array;
     expect(planes.length).toBe(32);
     expect(Array.from(planes.slice(0, 12))).toEqual([1, 0, 0, -2, 0, 1, 0, 0, 0, 0, 1, 3]);
     expect(Array.from(planes.slice(12)).every((value) => value === 0)).toBe(true);
     const next = createClippingUniforms(createClippingBinding({ global }));
-    expect(Array.from(next.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 0, 0, 0, 0]);
+    expect(Array.from(next.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 0, 0, 0, 0, ...new Array(24).fill(0)]);
     expect(Array.from((next.get("u_a3dClipPlanes") as Float32Array).slice(4)).every((value) => value === 0)).toBe(true);
   });
 
@@ -211,6 +250,23 @@ describe("clipping planes", () => {
 });
 
 describe("depth and shadow clipping submissions", () => {
+  it.each(["depth", "shadow", "picking"] as const)("keeps static instances together for %s", clippingPass => {
+    const geometry = Geometry.triangle(), device = new MockRenderDevice();
+    const instanceTransforms = new Float32Array(128 * 16);
+    for (let i = 0; i < 128; i++) instanceTransforms.set(identityMat4(), i * 16);
+    const library = createLeanCoreShaderLibrary();
+    registerPrd02DepthShader(library);
+    const pass = new DepthPass({ casters: [{ geometry, instanceTransforms, bundleGroup: { revision: 0 } }],
+      shaderLibrary: library, clippingPass });
+    device.beginFrame(32, 32);
+    try {
+      pass.execute({ device, width: 32, height: 32 });
+      expect(device.drawCommands).toHaveLength(1);
+      expect(device.drawCommands[0]?.instanceCount).toBe(128);
+      expect(device.drawCommands[0]?.instanceAttributes).toHaveLength(4);
+    } finally { device.endFrame(); geometry.dispose(); device.dispose(); }
+  });
+
   it("binds live global and material groups and reuses a program after plane updates", () => {
     const device = new MockRenderDevice();
     const global = clipping.global({ planes: [[1, 0, 0, 0]], clipShadows: true });
@@ -222,7 +278,7 @@ describe("depth and shadow clipping submissions", () => {
     pass.execute({ device, width: 32, height: 32 });
     const first = device.drawCommands[0]!;
     expect(first.uniforms?.get("u_a3dClipGroupCount")).toBe(2);
-    expect(Array.from(first.uniforms?.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 1, 1]);
+    expect(Array.from(first.uniforms?.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 1, 1, ...new Array(24).fill(0)]);
     expect(Array.from(first.uniforms?.get("u_a3dClipPlanes") as Float32Array).slice(0, 8)).toEqual([1, 0, 0, 0, 0, 1, 0, -2]);
     expect(first.shader?.reflection.uniforms.has("u_a3dClipModel")).toBe(true);
     global.update({ planes: [[1, 0, 0, -3]] });
@@ -399,7 +455,7 @@ describe("depth and shadow clipping submissions", () => {
     const native = prd02DepthWgsl(key);
     expect(native.portableBindings).toEqual(expect.arrayContaining([
       { name: "u_a3dClipPlanes", kind: "vec4", arrayLength: 8 },
-      { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 2 },
+      { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 8 },
       { name: "u_jointMatrices", kind: "mat4", arrayLength: 96 }
     ]));
     expect(native.webgpu.vertex).toContain("@location(8) joints1");
@@ -431,7 +487,7 @@ describe("depth and shadow clipping submissions", () => {
       prd02DepthProgram(device, library, key);
       expect(modules).toHaveLength(2);
       expect(modules[0]).toContain("u_a3dClipPlanes: array<vec4<f32>, 8>");
-      expect(modules[0]).toContain("u_a3dClipGroups: array<vec4<f32>, 2>");
+      expect(modules[0]).toContain("u_a3dClipGroups: array<vec4<f32>, 8>");
       expect(modules[1]).toContain("@builtin(frag_depth)");
       expect(modules[1]).toContain("aura.u_a3dLogDepthRange");
     } finally { device.dispose(); }

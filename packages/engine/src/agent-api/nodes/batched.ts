@@ -1,3 +1,4 @@
+import { drawStateOf } from "../sceneMath.js";
 /**
  * SG-02 / parity-L5 — `batched.mesh` (three.js `BatchedMesh` parity) and the
  * shared dense-instance state that also backs `instances.mesh` (SG-01).
@@ -249,7 +250,7 @@ export function resolveBatchedMode(state: BatchedMeshState, node: AuraBatchedNod
   // Depth uses logical members. A clipped batch either keeps those members
   // or falls back to per-geometry instancing when frame ownership is absent.
   const materialClipping = getMaterialClipping(node.material) !== undefined;
-  const sceneClipping = (ctx as SceneCompileContext & { readonly auraBatchSceneClipping?: boolean }).auraBatchSceneClipping === true;
+  const sceneClipping = !!drawStateOf(node)?.inheritedClipping?.length || (ctx as SceneCompileContext & { readonly auraBatchSceneClipping?: boolean }).auraBatchSceneClipping === true;
   if (materialClipping || sceneClipping) {
     // A capable renderer can retain individual members while clipping or a
     // later material resolver is active. No packed shader is needed here.
@@ -341,6 +342,7 @@ export function createBatchedLoopItems(
         // an authored Infinity is meaningful on geometry but not as an item
         // override on either pass.
         ...(member.sourceDrawRange === undefined ? {} : { drawRange: member.sourceRange }),
+        ...drawStateOf(node),
         ...(materialClipping ? { materialClipping } : {}),
         ...(node.name === undefined ? {} : { label: node.name }),
         ...(morphTargets && morphWeights ? { morphTargets, morphWeights } : {}),
@@ -445,6 +447,7 @@ function emitBatchedItems(
       const item = {
         geometry,
         material: material as RenderItem["material"],
+        ...drawStateOf(node),
         ...(materialClipping ? { materialClipping } : {}),
         ...(morphTargets && weights ? { morphTargets, morphWeights: weights } : {}),
         modelMatrix: nodeModel,

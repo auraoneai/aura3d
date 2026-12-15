@@ -111,7 +111,7 @@ export function gpuTimingBackendForDevice(device: RenderDevice): RendererGpuTimi
   return backend;
 }
 
-const frameStatsByDevice = new WeakMap<RenderDevice, FrameStats>();
+const frameStatsByDevice = new WeakMap<RenderDevice, { backend: RendererGpuTimingBackend | null; stats: FrameStats }>();
 
 /**
  * The single per-device `FrameStats` ring that owns (and alone polls) the
@@ -120,18 +120,21 @@ const frameStatsByDevice = new WeakMap<RenderDevice, FrameStats>();
  * consecutively on one backend and no second poller drains its results.
  */
 export function frameStatsForDevice(device: RenderDevice, capacity = 240): FrameStats {
-  let stats = frameStatsByDevice.get(device);
-  if (!stats) {
-    stats = new FrameStats(capacity, gpuTimingBackendForDevice(device) ?? undefined);
-    frameStatsByDevice.set(device, stats);
-  }
+  const backend = gpuTimingBackendForDevice(device);
+  const current = frameStatsByDevice.get(device);
+  if (current && current.backend === backend) return current.stats;
+  const stats = new FrameStats(capacity, backend ?? undefined);
+  frameStatsByDevice.set(device, { backend, stats });
   return stats;
 }
 
 /** Explicit reason reported with `gpuMs: null` when a device cannot time GPU work. */
 export function gpuTimingUnavailableReason(device: RenderDevice): string {
   const kind = device.info?.backend ?? device.probe?.backend;
-  if (kind === "webgpu") return "WebGPU timestamp-query timing is unavailable for whole-frame inspection";
+  if (kind === "webgpu" || device.kind === "webgpu") {
+    if (device.contextLost) return "WebGPU timestamp-query device lost";
+    return registeredFrameTimer(device) ? "WebGPU timestamp-query sample unavailable" : "WebGPU timestamp-query feature unavailable";
+  }
   if (kind === "webgl2") return "EXT_disjoint_timer_query_webgl2 unavailable";
   if (kind === "mock") return "Mock device has no GPU timer queries";
   return "GPU timer queries unavailable";

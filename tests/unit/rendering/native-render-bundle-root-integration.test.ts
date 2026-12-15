@@ -213,6 +213,22 @@ describe("native bundles through the public Renderer frame", () => {
     } finally { createModule.mockRestore(); f.renderer.dispose(); }
   });
 
+  it("invalidates every member of an explicit bundle group without changing draw order", async () => {
+    const f = await rendererFixture();
+    const geometry = Geometry.triangle(), material = new UnlitMaterial();
+    const bundleGroup = { revision: 0 };
+    const source = { cameraPolicy: "identity" as const, frustumCulling: false, shadow: { enabled: false },
+      renderItems: ["a", "b"].map((label, renderOrder) => ({ label, geometry, material, bundleGroup, renderOrder })) };
+    try {
+      for (let frame = 0; frame < 4; frame++) {
+        if (frame === 2) bundleGroup.revision++;
+        f.renderer.render(source);
+        await settle();
+      }
+      expect(f.draws.map(draw => draw.mode)).toEqual(["direct", "direct", "bundle", "bundle", "direct", "direct", "bundle", "bundle"]);
+    } finally { f.renderer.dispose(); geometry.dispose(); material.dispose(); }
+  });
+
   it("captures immutable per-draw uniforms, invalidates changed values, and preserves submission order", async () => {
     const f = await rendererFixture();
     const geometry = Geometry.triangle();

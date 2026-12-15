@@ -302,7 +302,8 @@ function validateContactDepthItems(ctx: FrameContributorContext): readonly Rende
     const materialClip = (base as typeof base & { readonly clipping?: typeof clipped.materialClipping })?.clipping;
     const gClip = clipped.globalClipping;
     const mClip = clipped.materialClipping ?? materialClip;
-    if ((gClip && gClip.enabled !== false && !gClip.disposed && (gClip.planes?.length ?? 0) > 0)
+    if (item.inheritedClipping?.some(group => group.enabled !== false && !group.disposed && group.planes.length > 0)
+      || (gClip && gClip.enabled !== false && !gClip.disposed && (gClip.planes?.length ?? 0) > 0)
       || (mClip && mClip.enabled !== false && !mClip.disposed && (mClip.planes?.length ?? 0) > 0)) return "clipping coverage";
     return null;
   }

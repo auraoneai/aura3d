@@ -341,6 +341,7 @@ struct VolumetricApplyVarying {
 };
 fn a3dSceneViewZ(depthIn: f32) -> f32 {
   let lin = aura.u_depthLinearize;
+  if (lin.w == 2.0) { return lin.x * pow(lin.y / lin.x, depthIn); }
   let depth = select(depthIn, 1.0 - depthIn, lin.w > 0.5);
   if (lin.z > 0.5) { return mix(lin.x, lin.y, depth); }
   return lin.x * lin.y / max(lin.y - depth * (lin.y - lin.x), 1e-4);

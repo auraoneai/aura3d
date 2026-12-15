@@ -58,7 +58,7 @@ export interface DepthPassOptions {
   /** Optional per-caster material group; takes precedence over the item group. */
   readonly materialClippingFor?: (item: RenderItem) => ClippingGroupInput | undefined;
   /** Shadow passes apply only groups explicitly opting into shadow clipping. */
-  readonly clippingPass?: Extract<ClippingPass, "depth" | "shadow">;
+  readonly clippingPass?: Extract<ClippingPass, "depth" | "shadow" | "picking">;
   readonly clippingPlaneLimit?: number;
   /** Require each caster draw to be confirmed by the device, or throw. */
   readonly checkedSubmission?: boolean;
@@ -243,7 +243,7 @@ export function skipWebGPUPointDepthCaster(source: RenderItem, device: RenderDev
   if (device.kind !== "webgpu" || isEnginePackedBatchItem(source) || rendererQrFlags(device).on("A3D_QR_STRICT")) return false;
   if (!webgpuPointDepthCaster(source)) return false;
   const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
-  const clipped = source.globalClipping != null || source.materialClipping != null
+  const clipped = !!source.inheritedClipping?.length || source.globalClipping != null || source.materialClipping != null
     || (base as (typeof base & { readonly clipping?: unknown }) | undefined)?.clipping != null;
   if (!clipped) return false;
   warnDepthDegradedOnce("WEBGPU_POINT_DEPTH_SKIPPED", source.label, "is a clipped point caster; WebGPU has no clipped point depth program yet, so it is left out of depth and shadow passes.");
@@ -490,6 +490,8 @@ export function assertStableDepthClippingInputs(source: RenderItem, options?: Pi
     const base = itemMaterial instanceof MaterialInstance ? stableClippingProperty(itemMaterial, "baseMaterial") : itemMaterial;
     material = stableClippingProperty(base, "clipping");
   }
+  const inherited = stableClippingProperty(source, "inheritedClipping");
+  if (Array.isArray(inherited)) for (const group of inherited) assertStableClippingGroup(group);
   assertStableClippingGroup(global);
   assertStableClippingGroup(material);
 }
@@ -881,7 +883,7 @@ export class DepthPass extends BaseRenderPass {
       assertStableDepthClippingInputs(caster, this.options);
       const base = caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material;
       const clip = createClippingBinding({
-        global: caster.globalClipping ?? this.options.globalClipping,
+        inherited: caster.inheritedClipping, global: caster.globalClipping ?? this.options.globalClipping,
         material: caster.materialClipping ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping,
         pass: this.options.clippingPass ?? "shadow",
         primitive: caster.geometry.topology === "lines" ? "line" : caster.geometry.topology === "points" ? "point" : "mesh",
@@ -1052,7 +1054,7 @@ export class DepthPass extends BaseRenderPass {
   }
 
   private shadowDraw(item: RenderItem, draw: () => void): void {
-    if (this.options.clippingPass === "depth" || (!item.onBeforeShadow && !item.onAfterShadow)) return draw();
+    if (this.options.clippingPass === "picking" || this.options.clippingPass === "depth" || (!item.onBeforeShadow && !item.onAfterShadow)) return draw();
     item.onBeforeShadow?.(item);
     try { draw(); } finally { item.onAfterShadow?.(item); }
   }
@@ -1091,7 +1093,7 @@ export class DepthPass extends BaseRenderPass {
     const materialClipping = this.options.materialClippingFor?.(caster) ?? caster.materialClipping
       ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping;
     const clip = createClippingBinding({
-      global: caster.globalClipping ?? this.options.globalClipping,
+      inherited: caster.inheritedClipping, global: caster.globalClipping ?? this.options.globalClipping,
       material: materialClipping,
       pass: this.options.clippingPass ?? "shadow",
       primitive: caster.geometry.topology === "lines" ? "line" : caster.geometry.topology === "points" ? "point" : "mesh",
@@ -1409,6 +1411,15 @@ export class DepthPass extends BaseRenderPass {
     singleInstanceInputsValid?: () => boolean
   ): void {
     variant = depthAlphaVariantForItem(caster, variant, device);
+    // Explicit static groups use the same instance order and alpha variant for
+    // camera depth and shadows. Keep uniform batches if any slot is occupied.
+    if (caster.bundleGroup && variant.instanced && caster.instanceTransforms instanceof Float32Array &&
+        caster.instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 &&
+        !variant.skinning && !variant.morphTargets && !caster.instanceAttributes && !hasInstanceVertexStreams(caster) &&
+        !caster.geometry.vertexBuffer.format.attributes.some(a => a.shaderLocation >= 8 && a.shaderLocation <= 11) &&
+        variant.features["prd02.depthInstanceAttr"] === undefined) {
+      variant = { ...variant, features: { ...variant.features, "prd02.depthInstanceAttr": 1 } };
+    }
     if (device.kind === "webgpu" || device.kind === "webgl2") {
       variant = prd02DepthVariantForVertexFormat(variant, caster.geometry.vertexBuffer.format, device.kind);
     }

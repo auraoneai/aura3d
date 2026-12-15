@@ -258,6 +258,9 @@ async function selectProductionRenderer(
   create: (options: RendererOptions) => Promise<Renderer> = Renderer.create,
   webgpuGap?: () => { readonly code: string; readonly missing: readonly string[] } | undefined
 ): Promise<{ readonly renderer: Renderer; readonly selection: ProductionBackendSelection }> {
+  if (options.context !== undefined && selection.requested !== "webgl2") {
+    throw new RenderDeviceError("A borrowed context requires WebGL2", "CONTEXT_BACKEND_CONFLICT");
+  }
   const rejectRenderer = async (renderer: Renderer, error: unknown, backend: "webgl2" | "webgpu"): Promise<never> => {
     const failures: unknown[] = [];
     try { renderer.dispose(); } catch (cleanupError) { failures.push(cleanupError); }
@@ -633,7 +636,7 @@ export async function createProductionRuntimeSceneRenderer(
     ...(mountContext?.lighting?.clustered ? { clusteredLighting: mountContext.lighting.clustered } : {}),
     ...(photometricAdmission ? { photometricProfiles: photometricAdmission } : {}),
     ...(projectedSpotAdmission ? { projectedSpotImages: projectedSpotAdmission } : {}),
-    antialias: canvasAntialias,
+    ...(rendererOptions?.context !== undefined ? { context: rendererOptions.context } : { antialias: canvasAntialias }),
     ...(requestedOutput ? {
       presentationAlphaMode: outputPolicy.alphaMode,
       output: {
@@ -681,7 +684,7 @@ export async function createProductionRuntimeSceneRenderer(
   // The context, and the antialias attribute it was requested with, outlives this mount (WebGL2 only: a WebGPU canvas has no
   // canvas MSAA and can never hand out a WebGL2 context). A platform without MSAA records the request, not its absence, so it
   // keeps the routes it had.
-  if (backendSelection.active === "webgl2") recordCanvasContextMsaa(canvas, canvasAntialias);
+  if (backendSelection.active === "webgl2") recordCanvasContextMsaa(canvas, rendererOptions?.context?.getContextAttributes()?.antialias ?? canvasAntialias);
   // N3 plain look path (no authored look or output): direct specular's multiple-scattering lobe takes the Kulla-Conty
   // colour, so rough dielectrics under a lone directional light are not lifted toward white. Every other app keeps the
   // single-mean-Fresnel lobe it always had.
@@ -1264,6 +1267,9 @@ export async function createProductionRuntimeSceneRenderer(
       // backendSelection first: the sanitizer's node budget truncates late keys of a large report.
       const quality = runtimeQualityStateFor(htmlCanvas);
       return { backendSelection: { ...backendSelection, deviceLost },
+        ...(!deviceLost && latestDeviceDiagnostics.deviceCapabilities ? { deviceCapabilities: latestDeviceDiagnostics.deviceCapabilities } : {}),
+        ...(!deviceLost && latestDeviceDiagnostics.passSurfaces ? { passSurfaces: latestDeviceDiagnostics.passSurfaces.map(surface =>
+          backendSelection.missingFeatures.length ? { ...surface, unsupportedFeatures: backendSelection.missingFeatures } : surface) } : {}),
         ...(!deviceLost ? frameResourceObservation(productionRenderer) : {}),
         ...(!deviceLost && latestDeviceDiagnostics?.pendingProgramDraws ? { pendingProgramDraws: latestDeviceDiagnostics.pendingProgramDraws } : {}),
         ...(quality ? { runtimeQuality: { rung: quality.rung, decisions: quality.decisions ?? [] } } : {}),

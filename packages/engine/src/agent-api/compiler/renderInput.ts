@@ -1,3 +1,4 @@
+import { drawStateOf } from "../sceneMath.js";
 import { mixedSplatRoots } from "./runtimeDraws.js";
 // PR 0b-1 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
@@ -900,6 +901,7 @@ function createProductionRuntimeRendererInputOwned(
       return withAdvancedLightingOrigin({ ...item, label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`, castShadow: currentNode.castShadow,
         diagnosticNodeId: currentNode.runtime?.id,
         receiveShadow: currentNode.receiveShadow,
+        ...drawStateOf(entry.node),
         ...(actorClipping ? { materialClipping: actorClipping } : {}),
         ...(bloomMaterial?.bloom === undefined ? {} : { bloomWeight: bloomMaterial.bloom }),
         // threejs-parity L7/SG-09: spec parity fields (see primitive path below).
@@ -1009,6 +1011,7 @@ function createProductionRuntimeRendererInputOwned(
         ? { morphTargets: primitiveRenderMorphTargets(authoredMorphs, resource.geometry.vertexBuffer.vertexCount), morphWeights }
         : {}),
       material: drawMaterial,
+      ...drawStateOf(entry.node),
       ...(materialClipping ? { materialClipping } : {}),
       ...((currentState.node.lod ? resource.materialSpec : currentState.node.material)?.bloom === undefined ? {} : {
         bloomWeight: (currentState.node.lod ? resource.materialSpec : currentState.node.material)!.bloom
@@ -1102,7 +1105,7 @@ function createProductionRuntimeRendererInputOwned(
   // Consolidation bakes object transforms and batching coalesces items. Neither
   // can change per-object local clipping coordinates or discard group state.
   const hasClipping = Boolean(sceneClipping || compatibility?.source.globalClipping || compatibility?.source.materialClippingFor ||
-    items.some((item) => item.globalClipping || item.materialClipping));
+    items.some((item) => item.inheritedClipping?.length || item.globalClipping || item.materialClipping));
   const source: RenderSource = {
     ...(compatibility?.source ?? {}),
     collectRenderItems: () => items,

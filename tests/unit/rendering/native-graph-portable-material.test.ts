@@ -1456,7 +1456,7 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       for (const [index, draw] of device.drawCommands.entries()) {
         expect(Array.from(draw.uniforms!.get("u_geometryMatrix") as ArrayLike<number>)).toEqual(Array.from(geometryMatrix));
         expect(draw.uniforms?.get("u_a3dClipGroupCount")).toBe(2);
-        expect(Array.from(draw.uniforms?.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1]);
+        expect(Array.from(draw.uniforms?.get("u_a3dClipGroups") as Float32Array)).toEqual([0, 1, 0, 0, 1, 1, 0, 1, ...new Array(24).fill(0)]);
         const localPosition = transform(draw.uniforms!.get("u_geometryMatrix") as Float32Array, [1.5, 0, 0, 1]);
         const world = transform(draw.uniforms!.get(index < 2 ? "u_modelMatrix" : "u_a3dClipModel") as Float32Array, localPosition);
         const raster = transform(draw.uniforms!.get("u_modelViewProjection") as Float32Array, localPosition);

@@ -52,7 +52,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_a3dClipRange", kind: "float", required: false },
   { name: "u_a3dClipModel", kind: "mat4", required: false },
   { name: "u_a3dClipPlanes", kind: "vec4", arrayLength: 8, required: false },
-  { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 2, required: false },
+  { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 8, required: false },
   { name: "u_a3dClipGroupCount", kind: "float", required: false },
   { name: "u_a3dLogDepthView", kind: "mat4", required: false },
   { name: "u_a3dLogDepthRange", kind: "vec2", required: false },

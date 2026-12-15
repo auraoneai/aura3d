@@ -35,6 +35,9 @@ import type { TemporalIdentity } from "./velocity";
  * ```
  */
 export interface RenderItem {
+  /** Shared static group. Increment revision to invalidate every member. */
+  readonly bundleGroup?: { readonly revision: number };
+  readonly inheritedClipping?: readonly ClippingGroupInput[];
   /** Local edge endpoints and two face controls, evaluated separately for each view. */
   readonly conditionalLine?: import("../forward/ConditionalLine").ConditionalLine;
   readonly geometry: Geometry;

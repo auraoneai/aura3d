@@ -72,10 +72,11 @@ function fragment(defines: BeamWgslDefines): string {
   let texel = clamp(vec2<i32>(input.position.xy), vec2<i32>(0), depthSize - vec2<i32>(1));
   var d = textureLoad(u_sceneDepthTexture, texel, 0);
   let lin = aura.u_depthLinearize;
-  if (lin.w > 0.5) { d = 1.0 - d; } // reversed depth: back to standard window depth
+  if (lin.w == 1.0) { d = 1.0 - d; } // reversed depth: back to standard window depth
   var sceneZ = (lin.x * lin.y) / max(lin.y - d * (lin.y - lin.x), 1e-4);
   if (lin.z > 0.5) { sceneZ = mix(lin.x, lin.y, d); }
-  let fragDepth = select(input.position.z, 1.0 - input.position.z, lin.w > 0.5);
+  if (lin.w == 2.0) { sceneZ = lin.x * pow(lin.y / lin.x, d); }
+  let fragDepth = select(input.position.z, 1.0 - input.position.z, lin.w == 1.0);
   let fragZ = fragDepth * input.clipW;
   alpha *= clamp((sceneZ - fragZ) / 0.5, 0.0, 1.0);` : "";
   return /* wgsl */ `

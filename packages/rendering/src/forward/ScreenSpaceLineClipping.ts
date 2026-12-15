@@ -9,20 +9,20 @@ export const CLIPPED_SCREEN_SPACE_LINE_SUFFIX = ":clipped";
 const CLIPPING_BINDINGS: readonly PortableShaderBinding[] = [
   { name: LINE_CLIP_INVERSE_TRANSFORM, kind: "mat4" },
   { name: "u_a3dClipPlanes", kind: "vec4", arrayLength: 8 },
-  { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 2 },
+  { name: "u_a3dClipGroups", kind: "vec4", arrayLength: 8 },
   { name: "u_a3dClipGroupCount", kind: "float" }
 ];
 
 const GLSL_CLIPPING = `
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 in vec3 v_a3dLineClipLocal;
 in vec3 v_a3dLineClipWorld;
 in float v_a3dLineClipInvalid;
 
 bool a3dLineIsClipped(vec3 localPosition, vec3 worldPosition) {
-  for (int groupIndex = 0; groupIndex < 2; ++groupIndex) {
+  for (int groupIndex = 0; groupIndex < 8; ++groupIndex) {
     if (float(groupIndex) >= u_a3dClipGroupCount) break;
     vec4 group = u_a3dClipGroups[groupIndex];
     vec3 point = group.w > 0.5 ? localPosition : worldPosition;
@@ -41,7 +41,7 @@ bool a3dLineIsClipped(vec3 localPosition, vec3 worldPosition) {
 
 const WGSL_CLIPPING = `
 fn a3dLineIsClipped(localPosition: vec3f, worldPosition: vec3f) -> bool {
-  for (var groupIndex = 0u; groupIndex < 2u; groupIndex++) {
+  for (var groupIndex = 0u; groupIndex < 8u; groupIndex++) {
     if (f32(groupIndex) >= aura.u_a3dClipGroupCount) { break; }
     let group = aura.u_a3dClipGroups[groupIndex];
     let point = select(worldPosition, localPosition, group.w > 0.5);

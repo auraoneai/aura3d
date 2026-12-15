@@ -306,7 +306,7 @@ function defaultReflection(gl: WebGL2RenderingContext, record: FakeGeneratedProg
     uniform("u_baseColorTextureRotation", gl.FLOAT));
   if (enabled("FOG_LINEAR")) uniforms.push(uniform("u_fogColor", gl.FLOAT_VEC3), uniform("u_fogRange", gl.FLOAT_VEC2));
   if (enabled("A3D_CLIPPING")) uniforms.push(uniform("u_a3dClipPlanes[0]", gl.FLOAT_VEC4, 8),
-    uniform("u_a3dClipGroups[0]", gl.FLOAT_VEC4, 2), uniform("u_a3dClipGroupCount", gl.FLOAT));
+    uniform("u_a3dClipGroups[0]", gl.FLOAT_VEC4, 8), uniform("u_a3dClipGroupCount", gl.FLOAT));
   if (enabled("ALPHA_MASK")) uniforms.push(uniform("u_alphaCutoff", gl.FLOAT));
   return { uniforms, attributes };
 }

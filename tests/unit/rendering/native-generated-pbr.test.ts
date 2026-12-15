@@ -1556,9 +1556,9 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
       badClip.set("u_a3dClipPlanes", new Float32Array(32));
       expect(() => device.draw({ ...draw, shader: clippedShader, uniforms: badClip })).toThrow(/clipping plane has no normal/i);
       badClip.set("u_a3dClipPlanes", clipUniforms.get("u_a3dClipPlanes")!);
-      badClip.set("u_a3dClipGroups", new Float32Array([7, 2, 0, 0, 0, 0, 0, 0]));
+      badClip.set("u_a3dClipGroups", new Float32Array([7, 2, ...new Array(30).fill(0)]));
       expect(() => device.draw({ ...draw, shader: clippedShader, uniforms: badClip })).toThrow(/clipping group range/i);
-      badClip.set("u_a3dClipGroups", new Float32Array([0, 1, 2, 0, 0, 0, 0, 0]));
+      badClip.set("u_a3dClipGroups", new Float32Array([0, 1, 2, ...new Array(29).fill(0)]));
       expect(() => device.draw({ ...draw, shader: clippedShader, uniforms: badClip })).toThrow(/clipping group range/i);
       expect(submissions).toBe(clipBefore);
       const facetedSource = generateProgramImpl(normalizeProgramFeatures({ ...features, flatShading: true, diffuseModel: "burley", lights: { ...lights, dir: 1 } }), { flags });

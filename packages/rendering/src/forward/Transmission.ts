@@ -205,7 +205,7 @@ class TransmissionCapturePass extends BaseRenderPass {
       }
       this.state.capture = publishCapturedTransmissionTarget(frame, target, mipCount);
       setPrd04TransmissionDiagnostics(frame, {
-        targetActive: true, format, mipCount, scale: this.scale, sourceCopied: true, readbacks: 0, issues
+        targetActive: true, width, height, format, mipCount, scale: this.scale, sourceCopied: true, readbacks: 0, issues
       } satisfies Prd04TransmissionDiagnostics);
     } catch (error) {
       clearCapturedTransmissionTarget(frame);
@@ -236,7 +236,11 @@ export class TransmissionFrameContributor implements FrameContributor {
     revokeTransmissionCapture(existing?.capture);
     if (existing) existing.capture = undefined;
     if (ctx.blackboard.get("prd01.transmissionCapturePlanned") === false) return [];
-    const scale = TRANSMISSION_TIER_SCALE[resolveTierName(ctx.tier)];
+    const override = ctx.blackboard.get("prd04.transmissionResolutionScale");
+    if (override !== undefined && (typeof override !== "number" || !(override > 0 && override <= 1))) {
+      throw new RangeError("transmissionResolutionScale must be in (0, 1].");
+    }
+    const scale = override ?? TRANSMISSION_TIER_SCALE[resolveTierName(ctx.tier)];
     if (scale === null || scale === undefined || !ctx.items.some(itemReportsTransmissionLobe)) return [];
     if (!validTransmissionFrameIdentity(ctx) || !scope || view === undefined) {
       throw new RenderDeviceError("Transmission capture requires renderer and view identity", "TRANSMISSION_FRAME_IDENTITY_REQUIRED");

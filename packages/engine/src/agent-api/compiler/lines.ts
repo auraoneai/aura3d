@@ -1,3 +1,4 @@
+import { drawStateOf } from "../sceneMath.js";
 import { compilePrimitiveControl } from "../nodes/primitiveGraph.js";
 // threejs-parity lane L6 (docs/workflows/threejs-parity-gaps.md §5.6):
 // C-36 node handlers for `kind: "line" | "points" | "sprite"` (SG-06/07/08,
@@ -733,6 +734,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
     const item = {
       geometry: record.geometry,
       material: record.material,
+      ...drawStateOf(node),
       ...(materialClipping ? { materialClipping } : {}),
       modelMatrix,
       ...(record.material instanceof ScreenSpaceLineMaterial ? { frustumCulled: false } : {}),
@@ -846,6 +848,7 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
       {
         geometry: record.geometry,
         material: record.material,
+        ...drawStateOf(node),
         ...(materialClipping ? { materialClipping } : {}),
         ...(streamCount === undefined ? {} : { drawRange: { start: 0, count: streamCount } }),
         modelMatrix: modelMatrixFor(n, handle),
@@ -919,6 +922,7 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
       {
         geometry: record.geometry,
         material: record.material,
+        ...drawStateOf(node),
         ...(materialClipping ? { materialClipping } : {}),
         modelMatrix: modelMatrixFor(node as AuraSpriteNode, handle),
         label: record.label

@@ -1036,7 +1036,7 @@ precision highp float;
 in vec3 v_a3dClipLocal;
 in vec3 v_a3dClipWorld;
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 #endif
 #ifdef A3D_DEPTH_LOGARITHMIC
@@ -1048,7 +1048,7 @@ void main() {
 #ifdef A3D_DEPTH_CLIPPING
   // Each group is a union or intersection of retained half-spaces. The two
   // groups themselves are intersected, matching the forward-pass binding.
-  for (int groupIndex = 0; groupIndex < 2; groupIndex++) {
+  for (int groupIndex = 0; groupIndex < 8; groupIndex++) {
     if (float(groupIndex) >= u_a3dClipGroupCount) break;
     vec4 group = u_a3dClipGroups[groupIndex];
     vec3 position = group.w > 0.5 ? v_a3dClipLocal : v_a3dClipWorld;

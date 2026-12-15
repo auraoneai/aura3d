@@ -220,7 +220,7 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "fogParams", type: vec4, wgsl: "vec4f" },
   { name: "clusterGrid", type: vec4, wgsl: "vec4f" },
   { name: "clipPlanes", type: { kind: "array", element: vec4, length: 8 }, wgsl: "array<vec4f, 8>" },
-  { name: "clipGroups", type: { kind: "array", element: vec4, length: 2 }, wgsl: "array<vec4f, 2>" },
+  { name: "clipGroups", type: { kind: "array", element: vec4, length: 8 }, wgsl: "array<vec4f, 8>" },
   { name: "clipControl", type: vec4, wgsl: "vec4f" },
   { name: "packedLoopColor", type: vec4, wgsl: "vec4f" },
   // These fields are appended so existing material member offsets stay stable.
@@ -743,7 +743,7 @@ fn generatedRectLight(colorIntensity: vec4f, positionRange: vec4f, directionKind
 }`;
 
 const CLIPPING_WGSL = `fn generatedClipRetains(worldPosition: vec3f, localPosition: vec3f) -> bool {
-  for (var group = 0u; group < 2u; group += 1u) {
+  for (var group = 0u; group < 8u; group += 1u) {
     if (f32(group) >= material.clipControl.x) { break; }
     let params = material.clipGroups[group]; let offset = u32(params.x); let count = u32(params.y);
     if (count == 0u) { continue; }
@@ -2125,7 +2125,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
   const advancedPrefix = advancedSources[0] ?? "u_a3dNativeLightmap";
   const advancedLevels = numbers(uniforms, "u_a3dNativeVoxelLevels", 28, ZEROS_28);
   const clipPlanes = numbers(uniforms, "u_a3dClipPlanes", 32, ZEROS_32);
-  const clipGroups = numbers(uniforms, "u_a3dClipGroups", 8, ZEROS_8);
+  const clipGroups = numbers(uniforms, "u_a3dClipGroups", 32, ZEROS_32);
   const specularName = uniforms.has("u_specularIntensity") ? "u_specularIntensity" : "u_specularFactor";
   // A material that binds none of u_ior / u_specularIntensity / u_specularColorFactor (InstancedPBRMaterial,
   // NormalMappedPBRMaterial) leaves them at the GL default 0 in the WebGL2 program, so its dielectric draws carry no
@@ -2250,7 +2250,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     fogParams: [...numbers(uniforms, "u_fogRange", 2, [0, 1]), scalar(uniforms, "u_fogDensity", 0), scalar(uniforms, "u_fogHeightFalloff", 0)],
     clusterGrid: [...numbers(uniforms, "u_clusterGridSize", 2, [1, 1]), ...numbers(uniforms, "u_clusterViewportSize", 2, [1, 1])],
     clipPlanes: rows(clipPlanes, 8, 4),
-    clipGroups: rows(clipGroups, 2, 4),
+    clipGroups: rows(clipGroups, 8, 4),
     clipControl: [scalar(uniforms, "u_a3dClipGroupCount", 0), 0, 0, 0],
     packedLoopColor: memberColor,
     projectors: rows(projectorRows(uniforms), 16, 4),

@@ -87,9 +87,23 @@ describe("R187-049 WebGPU timestamp ring", () => {
     retireFrameTimer(owner);
     maps[2]!(true);
     await Promise.resolve();
-    expect(timer.poll()).toEqual([{token:b, label:"b", durationMs:null}]);
+    expect(timer.poll()).toEqual([{token:b, label:"b", durationMs:null, reason:"GPU timestamp device retired"}]);
     expect(live()).toBe(0);
     expect(registeredFrameTimer(owner)).toBeUndefined();
+  });
+
+  it("retires pending queries when a replacement device lacks timestamp support", async () => {
+    const {owner, timer, live, maps} = fixture();
+    const previous = frameStatsForDevice(owner);
+    const token = timer.beginScope("frame");
+    timer.endScope(token);
+    registerFrameTimer(owner, {}, 12);
+    expect(live()).toBe(0);
+    expect(frameStatsForDevice(owner)).not.toBe(previous);
+    expect(frameStatsForDevice(owner).gpuTimingSupported).toBe(false);
+    maps[0]!(true);
+    await Promise.resolve();
+    expect(timer.poll()).toEqual([{ token, label:"frame", durationMs:null, reason:"GPU timestamp device retired" }]);
   });
 
   it("keeps unsupported devices untimed", () => {

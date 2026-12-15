@@ -792,10 +792,10 @@ const FRAGMENT_VISIBILITY_GLSL = `
 in vec3 v_a3dClipLocal;
 in vec3 v_a3dClipWorld;
 uniform vec4 u_a3dClipPlanes[8];
-uniform vec4 u_a3dClipGroups[2];
+uniform vec4 u_a3dClipGroups[8];
 uniform float u_a3dClipGroupCount;
 bool a3dClipRetains(vec3 worldPosition, vec3 localPosition) {
-  for (int group = 0; group < 2; ++group) {
+  for (int group = 0; group < 8; ++group) {
     if (float(group) >= u_a3dClipGroupCount) break;
     vec4 params = u_a3dClipGroups[group];
     int offset = int(params.x);

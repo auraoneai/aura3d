@@ -155,6 +155,7 @@ fn a3dParticleEncodeOutput(linearColor: vec3<f32>) -> vec3<f32> {
 }
 ${d.softParticles ? /* wgsl */ `
 fn a3dSceneViewZ(depth0: f32) -> f32 {
+  if (aura.u_depthLinearize.w == 2.0) { return aura.u_depthLinearize.x * pow(aura.u_depthLinearize.y / aura.u_depthLinearize.x, depth0); }
   var depth = depth0;
   if (aura.u_depthLinearize.w > 0.5) { depth = 1.0 - depth; }
   if (aura.u_depthLinearize.z > 0.5) { return mix(aura.u_depthLinearize.x, aura.u_depthLinearize.y, depth); }
