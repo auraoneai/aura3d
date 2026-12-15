@@ -6,7 +6,7 @@ import { fetchGltfBytesShared } from "../../../packages/assets/src/GLTFLoader";
 import { createAppAssetEventScope, bindAppAssetEventScope } from "../../../packages/engine/src/agent-api/assetEvents";
 import { bindAppLoading, createAppLoading } from "../../../packages/engine/src/agent-api/loading/appLoading";
 import { hostLoading, prepareModelLoading, workerLoading } from "../../../packages/engine/src/agent-api/loading/workerLoading";
-import { texture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
+import { auraTextureRefTexture, texture, setTextureAssetManager } from "../../../packages/engine/src/agent-api/nodes/texture";
 import type { AuraApp } from "../../../packages/engine/src/agent-api/nodes/types";
 import { srgbToLinearChannel } from "../../../packages/rendering/src/ColorManagement";
 
@@ -110,7 +110,11 @@ test("texture bytes report to this operation, keep color semantics and release o
   const data = await texture.load("gray.png", { app, colorSpace: "linear" });
   expect(load.mock.calls[0]).toMatchObject(["/base/gray.png?token=hidden", { credentials: "omit" }]);
   expect(onProgress).toHaveBeenCalledExactlyOnceWith({ url: "/base/gray.png", item: "/base/gray.png", loaded: 2, total: 4 });
-  const sample = (handle: typeof color) => handle.colorSpace === "srgb" ? srgbToLinearChannel(128 / 255) : 128 / 255;
+  const sample = (handle: typeof color) => {
+    const backing = auraTextureRefTexture(handle)!;
+    const channel = (backing.source as ImageData).data[0]! / 255;
+    return backing.colorSpace === "srgb" ? srgbToLinearChannel(channel) : channel;
+  };
   expect(sample(color)).toBeCloseTo(0.216, 2);
   expect(sample(data)).toBeCloseTo(0.502, 2);
   for (const handle of [color, data]) { handle.dispose(); handle.dispose(); }
@@ -166,4 +170,22 @@ test("worker abort discards delayed URL replies and closes host items once", asy
   host.dispose();
   item.done();
   expect(loading.api.items()).toEqual([{ url: "a.glb", status: "cancelled" }]);
+});
+
+test("a bypass reaches nested decoders without replacing live shared entries", async () => {
+  const manager = new AssetManager({ credentials: "omit" });
+  const decode = vi.fn(() => ({}));
+  manager.register({ type: "image", canLoad: () => false, load: decode });
+  manager.register({
+    type: "texture", canLoad: () => true,
+    async load(request, context) { return (await context.loadDependency(request.url, "image")).value; }
+  });
+  const original = await manager.load("gray.png");
+  const bypass = await manager.load("gray.png", { bypassCache: true });
+  const retained = await manager.load("gray.png");
+  expect(decode).toHaveBeenCalledTimes(2);
+  expect(bypass.value).not.toBe(original.value);
+  expect(retained).toBe(original);
+  await Promise.all([original.release(), bypass.release(), retained.release()]);
+  expect(manager.cache.keys()).toEqual([]);
 });

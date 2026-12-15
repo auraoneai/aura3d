@@ -127,11 +127,11 @@ export function collectEnvironmentBackground(source: RenderSource | Iterable<Ren
   if (rendererQrFlags().on("A3D_QR_LIGHTING")) {
     // `?a3dLighting=background=off` → fall through to the authored
     // environmentBackground (§6.5 kill switch, §17 toggle-delta).
-    if (!readPrd02KillSwitches(source).background) return source.environmentBackground;
+    if (!readPrd02KillSwitches(source).background) return source.environmentBackground || undefined;
     const resolved = resolvePrd02EnvironmentBackground(source);
     if (resolved) return resolved;
   }
-  return source.environmentBackground;
+  return source.environmentBackground || undefined;
 }
 
 /**

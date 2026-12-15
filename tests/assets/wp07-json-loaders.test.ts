@@ -4,7 +4,7 @@ import { DataTextureLoader } from "../../packages/assets/src/DataTextureLoader";
 import { clips, geometry } from "../../packages/assets/src/JSONAssetLoaders";
 import { materials } from "../../packages/assets/src/MaterialLoader";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); });
 
 it("loads two external clips in seconds, preserves step and quaternion sampling, and round-trips native data", async () => {
   const document = [
@@ -23,7 +23,7 @@ it("loads two external clips in seconds, preserves step and quaternion sampling,
   expect([0, 0.5, 1].map(t => walk!.tracks[0]!.sample(t))).toEqual([[1, 0, 0], [2, 0, 0], [3, 0, 0]]);
   expect(walk!.tracks[1]!.sample(0.5)).toBe(1);
   expect(turn!.tracks[0]!.target).toBe("Root.rotation");
-  expect((turn!.tracks[0]!.sample(0.5) as number[])[1]).toBeCloseTo(Math.SQRT1_2, 5);
+  expect((turn!.tracks[0]!.sample(0.5) as readonly number[])[1]).toBeCloseTo(Math.SQRT1_2, 5);
   expect(clips.parse(turn!.toJSON())[0]!.toJSON()).toEqual(turn!.toJSON());
   expect(() => clips.parse({ ...document[0], fps: 0 })).toThrow(/fps/);
 });
@@ -92,4 +92,22 @@ it("never publishes an asynchronously decoded height map after cancellation", as
   loader.cancel = true;
   await expect(loader.load("https://example.org/heights", success, undefined, undefined, { signal: abort.signal })).rejects.toMatchObject({ name: "AbortError" });
   expect(success).toHaveBeenCalledTimes(1);
+});
+
+it("recovers positions and UVs from a shared interleaved buffer and rejects invalid offsets", () => {
+  const vertices = Float32Array.of(0,0,0, 0,0, 1,0,0, 1,0, 0,1,0, 0,1);
+  const data = {
+    arrayBuffers: { bytes: Array.from(new Uint32Array(vertices.buffer)) },
+    interleavedBuffers: { vertex: { stride: 5, type: "Float32Array", buffer: "bytes" } },
+    attributes: {
+      position: { isInterleavedBufferAttribute: true, data: "vertex", offset: 0, itemSize: 3 },
+      uv: { isInterleavedBufferAttribute: true, data: "vertex", offset: 3, itemSize: 2 }
+    }
+  };
+  const mesh = geometry.parse({ data });
+  try {
+    expect(mesh.toJSON().attributes.find(a => a.name === "uv")?.array).toEqual([0,0, 1,0, 0,1]);
+    data.attributes.uv.offset = 4;
+    expect(() => geometry.parse({ data })).toThrow(/interleaved layout/);
+  } finally { mesh.dispose(); }
 });

@@ -248,10 +248,11 @@ describe("public scene hierarchy cloning", () => {
 
     const copy = root.clone();
     copy.transform.setPosition(1, 2, 3);
-    copy.onBeforeRender?.(undefined, copy);
+    const context = { renderer: null, object: copy, camera: null, group: null, pass: "color" as const };
+    copy.onBeforeRender?.(null, copy, context);
 
     expect(dirty).not.toHaveBeenCalled();
-    expect(beforeRender).toHaveBeenCalledWith(undefined, copy);
+    expect(beforeRender).toHaveBeenCalledWith(null, copy, context);
     copy.dispose();
     expect(copy.disposed).toBe(true);
     expect(copy.children).toEqual([]);
@@ -910,7 +911,8 @@ describe("public scene hierarchy cloning", () => {
     const source = new DrawNode();
     const copy = source.clone();
 
-    copy.onBeforeRender?.(undefined, copy);
+    const context = { renderer: null, object: copy, camera: null, group: null, pass: "color" as const };
+    copy.onBeforeRender?.(null, copy, context);
 
     expect(copy.onBeforeRender).toBe(copy.draw);
     expect(copy.name).toBe("drawn");

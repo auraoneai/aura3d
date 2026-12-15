@@ -109,7 +109,7 @@ export interface AuraAppLoading {
   /** Replace the URL modifier for loads that start from now on; `undefined` removes it. */
   setUrlModifier(modifier: ((url: string) => string) | undefined): void;
   /**
-   * Count a load the app started itself (a `texture.load`, an audio file, a `fetch`) in the same totals and events.
+   * Count an existing promise, such as a standalone fetch. App-owned textures and models are already tracked.
    * Returns the promise it was given.
    */
   track<T>(url: string, work: Promise<T>): Promise<T>;
