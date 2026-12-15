@@ -581,9 +581,14 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
 
   // 8. Pooled burst VFX spheres/rings (translucent luminous aura pulses so bursts never occlude the camera!)
   const burstSpec = mergeRawMeshes([icosphereSmoothMesh(1.0, 2)]);
-  const matBurstEmber = material.glowingEmissive({ color: "#ff9b2e", emissive: "#ff6e14", emissiveIntensity: 1.8, opacity: 0.42 });
-  const matBurstShrine = material.glowingEmissive({ color: "#7ce0ff", emissive: "#35b6ff", emissiveIntensity: 1.6, opacity: 0.34 });
-  const matBurstGold = material.glowingEmissive({ color: "#ffe78c", emissive: "#ffcb3b", emissiveIntensity: 1.7, opacity: 0.36 });
+  // 6.0 pass 2: the 6.0 bloom (x2) and the near-camera melee slash/hit pulses (a sphere flattened to a 2-3 m disc at the
+  // hero's chest) read as an opaque pink/orange plate behind the prince when an ember and a shrine pulse overlapped. The
+  // pulses are now faint additive-looking glows: low opacity, no depth write (overlaps add instead of stacking a solid
+  // fill) and half bloom weight, so they flash without hiding the hero or the trail.
+  const burstGlow = { opacity: 0.16, depthWrite: false, bloom: 0.5 } as const;
+  const matBurstEmber = material.glowingEmissive({ color: "#ff9b2e", emissive: "#ff6e14", emissiveIntensity: 1.8, ...burstGlow });
+  const matBurstShrine = material.glowingEmissive({ color: "#7ce0ff", emissive: "#35b6ff", emissiveIntensity: 1.6, ...burstGlow });
+  const matBurstGold = material.glowingEmissive({ color: "#ffe78c", emissive: "#ffcb3b", emissiveIntensity: 1.7, ...burstGlow });
   for (let i = 0; i < POOL_BURSTS; i++) {
     const mat = i % 3 === 0 ? matBurstEmber : i % 3 === 1 ? matBurstShrine : matBurstGold;
     s.add(
@@ -1729,10 +1734,14 @@ export function syncWorldHandles(
       continue;
     }
     const frac = Math.min(1, b.age / Math.max(0.05, b.duration));
-    const r = b.radius * (0.3 + frac * 0.85) * (1 - frac * 0.42);
+    // 6.0 pass 2: a hearth or camp fire burst (5-11 m) around the chase camera filled the whole frame with an orange
+    // wash; a pulse never grows past 80% of its distance to the camera, so it stays a glow in front of the lens.
+    const camDist = Math.hypot(b.x - shown.camera.posX, b.y - shown.camera.posY, b.z - shown.camera.posZ);
+    const r = Math.min(b.radius * (0.3 + frac * 0.85) * (1 - frac * 0.42), camDist * 0.8);
     bn.setPosition(b.x, b.y, b.z);
     if (b.kind === "slash") {
-      bn.setScale([r * 1.15, 0.14, r * 1.15]);
+      // A thin sweep, not a plate: 6 cm thick and 0.85 of the burst radius.
+      bn.setScale([r * 0.85, 0.06, r * 0.85]);
     } else {
       bn.setScale([r, b.kind === "slam" || b.kind === "wind" ? r * 0.25 : r * 0.72, r]);
     }

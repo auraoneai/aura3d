@@ -53,7 +53,9 @@ export function courseLutPreset(course: CourseId): LinksLutPreset {
  * for the turf and sky, cooler lifted blacks and warm sunrise highlights.
  */
 export const COURSE_BROADCAST_GRADE: Readonly<Partial<Record<CourseId, { readonly vibrance: number; readonly lift: readonly [number, number, number]; readonly gain: readonly [number, number, number] }>>> = {
-  stAuroras: { vibrance: 0.32, lift: [-0.012, -0.004, 0.01], gain: [1.08, 1.04, 0.97] }
+  // 6.0 pass 2: the cool lift (+0.01 blue in the shadows) pushed the shaded side of every blade teal; a neutral-warm lift
+  // and a greener gain keep the cold-sunrise sky while the turf reads green and sunlit.
+  stAuroras: { vibrance: 0.32, lift: [-0.006, 0.002, -0.008], gain: [1.08, 1.08, 0.95] }
 };
 
 /** 5.7.2 stylized sky-gradient backdrop spec for flat-horizon courses (`captureEnvironment: false, affectsFog: true`). */

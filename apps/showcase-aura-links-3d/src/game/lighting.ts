@@ -194,7 +194,8 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     key: { color: "#ffe0bd", intensity: 5.2, colorTemperatureK: 4200 },
     rim: { color: "#b8d2e6", intensity: 0.22, azimuthDeg: 275 },
     // 6.0 uplift (round 3): +0.2 EV so the fairway reads sunlit; the clear colour matches the gradient zenith
-    exposureEv: 0.2,
+    // 6.0 pass 2: +0.35 EV (the turf still read too dark under the 6.0 AO and grade)
+    exposureEv: 0.35,
     background: "#4f7fb0",
     // blind-panel fix: the haar is only a low ground breath now (any visible fog washed the trees, sky and tee out)
     // 6.0 uplift: the haar is thinned to a breath on the far dunes (heightDensity 0.0028 -> 0.0012, cap 0.08 -> 0.05); the
@@ -204,8 +205,10 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     // 6.0 uplift: broadcast filmic grade (contrast 1.08 -> 1.2, saturation 1.12 -> 1.2; the grade stays cool for the cold
     // sunrise identity, the warmth comes from the key and the sky's sun glow), bloom on the low sun disc and the lacquered
     // glints (0.22 / 0.86 -> 0.42 / 0.8), vignette 0.14 -> 0.22
+    // 6.0 pass 2: bloom above the pale sunrise sky (0.8 bloomed it into a veil over the course now that 6.0 stops
+    // capping the bloom input; the sun disc and glints still bloom).
     grade: { contrast: 1.24, saturation: 1.28, temperature: -0.04, tint: 0 },
-    bloom: { intensity: 0.42, threshold: 0.8, scatter: 0.68 },
+    bloom: { intensity: 0.42, threshold: 1.0, scatter: 0.68 },
     vignette: { intensity: 0.22, color: "#0d1a22" },
     grain: null,
     accent: "#4fd6a0",

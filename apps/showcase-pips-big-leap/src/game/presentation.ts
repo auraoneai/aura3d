@@ -409,9 +409,14 @@ export function createDioramaPresentation(app: AppSlice, options: PresentationOp
         dither: true
       } as Parameters<NonNullable<AuraApp["setOutput"]>>[0]);
       try {
-        app.post?.setEffect?.("bloom", { threshold: 0.92, intensity: 0.62, knee: 0.4 });
+        // 6.0 pass 2: bloom above the sky (6.0 no longer caps the bloom input at 0.92, so a 0.92 threshold bloomed the
+        // whole bright sky into a blue-grey veil); only the sun-seeds, gate and practicals glow. The grade puts the
+        // cartoon saturation and contrast back on top of the world's look grade.
+        app.post?.setEffect?.("bloom", { threshold: 1.15, intensity: 0.45, knee: 0.3 });
         app.post?.setEffect?.("colorGrade", {
-          vibrance: 0.18,
+          contrast: look.post.contrast + 0.08,
+          saturation: look.post.saturation + 0.14,
+          vibrance: 0.24,
           shadows: [1.0, 0.99, 1.02],
           midtones: [1.02, 1.01, 0.99],
           highlights: [1.03, 1.01, 0.98]

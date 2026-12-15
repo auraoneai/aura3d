@@ -39,12 +39,19 @@ import {
 import { WALKER_POOL, intersectsWalkerZone, placeWalkers, townFrame, walkerNodes, walkersReady } from "./walkers";
 
 /** 6.0 uplift: production-strength AO, bloom on the practicals and a firmer grade (Lamplight Line keeps its night legibility). */
+// 6.0 pass 2: AO 1 -> 2 (6.0 takes intensity above 1 as an exponent on visibility: deeper arcades and bogies, open
+// cobbles unchanged), bloom x1.35 -> x1.6 with a 1.05 threshold floor so the lamps glow but the pale sky and white facades
+// do not veil the frame (6.0 no longer caps the bloom input), a firmer grade, a smoothness-2 vignette and damp plaza cobbles
+// that the per-pixel SSR picks up.
 export const LAMPLIGHT_UPLIFT = {
-  ao: { intensity: 1, radius: 2.4, falloff: 0.7, multiBounce: false },
-  bloomScale: 1.35,
-  contrastLift: 0.18,
-  saturationLift: 0.08,
-  vignetteLift: 0.08
+  ao: { intensity: 2, radius: 2.4, falloff: 0.7, multiBounce: false },
+  bloomScale: 1.6,
+  bloomThresholdFloor: 1.05,
+  contrastLift: 0.3,
+  saturationLift: 0.16,
+  vignetteLift: 0.12,
+  vignetteSmoothness: 2,
+  cobbleRoughness: 0.3
 } as const;
 
 /** Lateral bands (m, station frame) where the standing townsfolk wait, and the platform folk's along half-range (m). */
@@ -471,10 +478,10 @@ function addBandLighting(b: Scene, data: SimData, band: BandId, includeProbes: b
   // 6.0 uplift: production GTAO (full strength over 2.4 m) in the arcades, window reveals, tram bogies and under the crowd;
   // the lamps, windows and tram bulbs bloom at full strength (was x0.58 with a 0.72 cap and a 0.92 floor).
   if (!FX.has("noao")) b.add(effects.ambientOcclusion({ name: "ao", ...LAMPLIGHT_UPLIFT.ao }));
-  if (!FX.has("nobloom")) b.add(effects.cinematicBloom({ name: "bloom", color: "#fff6ea", intensity: row.bloom.intensity * LAMPLIGHT_UPLIFT.bloomScale, threshold: Math.max(0.6, row.bloom.threshold - 0.05), radius: 0.62, clampLuminance: 12 }));
+  if (!FX.has("nobloom")) b.add(effects.cinematicBloom({ name: "bloom", color: "#fff6ea", intensity: row.bloom.intensity * LAMPLIGHT_UPLIFT.bloomScale, threshold: Math.max(LAMPLIGHT_UPLIFT.bloomThresholdFloor, row.bloom.threshold - 0.05), radius: 0.62, clampLuminance: 12 }));
   // GU47 LT-07 + 5.7.2: E-C white balance paired with zero-asset `CINEMA_WARM_LUT` bound on `app` output.
   if (!FX.has("nograde")) b.add(effects.colorGrade({ name: "grade", contrast: row.grade.contrast + LAMPLIGHT_UPLIFT.contrastLift, saturation: row.grade.saturation + LAMPLIGHT_UPLIFT.saturationLift, exposure: Math.min(1.16, row.exposure * 0.84), temperature: row.grade.temperature * 0.65, tint: row.grade.tint }));
-  if (!FX.has("novignette")) b.add(effects.vignette({ name: "vignette", intensity: row.vignette + LAMPLIGHT_UPLIFT.vignetteLift, smoothness: 0.7 }));
+  if (!FX.has("novignette")) b.add(effects.vignette({ name: "vignette", intensity: row.vignette + LAMPLIGHT_UPLIFT.vignetteLift, smoothness: LAMPLIGHT_UPLIFT.vignetteSmoothness }));
   if (!FX.has("nograin")) b.add(effects.filmGrain({ name: "grain", intensity: GRAIN }));
   // GU47 LT-06: subtle god rays in band B only (High tier); no tilt-shift DoF blur and no sun-flare tint ring over the train.
   if (row.godRays && !FX.has("nogodrays")) b.add(effects.volumetricFog({ name: "god-rays", density: GOD_RAY_DENSITY, color: row.key.color, intensity: 0.1, godRayDensity: 0.18 }));
@@ -846,7 +853,7 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   ROOF_TINTS.forEach((tint, k) => b.add(geometry.custom(roofMesh[k]!.toGeometry(), { name: `roofs-${k}`, material: texMat(tex?.roof, tint, 0.72), castShadow: true, receiveShadow: true })));
   if (row) b.add(geometry.custom(snowRoofMesh.toGeometry(), { name: "roofs-snow", material: material.pbr({ color: SNOW_ROOF_COLOR, roughness: 0.62 }), castShadow: true, receiveShadow: true }));
   b.add(geometry.custom(stoneMesh.toGeometry(), { name: "stonework", material: texMat(tex?.stone, "#ffffff", 0.9), castShadow: true, receiveShadow: true }));
-  b.add(geometry.custom(cobbleMesh.toGeometry(), { name: "plaza-cobbles", material: texMat(tex?.cobble, "#ffffff", row ? 0.38 : 0.92), castShadow: false, receiveShadow: true }));
+  b.add(geometry.custom(cobbleMesh.toGeometry(), { name: "plaza-cobbles", material: texMat(tex?.cobble, "#ffffff", row ? LAMPLIGHT_UPLIFT.cobbleRoughness : 0.92), castShadow: false, receiveShadow: true }));
   b.add(primitives.box({ name: "planters", size: [2.4, 0.9, 1.0], instances: planterAt, material: pbr("#cdbfa4", 0.9), castShadow: false }));
   b.add(primitives.box({ name: "stalls", size: [3, 1.4, 1.6], instances: stallAt, material: pbr("#8a5a35", 0.8), castShadow: false }));
   b.add(primitives.box({ name: "awnings", size: [3.6, 0.14, 2.4], instances: awningAt, instanceColors: awningColors, material: pbr("#ffffff", 0.7), castShadow: false }));

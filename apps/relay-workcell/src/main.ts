@@ -54,9 +54,7 @@ function fail(error:unknown) {
 async function start(){
   let eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
   const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:{backend:'webgl2'},pixelRatio:{max:1.65},
-    output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false,
-    // The fixture plate is satin metal, not wet: no frame-wide screen-space reflections.
-    effects:{screenSpaceReflections:false}});
+    output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
   const resize=new ResizeObserver(()=>{
     eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
     app.camera?.setPose({position:eye,target:cameraTarget,fov});

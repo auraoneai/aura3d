@@ -302,18 +302,33 @@ if (turfOn) (globalThis as { __A3D_SHADOW_FIT__?: string }).__A3D_SHADOW_FIT__ =
  * the mean), its normal tile (High tier only; Low keeps the masks) and the cut-grass sheen; otherwise the 4.6.2 colour
  * and roughness. Without canvases (no DOM) the textures drop out and the colour stays.
  */
+/** 6.0 pass 2: engine grass-normal tiling (repeats per metre of uv0) and strength per mown slot. */
+const GRASS_NORMAL: Partial<Record<LinksSurfaceSlot, { readonly scale: number; readonly strength: number }>> = {
+  firstCut: { scale: 0.8, strength: 0.6 },
+  fairway: { scale: 1, strength: 0.5 },
+  fringe: { scale: 1.6, strength: 0.42 },
+  green: { scale: 2, strength: 0.3 }
+};
+/** 6.0 pass 2: albedo lift on the mown slots (the turf read too dark under the 6.0 AO and grade). */
+const GRASS_COLOR_LIFT = 1.14;
+
 function surfaceMaterial(course: CourseSpec, slot: LinksSurfaceSlot, color: string, legacyRoughness: number) {
   if (!turfOn) return material.pbr({ color, roughness: legacyRoughness });
   const s = TURF_SURFACES[course.dressing.theme][slot];
   const mask = s.mask ? turfTexture(s.mask) : null;
-  const normal = s.normal && presentationTier === "high" ? turfTexture(s.normal) : null;
+  // 6.0 pass 2: the mown slots (first cut, fairway, fringe, green) take the engine's 6.0 grass-blade detail normal
+  // (`material.proceduralTextures.grass`, tiled per metre on the world-metre uv0) instead of the canvas blade tile; the
+  // canvas tile's steep relief tilted most texels away from the low sunrise key and read as dark grey-teal turf.
+  const grassNormal = GRASS_NORMAL[slot];
+  const normal = s.normal && presentationTier === "high" ? (s.normal.kind === "blades" && grassNormal ? material.proceduralTextures.grass(grassNormal) : turfTexture(s.normal)) : null;
   return material.physical({
-    color: mask && s.mask ? shade(color, MASK_COLOR_LIFT[s.mask.kind]) : color,
+    color: mask && s.mask ? shade(color, MASK_COLOR_LIFT[s.mask.kind] * (grassNormal ? GRASS_COLOR_LIFT : 1)) : grassNormal ? shade(color, GRASS_COLOR_LIFT) : color,
     roughness: s.roughness,
-    // 6.0 uplift (round 2): grass is not a mirror; at grazing view the full-strength sky IBL specular greyed the turf
-    ...(slot === "bunker" ? {} : { envMapIntensity: 0.6 }),
+    // 6.0 uplift (round 2): grass is not a mirror; at grazing view the full-strength sky IBL specular greyed the turf.
+    // Pass 2: 0.6 -> 0.8 lifts the shaded side of the blades with sky fill without the grey sheen.
+    ...(slot === "bunker" ? {} : { envMapIntensity: 0.8 }),
     ...(mask ? { texture: mask as any } : {}),
-    ...(normal && s.normal ? { normal: normal as any, normalScale: s.normal.scale } : {}),
+    ...(normal && s.normal ? { normal: normal as any, normalScale: grassNormal && s.normal.kind === "blades" ? 1 : s.normal.scale } : {}),
     ...(s.sheen > 0 ? { sheen: s.sheen, sheenRoughness: slot === "green" ? 0.44 : 0.58, sheenColor: shade(color, 1.38) } : {}),
     ...(s.clearcoat && s.clearcoat > 0 ? { clearcoat: s.clearcoat, clearcoatRoughness: s.clearcoatRoughness ?? 0.42 } : {})
   });

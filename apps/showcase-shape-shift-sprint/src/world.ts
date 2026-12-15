@@ -549,10 +549,13 @@ export function buildWorld(options: WorldOptions): World {
       // 6.0 uplift: production-strength contact shadow and GTAO (were 0.58 / 0.42) so the runner, walls, pickups and
       // floating islands sit in the scene; bloom low enough that the tokens, rims and morph bursts glow; a filmic grade
       // per Toybox World (patched on each milestone, see syncMilestoneWorld) and a plum vignette that frames the track.
-      .add(effects.contactShadows({ length: 0.5, thickness: 0.06, steps: 16, intensity: 1, lights: "sun" }))
-      .add(effects.ambientOcclusion({ name: "toybox ao", intensity: 1, radius: 1.2, falloff: 0.75 }))
-      .add(effects.cinematicBloom({ name: "bloom", threshold: 0.86, intensity: 0.55, radius: 0.48 }))
-      .add(effects.colorGrade({ name: "grade", contrast: 1.24, saturation: 1.22, ...TOYBOX_WORLDS[0]!.grade, lift: [-0.012, -0.012, -0.004], gain: [1.03, 1.0, 0.96] }))
+      // 6.0 pass 2: AO 1 -> 2.2 (6.0 takes intensity above 1 as an exponent on visibility, so the pillar bases, wall
+      // feet, island undersides and the runner's contact darken hard while the open deck stays bright), longer contact
+      // rays, bloom over the cream deck (0.86 bloomed the sunlit deck and sky into a soft veil) and a richer grade.
+      .add(effects.contactShadows({ length: 0.7, thickness: 0.06, steps: 16, intensity: 1, lights: "sun" }))
+      .add(effects.ambientOcclusion({ name: "toybox ao", intensity: 2.2, radius: 1.2, falloff: 0.75 }))
+      .add(effects.cinematicBloom({ name: "bloom", threshold: 0.98, intensity: 0.6, radius: 0.48 }))
+      .add(effects.colorGrade({ name: "grade", contrast: 1.3, saturation: 1.3, ...TOYBOX_WORLDS[0]!.grade, lift: [-0.012, -0.012, -0.004], gain: [1.03, 1.0, 0.96] }))
       .add(effects.vignette({ name: "vignette", intensity: 0.34, smoothness: 2, color: "#2d2346" }));
   } else if (post === "bloom") {
     builder.add(effects.cinematicBloom({ name: "bloom", threshold: 1.04, intensity: 0.26, radius: 0.38 }));

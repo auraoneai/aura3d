@@ -130,8 +130,13 @@ export function lutFields(g: VenueLook["grade"]): { lut?: string; lutIntensity: 
  */
 export function ssrFor(venueId?: string | null): { intensity: number; maxDistance: number } {
   const key = venueId ?? "hard";
-  return key === "grass" || key === "clay" ? { intensity: 0.08, maxDistance: 14 } : { intensity: 0.2, maxDistance: 18 };
+  // 6.0 pass 2: S3 now reads per-pixel roughness (the matte surrounds, stands and players no longer pick up the court's
+  // reflection), so the sealed acrylic courts take a broadcast-clear mirror of the floodlights and the athletes.
+  return key === "grass" || key === "clay" ? { intensity: 0.12, maxDistance: 14 } : { intensity: 0.45, maxDistance: 22 };
 }
+
+/** 6.0 pass 2: added to every venue row's vignette (boot chain and runtime venue switch alike). */
+export const VIGNETTE_LIFT = 0.08;
 
 /** Runtime post effect names (E-C `app.post.setEffect`). */
 export const POST_EFFECT = { bloom: "bloom", grade: "colorGrade", vignette: "vignette", volumetricFog: "volumetricFog", depthOfField: "depthOfField" } as const;
@@ -149,7 +154,8 @@ export function postEffects(venueId?: string | null, rig: Pick<BroadcastCameraRi
   const g = look.grade;
   return [
     effects.bloom({ intensity: g.bloom.intensity, threshold: g.bloom.threshold, radius: 0.6 }),
-    effects.vignette({ intensity: g.vignette, smoothness: 0.65 }),
+    // 6.0 pass 2: smoothness 2 (the 6.0 curve leaves the court centre alone) and a deeper broadcast frame.
+    effects.vignette({ intensity: g.vignette + VIGNETTE_LIFT, smoothness: 2 }),
     // TT-P3: the venue's authored .cube on top of the contrast / saturation / white-balance grade.
     effects.colorGrade({ contrast: g.contrast, saturation: g.saturation, temperature: g.temperature, tint: g.tint, ...lutFields(g) }),
     effects.contactShadows({ length: 0.6, thickness: 0.08, intensity: 1, lights: "sun" }),
@@ -157,7 +163,9 @@ export function postEffects(venueId?: string | null, rig: Pick<BroadcastCameraRi
     // screen-space reflection stage traces the courts. GU47 phase 7: `roughness` is the frame-wide surface roughness the S3
     // trace assumes (full strength at 0.35 or less, zero at 0.5; lane e6 section 1), so 0.5 zeroed every reflection
     // (SSR_ROUGHNESS_GATED). 0.3 lets it run; the venue row sets how strong it reads (sealed acrylic vs turf and clay).
-    effects.ambientOcclusion({ intensity: 1.3, radius: 0.9, falloff: 1 }),
+    // 6.0 pass 2: 1.3 -> 2.2 (above 1 the 6.0 GTAO takes intensity as an exponent): the stands' tiers, the umpire chair,
+    // benches and boards sit in hard contact while the open court stays clean.
+    effects.ambientOcclusion({ intensity: 2.2, radius: 0.9, falloff: 1 }),
     effects.screenSpaceReflections({ ...ssrFor(venueId), roughness: 0.3, thickness: 0.3 }),
     // TT-P2: long-lens DOF (the engine's tier resolution runs it at High / Ultra only; no stage on Medium or Low).
     effects.depthOfField({ focusDistance: dof.focusDistance, fStop: dof.fStop, focalLength: dof.focalLength })

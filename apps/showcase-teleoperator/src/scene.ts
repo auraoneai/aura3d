@@ -237,7 +237,9 @@ export function groundingNodes() {
     // 6.0 uplift: production-strength grounding: longer contact shadows and full-strength GTAO over a 2.6 m radius so cars,
     // kerbs, lamp posts and facade reveals sit in the street instead of floating on it.
     effects.contactShadows({ length: 0.9, thickness: 0.14, steps: 16, intensity: 1, lights: "shadowed" }),
-    effects.ambientOcclusion({ name: "grid ao", intensity: 1, radius: 2.6, falloff: 0.8, density: 0.64, color: "#05080d", multiBounce: false })
+    // 6.0 pass 2: AO intensity above 1 is an exponent on visibility in 6.0 (pass 1 was capped at 1): 2 deepens the kerbs,
+    // wheel arches, doorways and facade reveals without greying the open asphalt.
+    effects.ambientOcclusion({ name: "grid ao", intensity: 2, radius: 2.6, falloff: 0.8, density: 0.64, color: "#05080d", multiBounce: false })
   ];
 }
 
@@ -257,7 +259,8 @@ export function drizzleNodes(look: SkyLook, motionOk = true) {
  * every few frames costs six scene renders. The asphalt roughness (0.22) sits under the 0.4 fade so the road reflects;
  * cars and facades stay matte. One post stage, no scene draws; the post tiers drop it below High (PRD 6.4).
  */
-export const WET_SSR = { maxDistance: 28, roughness: 0.42, thickness: 0.28, intensity: 0.62 } as const;
+// 6.0 pass 2: 0.62 -> 0.85; SSR now reads per-pixel roughness, so only the damp asphalt (0.2 dusk, 0.22 night) mirrors.
+export const WET_SSR = { maxDistance: 32, roughness: 0.42, thickness: 0.28, intensity: 0.85 } as const;
 export function wetReflectionNodes(look: SkyLook) {
   // Marine dusk (asphalt roughness 0.30) and Sodium night (0.22 + drizzle) reflect sunset, sodium pools and beacons via SSR.
   if (!look.street.drizzle && look.street.asphalt.roughness >= 0.4) return [];
@@ -273,7 +276,7 @@ export function skyPost(look: SkyLook) {
   return [
     effects.bloom({ name: "grid bloom", intensity: look.bloom.intensity, threshold: look.bloom.threshold, radius: look.bloom.radius, knee: 0.55, clampLuminance: 18 }),
     effects.colorGrade({ name: "grid grade", contrast: g.contrast, saturation: g.saturation, temperature: g.temperature, tint: g.tint, ...(g.lift === undefined ? {} : { lift: g.lift }) }),
-    effects.vignette({ name: "grid vignette", intensity: look.vignette, smoothness: 0.65 }),
+    effects.vignette({ name: "grid vignette", intensity: look.vignette, smoothness: 2 }),
     effects.filmGrain({ name: "grid feed grain", intensity: look.grain, size: 1.4 })
   ] as const;
 }

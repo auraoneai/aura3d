@@ -1096,7 +1096,7 @@ export function buildWorld(options: WorldOptions): World {
       .add(effects.contactShadows({ ...post.contactShadows }))
       .add(effects.ambientOcclusion({ name: "ao", intensity: post.ao.intensity, radius: post.ao.radius, falloff: 0.8, multiBounce: false }))
       .add(effects.colorGrade({ name: "grade", contrast: post.grade.contrast, saturation: post.grade.saturation, temperature: post.grade.temperature, gain: post.grade.gain }))
-      .add(effects.vignette({ name: "vignette", intensity: post.vignette.intensity, color: post.vignette.color }))
+      .add(effects.vignette({ name: "vignette", intensity: post.vignette.intensity, color: post.vignette.color, smoothness: 2 }))
       .add(effects.antiAlias({ name: "aa", mode: post.antiAlias }))
       .add(effects.depthOfField({ name: "title-dof", focusDistance: dofFocus(0, 15, 18, { x: 0, y: 0.55, z: 0 }), fStop: post.dof.fStop, focalLength: post.dof.focalLength, maxBlur: post.dof.maxBlur }));
   }
