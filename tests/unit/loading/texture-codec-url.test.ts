@@ -57,3 +57,13 @@ it("R187-477 loads nested KTX2 URLs through the GPU registry, with progress, red
     expect(fetcher).toHaveBeenCalledTimes(1);
   } finally { await registry.disposeAsync(); }
 });
+
+it.each(["exr", "ktx2"])("cancels a pending %s codec import before starting the request", async extension => {
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  const controller = new AbortController();
+  const pending = texture.load("cancel." + extension, { signal: controller.signal });
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(fetcher).not.toHaveBeenCalled();
+});
