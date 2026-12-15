@@ -13,7 +13,8 @@ import { PHYSICAL_LOBE_MAP_BITS } from "../program/MaterialFeatures";
 import { QUALITY_TIERS } from "../contracts/quality";
 import { materialLobes, type MaterialFeatureContext, type MaterialLobeInput } from "../contracts/materialLobes";
 import type { MaterialLobe } from "../contracts/materialLobes";
-import { Texture } from "../Texture";
+import type { Texture } from "../Texture";
+import { isTextureInstance } from "../textures/TextureIdentity";
 import type { UniformValue } from "../RenderDevice";
 import type { PhysicalMapBinding, PhysicalMapSlot, PhysicalMaterialDescriptor, PhysicalFeatureSet } from "./PhysicalMaterial";
 
@@ -218,7 +219,7 @@ function computePhysicalFeatureSet(
 
 import { Sampler } from "../Sampler";
 import { isTextureBinding, TextureBinding } from "../TextureBinding";
-import { uvTransformMatrix } from "./features";
+import { uvTransformMatrix } from "./uvTransformMatrix";
 import { Material, type RenderState } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
 
@@ -466,7 +467,7 @@ const IDENTITY_TRANSFORM = { offset: [0, 0] as const, rotation: 0, scale: [1, 1]
 type LegacyTransform = { readonly offset?: readonly [number, number]; readonly scale?: readonly [number, number]; readonly rotation?: number };
 
 function resolveLegacyTexture(value: unknown): Texture | undefined {
-  if (value instanceof Texture) return value;
+  if (isTextureInstance(value)) return value;
   if (value instanceof TextureBinding) return value.texture ?? undefined;
   return undefined;
 }

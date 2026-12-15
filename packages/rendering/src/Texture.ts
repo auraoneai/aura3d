@@ -1,3 +1,4 @@
+import { registerTextureConstructor } from "./textures/TextureIdentity";
 import { textureStoragePixels } from "./textures/TextureColor";
 import { MipEdits, type MipBox } from "./textures/MipEdits";
 import { isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
@@ -164,6 +165,8 @@ export function getRenderTargetTextureOwner(texture: Texture): object | undefine
  * ```
  */
 export class Texture {
+  static { registerTextureConstructor(this); }
+
   public readonly width: number;
   public readonly height: number;
   public readonly dimension: TextureDimension;
