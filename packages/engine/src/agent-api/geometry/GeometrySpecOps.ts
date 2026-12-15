@@ -147,6 +147,14 @@ function elementCount(spec: AuraCustomGeometrySpec): number {
   return normalized.indices ? normalized.indices.length : normalized.vertexCount;
 }
 
+/** Changing the number of indices invalidates material slots. Preserve only the surviving draw interval. */
+export function setAuraGeometryIndex(spec: AuraCustomGeometrySpec, indices: AuraCustomGeometrySpec["indices"] | null): AuraCustomGeometrySpec {
+  const next = indices ?? [];
+  const source = spec.indices.length === next.length ? spec : clearAuraGeometryGroups(spec);
+  const result = defineAuraCustomGeometry({ ...source, indices: next });
+  return result.drawRange ? setAuraGeometryDrawRange(result, result.drawRange.start, result.drawRange.count) : result;
+}
+
 /** Append a material group: `count` indices (or vertices, when non-indexed) from `start`, drawn with slot `materialIndex`. */
 export function addAuraGeometryGroup(spec: AuraCustomGeometrySpec, start: number, count: number, materialIndex = 0): AuraCustomGeometrySpec {
   const total = elementCount(spec);

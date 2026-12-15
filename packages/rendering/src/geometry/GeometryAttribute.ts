@@ -15,7 +15,7 @@ import type { Geometry } from "../Geometry";
 import type { BufferUsageHint } from "../RenderDevice";
 import { VertexBuffer } from "../VertexBuffer";
 import {
-  CUSTOM_ATTRIBUTE_LOCATION_POOL,
+  defaultShaderLocation,
   VertexFormat,
   assignCustomAttributeLocations,
   customAttributeSemantic,
@@ -27,6 +27,10 @@ import {
   type VertexAttributeType,
   type VertexStreamDescriptor
 } from "../VertexFormat";
+
+export const TYPED_ARRAYS = {
+  float16: Uint16Array, float32: Float32Array, int8: Int8Array, uint8: Uint8Array, int16: Int16Array, uint16: Uint16Array, int32: Int32Array, uint32: Uint32Array
+} as const;
 
 /** Typed arrays an attribute can be created from; the array type selects the storage type. */
 export type GeometryAttributeData =
@@ -157,7 +161,7 @@ function encodeComponent(value: number, type: VertexAttributeType, normalized: b
   return Math.min(max, Math.max(min, roundHalfEven(scaled)));
 }
 
-function decodeComponent(raw: number, type: VertexAttributeType, normalized: boolean): number {
+export function decodeComponent(raw: number, type: VertexAttributeType, normalized: boolean): number {
   if (type === "float32" || type === "float16" || !normalized) return raw;
   const [min, max] = integerRange(type);
   return min < 0 ? Math.max(raw / max, -1) : raw / max;
@@ -310,25 +314,19 @@ export function layoutGeometryAttributes(records: readonly GeometryAttributeReco
     slotOf.set(record, slot);
   }
 
-  // Custom attributes take pooled shader locations by sorted name (the engine's convention). A geometry whose
-  // existing custom attributes use other locations keeps them, and new ones take the free pool entries.
-  const custom = records.filter((record) => isCustomAttributeSemantic(record.semantic));
-  const existing = custom.filter((record) => record.shaderLocation !== undefined);
-  const pooled = assignCustomAttributeLocations(existing.map((record) => record.name));
-  const followsPool = existing.every((record) => pooled.get(record.name) === record.shaderLocation);
-  const locations = new Map<string, number>();
-  if (followsPool) {
-    for (const [name, location] of assignCustomAttributeLocations(custom.map((record) => record.name))) locations.set(name, location);
-  } else {
-    const used = new Set(existing.map((record) => record.shaderLocation!));
-    const free = CUSTOM_ATTRIBUTE_LOCATION_POOL.filter((location) => !used.has(location));
-    for (const record of custom) {
-      if (record.shaderLocation !== undefined) { locations.set(record.name, record.shaderLocation); continue; }
-      const location = free.shift();
-      if (location === undefined) throw new Error("Geometry has no free shader location for another custom vertex attribute");
-      locations.set(record.name, location);
-    }
-  }
+  const custom = records.filter(record => isCustomAttributeSemantic(record.semantic));
+  const occupied = records.filter(record => !isCustomAttributeSemantic(record.semantic))
+    .map(record => record.shaderLocation ?? defaultShaderLocation(record.semantic));
+  const existing = custom.filter(record => record.shaderLocation !== undefined);
+  const capacity = Math.max(16, records.length, ...records.map(record => (record.shaderLocation ?? 0) + 1));
+  const pooled = assignCustomAttributeLocations(existing.map(record => record.name), { occupied, maxVertexAttributes: capacity });
+  const pinned = existing.every(record => pooled.get(record.name) === record.shaderLocation) ? [] :
+    existing.filter(record => !occupied.includes(record.shaderLocation!));
+  const locations = new Map(pinned.map(record => [record.name, record.shaderLocation!]));
+  const fresh = custom.filter(record => !locations.has(record.name));
+  for (const [name, location] of assignCustomAttributeLocations(fresh.map(record => record.name), {
+    occupied: [...occupied, ...locations.values()], maxVertexAttributes: capacity
+  })) locations.set(name, location);
 
   const slots = [...streamInfo.keys()].sort((a, b) => a - b);
   const descriptors: VertexAttributeDescriptor[] = [];
@@ -551,6 +549,21 @@ export class GeometryAttribute {
     const lastElementBytes = partial ? values.length * componentBytes : attribute.byteLength;
     this.cachedBuffer!.markUpdateRange(start, (elements - 1) * this.cachedStride + lastElementBytes);
     return this;
+  }
+
+  /** Copy packed storage without conversion, preserving integer IDs, normalized bytes and binary16 bits. */
+  toTypedArray() {
+    const attribute = this.resolve();
+    const buffer = this.cachedBuffer!;
+    const size = attribute.byteLength;
+    const result = new TYPED_ARRAYS[attribute.type](buffer.vertexCount * attribute.components);
+    const packed = new Uint8Array(result.buffer);
+    const source = new Uint8Array(buffer.data);
+    for (let i = 0; i < buffer.vertexCount; i++) {
+      const start = i * this.cachedStride + attribute.offset;
+      packed.set(source.subarray(start, start + size), i * size);
+    }
+    return result;
   }
 
   /** Copy the attribute out as a packed array of shader-visible values, `itemSize` per element. */

@@ -36,7 +36,9 @@ export function applyMorphTargets(
     );
     result.drawRange = geometry.drawRange;
     result.groups = geometry.groups;
+    const poseBounds = result.bounds;
     result.morphTargets = geometry.morphTargets;
+    result.bounds = poseBounds;
     return result;
   } catch (error) {
     // Once constructed, Geometry owns its buffer retains. Before that point

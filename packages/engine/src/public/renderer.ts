@@ -21,7 +21,7 @@ export { Geometry, Material, PBRMaterial, UnlitMaterial, TexturedPBRMaterial, Te
 export type { RenderMaterial } from "@aura3d/rendering";
 // Named vertex attributes on Geometry: the attribute view, its source description and the upload statistics.
 export { GeometryAttribute } from "@aura3d/rendering";
-export type { BoundingSphere3, BufferUploadStats, BufferUsageHint, GeometryAttributeData, GeometryAttributeSource, GeometryJSON } from "@aura3d/rendering";
+export type { BoundingSphere3, BufferUploadStats, BufferUsageHint, GeometryAttributeData, GeometryAttributeSource, GeometryJSON, ObjectLoaderGeometryJSON } from "@aura3d/rendering";
 // The buffers a Geometry is built from, and the in-memory device used to check uploads without a GPU.
 export { BufferUploadCounter, IndexBuffer, MockRenderDevice, VertexBuffer, VertexFormat } from "@aura3d/rendering";
 export type { SceneNodeJSON, SceneNodeEvent, SceneNodeEventMap, SceneNodeListener } from "@aura3d/scene";
