@@ -14,10 +14,12 @@ const steel = (color: string, roughness = 0.53) => material.pbr({ color, roughne
 const glow = (color: string, intensity = 1.4) => material.emissive({ color, emissive: color, emissiveIntensity: intensity });
 const surfaces = {
   frame: steel("#152e38"), floor: steel("#233a46", 0.43), ledge: steel("#364d56"), black: steel("#0d1d26"),
+  // Standing water on the walkway: a dark clearcoated film, the only genuinely wet surface on the deck.
+  puddle: material.pbr({ color:"#060d12", roughness:0.1, metalness:0, clearcoat:1, clearcoatRoughness:0.03, envMapIntensity:0.32 }),
   crane: steel("#72412f"), stripe: steel("#996531"), roof: steel("#223a43"),
-  gateAmber: material.emissive({ color:"#9b3905", emissive:"#ff5406", emissiveIntensity:0.72 }),
-  sodium: glow("#ffab56"), ice: glow("#94dfec", 0.94), darkWindow: glow("#426979", 0.20),
-  red: glow("#ef5d3d"), distant: material.pbr({color:"#112431",roughness:0.94,metalness:0.05})
+  gateAmber: material.emissive({ color:"#9b3905", emissive:"#ff3d00", emissiveIntensity:1.1 }),
+  sodium: glow("#ffab56", 2), ice: glow("#94dfec", 1.5), darkWindow: glow("#426979", 0.20),
+  red: glow("#ef5d3d", 2.4), distant: material.pbr({color:"#112431",roughness:0.94,metalness:0.05})
 };
 
 export function buildStage() {
@@ -25,7 +27,8 @@ export function buildStage() {
     .add(sky.gradient({name:"blue hour over the terminal",zenith:"#07121f",horizon:"#213848",ground:"#0e1921",captureEnvironment:false,affectsFog:false}))
     .camera(camera.perspective({ position: portraitEye, target: portraitAim, near: 0.09, far: 170, fov: 40 }))
     .add(environments.hdri({ name: "dockside steel reflections", texture: assets.studio, background: false, rotation: 1.2, intensity: 0.40 }))
-    .add(lights.key({ position: [-3.5, 5, 4], target: [0, 1, -2], color: "#bfdef6", intensity: 1.12 }))
+    .add(lights.key({ position: [-3.5, 5, 4], target: [0, 1, -2], color: "#bfdef6", intensity: 1.12,
+      shadow: { filter: "pcss", lightSize: 0.6, softness: 1.5, bias: 0.0015, contactHardening: true } }))
     .add(lights.directional({ position: [4, 3.5, -4], target: [0, 1, 0], color: "#ff9d5c", intensity: 1.54 }))
     .add(lights.point({ name:"dispatch booth key",position:[-1.65,2.65,2.2],color:"#b4e1ff",intensity:2.4,distance:5.5 }))
     .add(lights.point({name:"courier shoulder kicker",position:[1.65,2.2,-0.9],color:"#ff9451",intensity:2.7,distance:4.5}))
@@ -34,9 +37,12 @@ export function buildStage() {
     .add(lights.spot({name:"courier port rim",position:[-1.25,2.45,0.85],target:[0,1.08,0],
       angle:0.53,penumbra:0.63,distance:3.8,color:"#9bdcff",intensity:11,shadow:false})
       .runtime(game.runtimeNode("courier-rim")))
-    .add(effects.contactShadows({length:0.21,thickness:0.08,steps:8,intensity:0.58,lights:"sun"}))
+    .add(effects.contactShadows({length:0.24,thickness:0.08,steps:12,intensity:0.85,lights:"sun"}))
+    .add(effects.ambientOcclusion({ name: "deck and gantry occlusion", intensity: 0.9, radius: 0.6, density: 0.75, falloff: 0.7 }))
     .add(effects.fog({ name: "salt haze", mode: "linear", color: "#1a303e", near: 13, far: 88, maxOpacity: 0.72, affectsBackground: false }))
-    .add(effects.cinematicBloom({ name: "halation on port signals", intensity: 0.11, threshold: 1.15, radius: 2 }))
+    .add(effects.bloom({ name: "halation on port signals", intensity: 1, threshold: 0.5, knee: 0.5, scatter: 0.8, antiBlowout: false }))
+    .add(effects.colorGrade({ name: "night-shift grade", contrast: 1.06, saturation: 1.14, vibrance: 0.18 }))
+    .add(effects.vignette({ intensity: 0.2, smoothness: 0.6 }))
     .add(effects.antiAlias({ mode: "fxaa" }))
     .add(model(assets.courier, { name: "Ember Courier", scaleMode: "world", castShadow: true, receiveShadow: true })
       .scale(1.92).runtime(game.runtimeNode("courier", { tags: ["player"] })));
@@ -63,6 +69,9 @@ export function buildStage() {
       if (i%2===0) plate("ice",side*3.75,0.017,z,0.12,0.02,0.58);
     }
   }
+  // Standing water pools on the walkway plates catch the sodium lamps and gate beacons.
+  for (const [x,z,w,d] of [[-0.9,4.2,1.1,0.7],[0.75,1.3,0.8,1.2],[-0.55,-3.4,1.3,0.9],[0.95,-8.6,0.9,1.4],[-0.8,-11.8,1.2,0.8],
+    [0.6,-17.6,1.4,1],[-0.95,-20.4,0.8,1.3],[0.7,-26.8,1.1,0.9]] as const) plate("puddle",x,0.002,z,w,0.004,d);
   // Tubular refinery stacks with flanged bands and pairs of riveted storage silos.
   for (let i=0; i<16; i++) {
     const side = i%2 ? 1 : -1;
