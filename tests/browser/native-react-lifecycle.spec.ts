@@ -521,6 +521,27 @@ async function expectRetired(page: Page): Promise<Snapshot> {
   return settled;
 }
 
+async function awaitReactMount(page: Page, field: "readyCount" | "readyProofs"): Promise<void> {
+  try {
+    await expect.poll(async () => {
+      const state = await snapshot(page);
+      return field === "readyProofs" ? state.readyProofs.length : state.readyCount;
+    }).toBe(1);
+  } catch (error) {
+    const state = await snapshot(page).catch(String);
+    const gl = await page.evaluate(() => {
+      const context = document.createElement("canvas").getContext("webgl2");
+      if (!context) return "unavailable";
+      const debug = context.getExtension("WEBGL_debug_renderer_info");
+      const renderer = context.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER);
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      return renderer;
+    }).catch(String);
+    console.error("React mount failed", JSON.stringify({ field, gl, state }));
+    throw error;
+  }
+}
+
 async function invoke(page: Page, action: "update" | "retry" | "unmount" | "remount" | "dispatchDetached"): Promise<void> {
   await page.evaluate(async (name) => {
     await (window as unknown as { __auraReactTest: BrowserHarness }).__auraReactTest[name]();
@@ -529,6 +550,12 @@ async function invoke(page: Page, action: "update" | "retry" | "unmount" | "remo
 
 test.describe("packed React adapter hydration and lifecycle", () => {
   test.setTimeout(180_000);
+  test.beforeEach(({ page }) => {
+    page.on("pageerror", error => console.error("React page error", error.message));
+    page.on("console", entry => {
+      if (entry.type() === "error") console.error("React browser error", entry.text().slice(0, 1000));
+    });
+  });
 
   for (const major of [18, 19] as const) {
     test(`React ${major}: server render, hydrate, Suspense, input, retry and cleanup`, async ({ page }) => {
@@ -547,7 +574,7 @@ test.describe("packed React adapter hydration and lifecycle", () => {
       try {
         await page.goto(server.origin, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest));
-        await expect.poll(async () => (await snapshot(page)).readyProofs.length).toBe(1);
+        await awaitReactMount(page, "readyProofs");
         await expect.poll(async () => (await snapshot(page)).frameCount).toBeGreaterThan(3);
         const initial = await snapshot(page);
         expect(initial.version).toBe(consumer.reactVersion);
@@ -657,7 +684,7 @@ test.describe("packed React adapter hydration and lifecycle", () => {
         await expect(page.locator("[data-fallback]")).toHaveCount(2);
         await page.waitForFunction(() => Boolean((window as unknown as { __auraReactTest?: unknown }).__auraReactTest));
         await expect.poll(async () => (await snapshot(page)).calls.shared).toBe(1);
-        await expect.poll(async () => (await snapshot(page)).readyCount).toBe(1);
+        await awaitReactMount(page, "readyCount");
         expect((await snapshot(page)).hydrationReusedCanvas).toBe(true);
         await page.evaluate(() => (window as unknown as { __auraReactTest: BrowserHarness }).__auraReactTest.resolve("shared"));
         await expect(page.locator("[data-fallback]")).toHaveCount(0);
