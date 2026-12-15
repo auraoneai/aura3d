@@ -385,7 +385,8 @@ describe("WP23: 120-frame p95 policy vs 90-frame trimmed-mean governor compariso
 
   it("prevents quality oscillation via ceiling lock on repeated overload traces and distinguishes CPU-bound ineffective steps", () => {
     // CPU-bound constant 21 ms regardless of rung: trimmed-mean reverts as ineffective and halts descent; p95-120 logs all 4 steps.
-    const cpuBound = openLoopSamples(1500, () => 21);
+    // The CPU body is the whole frame: a frame with a light CPU body is GPU-bound and skips past the ineffective rung.
+    const cpuBound = openLoopSamples(1500, () => 21).map((sample) => ({ ...sample, cpuBodyMs: sample.rafDeltaMs }));
     const cmp = compareRuntimeQualityPolicies(cpuBound, { mountTier: "high", targetFrameMs: 16.67, warmupFrames: 0, warmupMs: 0 });
     expect(cmp.trimmedMean90.descentHalted).toBe(true);
     expect(cmp.trimmedMean90.ineffective.length).toBe(1);
