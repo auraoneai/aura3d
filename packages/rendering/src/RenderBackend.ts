@@ -6,7 +6,7 @@ import type { WebGPULike } from "./WebGPUDevice";
 import type { TextureBudgetPolicy } from "./textures/TextureBudget";
 
 /**
- * MAX_TEXTURE_SIZE of the canvas's WebGL2 context (4096 when unavailable).
+ * MAX_TEXTURE_SIZE of the canvas's WebGL2 context (defaults to 4096 if the query fails).
  * Lives in the device owner file so callers never touch getContext
  * themselves (single-renderer gate). Moved from the engine's deleted
  * safe-basic webglRuntime in Live Fix E6.

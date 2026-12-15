@@ -8,7 +8,7 @@ import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flag
 import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
-import { warmBankHall } from "./hall-warmup";
+import { prepareBankHall } from "./hall-warmup";
 import { buildBankScene, BALL_DIAMETER, LAMP_NODE } from "./scene";
 import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
 import { DRAG_DEG_PER_PX, FINE_AIM_SCALE, createBankCamera, rayToPlane, type CameraInputs, type CameraPhase } from "./camera-rig";
@@ -845,25 +845,16 @@ syncHud();
 publishEvidence();
 void bankShotGame.ready().then(async () => {
   if (bankShotGame.runtime.disposed) return;
-  const camera = app.camera;
-  if (camera && app.backend === "webgl2") {
+  if (app.camera) {
     const { runtime } = bankShotGame;
     const wasRunning = runtime.running;
     const lampVisible = !lampHidden;
     warmingHall = true;
     if (wasRunning) runtime.pause();
     try {
-      // A first submission can skip pending WebGL programs. Let the renderer
-      // finish them before the wide and close views bind textures and VAOs.
-      setLampVisible(true);
-      await app.precompile?.();
+      await prepareBankHall(app, () => runtime.disposed, viewAspect(), bankCamera.pose, lampVisible, setLampVisible,
+        ["cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"].map(handle));
       if (runtime.disposed) return;
-      warmBankHall(viewAspect(), bankCamera.pose, lampVisible, (pose, showLamp) => {
-        setLampVisible(showLamp);
-        camera.setPose(pose);
-        app.cutCamera?.();
-        app.step(0);
-      }, ["cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"].map(handle));
     } catch (error) {
       if (!runtime.disposed) throw error;
       return;

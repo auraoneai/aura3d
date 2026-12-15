@@ -1,4 +1,4 @@
-import type { AuraRuntimeNodeHandle } from "@aura3d/engine";
+import type { AuraApp, AuraRuntimeNodeHandle } from "@aura3d/engine";
 import type { CameraPoseOut } from "./camera-rig";
 
 // The playing camera sees only part of the room. Submit the entire hall once
@@ -33,4 +33,29 @@ export function warmBankHall(
     }
     draw(playingPose, lampVisible);
   }
+}
+
+// Both WebGPU and WebGL2 upload only visible meshes. Compile first while the
+// game clock is paused, then submit the warm views and restore the camera
+// in a single task so the browser never presents the temporary views.
+export async function prepareBankHall(
+  app: Pick<AuraApp, "camera" | "cutCamera" | "precompile" | "step">,
+  disposed: () => boolean,
+  aspect: number,
+  playingPose: CameraPoseOut,
+  lampVisible: boolean,
+  setLampVisible: (visible: boolean) => void,
+  guides: Parameters<typeof warmBankHall>[4]
+): Promise<void> {
+  const camera = app.camera;
+  if (!camera || disposed()) return;
+  setLampVisible(true);
+  await app.precompile?.();
+  if (disposed()) return;
+  warmBankHall(aspect, playingPose, lampVisible, (pose, showLamp) => {
+    setLampVisible(showLamp);
+    camera.setPose(pose);
+    app.cutCamera?.();
+    app.step(0);
+  }, guides);
 }
