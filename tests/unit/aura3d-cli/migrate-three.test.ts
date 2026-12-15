@@ -289,7 +289,7 @@ renderer.render(world, cam);
 
     // lights + fog
     expect(code).toContain(`lights.directional({ color: "#ffffff", intensity: 2.2 })`);
-    expect(code).toContain("lights.ambient(");
+    expect(code).toContain(`const hemi = lights.hemisphere({ skyColor: "#87ceeb", groundColor: "#362d1f", intensity: 0.6 });`);
     expect(code).toContain(`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120, depth: "view", interpolation: "smooth" })`);
 
     // geometry / material / instancing

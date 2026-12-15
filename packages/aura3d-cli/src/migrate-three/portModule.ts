@@ -40,6 +40,8 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
   const direct = new Map<string, string>();
   const namespaces = new Set<string>();
+  const excludedImports = new Map<string, ts.ImportSpecifier>();
+  const excludedLoaders = new Map<string, string>();
   const imports: ts.ImportDeclaration[] = [];
   const rows: MigrateRow[] = [];
   const lineOf = (n: ts.Node) => file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1;
@@ -63,7 +65,10 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
     if (ts.isNamespaceImport(binding)) namespaces.add(binding.name.text);
     else for (const element of binding.elements) {
       if (element.isTypeOnly) reject(element, element.name.text, "Port this type separately.");
-      direct.set(element.name.text, (element.propertyName ?? element.name).text);
+      const imported = (element.propertyName ?? element.name).text;
+      const name = s.moduleSpecifier.text === "three/tsl" && imported === "compute" ? "ComputeNode" : imported;
+      direct.set(element.name.text, name);
+      if (threeMappingFor(name)?.mapping === "none") excludedImports.set(name, element);
     }
   }
   function checkDependencies(n: ts.Node): void {
@@ -94,6 +99,22 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
   };
   function visit(node: ts.Node): void {
     if (ts.isImportDeclaration(node) && imports.includes(node)) return;
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const invoked = identify(callee);
+      if (invoked === "ComputeNode" || invoked === "compute") {
+        reject(callee, "ComputeNode", "Migrate the compute kernel separately.");
+        return;
+      }
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "load") {
+        const receiver = callee.expression;
+        const name = ts.isNewExpression(receiver) ? identify(receiver.expression)
+          : ts.isIdentifier(receiver) ? excludedLoaders.get(receiver.text) : undefined;
+        if (name && threeMappingFor(name + ".load")?.mapping === "none") {
+          reject(callee.name, name + ".load", "Preserve callback behavior when migrating this loader.");
+        }
+      }
+    }
     if (ts.isIdentifier(node)) {
       const owner = node.parent;
       if ((ts.isPropertyAccessExpression(owner) && owner.name === node) || (ts.isPropertyAssignment(owner) && owner.name === node)) return;
@@ -106,6 +127,13 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
       if (name) {
         const adapter = constructorPort(name);
         const row = threeMappingFor(name);
+        if (row?.mapping === "none") {
+          if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
+            excludedLoaders.set(node.parent.name.text, name);
+          }
+          reject(node, name, "This construct requires a manual port.");
+          return;
+        }
         let call: ts.NewExpression | ts.CallExpression = node;
         let raw = node.arguments ? source.slice(node.arguments.pos, node.arguments.end).trim() : "";
         if (name === "LineGeometry" || name === "LineSegmentsGeometry") {
@@ -122,6 +150,11 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
         // Never fold a local class with the same spelling as a Three.js class.
         function verifyNested(n: ts.Node): void {
           if (ts.isNewExpression(n) && n !== node) {
+            const imported = identify(n.expression);
+            if (imported && threeMappingFor(imported)?.mapping === "none") {
+              reject(n, imported, "Migrate this nested construct separately.");
+              return;
+            }
             const spelling = n.expression.getText(file);
             if ((spelling.startsWith("THREE.") || direct.has(spelling) ||
                 /^(?:Vector[23]|WebGLCubeRenderTarget|SphericalHarmonics3|BufferGeometry|Float32BufferAttribute|Line(?:Segments)?Geometry|(?:LineBasic|Line|Sprite|Points)Material)$/.test(spelling)) &&
@@ -169,6 +202,10 @@ export function portThreeModule(source: string, filename = "module.ts"): Migrate
     ts.forEachChild(node, visit);
   }
   visit(file);
+  // A valid constructor elsewhere must never erase an excluded add-on import.
+  for (const [name, element] of excludedImports) {
+    if (!rows.some(row => row.construct === name)) reject(element, name, "Review this import before removing it.");
+  }
   for (const ref of uses) {
     const obj = transferred.get(ref.text);
     if (!obj) continue;
