@@ -12,12 +12,23 @@ export function cameraEye(aspect:number):Point {
   return [cameraTarget[0]+distance*.20,cameraTarget[1]+distance*.36,cameraTarget[2]+distance*.91];
 }
 const enamel=material.pbr({color:'#c6d6d6',roughness:.44,metalness:.30});
-const steel=material.pbr({color:'#829a9e',roughness:.36,metalness:.68});
-const frame=material.pbr({color:'#293e43',roughness:.37,metalness:.54});
+// The fixture plate is fly-cut steel; the fixture tops and mullions are brushed steel with anisotropic
+// highlights along the grain.
+const plate=material.pbr({color:'#7f9599',roughness:.46,metalness:.62});
+const steel=material.brushedMetal({color:'#8ea3a7',roughness:.34,metalness:.8,anisotropy:.6});
+// Cast frames and fixture paint: powder-coated metal under a satin clearcoat.
+const frame=material.pbr({color:'#293e43',roughness:.42,metalness:.38,clearcoat:.55,clearcoatRoughness:.16});
 const slot=material.pbr({color:'#193337',roughness:.65,metalness:.12});
-const teal=material.pbr({color:'#26ada1',roughness:.34,metalness:.32});
-const ink=material.pbr({color:'#f0b854',roughness:.4,metalness:.25});
-const pathMat=material.pbr({color:'#50ebca',emissive:'#29b894',emissiveIntensity:.33,roughness:.41});
+const teal=material.pbr({color:'#26ada1',roughness:.3,metalness:.2,clearcoat:.8,clearcoatRoughness:.08});
+const ink=material.pbr({color:'#f0b854',roughness:.34,metalness:.18,clearcoat:.8,clearcoatRoughness:.08});
+const pathMat=material.pbr({color:'#50ebca',emissive:'#29b894',emissiveIntensity:1.6,roughness:.41});
+const safety=(color:string,intensity:number)=>material.pbr({color:'#1a1f20',emissive:color,emissiveIntensity:intensity,roughness:.25});
+// The robot GLBs: clearcoated powder coat and enclosures, polished stainless joints.
+const robotMaterials=[
+  {target:['Ceramic ivory powder coat','Signal orange cast enclosure'],clearcoat:.85,clearcoatRoughness:.09,envMapIntensity:1.25},
+  {target:'Machined stainless steel',roughness:.18,envMapIntensity:1.45},
+  {target:'Graphite anodized alloy',roughness:.3,envMapIntensity:1.2}
+];
 function box(name:string,position:Point,size:Point,mat=frame) {
   return primitives.box({name,position,size,material:mat,receiveShadow:true,castShadow:true});
 }
@@ -29,7 +40,7 @@ function robot() {
   const pose=solve(home)!;
   const offsets=[.12,.19,.55,.42,.09,.08];
   function mesh(key:keyof Omit<typeof assets,'studio'>) {
-    return model(assets[key],{name:'Relay '+key,scaleMode:'world',castShadow:true,receiveShadow:true});
+    return model(assets[key],{name:'Relay '+key,scaleMode:'world',castShadow:true,receiveShadow:true,materialOverrides:robotMaterials});
   }
   let children:AuraNodeInput[]=(['jawL','jawR'] as const).map((key,i)=>
     group(key,[mesh(key)],{position:[(i?-1:1)*.047,.07,0]}).runtime(mut(key)));
@@ -59,13 +70,14 @@ export const pathPoints=(p:Point,d:Point)=>{
 export function buildWorkcell(eye:Point) {
   const world=scene().background('#99b1b4').camera(camera.perspective({position:eye,target:cameraTarget,fov,near:.03,far:35}))
     .add(environments.hdri({name:'Workshop daylight',texture:assets.studio,intensity:.85,rotation:.76,background:false}))
-    .add(lights.key({name:'High left softbox',position:[-2.2,3.8,2.6],target:[0,.35,0],intensity:2.0,color:'#fff2de'}))
+    .add(lights.key({name:'High left softbox',position:[-2.2,3.8,2.6],target:[0,.35,0],intensity:2.0,color:'#fff2de',
+      shadow:{filter:'pcss',lightSize:.35,softness:1.4,bias:.0015,contactHardening:true}}))
     .add(lights.directional({name:'Window rim',position:[1.7,2,-2],target:[0,.5,0],color:'#b7f4ee',intensity:1.65}))
     .add(lights.rectArea({name:'Tooling face fill',position:[1,1.6,1.5],target:[0,.25,0],width:2,height:.7,intensity:1.6,color:'#ecf5f5'}))
     .add(box('Architectural floor',[0,-.86,0],[14,.1,12],enamel))
     .add(box('Back wall',[0,1.7,-2.35],[10,5,.12],enamel))
     .add(box('Ribbed bed casting',[0,-.115,.10],[2.72,.21,1.85],frame))
-    .add(box('Machined fixture plate',[0,-.013,.1],[2.70,.026,1.83],steel))
+    .add(box('Machined fixture plate',[0,-.013,.1],[2.70,.026,1.83],plate))
     .add(box('Front edge extrusion',[0,-.07,1.027],[2.72,.028,.022],steel))
     .add(box('Lower cabinet',[0,-.50,.1],[2.57,.62,1.72],enamel));
   for(const x of [-.87,0,.87]) {
@@ -82,7 +94,16 @@ export function buildWorkcell(eye:Point) {
     world.add(box('Glazing sill',[x+.68,.06,-1.52],[1.34,.045,.07],frame));
     world.add(box('Glass horizon etching',[x+.68,.66,-1.53],[1.28,.009,.01],enamel));
     world.add(box('Glazing header',[x+.68,1.57,-1.52],[1.34,.06,.07],frame));
-    world.add(box('Clerestory light',[x+.68,1.65,-1.70],[1.18,.035,.06],material.pbr({color:'#f3f6ea',emissive:'#d8efe6',emissiveIntensity:.7})));
+    world.add(box('Clerestory light',[x+.68,1.65,-1.70],[1.18,.035,.06],material.pbr({color:'#f3f6ea',emissive:'#d8efe6',emissiveIntensity:2.4})));
+  }
+  // Safety: a stack light on the rear-left bed corner (green = running) and light-curtain posts at the front.
+  const stack:[string,number][]=[['#22ff66',3],['#ffb02e',.25],['#ff3b2f',.2]];
+  world.add(primitives.cylinder({name:'Stack light mast',position:[-1.24,.16,-.72],size:[.028,.32,.028],material:frame,castShadow:true}));
+  stack.forEach(([color,intensity],i)=>world.add(primitives.cylinder({name:'Stack light lens',position:[-1.24,.36+i*.07,-.72],
+    size:[.07,.06,.07],material:safety(color,intensity),castShadow:false})));
+  for(const x of [-1.3,1.3]) {
+    world.add(box('Light curtain post',[x,.2,.99],[.05,.42,.05],frame));
+    world.add(box('Light curtain emitter',[x-Math.sign(x)*.027,.2,.99],[.006,.36,.022],safety('#ff4a1c',2.6)));
   }
   world.add(robot()).add(nest('pick',pickDefault)).add(nest('drop',dropDefault));
   world.add(group('Machined transfer blank',[
@@ -92,5 +113,11 @@ export function buildWorkcell(eye:Point) {
   ],{position:pickDefault}).runtime(mut('part')));
   pathPoints(pickDefault,dropDefault).forEach((position,i)=>world.add(primitives.sphere({
     name:'Programmed trajectory',position,size:.012,material:pathMat}).runtime(mut('path-'+i))));
-  return world.add(effects.antiAlias({mode:'fxaa'}));
+  return world
+    .add(effects.contactShadows({length:.12,thickness:.04,steps:12,intensity:.85}))
+    .add(effects.ambientOcclusion({name:'Fixture and joint occlusion',intensity:1.05,radius:.32,density:.85,falloff:.7}))
+    .add(effects.bloom({name:'Safety and path light bloom',intensity:.45,threshold:.85,knee:.35,scatter:.65}))
+    .add(effects.colorGrade({name:'Clean industrial grade',contrast:1.1,saturation:1.04,vibrance:.1,temperature:-.03}))
+    .add(effects.vignette({intensity:.18,smoothness:.6}))
+    .add(effects.antiAlias({mode:'fxaa'}));
 }

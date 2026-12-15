@@ -26,7 +26,10 @@ Object.assign(window, { __auraShowcase: state, __a3dWowRuntime: state });
 async function openDeck() {
   const game = createGame({
     id: "ember-courier", target: viewport, scene: buildStage, renderer: { backend: "webgl2" },
-    pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1, dither: true },
+    pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1.12, dither: true },
+    // Only the standing water is wet: frame-wide screen-space reflections would make the dry steel deck read wet
+    // at the chase camera's grazing angle, so the clearcoated pools reflect through their own material instead.
+    effects: { screenSpaceReflections: false },
     input: { actions: { forward:["KeyW","ArrowUp"], back:["KeyS","ArrowDown"], left:["KeyA","ArrowLeft"],
       right:["KeyD","ArrowRight"], dash:["Space","ShiftLeft"], restart:["KeyR"] }, bufferMs: 150 },
     touch: { preset: "dpad-2btn", bindings: { "stick.up":"forward", "stick.down":"back", "stick.left":"left", "stick.right":"right", jump:"dash" } }
