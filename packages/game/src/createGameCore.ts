@@ -919,7 +919,7 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
       // case GameAppRuntime releases its own loop on the same terminal event.
       if (!hostDisposing) {
         attempt(() => { pending.push(Promise.resolve(app.disposeAsync())); });
-        if (!runtime.disposed) attempt(() => runtime.dispose());
+        attempt(() => runtime.dispose());
       }
       attempt(() => {
         if (soundGlobal === undefined || typeof window === "undefined") return;

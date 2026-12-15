@@ -1524,7 +1524,7 @@
         },
         {
           "path": "packages/game/src/createGameCore.ts",
-          "sha256": "bb810ad678e3f427dfaaaa190e3ed9be07a7e4a09c5c5b1eefc16411ff979dd0"
+          "sha256": "9b720240b055aed88b780859eb2210ea40fa279bc5e13b89dcd9e57662aa0562"
         },
         {
           "path": "packages/game/src/touch/TouchControls.ts",
