@@ -130,7 +130,12 @@ export interface BunkerLookRow {
   /** BZ-02 / WP-11: fog colour at 30% of the lamp value, plus tight dark-slate linear corridor bounds (`near >= 38, far >= 150`). */
   readonly fog: { readonly color: string; readonly density: number; readonly near: number; readonly far: number; readonly slateColor: string };
   readonly environmentIntensity: number;
-  /** Linear output exposure and the grade's white balance per floor (E-C temperature / tint, [-1, 1]). */
+  /**
+   * Per-floor grade exposure (a linear multiplier on the colour grade, applied at boot and by every floor change) and the
+   * grade's white balance per floor (E-C temperature / tint, [-1, 1]). 6.0 pass 2: the floors were not balanced under the
+   * 6.0 AO and the darker slab: at each floor's reference view F6 measured ~45% under F1/F2/F5 and F3 ~20% under, so F6
+   * and F3 carry the lift; the rest stay at 1.
+   */
   readonly exposure: number;
   readonly grade: { readonly temperature: number; readonly tint: number };
   /** BZ-20: the fixed reference viewpoint `?floor=` boots at (cell centre, yaw in degrees; yaw 90 looks down +x). */
@@ -206,7 +211,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [3, 2], target: [8, 2], drop: 0.25, intensity: 24, distance: 18, angleDeg: 30, penumbra: 0.45 },
     fill: { cell: [18, 14], target: [19, 14], drop: 0.25, intensity: 11, distance: 11, angleDeg: 42, penumbra: 0.6 },
     fixtures: { intensity: 2.4, distance: 7.5, height: "ceiling", flicker: 0 },
-    fogDensity: 0.009, environmentIntensity: 0.07, exposure: 0.98, grade: { temperature: 0.12, tint: 0 },
+    fogDensity: 0.009, environmentIntensity: 0.07, exposure: 1, grade: { temperature: 0.12, tint: 0 },
     reference: { cell: [1, 1], yawDeg: 90, pitchDeg: -2 }
   }),
   row({
@@ -215,7 +220,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [11, 2], target: [16, 2], drop: 0.25, intensity: 22, distance: 18, angleDeg: 30, penumbra: 0.45 },
     fill: { cell: [18, 14], target: [19, 14], drop: 0.25, intensity: 10, distance: 11, angleDeg: 42, penumbra: 0.6 },
     fixtures: { intensity: 2.2, distance: 7.5, height: "ceiling", flicker: 0 },
-    fogDensity: 0.01, environmentIntensity: 0.09, exposure: 0.98, grade: { temperature: -0.08, tint: -0.04 },
+    fogDensity: 0.01, environmentIntensity: 0.09, exposure: 1, grade: { temperature: -0.08, tint: -0.04 },
     reference: { cell: [8, 2], yawDeg: 90, pitchDeg: -6 }
   }),
   row({
@@ -224,7 +229,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [3, 2], target: [8, 2], drop: 0.25, intensity: 23, distance: 18, angleDeg: 30, penumbra: 0.45 },
     fill: { cell: [17, 14], target: [17, 13], drop: 0.25, intensity: 10, distance: 11, angleDeg: 42, penumbra: 0.6 },
     fixtures: { intensity: 2.6, distance: 7.5, height: "grate", flicker: 0.12 },
-    fogDensity: 0.0095, environmentIntensity: 0.05, exposure: 0.98, grade: { temperature: 0.18, tint: 0.02 },
+    fogDensity: 0.0095, environmentIntensity: 0.05, exposure: 1.2, grade: { temperature: 0.18, tint: 0.02 },
     reference: { cell: [1, 1], yawDeg: 90, pitchDeg: -4 }
   }),
   row({
@@ -233,7 +238,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [3, 1], target: [8, 2], drop: 0.25, intensity: 22, distance: 17, angleDeg: 30, penumbra: 0.45 },
     fill: { cell: [17, 14], target: [18, 14], drop: 0.25, intensity: 10, distance: 11, angleDeg: 42, penumbra: 0.6 },
     fixtures: { intensity: 2.2, distance: 7.5, height: "ceiling", flicker: 0 },
-    fogDensity: 0.0085, environmentIntensity: 0.08, exposure: 0.98, grade: { temperature: 0.1, tint: 0.03 },
+    fogDensity: 0.0085, environmentIntensity: 0.08, exposure: 1, grade: { temperature: 0.1, tint: 0.03 },
     reference: { cell: [1, 1], yawDeg: 90, pitchDeg: -2 }
   }),
   row({
@@ -242,7 +247,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [3, 2], target: [7, 2], drop: 0.25, intensity: 21, distance: 17, angleDeg: 30, penumbra: 0.45 },
     fill: { cell: [17, 14], target: [17, 13], drop: 0.1, intensity: 9.5, distance: 10, angleDeg: 42, penumbra: 0.6 },
     fixtures: { intensity: 2.2, distance: 7.5, height: "ceiling", flicker: 0.35 },
-    fogDensity: 0.009, environmentIntensity: 0.1, exposure: 0.98, grade: { temperature: -0.16, tint: 0 },
+    fogDensity: 0.009, environmentIntensity: 0.1, exposure: 1, grade: { temperature: -0.16, tint: 0 },
     reference: { cell: [1, 1], yawDeg: 90, pitchDeg: -2 }
   }),
   row({
@@ -255,7 +260,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [11, 9], target: [11, 9], drop: -2.2, intensity: 180, distance: 14, angleDeg: 30, penumbra: 0.45 },
     fill: { cell: [20, 14], target: [20, 13], drop: 0.3, intensity: 9.5, distance: 11, angleDeg: 42, penumbra: 0.6 },
     fixtures: { intensity: 2.1, distance: 7.5, height: "ceiling", flicker: 0 },
-    fogDensity: 0.009, environmentIntensity: 0.09, exposure: 0.98, grade: { temperature: 0.1, tint: 0 },
+    fogDensity: 0.009, environmentIntensity: 0.09, exposure: 1.65, grade: { temperature: 0.1, tint: 0 },
     // The barrel-and-crate hall under the first lamps, looking -x past the gunner (was the empty cell [12, 13] pitched up).
     reference: { cell: [13, 3], yawDeg: 270, pitchDeg: -3 }
   }),
@@ -265,7 +270,7 @@ export const BZ_LOOK: readonly BunkerLookRow[] = [
     key: { cell: [11, 7], target: [11, 8], drop: 0.2, intensity: 23, distance: 15, angleDeg: 46, penumbra: 0.45 },
     fill: { cell: [2, 5], target: [2, 6], drop: 0.2, intensity: 11, distance: 12, angleDeg: 44, penumbra: 0.5 },
     fixtures: { intensity: 2.4, distance: 7.5, height: "ceiling", flicker: 0 },
-    fogDensity: 0.008, environmentIntensity: 0.11, exposure: 0.98, grade: { temperature: -0.04, tint: 0 },
+    fogDensity: 0.008, environmentIntensity: 0.11, exposure: 1, grade: { temperature: -0.04, tint: 0 },
     reference: { cell: [1, 1], yawDeg: 90, pitchDeg: -2 }
   })
 ];
