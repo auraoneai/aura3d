@@ -3,7 +3,6 @@ import { deriveUnlitMultiviewVertex } from "./shaders/xrMultiview.glsl";
 import { captureContext, reserveSurface, resetForeignState } from "./webgl2/ContextScope";
 import { noteEffectiveSamples, PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { describeDepthAttachment } from "./DepthBinding";
-import { cellScale, COLOR_CELLS_GLSL } from "./post/ColorCells";
 import { stereoUniforms, type StereoComposite, STEREO_GLSL } from "./post/StereoComposite";
 import { FIRST_SHARED_UNIFORM, MAX_SHARED_UNIFORMS } from "./UniformsGroup";
 import { temporalAccumulationWeight } from "./TemporalMath";
@@ -4112,6 +4111,7 @@ export class WebGL2Device implements RenderDevice {
   }
 
   async reduceColorCells(source: RenderTarget, destination: RenderTarget): Promise<void> {
+    const { cellScale, COLOR_CELLS_GLSL } = await import("./post/ColorCells.js");
     const scale = cellScale(source, destination);
     this.host.lifecycle.assertAlive();
     const input = this.requireTransferTarget(source), dest = this.requireTransferTarget(destination);

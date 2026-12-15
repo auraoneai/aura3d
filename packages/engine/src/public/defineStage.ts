@@ -15,6 +15,13 @@ export interface StageObject extends Pick<AuraPrimitiveOptions,
   readonly spin?: AuraVec3;
 }
 
+/**
+ * An isolated convex primitive using color shorthand, standard geometry,
+ * no shadows and only ambient light (0 < intensity <= 1) previews in
+ * neutral color without automatic post effects. Pass `effects: {}` to use
+ * the app's tier defaults including grading and vignette. Other stages use
+ * those defaults unless explicitly configured.
+ */
 export interface StageOptions extends Pick<AuraCreateAppOptions, "effects" | "pixelRatio"> {
   readonly background?: AuraColor;
   readonly camera?: Omit<AuraCameraSpec, "mode">;

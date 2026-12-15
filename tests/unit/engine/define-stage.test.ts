@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { defineStage, material } from "../../../packages/engine/src/public/index";
+import { resolveAppRenderPath, resolveCanvasAntialias } from "../../../packages/engine/src/agent-api/app/renderPath";
+import { resolvePlainLook } from "../../../packages/engine/src/agent-api/looks/plainLook";
+import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { createAuraApp } from "../../../packages/engine/src/agent-api/app/createAuraApp";
 import { camera, lights, primitives, scene } from "../../../packages/engine/src/agent-api/coreExports";
 vi.mock("../../../packages/engine/src/agent-api/app/createAuraApp", async original => ({
@@ -29,7 +32,13 @@ describe("externally clocked scenes", () => {
       .camera(camera.perspective({ fov: 50, position: [2, 2, 4], target: [0, 0.5, 0] }))
       .add(lights.ambient({ intensity: 1 }))
       .add(primitives.box({ material: material.pbr({ color: "#d86a3a" }) }).runtime({ id: "cube" }));
-    expect(createAuraApp).toHaveBeenLastCalledWith(canvas, { autoStart: false, scene: expected });
+    expect(createAuraApp).toHaveBeenLastCalledWith(canvas, { autoStart: false, scene: expected, effects: false });
+    const options = vi.mocked(createAuraApp).mock.lastCall![1];
+    const look = resolvePlainLook(expected.toJSON(), options)!;
+    expect(look.output.toneMapping).toBe("neutral");
+    const route = resolveAppRenderPath(look.snapshot, { ...options, output: look.output }, resolveQrFlags({}));
+    expect(route.direct).toBe(true);
+    expect(resolveCanvasAntialias(canvas, route.flags)).toBe(true);
     expect(app.nodes.require).toHaveBeenCalledWith("cube");
     expect(app.step).not.toHaveBeenCalled();
     demo.frame(0.25);
@@ -37,6 +46,34 @@ describe("externally clocked scenes", () => {
     expect(setRotation.mock.calls).toEqual([[0, 0.25, 0], [0, 0.75, 0]]);
     expect(app.step.mock.calls).toEqual([[0.25], [0.5]]);
     expect(setRotation.mock.invocationCallOrder[1]).toBeLessThan(app.step.mock.invocationCallOrder[1]!);
+  });
+
+  it("limits neutral previews to isolated convex color primitives and preserves explicit effects", async () => {
+    const sphere = { shape: "sphere", color: "#78aabb" } as const;
+    const simple = { ambient: 0.5, objects: { sample: sphere } };
+    const check = async (options: Parameters<typeof defineStage>[0]) => {
+      mount();
+      const preview = await defineStage(options)("#preview");
+      await preview.dispose();
+      return vi.mocked(createAuraApp).mock.lastCall![1].effects;
+    };
+    expect(await check(simple)).toBe(false);
+    expect(await check({ ...simple, effects: {} })).toEqual({});
+    const effects = { ambientOcclusion: true, bloom: false };
+    expect(await check({ ...simple, effects })).toBe(effects);
+    expect(await check({ ...simple, directional: { intensity: 1 } })).toBeUndefined();
+    expect(await check({ ...simple, ambient: 2 })).toBeUndefined();
+    expect(await check({ ...simple, objects: { a: sphere, b: sphere } })).toBeUndefined();
+    expect(await check({ ...simple, objects: { a: { ...sphere, shape: "torus" } } })).toBeUndefined();
+    expect(await check({ ...simple, objects: { a: { ...sphere, castShadow: true } } })).toBeUndefined();
+    expect(await check({ ...simple, objects: { a: { ...sphere, params: { phiLength: 2 } } } })).toBeUndefined();
+    expect(await check({ ...simple, objects: { a: { shape: "sphere", material: material.pbr({ metallic: 1 }) } } })).toBeUndefined();
+    try {
+      for (const search of ["?aura3d-render=production", "?aura3d-render=cinematic", "?aura3d-defaults=all", "?exp=2"]) {
+        vi.stubGlobal("location", { search });
+        expect(await check(simple)).toBeUndefined();
+      }
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("preserves directional shadow settings, ambient fill and per-object shadow flags", async () => {

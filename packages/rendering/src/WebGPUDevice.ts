@@ -6,7 +6,6 @@ import { describeOutputColor, type RenderOutputColorSpaceNegotiation } from "./R
 import { describeDepthAttachment, depthBindingError, depthBindings, isDepthBindingKind } from "./DepthBinding";
 import { validateMotionVelocity } from "./post/LensInputs";
 import { applyOutputWgsl } from "./ShaderTemplateHooks";
-import { cellScale, COLOR_CELLS_WGSL } from "./post/ColorCells";
 import { stereoUniforms, type StereoComposite, STEREO_WGSL } from "./post/StereoComposite";
 import { dispatchClusterBins } from "./webgpu/ClusterBins";
 import { ViewClear } from "./webgpu/ViewClear";
@@ -5242,7 +5241,9 @@ export class WebGPUDevice implements RenderDevice {
    * discards the result, not the target or already submitted GPU work.
    */
   async reduceColorCells(source: RenderTarget, destination: RenderTarget): Promise<void> {
+    const { cellScale, COLOR_CELLS_WGSL } = await import("./post/ColorCells.js");
     const scale = cellScale(source, destination);
+    this.assertAlive();
     const input = this.requireRenderTarget(source);
     const target = this.requireRenderTarget(destination);
     if (!input.nativeView || !target.nativeView) throw new Error("Native color targets required");

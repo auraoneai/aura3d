@@ -4,8 +4,32 @@ import { lights } from "../agent-api/nodes/lights.js";
 import { material } from "../agent-api/nodes/material.js";
 import { primitive } from "../agent-api/nodes/primitives.js";
 import { scene } from "../agent-api/nodes/scene.js";
-import type { AuraAppTarget, AuraVec3 } from "../agent-api/nodes/types.js";
+import type { AuraAppTarget, AuraBuiltinPrimitive, AuraVec3 } from "../agent-api/nodes/types.js";
 import type { StageOptions, MountedStage } from "./defineStage.js";
+
+// An isolated convex primitive has no contact pairs or concave recesses.
+// The built-in colour material is non-metallic with roughness 0.55. Keep
+// preview colours neutral and leave MSAA and target selection to the app.
+const convexShapes: ReadonlySet<AuraBuiltinPrimitive> = new Set([
+  "box", "roundedBox", "sphere", "cylinder", "capsule", "cone", "plane", "circle"
+]);
+
+function stageEffects(options: StageOptions): StageOptions["effects"] {
+  if (options.effects !== undefined) return options.effects;
+  if (options.directional !== undefined || options.ambient === undefined || !(options.ambient > 0 && options.ambient <= 1)) return;
+  const objects = Object.values(options.objects);
+  const object = objects[0];
+  if (objects.length !== 1 || !object || !convexShapes.has(object.shape) || object.params !== undefined ||
+      object.color === undefined || object.material !== undefined || object.castShadow || object.receiveShadow) return;
+  // Honour page-level production/cinematic and visual-default comparisons.
+  if (typeof location !== "undefined") {
+    const query = new URLSearchParams(location.search);
+    const mode = query.get("aura3d-render");
+    if (query.has("aura3d-defaults") || mode === "production" || mode === "cinematic" ||
+        ["aura3d-tonemap", "tm", "aura3d-exp", "exp"].some(key => query.has(key))) return;
+  }
+  return false;
+}
 
 export function defineStageWithApp(createAuraApp: typeof createApp, options: StageOptions): (target: AuraAppTarget) => Promise<MountedStage> {
   return async target => {
@@ -28,9 +52,10 @@ export function defineStageWithApp(createAuraApp: typeof createApp, options: Sta
         ...settings, ...(color !== undefined && { material: material.pbr({ color }) })
       }).runtime({ id }));
     }
+    const effects = stageEffects(options);
     const app = createAuraApp(target, {
       autoStart: false, scene: world,
-      ...(options.effects !== undefined && { effects: options.effects }),
+      ...(effects !== undefined && { effects }),
       ...(options.pixelRatio !== undefined && { pixelRatio: options.pixelRatio })
     });
     try {
