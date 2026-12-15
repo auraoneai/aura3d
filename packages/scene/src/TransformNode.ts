@@ -24,6 +24,28 @@ export class TransformNode {
   }
 
   private dirty = true;
+  private parentRotation = true;
+
+  get inheritParentRotation(): boolean { return this.parentRotation; }
+
+  /**
+   * Disable to keep the local orientation while orbiting the parent. The pivot
+   * follows the complete parent transform. Each local basis column inherits
+   * the length of the corresponding parent world column, including collapse
+   * to zero. Parent shear and reflections do not turn or mirror this basis.
+   */
+  setInheritParentRotation(enabled: boolean): this {
+    if (this.parentRotation === enabled) return this;
+    this.parentRotation = enabled;
+    return this.markDirty();
+  }
+
+  /** Local transform needed to preserve a world pose when attaching under a new parent. */
+  localForParent(world: Mat4, parent: Mat4): Mat4 {
+    const local = multiplyMat4(invertMat4(parent), world);
+    if (!this.parentRotation) isolateBasis(local, world, parent, this.pivot, true);
+    return local;
+  }
   private readonly dirtyListeners = new Set<() => void>();
   // A world-preserving reparent can produce shear even when both nodes use
   // TRS. Retain the non-TRS linear remainder so later animation stays live.
@@ -187,6 +209,7 @@ export class TransformNode {
     }
     const local = localMatrix ?? this.localMatrix;
     const worldMatrix = parentWorld ? multiplyMat4(parentWorld, local) : cloneMat4(local);
+    if (parentWorld && !this.parentRotation) isolateBasis(worldMatrix, local, parentWorld, this.pivot, false);
     if (!worldMatrix.every(Number.isFinite)) throw new RangeError("Transform world matrix must contain finite values.");
     return { localMatrix, worldMatrix };
   }
@@ -230,6 +253,22 @@ export class TransformNode {
     this.position.splice(0, 3, ...value.position);
     this.rotation.splice(0, 4, ...value.rotation);
     this.scale.splice(0, 3, ...value.scale);
+  }
+}
+
+// Replace just the basis, compensating translation so the transformed pivot
+// stays fixed. Reparenting applies the reciprocal scale to undo this operation.
+function isolateBasis(result: Mat4, source: Mat4, parent: Mat4, pivot: Vec3, inverse: boolean): void {
+  for (let axis = 0; axis < 3; axis++) {
+    const column = axis * 4;
+    const length = Math.hypot(parent[column]!, parent[column + 1]!, parent[column + 2]!);
+    const scale = inverse ? 1 / length : length;
+    for (let row = 0; row < 3; row++) {
+      const index = column + row;
+      const value = source[index]! * scale;
+      result[12 + row] = result[12 + row]! + (result[index]! - value) * pivot[axis]!;
+      result[index] = value;
+    }
   }
 }
 

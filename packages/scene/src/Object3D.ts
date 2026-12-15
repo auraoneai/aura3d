@@ -1,6 +1,11 @@
-import { SceneNode, type SceneNodeOptions } from "./SceneNode.js";
-import { Renderable, type RenderableDescriptor } from "./Renderable.js";
-import type { Mat4, Quat, Vec3 } from "./MathTypes.js";
+import { SceneNode, type DisposeNodeOptions, type SceneNodeOptions } from "./SceneNode.js";
+import { MAX_RENDERABLE_SKINNING_JOINTS, Renderable, type RenderableDescriptor } from "./Renderable.js";
+import { identityMat4, invertMat4, multiplyMat4, type Mat4, type Quat, type Vec3 } from "./MathTypes.js";
+import { refreshWorldMatrix } from "./SceneGraphOps.js";
+import { SkinStreams, type MeshSkeleton, type SkinGeometry } from "./SkinGeometry.js";
+import type { Bounds3 } from "./Bounds.js";
+
+export type { MeshSkeleton, SkinGeometry } from "./SkinGeometry.js";
 
 /**
  * Constructor options shared by `Object3D`, `Group`, `Mesh`, `SkinnedMesh` and `InstancedMesh`, on top of
@@ -271,6 +276,122 @@ function morphTargetNamesOf(mesh: Mesh): readonly string[] {
  */
 export class SkinnedMesh extends Mesh {
   readonly isSkinnedMesh = true;
+  private rig?: MeshSkeleton;
+  private streams?: SkinStreams;
+  private mode?: "attached" | "detached";
+  private rest?: Mat4;
+  private inverse?: Mat4;
+
+  get skeleton(): MeshSkeleton | undefined { return this.rig; }
+  get bindMatrix(): Readonly<Mat4> { return this.rest ?? identityMat4(); }
+  get bindMatrixInverse(): Readonly<Mat4> { return this.inverse ?? identityMat4(); }
+  get bindMode(): "attached" | "detached" { return this.mode ?? "attached"; }
+  set bindMode(mode: "attached" | "detached") {
+    if (mode !== "attached" && mode !== "detached") throw new RangeError("Invalid skin bind mode.");
+    this.mode = mode;
+    if (this.rig) this.updateSkinning();
+  }
+
+  /**
+   * With no matrix, capture the current mesh world transform and skeleton pose.
+   * Pass an explicit matrix to preserve imported or shared inverse binds. Geometry
+   * is optional for palette-only rendering. Supply it for CPU vertices and bounds.
+   * Binding normalizes the supplied geometry’s weights in place, including shared buffers.
+   */
+  bind(skeleton: MeshSkeleton, matrix?: ArrayLike<number>, geometry?: SkinGeometry): this {
+    this.assertAlive();
+    if (!this.renderable) throw new Error("SkinnedMesh.bind requires a renderable.");
+    if (!skeleton.bones.length || skeleton.bones.length > MAX_RENDERABLE_SKINNING_JOINTS) throw new RangeError("Invalid joint count.");
+    const world = refreshWorldMatrix(this);
+    const bind = Array.from(matrix ?? world);
+    if (bind.length !== 16 || !bind.every(Number.isFinite)) throw new RangeError("Expected a finite bind matrix.");
+    invertMat4(bind as Mat4);
+    if (this.bindMode === "attached") invertMat4(world);
+    const streams = geometry ? new SkinStreams(geometry) : this.streams;
+    streams?.normalize(skeleton.bones.length);
+    if (!matrix) skeleton.calculateInverses();
+    this.rest = bind as Mat4;
+    this.rig = skeleton;
+    this.streams = streams;
+    return this.updateSkinning();
+  }
+
+  /** Normalize four or eight weights together. An all-zero vertex follows its first joint. */
+  normalizeSkinWeights(geometry?: SkinGeometry): this {
+    const streams = geometry ? new SkinStreams(geometry) : this.streams;
+    if (!streams) throw new Error("normalizeSkinWeights requires skin geometry.");
+    streams.normalize(this.rig?.bones.length);
+    this.streams = streams;
+    if (this.rig) this.updateSkinning();
+    return this;
+  }
+
+  /** Reset the shared skeleton from its inverse binds and refresh this mesh. */
+  restoreBindPose(): this {
+    if (!this.rig) throw new Error("restoreBindPose requires a bound skeleton.");
+    this.rig.pose();
+    return this.updateSkinning();
+  }
+
+  /** Return a mesh-local vertex. Provide the morphed position to apply skinning after morphs. */
+  deformVertex(index: number, position?: Readonly<Vec3>): Vec3 {
+    if (!this.streams || !this.rig) throw new Error("deformVertex requires a bound skeleton and skin geometry.");
+    this.refreshPalette(refreshWorldMatrix(this));
+    return this.streams.deform(index, this.skinning!, position);
+  }
+
+  /** Refresh the palette and precise CPU bounds outside the scene update loop. */
+  updateSkinning(): this {
+    this.refreshPalette(refreshWorldMatrix(this));
+    if (this.streams && this.skinning) this.setLocalBounds(this.streams.bounds(this.skinning));
+    return this;
+  }
+
+  override updateWorldTransform(force = false): void {
+    super.updateWorldTransform(force);
+    this.refreshPalette(this.matrixWorld);
+  }
+
+  override updateWorldBounds(): Bounds3 {
+    if (this.streams && this.skinning) this.localBounds = this.streams.bounds(this.skinning);
+    return super.updateWorldBounds();
+  }
+
+  private refreshPalette(world: Mat4): void {
+    if (!this.rig || !this.rest || !this.renderable) return;
+    const inverse = invertMat4(this.bindMode === "attached" ? world : this.rest);
+    const source = this.rig.matrixPaletteBuffer();
+    const jointCount = this.rig.bones.length;
+    if (source.length !== jointCount * 16) throw new RangeError("Skeleton palette length mismatch.");
+    const matrices = new Float32Array(source.length);
+    for (let offset = 0; offset < source.length; offset += 16) {
+      const delta = source.subarray(offset, offset + 16) as unknown as Mat4;
+      matrices.set(multiplyMat4(inverse, multiplyMat4(delta, this.rest)), offset);
+    }
+    if (!matrices.every(Number.isFinite)) throw new RangeError("Non-finite skin palette.");
+    this.inverse = inverse;
+    const extra = this.streams?.extra ?? this.renderable.skinning?.extraInfluences;
+    this.renderable.skinning = { jointCount, matrices, ...(extra ? { extraInfluences: true } : {}) };
+  }
+
+  override setRenderable(renderable: Renderable | RenderableDescriptor): this {
+    const previous = this.renderable?.geometry;
+    super.setRenderable(renderable);
+    if (previous !== this.renderable?.geometry) {
+      if (this.streams) this.setLocalBounds(null);
+      this.clearBinding();
+    } else if (this.rig) this.updateSkinning();
+    return this;
+  }
+
+  private clearBinding(): void {
+    this.rig = this.streams = this.rest = this.inverse = this.mode = undefined;
+  }
+
+  override dispose(options: DisposeNodeOptions = {}): void {
+    try { super.dispose(options); }
+    finally { if (this.disposed) this.clearBinding(); }
+  }
 
   get skinning(): Renderable["skinning"] | undefined {
     return this.renderable?.skinning;
@@ -278,6 +399,7 @@ export class SkinnedMesh extends Mesh {
 
   setSkinning(skinning: NonNullable<Renderable["skinning"]>): this {
     if (!this.renderable) throw new Error("SkinnedMesh requires a renderable before skinning can be assigned.");
+    this.clearBinding();
     this.renderable.skinning = {
       jointCount: skinning.jointCount,
       matrices: new Float32Array(skinning.matrices),

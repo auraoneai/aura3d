@@ -109,7 +109,7 @@ export function lookAtWorld(node: SceneNode, target: Readonly<Vec3>, up: Readonl
   const rotation = lookRotation(eye, target, up, forward);
   if (!rotation) return false;
   // The node stores a local rotation: remove the parent's world rotation.
-  const parent = node.parent;
+  const parent = node.transform.inheritParentRotation ? node.parent : null;
   const local = parent ? multiplyQuat(conjugate(decomposeMat4(parent.transform.worldMatrix).rotation), rotation) : rotation;
   node.transform.setRotation(local[0], local[1], local[2], local[3]);
   return true;
@@ -231,6 +231,7 @@ export function copyNodeState(target: SceneNode, source: SceneNode): void {
   target.onAfterRender = source.onAfterRender;
   target.userData = structuredCloneSafe(source.userData) as Record<string, unknown>;
   const from = source.transform;
+  target.transform.setInheritParentRotation(from.inheritParentRotation);
   target.transform.setPivot(from.pivot[0], from.pivot[1], from.pivot[2]);
   if (from.matrixAutoUpdate) {
     target.transform.setMatrixAutoUpdate(true);
@@ -299,6 +300,7 @@ export interface SceneNodeJSON {
   readonly scale: Vec3;
   /** Local matrix, column-major: what position, quaternion and scale compose to (plus pivot and shear when set). */
   readonly matrix: Mat4;
+  readonly inheritParentRotation?: boolean;
   /** Names of the geometry and material resources, when the node draws something. */
   readonly renderable?: { readonly geometry: string; readonly material: string; readonly castShadow: boolean; readonly receiveShadow: boolean };
   /** Plain data from `userData`; functions and class instances are left out. */
@@ -344,6 +346,7 @@ export function nodeToJSON(node: SceneNode): SceneNodeJSON {
     quaternion: [...transform.rotation] as Quat,
     scale: [...transform.scale] as Vec3,
     matrix: [...transform.localMatrix] as Mat4,
+    ...(!transform.inheritParentRotation ? { inheritParentRotation: false } : {}),
     ...(renderable ? { renderable: { geometry: renderable.geometry, material: renderable.material, castShadow: renderable.castShadow, receiveShadow: renderable.receiveShadow } } : {}),
     userData: (jsonSafe(node.userData, new Set()) as Record<string, unknown> | undefined) ?? {},
     children: node.children.map((child) => nodeToJSON(child))

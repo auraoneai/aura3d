@@ -1,7 +1,7 @@
 import { ValidationError } from "@aura3d/core";
 import { Bounds3 } from "./Bounds.js";
 import { Layers } from "./Layers.js";
-import { invertMat4, multiplyMat4, type Mat4 } from "./MathTypes.js";
+import type { Mat4 } from "./MathTypes.js";
 import { Renderable } from "./Renderable.js";
 import { TransformNode } from "./TransformNode.js";
 import { getTransformNodeAccess, type StagedWorldUpdate, type TransformNodeAccess } from "./TransformNodeInternals.js";
@@ -73,6 +73,15 @@ export interface DisposeNodeOptions {
   recursive?: boolean;
 }
 
+/** Extend this interface to associate an application event name with its payload. */
+export interface SceneNodeEventMap {}
+type SceneNodePayload<K extends string> = K extends keyof SceneNodeEventMap ? SceneNodeEventMap[K] : unknown;
+export type SceneNodeEvent<K extends string = string> = { readonly type: K; readonly target: SceneNode } & SceneNodePayload<K>;
+export type SceneNodeListener<K extends string = string> = (this: SceneNode, event: SceneNodeEvent<K>) => void;
+
+// Keep callbacks outside serializable and cloneable node state.
+const nodeListeners = new WeakMap<SceneNode, Map<string, Set<SceneNodeListener>>>();
+
 export interface CloneNodeOptions {
   recursive?: boolean;
 }
@@ -97,6 +106,44 @@ export interface CloneNodeOptions {
  * ```
  */
 export class SceneNode {
+  /** Register once per event type and function identity. */
+  addEventListener<K extends string>(type: K, listener: SceneNodeListener<K>): void {
+    this.assertAlive();
+    let events = nodeListeners.get(this);
+    if (!events) nodeListeners.set(this, events = new Map());
+    let listeners = events.get(type);
+    if (!listeners) events.set(type, listeners = new Set());
+    listeners.add(listener as SceneNodeListener);
+  }
+
+  hasEventListener<K extends string>(type: K, listener: SceneNodeListener<K>): boolean {
+    return nodeListeners.get(this)?.get(type)?.has(listener as SceneNodeListener) ?? false;
+  }
+
+  removeEventListener<K extends string>(type: K, listener: SceneNodeListener<K>): void {
+    const events = nodeListeners.get(this);
+    const listeners = events?.get(type);
+    listeners?.delete(listener as SceneNodeListener);
+    if (!listeners?.size) events?.delete(type);
+    if (!events?.size) nodeListeners.delete(this);
+  }
+
+  /** Snapshot in insertion order. Edits affect the next dispatch, including nested dispatches.
+   * Reusing an event restores its previous target even if a listener throws. */
+  dispatchEvent<E extends { readonly type: string }>(event: E & SceneNodePayload<E["type"]>): void {
+    this.assertAlive();
+    const listeners = nodeListeners.get(this)?.get(event.type);
+    if (!listeners?.size) return;
+    const previous = Object.getOwnPropertyDescriptor(event, "target");
+    Object.defineProperty(event, "target", { value: this, configurable: true, enumerable: true });
+    try {
+      for (const listener of [...listeners]) listener.call(this, event as unknown as SceneNodeEvent);
+    } finally {
+      if (previous) Object.defineProperty(event, "target", previous);
+      else Reflect.deleteProperty(event, "target");
+    }
+  }
+
   readonly id: string;
   name: string;
   visible = true;
@@ -825,6 +872,7 @@ export class SceneNode {
     this.localBounds = null;
     this.userData = {};
     this.visible = false;
+    nodeListeners.delete(this);
     this.disposed = true;
     if (affectedRoots && transformAccess) {
       const notifications: Array<Array<() => void>> = [];
@@ -867,7 +915,7 @@ export class SceneNode {
     SceneNode.previewAncestors(this, previews, transformAccess);
     const childWorld = previews.get(child)!.world;
     const destinationWorld = previews.get(this)!.world;
-    const replacementLocal = multiplyMat4(invertMat4(destinationWorld), childWorld);
+    const replacementLocal = child.transform.localForParent(childWorld, destinationWorld);
     const localUpdate = transformAccess.stageLocalUpdate(child.transform, replacementLocal);
 
     // No user callbacks run until the staged worlds, links and all dirty flags
@@ -964,6 +1012,7 @@ function copyNodeState(source: SceneNode, target: SceneNode, values: Map<object,
   target.onAfterRender = cloneState(source.onAfterRender, values) as SceneNode["onAfterRender"];
   getTransformNodeAccess().stageDirtyNotification(target.transform);
   target.transform.position.splice(0, 3, ...source.transform.position);
+  target.transform.setInheritParentRotation(source.transform.inheritParentRotation);
   target.transform.rotation.splice(0, 4, ...source.transform.rotation);
   target.transform.scale.splice(0, 3, ...source.transform.scale);
   target.transform.pivot.splice(0, 3, ...source.transform.pivot);

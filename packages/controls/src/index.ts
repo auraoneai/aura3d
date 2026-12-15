@@ -116,3 +116,4 @@ export { OrbitControls as OrbitControlsEngine } from "./engine/OrbitControls";
 export type { OrbitCameraTransformLike } from "./engine/OrbitControls";
 export { FirstPersonControls as FirstPersonControlsEngine } from "./engine/FirstPersonControls";
 export { PointerLockControls as PointerLockControlsEngine } from "./engine/PointerLockControls";
+export { SelectionHelper, type SelectionHelperOptions } from "./SelectionHelper";

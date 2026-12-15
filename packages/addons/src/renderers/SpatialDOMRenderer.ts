@@ -328,3 +328,4 @@ function invertible(value: readonly number[]): boolean {
   }
   return true;
 }
+export { HTMLMesh, type HTMLMeshHit, type HTMLMeshOptions } from "./HTMLMesh.js";
