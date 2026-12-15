@@ -110,13 +110,13 @@ describe("auraDecodersPlugin with a relative Vite base", () => {
     expect(plugin.load(id)).toBe('export const decoderBasePath = "/aura-decoders/";\n');
   });
 
-  it.each(["./", ""])("stops a build with base %j and says exactly what to set", async (base) => {
-    const failure = await resolveConfig({ ...quiet, base, plugins: [auraDecodersPlugin()] }, "build").then(() => undefined, (error: Error) => error);
-
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure!.message).toContain(`Vite base ${JSON.stringify(base)} is relative`);
-    expect(failure!.message).toContain('base: "/my-app/"');
-    expect(failure!.message).toContain('auraDecodersPlugin({ basePath: "/my-app/aura-decoders/", outputPath: "aura-decoders" })');
+  it.each(["./", ""])("builds a relocatable decoder directory with base %j", async (base) => {
+    const root = directory("aura-relative-base-");
+    const plugin = auraDecodersPlugin({ codecs: ["meshopt"] });
+    const config = await resolveConfig({ ...quiet, root, base, plugins: [plugin] }, "build");
+    expect(config.define?.[defineKey]).toBe('"./aura-decoders/"');
+    await plugin.closeBundle();
+    expect(existsSync(path.join(root, "dist/aura-decoders/meshopt/meshopt_decoder.mjs"))).toBe(true);
   });
 
   it("names both missing options when only one is given", async () => {

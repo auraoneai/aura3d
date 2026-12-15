@@ -329,6 +329,10 @@ export { EXRLoader, EXRLoaderThreeCompat, parseEXR, parseDeepEXR, compositeDeepE
 export type { AuraEXRDataType, AuraEXROutputFormat, AuraEXRParseOptions, AuraEXRTextureData, AuraEXRDeepChannel, AuraEXRDeepData, AuraEXRDeepOptions } from "./EXRLoader";
 export { fetchBytes, verifyAssetBytes, AssetIntegrityError, AssetPolicyError, AssetSizeError, isNonRetryableAssetError } from "./LoaderFetch";
 export type { AuraLoaderProgress } from "./LoaderFetch";
+export { MeshDecodeJobs } from "./MeshDecodeJobs";
+export type { MeshDecodeJobsOptions, MeshDecodeRequest, MeshDecodeResults } from "./MeshDecodeJobs";
+export { resolveDecoderManifest } from "./DecoderManifest";
+export type { AuraDecoderManifest } from "./DecoderManifest";
 export { WorkerAssetJobs } from "./WorkerAssetJobs";
 export type { WorkerAssetJob, WorkerAssetJobRunner, WorkerAssetJobsOptions } from "./WorkerAssetJobs";
 export * from "./HDRLoader.js";
