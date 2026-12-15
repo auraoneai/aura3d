@@ -697,6 +697,9 @@ export function resolveRequest(root: string, pathname: string): string | undefin
     candidates.push(join(root, loadersBrowserMappedPath));
   } else {
     candidates.push(join(root, normalizedPath));
+    // Relative public URLs are scoped to their app after a Vite build.
+    const local = /^\/?apps\/([^/]+)\/(.+)$/.exec(normalizedPath);
+    if (local) candidates.push(join(root, "apps", local[1]!, "public", local[2]!));
     // Vite serves repository public/ files from the origin root. Mirror that
     // contract so route assets such as /favicon.svg do not become harness-only
     // 404s while production and preview builds resolve them correctly.
