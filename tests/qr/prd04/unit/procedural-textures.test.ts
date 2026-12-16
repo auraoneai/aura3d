@@ -24,7 +24,16 @@ const KINDS: ProceduralMaterialKind[] = [
   "grass-normal",
   "rock-normal",
   "sand-ripple-normal",
-  "soil-normal"
+  "soil-normal",
+  "car-paint-flakes-normal",
+  "damascus-steel-roughness",
+  "galvanized-zinc-roughness",
+  "radial-brushed-anisotropy",
+  "powder-coat-normal",
+  "cast-iron-normal",
+  "tooled-leather-normal",
+  "asphalt-aggregate-normal",
+  "verdigris-patina-roughness"
 ];
 
 const SLOT: Record<ProceduralMaterialKind, string> = {
@@ -35,7 +44,16 @@ const SLOT: Record<ProceduralMaterialKind, string> = {
   "grass-normal": "normal",
   "rock-normal": "normal",
   "sand-ripple-normal": "normal",
-  "soil-normal": "normal"
+  "soil-normal": "normal",
+  "car-paint-flakes-normal": "normal",
+  "damascus-steel-roughness": "roughness",
+  "galvanized-zinc-roughness": "roughness",
+  "radial-brushed-anisotropy": "anisotropy",
+  "powder-coat-normal": "normal",
+  "cast-iron-normal": "normal",
+  "tooled-leather-normal": "normal",
+  "asphalt-aggregate-normal": "normal",
+  "verdigris-patina-roughness": "roughness"
 };
 
 function sha256(data: Uint8Array): string {

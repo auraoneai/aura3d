@@ -63,7 +63,17 @@ export type AuraProceduralTextureKind =
   | "grass-normal"
   | "rock-normal"
   | "sand-ripple-normal"
-  | "soil-normal";
+  | "soil-normal"
+  /** 6.1.5 procedural surface microstructures (automotive flakes, forged/machined metals, leather, asphalt, verdigris patina). */
+  | "car-paint-flakes-normal"
+  | "damascus-steel-roughness"
+  | "galvanized-zinc-roughness"
+  | "radial-brushed-anisotropy"
+  | "powder-coat-normal"
+  | "cast-iron-normal"
+  | "tooled-leather-normal"
+  | "asphalt-aggregate-normal"
+  | "verdigris-patina-roughness";
 
 export interface AuraProceduralTextureSpec {
   readonly kind: "aura-procedural-texture";

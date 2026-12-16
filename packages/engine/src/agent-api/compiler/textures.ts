@@ -29,7 +29,7 @@ import { assertSdfTextMaterialSupported, rootSdfFontAtlas } from "../nodes/text3
 import { compileSdfTextSnapshot } from "./text.js";
 import { ownBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope, type BuiltinGlyphLease } from "./BuiltinGlyphAtlas.js";
 import { clamp01 } from "../sceneMath.js";
-import { TextureBinding, type Material, hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
+import { TextureBinding, type Material, hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralRadialBrushedNormalMap, proceduralRadialBrushedRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
 import type { AuraQualityTier, AuraTextureSampling, AuraTextureWrap, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraMaterialTextureSlot } from "../../contracts/materials.js";
 import { typedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
@@ -1376,6 +1376,16 @@ export async function upgradeProductionPrimitiveResource(
           if (field === "roughnessMap" && procSpec.texture === "brushed-metal-anisotropy") {
             proceduralKeys[field] = `b2r:${specKey}`;
             proceduralSources[field] = proceduralBrushedMetalRoughnessMap(params);
+            continue;
+          }
+          if (field === "normal" && procSpec.texture === "radial-brushed-anisotropy") {
+            proceduralKeys[field] = `rb2n:${specKey}`;
+            proceduralSources[field] = proceduralRadialBrushedNormalMap(params);
+            continue;
+          }
+          if (field === "roughnessMap" && procSpec.texture === "radial-brushed-anisotropy") {
+            proceduralKeys[field] = `rb2r:${specKey}`;
+            proceduralSources[field] = proceduralRadialBrushedRoughnessMap(params);
             continue;
           }
           const generated = generateProceduralMaterialTexture(procSpec.texture, params);

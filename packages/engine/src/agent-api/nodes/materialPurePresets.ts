@@ -275,10 +275,14 @@ const pureMaterialPresets: Partial<MaterialFullExtensions> = {
     clearcoatRoughness: options.clearcoatRoughness ?? 0.03,
     envMapIntensity: options.envMapIntensity ?? 1.2
   }, options, baseMaterial.clearcoat),
-  carPaint: ({ flakes, ...options }: AuraMaterialSpec & { flakes?: FlakeOptions } = {}): AuraMaterialSpec => {
+  carPaint: ({ flakes, ...options }: AuraMaterialSpec & { flakes?: boolean | FlakeOptions } = {}): AuraMaterialSpec => {
     const flakesFn = (globalThis as Record<symbol, ((opts: FlakeOptions) => unknown) | undefined>)[Symbol.for("aura3d.texture.flakes")];
     return presetFrom({
-      ...(flakes && !options.normal && flakesFn ? { normal: flakesFn(flakes) as never } : {}),
+      ...(flakes === true && !options.normal
+        ? { normal: proceduralTexture("car-paint-flakes-normal", { scale: 28, strength: 0.55, contrast: 0.78 }) }
+        : flakes && typeof flakes === "object" && !options.normal && flakesFn
+          ? { normal: flakesFn(flakes) as never }
+          : {}),
       name: options.name ?? "car paint",
       color: options.color ?? "#b91c1c",
       roughness: options.roughness ?? 0.32,
@@ -289,6 +293,103 @@ const pureMaterialPresets: Partial<MaterialFullExtensions> = {
       envMapIntensity: options.envMapIntensity ?? 1.5
     }, options, baseMaterial.clearcoat);
   },
+  damascusSteel: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "damascus steel",
+    color: options.color ?? "#8c96a4",
+    roughness: options.roughness ?? 0.44,
+    metallic: options.metallic ?? options.metalness ?? 0.94,
+    metalness: options.metalness ?? options.metallic ?? 0.94,
+    clearcoat: options.clearcoat ?? 0.24,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.14,
+    normal: options.normal ?? proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.78, contrast: 0.82 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.88, contrast: 0.84 }),
+    envMapIntensity: options.envMapIntensity ?? 1.45
+  }, options, baseMaterial.metal),
+  galvanizedZinc: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "galvanized zinc",
+    color: options.color ?? "#b8c0c8",
+    roughness: options.roughness ?? 0.48,
+    metallic: options.metallic ?? options.metalness ?? 0.9,
+    metalness: options.metalness ?? options.metallic ?? 0.9,
+    normal: options.normal ?? proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.55, contrast: 0.75 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.85, contrast: 0.82 }),
+    envMapIntensity: options.envMapIntensity ?? 1.3
+  }, options, baseMaterial.metal),
+  turnedMetal: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "turned metal",
+    color: options.color ?? "#d0d7de",
+    roughness: options.roughness ?? 0.24,
+    metallic: options.metallic ?? options.metalness ?? 0.96,
+    metalness: options.metalness ?? options.metallic ?? 0.96,
+    anisotropy: options.anisotropy ?? 0.82,
+    normal: options.normal ?? proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.45, contrast: 0.72 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.52, contrast: 0.68 }),
+    envMapIntensity: options.envMapIntensity ?? 1.5
+  }, options, baseMaterial.metal),
+  anodizedTitanium: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "anodized titanium",
+    color: options.color ?? "#7c8ea8",
+    roughness: options.roughness ?? 0.22,
+    metallic: options.metallic ?? options.metalness ?? 0.94,
+    metalness: options.metalness ?? options.metallic ?? 0.94,
+    iridescence: options.iridescence ?? 1,
+    iridescenceIOR: options.iridescenceIOR ?? 2.35,
+    iridescenceThicknessRange: options.iridescenceThicknessRange ?? [210, 440],
+    clearcoat: options.clearcoat ?? 0.35,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.12,
+    normal: options.normal ?? proceduralTexture("powder-coat-normal", { scale: 28, strength: 0.22, contrast: 0.55 }),
+    envMapIntensity: options.envMapIntensity ?? 1.55
+  }, options, baseMaterial.metal),
+  powderCoat: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "powder coat",
+    color: options.color ?? "#2e3944",
+    roughness: options.roughness ?? 0.38,
+    metallic: options.metallic ?? options.metalness ?? 0.22,
+    metalness: options.metalness ?? options.metallic ?? 0.22,
+    clearcoat: options.clearcoat ?? 0.55,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.18,
+    normal: options.normal ?? proceduralTexture("powder-coat-normal", { scale: 18, strength: 0.52, contrast: 0.68 }),
+    envMapIntensity: options.envMapIntensity ?? 1.05
+  }, options, baseMaterial.pbr),
+  castIron: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "cast iron",
+    color: options.color ?? "#2b2f35",
+    roughness: options.roughness ?? 0.62,
+    metallic: options.metallic ?? options.metalness ?? 0.86,
+    metalness: options.metalness ?? options.metallic ?? 0.86,
+    normal: options.normal ?? proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78 }),
+    envMapIntensity: options.envMapIntensity ?? 0.95
+  }, options, baseMaterial.metal),
+  tooledLeather: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "tooled leather",
+    color: options.color ?? "#5c3420",
+    roughness: options.roughness ?? 0.52,
+    metallic: options.metallic ?? options.metalness ?? 0.02,
+    metalness: options.metalness ?? options.metallic ?? 0.02,
+    sheen: options.sheen ?? 0.32,
+    sheenRoughness: options.sheenRoughness ?? 0.62,
+    normal: options.normal ?? proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76 }),
+    envMapIntensity: options.envMapIntensity ?? 0.75
+  }, options, baseMaterial.pbr),
+  asphalt: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "asphalt",
+    color: options.color ?? "#2b3038",
+    roughness: options.roughness ?? 0.68,
+    metallic: options.metallic ?? options.metalness ?? 0.02,
+    metalness: options.metalness ?? options.metallic ?? 0.02,
+    normal: options.normal ?? proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74 }),
+    envMapIntensity: options.envMapIntensity ?? 0.82
+  }, options, baseMaterial.pbr),
+  patina: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "patina",
+    color: options.color ?? "#5d8776",
+    roughness: options.roughness ?? 0.62,
+    metallic: options.metallic ?? options.metalness ?? 0.58,
+    metalness: options.metalness ?? options.metallic ?? 0.58,
+    normal: options.normal ?? proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.58, contrast: 0.78 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.9, contrast: 0.82 }),
+    envMapIntensity: options.envMapIntensity ?? 1.05
+  }, options, baseMaterial.metal),
   planet: (preset: AuraSolarPlanetMaterialPreset = "rocky", options: AuraMaterialSpec = {}): AuraMaterialSpec =>
     resolveDefaults({ ...solarPlanetPreset(preset), name: `planet ${preset}` }, options),
   atmosphere: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
@@ -309,7 +410,16 @@ const pureMaterialPresets: Partial<MaterialFullExtensions> = {
     grass: (options = {}) => proceduralTexture("grass-normal", { scale: 4, strength: 0.55, contrast: 0.55, ...options }),
     rock: (options = {}) => proceduralTexture("rock-normal", { scale: 3, strength: 0.7, contrast: 0.6, ...options }),
     sand: (options = {}) => proceduralTexture("sand-ripple-normal", { scale: 10, strength: 0.45, contrast: 0.5, ...options }),
-    soil: (options = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options })
+    soil: (options = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options }),
+    carPaintFlakes: (options = {}) => proceduralTexture("car-paint-flakes-normal", { scale: 28, strength: 0.55, contrast: 0.78, ...options }),
+    damascusSteel: (options = {}) => proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.85, contrast: 0.82, ...options }),
+    galvanizedZinc: (options = {}) => proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.82, contrast: 0.78, ...options }),
+    radialBrushed: (options = {}) => proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.48, contrast: 0.72, ...options }),
+    powderCoat: (options = {}) => proceduralTexture("powder-coat-normal", { scale: 18, strength: 0.52, contrast: 0.68, ...options }),
+    castIron: (options = {}) => proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78, ...options }),
+    tooledLeather: (options = {}) => proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76, ...options }),
+    asphaltAggregate: (options = {}) => proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74, ...options }),
+    verdigrisPatina: (options = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options })
   }
 };
 

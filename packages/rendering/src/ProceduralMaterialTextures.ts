@@ -9,6 +9,20 @@
  * material slot the kind targets (normal / roughness / anisotropy).
  */
 
+import {
+  asphaltAggregateNormal,
+  carPaintFlakesNormal,
+  castIronNormal,
+  damascusSteelRoughness,
+  galvanizedZincRoughness,
+  powderCoatNormal,
+  radialBrushedAnisotropy,
+  radialBrushedNormalPixels,
+  radialBrushedRoughnessPixels,
+  tooledLeatherNormal,
+  verdigrisPatinaRoughness
+} from "./ProceduralMicrostructureTextures.js";
+
 export type ProceduralMaterialKind =
   | "fabric-normal"
   | "rubber-roughness"
@@ -18,7 +32,17 @@ export type ProceduralMaterialKind =
   | "grass-normal"
   | "rock-normal"
   | "sand-ripple-normal"
-  | "soil-normal";
+  | "soil-normal"
+  // 6.1.5 procedural surface microstructures (adapted from MIT-licensed glsl-studies; see THIRD_PARTY_NOTICES.md).
+  | "car-paint-flakes-normal"
+  | "damascus-steel-roughness"
+  | "galvanized-zinc-roughness"
+  | "radial-brushed-anisotropy"
+  | "powder-coat-normal"
+  | "cast-iron-normal"
+  | "tooled-leather-normal"
+  | "asphalt-aggregate-normal"
+  | "verdigris-patina-roughness";
 
 export interface ProceduralMaterialParams {
   readonly scale: number;
@@ -282,7 +306,16 @@ const KIND_SLOT: Record<ProceduralMaterialKind, ProceduralMaterialTexture["slot"
   "fabric-normal": "normal",
   "rubber-roughness": "roughness",
   "brushed-metal-anisotropy": "anisotropy",
-  "plastic-micro-scratch": "roughness"
+  "plastic-micro-scratch": "roughness",
+  "car-paint-flakes-normal": "normal",
+  "damascus-steel-roughness": "roughness",
+  "galvanized-zinc-roughness": "roughness",
+  "radial-brushed-anisotropy": "anisotropy",
+  "powder-coat-normal": "normal",
+  "cast-iron-normal": "normal",
+  "tooled-leather-normal": "normal",
+  "asphalt-aggregate-normal": "normal",
+  "verdigris-patina-roughness": "roughness"
 };
 
 /**
@@ -349,6 +382,15 @@ export function generateProceduralMaterialTexture(
     case "rock-normal":
     case "sand-ripple-normal":
     case "soil-normal": data = terrainNormal(kind, size, params); break;
+    case "car-paint-flakes-normal": data = carPaintFlakesNormal(size, params); break;
+    case "damascus-steel-roughness": data = damascusSteelRoughness(size, params); break;
+    case "galvanized-zinc-roughness": data = galvanizedZincRoughness(size, params); break;
+    case "radial-brushed-anisotropy": data = radialBrushedAnisotropy(size, params); break;
+    case "powder-coat-normal": data = powderCoatNormal(size, params); break;
+    case "cast-iron-normal": data = castIronNormal(size, params); break;
+    case "tooled-leather-normal": data = tooledLeatherNormal(size, params); break;
+    case "asphalt-aggregate-normal": data = asphaltAggregateNormal(size, params); break;
+    case "verdigris-patina-roughness": data = verdigrisPatinaRoughness(size, params); break;
     default: {
       const neverKind: never = kind;
       throw new Error(`Unknown procedural material kind: ${String(neverKind)}`);
@@ -584,6 +626,32 @@ export function proceduralBrushedMetalRoughnessMap(
     data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v;
     data[i * 4 + 3] = 255;
   }
+  const built: ProceduralMaterialTexture = { data, width: size, height: size, colorSpace: "linear", slot: "roughness" };
+  cacheProceduralMaterialTexture(cacheKey, built);
+  return copyProceduralMaterialTexture(built);
+}
+
+/** Concentric lathe-turned normal map for `radial-brushed-anisotropy` bound to a `normal` slot. */
+export function proceduralRadialBrushedNormalMap(params: ProceduralMaterialParams): ProceduralMaterialTexture {
+  const size = params.size ?? 512;
+  const cacheKey = `radial-brushed-normal|${proceduralMaterialCacheKey("radial-brushed-anisotropy", size, params)}`;
+  const cached = proceduralMaterialCache.get(cacheKey);
+  if (cached) return copyProceduralMaterialTexture(cached);
+  const data = radialBrushedNormalPixels(size, params);
+  sealEdges(data, size);
+  const built: ProceduralMaterialTexture = { data, width: size, height: size, colorSpace: "linear", slot: "normal" };
+  cacheProceduralMaterialTexture(cacheKey, built);
+  return copyProceduralMaterialTexture(built);
+}
+
+/** Concentric lathe-turned roughness map for `radial-brushed-anisotropy` bound to a `roughnessMap` slot. */
+export function proceduralRadialBrushedRoughnessMap(params: ProceduralMaterialParams): ProceduralMaterialTexture {
+  const size = params.size ?? 512;
+  const cacheKey = `radial-brushed-roughness|${proceduralMaterialCacheKey("radial-brushed-anisotropy", size, params)}`;
+  const cached = proceduralMaterialCache.get(cacheKey);
+  if (cached) return copyProceduralMaterialTexture(cached);
+  const data = radialBrushedRoughnessPixels(size, params);
+  sealEdges(data, size);
   const built: ProceduralMaterialTexture = { data, width: size, height: size, colorSpace: "linear", slot: "roughness" };
   cacheProceduralMaterialTexture(cacheKey, built);
   return copyProceduralMaterialTexture(built);

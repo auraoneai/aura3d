@@ -16,10 +16,10 @@ const enamel=material.pbr({color:'#c6d6d6',roughness:.44,metalness:.30});
 // highlights along the grain.
 // 6.0 pass 2: a finer fly-cut finish (roughness .46 -> .3). 6.0's SSR reads per-pixel roughness, so the plate gives a
 // soft satin reflection of the robot, fixtures and stack light while the matte walls and enamel stay dry.
-const plate=material.pbr({color:'#7f9599',roughness:.3,metalness:.62});
+const plate=material.turnedMetal({color:'#7f9599',roughness:.28,metalness:.66,anisotropy:.45});
 const steel=material.brushedMetal({color:'#8ea3a7',roughness:.34,metalness:.8,anisotropy:.6});
-// Cast frames and fixture paint: powder-coated metal under a satin clearcoat.
-const frame=material.pbr({color:'#293e43',roughness:.42,metalness:.38,clearcoat:.55,clearcoatRoughness:.16});
+// Cast frames and fixture paint: baked industrial powder-coat orange-peel under satin clearcoat.
+const frame=material.powderCoat({color:'#293e43',roughness:.42,metalness:.38,clearcoat:.55,clearcoatRoughness:.16});
 const slot=material.pbr({color:'#193337',roughness:.65,metalness:.12});
 const teal=material.pbr({color:'#26ada1',roughness:.3,metalness:.2,clearcoat:.8,clearcoatRoughness:.08});
 const ink=material.pbr({color:'#f0b854',roughness:.34,metalness:.18,clearcoat:.8,clearcoatRoughness:.08});

@@ -15,6 +15,16 @@ import { AuraColorParseError, assertAuraColorOption, parseAuraColorLinear, parse
 import type { RawMaterialOptions } from "../compiler/rawShader.js";
 import { matcapNodeMaterial, normalNodeMaterial } from "./material.viewNodes.js";
 import { woodNode, type AuraWoodOptions } from "./wood.js";
+import {
+  damascusNode,
+  opalNode,
+  patinaNode,
+  rainRipplesNode,
+  type AuraDamascusOptions,
+  type AuraOpalOptions,
+  type AuraPatinaOptions,
+  type AuraRainRipplesOptions
+} from "./proceduralStudies.js";
 import type { CharacterSurface, HairOptics, Renderer, SkinOptics } from "@aura3d/rendering";
 import { applyNodesHandler } from "./tsl/nodesCompiler.js";
 import { materialNode } from "./tsl/index.js";
@@ -552,6 +562,27 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /** Solid timber in local space. Use woodNode directly to compose other node materials. */
   woodNode,
   wood: (options: AuraWoodOptions = {}): AuraMaterialSpec => nodeMaterial({ colorNode: woodNode(options), backend: "wgsl" }),
+  /** Solid 3D forged Damascus steel fold node in local space (WebGPU WGSL + WebGL2 GLSL). */
+  damascusNode,
+  /** View-reactive precious opal play-of-color TSL node (WebGPU WGSL + WebGL2 GLSL). */
+  opalNode,
+  /** 3D slope/runoff verdigris copper patina TSL node (WebGPU WGSL + WebGL2 GLSL). */
+  patinaNode,
+  /** Animated concentric raindrop wave rings TSL scalar node in world XZ space. */
+  rainRipplesNode,
+  /** Ready-to-use iridescent precious opal material built over `opalNode` (WebGPU + WebGL2). */
+  opal: (options: AuraOpalOptions = {}): AuraMaterialSpec =>
+    nodeMaterial({
+      colorNode: opalNode(options),
+      roughnessNode: 0.08,
+      metalnessNode: 0.05,
+      clearcoatNode: 1,
+      clearcoatRoughnessNode: 0.04,
+      iridescenceNode: 0.9,
+      iridescenceIORNode: 1.45,
+      iridescenceThicknessNode: 340,
+      backend: "wgsl"
+    }),
 
   /**
    * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -1321,10 +1352,15 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   }, options, material.clearcoat),
   /**
    * #84 (R-14-14 §8.6, Turbo Drift): metallic car paint. A semi-metal base coat under a C-03
-   * clearcoat lobe. Supply flakes to generate a seeded normal map. An explicit normal wins.
+   * clearcoat lobe. Supply `flakes: true` for Voronoi platelet metallic flakes or pass `FlakeOptions`
+   * for a seeded normal map. An explicit normal wins.
    */
-  carPaint: ({ flakes, ...options }: AuraMaterialSpec & { flakes?: FlakeOptions } = {}): AuraMaterialSpec => presetFrom({
-    ...(flakes && !options.normal ? { normal: textureFactory.flakes(flakes) } : {}),
+  carPaint: ({ flakes, ...options }: AuraMaterialSpec & { flakes?: boolean | FlakeOptions } = {}): AuraMaterialSpec => presetFrom({
+    ...(flakes === true && !options.normal
+      ? { normal: proceduralTexture("car-paint-flakes-normal", { scale: 28, strength: 0.55, contrast: 0.78 }) }
+      : flakes && typeof flakes === "object" && !options.normal
+        ? { normal: textureFactory.flakes(flakes) }
+        : {}),
     name: options.name ?? "car paint",
     color: options.color ?? "#b91c1c",
     roughness: options.roughness ?? 0.32,
@@ -1334,6 +1370,112 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     clearcoatRoughness: options.clearcoatRoughness ?? 0.02,
     envMapIntensity: options.envMapIntensity ?? 1.5
   }, options, material.clearcoat),
+  /** Forged folded 1095/15N20 Damascus steel with acid-etched roughness & micro-step relief. */
+  damascusSteel: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "damascus steel",
+    color: options.color ?? "#8c96a4",
+    roughness: options.roughness ?? 0.44,
+    metallic: options.metallic ?? options.metalness ?? 0.94,
+    metalness: options.metalness ?? options.metallic ?? 0.94,
+    clearcoat: options.clearcoat ?? 0.24,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.14,
+    normal: options.normal ?? proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.78, contrast: 0.82 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.88, contrast: 0.84 }),
+    envMapIntensity: options.envMapIntensity ?? 1.45
+  }, options, material.metal),
+  /** Hot-dip galvanized zinc sheet metal with polygonal crystalline spangle grains. */
+  galvanizedZinc: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "galvanized zinc",
+    color: options.color ?? "#b8c0c8",
+    roughness: options.roughness ?? 0.48,
+    metallic: options.metallic ?? options.metalness ?? 0.9,
+    metalness: options.metalness ?? options.metallic ?? 0.9,
+    normal: options.normal ?? proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.55, contrast: 0.75 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.85, contrast: 0.82 }),
+    envMapIntensity: options.envMapIntensity ?? 1.3
+  }, options, material.metal),
+  /** Concentric CNC lathe-turned brushed aluminum with radial anisotropic highlights. */
+  turnedMetal: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "turned metal",
+    color: options.color ?? "#d0d7de",
+    roughness: options.roughness ?? 0.24,
+    metallic: options.metallic ?? options.metalness ?? 0.96,
+    metalness: options.metalness ?? options.metallic ?? 0.96,
+    anisotropy: options.anisotropy ?? 0.82,
+    normal: options.normal ?? proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.45, contrast: 0.72 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.52, contrast: 0.68 }),
+    envMapIntensity: options.envMapIntensity ?? 1.5
+  }, options, material.metal),
+  /** Thin-film oxide anodized titanium with physical iridescence shift & fine beadblast sheen. */
+  anodizedTitanium: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "anodized titanium",
+    color: options.color ?? "#7c8ea8",
+    roughness: options.roughness ?? 0.22,
+    metallic: options.metallic ?? options.metalness ?? 0.94,
+    metalness: options.metalness ?? options.metallic ?? 0.94,
+    iridescence: options.iridescence ?? 1,
+    iridescenceIOR: options.iridescenceIOR ?? 2.35,
+    iridescenceThicknessRange: options.iridescenceThicknessRange ?? [210, 440],
+    clearcoat: options.clearcoat ?? 0.35,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.12,
+    normal: options.normal ?? proceduralTexture("powder-coat-normal", { scale: 28, strength: 0.22, contrast: 0.55 }),
+    envMapIntensity: options.envMapIntensity ?? 1.55
+  }, options, material.metal),
+  /** Electrostatically baked satin industrial powder-coat with fine orange-peel stipple. */
+  powderCoat: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "powder coat",
+    color: options.color ?? "#2e3944",
+    roughness: options.roughness ?? 0.38,
+    metallic: options.metallic ?? options.metalness ?? 0.22,
+    metalness: options.metalness ?? options.metallic ?? 0.22,
+    clearcoat: options.clearcoat ?? 0.55,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.18,
+    normal: options.normal ?? proceduralTexture("powder-coat-normal", { scale: 18, strength: 0.52, contrast: 0.68 }),
+    envMapIntensity: options.envMapIntensity ?? 1.05
+  }, options, material.pbr),
+  /** Dark sand-cast foundry iron with pitted grain stipple. */
+  castIron: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "cast iron",
+    color: options.color ?? "#2b2f35",
+    roughness: options.roughness ?? 0.62,
+    metallic: options.metallic ?? options.metalness ?? 0.86,
+    metalness: options.metalness ?? options.metallic ?? 0.86,
+    normal: options.normal ?? proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78 }),
+    envMapIntensity: options.envMapIntensity ?? 0.95
+  }, options, material.metal),
+  /** Pebbled saddle/club leather with organic Voronoi hide creases & subtle grazing sheen. */
+  tooledLeather: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "tooled leather",
+    color: options.color ?? "#5c3420",
+    roughness: options.roughness ?? 0.52,
+    metallic: options.metallic ?? options.metalness ?? 0.02,
+    metalness: options.metalness ?? options.metallic ?? 0.02,
+    sheen: options.sheen ?? 0.32,
+    sheenRoughness: options.sheenRoughness ?? 0.62,
+    normal: options.normal ?? proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76 }),
+    envMapIntensity: options.envMapIntensity ?? 0.75
+  }, options, material.pbr),
+  /** Crushed mineral aggregate asphalt tarmac; lower `roughness` (<0.32) for damp SSR roads. */
+  asphalt: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "asphalt",
+    color: options.color ?? "#2b3038",
+    roughness: options.roughness ?? 0.68,
+    metallic: options.metallic ?? options.metalness ?? 0.02,
+    metalness: options.metalness ?? options.metallic ?? 0.02,
+    normal: options.normal ?? proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74 }),
+    envMapIntensity: options.envMapIntensity ?? 0.82
+  }, options, material.pbr),
+  /** Weathered bronze/copper with layered oxidized verdigris runoff roughness contrast. */
+  patina: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "patina",
+    color: options.color ?? "#5d8776",
+    roughness: options.roughness ?? 0.62,
+    metallic: options.metallic ?? options.metalness ?? 0.58,
+    metalness: options.metalness ?? options.metallic ?? 0.58,
+    normal: options.normal ?? proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.58, contrast: 0.78 }),
+    roughnessMap: options.roughnessMap ?? proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.9, contrast: 0.82 }),
+    envMapIntensity: options.envMapIntensity ?? 1.05
+  }, options, material.metal),
   /**
    * #80 (R-14-14 §8.1) / #258: planet surface presets, delegating to the solar-system preset table
    * (`nodes/solar.ts`) so both entry points share one definition. Caller options override the preset.
@@ -1389,7 +1531,25 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     /** 6.0: wind-ripple sand detail normal (ripples run along v); bunkers, dunes and beaches. */
     sand: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("sand-ripple-normal", { scale: 10, strength: 0.45, contrast: 0.5, ...options }),
     /** 6.0: clumpy soil with scattered pebbles; paths, infields, clay and dirt. */
-    soil: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options })
+    soil: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options }),
+    /** 6.1.5: Voronoi metallic car-paint platelet flakes + clearcoat orange-peel normal map. */
+    carPaintFlakes: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("car-paint-flakes-normal", { scale: 28, strength: 0.55, contrast: 0.78, ...options }),
+    /** 6.1.5: Forged folded bilayer Damascus steel etch/roughness map. */
+    damascusSteel: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.85, contrast: 0.82, ...options }),
+    /** 6.1.5: Hot-dip galvanized zinc crystalline spangle roughness map. */
+    galvanizedZinc: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.82, contrast: 0.78, ...options }),
+    /** 6.1.5: Concentric CNC lathe-turned radial brushed metal anisotropy/groove map. */
+    radialBrushed: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.48, contrast: 0.72, ...options }),
+    /** 6.1.5: Baked industrial powder-coat orange-peel stipple normal map. */
+    powderCoat: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("powder-coat-normal", { scale: 18, strength: 0.52, contrast: 0.68, ...options }),
+    /** 6.1.5: Sand-cast foundry iron pitted stipple normal map. */
+    castIron: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78, ...options }),
+    /** 6.1.5: Pebbled organic Voronoi hide leather normal map. */
+    tooledLeather: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76, ...options }),
+    /** 6.1.5: Crushed mineral aggregate asphalt tarmac normal map. */
+    asphaltAggregate: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74, ...options }),
+    /** 6.1.5: Oxidized copper/bronze verdigris runoff roughness map. */
+    verdigrisPatina: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options })
   },
   /**
    * Flattens a material into a named record of its thirteen editable numbers (`roughness`, `metalness`,

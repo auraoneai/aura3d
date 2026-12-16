@@ -155,9 +155,9 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
 }
 
 const EXT_FNS =
-  "copy with raw wood toon strata caustics lightBeam matcap depth normal distance shadow node physical reflectiveFloor solarSun solarCorona skin hairCards textile eye brushedMetal frostedGlass clearGlass blackRubber matteClay ceramic glowingEmissive clearcoatPaint sneakerMesh sneakerRubber felt lacquer carPaint planet atmosphere parameters fromParameters labParameters presets inspector visualQA capabilityDiagnostics lambert phong";
+  "copy with raw wood opal toon strata caustics lightBeam matcap depth normal distance shadow node physical reflectiveFloor solarSun solarCorona skin hairCards textile eye brushedMetal frostedGlass clearGlass blackRubber matteClay ceramic glowingEmissive clearcoatPaint sneakerMesh sneakerRubber felt lacquer carPaint damascusSteel galvanizedZinc turnedMetal anodizedTitanium powderCoat castIron tooledLeather asphalt patina planet atmosphere parameters fromParameters labParameters presets inspector visualQA capabilityDiagnostics lambert phong";
 const EXT_GETTERS =
-  "pbrHooks clippedCustom woodNode matcapNode normalNode velocity graphRegistry nodeInstance importNodeObjects proceduralTextures";
+  "pbrHooks clippedCustom woodNode damascusNode opalNode patinaNode rainRipplesNode matcapNode normalNode velocity graphRegistry nodeInstance importNodeObjects proceduralTextures";
 const met = (o: AuraMaterialSpec, d: number) => ({ metallic: o.metallic ?? o.metalness ?? d, metalness: o.metalness ?? o.metallic ?? d });
 
 export const material: typeof FullMaterialNamespace = /* @__PURE__ */ lazyNamespace(() => {

@@ -35,6 +35,8 @@ export {
   proceduralScalarFieldToNormalMap,
   proceduralBrushedMetalNormalMap,
   proceduralBrushedMetalRoughnessMap,
+  proceduralRadialBrushedNormalMap,
+  proceduralRadialBrushedRoughnessMap,
   type ProceduralMaterialTexture,
   type ProceduralMaterialKind,
   type ProceduralMaterialParams
