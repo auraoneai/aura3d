@@ -17,7 +17,7 @@ Aura3D is the AI-native TypeScript WebGPU & WebGL2 3D engine beyond Three.js: 95
 - Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (36 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://aura3d.auraone.ai/sitemap.xml
 - Crawl policy: https://aura3d.auraone.ai/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-12-15
+- Last updated: 2026-12-16
 
 ## Pages
 

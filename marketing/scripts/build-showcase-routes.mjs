@@ -476,7 +476,7 @@ export default {
     target: "es2022",
     outDir: ${JSON.stringify(distDir)},
     emptyOutDir: false,
-    sourcemap: true,
+    sourcemap: false,
     chunkSizeWarningLimit: 1800,
     modulePreload: {
       resolveDependencies(_filename, deps) {
