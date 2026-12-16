@@ -113,11 +113,23 @@ export async function cloneSkinned(model: CloneSkinnedModelInput, count: number,
     throw new Error(`cloneSkinned: count must be a positive integer, got ${count}.`);
   }
   const asset = resolveCloneAsset(model);
+  const rawRequiredDecoders = typeof model === "object" && model !== null
+    ? (model as { readonly requiredDecoders?: readonly unknown[] }).requiredDecoders
+    : undefined;
+  const needsDefaultDecoders = options.decoders === undefined && (
+    (Array.isArray(rawRequiredDecoders) && rawRequiredDecoders.length > 0)
+    || asset.format?.toLowerCase() === "glb"
+    || /\.glb(?:[?#]|$)/i.test(asset.url)
+  );
   // Capture transport policy before the identity digest yields. The actor and
   // every dependency must receive exactly the policy used to authorize sharing.
   const optionsSnapshot = {
     ...options,
-    ...(options.decoders === undefined ? {} : { decoders: { ...options.decoders } }),
+    ...(options.decoders !== undefined
+      ? { decoders: { ...options.decoders } }
+      : needsDefaultDecoders
+        ? { decoders: {} }
+        : {}),
     ...(options.compressedTextureCapabilities === undefined ? {} : { compressedTextureCapabilities: { ...options.compressedTextureCapabilities } })
   };
   const request = { ...optionsSnapshot.request, ...mergeAssetRequestOptions(asset.request, optionsSnapshot.request) };

@@ -350,6 +350,14 @@ export function loadCrowdPoses(asset: AuraCrowdAsset, options: AuraCrowdLoadOpti
   if (cached) return cached;
   const pending = (async () => {
     const { createTypedGLBActor } = await import("../production-runtime/TypedGLBActor.js");
+    const rawRequiredDecoders = (asset as { readonly requiredDecoders?: readonly unknown[] }).requiredDecoders;
+    const defaultDecoders = options.decoders !== undefined
+      ? options.decoders
+      : ((Array.isArray(rawRequiredDecoders) && rawRequiredDecoders.length > 0)
+          || asset.format?.toLowerCase() === "glb"
+          || /\.glb(?:[?#]|$)/i.test(asset.url))
+        ? {}
+        : undefined;
     const actor = await createTypedGLBActor({
       asset,
       id: `aura-crowd-bake:${asset.url}`,
@@ -357,7 +365,7 @@ export function loadCrowdPoses(asset: AuraCrowdAsset, options: AuraCrowdLoadOpti
       height: 1,
       shareTextures: false,
       imageDecoder: bakeImageDecoder,
-      ...(options.decoders ? { decoders: options.decoders } : {})
+      ...(defaultDecoders !== undefined ? { decoders: defaultDecoders } : {})
     });
     try {
       return sampleCrowdPoseSet(actor, options);

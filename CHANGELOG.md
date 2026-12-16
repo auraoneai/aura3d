@@ -1,8 +1,17 @@
 # Changelog
 
-Version: 6.3.1
+Version: 6.3.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.3.2] - 2026-12-16
+
+Eliminates WebGPU texture-upload main-thread freezes (370× faster GPU mipmap generation), cuts duplicate GLB downloads by up to 10× across showcase games, restores the rigged Idol martial-arts hero in `Serpentine Sky Run`, and adds an instant tactical boot curtain to `Bunker Zero`:
+
+- **WebGPU GPU Mipmap Blit Pass ([WebGPUDevice.ts](packages/rendering/src/WebGPUDevice.ts)):** Replaced the CPU 2D `OffscreenCanvas` + `getImageData` mipmap readback stall on source-backed textures (`generateMipmaps: true`) with `queue.copyExternalImageToTexture` (mip 0) + a cached WGSL fullscreen-triangle linear-blit GPU pass (`level - 1 → level`) in a single command submission — eliminating 2.5–6.7 s single-frame loader freezes across WebGPU games while keeping hardware sRGB linear filtering and `0 B` added to the minimal WebGL2 cube startup.
+- **Content-Hashed Static Asset Cache Deduplication ([assets.ts](packages/engine/src/agent-api/nodes/assets.ts)):** `defineAuraAssets()` now defaults `request.credentials: "omit"` on content-hashed static assets without explicit caller credential/header/security policies, activating the engine's shared GLB fetch, parse, texture, and resource caches (cutting repeated GLB downloads up to 10× — e.g. `Bunker Zero`, `Lamplight Line`, `Gridlock Courier`, `Serpentine Sky Run`) while preserving app-level `ctx.request.credentials` overrides and strict credential isolation.
+- **Auto-Enabled Meshopt/Draco/KTX2 Decoders on `cloneSkinned` & `loadCrowdPoses` ([clone.ts](packages/engine/src/agent-api/characters/clone.ts), [CrowdKit.ts](packages/engine/src/instances-model/CrowdKit.ts)):** `cloneSkinned()` and `loadCrowdPoses()` now pass default `decoders: {}` for `.glb` and `requiredDecoders` assets just like `model()`, fixing `Serpentine Sky Run`'s fallback from its rigged meshopt Idol hero (`ssrHeroTide.glb`) to the procedural figure.
+- **Bunker Zero Tactical Boot Loader & Faster Warmup ([index.html](apps/showcase-bunker-zero/index.html), [main.ts](apps/showcase-bunker-zero/src/main.ts)):** Added an instant loading curtain with live progress and phase status (`#bz-boot-loader`), deferred HUD reveal until `loading.done()` so the player never sees HUD over a black frame, capped Floor 3 volumetric flames to 3 hero fires, and tightened startup shader warmup.
 
 ## [6.3.1] - 2026-12-16
 

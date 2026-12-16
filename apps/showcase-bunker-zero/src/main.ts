@@ -483,10 +483,11 @@ function buildScene() {
             : material.pbr({ color: def.palette.floorAlt, roughness: 0.75 })
       })));
       if (slot === 2) {
-        // 6.3.0: subtle volumetric raymarched forge-grate flames on Floor 3 (`light: false` keeps art/look.ts light balance intact).
-        let fireIdx = 0;
-        for (let i = 0; i < faltInst.length; i += 2) {
-          const grate = faltInst[i]!;
+        // 6.3.0: 3 hero volumetric raymarched forge-grate flames on Floor 3 (`light: false` keeps art/look.ts light balance intact and keeps shader warmup fast).
+        const maxFlames = Math.min(3, faltInst.length);
+        const stride = Math.max(1, Math.floor(faltInst.length / Math.max(1, maxFlames)));
+        for (let fireIdx = 0; fireIdx < maxFlames; fireIdx++) {
+          const grate = faltInst[Math.min(faltInst.length - 1, fireIdx * stride)]!;
           nodes.push(
             effects.fire({
               name: `f${slot} forge grate flame ${fireIdx}`,
@@ -498,7 +499,6 @@ function buildScene() {
               light: false
             }).runtime(staticNode(slot, `forge-fire-${fireIdx}`)) as unknown as AuraNodeBuilder<AuraSceneNode>
           );
-          fireIdx++;
         }
       }
     }
@@ -1191,9 +1191,27 @@ const mg = createGame({
   evidence: { schema: 1, sections: { bunkerZero: () => window.__gameEvidence ?? { status: "unbound" } } }
 });
 const app = mg.app;
-// A1: the shared loading helper drives the game shell's loading bar until the renderer is mounted.
-const loading = createLoadingProgress({ shell: mg.shell });
-loading.set(0.05, "Loading Bunker Zero");
+// A1: drive both the game shell and the visible tactical boot curtain until the first real 3D frame is drawn.
+const elBootLoader = document.getElementById("bz-boot-loader");
+const elBootFill = document.getElementById("bz-boot-fill");
+const elBootStatus = document.getElementById("bz-boot-status");
+const shellLoading = createLoadingProgress({
+  shell: mg.shell,
+  onProgress: (fraction, label) => {
+    if (elBootFill) elBootFill.style.width = `${Math.max(8, Math.round(fraction * 100))}%`;
+    if (elBootStatus && label) elBootStatus.textContent = label;
+  }
+});
+const loading = {
+  set(fraction: number, label?: string) {
+    shellLoading.set(fraction, label);
+  },
+  done() {
+    shellLoading.done();
+    elBootLoader?.classList.add("hidden");
+  }
+};
+loading.set(0.08, "Loading Bunker Zero");
 const feel = gameFeel.create({ app, time: app.time });
 const impactRig: ImpactRig = createImpactRig();
 let impactFrame: ReturnType<ImpactRig["step"]> = {
@@ -3113,16 +3131,15 @@ async function prepareBootFloor(signal: AbortSignal) {
     // F6 perf pass: warm with the boot floor's light set (every rig light was still on here, so the warm compiled
     // programs for a light set the game never draws and ~80 compiled again after the loading screen hid).
     lightRig.applyFloor(activeSlot());
-    loading.set(0.97, "Warming shaders");
-    await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
-    // F6 perf pass: a wet floor (F2 cellars, F6 hatch rain) switches every material to its wet program variant, which
-    // compiled 122 programs at the 5 -> 6 elevator (a 2.5 s frame, then a 5 s one, measured on the real GPU). Warm the
-    // wet variants here too; the dry ones stay cached, so later floor changes compile nothing.
+    loading.set(0.62, "Warming shaders");
+    await warmPrograms(app, { environmentTimeoutMs: 12_000, textureTimeoutMs: 15_000, maxFrames: 6 });
+    // F6 perf pass: warm wet program variants quickly so elevator floor transitions stay hitch-free.
     const wet = Math.max(...BZ_WETNESS);
     if (wet > 0 && app.atmosphere?.setWetness) {
       try {
+        loading.set(0.84, "Preparing wet surfaces");
         app.atmosphere.setWetness(wet);
-        await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false, maxFrames: 12 });
+        await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false, maxFrames: 3 });
       } finally { app.atmosphere.setWetness(BZ_WETNESS[activeSlot()] ?? 0); }
     }
   }
@@ -3150,20 +3167,21 @@ async function prepareBootFloor(signal: AbortSignal) {
 
 void waitForBunkerStartup({
   mount: () => {
+    loading.set(0.28, "Mounting Stone Gatehouse");
     if (BOOT_FLOOR) startFloor(BOOT_FLOOR.floorIdx, BOOT_FLOOR.mode, { newRun: true });
     else startFloor(0, "descent", { newRun: true });
     placeAtReference();
     updateHint();
-    elHud.classList.remove("hidden");
     return app.ready();
   },
   prepare: prepareBootFloor,
   present: () => {
-    loading.set(0.99, "Presenting first frame");
+    loading.set(0.95, "Presenting first frame");
     mg.start();
     return mg.ready();
   }
 }).then(() => {
+  elHud.classList.remove("hidden");
   loading.done();
   lastWall = performance.now();
   publishQaCrops();
@@ -3175,6 +3193,7 @@ void waitForBunkerStartup({
   window.__AURA3D_ROUTE_READY__ = { ...(marker && typeof marker === "object" ? marker : {}), ready: true };
   if (isDocumentHidden()) app.pause?.();
 }).catch((err: unknown) => {
+  elBootLoader?.classList.add("hidden");
   const el = document.getElementById("render-error") ?? document.createElement("div");
   el.id = "render-error"; el.className = "render-error";
   el.textContent = `Bunker Zero failed to start: ${err instanceof Error ? err.message : String(err)}`;

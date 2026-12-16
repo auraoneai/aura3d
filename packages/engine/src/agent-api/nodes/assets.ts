@@ -33,9 +33,20 @@ export function defineAuraAssets<const T extends Record<string, AuraAssetDefinit
       : typeof sha256 === "string" && sha256.length > 0
         ? sha256
         : undefined;
+    // Content-hashed static assets carry a cryptographic digest and no caller-supplied
+    // credential/header/security policy; default credentials to "omit" so fetch, parse,
+    // texture, and GLB resource caches share one download/decode/upload across all uses
+    // while still letting app-level ctx.request.credentials override when needed.
+    const defaultOmitRequest = normalizedHash !== undefined
+      && definition.request?.credentials === undefined
+      && definition.request?.securityContext === undefined
+      && definition.request?.headers === undefined
+      ? { ...definition.request, credentials: "omit" as const }
+      : undefined;
     refs[id] = {
       ...definition,
       ...(normalizedHash ? { hash: normalizedHash } : {}),
+      ...(defaultOmitRequest ? { request: defaultOmitRequest } : {}),
       kind: "aura-asset-ref",
       id,
       [auraAssetRefBrand]: {

@@ -1803,6 +1803,10 @@ export class WebGPUDevice implements RenderDevice {
   private nativeDepthStagePasses = 0;
   private readonly webgpuPostPipelines = new Map<string, WebGPURenderPipelineLike>();
   private webgpuPostLinearSampler: WebGPUSamplerLike | null = null;
+  private nativeMipmapSampler: WebGPUSamplerLike | null = null;
+  private nativeMipmapBindGroupLayout: unknown | null = null;
+  private nativeMipmapVertexShader: WebGPUShaderModuleLike | null = null;
+  private nativeMipmapFragmentShader: WebGPUShaderModuleLike | null = null;
   private webgpuDeferredProbeSampler: WebGPUSamplerLike | null = null;
   private lastWebGPUBloom: WebGPUBloomDiagnostics | null = null;
   /**
@@ -12438,13 +12442,112 @@ export class WebGPUDevice implements RenderDevice {
     levels.forEach((level, mipLevel) => this.assertNativeCompressedFallbackLevel(texture, level, mipLevel));
   }
 
+  private canGenerateNativeMipmapsOnGpu(): boolean {
+    return typeof this.device.createShaderModule === "function"
+      && typeof this.device.createRenderPipeline === "function"
+      && typeof this.device.createBindGroupLayout === "function"
+      && typeof this.device.createPipelineLayout === "function"
+      && typeof this.device.createBindGroup === "function"
+      && typeof this.device.createSampler === "function"
+      && typeof this.device.createCommandEncoder === "function";
+  }
+
+  /**
+   * Generate mip levels `1..mipLevelCount-1` directly on the GPU via a cached
+   * fullscreen-triangle linear blit pass (`level - 1 -> level`). Avoids the
+   * 2D OffscreenCanvas + CPU `getImageData` readback stall on large GLB PBR
+   * textures while preserving hardware linear-space sRGB filtering.
+   */
+  private generateNativeMipmapsOnGpu(
+    nativeTexture: WebGPUTextureLike,
+    nativeFormat: string,
+    mipLevelCount: number
+  ): void {
+    if (mipLevelCount <= 1) return;
+    if (!this.nativeMipmapSampler) {
+      this.nativeMipmapSampler = this.device.createSampler!({
+        minFilter: "linear",
+        magFilter: "linear",
+        mipmapFilter: "nearest",
+        addressModeU: "clamp-to-edge",
+        addressModeV: "clamp-to-edge"
+      });
+    }
+    if (!this.nativeMipmapBindGroupLayout) {
+      this.nativeMipmapBindGroupLayout = this.device.createBindGroupLayout!({
+        label: "native-mipmap-blit-bgl",
+        entries: [
+          { binding: 0, visibility: 2, texture: { sampleType: "float", viewDimension: "2d" } },
+          { binding: 1, visibility: 2, sampler: { type: "filtering" } }
+        ]
+      });
+    }
+    const pipelineKey = `native-mipmap-blit:${nativeFormat}`;
+    let pipeline = this.webgpuPostPipelines.get(pipelineKey);
+    if (!pipeline) {
+      if (!this.nativeMipmapVertexShader) {
+        this.nativeMipmapVertexShader = this.device.createShaderModule!({
+          label: "native-mipmap-blit-vs",
+          code: WEBGPU_POST_VERTEX_WGSL
+        });
+      }
+      if (!this.nativeMipmapFragmentShader) {
+        this.nativeMipmapFragmentShader = this.device.createShaderModule!({
+          label: "native-mipmap-blit-fs",
+          code: `@group(0) @binding(0) var src_tex: texture_2d<f32>;
+@group(0) @binding(1) var src_sampler: sampler;
+@fragment
+fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+  return textureSample(src_tex, src_sampler, uv);
+}`
+        });
+      }
+      const layout = this.device.createPipelineLayout!({
+        label: "native-mipmap-blit-layout",
+        bindGroupLayouts: [this.nativeMipmapBindGroupLayout]
+      });
+      pipeline = this.device.createRenderPipeline!({
+        label: `native-mipmap-blit:${nativeFormat}`,
+        layout,
+        vertex: { module: this.nativeMipmapVertexShader, entryPoint: "vs_post" },
+        fragment: { module: this.nativeMipmapFragmentShader, entryPoint: "fs_mipmap_blit", targets: [{ format: nativeFormat }] },
+        primitive: { topology: "triangle-list" }
+      } as WebGPURenderPipelineDescriptorLike);
+      this.webgpuPostPipelines.set(pipelineKey, pipeline);
+      this.nativeRenderPipelinesCreated += 1;
+    }
+    const encoder = this.device.createCommandEncoder!({ label: "native-mipmap-blit-encoder" });
+    for (let mip = 1; mip < mipLevelCount; mip += 1) {
+      const srcView = nativeTexture.createView({ baseMipLevel: mip - 1, mipLevelCount: 1 });
+      const dstView = nativeTexture.createView({ baseMipLevel: mip, mipLevelCount: 1 });
+      const group = this.device.createBindGroup!({
+        label: `native-mipmap-blit-bg-${mip}`,
+        layout: this.nativeMipmapBindGroupLayout,
+        entries: [
+          { binding: 0, resource: srcView },
+          { binding: 1, resource: this.nativeMipmapSampler }
+        ]
+      });
+      const pass = encoder.beginRenderPass({
+        label: `native-mipmap-blit-pass-${mip}`,
+        colorAttachments: [{ view: dstView, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" }]
+      } as WebGPURenderPassDescriptorLike);
+      pass.setPipeline(pipeline);
+      if (typeof pass.setBindGroup === "function") pass.setBindGroup(0, group);
+      pass.draw(3, 1, 0);
+      pass.end();
+    }
+    this.device.queue.submit([encoder.finish()]);
+  }
+
   /**
    * threejs-parity ST-01/ST-02/ST-03 (L4): allocate and upload the native
    * texture for a `Texture`. Source-backed textures prefer
-   * `queue.copyExternalImageToTexture` (the level-0 external-image copy
-   * replaces the draw-to-canvas readback entirely); when a mip chain is
-   * requested — or the queue predates the copy — the canvas readback path
-   * still produces real downsized levels so mipmap samplers stay complete.
+   * `queue.copyExternalImageToTexture` for level 0 followed by a cached GPU
+   * fullscreen-triangle linear blit pass for mips 1..N-1 (replacing the slow
+   * CPU 2D canvas draw + `getImageData` readback); when the queue or mock
+   * device lacks copy/render primitives, the canvas readback path still
+   * produces real downsized levels so mipmap samplers stay complete.
    * `2d-array` textures upload every layer in a single writeTexture and cube
    * textures write all six faces at `origin.z = face`.
    */
@@ -12459,27 +12562,37 @@ export class WebGPUDevice implements RenderDevice {
       const source = texture.source;
       const [width, height] = nativeTextureExtent(texture);
       const copyExternalImageToTexture = this.device.queue.copyExternalImageToTexture;
-      const useExternalCopy = typeof copyExternalImageToTexture === "function" && !texture.generateMipmaps;
+      const mipLevelCount = texture.generateMipmaps ? Math.max(1, Math.floor(Math.log2(Math.max(width, height))) + 1) : 1;
+      const useGpuMips = mipLevelCount > 1 && this.canGenerateNativeMipmapsOnGpu();
+      const useExternalCopy = typeof copyExternalImageToTexture === "function" && (mipLevelCount === 1 || useGpuMips);
       const sourceLevels = useExternalCopy ? [] : nativeTextureSourceLevels(texture);
       assertCurrent();
       if (!useExternalCopy && sourceLevels.length === 0) return null;
+      const nativeFormat = webgpuSampledTextureFormat(texture, "rgba8");
       const nativeTexture = this.device.createTexture({
         label: texture.label,
         size: { width, height, depthOrArrayLayers: 1 },
-        format: webgpuSampledTextureFormat(texture, "rgba8"),
-        // copyExternalImageToTexture additionally requires RENDER_ATTACHMENT.
-        usage: nativeTextureUsage(texture) | (useExternalCopy ? TEXTURE_USAGE.RENDER_ATTACHMENT : 0),
-        mipLevelCount: useExternalCopy ? 1 : sourceLevels.length
+        format: nativeFormat,
+        // copyExternalImageToTexture and GPU mipmap blits require RENDER_ATTACHMENT (+ TEXTURE_BINDING for mip sampling).
+        usage: nativeTextureUsage(texture) | (useExternalCopy ? TEXTURE_USAGE.RENDER_ATTACHMENT : 0) | (useGpuMips ? TEXTURE_USAGE.TEXTURE_BINDING : 0),
+        mipLevelCount: useExternalCopy ? mipLevelCount : sourceLevels.length
       });
       registerNative(nativeTexture);
       assertCurrent();
       if (useExternalCopy) {
-        this.performNativeTextureUpload(nativeTexture, () => copyExternalImageToTexture.call(
+        this.performNativeTextureUpload(nativeTexture, () => {
+          copyExternalImageToTexture.call(
             this.device.queue,
             { source, flipY: texture.flipY },
             { texture: nativeTexture, ...(texture.premultiplyAlpha ? { premultipliedAlpha: true } : {}) },
             { width, height, depthOrArrayLayers: 1 }
-          ));
+          );
+          if (useGpuMips) this.generateNativeMipmapsOnGpu(nativeTexture, nativeFormat, mipLevelCount);
+        });
+        if (useGpuMips) {
+          const mipBytes = nativeSampledResidentBytes(texture, [width, height]) - width * height * 4;
+          texture.recordSourceWork(0, mipLevelCount - 1, mipBytes);
+        }
         this.nativeTextureUploads += 1;
         assertCurrent();
       } else {
@@ -13110,13 +13223,23 @@ export class WebGPUDevice implements RenderDevice {
       const source = texture.source;
       const [width, height] = nativeTextureExtent(texture);
       const copyExternalImageToTexture = this.device.queue.copyExternalImageToTexture;
-      if (typeof copyExternalImageToTexture === "function" && !texture.generateMipmaps) {
-        this.performNativeTextureUpload(nativeTexture, () => copyExternalImageToTexture.call(
-          this.device.queue,
-          { source, flipY: texture.flipY },
-          { texture: nativeTexture, ...(texture.premultiplyAlpha ? { premultipliedAlpha: true } : {}) },
-          { width, height, depthOrArrayLayers: 1 }
-        ));
+      const mipLevelCount = texture.generateMipmaps ? Math.max(1, Math.floor(Math.log2(Math.max(width, height))) + 1) : 1;
+      const useGpuMips = mipLevelCount > 1 && this.canGenerateNativeMipmapsOnGpu();
+      if (typeof copyExternalImageToTexture === "function" && (mipLevelCount === 1 || useGpuMips)) {
+        const nativeFormat = webgpuSampledTextureFormat(texture, "rgba8");
+        this.performNativeTextureUpload(nativeTexture, () => {
+          copyExternalImageToTexture.call(
+            this.device.queue,
+            { source, flipY: texture.flipY },
+            { texture: nativeTexture, ...(texture.premultiplyAlpha ? { premultipliedAlpha: true } : {}) },
+            { width, height, depthOrArrayLayers: 1 }
+          );
+          if (useGpuMips) this.generateNativeMipmapsOnGpu(nativeTexture, nativeFormat, mipLevelCount);
+        });
+        if (useGpuMips) {
+          const mipBytes = nativeSampledResidentBytes(texture, [width, height]) - width * height * 4;
+          texture.recordSourceWork(0, mipLevelCount - 1, mipBytes);
+        }
         this.nativeTextureUploads += 1;
         assertCurrent();
         return true;

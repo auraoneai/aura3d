@@ -395,6 +395,31 @@
         #bz-map { width: 154px; height: 112px; top: calc(var(--a3d-bar-space, 40px) + 98px); }
       }
       @media (prefers-reduced-motion: reduce) { #bz-vignette.low { animation: none; } #bz-crosshair .bz-ret-tick, #bz-crosshair .bz-hitmark { transition: none; } }
+      #bz-boot-loader {
+        position: fixed; inset: 0; z-index: 80;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        background: radial-gradient(circle at 50% 42%, #141922 0%, #07090d 72%);
+        color: var(--bz-bone); font-family: var(--font-ui);
+        transition: opacity 220ms ease-out;
+      }
+      #bz-boot-loader.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+      #bz-boot-loader .bz-boot-title {
+        font-size: 24px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+        color: var(--bz-amber); text-shadow: 0 0 24px rgba(255, 182, 72, 0.35);
+      }
+      #bz-boot-loader .bz-boot-sub {
+        font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+        color: rgba(243, 236, 217, 0.72);
+      }
+      #bz-boot-loader .bz-boot-track {
+        width: min(260px, 68vw); height: 4px; border-radius: 999px;
+        background: rgba(243, 236, 217, 0.14); overflow: hidden;
+      }
+      #bz-boot-loader .bz-boot-fill {
+        width: 8%; height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, #e8b400, #ffb648);
+        transition: width 180ms ease-out;
+      }
     </style>
     <style>.aura3d-top-bar .a3d-credit{font-family:"Aeonik Pro",sans-serif}</style>
     <link rel="stylesheet" href="/fonts/local.css?v=678426714795" />
@@ -422,6 +447,12 @@
     </div>
 
     <main id="app" class="game-shell" aria-label="Bunker Zero game"></main>
+
+    <div id="bz-boot-loader" role="status" aria-live="polite" aria-label="Loading Bunker Zero">
+      <div class="bz-boot-title">Bunker Zero</div>
+      <div class="bz-boot-track"><div class="bz-boot-fill" id="bz-boot-fill"></div></div>
+      <div class="bz-boot-sub" id="bz-boot-status">Loading Bunker Zero…</div>
+    </div>
 
     <div id="bz-hud" class="hidden" aria-hidden="true">
       <div id="bz-coords">B1 · X01 Z01</div>
