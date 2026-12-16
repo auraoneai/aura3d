@@ -6010,6 +6010,10 @@ export class Renderer {
         if (postprocess.execution === "cpu-deterministic" || !this.device.presentLdrPostprocess) throw new RenderDeviceError("Renderer temporal effects require native GPU presentation", "TEMPORAL_NATIVE_REQUIRED");
         if (!this.temporalHistory) {
           void this.ensureTemporalHistory().catch(() => {});
+          // Defer temporal/TAA on this loading frame until TemporalHistory finishes
+          // importing so WebGPU skips cleanly instead of throwing WEBGPU_TAA_INPUTS_REQUIRED.
+          const { temporal: _temporal, taa: _taa, motionBlur: _motionBlur, ...restPost } = postprocess;
+          postprocess = restPost;
         } else {
         const temporalTargetWidth = ownedTargets[0]?.width ?? this.width;
         const temporalTargetHeight = ownedTargets[0]?.height ?? this.height;
@@ -6702,6 +6706,15 @@ export class Renderer {
       return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics);
     }
     let postprocess = collectPostprocess(source);
+    if (postprocess?.temporal && (postprocess.motionBlur || postprocess.taa) && !this.temporalHistory
+      && postprocess.execution !== "cpu-deterministic" && this.device.presentLdrPostprocess) {
+      await this.ensureTemporalHistory();
+      if (prd07View) assertPrd07RendererOperation(prd07View.operation);
+      this.assertAuthoredFrameCurrent();
+      if (this.disposed || this.device.disposed) {
+        return withRendererFrameDiagnostics(this.device.getDiagnostics(), collectionDiagnostics);
+      }
+    }
     this.assertOutputAlphaRoute(postprocess, route.qrOutput);
     consumeTaaHistoryWritten(this.viewScopeId, this.activeViewId, this.authoredFrameId);
     consumePostV2Presented(this.viewScopeId, this.activeViewId, this.authoredFrameId);
@@ -7024,6 +7037,10 @@ export class Renderer {
         if (postprocess.execution === "cpu-deterministic" || !this.device.presentLdrPostprocess) throw new RenderDeviceError("Renderer temporal effects require native GPU presentation", "TEMPORAL_NATIVE_REQUIRED");
         if (!this.temporalHistory) {
           void this.ensureTemporalHistory().catch(() => {});
+          // Defer temporal/TAA on this loading frame until TemporalHistory finishes
+          // importing so WebGPU skips cleanly instead of throwing WEBGPU_TAA_INPUTS_REQUIRED.
+          const { temporal: _temporal, taa: _taa, motionBlur: _motionBlur, ...restPost } = postprocess;
+          postprocess = restPost;
         } else {
         const temporalTargetWidth = ownedTargets[0]?.width ?? this.width;
         const temporalTargetHeight = ownedTargets[0]?.height ?? this.height;

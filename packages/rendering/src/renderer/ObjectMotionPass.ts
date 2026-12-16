@@ -408,6 +408,41 @@ function instanceColumns(transforms: Float32Array): RenderItem["instanceAttribut
   });
 }
 
+interface CachedBackgroundGeometry {
+  readonly generation: number | undefined;
+  readonly geometry: Geometry;
+  unsubscribe?: () => void;
+}
+
+// Keep one fullscreen background triangle per device so ObjectMotionPass does
+// not allocate and immediately dispose a 36-byte VBO + VAO on every steady frame.
+const cachedBackgroundGeometries = new WeakMap<RenderDevice, CachedBackgroundGeometry>();
+
+function disposeCachedBackground(device: RenderDevice, cached: CachedBackgroundGeometry): void {
+  if (cachedBackgroundGeometries.get(device) === cached) {
+    cachedBackgroundGeometries.delete(device);
+  }
+  cached.unsubscribe?.();
+  try { cached.geometry.dispose(); } catch { /* Best-effort cleanup on loss or generation change. */ }
+}
+
+function backgroundGeometryForDevice(device: RenderDevice): Geometry {
+  const existing = cachedBackgroundGeometries.get(device);
+  if (existing) {
+    if (existing.generation === device.generation && !existing.geometry.disposed) {
+      return existing.geometry;
+    }
+    disposeCachedBackground(device, existing);
+  }
+  const backgroundVertices = new VertexBuffer(VertexFormat.P3, 3);
+  backgroundVertices.floats.set([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
+  const geometry = new Geometry(backgroundVertices, null, "triangles");
+  const cached: CachedBackgroundGeometry = { generation: device.generation, geometry };
+  cachedBackgroundGeometries.set(device, cached);
+  cached.unsubscribe = device.onDeviceLost?.(() => disposeCachedBackground(device, cached));
+  return geometry;
+}
+
 /**
  * Render the view's velocity and reactive surfaces from prepared draws. Draws
  * without a live velocity context (not prepared for this frame) are skipped
@@ -481,10 +516,7 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       return { ...draw.item, material };
     };
     // Velocity: camera-only background first, then every opaque surface.
-    const backgroundVertices = new VertexBuffer(VertexFormat.P3, 3);
-    backgroundVertices.floats.set([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
-    const background = new Geometry(backgroundVertices, null, "triangles");
-    transient.push(background);
+    const background = backgroundGeometryForDevice(device);
     const backgroundMaterial = motionMaterial(PASS_BACKGROUND, {}, false, false, frame, width, height, inverseCurrent);
     materials.push(backgroundMaterial);
     device.setRenderTarget(velocity);

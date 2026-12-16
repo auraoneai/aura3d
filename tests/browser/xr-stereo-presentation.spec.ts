@@ -29,6 +29,7 @@ interface StereoPathResult {
   readonly realDeviceClaimed: boolean;
   readonly activePath: string;
   readonly simulationTicks: number;
+  readonly expectedSimulationTicks: number;
   readonly frame0: { readonly left: EyeStats; readonly right: EyeStats };
   readonly frame1: { readonly left: EyeStats; readonly right: EyeStats };
   readonly restoredAfterExit: boolean;
@@ -275,12 +276,23 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
           });
           if (!attached.started) throw new Error(`XR attach failed: ${attached.message ?? attached.reason}`);
 
+          // First XR pose spawns xr.inputRig / xr.planes PBR meshes. On GPUs with
+          // KHR_parallel_shader_compile, compiling those new shaders finishes on a
+          // subsequent animation frame before holdOutputOnPendingPrograms releases.
           controllerX = -0.35;
-          stepXR(16);
-          const frame0 = sampleStereoEyes();
+          let xrFramesStepped = 0;
+          let frame0 = sampleStereoEyes();
+          for (let attempt = 0; attempt < 20; attempt += 1) {
+            xrFramesStepped += 1;
+            stepXR(16 * xrFramesStepped);
+            frame0 = sampleStereoEyes();
+            if (frame0.left.red > 30 && frame0.right.green > 30 && frame0.left.blue > 10) break;
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          }
 
           controllerX = 0.35;
-          stepXR(32);
+          xrFramesStepped += 1;
+          stepXR(16 * xrFramesStepped);
           const frame1 = sampleStereoEyes();
 
           const planeDrawn = app.nodes.get("stereo-plane/1")?.visible === true;
@@ -304,6 +316,7 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
             realDeviceClaimed: false,
             activePath: attached.presentation?.active ?? "unknown",
             simulationTicks,
+            expectedSimulationTicks: xrFramesStepped,
             frame0,
             frame1,
             restoredAfterExit,
@@ -328,8 +341,9 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
       expect(result.provenance).toBe("injected");
       expect(result.realDeviceClaimed).toBe(false);
       expect(result.activePath).toBe("webgl-stereo");
-      // Exactly 1 simulation tick per XR frame (2 frames -> 2 ticks, never 4).
-      expect(result.simulationTicks).toBe(2);
+      // Exactly 1 simulation tick per XR frame (never 2 per stereo eye pair).
+      expect(result.expectedSimulationTicks).toBeGreaterThanOrEqual(2);
+      expect(result.simulationTicks).toBe(result.expectedSimulationTicks);
       // Stereo isolation: left eye sees ONLY red (+ shared blue controller), right eye sees ONLY green (+ shared blue controller).
       expect(result.frame0.left.red).toBeGreaterThan(30);
       expect(result.frame0.left.green).toBe(0);

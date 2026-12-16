@@ -18,6 +18,17 @@ const identityAttributes = new WeakMap<RenderBuffer, readonly InstanceVertexAttr
 
 /** True when the vertex stage declares all four instance-matrix inputs. */
 export function readsInstanceMatrix(shader: RenderShaderProgram): boolean {
+  const nativeInputs = (shader as RenderShaderProgram & { readonly nativeInputs?: ReadonlyMap<string, number> }).nativeInputs;
+  if (nativeInputs && nativeInputs.size > 0) {
+    let nativeLocations: Set<number> | undefined;
+    return INSTANCE_MATRIX_INPUTS.every((name) => {
+      if (nativeInputs.has(name)) return true;
+      const reflected = shader.reflection.attributes.get(name);
+      if (reflected === undefined) return false;
+      nativeLocations ??= new Set(nativeInputs.values());
+      return nativeLocations.has(reflected);
+    });
+  }
   return INSTANCE_MATRIX_INPUTS.every((name) => shader.reflection.attributes.has(name));
 }
 

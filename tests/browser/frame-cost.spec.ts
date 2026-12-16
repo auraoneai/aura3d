@@ -444,11 +444,12 @@ test.describe("frame cost: GL call census (direct path)", () => {
         } });
       }
       function sample(step: () => void) {
+        counts = { draws: 0, uniformCalls: 0, bufferBytes: 0, bufferWrites: 0, textureWrites: 0, allocations: 0 };
         for (let i = 0; i < 60; ++i) step();
         return Array.from({ length: 30 }, () => {
           counts = { draws: 0, uniformCalls: 0, bufferBytes: 0, bufferWrites: 0, textureWrites: 0, allocations: 0 };
           step();
-          return counts;
+          return { ...counts };
         });
       }
       try { return { renderPath: api.renderPath?.path ?? null, unchanged: sample(api.staticStep), moving: sample(api.stepOnce) }; }

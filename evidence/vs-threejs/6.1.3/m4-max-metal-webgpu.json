@@ -1,0 +1,938 @@
+{
+  "label": "m4-max-metal-webgpu",
+  "collectedUtc": "2026-12-16T05:48:56.703Z",
+  "commit": "e9f857da143ff04276dc35dbe8debb0e59e10065",
+  "env": {
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "vendor": "Google Inc. (Apple)",
+    "webgl2": {
+      "source": "surface",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "maxTextureSize": 16384,
+      "maxColorAttachments": 8
+    },
+    "webgpu": {
+      "available": true,
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "fallback": false,
+      "features": [
+        "atomic-vec2u-min-max",
+        "bgra8unorm-storage",
+        "chromium-experimental-sampling-resource-table",
+        "chromium-experimental-subgroup-matrix",
+        "clip-distances",
+        "core-features-and-limits",
+        "depth-clip-control",
+        "depth32float-stencil8",
+        "dual-source-blending",
+        "float32-blendable",
+        "float32-filterable",
+        "indirect-first-instance",
+        "primitive-index",
+        "rg11b10ufloat-renderable",
+        "shader-f16",
+        "subgroup-size-control",
+        "subgroups",
+        "texture-component-swizzle",
+        "texture-compression-astc",
+        "texture-compression-astc-sliced-3d",
+        "texture-compression-bc",
+        "texture-compression-bc-sliced-3d",
+        "texture-compression-etc2",
+        "texture-compression-unaligned",
+        "texture-formats-tier1",
+        "texture-formats-tier2",
+        "timestamp-query"
+      ]
+    },
+    "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 16,
+    "platform": "MacIntel",
+    "viewport": {
+      "width": 640,
+      "height": 360,
+      "dpr": 1
+    },
+    "cell": "apple-silicon",
+    "device": "Apple M4 Max",
+    "driver": "Metal 4",
+    "os": "macOS 26.7.3 (25G416) arm64",
+    "thermalState": "nominal",
+    "browserVersion": "Google Chrome 159.0.8154.58",
+    "software": false,
+    "hardwareIssues": []
+  },
+  "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 6.1.3 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "e9f857da143ff04276dc35dbe8debb0e59e10065"
+  },
+  "scenes": {
+    "baseline": {
+      "aura-auto": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 329.80000001192093,
+        "totalMsMedian": 0.30000001192092896,
+        "totalMsP95": 0.4000000059604645,
+        "cpuMsMedian": 0.30000001192092896,
+        "cpuMsP95": 0.4000000059604645,
+        "drawCalls": 1,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 12.34,
+          "heapMbAfterFramesAndGc": 12.43,
+          "garbageKbPerFrame": 105.9,
+          "rawKbPerFrame": 107.4,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 2,
+          "windowKbPerFrame": 42.8,
+          "usedBytes": {
+            "afterGc": 12937180,
+            "beforeFrames": 12938072,
+            "afterFrames": 14253900,
+            "afterSecondGc": 13030956
+          }
+        },
+        "firstLoadJs": {
+          "files": 16,
+          "rawBytes": 5941825,
+          "gzipBytes": 1766304
+        },
+        "sessionJs": {
+          "files": 16,
+          "rawBytes": 5941825,
+          "gzipBytes": 1766304
+        },
+        "meanLuma": [
+          2.678162057291601,
+          2.500296028645666
+        ],
+        "stdLuma": [
+          12.67775205061213,
+          12.26747828445922
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      },
+      "aura-production": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 253.5,
+        "totalMsMedian": 1.0999999940395355,
+        "totalMsP95": 1.9000000059604645,
+        "cpuMsMedian": 1.0999999940395355,
+        "cpuMsP95": 1.9000000059604645,
+        "drawCalls": 4,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 14.81,
+          "heapMbAfterFramesAndGc": 15.05,
+          "garbageKbPerFrame": 535.5,
+          "rawKbPerFrame": 537,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 10,
+          "windowKbPerFrame": 68.9,
+          "usedBytes": {
+            "afterGc": 15532192,
+            "beforeFrames": 15533140,
+            "afterFrames": 17650280,
+            "afterSecondGc": 15776788
+          }
+        },
+        "firstLoadJs": {
+          "files": 16,
+          "rawBytes": 5941835,
+          "gzipBytes": 1766291
+        },
+        "sessionJs": {
+          "files": 16,
+          "rawBytes": 5941835,
+          "gzipBytes": 1766291
+        },
+        "meanLuma": [
+          2.5662450572915114,
+          2.4006884444444436
+        ],
+        "stdLuma": [
+          11.59205420066557,
+          11.20635432184245
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      }
+    },
+    "pbr-viewer": {
+      "aura-auto": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 1245.800000011921,
+        "totalMsMedian": 1.2000000178813934,
+        "totalMsP95": 1.9000000059604645,
+        "cpuMsMedian": 1.2000000178813934,
+        "cpuMsP95": 1.9000000059604645,
+        "drawCalls": 6,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 19.63,
+          "heapMbAfterFramesAndGc": 19.76,
+          "garbageKbPerFrame": 507.2,
+          "rawKbPerFrame": 508.7,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 8,
+          "windowKbPerFrame": 31.4,
+          "usedBytes": {
+            "afterGc": 20582608,
+            "beforeFrames": 20583604,
+            "afterFrames": 21549464,
+            "afterSecondGc": 20722272
+          }
+        },
+        "firstLoadJs": {
+          "files": 36,
+          "rawBytes": 6951919,
+          "gzipBytes": 2084957
+        },
+        "sessionJs": {
+          "files": 36,
+          "rawBytes": 6951919,
+          "gzipBytes": 2084957
+        },
+        "meanLuma": [
+          59.47004382103107,
+          59.469971352281064
+        ],
+        "stdLuma": [
+          48.917974165797794,
+          48.91778024881418
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      },
+      "aura-production": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 1097.5999999940395,
+        "totalMsMedian": 1,
+        "totalMsP95": 1.399999976158142,
+        "cpuMsMedian": 1,
+        "cpuMsP95": 1.399999976158142,
+        "drawCalls": 6,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 19.61,
+          "heapMbAfterFramesAndGc": 19.74,
+          "garbageKbPerFrame": 416.5,
+          "rawKbPerFrame": 418,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 8,
+          "windowKbPerFrame": 31.3,
+          "usedBytes": {
+            "afterGc": 20564880,
+            "beforeFrames": 20565876,
+            "afterFrames": 21526996,
+            "afterSecondGc": 20701900
+          }
+        },
+        "firstLoadJs": {
+          "files": 36,
+          "rawBytes": 6951940,
+          "gzipBytes": 2084950
+        },
+        "sessionJs": {
+          "files": 36,
+          "rawBytes": 6951940,
+          "gzipBytes": 2084950
+        },
+        "meanLuma": [
+          59.47004382103107,
+          59.47004382103107
+        ],
+        "stdLuma": [
+          48.917974165797794,
+          48.917974165797794
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      }
+    },
+    "forest": {
+      "aura-auto": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 529,
+        "totalMsMedian": 1.4000000059604645,
+        "totalMsP95": 2.800000011920929,
+        "cpuMsMedian": 1.4000000059604645,
+        "cpuMsP95": 2.800000011920929,
+        "drawCalls": 7,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 19.99,
+          "heapMbAfterFramesAndGc": 20.45,
+          "garbageKbPerFrame": 489.2,
+          "rawKbPerFrame": 490.7,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 8,
+          "windowKbPerFrame": 95,
+          "usedBytes": {
+            "afterGc": 20965544,
+            "beforeFrames": 20966500,
+            "afterFrames": 23883640,
+            "afterSecondGc": 21440608
+          }
+        },
+        "firstLoadJs": {
+          "files": 23,
+          "rawBytes": 6523656,
+          "gzipBytes": 2000073
+        },
+        "sessionJs": {
+          "files": 23,
+          "rawBytes": 6523656,
+          "gzipBytes": 2000073
+        },
+        "meanLuma": [
+          153.03218955648256,
+          153.27286836984612
+        ],
+        "stdLuma": [
+          38.3341297325799,
+          38.031605024310956
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      },
+      "aura-production": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 505.5,
+        "totalMsMedian": 1.899999976158142,
+        "totalMsP95": 3,
+        "cpuMsMedian": 1.899999976158142,
+        "cpuMsP95": 3,
+        "drawCalls": 7,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 19.98,
+          "heapMbAfterFramesAndGc": 20.41,
+          "garbageKbPerFrame": 493.8,
+          "rawKbPerFrame": 495.3,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 9,
+          "windowKbPerFrame": 78.6,
+          "usedBytes": {
+            "afterGc": 20955528,
+            "beforeFrames": 20956484,
+            "afterFrames": 23370668,
+            "afterSecondGc": 21405924
+          }
+        },
+        "firstLoadJs": {
+          "files": 23,
+          "rawBytes": 6523677,
+          "gzipBytes": 2000071
+        },
+        "sessionJs": {
+          "files": 23,
+          "rawBytes": 6523677,
+          "gzipBytes": 2000071
+        },
+        "meanLuma": [
+          153.03218955648256,
+          153.27286836984612
+        ],
+        "stdLuma": [
+          38.3341297325799,
+          38.031605024310956
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      }
+    },
+    "skinned-character": {
+      "aura-auto": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 832.1999999880791,
+        "totalMsMedian": 2.300000011920929,
+        "totalMsP95": 3.0999999940395355,
+        "cpuMsMedian": 2.300000011920929,
+        "cpuMsP95": 3.0999999940395355,
+        "drawCalls": 9,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 31.87,
+          "heapMbAfterFramesAndGc": 32.12,
+          "garbageKbPerFrame": 1042.2,
+          "rawKbPerFrame": 1043.7,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 17,
+          "windowKbPerFrame": 55.6,
+          "usedBytes": {
+            "afterGc": 33420632,
+            "beforeFrames": 33421660,
+            "afterFrames": 35130676,
+            "afterSecondGc": 33681232
+          }
+        },
+        "firstLoadJs": {
+          "files": 32,
+          "rawBytes": 6729201,
+          "gzipBytes": 2074279
+        },
+        "sessionJs": {
+          "files": 32,
+          "rawBytes": 6729201,
+          "gzipBytes": 2074279
+        },
+        "meanLuma": [
+          144.6468653067842,
+          141.22013827049204
+        ],
+        "stdLuma": [
+          27.58546191610315,
+          27.11433737861583
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      },
+      "aura-production": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 774.3000000119209,
+        "totalMsMedian": 2.5,
+        "totalMsP95": 3.5,
+        "cpuMsMedian": 2.5,
+        "cpuMsP95": 3.5,
+        "drawCalls": 9,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 31.85,
+          "heapMbAfterFramesAndGc": 32.06,
+          "garbageKbPerFrame": 1025.1,
+          "rawKbPerFrame": 1026.6,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 16,
+          "windowKbPerFrame": 90.7,
+          "usedBytes": {
+            "afterGc": 33400252,
+            "beforeFrames": 33401272,
+            "afterFrames": 36186072,
+            "afterSecondGc": 33617908
+          }
+        },
+        "firstLoadJs": {
+          "files": 32,
+          "rawBytes": 6729222,
+          "gzipBytes": 2074323
+        },
+        "sessionJs": {
+          "files": 32,
+          "rawBytes": 6729222,
+          "gzipBytes": 2074323
+        },
+        "meanLuma": [
+          144.6468653067842,
+          141.22013827049204
+        ],
+        "stdLuma": [
+          27.58546191610315,
+          27.11433737861583
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      }
+    },
+    "game-loop": {
+      "aura-auto": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 437.90000000596046,
+        "totalMsMedian": 1.600000023841858,
+        "totalMsP95": 2.7000000178813934,
+        "cpuMsMedian": 1.600000023841858,
+        "cpuMsP95": 2.7000000178813934,
+        "drawCalls": 19,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 16.7,
+          "heapMbAfterFramesAndGc": 16.82,
+          "garbageKbPerFrame": 849.4,
+          "rawKbPerFrame": 850.9,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 14,
+          "windowKbPerFrame": 78.7,
+          "usedBytes": {
+            "afterGc": 17509636,
+            "beforeFrames": 17510576,
+            "afterFrames": 19927824,
+            "afterSecondGc": 17641948
+          }
+        },
+        "firstLoadJs": {
+          "files": 17,
+          "rawBytes": 6078307,
+          "gzipBytes": 1863884
+        },
+        "sessionJs": {
+          "files": 17,
+          "rawBytes": 6078307,
+          "gzipBytes": 1863884
+        },
+        "meanLuma": [
+          63.456915934871326,
+          63.457216465253246
+        ],
+        "stdLuma": [
+          34.106011045357,
+          34.106619180098335
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      },
+      "aura-production": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 497.7999999821186,
+        "totalMsMedian": 1.699999988079071,
+        "totalMsP95": 2.5,
+        "cpuMsMedian": 1.699999988079071,
+        "cpuMsP95": 2.5,
+        "drawCalls": 19,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 16.67,
+          "heapMbAfterFramesAndGc": 16.79,
+          "garbageKbPerFrame": 847.7,
+          "rawKbPerFrame": 849.2,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 14,
+          "windowKbPerFrame": 79.5,
+          "usedBytes": {
+            "afterGc": 17480620,
+            "beforeFrames": 17481552,
+            "afterFrames": 19922548,
+            "afterSecondGc": 17605272
+          }
+        },
+        "firstLoadJs": {
+          "files": 17,
+          "rawBytes": 6078328,
+          "gzipBytes": 1863867
+        },
+        "sessionJs": {
+          "files": 17,
+          "rawBytes": 6078328,
+          "gzipBytes": 1863867
+        },
+        "meanLuma": [
+          63.456915934871326,
+          63.457216465253246
+        ],
+        "stdLuma": [
+          34.106011045357,
+          34.106619180098335
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      }
+    },
+    "shader-water": {
+      "aura-auto": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 476.90000000596046,
+        "totalMsMedian": 0.5,
+        "totalMsP95": 1,
+        "cpuMsMedian": 0.5,
+        "cpuMsP95": 1,
+        "drawCalls": 2,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 14.18,
+          "heapMbAfterFramesAndGc": 14.31,
+          "garbageKbPerFrame": 186.5,
+          "rawKbPerFrame": 188,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 3,
+          "windowKbPerFrame": 67.1,
+          "usedBytes": {
+            "afterGc": 14865380,
+            "beforeFrames": 14866304,
+            "afterFrames": 16927888,
+            "afterSecondGc": 15004328
+          }
+        },
+        "firstLoadJs": {
+          "files": 19,
+          "rawBytes": 6345449,
+          "gzipBytes": 1961941
+        },
+        "sessionJs": {
+          "files": 19,
+          "rawBytes": 6345449,
+          "gzipBytes": 1961941
+        },
+        "meanLuma": [
+          159.9248522794494,
+          159.8832788775529
+        ],
+        "stdLuma": [
+          46.080750516793174,
+          46.07280229136112
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      },
+      "aura-production": {
+        "passed": true,
+        "backend": "webgpu",
+        "firstFrameMs": 472.09999999403954,
+        "totalMsMedian": 0.5999999940395355,
+        "totalMsP95": 1.100000023841858,
+        "cpuMsMedian": 0.5999999940395355,
+        "cpuMsP95": 1.100000023841858,
+        "drawCalls": 2,
+        "triangles": null,
+        "memory": {
+          "frames": 30,
+          "heapMbAfterGc": 14.16,
+          "heapMbAfterFramesAndGc": 14.29,
+          "garbageKbPerFrame": 186.4,
+          "rawKbPerFrame": 187.9,
+          "harnessKbPerCall": 1.5,
+          "collectionsDuringRun": 3,
+          "windowKbPerFrame": 67.9,
+          "usedBytes": {
+            "afterGc": 14849876,
+            "beforeFrames": 14850800,
+            "afterFrames": 16937008,
+            "afterSecondGc": 14983032
+          }
+        },
+        "firstLoadJs": {
+          "files": 19,
+          "rawBytes": 6345470,
+          "gzipBytes": 1961966
+        },
+        "sessionJs": {
+          "files": 19,
+          "rawBytes": 6345470,
+          "gzipBytes": 1961966
+        },
+        "meanLuma": [
+          159.9248522794494,
+          159.8832788775529
+        ],
+        "stdLuma": [
+          46.080750516793174,
+          46.07280229136112
+        ],
+        "diagErrors": [],
+        "consoleErrors": [],
+        "httpErrors": [],
+        "envManifest404s": 0
+      }
+    }
+  },
+  "status": {
+    "baseline": "pass",
+    "pbr-viewer": "pass",
+    "forest": "pass",
+    "skinned-character": "pass",
+    "game-loop": "pass",
+    "shader-water": "pass"
+  },
+  "webgl2Audit": {
+    "baseline": {
+      "three": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "three-msaa": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-auto": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-production": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      }
+    },
+    "pbr-viewer": {
+      "three": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "three-msaa": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-auto": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-production": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      }
+    },
+    "forest": {
+      "three": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "three-msaa": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-auto": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-production": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      }
+    },
+    "skinned-character": {
+      "three": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "three-msaa": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-auto": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-production": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      }
+    },
+    "game-loop": {
+      "three": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "three-msaa": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-auto": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-production": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      }
+    },
+    "shader-water": {
+      "three": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "three-msaa": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-auto": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      },
+      "aura-production": {
+        "failed": false,
+        "readFramebufferLeaked": false,
+        "glErrorAfterFrame": 0,
+        "texUploadErrors": 0,
+        "envManifest404s": 0,
+        "http404s": [],
+        "consoleErrorCount": 0,
+        "diagErrorCount": 0
+      }
+    }
+  }
+}

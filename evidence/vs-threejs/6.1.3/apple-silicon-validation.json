@@ -1,0 +1,36 @@
+{
+  "cell": "apple-silicon",
+  "status": "PASS",
+  "errors": [],
+  "warnings": [],
+  "measurement": {
+    "cell": "apple-silicon",
+    "candidate": "e9f857da143ff04276dc35dbe8debb0e59e10065",
+    "physical": true,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "os": "macOS 26.7.3 (25G416) arm64",
+    "driver": "Metal 4 (ANGLE Metal Renderer: Apple M4 Max)",
+    "browser": "Google Chrome 159.0.8154.58 (Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36)",
+    "thermalState": "nominal",
+    "webgl2": {
+      "baseline": "pass",
+      "pbr-viewer": "pass",
+      "forest": "pass",
+      "skinned-character": "pass",
+      "game-loop": "pass",
+      "shader-water": "pass"
+    },
+    "webgpuAvailable": true,
+    "webgpu": {
+      "baseline": "pass",
+      "pbr-viewer": "pass",
+      "forest": "pass",
+      "skinned-character": "pass",
+      "game-loop": "pass",
+      "shader-water": "pass"
+    }
+  },
+  "capabilityProbe": null,
+  "w12": null,
+  "xrReceipt": null
+}
