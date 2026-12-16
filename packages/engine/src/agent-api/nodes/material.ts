@@ -249,12 +249,12 @@ export interface AuraDepthPreviewMaterialOptions extends Pick<AuraMaterialSpec, 
  * neutral gray if a fragment is rasterized. Postprocessing/output conversion
  * can change the displayed RGB values.
  */
-export interface AuraNormalMaterialOptions extends Pick<AuraLambertMaterialOptions, "flatShading" | "normalMap" | "normalMapType" | "normalScale" | "bumpMap" | "bumpScale" | "texCoords"> {
+export interface AuraNormalMaterialOptions extends Pick<AuraLambertMaterialOptions, "flatShading" | "normalMap" | "normalMapType" | "normalScale" | "bumpMap" | "bumpScale" | "displacementMap" | "displacementScale" | "displacementBias" | "texCoords"> {
   /** Which triangle faces to draw (default "front"). */
   readonly side?: "front" | "back" | "double";
 }
 
-export interface AuraDistanceMaterialOptions {
+export interface AuraDistanceMaterialOptions extends Pick<AuraLambertMaterialOptions, "alphaMap" | "alphaTest" | "displacementMap" | "displacementScale" | "displacementBias" | "texCoords"> {
   readonly referencePosition?: AuraVec3;
   readonly near?: number;
   readonly far?: number;
@@ -458,18 +458,13 @@ function normalMaterialBase(options: AuraNormalMaterialOptions = {}): AuraMateri
     throw new TypeError("material.normal: options must be an object");
   }
   for (const key of Object.keys(options)) {
-    if (!["side", "flatShading", "normalMap", "normalMapType", "normalScale", "bumpMap", "bumpScale", "texCoords"].includes(key)) throw new TypeError(`material.normal: unsupported option '${key}'`);
+    if (!["side", "flatShading", "normalMap", "normalMapType", "normalScale", "bumpMap", "bumpScale", "displacementMap", "displacementScale", "displacementBias", "texCoords"].includes(key)) throw new TypeError(`material.normal: unsupported option '${key}'`);
   }
   const side = options.side === undefined ? "front" : options.side;
   if (side !== "front" && side !== "back" && side !== "double") {
     throw new RangeError("material.normal: side must be front, back, or double");
   }
-  if (Object.keys(options).some(key => key !== "side")) return classicViewMaterial("normal", { ...options, side });
-  return specialMaterial({
-    glsl: { vertex: NORMAL_VERTEX_GLSL, fragment: NORMAL_FRAGMENT_GLSL },
-    wgsl: { vertex: NORMAL_VERTEX_WGSL, fragment: NORMAL_FRAGMENT_WGSL },
-    side
-  }, "material.normal");
+  return classicViewMaterial("normal", { ...options, side });
 }
 
 export function distanceMaterial(options: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec {
@@ -482,16 +477,14 @@ function distanceMaterialBase(options: AuraDistanceMaterialOptions = {}): AuraMa
   if (!Array.isArray(origin) || origin.length !== 3 || !origin.every((value) => Number.isFinite(value) && Number.isFinite(Math.fround(value)))) {
     throw new RangeError("material.distance: referencePosition must contain three finite float32 values");
   }
-  return specialMaterial({
-    glsl: { vertex: PREVIEW_VERTEX_GLSL, fragment: DISTANCE_FRAGMENT_GLSL },
-    wgsl: { vertex: PREVIEW_VERTEX_WGSL, fragment: DISTANCE_FRAGMENT_WGSL },
-    uniforms: {
-      distanceOrigin: { type: "vec3", value: [...origin] },
-      distanceNear: { type: "f32", value: near },
-      distanceFar: { type: "f32", value: far }
-    },
+  const { referencePosition: _ref, near: _near, far: _far, ...rest } = options;
+  return classicViewMaterial("distance", {
+    ...rest,
+    distanceOrigin: [origin[0]!, origin[1]!, origin[2]!],
+    distanceNear: near,
+    distanceFar: far,
     ...(options.side === undefined ? {} : { side: options.side })
-  }, "material.distance");
+  });
 }
 
 export function shadowMaterial(options: AuraShadowMaterialOptions & AuraMaterialRenderOptions & Pick<AuraCarriedMaterialOptions, "wireframe"> = {}): AuraMaterialSpec {
@@ -1598,6 +1591,7 @@ export function installFullMaterialBridge(): void {
   (globalThis as Record<symbol, unknown>)[MATERIAL_COPY_CERTIFY_KEY] = (source: AuraCustomMaterialSpec, copy: AuraCustomMaterialSpec): void => {
     if (isCertifiedGraphSpec(source)) certifyCompiledGraphMaterialSpec(copy);
   };
+  (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.material.fullInstalled")] = true;
   installMaterialExtensions(material);
 }
 

@@ -91,20 +91,27 @@ export function stockFeatureVerifier(features: readonly ShaderFeature[]): (featu
   const snapshots = new Map(features.map((feature) => {
     const prototype = Object.getPrototypeOf(feature) as object | null;
     const descriptors = keys.map((key) => Object.getOwnPropertyDescriptor(feature, key));
+    const absentKeys = keys.filter((_, i) => descriptors[i] === undefined);
     const chunks = [...feature.chunks];
     const hooks = [...feature.hooks];
-    return [feature, { prototype, descriptors, chunks, hooks }] as const;
+    return [feature, { prototype, descriptors, absentKeys, chunks, hooks }] as const;
   }));
   return (feature) => {
     const snapshot = snapshots.get(feature);
-    if (!snapshot || Object.getPrototypeOf(feature) !== snapshot.prototype) return false;
+    if (!snapshot) return false;
     if (unchangedStockRecord(feature)) {
-      // A previously absent field could still appear through Object.prototype.
-      for (let i = 0; i < keys.length; i++) {
-        if (!snapshot.descriptors[i] && keys[i]! in feature) return false;
+      // Prototype is guaranteed unchanged (setPrototypeOf invalidates trackStockRecord);
+      // check only whether a previously absent field appeared on the prototype chain.
+      const proto = snapshot.prototype;
+      if (proto !== null) {
+        const absent = snapshot.absentKeys;
+        for (let i = 0; i < absent.length; i++) {
+          if (absent[i]! in proto) return false;
+        }
       }
       return true;
     }
+    if (Object.getPrototypeOf(feature) !== snapshot.prototype) return false;
     for (let i = 0; i < keys.length; i++) {
       if (!unchangedDataProperty(feature, snapshot.prototype, keys[i]!, snapshot.descriptors[i])) return false;
     }
@@ -135,12 +142,24 @@ export function stockChunkVerifier(chunks: readonly ShaderChunk[]): (chunk: Shad
   const snapshots = new Map(chunks.map((chunk) => {
     const prototype = Object.getPrototypeOf(chunk) as object | null;
     const descriptors = keys.map((key) => Object.getOwnPropertyDescriptor(chunk, key));
+    const absentKeys = keys.filter((_, i) => descriptors[i] === undefined);
     const requires = chunk.requires;
-    return [chunk, { prototype, descriptors, requires: requires ? [...requires] : undefined }] as const;
+    return [chunk, { prototype, descriptors, absentKeys, requires: requires ? [...requires] : undefined }] as const;
   }));
   return (chunk) => {
     const snapshot = snapshots.get(chunk);
-    if (!snapshot || Object.getPrototypeOf(chunk) !== snapshot.prototype) return false;
+    if (!snapshot) return false;
+    if (unchangedStockRecord(chunk)) {
+      const proto = snapshot.prototype;
+      if (proto !== null) {
+        const absent = snapshot.absentKeys;
+        for (let i = 0; i < absent.length; i++) {
+          if (absent[i]! in proto) return false;
+        }
+      }
+      return true;
+    }
+    if (Object.getPrototypeOf(chunk) !== snapshot.prototype) return false;
     for (let i = 0; i < keys.length; i++) {
       if (!unchangedDataProperty(chunk, snapshot.prototype, keys[i]!, snapshot.descriptors[i])) return false;
     }

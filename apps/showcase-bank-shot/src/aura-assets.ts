@@ -31,18 +31,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "bankBrassLamp": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bankBrassLamp.7b8da4d2.glb",
-    hash: "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+    url: "/aura-assets/bankBrassLamp.0b4071af.glb",
+    hash: "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474",
     integrity: {
       "version": 1,
-      "digest": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f"
+      "digest": "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474"
     },
     bounds: [
       5.993,
       4.302,
       1.8
     ],
-    sizeBytes: 2862156,
+    sizeBytes: 472636,
     metadata: {
       "materials": [
         "material-0"
@@ -112,7 +112,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/bankBrassLamp.glb",
-      "outputPath": "public/aura-assets/bankBrassLamp.7b8da4d2.glb",
+      "outputPath": "public/aura-assets/bankBrassLamp.0b4071af.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -157,14 +157,14 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
         ],
         "view": "hash-bound-readable-prop-view",
-        "assetHash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+        "assetHash": "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474",
         "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
         "checkedAt": "2026-11-26T06:32:54.224Z",
         "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp",
         "renderedProbe": {
           "url": "tests/reports/release-asset-probes/bankBrassLamp.png",
           "sha256": "sha256-66ed3136706efc1d4694ee27495442bfdd538793f10a9afc82ab5a78704c0d97",
-          "assetHash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+          "assetHash": "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474",
           "checkedAt": "2026-11-26T06:32:54.224Z",
           "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp"
         }
@@ -189,7 +189,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp",
         "checkedAt": "2026-11-26T06:32:54.224Z",
         "sha256": "sha256-66ed3136706efc1d4694ee27495442bfdd538793f10a9afc82ab5a78704c0d97",
-        "assetHash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+        "assetHash": "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474",
         "width": 800,
         "height": 600,
         "nonBlankPixels": 466086,

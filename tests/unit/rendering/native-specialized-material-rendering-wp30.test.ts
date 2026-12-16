@@ -245,8 +245,8 @@ describe("WP-30 specialized material rendering", () => {
       expect(cap!.sources.wgsl!.fragment).toContain("aura.u_viewMatrix * vec4f(N, 0.0)");
       expect(depth!.sources.glsl.fragment).toContain("(v_viewDepth - ");
       expect(depth!.sources.wgsl!.fragment).toContain("(viewDepth - aura.u_depthPreviewNear) / aura.u_depthPreviewSpan");
-      expect(distance!.sources.glsl.fragment).toContain("length(vPreviewWorld - distanceOrigin)");
-      expect(distance!.sources.wgsl!.fragment).toContain("length(world - aura.u_distanceOrigin)");
+      expect(distance!.sources.glsl.fragment).toContain("length(worldPosition - u_distanceOrigin)");
+      expect(distance!.sources.wgsl!.fragment).toContain("length(worldPosition - aura.u_distanceOrigin)");
       expect(shadow!.sources.glsl.fragment).toContain("a3dSunShadowAuto(vSpecialWorld, n)");
       expect(shadow!.sources.wgsl!.fragment).toContain("textureSampleLevel(u_shadowMapTextureTexture");
       expect(shadow!.sources.wgsl!.fragment).toContain("aura.u_shadowOpacity * clamp(1.0 - visibility");

@@ -20,18 +20,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolDroneA": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolDroneA.5c79cec8.glb",
-    hash: "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528",
+    url: "/aura-assets/patrolDroneA.8e03a068.glb",
+    hash: "sha256-8e03a068184c8ab72b96c210024b69f4c13a9ce00ca18160a0ec3f42755cef8a",
     integrity: {
       "version": 1,
-      "digest": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528"
+      "digest": "sha256-8e03a068184c8ab72b96c210024b69f4c13a9ce00ca18160a0ec3f42755cef8a"
     },
     bounds: [
       2.411,
       0.75,
       2.4
     ],
-    sizeBytes: 3306148,
+    sizeBytes: 563844,
     metadata: {
       "materials": [
         "material-0"
@@ -100,7 +100,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolDroneA.glb",
-      "outputPath": "public/aura-assets/patrolDroneA.5c79cec8.glb",
+      "outputPath": "public/aura-assets/patrolDroneA.8e03a068.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -161,18 +161,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolDroneB": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolDroneB.103a7a94.glb",
-    hash: "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2",
+    url: "/aura-assets/patrolDroneB.166017f5.glb",
+    hash: "sha256-166017f5da35a3960be884401cd8af4a3a09a2376afd11859bd9a61e67c83558",
     integrity: {
       "version": 1,
-      "digest": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2"
+      "digest": "sha256-166017f5da35a3960be884401cd8af4a3a09a2376afd11859bd9a61e67c83558"
     },
     bounds: [
       1.2,
       0.454,
       1.199
     ],
-    sizeBytes: 6730892,
+    sizeBytes: 848460,
     metadata: {
       "materials": [
         "material-0"
@@ -241,7 +241,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolDroneB.glb",
-      "outputPath": "public/aura-assets/patrolDroneB.103a7a94.glb",
+      "outputPath": "public/aura-assets/patrolDroneB.166017f5.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -302,18 +302,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolFuelProp": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolFuelProp.ee92252d.glb",
-    hash: "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+    url: "/aura-assets/patrolFuelProp.cfbc63db.glb",
+    hash: "sha256-cfbc63dbf960027403c27629a1fcde8fd87784cce0436a2746b9a46dc12df1aa",
     integrity: {
       "version": 1,
-      "digest": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a"
+      "digest": "sha256-cfbc63dbf960027403c27629a1fcde8fd87784cce0436a2746b9a46dc12df1aa"
     },
     bounds: [
       1.174,
       1.144,
       1.2
     ],
-    sizeBytes: 2830836,
+    sizeBytes: 515620,
     metadata: {
       "materials": [
         "material-0"
@@ -382,7 +382,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolFuelProp.glb",
-      "outputPath": "public/aura-assets/patrolFuelProp.ee92252d.glb",
+      "outputPath": "public/aura-assets/patrolFuelProp.cfbc63db.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -443,18 +443,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolLandingPad": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolLandingPad.6cf9a9e8.glb",
-    hash: "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+    url: "/aura-assets/patrolLandingPad.d7165d08.glb",
+    hash: "sha256-d7165d0831a10fff496d2159cd2aad335c277f60488539aef1fb1f612a7e6aee",
     integrity: {
       "version": 1,
-      "digest": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07"
+      "digest": "sha256-d7165d0831a10fff496d2159cd2aad335c277f60488539aef1fb1f612a7e6aee"
     },
     bounds: [
       6.991,
       3.851,
       8
     ],
-    sizeBytes: 3189084,
+    sizeBytes: 621236,
     metadata: {
       "materials": [
         "material-0"
@@ -523,7 +523,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolLandingPad.glb",
-      "outputPath": "public/aura-assets/patrolLandingPad.6cf9a9e8.glb",
+      "outputPath": "public/aura-assets/patrolLandingPad.d7165d08.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -584,18 +584,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolPlaneA": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolPlaneA.21a5ffa0.glb",
-    hash: "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1",
+    url: "/aura-assets/patrolPlaneA.efcd01ff.glb",
+    hash: "sha256-efcd01ff1468c02d3e2abf9a2dc49eb34c8f7a6930d8fc71c36a7ddac00639fb",
     integrity: {
       "version": 1,
-      "digest": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1"
+      "digest": "sha256-efcd01ff1468c02d3e2abf9a2dc49eb34c8f7a6930d8fc71c36a7ddac00639fb"
     },
     bounds: [
       7.289,
       4.098,
       7.2
     ],
-    sizeBytes: 4149516,
+    sizeBytes: 719600,
     metadata: {
       "materials": [
         "material-0"
@@ -664,7 +664,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolPlaneA.glb",
-      "outputPath": "public/aura-assets/patrolPlaneA.21a5ffa0.glb",
+      "outputPath": "public/aura-assets/patrolPlaneA.efcd01ff.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -725,18 +725,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolPlaneB": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolPlaneB.057fc3bf.glb",
-    hash: "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e",
+    url: "/aura-assets/patrolPlaneB.3b6da09b.glb",
+    hash: "sha256-3b6da09b0b89cb1a90fa6c91d02848364c08609ba208c2f6af0857f02ec1fab3",
     integrity: {
       "version": 1,
-      "digest": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e"
+      "digest": "sha256-3b6da09b0b89cb1a90fa6c91d02848364c08609ba208c2f6af0857f02ec1fab3"
     },
     bounds: [
       7.682,
       3.008,
       7.2
     ],
-    sizeBytes: 4331572,
+    sizeBytes: 717288,
     metadata: {
       "materials": [
         "material-0"
@@ -805,7 +805,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolPlaneB.glb",
-      "outputPath": "public/aura-assets/patrolPlaneB.057fc3bf.glb",
+      "outputPath": "public/aura-assets/patrolPlaneB.3b6da09b.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -866,18 +866,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolPlaneC": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolPlaneC.b0bbe436.glb",
-    hash: "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+    url: "/aura-assets/patrolPlaneC.e2449a4c.glb",
+    hash: "sha256-e2449a4c321fa891b12ea38c42d252ccbe974d45fb02765f6ee14b8de8e98623",
     integrity: {
       "version": 1,
-      "digest": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f"
+      "digest": "sha256-e2449a4c321fa891b12ea38c42d252ccbe974d45fb02765f6ee14b8de8e98623"
     },
     bounds: [
       7.228,
       3.742,
       7.2
     ],
-    sizeBytes: 4242716,
+    sizeBytes: 711380,
     metadata: {
       "materials": [
         "material-0"
@@ -946,7 +946,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolPlaneC.glb",
-      "outputPath": "public/aura-assets/patrolPlaneC.b0bbe436.glb",
+      "outputPath": "public/aura-assets/patrolPlaneC.e2449a4c.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -1007,18 +1007,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "patrolRadarTower": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/patrolRadarTower.6f319154.glb",
-    hash: "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+    url: "/aura-assets/patrolRadarTower.aa68266f.glb",
+    hash: "sha256-aa68266f1b39cb5d65766b66dd27efd3560bbfb8ec1938ed06f7f7c2f04bb800",
     integrity: {
       "version": 1,
-      "digest": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c"
+      "digest": "sha256-aa68266f1b39cb5d65766b66dd27efd3560bbfb8ec1938ed06f7f7c2f04bb800"
     },
     bounds: [
       4.116,
       7,
       5.072
     ],
-    sizeBytes: 3222884,
+    sizeBytes: 669300,
     metadata: {
       "materials": [
         "material-0"
@@ -1087,7 +1087,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/patrolRadarTower.glb",
-      "outputPath": "public/aura-assets/patrolRadarTower.6f319154.glb",
+      "outputPath": "public/aura-assets/patrolRadarTower.aa68266f.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {

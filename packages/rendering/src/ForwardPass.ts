@@ -579,7 +579,13 @@ function warnForwardDegradedOnce(code: string, material: string | undefined, det
 /** A repeated opaque draw may only use built-in callbacks with unchanged
  * identities. The caller must also reject custom or mutated shader libraries. */
 export function forwardDrawReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
-  return forwardDrawReplayUnsafeReason(items, flags) === undefined;
+  if (!forwardDrawProvidersVerified(flags)) return false;
+  if (items.length === 0) return true;
+  const memo = createReplayProofMemo();
+  for (let i = 0; i < items.length; i += 1) {
+    if (!forwardBuiltinParticipantSafeMemo(items[i]!, memo)) return false;
+  }
+  return true;
 }
 
 /** Diagnostic form of `forwardDrawReplaySafe`: which provider or participant fails, or undefined when all are verified. */
@@ -1606,7 +1612,10 @@ export class ForwardPass extends BaseRenderPass {
   private static readonly staticPairProgramFeatures = ForwardPass.prototype.programFeaturesFor;
   private readonly materialBinding = new MaterialBinding();
   private readonly shaderLibrary: ShaderLibrary;
-  private readonly skinningPaletteUploads = new SkinningPaletteUploadManager();
+  private _skinningPaletteUploads?: SkinningPaletteUploadManager;
+  private get skinningPaletteUploads(): SkinningPaletteUploadManager {
+    return this._skinningPaletteUploads ??= new SkinningPaletteUploadManager();
+  }
   private staticPairAuraFrame: RenderBuffer | null = null;
   private clusteredLighting: ClusteredForwardLightingResources | null = null;
   private generatorProgramCache: ProgramCacheLike | undefined;
@@ -1740,6 +1749,8 @@ export class ForwardPass extends BaseRenderPass {
   }
   private allDrawsSoFarCallbackFree = false;
   private passLightsStable = false;
+  private sharedPrototypesVerifiedInPass = false;
+  private generatedCascadeMemo: GeneratedCascadeUniformsPacket | undefined;
 
   private plainPassLightSources(memo: ReplayProofMemo): boolean {
     if (Object.getPrototypeOf(this.options) !== Object.prototype) return false;
@@ -2002,6 +2013,8 @@ export class ForwardPass extends BaseRenderPass {
     this.replayMemo = undefined;
     this.allDrawsSoFarCallbackFree = false;
     this.passLightsStable = false;
+    this.sharedPrototypesVerifiedInPass = false;
+    this.generatedCascadeMemo = undefined;
     this.stockProtoMask = 0;
     this.frameWidth = context.width;
     this.frameHeight = context.height;
@@ -2129,7 +2142,10 @@ export class ForwardPass extends BaseRenderPass {
       if (ordered.length > 1) {
         const passFlags = rendererQrFlags(context.device);
         this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
-        this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
+        if (this.allDrawsSoFarCallbackFree) this.sharedPrototypesVerifiedInPass = true;
+        const passLightsProviders = forwardPassLightsProvidersSafe(passFlags, this.sharedPrototypesVerifiedInPass);
+        if (passLightsProviders) this.sharedPrototypesVerifiedInPass = true;
+        this.passLightsStable = passLightsProviders && this.plainPassLightSources(this.passReplayMemo);
       }
       if (preflight) {
         for (const item of ordered) this.drawItemBody(context.device, item, undefined, undefined, true);
@@ -2145,7 +2161,7 @@ export class ForwardPass extends BaseRenderPass {
         && !this.options.projectedSpotFrame
         && !this.options.globalClipping && !this.options.materialClippingFor && !this.options.disableCombinedDraw
         && !resolveContactShadowMask(this.contactMaskScope) && isTrustedDefaultShaderLibrary(this.shaderLibrary)
-        && forwardDrawProvidersSafe(flags, true);
+        && forwardDrawProvidersVerified(flags, true, undefined, this.sharedPrototypesVerifiedInPass);
       // WebGPU records this item loop into one command encoder (see RenderDevice.beginDrawBatch); WebGL2 has no window.
       context.device.beginDrawBatch?.();
       try {
@@ -2427,7 +2443,8 @@ export class ForwardPass extends BaseRenderPass {
     const flags = rendererQrFlags(device);
     const proof = this.contactProvidersProof;
     if (proof && proof.flags === flags) return proof.safe;
-    const safe = forwardContactProvidersSafe(flags);
+    const safe = forwardDrawProvidersVerified(flags, false, skipEveryFeature, this.sharedPrototypesVerifiedInPass);
+    if (safe) this.sharedPrototypesVerifiedInPass = true;
     this.contactProvidersProof = { flags, safe };
     return safe;
   }
@@ -2446,6 +2463,7 @@ export class ForwardPass extends BaseRenderPass {
       this.afterRenderPending = false;
     }
     // Runs once, after the item's draws have been submitted. A draw that threw does not reach it.
+    this.sharedPrototypesVerifiedInPass = false;
     afterRender(sourceItem);
     return result;
   }
@@ -2479,10 +2497,14 @@ export class ForwardPass extends BaseRenderPass {
     if (item.onBeforeRender || !this.passLightsStable || !passLightsParticipantSafe(item, this.passReplayMemo)) {
       this.passLightsStable = false;
       this.photometricPassVerified = false;
+      this.generatedCascadeMemo = undefined;
     }
     // threejs-parity L7/SG-09: three's Object3D.onBeforeRender fires
     // immediately before the draw call.
-    if (!preflight) item.onBeforeRender?.(item);
+    if (!preflight && item.onBeforeRender) {
+      this.sharedPrototypesVerifiedInPass = false;
+      item.onBeforeRender(item);
+    }
     item = wireframeRenderItem(sourceItem) ?? sourceItem;
     if (item !== sourceItem && (combined || staticCapture)) return false;
     // Local-shadow remapping can copy a light. Rebuild that list after the
@@ -3046,7 +3068,12 @@ export class ForwardPass extends BaseRenderPass {
       uniforms,
       this.contactMaskScope
     );
-    if (shader.reflection.uniforms.has("u_csmFar")) applyGeneratedCascadeUniforms(this.options, item, uniforms);
+    if (shader.reflection.uniforms.has("u_csmFar")) {
+      const packet = this.passLightsStable
+        ? (this.generatedCascadeMemo ??= buildGeneratedCascadeUniformsPacket(this.options, item))
+        : buildGeneratedCascadeUniformsPacket(this.options, item);
+      applyGeneratedCascadeUniformsPacket(packet, uniforms);
+    }
     if (graphContactIndex >= 0 && ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowLightIndex"]
       .some((name) => !shader.reflection.uniforms.has(name))) {
       throw new RenderDeviceError("The selected graph shader lacks the contact shadow contract", "GRAPH_CONTACT_SHADOW_CONTRACT", { material: baseMaterial.name });
@@ -5590,31 +5617,54 @@ const GRAPH_EMPTY_CASCADE_TEXTURES = Array.from({ length: 4 }, (_, index) => new
   sampler: new Sampler({ minFilter: "nearest", magFilter: "nearest" }), expectedDimension: "2d"
 }));
 
+interface GeneratedCascadeUniformsPacket {
+  readonly textures: readonly TextureBinding[];
+  readonly depth: readonly [number, number, number, number];
+  readonly matrix0: Float32Array;
+  readonly far: Float32Array;
+  readonly start: Float32Array;
+  readonly normal: Float32Array;
+  readonly radius: Float32Array;
+  readonly matrices: Float32Array;
+}
+
+const CSM_MAP_UNIFORM_NAMES = ["u_shadowMapTexture", "u_csmMap1", "u_csmMap2", "u_csmMap3"] as const;
+
 /** Directional filters share one kernel and differ in their light-space conversions. */
-function applyGeneratedCascadeUniforms(options: ForwardPassOptions, item: RenderItem, uniforms: Map<string, UniformValue>): void {
+function buildGeneratedCascadeUniformsPacket(options: ForwardPassOptions, item: RenderItem): GeneratedCascadeUniformsPacket {
   const cascades = options.shadowMap?.cascades;
   if (!cascades || cascades.length < 2 || cascades.length > 4)
     throw new RenderDeviceError("Missing directional cascade maps", "SHADOW_CASCADE_BINDING_INVALID");
   const far = new Float32Array(4), start = new Float32Array(4), normal = new Float32Array(4);
   const radius = new Float32Array(4), matrices = new Float32Array(64);
-  for (const [index, split] of cascades.entries()) {
+  const textures: TextureBinding[] = [];
+  for (let index = 0; index < cascades.length; index += 1) {
+    const split = cascades[index]!;
     const map = split.shadowMap;
     far[index] = split.far;
     start[index] = split.blendStart ?? split.far;
     normal[index] = map.normalBias ?? 0;
     radius[index] = map.pcss?.radiusPerDepth ?? 0;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
-    uniforms.set(index ? `u_csmMap${index}` : "u_shadowMapTexture", map.texture);
+    textures.push(map.texture);
   }
   const view = options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix;
-  uniforms.set("u_csmDepth", view && view.length === 16 && isFiniteArrayLike(view)
-    ? [-view[2]!, -view[6]!, -view[10]!, -view[14]!] : [0, 0, 0, options.cameraPosition ? 0 : -1]);
-  uniforms.set("u_shadowMapMatrix", matrices.subarray(0, 16));
-  uniforms.set("u_csmFar", far);
-  uniforms.set("u_csmStart", start);
-  uniforms.set("u_csmNormal", normal);
-  uniforms.set("u_csmRadius", radius);
-  uniforms.set("u_csmMatrices", matrices);
+  const depth: readonly [number, number, number, number] = view && view.length === 16 && isFiniteArrayLike(view)
+    ? [-view[2]!, -view[6]!, -view[10]!, -view[14]!] : [0, 0, 0, options.cameraPosition ? 0 : -1];
+  return { textures, depth, matrix0: matrices.subarray(0, 16), far, start, normal, radius, matrices };
+}
+
+function applyGeneratedCascadeUniformsPacket(packet: GeneratedCascadeUniformsPacket, uniforms: Map<string, UniformValue>): void {
+  for (let index = 0; index < packet.textures.length; index += 1) {
+    uniforms.set(CSM_MAP_UNIFORM_NAMES[index]!, packet.textures[index]!);
+  }
+  uniforms.set("u_csmDepth", packet.depth);
+  uniforms.set("u_shadowMapMatrix", packet.matrix0);
+  uniforms.set("u_csmFar", packet.far);
+  uniforms.set("u_csmStart", packet.start);
+  uniforms.set("u_csmNormal", packet.normal);
+  uniforms.set("u_csmRadius", packet.radius);
+  uniforms.set("u_csmMatrices", packet.matrices);
 }
 
 /** Per-fragment graph cascade packet. Every map retains its own filter and

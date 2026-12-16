@@ -11,7 +11,8 @@ import {
   type ProductionGLTFRenderPipeline
 } from "@aura3d/assets/gltf-runtime";
 
-import { mergeAssetRequestOptions, type AssetRequestOptions, type GLTFImageDecoder, type GLTFMaterialRenderStateOverride } from "@aura3d/assets/browser";
+import { mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import type { AssetRequestOptions, GLTFImageDecoder, GLTFMaterialRenderStateOverride } from "@aura3d/assets/browser";
 import { createBoneMask } from "@aura3d/animation/lanes";
 import type { AuraPlayLayerOptions } from "../contracts/animation";
 import type { AuraAssetDecodersOption, AuraModelLodOption } from "../contracts/assets";
@@ -612,8 +613,8 @@ function planCustomMaterialSlots(
     if (Object.hasOwn(node.userData, "gltfSkinBinding") && !renderable.skinning) {
       throw unsupportedCustomModelMaterial("an authored skin has no live palette; its joint count or binding is unsupported");
     }
-    if (renderable.skinning && ((mesh.joints1?.length ?? 0) > 0 || (mesh.weights1?.length ?? 0) > 0)) {
-      throw unsupportedCustomModelMaterial("the imported skin requires unavailable JOINTS_1/WEIGHTS_1 vertex streams");
+    if (renderable.skinning && (((mesh.joints1?.length ?? 0) > 0) !== ((mesh.weights1?.length ?? 0) > 0))) {
+      throw unsupportedCustomModelMaterial("the imported skin has mismatched JOINTS_1/WEIGHTS_1 vertex streams");
     }
   }
   const missing = matched.findIndex((value) => !value);
@@ -671,10 +672,13 @@ function assertSkinnedCustomSourceContract(pipeline: ProductionGLTFRenderPipelin
     if (!renderable.skinning) continue;
     const meshes = pipeline.asset.meshes.filter((candidate) => candidate.name === renderable.geometry);
     const mesh = meshes[0];
-    // The current asset resource builder uploads only JOINTS_0/WEIGHTS_0. Do
-    // not infer four influences from the resulting truncated geometry.
-    if (meshes.length !== 1 || !mesh || (mesh.joints1?.length ?? 0) > 0 || (mesh.weights1?.length ?? 0) > 0) {
-      throw unsupportedCustomModelMaterial("the imported skin requires unavailable JOINTS_1/WEIGHTS_1 vertex streams");
+    // Eight-influence meshes upload JOINTS_1/WEIGHTS_1 via GLTFRenderResources;
+    // reject only missing meshes or mismatched second-set influence streams.
+    if (meshes.length !== 1 || !mesh) {
+      throw unsupportedCustomModelMaterial("the imported primitive cannot be identified unambiguously");
+    }
+    if (((mesh.joints1?.length ?? 0) > 0) !== ((mesh.weights1?.length ?? 0) > 0)) {
+      throw unsupportedCustomModelMaterial("the imported skin has mismatched JOINTS_1/WEIGHTS_1 vertex streams");
     }
   }
 }

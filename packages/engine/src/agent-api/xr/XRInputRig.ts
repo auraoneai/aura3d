@@ -431,10 +431,19 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
         material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
       }).runtime({ id: `${base}/hand/${name}/model` }))
     ] : []).runtime({ id: `${base}/hand/${name}` })));
-    if (pointer?.mode === "hand") jointNodes.push(hiddenNode(primitives.sphere({
-      name: `xr hand cursor ${index}`, scale: 0.012, castShadow: false, receiveShadow: false,
-      material: { color: pointer.color ?? "#ffffff", emissive: pointer.color ?? "#ffffff", emissiveIntensity: 1 }
-    }).runtime({ id: `${base}/hand/cursor` })));
+    if (pointer?.mode === "hand") {
+      const pointerColor = pointer.color ?? "#ffffff";
+      jointNodes.push(
+        hiddenNode(primitives.sphere({
+          name: `xr hand cursor ${index}`, scale: 0.012, castShadow: false, receiveShadow: false,
+          material: { color: pointerColor, emissive: pointerColor, emissiveIntensity: 1 }
+        }).runtime({ id: `${base}/hand/cursor` })),
+        hiddenNode(primitives.box({
+          name: `xr hand pointer ray ${index}`, scale: [0.002, 0.002, pointerLength], castShadow: false, receiveShadow: false,
+          material: { color: pointerColor, emissive: pointerColor, emissiveIntensity: 1 }
+        }).runtime({ id: `${base}/hand/pointer-ray` })),
+      );
+    }
     // The slot root stays visible at the origin; it only groups the three tracked nodes.
     return group(`xr input ${index}`, [
       hiddenNode(group(`xr grip ${index}`, gripChildren).runtime({ id: `${base}/grip` })),
@@ -655,7 +664,10 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
 
   const hideCursor = (slot: SlotState): void => {
     slot.pointerHit = undefined;
-    if (pointer?.mode === "hand") show(slot, "hand/cursor", false);
+    if (pointer?.mode === "hand") {
+      show(slot, "hand/cursor", false);
+      show(slot, "hand/pointer-ray", false);
+    }
   };
 
   const hideSlot = (slot: SlotState): void => {
@@ -720,11 +732,21 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     if (pointer?.mode === "hand" && hand && thumb && index && !slot.attached) {
       const origin = mixVector([thumb, index], 0.5);
       const ray = slot.controller?.targetRayMatrix;
-      const orientation = ray ? quaternionFromRotationMatrix(ray) : hand.joints["index-finger-tip"]?.orientation;
-      const direction = new Quaternion(...normalizedQuaternion(orientation ?? [0, 0, 0, 1])).rotateVector(new Vector3(0, 0, -1));
+      const orientation = normalizedQuaternion((ray ? quaternionFromRotationMatrix(ray) : hand.joints["index-finger-tip"]?.orientation) ?? [0, 0, 0, 1]);
+      const direction = new Quaternion(...orientation).rotateVector(new Vector3(0, 0, -1));
       const targets = typeof pointer.targets === "function" ? pointer.targets() : pointer.targets ?? [];
       slot.pointerHit = nearestHandHit(origin, [direction.x, direction.y, direction.z], pointerLength, targets);
       live(slot, "hand/cursor").setPosition(...(slot.pointerHit?.point ?? origin)).setVisible(true);
+      const rayLen = slot.pointerHit ? Math.max(0.001, slot.pointerHit.distance) : pointerLength;
+      live(slot, "hand/pointer-ray").setTransform({
+        position: [
+          origin[0] + direction.x * (rayLen * 0.5),
+          origin[1] + direction.y * (rayLen * 0.5),
+          origin[2] + direction.z * (rayLen * 0.5),
+        ],
+        rotation: quaternionToEulerZYX(orientation),
+        scale: [0.002, 0.002, rayLen],
+      }).setVisible(true);
     } else hideCursor(slot);
     if (thumb && index) {
       const distance = Math.hypot(thumb[0] - index[0], thumb[1] - index[1], thumb[2] - index[2]);

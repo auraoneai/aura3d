@@ -1,5 +1,34 @@
-import { TextureBinding, VertexFormat, type DrawCommand, type PostSpace, type RenderBuffer,
-  type RenderDevice, type RenderTarget } from "@aura3d/rendering";
+import type { DrawCommand, PostSpace, RenderBuffer, RenderDevice, RenderTarget, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
+
+const TARGET_SCOPE_DEPS_KEY = Symbol.for("aura3d.post.targetScopeDeps");
+const TEXTURE_BINDING_BRAND = Symbol.for("@aura3d/rendering/TextureBinding");
+
+interface TargetScopeDeps {
+  readonly TextureBinding: new (descriptor: { readonly name: string; readonly texture: Texture }) => TextureBinding;
+  readonly P3: VertexFormat;
+}
+
+function makeColorTextureBinding(texture: Texture): TextureBinding {
+  const deps = (globalThis as Record<symbol, TargetScopeDeps | undefined>)[TARGET_SCOPE_DEPS_KEY];
+  if (deps) return new deps.TextureBinding({ name: "u_color", texture });
+  return {
+    [TEXTURE_BINDING_BRAND]: true,
+    name: "u_color",
+    texture,
+    sampler: { minFilter: "linear", magFilter: "linear", mipmapFilter: "none", addressU: "clamp-to-edge", addressV: "clamp-to-edge", maxAnisotropy: 1 },
+    required: false,
+    ready: true,
+    offset: [0, 0],
+    scale: [1, 1],
+    rotation: 0
+  } as unknown as TextureBinding;
+}
+
+function getP3VertexFormat(): VertexFormat {
+  const deps = (globalThis as Record<symbol, TargetScopeDeps | undefined>)[TARGET_SCOPE_DEPS_KEY];
+  if (deps) return deps.P3;
+  return { attributes: [{ semantic: "position", components: 3, offset: 0 }], stride: 12 } as unknown as VertexFormat;
+}
 
 export interface PostTargetOptions {
   readonly device: RenderDevice;
@@ -77,11 +106,11 @@ export function withPostTarget(options: PostTargetOptions, execute: (scope: Post
               (source.dimension ?? "2d") !== "2d" || (source.sampleCount ?? 1) !== 1 ||
               (inputSpace === "linear-hdr" ? !["rgba16f", "rgba32f"].includes(source.colorTexture.format)
                 : source.colorTexture.format !== "rgba8")) throw new Error("POST_TARGET_INPUT");
-          bindings.set("u_color", new TextureBinding({ name: "u_color", texture: source.colorTexture }));
+          bindings.set("u_color", makeColorTextureBinding(source.colorTexture));
         }
         triangle ??= device.createBuffer("vertex", 36, new Float32Array([-1,-1,0, 3,-1,0, -1,3,0]));
         draw({ label: label ?? "post-fullscreen", shader, uniforms: bindings,
-          vertexBuffer: triangle, vertexFormat: VertexFormat.P3, topology: "triangles", vertexCount: 3,
+          vertexBuffer: triangle, vertexFormat: getP3VertexFormat(), topology: "triangles", vertexCount: 3,
           renderState: { depthTest: false, depthWrite: false, depthCompare: "always", cullMode: "none", blend: false } });
       }
     });

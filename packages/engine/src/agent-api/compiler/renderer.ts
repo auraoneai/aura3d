@@ -9,6 +9,7 @@ import { recordSceneGlossiness, sceneGlossinessOf, visualDefaultsFor } from "../
 import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
+export { groups };
 import { AuraClipGroup } from "../nodes/clipping.js";
 import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
 import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
@@ -23,7 +24,8 @@ import { createProductionRuntimePostprocess } from "./postprocess.js";
 import { PortableShaderMaterial, Renderer, RenderDeviceError, webGL2MaxTextureSize, bindShaderFailureStore, shaderFailureStoreFor, subscribeProgramReadiness, runtimeQualityStateFor, type RendererOptions, type ProductionRendererFeature, type ProductionRendererInput, type RenderDeviceDiagnostics, type RenderItem } from "@aura3d/rendering";
 import { rendererFeatureReport, rendererInteractiveFeatureReport, validateProductionRendererInput } from "../rendererReports.js";
 import { normalizeTextureBudgetBytes, normalizeTextureBudgetPolicy, resolveBackendOptions, resolveDrawingPathOptions, resolvePhotometricProfilesOption, resolveProjectedSpotImagesOption, type ResolvedBackendOptions } from "../app/rendererOptions.js";
-import { createProductionRuntimeEnvironment, environmentKnobKey, runtimeEnvironmentIntensity, runtimeEnvironmentNode, runtimeEnvironmentRotation, runtimeEnvironmentTransition } from "./environment.js";
+import { bindRuntimeEnvironmentLoadingScope, createProductionRuntimeEnvironment, environmentKnobKey, runtimeEnvironmentIntensity, runtimeEnvironmentNode, runtimeEnvironmentRotation, runtimeEnvironmentTransition } from "./environment.js";
+import { assetEventScopeForApp } from "../assetEvents.js";
 import { contactShadowKeyWarning } from "./contactShadowKey.js";
 import { createProductionRuntimePrimitiveEntries, observePrimitiveMaterial, primitiveMaterialAppliedRevision, upgradeProductionEnvironmentHdri } from "./primitives.js";
 import { qrPrimitiveGeometryOptions } from "./geometry.js";
@@ -800,6 +802,7 @@ export async function createProductionRuntimeSceneRenderer(
   try {
     ensureMountActive();
     bindShaderFailureStore(productionRenderer.device, shaderFailureStoreFor(runtimeOwner));
+    bindRuntimeEnvironmentLoadingScope(productionRenderer.device, assetEventScopeForApp(runtimeOwner));
     markTiming("a3d:mount:renderer-create:resolved");
     // quality auto / cinematic: allow look-neutral bloom pass fusion (`production` never does).
     configureBloomFusionDevice(productionRenderer.device as unknown as BloomFusionDevice, canvas, rendererOptions);
@@ -3045,6 +3048,7 @@ export async function createProductionRuntimeSceneRenderer(
           cleanup(() => releasePrd07Renderer?.());
           cleanup(() => advancedLightingBridge?.dispose());
           cleanup(() => disposeHdriEnvironment?.());
+          cleanup(() => bindRuntimeEnvironmentLoadingScope(productionRenderer.device, undefined));
           cleanup(() => backgroundImage?.dispose());
           cleanup(() => paritySurfaces.dispose());
           disposeLensFlares();
@@ -3125,6 +3129,7 @@ export async function createProductionRuntimeSceneRenderer(
       }
     }
     cleanup(() => disposeEnv?.());
+    cleanup(() => bindRuntimeEnvironmentLoadingScope(productionRenderer.device, undefined));
     cleanup(() => resetPrd07ProbeSnapshot(productionRenderer, runtimeNodes ?? productionRenderer.device));
     cleanup(() => productionRenderer.dispose());
     if (!cleanupFailures.length) {

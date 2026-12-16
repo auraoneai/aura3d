@@ -16,8 +16,13 @@ export {
   PerspectiveCamera,
   OrthographicCamera,
   DirectionalLight,
+  HemisphereLight,
   PointLight,
   SpotLight,
+  LightShadow,
+  DirectionalLightShadow,
+  SpotLightShadow,
+  PointLightShadow,
   Renderable
 } from "@aura3d/scene";
 export type {

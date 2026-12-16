@@ -17,6 +17,7 @@
 import { registerShaderChunk, registerShaderFeature, shaderChunk, type ShaderChunk, type ShaderFeature } from "../../contracts/program";
 import { registerDepthVariantFeature, type DepthVariantFeature } from "../../contracts/shadows";
 import { makeShaderFeatureReplayGuard } from "../../program/ShaderFeatureReplayGuard";
+import { trackStockFeature, trackStockRecord } from "../../materials/stockRecord";
 import { DRAW_DATA_TEXELS_PER_DRAW, drawDataBindingFor } from "../DrawDataTexture";
 import { registerWgslTwin } from "../../program/chunks/manifest";
 import { PRD11_DRAWID_WGSL } from "../../program/chunks/drawId.wgsl";
@@ -101,7 +102,7 @@ const drawIdChunk: ShaderChunk = Object.freeze({
 const drawIdWorldChunk: ShaderChunk = Object.freeze({ name: PRD11_DRAWID_WORLD_CHUNK, owner: "prd11", glsl: DRAWID_WORLD_GLSL, stage: "vertex" });
 const drawIdMaterialChunk: ShaderChunk = Object.freeze({ name: PRD11_DRAWID_MATERIAL_CHUNK, owner: "prd11", glsl: DRAWID_MATERIAL_GLSL, stage: "fragment" });
 
-const drawIdFeature: ShaderFeature = {
+const drawIdFeature: ShaderFeature = trackStockFeature({
   id: PRD11_DRAWID_FEATURE,
   owner: "prd11",
   flag: "A3D_QR_TIERS_BATCHING",
@@ -120,9 +121,9 @@ const drawIdFeature: ShaderFeature = {
     set("u_drawId", marker.drawIndex);
     if (marker.drawData) set("u_a3dDrawData", drawDataBindingFor(marker.drawData));
   }
-};
+});
 
-const drawIdDepthFeature: DepthVariantFeature = {
+const drawIdDepthFeature: DepthVariantFeature = trackStockRecord({
   id: PRD11_DRAWID_DEPTH_FEATURE,
   owner: "prd11",
   flag: "A3D_QR_TIERS_BATCHING",
@@ -131,7 +132,7 @@ const drawIdDepthFeature: DepthVariantFeature = {
   defines: () => ({ A3D_PRD11_DRAWID: true }),
   chunks: [PRD11_DRAWID_CHUNK],
   hooks: ["vertex:pars", "vertex:world"]
-};
+}, ["hooks", "chunks"]);
 
 const unchangedDrawIdFeature = makeShaderFeatureReplayGuard([drawIdFeature, drawIdDepthFeature]);
 const originalChunksRegistered = (): boolean => shaderChunk(PRD11_DRAWID_CHUNK) === drawIdChunk

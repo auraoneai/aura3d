@@ -13,9 +13,9 @@ describe("WP-30 public normal preview", () => {
     options.side = "front";
     expect(spec.kind).toBe("custom");
     expect(spec.custom?.side).toBe("double");
-    expect(spec.custom?.uniforms).toBeUndefined();
     expect(spec.custom?.fog).toBeUndefined();
     expect(spec.custom?.transparent).toBeUndefined();
+    expect(spec.custom?.skinningStages).toBeDefined();
     expect(() => assertAuraCustomMaterialSpec(spec.custom, "material.normal")).not.toThrow();
     const snapshot = JSON.parse(JSON.stringify(primitives.box({ material: spec }).toJSON()));
     expect(snapshot.material).toEqual(spec);
@@ -59,12 +59,18 @@ describe("WP-30 public normal preview", () => {
     }
   });
 
-  it("does not pretend the generic custom-shader model bridge supports skinning", () => {
+  it("supports skinned models on bare material.normal() through paired forward/depth skinning variants", () => {
     const asset = defineAuraAssets({ item: { type: "model", format: "glb", url: "/item.glb" } }).item;
     const bridge = applyModelTintBridge(model(asset, { material: material.normal() }).toJSON());
-    const factory = bridge.customMaterialFactory as (context: { readonly skinned: boolean }) => unknown;
+    const factory = bridge.customMaterialFactory as (context: { readonly skinned: boolean }) => { dispose(): void; graphSkinningVariant(n: 4 | 8, a: "float", b: "float", pass: "forward" | "depth"): string | undefined };
     expect(typeof factory).toBe("function");
-    expect(() => factory({ skinned: true })).toThrow(/MODEL_CUSTOM_MATERIAL_UNSUPPORTED.*skinned/i);
+    const compiled = factory({ skinned: true });
+    try {
+      expect(compiled.graphSkinningVariant(4, "float", "float", "forward")).toBeTruthy();
+      expect(compiled.graphSkinningVariant(8, "float", "float", "depth")).toBeTruthy();
+    } finally {
+      compiled.dispose();
+    }
   });
 
   it("reflects the engine-bound matrices and registers paired GLSL/WGSL stages", () => {
@@ -81,12 +87,12 @@ describe("WP-30 public normal preview", () => {
         expect(reflection.uniforms.has(name), name).toBe(true);
         expect(source.portableBindings).toContainEqual(expect.objectContaining({ name, kind: "mat4" }));
       }
-      expect(source.vertex).toContain("normalMatrix * normal");
-      expect(source.vertex).toContain("mat3(c0, c1, c2)");
+      expect(source.vertex).toContain("normalMatrix * objectNormal");
+      expect(source.fragment).toContain("mat3(c0, c1, c2)");
       expect(source.fragment).toContain("gl_FrontFacing");
       expect(source.fragment).toContain("inversesqrt(dot(scaled, scaled))");
-      expect(source.webgpu?.vertex).toContain("@location(1) normal: vec3<f32>");
-      expect(source.webgpu?.vertex).toContain("aura.u_normalMatrix * vec4<f32>(normal, 0.0)");
+      expect(source.webgpu?.vertex).toContain("@location(1) a_normal: vec3<f32>");
+      expect(source.webgpu?.vertex).toContain("clMat3Mul(aura.u_normalMatrix, objectNormal)");
       expect(source.webgpu?.vertex).toContain("clip.z * 0.5 + clip.w * 0.5");
       expect(source.webgpu?.fragment).toContain("@builtin(front_facing)");
       expect(source.webgpu?.fragment).toContain("inverseSqrt(dot(scaled, scaled))");

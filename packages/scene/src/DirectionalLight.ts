@@ -1,5 +1,6 @@
 import { normalizeVec3, type Vec3 } from "./MathTypes.js";
 import { Light } from "./Light.js";
+import { DirectionalLightShadow } from "./LightShadow.js";
 
 /**
  * A light with parallel rays, such as the sun. Only its orientation matters: it shines along its local
@@ -22,8 +23,11 @@ import { Light } from "./Light.js";
  * ```
  */
 export class DirectionalLight extends Light {
+  override readonly shadow: DirectionalLightShadow;
+
   constructor(name = "DirectionalLight", id?: string) {
     super("directional", name, id);
+    this.shadow = new DirectionalLightShadow();
   }
 
   getDirection(): Vec3 {

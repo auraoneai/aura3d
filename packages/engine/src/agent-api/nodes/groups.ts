@@ -2,10 +2,9 @@
 
 import type { AuraTransformSpec, AuraPrimitiveOptions, AuraRootLodLevelSpec, AuraLodGroupSpec, AuraAnimationSpec, AuraCharacterRigSpec, AuraSceneNode, AuraPrimitiveNode, AuraGroupNode, AuraNodeInput } from "./types.js";
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
-import { flattenSceneNodes } from "../sceneMath.js";
+import { flattenSceneNodes } from "../sceneMathCore.js";
 import { primitive } from "./primitives.js";
-import { selectAuraRootLodLevel } from "../RootGeometry.js";
-import { tagLodLevel, type AuraLodRootSpec } from "../lodMarkers.js";
+import { selectAuraRootLodLevel, tagLodLevel, type AuraLodRootSpec } from "../lodMarkers.js";
 import { assertValidPivot } from "../pivotGuard.js";
 
 function sceneNodeFromInput(node: AuraNodeInput): AuraSceneNode {

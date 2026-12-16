@@ -40,18 +40,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolGolferBlue": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolGolferBlue.8943e9fe.glb",
-    hash: "sha256-8943e9fe6f4c9bcf6f3cab60c944ed33b19b4ade0ad9a6abb43167eecdef7014",
+    url: "/aura-assets/linksIdolGolferBlue.32db386b.glb",
+    hash: "sha256-32db386b6ad8147eef540f8d7960db1a1952a1cfa9576eb586a766814b267f99",
     integrity: {
       "version": 1,
-      "digest": "sha256-8943e9fe6f4c9bcf6f3cab60c944ed33b19b4ade0ad9a6abb43167eecdef7014"
+      "digest": "sha256-32db386b6ad8147eef540f8d7960db1a1952a1cfa9576eb586a766814b267f99"
     },
     bounds: [
       1.801,
       1.84,
       0.355
     ],
-    sizeBytes: 5058812,
+    sizeBytes: 894124,
     metadata: {
       "materials": [
         "material-0"
@@ -208,7 +208,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolGolferBlue.glb",
-      "outputPath": "public/aura-assets/linksIdolGolferBlue.8943e9fe.glb",
+      "outputPath": "public/aura-assets/linksIdolGolferBlue.32db386b.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -298,18 +298,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolGolferRed": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolGolferRed.60282a2b.glb",
-    hash: "sha256-60282a2b10d128a4410ce0895a4090cbb8ceb5682e58682b78ec59456e02a569",
+    url: "/aura-assets/linksIdolGolferRed.301ac5f5.glb",
+    hash: "sha256-301ac5f56ee7a2c13110d0316142ba38b3bdabfa285bf60970b8a58b0069d35a",
     integrity: {
       "version": 1,
-      "digest": "sha256-60282a2b10d128a4410ce0895a4090cbb8ceb5682e58682b78ec59456e02a569"
+      "digest": "sha256-301ac5f56ee7a2c13110d0316142ba38b3bdabfa285bf60970b8a58b0069d35a"
     },
     bounds: [
       1.79,
       1.84,
       0.35
     ],
-    sizeBytes: 5275036,
+    sizeBytes: 903760,
     metadata: {
       "materials": [
         "material-0"
@@ -466,7 +466,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolGolferRed.glb",
-      "outputPath": "public/aura-assets/linksIdolGolferRed.60282a2b.glb",
+      "outputPath": "public/aura-assets/linksIdolGolferRed.301ac5f5.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -556,18 +556,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolGolferWhite": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolGolferWhite.091f1721.glb",
-    hash: "sha256-091f172148c1f4e6147eadbacd6a45415967c12ac595b881cf742ad22db00681",
+    url: "/aura-assets/linksIdolGolferWhite.b598e91e.glb",
+    hash: "sha256-b598e91e22042c66a4b11e89c413593df2314f71e82d8cf4202ab48e2c55a707",
     integrity: {
       "version": 1,
-      "digest": "sha256-091f172148c1f4e6147eadbacd6a45415967c12ac595b881cf742ad22db00681"
+      "digest": "sha256-b598e91e22042c66a4b11e89c413593df2314f71e82d8cf4202ab48e2c55a707"
     },
     bounds: [
       1.777,
       1.84,
       0.313
     ],
-    sizeBytes: 4730036,
+    sizeBytes: 865584,
     metadata: {
       "materials": [
         "material-0"
@@ -724,7 +724,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolGolferWhite.glb",
-      "outputPath": "public/aura-assets/linksIdolGolferWhite.091f1721.glb",
+      "outputPath": "public/aura-assets/linksIdolGolferWhite.b598e91e.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -814,18 +814,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolGolferNavy": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolGolferNavy.30724db3.glb",
-    hash: "sha256-30724db3c9b23d23a8d7d4e5d0e9f7200b4b9f9befdbb7e83e2be3daf63ffe47",
+    url: "/aura-assets/linksIdolGolferNavy.12b82e6b.glb",
+    hash: "sha256-12b82e6b114a100cd2e88ccd75fd096cf02bc7cb731cbb613d5f466b308f8ff2",
     integrity: {
       "version": 1,
-      "digest": "sha256-30724db3c9b23d23a8d7d4e5d0e9f7200b4b9f9befdbb7e83e2be3daf63ffe47"
+      "digest": "sha256-12b82e6b114a100cd2e88ccd75fd096cf02bc7cb731cbb613d5f466b308f8ff2"
     },
     bounds: [
       1.822,
       1.84,
       0.343
     ],
-    sizeBytes: 4804828,
+    sizeBytes: 884932,
     metadata: {
       "materials": [
         "material-0"
@@ -982,7 +982,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolGolferNavy.glb",
-      "outputPath": "public/aura-assets/linksIdolGolferNavy.30724db3.glb",
+      "outputPath": "public/aura-assets/linksIdolGolferNavy.12b82e6b.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1072,18 +1072,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolGolferOrange": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolGolferOrange.ffc4373c.glb",
-    hash: "sha256-ffc4373c5b68a100a110f6e7b446e64ea09951421dd76214727737511d88b971",
+    url: "/aura-assets/linksIdolGolferOrange.c59b64a1.glb",
+    hash: "sha256-c59b64a16a61cc2eda0fc26c6d9eefdcf57b38164f3eca5c3454cc5e9b2b2354",
     integrity: {
       "version": 1,
-      "digest": "sha256-ffc4373c5b68a100a110f6e7b446e64ea09951421dd76214727737511d88b971"
+      "digest": "sha256-c59b64a16a61cc2eda0fc26c6d9eefdcf57b38164f3eca5c3454cc5e9b2b2354"
     },
     bounds: [
       1.767,
       1.84,
       0.311
     ],
-    sizeBytes: 4878800,
+    sizeBytes: 899284,
     metadata: {
       "materials": [
         "material-0"
@@ -1240,7 +1240,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolGolferOrange.glb",
-      "outputPath": "public/aura-assets/linksIdolGolferOrange.ffc4373c.glb",
+      "outputPath": "public/aura-assets/linksIdolGolferOrange.c59b64a1.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1330,18 +1330,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolCaddie": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolCaddie.7931e306.glb",
-    hash: "sha256-7931e3060d5fc5a46cae07c20dc4e64cee400193c99cbcf9f4c682fe04f7b0aa",
+    url: "/aura-assets/linksIdolCaddie.56ae51a4.glb",
+    hash: "sha256-56ae51a4ac74c51ec7b38fc1397a5d30308815bc726e9b5406fd682a1ffdec6c",
     integrity: {
       "version": 1,
-      "digest": "sha256-7931e3060d5fc5a46cae07c20dc4e64cee400193c99cbcf9f4c682fe04f7b0aa"
+      "digest": "sha256-56ae51a4ac74c51ec7b38fc1397a5d30308815bc726e9b5406fd682a1ffdec6c"
     },
     bounds: [
       1.729,
       1.78,
       0.353
     ],
-    sizeBytes: 5576396,
+    sizeBytes: 1004204,
     metadata: {
       "materials": [
         "material-0"
@@ -1498,7 +1498,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolCaddie.glb",
-      "outputPath": "public/aura-assets/linksIdolCaddie.7931e306.glb",
+      "outputPath": "public/aura-assets/linksIdolCaddie.56ae51a4.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1588,18 +1588,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolSpectatorA": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolSpectatorA.614ba430.glb",
-    hash: "sha256-614ba430e1be3918ba0af60fac4872e25480ec279732612ecd7a3aa0577fa36c",
+    url: "/aura-assets/linksIdolSpectatorA.25ff5f71.glb",
+    hash: "sha256-25ff5f718310f52155e32d2581b71512c62c736cf67c4a2ac38507865b69ada6",
     integrity: {
       "version": 1,
-      "digest": "sha256-614ba430e1be3918ba0af60fac4872e25480ec279732612ecd7a3aa0577fa36c"
+      "digest": "sha256-25ff5f718310f52155e32d2581b71512c62c736cf67c4a2ac38507865b69ada6"
     },
     bounds: [
       0.556,
       1.74,
       0.318
     ],
-    sizeBytes: 2404892,
+    sizeBytes: 426884,
     metadata: {
       "materials": [
         "material-0"
@@ -1665,7 +1665,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolSpectatorA.glb",
-      "outputPath": "public/aura-assets/linksIdolSpectatorA.614ba430.glb",
+      "outputPath": "public/aura-assets/linksIdolSpectatorA.25ff5f71.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1728,18 +1728,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolSpectatorB": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolSpectatorB.4fcbf8b5.glb",
-    hash: "sha256-4fcbf8b5f7ffaf6f4f7ec6752f62be0051ceb47dac4b83ce0fca6e0a6506b72c",
+    url: "/aura-assets/linksIdolSpectatorB.6dcfb08c.glb",
+    hash: "sha256-6dcfb08c318c74c7eb5575842d352f1f150c6805b55c39eeb149224ba511080d",
     integrity: {
       "version": 1,
-      "digest": "sha256-4fcbf8b5f7ffaf6f4f7ec6752f62be0051ceb47dac4b83ce0fca6e0a6506b72c"
+      "digest": "sha256-6dcfb08c318c74c7eb5575842d352f1f150c6805b55c39eeb149224ba511080d"
     },
     bounds: [
       0.521,
       1.68,
       0.315
     ],
-    sizeBytes: 2491068,
+    sizeBytes: 427380,
     metadata: {
       "materials": [
         "material-0"
@@ -1805,7 +1805,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolSpectatorB.glb",
-      "outputPath": "public/aura-assets/linksIdolSpectatorB.4fcbf8b5.glb",
+      "outputPath": "public/aura-assets/linksIdolSpectatorB.6dcfb08c.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1868,18 +1868,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolSpectatorC": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolSpectatorC.8659c1a7.glb",
-    hash: "sha256-8659c1a7c68ca6ffeb09338a3bbaaddbfde0926cc5bbc550b552926eafa8402e",
+    url: "/aura-assets/linksIdolSpectatorC.d9e1e224.glb",
+    hash: "sha256-d9e1e224b4bc1ad11b00059bacab70e39aa9057d465d77be76f52d0721e630b7",
     integrity: {
       "version": 1,
-      "digest": "sha256-8659c1a7c68ca6ffeb09338a3bbaaddbfde0926cc5bbc550b552926eafa8402e"
+      "digest": "sha256-d9e1e224b4bc1ad11b00059bacab70e39aa9057d465d77be76f52d0721e630b7"
     },
     bounds: [
       0.535,
       1.78,
       0.37
     ],
-    sizeBytes: 2348720,
+    sizeBytes: 416196,
     metadata: {
       "materials": [
         "material-0"
@@ -1945,7 +1945,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolSpectatorC.glb",
-      "outputPath": "public/aura-assets/linksIdolSpectatorC.8659c1a7.glb",
+      "outputPath": "public/aura-assets/linksIdolSpectatorC.d9e1e224.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2008,18 +2008,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolSpectatorD": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolSpectatorD.49c7ac97.glb",
-    hash: "sha256-49c7ac977c39182ec41a3006bc49f92511365f693df6dc446fb746dd0489c1a8",
+    url: "/aura-assets/linksIdolSpectatorD.999ff966.glb",
+    hash: "sha256-999ff9662db5518e7a4d96acfc29c30f1bfe515865b19e6913af94bef78a1641",
     integrity: {
       "version": 1,
-      "digest": "sha256-49c7ac977c39182ec41a3006bc49f92511365f693df6dc446fb746dd0489c1a8"
+      "digest": "sha256-999ff9662db5518e7a4d96acfc29c30f1bfe515865b19e6913af94bef78a1641"
     },
     bounds: [
       0.493,
       1.72,
       0.296
     ],
-    sizeBytes: 2361932,
+    sizeBytes: 412600,
     metadata: {
       "materials": [
         "material-0"
@@ -2085,7 +2085,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolSpectatorD.glb",
-      "outputPath": "public/aura-assets/linksIdolSpectatorD.49c7ac97.glb",
+      "outputPath": "public/aura-assets/linksIdolSpectatorD.999ff966.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2148,18 +2148,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolGolfCart": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolGolfCart.0df56e18.glb",
-    hash: "sha256-0df56e189b6f82d98910fbfeef5e0ad70c2661de04c420cb25148eb44b0bfec6",
+    url: "/aura-assets/linksIdolGolfCart.dcc6a4b2.glb",
+    hash: "sha256-dcc6a4b249153e9e8cc8f628cae944299741475f4201a75f7f29bd6d7995084c",
     integrity: {
       "version": 1,
-      "digest": "sha256-0df56e189b6f82d98910fbfeef5e0ad70c2661de04c420cb25148eb44b0bfec6"
+      "digest": "sha256-dcc6a4b249153e9e8cc8f628cae944299741475f4201a75f7f29bd6d7995084c"
     },
     bounds: [
       1.379,
       1.85,
       1.97
     ],
-    sizeBytes: 7224532,
+    sizeBytes: 934812,
     metadata: {
       "materials": [
         "material-0"
@@ -2225,7 +2225,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolGolfCart.glb",
-      "outputPath": "public/aura-assets/linksIdolGolfCart.0df56e18.glb",
+      "outputPath": "public/aura-assets/linksIdolGolfCart.dcc6a4b2.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2288,18 +2288,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolTourBag": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolTourBag.a08974c1.glb",
-    hash: "sha256-a08974c1c2577e30ba5bdcafce8745232c6942d7a00dfd93637210859222adcf",
+    url: "/aura-assets/linksIdolTourBag.4db76ec4.glb",
+    hash: "sha256-4db76ec4f36627fbb35c26469d19781d0dbcb736cbf73efe9e48796a78a1d044",
     integrity: {
       "version": 1,
-      "digest": "sha256-a08974c1c2577e30ba5bdcafce8745232c6942d7a00dfd93637210859222adcf"
+      "digest": "sha256-4db76ec4f36627fbb35c26469d19781d0dbcb736cbf73efe9e48796a78a1d044"
     },
     bounds: [
       1.048,
       1.12,
       1.092
     ],
-    sizeBytes: 2908628,
+    sizeBytes: 408568,
     metadata: {
       "materials": [
         "material-0"
@@ -2365,7 +2365,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolTourBag.glb",
-      "outputPath": "public/aura-assets/linksIdolTourBag.a08974c1.glb",
+      "outputPath": "public/aura-assets/linksIdolTourBag.4db76ec4.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2427,18 +2427,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolBallWasher": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolBallWasher.f872de2d.glb",
-    hash: "sha256-f872de2d19d3a9e4d593da5e5bd0aa16ce2bb3ed2f4ca8b789c951bd7520fd12",
+    url: "/aura-assets/linksIdolBallWasher.b08abc00.glb",
+    hash: "sha256-b08abc00e808d6c2dcf3b2da764485fd84aaba32100602515b5629adbbb52f18",
     integrity: {
       "version": 1,
-      "digest": "sha256-f872de2d19d3a9e4d593da5e5bd0aa16ce2bb3ed2f4ca8b789c951bd7520fd12"
+      "digest": "sha256-b08abc00e808d6c2dcf3b2da764485fd84aaba32100602515b5629adbbb52f18"
     },
     bounds: [
       0.384,
       1.28,
       0.478
     ],
-    sizeBytes: 2349976,
+    sizeBytes: 349656,
     metadata: {
       "materials": [
         "material-0"
@@ -2504,7 +2504,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolBallWasher.glb",
-      "outputPath": "public/aura-assets/linksIdolBallWasher.f872de2d.glb",
+      "outputPath": "public/aura-assets/linksIdolBallWasher.b08abc00.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2567,18 +2567,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolClubhouseStone": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolClubhouseStone.63601e39.glb",
-    hash: "sha256-63601e39bc5e8d682c4ab25ae54606d86add447c21931b7b091d6143ccd86406",
+    url: "/aura-assets/linksIdolClubhouseStone.b8201520.glb",
+    hash: "sha256-b8201520282a4e6fc636b5d8225c6beb136ee1d3e3d89e1c0f4af3ce574410d7",
     integrity: {
       "version": 1,
-      "digest": "sha256-63601e39bc5e8d682c4ab25ae54606d86add447c21931b7b091d6143ccd86406"
+      "digest": "sha256-b8201520282a4e6fc636b5d8225c6beb136ee1d3e3d89e1c0f4af3ce574410d7"
     },
     bounds: [
       12,
       11.208,
       12.003
     ],
-    sizeBytes: 5898888,
+    sizeBytes: 710120,
     metadata: {
       "materials": [
         "material-0"
@@ -2644,7 +2644,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolClubhouseStone.glb",
-      "outputPath": "public/aura-assets/linksIdolClubhouseStone.63601e39.glb",
+      "outputPath": "public/aura-assets/linksIdolClubhouseStone.b8201520.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2707,18 +2707,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolClubhouseTudor": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolClubhouseTudor.ef05ed87.glb",
-    hash: "sha256-ef05ed87baa42f41ec2a157e8a7258a8239c99ea672be9b2d3a872c47a076669",
+    url: "/aura-assets/linksIdolClubhouseTudor.9b29cdcb.glb",
+    hash: "sha256-9b29cdcb97e16441d435deb8d41408914cc48b2467b6535b43c1512507f8b639",
     integrity: {
       "version": 1,
-      "digest": "sha256-ef05ed87baa42f41ec2a157e8a7258a8239c99ea672be9b2d3a872c47a076669"
+      "digest": "sha256-9b29cdcb97e16441d435deb8d41408914cc48b2467b6535b43c1512507f8b639"
     },
     bounds: [
       12,
       12.223,
       12.182
     ],
-    sizeBytes: 7791836,
+    sizeBytes: 935180,
     metadata: {
       "materials": [
         "material-0"
@@ -2784,7 +2784,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolClubhouseTudor.glb",
-      "outputPath": "public/aura-assets/linksIdolClubhouseTudor.ef05ed87.glb",
+      "outputPath": "public/aura-assets/linksIdolClubhouseTudor.9b29cdcb.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2847,18 +2847,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolOakGreen": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolOakGreen.725a6b92.glb",
-    hash: "sha256-725a6b923ec1b0a32c00684b0bcd568a34fbfa0a10899dc11717b51a47b6af13",
+    url: "/aura-assets/linksIdolOakGreen.d2411ce4.glb",
+    hash: "sha256-d2411ce4bacae6041ff513852d2f776d413a3de937d6810dc6d4f2637a7d76a3",
     integrity: {
       "version": 1,
-      "digest": "sha256-725a6b923ec1b0a32c00684b0bcd568a34fbfa0a10899dc11717b51a47b6af13"
+      "digest": "sha256-d2411ce4bacae6041ff513852d2f776d413a3de937d6810dc6d4f2637a7d76a3"
     },
     bounds: [
       8.556,
       8,
       7.959
     ],
-    sizeBytes: 4401476,
+    sizeBytes: 811444,
     metadata: {
       "materials": [
         "material-0"
@@ -2924,7 +2924,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolOakGreen.glb",
-      "outputPath": "public/aura-assets/linksIdolOakGreen.725a6b92.glb",
+      "outputPath": "public/aura-assets/linksIdolOakGreen.d2411ce4.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2987,18 +2987,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolMapleRed": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolMapleRed.bd329598.glb",
-    hash: "sha256-bd329598a0f28db7555f5f5e0ed9f4d9d474278ceaa406d5cff3c5f6fae1b2b0",
+    url: "/aura-assets/linksIdolMapleRed.eeac9520.glb",
+    hash: "sha256-eeac95205d14cbcff93dce619b8455d678d5a772c7226a3875fc88e33802261a",
     integrity: {
       "version": 1,
-      "digest": "sha256-bd329598a0f28db7555f5f5e0ed9f4d9d474278ceaa406d5cff3c5f6fae1b2b0"
+      "digest": "sha256-eeac95205d14cbcff93dce619b8455d678d5a772c7226a3875fc88e33802261a"
     },
     bounds: [
       7.79,
       8,
       7.019
     ],
-    sizeBytes: 4689964,
+    sizeBytes: 856328,
     metadata: {
       "materials": [
         "material-0"
@@ -3064,7 +3064,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolMapleRed.glb",
-      "outputPath": "public/aura-assets/linksIdolMapleRed.bd329598.glb",
+      "outputPath": "public/aura-assets/linksIdolMapleRed.eeac9520.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3127,18 +3127,18 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
   "linksIdolMapleOrange": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/linksIdolMapleOrange.efee90fb.glb",
-    hash: "sha256-efee90fba8b9c4708d75482073a0c6a07c944c8a129901a20bf333926850df91",
+    url: "/aura-assets/linksIdolMapleOrange.3af1c89c.glb",
+    hash: "sha256-3af1c89c7c9dba2f26e45a332d5edf048196fd8bcff76e34c89d008fc672bfe7",
     integrity: {
       "version": 1,
-      "digest": "sha256-efee90fba8b9c4708d75482073a0c6a07c944c8a129901a20bf333926850df91"
+      "digest": "sha256-3af1c89c7c9dba2f26e45a332d5edf048196fd8bcff76e34c89d008fc672bfe7"
     },
     bounds: [
       7.621,
       8,
       7.49
     ],
-    sizeBytes: 4756924,
+    sizeBytes: 901576,
     metadata: {
       "materials": [
         "material-0"
@@ -3204,7 +3204,7 @@ export const assets: AuraAssetMap<AuraLinksAssetDefinitions> = defineAuraAssets(
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-aura-links-3d/assets/idol/linksIdolMapleOrange.glb",
-      "outputPath": "public/aura-assets/linksIdolMapleOrange.efee90fb.glb",
+      "outputPath": "public/aura-assets/linksIdolMapleOrange.3af1c89c.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {

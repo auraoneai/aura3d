@@ -633,18 +633,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "vaultDoorMassive": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/vaultDoorMassive.837b905f.glb",
-    hash: "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+    url: "/aura-assets/vaultDoorMassive.313fa4cb.glb",
+    hash: "sha256-313fa4cb31b93b8550ad70e27e828c3790ca8960de73f2b76a4822e1e885bca3",
     integrity: {
       "version": 1,
-      "digest": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628"
+      "digest": "sha256-313fa4cb31b93b8550ad70e27e828c3790ca8960de73f2b76a4822e1e885bca3"
     },
     bounds: [
       2.126,
       2.2,
       1.339
     ],
-    sizeBytes: 2769404,
+    sizeBytes: 511320,
     metadata: {
       "materials": [
         "material-0"
@@ -713,7 +713,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/vaultDoorMassive.glb",
-      "outputPath": "public/aura-assets/vaultDoorMassive.837b905f.glb",
+      "outputPath": "public/aura-assets/vaultDoorMassive.313fa4cb.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -774,18 +774,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "vaultFlipperTrim": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/vaultFlipperTrim.453de507.glb",
-    hash: "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+    url: "/aura-assets/vaultFlipperTrim.b8a2d5c7.glb",
+    hash: "sha256-b8a2d5c7736c98bbc41d163f785c2291a36cdbe972e8276b3c222c2f6b3c215a",
     integrity: {
       "version": 1,
-      "digest": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b"
+      "digest": "sha256-b8a2d5c7736c98bbc41d163f785c2291a36cdbe972e8276b3c222c2f6b3c215a"
     },
     bounds: [
       13.667,
       6.391,
       0.8
     ],
-    sizeBytes: 2257012,
+    sizeBytes: 394984,
     metadata: {
       "materials": [
         "material-0"
@@ -854,7 +854,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/vaultFlipperTrim.glb",
-      "outputPath": "public/aura-assets/vaultFlipperTrim.453de507.glb",
+      "outputPath": "public/aura-assets/vaultFlipperTrim.b8a2d5c7.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -915,18 +915,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "vaultGoldBars": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/vaultGoldBars.a6e3e652.glb",
-    hash: "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+    url: "/aura-assets/vaultGoldBars.35fa8970.glb",
+    hash: "sha256-35fa897007511a4ec344f46c09fcffa9d501d3e8a47963be3fdb3b84b1b507e3",
     integrity: {
       "version": 1,
-      "digest": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15"
+      "digest": "sha256-35fa897007511a4ec344f46c09fcffa9d501d3e8a47963be3fdb3b84b1b507e3"
     },
     bounds: [
       0.699,
       0.466,
       0.7
     ],
-    sizeBytes: 2853780,
+    sizeBytes: 413248,
     metadata: {
       "materials": [
         "material-0"
@@ -995,7 +995,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/vaultGoldBars.glb",
-      "outputPath": "public/aura-assets/vaultGoldBars.a6e3e652.glb",
+      "outputPath": "public/aura-assets/vaultGoldBars.35fa8970.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -1056,18 +1056,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "vaultMechanism": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/vaultMechanism.86f78c37.glb",
-    hash: "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+    url: "/aura-assets/vaultMechanism.3b5c3cd4.glb",
+    hash: "sha256-3b5c3cd4da2b35012d4075cfed065ba08a1a219c6c00abcc7c282fe6baba2632",
     integrity: {
       "version": 1,
-      "digest": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d"
+      "digest": "sha256-3b5c3cd4da2b35012d4075cfed065ba08a1a219c6c00abcc7c282fe6baba2632"
     },
     bounds: [
       1.2,
       1.187,
       0.942
     ],
-    sizeBytes: 5252436,
+    sizeBytes: 1118376,
     metadata: {
       "materials": [
         "material-0"
@@ -1136,7 +1136,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/vaultMechanism.glb",
-      "outputPath": "public/aura-assets/vaultMechanism.86f78c37.glb",
+      "outputPath": "public/aura-assets/vaultMechanism.3b5c3cd4.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -1197,18 +1197,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "vaultPremiumTable": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/vaultPremiumTable.52751844.glb",
-    hash: "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+    url: "/aura-assets/vaultPremiumTable.d06d8eda.glb",
+    hash: "sha256-d06d8edaf56b4fb551817beb4cb1337f4a75dda5ecccd0517426151b85b487f7",
     integrity: {
       "version": 1,
-      "digest": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5"
+      "digest": "sha256-d06d8edaf56b4fb551817beb4cb1337f4a75dda5ecccd0517426151b85b487f7"
     },
     bounds: [
       1.493,
       3.084,
       2.8
     ],
-    sizeBytes: 3017708,
+    sizeBytes: 562128,
     metadata: {
       "materials": [
         "material-0"
@@ -1277,7 +1277,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/vaultPremiumTable.glb",
-      "outputPath": "public/aura-assets/vaultPremiumTable.52751844.glb",
+      "outputPath": "public/aura-assets/vaultPremiumTable.d06d8eda.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -1338,18 +1338,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "vaultTargetBank": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/vaultTargetBank.5b5ede55.glb",
-    hash: "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+    url: "/aura-assets/vaultTargetBank.fa6ac699.glb",
+    hash: "sha256-fa6ac6996bce8288a509d73b09f60bbf63475f3db88ea3ce80057eaaa6170e34",
     integrity: {
       "version": 1,
-      "digest": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646"
+      "digest": "sha256-fa6ac6996bce8288a509d73b09f60bbf63475f3db88ea3ce80057eaaa6170e34"
     },
     bounds: [
       2.327,
       1.72,
       1.3
     ],
-    sizeBytes: 5118748,
+    sizeBytes: 950396,
     metadata: {
       "materials": [
         "material-0"
@@ -1418,7 +1418,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/vaultTargetBank.glb",
-      "outputPath": "public/aura-assets/vaultTargetBank.5b5ede55.glb",
+      "outputPath": "public/aura-assets/vaultTargetBank.fa6ac699.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {

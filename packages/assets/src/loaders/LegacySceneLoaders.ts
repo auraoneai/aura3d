@@ -1,5 +1,5 @@
 import { LDrawPalette, type LDrawColor } from "./LDrawPalette";
-import { asNode, asNums, indexedFaces, vrmlPrimitive, type VrNode } from "./VrmlGeometry";
+import { asNode, asNums, elevationGrid, extrusion, indexedFaces, indexedLines, pointSet, vrmlPrimitive, type VrNode } from "./VrmlGeometry";
 import { legacyMaterials, embedLegacyTextures, type LegacyMap, type LegacyMaterial as Material } from "./LegacyTextureMaps";
 import { parseBoundedXml, type XmlNode } from "./BoundedXml";
 /* Format references used for this independent implementation:
@@ -105,16 +105,19 @@ function required(node: XmlNode | undefined, name: string): XmlNode { const resu
 function value(node: XmlNode | undefined, name: string): string { return required(node, name).text.trim(); }
 function all(node: XmlNode, name: string): XmlNode[] { const out: XmlNode[] = [], pending = [node]; while (pending.length) { const next = pending.pop()!; if (local(next) === name) out.push(next); for(const entry of next.children) pending.push(entry); } return out; }
 
-interface Mesh { name: string; positions: number[]; indices: number[]; normals?: number[]; texcoords?: number[]; colors?: number[]; material?: number }
+interface Mesh { name: string; positions: number[]; indices: number[]; normals?: number[]; texcoords?: number[]; colors?: number[]; material?: number; mode?: 0 | 1 | 4 }
 interface SceneNode { name?: string; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; children?: number[] }
 class SceneBuilder {
   meshes: Mesh[] = []; nodes: SceneNode[] = []; roots: number[] = []; materials: Material[] = []; diagnostics = new Set<string>(); dependencies = new Set<string>();
   vertices = 0; triangles = 0; readonly bounds: ReturnType<typeof limits>;
   constructor(readonly format: LegacySceneImport["format"], readonly options: LegacySceneOptions) { this.bounds = limits(options); }
   addMesh(mesh: Mesh): number {
-    this.vertices += mesh.positions.length / 3; this.triangles += mesh.indices.length / 3;
+    const mode = mesh.mode ?? 4;
+    const divisor = mode === 0 ? 1 : mode === 1 ? 2 : 3;
+    this.vertices += mesh.positions.length / 3;
+    if (mode === 4) this.triangles += mesh.indices.length / 3;
     if (this.vertices > this.bounds.maxVertices || this.triangles > this.bounds.maxTriangles) throw new RangeError("LEGACY_GEOMETRY_LIMIT: too many vertices or triangles");
-    if (!mesh.positions.length || mesh.positions.length % 3 || !mesh.indices.length || mesh.indices.length % 3 || mesh.positions.some((n) => !Number.isFinite(n) || !Number.isFinite(Math.fround(n))) || mesh.indices.some((n) => !Number.isInteger(n) || n < 0 || n >= mesh.positions.length / 3)) throw new Error("LEGACY_GEOMETRY: invalid mesh");
+    if (!mesh.positions.length || mesh.positions.length % 3 || !mesh.indices.length || mesh.indices.length % divisor || mesh.positions.some((n) => !Number.isFinite(n) || !Number.isFinite(Math.fround(n))) || mesh.indices.some((n) => !Number.isInteger(n) || n < 0 || n >= mesh.positions.length / 3)) throw new Error("LEGACY_GEOMETRY: invalid mesh");
     this.meshes.push(mesh); return this.meshes.length - 1;
   }
   addNode(node: SceneNode, root = true): number { if (this.nodes.length >= this.bounds.maxNodes) throw new RangeError("LEGACY_NODE_LIMIT: too many nodes"); this.nodes.push(node); const index = this.nodes.length - 1; if (root) this.roots.push(index); return index; }
@@ -135,7 +138,7 @@ class SceneBuilder {
       if (mesh.normals) attributes.NORMAL = append(mesh.normals, "VEC3");
       if (mesh.colors) attributes.COLOR_0 = append(mesh.colors, "VEC3");
       if (mesh.texcoords) attributes.TEXCOORD_0 = append(mesh.texcoords, "VEC2");
-      return { name: mesh.name, primitives: [{ attributes, indices: append(mesh.indices, "SCALAR", true), ...(mesh.material === undefined ? {} : { material: mesh.material }) }] };
+      return { name: mesh.name, primitives: [{ attributes, ...(mesh.mode !== undefined && mesh.mode !== 4 ? { mode: mesh.mode } : {}), indices: append(mesh.indices, "SCALAR", true), ...(mesh.material === undefined ? {} : { material: mesh.material }) }] };
     });
     const data = Uint8Array.from(bytes);
     const converted = legacyMaterials(this.materials, this.dependencies, this.bounds.maxDependencies);
@@ -170,9 +173,98 @@ function amfNormals(positions: number[], indices: number[], authored: number[]):
   return result;
 }
 
+function crc32Bytes(data: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < data.length; i++) {
+    c ^= data[i]!;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function encodeUncompressedPng(width: number, height: number, rgba: Uint8Array): Uint8Array {
+  const stride = width * 4 + 1;
+  const raw = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * stride] = 0;
+    raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * stride + 1);
+  }
+  // Stored DEFLATE blocks wrapped in a zlib stream
+  const maxBlock = 65535;
+  const blockCount = Math.max(1, Math.ceil(raw.length / maxBlock));
+  const zlib = new Uint8Array(2 + raw.length + blockCount * 5 + 4);
+  zlib[0] = 0x78; zlib[1] = 0x01;
+  let zp = 2;
+  for (let offset = 0; offset < raw.length || offset === 0; offset += maxBlock) {
+    const len = Math.min(maxBlock, raw.length - offset);
+    const last = offset + len >= raw.length ? 1 : 0;
+    zlib[zp++] = last;
+    zlib[zp++] = len & 0xff; zlib[zp++] = (len >>> 8) & 0xff;
+    const nlen = (~len) & 0xffff;
+    zlib[zp++] = nlen & 0xff; zlib[zp++] = (nlen >>> 8) & 0xff;
+    zlib.set(raw.subarray(offset, offset + len), zp);
+    zp += len;
+    if (last) break;
+  }
+  let s1 = 1, s2 = 0;
+  for (let i = 0; i < raw.length; i++) { s1 = (s1 + raw[i]!) % 65521; s2 = (s2 + s1) % 65521; }
+  const adler = ((s2 << 16) | s1) >>> 0;
+  zlib[zp++] = (adler >>> 24) & 0xff; zlib[zp++] = (adler >>> 16) & 0xff; zlib[zp++] = (adler >>> 8) & 0xff; zlib[zp++] = adler & 0xff;
+
+  const chunk = (type: string, body: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(12 + body.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, body.length, false);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(body, 8);
+    dv.setUint32(8 + body.length, crc32Bytes(out.subarray(4, 8 + body.length)), false);
+    return out;
+  };
+  const ihdr = new Uint8Array(13);
+  const idv = new DataView(ihdr.buffer);
+  idv.setUint32(0, width, false); idv.setUint32(4, height, false);
+  ihdr[8] = 8; ihdr[9] = 6;
+  const sig = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const c1 = chunk("IHDR", ihdr), c2 = chunk("IDAT", zlib.subarray(0, zp)), c3 = chunk("IEND", new Uint8Array(0));
+  const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
+  png.set(sig, 0); png.set(c1, sig.length); png.set(c2, sig.length + c1.length); png.set(c3, sig.length + c1.length + c2.length);
+  return png;
+}
+
+function mulMat4(a: readonly number[], b: readonly number[]): number[] {
+  const out = new Array<number>(16).fill(0);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      for (let k = 0; k < 4; k++) out[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!;
+    }
+  }
+  return out;
+}
+
+function axisAngleMat4(axis: readonly number[], angle: number): number[] {
+  const len = Math.hypot(axis[0]!, axis[1]!, axis[2]!);
+  if (!len || Math.abs(angle) < 1e-12) return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+  const x = axis[0]! / len, y = axis[1]! / len, z = axis[2]! / len;
+  const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+  return [
+    x*x*t + c, y*x*t + z*s, z*x*t - y*s, 0,
+    x*y*t - z*s, y*y*t + c, z*y*t + x*s, 0,
+    x*z*t + y*s, y*z*t - x*s, z*z*t + c, 0,
+    0, 0, 0, 1
+  ];
+}
+
+function translateMat4(x: number, y: number, z: number): number[] {
+  return [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1];
+}
+
+function scaleMat4(x: number, y: number, z: number): number[] {
+  return [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
+}
+
 /** ISO/ASTM 52915: plain XML or a ZIP containing one AMF document. Mesh
  * coordinates are converted from the declared unit and Z-up into metres/Y-up.
- * Authored normals affect shading only. Curve tessellation, constellations and texture/vertex colours are not guessed. */
+ * Supports authored normals, vertex/triangle colours, `<texture>`/`<texmap>`, and `<constellation>` instances. */
 export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): Promise<LegacySceneImport> {
   const bound = limits(options); checkAbort(options.signal); let bytes = inputBytes(input, bound.maxFileBytes);
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
@@ -186,10 +278,51 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
   if (root.attrs.version && !/^1(?:\.[012])?$/.test(root.attrs.version)) throw new Error("AMF_UNSUPPORTED_VERSION: unsupported format version");
   const units: Record<string, number> = { millimeter: .001, meter: 1, micron: .000001, inch: .0254, feet: .3048 };
   const unit = root.attrs.unit ?? "millimeter"; const scale = units[unit]; if (!scale) throw new Error(`AMF_UNSUPPORTED_UNIT: ${unit}`);
-  if (children(root, "constellation").length) throw new Error("AMF_UNSUPPORTED_CONSTELLATION: instance placement is not yet represented");
   const scene = new SceneBuilder("amf", options);
   if (all(root, "metadata").length) scene.diagnostics.add("AMF_UNSUPPORTED_METADATA");
-  if (children(root, "texture").length) scene.diagnostics.add("AMF_UNSUPPORTED_TEXTURE");
+
+  // Parse <texture> elements (grayscale byte planes, base64-encoded).
+  interface AmfTexture { width: number; height: number; tiled: boolean; bytes: Uint8Array }
+  const amfTextures = new Map<string, AmfTexture>();
+  for (const tex of children(root, "texture")) {
+    const id = tex.attrs.id;
+    const w = uint(tex.attrs.width, "texture width"), h = uint(tex.attrs.height, "texture height");
+    const depth = tex.attrs.depth ? uint(tex.attrs.depth, "texture depth") : 1;
+    if (!id || amfTextures.has(id) || w < 1 || h < 1 || depth < 1 || w * h > 4_194_304) throw new Error("AMF_TEXTURE: invalid texture definition");
+    const rawStr = atob(tex.text.replace(/\s+/g, ""));
+    const decoded = new Uint8Array(rawStr.length);
+    for (let i = 0; i < rawStr.length; i++) decoded[i] = rawStr.charCodeAt(i);
+    if (decoded.length < w * h) throw new Error("AMF_TEXTURE: truncated texture payload");
+    amfTextures.set(id, { width: w, height: h, tiled: /^true$/i.test(tex.attrs.tiled ?? "false"), bytes: decoded.subarray(0, w * h) });
+  }
+  const texmapCache = new Map<string, string>();
+  const resolveTexmapUri = (rId?: string, gId?: string, bId?: string, aId?: string): string | undefined => {
+    const key = [rId ?? "", gId ?? "", bId ?? "", aId ?? ""].join("|");
+    if (!rId && !gId && !bId && !aId) return undefined;
+    const existing = texmapCache.get(key);
+    if (existing) return existing;
+    const ref = [rId, gId, bId, aId].map(id => id ? amfTextures.get(id) : undefined).find(Boolean);
+    if (!ref) throw new Error("AMF_TEXTURE: unknown texmap reference");
+    const { width, height } = ref;
+    const ch = (id: string | undefined, fallback: number): Uint8Array | number => {
+      if (!id) return fallback;
+      const t = amfTextures.get(id);
+      if (!t || t.width !== width || t.height !== height) throw new Error("AMF_TEXTURE: mismatched texmap channel dimensions");
+      return t.bytes;
+    };
+    const r = ch(rId, 255), g = ch(gId, 255), b = ch(bId, 255), a = ch(aId, 255);
+    const rgba = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      rgba[i * 4] = typeof r === "number" ? r : r[i]!;
+      rgba[i * 4 + 1] = typeof g === "number" ? g : g[i]!;
+      rgba[i * 4 + 2] = typeof b === "number" ? b : b[i]!;
+      rgba[i * 4 + 3] = typeof a === "number" ? a : a[i]!;
+    }
+    const uri = `data:image/png;base64,${base64(encodeUncompressedPng(width, height, rgba))}`;
+    texmapCache.set(key, uri);
+    return uri;
+  };
+
   const materialMap = new Map<string, number>();
   const colorOf = (element: XmlNode | undefined): number[] | undefined => {
     const color = child(element, "color"); if (!color) return undefined;
@@ -201,12 +334,13 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
     if (children(material, "composite").length) scene.diagnostics.add("AMF_UNSUPPORTED_COMPOSITE_MATERIAL");
     materialMap.set(id, scene.materials.length); scene.materials.push({ name: id, color: colorOf(material) ?? [1,1,1,1] });
   }
-  const ids = new Set<string>();
+  const objectMeshes = new Map<string, number[]>();
   for (const object of children(root, "object")) {
-    checkAbort(options.signal); const id = object.attrs.id; if (!id || ids.has(id)) throw new Error("AMF_OBJECT: missing or duplicate id"); ids.add(id);
+    checkAbort(options.signal); const id = object.attrs.id; if (!id || objectMeshes.has(id)) throw new Error("AMF_OBJECT: missing or duplicate id");
     const mesh = required(object, "mesh"), vertices = children(required(mesh, "vertices"), "vertex");
     if (vertices.length > bound.maxVertices) throw new RangeError("AMF_GEOMETRY_LIMIT: too many vertices");
-    const positions: number[] = [], authored: number[] = [];
+    const positions: number[] = [], authored: number[] = [], vertexColors: (number[] | undefined)[] = [];
+    let hasVertexColors = false;
     for (const vertex of vertices) {
       const coords = required(vertex, "coordinates"), x = num(value(coords, "x"), "x"), y = num(value(coords, "y"), "y"), z = num(value(coords, "z"), "z");
       positions.push(x * scale, z * scale, y === 0 ? 0 : -y * scale);
@@ -217,28 +351,145 @@ export async function parseAMF(input: string | ArrayBuffer | Uint8Array, options
         if (!length || !Number.isFinite(length)) throw new Error("AMF_NORMAL: expected a finite nonzero vector");
         authored.push(nx / length, nz / length, ny === 0 ? 0 : -ny / length);
       } else authored.push(0,0,0);
-      if (child(vertex, "color")) scene.diagnostics.add("AMF_UNSUPPORTED_VERTEX_COLOR");
+      const vColor = colorOf(vertex);
+      if (vColor) hasVertexColors = true;
+      vertexColors.push(vColor);
     }
     const hasNormals = authored.some(Boolean);
+    const meshIndicesForObject: number[] = [];
     for (const [volumeIndex, volume] of children(mesh, "volume").entries()) {
-      const indices: number[] = [];
-      for (const tri of children(volume, "triangle")) {
-        const values = ["v1","v2","v3"].map((key) => uint(value(tri, key), key));
+      const triangles = children(volume, "triangle");
+      if (!triangles.length) continue;
+      if (triangles.length > bound.maxTriangles) throw new RangeError("AMF_GEOMETRY_LIMIT: too many triangles");
+      let hasTriColors = false;
+      let hasTexmap = false;
+      let volumeTexUri: string | undefined;
+      const triRecords: Array<{ v: [number, number, number]; color?: number[]; uv?: [number, number, number, number, number, number] }> = [];
+      const rawIndices: number[] = [];
+      for (const tri of triangles) {
+        const values = ["v1","v2","v3"].map((key) => uint(value(tri, key), key)) as [number, number, number];
         if (new Set(values).size !== 3 || values.some((i) => i >= vertices.length)) throw new Error("AMF_INDEX: invalid triangle");
-        indices.push(...values);
-        if (child(tri, "color")) scene.diagnostics.add("AMF_UNSUPPORTED_TRIANGLE_COLOR");
-        if (child(tri, "texmap")) scene.diagnostics.add("AMF_UNSUPPORTED_TEXTURE");
-        if (indices.length / 3 > bound.maxTriangles) throw new RangeError("AMF_GEOMETRY_LIMIT: too many triangles");
+        rawIndices.push(...values);
+        const triColor = colorOf(tri);
+        if (triColor) hasTriColors = true;
+        const tm = child(tri, "texmap");
+        let uv: [number, number, number, number, number, number] | undefined;
+        if (tm) {
+          hasTexmap = true;
+          const uri = resolveTexmapUri(tm.attrs.rtexid, tm.attrs.gtexid, tm.attrs.btexid, tm.attrs.atexid);
+          if (uri && !volumeTexUri) volumeTexUri = uri;
+          uv = [
+            num(value(tm, "utex1"), "utex1"), num(value(tm, "vtex1"), "vtex1"),
+            num(value(tm, "utex2"), "utex2"), num(value(tm, "vtex2"), "vtex2"),
+            num(value(tm, "utex3"), "utex3"), num(value(tm, "vtex3"), "vtex3")
+          ];
+        }
+        triRecords.push({ v: values, color: triColor, uv });
       }
-      if (!indices.length) continue;
       let material = volume.attrs.materialid === undefined ? undefined : materialMap.get(volume.attrs.materialid);
       if (volume.attrs.materialid !== undefined && material === undefined) throw new Error("AMF_MATERIAL: unknown material reference");
-      const color = colorOf(volume) ?? colorOf(object);
-      if (color) { material = scene.materials.length; scene.materials.push({ name: `volume-${volumeIndex}`, color }); }
-      const normals = hasNormals ? amfNormals(positions, indices, authored) : undefined;
-      const index = scene.addMesh({ name: `${id}:${volumeIndex}`, positions: [...positions], indices, material, normals }); scene.addNode({ name: `${id}:${volumeIndex}`, mesh: index });
+      const volColor = colorOf(volume) ?? colorOf(object);
+      if (volColor || volumeTexUri) {
+        const baseColor = volColor ?? (material !== undefined ? scene.materials[material]!.color : [1, 1, 1, 1]);
+        const mapped: Material = {
+          name: `volume-${id}-${volumeIndex}`,
+          color: baseColor,
+          ...(volumeTexUri ? { maps: { diffuse: { uri: volumeTexUri } } } : {})
+        };
+        material = scene.materials.push(mapped) - 1;
+      }
+      const computedNormals = hasNormals ? amfNormals(positions, rawIndices, authored) : undefined;
+      if (hasTriColors || hasTexmap) {
+        const outPos: number[] = [], outIdx: number[] = [];
+        const outNorm: number[] | undefined = computedNormals ? [] : undefined;
+        const outCol: number[] | undefined = (hasTriColors || hasVertexColors) ? [] : undefined;
+        const outUv: number[] | undefined = hasTexmap ? [] : undefined;
+        for (const rec of triRecords) {
+          for (let c = 0; c < 3; c++) {
+            const vi = rec.v[c]!;
+            const nextId = outPos.length / 3;
+            outPos.push(positions[vi * 3]!, positions[vi * 3 + 1]!, positions[vi * 3 + 2]!);
+            if (outNorm && computedNormals) outNorm.push(computedNormals[vi * 3]!, computedNormals[vi * 3 + 1]!, computedNormals[vi * 3 + 2]!);
+            if (outCol) {
+              const col = rec.color ?? vertexColors[vi] ?? [1, 1, 1, 1];
+              outCol.push(col[0]!, col[1]!, col[2]!);
+            }
+            if (outUv) outUv.push(rec.uv ? rec.uv[c * 2]! : 0, rec.uv ? rec.uv[c * 2 + 1]! : 0);
+            outIdx.push(nextId);
+          }
+        }
+        meshIndicesForObject.push(scene.addMesh({ name: `${id}:${volumeIndex}`, positions: outPos, indices: outIdx, material, normals: outNorm, colors: outCol, texcoords: outUv }));
+      } else {
+        const colors = hasVertexColors ? vertexColors.flatMap(c => c ? [c[0]!, c[1]!, c[2]!] : [1, 1, 1]) : undefined;
+        meshIndicesForObject.push(scene.addMesh({ name: `${id}:${volumeIndex}`, positions: [...positions], indices: rawIndices, material, normals: computedNormals, colors }));
+      }
     }
+    objectMeshes.set(id, meshIndicesForObject);
     if (children(mesh, "edge").length) scene.diagnostics.add("AMF_UNSUPPORTED_CURVED_EDGES");
+  }
+
+  // Resolve <constellation> instance hierarchy if present; otherwise place all objects directly.
+  const constellations = children(root, "constellation");
+  if (constellations.length > 0) {
+    const constellationMap = new Map<string, XmlNode>();
+    for (const c of constellations) {
+      const cid = c.attrs.id;
+      if (!cid || constellationMap.has(cid)) throw new Error("AMF_CONSTELLATION: missing or duplicate id");
+      constellationMap.set(cid, c);
+    }
+    const referencedObjects = new Set<string>();
+    const activeConstellations = new Set<string>();
+    const instantiateConstellation = (cNode: XmlNode, depth: number): number => {
+      if (depth > bound.maxDepth) throw new RangeError("AMF_DEPTH_LIMIT: constellation nesting too deep");
+      const cid = cNode.attrs.id!;
+      if (activeConstellations.has(cid)) throw new Error(`AMF_CONSTELLATION: cyclic reference ${cid}`);
+      activeConstellations.add(cid);
+      const childNodes: number[] = [];
+      for (const inst of children(cNode, "instance")) {
+        const refId = inst.attrs.objectid;
+        if (!refId) throw new Error("AMF_CONSTELLATION: instance missing objectid");
+        const dx = child(inst, "deltax") ? num(value(inst, "deltax"), "deltax") : 0;
+        const dy = child(inst, "deltay") ? num(value(inst, "deltay"), "deltay") : 0;
+        const dz = child(inst, "deltaz") ? num(value(inst, "deltaz"), "deltaz") : 0;
+        const rx = (child(inst, "rx") ? num(value(inst, "rx"), "rx") : 0) * Math.PI / 180;
+        const ry = (child(inst, "ry") ? num(value(inst, "ry"), "ry") : 0) * Math.PI / 180;
+        const rz = (child(inst, "rz") ? num(value(inst, "rz"), "rz") : 0) * Math.PI / 180;
+        // Convert AMF Z-up (x, y, z) transform to Y-up (x, z, -y)
+        const mZup = mulMat4(
+          translateMat4(dx * scale, dy * scale, dz * scale),
+          mulMat4(axisAngleMat4([0, 0, 1], rz), mulMat4(axisAngleMat4([0, 1, 0], ry), axisAngleMat4([1, 0, 0], rx)))
+        );
+        const zToY = [1,0,0,0, 0,0,-1,0, 0,1,0,0, 0,0,0,1];
+        const yToZ = [1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1];
+        const matrix = mulMat4(zToY, mulMat4(mZup, yToZ));
+        const subConst = constellationMap.get(refId);
+        if (subConst) {
+          const subIdx = instantiateConstellation(subConst, depth + 1);
+          childNodes.push(scene.addNode({ name: `instance:${refId}`, matrix, children: [subIdx] }, false));
+        } else {
+          const meshesForObj = objectMeshes.get(refId);
+          if (!meshesForObj) throw new Error(`AMF_CONSTELLATION: unknown objectid ${refId}`);
+          referencedObjects.add(refId);
+          if (meshesForObj.length === 1) {
+            childNodes.push(scene.addNode({ name: `instance:${refId}`, mesh: meshesForObj[0], matrix }, false));
+          } else {
+            const subMeshes = meshesForObj.map((mi, idx) => scene.addNode({ name: `${refId}:${idx}`, mesh: mi }, false));
+            childNodes.push(scene.addNode({ name: `instance:${refId}`, matrix, children: subMeshes }, false));
+          }
+        }
+      }
+      activeConstellations.delete(cid);
+      return scene.addNode({ name: `constellation:${cid}`, children: childNodes }, depth === 0);
+    };
+    for (const c of constellations) instantiateConstellation(c, 0);
+    for (const [id, meshIds] of objectMeshes) {
+      if (referencedObjects.has(id)) continue;
+      for (const [vi, mi] of meshIds.entries()) scene.addNode({ name: `${id}:${vi}`, mesh: mi });
+    }
+  } else {
+    for (const [id, meshIds] of objectMeshes) {
+      for (const [vi, mi] of meshIds.entries()) scene.addNode({ name: `${id}:${vi}`, mesh: mi });
+    }
   }
   return scene.result();
 }
@@ -388,6 +639,10 @@ export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: Leg
     Shape:{appearance:"node",geometry:"node"}, Appearance:{material:"node",texture:"node",textureTransform:"node"},
     Material:{diffuseColor:"v3",emissiveColor:"v3",specularColor:"v3",ambientIntensity:"n",shininess:"n",transparency:"n"},
     IndexedFaceSet:{coord:"node",coordIndex:"list",ccw:"bool",solid:"bool",convex:"bool",creaseAngle:"n",color:"node",colorIndex:"list",colorPerVertex:"bool",normal:"node",normalIndex:"list",normalPerVertex:"bool",texCoord:"node",texCoordIndex:"list"},
+    IndexedLineSet:{coord:"node",coordIndex:"list",color:"node",colorIndex:"list",colorPerVertex:"bool"},
+    PointSet:{coord:"node",color:"node"},
+    ElevationGrid:{xDimension:"n",zDimension:"n",xSpacing:"n",zSpacing:"n",height:"list",ccw:"bool",solid:"bool",creaseAngle:"n",color:"node",colorPerVertex:"bool",normal:"node",normalPerVertex:"bool",texCoord:"node"},
+    Extrusion:{crossSection:"list",spine:"list",scale:"list",orientation:"list",beginCap:"bool",endCap:"bool",ccw:"bool",solid:"bool",convex:"bool",creaseAngle:"n"},
     Box:{size:"v3"}, Sphere:{radius:"n"}, Cylinder:{radius:"n",height:"n",top:"bool",bottom:"bool",side:"bool"},
     Cone:{bottomRadius:"n",height:"n",side:"bool",bottom:"bool"},
     ImageTexture:{url:"urls",repeatS:"bool",repeatT:"bool"},
@@ -430,12 +685,30 @@ export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: Leg
   const visit=(n:VrNode, depth:number):number|undefined=>{
     if(depth>bound.maxDepth)throw new RangeError("VRML_DEPTH_LIMIT: nesting too deep"); checkAbort(options.signal);
     if(n.kind==="Group"||n.kind==="Transform") {
+      const translation=asNums(n.fields.translation,[0,0,0]);
       const center=asNums(n.fields.center,[0,0,0]), so=asNums(n.fields.scaleOrientation,[0,0,1,0]);
-      if(center.some((v)=>v!==0)||so[3]!==0)throw new Error("VRML_UNSUPPORTED_TRANSFORM: center or scaleOrientation");
       const rotation=asNums(n.fields.rotation,[0,0,1,0]), len=Math.hypot(...rotation.slice(0,3));
+      const scaleVec=asNums(n.fields.scale,[1,1,1]);
       if(len===0 && rotation[3]!==0)throw new Error("VRML_TRANSFORM: zero rotation axis");
-      const h=rotation[3]!/2, factor=len ? Math.sin(h)/len : 0;
-      const out:SceneNode={name:n.name ?? n.kind,translation:asNums(n.fields.translation,[0,0,0]),rotation:[rotation[0]!*factor,rotation[1]!*factor,rotation[2]!*factor,Math.cos(h)],scale:asNums(n.fields.scale,[1,1,1]),children:[]};
+      const hasCenterOrSO = center.some((v)=>v!==0) || so[3]!==0;
+      let out: SceneNode;
+      if (hasCenterOrSO) {
+        const soLen = Math.hypot(so[0]!, so[1]!, so[2]!);
+        if (soLen === 0 && so[3] !== 0) throw new Error("VRML_TRANSFORM: zero scaleOrientation axis");
+        // VRML97 §4.6.52: M = T * C * R * SR * S * SR^-1 * C^-1
+        const T = translateMat4(translation[0]!, translation[1]!, translation[2]!);
+        const C = translateMat4(center[0]!, center[1]!, center[2]!);
+        const Cinv = translateMat4(-center[0]!, -center[1]!, -center[2]!);
+        const R = axisAngleMat4(rotation.slice(0, 3), rotation[3]!);
+        const SR = axisAngleMat4(so.slice(0, 3), so[3]!);
+        const SRinv = axisAngleMat4(so.slice(0, 3), -so[3]!);
+        const S = scaleMat4(scaleVec[0]!, scaleVec[1]!, scaleVec[2]!);
+        const matrix = mulMat4(T, mulMat4(C, mulMat4(R, mulMat4(SR, mulMat4(S, mulMat4(SRinv, Cinv))))));
+        out = { name: n.name ?? n.kind, matrix, children: [] };
+      } else {
+        const h=rotation[3]!/2, factor=len ? Math.sin(h)/len : 0;
+        out = {name:n.name ?? n.kind,translation,rotation:[rotation[0]!*factor,rotation[1]!*factor,rotation[2]!*factor,Math.cos(h)],scale:scaleVec,children:[]};
+      }
       const index=scene.addNode(out,false);
       for(const c of (Array.isArray(n.fields.children)? n.fields.children:[]) as VrNode[]) {const childIndex=visit(c,depth+1);if(childIndex!==undefined)out.children!.push(childIndex);}
       return index;
@@ -443,9 +716,18 @@ export function parseVRML(input: string | ArrayBuffer | Uint8Array, options: Leg
     if(n.kind!=="Shape")throw new Error(`VRML_UNSUPPORTED_ROOT: ${n.kind}`);
     const geometry = asNode(n.fields.geometry);
     if (!geometry) throw new Error("VRML_GEOMETRY: missing geometry");
+    const maxV = bound.maxVertices - scene.vertices, maxT = bound.maxTriangles - scene.triangles;
     const data = geometry.kind === "IndexedFaceSet"
-      ? indexedFaces(geometry, bound.maxVertices - scene.vertices, bound.maxTriangles - scene.triangles)
-      : vrmlPrimitive(geometry);
+      ? indexedFaces(geometry, maxV, maxT)
+      : geometry.kind === "IndexedLineSet"
+        ? indexedLines(geometry, maxV, maxT)
+        : geometry.kind === "PointSet"
+          ? pointSet(geometry, maxV)
+          : geometry.kind === "ElevationGrid"
+            ? elevationGrid(geometry, maxV, maxT)
+            : geometry.kind === "Extrusion"
+              ? extrusion(geometry, maxV, maxT)
+              : vrmlPrimitive(geometry);
     if (geometry.fields.creaseAngle && !data.normals) scene.diagnostics.add("VRML_UNSUPPORTED_CREASE_ANGLE");
     const appearance = asNode(n.fields.appearance);
     if (appearance && appearance.kind !== "Appearance") throw new Error("VRML_APPEARANCE: expected Appearance");

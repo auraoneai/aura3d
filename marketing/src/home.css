@@ -408,7 +408,7 @@
 /* The opening spread pairs a playable landscape with its production story. */
 .home { --chapter-space: clamp(48px, 6vw, 90px); }
 .home .wrap { width: min(100% - 2 * var(--gutter), 1280px); max-width: none; padding-inline: 0; margin-inline: auto; }
-.home .feature { padding-block: clamp(24px, 4vw, 56px) 0; }
+.home .feature { padding-block: clamp(18px, 2.4vw, 36px) 0; }
 .home .home-hero-grid,
 .home .feature-story,
 .home .studio,
@@ -425,13 +425,71 @@
 .home .install-reveal { display: flex; align-items: center; gap: 12px; border-block: 1px solid var(--line-mid); padding-block: 10px; }
 .home .install-reveal code { min-width: 0; overflow-wrap: anywhere; font: 14px/1.5 var(--mono); }
 
-.home .home-hero-media { margin: clamp(20px, 2.5vw, 36px) 0 0; }
-.home .home-hero-media .home-stage { aspect-ratio: 2.55; border: 0; border-radius: var(--radius); }
-.home .stage-poster { object-position: 50% 56%; }
-.home .home-hero-media .stage-launch {
-  align-items: flex-end; justify-content: space-between; flex-wrap: nowrap; gap: 14px; padding: clamp(18px,3vw,38px);
-  background: linear-gradient(transparent 52%, var(--chip-bg));
+.home .home-hero-media { margin: clamp(14px, 2vw, 24px) 0 0; }
+.home .home-hero-media .home-stage { aspect-ratio: 16 / 9; border: 1px solid var(--home-stage-line); border-radius: var(--radius); }
+.home .hero-compare .demo-controls { top: 12px; right: 12px; left: auto; bottom: auto; justify-content: flex-end; }
+.home .stage-poster { object-position: 50% 50%; }
+.home .hero-compare { user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: ew-resize; }
+.home .hero-compare[data-demo-state="interactive"] { cursor: default; }
+.home .hero-compare-before {
+  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover;
+  clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+  pointer-events: none; transition: opacity 0.22s ease;
 }
+.home .hero-compare-badges {
+  position: absolute; top: 14px; left: 14px; right: 14px; z-index: 3;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  pointer-events: none; transition: opacity 0.2s ease;
+}
+.home .hero-compare-badges em { font-style: normal; opacity: 0.78; font-weight: 400; }
+.home .hero-compare-divider {
+  position: absolute; top: 0; bottom: 0; left: var(--split, 50%); z-index: 4;
+  width: 2px; transform: translateX(-1px);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.65);
+  pointer-events: none; transition: opacity 0.2s ease;
+}
+.home .hero-compare-knob {
+  position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: rgba(11, 20, 30, 0.86); color: #fff;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  cursor: ew-resize; pointer-events: auto;
+}
+.home .hero-compare-knob:hover { background: var(--accent); }
+.home .hero-compare-knob svg { width: 20px; height: 20px; }
+.home .hero-compare[data-demo-state="interactive"] .hero-compare-before,
+.home .hero-compare[data-demo-state="interactive"] .hero-compare-badges,
+.home .hero-compare[data-demo-state="interactive"] .hero-compare-divider {
+  opacity: 0; pointer-events: none; visibility: hidden;
+}
+.home .home-hero-media .stage-launch.hero-launch {
+  inset: auto 0 0 0; z-index: 5;
+  align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 18px;
+  padding: clamp(28px, 3vw, 44px) clamp(16px, 2.2vw, 28px) clamp(14px, 1.8vw, 22px);
+  background: linear-gradient(180deg, rgba(8, 14, 22, 0) 0%, rgba(8, 14, 22, 0.84) 68%, rgba(8, 14, 22, 0.94) 100%);
+  pointer-events: none;
+}
+.home .hero-deltas,
+.home .hero-launch-actions { pointer-events: auto; }
+.home .hero-deltas { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.home .hero-delta-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.home .hero-delta {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 14, 22, 0.76); color: rgba(240, 246, 250, 0.92);
+  font: 400 12.5px/1.25 var(--font-metric); font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.home .hero-delta strong { color: #7ee2b8; font-weight: 500; }
+.home .hero-delta-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+.home .hero-delta-links a { color: rgba(240, 246, 250, 0.9); text-decoration: underline; text-underline-offset: 3px; }
+.home .hero-delta-links a:hover { color: #fff; }
+.home .hero-launch-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .home .feature-title { color: white; font-size: clamp(23px,3.6vw,52px); letter-spacing: -.045em; font-weight: 500; line-height: 1.05; }
 .home .play-live { white-space: nowrap; flex: none; }
 .home .home-hero-media figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin: 7px 0 0; font-size: 15px; color: var(--ink-2); }
@@ -468,12 +526,14 @@
   .home .feature-intro { max-width: 55ch; }
   .home .feature-intro p { margin-bottom: 0; }
   .home .home-hero-media { margin-top: 10px; }
-  .home .home-hero-media .home-stage { aspect-ratio: 1.5; }
+  .home .home-hero-media .home-stage { aspect-ratio: 16 / 10; }
+  .home .hero-compare-badges em { display: none; }
   .home .worlds-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 480px) {
-  .home .home-hero-media .stage-launch { align-items: flex-start; justify-content: flex-end; flex-direction: column; gap: 10px; }
-  .home .home-hero-media .home-stage { aspect-ratio: 1.25; }
+  .home .home-hero-media .stage-launch.hero-launch { align-items: flex-start; flex-direction: column; gap: 10px; padding: 14px; }
+  .home .home-hero-media .home-stage { aspect-ratio: 4 / 3; }
+  .home .hero-delta-chips { display: none; }
   .home .home-hero-media figcaption { display: block; margin-top: 10px; }
   .home .worlds-grid { grid-template-columns: minmax(0,1fr); gap: 28px; }
 }

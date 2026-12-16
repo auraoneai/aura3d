@@ -40,18 +40,18 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
   "pipHero": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/pipHero.087621d8.glb",
-    hash: "sha256-087621d8abcb4b62b751af5e6c33233113f05f5bd4b443e42e8492ff9c1d6b1a",
+    url: "/aura-assets/pipHero.f62544bb.glb",
+    hash: "sha256-f62544bbf2977b86c252c30e13c7bf9d359e309d11278d02938e90e9833cc00c",
     integrity: {
       "version": 1,
-      "digest": "sha256-087621d8abcb4b62b751af5e6c33233113f05f5bd4b443e42e8492ff9c1d6b1a"
+      "digest": "sha256-f62544bbf2977b86c252c30e13c7bf9d359e309d11278d02938e90e9833cc00c"
     },
     bounds: [
       0.698,
       1,
       0.512
     ],
-    sizeBytes: 3700704,
+    sizeBytes: 975968,
     metadata: {
       "materials": [
         "material-0"
@@ -358,7 +358,7 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-pips-big-leap/assets/idol/pipHero.glb",
-      "outputPath": "public/aura-assets/pipHero.087621d8.glb",
+      "outputPath": "public/aura-assets/pipHero.f62544bb.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -448,18 +448,18 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
   "pipBrambleback": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/pipBrambleback.d78699f0.glb",
-    hash: "sha256-d78699f0e20dc31604507e2cc2d84b5b84273510a0805c27945315bd55fca705",
+    url: "/aura-assets/pipBrambleback.000a08d7.glb",
+    hash: "sha256-000a08d77d75d0e028d19614f178a64b3682b8f99b7710208c0e076500b23e14",
     integrity: {
       "version": 1,
-      "digest": "sha256-d78699f0e20dc31604507e2cc2d84b5b84273510a0805c27945315bd55fca705"
+      "digest": "sha256-000a08d77d75d0e028d19614f178a64b3682b8f99b7710208c0e076500b23e14"
     },
     bounds: [
       1.001,
       0.915,
       0.689
     ],
-    sizeBytes: 2784512,
+    sizeBytes: 1117448,
     metadata: {
       "materials": [
         "material-0"
@@ -736,7 +736,7 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-pips-big-leap/assets/idol/pipBrambleback.glb",
-      "outputPath": "public/aura-assets/pipBrambleback.d78699f0.glb",
+      "outputPath": "public/aura-assets/pipBrambleback.000a08d7.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3754,18 +3754,18 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
   "pipHedgehogRigged": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/pipHedgehogRigged.b3c9e350.glb",
-    hash: "sha256-b3c9e350d84a9e75ccd772d351430f548af42d68ce252a24060d8dd658421981",
+    url: "/aura-assets/pipHedgehogRigged.e1085a53.glb",
+    hash: "sha256-e1085a53baafb6322819f1c34b4c87d19695c0aef5b78bc70eb7de130a657842",
     integrity: {
       "version": 1,
-      "digest": "sha256-b3c9e350d84a9e75ccd772d351430f548af42d68ce252a24060d8dd658421981"
+      "digest": "sha256-e1085a53baafb6322819f1c34b4c87d19695c0aef5b78bc70eb7de130a657842"
     },
     bounds: [
       1.37,
       0.888,
       1.37
     ],
-    sizeBytes: 3254136,
+    sizeBytes: 1375156,
     metadata: {
       "materials": [
         "material-0"
@@ -4020,7 +4020,7 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-pips-big-leap/assets/idol/pipHedgehogRigged.glb",
-      "outputPath": "public/aura-assets/pipHedgehogRigged.b3c9e350.glb",
+      "outputPath": "public/aura-assets/pipHedgehogRigged.e1085a53.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -4126,18 +4126,18 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
   "pipBeetleRigged": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/pipBeetleRigged.15f2aa7e.glb",
-    hash: "sha256-15f2aa7e1f53f60adf434858ebb72ec8eb1c30d16908ababf4825c217165c5dc",
+    url: "/aura-assets/pipBeetleRigged.6c52a7cf.glb",
+    hash: "sha256-6c52a7cf913270f3df2220f178153eda4401342a1d01b062e1d0739950bdb68e",
     integrity: {
       "version": 1,
-      "digest": "sha256-15f2aa7e1f53f60adf434858ebb72ec8eb1c30d16908ababf4825c217165c5dc"
+      "digest": "sha256-6c52a7cf913270f3df2220f178153eda4401342a1d01b062e1d0739950bdb68e"
     },
     bounds: [
       0.868,
       0.697,
       1
     ],
-    sizeBytes: 2597120,
+    sizeBytes: 1076360,
     metadata: {
       "materials": [
         "material-0"
@@ -4353,7 +4353,7 @@ export const sharedAssets: AuraAssetMap<PipsSharedAssetDefinitions> = defineAura
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-pips-big-leap/assets/idol/pipBeetleRigged.glb",
-      "outputPath": "public/aura-assets/pipBeetleRigged.15f2aa7e.glb",
+      "outputPath": "public/aura-assets/pipBeetleRigged.6c52a7cf.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {

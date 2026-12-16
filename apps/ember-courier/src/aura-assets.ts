@@ -4,5 +4,5 @@ export const assets = defineAuraAssets({
     hash: "sha256-92badddf8be5ad2229228201debd2465cd797467bdcbe15687077ab632ee0f26",
     metadata: { animations: ["idle", "walk", "run", "jump"] } },
   studio: { type: "texture", format: "hdr", url: "/hdri/studio_small_08_1k.hdr",
-    hash: "sha256-f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba" }
+    hash: "sha256-f2771eb35bf2f6e336610ada126aec58771f7d6f49bd0bb398f3dd3a72cc0ffa" }
 } as const);

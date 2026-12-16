@@ -69,10 +69,11 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "tdDroneOrion": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/tdDroneOrion.0a9955d5.glb",
-    hash: "sha256-0a9955d5b4b1302ab8dd9f20a8673fafe1c2748182d9eac00b0dca5b8f25dfa9",
+    url: "/aura-assets/tdDroneOrion.b86bfff7.glb",
+    hash: "sha256-b86bfff7e153dcce51e0076abe3fe236d18ab228a0175332deaaf3ea74018352",
     bounds: [4.423,0.818,4.423],
-    sizeBytes: 4260856,
+    sizeBytes: 753288,
+    requiredDecoders: ["meshopt"],
   },
   "tdDroneRazor": {
     type: "model",

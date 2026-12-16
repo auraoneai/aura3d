@@ -3659,3 +3659,5 @@ function frameCallbackErrorText(error: unknown): string {
   }
   return productionRenderErrorMessage(error);
 }
+
+(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.app.syncCore")] = createAuraAppWithPhysicsWorldAccess;

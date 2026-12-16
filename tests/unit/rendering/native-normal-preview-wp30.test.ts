@@ -159,10 +159,11 @@ describe("WP-30 normal preview transforms and draws", () => {
 
     const source = material.normal().custom!;
     expect(source.glsl.vertex).toContain("abs(modelDet) > 1.0e-12");
-    expect(source.glsl.vertex).toContain("abs(viewDet) > 1.0e-12");
+    expect(source.glsl.fragment).toContain("abs(viewDet) > 1.0e-12");
     expect(source.glsl.vertex).not.toMatch(/\bnormalize\s*\(/);
     expect(source.glsl.fragment).toContain("largest > 0.0");
     expect(source.wgsl?.vertex).toContain("abs(modelDet) > 1.0e-12");
+    expect(source.wgsl?.fragment).toContain("abs(viewDet) > 1.0e-12");
     expect(source.wgsl?.vertex).not.toMatch(/\bnormalize\s*\(/);
     expect(source.wgsl?.fragment).toContain("largest > 0.0");
   });

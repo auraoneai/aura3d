@@ -457,7 +457,9 @@ export function createGameAppRuntime<TApp extends AuraAppHandle>(
       activeInputControllers,
       ...(lastResize ? { lastResize } : {}),
       loop: loopSnapshot,
-      app: app.evidence(evidenceOptions()),
+      app: typeof app.evidence === "function"
+        ? app.evidence(evidenceOptions())
+        : ({ kind: "aura-game-runtime-evidence", backend: app.backend, frame: appRuntime.frame, time: appRuntime.time, warnings: [], errors: [] } as unknown as GameRuntimeEvidence),
       ...(lastPerf ? { perf: lastPerf } : {})
     };
   };

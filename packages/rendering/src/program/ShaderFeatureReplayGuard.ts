@@ -1,4 +1,5 @@
 import type { ShaderFeature } from "../contracts/program";
+import { unchangedStockRecord } from "../materials/stockRecord";
 
 /** Capture original providers and all executable callback descriptors once. */
 export function makeShaderFeatureReplayGuard(features: readonly ShaderFeature[]): (feature: ShaderFeature) => boolean {
@@ -26,7 +27,9 @@ export function makeShaderFeatureReplayGuard(features: readonly ShaderFeature[])
   }]));
   return (feature) => {
     const saved = snapshots.get(feature);
-    return Boolean(saved && unchanged(feature, saved.feature)
-      && unchanged(saved.chunks, saved.chunkSnapshot) && unchanged(saved.hooks, saved.hookSnapshot));
+    if (!saved) return false;
+    if (unchangedStockRecord(feature)) return true;
+    return unchanged(feature, saved.feature)
+      && unchanged(saved.chunks, saved.chunkSnapshot) && unchanged(saved.hooks, saved.hookSnapshot);
   };
 }

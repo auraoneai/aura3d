@@ -13,18 +13,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "reactorCabinet": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/reactorCabinet.82429b0a.glb",
-    hash: "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+    url: "/aura-assets/reactorCabinet.75456210.glb",
+    hash: "sha256-754562105a1095417dbad5b1daaea645d42d136a2939a50615f7f42bc135af5e",
     integrity: {
       "version": 1,
-      "digest": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de"
+      "digest": "sha256-754562105a1095417dbad5b1daaea645d42d136a2939a50615f7f42bc135af5e"
     },
     bounds: [
       2.623,
       3.3,
       2.887
     ],
-    sizeBytes: 4937804,
+    sizeBytes: 849484,
     metadata: {
       "materials": [
         "material-0"
@@ -94,7 +94,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/reactorCabinet.glb",
-      "outputPath": "public/aura-assets/reactorCabinet.82429b0a.glb",
+      "outputPath": "public/aura-assets/reactorCabinet.75456210.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -139,14 +139,14 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
         ],
         "view": "hash-bound-readable-prop-view",
-        "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+        "assetHash": "sha256-754562105a1095417dbad5b1daaea645d42d136a2939a50615f7f42bc135af5e",
         "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
         "checkedAt": "2026-11-26T06:03:55.064Z",
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
         "renderedProbe": {
           "url": "tests/reports/release-asset-probes/reactorCabinet.png",
           "sha256": "sha256-3c5a3e2a7e1f79a582461967972e2f655f1fce04d07bdb4a21ce05454fb7d3dd",
-          "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+          "assetHash": "sha256-754562105a1095417dbad5b1daaea645d42d136a2939a50615f7f42bc135af5e",
           "checkedAt": "2026-11-26T06:03:55.064Z",
           "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet"
         }
@@ -171,7 +171,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
         "checkedAt": "2026-11-26T06:03:55.064Z",
         "sha256": "sha256-3c5a3e2a7e1f79a582461967972e2f655f1fce04d07bdb4a21ce05454fb7d3dd",
-        "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+        "assetHash": "sha256-754562105a1095417dbad5b1daaea645d42d136a2939a50615f7f42bc135af5e",
         "width": 800,
         "height": 600,
         "nonBlankPixels": 364226,
@@ -188,18 +188,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "reactorCoil": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/reactorCoil.fb6506fd.glb",
-    hash: "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+    url: "/aura-assets/reactorCoil.2d218883.glb",
+    hash: "sha256-2d2188834e429248efd907e99d159a47c59b6fa680ee3e5d8e4e025ca000f9a4",
     integrity: {
       "version": 1,
-      "digest": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab"
+      "digest": "sha256-2d2188834e429248efd907e99d159a47c59b6fa680ee3e5d8e4e025ca000f9a4"
     },
     bounds: [
       1.014,
       0.8,
       0.987
     ],
-    sizeBytes: 2993764,
+    sizeBytes: 505916,
     metadata: {
       "materials": [
         "material-0"
@@ -269,7 +269,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/reactorCoil.glb",
-      "outputPath": "public/aura-assets/reactorCoil.fb6506fd.glb",
+      "outputPath": "public/aura-assets/reactorCoil.2d218883.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -314,14 +314,14 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
         ],
         "view": "hash-bound-readable-prop-view",
-        "assetHash": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+        "assetHash": "sha256-2d2188834e429248efd907e99d159a47c59b6fa680ee3e5d8e4e025ca000f9a4",
         "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
         "checkedAt": "2026-11-26T06:03:58.226Z",
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoil",
         "renderedProbe": {
           "url": "tests/reports/release-asset-probes/reactorCoil.png",
           "sha256": "sha256-148dd94fa226c8caaf0dd6e556be02716530613f2fb68c7a47aab4c513c64d11",
-          "assetHash": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+          "assetHash": "sha256-2d2188834e429248efd907e99d159a47c59b6fa680ee3e5d8e4e025ca000f9a4",
           "checkedAt": "2026-11-26T06:03:58.226Z",
           "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoil"
         }
@@ -346,7 +346,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoil",
         "checkedAt": "2026-11-26T06:03:58.226Z",
         "sha256": "sha256-148dd94fa226c8caaf0dd6e556be02716530613f2fb68c7a47aab4c513c64d11",
-        "assetHash": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+        "assetHash": "sha256-2d2188834e429248efd907e99d159a47c59b6fa680ee3e5d8e4e025ca000f9a4",
         "width": 800,
         "height": 600,
         "nonBlankPixels": 433211,
@@ -363,18 +363,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "reactorConsole": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/reactorConsole.f88c2e99.glb",
-    hash: "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+    url: "/aura-assets/reactorConsole.3ccce090.glb",
+    hash: "sha256-3ccce090e0e92d136dab905d23c9d0ee38031cef1669fd2f270c748fa9726857",
     integrity: {
       "version": 1,
-      "digest": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d"
+      "digest": "sha256-3ccce090e0e92d136dab905d23c9d0ee38031cef1669fd2f270c748fa9726857"
     },
     bounds: [
       1.901,
       1.15,
       1.912
     ],
-    sizeBytes: 3465132,
+    sizeBytes: 701224,
     metadata: {
       "materials": [
         "material-0"
@@ -444,7 +444,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/reactorConsole.glb",
-      "outputPath": "public/aura-assets/reactorConsole.f88c2e99.glb",
+      "outputPath": "public/aura-assets/reactorConsole.3ccce090.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -489,14 +489,14 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
         ],
         "view": "hash-bound-readable-prop-view",
-        "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+        "assetHash": "sha256-3ccce090e0e92d136dab905d23c9d0ee38031cef1669fd2f270c748fa9726857",
         "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
         "checkedAt": "2026-11-26T06:04:02.007Z",
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole",
         "renderedProbe": {
           "url": "tests/reports/release-asset-probes/reactorConsole.png",
           "sha256": "sha256-4595fee1f52429fee18d2cf5e2414d9477e60c81e892132bae8b3388aadb65d2",
-          "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+          "assetHash": "sha256-3ccce090e0e92d136dab905d23c9d0ee38031cef1669fd2f270c748fa9726857",
           "checkedAt": "2026-11-26T06:04:02.007Z",
           "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole"
         }
@@ -521,7 +521,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole",
         "checkedAt": "2026-11-26T06:04:02.007Z",
         "sha256": "sha256-4595fee1f52429fee18d2cf5e2414d9477e60c81e892132bae8b3388aadb65d2",
-        "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+        "assetHash": "sha256-3ccce090e0e92d136dab905d23c9d0ee38031cef1669fd2f270c748fa9726857",
         "width": 800,
         "height": 600,
         "nonBlankPixels": 440370,
@@ -538,18 +538,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "reactorCoreVessel": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/reactorCoreVessel.372641fe.glb",
-    hash: "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+    url: "/aura-assets/reactorCoreVessel.e870c4d1.glb",
+    hash: "sha256-e870c4d1e075bb926c885a660c22e68f0b8622b5aebc737ffae093af371a80c2",
     integrity: {
       "version": 1,
-      "digest": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2"
+      "digest": "sha256-e870c4d1e075bb926c885a660c22e68f0b8622b5aebc737ffae093af371a80c2"
     },
     bounds: [
       1.468,
       1.7,
       1.203
     ],
-    sizeBytes: 6001088,
+    sizeBytes: 1417716,
     metadata: {
       "materials": [
         "material-0"
@@ -619,7 +619,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/reactorCoreVessel.glb",
-      "outputPath": "public/aura-assets/reactorCoreVessel.372641fe.glb",
+      "outputPath": "public/aura-assets/reactorCoreVessel.e870c4d1.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -664,14 +664,14 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
         ],
         "view": "hash-bound-readable-prop-view",
-        "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+        "assetHash": "sha256-e870c4d1e075bb926c885a660c22e68f0b8622b5aebc737ffae093af371a80c2",
         "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
         "checkedAt": "2026-11-26T06:04:07.311Z",
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel",
         "renderedProbe": {
           "url": "tests/reports/release-asset-probes/reactorCoreVessel.png",
           "sha256": "sha256-6c8b4fe58f0f123b6ec5241d890ddfc8c0c2d83ef4c86d45001c022faecfeccc",
-          "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+          "assetHash": "sha256-e870c4d1e075bb926c885a660c22e68f0b8622b5aebc737ffae093af371a80c2",
           "checkedAt": "2026-11-26T06:04:07.311Z",
           "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel"
         }
@@ -696,7 +696,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel",
         "checkedAt": "2026-11-26T06:04:07.311Z",
         "sha256": "sha256-6c8b4fe58f0f123b6ec5241d890ddfc8c0c2d83ef4c86d45001c022faecfeccc",
-        "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+        "assetHash": "sha256-e870c4d1e075bb926c885a660c22e68f0b8622b5aebc737ffae093af371a80c2",
         "width": 800,
         "height": 600,
         "nonBlankPixels": 423677,
@@ -713,18 +713,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "reactorWarningPylon": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/reactorWarningPylon.6d8b325e.glb",
-    hash: "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+    url: "/aura-assets/reactorWarningPylon.34cd0a14.glb",
+    hash: "sha256-34cd0a14b061db4db3a43250b40bed72a0304906fdcea746f639f69b12419c8c",
     integrity: {
       "version": 1,
-      "digest": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f"
+      "digest": "sha256-34cd0a14b061db4db3a43250b40bed72a0304906fdcea746f639f69b12419c8c"
     },
     bounds: [
       0.435,
       0.7,
       0.426
     ],
-    sizeBytes: 3539872,
+    sizeBytes: 652052,
     metadata: {
       "materials": [
         "material-0"
@@ -794,7 +794,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/reactorWarningPylon.glb",
-      "outputPath": "public/aura-assets/reactorWarningPylon.6d8b325e.glb",
+      "outputPath": "public/aura-assets/reactorWarningPylon.34cd0a14.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "Generated with speridlabs/idol/max on fal.ai",
       "boundsMetadata": {
@@ -839,14 +839,14 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
           "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
         ],
         "view": "hash-bound-readable-prop-view",
-        "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+        "assetHash": "sha256-34cd0a14b061db4db3a43250b40bed72a0304906fdcea746f639f69b12419c8c",
         "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
         "checkedAt": "2026-11-26T06:04:09.987Z",
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon",
         "renderedProbe": {
           "url": "tests/reports/release-asset-probes/reactorWarningPylon.png",
           "sha256": "sha256-33359109503b4e7fa52d08cc1203ec38a9a5cd6c1644d81a3b943195809898c7",
-          "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+          "assetHash": "sha256-34cd0a14b061db4db3a43250b40bed72a0304906fdcea746f639f69b12419c8c",
           "checkedAt": "2026-11-26T06:04:09.987Z",
           "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon"
         }
@@ -871,7 +871,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon",
         "checkedAt": "2026-11-26T06:04:09.987Z",
         "sha256": "sha256-33359109503b4e7fa52d08cc1203ec38a9a5cd6c1644d81a3b943195809898c7",
-        "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+        "assetHash": "sha256-34cd0a14b061db4db3a43250b40bed72a0304906fdcea746f639f69b12419c8c",
         "width": 800,
         "height": 600,
         "nonBlankPixels": 458572,

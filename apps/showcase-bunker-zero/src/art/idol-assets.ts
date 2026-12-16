@@ -9,18 +9,18 @@ export const idolAssets = defineAuraAssets({
   "bzVmMachete": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzVmMachete.86c9350e.glb",
-    hash: "sha256-86c9350e4d32652574c93c0e7ebf6369b0747408a6b0d38f4655de1a5f4c9c8c",
+    url: "/aura-assets/bzVmMachete.3c03e171.glb",
+    hash: "sha256-3c03e171a3e5c67b9fb0da7bdcae0f4af1e0c9389f3ec5259dec7d24583d3bd3",
     integrity: {
       "version": 1,
-      "digest": "sha256-86c9350e4d32652574c93c0e7ebf6369b0747408a6b0d38f4655de1a5f4c9c8c"
+      "digest": "sha256-3c03e171a3e5c67b9fb0da7bdcae0f4af1e0c9389f3ec5259dec7d24583d3bd3"
     },
     bounds: [
       0.66,
       0.608,
       0.042
     ],
-    sizeBytes: 2895632,
+    sizeBytes: 602980,
     metadata: {
       "materials": [
         "material-0"
@@ -86,7 +86,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzVmMachete.glb",
-      "outputPath": "public/aura-assets/bzVmMachete.86c9350e.glb",
+      "outputPath": "public/aura-assets/bzVmMachete.3c03e171.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -149,18 +149,18 @@ export const idolAssets = defineAuraAssets({
   "bzVmPistol": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzVmPistol.cd53364d.glb",
-    hash: "sha256-cd53364d7182f11e67c874aa8432cbd10d45bae61bfbcef661cdb2cd9b448f67",
+    url: "/aura-assets/bzVmPistol.fbe4464d.glb",
+    hash: "sha256-fbe4464dc097200c4423b368c0378d7c8562302416ec7fe13a1816e3233912d3",
     integrity: {
       "version": 1,
-      "digest": "sha256-cd53364d7182f11e67c874aa8432cbd10d45bae61bfbcef661cdb2cd9b448f67"
+      "digest": "sha256-fbe4464dc097200c4423b368c0378d7c8562302416ec7fe13a1816e3233912d3"
     },
     bounds: [
       0.36,
       0.308,
       0.063
     ],
-    sizeBytes: 4068904,
+    sizeBytes: 643128,
     metadata: {
       "materials": [
         "material-0"
@@ -226,7 +226,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzVmPistol.glb",
-      "outputPath": "public/aura-assets/bzVmPistol.cd53364d.glb",
+      "outputPath": "public/aura-assets/bzVmPistol.fbe4464d.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -289,18 +289,18 @@ export const idolAssets = defineAuraAssets({
   "bzVmCarbine": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzVmCarbine.af470c5e.glb",
-    hash: "sha256-af470c5e251182b62a5d354436435742d19d47911716306e9dcb705ed843448d",
+    url: "/aura-assets/bzVmCarbine.9533e2b2.glb",
+    hash: "sha256-9533e2b2cfeba0e186649dde2e14ada74525e2a66ac62dcd36322298b6a51163",
     integrity: {
       "version": 1,
-      "digest": "sha256-af470c5e251182b62a5d354436435742d19d47911716306e9dcb705ed843448d"
+      "digest": "sha256-9533e2b2cfeba0e186649dde2e14ada74525e2a66ac62dcd36322298b6a51163"
     },
     bounds: [
       0.74,
       0.189,
       0.057
     ],
-    sizeBytes: 2755632,
+    sizeBytes: 618360,
     metadata: {
       "materials": [
         "material-0"
@@ -366,7 +366,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzVmCarbine.glb",
-      "outputPath": "public/aura-assets/bzVmCarbine.af470c5e.glb",
+      "outputPath": "public/aura-assets/bzVmCarbine.9533e2b2.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -429,18 +429,18 @@ export const idolAssets = defineAuraAssets({
   "bzVmRocket": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzVmRocket.92d43c3c.glb",
-    hash: "sha256-92d43c3cbf85e7dfea65bb211bfdf076999ac7cbf36bccd148e2c34f94e324ae",
+    url: "/aura-assets/bzVmRocket.010cdc6f.glb",
+    hash: "sha256-010cdc6f2dd2c4230274da43e65b9a1d17d8329bda623f01a9f1a020bd3dd720",
     integrity: {
       "version": 1,
-      "digest": "sha256-92d43c3cbf85e7dfea65bb211bfdf076999ac7cbf36bccd148e2c34f94e324ae"
+      "digest": "sha256-010cdc6f2dd2c4230274da43e65b9a1d17d8329bda623f01a9f1a020bd3dd720"
     },
     bounds: [
       0.856,
       0.895,
       0.9
     ],
-    sizeBytes: 3391152,
+    sizeBytes: 691596,
     metadata: {
       "materials": [
         "material-0"
@@ -506,7 +506,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzVmRocket.glb",
-      "outputPath": "public/aura-assets/bzVmRocket.92d43c3c.glb",
+      "outputPath": "public/aura-assets/bzVmRocket.010cdc6f.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -569,18 +569,18 @@ export const idolAssets = defineAuraAssets({
   "bzGuard": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzGuard.733b8c85.glb",
-    hash: "sha256-733b8c854d8608ddf7441a763e22fcf80819950356ff4b55fc3feec03ade67a3",
+    url: "/aura-assets/bzGuard.d8e45626.glb",
+    hash: "sha256-d8e45626f6943e8be40bf7a145c97b841e49f693cdc37a214bb3fea2098649c7",
     integrity: {
       "version": 1,
-      "digest": "sha256-733b8c854d8608ddf7441a763e22fcf80819950356ff4b55fc3feec03ade67a3"
+      "digest": "sha256-d8e45626f6943e8be40bf7a145c97b841e49f693cdc37a214bb3fea2098649c7"
     },
     bounds: [
       0.95,
       1.002,
       0.193
     ],
-    sizeBytes: 2539372,
+    sizeBytes: 988472,
     metadata: {
       "materials": [
         "material-0"
@@ -737,7 +737,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzGuard.glb",
-      "outputPath": "public/aura-assets/bzGuard.733b8c85.glb",
+      "outputPath": "public/aura-assets/bzGuard.d8e45626.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -827,18 +827,18 @@ export const idolAssets = defineAuraAssets({
   "bzGunner": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzGunner.c0b335de.glb",
-    hash: "sha256-c0b335dea877f38e0825742b8bc6fb8bdc8f3b40a7ccae14251de122cc7bda89",
+    url: "/aura-assets/bzGunner.811904e5.glb",
+    hash: "sha256-811904e56ba21090dac87c292eb2361cf40a80b04c47e3c24a03d91c2ef9bf00",
     integrity: {
       "version": 1,
-      "digest": "sha256-c0b335dea877f38e0825742b8bc6fb8bdc8f3b40a7ccae14251de122cc7bda89"
+      "digest": "sha256-811904e56ba21090dac87c292eb2361cf40a80b04c47e3c24a03d91c2ef9bf00"
     },
     bounds: [
       1,
       0.991,
       0.337
     ],
-    sizeBytes: 2642220,
+    sizeBytes: 1024764,
     metadata: {
       "materials": [
         "material-0"
@@ -983,7 +983,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzGunner.glb",
-      "outputPath": "public/aura-assets/bzGunner.c0b335de.glb",
+      "outputPath": "public/aura-assets/bzGunner.811904e5.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1067,18 +1067,18 @@ export const idolAssets = defineAuraAssets({
   "bzWarden": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzWarden.c2030612.glb",
-    hash: "sha256-c203061289dda42b014ad644a8ca9447fb758a61484f44bce7fcf03e538b5f6b",
+    url: "/aura-assets/bzWarden.8a694dc5.glb",
+    hash: "sha256-8a694dc54f8aad75ffe270cf3b876f47ed8188a77b64db0c8626f9cd59e27514",
     integrity: {
       "version": 1,
-      "digest": "sha256-c203061289dda42b014ad644a8ca9447fb758a61484f44bce7fcf03e538b5f6b"
+      "digest": "sha256-8a694dc54f8aad75ffe270cf3b876f47ed8188a77b64db0c8626f9cd59e27514"
     },
     bounds: [
       0.987,
       1.001,
       0.267
     ],
-    sizeBytes: 2462212,
+    sizeBytes: 925436,
     metadata: {
       "materials": [
         "material-0"
@@ -1217,7 +1217,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzWarden.glb",
-      "outputPath": "public/aura-assets/bzWarden.c2030612.glb",
+      "outputPath": "public/aura-assets/bzWarden.8a694dc5.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1298,18 +1298,18 @@ export const idolAssets = defineAuraAssets({
   "bzHound": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzHound.8ac85148.glb",
-    hash: "sha256-8ac85148c1ecbac99e375d2c7f49195b0fb8b19735d9d2ae4156d63c2efdd757",
+    url: "/aura-assets/bzHound.09086d1c.glb",
+    hash: "sha256-09086d1c372986a4279abb4f553e029675f28d435c65657e53a03b85e796e571",
     integrity: {
       "version": 1,
-      "digest": "sha256-8ac85148c1ecbac99e375d2c7f49195b0fb8b19735d9d2ae4156d63c2efdd757"
+      "digest": "sha256-09086d1c372986a4279abb4f553e029675f28d435c65657e53a03b85e796e571"
     },
     bounds: [
       0.6,
       1,
       0.948
     ],
-    sizeBytes: 2286148,
+    sizeBytes: 925368,
     metadata: {
       "materials": [
         "material-0"
@@ -1550,7 +1550,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzHound.glb",
-      "outputPath": "public/aura-assets/bzHound.8ac85148.glb",
+      "outputPath": "public/aura-assets/bzHound.09086d1c.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1915,18 +1915,18 @@ export const idolAssets = defineAuraAssets({
   "bzBlastDoor": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzBlastDoor.756148fd.glb",
-    hash: "sha256-756148fd195b4b99e8b1b8bee68f25050755e7be70b53af0c8e65c7b341754ac",
+    url: "/aura-assets/bzBlastDoor.b0ee1411.glb",
+    hash: "sha256-b0ee1411482b17f90b63516ebdf07469b547e362dadcee4a2b4ffe8266db27ba",
     integrity: {
       "version": 1,
-      "digest": "sha256-756148fd195b4b99e8b1b8bee68f25050755e7be70b53af0c8e65c7b341754ac"
+      "digest": "sha256-b0ee1411482b17f90b63516ebdf07469b547e362dadcee4a2b4ffe8266db27ba"
     },
     bounds: [
       2.94,
       2.666,
       2.937
     ],
-    sizeBytes: 3476340,
+    sizeBytes: 498648,
     metadata: {
       "materials": [
         "material-0"
@@ -1992,7 +1992,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzBlastDoor.glb",
-      "outputPath": "public/aura-assets/bzBlastDoor.756148fd.glb",
+      "outputPath": "public/aura-assets/bzBlastDoor.b0ee1411.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2055,18 +2055,18 @@ export const idolAssets = defineAuraAssets({
   "bzShutter": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzShutter.0cc34ccc.glb",
-    hash: "sha256-0cc34ccc66149b86b4499eee6dbfcf33d443dda6382820be0497336994c6e75c",
+    url: "/aura-assets/bzShutter.b2cea864.glb",
+    hash: "sha256-b2cea864b04f632a18759c831c13deec74e6bcdddfbc3faf4c5066e9f32c3366",
     integrity: {
       "version": 1,
-      "digest": "sha256-0cc34ccc66149b86b4499eee6dbfcf33d443dda6382820be0497336994c6e75c"
+      "digest": "sha256-b2cea864b04f632a18759c831c13deec74e6bcdddfbc3faf4c5066e9f32c3366"
     },
     bounds: [
       2.14,
       2.027,
       0.703
     ],
-    sizeBytes: 2244636,
+    sizeBytes: 619160,
     metadata: {
       "materials": [
         "material-0"
@@ -2132,7 +2132,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzShutter.glb",
-      "outputPath": "public/aura-assets/bzShutter.0cc34ccc.glb",
+      "outputPath": "public/aura-assets/bzShutter.b2cea864.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3315,18 +3315,18 @@ export const idolAssets = defineAuraAssets({
   "bzConsole": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzConsole.6a1eecbb.glb",
-    hash: "sha256-6a1eecbbec52c6f4fc4d685140d95dbaff5498b91c2c3ef5dee37389493ebbbd",
+    url: "/aura-assets/bzConsole.2c6b38d6.glb",
+    hash: "sha256-2c6b38d61e1d0b51e2e981ad455025713861a771f25fcc9408a2f0fc778d21ea",
     integrity: {
       "version": 1,
-      "digest": "sha256-6a1eecbbec52c6f4fc4d685140d95dbaff5498b91c2c3ef5dee37389493ebbbd"
+      "digest": "sha256-2c6b38d61e1d0b51e2e981ad455025713861a771f25fcc9408a2f0fc778d21ea"
     },
     bounds: [
       1.32,
       0.74,
       1.123
     ],
-    sizeBytes: 2316164,
+    sizeBytes: 642532,
     metadata: {
       "materials": [
         "material-0"
@@ -3392,7 +3392,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzConsole.glb",
-      "outputPath": "public/aura-assets/bzConsole.6a1eecbb.glb",
+      "outputPath": "public/aura-assets/bzConsole.2c6b38d6.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3455,18 +3455,18 @@ export const idolAssets = defineAuraAssets({
   "bzCryo": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzCryo.332d5a2a.glb",
-    hash: "sha256-332d5a2afc043ac8e637a77eab916c37d1c19b67977d2baad11760279ba45af3",
+    url: "/aura-assets/bzCryo.72480ea4.glb",
+    hash: "sha256-72480ea43f090fc2a3601daef6680e9a37a5dd4ffae8bcdff5c4921b7dce4a0a",
     integrity: {
       "version": 1,
-      "digest": "sha256-332d5a2afc043ac8e637a77eab916c37d1c19b67977d2baad11760279ba45af3"
+      "digest": "sha256-72480ea43f090fc2a3601daef6680e9a37a5dd4ffae8bcdff5c4921b7dce4a0a"
     },
     bounds: [
       0.716,
       1.38,
       0.836
     ],
-    sizeBytes: 2155644,
+    sizeBytes: 623720,
     metadata: {
       "materials": [
         "material-0"
@@ -3532,7 +3532,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzCryo.glb",
-      "outputPath": "public/aura-assets/bzCryo.332d5a2a.glb",
+      "outputPath": "public/aura-assets/bzCryo.72480ea4.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3595,18 +3595,18 @@ export const idolAssets = defineAuraAssets({
   "bzDrone": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzDrone.0c8fd1fe.glb",
-    hash: "sha256-0c8fd1fe81fb363d3a08148afb9a39542ad11ba21ddced825826744f31caa5f7",
+    url: "/aura-assets/bzDrone.45713cc9.glb",
+    hash: "sha256-45713cc9218c59ffd381d2eb6f73ba1e82640f5afd45d110cd01ab5e7448d060",
     integrity: {
       "version": 1,
-      "digest": "sha256-0c8fd1fe81fb363d3a08148afb9a39542ad11ba21ddced825826744f31caa5f7"
+      "digest": "sha256-45713cc9218c59ffd381d2eb6f73ba1e82640f5afd45d110cd01ab5e7448d060"
     },
     bounds: [
       1.04,
       0.341,
       1.066
     ],
-    sizeBytes: 2023032,
+    sizeBytes: 570504,
     metadata: {
       "materials": [
         "material-0"
@@ -3672,7 +3672,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzDrone.glb",
-      "outputPath": "public/aura-assets/bzDrone.0c8fd1fe.glb",
+      "outputPath": "public/aura-assets/bzDrone.45713cc9.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -4011,18 +4011,18 @@ export const idolAssets = defineAuraAssets({
   "bzWardenNoPack": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bzWardenNoPack.5a177ed4.glb",
-    hash: "sha256-5a177ed499ba3c861d035dede064f16292088e7e2ec7124e335d6237f7c17f6f",
+    url: "/aura-assets/bzWardenNoPack.70470ba2.glb",
+    hash: "sha256-70470ba24d2daf0974dd62d5c1126a56b930e8b9dfc0cc5df1622f21df19440d",
     integrity: {
       "version": 1,
-      "digest": "sha256-5a177ed499ba3c861d035dede064f16292088e7e2ec7124e335d6237f7c17f6f"
+      "digest": "sha256-70470ba24d2daf0974dd62d5c1126a56b930e8b9dfc0cc5df1622f21df19440d"
     },
     bounds: [
       0.98,
       1.002,
       0.252
     ],
-    sizeBytes: 2465700,
+    sizeBytes: 942272,
     metadata: {
       "materials": [
         "material-0"
@@ -4191,7 +4191,7 @@ export const idolAssets = defineAuraAssets({
         "status": "metadata-only"
       },
       "sourcePath": "apps/showcase-bunker-zero/assets/idol/bzWardenNoPack.glb",
-      "outputPath": "public/aura-assets/bzWardenNoPack.5a177ed4.glb",
+      "outputPath": "public/aura-assets/bzWardenNoPack.70470ba2.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {

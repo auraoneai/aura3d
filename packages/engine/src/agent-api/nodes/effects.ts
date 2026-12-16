@@ -7,8 +7,43 @@ import type { AuraAssetRef, AuraEffectNode, AuraTextureRef, AuraVec3 } from "../
 import { AuraNodeBuilder } from "../nodes/builder.js";
 import type { BloomBuilderOptions } from "./effects.post.js";
 import { effects } from "../nodes/effects.composite.js";
-import { createBeamDescriptor, resolveFlipbookUv } from "@aura3d/rendering";
 import type { AuraBlendMode } from "@aura3d/rendering/contracts";
+
+/** Pure flipbook-grid validation matching `@aura3d/rendering` `resolveFlipbookUv` (avoids pulling the rendering barrel into scene builders). */
+function resolveFlipbookUvPure(frame: number, columns: number, rows: number): void {
+  if (!Number.isInteger(frame) || frame < 0) throw new RangeError("Flipbook frame must be a non-negative integer.");
+  if (!Number.isInteger(columns) || columns <= 0) throw new RangeError("Flipbook columns must be a positive integer.");
+  if (!Number.isInteger(rows) || rows <= 0) throw new RangeError("Flipbook rows must be a positive integer.");
+  const cellCount = columns * rows;
+  if (frame >= cellCount) throw new RangeError(`Flipbook frame ${frame} exceeds sheet capacity ${cellCount}.`);
+}
+
+/** Pure beam-strip validation matching `@aura3d/rendering` `createBeamDescriptor` (avoids pulling the rendering barrel into scene builders). */
+function createBeamDescriptorPure(options: {
+  readonly from: readonly [number, number, number];
+  readonly to: readonly [number, number, number];
+  readonly widthWorld?: number;
+  readonly segmentCount?: number;
+}): { readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly widthWorld: number; readonly segmentCount: number } {
+  for (const [label, p] of [["from", options.from], ["to", options.to]] as const) {
+    if (p.length !== 3 || p.some((c) => !Number.isFinite(c))) {
+      throw new RangeError(`Beam ${label} must contain three finite values.`);
+    }
+  }
+  const widthWorld = options.widthWorld ?? 0.15;
+  const segmentCount = options.segmentCount ?? 8;
+  if (!Number.isFinite(widthWorld) || widthWorld <= 0) throw new RangeError("Beam widthWorld must be finite and positive.");
+  if (!Number.isInteger(segmentCount) || segmentCount < 1 || segmentCount > 64) {
+    throw new RangeError("Beam segmentCount must be an integer in [1, 64].");
+  }
+  const length = Math.hypot(
+    options.to[0]! - options.from[0]!,
+    options.to[1]! - options.from[1]!,
+    options.to[2]! - options.from[2]!
+  );
+  if (length <= 1e-9) throw new RangeError("Beam endpoints must not coincide.");
+  return { from: options.from, to: options.to, widthWorld, segmentCount };
+}
 import type { AuraLegacyParticleFields, AuraParticleEmitterOptions } from "../../contracts/effects.js";
 import type { AuraHeightFogSpec } from "../../contracts/atmosphere.js";
 import { PARTICLE_DEFAULT_ALPHA_OVER_LIFE, PARTICLE_DEFAULT_SIZE_OVER_LIFE } from "./particleDefaults.js";
@@ -349,7 +384,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
   } = {}) => {
     const columns = options.spriteColumns ?? 4;
     const rows = options.spriteRows ?? 4;
-    resolveFlipbookUv(0, columns, rows);
+    resolveFlipbookUvPure(0, columns, rows);
     return new AuraNodeBuilder<AuraEffectNode>(withEmitterOptions({
       kind: "effect",
       effect: "flipbook-sprite",
@@ -367,7 +402,7 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
    * under A3D_QR_VFX (camera-facing strip from `from` to `to`).
    */
   beam: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) => {
-    const descriptor = createBeamDescriptor({
+    const descriptor = createBeamDescriptorPure({
       from: options.from ?? [0, 1, 0],
       to: options.to ?? [0, 1, -4],
       ...(options.widthWorld !== undefined ? { widthWorld: options.widthWorld } : {}),

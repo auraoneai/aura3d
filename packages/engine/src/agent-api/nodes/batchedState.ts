@@ -435,25 +435,11 @@ export function registerBatchedColorConverter(fn: BatchedColorConverter): void {
  * statically importing `instancedMesh.ts` (that edge is what closed the
  * builder→physics→primitives→instances→instancedMesh→builder cycle).
  */
-export type InstancedMeshFactory = (
-  geometry: AuraBatchedGeometryInput,
-  material: AuraMaterialSpec | undefined,
-  count: number,
-  options?: import("./instanceAttributes.js").AuraInstanceAttributeOptions
-) => import("./instancedMesh.js").AuraInstancedMeshHandle;
-
-let instancedMeshFactoryImpl: InstancedMeshFactory | undefined;
-
-export function registerInstancedMeshFactory(fn: InstancedMeshFactory): void {
-  instancedMeshFactoryImpl = fn;
-}
-
-export function instancedMeshFactory(): InstancedMeshFactory {
-  if (instancedMeshFactoryImpl === undefined) {
-    throw new Error("aura3d: instances.mesh unavailable — the instancedMesh module was not loaded; import the engine entry.");
-  }
-  return instancedMeshFactoryImpl;
-}
+export {
+  instancedMeshFactory,
+  registerInstancedMeshFactory,
+  type InstancedMeshFactory
+} from "./instancedMeshSlot.js";
 
 /* ------------------------------------------------------------------ */
 /* Dense instance state                                                */

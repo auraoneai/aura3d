@@ -78,6 +78,8 @@ export interface AuraTextLayoutOptions {
   readonly lineHeight?: number;
   /** Horizontal alignment of each line about x = 0. Default `"left"` (the line starts at x = 0). */
   readonly align?: "left" | "center" | "right";
+  /** Text layout direction matching three.js r187 Font/TextGeometry (`"ltr"`, `"rtl"`, or vertical `"tb"`). Default `"ltr"`. */
+  readonly direction?: "ltr" | "rtl" | "tb";
 }
 
 /**
@@ -100,7 +102,7 @@ export interface AuraTypeface {
   /** Characters of `text` (other than line breaks) the font has no glyph for. */
   unsupported(text: string): string[];
   /** Width of the widest line and total height, in world units, for a font size in world units per em. */
-  measure(text: string, size?: number, options?: Pick<AuraTextLayoutOptions, "letterSpacing" | "lineHeight">): { readonly width: number; readonly height: number; readonly lines: number };
+  measure(text: string, size?: number, options?: Pick<AuraTextLayoutOptions, "letterSpacing" | "lineHeight" | "direction">): { readonly width: number; readonly height: number; readonly lines: number };
   /** Glyph outlines of `text` laid out on lines, in world units (three's `Font.generateShapes`). */
   generateShapes(text: string, size?: number, options?: AuraTextLayoutOptions): AuraTextShape[];
 }
@@ -165,13 +167,20 @@ function outlineRings(program: string, segments: number, label: string): Ring[] 
     if (!last || last[0] !== px || last[1] !== py) ring.push([px, py]);
     x = px; y = py;
   };
-  const close = (): void => {
-    if (!ring) return;
-    if (ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1]) ring.pop();
-    // A contour with no area (a stray move, a dot of zero size) draws nothing.
-    if (ring.length >= 3 && Math.abs(ringArea(ring)) > 1e-9) rings.push(ring);
-    ring = undefined;
-  };
+    const close = (): void => {
+      if (!ring) return;
+      if (ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1]) ring.pop();
+      // Keep non-degenerate rings including symmetric self-crossing contours whose signed area cancels before splitting.
+      if (ring.length >= 3) {
+        const hasArea = Math.abs(ringArea(ring)) > 1e-9;
+        if (hasArea) rings.push(ring);
+        else {
+          const split = resolveSelfCrossings([ring]);
+          for (const sub of split) rings.push(sub);
+        }
+      }
+      ring = undefined;
+    };
   while (index < tokens.length) {
     const command = tokens[index]!;
     index += 1;
@@ -215,12 +224,87 @@ function outlineRings(program: string, segments: number, label: string): Ring[] 
   return rings;
 }
 
+function segmentIntersection(
+  a: readonly [number, number],
+  b: readonly [number, number],
+  c: readonly [number, number],
+  d: readonly [number, number],
+): [number, number] | undefined {
+  const rX = b[0] - a[0], rY = b[1] - a[1];
+  const sX = d[0] - c[0], sY = d[1] - c[1];
+  const denom = rX * sY - rY * sX;
+  if (Math.abs(denom) <= 1e-12) return undefined;
+  const qpX = c[0] - a[0], qpY = c[1] - a[1];
+  const t = (qpX * sY - qpY * sX) / denom;
+  const u = (qpX * rY - qpY * rX) / denom;
+  const eps = 1e-7;
+  if (t > eps && t < 1 - eps && u > eps && u < 1 - eps) {
+    return [a[0] + t * rX, a[1] + t * rY];
+  }
+  return undefined;
+}
+
+function dedupeRing(ring: Ring): Ring {
+  const out: Ring = [];
+  for (const pt of ring) {
+    const prev = out[out.length - 1];
+    if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 1e-9) out.push(pt);
+  }
+  while (out.length > 1 && Math.hypot(out[0]![0] - out[out.length - 1]![0], out[0]![1] - out[out.length - 1]![1]) <= 1e-9) {
+    out.pop();
+  }
+  return out;
+}
+
+/**
+ * Split self-crossing rings (e.g. figure-8 / bow-tie glyph contours or cusps) at proper edge
+ * intersections into simple non-crossing sub-rings so extrusion and triangulation succeed cleanly.
+ */
+function resolveSelfCrossings(rings: readonly Ring[]): Ring[] {
+  const resolved: Ring[] = [];
+  const queue: Ring[] = [...rings];
+  let splits = 0;
+  const MAX_SPLITS = 128;
+
+  while (queue.length > 0) {
+    const ring = dedupeRing(queue.shift()!);
+    if (ring.length < 3) continue;
+    let found = false;
+    if (splits < MAX_SPLITS) {
+      const n = ring.length;
+      outer: for (let i = 0; i < n; i += 1) {
+        const a = ring[i]!, b = ring[(i + 1) % n]!;
+        for (let j = i + 2; j < n; j += 1) {
+          if (i === 0 && j === n - 1) continue; // adjacent across wrap
+          const c = ring[j]!, d = ring[(j + 1) % n]!;
+          const p = segmentIntersection(a, b, c, d);
+          if (!p) continue;
+          const r1: Ring = [p];
+          for (let k = i + 1; k <= j; k += 1) r1.push(ring[k]!);
+          const r2: Ring = [p];
+          for (let k = j + 1; k < n; k += 1) r2.push(ring[k]!);
+          for (let k = 0; k <= i; k += 1) r2.push(ring[k]!);
+          queue.push(r1, r2);
+          splits += 1;
+          found = true;
+          break outer;
+        }
+      }
+    }
+    if (!found && Math.abs(ringArea(ring)) > 1e-9) {
+      resolved.push(ring);
+    }
+  }
+  return resolved;
+}
+
 /**
  * Group rings into outer contours and their holes by containment depth: a ring inside an even number
  * of other rings is solid, inside an odd number a hole of the smallest ring around it. This does not
  * depend on the winding direction, which differs between TrueType and PostScript sources.
  */
-function ringsToShapes(rings: readonly Ring[]): { outline: Ring; holes: Ring[] }[] {
+function ringsToShapes(rawRings: readonly Ring[]): { outline: Ring; holes: Ring[] }[] {
+  const rings = resolveSelfCrossings(rawRings);
   const probes = rings.map(interiorPoint);
   const areas = rings.map((ring) => Math.abs(ringArea(ring)));
   const parents = rings.map((_, i) => {
@@ -296,17 +380,24 @@ export function parseTypeface(data: AuraTypefaceData): AuraTypeface {
   const checkSize = (size: number): void => {
     if (!Number.isFinite(size) || size <= 0) throw new RangeError("Text size must be a positive finite number.");
   };
-  const spacingOf = (options: Pick<AuraTextLayoutOptions, "letterSpacing" | "lineHeight"> | undefined) => {
+  const spacingOf = (options: Pick<AuraTextLayoutOptions, "letterSpacing" | "lineHeight" | "direction"> | undefined) => {
     const letterSpacing = options?.letterSpacing ?? 0;
     const lineHeight = options?.lineHeight ?? 1;
+    const direction = options?.direction ?? "ltr";
     if (!Number.isFinite(letterSpacing) || !Number.isFinite(lineHeight) || lineHeight <= 0) throw new RangeError("Text letterSpacing must be finite and lineHeight positive.");
-    return { letterSpacing, lineHeight };
+    if (direction !== "ltr" && direction !== "rtl" && direction !== "tb") throw new RangeError("Text direction must be ltr, rtl or tb.");
+    return { letterSpacing, lineHeight, direction };
   };
   const lineWidth = (line: string, scale: number, letterSpacing: number): number => {
     let width = 0;
     let count = 0;
     for (const character of line) { width += advanceOf(character) * scale + letterSpacing; count += 1; }
     return count > 0 ? width - letterSpacing : 0;
+  };
+  const columnWidth = (line: string, scale: number): number => {
+    let maxAdv = 0;
+    for (const character of line) maxAdv = Math.max(maxAdv, advanceOf(character) * scale);
+    return maxAdv > 0 ? maxAdv : resolution * scale;
   };
 
   return {
@@ -323,9 +414,18 @@ export function parseTypeface(data: AuraTypefaceData): AuraTypeface {
     measure(text, size = 1, options) {
       checkText(text);
       checkSize(size);
-      const { letterSpacing, lineHeight } = spacingOf(options);
+      const { letterSpacing, lineHeight, direction } = spacingOf(options);
       const lines = text.replace(/\r\n?/g, "\n").split("\n");
       const scale = size / resolution;
+      if (direction === "tb") {
+        const stepY = lineUnits * scale * lineHeight;
+        const width = lines.reduce((sum, line) => sum + columnWidth(line, scale), 0);
+        const height = Math.max(0, ...lines.map((line) => {
+          const chars = Array.from(line).length;
+          return chars > 0 ? chars * stepY + (chars - 1) * letterSpacing : 0;
+        }));
+        return { width, height, lines: lines.length };
+      }
       return {
         width: Math.max(0, ...lines.map((line) => lineWidth(line, scale, letterSpacing))),
         height: lines.length * lineUnits * scale * lineHeight,
@@ -337,16 +437,49 @@ export function parseTypeface(data: AuraTypefaceData): AuraTypeface {
       checkSize(size);
       const segments = options.curveSegments ?? 12;
       if (!Number.isInteger(segments) || segments < 1 || segments > 256) throw new RangeError("Text curveSegments must be an integer from 1 to 256.");
-      const { letterSpacing, lineHeight } = spacingOf(options);
+      const { letterSpacing, lineHeight, direction } = spacingOf(options);
       const align = options.align ?? "left";
       if (align !== "left" && align !== "center" && align !== "right") throw new RangeError("Text align must be left, center or right.");
       const scale = size / resolution;
       const out: AuraTextShape[] = [];
       const lines = text.replace(/\r\n?/g, "\n").split("\n");
+      if (direction === "tb") {
+        const stepY = lineUnits * scale * lineHeight;
+        const colWidths = lines.map((line) => columnWidth(line, scale));
+        const totalWidth = colWidths.reduce((sum, w) => sum + w, 0);
+        let colX = align === "center" ? -totalWidth / 2 : align === "right" ? -totalWidth : 0;
+        lines.forEach((line, lineIndex) => {
+          const colW = colWidths[lineIndex]!;
+          let charIndex = 0;
+          for (const character of line) {
+            const baseline = -charIndex * (stepY + letterSpacing);
+            for (const shape of shapesOf(character, segments)) {
+              const place = (ring: Ring): [number, number][] => ring.map(([x, y]) => [x * scale + colX, y * scale + baseline]);
+              out.push({ outline: place(shape.outline), holes: shape.holes.map(place), character });
+            }
+            charIndex += 1;
+          }
+          colX += colW;
+        });
+        return out;
+      }
       lines.forEach((line, lineIndex) => {
         const width = lineWidth(line, scale, letterSpacing);
-        let cursor = align === "center" ? -width / 2 : align === "right" ? -width : 0;
         const baseline = -lineIndex * lineUnits * scale * lineHeight;
+        if (direction === "rtl") {
+          let cursor = align === "center" ? width / 2 : align === "right" ? 0 : width;
+          for (const character of line) {
+            const adv = advanceOf(character) * scale;
+            cursor -= adv;
+            for (const shape of shapesOf(character, segments)) {
+              const place = (ring: Ring): [number, number][] => ring.map(([x, y]) => [x * scale + cursor, y * scale + baseline]);
+              out.push({ outline: place(shape.outline), holes: shape.holes.map(place), character });
+            }
+            cursor -= letterSpacing;
+          }
+          return;
+        }
+        let cursor = align === "center" ? -width / 2 : align === "right" ? -width : 0;
         for (const character of line) {
           for (const shape of shapesOf(character, segments)) {
             const place = (ring: Ring): [number, number][] => ring.map(([x, y]) => [x * scale + cursor, y * scale + baseline]);

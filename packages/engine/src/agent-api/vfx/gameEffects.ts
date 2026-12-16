@@ -2,7 +2,7 @@
 
 import type { GameEffectAttachment, GameEffectInstance, GameEffectOptions, GameEffectPreset, GameEffectsController, GameEffectsSnapshot, GameVec3 } from "../GameRuntimeCore.js";
 import { addVec3, vec3 } from "../GameVectorMath.js";
-import { prd07FlagOnFor, registerPendingGameEffects } from "./effects-api.js";
+import { prd07FlagOnFor, registerPendingGameEffects } from "./pendingGameEffects.js";
 
 /** Carved options declaration (GameRuntime.ts:1155-1164 is re-exported from
  * here per §7.8). The `app`/`autoMount`/`legacyPrimitiveNodes` fields are the

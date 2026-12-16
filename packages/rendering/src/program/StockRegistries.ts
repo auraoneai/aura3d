@@ -92,52 +92,69 @@ let nativePointQuadArenaFactory: ((
 ) => NativePointQuadArena) | undefined;
 let stockVelocityFeature: ShaderFeature | undefined;
 
+const signalChunkMatchCache = new WeakMap<ShaderChunk, ChunkVerifier>();
+const selectiveBloomMatchCache = new WeakMap<ShaderFeature, FeatureVerifier>();
+const coreReplaySafeMatchCache = new WeakMap<ShaderFeature, FeatureVerifier>();
+const staticForwardMatchCache = new WeakMap<ShaderFeature, FeatureVerifier>();
+const prd04FeatureMatchCache = new WeakMap<ShaderFeature, FeatureVerifier>();
+const prd04ReplaySafeMatchCache = new WeakMap<ShaderFeature, FeatureVerifier>();
+
+function matchCachedVerifier<T extends object>(
+  verifiers: ReadonlySet<(item: T) => boolean>,
+  cache: WeakMap<T, (item: T) => boolean>,
+  item: T
+): boolean {
+  const hit = cache.get(item);
+  if (hit !== undefined && hit(item)) return true;
+  for (const verify of verifiers) {
+    if (verify !== hit && verify(item)) {
+      cache.set(item, verify);
+      return true;
+    }
+  }
+  return false;
+}
+
 export function registerStockSignalChunkVerifier(verifier: ChunkVerifier): void {
   signalChunkVerifiers.add(verifier);
 }
 export function isRegisteredStockSignalChunk(chunk: ShaderChunk): boolean {
-  for (const verify of signalChunkVerifiers) if (verify(chunk)) return true;
-  return false;
+  return matchCachedVerifier(signalChunkVerifiers, signalChunkMatchCache, chunk);
 }
 
 export function registerStockSelectiveBloomFeatureVerifier(verifier: FeatureVerifier): void {
   selectiveBloomFeatureVerifiers.add(verifier);
 }
 export function isRegisteredStockSelectiveBloomFeature(feature: ShaderFeature): boolean {
-  for (const verify of selectiveBloomFeatureVerifiers) if (verify(feature)) return true;
-  return false;
+  return matchCachedVerifier(selectiveBloomFeatureVerifiers, selectiveBloomMatchCache, feature);
 }
 
 export function registerStockCoreReplaySafeFeatureVerifier(verifier: FeatureVerifier): void {
   coreReplaySafeFeatureVerifiers.add(verifier);
 }
 export function isRegisteredCoreReplaySafeFeature(feature: ShaderFeature): boolean {
-  for (const verify of coreReplaySafeFeatureVerifiers) if (verify(feature)) return true;
-  return false;
+  return matchCachedVerifier(coreReplaySafeFeatureVerifiers, coreReplaySafeMatchCache, feature);
 }
 
 export function registerStockStaticForwardFeatureVerifier(verifier: FeatureVerifier): void {
   staticForwardFeatureVerifiers.add(verifier);
 }
 export function isRegisteredStockStaticForwardFeature(feature: ShaderFeature): boolean {
-  for (const verify of staticForwardFeatureVerifiers) if (verify(feature)) return true;
-  return false;
+  return matchCachedVerifier(staticForwardFeatureVerifiers, staticForwardMatchCache, feature);
 }
 
 export function registerStockPrd04FeatureVerifier(verifier: FeatureVerifier): void {
   prd04FeatureVerifiers.add(verifier);
 }
 export function isRegisteredStockPrd04Feature(feature: ShaderFeature): boolean {
-  for (const verify of prd04FeatureVerifiers) if (verify(feature)) return true;
-  return false;
+  return matchCachedVerifier(prd04FeatureVerifiers, prd04FeatureMatchCache, feature);
 }
 
 export function registerStockPrd04ReplaySafeFeatureVerifier(verifier: FeatureVerifier): void {
   prd04ReplaySafeFeatureVerifiers.add(verifier);
 }
 export function isRegisteredStockPrd04ReplaySafeFeature(feature: ShaderFeature): boolean {
-  for (const verify of prd04ReplaySafeFeatureVerifiers) if (verify(feature)) return true;
-  return false;
+  return matchCachedVerifier(prd04ReplaySafeFeatureVerifiers, prd04ReplaySafeMatchCache, feature);
 }
 
 export function registerStockPrd04LobeVerifier(verifier: LobeVerifier): void {

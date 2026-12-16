@@ -26,6 +26,7 @@ import type { FrameCamera } from "../contracts/frameGraph";
 import type { LdrPostprocessPassName } from "../RenderDevice";
 import { ldrFragmentSource, ldrVariantKey, type LdrProgramVariant } from "./LdrPostprocessShader";
 import { neutralToneCurve, type NeutralToneCurve as NeutralToneCurveName } from "../output/neutralToneCurve";
+import { cachedUniformLocation } from "./UniformLocationCache";
 
 /** A texture the after-bloom hook reads or returns (`PostColorInput` in `post/v2Stages`). */
 export interface LdrPresentColorInput {
@@ -162,6 +163,10 @@ export interface WebGL2FullscreenPresentationStateSnapshot {
 
 export class WebGL2LegacyPostPipeline {
   constructor(readonly host: WebGL2DeviceHost) {}
+
+  private uniformLocation(program: WebGLProgram, name: string): WebGLUniformLocation | null {
+    return cachedUniformLocation(this.host.gl, program, name);
+  }
 
   bloomAccumulateProgram: WebGLProgram | null = null;
   /** Look-neutral pass fusion (auto/cinematic only): single-pass 2-D Gaussian for small mips, one-pass weighted mip sum, upsample folded into the composite. */
@@ -416,14 +421,14 @@ export class WebGL2LegacyPostPipeline {
           this.bindFullscreenTexture(0, ldrSourceHandle);
           this.bindFullscreenTexture(1, pyramidResult);
           if (!this.lastPyramidFused) this.bindFullscreenLutTexture(2, this.bloomCompositeLutTexture);
-          this.host.gl.uniform1i(this.host.gl.getUniformLocation(pyramidComposite, "u_source"), 0);
-          this.host.gl.uniform1i(this.host.gl.getUniformLocation(pyramidComposite, "u_blurred"), 1);
+          this.host.gl.uniform1i(this.uniformLocation(pyramidComposite, "u_source"), 0);
+          this.host.gl.uniform1i(this.uniformLocation(pyramidComposite, "u_blurred"), 1);
           if (!this.lastPyramidFused) {
-            this.host.gl.uniform1i(this.host.gl.getUniformLocation(pyramidComposite, "u_compositeLut"), 2);
-            this.host.gl.uniform1i(this.host.gl.getUniformLocation(pyramidComposite, "u_hdr"), sourceIsHdr ? 1 : 0);
+            this.host.gl.uniform1i(this.uniformLocation(pyramidComposite, "u_compositeLut"), 2);
+            this.host.gl.uniform1i(this.uniformLocation(pyramidComposite, "u_hdr"), sourceIsHdr ? 1 : 0);
           }
           this.host.gl.uniform1f(
-            this.host.gl.getUniformLocation(pyramidComposite, "u_intensity"),
+            this.uniformLocation(pyramidComposite, "u_intensity"),
             bloomOptions.intensity * nativeBloomResponseGain(plan, bloomOptions)
           );
           this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
@@ -655,14 +660,14 @@ export class WebGL2LegacyPostPipeline {
         this.bindFullscreenTexture(0, source.colorHandle);
         this.bindFullscreenTexture(1, pyramidResult);
         if (!this.lastPyramidFused) this.bindFullscreenLutTexture(2, this.bloomCompositeLutTexture);
-        this.host.gl.uniform1i(this.host.gl.getUniformLocation(composite, "u_source"), 0);
-        this.host.gl.uniform1i(this.host.gl.getUniformLocation(composite, "u_blurred"), 1);
+        this.host.gl.uniform1i(this.uniformLocation(composite, "u_source"), 0);
+        this.host.gl.uniform1i(this.uniformLocation(composite, "u_blurred"), 1);
         if (!this.lastPyramidFused) {
-          this.host.gl.uniform1i(this.host.gl.getUniformLocation(composite, "u_compositeLut"), 2);
-          this.host.gl.uniform1i(this.host.gl.getUniformLocation(composite, "u_hdr"), 1);
+          this.host.gl.uniform1i(this.uniformLocation(composite, "u_compositeLut"), 2);
+          this.host.gl.uniform1i(this.uniformLocation(composite, "u_hdr"), 1);
         }
         this.host.gl.uniform1f(
-          this.host.gl.getUniformLocation(composite, "u_intensity"),
+          this.uniformLocation(composite, "u_intensity"),
           bloomOptions.intensity * nativeBloomResponseGain(plan, bloomOptions)
         );
         this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
@@ -693,7 +698,7 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindTexture(this.host.gl.TEXTURE_2D, source.colorHandle);
     this.host.gl.bindSampler(0, null);
     try {
-      const uniformLocation = this.host.gl.getUniformLocation(program, "u_source");
+      const uniformLocation = this.uniformLocation(program, "u_source");
       this.host.gl.uniform1i(uniformLocation, 0);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
       this.host.gl.flush();
@@ -946,32 +951,34 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.useProgram(program);
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform2f(this.host.gl.getUniformLocation(program, "u_texelSize"), 1 / width, 1 / height);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_hasToneMapping"), tonePass ? 1 : 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_toneOperator"), toneOperator);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_inputColorSpace"), colorSpaceId(stringOption(toneOptions, "inputColorSpace", "linear")));
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_outputColorSpace"), colorSpaceId(stringOption(toneOptions, "outputColorSpace", "linear")));
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_deferMaterialOutput"), toneOptions.deferMaterialOutput ? 1 : 0);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_exposure"), numberOption(toneOptions, "exposure", 1));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_whitePoint"), Math.max(0.0001, numberOption(toneOptions, "whitePoint", 1)));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_gamma"), Math.max(0.0001, numberOption(toneOptions, "gamma", 2.2)));
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_hasColorGrade"), colorPass ? 1 : 0);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_contrast"), numberOption(colorOptions, "contrast", 1));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_temperature"), numberOption(colorOptions, "temperature", 0));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_tint"), numberOption(colorOptions, "tint", 0));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_saturation"), numberOption(colorOptions, "saturation", 1));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_vibrance"), numberOption(colorOptions, "vibrance", 0));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_vignette"), numberOption(colorOptions, "vignette", 0));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_sharpening"), numberOption(colorOptions, "sharpening", 0));
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_hasFxaa"), fxaaPass ? 1 : 0);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_edgeThreshold"), numberOption(fxaaOptions, "edgeThreshold", 0.125));
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_subpixelBlend"), numberOption(fxaaOptions, "subpixelBlend", 0.75));
+    const gl = this.host.gl;
+    let loc: WebGLUniformLocation | null;
+    if ((loc = this.uniformLocation(program, "u_source")) !== null) gl.uniform1i(loc, 0);
+    if ((loc = this.uniformLocation(program, "u_texelSize")) !== null) gl.uniform2f(loc, 1 / width, 1 / height);
+    if ((loc = this.uniformLocation(program, "u_hasToneMapping")) !== null) gl.uniform1i(loc, tonePass ? 1 : 0);
+    if ((loc = this.uniformLocation(program, "u_toneOperator")) !== null) gl.uniform1i(loc, toneOperator);
+    if ((loc = this.uniformLocation(program, "u_inputColorSpace")) !== null) gl.uniform1i(loc, colorSpaceId(stringOption(toneOptions, "inputColorSpace", "linear")));
+    if ((loc = this.uniformLocation(program, "u_outputColorSpace")) !== null) gl.uniform1i(loc, colorSpaceId(stringOption(toneOptions, "outputColorSpace", "linear")));
+    if ((loc = this.uniformLocation(program, "u_deferMaterialOutput")) !== null) gl.uniform1i(loc, toneOptions.deferMaterialOutput ? 1 : 0);
+    if ((loc = this.uniformLocation(program, "u_exposure")) !== null) gl.uniform1f(loc, numberOption(toneOptions, "exposure", 1));
+    if ((loc = this.uniformLocation(program, "u_whitePoint")) !== null) gl.uniform1f(loc, Math.max(0.0001, numberOption(toneOptions, "whitePoint", 1)));
+    if ((loc = this.uniformLocation(program, "u_gamma")) !== null) gl.uniform1f(loc, Math.max(0.0001, numberOption(toneOptions, "gamma", 2.2)));
+    if ((loc = this.uniformLocation(program, "u_hasColorGrade")) !== null) gl.uniform1i(loc, colorPass ? 1 : 0);
+    if ((loc = this.uniformLocation(program, "u_contrast")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "contrast", 1));
+    if ((loc = this.uniformLocation(program, "u_temperature")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "temperature", 0));
+    if ((loc = this.uniformLocation(program, "u_tint")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "tint", 0));
+    if ((loc = this.uniformLocation(program, "u_saturation")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "saturation", 1));
+    if ((loc = this.uniformLocation(program, "u_vibrance")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "vibrance", 0));
+    if ((loc = this.uniformLocation(program, "u_vignette")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "vignette", 0));
+    if ((loc = this.uniformLocation(program, "u_sharpening")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "sharpening", 0));
+    if ((loc = this.uniformLocation(program, "u_hasFxaa")) !== null) gl.uniform1i(loc, fxaaPass ? 1 : 0);
+    if ((loc = this.uniformLocation(program, "u_edgeThreshold")) !== null) gl.uniform1f(loc, numberOption(fxaaOptions, "edgeThreshold", 0.125));
+    if ((loc = this.uniformLocation(program, "u_subpixelBlend")) !== null) gl.uniform1f(loc, numberOption(fxaaOptions, "subpixelBlend", 0.75));
     if (toneVignette) {
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_vignetteIntensity"), toneVignette.intensity);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_vignetteSmoothness"), toneVignette.smoothness);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_vignetteRoundness"), toneVignette.roundness);
-      this.host.gl.uniform3f(this.host.gl.getUniformLocation(program, "u_vignetteColor"), toneVignette.color[0], toneVignette.color[1], toneVignette.color[2]);
+      if ((loc = this.uniformLocation(program, "u_vignetteIntensity")) !== null) gl.uniform1f(loc, toneVignette.intensity);
+      if ((loc = this.uniformLocation(program, "u_vignetteSmoothness")) !== null) gl.uniform1f(loc, toneVignette.smoothness);
+      if ((loc = this.uniformLocation(program, "u_vignetteRoundness")) !== null) gl.uniform1f(loc, toneVignette.roundness);
+      if ((loc = this.uniformLocation(program, "u_vignetteColor")) !== null) gl.uniform3f(loc, toneVignette.color[0], toneVignette.color[1], toneVignette.color[2]);
     }
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
   }
@@ -1001,30 +1008,30 @@ export class WebGL2LegacyPostPipeline {
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenLutTexture(1, brightLut);
     if (signal) this.bindFullscreenTexture(2, signal);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_brightLut"), 1);
-    if (signal) this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_bloomWeights"), 2);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_hdr"), hdr ? 1 : 0);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(brightProgram, "u_threshold"), options.threshold);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(brightProgram, "u_softKnee"), options.softKnee);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_excess"), options.excess === true ? 1 : 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_bloomSelective"), signal ? 1 : 0);
+    this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_brightLut"), 1);
+    if (signal) this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_bloomWeights"), 2);
+    this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_hdr"), hdr ? 1 : 0);
+    this.host.gl.uniform1f(this.uniformLocation(brightProgram, "u_threshold"), options.threshold);
+    this.host.gl.uniform1f(this.uniformLocation(brightProgram, "u_softKnee"), options.softKnee);
+    this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_excess"), options.excess === true ? 1 : 0);
+    this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_bloomSelective"), signal ? 1 : 0);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
 
     const blurProgram = this.ensureBloomBlurProgram();
     this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, framebufferB);
     this.host.gl.useProgram(blurProgram);
     this.bindFullscreenTexture(0, textureA);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_source"), 0);
-    this.host.gl.uniform2i(this.host.gl.getUniformLocation(blurProgram, "u_size"), resources.width, resources.height);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_radius"), options.radius);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 1);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_hdr"), hdr ? 1 : 0);
+    this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_source"), 0);
+    this.host.gl.uniform2i(this.uniformLocation(blurProgram, "u_size"), resources.width, resources.height);
+    this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_radius"), options.radius);
+    this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_horizontal"), 1);
+    this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_hdr"), hdr ? 1 : 0);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
 
     this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, framebufferA);
     this.bindFullscreenTexture(0, textureB);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_horizontal"), 0);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
 
     const compositeProgram = this.ensureBloomCompositeProgram();
@@ -1033,11 +1040,11 @@ export class WebGL2LegacyPostPipeline {
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, textureA);
     this.bindFullscreenLutTexture(2, compositeLut);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_blurred"), 1);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_compositeLut"), 2);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_hdr"), hdr ? 1 : 0);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(compositeProgram, "u_intensity"), options.intensity);
+    this.host.gl.uniform1i(this.uniformLocation(compositeProgram, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(compositeProgram, "u_blurred"), 1);
+    this.host.gl.uniform1i(this.uniformLocation(compositeProgram, "u_compositeLut"), 2);
+    this.host.gl.uniform1i(this.uniformLocation(compositeProgram, "u_hdr"), hdr ? 1 : 0);
+    this.host.gl.uniform1f(this.uniformLocation(compositeProgram, "u_intensity"), options.intensity);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     return destination ? destination.colorHandle : textureB;
   }
@@ -1102,14 +1109,14 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.useProgram(downsampleProgram);
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, fromTexture);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(downsampleProgram, "u_source"), 0);
+      this.host.gl.uniform1i(this.uniformLocation(downsampleProgram, "u_source"), 0);
       this.host.gl.uniform2f(
-        this.host.gl.getUniformLocation(downsampleProgram, "u_texelSize"),
+        this.uniformLocation(downsampleProgram, "u_texelSize"),
         1 / fromWidth,
         1 / fromHeight
       );
       this.host.gl.uniform2f(
-        this.host.gl.getUniformLocation(downsampleProgram, "u_targetSize"),
+        this.uniformLocation(downsampleProgram, "u_targetSize"),
         toWidth,
         toHeight
       );
@@ -1123,13 +1130,13 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, fromTexture);
       this.bindFullscreenLutTexture(1, brightLut);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_source"), 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_brightLut"), 1);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_hdr"), hdr ? 1 : 0);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(brightProgram, "u_threshold"), options.threshold);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(brightProgram, "u_softKnee"), options.softKnee);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_excess"), options.excess === true ? 1 : 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_bloomSelective"), options.selective === true ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_source"), 0);
+      this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_brightLut"), 1);
+      this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_hdr"), hdr ? 1 : 0);
+      this.host.gl.uniform1f(this.uniformLocation(brightProgram, "u_threshold"), options.threshold);
+      this.host.gl.uniform1f(this.uniformLocation(brightProgram, "u_softKnee"), options.softKnee);
+      this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_excess"), options.excess === true ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(brightProgram, "u_bloomSelective"), options.selective === true ? 1 : 0);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     };
 
@@ -1148,17 +1155,17 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.useProgram(blurProgram);
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, readTexture);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_source"), 0);
-      this.host.gl.uniform2i(this.host.gl.getUniformLocation(blurProgram, "u_size"), size.width, size.height);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_radius"), radius);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_hdr"), hdr ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_source"), 0);
+      this.host.gl.uniform2i(this.uniformLocation(blurProgram, "u_size"), size.width, size.height);
+      this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_radius"), radius);
+      this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_hdr"), hdr ? 1 : 0);
       if (!horizontalDone) {
-        this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 1);
+        this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_horizontal"), 1);
         this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
       }
       this.host.gl.bindFramebuffer(this.host.gl.FRAMEBUFFER, outFramebuffer);
       this.bindFullscreenTexture(0, tmpTexture);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(blurProgram, "u_horizontal"), 0);
+      this.host.gl.uniform1i(this.uniformLocation(blurProgram, "u_horizontal"), 0);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     };
 
@@ -1171,9 +1178,9 @@ export class WebGL2LegacyPostPipeline {
         this.host.gl.useProgram(blur2dProgram);
         this.host.gl.bindVertexArray(vertexArray);
         this.bindFullscreenTexture(0, input);
-        this.host.gl.uniform1i(this.host.gl.getUniformLocation(blur2dProgram, "u_source"), 0);
-        this.host.gl.uniform2i(this.host.gl.getUniformLocation(blur2dProgram, "u_size"), size.width, size.height);
-        this.host.gl.uniform1i(this.host.gl.getUniformLocation(blur2dProgram, "u_radius"), radius);
+        this.host.gl.uniform1i(this.uniformLocation(blur2dProgram, "u_source"), 0);
+        this.host.gl.uniform2i(this.uniformLocation(blur2dProgram, "u_size"), size.width, size.height);
+        this.host.gl.uniform1i(this.uniformLocation(blur2dProgram, "u_radius"), radius);
         this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
         settledSlot[level] = 1;
         return;
@@ -1205,13 +1212,13 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, sourceTexture);
       if (signal) this.bindFullscreenTexture(2, signal);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_source"), 0);
-      if (signal) this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_bloomWeights"), 2);
-      else this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_preblurRadius"), preblur ? blurRadii[0]! : 0);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(prefilter, "u_threshold"), options.threshold);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(prefilter, "u_softKnee"), options.softKnee);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_excess"), options.excess === true ? 1 : 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(prefilter, "u_bloomSelective"), signal ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(prefilter, "u_source"), 0);
+      if (signal) this.host.gl.uniform1i(this.uniformLocation(prefilter, "u_bloomWeights"), 2);
+      else this.host.gl.uniform1i(this.uniformLocation(prefilter, "u_preblurRadius"), preblur ? blurRadii[0]! : 0);
+      this.host.gl.uniform1f(this.uniformLocation(prefilter, "u_threshold"), options.threshold);
+      this.host.gl.uniform1f(this.uniformLocation(prefilter, "u_softKnee"), options.softKnee);
+      this.host.gl.uniform1i(this.uniformLocation(prefilter, "u_excess"), options.excess === true ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(prefilter, "u_bloomSelective"), signal ? 1 : 0);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     } else {
       if (!fullResStaging) {
@@ -1225,14 +1232,14 @@ export class WebGL2LegacyPostPipeline {
       this.bindFullscreenTexture(0, sourceTexture);
       this.bindFullscreenLutTexture(1, brightLut);
       if (signal) this.bindFullscreenTexture(2, signal);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_source"), 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_brightLut"), 1);
-      if (signal) this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_bloomWeights"), 2);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_hdr"), hdr ? 1 : 0);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(extractProgram, "u_threshold"), options.threshold);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(extractProgram, "u_softKnee"), options.softKnee);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_excess"), options.excess === true ? 1 : 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_bloomSelective"), signal ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(extractProgram, "u_source"), 0);
+      this.host.gl.uniform1i(this.uniformLocation(extractProgram, "u_brightLut"), 1);
+      if (signal) this.host.gl.uniform1i(this.uniformLocation(extractProgram, "u_bloomWeights"), 2);
+      this.host.gl.uniform1i(this.uniformLocation(extractProgram, "u_hdr"), hdr ? 1 : 0);
+      this.host.gl.uniform1f(this.uniformLocation(extractProgram, "u_threshold"), options.threshold);
+      this.host.gl.uniform1f(this.uniformLocation(extractProgram, "u_softKnee"), options.softKnee);
+      this.host.gl.uniform1i(this.uniformLocation(extractProgram, "u_excess"), options.excess === true ? 1 : 0);
+      this.host.gl.uniform1i(this.uniformLocation(extractProgram, "u_bloomSelective"), signal ? 1 : 0);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
       drawDownsample(fullResStaging.textureA, sourceWidth, sourceHeight, mipFramebuffer(0, 0), level0.width, level0.height);
     }
@@ -1271,12 +1278,12 @@ export class WebGL2LegacyPostPipeline {
         // Unused samplers still need a valid texture; bind mip 0 so no unit is left pointing at the target.
         const bound = level < mipCount ? level : 0;
         this.bindFullscreenTexture(level, mipTexture(bound, blurredSlot(bound)));
-        this.host.gl.uniform1i(this.host.gl.getUniformLocation(fusedProgram, `u_mip${level}`), level);
+        this.host.gl.uniform1i(this.uniformLocation(fusedProgram, `u_mip${level}`), level);
         weightValues[level] = level < mipCount ? fusedWeights[level]! : 0;
       }
-      this.host.gl.uniform1fv(this.host.gl.getUniformLocation(fusedProgram, "u_weights"), weightValues);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(fusedProgram, "u_count"), mipCount);
-      this.host.gl.uniform2f(this.host.gl.getUniformLocation(fusedProgram, "u_targetSize"), level0.width, level0.height);
+      this.host.gl.uniform1fv(this.uniformLocation(fusedProgram, "u_weights"), weightValues);
+      this.host.gl.uniform1i(this.uniformLocation(fusedProgram, "u_count"), mipCount);
+      this.host.gl.uniform2f(this.uniformLocation(fusedProgram, "u_targetSize"), level0.width, level0.height);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
       return resources.accumulatorTextureA;
     }
@@ -1301,9 +1308,9 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, readAccumulator.texture);
     this.bindFullscreenTexture(1, mipTexture(mipCount - 1, blurredSlot(mipCount - 1)));
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulateProgram, "u_base"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulateProgram, "u_bloom"), 1);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(accumulateProgram, "u_weight"), weights[mipCount - 1]!);
+    this.host.gl.uniform1i(this.uniformLocation(accumulateProgram, "u_base"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(accumulateProgram, "u_bloom"), 1);
+    this.host.gl.uniform1f(this.uniformLocation(accumulateProgram, "u_weight"), weights[mipCount - 1]!);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     for (let level = mipCount - 2; level >= 0; level -= 1) {
       const nextRead = writeAccumulator;
@@ -1316,9 +1323,9 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, readAccumulator.texture);
       this.bindFullscreenTexture(1, mipTexture(level, blurredSlot(level)));
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulateProgram, "u_base"), 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulateProgram, "u_bloom"), 1);
-      this.host.gl.uniform1f(this.host.gl.getUniformLocation(accumulateProgram, "u_weight"), weights[level]!);
+      this.host.gl.uniform1i(this.uniformLocation(accumulateProgram, "u_base"), 0);
+      this.host.gl.uniform1i(this.uniformLocation(accumulateProgram, "u_bloom"), 1);
+      this.host.gl.uniform1f(this.uniformLocation(accumulateProgram, "u_weight"), weights[level]!);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     }
     // Upsample the weighted sum onto full-resolution staging target A, using
@@ -1337,9 +1344,9 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, fullResStaging.textureB);
     this.bindFullscreenTexture(1, writeAccumulator.texture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulateProgram, "u_base"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulateProgram, "u_bloom"), 1);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(accumulateProgram, "u_weight"), 1);
+    this.host.gl.uniform1i(this.uniformLocation(accumulateProgram, "u_base"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(accumulateProgram, "u_bloom"), 1);
+    this.host.gl.uniform1f(this.uniformLocation(accumulateProgram, "u_weight"), 1);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     return fullResStaging.textureA;
   }
@@ -1365,12 +1372,12 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, blendLut);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_blendLut"), 1);
-    this.host.gl.uniform2i(this.host.gl.getUniformLocation(program, "u_size"), resources.width, resources.height);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_width"), options.width);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_boundHigh"), bound.highWord);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_boundLow"), bound.lowWord);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_blendLut"), 1);
+    this.host.gl.uniform2i(this.uniformLocation(program, "u_size"), resources.width, resources.height);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_width"), options.width);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_boundHigh"), bound.highWord);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_boundLow"), bound.lowWord);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     return targetTexture;
   }
@@ -1384,9 +1391,9 @@ export class WebGL2LegacyPostPipeline {
   private bindDepthConvention(program: WebGLProgram): void {
     const uniforms = legacyPostDepthUniforms(this.host.device.getDepthConvention?.());
     // Not every kernel declares both (SSAO and depth of field only flip reversed samples).
-    const reversed = this.host.gl.getUniformLocation(program, "u_depthReversed");
+    const reversed = this.uniformLocation(program, "u_depthReversed");
     if (reversed) this.host.gl.uniform1i(reversed, uniforms.reversed);
-    const zeroToOne = this.host.gl.getUniformLocation(program, "u_depthZeroToOne");
+    const zeroToOne = this.uniformLocation(program, "u_depthZeroToOne");
     if (zeroToOne) this.host.gl.uniform1i(zeroToOne, uniforms.zeroToOne);
   }
 
@@ -1406,12 +1413,12 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, depthTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_depth"), 1);
-    this.host.gl.uniform2i(this.host.gl.getUniformLocation(program, "u_size"), resources.width, resources.height);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_radius"), options.radius);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_intensity"), options.intensity);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_bias"), options.bias);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_depth"), 1);
+    this.host.gl.uniform2i(this.uniformLocation(program, "u_size"), resources.width, resources.height);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_radius"), options.radius);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_intensity"), options.intensity);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_bias"), options.bias);
     this.bindDepthConvention(program);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     return targetTexture;
@@ -1441,21 +1448,21 @@ export class WebGL2LegacyPostPipeline {
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, depthTexture);
     this.bindFullscreenTexture(2, options.normalMask ?? sourceTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_depth"), 1);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_normalMask"), 2);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_hasNormalMask"), options.normalMask ? 1 : 0);
-    this.host.gl.uniform2i(this.host.gl.getUniformLocation(program, "u_size"), width, height);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_intensity"), options.intensity);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_maxDistance"), options.maxDistance);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_maxSteps"), options.maxSteps ?? 32);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_thickness"), options.thickness ?? 0.2);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_depth"), 1);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_normalMask"), 2);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_hasNormalMask"), options.normalMask ? 1 : 0);
+    this.host.gl.uniform2i(this.uniformLocation(program, "u_size"), width, height);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_intensity"), options.intensity);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_maxDistance"), options.maxDistance);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_maxSteps"), options.maxSteps ?? 32);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_thickness"), options.thickness ?? 0.2);
     if (options.projection && options.inverseProjection) {
-      this.host.gl.uniformMatrix4fv(this.host.gl.getUniformLocation(program, "u_projection"), false, options.projection);
-      this.host.gl.uniformMatrix4fv(this.host.gl.getUniformLocation(program, "u_inverseProjection"), false, options.inverseProjection);
+      this.host.gl.uniformMatrix4fv(this.uniformLocation(program, "u_projection"), false, options.projection);
+      this.host.gl.uniformMatrix4fv(this.uniformLocation(program, "u_inverseProjection"), false, options.inverseProjection);
     }
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_depthNear"), depthRange.near);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_depthFar"), depthRange.far);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_depthNear"), depthRange.near);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_depthFar"), depthRange.far);
     this.bindDepthConvention(program);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
   }
@@ -1477,14 +1484,14 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, depthTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_depth"), 1);
-    this.host.gl.uniform2i(this.host.gl.getUniformLocation(program, "u_size"), resources.width, resources.height);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_focusDepth"), options.focusDepth);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_focusRange"), options.focusRange);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_maxRadius"), options.maxRadius);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_depthNear"), depthRange.near);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_depthFar"), depthRange.far);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_depth"), 1);
+    this.host.gl.uniform2i(this.uniformLocation(program, "u_size"), resources.width, resources.height);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_focusDepth"), options.focusDepth);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_focusRange"), options.focusRange);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_maxRadius"), options.maxRadius);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_depthNear"), depthRange.near);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_depthFar"), depthRange.far);
     this.bindDepthConvention(program);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     return targetTexture;
@@ -1509,12 +1516,12 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, velocityTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_velocity"), 1);
-    this.host.gl.uniform2i(this.host.gl.getUniformLocation(program, "u_size"), resources.width, resources.height);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_samples"), options.samples);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(program, "u_scale"), options.scale);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_velocityUv"), options.temporal ? 1 : 0);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_velocity"), 1);
+    this.host.gl.uniform2i(this.uniformLocation(program, "u_size"), resources.width, resources.height);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_samples"), options.samples);
+    this.host.gl.uniform1f(this.uniformLocation(program, "u_scale"), options.scale);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_velocityUv"), options.temporal ? 1 : 0);
     if (options.temporal) { this.host.counters.nativeTemporalPasses++; this.host.counters.nativeTemporalBindings++; }
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
     return targetTexture;
@@ -1540,16 +1547,16 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, historyTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulationProgram, "u_source"), 0);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulationProgram, "u_history"), 1);
-    this.host.gl.uniform1f(this.host.gl.getUniformLocation(accumulationProgram, "u_blend"), temporal && !temporal.historyValid ? 0 : temporalAccumulationWeight(options.blend, temporal?.historyFrames));
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulationProgram, "u_temporal"), temporal ? 1 : 0);
+    this.host.gl.uniform1i(this.uniformLocation(accumulationProgram, "u_source"), 0);
+    this.host.gl.uniform1i(this.uniformLocation(accumulationProgram, "u_history"), 1);
+    this.host.gl.uniform1f(this.uniformLocation(accumulationProgram, "u_blend"), temporal && !temporal.historyValid ? 0 : temporalAccumulationWeight(options.blend, temporal?.historyFrames));
+    this.host.gl.uniform1i(this.uniformLocation(accumulationProgram, "u_temporal"), temporal ? 1 : 0);
     if (temporal) {
       const velocity = this.requireTemporalTarget(temporal.velocity, resources.width, resources.height);
       const destination = this.requireTemporalTarget(temporal.historyOutput, resources.width, resources.height);
       if (destination === historyTarget || destination === velocity || historyTarget === velocity) throw new RenderDeviceError("Temporal targets must not alias", "TEMPORAL_TARGET_ALIAS");
       this.bindFullscreenTexture(2, velocity.colorHandle);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(accumulationProgram, "u_velocity"), 2);
+      this.host.gl.uniform1i(this.uniformLocation(accumulationProgram, "u_velocity"), 2);
       // Resolve exactly once into the next history target. Presentation reads
       // this immutable result through a separate program, so display tuning
       // cannot alter the accumulated history shader or its stored bytes.
@@ -1561,8 +1568,8 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.useProgram(presentationProgram);
       this.bindFullscreenTexture(0, sourceTexture);
       this.bindFullscreenTexture(1, destination.colorHandle);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(presentationProgram, "u_source"), 0);
-      this.host.gl.uniform1i(this.host.gl.getUniformLocation(presentationProgram, "u_accumulated"), 1);
+      this.host.gl.uniform1i(this.uniformLocation(presentationProgram, "u_source"), 0);
+      this.host.gl.uniform1i(this.uniformLocation(presentationProgram, "u_accumulated"), 1);
       this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
       this.host.counters.nativeTemporalPasses++; this.host.counters.nativeTemporalBindings += 3;
     } else {
@@ -1835,22 +1842,30 @@ export class WebGL2LegacyPostPipeline {
     // GPU command queue, so on a GPU-heavy scene the CPU stalls on the GPU every frame instead of pipelining.
     if (this.host.lifecycle?.frameActive && (this.host.errorCheckMode === "sampled" || this.host.errorCheckMode === "off")) {
       const gl = this.host.gl;
-      const cacheSnap = this.host.stateCache.snapshot();
+      const cache = this.host.stateCache;
       const samplers = this.host.samplers;
+      const hasDirectGetters = typeof cache.getProgram === "function";
+      const cacheSnap = hasDirectGetters ? undefined : cache.snapshot();
       const activeIndex = samplers && samplers.activeTextureUnitIndex >= 0
         ? samplers.activeTextureUnitIndex
-        : (cacheSnap.activeTextureUnit ?? 0);
+        : ((hasDirectGetters ? cache.getActiveTextureUnit() : cacheSnap!.activeTextureUnit) ?? 0);
+      const tex2dKey = gl.TEXTURE_2D;
+      const unitBindings = samplers?.textureUnitBindings;
+      const samplerAt = (unit: number): WebGLSampler | null =>
+        ((hasDirectGetters ? cache.getSampler(unit) : cacheSnap!.samplers[unit]) as WebGLSampler | null | undefined) ?? null;
       const unitBinding = (unit: number): WebGL2TextureUnitBindingSnapshot => ({
-        texture2d: (samplers?.textureUnitBindings.get(unit * 0x10000 + gl.TEXTURE_2D) as WebGLTexture | undefined) ?? null,
-        sampler: (cacheSnap.samplers[unit] as WebGLSampler | undefined) ?? null
+        texture2d: (unitBindings?.get(unit * 0x10000 + tex2dKey) as WebGLTexture | undefined) ?? null,
+        sampler: samplerAt(unit)
       });
       const extraTextureUnits: { unit: number; binding: WebGL2TextureUnitBindingSnapshot }[] = [];
       for (let unit = 3; unit < PRESENTATION_TEXTURE_UNITS; unit += 1) {
         extraTextureUnits.push({ unit, binding: unitBinding(unit) });
       }
+      const cachedProgram = hasDirectGetters ? cache.getProgram() : cacheSnap!.program;
+      const cachedVao = hasDirectGetters ? cache.getVertexArray() : cacheSnap!.vertexArray;
       const snapshot: WebGL2FullscreenPresentationStateSnapshot = {
         framebuffer: this.host.activeRenderTarget?.drawFramebuffer ?? this.host.lifecycle.defaultFramebuffer(),
-        program: typeof cacheSnap.program === "object" ? (cacheSnap.program as WebGLProgram | null) : null,
+        program: typeof cachedProgram === "object" ? (cachedProgram as WebGLProgram | null) : null,
         textureUnit0: {
           activeTexture: gl.TEXTURE0 + activeIndex,
           ...unitBinding(0)
@@ -1858,16 +1873,16 @@ export class WebGL2LegacyPostPipeline {
         textureUnit1: unitBinding(1),
         textureUnit2: unitBinding(2),
         extraTextureUnits,
-        vertexArray: typeof cacheSnap.vertexArray === "object" ? (cacheSnap.vertexArray as WebGLVertexArrayObject | null) : null,
-        viewport: cacheSnap.viewport ?? [0, 0, outputWidth, outputHeight],
-        colorMask: cacheSnap.colorMask ?? [true, true, true, true],
-        depthTestEnabled: cacheSnap.enabled[gl.DEPTH_TEST] ?? false,
-        cullFaceEnabled: cacheSnap.enabled[gl.CULL_FACE] ?? false,
-        blendEnabled: cacheSnap.enabled[gl.BLEND] ?? false,
-        scissorTestEnabled: cacheSnap.enabled[gl.SCISSOR_TEST] ?? false,
-        stencilTestEnabled: cacheSnap.enabled[gl.STENCIL_TEST] ?? false,
-        polygonOffsetFillEnabled: cacheSnap.enabled[gl.POLYGON_OFFSET_FILL] ?? false,
-        depthMask: cacheSnap.depthMask ?? true
+        vertexArray: typeof cachedVao === "object" ? (cachedVao as WebGLVertexArrayObject | null) : null,
+        viewport: (hasDirectGetters ? cache.getViewport() : cacheSnap!.viewport) ?? [0, 0, outputWidth, outputHeight],
+        colorMask: (hasDirectGetters ? cache.getColorMask() : cacheSnap!.colorMask) ?? [true, true, true, true],
+        depthTestEnabled: hasDirectGetters ? cache.isEnabled(gl.DEPTH_TEST) : (cacheSnap!.enabled[gl.DEPTH_TEST] ?? false),
+        cullFaceEnabled: hasDirectGetters ? cache.isEnabled(gl.CULL_FACE) : (cacheSnap!.enabled[gl.CULL_FACE] ?? false),
+        blendEnabled: hasDirectGetters ? cache.isEnabled(gl.BLEND) : (cacheSnap!.enabled[gl.BLEND] ?? false),
+        scissorTestEnabled: hasDirectGetters ? cache.isEnabled(gl.SCISSOR_TEST) : (cacheSnap!.enabled[gl.SCISSOR_TEST] ?? false),
+        stencilTestEnabled: hasDirectGetters ? cache.isEnabled(gl.STENCIL_TEST) : (cacheSnap!.enabled[gl.STENCIL_TEST] ?? false),
+        polygonOffsetFillEnabled: hasDirectGetters ? cache.isEnabled(gl.POLYGON_OFFSET_FILL) : (cacheSnap!.enabled[gl.POLYGON_OFFSET_FILL] ?? false),
+        depthMask: (hasDirectGetters ? cache.getDepthMask() : cacheSnap!.depthMask) ?? true
       };
       this.host.lifecycle.bindOutput(framebuffer, outputWidth, outputHeight);
       gl.colorMask(true, true, true, true);
@@ -2749,9 +2764,9 @@ void main() {
     this.host.gl.useProgram(program);
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
-    this.host.gl.uniform1i(this.host.gl.getUniformLocation(program, "u_source"), 0);
-    this.host.gl.uniform2f(this.host.gl.getUniformLocation(program, "u_texelSize"), 1 / sourceWidth, 1 / sourceHeight);
-    this.host.gl.uniform2f(this.host.gl.getUniformLocation(program, "u_outputTexel"), 1 / outputWidth, 1 / outputHeight);
+    this.host.gl.uniform1i(this.uniformLocation(program, "u_source"), 0);
+    this.host.gl.uniform2f(this.uniformLocation(program, "u_texelSize"), 1 / sourceWidth, 1 / sourceHeight);
+    this.host.gl.uniform2f(this.uniformLocation(program, "u_outputTexel"), 1 / outputWidth, 1 / outputHeight);
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
   }
 

@@ -30,11 +30,14 @@ export function legacyMaterials(materials: LegacyMaterial[], dependencies: Set<s
   const extensions = new Set<string>();
   function texture(map: LegacyMap) {
     const uri = map.uri.trim().replace(/\\/g, "/");
-    if (!uri || /[\u0000-\u001f]/.test(uri) || /^(?!https?:)[a-z][\w+.\-]*:/i.test(uri)) {
+    const isEmbeddedData = /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=\s]+$/i.test(uri);
+    if (!uri || /[\u0000-\u001f]/.test(uri) || (!isEmbeddedData && /^(?!https?:)[a-z][\w+.\-]*:/i.test(uri))) {
       throw new Error("LEGACY_TEXTURE_PATH: invalid texture URL");
     }
-    dependencies.add(uri);
-    if (dependencies.size > maxDependencies) throw new RangeError("LEGACY_DEPENDENCY_LIMIT: too many images");
+    if (!isEmbeddedData) {
+      dependencies.add(uri);
+      if (dependencies.size > maxDependencies) throw new RangeError("LEGACY_DEPENDENCY_LIMIT: too many images");
+    }
     let source = images.findIndex(image => image.uri === uri);
     if (source < 0) source = images.push({uri}) - 1;
     const {wrapS = 10497, wrapT = 10497} = map;

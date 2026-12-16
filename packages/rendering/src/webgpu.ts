@@ -68,12 +68,25 @@ export type { WebGPUInteropQueue, WebGPUResourceAccess, WebGPUResourceAccessMode
 export { DeferredPipeline, nativeDrawingSceneFromRenderItems } from "./webgpu/DeferredPipeline";
 export type { NativeDrawingMaterial, NativeDrawingScene, NativeDrawingLight, NativeDrawingSurface, NativeDrawingFrame, NativeDrawingOptions, NativeDrawingDiagnostics, NativeDrawingDevice } from "./webgpu/DeferredPipeline";
 export { MeshletPipeline, buildMeshlets, meshletIntersectsFrustum } from "./webgpu/MeshletPipeline";
-export type { MeshletOptions, NativeMeshlet } from "./webgpu/MeshletPipeline";
+export type { MeshletOptions, MeshletProxyGeometry, NativeMeshlet } from "./webgpu/MeshletPipeline";
 export { VisibilityBufferPipeline } from "./webgpu/VisibilityBufferPipeline";
 export { NativeGpuSort, NativeGpuSortError, assertNativeGpuSortDevice, createNativeGpuSort } from "./webgpu/NativeGpuSort";
 export type { NativeGpuSortBuffer, NativeGpuSortDevice, NativeGpuSortDirection, NativeGpuSortErrorCode, NativeGpuSortOptions, NativeGpuSortRequest, NativeGpuSortSubmission } from "./webgpu/NativeGpuSort";
 export { sortGaussianSplatOrderOnGpu } from "./webgpu/GaussianSplatGpuOrder";
 export type { GaussianSplatGpuOrderDevice, GaussianSplatGpuSort } from "./webgpu/GaussianSplatGpuOrder";
 export type { GaussianSplatPrepareOptions } from "./GaussianSplatRenderer";
-export { buildMeshletHierarchy, selectVisibleMeshlets } from "./webgpu/MeshletHierarchy";
-export type { MeshletCluster, MeshletHierarchy } from "./webgpu/MeshletHierarchy";
+export {
+  buildMeshletHierarchy,
+  buildWebGL2MeshletDrawCommands,
+  drawMeshletsWebGL2,
+  meshletConeBackfaceCulled,
+  selectVisibleMeshlets,
+} from "./webgpu/MeshletHierarchy";
+export type {
+  MeshletCluster,
+  MeshletHierarchy,
+  MeshletSelectOptions,
+  WebGL2MeshletDrawCommand,
+  WebGL2MeshletDrawOptions,
+  WebGL2MeshletDrawResult,
+} from "./webgpu/MeshletHierarchy";

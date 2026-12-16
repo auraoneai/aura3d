@@ -18,10 +18,11 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "bankBrassLamp": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/bankBrassLamp.7b8da4d2.glb",
-    hash: "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+    url: "/aura-assets/bankBrassLamp.0b4071af.glb",
+    hash: "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474",
     bounds: [5.993,4.302,1.8],
-    sizeBytes: 2862156,
+    sizeBytes: 472636,
+    requiredDecoders: ["meshopt"],
   },
   "bankChalkSet": {
     type: "model",

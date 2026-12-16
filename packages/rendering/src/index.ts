@@ -950,8 +950,8 @@ export type {
   FrameVisualQualityResult,
   FrameVisualQualityThresholds
 } from "./FrameVisualMetrics";
-export { LightCollector, collectLight } from "./LightCollector";
-export type { CollectedLight, CollectedLightKind, LightCollectorOptions } from "./LightCollector";
+export { LightCollector, collectLight, collectHemisphereLights } from "./LightCollector";
+export type { CollectedLight, CollectedLightKind, CollectedHemisphereLight, LightCollectorOptions } from "./LightCollector";
 export { LightUniforms, MAX_DIRECT_LIGHTS } from "./LightUniforms";
 export type { PackedLightUniforms } from "./LightUniforms";
 export { DynamicLightScheduler, CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";

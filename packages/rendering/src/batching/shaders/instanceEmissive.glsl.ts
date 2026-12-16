@@ -12,6 +12,7 @@
 
 import { registerShaderChunk, registerShaderFeature, shaderChunk, type ShaderChunk, type ShaderFeature } from "../../contracts/program";
 import { makeShaderFeatureReplayGuard } from "../../program/ShaderFeatureReplayGuard";
+import { trackStockFeature } from "../../materials/stockRecord";
 import type { RenderItem } from "../../contracts/renderItem";
 import { registerWgslTwin } from "../../program/chunks/manifest";
 import { PRD11_INSTANCE_EMISSIVE_VTX_WGSL, PRD11_INSTANCE_EMISSIVE_FRAG_WGSL } from "../../program/chunks/instanceEmissive.wgsl";
@@ -43,7 +44,7 @@ const instanceEmissiveFragmentChunk: ShaderChunk = Object.freeze({
   name: PRD11_INSTANCE_EMISSIVE_FRAG_CHUNK, owner: "prd11", glsl: FRAG_GLSL,
   wgsl: PRD11_INSTANCE_EMISSIVE_FRAG_WGSL, stage: "fragment"
 });
-const instanceEmissiveFeature: ShaderFeature = {
+const instanceEmissiveFeature: ShaderFeature = trackStockFeature({
   id: PRD11_INSTANCE_EMISSIVE_FEATURE,
   owner: "prd11",
   flag: "A3D_QR_TIERS_BATCHING",
@@ -51,7 +52,7 @@ const instanceEmissiveFeature: ShaderFeature = {
   defines: () => ({ A3D_PRD11_INSTANCE_EMISSIVE: true }),
   chunks: [PRD11_INSTANCE_EMISSIVE_VTX_CHUNK, PRD11_INSTANCE_EMISSIVE_FRAG_CHUNK],
   hooks: ["vertex:pars", "fragment:pars"]
-};
+});
 const unchangedInstanceEmissiveFeature = makeShaderFeatureReplayGuard([instanceEmissiveFeature]);
 
 /** Do not read metadata from an unknown or replaced provider. */

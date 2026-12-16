@@ -111,10 +111,11 @@ export const assets: AuraAssetMap<AuraGeneratedRouteAssetDefinitions> = defineAu
   "splatRunnerRig": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/splatRunnerRig.a423bebf.glb",
-    hash: "sha256-a423bebf139b34d43e53b17d4d107ff708feadcbb05cb724fc8807ef4dd39fc7",
+    url: "/aura-assets/splatRunnerRig.f4418ef8.glb",
+    hash: "sha256-f4418ef8ccb72f3e80b1e1b178d6312fb1aafc7c56dfbc0b801be3bacee6354f",
     bounds: [0.875,0.999,0.398],
-    sizeBytes: 2504724,
+    sizeBytes: 994740,
+    requiredDecoders: ["meshopt"],
   },
   "splatSweeperBot": {
     type: "model",

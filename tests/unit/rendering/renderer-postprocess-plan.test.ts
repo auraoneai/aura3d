@@ -567,6 +567,25 @@ describe("renderer postprocess plan diagnostics", () => {
       pixelBacked: false,
       missingInputs: ["taa:history", "taa:velocity"]
     });
+
+    const rendererOwned = createRendererPostprocessPlanDiagnostics({
+      toneMapping: false,
+      temporal: { sceneKey: "test" },
+      taa: { blend: 0.9 } as unknown as TAAOptions
+    }, {
+      sourceTargetFormat: "rgba16f",
+      targetFormat: "rgba16f",
+      nativeLdrPostprocess: true,
+      rendererTemporalAvailable: true
+    });
+
+    expect(rendererOwned.missingInputs).toEqual([]);
+    expect(rendererOwned.plannedVsActual).toMatchObject({
+      requested: ["taa"],
+      submitted: ["taa"],
+      pixelBacked: ["taa"],
+      dropped: []
+    });
   });
 
   it("submits explicit depth plus velocity plus history bindings with no missing inputs", () => {

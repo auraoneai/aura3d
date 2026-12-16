@@ -13,10 +13,10 @@
         "status": "metadata-only"
       },
       "source": "assets/idol/bankBrassLamp.glb",
-      "outputPath": "public/aura-assets/bankBrassLamp.7b8da4d2.glb",
-      "url": "/aura-assets/bankBrassLamp.7b8da4d2.glb",
-      "hash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
-      "sizeBytes": 2862156,
+      "outputPath": "public/aura-assets/bankBrassLamp.0b4071af.glb",
+      "url": "/aura-assets/bankBrassLamp.0b4071af.glb",
+      "hash": "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474",
+      "sizeBytes": 472636,
       "bounds": [
         5.993,
         4.302,
@@ -188,7 +188,7 @@
       "warnings": [],
       "integrity": {
         "version": 1,
-        "digest": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f"
+        "digest": "sha256-0b4071af69c31612e41a1cd215c0d25f2507afc6a3a7e5c88e4a5366b6056474"
       },
       "suitabilityReason": "bankBrassLamp is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
       "renderedProbe": {

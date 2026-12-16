@@ -17,7 +17,7 @@ import { createSceneLabelOcclusionTest, isHtmlCanvas } from "./labels.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
 import { isRenderableModelNode, productionRenderErrorMessage } from "./observations.js";
 import { composeModelInstanceMatrices, createCameraProjection, getRootPerformanceQuality, getRootRenderSource, includeRootSourceMetadata, type RootRenderSourceBridge } from "../RootRuntimeSupport.js";
-import { getOrCreateStaticInstanceBatch, Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
+import { getOrCreateStaticInstanceBatch, Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, staticInstanceBatchFor, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
 import { identityMat4 } from "@aura3d/scene/math";
 import { applyProductionActorAnimation, applySpecRootMotionTransform } from "./animation.js";
 import { resolveActorBoneAttachments } from "../app/actorAnimationHandle.js";
@@ -238,22 +238,45 @@ interface RenderInputCache {
   sceneNodes?: AuraSceneSnapshot["nodes"];
   temporalRequested?: boolean;
   lastFrameTime?: number;
-  transforms: WeakMap<readonly AuraTransformSpec[], {
+  transforms: WeakMap<object, {
     fp?: string;
     primitive?: string;
     nums?: Float64Array;
     length?: number;
     size?: NodeSizeSnapshot;
     fastStatic?: boolean;
+    colorsRef?: readonly AuraColor[] | undefined;
     result: Float32Array;
   }>;
+  staticBatchKeys: WeakMap<readonly AuraTransformSpec[], Array<{ size: NodeSizeSnapshot; colorsRef: readonly AuraColor[] | undefined; key: object }>>;
   colors: WeakMap<readonly AuraColor[], { fp?: string; length?: number; fastStatic?: boolean; count: number; result: Float32Array | undefined }>;
   denseOutput: WeakMap<AuraPrimitiveNode, { source: Float32Array; handleVersion?: number; size?: NodeSizeSnapshot; result: Float32Array }>;
   sizedNodes: WeakMap<AuraPrimitiveNode, AuraPrimitiveNode>;
 }
 
 function makeRenderInputCache(modelMatrix: AuraStaticModelMatrixCache | null): RenderInputCache {
-  return { modelMatrix, transforms: new WeakMap(), colors: new WeakMap(), denseOutput: new WeakMap(), sizedNodes: new WeakMap() };
+  return { modelMatrix, transforms: new WeakMap(), staticBatchKeys: new WeakMap(), colors: new WeakMap(), denseOutput: new WeakMap(), sizedNodes: new WeakMap() };
+}
+
+function staticInstanceBatchKeyFor(
+  cache: RenderInputCache,
+  transforms: readonly AuraTransformSpec[],
+  size: unknown,
+  colorsRef: readonly AuraColor[] | undefined
+): object {
+  let bucket = cache.staticBatchKeys.get(transforms);
+  if (bucket) {
+    for (let i = 0; i < bucket.length; i += 1) {
+      const entry = bucket[i]!;
+      if (entry.colorsRef === colorsRef && sameNodeSize(entry.size, size)) return entry.key;
+    }
+  } else {
+    bucket = [];
+    cache.staticBatchKeys.set(transforms, bucket);
+  }
+  const key = {};
+  bucket.push({ size: snapshotNodeSize(size), colorsRef, key });
+  return key;
 }
 
 const ownerCaches = new WeakMap<object, RenderInputCache>();
@@ -520,21 +543,24 @@ function prd01InstanceTransforms(transforms: readonly AuraTransformSpec[], node:
   if (transforms.length > STATIC_INSTANCE_FAST_THRESHOLD || Object.isFrozen(transforms)) {
     const sizeKind = isSimpleVec3OrScalar(node.size);
     if (sizeKind >= 0) {
-      if (hit && hit.fastStatic && hit.primitive === primitiveKey && hit.length === transforms.length && sameNodeSize(hit.size, node.size)) {
-        return hit.result;
+      const batchKey = staticInstanceBatchKeyFor(cache, transforms, node.size, node.instanceColors);
+      const staticHit = cache.transforms.get(batchKey);
+      if (staticHit && staticHit.fastStatic && staticHit.primitive === primitiveKey && staticHit.length === transforms.length && staticHit.colorsRef === node.instanceColors && sameNodeSize(staticHit.size, node.size)) {
+        return staticHit.result;
       }
-      const batch = getOrCreateStaticInstanceBatch(transforms, {
+      const batch = getOrCreateStaticInstanceBatch(batchKey, {
         transforms,
         colors: node.instanceColors,
         nodeSize: node.size as number | readonly [number, number, number] | undefined,
         colorParser: (c) => colorToLinearRgba(c as AuraColor)
       });
       const result = markStaticInstanceTransforms(batch.matrices);
-      cache.transforms.set(transforms, {
+      cache.transforms.set(batchKey, {
         fastStatic: true,
         primitive: primitiveKey,
         length: transforms.length,
         size: snapshotNodeSize(node.size),
+        colorsRef: node.instanceColors,
         result
       });
       return result;
@@ -1312,7 +1338,20 @@ function createProductionRuntimeRendererInputOwned(
             const dense = prd01DenseInstanceColors(currentState.node, denseMatrices.length / 16, cache);
             return { instanceTransforms: prd01DenseInstanceTransforms(denseMatrices, currentState.node, cache, primitiveHandle?.version), ...(dense ? { instanceColors: dense } : {}) };
           })()
-        : currentState.node.instances ? { instanceTransforms: prd01InstanceTransforms(currentState.node.instances, currentState.node, cache), instanceColors: prd01InstanceColors(currentState.node.instanceColors, currentState.node.instances.length, cache) } : {})
+        : currentState.node.instances ? (() => {
+            const instanceTransforms = prd01InstanceTransforms(currentState.node.instances, currentState.node, cache);
+            const staticBatch = staticInstanceBatchFor(instanceTransforms);
+            const instanceColors = (
+              staticBatch &&
+              !staticBatch.disposed &&
+              currentState.node.instanceColors &&
+              staticBatch.colors &&
+              staticBatch.colors.length === currentState.node.instances.length * 4
+            )
+              ? staticBatch.colors
+              : prd01InstanceColors(currentState.node.instanceColors, currentState.node.instances.length, cache);
+            return { instanceTransforms, instanceColors };
+          })() : {})
     };
     const identifiedItem = withAdvancedLightingOrigin(submittedItem, currentState.node);
     items.push(identifiedItem);

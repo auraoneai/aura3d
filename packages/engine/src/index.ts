@@ -1,4 +1,5 @@
 import "./agent-api/app/workerRootApp.js";
+import "./agent-api/app/createAuraAppCore.js";
 export {
   A3D_APP_WORKFLOW_PRESETS,
   createA3DApp,
@@ -87,6 +88,7 @@ export * from "./lanes/index.js";
 // `cameraQuat*`/`CAMERA_DEFAULT_POSE` names first; agent-api's published union now
 // re-exports the same aliases — pin the canonical binding so the two star exports
 // do not collide (TS2308).
+export { AssetDecoderUnavailable } from "./lanes/prd05.js";
 export {
   CAMERA_DEFAULT_POSE,
   cameraQuatFromAxisAngle,

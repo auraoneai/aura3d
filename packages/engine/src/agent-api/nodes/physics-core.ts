@@ -7,7 +7,15 @@ import { PhysicsDebugDraw, PhysicsStepper, ScenePhysicsBridge, Shape as PhysicsS
 import type { PhysicsWorld } from "@aura3d/physics/solverless";
 import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "../physics/PhysicsWorldAccess.js";
 import { markAuraLazySystemLoaded, markAuraLazySystemRequested } from "../lazySystemEvidence.js";
-import { material } from "./material.js";
+const debugEmissive = (color: string, opacity?: number) => ({
+  color,
+  emissive: color,
+  roughness: 0.35,
+  metallic: 0,
+  metalness: 0,
+  practical: true,
+  ...(opacity === undefined ? {} : { opacity })
+});
 import { performanceNow } from "../platform.js";
 import { primitives } from "./primitives.js";
 import { primitiveSize, flattenSceneSnapshot, scaleToVec3, normalizeSceneSnapshot, resolveModelFitScale, shouldNormalizeModelNode } from "../sceneMath.js";
@@ -278,7 +286,7 @@ function createPhysicsDebugNodes(snapshot: PhysicsSnapshot, lines: readonly Debu
     const length = Math.max(0.04, Math.hypot(dx, line.to[1] - line.from[1], dz));
     nodes.push(primitives.box({
       name: `physics collider debug line ${index + 1}`,
-      material: material.emissive({ color: debugLineColor(line.color), emissive: debugLineColor(line.color), opacity: 0.72 })
+      material: debugEmissive(debugLineColor(line.color), 0.72)
     }).position(...midpoint).rotate(0, -Math.atan2(dz, dx), 0).scale([length, 0.012, 0.012]).toJSON());
   });
 
@@ -294,11 +302,11 @@ function createPhysicsDebugNodes(snapshot: PhysicsSnapshot, lines: readonly Debu
     nodes.push(
       primitives.sphere({
         name: `${contact.sensor ? "sensor" : "solid"} physics contact patch ${index + 1}`,
-        material: material.emissive({ color, emissive: color, opacity: 0.82 })
+        material: debugEmissive(color, 0.82)
       }).position(...midpoint).scale(Math.max(0.045, 0.05 + contact.penetration * 0.2)).toJSON(),
       primitives.box({
         name: `physics contact normal vector ${index + 1}`,
-        material: material.emissive({ color: "#ff5151", emissive: "#ff5151" })
+        material: debugEmissive("#ff5151")
       }).position(
         midpoint[0] + contact.normal[0] * 0.12,
         midpoint[1] + contact.normal[1] * 0.12,
@@ -311,7 +319,7 @@ function createPhysicsDebugNodes(snapshot: PhysicsSnapshot, lines: readonly Debu
     const color = body.sleeping ? "#64748b" : body.type === "dynamic" ? "#22c55e" : "#60a5fa";
     nodes.push(primitives.sphere({
       name: `${body.sleeping ? "sleeping" : "active"} physics body state indicator ${index + 1}`,
-      material: material.emissive({ color, emissive: color, opacity: 0.76 })
+      material: debugEmissive(color, 0.76)
     }).position(body.position[0], body.position[1] + 0.12, body.position[2]).scale(0.045).toJSON());
   });
 

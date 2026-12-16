@@ -294,12 +294,12 @@ function buildIdolBannerTorch(id: string, withFlame: boolean) {
  * nearer (5.9 view-depth linear fog) so the far trees and canyon walls layer into the haze; and a fuller bloom.
  */
 export const RAMAYAN_UPLIFT = {
-  ao: { name: "ramayan ao", intensity: 1.5, radius: 1.5, falloff: 0.8, multiBounce: false },
-  contactShadows: { intensity: 1, length: 0.7, thickness: 0.25, steps: 16 as const },
-  terrainBump: 2.2,
-  fogNearScale: 0.55,
-  fogOpacityLift: 0.1,
-  bloomScale: 2
+  ao: { name: "ramayan ao", intensity: 1.78, radius: 1.35, falloff: 0.75, multiBounce: false },
+  contactShadows: { intensity: 1, length: 0.85, thickness: 0.28, steps: 16 as const },
+  terrainBump: 1.15,
+  fogNearScale: 0.58,
+  fogOpacityLift: 0.08,
+  bloomScale: 1.95
 } as const;
 
 /** One act's atmospheric fog and bloom at uplift strength. */
@@ -323,122 +323,161 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#2457ba",
+        zenith: "#1442b0",
         mid: [
-          { color: "#4c83dc", blend: [0.16, 0.56] },
-          { color: "#8ab9f0", blend: [0.0, 0.22] }
+          { color: "#2f70db", blend: [0.16, 0.56] },
+          { color: "#7bb6f5", blend: [0.0, 0.22] }
         ],
-        horizon: "#c4def7",
-        ground: "#527d32",
-        haze: { color: "#9ec3eb", intensity: 0.16, falloff: 8 },
-        clouds: { coverage: 0.34, speed: 0.45, color: "#fff8e8" },
+        horizon: "#ffe6b8",
+        ground: "#3c5f2b",
+        haze: { color: "#f5d79b", intensity: 0.24, falloff: 7 },
+        clouds: { coverage: 0.34, speed: 0.45, color: "#fff6dc" },
         sun: {
-          elevationDeg: 32,
-          azimuthDeg: 38,
-          color: "#fff0c4",
-          intensity: 1.25,
+          elevationDeg: 26,
+          azimuthDeg: 24,
+          color: "#ffe196",
+          intensity: 1.65,
           glow: [
-            { exponent: 14, intensity: 0.25 },
-            { exponent: 110, intensity: 0.64 }
+            { exponent: 10, intensity: 0.42 },
+            { exponent: 90, intensity: 0.95 }
           ],
-          discSize: 0.046,
+          discSize: 0.058,
           discSoftness: 0.35,
-          discIntensity: 2.5
+          discIntensity: 3.3
         },
         captureEnvironment: false,
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.52, background: false }))
-      .add(lights.hemisphere({ skyColor: "#92c6ff", groundColor: "#4f3a1e", intensity: 0.54 }))
+      .add(environments.neutral({ intensity: 0.3, background: false }))
+      .add(lights.hemisphere({ skyColor: "#6daeff", groundColor: "#192538", intensity: 0.34 }))
       .add(
         lights.directional({
           name: "sun-key",
-          position: [-38, 46, 30],
-          target: [0, 0, -10],
-          color: "#ffe1a2",
-          intensity: 2.38,
-          shadow: { softness: 2.0, bias: 0.0018, fit: { center: [0, 0, -8], extent: 64 } }
+          position: [-24, 34, 48],
+          target: [0, 0, -14],
+          color: "#ffd078",
+          intensity: 3.55,
+          shadow: { filter: "pcss", lightSize: 0.52, softness: 1.45, bias: 0.0014, intensity: 1.0, contactHardening: true, fit: { center: [-1, 0, -12], extent: 52 } }
         })
       )
-      .addMany([...actAtmosphere({ color: "#9ebee6", near: 92, far: 260, maxOpacity: 0.32 }, { threshold: 1.18, intensity: 0.2, radius: 0.48 })]);
+      .add(
+        effects.godRays({
+          name: "valley-sun-godrays",
+          mode: "radial",
+          source: "sun",
+          intensity: 0.72,
+          decay: 0.96,
+          density: 0.92,
+          medium: 0.08,
+          color: "#ffdf8c",
+          samples: 48
+        })
+      )
+      .addMany([...actAtmosphere({ color: "#b6c5dc", near: 88, far: 255, maxOpacity: 0.32 }, { threshold: 1.06, intensity: 0.25, radius: 0.52 })]);
   } else if (act === "forest") {
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#1a3330",
-        mid: [{ color: "#3d6658", blend: [0.05, 0.48] }],
+        zenith: "#142929",
+        mid: [{ color: "#32584d", blend: [0.05, 0.48] }],
         horizon: "#7ca187",
-        ground: "#1d2d22",
-        haze: { color: "#688c74", intensity: 0.36, falloff: 5 },
+        ground: "#16241d",
+        haze: { color: "#688c74", intensity: 0.38, falloff: 5 },
         sun: {
-          elevationDeg: 34,
-          azimuthDeg: 28,
+          elevationDeg: 32,
+          azimuthDeg: 24,
           color: "#e6f5c6",
-          intensity: 0.85,
-          glow: [{ exponent: 14, intensity: 0.24 }],
-          discSize: 0.04,
-          discIntensity: 1.5
+          intensity: 1.05,
+          glow: [{ exponent: 14, intensity: 0.3 }],
+          discSize: 0.045,
+          discIntensity: 1.85
         },
         captureEnvironment: false,
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.65, background: false }))
-      .add(lights.hemisphere({ skyColor: "#98cfa8", groundColor: "#2b3b26", intensity: 0.64 }))
+      .add(environments.neutral({ intensity: 0.42, background: false }))
+      .add(lights.hemisphere({ skyColor: "#78be9e", groundColor: "#172420", intensity: 0.44 }))
       .add(
         lights.directional({
           name: "canopy-key",
-          position: [26, 44, 18],
+          position: [22, 40, 26],
           target: [0, -1, 6],
-          color: "#d8f0be",
-          intensity: 2.25,
-          shadow: { softness: 2.5, bias: 0.002, fit: { center: [0, 0, 5], extent: 48 } }
+          color: "#d8f5b8",
+          intensity: 2.95,
+          shadow: { filter: "pcss", lightSize: 0.6, softness: 2.0, bias: 0.0016, contactHardening: true, fit: { center: [0, 0, 5], extent: 48 } }
         })
       )
-      .addMany([...actAtmosphere({ color: "#5e7d6c", near: 28, far: 100, maxOpacity: 0.64 }, { threshold: 1.08, intensity: 0.32, radius: 0.56 })]);
+      .add(
+        effects.godRays({
+          name: "forest-canopy-godrays",
+          mode: "radial",
+          source: "sun",
+          intensity: 0.52,
+          decay: 0.95,
+          density: 0.85,
+          medium: 0.18,
+          color: "#cef0b6",
+          samples: 48
+        })
+      )
+      .addMany([...actAtmosphere({ color: "#527164", near: 26, far: 96, maxOpacity: 0.66 }, { threshold: 1.05, intensity: 0.34, radius: 0.56 })]);
   } else if (act === "crag") {
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#3e2e5c",
+        zenith: "#342452",
         mid: [
           { color: "#9c5666", blend: [0.14, 0.5] },
           { color: "#f4a45a", blend: [0.0, 0.22] }
         ],
         horizon: "#ffcf78",
-        ground: "#4e3346",
-        haze: { color: "#f2ab6e", intensity: 0.34, falloff: 6 },
+        ground: "#42273a",
+        haze: { color: "#f2ab6e", intensity: 0.36, falloff: 6 },
         sun: {
           elevationDeg: 13,
           azimuthDeg: 18,
           color: "#ffe48c",
-          intensity: 1.45,
+          intensity: 1.6,
           glow: [
-            { exponent: 10, intensity: 0.42 },
-            { exponent: 95, intensity: 0.9 }
+            { exponent: 10, intensity: 0.48 },
+            { exponent: 95, intensity: 0.95 }
           ],
           discSize: 0.085,
           discSoftness: 0.3,
-          discIntensity: 3.4
+          discIntensity: 3.6
         },
         captureEnvironment: false,
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.82, background: false }))
-      .add(lights.hemisphere({ skyColor: "#f7b588", groundColor: "#42273a", intensity: 0.7 }))
+      .add(environments.neutral({ intensity: 0.56, background: false }))
+      .add(lights.hemisphere({ skyColor: "#f7b588", groundColor: "#2d1a2e", intensity: 0.5 }))
       .add(
         lights.directional({
           name: "sunset-key",
           position: [18, 22, 44],
           target: [0, 5, 6],
-          color: "#ffc47d",
-          intensity: 2.9,
-          shadow: { softness: 2, bias: 0.0018, fit: { center: [0, 4, 2], extent: 32 } }
+          color: "#ffc070",
+          intensity: 3.35,
+          shadow: { filter: "pcss", lightSize: 0.55, softness: 1.8, bias: 0.0016, contactHardening: true, fit: { center: [0, 4, 2], extent: 32 } }
         })
       )
-      .addMany([...actAtmosphere({ color: "#c9856d", near: 38, far: 155, maxOpacity: 0.46 }, { threshold: 1.08, intensity: 0.36, radius: 0.55 })]);
+      .add(
+        effects.godRays({
+          name: "crag-sunset-godrays",
+          mode: "radial",
+          source: "sun",
+          intensity: 0.62,
+          decay: 0.95,
+          density: 0.9,
+          medium: 0.16,
+          color: "#ffd684",
+          samples: 48
+        })
+      )
+      .addMany([...actAtmosphere({ color: "#c9856d", near: 36, far: 150, maxOpacity: 0.48 }, { threshold: 1.05, intensity: 0.38, radius: 0.55 })]);
   } else {
     // Act 4: Canyon Sky-Flight
     s.add(
@@ -660,21 +699,19 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
     })
   );
 
-  // Shimmering sapphire-teal river water plane
+  // Opaque mirror-gloss sapphire-teal river water writes to depth/material guides for crisp SSR & sun specular.
   s.add(
     primitives
       .plane({
         name: "valley-river",
         size: [36, 1, 132],
         material: material.physical({
-          color: "#1e7ca0",
-          emissive: "#0f485e",
-          emissiveIntensity: 0.22,
-          roughness: 0.12,
-          metallic: 0.14,
-          clearcoat: 0.95,
-          clearcoatRoughness: 0.06,
-          opacity: 0.9
+          color: "#0e5c82",
+          roughness: 0.03,
+          metallic: 0.42,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.015,
+          envMapIntensity: 2.15
         }),
         receiveShadow: true,
         castShadow: false
@@ -692,27 +729,47 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
   }
   s.add(instances.custom(fordRockSpec, { name: "ford-stones", transforms: fordTransforms, material: MAT_MOSS_ROCK }));
 
-  // Slanting golden morning sunbeams + drifting golden pollen/firefly motes in the clearing
+  // Slanting golden morning sunbeams piercing the hero banyan canopy into the sage clearing and river bank.
   s.add(
     effects.volumetricBeam({
       name: "valley-sunbeam-1",
-      position: [-12, 16.5, -16],
-      direction: [0.42, -0.88, -0.22],
-      length: 22,
-      endRadius: 5.8,
-      color: "#ffebb2",
-      intensity: 0.42
+      position: [-5.5, 13.5, -19.5],
+      direction: [0.36, -0.82, -0.44],
+      length: 19,
+      endRadius: 3.4,
+      color: "#ffe394",
+      intensity: 1.28,
+      falloff: 1.25,
+      edgeSoftness: 0.68,
+      noise: 0.32
     })
   );
   s.add(
     effects.volumetricBeam({
       name: "valley-sunbeam-2",
-      position: [-3.5, 17, -9],
-      direction: [0.36, -0.9, -0.25],
-      length: 23,
-      endRadius: 6.5,
-      color: "#ffe49e",
-      intensity: 0.34
+      position: [1.8, 14.5, -16.5],
+      direction: [0.32, -0.84, -0.43],
+      length: 21,
+      endRadius: 3.8,
+      color: "#ffdc84",
+      intensity: 1.18,
+      falloff: 1.3,
+      edgeSoftness: 0.7,
+      noise: 0.34
+    })
+  );
+  s.add(
+    effects.volumetricBeam({
+      name: "valley-sunbeam-3",
+      position: [8.5, 15.0, -7],
+      direction: [0.32, -0.86, -0.39],
+      length: 24,
+      endRadius: 5.2,
+      color: "#ffe8ad",
+      intensity: 0.96,
+      falloff: 1.35,
+      edgeSoftness: 0.72,
+      noise: 0.3
     })
   );
   s.add(

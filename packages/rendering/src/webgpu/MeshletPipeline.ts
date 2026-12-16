@@ -8,6 +8,13 @@ export interface MeshletOptions extends NativeDrawingOptions {
   readonly maxDrawsPerFrame?: number;
   readonly frustumCulling?: boolean;
 }
+export interface MeshletProxyGeometry {
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+  readonly triangleCount: number;
+  readonly sourceTriangleCount: number;
+  readonly error: number;
+}
 export interface NativeMeshlet {
   readonly materialIndex: number;
   readonly firstTriangle: number;
@@ -16,6 +23,16 @@ export interface NativeMeshlet {
   readonly center: readonly [number, number, number];
   readonly radius: number;
   readonly skipFrustumCulling: boolean;
+  /** Normal-cone apex for conservative backface cone culling. */
+  readonly coneApex?: readonly [number, number, number];
+  /** Normalized mean triangle normal axis for backface cone culling. */
+  readonly coneAxis?: readonly [number, number, number];
+  /** Sine of cone half-angle (values >= 1 disable backface cone culling). */
+  readonly coneCutoff?: number;
+  /** True when this meshlet carries simplified LOD proxy geometry for an internal cluster. */
+  readonly isProxy?: boolean;
+  /** Simplified vertex/index payload when `isProxy` is true. */
+  readonly proxyGeometry?: MeshletProxyGeometry;
 }
 
 const DEFER_PIPELINE_CREATION = Symbol("meshlet-pipeline-warmup");
@@ -48,7 +65,63 @@ function buildValidatedMeshlets(scene: MeshletGeometry, triangleCount: number, o
       const vertex = scene.indices?.[t * 3 + corner] ?? t * 3 + corner;
       radius = Math.max(radius, Math.hypot(scene.positions[vertex * 3]! - center[0], scene.positions[vertex * 3 + 1]! - center[1], scene.positions[vertex * 3 + 2]! - center[2]));
     }
-    result.push({ materialIndex: scene.triangleMaterials[firstTriangle]!, firstTriangle, triangleCount: endTriangle - firstTriangle, uniqueVertices: unique.size, center, radius, skipFrustumCulling: scene.triangleNoCull?.subarray(firstTriangle, endTriangle).some(Boolean) ?? false });
+    // Compute bounding normal cone (coneApex, coneAxis, coneCutoff) for conservative backface cone culling.
+    let ax = 0, ay = 0, az = 0;
+    const triNormals: Array<[number, number, number, number, number, number]> = [];
+    for (let t = firstTriangle; t < endTriangle; t++) {
+      const i0 = scene.indices?.[t * 3] ?? t * 3;
+      const i1 = scene.indices?.[t * 3 + 1] ?? t * 3 + 1;
+      const i2 = scene.indices?.[t * 3 + 2] ?? t * 3 + 2;
+      const x0 = scene.positions[i0 * 3]!, y0 = scene.positions[i0 * 3 + 1]!, z0 = scene.positions[i0 * 3 + 2]!;
+      const e1x = scene.positions[i1 * 3]! - x0, e1y = scene.positions[i1 * 3 + 1]! - y0, e1z = scene.positions[i1 * 3 + 2]! - z0;
+      const e2x = scene.positions[i2 * 3]! - x0, e2y = scene.positions[i2 * 3 + 1]! - y0, e2z = scene.positions[i2 * 3 + 2]! - z0;
+      const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+      const nlen = Math.hypot(nx, ny, nz);
+      if (nlen > 1e-12) {
+        const ux = nx / nlen, uy = ny / nlen, uz = nz / nlen;
+        ax += ux; ay += uy; az += uz;
+        triNormals.push([ux, uy, uz, x0, y0, z0]);
+      }
+    }
+    const axisLen = Math.hypot(ax, ay, az);
+    let coneApex: [number, number, number] = [center[0], center[1], center[2]];
+    let coneAxis: [number, number, number] = [0, 0, 1];
+    let coneCutoff = 1;
+    if (axisLen > 1e-9 && triNormals.length > 0) {
+      coneAxis = [ax / axisLen, ay / axisLen, az / axisLen];
+      let minDot = 1;
+      for (const [ux, uy, uz] of triNormals) {
+        const d = ux * coneAxis[0] + uy * coneAxis[1] + uz * coneAxis[2];
+        if (d < minDot) minDot = d;
+      }
+      if (minDot > 0.05) {
+        let maxK = 0;
+        for (const [ux, uy, uz, x0, y0, z0] of triNormals) {
+          const denom = ux * coneAxis[0] + uy * coneAxis[1] + uz * coneAxis[2];
+          if (denom <= 1e-6) continue;
+          const k = -((x0 - center[0]) * ux + (y0 - center[1]) * uy + (z0 - center[2]) * uz) / denom;
+          if (k > maxK) maxK = k;
+        }
+        coneApex = [
+          center[0] - coneAxis[0] * maxK,
+          center[1] - coneAxis[1] * maxK,
+          center[2] - coneAxis[2] * maxK,
+        ];
+        coneCutoff = Math.min(1, Math.sqrt(Math.max(0, 1 - minDot * minDot)) + 1e-4);
+      }
+    }
+    result.push({
+      materialIndex: scene.triangleMaterials[firstTriangle]!,
+      firstTriangle,
+      triangleCount: endTriangle - firstTriangle,
+      uniqueVertices: unique.size,
+      center,
+      radius,
+      skipFrustumCulling: scene.triangleNoCull?.subarray(firstTriangle, endTriangle).some(Boolean) ?? false,
+      coneApex,
+      coneAxis,
+      coneCutoff,
+    });
     firstTriangle = endTriangle;
     unique = new Set<number>();
   };

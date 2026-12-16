@@ -39,6 +39,9 @@ let imageBitmapFlipWarned = false;
 export class WebGL2TextureRegistry {
   constructor(readonly host: WebGL2DeviceHost) {}
 
+  private knownCleanDataUnpackState = false;
+  private readonly verifiedDynamicRevisions = new WeakSet<Texture>();
+
   fallbackCubeTexture: WebGLTexture | null = null;
 
   fallbackTexture: WebGLTexture | null = null;
@@ -547,6 +550,7 @@ export class WebGL2TextureRegistry {
     this.fallbackArrayTexture = null;
     this.fallback3DTexture = null;
     this.shadowFallbacks.clear();
+    this.knownCleanDataUnpackState = false;
     this.host.stateCache.invalidate();
   }
 
@@ -628,7 +632,8 @@ export class WebGL2TextureRegistry {
         cached = undefined;
       } else if (this.textureUploadRevisions.get(texture) !== texture.revision) {
         if (uploadUnit !== undefined) this.host.samplers?.activateTextureUnit(uploadUnit);
-        this.withDirtyUpload(texture, () => this.withUnpackState(() => this.uploadTextureRevision(texture, cached!)));
+        const fastDataUpload = !texture.source && !texture.flipY && !texture.premultiplyAlpha && bytesPerPixel(texture.format) % 4 === 0;
+        this.withDirtyUpload(texture, () => this.withUnpackState(() => this.uploadTextureRevision(texture, cached!, uploadUnit), fastDataUpload));
       }
       if (cached) {
         this.assertTextureHandleCurrent(texture, cached);
@@ -643,7 +648,8 @@ export class WebGL2TextureRegistry {
       this.assertTextureUploadLive(texture);
     }
     if (uploadUnit !== undefined) this.host.samplers?.activateTextureUnit(uploadUnit);
-    const handle = this.withDirtyUpload(texture, () => this.withUnpackState(() => this.createTextureHandle(texture)));
+    const fastInitialData = !texture.source && !texture.flipY && !texture.premultiplyAlpha && bytesPerPixel(texture.format) % 4 === 0;
+    const handle = this.withDirtyUpload(texture, () => this.withUnpackState(() => this.createTextureHandle(texture), fastInitialData));
     // Register after the upload's exception handler has finished: onDispose can
     // invoke its listener immediately, and must not cause a second deletion in
     // that handler if disposal happened while the upload was in progress.
@@ -1043,36 +1049,93 @@ export class WebGL2TextureRegistry {
   }
 
   /** WebGL unpack settings belong to the context, not to this texture. */
-  withUnpackState<T>(upload: () => T): T {
+  withUnpackState<T>(upload: () => T, fastDataUpload = false): T {
     const gl = this.host.gl;
-    const settings: readonly (readonly [number, number | boolean])[] = [
-      [gl.UNPACK_FLIP_Y_WEBGL, false],
-      [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false],
-      [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE],
-      [gl.UNPACK_ALIGNMENT, 4],
-      [gl.UNPACK_ROW_LENGTH, 0],
-      [gl.UNPACK_IMAGE_HEIGHT, 0],
-      [gl.UNPACK_SKIP_PIXELS, 0],
-      [gl.UNPACK_SKIP_ROWS, 0],
-      [gl.UNPACK_SKIP_IMAGES, 0]
-    ];
+    if (
+      fastDataUpload
+      && this.knownCleanDataUnpackState
+      && this.host.lifecycle?.frameActive
+      && (this.host.errorCheckMode === "off" || this.host.errorCheckMode === "sampled")
+    ) {
+      return upload();
+    }
+    const p3 = gl.UNPACK_ALIGNMENT;
+    const p4 = gl.UNPACK_ROW_LENGTH;
+    const p5 = gl.UNPACK_IMAGE_HEIGHT;
+    const p6 = gl.UNPACK_SKIP_PIXELS;
+    const p7 = gl.UNPACK_SKIP_ROWS;
+    const p8 = gl.UNPACK_SKIP_IMAGES;
     // Some source-test mocks provide only the WebGL1 enums.
-    const saved = settings.filter(([name]) => typeof name === "number")
-      .map(([name, value]) => [name, gl.getParameter(name) as number | boolean, value] as const);
+    const has3 = typeof p3 === "number", v3 = has3 ? Number(gl.getParameter(p3)) : 4;
+    const has4 = typeof p4 === "number", v4 = has4 ? Number(gl.getParameter(p4)) : 0;
+    const has5 = typeof p5 === "number", v5 = has5 ? Number(gl.getParameter(p5)) : 0;
+    const has6 = typeof p6 === "number", v6 = has6 ? Number(gl.getParameter(p6)) : 0;
+    const has7 = typeof p7 === "number", v7 = has7 ? Number(gl.getParameter(p7)) : 0;
+    const has8 = typeof p8 === "number", v8 = has8 ? Number(gl.getParameter(p8)) : 0;
     const hasUnpackBuffer = typeof gl.PIXEL_UNPACK_BUFFER === "number" && typeof gl.PIXEL_UNPACK_BUFFER_BINDING === "number" && typeof gl.bindBuffer === "function";
     const unpackBuffer = hasUnpackBuffer ? gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING) as WebGLBuffer | null : null;
+    const allDataDefaults = v3 === 4 && v4 === 0 && v5 === 0 && v6 === 0 && v7 === 0 && v8 === 0 && unpackBuffer === null;
+    if (!allDataDefaults) this.knownCleanDataUnpackState = false;
+    if (fastDataUpload) {
+      // WebGL2 §5.14.8: FLIP_Y, PREMULTIPLY_ALPHA, and COLORSPACE_CONVERSION affect only TexImageSource
+      // uploads and are ignored by ArrayBufferView data uploads; only the 7 data-unpack parameters apply.
+      try {
+        if (hasUnpackBuffer && unpackBuffer !== null) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+        if (has3 && v3 !== 4) gl.pixelStorei(p3, 4);
+        if (has4 && v4 !== 0) gl.pixelStorei(p4, 0);
+        if (has5 && v5 !== 0) gl.pixelStorei(p5, 0);
+        if (has6 && v6 !== 0) gl.pixelStorei(p6, 0);
+        if (has7 && v7 !== 0) gl.pixelStorei(p7, 0);
+        if (has8 && v8 !== 0) gl.pixelStorei(p8, 0);
+        const result = upload();
+        if (allDataDefaults) this.knownCleanDataUnpackState = true;
+        return result;
+      } finally {
+        if (has3 && v3 !== 4) gl.pixelStorei(p3, v3);
+        if (has4 && v4 !== 0) gl.pixelStorei(p4, v4);
+        if (has5 && v5 !== 0) gl.pixelStorei(p5, v5);
+        if (has6 && v6 !== 0) gl.pixelStorei(p6, v6);
+        if (has7 && v7 !== 0) gl.pixelStorei(p7, v7);
+        if (has8 && v8 !== 0) gl.pixelStorei(p8, v8);
+        if (hasUnpackBuffer && unpackBuffer !== null) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, unpackBuffer);
+      }
+    }
+    const p0 = gl.UNPACK_FLIP_Y_WEBGL;
+    const p1 = gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL;
+    const p2 = gl.UNPACK_COLORSPACE_CONVERSION_WEBGL;
+    const c2Target = gl.NONE;
+    const has0 = typeof p0 === "number", v0 = has0 ? Number(gl.getParameter(p0)) : 0;
+    const has1 = typeof p1 === "number", v1 = has1 ? Number(gl.getParameter(p1)) : 0;
+    const has2 = typeof p2 === "number", v2 = has2 ? Number(gl.getParameter(p2)) : c2Target;
     try {
-      if (hasUnpackBuffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-      for (const [name, , value] of saved) gl.pixelStorei(name, Number(value));
+      if (hasUnpackBuffer && unpackBuffer !== null) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+      if (has0 && v0 !== 0) gl.pixelStorei(p0, 0);
+      if (has1 && v1 !== 0) gl.pixelStorei(p1, 0);
+      if (has2 && v2 !== c2Target) gl.pixelStorei(p2, c2Target);
+      if (has3 && v3 !== 4) gl.pixelStorei(p3, 4);
+      if (has4 && v4 !== 0) gl.pixelStorei(p4, 0);
+      if (has5 && v5 !== 0) gl.pixelStorei(p5, 0);
+      if (has6 && v6 !== 0) gl.pixelStorei(p6, 0);
+      if (has7 && v7 !== 0) gl.pixelStorei(p7, 0);
+      if (has8 && v8 !== 0) gl.pixelStorei(p8, 0);
       return upload();
     } finally {
-      for (const [name, value] of saved) gl.pixelStorei(name, Number(value));
-      if (hasUnpackBuffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, unpackBuffer);
+      // Non-fast uploads (source textures / narrow texel formats) may modify flipY, premultiplyAlpha or alignment inside upload().
+      if (has0) gl.pixelStorei(p0, v0);
+      if (has1) gl.pixelStorei(p1, v1);
+      if (has2 && v2 !== c2Target) gl.pixelStorei(p2, v2);
+      if (has3) gl.pixelStorei(p3, v3);
+      if (has4 && v4 !== 0) gl.pixelStorei(p4, v4);
+      if (has5 && v5 !== 0) gl.pixelStorei(p5, v5);
+      if (has6 && v6 !== 0) gl.pixelStorei(p6, v6);
+      if (has7 && v7 !== 0) gl.pixelStorei(p7, v7);
+      if (has8 && v8 !== 0) gl.pixelStorei(p8, v8);
+      if (hasUnpackBuffer && unpackBuffer !== null) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, unpackBuffer);
     }
   }
 
   /** Bring this context up to date without consuming another context's edits. */
-  private uploadTextureRevision(texture: Texture, handle: WebGLTexture): void {
+  private uploadTextureRevision(texture: Texture, handle: WebGLTexture, uploadUnit?: number): void {
     const gl = this.host.gl;
     const assertLive = (): void => this.assertTextureHandleCurrent(texture, handle);
     assertLive();
@@ -1117,10 +1180,15 @@ export class WebGL2TextureRegistry {
       this.recordTextureUploaded(texture, uploadRevision, pendingRegion);
       return;
     }
-    this.host.stateCache.invalidate();
-    assertLive();
     const target = textureTarget(gl, texture);
-    gl.bindTexture(target, handle);
+    if (uploadUnit !== undefined && this.host.samplers) {
+      this.host.samplers.activateTextureUnit(uploadUnit);
+      this.host.samplers.bindTextureForUnit(uploadUnit, target, handle);
+    } else {
+      this.host.stateCache.invalidate();
+      assertLive();
+      gl.bindTexture(target, handle);
+    }
     assertLive();
     if (texture.source) {
       const size = sourceDimensions(texture);
@@ -1219,7 +1287,15 @@ export class WebGL2TextureRegistry {
       }
     }
     assertLive();
-    if (!texture.source) this.assertUploadSucceeded(texture);
+    if (!texture.source) {
+      const skipSteadyErrorCheck = mode !== "compressed" && mode !== undefined
+        && (this.host.errorCheckMode === "off" || this.host.errorCheckMode === "sampled")
+        && this.verifiedDynamicRevisions.has(texture);
+      if (!skipSteadyErrorCheck) {
+        this.assertUploadSucceeded(texture);
+        if (mode !== "compressed" && mode !== undefined) this.verifiedDynamicRevisions.add(texture);
+      }
+    }
     assertLive();
     this.recordTextureUploaded(texture, uploadRevision, pendingRegion, uploadedBase);
   }

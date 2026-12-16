@@ -2339,6 +2339,7 @@ function updateCompiledSceneReal(
           }, null)!;
           const binding = bindPrd02EnvironmentProbe(target, {
             device, tier, flags: ctx.flags, cache, request: ctx.request, signal: ctx.request?.signal, preloadOnly: true,
+            ...(ctx.runtimeOwner ? { app: ctx.runtimeOwner } : {}),
             onUpgrade: probe => {
               if (impl.environmentCache !== cache || transition.preload !== preload || runtimeEnvironmentTransition(runtime) !== transition) {
                 cache.release(probe);
@@ -2393,6 +2394,7 @@ function updateCompiledSceneReal(
             cache: impl.environmentCache,
             request: ctx.request,
             signal: ctx.request?.signal,
+            ...(ctx.runtimeOwner ? { app: ctx.runtimeOwner } : {}),
             captureRequest,
             onUpgrade: (probe) => {
               if (impl.environmentProbeRequest !== requestKey || ctx.request?.signal?.aborted || !impl.environmentCache) {

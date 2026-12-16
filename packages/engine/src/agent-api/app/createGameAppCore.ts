@@ -2,7 +2,8 @@
 import type { AuraApp, AuraAppTarget, AuraCreateGameAppOptions } from "../nodes/types.js";
 import { createGameAppRuntime, type GameAppRuntime } from "../GameAppRuntime.js";
 import type { PhysicsWorldAccess } from "../physics/PhysicsWorldAccess.js";
-import { createAuraAppWithPhysicsWorldAccess } from "./createAuraAppCore.js";
+import { createAuraApp } from "./createAuraApp.js";
+import type { createAuraAppWithPhysicsWorldAccess as SyncCreateAuraApp } from "./createAuraAppCore.js";
 import { AuraWorkerError } from "./workerError.js";
 
 /**
@@ -37,7 +38,11 @@ export function createGameAppWithPhysicsWorldAccess(
   // A getter or proxy can change the option while the rest object is copied.
   // Forward the exact snapshot that was validated last.
   const worker = gameWorkerOption(_worker);
-  const app = createAuraAppWithPhysicsWorldAccess(physicsAccess, target, { ...appOptions, ...(worker ? { worker } : {}), autoStart: false });
+  const merged = { ...appOptions, ...(worker ? { worker } : {}), autoStart: false };
+  const syncCore = (globalThis as Record<symbol, typeof SyncCreateAuraApp | undefined>)[Symbol.for("aura3d.app.syncCore")];
+  const app = syncCore
+    ? syncCore(physicsAccess, target, merged)
+    : createAuraApp(target, merged, physicsAccess);
   return createGameAppRuntime(app, {
     autoStart: options.autoStart,
     loop,

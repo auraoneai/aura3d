@@ -285,7 +285,7 @@ describe("native image format sources", () => {
   it("requires explicit JXL and UltraHDR codecs and validates gain-map and allocation contracts", async () => {
     const jxl = bytes(0xff,0x0a,1,2), hdr = bytes(0xff,0xd8,0xff,0xd9);
     await expect(parseImageFormat(jxl, "jxl")).rejects.toMatchObject(error("codec-unavailable"));
-    await expect(parseImageFormat(hdr, "ultrahdr")).rejects.toMatchObject(error("codec-unavailable"));
+    await expect(parseImageFormat(hdr, "ultrahdr")).rejects.toMatchObject(error("malformed"));
     await expect(parseImageFormat(bytes(0,1), "jxl")).rejects.toMatchObject(error("malformed"));
     const jxlCodec = vi.fn(() => ({ width: 1, height: 1, data: bytes(1,2,3,4), colorSpace: "linear" as const }));
     const image = await parseImageFormat(jxl, "jxl", { maxPixels: 10, maxDecodedBytes: 100, codecs: { jxl: jxlCodec } });

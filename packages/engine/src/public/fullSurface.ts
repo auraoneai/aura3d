@@ -18,6 +18,7 @@ import {
 } from "../agent-api/color.js";
 import { prefilteredEnvBuilders as _bridgePrefilteredEnvBuilders } from "../agent-api/environmentsPrefiltered.js";
 import { loadObjectDocument as _bridgeLoadObjectDocument } from "@aura3d/assets/object-document";
+import { geometry as _bridgeGeometryJsonLoaders } from "@aura3d/assets/runtime";
 import { resolveQrFlags as _bridgeResolveQrFlags } from "../contracts/flags.js";
 import { worldEnvBuilders as _bridgeWorldEnvBuilders } from "../agent-api/nodes/environments.world.js";
 
@@ -72,6 +73,7 @@ installFullMaterialBridge();
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.environments.worldBuilders")] = _bridgeWorldEnvBuilders;
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.flags.resolveQrFlags")] = _bridgeResolveQrFlags;
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.assets.loadObjectDocument")] = _bridgeLoadObjectDocument;
+(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.assets.geometryJsonLoaders")] = _bridgeGeometryJsonLoaders;
 
 export const lights: typeof _lights = _lights;
 export const instances: typeof _instances = _instances;

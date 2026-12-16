@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { instanceFields, packInstanceFields, setInstanceField } from "../../../packages/engine/src/agent-api/nodes/instanceAttributes";
-import { assignCustomAttributeLocations } from "../../../packages/rendering/src/VertexFormat";
+import { assignCustomAttributeLocations, VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { reflectShaderSources } from "../../../packages/rendering/src/ShaderReflection";
-import { nativeVertexInputs } from "../../../packages/rendering/src/webgpu/NativeVertexInputs";
+import { nativePipelineAttributes, nativeVertexInputs } from "../../../packages/rendering/src/webgpu/NativeVertexInputs";
+import { objectMotionStages } from "../../../packages/rendering/src/webgpu/ObjectMotion";
 
 describe("live vertex slots", () => {
   it("returns a twelfth scalar when the layout allows and accounts for skinning and matrix columns", () => {
@@ -23,6 +24,41 @@ describe("live vertex slots", () => {
     expect([...shader.attributes]).toEqual([["offset", 4], ["transform", 0], ["tint", 5]]);
     const map = nativeVertexInputs("struct In { @location(7) tint: vec3f } struct Out { @location(4) tint: vec4f } @vertex fn vs(input: In) -> Out {}", "vs");
     expect([...map]).toEqual([["tint", 7]]);
+  });
+
+  it("drops colliding mesh attributes like uv1@7 and color@4 during instanced WebGPU ObjectMotionPass and remaps them when coverage uses them", () => {
+    const format = new VertexFormat([
+      { semantic: "position", components: 3, offset: 0 },
+      { semantic: "normal", components: 3, offset: 12 },
+      { semantic: "uv", components: 2, offset: 24 },
+      { semantic: "color", components: 4, offset: 32 },
+      { semantic: "uv1", components: 2, offset: 48 }
+    ], 56);
+    const plainStages = objectMotionStages(false, true);
+    const plainInputs = nativeVertexInputs(plainStages.vertex, "main");
+    const instanceLocs = [
+      "a_instanceMatrix0", "a_instanceMatrix1", "a_instanceMatrix2", "a_instanceMatrix3",
+      "a_a3dPrevInstance0", "a_a3dPrevInstance1", "a_a3dPrevInstance2", "a_a3dPrevInstance3"
+    ].map((name) => plainInputs.get(name));
+    expect(instanceLocs).toEqual([4, 5, 6, 7, 8, 9, 10, 11]);
+    const plainLive = nativePipelineAttributes(format, plainInputs, instanceLocs);
+    expect(plainLive.map((a) => [a.semantic, a.shaderLocation])).toEqual([["position", 0]]);
+    // No overlap between kept vertex attributes and instanced matrix attributes.
+    const usedLocations = new Set([...plainLive.map((a) => a.shaderLocation), ...instanceLocs]);
+    expect(usedLocations.size).toBe(plainLive.length + instanceLocs.length);
+
+    // With alpha-cutout coverage reading uv1 + vertex color, MotionCoverage moves them to 14 and 12.
+    const covStages = objectMotionStages(false, true, {
+      maps: [{ name: "u_baseColorTexture", uv: "uv1", channel: "a" }],
+      vertex: true
+    });
+    const covInputs = nativeVertexInputs(covStages.vertex, "main");
+    const covLive = nativePipelineAttributes(format, covInputs, instanceLocs);
+    expect(covLive.map((a) => [a.semantic, a.shaderLocation])).toEqual([
+      ["position", 0],
+      ["color", 12],
+      ["uv1", 14]
+    ]);
   });
 });
 

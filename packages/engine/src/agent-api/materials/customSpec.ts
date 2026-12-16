@@ -144,7 +144,8 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
   for (const name of ["shadowDepth", "shadowDistance"] as const) {
     const pair = spec[name];
     if (pair === undefined) continue;
-    if (spec.castShadow !== true || !isRecord(wgsl) || !wgsl.fragment || spec.rawAttributes || spec.graphDepth || spec.graphSkinning || spec.depthStages || spec.skinningStages) {
+    const blockedByExplicitDepth = name === "shadowDepth" && (spec.graphDepth || spec.graphSkinning || spec.depthStages || spec.skinningStages);
+    if (spec.castShadow !== true || !isRecord(wgsl) || !wgsl.fragment || spec.rawAttributes || blockedByExplicitDepth) {
       invalidSpec(owner, `${name} requires castShadow, paired portable forward stages and shared vertex deformation`);
     }
     if (!isRecord(pair) || typeof pair.glsl !== "string" || typeof pair.wgsl !== "string" ||

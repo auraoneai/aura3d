@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLoadingProgress, followAppLoading, type AppLoadingLike } from "../../../examples/shared/loading-progress";
+import { createAuraApp, material, primitives, scene } from "../../../packages/engine/src/public/index";
 
 type Handlers = Parameters<AppLoadingLike["subscribe"]>[0];
 
@@ -44,5 +45,18 @@ describe("followAppLoading (5.8.0 app.loading)", () => {
     const stop = followAppLoading(progress, undefined, 0.1, 0.5);
     expect(progress.fraction).toBe(0);
     expect(() => stop()).not.toThrow();
+  });
+
+  it("works against createAuraApp's deferred app.loading proxy before app.ready() resolves", async () => {
+    const progress = createLoadingProgress();
+    const app = createAuraApp(null, {
+      autoStart: false,
+      scene: scene().add(primitives.box({ material: material.pbr({ color: "#ffffff" }) }))
+    });
+    const stop = followAppLoading(progress, app.loading, 0.1, 0.5);
+    expect(typeof stop).toBe("function");
+    expect(typeof app.loading?.itemsTotal).toBe("number");
+    expect(() => stop()).not.toThrow();
+    await app.disposeAsync();
   });
 });

@@ -1,8 +1,30 @@
 # Changelog
 
-Version: 6.1.3
+Version: 6.1.4
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.1.4] - 2026-12-16
+
+Aura3D 6.1.4 pushes Three.js `r187` (`0.187.0`) feature parity to **`717/751` (`95.47%`) full `equivalent` (`+23` closures, `0` missing)**, slashes WebGL2 CPU frame times by **`-42%` to `-80%`** across Apple Metal and SwiftShader, cuts cold game & example startup JS by **`-80%` to `-87%`** with **`817.45 MiB` (`-77.72%`)** binary asset compression, verifies **`35/35` Apple Metal-3 WebGPU** Playwright checks with `0` console errors and `0` steady-frame GPU allocations, launches the interactive 50/50 Three.js `r187` vs Aura3D WebGPU homepage visual comparator, and ships a complete SEO/AEO overhaul across `aura3d.auraone.ai`, README, npm metadata, and `llms.txt`.
+
+- **Three.js `r187` Parity Surges to `717/751` (`95.47%` Full `equivalent`, `+23` Closures, `0` Missing):**
+  - Updated `docs/comparisons/threejs-r187-parity/matrix.csv` across all `798` audited rows: **`717` `equivalent` (`95.47%` of `751` applicable rows, up from `694`)**, **`0` `missing`**, **`34` `weaker` (down from `57`)**, **`47` `na`**, and **`0` silent no-ops (`W8`)**.
+  - **Skinning, materials & lighting:** 8-influence `JOINTS_1`/`WEIGHTS_1` skinning, deformable `material.distance()` and `material.normal()`, first-class `HemisphereLight`, and typed `LightShadow`.
+  - **Serialization & loaders:** `CallbackLoader`/`LoadingManager`, `MaterialLoader`, `ObjectLoader`/`toJSON` full primitive & `SkinnedMesh` round-trip, `NodeLoader`/`NodeMaterialLoader`/`NodeObjectLoader` + `uv3`, `AMFLoader`, `VRMLLoader`, `ColladaLoader`, `FBXLoader`, `LWOLoader`, `USDLoader` (multiblock LZ4 + LIVRPS + PreviewSurface), and zero-WASM `UltraHDRLoader`.
+  - **Geometry, shadow debug & XR:** RTL/TB & self-crossing `TextGeometry`, `MeshletGeometryUtils` LOD proxy + backface cones + WebGL2 execution, `ShadowMapViewer` WebGL2 pass, and XR `OculusHandPointerModel` ray mesh + triangle raycasting.
+- **WebGL2 CPU Hot-Path Speedups (`-42%` to `-80%`) & Minimal Startup (`34.84 KB gz`):**
+  - **Minimal startup bundle:** **`34.84 KB gz`** (`35,674 B`, `0 B` WASM, `5` chunks / `6` requests) vs Three.js `r187` `129.08 KB gz` (**`3.70×` smaller**).
+  - **Apple M4 Max Metal WebGL2 CPU:** `baseline` `0.30 → 0.10 ms (-67%)`, `game-loop` `1.3–1.7 → 0.5–0.6 ms (-63%)`, `skinned-character` `3.7–3.8 → 1.2 ms (-68%, GL calls 338 → 180)`, `pbr-viewer` `1.5–1.6 → 0.6 ms (-61%)`, `forest` `1.2–1.5 → 0.7–1.0 ms (-48%)`, `shader-water` `0.70 → 0.30 ms (-57%, totalMs 0.7 ms beats Three.js 0.9–1.0 ms)`.
+  - **SwiftShader Software WebGL2:** `baseline` `P2` `0.5–0.6 → 0.1–0.2 ms` (`totalMs` `1.1 ms` vs Three.js `5.7–7.0 ms` = **`5×` faster**), `game-loop` `totalMs` `12.6–13.3 ms` (**beats Three.js `13.3–13.9 ms`**), `skinned-character` `totalMs` `36.3–37.3 ms` vs Three.js `76.4–96.0 ms` (**`2×` faster**).
+- **Sub-Second Game & Example Load Speeds (`-80%` to `-87%` Cold JS + `817.45 MiB` Asset Compression):**
+  - Cold startup JS gzip dropped across flagship interactive apps: `relay-workcell` `1,262 → 160.0 KB gz (-87.3%, 847 ms cold)`, `vesper-gt` `1,259 → 211.3 KB gz (-83.2%)`, `showcase-ramayan` `2,044 → 378.7 KB gz (-81.5%, -60.2% cold 9.3s → 3.7s)`, `ember-courier` `1,763 → 350.8 KB gz (-80.1%, -44.3% cold, 4.6 KB warm)`.
+  - Saved **`817.45 MiB` (`-77.72%`)** across binary assets: `/hdri/studio_small_08_1k.hdr` `1.44 MiB → 198.2 KiB (-86.55%)`, `316/316` heavy showcase GLBs `950.2 → 234.2 MiB (-75.35%, largest <= 1.35 MiB)`, plus `82` hero `<link rel="preload" as="fetch" crossorigin>` tags and immutable CDN `Cache-Control` headers across `/hdri/*`, `/aura-environments/*`, `/aura-decoders/*`, and `/models/*`.
+- **Visual Quality Out of the Box & Real Apple Metal-3 WebGPU Verification:**
+  - Real Apple Metal-3 WebGPU Playwright sweep passed **`35/35` (100%)** with `0` console errors and `0` steady-frame GPU allocations; WebGPU instanced TAA fixed (`WebGPUDevice.ts`), flagship visual punch-up landed on Ramayan, Ember Courier, and Vesper GT, and the interactive 50/50 split-screen comparison (Three.js `r187` bare default vs Aura3D `6.1.4` WebGPU default) launched on `aura3d.auraone.ai` alongside `hero-split-50-50.webp` / `.jpg` for README, npm, and docs.
+- **Bold Positioning & Full SEO/AEO Overhaul:**
+  - Upgraded homepage `<h1>` (`Aura3D: WebGPU 3D beyond Three.js.`), `<title>`, and `<meta description>` for unambiguous entity disambiguation, added visible SSR FAQ + 1:1 `FAQPage` JSON-LD on `/` and `/docs/aura3d-vs-threejs`, added canonical Wikidata `sameAs` (`https://www.wikidata.org/wiki/Q140935081`) on `parentOrganization: AuraOne, Inc.`, added visible `Published`/`Updated` `<time>` and publisher transparency metadata, refreshed `README.md`, `packages/engine/README.md`, `@aura3d/engine` npm keywords/description, `docs/comparisons/threejs-positioning.md`, `docs/agents/claims-and-boundaries.md`, `marketing/docs/{aura3d-vs-threejs,claims,evidence,migrate-from-threejs,webgpu-vs-webgl2}.html`, and regenerated `llms.txt` (`< 25 KB`), `llms-full.txt` (`< 600 KB`), and `.well-known/llms*.txt`.
+  - **Open external verification cells (explicitly disclosed):** `windows-integrated`, `windows-discrete`, physical Android/iOS devices, physical XR headset (`C1`), full 10-scene sharded Cycles `B01–B10` offline scoring beyond OptiX L4 `B02`/`B03`, encrypted `W6` blind corpus, and `W9` 100-participant external survey remain open.
 
 ## [6.1.3] - 2026-12-16
 

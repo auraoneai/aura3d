@@ -35,6 +35,7 @@ import type { ShaderChunk, ShaderFeature } from "../../contracts/program";
 import { VELOCITY_MRT } from "../../contracts/velocity";
 import { VELOCITY_PREVIOUS_INSTANCE_ATTRIBUTES, velocityFramePrepared } from "../../forward/Velocity";
 import { stockFeatureVerifier } from "../../program/FeatureSelect";
+import { trackStockFeature } from "../../materials/stockRecord";
 import { registerStockSelectiveBloomFeatureVerifier, registerStockVelocityFeature } from "../../program/StockRegistries";
 
 export const velocityParsVertexChunk: ShaderChunk = {
@@ -150,10 +151,12 @@ export const velocityFeature: ShaderFeature = {
  * their current programs. Selection is per draw and requires a real writable
  * velocity/reactive MRT; another view's prepared frame cannot enable it.
  */
-export const registeredVelocityFeature: ShaderFeature = {
+export const registeredVelocityFeature: ShaderFeature = trackStockFeature({
   ...velocityFeature,
+  chunks: [...velocityFeature.chunks],
+  hooks: [...velocityFeature.hooks],
   select: (input) => (velocityFramePrepared(input.item) ? velocityFeature.select(input) : undefined)
-};
+});
 
 export function registerVelocityShader(
   registerChunk: (c: ShaderChunk) => void,

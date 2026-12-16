@@ -3,6 +3,7 @@ import type { ProjectionOptions } from "@aura3d/math";
 import { Bounds3 } from "./Bounds.js";
 import { validateCameraViewOffset, type CameraViewOffset } from "./Camera.js";
 import { DirectionalLight } from "./DirectionalLight.js";
+import { HemisphereLight } from "./HemisphereLight.js";
 import { normalizeQuat, type Mat4, type Quat, type Vec3 } from "./MathTypes.js";
 import { Group, InstancedMesh, Mesh, Object3D, SkinnedMesh } from "./Object3D.js";
 import { OrthographicCamera } from "./OrthographicCamera.js";
@@ -23,7 +24,7 @@ export interface SerializedSceneNode {
   name: string;
   visible: boolean;
   layerMask: number;
-  kind: "node" | "perspectiveCamera" | "orthographicCamera" | "directionalLight" | "pointLight" | "spotLight" | "rectAreaLight";
+  kind: "node" | "perspectiveCamera" | "orthographicCamera" | "directionalLight" | "pointLight" | "spotLight" | "rectAreaLight" | "hemisphereLight";
   objectType?: "object3D" | "group" | "mesh" | "skinnedMesh" | "instancedMesh";
   userData?: { [key: string]: SerializedSceneValue };
   renderOrder?: number;
@@ -104,6 +105,7 @@ export interface SerializedSceneNode {
   };
   light?: {
     color: [number, number, number];
+    groundColor?: [number, number, number];
     intensity: number;
     castsShadow: boolean;
     range?: number;
@@ -853,7 +855,7 @@ function serializeNode(node: SceneNode, context: SerializationContext, parent: S
     name: node.name,
     visible: node.visible,
     layerMask: node.layerMask,
-    kind: node instanceof PerspectiveCamera ? "perspectiveCamera" : node instanceof OrthographicCamera ? "orthographicCamera" : node instanceof DirectionalLight ? "directionalLight" : node instanceof PointLight ? "pointLight" : node instanceof SpotLight ? "spotLight" : node instanceof RectAreaLight ? "rectAreaLight" : "node",
+    kind: node instanceof PerspectiveCamera ? "perspectiveCamera" : node instanceof OrthographicCamera ? "orthographicCamera" : node instanceof DirectionalLight ? "directionalLight" : node instanceof PointLight ? "pointLight" : node instanceof SpotLight ? "spotLight" : node instanceof RectAreaLight ? "rectAreaLight" : node instanceof HemisphereLight ? "hemisphereLight" : "node",
     ...(objectType ? { objectType } : {}),
     ...(Object.keys(userData).length ? { userData } : {}),
     ...(node.renderOrder !== 0 ? { renderOrder: node.renderOrder } : {}),
@@ -869,7 +871,7 @@ function serializeNode(node: SceneNode, context: SerializationContext, parent: S
 
 function deserializeNode(data: SerializedSceneNode, context: DeserializationContext): SceneNode {
   registerSerializedNode(data, context);
-  if (!["node", "perspectiveCamera", "orthographicCamera", "directionalLight", "pointLight", "spotLight", "rectAreaLight"].includes(data.kind)) {
+  if (!["node", "perspectiveCamera", "orthographicCamera", "directionalLight", "pointLight", "spotLight", "rectAreaLight", "hemisphereLight"].includes(data.kind)) {
     throw new ValidationError("SCENE_NODE_TYPE", `Unsupported scene node kind: ${String(data.kind)}.`);
   }
   if (data.objectType !== undefined && (data.kind !== "node" ||
@@ -901,6 +903,7 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
     data.kind === "pointLight" ? new PointLight(data.name, data.id) :
     data.kind === "spotLight" ? new SpotLight(data.name, data.id) :
     data.kind === "rectAreaLight" ? new RectAreaLight(data.name, data.id) :
+    data.kind === "hemisphereLight" ? new HemisphereLight(data.name, data.id) :
     data.objectType === "object3D" ? new Object3D({ id: data.id, name: data.name }) :
     data.objectType === "group" ? new Group({ id: data.id, name: data.name }) :
     data.objectType === "mesh" ? new Mesh({ id: data.id, name: data.name }) :
@@ -910,11 +913,12 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
   context.instances.set(node.id, node);
   applyNodeState(node, data, context);
   if (data.camera && (node instanceof PerspectiveCamera || node instanceof OrthographicCamera)) node.setViewport(data.camera.viewport);
-  if (data.light && (node instanceof DirectionalLight || node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight)) {
+  if (data.light && (node instanceof DirectionalLight || node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight || node instanceof HemisphereLight)) {
     node.color = [...data.light!.color];
     node.intensity = data.light!.intensity;
     node.castsShadow = data.light!.castsShadow;
   }
+  if (data.light?.groundColor !== undefined && node instanceof HemisphereLight) node.groundColor = [...data.light.groundColor];
   if (data.light?.range !== undefined && (node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight)) node.range = data.light.range;
   if (data.light?.decay !== undefined && (node instanceof PointLight || node instanceof SpotLight)) node.decay = data.light.decay;
   if (data.light?.angle !== undefined && node instanceof SpotLight) node.angle = data.light.angle;
@@ -1011,9 +1015,10 @@ function assertKnownNodeProperties(node: SceneNode): void {
   if (node instanceof OrthographicCamera) {
     for (const name of ["left", "right", "bottom", "top", "zoom", "resizeMode"]) allowed.add(name);
   }
-  if (node instanceof DirectionalLight || node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight) {
-    for (const name of ["kind", "color", "castsShadow", "currentIntensity"]) allowed.add(name);
+  if (node instanceof DirectionalLight || node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight || node instanceof HemisphereLight) {
+    for (const name of ["kind", "color", "castsShadow", "currentIntensity", "shadow"]) allowed.add(name);
   }
+  if (node instanceof HemisphereLight) allowed.add("groundColor");
   if (node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight) allowed.add("currentRange");
   if (node instanceof PointLight || node instanceof SpotLight) allowed.add("currentDecay");
   if (node instanceof SpotLight) {
@@ -1033,7 +1038,7 @@ function assertSerializableNodeType(node: SceneNode): void {
   const supported = [
     SceneNode.prototype, Object3D.prototype, Group.prototype, Mesh.prototype, SkinnedMesh.prototype, InstancedMesh.prototype,
     PerspectiveCamera.prototype, OrthographicCamera.prototype, DirectionalLight.prototype, PointLight.prototype,
-    SpotLight.prototype, RectAreaLight.prototype
+    SpotLight.prototype, RectAreaLight.prototype, HemisphereLight.prototype
   ];
   if (!supported.includes(prototype)) {
     throw new ValidationError("SCENE_NODE_TYPE", `Custom scene node ${node.name} cannot be serialized as a built-in node type.`);
@@ -1613,10 +1618,14 @@ function serializedCameraProjectionFields(fields: CameraProjectionFields): Camer
 }
 
 function serializeLight(node: SceneNode): SerializedSceneNode["light"] {
-  if (node instanceof DirectionalLight || node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight) {
+  if (node instanceof DirectionalLight || node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight || node instanceof HemisphereLight) {
     const color = Array.isArray(node.color) ? [...node.color] as [number, number, number] : [node.color.x, node.color.y, node.color.z] as [number, number, number];
+    const groundColor = node instanceof HemisphereLight
+      ? (Array.isArray(node.groundColor) ? [...node.groundColor] as [number, number, number] : [node.groundColor.x, node.groundColor.y, node.groundColor.z] as [number, number, number])
+      : undefined;
     return {
       color,
+      ...(groundColor ? { groundColor } : {}),
       intensity: node.intensity,
       castsShadow: node.castsShadow,
       ...(node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight ? { range: node.range } : {}),

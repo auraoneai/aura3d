@@ -1,0 +1,1929 @@
+{
+  "candidate": "5ea0ac9e7c8e070810ecd20f144bcd265c2aa231",
+  "releaseVersion": "6.1.4",
+  "generatedAt": "2026-12-16T12:51:37.638Z",
+  "device": "Apple M4 Max",
+  "os": "macOS 26.7.3 (25G416) arm64",
+  "driver": "Metal 4 (ANGLE Metal Renderer: Apple M4 Max)",
+  "browser": "Google Chrome 159.0.8154.58",
+  "viewport": {
+    "width": 1280,
+    "height": 720,
+    "dpr": 1
+  },
+  "transport": "local HTTP/1.1 + gzip + marketing/dist/_headers (ephemeral port)",
+  "totalRoutes": 16,
+  "zeroErrorRoutes": 14,
+  "zero404Routes": 16,
+  "nonBlankRoutes": 16,
+  "webgpuAvailableRoutes": 16,
+  "webgpuActiveRoutes": 14,
+  "webgl2ActiveRoutes": 2,
+  "mrtReentrancyErrors": 0,
+  "appInputErrors": 0,
+  "mountRevokedErrors": 0,
+  "routes": [
+    {
+      "slug": "ember-courier",
+      "label": "Ember Courier",
+      "category": "homepage-example",
+      "path": "/apps/ember-courier/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 224,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.7,
+      "coldTtffMs": 898.1,
+      "warmTtffMs": 809.4,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; sky node; hdri environment; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 8,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 1,
+            "notOfferedPending": 1,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 28.4,
+        "stdLuma": 42.15,
+        "nonBlackPct": 91.29,
+        "diffFromCornerPct": 91.17,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "vesper-gt",
+      "label": "Vesper GT",
+      "category": "homepage-example",
+      "path": "/apps/vesper-gt/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 26,
+      "medianFps": 15,
+      "rafMedianMs": 66.6,
+      "rafP95Ms": 83.3,
+      "coldTtffMs": 1216.2,
+      "warmTtffMs": 1008.6,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"screen-space-reflections\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 2,
+            "stall": 8,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 48.81,
+        "stdLuma": 57.13,
+        "nonBlackPct": 82.52,
+        "diffFromCornerPct": 75.99,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "relay-workcell",
+      "label": "Relay Workcell",
+      "category": "homepage-example",
+      "path": "/apps/relay-workcell/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 321,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 929.5,
+      "warmTtffMs": 1640.7,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"screen-space-reflections\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 11,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 151.59,
+        "stdLuma": 66.1,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 91.73,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-ramayan",
+      "label": "Ramayan",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-ramayan/index.html?autoplay=1&backend=auto",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 130,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 33.4,
+      "coldTtffMs": 4675.1,
+      "warmTtffMs": 5278.5,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: backend auto; sky node; effect \"god-rays\"; effect \"bloom\"; effect \"ambient-occlusion\"; effect \"contact-shadows\"; custom material; effect \"particles\"; transparent material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": true,
+        "antiAlias": "fxaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 2,
+            "stall": 15,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 1,
+            "notOfferedPending": 1,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 77.33,
+        "stdLuma": 57.47,
+        "nonBlackPct": 99.37,
+        "diffFromCornerPct": 98.31,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an unverified custom or graph material participant (5: primitive-3:valley-sunbeam-1:valley-sunbeam-1, primitive-4:valley-sunbeam-2:valley-sunbeam-2, primitive-5:valley-sunbeam-3:valley-sunbeam-3) are outside the contact shadow depth and receive the mask of the surface behind them."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-roadster-rush",
+      "label": "Roadster Rush",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-roadster-rush/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 80,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 5874.6,
+      "warmTtffMs": 5581.3,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"vignette\"; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"motion-blur\"; effect \"volumetric-fog\"; lensflare node; effect \"lightCone\"; custom material; transmission material; transparent material; effect \"flipbook-sprite\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 19,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 5,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 84.1,
+        "stdLuma": 37.2,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 99.74,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (5: primitive-31:player-canopy-glass:player-canopy-glass, apex-sun-flare flare element 0, apex-sun-flare flare element 1); an unverified custom or graph material participant (16: primitive-0:freeway-outer-ground:freeway-outer-ground, primitive-2:freeway-wet-ruts:freeway-wet-ruts, primitive-9:horizon-sky-wall:horizon-sky-wall); an unverified material or geometry participant (1: primitive-26:gantry-lab",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"glassSky\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"glassHorizon\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"sunDirection\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"sunTint\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"sunGlint\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"windowsLit\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"hazeColor\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[MODEL_SETUNIFORM_NOOP] setUniform(\"crownGain\") on a model node is ignored: the GLB keeps its own materials. Give the model options.material = material.custom(spec) to drive uniforms.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (6: primitive-31:player-canopy-glass:player-canopy-glass, primitive-56:wheel-spoke-blur:wheel-spoke-blur, apex-sun-flare flare element 0); an unverified custom or graph material participant (12: primitive-0:freeway-outer-ground:freeway-outer-ground, primitive-2:freeway-wet-ruts:freeway-wet-ruts, primitive-9:horizon-sky-wall:horizon-sky-wall) are outside the contact shadow depth and receive the mask o",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an unverified custom or graph material participant (6: primitive-0:freeway-outer-ground:freeway-outer-ground, primitive-2:freeway-wet-ruts:freeway-wet-ruts, primitive-9:horizon-sky-wall:horizon-sky-wall) are outside the contact shadow depth and receive the mask of the surface behind them."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-drift-and-deliver-port",
+      "label": "Drift & Deliver",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-drift-and-deliver-port/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 301,
+      "medianFps": 20,
+      "rafMedianMs": 50,
+      "rafP95Ms": 66.8,
+      "coldTtffMs": 15011.4,
+      "warmTtffMs": 11059.3,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; background image; hdri environment; effect \"ambient-occlusion\"; effect \"contact-shadows\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"screen-space-reflections\"; effect \"film-grain\"; effect \"motion-blur\"; effect \"anti-alias\"; custom material; transparent material; batched node; effect \"flipbook-sprite\"; lensflare node; transmission material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 3,
+            "stall": 17,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 11,
+            "notOfferedPending": 10,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 72.75,
+        "stdLuma": 55.39,
+        "nonBlackPct": 99.71,
+        "diffFromCornerPct": 80.94,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (5: primitive-54:car-rig-glass-roof material 0:car-rig-glass-roof material 0, results-flare flare element 0, results-flare flare element 1); an unverified custom or graph material participant (4: primitive-0:sky-dome:sky-dome, primitive-6:far-city:far-city, primitive-44:skid-marks:skid-marks); an unverified material or geometry participant (1: primitive-82:banner-0-text:banner-0-text) are outside the",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (4: results-flare flare element 0, results-flare flare element 1, results-flare flare element 2); an unverified custom or graph material participant (3: primitive-0:sky-dome:sky-dome, primitive-5:harbour:harbour, primitive-6:far-city:far-city) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an unverified custom or graph material participant (3: primitive-0:sky-dome:sky-dome, primitive-6:far-city:far-city, primitive-79:dropoff-beacon:dropoff-beacon) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "DEPTH_ALPHA_MASK_DEGRADED: \"primitive-71:car-beams:car-beams\" uses a masked depth contract this device cannot reproduce (DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED); it casts as an opaque caster.",
+        "The resource http://127.0.0.1:51959/aura-assets/gcCourier.aa7be1bd.glb was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-slingshot-siege",
+      "label": "Slingshot Siege",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-slingshot-siege/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 91,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 7306.7,
+      "warmTtffMs": 4647.6,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; sky node; custom material; effect \"flipbook-sprite\"; effect \"depth-of-field\"; effect \"contact-shadows\"; effect \"bloom\"; effect \"ambient-occlusion\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 22,
+            "stall": 8,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 3,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 136.8,
+        "stdLuma": 47.2,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 96.53,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an unverified custom or graph material participant (1: primitive-4:stage-ocean:stage-ocean) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an unverified custom or graph material participant (3: primitive-4:stage-ocean:stage-ocean, primitive-27:sling-band-l:sling-band-l, primitive-28:sling-band-r:sling-band-r); an unverified material or geometry participant (1: primitive-17:siege-level-sign-0:siege-level-sign-0) are outside the contact shadow depth and receive the mask of the surface behind them."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-bank-shot",
+      "label": "Bank Shot",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-bank-shot/index.html?backend=auto",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 118,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 33.3,
+      "coldTtffMs": 3344.8,
+      "warmTtffMs": 3035.7,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: backend auto; transparent material; hdri environment; effect \"ambient-occlusion\"; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 1,
+            "stall": 9,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 5,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 33.74,
+        "stdLuma": 59.02,
+        "nonBlackPct": 61.17,
+        "diffFromCornerPct": 47.96,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_LIGHTS_UNSUPPORTED: only the shadow-casting sun is marched. Additional shadowed lights retain their shadow maps.",
+        "[prd02.contactShadows] effects.contactShadows() has no visible effect: the scene has no shadow-casting directional light. The mask darkens the sun's light only; add a directional light with shadow: true."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-cross-hop",
+      "label": "Cross Hop",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-cross-hop/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 178,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 33.4,
+      "coldTtffMs": 2829.4,
+      "warmTtffMs": 2024.9,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; sky node; effect \"anti-alias\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"vignette\"; effect \"particles\"; custom material; effect \"flipbook-sprite\"; transparent material; effect \"lightCone\"; transmission material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 14,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 1,
+            "notOfferedPending": 1,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 94.79,
+        "stdLuma": 38.56,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 98.52,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (1: primitive-21:player-hop-ring:player-hop-ring); an unverified custom or graph material participant (2: primitive-27:sun-shade:sun-shade, primitive-30:v-water:v-water) are outside the contact shadow depth and receive the mask of the surface behind them."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-aura-diamond-3d",
+      "label": "Aura Diamond 3D",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-aura-diamond-3d/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 314,
+      "medianFps": 30,
+      "rafMedianMs": 33.3,
+      "rafP95Ms": 50.1,
+      "coldTtffMs": 5318.6,
+      "warmTtffMs": 6627,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; effect \"ambient-occlusion\"; effect \"bloom\"; sky node; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"vignette\"; effect \"film-grain\"; custom material; transparent material; effect \"flipbook-sprite\"; effect \"particles\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "off",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": []
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 83.74,
+        "stdLuma": 40.17,
+        "nonBlackPct": 99.99,
+        "diffFromCornerPct": 96.58,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (1: primitive-140:zone-frame:zone-frame); an unverified custom or graph material participant (1: primitive-76:harbor-water:harbor-water); an unverified material or geometry participant (1: primitive-12:wall-park-name:wall-park-name) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (1: primitive-140:zone-frame:zone-frame); an unverified custom or graph material participant (1: primitive-76:harbor-water:harbor-water) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (1: primitive-140:zone-frame:zone-frame); an unverified material or geometry participant (1: primitive-12:wall-park-name:wall-park-name) are outside the contact shadow depth and receive the mask of the surface behind them."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-bunker-zero",
+      "label": "Bunker Zero",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-bunker-zero/index.html",
+      "source": "marketing/dist",
+      "readyState": "error",
+      "warmReadyState": "error",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 0,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 28113.1,
+      "warmTtffMs": 28289.3,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; transparent material; transmission material; custom material; effect \"lightCone\"; effect \"flipbook-sprite\"; effect \"trail\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"chromatic-aberration\"; effect \"screen-space-reflections\"; effect \"vignette\"; effect \"film-grain\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 0,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 1,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 8.86,
+        "stdLuma": 14.33,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 98.42,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [
+          "Cannot read properties of null (reading 'addEventListener')"
+        ],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [
+          "Cannot read properties of null (reading 'addEventListener')"
+        ],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 2,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_LIGHTS_UNSUPPORTED: only the shadow-casting sun is marched. Additional shadowed lights retain their shadow maps.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (44: primitive-4:f0 wall contact shade:f0 wall contact shade, primitive-40:f0 patrol-drone rotor 0 blur:f0 patrol-drone rotor 0 blur, primitive-44:f0 patrol-drone rotor 1 blur:f0 patrol-drone rotor 1 blur); an unverified custom or graph material participant (9: primitive-34:f0 exit containment field:f0 exit containment field, primitive-60:f1 cellar flood shimmer:f1 cellar flood shimmer, primitive-88:"
+      ],
+      "zeroErrors": false,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-silt-and-signal-port",
+      "label": "Silt & Signal",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-silt-and-signal-port/index.html",
+      "source": "marketing/dist",
+      "readyState": "error",
+      "warmReadyState": "error",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgl2",
+      "warmBackend": "webgl2",
+      "drawCalls": 0,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 2674.2,
+      "warmTtffMs": 2409.4,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"volumetric-fog\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"film-grain\"; effect \"motion-blur\"; custom material; transparent material; effect \"flipbook-sprite\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": []
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 22.47,
+        "stdLuma": 9.45,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 2.66,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [
+          "[aura3d] RENDERER_MOUNT_FAILED: Error: StaticInstanceBatch \"static-instance-batch-10\" has been disposed Nothing will draw. The same text is in app.diagnostics().errors; pass strict: true to make app.ready() reject."
+        ],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [
+          "Error: StaticInstanceBatch \"static-instance-batch-10\" has been disposed"
+        ],
+        "warmConsole": [
+          "[aura3d] RENDERER_MOUNT_FAILED: Error: StaticInstanceBatch \"static-instance-batch-10\" has been disposed Nothing will draw. The same text is in app.diagnostics().errors; pass strict: true to make app.ready() reject."
+        ],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 4,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [],
+      "zeroErrors": false,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-aura-links-3d",
+      "label": "Aura Links 3D",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-aura-links-3d/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 91,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 33.4,
+      "coldTtffMs": 7527.4,
+      "warmTtffMs": 6793.6,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; effect \"ambient-occlusion\"; effect \"bloom\"; transparent material; water node; effect \"flipbook-sprite\"; effect \"depth-of-field\"; effect \"contact-shadows\"; effect \"vignette\"; sky node; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 9,
+            "stall": 27,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 3,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 107.47,
+        "stdLuma": 39.99,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 91,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (2: primitive-21:course-surface-marks:course-surface-marks, primitive-34:aim-line:aim-line); shader feature prd10.wind (5: prd10.wind:actor-0:mesh-0:linksIdolClumpDunes:geometry_0:geometry_0, prd10.wind:actor-6:mesh-0:tree-batch-0:node-0:mesh-0, prd10.wind:actor-7:mesh-0:tree-batch-1:node-0:mesh-0) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (27: primitive-33:ball-marker:ball-marker, primitive-53:read-arrow-0:read-arrow-0, primitive-54:read-arrow-1:read-arrow-1); an unverified material or geometry participant (1: primitive-93:sdf-text:custom); shader feature prd10.wind (5: prd10.wind:actor-0:mesh-0:linksIdolClumpDunes:geometry_0:geometry_0, prd10.wind:actor-6:mesh-0:tree-batch-0:node-0:mesh-0, prd10.wind:actor-7:mesh-0:tree-batch-1:node-",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with shader feature prd10.wind (5: prd10.wind:actor-0:mesh-0:linksIdolClumpDunes:geometry_0:geometry_0, prd10.wind:actor-6:mesh-0:tree-batch-0:node-0:mesh-0, prd10.wind:actor-7:mesh-0:tree-batch-1:node-0:mesh-0) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an independent model-view-projection matrix (4: primitive-27:flagstick material 0:flagstick material 0, primitive-28:flagstick material 1:flagstick material 1, primitive-29:flagstick material 2:flagstick material 2); shader feature prd10.wind (5: prd10.wind:actor-0:mesh-0:linksIdolClumpDunes:geometry_0:geometry_0, prd10.wind:actor-6:mesh-0:tree-batch-0:node-0:mesh-0, prd10.wind:actor-7:mesh-0:tree-batch-1:node-0:mesh-0) are outside"
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-heatsink-port",
+      "label": "Heatsink",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-heatsink-port/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 156,
+      "medianFps": 30,
+      "rafMedianMs": 33.3,
+      "rafP95Ms": 33.4,
+      "coldTtffMs": 9786.9,
+      "warmTtffMs": 9047.4,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; custom material; hdri environment; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"ambient-occlusion\"; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"motion-blur\"; effect \"chromatic-aberration\"; effect \"film-grain\"; effect \"god-rays\"; lensflare node; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 55,
+            "stall": 25,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 6,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 44.53,
+        "stdLuma": 26.87,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 89.07,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an unverified custom or graph material participant (78: primitive-0:road:road, primitive-1:median-cliff:median-cliff, primitive-2:dividers:dividers) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with an independent model-view-projection matrix (6: primitive-116:drone-rotor-0 material 0:drone-rotor-0 material 0, primitive-117:drone-rotor-0 material 1:drone-rotor-0 material 1, primitive-118:drone-rotor-0 material 2:drone-rotor-0 material 2); an unverified custom or graph material participant (18: primitive-0:road:road, primitive-1:median-cliff:median-cliff, primitive-2:dividers:dividers) are outside the contact shadow depth and r",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (4: sun-flare flare element 0, sun-flare flare element 1, sun-flare flare element 2); an unverified custom or graph material participant (18: primitive-0:road:road, primitive-1:median-cliff:median-cliff, primitive-2:dividers:dividers) are outside the contact shadow depth and receive the mask of the surface behind them."
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "showcase-strange-orbit-port",
+      "label": "Strange Orbit",
+      "category": "flagship-showcase",
+      "path": "/apps/showcase-strange-orbit-port/index.html",
+      "source": "marketing/dist",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgpu",
+      "warmBackend": "webgpu",
+      "drawCalls": 180,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 2619.3,
+      "warmTtffMs": 3452,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"screen-space-reflections\"; effect \"film-grain\"; effect \"chromatic-aberration\"; effect \"motion-blur\"; custom material; sky node; lensflare node; transparent material; effect \"flipbook-sprite\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 7,
+            "stall": 6,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 6,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 96.58,
+        "stdLuma": 49.66,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 98.45,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [
+        "[aura3d] environment probe not ready; rendering with the neutral floor (Environment scene capture requires float color buffers (EXT_color_buffer_float); use neutral()/prebaked probes instead)",
+        "DEPTH_ALPHA_MASK_DEGRADED: \"primitive-9:stars:stars\" uses a masked depth contract this device cannot reproduce (DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED); it casts as an opaque caster.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (13: primitive-32:resonance-crystals-batched material 1:resonance-crystals-batched material 1, primitive-59:rider-0-blurF:rider-0-blurF, primitive-60:rider-0-blurR:rider-0-blurR); an unverified custom or graph material participant (10: primitive-0:track:track, primitive-1:rails:rails, primitive-3:ramps:ramps) are outside the contact shadow depth and receive the mask of the surface behind them.",
+        "[prd02.contactShadows] CONTACT_SHADOW_PARTIAL: participants with a material depth or blend state (1: primitive-32:resonance-crystals-batched material 1:resonance-crystals-batched material 1); an independent model-view-projection matrix (8: actor-15:mesh-0:cgBikeMotoSol:geometry_0:geometry_0, actor-16:mesh-0:cgBikeWheelWide:geometry_0:geometry_0, actor-17:mesh-0:cgBikeWheelWide:geometry_0:geometry_0); an unverified custom or graph material participant (12: primitive-0:track:track, primitive-1:rai"
+      ],
+      "zeroErrors": true,
+      "zero404s": true
+    },
+    {
+      "slug": "tsl-compute-stage-demo",
+      "label": "TSL Compute Stage Demo",
+      "category": "flagship-example",
+      "path": "/examples/tsl-compute-stage-demo/index.html",
+      "source": "examples-temp-vite-build",
+      "readyState": "ready",
+      "warmReadyState": "ready",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "webgpuAvailable": true,
+      "webgpuVendor": "apple",
+      "webgpuArchitecture": "metal-3",
+      "backend": "webgl2",
+      "warmBackend": "webgl2",
+      "drawCalls": 24,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "rafP95Ms": 16.8,
+      "coldTtffMs": 414.5,
+      "warmTtffMs": 355.4,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: custom material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "off"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": true,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": true,
+        "grade": true,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 5,
+            "stall": 0,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 2,
+            "notOfferedPending": 1,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 12.31,
+        "stdLuma": 23.58,
+        "nonBlackPct": 99.86,
+        "diffFromCornerPct": 14.78,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "http404s": [],
+        "diag": [],
+        "warmConsole": [],
+        "warmPage": [],
+        "warmHttp": [],
+        "warmHttp404s": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "warnings": [],
+      "zeroErrors": true,
+      "zero404s": true
+    }
+  ]
+}

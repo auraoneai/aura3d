@@ -218,12 +218,20 @@ type GraphDepthMaterial = Material & {
   readonly graphRequiresWebGPU?: boolean;
   readonly graphStorageBindings?: (pass: "forward" | "depth") => readonly NativeStorageBinding[];
   readonly graphSkinningDepthShaderKeys?: { readonly four: string; readonly eight: string };
-  readonly graphSkinningVariant?: (influences: 4 | 8, first: "float" | "uint" | "sint", second: "float" | "uint" | "sint", pass: "forward" | "depth") => string | undefined;
+  readonly graphSkinningDistanceShaderKeys?: { readonly four: string; readonly eight: string };
+  readonly graphSkinningVariant?: (influences: 4 | 8, first: "float" | "uint" | "sint", second: "float" | "uint" | "sint", pass: "forward" | "depth" | "distance") => string | undefined;
 };
 
-function graphSkinningDepthKey(source: RenderItem, material: GraphDepthMaterial, inputs: readonly [GraphJointInput, GraphJointInput]): string {
+function graphSkinningDepthKey(source: RenderItem, material: GraphDepthMaterial, inputs: readonly [GraphJointInput, GraphJointInput], point = false): string {
   const influences = source.skinning!.extraInfluences ? 8 : 4;
-  const key = material.graphSkinningVariant?.(influences, inputs[0], inputs[1], "depth")
+  const distanceKey = point
+    ? (material.graphSkinningVariant?.(influences, inputs[0], inputs[1], "distance")
+      ?? (inputs[0] === "float" && inputs[1] === "float"
+        ? (influences === 8 ? material.graphSkinningDistanceShaderKeys?.eight : material.graphSkinningDistanceShaderKeys?.four)
+        : undefined))
+    : undefined;
+  const key = distanceKey
+    ?? material.graphSkinningVariant?.(influences, inputs[0], inputs[1], "depth")
     ?? (inputs[0] === "float" && inputs[1] === "float"
       ? (influences === 8 ? material.graphSkinningDepthShaderKeys?.eight : material.graphSkinningDepthShaderKeys?.four)
       : undefined);
@@ -705,26 +713,16 @@ function snapshotDepthGeometry(geometry: Geometry): Geometry {
 }
 
 function sameNumbers(current: ArrayLike<number> | undefined, snapshot: ArrayLike<number> | undefined): boolean {
-  if (current === undefined || snapshot === undefined) return current === undefined && snapshot === undefined;
+  if (current === snapshot) return true;
+  if (current === undefined || snapshot === undefined) return false;
   const len = snapshot.length;
   if (current.length !== len) return false;
-  if (current instanceof Float32Array && snapshot instanceof Float32Array && (current.byteOffset & 3) === 0 && (snapshot.byteOffset & 3) === 0) {
-    const cu = new Uint32Array(current.buffer, current.byteOffset, len);
-    const su = new Uint32Array(snapshot.buffer, snapshot.byteOffset, len);
-    for (let index = 0; index < len; index += 1) {
-      if (cu[index] !== su[index]) {
-        const a = current[index]!, b = snapshot[index]!;
-        if (a === a || b === b) return false;
-      }
-    }
-    return true;
-  }
   for (let index = 0; index < len; index += 1) {
     const a = current[index]!;
     const b = snapshot[index]!;
     if (a !== b) {
       if (a === a || b === b) return false;
-    } else if (a === 0 && !Object.is(a, b)) {
+    } else if (a === 0 && 1 / a !== 1 / b) {
       return false;
     }
   }
@@ -735,9 +733,53 @@ function recursiveMaterialParameters(material: Material | MaterialInstance): Rea
   return material.parameterSnapshot();
 }
 
+interface CasterValidityRecord {
+  library: ShaderLibrary;
+  epoch: number;
+  epochCheck: () => boolean;
+  geometry: RenderItem["geometry"] | undefined;
+  shadowGeometry: RenderItem["shadowGeometry"] | undefined;
+  material: RenderItem["material"] | undefined;
+  geometryValid: () => boolean;
+  shadowValid: () => boolean;
+  materialValid: () => boolean;
+  customKey: string | undefined;
+  pointKey: string | undefined;
+  distanceSource: ReturnType<ShaderLibrary["get"]> | undefined;
+  customSource: ReturnType<ShaderLibrary["get"]> | undefined;
+  customVertex: string | undefined;
+  customFragment: string | undefined;
+  customMarker: unknown;
+  snapModel: Float32Array | number[] | undefined;
+  snapGeometry: Float32Array | number[] | undefined;
+  snapNormal: Float32Array | number[] | undefined;
+  snapMvp: Float32Array | number[] | undefined;
+  staticInstBatch: ReturnType<typeof staticInstanceBatchFor>;
+  immutableStaticInst: boolean;
+  snapBatchRevision: number;
+  snapInstTransformsRef: RenderItem["instanceTransforms"];
+  immutableStaticColors: boolean;
+  snapInstColorsRef: RenderItem["instanceColors"];
+  snapInstTransforms: Float32Array | number[] | undefined;
+  snapInstColors: Float32Array | number[] | undefined;
+  snapMorphWeights: Float32Array | number[] | undefined;
+  snapSkinMatrices: Float32Array | number[] | undefined;
+  skin: RenderItem["skinning"];
+  morphTargets: RenderItem["morphTargets"];
+  jointCount: number | undefined;
+  extraInfluences: boolean | undefined;
+  targetRefs: ReadonlyArray<readonly [unknown, unknown, unknown, unknown]> | undefined;
+  instanceCount: number | undefined;
+  label: string | undefined;
+  hasRange: boolean;
+  rangeStart: number;
+  rangeCount: number;
+  readonly check: () => boolean;
+}
+
 const geometryValidityMemo = new WeakMap<Geometry, () => boolean>();
 const materialValidityMemo = new WeakMap<NonNullable<RenderItem["material"]>, () => boolean>();
-const casterValidityMemo = new WeakMap<RenderItem, { readonly library: ShaderLibrary; readonly check: () => boolean }>();
+const casterValidityMemo = new WeakMap<RenderItem, CasterValidityRecord>();
 
 function captureGeometryValidity(geometry: Geometry | undefined): () => boolean {
   if (!geometry) return () => true;
@@ -839,14 +881,29 @@ function captureMaterialValidity(material: RenderItem["material"]): () => boolea
   return check;
 }
 
-function cloneNumberArraySnapshot(value: ArrayLike<number> | undefined): Float32Array | number[] | undefined {
+function copyNumberArraySnapshot(
+  value: ArrayLike<number> | undefined,
+  reuse: Float32Array | number[] | undefined
+): Float32Array | number[] | undefined {
   if (value === undefined) return undefined;
-  return value instanceof Float32Array ? value.slice() : Array.from(value);
+  if (value instanceof Float32Array) {
+    if (reuse instanceof Float32Array && reuse.length === value.length) {
+      reuse.set(value);
+      return reuse;
+    }
+    return value.slice();
+  }
+  const len = value.length;
+  if (Array.isArray(reuse) && reuse.length === len) {
+    for (let i = 0; i < len; i += 1) reuse[i] = value[i]!;
+    return reuse;
+  }
+  return Array.from(value);
 }
 
 function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () => boolean {
-  const cached = casterValidityMemo.get(source);
-  if (cached && cached.library === library && cached.check()) return cached.check;
+  let rec = casterValidityMemo.get(source);
+  if (rec && rec.library === library && rec.check()) return rec.epochCheck;
   const geometry = source.geometry, shadowGeometry = source.shadowGeometry, material = source.material;
   const geometryValid = captureGeometryValidity(geometry), shadowValid = captureGeometryValidity(shadowGeometry);
   const materialValid = captureMaterialValidity(material);
@@ -855,10 +912,6 @@ function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () =
   const distanceSource = pointKey && pointKey !== customKey ? library.get(pointKey) : undefined;
   const customSource = customKey ? library.get(customKey) : undefined;
   const customVertex = customSource?.vertex, customFragment = customSource?.fragment, customMarker = customSource?.marker;
-  const snapModel = cloneNumberArraySnapshot(source.modelMatrix);
-  const snapGeometry = cloneNumberArraySnapshot(source.geometryMatrix);
-  const snapNormal = cloneNumberArraySnapshot(source.normalMatrix);
-  const snapMvp = cloneNumberArraySnapshot(source.modelViewProjectionMatrix);
   const staticInstBatch = staticInstanceBatchFor(source.instanceTransforms);
   const immutableStaticInst = Boolean(
     staticInstBatch &&
@@ -873,48 +926,112 @@ function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () =
     staticInstBatch!.colors === source.instanceColors
   );
   const snapInstColorsRef = immutableStaticColors ? source.instanceColors : undefined;
-  const snapInstTransforms = immutableStaticInst ? undefined : cloneNumberArraySnapshot(source.instanceTransforms);
-  const snapInstColors = immutableStaticColors ? undefined : cloneNumberArraySnapshot(source.instanceColors);
-  const snapMorphWeights = cloneNumberArraySnapshot(source.morphWeights);
-  const snapSkinMatrices = cloneNumberArraySnapshot(source.skinning?.matrices);
   const skin = source.skinning, morphTargets = source.morphTargets;
   const jointCount = skin?.jointCount, extraInfluences = skin?.extraInfluences;
   const targetRefs = morphTargets?.map((target) => [target, target.positions, target.normals, target.tangents] as const);
-  const instanceCount = source.instanceCount, label = source.label;
-  const range = source.drawRange && { start: source.drawRange.start, count: source.drawRange.count };
-  const check = () => {
-    if (source.geometry !== geometry || source.shadowGeometry !== shadowGeometry || source.material !== material
-      || customDepthShaderKeyOf(source.material) !== customKey
-      || customDepthShaderKeyOf(source.material, true) !== pointKey
-      || (distanceSource && library.get(pointKey!) !== distanceSource)
-      || (customKey && (library.get(customKey) !== customSource || customSource?.vertex !== customVertex
-        || customSource.fragment !== customFragment || customSource.marker !== customMarker))
-      || source.skinning !== skin || source.morphTargets !== morphTargets || source.instanceCount !== instanceCount || source.label !== label
-      || (range ? source.drawRange?.start !== range.start || source.drawRange.count !== range.count : source.drawRange !== undefined)
-      || (skin && (source.skinning?.jointCount !== jointCount || source.skinning.extraInfluences !== extraInfluences))) return false;
-    if (targetRefs) {
-      if (morphTargets?.length !== targetRefs.length) return false;
-      for (let i = 0; i < targetRefs.length; i += 1) {
-        const ref = targetRefs[i]!, t = morphTargets[i];
-        if (t !== ref[0] || t.positions !== ref[1] || t.normals !== ref[2] || t.tangents !== ref[3]) return false;
+  const range = source.drawRange;
+  if (!rec) {
+    const created: CasterValidityRecord = {
+      library,
+      epoch: 1,
+      epochCheck: () => false,
+      geometry, shadowGeometry, material, geometryValid, shadowValid, materialValid,
+      customKey, pointKey, distanceSource, customSource, customVertex, customFragment, customMarker,
+      snapModel: copyNumberArraySnapshot(source.modelMatrix, undefined),
+      snapGeometry: copyNumberArraySnapshot(source.geometryMatrix, undefined),
+      snapNormal: copyNumberArraySnapshot(source.normalMatrix, undefined),
+      snapMvp: copyNumberArraySnapshot(source.modelViewProjectionMatrix, undefined),
+      staticInstBatch, immutableStaticInst, snapBatchRevision, snapInstTransformsRef,
+      immutableStaticColors, snapInstColorsRef,
+      snapInstTransforms: immutableStaticInst ? undefined : copyNumberArraySnapshot(source.instanceTransforms, undefined),
+      snapInstColors: immutableStaticColors ? undefined : copyNumberArraySnapshot(source.instanceColors, undefined),
+      snapMorphWeights: copyNumberArraySnapshot(source.morphWeights, undefined),
+      snapSkinMatrices: copyNumberArraySnapshot(source.skinning?.matrices, undefined),
+      skin, morphTargets, jointCount, extraInfluences, targetRefs,
+      instanceCount: source.instanceCount, label: source.label,
+      hasRange: range !== undefined, rangeStart: range?.start ?? 0, rangeCount: range?.count ?? 0,
+      check: () => {
+        if (source.geometry !== created.geometry || source.shadowGeometry !== created.shadowGeometry || source.material !== created.material
+          || customDepthShaderKeyOf(source.material) !== created.customKey
+          || customDepthShaderKeyOf(source.material, true) !== created.pointKey
+          || (created.distanceSource && created.library.get(created.pointKey!) !== created.distanceSource)
+          || (created.customKey && (created.library.get(created.customKey) !== created.customSource || created.customSource?.vertex !== created.customVertex
+            || created.customSource.fragment !== created.customFragment || created.customSource.marker !== created.customMarker))
+          || source.skinning !== created.skin || source.morphTargets !== created.morphTargets
+          || source.instanceCount !== created.instanceCount || source.label !== created.label
+          || (created.hasRange ? source.drawRange?.start !== created.rangeStart || source.drawRange.count !== created.rangeCount : source.drawRange !== undefined)
+          || (created.skin && (source.skinning?.jointCount !== created.jointCount || source.skinning?.extraInfluences !== created.extraInfluences))) return false;
+        const refs = created.targetRefs;
+        if (refs) {
+          if (created.morphTargets?.length !== refs.length) return false;
+          for (let i = 0; i < refs.length; i += 1) {
+            const ref = refs[i]!, t = created.morphTargets[i];
+            if (t !== ref[0] || t.positions !== ref[1] || t.normals !== ref[2] || t.tangents !== ref[3]) return false;
+          }
+        }
+        return sameNumbers(source.modelMatrix, created.snapModel)
+          && sameNumbers(source.geometryMatrix, created.snapGeometry)
+          && sameNumbers(source.normalMatrix, created.snapNormal)
+          && sameNumbers(source.modelViewProjectionMatrix, created.snapMvp)
+          && (created.immutableStaticInst
+            ? source.instanceTransforms === created.snapInstTransformsRef && !created.staticInstBatch!.disposed && created.staticInstBatch!.sourceRevision === created.snapBatchRevision
+            : sameNumbers(source.instanceTransforms, created.snapInstTransforms))
+          && (created.immutableStaticColors
+            ? source.instanceColors === created.snapInstColorsRef
+            : sameNumbers(source.instanceColors, created.snapInstColors))
+          && sameNumbers(source.morphWeights, created.snapMorphWeights)
+          && sameNumbers(source.skinning?.matrices, created.snapSkinMatrices)
+          && created.geometryValid() && created.shadowValid() && created.materialValid();
       }
-    }
-    return sameNumbers(source.modelMatrix, snapModel)
-      && sameNumbers(source.geometryMatrix, snapGeometry)
-      && sameNumbers(source.normalMatrix, snapNormal)
-      && sameNumbers(source.modelViewProjectionMatrix, snapMvp)
-      && (immutableStaticInst
-        ? source.instanceTransforms === snapInstTransformsRef && !staticInstBatch!.disposed && staticInstBatch!.sourceRevision === snapBatchRevision
-        : sameNumbers(source.instanceTransforms, snapInstTransforms))
-      && (immutableStaticColors
-        ? source.instanceColors === snapInstColorsRef
-        : sameNumbers(source.instanceColors, snapInstColors))
-      && sameNumbers(source.morphWeights, snapMorphWeights)
-      && sameNumbers(source.skinning?.matrices, snapSkinMatrices)
-      && geometryValid() && shadowValid() && materialValid();
-  };
-  casterValidityMemo.set(source, { library, check });
-  return check;
+    };
+    const captured = created.epoch;
+    created.epochCheck = () => created.epoch === captured && created.check();
+    casterValidityMemo.set(source, created);
+    return created.epochCheck;
+  }
+  rec.library = library;
+  rec.epoch += 1;
+  rec.geometry = geometry;
+  rec.shadowGeometry = shadowGeometry;
+  rec.material = material;
+  rec.geometryValid = geometryValid;
+  rec.shadowValid = shadowValid;
+  rec.materialValid = materialValid;
+  rec.customKey = customKey;
+  rec.pointKey = pointKey;
+  rec.distanceSource = distanceSource;
+  rec.customSource = customSource;
+  rec.customVertex = customVertex;
+  rec.customFragment = customFragment;
+  rec.customMarker = customMarker;
+  rec.snapModel = copyNumberArraySnapshot(source.modelMatrix, rec.snapModel);
+  rec.snapGeometry = copyNumberArraySnapshot(source.geometryMatrix, rec.snapGeometry);
+  rec.snapNormal = copyNumberArraySnapshot(source.normalMatrix, rec.snapNormal);
+  rec.snapMvp = copyNumberArraySnapshot(source.modelViewProjectionMatrix, rec.snapMvp);
+  rec.staticInstBatch = staticInstBatch;
+  rec.immutableStaticInst = immutableStaticInst;
+  rec.snapBatchRevision = snapBatchRevision;
+  rec.snapInstTransformsRef = snapInstTransformsRef;
+  rec.immutableStaticColors = immutableStaticColors;
+  rec.snapInstColorsRef = snapInstColorsRef;
+  rec.snapInstTransforms = immutableStaticInst ? undefined : copyNumberArraySnapshot(source.instanceTransforms, rec.snapInstTransforms);
+  rec.snapInstColors = immutableStaticColors ? undefined : copyNumberArraySnapshot(source.instanceColors, rec.snapInstColors);
+  rec.snapMorphWeights = copyNumberArraySnapshot(source.morphWeights, rec.snapMorphWeights);
+  rec.snapSkinMatrices = copyNumberArraySnapshot(source.skinning?.matrices, rec.snapSkinMatrices);
+  rec.skin = skin;
+  rec.morphTargets = morphTargets;
+  rec.jointCount = jointCount;
+  rec.extraInfluences = extraInfluences;
+  rec.targetRefs = targetRefs;
+  rec.instanceCount = source.instanceCount;
+  rec.label = source.label;
+  rec.hasRange = range !== undefined;
+  rec.rangeStart = range?.start ?? 0;
+  rec.rangeCount = range?.count ?? 0;
+  const captured = rec.epoch;
+  const targetRec = rec;
+  rec.epochCheck = () => targetRec.epoch === captured && targetRec.check();
+  return rec.epochCheck;
 }
 
 function captureDepthOptionsValidity(options: DepthPassOptions): () => boolean {
@@ -1421,7 +1538,7 @@ export class DepthPass extends BaseRenderPass {
     if (source.skinning && (graphMaterial?.graphMaterial || graphMaterial?.graphSkinningDepthShaderKeys) && !sourceBase?.disposed) {
       const inputs = graphDepthJointInputs(source, device);
       validateGraphDepthSkinning(source);
-      customKey = graphSkinningDepthKey(source, graphMaterial, inputs);
+      customKey = graphSkinningDepthKey(source, graphMaterial, inputs, !!this.options.shadowPoint);
     }
     if (clip.groups.length > 0 && (graphMaterial?.graphMaterial || (sourceBase instanceof PortableShaderMaterial && sourceBase.pairedClipping))
       && (!PortableShaderMaterial.hasGraphClippingContract(graphMaterial)
@@ -1814,7 +1931,7 @@ export class DepthPass extends BaseRenderPass {
       if (position.length !== 3 || position.some((value) => !Number.isFinite(value))) {
         throw new RenderDeviceError("Depth pass camera position must be a finite vec3", "DEPTH_CAMERA_CONTRACT", { label: caster.label, cameraPosition: [...position] });
       }
-      shared.set("u_cameraPosition", [...position]);
+      shared.set("u_cameraPosition", new Float32Array(position));
     }
     set("u_time", this.options.timeSeconds ?? 0);
     set("u_resolution", [this.frameSize[0], this.frameSize[1]]);

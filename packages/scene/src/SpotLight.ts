@@ -1,5 +1,6 @@
 import { ValidationError } from "@aura3d/core";
 import { Light } from "./Light.js";
+import { SpotLightShadow } from "./LightShadow.js";
 
 /**
  * A cone of light shining along the node's local -Z axis. `angle` is measured in radians from that axis
@@ -21,6 +22,7 @@ import { Light } from "./Light.js";
  * ```
  */
 export class SpotLight extends Light {
+  override readonly shadow: SpotLightShadow;
   private currentAngle = Math.PI / 4;
   private currentPenumbra = 0;
   private currentRange = 10;
@@ -28,6 +30,7 @@ export class SpotLight extends Light {
 
   constructor(name = "SpotLight", id?: string) {
     super("spot", name, id);
+    this.shadow = new SpotLightShadow();
   }
 
   get angle(): number {

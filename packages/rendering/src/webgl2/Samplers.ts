@@ -183,7 +183,11 @@ export class WebGL2SamplerRegistry {
     }
     this.bindTextureForUnit(textureUnit, target, handle);
     const samplerHandle = this.getSamplerHandle(effectiveSampler, target, binding.texture ?? undefined, (effectiveSampler.compareFunction ?? effectiveSampler.compare) !== undefined);
-    this.host.stateCache.bindSampler(textureUnit, samplerHandle, () => this.host.gl.bindSampler(textureUnit, samplerHandle));
+    if (this.host.stateCache.bindSamplerGl) {
+      this.host.stateCache.bindSamplerGl(textureUnit, samplerHandle, this.host.gl);
+    } else {
+      this.host.stateCache.bindSampler(textureUnit, samplerHandle, () => this.host.gl.bindSampler(textureUnit, samplerHandle));
+    }
     if (uploadUnit) this.host.gl.uniform1i(location, textureUnit);
   }
 
@@ -198,7 +202,11 @@ export class WebGL2SamplerRegistry {
 
   activateTextureUnit(textureUnit: number): void {
     if (this.activeTextureUnitIndex === textureUnit) return;
-    this.host.stateCache.activeTexture(textureUnit, () => this.host.gl.activeTexture(this.host.gl.TEXTURE0 + textureUnit));
+    if (this.host.stateCache.activeTextureGl) {
+      this.host.stateCache.activeTextureGl(textureUnit, this.host.gl);
+    } else {
+      this.host.stateCache.activeTexture(textureUnit, () => this.host.gl.activeTexture(this.host.gl.TEXTURE0 + textureUnit));
+    }
     this.activeTextureUnitIndex = textureUnit;
   }
 
@@ -206,7 +214,11 @@ export class WebGL2SamplerRegistry {
     const key = textureUnit * 0x10000 + target;
     if (this.textureUnitBindings.get(key) === handle) return;
     this.activateTextureUnit(textureUnit);
-    this.host.stateCache.bindTexture(target, handle, () => this.host.gl.bindTexture(target, handle));
+    if (this.host.stateCache.bindTextureGl) {
+      this.host.stateCache.bindTextureGl(target, handle, this.host.gl);
+    } else {
+      this.host.stateCache.bindTexture(target, handle, () => this.host.gl.bindTexture(target, handle));
+    }
     this.textureUnitBindings.set(key, handle);
     this.host.counters.textureBindCount += 1;
   }

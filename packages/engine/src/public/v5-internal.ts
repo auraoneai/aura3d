@@ -25,15 +25,15 @@ export function createGame<TCue extends string, TEvent extends string>(
 }
 export { resolveQrFlags } from "../contracts/flags.js";
 export { StubTimeController } from "../contracts/time.js";
-export { normalizeSceneSnapshot } from "../agent-api/sceneMath.js";
+export { normalizeSceneSnapshot } from "../agent-api/nodes/normalizeSceneSnapshot.js";
 export { instances } from "../agent-api/nodes/instances.js";
-export { material } from "../agent-api/nodes/material.js";
+export { material } from "../agent-api/nodes/materialTslBridge.js";
 export { scene } from "../agent-api/nodes/scene.js";
 export { bindFeelSound } from "../agent-api/feel/bindFeelSound.js";
 export { createFixedStepLoop } from "../qa/fixedStepLoop.js";
 export { createGameAudio } from "../game/GameAudio.js";
 export { createCountedRng } from "../qa/countedRng.js";
-export { texture } from "../agent-api/nodes/texture.js";
+export { texture } from "../agent-api/nodes/shims/texture.js";
 
 export type { QrFlagInput } from "../contracts/flags.js";
 export type { AuraTimeController } from "../contracts/time.js";

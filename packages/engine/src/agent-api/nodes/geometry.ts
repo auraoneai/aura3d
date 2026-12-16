@@ -28,16 +28,26 @@ import {
   normalizeGeometryAttributes
 } from "../RootGeometry.js";
 import { wireframeFromGeometry } from "../geometry/wireframe.js";
-import { convexParityMesh, edgesParityMesh, type ConvexPointInput, type Geometry } from "@aura3d/rendering";
+import type { Geometry } from "@aura3d/rendering";
+import { convexParityMesh, edgesParityMesh, type ConvexPointInput } from "../geometry/parityMeshesPure.js";
 import { buildUVAtlas } from "../geometry/UVAtlas.js";
 import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
-import { geometry as geometryJSON } from "@aura3d/assets/runtime";
+import type { geometry as GeometryJSONType } from "@aura3d/assets/runtime";
+const GEOMETRY_JSON_LOADERS_KEY = Symbol.for("aura3d.assets.geometryJsonLoaders");
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
 export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
-  load: geometryJSON.load,
-  parse: geometryJSON.parse as (input: unknown) => Geometry,
+  get load(): (typeof GeometryJSONType)["load"] {
+    const loaders = (globalThis as Record<symbol, typeof GeometryJSONType | undefined>)[GEOMETRY_JSON_LOADERS_KEY];
+    if (!loaders) throw new Error("geometry.load requires the full @aura3d/engine asset loader surface.");
+    return loaders.load;
+  },
+  get parse(): (input: unknown) => Geometry {
+    const loaders = (globalThis as Record<symbol, typeof GeometryJSONType | undefined>)[GEOMETRY_JSON_LOADERS_KEY];
+    if (!loaders) throw new Error("geometry.parse requires the full @aura3d/engine asset loader surface.");
+    return loaders.parse as (input: unknown) => Geometry;
+  },
   /**
    * Define a mesh. Named attributes accept packed or interleaved typed data:
    * `itemSize` is the component count, while `stride` and `offset` are in

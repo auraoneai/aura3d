@@ -35,6 +35,8 @@ import {
 export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWebGL2Kernel.js";
 
 const DEFAULT_PHYSICS_ACCESS_KEY = Symbol.for("aura3d.physics.defaultAccess");
+const gPhys = (): PhysicsWorldAccess | undefined =>
+  (globalThis as Record<symbol, PhysicsWorldAccess | undefined>)[DEFAULT_PHYSICS_ACCESS_KEY];
 
 /** Register a custom/synchronous physics world access hook without adding a static import edge to `createAuraApp`. */
 export function registerDefaultPhysicsWorldAccess(access: PhysicsWorldAccess): void {
@@ -47,11 +49,8 @@ function createOnDemandPhysicsAccess(): PhysicsWorldAccess {
   return {
     loadMode: "on-demand",
     preload(): Promise<void> {
-      const registered = (globalThis as Record<symbol, PhysicsWorldAccess | undefined>)[DEFAULT_PHYSICS_ACCESS_KEY];
-      if (registered) {
-        loaded = registered;
-        return registered.preload();
-      }
+      const registered = gPhys();
+      if (registered) return (loaded = registered).preload();
       if (loaded) return loaded.preload();
       if (!pending) {
         pending = import("../../public/legacy-physics-access.js").then(async (mod) => {
@@ -63,9 +62,8 @@ function createOnDemandPhysicsAccess(): PhysicsWorldAccess {
       return pending;
     },
     requireReady(): PhysicsWorldConstructor {
-      const registered = (globalThis as Record<symbol, PhysicsWorldAccess | undefined>)[DEFAULT_PHYSICS_ACCESS_KEY];
-      if (registered) return registered.requireReady();
-      if (loaded) return loaded.requireReady();
+      const active = gPhys() ?? loaded;
+      if (active) return active.requireReady();
       throw new Error("Physics is not preloaded. Await preloadPhysics() before constructing a physics world.");
     }
   };
@@ -91,8 +89,11 @@ let cachedCoreModule: FullCoreModule | undefined;
 let cachedLanesLoaded = false;
 let cachedPhysicsAccess: PhysicsWorldAccess | undefined;
 
-async function loadFullRuntime(needsPhysics: boolean): Promise<{ readonly core: FullCoreModule; readonly physicsAccess: PhysicsWorldAccess }> {
-  const registered = (globalThis as Record<symbol, PhysicsWorldAccess | undefined>)[DEFAULT_PHYSICS_ACCESS_KEY];
+async function loadFullRuntime(
+  needsPhysics: boolean,
+  explicitPhysicsAccess?: PhysicsWorldAccess
+): Promise<{ readonly core: FullCoreModule; readonly physicsAccess: PhysicsWorldAccess }> {
+  const registered = explicitPhysicsAccess ?? gPhys();
   const tasks: [Promise<unknown>, Promise<FullCoreModule>, Promise<PhysicsWorldAccess>] = [
     cachedLanesLoaded ? Promise.resolve() : import("../../lanes/core.js").then(() => { cachedLanesLoaded = true; }),
     cachedCoreModule ? Promise.resolve(cachedCoreModule) : import("./createAuraAppCore.js").then((m) => { cachedCoreModule = m; return m; }),
@@ -219,7 +220,7 @@ const INPUT_FWD_METHODS = S("activeDevice prompt recordedDeviceState");
 const isDeferredHandleMethod = (p: string): boolean => p.startsWith("set") || DEFERRED_HANDLE_EXTRA.has(p);
 const isDeferredQueuedAppMethod = (p: string): boolean => p.startsWith("set") || DEFERRED_QUEUED_APP_EXTRA.has(p);
 const isDeferredUnsubAppMethod = (p: string): boolean => p === "addPostPass" || (p.startsWith("on") && p !== "onFrame");
-const isNsUnsub = (p: string): boolean => p.startsWith("on") || p.startsWith("attach") || p.startsWith("add");
+const isNsUnsub = (p: string): boolean => p === "subscribe" || p.startsWith("on") || p.startsWith("attach") || p.startsWith("add");
 const noop = () => {};
 const EMPTY_LAYERS = new Proxy({ mask: 1, test: () => true }, { get: (t, p) => (p in t ? (t as Record<PropertyKey, unknown>)[p] : noop) });
 const NS_STATIC: Record<string, unknown> = {
@@ -230,7 +231,14 @@ const NS_STATIC: Record<string, unknown> = {
   "atmosphere.state": () => ({ fog: null, sky: null, wetness: 0 }),
   "feel.evidence": () => ({ emitted: 0, executed: {} }),
   "world.raycast": () => [],
-  "loading.snapshot": () => ({ loaded: 0, total: 0, pending: 0, failed: 0, active: false, progress: 1 })
+  "loading.itemsLoaded": 0,
+  "loading.itemsTotal": 0,
+  "loading.itemsFailed": 0,
+  "loading.loading": false,
+  "loading.items": () => [],
+  "loading.snapshot": () => ({ loaded: 0, total: 0, pending: 0, failed: 0, active: false, progress: 1 }),
+  "time.scale": 1,
+  "time.hitStopRemaining": 0
 };
 const isBaseVirtual = (p: string): boolean =>
   DEFERRED_NAMESPACES.has(p) || isDeferredQueuedAppMethod(p) || isDeferredUnsubAppMethod(p)
@@ -242,11 +250,24 @@ const isBaseVirtual = (p: string): boolean =>
  * `nodes`, `post`, `output`, `effects`, `camera`, `atmosphere`, `lighting`, `feel`, `quality`,
  * `xr`, `time`, `world`, `loading`, `pause`, `resume`, `dispose`).
  */
+function mountDeferredCanvas(target: AuraAppTarget): { readonly canvas?: HTMLCanvasElement; readonly created?: HTMLCanvasElement } {
+  const el = target && typeof document !== "undefined" ? (typeof target === "string" ? document.querySelector(target) : target) : null;
+  if (!el || typeof HTMLElement === "undefined" || !(el instanceof HTMLElement)) return {};
+  if (typeof HTMLCanvasElement !== "undefined" && el instanceof HTMLCanvasElement) return { canvas: el };
+  const c = document.createElement("canvas");
+  c.dataset.aura3dCanvas = "true";
+  el.append(c);
+  return { canvas: c, created: c };
+}
+
 function createDeferredFullAuraApp(
   target: AuraAppTarget,
   initialSnapshot: AuraSceneSnapshot,
-  options: AuraCreateAppOptions
+  options: AuraCreateAppOptions,
+  explicitPhysicsAccess?: PhysicsWorldAccess
 ): AuraApp {
+  const { canvas: mountedCanvas, created: createdCanvas } = mountDeferredCanvas(target);
+  const mountTarget: AuraAppTarget = mountedCanvas ?? target;
   let realApp: AuraApp | undefined;
   let disposed = false;
   let bootError: Error | undefined;
@@ -295,6 +316,10 @@ function createDeferredFullAuraApp(
     const fn = obj && typeof obj === "object" ? Reflect.get(obj, method) : undefined;
     return typeof fn === "function" ? (fn as (...a: unknown[]) => unknown).apply(obj, args) : undefined;
   };
+  const boundProp = (obj: object, prop: PropertyKey): unknown => {
+    const v = Reflect.get(obj, prop);
+    return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(obj) : v;
+  };
 
   const nsOf = (mounted: AuraApp | undefined, key: string): Record<string, unknown> | undefined =>
     mounted ? ((mounted as unknown as Record<string, unknown>)[key] as Record<string, unknown> | undefined) : undefined;
@@ -330,10 +355,7 @@ function createDeferredFullAuraApp(
     else if (!disposed) pendingAppCalls.push(bind);
     return new Proxy({}, {
       get(_t, prop) {
-        if (realTarget) {
-          const v = Reflect.get(realTarget, prop);
-          return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(realTarget) : v;
-        }
+        if (realTarget) return boundProp(realTarget, prop);
         if (typeof prop !== "string" || prop === "then") return undefined;
         return (...args: unknown[]) => realTarget ? callOn(realTarget, prop, args) : (queued.push((t) => { callOn(t, prop, args); }), undefined);
       }
@@ -459,10 +481,7 @@ function createDeferredFullAuraApp(
       get(targetObj, prop, receiver) {
         if (Reflect.has(targetObj, prop)) return Reflect.get(targetObj, prop, receiver);
         const t = live();
-        if (t) {
-          const v = Reflect.get(t as object, prop);
-          return typeof v === "function" ? (v as (...args: unknown[]) => unknown).bind(t) : v;
-        }
+        if (t) return boundProp(t as object, prop);
         if (typeof prop === "string" && isDeferredHandleMethod(prop)) {
           return (...args: unknown[]) => {
             const active = live();
@@ -557,10 +576,7 @@ function createDeferredFullAuraApp(
     cached = new Proxy({}, {
       get(_t, prop) {
         const ns = nsOf(realApp, key);
-        if (ns) {
-          const v = Reflect.get(ns, prop);
-          return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(ns) : v;
-        }
+        if (ns) return boundProp(ns, prop);
         if (typeof prop !== "string" || prop === "then") return undefined;
         const staticKey = `${key}.${prop}`;
         if (staticKey in NS_STATIC) return NS_STATIC[staticKey];
@@ -602,10 +618,10 @@ function createDeferredFullAuraApp(
 
   const needsPhysics = options.physics !== undefined || sceneDeclaresPhysicsNodes(initialSnapshot.nodes);
 
-  const bootPromise: Promise<AuraApp | undefined> = loadFullRuntime(needsPhysics).then(
+  const bootPromise: Promise<AuraApp | undefined> = loadFullRuntime(needsPhysics, explicitPhysicsAccess).then(
     async ({ core, physicsAccess }) => {
       if (disposed) return undefined;
-      const mounted = core.createAuraAppWithPhysicsWorldAccess(physicsAccess, target, {
+      const mounted = core.createAuraAppWithPhysicsWorldAccess(physicsAccess, mountTarget, {
         ...options,
         scene: currentSceneInput
       });
@@ -688,8 +704,8 @@ function createDeferredFullAuraApp(
   }, {
     get(targetObj, prop, receiver) {
       if (realApp?.physics && prop !== "ready" && prop !== "onCollision") {
-        const value = Reflect.get(realApp.physics as object, prop);
-        if (value !== undefined) return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(realApp.physics) : value;
+        const value = boundProp(realApp.physics as object, prop);
+        if (value !== undefined) return value;
       }
       return Reflect.has(targetObj, prop) ? Reflect.get(targetObj, prop, receiver) : undefined;
     }
@@ -705,7 +721,7 @@ function createDeferredFullAuraApp(
   };
 
   const base = {
-    get canvas() { return realApp?.canvas; },
+    get canvas() { return realApp?.canvas ?? mountedCanvas; },
     get scene() { return realApp ? realApp.scene : currentSnapshot; },
     get backend(): AuraBackend { return realApp ? realApp.backend : fallbackBackend; },
     get info() { return realApp?.info; },
@@ -749,12 +765,14 @@ function createDeferredFullAuraApp(
     contextLossSupport: () => realApp?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" as const },
     renderTermination: () => realApp?.renderTermination?.(),
     diagnostics: (): AuraDiagnostics => realApp ? realApp.diagnostics() : ({ backend: fallbackBackend, errors: bootError ? [bootError.message] : [], warnings: [], stats: { frame: frameCount, drawCalls: 0, triangles: 0 } } as unknown as AuraDiagnostics),
-    dispose() { disposed = true; cleanupDeferred(); realApp?.dispose(); },
+    evidence: (o?: unknown) => realApp ? realApp.evidence(o as never) : ({ kind: "aura-game-runtime-evidence", backend: fallbackBackend, frame: frameCount, time: elapsedTime, warnings: [], errors: [] } as never),
+    dispose() { disposed = true; cleanupDeferred(); if (realApp) realApp.dispose(); else createdCanvas?.remove(); },
     async disposeAsync(): Promise<void> {
       if (realApp) { disposed = true; cleanupDeferred(); return realApp.disposeAsync(); }
       if (disposed) return;
       disposed = true;
-      await (await bootPromise)?.disposeAsync();
+      const mounted = await bootPromise;
+      if (mounted) await mounted.disposeAsync(); else createdCanvas?.remove();
       cleanupDeferred();
     }
   };
@@ -776,24 +794,20 @@ function createDeferredFullAuraApp(
           return asyncForward<unknown>((m) => m, prop, fallback);
         }
       }
-      if (realApp) {
-        const value = Reflect.get(realApp as object, prop);
-        return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(realApp) : value;
-      }
+      if (realApp) return boundProp(realApp as object, prop);
       return undefined;
     }
   });
 }
 
-export function createAuraApp(target: AuraAppTarget, options: AuraCreateAppOptions): AuraApp {
+export function createAuraApp(target: AuraAppTarget, options: AuraCreateAppOptions, _physicsAccess?: PhysicsWorldAccess): AuraApp {
   const snapshot = normalizeMinimalSnapshot(options.scene);
-  if (target != null && isMinimalDirectWebGL2Scene(snapshot, options)) {
+  if (!_physicsAccess && target != null && isMinimalDirectWebGL2Scene(snapshot, options)) {
     return createDirectWebGL2Kernel(target, snapshot, options);
   }
   if (cachedCoreModule && cachedLanesLoaded) {
-    const registered = (globalThis as Record<symbol, PhysicsWorldAccess | undefined>)[DEFAULT_PHYSICS_ACCESS_KEY];
-    const access = registered ?? cachedPhysicsAccess ?? createOnDemandPhysicsAccess();
+    const access = _physicsAccess ?? gPhys() ?? cachedPhysicsAccess ?? createOnDemandPhysicsAccess();
     return cachedCoreModule.createAuraAppWithPhysicsWorldAccess(access, target, options);
   }
-  return createDeferredFullAuraApp(target, snapshot, options);
+  return createDeferredFullAuraApp(target, snapshot, options, _physicsAccess);
 }

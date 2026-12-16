@@ -938,6 +938,8 @@ export function cascadeSubTexelThreshold(
   return 1.5; // high / ultra / pcf5
 }
 
+const staticBatchMaxInstScaleCache = new WeakMap<object, { readonly revision: number; readonly maxScale: number }>();
+
 function maxInstanceWorldRadius(caster: RenderItem): number {
   const lb = caster.geometry?.bounds;
   if (!lb) return NaN;
@@ -955,6 +957,13 @@ function maxInstanceWorldRadius(caster: RenderItem): number {
   }
   const transforms = caster.instanceTransforms;
   if (!transforms || transforms.length < 16) return localR * modelScale;
+  const staticBatch = staticInstanceBatchFor(transforms);
+  if (staticBatch && !staticBatch.disposed && staticBatch.matrices === transforms) {
+    const cached = staticBatchMaxInstScaleCache.get(staticBatch);
+    if (cached && cached.revision === staticBatch.sourceRevision) {
+      return localR * modelScale * cached.maxScale;
+    }
+  }
   let maxInstScaleSq = 0;
   const n = Math.floor(transforms.length / 16);
   for (let i = 0; i < n; i += 1) {
@@ -966,7 +975,11 @@ function maxInstanceWorldRadius(caster: RenderItem): number {
     if (!Number.isFinite(smax)) return NaN;
     if (smax > maxInstScaleSq) maxInstScaleSq = smax;
   }
-  return localR * modelScale * Math.sqrt(maxInstScaleSq);
+  const maxScale = Math.sqrt(maxInstScaleSq);
+  if (staticBatch && !staticBatch.disposed && staticBatch.matrices === transforms) {
+    staticBatchMaxInstScaleCache.set(staticBatch, { revision: staticBatch.sourceRevision, maxScale });
+  }
+  return localR * modelScale * maxScale;
 }
 
 const DEFAULT_CASTER_VARIANT_KEY: ShadowCasterVariantKey = {

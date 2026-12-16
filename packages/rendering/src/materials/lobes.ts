@@ -305,7 +305,9 @@ const replayLobeProofs = new Map(PRD04_MATERIAL_LOBES.map(entry => [entry, [
 /** Replay is safe only for the original built-in lobe and unchanged callbacks/metadata. */
 export function isReplaySafePrd04Lobe(entry: MaterialLobe): boolean {
   const proof = replayLobeProofs.get(entry);
-  return proof !== undefined && proof.every(replayDataUnchanged);
+  if (proof === undefined) return false;
+  if (unchangedStockRecord(entry)) return true;
+  return proof.every(replayDataUnchanged);
 }
 
 // The lobe registry exposes mutable objects. Capture the stock producer

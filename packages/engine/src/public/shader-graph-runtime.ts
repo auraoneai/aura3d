@@ -35,4 +35,8 @@ export type {
   ShaderGraphStorageStageBinding
 } from "@aura3d/rendering/shader-graph";
 export { graphRegistry, type GraphData, type GraphMaterialFamily, type GraphMaterialRecord } from "../agent-api/nodes/graphRegistry.js";
-export { importNodeObjects, type NodeObjectDocument, type NodeObjectHooks, type LinkedNode, type LinkedObject, type LinkedMaterial } from "../agent-api/nodes/importNodeObjects.js";
+export {
+  importNodeObjects, loadNodeObjects, NodeLoader, NodeMaterialLoader, NodeObjectLoader, NodeFrame, NodeMaterialObserver,
+  type ImportedNodeObjects, type NodeObjectDocument, type NodeObjectHooks, type NodeObjectLoadOptions,
+  type LinkedNode, type LinkedNodeType, type LinkedObject, type LinkedMaterial, type LinkedMaterialType
+} from "../agent-api/nodes/importNodeObjects.js";

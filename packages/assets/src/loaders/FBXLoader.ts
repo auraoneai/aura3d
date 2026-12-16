@@ -272,7 +272,7 @@ function pngCrc(bytes: Uint8Array, start: number, end: number): number {
   let crc = 0xffffffff; for (let i = start; i < end; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]!) & 0xff]!; return (crc ^ 0xffffffff) >>> 0;
 }
 /** Inspect PNG/JPEG structure and dimensions before allowing a decoder to allocate. */
-function inspectTexture(bytes: Uint8Array, limits: Limits): { mime: "image/png" | "image/jpeg"; width: number; height: number } {
+function inspectTexture(bytes: Uint8Array, limits: Limits): { mime: "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/bmp" | "image/x-tga"; width: number; height: number } {
   const fail = (reason: string): never => { throw new Error(`FBX_INVALID_TEXTURE: ${reason}`); };
   const check = (width: number, height: number): void => {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0 || width > limits.maxTextureDimension || height > limits.maxTextureDimension) throw new Error("FBX_LIMIT_TEXTURE_DIMENSION: invalid or oversized texture dimensions");
@@ -327,7 +327,48 @@ function inspectTexture(bytes: Uint8Array, limits: Limits): { mime: "image/png" 
     if (!ended) fail("JPEG has no EOI");
     return { mime: "image/jpeg", width, height };
   }
-  throw new Error("FBX_UNSUPPORTED_TEXTURE_FORMAT: expected PNG or JPEG bytes");
+  // WebP (RIFF....WEBP)
+  if (bytes.length >= 30 && String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" && String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP") {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const chunk = String.fromCharCode(...bytes.subarray(12, 16));
+    let width = 0, height = 0;
+    if (chunk === "VP8X" && bytes.length >= 30) {
+      width = 1 + (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16));
+      height = 1 + (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16));
+    } else if (chunk === "VP8 " && bytes.length >= 30 && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+      width = view.getUint16(26, true) & 0x3fff;
+      height = view.getUint16(28, true) & 0x3fff;
+    } else if (chunk === "VP8L" && bytes.length >= 25 && bytes[20] === 0x2f) {
+      const bits = view.getUint32(21, true);
+      width = (bits & 0x3fff) + 1;
+      height = ((bits >>> 14) & 0x3fff) + 1;
+    }
+    if (!width || !height) fail("invalid WebP dimensions");
+    check(width, height);
+    return { mime: "image/webp", width, height };
+  }
+  // GIF87a / GIF89a
+  if (bytes.length >= 10 && (String.fromCharCode(...bytes.subarray(0, 6)) === "GIF87a" || String.fromCharCode(...bytes.subarray(0, 6)) === "GIF89a")) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint16(6, true), height = view.getUint16(8, true);
+    check(width, height);
+    return { mime: "image/gif", width, height };
+  }
+  // BMP
+  if (bytes.length >= 26 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = Math.abs(view.getInt32(18, true)), height = Math.abs(view.getInt32(22, true));
+    check(width, height);
+    return { mime: "image/bmp", width, height };
+  }
+  // TGA (imageType 1,2,3,9,10,11)
+  if (bytes.length >= 18 && [1, 2, 3, 9, 10, 11].includes(bytes[2]!) && [8, 15, 16, 24, 32].includes(bytes[16]!)) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint16(12, true), height = view.getUint16(14, true);
+    check(width, height);
+    return { mime: "image/x-tga", width, height };
+  }
+  throw new Error("FBX_UNSUPPORTED_TEXTURE_FORMAT: expected PNG, JPEG, WebP, GIF, BMP, or TGA bytes");
 }
 function multiplyQuat(a: Quat, b: Quat): Quat {
   return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -702,15 +743,38 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       try { decodedPath = decodeURIComponent(normalized).replace(/\\/g, "/"); }
       catch { throw new Error("FBX_INVALID_DEPENDENCY: malformed texture path encoding"); }
       if (decodedPath.includes("\0") || decodedPath.split(/[/?#]/).includes("..")) throw new Error("FBX_INVALID_DEPENDENCY: texture path traversal");
-      if (!/\.(?:png|jpe?g)(?:[?#]|$)/i.test(normalized)) { diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_FORMAT", message: `Texture ${normalized} requires a supported image codec.`, severity: "warning" }); continue; }
+      if (!/\.(?:png|jpe?g|webp|gif|bmp|tga)(?:[?#]|$)/i.test(normalized)) { diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_FORMAT", message: `Texture ${normalized} requires a supported image codec.`, severity: "warning" }); continue; }
       uri = normalized; dependencies.push(normalized);
     }
     const textureIndex = textures.length; images.push({ uri }); textures.push({ source: images.length - 1 });
     const target = materials[material]!; const prop = link.property.toLowerCase();
     if (!prop || prop.includes("diffuse") || prop.includes("basecolor")) target.pbrMetallicRoughness.baseColorTexture = { index: textureIndex };
     else if (prop.includes("normal") || prop.includes("bump")) target.normalTexture = { index: textureIndex };
-    else if (prop.includes("emissive")) target.emissiveTexture = { index: textureIndex };
-    else diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_SLOT", message: `Texture slot ${link.property} is not represented.`, severity: "warning" });
+    else if (prop.includes("emissive")) {
+      target.emissiveTexture = { index: textureIndex };
+      if (Array.isArray(target.emissiveFactor) && target.emissiveFactor.every((c: number) => c === 0)) target.emissiveFactor = [1, 1, 1];
+    } else if (prop.includes("roughness") || prop.includes("shininess") || prop.includes("metallic") || prop.includes("metalness") || prop.includes("reflectionfactor")) {
+      if (!target.pbrMetallicRoughness.metallicRoughnessTexture) {
+        target.pbrMetallicRoughness.metallicRoughnessTexture = { index: textureIndex };
+      } else {
+        target.extras = { ...(target.extras ?? {}), secondaryMetallicRoughnessTexture: { index: textureIndex, channel: prop } };
+      }
+      if (prop.includes("metallic") || prop.includes("metalness")) target.pbrMetallicRoughness.metallicFactor = 1;
+      if (prop.includes("roughness")) target.pbrMetallicRoughness.roughnessFactor = 1;
+    } else if (prop.includes("specular")) {
+      target.extensions = {
+        ...(target.extensions ?? {}),
+        KHR_materials_specular: {
+          ...(target.extensions?.KHR_materials_specular ?? {}),
+          ...(prop.includes("factor") ? { specularTexture: { index: textureIndex } } : { specularColorTexture: { index: textureIndex } })
+        }
+      };
+    } else if (prop.includes("occlusion") || prop.includes("ambient") || prop === "ao" || prop.includes("aomap")) {
+      target.occlusionTexture = { index: textureIndex };
+    } else if (prop.includes("transparent") || prop.includes("transparency") || prop.includes("opacity") || prop.includes("alpha")) {
+      target.alphaMode = "BLEND";
+      target.extras = { ...(target.extras ?? {}), alphaTexture: { index: textureIndex } };
+    } else diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_SLOT", message: `Texture slot ${link.property} is not represented.`, severity: "warning" });
   }
   const meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [], geometricNodes: Record<string, unknown>[] = [];
   // The scene path looks a node's geometry up by mesh name, so two models with the same name must not share one.
@@ -763,6 +827,7 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
   const extensionsUsed = [];
   if (lights.length) extensionsUsed.push("KHR_lights_punctual");
   if (bindings.some(binding => binding.animated)) extensionsUsed.push("KHR_animation_pointer");
+  if (materials.some((m) => m.extensions?.KHR_materials_specular)) extensionsUsed.push("KHR_materials_specular");
   const gltf: Record<string, unknown> = {
     asset: { version: "2.0", generator: "Aura3D FBX import" },
     buffers: [{ uri: `data:application/octet-stream;base64,${base64(builder.bytes())}`, byteLength: builder.bytes().byteLength }],
@@ -951,36 +1016,56 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
     }
   }
   if (!tracks.length) return [];
-  const groups: Array<{ name: string; ids: Set<string> }> = [], assigned = new Set<string>();
+  interface LayerSpec { name: string; weight: number; blendMode: number; mute: boolean; ids: Set<string> }
+  const stackGroups: Array<{ name: string; layers: LayerSpec[] }> = [], assigned = new Set<string>();
   for (const [stackId, stack] of objects) {
     if (stack.name !== "AnimationStack") continue;
     const layers = (incoming.get(stackId) ?? []).filter((link) => objects.get(link.child)?.name === "AnimationLayer");
-    if (layers.length > 1) diagnostics.push({ code: "FBX_ANIMATION_LAYERS_SEPARATED", message: "Animation layers are emitted as separate clips; layer blending is not represented.", severity: "warning" });
+    const layerSpecs: LayerSpec[] = [];
     for (const layerLink of layers) {
       const layer = objects.get(layerLink.child)!;
       const ids = new Set((incoming.get(layerLink.child) ?? []).filter((link) => objects.get(link.child)?.name === "AnimationCurveNode").map((link) => link.child));
       for (const id of ids) assigned.add(id);
-      groups.push({ name: `${cleanName(text(stack.values[1])) || "FBX animation"}${layers.length > 1 ? ` / ${cleanName(text(layer.values[1]))}` : ""}`, ids });
+      layerSpecs.push({
+        name: cleanName(text(layer.values[1])) || "Layer",
+        weight: Math.max(0, Math.min(1, propNumber(layer, "Weight", 100) / 100)),
+        blendMode: propNumber(layer, "BlendMode", 0), // 0 = Additive, 1 = Override, 2 = OverridePassthrough
+        mute: propNumber(layer, "Mute", 0) !== 0,
+        ids
+      });
     }
+    if (layerSpecs.length) stackGroups.push({ name: cleanName(text(stack.values[1])) || "FBX animation", layers: layerSpecs });
   }
   const orphanIds = tracks.filter((track) => !assigned.has(track.id)).map((track) => track.id);
-  if (orphanIds.length) groups.push({ name: "FBX animation", ids: new Set(orphanIds) });
+  if (orphanIds.length) stackGroups.push({ name: "FBX animation", layers: [{ name: "Base", weight: 1, blendMode: 0, mute: false, ids: new Set(orphanIds) }] });
   const clips: Record<string, unknown>[] = [];
-  for (const group of groups) {
-    const selected = tracks.filter((track) => group.ids.has(track.id)); if (!selected.length) continue;
-    const sources = new Map<string, Map<string, Track>>();
+  for (const group of stackGroups) {
+    const activeLayers = group.layers.filter((l) => !l.mute);
+    if (!activeLayers.length) continue;
+    const layerSources: Array<{ layer: LayerSpec; sources: Map<string, Map<string, Track>> }> = [];
+    const allOwners = new Set<string>();
+    const allSelected: Track[] = [];
     let first = 0;
-    for (const track of selected) {
-      const byProperty = sources.get(track.owner) ?? new Map<string, Track>();
-      if (byProperty.has(track.property)) throw new Error("FBX_UNSUPPORTED_ANIMATION: multiple curves target one property in a layer");
-      byProperty.set(track.property, track);
-      sources.set(track.owner, byProperty);
-      for (const curve of track.curves) if (curve) first = Math.min(first, curve.times[0]!);
+    for (const layer of activeLayers) {
+      const selected = tracks.filter((track) => layer.ids.has(track.id));
+      if (!selected.length) continue;
+      const sources = new Map<string, Map<string, Track>>();
+      for (const track of selected) {
+        const byProperty = sources.get(track.owner) ?? new Map<string, Track>();
+        if (byProperty.has(track.property)) throw new Error("FBX_UNSUPPORTED_ANIMATION: multiple curves target one property in a layer");
+        byProperty.set(track.property, track);
+        sources.set(track.owner, byProperty);
+        allOwners.add(track.owner);
+        allSelected.push(track);
+        for (const curve of track.curves) if (curve) first = Math.min(first, curve.times[0]!);
+      }
+      layerSources.push({ layer, sources });
     }
+    if (!allSelected.length) continue;
     const shift = -first;
     const samplers: Record<string, unknown>[] = [], channels: Record<string, unknown>[] = [];
-    function emit(tracks: Track[], bake: boolean, width: number, target: Record<string, unknown>, evaluate: (time: number) => number[]) {
-      const { times, interpolation } = timeline(tracks, bake, shift, limit);
+    function emit(tracksToEmit: Track[], bake: boolean, width: number, target: Record<string, unknown>, evaluate: (time: number) => number[]) {
+      const { times, interpolation } = timeline(tracksToEmit, bake, shift, limit);
       const shifted = times.map(time => time + shift);
       if (shifted.some((time, i) => i > 0 && Math.fround(time) <= Math.fround(shifted[i - 1]!))) throw new Error("FBX_INVALID_ANIMATION: key times collapse at float precision");
       chargeElements(limit, times.length * width);
@@ -989,35 +1074,114 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
       samplers.push({ input, output, interpolation });
       channels.push({ sampler: samplers.length - 1, target });
     }
-    for (const [owner, properties] of sources) {
+    const blendScalar = (baseVal: number, overlayVal: number, weight: number, blendMode: number, multiplicative = false): number => {
+      if (blendMode === 1 || blendMode === 2) return baseVal * (1 - weight) + overlayVal * weight;
+      return multiplicative ? baseVal * Math.pow(Math.max(1e-6, overlayVal), weight) : baseVal + overlayVal * weight;
+    };
+    const slerpQ = (a: Quat, b: Quat, t: number): Quat => {
+      let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+      const qb: Quat = dot < 0 ? [-b[0], -b[1], -b[2], -b[3]] : b;
+      dot = Math.abs(dot);
+      if (dot > 0.9995) {
+        const q = [a[0] + (qb[0] - a[0]) * t, a[1] + (qb[1] - a[1]) * t, a[2] + (qb[2] - a[2]) * t, a[3] + (qb[3] - a[3]) * t] as [number, number, number, number];
+        const l = Math.hypot(...q) || 1;
+        return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+      }
+      const theta = Math.acos(Math.min(1, dot)), sinT = Math.sin(theta);
+      const w1 = Math.sin((1 - t) * theta) / sinT, w2 = Math.sin(t * theta) / sinT;
+      return [a[0] * w1 + qb[0] * w2, a[1] * w1 + qb[1] * w2, a[2] * w1 + qb[2] * w2, a[3] * w1 + qb[3] * w2];
+    };
+    for (const owner of allOwners) {
       const node = modelIndex.get(owner);
       if (node === undefined) continue;
-      const transform = transformSampler(objects.get(owner)!, properties);
-      const transforms = [...properties.values()];
-      const rotations = transforms.filter(track => track.property.endsWith("Rotation"));
-      const pivoted = ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name =>
-        properties.has(name) || propVec(objects.get(owner), name, [0, 0, 0]).some(v => v !== 0));
-      const translations = pivoted ? transforms : transforms.filter(track => ["Lcl Translation", "RotationOffset"].includes(track.property));
-      if (translations.length) emit(translations, pivoted, 3, { node, path: "translation" }, t => transform(t).translation);
-      if (rotations.length) emit(rotations, true, 4, { node, path: "rotation" }, t => transform(t).rotation);
-      if (properties.has("Lcl Scaling")) emit([properties.get("Lcl Scaling")!], false, 3, { node, path: "scale" }, t => transform(t).scale);
+      const modelObj = objects.get(owner)!;
+      const ownerLayers = layerSources.filter((ls) => ls.sources.has(owner));
+      if (ownerLayers.length === 1) {
+        const properties = ownerLayers[0]!.sources.get(owner)!;
+        const transform = transformSampler(modelObj, properties);
+        const transforms = [...properties.values()];
+        const rotations = transforms.filter(track => track.property.endsWith("Rotation"));
+        const pivoted = ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name =>
+          properties.has(name) || propVec(modelObj, name, [0, 0, 0]).some(v => v !== 0));
+        const translations = pivoted ? transforms : transforms.filter(track => ["Lcl Translation", "RotationOffset"].includes(track.property));
+        if (translations.length) emit(translations, pivoted, 3, { node, path: "translation" }, t => transform(t).translation);
+        if (rotations.length) emit(rotations, true, 4, { node, path: "rotation" }, t => transform(t).rotation);
+        if (properties.has("Lcl Scaling")) emit([properties.get("Lcl Scaling")!], false, 3, { node, path: "scale" }, t => transform(t).scale);
+      } else {
+        // Multi-layer composite: evaluate base layer + blend overlay layers in order
+        const samplersByLayer = ownerLayers.map(({ layer, sources }) => ({
+          layer,
+          props: sources.get(owner)!,
+          sampleTransform: transformSampler(modelObj, sources.get(owner)!)
+        }));
+        const allOwnerTracks = ownerLayers.flatMap(({ sources }) => [...sources.get(owner)!.values()]);
+        const hasTrans = ownerLayers.some(({ sources }) => {
+          const p = sources.get(owner)!;
+          return p.has("Lcl Translation") || p.has("RotationOffset") || p.has("RotationPivot") || p.has("ScalingPivot") || p.has("ScalingOffset");
+        });
+        const hasRot = allOwnerTracks.some((tr) => tr.property.endsWith("Rotation"));
+        const hasScale = ownerLayers.some(({ sources }) => sources.get(owner)!.has("Lcl Scaling"));
+        const evalBlended = (t: number) => {
+          const firstLayer = samplersByLayer[0]!.sampleTransform(t);
+          let trans: [number, number, number] = [...firstLayer.translation] as [number, number, number];
+          let rot: Quat = [...firstLayer.rotation] as Quat;
+          let scl: [number, number, number] = [...firstLayer.scale] as [number, number, number];
+          for (let li = 1; li < samplersByLayer.length; li++) {
+            const { layer, props, sampleTransform } = samplersByLayer[li]!;
+            const next = sampleTransform(t);
+            const w = layer.weight;
+            if (props.has("Lcl Translation") || props.has("RotationOffset")) {
+              trans = [0, 1, 2].map((i) => blendScalar(trans[i]!, next.translation[i]!, w, layer.blendMode, false)) as [number, number, number];
+            }
+            if ([...props.keys()].some((k) => k.endsWith("Rotation"))) {
+              rot = layer.blendMode === 1 || layer.blendMode === 2
+                ? slerpQ(rot, next.rotation as Quat, w)
+                : multiplyQuat(rot, slerpQ([0, 0, 0, 1], next.rotation as Quat, w));
+            }
+            if (props.has("Lcl Scaling")) {
+              scl = [0, 1, 2].map((i) => blendScalar(scl[i]!, next.scale[i]!, w, layer.blendMode, true)) as [number, number, number];
+            }
+          }
+          return { translation: trans, rotation: rot, scale: scl };
+        };
+        if (hasTrans) emit(allOwnerTracks, true, 3, { node, path: "translation" }, (t) => evalBlended(t).translation);
+        if (hasRot) emit(allOwnerTracks, true, 4, { node, path: "rotation" }, (t) => evalBlended(t).rotation);
+        if (hasScale) emit(allOwnerTracks, true, 3, { node, path: "scale" }, (t) => evalBlended(t).scale);
+      }
     }
     for (const [node, targets] of morphs) {
-      const active = targets.flatMap(channel => sources.get(channel.id)?.get("DeformPercent") ?? []);
+      const active = layerSources.flatMap(({ sources }) => targets.flatMap(channel => sources.get(channel.id)?.get("DeformPercent") ?? []));
       if (!active.length) continue;
       const width = targets.reduce((n, channel) => n + channel.shapes.length, 0);
-      emit(active, targets.some(channel => channel.shapes.length > 1), width, { node, path: "weights" }, t => targets.flatMap(channel => {
-        const curve = sources.get(channel.id)?.get("DeformPercent")?.curves[0];
-        return blendWeights(channel, sample(curve, t, channel.initial));
+      emit(active, targets.some(channel => channel.shapes.length > 1) || layerSources.length > 1, width, { node, path: "weights" }, t => targets.flatMap(channel => {
+        let percent = channel.initial;
+        let initialized = false;
+        for (const { layer, sources } of layerSources) {
+          const curve = sources.get(channel.id)?.get("DeformPercent")?.curves[0];
+          if (!curve) continue;
+          const v = sample(curve, t, channel.initial);
+          if (!initialized) { percent = v; initialized = true; }
+          else percent = blendScalar(percent, v, layer.weight, layer.blendMode, false);
+        }
+        return blendWeights(channel, percent);
       }));
     }
     for (const binding of bindings) {
-      const track = sources.get(binding.id)?.get(binding.property);
-      if (!track) continue;
+      const layerHits = layerSources.filter(({ sources }) => sources.get(binding.id)?.has(binding.property));
+      if (!layerHits.length) continue;
       binding.animated = true;
+      const bindingTracks = layerHits.map(({ sources }) => sources.get(binding.id)!.get(binding.property)!);
       const target = { path: "pointer", extensions: { KHR_animation_pointer: { pointer: binding.pointer } } };
-      emit([track], binding.pointer.endsWith("/yfov"), binding.initial.length, target,
-        t => binding.initial.map((v, i) => binding.convert(sample(track.curves[i], t, v))));
+      emit(bindingTracks, binding.pointer.endsWith("/yfov") || layerHits.length > 1, binding.initial.length, target,
+        t => binding.initial.map((v, i) => {
+          let raw = sample(bindingTracks[0]!.curves[i], t, v);
+          for (let li = 1; li < layerHits.length; li++) {
+            const { layer } = layerHits[li]!;
+            const nextVal = sample(bindingTracks[li]!.curves[i], t, v);
+            raw = blendScalar(raw, nextVal, layer.weight, layer.blendMode, false);
+          }
+          return binding.convert(raw);
+        }));
     }
     if (shift) diagnostics.push({ code: "FBX_ANIMATION_TIME_SHIFT", message: `Negative animation time was shifted by ${shift} seconds.`, severity: "warning" });
     clips.push({ name: group.name, samplers, channels });
@@ -1089,7 +1253,12 @@ export class FBXLoader implements AssetLoader<FBXAsset> {
           }, { ...policy, maxBytes: Math.min(remaining, policy.maxBytes ?? remaining) });
           remaining -= imageBytes.byteLength;
           const inspected = inspectTexture(new Uint8Array(imageBytes), imageLimits);
-          const expectedMime = /\.png(?:[?#]|$)/i.test(original) ? "image/png" : "image/jpeg";
+          const expectedMime = /\.png(?:[?#]|$)/i.test(original) ? "image/png"
+            : /\.jpe?g(?:[?#]|$)/i.test(original) ? "image/jpeg"
+            : /\.webp(?:[?#]|$)/i.test(original) ? "image/webp"
+            : /\.gif(?:[?#]|$)/i.test(original) ? "image/gif"
+            : /\.bmp(?:[?#]|$)/i.test(original) ? "image/bmp"
+            : "image/x-tga";
           if (inspected.mime !== expectedMime) throw new Error("FBX_INVALID_TEXTURE: file extension and image type do not match");
           data = `data:${inspected.mime};base64,${base64(new Uint8Array(imageBytes))}`; cached.set(resolved, data);
         }

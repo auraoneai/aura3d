@@ -891,6 +891,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
   readonly customSsrWebGpu: boolean;
   override readonly graphSkinningShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   override readonly graphSkinningDepthShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
+  readonly graphSkinningDistanceShaderKeys: Readonly<{ four: string; eight: string }> | undefined = undefined;
   private readonly typedGraphSkinningKeys = new Map<string, string>();
   private readonly graphShadowKeys = new Map<string, string>();
   private readonly graphShadowTemplate: PortableShaderSources | undefined;
@@ -941,19 +942,18 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     };
     // Bake both pairs before super registers any shader. Deformation and
     // author bindings are shared, including live texture and clock writes.
-    const casterPair = (pair: AuraCustomMaterialSpec["shadowDepth"], point = false): PortableShaderSources | undefined => {
+    const casterPair = (pair: AuraCustomMaterialSpec["shadowDepth"], point = false, vertexOverride?: { readonly glsl: string; readonly wgsl: string }): PortableShaderSources | undefined => {
       if (!pair || !fullSources.wgsl) return undefined;
       const preamble = fragmentPreamble(uniforms, pair.glsl);
       const fragment = injectPreamble(adapterPreprocessor.preprocess(pair.glsl,
         { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
         point ? preamble + "\nuniform vec4 u_shadowPoint;" : preamble, "fragment", spec.precision);
       return {
-        glsl: { vertex: glslVertex, fragment },
-        wgsl: { vertex: fullSources.wgsl.vertex, fragment: wgslStage(pair.wgsl, "", spec.wgslPatch) }
+        glsl: { vertex: vertexOverride?.glsl ?? glslVertex, fragment },
+        wgsl: { vertex: vertexOverride?.wgsl ?? fullSources.wgsl.vertex, fragment: wgslStage(pair.wgsl, "", spec.wgslPatch) }
       };
     };
     const customDepth = casterPair(spec.shadowDepth);
-    const customDistance = casterPair(spec.shadowDistance, true);
     const sources = graphAttributes.length || visibility ? graphEnvironmentSources(graphShadowSources(fullSources, 0), 0) : fullSources;
     const shaderLibrary = adapterLibraryFor(name);
     super({
@@ -1003,15 +1003,24 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     const bakeDepthFragment = (source: string): string => spec.depthStages || source.includes("// @aura3d-graph-alpha-test")
       ? injectPreamble(adapterPreprocessor.preprocess(source, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, fragmentPreamble(uniforms, source), "fragment", spec.precision)
       : source;
-    const graphDepthSources: PortableShaderSources | undefined = customDepth ?? (depth && depthVertexSource
+    const depthVertexBakedGlsl = depthVertexSource
+      ? injectPreamble(adapterPreprocessor.preprocess(depthVertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, vertexPreamble(uniforms, depthVertexSource), "vertex")
+      : undefined;
+    const depthVertexBakedWgsl = depth ? wgslStage(depth.wgsl.vertex, "", spec.wgslPatch) : undefined;
+    const graphDepthSources: PortableShaderSources | undefined = customDepth ?? (depth && depthVertexBakedGlsl && depthVertexBakedWgsl
       ? {
         glsl: {
-          vertex: injectPreamble(adapterPreprocessor.preprocess(depthVertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source, vertexPreamble(uniforms, depthVertexSource), "vertex"),
+          vertex: depthVertexBakedGlsl,
           fragment: bakeDepthFragment(depth.glsl.fragment)
         },
-        wgsl: { vertex: wgslStage(depth.wgsl.vertex, "", spec.wgslPatch), fragment: wgslStage(depth.wgsl.fragment, "", spec.wgslPatch), ...(graphStorage ? { storageBindings: graphStorage.depthLayouts } : {}) }
+        wgsl: { vertex: depthVertexBakedWgsl, fragment: wgslStage(depth.wgsl.fragment, "", spec.wgslPatch), ...(graphStorage ? { storageBindings: graphStorage.depthLayouts } : {}) }
       }
       : undefined);
+    const customDistance = casterPair(
+      spec.shadowDistance,
+      true,
+      depthVertexBakedGlsl && depthVertexBakedWgsl ? { glsl: depthVertexBakedGlsl, wgsl: depthVertexBakedWgsl } : undefined
+    );
     // A hand-written WGSL twin casts through its own vertex stage plus the native depth encoding (WebGPU only: the GLSL
     // depth program below is unchanged). Without it the WebGPU shadow pass has no program for the caster.
     const twinDepthSources: PortableShaderSources | undefined = spec.castShadow === true && !graphDepthSources && sources.wgsl
@@ -1045,6 +1054,21 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       };
       this.graphSkinningShaderKeys = { four: registerVariant("four", "forward"), eight: registerVariant("eight", "forward") };
       this.graphSkinningDepthShaderKeys = { four: registerVariant("four", "depth"), eight: registerVariant("eight", "depth") };
+      if (spec.shadowDistance && fullSources.wgsl) {
+        const registerDistanceVariant = (variant: "four" | "eight"): string => {
+          const pair = graphSkinning[variant].depth;
+          const distSources = casterPair(spec.shadowDistance, true, {
+            glsl: bakeVertex(pair.glsl.vertex),
+            wgsl: wgslStage(pair.wgsl.vertex, "", spec.wgslPatch)
+          })!;
+          const bindings = this.bindingsForSources(distSources);
+          const pairWithGroups = this.uniformGroups.length ? this.sourcePair(distSources, bindings) : undefined;
+          return acquirePortableVariant(`${this.shaderKey}/skin-${variant}-distance`, pairWithGroups ? {
+            glsl: { vertex: pairWithGroups.vertex, fragment: pairWithGroups.fragment }, wgsl: pairWithGroups.webgpu!
+          } : distSources, bindings);
+        };
+        this.graphSkinningDistanceShaderKeys = { four: registerDistanceVariant("four"), eight: registerDistanceVariant("eight") };
+      }
     }
     this.shaderAuthoredSource = { vertex: vertexSource, fragment: spec.glsl.fragment };
     const authoredSource = `${spec.glsl.vertex ?? ""}\n${spec.glsl.fragment}`;
@@ -1072,8 +1096,10 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       this.graphClippingTemplateStamp = graphProgramStamp(this.graphShadowTemplate.glsl.vertex, this.graphShadowTemplate.glsl.fragment, this.graphShadowTemplate.wgsl);
       this.rememberGraphClippingSource(this.shaderKey, "forward");
       if (this.customDepthShaderKey) this.rememberGraphClippingSource(this.customDepthShaderKey, "depth");
+      if (this.customDistanceShaderKey) this.rememberGraphClippingSource(this.customDistanceShaderKey, "depth");
       if (this.graphSkinningShaderKeys) for (const key of Object.values(this.graphSkinningShaderKeys)) this.rememberGraphClippingSource(key, "forward");
       if (this.graphSkinningDepthShaderKeys) for (const key of Object.values(this.graphSkinningDepthShaderKeys)) this.rememberGraphClippingSource(key, "depth");
+      if (this.graphSkinningDistanceShaderKeys) for (const key of Object.values(this.graphSkinningDistanceShaderKeys)) this.rememberGraphClippingSource(key, "depth");
       const verify = this.graphClippingSourcesValid.bind(this);
       super.certifyGraphClipping((key, pass) => verify(key, pass));
     }
@@ -1110,6 +1136,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     if (this.customSsrShaderKey) releaseGlobalSource(this.customSsrShaderKey);
     if (this.graphSkinningShaderKeys) for (const key of Object.values(this.graphSkinningShaderKeys)) releaseGlobalSource(key);
     if (this.graphSkinningDepthShaderKeys) for (const key of Object.values(this.graphSkinningDepthShaderKeys)) releaseGlobalSource(key);
+    if (this.graphSkinningDistanceShaderKeys) for (const key of Object.values(this.graphSkinningDistanceShaderKeys)) releaseGlobalSource(key);
     for (const key of this.typedGraphSkinningKeys.values()) releaseGlobalSource(key);
     this.typedGraphSkinningKeys.clear();
     for (const key of this.graphShadowKeys.values()) releaseGlobalSource(key);
@@ -1124,27 +1151,33 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     super.hotReload(sources);
   }
 
-  override graphSkinningVariant(influences: 4 | 8, first: GraphJointKind, second: GraphJointKind, pass: "forward" | "depth"): string | undefined {
+  override graphSkinningVariant(influences: 4 | 8, first: GraphJointKind, second: GraphJointKind, pass: "forward" | "depth" | "distance"): string | undefined {
     if (this.disposed || !this.graphSkinningShaderKeys || !this.graphSkinningDepthShaderKeys) return undefined;
     if (!["float", "uint", "sint"].includes(first) || !["float", "uint", "sint"].includes(second)
-      || (influences !== 4 && influences !== 8) || (pass !== "forward" && pass !== "depth")) return undefined;
+      || (influences !== 4 && influences !== 8) || (pass !== "forward" && pass !== "depth" && pass !== "distance")) return undefined;
     const variant = influences === 4 ? "four" : "eight";
     const next = influences === 4 ? "float" : second;
-    const keys = pass === "forward" ? this.graphSkinningShaderKeys : this.graphSkinningDepthShaderKeys;
+    const keys = pass === "forward"
+      ? this.graphSkinningShaderKeys
+      : pass === "distance"
+        ? this.graphSkinningDistanceShaderKeys
+        : this.graphSkinningDepthShaderKeys;
+    if (!keys) return undefined;
     if (first === "float" && next === "float") return keys[variant];
     const id = `${variant}-${first}-${next}-${pass}`;
     const cached = this.typedGraphSkinningKeys.get(id);
     if (cached) return cached;
     const base = globalShaderSource(keys[variant]);
     if (!base?.webgpu || !base.portableBindings) return undefined;
-    const certifiedBase = this.graphClippingSourcesValid(keys[variant], pass);
+    const clipPass = pass === "forward" ? "forward" : "depth";
+    const certifiedBase = this.graphClippingSourcesValid(keys[variant], clipPass);
     const typed: PortableShaderSources = {
       glsl: { vertex: graphTypedJointVertex(base.vertex, "glsl", influences, first, next), fragment: base.fragment },
       wgsl: { ...base.webgpu, vertex: graphTypedJointVertex(base.webgpu.vertex, "wgsl", influences, first, next), fragment: base.webgpu.fragment }
     };
     const key = acquirePortableVariant(`${this.shaderKey}/typed-skin-${id}`, typed, base.portableBindings);
     this.typedGraphSkinningKeys.set(id, key);
-    if (certifiedBase) this.rememberGraphClippingSource(key, pass);
+    if (certifiedBase) this.rememberGraphClippingSource(key, clipPass);
     return key;
   }
 

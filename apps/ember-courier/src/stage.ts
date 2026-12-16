@@ -10,37 +10,46 @@ import { assets } from "./aura-assets";
 export const relays = [-6, -15, -24] as const;
 export const portraitEye: AuraVec3 = [1.98, 1.40, 3.35];
 export const portraitAim: AuraVec3 = [0, 0.98, 0];
-const steel = (color: string, roughness = 0.53) => material.pbr({ color, roughness, metalness: 0.46 });
-const glow = (color: string, intensity = 1.4) => material.emissive({ color, emissive: color, emissiveIntensity: intensity });
+const steel = (color: string, roughness = 0.46, metalness = 0.56) => material.pbr({ color, roughness, metalness });
+const glow = (color: string, intensity = 2.0) => material.emissive({ color, emissive: color, emissiveIntensity: intensity });
 const surfaces = {
-  frame: steel("#152e38"), floor: steel("#233a46", 0.43), ledge: steel("#364d56"), black: steel("#0d1d26"),
-  crane: steel("#72412f"), stripe: steel("#996531"), roof: steel("#223a43"),
-  gateAmber: material.emissive({ color:"#9b3905", emissive:"#ff3d00", emissiveIntensity:1.1 }),
-  sodium: glow("#ffab56", 2), ice: glow("#94dfec", 1.5), darkWindow: glow("#426979", 0.20),
-  red: glow("#ef5d3d", 2.4), distant: material.pbr({color:"#112431",roughness:0.94,metalness:0.05})
+  frame: steel("#112530", 0.34, 0.64),
+  // Rain-slicked wet steel deck plates catch mirror-like SSR reflections of the amber gates and courier.
+  floor: material.pbr({ color: "#0b1620", roughness: 0.08, metalness: 0.84, envMapIntensity: 0.48 }),
+  ledge: steel("#2a424d", 0.32, 0.6),
+  black: steel("#09151d", 0.36, 0.62),
+  crane: steel("#82452e", 0.42, 0.48),
+  stripe: material.pbr({ color: "#bd7627", roughness: 0.24, metalness: 0.32 }),
+  roof: steel("#1b323b", 0.44, 0.52),
+  gateAmber: material.emissive({ color: "#ff6614", emissive: "#ff4800", emissiveIntensity: 3.2 }),
+  sodium: glow("#ffb454", 2.8),
+  ice: glow("#7ceaff", 2.5),
+  darkWindow: glow("#3a6375", 0.24),
+  red: glow("#ff4428", 3.0),
+  distant: material.pbr({ color: "#0c1b26", roughness: 0.92, metalness: 0.06 })
 };
 
 export function buildStage() {
-  const stage = scene().background("#10202c")
-    .add(sky.gradient({name:"blue hour over the terminal",zenith:"#07121f",horizon:"#213848",ground:"#0e1921",captureEnvironment:false,affectsFog:false}))
+  const stage = scene().background("#0b1721")
+    .add(sky.gradient({ name: "blue hour over the terminal", zenith: "#050d17", horizon: "#193042", ground: "#09131a", captureEnvironment: false, affectsFog: false }))
     .camera(camera.perspective({ position: portraitEye, target: portraitAim, near: 0.09, far: 170, fov: 40 }))
-    .add(environments.hdri({ name: "dockside steel reflections", texture: assets.studio, background: false, rotation: 1.2, intensity: 0.40 }))
-    .add(lights.key({ position: [-3.5, 5, 4], target: [0, 1, -2], color: "#bfdef6", intensity: 1.12,
-      shadow: { filter: "pcss", lightSize: 0.6, softness: 1.5, bias: 0.0015, contactHardening: true } }))
-    .add(lights.directional({ position: [4, 3.5, -4], target: [0, 1, 0], color: "#ff9d5c", intensity: 1.54 }))
-    .add(lights.point({ name:"dispatch booth key",position:[-1.65,2.65,2.2],color:"#b4e1ff",intensity:2.4,distance:5.5 }))
-    .add(lights.point({name:"courier shoulder kicker",position:[1.65,2.2,-0.9],color:"#ff9451",intensity:2.7,distance:4.5}))
+    .add(environments.hdri({ name: "dockside steel reflections", texture: assets.studio, background: false, rotation: 1.2, intensity: 0.34 }))
+    .add(lights.key({ position: [-3.0, 5.6, 3.5], target: [0, 1, -2], color: "#b6dcff", intensity: 1.48,
+      shadow: { filter: "pcss", lightSize: 0.42, softness: 1.3, bias: 0.0012, intensity: 0.98, contactHardening: true } }))
+    .add(lights.directional({ position: [4.2, 3.4, -4.5], target: [0, 1, 0], color: "#ff8c3a", intensity: 2.05 }))
+    .add(lights.point({ name: "dispatch booth key", position: [-1.65, 2.65, 2.2], color: "#a8dcff", intensity: 2.6, distance: 5.8 }))
+    .add(lights.point({ name: "courier shoulder kicker", position: [1.65, 2.2, -0.9], color: "#ff8838", intensity: 3.1, distance: 4.8 }))
     // This narrow port-side wash follows the courier. It catches the outside of the helmet,
     // backpack ribs and calf armour while leaving the terminal beyond its range unlit.
-    .add(lights.spot({name:"courier port rim",position:[-1.25,2.45,0.85],target:[0,1.08,0],
-      angle:0.53,penumbra:0.63,distance:3.8,color:"#9bdcff",intensity:11,shadow:false})
+    .add(lights.spot({ name: "courier port rim", position: [-1.25, 2.45, 0.85], target: [0, 1.08, 0],
+      angle: 0.53, penumbra: 0.63, distance: 3.8, color: "#9bdcff", intensity: 12.5, shadow: false })
       .runtime(game.runtimeNode("courier-rim")))
-    .add(effects.contactShadows({length:0.24,thickness:0.08,steps:12,intensity:0.85,lights:"sun"}))
-    .add(effects.ambientOcclusion({ name: "deck and gantry occlusion", intensity: 0.9, radius: 0.6, density: 0.75, falloff: 0.7 }))
-    .add(effects.fog({ name: "salt haze", mode: "linear", color: "#1a303e", near: 13, far: 88, maxOpacity: 0.72, affectsBackground: false }))
-    .add(effects.bloom({ name: "halation on port signals", intensity: 1, threshold: 0.5, knee: 0.5, scatter: 0.8, antiBlowout: false }))
-    .add(effects.colorGrade({ name: "night-shift grade", contrast: 1.06, saturation: 1.14, vibrance: 0.18 }))
-    .add(effects.vignette({ intensity: 0.2, smoothness: 0.6 }))
+    .add(effects.contactShadows({ length: 0.32, thickness: 0.09, steps: 12, intensity: 1.0, lights: "sun" }))
+    .add(effects.ambientOcclusion({ name: "deck and gantry occlusion", intensity: 1.18, radius: 0.65, density: 0.88, falloff: 0.75 }))
+    .add(effects.fog({ name: "salt haze", mode: "linear", color: "#122432", near: 14, far: 86, maxOpacity: 0.74, affectsBackground: false }))
+    .add(effects.bloom({ name: "halation on port signals", intensity: 0.86, threshold: 0.88, knee: 0.42, scatter: 0.78, antiBlowout: true }))
+    .add(effects.colorGrade({ name: "night-shift grade", contrast: 1.15, saturation: 1.18, vibrance: 0.22, shadows: [0.92, 0.97, 1.06], highlights: [1.05, 1.0, 0.94] }))
+    .add(effects.vignette({ intensity: 0.24, smoothness: 0.65 }))
     .add(effects.antiAlias({ mode: "fxaa" }))
     .add(model(assets.courier, { name: "Ember Courier", scaleMode: "world", castShadow: true, receiveShadow: true })
       .scale(1.92).runtime(game.runtimeNode("courier", { tags: ["player"] })));

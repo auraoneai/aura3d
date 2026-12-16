@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/engine",
-  "version": "6.1.3",
+  "version": "6.1.4",
   "packageManager": "pnpm@11.1.3",
   "engines": {
     "node": ">=22.12.0"
@@ -422,8 +422,14 @@
     "./templates/**",
     "./dist/engine/agent-api/app/runtimeNodes.js"
   ],
-  "description": "TypeScript 3D engine for browser games and 3D apps: WebGPU renderer with WebGL2 fallback, typed GLB assets, AI 3D generation, game kit and deploy checks.",
+  "description": "AI-native TypeScript WebGPU & WebGL2 3D engine beyond Three.js: 95.5% r187 parity (0 missing), opt-out cinematic defaults, 3.7x smaller startup, typed GLB assets, Rapier physics & game kits.",
   "keywords": [
+    "aura3d",
+    "threejs-alternative",
+    "webgpu-game-engine",
+    "ai-3d-engine",
+    "typescript-3d",
+    "webgpu-3d-engine",
     "3d",
     "3d-library",
     "3d-engine",
@@ -433,7 +439,6 @@
     "webgl2",
     "webgpu",
     "typescript",
-    "typescript-3d",
     "javascript",
     "ai-agents",
     "coding-agents",
@@ -442,6 +447,7 @@
     "prompt-to-3d",
     "prompt-to-code",
     "generative-3d",
+    "animation-studio",
     "gltf",
     "glb",
     "glb-viewer",
@@ -473,7 +479,6 @@
     "3d-sdk",
     "browser-3d-engine",
     "game-engine",
-    "threejs-alternative",
     "browser-games",
     "html5-game-engine",
     "ai-3d-generation",

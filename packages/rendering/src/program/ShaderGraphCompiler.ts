@@ -26,7 +26,7 @@ export type ShaderGraphValueType = "f32" | "i32" | "u32" | "bool" | "vec2" | "ve
  * `vec3`; `uv0`, `uv1` and `viewportUV` are `vec2`; `time` and `depth` are `f32`; the three invocation
  * ids are `uvec3` and exist only in compute graphs.
  */
-export type ShaderGraphBuiltin = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv0" | "uv1" | "uv2" | "instanceIndex" | "time" | "cameraPosition" | "viewportUV" | "depth" | "globalInvocationId" | "localInvocationId" | "workgroupId";
+export type ShaderGraphBuiltin = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv0" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "time" | "cameraPosition" | "viewportUV" | "depth" | "globalInvocationId" | "localInvocationId" | "workgroupId";
 /**
  * The operation a graph node performs: reading a value (`constant`, `input`, `uniform`, `textureSample`,
  * `storageLoad`), building or taking apart a value (`construct`, `swizzle`, `structField`, `arrayIndex`),
@@ -289,7 +289,7 @@ for (let slot = 0; slot < 64; slot++) {
 }
 const BUILTINS: Readonly<Record<ShaderGraphBuiltin, ShaderGraphValueType>> = {
   ...LIGHT_INPUTS,
-  positionLocal: "vec3", positionWorld: "vec3", normalLocal: "vec3", normalWorld: "vec3", uv0: "vec2", uv1: "vec2", uv2: "vec2", instanceIndex: "f32",
+  positionLocal: "vec3", positionWorld: "vec3", normalLocal: "vec3", normalWorld: "vec3", uv0: "vec2", uv1: "vec2", uv2: "vec2", uv3: "vec2", instanceIndex: "f32",
   time: "f32", cameraPosition: "vec3", viewportUV: "vec2", depth: "f32", globalInvocationId: "uvec3", localInvocationId: "uvec3", workgroupId: "uvec3"
 };
 const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphValueType[]>> = {
@@ -340,7 +340,7 @@ const WIDTH: Readonly<Record<ShaderGraphValueType, number>> = { f32: 1, i32: 1, 
 const isFloat = (type: ShaderGraphValueType): boolean => type === "f32" || type === "vec2" || type === "vec3" || type === "vec4";
 const isInt = (type: ShaderGraphValueType): boolean => type === "i32" || type === "u32";
 const isVector = (type: ShaderGraphValueType): boolean => type === "vec2" || type === "vec3" || type === "vec4" || type === "uvec3";
-const BUILTIN_VERTEX = new Set<ShaderGraphBuiltin>(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv0", "uv1", "uv2", "instanceIndex"]);
+const BUILTIN_VERTEX = new Set<ShaderGraphBuiltin>(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv0", "uv1", "uv2", "uv3", "instanceIndex"]);
 const COMPUTE_BUILTINS = new Set<ShaderGraphBuiltin>(["globalInvocationId", "localInvocationId", "workgroupId"]);
 const FRAGMENT_ONLY = new Set<ShaderGraphBuiltin>(["viewportUV", "depth", ...Object.keys(LIGHT_INPUTS) as ShaderGraphBuiltin[]]);
 const isSampledTexture = (kind: ShaderGraphResource["kind"]): boolean => kind === "texture2d" || kind === "texture3d" || kind === "depth2d";
@@ -2868,11 +2868,11 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       if (!inVertex && BUILTIN_VERTEX.has(name)) return `${glslType(BUILTINS[name])} auraGraph_${name} = auraGraph_v_${name};`;
       const localPosition = skinning ? "auraGraph_deformedPosition" : "position";
       const localNormal = skinning ? "auraGraph_deformedNormal" : "normal";
-      const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(modelMatrix * u_geometryMatrix * vec4(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize(normalMatrix * auraGraph_geometryNormal)", uv0: "uv", uv1: "a_uv1", uv2: "a_uv2", instanceIndex: "(u_a3dInstanceBase + float(gl_InstanceID))", time: "uTime", cameraPosition: "cameraPosition", viewportUV: "gl_FragCoord.xy / uResolution", depth: "gl_FragCoord.z" };
+      const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(modelMatrix * u_geometryMatrix * vec4(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize(normalMatrix * auraGraph_geometryNormal)", uv0: "uv", uv1: "a_uv1", uv2: "a_uv2", uv3: "a_uv3", instanceIndex: "(u_a3dInstanceBase + float(gl_InstanceID))", time: "uTime", cameraPosition: "cameraPosition", viewportUV: "gl_FragCoord.xy / uResolution", depth: "gl_FragCoord.z" };
       return `${glslType(BUILTINS[name])} auraGraph_${name} = ${expressions[name]};`;
     });
     const vertex = [
-      ...graphDeclarations, "uniform float u_a3dClipRange;", "uniform mat4 u_geometryMatrix;", ...(needUv1 ? ["in vec2 a_uv1;"] : []), ...(allVertex.has("uv2") ? ["in vec2 a_uv2;"] : []), ...(allVertex.has("instanceIndex") ? ["uniform float u_a3dInstanceBase;"] : []), ...varyDecl("out"),
+      ...graphDeclarations, "uniform float u_a3dClipRange;", "uniform mat4 u_geometryMatrix;", ...(needUv1 ? ["in vec2 a_uv1;"] : []), ...(allVertex.has("uv2") ? ["in vec2 a_uv2;"] : []), ...(allVertex.has("uv3") ? ["in vec2 a_uv3;"] : []), ...(allVertex.has("instanceIndex") ? ["uniform float u_a3dInstanceBase;"] : []), ...varyDecl("out"),
       "out vec3 auraGraph_clipLocal;", "out vec3 auraGraph_clipWorld;",
       ...(worldPositionNeeded ? ["out vec3 auraGraph_surfaceWorldPosition;"] : []),
       ...(standaloneLit ? ["out vec3 auraGraph_surfaceWorldNormal;"] : []),
@@ -2980,10 +2980,10 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     if (!inVertex && BUILTIN_VERTEX.has(name)) return `let auraGraph_${name} = input.v_${name};`;
     const localPosition = skinning ? "auraGraph_deformedPosition" : "position";
     const localNormal = skinning ? "auraGraph_deformedNormal" : "normal";
-    const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(aura.u_modelMatrix * aura.u_geometryMatrix * vec4<f32>(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize((aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz)", uv0: "uv0", uv1: "uv1", uv2: "uv2", instanceIndex: "(aura.u_a3dInstanceBase + f32(instanceIndex))", time: "aura.u_time", cameraPosition: "aura.u_cameraPosition", viewportUV: "vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y) / aura.u_resolution", depth: "input.position.z" };
+    const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(aura.u_modelMatrix * aura.u_geometryMatrix * vec4<f32>(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize((aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz)", uv0: "uv0", uv1: "uv1", uv2: "uv2", uv3: "uv3", instanceIndex: "(aura.u_a3dInstanceBase + f32(instanceIndex))", time: "aura.u_time", cameraPosition: "aura.u_cameraPosition", viewportUV: "vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y) / aura.u_resolution", depth: "input.position.z" };
     return `let auraGraph_${name} = ${expressions[name]};`;
   });
-  const params = ["@location(0) position: vec3<f32>", ...(needNormal ? ["@location(1) normal: vec3<f32>"] : []), ...(needUv0 ? ["@location(2) uv0: vec2<f32>"] : []), ...(needUv1 ? ["@location(7) uv1: vec2<f32>"] : []), ...(allVertex.has("uv2") ? ["@location(13) uv2: vec2<f32>"] : []), ...(allVertex.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []), ...(skinning ? ["@location(5) joints: vec4<f32>", "@location(6) weights: vec4<f32>", ...(skinning === 8 ? ["@location(8) joints1: vec4<f32>", "@location(9) weights1: vec4<f32>"] : [])] : [])];
+  const params = ["@location(0) position: vec3<f32>", ...(needNormal ? ["@location(1) normal: vec3<f32>"] : []), ...(needUv0 ? ["@location(2) uv0: vec2<f32>"] : []), ...(needUv1 ? ["@location(7) uv1: vec2<f32>"] : []), ...(allVertex.has("uv2") ? ["@location(13) uv2: vec2<f32>"] : []), ...(allVertex.has("uv3") ? ["@location(14) uv3: vec2<f32>"] : []), ...(allVertex.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []), ...(skinning ? ["@location(5) joints: vec4<f32>", "@location(6) weights: vec4<f32>", ...(skinning === 8 ? ["@location(8) joints1: vec4<f32>", "@location(9) weights1: vec4<f32>"] : [])] : [])];
   const vertex = ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, ...(skinning ? [GRAPH_SKINNING_WGSL] : []), vertexOut, `@vertex fn vs_main(${params.join(", ")}) -> AuraGraphVertexOut {`, ...(skinning ? [
     `  let auraGraph_weightSum = dot(weights, vec4<f32>(1.0))${skinning === 8 ? " + dot(weights1, vec4<f32>(1.0))" : ""};`,
     `  let auraGraph_skin = auraGraphSkin4(joints, weights)${skinning === 8 ? " + auraGraphSkin4(joints1, weights1)" : ""};`,

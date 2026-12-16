@@ -1,4 +1,4 @@
-import { sunDirection } from "@aura3d/rendering";
+import { sunDirection } from "./nodes/skyDayNightPure.js";
 import type { AuraVec3 } from "./nodes/types.js";
 
 export function solarPosition(target: AuraVec3, elevationDeg: number, azimuthDeg: number): AuraVec3 {

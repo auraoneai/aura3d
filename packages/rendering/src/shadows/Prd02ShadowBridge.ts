@@ -565,8 +565,14 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const eye = input.cameraPosition ?? input.frameCamera?.eye ?? observed?.camera?.position
     ?? (cameraWorld ? [cameraWorld[12], cameraWorld[13], cameraWorld[14]] as const : undefined);
   const viewMatrix = input.frameCamera?.viewMatrix;
-  // `autoUpdate: false` (ShadowUpdatePolicy.ts): reuse the maps of the last rendered frame while it still matches.
-  const updateRequest = shadowUpdateRequestOf(input.source);
+  // `autoUpdate: false` (ShadowUpdatePolicy.ts) or per-light `localShadow.autoUpdate === false`:
+  // reuse the maps of the last rendered frame while it still matches.
+  const baseUpdateRequest = shadowUpdateRequestOf(input.source);
+  const localLightObjects = localLights.map((entry) => entry.light);
+  const sunManual = sunLight?.localShadow?.autoUpdate === false || sunLight?.source?.shadow?.autoUpdate === false;
+  const anyLocalManual = localLightObjects.some((light) => light.localShadow?.autoUpdate === false || light.source?.shadow?.autoUpdate === false);
+  const hasPerLightPolicy = sunManual || anyLocalManual;
+  const updateRequest = baseUpdateRequest ?? (hasPerLightPolicy ? { autoUpdate: false as const, version: 0 } : undefined);
   const sunKey = updateRequest ? frozenShadowKey({
     generation: (input.device as { readonly generation?: number }).generation,
     mapSize: config.mapSize,
@@ -578,18 +584,27 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     cameraViewProjection: camera.viewProjectionMatrix,
     localLights: []
   }) : "";
-  const localLightObjects = localLights.map((entry) => entry.light);
   const previous = frozenViews.get(system);
   const revision = (name: string) => updateRequest?.targets?.[name] ?? 0;
+  const lightRevision = (light: CollectedLight | undefined) => {
+    const manual = light?.localShadow?.autoUpdate === false || light?.source?.shadow?.autoUpdate === false;
+    const rev = (light?.localShadow?.updateRevision ?? 0) + (light?.source?.shadow?.updateRevision ?? 0);
+    const needs = light?.localShadow?.needsUpdate || light?.source?.shadow?.needsUpdate ? 1 : 0;
+    return [manual ? 1 : 0, rev, needs];
+  };
   const views: FrozenViews | undefined = updateRequest ? {
     layout: JSON.stringify([updateRequest.version, input.device.generation, localLights.map(({ input: l }) => [l.kind, l.size, l.height, l.cubeBlock])]),
-    sun: JSON.stringify([sunKey, revision(sunLight?.source.name ?? "sun")]),
-    locals: localLights.map(({ light, input: local }) => JSON.stringify([local, revision(light.source.name)])),
+    sun: JSON.stringify([sunKey, revision(sunLight?.source.name ?? "sun"), lightRevision(sunLight)]),
+    locals: localLights.map(({ light, input: local }) => JSON.stringify([local, revision(light.source.name), lightRevision(light)])),
     lights: localLightObjects,
     receivers: JSON.stringify([config, localLightObjects.map(light => light.localShadow)])
   } : undefined;
   const frozenKey = views ? JSON.stringify([views.layout, views.sun, views.locals]) : "";
-  const reused = views && updateRequest && previous ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
+  const anyAutoNeedsLive = !baseUpdateRequest && hasPerLightPolicy && (
+    (sunLight && !sunManual) ||
+    localLightObjects.some((light) => light.localShadow?.autoUpdate !== false && light.source?.shadow?.autoUpdate !== false)
+  );
+  const reused = views && updateRequest && previous && !anyAutoNeedsLive ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
   if (reused && previous?.receivers === views?.receivers) {
     bridgeReasons.set(input.device, "reused");
     bridgedFrames.set(input.device, { ...reused.frame, reused: true });
@@ -601,14 +616,41 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   }
   // Only repacking or replacing the atlas forces unrelated local views to redraw.
   const partial = views && previous && previous.layout === views.layout && previous.lights.every((light, i) => light === localLightObjects[i])
-    ? { keepSun: previous.sun === views.sun, dirtyLights: new Set(views.locals.flatMap((key, i) => previous.locals[i] === key ? [] : [i])) }
+    ? {
+      keepSun: (baseUpdateRequest || sunManual) && previous.sun === views.sun && !(sunLight?.localShadow?.needsUpdate || sunLight?.source?.shadow?.needsUpdate),
+      dirtyLights: new Set(views.locals.flatMap((key, i) => {
+        const light = localLightObjects[i]!;
+        const manual = Boolean(baseUpdateRequest) || light.localShadow?.autoUpdate === false || light.source?.shadow?.autoUpdate === false;
+        const needs = Boolean(light.localShadow?.needsUpdate || light.source?.shadow?.needsUpdate);
+        return (!manual || needs || previous.locals[i] !== key) ? [i] : [];
+      }))
+    }
     : undefined;
   frozenViews.delete(system);
+  const clearLightNeedsUpdate = () => {
+    if (sunLight?.source?.shadow?.needsUpdate) sunLight.source.shadow.needsUpdate = false;
+    if (sunLight?.localShadow?.needsUpdate) (sunLight.localShadow as { needsUpdate?: boolean }).needsUpdate = false;
+    for (const light of localLightObjects) {
+      if (light.source?.shadow?.needsUpdate) light.source.shadow.needsUpdate = false;
+      if (light.localShadow?.needsUpdate) (light.localShadow as { needsUpdate?: boolean }).needsUpdate = false;
+    }
+  };
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
     const kept = !!reused || (!sun && !updateRequest && system.reusedLocalAtlas);
     if (kept) bridgeReasons.set(input.device, "reused");
-    if (views) frozenViews.set(system, views);
-    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, kept);
+    clearLightNeedsUpdate();
+    if (views) {
+      const settledViews: FrozenViews = hasPerLightPolicy ? {
+        ...views,
+        sun: JSON.stringify([sunKey, revision(sunLight?.source.name ?? "sun"), lightRevision(sunLight)]),
+        locals: localLights.map(({ light, input: local }) => JSON.stringify([local, revision(light.source.name), lightRevision(light)]))
+      } : views;
+      frozenViews.set(system, settledViews);
+      const settledKey = hasPerLightPolicy ? JSON.stringify([settledViews.layout, settledViews.sun, settledViews.locals]) : frozenKey;
+      recordShadowRender(input.device, system, updateRequest, settledKey, result, { uniforms, config, system }, localLightObjects, kept);
+    } else {
+      recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects, kept);
+    }
     return result;
   };
   // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.

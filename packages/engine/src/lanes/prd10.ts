@@ -10,6 +10,8 @@ import { createWorldRuntime } from "../agent-api/world/runtime.js";
 import { registerWorldFramePasses } from "../production-runtime/world/WorldFramePasses.js";
 import { registerWorldDiagnosticsSection } from "../production-runtime/world/WorldDiagnostics.js";
 import { registerWorldNodeHandlers } from "../agent-api/compiler/world.js";
+import { AuraSceneBuilder } from "../agent-api/nodes/scene.js";
+import { primitives } from "../agent-api/nodes/primitives.js";
 import { registerWorldPhase6 } from "../agent-api/world/register.js";
 import { registerPrd10WindFeatures, registerPrd10FoliageLobe, registerPrd10UnderwaterFeatures, registerPrd10Chunks } from "@aura3d/rendering/world";
 import { withStockDepthRegistration } from "@aura3d/rendering/contracts";
@@ -31,8 +33,9 @@ registerAppExtension({
     // Flag on → provided impl: bind the full runtime (⊃ AuraWorldQueries) and
     // register providers for world nodes already declared on the scene.
     if (worldQueriesSlot.provided && impl === createWorldQueries) {
-      const scene = (ctx.options as { scene?: unknown } | undefined)?.scene;
-      return createWorldRuntime(app, { scene });
+      const rawScene = (ctx.options as { scene?: unknown } | undefined)?.scene;
+      const scene = rawScene instanceof AuraSceneBuilder ? rawScene.toJSON() : rawScene;
+      return createWorldRuntime(app, { scene: scene ?? (primitives ? undefined : undefined) });
     }
     return impl(app); // flag-off: frozen C-26 stub
   }

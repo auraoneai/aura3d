@@ -8,10 +8,11 @@
  * Loaded through `packages/engine/src/index.ts` (`export * from "./lanes/index.js"`).
  */
 
-import { registerPrd03RenderingLane } from "@aura3d/rendering";
+import { registerPrd03RenderingLane, TextureBinding, VertexFormat } from "@aura3d/rendering";
 import { registerDiagnosticsSection } from "../contracts/diagnostics.js";
 
 registerPrd03RenderingLane();
+(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.post.targetScopeDeps")] = { TextureBinding, P3: VertexFormat.P3 };
 import { registerAppExtension } from "../contracts/app.js";
 import type { MountedPostSurface } from "../contracts/post.js";
 import { DIAGNOSTIC_ONLY_FIELDS, registerOptionCoverage } from "../contracts/compiler.js";

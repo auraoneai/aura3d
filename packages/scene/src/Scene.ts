@@ -2,6 +2,7 @@ import { updateEnvironment, validatedFog, type SceneBackgroundSettings, type Sce
 import { ValidationError } from "@aura3d/core";
 import { Camera } from "./Camera.js";
 import { DirectionalLight } from "./DirectionalLight.js";
+import { HemisphereLight } from "./HemisphereLight.js";
 import { Light } from "./Light.js";
 import { Group, InstancedMesh, Mesh, Object3D, SkinnedMesh, type MeshOptions, type Object3DOptions } from "./Object3D.js";
 import { OrthographicCamera } from "./OrthographicCamera.js";
@@ -186,15 +187,18 @@ export class Scene {
   createLight(kind: "point", name?: string): PointLight;
   createLight(kind: "spot", name?: string): SpotLight;
   createLight(kind: "rect-area", name?: string): RectAreaLight;
-  createLight(kind: "directional" | "point" | "spot" | "rect-area", name?: string): DirectionalLight | PointLight | SpotLight | RectAreaLight;
-  createLight(kind: "directional" | "point" | "spot" | "rect-area", name?: string): DirectionalLight | PointLight | SpotLight | RectAreaLight {
+  createLight(kind: "hemisphere", name?: string): HemisphereLight;
+  createLight(kind: "directional" | "point" | "spot" | "rect-area" | "hemisphere", name?: string): DirectionalLight | PointLight | SpotLight | RectAreaLight | HemisphereLight;
+  createLight(kind: "directional" | "point" | "spot" | "rect-area" | "hemisphere", name?: string): DirectionalLight | PointLight | SpotLight | RectAreaLight | HemisphereLight {
     const light = kind === "directional"
       ? new DirectionalLight(name)
       : kind === "point"
         ? new PointLight(name)
         : kind === "spot"
           ? new SpotLight(name)
-          : new RectAreaLight(name);
+          : kind === "hemisphere"
+            ? new HemisphereLight(name)
+            : new RectAreaLight(name);
     return this.register(light);
   }
 

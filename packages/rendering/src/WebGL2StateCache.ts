@@ -451,6 +451,206 @@ export class WebGL2StateCache {
     return this.issueOp(OP_BIND_SAMPLER, apply);
   }
 
+  /** Zero-allocation state readers for hot fullscreen post/restore paths. */
+  getProgram(): unknown {
+    return this.currentProgram === UNSET ? null : this.currentProgram;
+  }
+
+  getVertexArray(): unknown {
+    return this.currentVertexArray === UNSET ? null : this.currentVertexArray;
+  }
+
+  getActiveTextureUnit(): number | null {
+    return this.currentActiveTextureUnit;
+  }
+
+  getSampler(unit: number): unknown {
+    if (unit >= 0 && unit < FAST_TEXTURE_UNIT_COUNT) {
+      const value = this.samplerUnits[unit];
+      return value === UNSET ? null : value;
+    }
+    const value = this.samplerBindings.get(unit);
+    return value === undefined || value === UNSET ? null : value;
+  }
+
+  getViewport(): readonly [number, number, number, number] | null {
+    return this.hasViewport ? [this.vpX, this.vpY, this.vpW, this.vpH] : null;
+  }
+
+  getColorMask(): readonly [boolean, boolean, boolean, boolean] | null {
+    return this.hasColorMask ? [this.cmR, this.cmG, this.cmB, this.cmA] : null;
+  }
+
+  getDepthMask(): boolean | null {
+    return this.currentDepthMask;
+  }
+
+  isEnabled(capability: number): boolean {
+    return this.enabledCaps.get(capability) ?? false;
+  }
+
+  /** Zero-closure fast path for activeTexture when the GL context is known. */
+  activeTextureGl(unit: number, gl: WebGL2RenderingContext): boolean {
+    if (this.currentActiveTextureUnit === unit) return this.skipOp(OP_ACTIVE_TEXTURE);
+    this.currentActiveTextureUnit = unit;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    return this.recordIssued(OP_ACTIVE_TEXTURE);
+  }
+
+  /** Zero-closure fast path for bindTexture when the GL context is known. */
+  bindTextureGl(target: number, texture: WebGLTexture | null, gl: WebGL2RenderingContext): boolean {
+    const unit = this.currentActiveTextureUnit;
+    if (unit !== null && unit >= 0 && unit < FAST_TEXTURE_UNIT_COUNT) {
+      if (target === TEXTURE_2D_TARGET) {
+        if (this.texture2dUnits[unit] === texture) return this.skipOp(OP_BIND_TEXTURE);
+        this.texture2dUnits[unit] = texture;
+        gl.bindTexture(target, texture);
+        return this.recordIssued(OP_BIND_TEXTURE);
+      }
+      if (target === TEXTURE_CUBE_MAP_TARGET) {
+        if (this.textureCubeUnits[unit] === texture) return this.skipOp(OP_BIND_TEXTURE);
+        this.textureCubeUnits[unit] = texture;
+        gl.bindTexture(target, texture);
+        return this.recordIssued(OP_BIND_TEXTURE);
+      }
+    }
+    const key = ((unit ?? -1) + 1) * 0x10000 + target;
+    if (this.textureBindings.get(key) === texture) return this.skipOp(OP_BIND_TEXTURE);
+    this.textureBindings.set(key, texture);
+    gl.bindTexture(target, texture);
+    return this.recordIssued(OP_BIND_TEXTURE);
+  }
+
+  /** Zero-closure fast path for bindSampler when the GL context is known. */
+  bindSamplerGl(textureUnit: number, sampler: WebGLSampler | null, gl: WebGL2RenderingContext): boolean {
+    if (textureUnit >= 0 && textureUnit < FAST_TEXTURE_UNIT_COUNT) {
+      if (this.samplerUnits[textureUnit] === sampler) return this.skipOp(OP_BIND_SAMPLER);
+      this.samplerUnits[textureUnit] = sampler;
+      gl.bindSampler(textureUnit, sampler);
+      return this.recordIssued(OP_BIND_SAMPLER);
+    }
+    if (this.samplerBindings.get(textureUnit) === sampler) return this.skipOp(OP_BIND_SAMPLER);
+    this.samplerBindings.set(textureUnit, sampler);
+    gl.bindSampler(textureUnit, sampler);
+    return this.recordIssued(OP_BIND_SAMPLER);
+  }
+
+  useProgramGl(program: WebGLProgram | null, gl: WebGL2RenderingContext): boolean {
+    if (this.currentProgram === program) return this.skipOp(OP_USE_PROGRAM);
+    this.currentProgram = program;
+    gl.useProgram(program);
+    return this.recordIssued(OP_USE_PROGRAM);
+  }
+
+  bindBufferGl(target: number, buffer: WebGLBuffer | null, gl: WebGL2RenderingContext): boolean {
+    if (target === ARRAY_BUFFER_TARGET) {
+      if (this.currentArrayBuffer === buffer) return this.skipOp(OP_BIND_BUFFER);
+      this.currentArrayBuffer = buffer;
+    } else if (target === ELEMENT_ARRAY_BUFFER_TARGET) {
+      if (this.currentElementArrayBuffer === buffer) return this.skipOp(OP_BIND_BUFFER);
+      this.currentElementArrayBuffer = buffer;
+    } else {
+      if (this.otherBufferBindings.get(target) === buffer) return this.skipOp(OP_BIND_BUFFER);
+      this.otherBufferBindings.set(target, buffer);
+    }
+    gl.bindBuffer(target, buffer);
+    return this.recordIssued(OP_BIND_BUFFER);
+  }
+
+  bindVertexArrayGl(vertexArray: WebGLVertexArrayObject | null, gl: WebGL2RenderingContext): boolean {
+    if (this.currentVertexArray === vertexArray) return this.skipOp(OP_BIND_VERTEX_ARRAY);
+    this.currentVertexArray = vertexArray;
+    this.currentElementArrayBuffer = UNSET;
+    gl.bindVertexArray(vertexArray);
+    return this.recordIssued(OP_BIND_VERTEX_ARRAY);
+  }
+
+  setEnabledGl(capability: number, enabled: boolean, gl: WebGL2RenderingContext): boolean {
+    const op = enabled ? OP_ENABLE : OP_DISABLE;
+    if (this.enabledCaps.get(capability) === enabled) return this.skipOp(op);
+    this.enabledCaps.set(capability, enabled);
+    if (enabled) gl.enable(capability);
+    else gl.disable(capability);
+    return this.recordIssued(op);
+  }
+
+  depthMaskGl(flag: boolean, gl: WebGL2RenderingContext): boolean {
+    if (this.currentDepthMask === flag) return this.skipOp(OP_DEPTH_MASK);
+    this.currentDepthMask = flag;
+    gl.depthMask(flag);
+    return this.recordIssued(OP_DEPTH_MASK);
+  }
+
+  depthFuncGl(func: number, gl: WebGL2RenderingContext): boolean {
+    if (this.currentDepthFunc === func) return this.skipOp(OP_DEPTH_FUNC);
+    this.currentDepthFunc = func;
+    gl.depthFunc(func);
+    return this.recordIssued(OP_DEPTH_FUNC);
+  }
+
+  colorMaskGl(r: boolean, g: boolean, b: boolean, a: boolean, gl: WebGL2RenderingContext): boolean {
+    if (this.hasColorMask && this.cmR === r && this.cmG === g && this.cmB === b && this.cmA === a) return this.skipOp(OP_COLOR_MASK);
+    this.hasColorMask = true; this.cmR = r; this.cmG = g; this.cmB = b; this.cmA = a;
+    gl.colorMask(r, g, b, a);
+    return this.recordIssued(OP_COLOR_MASK);
+  }
+
+  scissorGl(x: number, y: number, w: number, h: number, gl: WebGL2RenderingContext): boolean {
+    if (this.hasScissor && this.scX === x && this.scY === y && this.scW === w && this.scH === h) return this.skipOp(OP_SCISSOR);
+    this.hasScissor = true; this.scX = x; this.scY = y; this.scW = w; this.scH = h;
+    gl.scissor(x, y, w, h);
+    return this.recordIssued(OP_SCISSOR);
+  }
+
+  polygonOffsetGl(factor: number, units: number, gl: WebGL2RenderingContext): boolean {
+    if (this.hasPolygonOffset && this.poFactor === factor && this.poUnits === units) return this.skipOp(OP_POLYGON_OFFSET);
+    this.hasPolygonOffset = true; this.poFactor = factor; this.poUnits = units;
+    gl.polygonOffset(factor, units);
+    return this.recordIssued(OP_POLYGON_OFFSET);
+  }
+
+  stencilFuncGl(func: number, ref: number, mask: number, gl: WebGL2RenderingContext): boolean {
+    if (this.hasStencilFunc && this.sfFunc === func && this.sfRef === ref && this.sfMask === mask) return this.skipOp(OP_STENCIL_FUNC);
+    this.hasStencilFunc = true; this.sfFunc = func; this.sfRef = ref; this.sfMask = mask;
+    gl.stencilFunc(func, ref, mask);
+    return this.recordIssued(OP_STENCIL_FUNC);
+  }
+
+  stencilMaskGl(mask: number, gl: WebGL2RenderingContext): boolean {
+    if (this.currentStencilMask === mask) return this.skipOp(OP_STENCIL_MASK);
+    this.currentStencilMask = mask;
+    gl.stencilMask(mask);
+    return this.recordIssued(OP_STENCIL_MASK);
+  }
+
+  stencilOpGl(fail: number, zfail: number, zpass: number, gl: WebGL2RenderingContext): boolean {
+    if (this.hasStencilOp && this.soFail === fail && this.soDepthFail === zfail && this.soDepthPass === zpass) return this.skipOp(OP_STENCIL_OP);
+    this.hasStencilOp = true; this.soFail = fail; this.soDepthFail = zfail; this.soDepthPass = zpass;
+    gl.stencilOp(fail, zfail, zpass);
+    return this.recordIssued(OP_STENCIL_OP);
+  }
+
+  cullFaceGl(mode: number, gl: WebGL2RenderingContext): boolean {
+    if (this.currentCullFace === mode) return this.skipOp(OP_CULL_FACE);
+    this.currentCullFace = mode;
+    gl.cullFace(mode);
+    return this.recordIssued(OP_CULL_FACE);
+  }
+
+  blendEquationGl(rgb: number, alpha: number, gl: WebGL2RenderingContext): boolean {
+    if (this.hasBlendEquation && this.beRgb === rgb && this.beAlpha === alpha) return this.skipOp(OP_BLEND_EQUATION);
+    this.hasBlendEquation = true; this.beRgb = rgb; this.beAlpha = alpha;
+    gl.blendEquationSeparate(rgb, alpha);
+    return this.recordIssued(OP_BLEND_EQUATION);
+  }
+
+  blendFuncSeparateGl(sr: number, dr: number, sa: number, da: number, gl: WebGL2RenderingContext): boolean {
+    if (this.hasBlendFunc && this.bfSrcRgb === sr && this.bfDstRgb === dr && this.bfSrcAlpha === sa && this.bfDstAlpha === da) return this.skipOp(OP_BLEND_FUNC);
+    this.hasBlendFunc = true; this.bfSrcRgb = sr; this.bfDstRgb = dr; this.bfSrcAlpha = sa; this.bfDstAlpha = da;
+    gl.blendFuncSeparate(sr, dr, sa, da);
+    return this.recordIssued(OP_BLEND_FUNC);
+  }
+
   snapshot(): WebGL2StateCacheSnapshot {
     const samplers: Record<number, unknown> = {};
     for (let u = 0; u < FAST_TEXTURE_UNIT_COUNT; u += 1) {
@@ -530,6 +730,12 @@ export class WebGL2StateCache {
       }
     }
     return { issued: this.totalIssued, skipped: this.totalSkipped, byOperation };
+  }
+
+  private recordIssued(op: number): true {
+    this.opIssued[op] = this.opIssued[op]! + 1;
+    this.totalIssued += 1;
+    return true;
   }
 
   private issueOp(op: number, apply: () => void): true {

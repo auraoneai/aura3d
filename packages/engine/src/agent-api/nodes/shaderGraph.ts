@@ -244,7 +244,7 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   modInt: "modInt", bitAnd: "bitAnd", bitOr: "bitOr", bitXor: "bitXor", shiftLeft: "shiftLeft", shiftRight: "shiftRight", bitNot: "bitNot", hash: "hash", toInt: "toInt", toFloat: "toFloat", floatBitsToInt: "floatBitsToInt", intBitsToFloat: "intBitsToFloat"
 };
 /** TSL built-ins that map onto a graph input of the same meaning. */
-const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "instanceIndex", "depth", "time", "cameraPosition"]);
+const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "uv3", "instanceIndex", "depth", "time", "cameraPosition"]);
 const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
   ["specularNode", "specular"],
   ["shininessNode", "shininess"],
@@ -690,6 +690,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   if (graphBuiltins.has("uv0")) attributes.push("a_uv");
   if (graphBuiltins.has("uv1")) attributes.push("a_uv1");
   if (graphBuiltins.has("uv2")) attributes.push("a_uv2");
+  if (graphBuiltins.has("uv3")) attributes.push("a_uv3");
   if ((glsl.depth === undefined) !== (wgsl.depth === undefined)) return graphFailure("unsupported-backend", "the graph has incomplete paired shadow stages");
   const storageValues = options.storage ?? {};
   for (const name of Object.keys(storageValues)) if (!storageResources.some((resource) => resource.name === name)) return graphFailure("unknown-resource", `no graph storage resource named ${name}`);

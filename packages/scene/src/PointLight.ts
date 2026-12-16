@@ -1,6 +1,7 @@
 import { ValidationError } from "@aura3d/core";
 import { Bounds3 } from "./Bounds.js";
 import { Light } from "./Light.js";
+import { PointLightShadow } from "./LightShadow.js";
 
 /**
  * A light that shines in every direction from its position. `range` is the distance in world units
@@ -22,11 +23,13 @@ import { Light } from "./Light.js";
  * ```
  */
 export class PointLight extends Light {
+  override readonly shadow: PointLightShadow;
   private currentRange = 10;
   private currentDecay = 2;
 
   constructor(name = "PointLight", id?: string) {
     super("point", name, id);
+    this.shadow = new PointLightShadow();
   }
 
   get range(): number {

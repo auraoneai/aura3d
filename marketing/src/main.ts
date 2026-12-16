@@ -129,27 +129,37 @@ function setDemoState(stage: HTMLElement, state: DemoState): void {
   if (controls) controls.hidden = state === "idle";
 }
 
-function demoUrl(route: string): string {
+function demoUrl(route: string, defaultsOff = false): string {
   const separator = route.includes("?") ? "&" : "?";
-  return `${APP_BASE}${route}${separator}chrome=hidden`;
+  const extra = defaultsOff && !route.includes("aura3d-defaults=") ? "&aura3d-defaults=off" : "";
+  return `${APP_BASE}${route}${separator}chrome=hidden${extra}`;
 }
 
-function playDemo(stage: HTMLElement): void {
+function playDemo(stage: HTMLElement, defaultsOff = false): void {
   const frame = demoFrame(stage);
   const route = stage.dataset.demoRoute;
   if (!frame || !route) return;
 
   if (activeDemo && activeDemo !== stage) closeDemo(activeDemo, false);
 
+  stage.dataset.defaultsOff = defaultsOff ? "true" : "false";
   frame.allowFullscreen = true;
-  frame.src = demoUrl(route);
+  frame.src = demoUrl(route, defaultsOff);
   frame.tabIndex = 0;
   setDemoState(stage, "interactive");
+  const toggleBtn = stage.querySelector<HTMLButtonElement>("[data-demo-toggle-defaults]");
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-pressed", String(defaultsOff));
+    toggleBtn.textContent = defaultsOff ? "Defaults: OFF (?aura3d-defaults=off)" : "Defaults: ON";
+  }
+  const openLink = stage.querySelector<HTMLAnchorElement>("[data-demo-open]");
+  if (openLink) openLink.href = defaultsOff ? `${route}${route.includes("?") ? "&" : "?"}aura3d-defaults=off` : route;
   activeDemo = stage;
 
   track("cta_play_game", {
     game: stage.dataset.demoName ?? "Aura3D demo",
     route,
+    defaultsOff,
     placement: stage.dataset.demoKind ?? "game-card"
   });
 
@@ -180,7 +190,17 @@ for (const stage of demos) {
   stage.querySelector<HTMLElement>("[data-demo-play]")?.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    playDemo(stage);
+    playDemo(stage, false);
+  });
+
+  stage.querySelector<HTMLElement>("[data-demo-play-off]")?.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    playDemo(stage, true);
+  });
+
+  stage.querySelector<HTMLButtonElement>("[data-demo-toggle-defaults]")?.addEventListener("click", () => {
+    playDemo(stage, stage.dataset.defaultsOff !== "true");
   });
 
   stage.querySelector<HTMLButtonElement>("[data-demo-close]")?.addEventListener("click", () => {
@@ -207,6 +227,57 @@ for (const stage of demos) {
     } catch {
       // Cross-origin demo: the visible Close demo control remains available.
     }
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// Hero split-screen comparison slider (pointer + touch + keyboard)
+// ─────────────────────────────────────────────────────────────
+
+for (const compare of document.querySelectorAll<HTMLElement>("[data-compare]")) {
+  const handle = compare.querySelector<HTMLButtonElement>("[data-compare-handle]");
+  let pct = 50;
+  let dragging = false;
+
+  const setSplit = (next: number): void => {
+    pct = Math.max(0, Math.min(100, Math.round(next * 10) / 10));
+    compare.style.setProperty("--split", `${pct}%`);
+    if (handle) {
+      handle.setAttribute("aria-valuenow", String(Math.round(pct)));
+      handle.setAttribute("aria-valuetext", `${Math.round(pct)}% split`);
+    }
+  };
+
+  const setFromClientX = (clientX: number): void => {
+    const rect = compare.getBoundingClientRect();
+    if (rect.width > 0) setSplit(((clientX - rect.left) / rect.width) * 100);
+  };
+
+  compare.addEventListener("pointerdown", (event) => {
+    if (compare.dataset.demoState === "interactive" || event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest("a, button:not([data-compare-handle])")) return;
+    event.preventDefault();
+    dragging = true;
+    compare.setPointerCapture(event.pointerId);
+    setFromClientX(event.clientX);
+  });
+
+  compare.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    setFromClientX(event.clientX);
+  });
+
+  const endDrag = (): void => { dragging = false; };
+  compare.addEventListener("pointerup", endDrag);
+  compare.addEventListener("pointercancel", endDrag);
+  compare.addEventListener("lostpointercapture", endDrag);
+
+  handle?.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 10 : 2;
+    if (event.key === "ArrowLeft") { event.preventDefault(); setSplit(pct - step); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); setSplit(pct + step); }
+    else if (event.key === "Home") { event.preventDefault(); setSplit(0); }
+    else if (event.key === "End") { event.preventDefault(); setSplit(100); }
   });
 }
 

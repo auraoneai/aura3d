@@ -27,7 +27,7 @@ import {
 } from "./FootPlanting.js";
 import type { AuraBoneMaskSpec, AuraResolvedClipInfo } from "../contracts/animation.js";
 import { dropPendingClipInfoWaiters, qrAnimationFlags } from "./app/actorAnimationHandle.js";
-import { recordClipResolveDegradation } from "./compiler/animation.js";
+import { recordClipResolveDegradation } from "./compiler/clipApplyDegradations.js";
 
 export type {
   AnimationClipEvent,

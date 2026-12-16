@@ -28,14 +28,20 @@ export function resolveCanvas(target: AuraAppTarget | OffscreenCanvas): HTMLCanv
         `Aura3D could not find canvas target "${target}". Suggested fix: add <canvas id="${target.replace(/^#/, "")}"></canvas> or pass an existing element.`
       );
     }
-    if (typeof HTMLCanvasElement !== "undefined" && element instanceof HTMLCanvasElement) return element;
+    if (typeof HTMLCanvasElement !== "undefined" && element instanceof HTMLCanvasElement) {
+      if (element.dataset.aura3dCanvas === "true" && element.parentElement) applyDefaultCanvasMountLayout(element.parentElement);
+      return element;
+    }
     if (typeof HTMLElement !== "undefined" && element instanceof HTMLElement) return appendCanvas(element);
     throw new AuraRuntimeError(
       "missing-canvas",
       `Aura3D target "${target}" is not an HTMLElement. Suggested fix: pass a canvas or container element.`
     );
   }
-  if (typeof HTMLCanvasElement !== "undefined" && target instanceof HTMLCanvasElement) return target;
+  if (typeof HTMLCanvasElement !== "undefined" && target instanceof HTMLCanvasElement) {
+    if (target.dataset.aura3dCanvas === "true" && target.parentElement) applyDefaultCanvasMountLayout(target.parentElement);
+    return target;
+  }
   if (typeof HTMLElement !== "undefined" && target instanceof HTMLElement) return appendCanvas(target);
   throw new AuraRuntimeError("missing-canvas", "Aura3D requires a canvas, OffscreenCanvas, or DOM container target.");
 }

@@ -22,9 +22,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwCottageA": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwCottageA.15d62e04.glb",
-    "hash": "sha256-15d62e04936b653c657a209ea52cd78026fbf8f21f16a0f2b108c7f5451edaab",
-    "sizeBytes": 3608500,
+    "url": "/aura-assets/pwCottageA.d0f10f83.glb",
+    "hash": "sha256-d0f10f8346c99c341090fd31d663dba07e04f27e354b1f0042166901e295c652",
+    "sizeBytes": 665928,
     "bounds": [
       1,
       1,
@@ -39,9 +39,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwCottageB": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwCottageB.f1f39d40.glb",
-    "hash": "sha256-f1f39d407a109d7ade4b3cbc109ee93c2cd7e57db2208618934d4c457e7223c0",
-    "sizeBytes": 3492084,
+    "url": "/aura-assets/pwCottageB.4e1f379e.glb",
+    "hash": "sha256-4e1f379e70d9e79276589dc3b358ab166facf984f6a9fd339f315a1a88046029",
+    "sizeBytes": 690192,
     "bounds": [
       1,
       1,
@@ -56,9 +56,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwCottageC": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwCottageC.9a3a41b8.glb",
-    "hash": "sha256-9a3a41b84f22cee35dcd14bed3bdfc70eb79e5a4e914af7d846547cd1014d756",
-    "sizeBytes": 2987052,
+    "url": "/aura-assets/pwCottageC.f6913207.glb",
+    "hash": "sha256-f6913207d9647cef02998da7dae63e2bfc6d42e5bae68ebcda6859354deb32c4",
+    "sizeBytes": 651728,
     "bounds": [
       1.18,
       1.903,
@@ -90,9 +90,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwFishingBoat": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwFishingBoat.b47139b9.glb",
-    "hash": "sha256-b47139b92b02f0eef6df458b8e741c1536d977c0f2b473c0c1b4fb7c2727a3a5",
-    "sizeBytes": 3185352,
+    "url": "/aura-assets/pwFishingBoat.fc2627a5.glb",
+    "hash": "sha256-fc2627a5522d3bfab9f16738cb8c813e6417dbead0077ed75ab03284fd802cef",
+    "sizeBytes": 666132,
     "bounds": [
       1.902,
       1.613,
@@ -107,9 +107,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwLighthouse": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwLighthouse.ff214823.glb",
-    "hash": "sha256-ff214823b54f26e5c77578471c3d3a612c15192ca7af7e530bdcc61be2fe0e1b",
-    "sizeBytes": 2653308,
+    "url": "/aura-assets/pwLighthouse.7e064412.glb",
+    "hash": "sha256-7e0644126472f50ca2b2ca7e8d6075fd73c2a425f2769aa6c266c40ea53f9852",
+    "sizeBytes": 684808,
     "bounds": [
       0.936,
       1.904,
@@ -141,9 +141,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwRadarBunker": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwRadarBunker.c5258562.glb",
-    "hash": "sha256-c525856273e7129ee8b1816df4a98b9aca22a67d31beb7035e5af8156e8b50a1",
-    "sizeBytes": 4331708,
+    "url": "/aura-assets/pwRadarBunker.9d0ffad4.glb",
+    "hash": "sha256-9d0ffad460bf2115b8b3331f5bb8f30ac81ac4d02f3967e4a07c41792e1344f6",
+    "sizeBytes": 614396,
     "bounds": [
       1,
       1,
@@ -158,9 +158,9 @@ export const MESHY_ASSETS = defineAuraAssets({
   "pwSailboat": {
     "type": "model",
     "format": "glb",
-    "url": "/aura-assets/pwSailboat.5134576e.glb",
-    "hash": "sha256-5134576ea2d7c8f9035836d820aa197e310fc4a2f921a8ff7d76733c6662a3a7",
-    "sizeBytes": 2469428,
+    "url": "/aura-assets/pwSailboat.4ef83d9c.glb",
+    "hash": "sha256-4ef83d9cf316389762cb2390cbb6fd5a034e8b2ed6ab80b965ac1566a47cd194",
+    "sizeBytes": 769056,
     "bounds": [
       1.897,
       1.867,

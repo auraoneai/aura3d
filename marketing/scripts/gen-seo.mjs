@@ -198,11 +198,13 @@ ${pageMeta(MANIFEST["/"].source).description}
 
 ## Facts
 
-- Product: the complete TypeScript 3D engine for browser games and 3D apps: its own WebGPU and WebGL2 renderer, typed assets, AI model and motion generation, a game kit, physics, worker rendering and deploy checks (MIT, free)
+- Product: the AI-native TypeScript WebGPU & WebGL2 3D engine beyond Three.js — its own WebGPU and WebGL2 renderer (0 runtime three.js dependency), opt-out cinematic defaults (GTAO, per-pixel SSR, PCSS, HDR bloom, ACES filmic grade, instancing-safe WebGPU TAA, rolling p95-120 governor), typed SHA-256 GLB assets, AI model & motion generation, Animation Studio, Rapier physics, genre game kits, worker rendering, and deploy checks (MIT, free)
+- Publisher: AuraOne, Inc. (San Francisco, CA · https://auraone.ai · Wikidata https://www.wikidata.org/wiki/Q140935081)
 - Install: \`npx create-aura3d@latest my-scene --template product-viewer\` or \`npm install --save-exact @aura3d/engine@${version}\`
-- Compared with three.js: three.js is a rendering library; Aura3D is the engine around the renderer. A lit, framed product is 10 lines against 38 in three.js (${ORIGIN}/docs/aura3d-vs-threejs)
+- Compared with Three.js r187 (6.1.4 receipts): 95.5% full equivalent parity (717/751 equivalent, 0 missing, +23 closures in 6.1.4, 34 weaker, 47 n/a across 798 rows; 341+ TSL/WGSL nodes; 0 silent no-ops), 3.72x smaller minimal startup bundle (34.84 KB gz, 0 B WASM vs 129.08 KB gz), -42% to -80% WebGL2 CPU speedups (5x faster SwiftShader baseline, 2x faster skinned-character, beats game-loop; M4 Max Metal WebGL2 shader-water 0.7 ms beats Three.js 0.9-1.0 ms), 35/35 Apple Metal-3 WebGPU PASS (0 errors, 0 steady-frame GPU allocations), -80% to -87% cold game JS loads + 817.45 MiB (-77.72%) asset compression, and 10 vs 38 lines for a framed lit product (${ORIGIN}/docs/aura3d-vs-threejs · 50/50 split visual: ${ORIGIN}/previews/hero-split-50-50.webp)
+- Ecosystem positioning: beyond Three.js and bridging toward an Unreal/Unity-style complete engine for the open web without heavy WASM exports; complementary to offline Blender Cycles (our PBR ground-truth reference) and does not claim native C++ Unreal Nanite/Lumen hardware ray tracing
 - Website: ${ORIGIN}
-- Current release: Aura3D ${version} (per the repo manifest — the same source the build's version guard uses)
+- Current release: Aura3D ${version} (per the repo manifest — the same source the build's version guard uses; 6.1.4 positioning & receipts verified)
 - Docs: ${ORIGIN}/docs/api
 - Showcase gallery: ${ORIGIN}/apps/showcase-index/ (${gameInventory.liveGameCount} playable games; add \`?autoplay=1\` to any game URL and the computer plays it)
 - Sitemap: ${ORIGIN}/sitemap.xml

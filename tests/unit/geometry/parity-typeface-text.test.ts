@@ -294,9 +294,12 @@ describe("createAuraTextGeometry", () => {
     expect(box.min[2]).toBeCloseTo(0, 4);
     expect(unsupportedCharacters).toEqual(["Z"]);
     expect(() => createAuraTextGeometry("   ", font)).toThrow(/no glyph outlines/);
-    // An outline that crosses itself (an uneven bow-tie, so its net area is not zero): the error names the character.
+    // An outline that crosses itself (an uneven bow-tie) is split into simple sub-rings and extruded cleanly.
     const broken = parseTypeface({ resolution: 1000, glyphs: { x: { ha: 500, o: "m 0 0 l 400 400 l 400 0 l 0 200 l 0 0" } } });
-    expect(() => createAuraTextGeometry("x", broken, { size: 1, depth: 0.1 })).toThrow(/Text glyph 'x' could not be built/);
+    const repaired = createAuraTextGeometry("x", broken, { size: 1, depth: 0.1 });
+    expect(repaired.shapeCount).toBe(2);
+    expect(openEdges(repaired.geometry.positions as Float32Array)).toBe(0);
+    expect(volume(repaired.geometry.positions as Float32Array)).toBeGreaterThan(0);
     expect(font.generateShapes("iO", 1).map((shape) => shape.character)).toEqual(["i", "i", "O"]);
     expect(() => createAuraTextGeometry("I", font, { depth: -1 })).toThrow(/depth/);
     expect(() => createAuraTextGeometry("I", {} as never)).toThrow(/parseTypeface/);

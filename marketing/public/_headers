@@ -34,8 +34,23 @@
 /.well-known/*
   Cache-Control: public, max-age=3600
 
+/hdri/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /hdri/*.hdr
   Content-Type: application/octet-stream
+
+/aura-environments/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/aura-decoders/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/models/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/models/*.glb
+  Content-Type: model/gltf-binary
 
 # Keep build-health artifacts and preview source plates out of the index.
 /apps/*/route-health.json

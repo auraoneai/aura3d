@@ -10,7 +10,7 @@ import { effects } from "./effects.composite.js";
 import { primitives } from "./primitives.js";
 import { createWeatherState, describeWetMaterial, type WeatherType } from "@aura3d/rendering";
 import { lights } from "./lights.js";
-import { material } from "./material.js";
+import { material } from "./materialTslBridge.js";
 
 const legacyTag = (n: number) => ({ id: `prd07.legacyWeather.${n}`, tags: ["prd07.legacyWeather"] });
 

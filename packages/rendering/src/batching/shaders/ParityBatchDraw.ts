@@ -8,6 +8,7 @@ import { registerDepthVariantFeature, type DepthVariantFeature } from "../../con
 import type { RenderItem } from "../../contracts/renderItem";
 import type { Texture } from "../../Texture";
 import { makeShaderFeatureReplayGuard } from "../../program/ShaderFeatureReplayGuard";
+import { trackStockFeature, trackStockRecord } from "../../materials/stockRecord";
 import { drawDataBindingFor } from "../DrawDataTexture";
 
 const L5_BATCH_PARS_CHUNK = "a3d_l5_batch_draw_pars";
@@ -104,7 +105,7 @@ const batchParsChunk: ShaderChunk = Object.freeze({ name: L5_BATCH_PARS_CHUNK, o
 const batchWorldChunk: ShaderChunk = Object.freeze({ name: L5_BATCH_WORLD_CHUNK, owner: "prd15", glsl: L5_BATCH_WORLD_GLSL, stage: "vertex" });
 const batchFragmentChunk: ShaderChunk = Object.freeze({ name: L5_BATCH_FRAG_CHUNK, owner: "prd15", glsl: L5_BATCH_FRAG_GLSL, stage: "fragment" });
 
-const batchDrawFeature: ShaderFeature = {
+const batchDrawFeature: ShaderFeature = trackStockFeature({
   id: L5_BATCH_FEATURE,
   owner: "prd15",
   flag: "A3D_PARITY_BATCHING",
@@ -125,9 +126,9 @@ const batchDrawFeature: ShaderFeature = {
     set("u_drawId", marker.drawIndex);
     if (marker.drawData) set("u_a3dDrawData", drawDataBindingFor(marker.drawData));
   }
-};
+});
 
-const batchDrawDepthFeature: DepthVariantFeature = {
+const batchDrawDepthFeature: DepthVariantFeature = trackStockRecord({
   id: L5_BATCH_DEPTH_FEATURE,
   owner: "prd15",
   flag: "A3D_PARITY_BATCHING",
@@ -137,7 +138,7 @@ const batchDrawDepthFeature: DepthVariantFeature = {
   defines: () => ({ A3D_L5_BATCH_DRAW: true }),
   chunks: [L5_BATCH_PARS_CHUNK, L5_BATCH_WORLD_CHUNK],
   hooks: ["vertex:pars", "vertex:world"]
-};
+}, ["hooks", "chunks"]);
 
 const unchangedBatchFeatures = makeShaderFeatureReplayGuard([batchDrawFeature, batchDrawDepthFeature]);
 const originalChunksRegistered = (): boolean => shaderChunk(L5_BATCH_PARS_CHUNK) === batchParsChunk

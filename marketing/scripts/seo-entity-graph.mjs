@@ -71,8 +71,10 @@ export function organizationNode() {
       "Aura3D builds an open-source TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU and WebGL2 renderer, typed GLB assets, AI generation CLI and deploy checks.",
     parentOrganization: {
       "@type": "Organization",
-      name: "AuraOne",
+      "@id": "https://auraone.ai/#organization",
+      name: "AuraOne, Inc.",
       url: "https://auraone.ai",
+      sameAs: ["https://auraone.ai", "https://www.wikidata.org/wiki/Q140935081"],
     },
     knowsAbout: [
       "WebGPU",

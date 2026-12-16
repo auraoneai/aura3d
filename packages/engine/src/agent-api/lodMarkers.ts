@@ -6,7 +6,63 @@
 // per-authored-LOD (stable across frames and across mounts).
 
 import type { AuraSceneNode, AuraVec3 } from "./nodes/types.js";
-import { selectAuraRootLodLevel } from "./RootGeometry.js";
+
+export interface AuraRootLodThreshold {
+  readonly maxDistance?: number;
+}
+
+export interface AuraRootLodSelection {
+  readonly levelIndex: number;
+  readonly reason: "initial-distance" | "farther-threshold" | "nearer-threshold" | "hysteresis-hold";
+}
+
+function firstLevelForDistance(distance: number, levels: readonly AuraRootLodThreshold[]): number {
+  const found = levels.findIndex((level) => level.maxDistance === undefined || distance <= level.maxDistance);
+  return found === -1 ? levels.length - 1 : found;
+}
+
+function validateLodLevels(levels: readonly AuraRootLodThreshold[]): void {
+  let previous = -Infinity;
+  levels.forEach((level, index) => {
+    if (level.maxDistance === undefined) {
+      if (index !== levels.length - 1) throw new Error("Only the final Aura3D LOD level may omit maxDistance.");
+      return;
+    }
+    if (!Number.isFinite(level.maxDistance) || level.maxDistance < 0 || level.maxDistance <= previous) throw new Error("Aura3D LOD maxDistance values must be finite, non-negative, and strictly increasing.");
+    previous = level.maxDistance;
+  });
+}
+
+/** Select a distance LOD while preserving the previous level inside a symmetric hysteresis band. */
+export function selectAuraRootLodLevel(
+  distance: number,
+  levels: readonly AuraRootLodThreshold[],
+  previousLevelIndex?: number,
+  hysteresis = 0
+): AuraRootLodSelection {
+  if (!Number.isFinite(distance) || distance < 0) throw new Error("Aura3D LOD distance must be finite and non-negative.");
+  if (levels.length === 0) throw new Error("Aura3D LOD requires at least one level.");
+  if (!Number.isFinite(hysteresis) || hysteresis < 0) throw new Error("Aura3D LOD hysteresis must be finite and non-negative.");
+  validateLodLevels(levels);
+  const initial = firstLevelForDistance(distance, levels);
+  if (previousLevelIndex === undefined || !Number.isInteger(previousLevelIndex) || previousLevelIndex < 0 || previousLevelIndex >= levels.length) {
+    return { levelIndex: initial, reason: "initial-distance" };
+  }
+  let selected = previousLevelIndex;
+  while (selected < levels.length - 1) {
+    const boundary = levels[selected]!.maxDistance;
+    if (boundary === undefined || distance <= boundary + hysteresis) break;
+    selected += 1;
+  }
+  if (selected > previousLevelIndex) return { levelIndex: selected, reason: "farther-threshold" };
+  while (selected > 0) {
+    const nearerBoundary = levels[selected - 1]!.maxDistance;
+    if (nearerBoundary === undefined || distance >= Math.max(0, nearerBoundary - hysteresis)) break;
+    selected -= 1;
+  }
+  if (selected < previousLevelIndex) return { levelIndex: selected, reason: "nearer-threshold" };
+  return { levelIndex: selected, reason: "hysteresis-hold" };
+}
 
 export interface AuraLodRootSpec {
   readonly thresholds: readonly { readonly maxDistance?: number }[];

@@ -1,0 +1,64 @@
+{
+  "version": "6.1.4",
+  "generatedUtc": "2026-12-16T12:21:00Z",
+  "baseGitSha": "5ea0ac9e7c8e070810ecd20f144bcd265c2aa231",
+  "workingTreeDirty": true,
+  "provider": "daytona",
+  "organizationId": "79790264-af30-4256-8b6f-3831c498e1b9",
+  "apiUrl": "https://app.daytona.io/api",
+  "region": "earth",
+  "snapshot": "daytona-gpu",
+  "snapshotSpec": {
+    "id": "1477894e-1b04-4396-97c4-59e0b070093e",
+    "gpu": 1,
+    "gpuType": "H100",
+    "cpu": 16,
+    "memGib": 100,
+    "diskGib": 400,
+    "regionIds": ["earth"],
+    "sandboxClass": "container"
+  },
+  "liveQuotaObserved": {
+    "regionId": "earth",
+    "sandboxClass": "container",
+    "totalGpuQuota": 10,
+    "currentGpuUsage": 0,
+    "maxCpuPerGpu": 16,
+    "maxMemoryPerGpu": 192,
+    "maxDiskPerGpu": 512
+  },
+  "status": "BLOCKED_DAYTONA_NO_GPU_CREDITS",
+  "sandboxId": null,
+  "blocker": {
+    "errorClass": "DaytonaValidationError",
+    "exactApiMessage": "Organization doesn't have GPU credits. Add more by visiting the Wallet page",
+    "requestParams": {
+      "snapshot": "daytona-gpu",
+      "target": "earth",
+      "ephemeral": true,
+      "autoStopInterval": 15,
+      "autoDeleteInterval": 0,
+      "ttlMinutes": 15
+    },
+    "rootCause": "Daytona organization 79790264-af30-4256-8b6f-3831c498e1b9 has earth GPU quota=10 (daytona-gpu / H100), but Daytona gates GPU sandboxes on separate Wallet GPU credits rather than general CPU/container credits, rejecting sandbox creation with HTTP 400 before provisioning.",
+    "notes": [
+      "Zero hardware GPU numbers are fabricated or substituted with software GL.",
+      "Additional note from daytona-gpu snapshot buildInfo: the public daytona-gpu image installs CUDA 13 toolkit (--toolkit only) on Debian trixie for PyTorch/vLLM/FlashInfer without Chromium/Playwright or explicit Vulkan/EGL graphics packages, so even after funding Daytona GPU Wallet credits, headless NVIDIA WebGL2/WebGPU support requires confirming host NVIDIA graphics driver libraries are mounted into the container.",
+      "For unblocked cloud NVIDIA real-GPU benchmarking of 6.1.4, use GCP g2-standard-8 NVIDIA L4 (gcloud-credits, previously validated in 6.1.3 nvidia-l4-wave3-summary.json) or an Azure NC-series VM under az-auraone-gurbaksh."
+    ]
+  },
+  "benchmark": null,
+  "teardown": {
+    "sandboxesCreated": 0,
+    "sandboxesDeleted": 0,
+    "verifiedCommand": "/Users/gurbakshchahal/.local/bin/daytona sandboxes",
+    "verifiedOutput": {
+      "items": [],
+      "nextCursor": null
+    },
+    "remainingSandboxes": 0,
+    "verifiedEmpty": true,
+    "costGuardLedgerResourceId": "daytona-daytona-gpu-aura3d-614-daytona-gpu-bench",
+    "costGuardLedgerStatus": "deleted"
+  }
+}

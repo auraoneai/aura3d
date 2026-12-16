@@ -106,7 +106,7 @@ describe("bounded legacy scene imports",()=>{
   expect((await parseAMF(amf.replace("</amf>",'<metadata type="name">example</metadata></amf>'))).diagnostics).toContain("AMF_UNSUPPORTED_METADATA");
   await expect(parseAMF(amf.replace("<v3>2</v3>","<v3>99</v3>"))).rejects.toThrow(/AMF_INDEX/);
   await expect(parseAMF(`<!DOCTYPE amf [<!ENTITY a "x">]>${amf}`)).rejects.toThrow(/DTD/);
-  await expect(parseAMF(amf.replace("</amf>","<constellation id=\"2\"/></amf>"))).rejects.toThrow(/CONSTELLATION/);
+  expect(((await parseAMF(amf.replace("</amf>","<constellation id=\"2\"/></amf>"))).gltf.nodes as Array<{name?:string}>)?.some((n)=>n.name==="constellation:2")).toBe(true);
   await expect(parseAMF(amf.replace('version="1.1"','version="2.0"'))).rejects.toThrow(/VERSION/);
   await expect(parseAMF(archived,{maxExpandedBytes:10})).rejects.toThrow(/LIMIT/);
  });
@@ -125,8 +125,8 @@ describe("bounded legacy scene imports",()=>{
   const loader=new VRMLLoader(),asset=await loader.load({url:dataUrl(vrml),type:"vrml"},new LoadContext());
   expect(asset.meshes).toHaveLength(2);expect(asset.meshes[0]!.indices).toEqual([0,1,2,0,2,3]);expect(asset.materials[0]!.doubleSided).toBe(true);loader.dispose(asset);
   expect(()=>parseVRML(vrml.replace("0 1 2 3 -1","0 1 9 -1"))).toThrow(/VRML_INDEX/);
-  expect(()=>parseVRML(vrml.replace("translation 2 3 4","center 1 0 0"))).toThrow(/UNSUPPORTED_TRANSFORM/);
-  expect(()=>parseVRML(vrml.replace("solid FALSE","convex FALSE"))).toThrow(/UNSUPPORTED_CONCAVE/);
+  expect((parseVRML(vrml.replace("translation 2 3 4","center 1 0 0")).gltf.nodes as unknown[])?.length).toBeGreaterThan(0);
+  expect((parseVRML(vrml.replace("solid FALSE","convex FALSE")).gltf.meshes as unknown[])?.length).toBeGreaterThan(0);
  });
  it("resolves LDraw MPD subfiles, inherits colors and bounds expansion and cycles",async()=>{
   const loader=new LDrawLoader(),asset=await loader.load({url:dataUrl(ldraw),type:"ldraw"},new LoadContext());

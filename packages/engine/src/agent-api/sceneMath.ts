@@ -5,6 +5,7 @@
 import type { AuraColor, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraVec3, AuraRuntimeNodeRegistry } from "./nodes/types.js";
 import type { GltfBounds } from "./nodes/types/runtime.js";
 import { AuraSceneBuilder } from "./nodes/scene.js";
+export { normalizeSceneSnapshot } from "./nodes/normalizeSceneSnapshot.js";
 import { colorToClearColor } from "./colorUtils.js";
 import { createCameraProjection } from "./RootRuntimeSupport.js";
 import { lookAtMat4, multiplyMat4 } from "@aura3d/scene/math";
@@ -187,8 +188,4 @@ export function createCameraMatrices(
 
 export function createViewProjection(snapshot: AuraSceneSnapshot, aspect: number, time: number, runtimeNodes?: AuraRuntimeNodeRegistry): Float32Array {
   return createCameraMatrices(snapshot, aspect, time, runtimeNodes, "standard").viewProjection;
-}
-
-export function normalizeSceneSnapshot(value: AuraSceneBuilder | AuraSceneSnapshot): AuraSceneSnapshot {
-  return value instanceof AuraSceneBuilder ? value.toJSON() : value;
 }

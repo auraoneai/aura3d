@@ -854,6 +854,7 @@ interface LightTargets {
 interface RuntimeLightControl {
   pending: { readonly patch: AuraLightPatch; readonly seconds: number }[];
   color?: LightChannel<Rgb>;
+  groundColor?: LightChannel<Rgb>;
   intensity?: LightChannel<number>;
   range?: LightChannel<number>;
   direction?: LightChannel<AuraVec3>;
@@ -871,7 +872,7 @@ interface RuntimeLightControl {
   /** Signature of the values last written into each collected light (skips no-op writes). */
   readonly written: WeakMap<CollectedLight, string>;
   /** Node fields of an ambient / hemisphere / probe light before the first write (restored values). */
-  nodeBase?: { readonly intensity: number; readonly color: string };
+  nodeBase?: { readonly intensity: number; readonly color: string; readonly groundColor?: string };
   /** `handle.version` after the last applied frame (steady-state skip). */
   lastVersion?: number;
   /** Effective visibility also changes when an ancestor is hidden. */
@@ -884,7 +885,7 @@ function channelRunning(channel: LightChannel<unknown> | undefined): boolean {
 }
 
 function lightChannelsRunning(control: RuntimeLightControl): boolean {
-  return channelRunning(control.color) || channelRunning(control.intensity) || channelRunning(control.range)
+  return channelRunning(control.color) || channelRunning(control.groundColor) || channelRunning(control.intensity) || channelRunning(control.range)
     || channelRunning(control.direction) || channelRunning(control.position);
 }
 
@@ -938,6 +939,10 @@ export function queueRuntimeLightPatch(handle: object, patch: AuraLightPatch, op
   if (patchColor !== undefined) {
     parseAuraColor(patchColor); // throws AuraColorParseError on an unparseable colour
     checked.color = patchColor;
+  }
+  if (patch.groundColor !== undefined) {
+    parseAuraColor(patch.groundColor); // throws AuraColorParseError on an unparseable colour
+    checked.groundColor = patch.groundColor;
   }
   if (patch.intensity !== undefined) checked.intensity = assertNonNegative(patch.intensity, "intensity");
   if (patch.power !== undefined) checked.power = assertNonNegative(patch.power, "power");
@@ -997,6 +1002,7 @@ function consumePendingPatches(control: RuntimeLightControl, binding: RuntimeLig
   if (control.pending.length === 0) return;
   for (const { patch, seconds } of control.pending) {
     if (patch.color !== undefined) control.color = startChannel(colorToLinearRgb(patch.color), seconds);
+    if (patch.groundColor !== undefined) control.groundColor = startChannel(colorToLinearRgb(patch.groundColor), seconds);
     const intensity = patch.power !== undefined && (authoredLight === "point" || authoredLight === "spot" || patch.intensity === undefined)
       ? lightPowerToIntensity(authoredLight, patch.power, binding?.base.width, binding?.base.height)
       : patch.intensity;
@@ -1256,10 +1262,29 @@ export function updateRuntimeLight(
     const prior = primary.localShadow;
     const settings = resolveLocalShadowSettings({ ...patch.shadow, ...(camera ? { camera: { near: prior?.near, far: prior?.far, ...camera } } : {}) });
     const sharedTile = (!prior || prior.sharedTile) && !camera && mapSize === undefined;
+    const nextRevision = (prior?.updateRevision ?? 0) + (settings.needsUpdate ? 1 : 0);
     (primary as WritableCollectedLight).localShadow = {
       ...prior, ...settings, sharedTile: !!sharedTile,
-      ...(typeof mapSize === "number" ? { mapHeight: mapSize } : {})
+      ...(typeof mapSize === "number" ? { mapHeight: mapSize } : {}),
+      ...(nextRevision > 0 ? { updateRevision: nextRevision } : {})
     };
+    const sourceShadow = primary.source?.shadow;
+    if (sourceShadow) {
+      if (settings.bias !== undefined) sourceShadow.bias = settings.bias;
+      if (settings.normalBias !== undefined) sourceShadow.normalBias = settings.normalBias;
+      if (settings.normalBiasUnits !== undefined) sourceShadow.normalBiasUnits = settings.normalBiasUnits;
+      if (settings.intensity !== undefined) sourceShadow.intensity = settings.intensity;
+      if (settings.filter !== undefined) sourceShadow.filter = settings.filter;
+      if (settings.softness !== undefined) sourceShadow.softness = settings.softness;
+      if (settings.filterQuality !== undefined) sourceShadow.filterQuality = settings.filterQuality;
+      if (settings.autoUpdate !== undefined) sourceShadow.autoUpdate = settings.autoUpdate;
+      if (settings.needsUpdate !== undefined) sourceShadow.needsUpdate = settings.needsUpdate;
+      if (settings.mapSize !== undefined) sourceShadow.setMapSize(settings.mapSize, settings.mapHeight ?? settings.mapSize);
+      const shadowCam = sourceShadow.camera as { near?: number; far?: number };
+      if (settings.near !== undefined) shadowCam.near = settings.near;
+      if (settings.far !== undefined) shadowCam.far = settings.far;
+      if (settings.focus !== undefined && "focus" in sourceShadow) (sourceShadow as { focus: number }).focus = settings.focus;
+    }
   }
   state.pending = pendingPatches;
   consumePendingPatches(state, binding, binding.authoredLight);
@@ -1379,7 +1404,11 @@ function updateEnvironmentLightNode(
   const state = control ?? lightControlFor(handle);
   consumePendingPatches(state, undefined, node.light);
   const mutable = node as { -readonly [K in keyof AuraLightNode]: AuraLightNode[K] };
-  state.nodeBase ??= { intensity: node.intensity ?? (node.light === "hemisphere" ? 1 : 0), color: node.color ?? (node.light === "hemisphere" ? "#bcd7ff" : "#ffffff") };
+  state.nodeBase ??= {
+    intensity: node.intensity ?? (node.light === "hemisphere" ? 1 : 0),
+    color: node.color ?? (node.light === "hemisphere" ? "#bcd7ff" : "#ffffff"),
+    ...(node.light === "hemisphere" ? { groundColor: (node as { groundColor?: AuraColor }).groundColor ?? "#352f28" } : {})
+  };
   const baseColor = colorToLinearRgb(state.nodeBase.color);
   const color = state.color ? evaluateLightChannel(state.color, timeSeconds, state.shown.color ?? baseColor, (a, b, t) => lerpVec3(a, b, t) as Rgb) : baseColor;
   const intensity = state.intensity ? evaluateLightChannel(state.intensity, timeSeconds, state.shown.intensity ?? state.nodeBase.intensity, lerpNumber) : state.nodeBase.intensity;
@@ -1389,7 +1418,13 @@ function updateEnvironmentLightNode(
     if (Math.hypot(...position) > 1e-12) mutable.position = position;
     state.shown.position = position;
     state.shown.direction = normalize3(mutable.position ?? [0, 1, 0]);
-    state.shown.groundColor = colorToLinearRgb((node as { groundColor?: AuraColor }).groundColor ?? "#352f28");
+    const baseGroundHex = state.nodeBase.groundColor ?? "#352f28";
+    const baseGround = colorToLinearRgb(baseGroundHex);
+    const groundColor = state.groundColor
+      ? evaluateLightChannel(state.groundColor, timeSeconds, state.shown.groundColor ?? baseGround, (a, b, t) => lerpVec3(a, b, t) as Rgb)
+      : baseGround;
+    state.shown.groundColor = groundColor;
+    (mutable as { groundColor?: AuraColor }).groundColor = state.groundColor ? rgbToHex(groundColor) : baseGroundHex;
   }
   mutable.intensity = handle.visible === false ? 0 : intensity;
   mutable.color = state.color ? rgbToHex(color) : state.nodeBase.color;

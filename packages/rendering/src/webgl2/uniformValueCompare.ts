@@ -13,7 +13,7 @@
 /** True when `last` equals `data` converted to float32, element by element. `data` is a `Float32Array`. */
 function sameAsFloat32Array(last: Float32Array, data: Float32Array, length: number): boolean {
   for (let i = 0; i < length; i += 1) {
-    if (last[i] !== Math.fround(data[i]!)) return false;
+    if (last[i] !== data[i]) return false;
   }
   return true;
 }

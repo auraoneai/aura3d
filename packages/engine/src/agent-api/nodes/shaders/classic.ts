@@ -110,16 +110,41 @@ export const matcapWgsl = `  let clView = normalize((aura.u_viewMatrix * vec4f(V
   var outgoingLight = rgb * diffuseColor.rgb;
   diffuseColor.a *= sampleColor.a;`;
 export const normalGlsl = `  mat3 basis = mat3(viewMatrix);
-  vec3 viewNormal = abs(determinant(basis)) > 1e-12 ? normalize(transpose(inverse(basis)) * N) : vec3(0.0);
-  vec3 outgoingLight = viewNormal * 0.5 + 0.5;`;
+  vec3 c0 = cross(basis[1], basis[2]);
+  vec3 c1 = cross(basis[2], basis[0]);
+  vec3 c2 = cross(basis[0], basis[1]);
+  float viewDet = dot(basis[0], c0);
+  vec3 viewNormal = vec3(0.0);
+  if (abs(viewDet) > 1.0e-12 && abs(viewDet) < 3.0e38) {
+    vec3 rawViewN = mat3(c0, c1, c2) * N * (viewDet < 0.0 ? -1.0 : 1.0);
+    float largest = max(max(abs(rawViewN.x), abs(rawViewN.y)), abs(rawViewN.z));
+    if (largest > 0.0 && all(lessThanEqual(abs(rawViewN), vec3(3.0e38)))) {
+      vec3 scaled = rawViewN / largest;
+      viewNormal = scaled * inversesqrt(dot(scaled, scaled));
+    }
+  }
+  vec3 outgoingLight = clamp(viewNormal * 0.5 + 0.5, 0.0, 1.0);`;
 export const normalWgsl = `  let x = aura.u_viewMatrix[0].xyz;
   let y = aura.u_viewMatrix[1].xyz;
   let z = aura.u_viewMatrix[2].xyz;
   let co = mat3x3f(cross(y,z),cross(z,x),cross(x,y));
-  let det = dot(x, co[0]);
+  let viewDet = dot(x, co[0]);
   var viewNormal = vec3f(0.0);
-  if (abs(det) > 1e-12) { viewNormal = normalize(co * N) * sign(det); }
-  var outgoingLight = viewNormal * 0.5 + vec3f(0.5);`;
+  if (abs(viewDet) > 1.0e-12 && abs(viewDet) < 3.0e38) {
+    let rawViewN = (co * N) * select(-1.0, 1.0, viewDet > 0.0);
+    let largest = max(max(abs(rawViewN.x), abs(rawViewN.y)), abs(rawViewN.z));
+    if (largest > 0.0 && all(abs(rawViewN) <= vec3f(3.0e38))) {
+      let scaled = rawViewN / largest;
+      viewNormal = scaled * inverseSqrt(dot(scaled, scaled));
+    }
+  }
+  var outgoingLight = clamp(viewNormal * 0.5 + vec3f(0.5), vec3f(0.0), vec3f(1.0));`;
+export const distanceGlsl = `  float distVal = clamp((length(worldPosition - u_distanceOrigin) - u_distanceNear) / max(u_distanceFar - u_distanceNear, 1e-6), 0.0, 1.0);
+  vec3 outgoingLight = vec3(distVal);`;
+export const distanceWgsl = `  let distVal = clamp((length(worldPosition - aura.u_distanceOrigin) - aura.u_distanceNear) / max(aura.u_distanceFar - aura.u_distanceNear, 1e-6), 0.0, 1.0);
+  var outgoingLight = vec3<f32>(distVal);`;
+export const shadowDistanceGlsl = "  float shadowDist = clamp(length(worldPosition - u_shadowPoint.xyz) / max(u_shadowPoint.w, 1e-6), 0.0, 1.0);\n  outColor = vec4(vec3(shadowDist), 1.0);";
+export const shadowDistanceWgsl = "  let shadowDist = clamp(length(worldPosition - aura.u_shadowPoint.xyz) / max(aura.u_shadowPoint.w, 1e-6), 0.0, 1.0);\n  return vec4f(vec3f(shadowDist), 1.0);";
 export const matcapDecodeGlsl = `vec3 specialMatcapLinear(vec3 value) {
   vec3 lo = value / 12.92;
   vec3 hi = pow((value + 0.055) / 1.055, vec3(2.4));

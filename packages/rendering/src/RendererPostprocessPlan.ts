@@ -105,6 +105,7 @@ export interface RendererPostprocessPlanContext {
   readonly sourceTargetFormat?: RendererPostprocessTargetFormat;
   readonly targetFormat?: RendererPostprocessTargetFormat;
   readonly rendererDepthAvailable?: boolean;
+  readonly rendererTemporalAvailable?: boolean;
   readonly nativeLdrPostprocess?: boolean;
   /** Frame width in pixels. Feeds the chain cost estimate; omit when unknown. */
   readonly width?: number;
@@ -399,10 +400,10 @@ function missingPostprocessPassInputs(
   if (isNormalsPostprocessPassName(pass.name) && !postprocessPassHasNormals(pass.options)) {
     missing.push(`${pass.name}:normals`);
   }
-  if (isHistoryPostprocessPassName(pass.name) && !postprocessPassHasHistory(pass.options)) {
+  if (isHistoryPostprocessPassName(pass.name) && !postprocessPassHasHistory(pass.options) && context.rendererTemporalAvailable !== true) {
     missing.push(`${pass.name}:history`);
   }
-  if (isVelocityPostprocessPassName(pass.name) && !postprocessPassHasVelocity(pass.options)) {
+  if (isVelocityPostprocessPassName(pass.name) && !postprocessPassHasVelocity(pass.options) && context.rendererTemporalAvailable !== true) {
     missing.push(`${pass.name}:velocity`);
   }
   return missing;

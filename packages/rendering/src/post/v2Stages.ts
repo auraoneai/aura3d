@@ -32,6 +32,7 @@ import { ssrHistory, ssrReceivers } from "./SsrReceivers";
 import { resolveAoKernel } from "./AoKernel";
 import { hasSsrGuides } from "./SsrMaterialGuides";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
+import { cachedUniformLocation } from "../webgl2/UniformLocationCache";
 import { getRenderAttachmentIdentity, RenderDeviceError, validateRenderAttachmentAccess, type RenderTarget } from "../RenderDevice";
 import { reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor } from "../ShaderFailures";
 import { SHAFT_SHADOW_GLSL, SHAFT_BLEND_GLSL } from "./shaders/shaftShadow.glsl";
@@ -699,17 +700,17 @@ function runHdrGradeDraw(
     if (!ev) return;
     const mulProg = program(state, gl, "exposure-mul", EXPOSURE_MUL_GLSL);
     draw(host, state, mulProg, asGlTarget(target), [asGlTarget(input).colorHandle, asGlTarget(ev).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(mulProg, "u_hdr"), 0);
-      g.uniform1i(g.getUniformLocation(mulProg, "u_ev"), 1);
+      g.uniform1i(cachedUniformLocation(g, mulProg, "u_hdr"), 0);
+      g.uniform1i(cachedUniformLocation(g, mulProg, "u_ev"), 1);
     });
     return;
   }
   const prog = program(state, gl, "hdr-grade", HDR_GRADE_GLSL);
   draw(host, state, prog, asGlTarget(target), [asGlTarget(input).colorHandle, ev ? asGlTarget(ev).colorHandle : state.blankTex], (g) => {
-    g.uniform1i(g.getUniformLocation(prog, "u_hdr"), 0);
-    g.uniform1i(g.getUniformLocation(prog, "u_ev"), 1);
-    g.uniform1i(g.getUniformLocation(prog, "u_hasEv"), ev ? 1 : 0);
-    g.uniform1i(g.getUniformLocation(prog, "u_hasGrade"), 1);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_hdr"), 0);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_ev"), 1);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_hasEv"), ev ? 1 : 0);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_hasGrade"), 1);
     writeHdrGradeUniforms(g, prog, grade);
   });
 }
@@ -717,7 +718,7 @@ function runHdrGradeDraw(
 /** The S10 grade uniform writer (`u_whiteBalance` … `u_highlights`). Exported for the mock-GL unit gate. */
 export function writeHdrGradeUniforms(g: WebGL2RenderingContext, prog: WebGLProgram, grade: HdrGradeUniforms): void {
   const v3 = (name: string, value: readonly [number, number, number]): void => {
-    g.uniform3f(g.getUniformLocation(prog, name), value[0], value[1], value[2]);
+    g.uniform3f(cachedUniformLocation(g, prog, name), value[0], value[1], value[2]);
   };
   v3("u_whiteBalance", grade.whiteBalance);
   v3("u_lift", grade.lift);
@@ -1097,14 +1098,15 @@ function runCustomPassOnTexture(
       if (pass.viewport) g.viewport(pass.viewport.x, pass.viewport.y, pass.viewport.width, pass.viewport.height);
       if (pass.loadOp === "clear") g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
       bindCustomPassGlTextures(g, prog, state, appGlTextures, appTextureUnit);
-      g.uniform1i(g.getUniformLocation(prog, "u_color"), 0);
-      g.uniform1i(g.getUniformLocation(prog, "u_depthLinear"), 1);
-      g.uniform1i(g.getUniformLocation(prog, "u_velocity"), 2);
-      if (wantsReactive) g.uniform1i(g.getUniformLocation(prog, "u_reactive"), 3);
-      if (wantsNormal) g.uniform1i(g.getUniformLocation(prog, "u_normal"), normalUnit);
-      if (pass.inputs.includes("previousDepth")) g.uniform1i(g.getUniformLocation(prog, "u_previousDepth"), previousDepthUnit);
-      g.uniform2f(g.getUniformLocation(prog, "u_texelSize"), 1 / input.width, 1 / input.height);
-      g.uniform1f(g.getUniformLocation(prog, "u_time"), frame.timeSeconds);
+      let loc: WebGLUniformLocation | null;
+      if ((loc = cachedUniformLocation(g, prog, "u_color")) !== null) g.uniform1i(loc, 0);
+      if ((loc = cachedUniformLocation(g, prog, "u_depthLinear")) !== null) g.uniform1i(loc, 1);
+      if ((loc = cachedUniformLocation(g, prog, "u_velocity")) !== null) g.uniform1i(loc, 2);
+      if (wantsReactive && (loc = cachedUniformLocation(g, prog, "u_reactive")) !== null) g.uniform1i(loc, 3);
+      if (wantsNormal && (loc = cachedUniformLocation(g, prog, "u_normal")) !== null) g.uniform1i(loc, normalUnit);
+      if (pass.inputs.includes("previousDepth") && (loc = cachedUniformLocation(g, prog, "u_previousDepth")) !== null) g.uniform1i(loc, previousDepthUnit);
+      if ((loc = cachedUniformLocation(g, prog, "u_texelSize")) !== null) g.uniform2f(loc, 1 / input.width, 1 / input.height);
+      if ((loc = cachedUniformLocation(g, prog, "u_time")) !== null) g.uniform1f(loc, frame.timeSeconds);
       const declared = pass.uniforms?.(frame);
       assertPostStateCurrent(host, state, asGlTarget(target));
       if (declared) {
@@ -1228,12 +1230,12 @@ function writeDepthUniforms(gl: WebGL2RenderingContext, prog: WebGLProgram, sett
     inverse = Float32Array.from(invertMat4(matrix as unknown as Mat4));
   }
   if (inverse.length !== 16 || !inverse.every(Number.isFinite)) throw new Error("POSTPROCESS_PROJECTION_INVERSE_INVALID");
-  gl.uniform1f(gl.getUniformLocation(prog, "u_near"), near);
-  gl.uniform1f(gl.getUniformLocation(prog, "u_far"), Number.isFinite(far) ? far : 3e38);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_ortho"), orthographic ? 1 : 0);
-  gl.uniformMatrix4fv(gl.getUniformLocation(prog, "u_invProjMatrix"), false, inverse);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_clipRangeZeroToOne"), depth?.clipRange === "zero-to-one" ? 1 : 0);
-  gl.uniform1i(gl.getUniformLocation(prog, "u_depthMode"), depth?.mode === "reversed" ? 1 : depth?.mode === "logarithmic" ? 2 : 0);
+  gl.uniform1f(cachedUniformLocation(gl, prog, "u_near"), near);
+  gl.uniform1f(cachedUniformLocation(gl, prog, "u_far"), Number.isFinite(far) ? far : 3e38);
+  gl.uniform1i(cachedUniformLocation(gl, prog, "u_ortho"), orthographic ? 1 : 0);
+  gl.uniformMatrix4fv(cachedUniformLocation(gl, prog, "u_invProjMatrix"), false, inverse);
+  gl.uniform1i(cachedUniformLocation(gl, prog, "u_clipRangeZeroToOne"), depth?.clipRange === "zero-to-one" ? 1 : 0);
+  gl.uniform1i(cachedUniformLocation(gl, prog, "u_depthMode"), depth?.mode === "reversed" ? 1 : depth?.mode === "logarithmic" ? 2 : 0);
 }
 
 /** Load generated lookup bytes lazily and upload both textures atomically. */
@@ -1553,9 +1555,9 @@ export function runV2HdrStages(
     }
     const linProg = program(state, gl, "depth-linearize", DEPTH_LINEARIZE_GLSL);
     draw(host, state, linProg, asGlTarget(linZFull), [src.depthTextureHandle!], (g) => {
-      g.uniform1i(g.getUniformLocation(linProg, "u_depth"), 0);
-      g.uniform2f(g.getUniformLocation(linProg, "u_outputSize"), w, h);
-      g.uniform2f(g.getUniformLocation(linProg, "u_jitterClip"), temporal?.v2?.jitterClip[0] ?? 0, temporal?.v2?.jitterClip[1] ?? 0);
+      g.uniform1i(cachedUniformLocation(g, linProg, "u_depth"), 0);
+      g.uniform2f(cachedUniformLocation(g, linProg, "u_outputSize"), w, h);
+      g.uniform2f(cachedUniformLocation(g, linProg, "u_jitterClip"), temporal?.v2?.jitterClip[0] ?? 0, temporal?.v2?.jitterClip[1] ?? 0);
       writeDepthUniforms(g, linProg, depthSettings);
     }, expectedDepth ? () => assertExpectedDepth([linZFull!]) : undefined);
     if (wantsGodRays || (ao && halfResAo)) {
@@ -1565,7 +1567,7 @@ export function runV2HdrStages(
       minmaxHalf = minmaxLease.target;
       const mmProg = program(state, gl, "depth-minmax", DEPTH_MINMAX_HALF_GLSL);
       draw(host, state, mmProg, asGlTarget(minmaxHalf), [asGlTarget(linZFull).colorHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(mmProg, "u_linearDepth"), 0);
+        g.uniform1i(cachedUniformLocation(g, mmProg, "u_linearDepth"), 0);
       });
     }
   }
@@ -1596,11 +1598,11 @@ export function runV2HdrStages(
       recordStage(`S1C:reproj-dev=${dev.toExponential(2)}:jitter-px=${jx.toFixed(3)},${jy.toFixed(3)}`);
     }
     draw(host, state, camVelProg, asGlTarget(temporal.velocity), [src.depthTextureHandle!], (g) => {
-      g.uniform1i(g.getUniformLocation(camVelProg, "u_depth"), 0);
-      g.uniform2f(g.getUniformLocation(camVelProg, "u_jitterClip"), temporal.v2!.jitterClip[0], temporal.v2!.jitterClip[1]);
+      g.uniform1i(cachedUniformLocation(g, camVelProg, "u_depth"), 0);
+      g.uniform2f(cachedUniformLocation(g, camVelProg, "u_jitterClip"), temporal.v2!.jitterClip[0], temporal.v2!.jitterClip[1]);
       writeDepthUniforms(g, camVelProg, depthSettings);
-      g.uniformMatrix4fv(g.getUniformLocation(camVelProg, "u_prevViewProjection"), false, reprojection);
-      g.uniformMatrix4fv(g.getUniformLocation(camVelProg, "u_invUnjitteredViewProjection"), false, IDENTITY_MAT4_F32);
+      g.uniformMatrix4fv(cachedUniformLocation(g, camVelProg, "u_prevViewProjection"), false, reprojection);
+      g.uniformMatrix4fv(cachedUniformLocation(g, camVelProg, "u_invUnjitteredViewProjection"), false, IDENTITY_MAT4_F32);
     });
     }
     // §8.6: closest-depth 3×3 velocity for the silhouette-correct reprojection.
@@ -1609,10 +1611,10 @@ export function runV2HdrStages(
     dilatedVelocity = velocityLease.target;
     const dilateProg = program(state, gl, "velocity-dilate", VELOCITY_DILATE_GLSL);
     draw(host, state, dilateProg, asGlTarget(dilatedVelocity), [asGlTarget(temporal.velocity).colorHandle, asGlTarget(linZFull!).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(dilateProg, "u_velocity"), 0);
-      g.uniform1i(g.getUniformLocation(dilateProg, "u_linearDepth"), 1);
-      g.uniform1i(g.getUniformLocation(dilateProg, "u_hasExpectedDepth"), exactPreviousDepth ? 1 : 0);
-      if (exactPreviousDepth) g.uniform1f(g.getUniformLocation(dilateProg, "u_depthNear"), temporal.v2!.depthNear);
+      g.uniform1i(cachedUniformLocation(g, dilateProg, "u_velocity"), 0);
+      g.uniform1i(cachedUniformLocation(g, dilateProg, "u_linearDepth"), 1);
+      g.uniform1i(cachedUniformLocation(g, dilateProg, "u_hasExpectedDepth"), exactPreviousDepth ? 1 : 0);
+      if (exactPreviousDepth) g.uniform1f(cachedUniformLocation(g, dilateProg, "u_depthNear"), temporal.v2!.depthNear);
     }, expectedDepth ? () => assertExpectedDepth([dilatedVelocity!]) : undefined);
     assertExpectedDepth();
   }
@@ -1626,9 +1628,9 @@ export function runV2HdrStages(
     const normalProg = program(state, gl, "normal-from-depth", NORMAL_FROM_DEPTH_GLSL);
     const normalInvProj = depthSettings.projectionMatrixInverse ?? Float32Array.from(invertMat4(camera.projectionMatrix as unknown as Mat4));
     draw(host, state, normalProg, asGlTarget(normalLease.target), [asGlTarget(linZFull).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(normalProg, "u_linearDepth"), 0);
-      g.uniformMatrix4fv(g.getUniformLocation(normalProg, "u_invProjMatrix"), false, normalInvProj);
-      g.uniform1i(g.getUniformLocation(normalProg, "u_ortho"), ortho ? 1 : 0);
+      g.uniform1i(cachedUniformLocation(g, normalProg, "u_linearDepth"), 0);
+      g.uniformMatrix4fv(cachedUniformLocation(g, normalProg, "u_invProjMatrix"), false, normalInvProj);
+      g.uniform1i(cachedUniformLocation(g, normalProg, "u_ortho"), ortho ? 1 : 0);
     }, expectedDepth ? () => assertExpectedDepth([normalLease!.target]) : undefined);
   }
   const customAux: CustomPassAuxiliary = { linZ: linZFull, normal: normalLease?.target ?? null, velocity: temporal?.velocity ?? dilatedVelocity, reactive: customReactive,
@@ -1665,23 +1667,23 @@ export function runV2HdrStages(
     const gtaoProg = program(state, gl, `${kernel.label}-${directions}x${steps}${surface ? "-surface" : ""}`, gtaoSrc);
     const invProj = Float32Array.from(invertMat4(camera.projectionMatrix as unknown as Mat4));
     draw(host, state, gtaoProg, asGlTarget(aoRaw), surface ? [aoDepthHandle, surface] : [aoDepthHandle], (g) => {
-      if (surface) g.uniform1i(g.getUniformLocation(gtaoProg, "u_surface"), 1);
+      if (surface) g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_surface"), 1);
       if (kernel.ssao) {
-        g.uniform2f(g.getUniformLocation(gtaoProg, "u_distanceRange"), kernel.min, kernel.max);
-        g.uniform1i(g.getUniformLocation(gtaoProg, "u_samples"), kernel.samples);
+        g.uniform2f(cachedUniformLocation(g, gtaoProg, "u_distanceRange"), kernel.min, kernel.max);
+        g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_samples"), kernel.samples);
       }
-      g.uniform1i(g.getUniformLocation(gtaoProg, "u_linearDepthHalf"), 0);
-      g.uniformMatrix4fv(g.getUniformLocation(gtaoProg, "u_projMatrix"), false, camera.projectionMatrix);
-      g.uniformMatrix4fv(g.getUniformLocation(gtaoProg, "u_invProjMatrix"), false, invProj);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_near"), near);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_far"), far);
-      g.uniform1i(g.getUniformLocation(gtaoProg, "u_ortho"), ortho ? 1 : 0);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_radius"), ao.radius ?? 0.35);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_intensity"), ao.intensity ?? 1);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_falloff"), ao.falloff ?? 1);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_distanceExponent"), kernel.exponent);
-      g.uniform1f(g.getUniformLocation(gtaoProg, "u_thickness"), kernel.thickness);
-      g.uniform1i(g.getUniformLocation(gtaoProg, "u_frameIndex"), kernel.ssao ? kernel.seed : frameContext?.frameId ?? state.frameIndex);
+      g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_linearDepthHalf"), 0);
+      g.uniformMatrix4fv(cachedUniformLocation(g, gtaoProg, "u_projMatrix"), false, camera.projectionMatrix);
+      g.uniformMatrix4fv(cachedUniformLocation(g, gtaoProg, "u_invProjMatrix"), false, invProj);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_near"), near);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_far"), far);
+      g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_ortho"), ortho ? 1 : 0);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_radius"), ao.radius ?? 0.35);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_intensity"), ao.intensity ?? 1);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_falloff"), ao.falloff ?? 1);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_distanceExponent"), kernel.exponent);
+      g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_thickness"), kernel.thickness);
+      g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_frameIndex"), kernel.ssao ? kernel.seed : frameContext?.frameId ?? state.frameIndex);
     });
     // Bilateral denoise: H then V (5-tap, exp depth weight).
     let filtered = aoRawLease;
@@ -1690,8 +1692,8 @@ export function runV2HdrStages(
       const fused = program(state, gl, "gtao-denoise-fused", GTAO_DENOISE_FUSED_GLSL);
       filtered = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
       draw(host, state, fused, asGlTarget(filtered.target), [asGlTarget(aoRaw).colorHandle, aoDepthHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(fused, "u_ao"), 0);
-        g.uniform1i(g.getUniformLocation(fused, "u_depthHalf"), 1);
+        g.uniform1i(cachedUniformLocation(g, fused, "u_ao"), 0);
+        g.uniform1i(cachedUniformLocation(g, fused, "u_depthHalf"), 1);
       });
       scratch.release(aoRawLease);
     } else if (!kernel.raw) {
@@ -1699,14 +1701,14 @@ export function runV2HdrStages(
       const denoiseLease = scratch.acquire({ ...size, format: "rgba8", samples: 1, depth: false });
       const denoised = denoiseLease.target;
       draw(host, state, denoiseProg, asGlTarget(denoised), [asGlTarget(aoRaw).colorHandle, aoDepthHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
-        g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
-        g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 1 / size.width, 0);
+        g.uniform1i(cachedUniformLocation(g, denoiseProg, "u_ao"), 0);
+        g.uniform1i(cachedUniformLocation(g, denoiseProg, "u_depthHalf"), 1);
+        g.uniform2f(cachedUniformLocation(g, denoiseProg, "u_dir"), 1 / size.width, 0);
       });
       draw(host, state, denoiseProg, asGlTarget(aoRaw), [asGlTarget(denoised).colorHandle, aoDepthHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(denoiseProg, "u_ao"), 0);
-        g.uniform1i(g.getUniformLocation(denoiseProg, "u_depthHalf"), 1);
-        g.uniform2f(g.getUniformLocation(denoiseProg, "u_dir"), 0, 1 / size.height);
+        g.uniform1i(cachedUniformLocation(g, denoiseProg, "u_ao"), 0);
+        g.uniform1i(cachedUniformLocation(g, denoiseProg, "u_depthHalf"), 1);
+        g.uniform2f(cachedUniformLocation(g, denoiseProg, "u_dir"), 0, 1 / size.height);
       });
       scratch.release(denoiseLease);
     }
@@ -1720,14 +1722,14 @@ export function runV2HdrStages(
       asGlTarget(linZFull).colorHandle,
       aoDepthHandle
     ], (g) => {
-      g.uniform1i(g.getUniformLocation(applyProg, "u_hdr"), 0);
-      g.uniform1i(g.getUniformLocation(applyProg, "u_ao"), 1);
-      g.uniform1i(g.getUniformLocation(applyProg, "u_depthFull"), 2);
-      g.uniform1i(g.getUniformLocation(applyProg, "u_depthHalf"), 3);
-      g.uniform1f(g.getUniformLocation(applyProg, "u_far"), far);
-      g.uniform1f(g.getUniformLocation(applyProg, "u_aoFallbackStrength"), aoFallbackStrength(ao.fallbackStrength));
-      g.uniform1i(g.getUniformLocation(applyProg, "u_visualize"), Number(kernel.visualize));
-      g.uniform1i(g.getUniformLocation(applyProg, "u_aoMultiBounce"), ao.multiBounce === false ? 0 : 1);
+      g.uniform1i(cachedUniformLocation(g, applyProg, "u_hdr"), 0);
+      g.uniform1i(cachedUniformLocation(g, applyProg, "u_ao"), 1);
+      g.uniform1i(cachedUniformLocation(g, applyProg, "u_depthFull"), 2);
+      g.uniform1i(cachedUniformLocation(g, applyProg, "u_depthHalf"), 3);
+      g.uniform1f(cachedUniformLocation(g, applyProg, "u_far"), far);
+      g.uniform1f(cachedUniformLocation(g, applyProg, "u_aoFallbackStrength"), aoFallbackStrength(ao.fallbackStrength));
+      g.uniform1i(cachedUniformLocation(g, applyProg, "u_visualize"), Number(kernel.visualize));
+      g.uniform1i(cachedUniformLocation(g, applyProg, "u_aoMultiBounce"), ao.multiBounce === false ? 0 : 1);
     });
     replaceHdr(applied, appliedLease);
     scratch.release(filtered);
@@ -1744,9 +1746,9 @@ export function runV2HdrStages(
       const filter = program(state, gl, "screen-light-filter", SCREEN_LIGHT_FILTER_GLSL);
       const inputs = [depth, asGlTarget(hdr).colorHandle];
       const bind = (g: WebGL2RenderingContext, prog: WebGLProgram): void => {
-        g.uniform1i(g.getUniformLocation(prog, "u_depth"), 0);
-        g.uniform1i(g.getUniformLocation(prog, "u_hdr"), 1);
-        g.uniform4fv(g.getUniformLocation(prog, "u_params[0]"), prog === filter ? uniforms.subarray(0, 12) : uniforms);
+        g.uniform1i(cachedUniformLocation(g, prog, "u_depth"), 0);
+        g.uniform1i(cachedUniformLocation(g, prog, "u_hdr"), 1);
+        g.uniform4fv(cachedUniformLocation(g, prog, "u_params[0]"), prog === filter ? uniforms.subarray(0, 12) : uniforms);
       };
       draw(host, state, trace, asGlTarget(raw.target), inputs, (g) => bind(g, trace));
       for (const vertical of [false, true]) {
@@ -1754,8 +1756,8 @@ export function runV2HdrStages(
         const input = vertical ? horizontal : raw;
         draw(host, state, filter, asGlTarget(target.target), [...inputs, asGlTarget(input.target).colorHandle], (g) => {
           bind(g, filter);
-          g.uniform1i(g.getUniformLocation(filter, "u_light"), 2);
-          g.uniform1i(g.getUniformLocation(filter, "u_vertical"), vertical ? 1 : 0);
+          g.uniform1i(cachedUniformLocation(g, filter, "u_light"), 2);
+          g.uniform1i(cachedUniformLocation(g, filter, "u_vertical"), vertical ? 1 : 0);
         });
       }
       replaceHdr(applied.target, applied);
@@ -1803,40 +1805,40 @@ export function runV2HdrStages(
     }));
     recordStage(`S3:ssr-${ssr.steps}${history ? ":history" : ""}`);
     draw(host, state, traceProg, asGlTarget(trace), inputs, (g) => {
-      if (receivers.environment) g.uniform1i(g.getUniformLocation(traceProg, "u_ssrEnv"), envUnit);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_currentHdr"), 2);
+      if (receivers.environment) g.uniform1i(cachedUniformLocation(g, traceProg, "u_ssrEnv"), envUnit);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_currentHdr"), 2);
       if (guided) {
-        g.uniform1i(g.getUniformLocation(traceProg, "u_ssrNormalDepth"), 3);
-        g.uniform1i(g.getUniformLocation(traceProg, "u_ssrSpecular"), 4);
+        g.uniform1i(cachedUniformLocation(g, traceProg, "u_ssrNormalDepth"), 3);
+        g.uniform1i(cachedUniformLocation(g, traceProg, "u_ssrSpecular"), 4);
       }
-      g.uniform1i(g.getUniformLocation(traceProg, "u_color"), 0);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_linearDepth"), 1);
-      g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_projection"), false, camera.projectionMatrix);
-      g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_viewToPrevClip"), false, viewToPrevClip);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_historyDepth"), history ? previousDepthUnit : 1);
-      g.uniform2f(g.getUniformLocation(traceProg, "u_historyJitter"), (history?.jitter[0] ?? 0) * 0.5, (history?.jitter[1] ?? 0) * 0.5);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_reproject"), history ? 1 : 0);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_ortho"), ortho ? 1 : 0);
-      g.uniform1f(g.getUniformLocation(traceProg, "u_far"), far);
-      g.uniform1f(g.getUniformLocation(traceProg, "u_maxDistance"), ssr.maxDistance);
-      g.uniform1f(g.getUniformLocation(traceProg, "u_thickness"), ssr.thickness);
-      g.uniform1f(g.getUniformLocation(traceProg, "u_roughness"), ssr.roughness);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_stochastic"), Number(receivers.stochastic));
-      g.uniform1i(g.getUniformLocation(traceProg, "u_receiverCount"), receivers.masked ? receivers.count : -1);
-      g.uniform1f(g.getUniformLocation(traceProg, "u_distanceFalloff"), receivers.falloff);
-      g.uniform1i(g.getUniformLocation(traceProg, "u_fresnel"), Number(receivers.fresnel));
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_color"), 0);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_linearDepth"), 1);
+      g.uniformMatrix4fv(cachedUniformLocation(g, traceProg, "u_projection"), false, camera.projectionMatrix);
+      g.uniformMatrix4fv(cachedUniformLocation(g, traceProg, "u_viewToPrevClip"), false, viewToPrevClip);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_historyDepth"), history ? previousDepthUnit : 1);
+      g.uniform2f(cachedUniformLocation(g, traceProg, "u_historyJitter"), (history?.jitter[0] ?? 0) * 0.5, (history?.jitter[1] ?? 0) * 0.5);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_reproject"), history ? 1 : 0);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_ortho"), ortho ? 1 : 0);
+      g.uniform1f(cachedUniformLocation(g, traceProg, "u_far"), far);
+      g.uniform1f(cachedUniformLocation(g, traceProg, "u_maxDistance"), ssr.maxDistance);
+      g.uniform1f(cachedUniformLocation(g, traceProg, "u_thickness"), ssr.thickness);
+      g.uniform1f(cachedUniformLocation(g, traceProg, "u_roughness"), ssr.roughness);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_stochastic"), Number(receivers.stochastic));
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_receiverCount"), receivers.masked ? receivers.count : -1);
+      g.uniform1f(cachedUniformLocation(g, traceProg, "u_distanceFalloff"), receivers.falloff);
+      g.uniform1i(cachedUniformLocation(g, traceProg, "u_fresnel"), Number(receivers.fresnel));
       if (receivers.inverseView) {
-        g.uniformMatrix4fv(g.getUniformLocation(traceProg, "u_inverseView"), false, receivers.inverseView);
-        if (receivers.count) g.uniform4fv(g.getUniformLocation(traceProg, "u_receivers[0]"), receivers.bounds);
+        g.uniformMatrix4fv(cachedUniformLocation(g, traceProg, "u_inverseView"), false, receivers.inverseView);
+        if (receivers.count) g.uniform4fv(cachedUniformLocation(g, traceProg, "u_receivers[0]"), receivers.bounds);
       }
     });
     const compositedLease = scratch.acquire({ width: w, height: h, format: "rgba16f", samples: 1, depth: false });
     const composited = compositedLease.target;
     const ssrCompProg = program(state, gl, "ssr-composite", SSR_COMPOSITE_GLSL);
     draw(host, state, ssrCompProg, asGlTarget(composited), [asGlTarget(hdr).colorHandle, asGlTarget(trace).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(ssrCompProg, "u_color"), 0);
-      g.uniform1i(g.getUniformLocation(ssrCompProg, "u_reflection"), 1);
-      g.uniform1f(g.getUniformLocation(ssrCompProg, "u_intensity"), ssr.intensity * receivers.opacity);
+      g.uniform1i(cachedUniformLocation(g, ssrCompProg, "u_color"), 0);
+      g.uniform1i(cachedUniformLocation(g, ssrCompProg, "u_reflection"), 1);
+      g.uniform1f(cachedUniformLocation(g, ssrCompProg, "u_intensity"), ssr.intensity * receivers.opacity);
     });
     scratch.release(traceLease);
     replaceHdr(composited, compositedLease);
@@ -1858,7 +1860,7 @@ export function runV2HdrStages(
       const limit = Math.min(far, 1e8);
       recordStage(`S4:shadow-shafts-${samples}`);
       draw(host, state, march, asGlTarget(godTarget), [asGlTarget(linZFull).colorHandle, map], g => {
-        const loc = (name: string) => g.getUniformLocation(march, name);
+        const loc = (name: string) => cachedUniformLocation(g, march, name);
         g.uniform1i(loc("u_depth"), 0);
         g.uniform1i(loc("u_shadow"), 1);
         g.uniform2f(loc("u_output"), hw, hh);
@@ -1872,10 +1874,10 @@ export function runV2HdrStages(
       });
       const blend = program(state, gl, "shadow-shafts-blend", SHAFT_BLEND_GLSL);
       draw(host, state, blend, asGlTarget(blended), [asGlTarget(hdr).colorHandle, asGlTarget(linZFull).colorHandle, asGlTarget(godTarget).colorHandle], g => {
-        g.uniform1i(g.getUniformLocation(blend, "u_hdr"), 0);
-        g.uniform1i(g.getUniformLocation(blend, "u_depth"), 1);
-        g.uniform1i(g.getUniformLocation(blend, "u_shafts"), 2);
-        g.uniform1f(g.getUniformLocation(blend, "u_far"), limit);
+        g.uniform1i(cachedUniformLocation(g, blend, "u_hdr"), 0);
+        g.uniform1i(cachedUniformLocation(g, blend, "u_depth"), 1);
+        g.uniform1i(cachedUniformLocation(g, blend, "u_shafts"), 2);
+        g.uniform1f(cachedUniformLocation(g, blend, "u_far"), limit);
       });
     } else {
       // Light point: authored lightWorld, else a point far along the direction
@@ -1900,25 +1902,25 @@ export function runV2HdrStages(
       const godProg = program(state, gl, `godrays-${samples}`, godSrc);
       recordStage(`S4:god-rays-${samples}`);
       draw(host, state, godProg, asGlTarget(godTarget), [asGlTarget(hdr).colorHandle, asGlTarget(minmaxHalf).colorHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(godProg, "u_hdr"), 0);
-        g.uniform1i(g.getUniformLocation(godProg, "u_depthHalf"), 1);
-        g.uniform1f(g.getUniformLocation(godProg, "u_far"), far);
-        g.uniform2f(g.getUniformLocation(godProg, "u_lightUv"), lightUv[0], lightUv[1]);
-        g.uniform1f(g.getUniformLocation(godProg, "u_lightClipW"), clip[2]!);
+        g.uniform1i(cachedUniformLocation(g, godProg, "u_hdr"), 0);
+        g.uniform1i(cachedUniformLocation(g, godProg, "u_depthHalf"), 1);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_far"), far);
+        g.uniform2f(cachedUniformLocation(g, godProg, "u_lightUv"), lightUv[0], lightUv[1]);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_lightClipW"), clip[2]!);
         const c = godRayColor(god.color);
-        g.uniform3f(g.getUniformLocation(godProg, "u_color"), c[0], c[1], c[2]);
-        g.uniform1f(g.getUniformLocation(godProg, "u_intensity"), god.intensity ?? 0.7);
-        g.uniform1f(g.getUniformLocation(godProg, "u_decay"), god.decay ?? 0.94);
-        g.uniform1f(g.getUniformLocation(godProg, "u_weight"), god.weight ?? god.intensity ?? 0.7);
-        g.uniform1f(g.getUniformLocation(godProg, "u_diskOuter"), 0.08);
-        g.uniform1f(g.getUniformLocation(godProg, "u_diskInner"), 0.02);
+        g.uniform3f(cachedUniformLocation(g, godProg, "u_color"), c[0], c[1], c[2]);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_intensity"), god.intensity ?? 0.7);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_decay"), god.decay ?? 0.94);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_weight"), god.weight ?? god.intensity ?? 0.7);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_diskOuter"), 0.08);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_diskInner"), 0.02);
         // GU47 E-C (EC-8): `godRayDensity`; omitted keeps the full march (1).
-        g.uniform1f(g.getUniformLocation(godProg, "u_density"), godRayDensity(god.density));
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_density"), godRayDensity(god.density));
         // GU47 phase 2: distance-scaled shaft medium; omitted (0) keeps the unscaled shaft.
-        g.uniform1f(g.getUniformLocation(godProg, "u_medium"), godRayMedium(god.medium));
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_medium"), godRayMedium(god.medium));
         // Lane 514: an `effects.godRays` node anchors the shaft pass to the full frame (the half-res target is divided by
         // the full-res HDR size otherwise, which maps the light to the wrong frame position). Other callers keep 1.
-        g.uniform1f(g.getUniformLocation(godProg, "u_uvScale"), god.frameAnchored === true ? w / hw : 1);
+        g.uniform1f(cachedUniformLocation(g, godProg, "u_uvScale"), god.frameAnchored === true ? w / hw : 1);
       });
       // Additive blend onto the working HDR target.
       const copyProg = program(state, gl, "v2-add", V2_ADD_GLSL);
@@ -1932,7 +1934,7 @@ export function runV2HdrStages(
       gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, asGlTarget(hdr).colorHandle);
-      gl.uniform1i(gl.getUniformLocation(copyProg, "u_source"), 0);
+      gl.uniform1i(cachedUniformLocation(gl, copyProg, "u_source"), 0);
       assertPostDrawGuards(host, asGlTarget(blended));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.BLEND);
@@ -1957,8 +1959,8 @@ export function runV2HdrStages(
     const caProg = program(state, gl, "ca-pass", CA_PASS_GLSL);
     recordStage("CA:chromatic-aberration");
     draw(host, state, caProg, asGlTarget(caTarget), [asGlTarget(hdr).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(caProg, "u_hdr"), 0);
-      g.uniform1f(g.getUniformLocation(caProg, "u_caIntensity"), ca.intensity ?? 0.0015);
+      g.uniform1i(cachedUniformLocation(g, caProg, "u_hdr"), 0);
+      g.uniform1f(cachedUniformLocation(g, caProg, "u_caIntensity"), ca.intensity ?? 0.0015);
     });
     replaceHdr(caTarget, caLease);
   }
@@ -1987,21 +1989,21 @@ export function runV2HdrStages(
       asGlTarget(temporal.v2.linZ).colorHandle,
       temporal.v2.reactive ? asGlTarget(temporal.v2.reactive).colorHandle : state.blankTex
     ], (g) => {
-      g.uniform1i(g.getUniformLocation(taaProg, "u_current"), 0);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_history"), 1);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_velocityDilate"), 2);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_linZPrev"), 3);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_reactive"), 4);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_hasReactive"), temporal.v2!.reactive ? 1 : 0);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_hasExpectedDepth"), exactPreviousDepth ? 1 : 0);
-      g.uniform2f(g.getUniformLocation(taaProg, "u_jitterUv"), temporal.v2!.jitterClip[0] * 0.5, temporal.v2!.jitterClip[1] * 0.5);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_current"), 0);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_history"), 1);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_velocityDilate"), 2);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_linZPrev"), 3);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_reactive"), 4);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_hasReactive"), temporal.v2!.reactive ? 1 : 0);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_hasExpectedDepth"), exactPreviousDepth ? 1 : 0);
+      g.uniform2f(cachedUniformLocation(g, taaProg, "u_jitterUv"), temporal.v2!.jitterClip[0] * 0.5, temporal.v2!.jitterClip[1] * 0.5);
       const previousJitter = temporal.v2!.previousJitterClip ?? [0, 0];
-      g.uniform2f(g.getUniformLocation(taaProg, "u_previousJitterUv"), previousJitter[0] * 0.5, previousJitter[1] * 0.5);
-      g.uniform1i(g.getUniformLocation(taaProg, "u_hasHistory"), temporalCanAccumulate(temporal.historyValid, temporal.v2!.unsupportedMotion) ? 1 : 0);
-      g.uniform1f(g.getUniformLocation(taaProg, "u_depthNear"), temporal.v2!.depthNear);
-      g.uniform1f(g.getUniformLocation(taaProg, "u_feedbackMin"), taa.feedbackMin ?? 0.88);
-      g.uniform1f(g.getUniformLocation(taaProg, "u_feedbackMax"), taa.feedbackMax ?? 0.97);
-      g.uniform1f(g.getUniformLocation(taaProg, "u_varianceGamma"), taa.varianceGamma ?? 1.0);
+      g.uniform2f(cachedUniformLocation(g, taaProg, "u_previousJitterUv"), previousJitter[0] * 0.5, previousJitter[1] * 0.5);
+      g.uniform1i(cachedUniformLocation(g, taaProg, "u_hasHistory"), temporalCanAccumulate(temporal.historyValid, temporal.v2!.unsupportedMotion) ? 1 : 0);
+      g.uniform1f(cachedUniformLocation(g, taaProg, "u_depthNear"), temporal.v2!.depthNear);
+      g.uniform1f(cachedUniformLocation(g, taaProg, "u_feedbackMin"), taa.feedbackMin ?? 0.88);
+      g.uniform1f(cachedUniformLocation(g, taaProg, "u_feedbackMax"), taa.feedbackMax ?? 0.97);
+      g.uniform1f(cachedUniformLocation(g, taaProg, "u_varianceGamma"), taa.varianceGamma ?? 1.0);
     }, expectedDepth ? () => assertExpectedDepth([resolved, dilatedVelocity!]) : undefined);
     assertExpectedDepth([resolved, dilatedVelocity]);
     if (expectedDepth) expectedDepthTaaWritten = true;
@@ -2018,9 +2020,9 @@ export function runV2HdrStages(
       const display = displayLease.target;
       const upProg = program(state, gl, "taa-upscale", TAA_UPSCALE_GLSL);
       draw(host, state, upProg, asGlTarget(display), [asGlTarget(resolved).colorHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(upProg, "u_resolved"), 0);
-        g.uniform2f(g.getUniformLocation(upProg, "u_renderSize"), w, h);
-        g.uniform2f(g.getUniformLocation(upProg, "u_outputSize"), outW, outH);
+        g.uniform1i(cachedUniformLocation(g, upProg, "u_resolved"), 0);
+        g.uniform2f(cachedUniformLocation(g, upProg, "u_renderSize"), w, h);
+        g.uniform2f(cachedUniformLocation(g, upProg, "u_outputSize"), outW, outH);
       });
       replaceHdr(display, displayLease);
       // Note: downstream stages (S6/S7) then run at display res; linZ/velocity
@@ -2049,38 +2051,38 @@ export function runV2HdrStages(
     const tilt = dofTiltShiftUniform(dof.tiltShift);
     recordStage(tilt[3] > 0 ? `S6:dof-tilt-shift-rings${rings}` : `S6:dof-rings${rings}`);
     draw(host, state, prefilterProg, asGlTarget(prefilter), [asGlTarget(hdr).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(prefilterProg, "u_color"), 0);
-      g.uniform1i(g.getUniformLocation(prefilterProg, "u_linearDepth"), 1);
-      g.uniform1f(g.getUniformLocation(prefilterProg, "u_focusDistance"), dof.focusDistance ?? 3);
-      g.uniform1f(g.getUniformLocation(prefilterProg, "u_focalLengthMm"), dof.focalLengthMm ?? 50);
-      g.uniform1f(g.getUniformLocation(prefilterProg, "u_fStop"), dof.fStop ?? 2.8);
-      g.uniform1f(g.getUniformLocation(prefilterProg, "u_sensorHeightMm"), dof.sensorHeightMm ?? 24);
-      g.uniform1f(g.getUniformLocation(prefilterProg, "u_frameHeightPx"), postH);
-      g.uniform1f(g.getUniformLocation(prefilterProg, "u_maxBlurPx"), maxBlur);
-      g.uniform4f(g.getUniformLocation(prefilterProg, "u_tiltShift"), tilt[0], tilt[1], tilt[2], tilt[3]);
+      g.uniform1i(cachedUniformLocation(g, prefilterProg, "u_color"), 0);
+      g.uniform1i(cachedUniformLocation(g, prefilterProg, "u_linearDepth"), 1);
+      g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_focusDistance"), dof.focusDistance ?? 3);
+      g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_focalLengthMm"), dof.focalLengthMm ?? 50);
+      g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_fStop"), dof.fStop ?? 2.8);
+      g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_sensorHeightMm"), dof.sensorHeightMm ?? 24);
+      g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_frameHeightPx"), postH);
+      g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_maxBlurPx"), maxBlur);
+      g.uniform4f(cachedUniformLocation(g, prefilterProg, "u_tiltShift"), tilt[0], tilt[1], tilt[2], tilt[3]);
     });
     const tileW = Math.max(1, Math.ceil(dw / 8)), tileH = Math.max(1, Math.ceil(dh / 8));
     const nearTileLease = scratch.acquire({ width: tileW, height: tileH, format: "rgba16f", samples: 1, depth: false });
     const nearTile = nearTileLease.target;
     const tileProg = program(state, gl, "dof-near-tile", DOF_NEAR_TILE_GLSL);
     draw(host, state, tileProg, asGlTarget(nearTile), [asGlTarget(prefilter).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(tileProg, "u_prefilter"), 0);
+      g.uniform1i(cachedUniformLocation(g, tileProg, "u_prefilter"), 0);
     });
     const gatherLease = scratch.acquire({ width: dw, height: dh, format: "rgba16f", samples: 1, depth: false });
     const gather = gatherLease.target;
     const gatherSrc = withDefines(DOF_GATHER_GLSL, { DOF_RINGS: rings });
     const gatherProg = program(state, gl, `dof-gather-${rings}`, gatherSrc);
     draw(host, state, gatherProg, asGlTarget(gather), [asGlTarget(prefilter).colorHandle, asGlTarget(nearTile).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(gatherProg, "u_prefilter"), 0);
-      g.uniform1i(g.getUniformLocation(gatherProg, "u_nearTile"), 1);
-      g.uniform1f(g.getUniformLocation(gatherProg, "u_maxBlurPx"), maxBlur);
+      g.uniform1i(cachedUniformLocation(g, gatherProg, "u_prefilter"), 0);
+      g.uniform1i(cachedUniformLocation(g, gatherProg, "u_nearTile"), 1);
+      g.uniform1f(cachedUniformLocation(g, gatherProg, "u_maxBlurPx"), maxBlur);
     });
     const compLease = scratch.acquire({ width: postW, height: postH, format: "rgba16f", samples: 1, depth: false });
     const comp = compLease.target;
     const compProg = program(state, gl, "dof-composite", DOF_COMPOSITE_GLSL);
     draw(host, state, compProg, asGlTarget(comp), [asGlTarget(hdr).colorHandle, asGlTarget(gather).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(compProg, "u_color"), 0);
-      g.uniform1i(g.getUniformLocation(compProg, "u_blurred"), 1);
+      g.uniform1i(cachedUniformLocation(g, compProg, "u_color"), 0);
+      g.uniform1i(cachedUniformLocation(g, compProg, "u_blurred"), 1);
     });
     scratch.release(prefilterLease); scratch.release(nearTileLease); scratch.release(gatherLease);
     replaceHdr(comp, compLease);
@@ -2098,13 +2100,13 @@ export function runV2HdrStages(
     const tileMax = tileMaxLease.target;
     const tileProg = program(state, gl, `mb-tile-${tile}`, withDefines(MB_TILE_MAX_GLSL, { MB_TILE_SIZE: tile }));
     draw(host, state, tileProg, asGlTarget(tileMax), [asGlTarget(motion).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(tileProg, "u_velocity"), 0);
+      g.uniform1i(cachedUniformLocation(g, tileProg, "u_velocity"), 0);
     });
     const neighborLease = scratch.acquire({ width: tw, height: th, format: "rgba16f", samples: 1, depth: false });
     const neighbor = neighborLease.target;
     const neighborProg = program(state, gl, "mb-neighbor", MB_NEIGHBOR_GLSL);
     draw(host, state, neighborProg, asGlTarget(neighbor), [asGlTarget(tileMax).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(neighborProg, "u_tileMax"), 0);
+      g.uniform1i(cachedUniformLocation(g, neighborProg, "u_tileMax"), 0);
     });
     const blurredLease = scratch.acquire({ width: hdr.width, height: hdr.height, format: "rgba16f", samples: 1, depth: false });
     const blurred = blurredLease.target;
@@ -2114,15 +2116,15 @@ export function runV2HdrStages(
     // timeScale already folded into the authored shutter by the bridge).
     const frameScale = (mb.shutter ?? 0.5) * (mb.timeScale ?? 1) * ((1 / 60) / Math.max(temporal?.v2?.frameTime ?? 1 / 60, 1e-4));
     draw(host, state, reconProg, asGlTarget(blurred), [asGlTarget(hdr).colorHandle, asGlTarget(motion).colorHandle, asGlTarget(neighbor).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(reconProg, "u_color"), 0);
-      g.uniform1i(g.getUniformLocation(reconProg, "u_velocity"), 1);
-      g.uniform1i(g.getUniformLocation(reconProg, "u_neighbor"), 2);
-      g.uniform1i(g.getUniformLocation(reconProg, "u_linearDepth"), 3);
-      g.uniform1f(g.getUniformLocation(reconProg, "u_shutter"), frameScale);
-      g.uniform1f(g.getUniformLocation(reconProg, "u_maxBlurPx"), mb.maxBlurPx ?? 32);
-      g.uniform1i(g.getUniformLocation(reconProg, "u_samples"), samples);
-      g.uniform1i(g.getUniformLocation(reconProg, "u_tileSize"), tile);
-      g.uniform1i(g.getUniformLocation(reconProg, "u_frameIndex"), frameContext?.frameId ?? state.frameIndex);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_color"), 0);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_velocity"), 1);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_neighbor"), 2);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_linearDepth"), 3);
+      g.uniform1f(cachedUniformLocation(g, reconProg, "u_shutter"), frameScale);
+      g.uniform1f(cachedUniformLocation(g, reconProg, "u_maxBlurPx"), mb.maxBlurPx ?? 32);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_samples"), samples);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_tileSize"), tile);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_frameIndex"), frameContext?.frameId ?? state.frameIndex);
     });
     scratch.release(tileMaxLease); scratch.release(neighborLease);
     replaceHdr(blurred, blurredLease);
@@ -2146,9 +2148,9 @@ export function runV2HdrStages(
     const luma = acquireExposureTarget(qw, qh);
     const lumaProg = program(state, gl, "exposure-luma", EXPOSURE_LUMA_LOG_GLSL);
     draw(host, state, lumaProg, asGlTarget(luma.target), [asGlTarget(hdr).colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(lumaProg, "u_hdr"), 0);
-      g.uniform2f(g.getUniformLocation(lumaProg, "u_texelSize"), 1 / hdr.width, 1 / hdr.height);
-      g.uniform1i(g.getUniformLocation(lumaProg, "u_centerWeighted"), (ae.meteringMask ?? "center-weighted") === "center-weighted" ? 1 : 0);
+      g.uniform1i(cachedUniformLocation(g, lumaProg, "u_hdr"), 0);
+      g.uniform2f(cachedUniformLocation(g, lumaProg, "u_texelSize"), 1 / hdr.width, 1 / hdr.height);
+      g.uniform1i(cachedUniformLocation(g, lumaProg, "u_centerWeighted"), (ae.meteringMask ?? "center-weighted") === "center-weighted" ? 1 : 0);
     });
     // 2× box-reduce chain down to 1×1.
     let rw = qw, rh = qh;
@@ -2159,8 +2161,8 @@ export function runV2HdrStages(
       const next = acquireExposureTarget(rw, rh);
       const redProg = program(state, gl, "exposure-reduce", EXPOSURE_REDUCE_GLSL);
       draw(host, state, redProg, asGlTarget(next.target), [asGlTarget(reduceSrc.target).colorHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(redProg, "u_source"), 0);
-        g.uniform2f(g.getUniformLocation(redProg, "u_texelSize"), 1 / (rw * 2), 1 / (rh * 2));
+        g.uniform1i(cachedUniformLocation(g, redProg, "u_source"), 0);
+        g.uniform2f(cachedUniformLocation(g, redProg, "u_texelSize"), 1 / (rw * 2), 1 / (rh * 2));
       });
       if (reduceSrc !== luma) releaseExposureTarget(reduceSrc);
       reduceTmp = next;
@@ -2175,15 +2177,15 @@ export function runV2HdrStages(
       evRead ? asGlTarget(evRead).colorHandle : state.blankTex,
       asGlTarget(reduceSrc.target).colorHandle
     ], (g) => {
-      g.uniform1i(g.getUniformLocation(adaptProg, "u_prev"), 0);
-      g.uniform1i(g.getUniformLocation(adaptProg, "u_avg"), 1);
-      g.uniform1f(g.getUniformLocation(adaptProg, "u_dt"), temporal?.v2?.frameTime ?? 1 / 60);
-      g.uniform1f(g.getUniformLocation(adaptProg, "u_speedUp"), ae.speedUp ?? 3);
-      g.uniform1f(g.getUniformLocation(adaptProg, "u_speedDown"), ae.speedDown ?? 1);
-      g.uniform1f(g.getUniformLocation(adaptProg, "u_minEv"), ae.minEv ?? -4);
-      g.uniform1f(g.getUniformLocation(adaptProg, "u_maxEv"), ae.maxEv ?? 4);
-      g.uniform1f(g.getUniformLocation(adaptProg, "u_compensationEv"), ae.compensationEv ?? 0);
-      g.uniform1i(g.getUniformLocation(adaptProg, "u_hasPrev"), evRead ? 1 : 0);
+      g.uniform1i(cachedUniformLocation(g, adaptProg, "u_prev"), 0);
+      g.uniform1i(cachedUniformLocation(g, adaptProg, "u_avg"), 1);
+      g.uniform1f(cachedUniformLocation(g, adaptProg, "u_dt"), temporal?.v2?.frameTime ?? 1 / 60);
+      g.uniform1f(cachedUniformLocation(g, adaptProg, "u_speedUp"), ae.speedUp ?? 3);
+      g.uniform1f(cachedUniformLocation(g, adaptProg, "u_speedDown"), ae.speedDown ?? 1);
+      g.uniform1f(cachedUniformLocation(g, adaptProg, "u_minEv"), ae.minEv ?? -4);
+      g.uniform1f(cachedUniformLocation(g, adaptProg, "u_maxEv"), ae.maxEv ?? 4);
+      g.uniform1f(cachedUniformLocation(g, adaptProg, "u_compensationEv"), ae.compensationEv ?? 0);
+      g.uniform1i(cachedUniformLocation(g, adaptProg, "u_hasPrev"), evRead ? 1 : 0);
     });
     releaseExposureTarget(luma);
     if (reduceTmp) releaseExposureTarget(reduceTmp);
@@ -2473,15 +2475,15 @@ export function runV2LdrTail(
   const state = v2State(host);
   const ldrGl = asGlTarget(ldr);
   const bindMaterialOutput = (prog: WebGLProgram): void => {
-    gl.uniform1i(gl.getUniformLocation(prog, "u_ditherEnabled"), pipeline.dither === false ? 0 : 1);
-    gl.uniform1i(gl.getUniformLocation(prog, "u_materialEnabled"), materialSource ? 1 : 0);
+    gl.uniform1i(cachedUniformLocation(gl, prog, "u_ditherEnabled"), pipeline.dither === false ? 0 : 1);
+    gl.uniform1i(cachedUniformLocation(gl, prog, "u_materialEnabled"), materialSource ? 1 : 0);
     if (materialSource) {
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, asGlTarget(materialSource).colorHandle);
       gl.bindSampler(2, null);
-      gl.uniform1i(gl.getUniformLocation(prog, "u_materialScene"), 2);
+      gl.uniform1i(cachedUniformLocation(gl, prog, "u_materialScene"), 2);
       gl.activeTexture(gl.TEXTURE0);
-    } else gl.uniform1i(gl.getUniformLocation(prog, "u_materialScene"), 0);
+    } else gl.uniform1i(cachedUniformLocation(gl, prog, "u_materialScene"), 0);
   };
   const w = ldr.width, h = ldr.height;
   const hdrEvicted = state.hdrEvictedBeforeTail === true;
@@ -2519,11 +2521,11 @@ export function runV2LdrTail(
     // TEXTURE_3D is then incomplete and every fetch returns black. The
     // identity LUT is never fetched (u_hasLut 0), so only LUT frames change.
     g.bindSampler(1, null);
-    g.uniform1i(g.getUniformLocation(prog, "u_lut3d"), 1);
-    g.uniform1i(g.getUniformLocation(prog, "u_hasLut"), lut ? 1 : 0);
-    g.uniform1i(g.getUniformLocation(prog, "u_lutLattice"), lut ? 1 : 0);
-    g.uniform1f(g.getUniformLocation(prog, "u_lutBypass"), lut?.bypass ?? 0);
-    g.uniform1i(g.getUniformLocation(prog, "u_lutP3"), p3 && lut ? 1 : 0);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_lut3d"), 1);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_hasLut"), lut ? 1 : 0);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_lutLattice"), lut ? 1 : 0);
+    g.uniform1f(cachedUniformLocation(g, prog, "u_lutBypass"), lut?.bypass ?? 0);
+    g.uniform1i(cachedUniformLocation(g, prog, "u_lutP3"), p3 && lut ? 1 : 0);
   };
   // GU47 E-C stage trace: the display stages that draw this frame.
   const vignetteOn = (vignette?.intensity ?? 0) > 0;
@@ -2548,21 +2550,21 @@ export function runV2LdrTail(
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, ldrGl.colorHandle);
     bindLut(gl, prog);
-    gl.uniform1i(gl.getUniformLocation(prog, "u_source"), 0);
+    gl.uniform1i(cachedUniformLocation(gl, prog, "u_source"), 0);
     bindMaterialOutput(prog);
-    gl.uniform1i(gl.getUniformLocation(prog, "u_outputAlphaMode"), outputAlphaMode);
-    gl.uniform2f(gl.getUniformLocation(prog, "u_texelSize"), 1 / w, 1 / h);
-    gl.uniform2f(gl.getUniformLocation(prog, "u_outputTexel"), 1 / w, 1 / h);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_grainIntensity"), grain?.intensity ?? 0);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_grainSize"), grain?.size ?? 1);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_grainLuminanceResponse"), grain?.luminanceResponse ?? 1);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_vignetteIntensity"), vignette?.intensity ?? 0);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_vignetteSmoothness"), vignette?.smoothness ?? 1);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_vignetteRoundness"), vignette?.roundness ?? 1);
+    gl.uniform1i(cachedUniformLocation(gl, prog, "u_outputAlphaMode"), outputAlphaMode);
+    gl.uniform2f(cachedUniformLocation(gl, prog, "u_texelSize"), 1 / w, 1 / h);
+    gl.uniform2f(cachedUniformLocation(gl, prog, "u_outputTexel"), 1 / w, 1 / h);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainIntensity"), grain?.intensity ?? 0);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainSize"), grain?.size ?? 1);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainLuminanceResponse"), grain?.luminanceResponse ?? 1);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_vignetteIntensity"), vignette?.intensity ?? 0);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_vignetteSmoothness"), vignette?.smoothness ?? 1);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_vignetteRoundness"), vignette?.roundness ?? 1);
     const vc = vignetteColorRgb(vignette?.color);
-    gl.uniform3f(gl.getUniformLocation(prog, "u_vignetteColor"), vc[0], vc[1], vc[2]);
-    gl.uniform2f(gl.getUniformLocation(prog, "u_resolution"), w, h);
+    gl.uniform3f(cachedUniformLocation(gl, prog, "u_vignetteColor"), vc[0], vc[1], vc[2]);
+    gl.uniform2f(cachedUniformLocation(gl, prog, "u_resolution"), w, h);
     if (!outTarget) {
       try {
         if (p3) {
@@ -2603,14 +2605,14 @@ export function runV2LdrTail(
     const graded = gradedLease.target;
     const prog = program(state, gl, "display-grade", DISPLAY_GRADE_GLSL);
     draw(host, state, prog, asGlTarget(graded), [ldrGl.colorHandle], (g) => {
-      g.uniform1i(g.getUniformLocation(prog, "u_source"), 0);
+      g.uniform1i(cachedUniformLocation(g, prog, "u_source"), 0);
       bindLut(g, prog);
-      g.uniform1f(g.getUniformLocation(prog, "u_vignetteIntensity"), vignette?.intensity ?? 0);
-      g.uniform1f(g.getUniformLocation(prog, "u_vignetteSmoothness"), vignette?.smoothness ?? 1);
-      g.uniform1f(g.getUniformLocation(prog, "u_vignetteRoundness"), vignette?.roundness ?? 1);
+      g.uniform1f(cachedUniformLocation(g, prog, "u_vignetteIntensity"), vignette?.intensity ?? 0);
+      g.uniform1f(cachedUniformLocation(g, prog, "u_vignetteSmoothness"), vignette?.smoothness ?? 1);
+      g.uniform1f(cachedUniformLocation(g, prog, "u_vignetteRoundness"), vignette?.roundness ?? 1);
       const vc = vignetteColorRgb(vignette?.color);
-      g.uniform3f(g.getUniformLocation(prog, "u_vignetteColor"), vc[0], vc[1], vc[2]);
-      g.uniform2f(g.getUniformLocation(prog, "u_resolution"), w, h);
+      g.uniform3f(cachedUniformLocation(g, prog, "u_vignetteColor"), vc[0], vc[1], vc[2]);
+      g.uniform2f(cachedUniformLocation(g, prog, "u_resolution"), w, h);
     }, p3 ? () => {
       assertEncodedDisplaySurfaceWritten(encodedSurface!, host.device, ldr);
       host.device.assertDisplayOutputScope("display-p3");
@@ -2682,29 +2684,29 @@ export function runV2LdrTail(
         recordStage(`native:${effect.kind}`);
         const outputTarget = target;
         draw(host, state, nativeProg, asGlTarget(outputTarget), [sourceTexture, auxiliary, maskTexture, fromTexture, revealTexture], (g) => {
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_from"), 3);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_reveal"), 4);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_color"), 0);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_aux"), 1);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_mask"), 2);
-          g.uniform2f(g.getUniformLocation(nativeProg, "u_resolution"), w, h);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_kind"), kind);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_from"), 3);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_reveal"), 4);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_color"), 0);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_aux"), 1);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_mask"), 2);
+          g.uniform2f(cachedUniformLocation(g, nativeProg, "u_resolution"), w, h);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_kind"), kind);
           const controls = nativeScreenControls(effect, frameContext?.frameId ?? state.frameIndex);
-          g.uniform4f(g.getUniformLocation(nativeProg, "u_screen"), controls[0]!, controls[1]!, controls[2]!, controls[3]!);
-          g.uniform4f(g.getUniformLocation(nativeProg, "u_angles"), controls[4]!, controls[5]!, controls[6]!, controls[7]!);
-          g.uniform4f(g.getUniformLocation(nativeProg, "u_ink"), controls[8]!, controls[9]!, controls[10]!, controls[11]!);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_size"), "size" in effect ? effect.size : 1);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_angle"), "angle" in effect ? effect.angle : 0);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_strength"), "strength" in effect ? effect.strength : 0);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_intensity"), "intensity" in effect ? effect.intensity : 0);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_seed"), "seed" in effect ? effect.seed : 0);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_frame"), frameContext?.frameId ?? state.frameIndex);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_progress"), "progress" in effect ? effect.progress : 0);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_decay"), "decay" in effect ? effect.decay : 0);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_hasHistory"), history?.read ? 1 : 0);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_hasMask"), mask ? 1 : 0);
-          g.uniform1i(g.getUniformLocation(nativeProg, "u_invertMask"), mask?.invert ? 1 : 0);
-          g.uniform1f(g.getUniformLocation(nativeProg, "u_maskOpacity"), mask?.opacity ?? 0);
+          g.uniform4f(cachedUniformLocation(g, nativeProg, "u_screen"), controls[0]!, controls[1]!, controls[2]!, controls[3]!);
+          g.uniform4f(cachedUniformLocation(g, nativeProg, "u_angles"), controls[4]!, controls[5]!, controls[6]!, controls[7]!);
+          g.uniform4f(cachedUniformLocation(g, nativeProg, "u_ink"), controls[8]!, controls[9]!, controls[10]!, controls[11]!);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_size"), "size" in effect ? effect.size : 1);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_angle"), "angle" in effect ? effect.angle : 0);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_strength"), "strength" in effect ? effect.strength : 0);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_intensity"), "intensity" in effect ? effect.intensity : 0);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_seed"), "seed" in effect ? effect.seed : 0);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_frame"), frameContext?.frameId ?? state.frameIndex);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_progress"), "progress" in effect ? effect.progress : 0);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_decay"), "decay" in effect ? effect.decay : 0);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_hasHistory"), history?.read ? 1 : 0);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_hasMask"), mask ? 1 : 0);
+          g.uniform1i(cachedUniformLocation(g, nativeProg, "u_invertMask"), mask?.invert ? 1 : 0);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_maskOpacity"), mask?.opacity ?? 0);
         }, p3 ? () => {
           assertEncodedDisplaySurfaceWritten(encodedSurface!, host.device, ldr);
           host.device.assertDisplayOutputScope("display-p3");
@@ -2729,9 +2731,9 @@ export function runV2LdrTail(
       const edges = edgesLease.target;
       const edgesProg = program(state, gl, "smaa-edges", SMAA_EDGES_GLSL);
       draw(host, state, edgesProg, asGlTarget(edges), [asGlTarget(current).colorHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(edgesProg, "u_color"), 0);
-        g.uniform1i(g.getUniformLocation(edgesProg, "u_edgeMode"), pipeline.smaaEdgeMode === "alpha" ? 2 : pipeline.smaaEdgeMode === "luma" ? 1 : 0);
-        g.uniform2f(g.getUniformLocation(edgesProg, "u_resolution"), 1 / w, 1 / h);
+        g.uniform1i(cachedUniformLocation(g, edgesProg, "u_color"), 0);
+        g.uniform1i(cachedUniformLocation(g, edgesProg, "u_edgeMode"), pipeline.smaaEdgeMode === "alpha" ? 2 : pipeline.smaaEdgeMode === "luma" ? 1 : 0);
+        g.uniform2f(cachedUniformLocation(g, edgesProg, "u_resolution"), 1 / w, 1 / h);
       });
       const weightsLease = scratch.acquire({ width: w, height: h, format: "rgba8", samples: 1, depth: false });
       const weights = weightsLease.target;
@@ -2739,10 +2741,10 @@ export function runV2LdrTail(
       draw(host, state, weightsProg, asGlTarget(weights), [
         asGlTarget(edges).colorHandle, state.smaa.area!, state.smaa.search!
       ], (g) => {
-        g.uniform1i(g.getUniformLocation(weightsProg, "u_edges"), 0);
-        g.uniform1i(g.getUniformLocation(weightsProg, "u_area"), 1);
-        g.uniform1i(g.getUniformLocation(weightsProg, "u_search"), 2);
-        g.uniform2f(g.getUniformLocation(weightsProg, "u_resolution"), 1 / w, 1 / h);
+        g.uniform1i(cachedUniformLocation(g, weightsProg, "u_edges"), 0);
+        g.uniform1i(cachedUniformLocation(g, weightsProg, "u_area"), 1);
+        g.uniform1i(cachedUniformLocation(g, weightsProg, "u_search"), 2);
+        g.uniform2f(cachedUniformLocation(g, weightsProg, "u_resolution"), 1 / w, 1 / h);
       });
       const blendedLease = scratch.acquire({ width: w, height: h, format: "rgba8", samples: 1, depth: false });
       const blended = blendedLease.target;
@@ -2750,9 +2752,9 @@ export function runV2LdrTail(
       draw(host, state, blendProg, asGlTarget(blended), [
         asGlTarget(weights).colorHandle, asGlTarget(current).colorHandle
       ], (g) => {
-        g.uniform1i(g.getUniformLocation(blendProg, "u_weights"), 0);
-        g.uniform1i(g.getUniformLocation(blendProg, "u_color"), 1);
-        g.uniform2f(g.getUniformLocation(blendProg, "u_resolution"), 1 / w, 1 / h);
+        g.uniform1i(cachedUniformLocation(g, blendProg, "u_weights"), 0);
+        g.uniform1i(cachedUniformLocation(g, blendProg, "u_color"), 1);
+        g.uniform2f(cachedUniformLocation(g, blendProg, "u_resolution"), 1 / w, 1 / h);
       });
       scratch.release(edgesLease); scratch.release(weightsLease);
       replaceCurrent(blended, blendedLease);
@@ -2764,9 +2766,9 @@ export function runV2LdrTail(
       const fxaaProg = program(state, gl, "fxaa-standalone-nodither",
         FXAA_185_FRAGMENT_GLSL.replace("#version 300 es", "#version 300 es\n#define AURA_FXAA_NO_DITHER"));
       draw(host, state, fxaaProg, asGlTarget(aa), [asGlTarget(current).colorHandle], (g) => {
-        g.uniform1i(g.getUniformLocation(fxaaProg, "u_source"), 0);
-        g.uniform2f(g.getUniformLocation(fxaaProg, "u_texelSize"), 1 / w, 1 / h);
-        g.uniform2f(g.getUniformLocation(fxaaProg, "u_outputTexel"), 1 / w, 1 / h);
+        g.uniform1i(cachedUniformLocation(g, fxaaProg, "u_source"), 0);
+        g.uniform2f(cachedUniformLocation(g, fxaaProg, "u_texelSize"), 1 / w, 1 / h);
+        g.uniform2f(cachedUniformLocation(g, fxaaProg, "u_outputTexel"), 1 / w, 1 / h);
       });
       replaceCurrent(aa, aaLease);
     }
@@ -2781,15 +2783,15 @@ export function runV2LdrTail(
     gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, asGlTarget(current).colorHandle);
-    gl.uniform1i(gl.getUniformLocation(prog, "u_source"), 0);
+    gl.uniform1i(cachedUniformLocation(gl, prog, "u_source"), 0);
     bindMaterialOutput(prog);
-    gl.uniform1i(gl.getUniformLocation(prog, "u_outputAlphaMode"), outputAlphaMode);
-    gl.uniform2f(gl.getUniformLocation(prog, "u_texelSize"), 1 / w, 1 / h);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_grainIntensity"), grain?.intensity ?? 0);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_grainSize"), grain?.size ?? 1);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_grainLuminanceResponse"), grain?.luminanceResponse ?? 1);
-    gl.uniform1f(gl.getUniformLocation(prog, "u_rcasSharpness"), rcas);
+    gl.uniform1i(cachedUniformLocation(gl, prog, "u_outputAlphaMode"), outputAlphaMode);
+    gl.uniform2f(cachedUniformLocation(gl, prog, "u_texelSize"), 1 / w, 1 / h);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainIntensity"), grain?.intensity ?? 0);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainSize"), grain?.size ?? 1);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainLuminanceResponse"), grain?.luminanceResponse ?? 1);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_rcasSharpness"), rcas);
     if (!outTarget) {
       try {
         if (p3) {
@@ -2936,9 +2938,9 @@ function displayCustomLinearDepth(
   const linZ = linZLease.target;
   const linProg = program(state, gl, "depth-linearize", DEPTH_LINEARIZE_GLSL);
   draw(host, state, linProg, asGlTarget(linZ), [depthHandle], (g) => {
-    g.uniform1i(g.getUniformLocation(linProg, "u_depth"), 0);
-    g.uniform2f(g.getUniformLocation(linProg, "u_outputSize"), width, height);
-    g.uniform2f(g.getUniformLocation(linProg, "u_jitterClip"), 0, 0);
+    g.uniform1i(cachedUniformLocation(g, linProg, "u_depth"), 0);
+    g.uniform2f(cachedUniformLocation(g, linProg, "u_outputSize"), width, height);
+    g.uniform2f(cachedUniformLocation(g, linProg, "u_jitterClip"), 0, 0);
     writeDepthUniforms(g, linProg, sceneDepth.linearize);
   });
   return linZLease;

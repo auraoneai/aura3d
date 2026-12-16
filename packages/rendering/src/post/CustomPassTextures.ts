@@ -13,6 +13,7 @@ import type { PostPassDescriptor } from "../contracts/post";
 import type { PostDiagnosticToken } from "../renderer/PostDiagnosticsScope";
 import { clearPostSkipped, recordPostSkipped } from "../renderer/postSkipped";
 import type { Texture } from "../Texture";
+import { cachedUniformLocation } from "../webgl2/UniformLocationCache";
 
 /** Most app textures one custom pass may bind (WebGL2 guarantees 16 fragment units; the engine inputs use up to 5). */
 export const MAX_CUSTOM_PASS_TEXTURES = 8;
@@ -112,7 +113,7 @@ export function bindCustomPassGlTextures(
     gl.activeTexture(gl.TEXTURE0 + firstUnit + i);
     gl.bindTexture(entry.target, entry.handle);
     gl.bindSampler(firstUnit + i, sampler);
-    const location = gl.getUniformLocation(program, entry.name);
+    const location = cachedUniformLocation(gl, program, entry.name);
     if (location) gl.uniform1i(location, firstUnit + i);
   }
 }
@@ -151,7 +152,7 @@ function activeUniformTypes(gl: WebGL2RenderingContext, program: WebGLProgram): 
  * so a pass with an integer uniform behaves the same on WebGL2 as through its generated WGSL on WebGPU.
  */
 export function setCustomPassGlUniform(gl: WebGL2RenderingContext, program: WebGLProgram, name: string, value: number | readonly number[]): void {
-  const location = gl.getUniformLocation(program, name);
+  const location = cachedUniformLocation(gl, program, name);
   if (!location) return;
   const values = typeof value === "number" ? [value] : value;
   const type = activeUniformTypes(gl, program).get(name);

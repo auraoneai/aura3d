@@ -3,7 +3,7 @@
 import type { AuraColor, AuraPrimitiveNode, AuraVec3 } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { primitive, primitives } from "./primitives.js";
-import { material } from "./material.js";
+import { material } from "./materialTslBridge.js";
 import { defineAuraDynamicGeometry } from "../RootGeometry.js";
 import { planarGeometry, type AuraPlanarShadowOptions } from "./planarShadow.js";
 

@@ -1,9 +1,23 @@
 // Binary layout follows the OpenUSD Sdf crate format (crateFile, crateDataTypes,
-// integerCoding). The supported sizes fit one TfFastCompression LZ4 block.
+// integerCoding), supporting both single-block and multiblock TfFastCompression LZ4.
 import type { USDLoaderLimits, USDDiagnostic } from "./USDLoader";
 
 export type Value = number | string | boolean | null | Value[] | { [key: string]: Value };
-export interface Prim { type: string; name: string; path: string; properties: Map<string, Value>; children: Prim[] }
+export interface VariantBody {
+  properties: Map<string, Value>;
+  children: Prim[];
+  metadata?: Map<string, Value>;
+}
+export interface Prim {
+  type: string;
+  name: string;
+  path: string;
+  properties: Map<string, Value>;
+  children: Prim[];
+  specifier?: "def" | "over" | "class";
+  metadata?: Map<string, Value>;
+  variantSets?: Map<string, Map<string, VariantBody>>;
+}
 export interface ParsedUSD { stage: { metadata: Map<string, Value>; prims: Prim[] }; diagnostics: USDDiagnostic[] }
 
 function invalid(message: string): never { throw new Error(message); }
@@ -41,11 +55,8 @@ class Reader {
   end(): void { if (this.offset !== this.bytes.length) invalid("invalid crate section length"); }
 }
 
-function decompress(source: Reader, capacity: number, exact = true): Reader {
-  const input = new Reader(source.take(source.u64()));
-  if (input.u8() !== 0) invalid("unsupported multiblock compression");
-  const out = new Uint8Array(capacity);
-  let pos = 0;
+function decompressLz4Block(input: Reader, out: Uint8Array, startPos: number, capacity: number): number {
+  let pos = startPos;
   function length(n: number): number {
     if (n === 15) {
       let next: number;
@@ -61,8 +72,28 @@ function decompress(source: Reader, capacity: number, exact = true): Reader {
     if (input.offset === input.bytes.length) break;
     const distance = input.u8() + input.u8() * 256;
     const match = length(control & 15) + 4;
-    if (!distance || distance > pos || match > capacity - pos) invalid("invalid compressed match");
+    if (!distance || distance > pos - startPos || match > capacity - pos) invalid("invalid compressed match");
     for (let i = 0; i < match; ++i, ++pos) out[pos] = out[pos - distance]!;
+  }
+  return pos;
+}
+
+function decompress(source: Reader, capacity: number, exact = true): Reader {
+  const input = new Reader(source.take(source.u64()));
+  const chunks = input.u8();
+  const out = new Uint8Array(capacity);
+  let pos = 0;
+  if (chunks === 0) {
+    pos = decompressLz4Block(input, out, 0, capacity);
+  } else {
+    if (chunks > 127) invalid("invalid multiblock chunk count");
+    for (let chunk = 0; chunk < chunks; chunk++) {
+      const chunkSize = input.u32();
+      if (chunkSize === 0) invalid("empty compressed chunk");
+      const block = new Reader(input.take(chunkSize));
+      pos = decompressLz4Block(block, out, pos, capacity);
+    }
+    if (input.offset !== input.bytes.length) invalid("trailing multiblock compressed bytes");
   }
   if (exact && pos !== capacity) invalid("short compressed block");
   return new Reader(out.subarray(0, pos));
@@ -286,7 +317,7 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
         if (!Array.isArray(children)) invalid("invalid child order");
         orders.set(path, new Map(children.map((child, index) => [child, index])));
       }
-      if (type === 7 ? ["upAxis", "metersPerUnit", "timeCodesPerSecond", "framesPerSecond", "startTimeCode", "endTimeCode"].includes(name) :
+      if (type === 7 ? ["upAxis", "metersPerUnit", "timeCodesPerSecond", "framesPerSecond", "startTimeCode", "endTimeCode", "defaultPrim"].includes(name) :
           type === 6 ? name === "typeName" || name === "specifier" : suffixes.has(name)) {
         reps.offset = field * 8;
         values.set(name, decode(reps));
@@ -296,8 +327,9 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
       for (const [name,value] of values) metadata.set(name,value);
     } else if (type === 6) {
       if (byPath.size >= limits.maxPrims) invalid("crate prim limit exceeded");
-      if (values.get("specifier") !== 0) diagnostics.push({ code: "USD_COMPOSITION_UNSUPPORTED", message: "non-def prim", path });
-      byPath.set(path, { path, name: path.slice(path.lastIndexOf("/") + 1), type: String(values.get("typeName") ?? "Scope"), properties: new Map(), children: [] });
+      const specCode = values.get("specifier");
+      const specifier: "def" | "over" | "class" = specCode === 1 ? "over" : specCode === 2 ? "class" : "def";
+      byPath.set(path, { path, name: path.slice(path.lastIndexOf("/") + 1), type: String(values.get("typeName") ?? "Scope"), specifier, properties: new Map(), children: [] });
     } else if (type === 1 || type === 8) properties.push([path, values]);
     else invalid("unsupported spec type " + type);
   }

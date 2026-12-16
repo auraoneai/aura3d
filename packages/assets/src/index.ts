@@ -371,7 +371,7 @@ export { loaderUtils } from "./LoaderUtils";
 export { readGLTFXmpMetadata } from "./GLTFXmpMetadata";
 export type { GLTFXmpMetadata, GLTFXmpPacket, GLTFXmpReference, GLTFXmpSource, GLTFXmpTargetKind } from "./GLTFXmpMetadata";
 
-export { MigratedLoadingManager, MigratedFileLoader, MigratedImageBitmapLoader, MigratedAudioLoader } from "./MigrationLoaders";
+export { CallbackLoader, MigratedLoadingManager, MigratedFileLoader, MigratedImageBitmapLoader, MigratedAudioLoader } from "./MigrationLoaders";
 export { MigratedPLYLoader, MigratedSTLLoader } from "./MigrationMeshLoaders";
 export { MigratedTextureLoader, MigratedCubeTextureLoader } from "./MigrationTextureLoaders";
 

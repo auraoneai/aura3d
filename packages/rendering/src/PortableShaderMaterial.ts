@@ -414,7 +414,7 @@ export class PortableShaderMaterial extends Material {
   }
 
   /** Graph adapters can lazily provide typed joint-input variants per pass. */
-  graphSkinningVariant(_influences: 4 | 8, _first: GraphSkinningJointKind, _second: GraphSkinningJointKind, _pass: "forward" | "depth"): string | undefined {
+  graphSkinningVariant(_influences: 4 | 8, _first: GraphSkinningJointKind, _second: GraphSkinningJointKind, _pass: "forward" | "depth" | "distance"): string | undefined {
     return undefined;
   }
 

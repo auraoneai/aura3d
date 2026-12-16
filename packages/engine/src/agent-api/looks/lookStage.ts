@@ -7,7 +7,7 @@ import { AuraNodeBuilder } from "../nodes/builder.js";
 import { auraColorToHex } from "../color.js";
 import { environments } from "../nodes/environments.composite.js";
 import { lights } from "../nodes/lights.js";
-import { material } from "../nodes/material.js";
+import { material } from "../nodes/materialTslBridge.js";
 import { primitives } from "../nodes/primitives.js";
 
 export interface AuraFogForExtentOptions {

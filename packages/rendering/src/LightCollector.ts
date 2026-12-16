@@ -1,4 +1,4 @@
-import { DirectionalLight, Light, PointLight, RectAreaLight, Scene, SpotLight, type SceneNode } from "@aura3d/scene";
+import { DirectionalLight, HemisphereLight, Light, PointLight, RectAreaLight, Scene, SpotLight, type SceneNode } from "@aura3d/scene";
 import type { PhotometricProfileTable } from "./lighting/PhotometricProfileAtlas";
 import type { ProjectedSpotImage } from "./lighting/ProjectedSpotBindings";
 
@@ -87,6 +87,12 @@ export interface CollectedLocalShadow {
   readonly far?: number;
   /** Spot lights: shadow camera field of view as a fraction of the cone, 0..1. */
   readonly focus?: number;
+  /** Per-light shadow map autoUpdate toggle (default true). */
+  readonly autoUpdate?: boolean;
+  /** Per-light one-shot shadow map redraw request while autoUpdate is false. */
+  readonly needsUpdate?: boolean;
+  /** Monotonic per-light shadow update revision counter. */
+  readonly updateRevision?: number;
 }
 
 export interface LightCollectorOptions {
@@ -116,6 +122,7 @@ export class LightCollector {
     scene.updateWorldTransforms();
     return scene
       .collectLights()
+      .filter((light) => light.kind !== "hemisphere")
       .filter((light) => (options.includeDisabled ?? false) || isLightVisibleInHierarchy(light, scene.root))
       .filter((light) => ((options.layerMask ?? 0xffffffff) & light.layerMask) !== 0)
       .map((light) => collectLight(light))
@@ -124,7 +131,83 @@ export class LightCollector {
   }
 }
 
+export interface CollectedHemisphereLight {
+  readonly skyColor: readonly [number, number, number];
+  readonly groundColor: readonly [number, number, number];
+  readonly intensity: number;
+  readonly direction: readonly [number, number, number];
+  readonly layerMask: number;
+  readonly source: HemisphereLight;
+}
+
+/** Collect visible HemisphereLight nodes from a `@aura3d/scene` Scene. */
+export function collectHemisphereLights(scene: Scene, options: Pick<LightCollectorOptions, "layerMask" | "includeDisabled"> = {}): readonly CollectedHemisphereLight[] {
+  scene.updateWorldTransforms();
+  return scene
+    .collectLights()
+    .filter((light): light is HemisphereLight => light instanceof HemisphereLight)
+    .filter((light) => (options.includeDisabled ?? false) || isLightVisibleInHierarchy(light, scene.root))
+    .filter((light) => ((options.layerMask ?? 0xffffffff) & light.layerMask) !== 0)
+    .map((light) => ({
+      skyColor: vectorToTuple(light.color),
+      groundColor: vectorToTuple(light.groundColor),
+      intensity: light.intensity,
+      direction: vectorToTuple(light.getDirection()),
+      layerMask: light.layerMask,
+      source: light
+    }));
+}
+
+function collectShadowSettings(light: Light): CollectedLocalShadow | undefined {
+  if (!light.castsShadow || !light.shadow) return undefined;
+  const shadow = light.shadow;
+  const isSpot = light instanceof SpotLight;
+  const isLocal = isSpot || light instanceof PointLight;
+  const isDir = light instanceof DirectionalLight;
+  if (!isLocal && !isDir) return undefined;
+  const focus = isSpot ? light.shadow.focus : 1;
+  const cam = shadow.camera as { near?: number; far?: number };
+  const camNear = cam.near ?? 0.5;
+  const camFar = cam.far ?? 500;
+  const hasCustom =
+    shadow.filter !== undefined ||
+    shadow.filterQuality !== undefined ||
+    shadow.radius !== 1 ||
+    shadow.bias !== 0 ||
+    shadow.normalBias !== 0 ||
+    shadow.normalBiasUnits !== "texel" ||
+    shadow.intensity !== 1 ||
+    shadow.mapSize.width !== 512 ||
+    shadow.mapSize.height !== 512 ||
+    camNear !== 0.5 ||
+    camFar !== 500 ||
+    focus !== 1 ||
+    shadow.autoUpdate === false ||
+    shadow.needsUpdate === true;
+  if (!hasCustom) return undefined;
+  return {
+    ...(shadow.filter !== undefined ? { filter: shadow.filter } : {}),
+    ...(shadow.radius !== 1 ? { softness: shadow.radius } : {}),
+    ...(shadow.filterQuality !== undefined ? { filterQuality: shadow.filterQuality } : {}),
+    ...(shadow.intensity !== 1 ? { intensity: shadow.intensity } : {}),
+    ...(shadow.bias !== 0 ? { bias: shadow.bias } : {}),
+    ...(shadow.normalBias !== 0 ? { normalBias: shadow.normalBias } : {}),
+    ...(shadow.normalBiasUnits !== "texel" ? { normalBiasUnits: shadow.normalBiasUnits } : {}),
+    ...(shadow.mapSize.width !== 512 ? { mapSize: shadow.mapSize.width } : {}),
+    ...(shadow.mapSize.height !== 512 ? { mapHeight: shadow.mapSize.height } : {}),
+    ...(isLocal && camNear !== 0.5 ? { near: camNear } : {}),
+    ...(isLocal && camFar !== 500 ? { far: camFar } : {}),
+    ...(isSpot && focus !== 1 ? { focus } : {}),
+    ...(shadow.autoUpdate === false ? { autoUpdate: false } : {}),
+    ...(shadow.needsUpdate ? { needsUpdate: true } : {}),
+    ...(shadow.updateRevision > 0 ? { updateRevision: shadow.updateRevision } : {})
+  };
+}
+
 export function collectLight(light: Light): CollectedLight {
+  if (light.kind === "hemisphere") {
+    throw new Error("HEMISPHERE_NOT_PUNCTUAL: HemisphereLight is collected through collectHemisphereLights(), not punctual collectLight()");
+  }
   if (light instanceof RectAreaLight && light.twoSided && light.castsShadow) {
     throw new Error("TWO_SIDED_RECT_SHADOW_UNSUPPORTED: rectangular lights do not support two-sided shadow maps");
   }
@@ -140,8 +223,9 @@ export function collectLight(light: Light): CollectedLight {
   const height = light instanceof RectAreaLight ? light.height : 0;
   const spotAngle = light instanceof SpotLight ? light.angle : 0;
   const penumbra = light instanceof SpotLight ? light.penumbra : 0;
+  const localShadow = collectShadowSettings(light);
   return {
-    kind: light.kind,
+    kind: light.kind as CollectedLightKind,
     color: vectorToTuple(light.color),
     intensity: light.intensity,
     position,
@@ -157,7 +241,8 @@ export function collectLight(light: Light): CollectedLight {
     penumbra,
     castsShadow: light.castsShadow,
     layerMask: light.layerMask,
-    source: light
+    source: light,
+    ...(localShadow ? { localShadow } : {})
   };
 }
 

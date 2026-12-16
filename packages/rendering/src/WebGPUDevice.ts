@@ -10065,7 +10065,7 @@ export class WebGPUDevice implements RenderDevice {
     const sourceStrides = new Map<number, number>();
     const locations = new Set<number>();
     const format = command.vertexFormat;
-    const named = command.instanceAttributes?.some(a => !a.shaderName.startsWith("a_")) ||
+    const named = command.instanceAttributes?.length ||
       format?.attributes.some(a => a.semantic.startsWith("custom:"))
       ? command.instanceAttributes?.map(a => shader.nativeInputs.get(a.shaderName) ?? shader.reflection.attributes.get(a.shaderName))
       : undefined;

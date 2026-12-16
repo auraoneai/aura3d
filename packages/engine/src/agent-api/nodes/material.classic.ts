@@ -253,8 +253,12 @@ export interface AuraClassicToonOptions extends AuraLambertMaterialOptions {
   readonly rim?: AuraMaterialRimSpec;
 }
 
-type ClassicModel = "matcap" | "normal" | "basic" | "lambert" | "phong" | "toon";
-type AllOptions = AuraPhongMaterialOptions & AuraClassicToonOptions;
+type ClassicModel = "matcap" | "normal" | "distance" | "basic" | "lambert" | "phong" | "toon";
+type AllOptions = AuraPhongMaterialOptions & AuraClassicToonOptions & {
+  readonly distanceOrigin?: readonly [number, number, number];
+  readonly distanceNear?: number;
+  readonly distanceFar?: number;
+};
 
 interface Slot {
   /** Public uniform key; the program reads `u_<key>`. */
@@ -438,7 +442,11 @@ function vertexGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, weights:
   lines.push(...chunk([
     ...classic.glslTransform(weights, plan.needNormal),
     "  vClWorld = worldPosition.xyz;",
-    ...(plan.needNormal ? ["  vClNormal = normalMatrix * objectNormal;"] : []),
+    ...(plan.needNormal ? (plan.model === "normal" ? [
+      "  mat3 clModelBasis = mat3(modelMatrix);",
+      "  float modelDet = determinant(clModelBasis);",
+      "  vClNormal = (abs(modelDet) > 1.0e-12 && abs(modelDet) < 3.0e38) ? (normalMatrix * objectNormal) : vec3(0.0);"
+    ] : ["  vClNormal = normalMatrix * objectNormal;"]) : []),
     ...(plan.needUv0 ? ["  vClUv = uv;"] : []),
     ...(plan.needUv1 ? ["  vClUv1 = a_uv1;"] : []),
     ...(plan.vertexColors ? ["  vClColor = a_color;"] : []),
@@ -448,7 +456,7 @@ function vertexGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, weights:
   return lines.join("\n");
 }
 
-function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth = false): string {
+function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth: false | "depth" | "distance" = false): string {
   const uv = (slot: Slot): string => (slot.uvSet === 1 ? "uv1" : "uv0");
   const lines: string[] = [];
   if (plan.lit) lines.push(classic.surface.localShadowGlsl, plan.model === "toon" ? "#include <a3d_shadow>" : "#include <a3d_ibl>\n#include <a3d_shadow>", "uniform float u_lightCount;", "uniform vec4 u_lightData[96];");
@@ -509,9 +517,12 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth 
     ...(plan.alphaMap ? ["  diffuseColor.a *= clAlphaTexel.g;"] : []),
     ...(depth || !plan.style ? alphaCutout : [])
   ], hook?.fragment?.alpha));
+  if (depth === "distance") return classic.surfaceNames([...lines, classic.shadowDistanceGlsl, "}"].join("\n"), plan.banded, plan.model === "matcap");
   if (depth) return classic.surfaceNames([...lines, classic.depthGlsl, "}"].join("\n"), plan.banded, plan.model === "matcap");
   lines.push(...chunk(plan.needNormal ? [
-    `  vec3 N = normalize(${plan.flat ? "clFace" : "vClNormal"}) * (gl_FrontFacing ? 1.0 : -1.0);`,
+    plan.model === "normal"
+      ? `  vec3 rawN = ${plan.flat ? "clFace" : "vClNormal"}; float rawNLargest = max(max(abs(rawN.x), abs(rawN.y)), abs(rawN.z)); vec3 N = (rawNLargest > 0.0 && all(lessThanEqual(abs(rawN), vec3(3.0e38)))) ? (rawN / rawNLargest) * inversesqrt(dot(rawN / rawNLargest, rawN / rawNLargest)) * (gl_FrontFacing ? 1.0 : -1.0) : vec3(0.0);`
+      : `  vec3 N = normalize(${plan.flat ? "clFace" : "vClNormal"}) * (gl_FrontFacing ? 1.0 : -1.0);`,
     "  vec3 V = normalize(u_cameraPosition - worldPosition);",
     ...(plan.normalMap && plan.objectNormals ? [
       "  vec3 clObjectN = normalMatrix * (clNormalTexel.xyz * 2.0 - 1.0);",
@@ -544,6 +555,7 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth 
   const lighting: string[] = [];
   if (plan.model === "matcap") lighting.push(classic.matcapGlsl);
   else if (plan.model === "normal") lighting.push(classic.normalGlsl);
+  else if (plan.model === "distance") lighting.push(classic.distanceGlsl);
   else if (!plan.lit) {
     lighting.push(`  vec3 outgoingLight = diffuseColor.rgb * ${plan.lightMap ? "(clLightTexel.rgb * u_clLightMapIntensity)" : "vec3(1.0)"} * ${occlusion};`);
   } else {
@@ -810,7 +822,11 @@ function vertexWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, weights:
   lines.push(...chunk([
     ...classic.wgslTransform(weights, plan.needNormal),
     "  out.vClWorld = worldPosition.xyz;",
-    ...(plan.needNormal ? ["  out.vClNormal = clMat3Mul(aura.u_normalMatrix, objectNormal);"] : []),
+    ...(plan.needNormal ? (plan.model === "normal" ? [
+      "  let clModelBasis = mat3x3<f32>(aura.u_modelMatrix[0].xyz, aura.u_modelMatrix[1].xyz, aura.u_modelMatrix[2].xyz);",
+      "  let modelDet = determinant(clModelBasis);",
+      "  out.vClNormal = select(vec3<f32>(0.0), clMat3Mul(aura.u_normalMatrix, objectNormal), abs(modelDet) > 1.0e-12 && abs(modelDet) < 3.0e38);"
+    ] : ["  out.vClNormal = clMat3Mul(aura.u_normalMatrix, objectNormal);"]) : []),
     ...(plan.needUv0 ? ["  out.vClUv = a_uv;"] : []),
     ...(plan.needUv1 ? ["  out.vClUv1 = a_uv1;"] : []),
     ...(plan.vertexColors ? ["  out.vClColor = a_color;"] : []),
@@ -820,7 +836,7 @@ function vertexWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, weights:
   return lines.join("\n");
 }
 
-function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth = false): string {
+function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth: false | "depth" | "distance" = false): string {
   const uv = (slot: Slot): string => (slot.uvSet === 1 ? "uv1" : "uv0");
   const lines: string[] = [WGSL_MARKER];
   if (plan.lit) lines.push(WGSL_HEMI, WGSL_SUN_SHADOW, classic.surface.localShadowWgsl);
@@ -879,10 +895,12 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth 
     ...(plan.alphaMap ? ["  diffuseColor.a = diffuseColor.a * clAlphaTexel.g;"] : []),
     ...(depth || !plan.style ? alphaCutout : [])
   ], hook?.fragment?.alpha));
+  if (depth === "distance") return classic.surfaceNames([...lines, classic.shadowDistanceWgsl, "}"].join("\n"), plan.banded, plan.model === "matcap");
   if (depth) return classic.surfaceNames([...lines, classic.depthWgsl, "}"].join("\n"), plan.banded, plan.model === "matcap");
   lines.push(...chunk(plan.needNormal ? [
-    `  var N = normalize(${plan.flat ? "clFace" : "vClNormal"});`,
-    "  if (!frontFacing) { N = -N; }",
+    plan.model === "normal"
+      ? `  let rawN = ${plan.flat ? "clFace" : "vClNormal"}; let rawNLargest = max(max(abs(rawN.x), abs(rawN.y)), abs(rawN.z)); var N = vec3<f32>(0.0); if (rawNLargest > 0.0 && all(abs(rawN) <= vec3<f32>(3.0e38))) { let scaledN = rawN / rawNLargest; N = scaledN * inverseSqrt(dot(scaledN, scaledN)) * select(-1.0, 1.0, frontFacing); }`
+      : `  var N = normalize(${plan.flat ? "clFace" : "vClNormal"}); if (!frontFacing) { N = -N; }`,
     "  let V = normalize(aura.u_cameraPosition - worldPosition);",
     ...(plan.normalMap && plan.objectNormals ? [
       "  let clObjectN = (aura.u_normalMatrix * vec4<f32>(clNormalTexel.xyz * 2.0 - vec3<f32>(1.0), 0.0)).xyz;",
@@ -912,6 +930,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined, depth 
   const lighting: string[] = [];
   if (plan.model === "matcap") lighting.push(classic.matcapWgsl);
   else if (plan.model === "normal") lighting.push(classic.normalWgsl);
+  else if (plan.model === "distance") lighting.push(classic.distanceWgsl);
   else if (!plan.lit) {
     lighting.push(`  var outgoingLight = diffuseColor.rgb * ${plan.lightMap ? "(clLightTexel.rgb * aura.u_clLightMapIntensity)" : "vec3<f32>(1.0)"} * ${occlusion};`);
   } else {
@@ -982,7 +1001,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   if (options === null || typeof options !== "object" || Array.isArray(options)) throw new TypeError(`${owner}: options must be an object`);
   assertHook(options.shader, owner);
   if (options.flatShading !== undefined && typeof options.flatShading !== "boolean") throw new TypeError(`${owner}: flatShading must be a boolean`);
-  const view = model === "matcap" || model === "normal";
+  const view = model === "matcap" || model === "normal" || model === "distance";
   const lit = !view && model !== "basic";
   const uniforms: Record<string, AuraCustomUniformSpec> = {};
   const aliases: Record<string, string> = {};
@@ -1078,6 +1097,11 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     colour("clSpecular", "specular", options.specular ?? "#111111");
     scalar("clShininess", "shininess", finite(options.shininess, 30, 1, 2048, owner, "shininess"));
   }
+  if (model === "distance") {
+    uniforms.distanceOrigin = { type: "vec3", value: [...(options.distanceOrigin ?? [0, 0, 0])] };
+    uniforms.distanceNear = { type: "f32", value: options.distanceNear ?? 0 };
+    uniforms.distanceFar = { type: "f32", value: options.distanceFar ?? 100 };
+  }
   if (options.gradientMapMode !== undefined && options.gradientMapMode !== "red" && options.gradientMapMode !== "rgb") throw new RangeError(`${owner}: gradientMapMode must be red or rgb`);
   const gradientFilter = options.gradientMapFilter ?? "nearest";
   if (gradientFilter !== "nearest" && gradientFilter !== "linear") throw new RangeError(`${owner}: gradientMapFilter must be nearest or linear`);
@@ -1124,7 +1148,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     vertexColors: options.vertexColors === true,
     fog: options.fog !== false,
     blended,
-    needNormal: lit || view || envMap !== undefined || displacementMap !== undefined,
+    needNormal: lit || model === "matcap" || model === "normal" || envMap !== undefined || displacementMap !== undefined,
     // A hook may read `uv0` without the material using a map.
     needUv0: hook !== undefined || allSlots.some((entry) => entry?.uvSet === 0),
     needUv1: allSlots.some((entry) => entry?.uvSet === 1)
@@ -1140,8 +1164,10 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   // Depth reuses the same displacement, color and cutout code without lighting.
   const depthPlan = { ...plan, lit: false, fog: false, rim: false, flat: false, normalMap: undefined, bumpMap: undefined,
     aoMap: undefined, lightMap: undefined, emissiveMap: undefined, specularMap: undefined, envMap: undefined };
-  const glDepth = maskVarying(fragmentGlsl(depthPlan, hook?.glsl, true));
-  const gpuDepth = fragmentWgsl(depthPlan, hook?.wgsl, true);
+  const glDepth = maskVarying(fragmentGlsl(depthPlan, hook?.glsl, "depth"));
+  const gpuDepth = fragmentWgsl(depthPlan, hook?.wgsl, "depth");
+  const glDist = model === "distance" ? maskVarying(fragmentGlsl(depthPlan, hook?.glsl, "distance")) : undefined;
+  const gpuDist = model === "distance" ? fragmentWgsl(depthPlan, hook?.wgsl, "distance") : undefined;
   const variant = (weights: 4 | 8) => {
     const glVertex = maskVarying(vertexGlsl(plan, hook?.glsl, weights));
     const gpuVertex = vertexWgsl(plan, hook?.wgsl, weights);
@@ -1154,7 +1180,8 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     glsl,
     ...(wgslPair ? {
       depthStages: { glsl: { vertex: glsl.vertex, fragment: glDepth }, wgsl: { vertex: wgslPair.vertex, fragment: gpuDepth } },
-      skinningStages: { four: variant(4), eight: variant(8) }
+      skinningStages: { four: variant(4), eight: variant(8) },
+      ...(glDist && gpuDist ? { shadowDistance: { glsl: glDist, wgsl: gpuDist } } : {})
     } : {}),
     ...(wgslPair ? { wgsl: wgslPair } : {}),
     ...(banded ?? { uniforms, uniformAliases: aliases }),
@@ -1231,7 +1258,7 @@ export function classicToonMaterial(options: AuraClassicToonOptions = {}): AuraM
 
 
 /** View-dependent unlit surfaces use the same deformed position and perturbed normal as the lit models. */
-export function classicViewMaterial(model: "matcap" | "normal", options: AuraLambertMaterialOptions): AuraMaterialSpec {
+export function classicViewMaterial(model: "matcap" | "normal" | "distance", options: AllOptions): AuraMaterialSpec {
   return buildClassicMaterial(model, `material.${model}`, { ...options, fog: false });
 }
 

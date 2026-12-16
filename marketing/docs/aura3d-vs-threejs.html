@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Aura3D 6.1.3 vs Three.js r187: parity, bundle &amp; WebGPU</title>
-<meta name="description" content="Aura3D 6.1.3 vs Three.js r187: 34.9 vs 129.1 KB gz minimal cube, 694 equiv capabilities (0 missing), M4 Max WebGPU wins &amp; modern rendering on by default." />
+<title>Aura3D 6.1.4 vs Three.js r187: Parity, Speed &amp; Visuals</title>
+<meta name="description" content="Aura3D 6.1.4 vs Three.js r187: 95.5% parity (717/751, 0 missing), 3.7x smaller boot (34.84 KB gz), -42% to -80% WebGL2 CPU &amp; opt-out cinematic defaults." />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <link rel="canonical" href="https://aura3d.auraone.ai/docs/aura3d-vs-threejs" />
 <meta property="og:site_name" content="Aura3D" />
 <meta property="og:type" content="article" />
-<meta property="og:title" content="Aura3D 6.1.3 vs Three.js r187: parity, bundle &amp; WebGPU" />
-<meta property="og:description" content="Aura3D 6.1.3 vs Three.js r187: 34.9 vs 129.1 KB gz minimal cube, 694 equiv capabilities (0 missing), M4 Max WebGPU wins &amp; modern rendering on by default." />
+<meta property="og:title" content="Aura3D 6.1.4 vs Three.js r187: Parity, Speed &amp; Visuals" />
+<meta property="og:description" content="Aura3D 6.1.4 vs Three.js r187: 95.5% parity (717/751, 0 missing), 3.7x smaller boot (34.84 KB gz), -42% to -80% WebGL2 CPU &amp; opt-out cinematic defaults." />
 <meta property="og:url" content="https://aura3d.auraone.ai/docs/aura3d-vs-threejs" />
+<meta property="article:published_time" content="2026-06-01" />
+<meta property="article:modified_time" content="2026-12-16" />
 
-
-<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/aura3d-vs-threejs.jpg?v=99caaafcc62e" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="One engine. Everything three.js leaves to you. — Aura3D documentation featuring a gloss oxblood grand touring coupe in a photography studio." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/aura3d-vs-threejs.jpg?v=99caaafcc62e" /><meta name="twitter:image:alt" content="One engine. Everything three.js leaves to you. — Aura3D documentation featuring a gloss oxblood grand touring coupe in a photography studio." /><meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Aura3D 6.1.3 vs Three.js r187: parity, bundle &amp; WebGPU" />
-<meta name="twitter:description" content="Aura3D 6.1.3 vs Three.js r187: 34.9 vs 129.1 KB gz minimal cube, 694 equiv capabilities (0 missing), M4 Max WebGPU wins &amp; modern rendering on by default." />
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/aura3d-vs-threejs.jpg?v=99caaafcc62e" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Aura3D 6.1.4 vs Three.js r187 — side-by-side rendering, parity, and performance comparison." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/aura3d-vs-threejs.jpg?v=99caaafcc62e" /><meta name="twitter:image:alt" content="Aura3D 6.1.4 vs Three.js r187 — side-by-side rendering, parity, and performance comparison." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Aura3D 6.1.4 vs Three.js r187: Parity, Speed &amp; Visuals" />
+<meta name="twitter:description" content="Aura3D 6.1.4 vs Three.js r187: 95.5% parity (717/751, 0 missing), 3.7x smaller boot (34.84 KB gz), -42% to -80% WebGL2 CPU &amp; opt-out cinematic defaults." />
 
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
 <link rel="shortcut icon" href="/favicon.svg?v=2e3f768c44d3" />
@@ -40,10 +41,17 @@
   .why-reasons pre.code { margin: 12px 0 0; font-size: 12.5px; overflow-x: auto; white-space: pre; }
   .why-reasons .compare-small { margin-top: 10px; }
   .compare-small { margin-top: 16px; color: var(--ink-3); font: 13px/1.5 var(--font-ui); }
+  .split-plate-wrap { position: relative; display: block; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line-mid); background: #0c121b; }
+  .split-plate-wrap img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .split-plate-badges { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+  .split-plate-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font: 500 12px/1.2 var(--font-ui); background: rgba(8, 12, 18, 0.78); color: #f2f6f8; border: 1px solid rgba(255, 255, 255, 0.18); }
+  .split-plate-pill.aura { border-color: rgba(126, 226, 184, 0.55); color: #d8ffef; }
+  .compare-hero-meta { margin: 14px 0 0; font-size: 13px; color: var(--ink-3); }
+  .compare-hero-meta a { color: var(--ink-1); text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 900px) { .why-moat { grid-template-columns: 1fr; } }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs#article","headline":"Aura3D 6.1.3 vs Three.js r187: parity, bundle & WebGPU","description":"Aura3D 6.1.3 vs Three.js r187: 34.9 vs 129.1 KB gz minimal cube, 694 equiv capabilities (0 missing), M4 Max WebGPU wins & modern rendering on by default.","url":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs#webpage","url":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"dateModified":"2026-12-16","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/aura3d-vs-threejs.jpg?v=99caaafcc62e","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.1.3"}}</script>
-<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs#faq","mainEntity":[{"@type":"Question","name":"Is Aura3D 6.1.3 at feature parity with Three.js r187?","acceptedAnswer":{"@type":"Answer","text":"In the public 798-row audit against three@0.187.0 (docs/comparisons/threejs-r187-parity), Aura3D 6.1.3 reaches 694 equivalent capabilities (92.4% of applicable rows) with 0 missing rows, 57 documented weaker rows and 47 not applicable. It also covers 341+ TSL/WGSL node names (including tsl.compute indirect dispatch) and 995/995 options with 0 silent no-ops."}},{"@type":"Question","name":"How do Aura3D 6.1.3 bundle size and WebGPU frame times compare to Three.js r187?","acceptedAnswer":{"@type":"Answer","text":"On the minimal packed cube startup benchmark (evidence/vs-threejs/6.1.3/), Aura3D 6.1.3 ships 31.85 to 34.87 KB gz (6 requests, 0 B WASM, 47.7 ms cold first frame) versus Three.js r187 at 129.08 KB gz (59.9 ms) — 3.7x to 4.05x smaller. On Apple M4 Max Metal WebGPU (6/6 scenes, 0 errors), Aura3D runs shader-water at 0.50 ms vs 1.0 ms (2.0x faster), pbr-viewer at 1.30 ms vs 1.6 ms, and 10,000-instance forest at 2.20 ms in 7 draws (tied with Three.js MSAA 2.2 ms). On raw WebGL2 MSAA CPU time in dense, skinned and game-loop scenes, Three.js WebGL2 MSAA currently leads."}},{"@type":"Question","name":"What rendering defaults are ON out of the box in Aura3D 6.1.3?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.1.3 enables universal opt-out modern rendering by default: GTAO ambient occlusion, roughness-aware per-pixel SSR (ssrMaterialGuides + #include a3d_ssr), contact-hardening sun shadows (PCSS), HDR bloom, filmic colour grade and vignette, eligible native single-sample WebGPU TAA, the rolling p95-120 adaptive quality governor, transmission/volume/dispersion glass, runtime decals, MSFT_lod and transparent async Rapier physics. Every feature has a one-key opt-out, or pass effects: false for the bare 1-draw, 0-FBO WebGL2 direct kernel."}},{"@type":"Question","name":"Does Aura3D support WebGPU with automatic WebGL2 fallback?","acceptedAnswer":{"@type":"Answer","text":"Yes. Set renderer: { backend: \"auto\" } and Aura3D runs the same scene code on WebGPU first with automatic WebGL2 fallback on the same canvas. All {{GAME_COUNT}} showcase games and 3 interactive homepage scenes run WebGPU-first; 13/13 tested flagship WebGPU routes verified 0 errors on M4 Max Metal WebGPU."}},{"@type":"Question","name":"How do I migrate an existing Three.js codebase to Aura3D 6.1.3?","acceptedAnswer":{"@type":"Answer","text":"Run npx @aura3d/cli@6.1.3 migrate three \"src/**/*.ts\" to map 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist, or aura3d import-three to bridge a procedural Three.js scene factory into a typed GLB and editable Aura3D scene. Finish with check-deploy --dist dist --source to confirm zero runtime three imports remain."}},{"@type":"Question","name":"Can Aura3D generate 3D models and motion clips with AI?","acceptedAnswer":{"@type":"Answer","text":"Yes. aura3d assets generate creates rigged or static GLB models on fal.ai and admits them as typed SHA-256 assets, and aura3d animation generate turns a text prompt into a motion clip. Pass --dry-run to inspect the cost before running."}},{"@type":"Question","name":"Is Aura3D free and MIT licensed?","acceptedAnswer":{"@type":"Answer","text":"Yes. All Aura3D packages are MIT licensed and published on npm with zero runtime dependency on three. Start with npx create-aura3d@6.1.3 my-scene --template product-viewer."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs#article","headline":"Aura3D 6.1.4 vs Three.js r187: Parity, Speed & Visuals","description":"Aura3D 6.1.4 vs Three.js r187: 95.5% parity (717/751, 0 missing), 3.7x smaller boot (34.84 KB gz), -42% to -80% WebGL2 CPU & opt-out cinematic defaults.","url":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs#webpage","url":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-06-01","dateModified":"2026-12-16","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/aura3d-vs-threejs.jpg?v=99caaafcc62e","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.1.4"}}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs#faq","mainEntity":[{"@type":"Question","name":"Is Aura3D 6.1.4 at full feature parity with Three.js r187?","acceptedAnswer":{"@type":"Answer","text":"In the public 798-row audit against three@0.187.0 (docs/comparisons/threejs-r187-parity/matrix.csv), Aura3D 6.1.4 reaches 717 full equivalent capabilities out of 751 applicable rows (95.47%, up +23 in 6.1.4) with 0 missing rows, 34 documented weaker rows and 47 not applicable. New 6.1.4 closures include 8-influence JOINTS_1/WEIGHTS_1 skinning, deformable material.distance() and material.normal(), HemisphereLight, typed LightShadow, CallbackLoader/LoadingManager, MaterialLoader, ObjectLoader/toJSON SkinnedMesh round-trip, NodeLoader/NodeMaterialLoader/NodeObjectLoader + uv3, AMF/VRML/Collada/FBX/LWO/USD/UltraHDR loaders, RTL/TB TextGeometry, MeshletGeometryUtils, ShadowMapViewer, and XR OculusHandPointerModel raycasting, with 0 silent no-ops."}},{"@type":"Question","name":"How do Aura3D 6.1.4 bundle size, WebGL2 CPU speed, and WebGPU stability compare to Three.js r187?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.1.4 ships a 34.84 KB gz minimal startup bundle (35,674 B, 0 B WASM, 5 chunks / 6 requests) versus Three.js r187 at 129.08 KB gz — 3.72x smaller. On WebGL2 CPU, 6.1.4 cuts frame CPU time by 42% to 80%: on Apple M4 Max Metal WebGL2 baseline drops to 0.10 ms (-67%), game-loop to 0.5-0.6 ms (-63%), skinned-character to 1.2 ms (-68%, GL calls 338 to 180), and shader-water totalMs to 0.7 ms (beating Three.js 0.9-1.0 ms); on SwiftShader software WebGL2 Aura3D is 5x faster on baseline (1.1 ms vs 5.7-7.0 ms), 2x faster on skinned-character (36.3-37.3 ms vs 76.4-96.0 ms), and beats Three.js on game-loop (12.6-13.3 ms vs 13.3-13.9 ms). On real Apple Metal-3 WebGPU, 35/35 Playwright checks pass with 0 console errors and 0 steady-frame GPU allocations."}},{"@type":"Question","name":"How fast do Aura3D 6.1.4 games and interactive apps load?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.1.4 cuts cold startup JS gzip by 80% to 87% across flagship interactive scenes and games: relay-workcell 160.0 KB gz (847 ms cold), vesper-gt 211.3 KB gz (-83.2%), ember-courier 350.8 KB gz (-80.1%, 4.6 KB warm reload), and showcase-ramayan 378.7 KB gz (-81.5%, cutting cold load from 9.3 s to 3.7 s). Binary asset optimization saved 817.45 MiB (-77.72%) across 316/316 heavy showcase GLBs and studio HDRIs, paired with 82 hero preload tags and immutable CDN Cache-Control headers."}},{"@type":"Question","name":"What rendering defaults are ON out of the box in Aura3D 6.1.4?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.1.4 enables Unreal-inspired opt-out modern rendering by default with zero manual post lines: GTAO ambient occlusion, roughness-aware per-pixel SSR (ssrMaterialGuides + #include a3d_ssr), PCSS contact-hardening sun shadows, HDR bloom, ACES filmic colour grade and vignette, instancing-safe native WebGPU TAA, the rolling p95-120 adaptive quality governor, transmission/volume/dispersion glass, runtime decals, MSFT_lod, and transparent async Rapier physics. Every default has a one-key opt-out, or pass effects: false for the bare 1-draw, 0-FBO WebGL2 direct kernel."}},{"@type":"Question","name":"Is Aura3D closer to Three.js, Unreal/Unity, or Blender?","acceptedAnswer":{"@type":"Answer","text":"Aura3D goes beyond Three.js (a rendering library) and bridges toward an Unreal or Unity style complete engine built natively in TypeScript for the open web — shipping cinematic opt-out defaults, physics, animation, game kits, typed assets, and deploy gates without multi-tens-of-megabytes C++/WASM web exports. It does not claim native C++ Unreal Nanite or Lumen hardware ray tracing, and it is complementary to offline Blender Cycles path tracing, which authors assets and provides objective PBR ground-truth benchmarks."}},{"@type":"Question","name":"How do AI coding agents build with Aura3D and migrate from Three.js?","acceptedAnswer":{"@type":"Answer","text":"Every scaffold ships llms.txt, llms-full.txt, 14 structured agent skills, typed SHA-256 asset manifests (model(assets.x)), definePromptPlan / promptPlanToScene, Animation Studio for previs and viseme-synced dialogue, and CLI tools (assets search/resolve/generate/normalize/validate/typegen) cutting scene code by half or more. To port existing code, run npx @aura3d/cli@latest migrate three \"src/**/*.ts\" (149 exact, 96 approximate, 14 none, 0 pending) or aura3d import-three, then verify zero three imports remain with check-deploy --dist dist --source."}},{"@type":"Question","name":"Is Aura3D free and MIT licensed?","acceptedAnswer":{"@type":"Answer","text":"Yes. All 25 public Aura3D npm packages are MIT licensed with zero runtime dependency on three. Start with npx create-aura3d@latest my-scene --template product-viewer."}}]}</script>
 <link rel="stylesheet" href="/marketing/src/docs.css" />
 <style>
 /* Constrain long TypeScript lines to their scroll pane on narrow comparison pages. */
@@ -78,94 +86,93 @@
     <div class="wrap">
       <div class="compare-hero-grid">
         <div class="compare-hero-copy">
-          <h1>Aura3D 6.1.3 vs Three.js r187: parity, speed &amp; the full engine.</h1>
-          <p class="compare-hero-lede">Aura3D 6.1.3 matches Three.js r187 across 694 equivalent capabilities (0 missing), ships a 3.7&times;&ndash;4.05&times; smaller minimal packed cube bundle (31.85&ndash;34.87 KB gz vs 129.08 KB gz), beats Three.js MSAA on Apple M4 Max Metal WebGPU shader water and PBR viewer, and turns GTAO, per-pixel SSR, PCSS shadows, bloom, grade, WebGPU TAA and rolling p95-120 governance on by default.</p>
-          <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=hero-primary&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="aura3d-vs-threejs-hero-primary" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Start building</a><a class="btn btn-ghost" href="/docs/migrate-from-threejs?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=hero-migrate&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="aura3d-vs-threejs-hero-migrate" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Read the migration guide</a></div>
+          <h1>Aura3D 6.1.4 vs Three.js r187: parity, visual quality &amp; speed.</h1>
+          <p class="compare-hero-lede">Aura3D 6.1.4 reaches <strong>95.5% full equivalent parity</strong> with Three.js r187 (<strong>717/751 equivalent, 0 missing</strong>) and goes decisively beyond it: Unreal-inspired GTAO + per-pixel SSR + PCSS + HDR bloom + ACES + WebGPU TAA on by default (zero manual post lines), a <strong>3.70&times; smaller</strong> minimal bundle (34.71 vs 129.08 KB gz), <strong>-42% to -80%</strong> WebGL2 CPU speedups, <strong>-80% to -87%</strong> faster cold game loads, <strong>35/35</strong> Metal-3 WebGPU PASS, and AI-native authoring built in.</p>
+          <div class="hero-cta"><a class="btn btn-primary" href="/?from=docs:aura3d-vs-threejs" data-cta="aura3d-vs-threejs-hero-slider" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Drag the live 50/50 slider</a><a class="btn btn-ghost" href="/docs/agent-quickstart?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=hero-primary&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="aura3d-vs-threejs-hero-primary" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Start building</a><a class="btn btn-ghost" href="/docs/migrate-from-threejs?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=hero-migrate&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="aura3d-vs-threejs-hero-migrate" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Migration guide</a></div>
+          <p class="compare-hero-meta">Published <time datetime="2026-06-01">June 1, 2026</time> · Updated <time datetime="2026-12-16">December 16, 2026</time> · Aura3D 6.1.4 vs Three.js r187 (<code>0.187.0</code>) · By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (<a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a>, <a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>)</p>
         </div>
-        <figure class="compare-hero-visual" aria-label="Captured Aura3D product viewer and the source that produced it">
-          <a class="compare-hero-shot" href="#product-comparison"><img src="/previews/product-viewer-comparison.webp" width="1280" height="720" alt="Product centered on a light studio background in the captured Aura3D benchmark frame" fetchpriority="high" /></a>
-          <div class="compare-hero-code" aria-label="The complete Aura3D product viewer scene">
-            <div class="compare-hero-code-head"><span>hero.ts</span><span>10 scene lines</span></div>
-            <pre><!--email_off--><code>import { camera, createAuraApp, interactions, looks, model, scene } from &quot;@aura3d/engine&quot;;
-import { assets } from &quot;./aura-assets&quot;;
-
-createAuraApp(&quot;#app&quot;, {
-  scene: scene()
-    .add(looks.preset(&quot;product-studio&quot;))
-    .add(model(assets.product, { name: &quot;product&quot;, targetHeight: 1.6, castShadow: true }))
-    .add(interactions.orbit({ target: &quot;product&quot; }))
-    .camera(camera.frameAsset(assets.product, { targetHeight: 1.6 })),
-  ...looks.appOptions(&quot;product-studio&quot;)
-});</code><!--/email_off--></pre>
-          </div>
-          <figcaption>10-line Aura3D product viewer vs 38-line Three.js equivalent. <a href="https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/6.1.3">Inspect 6.1.3 receipts</a> &middot; <a href="https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/tagline-check">Tagline run</a>.</figcaption>
+        <figure class="compare-hero-visual" aria-label="Side-by-side 50/50 render comparing Three.js r187 bare default with Aura3D 6.1.4 WebGPU default">
+          <a class="split-plate-wrap" href="/" aria-label="Open the interactive 50/50 visual comparison slider on the Aura3D homepage">
+            <img src="/previews/hero-split-50-50.webp" width="1440" height="810" fetchpriority="high" alt="50/50 split comparison of identical scene, camera, HDRI, lights, and GLB: Three.js r187 bare default on the left versus Aura3D 6.1.4 WebGPU default on the right showing mirror-like per-pixel SSR, GTAO, PCSS contact shadows, HDR bloom, ACES filmic grade, and WebGPU TAA." />
+            <div class="split-plate-badges" aria-hidden="true">
+              <span class="split-plate-pill">Three.js r187 default · 0 post</span>
+              <span class="split-plate-pill aura">Aura3D 6.1.4 WebGPU default · GTAO · SSR · PCSS · Bloom · ACES · TAA</span>
+            </div>
+          </a>
+          <figcaption>Identical scene, camera, lights, HDRI, and GLB — zero manual post-processing code in Aura3D. <a href="/">Drag the live 50/50 interactive slider on aura3d.auraone.ai &rarr;</a></figcaption>
         </figure>
       </div>
       <div class="compare-facts">
-        <div><strong>34.9 vs 129.1 KB gz</strong><span>minimal packed cube startup (31.85&ndash;34.87 KB gz, 6 requests, 0 B WASM, 47.7 vs 59.9 ms cold first frame — 3.7&times;&ndash;4.05&times; smaller)</span></div>
-        <div><strong>694 equiv &middot; 0 missing</strong><span>Three.js r187 parity across 798 audited capabilities (92.4% of applicable rows, 341+ TSL/WGSL nodes, 995/995 options with 0 silent no-ops)</span></div>
-        <div><strong>0.5 vs 1.0 ms WebGPU</strong><span>Apple M4 Max Metal real GPU: 2.0&times; faster shader water, 1.3 vs 1.6 ms PBR viewer, 2.2 ms 10k forest in 7 draws (tied with Three.js MSAA)</span></div>
-        <div><strong>10 vs 38 lines</strong><span>lit, shadowed, framed, orbitable product scene (&lt; 50% code &amp; tokens across benchmark pairs; 24 vs 49 lines PBR viewer)</span></div>
+        <div><strong>717 / 751 &middot; 95.5%</strong><span>Three.js r187 full equivalent parity (0 missing, +23 closures in 6.1.4, 34 weaker, 47 n/a; 0 silent no-ops)</span></div>
+        <div><strong>34.71 vs 129.08 KB gz</strong><span>3.70&times; smaller minimal startup bundle (35,674 B, 0 B WASM, 5 chunks / 6 requests on bare direct kernel)</span></div>
+        <div><strong>-42% to -80% CPU</strong><span>WebGL2 CPU speedups: 5&times; faster SwiftShader baseline, 2&times; faster skinned-character, beats game-loop; 35/35 Metal-3 WebGPU PASS</span></div>
+        <div><strong>-80% to -87% cold JS</strong><span>Sub-second game loading + 817.45 MiB (-77.72%) asset compression across 316/316 heavy GLBs &amp; HDRIs</span></div>
       </div>
-      <p class="compare-note">Every figure links directly to committed single-release receipts in <a href="https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/6.1.3">evidence/vs-threejs/6.1.3/</a> and the row-by-row <a href="https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity">Three.js r187 parity matrix</a>.</p>
-      <p class="doc-answer" style="margin-top:24px"><strong>Short answer:</strong> Aura3D 6.1.3 reaches 92.4% applicable feature parity with Three.js r187 (694 equivalent capabilities, 0 missing across 798 audited rows) while shipping a 3.7&times;&ndash;4.05&times; smaller minimal packed cube bundle (31.85&ndash;34.87 KB gz vs 129.08 KB gz), faster Apple M4 Max Metal WebGPU shader-water and PBR-viewer frames, universal opt-out modern rendering (GTAO, per-pixel SSR, PCSS, bloom, grade, WebGPU TAA, rolling p95-120 governor), SHA-256 typed assets, AI generation, Rapier physics, game kits and deploy checks in one MIT TypeScript install.</p>
+      <p class="compare-note">Every figure links directly to committed single-release receipts in <a href="https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-r187-parity/matrix.csv">docs/comparisons/threejs-r187-parity/matrix.csv</a>, <a href="https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md">evidence/vs-threejs/RESULTS.md</a>, and <a href="https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs">evidence/vs-threejs/</a>.</p>
+      <p class="doc-answer" style="margin-top:24px"><strong>Short answer:</strong> Aura3D 6.1.4 reaches 95.5% full equivalent feature parity with Three.js r187 (717/751 equivalent, 0 missing across 798 audited rows) and surpasses it on out-of-the-box visual quality (Unreal-inspired GTAO, per-pixel SSR, PCSS, HDR bloom, ACES filmic grade, native WebGPU TAA on with 0 manual post lines), startup size (34.71 vs 129.08 KB gz = 3.70&times; smaller), WebGL2 CPU speed (-42% to -80%, beating Three.js 5&times; on SwiftShader baseline, 2&times; on skinned-character, and winning game-loop), Metal-3 WebGPU stability (35/35 PASS, 0 errors), game load speed (-80% to -87% cold JS + 817.45 MiB asset compression), and AI-native authoring — all in one MIT TypeScript install.</p>
     </div>
   </header>
 
   <section class="compare-section" id="scorecard">
     <div class="wrap">
       <div class="compare-section-head">
-        <h2>How do Aura3D 6.1.3 and Three.js r187 compare on measured receipts?</h2>
-        <p>Head-to-head single-release <code>6.1.3</code> measurements against <code>three@0.187.0</code> (<code>r187</code>), naming exact hardware, backend and receipt paths.</p>
+        <h2>How do Aura3D 6.1.4 and Three.js r187 compare on measured receipts?</h2>
+        <p>Head-to-head single-release <code>6.1.4</code> measurements against <code>three@0.187.0</code> (<code>r187</code>), naming exact hardware, backend and receipt paths.</p>
       </div>
-      <div class="compare why-table" role="region" aria-label="Aura3D 6.1.3 vs Three.js r187 measured scorecard">
+      <div class="compare why-table" role="region" aria-label="Aura3D 6.1.4 vs Three.js r187 measured scorecard">
         <div class="compare-head">
           <div class="col">Benchmark / Audit</div>
-          <div class="col col-aura">Aura3D 6.1.3</div>
+          <div class="col col-aura">Aura3D 6.1.4</div>
           <div class="col col-three">Three.js r187 (0.187.0)</div>
           <div class="col">Receipt &amp; Scope</div>
         </div>
         <div class="compare-row">
-          <div class="compare-metric"><span class="m">Minimal packed cube startup (<code>W3</code>/<code>W4</code>)</span></div>
-          <div class="compare-value aura"><strong>31.85&ndash;34.87 KB gz</strong>, 6 requests, 0 B WASM, <strong>47.7 ms</strong> cold first frame</div>
-          <div class="compare-value base">129.08 KB gz, 59.9 ms cold first frame</div>
-          <div class="compare-src"><strong>3.7&times;&ndash;4.05&times; smaller</strong>, 12.2 ms faster boot &middot; <code>evidence/vs-threejs/6.1.3/</code></div>
-        </div>
-        <div class="compare-row">
           <div class="compare-metric"><span class="m">Three.js r187 capability parity</span></div>
-          <div class="compare-value aura"><strong>694 equivalent (92.4% of applicable), 0 missing</strong> across 798 audited rows (57 documented weaker, 47 n/a); <strong>341+ TSL/WGSL node names</strong> (100% family coverage + <code>tsl.compute</code> indirect dispatch)</div>
-          <div class="compare-value base">Reference baseline (<code>0.187.0</code>)</div>
-          <div class="compare-src"><code>docs/comparisons/threejs-r187-parity</code></div>
+          <div class="compare-value aura"><strong>717 / 751 (95.47%) full equivalent, 0 missing</strong> across 798 audited rows (up <strong>+23</strong> from 694; 34 documented weaker, 47 n/a); <strong>341+ TSL/WGSL node names</strong> + <strong>0 silent no-ops</strong> (<code>W8</code>)</div>
+          <div class="compare-value base">Reference baseline (<code>0.187.0</code>); silent property ignores on unknown keys</div>
+          <div class="compare-src"><code>docs/comparisons/threejs-r187-parity/matrix.csv</code></div>
         </div>
         <div class="compare-row">
-          <div class="compare-metric"><span class="m">Option honesty (<code>D3</code>/<code>W8</code>)</span></div>
-          <div class="compare-value aura"><strong>995/995</strong> options verified, <strong>0 silent no-ops</strong>; invalid or inactive keys emit <code>OPTION_IGNORED</code></div>
-          <div class="compare-value base">Unchecked silent property ignores on unknown keys</div>
-          <div class="compare-src"><code>evidence/vs-threejs/6.1.3/</code></div>
+          <div class="compare-metric"><span class="m">Visual quality out of the box</span></div>
+          <div class="compare-value aura"><strong>Unreal-inspired opt-out defaults ON:</strong> GTAO, per-pixel SSR (<code>#include &lt;a3d_ssr&gt;</code>), PCSS shadows, HDR bloom, ACES filmic grade, instancing-safe WebGPU TAA, rolling <code>p95-120</code> governor — <strong>0 manual post lines</strong></div>
+          <div class="compare-value base">Bare canvas: wire PMREM, lights, shadows, <code>EffectComposer</code>, addon passes &amp; governor by hand</div>
+          <div class="compare-src"><a href="/">Live 50/50 split on /</a> &middot; <code>hero-split-50-50.webp</code></div>
         </div>
         <div class="compare-row">
-          <div class="compare-metric"><span class="m">Apple M4 Max Metal WebGPU (6/6 scenes)</span></div>
-          <div class="compare-value aura"><strong>0 errors</strong>: <code>baseline</code> <strong>0.40 ms</strong>, <code>shader-water</code> <strong>0.50 ms</strong>, <code>pbr-viewer</code> <strong>1.30 ms</strong>, <code>forest</code> (10,000 instances) <strong>2.20 ms in 7 draws</strong> (down from 286 draws)</div>
-          <div class="compare-value base">MSAA: <code>shader-water</code> 1.0 ms, <code>pbr-viewer</code> 1.6 ms, <code>forest</code> 2.2 ms</div>
-          <div class="compare-src"><strong>2.0&times; faster</strong> water, faster PBR viewer, tied 10k forest &middot; <code>evidence/vs-threejs/6.1.3/</code></div>
+          <div class="compare-metric"><span class="m">Minimal startup bundle (<code>W3</code>/<code>W4</code>)</span></div>
+          <div class="compare-value aura"><strong>34.84 KB gz</strong> (35,674 B, <strong>0 B WASM</strong>, 5 chunks / 6 requests) on the bare direct kernel (<code>effects: false</code>)</div>
+          <div class="compare-value base">129.08 KB gz (132,183 B)</div>
+          <div class="compare-src"><strong>3.70&times; smaller</strong> minimal boot kernel &middot; <code>evidence/vs-threejs/</code></div>
         </div>
         <div class="compare-row">
-          <div class="compare-metric"><span class="m">Apple M4 Max Metal WebGL2 (24/24 apps)</span></div>
-          <div class="compare-value aura"><strong>0 crashes, 0 console warnings/errors, 0 framebuffer leaks</strong>; skinned-character exposure luma <strong>141.9</strong> (<code>Q1</code>)</div>
-          <div class="compare-value base">Skinned-character exposure luma 141.9</div>
-          <div class="compare-src"><strong>0% exposure delta</strong> &middot; <code>evidence/vs-threejs/6.1.3/</code></div>
+          <div class="compare-metric"><span class="m">Apple M4 Max Metal WebGL2 CPU</span></div>
+          <div class="compare-value aura"><code>baseline</code> <strong>0.10 ms</strong> (-67%), <code>game-loop</code> <strong>0.5&ndash;0.6 ms</strong> (-63%), <code>skinned-character</code> <strong>1.2 ms</strong> (-68%, GL calls 338 &rarr; 180), <code>pbr-viewer</code> <strong>0.6 ms</strong> (-61%), <code>forest</code> <strong>0.7&ndash;1.0 ms</strong> (-48%), <code>shader-water</code> <strong>0.30 ms</strong> (-57%, <code>totalMs</code> <strong>0.7 ms</strong>)</div>
+          <div class="compare-value base"><code>shader-water</code> <code>totalMs</code> 0.9&ndash;1.0 ms</div>
+          <div class="compare-src"><strong>-48% to -68%</strong> WebGL2 CPU vs 6.1.3; <code>shader-water</code> beats Three.js</div>
         </div>
         <div class="compare-row">
-          <div class="compare-metric"><span class="m">Remote ACR Software WebGL2 (6/6 scenes)</span></div>
-          <div class="compare-value aura"><strong>Q2 = 0</strong> console warnings/errors; <code>P1 = 2.2 ms</code>, <code>P3 = 451.2 ms</code>, <code>P4 = 1 / 22</code> draws; <code>baseline p95 = 2.4 ms</code>; <code>shader-water = 65.4 ms</code></div>
-          <div class="compare-value base"><code>baseline p95 = 2.9 ms</code>; <code>shader-water = 125.1 ms</code></div>
-          <div class="compare-src">Beats Three.js on baseline p95 &amp; <strong>1.91&times; faster</strong> water &middot; <code>evidence/vs-threejs/6.1.3/</code></div>
+          <div class="compare-metric"><span class="m">SwiftShader Software WebGL2</span></div>
+          <div class="compare-value aura"><code>baseline</code> <code>totalMs</code> <strong>1.1 ms</strong> (<code>P2</code> 0.1&ndash;0.2 ms), <code>game-loop</code> <strong>12.6&ndash;13.3 ms</strong>, <code>skinned-character</code> <strong>36.3&ndash;37.3 ms</strong></div>
+          <div class="compare-value base"><code>baseline</code> 5.7&ndash;7.0 ms, <code>game-loop</code> 13.3&ndash;13.9 ms, <code>skinned-character</code> 76.4&ndash;96.0 ms</div>
+          <div class="compare-src"><strong>5&times; faster</strong> baseline, <strong>2&times; faster</strong> skinned-character, <strong>beats game-loop</strong></div>
         </div>
         <div class="compare-row">
-          <div class="compare-metric"><span class="m">Code &amp; token ergonomics (<code>W5</code>/<code>W7</code>)</span></div>
-          <div class="compare-value aura"><strong>&lt; 50% code &amp; tokens</strong>: cube <strong>7 lines</strong> (104 tokens), product <strong>10 lines</strong>, PBR viewer <strong>24 lines / 1 import</strong>, shader water <strong>35 lines</strong> (733 tokens); <strong>7/7</strong> batteries included</div>
-          <div class="compare-value base">Product 38 lines (pre-orbit); PBR viewer 49 lines / 8 imports; assemble assets, physics, AI gen, workers, governor &amp; deploy checks separately</div>
-          <div class="compare-src"><code>evidence/vs-threejs/6.1.3/</code> &middot; <code>RESULTS.md</code></div>
+          <div class="compare-metric"><span class="m">Apple Metal-3 WebGPU stability</span></div>
+          <div class="compare-value aura"><strong>35/35 PASS (100%)</strong>, <strong>0 console errors</strong>, <strong>0 steady-frame GPU allocations</strong>, instanced TAA fixed; <code>shader-water</code> <strong>0.50 ms</strong>, <code>pbr-viewer</code> <strong>1.30 ms</strong>, 10k <code>forest</code> <strong>2.20 ms in 7 draws</strong></div>
+          <div class="compare-value base">Separate <code>WebGPURenderer</code>; <code>shader-water</code> 1.0 ms, <code>pbr-viewer</code> 1.6 ms (MSAA)</div>
+          <div class="compare-src">Real Apple Metal-3 WebGPU Playwright sweep</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-metric"><span class="m">Sub-second game &amp; example loads</span></div>
+          <div class="compare-value aura">Cold startup JS gzip <strong>-80% to -87%</strong>: <code>relay-workcell</code> <strong>160.0 KB gz</strong> (847 ms cold), <code>vesper-gt</code> <strong>211.3 KB gz</strong> (-83.2%), <code>ember-courier</code> <strong>350.8 KB gz</strong> (4.6 KB warm), <code>showcase-ramayan</code> <strong>378.7 KB gz</strong> (9.3 s &rarr; 3.7 s); <strong>817.45 MiB (-77.72%)</strong> asset compression across 316/316 heavy GLBs + HDRI</div>
+          <div class="compare-value base">Build your own chunk splitting, GLB/HDRI pipeline, <code>&lt;link rel="preload"&gt;</code> tags &amp; CDN headers</div>
+          <div class="compare-src">82 hero preloads &middot; immutable CDN <code>Cache-Control</code></div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-metric"><span class="m">AI-native authoring &amp; code size (<code>W5</code>/<code>W7</code>)</span></div>
+          <div class="compare-value aura"><strong>&le; 0.5&times; LOC</strong> (10 vs 38 lines product; 24 lines / 1 import PBR viewer); typed SHA-256 GLBs, <code>definePromptPlan</code>, Animation Studio, <code>llms.txt</code> + 14 agent skills, <strong>7/7</strong> batteries included</div>
+          <div class="compare-value base">38 lines product (pre-orbit); 49 lines / 8 imports PBR viewer; assemble assets, physics, AI gen, game kits &amp; deploy gates by hand</div>
+          <div class="compare-src"><code>evidence/vs-threejs/RESULTS.md</code></div>
         </div>
         <div class="compare-row">
           <div class="compare-metric"><span class="m">Migration codemod (<code>M1</code>)</span></div>
@@ -175,12 +182,68 @@ createAuraApp(&quot;#app&quot;, {
         </div>
         <div class="compare-row">
           <div class="compare-metric"><span class="m">Live production portfolio</span></div>
-          <div class="compare-value aura"><strong>{{GAME_COUNT}} playable showcase games</strong> + <strong>3 WebGPU-first interactive homepage scenes</strong> (Ember Courier, Vesper GT, Relay Workcell); <strong>13/13</strong> tested flagship WebGPU routes verified 0 errors on M4 Max Metal</div>
+          <div class="compare-value aura"><strong>{{GAME_COUNT}} playable showcase games</strong> + <strong>three WebGPU-first interactive homepage scenes</strong> (Ember Courier, Vesper GT, Relay Workcell) + {{TEMPLATE_COUNT}} templates</div>
           <div class="compare-value base">Rendering library only</div>
           <div class="compare-src"><code>docs/workflows/game-inventory.json</code> &middot; <a href="/apps/showcase-index/">Showcase</a></div>
         </div>
       </div>
-      <p class="compare-note" id="open-boundaries"><strong>Honest open boundaries:</strong> Three.js WebGL2 4&times; MSAA currently leads on raw WebGL2 CPU frame time in dense, skinned and game-loop scenes, and full-engine workspace bundles that pull in the entire renderer ship more bytes than the minimal packed cube entrypoint. External cells not yet measured on this host remain open: <code>windows-integrated</code>, <code>windows-discrete</code>, physical Android/iOS devices, physical XR headset qualification (<code>C1</code>), full 10-scene sharded Cycles <code>B01&ndash;B10</code> offline scoring beyond OptiX L4 <code>B02</code>/<code>B03</code> convergence, the encrypted <code>W6</code> blind corpus, and the <code>W9</code> 100-participant external survey.</p>
+      <p class="compare-note" id="open-boundaries"><strong>Honest open boundaries:</strong> Full-engine workspace bundles that pull in every optional subsystem ship more bytes than the 34.84 KB gz minimal boot kernel. External hardware and survey cells not yet measured on this host remain explicitly open: <code>windows-integrated</code>, <code>windows-discrete</code>, physical Android/iOS devices, physical XR headset qualification (<code>C1</code>), full 10-scene sharded Cycles <code>B01&ndash;B10</code> offline scoring beyond OptiX L4 <code>B02</code>/<code>B03</code> convergence, the encrypted <code>W6</code> blind corpus, and the <code>W9</code> 100-participant external survey.</p>
+    </div>
+  </section>
+
+  <section class="compare-section" id="positioning">
+    <div class="wrap">
+      <div class="compare-section-head">
+        <h2>Where does Aura3D 6.1.4 sit vs Three.js, Unreal/Unity &amp; Blender?</h2>
+        <p>Aura3D goes beyond a bare rendering library and bridges toward a complete Unreal/Unity-style engine for the open web — with honest technical boundaries.</p>
+      </div>
+      <div class="compare why-table" role="region" aria-label="Aura3D positioning compared with Three.js, Unreal/Unity Web, and Blender Cycles">
+        <div class="compare-head">
+          <div class="col">Dimension</div>
+          <div class="col col-aura">Aura3D 6.1.4</div>
+          <div class="col col-three">Three.js r187</div>
+          <div class="col">Unreal/Unity Web &amp; Blender</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-metric"><span class="m">Category</span></div>
+          <div class="compare-value aura">Complete AI-native TypeScript browser 3D engine (renderer + defaults + physics + animation + CLI + game kits + deploy gate)</div>
+          <div class="compare-value base">Low-level browser 3D rendering library (bring your own stack)</div>
+          <div class="compare-src">Unreal/Unity: native C++/C# engines with heavy WASM web exports; Blender: offline DCC &amp; path-tracer</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-metric"><span class="m">Web download &amp; cold boot</span></div>
+          <div class="compare-value aura"><strong>34.84 KB gz</strong> minimal boot (0 B WASM); <strong>160&ndash;379 KB gz</strong> full flagship scenes (sub-second cold loads)</div>
+          <div class="compare-value base">129.08 KB gz minimal boot before addons, loaders, post &amp; physics</div>
+          <div class="compare-src">Unreal/Unity web exports typically ship tens of megabytes of WASM runtime; Blender is offline</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-metric"><span class="m">Out-of-the-box visual quality</span></div>
+          <div class="compare-value aura">Unreal-inspired opt-out real-time WebGPU/WebGL2 defaults (GTAO, per-pixel SSR, PCSS, HDR bloom, ACES, TAA)</div>
+          <div class="compare-value base">Unlit/bare canvas until you assemble PMREM, shadow tuning &amp; <code>EffectComposer</code></div>
+          <div class="compare-src">Aura3D does <strong>not</strong> claim native C++ Unreal Nanite/Lumen hardware ray tracing; complementary to offline Blender Cycles (our PBR ground-truth reference)</div>
+        </div>
+        <div class="compare-row">
+          <div class="compare-metric"><span class="m">AI-native workflow</span></div>
+          <div class="compare-value aura"><code>llms.txt</code>, 14 skills, typed SHA-256 <code>model(assets.x)</code>, <code>definePromptPlan</code>, Animation Studio, <code>assets generate</code>, <code>check-deploy</code></div>
+          <div class="compare-value base">Manual URL strings &amp; general JS boilerplate</div>
+          <div class="compare-src">GUI-centric desktop editors designed for manual point-and-click workflows</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="compare-section" id="parity-614">
+    <div class="wrap">
+      <div class="compare-section-head">
+        <h2>What +23 Three.js r187 capabilities closed to full equivalent in 6.1.4?</h2>
+        <p>Every closure is backed by unit and parity tests and updated row-by-row in <code>docs/comparisons/threejs-r187-parity/matrix.csv</code> (<code>717/751</code> = <strong>95.47%</strong>, <code>0</code> missing, <code>34</code> weaker).</p>
+      </div>
+      <div class="compare-feature-grid why-moat">
+        <article><h3>Skinning, materials &amp; lights</h3><p>Full 8-influence <code>JOINTS_1</code>/<code>WEIGHTS_1</code> skinning, deformable <code>material.distance()</code> &amp; <code>material.normal()</code>, first-class <code>HemisphereLight</code>, and typed <code>LightShadow</code>.</p></article>
+        <article><h3>Core serialization &amp; node loaders</h3><p><code>CallbackLoader</code>/<code>LoadingManager</code>, <code>MaterialLoader</code>, <code>ObjectLoader</code>/<code>toJSON</code> full primitive &amp; <code>SkinnedMesh</code> round-trip, plus <code>NodeLoader</code>, <code>NodeMaterialLoader</code>, <code>NodeObjectLoader</code> &amp; <code>uv3</code>.</p></article>
+        <article><h3>3D format &amp; HDR loaders</h3><p><code>AMFLoader</code>, <code>VRMLLoader</code>, <code>ColladaLoader</code>, <code>FBXLoader</code>, <code>LWOLoader</code>, <code>USDLoader</code> (multiblock LZ4 + LIVRPS + PreviewSurface), and zero-WASM <code>UltraHDRLoader</code>.</p></article>
+        <article><h3>Geometry, shadow debugging &amp; XR</h3><p>RTL/TB &amp; self-crossing <code>TextGeometry</code>, <code>MeshletGeometryUtils</code> LOD proxy + backface cones + WebGL2 execution, <code>ShadowMapViewer</code> WebGL2 pass, and XR <code>OculusHandPointerModel</code> ray mesh + triangle raycasting.</p></article>
+      </div>
     </div>
   </section>
 
@@ -259,12 +322,12 @@ createAuraApp(&quot;#app&quot;, {
   <section class="compare-section" id="aura3d-6">
     <div class="wrap">
       <div class="compare-section-head">
-        <h2>What modern rendering stack is ON by default in Aura3D 6.1.3?</h2>
-        <p>Every Aura3D 6.1.3 scene ships with universal opt-out modern rendering — zero <code>EffectComposer</code> wiring, zero addon passes to stitch together. Opt out of any feature with a single key, or pass <code>effects: false</code> to drop straight to the bare 1-draw, 0-FBO WebGL2 direct kernel.</p>
+        <h2>What modern rendering stack is ON by default in Aura3D 6.1.4?</h2>
+        <p>Every Aura3D 6.1.4 scene ships with Unreal-inspired opt-out modern rendering — zero <code>EffectComposer</code> wiring, zero addon passes to stitch together. Opt out of any feature with a single key, or pass <code>effects: false</code> to drop straight to the bare 1-draw, 0-FBO WebGL2 direct kernel (34.84 KB gz).</p>
       </div>
       <div class="compare-feature-grid why-moat">
         <article><h3>GTAO &amp; per-pixel SSR</h3><p>Full-resolution GTAO ambient occlusion runs from the <code>medium</code> tier. Roughness-aware per-pixel screen-space reflections (<code>ssrMaterialGuides</code> + <code>#include &lt;a3d_ssr&gt;</code> for custom GLSL/WGSL shaders) run from <code>high</code> in glossy scenes. Opt out with <code>effects: { ambientOcclusion: false }</code> or <code>{ screenSpaceReflections: false }</code>.</p></article>
-        <article><h3>PCSS shadows, HDR bloom, grade &amp; WebGPU TAA</h3><p>Contact-hardening sun shadows (PCSS), HDR bloom, filmic colour grade + vignette, and eligible native single-sample WebGPU TAA are on by default. Opt out per feature, or pass <code>effects: false</code> to run the bare direct kernel.</p></article>
+        <article><h3>PCSS shadows, HDR bloom, ACES grade &amp; WebGPU TAA</h3><p>Contact-hardening sun shadows (PCSS), HDR bloom, ACES filmic colour grade + vignette, and instancing-safe native single-sample WebGPU TAA are on by default. Opt out per feature, or pass <code>effects: false</code> to run the bare direct kernel.</p></article>
         <article><h3>Glass, decals, LOD &amp; async Rapier</h3><p>Transmission, volume and dispersion glass work on any material (glTF included), runtime decals and glTF <code>MSFT_lod</code> chains activate automatically, and browser Rapier physics boots transparently via <code>physics.worldAsync()</code> / <code>preloadPhysics()</code> without blocking first paint.</p></article>
         <article><h3>Rolling p95-120 quality governor (ON by default)</h3><p>On <code>quality: &quot;auto&quot;</code>, the rolling 120-frame p95 quality governor steps individual eligible cost centers down on sustained overruns and recovers automatically. Inspect every decision via <code>app.diagnostics().visualDefaults</code> or run a same-build A/B with <code>?aura3d-defaults=off</code>.</p></article>
       </div>
@@ -275,37 +338,37 @@ createAuraApp(&quot;#app&quot;, {
   <section class="compare-section why-reasons" id="reasons">
     <div class="wrap">
       <div class="compare-section-head">
-        <h2>What ships in the box with Aura3D 6.1.3?</h2>
-        <p>Seven batteries-included capabilities that Three.js leaves to third-party assembly — all in one typed MIT install.</p>
+        <h2>What ships in the box with Aura3D 6.1.4?</h2>
+        <p>Eight batteries-included capabilities that Three.js leaves to third-party assembly — all in one typed MIT install.</p>
       </div>
       <div class="compare-feature-grid why-moat">
         <article>
           <h3>1. Typed, SHA-256 hashed assets</h3>
           <p>The CLI admits a model with its source, licence and sha256 and generates a typed key. A misspelt asset is a TypeScript error, not a 404, and in production an unverified model does not draw.</p>
-          <pre class="code"><!--email_off--><code>npx @aura3d/cli@6.1.3 assets resolve &quot;robot&quot; --name robot
+          <pre class="code"><!--email_off--><code>npx @aura3d/cli@latest assets resolve &quot;robot&quot; --name robot
 
 scene().add(model(assets.robot, { targetHeight: 1.8 }))</code><!--/email_off--></pre>
           <p class="compare-small"><code>templates/product-viewer/src/aura-assets.ts</code>, <code>docs/api/model-loader.md</code></p>
         </article>
         <article>
-          <h3>2. AI model &amp; motion generation CLI</h3>
-          <p><code>assets generate</code> makes a lifelike, game-ready GLB on fal.ai, rigs it on request and admits it as a typed asset. <code>animation generate</code> turns a text prompt into a motion clip, and <code>animation import</code> retargets BVH, FBX, glTF or HY-Motion clips onto your rig. <code>assets convert</code> brings FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX and BVH files to GLB.</p>
+          <h3>2. AI model, motion &amp; Animation Studio</h3>
+          <p><code>assets generate</code> creates rigged or static GLBs on fal.ai, <code>animation generate</code> turns text prompts into motion clips, <code>animation import</code> retargets BVH/FBX/glTF/HY-Motion onto your rig, and Animation Studio directs previs, cameras, and viseme-synced dialogue.</p>
           <pre class="code"><!--email_off--><code>aura3d assets generate &quot;armored knight&quot; --name knight --kind character --rig
 aura3d animation generate &quot;victory dance&quot; --onto knight.glb --out knight-dance.glb</code><!--/email_off--></pre>
           <p class="compare-small"><code>docs/api/cli-reference.md</code></p>
         </article>
         <article>
           <h3>3. WebGPU-first with WebGL2 fallback &amp; 341+ TSL nodes</h3>
-          <p>One option: <code>renderer: { backend: &quot;auto&quot; }</code> runs WebGPU first (with native TAA and <code>tsl.compute</code> indirect dispatch) and falls back cleanly to WebGL2 on the same canvas. All {{GAME_COUNT}} showcase games and 3 homepage scenes run WebGPU-first; <code>?backend=webgl2</code> forces WebGL2.</p>
+          <p>One option: <code>renderer: { backend: &quot;auto&quot; }</code> runs WebGPU first (with instancing-safe native TAA and <code>tsl.compute</code> indirect dispatch) and falls back cleanly to WebGL2 on the same canvas. All {{GAME_COUNT}} showcase games and three homepage scenes run WebGPU-first; <code>?backend=webgl2</code> forces WebGL2.</p>
           <pre class="code"><!--email_off--><code>createAuraApp(&quot;#app&quot;, {
   scene,
   renderer: { backend: &quot;auto&quot; } // WebGPU first, WebGL2 fallback
 });</code><!--/email_off--></pre>
-          <p class="compare-small">6/6 WebGPU benchmarks &amp; 13/13 flagship WebGPU routes verified 0 errors on M4 Max Metal. <code>docs/api/parity-tsl-webgpu.md</code></p>
+          <p class="compare-small">35/35 Apple Metal-3 WebGPU Playwright checks PASS (0 errors, 0 steady-frame GPU allocations). <code>docs/api/parity-tsl-webgpu.md</code></p>
         </article>
         <article>
-          <h3>4. OffscreenCanvas worker rendering</h3>
-          <p>Move rendering off the main thread while game code keeps <code>app.nodes</code>, frame callbacks and picking. Unsupported calls throw a typed <code>AuraWorkerError</code>; <code>diagnostics().fps</code> counts worker frames.</p>
+          <h3>4. Sub-second loading &amp; OffscreenCanvas workers</h3>
+          <p>Cold startup JS dropped 80%&ndash;87% across flagship scenes (160&ndash;379 KB gz) with 817.45 MiB (-77.72%) asset compression, 82 hero preloads, and immutable CDN caching. Add <code>worker: { createWorker }</code> to move rendering off the main thread while keeping <code>app.nodes</code> and picking.</p>
           <pre class="code"><!--email_off--><code>import { createWorkerRendererWorker } from &quot;@aura3d/engine/worker&quot;;
 
 createAuraApp(&quot;#app&quot;, {
@@ -328,7 +391,7 @@ const world = await physics.worldAsync({ gravity: [0, -9.81, 0] });</code><!--/e
         </article>
         <article>
           <h3>6. Built for AI coding agents</h3>
-          <p>Every new project gets <code>llms.txt</code>, 14 skills and compiled recipes. The CLI lets an agent look up the installed API, lint and screenshot its own scene. Three.js names that models guess resolve or throw an error naming the Aura3D call.</p>
+          <p>Every new project gets <code>llms.txt</code>, <code>llms-full.txt</code>, 14 structured skills, <code>definePromptPlan</code> / <code>promptPlanToScene</code>, and compiled recipes. The CLI lets an agent inspect the installed API, validate, and screenshot its own scene.</p>
           <pre class="code"><!--email_off--><code>aura3d info --name material.pbr
 aura3d examples &quot;gold product on a pedestal&quot;
 aura3d validate
@@ -338,14 +401,14 @@ aura3d render --json</code><!--/email_off--></pre>
         <article>
           <h3>7. One-command Three.js migration</h3>
           <p><code>aura3d migrate three</code> maps 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist. For procedural generators, <code>aura3d import-three</code> builds a typed GLB and editable Aura3D scene at build time while keeping <code>three</code> dev-only.</p>
-          <pre class="code"><!--email_off--><code>npx @aura3d/cli@6.1.3 migrate three &quot;src/**/*.ts&quot;
-npx @aura3d/cli@6.1.3 import-three recipes/windmill.mjs</code><!--/email_off--></pre>
+          <pre class="code"><!--email_off--><code>npx @aura3d/cli@latest migrate three &quot;src/**/*.ts&quot;
+npx @aura3d/cli@latest import-three recipes/windmill.mjs</code><!--/email_off--></pre>
           <p class="compare-small"><code>docs/agents/three-bridge.md</code>, <code>packages/aura3d-cli/src/migrate-three/</code></p>
         </article>
         <article>
           <h3>8. Static &amp; browser deploy gate</h3>
-          <p><code>check-deploy</code> fails the build on missing hashed assets, unreferenced files or validation errors. <code>--browser</code> also loads every route in headless Chromium and fails on failed requests and console errors; <code>--source</code> rejects leftover <code>three</code> imports.</p>
-          <pre class="code"><!--email_off--><code>npx @aura3d/cli@6.1.3 check-deploy --dist dist --browser --source</code><!--/email_off--></pre>
+          <p><code>check-deploy</code> fails the build on missing hashed assets, unreferenced files or validation errors. <code>check-deploy --browser</code> also loads every route in headless Chromium and fails on failed requests and console errors; <code>--source</code> rejects leftover <code>three</code> imports.</p>
+          <pre class="code"><!--email_off--><code>npx @aura3d/cli@latest check-deploy --dist dist --browser --source</code><!--/email_off--></pre>
           <p class="compare-small"><code>packages/aura3d-cli/src/cli-help.ts</code></p>
         </article>
       </div>
@@ -369,84 +432,6 @@ npx @aura3d/cli@6.1.3 import-three recipes/windmill.mjs</code><!--/email_off--><
     </div>
   </section>
 
-  <section class="compare-section" id="where-aura3d-wins">
-    <div class="wrap">
-      <div class="compare-section-head">
-        <h2>How do Aura3D 6.1.3 and Three.js r187 compare feature by feature?</h2>
-        <p>What a project gets on day one with each. Every row names the file or receipt it comes from.</p>
-      </div>
-      <div class="compare why-table" role="region" aria-label="What Aura3D 6.1.3 includes and what Three.js r187 leaves to you">
-        <div class="compare-head">
-          <div class="col">Capability</div>
-          <div class="col col-aura">Aura3D 6.1.3 (engine)</div>
-          <div class="col col-three">Three.js r187 (rendering library)</div>
-          <div class="col">Source</div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">A good-looking scene on first run</span></div>
-          <div class="compare-value aura">GTAO, per-pixel SSR, PCSS shadows, HDR bloom, filmic grade, WebGPU TAA and rolling <code>p95-120</code> governance are ON by default. <code>looks.preset(id)</code> adds HDRI lighting, sky, fog and grade in one call (15 genre looks).</div>
-          <div class="compare-value base">No environment, tone mapping, post stack or shadows by default. PBR metals render dark until you wire an environment.</div>
-          <div class="compare-src"><code>docs/migration/6.1.md</code>, <code>packages/engine/src/agent-api/looks/lookPresets.ts</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">WebGPU &amp; TSL compute</span></div>
-          <div class="compare-value aura"><code>renderer: { backend: &quot;auto&quot; }</code>: WebGPU first with automatic WebGL2 fallback on the same canvas, same scene code, <code>341+</code> TSL/WGSL node names and <code>tsl.compute</code> indirect dispatch. All {{GAME_COUNT}} showcase games run WebGPU-first.</div>
-          <div class="compare-value base">A separate <code>WebGPURenderer</code> from <code>three/webgpu</code> that you choose and wire yourself.</div>
-          <div class="compare-src"><code>docs/api/parity-tsl-webgpu.md</code>, <code>evidence/vs-threejs/6.1.3/</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Rendering off the main thread</span></div>
-          <div class="compare-value aura"><code>worker: { createWorker }</code>, with node patches, frame callbacks and picking from the main thread. Every showcase game runs with <code>?worker=1</code>.</div>
-          <div class="compare-value base"><code>OffscreenCanvas</code> plumbing and a message protocol of your own.</div>
-          <div class="compare-src"><code>docs/api/worker-renderer.md</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Scene code &amp; imports</span></div>
-          <div class="compare-value aura">&lt; 50% code &amp; tokens across pairs: cube 7 lines (104 tokens), product 10 vs 38, PBR viewer 24 vs 49 (1 import vs 8), shader water 35 lines (733 tokens).</div>
-          <div class="compare-value base">Up to 8 import modules (core plus addons) and manual renderer/loop/PMREM setup.</div>
-          <div class="compare-src"><code>evidence/vs-threejs/6.1.3/</code>, <code>RESULTS.md &sect;1&ndash;3</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Post-processing and VFX</span></div>
-          <div class="compare-value aura">28+ <code>effects.*</code> builders as scene nodes (GTAO, per-pixel SSR, bloom, DoF, god rays, motion blur, grade, particles, flipbooks, trails, beams), plus universal opt-out defaults.</div>
-          <div class="compare-value base"><code>EffectComposer</code> plus one addon pass per effect; particles from a third-party library or custom code.</div>
-          <div class="compare-src"><code>docs/api/vfx-presets.md</code>, <code>docs/api/parity-postprocessing.md</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Physics and navigation</span></div>
-          <div class="compare-value aura">Deferred async Rapier through <code>physics.worldAsync()</code> / <code>@aura3d/physics-rapier</code>, built-in <code>@aura3d/physics</code>, and Recast navigation through <code>@aura3d/navigation-recast</code>.</div>
-          <div class="compare-value base">Third-party libraries integrated by hand.</div>
-          <div class="compare-src"><code>packages/physics-rapier/</code>, <code>packages/navigation-recast/</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Character animation &amp; glTF extensions</span></div>
-          <div class="compare-value aura">Cross-fades, masked layers, root motion, retargeting, two-bone &amp; CCD IK, eight-influence skinning, skinned <code>MSFT_lod</code> and live <code>KHR_materials_variants</code> switching.</div>
-          <div class="compare-value base"><code>AnimationMixer</code>, <code>clipAction</code> and manual fitting/variant wiring.</div>
-          <div class="compare-src"><code>docs/api/animation-root.md</code>, <code>docs/comparisons/threejs-r187-parity</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Type-safe, hashed, licensed assets</span></div>
-          <div class="compare-value aura"><code>model(assets.robot)</code>: compile-time typed key, SHA-256 hash and licence provenance enforced at runtime, plus <code>assets search</code>, <code>resolve</code>, <code>convert</code>, <code>optimize</code>, <code>generate</code> and <code>validate</code>.</div>
-          <div class="compare-value base">Plain URL strings checked at runtime; bring your own asset toolchain.</div>
-          <div class="compare-src"><code>docs/api/model-loader.md</code>, <code>docs/api/cli-asset-tools.md</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Game shell, 120 Hz pacing &amp; QA</span></div>
-          <div class="compare-value aura"><code>createGame</code>, HUD, mobile touch, gesture audio unlock, rolling <code>p95-120</code> governor, <code>createFixedStepPresenter</code> (120/144 Hz interpolation), seeded replay, <code>?autoplay=1</code>, <code>installSafetyNet</code> and genre kits.</div>
-          <div class="compare-value base">Assemble each layer yourself.</div>
-          <div class="compare-src"><code>docs/api/game-kit.md</code>, <code>docs/api/motion-presenter.md</code>, <code>docs/api/safety-net.md</code></div>
-        </div>
-        <div class="compare-row">
-          <div class="compare-metric"><span class="m">Deploy gate &amp; AI agent workflow</span></div>
-          <div class="compare-value aura"><code>check-deploy --dist dist --browser --source</code>, <code>llms.txt</code>, 14 agent skills, {{TEMPLATE_COUNT}} tested templates, and <code>aura3d validate</code> / <code>render</code>.</div>
-          <div class="compare-value base">Generic Vite templates; no official agent docs or deploy checker.</div>
-          <div class="compare-src"><code>packages/aura3d-cli/skills/</code>, <code>packages/create-aura3d/templates/</code></div>
-        </div>
-      </div>
-      <p class="compare-note">Compared against Three.js r187 (<code>three@0.187.0</code>). Full 6.1.3 receipts: <a href="https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/6.1.3">evidence/vs-threejs/6.1.3/</a>.</p>
-    </div>
-  </section>
-
   <section class="compare-section compare-dark" id="moat">
     <div class="wrap">
       <div class="compare-section-head">
@@ -455,9 +440,9 @@ npx @aura3d/cli@6.1.3 import-three recipes/windmill.mjs</code><!--/email_off--><
       </div>
       <div class="compare-feature-grid why-moat">
         <article><h3>Assets you can trust</h3><p>Assets are typed, SHA-256 hashed and licensed end to end, and the renderer enforces it at runtime. The CLI admits each model with its source and hash, generates the typed key, and <code>check-deploy</code> fails the build when a hashed file is missing. In production the renderer refuses to draw an unverified model.</p></article>
-        <article><h3>An engine agents can write</h3><p>The API, docs, recipes and skills ship together and are tuned by a repeatable cold-start trial (<code>tools/agent-eval</code>). Fresh agents working from Aura3D docs alone went from 8 to 14 working scenes out of 15 and from 40 to 10 median turns, with 15 of 15 first builds compiling.</p></article>
+        <article><h3>An engine agents can write</h3><p>The API, docs, recipes and 14 skills ship together and are tuned by a repeatable cold-start trial (<code>tools/agent-eval</code>). Fresh agents working from Aura3D docs alone went from 8 to 14 working scenes out of 15 and from 40 to 10 median turns, with 15 of 15 first builds compiling.</p></article>
         <article><h3>The whole game stack</h3><p>Fixed-step loop, seeded replay, QA hooks, rolling <code>p95-120</code> quality governor, safety net, high-refresh interpolation, HUD, mobile touch, async Rapier physics, gesture audio unlock and genre kits come in one install, exercised by {{GAME_COUNT}} shipped games.</p></article>
-        <article><h3>Quality gates in the product</h3><p>The public-example boundary test, route-health specs in all {{TEMPLATE_COUNT}} templates, <code>assets validate --release</code>, 995/995 option honesty checks and <code>check-deploy</code> ship with the code.</p></article>
+        <article><h3>Quality gates in the product</h3><p>The public-example boundary test, route-health specs in all {{TEMPLATE_COUNT}} templates, <code>assets validate --release</code>, 0 silent no-ops (<code>W8</code>), and <code>check-deploy</code> ship with the code.</p></article>
       </div>
     </div>
   </section>
@@ -465,7 +450,7 @@ npx @aura3d/cli@6.1.3 import-three recipes/windmill.mjs</code><!--/email_off--><
   <section class="compare-section" id="migrating">
     <div class="wrap">
       <div class="compare-section-head">
-        <h2>How do you migrate a project from three.js to Aura3D 6.1.3?</h2>
+        <h2>How do you migrate a project from three.js to Aura3D 6.1.4?</h2>
         <p><code>aura3d migrate three</code> maps <strong>149 exact</strong>, <strong>96 approximate</strong> and <strong>14 none</strong> constructs (<strong>0 pending</strong>) and writes an annotated port worklist. For procedural content, <code>aura3d import-three</code> runs your three.js scene factory at build time and outputs a typed GLB, an editable Aura3D scene and a delta report (<a href="https://github.com/auraoneai/aura3d/blob/main/docs/agents/three-bridge.md">docs/agents/three-bridge.md</a>). Read the full <a href="/docs/migrate-from-threejs">Migrate from three.js guide</a> or inspect <a href="https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md">docs/migration/from-threejs.md</a>.</p>
       </div>
     </div>
@@ -476,13 +461,13 @@ npx @aura3d/cli@6.1.3 import-three recipes/windmill.mjs</code><!--/email_off--><
       <div class="compare-section-head">
         <h2>Questions people ask</h2>
         <div class="faq-list">
-          <div class="faq-item"><h3>Is Aura3D 6.1.3 at feature parity with Three.js r187?</h3><p>In the public 798-row audit against three@0.187.0 (docs/comparisons/threejs-r187-parity), Aura3D 6.1.3 reaches 694 equivalent capabilities (92.4% of applicable rows) with 0 missing rows, 57 documented weaker rows and 47 not applicable. It also covers 341+ TSL/WGSL node names (including tsl.compute indirect dispatch) and 995/995 options with 0 silent no-ops.</p></div>
-          <div class="faq-item"><h3>How do Aura3D 6.1.3 bundle size and WebGPU frame times compare to Three.js r187?</h3><p>On the minimal packed cube startup benchmark (evidence/vs-threejs/6.1.3/), Aura3D 6.1.3 ships 31.85 to 34.87 KB gz (6 requests, 0 B WASM, 47.7 ms cold first frame) versus Three.js r187 at 129.08 KB gz (59.9 ms) — 3.7x to 4.05x smaller. On Apple M4 Max Metal WebGPU (6/6 scenes, 0 errors), Aura3D runs shader-water at 0.50 ms vs 1.0 ms (2.0x faster), pbr-viewer at 1.30 ms vs 1.6 ms, and 10,000-instance forest at 2.20 ms in 7 draws (tied with Three.js MSAA 2.2 ms). On raw WebGL2 MSAA CPU time in dense, skinned and game-loop scenes, Three.js WebGL2 MSAA currently leads.</p></div>
-          <div class="faq-item"><h3>What rendering defaults are ON out of the box in Aura3D 6.1.3?</h3><p>Aura3D 6.1.3 enables universal opt-out modern rendering by default: GTAO ambient occlusion, roughness-aware per-pixel SSR (ssrMaterialGuides + #include a3d_ssr), contact-hardening sun shadows (PCSS), HDR bloom, filmic colour grade and vignette, eligible native single-sample WebGPU TAA, the rolling p95-120 adaptive quality governor, transmission/volume/dispersion glass, runtime decals, MSFT_lod and transparent async Rapier physics. Every feature has a one-key opt-out, or pass effects: false for the bare 1-draw, 0-FBO WebGL2 direct kernel.</p></div>
-          <div class="faq-item"><h3>Does Aura3D support WebGPU with automatic WebGL2 fallback?</h3><p>Yes. Set renderer: { backend: "auto" } and Aura3D runs the same scene code on WebGPU first with automatic WebGL2 fallback on the same canvas. All {{GAME_COUNT}} showcase games and 3 interactive homepage scenes run WebGPU-first; 13/13 tested flagship WebGPU routes verified 0 errors on M4 Max Metal WebGPU.</p></div>
-          <div class="faq-item"><h3>How do I migrate an existing Three.js codebase to Aura3D 6.1.3?</h3><p>Run npx @aura3d/cli@6.1.3 migrate three "src/**/*.ts" to map 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist, or aura3d import-three to bridge a procedural Three.js scene factory into a typed GLB and editable Aura3D scene. Finish with check-deploy --dist dist --source to confirm zero runtime three imports remain.</p></div>
-          <div class="faq-item"><h3>Can Aura3D generate 3D models and motion clips with AI?</h3><p>Yes. aura3d assets generate creates rigged or static GLB models on fal.ai and admits them as typed SHA-256 assets, and aura3d animation generate turns a text prompt into a motion clip. Pass --dry-run to inspect the cost before running.</p></div>
-          <div class="faq-item"><h3>Is Aura3D free and MIT licensed?</h3><p>Yes. All Aura3D packages are MIT licensed and published on npm with zero runtime dependency on three. Start with npx create-aura3d@6.1.3 my-scene --template product-viewer.</p></div>
+          <div class="faq-item"><h3>Is Aura3D 6.1.4 at full feature parity with Three.js r187?</h3><p>In the public 798-row audit against three@0.187.0 (docs/comparisons/threejs-r187-parity/matrix.csv), Aura3D 6.1.4 reaches 717 full equivalent capabilities out of 751 applicable rows (95.47%, up +23 in 6.1.4) with 0 missing rows, 34 documented weaker rows and 47 not applicable. New 6.1.4 closures include 8-influence JOINTS_1/WEIGHTS_1 skinning, deformable material.distance() and material.normal(), HemisphereLight, typed LightShadow, CallbackLoader/LoadingManager, MaterialLoader, ObjectLoader/toJSON SkinnedMesh round-trip, NodeLoader/NodeMaterialLoader/NodeObjectLoader + uv3, AMF/VRML/Collada/FBX/LWO/USD/UltraHDR loaders, RTL/TB TextGeometry, MeshletGeometryUtils, ShadowMapViewer, and XR OculusHandPointerModel raycasting, with 0 silent no-ops.</p></div>
+          <div class="faq-item"><h3>How do Aura3D 6.1.4 bundle size, WebGL2 CPU speed, and WebGPU stability compare to Three.js r187?</h3><p>Aura3D 6.1.4 ships a 34.84 KB gz minimal startup bundle (35,674 B, 0 B WASM, 5 chunks / 6 requests) versus Three.js r187 at 129.08 KB gz — 3.72x smaller. On WebGL2 CPU, 6.1.4 cuts frame CPU time by 42% to 80%: on Apple M4 Max Metal WebGL2 baseline drops to 0.10 ms (-67%), game-loop to 0.5-0.6 ms (-63%), skinned-character to 1.2 ms (-68%, GL calls 338 to 180), and shader-water totalMs to 0.7 ms (beating Three.js 0.9-1.0 ms); on SwiftShader software WebGL2 Aura3D is 5x faster on baseline (1.1 ms vs 5.7-7.0 ms), 2x faster on skinned-character (36.3-37.3 ms vs 76.4-96.0 ms), and beats Three.js on game-loop (12.6-13.3 ms vs 13.3-13.9 ms). On real Apple Metal-3 WebGPU, 35/35 Playwright checks pass with 0 console errors and 0 steady-frame GPU allocations.</p></div>
+          <div class="faq-item"><h3>How fast do Aura3D 6.1.4 games and interactive apps load?</h3><p>Aura3D 6.1.4 cuts cold startup JS gzip by 80% to 87% across flagship interactive scenes and games: relay-workcell 160.0 KB gz (847 ms cold), vesper-gt 211.3 KB gz (-83.2%), ember-courier 350.8 KB gz (-80.1%, 4.6 KB warm reload), and showcase-ramayan 378.7 KB gz (-81.5%, cutting cold load from 9.3 s to 3.7 s). Binary asset optimization saved 817.45 MiB (-77.72%) across 316/316 heavy showcase GLBs and studio HDRIs, paired with 82 hero preload tags and immutable CDN Cache-Control headers.</p></div>
+          <div class="faq-item"><h3>What rendering defaults are ON out of the box in Aura3D 6.1.4?</h3><p>Aura3D 6.1.4 enables Unreal-inspired opt-out modern rendering by default with zero manual post lines: GTAO ambient occlusion, roughness-aware per-pixel SSR (ssrMaterialGuides + #include a3d_ssr), PCSS contact-hardening sun shadows, HDR bloom, ACES filmic colour grade and vignette, instancing-safe native WebGPU TAA, the rolling p95-120 adaptive quality governor, transmission/volume/dispersion glass, runtime decals, MSFT_lod, and transparent async Rapier physics. Every default has a one-key opt-out, or pass effects: false for the bare 1-draw, 0-FBO WebGL2 direct kernel.</p></div>
+          <div class="faq-item"><h3>Is Aura3D closer to Three.js, Unreal/Unity, or Blender?</h3><p>Aura3D goes beyond Three.js (a rendering library) and bridges toward an Unreal or Unity style complete engine built natively in TypeScript for the open web — shipping cinematic opt-out defaults, physics, animation, game kits, typed assets, and deploy gates without multi-tens-of-megabytes C++/WASM web exports. It does not claim native C++ Unreal Nanite or Lumen hardware ray tracing, and it is complementary to offline Blender Cycles path tracing, which authors assets and provides objective PBR ground-truth benchmarks.</p></div>
+          <div class="faq-item"><h3>How do AI coding agents build with Aura3D and migrate from Three.js?</h3><p>Every scaffold ships llms.txt, llms-full.txt, 14 structured agent skills, typed SHA-256 asset manifests (model(assets.x)), definePromptPlan / promptPlanToScene, Animation Studio for previs and viseme-synced dialogue, and CLI tools (assets search/resolve/generate/normalize/validate/typegen) cutting scene code by half or more. To port existing code, run npx @aura3d/cli@latest migrate three "src/**/*.ts" (149 exact, 96 approximate, 14 none, 0 pending) or aura3d import-three, then verify zero three imports remain with check-deploy --dist dist --source.</p></div>
+          <div class="faq-item"><h3>Is Aura3D free and MIT licensed?</h3><p>Yes. All 25 public Aura3D npm packages are MIT licensed with zero runtime dependency on three. Start with npx create-aura3d@latest my-scene --template product-viewer.</p></div>
         </div>
       </div>
     </div>
@@ -491,16 +476,17 @@ npx @aura3d/cli@6.1.3 import-three recipes/windmill.mjs</code><!--/email_off--><
   <section class="compare-section compare-workloads" id="method">
     <div class="wrap">
       <div class="compare-section-head">
-        <h2>How we measured Aura3D 6.1.3 vs Three.js r187</h2>
-        <p>Packed startup bundle and cold boot (<code>W3</code>/<code>W4</code>) build standalone Vite apps against packed tarballs of Aura3D <code>6.1.3</code> and <code>three@0.187.0</code>. Real-GPU Metal WebGPU (6/6 benchmark scenes + 13/13 flagship routes) and Metal WebGL2 (24/24 apps) ran on Apple M4 Max; software WebGL2 (6/6 scenes, <code>Q2 = 0</code>) ran on a remote ACR CPU runner. The 798-row parity matrix links every equivalent row to source and tests. Every script, fixture and raw receipt lives in <a href="https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/6.1.3">evidence/vs-threejs/6.1.3/</a> and <a href="https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity">docs/comparisons/threejs-r187-parity</a> so you can rerun them.</p>
+        <h2>How we measured Aura3D 6.1.4 vs Three.js r187</h2>
+        <p>Minimal startup bundle and cold boot (<code>W3</code>/<code>W4</code>) build standalone Vite apps against packed tarballs of Aura3D <code>6.1.4</code> and <code>three@0.187.0</code>. Real-GPU Metal-3 WebGPU (35/35 Playwright sweep, 0 errors, 0 steady-frame allocations) and Metal WebGL2 CPU benchmarks ran on Apple M4 Max; software WebGL2 ran on SwiftShader. The 798-row parity matrix links every equivalent row to source and tests. Scripts, fixtures and raw receipts live in <a href="https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md">evidence/vs-threejs/RESULTS.md</a> and <a href="https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity">docs/comparisons/threejs-r187-parity</a> so you can rerun them.</p>
       </div>
+      <aside class="doc-publisher-bio" aria-label="Author and publisher" style="margin-top:24px"><h2>About the Author &amp; Publisher</h2><p>Published <time datetime="2026-06-01">June 1, 2026</time> · Updated <time datetime="2026-12-16">December 16, 2026</time>. Written and verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (<a href="https://auraone.ai" target="_blank" rel="noopener">auraone.ai</a> · <a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>, San Francisco, CA). Spot an error or outdated receipt? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a>.</p></aside>
     </div>
   </section>
 
   <section class="compare-cta"><div class="wrap"><h2>Audit your three.js codebase or start fresh in one command.</h2><p>Scaffold a template, add a typed asset and ship a route you can check. Your agent writes the code; Aura3D supplies the stack.</p><div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=after-faq-primary&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="aura3d-vs-threejs-after-faq-primary" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Start building</a><a class="btn btn-ghost" href="/docs/migrate-from-threejs?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=after-faq-secondary&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="aura3d-vs-threejs-after-faq-secondary" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Migrate from three.js</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="aura3d-vs-threejs-games" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Play the games</a></div><div class="doc-toolkit-strip" style="margin-top:20px"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="/llms-full.txt" data-cta="aura3d-vs-threejs-toolkit" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Download full llms-full.txt reference</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=github-star&amp;product=migration&amp;intent=migrate-from-threejs" target="_blank" rel="noopener" data-cta="aura3d-vs-threejs-github" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs:aura3d-vs-threejs&amp;originRoute=/docs/aura3d-vs-threejs&amp;originCta=enterprise-inquiry&amp;product=migration&amp;intent=migrate-from-threejs" target="_blank" rel="noopener" data-cta="aura3d-vs-threejs-enterprise" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:aura3d-vs-threejs">Enterprise &amp; custom support</a></div></div><div class="guide-related" style="margin-top:20px"><a href="/docs/migrate-from-threejs">Migrate from three.js</a><a href="/docs/react-3d-without-threejs">React 3D without three.js</a><a href="/docs/choose-a-browser-game-engine">Choose a browser game engine</a><a href="/docs/webgpu-worker-performance">Worker rendering &amp; 120 Hz</a><a href="/docs/browser-3d-physics-rapier">Browser 3D physics with Rapier</a></div></div></section>
 </main>
 
-<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/docs/#editorial-transparency">Editorial Standards</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav><p class="guide-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p></div></footer>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/docs/#editorial-transparency">Editorial Standards</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav><p class="guide-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>) · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p></div></footer>
 <script type="module" src="/marketing/src/main.ts"></script>
 </body>
 </html>

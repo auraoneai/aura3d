@@ -1965,7 +1965,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
-      "throw unsupportedCustomModelMaterial(\"the imported skin requires unavailable JOINTS_1/WEIGHTS_1 vertex streams\");",
       "throw unsupportedCustomModelMaterial(\"skinned custom replacements require a single authored material slot; per-slot selection is unavailable\");",
       "throw unsupportedCustomModelMaterial(`the certified ${pass} skinning program is unavailable or was changed`);",
       "if (!material || material.disposed) throw unsupportedCustomModelMaterial(`custom slot '${name}' is unavailable`);",

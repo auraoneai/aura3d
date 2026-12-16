@@ -5,7 +5,7 @@ import type { GameAssetBoundRacingRoute } from "../../GameGenreKits";
 import type { GameRacingCameraRigOptions, GameScenePresentationCameraSpec, GameRacingSceneBinding } from "../../GameSceneGeometryBindings";
 import type { PublicGameGeometryCertification } from "../../PublicGameGeometry";
 import { certifyPublicRacingGeometry } from "../../PublicGameGeometry";
-import { material } from "../material.js";
+import { material } from "../materialTslBridge.js";
 import { primitives } from "../primitives.js";
 import type { GamePlatformerPresentationCameraOptions } from "../../GameSceneGeometryBindings.js";
 import { createGamePlatformerPresentationCamera } from "../../GameSceneGeometryBindings.js";

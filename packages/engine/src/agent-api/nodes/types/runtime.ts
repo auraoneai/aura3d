@@ -150,10 +150,15 @@ export interface AuraRuntimeNodeSnapshot {
 export interface AuraLightPatch {
   /** Applied on the next frame. Camera edits are local-only and focus is spot-only. */
   readonly shadow?: Pick<import("../../../contracts/lighting.js").AuraLocalShadowOptions,
-    "mapSize" | "camera" | "intensity" | "bias" | "normalBias" | "normalBiasUnits">;
+    "mapSize" | "camera" | "intensity" | "bias" | "normalBias" | "normalBiasUnits" | "filter" | "softness" | "filterQuality"> & {
+    readonly autoUpdate?: boolean;
+    readonly needsUpdate?: boolean;
+  };
   readonly color?: string;
   /** three.js `HemisphereLight.color` spelling: alias of `color` (the sky colour); `color` wins. */
   readonly skyColor?: string;
+  /** three.js `HemisphereLight.groundColor`: runtime ground colour patch for hemisphere lights. */
+  readonly groundColor?: string;
   readonly intensity?: number;
   readonly power?: number;
   readonly distance?: number;

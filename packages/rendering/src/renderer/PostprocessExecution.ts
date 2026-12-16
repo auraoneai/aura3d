@@ -26,7 +26,7 @@ import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } fro
 import { webgl2Identity } from "../webgl2/DeviceIdentity";
 import { nativeDofDisplayStagesFor } from "../webgpu/NativeDofDisplayPlan";
 import type { TemporalGpuBindings } from "../TemporalHistory";
-import { markTaaHistoryWritten, markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
+import { clearPostSkipped, markTaaHistoryWritten, markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
 import { postDiagnostics, type PostDiagnosticToken } from "./PostDiagnosticsScope";
 import { guardPostprocessPlan } from "../quality/PostprocessGuard";
 import { activeRayBudgetFromState, runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
@@ -523,6 +523,7 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
     if (!camera || !temporal?.v2 || !nativePost?.postFrameContext || (postprocess.sampleCount ?? 1) !== 1) {
       throw new RenderDeviceError("Native TAA requires a single-sample frame, camera and view history", "WEBGPU_TAA_INPUTS_REQUIRED");
     }
+    clearPostSkipped("WEBGPU_TAA_INPUTS_REQUIRED", token);
     const aa = pipeline.taa as { feedbackMin?: number; feedbackMax?: number; varianceGamma?: number } | undefined;
     nativeTaa = {
       inputs: {
@@ -535,6 +536,8 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
       },
       cameraMotion: nativeMotionBlur ?? resolveWebGPUMotionBlur({}, temporal.v2, camera)
     };
+  } else {
+    clearPostSkipped("WEBGPU_TAA_INPUTS_REQUIRED", token);
   }
   if (!nativeGodRays && !nativeMotionBlur && !nativeTaa) return nativePost;
   return { ...nativePost, ...(nativeTaa ? { nativeTaa } : {}), ...(nativeGodRays ? { nativeGodRays } : {}), ...(nativeMotionBlur ? { nativeMotionBlur } : {}) };

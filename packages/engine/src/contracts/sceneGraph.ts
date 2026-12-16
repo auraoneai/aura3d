@@ -5,8 +5,12 @@
  */
 
 import type { AuraVec3, AuraTransformSpec, AuraColor } from "../agent-api/nodes/types.js";
-import { srgbToLinearChannel } from "@aura3d/rendering";
 import { parseAuraColorLinear as parseCssLinear, parseAuraColorSrgb as parseCssSrgb } from "../agent-api/color.js";
+
+function srgbToLinearChannel(c: number): number {
+  const clamped = c < 0 ? 0 : c > 1 ? 1 : c;
+  return clamped <= 0.04045 ? clamped / 12.92 : ((clamped + 0.055) / 1.055) ** 2.4;
+}
 
 export type AuraEulerOrder = "XYZ" | "XZY" | "YXZ" | "YZX" | "ZXY" | "ZYX";
 export type AuraQuat = readonly [number, number, number, number];         // shared with C-22 (PRD 08 "first public quaternion type")

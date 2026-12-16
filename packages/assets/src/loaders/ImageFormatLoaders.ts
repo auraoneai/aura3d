@@ -1,6 +1,6 @@
 import { compressedTextureByteLength, type TextureCompressedFormat } from "@aura3d/rendering";
 import { toHalfFloat } from "../HalfFloat";
-import { applyUltraHDRGainMap, type UltraHDRGainMap } from "./UltraHDRGainMap";
+import { applyUltraHDRGainMap, decodeUltraHDR, type UltraHDRGainMap } from "./UltraHDRGainMap";
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
 import { fetchBytes, type AssetTransportTracker } from "../LoaderFetch";
@@ -784,6 +784,38 @@ export async function parseImageFormat(input: ArrayBuffer | Uint8Array, format: 
         options.signal?.throwIfAborted();
         if (!codec || !(error instanceof NativeImageError) || error.code !== "codec-unavailable") throw error;
       }
+    }
+  }
+  if (format === "ultrahdr" && typeof codec !== "function") {
+    try {
+      const native = await decodeUltraHDR(bytes, {
+        maxPixels: lim.pixels,
+        maxDecodedBytes: lim.decoded,
+        displayHeadroom: options.displayHeadroom,
+        signal: options.signal,
+      });
+      options.signal?.throwIfAborted();
+      return output(
+        format,
+        native.width,
+        native.height,
+        [{ width: native.width, height: native.height, encoding: "rgba32f", data: native.data }],
+        {
+          codec: "native-ultrahdr",
+          gainMapApplied: native.displayHeadroom > 1,
+          displayHeadroom: native.displayHeadroom,
+          gainMapFormat: native.gainMapFormat,
+          gainMapWidth: native.gainMapWidth,
+          gainMapHeight: native.gainMapHeight,
+        },
+        "linear",
+      );
+    } catch (error) {
+      if (options.signal?.aborted) throw options.signal.reason ?? error;
+      if (error instanceof NativeImageError) throw error;
+      const message = error instanceof Error ? error.message : "Invalid UltraHDR image";
+      const code = /limit/i.test(message) ? "limit" : /unsupported|progressive/i.test(message) ? "unsupported" : "malformed";
+      throw new NativeImageError(code, message);
     }
   }
   if (typeof codec !== "function") throw new NativeImageError("codec-unavailable", `${format} requires an explicitly supplied decoder`);

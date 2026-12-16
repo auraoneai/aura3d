@@ -2,8 +2,11 @@
 // flag-gated 01-S5 delegation (compiler/color.ts); with A3D_QR_CORE off the bodies run unchanged.
 
 import type { AuraColor } from "./nodes/types.js";
-import { clampNumber } from "./compiler/observations.js";
 import { prd01ColorLinear, prd01ColorSrgb } from "./compiler/color.js";
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
+}
 
 export function multiplyRgb(
   color: readonly [number, number, number],

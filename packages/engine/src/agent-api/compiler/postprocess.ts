@@ -219,6 +219,7 @@ export function createProductionRuntimePostprocess(
   const reconstruction = reconstructionForCanvas(attach?.canvas);
   let effectiveAaMode: AuraAntiAliasMode = reconstruction.requested ? "taa" : authoredAaMode;
   let effectiveAaExact = authoredAntiAlias?.exact === true;
+  const displayOnlyOutput = authoredPostContext?.output?.toneMapping === "none";
   if (!reconstruction.requested && authoredAaMode === "auto" && canvasDefaults !== undefined) {
     if (canvasDefaults.antiAliasExplicit === false) {
       effectiveAaMode = "off";
@@ -229,7 +230,9 @@ export function createProductionRuntimePostprocess(
       effectiveAaMode = "msaa";
     } else if (canvasDefaults.antiAliasExplicit === "smaa") {
       effectiveAaMode = "smaa";
-    } else if (canvasDefaults.antiAlias === "taa") {
+    } else if (canvasDefaults.antiAliasExplicit === "taa") {
+      effectiveAaMode = "taa";
+    } else if (canvasDefaults.antiAlias === "taa" && !displayOnlyOutput) {
       effectiveAaMode = "taa";
     } else if (canvasDefaults.antiAlias === "msaa") {
       effectiveAaMode = "msaa";

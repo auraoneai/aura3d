@@ -10,8 +10,12 @@
  * the compiler file's job after the Q-15-7 move).
  */
 
-import { srgbToLinearChannel } from "@aura3d/rendering";
 import { hslToRgb as hslToRgbMath } from "@aura3d/math";
+
+function srgbToLinearChannel(value: number): number {
+  const channel = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
 
 export type AuraColorInput = string | number;
 

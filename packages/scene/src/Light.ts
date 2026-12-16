@@ -2,8 +2,9 @@ import { ValidationError } from "@aura3d/core";
 import { type Vector3 } from "@aura3d/math";
 import { type Vec3 } from "./MathTypes.js";
 import { SceneNode } from "./SceneNode.js";
+import type { LightShadow } from "./LightShadow.js";
 
-export type LightKind = "directional" | "point" | "spot" | "rect-area";
+export type LightKind = "directional" | "point" | "spot" | "rect-area" | "hemisphere";
 
 export abstract class Light extends SceneNode {
   /** A light looks down its local -Z axis, so `lookAt` and `getWorldDirection` use that axis. */
@@ -14,6 +15,7 @@ export abstract class Light extends SceneNode {
   readonly kind: LightKind;
   color: Vec3 | Vector3 = [1, 1, 1];
   castsShadow = false;
+  shadow?: LightShadow;
   private currentIntensity = 1;
 
   protected constructor(kind: LightKind, name: string, id?: string) {

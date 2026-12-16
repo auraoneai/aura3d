@@ -291,6 +291,20 @@ const GENERIC_WHITE = 1;
 const GENERIC_TANGENT_X = 2;
 const GENERIC_ZERO_UV = 3;
 
+const DEFAULT_DRAW_RENDER_STATE: NonNullable<DrawCommand["renderState"]> = {
+  depthTest: true,
+  depthWrite: true,
+  cullMode: "back",
+  blend: false,
+  depthCompare: "less-equal",
+  colorWrite: [true, true, true, true],
+  scissor: null,
+  polygonOffset: null,
+  stencil: null
+};
+const DEFAULT_BLEND_CONSTANT: readonly [number, number, number, number] = [0, 0, 0, 0];
+const DEFAULT_COLOR_WRITE: readonly [boolean, boolean, boolean, boolean] = [true, true, true, true];
+
 export class WebGL2DrawCallBinder {
   constructor(readonly host: WebGL2DeviceHost) {
     // `gl_DrawID` (`#extension GL_ANGLE_multi_draw`) needs WEBGL_multi_draw enabled before the program links, so request it now.
@@ -351,6 +365,14 @@ export class WebGL2DrawCallBinder {
   private readonly retiringVertexArrays = new Set<string>();
 
   readonly vertexFormatIds = new WeakMap<VertexFormat, number>();
+  /** Per-`(shader, vertexFormat)` cached max record bytes per stream slot (`0` = no active attributes). */
+  private readonly streamRecordBytesCache = new WeakMap<RenderShaderProgram, WeakMap<VertexFormat, Map<number, number>>>();
+  // Active state for the zero-closure `uploadUniformEntry` callback (saved/restored for reentrancy).
+  private uploadShader: WebGL2ShaderProgram | null = null;
+  private uploadValueCache: Map<string, unknown> | null = null;
+  private uploadSlotCache: Map<string, UniformSlot> | null = null;
+  private uploadSamplerUnits: Map<string, number> | null = null;
+  private uploadTextureUnit = 0;
 
   /** #180: `WEBGL_multi_draw`, queried lazily (`undefined` = not queried yet). */
   private multiDrawExt: WebGLMultiDrawExtension | null | undefined;
@@ -922,7 +944,9 @@ export class WebGL2DrawCallBinder {
     if (command.shader) {
       const activeShader = this.requireShader(command.shader);
       shader = activeShader;
-      this.host.stateCache.useProgram(activeShader.handle, () => this.host.gl.useProgram(activeShader.handle));
+      const sc = this.host.stateCache;
+      if (typeof sc.useProgramGl === "function") sc.useProgramGl(activeShader.handle, this.host.gl);
+      else sc.useProgram(activeShader.handle, () => this.host.gl.useProgram(activeShader.handle));
       if (command.uniforms) {
         this.uploadUniforms(activeShader, command.uniforms);
         if (this.host.errorCheckMode === "strict") {
@@ -952,11 +976,15 @@ export class WebGL2DrawCallBinder {
       }
     } else {
       this.bindNoVertexArray();
-      this.host.stateCache.bindBuffer(this.host.gl.ARRAY_BUFFER, vertexBuffer.handle, () => this.host.gl.bindBuffer(this.host.gl.ARRAY_BUFFER, vertexBuffer.handle));
+      const sc = this.host.stateCache;
+      if (typeof sc.bindBufferGl === "function") sc.bindBufferGl(this.host.gl.ARRAY_BUFFER, vertexBuffer.handle, this.host.gl);
+      else sc.bindBuffer(this.host.gl.ARRAY_BUFFER, vertexBuffer.handle, () => this.host.gl.bindBuffer(this.host.gl.ARRAY_BUFFER, vertexBuffer.handle));
     }
     if (command.indexBuffer && (!shader || !command.vertexFormat)) {
       const indexBuffer = this.requireBuffer(command.indexBuffer);
-      this.host.stateCache.bindBuffer(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle, () => this.host.gl.bindBuffer(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle));
+      const sc = this.host.stateCache;
+      if (typeof sc.bindBufferGl === "function") sc.bindBufferGl(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle, this.host.gl);
+      else sc.bindBuffer(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle, () => this.host.gl.bindBuffer(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle));
     }
   }
 
@@ -967,7 +995,7 @@ export class WebGL2DrawCallBinder {
     if (!Number.isSafeInteger(command.vertexCount) || command.vertexCount <= 0 || command.vertexCount > maxGLsizei || !Number.isSafeInteger(firstVertex) || firstVertex < 0 || firstVertex > maxGLsizei || !Number.isSafeInteger(instances) || instances <= 0 || instances > maxGLsizei) {
       throw new RenderDeviceError("Vertex and instance counts must be positive integers and firstVertex non-negative", "INVALID_DRAW_COMMAND", { vertexCount: command.vertexCount, firstVertex, instanceCount: instances });
     }
-    if (!["triangles", "lines", "points"].includes(command.topology)) throw new RenderDeviceError("Unsupported draw topology", "INVALID_DRAW_COMMAND", { topology: command.topology });
+    if (command.topology !== "triangles" && command.topology !== "lines" && command.topology !== "points") throw new RenderDeviceError("Unsupported draw topology", "INVALID_DRAW_COMMAND", { topology: command.topology });
     if (command.indexType !== undefined && command.indexType !== "uint16" && command.indexType !== "uint32") throw new RenderDeviceError("Unsupported index type", "INVALID_DRAW_COMMAND", { indexType: command.indexType });
     if (command.indexBuffer) {
       const index = this.requireBuffer(command.indexBuffer);
@@ -1014,163 +1042,187 @@ export class WebGL2DrawCallBinder {
   }
 
   uploadUniforms(shader: WebGL2ShaderProgram, uniforms: ReadonlyMap<string, unknown>): void {
-    let textureUnit = 0;
-    let cachedValues = this.uniformValueCache.get(shader);
-    if (!cachedValues) {
-      cachedValues = new Map();
-      this.uniformValueCache.set(shader, cachedValues);
+    let valueCache = this.uniformValueCache.get(shader);
+    if (!valueCache) {
+      valueCache = new Map();
+      this.uniformValueCache.set(shader, valueCache);
     }
-    const valueCache = cachedValues;
-    let slots = this.uniformSlotCache.get(shader);
-    if (!slots) {
-      slots = new Map();
-      this.uniformSlotCache.set(shader, slots);
+    let slotCache = this.uniformSlotCache.get(shader);
+    if (!slotCache) {
+      slotCache = new Map();
+      this.uniformSlotCache.set(shader, slotCache);
     }
-    const slotCache = slots;
-    // forEach, not for-of: entry destructuring allocates per uniform on every draw.
-    uniforms.forEach((value, name) => {
-      let slot = slotCache.get(name);
-      if (slot === undefined) {
-        slot = this.resolveUniformSlot(shader, name);
-        // An inactive (location-less) uniform is re-resolved like before, so its counter still reports each bind.
-        if (!slot.reflected || slot.location !== null) slotCache.set(name, slot);
-      }
-      if (!slot.reflected) {
-        return;
-      }
-      const location = slot.location;
-      if (location === null) {
-        // The name is declared in source (reflection) but the linked program
-        // has no location for it — the driver optimised it out as inactive.
-        // A location-less uniform has no storage, so binding is a no-op; treat
-        // the reflected name as inactive rather than throwing (06-PARITY).
-        this.host.counters.inactiveUniformBindCount += 1;
-        return;
-      }
-      if (isTextureBinding(value)) {
-        textureUnit += 1;
-        // #1142: no last-value skip for textures. The unit index is positional
-        // (order of this material's texture uniforms), and other draws and
-        // passes rebind units in between, so "same texture as the last upload
-        // for this uniform" does not mean the unit still holds it: a skipped
-        // upload samples whatever the unit holds now. Samplers.bindTextureForUnit
-        // already dedups redundant binds per unit. Only the sampler's unit index
-        // (program state, unaffected by other draws) skips via samplerUnitCache.
-        // lane 06 Q-01-3: pass the declared uniform type so sampler2DArray
-        // uniforms bind TEXTURE_2D_ARRAY units even when texture.dimension is absent.
-        let units = this.samplerUnitCache.get(shader);
-        if (!units) {
-          units = new Map();
-          this.samplerUnitCache.set(shader, units);
-        }
-        const unit = textureUnit - 1;
-        const unitKnown = units.get(name) === unit;
-        // Forget first: a throwing upload must not leave the cache claiming the unit was written.
-        if (!unitKnown) units.delete(name);
-        this.host.samplers.uploadTextureUniform(location, value, unit, slot.type, !unitKnown);
-        if (!unitKnown) units.set(name, unit);
-      } else if (typeof value === "number") {
-        if (valueCache.get(name) === value) return;
-        const kind = slot.integerKind;
-        if (kind === "uint") this.host.gl.uniform1ui(location, value);
-        else if (kind === "int") this.host.gl.uniform1i(location, value);
-        else this.host.gl.uniform1f(location, value);
-        valueCache.set(name, value);
-      } else if ((Array.isArray(value) || ArrayBuffer.isView(value)) && slot.integerSetter !== undefined) {
-        // Integer/bool scalars, vectors and their arrays (including flattened
-        // portable data leaves) use the integer setters with exact values.
-        const setter = slot.integerSetter;
-        const unsigned = setter.endsWith("ui");
-        const source = value as ArrayLike<number>;
-        const length = source.length;
-        if (length === 0 || length % INTEGER_SETTER_COMPONENTS[setter] !== 0) {
-          throw new RenderDeviceError("Unsupported uniform array length", "UNSUPPORTED_UNIFORM", { name, length });
-        }
-        const last = valueCache.get(name);
-        if ((unsigned ? last instanceof Uint32Array : last instanceof Int32Array) && (last as Int32Array | Uint32Array).length === length) {
-          // Compare through the typed view's own conversion before allocating the upload copy.
-          const previous = last as Int32Array | Uint32Array;
-          const probe = unsigned ? UINT32_PROBE : INT32_PROBE;
-          let same = true;
-          for (let i = 0; i < length; i += 1) {
-            probe[0] = source[i]!;
-            if (previous[i] !== probe[0]) { same = false; break; }
-          }
-          if (same) return;
-        }
-        const data = unsigned ? Uint32Array.from(source) : Int32Array.from(source);
-        valueCache.set(name, data);
-        const gl = this.host.gl;
-        switch (setter) {
-          case "1i": gl.uniform1iv(location, data as Int32Array); break;
-          case "2i": gl.uniform2iv(location, data as Int32Array); break;
-          case "3i": gl.uniform3iv(location, data as Int32Array); break;
-          case "4i": gl.uniform4iv(location, data as Int32Array); break;
-          case "1ui": gl.uniform1uiv(location, data as Uint32Array); break;
-          case "2ui": gl.uniform2uiv(location, data as Uint32Array); break;
-          case "3ui": gl.uniform3uiv(location, data as Uint32Array); break;
-          case "4ui": gl.uniform4uiv(location, data as Uint32Array); break;
-        }
-      } else if (Array.isArray(value) || ArrayBuffer.isView(value)) {
-        const length = (value as ArrayLike<number>).length;
-        const floatData = value as Float32List;
-        // Last-value check against a retained snapshot: element-wise equal →
-        // the previous upload still holds (skip the GL call).
-        const lastArray = valueCache.get(name) as Float32Array | undefined;
-        if (lastArray !== undefined && lastArray.length === length) {
-          // The compare and the copy are small functions of their own so they run unboxed (uniformValueCompare.ts).
-          if (floatUniformUnchanged(lastArray, floatData as ArrayLike<number>, length)) return;
-          storeFloatUniform(lastArray, floatData as ArrayLike<number>, length);
-        } else {
-          valueCache.set(name, Float32Array.from(floatData as ArrayLike<number>));
-        }
-        // GU47 phase 2: dispatch on the declared type first. The length
-        // heuristic alone cannot tell vec4[4] (16 floats) from mat4, and it
-        // rejects short arrays such as vec4[2] (8) or vec3[4] (12).
-        const declared = slot.floatSetter;
-        if (declared !== undefined && length > 0 && length % FLOAT_SETTER_COMPONENTS[declared] === 0) {
-          const gl = this.host.gl;
-          if (declared === "mat4") gl.uniformMatrix4fv(location, false, floatData);
-          else if (declared === "mat3") gl.uniformMatrix3fv(location, false, floatData);
-          else if (declared === "mat2") gl.uniformMatrix2fv(location, false, floatData);
-          else if (declared === "mat2x3") gl.uniformMatrix2x3fv(location, false, floatData);
-          else if (declared === "mat2x4") gl.uniformMatrix2x4fv(location, false, floatData);
-          else if (declared === "mat3x2") gl.uniformMatrix3x2fv(location, false, floatData);
-          else if (declared === "mat3x4") gl.uniformMatrix3x4fv(location, false, floatData);
-          else if (declared === "mat4x2") gl.uniformMatrix4x2fv(location, false, floatData);
-          else if (declared === "mat4x3") gl.uniformMatrix4x3fv(location, false, floatData);
-          else if (declared === "4f") gl.uniform4fv(location, floatData);
-          else if (declared === "3f") gl.uniform3fv(location, floatData);
-          else if (declared === "2f") gl.uniform2fv(location, floatData);
-          else gl.uniform1fv(location, floatData);
-        } else if (length === 16 || (length > 16 && length % 16 === 0 && /(?:Matrix|Matrices)$/.test(name))) {
-          this.host.gl.uniformMatrix4fv(location, false, floatData);
-        } else if (length > 16 && length % 4 === 0) {
-          this.host.gl.uniform4fv(location, floatData);
-        } else if (length === 4) {
-          this.host.gl.uniform4fv(location, floatData);
-        } else if (length === 3) {
-          this.host.gl.uniform3fv(location, floatData);
-        } else if (length === 2) {
-          this.host.gl.uniform2fv(location, floatData);
-        } else {
-          throw new RenderDeviceError("Unsupported uniform array length", "UNSUPPORTED_UNIFORM", { name, length });
-        }
-      } else {
-        throw new RenderDeviceError("Unsupported uniform value", "UNSUPPORTED_UNIFORM", { name, valueType: typeof value });
-      }
-      if (this.host.errorCheckMode === "strict") {
-        const uniformError = this.host.lifecycle.readError();
-        if (uniformError) {
-          throw new RenderDeviceError(`WebGL2 uniform upload failed for ${name}: ${uniformError}`, "WEBGL_DRAW_FAILED", {
-            name,
-            stage: "uniform",
-            error: uniformError
-          });
-        }
-      }
-    });
+    const prevShader = this.uploadShader;
+    const prevValueCache = this.uploadValueCache;
+    const prevSlotCache = this.uploadSlotCache;
+    const prevSamplerUnits = this.uploadSamplerUnits;
+    const prevTextureUnit = this.uploadTextureUnit;
+    this.uploadShader = shader;
+    this.uploadValueCache = valueCache;
+    this.uploadSlotCache = slotCache;
+    this.uploadSamplerUnits = this.samplerUnitCache.get(shader) ?? null;
+    this.uploadTextureUnit = 0;
+    try {
+      // Bound callback avoids both Map-iterator entry allocations and per-draw closure allocations.
+      uniforms.forEach(this.uploadUniformEntry);
+    } finally {
+      this.uploadShader = prevShader;
+      this.uploadValueCache = prevValueCache;
+      this.uploadSlotCache = prevSlotCache;
+      this.uploadSamplerUnits = prevSamplerUnits;
+      this.uploadTextureUnit = prevTextureUnit;
+    }
   }
+
+  private readonly uploadUniformEntry = (value: unknown, name: string): void => {
+    const shader = this.uploadShader!;
+    const valueCache = this.uploadValueCache!;
+    const slotCache = this.uploadSlotCache!;
+    let slot = slotCache.get(name);
+    if (slot === undefined) {
+      slot = this.resolveUniformSlot(shader, name);
+      // An inactive (location-less) uniform is re-resolved like before, so its counter still reports each bind.
+      if (!slot.reflected || slot.location !== null) slotCache.set(name, slot);
+    }
+    if (!slot.reflected) {
+      return;
+    }
+    const location = slot.location;
+    if (location === null) {
+      // The name is declared in source (reflection) but the linked program
+      // has no location for it — the driver optimised it out as inactive.
+      // A location-less uniform has no storage, so binding is a no-op; treat
+      // the reflected name as inactive rather than throwing (06-PARITY).
+      this.host.counters.inactiveUniformBindCount += 1;
+      return;
+    }
+    if (isTextureBinding(value)) {
+      const unit = this.uploadTextureUnit;
+      this.uploadTextureUnit = unit + 1;
+      // #1142: no last-value skip for textures. The unit index is positional
+      // (order of this material's texture uniforms), and other draws and
+      // passes rebind units in between, so "same texture as the last upload
+      // for this uniform" does not mean the unit still holds it: a skipped
+      // upload samples whatever the unit holds now. Samplers.bindTextureForUnit
+      // already dedups redundant binds per unit. Only the sampler's unit index
+      // (program state, unaffected by other draws) skips via samplerUnitCache.
+      // lane 06 Q-01-3: pass the declared uniform type so sampler2DArray
+      // uniforms bind TEXTURE_2D_ARRAY units even when texture.dimension is absent.
+      let units = this.uploadSamplerUnits;
+      if (!units) {
+        units = new Map();
+        this.samplerUnitCache.set(shader, units);
+        this.uploadSamplerUnits = units;
+      }
+      const unitKnown = units.get(name) === unit;
+      // Forget first: a throwing upload must not leave the cache claiming the unit was written.
+      if (!unitKnown) units.delete(name);
+      this.host.samplers.uploadTextureUniform(location, value, unit, slot.type, !unitKnown);
+      if (!unitKnown) units.set(name, unit);
+    } else if (typeof value === "number") {
+      if (valueCache.get(name) === value) return;
+      const kind = slot.integerKind;
+      if (kind === "uint") this.host.gl.uniform1ui(location, value);
+      else if (kind === "int") this.host.gl.uniform1i(location, value);
+      else this.host.gl.uniform1f(location, value);
+      valueCache.set(name, value);
+    } else if ((Array.isArray(value) || ArrayBuffer.isView(value)) && slot.integerSetter !== undefined) {
+      // Integer/bool scalars, vectors and their arrays (including flattened
+      // portable data leaves) use the integer setters with exact values.
+      const setter = slot.integerSetter;
+      const unsigned = setter.endsWith("ui");
+      const source = value as ArrayLike<number>;
+      const length = source.length;
+      if (length === 0 || length % INTEGER_SETTER_COMPONENTS[setter] !== 0) {
+        throw new RenderDeviceError("Unsupported uniform array length", "UNSUPPORTED_UNIFORM", { name, length });
+      }
+      const last = valueCache.get(name);
+      if ((unsigned ? last instanceof Uint32Array : last instanceof Int32Array) && (last as Int32Array | Uint32Array).length === length) {
+        // Compare through the typed view's own conversion before allocating the upload copy.
+        const previous = last as Int32Array | Uint32Array;
+        const probe = unsigned ? UINT32_PROBE : INT32_PROBE;
+        let same = true;
+        for (let i = 0; i < length; i += 1) {
+          probe[0] = source[i]!;
+          if (previous[i] !== probe[0]) { same = false; break; }
+        }
+        if (same) return;
+      }
+      const data = unsigned ? Uint32Array.from(source) : Int32Array.from(source);
+      valueCache.set(name, data);
+      const gl = this.host.gl;
+      switch (setter) {
+        case "1i": gl.uniform1iv(location, data as Int32Array); break;
+        case "2i": gl.uniform2iv(location, data as Int32Array); break;
+        case "3i": gl.uniform3iv(location, data as Int32Array); break;
+        case "4i": gl.uniform4iv(location, data as Int32Array); break;
+        case "1ui": gl.uniform1uiv(location, data as Uint32Array); break;
+        case "2ui": gl.uniform2uiv(location, data as Uint32Array); break;
+        case "3ui": gl.uniform3uiv(location, data as Uint32Array); break;
+        case "4ui": gl.uniform4uiv(location, data as Uint32Array); break;
+      }
+    } else if (Array.isArray(value) || ArrayBuffer.isView(value)) {
+      const length = (value as ArrayLike<number>).length;
+      const floatData = value as Float32List;
+      // Last-value check against a retained snapshot: element-wise equal →
+      // the previous upload still holds (skip the GL call).
+      let snapshot = valueCache.get(name) as Float32Array | undefined;
+      if (snapshot !== undefined && snapshot.length === length) {
+        // The compare and the copy are small functions of their own so they run unboxed (uniformValueCompare.ts).
+        if (floatUniformUnchanged(snapshot, floatData as ArrayLike<number>, length)) return;
+        storeFloatUniform(snapshot, floatData as ArrayLike<number>, length);
+      } else {
+        snapshot = Float32Array.from(floatData as ArrayLike<number>);
+        valueCache.set(name, snapshot);
+      }
+      // Pass a Float32Array to WebGL2 so Blink avoids converting plain JS arrays per uniform call.
+      const uploadData: Float32Array = value instanceof Float32Array ? value : snapshot;
+      // GU47 phase 2: dispatch on the declared type first. The length
+      // heuristic alone cannot tell vec4[4] (16 floats) from mat4, and it
+      // rejects short arrays such as vec4[2] (8) or vec3[4] (12).
+      const declared = slot.floatSetter;
+      if (declared !== undefined && length > 0 && length % FLOAT_SETTER_COMPONENTS[declared] === 0) {
+        const gl = this.host.gl;
+        if (declared === "mat4") gl.uniformMatrix4fv(location, false, uploadData);
+        else if (declared === "mat3") gl.uniformMatrix3fv(location, false, uploadData);
+        else if (declared === "mat2") gl.uniformMatrix2fv(location, false, uploadData);
+        else if (declared === "mat2x3") gl.uniformMatrix2x3fv(location, false, uploadData);
+        else if (declared === "mat2x4") gl.uniformMatrix2x4fv(location, false, uploadData);
+        else if (declared === "mat3x2") gl.uniformMatrix3x2fv(location, false, uploadData);
+        else if (declared === "mat3x4") gl.uniformMatrix3x4fv(location, false, uploadData);
+        else if (declared === "mat4x2") gl.uniformMatrix4x2fv(location, false, uploadData);
+        else if (declared === "mat4x3") gl.uniformMatrix4x3fv(location, false, uploadData);
+        else if (declared === "4f") gl.uniform4fv(location, uploadData);
+        else if (declared === "3f") gl.uniform3fv(location, uploadData);
+        else if (declared === "2f") gl.uniform2fv(location, uploadData);
+        else gl.uniform1fv(location, uploadData);
+      } else if (length === 16 || (length > 16 && length % 16 === 0 && /(?:Matrix|Matrices)$/.test(name))) {
+        this.host.gl.uniformMatrix4fv(location, false, uploadData);
+      } else if (length > 16 && length % 4 === 0) {
+        this.host.gl.uniform4fv(location, uploadData);
+      } else if (length === 4) {
+        this.host.gl.uniform4fv(location, uploadData);
+      } else if (length === 3) {
+        this.host.gl.uniform3fv(location, uploadData);
+      } else if (length === 2) {
+        this.host.gl.uniform2fv(location, uploadData);
+      } else {
+        throw new RenderDeviceError("Unsupported uniform array length", "UNSUPPORTED_UNIFORM", { name, length });
+      }
+    } else {
+      throw new RenderDeviceError("Unsupported uniform value", "UNSUPPORTED_UNIFORM", { name, valueType: typeof value });
+    }
+    if (this.host.errorCheckMode === "strict") {
+      const uniformError = this.host.lifecycle.readError();
+      if (uniformError) {
+        throw new RenderDeviceError(`WebGL2 uniform upload failed for ${name}: ${uniformError}`, "WEBGL_DRAW_FAILED", {
+          name,
+          stage: "uniform",
+          error: uniformError
+        });
+      }
+    }
+  };
 
   private resolveUniformSlot(shader: WebGL2ShaderProgram, name: string): UniformSlot {
     if (!shader.reflection.uniforms.has(name)) return INACTIVE_UNIFORM_SLOT;
@@ -1241,33 +1293,58 @@ export class WebGL2DrawCallBinder {
     }
   }
 
+  private streamRecordBytes(shader: RenderShaderProgram, format: VertexFormat, slot: number): number {
+    let byFormat = this.streamRecordBytesCache.get(shader);
+    if (!byFormat) {
+      byFormat = new WeakMap();
+      this.streamRecordBytesCache.set(shader, byFormat);
+    }
+    let bySlot = byFormat.get(format);
+    if (!bySlot) {
+      bySlot = new Map();
+      const attrs = format.attributes;
+      for (let i = 0; i < attrs.length; i += 1) {
+        const attr = attrs[i]!;
+        if (this.resolveAttributeLocation(shader, attr) < 0) continue;
+        const end = attr.offset + attr.byteLength;
+        const prev = bySlot.get(attr.bufferSlot) ?? 0;
+        if (end > prev) bySlot.set(attr.bufferSlot, end);
+      }
+      byFormat.set(format, bySlot);
+    }
+    return bySlot.get(slot) ?? 0;
+  }
+
+  private validateStreamBuffer(command: DrawCommand, stream: VertexFormat["streams"][number], buffer: WebGL2Buffer, recordBytes: number): void {
+    if (recordBytes === 0) return;
+    const instances = command.instanceCount ?? 1;
+    const firstVertex = command.firstVertex ?? 0;
+    if (!Number.isSafeInteger(instances) || instances <= 0 || !Number.isSafeInteger(firstVertex) || firstVertex < 0 || !Number.isSafeInteger(command.vertexCount) || command.vertexCount <= 0) {
+      throw new RenderDeviceError("Vertex and instance counts must be positive integers and firstVertex non-negative", "INVALID_DRAW_COMMAND", { vertexCount: command.vertexCount, firstVertex, instanceCount: instances });
+    }
+    const lastRecord = stream.stepMode === "instance"
+      ? Math.floor((instances - 1) / stream.divisor)
+      : command.indexBuffer ? 0 : firstVertex + command.vertexCount - 1;
+    const requiredBytes = lastRecord * stream.stride + recordBytes;
+    if (!Number.isSafeInteger(requiredBytes) || buffer.byteLength < requiredBytes) {
+      throw new RenderDeviceError("Vertex stream buffer is too short for the draw", "INVALID_DRAW_COMMAND", { slot: stream.slot, requiredBytes, byteLength: buffer.byteLength });
+    }
+  }
+
   private streamBuffers(command: DrawCommand, vertexBuffer: WebGL2Buffer, shader: RenderShaderProgram): Map<number, WebGL2Buffer> {
     // Slot 0 remains compatible with existing DrawCommands; additional slots
     // use the optional shared DrawCommand.vertexBuffers contract.
     const supplied = command.vertexBuffers;
+    const format = command.vertexFormat!;
     const result = new Map<number, WebGL2Buffer>();
-    for (const stream of command.vertexFormat!.streams) {
+    for (let i = 0; i < format.streams.length; i += 1) {
+      const stream = format.streams[i]!;
       const raw = supplied?.[stream.slot] ?? (stream.slot === 0 ? vertexBuffer : undefined);
       if (!raw) throw new RenderDeviceError("Vertex stream has no bound buffer", "INVALID_DRAW_COMMAND", { slot: stream.slot });
       const buffer = this.requireBuffer(raw);
       // The last record need not include trailing stride padding. Indexed
       // vertex access still depends on index contents and is checked by GL.
-      const active = command.vertexFormat!.attributes.filter((attribute) => attribute.bufferSlot === stream.slot && this.resolveAttributeLocation(shader, attribute) >= 0);
-      if (active.length === 0) {
-        result.set(stream.slot, buffer);
-        continue;
-      }
-      const recordBytes = Math.max(...active.map((attribute) => attribute.offset + attribute.byteLength));
-      const instances = command.instanceCount ?? 1;
-      const firstVertex = command.firstVertex ?? 0;
-      if (!Number.isSafeInteger(instances) || instances <= 0 || !Number.isSafeInteger(firstVertex) || firstVertex < 0 || !Number.isSafeInteger(command.vertexCount) || command.vertexCount <= 0) {
-        throw new RenderDeviceError("Vertex and instance counts must be positive integers and firstVertex non-negative", "INVALID_DRAW_COMMAND", { vertexCount: command.vertexCount, firstVertex, instanceCount: instances });
-      }
-      const lastRecord = stream.stepMode === "instance"
-        ? Math.floor((instances - 1) / stream.divisor)
-        : command.indexBuffer ? 0 : firstVertex + command.vertexCount - 1;
-      const requiredBytes = lastRecord * stream.stride + recordBytes;
-      if (!Number.isSafeInteger(requiredBytes) || buffer.byteLength < requiredBytes) throw new RenderDeviceError("Vertex stream buffer is too short for the draw", "INVALID_DRAW_COMMAND", { slot: stream.slot, requiredBytes, byteLength: buffer.byteLength });
+      this.validateStreamBuffer(command, stream, buffer, this.streamRecordBytes(shader, format, stream.slot));
       result.set(stream.slot, buffer);
     }
     return result;
@@ -1275,19 +1352,43 @@ export class WebGL2DrawCallBinder {
 
   bindVertexArrayForCommand(command: DrawCommand, shader: WebGL2ShaderProgram, vertexBuffer: WebGL2Buffer): WebGL2VertexArrayCacheEntry {
     const indexBuffer = command.indexBuffer ? this.requireBuffer(command.indexBuffer) : undefined;
+    const format = command.vertexFormat!;
+    const instanceAttrs = command.instanceAttributes;
+    // Fast path for the common single-stream slot-0 draw with no legacy instanceAttributes:
+    // avoids Map, array, and join allocations on cached VAO hits.
+    if (format.streams.length === 1 && format.streams[0]!.slot === 0 && !command.vertexBuffers && (!instanceAttrs || instanceAttrs.length === 0)) {
+      const stream0 = format.streams[0]!;
+      this.validateStreamBuffer(command, stream0, vertexBuffer, this.streamRecordBytes(shader, format, 0));
+      const key = `${shader.id}|0:${vertexBuffer.id}|${this.vertexFormatId(format)}|${indexBuffer?.id ?? 0}|`;
+      const cached = this.vertexArrayCache.get(key);
+      if (cached) {
+        const sc = this.host.stateCache;
+        if (typeof sc.bindVertexArrayGl === "function") sc.bindVertexArrayGl(cached.handle, this.host.gl);
+        else sc.bindVertexArray(cached.handle, () => this.host.gl.bindVertexArray(cached.handle));
+        this.applyDefaultAttributes(shader, cached.boundLocations, false);
+        return cached;
+      }
+    }
     const buffers = this.streamBuffers(command, vertexBuffer, shader);
     // VAOs can be reused with a larger instance count, so validate the current
     // draw against each legacy instance buffer even when the VAO is cached.
-    const instanceBufferIds = (command.instanceAttributes ?? []).map((attribute) => {
-      const buffer = this.requireBuffer(attribute.buffer);
-      const location = shader.reflection.attributes.get(attribute.shaderName);
-      if (location !== undefined && location >= 0) this.validateInstanceAttribute(attribute, buffer, command.instanceCount ?? 1);
-      return buffer.id;
-    });
+    let instanceBufferIds: number[] | undefined;
+    if (instanceAttrs && instanceAttrs.length > 0) {
+      instanceBufferIds = [];
+      for (let i = 0; i < instanceAttrs.length; i += 1) {
+        const attribute = instanceAttrs[i]!;
+        const buffer = this.requireBuffer(attribute.buffer);
+        const location = shader.reflection.attributes.get(attribute.shaderName);
+        if (location !== undefined && location >= 0) this.validateInstanceAttribute(attribute, buffer, command.instanceCount ?? 1);
+        instanceBufferIds.push(buffer.id);
+      }
+    }
     const key = this.vertexArrayCacheKey(command, shader, vertexBuffer, indexBuffer, buffers);
     const cached = this.vertexArrayCache.get(key);
     if (cached) {
-      this.host.stateCache.bindVertexArray(cached.handle, () => this.host.gl.bindVertexArray(cached.handle));
+      const sc = this.host.stateCache;
+      if (typeof sc.bindVertexArrayGl === "function") sc.bindVertexArrayGl(cached.handle, this.host.gl);
+      else sc.bindVertexArray(cached.handle, () => this.host.gl.bindVertexArray(cached.handle));
       // Generic attribute constants are context state, not part of a VAO; the VAO already holds its disabled
       // arrays and zero divisors from creation, so only the constants are (re)set, and only when they differ.
       this.applyDefaultAttributes(shader, cached.boundLocations, false);
@@ -1303,8 +1404,8 @@ export class WebGL2DrawCallBinder {
     let boundLocations: Set<number>;
     try {
       boundLocations = this.bindVertexFormat(shader, command.vertexFormat!, buffers);
-      if (command.instanceAttributes && command.instanceAttributes.length > 0) {
-        this.bindInstanceAttributes(shader, command.instanceAttributes, boundLocations, command.instanceCount ?? 1);
+      if (instanceAttrs && instanceAttrs.length > 0) {
+        this.bindInstanceAttributes(shader, instanceAttrs, boundLocations, command.instanceCount ?? 1);
       }
       if (indexBuffer) {
         this.host.stateCache.bindBuffer(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle, () => this.host.gl.bindBuffer(this.host.gl.ELEMENT_ARRAY_BUFFER, indexBuffer.handle));
@@ -1317,8 +1418,15 @@ export class WebGL2DrawCallBinder {
       throw error;
     }
     const bufferIds: number[] = [];
-    for (const bufferId of [...Array.from(buffers.values(), (buffer) => buffer.id), indexBuffer?.id, ...instanceBufferIds]) {
-      if (bufferId !== undefined && !bufferIds.includes(bufferId)) bufferIds.push(bufferId);
+    for (const buffer of buffers.values()) {
+      if (!bufferIds.includes(buffer.id)) bufferIds.push(buffer.id);
+    }
+    if (indexBuffer !== undefined && !bufferIds.includes(indexBuffer.id)) bufferIds.push(indexBuffer.id);
+    if (instanceBufferIds) {
+      for (let i = 0; i < instanceBufferIds.length; i += 1) {
+        const bufferId = instanceBufferIds[i]!;
+        if (!bufferIds.includes(bufferId)) bufferIds.push(bufferId);
+      }
     }
     const entry: WebGL2VertexArrayCacheEntry = { key, handle, boundLocations, bufferIds };
     this.vertexArrayCache.set(key, entry);
@@ -1382,21 +1490,28 @@ export class WebGL2DrawCallBinder {
   }
 
   bindNoVertexArray(): void {
-    this.host.stateCache.bindVertexArray(null, () => this.host.gl.bindVertexArray(null));
+    const sc = this.host.stateCache;
+    if (typeof sc.bindVertexArrayGl === "function") sc.bindVertexArrayGl(null, this.host.gl);
+    else sc.bindVertexArray(null, () => this.host.gl.bindVertexArray(null));
   }
 
   vertexArrayCacheKey(command: DrawCommand, shader: WebGL2ShaderProgram, vertexBuffer: WebGL2Buffer, indexBuffer: WebGL2Buffer | undefined, streams = this.streamBuffers(command, vertexBuffer, shader)): string {
-    const instanceKey = (command.instanceAttributes ?? []).map((attribute) => {
-      const buffer = this.requireBuffer(attribute.buffer);
-      return `${attribute.shaderName}:${buffer.id}:${attribute.components}:${attribute.offset}:${attribute.stride}:${attribute.normalized === true ? 1 : 0}:${attribute.divisor ?? 1}`;
-    }).join(",");
-    return [
-      shader.id,
-      Array.from(streams, ([slot, buffer]) => `${slot}:${buffer.id}`).join(","),
-      this.vertexFormatId(command.vertexFormat!),
-      indexBuffer?.id ?? 0,
-      instanceKey
-    ].join("|");
+    let streamsKey = "";
+    for (const [slot, buffer] of streams) {
+      if (streamsKey.length > 0) streamsKey += ",";
+      streamsKey += `${slot}:${buffer.id}`;
+    }
+    let instanceKey = "";
+    const instanceAttrs = command.instanceAttributes;
+    if (instanceAttrs && instanceAttrs.length > 0) {
+      for (let i = 0; i < instanceAttrs.length; i += 1) {
+        const attribute = instanceAttrs[i]!;
+        const buffer = this.requireBuffer(attribute.buffer);
+        if (i > 0) instanceKey += ",";
+        instanceKey += `${attribute.shaderName}:${buffer.id}:${attribute.components}:${attribute.offset}:${attribute.stride}:${attribute.normalized === true ? 1 : 0}:${attribute.divisor ?? 1}`;
+      }
+    }
+    return `${shader.id}|${streamsKey}|${this.vertexFormatId(command.vertexFormat!)}|${indexBuffer?.id ?? 0}|${instanceKey}`;
   }
 
   vertexFormatId(format: VertexFormat): number {
@@ -1521,17 +1636,7 @@ export class WebGL2DrawCallBinder {
 
   applyRenderState(state: DrawCommand["renderState"]): void {
     // Standard-sense states follow the device's active frame convention.
-    const authored = state ?? {
-      depthTest: true,
-      depthWrite: true,
-      cullMode: "back" as const,
-      blend: false,
-      depthCompare: "less-equal" as const,
-      colorWrite: [true, true, true, true] as const,
-      scissor: null,
-      polygonOffset: null,
-      stencil: null
-    };
+    const authored = state ?? DEFAULT_DRAW_RENDER_STATE;
     const renderState = resolveDepthDrawState(authored, this.host.device?.getDepthConvention?.());
     this.validateAttachmentState(renderState);
     validateRenderCommandState(renderState);
@@ -1542,8 +1647,10 @@ export class WebGL2DrawCallBinder {
       readonly blendConstant?: readonly [number, number, number, number];
       readonly sampleMask?: number;
     };
+    const gl = this.host.gl;
+    const sc = this.host.stateCache;
     const winding = extra.frontFace ?? "ccw";
-    const blendConstant = extra.blendConstant ?? [0, 0, 0, 0];
+    const blendConstant = extra.blendConstant ?? DEFAULT_BLEND_CONSTANT;
     const mask = extra.sampleMask ?? 0xffffffff;
     // WebGL2 exposes sampleCoverage, not arbitrary sample-mask bits; it cannot
     // faithfully represent any partial mask. Never silently ignore one.
@@ -1552,108 +1659,168 @@ export class WebGL2DrawCallBinder {
     const clampExtension = offsetClamp !== 0 || this.polygonOffsetClamp !== 0 ? this.polygonOffsetClampExtension() : null;
     // EXT_polygon_offset_clamp applies a clamp; without it, never silently drop one.
     if (offsetClamp !== 0 && !clampExtension) throw new RenderDeviceError("WebGL2 cannot represent a nonzero polygon offset clamp without EXT_polygon_offset_clamp", "UNSUPPORTED_RENDER_STATE", { clamp: offsetClamp });
-    if (typeof this.host.gl.frontFace !== "function" && winding !== "ccw") throw new RenderDeviceError("Front-face winding is unavailable", "UNSUPPORTED_RENDER_STATE");
-    if (typeof this.host.gl.blendColor !== "function" && blendConstant.some((channel) => channel !== 0)) throw new RenderDeviceError("Blend constant is unavailable", "UNSUPPORTED_RENDER_STATE");
-    if (this.frontFace !== winding && typeof this.host.gl.frontFace === "function") {
-      this.host.gl.frontFace(winding === "cw" ? this.host.gl.CW : this.host.gl.CCW);
+    if (typeof gl.frontFace !== "function" && winding !== "ccw") throw new RenderDeviceError("Front-face winding is unavailable", "UNSUPPORTED_RENDER_STATE");
+    if (typeof gl.blendColor !== "function" && (blendConstant[0] !== 0 || blendConstant[1] !== 0 || blendConstant[2] !== 0 || blendConstant[3] !== 0)) throw new RenderDeviceError("Blend constant is unavailable", "UNSUPPORTED_RENDER_STATE");
+    if (this.frontFace !== winding && typeof gl.frontFace === "function") {
+      gl.frontFace(winding === "cw" ? gl.CW : gl.CCW);
       this.frontFace = winding;
     }
-    if ((!this.blendConstant || blendConstant.some((channel, index) => channel !== this.blendConstant![index])) && typeof this.host.gl.blendColor === "function") {
-      this.host.gl.blendColor(blendConstant[0]!, blendConstant[1]!, blendConstant[2]!, blendConstant[3]!);
-      this.blendConstant = [blendConstant[0]!, blendConstant[1]!, blendConstant[2]!, blendConstant[3]!];
+    const prevBc = this.blendConstant;
+    if ((!prevBc || prevBc[0] !== blendConstant[0] || prevBc[1] !== blendConstant[1] || prevBc[2] !== blendConstant[2] || prevBc[3] !== blendConstant[3]) && typeof gl.blendColor === "function") {
+      gl.blendColor(blendConstant[0], blendConstant[1], blendConstant[2], blendConstant[3]);
+      this.blendConstant = [blendConstant[0], blendConstant[1], blendConstant[2], blendConstant[3]];
     }
-    this.host.stateCache.setEnabled(this.host.gl.DEPTH_TEST, renderState.depthTest, () => {
-      if (renderState.depthTest) this.host.gl.enable(this.host.gl.DEPTH_TEST);
-      else this.host.gl.disable(this.host.gl.DEPTH_TEST);
-    });
-    this.host.stateCache.depthMask(renderState.depthWrite, () => this.host.gl.depthMask(renderState.depthWrite));
     const depthCompare = renderState.depthCompareV2 ?? renderState.depthCompare;
     const depthFuncEnum = this.depthCompareEnum(depthCompare);
-    this.host.stateCache.depthFunc(depthFuncEnum, () => this.host.gl.depthFunc(depthFuncEnum));
-    this.host.stateCache.setEnabled(this.host.gl.SAMPLE_ALPHA_TO_COVERAGE, renderState.alphaToCoverage === true, () => {
-      if (renderState.alphaToCoverage === true) this.host.gl.enable(this.host.gl.SAMPLE_ALPHA_TO_COVERAGE);
-      else this.host.gl.disable(this.host.gl.SAMPLE_ALPHA_TO_COVERAGE);
-    });
-    const colorWrite = renderState.colorWrite ?? [true, true, true, true] as const;
-    this.host.stateCache.colorMask(colorWrite[0], colorWrite[1], colorWrite[2], colorWrite[3], () => this.host.gl.colorMask(colorWrite[0], colorWrite[1], colorWrite[2], colorWrite[3]));
-    if (renderState.scissor) {
-      this.host.stateCache.setEnabled(this.host.gl.SCISSOR_TEST, true, () => this.host.gl.enable(this.host.gl.SCISSOR_TEST));
-      this.host.stateCache.scissor(renderState.scissor.x, renderState.scissor.y, renderState.scissor.width, renderState.scissor.height, () => {
-        this.host.gl.scissor(renderState.scissor!.x, renderState.scissor!.y, renderState.scissor!.width, renderState.scissor!.height);
-      });
+    const colorWrite = renderState.colorWrite ?? DEFAULT_COLOR_WRITE;
+    const fast = typeof sc.setEnabledGl === "function";
+    if (fast) {
+      sc.setEnabledGl(gl.DEPTH_TEST, renderState.depthTest, gl);
+      sc.depthMaskGl(renderState.depthWrite, gl);
+      sc.depthFuncGl(depthFuncEnum, gl);
+      sc.setEnabledGl(gl.SAMPLE_ALPHA_TO_COVERAGE, renderState.alphaToCoverage === true, gl);
+      sc.colorMaskGl(colorWrite[0], colorWrite[1], colorWrite[2], colorWrite[3], gl);
+      if (renderState.scissor) {
+        sc.setEnabledGl(gl.SCISSOR_TEST, true, gl);
+        sc.scissorGl(renderState.scissor.x, renderState.scissor.y, renderState.scissor.width, renderState.scissor.height, gl);
+      } else {
+        // SC-01: a device-level scissor (ArrayCamera/StereoCamera views) stays in force for draws with no per-draw scissor.
+        const deviceScissor = this.host.lifecycle.effectiveScissor();
+        if (deviceScissor) {
+          sc.setEnabledGl(gl.SCISSOR_TEST, true, gl);
+          sc.scissorGl(deviceScissor.x, deviceScissor.y, deviceScissor.width, deviceScissor.height, gl);
+        } else {
+          sc.setEnabledGl(gl.SCISSOR_TEST, false, gl);
+        }
+      }
+      if (renderState.polygonOffset) {
+        sc.setEnabledGl(gl.POLYGON_OFFSET_FILL, true, gl);
+        sc.polygonOffsetGl(renderState.polygonOffset.factor, renderState.polygonOffset.units, gl);
+        if (clampExtension && this.polygonOffsetClamp !== offsetClamp) {
+          clampExtension.polygonOffsetClampEXT(renderState.polygonOffset.factor, renderState.polygonOffset.units, offsetClamp);
+          this.polygonOffsetClamp = offsetClamp;
+        } else if (!clampExtension) {
+          this.polygonOffsetClamp = 0;
+        }
+      } else {
+        sc.setEnabledGl(gl.POLYGON_OFFSET_FILL, false, gl);
+      }
+      if (renderState.stencil) {
+        const stencil = renderState.stencil;
+        sc.setEnabledGl(gl.STENCIL_TEST, true, gl);
+        sc.stencilFuncGl(this.stencilCompare(stencil.compare ?? "always"), stencil.reference ?? 0, stencil.readMask ?? 0xff, gl);
+        sc.stencilMaskGl(stencil.writeMask ?? 0xff, gl);
+        sc.stencilOpGl(this.stencilOperation(stencil.fail ?? "keep"), this.stencilOperation(stencil.depthFail ?? "keep"), this.stencilOperation(stencil.depthPass ?? "keep"), gl);
+      } else {
+        sc.setEnabledGl(gl.STENCIL_TEST, false, gl);
+      }
+      if (renderState.cullMode === "none") {
+        sc.setEnabledGl(gl.CULL_FACE, false, gl);
+      } else {
+        sc.setEnabledGl(gl.CULL_FACE, true, gl);
+        sc.cullFaceGl(renderState.cullMode === "front" ? gl.FRONT : gl.BACK, gl);
+      }
+      if (renderState.blendMode !== undefined) {
+        // C-04 (§6.8): blendMode wins over `blend`; full factor/equation vocab.
+        const resolved = resolveBlendMode(renderState);
+        if (resolved === "opaque") {
+          sc.setEnabledGl(gl.BLEND, false, gl);
+        } else {
+          sc.setEnabledGl(gl.BLEND, true, gl);
+          sc.blendEquationGl(this.blendEquationEnum(resolved.color.equation), this.blendEquationEnum(resolved.alpha.equation), gl);
+          sc.blendFuncSeparateGl(this.blendFactorEnum(resolved.color.src), this.blendFactorEnum(resolved.color.dst), this.blendFactorEnum(resolved.alpha.src), this.blendFactorEnum(resolved.alpha.dst), gl);
+        }
+      } else if (renderState.blend) {
+        sc.setEnabledGl(gl.BLEND, true, gl);
+        sc.blendEquationGl(gl.FUNC_ADD, gl.FUNC_ADD, gl);
+        sc.blendFuncSeparateGl(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl);
+      } else {
+        sc.setEnabledGl(gl.BLEND, false, gl);
+      }
     } else {
-      // SC-01: a device-level scissor (ArrayCamera/StereoCamera views) stays in force for draws with no per-draw scissor.
-      const deviceScissor = this.host.lifecycle.effectiveScissor();
-      if (deviceScissor) {
-        this.host.stateCache.setEnabled(this.host.gl.SCISSOR_TEST, true, () => this.host.gl.enable(this.host.gl.SCISSOR_TEST));
-        this.host.stateCache.scissor(deviceScissor.x, deviceScissor.y, deviceScissor.width, deviceScissor.height, () => {
-          this.host.gl.scissor(deviceScissor.x, deviceScissor.y, deviceScissor.width, deviceScissor.height);
+      sc.setEnabled(gl.DEPTH_TEST, renderState.depthTest, () => {
+        if (renderState.depthTest) gl.enable(gl.DEPTH_TEST);
+        else gl.disable(gl.DEPTH_TEST);
+      });
+      sc.depthMask(renderState.depthWrite, () => gl.depthMask(renderState.depthWrite));
+      sc.depthFunc(depthFuncEnum, () => gl.depthFunc(depthFuncEnum));
+      sc.setEnabled(gl.SAMPLE_ALPHA_TO_COVERAGE, renderState.alphaToCoverage === true, () => {
+        if (renderState.alphaToCoverage === true) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+        else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      });
+      sc.colorMask(colorWrite[0], colorWrite[1], colorWrite[2], colorWrite[3], () => gl.colorMask(colorWrite[0], colorWrite[1], colorWrite[2], colorWrite[3]));
+      if (renderState.scissor) {
+        sc.setEnabled(gl.SCISSOR_TEST, true, () => gl.enable(gl.SCISSOR_TEST));
+        sc.scissor(renderState.scissor.x, renderState.scissor.y, renderState.scissor.width, renderState.scissor.height, () => {
+          gl.scissor(renderState.scissor!.x, renderState.scissor!.y, renderState.scissor!.width, renderState.scissor!.height);
         });
       } else {
-        this.host.stateCache.setEnabled(this.host.gl.SCISSOR_TEST, false, () => this.host.gl.disable(this.host.gl.SCISSOR_TEST));
+        const deviceScissor = this.host.lifecycle.effectiveScissor();
+        if (deviceScissor) {
+          sc.setEnabled(gl.SCISSOR_TEST, true, () => gl.enable(gl.SCISSOR_TEST));
+          sc.scissor(deviceScissor.x, deviceScissor.y, deviceScissor.width, deviceScissor.height, () => {
+            gl.scissor(deviceScissor.x, deviceScissor.y, deviceScissor.width, deviceScissor.height);
+          });
+        } else {
+          sc.setEnabled(gl.SCISSOR_TEST, false, () => gl.disable(gl.SCISSOR_TEST));
+        }
       }
-    }
-    if (renderState.polygonOffset) {
-      this.host.stateCache.setEnabled(this.host.gl.POLYGON_OFFSET_FILL, true, () => this.host.gl.enable(this.host.gl.POLYGON_OFFSET_FILL));
-      this.host.stateCache.polygonOffset(renderState.polygonOffset.factor, renderState.polygonOffset.units, () => this.host.gl.polygonOffset(renderState.polygonOffset!.factor, renderState.polygonOffset!.units));
-      // The clamp call also sets factor/units, so the cached pair stays exact.
-      if (clampExtension && this.polygonOffsetClamp !== offsetClamp) {
-        clampExtension.polygonOffsetClampEXT(renderState.polygonOffset.factor, renderState.polygonOffset.units, offsetClamp);
-        this.polygonOffsetClamp = offsetClamp;
-      } else if (!clampExtension) {
-        this.polygonOffsetClamp = 0;
-      }
-    } else {
-      this.host.stateCache.setEnabled(this.host.gl.POLYGON_OFFSET_FILL, false, () => this.host.gl.disable(this.host.gl.POLYGON_OFFSET_FILL));
-    }
-    if (renderState.stencil) {
-      const stencil = renderState.stencil;
-      const compare = this.stencilCompare(stencil.compare ?? "always");
-      const reference = stencil.reference ?? 0;
-      const readMask = stencil.readMask ?? 0xff;
-      const writeMask = stencil.writeMask ?? 0xff;
-      const fail = this.stencilOperation(stencil.fail ?? "keep");
-      const depthFail = this.stencilOperation(stencil.depthFail ?? "keep");
-      const depthPass = this.stencilOperation(stencil.depthPass ?? "keep");
-      this.host.stateCache.setEnabled(this.host.gl.STENCIL_TEST, true, () => this.host.gl.enable(this.host.gl.STENCIL_TEST));
-      this.host.stateCache.stencilFunc(compare, reference, readMask, () => this.host.gl.stencilFunc(compare, reference, readMask));
-      this.host.stateCache.stencilMask(writeMask, () => this.host.gl.stencilMask(writeMask));
-      this.host.stateCache.stencilOp(fail, depthFail, depthPass, () => this.host.gl.stencilOp(fail, depthFail, depthPass));
-    } else {
-      this.host.stateCache.setEnabled(this.host.gl.STENCIL_TEST, false, () => this.host.gl.disable(this.host.gl.STENCIL_TEST));
-    }
-    if (renderState.cullMode === "none") {
-      this.host.stateCache.setEnabled(this.host.gl.CULL_FACE, false, () => this.host.gl.disable(this.host.gl.CULL_FACE));
-    } else {
-      this.host.stateCache.setEnabled(this.host.gl.CULL_FACE, true, () => this.host.gl.enable(this.host.gl.CULL_FACE));
-      this.host.stateCache.cullFace(renderState.cullMode === "front" ? this.host.gl.FRONT : this.host.gl.BACK, () => this.host.gl.cullFace(renderState.cullMode === "front" ? this.host.gl.FRONT : this.host.gl.BACK));
-    }
-    if (renderState.blendMode !== undefined) {
-      // C-04 (§6.8): blendMode wins over `blend`; full factor/equation vocab.
-      const resolved = resolveBlendMode(renderState);
-      if (resolved === "opaque") {
-        this.host.stateCache.setEnabled(this.host.gl.BLEND, false, () => this.host.gl.disable(this.host.gl.BLEND));
+      if (renderState.polygonOffset) {
+        sc.setEnabled(gl.POLYGON_OFFSET_FILL, true, () => gl.enable(gl.POLYGON_OFFSET_FILL));
+        sc.polygonOffset(renderState.polygonOffset.factor, renderState.polygonOffset.units, () => gl.polygonOffset(renderState.polygonOffset!.factor, renderState.polygonOffset!.units));
+        if (clampExtension && this.polygonOffsetClamp !== offsetClamp) {
+          clampExtension.polygonOffsetClampEXT(renderState.polygonOffset.factor, renderState.polygonOffset.units, offsetClamp);
+          this.polygonOffsetClamp = offsetClamp;
+        } else if (!clampExtension) {
+          this.polygonOffsetClamp = 0;
+        }
       } else {
-        this.host.stateCache.setEnabled(this.host.gl.BLEND, true, () => this.host.gl.enable(this.host.gl.BLEND));
-        const colorEq = this.blendEquationEnum(resolved.color.equation);
-        const alphaEq = this.blendEquationEnum(resolved.alpha.equation);
-        this.host.stateCache.blendEquation(colorEq, alphaEq, () => this.host.gl.blendEquationSeparate(colorEq, alphaEq));
-        const sC = this.blendFactorEnum(resolved.color.src);
-        const dC = this.blendFactorEnum(resolved.color.dst);
-        const sA = this.blendFactorEnum(resolved.alpha.src);
-        const dA = this.blendFactorEnum(resolved.alpha.dst);
-        this.host.stateCache.blendFuncSeparate(sC, dC, sA, dA, () => this.host.gl.blendFuncSeparate(sC, dC, sA, dA));
+        sc.setEnabled(gl.POLYGON_OFFSET_FILL, false, () => gl.disable(gl.POLYGON_OFFSET_FILL));
       }
-    } else if (renderState.blend) {
-      this.host.stateCache.setEnabled(this.host.gl.BLEND, true, () => this.host.gl.enable(this.host.gl.BLEND));
-      // Unknown cache state can follow an external pass, not just a fresh
-      // context. Explicitly restore ADD; the cache removes redundant calls.
-      this.host.stateCache.blendEquation(this.host.gl.FUNC_ADD, this.host.gl.FUNC_ADD, () => this.host.gl.blendEquationSeparate(this.host.gl.FUNC_ADD, this.host.gl.FUNC_ADD));
-      // Legacy `blend: true` resolves to the named straight-alpha mode. RGB
-      // uses source alpha, while alpha itself uses source-over (ONE).
-      this.host.stateCache.blendFuncSeparate(this.host.gl.SRC_ALPHA, this.host.gl.ONE_MINUS_SRC_ALPHA, this.host.gl.ONE, this.host.gl.ONE_MINUS_SRC_ALPHA, () => this.host.gl.blendFuncSeparate(this.host.gl.SRC_ALPHA, this.host.gl.ONE_MINUS_SRC_ALPHA, this.host.gl.ONE, this.host.gl.ONE_MINUS_SRC_ALPHA));
-    } else {
-      this.host.stateCache.setEnabled(this.host.gl.BLEND, false, () => this.host.gl.disable(this.host.gl.BLEND));
+      if (renderState.stencil) {
+        const stencil = renderState.stencil;
+        const compare = this.stencilCompare(stencil.compare ?? "always");
+        const reference = stencil.reference ?? 0;
+        const readMask = stencil.readMask ?? 0xff;
+        const writeMask = stencil.writeMask ?? 0xff;
+        const fail = this.stencilOperation(stencil.fail ?? "keep");
+        const depthFail = this.stencilOperation(stencil.depthFail ?? "keep");
+        const depthPass = this.stencilOperation(stencil.depthPass ?? "keep");
+        sc.setEnabled(gl.STENCIL_TEST, true, () => gl.enable(gl.STENCIL_TEST));
+        sc.stencilFunc(compare, reference, readMask, () => gl.stencilFunc(compare, reference, readMask));
+        sc.stencilMask(writeMask, () => gl.stencilMask(writeMask));
+        sc.stencilOp(fail, depthFail, depthPass, () => gl.stencilOp(fail, depthFail, depthPass));
+      } else {
+        sc.setEnabled(gl.STENCIL_TEST, false, () => gl.disable(gl.STENCIL_TEST));
+      }
+      if (renderState.cullMode === "none") {
+        sc.setEnabled(gl.CULL_FACE, false, () => gl.disable(gl.CULL_FACE));
+      } else {
+        sc.setEnabled(gl.CULL_FACE, true, () => gl.enable(gl.CULL_FACE));
+        sc.cullFace(renderState.cullMode === "front" ? gl.FRONT : gl.BACK, () => gl.cullFace(renderState.cullMode === "front" ? gl.FRONT : gl.BACK));
+      }
+      if (renderState.blendMode !== undefined) {
+        const resolved = resolveBlendMode(renderState);
+        if (resolved === "opaque") {
+          sc.setEnabled(gl.BLEND, false, () => gl.disable(gl.BLEND));
+        } else {
+          sc.setEnabled(gl.BLEND, true, () => gl.enable(gl.BLEND));
+          const colorEq = this.blendEquationEnum(resolved.color.equation);
+          const alphaEq = this.blendEquationEnum(resolved.alpha.equation);
+          sc.blendEquation(colorEq, alphaEq, () => gl.blendEquationSeparate(colorEq, alphaEq));
+          const sC = this.blendFactorEnum(resolved.color.src);
+          const dC = this.blendFactorEnum(resolved.color.dst);
+          const sA = this.blendFactorEnum(resolved.alpha.src);
+          const dA = this.blendFactorEnum(resolved.alpha.dst);
+          sc.blendFuncSeparate(sC, dC, sA, dA, () => gl.blendFuncSeparate(sC, dC, sA, dA));
+        }
+      } else if (renderState.blend) {
+        sc.setEnabled(gl.BLEND, true, () => gl.enable(gl.BLEND));
+        sc.blendEquation(gl.FUNC_ADD, gl.FUNC_ADD, () => gl.blendEquationSeparate(gl.FUNC_ADD, gl.FUNC_ADD));
+        sc.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA, () => gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA));
+      } else {
+        sc.setEnabled(gl.BLEND, false, () => gl.disable(gl.BLEND));
+      }
     }
     if (hasAttachmentRenderOverrides(renderState)) this.applyIndexedAttachmentState(renderState);
   }

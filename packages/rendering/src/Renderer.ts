@@ -2856,27 +2856,48 @@ export class Renderer {
     if (this.renderingAuthoredPass) throw new RenderDeviceError("Renderer is already rendering a frame", "TEMPORAL_FRAME_BUSY");
     this.renderingAuthoredPass = true;
     let completedFrame: PendingAuthoredFrame | undefined;
-    return withRendererFrameCleanup(() => {
+    let outerFailure: { readonly error: unknown } | undefined;
+    try {
       try {
         let diagnostics: RenderDeviceDiagnostics | undefined;
         const { operation, owned } = takePrd07RendererOperation(this);
         const restoreFlags = this.bindPrd07OperationFlags(operation, owned);
-        withRendererFrameCleanup(() => {
+        let flagsFailure: { readonly error: unknown } | undefined;
+        try {
           this.activePrd07Operation = operation;
-          withRendererFrameCleanup(() => {
+          let opFailure: { readonly error: unknown } | undefined;
+          try {
             const trace = this.beginFrameInspection();
-            withRendererFrameCleanup(() => {
+            let traceFailure: { readonly error: unknown } | undefined;
+            try {
               diagnostics = this.renderWithInspection(sourceOrInput, camera);
               completedFrame = this.pendingAuthoredFrame;
-            }, () => this.finishFrameInspection(trace, diagnostics));
-          }, () => {
-            this.activePrd07Operation = undefined;
-            if (owned) endPrd07RendererOperation(operation);
-          });
+            } catch (error) {
+              traceFailure = { error };
+              throw error;
+            } finally {
+              try { this.finishFrameInspection(trace, diagnostics); } catch (error) { throwRendererFrameCleanupFailures(traceFailure, [error]); }
+            }
+          } catch (error) {
+            opFailure = { error };
+            throw error;
+          } finally {
+            try {
+              this.activePrd07Operation = undefined;
+              if (owned) endPrd07RendererOperation(operation);
+            } catch (error) {
+              throwRendererFrameCleanupFailures(opFailure, [error]);
+            }
+          }
           // Restore the other renderer's flags only after the sealed proof is consumed.
           this.assertAuthoredFrameCurrent(completedFrame);
           this.completeAuthoredPass(completedFrame);
-        }, restoreFlags);
+        } catch (error) {
+          flagsFailure = { error };
+          throw error;
+        } finally {
+          try { restoreFlags(); } catch (error) { throwRendererFrameCleanupFailures(flagsFailure, [error]); }
+        }
         const finalized = withPendingProgramDraws(diagnostics!, completedFrame);
         if (this.lastFrameDiagMeta) this.lastFrameDiagMeta.pendingProgramDraws = finalized.pendingProgramDraws;
         return finalized;
@@ -2887,7 +2908,12 @@ export class Renderer {
         throwRendererFrameCleanupFailures({ error }, cleanupErrors);
         throw error;
       }
-    }, () => this.finishTemporalPassCleanup());
+    } catch (error) {
+      outerFailure = { error };
+      throw error;
+    } finally {
+      try { this.finishTemporalPassCleanup(); } catch (error) { throwRendererFrameCleanupFailures(outerFailure, [error]); }
+    }
   }
 
   private renderWithInspection(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike): RenderDeviceDiagnostics {
@@ -5504,10 +5530,15 @@ export class Renderer {
   private renderFrame(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike, deferredInFrame = false,
     preparedCamera?: PreparedViewCamera): RenderDeviceDiagnostics {
     const view = beginPrd07RendererView(this.activePrd07Operation, this.activeViewId, this.authoredFrameId);
-    return withRendererFrameCleanup(
-      () => this.renderFrameWithPrd07View(sourceOrInput, camera, deferredInFrame, view, preparedCamera),
-      () => endPrd07RendererView(view)
-    );
+    let failure: { readonly error: unknown } | undefined;
+    try {
+      return this.renderFrameWithPrd07View(sourceOrInput, camera, deferredInFrame, view, preparedCamera);
+    } catch (error) {
+      failure = { error };
+      throw error;
+    } finally {
+      try { endPrd07RendererView(view); } catch (error) { throwRendererFrameCleanupFailures(failure, [error]); }
+    }
   }
 
   private renderFrameWithPrd07View(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined,

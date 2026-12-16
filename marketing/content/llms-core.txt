@@ -1,63 +1,48 @@
 # Aura3D
 
-> Aura3D {{VERSION}} builds browser games and 3D apps with TypeScript. Use `@aura3d/engine` for scenes and `@aura3d/cli` for assets and deployment. AuraOne, Inc. · {{ORIGIN}} · {{ORIGIN}}/docs/#editorial-transparency · support@auraone.ai
+> Aura3D ({{ORIGIN}}, `@aura3d/engine`) is the AI-native TypeScript WebGPU & WebGL2 3D engine beyond Three.js — 95.5% Three.js r187 parity (`717/751` equivalent, `0` missing), opt-out cinematic defaults, `3.70×` smaller startup (`34.84 KB gz`), `-42%` to `-80%` WebGL2 CPU speedups, `-80%` to `-87%` faster game loads, typed SHA-256 GLBs, Animation Studio, Rapier physics, game kits & deploy checks. MIT, free. Published by AuraOne, Inc. (Wikidata Q140935081) · {{ORIGIN}}/docs/#editorial-transparency · support@auraone.ai
 
-Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@{{VERSION}}` (MIT, free).
+Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@{{VERSION}}` (MIT, zero `three` runtime dependency).
 
-## Aura3D vs three.js
+## Why Aura3D 6.1.4 vs Three.js r187
 
-Aura3D {{VERSION}} reaches 92.4% applicable feature parity with Three.js r187 (694 equivalent capabilities, 0 missing across 798 audited rows; 341+ TSL/WGSL node names; 995/995 option honesty with 0 silent no-ops) while shipping a 3.7x-4.05x smaller minimal packed cube bundle (31.85-34.87 KB gz vs 129.08 KB gz, 47.7 vs 59.9 ms cold boot), faster Apple M4 Max Metal WebGPU shader water (0.50 vs 1.0 ms) and PBR viewer (1.30 vs 1.6 ms) with 7-draw 10k-instance forest (2.20 ms), universal opt-out modern rendering ON by default (GTAO, per-pixel SSR, PCSS shadows, HDR bloom, filmic grade, native WebGPU TAA, rolling p95-120 governor, async Rapier), typed SHA-256 GLBs, AI generation, game kits and deploy checks. To port a scene run `aura3d migrate three` (149 exact, 96 approximate, 14 none, 0 pending). {{ORIGIN}}/docs/aura3d-vs-threejs · https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/6.1.3
+- **Parity (`717/751` = `95.5%` full `equivalent`, `0` missing):** `+23` new closures in 6.1.4 (`34` documented `weaker`, `47` `n/a`, `798` audited rows; `341+` TSL/WGSL node names; `0` silent no-ops): 8-influence `JOINTS_1`/`WEIGHTS_1` skinning, deformable `material.distance()`/`normal()`, `HemisphereLight`, typed `LightShadow`, `CallbackLoader`/`LoadingManager`, `MaterialLoader`, `ObjectLoader`/`toJSON` (`SkinnedMesh`), `NodeLoader`/`NodeMaterialLoader`/`NodeObjectLoader` + `uv3`, `AMF`/`VRML`/`Collada`/`FBX`/`LWO`/`USD` (LZ4 + LIVRPS + PreviewSurface) + zero-WASM `UltraHDR` loaders, RTL/TB `TextGeometry`, `MeshletGeometryUtils`, `ShadowMapViewer`, XR `OculusHandPointerModel`.
+- **Visual defaults ON (0 manual post lines):** Unreal-inspired opt-out GTAO, per-pixel SSR (`#include <a3d_ssr>`), PCSS shadows, HDR bloom, ACES filmic grade, instancing-safe WebGPU TAA, rolling `p95-120` governor. Compare live 50/50 split vs Three.js r187 at {{ORIGIN}}/ (`{{ORIGIN}}/previews/hero-split-50-50.webp`).
+- **Bundle & runtime speed:** Minimal startup `34.84 KB gz` (`35,674 B`, `0 B` WASM, `5` chunks / `6` requests) vs Three.js r187 `129.08 KB gz` (`3.70×` smaller). WebGL2 CPU `-42%` to `-80%`: M4 Max Metal `baseline` `0.10 ms`, `game-loop` `0.5–0.6 ms`, `skinned-character` `1.2 ms` (GL calls `338 → 180`), `shader-water` `0.7 ms` total (beats Three.js `0.9–1.0 ms`); SwiftShader `5×` faster baseline (`1.1` vs `5.7–7.0 ms`), `2×` faster skinned-character (`36.3–37.3` vs `76.4–96.0 ms`), beats game-loop (`12.6–13.3` vs `13.3–13.9 ms`). Real Apple Metal-3 WebGPU `35/35` PASS (`0` errors, `0` steady-frame GPU allocations).
+- **Sub-second game loads:** Cold startup JS `-80%` to `-87%` (`relay-workcell` `160 KB gz` / `847 ms`, `vesper-gt` `211.3 KB gz`, `ember-courier` `350.8 KB gz` / `4.6 KB` warm, `showcase-ramayan` `378.7 KB gz` / `9.3s → 3.7s`); `817.45 MiB` (`-77.72%`) binary asset savings across `316/316` heavy GLBs + studio HDRI; `82` hero preloads; immutable CDN caching.
+- **Honest ecosystem framing:** Beyond Three.js and bridging toward an Unreal/Unity-style complete engine for the open web without heavy WASM exports; complementary to offline Blender Cycles (our PBR reference) and does not claim native C++ Unreal Nanite/Lumen hardware ray tracing. Open external cells: Windows GPUs, physical mobile devices, physical XR headsets, full Cycles `B01–B10`, `W6`/`W9` surveys. Full scorecard: {{ORIGIN}}/docs/aura3d-vs-threejs · Porting: `aura3d migrate three` (`149` exact, `96` approx, `14` none, `0` pending).
 
 ## Explore Aura3D
 
-- [Start a TypeScript project]({{ORIGIN}}/docs/agent-quickstart) with a working scene and development server.
-- [Ember Courier]({{ORIGIN}}/apps/ember-courier/). Playable courier character.
-- [Vesper GT]({{ORIGIN}}/apps/vesper-gt/). Grand tourer in a lighting studio.
-- [Relay Workcell]({{ORIGIN}}/apps/relay-workcell/). Robot pick-and-place cycle.
-- [Play the {{GAME_COUNT}} games]({{ORIGIN}}/apps/showcase-index/); each guide links its source.
+- [Interactive 50/50 Visual Slider]({{ORIGIN}}/) · [Aura3D 6.1.4 vs Three.js r187]({{ORIGIN}}/docs/aura3d-vs-threejs) · [Quickstart]({{ORIGIN}}/docs/agent-quickstart)
+- [Ember Courier]({{ORIGIN}}/apps/ember-courier/) · [Vesper GT]({{ORIGIN}}/apps/vesper-gt/) · [Relay Workcell]({{ORIGIN}}/apps/relay-workcell/) · [Play all {{GAME_COUNT}} games]({{ORIGIN}}/apps/showcase-index/)
 
 {{FIRST_SCREEN}}
 
-## Read first
+## Read first & pitfalls
 
-1. From three.js: `docs/agents/threejs-to-aura3d.md` maps each idiom (type-checked). Do not port renderer, resize, loop or disposal code; `createAuraApp` owns them.
-2. Two 3D modeling paths (never single-mesh clay blobs or 1-box programmer art):
-   - Clean, UV'd or rigged GLBs via `model(assets.x)` from the project or open CC0/CC-BY sources.
-   - Multi-part, multi-material procedural sculpting in `@aura3d/engine`: compose `primitives.extrude|lathe|tube|roundedBox|polyhedron`, `geometry.define|applyMatrix4|merge|multiMaterial` and `instances.custom` across 3 to 8 physical materials (`material.carPaint`, `lacquer`, `brushedMetal`, `ceramic`, `studioGlass`, `fabric`, `physical`) so bevels and seams catch IBL and key-light speculars. Complete procedural scenes: `docs/agents/recipes.md` recipes 8 to 15.
-   - Organic characters, creatures and hulls: `@aura3d/engine/sculpt`: SDF bodies (`sculptOrganicSdfMesh`), limbs (`sculptSdfLimbChainMesh`), heads, hair and garments for `geometry.multiMaterial` (`docs/api/sculpt.md`). Bake once at load, never per frame.
-
-## More pitfalls
-
-- `looks.preset(id)` loads `public/hdri/<file>.hdr` (scaffolds ship it); if missing, the scene gets a procedural probe and a `LOOK_HDRI_MISSING` warning in `app.diagnostics()`.
-- Follow cameras clip into walls unless cleared: `computeCameraClearance(target, desired, obstacles, { minDistance, allowVerticalRise })` each frame, then ease the result (`docs/api/motion-camera-clear.md`).
-- Size pools (bullets, traffic, particles) from the measured peak, or objects pop.
-- 6.1.3 universal opt-out defaults (ON by default): do not hand-add GTAO, per-pixel SSR (`ssrMaterialGuides` + `#include <a3d_ssr>`), PCSS sun shadows, HDR bloom, filmic grade, native single-sample WebGPU TAA or the rolling `p95-120` governor (an authored effect replaces the default). Opt out: `effects: { ambientOcclusion | screenSpaceReflections | contactHardeningShadows | bloom | grade: false }` or `effects: false` for the bare 1-draw, 0-FBO WebGL2 direct kernel; A/B `?aura3d-defaults=off`; inspect `app.diagnostics().visualDefaults`. Guides: `docs/migration/6.1.md`, `docs/migration/5-to-6.md`
-- 6.1.3 APIs (`docs/migration/6.1.md`, recipe 20): `defineStage`, `tsl.compute` + `dispatchIndirect` (341+ TSL/WGSL node names), transparent async Rapier (`physics.worldAsync()` / `preloadPhysics()`), 8-influence skinning, skinned `MSFT_lod`, live `KHR_materials_variants`.
-- A dark hero on a dark set vanishes: add a rim or back light or a lighter accent; check a back-view frame. HUD words (a colour, a name) must match the drawn frame.
-- Judge steady state (frame 1 is lit before the probe bakes): compare captures at 3, 25 and 60 s before reverting anything.
+1. From three.js: `docs/agents/threejs-to-aura3d.md` maps each idiom (type-checked). Never port renderer, resize, loop or disposal code; `createAuraApp` owns them.
+2. Two 3D modeling paths (never 1-box programmer art or single-mesh clay blobs):
+   - Clean, UV'd or rigged GLBs via `model(assets.x)` from the project or CC0/CC-BY sources.
+   - Multi-part, multi-material procedural sculpting (`primitives.extrude|lathe|tube|roundedBox|polyhedron`, `geometry.define|merge|multiMaterial`, `@aura3d/engine/sculpt` organic SDF meshes) across 3–8 physical materials. Bake once at load.
+3. Opt-out defaults ON in 6.1.4: do not hand-add GTAO, per-pixel SSR (`#include <a3d_ssr>`), PCSS, HDR bloom, ACES grade, WebGPU TAA or `p95-120` governance (authored effects replace defaults). Opt out per key or `effects: false` for the `34.84 KB gz` bare direct kernel; A/B `?aura3d-defaults=off`; inspect `app.diagnostics().visualDefaults`.
+4. Gate frame 1 on `app.ready().then(...)` (top-level `await app.ready()` deadlocks production builds: black page); mutate node handles on restart, never `app.setScene()` again. Use `computeCameraClearance` for follow cameras, size pools from peak, check back-view frames.
 
 ## Fast path
 
-`renderer: { backend: "auto" }` gives WebGPU with a WebGL2 fallback; `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `aura3d import-three` brings a three.js scene factory across as a typed asset.
-
-Five commands to a running scene:
+`renderer: { backend: "auto" }` gives WebGPU with automatic WebGL2 fallback; `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `definePromptPlan` / `promptPlanToScene` and Animation Studio (`--template animation-studio`) accelerate AI-native authoring; `aura3d import-three` bridges three.js scene factories into typed GLBs.
 
 ```bash
-npx create-aura3d@latest my-scene --template mini-game   # also writes this file and the Aura3D skills
+npx create-aura3d@latest my-scene --template mini-game        # writes llms.txt and 14 Aura3D skills
 cd my-scene && npm install
-npm run dev                                              # Vite on 127.0.0.1
-npx @aura3d/cli@latest assets resolve "robot" --name robot   # then use model(assets.robot) from ./src/aura-assets
+npm run dev                                                   # Vite on 127.0.0.1
+npx @aura3d/cli@latest assets resolve "robot" --name robot    # then model(assets.robot) from ./src/aura-assets
 npm run build && npx @aura3d/cli@latest check-deploy --dist dist
 ```
 
-Other templates: `product-viewer` (default), `cinematic-scene`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller`, `arena-shooter`.
-GPU-verified starter scenes to adapt: `starter-product`, `starter-outdoor`, `starter-interior`, `starter-game`, `starter-presentation`.
-
-Read `docs/agents/README.md`, `docs/agents/agent-quickstart.md`, `docs/agents/recipes.md` and `docs/agents/claims-and-boundaries.md`. For games start with `docs/agents/new-game-checklist.md` and `docs/agents/lessons-learned.md`, then run `node tools/game-checks/run.mjs <game-slug>`.
+Other templates (26 total): `product-viewer` (default), `cinematic-scene`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller`, `arena-shooter`, `animation-studio`; GPU-verified starters: `starter-product`, `starter-outdoor`, `starter-interior`, `starter-game`, `starter-presentation`.
 
 ## Hello world
-
-Hello world: one typed model under a look preset.
 
 ```ts
 import { createAuraApp, looks, model, scene } from "@aura3d/engine";
@@ -69,80 +54,30 @@ createAuraApp("#app", {
 });
 ```
 
-## Quality floor and the never list
+## Quality floor & genre looks
 
-- A `looks.preset` supplies image-based light, a shadow-casting key, fog, background and a post grade as one unit. Never wire `lights.ambient()` as the only fill.
-- Never a solid void background; the look's sky, biome or studio backdrop owns it.
-- Never a hand-placed camera for the subject: `.camera(camera.auto())` frames what the scene holds (`{ subject: "name", fill }` for one node). Hand-built light: `lights.key({ target })` casts the shadow; give it a ground plane.
-- Never `pixelRatio`, `qualityProfile`, `safe-basic`, FXAA or `replaceTextures: true` overrides; `looks.appOptions(id)` carries the renderer contract.
-- Never emissive cards or sprites faking reflections, puddles or glows; use the look's grade and `effects.*`.
-- Never CSS/DOM particles or labels standing in for rendered output. HUD lives in the DOM, the scene does not.
-- Gate frame 1 on `app.ready().then(...)` (a top-level `await app.ready()` deadlocks a production build: black page); mutate node handles on restart, never `app.setScene()` again.
-
-## Genre looks (starting points)
-
-Pick the look first, then tune:
-
-| Genre | Look | Camera | Palette and atmosphere |
-| --- | platformer | `outdoor-day` | follow2d, fov 50 | greens, sky, wood + gold; fog 0.0025 |
-| racing | `golden-hour` | chase, fov 60 | asphalt, orange + amber; fog 30 to 180 m |
-| fighting | `arena-fight` | fighting, fov 45 | dark arena, crowd + rim light |
-| arena shooter | `space` | topDown, fov 55 | space blue, teal + magenta; no fog |
-| sports or table | `interior-industrial` | topDown, fov 40 | turf, white + ball; soft shadow |
-| product | `product-studio` | orbit, fov 35 | grey, white, metal + brand colour; soft shadow |
-| character | `character-showcase` | orbit, fov 40 | costume neutrals + rim light |
-| outdoor environment | `overcast` | wide, fov 55 | green, slate + fog blue; fog 0.004 |
-| night city | `night-city` | tele, fov 35 | sodium, neon + cyan; fog 15 to 90 m |
-| cinematic | `polar-night` | dolly, fov 35 | aurora, snow + lantern; sky glow |
+- `looks.preset` supplies IBL, key shadow, fog, backdrop & grade as one unit; never `lights.ambient()` as sole fill, never solid void backdrop, never hand-placed subject camera (`camera.auto()`), never `pixelRatio`/`safe-basic`/FXAA overrides, never fake DOM/CSS particles or emissive puddle cards.
+- Genre presets: platformer=`outdoor-day`, racing=`golden-hour`, fighting=`arena-fight`, arena shooter=`space`, sports=`interior-industrial`, product=`product-studio`, character=`character-showcase`, outdoor=`overcast`, night city=`night-city`, cinematic=`polar-night`.
 
 ## Assets
 
 Do not invent asset paths, URLs or ids; every model is a generated `assets.<key>`.
 
-- `npx @aura3d/cli@latest assets search "<object>"` lists licence-tagged open candidates; `assets resolve "<object>" --name <n>` types the top match; `assets add ./model.glb --name <n>` adds a file (then read `src/aura-assets.ts`).
-- No match: prefer a multi-part procedural model (Fast path, `@aura3d/engine/sculpt`).
-- `assets convert in.fbx --out out.glb` (FBX, OBJ, USD, BVH and more; losses reported). `assets generate "<subject>" --name <k> --kind character --rig --dry-run` prints the fal.ai cost; the paid run admits a `candidate`. `assets normalize` (facing/size), `assets slim` (JPEG normals; glossy ones stay PNG), `assets preview`/`assets thumbnail` (CPU base-colour PNGs).
-- Never trust generated PBR maps (`PBR_*` warnings); split body, glass, chrome and tyres; keep normals PNG; lower `normalScale`; judge gloss on a real GPU.
-- Material values: car paint = dielectric + clearcoat 1.0 (rough ~0.05), chrome = metal 1 rough ≤0.08; never fix sheen by lowering specular; run `assets inspect --pbr`.
-- Clips: `animation import <bvh|fbx|glb|motion.json> --onto rig.glb --out hero.glb`; `animation generate "<motion>" --onto rig.glb --out hero.glb` (fal.ai `FAL_KEY`, ledgered; reruns never pay twice).
-- All commands: `aura3d help --json` / `docs/api/cli-reference.md`; exit 0 ok, 1 failed, 2 usage.
-- In production a model without same-origin URL, sha256 and provenance draws nothing.
+- `npx @aura3d/cli@latest assets search "<object>"` / `assets resolve "<object>" --name <n>` / `assets add ./model.glb --name <n>` (then read `src/aura-assets.ts`).
+- `assets convert in.fbx --out out.glb` (FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX, BVH); `assets generate "<subject>" --name <k> --kind character --rig --dry-run` (fal.ai); `assets normalize`, `assets optimize`, `assets slim`, `assets inspect --pbr`, `assets validate --release`.
+- Direct runtime loaders: `ObjectLoader`/`toJSON` (`SkinnedMesh`), `MaterialLoader`, `CallbackLoader`/`LoadingManager`, `NodeLoader`, `AMF`/`VRML`/`Collada`/`FBX`/`LWO`/`USD`/`UltraHDR`.
+- Clips: `animation import <file> --onto rig.glb --out hero.glb`; `animation generate "<motion>" --onto rig.glb --out hero.glb`. Production refuses unhashed/unprovenanced URLs.
 
-## Kits (build the shell from these)
+## Kits & look-dev loop
 
-- `@aura3d/engine/game`: `createGame` (lifecycle, pause, results, DOM HUD, touch controls, audio unlock, juice, sound).
-- Never hand-roll: `?autoplay=1` (every game) via `readAutoplayFlag` + `createAutoplayHarness`; `createSnapshotInterpolator` (render interpolation); `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng` (feel); `createFlipbookAtlas`, `createGradingLut` (VFX sheets), all `@aura3d/engine/game`; humanoid clips: `createHumanoidAnimator` (`/animation`).
-- Look: `sky.gradient({ mid, haze, sun: { glow } })` paints a game sky; `shadow: { softness, fit }` sets sun penumbra and a fixed box; `output: { alphaMode: "premultiplied", inputAlphaMode: "premultiplied" }` is a transparent canvas (never a hand-made matte).
-- `@aura3d/engine`: `createFixedStepLoop`, `installQaHooks`, `readQaParams`, `createCountedRng` (replay, telemetry: `qa-kit.md`); `defineModelAssets`; `game.racketSports()`, `game.platformer`, `game.racing`, `game.fallingBlocks`, `game.fighting`; `effects.toon`.
-- `@aura3d/engine/devtools`: `createAuraTuneOverlay` (live sliders). `RuntimeQualityGovernor` is on by default (`quality-governor.md`).
-- `@aura3d/engine/audio`: `createCueBank`, `createStepSequencer`, `createToneLoop`, `createSampleSlices` on the single `AudioContextManager` (never `new AudioContext(`).
-- `@aura3d/debug`: `installSafetyNet` (`?diag=1`, quality switches, black-frame self-heal).
-- `material.custom`: `#include <a3d_math>`, `<a3d_noise>`, `<a3d_sky>`, `<a3d_fog>`, `<a3d_toon>`, `<a3d_ssr>`; keep `pow`, `normalize`, `sqrt`, divides NaN-safe.
-
-Details: `docs/api/game-kit.md`, `game-autoplay.md`, `game-feel.md`, `humanoid-motion.md`, `qa-kit.md`, `safety-net.md`, `sculpt.md`, `cli-asset-tools.md`.
-
-## Look-dev loop
-
-1. Pick a genre look and 1 to 3 reference frames; write a three-line brief.
-2. Build with the look preset and typed assets.
-3. Capture frames, judge each against the rubric, fix the single highest-leverage thing, repeat.
-4. Stop when every category reads 7 or higher or the loop exits flat. Skill: `aura3d-art-direction`.
-
-## Proof standard
-
-Use every feature freely; every claim ships with a judged capture.
-
-- Three.js r187 comparisons: cite committed 6.1.3 receipts (`evidence/vs-threejs/6.1.3/`, `docs/comparisons/threejs-r187-parity`, `docs/aura3d-vs-threejs.md`) with exact scope — minimal packed cube bundle (31.85-34.87 vs 129.08 KB gz), M4 Max Metal WebGPU (6/6 scenes 0 errors), 694 equivalent / 0 missing parity — and note open boundaries (Three.js WebGL2 MSAA CPU time on dense/skinned/game-loop scenes; full-engine workspace bundles; unmeasured external Windows/mobile/XR hardware).
-- Public examples use typed assets only (no raw GLB URLs, `three` or `GLTFLoader`); rendering claims come with browser evidence.
+- `@aura3d/engine/game`: `createGame`, `readAutoplayFlag`, `createAutoplayHarness`, `createSnapshotInterpolator`, `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng`, `createFlipbookAtlas`, `createGradingLut`; `/animation`: `createHumanoidAnimator`; `/audio`: `createCueBank`, `createStepSequencer`, `createToneLoop`; `@aura3d/debug`: `installSafetyNet` (`?diag=1`).
+- `@aura3d/engine`: `createFixedStepLoop`, `installQaHooks`, `createCountedRng`, `defineModelAssets`, `defineStage`, `game.platformer|racing|fallingBlocks|fighting|racketSports`, `sky.gradient`, `effects.toon`, `physics.worldAsync()`.
+- Look-dev loop (`aura3d-art-direction`): pick genre look + references -> build with typed assets -> capture & judge -> fix highest-leverage item -> stop at 7+/10.
 
 ## More
 
-- Full guide and page map: {{ORIGIN}}/llms-full.txt
-- Docs hub (every guide, agent setup and prompt recipes): {{ORIGIN}}/docs/
-- Core docs: {{ORIGIN}}/docs/api, {{ORIGIN}}/docs/assets, {{ORIGIN}}/docs/templates, {{ORIGIN}}/docs/deployment, {{ORIGIN}}/docs/claims, {{ORIGIN}}/docs/evidence
-- Comparisons & migration: {{ORIGIN}}/docs/choose-a-browser-game-engine, {{ORIGIN}}/docs/migrate-from-threejs, {{ORIGIN}}/docs/webgpu-vs-webgl2, {{ORIGIN}}/docs/migration/4-to-5, docs/migration/5-to-6.md
-- Use `?autoplay=1` to watch a game.
-- {{ORIGIN}}/docs/agent-rules · {{ORIGIN}}/docs/claude · {{ORIGIN}}/docs/cursor · {{ORIGIN}}/docs/prompt-recipes · {{ORIGIN}}/docs/build-a-browser-game-with-ai
-- {{ORIGIN}}/docs/ai-3d-model-generation-workflow · {{ORIGIN}}/docs/gltf-glb-asset-pipeline · {{ORIGIN}}/docs/3d-product-viewer-ecommerce · {{ORIGIN}}/docs/procedural-3d-modeling-typescript
-- {{ORIGIN}}/docs/browser-3d-physics-rapier · {{ORIGIN}}/docs/browser-3d-character-animation · {{ORIGIN}}/docs/browser-3d-game-architecture · {{ORIGIN}}/docs/react-3d-without-threejs · {{ORIGIN}}/docs/webgpu-worker-performance
+- Full guide & page map: {{ORIGIN}}/llms-full.txt · Docs hub: {{ORIGIN}}/docs/
+- Core: {{ORIGIN}}/docs/api · {{ORIGIN}}/docs/assets · {{ORIGIN}}/docs/templates · {{ORIGIN}}/docs/deployment · {{ORIGIN}}/docs/claims · {{ORIGIN}}/docs/evidence
+- Comparisons & migration: {{ORIGIN}}/docs/aura3d-vs-threejs · {{ORIGIN}}/docs/migrate-from-threejs · {{ORIGIN}}/docs/webgpu-vs-webgl2 · {{ORIGIN}}/docs/choose-a-browser-game-engine
+- Guides: {{ORIGIN}}/docs/agent-rules · {{ORIGIN}}/docs/claude · {{ORIGIN}}/docs/cursor · {{ORIGIN}}/docs/build-a-browser-game-with-ai · {{ORIGIN}}/docs/ai-3d-model-generation-workflow · {{ORIGIN}}/docs/gltf-glb-asset-pipeline · {{ORIGIN}}/docs/3d-product-viewer-ecommerce · {{ORIGIN}}/docs/browser-3d-physics-rapier · {{ORIGIN}}/docs/browser-3d-character-animation · {{ORIGIN}}/docs/browser-3d-game-architecture · {{ORIGIN}}/docs/react-3d-without-threejs · {{ORIGIN}}/docs/webgpu-worker-performance
 - Last updated: {{LASTMOD}}

@@ -15,7 +15,7 @@ export type { AuraPrecompileOptions } from "../agent-api/nodes/types/runtime.js"
 export type { AuraComputeIndirectDispatchInput } from "../agent-api/nodes/compute.js";
 
 // Scene graph + material/geometry classes the compiler emits (§7.2 curated list).
-export { Scene, SceneNode, Object3D, Group, Mesh, SkinnedMesh, InstancedMesh, PerspectiveCamera, OrthographicCamera, DirectionalLight, PointLight, SpotLight, Renderable } from "@aura3d/scene";
+export { Scene, SceneNode, Object3D, Group, Mesh, SkinnedMesh, InstancedMesh, PerspectiveCamera, OrthographicCamera, DirectionalLight, HemisphereLight, PointLight, SpotLight, LightShadow, DirectionalLightShadow, SpotLightShadow, PointLightShadow, Renderable } from "@aura3d/scene";
 export type { MeshOptions, Object3DOptions, RenderableDescriptor } from "@aura3d/scene";
 export { Geometry, Material, PBRMaterial, UnlitMaterial, TexturedPBRMaterial, TexturedUnlitMaterial, SkinnedLitMaterial, InstancedPBRMaterial, TextureBinding } from "@aura3d/rendering";
 export type { RenderMaterial } from "@aura3d/rendering";
@@ -92,7 +92,15 @@ export type { FramebufferCopyOptions } from "@aura3d/rendering";
 
 export type { SharedTextureSource, TextureViewOptions, AuraTextureMapping, AuraTextureMatrix } from "../agent-api/index.js";
 
-export type { ShadowView, ShadowViewMap } from "../agent-api/nodes/shadowViewer.js";
+export type {
+  ShadowPassLike,
+  ShadowPassResolverOptions,
+  ShadowPassSource,
+  ShadowView,
+  ShadowViewMap,
+  ShadowViewerWebGL2Context,
+  ShadowViewerWebGL2Options,
+} from "../agent-api/nodes/shadowViewer.js";
 
 export type {
   AuraIrradianceVolumeOptions, AuraProbeNode as AuraEnvironmentCaptureNode,

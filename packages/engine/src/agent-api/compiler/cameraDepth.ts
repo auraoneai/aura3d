@@ -1,6 +1,30 @@
 import { resolveCameraClipping } from "../RootRuntimeSupport.js";
 import type { AuraCameraSpec } from "../nodes/types.js";
-import { negotiateDepthConvention, type DepthConvention, type DepthMode } from "@aura3d/rendering";
+import type { DepthCapabilities, DepthConvention, DepthMode, DepthOptions } from "@aura3d/rendering";
+
+function negotiateDepthConvention(options: DepthOptions = {}, capabilities: DepthCapabilities): DepthConvention {
+  const requestedMode = options.mode ?? "standard";
+  if (requestedMode !== "standard" && requestedMode !== "reversed" && requestedMode !== "logarithmic") {
+    throw new RangeError(`Unsupported depth mode: ${String(requestedMode)}.`);
+  }
+  if (capabilities.clipRange !== "minus-one-to-one" && capabilities.clipRange !== "zero-to-one") {
+    throw new RangeError(`Unsupported depth clip range: ${String(capabilities.clipRange)}.`);
+  }
+  const supported = requestedMode === "standard" || capabilities[requestedMode] === true;
+  const fallbackReason = supported ? undefined : `${requestedMode} depth is unavailable in the active rendering pipeline`;
+  if (fallbackReason && options.allowFallback !== true) throw new Error(`DEPTH_MODE_UNSUPPORTED: ${fallbackReason}.`);
+  const mode = supported ? requestedMode : "standard";
+  const reversed = mode === "reversed";
+  return Object.freeze({
+    requestedMode,
+    mode,
+    clipRange: capabilities.clipRange,
+    clearValue: reversed ? 0 : 1,
+    compare: reversed ? "greater-equal" : "less-equal",
+    biasSign: reversed ? -1 : 1,
+    ...(fallbackReason ? { fallbackReason } : {})
+  });
+}
 
 /**
  * Production depth is one convention shared by the projection, the depth

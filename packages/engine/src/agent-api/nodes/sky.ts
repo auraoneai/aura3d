@@ -11,10 +11,11 @@
 import type { AuraSceneNode } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { primitives } from "./primitives.js";
-import { createDayNightSky, sunDirection, type DayNightSkyOptions } from "@aura3d/rendering";
+import type { DayNightSkyOptions } from "@aura3d/rendering";
+import { createDayNightSky, sunDirection } from "./skyDayNightPure.js";
 import type { AuraSkyCloudsOptions, AuraSkyNode, AuraSkySpec, AuraSkyStarsOptions, AuraSkySunSpec } from "../../contracts/atmosphere";
 import { lights } from "./lights.js";
-import { material } from "./material.js";
+import { material } from "./materialTslBridge.js";
 import { auraColorToHex } from "../color.js";
 
 /**

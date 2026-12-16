@@ -864,8 +864,8 @@ export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerReq
     if (failures.length) throw new AggregateError(failures, "Worker renderer cleanup failed.");
   };
   const createRenderer: WorkerRendererFactory = options.createRenderer ?? (async (target, next, configuration, signal, context) => {
-    const [{ createProductionRuntimeSceneRenderer }, { analyzeProductionBridgeEligibility }, { groups }, { normalizeCreateAppRendererOptions }, { resolveQrFlags, qrFlagsWithAnimationMixer }, actorAnimation, actorFlags, colorPolicy, shaderFailures, { createAuraRuntimeNodeRegistry }] = await Promise.all([
-      import("../compiler/renderer.js"), import("../compiler/observations.js"), import("../nodes/groups.js"), import("./rendererOptions.js"),
+    const [{ createProductionRuntimeSceneRenderer, groups }, { analyzeProductionBridgeEligibility }, { normalizeCreateAppRendererOptions }, { resolveQrFlags, qrFlagsWithAnimationMixer }, actorAnimation, actorFlags, colorPolicy, shaderFailures, { createAuraRuntimeNodeRegistry }] = await Promise.all([
+      import("../compiler/renderer.js"), import("../compiler/observations.js"), import("./rendererOptions.js"),
       import("../../contracts/flags.js"), import("./actorAnimationHandle.js"), import("../../production-runtime/actor/extensions.js"),
       import("../compiler/color.js"), import("../lazy/renderingLazy.js"), import("./runtimeNodes.js")
     ]);

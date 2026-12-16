@@ -7,6 +7,7 @@ import { removeLocalAuraAssets, rewriteBuiltAuraAssetUrls } from "./showcase-cdn
 import { assertNoGitLfsPointers, assertNotGitLfsPointer } from "./git-lfs-pointer.mjs";
 import { assertSafeAssetSegment, catalogRouteAliases, planAliasRedirects } from "../../tools/site/route-aliases.mjs";
 import { gameGuidePath } from "../../tools/site/game-guide.mjs";
+import { interactiveExamples } from "../../tools/site/interactive-examples.mjs";
 
 /*
  * Engine version is derived from the repository, not restated here.
@@ -158,6 +159,7 @@ const supersededPublicRoutes = [
   "showcase-public-platformer-presentation-proof"
 ];
 const reservedAliasRoutes = [...retiredPrototypeRoutes, ...supersededPublicRoutes, "aura-clash"];
+const exampleRoutes = interactiveExamples.map(({ slug }) => slug);
 
 
 function syncCatalogueDrivenPublicRoutes(catalog) {
@@ -267,20 +269,81 @@ function assertRequiredEngineSourceHelpers() {
 
 function writeViteConfig(tempDir) {
   const onlyRoute = process.env.AURA3D_ONLY_ROUTE?.trim();
-  const routesToBuild = onlyRoute ? publicRoutes.filter((r) => r === onlyRoute) : publicRoutes;
+  const routesToBuild = onlyRoute
+    ? publicRoutes.filter((r) => r === onlyRoute)
+    : [...publicRoutes, ...exampleRoutes];
   const routeInputs = Object.fromEntries(
     routesToBuild.map((route) => [route, path.join(repoRoot, "apps", route, "index.html")])
   );
   const retargetWorkerPath = path.join(repoRoot, "packages", "animation", "src", "pose", "retarget.worker.ts");
   const gamePackageEntry = path.join(repoRoot, "packages", "game", "src", "index.ts");
+  const browserPhysicsAccessPath = path.join(repoRoot, "packages", "engine", "src", "public", "browser-physics-access.ts");
+  const rapierInitOnDemandPath = path.join(repoRoot, "packages", "physics-rapier", "src", "rapierInit.ondemand.ts");
+  const leanLanesEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "feel", "bindFeelSound.ts");
+  const materialFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "material.ts");
+  const materialPurePresetsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "materialPurePresets.ts");
+  const instancesPureEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instances.ts");
+  const instancedMeshEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instancedMesh.ts");
 
   const configPath = path.join(tempDir, "vite.config.mjs");
   writeFileSync(
     configPath,
-    `import rootConfig, { createSourceWorkerEntryPlugin } from ${JSON.stringify(rootViteConfig)};
+    `import fs from "node:fs";
+import path from "node:path";
+import rootConfig, { createSourceWorkerEntryPlugin } from ${JSON.stringify(rootViteConfig)};
 
+const repoRootDir = ${JSON.stringify(repoRoot.replaceAll("\\", "/"))};
 const rootAliases = Array.isArray(rootConfig.resolve?.alias) ? rootConfig.resolve.alias : [];
 const retargetWorkerTarget = ${JSON.stringify(retargetWorkerPath)};
+const browserPhysicsAccessTarget = ${JSON.stringify(browserPhysicsAccessPath)};
+const rapierInitOnDemandTarget = ${JSON.stringify(rapierInitOnDemandPath)};
+const materialFullTarget = ${JSON.stringify(materialFullEntry)};
+const materialPurePresetsTarget = ${JSON.stringify(materialPurePresetsEntry)};
+const instancesPureTarget = ${JSON.stringify(instancesPureEntry)};
+const instancedMeshTarget = ${JSON.stringify(instancedMeshEntry)};
+const VIRTUAL_PURE_MAT = "\\0aura3d-pure-material-presets";
+const VIRTUAL_FULL_MAT = "\\0aura3d-full-material-bridge";
+
+// Build exact moduleSideEffects predicate from workspace packages/*/package.json#sideEffects
+// so Rollup tree-shakes monorepo source aliases identically to published npm packages.
+const workspaceSideEffects = new Map();
+for (const dir of fs.readdirSync(path.join(repoRootDir, "packages"))) {
+  const pkgFile = path.join(repoRootDir, "packages", dir, "package.json");
+  if (!fs.existsSync(pkgFile)) continue;
+  const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
+  const se = pkg.sideEffects;
+  if (se === false) {
+    workspaceSideEffects.set(dir, () => false);
+  } else if (Array.isArray(se)) {
+    const matchers = se.map((pattern) => {
+      const cleaned = pattern.replace(/^\\.\\//, "");
+      if (cleaned.startsWith("*")) {
+        const suffix = cleaned.slice(1);
+        return (rel) => rel.endsWith(suffix);
+      }
+      const regex = new RegExp(
+        "^" + cleaned.replace(/[.+^$()|[\\]\\\\]/g, "\\\\$&").replace(/\\*\\*\\//g, "(?:.*/)?").replace(/\\*/g, "[^/]*") + "$"
+      );
+      return (rel) => regex.test(rel);
+    });
+    workspaceSideEffects.set(dir, (rel) => matchers.some((fn) => fn(rel)));
+  }
+}
+
+function moduleSideEffects(rawId) {
+  if (rawId === VIRTUAL_PURE_MAT || rawId === VIRTUAL_FULL_MAT) return true;
+  const id = rawId.replaceAll("\\\\", "/").split("?")[0];
+  if (id.endsWith(".css")) return true;
+  const prefix = repoRootDir + "/packages/";
+  if (!id.startsWith(prefix)) return true;
+  const rest = id.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return true;
+  const pkgName = rest.slice(0, slash);
+  const rel = rest.slice(slash + 1);
+  const predicate = workspaceSideEffects.get(pkgName);
+  return predicate ? predicate(rel) : true;
+}
 
 function resolveRetargetWorker() {
   return {
@@ -297,20 +360,106 @@ function resolveRetargetWorker() {
   };
 }
 
+const routeEntryFiles = new Set(${JSON.stringify(
+  routesToBuild.flatMap((route) => [
+    path.join(repoRoot, "apps", route, "src", "main.ts").replaceAll("\\", "/"),
+    path.join(repoRoot, "apps", route, "main.ts").replaceAll("\\", "/")
+  ])
+)});
+
+function resolveLeanBrowserRuntime() {
+  return {
+    name: "aura3d-lean-browser-runtime",
+    enforce: "pre",
+    resolveId(id, importer) {
+      if (id === VIRTUAL_PURE_MAT) return { id: VIRTUAL_PURE_MAT, moduleSideEffects: true };
+      if (id === VIRTUAL_FULL_MAT) return { id: VIRTUAL_FULL_MAT, moduleSideEffects: true };
+      const norm = id.replaceAll("\\\\", "/");
+      const impNorm = importer ? importer.replaceAll("\\\\", "/") : "";
+      if (
+        norm.endsWith("/nodes/shims/instances.js") ||
+        norm.endsWith("/nodes/shims/instances.ts")
+      ) {
+        return instancesPureTarget;
+      }
+      if (
+        norm.endsWith("/legacy-physics-access.js") ||
+        norm.endsWith("/legacy-physics-access.ts") ||
+        norm === "#aura3d/legacy-physics-access"
+      ) {
+        return browserPhysicsAccessTarget;
+      }
+      if (
+        !norm.includes("rapierInit.ondemand") &&
+        (norm.endsWith("/rapierInit.js") ||
+          norm.endsWith("/rapierInit.ts") ||
+          norm === "./rapierInit" ||
+          norm === "./rapierInit.js" ||
+          norm === "#aura3d/rapier-init") &&
+        (norm.includes("physics-rapier") || impNorm.includes("packages/physics-rapier/"))
+      ) {
+        return rapierInitOnDemandTarget;
+      }
+      return null;
+    },
+    load(id) {
+      if (id === VIRTUAL_PURE_MAT) {
+        return "import { installPureMaterialPresetsBridge } from " + JSON.stringify(materialPurePresetsTarget) + ";\\ninstallPureMaterialPresetsBridge();\\n";
+      }
+      if (id === VIRTUAL_FULL_MAT) {
+        return "import { installFullMaterialBridge } from " + JSON.stringify(materialFullTarget) + ";\\ninstallFullMaterialBridge();\\n";
+      }
+      return null;
+    },
+    transform(code, id) {
+      const norm = id.replaceAll("\\\\", "/").split("?")[0];
+      if (routeEntryFiles.has(norm)) {
+        return {
+          code: "import " + JSON.stringify(VIRTUAL_PURE_MAT) + ";\\n" + code,
+          map: null
+        };
+      }
+      if ((norm.includes("/apps/") || norm.includes("/examples/")) && /\\bmaterial(?:Factory)?\\.node\\s*\\(/.test(code)) {
+        return {
+          code: "import " + JSON.stringify(VIRTUAL_FULL_MAT) + ";\\n" + code,
+          map: null
+        };
+      }
+      if ((norm.includes("/apps/") || norm.includes("/examples/")) && /\\binstances\\.mesh\\s*\\(/.test(code)) {
+        return {
+          code: "import " + JSON.stringify(instancedMeshTarget) + ";\\n" + code,
+          map: null
+        };
+      }
+      return null;
+    }
+  };
+}
+
+const SKIP_MODULEPRELOAD_RE = /(?:^|\\/)(?:aura-rapier|aura-draco|aura-ktx2|render\\.worker|retarget\\.worker|zstd\\.worker|DeferredPipeline|MeshletPipeline|VisibilityBufferPipeline|ColladaLoader|ScientificFormatLoaders|GaussianSplatLoader|EXRLoader|softboxEmbedded|neutralEmbedded|rapier|WebGPUDevice|WebGL2Device)-/;
+
 export default {
   root: ${JSON.stringify(repoRoot)},
   publicDir: false,
   base: "/",
-  plugins: [resolveRetargetWorker(), createSourceWorkerEntryPlugin()],
+  plugins: [resolveRetargetWorker(), resolveLeanBrowserRuntime(), createSourceWorkerEntryPlugin()],
   // K4: the render worker (createWorkerRendererWorker, \`?worker=1\`) is a module
-  // worker with dynamic imports, so workers are emitted as ES modules. It is
-  // only fetched when a page constructs it; default pages never do.
+  // worker with dynamic imports, so workers are emitted as ES modules. Inline
+  // dynamic imports inside the worker bundle so it never emits duplicate
+  // WebGPUDevice / WebGL2Device chunks alongside the main app chunks.
   worker: {
     format: "es",
-    plugins: () => [resolveRetargetWorker(), createSourceWorkerEntryPlugin()]
+    plugins: () => [resolveRetargetWorker(), resolveLeanBrowserRuntime(), createSourceWorkerEntryPlugin()],
+    rollupOptions: {
+      treeshake: { moduleSideEffects },
+      output: {
+        inlineDynamicImports: true
+      }
+    }
   },
   resolve: {
     alias: [
+      { find: /^@aura3d\\/engine\\/lanes$/, replacement: ${JSON.stringify(leanLanesEntry)} },
       { find: /^@aura3d\\/engine\\/game\\/art$/, replacement: ${JSON.stringify(path.join(repoRoot, "packages", "game", "src", "art", "index.ts"))} },
       { find: /^@aura3d\\/engine\\/game\\/capture$/, replacement: ${JSON.stringify(path.join(repoRoot, "packages", "game", "src", "capture", "index.ts"))} },
       { find: /^@aura3d\\/engine\\/game\\/util$/, replacement: ${JSON.stringify(path.join(repoRoot, "packages", "game", "src", "util", "index.ts"))} },
@@ -329,8 +478,29 @@ export default {
     emptyOutDir: false,
     sourcemap: true,
     chunkSizeWarningLimit: 1800,
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        return deps.filter((dep) => !SKIP_MODULEPRELOAD_RE.test(dep));
+      }
+    },
     rollupOptions: {
-      input: ${JSON.stringify(routeInputs, null, 6)}
+      input: ${JSON.stringify(routeInputs, null, 6)},
+      treeshake: { moduleSideEffects },
+      output: {
+        manualChunks(rawId) {
+          const id = rawId.replaceAll("\\\\", "/");
+          if (id.includes("@dimforge/rapier3d-compat")) {
+            return "aura-rapier";
+          }
+          if (id.includes("/packages/assets/vendor/draco") || id.includes("/draco3d/")) {
+            return "aura-draco";
+          }
+          if (id.includes("/packages/assets/vendor/basis")) {
+            return "aura-ktx2";
+          }
+          return undefined;
+        }
+      }
     }
   },
   optimizeDeps: {
@@ -598,6 +768,108 @@ function ensureBuiltRouteFavicons(onlyRoute) {
     }
     writeFileSync(builtHtml, withFavicon, "utf8");
   }
+}
+
+const HERO_GLB_PRIMARY_RE = /(?:coupe|character|heroPrince|base\.glb|j1\.glb|player|courier|protagonist|striker|kart|racer|avatar)/i;
+const HERO_GLB_SECONDARY_RE = /(?:hero|robot|demonSentry|demonFootman|boss|car|truck|ship|mech|table|ball)/i;
+const HERO_GLB_LOW_PRIORITY_RE = /(?:fern|flower|mushroom|boulder|rock|grass|bush|pebble|debris|clump|prop|banner|torch|hut|shrine|tree|spire|gate|club|bow|spear|deer|peacock|eagle|sage)/i;
+
+/**
+ * Inspect each built route's own entry JS for its primary hero `.glb` (capped at
+ * 2 so large prop manifests never trigger preload storms) and primary `.hdr`
+ * environment, then inject `<link rel="preload" as="fetch" href="..." crossorigin>`
+ * into `<head>` so the browser fetches hero binary payloads in parallel with JS.
+ */
+function injectHeroAssetPreloads(onlyRoute, outDir = distDir) {
+  const routes = onlyRoute ? [onlyRoute] : [...publicRoutes, ...exampleRoutes];
+  let injectedRoutes = 0;
+  let totalTags = 0;
+
+  for (const route of routes) {
+    const htmlPath = path.join(outDir, "apps", route, "index.html");
+    if (!existsSync(htmlPath)) continue;
+    const rawHtml = readFileSync(htmlPath, "utf8");
+    // Remove any previously injected preload tags for idempotent rebuilds.
+    const html = rawHtml.replace(/\s*<link\b[^>]*\bdata-aura-preload=["']1["'][^>]*>/gi, "");
+
+    const scriptMatch = html.match(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["'](\/assets\/[^"']+)["']/i);
+    if (!scriptMatch) continue;
+    const entryFile = path.join(outDir, scriptMatch[1].slice(1).split(/[?#]/, 1)[0]);
+    if (!existsSync(entryFile)) continue;
+    const entryJs = readFileSync(entryFile, "utf8");
+
+    const glbCandidates = [];
+    const seenGlb = new Set();
+    for (const m of entryJs.matchAll(/["'](\/(?:models|aura-assets)\/[A-Za-z0-9_.\-/]+\.glb(?:\?[A-Za-z0-9_=&.\-]+)?)["']/g)) {
+      const url = m[1];
+      if (seenGlb.has(url)) continue;
+      seenGlb.add(url);
+      const diskPath = path.join(outDir, url.slice(1).split(/[?#]/, 1)[0]);
+      if (!existsSync(diskPath)) continue;
+      glbCandidates.push({ url, index: glbCandidates.length, offset: m.index ?? 0 });
+    }
+
+    const hdrCandidates = [];
+    const seenHdr = new Set();
+    for (const m of entryJs.matchAll(/["'](\/(?:hdri|aura-environments|aura-assets)\/[A-Za-z0-9_.\-/]+\.hdr(?:\?[A-Za-z0-9_=&.\-]+)?)["']/g)) {
+      const url = m[1];
+      if (seenHdr.has(url)) continue;
+      seenHdr.add(url);
+      const diskPath = path.join(outDir, url.slice(1).split(/[?#]/, 1)[0]);
+      if (!existsSync(diskPath)) continue;
+      hdrCandidates.push(url);
+    }
+
+    // For large multi-asset manifests (> 4 GLBs), only preload assets whose key
+    // is actually referenced as a member/string in the entry bundle (avoids
+    // preloading unused manifest entries like ebArcherHero that Chrome warns on).
+    const activeGlbs = glbCandidates.length > 4
+      ? glbCandidates.filter((cand) => {
+          const prefix = entryJs.slice(Math.max(0, cand.offset - 160), cand.offset);
+          const keyMatch = prefix.match(/([A-Za-z_$][A-Za-z0-9_$]{2,})\s*:\s*\{[^{}]*$/);
+          if (!keyMatch) return true;
+          const key = keyMatch[1];
+          return new RegExp(`(?:\\.|["'])${key}(?:["']|\\b(?![.:]))`).test(entryJs);
+        })
+      : glbCandidates;
+
+    const scoredGlbs = (activeGlbs.length > 0 ? activeGlbs : glbCandidates).map((cand) => {
+      let score = 0;
+      if (HERO_GLB_PRIMARY_RE.test(cand.url)) score += 100;
+      else if (HERO_GLB_SECONDARY_RE.test(cand.url)) score += 30;
+      if (glbCandidates.length > 4 && HERO_GLB_LOW_PRIORITY_RE.test(cand.url)) score -= 50;
+      return { ...cand, score };
+    });
+    scoredGlbs.sort((a, b) => (b.score - a.score) || (a.index - b.index));
+
+    const selectedUrls = [
+      ...scoredGlbs.slice(0, 2).map((c) => c.url),
+      ...hdrCandidates.slice(0, 1)
+    ];
+    if (selectedUrls.length === 0) continue;
+
+    const tags = selectedUrls
+      .map((url) => `    <link rel="preload" as="fetch" href="${url}" crossorigin data-aura-preload="1">`)
+      .join("\n");
+
+    let updated = html;
+    if (/<link\b[^>]*\brel=["']icon["'][^>]*>/i.test(updated)) {
+      updated = updated.replace(/(<link\b[^>]*\brel=["']icon["'][^>]*>)/i, `$1\n${tags}`);
+    } else if (/<meta\s+charset=[^>]+>/i.test(updated)) {
+      updated = updated.replace(/(<meta\s+charset=[^>]+>)/i, `$1\n${tags}`);
+    } else if (/<head>/i.test(updated)) {
+      updated = updated.replace(/<head>/i, `<head>\n${tags}`);
+    } else {
+      continue;
+    }
+
+    if (updated !== rawHtml) {
+      writeFileSync(htmlPath, updated, "utf8");
+    }
+    injectedRoutes += 1;
+    totalTags += selectedUrls.length;
+  }
+  console.log(`Injected ${totalTags} hero <link rel="preload" as="fetch"> tags across ${injectedRoutes} routes.`);
 }
 
 function copyAuraAssets(onlyRoute) {
@@ -884,7 +1156,16 @@ export function main() {
     } else if (!onlyRoute || !existsSync(path.join(distDir, "aura-assets"))) {
       copyAuraAssets(onlyRoute);
     }
+    injectHeroAssetPreloads(onlyRoute, distDir);
     assertBuiltRoutes(onlyRoute, distDir, catalog);
+    if (onlyRoute === undefined) {
+      for (const route of exampleRoutes) {
+        const builtHtml = path.join(distDir, "apps", route, "index.html");
+        if (!existsSync(builtHtml)) {
+          throw new Error(`interactive example route did not build: ${builtHtml}`);
+        }
+      }
+    }
     let aliases;
     if (!onlyRoute) {
       aliases = buildCatalogRouteAliases({ catalog, routes: publicRoutes, reservedRoutes: reservedAliasRoutes, rootDir: repoRoot, outDir: distDir });

@@ -10,5 +10,5 @@ export const assets = defineAuraAssets({
   j6: {type:"model",format:"glb",url:"/models/relay-workcell/j6.glb",hash:"sha256-312131c871dd961c1f6531f0aaba5e042fbcfcd9f2bf6cc36a53da018993e6ac"},
   jawL: {type:"model",format:"glb",url:"/models/relay-workcell/jaw-l.glb",hash:"sha256-51df5f7426d3a6c62724435f4ffc7cbf0787938a10444908452aa9a2000a7952"},
   jawR: {type:"model",format:"glb",url:"/models/relay-workcell/jaw-r.glb",hash:"sha256-7ea36855dd7d18b9f47fb4cfdeae3f6ddec5985b36bdf738695e94dc2929773e"},
-  studio: {type:"texture",format:"hdr",url:"/hdri/studio_small_08_1k.hdr",hash:"sha256-f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba"}
+  studio: {type:"texture",format:"hdr",url:"/hdri/studio_small_08_1k.hdr",hash:"sha256-f2771eb35bf2f6e336610ada126aec58771f7d6f49bd0bb398f3dd3a72cc0ffa"}
 } as const);

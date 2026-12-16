@@ -319,8 +319,7 @@ describe("upgradeCustomMaterialTextures — asset refs on custom materials (R-26
     [{ textured: true }, /authored texture maps/],
     [{ alphaMask: true }, /alpha coverage/],
     [{ alphaBlend: true }, /alpha coverage/],
-    [{ duplicateMaterialNames: true }, /single authored material slot/],
-    [{ eight: true }, /JOINTS_1\/WEIGHTS_1/]
+    [{ duplicateMaterialNames: true }, /single authored material slot/]
   ])("rejects an unsafe model replacement before calling the material factory (%o)", async (options, reason) => {
     const document = animatedSkinDocument(options);
     stubSkinModel(document);
@@ -331,6 +330,27 @@ describe("upgradeCustomMaterialTextures — asset refs on custom materials (R-26
       customMaterialFactory: factory
     })).rejects.toThrow(reason);
     expect(factory).not.toHaveBeenCalled();
+  });
+
+  it("admits an eight-influence (JOINTS_1/WEIGHTS_1) skinned model with a certified custom material", async () => {
+    const document = animatedSkinDocument({ eight: true });
+    stubSkinModel(document);
+    const factory = vi.fn(() => createCustomShaderMaterial(publicMaterial.node({ graph: skinGraph }).custom!));
+    const actor = await createTypedGLBActor({
+      asset: skinAsset(document), id: "eight-influence-skin", width: 64, height: 64,
+      imageDecoder: async () => ({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) }),
+      customMaterialFactory: factory
+    });
+    try {
+      expect(factory).toHaveBeenCalledTimes(1);
+      const items = actor.collectRenderItems();
+      expect(items.length).toBeGreaterThan(0);
+      expect(items[0]!.skinning?.extraInfluences).toBe(true);
+      expect(items[0]!.geometry.vertexBuffer.format.hasAttribute("joints1")).toBe(true);
+      expect(items[0]!.geometry.vertexBuffer.format.hasAttribute("weights1")).toBe(true);
+    } finally {
+      actor.dispose();
+    }
   });
 
   it("rejects an unskinned textured whole-model shader that does not sample the authored map, and disposes it", async () => {

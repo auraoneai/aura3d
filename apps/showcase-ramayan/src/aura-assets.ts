@@ -38,18 +38,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebArcherHero": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebArcherHero.25131cc7.glb",
-    hash: "sha256-25131cc7a1c1a7c391dfce866e0522d52cc5aecbfbf9a0cae82934ee13487ca7",
+    url: "/aura-assets/ebArcherHero.2530917c.glb",
+    hash: "sha256-2530917c8a228ee0c41e1b2f5a9d5eec8b453d083e8e14bd9ee65f8712c7634a",
     integrity: {
       "version": 1,
-      "digest": "sha256-25131cc7a1c1a7c391dfce866e0522d52cc5aecbfbf9a0cae82934ee13487ca7"
+      "digest": "sha256-2530917c8a228ee0c41e1b2f5a9d5eec8b453d083e8e14bd9ee65f8712c7634a"
     },
     bounds: [
       0.939,
       0.999,
       0.215
     ],
-    sizeBytes: 4226104,
+    sizeBytes: 1018916,
     metadata: {
       "materials": [
         "material-0"
@@ -356,7 +356,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebArcherHero.glb",
-      "outputPath": "public/aura-assets/ebArcherHero.25131cc7.glb",
+      "outputPath": "public/aura-assets/ebArcherHero.2530917c.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -446,18 +446,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebAshFiendBoss": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebAshFiendBoss.5ca5b74d.glb",
-    hash: "sha256-5ca5b74d76a2b1d885cad8288c2a77673401e14eabfb95fb56a0c7619cc94c72",
+    url: "/aura-assets/ebAshFiendBoss.a99a64b6.glb",
+    hash: "sha256-a99a64b6193f018b761b3703a73dc8b09b3ee43877bdc23ed1917524c42723ad",
     integrity: {
       "version": 1,
-      "digest": "sha256-5ca5b74d76a2b1d885cad8288c2a77673401e14eabfb95fb56a0c7619cc94c72"
+      "digest": "sha256-a99a64b6193f018b761b3703a73dc8b09b3ee43877bdc23ed1917524c42723ad"
     },
     bounds: [
       0.997,
       0.992,
       0.243
     ],
-    sizeBytes: 4546364,
+    sizeBytes: 1091360,
     metadata: {
       "materials": [
         "material-0"
@@ -682,7 +682,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebAshFiendBoss.glb",
-      "outputPath": "public/aura-assets/ebAshFiendBoss.5ca5b74d.glb",
+      "outputPath": "public/aura-assets/ebAshFiendBoss.a99a64b6.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -778,18 +778,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebBanyanTree": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebBanyanTree.43d0acf9.glb",
-    hash: "sha256-43d0acf90f39422415d6014cf74d5a8963a118cbb6fa01c1dd55f1f1911af917",
+    url: "/aura-assets/ebBanyanTree.24b8411e.glb",
+    hash: "sha256-24b8411e224a89da62d0ad6d16c3b8be8ee6e6188a32bff03e62efff9a422439",
     integrity: {
       "version": 1,
-      "digest": "sha256-43d0acf90f39422415d6014cf74d5a8963a118cbb6fa01c1dd55f1f1911af917"
+      "digest": "sha256-24b8411e224a89da62d0ad6d16c3b8be8ee6e6188a32bff03e62efff9a422439"
     },
     bounds: [
       9.941,
       9.4,
       9.717
     ],
-    sizeBytes: 3305036,
+    sizeBytes: 798416,
     metadata: {
       "materials": [
         "material-0"
@@ -855,7 +855,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebBanyanTree.glb",
-      "outputPath": "public/aura-assets/ebBanyanTree.43d0acf9.glb",
+      "outputPath": "public/aura-assets/ebBanyanTree.24b8411e.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -916,18 +916,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebDemonSentry": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebDemonSentry.f924967e.glb",
-    hash: "sha256-f924967e5e2a7556ad2570b32ac3fe235ca3d8f7bf34c7b2d2bb95a88232916a",
+    url: "/aura-assets/ebDemonSentry.d8ae3e60.glb",
+    hash: "sha256-d8ae3e60375f51958caea8448157d8c36af38e8eba1ca251abad0d4bc35a0407",
     integrity: {
       "version": 1,
-      "digest": "sha256-f924967e5e2a7556ad2570b32ac3fe235ca3d8f7bf34c7b2d2bb95a88232916a"
+      "digest": "sha256-d8ae3e60375f51958caea8448157d8c36af38e8eba1ca251abad0d4bc35a0407"
     },
     bounds: [
       0.994,
       0.993,
       0.249
     ],
-    sizeBytes: 3096900,
+    sizeBytes: 1039688,
     metadata: {
       "materials": [
         "material-0"
@@ -1160,7 +1160,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebDemonSentry.glb",
-      "outputPath": "public/aura-assets/ebDemonSentry.f924967e.glb",
+      "outputPath": "public/aura-assets/ebDemonSentry.d8ae3e60.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1244,18 +1244,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebElderSage": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebElderSage.cd524c03.glb",
-    hash: "sha256-cd524c03037af91c4b35d5ed9583279025e755cfc0b1daa8bff9524c5175f77c",
+    url: "/aura-assets/ebElderSage.ecb2ae7a.glb",
+    hash: "sha256-ecb2ae7a30653181ebd587a6056d0b71852246e8aefb85919098d4bf01970e1d",
     integrity: {
       "version": 1,
-      "digest": "sha256-cd524c03037af91c4b35d5ed9583279025e755cfc0b1daa8bff9524c5175f77c"
+      "digest": "sha256-ecb2ae7a30653181ebd587a6056d0b71852246e8aefb85919098d4bf01970e1d"
     },
     bounds: [
       0.972,
       1.001,
       0.203
     ],
-    sizeBytes: 2733116,
+    sizeBytes: 1003612,
     metadata: {
       "materials": [
         "material-0"
@@ -1418,7 +1418,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebElderSage.glb",
-      "outputPath": "public/aura-assets/ebElderSage.cd524c03.glb",
+      "outputPath": "public/aura-assets/ebElderSage.ecb2ae7a.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -1511,18 +1511,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebPeacock": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebPeacock.ae9a91d2.glb",
-    hash: "sha256-ae9a91d2ce93a8920579eae85415edc16d38850f0ebc002d4c8536fc95628c33",
+    url: "/aura-assets/ebPeacock.f6214b20.glb",
+    hash: "sha256-f6214b201d7b134990605a56337011793fa4ab0dd01763a9c15ce07ad43836d1",
     integrity: {
       "version": 1,
-      "digest": "sha256-ae9a91d2ce93a8920579eae85415edc16d38850f0ebc002d4c8536fc95628c33"
+      "digest": "sha256-f6214b201d7b134990605a56337011793fa4ab0dd01763a9c15ce07ad43836d1"
     },
     bounds: [
       0.426,
       0.871,
       0.963
     ],
-    sizeBytes: 3445120,
+    sizeBytes: 1231352,
     metadata: {
       "materials": [
         "material-0"
@@ -1767,7 +1767,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebPeacock.glb",
-      "outputPath": "public/aura-assets/ebPeacock.ae9a91d2.glb",
+      "outputPath": "public/aura-assets/ebPeacock.f6214b20.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2039,18 +2039,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebSpottedDeer": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebSpottedDeer.dd4285dc.glb",
-    hash: "sha256-dd4285dce39c57a9ecf10c6f6bfec4df1f2382ca43ecb8fd6a2ef9816075badb",
+    url: "/aura-assets/ebSpottedDeer.dd318982.glb",
+    hash: "sha256-dd318982ae609ad0b081fd100533bbcc046dfdd18eb3c7ee19ded24645666705",
     integrity: {
       "version": 1,
-      "digest": "sha256-dd4285dce39c57a9ecf10c6f6bfec4df1f2382ca43ecb8fd6a2ef9816075badb"
+      "digest": "sha256-dd318982ae609ad0b081fd100533bbcc046dfdd18eb3c7ee19ded24645666705"
     },
     bounds: [
       0.301,
       0.996,
       0.777
     ],
-    sizeBytes: 2707304,
+    sizeBytes: 924708,
     metadata: {
       "materials": [
         "material-0"
@@ -2272,7 +2272,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebSpottedDeer.glb",
-      "outputPath": "public/aura-assets/ebSpottedDeer.dd4285dc.glb",
+      "outputPath": "public/aura-assets/ebSpottedDeer.dd318982.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2367,18 +2367,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebSunEagle": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebSunEagle.79ae52fb.glb",
-    hash: "sha256-79ae52fbd0d5abf9d38b72e5eeb61292d9474252458dd33ffc9394ceb6d592d1",
+    url: "/aura-assets/ebSunEagle.05512308.glb",
+    hash: "sha256-055123080989d66a8f770d90971b54805b83c6e33379bef58afd8b28812f32e9",
     integrity: {
       "version": 1,
-      "digest": "sha256-79ae52fbd0d5abf9d38b72e5eeb61292d9474252458dd33ffc9394ceb6d592d1"
+      "digest": "sha256-055123080989d66a8f770d90971b54805b83c6e33379bef58afd8b28812f32e9"
     },
     bounds: [
       9.4,
       4.958,
       1.807
     ],
-    sizeBytes: 3807648,
+    sizeBytes: 622444,
     metadata: {
       "materials": [
         "material-0"
@@ -2444,7 +2444,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebSunEagle.glb",
-      "outputPath": "public/aura-assets/ebSunEagle.79ae52fb.glb",
+      "outputPath": "public/aura-assets/ebSunEagle.05512308.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2505,18 +2505,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "ebWarClub": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/ebWarClub.4f85605f.glb",
-    hash: "sha256-4f85605fd517571bb618b11cd8b29ca3c7a5ca1cf1459f968081e8a023362635",
+    url: "/aura-assets/ebWarClub.6b10ddf6.glb",
+    hash: "sha256-6b10ddf63c89b75e1bcae86c44dacb1943921da4b5a3c8bca02c0c333e8ebc43",
     integrity: {
       "version": 1,
-      "digest": "sha256-4f85605fd517571bb618b11cd8b29ca3c7a5ca1cf1459f968081e8a023362635"
+      "digest": "sha256-6b10ddf63c89b75e1bcae86c44dacb1943921da4b5a3c8bca02c0c333e8ebc43"
     },
     bounds: [
       0.87,
       2.35,
       0.844
     ],
-    sizeBytes: 3528180,
+    sizeBytes: 416312,
     metadata: {
       "materials": [
         "material-0"
@@ -2582,7 +2582,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/ebWarClub.glb",
-      "outputPath": "public/aura-assets/ebWarClub.4f85605f.glb",
+      "outputPath": "public/aura-assets/ebWarClub.6b10ddf6.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2643,18 +2643,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmBannerTorch": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmBannerTorch.8742343f.glb",
-    hash: "sha256-8742343f53577648f3539f0f4e00aa410fdd4d3923ea33ea95f76c7ca6af687f",
+    url: "/aura-assets/rmBannerTorch.f8b2a0b6.glb",
+    hash: "sha256-f8b2a0b64be0994be286b35c7b531cbc1e9277e3f09dda66058fb1e1ae60f2ee",
     integrity: {
       "version": 1,
-      "digest": "sha256-8742343f53577648f3539f0f4e00aa410fdd4d3923ea33ea95f76c7ca6af687f"
+      "digest": "sha256-f8b2a0b64be0994be286b35c7b531cbc1e9277e3f09dda66058fb1e1ae60f2ee"
     },
     bounds: [
       2.271,
       4.2,
       0.854
     ],
-    sizeBytes: 2402780,
+    sizeBytes: 454268,
     metadata: {
       "materials": [
         "material-0"
@@ -2720,7 +2720,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmBannerTorch.glb",
-      "outputPath": "public/aura-assets/rmBannerTorch.8742343f.glb",
+      "outputPath": "public/aura-assets/rmBannerTorch.f8b2a0b6.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -2919,18 +2919,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmDemonFootman": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmDemonFootman.d34df6ed.glb",
-    hash: "sha256-d34df6edb2b68dd52561f03bc5dcb560513c0ffeb4ae34b22dd718b7a8b7bec6",
+    url: "/aura-assets/rmDemonFootman.fb3d67ea.glb",
+    hash: "sha256-fb3d67ea1488e3313a96d78e71dfc99baca54adb3d0cf58bcc95b5e4fff505a0",
     integrity: {
       "version": 1,
-      "digest": "sha256-d34df6edb2b68dd52561f03bc5dcb560513c0ffeb4ae34b22dd718b7a8b7bec6"
+      "digest": "sha256-fb3d67ea1488e3313a96d78e71dfc99baca54adb3d0cf58bcc95b5e4fff505a0"
     },
     bounds: [
       1,
       0.99,
       0.269
     ],
-    sizeBytes: 3575488,
+    sizeBytes: 1059484,
     metadata: {
       "materials": [
         "material-0"
@@ -3259,7 +3259,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmDemonFootman.glb",
-      "outputPath": "public/aura-assets/rmDemonFootman.d34df6ed.glb",
+      "outputPath": "public/aura-assets/rmDemonFootman.fb3d67ea.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3505,18 +3505,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmFernClump": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmFernClump.4038bdb4.glb",
-    hash: "sha256-4038bdb4018f1f8cc898deaaa4e94c80f348f0212f77c13c08c91a95be411c74",
+    url: "/aura-assets/rmFernClump.59742375.glb",
+    hash: "sha256-5974237542ab38c5c1e232eb48ef6fd606f231dc0ef5915fd5bc4281dc1f7894",
     integrity: {
       "version": 1,
-      "digest": "sha256-4038bdb4018f1f8cc898deaaa4e94c80f348f0212f77c13c08c91a95be411c74"
+      "digest": "sha256-5974237542ab38c5c1e232eb48ef6fd606f231dc0ef5915fd5bc4281dc1f7894"
     },
     bounds: [
       1.083,
       0.9,
       1.043
     ],
-    sizeBytes: 2456364,
+    sizeBytes: 900132,
     metadata: {
       "materials": [
         "material-0"
@@ -3582,7 +3582,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmFernClump.glb",
-      "outputPath": "public/aura-assets/rmFernClump.4038bdb4.glb",
+      "outputPath": "public/aura-assets/rmFernClump.59742375.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -3643,18 +3643,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmForestHut": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmForestHut.4381b417.glb",
-    hash: "sha256-4381b41736e5b7e05173a6e4fe042651112952a8c66ff64482f78146d97f61ac",
+    url: "/aura-assets/rmForestHut.9d39c2dc.glb",
+    hash: "sha256-9d39c2dc7b64689a78a2c2bb7ef9f7523700dd5a1ee6eb9e2614853abc12c9a5",
     integrity: {
       "version": 1,
-      "digest": "sha256-4381b41736e5b7e05173a6e4fe042651112952a8c66ff64482f78146d97f61ac"
+      "digest": "sha256-9d39c2dc7b64689a78a2c2bb7ef9f7523700dd5a1ee6eb9e2614853abc12c9a5"
     },
     bounds: [
       5.273,
       5.2,
       5.065
     ],
-    sizeBytes: 2334392,
+    sizeBytes: 655120,
     metadata: {
       "materials": [
         "material-0"
@@ -3720,7 +3720,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmForestHut.glb",
-      "outputPath": "public/aura-assets/rmForestHut.4381b417.glb",
+      "outputPath": "public/aura-assets/rmForestHut.9d39c2dc.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -4001,18 +4001,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmGoldenDeer": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmGoldenDeer.d1e2db5c.glb",
-    hash: "sha256-d1e2db5c3786b76ab5efc13105b56c44de067a6ae0a1141506d02d8c9769f99d",
+    url: "/aura-assets/rmGoldenDeer.a7f30d96.glb",
+    hash: "sha256-a7f30d9635948e42acdd10e8e74340634e1489cdb48341c82b4d5206f484d7aa",
     integrity: {
       "version": 1,
-      "digest": "sha256-d1e2db5c3786b76ab5efc13105b56c44de067a6ae0a1141506d02d8c9769f99d"
+      "digest": "sha256-a7f30d9635948e42acdd10e8e74340634e1489cdb48341c82b4d5206f484d7aa"
     },
     bounds: [
       0.378,
       0.99,
       0.823
     ],
-    sizeBytes: 2940252,
+    sizeBytes: 978412,
     metadata: {
       "materials": [
         "material-0"
@@ -4273,7 +4273,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmGoldenDeer.glb",
-      "outputPath": "public/aura-assets/rmGoldenDeer.d1e2db5c.glb",
+      "outputPath": "public/aura-assets/rmGoldenDeer.a7f30d96.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -4381,18 +4381,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmHearthAltar": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmHearthAltar.a3e322b6.glb",
-    hash: "sha256-a3e322b6fbe0598159605cc605afb3b27238221377608f1244a5ef3a09dbc714",
+    url: "/aura-assets/rmHearthAltar.7be435ba.glb",
+    hash: "sha256-7be435baec125c4a8ee810c02f9c4fb5027047d56855bc7401b50d0d6155a3be",
     integrity: {
       "version": 1,
-      "digest": "sha256-a3e322b6fbe0598159605cc605afb3b27238221377608f1244a5ef3a09dbc714"
+      "digest": "sha256-7be435baec125c4a8ee810c02f9c4fb5027047d56855bc7401b50d0d6155a3be"
     },
     bounds: [
       1.749,
       1.45,
       1.665
     ],
-    sizeBytes: 2967276,
+    sizeBytes: 725052,
     metadata: {
       "materials": [
         "material-0"
@@ -4458,7 +4458,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmHearthAltar.glb",
-      "outputPath": "public/aura-assets/rmHearthAltar.a3e322b6.glb",
+      "outputPath": "public/aura-assets/rmHearthAltar.7be435ba.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -4519,18 +4519,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmHeroPrince": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmHeroPrince.9a4bc0c7.glb",
-    hash: "sha256-9a4bc0c7764a73259d7801ea1ca31df5a21e553e811cf7cda03f522928ac1db8",
+    url: "/aura-assets/rmHeroPrince.14772418.glb",
+    hash: "sha256-14772418acf522ef76cdd9e989e6e7a178bab0b0bfabc16725726f02108f7935",
     integrity: {
       "version": 1,
-      "digest": "sha256-9a4bc0c7764a73259d7801ea1ca31df5a21e553e811cf7cda03f522928ac1db8"
+      "digest": "sha256-14772418acf522ef76cdd9e989e6e7a178bab0b0bfabc16725726f02108f7935"
     },
     bounds: [
       0.98,
       0.997,
       0.257
     ],
-    sizeBytes: 3989636,
+    sizeBytes: 996016,
     metadata: {
       "materials": [
         "material-0"
@@ -4837,7 +4837,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmHeroPrince.glb",
-      "outputPath": "public/aura-assets/rmHeroPrince.9a4bc0c7.glb",
+      "outputPath": "public/aura-assets/rmHeroPrince.14772418.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -4927,18 +4927,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmMeadowFlowers": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmMeadowFlowers.ad3db93d.glb",
-    hash: "sha256-ad3db93dee9863a558a6ab357b379ad18f2efead8a4a28ab6a78e82e84a1ecb6",
+    url: "/aura-assets/rmMeadowFlowers.1d94a9da.glb",
+    hash: "sha256-1d94a9da02b4a783635ee73ff7c8a59474a0273f9a9a445ddb3f1ac68922e285",
     integrity: {
       "version": 1,
-      "digest": "sha256-ad3db93dee9863a558a6ab357b379ad18f2efead8a4a28ab6a78e82e84a1ecb6"
+      "digest": "sha256-1d94a9da02b4a783635ee73ff7c8a59474a0273f9a9a445ddb3f1ac68922e285"
     },
     bounds: [
       3.685,
       0.95,
       3.449
     ],
-    sizeBytes: 3208380,
+    sizeBytes: 857544,
     metadata: {
       "materials": [
         "material-0"
@@ -5004,7 +5004,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmMeadowFlowers.glb",
-      "outputPath": "public/aura-assets/rmMeadowFlowers.ad3db93d.glb",
+      "outputPath": "public/aura-assets/rmMeadowFlowers.1d94a9da.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -5065,18 +5065,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmMeditatingSage": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmMeditatingSage.ef4a97a4.glb",
-    hash: "sha256-ef4a97a4847b0fd2d94c9a3eb3119a66984eeebe81e4175f270495cfac1dfc66",
+    url: "/aura-assets/rmMeditatingSage.4e2ae6f9.glb",
+    hash: "sha256-4e2ae6f91b9af28b6214d643147f75dd9b15bdca07edf55d0ceed5d27f6f0051",
     integrity: {
       "version": 1,
-      "digest": "sha256-ef4a97a4847b0fd2d94c9a3eb3119a66984eeebe81e4175f270495cfac1dfc66"
+      "digest": "sha256-4e2ae6f91b9af28b6214d643147f75dd9b15bdca07edf55d0ceed5d27f6f0051"
     },
     bounds: [
       1.415,
       1.55,
       1.521
     ],
-    sizeBytes: 2399280,
+    sizeBytes: 642344,
     metadata: {
       "materials": [
         "material-0"
@@ -5142,7 +5142,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmMeditatingSage.glb",
-      "outputPath": "public/aura-assets/rmMeditatingSage.ef4a97a4.glb",
+      "outputPath": "public/aura-assets/rmMeditatingSage.4e2ae6f9.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -5341,18 +5341,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmSacredShrine": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmSacredShrine.ce894f00.glb",
-    hash: "sha256-ce894f0064d7e1dc399f844f9c03ed12bc63d72a8779acdfb5806f6f5e41da3f",
+    url: "/aura-assets/rmSacredShrine.84bd1d95.glb",
+    hash: "sha256-84bd1d95c9547772e0a8e28d49688328efec07dd42b90b685a613c041c9282f5",
     integrity: {
       "version": 1,
-      "digest": "sha256-ce894f0064d7e1dc399f844f9c03ed12bc63d72a8779acdfb5806f6f5e41da3f"
+      "digest": "sha256-84bd1d95c9547772e0a8e28d49688328efec07dd42b90b685a613c041c9282f5"
     },
     bounds: [
       4.141,
       3.8,
       3.951
     ],
-    sizeBytes: 2674076,
+    sizeBytes: 634228,
     metadata: {
       "materials": [
         "material-0"
@@ -5418,7 +5418,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmSacredShrine.glb",
-      "outputPath": "public/aura-assets/rmSacredShrine.ce894f00.glb",
+      "outputPath": "public/aura-assets/rmSacredShrine.84bd1d95.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -5479,18 +5479,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmSandstoneCitadel": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmSandstoneCitadel.18f23a5d.glb",
-    hash: "sha256-18f23a5d184f9180095e3f074e655bb0fd427195ce74eb70460320fcdb7d9039",
+    url: "/aura-assets/rmSandstoneCitadel.b386f633.glb",
+    hash: "sha256-b386f63314e94b42097c7916b71281064be336b541eb6ee01da920335395f3ea",
     integrity: {
       "version": 1,
-      "digest": "sha256-18f23a5d184f9180095e3f074e655bb0fd427195ce74eb70460320fcdb7d9039"
+      "digest": "sha256-b386f63314e94b42097c7916b71281064be336b541eb6ee01da920335395f3ea"
     },
     bounds: [
       27.608,
       26,
       29.161
     ],
-    sizeBytes: 3890296,
+    sizeBytes: 737120,
     metadata: {
       "materials": [
         "material-0"
@@ -5556,7 +5556,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmSandstoneCitadel.glb",
-      "outputPath": "public/aura-assets/rmSandstoneCitadel.18f23a5d.glb",
+      "outputPath": "public/aura-assets/rmSandstoneCitadel.b386f633.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -5617,18 +5617,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmShadowTree": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmShadowTree.6ebae741.glb",
-    hash: "sha256-6ebae7414d855d22dcbe2941bd6711f3bdf277b21a8f6018c0be5df72a9b0b24",
+    url: "/aura-assets/rmShadowTree.ba63befa.glb",
+    hash: "sha256-ba63befa4b0be1451fd78a86655fd5613b94b18f67713ea00ce3d32a66f0c592",
     integrity: {
       "version": 1,
-      "digest": "sha256-6ebae7414d855d22dcbe2941bd6711f3bdf277b21a8f6018c0be5df72a9b0b24"
+      "digest": "sha256-ba63befa4b0be1451fd78a86655fd5613b94b18f67713ea00ce3d32a66f0c592"
     },
     bounds: [
       11.843,
       13.5,
       11.668
     ],
-    sizeBytes: 3248180,
+    sizeBytes: 997488,
     metadata: {
       "materials": [
         "material-0"
@@ -5694,7 +5694,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmShadowTree.glb",
-      "outputPath": "public/aura-assets/rmShadowTree.6ebae741.glb",
+      "outputPath": "public/aura-assets/rmShadowTree.ba63befa.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -5754,18 +5754,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmSunlitBanyan": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmSunlitBanyan.6d8b206d.glb",
-    hash: "sha256-6d8b206d4a49755e4b8abd3dfd8710619398850cde87e2d3c4d24b4a5b5b31e2",
+    url: "/aura-assets/rmSunlitBanyan.101473a7.glb",
+    hash: "sha256-101473a7ec769b238e0ef2eaa89f14d1d6adcbd73534fdd7383ffdf0b119d44d",
     integrity: {
       "version": 1,
-      "digest": "sha256-6d8b206d4a49755e4b8abd3dfd8710619398850cde87e2d3c4d24b4a5b5b31e2"
+      "digest": "sha256-101473a7ec769b238e0ef2eaa89f14d1d6adcbd73534fdd7383ffdf0b119d44d"
     },
     bounds: [
       13.94,
       13.5,
       13.752
     ],
-    sizeBytes: 2527156,
+    sizeBytes: 822096,
     metadata: {
       "materials": [
         "material-0"
@@ -5831,7 +5831,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmSunlitBanyan.glb",
-      "outputPath": "public/aura-assets/rmSunlitBanyan.6d8b206d.glb",
+      "outputPath": "public/aura-assets/rmSunlitBanyan.101473a7.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {
@@ -5892,18 +5892,18 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "rmThornGate": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/rmThornGate.d076ae00.glb",
-    hash: "sha256-d076ae00bd4076d4736e7c99b9163f00b7a8e219cd81503f9430bb96b04e6e85",
+    url: "/aura-assets/rmThornGate.f1cabaf1.glb",
+    hash: "sha256-f1cabaf18020ca734a07e90d8cd8abf3eea53c91bce79d3e5efb84d4b9ca3092",
     integrity: {
       "version": 1,
-      "digest": "sha256-d076ae00bd4076d4736e7c99b9163f00b7a8e219cd81503f9430bb96b04e6e85"
+      "digest": "sha256-f1cabaf18020ca734a07e90d8cd8abf3eea53c91bce79d3e5efb84d4b9ca3092"
     },
     bounds: [
       8.714,
       8.8,
       3.284
     ],
-    sizeBytes: 2806612,
+    sizeBytes: 713064,
     metadata: {
       "materials": [
         "material-0"
@@ -5969,7 +5969,7 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "status": "metadata-only"
       },
       "sourcePath": "assets/idol/rmThornGate.glb",
-      "outputPath": "public/aura-assets/rmThornGate.d076ae00.glb",
+      "outputPath": "public/aura-assets/rmThornGate.f1cabaf1.glb",
       "license": "LicenseRef-fal-idol-generated",
       "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
       "boundsMetadata": {

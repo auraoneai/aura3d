@@ -703,64 +703,34 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
   };
 }
 
+import {
+  adoptPendingGameEffects,
+  gameEffectsUnbound,
+  prd07FlagOnFor,
+  registerLivePrd07App,
+  registerPendingGameEffects,
+  resetPrd07AppRegistry,
+  setPendingGameEffectsDiagnosticSink,
+  unregisterLivePrd07App,
+  unregisterPendingGameEffects
+} from "./pendingGameEffects.js";
+export {
+  gameEffectsUnbound,
+  prd07FlagOnFor,
+  registerPendingGameEffects,
+  resetPrd07AppRegistry,
+  unregisterPendingGameEffects
+};
+
 /** Live-app registry + pending `createGameEffects` controllers (§6.3.4).
  * A controller created with `autoMount` (default) and no explicit `app` binds
  * itself when exactly one flag-on app is live; `GAME_EFFECTS_UNBOUND` is raised
  * on every live app's diagnostics otherwise. */
-const liveApps = new Set<AuraApp>();
 const appForEffectsValue = new WeakMap<object, AuraApp>();
-const flagOnByApp = new WeakMap<AuraApp, boolean>();
-interface PendingGameEffects {
-  readonly label: string;
-  readonly bind: (app: AuraApp) => void;
-}
-const pendingGameEffects = new Set<PendingGameEffects>();
-let gameEffectsUnboundReason: string | null = null;
 
-export function registerPendingGameEffects(rec: PendingGameEffects): void {
-  pendingGameEffects.add(rec);
-  adoptGameEffects(rec);
-}
-
-function adoptGameEffects(rec: PendingGameEffects): void {
-  const flagOn = [...liveApps].filter((a) => flagOnByApp.get(a) === true);
-  if (flagOn.length === 1) {
-    pendingGameEffects.delete(rec);
-    rec.bind(flagOn[0]);
-    gameEffectsUnboundReason = null;
-    return;
-  }
-  if (liveApps.size === 0) return; // stay pending until an app registers
-  const reason = `game-effects "${rec.label}" cannot bind: ${flagOn.length} flag-on apps live`;
-  gameEffectsUnboundReason = reason;
-  for (const app of liveApps) {
-    prd07SystemFor(app)?.diagnostics.note("GAME_EFFECTS_UNBOUND", rec.label, reason);
-  }
-}
-
-function adoptPendingGameEffects(): void {
-  for (const rec of [...pendingGameEffects]) adoptGameEffects(rec);
-}
-
-export function gameEffectsUnbound(): string | null {
-  return gameEffectsUnboundReason;
-}
-
-/** True when this app's effects extension ran under A3D_QR_VFX (real API). */
-export function prd07FlagOnFor(app: object): boolean {
-  return flagOnByApp.get(app as AuraApp) === true;
-}
-
-export function unregisterPendingGameEffects(rec: PendingGameEffects): void {
-  pendingGameEffects.delete(rec);
-}
-
-/** Test hook — clears live apps + pending controllers between cases. */
-export function resetPrd07AppRegistry(): void {
-  liveApps.clear();
-  pendingGameEffects.clear();
-  gameEffectsUnboundReason = null;
-}
+setPendingGameEffectsDiagnosticSink((app, label, reason) => {
+  prd07SystemFor(app)?.diagnostics.note("GAME_EFFECTS_UNBOUND", label, reason);
+});
 
 function releasePrd07App(value: object): void {
   const app = appForEffectsValue.get(value);
@@ -807,12 +777,10 @@ export function createEffectsExtension(app: AuraApp, ctx: AuraEffectsExtensionCo
   }));
   attachPrd07SystemBridge(app, system);
   const flagOn = ctx.flags.on("A3D_QR_VFX");
-  flagOnByApp.set(app, flagOn);
-  liveApps.add(app);
   const fx = flagOn ? createAppEffects(app, system) : new StubAppEffects(() => null);
   appForEffectsValue.set(fx, app);
   system.setEffectsOwner(fx);
-  adoptPendingGameEffects();
+  registerLivePrd07App(app, flagOn);
   return fx;
 }
 
@@ -905,8 +873,7 @@ export function prd07MountAuthorityFor(app: AuraApp, canvas: HTMLCanvasElement, 
 
 /** Revoke only this app's bridge and system; repeated cleanup is harmless. */
 export function disposePrd07SystemFor(app: AuraApp): void {
-  liveApps.delete(app);
-  flagOnByApp.delete(app);
+  unregisterLivePrd07App(app);
   const system = systems.get(app);
   systems.delete(app);
   if (!system) return;

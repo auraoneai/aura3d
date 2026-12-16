@@ -1,7 +1,7 @@
 import type { AuraNodeInput } from "../nodes/types.js";
 import type { GameRacingRoute, GameRacingSurfaceQuery } from "../GameGenreKits.js";
 import { createGameRacingSurfaceQuery } from "../GameGenreKits.js";
-import { material } from "../nodes/material.js";
+import { material } from "../nodes/materialTslBridge.js";
 import { primitives } from "../nodes/primitives.js";
 
 export interface GrandPrixRoadwayOptions {

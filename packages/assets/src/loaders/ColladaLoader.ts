@@ -28,11 +28,20 @@ interface Element {
   text: string;
 }
 interface Source { values: string[]; offset: number; stride: number; count: number }
-interface Material { name?: string; pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; roughnessFactor: number; baseColorTexture?: { index: number; texCoord?: number } }; alphaMode?: string }
+interface Material {
+  name?: string;
+  pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; roughnessFactor: number; baseColorTexture?: { index: number; texCoord?: number } };
+  emissiveFactor?: number[];
+  emissiveTexture?: { index: number; texCoord?: number };
+  normalTexture?: { index: number; texCoord?: number };
+  extensions?: Record<string, unknown>;
+  alphaMode?: string;
+}
 interface NodeOut { name?: string; children?: number[]; mesh?: number; matrix?: number[]; skin?: number; translation?: number[]; rotation?: number[]; scale?: number[] }
-interface PrimitiveOut { attributes: Record<string, number>; material?: number; mode?: number }
+interface PrimitiveOut { attributes: Record<string, number>; targets?: Array<Record<string, number>>; material?: number; mode?: number }
 interface SkinData { id: string; joints: string[]; inverseBind: number[]; influences: Array<{ joints: number[]; weights: number[] }> }
-interface MeshOut { name?: string; primitives: PrimitiveOut[] }
+interface MorphData { id: string; method: "NORMALIZED" | "RELATIVE"; targetGeometries: Element[]; weights: number[] }
+interface MeshOut { name?: string; primitives: PrimitiveOut[]; weights?: number[] }
 
 const MAX_DOCUMENT_BYTES = 32 * 1024 * 1024;
 const MAX_VERTICES = 250_000;
@@ -127,6 +136,20 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
     imageById.set(image.attributes.id, images.length);
     images.push({ uri });
   }
+  const usedExtensions = new Set<string>();
+  const resolveTextureSlot = (profile: Element | undefined, tex: Element | undefined, matId: string): { index: number; semantic: string } | undefined => {
+    if (!tex) return undefined;
+    const samplerName = tex.attributes.texture ?? "";
+    const sampler = children(profile, "newparam").find((element) => element.attributes.sid === samplerName);
+    const surfaceSid = child(child(sampler, "sampler2D"), "source")?.text.trim();
+    const surface = children(profile, "newparam").find((element) => element.attributes.sid === surfaceSid);
+    const imageId = child(child(surface, "surface"), "init_from")?.text.trim() ?? (imageById.has(samplerName) ? samplerName : undefined);
+    const imageIndex = imageId === undefined ? undefined : imageById.get(imageId);
+    if (imageIndex === undefined) throw new Error(`COLLADA material ${matId} refers to a missing image`);
+    const index = textures.length;
+    textures.push({ source: imageIndex });
+    return { index, semantic: tex.attributes.texcoord ?? "" };
+  };
   for (const material of descendants(child(root, "library_materials"), "material")) {
     const id = material.attributes.id;
     if (!id) continue;
@@ -150,16 +173,43 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       pbrMetallicRoughness: { baseColorFactor: [factor[0]!, factor[1]!, factor[2]!, alpha], metallicFactor: 0, roughnessFactor: Math.sqrt(2 / (Math.max(0, exponent) + 2)) },
       ...(alpha < 1 || child(child(shader, "transparent"), "texture") ? { alphaMode: "BLEND" } : {})
     };
-    if (texture) {
-      const sampler = children(profile, "newparam").find((element) => element.attributes.sid === texture.attributes.texture);
-      const surfaceSid = child(child(sampler, "sampler2D"), "source")?.text.trim();
-      const surface = children(profile, "newparam").find((element) => element.attributes.sid === surfaceSid);
-      const imageId = child(child(surface, "surface"), "init_from")?.text.trim();
-      const imageIndex = imageId === undefined ? undefined : imageById.get(imageId);
-      if (imageIndex === undefined) throw new Error(`COLLADA material ${id} refers to a missing image`);
-      out.pbrMetallicRoughness.baseColorTexture = { index: textures.length };
-      textures.push({ source: imageIndex });
-      uvSemantics.set(materials.length, texture.attributes.texcoord ?? "");
+    const diffuseSlot = resolveTextureSlot(profile, texture, id);
+    if (diffuseSlot) {
+      out.pbrMetallicRoughness.baseColorTexture = { index: diffuseSlot.index };
+      uvSemantics.set(materials.length, diffuseSlot.semantic);
+    }
+    const emissionEl = child(shader, "emission");
+    const emissionColor = child(emissionEl, "color");
+    const emissionTex = resolveTextureSlot(profile, child(emissionEl, "texture"), id);
+    if (emissionColor) {
+      const ec = floatList(emissionColor.text, "emission color");
+      if (ec.length >= 3) out.emissiveFactor = [Math.min(1, Math.max(0, ec[0]!)), Math.min(1, Math.max(0, ec[1]!)), Math.min(1, Math.max(0, ec[2]!))];
+    }
+    if (emissionTex) {
+      out.emissiveTexture = { index: emissionTex.index };
+      out.emissiveFactor ??= [1, 1, 1];
+      if (!uvSemantics.has(materials.length)) uvSemantics.set(materials.length, emissionTex.semantic);
+    }
+    const specularEl = child(shader, "specular");
+    const specularColor = child(specularEl, "color");
+    const specularTex = resolveTextureSlot(profile, child(specularEl, "texture"), id);
+    if (specularTex || specularColor) {
+      const sc = specularColor ? floatList(specularColor.text, "specular color") : [1, 1, 1];
+      const specExt: Record<string, unknown> = {
+        specularColorFactor: [Math.min(1, Math.max(0, sc[0] ?? 1)), Math.min(1, Math.max(0, sc[1] ?? 1)), Math.min(1, Math.max(0, sc[2] ?? 1))]
+      };
+      if (specularTex) {
+        specExt.specularColorTexture = { index: specularTex.index };
+        if (!uvSemantics.has(materials.length)) uvSemantics.set(materials.length, specularTex.semantic);
+      }
+      out.extensions = { ...(out.extensions ?? {}), KHR_materials_specular: specExt };
+      usedExtensions.add("KHR_materials_specular");
+    }
+    const bumpContainer = child(shader, "bump") ?? descendants(technique, "bump")[0] ?? descendants(profile, "bump")[0];
+    const bumpTex = resolveTextureSlot(profile, child(bumpContainer, "texture"), id);
+    if (bumpTex) {
+      out.normalTexture = { index: bumpTex.index };
+      if (!uvSemantics.has(materials.length)) uvSemantics.set(materials.length, bumpTex.semantic);
     }
     if (shader.name === "constant") diagnostics.add("constant-material-approximated");
     materialById.set(id, materials.length);
@@ -179,7 +229,37 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
   const nodeByAlias = new Map<string, number>();
   const nodeElements = new Map<number, Element>();
   let expandedVertexCount = 0;
-  const buildMesh = (geometry: Element, instance: Element, skin?: SkinData): number => {
+  const extractGeometryPositions = (geom: Element): number[][] => {
+    const m = child(geom, "mesh");
+    if (!m) throw new Error("COLLADA morph target geometry is missing mesh data");
+    const srcs = sourceMap(m, byId);
+    const vert = child(m, "vertices");
+    const posInput = vert ? children(vert, "input").find((i) => i.attributes.semantic === "POSITION") : undefined;
+    if (!posInput?.attributes.source) throw new Error("COLLADA morph target geometry has no POSITION source");
+    const src = requireSource(srcs, posInput.attributes.source);
+    return Array.from({ length: src.count }, (_, idx) => sourceValues(src, idx, 3, "morph position"));
+  };
+  const parseMorph = (controller: Element, morphEl: Element): MorphData => {
+    const method = (morphEl.attributes.method ?? "NORMALIZED") === "RELATIVE" ? "RELATIVE" : "NORMALIZED";
+    const srcs = sourceMap(morphEl, byId);
+    const targetsEl = child(morphEl, "targets");
+    if (!targetsEl) throw new Error("COLLADA morph controller is missing targets");
+    const targetInput = children(targetsEl, "input").find((i) => i.attributes.semantic === "MORPH_TARGET");
+    const weightInput = children(targetsEl, "input").find((i) => i.attributes.semantic === "MORPH_WEIGHT");
+    if (!targetInput?.attributes.source || !weightInput?.attributes.source) throw new Error("COLLADA morph targets require MORPH_TARGET and MORPH_WEIGHT");
+    const targetSrc = requireSource(srcs, targetInput.attributes.source);
+    const weightSrc = requireSource(srcs, weightInput.attributes.source);
+    if (targetSrc.count !== weightSrc.count) throw new Error("COLLADA morph target and weight counts do not match");
+    const targetGeometries = Array.from({ length: targetSrc.count }, (_, i) => {
+      const refId = targetSrc.values[targetSrc.offset + i * targetSrc.stride]!;
+      const geom = byId.get(refId.startsWith("#") ? refId.slice(1) : refId);
+      if (!geom || geom.name !== "geometry") throw new Error(`COLLADA morph target geometry ${refId} not found`);
+      return geom;
+    });
+    const weights = Array.from({ length: weightSrc.count }, (_, i) => finite(weightSrc.values[weightSrc.offset + i * weightSrc.stride]!, "morph weight"));
+    return { id: controller.attributes.id ?? "morph", method, targetGeometries, weights };
+  };
+  const buildMesh = (geometry: Element, instance: Element, skin?: SkinData, morph?: MorphData): number => {
     const bindings = new Map<string, number>();
     for (const binding of descendants(child(instance, "bind_material"), "instance_material")) {
       const target = binding.attributes.target;
@@ -201,12 +281,17 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (existing !== undefined) { bindings.set(symbol, existing); continue; }
       const base = materials[index]!, pbr = base.pbrMetallicRoughness;
       const variant = bySet.size ? materials.length : index;
-      materials[variant] = { ...base, pbrMetallicRoughness: { ...pbr, baseColorTexture: { index: pbr.baseColorTexture!.index, texCoord: set } } };
+      materials[variant] = {
+        ...base,
+        pbrMetallicRoughness: pbr.baseColorTexture ? { ...pbr, baseColorTexture: { index: pbr.baseColorTexture.index, texCoord: set } } : pbr,
+        ...(base.emissiveTexture ? { emissiveTexture: { index: base.emissiveTexture.index, texCoord: set } } : {}),
+        ...(base.normalTexture ? { normalTexture: { index: base.normalTexture.index, texCoord: set } } : {})
+      };
       bySet.set(set, variant);
       variants.set(index, bySet);
       bindings.set(symbol, variant);
     }
-    const cacheKey = `${geometry.attributes.id ?? ""}|${skin?.id ?? ""}|${JSON.stringify([...bindings])}`;
+    const cacheKey = `${geometry.attributes.id ?? ""}|${skin?.id ?? ""}|${morph?.id ?? ""}|${JSON.stringify([...bindings])}`;
     const existing = meshCache.get(cacheKey);
     if (existing !== undefined) return existing;
     const mesh = child(geometry, "mesh");
@@ -220,10 +305,13 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       vertices.set(vertex.attributes.id, map);
     }
     const primitives: PrimitiveOut[] = [];
+    const morphTargetPositions = morph ? morph.targetGeometries.map(extractGeometryPositions) : undefined;
     for (const primitive of mesh.children) {
       const isLine = primitive.name === "lines" || primitive.name === "linestrips";
-      if (!isLine && !["triangles", "polylist", "polygons"].includes(primitive.name)) {
-        if (["trifans", "tristrips", "spline"].includes(primitive.name)) diagnostics.add(`unsupported-geometry-${primitive.name}`);
+      const isTriStrip = primitive.name === "tristrips";
+      const isTriFan = primitive.name === "trifans";
+      if (!isLine && !isTriStrip && !isTriFan && !["triangles", "polylist", "polygons"].includes(primitive.name)) {
+        if (primitive.name === "spline") diagnostics.add(`unsupported-geometry-${primitive.name}`);
         continue;
       }
       const inputs = children(primitive, "input").map((input) => ({
@@ -241,6 +329,7 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       const position = requireSource(sources, positionUri);
       const vertexAttributes = positionInput.semantic === "VERTEX" ? vertices.get(stripHash(positionInput.source, "vertices")) : undefined;
       const normalInput = inputs.find((input) => input.semantic === "NORMAL") ?? (vertexAttributes?.get("NORMAL") ? { semantic: "NORMAL", source: vertexAttributes.get("NORMAL")!, offset: positionInput.offset, set: 0 } : undefined);
+      const colorInput = inputs.find((input) => input.semantic === "COLOR") ?? (vertexAttributes?.get("COLOR") ? { semantic: "COLOR", source: vertexAttributes.get("COLOR")!, offset: positionInput.offset, set: 0 } : undefined);
       const uvInputs = inputs.filter((input) => input.semantic === "TEXCOORD");
       if (vertexAttributes?.has("TEXCOORD") && !uvInputs.some((input) => input.set === 0)) {
         uvInputs.push({ semantic: "TEXCOORD", source: vertexAttributes.get("TEXCOORD")!, offset: positionInput.offset, set: 0 });
@@ -249,8 +338,10 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (new Set(uvInputs.map((input) => input.set)).size !== uvInputs.length) throw new Error("COLLADA duplicate TEXCOORD set");
       const channels = uvInputs.map((input) => ({ input, source: requireSource(sources, input.source), values: [] as number[] }));
       const normal = normalInput ? requireSource(sources, normalInput.source) : undefined;
-      if ([...(vertexAttributes?.keys() ?? [])].some((semantic) => !["POSITION", "NORMAL", "TEXCOORD"].includes(semantic))) diagnostics.add("unsupported-geometry-attribute");
-      if (inputs.some((input) => !["VERTEX", "POSITION", "NORMAL", "TEXCOORD"].includes(input.semantic))) diagnostics.add("unsupported-geometry-attribute");
+      const colorSource = colorInput ? requireSource(sources, colorInput.source) : undefined;
+      const colorWidth = colorSource ? (colorSource.stride >= 4 ? 4 : 3) : 0;
+      if ([...(vertexAttributes?.keys() ?? [])].some((semantic) => !["POSITION", "NORMAL", "TEXCOORD", "COLOR"].includes(semantic))) diagnostics.add("unsupported-geometry-attribute");
+      if (inputs.some((input) => !["VERTEX", "POSITION", "NORMAL", "TEXCOORD", "COLOR"].includes(input.semantic))) diagnostics.add("unsupported-geometry-attribute");
       const cornerArrays = children(primitive, "p").map((p) => integerList(p.text, "primitive indices"));
       const corners: number[][] = [];
       for (const array of cornerArrays) {
@@ -278,25 +369,42 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (groups.some((count) => count < (isLine ? 2 : 3)) || groups.reduce((a, b) => a + b, 0) !== corners.length) throw new Error("COLLADA primitive counts do not match indices");
       const projectedCount = groups.reduce((sum, count) => sum + (isLine ? (count - 1) * 2 : (count - 2) * 3), 0);
       if (!Number.isSafeInteger(projectedCount) || expandedVertexCount + projectedCount > maxVertices) throw new RangeError("COLLADA expanded vertices exceed maxVertices");
-      const pos: number[] = [], normals: number[] = [], joints: number[] = [], weights: number[] = [];
+      const pos: number[] = [], normals: number[] = [], colors: number[] = [], joints: number[] = [], weights: number[] = [];
+      const morphDeltas: number[][] | undefined = morphTargetPositions ? morphTargetPositions.map(() => []) : undefined;
       let first = 0;
       for (const count of groups) {
         const polygon = corners.slice(first, first + count);
         const polygonPositions = polygon.map((indices) => sourceValues(position, indices[positionInput.offset]!, 3, "position"));
-        // Turn each strip into independent segments without connecting adjacent strips.
-        const elements = isLine ? Array.from({ length: count - 1 }, (_, i) => [i, i + 1]) : triangulate(polygonPositions);
+        // Turn each strip/fan/polygon into independent segments or triangles.
+        const elements = isLine
+          ? Array.from({ length: count - 1 }, (_, i) => [i, i + 1])
+          : isTriStrip
+            ? Array.from({ length: count - 2 }, (_, i) => (i % 2 === 0 ? [i, i + 1, i + 2] : [i + 1, i, i + 2]))
+            : isTriFan
+              ? Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2])
+              : triangulate(polygonPositions);
         for (const element of elements) {
           for (const cornerIndex of element) {
             const index = first + cornerIndex;
             const indices = corners[index]!;
             const vertexIndex = indices[positionInput.offset]!;
-            pos.push(...polygonPositions[cornerIndex]!);
+            const basePos = polygonPositions[cornerIndex]!;
+            pos.push(...basePos);
+            if (morphDeltas && morphTargetPositions && morph) {
+              for (let t = 0; t < morphTargetPositions.length; t++) {
+                const targetPos = morphTargetPositions[t]![vertexIndex];
+                if (!targetPos) throw new Error("COLLADA morph target vertex count mismatch");
+                if (morph.method === "RELATIVE") morphDeltas[t]!.push(targetPos[0]!, targetPos[1]!, targetPos[2]!);
+                else morphDeltas[t]!.push(targetPos[0]! - basePos[0]!, targetPos[1]! - basePos[1]!, targetPos[2]! - basePos[2]!);
+              }
+            }
             if (skin) {
               const influence = skin.influences[vertexIndex];
               if (!influence) throw new Error("COLLADA skin weights do not cover all vertices");
               joints.push(...influence.joints); weights.push(...influence.weights);
             }
             if (normal && normalInput) normals.push(...sourceValues(normal, indices[normalInput.offset]!, 3, "normal"));
+            if (colorSource && colorInput) colors.push(...sourceValues(colorSource, indices[colorInput.offset]!, colorWidth, "color"));
             for (const { input, source, values } of channels) values.push(...sourceValues(source, indices[input.offset]!, 2, "texcoord"));
           }
         }
@@ -307,18 +415,20 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
       if (!pos.length) continue;
       const attributes: Record<string, number> = { POSITION: builder.floats(pos, "VEC3") };
       if (normals.length) attributes.NORMAL = builder.floats(normals, "VEC3");
+      if (colors.length) attributes.COLOR_0 = builder.floats(colors, colorWidth === 4 ? "VEC4" : "VEC3");
       for (const { input, values } of channels) attributes[`TEXCOORD_${input.set}`] = builder.floats(values, "VEC2");
       if (skin) { attributes.JOINTS_0 = builder.unsignedShorts(joints, "VEC4"); attributes.WEIGHTS_0 = builder.floats(weights, "VEC4"); }
+      const targets = morphDeltas ? morphDeltas.map((delta) => ({ POSITION: builder.floats(delta, "VEC3") })) : undefined;
       const mat = primitive.attributes.material;
       const material = mat ? bindings.get(mat) : undefined;
       if (mat && material === undefined) diagnostics.add(`unbound-material:${mat}`);
       const slot = material === undefined ? undefined : materials[material]!.pbrMetallicRoughness.baseColorTexture;
       if (slot && attributes[`TEXCOORD_${slot.texCoord ?? 0}`] === undefined) diagnostics.add("missing-material-texcoord");
-      primitives.push({ attributes, ...(isLine ? { mode: 1 } : {}), ...(material !== undefined ? { material } : {}) });
+      primitives.push({ attributes, ...(targets ? { targets } : {}), ...(isLine ? { mode: 1 } : {}), ...(material !== undefined ? { material } : {}) });
     }
     if (!primitives.length) throw new Error("COLLADA geometry has no supported primitives");
     const index = meshes.length;
-    meshes.push({ name: geometry.attributes.name ?? geometry.attributes.id, primitives });
+    meshes.push({ name: geometry.attributes.name ?? geometry.attributes.id, primitives, ...(morph ? { weights: [...morph.weights] } : {}) });
     meshCache.set(cacheKey, index);
     return index;
   };
@@ -420,13 +530,33 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
         const controller = localRef(item.attributes.url, "controller");
         if (!controller) continue;
         const skinElement = child(controller, "skin");
-        if (!skinElement) { diagnostics.add("unsupported-morph-controller"); continue; }
-        const geometry = localRef(skinElement.attributes.source, "geometry");
-        if (!geometry) continue;
-        const skin = parseSkin(controller, skinElement, byId, diagnostics);
-        const mesh = buildMesh(geometry, item, skin);
-        if (out.mesh === undefined) { out.mesh = mesh; pendingSkins.push({ node: out, skin }); }
-        else { const extra: NodeOut = { name: controller.attributes.name ?? controller.attributes.id, mesh }; childIndices.push(addNode(extra)); pendingSkins.push({ node: extra, skin }); }
+        const morphElement = child(controller, "morph");
+        if (skinElement) {
+          const sourceTarget = localRef(skinElement.attributes.source, "geometry");
+          if (!sourceTarget) continue;
+          let geometry = sourceTarget;
+          let chainedMorph: MorphData | undefined;
+          if (sourceTarget.name === "controller" && child(sourceTarget, "morph")) {
+            const innerMorph = child(sourceTarget, "morph")!;
+            const baseGeom = localRef(innerMorph.attributes.source, "geometry");
+            if (!baseGeom) continue;
+            geometry = baseGeom;
+            chainedMorph = parseMorph(sourceTarget, innerMorph);
+          }
+          const skin = parseSkin(controller, skinElement, byId, diagnostics);
+          const mesh = buildMesh(geometry, item, skin, chainedMorph);
+          if (out.mesh === undefined) { out.mesh = mesh; pendingSkins.push({ node: out, skin }); }
+          else { const extra: NodeOut = { name: controller.attributes.name ?? controller.attributes.id, mesh }; childIndices.push(addNode(extra)); pendingSkins.push({ node: extra, skin }); }
+        } else if (morphElement) {
+          const geometry = localRef(morphElement.attributes.source, "geometry");
+          if (!geometry) continue;
+          const morph = parseMorph(controller, morphElement);
+          const mesh = buildMesh(geometry, item, undefined, morph);
+          if (out.mesh === undefined) out.mesh = mesh;
+          else childIndices.push(addNode({ name: controller.attributes.name ?? controller.attributes.id, mesh }));
+        } else {
+          diagnostics.add("unsupported-controller");
+        }
       } else if (item.name === "instance_light") {
         const target = localRef(item.attributes.url, "light");
         if (!target) continue;
@@ -452,15 +582,17 @@ export function parseCollada(source: string, options: ColladaImportOptions = {})
   }
   const animations = buildAnimations(root, byId, nodes, nodeByAlias, nodeElements, builder, diagnostics);
   if (child(root, "library_animation_clips")) diagnostics.add("animation-clips-combined");
-  if (descendants(child(root, "library_controllers"), "morph").length) diagnostics.add("unsupported-morph-controller");
   const rootNode = addNode({ name: "COLLADA coordinates", matrix: conversionMatrix(unitMeter, upAxis), children: sceneChildren });
   const bytes = builder.finish();
+  if (lights.length) usedExtensions.add("KHR_lights_punctual");
+  const extensionsUsed = [...usedExtensions];
   const gltf = {
     asset: { version: "2.0", generator: "Aura3D COLLADA importer" },
     buffers: [{ uri: `data:application/octet-stream;base64,${base64(bytes)}`, byteLength: bytes.byteLength }],
     bufferViews: builder.views, accessors: builder.accessors,
     meshes, materials, images, textures, cameras, nodes, skins, animations,
-    ...(lights.length ? { extensionsUsed: ["KHR_lights_punctual"], extensions: { KHR_lights_punctual: { lights } } } : {}),
+    ...(extensionsUsed.length ? { extensionsUsed } : {}),
+    ...(lights.length ? { extensions: { KHR_lights_punctual: { lights } } } : {}),
     scenes: [{ name: visualScene.attributes.name ?? visualScene.attributes.id, nodes: [rootNode] }], scene: 0
   } as unknown as GLTFJson;
   return { gltf, gltfUrl: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, dependencies: [...dependencies], diagnostics: [...diagnostics].sort(), unitMeter, upAxis };
@@ -635,12 +767,11 @@ function multiply(a: number[], b: number[]): number[] {
   for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) for (let k = 0; k < 4; k++) result[col * 4 + row]! += a[k * 4 + row]! * b[col * 4 + k]!;
   return result;
 }
-function nodeMatrix(node: Element, diagnostics: Set<string>): number[] {
+function nodeMatrix(node: Element, _diagnostics: Set<string>): number[] {
   let matrix = identity();
   for (const entry of node.children) {
     const op = entry.name;
     if (!["matrix", "translate", "rotate", "scale", "lookat", "skew"].includes(op)) continue;
-    if (op === "lookat" || op === "skew") { diagnostics.add(`unsupported-transform-${op}`); continue; }
     const values = floatList(entry.text, `${op} transform`);
     let t = identity();
     if (op === "matrix") {
@@ -651,6 +782,35 @@ function nodeMatrix(node: Element, diagnostics: Set<string>): number[] {
       if (values.length !== 3) throw new Error(`COLLADA ${op} requires three numbers`);
       if (op === "translate") { t[12] = values[0]!; t[13] = values[1]!; t[14] = values[2]!; }
       else { t[0] = values[0]!; t[5] = values[1]!; t[10] = values[2]!; }
+    } else if (op === "lookat") {
+      if (values.length !== 9) throw new Error("COLLADA lookat requires 9 numbers");
+      const [ex, ey, ez, ix, iy, iz, ux, uy, uz] = values as [number, number, number, number, number, number, number, number, number];
+      let zx = ex - ix, zy = ey - iy, zz = ez - iz;
+      const zLen = Math.hypot(zx, zy, zz);
+      if (zLen < 1e-12) throw new Error("COLLADA lookat eye and interest points must differ");
+      zx /= zLen; zy /= zLen; zz /= zLen;
+      let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+      const xLen = Math.hypot(xx, xy, xz);
+      if (xLen < 1e-12) throw new Error("COLLADA lookat up vector is collinear with view direction");
+      xx /= xLen; xy /= xLen; xz /= xLen;
+      const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+      t = [xx, xy, xz, 0, yx, yy, yz, 0, zx, zy, zz, 0, ex, ey, ez, 1];
+    } else if (op === "skew") {
+      if (values.length !== 7) throw new Error("COLLADA skew requires 7 numbers");
+      const angle = values[0]! * Math.PI / 180;
+      const tanA = Math.tan(angle);
+      if (!Number.isFinite(tanA)) throw new Error("COLLADA skew angle produces non-finite tangent");
+      const aLen = Math.hypot(values[1]!, values[2]!, values[3]!);
+      const bLen = Math.hypot(values[4]!, values[5]!, values[6]!);
+      if (aLen < 1e-12 || bLen < 1e-12) throw new Error("COLLADA skew axes must be nonzero");
+      const a = [values[1]! / aLen, values[2]! / aLen, values[3]! / aLen] as const;
+      const b = [values[4]! / bLen, values[5]! / bLen, values[6]! / bLen] as const;
+      // Column-major: M[col * 4 + row] = I + tan(angle) * a[row] * b[col]
+      for (let col = 0; col < 3; col++) {
+        for (let row = 0; row < 3; row++) {
+          t[col * 4 + row] = (row === col ? 1 : 0) + tanA * a[row]! * b[col]!;
+        }
+      }
     } else {
       if (values.length !== 4) throw new Error("COLLADA rotate requires an axis and angle");
       const length = Math.hypot(values[0]!, values[1]!, values[2]!);

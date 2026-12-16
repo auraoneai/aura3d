@@ -463,7 +463,7 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
         expect(depth).toBeDefined();
         expect(forward).toBeDefined();
         expect(depth.uniforms?.get("u_time")).toBe(timeSeconds);
-        expect(depth.uniforms?.get("u_cameraPosition")).toEqual(position);
+        expect(Array.from(depth.uniforms?.get("u_cameraPosition") as ArrayLike<number>)).toEqual(position);
         expect(depth.uniforms?.get("u_time")).toEqual(forward.uniforms?.get("u_time"));
         expect(depth.uniforms?.get("u_cameraPosition")).toEqual(forward.uniforms?.get("u_cameraPosition"));
         expect(contactShadowMask(device)).toBeUndefined();

@@ -15,6 +15,7 @@
  */
 
 import { outlineStyleFields, validOutlineStyleField, outlineTargetsOfNode } from "./nodes/outlineTargets.js";
+import { AuraSceneBuilder } from "./nodes/scene.js";
 import { parseColorCube, bakeColorLutTexture } from "@aura3d/assets/runtime";
 import { reflectionFields } from "./ssrSelection.js";
 import {
@@ -239,6 +240,7 @@ const canvasAuthored = new WeakMap<PostCanvas, MutableAuthoredPostContext>();
 
 /** Called by the `prd03.post` app extension once per `createAuraApp`. */
 export function recordAuthoredPostContext(ctx: { readonly flags: QrFlags; readonly options: unknown }, app?: AuraApp): void {
+  if (ctx.options instanceof AuraSceneBuilder) return;
   const options = (ctx.options ?? {}) as AuraCreateAppOptions;
   const authoredOutput = options.output !== undefined || options.renderer?.output !== undefined
     ? { ...options.renderer?.output, ...options.output }
@@ -365,6 +367,7 @@ function planForSubmitted(options: RendererPostProcessOptions, width: number, he
     // consumes depth.
     nativeLdrPostprocess: true,
     rendererDepthAvailable: submittedNeedsDepthTexture(options),
+    rendererTemporalAvailable: Boolean(options.temporal),
     width,
     height
   });

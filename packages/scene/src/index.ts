@@ -14,7 +14,9 @@ export type { ArrayCamera, ArrayCameraEntry, ArrayCameraView, ArrayCameraViewpor
 export { createStereoCamera } from "./StereoCamera.js";
 export type { StereoCamera, StereoCameraOptions } from "./StereoCamera.js";
 export * from "./Light.js";
+export * from "./LightShadow.js";
 export * from "./DirectionalLight.js";
+export * from "./HemisphereLight.js";
 export * from "./PointLight.js";
 export * from "./SpotLight.js";
 export * from "./RectAreaLight.js";

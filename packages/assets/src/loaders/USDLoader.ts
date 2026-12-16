@@ -1,5 +1,5 @@
-import { packScalarMaps } from "./USDTextureChannels";
-import { decodeCrate, type Value, type Prim, type ParsedUSD } from "./USDCrate";
+import { packBaseColorOpacityMap, packOcclusionMap, packScalarMaps } from "./USDTextureChannels";
+import { decodeCrate, type Value, type Prim, type ParsedUSD, type VariantBody } from "./USDCrate";
 import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } from "../AssetLoader";
 import { GLTFLoader, type GLTFAsset, type GLTFLoaderDiagnostics } from "../GLTFLoader";
 import { LoadContext } from "../LoadContext";
@@ -316,41 +316,83 @@ class USDAParser {
   }
   private prim(parent: string, depth: number): Prim {
     if (depth > 256 || ++this.primCount > this.limits.maxPrims) fail("USD_PRIM_LIMIT", "prim count or hierarchy depth exceeded");
-    const specifier = this.take().value;
+    const specifier = this.take().value as "def" | "over" | "class";
     let type = this.take();
     let name: Token;
     if (type.kind === "string") { name = type; type = { kind: "word", value: "Scope" }; } else name = this.take();
     if (type.kind !== "word" || name.kind !== "string" || !name.value || name.value.includes("/")) fail("USD_SYNTAX", "invalid prim declaration");
     const path = `${parent}/${name.value}`;
-    if (specifier !== "def") this.diagnostics.push({ code: "USD_COMPOSITION_UNSUPPORTED", message: `${specifier} composition is not resolved`, path });
     this.skipNewlines();
-    if (this.peek()?.value === "(") {
-      const metadata = this.assignments("(", ")", path);
-      for (const key of ["references", "payload", "inherits", "specializes", "variantSelections"]) {
-        if (metadata.has(key)) this.diagnostics.push({ code: "USD_COMPOSITION_UNSUPPORTED", message: `${key} composition is not resolved`, path });
-      }
-    }
-    this.skipNewlines(); this.expect("{");
+    const metadata = this.peek()?.value === "(" ? this.assignments("(", ")", path, true) : new Map<string, Value>();
+    this.skipNewlines();
+    const body = this.primBody(path, depth);
+    return {
+      type: type.value,
+      name: name.value,
+      path,
+      specifier,
+      metadata: metadata.size ? metadata : undefined,
+      properties: body.properties,
+      children: body.children,
+      variantSets: body.variantSets.size ? body.variantSets : undefined,
+    };
+  }
+  private primBody(path: string, depth: number): { properties: Map<string, Value>; children: Prim[]; variantSets: Map<string, Map<string, VariantBody>> } {
+    this.expect("{");
     const properties = new Map<string, Value>(), children: Prim[] = [];
+    const variantSets = new Map<string, Map<string, VariantBody>>();
     while (true) {
       this.skipNewlines();
       if (!this.peek()) fail("USD_SYNTAX", `unterminated prim ${path}`);
       if (this.peek()!.value === "}") { this.take(); break; }
-      if (["def", "over", "class"].includes(this.peek()!.value)) children.push(this.prim(path, depth + 1));
-      else this.assignment(properties, path);
+      const next = this.peek()!.value;
+      if (next === "def" || next === "over" || next === "class") {
+        children.push(this.prim(path, depth + 1));
+      } else if (next === "variantSet") {
+        this.parseVariantSet(path, depth, variantSets);
+      } else {
+        this.assignment(properties, path, false);
+      }
     }
-    return { type: type.value, name: name.value, path, properties, children };
+    return { properties, children, variantSets };
   }
-  private assignments(open: string, close: string, path: string): Map<string, Value> {
+  private parseVariantSet(path: string, depth: number, target: Map<string, Map<string, VariantBody>>): void {
+    this.expect("variantSet");
+    const nameTok = this.take();
+    if (nameTok.kind !== "string" || !nameTok.value) fail("USD_SYNTAX", "variantSet requires string name");
+    this.skipNewlines();
+    this.expect("=");
+    this.skipNewlines();
+    this.expect("{");
+    const variants = target.get(nameTok.value) ?? new Map<string, VariantBody>();
+    target.set(nameTok.value, variants);
+    while (true) {
+      this.skipNewlines();
+      if (!this.peek()) fail("USD_SYNTAX", `unterminated variantSet ${nameTok.value}`);
+      if (this.peek()!.value === "}") { this.take(); break; }
+      const variantName = this.take();
+      if (variantName.kind !== "string" || !variantName.value) fail("USD_SYNTAX", "variant requires string name");
+      this.skipNewlines();
+      const metadata = this.peek()?.value === "(" ? this.assignments("(", ")", `${path}{${nameTok.value}=${variantName.value}}`, true) : new Map<string, Value>();
+      this.skipNewlines();
+      const body = this.primBody(path, depth + 1);
+      variants.set(variantName.value, {
+        properties: body.properties,
+        children: body.children,
+        metadata: metadata.size ? metadata : undefined,
+      });
+    }
+  }
+  private assignments(open: string, close: string, path: string, allowListOps = false): Map<string, Value> {
     this.expect(open); const values = new Map<string, Value>();
     while (true) {
       this.skipNewlines();
       if (!this.peek()) fail("USD_SYNTAX", `unterminated ${open}`);
       if (this.peek()!.value === close) { this.take(); return values; }
-      this.assignment(values, path);
+      this.assignment(values, path, allowListOps);
     }
   }
-  private assignment(target: Map<string, Value>, path: string): void {
+  private assignment(target: Map<string, Value>, path: string, allowListOps = false): void {
     const header: Token[] = [];
     while (this.peek() && this.peek()!.kind !== "newline" && this.peek()!.value !== "=" && this.peek()!.value !== "}" && this.peek()!.value !== ")" && this.peek()!.value !== ";") header.push(this.take());
     if (this.peek()?.value !== "=") {
@@ -361,12 +403,23 @@ class USDAParser {
     this.take(); this.skipNewlines();
     const key = [...header].reverse().find((t) => t.kind === "word")?.value;
     if (!key) fail("USD_SYNTAX", "assignment has no property name");
-    if (target.has(key)) fail("USD_DUPLICATE_PROPERTY", `duplicate ${key} at ${path}`);
-    target.set(key, this.value(0));
-    // Per-property metadata is parsed for syntax but currently not interpreted.
+    const val = this.value(0);
+    if (target.has(key)) {
+      if (allowListOps && ["references", "payload", "inherits", "specializes", "subLayers", "variantSets"].includes(key)) {
+        const prev = target.get(key)!;
+        const prevArr = Array.isArray(prev) ? prev : [prev];
+        const nextArr = Array.isArray(val) ? val : [val];
+        target.set(key, [...prevArr, ...nextArr]);
+      } else {
+        fail("USD_DUPLICATE_PROPERTY", `duplicate ${key} at ${path}`);
+      }
+    } else {
+      target.set(key, val);
+    }
+    // Per-property metadata is parsed for syntax and interpolation extraction.
     this.skipNewlines();
     if (this.peek()?.value === "(") {
-      const metadata = this.assignments("(", ")", path);
+      const metadata = this.assignments("(", ")", path, true);
       const interpolation = metadata.get("interpolation");
       if (interpolation !== undefined) target.set(`${key}.__interpolation`, interpolation);
     }
@@ -375,7 +428,12 @@ class USDAParser {
     if (depth > 256) fail("USD_NESTING_LIMIT", "value nesting exceeded");
     this.skipNewlines(); const token = this.take();
     if (token.kind === "number") { const n = Number(token.value); if (!Number.isFinite(n)) fail("USD_NUMBER", "non-finite number"); return n; }
-    if (token.kind === "string" || token.kind === "asset" || token.kind === "path") return token.value;
+    if (token.kind === "asset") {
+      // Support USD reference syntax `@layer.usd@</Target/Prim>`
+      if (this.peek()?.kind === "path") return `${token.value}<${this.take().value}>`;
+      return token.value;
+    }
+    if (token.kind === "string" || token.kind === "path") return token.value;
     if (token.kind === "word") return token.value === "true" ? true : token.value === "false" ? false : token.value === "None" ? null : token.value;
     if (token.value === "[" || token.value === "(") {
       const close = token.value === "[" ? "]" : ")"; const result: Value[] = [];
@@ -391,10 +449,17 @@ class USDAParser {
       while (true) {
         this.skipNewlines(); if (!this.peek()) fail("USD_SYNTAX", "unterminated dictionary");
         if (this.peek()!.value === "}") { this.take(); return result; }
-        if (this.peek()!.value === ",") { this.take(); continue; }
-        const keyToken = this.take();
+        if (this.peek()!.value === "," || this.peek()!.value === ";") { this.take(); continue; }
+        // Support typed dictionary entries like `string style = "modern"` (used in `variants = { ... }`)
+        const header: Token[] = [];
+        while (this.peek() && this.peek()!.value !== ":" && this.peek()!.value !== "=" && this.peek()!.value !== "}" && this.peek()!.kind !== "newline") {
+          header.push(this.take());
+        }
+        const sep = this.take();
+        if (sep.value !== ":" && sep.value !== "=") fail("USD_SYNTAX", `expected : or = in dictionary, got ${sep.value}`);
+        const keyToken = header[header.length - 1];
+        if (!keyToken) fail("USD_SYNTAX", "missing dictionary key");
         const key = keyToken.kind === "number" ? String(Number(keyToken.value)) : keyToken.value;
-        this.expect(":");
         if (Object.prototype.hasOwnProperty.call(result, key)) fail("USD_SYNTAX", `duplicate dictionary key ${key}`);
         result[key] = this.value(depth + 1);
       }
@@ -441,7 +506,284 @@ class GLTFBuffer {
   }
 }
 
+function remapPathValue(value: Value, fromPrefix: string, toPrefix: string): Value {
+  if (typeof value === "string") {
+    if (value === fromPrefix) return toPrefix;
+    if (value.startsWith(`${fromPrefix}/`) || value.startsWith(`${fromPrefix}.`)) {
+      return toPrefix + value.slice(fromPrefix.length);
+    }
+    return value;
+  }
+  if (Array.isArray(value)) return value.map((item) => remapPathValue(item, fromPrefix, toPrefix));
+  if (value && typeof value === "object") {
+    const out: { [key: string]: Value } = Object.create(null) as { [key: string]: Value };
+    for (const [k, v] of Object.entries(value)) out[k] = remapPathValue(v, fromPrefix, toPrefix);
+    return out;
+  }
+  return value;
+}
+
+function clonePrimSubtree(source: Prim, newPath: string, newName: string, oldRootPath = source.path, newRootPath = newPath): Prim {
+  const properties = new Map<string, Value>();
+  for (const [k, v] of source.properties) {
+    properties.set(k, remapPathValue(v, oldRootPath, newRootPath));
+  }
+  const metadata = source.metadata ? new Map<string, Value>(source.metadata) : undefined;
+  const children = source.children.map((child) =>
+    clonePrimSubtree(child, `${newPath}/${child.name}`, child.name, oldRootPath, newRootPath),
+  );
+  const variantSets = source.variantSets
+    ? new Map(
+        [...source.variantSets].map(([setName, variants]) => [
+          setName,
+          new Map(
+            [...variants].map(([vName, body]) => [
+              vName,
+              {
+                properties: new Map([...body.properties].map(([k, v]) => [k, remapPathValue(v, oldRootPath, newRootPath)])),
+                children: body.children.map((c) => clonePrimSubtree(c, `${newPath}/${c.name}`, c.name, oldRootPath, newRootPath)),
+                metadata: body.metadata ? new Map(body.metadata) : undefined,
+              },
+            ]),
+          ),
+        ]),
+      )
+    : undefined;
+  return {
+    type: source.type,
+    name: newName,
+    path: newPath,
+    specifier: source.specifier,
+    metadata,
+    properties,
+    children,
+    variantSets,
+  };
+}
+
+/** Merge weaker prim opinions under stronger target prim (stronger wins). */
+function mergeWeakerPrim(strong: Prim, weak: Prim): void {
+  if ((strong.type === "Scope" || !strong.type) && weak.type && weak.type !== "Scope") {
+    strong.type = weak.type;
+  }
+  if (strong.specifier === "over" && weak.specifier === "def") {
+    strong.specifier = "def";
+  }
+  for (const [k, v] of weak.properties) {
+    if (!strong.properties.has(k)) strong.properties.set(k, v);
+  }
+  if (weak.metadata) {
+    strong.metadata ??= new Map();
+    for (const [k, v] of weak.metadata) {
+      if (!strong.metadata.has(k)) strong.metadata.set(k, v);
+    }
+  }
+  if (weak.variantSets) {
+    strong.variantSets ??= new Map();
+    for (const [setName, variants] of weak.variantSets) {
+      let existingSet = strong.variantSets.get(setName);
+      if (!existingSet) {
+        existingSet = new Map();
+        strong.variantSets.set(setName, existingSet);
+      }
+      for (const [vName, body] of variants) {
+        if (!existingSet.has(vName)) existingSet.set(vName, body);
+      }
+    }
+  }
+  const strongByName = new Map(strong.children.map((c) => [c.name, c]));
+  for (const weakChild of weak.children) {
+    const existing = strongByName.get(weakChild.name);
+    if (existing) {
+      mergeWeakerPrim(existing, weakChild);
+    } else {
+      const cloned = clonePrimSubtree(weakChild, `${strong.path}/${weakChild.name}`, weakChild.name, weakChild.path);
+      strong.children.push(cloned);
+      strongByName.set(cloned.name, cloned);
+    }
+  }
+}
+
+function asStringList(value: Value | undefined): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
+  return [];
+}
+
+function parseAssetRef(raw: string): { file?: string; targetPath?: string } {
+  const match = /^([^<]+)<(\/[^>]+)>$/.exec(raw);
+  if (match) return { file: match[1]!, targetPath: match[2]! };
+  if (raw.startsWith("/")) return { targetPath: raw };
+  return { file: raw };
+}
+
+function foldSameLayerOvers(prims: Prim[]): Prim[] {
+  const result: Prim[] = [];
+  const byName = new Map<string, Prim>();
+  for (const prim of prims) {
+    prim.children = foldSameLayerOvers(prim.children);
+    const existing = byName.get(prim.name);
+    if (existing && (prim.specifier === "over" || existing.specifier === "over")) {
+      if (prim.specifier === "over") {
+        // Explicit in-layer `over` overrides prior `def` opinions.
+        const combined = clonePrimSubtree(prim, existing.path, existing.name);
+        mergeWeakerPrim(combined, existing);
+        combined.specifier = existing.specifier === "class" ? "class" : "def";
+        const idx = result.indexOf(existing);
+        if (idx >= 0) result[idx] = combined;
+        byName.set(prim.name, combined);
+      } else {
+        mergeWeakerPrim(existing, prim);
+      }
+    } else {
+      result.push(prim);
+      byName.set(prim.name, prim);
+    }
+  }
+  return result;
+}
+
+async function composeStage(
+  parsed: ParsedUSD,
+  limits: Limits,
+  readDependency: (path: string) => Promise<Uint8Array>,
+): Promise<void> {
+  const layerCache = new Map<string, ParsedUSD>();
+  const activeLayers = new Set<string>();
+  let compositionOps = 0;
+
+  async function loadExternalLayer(path: string, depth: number): Promise<ParsedUSD> {
+    if (depth > 16) fail("USD_COMPOSITION_DEPTH", `composition depth limit exceeded loading ${path}`);
+    if (activeLayers.has(path)) fail("USD_COMPOSITION_CYCLE", `cyclic USD layer reference ${path}`);
+    const cached = layerCache.get(path);
+    if (cached) return cached;
+    if (++compositionOps > limits.maxArchiveEntries) fail("USD_DEPENDENCY_LIMIT", "too many composed USD layers");
+    activeLayers.add(path);
+    try {
+      const bytes = await readDependency(path);
+      checkSize(bytes.length, limits.maxFileBytes, "USD_DEPENDENCY_LIMIT");
+      const binary = new TextDecoder().decode(bytes.subarray(0, 8)) === "PXR-USDC";
+      const sub = binary ? decodeCrate(bytes, limits) : parseUSDA(bytes, limits);
+      await resolveLayerSubLayers(sub, depth + 1);
+      layerCache.set(path, sub);
+      return sub;
+    } finally {
+      activeLayers.delete(path);
+    }
+  }
+
+  async function resolveLayerSubLayers(layer: ParsedUSD, depth: number): Promise<void> {
+    layer.stage.prims = foldSameLayerOvers(layer.stage.prims);
+    const subLayerPaths = asStringList(layer.stage.metadata.get("subLayers"));
+    if (!subLayerPaths.length) return;
+    const byName = new Map(layer.stage.prims.map((p) => [p.name, p]));
+    for (const subPath of subLayerPaths) {
+      const sub = await loadExternalLayer(subPath, depth + 1);
+      for (const [k, v] of sub.stage.metadata) {
+        if (k !== "subLayers" && !layer.stage.metadata.has(k)) layer.stage.metadata.set(k, v);
+      }
+      for (const weakPrim of sub.stage.prims) {
+        const existing = byName.get(weakPrim.name);
+        if (existing) {
+          mergeWeakerPrim(existing, weakPrim);
+        } else {
+          const cloned = clonePrimSubtree(weakPrim, weakPrim.path, weakPrim.name);
+          layer.stage.prims.push(cloned);
+          byName.set(cloned.name, cloned);
+        }
+      }
+    }
+  }
+
+  await resolveLayerSubLayers(parsed, 0);
+
+  const indexPrims = (prims: readonly Prim[], map = new Map<string, Prim>()): Map<string, Prim> => {
+    for (const p of prims) {
+      map.set(p.path, p);
+      indexPrims(p.children, map);
+    }
+    return map;
+  };
+
+  async function resolvePrimArcs(prim: Prim, stageIndex: Map<string, Prim>, depth: number, activeTargets: Set<string>): Promise<void> {
+    if (depth > 32) fail("USD_COMPOSITION_DEPTH", `composition arc depth exceeded at ${prim.path}`);
+
+    // 1. VariantSets (V): merge selected variants under local opinions.
+    if (prim.variantSets?.size) {
+      const selObj = (prim.metadata?.get("variants") ?? prim.metadata?.get("variantSelections")) as { [k: string]: Value } | undefined;
+      for (const [setName, variants] of prim.variantSets) {
+        const selectedName = selObj && typeof selObj === "object" && !Array.isArray(selObj)
+          ? stringValue(selObj[setName])
+          : undefined;
+        const chosen = (selectedName ? variants.get(selectedName) : undefined) ?? [...variants.values()][0];
+        if (!chosen) continue;
+        const synth: Prim = {
+          type: prim.type,
+          name: prim.name,
+          path: prim.path,
+          specifier: "def",
+          metadata: chosen.metadata,
+          properties: chosen.properties,
+          children: chosen.children,
+        };
+        mergeWeakerPrim(prim, synth);
+      }
+    }
+
+    // 2. Inherits (I), References (R), Payloads (P), Specializes (S) in LIVRPS strength order.
+    const arcKeys: Array<"inherits" | "references" | "payload" | "specializes"> = ["inherits", "references", "payload", "specializes"];
+    for (const arcKey of arcKeys) {
+      const refs = asStringList(prim.metadata?.get(arcKey));
+      for (const raw of refs) {
+        const { file, targetPath } = parseAssetRef(raw);
+        const guardKey = `${arcKey}:${file ?? ""}:${targetPath ?? ""}@${prim.path}`;
+        if (activeTargets.has(guardKey)) fail("USD_COMPOSITION_CYCLE", `cyclic ${arcKey} at ${prim.path}`);
+        activeTargets.add(guardKey);
+        try {
+          let source: Prim | undefined;
+          if (file) {
+            const ext = await loadExternalLayer(file, depth + 1);
+            const extIndex = indexPrims(ext.stage.prims);
+            if (targetPath) {
+              source = extIndex.get(targetPath);
+            } else {
+              const defName = stringValue(ext.stage.metadata.get("defaultPrim"));
+              source = (defName ? ext.stage.prims.find((p) => p.name === defName) : undefined)
+                ?? ext.stage.prims.find((p) => p.specifier !== "class")
+                ?? ext.stage.prims[0];
+            }
+            if (source) {
+              await resolvePrimArcs(source, extIndex, depth + 1, activeTargets);
+            }
+          } else if (targetPath) {
+            source = stageIndex.get(targetPath);
+          }
+          if (source) {
+            const cloned = clonePrimSubtree(source, prim.path, prim.name, source.path);
+            cloned.specifier = "def";
+            mergeWeakerPrim(prim, cloned);
+          }
+        } finally {
+          activeTargets.delete(guardKey);
+        }
+      }
+    }
+
+    for (const child of prim.children) {
+      stageIndex.set(child.path, child);
+      await resolvePrimArcs(child, stageIndex, depth + 1, activeTargets);
+    }
+  }
+
+  const stageIndex = indexPrims(parsed.stage.prims);
+  const activeTargets = new Set<string>();
+  for (const prim of parsed.stage.prims) {
+    await resolvePrimArcs(prim, stageIndex, 0, activeTargets);
+  }
+}
+
 async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "linear" | "held", readDependency: (path: string) => Promise<Uint8Array>): Promise<Record<string, unknown>> {
+  await composeStage(parsed, limits, readDependency);
   const { stage, diagnostics } = parsed;
   const byPath = new Map<string, Prim>();
   const walk = (prim: Prim): void => {
@@ -449,7 +791,6 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
     byPath.set(prim.path, prim); prim.children.forEach(walk);
   };
   stage.prims.forEach(walk);
-  if (stage.metadata.has("subLayers")) diagnostics.push({ code: "USD_COMPOSITION_UNSUPPORTED", message: "Sublayer composition is not resolved" });
   const up = stringValue(stage.metadata.get("upAxis")) ?? "Y";
   if (up !== "Y" && up !== "Z") fail("USD_UP_AXIS", `unsupported upAxis ${up}`);
   const units = numberValue(stage.metadata.get("metersPerUnit"), 0.01);
@@ -520,7 +861,7 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
       const [path, output] = ref.split(".outputs:");
       const source = byPath.get(path!)?.properties;
       const file = stringValue(source?.get("inputs:file"));
-      const scalar = input === "roughness" || input === "metallic";
+      const scalar = input === "roughness" || input === "metallic" || input === "occlusion" || input === "opacity";
       if (!file || source?.get("info:id") !== "UsdUVTexture" || !output || (scalar ? !/^[rgba]$/.test(output) : output !== "rgb")) {
         diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: `Unsupported ${input} connection`, path: shader!.path });
         return;
@@ -579,6 +920,75 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
     const threshold = numberValue(prop.get("inputs:opacityThreshold"), 0);
     const emissive = tuple(prop.get("inputs:emissiveColor"), 3, [0, 0, 0], "emissiveColor").map((value) => unit(value, "emissiveColor"));
     const material: Record<string, unknown> = { name: prim.name, pbrMetallicRoughness: pbr, emissiveFactor: emissive };
+
+    const emissiveTex = binding("emissiveColor");
+    if (emissiveTex) {
+      const { file, scale, bias, texCoord } = emissiveTex;
+      material.emissiveTexture = { index: await textureIndex(file), texCoord };
+      if (scale.some(value => value < 0 || value > 1)) {
+        diagnostics.push({ code: "USD_TEXTURE_SCALE_UNSUPPORTED", message: "Texture scale outside glTF factor range is not represented", path: shader.path });
+        material.emissiveFactor = [1, 1, 1];
+      } else {
+        material.emissiveFactor = [scale[0], scale[1], scale[2]];
+      }
+      if (bias.some(value => value !== 0)) diagnostics.push({ code: "USD_TEXTURE_BIAS_UNSUPPORTED", message: "Texture bias is not represented", path: shader.path });
+    }
+
+    const occlusion = binding("occlusion");
+    if (occlusion) {
+      const { file, scale, bias, texCoord, channel } = occlusion;
+      if (channel === 0 && !bias[0] && scale[0]! >= 0 && scale[0]! <= 1) {
+        material.occlusionTexture = { index: await textureIndex(file), texCoord, strength: scale[0]! };
+      } else {
+        let image: Uint8Array;
+        try {
+          image = await packOcclusionMap(
+            { bytes: await textureFile(file), channel, scale: scale[channel]!, bias: bias[channel]! },
+            limits.maxExpandedBytes - textureBytes,
+            crc32,
+          );
+        } catch (error) {
+          fail("USD_IMAGE", error instanceof Error ? error.message : "cannot pack occlusion map");
+        }
+        textureBytes += image.length;
+        checkSize(textureBytes, limits.maxExpandedBytes, "USD_DEPENDENCY_LIMIT");
+        material.occlusionTexture = { index: await textureIndex(prim.name + ".occlusion.png", image), texCoord, strength: 1 };
+      }
+    }
+
+    const opacityMap = binding("opacity");
+    if (opacityMap) {
+      const { file, scale, bias, texCoord, channel } = opacityMap;
+      const sameDiffuseAlpha =
+        diffuse !== undefined &&
+        diffuse.file === file &&
+        diffuse.texCoord === texCoord &&
+        channel === 3 &&
+        scale[3] === 1 &&
+        bias[3] === 0;
+      if (!sameDiffuseAlpha) {
+        const diffuseBytes = diffuse ? await textureFile(diffuse.file) : undefined;
+        let image: Uint8Array;
+        try {
+          image = await packBaseColorOpacityMap(
+            diffuseBytes,
+            [color[0]!, color[1]!, color[2]!],
+            { bytes: await textureFile(file), channel, scale: scale[channel]!, bias: bias[channel]! },
+            limits.maxExpandedBytes - textureBytes,
+            crc32,
+          );
+        } catch (error) {
+          fail("USD_IMAGE", error instanceof Error ? error.message : "cannot pack opacity map");
+        }
+        textureBytes += image.length;
+        checkSize(textureBytes, limits.maxExpandedBytes, "USD_DEPENDENCY_LIMIT");
+        pbr.baseColorTexture = { index: await textureIndex(prim.name + ".baseColorOpacity.png", image), texCoord: diffuse?.texCoord ?? texCoord };
+        pbr.baseColorFactor = diffuse && !diffuse.scale.some(v => v < 0 || v > 1)
+          ? [diffuse.scale[0], diffuse.scale[1], diffuse.scale[2], 1]
+          : [1, 1, 1, 1];
+      }
+    }
+
     const normal = binding("normal");
     if (normal) {
       const { scale, bias, file, texCoord } = normal;
@@ -590,10 +1000,10 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
       });
     }
     if (threshold > 0) { material.alphaMode = "MASK"; material.alphaCutoff = unit(threshold, "opacityThreshold"); }
-    else if (opacity < 1) material.alphaMode = "BLEND";
+    else if (opacity < 1 || opacityMap) material.alphaMode = "BLEND";
     materialIndices.set(prim.path, materials.length); materials.push(material);
     for (const key of prop.keys()) {
-      if (key.endsWith(".connect") && !/^inputs:(diffuseColor|metallic|roughness|normal)\.connect$/.test(key)) diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: `${key} is not translated`, path: shader.path });
+      if (key.endsWith(".connect") && !/^inputs:(diffuseColor|metallic|roughness|normal|emissiveColor|occlusion|opacity)\.connect$/.test(key)) diagnostics.push({ code: "USD_SHADER_CONNECTION_UNSUPPORTED", message: `${key} is not translated`, path: shader.path });
     }
   }
 
@@ -607,7 +1017,7 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
     return unique;
   };
   const addPrim = (prim: Prim, inheritedMaterial?: string): number | undefined => {
-    if (prim.type === "Material" || prim.type === "Shader" || prim.type === "GeomSubset") return undefined;
+    if (prim.specifier === "class" || prim.type === "Material" || prim.type === "Shader" || prim.type === "GeomSubset") return undefined;
     if (stringValue(prim.properties.get("visibility")) === "invisible") return undefined;
     const supported = new Set(["Scope", "Xform", "Mesh", "Camera", "DistantLight", "SphereLight"]);
     if (!supported.has(prim.type)) diagnostics.push({ code: "USD_PRIM_UNSUPPORTED", message: `Prim type ${prim.type} is not translated`, path: prim.path });

@@ -168,6 +168,86 @@ export function selectForwardShadowMap(
   return cascades[forwardCascadePosition(cascades, item, cameraViewMatrix, cameraPosition)]!.shadowMap;
 }
 
+const DIRECTIONAL_SHADOW_REQUIRED_UNIFORMS = [
+  "u_shadowMapTexture",
+  "u_shadowMapEnabled",
+  "u_shadowMapMatrix",
+  "u_shadowMapStrength",
+  "u_shadowMapBias",
+  "u_shadowMapSlopeBias",
+  "u_shadowMapTexelSize",
+  "u_shadowPcfSampleCount",
+  "u_shadowPcfSamples"
+] as const;
+
+const POINT_SHADOW_REQUIRED_UNIFORMS = [
+  "u_pointShadowMapTexture",
+  "u_pointShadowMapEnabled",
+  "u_pointShadowLightPosition",
+  "u_pointShadowRange",
+  "u_pointShadowFaceMatrices",
+  "u_pointShadowFaceRects",
+  "u_pointShadowStrength",
+  "u_pointShadowBias",
+  "u_pointShadowSlopeBias",
+  "u_pointShadowTexelSize",
+  "u_pointShadowPcfSampleCount",
+  "u_pointShadowPcfSamples"
+] as const;
+
+const SPOT_SHADOW_REQUIRED_UNIFORMS = [
+  "u_spotShadowMapTexture",
+  "u_spotShadowMapEnabled",
+  "u_spotShadowLightPosition",
+  "u_spotShadowLightDirection",
+  "u_spotShadowMatrix",
+  "u_spotShadowCone",
+  "u_spotShadowRange",
+  "u_spotShadowStrength",
+  "u_spotShadowBias",
+  "u_spotShadowSlopeBias",
+  "u_spotShadowTexelSize",
+  "u_spotShadowPcfSampleCount",
+  "u_spotShadowPcfSamples"
+] as const;
+
+const CLUSTERED_REQUIRED_UNIFORMS = [
+  "u_clusterGridSize",
+  "u_clusterViewportSize",
+  "u_clusterLightData",
+  "u_clusterLightIndices"
+] as const;
+
+function hasAllUniforms(uniforms: ReadonlySet<string>, required: readonly string[]): boolean {
+  for (let i = 0; i < required.length; i += 1) {
+    if (!uniforms.has(required[i]!)) return false;
+  }
+  return true;
+}
+
+const EMPTY_SHADOW_MAP_TEXTURE = new TextureBinding({ name: "u_shadowMapTexture", required: false });
+const EMPTY_LOCAL_SHADOW_ATLAS = new TextureBinding({ name: "u_localShadowAtlas", required: false });
+const EMPTY_POINT_SHADOW_MAP_TEXTURE = new TextureBinding({ name: "u_pointShadowMapTexture", required: false });
+const EMPTY_SPOT_SHADOW_MAP_TEXTURE = new TextureBinding({ name: "u_spotShadowMapTexture", required: false });
+const EMPTY_CLUSTER_LIGHT_DATA = new TextureBinding({ name: "u_clusterLightData", required: false });
+const EMPTY_CLUSTER_LIGHT_INDICES = new TextureBinding({ name: "u_clusterLightIndices", required: false });
+const IDENTITY_MAT4_F32 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+let zeroPcfSamplesF32: Float32Array | undefined;
+let zeroLocalShadowMatricesF32: Float32Array | undefined;
+let zeroLocalShadowRectsF32: Float32Array | undefined;
+const getZeroPcfSamplesF32 = (): Float32Array => zeroPcfSamplesF32 ??= new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
+const getZeroLocalShadowMatricesF32 = (): Float32Array => zeroLocalShadowMatricesF32 ??= new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 16);
+const getZeroLocalShadowRectsF32 = (): Float32Array => zeroLocalShadowRectsF32 ??= new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4);
+const ZERO_LOCAL_SHADOW_TEXEL_SCALE_F32 = new Float32Array(8);
+const ZERO_POINT_FACE_MATRICES_F32 = new Float32Array(6 * 16);
+const ZERO_POINT_FACE_RECTS_F32 = new Float32Array(6 * 4);
+const ONE_VEC2: readonly [number, number] = [1, 1];
+const ZERO_VEC3: readonly [number, number, number] = [0, 0, 0];
+const DOWN_VEC3: readonly [number, number, number] = [0, -1, 0];
+const ZERO_VEC4: readonly [number, number, number, number] = [0, 0, 0, 0];
+const DEFAULT_SPOT_CONE: readonly [number, number] = [Math.PI / 4, 0];
+const packedPcfSamplesCache = new WeakMap<ShadowFilterKernel, Float32Array>();
+
 export function applyForwardShadowMapUniforms(
   shadowMap: ForwardShadowMapOptions | undefined,
   item: RenderItem,
@@ -176,36 +256,25 @@ export function applyForwardShadowMapUniforms(
   contactMaskScope?: ContactShadowMaskScope
 ): void {
   applyContactShadowMaskUniforms(item, shader, uniforms, contactMaskScope);
-  const requiredUniforms = [
-    "u_shadowMapTexture",
-    "u_shadowMapEnabled",
-    "u_shadowMapMatrix",
-    "u_shadowMapStrength",
-    "u_shadowMapBias",
-    "u_shadowMapSlopeBias",
-    "u_shadowMapTexelSize",
-    "u_shadowPcfSampleCount",
-    "u_shadowPcfSamples"
-  ];
   // Point and spot receivers can be selected independently of the single
   // directional receiver, so their packets must not depend on its uniforms.
   applyForwardPointShadowMapUniforms(shadowMap?.pointLight, item, shader, uniforms, shadowMap?.pcfTapTier);
   applyForwardSpotShadowMapUniforms(shadowMap?.spotLight, item, shader, uniforms, shadowMap?.pcfTapTier);
-  if (!requiredUniforms.every((uniform) => shader.reflection.uniforms.has(uniform))) {
+  if (!hasAllUniforms(shader.reflection.uniforms, DIRECTIONAL_SHADOW_REQUIRED_UNIFORMS)) {
     return;
   }
   if (!shadowMap) {
-    uniforms.set("u_shadowMapTexture", new TextureBinding({ name: "u_shadowMapTexture", required: false }));
+    uniforms.set("u_shadowMapTexture", EMPTY_SHADOW_MAP_TEXTURE);
     uniforms.set("u_shadowMapEnabled", 0);
-    uniforms.set("u_shadowMapMatrix", new Float32Array(identityMatrix()));
+    uniforms.set("u_shadowMapMatrix", IDENTITY_MAT4_F32);
     uniforms.set("u_shadowMapStrength", 0);
     uniforms.set("u_shadowMapBias", 0);
     uniforms.set("u_shadowMapSlopeBias", 0);
-    uniforms.set("u_shadowMapTexelSize", [1, 1]);
+    uniforms.set("u_shadowMapTexelSize", ONE_VEC2);
     uniforms.set("u_shadowPcfSampleCount", 1);
-    uniforms.set("u_shadowPcfSamples", new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4));
+    uniforms.set("u_shadowPcfSamples", getZeroPcfSamplesF32());
     if (shader.reflection.uniforms.has("u_shadowMapNormalBias")) uniforms.set("u_shadowMapNormalBias", 0);
-    if (shader.reflection.uniforms.has("u_shadowPcss")) uniforms.set("u_shadowPcss", [0, 0, 0, 0]);
+    if (shader.reflection.uniforms.has("u_shadowPcss")) uniforms.set("u_shadowPcss", ZERO_VEC4);
     return;
   }
   const validation = shadowMap.texture.validate();
@@ -247,7 +316,7 @@ export function applyForwardShadowMapUniforms(
       normalBias
     });
   }
-  if (texelSize.length !== 2 || !texelSize.every((value) => Number.isFinite(value) && value > 0)) {
+  if (texelSize.length !== 2 || !Number.isFinite(texelSize[0]!) || texelSize[0]! <= 0 || !Number.isFinite(texelSize[1]!) || texelSize[1]! <= 0) {
     throw new RenderDeviceError("Forward shadow-map texelSize must contain two finite positive values", "FORWARD_SHADOW_MAP_CONTRACT", {
       label: item.label,
       texelSize: Array.from(texelSize)
@@ -269,7 +338,7 @@ export function applyForwardShadowMapUniforms(
   // Contact hardening (PCSS): x = 0 keeps the fixed kernel above.
   if (shader.reflection.uniforms.has("u_shadowPcss")) {
     const pcss = shadowMap.pcss;
-    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcssQualityCode(pcss)] : [0, 0, 0, 0]);
+    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcssQualityCode(pcss)] : ZERO_VEC4);
   }
 }
 
@@ -286,17 +355,26 @@ export function applyForwardLocalShadowUniforms(
 ): void {
   if (!shader.reflection.uniforms.has("u_localShadowAtlas")) return;
   const bound = localShadows?.texture !== undefined && localShadows.slots.size > 0;
-  uniforms.set("u_localShadowAtlas", bound ? localShadows!.texture! : new TextureBinding({ name: "u_localShadowAtlas", required: false }));
-  uniforms.set("u_localShadowMatrices", bound ? localShadows!.matrices : new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 16));
-  uniforms.set("u_localShadowRects", bound ? localShadows!.rects : new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4));
+  uniforms.set("u_localShadowAtlas", bound ? localShadows!.texture! : EMPTY_LOCAL_SHADOW_ATLAS);
+  uniforms.set("u_localShadowMatrices", bound ? localShadows!.matrices : getZeroLocalShadowMatricesF32());
+  uniforms.set("u_localShadowRects", bound ? localShadows!.rects : getZeroLocalShadowRectsF32());
   if (shader.reflection.uniforms.has("u_localShadowReceivers")) {
-    const receivers = bound && localShadows!.receivers ? localShadows!.receivers : new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4);
-    if (bound && !localShadows!.receivers) {
-      for (let i = 0; i < receivers.length; i += 4) receivers.set([1, 0, localShadows!.normalBiasTexels, 0], i);
+    if (bound) {
+      let receivers = localShadows!.receivers;
+      if (!receivers) {
+        receivers = new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4);
+        const nb = localShadows!.normalBiasTexels;
+        for (let i = 0; i < receivers.length; i += 4) {
+          receivers[i] = 1;
+          receivers[i + 2] = nb;
+        }
+      }
+      uniforms.set("u_localShadowReceivers", receivers);
+    } else {
+      uniforms.set("u_localShadowReceivers", getZeroLocalShadowRectsF32());
     }
-    uniforms.set("u_localShadowReceivers", receivers);
   }
-  uniforms.set("u_localShadowTexelScale", bound ? localShadows!.texelScale : new Float32Array(8));
+  uniforms.set("u_localShadowTexelScale", bound ? localShadows!.texelScale : ZERO_LOCAL_SHADOW_TEXEL_SCALE_F32);
   const strength = bound && !receiveShadowDisabled(item) ? Math.min(1, Math.max(0, localShadows!.strength)) : 0;
   uniforms.set("u_localShadowParams", [
     strength,
@@ -315,36 +393,22 @@ export function applyForwardPointShadowMapUniforms(
   uniforms: Map<string, UniformValue>,
   pcfTapTier?: ShadowPcfTapTier
 ): void {
-  const requiredUniforms = [
-    "u_pointShadowMapTexture",
-    "u_pointShadowMapEnabled",
-    "u_pointShadowLightPosition",
-    "u_pointShadowRange",
-    "u_pointShadowFaceMatrices",
-    "u_pointShadowFaceRects",
-    "u_pointShadowStrength",
-    "u_pointShadowBias",
-    "u_pointShadowSlopeBias",
-    "u_pointShadowTexelSize",
-    "u_pointShadowPcfSampleCount",
-    "u_pointShadowPcfSamples"
-  ];
-  if (!requiredUniforms.every((uniform) => shader.reflection.uniforms.has(uniform))) {
+  if (!hasAllUniforms(shader.reflection.uniforms, POINT_SHADOW_REQUIRED_UNIFORMS)) {
     return;
   }
   if (!pointShadowMap) {
-    uniforms.set("u_pointShadowMapTexture", new TextureBinding({ name: "u_pointShadowMapTexture", required: false }));
+    uniforms.set("u_pointShadowMapTexture", EMPTY_POINT_SHADOW_MAP_TEXTURE);
     uniforms.set("u_pointShadowMapEnabled", 0);
-    uniforms.set("u_pointShadowLightPosition", [0, 0, 0]);
+    uniforms.set("u_pointShadowLightPosition", ZERO_VEC3);
     uniforms.set("u_pointShadowRange", 1);
-    uniforms.set("u_pointShadowFaceMatrices", new Float32Array(6 * 16));
-    uniforms.set("u_pointShadowFaceRects", new Float32Array(6 * 4));
+    uniforms.set("u_pointShadowFaceMatrices", ZERO_POINT_FACE_MATRICES_F32);
+    uniforms.set("u_pointShadowFaceRects", ZERO_POINT_FACE_RECTS_F32);
     uniforms.set("u_pointShadowStrength", 0);
     uniforms.set("u_pointShadowBias", 0);
     uniforms.set("u_pointShadowSlopeBias", 0);
-    uniforms.set("u_pointShadowTexelSize", [1, 1]);
+    uniforms.set("u_pointShadowTexelSize", ONE_VEC2);
     uniforms.set("u_pointShadowPcfSampleCount", 1);
-    uniforms.set("u_pointShadowPcfSamples", new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4));
+    uniforms.set("u_pointShadowPcfSamples", getZeroPcfSamplesF32());
     return;
   }
   const validation = pointShadowMap.texture.validate();
@@ -394,7 +458,7 @@ export function applyForwardPointShadowMapUniforms(
       slopeBias
     });
   }
-  if (texelSize.length !== 2 || !texelSize.every((value) => Number.isFinite(value) && value > 0)) {
+  if (texelSize.length !== 2 || !Number.isFinite(texelSize[0]!) || texelSize[0]! <= 0 || !Number.isFinite(texelSize[1]!) || texelSize[1]! <= 0) {
     throw new RenderDeviceError("Forward point-shadow texelSize must contain two finite positive values", "FORWARD_POINT_SHADOW_MAP_CONTRACT", {
       label: item.label,
       texelSize: Array.from(texelSize)
@@ -423,38 +487,23 @@ export function applyForwardSpotShadowMapUniforms(
   uniforms: Map<string, UniformValue>,
   pcfTapTier?: ShadowPcfTapTier
 ): void {
-  const requiredUniforms = [
-    "u_spotShadowMapTexture",
-    "u_spotShadowMapEnabled",
-    "u_spotShadowLightPosition",
-    "u_spotShadowLightDirection",
-    "u_spotShadowMatrix",
-    "u_spotShadowCone",
-    "u_spotShadowRange",
-    "u_spotShadowStrength",
-    "u_spotShadowBias",
-    "u_spotShadowSlopeBias",
-    "u_spotShadowTexelSize",
-    "u_spotShadowPcfSampleCount",
-    "u_spotShadowPcfSamples"
-  ];
-  if (!requiredUniforms.every((uniform) => shader.reflection.uniforms.has(uniform))) {
+  if (!hasAllUniforms(shader.reflection.uniforms, SPOT_SHADOW_REQUIRED_UNIFORMS)) {
     return;
   }
   if (!spotShadowMap) {
-    uniforms.set("u_spotShadowMapTexture", new TextureBinding({ name: "u_spotShadowMapTexture", required: false }));
+    uniforms.set("u_spotShadowMapTexture", EMPTY_SPOT_SHADOW_MAP_TEXTURE);
     uniforms.set("u_spotShadowMapEnabled", 0);
-    uniforms.set("u_spotShadowLightPosition", [0, 0, 0]);
-    uniforms.set("u_spotShadowLightDirection", [0, -1, 0]);
-    uniforms.set("u_spotShadowMatrix", new Float32Array(identityMatrix()));
-    uniforms.set("u_spotShadowCone", [Math.PI / 4, 0]);
+    uniforms.set("u_spotShadowLightPosition", ZERO_VEC3);
+    uniforms.set("u_spotShadowLightDirection", DOWN_VEC3);
+    uniforms.set("u_spotShadowMatrix", IDENTITY_MAT4_F32);
+    uniforms.set("u_spotShadowCone", DEFAULT_SPOT_CONE);
     uniforms.set("u_spotShadowRange", 1);
     uniforms.set("u_spotShadowStrength", 0);
     uniforms.set("u_spotShadowBias", 0);
     uniforms.set("u_spotShadowSlopeBias", 0);
-    uniforms.set("u_spotShadowTexelSize", [1, 1]);
+    uniforms.set("u_spotShadowTexelSize", ONE_VEC2);
     uniforms.set("u_spotShadowPcfSampleCount", 1);
-    uniforms.set("u_spotShadowPcfSamples", new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4));
+    uniforms.set("u_spotShadowPcfSamples", getZeroPcfSamplesF32());
     return;
   }
   const validation = spotShadowMap.texture.validate();
@@ -520,7 +569,7 @@ export function applyForwardSpotShadowMapUniforms(
       slopeBias
     });
   }
-  if (texelSize.length !== 2 || !texelSize.every((value) => Number.isFinite(value) && value > 0)) {
+  if (texelSize.length !== 2 || !Number.isFinite(texelSize[0]!) || texelSize[0]! <= 0 || !Number.isFinite(texelSize[1]!) || texelSize[1]! <= 0) {
     throw new RenderDeviceError("Forward spot-shadow texelSize must contain two finite positive values", "FORWARD_SPOT_SHADOW_MAP_CONTRACT", {
       label: item.label,
       texelSize: Array.from(texelSize)
@@ -551,19 +600,13 @@ export function applyClusteredLightingUniforms(
   // #1140: generated programs declare the cluster inputs without the legacy
   // `u_clusteredLightEnabled` switch (LIGHTS_CLUSTERED is compile-time there).
   const legacySwitch = shader.reflection.uniforms.has("u_clusteredLightEnabled");
-  const required = [
-    "u_clusterGridSize",
-    "u_clusterViewportSize",
-    "u_clusterLightData",
-    "u_clusterLightIndices"
-  ];
-  if (!required.every((name) => shader.reflection.uniforms.has(name))) return;
+  if (!hasAllUniforms(shader.reflection.uniforms, CLUSTERED_REQUIRED_UNIFORMS)) return;
   if (!clustered) {
     if (legacySwitch) uniforms.set("u_clusteredLightEnabled", 0);
-    uniforms.set("u_clusterGridSize", [1, 1]);
-    uniforms.set("u_clusterViewportSize", [1, 1]);
-    uniforms.set("u_clusterLightData", new TextureBinding({ name: "u_clusterLightData", required: false }));
-    uniforms.set("u_clusterLightIndices", new TextureBinding({ name: "u_clusterLightIndices", required: false }));
+    uniforms.set("u_clusterGridSize", ONE_VEC2);
+    uniforms.set("u_clusterViewportSize", ONE_VEC2);
+    uniforms.set("u_clusterLightData", EMPTY_CLUSTER_LIGHT_DATA);
+    uniforms.set("u_clusterLightIndices", EMPTY_CLUSTER_LIGHT_INDICES);
     return;
   }
   if (legacySwitch) uniforms.set("u_clusteredLightEnabled", 1);
@@ -589,16 +632,20 @@ export function toFloat32Array(values: Float32Array | readonly number[], expecte
 }
 
 export function packForwardShadowPcfSamples(filterKernel: ShadowFilterKernel, label: string | undefined): Float32Array {
-  if (filterKernel.samples.length < 1 || filterKernel.samples.length > MAX_FORWARD_SHADOW_PCF_SAMPLES) {
+  const cached = packedPcfSamplesCache.get(filterKernel);
+  if (cached !== undefined) return cached;
+  const samples = filterKernel.samples;
+  if (samples.length < 1 || samples.length > MAX_FORWARD_SHADOW_PCF_SAMPLES) {
     throw new RenderDeviceError("Forward shadow-map PCF kernel must contain 1 to 32 samples", "FORWARD_SHADOW_MAP_CONTRACT", {
       label,
-      samples: filterKernel.samples.length
+      samples: samples.length
     });
   }
   const packed = new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
   let weightSum = 0;
-  for (const [index, sample] of filterKernel.samples.entries()) {
-    if (![sample.x, sample.y, sample.weight].every(Number.isFinite) || sample.weight < 0) {
+  for (let index = 0; index < samples.length; index += 1) {
+    const sample = samples[index]!;
+    if (!Number.isFinite(sample.x) || !Number.isFinite(sample.y) || !Number.isFinite(sample.weight) || sample.weight < 0) {
       throw new RenderDeviceError("Forward shadow-map PCF samples must contain finite offsets and non-negative weights", "FORWARD_SHADOW_MAP_CONTRACT", {
         label,
         sample
@@ -616,17 +663,26 @@ export function packForwardShadowPcfSamples(filterKernel: ShadowFilterKernel, la
       weightSum
     });
   }
+  packedPcfSamplesCache.set(filterKernel, packed);
   return packed;
 }
 
 export function validatePointShadowFaceRects(faceRects: Float32Array, label: string | undefined): void {
   for (let offset = 0; offset < faceRects.length; offset += 4) {
-    const rect = [faceRects[offset], faceRects[offset + 1], faceRects[offset + 2], faceRects[offset + 3]];
-    if (!rect.every((value) => Number.isFinite(value) && value >= 0 && value <= 1) || rect[2]! <= 0 || rect[3]! <= 0) {
+    const x = faceRects[offset]!;
+    const y = faceRects[offset + 1]!;
+    const w = faceRects[offset + 2]!;
+    const h = faceRects[offset + 3]!;
+    if (
+      !Number.isFinite(x) || x < 0 || x > 1 ||
+      !Number.isFinite(y) || y < 0 || y > 1 ||
+      !Number.isFinite(w) || w <= 0 || w > 1 ||
+      !Number.isFinite(h) || h <= 0 || h > 1
+    ) {
       throw new RenderDeviceError("Forward point-shadow face rects must be normalized atlas rectangles", "FORWARD_POINT_SHADOW_MAP_CONTRACT", {
         label,
         face: offset / 4,
-        rect
+        rect: [x, y, w, h]
       });
     }
   }

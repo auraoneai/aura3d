@@ -184,45 +184,7 @@ export interface AuraText3DGeometry {
   readonly sdfAccessibleLabel?: string | false;
 }
 
-export interface AuraRootLodThreshold {
-  readonly maxDistance?: number;
-}
-
-export interface AuraRootLodSelection {
-  readonly levelIndex: number;
-  readonly reason: "initial-distance" | "farther-threshold" | "nearer-threshold" | "hysteresis-hold";
-}
-
-/** Select a distance LOD while preserving the previous level inside a symmetric hysteresis band. */
-export function selectAuraRootLodLevel(
-  distance: number,
-  levels: readonly AuraRootLodThreshold[],
-  previousLevelIndex?: number,
-  hysteresis = 0
-): AuraRootLodSelection {
-  if (!Number.isFinite(distance) || distance < 0) throw new Error("Aura3D LOD distance must be finite and non-negative.");
-  if (levels.length === 0) throw new Error("Aura3D LOD requires at least one level.");
-  if (!Number.isFinite(hysteresis) || hysteresis < 0) throw new Error("Aura3D LOD hysteresis must be finite and non-negative.");
-  validateLodLevels(levels);
-  const initial = firstLevelForDistance(distance, levels);
-  if (previousLevelIndex === undefined || !Number.isInteger(previousLevelIndex) || previousLevelIndex < 0 || previousLevelIndex >= levels.length) {
-    return { levelIndex: initial, reason: "initial-distance" };
-  }
-  let selected = previousLevelIndex;
-  while (selected < levels.length - 1) {
-    const boundary = levels[selected]!.maxDistance;
-    if (boundary === undefined || distance <= boundary + hysteresis) break;
-    selected += 1;
-  }
-  if (selected > previousLevelIndex) return { levelIndex: selected, reason: "farther-threshold" };
-  while (selected > 0) {
-    const nearerBoundary = levels[selected - 1]!.maxDistance;
-    if (nearerBoundary === undefined || distance >= Math.max(0, nearerBoundary - hysteresis)) break;
-    selected -= 1;
-  }
-  if (selected < previousLevelIndex) return { levelIndex: selected, reason: "nearer-threshold" };
-  return { levelIndex: selected, reason: "hysteresis-hold" };
-}
+export { selectAuraRootLodLevel, type AuraRootLodSelection, type AuraRootLodThreshold } from "./lodMarkers.js";
 
 /** Absolute input is canonicalized once. All stored specs contain deltas, including after serialization. */
 function admitMorphTargets(targets: readonly AuraGeometryMorphTargetSpec[], base: NormalizedGeometryAttributes, mode: "absolute" | "relative" = "relative"): AuraGeometryMorphTargetSpec[] {
@@ -1138,21 +1100,6 @@ export function createAuraText3DGeometry(text: string, options: AuraText3DOption
   };
 }
 
-function firstLevelForDistance(distance: number, levels: readonly AuraRootLodThreshold[]): number {
-  const found = levels.findIndex((level) => level.maxDistance === undefined || distance <= level.maxDistance);
-  return found === -1 ? levels.length - 1 : found;
-}
-function validateLodLevels(levels: readonly AuraRootLodThreshold[]): void {
-  let previous = -Infinity;
-  levels.forEach((level, index) => {
-    if (level.maxDistance === undefined) {
-      if (index !== levels.length - 1) throw new Error("Only the final Aura3D LOD level may omit maxDistance.");
-      return;
-    }
-    if (!Number.isFinite(level.maxDistance) || level.maxDistance < 0 || level.maxDistance <= previous) throw new Error("Aura3D LOD maxDistance values must be finite, non-negative, and strictly increasing.");
-    previous = level.maxDistance;
-  });
-}
 function validateVec3(value: readonly number[], label: string): void { if (value.length !== 3 || value.some((entry) => !Number.isFinite(entry))) throw new Error(`Aura3D custom geometry ${label} must be a finite vec3.`); }
 function positive(value: number | undefined, fallback: number, label: string): number { const resolved = value ?? fallback; if (!Number.isFinite(resolved) || resolved <= 0) throw new Error(`Aura3D 3D text ${label} must be positive.`); return resolved; }
 function nonNegative(value: number | undefined, fallback: number, label: string): number { const resolved = value ?? fallback; if (!Number.isFinite(resolved) || resolved < 0) throw new Error(`Aura3D 3D text ${label} must be non-negative.`); return resolved; }
