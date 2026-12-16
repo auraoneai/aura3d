@@ -1,4 +1,5 @@
 import {
+  effects,
   geometry,
   instances,
   lights,
@@ -318,9 +319,9 @@ function buildWallSconceNodes(
     lights.point({
       name: `${id}-warm-point`,
       position: [wallPos[0], wallPos[1] + 0.18, wallPos[2] + 0.24],
-      color: "#FFD89E",
-      intensity: 1.55,
-      distance: 7.4,
+      color: "#FFE0AC",
+      intensity: 1.18,
+      distance: 6.2,
       decay: 2
     })
   ];
@@ -616,7 +617,7 @@ export function buildMoonlitNurseryDiorama(
 
   const plankTransforms: AuraTransformSpec[] = [];
   const plankColors: AuraColor[] = [];
-  const cedarTones: readonly AuraColor[] = ["#B88458", "#AE7A4E", "#C28E62", "#A9764C", "#BC885C"];
+  const cedarTones: readonly AuraColor[] = ["#B68C68", "#AE8460", "#BF9570", "#AA805D", "#B98E6A"];
   const plankCount = 50;
   const plankWidth = 0.46;
   for (let i = 0; i < plankCount; i += 1) {
@@ -642,8 +643,8 @@ export function buildMoonlitNurseryDiorama(
   nodes.push(...buildBraidedNurseryRugNodes());
 
   // 3. Cozy dusk plaster walls + warm cedar baseboard, dado rail, wainscoting & crown cornice
-  const duskPlaster = clayMat("#DECFC4", false);
-  const cedarTrim = woodMat("#B88458", false);
+  const duskPlaster = clayMat("#E2DAE6", false);
+  const cedarTrim = woodMat("#B28762", false);
 
   nodes.push(
     primitives.box({
@@ -782,7 +783,7 @@ export function buildMoonlitNurseryDiorama(
     instances.roundedBox({
       name: "nursery cedar wainscoting panels",
       size: [1.08, 0.7, 0.04],
-      material: instanceWoodMat("#C49062"),
+      material: instanceWoodMat("#BE926C"),
       transforms: wainscotTransforms,
       castShadow: false,
       receiveShadow: true
@@ -825,7 +826,7 @@ export function buildMoonlitNurseryDiorama(
     geometry
       .custom(nightBackdropSpec, {
         name: "nursery-window-night-backdrop",
-        material: clayMat("#221933", false),
+        material: warmPracticalGlowMat("#211E48", "#2B2864", 0.52),
         castShadow: false,
         receiveShadow: false
       })
@@ -835,7 +836,7 @@ export function buildMoonlitNurseryDiorama(
       name: "nursery cedar window sill",
       size: [2.42, 0.08, 0.34],
       position: [-1.15, 0.95, -4.2],
-      material: woodMat("#B88458"),
+      material: woodMat("#B28762"),
       castShadow: true,
       receiveShadow: true
     }),
@@ -843,25 +844,25 @@ export function buildMoonlitNurseryDiorama(
       name: "nursery window clear glass pane",
       size: [2.06, 1.96, 0.02],
       position: [-1.15, 1.95, -4.34],
-      material: clearGlassMat("#BDD8FF"),
+      material: clearGlassMat("#C8E0FF"),
       castShadow: false,
       receiveShadow: false
     }),
     lights.point({
       name: "nursery crescent window cool moonbeam",
       position: [-1.15, 2.24, -3.45],
-      color: "#9EC6FF",
-      intensity: 0.72,
-      distance: 7.4,
+      color: "#B6D4FF",
+      intensity: 0.92,
+      distance: 7.8,
       decay: 1.75
     }),
     lights.point({
       name: "nursery window moonbeam floor spill",
       position: [-0.95, 1.15, -1.65],
-      color: "#A8CCFF",
-      intensity: 0.34,
-      distance: 5.6,
-      decay: 1.9
+      color: "#C0DCFF",
+      intensity: 0.48,
+      distance: 6.0,
+      decay: 1.85
     }),
     primitives.box({
       name: "nursery window vertical mullion",
@@ -943,6 +944,21 @@ export function buildMoonlitNurseryDiorama(
     buildRockingNookNode(),
     buildOverheadStarMobile(ctx.reducedMotion, animated)
   );
+
+  if (!ctx.reducedMotion) {
+    nodes.push(
+      effects.lightCone({
+        name: "nursery-window-moonbeam",
+        color: "#C4DCFF",
+        intensity: 0.16,
+        position: [-1.15, 2.52, -4.18],
+        direction: [0.18, -0.52, 0.83],
+        length: 5.2,
+        coneAngle: 0.44,
+        softness: 0.92
+      })
+    );
+  }
 
   return {
     nodes,

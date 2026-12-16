@@ -1,4 +1,5 @@
 import {
+  effects,
   geometry,
   instances,
   primitives,
@@ -320,8 +321,8 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
       center: LOTUS_POND_CENTER,
       radius: LOTUS_POND_RADIUS,
       height: 0.014,
-      shallowColor: "#72DAEA",
-      deepColor: "#2D94B8",
+      shallowColor: "#7AE8F6",
+      deepColor: "#2A90BC",
       reducedMotion: ctx.reducedMotion
     }),
     instances.custom(pondCobbleSpec, {
@@ -589,6 +590,21 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
       receiveShadow: true
     })
   );
+
+  if (!ctx.reducedMotion) {
+    nodes.push(
+      effects.lightCone({
+        name: "music-garden-pergola-sunbeam",
+        color: "#FFF2D0",
+        intensity: 0.13,
+        position: [-1.4, 3.85, -5.0],
+        direction: [0.36, -0.78, 0.51],
+        length: 6.2,
+        coneAngle: 0.38,
+        softness: 0.92
+      })
+    );
+  }
 
   return {
     nodes,

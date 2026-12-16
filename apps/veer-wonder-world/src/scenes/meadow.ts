@@ -1,4 +1,5 @@
 import {
+  effects,
   geometry,
   instances,
   primitives,
@@ -58,7 +59,7 @@ const BROOK_CHANNEL_2D: readonly (readonly [number, number])[] = [
   [6.95, -1.95]
 ];
 
-const BROOK_SPLINE_3D: readonly ProceduralVec3[] = BROOK_CHANNEL_2D.map(([x, z]) => [x, -0.025, z]);
+const BROOK_SPLINE_3D: readonly ProceduralVec3[] = BROOK_CHANNEL_2D.map(([x, z]) => [x, -0.012, z]);
 
 function buildSculptedCloudNode(id: string, at: Vec3, scale = 1): AuraNodeBuilder<AuraSceneNode> {
   const puffMat = plushCloudMat("#FFFDF9", { color: "#FFEBD2", power: 2.4, intensity: 0.28 });
@@ -166,10 +167,10 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     buildAnimatedBrookNode({
       name: "meadow babbling brook surface",
       points: BROOK_SPLINE_3D,
-      halfWidth: 0.54,
+      halfWidth: 0.6,
       segments: 52,
-      shallowColor: "#74DAEE",
-      deepColor: "#2E92BD",
+      shallowColor: "#7CE6F8",
+      deepColor: "#2A8EC2",
       reducedMotion: ctx.reducedMotion
     }),
     archStoneBridge({
@@ -485,6 +486,31 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
         ]
       })
     });
+  }
+
+  if (!ctx.reducedMotion) {
+    nodes.push(
+      effects.lightCone({
+        name: "meadow-canopy-sunbeam-west",
+        color: "#FFF1CA",
+        intensity: 0.14,
+        position: [-3.1, 4.4, -4.6],
+        direction: [0.34, -0.84, 0.42],
+        length: 6.2,
+        coneAngle: 0.36,
+        softness: 0.92
+      }),
+      effects.lightCone({
+        name: "meadow-canopy-sunbeam-east",
+        color: "#FFF3D2",
+        intensity: 0.12,
+        position: [2.8, 4.5, -4.8],
+        direction: [0.28, -0.86, 0.42],
+        length: 6.0,
+        coneAngle: 0.34,
+        softness: 0.92
+      })
+    );
   }
 
   return {

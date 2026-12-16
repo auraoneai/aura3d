@@ -153,7 +153,7 @@ export function mountCaptions(root: HTMLElement, locale: UiLocale = ENGLISH_ONLY
         if (avatarUrl) {
           speakerNode.classList.add("has-avatar");
           const avatar = el(doc, "img", {
-            className: "ww-caption-avatar",
+            className: speaker === "gogo" ? "ww-caption-avatar is-low-face" : "ww-caption-avatar",
             attrs: { src: avatarUrl, alt: "", "aria-hidden": "true", decoding: "async", draggable: "false" }
           });
           avatar.addEventListener(

@@ -519,7 +519,7 @@ export const ENVIRONMENT_RIGHTS: readonly EnvironmentRightsRecord[] = [
   },
   {
     "file": "studio_small_08_1k.hdr",
-    "sha256": "f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba",
+    "sha256": "f2771eb35bf2f6e336610ada126aec58771f7d6f49bd0bb398f3dd3a72cc0ffa",
     "license": "CC0-1.0 (Poly Haven)",
     "source": "https://polyhaven.com/a/studio_small_08",
     "owner": "Poly Haven (CC0)"
@@ -597,7 +597,7 @@ export const PORTRAIT_RIGHTS: readonly PortraitRightsRecord[] = [
   {
     "id": "tiko",
     "file": "src/assets/portraits/tiko.webp",
-    "sha256": "eb76013f4114cbc03e323a08a9488315c582082038ea4758891081658af1528c",
+    "sha256": "ee6d8f0dc9fdd5c24adf74cd78b223e2f21ad3b470cd7dc08ea74e4c5bc3d788",
     "license": "Original procedural @aura3d/engine portrait art owned by AuraOne",
     "source": "procedural:@aura3d/engine",
     "generator": "tools/render-character-portraits.mjs",

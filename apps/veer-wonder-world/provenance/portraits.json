@@ -73,7 +73,7 @@
   },
   "tiko": {
     "file": "src/assets/portraits/tiko.webp",
-    "sha256": "eb76013f4114cbc03e323a08a9488315c582082038ea4758891081658af1528c",
+    "sha256": "ee6d8f0dc9fdd5c24adf74cd78b223e2f21ad3b470cd7dc08ea74e4c5bc3d788",
     "source": "procedural:@aura3d/engine",
     "generator": "tools/render-character-portraits.mjs",
     "license": "Original procedural @aura3d/engine portrait art owned by AuraOne",

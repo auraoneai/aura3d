@@ -101,7 +101,12 @@ function serveSharedFile(req: Connect.IncomingMessage, res: ServerResponse, next
     return;
   }
   const cleanRel = urlPath.replace(/^\/+/, "");
-  const appFile = (APP_PUBLIC_FILES as readonly string[]).includes(cleanRel) ? path.join(appPublicDir, cleanRel) : null;
+  const appHdriDir = path.join(appPublicDir, "hdri") + path.sep;
+  const resolvedAppFile = path.resolve(appPublicDir, `.${urlPath}`);
+  const appFile =
+    (APP_PUBLIC_FILES as readonly string[]).includes(cleanRel) || resolvedAppFile.startsWith(appHdriDir)
+      ? resolvedAppFile
+      : null;
   if (appFile && fs.existsSync(appFile) && fs.statSync(appFile).isFile()) {
     res.setHeader("content-type", CONTENT_TYPES[path.extname(appFile).toLowerCase()] ?? "application/octet-stream");
     res.setHeader("content-length", String(fs.statSync(appFile).size));
@@ -157,6 +162,16 @@ const copySharedPublicFiles: Plugin = {
       const file = path.join(appPublicDir, rel);
       if (fs.existsSync(file)) {
         this.emitFile({ type: "asset", fileName: rel, source: fs.readFileSync(file) });
+      }
+    }
+    const appHdriDir = path.join(appPublicDir, "hdri");
+    if (fs.existsSync(appHdriDir)) {
+      for (const entry of fs.readdirSync(appHdriDir)) {
+        if (!entry.toLowerCase().endsWith(".hdr")) continue;
+        const rel = `hdri/${entry}`;
+        if (seen.has(rel)) continue;
+        seen.add(rel);
+        this.emitFile({ type: "asset", fileName: rel, source: fs.readFileSync(path.join(appHdriDir, entry)) });
       }
     }
   }

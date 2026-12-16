@@ -223,7 +223,7 @@ function cardBadge(doc: Document, item: MenuItem, portrait: string | undefined):
   }
   badge.classList.add("has-portrait");
   const image = el(doc, "img", {
-    className: "ww-card-portrait",
+    className: item.host === "gogo" ? "ww-card-portrait is-low-face" : "ww-card-portrait",
     attrs: { src: portrait, alt: "", decoding: "async", draggable: "false" }
   });
   // A picture that cannot load gives the plain number badge back.
@@ -643,7 +643,7 @@ export function showEpisodeMenu(
       if (portraitUrl !== undefined && portraitUrl !== "") {
         badge.classList.add("has-portrait");
         const img = el(doc, "img", {
-          className: "ww-card-portrait",
+          className: showItem.host === "gogo" ? "ww-card-portrait is-low-face" : "ww-card-portrait",
           attrs: { src: portraitUrl, alt: "", decoding: "async", draggable: "false" }
         });
         img.addEventListener(

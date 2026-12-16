@@ -265,85 +265,85 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     world: "meadow",
     look: "outdoor-day",
     hdri: "autumn_field_puresky",
-    background: "#BCE2FA",
+    background: "#C2E6FC",
     overrides: {
       hdri: "autumn_field_puresky",
-      sun: { azimuthDeg: 40, elevationDeg: 50 },
-      exposureEv: -0.08,
-      environmentIntensity: 0.88,
+      sun: { azimuthDeg: 38, elevationDeg: 46 },
+      exposureEv: -0.05,
+      environmentIntensity: 0.9,
       environmentRotationDeg: 28,
-      background: "#BCE2FA",
+      background: "#C2E6FC",
       key: {
-        color: "#FFFCF5",
-        intensity: 1.84,
+        color: "#FFF6E3",
+        intensity: 1.92,
         shadow: STORYBOOK_PCSS_SHADOW
       },
       rim: {
-        color: "#E6F3FF",
-        intensity: 0.42,
+        color: "#DCEEFF",
+        intensity: 0.48,
         azimuthDeg: 218
       },
       fog: {
-        color: "#E4F3FC",
+        color: "#E8F4FC",
         near: 78,
         far: 260
       },
       grade: {
-        contrast: 1.09,
-        saturation: 1.18,
+        contrast: 1.1,
+        saturation: 1.2,
         temperature: 0
       },
       post: STORYBOOK_POST
     },
-    contactShadows: { intensity: 0.56, length: 0.22 },
+    contactShadows: { intensity: 0.62, length: 0.24 },
     sky: {
       style: "stylized",
-      zenith: "#2F8FE8",
-      mid: { color: "#6DC0FA", blend: [0.02, 0.2] },
-      horizon: "#C8EAFF",
-      ground: "#78BD65",
+      zenith: "#3596EA",
+      mid: { color: "#76C7FA", blend: [0.02, 0.22] },
+      horizon: "#D8F0FF",
+      ground: "#7FBF6A",
       zenithBlend: [0.16, 0.56],
       groundBlend: [0, 0.24],
-      haze: { color: "#E4F4FF", intensity: 0.22, falloff: 10 },
+      haze: { color: "#EDF6FE", intensity: 0.26, falloff: 9.5 },
       sun: {
-        elevationDeg: 42,
-        azimuthDeg: 40,
-        color: "#FFF4D6",
-        glow: [{ exponent: 18, intensity: 0.16 }],
+        elevationDeg: 40,
+        azimuthDeg: 38,
+        color: "#FFF0C6",
+        glow: [{ exponent: 14, intensity: 0.22 }],
         discIntensity: 0
       },
       dither: true
     },
     hemisphere: {
-      skyColor: "#D0EBFF",
-      groundColor: "#8CC472",
-      intensity: 0.5
+      skyColor: "#D6EEFF",
+      groundColor: "#92CC70",
+      intensity: 0.56
     }
   },
   "music-garden": {
     world: "music-garden",
     look: "outdoor-day",
     hdri: "autumn_field_puresky",
-    background: "#B8E4FA",
+    background: "#BCE6FA",
     overrides: {
       hdri: "autumn_field_puresky",
-      sun: { azimuthDeg: 52, elevationDeg: 50 },
-      exposureEv: -0.08,
-      environmentIntensity: 0.88,
+      sun: { azimuthDeg: 48, elevationDeg: 46 },
+      exposureEv: -0.06,
+      environmentIntensity: 0.9,
       environmentRotationDeg: 40,
-      background: "#B8E4FA",
+      background: "#BCE6FA",
       key: {
-        color: "#FFFCF6",
-        intensity: 1.82,
+        color: "#FFF7E6",
+        intensity: 1.9,
         shadow: STORYBOOK_PCSS_SHADOW
       },
       rim: {
-        color: "#E4F4FF",
-        intensity: 0.42,
+        color: "#DFF4FF",
+        intensity: 0.48,
         azimuthDeg: 232
       },
       fog: {
-        color: "#E0F4FC",
+        color: "#E4F6FC",
         near: 78,
         far: 260
       },
@@ -354,117 +354,234 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
       },
       post: STORYBOOK_POST
     },
-    contactShadows: { intensity: 0.54, length: 0.22 },
+    contactShadows: { intensity: 0.6, length: 0.24 },
     sky: {
       style: "stylized",
-      zenith: "#2A92DF",
-      mid: { color: "#68C4E8", blend: [0.02, 0.22] },
-      horizon: "#CCF2F4",
-      ground: "#72BE94",
+      zenith: "#3096E2",
+      mid: { color: "#70C9EC", blend: [0.02, 0.22] },
+      horizon: "#D6F5F6",
+      ground: "#78C298",
       zenithBlend: [0.18, 0.58],
       groundBlend: [0, 0.24],
-      haze: { color: "#DFF7F8", intensity: 0.2, falloff: 10 },
+      haze: { color: "#E6F8F8", intensity: 0.24, falloff: 9.5 },
       sun: {
-        elevationDeg: 44,
-        azimuthDeg: 52,
-        color: "#FFF5DA",
-        glow: [{ exponent: 20, intensity: 0.15 }],
+        elevationDeg: 42,
+        azimuthDeg: 48,
+        color: "#FFF2CE",
+        glow: [{ exponent: 16, intensity: 0.2 }],
         discIntensity: 0
       },
       dither: true
     },
     hemisphere: {
-      skyColor: "#CEEEFF",
-      groundColor: "#8AD0AF",
-      intensity: 0.5
+      skyColor: "#D4F0FF",
+      groundColor: "#8ED4B0",
+      intensity: 0.56
     }
   },
   "peekaboo-barn": {
     world: "peekaboo-barn",
     look: "outdoor-day",
     hdri: "autumn_field_puresky",
-    background: "#C2E4FA",
+    background: "#C6E6FA",
     overrides: {
       hdri: "autumn_field_puresky",
-      sun: { azimuthDeg: -36, elevationDeg: 48 },
-      exposureEv: -0.08,
-      environmentIntensity: 0.88,
+      sun: { azimuthDeg: -36, elevationDeg: 46 },
+      exposureEv: -0.05,
+      environmentIntensity: 0.9,
       environmentRotationDeg: 322,
-      background: "#C2E4FA",
+      background: "#C6E6FA",
       key: {
-        color: "#FFFDF6",
-        intensity: 1.84,
+        color: "#FFF6E2",
+        intensity: 1.9,
         shadow: STORYBOOK_PCSS_SHADOW
       },
       rim: {
-        color: "#E6F2FF",
-        intensity: 0.42,
+        color: "#E2F0FF",
+        intensity: 0.46,
         azimuthDeg: 142
       },
       fog: {
-        color: "#E4F2FC",
+        color: "#EAF3FA",
         near: 78,
         far: 260
       },
       grade: {
         contrast: 1.09,
-        saturation: 1.18,
+        saturation: 1.19,
         temperature: 0
       },
       post: STORYBOOK_POST
     },
-    contactShadows: { intensity: 0.58, length: 0.22 },
+    contactShadows: { intensity: 0.62, length: 0.24 },
     sky: {
       style: "stylized",
-      zenith: "#3694E8",
-      mid: { color: "#78C2F5", blend: [0.02, 0.22] },
-      horizon: "#D8EEFF",
-      ground: "#92BC64",
+      zenith: "#3A97EA",
+      mid: { color: "#7DC6F7", blend: [0.02, 0.22] },
+      horizon: "#E0F1FF",
+      ground: "#96BF68",
       zenithBlend: [0.18, 0.56],
       groundBlend: [0, 0.24],
-      haze: { color: "#EEF5EB", intensity: 0.22, falloff: 9.5 },
+      haze: { color: "#F2F7EE", intensity: 0.25, falloff: 9.2 },
       sun: {
-        elevationDeg: 40,
+        elevationDeg: 38,
         azimuthDeg: -36,
-        color: "#FFF0C8",
-        glow: [{ exponent: 16, intensity: 0.18 }],
+        color: "#FFEEBE",
+        glow: [{ exponent: 14, intensity: 0.22 }],
         discIntensity: 0
       },
       dither: true
     },
     hemisphere: {
-      skyColor: "#D0EAFF",
-      groundColor: "#A6BE72",
-      intensity: 0.5
+      skyColor: "#D6ECFF",
+      groundColor: "#AEC676",
+      intensity: 0.56
     }
   },
   station: {
     world: "station",
     look: "outdoor-day",
     hdri: "autumn_field_puresky",
-    background: "#BCDFFA",
+    background: "#C0E2FA",
     overrides: {
       hdri: "autumn_field_puresky",
-      sun: { azimuthDeg: 28, elevationDeg: 48 },
-      exposureEv: -0.08,
-      environmentIntensity: 0.88,
+      sun: { azimuthDeg: 28, elevationDeg: 46 },
+      exposureEv: -0.06,
+      environmentIntensity: 0.9,
       environmentRotationDeg: 18,
-      background: "#BCDFFA",
+      background: "#C0E2FA",
       key: {
-        color: "#FFFCF5",
+        color: "#FFF7E6",
+        intensity: 1.88,
+        shadow: STORYBOOK_PCSS_SHADOW
+      },
+      rim: {
+        color: "#E2F0FF",
+        intensity: 0.46,
+        azimuthDeg: 208
+      },
+      fog: {
+        color: "#E6F3FC",
+        near: 78,
+        far: 260
+      },
+      grade: {
+        contrast: 1.09,
+        saturation: 1.19,
+        temperature: 0
+      },
+      post: STORYBOOK_POST
+    },
+    contactShadows: { intensity: 0.62, length: 0.24 },
+    sky: {
+      style: "stylized",
+      zenith: "#328EE2",
+      mid: { color: "#72BDF0", blend: [0.02, 0.22] },
+      horizon: "#D6EEFF",
+      ground: "#86AE78",
+      zenithBlend: [0.18, 0.56],
+      groundBlend: [0, 0.24],
+      haze: { color: "#E8F4FC", intensity: 0.24, falloff: 9.5 },
+      sun: {
+        elevationDeg: 40,
+        azimuthDeg: 28,
+        color: "#FFF0CC",
+        glow: [{ exponent: 15, intensity: 0.2 }],
+        discIntensity: 0
+      },
+      dither: true
+    },
+    hemisphere: {
+      skyColor: "#D4ECFF",
+      groundColor: "#9CBD88",
+      intensity: 0.55
+    }
+  },
+  "learning-cloud": {
+    world: "learning-cloud",
+    look: "outdoor-day",
+    hdri: "kloppenheim_02",
+    background: "#A4C8FA",
+    overrides: {
+      hdri: "kloppenheim_02",
+      sun: { azimuthDeg: 18, elevationDeg: 50 },
+      exposureEv: -0.04,
+      environmentIntensity: 0.88,
+      environmentRotationDeg: 12,
+      background: "#A4C8FA",
+      key: {
+        color: "#FFF9F2",
+        intensity: 1.82,
+        shadow: STORYBOOK_PCSS_SHADOW
+      },
+      rim: {
+        color: "#E6F0FF",
+        intensity: 0.48,
+        azimuthDeg: 198
+      },
+      fog: {
+        color: "#CBE0FE",
+        near: 78,
+        far: 260
+      },
+      grade: {
+        contrast: 1.1,
+        saturation: 1.3,
+        temperature: 0
+      },
+      post: STORYBOOK_POST
+    },
+    contactShadows: { intensity: 0.58, length: 0.24 },
+    sky: {
+      style: "stylized",
+      zenith: "#3C7EF0",
+      mid: [
+        { color: "#80B4FA", blend: [0.01, 0.18] },
+        { color: "#5C98F5", blend: [0.16, 0.38] }
+      ],
+      horizon: "#DCEBFF",
+      ground: "#8EB2FA",
+      zenithBlend: [0.3, 0.66],
+      groundBlend: [0, 0.26],
+      haze: { color: "#EFEBFF", intensity: 0.26, falloff: 9 },
+      sun: {
+        elevationDeg: 46,
+        azimuthDeg: 18,
+        color: "#FFF4E4",
+        glow: [{ exponent: 16, intensity: 0.19 }],
+        discIntensity: 0
+      },
+      dither: true
+    },
+    hemisphere: {
+      skyColor: "#CAE0FF",
+      groundColor: "#EDD0F2",
+      intensity: 0.56
+    }
+  },
+  "home-nook": {
+    world: "home-nook",
+    look: "interior-neutral",
+    hdri: "studio_small_08",
+    background: "#F8F3EA",
+    overrides: {
+      hdri: "studio_small_08",
+      sun: { azimuthDeg: -28, elevationDeg: 44 },
+      exposureEv: -0.02,
+      environmentIntensity: 0.9,
+      environmentRotationDeg: 14,
+      background: "#F8F3EA",
+      key: {
+        color: "#FFF4E0",
         intensity: 1.82,
         shadow: STORYBOOK_PCSS_SHADOW
       },
       rim: {
         color: "#E6F2FF",
-        intensity: 0.42,
-        azimuthDeg: 208
+        intensity: 0.46,
+        azimuthDeg: 152
       },
-      fog: {
-        color: "#E2F1FC",
-        near: 78,
-        far: 260
-      },
+      fogDensityScale: 0,
       grade: {
         contrast: 1.09,
         saturation: 1.18,
@@ -472,226 +589,109 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
       },
       post: STORYBOOK_POST
     },
-    contactShadows: { intensity: 0.58, length: 0.22 },
-    sky: {
-      style: "stylized",
-      zenith: "#2D8AE0",
-      mid: { color: "#6BB8EE", blend: [0.02, 0.22] },
-      horizon: "#CFEAFF",
-      ground: "#82AA74",
-      zenithBlend: [0.18, 0.56],
-      groundBlend: [0, 0.24],
-      haze: { color: "#E4F2FC", intensity: 0.2, falloff: 10 },
-      sun: {
-        elevationDeg: 42,
-        azimuthDeg: 28,
-        color: "#FFF2D2",
-        glow: [{ exponent: 18, intensity: 0.16 }],
-        discIntensity: 0
-      },
-      dither: true
-    },
-    hemisphere: {
-      skyColor: "#CEE9FF",
-      groundColor: "#96B684",
-      intensity: 0.5
-    }
-  },
-  "learning-cloud": {
-    world: "learning-cloud",
-    look: "outdoor-day",
-    hdri: "kloppenheim_02",
-    background: "#9EC2FA",
-    overrides: {
-      hdri: "kloppenheim_02",
-      sun: { azimuthDeg: 18, elevationDeg: 52 },
-      exposureEv: -0.06,
-      environmentIntensity: 0.86,
-      environmentRotationDeg: 12,
-      background: "#9EC2FA",
-      key: {
-        color: "#FFFAFE",
-        intensity: 1.76,
-        shadow: STORYBOOK_PCSS_SHADOW
-      },
-      rim: {
-        color: "#EAF2FF",
-        intensity: 0.44,
-        azimuthDeg: 198
-      },
-      fog: {
-        color: "#C4DCFE",
-        near: 78,
-        far: 260
-      },
-      grade: {
-        contrast: 1.1,
-        saturation: 1.32,
-        temperature: 0
-      },
-      post: STORYBOOK_POST
-    },
-    contactShadows: { intensity: 0.54, length: 0.22 },
-    sky: {
-      style: "stylized",
-      zenith: "#3678EE",
-      mid: [
-        { color: "#7AAFF9", blend: [0.01, 0.18] },
-        { color: "#5692F4", blend: [0.16, 0.38] }
-      ],
-      horizon: "#D4E6FF",
-      ground: "#89AEFA",
-      zenithBlend: [0.3, 0.66],
-      groundBlend: [0, 0.26],
-      haze: { color: "#E9E8FF", intensity: 0.24, falloff: 9 },
-      sun: {
-        elevationDeg: 46,
-        azimuthDeg: 18,
-        color: "#FFF4E8",
-        glow: [{ exponent: 18, intensity: 0.15 }],
-        discIntensity: 0
-      },
-      dither: true
-    },
-    hemisphere: {
-      skyColor: "#C2DBFF",
-      groundColor: "#E8C6EC",
-      intensity: 0.52
-    }
-  },
-  "home-nook": {
-    world: "home-nook",
-    look: "interior-neutral",
-    hdri: "studio_small_08",
-    background: "#F7F3EC",
-    overrides: {
-      hdri: "studio_small_08",
-      sun: { azimuthDeg: -28, elevationDeg: 46 },
-      exposureEv: -0.04,
-      environmentIntensity: 0.9,
-      environmentRotationDeg: 14,
-      background: "#F7F3EC",
-      key: {
-        color: "#FFFDF9",
-        intensity: 1.76,
-        shadow: STORYBOOK_PCSS_SHADOW
-      },
-      rim: {
-        color: "#EEF6FF",
-        intensity: 0.42,
-        azimuthDeg: 152
-      },
-      fogDensityScale: 0,
-      grade: {
-        contrast: 1.08,
-        saturation: 1.15,
-        temperature: 0
-      },
-      post: STORYBOOK_POST
-    },
-    contactShadows: { intensity: 0.56, length: 0.22 },
+    contactShadows: { intensity: 0.6, length: 0.24 },
     sky: null,
     hemisphere: {
-      skyColor: "#F7FAFF",
-      groundColor: "#EAE2D8",
-      intensity: 0.54
+      skyColor: "#EEF6FF",
+      groundColor: "#E8D4B8",
+      intensity: 0.56
     }
   },
   "moonlit-nursery": {
     world: "moonlit-nursery",
     look: "interior-warm",
     hdri: "warm_bar",
-    background: "#261D30",
+    background: "#26203A",
     overrides: {
       hdri: "warm_bar",
-      sun: { azimuthDeg: -28, elevationDeg: 24 },
-      exposureEv: -0.62,
-      environmentIntensity: 0.6,
+      sun: { azimuthDeg: -28, elevationDeg: 26 },
+      exposureEv: -0.44,
+      environmentIntensity: 0.64,
       environmentRotationDeg: 22,
-      background: "#261D30",
+      background: "#26203A",
       key: {
-        color: "#FFD89E",
-        intensity: 1.34,
+        color: "#FFEBD0",
+        intensity: 1.38,
         shadow: STORYBOOK_PCSS_SHADOW
       },
       rim: {
-        color: "#F5C794",
-        intensity: 0.4,
+        color: "#C8DEFF",
+        intensity: 0.52,
         azimuthDeg: 154
       },
       fogDensityScale: 0,
       grade: {
         contrast: 1.06,
-        saturation: 1.08,
-        temperature: 0.1
+        saturation: 1.06,
+        temperature: 0.02
       },
       post: STORYBOOK_POST
     },
-    contactShadows: { intensity: 0.58, length: 0.22 },
+    contactShadows: { intensity: 0.6, length: 0.24 },
     sky: null,
     hemisphere: {
-      skyColor: "#F5CFA8",
-      groundColor: "#5A3D4C",
-      intensity: 0.4
+      skyColor: "#C8D8F8",
+      groundColor: "#785D6E",
+      intensity: 0.52
     }
   },
   "starlight-cloud": {
     world: "starlight-cloud",
     look: "golden-hour",
     hdri: "kloppenheim_02",
-    background: "#241B38",
+    background: "#28224A",
     overrides: {
       hdri: "kloppenheim_02",
-      sun: { azimuthDeg: -24, elevationDeg: 18 },
-      exposureEv: -0.58,
-      environmentIntensity: 0.62,
+      sun: { azimuthDeg: -24, elevationDeg: 22 },
+      exposureEv: -0.36,
+      environmentIntensity: 0.72,
       environmentRotationDeg: 315,
-      background: "#241B38",
+      background: "#28224A",
       key: {
-        color: "#FFE0A8",
-        intensity: 1.38,
+        color: "#FFF2DA",
+        intensity: 1.52,
         shadow: STORYBOOK_PCSS_SHADOW
       },
       rim: {
-        color: "#F6C89F",
-        intensity: 0.44,
+        color: "#CFE0FF",
+        intensity: 0.56,
         azimuthDeg: 162
       },
       fog: {
-        color: "#2B2042",
+        color: "#362D60",
         near: 78,
         far: 260
       },
       grade: {
-        contrast: 1.06,
-        saturation: 1.12,
-        temperature: 0.08
+        contrast: 1.07,
+        saturation: 1.14,
+        temperature: 0.02
       },
       post: STORYBOOK_POST
     },
-    contactShadows: { intensity: 0.56, length: 0.22 },
+    contactShadows: { intensity: 0.58, length: 0.24 },
     sky: {
       style: "stylized",
-      zenith: "#16102C",
-      mid: { color: "#2D214A", blend: [0.02, 0.26] },
-      horizon: "#4C3766",
-      ground: "#22183A",
+      zenith: "#1E1B4B",
+      mid: { color: "#3A3170", blend: [0.02, 0.28] },
+      horizon: "#705BA0",
+      ground: "#352A5E",
       zenithBlend: [0.22, 0.62],
       groundBlend: [0, 0.24],
-      haze: { color: "#5E4373", intensity: 0.18, falloff: 10 },
+      haze: { color: "#8B74B8", intensity: 0.24, falloff: 8.5 },
       sun: {
-        elevationDeg: 18,
+        elevationDeg: 22,
         azimuthDeg: -24,
-        color: "#FFE2B0",
-        glow: [{ exponent: 24, intensity: 0.14 }],
+        color: "#FFEAC0",
+        glow: [{ exponent: 18, intensity: 0.22 }],
         discIntensity: 0
       },
       dither: true
     },
     hemisphere: {
-      skyColor: "#E8C8AE",
-      groundColor: "#563D64",
-      intensity: 0.42
+      skyColor: "#CFD8FF",
+      groundColor: "#8A76B4",
+      intensity: 0.58
     }
   }
 };
@@ -818,9 +818,9 @@ export function worldLookNodes(
     nodes.push(
       effects.ambientOcclusion({
         name: `${world} clay ambient occlusion`,
-        radius: 0.36,
-        intensity: 0.48,
-        falloff: 0.45,
+        radius: 0.4,
+        intensity: 0.54,
+        falloff: 0.42,
         multiBounce: false
       }),
       effects.contactShadows({

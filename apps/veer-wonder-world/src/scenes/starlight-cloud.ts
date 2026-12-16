@@ -1,4 +1,5 @@
 import {
+  effects,
   geometry,
   instances,
   lights,
@@ -220,9 +221,9 @@ function buildStarlightLanternPostNodes(
     lights.point({
       name: `${id}-warm-point`,
       position: [basePos[0], basePos[1] + 1.58, basePos[2] + 0.08],
-      color: "#FFD89E",
-      intensity: 1.48,
-      distance: 7.6,
+      color: "#FFE0A4",
+      intensity: 1.65,
+      distance: 8.4,
       decay: 2
     })
   ];
@@ -238,10 +239,10 @@ export function buildStarlightCloudDiorama(
   const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
-  const quiltedIslandMat = feltMat("#C9B8E8", {
-    color: "#FFE8C8",
-    power: 2.4,
-    intensity: 0.32
+  const quiltedIslandMat = feltMat("#DDD2F6", {
+    color: "#FFF2DC",
+    power: 2.3,
+    intensity: 0.36
   });
 
   // 1. Quilted lavender-and-cream cloud island (`flatStageRadius: 3.6`, `y === 0.000` at center)
@@ -284,10 +285,10 @@ export function buildStarlightCloudDiorama(
 
   const pillowInstances: AuraInstanceInput[] = [];
   const pillowPalette: readonly AuraColor[] = [
-    "#F8EFE6",
-    "#DFD0F2",
-    "#F2D8E4",
-    "#F9EBD2"
+    "#FCF4EE",
+    "#E8DCF8",
+    "#F8E2EE",
+    "#FCF0D8"
   ];
   const pillowCount = 18;
   for (let i = 0; i < pillowCount; i += 1) {
@@ -406,6 +407,21 @@ export function buildStarlightCloudDiorama(
       });
     }
   });
+
+  if (!ctx.reducedMotion) {
+    nodes.push(
+      effects.lightCone({
+        name: "starlight-cloud-moon-shaft",
+        color: "#D8E4FF",
+        intensity: 0.12,
+        position: [-2.2, 4.8, -5.2],
+        direction: [0.3, -0.78, 0.54],
+        length: 6.4,
+        coneAngle: 0.42,
+        softness: 0.94
+      })
+    );
+  }
 
   return {
     nodes,

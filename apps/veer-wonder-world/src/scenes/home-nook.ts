@@ -1,4 +1,5 @@
 import {
+  effects,
   geometry,
   instances,
   lights,
@@ -785,7 +786,7 @@ export function homeNookScene(
     geometry
       .custom(lampShadeSpec, {
         name: "home-nook-lamp-shade",
-        material: warmPracticalGlowMat("#FFF8EC", "#FFEAC4", 0.35),
+        material: warmPracticalGlowMat("#FFF6E2", "#FFDF9E", 0.78),
         castShadow: false,
         receiveShadow: false
       })
@@ -793,13 +794,28 @@ export function homeNookScene(
       .runtime({ id: "home-nook-lamp-shade", tags: ["diorama", "lamp-shade"], mutable: true }),
     lights.point({
       name: "nook floor lamp warm point",
-      position: [lampPos[0], 1.72, lampPos[2] + 0.08],
-      color: "#FFF0D4",
-      intensity: 0.45,
-      distance: 3.2,
+      position: [lampPos[0], 1.72, lampPos[2] + 0.14],
+      color: "#FFE4B0",
+      intensity: 0.95,
+      distance: 5.2,
       decay: 2
     })
   );
+
+  if (!_ctx.reducedMotion) {
+    nodes.push(
+      effects.lightCone({
+        name: "home-nook-window-beam",
+        color: "#FFEAC0",
+        intensity: 0.19,
+        position: [-1.2, 2.55, -4.15],
+        direction: [0.24, -0.56, 0.79],
+        length: 5.0,
+        coneAngle: 0.46,
+        softness: 0.9
+      })
+    );
+  }
 
   animated.push({
     id: "home-nook-lamp-shade",

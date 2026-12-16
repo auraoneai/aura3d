@@ -44,14 +44,18 @@
   --ww-switch-thumb: #ffffff;
   --ww-focus: #2a62c9;
   --ww-backdrop: rgba(42, 38, 56, 0.42);
-  --ww-control-bg: rgba(255, 253, 249, 0.94);
-  --ww-caption-bg: rgba(30, 27, 42, 0.88);
-  --ww-caption-ink: #ffffff;
+  --ww-control-bg: rgba(255, 252, 246, 0.84);
+  --ww-glass-bg: rgba(255, 251, 244, 0.86);
+  --ww-glass-border: rgba(255, 255, 255, 0.88);
+  --ww-glass-hairline: rgba(196, 178, 158, 0.42);
+  --ww-caption-bg: rgba(34, 28, 46, 0.82);
+  --ww-caption-ink: #fffdf9;
 
   --ww-tap: 48px;
-  --ww-radius: 20px;
-  --ww-radius-small: 14px;
+  --ww-radius: 22px;
+  --ww-radius-small: 15px;
   --ww-fade: 160ms;
+  --ww-spring: cubic-bezier(0.22, 1, 0.36, 1);
 
   --ww-safe-top: env(safe-area-inset-top, 0px);
   --ww-safe-right: env(safe-area-inset-right, 0px);
@@ -404,16 +408,24 @@ b {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid var(--ww-line);
+  border: 1px solid var(--ww-glass-hairline);
   border-radius: var(--ww-radius-small);
   background: var(--ww-control-bg);
   color: var(--ww-ink);
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: 0 3px 10px rgba(48, 38, 58, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  transition: transform 140ms var(--ww-spring), border-color var(--ww-fade) ease, background-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
-.ww-icon-button:hover {
+.ww-icon-button:hover:not(:disabled) {
   border-color: var(--ww-line-strong);
+  background: rgba(255, 253, 249, 0.96);
+  box-shadow: 0 5px 14px rgba(48, 38, 58, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+.ww-icon-button:active:not(:disabled) {
+  transform: scale(0.94);
 }
 
 .ww-icon-button.is-active {
@@ -487,9 +499,16 @@ b {
 }
 
 .ww-icon-button:disabled {
-  border-style: dashed;
+  border-style: solid;
+  opacity: 0.48;
   color: var(--ww-ink-soft);
+  box-shadow: none;
   cursor: not-allowed;
+}
+
+.high-contrast .ww-icon-button:disabled {
+  border-style: dashed;
+  opacity: 1;
 }
 
 .ww-pill-button {
@@ -499,19 +518,46 @@ b {
   min-width: 44px;
   min-height: var(--ww-tap);
   padding: 0 18px 0 14px;
-  border: 1px solid var(--ww-line);
+  border: 1px solid var(--ww-glass-hairline);
   border-radius: 999px;
   background: var(--ww-control-bg);
   color: var(--ww-ink);
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: 0 3px 10px rgba(48, 38, 58, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  transition: transform 140ms var(--ww-spring), border-color var(--ww-fade) ease, background-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-pill-button:hover {
   border-color: var(--ww-line-strong);
+  background: rgba(255, 253, 249, 0.96);
+  box-shadow: 0 5px 14px rgba(48, 38, 58, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+.ww-pill-button:active {
+  transform: scale(0.96);
+}
+
+.high-contrast .ww-icon-button,
+.high-contrast .ww-pill-button {
+  border: 2px solid #000000;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+html.wind-down:not(.high-contrast) .ww-icon-button,
+html.wind-down:not(.high-contrast) .ww-pill-button {
+  border-color: rgba(154, 134, 196, 0.42);
+  box-shadow: 0 4px 14px rgba(8, 5, 18, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.wind-down:not(.high-contrast) .ww-icon-button:hover:not(:disabled),
+html.wind-down:not(.high-contrast) .ww-pill-button:hover {
+  background: rgba(48, 38, 70, 0.96);
 }
 
 .ww-auto-toggle.is-active,
@@ -877,8 +923,7 @@ b {
  */
 .ww-start:not(.ww-boot) {
   background:
-    radial-gradient(ellipse 76% 68% at 50% 48%, rgba(244, 239, 230, 0.56) 0%, rgba(244, 239, 230, 0.36) 58%, rgba(244, 239, 230, 0.14) 100%),
-    rgba(244, 239, 230, 0.36);
+    radial-gradient(ellipse 76% 68% at 50% 48%, rgba(244, 239, 230, 0.36) 0%, rgba(246, 239, 226, 0.22) 56%, rgba(244, 238, 226, 0.08) 100%);
 }
 
 .high-contrast .ww-start:not(.ww-boot) {
@@ -927,18 +972,24 @@ b {
 }
 
 .ww-start:not(.ww-boot) > .ww-start-inner {
-  padding: clamp(16px, 2.4vh, 26px) clamp(16px, 3vw, 28px);
-  border: 1px solid rgba(209, 198, 226, 0.88);
-  border-radius: 28px;
-  background: rgba(255, 252, 245, 0.94);
-  box-shadow: 0 20px 48px rgba(42, 38, 56, 0.14), 0 2px 8px rgba(42, 38, 56, 0.06);
+  padding: clamp(18px, 2.6vh, 28px) clamp(18px, 3vw, 30px);
+  border: 1.5px solid var(--ww-glass-border);
+  border-radius: 30px;
+  background: var(--ww-glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.18);
+  backdrop-filter: blur(18px) saturate(1.18);
+  box-shadow:
+    0 0 0 1px rgba(196, 178, 158, 0.34),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    0 24px 58px rgba(52, 40, 68, 0.16),
+    0 6px 18px rgba(52, 40, 68, 0.07);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ww-start:not(.ww-boot) > .ww-start-inner {
-    background: rgba(255, 252, 245, 0.9);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    background: rgba(255, 251, 244, 0.85);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    backdrop-filter: blur(20px) saturate(1.2);
   }
 }
 
@@ -1013,9 +1064,9 @@ b {
   border-radius: 50%;
   background: var(--ww-surface);
   box-shadow:
-    0 0 0 2px rgba(255, 253, 249, 0.95),
-    0 7px 18px rgba(42, 38, 56, 0.14);
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease;
+    0 0 0 2.5px rgba(255, 253, 248, 0.98),
+    0 8px 18px rgba(56, 44, 74, 0.15);
+  transition: transform 180ms var(--ww-spring), box-shadow 180ms ease;
   animation-name: ww-hello, ww-bob;
   animation-duration: 600ms, 3.6s;
   animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1), ease-in-out;
@@ -1147,14 +1198,14 @@ b {
 }
 
 .ww-prototype {
-  padding: 2px 12px;
-  border: 1px solid var(--ww-line-strong);
+  padding: 3px 13px;
+  border: 1px solid rgba(188, 174, 206, 0.72);
   border-radius: 999px;
-  background: var(--ww-surface);
+  background: rgba(255, 253, 248, 0.82);
   color: var(--ww-ink-soft);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .ww-start-hint {
@@ -1177,22 +1228,32 @@ b {
   border-radius: 999px;
 }
 
-/* Over the frosted card the chosen mode is filled in, with crisp active hierarchy. */
+/* Over the frosted card the chosen mode is filled in, with plush tactile storybook hierarchy. */
 .ww-start .ww-segment-face {
-  border-width: 1.5px;
-  background: rgba(255, 253, 249, 0.88);
-  transition: border-color var(--ww-fade) ease, background-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1.5px solid rgba(196, 182, 214, 0.68);
+  border-radius: 16px;
+  background: rgba(255, 253, 249, 0.92);
+  box-shadow: 0 2px 8px rgba(56, 44, 76, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 140ms var(--ww-spring), border-color var(--ww-fade) ease, background-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-start .ww-segment-face:hover {
   border-color: var(--ww-line-strong);
+  background: #fffdf9;
+  box-shadow: 0 4px 12px rgba(56, 44, 76, 0.09);
+}
+
+.ww-start .ww-segment-face:active {
+  transform: scale(0.98);
 }
 
 html:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face {
-  border-color: var(--ww-primary);
-  background: var(--ww-primary);
+  border-color: #55409e;
+  background: linear-gradient(180deg, #6952b8 0%, #55409e 100%);
   color: var(--ww-on-primary);
-  box-shadow: 0 6px 16px rgba(91, 70, 163, 0.24);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.24), 0 8px 20px rgba(88, 66, 160, 0.26);
 }
 
 html:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face .ww-mode-sub,
@@ -1203,15 +1264,20 @@ html:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face .
 
 html.wind-down:not(.high-contrast) .ww-start .ww-segment-face {
   background: rgba(36, 29, 52, 0.9);
+  border-color: rgba(125, 107, 158, 0.55);
+  box-shadow: none;
 }
 
 html.wind-down:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face {
-  box-shadow: 0 6px 16px rgba(8, 5, 16, 0.42);
+  background: linear-gradient(180deg, #e0cafc 0%, #cbb1f4 100%);
+  border-color: #e0cafc;
+  color: #1c1529;
+  box-shadow: 0 6px 18px rgba(8, 5, 16, 0.42);
 }
 
 html.wind-down:not(.high-contrast) .ww-start-face {
   box-shadow:
-    0 0 0 2px rgba(36, 29, 52, 0.96),
+    0 0 0 2.5px rgba(36, 29, 52, 0.96),
     0 8px 18px rgba(8, 5, 16, 0.36);
 }
 
@@ -1220,28 +1286,57 @@ html.wind-down:not(.high-contrast) .ww-start-face {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-width: min(100%, 18rem);
-  min-height: clamp(56px, 8.2vh, 68px);
-  padding: 0 30px;
-  border: 2px solid var(--ww-primary);
+  min-width: min(100%, 19rem);
+  min-height: clamp(58px, 8.2vh, 68px);
+  padding: 0 34px;
+  border: 1.5px solid #4c3794;
   border-radius: 999px;
-  background: var(--ww-primary);
+  background: linear-gradient(180deg, #6e56c2 0%, #533d9d 100%);
   color: var(--ww-on-primary);
   font-family: var(--font-display);
-  font-size: clamp(1.1875rem, 2.5vw, 1.3125rem);
-  font-weight: 500;
+  font-size: clamp(1.1875rem, 2.5vw, 1.375rem);
+  font-weight: 600;
   line-height: 1.2;
+  letter-spacing: -0.01em;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 8px 20px rgba(91, 70, 163, 0.22);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.3),
+    0 4px 0 #3f2d7e,
+    0 12px 26px rgba(78, 56, 148, 0.28);
+  transition: transform 140ms var(--ww-spring), box-shadow 140ms var(--ww-spring), filter 140ms ease;
 }
 
 .ww-start-button:hover {
-  border-color: var(--ww-primary-hover);
-  background: var(--ww-primary-hover);
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    0 5px 0 #3f2d7e,
+    0 15px 30px rgba(78, 56, 148, 0.34);
+}
+
+.ww-start-button:active {
+  transform: translateY(2px) scale(0.99);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 0 #3f2d7e,
+    0 6px 16px rgba(78, 56, 148, 0.24);
+}
+
+html.wind-down:not(.high-contrast) .ww-start-button {
+  border-color: #c5a8f0;
+  background: linear-gradient(180deg, #e5d2fc 0%, #cfb4f6 100%);
+  color: #1c1529;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 4px 0 #9f82d2,
+    0 12px 26px rgba(8, 5, 18, 0.48);
 }
 
 .high-contrast .ww-start-button {
+  border: 2px solid #000000;
+  background: #000000;
   box-shadow: none;
 }
 
@@ -1250,10 +1345,15 @@ html.wind-down:not(.high-contrast) .ww-start-face {
   height: 28px;
 }
 
-/* The button takes focus when the screen opens; its ring stands clear of the pill, in the pill's own colour. */
+/* Soft storybook focus halo so keyboard Tab stands out cleanly without harsh double-border clutter on first paint. */
 #ui .ww-start-button:focus-visible {
-  outline-color: var(--ww-primary);
+  outline: 2.5px solid rgba(91, 70, 163, 0.48);
   outline-offset: 4px;
+}
+
+.high-contrast #ui .ww-start-button:focus-visible {
+  outline: 3px solid var(--ww-focus);
+  outline-offset: 3px;
 }
 
 .ww-start-note {
@@ -1262,12 +1362,17 @@ html.wind-down:not(.high-contrast) .ww-start-face {
   width: 100%;
   max-width: 26rem;
   padding: 12px 16px;
-  border: 1px solid var(--ww-line);
-  border-radius: 16px;
-  background: var(--ww-surface);
+  border: 1px solid rgba(202, 188, 170, 0.54);
+  border-radius: 18px;
+  background: rgba(246, 239, 226, 0.64);
   font-size: 0.875rem;
   line-height: 1.45;
   text-align: left;
+}
+
+html.wind-down:not(.high-contrast) .ww-start-note {
+  border-color: rgba(125, 107, 158, 0.42);
+  background: rgba(28, 22, 42, 0.72);
 }
 
 .ww-start-note p {
@@ -1381,7 +1486,7 @@ html.wind-down:not(.high-contrast) .ww-start-face {
 
 .ww-menu {
   z-index: 30;
-  background: rgba(244, 239, 230, 0.97);
+  background: linear-gradient(180deg, rgba(251, 246, 237, 0.96) 0%, rgba(244, 237, 226, 0.97) 100%);
 }
 
 html.wind-down:not(.high-contrast) .ww-menu {
@@ -1390,9 +1495,9 @@ html.wind-down:not(.high-contrast) .ww-menu {
 
 @media (hover: hover) and (pointer: fine) {
   .ww-menu {
-    background: rgba(244, 239, 230, 0.88);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    background: linear-gradient(180deg, rgba(251, 246, 237, 0.88) 0%, rgba(244, 237, 226, 0.91) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(1.14);
+    backdrop-filter: blur(18px) saturate(1.14);
   }
 
   html.wind-down:not(.high-contrast) .ww-menu {
@@ -1458,11 +1563,19 @@ html.wind-down:not(.high-contrast) .ww-menu {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  padding: 2px 2px 4px;
+  padding: 3px 20px 5px 2px;
+  -webkit-mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 24px), transparent 100%);
 }
 
 .ww-category-tabs::-webkit-scrollbar {
   display: none;
+}
+
+.high-contrast .ww-category-tabs {
+  padding-right: 2px;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 /* Single-row touch-scrollable world filter strip (no orphan wrap row). */
@@ -1496,10 +1609,10 @@ html.wind-down:not(.high-contrast) .ww-menu {
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  padding: 6px 15px;
-  border: 1.5px solid var(--ww-line);
+  padding: 6px 16px;
+  border: 1.5px solid rgba(208, 196, 224, 0.78);
   border-radius: 999px;
-  background: var(--ww-surface);
+  background: rgba(255, 253, 249, 0.92);
   color: var(--ww-ink);
   font-size: 0.9375rem;
   font-weight: 500;
@@ -1507,6 +1620,8 @@ html.wind-down:not(.high-contrast) .ww-menu {
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: 0 2px 8px rgba(48, 38, 66, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 140ms var(--ww-spring), border-color var(--ww-fade) ease, background-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-category-pill .ww-icon {
@@ -1516,12 +1631,18 @@ html.wind-down:not(.high-contrast) .ww-menu {
 
 .ww-category-pill:hover {
   border-color: var(--ww-line-strong);
+  background: #fffdf9;
+}
+
+.ww-category-pill:active {
+  transform: scale(0.96);
 }
 
 .ww-category-pill.is-active {
   border-color: var(--ww-primary);
-  background: var(--ww-primary);
+  background: linear-gradient(180deg, #6952b8 0%, #55409e 100%);
   color: var(--ww-on-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px rgba(88, 66, 160, 0.24);
 }
 
 html:not(.high-contrast):not(.wind-down) .ww-category-pill[data-category="activities"].is-active {
@@ -1577,18 +1698,18 @@ html:not(.high-contrast):not(.wind-down) .ww-category-pill[data-category="sleep"
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  min-height: 118px;
+  min-height: 124px;
   padding: 0;
   overflow: hidden;
-  border: 1.5px solid #c3b3e2;
+  border: 1.5px solid rgba(188, 170, 224, 0.85);
   border-radius: var(--ww-radius);
-  background: var(--ww-surface);
+  background: rgba(255, 253, 249, 0.96);
   color: var(--ww-ink);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 5px 16px rgba(91, 70, 163, 0.08);
-  transition: border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
+  box-shadow: 0 7px 22px rgba(82, 64, 140, 0.09), 0 1px 3px rgba(42, 38, 56, 0.05);
+  transition: transform 160ms var(--ww-spring), border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-song-card {
@@ -1596,24 +1717,30 @@ html:not(.high-contrast):not(.wind-down) .ww-category-pill[data-category="sleep"
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  min-height: 114px;
+  min-height: 120px;
   padding: 0;
   overflow: hidden;
-  border: 1.5px solid #e7cfb4;
+  border: 1.5px solid rgba(226, 198, 168, 0.85);
   border-radius: var(--ww-radius);
-  background: var(--ww-surface);
+  background: rgba(255, 253, 249, 0.96);
   color: var(--ww-ink);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 4px 14px rgba(156, 82, 33, 0.06);
-  transition: border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
+  box-shadow: 0 6px 20px rgba(148, 86, 42, 0.07), 0 1px 3px rgba(42, 38, 56, 0.05);
+  transition: transform 160ms var(--ww-spring), border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-show-card:hover,
 .ww-song-card:hover {
+  transform: translateY(-2px);
   border-color: var(--ww-line-strong);
-  box-shadow: 0 8px 20px rgba(42, 38, 56, 0.1);
+  box-shadow: 0 12px 28px rgba(56, 42, 86, 0.13), 0 2px 6px rgba(42, 38, 56, 0.06);
+}
+
+.ww-show-card:active,
+.ww-song-card:active {
+  transform: translateY(1px) scale(0.992);
 }
 
 .ww-song-card[data-sleep="true"],
@@ -1690,8 +1817,8 @@ html.wind-down:not(.high-contrast) .ww-card {
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  padding: 6px 14px;
-  border: 1.5px solid var(--ww-line);
+  padding: 6px 15px;
+  border: 1.5px solid rgba(208, 198, 224, 0.72);
   border-radius: 999px;
   background: var(--ww-world-bg, var(--ww-surface));
   color: var(--ww-ink);
@@ -1701,10 +1828,17 @@ html.wind-down:not(.high-contrast) .ww-card {
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: 0 2px 7px rgba(48, 38, 66, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  transition: transform 140ms var(--ww-spring), border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-world-pill:hover {
   border-color: var(--ww-line-strong);
+  box-shadow: 0 4px 12px rgba(48, 38, 66, 0.09);
+}
+
+.ww-world-pill:active {
+  transform: scale(0.96);
 }
 
 .ww-world-pill:focus-visible,
@@ -1777,23 +1911,28 @@ html.wind-down:not(.high-contrast) .ww-card {
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  min-height: 118px;
+  min-height: 124px;
   padding: 0;
   overflow: hidden;
-  border: 1.5px solid var(--ww-line);
+  border: 1.5px solid rgba(212, 200, 226, 0.82);
   border-radius: var(--ww-radius);
-  background: var(--ww-surface);
+  background: rgba(255, 253, 249, 0.96);
   color: var(--ww-ink);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 4px 14px rgba(42, 38, 56, 0.05);
-  transition: border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
+  box-shadow: 0 6px 20px rgba(58, 44, 84, 0.07), 0 1px 3px rgba(42, 38, 56, 0.04);
+  transition: transform 160ms var(--ww-spring), border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-card:hover {
+  transform: translateY(-2px);
   border-color: var(--ww-line-strong);
-  box-shadow: 0 8px 20px rgba(42, 38, 56, 0.1);
+  box-shadow: 0 12px 28px rgba(58, 44, 84, 0.13), 0 2px 6px rgba(42, 38, 56, 0.06);
+}
+
+.ww-card:active {
+  transform: translateY(1px) scale(0.992);
 }
 
 .high-contrast .ww-card {
@@ -1805,10 +1944,10 @@ html.wind-down:not(.high-contrast) .ww-card {
   position: relative;
   display: block;
   width: 100%;
-  height: 54px;
+  height: 60px;
   overflow: hidden;
   background: var(--ww-world-tint, var(--ww-sky));
-  border-bottom: 2px solid var(--ww-world-tint, rgba(42, 38, 56, 0.08));
+  border-bottom: 1.5px solid var(--ww-world-tint, rgba(42, 38, 56, 0.08));
 }
 
 .ww-card-scene::after {
@@ -1816,7 +1955,7 @@ html.wind-down:not(.high-contrast) .ww-card {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 -10px 14px rgba(42, 38, 56, 0.08);
+  box-shadow: inset 0 -10px 14px rgba(42, 38, 56, 0.06);
 }
 
 .high-contrast .ww-card-scene {
@@ -1840,16 +1979,19 @@ html.wind-down:not(.high-contrast) .ww-card {
 
 .ww-card-world-tag {
   position: absolute;
-  top: 7px;
-  left: 9px;
-  padding: 2px 9px;
-  border: 1px solid rgba(42, 38, 56, 0.14);
+  top: 8px;
+  left: 10px;
+  padding: 2.5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
   border-radius: 999px;
-  background: rgba(255, 253, 249, 0.94);
+  background: rgba(255, 252, 246, 0.88);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   color: var(--ww-ink);
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.25;
+  box-shadow: 0 2px 6px rgba(42, 38, 56, 0.08);
 }
 
 .high-contrast .ww-card-world-tag {
@@ -1889,8 +2031,8 @@ html.wind-down:not(.high-contrast) .ww-card {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 11px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px 14px;
 }
 
 .high-contrast .ww-card-badge,
@@ -1902,9 +2044,9 @@ html.wind-down:not(.high-contrast) .ww-card {
   display: grid;
   flex: none;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 2px solid var(--ww-dot, #d5d9e2);
+  width: 50px;
+  height: 50px;
+  border: 2.5px solid var(--ww-dot, #d5d9e2);
   border-radius: 50%;
   background: var(--ww-dot, #d5d9e2);
   color: #2a2638;
@@ -1913,6 +2055,16 @@ html.wind-down:not(.high-contrast) .ww-card {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+  box-shadow: 0 0 0 2px rgba(255, 253, 249, 0.95), 0 4px 10px rgba(48, 38, 66, 0.11);
+}
+
+.ww-show-badge.has-portrait {
+  border: 2.5px solid var(--ww-dot, #d5d9e2);
+  box-shadow: 0 0 0 2px rgba(255, 253, 249, 0.95), 0 4px 10px rgba(48, 38, 66, 0.11);
+}
+
+.ww-card-portrait.is-low-face {
+  object-position: 50% 62%;
 }
 
 /* A host portrait fills the badge circle; the canonical number stays as a crisp tabular tag. */
@@ -2021,6 +2173,29 @@ html.wind-down:not(.high-contrast) .ww-card {
   pointer-events: auto;
 }
 
+/* Daytime frosted-cream floating dew-drop glass chrome so in-world buttons frame the 3D scene gently. */
+html:not(.high-contrast):not(.wind-down) .ww-controls .ww-icon-button,
+html:not(.high-contrast):not(.wind-down) .ww-controls .ww-pill-button,
+html:not(.high-contrast):not(.wind-down) .ww-controls .ww-sleep-timer-badge {
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  background: rgba(255, 252, 246, 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: 0 4px 16px rgba(48, 38, 58, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-controls .ww-icon-button:hover:not(:disabled),
+html:not(.high-contrast):not(.wind-down) .ww-controls .ww-pill-button:hover {
+  background: rgba(255, 253, 249, 0.94);
+  border-color: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 6px 20px rgba(48, 38, 58, 0.16), inset 0 1px 0 #ffffff;
+}
+
+/* Uniform circular pill cohesion across every floating in-world icon control (desktop & mobile). */
+.ww-controls .ww-icon-button {
+  border-radius: 999px;
+}
+
 /*
  * Bedtime-aware corner chrome: when a nighttime world (`moonlit-nursery`,
  * `starlight-cloud`) is active, top corner controls adopt a calm dusk indigo-plum
@@ -2030,18 +2205,18 @@ html.wind-down:not(.high-contrast) .ww-card {
 html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button,
 html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-pill-button,
 html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-sleep-timer-badge {
-  border-color: rgba(214, 198, 240, 0.28);
-  background: rgba(30, 22, 48, 0.76);
-  color: #f4e8d4;
-  box-shadow: 0 4px 16px rgba(8, 5, 18, 0.34);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  border-color: rgba(226, 210, 252, 0.28);
+  background: rgba(26, 20, 44, 0.72);
+  color: #f6ecda;
+  box-shadow: 0 4px 18px rgba(8, 5, 18, 0.36), inset 0 1px 0 rgba(255, 250, 240, 0.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.18);
+  backdrop-filter: blur(14px) saturate(1.18);
 }
 
-html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button:hover,
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button:hover:not(:disabled),
 html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-pill-button:hover {
-  border-color: rgba(235, 220, 252, 0.5);
-  background: rgba(42, 31, 66, 0.86);
+  border-color: rgba(238, 224, 255, 0.52);
+  background: rgba(40, 30, 66, 0.84);
 }
 
 html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button:disabled {
@@ -2141,20 +2316,30 @@ html:not(.high-contrast) [data-world-tone="night"] .ww-wait-arc {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 11px 18px;
-  border-radius: 18px;
+  padding: 11px 20px;
+  border: 1px solid rgba(255, 248, 236, 0.22);
+  border-radius: 22px;
   background: var(--ww-caption-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(1.18);
+  backdrop-filter: blur(16px) saturate(1.18);
   color: var(--ww-caption-ink);
   font-family: var(--font-display);
   font-size: 1.125rem;
-  line-height: 1.42;
+  line-height: 1.4;
   text-align: center;
+  box-shadow: 0 10px 28px rgba(24, 18, 38, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-caption-line {
+  border-color: rgba(226, 210, 248, 0.26);
+  background: rgba(20, 16, 36, 0.82);
+  color: #fbf3e6;
 }
 
 .ww-caption-speaker {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-family: var(--font-ui);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -2169,21 +2354,32 @@ html:not(.high-contrast) [data-world-tone="night"] .ww-wait-arc {
 }
 
 .ww-caption-avatar {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   flex: none;
   border: 2px solid var(--ww-dot, #ffffff);
   border-radius: 50%;
   background: var(--ww-surface);
   object-fit: cover;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.22);
+}
+
+.ww-caption-avatar.is-low-face {
+  object-position: 50% 62%;
 }
 
 .ww-caption-keyword {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--ww-keyword-bg);
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffefa8 0%, #fbd970 100%);
   color: var(--ww-keyword-ink);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 18, 34, 0.18);
+}
+
+.high-contrast .ww-caption-keyword {
+  background: var(--ww-keyword-bg);
+  box-shadow: none;
 }
 
 .ww-caption-notice,
@@ -2191,13 +2387,16 @@ html:not(.high-contrast) [data-world-tone="night"] .ww-wait-arc {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  border: 1px solid var(--ww-line);
-  border-radius: 12px;
-  background: var(--ww-surface);
+  padding: 8px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 16px;
+  background: rgba(255, 251, 244, 0.9);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   color: var(--ww-ink);
   font-size: 0.875rem;
   line-height: 1.4;
+  box-shadow: 0 6px 18px rgba(34, 28, 46, 0.12);
 }
 
 .ww-caption-tip .ww-icon {
@@ -2709,7 +2908,40 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
   }
 
   .ww-menu-title {
-    font-size: 1.3125rem;
+    font-size: 1.375rem;
+  }
+
+  .ww-menu-header {
+    gap: 10px;
+  }
+
+  .ww-menu-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .ww-menu-actions .ww-pill-button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 11px;
+    gap: 5px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .ww-menu-actions .ww-pill-button .ww-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .ww-menu-actions .ww-icon-button {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
   }
 
   .ww-menu-inner {
@@ -3056,7 +3288,14 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
   }
 
   #ui .ww-start-face:hover,
-  #ui .ww-start-face:focus-within {
+  #ui .ww-start-face:focus-within,
+  #ui .ww-card:hover,
+  #ui .ww-show-card:hover,
+  #ui .ww-song-card:hover,
+  #ui .ww-start-button:hover,
+  #ui .ww-start-button:active,
+  #ui .ww-icon-button:active,
+  #ui .ww-pill-button:active {
     transform: none !important;
   }
 
@@ -3074,7 +3313,14 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
 }
 
 .reduced-motion #ui .ww-start-face:hover,
-.reduced-motion #ui .ww-start-face:focus-within {
+.reduced-motion #ui .ww-start-face:focus-within,
+.reduced-motion #ui .ww-card:hover,
+.reduced-motion #ui .ww-show-card:hover,
+.reduced-motion #ui .ww-song-card:hover,
+.reduced-motion #ui .ww-start-button:hover,
+.reduced-motion #ui .ww-start-button:active,
+.reduced-motion #ui .ww-icon-button:active,
+.reduced-motion #ui .ww-pill-button:active {
   transform: none !important;
 }
 

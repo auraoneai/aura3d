@@ -29,17 +29,17 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.84
+            "intensity": 1.92
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.42
+            "intensity": 0.48
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.5
+            "intensity": 0.56
           }
         ],
         "hasAmbient": false,
@@ -422,17 +422,17 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.82
+            "intensity": 1.9
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.42
+            "intensity": 0.48
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.5
+            "intensity": 0.56
           }
         ],
         "hasAmbient": false,
@@ -879,17 +879,17 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.84
+            "intensity": 1.9
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.42
+            "intensity": 0.46
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.5
+            "intensity": 0.56
           }
         ],
         "hasAmbient": false,
@@ -1342,17 +1342,17 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.82
+            "intensity": 1.88
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.42
+            "intensity": 0.46
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.5
+            "intensity": 0.55
           },
           {
             "type": "point",
@@ -1917,17 +1917,17 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.76
+            "intensity": 1.82
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.44
+            "intensity": 0.48
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.52
+            "intensity": 0.56
           }
         ],
         "hasAmbient": false,
@@ -2378,22 +2378,22 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.76
+            "intensity": 1.82
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.42
+            "intensity": 0.46
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.54
+            "intensity": 0.56
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 0.45
+            "intensity": 0.95
           }
         ],
         "hasAmbient": false,
@@ -2596,7 +2596,7 @@
           },
           {
             "node": "home-nook-lamp-shade",
-            "emissiveIntensity": 0.35,
+            "emissiveIntensity": 0.78,
             "practical": true
           },
           {
@@ -2868,37 +2868,37 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.34
+            "intensity": 1.38
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.4
+            "intensity": 0.52
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.4
+            "intensity": 0.52
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 0.72
+            "intensity": 0.92
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 0.34
+            "intensity": 0.48
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 1.55
+            "intensity": 1.18
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 1.55
+            "intensity": 1.18
           }
         ],
         "hasAmbient": false,
@@ -3010,9 +3010,9 @@
             "practical": false
           },
           {
-            "name": "matte clay",
             "node": "nursery-window-night-backdrop",
-            "practical": false
+            "emissiveIntensity": 0.52,
+            "practical": true
           },
           {
             "node": "nursery window brass crescent moon",
@@ -3475,27 +3475,27 @@
           {
             "type": "directional",
             "shadow": true,
-            "intensity": 1.38
+            "intensity": 1.52
           },
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.44
+            "intensity": 0.56
           },
           {
             "type": "hemisphere",
             "shadow": false,
-            "intensity": 0.42
+            "intensity": 0.58
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 1.48
+            "intensity": 1.65
           },
           {
             "type": "point",
             "shadow": false,
-            "intensity": 1.48
+            "intensity": 1.65
           }
         ],
         "hasAmbient": false,

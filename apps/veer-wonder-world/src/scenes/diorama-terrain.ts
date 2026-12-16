@@ -86,21 +86,21 @@ export function dioramaGroup(
 /* ------------------------------------------------------------------------- */
 
 const WARM_STAGE_RIM: AuraMaterialRimSpec = {
-  color: "#F8FAFF",
-  power: 3.1,
-  intensity: 0.12
+  color: "#FFFDF5",
+  power: 2.9,
+  intensity: 0.15
 };
 
 export function feltMat(color: AuraColor, rim: AuraMaterialRimSpec | false = WARM_STAGE_RIM): AuraMaterialSpec {
   return {
     ...material.felt({
       color,
-      roughness: 0.88,
-      sheen: 0.62,
-      sheenRoughness: 0.82,
-      sheenColor: "#FDFEFF",
+      roughness: 0.9,
+      sheen: 0.72,
+      sheenRoughness: 0.78,
+      sheenColor: "#FFFDF7",
       texture: getCraftTexture("feltBoucle"),
-      normal: material.proceduralTextures.fabric({ scale: 32, strength: 0.15, contrast: 0.44 })
+      normal: material.proceduralTextures.fabric({ scale: 32, strength: 0.16, contrast: 0.46 })
     }),
     ...(rim ? { rim } : {})
   };
@@ -150,9 +150,9 @@ export function ceramicMat(color: AuraColor, rim: AuraMaterialRimSpec | false = 
   return {
     ...material.ceramic({
       color,
-      roughness: 0.3,
-      clearcoat: 0.62,
-      clearcoatRoughness: 0.2,
+      roughness: 0.24,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.15,
       texture: getCraftTexture("glazedCeramicSpeckle")
     }),
     ...(rim ? { rim } : {})
@@ -163,9 +163,9 @@ export function lacquerMat(color: AuraColor, rim: AuraMaterialRimSpec | false = 
   return {
     ...material.lacquer({
       color,
-      roughness: 0.16,
-      clearcoat: 0.88,
-      clearcoatRoughness: 0.1,
+      roughness: 0.14,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.08,
       texture: getCraftTexture("glazedCeramicSpeckle")
     }),
     ...(rim ? { rim } : {})
@@ -176,9 +176,9 @@ export function clearcoatPaintMat(color: AuraColor, rim: AuraMaterialRimSpec | f
   return {
     ...material.clearcoatPaint({
       color,
-      roughness: 0.26,
-      clearcoat: 0.74,
-      clearcoatRoughness: 0.14,
+      roughness: 0.22,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.12,
       texture: getCraftTexture("glazedCeramicSpeckle")
     }),
     ...(rim ? { rim } : {})
@@ -189,10 +189,10 @@ export function woodMat(color: AuraColor, rim: AuraMaterialRimSpec | false = fal
   return {
     ...material.standard({
       color,
-      roughness: 0.64,
+      roughness: 0.56,
       metallic: 0.02,
-      diffuseRoughness: 0.76,
-      envMapIntensity: 0.82,
+      diffuseRoughness: 0.7,
+      envMapIntensity: 0.92,
       texture: getCraftTexture("woodGrainPlank")
     }),
     ...(rim ? { rim } : {})
@@ -229,10 +229,10 @@ export function brushedMetalMat(color: AuraColor, rim: AuraMaterialRimSpec | fal
   return {
     ...material.brushedMetal({
       color,
-      roughness: 0.3,
-      metallic: 0.86,
+      roughness: 0.25,
+      metallic: 0.88,
       texture: getCraftTexture("glazedCeramicSpeckle"),
-      normal: material.proceduralTextures.brushedMetal({ scale: 36, strength: 0.18, contrast: 0.48 })
+      normal: material.proceduralTextures.brushedMetal({ scale: 36, strength: 0.16, contrast: 0.44 })
     }),
     ...(rim ? { rim } : {})
   };
@@ -358,11 +358,11 @@ export function instanceFeltMat(color: AuraColor = "#FFFFFF"): AuraMaterialSpec 
 export function instanceWoodMat(color: AuraColor = "#FFFFFF"): AuraMaterialSpec {
   return material.standard({
     color,
-    roughness: 0.66,
+    roughness: 0.58,
     metallic: 0.02,
-    diffuseRoughness: 0.76,
-    retroreflection: 0.2,
-    envMapIntensity: 0.78,
+    diffuseRoughness: 0.72,
+    retroreflection: 0.18,
+    envMapIntensity: 0.88,
     texture: getCraftTexture("woodGrainPlank")
   });
 }
@@ -865,33 +865,41 @@ void main() {
   float bankEdge = clamp(abs(centered.y), 0.0, 1.0);
   float edgeDist = mix(radialEdge, bankEdge, clamp(shoreMode, 0.0, 1.0));
 
-  float waveA = sin(vWaterWorld.x * 6.4 + vWaterWorld.z * 3.8 + t * 1.9);
-  float waveB = cos(vWaterWorld.x * 4.3 - vWaterWorld.z * 6.9 - t * 1.45);
-  float caustic = smoothstep(0.35, 0.96, (waveA + waveB) * 0.5);
+  float waveA = sin(vWaterWorld.x * 5.8 + vWaterWorld.z * 3.4 + t * 1.75);
+  float waveB = cos(vWaterWorld.x * 3.9 - vWaterWorld.z * 6.2 - t * 1.35);
+  float waveC = sin((vWaterWorld.x - vWaterWorld.z) * 4.6 + t * 1.1);
+  float caustic = smoothstep(0.28, 0.94, (waveA + waveB * 0.85 + waveC * 0.45) * 0.46 + 0.18);
 
   vec3 shallowLin = waterSrgbToLinear(shallowColor);
   vec3 deepLin = waterSrgbToLinear(deepColor);
   vec3 foamLin = waterSrgbToLinear(foamColor);
+  vec3 skyReflectLin = waterSrgbToLinear(vec3(0.76, 0.91, 0.99));
 
-  float depthFactor = smoothstep(0.94, 0.16, edgeDist);
+  float depthFactor = smoothstep(0.95, 0.14, edgeDist);
   vec3 waterRgb = mix(shallowLin, deepLin, depthFactor);
-  waterRgb = mix(waterRgb, mix(shallowLin, foamLin, 0.45), caustic * 0.22);
+  waterRgb = mix(waterRgb, mix(shallowLin, foamLin, 0.48), caustic * 0.26);
 
-  float ringPhase = sin((1.0 - edgeDist) * ringFreq + t * 2.35);
-  float shoreBand = smoothstep(0.66, 0.97, edgeDist);
-  float foamRing = shoreBand * smoothstep(0.32, 0.88, ringPhase) * 0.62 + smoothstep(0.91, 0.995, edgeDist) * 0.72;
-  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.88));
+  float ringPhase = sin((1.0 - edgeDist) * ringFreq + t * 2.15);
+  float shoreBand = smoothstep(0.68, 0.97, edgeDist);
+  float foamRing = shoreBand * smoothstep(0.36, 0.88, ringPhase) * 0.54 + smoothstep(0.91, 0.995, edgeDist) * 0.68;
+  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.85));
 
-  vec3 nrm = normalize(vWaterNormal + vec3(waveA * 0.055, 1.0, waveB * 0.055));
+  vec3 nrm = normalize(vWaterNormal + vec3((waveA + waveC * 0.5) * 0.05, 1.0, (waveB - waveC * 0.4) * 0.05));
   vec3 viewDir = normalize(cameraPosition - vWaterWorld);
-  float fresnel = pow(clamp(1.0 - max(dot(nrm, viewDir), 0.0), 0.0, 1.0), 3.0);
-  vec3 sunDir = normalize(vec3(0.44, 0.78, 0.44));
+  float ndotv = max(dot(nrm, viewDir), 0.0);
+  float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.5);
+  vec3 sunDir = normalize(vec3(0.42, 0.78, 0.46));
   vec3 halfVec = normalize(sunDir + viewDir);
-  float spec = pow(max(dot(nrm, halfVec), 0.0), 72.0) * 0.65;
+  float ndoth = max(dot(nrm, halfVec), 0.0);
+  float silkSheen = pow(ndoth, 22.0) * 0.22;
+  float crispGlint = pow(ndoth, 88.0) * 0.44;
 
-  vec3 horizonTint = mix(shallowLin, foamLin, 0.62);
-  waterRgb = mix(waterRgb, horizonTint, fresnel * 0.36) + foamLin * spec;
-  float alpha = mix(0.9, 0.97, clamp(fresnel + foamRing * 0.4, 0.0, 1.0));
+  vec3 reflDir = reflect(-viewDir, nrm);
+  float skyGrad = clamp(reflDir.y * 0.65 + 0.35, 0.0, 1.0);
+  vec3 skyEnv = mix(mix(shallowLin, foamLin, 0.58), skyReflectLin, skyGrad);
+  vec3 sunWarm = waterSrgbToLinear(vec3(1.0, 0.97, 0.88));
+  waterRgb = mix(waterRgb, skyEnv, fresnel * 0.48) + sunWarm * (silkSheen + crispGlint);
+  float alpha = mix(0.88, 0.97, clamp(fresnel * 0.85 + foamRing * 0.45, 0.0, 1.0));
   outColor = vec4(waterRgb, alpha);
 }`;
 
@@ -944,33 +952,41 @@ fn fs_main(
   let bankEdge = clamp(abs(centered.y), 0.0, 1.0);
   let edgeDist = mix(radialEdge, bankEdge, clamp(aura.u_shoreMode, 0.0, 1.0));
 
-  let waveA = sin(world.x * 6.4 + world.z * 3.8 + t * 1.9);
-  let waveB = cos(world.x * 4.3 - world.z * 6.9 - t * 1.45);
-  let caustic = smoothstep(0.35, 0.96, (waveA + waveB) * 0.5);
+  let waveA = sin(world.x * 5.8 + world.z * 3.4 + t * 1.75);
+  let waveB = cos(world.x * 3.9 - world.z * 6.2 - t * 1.35);
+  let waveC = sin((world.x - world.z) * 4.6 + t * 1.1);
+  let caustic = smoothstep(0.28, 0.94, (waveA + waveB * 0.85 + waveC * 0.45) * 0.46 + 0.18);
 
   let shallowLin = waterSrgbToLinear(aura.u_shallowColor);
   let deepLin = waterSrgbToLinear(aura.u_deepColor);
   let foamLin = waterSrgbToLinear(aura.u_foamColor);
+  let skyReflectLin = waterSrgbToLinear(vec3<f32>(0.76, 0.91, 0.99));
 
-  let depthFactor = smoothstep(0.94, 0.16, edgeDist);
+  let depthFactor = smoothstep(0.95, 0.14, edgeDist);
   var waterRgb = mix(shallowLin, deepLin, depthFactor);
-  waterRgb = mix(waterRgb, mix(shallowLin, foamLin, 0.45), caustic * 0.22);
+  waterRgb = mix(waterRgb, mix(shallowLin, foamLin, 0.48), caustic * 0.26);
 
-  let ringPhase = sin((1.0 - edgeDist) * aura.u_ringFreq + t * 2.35);
-  let shoreBand = smoothstep(0.66, 0.97, edgeDist);
-  let foamRing = shoreBand * smoothstep(0.32, 0.88, ringPhase) * 0.62 + smoothstep(0.91, 0.995, edgeDist) * 0.72;
-  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.88));
+  let ringPhase = sin((1.0 - edgeDist) * aura.u_ringFreq + t * 2.15);
+  let shoreBand = smoothstep(0.68, 0.97, edgeDist);
+  let foamRing = shoreBand * smoothstep(0.36, 0.88, ringPhase) * 0.54 + smoothstep(0.91, 0.995, edgeDist) * 0.68;
+  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.85));
 
-  let nrm = normalize(normal + vec3<f32>(waveA * 0.055, 1.0, waveB * 0.055));
+  let nrm = normalize(normal + vec3<f32>((waveA + waveC * 0.5) * 0.05, 1.0, (waveB - waveC * 0.4) * 0.05));
   let viewDir = normalize(aura.u_cameraPosition - world);
-  let fresnel = pow(clamp(1.0 - max(dot(nrm, viewDir), 0.0), 0.0, 1.0), 3.0);
-  let sunDir = normalize(vec3<f32>(0.44, 0.78, 0.44));
+  let ndotv = max(dot(nrm, viewDir), 0.0);
+  let fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.5);
+  let sunDir = normalize(vec3<f32>(0.42, 0.78, 0.46));
   let halfVec = normalize(sunDir + viewDir);
-  let spec = pow(max(dot(nrm, halfVec), 0.0), 72.0) * 0.65;
+  let ndoth = max(dot(nrm, halfVec), 0.0);
+  let silkSheen = pow(ndoth, 22.0) * 0.22;
+  let crispGlint = pow(ndoth, 88.0) * 0.44;
 
-  let horizonTint = mix(shallowLin, foamLin, 0.62);
-  waterRgb = mix(waterRgb, horizonTint, fresnel * 0.36) + foamLin * spec;
-  let alpha = mix(0.9, 0.97, clamp(fresnel + foamRing * 0.4, 0.0, 1.0));
+  let reflDir = reflect(-viewDir, nrm);
+  let skyGrad = clamp(reflDir.y * 0.65 + 0.35, 0.0, 1.0);
+  let skyEnv = mix(mix(shallowLin, foamLin, 0.58), skyReflectLin, skyGrad);
+  let sunWarm = waterSrgbToLinear(vec3<f32>(1.0, 0.97, 0.88));
+  waterRgb = mix(waterRgb, skyEnv, fresnel * 0.48) + sunWarm * (silkSheen + crispGlint);
+  let alpha = mix(0.88, 0.97, clamp(fresnel * 0.85 + foamRing * 0.45, 0.0, 1.0));
   return vec4<f32>(waterRgb, alpha);
 }`;
 
@@ -1142,7 +1158,8 @@ export function buildAnimatedBrookNode(options: BrookWaterOptions): AuraNodeBuil
         const b = a + 1;
         const c = a + rowStride;
         const d = c + 1;
-        indices.push(a, c, b, b, c, d);
+        // CCW upward (+Y) winding so the brook surface renders cleanly with front-face culling.
+        indices.push(a, b, c, b, d, c);
       }
     }
 
