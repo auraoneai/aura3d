@@ -1,10 +1,10 @@
 {
   "name": "@aura3d/mcp",
-  "version": "5.0.2",
-  "private": true,
+  "version": "6.2.0",
   "type": "module",
-  "description": "Stdio MCP server that gives coding agents version-pinned, public-surface-only knowledge of Aura3D: symbol lookup from the installed .d.ts, docs search, recipes, scaffolding, asset and deploy checks, and an error-code explainer.",
+  "description": "Closed-loop stdio MCP server for Aura3D coding agents: version-pinned API lookup, docs search, recipes, static scene critic, Three Lights Check material previews, screenshot diffing, autonomous playtesting, WebGPU frame profiling, and asset/deploy checks.",
   "bin": {
+    "mcp": "dist/cli.js",
     "aura3d-mcp": "dist/cli.js"
   },
   "main": "./dist/index.js",
@@ -20,7 +20,11 @@
     "data",
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.json",
     "bundle-docs": "node dist/bundle/cli.js"
   },
   "dependencies": {
@@ -30,7 +34,20 @@
     "aura3d",
     "mcp",
     "model-context-protocol",
-    "agent"
+    "agent",
+    "webgpu",
+    "3d",
+    "playtest",
+    "profiler"
   ],
+  "homepage": "https://aura3d.auraone.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/auraoneai/aura3d.git",
+    "directory": "packages/aura3d-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/auraoneai/aura3d/issues"
+  },
   "license": "MIT"
 }

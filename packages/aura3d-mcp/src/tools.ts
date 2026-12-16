@@ -7,6 +7,10 @@ import { createRequire } from "node:module";
 import { getSymbol, findInstalledPackage, publicSubpaths, type SymbolAnswer } from "./dts.js";
 import { type DocsKnowledge, type ErrorRow } from "./docs.js";
 import { run, runCli, findBin, type RunResult } from "./runner.js";
+import { runSceneCheck } from "./critic.js";
+import { runMaterialPreview, runScreenshotCompare, SUPPORTED_MATERIAL_PRESETS } from "./threeLights.js";
+import { runPlaytest, type PlaytestInputStep } from "./playtest.js";
+import { runProfileScene } from "./profiler.js";
 
 export const MAX_ANSWER_CHARS = 8900;
 
@@ -368,7 +372,255 @@ const explainErrorTool: ToolDef = {
   }
 };
 
-export const TOOLS: readonly ToolDef[] = [getSymbolTool, searchDocsTool, getRecipeTool, scaffoldTool, assetsResolveTool, assetsInspectTool, checkDeployTool, explainErrorTool];
+const sceneCheckTool: ToolDef = {
+  name: "scene_check",
+  description: "Static and look-lint scene critic before opening Chrome. Scans a file or project src/ for Three.js runtime imports, invented asset URLs, lighting blowout risk (exposure/envMapIntensity/bloom), dark scene risk, missing dispose(), asset manifest drift, and silent-noop primitive options. Returns { ok, score, filesChecked, issues, summary }.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      file: { type: "string", description: "Optional source file or subdirectory relative to projectDir. Defaults to scanning src/." },
+      projectDir: projectDirProp
+    },
+    required: []
+  },
+  call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    const report = runSceneCheck({ projectDir, file: str(args, "file") });
+    return {
+      text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)),
+      isError: !report.ok && report.filesChecked === 0
+    };
+  }
+};
+
+const materialPreviewTool: ToolDef = {
+  name: "material_preview",
+  description: "Three Lights Check: renders an Aura3D material preset, custom PBR JSON, or live URL/dist under 3 standard lighting rigs (afternoon-sun, backlight, dusk) in headless Chrome WebGPU, decodes the PNGs, and returns luminance/clipping/dynamic-range metrics plus actionable blowout/crushed-black fixes.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      material: {
+        description: `Aura3D material preset name (${SUPPORTED_MATERIAL_PRESETS.slice(0, 19).join(", ")}, ...) OR custom material JSON object/string ({ color, roughness, metalness, clearcoat, clearcoatRoughness, emissive, envMapIntensity, transmission, ior }).`
+      },
+      url: { type: "string", description: "Optional live scene URL to capture under 3 viewpoints instead of the standalone material studio." },
+      dist: { type: "string", description: "Optional built dist/ directory relative to projectDir to serve and capture." },
+      route: { type: "string", description: "Optional route path when serving dist/ or url (default /)." },
+      outDir: { type: "string", description: "Output directory for afternoon-sun.png, backlight.png, dusk.png." },
+      width: { type: "number", description: "Viewport width in pixels (default 960)." },
+      height: { type: "number", description: "Viewport height in pixels (default 600)." },
+      projectDir: projectDirProp
+    },
+    required: []
+  },
+  async call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    const rawMat = args.material;
+    const mat =
+      typeof rawMat === "string" || (rawMat && typeof rawMat === "object" && !Array.isArray(rawMat))
+        ? (rawMat as string | Record<string, unknown>)
+        : undefined;
+    const report = await runMaterialPreview({
+      material: mat,
+      url: str(args, "url"),
+      dist: str(args, "dist"),
+      route: str(args, "route"),
+      outDir: str(args, "outDir"),
+      width: typeof args.width === "number" ? args.width : undefined,
+      height: typeof args.height === "number" ? args.height : undefined,
+      projectDir
+    });
+    return {
+      text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)),
+      isError: Boolean(report.error)
+    };
+  }
+};
+
+const screenshotCompareTool: ToolDef = {
+  name: "screenshot_compare",
+  description: "Captures 3 viewpoints (or 1 frame with single: true) from a live URL or built dist/ in headless Chrome WebGPU, and compares against baselineDir or baselinePng with pixel-level RMSE, MAE, % changed pixels, luminance delta, and clipping regression checks.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "Live URL to capture." },
+      dist: { type: "string", description: "Built dist directory relative to projectDir (default dist if url omitted)." },
+      route: { type: "string", description: "Route path (default /)." },
+      baselineDir: { type: "string", description: "Directory of baseline PNGs matching shot names." },
+      baselinePng: { type: "string", description: "Single baseline PNG path to diff against the first shot." },
+      outDir: { type: "string", description: "Output directory for captured PNGs." },
+      single: { type: "boolean", description: "Capture only a single frame instead of 3 viewpoints." },
+      width: { type: "number", description: "Viewport width (default 1280)." },
+      height: { type: "number", description: "Viewport height (default 720)." },
+      projectDir: projectDirProp
+    },
+    required: []
+  },
+  async call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    const report = await runScreenshotCompare({
+      url: str(args, "url"),
+      dist: str(args, "dist"),
+      route: str(args, "route"),
+      baselineDir: str(args, "baselineDir"),
+      baselinePng: str(args, "baselinePng"),
+      outDir: str(args, "outDir"),
+      single: args.single === true,
+      width: typeof args.width === "number" ? args.width : undefined,
+      height: typeof args.height === "number" ? args.height : undefined,
+      projectDir
+    });
+    return {
+      text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)),
+      isError: Boolean(report.error)
+    };
+  }
+};
+
+const playtestTool: ToolDef = {
+  name: "playtest",
+  description: "Boots a live URL or built dist/ route in headless Chrome WebGPU, checks console/page/HTTP errors and canvas rendering, captures before/after screenshots, replays scripted or default keyboard/pointer inputs, computes pixel diff to detect deadControls or softLock, and inspects __AURA3D_GAME__, __auraShowcase, and Web Audio state.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "Live URL to playtest." },
+      dist: { type: "string", description: "Built dist directory relative to projectDir (served automatically on ephemeral localhost port)." },
+      route: { type: "string", description: "Route path (default /)." },
+      inputs: {
+        type: "array",
+        description: "Optional scripted input steps [{ key?, action?, x?, y?, startMs?, durationMs? }]. Defaults to focus click + ArrowRight/KeyD/Space/ArrowLeft/drag probe.",
+        items: { type: "object" }
+      },
+      durationMs: { type: "number", description: "Maximum playtest input replay duration in ms (default 5000)." },
+      checkAudio: { type: "boolean", description: "If true, fail verdict when Web Audio stays silent/suspended after user gesture." },
+      screenshotOut: { type: "string", description: "Directory to save before.png and after.png." },
+      projectDir: projectDirProp
+    },
+    required: []
+  },
+  async call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    const inputs = Array.isArray(args.inputs) ? (args.inputs as PlaytestInputStep[]) : undefined;
+    const report = await runPlaytest({
+      url: str(args, "url"),
+      dist: str(args, "dist"),
+      route: str(args, "route"),
+      inputs,
+      durationMs: typeof args.durationMs === "number" ? args.durationMs : undefined,
+      checkAudio: args.checkAudio === true,
+      screenshotOut: str(args, "screenshotOut"),
+      projectDir
+    });
+    return {
+      text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)),
+      isError: Boolean(report.error)
+    };
+  }
+};
+
+const profileSceneTool: ToolDef = {
+  name: "profile_scene",
+  description: "Profiles a live URL or built dist/ route in headless Chrome WebGPU: samples 60+ rAF frame deltas (p50Ms, p95Ms, p99Ms, fps), reads Aura3D diagnostics (drawCalls, triangles, backend, dpr, canvasPixels, programs, textures, postPasses, memoryMb), and returns a ranked hotspot list sorted by estimatedSavingsMs.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "Live URL to profile." },
+      dist: { type: "string", description: "Built dist directory relative to projectDir." },
+      route: { type: "string", description: "Route path (default /)." },
+      durationMs: { type: "number", description: "Sampling duration in ms (default 2000)." },
+      targetFps: { type: "number", description: "Target frame rate budget (default 60)." },
+      projectDir: projectDirProp
+    },
+    required: []
+  },
+  async call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    const report = await runProfileScene({
+      url: str(args, "url"),
+      dist: str(args, "dist"),
+      route: str(args, "route"),
+      durationMs: typeof args.durationMs === "number" ? args.durationMs : undefined,
+      targetFps: typeof args.targetFps === "number" ? args.targetFps : undefined,
+      projectDir
+    });
+    return {
+      text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)),
+      isError: Boolean(report.error)
+    };
+  }
+};
+
+const assetsGenerateTool: ToolDef = {
+  name: "assets_generate",
+  description: "Wrap `aura3d assets generate <prompt> --name <name> --json` to preview cost or generate and admit a 3D GLB asset. Defaults to dryRun: true so agents preview cost before spending; pass dryRun: false explicitly to submit.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      prompt: { type: "string", description: "Prompt describing the 3D asset to generate." },
+      name: { type: "string", description: "Typed asset key to create (used as model(assets.<name>))." },
+      kind: { type: "string", enum: ["object", "character", "creature", "vehicle"], description: "Asset kind for sizing/rigging defaults." },
+      role: { type: "string", description: "Asset role (hero, vehicle, character, prop, background)." },
+      rig: { type: "boolean", description: "Generate a rigged humanoid/creature GLB." },
+      size: { type: "string", description: "Target physical dimension, e.g. height=1.8 or length=4." },
+      style: { type: "string", description: "Optional art style hint." },
+      outDir: { type: "string", description: "Output directory (default assets/idol)." },
+      dryRun: { type: "boolean", description: "Default true: print cost estimate and plan without submitting or spending." },
+      projectDir: projectDirProp
+    },
+    required: ["prompt", "name"]
+  },
+  async call(args, ctx) {
+    const prompt = str(args, "prompt");
+    const name = str(args, "name");
+    if (!prompt || !name) return { text: "assets_generate needs both `prompt` and `name`.", isError: true };
+    const projectDir = projectDirOf(args, ctx);
+    const cli = ["assets", "generate", prompt, "--name", name, "--json"];
+    const kind = str(args, "kind");
+    const role = str(args, "role");
+    const size = str(args, "size");
+    const style = str(args, "style");
+    const outDir = str(args, "outDir");
+    if (kind) cli.push("--kind", kind);
+    if (role) cli.push("--role", role);
+    if (args.rig === true) cli.push("--rig");
+    if (size) cli.push("--size", size);
+    if (style) cli.push("--style", style);
+    if (outDir) cli.push("--out-dir", outDir);
+    if (args.dryRun !== false) cli.push("--dry-run");
+    return cliText(compactJson(await runCli(projectDir, cli, 240_000)), { version: stamp(ctx, projectDir) });
+  }
+};
+
+export const TOOL_ALIASES: Readonly<Record<string, string>> = {
+  "aura.scene.check": "scene_check",
+  "aura.playtest": "playtest",
+  "aura.screenshot.compare": "screenshot_compare",
+  "aura.material.preview": "material_preview",
+  "aura.profile": "profile_scene",
+  "aura.assets.resolve": "assets_resolve",
+  "aura.assets.generate": "assets_generate",
+  "aura.deploy.check": "check_deploy"
+};
+
+export function resolveToolName(name: string): string {
+  return TOOL_ALIASES[name] ?? name;
+}
+
+export const TOOLS: readonly ToolDef[] = [
+  getSymbolTool,
+  searchDocsTool,
+  getRecipeTool,
+  scaffoldTool,
+  assetsResolveTool,
+  assetsInspectTool,
+  checkDeployTool,
+  explainErrorTool,
+  sceneCheckTool,
+  materialPreviewTool,
+  screenshotCompareTool,
+  playtestTool,
+  profileSceneTool,
+  assetsGenerateTool
+];
 
 export interface ResourceDef {
   readonly uri: string;

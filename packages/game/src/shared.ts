@@ -202,3 +202,53 @@ export type {
   BindingStore, BindingStoreOptions, BindingDeviceConfig, BindingActionDefinition, BindingProfile, BindingError,
   BindingValidation, BindingApplyResult, BindingListener, BindingStorage, KeyBinding, ButtonBinding
 } from "./input/bindingStore.js";
+
+// 6.2.0 developer & AI-agent engine features: deterministic replay, live orbit presentation mode, and HMR hot state.
+export type { GameRecordMethodOptions, GameReplayMethodOptions } from "./createGameCore";
+export {
+  REPLAY_SCHEMA,
+  hashReplayState,
+  createInputRecorder,
+  serializeReplayRecording,
+  parseReplayRecording,
+  createDeterministicReplayer
+} from "./replay/index.js";
+export type {
+  GameReplayEventKind,
+  GameReplayEvent,
+  GameReplayCheckpoint,
+  GameReplayRecording,
+  GameReplayFrameSource,
+  GameRecorderOptions,
+  GameReplayRecorder,
+  GameReplayCheckpointMismatch,
+  GameReplayCheckpointVerification,
+  GameReplayStepContext,
+  GameReplayResult,
+  GameReplayOptions,
+  GameReplayRealtimeOptions,
+  GameReplayRealtimePromise,
+  GameReplayController
+} from "./replay/index.js";
+export {
+  PRESENTATION_ACTIVITY_EVENT,
+  shouldEnablePresentationMode,
+  createPresentationMode,
+  HOT_STATE_STORE_SYMBOL,
+  createHotState,
+  preserveHotState,
+  emitAiActivity
+} from "./presentation/index.js";
+export type {
+  PresentationActivityStatus,
+  PresentationActivityInput,
+  PresentationActivityItem,
+  PresentationCameraPose,
+  PresentationAppLike,
+  PresentationHudPosition,
+  PresentationModeOptions,
+  PresentationModeController,
+  ViteHotContext,
+  HotStateHandle,
+  PreserveHotStateHandle
+} from "./presentation/index.js";

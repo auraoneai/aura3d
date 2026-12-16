@@ -5,13 +5,7 @@ description: Chooses and verifies surface looks and lighting environments: built
 
 # Aura3D materials and environments
 
-Order is fixed: looks/biomes/env presets first, then built-ins, then a
-licensed local file, then a generated plate as a candidate. There is no
-catalog search for textures or HDRIs today (the asset index has no texture or
-HDRI adapter), so `assets search` will not find them. Shared rules (claim
-labels, typed assets, catalog-first for models, benchmark mode) are in
-[../aura3d-core/references/boundaries.md](../aura3d-core/references/boundaries.md).
-No texture or model admitted: [procedural recipes](https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md) 9, 11, 12, 13 and 15 cover vertex-colour terrain, PBR metal under `environments.neutral`, `material.custom` water, `sky.preetham` and emissive plus bloom; 5.0 adds shader graphs (`material.node`) and depth and normal inputs for post.
+Order is fixed: looks/biomes/env presets first, then built-ins, then a licensed local file, then a generated plate as a candidate. There is no catalog search for textures or HDRIs today, so `assets search` will not find them. Shared rules live in [../aura3d-core/references/boundaries.md](../aura3d-core/references/boundaries.md). No texture or model admitted: [procedural recipes](https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md) 9, 11, 12, 13 and 15 cover vertex-colour terrain, PBR metal under `environments.neutral`, `material.custom` water, `sky.preetham`, and emissive plus bloom; 5.0+ adds shader graphs (`material.node`).
 
 ## Look target
 
@@ -43,12 +37,7 @@ Step 1, presets (always try first):
    and `world.biome(<id>)` supply IBL + background + fog + key as one unit;
    `environments.<named>`/`environments.hdri` cover the remaining cases before
    any file admission.
-1. Materials: `material.pbr(...)`, `material.physical(...)`, `material.metal`,
-   `material.glass`, `material.rubber`, `material.fabric`,
-   `material.brushedMetal`, `material.ceramic`, `material.matteClay`,
-   `material.clearcoatPaint`, and `material.emissive`, plus
-   `material.proceduralTextures` (fabric, rubber, brushedMetal, plastic) for
-   maps without files. `material.presets()` lists the named specs.
+1. Materials: `material.pbr(...)`, `material.physical(...)`, `material.metal`, `material.glass`, `material.rubber`, `material.fabric`, `material.brushedMetal`, `material.ceramic`, `material.matteClay`, `material.clearcoatPaint`, `material.carPaint` (`flakes: true`), `material.emissive`, plus 6.2.0 microstructure presets (`material.damascusSteel`, `material.galvanizedZinc`, `material.turnedMetal`, `material.anodizedTitanium`, `material.powderCoat`, `material.castIron`, `material.tooledLeather`, `material.asphalt`, `material.patina`, `material.opal`), 9 seamless toroidal `material.proceduralTextures` generators (`carPaintFlakes`, `damascusSteel`, `galvanizedZinc`, `radialBrushed`, `powderCoat`, `castIron`, `tooledLeather`, `asphaltAggregate`, `verdigrisPatina`), and 4 WebGPU/WebGL2 TSL solid nodes (`material.damascusNode`, `material.opalNode`, `material.patinaNode`, `material.rainRipplesNode`). `material.presets()` lists specs.
 2. Environments: `environments.studio`, `environments.materialLab`,
    `environments.productHero`, `environments.nightCinematic`,
    `environments.metalStudio`, `environments.glassStudio`, or
@@ -124,10 +113,10 @@ Checks (all steps):
 
 ## Look-dev loop
 
-Capture (remote runner, see `aura3d-art-direction`) → judge against the
-quality-bar rubric → `aura3d look lint`. Judge only frames where the HDRI actually loaded (`iblPixelBacked`
-true); a seam visible in one capture re-checks at a different yaw. One change
-per round.
+Run `@aura3d/mcp` `material_preview` or `aura3d materials preview` (Three Lights
+Check: Afternoon Sun, Backlight, and Dusk contact sheet) plus remote capture
+(`aura3d-art-direction`) and `aura3d look lint`. Judge only frames where
+`iblPixelBacked` is true; re-check seams at another yaw. One change per round.
 
 ## Stop and report
 

@@ -9,8 +9,8 @@
 //
 // Tiers: dependencies point DOWN only (an edge from tier N to tier M > N is a
 // layer violation); nothing may depend on tier 5 or 6 except tier 6.
-const H3 = 'historical-3', H4 = 'historical-4', N1 = 'native-1';
-const ALL = Object.freeze([H3, H4, N1]);
+const H3 = 'historical-3', H4 = 'historical-4', N1 = 'native-1', N2 = 'native-2';
+const ALL = Object.freeze([H3, H4, N1, N2]);
 const entry = (name, directory, tier, inventories) => Object.freeze({ name, directory, tier, inventories: Object.freeze([...inventories]) });
 export const PACKAGE_INVENTORY = Object.freeze([
   // 0 - foundation: no Aura3D dependencies at all.
@@ -45,13 +45,13 @@ export const PACKAGE_INVENTORY = Object.freeze([
   entry('@aura3d/engine-runtime', 'packages/engine', 5, []),
   entry('@aura3d/game', 'packages/game', 5, []),
   // Optional outputs compose rendering and other lower-level packages.
-  entry('@aura3d/addons', 'packages/addons', 5, [N1]),
+  entry('@aura3d/addons', 'packages/addons', 5, [N1, N2]),
   entry('@aura3d/react', 'packages/react', 6, ALL),
   entry('@aura3d/three-compat', 'packages/three-compat', 6, [H3]),
   entry('@aura3d/cli', 'packages/aura3d-cli', 6, ALL),
   entry('create-aura3d', 'packages/create-aura3d', 6, ALL),
-  // Agent MCP server (E3-03 phase 1): private workspace package, in no release inventory until the owner decides.
-  entry('@aura3d/mcp', 'packages/aura3d-mcp', 6, []),
+  // Agent MCP server: public closed-loop MCP package from 6.2.0+ (native-2 inventory).
+  entry('@aura3d/mcp', 'packages/aura3d-mcp', 6, [N2]),
   // The published root aggregate is the repository manifest itself; it has no
   // packages/ directory and therefore no workspace tier.
   entry('@aura3d/engine', '.', null, ALL),
@@ -61,7 +61,8 @@ const inventorySet = id => PACKAGE_INVENTORY.filter(item => item.inventories.inc
 export const RELEASE_INVENTORIES = Object.freeze({
   'historical-3': Object.freeze(inventorySet(H3)),
   'historical-4': Object.freeze(inventorySet(H4)),
-  'native-1': Object.freeze(inventorySet(N1))
+  'native-1': Object.freeze(inventorySet(N1)),
+  'native-2': Object.freeze(inventorySet(N2))
 });
 /** Tier per workspace directory basename (packages/<dir>), derived from the inventory. */
 export function packageTiers() {
@@ -74,17 +75,19 @@ function parseVersion(version) {
   return match.slice(1).map(Number);
 }
 export function releaseInventoryId(version, requested) {
-  const [major, minor, patch] = parseVersion(version);
-  // Every 4.x release (through 4.7.16) shipped the historical package set; 5.0.0 is the first release of the native set (adds @aura3d/addons).
+  const [major, minor] = parseVersion(version);
+  // Every 4.x release (through 4.7.16) shipped the historical package set; 5.0.0–6.1.x shipped native-1 (+@aura3d/addons); 6.2.0+ ships native-2 (+@aura3d/mcp).
   const historical4Version = major === 4;
+  const native2Version = major > 6 || (major === 6 && minor >= 2);
   if (requested !== undefined) {
     if (!Object.hasOwn(RELEASE_INVENTORIES, requested)) throw new Error(`Unknown release inventory: ${requested}`);
-    if ((major < 4 && requested !== 'historical-3') || (major >= 4 && requested === 'historical-3') || (requested === 'historical-4' && !historical4Version)) throw new Error(`Inventory ${requested} is invalid for ${version}`);
+    if ((major < 4 && requested !== 'historical-3') || (major >= 4 && requested === 'historical-3') || (requested === 'historical-4' && !historical4Version) || (requested === 'native-2' && !native2Version)) throw new Error(`Inventory ${requested} is invalid for ${version}`);
     return requested;
   }
   if (major < 4) return 'historical-3';
   // 4.x releases retain their old set.
-  return historical4Version ? 'historical-4' : 'native-1';
+  if (historical4Version) return 'historical-4';
+  return native2Version ? 'native-2' : 'native-1';
 }
 export function publicPackageNames(version, inventoryId) {
   return RELEASE_INVENTORIES[releaseInventoryId(version, inventoryId)];

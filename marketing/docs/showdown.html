@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aura3D 6.2.0 vs Three.js r187, UE5 &amp; Talos Engine</title>
+<meta name="description" content="AI-native 3D engine showdown: Aura3D 6.2.0 vs Three.js r187, Unreal Engine 5 &amp; Talos — 34.8 KB boot, 95.5% parity &amp; 14-tool MCP loop." />
+<meta name="keywords" content="Aura3D vs Three.js, Aura3D vs Unreal Engine 5, Aura3D vs Talos Engine, AI-native 3D engine, WebGPU MCP server, Claude Code 3D, Cursor 3D, Codex 3D" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/showdown" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Aura3D 6.2.0 vs Three.js r187, UE5 &amp; Talos Engine" />
+<meta property="og:description" content="AI-native 3D engine showdown: Aura3D 6.2.0 vs Three.js r187, Unreal Engine 5 &amp; Talos — 34.8 KB boot, 95.5% parity &amp; 14-tool MCP loop." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/showdown" />
+<meta property="article:published_time" content="2026-12-16" />
+<meta property="article:modified_time" content="2026-12-16" />
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/showdown.jpg?v=83fa9b5be9eb" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Aura3D 6.2.0 vs Three.js, UE5 &amp;amp; Talos. — Aura3D documentation featuring an armored courier in a night-shift port." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/showdown.jpg?v=83fa9b5be9eb" /><meta name="twitter:image:alt" content="Aura3D 6.2.0 vs Three.js, UE5 &amp;amp; Talos. — Aura3D documentation featuring an armored courier in a night-shift port." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Aura3D 6.2.0 vs Three.js r187, UE5 &amp; Talos Engine" />
+<meta name="twitter:description" content="AI-native 3D engine showdown: Aura3D 6.2.0 vs Three.js r187, Unreal Engine 5 &amp; Talos — 34.8 KB boot, 95.5% parity &amp; 14-tool MCP loop." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="shortcut icon" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<meta name="theme-color" content="#fbfbf8" />
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+<style>
+  .compare-facts strong { font-variant-numeric: tabular-nums; }
+  .compare-hero-meta { margin: 14px 0 0; font-size: 13px; color: var(--ink-3); }
+  .compare-hero-meta a { color: var(--ink-1); text-decoration: underline; text-underline-offset: 2px; }
+  .showdown-table-wrap { overflow-x: auto; border: 1px solid var(--line-mid); border-radius: var(--radius); background: var(--bg); }
+  .showdown-table { width: 100%; min-width: 880px; border-collapse: collapse; font-size: 14.5px; }
+  .showdown-table th, .showdown-table td { padding: 16px 18px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.52; }
+  .showdown-table th:last-child, .showdown-table td:last-child { border-right: 0; }
+  .showdown-table tr:last-child td { border-bottom: 0; }
+  .showdown-table thead th { background: var(--bg-1); font-size: 13.5px; color: var(--ink-2); letter-spacing: 0; }
+  .showdown-table thead th.col-aura { background: rgba(14, 107, 124, 0.09); color: var(--accent); border-top: 2px solid var(--accent); }
+  .showdown-table tbody td.col-dim { font-weight: 500; color: var(--ink); width: 16%; background: rgba(26, 30, 38, 0.015); }
+  .showdown-table tbody td.col-aura { background: rgba(14, 107, 124, 0.045); color: var(--ink); width: 28%; }
+  .showdown-table tbody td.col-aura strong { color: var(--accent); }
+  .showdown-table tbody td.col-other { color: var(--ink-2); width: 18.6%; }
+  .showdown-table code { font-size: 12.5px; }
+  .mcp-setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .mcp-card { display: flex; flex-direction: column; border: 1px solid var(--line-mid); border-radius: var(--radius-sm); background: var(--bg-1); overflow: hidden; }
+  .mcp-card-body { padding: 16px 18px 0; }
+  .mcp-card-body h3 { margin: 0 0 6px; font-size: 18px; color: var(--ink); }
+  .mcp-card-body p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+  .mcp-card pre.doc-code { flex: 1; background: var(--stage); color: #eef2f6; font-size: 13px; padding: 14px 16px; max-height: none; }
+  .loop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .loop-step { padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .loop-step-num { display: inline-block; margin-bottom: 8px; padding: 2px 9px; border-radius: 999px; background: var(--accent-dim); color: var(--accent); font: 500 12.5px var(--mono); }
+  .loop-step h3 { margin: 0 0 8px; font-size: 17.5px; color: var(--ink); }
+  .loop-step p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+  .why-moat { grid-template-columns: repeat(2, 1fr); }
+  .why-moat pre.code { margin: 12px 0 0; padding: 14px 16px; background: var(--stage); color: #eef2f6; border-radius: 8px; font-size: 12.5px; line-height: 1.55; overflow-x: auto; }
+  .compare-small { margin-top: 12px; color: var(--ink-3); font: 13px/1.5 var(--font-ui); }
+  @media (max-width: 980px) {
+    .mcp-setup-grid, .loop-grid, .why-moat { grid-template-columns: minmax(0, 1fr); }
+    .compare-facts { grid-template-columns: repeat(2, 1fr); }
+    .compare-facts div:nth-child(2n) { border-right: 0; }
+    .compare-facts div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  }
+  @media (max-width: 600px) {
+    .compare-facts { grid-template-columns: 1fr; }
+    .compare-facts div { border-right: 0; border-bottom: 1px solid var(--line); }
+    .compare-facts div:last-child { border-bottom: 0; }
+  }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/showdown#article","headline":"AI-Native 3D Engine Showdown: Aura3D 6.2.0 vs Three.js r187 vs Unreal Engine 5 vs Talos Engine","description":"AI-native 3D engine showdown: Aura3D 6.2.0 vs Three.js r187, Unreal Engine 5 & Talos — 34.8 KB boot, 95.5% parity & 14-tool MCP loop.","url":"https://aura3d.auraone.ai/docs/showdown","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/showdown#webpage","url":"https://aura3d.auraone.ai/docs/showdown","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/showdown.jpg?v=83fa9b5be9eb","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.2.0"}}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/showdown#faq","mainEntity":[{"@type":"Question","name":"Why choose Aura3D 6.2.0 over Three.js r187, Unreal Engine 5 (web), or Talos Engine for AI coding agents?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.2.0 combines open-source MIT npm distribution (0 MB IDE install, 34.84 KB gz minimal boot, 0 B WASM), 95.5% Three.js r187 parity (717/751 equivalent, 0 missing), opt-out cinematic WebGPU/WebGL2 defaults, and the official 14-tool @aura3d/mcp closed loop so Claude Code, Codex, and Cursor can inspect scenes, critique materials under three lighting rigs, run headless WebGPU playtests, profile frame milliseconds, and gate deploys autonomously."}},{"@type":"Question","name":"Does Aura3D claim native C++ Unreal Engine 5 Nanite or Lumen hardware ray tracing?","acceptedAnswer":{"@type":"Answer","text":"No. Aura3D runs real-time TypeScript WebGPU and WebGL2 rasterization and compute in standard desktop and mobile browsers (34.84 KB gz minimal boot, 0 B WASM). It ships Unreal-inspired opt-out defaults (GTAO, per-pixel SSR, PCSS shadows, HDR bloom, ACES filmic grade, native WebGPU TAA), while transparently noting that native C++ Unreal Nanite micropolygon geometry and Lumen hardware ray tracing remain desktop/console engine technologies."}},{"@type":"Question","name":"How does Aura3D 6.2.0 compare to Talos Engine?","acceptedAnswer":{"@type":"Answer","text":"Talos Engine is a closed-source, waitlist-gated ~174 MB desktop binary centered on a desktop workflow. Aura3D 6.2.0 is 100% open-source MIT on npm with zero waitlist, zero desktop IDE install, native WebGPU + WebGL2 execution across macOS, Windows, Linux, iOS, and Android browsers, a 34.84 KB gz minimal startup kernel, and an open 14-tool MCP server (npx @aura3d/mcp) that plugs directly into Claude Code, Codex, and Cursor."}},{"@type":"Question","name":"What tools are included in @aura3d/mcp?","acceptedAnswer":{"@type":"Answer","text":"@aura3d/mcp ships 14 tools: 8 closed-loop verification and asset tools (scene_check, material_preview for the Three Lights Check, screenshot_compare, playtest for headless WebGPU input replay and soft-lock/dead-control/silent-audio detection, profile_scene for ranked millisecond-savings profiling, assets_resolve, assets_generate, and check_deploy) plus 6 version-pinned knowledge and scaffolding tools (get_symbol, search_docs, get_recipe, scaffold, assets_inspect, and explain_error)."}},{"@type":"Question","name":"How do deterministic replay, presentation mode, and HMR state preservation work in Aura3D 6.2.0?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.2.0 exposes 1-line deterministic replay via game.record() and game.replay() so agents and developers can reproduce bugs and automate headless playtests. createPresentationMode (triggered with ?present=1) mounts an instant live orbit showcase camera, and createHotState / preserveHotState keep simulation state intact across Vite HMR shader, material, and gameplay edits."}},{"@type":"Question","name":"What procedural PBR materials and TSL nodes ship in Aura3D 6.2.0?","acceptedAnswer":{"@type":"Answer","text":"Aura3D 6.2.0 adds 9 seamless toroidal PBR microstructure texture generators, 10 one-liner PBR materials (damascusSteel, galvanizedZinc, turnedMetal, anodizedTitanium, powderCoat, castIron, tooledLeather, asphalt, patina, opal, plus metallic-flake carPaint), and 4 WebGPU/WebGL2 TSL solid nodes (damascusNode, opalNode, patinaNode, rainRipplesNode) alongside 341+ TSL/WGSL node names."}}]}</script>
+<link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
+<link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
+</head>
+<body class="guide-page">
+<a class="guide-skip" href="#guide-content">Skip to content</a>
+<nav class="guide-nav" aria-label="Main navigation">
+  <div class="wrap guide-nav-inner">
+    <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
+    <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/showdown" aria-current="page">Showdown</a><a href="/docs/aura3d-vs-threejs">vs Three.js</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
+    <a class="guide-start" href="/docs/agent-quickstart">Get started</a>
+  </div>
+</nav>
+
+<main id="guide-content" class="compare-page">
+  <header class="compare-hero">
+    <div class="wrap">
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>Aura3D 6.2.0 vs Three.js, UE5 &amp; Talos.</h1>
+      <p class="compare-hero-lede">When Claude Code, Codex, or Cursor writes 3D scenes and browser games, the engine determines whether the agent ships a verified URL in minutes or stalls on boilerplate, closed binaries, or gigabyte exports. Here is the receipt-backed four-way comparison across install footprint, runtime portability, visual defaults, and closed-loop MCP verification.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#mcp-setup" data-cta="showdown-hero-mcp" data-product="ai-workflow" data-intent="setup-mcp" data-from="docs:showdown">1-command MCP setup</a>
+        <a class="btn btn-ghost" href="/docs/agent-quickstart?source=docs&amp;from=docs:showdown&amp;originRoute=/docs/showdown&amp;originCta=hero-quickstart&amp;product=ai-workflow&amp;intent=build-with-ai-agent" data-cta="showdown-hero-quickstart" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:showdown">Start building</a>
+        <a class="btn btn-ghost" href="/docs/aura3d-vs-threejs?source=docs&amp;from=docs:showdown&amp;originRoute=/docs/showdown&amp;originCta=hero-r187&amp;product=migration&amp;intent=migrate-from-threejs" data-cta="showdown-hero-r187" data-product="migration" data-intent="migrate-from-threejs" data-from="docs:showdown">Detailed r187 scorecard</a>
+      </div>
+      <p class="compare-hero-meta">Published <time datetime="2026-12-16">December 16, 2026</time> · Updated <time datetime="2026-12-16">December 16, 2026</time> · Aura3D 6.2.0 · By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (<a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a>, <a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>)</p>
+
+      <div class="compare-facts" aria-label="Aura3D 6.2.0 verified developer-agent highlights">
+        <div><strong>0 MB install · 34.8 KB boot</strong><span>3.7&times; smaller minimal startup than Three.js r187 (129.08 KB gz), 0 B WASM — vs 174 MB closed desktop binary or multi-GB UE5</span></div>
+        <div><strong>95.5% Three.js r187 parity</strong><span>717 / 751 full equivalent capabilities (0 missing, 34 documented weaker, 0 silent no-ops) + 341+ TSL/WGSL node names</span></div>
+        <div><strong>14-tool <!--email_off-->@aura3d/mcp<!--/email_off--> loop</strong><span>Closed-loop <code>scene_check</code>, 3-light <code>material_preview</code>, <code>screenshot_compare</code>, headless <code>playtest</code>, <code>profile_scene</code> &amp; <code>check_deploy</code></span></div>
+        <div><strong>MIT · WebGPU + WebGL2</strong><span>Open-source across macOS, Windows, Linux, iOS &amp; Android browsers — zero waitlist, zero desktop lock-in</span></div>
+      </div>
+
+      <p class="doc-answer" style="margin-top:24px"><strong>Short answer:</strong> Aura3D 6.2.0 is the only open-source MIT, zero-install TypeScript 3D engine that pairs 95.5% Three.js r187 capability parity (717/751 equivalent, 0 missing) and a 34.84 KB gz WebGPU + WebGL2 boot kernel with Unreal-inspired opt-out visual defaults, procedural PBR microstructures, 1-line deterministic replay, and an official 14-tool <!--email_off--><code>@aura3d/mcp</code><!--/email_off--> closed loop built for Claude Code, Codex, and Cursor.</p>
+    </div>
+  </header>
+
+  <nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a aria-current="page" href="/docs/showdown">Showdown</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/claude">Claude Code</a><a href="/docs/cursor">Cursor</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/evidence">Evidence</a></div></nav>
+
+  <section class="compare-section" id="matrix">
+    <div class="wrap">
+      <div class="compare-section-head">
+        <h2>How do Aura3D 6.2.0, Three.js r187, Unreal Engine 5, and Talos Engine compare?</h2>
+        <p>Eleven engineering dimensions that matter when both humans and AI coding agents author, verify, and ship real-time 3D to users on any device.</p>
+      </div>
+      <div class="showdown-table-wrap" role="region" aria-label="Four-way 3D engine comparison table" tabindex="0">
+        <table class="showdown-table">
+          <thead>
+            <tr>
+              <th scope="col">Dimension</th>
+              <th scope="col" class="col-aura">Aura3D 6.2.0</th>
+              <th scope="col">Three.js r187 (<code>0.187.0</code>)</th>
+              <th scope="col">Unreal Engine 5 (Web)</th>
+              <th scope="col">Talos Engine</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-dim">License &amp; Access</td>
+              <td class="col-aura"><strong>Open-source MIT</strong> on npm, zero waitlist, zero royalty. Start immediately via <!--email_off--><code>npx create-aura3d@6.2.0</code><!--/email_off-->.</td>
+              <td class="col-other">Open-source MIT on npm.</td>
+              <td class="col-other">Source-available proprietary (5% gross revenue royalty over $1M).</td>
+              <td class="col-other">Closed-source desktop application behind waitlist / gated access.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Install &amp; OS Support</td>
+              <td class="col-aura"><strong>0 MB local IDE install</strong>; standard Node.js &amp; npm across macOS, Windows, and Linux.</td>
+              <td class="col-other">0 MB IDE install; npm across macOS, Windows, and Linux.</td>
+              <td class="col-other">Multi-GB native editor + C++ compiler toolchain on desktop OSes.</td>
+              <td class="col-other">~174 MB closed native desktop binary (desktop OS restricted).</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Browser &amp; Mobile Runtime</td>
+              <td class="col-aura"><strong>Native WebGPU + automatic WebGL2 fallback</strong> across macOS, Windows, Linux, iOS &amp; Android browsers (<code>renderer: { backend: "auto" }</code>).</td>
+              <td class="col-other">Cross-browser WebGL2 and separate <code>WebGPURenderer</code> entry.</td>
+              <td class="col-other">Official HTML5 export retired; web delivery relies on cloud Pixel Streaming servers or heavy WASM forks.</td>
+              <td class="col-other">Desktop-first native runtime; no zero-install WebGPU + WebGL2 mobile browser runtime.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Minimal Startup Size</td>
+              <td class="col-aura"><strong>34.84 KB gz</strong> (35,674 B, <strong>0 B WASM</strong>, 5 chunks / 6 requests) — <strong>3.70&times; smaller</strong> than Three.js r187; <strong>-80% to -87%</strong> cold game JS.</td>
+              <td class="col-other">129.08 KB gz (132,183 B) before loaders, controls, post-processing, or physics.</td>
+              <td class="col-other">Multi-tens-of-MB WASM runtime or live video stream bandwidth.</td>
+              <td class="col-other">~174 MB native desktop download.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Out-of-the-Box Visual Stack</td>
+              <td class="col-aura"><strong>Unreal-inspired opt-out defaults ON (0 post lines):</strong> GTAO, per-pixel SSR (<code>#include &lt;a3d_ssr&gt;</code>), PCSS sun shadows, HDR bloom, ACES filmic grade, instancing-safe WebGPU TAA, rolling <code>p95-120</code> governor.</td>
+              <td class="col-other">Bare canvas: manually assemble PMREM, shadow bias, <code>EffectComposer</code>, addon passes &amp; quality scaling.</td>
+              <td class="col-other">Native C++ Nanite &amp; Lumen hardware ray tracing on desktop/console GPUs (Aura3D does not claim native C++ Nanite/Lumen).</td>
+              <td class="col-other">Desktop viewport renderer tied to its closed desktop editor.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">AI-Agent Closed Loop (MCP)</td>
+              <td class="col-aura"><strong>Official <!--email_off--><code>npx @aura3d/mcp</code><!--/email_off--> (14 tools):</strong> <code>scene_check</code>, <code>material_preview</code>, <code>screenshot_compare</code>, <code>playtest</code>, <code>profile_scene</code>, <code>assets_resolve</code>, <code>assets_generate</code>, <code>check_deploy</code> + 6 version-pinned docs/symbol tools. Auto-writes <code>.mcp.json</code>, <code>llms.txt</code> &amp; 14 skills.</td>
+              <td class="col-other">No official MCP visual-verification, playtest, or frame-profiling server.</td>
+              <td class="col-other">Third-party community plugins; C++ compile &amp; Blueprint graph indirection slows agent iteration.</td>
+              <td class="col-other">Built-in closed assistant inside its desktop app; not an open npm MCP server for Claude Code, Codex &amp; Cursor.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">3-Light Material Critic</td>
+              <td class="col-aura"><strong>Built-in Three Lights Check:</strong> <code>material_preview</code> MCP tool &amp; <code>aura3d materials preview</code> render Afternoon Sun, Backlight, and Dusk on one contact sheet to catch dead roughness or plastic metals.</td>
+              <td class="col-other">Build your own HDRI rig, camera script, and screenshot harness.</td>
+              <td class="col-other">Manual desktop Material Editor preview sphere.</td>
+              <td class="col-other">Desktop viewport inspection only.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Deterministic Replay &amp; Headless Playtest</td>
+              <td class="col-aura"><strong>1-line <code>game.record()</code> / <code>game.replay()</code></strong> + <code>playtest</code> MCP tool (headless WebGPU input replay with soft-lock, dead-control &amp; silent-audio detection) + <code>?autoplay=1</code> on every game.</td>
+              <td class="col-other">No fixed-step loop, input tape recorder, or automated playtest harness included.</td>
+              <td class="col-other">Gauntlet / C++ Automation Framework for desktop builds.</td>
+              <td class="col-other">No public headless browser playtest or 1-line TypeScript input replay API.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Live Orbit &amp; HMR State Preservation</td>
+              <td class="col-aura"><strong><code>createPresentationMode</code> (<code>?present=1</code>)</strong> for instant live orbit inspection + <strong><code>createHotState</code> / <code>preserveHotState</code></strong> to preserve simulation state across Vite HMR shader &amp; logic reloads.</td>
+              <td class="col-other">Manual <code>OrbitControls</code> setup; Vite HMR resets scene &amp; simulation state unless hand-wired.</td>
+              <td class="col-other">Live Coding C++ reload inside native desktop editor.</td>
+              <td class="col-other">Desktop editor viewport reload.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Procedural PBR &amp; TSL Materials</td>
+              <td class="col-aura"><strong>9 seamless toroidal PBR texture generators</strong> + <strong>10 one-liner PBR materials</strong> (<code>damascusSteel</code>, <code>galvanizedZinc</code>, <code>turnedMetal</code>, <code>anodizedTitanium</code>, <code>powderCoat</code>, <code>castIron</code>, <code>tooledLeather</code>, <code>asphalt</code>, <code>patina</code>, <code>opal</code> + metallic-flake <code>carPaint</code>) + <strong>4 WebGPU/WebGL2 TSL solid nodes</strong> (<code>damascusNode</code>, <code>opalNode</code>, <code>patinaNode</code>, <code>rainRipplesNode</code>) + 341+ TSL/WGSL nodes.</td>
+              <td class="col-other">TSL node graph (<code>three/tsl</code>); no built-in toroidal PBR microstructure texture or one-liner material preset library.</td>
+              <td class="col-other">Node Material Editor + external Quixel/Fab download pipeline.</td>
+              <td class="col-other">Proprietary desktop material pipeline.</td>
+            </tr>
+            <tr>
+              <td class="col-dim">Live Playable Proof</td>
+              <td class="col-aura"><strong>{{GAME_COUNT}} live playable browser games</strong> + 3 WebGPU-first homepage scenes (<code>Ember Courier</code>, <code>Vesper GT</code>, <code>Relay Workcell</code>) + {{TEMPLATE_COUNT}} MIT templates + <strong>35/35</strong> Apple Metal-3 WebGPU PASS + public receipts.</td>
+              <td class="col-other">Rendering examples; every team assembles physics, HUD, audio, assets &amp; deploy gates.</td>
+              <td class="col-other">Native desktop/console releases; not a lightweight sub-40 KB web runtime.</td>
+              <td class="col-other">Pre-release desktop demos behind waitlist.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="compare-note"><strong>Receipt discipline &amp; honest boundaries:</strong> Every Aura3D number links directly to committed single-release receipts in <a href="https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-r187-parity/matrix.csv">docs/comparisons/threejs-r187-parity/matrix.csv</a> and <a href="https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md">evidence/vs-threejs/RESULTS.md</a>. Aura3D runs real-time browser WebGPU/WebGL2 rasterization and compute — it does <strong>not</strong> claim native C++ Unreal Nanite or Lumen hardware ray tracing, and unmeasured external hardware cells (Windows GPUs, physical mobile devices, physical XR headsets) remain transparently documented on <a href="/docs/aura3d-vs-threejs#open-boundaries">/docs/aura3d-vs-threejs</a>.</p>
+    </div>
+  </section>
+
+  <section class="compare-section compare-dark" id="mcp-setup">
+    <div class="wrap">
+      <div class="compare-section-head">
+        <h2>How do you wire <!--email_off-->@aura3d/mcp<!--/email_off--> into Claude Code, Codex, and Cursor in one command?</h2>
+        <p>Every <!--email_off--><code>npx create-aura3d@6.2.0</code><!--/email_off--> project scaffolded with <code>--agent claude</code>, <code>--agent cursor</code>, or <code>--agent all</code> (the default) automatically writes <code>.mcp.json</code> alongside <code>llms.txt</code> and 14 skills. You can also register the official server globally in one command:</p>
+      </div>
+      <div class="mcp-setup-grid">
+        <article class="mcp-card">
+          <div class="mcp-card-body">
+            <h3>Claude Code</h3>
+            <p>Register the 14-tool MCP server once, or let <code>create-aura3d</code> drop <code>.mcp.json</code> into your project root.</p>
+          </div>
+          <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#mcp-claude"><span data-copy-label aria-live="polite">Copy</span></button></div>
+          <pre class="code doc-code" id="mcp-claude"><!--email_off--><code>claude mcp add aura3d -- npx -y @aura3d/mcp</code><!--/email_off--></pre>
+        </article>
+        <article class="mcp-card">
+          <div class="mcp-card-body">
+            <h3>Codex CLI</h3>
+            <p>Give Codex direct access to visual scene checks, Three-Lights material sheets, headless playtests, and frame profiling.</p>
+          </div>
+          <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#mcp-codex"><span data-copy-label aria-live="polite">Copy</span></button></div>
+          <pre class="code doc-code" id="mcp-codex"><!--email_off--><code>codex mcp add aura3d -- npx -y @aura3d/mcp</code><!--/email_off--></pre>
+        </article>
+        <article class="mcp-card">
+          <div class="mcp-card-body">
+            <h3>Cursor (<code>.cursor/mcp.json</code> or <code>.mcp.json</code>)</h3>
+            <p>Drop this config into <code>.cursor/mcp.json</code> (or open any <code>create-aura3d</code> scaffold with auto-generated <code>.mcp.json</code>).</p>
+          </div>
+          <div class="guide-code-head"><span>JSON</span><button type="button" data-copy-target="#mcp-cursor"><span data-copy-label aria-live="polite">Copy</span></button></div>
+          <pre class="code doc-code" id="mcp-cursor"><!--email_off--><code>{
+  &quot;mcpServers&quot;: {
+    &quot;aura3d&quot;: {
+      &quot;command&quot;: &quot;npx&quot;,
+      &quot;args&quot;: [&quot;-y&quot;, &quot;@aura3d/mcp&quot;]
+    }
+  }
+}</code><!--/email_off--></pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="compare-section" id="closed-loop">
+    <div class="wrap">
+      <div class="compare-section-head">
+        <h2>How does the 6-step Aura3D 6.2.0 agent closed loop work?</h2>
+        <p>Instead of writing TypeScript blind and hoping the canvas is not black, your agent closes the loop with <!--email_off--><code>@aura3d/mcp</code><!--/email_off-->: <strong><code>build &rarr; scene_check &rarr; material_preview &rarr; playtest &rarr; profile_scene &rarr; check_deploy</code></strong> — backed by 8 more tools (<code>screenshot_compare</code>, <code>assets_resolve</code>, <code>assets_generate</code>, <code>get_symbol</code>, <code>search_docs</code>, <code>get_recipe</code>, <code>scaffold</code>, <code>assets_inspect</code>, <code>explain_error</code>; 14 total).</p>
+      </div>
+      <div class="loop-grid">
+        <article class="loop-step">
+          <span class="loop-step-num">01 · build</span>
+          <h3>Scaffold &amp; compile typed TypeScript</h3>
+          <p>Start with <code>scaffold</code>, <code>get_recipe</code>, and version-pinned <code>get_symbol</code>. Admit real GLBs via <code>assets_resolve</code> or <code>assets_generate</code> so typos fail at compile time, never as runtime 404s.</p>
+        </article>
+        <article class="loop-step">
+          <span class="loop-step-num">02 · scene_check</span>
+          <h3>Inspect live pixels &amp; diagnostics</h3>
+          <p><code>scene_check</code> boots the route in headless Chromium, verifies non-blank pixels, active draw calls, zero console errors, camera framing, and look-lint findings, then pairs with <code>screenshot_compare</code> for before/after diffs.</p>
+        </article>
+        <article class="loop-step">
+          <span class="loop-step-num">03 · material_preview</span>
+          <h3>Run the Three Lights Check</h3>
+          <p><code>material_preview</code> (or <code>aura3d materials preview</code>) renders your surface under <strong>Afternoon Sun</strong>, <strong>Backlight</strong>, and <strong>Dusk</strong> in one contact sheet so flat roughness, blown speculars, or plastic metals stand out immediately.</p>
+        </article>
+        <article class="loop-step">
+          <span class="loop-step-num">04 · playtest</span>
+          <h3>Headless WebGPU input replay</h3>
+          <p><code>playtest</code> drives real keyboard/pointer/gamepad tapes against your game build and flags soft-locks, dead controls, stuck frames, and silent audio automatically.</p>
+        </article>
+        <article class="loop-step">
+          <span class="loop-step-num">05 · profile_scene</span>
+          <h3>Ranked millisecond-savings profiler</h3>
+          <p><code>profile_scene</code> measures GPU/CPU hot spots, draw calls, shadow taps, and pass cost, returning ranked millisecond-savings recommendations before you optimize blind.</p>
+        </article>
+        <article class="loop-step">
+          <span class="loop-step-num">06 · check_deploy</span>
+          <h3>Gate hashed assets &amp; static output</h3>
+          <p><code>check_deploy</code> verifies every SHA-256 asset, license provenance record, derived manifest, and static route path before publishing to Cloudflare Pages or any static CDN.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="compare-section compare-dark" id="superpowers-620">
+    <div class="wrap">
+      <div class="compare-section-head">
+        <h2>What new 6.2.0 runtime capabilities speed up human + agent iteration?</h2>
+        <p>Built straight into <!--email_off--><code>@aura3d/engine@6.2.0</code><!--/email_off--> and <!--email_off--><code>@aura3d/engine/game</code><!--/email_off--> so scenes look tactile on frame one and never lose state during rapid edits.</p>
+      </div>
+      <div class="compare-feature-grid why-moat">
+        <article>
+          <h3>1-line deterministic replay (<code>game.record()</code> / <code>game.replay()</code>)</h3>
+          <p>Capture any live play session into a seeded deterministic input tape and replay it identically in the browser or inside the <code>playtest</code> MCP tool for bug repros and regression gates.</p>
+          <pre class="code"><!--email_off--><code>const recorder = game.record();
+// ... play, capture, or inspect a bug ...
+await game.replay(recorder.stop());</code><!--/email_off--></pre>
+          <p class="compare-small">Pairs with <code>createFixedStepLoop</code>, <code>GameRng</code>, and <code>?autoplay=1</code>.</p>
+        </article>
+        <article>
+          <h3>Live Orbit Presentation Mode &amp; Vite HMR State Preservation</h3>
+          <p>Append <code>?present=1</code> with <code>createPresentationMode</code> for a clean studio orbit showcase, and wrap mutable state in <code>createHotState</code> / <code>preserveHotState</code> so Vite HMR updates shaders and gameplay without resetting your run.</p>
+          <pre class="code"><!--email_off--><code>import { createHotState, createPresentationMode, shouldEnablePresentationMode } from &quot;@aura3d/engine/game&quot;;
+
+const state = createHotState(&quot;run&quot;, { score: 0, lap: 1 }, import.meta.hot);
+if (shouldEnablePresentationMode()) createPresentationMode(app, { radius: 4, height: 1.6 }).start();</code><!--/email_off--></pre>
+          <p class="compare-small">Zero state loss during shader, lighting, or balance tuning.</p>
+        </article>
+        <article>
+          <h3>9 Seamless Toroidal PBR Textures &amp; 10 One-Liner Materials</h3>
+          <p>Drop studio-grade surface microstructures straight onto any mesh with zero external image downloads: <code>damascusSteel</code>, <code>galvanizedZinc</code>, <code>turnedMetal</code>, <code>anodizedTitanium</code>, <code>powderCoat</code>, <code>castIron</code>, <code>tooledLeather</code>, <code>asphalt</code>, <code>patina</code>, <code>opal</code>, plus metallic-flake <code>carPaint({ flakes: true })</code>.</p>
+          <pre class="code"><!--email_off--><code>import { material } from &quot;@aura3d/engine&quot;;
+
+const blade = material.damascusSteel();
+const body  = material.carPaint({ color: &quot;#b91c1c&quot;, flakes: true });
+const trim  = material.anodizedTitanium();</code><!--/email_off--></pre>
+          <p class="compare-small">Toroidal 4D noise guarantees zero UV tiling seams across every map.</p>
+        </article>
+        <article>
+          <h3>4 WebGPU &amp; WebGL2 TSL Solid Study Nodes</h3>
+          <p>Compose object-space procedural shader graphs that run identically on WebGPU WGSL and WebGL2 GLSL via <code>material.damascusNode</code>, <code>material.opalNode</code>, <code>material.patinaNode</code>, and <code>material.rainRipplesNode</code> alongside 341+ TSL nodes.</p>
+          <pre class="code"><!--email_off--><code>import { material } from &quot;@aura3d/engine&quot;;
+
+const gem = material.opal({ scale: 3.5, flash: 1.2 });
+const wet = material.node({ normalNode: material.rainRipplesNode({ speed: 1.1 }) });</code><!--/email_off--></pre>
+          <p class="compare-small">Verified by <code>aura3d materials preview</code> Three Lights Check.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="compare-section" id="faq">
+    <div class="wrap">
+      <div class="doc-faq" style="margin-top:0;border-top:0;padding-top:0">
+        <h2 class="h2">Frequently asked questions</h2>
+        <div class="faq-list">
+          <div class="faq-item"><h3>Why choose Aura3D 6.2.0 over Three.js r187, Unreal Engine 5 (web), or Talos Engine for AI coding agents?</h3><p>Aura3D 6.2.0 combines open-source MIT npm distribution (0 MB IDE install, 34.84 KB gz minimal boot, 0 B WASM), 95.5% Three.js r187 parity (717/751 equivalent, 0 missing), opt-out cinematic WebGPU/WebGL2 defaults, and the official 14-tool <!--email_off-->@aura3d/mcp<!--/email_off--> closed loop so Claude Code, Codex, and Cursor can inspect scenes, critique materials under three lighting rigs, run headless WebGPU playtests, profile frame milliseconds, and gate deploys autonomously.</p></div>
+          <div class="faq-item"><h3>Does Aura3D claim native C++ Unreal Engine 5 Nanite or Lumen hardware ray tracing?</h3><p>No. Aura3D runs real-time TypeScript WebGPU and WebGL2 rasterization and compute in standard desktop and mobile browsers (34.84 KB gz minimal boot, 0 B WASM). It ships Unreal-inspired opt-out defaults (GTAO, per-pixel SSR, PCSS shadows, HDR bloom, ACES filmic grade, native WebGPU TAA), while transparently noting that native C++ Unreal Nanite micropolygon geometry and Lumen hardware ray tracing remain desktop/console engine technologies.</p></div>
+          <div class="faq-item"><h3>How does Aura3D 6.2.0 compare to Talos Engine?</h3><p>Talos Engine is a closed-source, waitlist-gated ~174 MB desktop binary centered on a desktop workflow. Aura3D 6.2.0 is 100% open-source MIT on npm with zero waitlist, zero desktop IDE install, native WebGPU + WebGL2 execution across macOS, Windows, Linux, iOS, and Android browsers, a 34.84 KB gz minimal startup kernel, and an open 14-tool MCP server (<!--email_off-->npx @aura3d/mcp<!--/email_off-->) that plugs directly into Claude Code, Codex, and Cursor.</p></div>
+          <div class="faq-item"><h3>What tools are included in <!--email_off-->@aura3d/mcp<!--/email_off-->?</h3><p><!--email_off-->@aura3d/mcp<!--/email_off--> ships 14 tools: 8 closed-loop verification and asset tools (scene_check, material_preview for the Three Lights Check, screenshot_compare, playtest for headless WebGPU input replay and soft-lock/dead-control/silent-audio detection, profile_scene for ranked millisecond-savings profiling, assets_resolve, assets_generate, and check_deploy) plus 6 version-pinned knowledge and scaffolding tools (get_symbol, search_docs, get_recipe, scaffold, assets_inspect, and explain_error).</p></div>
+          <div class="faq-item"><h3>How do deterministic replay, presentation mode, and HMR state preservation work in Aura3D 6.2.0?</h3><p>Aura3D 6.2.0 exposes 1-line deterministic replay via game.record() and game.replay() so agents and developers can reproduce bugs and automate headless playtests. createPresentationMode (triggered with ?present=1) mounts an instant live orbit showcase camera, and createHotState / preserveHotState keep simulation state intact across Vite HMR shader, material, and gameplay edits.</p></div>
+          <div class="faq-item"><h3>What procedural PBR materials and TSL nodes ship in Aura3D 6.2.0?</h3><p>Aura3D 6.2.0 adds 9 seamless toroidal PBR microstructure texture generators, 10 one-liner PBR materials (damascusSteel, galvanizedZinc, turnedMetal, anodizedTitanium, powderCoat, castIron, tooledLeather, asphalt, patina, opal, plus metallic-flake carPaint), and 4 WebGPU/WebGL2 TSL solid nodes (damascusNode, opalNode, patinaNode, rainRipplesNode) alongside 341+ TSL/WGSL node names.</p></div>
+        </div>
+      </div>
+
+      <div class="doc-cta-band">
+        <div>
+          <h2>Ship a verified WebGPU 3D app with your coding agent today.</h2>
+          <p>MIT licensed, 0 MB install, 34.84 KB gz boot, and auto-configured <code>.mcp.json</code> for Claude Code, Codex, and Cursor.</p>
+        </div>
+        <div class="hero-cta">
+          <a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs:showdown&amp;originRoute=/docs/showdown&amp;originCta=after-faq-primary&amp;product=ai-workflow&amp;intent=build-with-ai-agent" data-cta="showdown-after-faq-primary" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:showdown">Run the quickstart</a>
+          <a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="showdown-after-faq-games" data-product="ai-workflow" data-intent="explore-games" data-from="docs:showdown">Play all {{GAME_COUNT}} games</a>
+        </div>
+      </div>
+
+      <div class="doc-toolkit-strip">
+        <span>Developer &amp; AI agent toolkit:</span>
+        <div class="toolkit-links">
+          <a href="/llms.txt" data-cta="showdown-llms" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:showdown">Open /llms.txt</a>
+          <a href="/docs/claude" data-cta="showdown-claude" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:showdown">Claude Code guide</a>
+          <a href="/docs/cursor" data-cta="showdown-cursor" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:showdown">Cursor guide</a>
+          <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener" data-cta="showdown-github" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:showdown">GitHub (MIT)</a>
+        </div>
+      </div>
+
+      <div class="guide-related" style="margin-top:24px">
+        <a href="/docs/aura3d-vs-threejs">Aura3D 6.2.0 vs Three.js r187 scorecard</a>
+        <a href="/docs/claude">Build with Claude Code &amp; MCP</a>
+        <a href="/docs/cursor">Edit with Cursor &amp; MCP</a>
+        <a href="/docs/migrate-from-threejs">Migrate from Three.js</a>
+        <a href="/docs/evidence">Inspect receipts &amp; evidence</a>
+      </div>
+
+      <aside class="doc-publisher-bio" aria-label="Author and publisher">
+        <h2>About the Author &amp; Publisher</h2>
+        <p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (<a href="https://auraone.ai" target="_blank" rel="noopener">auraone.ai</a> · <a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>, San Francisco, CA). Every benchmark and parity figure traces to committed receipts in the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a>. Spot an error or outdated comparison? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a>.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/showdown">Showdown</a><a href="/docs/aura3d-vs-threejs">vs Three.js</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/docs/#editorial-transparency">Editorial Standards</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav><p class="guide-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>) · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p></div></footer>
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

@@ -1,12 +1,38 @@
 // Minimal MCP over newline-delimited JSON-RPC 2.0 on stdio. The official @modelcontextprotocol/sdk is not in the
 // offline pnpm store, so the handful of methods an agent client needs are implemented directly:
 // initialize, notifications/initialized, ping, tools/list, tools/call, resources/list, resources/read.
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { RESOURCES, TOOLS, type ToolContext } from "./tools.js";
+import { fileURLToPath } from "node:url";
+import { RESOURCES, resolveToolName, TOOLS, type ToolContext } from "./tools.js";
+
+const FALLBACK_VERSION = "6.2.0";
+
+function readPackageVersion(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth < 4; depth++) {
+    const candidate = join(dir, "package.json");
+    if (existsSync(candidate)) {
+      try {
+        const parsed = JSON.parse(readFileSync(candidate, "utf8")) as { name?: string; version?: string };
+        if (parsed.name === "@aura3d/mcp" && typeof parsed.version === "string" && parsed.version.trim()) {
+          return parsed.version.trim();
+        }
+      } catch {
+        // continue walking
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return FALLBACK_VERSION;
+}
 
 export const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
-export const SERVER_INFO = { name: "aura3d-mcp", version: "5.0.2" } as const;
+export const SERVER_INFO = { name: "aura3d-mcp", version: readPackageVersion() } as const;
 
 interface RpcRequest {
   jsonrpc?: string;
@@ -41,7 +67,7 @@ export function createServer(ctx: ToolContext): { handle(message: unknown): Prom
             protocolVersion,
             capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
             serverInfo: SERVER_INFO,
-            instructions: "Version-pinned Aura3D knowledge. Prefer get_symbol for exact signatures, get_recipe or search_docs before writing a scene, and explain_error for any Aura3D error code. Every answer names the docs and installed package versions."
+            instructions: "Closed-loop Aura3D MCP server. Prefer get_symbol for exact signatures, get_recipe or search_docs before authoring, scene_check for static look-lint before opening Chrome, material_preview (Three Lights Check) for PBR calibration, playtest and screenshot_compare for interactive/visual proof, profile_scene for WebGPU hotspot ranking, and explain_error for any Aura3D error code."
           });
         }
         case "ping":
@@ -49,9 +75,10 @@ export function createServer(ctx: ToolContext): { handle(message: unknown): Prom
         case "tools/list":
           return ok({ tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) });
         case "tools/call": {
-          const name = params.name;
-          const tool = TOOLS.find((t) => t.name === name);
-          if (!tool) return isNotification ? undefined : fail(req.id, -32602, `Unknown tool: ${String(name)}`);
+          const rawName = typeof params.name === "string" ? params.name : "";
+          const canonical = resolveToolName(rawName);
+          const tool = TOOLS.find((t) => t.name === canonical);
+          if (!tool) return isNotification ? undefined : fail(req.id, -32602, `Unknown tool: ${String(params.name)}`);
           const args = params.arguments && typeof params.arguments === "object" ? (params.arguments as Record<string, unknown>) : {};
           try {
             const result = await tool.call(args, ctx);

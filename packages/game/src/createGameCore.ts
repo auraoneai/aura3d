@@ -53,6 +53,18 @@ import { wireContextLoss, type DeviceLossApp } from "./shell/contextLoss";
 import { domTransitionDriver } from "./shell/transition";
 import { createRumbleDriver } from "./juice/rumble";
 import { createTweenEngine } from "./juice/tween";
+import {
+  createDeterministicReplayer,
+  createInputRecorder,
+  parseReplayRecording,
+  type GameReplayEvent,
+  type GameReplayFrameSource,
+  type GameReplayRealtimePromise,
+  type GameReplayRecorder,
+  type GameReplayRecording,
+  type GameReplayResult,
+  type GameReplayStepContext
+} from "./replay/DeterministicReplay";
 
 
 const currentUrl = (): URL | undefined =>
@@ -95,9 +107,45 @@ function sleepThroughPaint(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** Options passed to `game.record(options)` on a `Prd09Game` instance. */
+export interface GameRecordMethodOptions {
+  readonly fixedDt?: number;
+  readonly seed?: number;
+  readonly target?: EventTarget | null;
+  readonly keyTarget?: EventTarget | null;
+  readonly attachDom?: boolean;
+  /** Subscribe to the game's frame loop automatically (default `true`). */
+  readonly autoAdvance?: boolean;
+  readonly app?: GameReplayFrameSource;
+  readonly createdAt?: string;
+}
+
+/** Options passed to `game.replay(recording, options)` on a `Prd09Game` instance. */
+export interface GameReplayMethodOptions {
+  /** Call `game.reset()` before starting playback (default `true`). */
+  readonly resetBeforeReplay?: boolean;
+  /** Playback speed multiplier for realtime playback (default `1`). */
+  readonly speed?: number;
+  /** Synchronous per-frame simulation callback (runs via `runHeadless`). */
+  readonly step?: (ctx: GameReplayStepContext) => unknown;
+  /** Run synchronously via `runHeadless` without waiting on realtime frames. */
+  readonly headless?: boolean;
+  /** Invoked for every replayed input event as its frame arrives. */
+  readonly onEvent?: (event: GameReplayEvent) => void;
+  /** Invoked on each replayed frame during realtime playback. */
+  readonly onFrame?: (ctx: GameReplayStepContext) => unknown;
+  /** State getter sampled at checkpoint frames during realtime playback. */
+  readonly getState?: () => unknown;
+  /** Optional DOM target receiving synthetic KeyboardEvent / PointerEvent dispatch. */
+  readonly target?: EventTarget | null;
+  /** Optional override for the frame source used during realtime playback. */
+  readonly app?: GameReplayFrameSource;
+}
+
 /**
  * The game object `createGame` returns: the engine contract's `Game` (app, session, shell, HUD, touch, fx,
- * capture, juice, sound) plus the runtime driver, the input controller, a look signature and `reset()`.
+ * capture, juice, sound) plus the runtime driver, the input controller, a look signature, deterministic replay
+ * (`record()` / `replay()`), and `reset()`.
  */
 export interface Prd09Game<TCue extends string, TEvent extends string> extends Game<TCue, TEvent> {
   /** SHA-256 look signature over the last authored snapshot. */
@@ -114,6 +162,16 @@ export interface Prd09Game<TCue extends string, TEvent extends string> extends G
   readonly juice: Juice<TEvent>;
   /** The C-25 audio facade when `options.sound` was provided. */
   readonly sound?: GameAudio<TCue>;
+  /**
+   * Start a deterministic input & checkpoint recording tied to this game's `id`, `session.seed`,
+   * frame loop, and canvas DOM events. Automatically stopped on `game.dispose()`.
+   */
+  record(options?: GameRecordMethodOptions): GameReplayRecorder;
+  /**
+   * Deterministically replay a recorded session (object or serialized JSON string).
+   * Resets the game first unless `options.resetBeforeReplay === false`.
+   */
+  replay(recording: GameReplayRecording | string, options?: GameReplayMethodOptions): Promise<GameReplayResult>;
   /**
    * Reset game-owned particles, tweens and hit-stops, then run `onReset`.
    * The runtime is suspended during the callback and resumed only when it was
@@ -733,6 +791,10 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
   let sceneTail: Promise<void> = Promise.resolve();
   let resetController: AbortController | undefined;
   let channel: { dispose(): void } = { dispose() {} };
+  const activeRecorders = new Set<GameReplayRecorder>();
+  const activeReplays = new Set<GameReplayRealtimePromise>();
+  const defaultReplayDomTarget = (): EventTarget | undefined =>
+    canvasTarget ?? (app as { canvas?: EventTarget }).canvas ?? targetEl ?? undefined;
 
   const game: Prd09Game<TCue, TEvent> = {
     id: options.id,
@@ -750,6 +812,91 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
     capture,
     lookSignature: () => lookSignature(lookSource),
     lookSource: () => lookSource,
+    record(recordOptions: GameRecordMethodOptions = {}): GameReplayRecorder {
+      assertAlive();
+      const autoAdvance = recordOptions.autoAdvance !== false;
+      const frameSource = autoAdvance ? (recordOptions.app ?? runtime) : undefined;
+      const domTarget = recordOptions.target !== undefined ? recordOptions.target : defaultReplayDomTarget();
+      const base = createInputRecorder({
+        gameId: options.id,
+        seed: recordOptions.seed ?? session.seed,
+        fixedDt: recordOptions.fixedDt,
+        app: frameSource,
+        target: domTarget,
+        keyTarget: recordOptions.keyTarget,
+        attachDom: recordOptions.attachDom,
+        createdAt: recordOptions.createdAt
+      });
+      const managed: GameReplayRecorder = {
+        get active() { return base.active; },
+        get frame() { return base.frame; },
+        get time() { return base.time; },
+        get seed() { return base.seed; },
+        get gameId() { return base.gameId; },
+        advanceFrame: (dt) => base.advanceFrame(dt),
+        recordKey: (code, pressed) => base.recordKey(code, pressed),
+        recordAction: (action, value) => base.recordAction(action, value),
+        recordPointer: (x, y, button, pressed) => base.recordPointer(x, y, button, pressed),
+        checkpoint: (state, summary) => base.checkpoint(state, summary),
+        stop: () => {
+          activeRecorders.delete(managed);
+          return base.stop();
+        },
+        toJSON: () => base.toJSON()
+      };
+      activeRecorders.add(managed);
+      return managed;
+    },
+    async replay(
+      recordingInput: GameReplayRecording | string,
+      replayOptions: GameReplayMethodOptions = {}
+    ): Promise<GameReplayResult> {
+      if (disposed) throw disposedError();
+      const parsed = typeof recordingInput === "string"
+        ? parseReplayRecording(recordingInput)
+        : recordingInput;
+      if (replayOptions.resetBeforeReplay !== false) {
+        await game.reset();
+        assertAlive();
+      }
+      const frameSource = replayOptions.app ?? runtime;
+      const domTarget = replayOptions.target !== undefined ? replayOptions.target : defaultReplayDomTarget();
+      const dispatchEvent = (event: GameReplayEvent): void => {
+        if (event.kind === "action" && event.action !== undefined && touchInput !== undefined) {
+          const inputSink = touchInput as { setAction?: (action: string, held: boolean) => void };
+          if (typeof inputSink.setAction === "function") {
+            const held = event.pressed ?? (event.value === undefined ? true : event.value > 0);
+            inputSink.setAction(event.action, held);
+          }
+        }
+        replayOptions.onEvent?.(event);
+      };
+      const replayer = createDeterministicReplayer(parsed, {
+        onEvent: dispatchEvent,
+        target: domTarget,
+        app: frameSource,
+        getState: replayOptions.getState,
+        onFrame: replayOptions.onFrame
+      });
+      if (replayOptions.step !== undefined) {
+        return replayer.runHeadless(replayOptions.step);
+      }
+      if (replayOptions.headless === true) {
+        return replayer.runHeadless((ctx) => replayOptions.onFrame?.(ctx) ?? replayOptions.getState?.());
+      }
+      const playback = replayer.playRealtime({
+        speed: replayOptions.speed,
+        app: frameSource,
+        onFrame: replayOptions.onFrame,
+        getState: replayOptions.getState
+      });
+      activeReplays.add(playback);
+      try {
+        return await playback;
+      } finally {
+        activeReplays.delete(playback);
+      }
+    },
     ready(): Promise<void> {
       if (disposed) return Promise.reject(disposedError());
       if (!readyPromise) {
@@ -891,6 +1038,14 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
       attempt(() => detachTermination?.());
       attempt(() => { if (resetController && !resetController.signal.aborted) resetController.abort(disposedError()); });
       attempt(() => { if (readyController && !readyController.signal.aborted) readyController.abort(disposedError()); });
+      attempt(() => {
+        for (const recorder of [...activeRecorders]) recorder.stop();
+        activeRecorders.clear();
+      });
+      attempt(() => {
+        for (const playback of [...activeReplays]) playback.cancel();
+        activeReplays.clear();
+      });
       attempt(detachLifecycle);
       attempt(detachGestureAudioUnlock);
       attempt(() => hudViewportObserver?.disconnect());
@@ -951,11 +1106,11 @@ export function createGameImplWithGameApp<TCue extends string, TEvent extends st
   // builds (esbuild `define` in the browser dev server / vite test mode).
   // Dynamic import keeps the module lazy for production bundles, where the
   // gate is false and `window.__AURA3D_GAME_TEST__` stays undefined.
-  if ((import.meta as { env?: { MODE?: string } }).env?.MODE === "test") {
+  if (typeof window !== "undefined" && (import.meta as { env?: { MODE?: string } }).env?.MODE === "test") {
     // The lazy import can settle after a fast dispose(); a disposed runtime
     // rejects firstPresentedFrame(), so never install (or re-arm) past it.
     void import("./testHook").then(({ installGameTestHook }) => {
-      if (disposed) return;
+      if (disposed || typeof window === "undefined") return;
       installGameTestHook({ stepper: runtime, getSceneId: () => sceneRevision, isActive: () => !disposed });
     });
   }

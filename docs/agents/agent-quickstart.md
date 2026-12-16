@@ -8,16 +8,23 @@ Aura3D is a complete engine for browser games and interactive 3D apps: the engin
 
 Read first: [`threejs-to-aura3d.md`](threejs-to-aura3d.md) (if you would write X in three.js, write Y; every line type-checked), then this page, then [`recipes.md`](recipes.md) (a complete scene for the common tasks: copy it, then adapt) and `docs/agents/claims-and-boundaries.md`. Everything below was compiled against the engine types (`tsc`, strict).
 
-## 1. Scaffold and run
+## 1. Scaffold, wire MCP, and run
 
 ```bash
-npx create-aura3d@latest my-scene --template product-viewer   # 26 templates: docs/agents/templates.md
+npx create-aura3d@6.2.0 my-scene --template product-viewer   # 26 templates; writes .mcp.json, llms.txt & 14 skills
 cd my-scene && npm install
-npm run dev        # vite dev server
+npm run dev        # vite dev server (?present=1 for live orbit when using createPresentationMode)
 npm run build      # typecheck + vite build
 ```
 
-Games: start from `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `arena-shooter` or `character-controller`, then read `docs/agents/build-playbook.md`.
+Wire the official 14-tool `@aura3d/mcp` server into Claude Code, Codex, or Cursor once (projects scaffolded with `--agent claude`, `--agent cursor`, or `--agent all` also get `.mcp.json` automatically):
+
+```bash
+claude mcp add aura3d -- npx -y @aura3d/mcp
+codex mcp add aura3d -- npx -y @aura3d/mcp
+```
+
+Games: start from `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `arena-shooter` or `character-controller`, then read `docs/agents/build-playbook.md`. Wrap mutable state in `createHotState` / `preserveHotState` so Vite HMR updates shaders and gameplay without resetting your run, and use 1-line `game.record()` / `game.replay()` for deterministic input tapes.
 
 ## 2. Smallest scene (no assets)
 
@@ -34,6 +41,8 @@ createAuraApp("#app", {
 ```
 
 `looks.preset(id)` supplies environment light, key shadow, fog, background and grade; spread `looks.appOptions(id)` with the same id. The id is typed; valid ids: `outdoor-day`, `golden-hour`, `overcast`, `night-city`, `polar-night`, `alpine-snow`, `interior-warm`, `interior-neutral`, `interior-industrial`, `space`, `underwater`, `product-studio`, `character-showcase`, `arena-fight`, `neon-arcade`. Match the genre in `docs/agents/art-direction.md`. A scene with no look renders flat.
+
+For tactile surfaces without external texture files, Aura3D 6.2.0 ships 9 seamless toroidal PBR texture generators (`material.proceduralTextures.*`), 10 one-liner PBR materials (`material.damascusSteel`, `galvanizedZinc`, `turnedMetal`, `anodizedTitanium`, `powderCoat`, `castIron`, `tooledLeather`, `asphalt`, `patina`, `opal`, plus metallic-flake `material.carPaint({ flakes: true })`), and 4 WebGPU/WebGL2 TSL solid study nodes (`material.damascusNode`, `opalNode`, `patinaNode`, `rainRipplesNode`).
 
 ### When a preview needs a manual clock
 
@@ -70,12 +79,16 @@ Use `targetHeight` for upright humanoids, `targetMaxDimension` for vehicles and 
 
 No catalog match and the subject must look real? `aura3d assets generate "<generic subject>" --name robot --kind character --rig --dry-run` (the CLI, run as above through `npx`) prints the fal.ai cost; without `--dry-run` it generates, optimises, normalises and admits the GLB as `assets.robot` (needs `FAL_KEY`). Clips: `animation generate "<motion>" --onto <rig.glb> --out <out.glb>` (text-to-motion) or `animation import <clip.bvh|.fbx|.glb> --onto <rig.glb> --out <out.glb>`. An FBX, OBJ, USD or STL file goes through `assets convert <file> --out <file>.glb` before `assets add`. Details: [`asset-workflow.md`](asset-workflow.md). `aura3d help --json` lists every command and flag the installed CLI has; never pass a flag it does not list.
 
-## 4. Verify (finite commands, then stop)
+## 4. Verify (14-tool `@aura3d/mcp` closed loop & finite commands)
+
+With `@aura3d/mcp` connected, run the 6-step closed loop (`build → scene_check → material_preview → playtest → profile_scene → check_deploy`):
 
 1. `npm run build` must pass (it typechecks).
-2. The first frame must be non-black with a visible subject: capture it and look. Template routes ship `tests/route-health.spec.ts` and `tests/screenshot.spec.ts` (`npm run test`).
-3. `npx @aura3d/cli@latest check-deploy` before calling it shippable.
-4. Open `?diag=1` (safety net, in games) or `diagnostics: { overlay: true }` to see draw calls and warnings. Read console warnings: they name the cause.
+2. `scene_check` (and `screenshot_compare` for before/after diffs) verifies non-blank pixels, active draw calls, framing, and zero console errors. Template routes also ship `tests/route-health.spec.ts` and `tests/screenshot.spec.ts` (`npm run test`).
+3. `material_preview` (or `aura3d materials preview`) runs the **Three Lights Check** (Afternoon Sun / Backlight / Dusk) on one contact sheet to catch flat roughness or plastic metals.
+4. For games, `playtest` replays `game.record()` / `game.replay()` tapes in headless WebGPU to flag soft-locks, dead controls, and silent audio, and `profile_scene` returns ranked millisecond-savings optimizations.
+5. `check_deploy` (or `npx @aura3d/cli@6.2.0 check-deploy --dist dist --browser`) before calling the route shippable.
+6. Open `?diag=1` (safety net, in games), `?present=1` (when `createPresentationMode` is mounted), or `diagnostics: { overlay: true }` to inspect draw calls and warnings. Read console warnings: they name the cause.
 
 For a backend-specific test, record `app.backend` after `await app.ready()` inside an async function. To require WebGPU, pass `renderer: { backend: "webgpu", allowFallback: false }` in the app options. See [troubleshooting](troubleshooting.md) if startup fails. For games that restart in place, exercise start, restart and exit twice. Check that one input causes one action and that leaving the game stops its audio and frame callbacks.
 

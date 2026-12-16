@@ -171,7 +171,7 @@ export function createA3DProject(options: CreateA3DProjectOptions): CreateA3DPro
   const dependencies = { ...(packageJson.dependencies ?? {}) };
   const auraDependencies = Object.keys(dependencies).filter((name) => name.startsWith("@aura3d/"));
   if (auraDependencies.length === 0) {
-    dependencies["@aura3d/engine"] = options.packageVersion ?? "6.1.4";
+    dependencies["@aura3d/engine"] = options.packageVersion ?? "6.2.0";
   } else if (options.packageVersion) {
     for (const dependency of auraDependencies) dependencies[dependency] = options.packageVersion;
   }
@@ -183,6 +183,9 @@ export function createA3DProject(options: CreateA3DProjectOptions): CreateA3DPro
   const agentSkills = options.agent
     ? writeAgentSkills({ projectDir: targetDir, agent: options.agent, skills: options.skills ?? "core", template })
     : undefined;
+  if (options.agent === "claude" || options.agent === "cursor" || options.agent === "all") {
+    writeMcpConfig(targetDir);
+  }
   return {
     targetDir,
     template,
@@ -190,6 +193,15 @@ export function createA3DProject(options: CreateA3DProjectOptions): CreateA3DPro
     ...(agentSkills ? { agentSkills } : {}),
     missingAssets: missingTemplateAssets(readTemplateAssetManifest(rootDir), template, targetDir)
   };
+}
+
+function writeMcpConfig(targetDir: string): void {
+  const mcpPath = resolve(targetDir, ".mcp.json");
+  if (existsSync(mcpPath)) return;
+  writeFileSync(
+    mcpPath,
+    `${JSON.stringify({ mcpServers: { aura3d: { command: "npx", args: ["-y", "@aura3d/mcp"] } } }, null, 2)}\n`
+  );
 }
 
 /** Download the template binaries `createA3DProject` reported missing; each is verified against its size and sha256. */

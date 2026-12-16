@@ -26,6 +26,7 @@ import "./animation-io/index.js";
 import "./generate/index.js";
 import "./asset-post/index.js";
 import "./convert/index.js";
+import "./materials/index.js";
 
 // prd07 registers through a function (its tests call it too; duplicates are tolerated):
 // `vfx validate-atlas` and the `vfx-pools-to-effects` codemod.

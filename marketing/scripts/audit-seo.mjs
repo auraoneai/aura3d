@@ -313,7 +313,7 @@ async function run() {
       else routeFails.push("missing question-phrased <h2>");
 
       const hasAnswerFirst = isHome
-        ? html.includes("Aura3D is a TypeScript 3D engine")
+        ? /Aura3D is (?:a|the AI-native) TypeScript 3D engine/.test(html)
         : html.includes("doc-answer") && html.includes("Short answer:");
       if (hasAnswerFirst) counters.marketingWithAnswerFirst += 1;
       else routeFails.push("missing answer-first opening paragraph");

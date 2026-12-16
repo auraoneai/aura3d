@@ -38,12 +38,13 @@ benchmark exception are in [boundaries](../aura3d-core/references/boundaries.md)
    ```
 
    Read `failures` in the JSON, not only the exit code. Keep the reports.
-   `check-deploy` covers assets only: hashed files present in `dist`, no
-   unreferenced files under the asset base path, derived files present, and
-   the asset validation (`--release` adds provenance and license gates). It
-   never proves a frame draws; `assertAuraScreenshotNotBlank` and
-   `assertAuraRouteReady` from `@aura3d/engine/devtools` do the pixel side
-   inside the browser gate.
+   With `@aura3d/mcp` connected, close the loop via `scene_check`, Three-Lights
+   `material_preview`, `screenshot_compare`, headless WebGPU `playtest` (replaying
+   `game.record()` / `game.replay()` tapes for soft-locks, dead controls, and
+   silent audio), `profile_scene` (ranked ms-savings), and `check_deploy`.
+   Static `check-deploy` covers assets/provenance only; `assertAuraScreenshotNotBlank`
+   and `assertAuraRouteReady` from `@aura3d/engine/devtools` prove pixels inside
+   the browser gate.
 3. Run the browser gate (`npm run test`, a Playwright suite) on a remote runner,
    never in the local agent process, never as local Playwright, never through
    GitHub Actions. In the Aura3D repository:

@@ -5,22 +5,11 @@ description: Builds a playable Aura3D browser game route on the public genre kit
 
 # Aura3D browser game
 
-A route with a scene and a key listener is not a game — and a playable scene
-with flat lighting is not a finished game. A public game proves input, reset,
-an objective and a progression loop in the browser AND looks like its genre.
-Shared rules (claim labels, forbidden patterns, typed assets, benchmark mode)
-are in [boundaries](../aura3d-core/references/boundaries.md).
+A route with a scene and a key listener is not a game — and a playable scene with flat lighting is not a finished game. A public game proves input, reset, an objective and a progression loop in the browser AND looks like its genre. Shared rules are in [boundaries](../aura3d-core/references/boundaries.md).
 
 ## Start here
 
-Read `docs/agents/build-a-game.md` (one page, type-checked sample) and
-`docs/api/game-cheatsheet.md`. Build the route from the library shell
-(`createGame` from `@aura3d/engine/game`, `createFixedStepLoop`,
-`installQaHooks`, `defineModelAssets`, `installSafetyNet`); do not hand-roll a
-HUD, touch layer, loop, QA hooks, synth, black-frame guard, autoplay, render
-interpolation, hit feel, VFX sheet or painted sky (5.7.0 kits below). Verify remotely
-only (`tools/remote-acr/run.sh`): software WebGL2 is correctness and draw-call
-evidence, never GPU performance evidence.
+Read `docs/agents/build-a-game.md` and `docs/api/game-cheatsheet.md`. Build the route from the library shell (`createGame` from `@aura3d/engine/game`, `createFixedStepLoop`, `installQaHooks`, `defineModelAssets`, `installSafetyNet`); do not hand-roll HUD, touch, loop, QA hooks, synth, black-frame guard, autoplay, interpolation, hit feel, VFX sheet or painted sky. Verify remotely only (`tools/remote-acr/run.sh`): software WebGL2 is correctness/draw-call evidence, never GPU speed evidence.
 
 ## Look target
 
@@ -86,11 +75,11 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
    `primitives.tube`, `primitives.roundedBox`, `geometry.define`, `geometry.merge`,
    `geometry.multiMaterial`, `instances.custom`) instead of blurry single-mesh clay.
    Split procedural parts across 3–8 physical materials (`material.carPaint`,
-   `material.lacquer`, `material.brushedMetal`, `material.ceramic`,
-   `material.studioGlass`) so bevels, rims, canopies, and foliage catch real key
-   light, specular highlights, and contact shadows. Never build 1-box cars,
-   stick-figure humans, or raw cone trees; ground `model()` at `y + sy / 2` and
-   wind `geometry.custom` triangles CCW from `+Y`.
+   `material.damascusSteel`, `material.anodizedTitanium`, `material.asphalt`,
+   `material.brushedMetal`, `material.ceramic`, `material.studioGlass`) so bevels,
+   rims, canopies, and foliage catch key light, specular highlights, and contact
+   shadows. Never build 1-box cars, stick-figure humans, or raw cone trees; ground
+   `model()` at `y + sy / 2` and wind `geometry.custom` triangles CCW from `+Y`.
 4. Camera state drives `app.camera` every frame — size `html, body, #app, canvas`
    to `100vw × 100vh` (`position: fixed; inset: 0`), extend the 3D ground apron
    deep in `+Z`/`-Z` so the bottom frame is never a black void, disable
@@ -114,16 +103,11 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
    `assets certify-game-geometry --asset track --category racing`.
 9. Runtime evidence: pause, step one frame, then `game.evidence` over input,
    bodies, events, HUD, and look state — see `aura3d-evidence-review` (one link).
-10. Build the shell from the kits, not by hand: `@aura3d/engine/game` (HUD, touch,
-    session, sound), `installQaHooks` + `createFixedStepLoop` for deterministic
-    replay, `createCueBank` for sound, `installSafetyNet` for `?diag=1` and
-    black-frame self-heal; 5.7.0 adds `createSnapshotInterpolator` (draw between steps), `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng` (hit feel, seeded sim), `createFlipbookAtlas`, `createGradingLut` (VFX sheets, colour grade), `createHumanoidAnimator` (humanoid clips) and a painted `sky.gradient` with a soft key `shadow: { softness: 2 }` — [kits and hooks](references/kits-and-hooks.md).
+10. Build the shell from the kits, not by hand: `@aura3d/engine/game` (HUD, touch, session, sound, plus 1-line deterministic `game.record()` / `game.replay()`), `installQaHooks` + `createFixedStepLoop`, `createHotState` / `preserveHotState` (zero-reset Vite HMR), `createPresentationMode` (`?present=1`), `createCueBank`, `installSafetyNet` (`?diag=1`), `createSnapshotInterpolator`, `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng`, `createFlipbookAtlas`, `createGradingLut`, `createHumanoidAnimator`, and `sky.gradient` with soft `shadow: { softness: 2 }` — [kits and hooks](references/kits-and-hooks.md).
 
 ## Look-dev loop
 
-Run the `aura3d look capture` → judge → iterate loop from `aura3d-art-direction`:
-lint first (`aura3d look lint`), then the weakest rubric category; one change
-per round until every category reads 7+, 6 rounds, or 2 flat rounds.
+Run `@aura3d/mcp` (`scene_check`, Three-Lights `material_preview`, headless WebGPU `playtest` on `game.record()` tapes for soft-locks/dead controls/silent audio, `profile_scene`) or `aura3d look capture` + `aura3d look lint` (`aura3d-art-direction`); one change per round until every category reads 7+, 6 rounds, or 2 flat rounds.
 
 ## Stop and report
 

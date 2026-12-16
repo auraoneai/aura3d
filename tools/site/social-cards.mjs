@@ -25,6 +25,7 @@ const docFrames = {
   "ai-3d-model-generation-workflow": "bunker-zero@2x",
   "browser-3d-game-architecture": "top-tennis@2x",
   "procedural-3d-modeling-typescript": "where-the-wind-wanders-port@2x",
+  showdown: "ember-courier",
 };
 const sceneLabels = { "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
 const sceneSubjects = {

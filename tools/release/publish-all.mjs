@@ -175,7 +175,14 @@ function publishedRegistryVersion(name, version) {
 
 const packages = dependencyOrder(collectPublishablePackages());
 const version = packages[0].manifest.version;
-const inventoryId = releaseInventoryId(version, packages.some(({ manifest }) => manifest.name === '@aura3d/addons') ? 'native-1' : undefined);
+const inventoryId = releaseInventoryId(
+  version,
+  packages.some(({ manifest }) => manifest.name === '@aura3d/mcp') && !/^(?:[0-5]\.|6\.[01]\.)/.test(version)
+    ? 'native-2'
+    : packages.some(({ manifest }) => manifest.name === '@aura3d/addons')
+      ? 'native-1'
+      : undefined
+);
 const EXPECTED_PUBLIC_COUNT = assertReleaseInventory(version, packages.map(({ manifest }) => manifest.name), inventoryId).length;
 const frozenSource = sourceIdentity(ROOT);
 if (!DRY_RUN && !PACK_ONLY) assertCommittedReleaseSource(ROOT);

@@ -1,4 +1,4 @@
-export type ReleaseInventoryId = 'historical-3' | 'historical-4' | 'native-1';
+export type ReleaseInventoryId = 'historical-3' | 'historical-4' | 'native-1' | 'native-2';
 export interface PackageInventoryEntry {
   readonly name: string;
   readonly directory: string | null;

@@ -97,6 +97,10 @@ Commands:
       Static checks: colour strings, unknown options/members/exports, invented asset paths and keys, framing, lighting, reflective materials.
   aura3d render [projectDir] [--json] [--screenshot|--image] [--out shot.png] [--full] [--no-build] [--url http://127.0.0.1:5173/] [--route /path] [--dist dist] [--width N] [--height N]
       Build, serve and render in local headless Chrome; prints a short text summary (--json: same, as JSON): subject framing (engine measureFrameFill), exposure, shadow, motion, errors, fps, backend, done/next. PNG only with --screenshot; --full prints the full diagnostics report.
+  aura3d materials preview <preset-or-json> [--out <dir>] [--url <url>] [--dist <dir>] [--route <path>] [--width N] [--height N] [--json]
+      Three Lights Check: renders an Aura3D material preset or custom PBR JSON (or a live --url / --dist route) under afternoon-sun, backlight and dusk rigs in headless Chrome WebGPU, reporting luminance, clipping and clearcoat glare metrics.
+  aura3d mcp [--project <dir>]
+      Launch the @aura3d/mcp closed-loop stdio MCP server for coding agents (scene_check, material_preview, screenshot_compare, playtest, profile_scene, get_symbol, search_docs, get_recipe).
   aura3d import-three <factory.mjs> [--name <key>] [--seed <n>] [--params <json>] [--out <dir>] [--stage <dir>] [--three <dir>] [--no-admit] [--license <id>] [--json]
       Runs a three.js scene factory headless, admits its GLB as a typed asset and writes Aura3D source plus a supported/approximated/unsupported report (clips, simple ShaderMaterials as material.custom).
   aura3d init --agent all [--skills core|all|none] [--template <create-aura3d template>]

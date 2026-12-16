@@ -154,10 +154,6 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
   return { kind: "custom", custom };
 }
 
-const EXT_FNS =
-  "copy with raw wood opal toon strata caustics lightBeam matcap depth normal distance shadow node physical reflectiveFloor solarSun solarCorona skin hairCards textile eye brushedMetal frostedGlass clearGlass blackRubber matteClay ceramic glowingEmissive clearcoatPaint sneakerMesh sneakerRubber felt lacquer carPaint damascusSteel galvanizedZinc turnedMetal anodizedTitanium powderCoat castIron tooledLeather asphalt patina planet atmosphere parameters fromParameters labParameters presets inspector visualQA capabilityDiagnostics lambert phong";
-const EXT_GETTERS =
-  "pbrHooks clippedCustom woodNode damascusNode opalNode patinaNode rainRipplesNode matcapNode normalNode velocity graphRegistry nodeInstance importNodeObjects proceduralTextures";
 const met = (o: AuraMaterialSpec, d: number) => ({ metallic: o.metallic ?? o.metalness ?? d, metalness: o.metalness ?? o.metallic ?? d });
 
 export const material: typeof FullMaterialNamespace = /* @__PURE__ */ lazyNamespace(() => {
@@ -218,11 +214,28 @@ export const material: typeof FullMaterialNamespace = /* @__PURE__ */ lazyNamesp
       return simpleBasicFallback(options as Record<string, unknown>);
     }
   };
-  for (const k of EXT_FNS.split(" ")) {
-    ns[k] = (...a: unknown[]) => (requireExt(k as keyof MaterialFullExtensions) as (...x: unknown[]) => unknown)(...a);
-  }
-  for (const k of EXT_GETTERS.split(" ")) {
-    Object.defineProperty(ns, k, { enumerable: true, get: () => requireExt(k as keyof MaterialFullExtensions) });
-  }
-  return ns as unknown as typeof FullMaterialNamespace;
+  return new Proxy(ns, {
+    get(target, prop, receiver) {
+      if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+      if (typeof prop !== "string" || prop === "then" || prop === "toJSON") return undefined;
+      const ext = getExtensions();
+      if (ext) return Reflect.get(ext, prop);
+      return (...a: unknown[]) => (requireExt(prop as keyof MaterialFullExtensions) as (...x: unknown[]) => unknown)(...a);
+    },
+    has(target, prop) {
+      const ext = getExtensions();
+      return Reflect.has(target, prop) || (ext ? Reflect.has(ext, prop) : false);
+    },
+    ownKeys(target) {
+      const ext = getExtensions();
+      return ext ? [...new Set([...Reflect.ownKeys(target), ...Reflect.ownKeys(ext)])] : Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      const own = Reflect.getOwnPropertyDescriptor(target, prop);
+      if (own) return own;
+      const ext = getExtensions();
+      const desc = ext ? Reflect.getOwnPropertyDescriptor(ext, prop) : undefined;
+      return desc ? { ...desc, configurable: true } : undefined;
+    }
+  }) as unknown as typeof FullMaterialNamespace;
 });

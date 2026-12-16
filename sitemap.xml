@@ -86,7 +86,7 @@
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/docs/migration/4-to-5</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-16</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript</loc>
@@ -99,6 +99,10 @@
   <url>
     <loc>https://aura3d.auraone.ai/docs/react-3d-without-threejs</loc>
     <lastmod>2026-12-15</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/showdown</loc>
+    <lastmod>2026-12-16</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/docs/templates</loc>

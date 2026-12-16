@@ -1,9 +1,13 @@
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { TOOLS, lookupError, type ToolResult } from "../../../packages/aura3d-mcp/src/tools.js";
 import { parseErrorTable } from "../../../packages/aura3d-mcp/src/docs.js";
 import { buildDocsBundle, isPublicBundlePath } from "../../../packages/aura3d-mcp/src/bundle/build.js";
+import { runSceneCheck } from "../../../packages/aura3d-mcp/src/critic.js";
+import { analyzePngMetrics, comparePngBuffers, decodePng, encodeRgbPng, evaluateRigCritic, type RgbImage } from "../../../packages/aura3d-mcp/src/pngMetrics.js";
+import { rankSceneHotspots } from "../../../packages/aura3d-mcp/src/profiler.js";
 import { context, estimateTokens, makeProject, repoRoot } from "./helpers.js";
 
 let project: string;
@@ -233,12 +237,247 @@ describe("token size and version stamp", () => {
       ["assets_inspect", { file: "model.glb" }],
       ["assets_inspect", { file: "missing.glb" }],
       ["check_deploy", {}],
-      ["check_deploy", { dist: "nope" }]
+      ["check_deploy", { dist: "nope" }],
+      ["scene_check", {}]
     ];
     for (const [name, args] of answers) {
       const r = await call(name, args);
       expect(estimateTokens(r.text), `${name} ${JSON.stringify(args)}`).toBeLessThan(2500);
       expect(r.text, `${name} ${JSON.stringify(args)} stamp`).toMatch(/aura3d-mcp docs@\d|docs@\d+\.\d+\.\d+/);
     }
+  });
+});
+
+describe("scene_check static & look-lint critic", () => {
+  function tempSrcProject(files: Record<string, string>): string {
+    const dir = mkdtempSync(join(tmpdir(), "aura3d-scene-check-"));
+    for (const [rel, content] of Object.entries(files)) {
+      const abs = join(dir, rel);
+      mkdirSync(join(abs, ".."), { recursive: true });
+      writeFileSync(abs, content);
+    }
+    return dir;
+  }
+
+  it("scores 100 on a clean Aura3D scene with proper lighting, camera, typed assets and dispose", () => {
+    const dir = tempSrcProject({
+      "aura.assets.json": JSON.stringify({ assets: { coupe: { type: "model", url: "/aura-assets/coupe.glb" } } }),
+      "src/aura-assets.ts": "export const assets = { coupe: { type: 'model', url: '/aura-assets/coupe.glb' } } as const;",
+      "src/main.ts": `
+        import { createAuraApp, scene, camera, lights, environments, model, effects } from "@aura3d/engine";
+        import { assets } from "./aura-assets";
+        const s = scene()
+          .camera(camera.perspective({ position: [0, 2, 5], target: [0, 0.8, 0] }))
+          .add(environments.preset("studio", { intensity: 0.7 }))
+          .add(lights.directional({ position: [4, 6, 3], intensity: 1.8 }))
+          .add(model(assets.coupe))
+          .add(effects.bloom({ threshold: 1.2, intensity: 0.22 }));
+        const app = createAuraApp("#app", { scene: s, output: { exposure: 1.05 } });
+        window.addEventListener("beforeunload", () => app.dispose());
+      `
+    });
+    const report = runSceneCheck({ projectDir: dir });
+    expect(report.ok).toBe(true);
+    expect(report.score).toBe(100);
+    expect(report.filesChecked).toBe(2);
+    expect(report.issues).toEqual([]);
+  });
+
+  it("flags NO_THREE_RUNTIME, INVENTED_ASSET_URL, LIGHTING_BLOWOUT_RISK, NO_DISPOSE, SILENT_NOOP_RISK, and ASSET_MANIFEST_DRIFT", () => {
+    const dir = tempSrcProject({
+      "aura.assets.json": JSON.stringify({ assets: { hero: { type: "model" }, car: { type: "model" } } }),
+      "src/aura-assets.ts": "export const assets = { hero: { type: 'model' } } as const;",
+      "src/bad.ts": `
+        import * as THREE from "three";
+        import { createAuraApp, scene, model, primitives, effects } from "@aura3d/engine";
+        const s = scene()
+          .add(model("/assets/car.glb"))
+          .add(primitives.sphere({ radius: 2, color: "#ff0000" }))
+          .add(effects.bloom({ threshold: 0.6, intensity: 0.9 }));
+        const app = createAuraApp("#app", { scene: s, output: { exposure: 1.65 } });
+        const mat = { envMapIntensity: 2.1 };
+      `
+    });
+    const report = runSceneCheck({ projectDir: dir });
+    const codes = new Set(report.issues.map((i) => i.code));
+    expect(report.ok).toBe(false);
+    expect(report.score).toBeLessThan(60);
+    expect(codes.has("NO_THREE_RUNTIME")).toBe(true);
+    expect(codes.has("INVENTED_ASSET_URL")).toBe(true);
+    expect(codes.has("LIGHTING_BLOWOUT_RISK")).toBe(true);
+    expect(codes.has("DARK_SCENE_RISK")).toBe(true);
+    expect(codes.has("NO_DISPOSE")).toBe(true);
+    expect(codes.has("SILENT_NOOP_RISK")).toBe(true);
+    expect(codes.has("ASSET_MANIFEST_DRIFT")).toBe(true);
+  });
+
+  it("flags DARK_SCENE_RISK on low exposure and works via the MCP tool", async () => {
+    const dir = tempSrcProject({
+      "src/dark.ts": `
+        import { createAuraApp, scene, camera } from "@aura3d/engine";
+        const app = createAuraApp("#app", { scene: scene().camera(camera.perspective({ position: [0, 2, 5] })), output: { exposure: 0.4 } });
+        window.addEventListener("beforeunload", () => app.dispose());
+      `
+    });
+    const r = await call("scene_check", { projectDir: dir, file: "src/dark.ts" });
+    const parsed = JSON.parse(r.text) as { ok: boolean; issues: Array<{ code: string }> };
+    expect(parsed.issues.some((i) => i.code === "DARK_SCENE_RISK")).toBe(true);
+  });
+});
+
+describe("pngMetrics pure-Node PNG decoder, critic and diff comparator", () => {
+  function solidImage(w: number, h: number, r: number, g: number, b: number): RgbImage {
+    const rgb = new Uint8Array(w * h * 3);
+    for (let i = 0; i < w * h; i++) {
+      rgb[i * 3] = r;
+      rgb[i * 3 + 1] = g;
+      rgb[i * 3 + 2] = b;
+    }
+    return { width: w, height: h, rgb };
+  }
+
+  function gradientImage(w: number, h: number): RgbImage {
+    const rgb = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 3;
+        const t = x / Math.max(1, w - 1);
+        rgb[i] = Math.round(25 + t * 195);
+        rgb[i + 1] = Math.round(20 + t * 150);
+        rgb[i + 2] = Math.round(30 + (1 - t) * 120);
+      }
+    }
+    return { width: w, height: h, rgb };
+  }
+
+  it("round-trips RGB PNG bytes cleanly with decodePng(encodeRgbPng(...))", () => {
+    const img = gradientImage(32, 24);
+    const png = encodeRgbPng(img);
+    const decoded = decodePng(png);
+    expect(decoded.width).toBe(32);
+    expect(decoded.height).toBe(24);
+    expect(Array.from(decoded.rgb)).toEqual(Array.from(img.rgb));
+  });
+
+  it("detects BLOWOUT_WHITE_GLARE, BACKLIGHT_CLEARCOAT_CLIP, DUSK_BLACKOUT, FLAT_LOW_CONTRAST, and passes balanced images", () => {
+    const white = analyzePngMetrics(encodeRgbPng(solidImage(16, 16, 255, 255, 255)));
+    expect(white.clippedWhitePct).toBe(100);
+    const whiteBacklight = evaluateRigCritic("backlight", white).map((i) => i.code);
+    expect(whiteBacklight).toContain("BLOWOUT_WHITE_GLARE");
+    expect(whiteBacklight).toContain("BACKLIGHT_CLEARCOAT_CLIP");
+
+    const black = analyzePngMetrics(encodeRgbPng(solidImage(16, 16, 4, 4, 5)));
+    expect(black.crushedBlackPct).toBe(100);
+    expect(evaluateRigCritic("dusk", black).map((i) => i.code)).toContain("DUSK_BLACKOUT");
+    expect(evaluateRigCritic("afternoon-sun", black).map((i) => i.code)).toContain("CRUSHED_DARK_SCENE");
+
+    const flat = analyzePngMetrics(encodeRgbPng(solidImage(16, 16, 128, 128, 128)));
+    expect(flat.dynamicRange).toBe(0);
+    expect(evaluateRigCritic("afternoon-sun", flat).map((i) => i.code)).toContain("FLAT_LOW_CONTRAST");
+
+    const balanced = analyzePngMetrics(encodeRgbPng(gradientImage(64, 32)));
+    expect(balanced.clippedWhitePct).toBe(0);
+    expect(balanced.crushedBlackPct).toBe(0);
+    expect(balanced.dynamicRange).toBeGreaterThan(0.4);
+    expect(evaluateRigCritic("afternoon-sun", balanced)).toEqual([]);
+  });
+
+  it("computes pixel-level RMSE, MAE, changedPixelsPct and clippingRegression in comparePngBuffers", () => {
+    const base = encodeRgbPng(gradientImage(24, 24));
+    const same = comparePngBuffers(base, base);
+    expect(same.rmse).toBe(0);
+    expect(same.mae).toBe(0);
+    expect(same.changedPixelsPct).toBe(0);
+    expect(same.clippingRegression).toBe(false);
+
+    const blown = encodeRgbPng(solidImage(24, 24, 255, 255, 255));
+    const reg = comparePngBuffers(base, blown);
+    expect(reg.rmse).toBeGreaterThan(0.3);
+    expect(reg.changedPixelsPct).toBeGreaterThan(95);
+    expect(reg.luminanceDelta).toBeGreaterThan(0.3);
+    expect(reg.clippingRegression).toBe(true);
+  });
+});
+
+describe("profile_scene hotspot ranker", () => {
+  it("sorts hotspots strictly descending by estimatedSavingsMs with sequential ranks", () => {
+    const hotspots = rankSceneHotspots(
+      {
+        sampleCount: 90,
+        fps: 34.2,
+        meanMs: 29.2,
+        p50Ms: 26.0,
+        p95Ms: 38.4,
+        p99Ms: 49.5,
+        maxMs: 54.0,
+        jankFrames: 12,
+        drawCalls: 480,
+        triangles: 1_450_000,
+        backend: "webgpu",
+        dpr: 2.5,
+        canvasPixels: 4_800_000,
+        programs: 55,
+        textures: 72,
+        postPasses: 6
+      },
+      60
+    );
+    expect(hotspots.length).toBeGreaterThanOrEqual(5);
+    for (let i = 0; i < hotspots.length; i++) {
+      expect(hotspots[i]!.rank).toBe(i + 1);
+      expect(hotspots[i]!.estimatedSavingsMs).toBeGreaterThan(0);
+      if (i > 0) {
+        expect(hotspots[i - 1]!.estimatedSavingsMs).toBeGreaterThanOrEqual(hotspots[i]!.estimatedSavingsMs);
+      }
+    }
+  });
+
+  it("returns empty hotspots for a lean 60 FPS scene", () => {
+    const hotspots = rankSceneHotspots({
+      sampleCount: 120,
+      fps: 60,
+      meanMs: 16.5,
+      p50Ms: 16.4,
+      p95Ms: 16.8,
+      p99Ms: 17.2,
+      maxMs: 18.0,
+      jankFrames: 0,
+      drawCalls: 28,
+      triangles: 45_000,
+      backend: "webgpu",
+      dpr: 1.5,
+      canvasPixels: 921_600,
+      programs: 10,
+      textures: 14,
+      postPasses: 2
+    });
+    expect(hotspots).toEqual([]);
+  });
+});
+
+describe("assets_generate MCP tool", () => {
+  it("wraps aura3d assets generate --json and defaults to --dry-run unless dryRun: false", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aura3d-mcp-gen-"));
+    mkdirSync(join(dir, "node_modules", ".bin"), { recursive: true });
+    const stub = join(dir, "node_modules", ".bin", "aura3d");
+    writeFileSync(
+      stub,
+      `#!/usr/bin/env node\nconsole.log(JSON.stringify({ ok: true, argv: process.argv.slice(2), dryRun: process.argv.includes("--dry-run") }));\n`
+    );
+    chmodSync(stub, 0o755);
+
+    const dry = await call("assets_generate", { projectDir: dir, prompt: "low poly cyber drone", name: "drone", kind: "object" });
+    const dryBody = JSON.parse(dry.text) as { ok: boolean; result: { dryRun: boolean; argv: string[] } };
+    expect(dryBody.ok).toBe(true);
+    expect(dryBody.result.dryRun).toBe(true);
+    expect(dryBody.result.argv).toContain("--dry-run");
+    expect(dryBody.result.argv).toContain("--json");
+    expect(dryBody.result.argv).toContain("--name");
+
+    const live = await call("assets_generate", { projectDir: dir, prompt: "low poly cyber drone", name: "drone", dryRun: false });
+    const liveBody = JSON.parse(live.text) as { ok: boolean; result: { dryRun: boolean; argv: string[] } };
+    expect(liveBody.ok).toBe(true);
+    expect(liveBody.result.dryRun).toBe(false);
+    expect(liveBody.result.argv).not.toContain("--dry-run");
   });
 });

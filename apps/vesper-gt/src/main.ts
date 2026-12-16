@@ -60,7 +60,7 @@ async function openStudio() {
   const app = createAuraApp(canvas, {
     scene: buildStudio(eye(camera.yaw, camera.pitch, camera.distance, camera.target)),
     renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" }, pixelRatio: { max: 1.75 },
-    output: { toneMapping: "aces", exposure: 1.3, dither: true },
+    output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
   function positionCamera() {
@@ -107,6 +107,9 @@ async function openStudio() {
       app.nodes.require("key").setLight?.(lightSetups[light].key, options);
       app.nodes.require("rim").setLight?.(lightSetups[light].rim, options);
       app.nodes.require("side").setLight?.(lightSetups[light].side, options);
+      app.nodes.require("bounce").setLight?.(lightSetups[light].bounce, options);
+      app.nodes.require("wash").setLight?.(lightSetups[light].wash, options);
+      app.nodes.require("kicker").setLight?.(lightSetups[light].kicker, options);
     }
     for (const option of buttons) {
       option.setAttribute("aria-pressed", String(option.dataset.view === camera.view || option.dataset.light === state.light));

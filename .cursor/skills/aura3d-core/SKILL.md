@@ -5,19 +5,7 @@ description: Orients an agent in Aura3D, maps three.js habits to `@aura3d/engine
 
 # Aura3D core
 
-Aura3D is a complete engine for browser games and interactive 3D apps, built
-for coding agents: one `@aura3d/engine` import covers WebGPU and WebGL2
-rendering, PBR, IBL, shadows, post-processing, particles, water, sky and
-weather, Rapier physics, animation with retargeting, and game kits; the CLI
-finds, converts, generates (`assets generate`, `animation generate`) and admits
-typed assets; templates, diagnostics and `check-deploy` close the loop. Use
-those features freely. `createAuraApp(...)` owns the renderer, scene graph,
-camera, and frame loop, so there is no three.js plumbing to write. Every scene
-gets a look — a preset that owns environment light, key shadow, fog,
-background and grade.
-Shared rules (claim labels, forbidden patterns, resolve-first, typed assets,
-paid generation, benchmark mode) live once in
-[references/boundaries.md](references/boundaries.md).
+Aura3D is a complete engine for browser games and interactive 3D apps, built for coding agents: one `@aura3d/engine` import covers WebGPU and WebGL2 rendering, PBR, IBL, shadows, post-processing, particles, water, sky and weather, Rapier physics, animation with retargeting, and game kits; the CLI finds, converts, generates (`assets generate`, `animation generate`) and admits typed assets; templates, diagnostics, `@aura3d/mcp`, and `check-deploy` close the loop. `createAuraApp(...)` owns renderer, scene graph, camera, and frame loop, so there is no three.js plumbing to write. Every scene gets a look (environment light, key shadow, fog, background, grade). Shared rules live once in [references/boundaries.md](references/boundaries.md).
 
 ## Look target
 
@@ -27,12 +15,7 @@ without a look ships flat shading, void background and floating props.
 
 ## Establish the contract
 
-1. Run `npx @aura3d/cli@latest --help` (or `pnpm exec aura3d --help` inside the
-   monorepo) and use only the commands and flags it prints;
-   `aura3d help <command>` prints one command and `aura3d help --json` the
-   whole catalog. Upgrading across engine versions: `aura3d codemod <name> <glob>`
-   (names in `aura3d help --json`; `cone-radius` keeps pre-5.8.0 cone widths) and
-   `aura3d migrate lighting`. [Upgrade notes through the 6.1 candidate](references/pitfalls.md).
+1. Run `npx @aura3d/cli@latest --help` (or `pnpm exec aura3d --help` inside the monorepo) and use only listed commands/flags (`aura3d help --json` prints the catalog). When `@aura3d/mcp` is connected (`.mcp.json` is auto-written by `create-aura3d` for `--agent claude|cursor|all`), use its 14 tools: `get_symbol`, `search_docs`, `get_recipe`, `scaffold`, `assets_resolve`, `assets_generate`, `assets_inspect`, `explain_error`, plus closed-loop `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, and `check_deploy`. [Upgrade notes](references/pitfalls.md).
 2. Run `aura3d info` for the installed versions and the engine's namespaces and
    members; `aura3d info --name material.pbr` prints one builder's option keys.
    Do not name an export `aura3d info` does not list.
@@ -100,6 +83,8 @@ without a look ships flat shading, void background and floating props.
    the compiler off with a `qualityRebuild` list (use the safety net), and mutate
    runtime node handles (`app.nodes.require(...)`) instead of calling
    `app.setScene()` on same-stage restarts so lighting and grade never drop.
+   Use `createPresentationMode` (`?present=1`) for live orbit inspection and
+   `createHotState` / `preserveHotState` to keep state across Vite HMR edits.
    Build the HUD, replay hooks and sound from the kits:
    [kits and hooks](../aura3d-browser-game/references/kits-and-hooks.md).
 
@@ -125,10 +110,10 @@ permission to improvise its procedure.
 
 ## Look-dev loop
 
-Capture the route with `aura3d look capture`, judge each frame against the
-quality-bar rubric, fix the single highest-leverage issue (lint codes first),
-and repeat until every category reads 7+ or the loop exits flat. The full loop
-spec lives in `aura3d-art-direction`.
+Close the loop with `@aura3d/mcp` (`build` → `scene_check` / `screenshot_compare`
+→ Three-Lights `material_preview` → `playtest` → `profile_scene` → `check_deploy`)
+or `aura3d look capture` + `aura3d look lint`, fixing one highest-leverage issue
+per round until every category reads 7+ or the loop exits flat (`aura3d-art-direction`).
 
 ## Stop and report
 

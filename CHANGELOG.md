@@ -1,8 +1,34 @@
 # Changelog
 
-Version: 6.1.4
+Version: 6.2.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.2.0] - 2026-12-16
+
+Aura3D 6.2.0 ships the **first-class public `@aura3d/mcp` AI-agent closed-loop server** (`npx @aura3d/mcp`) for Claude Code, Codex, and Cursor, the **Three-Lights Material Verification Loop** (`aura3d materials preview`), **1-line public deterministic replay** (`game.record()` / `game.replay()`), **Live Orbit Presentation Mode & HMR state preservation** (`createPresentationMode`, `createHotState`, `preserveHotState`), **9 seamless toroidal PBR microstructure generators + 10 one-liner PBR materials + 4 WebGPU/WebGL2 TSL solid nodes**, **Vesper GT studio lighting recalibration**, and the **4-way AI 3D Engine Showdown** (`/docs/showdown`).
+
+- **Public `@aura3d/mcp` 14-Tool Closed Loop for Claude Code, Codex & Cursor (`native-2` inventory, 26 public packages):**
+  - Promoted `@aura3d/mcp` to a public npm package (`bin: { "mcp": "dist/cli.js", "aura3d-mcp": "dist/cli.js" }`) ready for `npx -y @aura3d/mcp`, `claude mcp add aura3d -- npx -y @aura3d/mcp`, `codex mcp add aura3d -- npx -y @aura3d/mcp`, and `.cursor/mcp.json`.
+  - Added 6 closed-loop verification tools alongside all 8 version-pinned docs/symbol/asset tools (with dot-style alias resolution in `tools/call`):
+    - `scene_check` (`aura.scene.check`): static & look-lint critic catching raw `three` imports, invented asset URLs, exposure/envMap/bloom glare blowout, dark-scene risk, missing disposal, and asset manifest drift.
+    - `material_preview` (`aura.material.preview`): **Three Lights Check** rendering any named Aura3D preset, custom PBR JSON, or live URL/dist on a studio shaderball under **Afternoon Sun**, **Grazing Backlight**, and **Dusk** in headless WebGPU Chrome (Playwright + zero-dep Chrome CDP fallback), computing pure-Node perceptual luminance percentiles, white-glare clipping (`clippedWhitePct`), crushed-black detection, and actionable parameter fix hints.
+    - `screenshot_compare` (`aura.screenshot.compare`): 1- or 3-angle WebGPU capture with pixel-level RMSE/MAE, changed-pixel %, luminance delta, and clipping regression reporting against baseline frames.
+    - `playtest` (`aura.playtest`): headless WebGPU boot + scripted/auto input replay + pixel-diff `deadControls`/`softLock` detection + `AudioContext` silent-audio check + console/page/HTTP error reporting.
+    - `profile_scene` (`aura.profile`): 60+ frame rAF percentile sampling (`p50`/`p95`/`p99`/`fps`) + Aura3D diagnostics ranked descending by estimated `ms` savings with concrete code hints.
+    - `assets_generate` (`aura.assets.generate`): safe `--dry-run`-by-default wrapper around `aura3d assets generate`.
+  - Registered `aura3d materials preview <preset-or-json>` and `aura3d mcp` in `@aura3d/cli`, and updated `create-aura3d` to auto-generate `.mcp.json` for `--agent claude|cursor|all`.
+- **Public 1-Line Deterministic Replay (`@aura3d/engine/game`):**
+  - Added `game.record()` and `game.replay()` directly on `Prd09Game` plus standalone `createInputRecorder`, `createDeterministicReplayer`, `hashReplayState`, `serializeReplayRecording`, and `parseReplayRecording` (`aura3d.game-replay/1` schema, seeded `GameRng`, canonical 64-bit FNV-1a checkpoint hashing, synchronous `runHeadless()` and realtime playback).
+- **Live Orbit Presentation Mode & Vite HMR State Preservation (`@aura3d/engine/game`):**
+  - Added `createPresentationMode` and `shouldEnablePresentationMode` (`?present=1` / `?presentation=true`): smooth camera orbit with instant pause on user input, idle auto-resume, and a self-contained dark-glassmorphic Live AI Activity Feed overlay driven by `pushActivity()` or `"aura3d:ai-activity"` CustomEvents (live demo at `/apps/relay-workcell/?present=1`).
+  - Added `createHotState`, `preserveHotState`, and `emitAiActivity` so script/shader edits under Vite HMR keep simulation state, scores, and camera poses alive without restarting.
+- **Procedural Surface Microstructures & TSL Solid Nodes (`gokayfem/glsl-studies`, MIT):**
+  - Added 9 seamless toroidal PBR texture generators (`car-paint-flakes-normal`, `damascus-steel-roughness`, `galvanized-zinc-roughness`, `radial-brushed-anisotropy`, `powder-coat-normal`, `cast-iron-normal`, `tooled-leather-normal`, `asphalt-aggregate-normal`, `verdigris-patina-roughness`), 10 one-liner PBR materials (`damascusSteel`, `galvanizedZinc`, `turnedMetal`, `anodizedTitanium`, `powderCoat`, `castIron`, `tooledLeather`, `asphalt`, `patina`, `opal`, plus metallic-flake `carPaint`), and 4 WebGPU/WebGL2 TSL solid nodes (`damascusNode`, `opalNode`, `patinaNode`, `rainRipplesNode`).
+- **Flagship Visuals, Audio & Showcase Polish:**
+  - Recalibrated **Vesper GT** studio lighting (`exposure: 1.3 → 1.04`, balanced Daylight/Tungsten softboxes, obsidian smoked glass, rich oxblood clearcoat, `0.000%` clipped white), shipped the universal game audio engine entry fix (`GameAudio.ts` + `lanes/gameEntry.ts`), upgraded 11 showcase games (including sunlit Ramayan + animated river and zero-freeze Tidebound), and removed the intrusive center steer-cue pill from Splat.
+- **AI-Agent & Showdown Positioning:**
+  - Published `/docs/showdown` (**Aura3D 6.2.0 vs Three.js r187 vs Unreal Engine 5 vs Talos Engine**) and refreshed `aura3d.auraone.ai`, `README.md`, `packages/engine/README.md`, `llms.txt`, `llms-full.txt`, and 4 core agent skills.
 
 ## [6.1.4] - 2026-12-16
 
