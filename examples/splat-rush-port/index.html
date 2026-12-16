@@ -52,8 +52,6 @@
       .splash-copy { font-size: 14px; font-weight: 500; line-height: 1.45; color: #3b1f3f; margin: 0 0 10px; }
       .splash-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0 2px; }
       .legend-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: rgba(59, 31, 63, 0.08); border: 1px solid rgba(59, 31, 63, 0.2); font-size: 12px; font-weight: 500; color: #3b1f3f; }
-      #steer-cue { position: fixed; left: 50%; top: clamp(112px, 22vh, 190px); /* above the ball + rider, never over the runner */ transform: translateX(-50%); z-index: 5; pointer-events: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(253, 240, 224, 0.92); border: 1.5px solid rgba(59, 31, 63, 0.65); box-shadow: 0 6px 18px rgba(24, 10, 30, 0.2); color: #3b1f3f; font-family: var(--font-ui); font-size: 12px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; transition: opacity 260ms ease, transform 260ms ease; }
-      #steer-cue[data-hidden="true"] { opacity: 0; transform: translateX(-50%) translateY(-8px); }
       @media (pointer: coarse), (max-width: 760px) {
         #splash-screen.overlay { justify-content: center; padding: 14px; padding-bottom: max(62px, calc(var(--a3d-bar-space, 48px) + 14px + env(safe-area-inset-bottom))); }
         .overlay-card { width: calc(100vw - 28px); max-width: 344px; padding: 14px 16px; }
@@ -76,7 +74,7 @@
       .load-bar::after { content: ""; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--aura3d-loading)); background: #f0433a; transition: transform 160ms linear; }
       .load-bar[data-complete="true"] { opacity: 0; transition: opacity 240ms ease 120ms; }
       #btn-start[aria-busy="true"] { opacity: 0.72; }
-      @media (prefers-reduced-motion: reduce) { .load-bar::after, .load-bar[data-complete="true"], #steer-cue, #hud-tube-fill { transition: none; } }
+      @media (prefers-reduced-motion: reduce) { .load-bar::after, .load-bar[data-complete="true"], #hud-tube-fill { transition: none; } }
       /* GU47 CR-H1 paint-world HUD, carnival look only (body.look-carnival; ?look=original keeps everything above).
        * Licensed AuraOne Whitney + DIN Pro faces only; plum ink on frosted cream studio chips. */
       .paint-only { display: none; }
@@ -118,10 +116,6 @@
     </div>
     <div id="bars-top" class="paint-only" aria-hidden="true"></div><div id="bars-bottom" class="paint-only" aria-hidden="true"></div>
     <div id="hud-paint" class="paint-only" aria-hidden="true"><div id="hud-swatch">&#x25CF;</div><div id="hud-tube"><div id="hud-tube-fill"></div></div></div>
-    <div id="steer-cue" class="paint-only" aria-hidden="true" data-hidden="true">
-      <svg class="steer-svg" viewBox="0 0 28 14" width="24" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 2.5L2 7L6.5 11.5"/><path d="M21.5 2.5L26 7L21.5 11.5"/><path d="M4 7H24" stroke-dasharray="2.5 2.5"/></svg>
-      <span>Drag left or right to steer</span>
-    </div>
     <div id="hud-powerups" style="position:fixed;bottom:max(64px,calc(var(--a3d-bar-space,48px) + 16px + env(safe-area-inset-bottom)));left:50%;transform:translateX(-50%);display:none;z-index:6;pointer-events:none"></div>
     <div id="popups" style="position:fixed;inset:0;pointer-events:none;z-index:15;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;padding-top:clamp(120px,16vh,200px);box-sizing:border-box"></div>
     <div id="splash-screen" class="overlay" style="background:rgba(94,202,240,0.68)">

@@ -214,10 +214,6 @@ function updateHud(): void {
       el.style.width = fill.split("|")[0] as string;
       el.style.background = o.multiplier >= 4 ? "#f0433a" : o.multiplier === 3 ? "#b868e8" : o.multiplier === 2 ? "#5ecaf0" : "#f9c647";
     }
-    const showCue = o.phase === "playing" && !hasSteered && !pilot && !config.manual && o.distance < 180;
-    if (changed("steer-cue", String(showCue))) {
-      document.getElementById("steer-cue")?.setAttribute("data-hidden", String(!showCue));
-    }
   }
   if (look.id === "carnival") {
     /* CR-C2 letterbox during the title rail (the rail itself is in world.ts); none on reduced motion or manual=1 */

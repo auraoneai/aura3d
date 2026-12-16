@@ -102,8 +102,6 @@ export function upgradeRuntimeHudDom(): void {
       .splash-copy { font-size: 13px !important; font-weight: 500 !important; line-height: 1.4 !important; color: #3b1f3f !important; margin: 0 0 8px !important; }
       .splash-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0 2px; }
       .legend-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: rgba(59, 31, 63, 0.08); border: 1px solid rgba(59, 31, 63, 0.2); font-size: 12px; font-weight: 500; color: #3b1f3f; }
-      #steer-cue { position: fixed; left: 50%; bottom: max(108px, calc(var(--a3d-bar-space, 48px) + 58px + env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: 5; pointer-events: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(253, 240, 224, 0.9); border: 1.5px solid rgba(59, 31, 63, 0.65); box-shadow: 0 6px 18px rgba(24, 10, 30, 0.2); color: #3b1f3f; font-family: var(--font-ui); font-size: 12px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; transition: opacity 260ms ease, transform 260ms ease; }
-      #steer-cue[data-hidden="true"] { opacity: 0; transform: translateX(-50%) translateY(8px); }
       @media (pointer: coarse), (max-width: 760px) {
         .toggle, .btn, .icon-btn { min-height: 44px; min-width: 44px; touch-action: manipulation; }
         .hint { display: none; }
@@ -118,7 +116,7 @@ export function upgradeRuntimeHudDom(): void {
         .icon-btn { bottom: max(60px, calc(var(--a3d-bar-space, 48px) + 12px + env(safe-area-inset-bottom))); }
         #hud-powerups { bottom: max(116px, calc(var(--a3d-bar-space, 48px) + 66px + env(safe-area-inset-bottom))) !important; }
       }
-      @media (prefers-reduced-motion: reduce) { #steer-cue, .look-carnival #hud-swatch, .look-carnival #hud-swatch.swatch-pop { transition: none; animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .look-carnival #hud-swatch, .look-carnival #hud-swatch.swatch-pop { transition: none; animation: none; } }
     `;
     document.head.appendChild(style);
   }
@@ -135,14 +133,5 @@ export function upgradeRuntimeHudDom(): void {
       `<span class="legend-chip">${ICON_X2}2&times; Score</span>` +
       `<span class="legend-chip">${ICON_SWITCH}Switch</span>` +
       `</span>`;
-  }
-  if (!document.getElementById("steer-cue")) {
-    const cue = document.createElement("div");
-    cue.id = "steer-cue";
-    cue.className = "paint-only";
-    cue.setAttribute("aria-hidden", "true");
-    cue.setAttribute("data-hidden", "true");
-    cue.innerHTML = `${ICON_STEER_ARROWS}<span>Drag left or right to steer</span>`;
-    document.body.appendChild(cue);
   }
 }
