@@ -859,8 +859,22 @@ function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () =
   const snapGeometry = cloneNumberArraySnapshot(source.geometryMatrix);
   const snapNormal = cloneNumberArraySnapshot(source.normalMatrix);
   const snapMvp = cloneNumberArraySnapshot(source.modelViewProjectionMatrix);
-  const snapInstTransforms = cloneNumberArraySnapshot(source.instanceTransforms);
-  const snapInstColors = cloneNumberArraySnapshot(source.instanceColors);
+  const staticInstBatch = staticInstanceBatchFor(source.instanceTransforms);
+  const immutableStaticInst = Boolean(
+    staticInstBatch &&
+    !staticInstBatch.disposed &&
+    staticInstBatch.matrices === source.instanceTransforms
+  );
+  const snapBatchRevision = immutableStaticInst ? staticInstBatch!.sourceRevision : -1;
+  const snapInstTransformsRef = immutableStaticInst ? source.instanceTransforms : undefined;
+  const immutableStaticColors = Boolean(
+    immutableStaticInst &&
+    source.instanceColors !== undefined &&
+    staticInstBatch!.colors === source.instanceColors
+  );
+  const snapInstColorsRef = immutableStaticColors ? source.instanceColors : undefined;
+  const snapInstTransforms = immutableStaticInst ? undefined : cloneNumberArraySnapshot(source.instanceTransforms);
+  const snapInstColors = immutableStaticColors ? undefined : cloneNumberArraySnapshot(source.instanceColors);
   const snapMorphWeights = cloneNumberArraySnapshot(source.morphWeights);
   const snapSkinMatrices = cloneNumberArraySnapshot(source.skinning?.matrices);
   const skin = source.skinning, morphTargets = source.morphTargets;
@@ -889,8 +903,12 @@ function captureCasterValidity(source: RenderItem, library: ShaderLibrary): () =
       && sameNumbers(source.geometryMatrix, snapGeometry)
       && sameNumbers(source.normalMatrix, snapNormal)
       && sameNumbers(source.modelViewProjectionMatrix, snapMvp)
-      && sameNumbers(source.instanceTransforms, snapInstTransforms)
-      && sameNumbers(source.instanceColors, snapInstColors)
+      && (immutableStaticInst
+        ? source.instanceTransforms === snapInstTransformsRef && !staticInstBatch!.disposed && staticInstBatch!.sourceRevision === snapBatchRevision
+        : sameNumbers(source.instanceTransforms, snapInstTransforms))
+      && (immutableStaticColors
+        ? source.instanceColors === snapInstColorsRef
+        : sameNumbers(source.instanceColors, snapInstColors))
       && sameNumbers(source.morphWeights, snapMorphWeights)
       && sameNumbers(source.skinning?.matrices, snapSkinMatrices)
       && geometryValid() && shadowValid() && materialValid();
@@ -1524,11 +1542,13 @@ export class DepthPass extends BaseRenderPass {
     singleInstanceInputsValid?: () => boolean
   ): void {
     variant = depthAlphaVariantForItem(caster, variant, device, this.multisampleDepth(device));
-    // Explicit static groups use the same instance order and alpha variant for
+    const staticBatch = staticInstanceBatchFor(caster.instanceTransforms);
+    // Explicit static groups and StaticInstanceBatches use the same instance order and alpha variant for
     // camera depth and shadows. Keep uniform batches if any slot is occupied.
-    if (caster.bundleGroup && !variant.features["prd02.depthInstanceAlpha"] && variant.instanced && caster.instanceTransforms instanceof Float32Array &&
+    if ((caster.bundleGroup || staticBatch) && !variant.features["prd02.depthInstanceAlpha"] && variant.instanced && caster.instanceTransforms instanceof Float32Array &&
         caster.instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 &&
-        !variant.skinning && !variant.morphTargets && !caster.instanceAttributes && !hasInstanceVertexStreams(caster) &&
+        !variant.skinning && !caster.skinning && !variant.morphTargets && !caster.morphTargets && !caster.morphWeights &&
+        !caster.instanceAttributes && !hasInstanceVertexStreams(caster) &&
         !caster.geometry.vertexBuffer.format.attributes.some(a => a.shaderLocation >= 8 && a.shaderLocation <= 11) &&
         variant.features["prd02.depthInstanceAttr"] === undefined) {
       variant = { ...variant, features: { ...variant.features, "prd02.depthInstanceAttr": 1 } };
@@ -1539,7 +1559,6 @@ export class DepthPass extends BaseRenderPass {
     const features = this.options.depthVariantFeatures ?? [];
     const skinning = caster.skinning;
     let instanceTransforms = caster.instanceTransforms instanceof Float32Array ? caster.instanceTransforms : caster.instanceTransforms ? Float32Array.from(caster.instanceTransforms) : null;
-    const staticBatch = staticInstanceBatchFor(caster.instanceTransforms);
     // More instances than the uniform array holds ride a per-instance vertex-attribute buffer: one draw for the whole set
     // instead of ceil(n / 64) draws per cascade (a forest of 2,000 trees was 32 draws in every cascade).
     const attributeMode = Boolean(variant.instanced && instanceTransforms && instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 && variant.features["prd02.depthInstanceAttr"] !== undefined);
@@ -1938,11 +1957,22 @@ function hasNonFiniteTransformScalar(transforms: ArrayLike<number>): boolean {
   return false;
 }
 
+const finiteValidatedStaticBatches = new WeakMap<object, number>();
+
 /** Validate the draw count before allocating or binding any geometry streams. */
 function depthInstanceCount(caster: RenderItem): number {
   const transforms = caster.instanceTransforms;
-  if (transforms !== undefined && (transforms.length % 16 !== 0 || hasNonFiniteTransformScalar(transforms))) {
-    throw new RenderDeviceError("Instance transforms must contain finite mat4 values", "INSTANCING_CONTRACT", { label: caster.label, scalars: transforms.length });
+  if (transforms !== undefined) {
+    const staticBatch = staticInstanceBatchFor(transforms);
+    const rev = staticBatch && !staticBatch.disposed && staticBatch.matrices === transforms ? staticBatch.sourceRevision : undefined;
+    if (rev === undefined || finiteValidatedStaticBatches.get(staticBatch!) !== rev) {
+      if (transforms.length % 16 !== 0 || hasNonFiniteTransformScalar(transforms)) {
+        throw new RenderDeviceError("Instance transforms must contain finite mat4 values", "INSTANCING_CONTRACT", { label: caster.label, scalars: transforms.length });
+      }
+      if (staticBatch && rev !== undefined) {
+        finiteValidatedStaticBatches.set(staticBatch, rev);
+      }
+    }
   }
   const count = caster.instanceCount ?? (transforms ? transforms.length / 16 : 1);
   if (!Number.isSafeInteger(count) || count < 1) {

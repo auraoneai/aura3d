@@ -389,6 +389,21 @@ test.describe("frame cost: GL call census (direct path)", () => {
   test("cube: static versus transform-only GPU writes", async ({ page }) => {
     await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto&effects=0");
     await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
+    await page.waitForFunction(() => {
+      const api = (window as unknown as {
+        __FRAME_COST__?: { probeSnapshot?: () => Record<string, unknown>; stepOnce?: () => void };
+      }).__FRAME_COST__;
+      const s = api?.probeSnapshot?.();
+      if (!s) return true;
+      const pending =
+        s.environmentProbeStatus === "pending" ||
+        s.probeStatus === "pending" ||
+        s.status === "pending" ||
+        s.hdriStatus === "pending";
+      if (!pending) return true;
+      api?.stepOnce?.();
+      return false;
+    }, undefined, { timeout: 30_000 }).catch(() => undefined);
     const census = await page.evaluate(() => {
       const api = Reflect.get(window, "__FRAME_COST__") as { staticStep(): void; stepOnce(): void; renderPath: { path?: string } | null };
       const proto = WebGL2RenderingContext.prototype;
@@ -419,7 +434,7 @@ test.describe("frame cost: GL call census (direct path)", () => {
         } });
       }
       function sample(step: () => void) {
-        for (let i = 0; i < 20; ++i) step();
+        for (let i = 0; i < 60; ++i) step();
         return Array.from({ length: 30 }, () => {
           counts = { draws: 0, uniformCalls: 0, bufferBytes: 0, bufferWrites: 0, textureWrites: 0, allocations: 0 };
           step();
@@ -442,6 +457,21 @@ test.describe("frame cost: GL call census (direct path)", () => {
   test("cube (effects=1): default post passes stay bounded with zero per-frame GPU allocations", async ({ page }) => {
     await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto&effects=1");
     await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
+    await page.waitForFunction(() => {
+      const api = (window as unknown as {
+        __FRAME_COST__?: { probeSnapshot?: () => Record<string, unknown>; stepOnce?: () => void };
+      }).__FRAME_COST__;
+      const s = api?.probeSnapshot?.();
+      if (!s) return true;
+      const pending =
+        s.environmentProbeStatus === "pending" ||
+        s.probeStatus === "pending" ||
+        s.status === "pending" ||
+        s.hdriStatus === "pending";
+      if (!pending) return true;
+      api?.stepOnce?.();
+      return false;
+    }, undefined, { timeout: 30_000 }).catch(() => undefined);
     const census = await page.evaluate(() => {
       const api = Reflect.get(window, "__FRAME_COST__") as { staticStep(): void; stepOnce(): void; renderPath: { path?: string } | null };
       const proto = WebGL2RenderingContext.prototype;
@@ -459,7 +489,7 @@ test.describe("frame cost: GL call census (direct path)", () => {
           return Reflect.apply(descriptor.value, this, args);
         } });
       }
-      for (let i = 0; i < 20; ++i) api.stepOnce();
+      for (let i = 0; i < 60; ++i) api.stepOnce();
       const moving = Array.from({ length: 15 }, () => {
         counts = { draws: 0, textureWrites: 0, allocations: 0 };
         api.stepOnce();

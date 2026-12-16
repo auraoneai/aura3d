@@ -4001,14 +4001,17 @@ export class WebGL2Device implements RenderDevice {
     if (this.host.activeRenderTarget?.disposed) {
       this.host.activeRenderTarget = null;
     }
-    if (this.host.activeRenderTarget && this.host.activeRenderTarget !== target) {
-      this.resolveMultisampleTarget(this.host.activeRenderTarget);
+    const previousTarget = this.host.activeRenderTarget;
+    if (previousTarget && previousTarget !== target) {
+      this.resolveMultisampleTarget(previousTarget);
     }
     if (target === null) {
       this.host.activeRenderTarget = null;
       this.passSurfaces.bind(this, null);
       const defaultFramebuffer = this.host.lifecycle.defaultFramebuffer();
-      this.stateCache.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer, () => this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer));
+      if (!this.stateCache.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer, () => this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer)) && previousTarget) {
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, defaultFramebuffer);
+      }
       this.host.lifecycle.applyViewState();
       return;
     }
@@ -4306,9 +4309,10 @@ export class WebGL2Device implements RenderDevice {
     if (target.sampleCount <= 1) return;
     const gl = this.gl;
     const attachmentCount = target.colorTextures?.length ?? (target.depthOnly ? 0 : 1);
+    const defaultFramebuffer = this.host.lifecycle.defaultFramebuffer();
     const activeFramebuffer = this.host.activeRenderTarget
       ? this.host.activeRenderTarget.drawFramebuffer
-      : this.host.lifecycle.defaultFramebuffer();
+      : defaultFramebuffer;
     if (!target.needsResolve) {
       if (discardMultisample && target.multisampleDirty && typeof gl.invalidateFramebuffer === "function") {
         const attachments = this.getMultisampleInvalidateAttachments(gl, target, Math.max(attachmentCount, 1));
@@ -4318,7 +4322,7 @@ export class WebGL2Device implements RenderDevice {
             gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, attachments);
             target.multisampleDirty = false;
           } finally {
-            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, activeFramebuffer);
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, discardMultisample ? defaultFramebuffer : activeFramebuffer);
           }
         }
       }
@@ -4363,6 +4367,9 @@ export class WebGL2Device implements RenderDevice {
       gl.drawBuffers(restoredDrawBuffers);
       if (scissorEnabled) gl.enable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, activeFramebuffer);
+      if (discardMultisample && activeFramebuffer !== defaultFramebuffer) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, defaultFramebuffer);
+      }
     }
   }
 

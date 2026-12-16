@@ -12,9 +12,10 @@ import {
   type RetainedDrawItemDescriptor
 } from "../../../packages/engine/src/agent-api/compiler/retainedScene";
 import { createModelMatrixV2 } from "../../../packages/engine/src/agent-api/compiler/sceneGraph";
+import { groups } from "../../../packages/engine/src/agent-api/nodes/groups";
 import { lookAtMat4 } from "../../../packages/scene/src/MathTypes";
-import { ForwardPass, WebGL2StateCache, type RenderItem } from "../../../packages/rendering/src";
-import { mountFakeCube, mountFakeScene } from "../../support/fakeWebGl2";
+import { ForwardPass, Renderer, WebGL2StateCache, type RenderItem } from "../../../packages/rendering/src";
+import { makeFakeGl, mountFakeCube, mountFakeScene } from "../../support/fakeWebGl2";
 
 function makeStubRenderItem(options: {
   label: string;
@@ -527,6 +528,190 @@ describe("retainedScene epoch caching, draw list & skinning scratch pool", () =>
       coins[0]!.setVisible(false);
       coins[1]!.setVisible(false);
       app.step(1 / 60);
+      expect(app.diagnostics().errors).toHaveLength(0);
+    } finally {
+      app.dispose();
+    }
+  }, 30_000);
+
+  it("avoids redundant scene-graph & render-input rebuilds on single-node transform updates", async () => {
+    const { app, calls, frame } = await mountFakeCube("auto");
+    try {
+      // Warm past initial capture + shader compilation.
+      for (let i = 0; i < 3; i += 1) frame();
+
+      const bindFrameItemsSpy = vi.spyOn(Renderer, "bindCompilerFrameItems");
+      const flattenSpy = vi.spyOn(groups, "flatten");
+      const computeFeaturesSpy = vi.spyOn(
+        ForwardPass.prototype as unknown as { computeProgramFeatures: (...args: unknown[]) => unknown },
+        "computeProgramFeatures"
+      );
+
+      for (const k of Object.keys(calls)) delete calls[k];
+      for (let i = 0; i < 20; i += 1) frame();
+
+      // Steady transform-only frames stay 100% on the retained path: 0 full rebuilds, 0 flattens, 0 program feature recomputations.
+      expect(bindFrameItemsSpy).not.toHaveBeenCalled();
+      expect(flattenSpy).not.toHaveBeenCalled();
+      expect(computeFeaturesSpy).not.toHaveBeenCalled();
+      expect((calls.drawElements ?? 0) + (calls.drawArrays ?? 0)).toBe(20);
+      expect(calls.createBuffer ?? 0).toBe(0);
+      expect(calls.createProgram ?? 0).toBe(0);
+      expect(calls.createTexture ?? 0).toBe(0);
+      expect(app.diagnostics().errors).toHaveLength(0);
+
+      // Material swap invalidates cleanly without errors, and topology add invalidates the retained draw list,
+      // renders the newly added mesh (2 draws/frame), then resumes retained reuse with zero flattens/rebuilds.
+      const cube = app.nodes.require("cube");
+      cube.setMaterial({ color: "#44cc88", roughness: 0.4 });
+      frame();
+      expect(app.diagnostics().errors).toHaveLength(0);
+      app.nodes.add!(
+        (await import("../../../packages/engine/src")).primitives.sphere({ name: "extra", size: 0.5 }).position(2, 0.5, 0)
+      );
+      for (const k of Object.keys(calls)) delete calls[k];
+      frame();
+      expect((calls.drawElements ?? 0) + (calls.drawArrays ?? 0)).toBe(2);
+      const buildsAfterAdd = bindFrameItemsSpy.mock.calls.length;
+      const flattensAfterAdd = flattenSpy.mock.calls.length;
+      for (const k of Object.keys(calls)) delete calls[k];
+      frame();
+      frame();
+      expect((calls.drawElements ?? 0) + (calls.drawArrays ?? 0)).toBe(4);
+      expect(bindFrameItemsSpy.mock.calls.length).toBe(buildsAfterAdd);
+      expect(flattenSpy.mock.calls.length).toBe(flattensAfterAdd);
+      expect(app.diagnostics().errors).toHaveLength(0);
+    } finally {
+      app.dispose();
+    }
+  }, 30_000);
+
+  it("reuses retained draw list with zero rebuilds on 10,000-instance static forest camera-only updates", async () => {
+    const { app, calls } = await mountFakeScene({
+      quality: "auto",
+      build: ({ camera, effects, instances, lights, material, primitives, scene }) => {
+        const trunks = Array.from({ length: 5000 }, (_, i) => ({
+          position: [(i % 100) * 1.5 - 75, 1.2, Math.floor(i / 100) * 1.5 - 37.5] as [number, number, number],
+          scale: [1, 1 + (i % 5) * 0.1, 1] as [number, number, number]
+        }));
+        const canopies = Array.from({ length: 5000 }, (_, i) => ({
+          position: [(i % 100) * 1.5 - 75, 3.0, Math.floor(i / 100) * 1.5 - 37.5] as [number, number, number],
+          scale: [1.1, 1 + (i % 4) * 0.1, 1.1] as [number, number, number]
+        }));
+        return scene()
+          .background("#c5d4e2")
+          .camera(camera.perspective({ fov: 50, near: 0.2, far: 300, position: [0, 8, 28], target: [0, 2, 0] }))
+          .add(lights.hemisphere({ skyColor: "#d8e6f4", groundColor: "#4b5a3c", intensity: 1.1 }))
+          .add(lights.directional({ color: "#fff4e0", intensity: 2.0, position: [40, 60, 30], shadow: { mapSize: 1024, fit: { center: [0, 0, 0], extent: 60, depth: 120 } } }))
+          .add(effects.fog({ color: "#c5d4e2", density: 0.008 }))
+          .add(primitives.plane({ name: "ground", size: [200, 1, 200], material: material.pbr({ color: "#4b5a3c", roughness: 0.95 }) }))
+          .add(instances.cylinder({ name: "trunks", size: [0.3, 2.4, 0.3], material: material.pbr({ color: "#6a4b35", roughness: 0.9 }), transforms: trunks, castShadow: true }))
+          .add(instances.cone({ name: "canopies", size: [1.6, 2.8, 1.6], material: material.pbr({ color: "#2f6b3d", roughness: 0.85 }), transforms: canopies, castShadow: true }));
+      }
+    });
+
+    try {
+      // Warm up initial capture + static instance batch + shadow pass.
+      for (let i = 0; i < 3; i += 1) {
+        app.camera?.setPose({ position: [Math.sin(i * 0.1) * 24, 8, Math.cos(i * 0.1) * 24], target: [0, 2, 0], fov: 50 });
+        app.step(1 / 60);
+      }
+
+      const bindFrameItemsSpy = vi.spyOn(Renderer, "bindCompilerFrameItems");
+      const flattenSpy = vi.spyOn(groups, "flatten");
+      const computeFeaturesSpy = vi.spyOn(
+        ForwardPass.prototype as unknown as { computeProgramFeatures: (...args: unknown[]) => unknown },
+        "computeProgramFeatures"
+      );
+
+      for (const k of Object.keys(calls)) delete calls[k];
+      for (let i = 0; i < 10; i += 1) {
+        const angle = (i + 3) * 0.08;
+        app.camera?.setPose({ position: [Math.sin(angle) * 24, 8, Math.cos(angle) * 24], target: [0, 2, 0], fov: 50 });
+        app.step(1 / 60);
+      }
+
+      // 10,000 static instances with camera orbit: 0 full scene rebuilds, 0 flattens, 0 program feature recomputations, 0 GPU allocations.
+      expect(bindFrameItemsSpy).not.toHaveBeenCalled();
+      expect(flattenSpy).not.toHaveBeenCalled();
+      expect(computeFeaturesSpy).not.toHaveBeenCalled();
+      expect(calls.createBuffer ?? 0).toBe(0);
+      expect(calls.createProgram ?? 0).toBe(0);
+      expect(calls.createFramebuffer ?? 0).toBe(0);
+      expect(app.diagnostics().errors).toHaveLength(0);
+    } finally {
+      app.dispose();
+    }
+  }, 30_000);
+
+  it("updates custom shader scalar uniforms in place without invalidating the retained frame", async () => {
+    const { gl: baseGl, calls } = makeFakeGl();
+    const gl = new Proxy(baseGl as unknown as Record<string, unknown>, {
+      get(target, prop) {
+        if (prop === "getExtension") return (name: string) => (name === "EXT_color_buffer_float" || name === "OES_texture_float_linear" ? {} : null);
+        return Reflect.get(target, prop);
+      }
+    });
+    class FakeHdrCanvas {
+      width = 640; height = 360; style = {}; parentElement = null; clientWidth = 640; clientHeight = 360; dataset = {};
+      getBoundingClientRect() { return { width: 640, height: 360, left: 0, top: 0, right: 640, bottom: 360 }; }
+      setAttribute() {} hasAttribute() { return true; } getAttribute() { return null; }
+      getContext() { return gl; } addEventListener() {} removeEventListener() {}
+    }
+    vi.stubGlobal("HTMLCanvasElement", FakeHdrCanvas);
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    vi.stubGlobal("window", { innerWidth: 640, innerHeight: 360, devicePixelRatio: 1, addEventListener() {}, removeEventListener() {}, location: { href: "http://localhost/" } });
+    const { camera, createAuraApp, material, primitives, scene } = await import("../../../packages/engine/src");
+    const app = createAuraApp(new FakeHdrCanvas() as unknown as HTMLCanvasElement, {
+      autoStart: false,
+      resize: false,
+      pixelRatio: 1,
+      quality: "auto",
+      plainLook: false,
+      effects: false,
+      scene: scene()
+        .background("#0c1824")
+        .camera(camera.perspective({ fov: 50, near: 0.1, far: 100, position: [0, 2, 6], target: [0, 0, 0] }))
+        .add(
+          primitives.plane({
+            name: "water",
+            size: [8, 1, 8],
+            material: material.custom({
+              uniforms: {
+                phase: { type: "f32", value: 0 },
+                tint: { type: "vec3", value: [0.1, 0.4, 0.7] }
+              },
+              glsl: {
+                vertex: "void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }",
+                fragment: "out vec4 outColor; void main() { outColor = vec4(tint * (0.5 + 0.5 * sin(phase)), 1.0); }"
+              }
+            })
+          }).runtime({ id: "water" })
+        )
+    });
+    await app.ready();
+    expect(app.diagnostics().errors).toEqual([]);
+
+    try {
+      const water = app.nodes.require("water");
+      for (let i = 0; i < 3; i += 1) {
+        water.setUniform!("phase", i * 0.1);
+        app.step(1 / 60);
+      }
+
+      const bindFrameItemsSpy = vi.spyOn(Renderer, "bindCompilerFrameItems");
+      const flattenSpy = vi.spyOn(groups, "flatten");
+      for (const k of Object.keys(calls)) delete calls[k];
+
+      for (let i = 0; i < 10; i += 1) {
+        water.setUniform!("phase", (i + 3) * 0.1);
+        app.step(1 / 60);
+      }
+
+      expect(bindFrameItemsSpy).not.toHaveBeenCalled();
+      expect(flattenSpy).not.toHaveBeenCalled();
+      expect(calls.createBuffer ?? 0).toBe(0);
+      expect(calls.createProgram ?? 0).toBe(0);
       expect(app.diagnostics().errors).toHaveLength(0);
     } finally {
       app.dispose();

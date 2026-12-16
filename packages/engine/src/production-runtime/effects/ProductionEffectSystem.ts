@@ -644,6 +644,7 @@ export class ProductionEffectSystem {
   }[]>();
   #lastAtmoRefreshState: {
     readonly nodes: readonly EffectNodeLike[];
+    readonly registryVersion: number;
     readonly sky: object | null;
     readonly visibleFlags: readonly boolean[];
     readonly hasFogVolumes: boolean;
@@ -695,15 +696,29 @@ export class ProductionEffectSystem {
     if (this.#disposed || this.#managedStaging || !this.#managedSnapshot) return false;
     const prev = this.#lastAtmoRefreshState;
     if (!prev || prev.hasFogVolumes) return false;
-    const sig = this.sceneSignature();
-    if (sig.nodes !== this.lastSceneNodes || sig.version !== this.lastSceneVersion || sig.registryVersion !== this.lastRegistryVersion) {
+    const appScene = this.#app.scene as { nodes: readonly EffectNodeLike[]; version?: number };
+    const registry = this.#app.nodes;
+    const registryVersion = registry?.version ?? -1;
+    if (
+      appScene.nodes !== this.lastSceneNodes ||
+      (appScene.version ?? -1) !== this.lastSceneVersion ||
+      registryVersion !== this.lastRegistryVersion ||
+      registryVersion !== prev.registryVersion
+    ) {
       return false;
     }
     if (readAtmosphereMutationVersion.call(this.#atmosphere) !== prev.mutationVersion) return false;
-    const registry = this.#app.nodes;
-    const scene = registry?.sceneWithRuntimeAdditions?.() ?? this.#app.scene;
-    if (scene.nodes !== prev.nodes) return false;
-    const candidates = this.#getAtmoCandidates(scene.nodes);
+    // Fast path: when topology and registry version are unchanged and the last refresh
+    // saw the authored scene directly (no runtime additions) with zero atmosphere candidates,
+    // handle transform/visibility mutations cannot alter managed atmosphere state.
+    if (prev.nodes === appScene.nodes && prev.visibleFlags.length === 0 && prev.sky === null) {
+      return true;
+    }
+    const nodes = prev.nodes === appScene.nodes
+      ? prev.nodes
+      : (registry?.sceneWithRuntimeAdditions?.() ?? this.#app.scene).nodes;
+    if (nodes !== prev.nodes) return false;
+    const candidates = this.#getAtmoCandidates(nodes);
     if (candidates.length !== prev.visibleFlags.length) return false;
     let sky: object | null = null;
     for (let i = 0; i < candidates.length; i += 1) {
@@ -823,6 +838,7 @@ export class ProductionEffectSystem {
     }
     this.#lastAtmoRefreshState = {
       nodes: scene.nodes,
+      registryVersion: registry?.version ?? -1,
       sky,
       visibleFlags,
       hasFogVolumes,

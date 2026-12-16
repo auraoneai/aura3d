@@ -18,7 +18,7 @@ import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagn
 import { isRenderableModelNode, productionRenderErrorMessage } from "./observations.js";
 import { composeModelInstanceMatrices, createCameraProjection, getRootPerformanceQuality, getRootRenderSource, includeRootSourceMetadata, type RootRenderSourceBridge } from "../RootRuntimeSupport.js";
 import { getOrCreateStaticInstanceBatch, Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
-import { identityMat4, lookAtMat4, multiplyMat4 } from "@aura3d/scene/math";
+import { identityMat4 } from "@aura3d/scene/math";
 import { applyProductionActorAnimation, applySpecRootMotionTransform } from "./animation.js";
 import { resolveActorBoneAttachments } from "../app/actorAnimationHandle.js";
 import { publishActorPose, publishFrameCollected } from "./liveLines.js";
@@ -71,19 +71,84 @@ export function withFrameCameraMemo<T>(
   finally { activeFrameCameraMemo = previous; }
 }
 
+const DEFAULT_CAMERA_UP: readonly [number, number, number] = [0, 1, 0];
+const EMPTY_RENDER_ITEMS: readonly RenderItem[] = [];
+const EMPTY_COLLECTED_LIGHTS: readonly CollectedLight[] = [];
+const EMPTY_BOOLEANS: readonly boolean[] = [];
+
+function lookAtMat4Into(
+  out: Float32Array,
+  eye: readonly [number, number, number],
+  target: readonly [number, number, number],
+  up: readonly [number, number, number]
+): void {
+  const ex = eye[0], ey = eye[1], ez = eye[2];
+  const tx = target[0], ty = target[1], tz = target[2];
+  const ux = up[0], uy = up[1], uz = up[2];
+  if (
+    !Number.isFinite(ex) || !Number.isFinite(ey) || !Number.isFinite(ez) ||
+    !Number.isFinite(tx) || !Number.isFinite(ty) || !Number.isFinite(tz) ||
+    !Number.isFinite(ux) || !Number.isFinite(uy) || !Number.isFinite(uz)
+  ) {
+    throw new RangeError("Look-at eye, target, and up vectors must be finite.");
+  }
+  const fx = ex - tx, fy = ey - ty, fz = ez - tz;
+  const fLenSq = fx * fx + fy * fy + fz * fz;
+  if (!Number.isFinite(fLenSq) || fLenSq < 1e-12) {
+    throw new RangeError("Look-at eye and target must not be identical.");
+  }
+  const invF = 1 / Math.sqrt(fLenSq);
+  const zx = fx * invF, zy = fy * invF, zz = fz * invF;
+  const upLenSq = ux * ux + uy * uy + uz * uz;
+  let rx = 0, ry = 0, rz = 0;
+  if (upLenSq >= 1e-12) {
+    rx = uy * zz - uz * zy;
+    ry = uz * zx - ux * zz;
+    rz = ux * zy - uy * zx;
+  }
+  let rLenSq = rx * rx + ry * ry + rz * rz;
+  if (!Number.isFinite(rLenSq) || rLenSq < 1e-12) {
+    if (Math.abs(zy) > 0.98) {
+      rx = -zy;
+      ry = zx;
+      rz = 0;
+    } else {
+      rx = zz;
+      ry = 0;
+      rz = -zx;
+    }
+    rLenSq = rx * rx + ry * ry + rz * rz;
+  }
+  const invR = 1 / Math.sqrt(rLenSq);
+  const xx = rx * invR, xy = ry * invR, xz = rz * invR;
+  let yx = zy * xz - zz * xy;
+  let yy = zz * xx - zx * xz;
+  let yz = zx * xy - zy * xx;
+  const yLen = Math.hypot(yx, yy, yz);
+  if (yLen > 0) { yx /= yLen; yy /= yLen; yz /= yLen; }
+  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+  out[12] = -(xx * ex + xy * ey + xz * ez);
+  out[13] = -(yx * ex + yy * ey + yz * ez);
+  out[14] = -(zx * ex + zy * ey + zz * ez);
+  out[15] = 1;
+}
+
 function createCameraMatricesFromFrame(
   cameraSpec: AuraSceneSnapshot["camera"],
   frame: ReturnType<typeof resolveCameraFrame>,
   aspect: number
 ): { readonly view: Float32Array; readonly projection: Float32Array; readonly viewProjection: Float32Array } {
-  const view = lookAtMat4([...frame.eye], [...frame.target], [...(cameraSpec.up ?? [0, 1, 0])]);
+  const view = new Float32Array(16);
+  lookAtMat4Into(view, frame.eye, frame.target, cameraSpec.up ?? DEFAULT_CAMERA_UP);
   const { projectionCamera } = resolveProductionCameraDepth(cameraSpec);
-  const projection = createCameraProjection(projectionCamera, aspect);
-  return {
-    view: new Float32Array(view),
-    projection: new Float32Array(projection),
-    viewProjection: new Float32Array(multiplyMat4(projection, view))
-  };
+  const rawProjection = createCameraProjection(projectionCamera, aspect);
+  const projection = new Float32Array(16);
+  for (let i = 0; i < 16; i += 1) projection[i] = rawProjection[i]!;
+  const viewProjection = new Float32Array(16);
+  multiplyMat4Into(viewProjection, projection, view);
+  return { view, projection, viewProjection };
 }
 
 // Enumerable so compiled/background input spreads retain the exact bridge
@@ -171,6 +236,7 @@ const validatedInstanceTransformPivots = new WeakMap<readonly AuraTransformSpec[
 interface RenderInputCache {
   readonly modelMatrix: AuraStaticModelMatrixCache | null;
   sceneNodes?: AuraSceneSnapshot["nodes"];
+  temporalRequested?: boolean;
   lastFrameTime?: number;
   transforms: WeakMap<readonly AuraTransformSpec[], {
     fp?: string;
@@ -820,14 +886,34 @@ function createProductionRuntimeRendererInputOwned(
   textureResidency?: AppTextureResidency,
   temporalSceneIdentity?: ProductionTemporalSceneIdentity
 ): ProductionRendererInput {
-  const glyphReleases = new Map<ProductionRuntimePrimitiveResource, () => void>();
+  let glyphReleases: Map<ProductionRuntimePrimitiveResource, () => void> | undefined;
   try {
   // Validate before mutating frame caches or resolving runtime assets. The
   // compiled and legacy production paths both construct their input here.
   const { projectionMetadata, depthConvention } = resolveProductionCameraDepth(snapshot.camera);
   const cache = ownerCaches.get(owner) ?? legacyCache;
-  const actorPivotedFlags = actorEntries.map((entry) => assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null, entry.actor));
-  const primitivePivotedFlags = primitiveEntries.map((entry) => assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null));
+  const legacyMatrixFlag = cache.modelMatrix === null;
+  let actorPivotedFlags: readonly boolean[];
+  if (actorEntries.length === 0) {
+    actorPivotedFlags = EMPTY_BOOLEANS;
+  } else {
+    const flags = new Array<boolean>(actorEntries.length);
+    for (let i = 0; i < actorEntries.length; i += 1) {
+      const entry = actorEntries[i]!;
+      flags[i] = assertFramePivotSupported(entry.node, runtimeNodes, legacyMatrixFlag, entry.actor);
+    }
+    actorPivotedFlags = flags;
+  }
+  let primitivePivotedFlags: readonly boolean[];
+  if (primitiveEntries.length === 0) {
+    primitivePivotedFlags = EMPTY_BOOLEANS;
+  } else {
+    const flags = new Array<boolean>(primitiveEntries.length);
+    for (let i = 0; i < primitiveEntries.length; i += 1) {
+      flags[i] = assertFramePivotSupported(primitiveEntries[i]!.node, runtimeNodes, legacyMatrixFlag);
+    }
+    primitivePivotedFlags = flags;
+  }
   let flatSnapshotNodes: readonly AuraSceneNode[] | undefined;
   const getFlatSnapshotNodes = (): readonly AuraSceneNode[] => (flatSnapshotNodes ??= groups.flatten(snapshot.nodes));
   // A replacement node array marks a new scene revision; no retained output
@@ -839,11 +925,16 @@ function createProductionRuntimeRendererInputOwned(
     cache.colors = new WeakMap();
     cache.denseOutput = new WeakMap();
     cache.sizedNodes = new WeakMap();
+    let hasTemporal = false;
     for (const node of getFlatSnapshotNodes()) {
       if (isRenderableModelNode(node) && createAssetProvenance(node.asset).source === "inline-definition") {
         runtimeWarnings.add(formatSkippedInlineModelWarning(node));
       }
+      if (!hasTemporal && node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode === "taa"))) {
+        hasTemporal = true;
+      }
     }
+    cache.temporalRequested = hasTemporal;
   }
   const prd01ModelMatrixCache = cache.modelMatrix;
   // Root app extensions are bound only to an HTML canvas. A worker canvas
@@ -854,8 +945,8 @@ function createProductionRuntimeRendererInputOwned(
   // owner-scoped slot is read for a non-HTML canvas.
   const compatibility = htmlCanvas ? getRootRenderSource(htmlCanvas, owner)
     : owner !== canvas ? getRootRenderSource(canvas as unknown as HTMLCanvasElement, owner) : undefined;
-  const attachedItems: readonly RenderItem[] = compatibility ? [...(compatibility.source.collectRenderItems?.() ?? compatibility.source.renderItems ?? [])] : [];
-  const items: RenderItem[] = [...attachedItems];
+  const attachedItems: readonly RenderItem[] = compatibility ? [...(compatibility.source.collectRenderItems?.() ?? compatibility.source.renderItems ?? EMPTY_RENDER_ITEMS)] : EMPTY_RENDER_ITEMS;
+  const items: RenderItem[] = attachedItems.length > 0 ? [...attachedItems] : [];
   const queryItems = new Map<AuraRuntimeNodeHandle, RenderItem[]>();
   const queryItemsFor = (node: AuraModelNode | AuraPrimitiveNode): RenderItem[] | undefined => {
     const runtimeId = node.runtime?.id;
@@ -899,41 +990,46 @@ function createProductionRuntimeRendererInputOwned(
       runtimeWarnings.add(`INSTANCES_EMPTY: instances.model "${currentNode.name ?? currentNode.asset.id}" has no instances this frame; nothing is drawn.`);
       continue;
     }
-    const actorMatrix = (): number[] => {
+    const actorMatrix = (): Float32Array => {
       parentedActor = actorHandle ? runtimeNodeParentedTransform(actorHandle) : undefined;
       const actorBounds = productionActorModelBounds(currentNode.asset, entry.actor);
       const actorNormalize = shouldNormalizeModelNode(currentNode);
       if (parentedActor) {
-        return [...parentedModelMatrix(withParentedLocalTransform(currentNode, parentedActor), actorBounds, actorNormalize, time, parentedActor.parentWorldMatrix)];
+        return parentedModelMatrix(withParentedLocalTransform(currentNode, parentedActor), actorBounds, actorNormalize, time, parentedActor.parentWorldMatrix);
       }
       if (staticActorParent && actorPivoted) {
-        return [...parentedModelMatrix(withStaticLocalTransform(currentNode, staticActorParent.source), actorBounds, actorNormalize, time, staticActorParent.parentWorldMatrix)];
+        return parentedModelMatrix(withStaticLocalTransform(currentNode, staticActorParent.source), actorBounds, actorNormalize, time, staticActorParent.parentWorldMatrix);
       }
       if (currentNode.instances && actorPivoted) {
-        return [...createModelMatrixV2(currentNode, actorBounds, actorNormalize, time, new Float32Array(16))];
+        return createModelMatrixV2(currentNode, actorBounds, actorNormalize, time, new Float32Array(16));
       }
-      return [...(prd01ModelMatrixCache?.modelMatrix(currentNode, actorBounds, actorNormalize, time) ?? createModelMatrix(currentNode, actorBounds, actorNormalize, time))];
+      const raw = prd01ModelMatrixCache?.modelMatrix(currentNode, actorBounds, actorNormalize, time) ?? createModelMatrix(currentNode, actorBounds, actorNormalize, time);
+      const out = new Float32Array(16);
+      for (let i = 0; i < 16; i += 1) out[i] = raw[i]!;
+      return out;
     };
     let modelMatrix = actorMatrix();
     // T3.7 — spec-level root motion on a node without a runtime handle folds its
     // accumulated offset/yaw into the model matrix (no-op when unset).
-    applySpecRootMotionTransform(entry, modelMatrix);
+    if (entry.rootMotionYaw || entry.rootMotionOffset) {
+      applySpecRootMotionTransform(entry, modelMatrix as unknown as number[]);
+    }
     // The foot-planting post-pass solves in the same world space this matrix draws into;
     // refresh its matrix before the clip plays so the solve uses this frame, not the last.
-    applyProductionActorFootPlanting(entry, currentState.animationBinding, modelMatrix, runtimeWarnings, degrade);
+    applyProductionActorFootPlanting(entry, currentState.animationBinding, modelMatrix as unknown as readonly number[], runtimeWarnings, degrade);
     if (currentState.animationPose) {
       // Overlay poses evaluate the clip first and write their bones on top, so
       // omitted bones keep the clip's motion (route pose after clip evaluation
       // — the structural fix for poses being overwritten by later clip eval).
       const overlay = currentState.animationPose.mode === "overlay";
       if (overlay) {
-        applyProductionActorAnimation(entry, currentNode, currentState.animationBinding, time, runtimeWarnings, modelMatrix, () => {
+        applyProductionActorAnimation(entry, currentNode, currentState.animationBinding, time, runtimeWarnings, modelMatrix as unknown as readonly number[], () => {
           currentState = resolveProductionActorRuntimeState(entry, runtimeNodes);
           currentNode = currentState.node;
           actorPivoted = assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null, entry.actor);
           modelMatrix = actorMatrix();
-          applySpecRootMotionTransform(entry, modelMatrix);
-          applyProductionActorFootPlanting(entry, currentState.animationBinding, modelMatrix, runtimeWarnings, degrade);
+          if (entry.rootMotionYaw || entry.rootMotionOffset) applySpecRootMotionTransform(entry, modelMatrix as unknown as number[]);
+          applyProductionActorFootPlanting(entry, currentState.animationBinding, modelMatrix as unknown as readonly number[], runtimeWarnings, degrade);
         }, runtimeNodes);
       }
       try {
@@ -943,19 +1039,19 @@ function createProductionRuntimeRendererInputOwned(
         if (degrade) degrade({ code: "pose-apply-failed", nodeId: entry.actor.id, message: `Typed GLB actor "${entry.actor.id}" failed to apply bound pose: ${productionRenderErrorMessage(error)}`, cause: error });
         else runtimeWarnings.add(`Typed GLB actor "${entry.actor.id}" failed to apply bound pose: ${productionRenderErrorMessage(error)}`);
       }
-    } else applyProductionActorAnimation(entry, currentNode, currentState.animationBinding, time, runtimeWarnings, modelMatrix, () => {
+    } else applyProductionActorAnimation(entry, currentNode, currentState.animationBinding, time, runtimeWarnings, modelMatrix as unknown as readonly number[], () => {
       currentState = resolveProductionActorRuntimeState(entry, runtimeNodes);
       currentNode = currentState.node;
       actorPivoted = assertFramePivotSupported(entry.node, runtimeNodes, cache.modelMatrix === null, entry.actor);
       modelMatrix = actorMatrix();
-      applySpecRootMotionTransform(entry, modelMatrix);
-      applyProductionActorFootPlanting(entry, currentState.animationBinding, modelMatrix, runtimeWarnings, degrade);
+      if (entry.rootMotionYaw || entry.rootMotionOffset) applySpecRootMotionTransform(entry, modelMatrix as unknown as number[]);
+      applyProductionActorFootPlanting(entry, currentState.animationBinding, modelMatrix as unknown as readonly number[], runtimeWarnings, degrade);
     }, runtimeNodes);
     // Bone attachments resolve against the just-applied pose: current-frame
     // bone world matrices, before this or any later entry collects render items.
     resolveActorBoneAttachments(entry.actor.id, modelMatrix, runtimeNodes, entry.actor);
     // helpers.skeletonOf reads the same final pose (compiler/liveLines.ts); free when nothing listens.
-    publishActorPose(runtimeNodes, entry.actor, modelMatrix);
+    publishActorPose(runtimeNodes, entry.actor, modelMatrix as unknown as readonly number[]);
     applyProductionActorMorphTargets(entry, currentState.morphTargets, runtimeWarnings, degrade);
     // Wrinkle detail (E1 face-rig demo): resolve morph weights through the model's hook.
     // Absent hook (or empty weights) resolves to 0 = today's rendering exactly.
@@ -1038,43 +1134,64 @@ function createProductionRuntimeRendererInputOwned(
     // The live material rides on the runtime snapshot this frame already took.
     const bloomMaterial = currentState.runtimeMaterial ?? currentNode.material;
     const actorClipping = getMaterialClipping(bloomMaterial);
-    const submittedActorItems = actorItems.map((item, itemIndex) => {
-      const nativeMatrices = modelInstanceAttach.instanceTransforms;
+    const drawState = drawStateOf(entry.node);
+    const actorSurfaceOutputs = surfaceOutputs(bloomMaterial);
+    const isDepthPreviewMaterial = bloomMaterial?.kind === "depth-preview";
+    const nativeMatrices = modelInstanceAttach.instanceTransforms;
+    const nativeColors = modelInstanceAttach.instanceColors;
+    const bloomWeight = bloomMaterial?.bloom;
+    const cubeCameraEnvMap = bloomMaterial?.envMap?.cubeCamera;
+    const frustumCulled = modelInstances && actorPivoted ? false : currentNode.frustumCulled;
+    const submittedActorItems: RenderItem[] = new Array(actorItems.length);
+    for (let itemIndex = 0; itemIndex < actorItems.length; itemIndex += 1) {
+      const item = actorItems[itemIndex]!;
       const localItem = localActorItems?.[itemIndex];
       if (nativeMatrices && !localItem) throw new Error("Instanced GLB mesh collection changed within one frame");
-      return withAdvancedLightingOrigin({ ...item, label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`, castShadow: currentNode.castShadow,
+      const next: Record<string, unknown> = {
+        ...item,
+        label: `actor-${actorIndex}:mesh-${itemIndex}:${item.label ?? "mesh"}`,
+        castShadow: currentNode.castShadow,
         diagnosticNodeId: currentNode.runtime?.id,
         diagnosticMaterialName: item.material && ("baseMaterial" in item.material ? item.material.baseMaterial : item.material).name,
         receiveShadow: currentNode.receiveShadow,
-        ...drawStateOf(entry.node),
-        ...(bloomMaterial?.kind === "depth-preview" && item.material instanceof PortableShaderMaterial
-          ? {} : surfaceOutputs(bloomMaterial)),
-        ...(actorClipping ? { materialClipping: actorClipping } : {}),
-        ...(bloomMaterial?.bloom === undefined ? {} : { bloomWeight: bloomMaterial.bloom }),
-        // 6.0: a GLB material override (`model(asset, { material: material.pbr({ envMap: { cubeCamera } }) })`, or a
-        // runtime material) reflects its cube-camera probe like a code-built primitive does; it was primitives only.
-        ...(bloomMaterial?.envMap?.cubeCamera ? { cubeCameraEnvMap: bloomMaterial.envMap.cubeCamera } : {}),
-        // threejs-parity L7/SG-09: spec parity fields (see primitive path below).
-        renderOrder: currentNode.renderOrder, frustumCulled: modelInstances && actorPivoted ? false : currentNode.frustumCulled,
-        layerMask: currentNode.layers, userData: currentNode.userData,
-        ...modelInstanceAttach,
-        ...(nativeMatrices && localItem ? {
-          modelMatrix: identityMat4(),
-          instanceTransforms: composeModelInstanceMatrices(nativeMatrices, localItem.modelMatrix ?? identityMat4())
-        } : {}) }, currentNode);
-    });
+        ...drawState,
+        renderOrder: currentNode.renderOrder,
+        frustumCulled,
+        layerMask: currentNode.layers,
+        userData: currentNode.userData
+      };
+      if (!(isDepthPreviewMaterial && item.material instanceof PortableShaderMaterial)) {
+        Object.assign(next, actorSurfaceOutputs);
+      }
+      if (actorClipping) next.materialClipping = actorClipping;
+      if (bloomWeight !== undefined) next.bloomWeight = bloomWeight;
+      if (cubeCameraEnvMap) next.cubeCameraEnvMap = cubeCameraEnvMap;
+      if (nativeMatrices) next.instanceTransforms = nativeMatrices;
+      if (nativeColors) next.instanceColors = nativeColors;
+      if (nativeMatrices && localItem) {
+        next.modelMatrix = identityMat4();
+        next.instanceTransforms = composeModelInstanceMatrices(nativeMatrices, localItem.modelMatrix ?? identityMat4());
+      }
+      const identified = withAdvancedLightingOrigin(next as unknown as RenderItem, currentNode);
+      submittedActorItems[itemIndex] = identified;
+      items.push(identified);
+      actorQueryItems?.push(identified);
+    }
     textureResidency?.observeActor(entry.actor, submittedActorItems, cameraPosition);
-    items.push(...submittedActorItems);
-    actorQueryItems?.push(...submittedActorItems);
     // Evidence follows the exact submitted instances and model matrices.
     attachProductionActorEvidence(currentNode, entry.actor, submittedActorItems, runtimeNodes);
   }
   textureResidency?.endFrame();
   // G1 SDF occlusion test, built once per frame only when SDF quads exist
   // (same cost argument as WS-2.7: one bbox per node, negligible beside render).
-  const sdfEntries = primitiveEntries.filter((entry) =>
-    entry.resources.some((resource) => resource.sdfText !== null));
-  const sdfOcclusionTest = sdfEntries.length > 0
+  let hasSdfEntries = false;
+  for (let i = 0; i < primitiveEntries.length && !hasSdfEntries; i += 1) {
+    const resources = primitiveEntries[i]!.resources;
+    for (let j = 0; j < resources.length; j += 1) {
+      if (resources[j]!.sdfText !== null) { hasSdfEntries = true; break; }
+    }
+  }
+  const sdfOcclusionTest = hasSdfEntries
     ? createSceneLabelOcclusionTest(snapshot, cameraPosition, runtimeNodes)
     : undefined;
   for (const [primitiveIndex, entry] of primitiveEntries.entries()) {
@@ -1102,10 +1219,10 @@ function createProductionRuntimeRendererInputOwned(
       ? [cameraPosition[0] - worldPosition[0] + nodePosition[0], cameraPosition[1] - worldPosition[1] + nodePosition[1], cameraPosition[2] - worldPosition[2] + nodePosition[2]]
       : cameraPosition;
     const resource = selectProductionPrimitiveResource(entry, currentState.node, lodPosition, (htmlCanvas ? getRootPerformanceQuality(htmlCanvas)?.lodBias : undefined) ?? 1);
-    if (resource.sdfText && !glyphReleases.has(resource) && isBuiltinGlyphResource(resource)) {
+    if (resource.sdfText && !glyphReleases?.has(resource) && isBuiltinGlyphResource(resource)) {
       const release = retainBuiltinGlyphResource(resource);
       if (!release) throw new Error("Built-in glyph resource was retired during frame construction");
-      glyphReleases.set(resource, release);
+      (glyphReleases ??= new Map()).set(resource, release);
     }
     if (resource.sdfText && resource.texturedMaterial) {
       // G1 per-frame SDF opacity: LOD fade from the live camera distance
@@ -1201,24 +1318,45 @@ function createProductionRuntimeRendererInputOwned(
     items.push(identifiedItem);
     primitiveQueryItems?.push(identifiedItem);
   }
-  const unsupportedTemporal = items.find(item => {
-    const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
-    // The v2 object motion pass handles instances and current/previous deformation.
-    const legacyOnly = authoredPostContextFor(canvas)?.flags.post !== true;
-    return Boolean((legacyOnly && (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length)) ||
-      item.geometry.topology !== "triangles" || base?.renderState.blend);
-  });
-  const temporalRequested = getFlatSnapshotNodes().some(node => node.kind === "effect" && (node.effect === "motion-blur" || (node.effect === "anti-alias" && node.mode === "taa")));
-  for (const warning of runtimeWarnings) if (warning.startsWith("TEMPORAL_UNSUPPORTED_GEOMETRY:")) runtimeWarnings.delete(warning);
-  if (temporalRequested && unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires supported opaque triangle motion`);
+  const postFlagOn = authoredPostContextFor(canvas)?.flags.post === true;
+  const directPath = isDirectRenderPath(canvas);
+  const temporalRequested = cache.temporalRequested ?? false;
+  let unsupportedTemporalChecked = false;
+  let unsupportedTemporalValue: RenderItem | undefined;
+  const getUnsupportedTemporal = (): RenderItem | undefined => {
+    if (unsupportedTemporalChecked) return unsupportedTemporalValue;
+    unsupportedTemporalChecked = true;
+    const legacyOnly = !postFlagOn;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i]!;
+      const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
+      if ((legacyOnly && (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length)) ||
+        item.geometry.topology !== "triangles" || base?.renderState.blend) {
+        unsupportedTemporalValue = item;
+        break;
+      }
+    }
+    return unsupportedTemporalValue;
+  };
+  if (runtimeWarnings.size > 0) {
+    for (const warning of runtimeWarnings) if (warning.startsWith("TEMPORAL_UNSUPPORTED_GEOMETRY:")) runtimeWarnings.delete(warning);
+  }
+  if (temporalRequested) {
+    const unsupportedTemporal = getUnsupportedTemporal();
+    if (unsupportedTemporal) runtimeWarnings.add(`TEMPORAL_UNSUPPORTED_GEOMETRY: ${unsupportedTemporal.label}; requires supported opaque triangle motion`);
+  }
   // PRD-03 Phase 4: under flag-on a compatibility-injected postprocess chain is
   // a legacy catalog — warn and drop it; the v2 builder is the single chain.
   const injectedPostprocess = compatibility?.source.postprocess;
-  const postFlagOn = authoredPostContextFor(canvas)?.flags.post === true;
   if (injectedPostprocess && postFlagOn) {
     runtimeWarnings.add("POST_LEGACY_POSTPROCESS: compatibility source.postprocess dropped on the v2 post chain (POST_POSTPROCESSES_MIGRATED)");
   }
-  const frameLights = composeEmbeddedLights(collectedLights, embeddedLights, [...(compatibility?.source.collectedLights ?? [])], replaceLights);
+  const frameLights = composeEmbeddedLights(
+    collectedLights,
+    embeddedLights,
+    compatibility?.source.collectedLights ? [...compatibility.source.collectedLights] : EMPTY_COLLECTED_LIGHTS,
+    replaceLights
+  );
   const buildPostprocess = () => {
     const prevTime = cache.lastFrameTime;
     // A second build at the same timestamp (a re-render without a clock advance) has no elapsed time; the temporal
@@ -1226,13 +1364,13 @@ function createProductionRuntimeRendererInputOwned(
     const elapsed = prevTime === undefined ? 0 : time - prevTime;
     const frameTime = elapsed > 0 ? Math.min(1, elapsed) : 1 / 60;
     cache.lastFrameTime = time;
-    return createProductionRuntimePostprocess(snapshot, frameLights, canvas.width, canvas.height, !unsupportedTemporal, {
+    return createProductionRuntimePostprocess(snapshot, frameLights, canvas.width, canvas.height, !getUnsupportedTemporal(), {
       canvas, frameTime, ...(temporalSceneIdentity ? { temporalSceneIdentity } : {})
     });
   };
   // Direct path (quality "auto", no authored post/HDR/transmission): no postprocess object at all, so the
   // renderer draws straight into the canvas instead of an HDR target plus a tone-mapping present pass.
-  let builtPostprocess = isDirectRenderPath(canvas) ? undefined : (postFlagOn ? undefined : injectedPostprocess) ?? buildPostprocess();
+  let builtPostprocess = directPath ? undefined : (postFlagOn ? undefined : injectedPostprocess) ?? buildPostprocess();
   // Non-primitive/model producers do not carry this signal through the
   // production bridge. Preserve their request even on the legacy post route,
   // including live material updates, so the renderer reports its fallback.
@@ -1311,14 +1449,16 @@ function createProductionRuntimeRendererInputOwned(
     metadata: includeRootSourceMetadata(createProductionRuntimeMetadata(actorEntries, primitiveEntries), attachedItems)
   };
   if (compatibility) Object.defineProperty(result, rootRenderSourceFrame, { value: compatibility, enumerable: true });
-  if (glyphReleases.size) {
+  if (glyphReleases && glyphReleases.size) {
     builtinGlyphFrames.set(source, { refs: 1, ownerReleased: false, releases: [...glyphReleases.values()] });
   }
   return result;
   } catch (error) {
     const failures: unknown[] = [];
-    for (const release of glyphReleases.values()) {
-      try { release(); } catch (cleanupError) { failures.push(cleanupError); }
+    if (glyphReleases) {
+      for (const release of glyphReleases.values()) {
+        try { release(); } catch (cleanupError) { failures.push(cleanupError); }
+      }
     }
     if (failures.length) throw new AggregateError([error, ...failures], "Frame construction and built-in glyph cleanup failed");
     throw error;

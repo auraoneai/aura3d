@@ -76,6 +76,7 @@ export function withFixedDirectionalDepthBatch(
       key.alphaTest || key.alphaHash || item.skinning || key.morphTargets ||
       item.geometry.topology !== "triangles" ||
       item.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance") ||
+      item.geometry.vertexBuffer.format.attributes.some((attribute) => attribute.shaderLocation >= 8 && attribute.shaderLocation <= 11) ||
       depthFeatures.some((feature) => key.features[feature.id] !== undefined && feature.hooks.includes("vertex:deform")) ||
       !denseDepthDrawsEnabled()) return key;
   return { ...key, features: { ...key.features, "prd02.depthInstanceAttr": 1 } };

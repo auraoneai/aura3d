@@ -541,10 +541,11 @@ export interface EnvironmentProbeLoaderOptions {
 }
 
 /**
- * Resolve a sibling embedded preset loader without static bundler edges so minimal
- * scenes never emit `neutralEmbeddedLoader` (91 KB gz) or `softboxEmbedded` (170 KB gz).
- * Registered loaders in `embeddedRegistry.ts` take precedence; otherwise a runtime URL
- * lookup attempts to load the sibling loader module before falling back to preset fetch.
+ * Resolve an embedded preset probe (`neutral` or `softbox`) lazily on demand.
+ * Registered loaders in `embeddedRegistry.ts` take precedence; otherwise a
+ * bundler-visible dynamic sibling import splits the embedded HDRI payload into
+ * its own async chunk so minimal scenes never pay for it at startup while
+ * Vite/esbuild browser apps resolve the chunk without 404ing `/aura-environments`.
  */
 async function tryLoadEmbeddedPresetProbe(
   preset: EmbeddedEnvironmentPresetName,
@@ -556,40 +557,36 @@ async function tryLoadEmbeddedPresetProbe(
     if (signal?.aborted) throw presetAbortReason(signal);
     return registered();
   }
-  const baseUrl = import.meta.url;
-  if (!baseUrl) return undefined;
-  const ext = baseUrl.endsWith(".ts") ? ".ts" : ".js";
-  const file = preset === "neutral" ? `./neutralEmbeddedLoader${ext}` : `./softboxEmbeddedLoader${ext}`;
-  const exportName = preset === "neutral" ? "loadEmbeddedNeutralProbe" : "loadEmbeddedSoftboxProbe";
-  let moduleUrl: string;
+  let loaderModule: Promise<
+    typeof import("./neutralEmbeddedLoader.js") | typeof import("./softboxEmbeddedLoader.js")
+  >;
   try {
-    moduleUrl = new URL(file, baseUrl).href;
+    loaderModule = preset === "neutral"
+      ? import("./neutralEmbeddedLoader.js")
+      : import("./softboxEmbeddedLoader.js");
   } catch {
     return undefined;
   }
-  let loaderModule: Promise<Record<string, unknown>>;
-  try {
-    loaderModule = import(/* @vite-ignore */ moduleUrl) as Promise<Record<string, unknown>>;
-  } catch {
-    return undefined;
-  }
-  // Suppress unhandled rejection if the signal aborts or the sibling chunk is absent in a tree-shaken bundle.
+  // Suppress unhandled rejection if the signal aborts or the sibling chunk is absent in a custom bundle.
   void loaderModule.catch(() => undefined);
   await awaitPresetOperation(whenFirstFramePresented(), signal);
   if (signal?.aborted) throw presetAbortReason(signal);
-  let loaded: Record<string, unknown>;
+  let loaded: typeof import("./neutralEmbeddedLoader.js") | typeof import("./softboxEmbeddedLoader.js");
   try {
     loaded = await awaitPresetOperation(loaderModule, signal);
   } catch (error) {
     if (signal?.aborted) throw presetAbortReason(signal);
-    // In a bundled browser app without embedded chunks, fall back to `/aura-environments/<preset>`.
+    // In a custom bundle without embedded chunks, fall back to `/aura-environments/<preset>`.
     void error;
     return undefined;
   }
   if (signal?.aborted) throw presetAbortReason(signal);
-  const fn = loaded[exportName];
-  if (typeof fn !== "function") return undefined;
-  return (fn as () => Promise<EnvironmentProbe>)();
+  if (preset === "neutral") {
+    const fn = (loaded as Partial<typeof import("./neutralEmbeddedLoader.js")>).loadEmbeddedNeutralProbe;
+    return typeof fn === "function" ? fn() : undefined;
+  }
+  const fn = (loaded as Partial<typeof import("./softboxEmbeddedLoader.js")>).loadEmbeddedSoftboxProbe;
+  return typeof fn === "function" ? fn() : undefined;
 }
 
 export function defaultProbeLoader(

@@ -291,6 +291,6 @@ export { clips, materials } from "./fullSurface.js";
 export { probes, lighting } from "./fullSurface.js";
 
 export { defineModelViewer } from "./fullSurface.js";
-export { defineStage } from "./fullSurface.js";
+export { defineStage } from "./defineStage.js";
 
 export { rippleMaterial, skyDomeMaterial } from "./fullSurface.js";

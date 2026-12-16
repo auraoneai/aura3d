@@ -412,23 +412,29 @@ export class LiveAtmosphere {
   /** Per-frame: refresh handle visibility for tracked fog + volume nodes. */
   updateFogVisibility(app: AtmosphereNodeAccess): void {
     if (this.disposed) return;
+    if (this.fogNodes.length === 0 && this.fogVolumeNodes.length === 0) return;
     let changed = false;
-    for (const node of [...this.fogNodes, ...this.fogVolumeNodes]) {
-      const state = this.fogStates.get(node as object);
-      if (!state) continue;
-      const runtimeId = (node as { runtime?: { id?: string } }).runtime?.id;
-      let visible: boolean;
-      const runtime = app.nodes?.atmosphereNodeState?.(node);
-      if (runtime) {
-        visible = runtime.visible;
-      } else if (typeof runtimeId === "string" && app.nodes) {
-        const handle = app.nodes.get(runtimeId);
-        visible = handle?.visible !== false;
-      } else {
-        visible = true;
+    const syncList = (nodes: readonly EffectNodeLike[]): void => {
+      for (let i = 0; i < nodes.length; i += 1) {
+        const node = nodes[i]!;
+        const state = this.fogStates.get(node as object);
+        if (!state) continue;
+        const runtimeId = (node as { runtime?: { id?: string } }).runtime?.id;
+        let visible: boolean;
+        const runtime = app.nodes?.atmosphereNodeState?.(node);
+        if (runtime) {
+          visible = runtime.visible;
+        } else if (typeof runtimeId === "string" && app.nodes) {
+          const handle = app.nodes.get(runtimeId);
+          visible = handle?.visible !== false;
+        } else {
+          visible = true;
+        }
+        if (state.visible !== visible) { state.visible = visible; changed = true; }
       }
-      if (state.visible !== visible) { state.visible = visible; changed = true; }
-    }
+    };
+    syncList(this.fogNodes);
+    syncList(this.fogVolumeNodes);
     if (changed) this.renderChanged();
   }
 
@@ -694,6 +700,18 @@ export class LiveAtmosphere {
   renderSnapshot(app?: AtmosphereNodeAccess): AtmosphereRenderSnapshot | null {
     if (this.disposed || this.renderUpdateDepth > 0) return null;
     if (!Number.isFinite(this.wetness)) throw new Error("PRD07_ATMOSPHERE_NUMBER_INVALID");
+    if (
+      this.lastRenderSnapshot !== null &&
+      this.lastRenderSnapshot.revision === this.renderRevision &&
+      this.fog === null &&
+      this.fogTransition === null &&
+      this.fogNodes.length === 0 &&
+      this.fogVolumeNodes.length === 0 &&
+      this.sky === null &&
+      this.wetness === 0
+    ) {
+      return this.lastRenderSnapshot;
+    }
     const fog = copyRenderFog(this.resolveFog());
     const skyForFog = copySkyForFog(this.sky);
     const volumes = Object.freeze(this.fogVolumes(app).map((volume): AtmosphereRenderVolume => {

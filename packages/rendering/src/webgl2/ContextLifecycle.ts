@@ -421,6 +421,21 @@ export class WebGL2ContextLifecycle {
 
   endFrame(): void {
     this.assertFrame();
+    const gl = this.host.gl;
+    if (typeof gl?.bindFramebuffer === "function") {
+      const defaultFramebuffer = this.defaultFramebuffer();
+      // Always unbind both DRAW_FRAMEBUFFER and READ_FRAMEBUFFER back to the default/external
+      // framebuffer at frame end so external callers (e.g. gl.readPixels) never see a leaked
+      // offscreen or multisample FBO on READ_FRAMEBUFFER (GL_INVALID_OPERATION on Metal ANGLE).
+      const boundViaCache = this.host.stateCache?.bindFramebuffer(
+        gl.FRAMEBUFFER,
+        defaultFramebuffer,
+        () => gl.bindFramebuffer(gl.FRAMEBUFFER, defaultFramebuffer)
+      );
+      if (!boundViaCache) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, defaultFramebuffer);
+      }
+    }
     this.frameActive = false;
     if (this.shouldReadFrameError()) this.lastError = this.readError();
   }

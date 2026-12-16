@@ -1,11 +1,52 @@
 import type { createAuraApp as createApp } from "../agent-api/app/createAuraApp.js";
+import { AuraNodeBuilder } from "../agent-api/nodes/builder.js";
 import { camera } from "../agent-api/nodes/camera.js";
-import { lights } from "../agent-api/nodes/lights.js";
-import { material } from "../agent-api/nodes/material.js";
+import { material } from "../agent-api/nodes/materialTslBridge.js";
+import { ignoredOptionsNote } from "../agent-api/nodes/optionDiagnostics.js";
 import { primitive } from "../agent-api/nodes/primitives.js";
 import { scene } from "../agent-api/nodes/scene.js";
-import type { AuraAppTarget, AuraBuiltinPrimitive, AuraVec3 } from "../agent-api/nodes/types.js";
+import { assertPureAuraColorOption } from "../agent-api/sceneMathCore.js";
+import type { AuraAppTarget, AuraBuiltinPrimitive, AuraLightNode, AuraVec3 } from "../agent-api/nodes/types.js";
 import type { StageOptions, MountedStage } from "./defineStage.js";
+
+const AMBIENT_KEYS = ["name", "intensity", "color"] as const;
+const DIRECTIONAL_KEYS = ["name", "position", "targetHandle", "target", "intensity", "color", "shadow", "castShadow"] as const;
+
+function buildAmbientLight(intensity: number): AuraNodeBuilder<AuraLightNode> {
+  const options = { intensity };
+  return new AuraNodeBuilder<AuraLightNode>({
+    kind: "light",
+    light: "ambient",
+    ...ignoredOptionsNote("lights.ambient", options, AMBIENT_KEYS),
+    name: undefined,
+    intensity: options.intensity ?? 0.28,
+    color: "#ffffff"
+  });
+}
+
+function buildDirectionalLight(options: NonNullable<StageOptions["directional"]>): AuraNodeBuilder<AuraLightNode> {
+  assertPureAuraColorOption(options.color, "lights.directional({ color })");
+  let targetHandlePart: Pick<AuraLightNode, "targetHandle"> = {};
+  if (options.targetHandle !== undefined) {
+    if (options.target !== undefined) throw new TypeError("Specify either target or targetHandle.");
+    const id = options.targetHandle?.id;
+    if (typeof id !== "string" || !id.trim()) throw new TypeError("A light targetHandle requires a runtime id.");
+    targetHandlePart = { targetHandle: { id } };
+  }
+  const shadow = options.shadow !== undefined ? options.shadow : options.castShadow === true ? true : undefined;
+  return new AuraNodeBuilder<AuraLightNode>({
+    kind: "light",
+    light: "directional",
+    ...targetHandlePart,
+    ...ignoredOptionsNote("lights.directional", options, DIRECTIONAL_KEYS),
+    name: options.name,
+    position: options.position ?? [3, 4, 3],
+    ...(options.target !== undefined ? { target: options.target } : {}),
+    intensity: options.intensity ?? 1.5,
+    color: options.color ?? "#ffffff",
+    shadow
+  });
+}
 
 // An isolated convex primitive has no contact pairs or concave recesses.
 // The built-in colour material is non-metallic with roughness 0.55. Keep
@@ -37,8 +78,8 @@ export function defineStageWithApp(createAuraApp: typeof createApp, options: Sta
     const world = scene();
     if (options.background !== undefined) world.background(options.background);
     if (options.camera !== undefined) world.camera(camera.perspective(options.camera));
-    if (options.ambient !== undefined) world.add(lights.ambient({ intensity: options.ambient }));
-    if (options.directional !== undefined) world.add(lights.directional(options.directional));
+    if (options.ambient !== undefined) world.add(buildAmbientLight(options.ambient));
+    if (options.directional !== undefined) world.add(buildDirectionalLight(options.directional));
     const moving: { id: string; spin: AuraVec3; rotation: AuraVec3 }[] = [];
     for (const [id, { shape, color, spin, ...settings }] of Object.entries(options.objects)) {
       if (!id.trim()) throw new TypeError("Stage objects require a nonempty runtime ID");

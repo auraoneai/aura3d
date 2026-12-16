@@ -23,7 +23,7 @@ import { createProductionRuntimePostprocess } from "./postprocess.js";
 import { PortableShaderMaterial, Renderer, RenderDeviceError, webGL2MaxTextureSize, bindShaderFailureStore, shaderFailureStoreFor, subscribeProgramReadiness, runtimeQualityStateFor, type RendererOptions, type ProductionRendererFeature, type ProductionRendererInput, type RenderDeviceDiagnostics, type RenderItem } from "@aura3d/rendering";
 import { rendererFeatureReport, rendererInteractiveFeatureReport, validateProductionRendererInput } from "../rendererReports.js";
 import { normalizeTextureBudgetBytes, normalizeTextureBudgetPolicy, resolveBackendOptions, resolveDrawingPathOptions, resolvePhotometricProfilesOption, resolveProjectedSpotImagesOption, type ResolvedBackendOptions } from "../app/rendererOptions.js";
-import { createProductionRuntimeEnvironment, environmentKnobKey } from "./environment.js";
+import { createProductionRuntimeEnvironment, environmentKnobKey, runtimeEnvironmentIntensity, runtimeEnvironmentNode, runtimeEnvironmentRotation, runtimeEnvironmentTransition } from "./environment.js";
 import { contactShadowKeyWarning } from "./contactShadowKey.js";
 import { createProductionRuntimePrimitiveEntries, observePrimitiveMaterial, primitiveMaterialAppliedRevision, upgradeProductionEnvironmentHdri } from "./primitives.js";
 import { qrPrimitiveGeometryOptions } from "./geometry.js";
@@ -34,7 +34,7 @@ import { rootSdfFontAtlas } from "../nodes/text3d.js";
 import { flattenNodesWithLineWorldMatrices, modelMatrixFor, parentTransformOf } from "./sceneGraph.js";
 import { createModelMatrixCache } from "../sceneGraph.js";
 import { updateRuntimePhotometricLights } from "./lights.js";
-import { runtimeMaterialRevision, type RuntimeMaterialChange } from "../app/runtimeNodes.js";
+import { runtimeMaterialRevision, runtimeNodeHandleForSceneNode, setRuntimeQueryRenderItems, type RuntimeMaterialChange } from "../app/runtimeNodes.js";
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
 import { qrCoreGeneratorOn } from "@aura3d/rendering";
@@ -97,6 +97,39 @@ function sceneHasCustomMaterial(nodes: readonly AuraSceneNode[]): boolean {
 
 const PARITY_SURFACE_KINDS: ReadonlySet<string> = new Set(["cube-camera", "surface", "camera-array", "camera-stereo"]);
 const LENS_FLARE_KINDS: ReadonlySet<string> = new Set(["lensflare"]);
+
+function sceneHasDynamicProfileOrTargetLights(
+  nodes: readonly AuraSceneNode[],
+  lights: readonly { readonly photometricProfile?: unknown; readonly projectedImage?: unknown }[]
+): boolean {
+  for (let i = 0; i < lights.length; i += 1) {
+    const light = lights[i]!;
+    if (light.photometricProfile !== undefined || light.projectedImage !== undefined) return true;
+  }
+  const visit = (list: readonly AuraSceneNode[]): boolean => {
+    for (let i = 0; i < list.length; i += 1) {
+      const node = list[i]!;
+      if (node.kind === "light") {
+        const l = node as unknown as Record<string, unknown>;
+        if (
+          l["targetHandle"] !== undefined ||
+          l["photometricProfile"] !== undefined ||
+          l["profile"] !== undefined ||
+          l["ies"] !== undefined ||
+          l["projectedImage"] !== undefined ||
+          l["projection"] !== undefined ||
+          l["cookie"] !== undefined
+        ) {
+          return true;
+        }
+      } else if (node.kind === "group" && Array.isArray(node.children) && visit(node.children)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return visit(nodes);
+}
 
 type CustomTexturesModule = typeof import("./customTextures.js");
 
@@ -1605,6 +1638,7 @@ export async function createProductionRuntimeSceneRenderer(
       readonly drawList: RetainedSceneDrawList;
       readonly sourceItemsRef: RenderItem[] | null;
       readonly hasCombinedCarriers: boolean;
+      readonly hasTrackedDynamicPrimitives: boolean;
       readonly cameraPositionTuple: [number, number, number];
       readonly canvasWidth: number;
       readonly canvasHeight: number;
@@ -1622,6 +1656,7 @@ export async function createProductionRuntimeSceneRenderer(
       readonly cameraFar: number | undefined;
       readonly cameraZoom: number | undefined;
       readonly cameraKind: string | undefined;
+      readonly cameraLayers: number | undefined;
       readonly cameraUpX: number;
       readonly cameraUpY: number;
       readonly cameraUpZ: number;
@@ -1637,6 +1672,17 @@ export async function createProductionRuntimeSceneRenderer(
       readonly vfxOverlayRef: { readonly atmosphere?: unknown; readonly collectedLights?: readonly unknown[] } | undefined;
       readonly lastAtmosphereFeed: unknown;
       readonly vfxLightsFeed: (() => readonly unknown[]) | undefined;
+      readonly envIntensity: number;
+      readonly envRotation: unknown;
+      readonly envNodes: readonly { readonly authored: object; readonly resolved: object }[];
+      readonly probeStatus: string | undefined;
+      readonly probeObj: unknown;
+      readonly probeRequest: string | undefined;
+      readonly shadowUpdateVersion: number;
+      readonly fogRuntimeRef: ReturnType<typeof prd07FogRuntimeState>;
+      readonly fogSpecRef: unknown;
+      readonly fogSkyRef: unknown;
+      readonly fogNeedsCamera: boolean;
     }
 
     let retainedFrameState: RetainedFastFrameState | null = null;
@@ -1646,18 +1692,16 @@ export async function createProductionRuntimeSceneRenderer(
       readonly version?: number;
       readonly clippingVersion?: number;
     }) | undefined;
-    const releaseRetainedSceneSub = retainedSubOwner?.onSceneChange?.(() => {
-      retainedFrameState = null;
-      retainedCache.bumpTopology();
-      retainedCache.clearDrawList();
-    });
+    // Topology changes bump `retainedSubOwner.version` + `liveSceneNodes()` (checked per frame);
+    // material swaps fire `onMaterialChange`; handle transform/visibility/uniform edits bump
+    // `handle.version` and are reconciled in place by `dynamicTransformReader` or detected by
+    // `untrackedHandles` without nuking `retainedFrameState` on every `setPosition`/`setRotation`.
     const releaseRetainedMaterialSub = retainedSubOwner?.onMaterialChange?.(() => {
       retainedFrameState = null;
       retainedCache.bumpMaterial();
       retainedCache.clearDrawList();
     });
     const releaseRetainedSubscriptions = (): void => {
-      releaseRetainedSceneSub?.();
       releaseRetainedMaterialSub?.();
     };
 
@@ -1824,6 +1868,15 @@ export async function createProductionRuntimeSceneRenderer(
       }
     };
 
+    const isPrimitiveStaticRetainable = (entry: ProductionRuntimePrimitiveEntry): boolean => {
+      const node = entry.node;
+      if (node.animation || node.lod || node.lookAt) return false;
+      for (let i = 0; i < entry.resources.length; i += 1) {
+        if (entry.resources[i]!.sdfText !== null) return false;
+      }
+      return true;
+    };
+
     const tryCaptureRetainedFrame = (
       input: ProductionRendererInput,
       cameraFrame: ReturnType<typeof resolveCameraFrame>
@@ -1839,36 +1892,78 @@ export async function createProductionRuntimeSceneRenderer(
       const vfxLightsFeed = sourceVfx?.lightsFeed;
       if (vfxLightsFeed && vfxLightsFeed().length > 0) return;
       const lastAtmosphereFeed = vfxOverlay?.atmosphere;
-      if (paritySurfacesImpl || lensFlaresImpl || profileLightNodes.length > 0) return;
       const liveNodes = liveSceneNodes();
+      if (paritySurfacesImpl || lensFlaresImpl || sceneHasDynamicProfileOrTargetLights(liveNodes, productionRuntimeLights)) return;
       if (sceneHasNodeKind(liveNodes, PARITY_SURFACE_KINDS) || sceneHasNodeKind(liveNodes, LENS_FLARE_KINDS)) return;
-      if (runtimeShadowUpdateRequest(runtimeNodes)) return;
+      const shadowUpdateReq = runtimeShadowUpdateRequest(runtimeNodes);
+      if (shadowUpdateReq?.targets) return;
+      const shadowUpdateVersion = shadowUpdateReq ? shadowUpdateReq.version : -1;
+
+      const fogRuntimeRef = prd07FogRuntimeState(runtimeOwner);
+      let fogSpecRef: unknown = null;
+      let fogSkyRef: unknown = null;
+      let fogNeedsCamera = false;
+      if (fogRuntimeRef) {
+        const atmoState = fogRuntimeRef.atmosphere.state();
+        if (fogRuntimeRef.atmosphere.resolveFog() !== atmoState.fog) return;
+        fogSpecRef = atmoState.fog ?? null;
+        fogSkyRef = atmoState.sky ?? null;
+        if (fogSpecRef && typeof fogSpecRef === "object") {
+          const fs = fogSpecRef as { readonly color?: unknown; readonly heightFalloff?: unknown };
+          fogNeedsCamera = fs.color === "sky" || (typeof fs.heightFalloff === "number" && fs.heightFalloff !== 0);
+        }
+      }
 
       const post = input.source.postprocess;
       if (typeof post === "object" && post !== null && (post.temporal || (post as { taa?: unknown }).taa || (post as { motionBlur?: unknown }).motionBlur)) {
         return;
       }
 
+      if (runtimeEnvironmentTransition(runtimeNodes) !== undefined) return;
+      const envNodes: { readonly authored: object; readonly resolved: object }[] = [];
+      let capturedProbeStatus: string | undefined;
+      let capturedProbeObj: unknown;
+      let capturedProbeRequest: string | undefined;
+
       if (compiled) {
         const c = compiled as NonNullable<typeof compiled> & {
-          readonly handledNodes?: readonly unknown[];
+          readonly handledNodes?: readonly { readonly node: AuraSceneNode; readonly handler: { readonly update?: unknown } }[];
           readonly splatLeases?: ReadonlyMap<unknown, unknown>;
           readonly volumeLeases?: ReadonlyMap<unknown, unknown>;
           readonly environmentProbeStatus?: string;
+          readonly environmentProbe?: unknown;
+          readonly environmentProbeRequest?: string;
           readonly environmentTransition?: unknown;
-          readonly persistentContributions?: { readonly items: readonly unknown[]; readonly lights: readonly unknown[]; readonly overrides: ReadonlyMap<unknown, unknown> };
           readonly hasOwnedScalarVolumes?: boolean;
         };
         if (
-          (c.handledNodes && c.handledNodes.length > 0) ||
           (c.splatLeases && c.splatLeases.size > 0) ||
           (c.volumeLeases && c.volumeLeases.size > 0) ||
-          c.environmentProbeStatus === "pending" ||
           c.environmentTransition !== undefined ||
-          c.hasOwnedScalarVolumes ||
-          (c.persistentContributions && (c.persistentContributions.items.length > 0 || c.persistentContributions.lights.length > 0 || c.persistentContributions.overrides.size > 0))
+          c.hasOwnedScalarVolumes
         ) {
           return;
+        }
+        capturedProbeStatus = c.environmentProbeStatus;
+        capturedProbeObj = c.environmentProbe;
+        capturedProbeRequest = c.environmentProbeRequest;
+        if (c.handledNodes && c.handledNodes.length > 0) {
+          for (let i = 0; i < c.handledNodes.length; i += 1) {
+            const entry = c.handledNodes[i]!;
+            if (typeof entry.handler.update !== "function") continue;
+            const hNode = entry.node;
+            const hRuntimeId = (hNode as { readonly runtime?: { readonly id?: string } }).runtime?.id;
+            if (hNode.kind === "light") {
+              if (hRuntimeId || runtimeNodeHandleForSceneNode(runtimeNodes, hNode) || parentTransformOf(hNode)) return;
+              continue;
+            }
+            if (hNode.kind === "environment") {
+              if (hRuntimeId) return;
+              envNodes.push({ authored: hNode, resolved: runtimeEnvironmentNode(hNode) });
+              continue;
+            }
+            return;
+          }
         }
       }
 
@@ -1876,7 +1971,6 @@ export async function createProductionRuntimeSceneRenderer(
       for (let i = 0; i < actors.length; i += 1) {
         if (actorHasDynamicPlayback(actors[i]!)) return;
       }
-      const staticOnly = actors.length > 0;
       const primitives = currentPrimitives();
 
       // Inspect submitted items without cloning the backing array if it's already an array.
@@ -1884,51 +1978,52 @@ export async function createProductionRuntimeSceneRenderer(
       const sourceItemsArray = Array.isArray(collectedIterable) ? (collectedIterable as RenderItem[]) : null;
       const submittedItems: readonly RenderItem[] = sourceItemsArray ?? (collectedIterable ? [...collectedIterable] : []);
 
-      // Map primitive entries by index and detect combined carriers / hidden runtime primitives.
+      // Map primitive entries by index and detect combined carriers / static / dynamic primitives.
       const trackedHandleSet = new Set<import("../nodes/types.js").AuraRuntimeNodeHandle>();
       const descriptors: RetainedDrawItemDescriptor[] = [];
       const customTextureRefs: { readonly needsUpdate?: boolean }[] = [];
       let hasCombinedCarriers = false;
+      let hasTrackedDynamicPrimitives = false;
 
-      if (!staticOnly) {
-        const entryByIndex = new Map<number, ProductionRuntimePrimitiveEntry>();
-        for (let i = 0; i < primitives.length; i += 1) entryByIndex.set(i, primitives[i]!);
+      const entryByIndex = new Map<number, ProductionRuntimePrimitiveEntry>();
+      for (let i = 0; i < primitives.length; i += 1) entryByIndex.set(i, primitives[i]!);
 
-        for (let i = 0; i < submittedItems.length; i += 1) {
-          const renderItem = submittedItems[i]!;
-          const label = renderItem.label ?? "";
-          const match = /^primitive-(\d+):/.exec(label);
-          if (!match) {
-            hasCombinedCarriers = true;
-            descriptors.push({
-              nodeId: `static:${i}:${label}`,
-              handleId: i,
-              renderItem,
-              visible: true
-            });
-            continue;
-          }
-          const idx = Number(match[1]);
-          const entry = entryByIndex.get(idx);
-          if (!entry) return;
-          const runtimeId = entry.node.runtime?.id;
-          const handle = runtimeId ? runtimeNodes?.get(runtimeId) : undefined;
-          if (!isPrimitiveEligibleForTransformFastPath(entry, handle)) return;
-          if (handle) trackedHandleSet.add(handle);
-          const refs = collectCustomTextureRefs(entry.node);
-          for (let r = 0; r < refs.length; r += 1) customTextureRefs.push(refs[r]!);
+      for (let i = 0; i < submittedItems.length; i += 1) {
+        const renderItem = submittedItems[i]!;
+        const label = renderItem.label ?? "";
+        const match = /^primitive-(\d+):/.exec(label);
+        if (!match) {
+          if (!/^actor-\d+:/.test(label)) hasCombinedCarriers = true;
+          descriptors.push({
+            nodeId: `static:${i}:${label}`,
+            handleId: i,
+            renderItem,
+            visible: true
+          });
+          continue;
+        }
+        const idx = Number(match[1]);
+        const entry = entryByIndex.get(idx);
+        if (!entry) return;
+        const runtimeId = entry.node.runtime?.id;
+        const handle = runtimeId ? runtimeNodes?.get(runtimeId) : undefined;
+        const refs = collectCustomTextureRefs(entry.node);
+        for (let r = 0; r < refs.length; r += 1) customTextureRefs.push(refs[r]!);
 
-          const h = handle as (import("../nodes/types.js").AuraRuntimeNodeHandle & {
+        if (handle && isPrimitiveEligibleForTransformFastPath(entry, handle)) {
+          trackedHandleSet.add(handle);
+          hasTrackedDynamicPrimitives = true;
+          const h = handle as import("../nodes/types.js").AuraRuntimeNodeHandle & {
             layers?: { readonly mask: number };
             frustumCulled?: boolean;
-          }) | undefined;
+          };
           const meta: TrackedPrimitiveMeta = {
             entry,
             handle,
             baseScale: primitiveSize(entry.node),
             hasCustomMaterial: entry.node.material?.kind === "custom",
-            layerMask: h?.layers?.mask ?? entry.node.layers ?? 1,
-            frustumCulled: h ? h.frustumCulled : entry.node.frustumCulled,
+            layerMask: h.layers?.mask ?? entry.node.layers ?? 1,
+            frustumCulled: h.frustumCulled,
             castShadow: entry.node.castShadow,
             receiveShadow: entry.node.receiveShadow,
             customTextureRefs: refs
@@ -1941,24 +2036,30 @@ export async function createProductionRuntimeSceneRenderer(
             visible: true,
             castShadow: entry.node.castShadow !== false,
             receiveShadow: entry.node.receiveShadow !== false,
-            transformVersion: handle?.version ?? 0,
+            transformVersion: handle.version,
             materialRevision: runtimeMaterialRevision(handle),
             meta
           });
-        }
-      } else {
-        for (let i = 0; i < submittedItems.length; i += 1) {
-          const renderItem = submittedItems[i]!;
+        } else if (isPrimitiveStaticRetainable(entry)) {
+          // Static or non-fast-path primitive (e.g. static instances.* forest batches,
+          // ground planes, sky domes, pivoted/parented static meshes). Any runtime
+          // handle on this node remains in `untrackedHandles`, so mutating it
+          // immediately invalidates the retained frame.
           descriptors.push({
-            nodeId: `actor-or-static:${i}:${renderItem.label ?? ""}`,
-            handleId: i,
+            nodeId: runtimeId ?? `primitive-${idx}`,
+            handleId: idx,
             renderItem,
-            visible: true
+            renderOrder: entry.node.renderOrder ?? renderItem.renderOrder ?? 0,
+            visible: true,
+            castShadow: entry.node.castShadow !== false,
+            receiveShadow: entry.node.receiveShadow !== false
           });
+        } else {
+          return;
         }
       }
 
-      // Track ALL other runtime handles (lights, groups, actors, hidden primitives, cameras)
+      // Track ALL other runtime handles (lights, groups, actors, hidden primitives, static instanced primitives)
       // so any mutation on them immediately invalidates the retained frame.
       const untrackedHandles: { readonly handle: import("../nodes/types.js").AuraRuntimeNodeHandle; readonly version: number }[] = [];
       if (runtimeNodes) {
@@ -1990,9 +2091,18 @@ export async function createProductionRuntimeSceneRenderer(
         shaderViewMatrix: retainedCache.camera.view,
         shaderProjectionMatrix: retainedCache.camera.projection
       };
-      // Mutate cameraPosition in place on the retained source object (preserving all WeakMap/Symbol bindings on input.source!).
+      // Mutate cameraPosition and collectRenderItems in place on the retained source object
+      // (preserving all WeakMap/Symbol bindings on input.source while eliminating per-frame
+      // mergeContributions array spreads and reflecting in-place visibility toggles).
       if (input.source.cameraPosition !== undefined) {
         (input.source as { cameraPosition?: [number, number, number] }).cameraPosition = cameraPositionTuple;
+      }
+      if (!hasCombinedCarriers && input.source.renderItems == null) {
+        const prevCollect = input.source.collectRenderItems;
+        Renderer.inheritCompilerFrameItems(input.source, input.source, drawList.renderItems);
+        if (input.source.collectRenderItems === prevCollect) {
+          (input.source as { collectRenderItems?: () => readonly RenderItem[] }).collectRenderItems = () => drawList.renderItems;
+        }
       }
       const retainedInput: ProductionRendererInput = {
         ...input,
@@ -2001,18 +2111,20 @@ export async function createProductionRuntimeSceneRenderer(
 
       const postCtx = authoredPostContextFor(canvas);
       const up = snapshot.camera.up ?? [0, 1, 0];
+      const staticOnly = !hasTrackedDynamicPrimitives;
       retainedFrameState = {
         input: retainedInput,
         drawList,
-        sourceItemsRef: sourceItemsArray && !Object.isFrozen(sourceItemsArray) ? sourceItemsArray : null,
+        sourceItemsRef: !hasCombinedCarriers ? drawList.renderItems : (sourceItemsArray && !Object.isFrozen(sourceItemsArray) ? sourceItemsArray : null),
         hasCombinedCarriers,
+        hasTrackedDynamicPrimitives,
         cameraPositionTuple,
         canvasWidth: canvas.width,
         canvasHeight: canvas.height,
         committedEpoch: committedResourceEpoch,
         registryVersion: retainedSubOwner?.version ?? 0,
         clippingVersion: retainedSubOwner?.clippingVersion ?? 0,
-        liveNodesRef: liveNodes,
+        liveNodesRef: snapshot.nodes,
         postContextRef: postCtx,
         postCustomPassCount: (postCtx as { customPasses?: readonly unknown[] } | null)?.customPasses?.length ?? 0,
         postQualityTier: (postCtx as { qualityTier?: unknown } | null)?.qualityTier,
@@ -2023,6 +2135,7 @@ export async function createProductionRuntimeSceneRenderer(
         cameraFar: snapshot.camera.far,
         cameraZoom: (snapshot.camera as { zoom?: number }).zoom,
         cameraKind: (snapshot.camera as { kind?: string }).kind,
+        cameraLayers: snapshot.camera.layers,
         cameraUpX: up[0],
         cameraUpY: up[1],
         cameraUpZ: up[2],
@@ -2037,7 +2150,18 @@ export async function createProductionRuntimeSceneRenderer(
         customTextureRefs,
         vfxOverlayRef: vfxOverlay,
         lastAtmosphereFeed,
-        vfxLightsFeed
+        vfxLightsFeed,
+        envIntensity: runtimeEnvironmentIntensity(runtimeNodes),
+        envRotation: runtimeEnvironmentRotation(runtimeNodes),
+        envNodes,
+        probeStatus: capturedProbeStatus,
+        probeObj: capturedProbeObj,
+        probeRequest: capturedProbeRequest,
+        shadowUpdateVersion,
+        fogRuntimeRef,
+        fogSpecRef,
+        fogSkyRef,
+        fogNeedsCamera
       };
     };
 
@@ -2052,11 +2176,19 @@ export async function createProductionRuntimeSceneRenderer(
         committedResourceEpoch !== state.committedEpoch ||
         (retainedSubOwner?.version ?? 0) !== state.registryVersion ||
         (retainedSubOwner?.clippingVersion ?? 0) !== state.clippingVersion ||
-        liveSceneNodes() !== state.liveNodesRef ||
+        snapshot.nodes !== state.liveNodesRef ||
         paritySurfacesImpl !== undefined ||
         lensFlaresImpl !== undefined ||
-        backgroundImage?.current() !== state.backgroundRef ||
-        runtimeShadowUpdateRequest(runtimeNodes) !== undefined
+        backgroundImage?.current() !== state.backgroundRef
+      ) {
+        retainedFrameState = null;
+        return null;
+      }
+
+      const nextShadowUpdateReq = runtimeShadowUpdateRequest(runtimeNodes);
+      if (
+        nextShadowUpdateReq?.targets ||
+        (nextShadowUpdateReq ? nextShadowUpdateReq.version : -1) !== state.shadowUpdateVersion
       ) {
         retainedFrameState = null;
         return null;
@@ -2076,9 +2208,49 @@ export async function createProductionRuntimeSceneRenderer(
       if (compiled) {
         const c = compiled as NonNullable<typeof compiled> & {
           readonly environmentProbeStatus?: string;
+          readonly environmentProbe?: unknown;
+          readonly environmentProbeRequest?: string;
           readonly environmentTransition?: unknown;
         };
-        if (c.environmentProbeStatus === "pending" || c.environmentTransition !== undefined) {
+        if (
+          c.environmentProbeStatus !== state.probeStatus ||
+          c.environmentProbe !== state.probeObj ||
+          c.environmentProbeRequest !== state.probeRequest ||
+          c.environmentTransition !== undefined
+        ) {
+          retainedFrameState = null;
+          return null;
+        }
+      }
+
+      if (
+        runtimeEnvironmentTransition(runtimeNodes) !== undefined ||
+        runtimeEnvironmentIntensity(runtimeNodes) !== state.envIntensity ||
+        runtimeEnvironmentRotation(runtimeNodes) !== state.envRotation
+      ) {
+        retainedFrameState = null;
+        return null;
+      }
+      for (let i = 0; i < state.envNodes.length; i += 1) {
+        const pair = state.envNodes[i]!;
+        if (runtimeEnvironmentNode(pair.authored) !== pair.resolved) {
+          retainedFrameState = null;
+          return null;
+        }
+      }
+
+      const fogRuntime = prd07FogRuntimeState(runtimeOwner);
+      if (fogRuntime !== state.fogRuntimeRef) {
+        retainedFrameState = null;
+        return null;
+      }
+      if (fogRuntime) {
+        const atmoState = fogRuntime.atmosphere.state();
+        if (
+          (atmoState.fog ?? null) !== state.fogSpecRef ||
+          (atmoState.sky ?? null) !== state.fogSkyRef ||
+          fogRuntime.atmosphere.resolveFog() !== atmoState.fog
+        ) {
           retainedFrameState = null;
           return null;
         }
@@ -2105,7 +2277,7 @@ export async function createProductionRuntimeSceneRenderer(
         }
       }
 
-      // Check untracked handles (lights, groups, actors, hidden primitives).
+      // Check untracked handles (lights, groups, actors, hidden primitives, static instanced primitives).
       for (let i = 0; i < state.untrackedHandles.length; i += 1) {
         const entry = state.untrackedHandles[i]!;
         if (entry.handle.version !== entry.version) {
@@ -2114,7 +2286,7 @@ export async function createProductionRuntimeSceneRenderer(
         }
       }
 
-      // Check camera projection params (if fov/near/far/zoom/kind changed, rebuild projection cleanly).
+      // Check camera projection params (if fov/near/far/zoom/kind/layers changed, rebuild projection cleanly).
       const camSpec = snapshot.camera;
       const up = camSpec.up ?? [0, 1, 0];
       if (
@@ -2123,6 +2295,7 @@ export async function createProductionRuntimeSceneRenderer(
         camSpec.far !== state.cameraFar ||
         (camSpec as { zoom?: number }).zoom !== state.cameraZoom ||
         (camSpec as { kind?: string }).kind !== state.cameraKind ||
+        camSpec.layers !== state.cameraLayers ||
         up[0] !== state.cameraUpX || up[1] !== state.cameraUpY || up[2] !== state.cameraUpZ
       ) {
         // Projection changed — recompute projection matrix & metadata via full frame build.
@@ -2132,7 +2305,7 @@ export async function createProductionRuntimeSceneRenderer(
 
       // Sync dynamic primitive transforms & custom scalar uniforms in place.
       let transformsChanged = false;
-      if (!state.staticOnly) {
+      if (state.hasTrackedDynamicPrimitives) {
         const sync = retainedCache.syncDynamicTransforms(dynamicTransformReader);
         if (sync.status === "invalidated") {
           retainedFrameState = null;
@@ -2144,11 +2317,22 @@ export async function createProductionRuntimeSceneRenderer(
             retainedFrameState = null;
             return null;
           }
-          // Mutate the compiler-bound render items array in place (zero allocations).
-          const targetItems = state.sourceItemsRef;
-          const visibleItems = state.drawList.renderItems;
-          targetItems.length = 0;
-          for (let i = 0; i < visibleItems.length; i += 1) targetItems.push(visibleItems[i]!);
+          // When `sourceItemsRef` aliases `drawList.renderItems`, visibility is already updated in place.
+          if (state.sourceItemsRef !== state.drawList.renderItems) {
+            const targetItems = state.sourceItemsRef;
+            const visibleItems = state.drawList.renderItems;
+            targetItems.length = 0;
+            for (let i = 0; i < visibleItems.length; i += 1) targetItems.push(visibleItems[i]!);
+          }
+          // Keep runtime query render items (bounds/picking) aligned with visibility toggles.
+          const allItems = state.drawList.items;
+          for (let i = 0; i < allItems.length; i += 1) {
+            const drawItem = allItems[i]!;
+            const meta = drawItem.meta as TrackedPrimitiveMeta | undefined;
+            if (meta?.handle) {
+              setRuntimeQueryRenderItems(meta.handle, drawItem.visible ? [drawItem.renderItem] : []);
+            }
+          }
         }
       }
 
@@ -2160,6 +2344,10 @@ export async function createProductionRuntimeSceneRenderer(
         target[0] !== state.lastTargetX || target[1] !== state.lastTargetY || target[2] !== state.lastTargetZ;
 
       if (cameraMoved) {
+        if (state.fogNeedsCamera) {
+          retainedFrameState = null;
+          return null;
+        }
         lookAtMat4Into(eye, target, up, retainedCache.camera.view);
         multiplyMat4Into(retainedCache.camera.projection, retainedCache.camera.view, retainedCache.camera.viewProjection);
         retainedCache.camera.position[0] = eye[0];
@@ -2264,6 +2452,16 @@ export async function createProductionRuntimeSceneRenderer(
         releaseBatch();
         releaseGlyphs();
         throw error;
+      }
+      if (retainedFrameState?.input === input && compiled) {
+        // Fast retained path: compiled scene owns this frame with no batch/glyph leases.
+        let released = false;
+        return () => {
+          if (released) return;
+          released = true;
+          releaseBatch();
+          releaseGlyphs();
+        };
       }
       let released = false;
       return () => {

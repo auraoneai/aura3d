@@ -1369,9 +1369,45 @@ export class Renderer {
    */
   private shadowDepthTarget: RenderTarget | null = null;
   private lastShadowEvidence: Record<string, unknown> | null = null;
+  private pendingShadowEvidence: {
+    readonly shadowMap: ForwardShadowMapOptions;
+    readonly stabilize: boolean;
+    readonly shadowRenderTargetsAllocated: number | null;
+    submissionFrameId?: number;
+  } | null = null;
+  private cachedViewAttachments: {
+    readonly target: RenderTarget;
+    readonly targetId: number;
+    readonly sameOutput: boolean;
+    readonly resolvedGuides: boolean;
+    readonly width: number;
+    readonly height: number;
+    readonly samples: number;
+    readonly depthOnly: boolean;
+    readonly depthStorage: string | undefined;
+    readonly attachments: readonly ViewAttachment[];
+  } | null = null;
+  private readonly syncWarmupScratch: unknown[] = [];
   private submittedShadowFrameId = 0;
   /** Actual shadow resources selected for the most recent submitted forward pass. */
-  getShadowEvidence(): Readonly<Record<string, unknown>> | null { return this.lastShadowEvidence; }
+  getShadowEvidence(): Readonly<Record<string, unknown>> | null {
+    if (this.pendingShadowEvidence !== null) {
+      const pending = this.pendingShadowEvidence;
+      const sm = pending.shadowMap;
+      const evidence: Record<string, unknown> = {
+        lightMatrix: Array.from(sm.lightMatrix),
+        cascades: sm.cascades?.map(c => ({ index: c.index, near: c.near, far: c.far, lightMatrix: Array.from(c.shadowMap.lightMatrix) })) ?? [],
+        pointFaceMatrices: sm.pointLight ? Array.from(sm.pointLight.faceMatrices) : [],
+        pointFaceRects: sm.pointLight ? Array.from(sm.pointLight.faceRects) : [],
+        stabilize: pending.stabilize,
+        shadowRenderTargetsAllocated: pending.shadowRenderTargetsAllocated,
+      };
+      if (pending.submissionFrameId !== undefined) evidence.submissionFrameId = pending.submissionFrameId;
+      this.lastShadowEvidence = evidence;
+      this.pendingShadowEvidence = null;
+    }
+    return this.lastShadowEvidence;
+  }
   /**
    * Forward-color target reused by the postprocess path across frames.
    *
@@ -2971,26 +3007,56 @@ export class Renderer {
   }
 
   private buildViewAttachments(target: RenderTarget | undefined, output: RenderTarget | undefined, resolvedGuides: boolean): readonly ViewAttachment[] {
-    if (!target) return Object.freeze([]);
-    const attachments: ViewAttachment[] = [];
+    if (!target) return EMPTY_VIEW_ATTACHMENTS;
     const samples = target.sampleCount ?? 1;
-    const ownership = target === output ? "borrowed" : "transient";
+    const sameOutput = target === output;
+    const depthOnly = Boolean(target.depthOnly);
+    const cached = this.cachedViewAttachments;
+    if (
+      cached !== null &&
+      cached.target === target &&
+      cached.targetId === target.id &&
+      cached.sameOutput === sameOutput &&
+      cached.resolvedGuides === resolvedGuides &&
+      cached.width === target.width &&
+      cached.height === target.height &&
+      cached.samples === samples &&
+      cached.depthOnly === depthOnly &&
+      cached.depthStorage === target.depthStorage
+    ) {
+      return cached.attachments;
+    }
+    const attachments: ViewAttachment[] = [];
+    const ownership = sameOutput ? "borrowed" : "transient";
     const shape = { width: target.width, height: target.height, samples, ownership } as const;
     const colors = target.colorTextures ?? [target.colorTexture];
-    if (!target.depthOnly) colors.forEach((texture, index) => attachments.push(Object.freeze({
+    if (!depthOnly) colors.forEach((texture, index) => attachments.push(Object.freeze({
       ...shape, role: index === 0 ? "color" : resolvedGuides ? index === 1 ? "normal-metallic-depth" : "f0-roughness" : `color-${index}`,
       format: texture.format, ...(samples > 1 ? { resolve: "average" as const } : {})
     })));
     if (target.depthTexture || target.multisampledDepthTexture || ownership === "transient") attachments.push(Object.freeze({
       ...shape, role: "depth", format: target.depthStorage === "float" ? "depth32f" : "depth24"
     }));
-    return Object.freeze(attachments);
+    const frozen = Object.freeze(attachments);
+    this.cachedViewAttachments = {
+      target,
+      targetId: target.id,
+      sameOutput,
+      resolvedGuides,
+      width: target.width,
+      height: target.height,
+      samples,
+      depthOnly,
+      depthStorage: target.depthStorage,
+      attachments: frozen
+    };
+    return frozen;
   }
 
   private inspectForwardView(target: RenderTarget | undefined, output: RenderTarget | undefined, items: readonly RenderItem[], requestedGuides: boolean): void {
     const resolvedGuides = isSsrTarget(target);
     if (!this.activeFrameTrace) {
-      const attachments = target ? this.buildViewAttachments(target, output, resolvedGuides) : Object.freeze([]);
+      const attachments = target ? this.buildViewAttachments(target, output, resolvedGuides) : EMPTY_VIEW_ATTACHMENTS;
       const viewOutput = this.renderingViews ? "view" as const : output ? "external" as const : "canvas" as const;
       if (this.unarmedViewCount === 0) {
         const slot = this.unarmedViewSlot;
@@ -4774,6 +4840,113 @@ export class Renderer {
     return true;
   }
 
+  private matchesDirectPreflightLive(
+    prev: DirectPreflightSnapshot,
+    items: readonly RenderItem[],
+    lights: readonly CollectedLight[],
+    environmentLighting: EnvironmentLightingOptions | undefined,
+    environmentFog: ForwardEnvironmentFogOptions | false | undefined,
+    shadowMap: ForwardShadowMapOptions | undefined,
+    flags: ReturnType<typeof rendererQrFlags>,
+    hasContactShadow: boolean,
+    hasPhotometric: boolean,
+    hasProjectedSpot: boolean,
+    hasPrd07Fog: boolean
+  ): boolean {
+    if (prev.lightKinds.length !== lights.length || prev.items.length !== items.length) return false;
+    const cache = rendererProgramCache(this.device, flags);
+    if (prev.cache !== cache) return false;
+    const cacheStats = cache.stats();
+    if (cacheStats.pending > 0 || prev.cacheCompiled !== cacheStats.compiled || prev.cacheFailed !== cacheStats.failed) return false;
+    const tier: AuraQualityTier = this.qualityTierName ?? prd11LiveQualityTier(flags)?.tier ?? "high";
+    if (
+      prev.deviceGeneration !== this.device.generation ||
+      prev.flags !== flags ||
+      prev.tier !== tier ||
+      prev.shaderLibrary !== this.shaderLibrary ||
+      prev.shaderLibraryRevision !== this.shaderLibrary.getRevision() ||
+      prev.warmOutputSrgb !== this.warmOutputSrgb ||
+      prev.directTone !== directOutputTone(this.device) ||
+      prev.depthMode !== this.device.getDepthConvention?.()?.mode ||
+      prev.featuresRef !== shaderFeaturesFor(flags) ||
+      prev.lobesRef !== materialLobes(flags) ||
+      prev.fogMode !== forwardFogMode(environmentFog) ||
+      prev.hasProceduralEnv !== (environmentLighting?.proceduralMap !== undefined) ||
+      prev.envCubeDim !== environmentLighting?.environmentCubeMapTexture?.texture?.dimension ||
+      prev.hasEnv2D !== (environmentLighting?.environmentMapTexture?.texture !== undefined) ||
+      prev.prd02Ibl !== prd02IblEnvironmentAvailable(environmentLighting) ||
+      prev.envSpecIntensity !== environmentLighting?.environmentMapSpecularIntensity ||
+      prev.hasShadowMap !== (shadowMap !== undefined) ||
+      prev.shadowCascades !== (shadowMap?.cascades?.length ?? 0) ||
+      prev.shadowZero !== (shadowMap !== undefined && shadowMap.strength === 0) ||
+      prev.hasLocalShadow !== ((shadowMap?.localShadows?.slots.size ?? 0) > 0) ||
+      prev.localShadowZero !== (shadowMap?.localShadows !== undefined && shadowMap.localShadows.strength === 0) ||
+      prev.localShadowVariance !== (shadowMap?.localShadows?.rawTexture?.texture?.format === "rgba16f") ||
+      prev.hasPointShadow !== (shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0) ||
+      prev.hasSpotShadow !== (shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0) ||
+      prev.hasShadowPcss !== (shadowMap?.pcss !== undefined) ||
+      prev.hasContactShadow !== hasContactShadow ||
+      prev.hasPhotometric !== hasPhotometric ||
+      prev.hasProjectedSpot !== hasProjectedSpot ||
+      prev.hasPrd07Fog !== hasPrd07Fog
+    ) {
+      return false;
+    }
+    for (let i = 0; i < lights.length; i += 1) {
+      const light = lights[i]!;
+      const shadowFlag = (light.castsShadow ? 1 : 0) | ((light as { readonly localShadowSlot?: unknown }).localShadowSlot !== undefined ? 2 : 0);
+      if (prev.lightKinds[i] !== light.kind || prev.lightShadowFlags[i] !== shadowFlag) return false;
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i]!;
+      const mat = item.material;
+      if (
+        !mat ||
+        item.onBeforeRender ||
+        item.onAfterRender ||
+        item.morphTargets?.length ||
+        item.instanceAttributes?.length ||
+        item.inheritedClipping?.length ||
+        item.globalClipping ||
+        item.materialClipping ||
+        item.bundleGroup ||
+        (item as { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING] !== undefined
+      ) {
+        return false;
+      }
+      const a = prev.items[i]!;
+      const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
+      const overrideRev = mat instanceof MaterialInstance ? mat.getFeatureOverrideRevision() : 0;
+      if (
+        a.material !== mat ||
+        a.baseFeatureRevision !== base.getFeatureRevision() ||
+        a.overrideFeatureRevision !== overrideRev ||
+        a.vertexFormat !== item.geometry.vertexBuffer.format ||
+        a.topology !== item.geometry.topology ||
+        a.useVertexColors !== (item.geometry.useVertexColors === true) ||
+        a.hasInstancing !== (item.instanceTransforms !== undefined) ||
+        a.hasInstanceColors !== (item.instanceColors !== undefined) ||
+        a.hasSkinning !== (item.skinning !== undefined) ||
+        a.skinningJoints !== (item.skinning?.jointCount ?? 0) ||
+        a.receiveShadow !== (item.receiveShadow !== false) ||
+        a.envCubeDimension !== item.environmentCube?.texture?.dimension ||
+        a.sceneGuideChannel !== item.sceneGuide?.channel ||
+        a.depthOutputPacking !== item.depthOutput?.packing ||
+        a.depthOutputNear !== item.depthOutput?.near ||
+        a.depthOutputFar !== item.depthOutput?.far ||
+        a.depthOutputCutoff !== item.depthOutput?.alphaCutoff ||
+        a.hasCameraFade !== (item.cameraFade !== undefined) ||
+        a.hasLodFade !== (item.lodFade !== undefined) ||
+        a.isWindLabel !== (item.label?.startsWith("prd10.wind:") === true) ||
+        a.hasLocalProbes !== (prd02ItemProbeBindings(item) !== null) ||
+        a.hasIrradiance !== (prd02ItemIrradianceBindings(item) !== null)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private preflightDirectCanvas(priorMissCount: number, clearColor: readonly [number, number, number, number]): boolean {
     const context = { device: this.device, width: this.width, height: this.height };
     withRendererQrFlags(this.device, () => {
@@ -4788,7 +4961,8 @@ export class Renderer {
     this.submittedFrames += 1;
     notifyFirstFramePresented();
     this.submittedShadowFrameId += 1;
-    if (this.lastShadowEvidence) this.lastShadowEvidence = { ...this.lastShadowEvidence, submissionFrameId: this.submittedShadowFrameId };
+    if (this.pendingShadowEvidence) this.pendingShadowEvidence.submissionFrameId = this.submittedShadowFrameId;
+    else if (this.lastShadowEvidence) this.lastShadowEvidence = { ...this.lastShadowEvidence, submissionFrameId: this.submittedShadowFrameId };
   }
 
   private prepareViews(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined, views: readonly RendererView[]) {
@@ -5649,6 +5823,7 @@ export class Renderer {
     };
     try {
       this.lastShadowEvidence = null;
+      this.pendingShadowEvidence = null;
       if (mergedIdentities && (this.capture?.requested || !isTrustedBatchExecutionDevice(this.device) || hasForwardDrawHooks() || !hasNoBatchSensitiveHooks(rendererQrFlags(this.device)))) {
         items = logicalItems;
         mergedIdentities = false;
@@ -5686,50 +5861,56 @@ export class Renderer {
       // C-28 (#90): scope the shadow-phase CPU submission for frameStats.
       // 02-S5: under A3D_QR_LIGHTING casters come from the pre-cull set
       // (frustum-culled casters rejoin); flag-off keeps the visible items only.
-      const unsnapshottedShadowCasters = rendererQrFlags(this.device).on("A3D_QR_LIGHTING")
-        ? [
-            ...items,
-            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights), rendererQrFlags(this.device))
-          ].filter((item) => item.castShadow !== false)
-        : items.filter((item) => item.castShadow !== false);
-      assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, unsnapshottedShadowCasters);
+      const shadowPassEnabled = !explicitShadowMap && Boolean(shadowOptions && shadowOptions.enabled !== false);
+      const needsShadowCasters = shadowPassEnabled || clippingFrame.hasMaterialResolver;
+      let unsnapshottedShadowCasters: readonly RenderItem[] = EMPTY_RENDER_ITEMS;
+      if (needsShadowCasters) {
+        const flagsForShadow = rendererQrFlags(this.device);
+        const culled = flagsForShadow.on("A3D_QR_LIGHTING") && collectedItems.culledShadowCasters.length > 0
+          ? culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights), flagsForShadow)
+          : EMPTY_RENDER_ITEMS;
+        const casters: RenderItem[] = [];
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i]!;
+          if (item.castShadow !== false) casters.push(item);
+        }
+        for (let i = 0; i < culled.length; i += 1) {
+          const item = culled[i]!;
+          if (item.castShadow !== false) casters.push(item);
+        }
+        unsnapshottedShadowCasters = casters;
+      }
+      if (clippingFrame.hasMaterialResolver) assertBatchClippingResolver(true, items, unsnapshottedShadowCasters);
       clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera));
-      items = items.map(clippingFrame.snapshot);
-      const shadowCasterItems = unsnapshottedShadowCasters.map(clippingFrame.snapshot);
-      if (!explicitShadowMap && shadowOptions && shadowOptions.enabled !== false) {
-        for (const caster of shadowCasterItems) if (!skipWebGPUPointDepthCaster(caster, this.device)) clippingFrame.assertShadow(caster);
+      items = snapshotRenderItems(items, clippingFrame.snapshot);
+      const shadowCasterItems = shadowPassEnabled ? snapshotRenderItems(unsnapshottedShadowCasters, clippingFrame.snapshot) : EMPTY_RENDER_ITEMS;
+      if (shadowPassEnabled) {
+        for (let i = 0; i < shadowCasterItems.length; i += 1) {
+          const caster = shadowCasterItems[i]!;
+          if (!skipWebGPUPointDepthCaster(caster, this.device)) clippingFrame.assertShadow(caster);
+        }
       }
       const preflightSplats = (clippingFrame.hasActiveGlobal() || nativeDofPlan) ? collectGaussianSplatDraws(source) : undefined;
       if (preflightSplats?.length) throw new RenderDeviceError("Gaussian splats do not yet support scene clipping", "GAUSSIAN_SPLAT_CLIPPING_UNSUPPORTED");
       assertClippedShadowContributors(shadowOptions, explicitShadowMap,
         clippingFrame.hasActiveGlobal() || items.some(itemHasActiveClipping), rendererQrFlags(this.device));
       this.beginSkinningPaletteFrame();
-      const rendererShadowMap = this.frameStatsMonitor?.scope("shadow", () =>
-        explicitShadowMap ?? this.executeRendererShadowMap({
-          shadowOptions,
-          timeSeconds: frameHooks.timeSeconds,
-          source,
-          items: shadowCasterItems,
-          lights,
-          ownedTargets,
-          ownedShadowPasses,
-          camera: resolvedCamera?.camera,
-          cameraPosition,
-          frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
-          receivers: items
-        })) ?? explicitShadowMap ?? this.executeRendererShadowMap({
-          shadowOptions,
-          timeSeconds: frameHooks.timeSeconds,
-          source,
-          items: shadowCasterItems,
-          lights,
-          ownedTargets,
-          ownedShadowPasses,
-          camera: resolvedCamera?.camera,
-          cameraPosition,
-          frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
-          receivers: items
-        });
+      const runRendererShadowMap = () => this.executeRendererShadowMap({
+        shadowOptions,
+        timeSeconds: frameHooks.timeSeconds,
+        source,
+        items: shadowCasterItems,
+        lights,
+        ownedTargets,
+        ownedShadowPasses,
+        camera: resolvedCamera?.camera,
+        cameraPosition,
+        frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
+        receivers: items
+      });
+      const rendererShadowMap = explicitShadowMap ?? (shadowPassEnabled
+        ? (this.frameStatsMonitor ? this.frameStatsMonitor.scope("shadow", runRendererShadowMap) : runRendererShadowMap())
+        : undefined);
       const shadowWrites = frameHooks.addPasses(this.graph, "shadows", items);
       const contactReads = shadowWrites.includes("prd02.contactShadowMask") ? ["prd02.contactShadowMask"] : [];
       // C-02/T0-06 sync-path warm, keyed on the shadow map this frame actually draws with (warming before it existed compiled no-shadow
@@ -5743,11 +5924,9 @@ export class Renderer {
       if (!directCanvas || !this.device.probe?.parallelShaderCompile || !this.submittedFrames || bootUnculledSync) {
         this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, false, prd07WarmupContext, Boolean(nativeDofPlan), bootUnculledSync);
       }
-      this.lastShadowEvidence = rendererShadowMap ? {
-        lightMatrix: Array.from(rendererShadowMap.lightMatrix),
-        cascades: rendererShadowMap.cascades?.map(c => ({ index: c.index, near: c.near, far: c.far, lightMatrix: Array.from(c.shadowMap.lightMatrix) })) ?? [],
-        pointFaceMatrices: rendererShadowMap.pointLight ? Array.from(rendererShadowMap.pointLight.faceMatrices) : [],
-        pointFaceRects: rendererShadowMap.pointLight ? Array.from(rendererShadowMap.pointLight.faceRects) : [],
+      this.lastShadowEvidence = null;
+      this.pendingShadowEvidence = rendererShadowMap ? {
+        shadowMap: rendererShadowMap,
         stabilize: shadowOptions?.stabilize !== false,
         shadowRenderTargetsAllocated: deviceShadowRenderTargetsAllocated(this.device),
       } : null;
@@ -6099,12 +6278,19 @@ export class Renderer {
       const directPreflightEligible = directCanvas && !ssaa && !nativeDofPlan && !transmissionRequested && !clippingFrame.mayClip
         && !frameHooks.hasExtraSceneGeometry() && gaussianSplats.length === 0 && scalarVolumes.length === 0
         && !selectiveRequested && !hasForwardDrawHooks() && !this.device.contextLost && !this.device.disposed;
-      const directSnapshot = directPreflightEligible
-        ? this.buildDirectPreflightSnapshot(items, lights, environmentLighting, environmentFog, rendererShadowMap, programFlags,
-            contactReads.length > 0, Boolean(photometricFrame), Boolean(projectedSpotFrame), cleanupFrameContext.blackboard.has("prd07.volumetric.active"))
-        : null;
-      const skipDirectPreflight = directSnapshot !== null && this.submittedFrames > 0 && !this.lastDirectPreflightHeld
-        && this.lastDirectPreflightState !== null && this.matchesDirectPreflightSnapshot(this.lastDirectPreflightState, directSnapshot);
+      const hasVolumetricActive = cleanupFrameContext.blackboard.has("prd07.volumetric.active");
+      const skipDirectPreflight = directPreflightEligible && this.submittedFrames > 0 && !this.lastDirectPreflightHeld
+        && this.lastDirectPreflightState !== null
+        && this.matchesDirectPreflightLive(
+          this.lastDirectPreflightState, items, lights, environmentLighting, environmentFog, rendererShadowMap,
+          programFlags, contactReads.length > 0, Boolean(photometricFrame), Boolean(projectedSpotFrame), hasVolumetricActive
+        );
+      const directSnapshot = skipDirectPreflight
+        ? this.lastDirectPreflightState
+        : directPreflightEligible
+          ? this.buildDirectPreflightSnapshot(items, lights, environmentLighting, environmentFog, rendererShadowMap, programFlags,
+              contactReads.length > 0, Boolean(photometricFrame), Boolean(projectedSpotFrame), hasVolumetricActive)
+          : null;
       let readyToDraw: boolean;
       if (!directCanvas) {
         readyToDraw = true;
@@ -6200,6 +6386,7 @@ export class Renderer {
     } catch (error) {
       frameFailure = { error };
       this.lastShadowEvidence = null;
+      this.pendingShadowEvidence = null;
       cleanup(() => consumeTaaHistoryWritten(this.viewScopeId, this.activeViewId, this.authoredFrameId));
       cleanup(() => consumePostV2Presented(this.viewScopeId, this.activeViewId, this.authoredFrameId));
       if (this.activePostEffectSignatures.has(this.activeViewId)) {
@@ -6671,6 +6858,7 @@ export class Renderer {
     };
     try {
       this.lastShadowEvidence = null;
+      this.pendingShadowEvidence = null;
       if (mergedIdentities && (this.capture?.requested || !isTrustedBatchExecutionDevice(this.device) || hasForwardDrawHooks() || !hasNoBatchSensitiveHooks(rendererQrFlags(this.device)))) {
         items = logicalItems;
         mergedIdentities = false;
@@ -6706,50 +6894,56 @@ export class Renderer {
       // C-28 (#90): scope the shadow-phase CPU submission for frameStats.
       // 02-S5: under A3D_QR_LIGHTING casters come from the pre-cull set
       // (frustum-culled casters rejoin); flag-off keeps the visible items only.
-      const unsnapshottedShadowCasters = rendererQrFlags(this.device).on("A3D_QR_LIGHTING")
-        ? [
-            ...items,
-            ...culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights), rendererQrFlags(this.device))
-          ].filter((item) => item.castShadow !== false)
-        : items.filter((item) => item.castShadow !== false);
-      assertBatchClippingResolver(clippingFrame.hasMaterialResolver, items, unsnapshottedShadowCasters);
+      const shadowPassEnabled = !explicitShadowMap && Boolean(shadowOptions && shadowOptions.enabled !== false);
+      const needsShadowCasters = shadowPassEnabled || clippingFrame.hasMaterialResolver;
+      let unsnapshottedShadowCasters: readonly RenderItem[] = EMPTY_RENDER_ITEMS;
+      if (needsShadowCasters) {
+        const flagsForShadow = rendererQrFlags(this.device);
+        const culled = flagsForShadow.on("A3D_QR_LIGHTING") && collectedItems.culledShadowCasters.length > 0
+          ? culledCastersReachingView(collectedItems.culledShadowCasters, items, collectedItems.cullingFrustum, shadowSunTravel(lights), flagsForShadow)
+          : EMPTY_RENDER_ITEMS;
+        const casters: RenderItem[] = [];
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i]!;
+          if (item.castShadow !== false) casters.push(item);
+        }
+        for (let i = 0; i < culled.length; i += 1) {
+          const item = culled[i]!;
+          if (item.castShadow !== false) casters.push(item);
+        }
+        unsnapshottedShadowCasters = casters;
+      }
+      if (clippingFrame.hasMaterialResolver) assertBatchClippingResolver(true, items, unsnapshottedShadowCasters);
       clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera));
-      items = items.map(clippingFrame.snapshot);
-      const shadowCasterItems = unsnapshottedShadowCasters.map(clippingFrame.snapshot);
-      if (!explicitShadowMap && shadowOptions && shadowOptions.enabled !== false) {
-        for (const caster of shadowCasterItems) if (!skipWebGPUPointDepthCaster(caster, this.device)) clippingFrame.assertShadow(caster);
+      items = snapshotRenderItems(items, clippingFrame.snapshot);
+      const shadowCasterItems = shadowPassEnabled ? snapshotRenderItems(unsnapshottedShadowCasters, clippingFrame.snapshot) : EMPTY_RENDER_ITEMS;
+      if (shadowPassEnabled) {
+        for (let i = 0; i < shadowCasterItems.length; i += 1) {
+          const caster = shadowCasterItems[i]!;
+          if (!skipWebGPUPointDepthCaster(caster, this.device)) clippingFrame.assertShadow(caster);
+        }
       }
       const preflightSplats = (clippingFrame.hasActiveGlobal() || nativeDofPlan) ? collectGaussianSplatDraws(source) : undefined;
       if (preflightSplats?.length) throw new RenderDeviceError("Gaussian splats do not yet support scene clipping", "GAUSSIAN_SPLAT_CLIPPING_UNSUPPORTED");
       assertClippedShadowContributors(shadowOptions, explicitShadowMap,
         clippingFrame.hasActiveGlobal() || items.some(itemHasActiveClipping), rendererQrFlags(this.device));
       this.beginSkinningPaletteFrame();
-      const rendererShadowMap = this.frameStatsMonitor?.scope("shadow", () =>
-        explicitShadowMap ?? this.executeRendererShadowMap({
-          shadowOptions,
-          timeSeconds: frameHooks.timeSeconds,
-          source,
-          items: shadowCasterItems,
-          lights,
-          ownedTargets,
-          ownedShadowPasses,
-          camera: resolvedCamera?.camera,
-          cameraPosition,
-          frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
-          receivers: items
-        })) ?? explicitShadowMap ?? this.executeRendererShadowMap({
-          shadowOptions,
-          timeSeconds: frameHooks.timeSeconds,
-          source,
-          items: shadowCasterItems,
-          lights,
-          ownedTargets,
-          ownedShadowPasses,
-          camera: resolvedCamera?.camera,
-          cameraPosition,
-          frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
-          receivers: items
-        });
+      const runRendererShadowMap = () => this.executeRendererShadowMap({
+        shadowOptions,
+        timeSeconds: frameHooks.timeSeconds,
+        source,
+        items: shadowCasterItems,
+        lights,
+        ownedTargets,
+        ownedShadowPasses,
+        camera: resolvedCamera?.camera,
+        cameraPosition,
+        frameCamera: shadowFrameCamera(cameraViewProjection, cameraPosition, forwardCamera.view, cameraDepthOf(resolvedCamera)),
+        receivers: items
+      });
+      const rendererShadowMap = explicitShadowMap ?? (shadowPassEnabled
+        ? (this.frameStatsMonitor ? this.frameStatsMonitor.scope("shadow", runRendererShadowMap) : runRendererShadowMap())
+        : undefined);
       const shadowWrites = frameHooks.addPasses(this.graph, "shadows", items);
       const contactReads = shadowWrites.includes("prd02.contactShadowMask") ? ["prd02.contactShadowMask"] : [];
       if (!clippingWasPrewarmed && items.some(itemHasActiveClipping)) {
@@ -6758,11 +6952,9 @@ export class Renderer {
         // invalidates the owning static frame.
         this.warmGeneratedProgramsSync(items, lights, environmentLighting, environmentFog, rendererShadowMap, cameraViewProjection, shadowOptions, true, prd07WarmupContext, Boolean(nativeDofPlan));
       }
-      this.lastShadowEvidence = rendererShadowMap ? {
-        lightMatrix: Array.from(rendererShadowMap.lightMatrix),
-        cascades: rendererShadowMap.cascades?.map(c => ({ index: c.index, near: c.near, far: c.far, lightMatrix: Array.from(c.shadowMap.lightMatrix) })) ?? [],
-        pointFaceMatrices: rendererShadowMap.pointLight ? Array.from(rendererShadowMap.pointLight.faceMatrices) : [],
-        pointFaceRects: rendererShadowMap.pointLight ? Array.from(rendererShadowMap.pointLight.faceRects) : [],
+      this.lastShadowEvidence = null;
+      this.pendingShadowEvidence = rendererShadowMap ? {
+        shadowMap: rendererShadowMap,
         stabilize: shadowOptions?.stabilize !== false,
         shadowRenderTargetsAllocated: deviceShadowRenderTargetsAllocated(this.device),
       } : null;
@@ -7097,12 +7289,19 @@ export class Renderer {
       const asyncDirectPreflightEligible = directCanvas && !ssaa && !nativeDofPlan && !transmissionRequested && !clippingFrame.mayClip
         && !frameHooks.hasExtraSceneGeometry() && gaussianSplats.length === 0 && scalarVolumes.length === 0
         && !selectiveRequested && !hasForwardDrawHooks() && !this.device.contextLost && !this.device.disposed;
-      const asyncDirectSnapshot = asyncDirectPreflightEligible
-        ? this.buildDirectPreflightSnapshot(items, lights, environmentLighting, environmentFog, rendererShadowMap, asyncProgramFlags,
-            contactReads.length > 0, Boolean(photometricFrame), Boolean(projectedSpotFrame), cleanupFrameContext.blackboard.has("prd07.volumetric.active"))
-        : null;
-      const skipAsyncDirectPreflight = asyncDirectSnapshot !== null && this.submittedFrames > 0 && !this.lastDirectPreflightHeld
-        && this.lastDirectPreflightState !== null && this.matchesDirectPreflightSnapshot(this.lastDirectPreflightState, asyncDirectSnapshot);
+      const asyncHasVolumetricActive = cleanupFrameContext.blackboard.has("prd07.volumetric.active");
+      const skipAsyncDirectPreflight = asyncDirectPreflightEligible && this.submittedFrames > 0 && !this.lastDirectPreflightHeld
+        && this.lastDirectPreflightState !== null
+        && this.matchesDirectPreflightLive(
+          this.lastDirectPreflightState, items, lights, environmentLighting, environmentFog, rendererShadowMap,
+          asyncProgramFlags, contactReads.length > 0, Boolean(photometricFrame), Boolean(projectedSpotFrame), asyncHasVolumetricActive
+        );
+      const asyncDirectSnapshot = skipAsyncDirectPreflight
+        ? this.lastDirectPreflightState
+        : asyncDirectPreflightEligible
+          ? this.buildDirectPreflightSnapshot(items, lights, environmentLighting, environmentFog, rendererShadowMap, asyncProgramFlags,
+              contactReads.length > 0, Boolean(photometricFrame), Boolean(projectedSpotFrame), asyncHasVolumetricActive)
+          : null;
       let readyToDraw: boolean;
       if (!directCanvas) {
         readyToDraw = true;
@@ -7208,6 +7407,7 @@ export class Renderer {
     } catch (error) {
       frameFailure = { error };
       this.lastShadowEvidence = null;
+      this.pendingShadowEvidence = null;
       cleanup(() => consumeTaaHistoryWritten(this.viewScopeId, this.activeViewId, this.authoredFrameId));
       cleanup(() => consumePostV2Presented(this.viewScopeId, this.activeViewId, this.authoredFrameId));
       if (this.activePostEffectSignatures.has(this.activeViewId)) {
@@ -7520,7 +7720,10 @@ export class Renderer {
     let key: unknown[] | undefined;
     if (lights.length <= FORWARD_DIRECT_LIGHT_CAPACITY && cache.stats().pending === 0) {
       const wetness = readRegisteredPrd07WetnessState(frameContext);
-      key = [cache, this.device.generation, flags, tier, this.warmOutputSrgb, directOutputTone(this.device),
+      const scratch = this.syncWarmupScratch;
+      scratch.length = 0;
+      scratch.push(
+        cache, this.device.generation, flags, tier, this.warmOutputSrgb, directOutputTone(this.device),
         this.device.getDepthConvention?.()?.mode, prewarmClipping, nativeDepthCoverage,
         shaderFeaturesFor(flags), materialLobes(flags),
         forwardFogMode(environmentFog), isRegisteredPrd07ForwardFogActive(frameContext),
@@ -7535,18 +7738,22 @@ export class Renderer {
         shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0,
         shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0,
         shadowMap?.pcss !== undefined,
-        lights.length];
-      for (const light of lights) {
-        key.push(light.kind, light.castsShadow === true, (light as { readonly localShadowSlot?: unknown }).localShadowSlot !== undefined);
+        lights.length
+      );
+      for (let i = 0; i < lights.length; i += 1) {
+        const light = lights[i]!;
+        scratch.push(light.kind, light.castsShadow === true, (light as { readonly localShadowSlot?: unknown }).localShadowSlot !== undefined);
       }
-      for (const item of items) {
+      let keyValid = true;
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i]!;
         const mat = item.material;
         if (!mat || itemMayClip(item) || item.morphTargets?.length || item.instanceAttributes?.length) {
-          key = undefined;
+          keyValid = false;
           break;
         }
         const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
-        key.push(
+        scratch.push(
           mat,
           base.getFeatureRevision(),
           mat instanceof MaterialInstance ? mat.getFeatureOverrideRevision() : 0,
@@ -7566,8 +7773,11 @@ export class Renderer {
           item.depthOutput?.alphaCutoff
         );
       }
+      if (keyValid) {
+        if (!bootUnculledItems && this.syncWarmup && sameForwardFeatureInputs(this.syncWarmup, scratch)) return;
+        key = scratch.slice();
+      }
     }
-    if (key && !bootUnculledItems && this.syncWarmup && sameForwardFeatureInputs(this.syncWarmup, key)) return;
     const input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage);
     const featuresList = collectWarmupFeatures(input, tier);
     this.syncWarmup = key;
@@ -7847,6 +8057,9 @@ export class Renderer {
     this.lastBenchmarkMaskFrame = null;
     this.benchmarkMaskResourcesValid = null;
     this.lastShadowEvidence = null;
+    this.pendingShadowEvidence = null;
+    this.cachedViewAttachments = null;
+    this.syncWarmupScratch.length = 0;
     this.lastDrawingPath = null;
     this.lastTransparency = null;
     this.lastFrameInspection = null;
@@ -8663,9 +8876,18 @@ function resolveForwardCameraMatrices(camera: {
   const view = camera.viewMatrix ?? camera.shaderViewMatrix;
   const projection = camera.projectionMatrix ?? camera.shaderProjectionMatrix;
   if (view && projection && viewProjection) {
-    const composed = multiplyMat4(projection, view);
-    const consistent = composed.every((value, index) => Math.abs(value - viewProjection[index]!) <=
-      1e-5 * Math.max(1, Math.abs(value), Math.abs(viewProjection[index]!)));
+    let consistent = true;
+    for (let col = 0; col < 4 && consistent; col += 1) {
+      const b0 = view[col * 4]!, b1 = view[col * 4 + 1]!, b2 = view[col * 4 + 2]!, b3 = view[col * 4 + 3]!;
+      for (let row = 0; row < 4; row += 1) {
+        const value = projection[row]! * b0 + projection[4 + row]! * b1 + projection[8 + row]! * b2 + projection[12 + row]! * b3;
+        const target = viewProjection[col * 4 + row]!;
+        if (Math.abs(value - target) > 1e-5 * Math.max(1, Math.abs(value), Math.abs(target))) {
+          consistent = false;
+          break;
+        }
+      }
+    }
     if (consistent) return { view, projection, consistent: true };
   }
   // A shader-only pair can deliberately describe a custom material camera.
@@ -8842,12 +9064,14 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
   const planeLimit = options?.clippingPlaneLimit;
   let cameraViewMatrix: Float32Array | readonly number[] | undefined;
   let cameraProjectionMatrix: Float32Array | readonly number[] | undefined;
-  const items = new WeakMap<RenderItem, RenderItem>();
-  const globals = new WeakMap<object, ClippingGroupInput>();
-  const materials = new WeakMap<object, ClippingGroupInput>();
+  let items: WeakMap<RenderItem, RenderItem> | undefined;
+  let globals: WeakMap<object, ClippingGroupInput> | undefined;
+  let materials: WeakMap<object, ClippingGroupInput> | undefined;
   const snapshot = (group: ClippingGroupInput | undefined, scope: ClippingScope): ClippingGroupInput | undefined => {
     if (group == null) return undefined;
-    const cache = scope === "global" ? globals : materials;
+    const cache = scope === "global"
+      ? (globals ??= new WeakMap<object, ClippingGroupInput>())
+      : (materials ??= new WeakMap<object, ClippingGroupInput>());
     if (typeof group === "object") {
       const previous = cache.get(group);
       if (previous) return previous;
@@ -8859,15 +9083,26 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     return frozen;
   };
   const snapshotItem = (item: RenderItem): RenderItem => {
-    const previous = items.get(item);
-    if (previous) return previous;
+    if (items) {
+      const previous = items.get(item);
+      if (previous) return previous;
+    }
     const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
-    const global = snapshot(item.globalClipping ?? sourceGlobal, "global");
-    const material = snapshot(materialFor?.call(options, item) ?? item.materialClipping
-      ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping, "material");
+    const rawGlobal = item.globalClipping ?? sourceGlobal;
+    const rawMaterial = materialFor ? materialFor.call(options, item) : (item.materialClipping
+      ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping);
+    const hasInherited = Boolean(item.inheritedClipping && item.inheritedClipping.length > 0);
     const nodeLine = base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME && base.getParameter("u_lineTime") !== undefined;
-    const inherited = item.inheritedClipping?.map(group => snapshot(group, "material")!);
-    if (!inherited?.length && !nodeLine && !global && !material && planeLimit === undefined) { items.set(item, item); return item; }
+    if (rawGlobal == null && rawMaterial == null && !hasInherited && !nodeLine && planeLimit === undefined) {
+      return item;
+    }
+    const global = snapshot(rawGlobal, "global");
+    const material = snapshot(rawMaterial, "material");
+    const inherited = hasInherited ? item.inheritedClipping!.map(group => snapshot(group, "material")!) : undefined;
+    if (!inherited?.length && !nodeLine && !global && !material && planeLimit === undefined) {
+      (items ??= new WeakMap()).set(item, item);
+      return item;
+    }
     // Validate the stricter scene budget before either forward or shadow
     // submits; shadow can safely use the same snapshots with its default cap.
     const binding = createClippingBinding({ global, inherited, material, backend: device.kind, pass: "forward",
@@ -8888,14 +9123,20 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     // logical-member fallback can be planned before contributor callbacks.
     transferBatchMembers(item, result);
     transferPackedLoopMember(item, result);
-    items.set(item, result);
+    (items ??= new WeakMap()).set(item, result);
     return result;
   };
+  let emptyShadowBinding: ReturnType<typeof createClippingBinding> | undefined;
   return { mayClip: sourceGlobal != null || materialFor != null, hasMaterialResolver: materialFor != null, snapshot: snapshotItem,
     setCameraViewMatrix: (matrix, projection) => { cameraViewMatrix = matrix; cameraProjectionMatrix = projection; },
-    assertShadow: item => assertDepthClippingSupported(item, createClippingBinding({
-      global: item.globalClipping, inherited: item.inheritedClipping, material: item.materialClipping, backend: device.kind, pass: "shadow", maxPlanes: planeLimit
-    }), device),
+    assertShadow: item => {
+      const binding = item.globalClipping == null && !item.inheritedClipping?.length && item.materialClipping == null
+        ? (emptyShadowBinding ??= createClippingBinding({ backend: device.kind, pass: "shadow", maxPlanes: planeLimit }))
+        : createClippingBinding({
+            global: item.globalClipping, inherited: item.inheritedClipping, material: item.materialClipping, backend: device.kind, pass: "shadow", maxPlanes: planeLimit
+          });
+      assertDepthClippingSupported(item, binding, device);
+    },
     hasActiveGlobal: () => sourceGlobal == null ? false : createClippingBinding({ global: snapshot(sourceGlobal, "global"), backend: device.kind, maxPlanes: planeLimit }).groups.length > 0 };
 }
 
@@ -9592,21 +9833,171 @@ function staticUnlitPairSourceItems(source: RenderSource | Iterable<RenderItem> 
   } catch { return undefined; }
 }
 
+const EMPTY_VIEW_ATTACHMENTS: readonly ViewAttachment[] = Object.freeze([]);
+const EMPTY_RENDER_ITEMS: readonly RenderItem[] = Object.freeze([]);
+const IDENTITY_MAT4_F32 = new Float32Array([
+  1, 0, 0, 0,
+  0, 1, 0, 0,
+  0, 0, 1, 0,
+  0, 0, 0, 1
+]);
+
+function snapshotRenderItems(items: readonly RenderItem[], snapshot: (item: RenderItem) => RenderItem): readonly RenderItem[] {
+  let out: RenderItem[] | undefined;
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]!;
+    const next = snapshot(item);
+    if (out !== undefined) {
+      out[i] = next;
+    } else if (next !== item) {
+      out = new Array<RenderItem>(items.length);
+      for (let j = 0; j < i; j += 1) out[j] = items[j]!;
+      out[i] = next;
+    }
+  }
+  return out ?? items;
+}
+
+function toMat4Fast(value: Float32Array | readonly number[], field: string, label?: string): Mat4 {
+  if (value.length !== 16) {
+    throw new RenderDeviceError("Renderer matrix inputs must be finite mat4 values", "RENDERER_MATRIX_CONTRACT", {
+      field,
+      label,
+      scalars: value.length
+    });
+  }
+  const m0 = value[0]!, m1 = value[1]!, m2 = value[2]!, m3 = value[3]!;
+  const m4 = value[4]!, m5 = value[5]!, m6 = value[6]!, m7 = value[7]!;
+  const m8 = value[8]!, m9 = value[9]!, m10 = value[10]!, m11 = value[11]!;
+  const m12 = value[12]!, m13 = value[13]!, m14 = value[14]!, m15 = value[15]!;
+  if (
+    !Number.isFinite(m0) || !Number.isFinite(m1) || !Number.isFinite(m2) || !Number.isFinite(m3) ||
+    !Number.isFinite(m4) || !Number.isFinite(m5) || !Number.isFinite(m6) || !Number.isFinite(m7) ||
+    !Number.isFinite(m8) || !Number.isFinite(m9) || !Number.isFinite(m10) || !Number.isFinite(m11) ||
+    !Number.isFinite(m12) || !Number.isFinite(m13) || !Number.isFinite(m14) || !Number.isFinite(m15)
+  ) {
+    throw new RenderDeviceError("Renderer matrix inputs must be finite mat4 values", "RENDERER_MATRIX_CONTRACT", {
+      field,
+      label,
+      scalars: 16
+    });
+  }
+  return [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15];
+}
+
+function toMat4Float32(value: Float32Array | readonly number[], field: string, label?: string): Float32Array {
+  if (value.length !== 16) {
+    throw new RenderDeviceError("Renderer matrix inputs must be finite mat4 values", "RENDERER_MATRIX_CONTRACT", {
+      field,
+      label,
+      scalars: value.length
+    });
+  }
+  const m0 = value[0]!, m1 = value[1]!, m2 = value[2]!, m3 = value[3]!;
+  const m4 = value[4]!, m5 = value[5]!, m6 = value[6]!, m7 = value[7]!;
+  const m8 = value[8]!, m9 = value[9]!, m10 = value[10]!, m11 = value[11]!;
+  const m12 = value[12]!, m13 = value[13]!, m14 = value[14]!, m15 = value[15]!;
+  if (
+    !Number.isFinite(m0) || !Number.isFinite(m1) || !Number.isFinite(m2) || !Number.isFinite(m3) ||
+    !Number.isFinite(m4) || !Number.isFinite(m5) || !Number.isFinite(m6) || !Number.isFinite(m7) ||
+    !Number.isFinite(m8) || !Number.isFinite(m9) || !Number.isFinite(m10) || !Number.isFinite(m11) ||
+    !Number.isFinite(m12) || !Number.isFinite(m13) || !Number.isFinite(m14) || !Number.isFinite(m15)
+  ) {
+    throw new RenderDeviceError("Renderer matrix inputs must be finite mat4 values", "RENDERER_MATRIX_CONTRACT", {
+      field,
+      label,
+      scalars: 16
+    });
+  }
+  const out = new Float32Array(16);
+  out[0] = m0; out[1] = m1; out[2] = m2; out[3] = m3;
+  out[4] = m4; out[5] = m5; out[6] = m6; out[7] = m7;
+  out[8] = m8; out[9] = m9; out[10] = m10; out[11] = m11;
+  out[12] = m12; out[13] = m13; out[14] = m14; out[15] = m15;
+  return out;
+}
+
+function multiplyMat4ToFloat32(a: Float32Array | readonly number[], b: Float32Array | readonly number[]): Float32Array {
+  const a0 = a[0]!, a1 = a[1]!, a2 = a[2]!, a3 = a[3]!;
+  const a4 = a[4]!, a5 = a[5]!, a6 = a[6]!, a7 = a[7]!;
+  const a8 = a[8]!, a9 = a[9]!, a10 = a[10]!, a11 = a[11]!;
+  const a12 = a[12]!, a13 = a[13]!, a14 = a[14]!, a15 = a[15]!;
+  const b0 = b[0]!, b1 = b[1]!, b2 = b[2]!, b3 = b[3]!;
+  const b4 = b[4]!, b5 = b[5]!, b6 = b[6]!, b7 = b[7]!;
+  const b8 = b[8]!, b9 = b[9]!, b10 = b[10]!, b11 = b[11]!;
+  const b12 = b[12]!, b13 = b[13]!, b14 = b[14]!, b15 = b[15]!;
+  const out = new Float32Array(16);
+  out[0] = a0 * b0 + a4 * b1 + a8 * b2 + a12 * b3;
+  out[1] = a1 * b0 + a5 * b1 + a9 * b2 + a13 * b3;
+  out[2] = a2 * b0 + a6 * b1 + a10 * b2 + a14 * b3;
+  out[3] = a3 * b0 + a7 * b1 + a11 * b2 + a15 * b3;
+  out[4] = a0 * b4 + a4 * b5 + a8 * b6 + a12 * b7;
+  out[5] = a1 * b4 + a5 * b5 + a9 * b6 + a13 * b7;
+  out[6] = a2 * b4 + a6 * b5 + a10 * b6 + a14 * b7;
+  out[7] = a3 * b4 + a7 * b5 + a11 * b6 + a15 * b7;
+  out[8] = a0 * b8 + a4 * b9 + a8 * b10 + a12 * b11;
+  out[9] = a1 * b8 + a5 * b9 + a9 * b10 + a13 * b11;
+  out[10] = a2 * b8 + a6 * b9 + a10 * b10 + a14 * b11;
+  out[11] = a3 * b8 + a7 * b9 + a11 * b10 + a15 * b11;
+  out[12] = a0 * b12 + a4 * b13 + a8 * b14 + a12 * b15;
+  out[13] = a1 * b12 + a5 * b13 + a9 * b14 + a13 * b15;
+  out[14] = a2 * b12 + a6 * b13 + a10 * b14 + a14 * b15;
+  out[15] = a3 * b12 + a7 * b13 + a11 * b14 + a15 * b15;
+  return out;
+}
+
+function normalMatrixFromModelFloat32(m: Float32Array): Float32Array {
+  if (m[3] === 0 && m[7] === 0 && m[11] === 0 && m[15] === 1) {
+    const a = m[0]!, b = m[1]!, c = m[2]!;
+    const d = m[4]!, e = m[5]!, f = m[6]!;
+    const g = m[8]!, h = m[9]!, i = m[10]!;
+    const c00 = e * i - f * h;
+    const c10 = f * g - d * i;
+    const c20 = d * h - e * g;
+    const det = a * c00 + b * c10 + c * c20;
+    if (Number.isFinite(det) && Math.abs(det) > 1e-12) {
+      const s = (det < -1e-8 ? -1 : 1) / det;
+      const out = new Float32Array(16);
+      out[0] = c00 * s + 0;
+      out[1] = c10 * s + 0;
+      out[2] = c20 * s + 0;
+      out[4] = (c * h - b * i) * s + 0;
+      out[5] = (a * i - c * g) * s + 0;
+      out[6] = (b * g - a * h) * s + 0;
+      out[8] = (b * f - c * e) * s + 0;
+      out[9] = (c * d - a * f) * s + 0;
+      out[10] = (a * e - b * d) * s + 0;
+      out[15] = 1;
+      return out;
+    }
+  }
+  const fallback = normalMatrixFromModel(toMat4Fast(m, "modelMatrix"));
+  const out = new Float32Array(16);
+  for (let idx = 0; idx < 16; idx += 1) out[idx] = fallback[idx]!;
+  return out;
+}
+
 function applyViewProjection(items: readonly RenderItem[], cameraViewProjection?: Mat4): readonly RenderItem[] {
   const hasCameraViewProjection = cameraViewProjection !== undefined;
-  const viewProjection = cameraViewProjection ?? identityMat4();
+  const viewProjection = cameraViewProjection ?? IDENTITY_MAT4_F32;
   const project = (item: RenderItem): RenderItem => {
-    const modelMatrix = toMat4(item.modelMatrix ?? identityMat4(), "modelMatrix", item.label);
+    const modelMatrix = item.modelMatrix !== undefined
+      ? toMat4Float32(item.modelMatrix, "modelMatrix", item.label)
+      : IDENTITY_MAT4_F32;
     const explicitModelViewProjection = item.modelViewProjectionMatrix
-      ? toMat4(item.modelViewProjectionMatrix, "modelViewProjectionMatrix", item.label)
+      ? toMat4Float32(item.modelViewProjectionMatrix, "modelViewProjectionMatrix", item.label)
       : undefined;
     const fields = {
       ...item,
       temporalObjectKey: (item as TemporalRenderItem).temporalObjectKey ?? item,
       modelMatrix,
-      normalMatrix: item.normalMatrix ? toMat4(item.normalMatrix, "normalMatrix", item.label) : normalMatrixFromModel(modelMatrix),
+      normalMatrix: item.normalMatrix
+        ? toMat4Float32(item.normalMatrix, "normalMatrix", item.label)
+        : normalMatrixFromModelFloat32(modelMatrix),
       modelViewProjectionMatrix: hasCameraViewProjection || !explicitModelViewProjection
-        ? multiplyMat4(viewProjection, modelMatrix)
+        ? (modelMatrix === IDENTITY_MAT4_F32 && hasCameraViewProjection
+            ? toMat4Float32(viewProjection, "viewProjectionMatrix", item.label)
+            : multiplyMat4ToFloat32(viewProjection, modelMatrix))
         : explicitModelViewProjection
     };
     const projected = isEnginePackedBatchItem(item) ? createEnginePackedBatchItem(fields)
@@ -9624,7 +10015,9 @@ function applyViewProjection(items: readonly RenderItem[], cameraViewProjection?
     transferPackedLoopMember(item, projected, projectedLogical);
     return projected;
   };
-  return items.map(project);
+  const out = new Array<RenderItem>(items.length);
+  for (let i = 0; i < items.length; i += 1) out[i] = project(items[i]!);
+  return out;
 }
 function createAutoFrameCamera(
   source: RenderSource | Iterable<RenderItem> | Scene,
@@ -9774,21 +10167,21 @@ function resolveCamera(
   const depthConvention = cameraMetadata.depthConvention;
   const metadata = {
     ...(projectionMetadata ? { projectionMetadata: { ...projectionMetadata } } : {}),
-    ...(projectionMatrixInverse ? { projectionMatrixInverse: toMat4(projectionMatrixInverse, "projectionMatrixInverse") } : {}),
+    ...(projectionMatrixInverse ? { projectionMatrixInverse: toMat4Fast(projectionMatrixInverse, "projectionMatrixInverse") } : {}),
     ...(depthConvention ? { depthConvention: { ...depthConvention } } : {})
   };
   if (resolved.viewProjectionMatrix) {
-    const viewMatrix = resolved.viewMatrix ? toMat4(resolved.viewMatrix, "viewMatrix") : undefined;
+    const viewMatrix = resolved.viewMatrix ? toMat4Fast(resolved.viewMatrix, "viewMatrix") : undefined;
     const { shaderViewMatrix: shaderView, shaderProjectionMatrix: shaderProjection } = resolved as CameraLike;
     return {
-      viewProjectionMatrix: toMat4(resolved.viewProjectionMatrix, "viewProjectionMatrix"),
+      viewProjectionMatrix: toMat4Fast(resolved.viewProjectionMatrix, "viewProjectionMatrix"),
       ...resolvedLayerMask,
       ...metadata,
       ...(viewMatrix ? { viewMatrix } : {}),
-      ...(shaderView ? { shaderViewMatrix: toMat4(shaderView, "shaderViewMatrix") } : {}),
-      ...(shaderProjection ? { shaderProjectionMatrix: toMat4(shaderProjection, "shaderProjectionMatrix") } : {}),
+      ...(shaderView ? { shaderViewMatrix: toMat4Fast(shaderView, "shaderViewMatrix") } : {}),
+      ...(shaderProjection ? { shaderProjectionMatrix: toMat4Fast(shaderProjection, "shaderProjectionMatrix") } : {}),
       // threejs-parity SH-02: custom-shader `u_projectionMatrix` source.
-      ...(resolved.projectionMatrix ? { projectionMatrix: toMat4(resolved.projectionMatrix, "projectionMatrix") } : {}),
+      ...(resolved.projectionMatrix ? { projectionMatrix: toMat4Fast(resolved.projectionMatrix, "projectionMatrix") } : {}),
       ...(resolved instanceof Camera
         ? { camera: resolved, cameraPosition: cameraWorldPosition(resolved) }
         : viewMatrix
@@ -9797,8 +10190,8 @@ function resolveCamera(
     };
   }
   if (resolved.projectionMatrix && resolved.viewMatrix) {
-    const viewMatrix = toMat4(resolved.viewMatrix, "viewMatrix");
-    const projectionMatrix = toMat4(resolved.projectionMatrix, "projectionMatrix");
+    const viewMatrix = toMat4Fast(resolved.viewMatrix, "viewMatrix");
+    const projectionMatrix = toMat4Fast(resolved.projectionMatrix, "projectionMatrix");
     return {
       viewProjectionMatrix: multiplyMat4(projectionMatrix, viewMatrix),
       ...resolvedLayerMask,

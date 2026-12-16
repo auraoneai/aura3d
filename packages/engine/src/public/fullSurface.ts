@@ -55,7 +55,6 @@ import { shadowViewer as _shadowViewer } from "../agent-api/nodes/shadowViewer.j
 import { strokePath as _strokePath, strokeSegments as _strokeSegments, wireframeStrokeGeometry as _wireframeStrokeGeometry } from "../agent-api/nodes/strokes.js";
 import { clips as _clips, materials as _materials } from "./shims/assetsRuntime.js";
 import { defineModelViewer as _defineModelViewer } from "./defineModelViewer.js";
-import { defineStage as _defineStage } from "./defineStage.js";
 import { rippleMaterial as _rippleMaterial, skyDomeMaterial as _skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
 
 // Install full material, camera-rig, color-error, PMREM, and object-document bridges
@@ -390,6 +389,5 @@ export const wireframeStrokeGeometry: typeof _wireframeStrokeGeometry = _wirefra
 export const clips: typeof _clips = _clips;
 export const materials: typeof _materials = _materials;
 export const defineModelViewer: typeof _defineModelViewer = _defineModelViewer;
-export const defineStage: typeof _defineStage = _defineStage;
 export const rippleMaterial: typeof _rippleMaterial = _rippleMaterial;
 export const skyDomeMaterial: typeof _skyDomeMaterial = _skyDomeMaterial;

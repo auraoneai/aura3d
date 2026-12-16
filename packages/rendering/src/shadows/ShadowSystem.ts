@@ -33,6 +33,7 @@ import { planLocalShadowAtlas, type AtlasTile } from "./ShadowAtlas";
 import { localShadowClipPlanes, planLocalShadowBlocks, type LocalShadowSlot } from "./LocalShadowBlocks";
 import { unusedCascadeIndices, type CascadeUseCamera } from "./CascadeUse";
 import {
+  PRD02_DEPTH_MAX_INSTANCES,
   activeDepthFeatures,
   depthDeformIncompatibility,
   ensurePrd02DepthFeatures,
@@ -43,6 +44,7 @@ import {
   precompilePrd02DepthVariants,
   registerPrd02DepthShader
 } from "./Prd02DepthShaderLibrary";
+import { staticInstanceBatchFor } from "../renderer/StaticInstanceBatch";
 import type { ShaderLibrary } from "../ShaderLibraryCore";
 import { createLeanCoreShaderLibrary } from "../ShaderLibraryCore";
 import { resolveRenderGeometry } from "../forward/Deform";
@@ -483,6 +485,16 @@ export class Prd02ShadowSystem {
           const batched = withFixedDirectionalDepthBatch(prepared, key, this.depthFeatures);
           if (batched !== key) variants.set(shadowCasterVariantId(batched), { key: batched, features: this.depthFeatures });
         }
+        if (staticInstanceBatchFor(prepared.instanceTransforms) && !hasMorph && !key.features["prd02.depthInstanceAlpha"] &&
+            key.instanced && prepared.instanceTransforms instanceof Float32Array &&
+            prepared.instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 &&
+            !key.skinning && !prepared.skinning && !key.morphTargets && !prepared.instanceAttributes &&
+            !prepared.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance") &&
+            !prepared.geometry.vertexBuffer.format.attributes.some((attribute) => attribute.shaderLocation >= 8 && attribute.shaderLocation <= 11) &&
+            key.features["prd02.depthInstanceAttr"] === undefined) {
+          const attrKey = { ...key, features: { ...key.features, "prd02.depthInstanceAttr": 1 } };
+          variants.set(shadowCasterVariantId(attrKey), { key: attrKey, features: this.depthFeatures });
+        }
       } finally {
         if (geometry !== caster.geometry) geometry.dispose();
       }
@@ -496,7 +508,7 @@ export class Prd02ShadowSystem {
   }
 
   private fixedDirectionalDepthBatchSupported(): boolean {
-    return this.device.kind !== "webgpu" && this.config.fit?.depth !== undefined;
+    return this.config.fit?.depth !== undefined;
   }
 
   /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */

@@ -20,18 +20,22 @@ export async function warmValleyActors(
 ): Promise<void> {
   const camera = app.camera;
   const disposed = () => app.renderTermination?.()?.state === "disposed";
-  if (!camera || disposed()) return;
+  const terminated = () => {
+    const state = app.renderTermination?.()?.state;
+    return state === "disposed" || state === "failed" || state === "device-lost";
+  };
+  if (!camera || terminated()) return;
   // At a 90° vertical FOV, fit the ±40 m camp spread even in portrait.
   const eyeZ = -35 - 42 / Math.max(0.2, Math.min(1, aspect));
   const overview = () => camera.setPose({ position: [0, 4, eyeZ], target: [0, 4, 0], fov: 90 }, { cut: true });
   try {
     overview();
     await app.stepAsync(0);
-    if (disposed()) return;
+    if (terminated()) return;
     // Keep the flanking camps in view while their WebGPU pipelines compile.
     await app.precompile?.();
     for (const offset of [FIXED_DT, 2 * FIXED_DT]) {
-      if (disposed()) return;
+      if (terminated()) return;
       present(offset);
       overview();
       // The engine ticks wildlife clips. The standalone game loop is still stopped.

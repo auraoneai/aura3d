@@ -523,6 +523,17 @@ export function buildRetainedDrawList(
   };
 }
 
+const UNCHANGED_SYNC_RESULT: DynamicTransformSyncResult = Object.freeze({
+  status: "unchanged",
+  updatedCount: 0,
+  visibilityChanged: false
+});
+const INVALIDATED_SYNC_RESULT: DynamicTransformSyncResult = Object.freeze({
+  status: "invalidated",
+  updatedCount: 0,
+  visibilityChanged: false
+});
+
 /**
  * Update only changed items' preallocated `worldMatrix: Float32Array(16)` and visibility in place.
  * Zero heap allocations on steady and transform-only frames.
@@ -540,7 +551,7 @@ export function syncDynamicTransforms(
     const sample = reader.read(item);
     if (sample === null) continue;
     if (sample === "invalidate") {
-      return { status: "invalidated", updatedCount: 0, visibilityChanged: false };
+      return INVALIDATED_SYNC_RESULT;
     }
     if (sample.visible !== item.visible) {
       item.visible = sample.visible;
@@ -565,8 +576,10 @@ export function syncDynamicTransforms(
     }
   }
 
+  if (updatedCount === 0 && !visibilityChanged) return UNCHANGED_SYNC_RESULT;
+
   return {
-    status: updatedCount > 0 || visibilityChanged ? "updated" : "unchanged",
+    status: "updated",
     updatedCount,
     visibilityChanged
   };
@@ -833,7 +846,7 @@ export function createRetainedSceneCache(): RetainedSceneCache {
 
     syncDynamicTransforms(reader: DynamicTransformReader): DynamicTransformSyncResult {
       if (!drawList || !this.isDrawListValid()) {
-        return { status: "invalidated", updatedCount: 0, visibilityChanged: false };
+        return INVALIDATED_SYNC_RESULT;
       }
       const result = syncDynamicTransforms(drawList, reader);
       if (result.status === "invalidated") {

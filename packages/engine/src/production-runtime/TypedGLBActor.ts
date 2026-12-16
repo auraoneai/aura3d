@@ -186,7 +186,7 @@ export interface TypedGLBActorTintOptions {
  * `reuseLodSelection` keeps that selection when collecting again for another transform.
  */
 export interface TypedGLBActorTransformOptions {
-  readonly modelMatrix?: Mat4 | readonly number[];
+  readonly modelMatrix?: Mat4 | Float32Array | readonly number[];
   /** Active scene camera used for this frame's LOD selection. */
   readonly lodCamera?: LodCamera;
   /** Reuse this frame's selection when collecting a second transform for instancing. */
@@ -1453,15 +1453,18 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
         lastModelMatrix = transformOptions.modelMatrix as Mat4;
       }
       let items = collectTypedGLBActorRenderItems(actor, transformOptions);
-      const sourceNames = new Map<Material, Set<string>>();
+      if (!customMaterial && !customSlotPlan && actorExtensions.length === 0) return items;
+      let sourceNames: Map<Material, Set<string>> | undefined;
       if (customSlotPlan) {
+        sourceNames = new Map<Material, Set<string>>();
         for (const [key, material] of pipeline.resources.materialLibrary) {
-          const names = sourceNames.get(material) ?? new Set<string>();
+          let names = sourceNames.get(material);
+          if (!names) { names = new Set<string>(); sourceNames.set(material, names); }
           names.add(parseGLTFRuntimeMaterialKey(key).material);
-          sourceNames.set(material, names);
         }
       }
       const scopedName = (item: RenderItem): string | undefined => {
+        if (!sourceNames) return undefined;
         const candidate = item.material;
         if (!candidate) return undefined;
         const base = "baseMaterial" in candidate ? candidate.baseMaterial : candidate;
@@ -1474,10 +1477,13 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
         }
         return selected[0];
       };
-      const selectedKeys = new Map<NonNullable<RenderItem["temporalObjectKey"]>, { readonly name: string; readonly skinned: boolean }>();
-      if (customSlotPlan) for (const item of items) {
-        const name = scopedName(item);
-        if (name && item.temporalObjectKey) selectedKeys.set(item.temporalObjectKey, { name, skinned: Boolean(item.skinning) });
+      let selectedKeys: Map<NonNullable<RenderItem["temporalObjectKey"]>, { readonly name: string; readonly skinned: boolean }> | undefined;
+      if (customSlotPlan) {
+        selectedKeys = new Map();
+        for (const item of items) {
+          const name = scopedName(item);
+          if (name && item.temporalObjectKey) selectedKeys.set(item.temporalObjectKey, { name, skinned: Boolean(item.skinning) });
+        }
       }
       const skinnedKeys = customMaterial
         ? new Set(items.flatMap((item) => item.skinning && item.temporalObjectKey ? [item.temporalObjectKey] : []))
@@ -1501,7 +1507,7 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
       }
       return items.map((item) => {
         const name = scopedName(item);
-        const original = item.temporalObjectKey ? selectedKeys.get(item.temporalObjectKey) : undefined;
+        const original = item.temporalObjectKey ? selectedKeys?.get(item.temporalObjectKey) : undefined;
         if (original && (name !== original.name || (original.skinned && !item.skinning))) {
           throw unsupportedCustomModelMaterial("an actor extension changed a custom slot or removed its skin palette");
         }
@@ -1838,18 +1844,41 @@ function normalizeImportedMorphDeltas(targets: NonNullable<RenderItem["morphTarg
  * }
  * ```
  */
+const actorRenderableLabels = new WeakMap<object, WeakMap<object, string>>();
+
+function cachedActorRenderableLabel(actor: TypedGLBActor, node: { readonly name: string }, renderable: { readonly geometry: string }): string {
+  let byRenderable = actorRenderableLabels.get(actor);
+  if (!byRenderable) {
+    byRenderable = new WeakMap();
+    actorRenderableLabels.set(actor, byRenderable);
+  }
+  let label = byRenderable.get(renderable);
+  if (label === undefined) {
+    label = `${actor.id}:${node.name}:${renderable.geometry}`;
+    byRenderable.set(renderable, label);
+  }
+  return label;
+}
+
 export function collectTypedGLBActorRenderItems(actor: TypedGLBActor, options: TypedGLBActorTransformOptions = {}): RenderItem[] {
-  const wrinkle = options.wrinkleStrength === undefined ? {} : { wrinkleStrength: options.wrinkleStrength };
+  const wrinkleStrength = options.wrinkleStrength;
+  const rootMatrix = options.modelMatrix;
   if (actor.staticRenderItems) {
-    return actor.staticRenderItems.map((item) => ({
-      ...item,
-      ...wrinkle,
-      temporalObjectKey: actorTemporalKey(actor, item, item, item.geometry),
-      modelMatrix: resolveTypedGLBActorModelMatrix(
-        (item.modelMatrix ?? identityMat4()) as Mat4,
-        options.modelMatrix
-      )
-    }));
+    const out: RenderItem[] = new Array(actor.staticRenderItems.length);
+    for (let i = 0; i < actor.staticRenderItems.length; i += 1) {
+      const item = actor.staticRenderItems[i]!;
+      const next: Record<string, unknown> = {
+        ...item,
+        temporalObjectKey: actorTemporalKey(actor, item, item, item.geometry),
+        modelMatrix: resolveTypedGLBActorModelMatrix(
+          (item.modelMatrix ?? identityMat4()) as Mat4,
+          rootMatrix
+        )
+      };
+      if (wrinkleStrength !== undefined) next.wrinkleStrength = wrinkleStrength;
+      out[i] = next as unknown as RenderItem;
+    }
+    return out;
   }
   const resources = actor.pipeline.resources;
   const items: RenderItem[] = [];
@@ -1860,18 +1889,34 @@ export function collectTypedGLBActorRenderItems(actor: TypedGLBActor, options: T
     const material = resources.materialLibrary.get(renderable.material);
     if (!geometry || !material) continue;
     const morphTargets = resources.morphTargetLibrary.get(renderable.geometry);
-    items.push({
-      label: `${actor.id}:${node.name}:${renderable.geometry}`,
+    const item: {
+      label: string;
+      geometry: typeof geometry;
+      material: typeof material;
+      temporalObjectKey: object;
+      modelMatrix: Mat4 | Float32Array;
+      wrinkleStrength?: number;
+      skinning?: typeof renderable.skinning;
+      instanceTransforms?: typeof renderable.instanceTransforms;
+      instanceColors?: typeof renderable.instanceColors;
+      morphTargets?: ReturnType<typeof normalizeImportedMorphDeltas>;
+      morphWeights?: typeof renderable.morphWeights;
+    } = {
+      label: cachedActorRenderableLabel(actor, node, renderable),
       geometry,
       material,
       temporalObjectKey: actorTemporalKey(actor, node, renderable, geometry),
-      ...wrinkle,
-      modelMatrix: resolveTypedGLBActorModelMatrix(node.transform.worldMatrix, options.modelMatrix),
-      ...(renderable.skinning ? { skinning: renderable.skinning } : {}),
-      ...(renderable.instanceTransforms ? { instanceTransforms: renderable.instanceTransforms } : {}),
-      ...(renderable.instanceColors ? { instanceColors: renderable.instanceColors } : {}),
-      ...(morphTargets && renderable.morphWeights.length > 0 ? { morphTargets: normalizeImportedMorphDeltas(morphTargets), morphWeights: renderable.morphWeights } : {})
-    });
+      modelMatrix: resolveTypedGLBActorModelMatrix(node.transform.worldMatrix, rootMatrix)
+    };
+    if (wrinkleStrength !== undefined) item.wrinkleStrength = wrinkleStrength;
+    if (renderable.skinning) item.skinning = renderable.skinning;
+    if (renderable.instanceTransforms) item.instanceTransforms = renderable.instanceTransforms;
+    if (renderable.instanceColors) item.instanceColors = renderable.instanceColors;
+    if (morphTargets && renderable.morphWeights.length > 0) {
+      item.morphTargets = normalizeImportedMorphDeltas(morphTargets);
+      item.morphWeights = renderable.morphWeights;
+    }
+    items.push(item as RenderItem);
   }
   return items;
 }
@@ -1906,21 +1951,45 @@ function createTypedGLBActorStaticConsolidation(
   };
 }
 
-function resolveTypedGLBActorModelMatrix(nodeMatrix: Mat4, rootMatrix?: Mat4 | readonly number[]): Mat4 {
+function resolveTypedGLBActorModelMatrix(
+  nodeMatrix: Mat4 | Float32Array,
+  rootMatrix?: Mat4 | Float32Array | readonly number[]
+): Mat4 | Float32Array {
   if (!rootMatrix) return nodeMatrix;
-  return multiplyMat4(toTypedGLBActorMat4(rootMatrix), nodeMatrix);
+  if (rootMatrix.length !== 16) {
+    throw new Error(`TypedGLBActor modelMatrix must contain 16 numbers, got ${rootMatrix.length}.`);
+  }
+  const a0 = rootMatrix[0]!, a1 = rootMatrix[1]!, a2 = rootMatrix[2]!, a3 = rootMatrix[3]!;
+  const a4 = rootMatrix[4]!, a5 = rootMatrix[5]!, a6 = rootMatrix[6]!, a7 = rootMatrix[7]!;
+  const a8 = rootMatrix[8]!, a9 = rootMatrix[9]!, a10 = rootMatrix[10]!, a11 = rootMatrix[11]!;
+  const a12 = rootMatrix[12]!, a13 = rootMatrix[13]!, a14 = rootMatrix[14]!, a15 = rootMatrix[15]!;
+  const b0 = nodeMatrix[0]!, b1 = nodeMatrix[1]!, b2 = nodeMatrix[2]!, b3 = nodeMatrix[3]!;
+  const b4 = nodeMatrix[4]!, b5 = nodeMatrix[5]!, b6 = nodeMatrix[6]!, b7 = nodeMatrix[7]!;
+  const b8 = nodeMatrix[8]!, b9 = nodeMatrix[9]!, b10 = nodeMatrix[10]!, b11 = nodeMatrix[11]!;
+  const b12 = nodeMatrix[12]!, b13 = nodeMatrix[13]!, b14 = nodeMatrix[14]!, b15 = nodeMatrix[15]!;
+  const out = new Float32Array(16);
+  out[0] = a0 * b0 + a4 * b1 + a8 * b2 + a12 * b3;
+  out[1] = a1 * b0 + a5 * b1 + a9 * b2 + a13 * b3;
+  out[2] = a2 * b0 + a6 * b1 + a10 * b2 + a14 * b3;
+  out[3] = a3 * b0 + a7 * b1 + a11 * b2 + a15 * b3;
+  out[4] = a0 * b4 + a4 * b5 + a8 * b6 + a12 * b7;
+  out[5] = a1 * b4 + a5 * b5 + a9 * b6 + a13 * b7;
+  out[6] = a2 * b4 + a6 * b5 + a10 * b6 + a14 * b7;
+  out[7] = a3 * b4 + a7 * b5 + a11 * b6 + a15 * b7;
+  out[8] = a0 * b8 + a4 * b9 + a8 * b10 + a12 * b11;
+  out[9] = a1 * b8 + a5 * b9 + a9 * b10 + a13 * b11;
+  out[10] = a2 * b8 + a6 * b9 + a10 * b10 + a14 * b11;
+  out[11] = a3 * b8 + a7 * b9 + a11 * b10 + a15 * b11;
+  out[12] = a0 * b12 + a4 * b13 + a8 * b14 + a12 * b15;
+  out[13] = a1 * b12 + a5 * b13 + a9 * b14 + a13 * b15;
+  out[14] = a2 * b12 + a6 * b13 + a10 * b14 + a14 * b15;
+  out[15] = a3 * b12 + a7 * b13 + a11 * b14 + a15 * b15;
+  return out;
 }
 
 /** GU47 E-H: a playback rate the mixer clock can take (a non-finite rate reads as 1). */
 function finiteRate(rate: number): number {
   return Number.isFinite(rate) ? rate : 1;
-}
-
-function toTypedGLBActorMat4(value: Mat4 | readonly number[]): Mat4 {
-  if (value.length !== 16) {
-    throw new Error(`TypedGLBActor modelMatrix must contain 16 numbers, got ${value.length}.`);
-  }
-  return [...value] as Mat4;
 }
 
 function tintTypedGLBActorMaterials(pipeline: ProductionGLTFRenderPipeline, tint: TypedGLBActorTintOptions): void {

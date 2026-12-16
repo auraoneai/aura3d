@@ -1200,7 +1200,7 @@ export function bindPrd02EnvironmentProbe(
   if (typeof request === "object" && "preset" in request) {
     // The embedded presets (neutral, softbox) never fetch; any other preset degrades when its files are missing.
     const fallbackPreset = request.preset === "neutral" || request.preset === "softbox" ? undefined : request.preset;
-    if (request.preset === "neutral" || (request.preset === "softbox" && !options.request) || (!options.request && !loadingScope)) {
+    if (request.preset === "neutral" || request.preset === "softbox" || (!options.request && !loadingScope)) {
       return { probe: floor, pending: upgrade(cache.acquire({ preset: request.preset, tier }, undefined, effectiveSignal), undefined, fallbackPreset), resolution, pmremMode };
     }
     const acquire = async (): Promise<EnvironmentProbe> => {

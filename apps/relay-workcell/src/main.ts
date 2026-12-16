@@ -55,7 +55,7 @@ function fail(error:unknown) {
 }
 async function start(){
   let eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
-  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:labAppOptions(readLabFlags()).renderer??{backend:'webgl2'},pixelRatio:{max:1.65},
+  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:labAppOptions(readLabFlags()).renderer??{backend:'auto'},pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
   const lifetime=new AbortController();
   const {signal}=lifetime;

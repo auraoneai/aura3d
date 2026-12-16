@@ -1615,6 +1615,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     if (disposed || revision !== mountRevision || (controller && productionController !== controller)) return;
     if (currentRenderTermination?.state === "device-lost" && currentRenderTermination.revision === revision) return;
     revokeCurrentPrd07Authority?.();
+    productionController?.pause?.();
     let computeCleanupFailure: string | undefined;
     let computeCleanupError: { readonly error: unknown } | undefined;
     try { appCompute.dispose(); } catch (error) {
@@ -2152,7 +2153,10 @@ export function createAuraAppWithPhysicsWorldAccess(
       && Boolean(canvas)
       && !disposed
       && !recoveryAttempt
-      && options.renderer?.textureResidency === undefined;
+      && options.renderer?.textureResidency === undefined
+      && !productionController?.busy?.()
+      && mountTasks.size === 0
+      && teardownTasks.size === 0;
     cleanupCurrent(() => {
       const releaseHandoff = activeWebGPUCanvasHandoffCleanup;
       activeWebGPUCanvasHandoffCleanup = undefined;
@@ -2366,7 +2370,9 @@ export function createAuraAppWithPhysicsWorldAccess(
         return closeHandoff;
       };
       const retireOutgoingAndStartMount = async (): Promise<WebGLRenderController | undefined> => {
-        await Promise.all([...precedingMounts, ...precedingTeardowns]);
+        if (precedingMounts.length > 0 || precedingTeardowns.length > 0) {
+          await Promise.all([...precedingMounts, ...precedingTeardowns]);
+        }
         if (!handoffOutgoing) return startMount();
         if (pendingDeferredOutgoing === handoffOutgoing) pendingDeferredOutgoing = undefined;
         if (disposed || revision !== mountRevision) {
@@ -2395,7 +2401,7 @@ export function createAuraAppWithPhysicsWorldAccess(
           ...(recoveryAttempt ? { renderer: { ...options.renderer, backend: "webgpu", allowFallback: false } } : {}) },
         overlay,
         runRuntimeFrame,
-        () => runtimePaused || xrOwnsFrames,
+        () => runtimePaused || xrOwnsFrames || pendingPrecompiles > 0,
         runtimeNodes,
         // A route that registered a frame callback, or that has bodies to simulate, needs
         // frames regardless of what the scene declares.
@@ -2793,15 +2799,15 @@ export function createAuraAppWithPhysicsWorldAccess(
         canvas && canvas.width && canvas.height ? canvas.width / canvas.height : 1, runtimeTime * 1000, signal);
     },
     async precompile(snapshotOrOptions?: AuraSceneSnapshot | AuraPrecompileOptions, precompileOptions?: AuraPrecompileOptions) {
-      const options = precompileOptions ?? (snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined);
-      const deadline = options?.timeoutMs === undefined ? undefined : beginRendererPrecompileRequest(options.signal, options.timeoutMs);
-      const signal = deadline?.controller.signal ?? options?.signal;
+      const precompileOpts = precompileOptions ?? (snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined);
+      const deadline = precompileOpts?.timeoutMs === undefined ? undefined : beginRendererPrecompileRequest(precompileOpts.signal, precompileOpts.timeoutMs);
+      const signal = deadline?.controller.signal ?? precompileOpts?.signal;
       pendingPrecompiles += 1;
       try {
         await (signal ? waitForWarmup(productionMountSettled, [signal]) : productionMountSettled);
         if (signal) assertWarmupActive([signal]);
         const startedAt = performanceNow();
-        if (options?.anticipatedDirectLights?.length && !productionController?.precompile) {
+        if (precompileOpts?.anticipatedDirectLights?.length && !productionController?.precompile) {
           throw new RenderDeviceError("Anticipated direct lights require a mounted production renderer", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
         }
         // A previous particle draw can still be using a soft dot while its atlas decodes.
@@ -2819,13 +2825,16 @@ export function createAuraAppWithPhysicsWorldAccess(
             sprites.release();
           }
         }
-        const requestOptions = deadline ? { ...options, timeoutMs: undefined, signal } : options;
+        const requestOptions = deadline ? { ...precompileOpts, timeoutMs: undefined, signal } : precompileOpts;
         const work = productionController?.precompile?.(undefined, requestOptions);
         const result = await (signal && work ? waitForWarmup(work, [signal]) : work);
         return result ?? { compiledPrograms: 0, durationMs: performanceNow() - startedAt };
       } finally {
         pendingPrecompiles -= 1;
         deadline?.release();
+        if (pendingPrecompiles === 0 && !disposed && !runtimePaused && !xrOwnsFrames && options.autoStart !== false) {
+          productionController?.invalidate?.();
+        }
       }
     },
     // endregion parity:L7
@@ -3051,7 +3060,9 @@ export function createAuraAppWithPhysicsWorldAccess(
       const simulatedMs = runtimeTime * 1000;
       try {
       if (productionController) {
-        if (currentRenderTermination || productionController.deviceLost?.() || productionMountAbort?.signal.aborted) {
+        if (productionController.deviceLost?.()) {
+          reportDeviceLoss(mountRevision, productionController);
+        } else if (currentRenderTermination || productionMountAbort?.signal.aborted) {
           // Renderer lease was already revoked or terminated; treat step() as a safe no-op.
         } else {
           try {
@@ -3115,16 +3126,30 @@ export function createAuraAppWithPhysicsWorldAccess(
       const next = asyncSteps.then(async () => {
         await productionMountSettled;
         if (disposed) throw new Error("Aura3D app is disposed.");
+        if (pendingWebGPURecovery || currentRenderTermination?.state === "device-lost" || productionController?.deviceLost?.()) {
+          throw new Error("Aura3D rendering device lost. Wait for restoration before stepping.");
+        }
         const controller = productionController;
         if (productionMountFailed || !controller?.renderAsync) {
           throw new Error(`Aura3D asynchronous submission unavailable: ${diagnosticsState.errors.join("; ") || "a production renderer is required"}`);
         }
-        await controller.renderAsync(() => {
-          const revision = mountRevision;
-          runRuntimeFrame(dt, "manual");
-          if (!disposed && revision === mountRevision) stepCanvasPhysics(dt);
-          return runtimeTime * 1000;
-        });
+        if (productionMountAbort?.signal.aborted) {
+          return;
+        }
+        try {
+          await controller.renderAsync(() => {
+            const revision = mountRevision;
+            runRuntimeFrame(dt, "manual");
+            if (!disposed && revision === mountRevision) stepCanvasPhysics(dt);
+            return runtimeTime * 1000;
+          });
+        } catch (error) {
+          if (error instanceof Error && error.message === "PRD07_RENDERER_MOUNT_REVOKED"
+              && (disposed || productionMountAbort?.signal.aborted || pendingWebGPURecovery || currentRenderTermination)) {
+            return;
+          }
+          throw error;
+        }
       }).finally(() => { pendingAsyncSteps -= 1; releaseCanvasIfRetired(); });
       asyncSteps = next.catch(() => undefined);
       return next;

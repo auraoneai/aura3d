@@ -9548,6 +9548,9 @@ export class WebGPUDevice implements RenderDevice {
   private submitMrtAware(commands: readonly unknown[], accesses: readonly { readonly resource: object; readonly mode: "read" | "write" | "readwrite" }[], mrt: boolean): void {
     if (this.#mrtSubmissionActive) throw new RenderDeviceError("MRT submission cannot be reentered", "WEBGPU_MRT_SUBMISSION_ACTIVE");
     if (!mrt) { this.resourceInterop.submit(commands, accesses); return; }
+    // Flush any open pass-group/draw batch before marking MRT submission active so
+    // `resourceInterop.beforeSubmit` cannot reenter `submitMrtAware` mid-submission.
+    if (this.#drawBatch && !this.#drawBatchRecording && !this.#drawBatchFlushing) this.flushDrawBatch();
     this.#mrtSubmissionActive = true;
     for (const access of accesses) this.#mrtPinnedHandles.add(access.resource);
     try { this.resourceInterop.submit(commands, accesses); }

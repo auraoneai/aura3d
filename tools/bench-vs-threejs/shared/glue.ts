@@ -44,7 +44,16 @@ export async function runBench(name: string, start: StartFn): Promise<void> {
     const gl = canvas.getContext("webgl2") as WebGL2RenderingContext | null;
     const sink = new Uint8Array(4);
     // readPixels blocks until the GPU (here: SwiftShader) has executed everything submitted; gl.finish() does not in Chromium.
-    const finish = (): void => { gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sink); };
+    const finish = (): void => {
+      if (!gl) return;
+      const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      try {
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sink);
+      } finally {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous);
+      }
+    };
     handle.frame(1 / 60);
     finish();
     const firstFrameMs = performance.now();

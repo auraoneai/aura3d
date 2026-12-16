@@ -3,6 +3,7 @@ import type {
   AuraApp,
   AuraAppTarget,
   AuraBackend,
+  AuraColor,
   AuraCreateAppOptions,
   AuraDiagnostics,
   AuraFrameCallback,
@@ -12,8 +13,18 @@ import type {
   AuraTransformSpec,
   AuraVec3
 } from "../nodes/types.js";
-import type { AuraReadinessOptions, AuraReadyOutcome, AuraRenderTermination, AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry } from "../nodes/types/runtime.js";
+import type {
+  AuraReadinessOptions,
+  AuraReadyOutcome,
+  AuraRuntimeNodeHandle,
+  AuraRuntimeNodeRegistry
+} from "../nodes/types/runtime.js";
+import type {
+  AuraRuntimeNodeEffectAttachment,
+  RuntimeNodeMorphTargetWeights
+} from "../RuntimeNodeHandle.js";
 import type { AuraSceneBuilder } from "../nodes/scene.js";
+import type { GameInputController, GameInputOptions, GameInputReplayEvent, GameInputSnapshot } from "../GameRuntimeCore.js";
 import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "../physics/PhysicsWorldAccess.js";
 import {
   createDirectWebGL2Kernel,
@@ -112,14 +123,53 @@ interface PendingNodeEntry {
   visible: boolean;
   version: number;
   dirtyTransform: boolean;
-  dirtyVisible: boolean;
-  pendingMaterial?: AuraMaterialSpec;
+  pendingInstances?: { readonly transforms: AuraTransformSpec[]; readonly colors?: AuraColor[] };
+  pendingInstanceMatrices?: { readonly matrices: Float32Array; readonly count: number; readonly rgba?: Float32Array };
+  morphTargets: Record<string, number>;
+  effectsList: AuraRuntimeNodeEffectAttachment[];
+  renderOrder: number;
+  frustumCulled: boolean;
+  userData: Record<string, unknown>;
+  readonly queuedCalls: Array<(target: AuraRuntimeNodeHandle) => void>;
 }
 
 function normalizeScaleValue(value: number | AuraVec3 | undefined): number | [number, number, number] {
   if (typeof value === "number") return value;
   if (Array.isArray(value)) return [value[0], value[1], value[2]];
   return 1;
+}
+
+function createPendingNodeEntry(node: AuraSceneNode & {
+  readonly runtime?: { readonly id?: string; readonly tags?: readonly string[] };
+  readonly name?: string;
+  readonly position?: AuraVec3;
+  readonly pivot?: AuraVec3;
+  readonly rotation?: AuraVec3;
+  readonly scale?: number | AuraVec3;
+  readonly renderOrder?: number;
+  readonly frustumCulled?: boolean;
+  readonly userData?: Record<string, unknown>;
+}): PendingNodeEntry {
+  const vec = (v?: AuraVec3): [number, number, number] => (v ? [v[0], v[1], v[2]] : [0, 0, 0]);
+  return {
+    id: node.runtime!.id!,
+    kind: node.kind,
+    name: node.name,
+    tags: node.runtime?.tags ? [...node.runtime.tags] : [],
+    position: vec(node.position),
+    pivot: vec(node.pivot),
+    rotation: vec(node.rotation),
+    scale: normalizeScaleValue(node.scale),
+    visible: true,
+    version: 0,
+    dirtyTransform: false,
+    morphTargets: {},
+    effectsList: [],
+    renderOrder: node.renderOrder ?? 0,
+    frustumCulled: node.frustumCulled ?? true,
+    userData: node.userData ? { ...node.userData } : {},
+    queuedCalls: []
+  };
 }
 
 function collectPendingRuntimeNodes(nodes: readonly AuraSceneNode[], out: Map<string, PendingNodeEntry>): void {
@@ -132,25 +182,12 @@ function collectPendingRuntimeNodes(nodes: readonly AuraSceneNode[], out: Map<st
       readonly pivot?: AuraVec3;
       readonly rotation?: AuraVec3;
       readonly scale?: number | AuraVec3;
+      readonly renderOrder?: number;
+      readonly frustumCulled?: boolean;
+      readonly userData?: Record<string, unknown>;
     };
     if (node.runtime?.id) {
-      const pos = node.position ?? [0, 0, 0];
-      const piv = node.pivot ?? [0, 0, 0];
-      const rot = node.rotation ?? [0, 0, 0];
-      out.set(node.runtime.id, {
-        id: node.runtime.id,
-        kind: node.kind,
-        name: node.name,
-        tags: node.runtime.tags ? [...node.runtime.tags] : [],
-        position: [pos[0], pos[1], pos[2]],
-        pivot: [piv[0], piv[1], piv[2]],
-        rotation: [rot[0], rot[1], rot[2]],
-        scale: normalizeScaleValue(node.scale),
-        visible: true,
-        version: 0,
-        dirtyTransform: false,
-        dirtyVisible: false
-      });
+      out.set(node.runtime.id, createPendingNodeEntry(node));
     }
     if (node.kind === "group" && Array.isArray(node.children)) {
       collectPendingRuntimeNodes(node.children, out);
@@ -158,9 +195,52 @@ function collectPendingRuntimeNodes(nodes: readonly AuraSceneNode[], out: Map<st
   }
 }
 
+function cloneArg<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(cloneArg) as unknown as T;
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = cloneArg(v);
+    return out as T;
+  }
+  return value;
+}
+
+const S = (list: string): ReadonlySet<string> => new Set(list.split(" "));
+const DEFERRED_HANDLE_EXTRA = S("play lookAt updateAttribute");
+const DEFERRED_NAMESPACES = S("camera xr effects atmosphere lighting feel post output quality time world loading");
+const DEFERRED_QUEUED_APP_EXTRA = S("resize cutCamera requestFrameCapture");
+const DEFERRED_BOOL_APP_METHODS = S("deviceLost forceContextLoss forceContextRestore");
+const DEFERRED_ASYNC_APP_METHODS = S("precompile capture exportScene lookSignature");
+const NS_ASYNC = S("whenReady capture updateProbe rebakeIrradiance whenIdle isSupported enter exit");
+const NS_HANDLE = S("addChain burst spawn decal play");
+const INPUT_BOOL_METHODS = S("pressed held released buffered consume combo");
+const INPUT_QUEUE_METHODS = S("press release setAction clearReplay");
+const INPUT_FWD_METHODS = S("activeDevice prompt recordedDeviceState");
+const isDeferredHandleMethod = (p: string): boolean => p.startsWith("set") || DEFERRED_HANDLE_EXTRA.has(p);
+const isDeferredQueuedAppMethod = (p: string): boolean => p.startsWith("set") || DEFERRED_QUEUED_APP_EXTRA.has(p);
+const isDeferredUnsubAppMethod = (p: string): boolean => p === "addPostPass" || (p.startsWith("on") && p !== "onFrame");
+const isNsUnsub = (p: string): boolean => p.startsWith("on") || p.startsWith("attach") || p.startsWith("add");
+const noop = () => {};
+const EMPTY_LAYERS = new Proxy({ mask: 1, test: () => true }, { get: (t, p) => (p in t ? (t as Record<PropertyKey, unknown>)[p] : noop) });
+const NS_STATIC: Record<string, unknown> = {
+  "quality.tier": "high",
+  "effects.liveCount": 0,
+  "effects.presets": {},
+  "camera.presented": () => ({ position: [0, 1.6, 5], target: [0, 1, 0], up: [0, 1, 0], roll: 0, fov: 50, near: 0.1, far: 1000 }),
+  "atmosphere.state": () => ({ fog: null, sky: null, wetness: 0 }),
+  "feel.evidence": () => ({ emitted: 0, executed: {} }),
+  "world.raycast": () => [],
+  "loading.snapshot": () => ({ loaded: 0, total: 0, pending: 0, failed: 0, active: false, progress: 1 })
+};
+const isBaseVirtual = (p: string): boolean =>
+  DEFERRED_NAMESPACES.has(p) || isDeferredQueuedAppMethod(p) || isDeferredUnsubAppMethod(p)
+  || DEFERRED_BOOL_APP_METHODS.has(p) || DEFERRED_ASYNC_APP_METHODS.has(p);
+
 /**
  * Synchronous `AuraApp` facade that lazily imports `lanes/core.js` + `createAuraAppCore.js`
- * for non-minimal scenes while preserving synchronous pre-mount calls (`onFrame`, `nodes`, `pause`, `resume`, `dispose`).
+ * for non-minimal scenes while preserving synchronous pre-mount calls (`input`, `onFrame`,
+ * `nodes`, `post`, `output`, `effects`, `camera`, `atmosphere`, `lighting`, `feel`, `quality`,
+ * `xr`, `time`, `world`, `loading`, `pause`, `resume`, `dispose`).
  */
 function createDeferredFullAuraApp(
   target: AuraAppTarget,
@@ -179,145 +259,346 @@ function createDeferredFullAuraApp(
 
   const pendingEntries = new Map<string, PendingNodeEntry>();
   const pendingHandles = new Map<string, AuraRuntimeNodeHandle>();
+  const pendingNodeOps: Array<(mounted: AuraApp) => void> = [];
+  const pendingAppCalls: Array<(mounted: AuraApp) => void> = [];
+  const deferredInputDisposers = new Set<() => void>();
   const frameCallbacks = new Set<AuraFrameCallback>();
   const realUnsubs = new Map<AuraFrameCallback, () => void>();
-  const lostListeners = new Set<() => void>();
-  const restoredListeners = new Set<() => void>();
-  const terminationListeners = new Set<(event: AuraRenderTermination) => void>();
-  const collisionListeners = new Set<(...args: unknown[]) => void>();
-  const collisionUnsubs = new Map<(...args: unknown[]) => void, () => void>();
+  const nsCache = new Map<string, Record<string, unknown>>();
+
+  const queueAppCall = (fn: (mounted: AuraApp) => void): void => {
+    if (!disposed) { if (realApp) fn(realApp); else pendingAppCalls.push(fn); }
+  };
+
+  const queueUnsubCall = (attach: (mounted: AuraApp) => (() => void) | void): (() => void) => {
+    let active = true;
+    let realUnsub: (() => void) | undefined;
+    const run = (mounted: AuraApp) => {
+      if (!active || disposed) return;
+      const u = attach(mounted);
+      if (typeof u === "function") realUnsub = u;
+    };
+    if (realApp) run(realApp);
+    else if (!disposed) pendingAppCalls.push(run);
+    return () => { active = false; realUnsub?.(); realUnsub = undefined; };
+  };
+
+  const deferOverlay = (spec: unknown, targetKey?: "output") => {
+    const recv = targetKey ? realApp?.output : realApp;
+    if (recv?.setOutputOverlay) return recv.setOutputOverlay(spec as never);
+    const copy = cloneArg(spec);
+    queueAppCall((m) => { (targetKey ? m.output : m)?.setOutputOverlay?.(copy as never); });
+    return { applied: true as const };
+  };
+
+  const callOn = (obj: unknown, method: string, args: unknown[]): unknown => {
+    const fn = obj && typeof obj === "object" ? Reflect.get(obj, method) : undefined;
+    return typeof fn === "function" ? (fn as (...a: unknown[]) => unknown).apply(obj, args) : undefined;
+  };
+
+  const nsOf = (mounted: AuraApp | undefined, key: string): Record<string, unknown> | undefined =>
+    mounted ? ((mounted as unknown as Record<string, unknown>)[key] as Record<string, unknown> | undefined) : undefined;
+
+  const requireMounted = async (): Promise<AuraApp> => {
+    const mounted = realApp ?? (await bootPromise);
+    if (disposed) throw new Error("Aura3D app was disposed.");
+    if (bootError) throw bootError;
+    if (!mounted) throw new Error("Aura3D runtime failed to load.");
+    return mounted;
+  };
+
+  const asyncForward = <T>(resolveTarget: (m: AuraApp) => unknown, method: string, fallback?: () => T) => async (...args: unknown[]): Promise<T> => {
+    const mounted = realApp ?? (await bootPromise);
+    if (bootError) throw bootError;
+    const recv = mounted ? resolveTarget(mounted) : undefined;
+    if (!recv || typeof Reflect.get(recv as object, method) !== "function") {
+      if (fallback) return fallback();
+      throw new Error(`Aura3D ${method} is unavailable.`);
+    }
+    return callOn(recv, method, args) as Promise<T>;
+  };
+
+  const makeDeferredHandleProxy = (createReal: (mounted: AuraApp) => Record<string, unknown> | undefined): Record<string, unknown> => {
+    let realTarget: Record<string, unknown> | undefined;
+    const queued: Array<(t: Record<string, unknown>) => void> = [];
+    const bind = (mounted: AuraApp) => {
+      if (disposed) return;
+      realTarget = createReal(mounted);
+      if (realTarget) for (const fn of queued.splice(0, queued.length)) fn(realTarget);
+    };
+    if (realApp) bind(realApp);
+    else if (!disposed) pendingAppCalls.push(bind);
+    return new Proxy({}, {
+      get(_t, prop) {
+        if (realTarget) {
+          const v = Reflect.get(realTarget, prop);
+          return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(realTarget) : v;
+        }
+        if (typeof prop !== "string" || prop === "then") return undefined;
+        return (...args: unknown[]) => realTarget ? callOn(realTarget, prop, args) : (queued.push((t) => { callOn(t, prop, args); }), undefined);
+      }
+    });
+  };
 
   const makePendingHandle = (entry: PendingNodeEntry): AuraRuntimeNodeHandle => {
     const live = (): AuraRuntimeNodeHandle | undefined => realApp?.nodes.get(entry.id);
-    const handle = {
+    const queue = (fn: (t: AuraRuntimeNodeHandle) => void): void => { entry.queuedCalls.push(fn); entry.version += 1; };
+    const mut = (fn: (t: AuraRuntimeNodeHandle) => void, local?: () => void) => {
+      const t = live();
+      if (t) fn(t);
+      else { local?.(); queue(fn); }
+      return proxyHandle;
+    };
+    const setVec = (dst: [number, number, number], x: number, y: number, z: number): void => {
+      dst[0] = x; dst[1] = y; dst[2] = z; entry.dirtyTransform = true; entry.version += 1;
+    };
+    const vecMethod = (key: "setPosition" | "setPivot" | "setRotation" | "translate", dst: [number, number, number], add = false) =>
+      (x: number, y: number, z: number) => {
+        const t = live();
+        if (t) t[key](x, y, z);
+        else setVec(dst, add ? dst[0] + x : x, add ? dst[1] + y : y, add ? dst[2] + z : z);
+        return proxyHandle;
+      };
+    const { position: p } = entry;
+    const baseHandle: Record<string, unknown> = {
       get id() { return entry.id; },
       get kind() { return entry.kind; },
       get name() { return entry.name; },
       get tags() { return entry.tags; },
       get version() { return live()?.version ?? entry.version; },
-      get position(): AuraVec3 { return live()?.position ?? [entry.position[0], entry.position[1], entry.position[2]]; },
-      set position(v: AuraVec3) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.position = v; return; }
-        entry.position[0] = v[0]; entry.position[1] = v[1]; entry.position[2] = v[2];
-        entry.dirtyTransform = true; entry.version += 1;
-      },
-      get pivot(): AuraVec3 { return live()?.pivot ?? [entry.pivot[0], entry.pivot[1], entry.pivot[2]]; },
-      get rotation(): AuraVec3 { return live()?.rotation ?? [entry.rotation[0], entry.rotation[1], entry.rotation[2]]; },
-      set rotation(v: AuraVec3) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.rotation = v; return; }
-        entry.rotation[0] = v[0]; entry.rotation[1] = v[1]; entry.rotation[2] = v[2];
-        entry.dirtyTransform = true; entry.version += 1;
-      },
+      get position(): AuraVec3 { return live()?.position ?? [...entry.position] as AuraVec3; },
+      set position(v: AuraVec3) { (baseHandle.setPosition as (x: number, y: number, z: number) => void)(v[0], v[1], v[2]); },
+      get pivot(): AuraVec3 { return live()?.pivot ?? [...entry.pivot] as AuraVec3; },
+      get rotation(): AuraVec3 { return live()?.rotation ?? [...entry.rotation] as AuraVec3; },
+      set rotation(v: AuraVec3) { (baseHandle.setRotation as (x: number, y: number, z: number) => void)(v[0], v[1], v[2]); },
       get scale(): number | AuraVec3 { return live()?.scale ?? (Array.isArray(entry.scale) ? [...entry.scale] as AuraVec3 : entry.scale); },
-      set scale(v: number | AuraVec3) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.scale = v; return; }
-        entry.scale = normalizeScaleValue(v);
-        entry.dirtyTransform = true; entry.version += 1;
-      },
+      set scale(v: number | AuraVec3) { (baseHandle.setScale as (s: number | AuraVec3) => void)(v); },
       get visible() { return live()?.visible ?? entry.visible; },
-      set visible(v: boolean) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.visible = v; return; }
-        entry.visible = Boolean(v);
-        entry.dirtyVisible = true; entry.version += 1;
-      },
-      setPosition(x: number, y: number, z: number) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setPosition(x, y, z); return handle; }
-        entry.position[0] = x; entry.position[1] = y; entry.position[2] = z;
+      set visible(v: boolean) { (baseHandle.setVisible as (vis: boolean) => void)(v); },
+      get renderOrder() { return live()?.renderOrder ?? entry.renderOrder; },
+      set renderOrder(v: number) { mut((n) => { n.renderOrder = v; }, () => { entry.renderOrder = v; }); },
+      get frustumCulled() { return live()?.frustumCulled ?? entry.frustumCulled; },
+      set frustumCulled(v: boolean) { const b = Boolean(v); mut((n) => { n.frustumCulled = b; }, () => { entry.frustumCulled = b; }); },
+      get layers() { return live()?.layers ?? EMPTY_LAYERS; },
+      get userData() { return live()?.userData ?? entry.userData; },
+      setPosition: vecMethod("setPosition", entry.position),
+      setPivot: vecMethod("setPivot", entry.pivot),
+      translate: vecMethod("translate", entry.position, true),
+      setRotation: vecMethod("setRotation", entry.rotation),
+      setScale(v: number | AuraVec3) { const t = live(); if (t) t.setScale(v); else { entry.scale = normalizeScaleValue(v); entry.dirtyTransform = true; entry.version += 1; } return proxyHandle; },
+      setTransform(tr: AuraTransformSpec & { readonly pivot?: AuraVec3 }) {
+        const t = live();
+        if (t) { t.setTransform(tr); return proxyHandle; }
+        if (tr.position) setVec(entry.position, tr.position[0], tr.position[1], tr.position[2]);
+        if (tr.rotation) setVec(entry.rotation, tr.rotation[0], tr.rotation[1], tr.rotation[2]);
+        if (tr.scale !== undefined) entry.scale = normalizeScaleValue(tr.scale);
+        if (tr.pivot) setVec(entry.pivot, tr.pivot[0], tr.pivot[1], tr.pivot[2]);
         entry.dirtyTransform = true; entry.version += 1;
-        return handle;
+        return proxyHandle;
       },
-      setPivot(x: number, y: number, z: number) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setPivot(x, y, z); return handle; }
-        entry.pivot[0] = x; entry.pivot[1] = y; entry.pivot[2] = z;
-        entry.dirtyTransform = true; entry.version += 1;
-        return handle;
+      setVisible(v: boolean) { const b = Boolean(v); return mut((n) => { n.setVisible(b); }, () => { entry.visible = b; }); },
+      setMaterial(m: AuraMaterialSpec) { return mut((n) => { n.setMaterial(m); }); },
+      setInstances(transforms: readonly AuraTransformSpec[], colors?: readonly AuraColor[]) {
+        const t = live();
+        if (t) { t.setInstances(transforms, colors); return proxyHandle; }
+        entry.pendingInstances = { transforms: cloneArg(transforms) as AuraTransformSpec[], ...(colors !== undefined ? { colors: [...colors] } : {}) };
+        entry.pendingInstanceMatrices = undefined;
+        entry.version += 1;
+        return proxyHandle;
       },
-      translate(x: number, y: number, z: number) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.translate(x, y, z); return handle; }
-        entry.position[0] += x; entry.position[1] += y; entry.position[2] += z;
-        entry.dirtyTransform = true; entry.version += 1;
-        return handle;
+      setInstanceMatrices(matrices: Float32Array, count: number, rgba?: Float32Array) {
+        const t = live();
+        if (t) { t.setInstanceMatrices(matrices, count, rgba); return proxyHandle; }
+        const n = Math.max(0, count | 0);
+        entry.pendingInstanceMatrices = { matrices: matrices.slice(0, n * 16), count: n, ...(rgba ? { rgba: rgba.slice(0, n * 4) } : {}) };
+        entry.pendingInstances = undefined;
+        entry.version += 1;
+        return proxyHandle;
       },
-      setRotation(x: number, y: number, z: number) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setRotation(x, y, z); return handle; }
-        entry.rotation[0] = x; entry.rotation[1] = y; entry.rotation[2] = z;
-        entry.dirtyTransform = true; entry.version += 1;
-        return handle;
+      animationPose: () => live()?.animationPose(),
+      setMorphTarget: (name: string, w: number) => mut((n) => { n.setMorphTarget(name, w); }, () => { entry.morphTargets[name] = w; }),
+      setMorphTargets(weights: RuntimeNodeMorphTargetWeights) { const c = { ...weights }; return mut((n) => { n.setMorphTargets(c); }, () => { entry.morphTargets = { ...c }; }); },
+      setMorphWeights(weights: RuntimeNodeMorphTargetWeights | readonly number[]) {
+        const c = cloneArg(weights);
+        return mut(
+          (n) => { if (typeof Reflect.get(n as object, "setMorphWeights") === "function") callOn(n, "setMorphWeights", [c]); else if (!Array.isArray(c)) n.setMorphTargets(c as RuntimeNodeMorphTargetWeights); },
+          () => { if (!Array.isArray(c)) entry.morphTargets = { ...(c as RuntimeNodeMorphTargetWeights) }; }
+        );
       },
-      setScale(value: number | AuraVec3) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setScale(value); return handle; }
-        entry.scale = normalizeScaleValue(value);
-        entry.dirtyTransform = true; entry.version += 1;
-        return handle;
+      morphTargets: (): RuntimeNodeMorphTargetWeights => live()?.morphTargets() ?? { ...entry.morphTargets },
+      morphInfluence(name: string, w?: number) {
+        const t = live(); if (t) return t.morphInfluence(name, w);
+        return w === undefined ? (entry.morphTargets[name] ?? 0) : mut((n) => { n.morphInfluence(name, w); }, () => { entry.morphTargets[name] = w; });
       },
-      setTransform(transform: AuraTransformSpec & { readonly pivot?: AuraVec3 }) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setTransform(transform); return handle; }
-        if (transform.position) {
-          entry.position[0] = transform.position[0]; entry.position[1] = transform.position[1]; entry.position[2] = transform.position[2];
-        }
-        if (transform.rotation) {
-          entry.rotation[0] = transform.rotation[0]; entry.rotation[1] = transform.rotation[1]; entry.rotation[2] = transform.rotation[2];
-        }
-        if (transform.scale !== undefined) {
-          entry.scale = normalizeScaleValue(transform.scale);
-        }
-        if (transform.pivot) {
-          entry.pivot[0] = transform.pivot[0]; entry.pivot[1] = transform.pivot[1]; entry.pivot[2] = transform.pivot[2];
-        }
-        entry.dirtyTransform = true; entry.version += 1;
-        return handle;
+      attachEffect: (fx: AuraRuntimeNodeEffectAttachment) => mut((n) => { n.attachEffect(fx); }, () => { entry.effectsList.push(fx); }),
+      detachEffect(fx: string | AuraRuntimeNodeEffectAttachment) {
+        const id = typeof fx === "string" ? fx : (fx as { readonly id?: string }).id;
+        return mut((n) => { callOn(n, "detachEffect", [fx]); }, () => { entry.effectsList = entry.effectsList.filter((e) => e !== fx && (id === undefined || (e as { readonly id?: string }).id !== id)); });
       },
-      setVisible(visible: boolean) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setVisible(visible); return handle; }
-        entry.visible = Boolean(visible);
-        entry.dirtyVisible = true; entry.version += 1;
-        return handle;
-      },
-      setMaterial(mat: AuraMaterialSpec) {
-        const targetHandle = live();
-        if (targetHandle) { targetHandle.setMaterial(mat); return handle; }
-        entry.pendingMaterial = mat; entry.version += 1;
-        return handle;
-      },
-      snapshot() {
-        const targetHandle = live();
-        if (targetHandle) return targetHandle.snapshot();
-        return {
-          id: entry.id,
-          kind: entry.kind,
-          name: entry.name,
-          tags: entry.tags,
-          position: [entry.position[0], entry.position[1], entry.position[2]] as AuraVec3,
-          pivot: [entry.pivot[0], entry.pivot[1], entry.pivot[2]] as AuraVec3,
-          rotation: [entry.rotation[0], entry.rotation[1], entry.rotation[2]] as AuraVec3,
-          scale: Array.isArray(entry.scale) ? ([...entry.scale] as AuraVec3) : entry.scale,
-          visible: entry.visible
-        };
+      effects: (): readonly AuraRuntimeNodeEffectAttachment[] => live()?.effects() ?? [...entry.effectsList],
+      importedAssetEvidence: () => live()?.importedAssetEvidence(),
+      bounds: () => live()?.bounds() ?? { min: [p[0] - 0.5, p[1] - 0.5, p[2] - 0.5] as AuraVec3, max: [p[0] + 0.5, p[1] + 0.5, p[2] + 0.5] as AuraVec3, center: [...p] as AuraVec3, size: [1, 1, 1] as AuraVec3, radius: 0.8660254037844386 },
+      part: (name: string) => live()?.part?.(name),
+      traverse: (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => { const t = live(); if (t) t.traverse(cb); else cb(proxyHandle); },
+      getWorldPosition: (): AuraVec3 => live()?.getWorldPosition() ?? [...p] as AuraVec3,
+      getWorldQuaternion: (): readonly [number, number, number, number] => live()?.getWorldQuaternion() ?? [0, 0, 0, 1],
+      getWorldScale: (): AuraVec3 => live()?.getWorldScale() ?? (Array.isArray(entry.scale) ? [...entry.scale] as AuraVec3 : [entry.scale, entry.scale, entry.scale]),
+      attach: (child: AuraRuntimeNodeHandle) => { const cid = child.id; return mut((n) => { n.attach(realApp?.nodes.get(cid) ?? child); }); },
+      snapshot: () => live()?.snapshot() ?? {
+        id: entry.id, kind: entry.kind, name: entry.name, tags: entry.tags,
+        position: [...p] as AuraVec3, pivot: [...entry.pivot] as AuraVec3, rotation: [...entry.rotation] as AuraVec3,
+        scale: Array.isArray(entry.scale) ? ([...entry.scale] as AuraVec3) : entry.scale, visible: entry.visible,
+        ...(entry.pendingInstances ? { instances: entry.pendingInstances.transforms } : {}),
+        ...(entry.pendingInstanceMatrices ? { instanceMatrices: entry.pendingInstanceMatrices.matrices, ...(entry.pendingInstanceMatrices.rgba ? { instanceRgba: entry.pendingInstanceMatrices.rgba } : {}) } : {}),
+        ...(Object.keys(entry.morphTargets).length ? { morphTargets: { ...entry.morphTargets } } : {}),
+        ...(entry.effectsList.length ? { effects: [...entry.effectsList] } : {})
       }
     };
-    return handle as unknown as AuraRuntimeNodeHandle;
+    const proxyHandle: AuraRuntimeNodeHandle = new Proxy(baseHandle as unknown as AuraRuntimeNodeHandle, {
+      has: (targetObj, prop) => Reflect.has(targetObj, prop) || (typeof prop === "string" && isDeferredHandleMethod(prop)) || Boolean(live() && Reflect.has(live() as object, prop)),
+      get(targetObj, prop, receiver) {
+        if (Reflect.has(targetObj, prop)) return Reflect.get(targetObj, prop, receiver);
+        const t = live();
+        if (t) {
+          const v = Reflect.get(t as object, prop);
+          return typeof v === "function" ? (v as (...args: unknown[]) => unknown).bind(t) : v;
+        }
+        if (typeof prop === "string" && isDeferredHandleMethod(prop)) {
+          return (...args: unknown[]) => {
+            const active = live();
+            if (active) { callOn(active, prop, args); return proxyHandle; }
+            const copied = args.map(cloneArg);
+            queue((n) => { callOn(n, prop, copied); });
+            return proxyHandle;
+          };
+        }
+        return undefined;
+      }
+    });
+    return proxyHandle;
   };
 
-  const rebuildPendingNodes = (snapshot: AuraSceneSnapshot): void => {
-    pendingEntries.clear();
-    pendingHandles.clear();
-    collectPendingRuntimeNodes(snapshot.nodes, pendingEntries);
-    for (const [id, entry] of pendingEntries) {
-      pendingHandles.set(id, makePendingHandle(entry));
-    }
-  };
+    const registerPendingNode = (raw: AuraSceneNode): AuraRuntimeNodeHandle | undefined => {
+      const id = raw && typeof raw === "object" && "runtime" in raw ? (raw as { readonly runtime?: { readonly id?: string } }).runtime?.id : undefined;
+      if (!id) return undefined;
+      const entry = createPendingNodeEntry(raw as never);
+      const handle = makePendingHandle(entry);
+      pendingEntries.set(id, entry);
+      pendingHandles.set(id, handle);
+      return handle;
+    };
+    const rebuildPendingNodes = (snapshot: AuraSceneSnapshot): void => {
+      pendingEntries.clear();
+      pendingHandles.clear();
+      pendingNodeOps.length = 0;
+      collectPendingRuntimeNodes(snapshot.nodes, pendingEntries);
+      for (const [id, entry] of pendingEntries) pendingHandles.set(id, makePendingHandle(entry));
+    };
   rebuildPendingNodes(currentSnapshot);
+
+  const createDeferredInputController = (inputOptions: GameInputOptions): GameInputController => {
+    if (realApp) return realApp.input(inputOptions);
+    let realInput: GameInputController | undefined;
+    let inputDisposed = false;
+    let localFrame = 0;
+    const queued: Array<(ctrl: GameInputController) => void> = [];
+    const actionsCopy = cloneArg(inputOptions?.actions ?? {}) as Record<string, readonly string[]>;
+    const axesCopy = inputOptions?.axes ? { ...inputOptions.axes } : {};
+    const bufferMs = inputOptions?.bufferMs ?? 120;
+
+    pendingAppCalls.push((mounted) => {
+      if (inputDisposed || disposed) return;
+      realInput = mounted.input(inputOptions);
+      for (const fn of queued.splice(0, queued.length)) fn(realInput);
+    });
+    const disposeLocal = (): void => {
+      if (inputDisposed) return;
+      inputDisposed = true;
+      queued.length = 0;
+      deferredInputDisposers.delete(disposeLocal);
+      realInput?.dispose();
+    };
+    deferredInputDisposers.add(disposeLocal);
+    const runOrQueue = (fn: (ctrl: GameInputController) => void): void => {
+      if (!inputDisposed) { if (realInput) fn(realInput); else queued.push(fn); }
+    };
+    const snap = () => ({ kind: "aura-game-input-snapshot", frame: localFrame, timeMs: 0, pressed: [], held: [], released: [], buffered: [], axes: {}, activeBindings: [], eventCount: 0 } as unknown as GameInputSnapshot);
+    const inputBase = {
+      kind: "aura-game-input-plan" as const,
+      get actions() { return realInput?.actions ?? actionsCopy; },
+      get axes() { return realInput?.axes ?? axesCopy; },
+      get bufferMs() { return realInput?.bufferMs ?? bufferMs; },
+      touch: new Proxy({}, { get: (_t, pr) => typeof pr === "string" ? (...a: unknown[]) => runOrQueue((c) => { callOn(c.touch, pr, a); }) : undefined }),
+      update: (dt?: number) => realInput?.update(dt) ?? (localFrame += 1, snap()),
+      snapshot: () => realInput?.snapshot() ?? snap(),
+      axis: (name: string, neg?: string, pos?: string) => realInput?.axis(name, neg, pos) ?? 0,
+      recorded: () => realInput?.recorded() ?? [],
+      replay: (events: readonly GameInputReplayEvent[], dt?: number, deviceState?: never) => realInput?.replay(events, dt, deviceState) ?? (runOrQueue((c) => { c.replay([...events], dt, deviceState); }), snap()),
+      dispose: disposeLocal
+    };
+    return new Proxy(inputBase as unknown as GameInputController, {
+      get(targetObj, prop, receiver) {
+        if (Reflect.has(targetObj, prop)) return Reflect.get(targetObj, prop, receiver);
+        if (typeof prop === "string") {
+          if (INPUT_BOOL_METHODS.has(prop)) return (...a: unknown[]) => Boolean(realInput && callOn(realInput, prop, a));
+          if (INPUT_QUEUE_METHODS.has(prop)) return (...a: unknown[]) => runOrQueue((c) => { callOn(c, prop, a); });
+          if (INPUT_FWD_METHODS.has(prop)) return (...a: unknown[]) => callOn(realInput, prop, a);
+        }
+        return undefined;
+      }
+    });
+  };
+
+  const getDeferredNs = (key: string): Record<string, unknown> => {
+    const live = nsOf(realApp, key);
+    if (live) return live;
+    let cached = nsCache.get(key);
+    if (cached) return cached;
+    cached = new Proxy({}, {
+      get(_t, prop) {
+        const ns = nsOf(realApp, key);
+        if (ns) {
+          const v = Reflect.get(ns, prop);
+          return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(ns) : v;
+        }
+        if (typeof prop !== "string" || prop === "then") return undefined;
+        const staticKey = `${key}.${prop}`;
+        if (staticKey in NS_STATIC) return NS_STATIC[staticKey];
+        if (key === "camera" && (prop === "shake" || prop === "punch" || prop === "fovKick")) {
+          return new Proxy({}, {
+            get: (_l, m) => typeof m === "string" && m !== "then"
+              ? (...a: unknown[]) => { queueAppCall((mounted) => { callOn(nsOf(mounted, "camera")?.[prop], m, a); }); }
+              : undefined
+          });
+        }
+        if (key === "output" && prop === "setOutputOverlay") return (spec: unknown) => deferOverlay(spec, "output");
+        if (key === "effects" && prop === "trail") {
+          return (trailTarget: unknown, opts: unknown) => {
+            const rid = typeof trailTarget === "object" && trailTarget !== null && "id" in trailTarget ? String((trailTarget as { readonly id: unknown }).id) : undefined;
+            return makeDeferredHandleProxy((mounted) => mounted.effects?.trail?.((rid ? (mounted.nodes.get(rid) ?? trailTarget) : trailTarget) as never, opts as never) as unknown as Record<string, unknown> | undefined);
+          };
+        }
+        if (NS_HANDLE.has(prop)) return (...a: unknown[]) => makeDeferredHandleProxy((mounted) => callOn(nsOf(mounted, key), prop, a) as Record<string, unknown> | undefined);
+        if (isNsUnsub(prop)) return (...a: unknown[]) => queueUnsubCall((mounted) => callOn(nsOf(mounted, key), prop, a) as (() => void) | void);
+        if (NS_ASYNC.has(prop)) return asyncForward((m) => nsOf(m, key), prop, prop === "isSupported" ? () => false : prop === "capture" || prop === "enter" ? undefined : () => undefined);
+        return (...args: unknown[]) => {
+          const activeNs = nsOf(realApp, key);
+          if (activeNs) return callOn(activeNs, prop, args);
+          const copied = args.map(cloneArg);
+          queueAppCall((mounted) => { callOn(nsOf(mounted, key), prop, copied); });
+          return undefined;
+        };
+      },
+      set(_t, prop, value) {
+        const ns = nsOf(realApp, key);
+        if (ns) { Reflect.set(ns, prop, value); return true; }
+        queueAppCall((mounted) => { const targetNs = nsOf(mounted, key); if (targetNs) Reflect.set(targetNs, prop, value); });
+        return true;
+      }
+    });
+    nsCache.set(key, cached);
+    return cached;
+  };
 
   const needsPhysics = options.physics !== undefined || sceneDeclaresPhysicsNodes(initialSnapshot.nodes);
 
@@ -328,43 +609,21 @@ function createDeferredFullAuraApp(
         ...options,
         scene: currentSceneInput
       });
-      if (disposed) {
-        mounted.dispose();
-        return undefined;
-      }
+      if (disposed) { mounted.dispose(); return undefined; }
       realApp = mounted;
+      for (const op of pendingNodeOps.splice(0, pendingNodeOps.length)) op(mounted);
       for (const [id, entry] of pendingEntries) {
         const targetNode = mounted.nodes.get(id);
         if (!targetNode) continue;
-        if (entry.dirtyTransform) {
-          targetNode.setTransform({
-            position: entry.position,
-            rotation: entry.rotation,
-            scale: entry.scale,
-            pivot: entry.pivot
-          });
-        }
-        if (entry.dirtyVisible) targetNode.setVisible(entry.visible);
-        if (entry.pendingMaterial) targetNode.setMaterial(entry.pendingMaterial);
+        if (entry.dirtyTransform) targetNode.setTransform({ position: entry.position, rotation: entry.rotation, scale: entry.scale, pivot: entry.pivot });
+        if (entry.pendingInstances) targetNode.setInstances(entry.pendingInstances.transforms, entry.pendingInstances.colors);
+        if (entry.pendingInstanceMatrices) targetNode.setInstanceMatrices(entry.pendingInstanceMatrices.matrices, entry.pendingInstanceMatrices.count, entry.pendingInstanceMatrices.rgba);
+        if (Object.keys(entry.userData).length > 0) Object.assign(targetNode.userData, entry.userData);
+        for (const call of entry.queuedCalls.splice(0, entry.queuedCalls.length)) call(targetNode);
       }
-      for (const cb of frameCallbacks) {
-        realUnsubs.set(cb, mounted.onFrame(cb));
-      }
-      for (const listener of lostListeners) mounted.onDeviceLost(listener);
-      for (const listener of restoredListeners) mounted.onDeviceRestored(listener);
-      if (mounted.onRenderTermination) {
-        for (const listener of terminationListeners) mounted.onRenderTermination(listener);
-      }
-      if (mounted.physics && typeof mounted.physics.onCollision === "function") {
-        for (const listener of collisionListeners) {
-          const unsub = mounted.physics.onCollision(listener as never);
-          if (typeof unsub === "function") collisionUnsubs.set(listener, unsub);
-        }
-      }
-      if (pauseTouched) {
-        if (paused) mounted.pause();
-        else mounted.resume();
-      }
+      for (const call of pendingAppCalls.splice(0, pendingAppCalls.length)) call(mounted);
+      for (const cb of frameCallbacks) realUnsubs.set(cb, mounted.onFrame(cb));
+      if (pauseTouched) { if (paused) mounted.pause(); else mounted.resume(); }
       await mounted.ready();
       return mounted;
     },
@@ -375,290 +634,147 @@ function createDeferredFullAuraApp(
   );
   void bootPromise.catch(() => undefined);
 
-  const nodesFacade: AuraRuntimeNodeRegistry<AuraRuntimeNodeHandle> = {
-    ids: () => (realApp ? realApp.nodes.ids() : [...pendingHandles.keys()]),
-    has: (id: string) => (realApp ? realApp.nodes.has(id) : pendingHandles.has(id)),
-    get: (id: string) => (realApp ? realApp.nodes.get(id) : pendingHandles.get(id)),
+  const nodesFacade = {
+    ids: () => realApp?.nodes.ids() ?? [...pendingHandles.keys()],
+    has: (id: string) => realApp?.nodes.has(id) ?? pendingHandles.has(id),
+    get: (id: string) => realApp?.nodes.get(id) ?? pendingHandles.get(id),
     require: (id: string) => {
       if (realApp) return realApp.nodes.require(id);
       const found = pendingHandles.get(id);
       if (!found) throw new Error(`Aura3D runtime node "${id}" was not found in the active scene.`);
       return found;
     },
-    all: () => (realApp ? realApp.nodes.all() : [...pendingHandles.values()])
-  };
+    all: () => realApp?.nodes.all() ?? [...pendingHandles.values()],
+    add(node: AuraSceneNode | { build(): AuraSceneNode }, addOptions?: string | { readonly parent?: string }): AuraRuntimeNodeHandle {
+      if (realApp) return callOn(realApp.nodes, "add", [node, addOptions]) as AuraRuntimeNodeHandle;
+      pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "add", [node, addOptions]); });
+      const built = (node && typeof node === "object" && typeof (node as { build?: unknown }).build === "function")
+        ? (node as { build(): AuraSceneNode }).build()
+        : (node as AuraSceneNode | undefined);
+      return (built ? registerPendingNode(built) : undefined) as AuraRuntimeNodeHandle;
+    },
+    remove(id: string) {
+      if (realApp) return Boolean(callOn(realApp.nodes, "remove", [id]));
+      pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "remove", [id]); });
+      const existed = pendingHandles.delete(id);
+      pendingEntries.delete(id);
+      return existed;
+    }
+  } as unknown as AuraRuntimeNodeRegistry<AuraRuntimeNodeHandle>;
 
   const runPendingStep = (dt: number): void => {
     const safeDt = Number.isFinite(dt) && dt >= 0 ? dt : 1 / 60;
     frameCount += 1;
     elapsedTime += safeDt;
     if (frameCallbacks.size > 0) {
-      const info = {
-        dt: safeDt,
-        fixedDt: 1 / 60,
-        time: elapsedTime,
-        frame: frameCount,
-        alpha: 1,
-        paused,
-        source: "manual" as const,
-        substep: 0,
-        substeps: 1
-      };
+      const info = { dt: safeDt, fixedDt: 1 / 60, time: elapsedTime, frame: frameCount, alpha: 1, paused, source: "manual" as const, substep: 0, substeps: 1 };
       for (const cb of [...frameCallbacks]) cb(info);
     }
   };
 
-  const fallbackBackend: AuraBackend = !target
-    ? "headless"
-    : options.renderer?.backend === "webgpu"
-      ? "webgpu"
-      : "webgl2";
+  const fallbackBackend: AuraBackend = !target ? "headless" : options.renderer?.backend === "webgpu" ? "webgpu" : "webgl2";
 
   const physicsFacade = new Proxy({
-    ready: async () => {
-      const mounted = realApp ?? (await bootPromise);
-      if (bootError) throw bootError;
-      if (mounted?.physics?.ready) await mounted.physics.ready();
-    },
-    onCollision(listener: (...args: unknown[]) => void) {
-      collisionListeners.add(listener);
-      if (realApp?.physics && typeof realApp.physics.onCollision === "function") {
-        const unsub = realApp.physics.onCollision(listener as never);
-        if (typeof unsub === "function") collisionUnsubs.set(listener, unsub);
-      }
-      return () => {
-        collisionListeners.delete(listener);
-        const unsub = collisionUnsubs.get(listener);
-        if (unsub) {
-          collisionUnsubs.delete(listener);
-          unsub();
-        }
-      };
-    },
+    ready: async () => { const mounted = realApp ?? (await bootPromise); if (bootError) throw bootError; await mounted?.physics?.ready?.(); },
+    onCollision: (listener: (...args: unknown[]) => void) => queueUnsubCall((m) => m.physics?.onCollision?.(listener as never)),
     get bodies() {
-      if (realApp?.physics) return realApp.physics.bodies;
-      return {
-        ids: () => [],
-        has: () => false,
-        get: () => undefined,
-        all: () => [],
-        require: (id: string) => {
-          throw new Error(`Aura3D physics body "${id}" is not ready yet. Await app.physics.ready() or app.ready().`);
-        }
+      return realApp?.physics?.bodies ?? {
+        ids: () => [], has: () => false, get: () => undefined, all: () => [],
+        require: (id: string) => { throw new Error(`Aura3D physics body "${id}" is not ready yet. Await app.physics.ready() or app.ready().`); }
       };
     },
-    step(dt = 1 / 60) {
-      return realApp?.physics?.step?.(dt);
-    },
-    contacts() {
-      return realApp?.physics?.contacts ? realApp.physics.contacts() : [];
-    }
+    step: (dt = 1 / 60) => realApp?.physics?.step?.(dt),
+    contacts: () => realApp?.physics?.contacts?.() ?? []
   }, {
     get(targetObj, prop, receiver) {
       if (realApp?.physics && prop !== "ready" && prop !== "onCollision") {
         const value = Reflect.get(realApp.physics as object, prop);
-        if (value !== undefined) {
-          return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(realApp.physics) : value;
-        }
+        if (value !== undefined) return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(realApp.physics) : value;
       }
-      if (Reflect.has(targetObj, prop)) return Reflect.get(targetObj, prop, receiver);
-      return undefined;
+      return Reflect.has(targetObj, prop) ? Reflect.get(targetObj, prop, receiver) : undefined;
     }
   });
+
+  const cleanupDeferred = (): void => {
+    for (const disposeInput of [...deferredInputDisposers]) disposeInput();
+    deferredInputDisposers.clear();
+    pendingNodeOps.length = 0;
+    pendingAppCalls.length = 0;
+    frameCallbacks.clear();
+    realUnsubs.clear();
+  };
 
   const base = {
     get canvas() { return realApp?.canvas; },
     get scene() { return realApp ? realApp.scene : currentSnapshot; },
     get backend(): AuraBackend { return realApp ? realApp.backend : fallbackBackend; },
+    get info() { return realApp?.info; },
     get nodes() { return nodesFacade; },
-    get runtime() {
-      return realApp ? realApp.runtime : { paused, frame: frameCount, time: elapsedTime, fps: 60, dt: 1 / 60 };
-    },
-    get compute() {
-      return realApp?.compute;
-    },
-    get physics() {
-      return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]);
-    },
+    get runtime() { return realApp ? realApp.runtime : { paused, frame: frameCount, time: elapsedTime, fps: 60, dt: 1 / 60 }; },
+    get compute() { return realApp?.compute; },
+    get physics() { return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]); },
+    input: (inputOptions: GameInputOptions): GameInputController => createDeferredInputController(inputOptions),
+    setOutputOverlay: (overlaySpec: Record<string, unknown>) => deferOverlay(overlaySpec),
+    screenshot: () => realApp ? realApp.screenshot() : ({ width: 0, height: 0, dataUrl: "", backend: fallbackBackend } as unknown as ReturnType<AuraApp["screenshot"]>),
+    screenshotAsync: async () => { const m = await requireMounted(); return m.screenshotAsync ? m.screenshotAsync() : m.screenshot(); },
     setScene(next: AuraSceneBuilder | AuraSceneSnapshot) {
       currentSceneInput = next;
       currentSnapshot = normalizeMinimalSnapshot(next);
-      if (realApp) {
-        realApp.setScene(next);
-        return;
-      }
-      rebuildPendingNodes(currentSnapshot);
+      if (realApp) realApp.setScene(next);
+      else rebuildPendingNodes(currentSnapshot);
     },
     onFrame(cb: AuraFrameCallback) {
       frameCallbacks.add(cb);
-      if (realApp) {
-        const unsub = realApp.onFrame(cb);
-        realUnsubs.set(cb, unsub);
-        return () => {
-          frameCallbacks.delete(cb);
-          realUnsubs.delete(cb);
-          unsub();
-        };
-      }
-      return () => {
-        frameCallbacks.delete(cb);
-        const unsub = realUnsubs.get(cb);
-        if (unsub) {
-          realUnsubs.delete(cb);
-          unsub();
-        }
-      };
+      if (realApp) realUnsubs.set(cb, realApp.onFrame(cb));
+      return () => { frameCallbacks.delete(cb); const u = realUnsubs.get(cb); if (u) { realUnsubs.delete(cb); u(); } };
     },
     offFrame(cb: AuraFrameCallback) {
       frameCallbacks.delete(cb);
-      const unsub = realUnsubs.get(cb);
-      if (unsub) {
-        realUnsubs.delete(cb);
-        unsub();
-      } else if (realApp) {
-        realApp.offFrame(cb);
-      }
+      const u = realUnsubs.get(cb);
+      if (u) { realUnsubs.delete(cb); u(); } else realApp?.offFrame(cb);
     },
-    pause() {
-      paused = true;
-      pauseTouched = true;
-      realApp?.pause();
-    },
-    resume() {
-      paused = false;
-      pauseTouched = true;
-      realApp?.resume();
-    },
-    advance(dt = 1 / 60) {
-      if (disposed) return;
-      if (realApp) { realApp.advance(dt); return; }
-      runPendingStep(dt);
-    },
-    step(dt = 1 / 60) {
-      if (disposed) return;
-      if (realApp) { realApp.step(dt); return; }
-      runPendingStep(dt);
-    },
-    async stepAsync(dt = 1 / 60): Promise<void> {
-      if (disposed) throw new Error("Aura3D app was disposed.");
-      const mounted = realApp ?? (await bootPromise);
-      if (bootError) throw bootError;
-      if (!mounted || disposed) throw new Error("Aura3D app is unavailable.");
-      return mounted.stepAsync(dt);
-    },
-    async ready(): Promise<void> {
-      await bootPromise;
-    },
+    pause() { paused = true; pauseTouched = true; realApp?.pause(); },
+    resume() { paused = false; pauseTouched = true; realApp?.resume(); },
+    advance(dt = 1 / 60) { if (!disposed) { if (realApp) realApp.advance(dt); else runPendingStep(dt); } },
+    step(dt = 1 / 60) { if (!disposed) { if (realApp) realApp.step(dt); else runPendingStep(dt); } },
+    stepAsync: async (dt = 1 / 60): Promise<void> => (await requireMounted()).stepAsync(dt),
+    ready: async (): Promise<void> => { await bootPromise; },
     async readiness(opts?: AuraReadinessOptions): Promise<AuraReadyOutcome> {
       const mounted = realApp ?? (await bootPromise);
       if (disposed) return { state: "disposed", revision: 1 } as unknown as AuraReadyOutcome;
-      if (bootError || !mounted) {
-        return { state: "failed", revision: 1, error: bootError ?? new Error("Aura3D runtime failed to load.") } as unknown as AuraReadyOutcome;
-      }
+      if (bootError || !mounted) return { state: "failed", revision: 1, error: bootError ?? new Error("Aura3D runtime failed to load.") } as unknown as AuraReadyOutcome;
       return mounted.readiness(opts);
     },
-    async readyStrict(opts?: AuraReadinessOptions): Promise<Extract<AuraReadyOutcome, { readonly state: "ready" }>> {
-      const mounted = realApp ?? (await bootPromise);
-      if (disposed) throw new Error("Aura3D app was disposed.");
-      if (bootError) throw bootError;
-      if (!mounted) throw new Error("Aura3D runtime failed to load.");
-      return mounted.readyStrict(opts);
-    },
-    onDeviceLost(listener: () => void) {
-      lostListeners.add(listener);
-      const unsub = realApp?.onDeviceLost(listener);
-      return () => {
-        lostListeners.delete(listener);
-        unsub?.();
-      };
-    },
-    onDeviceRestored(listener: () => void) {
-      restoredListeners.add(listener);
-      const unsub = realApp?.onDeviceRestored(listener);
-      return () => {
-        restoredListeners.delete(listener);
-        unsub?.();
-      };
-    },
-    deviceLost() {
-      return realApp ? realApp.deviceLost() : false;
-    },
-    contextLossSupport() {
-      return realApp?.contextLossSupport ? realApp.contextLossSupport() : { loss: false, restore: false, method: "none" as const };
-    },
-    forceContextLoss() {
-      return realApp?.forceContextLoss ? realApp.forceContextLoss() : false;
-    },
-    forceContextRestore() {
-      return realApp?.forceContextRestore ? realApp.forceContextRestore() : false;
-    },
-    onShaderError(listener: (failure: unknown) => void) {
-      let realUnsub: (() => void) | undefined;
-      let active = true;
-      if (realApp?.onShaderError) {
-        realUnsub = realApp.onShaderError(listener as never);
-      } else {
-        void bootPromise.then((mounted) => {
-          if (active && mounted?.onShaderError) {
-            realUnsub = mounted.onShaderError(listener as never);
-          }
-        });
-      }
-      return () => {
-        active = false;
-        realUnsub?.();
-      };
-    },
-    onRenderTermination(listener: (event: AuraRenderTermination) => void) {
-      terminationListeners.add(listener);
-      const unsub = realApp?.onRenderTermination?.(listener);
-      return () => {
-        terminationListeners.delete(listener);
-        unsub?.();
-      };
-    },
-    renderTermination() {
-      return realApp?.renderTermination?.();
-    },
-    diagnostics(): AuraDiagnostics {
-      if (realApp) return realApp.diagnostics();
-      return {
-        backend: fallbackBackend,
-        errors: bootError ? [bootError.message] : [],
-        warnings: [],
-        stats: { frame: frameCount, drawCalls: 0, triangles: 0 }
-      } as unknown as AuraDiagnostics;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      realApp?.dispose();
-      frameCallbacks.clear();
-      realUnsubs.clear();
-      lostListeners.clear();
-      restoredListeners.clear();
-      terminationListeners.clear();
-    },
+    readyStrict: async (opts?: AuraReadinessOptions) => (await requireMounted()).readyStrict(opts),
+    contextLossSupport: () => realApp?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" as const },
+    renderTermination: () => realApp?.renderTermination?.(),
+    diagnostics: (): AuraDiagnostics => realApp ? realApp.diagnostics() : ({ backend: fallbackBackend, errors: bootError ? [bootError.message] : [], warnings: [], stats: { frame: frameCount, drawCalls: 0, triangles: 0 } } as unknown as AuraDiagnostics),
+    dispose() { disposed = true; cleanupDeferred(); realApp?.dispose(); },
     async disposeAsync(): Promise<void> {
+      if (realApp) { disposed = true; cleanupDeferred(); return realApp.disposeAsync(); }
       if (disposed) return;
       disposed = true;
-      if (realApp) await realApp.disposeAsync();
-      else {
-        const mounted = await bootPromise;
-        await mounted?.disposeAsync();
-      }
-      frameCallbacks.clear();
-      realUnsubs.clear();
-      lostListeners.clear();
-      restoredListeners.clear();
-      terminationListeners.clear();
+      await (await bootPromise)?.disposeAsync();
+      cleanupDeferred();
     }
   };
 
   return new Proxy(base as unknown as AuraApp, {
+    has: (targetObj, prop) => Reflect.has(targetObj, prop) || (typeof prop === "string" && isBaseVirtual(prop)) || Boolean(realApp && Reflect.has(realApp as object, prop)),
     get(targetObj, prop, receiver) {
-      if (Reflect.has(targetObj, prop)) {
-        return Reflect.get(targetObj, prop, receiver);
+      if (Reflect.has(targetObj, prop)) return Reflect.get(targetObj, prop, receiver);
+      if (typeof prop === "string") {
+        if (DEFERRED_NAMESPACES.has(prop)) return getDeferredNs(prop);
+        if (isDeferredUnsubAppMethod(prop)) return (...a: unknown[]) => queueUnsubCall((m) => callOn(m, prop, a) as (() => void) | void);
+        if (isDeferredQueuedAppMethod(prop)) return (...a: unknown[]) => { const c = a.map(cloneArg); queueAppCall((m) => { callOn(m, prop, c); }); };
+        if (DEFERRED_BOOL_APP_METHODS.has(prop)) return () => Boolean(callOn(realApp, prop, []));
+        if (DEFERRED_ASYNC_APP_METHODS.has(prop)) {
+          const fallback: (() => unknown) | undefined =
+            prop === "precompile" ? () => ({ compiledPrograms: 0, durationMs: 0 })
+              : prop === "lookSignature" ? () => ""
+                : undefined;
+          return asyncForward<unknown>((m) => m, prop, fallback);
+        }
       }
       if (realApp) {
         const value = Reflect.get(realApp as object, prop);

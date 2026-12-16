@@ -59,7 +59,7 @@ async function openStudio() {
   fitDistance();
   const app = createAuraApp(canvas, {
     scene: buildStudio(eye(camera.yaw, camera.pitch, camera.distance, camera.target)),
-    renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "webgl2" }, pixelRatio: { max: 1.75 },
+    renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" }, pixelRatio: { max: 1.75 },
     output: { toneMapping: "aces", exposure: 1.3, dither: true },
     diagnostics: false
   });
