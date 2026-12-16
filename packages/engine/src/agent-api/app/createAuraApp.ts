@@ -721,6 +721,7 @@ function createDeferredFullAuraApp(
   };
 
   const base = {
+    [Symbol.for("a3d.deferredRealApp")]: () => realApp,
     get canvas() { return realApp?.canvas ?? mountedCanvas; },
     get scene() { return realApp ? realApp.scene : currentSnapshot; },
     get backend(): AuraBackend { return realApp ? realApp.backend : fallbackBackend; },

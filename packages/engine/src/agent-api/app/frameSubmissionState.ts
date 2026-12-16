@@ -9,6 +9,11 @@ export function registerFrameSubmissionPending(app: object, probe: () => boolean
   pendingProbes.set(app, probe);
 }
 
+const DEFERRED_REAL_APP = Symbol.for("a3d.deferredRealApp");
+
 export function frameSubmissionPending(app: object): boolean {
-  return pendingProbes.get(app)?.() === true;
+  const direct = pendingProbes.get(app);
+  if (direct) return direct() === true;
+  const inner = (app as Record<symbol, (() => object | undefined) | undefined>)[DEFERRED_REAL_APP]?.();
+  return inner ? pendingProbes.get(inner)?.() === true : false;
 }

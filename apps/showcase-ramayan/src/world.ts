@@ -349,7 +349,7 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.3, background: false }))
+      .add(environments.preset("outdoor", { intensity: 0.34, background: false }))
       .add(lights.hemisphere({ skyColor: "#6daeff", groundColor: "#192538", intensity: 0.34 }))
       .add(
         lights.directional({
@@ -699,7 +699,7 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
     })
   );
 
-  // Opaque mirror-gloss sapphire-teal river water writes to depth/material guides for crisp SSR & sun specular.
+  // Opaque sunlit sapphire-teal river water writes to depth/material guides for crisp tree/sky SSR without studio-box glare.
   s.add(
     primitives
       .plane({
@@ -707,11 +707,11 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
         size: [36, 1, 132],
         material: material.physical({
           color: "#0e5c82",
-          roughness: 0.03,
-          metallic: 0.42,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.015,
-          envMapIntensity: 2.15
+          roughness: 0.14,
+          metallic: 0.1,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.18,
+          envMapIntensity: 0.65
         }),
         receiveShadow: true,
         castShadow: false
