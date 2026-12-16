@@ -45,9 +45,10 @@ RECIPES=""
 LOOPS=""
 PARTIAL_FLAG=""
 BLENDER_VERSION="${BLENDER_VERSION:-5.2.1}"
-BLENDER_URL="${BLENDER_URL:-https://download.blender.org/release/Blender5.2/blender-5.2.1-linux-x64.tar.xz}"
+BLENDER_URL="${BLENDER_URL:-https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.1-linux-x64.tar.xz}"
+BLENDER_FALLBACK_URL="https://download.blender.org/release/Blender5.2/blender-5.2.1-linux-x64.tar.xz"
 MAX_RUN_SECONDS="${MAX_RUN_SECONDS:-3600}"
-BOOT_DISK_GB="${BOOT_DISK_GB:-50}"
+BOOT_DISK_GB="${BOOT_DISK_GB:-80}"
 DRY_RUN=0
 
 while [[ $# -gt 0 ]]; do
@@ -347,7 +348,7 @@ sudo npm install -g pnpm@10 >/dev/null 2>&1 || corepack enable
 
 echo "[remote] Installing headless Blender Cycles from \${BLENDER_URL}..."
 if [[ ! -x /opt/blender/blender ]]; then
-  curl -fsSL "\${BLENDER_URL}" -o /tmp/blender.tar.xz
+  curl -fsSL "\${BLENDER_URL}" -o /tmp/blender.tar.xz || curl -fsSL "${BLENDER_FALLBACK_URL}" -o /tmp/blender.tar.xz
   sudo mkdir -p /opt/blender
   sudo tar -xf /tmp/blender.tar.xz -C /opt/blender --strip-components=1
   rm -f /tmp/blender.tar.xz
@@ -373,20 +374,16 @@ THREE_INSTALL=/tmp/install-three
 rm -rf "\$TARBALL_DIR" "\$AURA_INSTALL" "\$THREE_INSTALL"
 mkdir -p "\$TARBALL_DIR" "\$AURA_INSTALL" "\$THREE_INSTALL"
 
-for pkg_dir in packages/*; do
-  if [[ -f "\$pkg_dir/package.json" ]]; then
-    (cd "\$pkg_dir" && npm pack --pack-destination "\$TARBALL_DIR" >/dev/null)
-  fi
-done
+node tools/release/publish-all.mjs --pack-only --out "\$TARBALL_DIR" >/dev/null
 
 LOCKFILE_SHA256="\$(sha256sum pnpm-lock.yaml | awk '{print \$1}')"
 TARBALL_SET_SHA256="\$( (cd "\$TARBALL_DIR" && sha256sum *.tgz | sort) | sha256sum | awk '{print \$1}')"
 
-# Isolated Aura3D installed arm
+# Isolated Aura3D installed arm (including optional runtime peers so esbuild bundles self-contained device modules)
 (
   cd "\$AURA_INSTALL"
   npm init -y >/dev/null 2>&1
-  npm install --no-audit --no-fund "\$TARBALL_DIR"/*.tgz >/dev/null
+  npm install --no-audit --no-fund "\$TARBALL_DIR"/*.tgz @dimforge/rapier3d-compat recast-navigation >/dev/null
 )
 
 # Isolated Three.js 0.187.0 installed comparator arm

@@ -1385,12 +1385,14 @@ class BenchmarkScene:
             cast_shadow=True,
         )
         self.handles["car"] = car
-        # Store original trim color for frames < 180
+        # Store original trim color AND base-color texture link so sample-doubling passes restore identically
         trim_mat = car["materials"].get(s["trimSlot"])
         if trim_mat and trim_mat.node_tree:
             bsdf = next((n for n in trim_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
             if bsdf and "Base Color" in bsdf.inputs:
-                self.handles["orig_trim_color"] = tuple(bsdf.inputs["Base Color"].default_value)
+                inp = bsdf.inputs["Base Color"]
+                self.handles["orig_trim_color"] = tuple(inp.default_value)
+                self.handles["orig_trim_links"] = [link.from_socket for link in inp.links]
         floor_mat = make_material("floor_mat", {"kind": "pbr", "color": "#777777", "roughness": 0.8, "metallic": 0.0}, mask_id=0)
         self.handles["floor"] = create_plane_obj(self.scene, "floor", [0, 0, 0], [30, 30], floor_mat, mask_id=0)
 
@@ -1612,7 +1614,9 @@ class BenchmarkScene:
         if trim_mat and trim_mat.node_tree:
             bsdf = next((n for n in trim_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
             if bsdf and "Base Color" in bsdf.inputs:
-                self.handles["orig_trim_color"] = tuple(bsdf.inputs["Base Color"].default_value)
+                inp = bsdf.inputs["Base Color"]
+                self.handles["orig_trim_color"] = tuple(inp.default_value)
+                self.handles["orig_trim_links"] = [link.from_socket for link in inp.links]
         floor_mat = make_material("floor_mat", {"kind": "pbr", "color": "#777777", "roughness": 0.8, "metallic": 0.0}, mask_id=0)
         self.handles["floor"] = create_plane_obj(self.scene, "floor", [0, 0, 0], [30, 30], floor_mat, mask_id=3)
 
@@ -1658,9 +1662,14 @@ class BenchmarkScene:
             if fspec["trim"]:
                 update_material_override(trim_mat, {"color": "#d0b281"})
             elif "orig_trim_color" in self.handles:
-                bsdf = next((n for n in trim_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                nt = trim_mat.node_tree
+                bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None) if nt else None
                 if bsdf and "Base Color" in bsdf.inputs:
-                    bsdf.inputs["Base Color"].default_value = self.handles["orig_trim_color"]
+                    inp = bsdf.inputs["Base Color"]
+                    inp.default_value = self.handles["orig_trim_color"]
+                    if not inp.links:
+                        for from_socket in self.handles.get("orig_trim_links", []):
+                            nt.links.new(from_socket, inp)
 
         if "key" in self.lights and fspec.get("panels"):
             key_panel = fspec["panels"][0]
@@ -1795,9 +1804,14 @@ class BenchmarkScene:
             if fspec["trim"]:
                 update_material_override(trim_mat, {"color": "#d0b281"})
             elif "orig_trim_color" in self.handles:
-                bsdf = next((n for n in trim_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                nt = trim_mat.node_tree
+                bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None) if nt else None
                 if bsdf and "Base Color" in bsdf.inputs:
-                    bsdf.inputs["Base Color"].default_value = self.handles["orig_trim_color"]
+                    inp = bsdf.inputs["Base Color"]
+                    inp.default_value = self.handles["orig_trim_color"]
+                    if not inp.links:
+                        for from_socket in self.handles.get("orig_trim_links", []):
+                            nt.links.new(from_socket, inp)
 
     # -----------------------------------------------------------------------
     # Scene-specific Post-Processing (Fog, Water Effects, Shadow Isolation, HUD)

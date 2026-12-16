@@ -1,8 +1,35 @@
 # Changelog
 
-Version: 6.1.2
+Version: 6.1.3
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.1.3] - 2026-12-16
+
+Aura3D 6.1.3 delivers the minimal WebGL2 startup boot kernel, universal opt-out modern rendering defaults, CPU retained draw-list and WebGPU shadow-batching speedups, hardware stability fixes across Apple Metal and Vulkan, full Three.js r187 parity reconciliation, and consolidated verification receipts (`evidence/vs-threejs/6.1.3/`).
+
+- **Minimal WebGL2 Boot Kernel & Bundle (`W3`/`W4`):**
+  - Minimal WebGL2 cube startup ships at `31.85–34.87 KB gz` (`32,617 B` at `8bf5ddc7`; `35,705 B` across `5` JS chunks / `6` total requests, `0 B` WASM in packed consumer verification at `ef953286b`) with `47.7 ms` cold first frame vs Three.js `0.187.0` `129.08 KB gz` (`132,183 B`) / `59.9 ms` — `3.7×–4.05×` smaller initial transfer (`w3EmittedPass` remains `false` for the full emitted lazy chunk graph of `3,055.98 KB gz` across `294` chunks).
+  - Lean `defineStage` cuts `baseline` startup `72×` from `2.6 MB` to `~36 KB gz`.
+  - Clean `typeof` declarations in `fullSurface.d.ts` (`0` invalid `/packages/` paths); `public-api-contract` passes (`130/130` suites; `316/316` applicable React 18 & React 19 `NodeNext`/`Bundler` checks, `0` failed).
+- **Universal Opt-Out Modern Rendering Defaults (`WP-5`):**
+  - GTAO, per-pixel roughness/metallic SSR (`effects.ssrMaterialGuides` + `#include <a3d_ssr>` wired across `58` custom showcase shaders), PCSS contact-hardening sun shadows, HDR bloom, filmic color grade + vignette, eligible native WebGPU TAA (`sampleCount === 1` guarded so MSAA targets never inject TAA), the rolling `p95-120` adaptive quality governor (`[1.0, 0.92, 0.85, 0.78, 0.70]` render-scale ladder + `ssrGtaoRays` step-down), and transparent async `physics.worldAsync()` / `physics.worldFromSceneAsync()` are all **ON by default** with one-key opt-out per capability (see [`docs/migration/6.1.md`](docs/migration/6.1.md#upgrading-to-613)).
+  - Explicit `effects: false` (or `quality: "safe-basic"`) retains the bare 1-draw WebGL2 direct path with zero post-processing targets or allocations.
+- **CPU Retained Draw List & WebGPU Instancing (`WP-1`/`WP-2`):**
+  - Added retained scene epoch caching, zero-`Map.clear()` `ForwardPass` uniform pools, and `O(1)` `StaticInstanceBatch` validation in `DepthPass`.
+  - WebGPU `forest` shadow batching cuts draw calls from `286` to `7` (`-97.6%`) and frame time by `-39%` to `2.20 ms` on Apple M4 Max Metal WebGPU (tied with Three.js `0.187.0` 4x MSAA at `2.20 ms`).
+  - Reduced steady-state cube per-frame allocation churn by `-40%`.
+- **Hardware & Stability Fixes (`WP-4`/`WP-6`):**
+  - Fixed `WEBGPU_MRT_SUBMISSION_ACTIVE` pass-group reentrancy (`0` occurrences across all `13` verified showcase/example routes on Apple M4 Max WebGPU).
+  - Fixed the WebGL2 `READ_FRAMEBUFFER` Metal ANGLE leak (`24/24` Apple M4 Max Metal WebGL2 benchmark apps pass with `0` console warnings or errors).
+  - Eliminated `/aura-environments/neutral.manifest.json` and `softbox.manifest.json` 404s via embedded fallbacks (`Q2 = 0` console warnings/errors across software GL ACR and M4 Max Metal WebGL2/WebGPU, down from `60` in pre-Wave-4 `8bf5ddc7`).
+  - Fixed deferred `createAuraApp` facades (`app.input`, `handle.setInstances`, and namespace accessors), the `showcase-ramayan` `PRD07_RENDERER_MOUNT_REVOKED` race, `xr` `simulationTicks === 2`, WebGPU-first homepage examples (`Ember Courier`, `Vesper GT`, `Relay Workcell` — all mounting cleanly on native WebGPU with `0` errors), and `7` `f4d` route lifecycle leak fixes.
+- **Three.js r187 Parity Matrix (`WP-7`/`WP-7b`):**
+  - Reconciled all `798/798` parity rows: `694` `equivalent` (`92.4%` of `751` applicable rows), `0` `missing`, `57` documented `weaker`, `47` `n/a`.
+  - `100%` TSL/WGSL family coverage (`341+` supported node names); `995/995` documented public options covered with `0` silent no-ops and `240` non-skipping draw frames (`W8`).
+- **Blender Cycles OptiX & Verification Harnesses (`WP-8`–`WP-10`):**
+  - Shipped `tools/bench-vs-threejs/visual/cycles_render.py` (`B01–B10`, restoring `trim_mat` Base Color texture links in `update_material_override` after Wave-3 L4 OptiX surfaced the `B01` convergence bug while `B02`/`B03` passed Phase-1 `512->1024->2048 spp` OptiX convergence), `tools/bench-vs-threejs/harness/run-cycles-gcp.sh` (root `@aura3d/engine` tarball staging), `run-w6-prism.sh`, `run-device-matrix.mjs`, and `collect-w9-survey.mjs`.
+  - **Open external verification cells (explicitly disclosed):** external physical-device matrix cells (`windows-integrated`, `windows-discrete`, `android-adreno`, `android-mali`, `iphone-safari`, `ipad-safari`, `xr-headset`), external blinded human preference survey (`W9`), multi-model blind agent authoring trials (`W6`), full 240-frame `B01–B10` Cycles OptiX ground-truth renders (`W10`), matched Three.js diagnosis/repair workflow timing (`W11` comparator arm), and multi-device `W12` spread remain open and are tracked in [`evidence/vs-threejs/6.1.3/README.md`](evidence/vs-threejs/6.1.3/README.md).
 
 ## 6.1.2 (2026-12-15)
 

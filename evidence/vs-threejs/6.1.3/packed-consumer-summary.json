@@ -1,0 +1,197 @@
+{
+  "commit": "ef953286b43acfa829e33ba5a30b65e0cf743ef9",
+  "fullSurfaceBadPathsCount": 0,
+  "publicApiContract": {
+    "pass": true,
+    "passed": 316,
+    "failed": 0,
+    "applicable": 316,
+    "notApplicable": 262,
+    "total": 578,
+    "keyChecks": [
+      {
+        "id": "react-19:install",
+        "status": "passed",
+        "detail": "added 93 packages in 1m"
+      },
+      {
+        "id": "react-19:types:NodeNext",
+        "status": "passed",
+        "detail": "128 declaration entrypoints compile"
+      },
+      {
+        "id": "react-19:types:Bundler",
+        "status": "passed",
+        "detail": "129 declaration entrypoints compile"
+      },
+      {
+        "id": "react-18:install",
+        "status": "passed",
+        "detail": "added 96 packages in 43s"
+      },
+      {
+        "id": "react-18:types:NodeNext",
+        "status": "passed",
+        "detail": "128 declaration entrypoints compile"
+      },
+      {
+        "id": "react-18:types:Bundler",
+        "status": "passed",
+        "detail": "129 declaration entrypoints compile"
+      }
+    ]
+  },
+  "r187Esbuild": {
+    "status": "fail",
+    "typechecksPassed": true,
+    "cubeDownload": {
+      "startup": {
+        "js": 35705,
+        "wasm": 0,
+        "total": 35705,
+        "chunks": 5,
+        "optionalChunks": 0
+      },
+      "emitted": {
+        "js": 3129325,
+        "wasm": 0,
+        "total": 3129325,
+        "chunks": 294,
+        "optionalChunks": 2
+      },
+      "control": {
+        "js": 132183,
+        "wasm": 0,
+        "total": 132183,
+        "chunks": 1,
+        "optionalChunks": 0
+      },
+      "startupRequests": 6,
+      "p5RequestsPass": true,
+      "zeroWasmPass": true,
+      "parityFloor2xPass": true,
+      "w3StartupPass": true,
+      "w3EmittedPass": false
+    },
+    "cubeStartupKbGz": 34.87,
+    "cubeEmittedKbGz": 3055.98,
+    "controlCubeKbGz": 129.08,
+    "cubeUnder35KbGz": true,
+    "profiles": {
+      "glass": {
+        "status": "pass",
+        "startupGzipBytes": 3000804,
+        "emittedGzipBytes": 3000804,
+        "chunks": 1
+      },
+      "snap": {
+        "status": "pass",
+        "startupGzipBytes": 3000824,
+        "emittedGzipBytes": 3000824,
+        "chunks": 1
+      },
+      "paired": {
+        "status": "pass",
+        "startupGzipBytes": 3000828,
+        "emittedGzipBytes": 3000828,
+        "chunks": 1
+      },
+      "omit": {
+        "status": "pass",
+        "startupGzipBytes": 3000814,
+        "emittedGzipBytes": 3000814,
+        "chunks": 1
+      },
+      "stock": {
+        "status": "pass",
+        "startupGzipBytes": 35635,
+        "emittedGzipBytes": 3129255,
+        "chunks": 294
+      },
+      "cube": {
+        "status": "pass",
+        "startupGzipBytes": 35705,
+        "emittedGzipBytes": 3129325,
+        "chunks": 294
+      },
+      "control-cube": {
+        "status": "pass",
+        "startupGzipBytes": 132183,
+        "emittedGzipBytes": 132183,
+        "chunks": 1
+      },
+      "pbr": {
+        "status": "pass",
+        "startupGzipBytes": 1403948,
+        "emittedGzipBytes": 3148551,
+        "chunks": 304
+      },
+      "control-pbr": {
+        "status": "pass",
+        "startupGzipBytes": 133357,
+        "emittedGzipBytes": 133357,
+        "chunks": 1
+      },
+      "gltf": {
+        "status": "pass",
+        "startupGzipBytes": 1404928,
+        "emittedGzipBytes": 3159074,
+        "chunks": 306
+      },
+      "control-gltf": {
+        "status": "pass",
+        "startupGzipBytes": 155589,
+        "emittedGzipBytes": 167739,
+        "chunks": 3
+      },
+      "hdr": {
+        "status": "pass",
+        "startupGzipBytes": 35859,
+        "emittedGzipBytes": 4121824,
+        "chunks": 295
+      },
+      "control-hdr": {
+        "status": "pass",
+        "startupGzipBytes": 135949,
+        "emittedGzipBytes": 1128294,
+        "chunks": 2
+      },
+      "post": {
+        "status": "pass",
+        "startupGzipBytes": 1432946,
+        "emittedGzipBytes": 3148974,
+        "chunks": 305
+      },
+      "control-post": {
+        "status": "pass",
+        "startupGzipBytes": 136705,
+        "emittedGzipBytes": 136705,
+        "chunks": 1
+      },
+      "physics": {
+        "status": "pass",
+        "startupGzipBytes": 1571673,
+        "emittedGzipBytes": 4241597,
+        "chunks": 312
+      },
+      "control-physics": {
+        "status": "pass",
+        "startupGzipBytes": 132403,
+        "emittedGzipBytes": 1215352,
+        "chunks": 2
+      },
+      "compute": {
+        "status": "pass",
+        "startupGzipBytes": 35924,
+        "emittedGzipBytes": 3129578,
+        "chunks": 294
+      },
+      "control-compute": {
+        "status": "pass",
+        "startupGzipBytes": 222111,
+        "emittedGzipBytes": 222111,
+        "chunks": 1
+      }
+    }
+  }
+}

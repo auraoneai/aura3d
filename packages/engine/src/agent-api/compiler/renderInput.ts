@@ -1320,7 +1320,7 @@ function createProductionRuntimeRendererInputOwned(
   }
   const postFlagOn = authoredPostContextFor(canvas)?.flags.post === true;
   const directPath = isDirectRenderPath(canvas);
-  const temporalRequested = cache.temporalRequested ?? false;
+  const temporalRequested = (cache.temporalRequested ?? false) || (!directPath && visualDefaultsFor(canvas)?.antiAlias === "taa");
   let unsupportedTemporalChecked = false;
   let unsupportedTemporalValue: RenderItem | undefined;
   const getUnsupportedTemporal = (): RenderItem | undefined => {

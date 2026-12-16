@@ -6,7 +6,7 @@ Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@{{VERSI
 
 ## Aura3D vs three.js
 
-Aura3D includes WebGPU, WebGL2 fallback, typed GLBs, lights, animation, game controls and deployment checks. To port a scene run `aura3d migrate three`. {{ORIGIN}}/docs/aura3d-vs-threejs
+Aura3D {{VERSION}} reaches 92.4% applicable feature parity with Three.js r187 (694 equivalent capabilities, 0 missing across 798 audited rows; 341+ TSL/WGSL node names; 995/995 option honesty with 0 silent no-ops) while shipping a 3.7x-4.05x smaller minimal packed cube bundle (31.85-34.87 KB gz vs 129.08 KB gz, 47.7 vs 59.9 ms cold boot), faster Apple M4 Max Metal WebGPU shader water (0.50 vs 1.0 ms) and PBR viewer (1.30 vs 1.6 ms) with 7-draw 10k-instance forest (2.20 ms), universal opt-out modern rendering ON by default (GTAO, per-pixel SSR, PCSS shadows, HDR bloom, filmic grade, native WebGPU TAA, rolling p95-120 governor, async Rapier), typed SHA-256 GLBs, AI generation, game kits and deploy checks. To port a scene run `aura3d migrate three` (149 exact, 96 approximate, 14 none, 0 pending). {{ORIGIN}}/docs/aura3d-vs-threejs · https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/6.1.3
 
 ## Explore Aura3D
 
@@ -31,8 +31,8 @@ Aura3D includes WebGPU, WebGL2 fallback, typed GLBs, lights, animation, game con
 - `looks.preset(id)` loads `public/hdri/<file>.hdr` (scaffolds ship it); if missing, the scene gets a procedural probe and a `LOOK_HDRI_MISSING` warning in `app.diagnostics()`.
 - Follow cameras clip into walls unless cleared: `computeCameraClearance(target, desired, obstacles, { minDistance, allowVerticalRise })` each frame, then ease the result (`docs/api/motion-camera-clear.md`).
 - Size pools (bullets, traffic, particles) from the measured peak, or objects pop.
-- 6.0: do not hand-add AO, SSR, bloom, grade or contact hardening (an authored effect replaces the default). Opt out: `effects: { ambientOcclusion | screenSpaceReflections | contactHardeningShadows | bloom | grade: false }` or `effects: false`; A/B `?aura3d-defaults=off`; state in `app.diagnostics().visualDefaults`. Guide: `docs/migration/5-to-6.md`
-- Upgrades: `docs/migration/`; 6.1 source (`docs/migration/6.1.md`, recipe 20): `defineStage`, `tsl.compute`, `runtimeQualityPolicy: "p95-120"`.
+- 6.1.3 universal opt-out defaults (ON by default): do not hand-add GTAO, per-pixel SSR (`ssrMaterialGuides` + `#include <a3d_ssr>`), PCSS sun shadows, HDR bloom, filmic grade, native single-sample WebGPU TAA or the rolling `p95-120` governor (an authored effect replaces the default). Opt out: `effects: { ambientOcclusion | screenSpaceReflections | contactHardeningShadows | bloom | grade: false }` or `effects: false` for the bare 1-draw, 0-FBO WebGL2 direct kernel; A/B `?aura3d-defaults=off`; inspect `app.diagnostics().visualDefaults`. Guides: `docs/migration/6.1.md`, `docs/migration/5-to-6.md`
+- 6.1.3 APIs (`docs/migration/6.1.md`, recipe 20): `defineStage`, `tsl.compute` + `dispatchIndirect` (341+ TSL/WGSL node names), transparent async Rapier (`physics.worldAsync()` / `preloadPhysics()`), 8-influence skinning, skinned `MSFT_lod`, live `KHR_materials_variants`.
 - A dark hero on a dark set vanishes: add a rim or back light or a lighter accent; check a back-view frame. HUD words (a colour, a name) must match the drawn frame.
 - Judge steady state (frame 1 is lit before the probe bakes): compare captures at 3, 25 and 60 s before reverting anything.
 
@@ -132,7 +132,7 @@ Details: `docs/api/game-kit.md`, `game-autoplay.md`, `game-feel.md`, `humanoid-m
 
 Use every feature freely; every claim ships with a judged capture.
 
-- Three.js comparisons: lead with scope, workflow and code size (`docs/aura3d-vs-threejs.md`); speed and bundle size are not part of the comparison.
+- Three.js r187 comparisons: cite committed 6.1.3 receipts (`evidence/vs-threejs/6.1.3/`, `docs/comparisons/threejs-r187-parity`, `docs/aura3d-vs-threejs.md`) with exact scope — minimal packed cube bundle (31.85-34.87 vs 129.08 KB gz), M4 Max Metal WebGPU (6/6 scenes 0 errors), 694 equivalent / 0 missing parity — and note open boundaries (Three.js WebGL2 MSAA CPU time on dense/skinned/game-loop scenes; full-engine workspace bundles; unmeasured external Windows/mobile/XR hardware).
 - Public examples use typed assets only (no raw GLB URLs, `three` or `GLTFLoader`); rendering claims come with browser evidence.
 
 ## More

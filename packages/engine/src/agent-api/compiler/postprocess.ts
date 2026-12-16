@@ -265,9 +265,9 @@ export function createProductionRuntimePostprocess(
   if (runtimeQuality && runtimeQuality.pinnedSampleCount === undefined && resolvedAa) {
     runtimeQuality.pinnedSampleCount = resolvedAa.sampleCount;
   }
-  // A resolved coverage fallback must not leave the legacy TAA twin active.
-  const taaRequested = resolvedAa?.mode === "smaa" && authoredAaMode === "smaa" && authoredAntiAlias?.jittered === true
-    ? temporalSupported : (resolvedAa ? resolvedAa.mode : authoredAntiAlias?.mode) === "taa";
+  // A resolved coverage fallback or multisampled target must not leave the legacy TAA twin active.
+  const taaRequested = (resolvedAa?.sampleCount ?? 1) === 1 && (resolvedAa?.mode === "smaa" && authoredAaMode === "smaa" && authoredAntiAlias?.jittered === true
+    ? temporalSupported : (resolvedAa ? resolvedAa.mode : authoredAntiAlias?.mode) === "taa");
   if (attach?.canvas && canvasDefaults !== undefined && authoredAaMode === "auto" && resolvedAa) {
     const liveMode = resolvedAa.mode === "taa" && taaRequested
       ? "taa"

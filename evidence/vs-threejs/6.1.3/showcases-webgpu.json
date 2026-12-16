@@ -1,0 +1,4310 @@
+{
+  "generatedAt": "2026-12-16T04:00:48.642Z",
+  "totalRoutes": 13,
+  "zeroErrorRoutes": 13,
+  "nonBlankRoutes": 13,
+  "webgpuRoutes": 12,
+  "mrtReentrancyErrors": 0,
+  "appInputErrors": 0,
+  "mountRevokedErrors": 0,
+  "routes": [
+    {
+      "slug": "ember-courier",
+      "label": "Ember Courier",
+      "category": "homepage-example",
+      "path": "/apps/ember-courier/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/ember-courier-613-on.png",
+      "loadMs": 17586,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 24,
+      "medianFps": 29.9,
+      "rafMedianMs": 33.4,
+      "p95Ms": 50.1,
+      "diagFps": 23.3,
+      "drawCalls": 227,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; sky node; hdri environment; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 69,
+            "stall": 7,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 3,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 43.64,
+        "stdLuma": 35.03,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 96.5,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "ember-courier",
+        "label": "Ember Courier",
+        "onPath": "/apps/ember-courier/index.html",
+        "offPath": "/apps/ember-courier/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/ember-courier-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/ember-courier-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": true,
+          "ssrMaterialGuides": true,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "taa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "screenSpaceReflections",
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "bloom",
+              "reason": "the scene or its look authors bloom"
+            },
+            {
+              "feature": "grade",
+              "reason": "the scene or its look authors a color grade"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 69,
+              "stall": 7,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 3,
+              "notOfferedPending": 3,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": false,
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 52,
+              "stall": 1,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 4,
+              "notOfferedPending": 4,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 43.64,
+          "meanLumaOff": 43.6,
+          "deltaMeanLuma": 0.04,
+          "meanAbsLumaDiff": 0.87,
+          "pctPixelsChangedGt0": 44.3,
+          "pctPixelsChangedGt3": 8.1,
+          "pctPixelsChangedGt10": 4.1,
+          "rmsDiffRgb255": 4.43,
+          "rmsDiffNormalized": 0.0174,
+          "maxChannelDiff": 230
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "vesper-gt",
+      "label": "Vesper GT",
+      "category": "homepage-example",
+      "path": "/apps/vesper-gt/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/vesper-gt-613-on.png",
+      "loadMs": 14968,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 8.8,
+      "medianFps": 7.5,
+      "rafMedianMs": 133.3,
+      "p95Ms": 183.4,
+      "diagFps": 2.7,
+      "drawCalls": 26,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"screen-space-reflections\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 6,
+            "stall": 27,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 545,
+        "meanLuma": 56.01,
+        "stdLuma": 54.06,
+        "nonBlackPct": 93.2,
+        "diffFromCornerPct": 90.9,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "vesper-gt",
+        "label": "Vesper GT",
+        "onPath": "/apps/vesper-gt/index.html",
+        "offPath": "/apps/vesper-gt/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/vesper-gt-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/vesper-gt-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "taa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "screenSpaceReflections",
+              "reason": "the scene authors its own screen-space reflections"
+            },
+            {
+              "feature": "bloom",
+              "reason": "the scene or its look authors bloom"
+            },
+            {
+              "feature": "grade",
+              "reason": "the scene or its look authors a color grade"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 6,
+              "stall": 27,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 0,
+              "notOfferedPending": 0,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": false,
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 1,
+              "stall": 33,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 0,
+              "notOfferedPending": 0,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 545,
+          "meanLumaOn": 56.01,
+          "meanLumaOff": 56.04,
+          "deltaMeanLuma": -0.03,
+          "meanAbsLumaDiff": 0.42,
+          "pctPixelsChangedGt0": 46.1,
+          "pctPixelsChangedGt3": 4.6,
+          "pctPixelsChangedGt10": 0.9,
+          "rmsDiffRgb255": 1.13,
+          "rmsDiffNormalized": 0.0044,
+          "maxChannelDiff": 98
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "relay-workcell",
+      "label": "Relay Workcell",
+      "category": "homepage-example",
+      "path": "/apps/relay-workcell/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/relay-workcell-613-on.png",
+      "loadMs": 12502,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 21.3,
+      "medianFps": 20,
+      "rafMedianMs": 50,
+      "p95Ms": 66.7,
+      "diagFps": 21.6,
+      "drawCalls": 321,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"screen-space-reflections\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 15,
+            "warmup": 79,
+            "stall": 11,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 960,
+        "height": 660,
+        "meanLuma": 138.84,
+        "stdLuma": 44.47,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 99.9,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "relay-workcell",
+        "label": "Relay Workcell",
+        "onPath": "/apps/relay-workcell/index.html",
+        "offPath": "/apps/relay-workcell/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/relay-workcell-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/relay-workcell-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "taa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "screenSpaceReflections",
+              "reason": "the scene authors its own screen-space reflections"
+            },
+            {
+              "feature": "bloom",
+              "reason": "the scene or its look authors bloom"
+            },
+            {
+              "feature": "grade",
+              "reason": "the scene or its look authors a color grade"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 15,
+              "warmup": 79,
+              "stall": 11,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 0,
+              "notOfferedPending": 0,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": false,
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 33,
+              "warmup": 80,
+              "stall": 10,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 0,
+              "notOfferedPending": 0,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 960,
+          "height": 660,
+          "meanLumaOn": 138.84,
+          "meanLumaOff": 138.85,
+          "deltaMeanLuma": -0.01,
+          "meanAbsLumaDiff": 0.38,
+          "pctPixelsChangedGt0": 48.2,
+          "pctPixelsChangedGt3": 4.5,
+          "pctPixelsChangedGt10": 0.3,
+          "rmsDiffRgb255": 0.75,
+          "rmsDiffNormalized": 0.0029,
+          "maxChannelDiff": 19
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "showcase-ramayan",
+      "label": "Ramayan (Emberbow)",
+      "category": "showcase-game",
+      "path": "/apps/showcase-ramayan/index.html?autoplay=1&backend=auto",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-ramayan-613-on.png",
+      "loadMs": 19044,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 97.6,
+      "medianFps": 60.2,
+      "rafMedianMs": 16.6,
+      "p95Ms": 16.6,
+      "diagFps": 1.1,
+      "drawCalls": 112,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: backend auto; sky node; effect \"bloom\"; effect \"ambient-occlusion\"; effect \"contact-shadows\"; transparent material; custom material; effect \"particles\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": true,
+        "antiAlias": "fxaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 4,
+            "stall": 2,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 3,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 86.52,
+        "stdLuma": 60.81,
+        "nonBlackPct": 99.7,
+        "diffFromCornerPct": 98.8,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "showcase-ramayan",
+        "label": "Ramayan (Emberbow)",
+        "onPath": "/apps/showcase-ramayan/index.html?autoplay=1&backend=auto",
+        "offPath": "/apps/showcase-ramayan/index.html?autoplay=1&backend=auto&aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-ramayan-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-ramayan-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": true,
+          "ssrMaterialGuides": true,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": true,
+          "antiAlias": "fxaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "grade"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "bloom",
+              "reason": "the scene or its look authors bloom"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 4,
+              "stall": 2,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 3,
+              "notOfferedPending": 3,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "fxaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 13,
+              "stall": 21,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 1,
+              "notOfferedPending": 1,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 86.52,
+          "meanLumaOff": 96.48,
+          "deltaMeanLuma": -9.97,
+          "meanAbsLumaDiff": 54.94,
+          "pctPixelsChangedGt0": 99.3,
+          "pctPixelsChangedGt3": 98.6,
+          "pctPixelsChangedGt10": 95.4,
+          "rmsDiffRgb255": 74.83,
+          "rmsDiffNormalized": 0.2935,
+          "maxChannelDiff": 241
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "showcase-roadster-rush",
+      "label": "Roadster Rush (Apex Overdrive)",
+      "category": "showcase-game",
+      "path": "/apps/showcase-roadster-rush/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-roadster-rush-613-on.png",
+      "loadMs": 27596,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 45,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "p95Ms": 33.3,
+      "diagFps": 2.7,
+      "drawCalls": 80,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"vignette\"; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"motion-blur\"; effect \"volumetric-fog\"; lensflare node; effect \"lightCone\"; custom material; transmission material; transparent material; effect \"flipbook-sprite\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 1,
+            "stall": 15,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 5,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 84.24,
+        "stdLuma": 37.26,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 99.9,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "showcase-roadster-rush",
+        "label": "Roadster Rush (Apex Overdrive)",
+        "onPath": "/apps/showcase-roadster-rush/index.html",
+        "offPath": "/apps/showcase-roadster-rush/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-roadster-rush-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-roadster-rush-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "msaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "screenSpaceReflections",
+              "reason": "the scene authors its own screen-space reflections"
+            },
+            {
+              "feature": "bloom",
+              "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+            },
+            {
+              "feature": "grade",
+              "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 1,
+              "stall": 15,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 5,
+              "notOfferedPending": 5,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "msaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 2,
+              "stall": 16,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 4,
+              "notOfferedPending": 4,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 84.24,
+          "meanLumaOff": 84.13,
+          "deltaMeanLuma": 0.11,
+          "meanAbsLumaDiff": 1.36,
+          "pctPixelsChangedGt0": 45.2,
+          "pctPixelsChangedGt3": 15.2,
+          "pctPixelsChangedGt10": 8.8,
+          "rmsDiffRgb255": 5.41,
+          "rmsDiffNormalized": 0.0212,
+          "maxChannelDiff": 163
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "showcase-drift-and-deliver-port",
+      "label": "Thermal Drift / Gridlock Courier",
+      "category": "showcase-game",
+      "path": "/apps/showcase-drift-and-deliver-port/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-drift-and-deliver-port-613-on.png",
+      "loadMs": 39077,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 10.1,
+      "medianFps": 12,
+      "rafMedianMs": 83.3,
+      "p95Ms": 150,
+      "diagFps": 11.9,
+      "drawCalls": 299,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; background image; hdri environment; effect \"ambient-occlusion\"; effect \"contact-shadows\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"screen-space-reflections\"; effect \"film-grain\"; effect \"motion-blur\"; effect \"anti-alias\"; custom material; transparent material; batched node; effect \"flipbook-sprite\"; lensflare node; transmission material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 21,
+            "stall": 14,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 13,
+            "notOfferedPending": 12,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 72.76,
+        "stdLuma": 55.4,
+        "nonBlackPct": 99.7,
+        "diffFromCornerPct": 91.2,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": null
+    },
+    {
+      "slug": "showcase-slingshot-siege",
+      "label": "Slingshot Siege",
+      "category": "showcase-game",
+      "path": "/apps/showcase-slingshot-siege/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-slingshot-siege-613-on.png",
+      "loadMs": 32409,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 17.6,
+      "medianFps": 20,
+      "rafMedianMs": 50,
+      "p95Ms": 83.3,
+      "diagFps": 17.7,
+      "drawCalls": 139,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; sky node; custom material; effect \"flipbook-sprite\"; effect \"depth-of-field\"; effect \"contact-shadows\"; effect \"bloom\"; effect \"ambient-occlusion\"; effect \"vignette\"; effect \"anti-alias\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 46,
+            "warmup": 73,
+            "stall": 23,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 4,
+            "notOfferedPending": 4,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 132.67,
+        "stdLuma": 51.3,
+        "nonBlackPct": 99.9,
+        "diffFromCornerPct": 97.6,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "showcase-slingshot-siege",
+        "label": "Slingshot Siege",
+        "onPath": "/apps/showcase-slingshot-siege/index.html",
+        "offPath": "/apps/showcase-slingshot-siege/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-slingshot-siege-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-slingshot-siege-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": true,
+          "ssrMaterialGuides": true,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "taa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "screenSpaceReflections",
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "bloom",
+              "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+            },
+            {
+              "feature": "grade",
+              "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 46,
+              "warmup": 73,
+              "stall": 23,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 4,
+              "notOfferedPending": 4,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": false,
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 48,
+              "warmup": 73,
+              "stall": 17,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 4,
+              "notOfferedPending": 4,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 132.67,
+          "meanLumaOff": 132.66,
+          "deltaMeanLuma": 0.01,
+          "meanAbsLumaDiff": 2.9,
+          "pctPixelsChangedGt0": 64.9,
+          "pctPixelsChangedGt3": 26.4,
+          "pctPixelsChangedGt10": 10.8,
+          "rmsDiffRgb255": 12.24,
+          "rmsDiffNormalized": 0.048,
+          "maxChannelDiff": 202
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "showcase-bank-shot",
+      "label": "Bank Shot",
+      "category": "showcase-game",
+      "path": "/apps/showcase-bank-shot/index.html?backend=auto",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-bank-shot-613-on.png",
+      "loadMs": 42620,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 8.9,
+      "medianFps": 8.6,
+      "rafMedianMs": 116.6,
+      "p95Ms": 116.8,
+      "diagFps": 9,
+      "drawCalls": 118,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: backend auto; transparent material; hdri environment; effect \"ambient-occlusion\"; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 5,
+            "stall": 59,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 7,
+            "notOfferedPending": 7,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 33.74,
+        "stdLuma": 59.02,
+        "nonBlackPct": 61.2,
+        "diffFromCornerPct": 54.8,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": null
+    },
+    {
+      "slug": "showcase-cross-hop",
+      "label": "Cross Hop",
+      "category": "showcase-game",
+      "path": "/apps/showcase-cross-hop/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-cross-hop-613-on.png",
+      "loadMs": 24489,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 10.2,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "p95Ms": 483.3,
+      "diagFps": 1.7,
+      "drawCalls": 179,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; sky node; effect \"anti-alias\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"vignette\"; effect \"particles\"; custom material; effect \"flipbook-sprite\"; transparent material; effect \"lightCone\"; transmission material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 7,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 6,
+            "notOfferedPending": 6,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 89.61,
+        "stdLuma": 42.48,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 99.4,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "showcase-cross-hop",
+        "label": "Cross Hop",
+        "onPath": "/apps/showcase-cross-hop/index.html",
+        "offPath": "/apps/showcase-cross-hop/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-cross-hop-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-cross-hop-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": true,
+          "ssrMaterialGuides": true,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "taa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "screenSpaceReflections",
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "bloom",
+              "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+            },
+            {
+              "feature": "grade",
+              "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 0,
+              "stall": 7,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 6,
+              "notOfferedPending": 6,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": false,
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 0,
+              "stall": 7,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 4,
+              "notOfferedPending": 4,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 89.61,
+          "meanLumaOff": 90.32,
+          "deltaMeanLuma": -0.71,
+          "meanAbsLumaDiff": 15.32,
+          "pctPixelsChangedGt0": 62.4,
+          "pctPixelsChangedGt3": 37.5,
+          "pctPixelsChangedGt10": 33,
+          "rmsDiffRgb255": 41.13,
+          "rmsDiffNormalized": 0.1613,
+          "maxChannelDiff": 253
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "showcase-aura-diamond-3d",
+      "label": "Aura Diamond 3D",
+      "category": "showcase-game",
+      "path": "/apps/showcase-aura-diamond-3d/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-aura-diamond-3d-613-on.png",
+      "loadMs": 43143,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 12,
+      "medianFps": 12,
+      "rafMedianMs": 83.4,
+      "p95Ms": 83.4,
+      "diagFps": 4.6,
+      "drawCalls": 177,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"color-grade\"; effect \"ambient-occlusion\"; effect \"bloom\"; sky node; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"vignette\"; effect \"film-grain\"; custom material; transparent material; effect \"flipbook-sprite\"; effect \"particles\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "off",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": []
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 83.68,
+        "stdLuma": 40.13,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 99,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": null
+    },
+    {
+      "slug": "showcase-bunker-zero",
+      "label": "Bunker Zero",
+      "category": "showcase-game",
+      "path": "/apps/showcase-bunker-zero/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-bunker-zero-613-on.png",
+      "loadMs": 50080,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 5.5,
+      "medianFps": 20,
+      "rafMedianMs": 50,
+      "p95Ms": 1033.3,
+      "diagFps": 0.2,
+      "drawCalls": 124,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; transparent material; transmission material; custom material; effect \"lightCone\"; effect \"flipbook-sprite\"; effect \"trail\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"chromatic-aberration\"; effect \"screen-space-reflections\"; effect \"vignette\"; effect \"film-grain\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 15,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 9,
+            "notOfferedPending": 9,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 46.26,
+        "stdLuma": 38.29,
+        "nonBlackPct": 99.5,
+        "diffFromCornerPct": 94.6,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "showcase-bunker-zero",
+        "label": "Bunker Zero",
+        "onPath": "/apps/showcase-bunker-zero/index.html",
+        "offPath": "/apps/showcase-bunker-zero/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-bunker-zero-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-bunker-zero-defaults-off.png",
+        "backendOn": "webgpu",
+        "backendOff": "webgpu",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": true,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "msaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "contactHardeningShadows"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [
+            {
+              "feature": "ambientOcclusion",
+              "reason": "the scene authors its own ambient occlusion"
+            },
+            {
+              "feature": "screenSpaceReflections",
+              "reason": "the scene authors its own screen-space reflections"
+            },
+            {
+              "feature": "bloom",
+              "reason": "the scene or its look authors bloom"
+            },
+            {
+              "feature": "grade",
+              "reason": "the scene or its look authors a color grade"
+            }
+          ],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 0,
+              "stall": 15,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 9,
+              "notOfferedPending": 9,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "msaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 0,
+              "warmup": 0,
+              "stall": 19,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 0,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 0,
+              "withinBudgetWindows": 0,
+              "notOffered": 9,
+              "notOfferedPending": 9,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 0
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 46.26,
+          "meanLumaOff": 45.93,
+          "deltaMeanLuma": 0.33,
+          "meanAbsLumaDiff": 5.11,
+          "pctPixelsChangedGt0": 80.2,
+          "pctPixelsChangedGt3": 58.3,
+          "pctPixelsChangedGt10": 30.1,
+          "rmsDiffRgb255": 14.41,
+          "rmsDiffNormalized": 0.0565,
+          "maxChannelDiff": 191
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    },
+    {
+      "slug": "showcase-silt-and-signal-port",
+      "label": "Silt & Signal (Duneglide)",
+      "category": "showcase-game",
+      "path": "/apps/showcase-silt-and-signal-port/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-silt-and-signal-port-613-on.png",
+      "loadMs": 66281,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgpu",
+      "rafFps": 18,
+      "medianFps": 20,
+      "rafMedianMs": 50,
+      "p95Ms": 66.7,
+      "diagFps": 18.5,
+      "drawCalls": 158,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: output options (tone mapping, exposure, dithering) are authored; backend auto; hdri environment; effect \"volumetric-fog\"; effect \"contact-shadows\"; effect \"ambient-occlusion\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; effect \"film-grain\"; effect \"motion-blur\"; custom material; transparent material; effect \"flipbook-sprite\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 46,
+            "warmup": 82,
+            "stall": 8,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 159,
+            "notOfferedPending": 158,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 73.61,
+        "stdLuma": 35.25,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 97,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": null
+    },
+    {
+      "slug": "tsl-compute-stage-demo",
+      "label": "TSL Compute + defineStage Demo",
+      "category": "tsl-demo",
+      "path": "/examples/tsl-compute-stage-demo/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/tsl-compute-stage-demo-613-on.png",
+      "loadMs": 142631,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgl2",
+      "rafFps": 39.4,
+      "medianFps": 59.9,
+      "rafMedianMs": 16.7,
+      "p95Ms": 33.3,
+      "diagFps": 59.9,
+      "drawCalls": 24,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: custom material; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "off"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": true,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": true,
+        "grade": true,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 1,
+          "decisions": [
+            {
+              "timeMs": 140649.69999998808,
+              "p95Ms": 27.599999994039536,
+              "costCenter": "ssrGtaoRays",
+              "stepDirection": "down",
+              "renderScale": 1,
+              "consecutiveWindows": 3,
+              "budgetMs": 16.67,
+              "from": 0,
+              "to": 1
+            }
+          ],
+          "stats": {
+            "sampled": 184,
+            "warmup": 107,
+            "stall": 6,
+            "compile": 0,
+            "settle": 4,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 27.599999994039536,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 3,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 2,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "tslDemo": {
+        "backend": "webgl2",
+        "bins": [],
+        "computeError": "compute.pipeline needs a WebGPU device, but none is bound (backend: \"webgl2\"). Select WebGPU for the app, or create a renderer with Renderer.create({ backend: \"webgpu\" }) and call compute.bind(renderer.device)."
+      },
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 12.31,
+        "stdLuma": 23.55,
+        "nonBlackPct": 100,
+        "diffFromCornerPct": 18,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true,
+      "defaultsOffComparison": {
+        "slug": "tsl-compute-stage-demo",
+        "label": "TSL Compute + defineStage Demo",
+        "onPath": "/examples/tsl-compute-stage-demo/index.html",
+        "offPath": "/examples/tsl-compute-stage-demo/index.html?aura3d-defaults=off",
+        "onPng": "/private/tmp/aura613/wave4-mac/screens/tsl-compute-stage-demo-613-on.png",
+        "offPng": "/private/tmp/aura613/wave4-mac/screens/tsl-compute-stage-demo-defaults-off.png",
+        "backendOn": "webgl2",
+        "backendOff": "webgl2",
+        "visualDefaultsOn": {
+          "tier": "high",
+          "ambientOcclusion": true,
+          "screenSpaceReflections": true,
+          "ssrMaterialGuides": true,
+          "contactHardeningShadows": true,
+          "bloom": true,
+          "grade": true,
+          "antiAlias": "taa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "effective": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [],
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 1,
+            "decisions": [
+              {
+                "timeMs": 140649.69999998808,
+                "p95Ms": 27.599999994039536,
+                "costCenter": "ssrGtaoRays",
+                "stepDirection": "down",
+                "renderScale": 1,
+                "consecutiveWindows": 3,
+                "budgetMs": 16.67,
+                "from": 0,
+                "to": 1
+              }
+            ],
+            "stats": {
+              "sampled": 184,
+              "warmup": 107,
+              "stall": 6,
+              "compile": 0,
+              "settle": 4,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 27.599999994039536,
+              "windowFrames": 120,
+              "overWindows": 0,
+              "underWindows": 0,
+              "evaluatedWindows": 3,
+              "withinBudgetWindows": 0,
+              "notOffered": 3,
+              "notOfferedPending": 2,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 1
+            }
+          }
+        },
+        "visualDefaultsOff": {
+          "tier": "high",
+          "ambientOcclusion": false,
+          "screenSpaceReflections": false,
+          "ssrMaterialGuides": false,
+          "contactHardeningShadows": false,
+          "bloom": false,
+          "grade": false,
+          "antiAlias": "fxaa",
+          "runtimeQualityPolicy": "p95-120",
+          "enabled": [],
+          "effective": [],
+          "optedOut": [],
+          "tierOff": [],
+          "queryOff": [
+            "ambientOcclusion",
+            "screenSpaceReflections",
+            "contactHardeningShadows",
+            "bloom",
+            "grade"
+          ],
+          "query": {
+            "value": "off",
+            "ignored": []
+          },
+          "contentOff": [],
+          "steppedDown": [],
+          "governor": {
+            "rung": 0,
+            "decisions": [],
+            "stats": {
+              "sampled": 244,
+              "warmup": 120,
+              "stall": 0,
+              "compile": 0,
+              "settle": 0,
+              "vsync30": 0,
+              "lastMedianMs": 0,
+              "lastP95Ms": 17.600000023841858,
+              "windowFrames": 120,
+              "overWindows": 5,
+              "underWindows": 0,
+              "evaluatedWindows": 5,
+              "withinBudgetWindows": 0,
+              "notOffered": 2,
+              "notOfferedPending": 1,
+              "notOfferedUnpresented": 0,
+              "notOfferedPaused": 1
+            }
+          }
+        },
+        "pixelDiff": {
+          "width": 1280,
+          "height": 720,
+          "meanLumaOn": 12.31,
+          "meanLumaOff": 22.4,
+          "deltaMeanLuma": -10.09,
+          "meanAbsLumaDiff": 10.15,
+          "pctPixelsChangedGt0": 99.4,
+          "pctPixelsChangedGt3": 98.9,
+          "pctPixelsChangedGt10": 87.5,
+          "rmsDiffRgb255": 10.84,
+          "rmsDiffNormalized": 0.0425,
+          "maxChannelDiff": 219
+        },
+        "offErrors": {
+          "console": [],
+          "page": [],
+          "http": [],
+          "total": 0,
+          "hasMrtReentrancy": false,
+          "hasAppInputErr": false,
+          "hasMountRevoked": false
+        },
+        "offDiagErrors": []
+      }
+    }
+  ],
+  "defaultsComparison": [
+    {
+      "slug": "ember-courier",
+      "label": "Ember Courier",
+      "onPath": "/apps/ember-courier/index.html",
+      "offPath": "/apps/ember-courier/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/ember-courier-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/ember-courier-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 69,
+            "stall": 7,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 3,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": false,
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 52,
+            "stall": 1,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 4,
+            "notOfferedPending": 4,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 43.64,
+        "meanLumaOff": 43.6,
+        "deltaMeanLuma": 0.04,
+        "meanAbsLumaDiff": 0.87,
+        "pctPixelsChangedGt0": 44.3,
+        "pctPixelsChangedGt3": 8.1,
+        "pctPixelsChangedGt10": 4.1,
+        "rmsDiffRgb255": 4.43,
+        "rmsDiffNormalized": 0.0174,
+        "maxChannelDiff": 230
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "vesper-gt",
+      "label": "Vesper GT",
+      "onPath": "/apps/vesper-gt/index.html",
+      "offPath": "/apps/vesper-gt/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/vesper-gt-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/vesper-gt-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 6,
+            "stall": 27,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": false,
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 1,
+            "stall": 33,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 545,
+        "meanLumaOn": 56.01,
+        "meanLumaOff": 56.04,
+        "deltaMeanLuma": -0.03,
+        "meanAbsLumaDiff": 0.42,
+        "pctPixelsChangedGt0": 46.1,
+        "pctPixelsChangedGt3": 4.6,
+        "pctPixelsChangedGt10": 0.9,
+        "rmsDiffRgb255": 1.13,
+        "rmsDiffNormalized": 0.0044,
+        "maxChannelDiff": 98
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "relay-workcell",
+      "label": "Relay Workcell",
+      "onPath": "/apps/relay-workcell/index.html",
+      "offPath": "/apps/relay-workcell/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/relay-workcell-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/relay-workcell-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 15,
+            "warmup": 79,
+            "stall": 11,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": false,
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 33,
+            "warmup": 80,
+            "stall": 10,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 0,
+            "notOfferedPending": 0,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 960,
+        "height": 660,
+        "meanLumaOn": 138.84,
+        "meanLumaOff": 138.85,
+        "deltaMeanLuma": -0.01,
+        "meanAbsLumaDiff": 0.38,
+        "pctPixelsChangedGt0": 48.2,
+        "pctPixelsChangedGt3": 4.5,
+        "pctPixelsChangedGt10": 0.3,
+        "rmsDiffRgb255": 0.75,
+        "rmsDiffNormalized": 0.0029,
+        "maxChannelDiff": 19
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "showcase-ramayan",
+      "label": "Ramayan (Emberbow)",
+      "onPath": "/apps/showcase-ramayan/index.html?autoplay=1&backend=auto",
+      "offPath": "/apps/showcase-ramayan/index.html?autoplay=1&backend=auto&aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-ramayan-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-ramayan-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": true,
+        "antiAlias": "fxaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 4,
+            "stall": 2,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 3,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "fxaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 13,
+            "stall": 21,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 1,
+            "notOfferedPending": 1,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 86.52,
+        "meanLumaOff": 96.48,
+        "deltaMeanLuma": -9.97,
+        "meanAbsLumaDiff": 54.94,
+        "pctPixelsChangedGt0": 99.3,
+        "pctPixelsChangedGt3": 98.6,
+        "pctPixelsChangedGt10": 95.4,
+        "rmsDiffRgb255": 74.83,
+        "rmsDiffNormalized": 0.2935,
+        "maxChannelDiff": 241
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "showcase-roadster-rush",
+      "label": "Roadster Rush (Apex Overdrive)",
+      "onPath": "/apps/showcase-roadster-rush/index.html",
+      "offPath": "/apps/showcase-roadster-rush/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-roadster-rush-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-roadster-rush-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 1,
+            "stall": 15,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 5,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 2,
+            "stall": 16,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 4,
+            "notOfferedPending": 4,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 84.24,
+        "meanLumaOff": 84.13,
+        "deltaMeanLuma": 0.11,
+        "meanAbsLumaDiff": 1.36,
+        "pctPixelsChangedGt0": 45.2,
+        "pctPixelsChangedGt3": 15.2,
+        "pctPixelsChangedGt10": 8.8,
+        "rmsDiffRgb255": 5.41,
+        "rmsDiffNormalized": 0.0212,
+        "maxChannelDiff": 163
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "showcase-slingshot-siege",
+      "label": "Slingshot Siege",
+      "onPath": "/apps/showcase-slingshot-siege/index.html",
+      "offPath": "/apps/showcase-slingshot-siege/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-slingshot-siege-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-slingshot-siege-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 46,
+            "warmup": 73,
+            "stall": 23,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 4,
+            "notOfferedPending": 4,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": false,
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 48,
+            "warmup": 73,
+            "stall": 17,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 4,
+            "notOfferedPending": 4,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 132.67,
+        "meanLumaOff": 132.66,
+        "deltaMeanLuma": 0.01,
+        "meanAbsLumaDiff": 2.9,
+        "pctPixelsChangedGt0": 64.9,
+        "pctPixelsChangedGt3": 26.4,
+        "pctPixelsChangedGt10": 10.8,
+        "rmsDiffRgb255": 12.24,
+        "rmsDiffNormalized": 0.048,
+        "maxChannelDiff": 202
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "showcase-cross-hop",
+      "label": "Cross Hop",
+      "onPath": "/apps/showcase-cross-hop/index.html",
+      "offPath": "/apps/showcase-cross-hop/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-cross-hop-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-cross-hop-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          },
+          {
+            "feature": "grade",
+            "reason": "output toneMapping none/linear or an output LUT: display-referred output"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 7,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 6,
+            "notOfferedPending": 6,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": false,
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 7,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 4,
+            "notOfferedPending": 4,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 89.61,
+        "meanLumaOff": 90.32,
+        "deltaMeanLuma": -0.71,
+        "meanAbsLumaDiff": 15.32,
+        "pctPixelsChangedGt0": 62.4,
+        "pctPixelsChangedGt3": 37.5,
+        "pctPixelsChangedGt10": 33,
+        "rmsDiffRgb255": 41.13,
+        "rmsDiffNormalized": 0.1613,
+        "maxChannelDiff": 253
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "showcase-bunker-zero",
+      "label": "Bunker Zero",
+      "onPath": "/apps/showcase-bunker-zero/index.html",
+      "offPath": "/apps/showcase-bunker-zero/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/showcase-bunker-zero-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/showcase-bunker-zero-defaults-off.png",
+      "backendOn": "webgpu",
+      "backendOff": "webgpu",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 15,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 9,
+            "notOfferedPending": 9,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 0,
+            "stall": 19,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 9,
+            "notOfferedPending": 9,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 46.26,
+        "meanLumaOff": 45.93,
+        "deltaMeanLuma": 0.33,
+        "meanAbsLumaDiff": 5.11,
+        "pctPixelsChangedGt0": 80.2,
+        "pctPixelsChangedGt3": 58.3,
+        "pctPixelsChangedGt10": 30.1,
+        "rmsDiffRgb255": 14.41,
+        "rmsDiffNormalized": 0.0565,
+        "maxChannelDiff": 191
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    },
+    {
+      "slug": "tsl-compute-stage-demo",
+      "label": "TSL Compute + defineStage Demo",
+      "onPath": "/examples/tsl-compute-stage-demo/index.html",
+      "offPath": "/examples/tsl-compute-stage-demo/index.html?aura3d-defaults=off",
+      "onPng": "/private/tmp/aura613/wave4-mac/screens/tsl-compute-stage-demo-613-on.png",
+      "offPng": "/private/tmp/aura613/wave4-mac/screens/tsl-compute-stage-demo-defaults-off.png",
+      "backendOn": "webgl2",
+      "backendOff": "webgl2",
+      "visualDefaultsOn": {
+        "tier": "high",
+        "ambientOcclusion": true,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": true,
+        "grade": true,
+        "antiAlias": "taa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 1,
+          "decisions": [
+            {
+              "timeMs": 140649.69999998808,
+              "p95Ms": 27.599999994039536,
+              "costCenter": "ssrGtaoRays",
+              "stepDirection": "down",
+              "renderScale": 1,
+              "consecutiveWindows": 3,
+              "budgetMs": 16.67,
+              "from": 0,
+              "to": 1
+            }
+          ],
+          "stats": {
+            "sampled": 184,
+            "warmup": 107,
+            "stall": 6,
+            "compile": 0,
+            "settle": 4,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 27.599999994039536,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 3,
+            "withinBudgetWindows": 0,
+            "notOffered": 3,
+            "notOfferedPending": 2,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "visualDefaultsOff": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": false,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "fxaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [],
+        "effective": [],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "query": {
+          "value": "off",
+          "ignored": []
+        },
+        "contentOff": [],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 244,
+            "warmup": 120,
+            "stall": 0,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 17.600000023841858,
+            "windowFrames": 120,
+            "overWindows": 5,
+            "underWindows": 0,
+            "evaluatedWindows": 5,
+            "withinBudgetWindows": 0,
+            "notOffered": 2,
+            "notOfferedPending": 1,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 1
+          }
+        }
+      },
+      "pixelDiff": {
+        "width": 1280,
+        "height": 720,
+        "meanLumaOn": 12.31,
+        "meanLumaOff": 22.4,
+        "deltaMeanLuma": -10.09,
+        "meanAbsLumaDiff": 10.15,
+        "pctPixelsChangedGt0": 99.4,
+        "pctPixelsChangedGt3": 98.9,
+        "pctPixelsChangedGt10": 87.5,
+        "rmsDiffRgb255": 10.84,
+        "rmsDiffNormalized": 0.0425,
+        "maxChannelDiff": 219
+      },
+      "offErrors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "offDiagErrors": []
+    }
+  ],
+  "webgl2DefaultChecks": [
+    {
+      "slug": "showcase-ramayan",
+      "label": "Ramayan (Emberbow)",
+      "path": "/apps/showcase-ramayan/index.html?autoplay=1",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-ramayan-default-url.png",
+      "loadMs": 11977,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgl2",
+      "rafFps": 14.3,
+      "medianFps": 15,
+      "rafMedianMs": 66.6,
+      "p95Ms": 133.4,
+      "diagFps": 12.8,
+      "drawCalls": 81,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: sky node; effect \"bloom\"; effect \"ambient-occlusion\"; effect \"contact-shadows\"; transparent material; custom material; effect \"particles\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": true,
+        "ssrMaterialGuides": true,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": true,
+        "antiAlias": "fxaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "grade"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 16,
+            "stall": 17,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 2,
+            "notOfferedPending": 2,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 109.05,
+        "stdLuma": 61.41,
+        "nonBlackPct": 99.9,
+        "diffFromCornerPct": 98.9,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true
+    },
+    {
+      "slug": "showcase-bank-shot",
+      "label": "Bank Shot",
+      "path": "/apps/showcase-bank-shot/index.html",
+      "screenshot": "/private/tmp/aura613/wave4-mac/screens/showcase-bank-shot-default-url.png",
+      "loadMs": 15471,
+      "rendererClass": "gpu",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "backend": "webgl2",
+      "rafFps": 9.4,
+      "medianFps": 10,
+      "rafMedianMs": 100,
+      "p95Ms": 116.7,
+      "diagFps": 9.5,
+      "drawCalls": 118,
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: transparent material; hdri environment; effect \"ambient-occlusion\"; effect \"contact-shadows\"; effect \"screen-space-reflections\"; effect \"bloom\"; effect \"color-grade\"; effect \"vignette\"; visual defaults (ambient occlusion, screen-space reflections, bloom, grade); effects: false keeps the direct path",
+        "bloomFusion": "separable"
+      },
+      "visualDefaults": {
+        "tier": "high",
+        "ambientOcclusion": false,
+        "screenSpaceReflections": false,
+        "ssrMaterialGuides": false,
+        "contactHardeningShadows": true,
+        "bloom": false,
+        "grade": false,
+        "antiAlias": "msaa",
+        "runtimeQualityPolicy": "p95-120",
+        "enabled": [
+          "ambientOcclusion",
+          "screenSpaceReflections",
+          "contactHardeningShadows",
+          "bloom",
+          "grade"
+        ],
+        "effective": [
+          "contactHardeningShadows"
+        ],
+        "optedOut": [],
+        "tierOff": [],
+        "queryOff": [],
+        "contentOff": [
+          {
+            "feature": "ambientOcclusion",
+            "reason": "the scene authors its own ambient occlusion"
+          },
+          {
+            "feature": "screenSpaceReflections",
+            "reason": "the scene authors its own screen-space reflections"
+          },
+          {
+            "feature": "bloom",
+            "reason": "the scene or its look authors bloom"
+          },
+          {
+            "feature": "grade",
+            "reason": "the scene or its look authors a color grade"
+          }
+        ],
+        "steppedDown": [],
+        "governor": {
+          "rung": 0,
+          "decisions": [],
+          "stats": {
+            "sampled": 0,
+            "warmup": 2,
+            "stall": 27,
+            "compile": 0,
+            "settle": 0,
+            "vsync30": 0,
+            "lastMedianMs": 0,
+            "lastP95Ms": 0,
+            "windowFrames": 120,
+            "overWindows": 0,
+            "underWindows": 0,
+            "evaluatedWindows": 0,
+            "withinBudgetWindows": 0,
+            "notOffered": 5,
+            "notOfferedPending": 5,
+            "notOfferedUnpresented": 0,
+            "notOfferedPaused": 0
+          }
+        }
+      },
+      "tslDemo": null,
+      "pixels": {
+        "width": 1280,
+        "height": 720,
+        "meanLuma": 33.66,
+        "stdLuma": 59.84,
+        "nonBlackPct": 57.8,
+        "diffFromCornerPct": 84.3,
+        "nonBlank": true
+      },
+      "errors": {
+        "console": [],
+        "page": [],
+        "http": [],
+        "total": 0,
+        "hasMrtReentrancy": false,
+        "hasAppInputErr": false,
+        "hasMountRevoked": false
+      },
+      "diagErrors": [],
+      "zeroErrors": true
+    }
+  ]
+}

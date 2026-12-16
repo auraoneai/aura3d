@@ -1,0 +1,15 @@
+{
+  "totalCases": 460,
+  "defectClasses": 13,
+  "cleanCases": 200,
+  "tp": 260,
+  "fp": 0,
+  "precision": 1,
+  "recall": 1,
+  "eligible": 240,
+  "repaired": 240,
+  "rate": 1,
+  "authoredEdits": 0,
+  "medianAuraMs": 0.006583000000318862,
+  "matchedWorkflow": false
+}

@@ -1,0 +1,36 @@
+{
+  "W8": {
+    "gitSha": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+    "three": "0.187.0",
+    "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+    "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+    "runId": "w8-09fe483e",
+    "scope": "D3 public option coverage + F2 240-frame non-skipping draw verification",
+    "devices": [
+      "Node local"
+    ],
+    "samples": 1235,
+    "failures": 0,
+    "interval": [
+      0,
+      0
+    ],
+    "data": {
+      "publicOptions": 995,
+      "testedOptions": 995,
+      "frames": 240,
+      "silentNoOps": 0,
+      "silentSkipFrames": 0
+    },
+    "artifacts": [
+      {
+        "path": "W8/measurement.json",
+        "sha256": "e63456fe5e3f0e33a8d54a98393addaeb0849f2418f88b87231ca3f17a174ca1"
+      },
+      {
+        "path": "W8/w8-f2.json",
+        "sha256": "1cfbf6a4f43596351f27e6b70e53f88b9a8a6ed2399f4220f49c0264de634132"
+      }
+    ]
+  }
+}

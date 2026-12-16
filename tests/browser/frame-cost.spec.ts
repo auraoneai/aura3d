@@ -389,6 +389,16 @@ test.describe("frame cost: GL call census (direct path)", () => {
   test("cube: static versus transform-only GPU writes", async ({ page }) => {
     await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto&effects=0");
     await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
+    await page.evaluate(async () => {
+      const api = (window as unknown as { __FRAME_COST__?: { stepOnce?: () => void } }).__FRAME_COST__;
+      for (let i = 0; i < 4; i += 1) {
+        api?.stepOnce?.();
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      }
+      await new Promise<void>((r) => setTimeout(r, 400));
+      api?.stepOnce?.();
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    });
     await page.waitForFunction(() => {
       const api = (window as unknown as {
         __FRAME_COST__?: { probeSnapshot?: () => Record<string, unknown>; stepOnce?: () => void };
@@ -457,6 +467,16 @@ test.describe("frame cost: GL call census (direct path)", () => {
   test("cube (effects=1): default post passes stay bounded with zero per-frame GPU allocations", async ({ page }) => {
     await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto&effects=1");
     await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
+    await page.evaluate(async () => {
+      const api = (window as unknown as { __FRAME_COST__?: { stepOnce?: () => void } }).__FRAME_COST__;
+      for (let i = 0; i < 4; i += 1) {
+        api?.stepOnce?.();
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      }
+      await new Promise<void>((r) => setTimeout(r, 400));
+      api?.stepOnce?.();
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    });
     await page.waitForFunction(() => {
       const api = (window as unknown as {
         __FRAME_COST__?: { probeSnapshot?: () => Record<string, unknown>; stepOnce?: () => void };

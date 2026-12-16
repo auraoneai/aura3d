@@ -1,0 +1,89 @@
+{
+  "W7": {
+    "gitSha": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+    "three": "0.187.0",
+    "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+    "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+    "runId": "w7-e839584e",
+    "scope": "7 batteries-included capabilities tested on isolated packed consumer installations",
+    "devices": [
+      "Node v26.13.0 darwin/arm64"
+    ],
+    "samples": 7,
+    "failures": 0,
+    "interval": [
+      7,
+      7
+    ],
+    "data": {
+      "capabilities": {
+        "assets": {
+          "recipe": "defineAuraAssets / defineModelAssets typed hashed asset manifest",
+          "test": "w7-installed-aura:assets",
+          "comparatorTest": "w7-installed-three:assets",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        },
+        "looks": {
+          "recipe": "looks.preset('studio'|'portrait'|'cinematic'|'illustrated') + looks.describe()",
+          "test": "w7-installed-aura:looks",
+          "comparatorTest": "w7-installed-three:looks",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        },
+        "game": {
+          "recipe": "game kit (platformer, racing, fighting, evidence, HUD/input/autoplay)",
+          "test": "w7-installed-aura:game",
+          "comparatorTest": "w7-installed-three:game",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        },
+        "physics": {
+          "recipe": "built-in physics namespace / world controller from @aura3d/engine",
+          "test": "w7-installed-aura:physics",
+          "comparatorTest": "w7-installed-three:physics",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        },
+        "audio": {
+          "recipe": "built-in audio cue banks / positional audio from @aura3d/engine",
+          "test": "w7-installed-aura:audio",
+          "comparatorTest": "w7-installed-three:audio",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        },
+        "deploy": {
+          "recipe": "built-in deploy verification (check-deploy via @aura3d/cli or engine deploy helpers)",
+          "test": "w7-installed-aura:deploy",
+          "comparatorTest": "w7-installed-three:deploy",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        },
+        "codemods": {
+          "recipe": "built-in three.js migration codemods (@aura3d/cli migrate three)",
+          "test": "w7-installed-aura:codemods",
+          "comparatorTest": "w7-installed-three:codemods",
+          "thirdPartyAddons": 0,
+          "aura": true,
+          "three": false
+        }
+      }
+    },
+    "artifacts": [
+      {
+        "path": "W7/measurement.json",
+        "sha256": "de206769dc310413878d0cdd3d1ebf0c8b249007dc3bfd72006ada6291e76ccc"
+      },
+      {
+        "path": "W7/w7-details.json",
+        "sha256": "2ec833d5de2ddbdabc74910964470237c6fa4e39a27c9c260a347b73c11f3175"
+      }
+    ]
+  }
+}

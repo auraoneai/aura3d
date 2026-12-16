@@ -1,0 +1,42 @@
+{
+  "W3": {
+    "gitSha": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+    "three": "0.187.0",
+    "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+    "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+    "runId": "w3-8cc9daff",
+    "scope": "WP04 full-session minimal WebGL2 cube JS+WASM (gzip-9)",
+    "devices": [
+      "esbuild 0.25.11 / Node v26.13.0"
+    ],
+    "samples": 1,
+    "failures": 0,
+    "interval": [
+      32617,
+      32617
+    ],
+    "data": {
+      "fullSession": true,
+      "profile": "cube",
+      "compression": "gzip-9",
+      "aura": {
+        "js": 32617,
+        "wasm": 0
+      },
+      "three": {
+        "js": 132183,
+        "wasm": 0
+      }
+    },
+    "artifacts": [
+      {
+        "path": "W3/measurement.json",
+        "sha256": "00e1b9f9fa94348a01ae7062d9602e5c7617172c10981dc3c1db289caf1dbbf2"
+      },
+      {
+        "path": "W3/r187-esbuild.json",
+        "sha256": "acb61011d12e0eb28b5199d202e1c59637f3b1b6799f30292088fbf82d0047de"
+      }
+    ]
+  }
+}

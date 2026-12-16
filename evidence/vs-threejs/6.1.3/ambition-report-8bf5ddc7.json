@@ -1,0 +1,484 @@
+{
+  "schema": "aura3d.ambition-report/1",
+  "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+  "comparator": "0.187.0",
+  "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+  "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+  "preferredEngineClaim": false,
+  "rows": [
+    {
+      "id": "W1",
+      "title": "Frame time",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W1 measurements",
+      "result": {
+        "id": "W1",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "Frame time",
+        "units": "scenes",
+        "threshold": ">=4 at least 10% faster, no regression",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W1 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W2",
+      "title": "CPU per frame",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W2 measurements",
+      "result": {
+        "id": "W2",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "CPU per frame",
+        "units": "fixtures",
+        "threshold": "4 strictly faster",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W2 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W3",
+      "title": "Download",
+      "status": "PASS",
+      "measured": {
+        "aura": 32617,
+        "three": 132183
+      },
+      "ledger": {
+        "gitSha": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "three": "0.187.0",
+        "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+        "scope": "WP04 full-session minimal WebGL2 cube JS+WASM (gzip-9)",
+        "devices": [
+          "esbuild 0.25.11 / Node v26.13.0"
+        ],
+        "samples": 1,
+        "failures": 0,
+        "interval": [
+          32617,
+          32617
+        ],
+        "artifacts": [
+          {
+            "path": "W3/measurement.json",
+            "sha256": "00e1b9f9fa94348a01ae7062d9602e5c7617172c10981dc3c1db289caf1dbbf2"
+          },
+          {
+            "path": "W3/r187-esbuild.json",
+            "sha256": "acb61011d12e0eb28b5199d202e1c59637f3b1b6799f30292088fbf82d0047de"
+          }
+        ],
+        "expiresOn": "Any relevant change to source, comparator, protocol, fixtures or devices"
+      },
+      "result": {
+        "id": "W3",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "WP04 full-session minimal WebGL2 cube JS+WASM (gzip-9)",
+        "arm": "aura",
+        "runId": "w3-8cc9daff",
+        "metric": "Download",
+        "units": "bytes",
+        "threshold": "<= comparator full session",
+        "value": 32617,
+        "interval95": [
+          32617,
+          32617
+        ],
+        "artifacts": [
+          {
+            "path": "W3/measurement.json",
+            "sha256": "00e1b9f9fa94348a01ae7062d9602e5c7617172c10981dc3c1db289caf1dbbf2"
+          },
+          {
+            "path": "W3/r187-esbuild.json",
+            "sha256": "acb61011d12e0eb28b5199d202e1c59637f3b1b6799f30292088fbf82d0047de"
+          }
+        ],
+        "status": "pass"
+      },
+      "claimAvailable": true,
+      "detail": "WP04 full-session minimal WebGL2 cube JS+WASM (gzip-9)"
+    },
+    {
+      "id": "W4",
+      "title": "First useful frame",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W4 measurements",
+      "result": {
+        "id": "W4",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "First useful frame",
+        "units": "profiles",
+        "threshold": "7 strictly faster",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W4 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W5",
+      "title": "Source size",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W5 measurements",
+      "result": {
+        "id": "W5",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "Source size",
+        "units": "scenes",
+        "threshold": "4 at most half the lines and tokens",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W5 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W6",
+      "title": "Agent authoring",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W6 measurements",
+      "result": {
+        "id": "W6",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "Agent authoring",
+        "units": "percentage points",
+        "threshold": ">=15 and authoring floors",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W6 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W7",
+      "title": "Batteries included",
+      "status": "PASS",
+      "measured": {
+        "rows": [
+          {
+            "key": "assets",
+            "three": false,
+            "pass": true
+          },
+          {
+            "key": "looks",
+            "three": false,
+            "pass": true
+          },
+          {
+            "key": "game",
+            "three": false,
+            "pass": true
+          },
+          {
+            "key": "physics",
+            "three": false,
+            "pass": true
+          },
+          {
+            "key": "audio",
+            "three": false,
+            "pass": true
+          },
+          {
+            "key": "deploy",
+            "three": false,
+            "pass": true
+          },
+          {
+            "key": "codemods",
+            "three": false,
+            "pass": true
+          }
+        ]
+      },
+      "ledger": {
+        "gitSha": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "three": "0.187.0",
+        "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+        "scope": "7 batteries-included capabilities tested on isolated packed consumer installations",
+        "devices": [
+          "Node v26.13.0 darwin/arm64"
+        ],
+        "samples": 7,
+        "failures": 0,
+        "interval": [
+          7,
+          7
+        ],
+        "artifacts": [
+          {
+            "path": "W7/measurement.json",
+            "sha256": "de206769dc310413878d0cdd3d1ebf0c8b249007dc3bfd72006ada6291e76ccc"
+          },
+          {
+            "path": "W7/w7-details.json",
+            "sha256": "2ec833d5de2ddbdabc74910964470237c6fa4e39a27c9c260a347b73c11f3175"
+          }
+        ],
+        "expiresOn": "Any relevant change to source, comparator, protocol, fixtures or devices"
+      },
+      "result": {
+        "id": "W7",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "7 batteries-included capabilities tested on isolated packed consumer installations",
+        "arm": "aura",
+        "runId": "w7-e839584e",
+        "metric": "Batteries included",
+        "units": "capabilities",
+        "threshold": "7 without external add-ons",
+        "value": 7,
+        "interval95": [
+          7,
+          7
+        ],
+        "artifacts": [
+          {
+            "path": "W7/measurement.json",
+            "sha256": "de206769dc310413878d0cdd3d1ebf0c8b249007dc3bfd72006ada6291e76ccc"
+          },
+          {
+            "path": "W7/w7-details.json",
+            "sha256": "2ec833d5de2ddbdabc74910964470237c6fa4e39a27c9c260a347b73c11f3175"
+          }
+        ],
+        "status": "pass"
+      },
+      "claimAvailable": true,
+      "detail": "7 batteries-included capabilities tested on isolated packed consumer installations"
+    },
+    {
+      "id": "W8",
+      "title": "Robustness",
+      "status": "PASS",
+      "measured": {
+        "frames": 240,
+        "options": 995,
+        "noOps": 0,
+        "skips": 0
+      },
+      "ledger": {
+        "gitSha": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "three": "0.187.0",
+        "comparatorSha": "7e89746a687bb88271253698fa108b1dd59825d0",
+        "scope": "D3 public option coverage + F2 240-frame non-skipping draw verification",
+        "devices": [
+          "Node local"
+        ],
+        "samples": 1235,
+        "failures": 0,
+        "interval": [
+          0,
+          0
+        ],
+        "artifacts": [
+          {
+            "path": "W8/measurement.json",
+            "sha256": "e63456fe5e3f0e33a8d54a98393addaeb0849f2418f88b87231ca3f17a174ca1"
+          },
+          {
+            "path": "W8/w8-f2.json",
+            "sha256": "1cfbf6a4f43596351f27e6b70e53f88b9a8a6ed2399f4220f49c0264de634132"
+          }
+        ],
+        "expiresOn": "Any relevant change to source, comparator, protocol, fixtures or devices"
+      },
+      "result": {
+        "id": "W8",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "D3 public option coverage + F2 240-frame non-skipping draw verification",
+        "arm": "aura",
+        "runId": "w8-09fe483e",
+        "metric": "Robustness",
+        "units": "violations",
+        "threshold": "zero silent no-ops and skipped frames",
+        "value": 0,
+        "interval95": [
+          0,
+          0
+        ],
+        "artifacts": [
+          {
+            "path": "W8/measurement.json",
+            "sha256": "e63456fe5e3f0e33a8d54a98393addaeb0849f2418f88b87231ca3f17a174ca1"
+          },
+          {
+            "path": "W8/w8-f2.json",
+            "sha256": "1cfbf6a4f43596351f27e6b70e53f88b9a8a6ed2399f4220f49c0264de634132"
+          }
+        ],
+        "status": "pass"
+      },
+      "claimAvailable": true,
+      "detail": "D3 public option coverage + F2 240-frame non-skipping draw verification"
+    },
+    {
+      "id": "W9",
+      "title": "Visual preference",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W9 measurements",
+      "result": {
+        "id": "W9",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "Visual preference",
+        "units": "scenes",
+        "threshold": ">=8 adjusted preference wins, none below 50%",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W9 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W10",
+      "title": "Measured fidelity",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W10 measurements",
+      "result": {
+        "id": "W10",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "Measured fidelity",
+        "units": "scenes",
+        "threshold": ">=8 fidelity wins, all absolute and resource gates",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W10 measurements"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W11",
+      "title": "Diagnosis and repair",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid matched repair protocol",
+      "result": {
+        "id": "W11",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "460 deterministic WP23 Aura diagnosis/repair cases (20 x 13 defects + 200 clean); matched comparator workflow timings pending",
+        "arm": "aura",
+        "runId": "w11-2c22cbff",
+        "metric": "Diagnosis and repair",
+        "units": "fraction",
+        "threshold": ">=0.85 one-pass repairs and diagnosis gates",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid matched repair protocol"
+      },
+      "claimAvailable": false
+    },
+    {
+      "id": "W12",
+      "title": "Predictable cross-device quality",
+      "status": "NO-DATA",
+      "measured": null,
+      "detail": "Missing or invalid W12 measurements",
+      "result": {
+        "id": "W12",
+        "candidate": "8bf5ddc769560b7c25b929a807b02dcc3ceb0b15",
+        "comparator": "0.187.0",
+        "manifestSha256": "16a34033704d9110a1778c3164d392584d364fcfed45b4a5ab0eafab2cd71075",
+        "cell": "unknown",
+        "arm": "aura",
+        "runId": "unknown",
+        "metric": "Predictable cross-device quality",
+        "units": "scenes",
+        "threshold": ">=8 spread wins, all device and window budgets",
+        "value": null,
+        "artifacts": [],
+        "status": "unmeasured",
+        "reason": "Missing or invalid W12 measurements"
+      },
+      "claimAvailable": false
+    }
+  ],
+  "w11Summary": {
+    "totalCases": 460,
+    "defectClasses": 13,
+    "cleanCases": 200,
+    "tp": 260,
+    "fp": 0,
+    "precision": 1,
+    "recall": 1,
+    "eligible": 240,
+    "repaired": 240,
+    "rate": 1,
+    "authoredEdits": 0,
+    "medianAuraMs": 0.006583000000318862,
+    "matchedWorkflow": false
+  },
+  "notes": {
+    "W1": "Requires real-GPU P7 results.json (--gpu-results)",
+    "W2": "Requires WP03 matched CPU per-frame samples (--w2-samples)",
+    "W4": "Requires WP04 7-profile cold-load pairs (--w4-cold)",
+    "W5": "Requires committed clean tree + gpt-tokenizer dir (--tokenizer-dir) or --w5-report",
+    "W6": "Requires W6_KEY_FILE + agent-trials/run.mjs with worker-model-prism/compile-esbuild/browser-playwright (--w6-report)",
+    "W9": "External blinded human survey required (>=100 independent human participants per B01-B10 scene, randomized stills & clips, Holm alpha=0.05); never simulated",
+    "W10": "Requires validated B01-B10 GPU run W10.json from run-b-visuals.mjs (--w10-report)",
+    "W11": "Aura 460-case suite executed (precision=1, recall=1, onePassRate=1, authoredEdits=0, medianAuraMs=0.007); supply --w11-comparator for matched Three.js workflow timing",
+    "W12": "Requires >=2 physical device B01-B10 runs + 120-frame p95-120 thermal/resize traces (--w12-devices)"
+  }
+}
