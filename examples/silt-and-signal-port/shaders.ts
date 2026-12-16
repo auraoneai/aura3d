@@ -198,6 +198,7 @@ void main() {
 }`;
 
 export const DUNE_SAND_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 out vec4 outColor;
@@ -240,6 +241,7 @@ void main() {
     float nearFade = 1.0 - smoothstep(220.0, 520.0, dist);
     alpha = clamp((0.22 + 0.16 * crest + min(0.32, mica * 0.65)) * clearRoad * clearCanal * clearPlaza * slopeMask * camClear * nearFade, 0.0, 0.42);
   }
+  a3dWriteSsrMaterial(N, vWorld, mix(0.88, 0.32, clamp(mica, 0.0, 1.0)));
   outColor = vec4(c, alpha);
 }`;
 
@@ -258,6 +260,7 @@ void main() {
 }`;
 
 export const STRATA_CLIFF_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 out vec4 outColor;
@@ -287,5 +290,6 @@ void main() {
   float rim = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * 0.18;
   vec3 lit = albedo * (skyAmbient * hemi + sunColor * (ndl * 0.96)) + sunColor * rim;
   float fogT = smoothstep(280.0, max(1450.0, fogFar), length(cameraPosition - vWorld));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.86, 0.72, ledge));
   outColor = vec4(mix(lit, fogColor, fogT * fogT * 0.32), 1.0);
 }`;

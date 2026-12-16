@@ -157,9 +157,11 @@ export function litVertexWgsl(toneless: boolean): string {
 export const LIT_VERTEX_WGSL = litVertexWgsl(false);
 export const TONELESS_LIT_VERTEX_WGSL = litVertexWgsl(true);
 
+const SSR = "#include <a3d_ssr>";
+
 const LIT_INPUTS = "@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vLocal: vec3<f32>, @location(3) vUv: vec2<f32>, @location(4) vTone: vec3<f32>";
 
-export const LIT_FRAGMENT_WGSL = wgslStage([WGSL_POW, HASH, HAZE], /* wgsl */ `
+export const LIT_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HASH, HAZE], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -179,6 +181,7 @@ export const LIT_FRAGMENT_WGSL = wgslStage([WGSL_POW, HASH, HAZE], /* wgsl */ `
   lit = lit + aura.u_uRim * rim * (0.62 + 0.38 * aura.u_uPulse);
   var glow = aura.u_emissive + vTone * aura.u_uToneEmissive * (0.94 + 0.44 * aura.u_uPulse);
   let side = 1.0 - step(0.5, abs(N.y));
+  var ssrRough = select(0.72, 0.24, aura.u_uTiles > 0.5);
   if (aura.u_uWindows > 0.5) {
     let hz = select(vLocal.x, vLocal.z, abs(N.x) > 0.5);
     let g = vec2<f32>(hz * 0.85, vLocal.y * 0.62);
@@ -193,6 +196,7 @@ export const LIT_FRAGMENT_WGSL = wgslStage([WGSL_POW, HASH, HAZE], /* wgsl */ `
     let winC = mix(winBase, vTone * 1.35, step(0.88, h));
     glow = glow + winC * pane * on * side * 0.85;
     lit = lit * (1.0 - pane * side * 0.35);
+    ssrRough = mix(ssrRough, 0.16, pane * side);
   }
   if (aura.u_uTrim > 0.5) {
     let t = smoothstep(0.970, 0.99, vUv.y) * step(abs(N.y), 0.92);
@@ -223,11 +227,12 @@ export const LIT_FRAGMENT_WGSL = wgslStage([WGSL_POW, HASH, HAZE], /* wgsl */ `
     lit = lit * (1.0 - faceLit * 0.6);
   }
   let c = lit + glow;
+  a3dWriteSsrMaterial(N, vWorld, ssrRough);
   return vec4<f32>(haze(c, vWorld), aura.u_alpha);
 }`);
 
 /** Wet dark-glass Acrylic runway with embedded 132 BPM lane spectrum bars & z=0 beat-judgement threshold bar. */
-export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE, CYBER_LUT_WGSL], /* wgsl */ `
+export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let _l = vLocal;
   let _u = vUv;
@@ -284,11 +289,12 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE, CYBER_LUT_WGSL], /*
   c = c + hitCol * (hitLine * (0.85 + 0.75 * aura.u_uPulse) + hitHalo * (0.14 + 0.22 * aura.u_uPulse));
   c = c + aura.u_emissive;
   c = gradeCyber(c, 0.18);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.36, seam));
   return vec4<f32>(haze(c, vWorld), 1.0);
 }`);
 
 /** Interior-mapped parallax laser-abyss chasm (`gaps` batch): renders a 4.2 m recessed neon laser pit inside each gap tile. */
-export const GAP_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE], /* wgsl */ `
+export const GAP_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let _n = vNormal;
   let _l = vLocal;
@@ -333,10 +339,11 @@ export const GAP_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE], /* wgsl */ `
   interior = interior * (0.45 + 0.55 * lipShadow);
   let hazardRim = mix(vec3<f32>(0.04, 0.88, 1.20), vec3<f32>(1.28, 0.78, 0.18), 0.35 + 0.65 * aura.u_uPulse) * (0.78 + 0.45 * aura.u_uPulse);
   let c = mix(interior, hazardRim, rimFrame);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, mix(0.45, 0.22, rimFrame));
   return vec4<f32>(haze(c, vWorld), 1.0);
 }`);
 
-export const FLOOR_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE], /* wgsl */ `
+export const FLOOR_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE], /* wgsl */ `
 @fragment fn fs_main(@location(0) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let g = vec2<f32>(vWorld.x, vWorld.z - aura.u_uScroll) / 5.0;
   let fw = fwidth(g);
@@ -354,10 +361,11 @@ export const FLOOR_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE], /* wgsl */ `
   var c = base + lineC * line * (0.36 + 0.36 * aura.u_uPulse) + majorC * major * 0.52;
   let refl = exp(-a3dPow(vWorld.x / 20.0, 2.0)) * smoothstep(-36.0, -240.0, vWorld.z);
   c = c + vec3<f32>(0.92, 0.56, 0.18) * refl * (0.14 + 0.08 * aura.u_uPulse);
+  a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vWorld, mix(0.18, 0.34, clamp(line + major, 0.0, 1.0)));
   return vec4<f32>(haze(c, vWorld), 1.0);
 }`);
 
-export const RIDGE_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE], /* wgsl */ `
+export const RIDGE_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let v = vUv.y;
   let body = mix(vec3<f32>(0.008, 0.006, 0.026), vec3<f32>(0.024, 0.018, 0.068), v);
@@ -367,6 +375,7 @@ export const RIDGE_FRAGMENT_WGSL = wgslStage([WGSL_POW, HAZE], /* wgsl */ `
   let gl = abs(fract(g - vec2<f32>(0.5)) - vec2<f32>(0.5)) / max(fw, vec2<f32>(1e-4));
   let wire = (1.0 - min(min(gl.x, gl.y), 1.0)) * 0.24 * v;
   let c = body + vTone * (ridge * 1.15 + wire);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, 0.9);
   return vec4<f32>(haze(c, vWorld), 1.0);
 }`);
 
@@ -443,7 +452,7 @@ export const FLIPBOOK_FRAGMENT_WGSL = wgslStage([SRGB_TO_LIN], /* wgsl */ `
   return vec4<f32>(rgb, 1.0);
 }`);
 
-export const HERO_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
+export const HERO_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -455,5 +464,6 @@ export const HERO_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   let fres = a3dPow(1.0 - max(dot(N, V), 0.0), 2.5);
   var c = aura.u_baseColor * key * 0.72 + aura.u_emissive + vec3<f32>(0.88, 0.96, 1.05) * fres * 0.58;
   c = c + vec3<f32>(1.05, 0.26, 0.62) * a3dPow(max(-N.z, 0.0), 3.0) * fres * 0.52;
+  a3dWriteSsrMaterial(N, vWorld, 0.22);
   return vec4<f32>(c, aura.u_alpha);
 }`);

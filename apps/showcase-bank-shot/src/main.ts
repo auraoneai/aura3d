@@ -14,7 +14,7 @@ import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
 import { DRAG_DEG_PER_PX, FINE_AIM_SCALE, createBankCamera, rayToPlane, type CameraInputs, type CameraPhase } from "./camera-rig";
 import { mountBankControls, type BankControls } from "./controls";
 import type { ShotOutcome, ShotRecord } from "./gameplay/rules";
-import { createBankSession } from "./gameplay/session";
+import { createBankSessionAsync } from "./gameplay/session";
 import {
   BALL_RADIUS,
   PLAY_HALF_X,
@@ -115,7 +115,7 @@ const LOOK_ID = "bank-shot-pendant" as const;
 
 // One session loop (src/gameplay/session.ts) drives play, the QA stepFrames hook
 // and the headless tests; the route only maps its hooks onto audio/HUD/juice.
-const session = createBankSession({
+const session = await createBankSessionAsync({
   onStrike: (command) => {
     lastStrikeAudio = strikeAudioMap(strikeSpeedFor(command.power));
     cueDirection("cue-strike");
@@ -853,8 +853,12 @@ void bankShotGame.ready().then(async () => {
     warmingHall = true;
     if (wasRunning) runtime.pause();
     try {
+      const warmDynamicIds = [
+        ...Array.from({ length: 16 }, (_, i) => `ball-${String(i).padStart(2, "0")}`),
+        "cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"
+      ];
       await prepareBankHall(app, () => runtime.disposed, viewAspect(), bankCamera.pose, lampVisible, setLampVisible,
-        ["cue-stick", "cue-ghost", "aim-line", "aim-bank", "aim-ghost", "aim-object", "aim-tangent"].map(handle));
+        warmDynamicIds.map(handle));
       if (runtime.disposed) return;
     } catch (error) {
       if (!runtime.disposed) throw error;

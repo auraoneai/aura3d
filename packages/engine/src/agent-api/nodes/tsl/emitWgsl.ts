@@ -17,9 +17,14 @@
 
 import {
   TslNode,
+  blockHasReturn,
+  dimOf,
+  isIntScalar,
   isVec,
   matDim,
+  scalarOf,
   tslError,
+  vecOfScalar,
   type TslBlock,
   type TslBuiltinName,
   type TslOpName,
@@ -32,7 +37,7 @@ import { pairedExpression } from "./stageFunctions.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
-export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "instanceIndex" | "vertexColor";
+export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "vertexColor";
 
 /** Uniform registry shared with the GLSL emitter, so both languages name a uniform node identically. */
 export interface TslWgslUniformRegistry {
@@ -103,7 +108,12 @@ const SCENE_FOG_WGSL = [
 ].join("\n");
 
 const WGSL_TYPE: Readonly<Record<TslType, string>> = {
-  float: "f32", int: "i32", bool: "bool", vec2: "vec2<f32>", vec3: "vec3<f32>", vec4: "vec4<f32>", sampler2D: "texture_2d<f32>",
+  float: "f32", int: "i32", uint: "u32", bool: "bool",
+  vec2: "vec2<f32>", vec3: "vec3<f32>", vec4: "vec4<f32>",
+  ivec2: "vec2<i32>", ivec3: "vec3<i32>", ivec4: "vec4<i32>",
+  uvec2: "vec2<u32>", uvec3: "vec3<u32>", uvec4: "vec4<u32>",
+  bvec2: "vec2<bool>", bvec3: "vec3<bool>", bvec4: "vec4<bool>",
+  sampler2D: "texture_2d<f32>",
   mat2: "mat2x2<f32>", mat3: "mat3x3<f32>", mat4: "mat4x4<f32>"
 };
 /** Built-ins that read the same uniform in either stage. */
@@ -119,14 +129,16 @@ const INFIX: Partial<Record<TslOpName, string>> = {
   add: "+", sub: "-", mul: "*", div: "/",
   lessThan: "<", greaterThan: ">", lessThanEqual: "<=", greaterThanEqual: ">=", equal: "==", notEqual: "!=", and: "&&", or: "||"
 };
-const VARYING: Readonly<Record<TslVaryingKey, { readonly name: string; readonly type: TslType }>> = {
+const VARYING: Readonly<Record<TslVaryingKey, { readonly name: string; readonly type: TslType; readonly flat?: boolean }>> = {
   positionLocal: { name: "vTslPositionLocal", type: "vec3" },
   positionWorld: { name: "vTslPositionWorld", type: "vec3" },
   normalLocal: { name: "vTslNormalLocal", type: "vec3" },
   normalWorld: { name: "vTslNormalWorld", type: "vec3" },
   uv: { name: "vTslUv", type: "vec2" },
   uv2: { name: "vTslUv2", type: "vec2" },
+  uv3: { name: "vTslUv3", type: "vec2" },
   instanceIndex: { name: "vTslInstance", type: "float" },
+  vertexIndex: { name: "vTslVertexIndex", type: "float", flat: true },
   uv1: { name: "vTslUv1", type: "vec2" },
   vertexColor: { name: "vTslColor", type: "vec4" }
 };
@@ -147,12 +159,27 @@ function wgslFloat(value: number): string {
 
 function literal(type: TslType, value: readonly number[]): string {
   if (type === "int") return String(Math.trunc(value[0]!)).replace(/^-(\d+)$/, "(-$1)");
+  if (type === "uint") return `${Math.trunc(value[0]!) >>> 0}u`;
   if (type === "bool") return value[0] ? "true" : "false";
   if (type === "float") return wgslFloat(value[0]!);
+  if (type.startsWith("ivec")) return `${WGSL_TYPE[type]}(${value.map((v) => `${Math.trunc(v)}i`).join(", ")})`;
+  if (type.startsWith("uvec")) return `${WGSL_TYPE[type]}(${value.map((v) => `${Math.trunc(v) >>> 0}u`).join(", ")})`;
+  if (type.startsWith("bvec")) return `${WGSL_TYPE[type]}(${value.map((v) => (v ? "true" : "false")).join(", ")})`;
   return `${WGSL_TYPE[type]}(${value.map(wgslFloat).join(", ")})`;
 }
 
-const SIMPLE = /^[A-Za-z_]\w*(?:\.\w+)*$|^\(?-?[\d.e+-]+\)?$/;
+function zeroLiteral(type: TslType): string {
+  if (type === "int") return "0i";
+  if (type === "uint") return "0u";
+  if (type === "bool") return "false";
+  if (type === "float") return "0.0";
+  if (type.startsWith("ivec")) return `${WGSL_TYPE[type]}(0i)`;
+  if (type.startsWith("uvec")) return `${WGSL_TYPE[type]}(0u)`;
+  if (type.startsWith("bvec")) return `${WGSL_TYPE[type]}(false)`;
+  return `${WGSL_TYPE[type]}(0.0)`;
+}
+
+const SIMPLE = /^[A-Za-z_]\w*(?:\.\w+)*$|^\(?-?[\d.e+-]+[iu]?\)?$/;
 
 /** Custom varyings shared by the two stages: `varying(node)` nodes in first-use order with their carried names. */
 type CustomVaryings = Map<TslNode, string>;
@@ -165,10 +192,11 @@ class WgslStage {
   private temp = 0;
   private varCounter = 0;
   private readonly names = new Map<TslNode, string>();
+  private readonly returnTargets: Array<{ readonly varName: string; readonly doneName: string; readonly type: TslType; loopDepth: number }> = [];
   /** Fragment stage: the varyings it reads. Vertex stage: unused. */
   readonly varyings = new Set<TslVaryingKey>();
   /** Vertex stage: the attributes its expressions read. */
-  readonly attributes = new Set<"normal" | "uv" | "uv1" | "uv2" | "instanceIndex" | "color">();
+  readonly attributes = new Set<"normal" | "uv" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "color">();
   /** Fragment stage: reads the window position or the facing flag, which arrive as entry-point parameters. */
   usesFragCoord = false;
   usesFrontFacing = false;
@@ -202,9 +230,14 @@ class WgslStage {
 
   coerce(expr: string, from: TslType, to: TslType): string {
     if (from === to) return expr;
-    if (from === "int" && to === "float") return `f32(${expr})`;
-    if (from === "int" && isVec(to)) return `${WGSL_TYPE[to]}(f32(${expr}))`;
-    if (from === "float" && isVec(to)) return `${WGSL_TYPE[to]}(${expr})`;
+    const fromScalar = scalarOf(from);
+    const toScalar = scalarOf(to);
+    if (dimOf(from) === 1 && dimOf(to) === 1) return `${WGSL_TYPE[to]}(${expr})`;
+    if (dimOf(from) === 1 && isVec(to)) {
+      const converted = fromScalar === toScalar ? expr : `${WGSL_TYPE[toScalar]}(${expr})`;
+      return `${WGSL_TYPE[to]}(${converted})`;
+    }
+    if (isVec(from) && isVec(to) && dimOf(from) === dimOf(to)) return `${WGSL_TYPE[to]}(${expr})`;
     return tslError("tsl-type-mismatch", `cannot convert ${from} to ${to}`);
   }
 
@@ -227,7 +260,7 @@ class WgslStage {
       }
       case "matrix": {
         const n = matDim(node.type);
-        const parts = d.args.map((arg) => (arg.type === "int" ? `f32(${this.expr(arg)})` : this.expr(arg)));
+        const parts = d.args.map((arg) => (isIntScalar(arg.type) ? `f32(${this.expr(arg)})` : this.expr(arg)));
         if (d.form === "diagonal") {
           // WGSL has no one-value matrix constructor: the diagonal is written out.
           const value = this.name(parts[0]!, "float");
@@ -253,7 +286,14 @@ class WgslStage {
       case "swizzle": return `${atom(this.expr(d.src))}.${d.comps}`;
       case "op": return this.materialize(node, this.opExpr(node, d.op, d.args));
       case "construct": {
-        const parts = d.args.map((arg) => (arg.type === "int" ? `f32(${this.expr(arg)})` : this.expr(arg)));
+        const targetScalar = scalarOf(node.type);
+        const parts = d.args.map((arg) => {
+          const e = this.expr(arg);
+          const argScalar = scalarOf(arg.type);
+          if (argScalar === targetScalar) return e;
+          const targetArgType = vecOfScalar(targetScalar, dimOf(arg.type));
+          return `${WGSL_TYPE[targetArgType]}(${e})`;
+        });
         return this.materialize(node, `${WGSL_TYPE[node.type]}(${parts.join(", ")})`);
       }
       case "texture": {
@@ -289,6 +329,31 @@ class WgslStage {
         if (d.native) return this.materialize(node, pairedExpression(d.native, this.stage, "wgsl", d.args.map(arg => this.expr(arg))));
         for (const arg of d.args) this.expr(arg);
         if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));
+        if (blockHasReturn(d.block)) {
+          const varName = `tslRet${this.varCounter++}`;
+          const doneName = `tslRetDone${this.varCounter++}`;
+          this.line(`var ${varName}: ${WGSL_TYPE[node.type]} = ${zeroLiteral(node.type)};`);
+          this.line(`var ${doneName}: bool = false;`);
+          this.returnTargets.push({ varName, doneName, type: node.type, loopDepth: 0 });
+          try {
+            this.statements(d.block);
+            if (!d.block.some((stmt) => stmt.s === "return")) {
+              this.line(`if (!${doneName}) {`);
+              this.depth++;
+              this.scopes.push(new Map());
+              const fallback = this.coerce(this.expr(d.result), d.result.type, node.type);
+              this.line(`${varName} = ${fallback};`);
+              this.scopes.pop();
+              this.depth--;
+              this.line("}");
+            }
+          } finally {
+            this.returnTargets.pop();
+            leaveBlock(d.block, this.names);
+          }
+          invalidateMutable(this.scopes);
+          return this.remember(node, varName);
+        }
         this.statements(d.block);
         const result = this.expr(d.result);
         leaveBlock(d.block, this.names);
@@ -315,7 +380,7 @@ class WgslStage {
       // Pixels from the top-left corner, y down: the WebGPU framebuffer's own convention.
       return name === "depth" ? "tslFragCoord.z" : "tslFragCoord.xy";
     }
-    if (name === "uv2" || name === "uv1" || name === "vertexColor") {
+    if (name === "uv3" || name === "uv2" || name === "uv1" || name === "vertexColor") {
       if (this.stage === "vertex") {
         this.attributes.add(name === "vertexColor" ? "color" : name);
         return name === "vertexColor" ? "color" : name;
@@ -325,6 +390,7 @@ class WgslStage {
     }
     if (this.stage === "vertex") {
       if (name === "instanceIndex") { this.attributes.add(name); return "(aura.u_a3dInstanceBase + f32(instanceIndex))"; }
+      if (name === "vertexIndex") { this.attributes.add(name); return "f32(vertexIndex)"; }
       if (name === "positionLocal") return "position";
       if (name === "uv") { this.attributes.add("uv"); return "uv"; }
       if (name === "positionWorld") return this.materialize(node, "(aura.u_modelMatrix * vec4<f32>(position, 1.0)).xyz");
@@ -344,10 +410,10 @@ class WgslStage {
     const infix = INFIX[name];
     if (infix) {
       if (name === "and" || name === "or") return `(${this.expr(args[0]!)} ${infix} ${this.expr(args[1]!)})`;
-      const mixed = args[0]!.type !== args[1]!.type && args.every((arg) => arg.type === "int" || arg.type === "float");
+      const mixed = args[0]!.type !== args[1]!.type && args.every((arg) => arg.type === "int" || arg.type === "uint" || arg.type === "float");
       const sides = args.map((arg) => {
         const e = this.expr(arg);
-        const promote = arg.type === "int" && (mixed || (type !== "int" && type !== "bool"));
+        const promote = isIntScalar(arg.type) && (mixed || (scalarOf(type) === "float" && type !== "bool"));
         return promote ? `f32(${e})` : e;
       });
       // GLSL compares two vectors as a whole; WGSL compares them per component.
@@ -391,7 +457,22 @@ class WgslStage {
       case "toFloat": return `f32(${this.expr(args[0]!)})`;
       case "floatBitsToInt": return `bitcast<i32>(${this.expr(args[0]!)})`;
       case "intBitsToFloat": return `bitcast<f32>(${this.expr(args[0]!)})`;
+      case "floatBitsToUint": return `bitcast<u32>(${this.expr(args[0]!)})`;
+      case "uintBitsToFloat": return `bitcast<f32>(${this.expr(args[0]!)})`;
+      case "packHalf2x16": return `pack2x16float(${this.expr(args[0]!)})`;
+      case "unpackHalf2x16": return `unpack2x16float(${this.expr(args[0]!)})`;
+      case "packSnorm2x16": return `pack2x16snorm(${this.expr(args[0]!)})`;
+      case "unpackSnorm2x16": return `unpack2x16snorm(${this.expr(args[0]!)})`;
+      case "packUnorm2x16": return `pack2x16unorm(${this.expr(args[0]!)})`;
+      case "unpackUnorm2x16": return `unpack2x16unorm(${this.expr(args[0]!)})`;
+      case "packUnorm4x8": return `pack4x8unorm(${this.expr(args[0]!)})`;
+      case "unpackUnorm4x8": return `unpack4x8unorm(${this.expr(args[0]!)})`;
+      case "packSnorm4x8": return `pack4x8snorm(${this.expr(args[0]!)})`;
+      case "unpackSnorm4x8": return `unpack4x8snorm(${this.expr(args[0]!)})`;
+      case "countOneBits": case "countLeadingZeros": case "countTrailingZeros":
+        return `${name}(${this.expr(args[0]!)})`;
       case "toInt": return `i32(${this.expr(args[0]!)})`;
+      case "toUint": return `u32(${this.expr(args[0]!)})`;
       case "select": return `select(${to(2)}, ${to(1)}, ${this.expr(args[0]!)})`;
       case "mod": {
         const x = atom(to(0));
@@ -417,7 +498,24 @@ class WgslStage {
   }
 
   statements(block: TslBlock): void {
-    for (const statement of block) this.statement(statement);
+    const retTarget = this.returnTargets[this.returnTargets.length - 1];
+    let guardDepth = 0;
+    for (let i = 0; i < block.length; i++) {
+      const stmt = block[i]!;
+      this.statement(stmt);
+      if (stmt.s === "return") break;
+      if (retTarget && blockHasReturn([stmt]) && i + 1 < block.length) {
+        this.line(`if (!${retTarget.doneName}) {`);
+        this.depth++;
+        this.scopes.push(new Map());
+        guardDepth++;
+      }
+    }
+    while (guardDepth-- > 0) {
+      this.scopes.pop();
+      this.depth--;
+      this.line("}");
+    }
   }
 
   private nested(block: TslBlock): void {
@@ -444,7 +542,7 @@ class WgslStage {
         const name = this.names.get(statement.target);
         if (!name) return tslError("invalid-tsl-graph", "assign() target was declared in a block that is not in scope");
         const rhs = this.expr(statement.value);
-        const fix = statement.op && isVec(statement.target.type) && statement.value.type === "float"
+        const fix = statement.op && isVec(statement.target.type) && statement.value.type === scalarOf(statement.target.type)
           ? rhs
           : this.coerce(rhs, statement.value.type, statement.target.type);
         this.line(`${name} ${statement.op ?? ""}= ${fix};`);
@@ -468,12 +566,43 @@ class WgslStage {
         const start = this.expr(statement.start);
         const end = this.expr(statement.end);
         const name = `tslLoopI${this.varCounter++}`;
+        const retTarget = this.returnTargets[this.returnTargets.length - 1];
         this.names.set(statement.index, name);
         this.line(`for (var ${name}: i32 = ${start}; ${name} < ${end}; ${name}++) {`);
         invalidateMutable(this.scopes);
-        this.nested(statement.block);
-        this.names.delete(statement.index);
+        if (retTarget) retTarget.loopDepth += 1;
+        try {
+          this.nested(statement.block);
+        } finally {
+          if (retTarget) retTarget.loopDepth -= 1;
+          this.names.delete(statement.index);
+        }
         this.line("}");
+        if (retTarget && retTarget.loopDepth > 0 && blockHasReturn(statement.block)) {
+          this.line(`if (${retTarget.doneName}) { break; }`);
+        }
+        break;
+      }
+      case "break":
+        this.line("break;");
+        break;
+      case "continue":
+        this.line("continue;");
+        break;
+      case "discard":
+        if (this.stage !== "fragment") tslError("invalid-tsl-graph", "Discard() is only valid in the fragment stage");
+        this.line("discard;");
+        break;
+      case "return": {
+        const retTarget = this.returnTargets[this.returnTargets.length - 1];
+        if (!retTarget) return tslError("tsl-statement-outside-fn", "Return() is only valid inside Fn()");
+        if (statement.value) {
+          const val = this.coerce(this.expr(statement.value), statement.value.type, retTarget.type);
+          this.line(`${retTarget.varName} = ${val};`);
+        }
+        this.line(`${retTarget.doneName} = true;`);
+        if (retTarget.loopDepth > 0) this.line("break;");
+        invalidateMutable(this.scopes);
         break;
       }
     }
@@ -511,7 +640,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   const varyingStruct = [
     "struct TslVaryings {",
     "  @builtin(position) position: vec4<f32>,",
-    ...varyings.map((key, index) => `  @location(${index}) ${VARYING[key].name}: ${WGSL_TYPE[VARYING[key].type]},`),
+    ...varyings.map((key, index) => `  @location(${index}) ${VARYING[key].flat ? "@interpolate(flat) " : ""}${VARYING[key].name}: ${WGSL_TYPE[VARYING[key].type]},`),
     ...[...customVaryings].map(([node, name], index) => `  @location(${varyings.length + index}) ${node.data.k === "varying" && node.data.interpolation === "flat" ? "@interpolate(flat) " : ""}${name}: ${WGSL_TYPE[node.type]},`),
     "};"
   ];
@@ -546,6 +675,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     else if (key === "normalLocal") { ve.attributes.add("normal"); ve.line(`${target} = normal;`); }
     else if (key === "normalWorld") { ve.attributes.add("normal"); ve.line(`${target} = normalize((aura.u_normalMatrix * vec4<f32>(normal, 0.0)).xyz);`); }
     else if (key === "instanceIndex") { ve.attributes.add(key); ve.line(`${target} = aura.u_a3dInstanceBase + f32(instanceIndex);`); }
+    else if (key === "vertexIndex") { ve.attributes.add(key); ve.line(`${target} = f32(vertexIndex);`); }
+    else if (key === "uv3") { ve.attributes.add(key); ve.line(`${target} = uv3;`); }
     else if (key === "uv2") { ve.attributes.add(key); ve.line(`${target} = uv2;`); }
     else if (key === "uv1") { ve.attributes.add("uv1"); ve.line(`${target} = uv1;`); }
     else if (key === "vertexColor") { ve.attributes.add("color"); ve.line(`${target} = color;`); }
@@ -567,6 +698,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     // The geometry's fixed stream locations: vertex colour is 4, the second UV set is 7.
     ...(ve.attributes.has("color") ? ["@location(4) color: vec4<f32>"] : []),
     ...(ve.attributes.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []),
+    ...(ve.attributes.has("vertexIndex") ? ["@builtin(vertex_index) vertexIndex: u32"] : []),
+    ...(ve.attributes.has("uv3") ? ["@location(14) uv3: vec2<f32>"] : []),
     ...(ve.attributes.has("uv2") ? ["@location(13) uv2: vec2<f32>"] : []),
     ...(ve.attributes.has("uv1") ? ["@location(7) uv1: vec2<f32>"] : [])
   ];

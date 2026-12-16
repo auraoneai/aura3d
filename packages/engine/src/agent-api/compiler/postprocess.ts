@@ -4,7 +4,7 @@ import { reflectionFields } from "../ssrSelection.js";
 import type { AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { AuraRuntimeError } from "./errors.js";
 import type { AuraAntiAliasMode, AuraPostPresetId } from "../../contracts/post.js";
-import { isVisualDefaultNode, withVisualDefaultEffects } from "../visualDefaults.js";
+import { isVisualDefaultNode, recordResolvedDefaultAntiAlias, visualDefaultsFor, withVisualDefaultEffects } from "../visualDefaults.js";
 import { lookOutputPreset } from "../looks/lookOutputPreset.js";
 import { prd03PostPresets } from "../postPresets.js";
 import { colorToRgba } from "../colorUtils.js";
@@ -82,6 +82,25 @@ export function resolvePostQualityTier(requested: AuraQualityTier | "auto" | nul
 export interface ProductionTemporalSceneIdentity {
   readonly owner: object;
   readonly snapshot: AuraSceneSnapshot;
+}
+
+function reducedRayBudgetActive(runtimeQuality: ReturnType<typeof runtimeQualityStateFor>): boolean {
+  if (!runtimeQuality) return false;
+  const typed = runtimeQuality as {
+    readonly reducedRayBudget?: boolean;
+    readonly decisions?: readonly { readonly costCenter?: string; readonly stepDirection?: "down" | "up"; readonly from: number; readonly to: number }[];
+  };
+  if (typed.reducedRayBudget !== undefined) return typed.reducedRayBudget;
+  const decisions = typed.decisions;
+  if (!decisions || decisions.length === 0) return false;
+  let depth = 0;
+  for (let i = 0; i < decisions.length; i += 1) {
+    const decision = decisions[i]!;
+    if (decision.costCenter !== "ssrGtaoRays") continue;
+    const dir = decision.stepDirection ?? (decision.to > decision.from ? "down" : "up");
+    depth += dir === "down" ? 1 : -1;
+  }
+  return depth > 0;
 }
 
 export function createProductionRuntimePostprocess(
@@ -192,13 +211,39 @@ export function createProductionRuntimePostprocess(
   // "auto") so the tier's sampleCount reaches the forward target instead of
   // falling through to a renderer-internal default with no diagnostics.
   const runtimeQuality = runtimeQualityStateFor(attach?.canvas);
+  const canvasDefaults = visualDefaultsFor(attach?.canvas);
+  const rayBudgetSteppedDown = reducedRayBudgetActive(runtimeQuality);
+  if (runtimeQuality?.eligibleCosts && (authoredOcclusion || authoredSsr)) {
+    (runtimeQuality.eligibleCosts as Record<string, boolean>).ssrGtaoRays = true;
+  }
   const reconstruction = reconstructionForCanvas(attach?.canvas);
-  const resolvedAa = postFlagOn || authoredAaMode === "ssaa"
+  let effectiveAaMode: AuraAntiAliasMode = reconstruction.requested ? "taa" : authoredAaMode;
+  let effectiveAaExact = authoredAntiAlias?.exact === true;
+  if (!reconstruction.requested && authoredAaMode === "auto" && canvasDefaults !== undefined) {
+    if (canvasDefaults.antiAliasExplicit === false) {
+      effectiveAaMode = "off";
+    } else if (canvasDefaults.antiAliasExplicit === "fxaa") {
+      effectiveAaMode = "fxaa";
+      effectiveAaExact = true;
+    } else if (canvasDefaults.antiAliasExplicit === "msaa") {
+      effectiveAaMode = "msaa";
+    } else if (canvasDefaults.antiAliasExplicit === "smaa") {
+      effectiveAaMode = "smaa";
+    } else if (canvasDefaults.antiAlias === "taa") {
+      effectiveAaMode = "taa";
+    } else if (canvasDefaults.antiAlias === "msaa") {
+      effectiveAaMode = "msaa";
+    } else if (canvasDefaults.antiAlias === "fxaa") {
+      effectiveAaMode = "fxaa";
+      effectiveAaExact = true;
+    }
+  }
+  const resolvedAa = postFlagOn || effectiveAaMode === "ssaa"
     ? resolvePostAntiAlias({
       settings: QUALITY_TIERS[resolvedTier],
       tier: resolvedTier,
-      authored: reconstruction.requested ? "taa" : authoredAaMode,
-      exact: authoredAntiAlias?.exact === true,
+      authored: effectiveAaMode,
+      exact: effectiveAaExact,
       renderPixels: Math.max(1, Math.round(renderWidth)) * Math.max(1, Math.round(renderHeight)),
       ...(!reconstruction.requested && runtimeQuality?.pinnedSampleCount !== undefined ? { pinnedSampleCount: runtimeQuality.pinnedSampleCount } : {}),
       // Compile-time facts: a static frame qualifies (moving 0/0). When the
@@ -223,6 +268,16 @@ export function createProductionRuntimePostprocess(
   // A resolved coverage fallback must not leave the legacy TAA twin active.
   const taaRequested = resolvedAa?.mode === "smaa" && authoredAaMode === "smaa" && authoredAntiAlias?.jittered === true
     ? temporalSupported : (resolvedAa ? resolvedAa.mode : authoredAntiAlias?.mode) === "taa";
+  if (attach?.canvas && canvasDefaults !== undefined && authoredAaMode === "auto" && resolvedAa) {
+    const liveMode = resolvedAa.mode === "taa" && taaRequested
+      ? "taa"
+      : resolvedAa.mode === "msaa"
+        ? "msaa"
+        : resolvedAa.mode === "fxaa" || resolvedAa.mode === "smaa"
+          ? "fxaa"
+          : false;
+    recordResolvedDefaultAntiAlias(attach.canvas, liveMode);
+  }
   const temporalRequested = temporalSupported && (Boolean(authoredMotionBlur) || taaRequested);
   const sceneKey = productionTemporalSceneKey(authoredSnapshot, attach?.temporalSceneIdentity);
   const fxaaRequested = resolvedAa ? resolvedAa.mode === "fxaa" : (authoredAntiAlias?.mode ?? "fxaa") === "fxaa";
@@ -350,8 +405,9 @@ export function createProductionRuntimePostprocess(
           ? { thickness: clampNumber((authoredSsr as { thickness?: number }).thickness!, 0.01, 10) }
           : {}),
         ...((authoredSsr as { steps?: number }).steps !== undefined
-          ? { steps: clampNumber((authoredSsr as { steps?: number }).steps!, 16, 32) }
-          : {})
+          ? { steps: rayBudgetSteppedDown ? 16 : clampNumber((authoredSsr as { steps?: number }).steps!, 16, 32) }
+          : rayBudgetSteppedDown ? { steps: 16 } : {}),
+        ...(canvasDefaults !== undefined ? { materialGuides: canvasDefaults.ssrMaterialGuides } : {})
       }
     } : {}),
     ...(authoredDof ? {
@@ -434,6 +490,20 @@ export function createProductionRuntimePostprocess(
         return rest;
       })()
       : options.toneMapping;
+    const pipelineAo = pipelineResult.options.ao && rayBudgetSteppedDown && typeof pipelineResult.options.ao === "object"
+      ? {
+        ...(pipelineResult.options.ao as Record<string, unknown>),
+        directions: Math.min((pipelineResult.options.ao as { directions?: number }).directions ?? 4, 2),
+        halfRes: true
+      }
+      : pipelineResult.options.ao;
+    const pipelineSsr = pipelineResult.options.ssr && typeof pipelineResult.options.ssr === "object"
+      ? {
+        ...(pipelineResult.options.ssr as Record<string, unknown>),
+        ...(canvasDefaults !== undefined ? { materialGuides: canvasDefaults.ssrMaterialGuides } : {}),
+        ...(rayBudgetSteppedDown ? { steps: 16 } : {})
+      }
+      : pipelineResult.options.ssr;
     // The fields are readonly, so the v2 additions come in as a rebuilt
     // object — flag-off keeps the legacy bag untouched (byte-equal).
     options = {
@@ -445,6 +515,8 @@ export function createProductionRuntimePostprocess(
       ...(!tierResolution.gtao.enabled ? { ssao: undefined } : {}),
       pipeline: {
         ...pipelineResult.options,
+        ...(pipelineAo !== undefined ? { ao: pipelineAo } : {}),
+        ...(pipelineSsr !== undefined ? { ssr: pipelineSsr } : {}),
         // The tier resolution (Phase 1) supplies the AA mode — the bridge's
         // "off" placeholder is never the answer under a strict field check.
         antiAliasing: resolvedAa?.mode ?? authoredAntiAlias?.mode ?? "off",

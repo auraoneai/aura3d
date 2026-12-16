@@ -97,6 +97,7 @@ export function dualCourtSurfaceSpec(options: DualCourtSurfaceOptions): CustomMa
   const puddleStrength = options.puddleStrength ?? (options.surfaceKind === 2 ? 0.76 : 0);
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -202,10 +203,11 @@ void main() {
   float spec = min(ggx * fresnel * clearcoatWeight * 0.38, 2.2);
   vec3 bounce = mix(baseColor * 0.45, accentColor * 0.42 + vec3(0.18, 0.22, 0.3), 0.5);
   vec3 lit = albedo * (0.38 + 0.68 * ndotl) + bounce * (fresnel * clearcoatWeight * 0.42) + vec3(1.0, 0.97, 0.92) * spec;
+  a3dWriteSsrMaterial(N, vWorld, mix(rough, rough * 0.55, clearcoatWeight));
   outColor = vec4(lit, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 fn hoopsVoronoiPuddle(p: vec2<f32>) -> f32 {
   let g = floor(p);
   let f = fract(p);
@@ -290,6 +292,7 @@ fn hoopsVoronoiPuddle(p: vec2<f32>) -> f32 {
   let bounce = mix(aura.u_baseColor * 0.45, aura.u_accentColor * 0.42 + vec3<f32>(0.18, 0.22, 0.3), 0.5);
   let lit = albedo * (0.38 + 0.68 * ndotl) + bounce * (fresnel * clearcoatWeight * 0.42) + vec3<f32>(1.0, 0.97, 0.92) * spec;
   let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(N, vWorld, mix(rough, rough * 0.55, clearcoatWeight));
   return vec4<f32>(fogged, 1.0);
 }`);
 

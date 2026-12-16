@@ -121,11 +121,62 @@ export class ResourceLifecycle {
     if (errors.length > 0) throw new AggregateError(errors, "Resource lifecycle disposal failed.");
   }
 
+  /**
+   * Release a single tracked resource mid-lifecycle (e.g. a replaced buffer or
+   * texture after resize or quality step-down) without disposing sibling
+   * resources. Respects shared ownership counts identically to `dispose()`.
+   */
+  release(resource: DisposableResource): boolean {
+    if (this.disposed || this.disposing || !this.resources.has(resource)) return false;
+    const remaining = (owners.get(resource) ?? 1) - 1;
+    if (remaining > 0) {
+      owners.set(resource, remaining);
+      this.resources.delete(resource);
+      return true;
+    }
+    let released = false;
+    retiring.add(resource);
+    try {
+      if (!resourceReleased(resource) && !resourceDisposing(resource)) {
+        resource.dispose();
+      }
+      released = resourceReleased(resource);
+      if (!released) throw new Error("Resource disposal did not complete.");
+    } finally {
+      if (released) {
+        owners.delete(resource);
+        this.resources.delete(resource);
+      }
+      retiring.delete(resource);
+    }
+    return released;
+  }
+
+  /**
+   * Drop entries that were already disposed externally so long-running
+   * lifecycles do not accumulate strong references to retired GPU wrappers.
+   */
+  pruneDisposed(): number {
+    if (this.disposing) return 0;
+    let pruned = 0;
+    for (const resource of [...this.resources]) {
+      if (resourceReleased(resource)) {
+        this.forget(resource);
+        pruned += 1;
+      }
+    }
+    return pruned;
+  }
+
   private forget(resource: DisposableResource): void {
     const remaining = (owners.get(resource) ?? 1) - 1;
     if (remaining > 0) owners.set(resource, remaining);
     else owners.delete(resource);
     this.resources.delete(resource);
+  }
+
+  get trackedCount(): number {
+    return this.resources.size;
   }
 
   leakCount(): number {

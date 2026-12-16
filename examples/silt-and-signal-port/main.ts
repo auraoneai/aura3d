@@ -829,6 +829,82 @@ async function boot(): Promise<void> {
     $("loading-status").textContent = "Painting the valley";
     warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
     if (lifetime.signal.aborted) return;
+    // Sweep canyon, viaduct, storm, and objective waypoints + one covered wake burst behind
+    // #loading so gliding into far valley zones never lazily compiles ~20+ pipelines mid-flight.
+    const ch = CHAPTERS[config.chapter]!;
+    const routePoints = ch.objectives.flatMap((o) => o.points);
+    const sweepPoses: Pose[] = [
+      // Wide valley overview covering canal, mesas, cliffs, and far ridge
+      { position: [sim.state.x + 60, sim.state.y + 240, sim.state.z + 180], target: [0, 12, -ch.length * 0.45], up: [0, 1, 0], fov: 68 }
+    ];
+    if (config.chapter === 0) {
+      sweepPoses.push(
+        // Gatehouse & village canal crossing
+        { position: [-18, 42, -165], target: [-34, 6, -262], up: [0, 1, 0], fov: 64 },
+        // East & west aqueduct/viaduct arches
+        { position: [45, 58, -420], target: [150, 14, -520], up: [0, 1, 0], fov: 66 },
+        { position: [-40, 58, -610], target: [-170, 14, -720], up: [0, 1, 0], fov: 66 },
+        // Far canyon gate, monoliths, obelisk & pylons
+        { position: [0, 72, -1060], target: [0, 16, -1295], up: [0, 1, 0], fov: 68 }
+      );
+    } else if (routePoints.length > 0) {
+      const sampleIdx = [0.25, 0.5, 0.75, 0.95];
+      for (const frac of sampleIdx) {
+        const pt = routePoints[Math.min(routePoints.length - 1, Math.floor(frac * routePoints.length))]!;
+        sweepPoses.push({
+          position: [pt.x + 28, Math.max(pt.y + 42, 48), pt.z + 95],
+          target: [pt.x, Math.max(pt.y, 4), pt.z - 60],
+          up: [0, 1, 0],
+          fov: 66
+        });
+      }
+    }
+    const vfxIds = ["wake-plume", "wake-plume-sheet", "signal-ripple", "rider-blob"] as const;
+    const savedVfx: { node: NonNullable<ReturnType<typeof app.nodes.get>>; pos: [number, number, number]; visible: boolean }[] = [];
+    const warmBursts: { stop(): void }[] = [];
+    const stepWarm = async (dt: number) => {
+      if (typeof app?.stepAsync === "function") await app.stepAsync(dt);
+      else app?.step(dt);
+    };
+    try {
+      const rx = sim.state.x, ry = sim.state.y, rz = sim.state.z;
+      for (const id of vfxIds) {
+        const n = app.nodes.get(id);
+        if (!n) continue;
+        const p = n.position;
+        savedVfx.push({ node: n, pos: [p[0], p[1], p[2]], visible: n.visible });
+        n.setPosition(rx, Math.max(ry, 1), rz - 4);
+        n.setVisible(true);
+      }
+      if (app.effects?.burst) {
+        for (const kind of ["silt-sand-wake", "silt-canal-spray", "silt-signal-chime", "silt-impact-sand"] as const) {
+          try {
+            const handle = app.effects.burst(kind, [rx, Math.max(ry, 1), rz - 4], { camera: false, count: 1 });
+            if (handle) warmBursts.push(handle);
+          } catch { /* preset absent on low/original look */ }
+        }
+      }
+      await stepWarm(1 / 60);
+      if (lifetime.signal.aborted) return;
+      for (const pose of sweepPoses) {
+        app.camera?.setPose(pose, { cut: true });
+        await stepWarm(0);
+        if (lifetime.signal.aborted) return;
+      }
+      warmResult = await warmPrograms(app, { waitForEnvironment: false, textureTimeoutMs: 30_000, maxFrames: 12 });
+      if (lifetime.signal.aborted) return;
+    } finally {
+      for (const b of warmBursts) { try { b.stop(); } catch { /* ignore */ } }
+      for (const s of savedVfx) {
+        s.node.setPosition(s.pos[0], s.pos[1], s.pos[2]);
+        s.node.setVisible(s.visible);
+      }
+      runtime?.resetFx?.();
+      if (!lifetime.signal.aborted) {
+        cutNextRender = true;
+        render(0);
+      }
+    }
   }
   if (qa) $("loading").classList.add("hidden");
   else await hideLoadingWhenSettled(Date.now());

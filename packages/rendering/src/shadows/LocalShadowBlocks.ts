@@ -13,6 +13,23 @@ import type { AtlasTile } from "./ShadowAtlas";
 import { atlasTileClipMatrix, POINT_FACES } from "./ShadowAtlas";
 
 type Vec3Tuple = readonly [number, number, number];
+export type ShadowClipPlane = readonly [number, number, number, number];
+
+/** Default slot budget when callers do not pass explicit `maxSlots` or `deviceUniformLimits`. */
+export const DEFAULT_LOCAL_SHADOW_BLOCK_SLOTS = 6;
+/** Extended default slot budget when device uniform limits are supplied (R187-226). */
+export const DEFAULT_EXTENDED_LOCAL_SHADOW_SLOTS = 16;
+/** Upper slot ceiling for local shadow block plans (bounded further by device uniform limits). */
+export const MAX_LOCAL_SHADOW_BLOCK_SLOTS = 32;
+/** Uniform bytes consumed per local shadow slot (mat4 64B + rect/texel 16B + planes/kind 16B). */
+export const LOCAL_SHADOW_SLOT_UNIFORM_BYTES = 96;
+
+/** Device uniform limits used to bound local shadow slot capacity above the legacy 6-slot cap. */
+export interface LocalShadowDeviceUniformLimits {
+  readonly maxUniformBufferBindingSize?: number;
+  readonly maxFragmentUniformVectors?: number;
+  readonly backend?: "webgpu" | "webgl2" | "mock";
+}
 
 /** A local light of the block plan. */
 export interface LocalShadowBlockLight {
@@ -34,6 +51,8 @@ export interface LocalShadowBlockLight {
    * default) covers the cone; a smaller value spends the map on the centre of the cone and leaves the rim unshadowed.
    */
   readonly focus?: number;
+  /** Active world-space clip planes `(nx, ny, nz, d)` affecting casters for this local shadow light. */
+  readonly clipPlanes?: readonly ShadowClipPlane[];
 }
 
 /** One sampling slot of the block plan: a spot tile, or the whole 3 x 2 block of a point light. */
@@ -50,6 +69,10 @@ export interface LocalShadowSlot {
   readonly far: number;
   readonly fov: number;
   readonly clamped: boolean;
+  /** True when the light carries active clip planes preserved across cube/spot shadow passes (including WebGPU point casters). */
+  readonly clipped?: boolean;
+  /** Validated world-space clip planes preserved for this slot. */
+  readonly clipPlanes?: readonly ShadowClipPlane[];
 }
 
 export interface PlannedLocalShadowBlocks {
@@ -59,6 +82,8 @@ export interface PlannedLocalShadowBlocks {
   readonly slots: readonly LocalShadowSlot[];
   /** `lightIndex` of every light that got no slot (over the slot budget, or no room in the largest atlas). */
   readonly dropped: readonly number[];
+  /** Effective slot limit resolved for this plan (honouring `maxSlots` and `deviceUniformLimits`). */
+  readonly slotLimit: number;
 }
 
 export interface LocalShadowBlockPlanOptions {
@@ -66,8 +91,82 @@ export interface LocalShadowBlockPlanOptions {
   readonly atlasSize?: number;
   /** Largest atlas edge the plan may grow to, px. Default 4096. */
   readonly maxAtlasSize?: number;
-  /** Sampling slots the receivers bind. Default 6. */
+  /** Sampling slots the receivers bind. Default 6 (or up to 16+ when `deviceUniformLimits` is provided). */
   readonly maxSlots?: number;
+  /** Device uniform limits used to lift the slot cap safely above 6 (bounded by device uniform capacity). */
+  readonly deviceUniformLimits?: LocalShadowDeviceUniformLimits;
+  /**
+   * When true (default whenever resolved `maxSlots > 6`), progressively scale down tile/face sizes
+   * (down to 16 px) if `maxAtlasSize` fills up, so 16+ local casters fit without dropping lights.
+   */
+  readonly allowAdaptiveFaceScale?: boolean;
+  /**
+   * Preserve clipped point shadow casters (e.g. WebGPU point lights with active clip planes) instead of
+   * dropping them from the plan. Default `true`.
+   */
+  readonly preserveClippedPointCasters?: boolean;
+}
+
+function finiteClipPlanes(planes: readonly ShadowClipPlane[] | undefined): readonly ShadowClipPlane[] | undefined {
+  if (!planes || planes.length === 0) return undefined;
+  const valid: ShadowClipPlane[] = [];
+  for (const plane of planes) {
+    if (plane.length === 4 && plane.every(Number.isFinite)) {
+      const len = Math.hypot(plane[0], plane[1], plane[2]);
+      if (len > 1e-9) valid.push([plane[0] / len, plane[1] / len, plane[2] / len, plane[3] / len]);
+    }
+  }
+  return valid.length > 0 ? valid : undefined;
+}
+
+/** True when a local light carries at least one finite active clip plane. */
+export function isPointCasterClipped(light: Pick<LocalShadowBlockLight, "kind" | "clipPlanes">): boolean {
+  return light.kind === "point" && finiteClipPlanes(light.clipPlanes) !== undefined;
+}
+
+/**
+ * Filter or preserve point-shadow casters with active clip planes across backends.
+ * On WebGPU, clipped point casters are preserved when `preserveClipped` is enabled (the default),
+ * preventing silent caster loss on point shadow maps.
+ */
+export function preserveClippedPointShadowCasters<T extends { readonly clipPlanes?: readonly ShadowClipPlane[] }>(
+  casters: readonly T[],
+  options: { readonly backend?: "webgpu" | "webgl2" | "mock"; readonly preserveClipped?: boolean } = {}
+): readonly T[] {
+  if (options.preserveClipped !== false) return [...casters];
+  if (options.backend === "webgpu") {
+    return casters.filter((caster) => finiteClipPlanes(caster.clipPlanes) === undefined);
+  }
+  return [...casters];
+}
+
+/**
+ * Compute the effective local shadow slot cap from explicit `maxSlots` and/or `deviceUniformLimits`.
+ * Without either option, keeps the legacy default of 6 slots for backwards compatibility.
+ */
+export function resolveLocalShadowBlockSlotLimit(options: Pick<LocalShadowBlockPlanOptions, "maxSlots" | "deviceUniformLimits"> = {}): number {
+  const limits = options.deviceUniformLimits;
+  let uniformCap = MAX_LOCAL_SHADOW_BLOCK_SLOTS;
+  if (limits) {
+    // Reserve 256 bytes for header / global shadow state in the uniform buffer.
+    if (limits.maxUniformBufferBindingSize !== undefined && Number.isFinite(limits.maxUniformBufferBindingSize)) {
+      const usable = Math.max(0, limits.maxUniformBufferBindingSize - 256);
+      uniformCap = Math.min(uniformCap, Math.floor(usable / LOCAL_SHADOW_SLOT_UNIFORM_BYTES));
+    }
+    if (limits.maxFragmentUniformVectors !== undefined && Number.isFinite(limits.maxFragmentUniformVectors)) {
+      // Reserve 64 vec4 uniform vectors for material / lighting / camera state.
+      const usableBytes = Math.max(0, (limits.maxFragmentUniformVectors - 64) * 16);
+      uniformCap = Math.min(uniformCap, Math.floor(usableBytes / LOCAL_SHADOW_SLOT_UNIFORM_BYTES));
+    }
+  }
+  if (options.maxSlots !== undefined) {
+    const requested = Math.max(0, Math.floor(options.maxSlots));
+    return Math.min(requested, Math.max(0, uniformCap));
+  }
+  if (limits) {
+    return Math.max(0, Math.min(DEFAULT_EXTENDED_LOCAL_SHADOW_SLOTS, uniformCap));
+  }
+  return DEFAULT_LOCAL_SHADOW_BLOCK_SLOTS;
 }
 
 /**
@@ -175,10 +274,15 @@ function packShelves(rects: readonly PackRect[], atlasSize: number): Map<number,
  * `maxAtlasSize` until every kept light fits.
  */
 export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], options: LocalShadowBlockPlanOptions = {}): PlannedLocalShadowBlocks {
-  const maxSlots = Math.max(0, Math.floor(options.maxSlots ?? 6));
+  const maxSlots = resolveLocalShadowBlockSlotLimit(options);
   const maxAtlas = Math.max(1, Math.floor(options.maxAtlasSize ?? 4096));
   const minAtlas = Math.min(maxAtlas, Math.max(1, Math.floor(options.atlasSize ?? 1024)));
-  const sized = lights.map(light => {
+  const preserveClipped = options.preserveClippedPointCasters !== false;
+  const adaptiveScale = options.allowAdaptiveFaceScale ?? (maxSlots > DEFAULT_LOCAL_SHADOW_BLOCK_SLOTS);
+  const eligibleLights = preserveClipped
+    ? lights
+    : lights.filter((light) => !isPointCasterClipped(light));
+  const sized = eligibleLights.map(light => {
     const requestedHeight = light.height ?? light.size;
     const cube = light.kind === "point";
     const edge = cube ? Math.min(light.size, requestedHeight) : light.size;
@@ -190,15 +294,43 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
   let kept = sized.slice(0, maxSlots);
   let atlasSize = minAtlas;
   let placed: Map<number, { x: number; y: number }> | null = null;
-  while (kept.length > 0) {
-    const rects = kept.map(({ light, size, height }, id) => ({ id, width: light.kind === "point" ? size * 3 : size, height: light.kind === "point" ? size * 2 : height }));
+  const tryPack = (entries: typeof kept): Map<number, { x: number; y: number }> | null => {
+    const rects = entries.map(({ light, size, height }, id) => ({
+      id,
+      width: light.kind === "point" ? size * 3 : size,
+      height: light.kind === "point" ? size * 2 : height
+    }));
     atlasSize = minAtlas;
-    placed = packShelves(rects, atlasSize);
-    while (!placed && atlasSize < maxAtlas) {
+    let attempt = packShelves(rects, atlasSize);
+    while (!attempt && atlasSize < maxAtlas) {
       atlasSize = Math.min(maxAtlas, atlasSize * 2);
-      placed = packShelves(rects, atlasSize);
+      attempt = packShelves(rects, atlasSize);
     }
+    return attempt;
+  };
+  while (kept.length > 0) {
+    placed = tryPack(kept);
     if (placed) break;
+    if (adaptiveScale) {
+      let scaled = kept;
+      while (!placed && scaled.some((entry) => entry.size > 16 || entry.height > 16)) {
+        scaled = scaled.map((entry) => {
+          const nextSize = Math.max(16, Math.floor(entry.size / 2));
+          const nextHeight = entry.light.kind === "point" ? nextSize : Math.max(16, Math.floor(entry.height / 2));
+          return {
+            ...entry,
+            size: nextSize,
+            height: nextHeight,
+            clamped: true
+          };
+        });
+        placed = tryPack(scaled);
+      }
+      if (placed) {
+        kept = scaled;
+        break;
+      }
+    }
     kept = kept.slice(0, -1);
   }
   const keptLights = new Set(kept.map(({ light }) => light));
@@ -208,11 +340,14 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
   kept.forEach(({ light, size, height, clamped }, id) => {
     const origin = placed!.get(id)!;
     const { near, far } = localShadowClipPlanes(light);
+    const clipPlanes = finiteClipPlanes(light.clipPlanes);
+    const clipMeta = clipPlanes ? { clipped: true as const, clipPlanes } : {};
     if (light.kind === "point") {
       const projection = perspective(Math.PI / 2, near, far);
       slots.push({
         lightIndex: light.lightIndex,
         kind: "cube", near, far, fov: Math.PI / 2, clamped,
+        ...clipMeta,
         rect: { x: origin.x, y: origin.y, width: size * 3, height: size * 2 },
         matrix: multiply(TO_TILE_UV, projection),
         texelScale: 2 / size
@@ -238,7 +373,7 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
     const clip = multiply(perspective(fov, near, far, size / height), lookAt(light.position, direction, up));
     const allocation = { id: `l${light.lightIndex}-f0`, size, x: origin.x, y: origin.y, width: size, height };
     const viewProjection = multiply(TO_TILE_UV, clip);
-    slots.push({ lightIndex: light.lightIndex, kind: "spot", near, far, fov, clamped, rect: { x: origin.x, y: origin.y, width: size, height }, matrix: viewProjection, texelScale: (2 * Math.tan(fov / 2)) / height });
+    slots.push({ lightIndex: light.lightIndex, kind: "spot", near, far, fov, clamped, ...clipMeta, rect: { x: origin.x, y: origin.y, width: size, height }, matrix: viewProjection, texelScale: (2 * Math.tan(fov / 2)) / height });
     tiles.push({
       lightIndex: light.lightIndex,
       face: 0,
@@ -248,5 +383,5 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
       scissor: { x: origin.x, y: origin.y, width: size, height }
     });
   });
-  return { atlasSize, tiles, slots, dropped };
+  return { atlasSize, tiles, slots, dropped, slotLimit: maxSlots };
 }

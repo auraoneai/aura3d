@@ -1,6 +1,6 @@
 import type { material } from "@aura3d/engine";
 
-import { WGSL_CLIP, WGSL_COLOR, WGSL_MATH, WGSL_NOISE, wgslStage } from "./wgsl";
+import { WGSL_CLIP, WGSL_COLOR, WGSL_MATH, WGSL_NOISE, WGSL_SSR, wgslStage } from "./wgsl";
 
 type CustomSpec = Parameters<typeof material.custom>[0];
 
@@ -22,6 +22,7 @@ const FRAGMENT = /* glsl */ `
 #include <a3d_math>
 #include <a3d_noise>
 #include <colorspace_decode>
+#include <a3d_ssr>
 in vec3 vW;
 out vec4 outColor;
 void main() {
@@ -46,6 +47,7 @@ void main() {
   // the haze between the deck and the city: crisp near-field grid, gentle distance veil
   float haze = a3dSaturate(0.26 + 0.58 * (1.0 - exp(-dist * groundFogDensity)));
   col = mix(col, a3dSrgbToLinear(groundFogColor), haze);
+  a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vW, 0.88);
   outColor = vec4(a3dFinite(col), 1.0);
 }`;
 
@@ -62,7 +64,7 @@ struct GroundVarying {
   return out;
 }`);
 
-const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl */ `
+const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_SSR], /* wgsl */ `
 @fragment fn fs_main(@location(0) vW: vec3<f32>) -> @location(0) vec4<f32> {
   let dist = length(vW - aura.u_cameraPosition);
   let p = vec2<f32>(vW.x + aura.u_scroll.x, vW.z + aura.u_scroll.y);
@@ -82,6 +84,7 @@ const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl */ 
   var col = a3dSrgbToLinear(aura.u_groundColor) + windows + streetGlow;
   let haze = a3dSaturate(0.26 + 0.58 * (1.0 - exp(-dist * aura.u_groundFogDensity)));
   col = mix(col, a3dSrgbToLinear(aura.u_groundFogColor), haze);
+  a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vW, 0.88);
   return vec4<f32>(a3dFinite3(col), 1.0);
 }`);
 

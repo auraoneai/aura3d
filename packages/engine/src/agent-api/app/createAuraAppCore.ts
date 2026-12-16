@@ -1939,6 +1939,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   const frameCallbacks = new Map<AuraFrameCallback, object>();
   const reportedFrameCallbackErrors = new Set<string>();
   let runtimePaused = options.autoStart === false;
+  let explicitlyPaused = false;
   let xrOwnsFrames = false;
   let runtimeFrame = 0;
   let runtimeTime = 0;
@@ -1956,7 +1957,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       time: runtimeTime,
       frame: runtimeFrame,
       alpha: runtimeAlpha,
-      paused: runtimePaused,
+      paused: xrOwnsFrames ? explicitlyPaused : runtimePaused,
       source,
       substep: 1,
       substeps: 1
@@ -2665,7 +2666,10 @@ export function createAuraAppWithPhysicsWorldAccess(
     getDevice: () => (parityL7AuraRenderer() as { readonly device?: AuraXRDeviceBridge } | undefined)?.device,
     advanceFrame: (dt: number) => {
       xrFrameMountRevision = mountRevision;
-      if (runtimePaused || disposed) return;
+      // Only an explicit `app.pause()` pauses XR-driven simulation. An app
+      // created with `autoStart: false` opted out of the flat-screen window
+      // rAF loop, not XR session frames once XR owns frame pacing.
+      if (explicitlyPaused || disposed) return;
       runRuntimeFrame(dt, "raf");
       if (!disposed && xrFrameMountRevision === mountRevision) stepCanvasPhysics(dt);
     },
@@ -2891,6 +2895,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     },
     pause() {
       runtimePaused = true;
+      explicitlyPaused = true;
       // Stop the production requestAnimationFrame owner as well as simulation.
       // Holding the clock alone still submitted the same expensive frame forever.
       productionController?.pause?.();
@@ -2917,6 +2922,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     },
     resume() {
       runtimePaused = false;
+      explicitlyPaused = false;
       productionController?.resetTemporalHistory?.("resume");
       productionController?.resume?.();
       if (!animationHandle && !productionController && options.autoStart !== false && typeof requestAnimationFrame !== "undefined") {
@@ -3045,7 +3051,19 @@ export function createAuraAppWithPhysicsWorldAccess(
       const simulatedMs = runtimeTime * 1000;
       try {
       if (productionController) {
-        productionController.render(simulatedMs);
+        if (currentRenderTermination || productionController.deviceLost?.() || productionMountAbort?.signal.aborted) {
+          // Renderer lease was already revoked or terminated; treat step() as a safe no-op.
+        } else {
+          try {
+            productionController.render(simulatedMs);
+          } catch (error) {
+            if (error instanceof Error && error.message === "PRD07_RENDERER_MOUNT_REVOKED") {
+              // Concurrent teardown or device loss revoked the PRD07 mount authority.
+            } else {
+              throw error;
+            }
+          }
+        }
       } else if (productionMountPending || productionMountFailed) {
         /*
          * WS-2.9 — a WebGL mount is in flight, so there is nothing correct to draw yet.

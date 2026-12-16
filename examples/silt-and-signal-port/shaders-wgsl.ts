@@ -184,7 +184,7 @@ export const RING_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
 
 export const DUNE_SAND_VERTEX_WGSL = LIT_WORLD_VERTEX_WGSL;
 
-export const DUNE_SAND_FRAGMENT_WGSL = wgslStage([POW, SURFACE_NOISE, ROAD_WGSL], /* wgsl */ `
+export const DUNE_SAND_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>", POW, SURFACE_NOISE, ROAD_WGSL], /* wgsl */ `
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let L = normalize(aura.u_sunDir);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -220,12 +220,13 @@ export const DUNE_SAND_FRAGMENT_WGSL = wgslStage([POW, SURFACE_NOISE, ROAD_WGSL]
     let nearFade = 1.0 - smoothstep(220.0, 520.0, dist);
     alpha = clamp((0.22 + 0.16 * crest + min(0.32, mica * 0.65)) * clearRoad * clearCanal * clearPlaza * slopeMask * camClear * nearFade, 0.0, 0.42);
   }
+  a3dWriteSsrMaterial(N, vWorld, mix(0.88, 0.32, clamp(mica, 0.0, 1.0)));
   return vec4<f32>(c, alpha);
 }`);
 
 export const STRATA_CLIFF_VERTEX_WGSL = LIT_WORLD_VERTEX_WGSL;
 
-export const STRATA_CLIFF_FRAGMENT_WGSL = wgslStage([POW, SURFACE_NOISE], /* wgsl */ `
+export const STRATA_CLIFF_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>", POW, SURFACE_NOISE], /* wgsl */ `
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let L = normalize(aura.u_sunDir);
@@ -250,5 +251,6 @@ export const STRATA_CLIFF_FRAGMENT_WGSL = wgslStage([POW, SURFACE_NOISE], /* wgs
   let rim = a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * 0.18;
   let lit = albedo * (aura.u_skyAmbient * hemi + aura.u_sunColor * (ndl * 0.96)) + aura.u_sunColor * rim;
   let fogT = smoothstep(280.0, max(1450.0, aura.u_fogFar), length(aura.u_cameraPosition - vWorld));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.86, 0.72, ledge));
   return vec4<f32>(mix(lit, aura.u_fogColor, vec3<f32>(fogT * fogT * 0.32)), 1.0);
 }`);

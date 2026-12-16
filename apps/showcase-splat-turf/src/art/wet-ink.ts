@@ -181,6 +181,7 @@ struct WetInkVarying {
 }`);
 
 const WET_INK_FRAGMENT_GLSL = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -281,10 +282,11 @@ void main() {
   vec3 rolled = shoulderRoll(graded);
   float dist = length(cameraPosition - vWorld);
   float hz = smoothstep(hazeRange.x, hazeRange.y, dist) * hazeRange.z;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.06, wetFactor));
   outColor = vec4(mix(rolled, hazeColor, hz), 1.0);
 }`;
 
-const WET_INK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SRGB, WGSL_SHOULDER], /* wgsl */ `
+const WET_INK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SRGB, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `
 fn linToSrgb(c: vec3<f32>) -> vec3<f32> {
   let x = max(c, vec3<f32>(0.0));
   return mix(x * 12.92, 1.055 * a3dPow3(x, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), step(vec3<f32>(0.0031308), x));
@@ -371,6 +373,7 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let rolled = shoulder(graded);
   let dist = length(aura.u_cameraPosition - vWorld);
   let hz = smoothstep(aura.u_hazeRange.x, aura.u_hazeRange.y, dist) * aura.u_hazeRange.z;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.06, wetFactor));
   return vec4<f32>(mix(rolled, aura.u_hazeColor, hz), 1.0);
 }`);
 

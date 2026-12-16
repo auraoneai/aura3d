@@ -1453,8 +1453,52 @@ async function warmFloorFromAbove(slot: number) {
   const def = floorDefOf(slot);
   const cx = (def.rows[0]!.length * CELL) / 2, cz = (def.rows.length * CELL) / 2;
   app.camera?.setPose({ position: [cx, 45, cz + 0.01], target: [cx, 0, cz], up: [0, 0, -1], fov: 80 });
+  // Stage parked combat VFX, trails, bullet-hole decals, and parked viewmodels in view
+  // behind the loading/elevator cover so first-input combat never allocates new GPU buffers.
+  const staged: { node: NodeHandle; pos: [number, number, number]; visible: boolean }[] = [];
+  const stageNode = (node: NodeHandle | null | undefined, x: number, y: number, z: number) => {
+    if (!node) return;
+    const p = node.position;
+    staged.push({ node, pos: [p[0], p[1], p[2]], visible: node.visible });
+    node.setPosition(x, y, z);
+    node.setVisible(true);
+  };
+  const stepOne = async (dt: number) => {
+    if (typeof app.stepAsync === "function") await app.stepAsync(dt);
+    else app.step(dt);
+  };
   // the pose merges into the presented one: syncScenePose writes `up: [0, 1, 0]` every frame, so the first-person view is not left rolled
-  try { await warmPrograms(app, { waitForEnvironment: false, textureTimeoutMs: 8_000, maxFrames: 8 }); } finally { app.camera?.setPose({ up: [0, 1, 0] }); }
+  try {
+    stageNode(muzzleFlash, cx, 1.2, cz);
+    stageNode(muzzleCard, cx + 0.4, 1.2, cz);
+    stageNode(muzzleSprite, cx - 0.4, 1.2, cz);
+    stageNode(wardenVentField, cx, 1.2, cz + 0.8);
+    stageNode(sparkCards[0], cx + 0.8, 1.2, cz);
+    stageNode(opt(bulletHoleId(0)), cx - 0.8, 0.15, cz);
+    stageNode(enemyTracerNodes[0], cx, 1.2, cz - 0.8);
+    const trailRockets = rocketNodes.slice(0, 4);
+    const trailTracers = tracerNodes.slice(0, 4);
+    trailRockets.forEach((n, i) => stageNode(n, cx - 0.8, 1.2, cz + (i - 1.5) * 0.35));
+    trailTracers.forEach((n, i) => stageNode(n, cx - 0.8, 1.5, cz + (i - 1.5) * 0.35));
+    let vmIdx = 0;
+    for (const vm of vmParked) {
+      stageNode(vm, cx + ((vmIdx % 4) - 1.5) * 0.45, 1.2, cz + 1.4 + Math.floor(vmIdx / 4) * 0.45);
+      vmIdx++;
+    }
+    // Two distinct positions across positive dt allocate every rocket smoke / projectile trail buffer.
+    await stepOne(1 / 60);
+    trailRockets.forEach((n, i) => n.setPosition(cx + 0.8, 1.2, cz + (i - 1.5) * 0.35));
+    trailTracers.forEach((n, i) => n.setPosition(cx + 0.8, 1.5, cz + (i - 1.5) * 0.35));
+    await stepOne(1 / 60);
+    await warmPrograms(app, { waitForEnvironment: false, textureTimeoutMs: 8_000, maxFrames: 8 });
+  } finally {
+    for (let i = staged.length - 1; i >= 0; i--) {
+      const s = staged[i]!;
+      s.node.setPosition(s.pos[0], s.pos[1], s.pos[2]);
+      s.node.setVisible(s.visible);
+    }
+    app.camera?.setPose({ up: [0, 1, 0] });
+  }
 }
 let liftCard: HTMLDivElement | null = null;
 async function prewarmActiveFloor() {

@@ -23,6 +23,7 @@ import {
   type BufferUploadStats,
   BufferUploadCounter,
   type DrawCommand,
+  type InstanceVertexAttribute,
   type RecursiveUniformValue,
   type NativeShaderStorageLayout,
   type PortableShaderBinding,
@@ -155,7 +156,10 @@ import type { SsrDistribution } from "./post/SsrEnvironment";
 import { ssrEnvironmentTrace, ssrHistoryTrace, SSR_COMPOSITE_WGSL, SSR_TRACE_MSAA_WGSL, SSR_TRACE_WGSL, SSR_GUIDED_TRACE_MSAA_WGSL, SSR_GUIDED_TRACE_WGSL } from "./post/shaders/ssr.wgsl";
 import { nativeScreenControls, validateNativePostEffect, type NativePostEffect } from "./post/NativeEffectShaders";
 import { NATIVE_EFFECT_WGSL } from "./webgpu/NativeEffectShaders.wgsl";
-import { invertMat4, type Mat4 } from "@aura3d/scene";
+import { DirectionalLight, invertMat4, type Mat4 } from "@aura3d/scene";
+import type { CollectedLight } from "./LightCollector";
+import type { RenderSource } from "./contracts/renderSource";
+import type { XRLightFrame } from "./webgl2/XRLighting";
 import { screenLightUniforms, type ScreenLight } from "./post/ScreenLighting";
 import { SCREEN_LIGHT_TRACE_WGSL, SCREEN_LIGHT_FILTER_WGSL } from "./post/shaders/screenLighting.wgsl";
 import { normalizeWebGPUGtaoOptions, normalizeWebGPUSsaoOptions, packWebGPUAoApplyUniforms, packWebGPUAoDenoiseUniforms, packWebGPUAoLinearDepthUniforms,
@@ -178,6 +182,9 @@ import { acquireTextureBudgetLimit, applyTextureBudget, DEFAULT_TEXTURE_BUDGET_P
 import { NativeRenderBundleCache, type NativeRenderBundleCommand } from "./production-runtime/NativeRenderBundleCache";
 import { ZERO_TO_ONE_PROJECTION_OVERRIDE, ZERO_TO_ONE_PROJECTION_WGSL, declaresZeroToOneProjectionOverride, rasterClipDepthWgsl } from "./webgpu/ProjectionClip";
 import { consumeRendererPostAccess } from "./renderer/FrameGraph";
+import type { StaticInstanceBatch, StaticInstanceGpuBinding } from "./renderer/StaticInstanceBatch";
+
+const STATIC_INSTANCE_MATRIX_ATTRIBUTES = ["a_instanceMatrix0", "a_instanceMatrix1", "a_instanceMatrix2", "a_instanceMatrix3"] as const;
 
 const BUFFER_USAGE = {
   MAP_READ: 0x0001,
@@ -214,6 +221,21 @@ function getShaderEntryPointsKey(shader: WebGPUShaderProgram): string {
     key = shader.entryPoints.join(":");
     shaderEntryPointsKeys.set(shader, key);
   }
+  return key;
+}
+
+const instanceAttributeSignatureMemo = new WeakMap<readonly InstanceVertexAttribute[], string>();
+
+function instanceAttributeSignature(attributes: readonly InstanceVertexAttribute[]): string {
+  let key = instanceAttributeSignatureMemo.get(attributes);
+  if (key !== undefined) return key;
+  key = "";
+  for (let i = 0; i < attributes.length; i += 1) {
+    const a = attributes[i]!;
+    if (i > 0) key += "|";
+    key += `${a.shaderName}:${a.components}:${a.divisor ?? 1}`;
+  }
+  instanceAttributeSignatureMemo.set(attributes, key);
   return key;
 }
 const FLOAT_DEPTH_STENCIL_FEATURE = "depth32float-stencil8";
@@ -911,6 +933,11 @@ export interface WebGPUDeviceOptions {
    * structural devices, whose tests observe one submission per draw.
    */
   readonly nativeDrawBatching?: boolean;
+  /**
+   * Batch consecutive render passes across render-target transitions within a frame onto a single
+   * WebGPU command encoder (flushing only on frame end or resource write/readback hazards).
+   */
+  readonly nativeMultiPassBatching?: boolean;
 }
 
 /** Device-local streaming contract; kept structural to avoid an assets dependency. */
@@ -1909,13 +1936,27 @@ export class WebGPUDevice implements RenderDevice {
   #dummyLinearDepthTarget: RenderTarget | null = null;
   /** Draw batching (see `WebGPUDeviceOptions.nativeDrawBatching`). */
   readonly #drawBatchingEnabled: boolean;
+  readonly #multiPassBatchingEnabled: boolean;
   #drawBatchWindows = 0;
+  #passGroupWindows = 0;
   #drawBatch: WebGPUDrawBatch | null = null;
   /** True while a draw records into the shared batch pass; nothing may end or submit the batch then. */
   #drawBatchRecording = false;
   /** True inside a public draw call: helper calls made by the draw itself must not flush the batch. */
   #drawBatchDrawActive = false;
   #drawBatchFlushing = false;
+  /** Static instance GPU buffer & attribute-layout cache keyed by `StaticInstanceBatch` revision. */
+  readonly #staticInstanceBatches = new WeakMap<StaticInstanceBatch, {
+    readonly revision: number;
+    readonly generation: number;
+    readonly matrixBuffer: RenderBuffer;
+    readonly colorBuffer?: RenderBuffer;
+    readonly matrixAttributes: readonly InstanceVertexAttribute[];
+    readonly coloredAttributesByName: Map<string, readonly InstanceVertexAttribute[]>;
+  }>();
+  /** Memoized vertex+instance attribute validation per shader + vertex format + instance signature. */
+  readonly #validatedInstancedPbrFormats = new WeakMap<WebGPUShaderProgram, WeakMap<VertexFormat, Map<string, readonly ("float" | "uint" | "sint")[]>>>();
+  readonly #validatedInstancedUnlitFormats = new WeakMap<WebGPUShaderProgram, WeakMap<VertexFormat, Set<string>>>();
   /** Canvas view per current canvas texture, so canvas draws in one frame share a view (and a batch pass). */
   #canvasViewCache: { readonly texture: unknown; readonly view: unknown } | null = null;
   /** Largest index per buffer contents revision and range, so a draw does not rescan an unchanged index buffer. */
@@ -3359,6 +3400,7 @@ export class WebGPUDevice implements RenderDevice {
     const batchingOverride = (globalThis as { __AURA3D_WEBGPU_DRAW_BATCHING__?: unknown }).__AURA3D_WEBGPU_DRAW_BATCHING__;
     this.#drawBatchingEnabled = options.nativeDrawBatching ?? (batchingOverride === false ? false
       : typeof (globalThis as { GPUDevice?: unknown }).GPUDevice === "function" && device instanceof ((globalThis as unknown as { GPUDevice: new () => object }).GPUDevice));
+    this.#multiPassBatchingEnabled = Boolean(options.nativeMultiPassBatching) && this.#drawBatchingEnabled;
     // Any other submission must reach the queue after the draws already recorded in an open batch.
     this.resourceInterop.beforeSubmit = () => { if (!this.#drawBatchRecording) this.flushDrawBatch(); };
     // A compare/clear change alone is not reversed-depth support: the shadow,
@@ -3565,7 +3607,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   bindUniformBuffer(buffer: RenderBuffer, binding: number): void {
-    this.assertAlive();
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     const owned = this.requireBuffer(buffer);
     if (owned.usage !== "uniform") throw new RenderDeviceError("Buffer was not created with usage 'uniform'", "INVALID_BUFFER_USAGE", { bufferId: buffer.id });
     if (!Number.isSafeInteger(binding) || binding < 0) throw new RenderDeviceError("Uniform binding must be a non-negative integer", "INVALID_UNIFORM_BINDING", { binding });
@@ -4452,7 +4495,9 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   setRenderTarget(target: RenderTarget | null): void {
-    this.assertAlive();
+    const keepBatch = this.passGroupBatchActive();
+    if (keepBatch) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     this.assertOutsideMrtSubmission();
     this.assertOutsideGaussianSplatDraw();
     if (this.#nativeDofActive && target !== this.#nativeDofActive.target) this.#nativeDofActive.phase = "invalid";
@@ -4462,6 +4507,9 @@ export class WebGPUDevice implements RenderDevice {
       });
     }
     if (target && target instanceof WebGPURenderTarget && target.nativeExtraColors.length) this.requireRenderTarget(target);
+    if (keepBatch && this.activeRenderTarget !== target) {
+      this.closeDrawBatchPass();
+    }
     if (this.activeRenderTarget && target !== this.activeRenderTarget && !this.activeRenderTarget.disposed && this.activeRenderTarget.nativeNeedsClear) {
       this.flushNativeRenderTargetClear(this.activeRenderTarget);
     }
@@ -5371,7 +5419,8 @@ export class WebGPUDevice implements RenderDevice {
 
   /** threejs-parity L7/SC-01: raster viewport in target pixels, origin bottom-left; converted to WebGPU's top-left origin per draw pass. */
   setViewport(x: number, y: number, width: number, height: number, options?: { readonly persistent?: boolean }): void {
-    this.assertAlive();
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     this.assertOutsideGaussianSplatDraw();
     if (!(width > 0) || !(height > 0)) {
       throw new RenderDeviceError("Viewport dimensions must be positive", "INVALID_VIEWPORT", { width, height });
@@ -5386,7 +5435,8 @@ export class WebGPUDevice implements RenderDevice {
 
   /** Clears the persistent viewport and the frame-scoped override. */
   resetViewport(): void {
-    this.assertAlive();
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     this.assertOutsideGaussianSplatDraw();
     this.persistentViewportRect = null;
     this.viewportOverride = null;
@@ -5394,7 +5444,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   setScissor(x: number, y: number, width: number, height: number): void {
-    this.assertAlive();
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     this.assertOutsideGaussianSplatDraw();
     if (width < 0 || height < 0) {
       throw new RenderDeviceError("Scissor dimensions must be non-negative", "INVALID_SCISSOR", { width, height });
@@ -5404,7 +5455,8 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   setScissorTest(enabled: boolean): void {
-    this.assertAlive();
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
     this.assertOutsideGaussianSplatDraw();
     this.scissorTestOn = enabled;
     this.viewStateTarget = this.activeRenderTarget;
@@ -5492,7 +5544,12 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   clear(color: readonly [number, number, number, number]): void {
-    this.assertFrame();
+    if (this.passGroupBatchActive()) {
+      this.assertUsableKeepingDrawBatch();
+      if (!this.frameActive) throw new RenderDeviceError("No active frame", "NO_ACTIVE_FRAME");
+    } else {
+      this.assertFrame();
+    }
     this.assertOutsideMrtSubmission();
     this.assertOutsideGaussianSplatDraw();
     const proof = this.#nativeDofActive;
@@ -5617,7 +5674,7 @@ export class WebGPUDevice implements RenderDevice {
     const before = this.nativeSubmissions;
     const outer = !this.#drawBatchDrawActive;
     // Inside a batch window the draw's own helper calls must not submit the draws recorded before it.
-    if (outer && this.#drawBatchWindows > 0) this.#drawBatchDrawActive = true;
+    if (outer && (this.#drawBatchWindows > 0 || this.passGroupBatchActive())) this.#drawBatchDrawActive = true;
     try {
       this.drawInternal(command as DrawCommand, undefined, bindings ?? NO_TEXTURE_BINDINGS);
       if (proof?.phase === "recording" && this.nativeSubmissions === before) throw new RenderDeviceError("Native depth-of-field draw was not submitted", "WEBGPU_DOF_FRAME_STALE");
@@ -5916,6 +5973,7 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   endFrame(): void {
+    this.#passGroupWindows = 0;
     this.flushDrawBatch();
     const released = this.#frameUniformReleases;
     this.#frameUniformReleases = [];
@@ -6816,7 +6874,7 @@ export class WebGPUDevice implements RenderDevice {
       const vertical = uniforms.slice();
       vertical[11] = 1;
       for (const last of [false, true]) {
-        this.runWebGPUFullscreenPass({ label: "webgpu-screen-light-filter", fragment: SCREEN_LIGHT_FILTER_WGSL, entryPoint: "filterLight",
+        this.runWebGPUFullscreenPass({ label: "webgpu-screen-light-filter", uniformTag: last ? "webgpu-screen-light-filter-v" : "webgpu-screen-light-filter-h", fragment: SCREEN_LIGHT_FILTER_WGSL, entryPoint: "filterLight",
           uniforms: last ? vertical : uniforms, views: [...views, (last ? horizontal : raw).nativeView],
           target: last ? out : horizontal, textureLoadBindings: true });
       }
@@ -8003,11 +8061,18 @@ export class WebGPUDevice implements RenderDevice {
     if (!Array.isArray(effects)) throw new RenderDeviceError("Native effects must be an array", "WEBGPU_NATIVE_EFFECTS_INVALID");
     for (const effect of effects) {
       validateNativePostEffect(effect);
-      if ("texture" in effect && effect.texture && !effect.texture.usage.includes("sampled")) {
-        throw new RenderDeviceError("Native effect texture requires sampled usage", "WEBGPU_SAMPLED_TEXTURE_REQUIRED", { effect: effect.kind });
-      }
-      if ("texture" in effect && effect.texture && getRenderTargetTextureOwner(effect.texture) !== undefined && getRenderTargetTextureOwner(effect.texture) !== this) {
-        throw new RenderDeviceError("Native effect texture belongs to another device", "FOREIGN_RESOURCE", { effect: effect.kind });
+      for (const tex of [
+        "texture" in effect ? effect.texture : undefined,
+        effect.kind === "transition" ? effect.from : undefined,
+        effect.kind === "transition" ? effect.mask : undefined
+      ]) {
+        if (!tex) continue;
+        if (!tex.usage.includes("sampled")) {
+          throw new RenderDeviceError("Native effect texture requires sampled usage", "WEBGPU_SAMPLED_TEXTURE_REQUIRED", { effect: effect.kind });
+        }
+        if (getRenderTargetTextureOwner(tex) !== undefined && getRenderTargetTextureOwner(tex) !== this) {
+          throw new RenderDeviceError("Native effect texture belongs to another device", "FOREIGN_RESOURCE", { effect: effect.kind });
+        }
       }
     }
     if (effects.some((effect) => effect.kind === "afterimage")) validateNativePostFrame(frame);
@@ -10716,10 +10781,17 @@ export class WebGPUDevice implements RenderDevice {
         }
       }
       const format = command.vertexFormat;
-      const hasCommandInstanceAttrs = (command.instanceAttributes?.length ?? 0) > 0;
+      const commandInstanceAttrs = command.instanceAttributes;
+      const hasCommandInstanceAttrs = (commandInstanceAttrs?.length ?? 0) > 0;
       const jointLocations = program.skinning === 8 ? [5, 8] : program.skinning ? [5] : [];
       const unlitVerifiedSet = !hasCommandInstanceAttrs && format ? validatedUnlitVertexFormats.get(shader) : undefined;
-      if (!format || hasCommandInstanceAttrs || !unlitVerifiedSet?.has(format)) {
+      let instancedUnlitKey: string | undefined;
+      let instancedUnlitVerified = false;
+      if (hasCommandInstanceAttrs && format && commandInstanceAttrs) {
+        instancedUnlitKey = instanceAttributeSignature(commandInstanceAttrs);
+        instancedUnlitVerified = this.#validatedInstancedUnlitFormats.get(shader)?.get(format)?.has(instancedUnlitKey) === true;
+      }
+      if (!format || (hasCommandInstanceAttrs ? !instancedUnlitVerified : !unlitVerifiedSet?.has(format))) {
         if (program.requiredVertexLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
           && attribute.components === (location === 0 ? 3 : [2, 3, 7, 13, 15].includes(location) ? 2 : 4)
           && format.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
@@ -10727,13 +10799,19 @@ export class WebGPUDevice implements RenderDevice {
         }
         if (program.requiredInstanceLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && !attribute.integer && attribute.components === 4
           && format.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "instance"))
-          && !(command.instanceAttributes ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location && attribute.components === 4))) {
+          && !(commandInstanceAttrs ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location && attribute.components === 4))) {
           throw new RenderDeviceError("Generated unlit requires its selected instance attributes", "WEBGPU_INSTANCE_LOCATION_MISSING", { required: program.requiredInstanceLocations });
         }
         if (format && !hasCommandInstanceAttrs) {
           let set = unlitVerifiedSet;
           if (!set) { set = new WeakSet(); validatedUnlitVertexFormats.set(shader, set); }
           set.add(format);
+        } else if (format && instancedUnlitKey !== undefined) {
+          let byFormat = this.#validatedInstancedUnlitFormats.get(shader);
+          if (!byFormat) { byFormat = new WeakMap(); this.#validatedInstancedUnlitFormats.set(shader, byFormat); }
+          let sigs = byFormat.get(format);
+          if (!sigs) { sigs = new Set(); byFormat.set(format, sigs); }
+          if (sigs.size < 32) sigs.add(instancedUnlitKey);
         }
       }
       if (program.skinning) {
@@ -10787,9 +10865,15 @@ export class WebGPUDevice implements RenderDevice {
         }
       }
       const pbrFormat = command.vertexFormat;
-      const hasPbrInstanceAttrs = (command.instanceAttributes?.length ?? 0) > 0;
+      const pbrInstanceAttrs = command.instanceAttributes;
+      const hasPbrInstanceAttrs = (pbrInstanceAttrs?.length ?? 0) > 0;
       const pbrVerifiedMap = !hasPbrInstanceAttrs && pbrFormat ? validatedPbrVertexFormats.get(shader) : undefined;
-      const cachedJointKinds = pbrFormat ? pbrVerifiedMap?.get(pbrFormat) : undefined;
+      let instancedPbrKey: string | undefined;
+      let cachedJointKinds = pbrFormat ? pbrVerifiedMap?.get(pbrFormat) : undefined;
+      if (hasPbrInstanceAttrs && pbrFormat && pbrInstanceAttrs) {
+        instancedPbrKey = instanceAttributeSignature(pbrInstanceAttrs);
+        cachedJointKinds = this.#validatedInstancedPbrFormats.get(shader)?.get(pbrFormat)?.get(instancedPbrKey);
+      }
       if (cachedJointKinds !== undefined) {
         jointKinds = cachedJointKinds as ("float" | "uint" | "sint")[];
       } else {
@@ -10813,7 +10897,7 @@ export class WebGPUDevice implements RenderDevice {
         const requiredInstances = shader.generatedPbr?.requiredInstanceLocations ?? [];
         if (requiredInstances.some(location => !attributes.some(attribute => attribute.shaderLocation === location && !attribute.integer && attribute.components === 4
           && pbrFormat?.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "instance"))
-          && !(command.instanceAttributes ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location
+          && !(pbrInstanceAttrs ?? []).some(attribute => shader.reflection.attributes.get(attribute.shaderName) === location
             && attribute.components === 4))) {
           throw new RenderDeviceError("Generated PBR requires its declared instance-rate matrix and color inputs", "WEBGPU_INSTANCE_LOCATION_MISSING", { required: requiredInstances });
         }
@@ -10821,6 +10905,12 @@ export class WebGPUDevice implements RenderDevice {
           let map = pbrVerifiedMap;
           if (!map) { map = new WeakMap(); validatedPbrVertexFormats.set(shader, map); }
           map.set(pbrFormat, jointKinds);
+        } else if (pbrFormat && instancedPbrKey !== undefined) {
+          let byFormat = this.#validatedInstancedPbrFormats.get(shader);
+          if (!byFormat) { byFormat = new WeakMap(); this.#validatedInstancedPbrFormats.set(shader, byFormat); }
+          let bySig = byFormat.get(pbrFormat);
+          if (!bySig) { bySig = new Map(); byFormat.set(pbrFormat, bySig); }
+          if (bySig.size < 32) bySig.set(instancedPbrKey, jointKinds);
         }
       }
       const bound = this.uniformBufferBindings.get(0);
@@ -10899,7 +10989,8 @@ export class WebGPUDevice implements RenderDevice {
       this.nativeRenderPipelinesCreated += 1;
       if (!pointCheck) shader.renderPipelines.set(pipelineKey, pipeline);
     }
-    if (!(this.#drawBatchingEnabled && this.#drawBatchWindows > 0) && this.tryNativeForwardBundle({
+    const batchWindowActive = this.#drawBatchingEnabled && (this.#drawBatchWindows > 0 || this.passGroupBatchActive());
+    if (!batchWindowActive && this.tryNativeForwardBundle({
       command, shader, pipeline, pipelineKey, streams, frameBuffer, targetFormats, sampleCount,
       nativeView, resolveView, depthView, hasDepthStencil, shouldClear, resolvedState,
       pointCheck, p3Surface, generatedCoverage
@@ -10920,7 +11011,7 @@ export class WebGPUDevice implements RenderDevice {
         throw new RenderDeviceError("Indirect draw needs an aligned, non-aliased INDIRECT buffer and no direct offsets, instance count or vertex conversion", "WEBGPU_INDIRECT_DRAW_INVALID");
       }
     }
-    const batchable = !indirect && this.#drawBatchingEnabled && this.#drawBatchWindows > 0 && !pointCheck
+    const batchable = !indirect && batchWindowActive && !pointCheck
       && !this.gaussianSplatBorrowedDepth && !this.forwardPassProfiler
       && !shader.sharedUniformSizes.length && !(command.nativeStorageBindings?.length) && !this.vertexConversionCheck;
     if (!batchable) this.flushDrawBatch();
@@ -11743,8 +11834,10 @@ export class WebGPUDevice implements RenderDevice {
     if (!target.nativeNeedsClear || (!drawView && !(target.depthOnly && target.nativeDepthView)) || !this.device.createCommandEncoder) return;
     const clearColor = [...target.nativeClearColor] as [number, number, number, number];
     const proof = this.#nativeDofActive?.phase === "recording" && this.#nativeDofActive.target === target ? this.#nativeDofActive : undefined;
+    const clearBatchable = this.passGroupBatchActive() && !proof && !this.#drawBatchRecording && !this.#drawBatchDrawActive;
     const assertCurrent = (): void => {
-      this.assertAlive();
+      if (clearBatchable) this.assertUsableKeepingDrawBatch();
+      else this.assertAlive();
       this.requireRenderTarget(target);
       if (target.colorTexture.disposed || !target.nativeNeedsClear) throw new RenderDeviceError("Render target changed before clear submission", "WEBGPU_TARGET_CLEAR_STALE");
       if (proof && (proof.phase !== "recording" || !this.nativeDofProofCurrent(proof) || target.nativeClearColor.some((value, index) => value !== clearColor[index]))) {
@@ -11752,10 +11845,7 @@ export class WebGPUDevice implements RenderDevice {
         throw new RenderDeviceError("Native depth-of-field scene clear changed before submission", "WEBGPU_DOF_FRAME_STALE");
       }
     };
-    assertCurrent();
-    const encoder = this.device.createCommandEncoder({ label: `${target.label}-native-clear` });
-    assertCurrent();
-    const pass = encoder.beginRenderPass(timedPass(this.device, "render", {
+    const clearPassDescriptor = (): WebGPURenderPassDescriptorLike => ({
       label: `${target.label}-native-clear-pass`,
       colorAttachments: [...(drawView ? [{
         view: drawView,
@@ -11782,7 +11872,26 @@ export class WebGPUDevice implements RenderDevice {
             }
           }
         : {})
-    }, "WebGPUDevice.pass"));
+    });
+    assertCurrent();
+    if (clearBatchable) {
+      this.drawBatchPass(`clear:${target.id}`, true, clearPassDescriptor);
+      const batch = this.#drawBatch!;
+      batch.passKey = null;
+      this.closeDrawBatchPass();
+      const resources = [target.nativeTexture, ...target.nativeExtraColors.flatMap((color) => [color.native, color.multisampleNative]), target.nativeMultisampleTexture, target.nativeDepthTexture]
+        .filter((resource): resource is WebGPUTextureLike => resource !== null);
+      for (const resource of resources) {
+        const previous = batch.accesses.get(resource);
+        batch.accesses.set(resource, previous === undefined || previous === "write" ? "write" : "readwrite");
+      }
+      if (target.nativeExtraColors.length > 0) batch.mrt = true;
+      target.nativeNeedsClear = false;
+      return;
+    }
+    const encoder = this.device.createCommandEncoder({ label: `${target.label}-native-clear` });
+    assertCurrent();
+    const pass = encoder.beginRenderPass(timedPass(this.device, "render", clearPassDescriptor(), "WebGPUDevice.pass"));
     this.nativeRenderPasses += 1;
     pass.end();
     assertCurrent();
@@ -11831,6 +11940,128 @@ export class WebGPUDevice implements RenderDevice {
     return output;
   }
 
+  /** True when consecutive render passes may share one WebGPU command encoder across target transitions. */
+  private passGroupBatchActive(): boolean {
+    return this.#drawBatchingEnabled && this.frameActive && (this.#passGroupWindows > 0 || this.#multiPassBatchingEnabled);
+  }
+
+  /**
+   * Open a multi-pass Dawn command-encoder batch window: consecutive render passes across
+   * render-target switches (`setRenderTarget`, `clear`, `beginDrawBatch`/`endDrawBatch`)
+   * record onto ONE `GPUCommandEncoder` and submit together when `endPassGroupBatch()` or
+   * `endFrame()` completes (or earlier only on genuine read-after-write buffer/texture hazards).
+   */
+  beginPassGroupBatch(): void {
+    if (!this.#drawBatchingEnabled) return;
+    this.#passGroupWindows += 1;
+  }
+
+  /** Close a multi-pass command-encoder batch window; outermost close submits recorded passes. */
+  endPassGroupBatch(): void {
+    if (!this.#drawBatchingEnabled || this.#passGroupWindows === 0) return;
+    this.#passGroupWindows -= 1;
+    if (this.#passGroupWindows === 0 && !this.#multiPassBatchingEnabled && this.#drawBatchWindows === 0) {
+      this.flushDrawBatch();
+    }
+  }
+
+  /** Active nesting depth of multi-pass command-encoder batching windows. */
+  get passGroupBatchDepth(): number { return this.#passGroupWindows; }
+
+  /**
+   * Bind a `StaticInstanceBatch` to this WebGPU device, caching its GPU buffers and
+   * vertex-attribute stream layouts by `(batch.sourceRevision, device.generation)`.
+   * Repeat calls when `sourceRevision` is unchanged execute ZERO `queue.writeBuffer` calls.
+   */
+  bindStaticInstanceBatch(batch: StaticInstanceBatch): StaticInstanceGpuBinding {
+    if (this.passGroupBatchActive()) this.assertUsableKeepingDrawBatch();
+    else this.assertAlive();
+    const cached = this.#staticInstanceBatches.get(batch);
+    if (
+      cached &&
+      cached.revision === batch.sourceRevision &&
+      cached.generation === this.generation &&
+      !cached.matrixBuffer.disposed &&
+      (!cached.colorBuffer || !cached.colorBuffer.disposed)
+    ) {
+      return cached.colorBuffer
+        ? { matrixBuffer: cached.matrixBuffer, colorBuffer: cached.colorBuffer, uploaded: false }
+        : { matrixBuffer: cached.matrixBuffer, uploaded: false };
+    }
+    const bound = batch.ensureGpuBuffers(this);
+    const matrixAttributes: readonly InstanceVertexAttribute[] = STATIC_INSTANCE_MATRIX_ATTRIBUTES.map((shaderName, column) => ({
+      buffer: bound.matrixBuffer,
+      shaderName,
+      components: 4 as const,
+      offset: column * 16,
+      stride: 64,
+      divisor: 1
+    }));
+    this.#staticInstanceBatches.set(batch, {
+      revision: batch.sourceRevision,
+      generation: this.generation,
+      matrixBuffer: bound.matrixBuffer,
+      ...(bound.colorBuffer ? { colorBuffer: bound.colorBuffer } : {}),
+      matrixAttributes,
+      coloredAttributesByName: new Map()
+    });
+    return bound;
+  }
+
+  /** Evict cached GPU stream descriptors for a disposed or replaced `StaticInstanceBatch`. */
+  releaseStaticInstanceBatch(batch: StaticInstanceBatch): void {
+    this.#staticInstanceBatches.delete(batch);
+  }
+
+  /**
+   * Submit an instanced draw directly from a cached `StaticInstanceBatch` with zero
+   * per-frame instance CPU traversal, zero attribute-descriptor reallocation, and zero
+   * `queue.writeBuffer` calls when `batch.sourceRevision` is unchanged.
+   */
+  drawStaticInstanceBatch(
+    command: Omit<DrawCommand, "instanceAttributes" | "instanceCount"> & {
+      readonly instanceCount?: number;
+      readonly instanceAttributes?: readonly InstanceVertexAttribute[];
+    },
+    batch: StaticInstanceBatch,
+    options?: { readonly colorAttributeName?: string }
+  ): void {
+    const count = command.instanceCount ?? batch.instanceCount;
+    if (count <= 0) return;
+    this.bindStaticInstanceBatch(batch);
+    const entry = this.#staticInstanceBatches.get(batch)!;
+    const colorAttributeName = options?.colorAttributeName ?? "a_instanceColor";
+    const shader = command.shader ? this.requireShader(command.shader) : undefined;
+    const wantsColor = entry.colorBuffer !== undefined && (!shader || shader.reflection.attributes.has(colorAttributeName));
+    let baseAttributes = entry.matrixAttributes;
+    if (wantsColor && entry.colorBuffer) {
+      let cachedColored = entry.coloredAttributesByName.get(colorAttributeName);
+      if (!cachedColored) {
+        cachedColored = [
+          ...entry.matrixAttributes,
+          {
+            buffer: entry.colorBuffer,
+            shaderName: colorAttributeName,
+            components: 4 as const,
+            offset: 0,
+            stride: 16,
+            divisor: 1
+          }
+        ];
+        entry.coloredAttributesByName.set(colorAttributeName, cachedColored);
+      }
+      baseAttributes = cachedColored;
+    }
+    const instanceAttributes = command.instanceAttributes?.length
+      ? [...baseAttributes, ...command.instanceAttributes]
+      : baseAttributes;
+    this.draw({
+      ...command,
+      instanceCount: count,
+      instanceAttributes
+    });
+  }
+
   /**
    * Open a draw batch window: until the matching `endDrawBatch()`, eligible forward draws are recorded into one command
    * encoder (one render pass while their attachments match) instead of one encoder, pass and queue submission each.
@@ -11842,11 +12073,14 @@ export class WebGPUDevice implements RenderDevice {
     this.#drawBatchWindows += 1;
   }
 
-  /** Close a draw batch window; the outermost close submits any recorded draws. */
+  /** Close a draw batch window; the outermost close submits any recorded draws unless a pass-group batch is active. */
   endDrawBatch(): void {
     if (!this.#drawBatchingEnabled || this.#drawBatchWindows === 0) return;
     this.#drawBatchWindows -= 1;
-    if (this.#drawBatchWindows === 0) this.flushDrawBatch();
+    if (this.#drawBatchWindows === 0) {
+      if (this.passGroupBatchActive()) this.closeDrawBatchPass();
+      else this.flushDrawBatch();
+    }
   }
 
   /** Draws recorded in the open batch and not yet submitted (diagnostics and tests). */
@@ -12428,6 +12662,114 @@ export class WebGPUDevice implements RenderDevice {
     this.assertAlive();
     if (!this.device.importExternalTexture) throw new RenderDeviceError("GPUDevice.importExternalTexture is unavailable", "WEBGPU_TEXTURE_UNAVAILABLE");
     return this.device.importExternalTexture({ source, colorSpace });
+  }
+
+  /**
+   * Synchronous WebXR lighting overlay matching WebGL2Device.withXRLighting:
+   * binds estimated primary directional key light, Aura-basis SH9 irradiance,
+   * and (when granted) a borrowed WebGPU cube reflection texture without mutating
+   * the caller's RenderSource or leaking leases/textures when submission throws.
+   */
+  withXRLighting<T>(source: RenderSource, frame: XRLightFrame, submit: (source: RenderSource) => T): T {
+    const key = xrEstimatedPrimaryLight(frame);
+    const lit: RenderSource = key
+      ? { ...source, collectedLights: [key, ...Array.from(source.collectedLights ?? []).filter((l) => l.kind !== "directional")] }
+      : source;
+    const coefficients = frame.sphericalHarmonics;
+    if (coefficients.length !== 27 || !coefficients.every(Number.isFinite)) return submit(lit);
+    const sh9 = Float32Array.from(coefficients);
+    // WebXR uses +Y and +X for the first-order terms. Aura's IBL basis uses -Y and -X.
+    for (const i of [3, 4, 5, 9, 10, 11]) sh9[i] = -sh9[i]!;
+
+    const candidate = frame.reflectionCubeMap;
+    let cube: Texture;
+    let ownsCube = false;
+    let hasReflection = false;
+    let mipCount = 1;
+    let faceSize = 64;
+
+    if (candidate instanceof Texture && candidate.dimension === "cube" && !candidate.disposed) {
+      cube = candidate;
+      hasReflection = true;
+      mipCount = Math.max(1, candidate.mipLevelCount);
+      faceSize = Math.max(1, candidate.width);
+    } else if (candidate && typeof candidate === "object" && typeof (candidate as { createView?: unknown }).createView === "function") {
+      const native = candidate as WebGPUTextureLike & { readonly width?: number; readonly height?: number };
+      const width = Number.isSafeInteger(native.width) && (native.width as number) > 0 ? (native.width as number) : 64;
+      const height = Number.isSafeInteger(native.height) && (native.height as number) > 0 ? (native.height as number) : width;
+      mipCount = Number.isSafeInteger(native.mipLevelCount) && (native.mipLevelCount as number) > 0 ? (native.mipLevelCount as number) : 1;
+      faceSize = width;
+      const format = native.format === "rgba16float" ? "rgba16f" : "rgba8";
+      const colorSpace = typeof native.format === "string" && native.format.endsWith("-srgb") ? "srgb" : "linear";
+      const view = native.createView({ dimension: "cube", baseArrayLayer: 0, arrayLayerCount: 6 });
+      if (!view) throw new RenderDeviceError("Missing XR reflection cube view", "WEBGPU_TEXTURE_VIEW_UNAVAILABLE");
+      const borrowed = new BorrowedWebGPUTexture({
+        label: "xr-reflection",
+        dimension: "cube",
+        width,
+        height,
+        mipLevelCount: mipCount,
+        renderAttachment: true,
+        usage: ["sampled", "render-attachment"],
+        format,
+        colorSpace,
+        generateMipmaps: false,
+        flipY: false
+      });
+      const release = this.resourceInterop.borrowSampled(native);
+      borrowedTextures.set(borrowed, { owner: this, generation: this.generation, native, view });
+      borrowed.onDispose(() => {
+        borrowedTextures.delete(borrowed);
+        release();
+      });
+      cube = borrowed;
+      ownsCube = true;
+      hasReflection = true;
+    } else {
+      // Reflection cube denied or unavailable: keep diffuse SH9 irradiance with zero specular.
+      cube = new Texture({
+        label: "xr-reflection",
+        dimension: "cube",
+        width: 64,
+        height: 64,
+        renderAttachment: true,
+        usage: ["sampled", "render-attachment"],
+        generateMipmaps: false
+      });
+      ownsCube = true;
+      hasReflection = false;
+      faceSize = 64;
+    }
+
+    try {
+      const overlay: RenderSource & { environmentProbe: null } = {
+        ...lit,
+        environmentProbe: null,
+        environmentLighting: {
+          color: [0, 0, 0],
+          intensity: 0,
+          environmentMapIntensity: 1,
+          environmentMapSpecularIntensity: hasReflection ? 1 : 0,
+          environmentMapMipCount: mipCount,
+          environmentMapEncoding: "linear",
+          ...(hasReflection ? { environmentCubeMapTexture: new TextureBinding({ name: "u_environmentCubeMapTexture", texture: cube }) } : {}),
+          environmentProbe: {
+            kind: "environment-probe",
+            source: "capture",
+            specularCube: cube,
+            sh9,
+            mipCount,
+            faceSize: (faceSize === 128 || faceSize === 256 || faceSize === 512 || faceSize === 1024 ? faceSize : 64) as 64 | 128 | 256 | 512 | 1024,
+            shTexture: null,
+            background: null,
+            dispose() { /* the frame owns this binding */ }
+          }
+        }
+      };
+      return submit(overlay);
+    } finally {
+      if (ownsCube) cube.dispose();
+    }
   }
 
   /** Expose the device-owned native texture for same-device storage/compute. */
@@ -13726,7 +14068,7 @@ function snapshotNativePostEffects(effects: readonly NativePostEffect[]): readon
       throw new RenderDeviceError("Native effect entries must be data objects", "WEBGPU_NATIVE_EFFECTS_INVALID");
     }
     const copy: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const field of ["kind", "size", "angle", "strength", "intensity", "seed", "texture", "progress", "invert", "opacity", "decay", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode", "startFrame", "endFrame", "period", "duration", "separation"]) {
+    for (const field of ["kind", "size", "angle", "strength", "intensity", "seed", "texture", "from", "mask", "softness", "progress", "invert", "opacity", "decay", "cutoff", "center", "scale", "monochrome", "shape", "channelAngles", "scatter", "grayscale", "blendMode", "startFrame", "endFrame", "period", "duration", "separation"]) {
       const descriptor = Object.getOwnPropertyDescriptor(element.value, field);
       if (!descriptor) continue;
       if (!("value" in descriptor)) throw new RenderDeviceError("Native effect accessors are unsupported", "WEBGPU_NATIVE_EFFECTS_INVALID");
@@ -15450,4 +15792,28 @@ function vertexAttributeFormat(attribute: VertexFormat["attributes"][number]): s
   const width = type.endsWith("8") ? "8" : "16";
   const format = `${prefix}${normalized ? width : ""}`;
   return components === 1 ? format : `${format}x${components}`;
+}
+
+function xrEstimatedPrimaryLight(frame: XRLightFrame): CollectedLight | undefined {
+  const { direction, intensity } = frame;
+  if (!direction || !intensity || !intensity.every(Number.isFinite)) return undefined;
+  const length = Math.hypot(...direction);
+  if (!Number.isFinite(length) || !length) return undefined;
+  const source = new DirectionalLight("xr-estimated-key");
+  const peak = Math.max(1, ...intensity);
+  source.intensity = peak;
+  source.color = [Math.max(0, intensity[0]) / peak, Math.max(0, intensity[1]) / peak, Math.max(0, intensity[2]) / peak];
+  return {
+    kind: "directional",
+    color: source.color,
+    intensity: peak,
+    source,
+    direction: [-direction[0] / length || 0, -direction[1] / length || 0, -direction[2] / length || 0],
+    position: [0, 0, 0],
+    range: 0,
+    spotAngle: 0,
+    penumbra: 0,
+    castsShadow: false,
+    layerMask: 0xffffffff
+  };
 }

@@ -2,17 +2,29 @@
 
 import type { AuraAssetRef, AuraBoundsSpec, AuraCameraFrameAssetOptions, AuraCameraSpec, AuraVec3 } from "../nodes/types.js";
 import { resolveFrameAssetRenderScale } from "../nodes/scene.js";
-import { gameCameraRigs } from "../GameCameraRigs.js";
-import { resolveCameraClipping } from "../RootRuntimeSupport.js";
+import type { gameCameraRigs as GameCameraRigsType } from "../GameCameraRigs.js";
+import { resolveCameraClippingPure as resolveCameraClipping, resolveQrFlagOnPure } from "../sceneMathCore.js";
 import { boundsFromAsset, boundsSize } from "../SceneGroundingUtils.js";
 import { lazyNamespace } from "../lazyNamespace.js";
-import { stubCameraRigFactories, type AuraCameraRig, type AuraCameraRigFactories } from "../../contracts/camera.js";
+import type { AuraCameraPose, AuraCameraRig, AuraCameraRigFactories } from "../../contracts/camera.js";
 import { rigFactory } from "../camera/rigs/registry.js";
-import { resolveQrFlags } from "../../contracts/flags.js";
-import { smoothingToHalflife } from "../camera/Spring.js";
 import { frameCameraPose, type AuraFrameBounds, type AuraFramePose } from "../camera/frameSubject.js";
 import { isGroundLikeNode, worldBoundsOfNodes, type AuraCameraFrameOptions, type AuraFrameSubject } from "../camera/frameNodes.js";
 import { markAutoFrameSpec, type AuraCameraAutoOptions } from "../camera/autoFrame.js";
+
+const GAME_CAMERA_RIGS_KEY = Symbol.for("aura3d.camera.gameRigs");
+
+function requireGameCameraRig<K extends keyof typeof GameCameraRigsType>(key: K): (typeof GameCameraRigsType)[K] {
+  const rigs = (globalThis as Record<symbol, typeof GameCameraRigsType | undefined>)[GAME_CAMERA_RIGS_KEY];
+  if (!rigs) throw new Error(`camera.${String(key)} requires the full @aura3d/engine camera rig surface.`);
+  return rigs[key];
+}
+
+function smoothingToHalflifePure(smoothing: number): number {
+  const s = Math.max(0, Math.min(0.999999, smoothing));
+  const responsePerSecond = -Math.log(1 - s) * 60;
+  return responsePerSecond <= 0 ? 0 : Math.LN2 / responsePerSecond;
+}
 
 function frameBoundsOf(subject: AuraFrameSubject | readonly AuraFrameSubject[] | AuraFrameBounds, options: AuraCameraFrameOptions, scene: boolean): AuraFrameBounds {
   const isBounds = !Array.isArray(subject) && Array.isArray((subject as AuraFrameBounds).min) && Array.isArray((subject as AuraFrameBounds).max) && (subject as { kind?: unknown }).kind === undefined;
@@ -28,11 +40,11 @@ const smoothingWarned = new WeakSet<object>();
 function warnSmoothingDeprecated(options: object | undefined): void {
   if (!options || smoothingWarned.has(options)) return;
   const smoothing = (options as { smoothing?: number }).smoothing;
-  if (smoothing === undefined || !resolveQrFlags({}).on("A3D_QR_CAMERA")) return;
+  if (smoothing === undefined || !resolveQrFlagOnPure("A3D_QR_CAMERA", {})) return;
   smoothingWarned.add(options);
   console.warn(
     `[aura3d] camera spec 'smoothing' is deprecated under A3D_QR_CAMERA; ` +
-    `it maps to a half-life of ${smoothingToHalflife(smoothing).toFixed(3)}s ` +
+    `it maps to a half-life of ${smoothingToHalflifePure(smoothing).toFixed(3)}s ` +
     `(use rig halflife options on app.camera rigs instead).`
   );
 }
@@ -49,17 +61,53 @@ function warnSmoothingDeprecated(options: object | undefined): void {
  * spec rigs come from `app.camera.rigs.fromSpec`. Flag-off is unchanged in
  * effect: the stub controller's `use()` ignores the rig.
  */
+const STUB_CAMERA_RIG_FACTORIES_KEY = Symbol.for("aura3d.camera.stubRigFactories");
+
+const DEFAULT_FALLBACK_POSE: AuraCameraPose = {
+  position: [0, 1.6, 5],
+  target: [0, 1, 0],
+  up: [0, 1, 0],
+  roll: 0,
+  fov: 50,
+  near: 0.1,
+  far: 1000
+};
+
+function makeFallbackStaticRig(pose: Partial<AuraCameraPose>, id: string): AuraCameraRig {
+  const full: AuraCameraPose = { ...DEFAULT_FALLBACK_POSE, ...pose };
+  return { id, update: () => full, reset: () => { /* static rig keeps its authored pose */ } };
+}
+
+const fallbackStubCameraRigFactories: AuraCameraRigFactories = {
+  chase: (o) => makeFallbackStaticRig({ target: [0, 0, 0], position: [0, 2, 6] }, `chase:${o.target}`),
+  flight: (o) => makeFallbackStaticRig({ target: [0, 0, 0], position: [0, 4, 8] }, `flight:${o.target}`),
+  follow2d: (o) => makeFallbackStaticRig({ target: [0, 0, 0], position: [0, 0, 8] }, `follow2d:${o.target}`),
+  fighting: (o) => makeFallbackStaticRig({ target: [0, 1, 0], position: [0, 2, 6] }, `fighting:${o.fighters.join(",")}`),
+  shoulder: (o) => makeFallbackStaticRig({ target: [0, 1, 0], position: [0, 2, 2] }, `shoulder:${o.target}`),
+  orbit: (_o) => makeFallbackStaticRig({ target: [0, 0, 0], position: [3, 2, 3] }, "orbit"),
+  topDown: (o) => makeFallbackStaticRig({ target: [0, 0, 0], position: [0, 10, 0.001], up: [0, 0, -1] }, `topDown:${o.target ?? ""}`),
+  altitude: (o) => makeFallbackStaticRig({ target: [0, 0, 0], position: [0, 6, 6] }, `altitude:${o.target}`),
+  rail: (o) => makeFallbackStaticRig({ target: Array.isArray(o.lookAt) && typeof o.lookAt[0] === "number" ? (o.lookAt as unknown as AuraVec3) : [0, 0, 0], position: o.points[0] ?? [0, 2, 6] }, "rail"),
+  static: (pose) => makeFallbackStaticRig(pose, "static"),
+  fromSpec: (spec) => makeFallbackStaticRig(spec as Partial<AuraCameraPose>, "fromSpec")
+};
+
+function resolveStubCameraRigFactories(): AuraCameraRigFactories {
+  return (globalThis as Record<symbol, AuraCameraRigFactories | undefined>)[STUB_CAMERA_RIG_FACTORIES_KEY] ?? fallbackStubCameraRigFactories;
+}
+
 const NAMESPACE_STUB_ONLY = new Set<string>(["static", "fromSpec"]);
 // Built inside the lazy namespace init: `stubCameraRigFactories` can still be
 // uninitialised while this module evaluates inside the barrel's import cycle.
 function createCameraRigFactories(): AuraCameraRigFactories {
-  return new Proxy(stubCameraRigFactories, {
-    get(target, prop, receiver) {
+  return new Proxy(fallbackStubCameraRigFactories, {
+    get(_target, prop, receiver) {
       if (typeof prop === "string" && !NAMESPACE_STUB_ONLY.has(prop)) {
         const factory = rigFactory(prop);
         if (factory) return (options: unknown) => factory(options) as AuraCameraRig;
       }
-      return Reflect.get(target, prop, receiver);
+      const stubs = resolveStubCameraRigFactories();
+      return Reflect.get(stubs, prop, receiver);
     }
   });
 }
@@ -695,5 +743,10 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => ({
    * unimported rig module fall back to the PR 0a stubs.
    */
   rigs: createCameraRigFactories(),
-  ...gameCameraRigs
+  shoulder: (...args: Parameters<(typeof GameCameraRigsType)["shoulder"]>) => requireGameCameraRig("shoulder")(...args),
+  collisionAwareOrbit: (...args: Parameters<(typeof GameCameraRigsType)["collisionAwareOrbit"]>) => requireGameCameraRig("collisionAwareOrbit")(...args),
+  shake: (...args: Parameters<(typeof GameCameraRigsType)["shake"]>) => requireGameCameraRig("shake")(...args),
+  punchIn: (...args: Parameters<(typeof GameCameraRigsType)["punchIn"]>) => requireGameCameraRig("punchIn")(...args),
+  followRig: (...args: Parameters<(typeof GameCameraRigsType)["followRig"]>) => requireGameCameraRig("followRig")(...args),
+  gameRig: (...args: Parameters<(typeof GameCameraRigsType)["gameRig"]>) => requireGameCameraRig("gameRig")(...args)
 } as const));

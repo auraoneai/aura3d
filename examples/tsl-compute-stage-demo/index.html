@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>Aura3D 6.1.3 — TSL Compute + defineStage + SSR/TAA Demo</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0e14;
+        --panel: rgba(13, 18, 28, 0.78);
+        --line: rgba(186, 210, 240, 0.22);
+        --ink: #eef4fc;
+        --muted: #9eb0c8;
+        --accent: #39d0ff;
+        --amber: #ffb84d;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font: 400 13px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      canvas#stage {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        display: block;
+      }
+      #hud {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        width: min(360px, calc(100vw - 28px));
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        backdrop-filter: blur(8px);
+        display: grid;
+        gap: 8px;
+      }
+      #hud h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      #hud .sub {
+        margin: 0;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      .cell {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(186, 210, 240, 0.14);
+        border-radius: 6px;
+        padding: 6px 8px;
+      }
+      .cell span {
+        display: block;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .cell b {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .cell.wide {
+        grid-column: 1 / -1;
+      }
+      .cell.wide b {
+        color: var(--amber);
+      }
+      .actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      button {
+        font: 500 12px/1 ui-sans-serif, system-ui, sans-serif;
+        color: var(--ink);
+        background: rgba(57, 208, 255, 0.12);
+        border: 1px solid rgba(57, 208, 255, 0.35);
+        border-radius: 6px;
+        padding: 7px 10px;
+        cursor: pointer;
+      }
+      button:hover, button:focus-visible {
+        background: rgba(57, 208, 255, 0.24);
+        outline: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Aura3D TSL Compute Stage Demo"></canvas>
+    <aside id="hud">
+      <h1>TSL Compute + defineStage (6.1.3)</h1>
+      <p class="sub">Opt-out TAA + <code>#include &lt;a3d_ssr&gt;</code> glossy floor + GPU <code>tsl.compute</code> / <code>dispatchIndirect</code> histogram.</p>
+      <div class="grid">
+        <div class="cell"><span>Backend</span><b id="stat-backend">booting…</b></div>
+        <div class="cell"><span>Visual Defaults</span><b id="stat-defaults">TAA + SSR</b></div>
+        <div class="cell wide"><span>Indirect Compute Bins</span><b id="stat-bins">pending…</b></div>
+      </div>
+      <div class="actions">
+        <button id="btn-toggle" type="button">Pause</button>
+        <button id="btn-step" type="button">Step +0.25s</button>
+        <button id="btn-dispatch" type="button">Re-dispatch GPU</button>
+      </div>
+    </aside>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

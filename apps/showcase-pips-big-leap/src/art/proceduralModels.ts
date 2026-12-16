@@ -300,7 +300,7 @@ export function storybookStrataMaterial(options: Parameters<typeof material.stra
   let flatAlbedo = aura.u_strataFlatColor * (1.0 + grain * aura.u_strataNoise * 0.9);
   albedo = mix(albedo, flatAlbedo, flatMix);`
     : "";
-  const fragment = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_VIS_SCENE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragment = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_NOISE, WGSL_VIS_SCENE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
 @fragment fn fs_main(
   @builtin(position) fragCoord: vec4<f32>,
   @builtin(front_facing) frontFacing: bool,
@@ -334,15 +334,20 @@ ${slopeBlock}
   let ndl = max(dot(N, sunDir), 0.0);
   let lit = albedo * (a3dHemiLight(N) * 0.95 + a3dSunRadiance() * ndl * (1.0 - aura.u_strataRoughness * 0.35));
   let fogged = a3dApplyEnvironmentFog(lit, vVisWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(N, vVisWorld, aura.u_strataRoughness);
   return vec4<f32>(a3dFinite3(fogged), 1.0);
 }`);
-  return { ...base, custom: { ...base.custom!, wgsl: { vertex: LIT_VIS_VERTEX_WGSL, fragment } } };
+  const glslFragment = `#include <a3d_ssr>\n${base.custom!.glsl.fragment.replace(
+    "outColor = vec4(color, 1.0);",
+    "a3dWriteSsrMaterial(N, vVisWorld, strataRoughness);\n  outColor = vec4(color, 1.0);"
+  )}`;
+  return { ...base, custom: { ...base.custom!, glsl: { ...base.custom!.glsl, fragment: glslFragment }, wgsl: { vertex: LIT_VIS_VERTEX_WGSL, fragment } } };
 }
 
 /** Wraps `material.caustics` with a full WebGPU WGSL twin for the Millpond sunlit gravel bed. */
 export function millpondCausticsMaterial(options: Parameters<typeof material.caustics>[0] = {}): AuraMaterialSpec {
   const base = material.caustics(options);
-  const fragment = wgslStage([WGSL_MATH, WGSL_VIS_SCENE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragment = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_VIS_SCENE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
 fn visCausticWgsl(uv: vec2<f32>, t: f32) -> f32 {
   let tau = 6.28318530718;
   let u = uv * tau;
@@ -378,9 +383,14 @@ fn visCausticWgsl(uv: vec2<f32>, t: f32) -> f32 {
   let depthK = select(1.0, exp(-max(aura.u_causticsFade.y - vVisWorld.y, 0.0) * aura.u_causticsFade.z), aura.u_causticsFade.x > 0.5);
   let caustic = aura.u_causticsLight * c * aura.u_causticsStrength * facing * depthK;
   let fogged = a3dApplyEnvironmentFog(lit + caustic * (albedo * 0.6 + vec3<f32>(0.4)), vVisWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(N, vVisWorld, clamp(aura.u_causticsRoughness * 0.65, 0.18, 0.85));
   return vec4<f32>(a3dFinite3(fogged), 1.0);
 }`);
-  return { ...base, custom: { ...base.custom!, wgsl: { vertex: LIT_VIS_VERTEX_WGSL, fragment } } };
+  const glslFragment = `#include <a3d_ssr>\n${base.custom!.glsl.fragment.replace(
+    "outColor = vec4(lit + caustic * (albedo * 0.6 + 0.4), 1.0);",
+    "a3dWriteSsrMaterial(N, vVisWorld, clamp(causticsRoughness * 0.65, 0.18, 0.85));\n  outColor = vec4(lit + caustic * (albedo * 0.6 + 0.4), 1.0);"
+  )}`;
+  return { ...base, custom: { ...base.custom!, glsl: { ...base.custom!.glsl, fragment: glslFragment }, wgsl: { vertex: LIT_VIS_VERTEX_WGSL, fragment } } };
 }
 
 /** Stamps `castShadow: false` on a group/node builder so top-level scene JSON predicates see it. */

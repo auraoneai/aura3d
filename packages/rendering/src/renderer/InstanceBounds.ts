@@ -1,9 +1,28 @@
 import { RenderDeviceError } from "../RenderDevice";
 import { Bounds3 as SceneBounds3 } from "@aura3d/scene";
+import { staticInstanceBatchFor, type StaticInstanceBatch } from "./StaticInstanceBatch";
 
 interface BoundsLike {
   readonly min: ArrayLike<number>;
   readonly max: ArrayLike<number>;
+}
+
+interface CachedStaticBounds {
+  readonly revision: number;
+  readonly envKey: string;
+  readonly min: [number, number, number];
+  readonly max: [number, number, number];
+}
+
+const staticBatchBoundsCache = new WeakMap<StaticInstanceBatch, CachedStaticBounds>();
+
+function isIdentityMat4(m: ArrayLike<number>): boolean {
+  return (
+    m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 0 &&
+    m[4] === 0 && m[5] === 1 && m[6] === 0 && m[7] === 0 &&
+    m[8] === 0 && m[9] === 0 && m[10] === 1 && m[11] === 0 &&
+    m[12] === 0 && m[13] === 0 && m[14] === 0 && m[15] === 1
+  );
 }
 
 /**
@@ -24,6 +43,18 @@ export function instancedWorldBounds(
   if (partial !== 0 && options.rejectPartial) throw matrixContractError(partial, options.label);
   const result = new SceneBounds3();
   if (!(envelope.min[0]! <= envelope.max[0]! && envelope.min[1]! <= envelope.max[1]! && envelope.min[2]! <= envelope.max[2]!)) return result;
+  const staticBatch = staticInstanceBatchFor(instanceTransforms);
+  const identityModel = staticBatch !== undefined && isIdentityMat4(modelMatrix);
+  let envKey = "";
+  if (staticBatch !== undefined && identityModel) {
+    envKey = `${envelope.min[0]},${envelope.min[1]},${envelope.min[2]}:${envelope.max[0]},${envelope.max[1]},${envelope.max[2]}`;
+    const hit = staticBatchBoundsCache.get(staticBatch);
+    if (hit && hit.revision === staticBatch.sourceRevision && hit.envKey === envKey) {
+      result.min = [hit.min[0], hit.min[1], hit.min[2]];
+      result.max = [hit.max[0], hit.max[1], hit.max[2]];
+      return result;
+    }
+  }
   const m = modelMatrix;
   const cx = (envelope.min[0]! + envelope.max[0]!) / 2, cy = (envelope.min[1]! + envelope.max[1]!) / 2, cz = (envelope.min[2]! + envelope.max[2]!) / 2;
   const hx = (envelope.max[0]! - envelope.min[0]!) / 2, hy = (envelope.max[1]! - envelope.min[1]!) / 2, hz = (envelope.max[2]! - envelope.min[2]!) / 2;
@@ -58,6 +89,14 @@ export function instancedWorldBounds(
   if (minX === Infinity) return result;
   result.min = [minX, minY, minZ];
   result.max = [maxX, maxY, maxZ];
+  if (staticBatch !== undefined && identityModel) {
+    staticBatchBoundsCache.set(staticBatch, {
+      revision: staticBatch.sourceRevision,
+      envKey,
+      min: [minX, minY, minZ],
+      max: [maxX, maxY, maxZ]
+    });
+  }
   return result;
 }
 

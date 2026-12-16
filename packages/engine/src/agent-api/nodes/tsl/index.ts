@@ -11,9 +11,13 @@ import { applyNodesHandler } from "./nodesCompiler.js";
 import type { AuraMaterialSpec } from "../types.js";
 import { assertAuraCustomMaterialSpec } from "../../materials/customSpec.js";
 import {
+  Break,
+  Continue,
+  Discard,
   Fn,
   If,
   Loop,
+  Return,
   TSL_BUILTIN_TYPES,
   TslNode,
   TslUniformArray,
@@ -31,20 +35,20 @@ import {
 import { migrateTslShaderGraph, shaderGraphMaterial } from "../shaderGraph.js";
 import { compileTslMaterial, emitPostFragment, type TslCompileResult, type TslMaterialNodeOptions } from "./emit.js";
 
-export { Fn, If, Loop, TslNode, compileTslMaterial };
+export { Break, Continue, Discard, Fn, If, Loop, Return, TslNode, compileTslMaterial };
 export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
-import { TSL_MATH_NAMES, tslMath } from "./math.js";
-import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
-import { tslFlow } from "./flow.js";
+import { TSL_MATH_EXTRA_NAMES, TSL_MATH_NAMES, tslMath } from "./math.js";
+import { TSL_ACCESSOR_EXTRA_NAMES, TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { TSL_FLOW_CORE_NAMES, TSL_FLOW_EXTRA_NAMES, tslFlow } from "./flow.js";
 import { tslBsdf } from "./bsdf.js";
 import { createOperationRegistry } from "./operations.js";
 import { tslCompute } from "./compute.js";
-import { stageFunctions } from "./stageFunctions.js";
+import { TSL_STAGE_CORE_NAMES, TSL_STAGE_EXTRA_NAMES, stageFunctions } from "./stageFunctions.js";
 import { tslLighting } from "./lighting.js";
 import { tslMaterialX } from "./materialX.js";
-import { buildPostPass, type TslPassInputs } from "./display.js";
-import { TSL_UTIL_NAMES, tslUtils } from "./utils.js";
+import { buildDepthPass, buildPostPass, buildToonOutlinePass, type TslPassInputs } from "./display.js";
+import { TSL_UTIL_EXTRA_NAMES, TSL_UTIL_NAMES, tslUtils } from "./utils.js";
 export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";
@@ -123,15 +127,22 @@ function uvNode(index = 0): TslNode {
 function float(value: TslInput): TslNode {
   const node = toNode(value);
   if (node.type === "float") return node;
-  if (node.type === "int") return op("toFloat", node);
+  if (node.type === "int" || node.type === "uint" || node.type === "bool") return op("toFloat", node);
   return tslError("tsl-type-mismatch", `float() cannot convert ${node.type}`);
 }
 
 function int(value: TslInput): TslNode {
   const node = typeof value === "number" ? constNode("int", [Math.trunc(value)]) : toNode(value);
   if (node.type === "int") return node;
-  if (node.type === "float") return op("toInt", node);
+  if (node.type === "float" || node.type === "uint" || node.type === "bool") return op("toInt", node);
   return tslError("tsl-type-mismatch", `int() cannot convert ${node.type}`);
+}
+
+function uint(value: TslInput): TslNode {
+  const node = typeof value === "number" ? constNode("uint", [Math.trunc(value) >>> 0]) : toNode(value);
+  if (node.type === "uint") return node;
+  if (node.type === "float" || node.type === "int" || node.type === "bool") return op("toUint", node);
+  return tslError("tsl-type-mismatch", `uint() cannot convert ${node.type}`);
 }
 
 function bool(value: boolean | TslNode): TslNode {
@@ -164,13 +175,21 @@ export const TSL_SUPPORTED_NAMES = [
   ...TSL_MATH_NAMES,
   ...TSL_ACCESSOR_NAMES,
   ...TSL_UTIL_NAMES, "pass",
-  ...Object.keys(tslFlow) as (keyof typeof tslFlow)[],
+  ...TSL_FLOW_CORE_NAMES,
   ...Object.keys(tslCompute) as (keyof typeof tslCompute)[],
-  ...Object.keys(stageFunctions) as (keyof typeof stageFunctions)[],
+  ...TSL_STAGE_CORE_NAMES,
   ...Object.keys(tslLighting) as (keyof typeof tslLighting)[],
   ...Object.keys(tslMaterialX) as (keyof typeof tslMaterialX)[],
   ...Object.keys(tslBsdf) as (keyof typeof tslBsdf)[],
-  "createOperationRegistry"
+  "createOperationRegistry",
+  // r187 parity (WP-7b — appended to preserve published tuple prefix order)
+  "uint", "ivec2", "ivec3", "ivec4", "uvec2", "uvec3", "uvec4", "bvec2", "bvec3", "bvec4",
+  "depthPass", "toonOutlinePass",
+  ...TSL_MATH_EXTRA_NAMES,
+  ...TSL_ACCESSOR_EXTRA_NAMES,
+  ...TSL_UTIL_EXTRA_NAMES,
+  ...TSL_FLOW_EXTRA_NAMES,
+  ...TSL_STAGE_EXTRA_NAMES
 ] as const;
 
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
@@ -184,6 +203,10 @@ interface GraphContext {
 const tslCore = {
   /** Build an HDR post pass from borrowed scene inputs before the renderer's final display transfer. */
   pass: (name: string, build: (inputs: TslPassInputs) => TslInput) => buildPostPass(emitPostFragment, name, build),
+  /** Build a fullscreen linearized depth post pass (`depthPass`). */
+  depthPass: (name = "depthPass", options?: { readonly near?: number; readonly far?: number }) => buildDepthPass(emitPostFragment, name, options),
+  /** Build a fullscreen depth-edge toon outline post pass (`toonOutlinePass`). */
+  toonOutlinePass: (name = "toonOutlinePass", options?: { readonly color?: readonly [number, number, number]; readonly thickness?: number; readonly threshold?: number }) => buildToonOutlinePass(emitPostFragment, name, options),
   ...tslFlow,
   context: tslFlow.context as () => GraphContext,
   ...tslBsdf,
@@ -237,10 +260,20 @@ const tslCore = {
   color,
   float,
   int,
+  uint,
   bool,
   vec2: (...args: TslInput[]): TslNode => construct("vec2", args),
   vec3: (...args: TslInput[]): TslNode => construct("vec3", args),
   vec4: (...args: TslInput[]): TslNode => construct("vec4", args),
+  ivec2: (...args: TslInput[]): TslNode => construct("ivec2", args),
+  ivec3: (...args: TslInput[]): TslNode => construct("ivec3", args),
+  ivec4: (...args: TslInput[]): TslNode => construct("ivec4", args),
+  uvec2: (...args: TslInput[]): TslNode => construct("uvec2", args),
+  uvec3: (...args: TslInput[]): TslNode => construct("uvec3", args),
+  uvec4: (...args: TslInput[]): TslNode => construct("uvec4", args),
+  bvec2: (...args: TslInput[]): TslNode => construct("bvec2", args),
+  bvec3: (...args: TslInput[]): TslNode => construct("bvec3", args),
+  bvec4: (...args: TslInput[]): TslNode => construct("bvec4", args),
   add: binary("add"), sub: binary("sub"), mul: binary("mul"), div: binary("div"), mod: binary("mod"),
   pow: binary("pow"), min: binary("min"), max: binary("max"), dot: binary("dot"), cross: binary("cross"),
   distance: binary("distance"), atan2: binary("atan2"), step: binary("step"),

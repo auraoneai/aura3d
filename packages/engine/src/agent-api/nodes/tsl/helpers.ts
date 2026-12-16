@@ -4,7 +4,12 @@ import { graphMathSources } from "../../materials/graphAdapter.js";
  * written once per language from its definition; a stage declares only the ones it uses.
  */
 
-export type TslHelperName = "modInt" | "hash" | "inverse2" | "inverse3" | "inverse4";
+export type TslHelperName =
+  | "modInt" | "hash" | "inverse2" | "inverse3" | "inverse4"
+  | "packUnorm4x8" | "unpackUnorm4x8" | "packSnorm4x8" | "unpackSnorm4x8"
+  | "countOneBitsU" | "countOneBitsI"
+  | "countLeadingZerosU" | "countLeadingZerosI"
+  | "countTrailingZerosU" | "countTrailingZerosI";
 
 /**
  * `hash`: the bits of the 32-bit float seed through an integer mixer, the top 24 bits scaled to 0..1 (see
@@ -13,9 +18,122 @@ export type TslHelperName = "modInt" | "hash" | "inverse2" | "inverse3" | "inver
  *
  * `inverse2/3/4` (WGSL only: GLSL ES 3.00 has `inverse`): the adjugate divided by the determinant. For 4 x 4 the
  * cofactors are built from the six 2 x 2 minors of the two upper and the two lower rows (Laplace expansion).
+ *
+ * `pack*4x8` / `count*Bits/Zeros` (GLSL ES 3.00 only: WGSL has native builtins; GLSL ES 3.00 lacks ES 3.10 bitfield ops).
  */
-const SOURCES: Readonly<Record<TslHelperName, { readonly glsl?: string; readonly wgsl: string }>> = {
+const SOURCES: Readonly<Record<TslHelperName, { readonly glsl?: string; readonly wgsl?: string }>> = {
   ...graphMathSources,
+  packUnorm4x8: {
+    glsl: [
+      "uint tslPackUnorm4x8(vec4 v) {",
+      "  uvec4 u = uvec4(round(clamp(v, 0.0, 1.0) * 255.0));",
+      "  return u.x | (u.y << 8u) | (u.z << 16u) | (u.w << 24u);",
+      "}"
+    ].join("\n")
+  },
+  unpackUnorm4x8: {
+    glsl: [
+      "vec4 tslUnpackUnorm4x8(uint p) {",
+      "  return vec4(float(p & 255u), float((p >> 8u) & 255u), float((p >> 16u) & 255u), float((p >> 24u) & 255u)) / 255.0;",
+      "}"
+    ].join("\n")
+  },
+  packSnorm4x8: {
+    glsl: [
+      "uint tslPackSnorm4x8(vec4 v) {",
+      "  ivec4 s = ivec4(round(clamp(v, -1.0, 1.0) * 127.0));",
+      "  uvec4 u = uvec4(s) & 255u;",
+      "  return u.x | (u.y << 8u) | (u.z << 16u) | (u.w << 24u);",
+      "}"
+    ].join("\n")
+  },
+  unpackSnorm4x8: {
+    glsl: [
+      "vec4 tslUnpackSnorm4x8(uint p) {",
+      "  ivec4 s = ivec4(int(p << 24u) >> 24, int((p << 16u)) >> 24, int((p << 8u)) >> 24, int(p) >> 24);",
+      "  return max(vec4(s) / 127.0, vec4(-1.0));",
+      "}"
+    ].join("\n")
+  },
+  countOneBitsU: {
+    glsl: [
+      "uint tslCountOneBitsU(uint x) {",
+      "  x = x - ((x >> 1u) & 0x55555555u);",
+      "  x = (x & 0x33333333u) + ((x >> 2u) & 0x33333333u);",
+      "  x = (x + (x >> 4u)) & 0x0f0f0f0fu;",
+      "  return (x * 0x01010101u) >> 24u;",
+      "}"
+    ].join("\n")
+  },
+  countOneBitsI: {
+    glsl: [
+      "int tslCountOneBitsI(int v) {",
+      "  uint x = uint(v);",
+      "  x = x - ((x >> 1u) & 0x55555555u);",
+      "  x = (x & 0x33333333u) + ((x >> 2u) & 0x33333333u);",
+      "  x = (x + (x >> 4u)) & 0x0f0f0f0fu;",
+      "  return int((x * 0x01010101u) >> 24u);",
+      "}"
+    ].join("\n")
+  },
+  countLeadingZerosU: {
+    glsl: [
+      "uint tslCountLeadingZerosU(uint x) {",
+      "  if (x == 0u) return 32u;",
+      "  uint n = 0u;",
+      "  if ((x & 0xffff0000u) == 0u) { n += 16u; x <<= 16u; }",
+      "  if ((x & 0xff000000u) == 0u) { n += 8u; x <<= 8u; }",
+      "  if ((x & 0xf0000000u) == 0u) { n += 4u; x <<= 4u; }",
+      "  if ((x & 0xc0000000u) == 0u) { n += 2u; x <<= 2u; }",
+      "  if ((x & 0x80000000u) == 0u) { n += 1u; }",
+      "  return n;",
+      "}"
+    ].join("\n")
+  },
+  countLeadingZerosI: {
+    glsl: [
+      "int tslCountLeadingZerosI(int v) {",
+      "  uint x = uint(v);",
+      "  if (x == 0u) return 32;",
+      "  int n = 0;",
+      "  if ((x & 0xffff0000u) == 0u) { n += 16; x <<= 16u; }",
+      "  if ((x & 0xff000000u) == 0u) { n += 8; x <<= 8u; }",
+      "  if ((x & 0xf0000000u) == 0u) { n += 4; x <<= 4u; }",
+      "  if ((x & 0xc0000000u) == 0u) { n += 2; x <<= 2u; }",
+      "  if ((x & 0x80000000u) == 0u) { n += 1; }",
+      "  return n;",
+      "}"
+    ].join("\n")
+  },
+  countTrailingZerosU: {
+    glsl: [
+      "uint tslCountTrailingZerosU(uint x) {",
+      "  if (x == 0u) return 32u;",
+      "  uint n = 0u;",
+      "  if ((x & 0x0000ffffu) == 0u) { n += 16u; x >>= 16u; }",
+      "  if ((x & 0x000000ffu) == 0u) { n += 8u; x >>= 8u; }",
+      "  if ((x & 0x0000000fu) == 0u) { n += 4u; x >>= 4u; }",
+      "  if ((x & 0x00000003u) == 0u) { n += 2u; x >>= 2u; }",
+      "  if ((x & 0x00000001u) == 0u) { n += 1u; }",
+      "  return n;",
+      "}"
+    ].join("\n")
+  },
+  countTrailingZerosI: {
+    glsl: [
+      "int tslCountTrailingZerosI(int v) {",
+      "  uint x = uint(v);",
+      "  if (x == 0u) return 32;",
+      "  int n = 0;",
+      "  if ((x & 0x0000ffffu) == 0u) { n += 16; x >>= 16u; }",
+      "  if ((x & 0x000000ffu) == 0u) { n += 8; x >>= 8u; }",
+      "  if ((x & 0x0000000fu) == 0u) { n += 4; x >>= 4u; }",
+      "  if ((x & 0x00000003u) == 0u) { n += 2; x >>= 2u; }",
+      "  if ((x & 0x00000001u) == 0u) { n += 1; }",
+      "  return n;",
+      "}"
+    ].join("\n")
+  },
   inverse2: {
     wgsl: [
       "fn tslInverse2(m: mat2x2<f32>) -> mat2x2<f32> {",

@@ -2,7 +2,7 @@
 import { parseFragment } from "../../materials/graphAdapter.js";
 import type { GlslAst } from "@aura3d/rendering/shader-graph";
 import { compileDirect } from "./emit.js";
-import { TslNode, constNode, construct, dimOf, op, swizzle, type TslOpName, type TslType } from "./ir.js";
+import { TSL_MAX_STATIC_LOOP, TslNode, constNode, construct, constructMatrix, dimOf, op, swizzle, toNode, type TslInput, type TslOpName, type TslType, type TslVecType } from "./ir.js";
 
 type Func = GlslAst["functions"][number];
 type Statement = NonNullable<Func["body"]>[number];
@@ -44,17 +44,29 @@ function fail(loc: Location, reason: string): never {
 }
 const operators = new Map<string, TslOpName>([
   ["+", "add"], ["-", "sub"], ["*", "mul"], ["/", "div"], ["<", "lessThan"], [">", "greaterThan"],
-  ["<=", "lessThanEqual"], [">=", "greaterThanEqual"], ["==", "equal"], ["!=", "notEqual"], ["&&", "and"], ["||", "or"]
+  ["<=", "lessThanEqual"], [">=", "greaterThanEqual"], ["==", "equal"], ["!=", "notEqual"], ["&&", "and"], ["||", "or"],
+  ["&", "bitAnd"], ["|", "bitOr"], ["^", "bitXor"], ["<<", "shiftLeft"], [">>", "shiftRight"]
 ]);
 const arities = new Map<TslOpName, number>();
 for (const [i, names] of [
-  "sin cos tan abs sign sqrt exp log fract floor ceil normalize length asin acos atan exp2 log2 inverseSqrt trunc round degrees radians dFdx dFdy fwidth",
+  "sin cos tan abs sign sqrt exp log fract floor ceil normalize length asin acos atan sinh cosh tanh asinh acosh atanh exp2 log2 inverseSqrt trunc round degrees radians dFdx dFdy fwidth transpose determinant inverse floatBitsToInt intBitsToFloat floatBitsToUint uintBitsToFloat packHalf2x16 unpackHalf2x16 packSnorm2x16 unpackSnorm2x16 packUnorm2x16 unpackUnorm2x16 packUnorm4x8 unpackUnorm4x8 packSnorm4x8 unpackSnorm4x8 countOneBits countLeadingZeros countTrailingZeros",
   "pow mod min max step dot cross distance reflect atan2",
   "mix smoothstep clamp refract faceForward"
 ].entries()) for (const name of names.split(" ")) arities.set(name as TslOpName, i + 1);
 
+const VEC_CTORS = new Set<string>(["vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4", "uvec2", "uvec3", "uvec4", "bvec2", "bvec3", "bvec4"]);
+const MAT_CTORS = new Set<string>(["mat2", "mat3", "mat4"]);
+
 function check(node: TslNode, type: string, loc: Location): TslNode {
-  return node.type === type ? node : fail(loc, `expected ${type}, received ${node.type}`);
+  if (node.type === type) return node;
+  if (type === "float" && (node.type === "int" || node.type === "uint")) return op("toFloat", node);
+  if (type === "int" && node.type === "float" && node.data.k === "const" && Number.isInteger(node.data.value[0])) {
+    return constNode("int", [node.data.value[0]!]);
+  }
+  if (type === "uint" && (node.type === "float" || node.type === "int") && node.data.k === "const" && Number.isInteger(node.data.value[0]) && node.data.value[0]! >= 0) {
+    return constNode("uint", [node.data.value[0]! >>> 0]);
+  }
+  return fail(loc, `expected ${type}, received ${node.type}`);
 }
 
 class Linker {
@@ -115,16 +127,32 @@ class Linker {
         continue;
       }
       let node: TslNode;
-      if (decl.storage === "uniform" && !init && /^(float|vec[234])$/.test(type)) {
+      if (decl.storage === "uniform" && !init && /^(float|int|bool|vec[234]|sampler2D)$/.test(type)) {
         if (/^(gl_|tsl|t[0-9]+$|outColor$|__|constructor$|prototype$)/.test(name)) fail(loc, `reserved uniform name ${name}`);
-        const n = dimOf(type as TslType);
-        const value = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : n === 1 ? 0 : Array(n).fill(0);
-        const finite = (v: unknown) => typeof v === "number" && Number.isFinite(Math.fround(v));
-        if (n === 1 ? !finite(value) : !Array.isArray(value) || value.length !== n || !Array.from(value).every(finite)) {
-          fail(loc, `invalid ${type} uniform ${name}`);
+        if (type === "sampler2D") {
+          const handle = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : undefined;
+          node = new TslNode("sampler2D", { k: "uniform", name, value: handle, specType: "texture2d" });
+          this.uniforms.set(name, node);
+        } else if (type === "int") {
+          const value = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : 0;
+          if (typeof value !== "number" || !Number.isInteger(value)) fail(loc, `invalid int uniform ${name}`);
+          node = new TslNode("int", { k: "uniform", name, value, specType: "i32" });
+          this.uniforms.set(name, node);
+        } else if (type === "bool") {
+          const value = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : false;
+          if (typeof value !== "boolean") fail(loc, `invalid bool uniform ${name}`);
+          node = new TslNode("bool", { k: "uniform", name, value, specType: "bool" });
+          this.uniforms.set(name, node);
+        } else {
+          const n = dimOf(type as TslType);
+          const value = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : n === 1 ? 0 : Array(n).fill(0);
+          const finite = (v: unknown) => typeof v === "number" && Number.isFinite(Math.fround(v));
+          if (n === 1 ? !finite(value) : !Array.isArray(value) || value.length !== n || !Array.from(value).every(finite)) {
+            fail(loc, `invalid ${type} uniform ${name}`);
+          }
+          node = new TslNode(type as TslType, { k: "uniform", name, value, specType: n === 1 ? "f32" : type });
+          this.uniforms.set(name, node);
         }
-        node = new TslNode(type as TslType, { k: "uniform", name, value, specType: n === 1 ? "f32" : type });
-        this.uniforms.set(name, node);
       } else if (decl.storage === "const" && init) {
         node = check(this.expression(ast, init, this.globals, loc), type, loc);
         if (node.data.k !== "const") fail(loc, "constant initializer required");
@@ -143,6 +171,17 @@ class Linker {
         case "id": return scope.get(expr.name) ?? fail(loc, `unknown identifier ${expr.name}`);
         case "bool": return constNode("bool", [Number(expr.v)]);
         case "num": {
+          if (/[uU]$/.test(expr.v)) {
+            const raw = expr.v.slice(0, -1);
+            const value = /^0x/i.test(raw) ? parseInt(raw, 16) : Number(raw);
+            if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) fail(loc, "expected uint literal");
+            return constNode("uint", [value >>> 0]);
+          }
+          if (/^\d+$/.test(expr.v)) {
+            const value = Number(expr.v);
+            if (!Number.isSafeInteger(value)) fail(loc, "expected finite decimal literal");
+            return constNode("float", [value]);
+          }
           const value = Number(expr.v.replace(/[fF]$/, ""));
           if (!Number.isFinite(Math.fround(value)) || /^0x/i.test(expr.v)) fail(loc, "expected finite decimal literal");
           return constNode("float", [value]);
@@ -159,19 +198,31 @@ class Linker {
         }
         case "tern": return op("select", lower(expr.c), lower(expr.a), lower(expr.b));
         case "un":
-          if (expr.op !== "-" && expr.op !== "!") fail(loc, `unsupported operator ${expr.op}`);
-          return op(expr.op === "-" ? "negate" : "not", lower(expr.a));
+          if (expr.op !== "-" && expr.op !== "!" && expr.op !== "~" && expr.op !== "+") fail(loc, `unsupported operator ${expr.op}`);
+          if (expr.op === "+") return lower(expr.a);
+          return op(expr.op === "-" ? "negate" : expr.op === "!" ? "not" : "bitNot", lower(expr.a));
         case "bin": return op(operators.get(expr.op) ?? fail(loc, `unsupported operator ${expr.op}`), lower(expr.a), lower(expr.b));
         case "call": {
           const args = expr.args.map(lower);
           const name = expr.name;
-          if (name === "vec2" || name === "vec3" || name === "vec4") return construct(name, args);
-          if (name === "float" && args.length === 1 && args[0]!.type === "float") return args[0]!;
+          if (VEC_CTORS.has(name)) return construct(name as TslVecType, args);
+          if (MAT_CTORS.has(name)) return constructMatrix(name as "mat2" | "mat3" | "mat4", args);
+          if (name === "float" && args.length === 1) return args[0]!.type === "float" ? args[0]! : op("toFloat", args[0]!);
+          if (name === "int" && args.length === 1) return args[0]!.type === "int" ? args[0]! : op("toInt", args[0]!);
+          if (name === "uint" && args.length === 1) return args[0]!.type === "uint" ? args[0]! : op("toUint", args[0]!);
+          if (name === "bool" && args.length === 1 && args[0]!.type === "bool") return args[0]!;
+          if (name === "texture" && args.length === 2 && args[0]!.type === "sampler2D" && args[1]!.type === "vec2") {
+            return new TslNode("vec4", { k: "texture", sampler: args[0]!, uv: args[1]! });
+          }
+          if (name === "textureLod" && args.length === 3 && args[0]!.type === "sampler2D" && args[1]!.type === "vec2") {
+            return new TslNode("vec4", { k: "texture", sampler: args[0]!, uv: args[1]!, level: check(args[2]!, "float", loc) });
+          }
           const def = this.functions.get(name)?.find(({ fn }) =>
             fn.params.length === args.length && fn.params.every((p, i) => p.type === args[i]!.type));
           if (def) return this.invoke(def, args);
           const native = (name === "atan" && args.length === 2 ? "atan2" : name === "inversesqrt" ? "inverseSqrt" :
-            name === "faceforward" ? "faceForward" : name) as TslOpName;
+            name === "faceforward" ? "faceForward" : name === "saturate" ? "saturate" : name) as TslOpName;
+          if (native === "saturate" && args.length === 1) return op("saturate", args[0]!);
           if (arities.get(native) !== args.length) fail(loc, `no matching function ${name}(${args.map(a => a.type).join(", ")})`);
           return op(native, ...args);
         }
@@ -203,33 +254,140 @@ class Linker {
       scope.set(param.name, args[i++]!);
       locals.add(param.name);
     }
-    let result: TslNode | undefined;
-    for (const stmt of fn.body ?? []) {
-      const pos = at(ast, stmt);
-      const evaluate = (expr: Expr) => this.expression(ast, expr, scope, pos);
-      if (result && !output) fail(pos, "statement after return");
-      if (stmt.k === "decl") {
-        for (const item of stmt.items) {
-          if (locals.has(item.name) || item.name === output || !item.init) fail(pos, `duplicate or uninitialized local ${item.name}`);
-          scope.set(item.name, check(evaluate(item.init), item.type, pos));
-          locals.add(item.name);
-          if (!stmt.isConst) mutable.add(item.name);
-        }
-      } else if (stmt.k === "expr" && stmt.e.k === "assign" && stmt.e.a.k === "id" && ["=", "+=", "-=", "*=", "/="].includes(stmt.e.op)) {
-        const name = stmt.e.a.name;
-        if (name !== output && !mutable.has(name)) fail(pos, `cannot assign ${name}`);
-        const rhs: Expr = stmt.e.op === "=" ? stmt.e.b :
-          { k: "bin", op: stmt.e.op[0]!, a: stmt.e.a, b: stmt.e.b };
-        const node = check(evaluate(rhs), name === output ? "vec4" : scope.get(name)!.type, pos);
-        scope.set(name, node);
-        if (name === output) result = node;
-      } else if (!output && stmt.k === "return" && stmt.e) {
-        result = check(evaluate(stmt.e), fn.ret, pos);
-      } else fail(pos, `unsupported statement ${stmt.k}`);
-    }
+    const state: { result?: TslNode; jump?: "break" | "continue" } = {};
+    const execBlock = (stmts: readonly Statement[], curScope: Scope, curMutable: Set<string>, curLocals: Set<string>, inLoop: boolean): void => {
+      for (const stmt of stmts) {
+        if (state.jump) break;
+        const pos = at(ast, stmt);
+        const evaluate = (expr: Expr) => this.expression(ast, expr, curScope, pos);
+        if (state.result && !output) fail(pos, "statement after return");
+        if (stmt.k === "block") {
+          const innerScope = new Map(curScope);
+          const innerMutable = new Set(curMutable);
+          const innerLocals = new Set(curLocals);
+          execBlock(stmt.body, innerScope, innerMutable, innerLocals, inLoop);
+          for (const key of curMutable) {
+            const v = innerScope.get(key);
+            if (v !== undefined) curScope.set(key, v);
+          }
+          if (output && innerScope.has(output)) curScope.set(output, innerScope.get(output)!);
+        } else if (stmt.k === "decl") {
+          for (const item of stmt.items) {
+            if (curLocals.has(item.name) || item.name === output || !item.init) fail(pos, `duplicate or uninitialized local ${item.name}`);
+            curScope.set(item.name, check(evaluate(item.init), item.type, pos));
+            curLocals.add(item.name);
+            if (!stmt.isConst) curMutable.add(item.name);
+          }
+        } else if (stmt.k === "expr" && stmt.e.k === "assign" && stmt.e.a.k === "id" && ["=", "+=", "-=", "*=", "/="].includes(stmt.e.op)) {
+          const name = stmt.e.a.name;
+          if (name !== output && !curMutable.has(name)) fail(pos, `cannot assign ${name}`);
+          const rhs: Expr = stmt.e.op === "=" ? stmt.e.b :
+            { k: "bin", op: stmt.e.op[0]!, a: stmt.e.a, b: stmt.e.b };
+          const node = check(evaluate(rhs), name === output ? "vec4" : curScope.get(name)!.type, pos);
+          curScope.set(name, node);
+          if (name === output) state.result = node;
+        } else if (stmt.k === "expr" && stmt.e.k === "step" && stmt.e.a.k === "id") {
+          const name = stmt.e.a.name;
+          if (!curMutable.has(name)) fail(pos, `cannot step ${name}`);
+          const current = curScope.get(name)!;
+          const delta = current.type === "int" ? constNode("int", [1]) : current.type === "uint" ? constNode("uint", [1]) : constNode("float", [1]);
+          curScope.set(name, op(stmt.e.op === "++" ? "add" : "sub", current, delta));
+        } else if (stmt.k === "if") {
+          const cond = check(evaluate(stmt.c), "bool", pos);
+          if (cond.data.k === "const") {
+            const branch = cond.data.value[0] ? stmt.a : stmt.b;
+            if (branch) execBlock([branch], curScope, curMutable, curLocals, inLoop);
+          } else {
+            const savedResult = state.result;
+            const thenScope = new Map(curScope);
+            state.result = savedResult;
+            execBlock([stmt.a], thenScope, new Set(curMutable), new Set(curLocals), inLoop);
+            if (state.jump) fail(pos, "break/continue inside non-constant if requires constant loop condition");
+            const thenResult = state.result;
+            const elseScope = new Map(curScope);
+            state.result = savedResult;
+            if (stmt.b) {
+              execBlock([stmt.b], elseScope, new Set(curMutable), new Set(curLocals), inLoop);
+              if (state.jump) fail(pos, "break/continue inside non-constant if requires constant loop condition");
+            }
+            const elseResult = state.result;
+            for (const key of curMutable) {
+              const tv = thenScope.get(key), ev = elseScope.get(key);
+              if (tv && ev && tv !== ev) curScope.set(key, op("select", cond, tv, ev));
+            }
+            if (output) {
+              const tv = thenScope.get(output), ev = elseScope.get(output);
+              if (tv && ev && tv !== ev) {
+                const merged = op("select", cond, tv, ev);
+                curScope.set(output, merged);
+                state.result = merged;
+              } else {
+                state.result = thenResult ?? elseResult ?? savedResult;
+              }
+            } else if (thenResult && elseResult && thenResult !== savedResult && elseResult !== savedResult) {
+              state.result = op("select", cond, thenResult, elseResult);
+            } else {
+              state.result = savedResult;
+            }
+          }
+        } else if (stmt.k === "for") {
+          const loopScope = new Map(curScope);
+          const loopMutable = new Set(curMutable);
+          const loopLocals = new Set(curLocals);
+          if (stmt.init) execBlock([stmt.init], loopScope, loopMutable, loopLocals, false);
+          let iterations = 0;
+          while (true) {
+            if (stmt.c) {
+              const condNode = check(this.expression(ast, stmt.c, loopScope, pos), "bool", pos);
+              if (condNode.data.k !== "const") fail(pos, "for loop condition must be statically bounded");
+              if (!condNode.data.value[0]) break;
+            }
+            if (++iterations > TSL_MAX_STATIC_LOOP) fail(pos, "for loop exceeds static iteration limit");
+            execBlock([stmt.body], loopScope, loopMutable, new Set(loopLocals), true);
+            if (state.jump === "break") { state.jump = undefined; break; }
+            if (state.jump === "continue") state.jump = undefined;
+            if (state.result && !output) break;
+            if (stmt.step) execBlock([{ k: "expr", e: stmt.step }], loopScope, loopMutable, loopLocals, false);
+          }
+          for (const key of curMutable) {
+            const v = loopScope.get(key);
+            if (v !== undefined) curScope.set(key, v);
+          }
+          if (output && loopScope.has(output)) curScope.set(output, loopScope.get(output)!);
+        } else if (stmt.k === "jump" && (stmt.word === "break" || stmt.word === "continue") && inLoop) {
+          state.jump = stmt.word;
+          break;
+        } else if (!output && stmt.k === "return" && stmt.e) {
+          state.result = check(evaluate(stmt.e), fn.ret, pos);
+        } else fail(pos, `unsupported statement ${stmt.k}`);
+      }
+    };
+    execBlock(fn.body ?? [], scope, mutable, locals, false);
     this.active.delete(fn);
-    return result ?? fail(loc, `missing ${output ?? "return value"} in ${fn.name}`);
+    return state.result ?? fail(loc, `missing ${output ?? "return value"} in ${fn.name}`);
   }
+}
+
+/**
+ * Compile a pure GLSL function definition (and optional helper functions in the same snippet)
+ * into a reusable TSL callable that lowers cleanly to GLSL 300 es, WGSL, and CPU evaluation.
+ */
+export function compileGlslFunction(source: string, file = "glslFn.glsl"): (...args: TslInput[]) => TslNode {
+  const ast = readGlsl(source, file);
+  if (ast.functions.length === 0) fail({ file, line: 1 }, "expected at least one GLSL function definition");
+  const entry = ast.functions[ast.functions.length - 1]!;
+  if (entry.ret === "void") fail(at(ast, entry), `glslFn "${entry.name}" must return a value (not void)`);
+  const linker = new Linker(false);
+  linker.collect(ast);
+  linker.declare(ast, {});
+  const def: Definition = { ast, fn: entry };
+  return (...rawArgs: TslInput[]): TslNode => {
+    if (rawArgs.length !== entry.params.length) {
+      fail(at(ast, entry), `${entry.name}() expects ${entry.params.length} argument(s), got ${rawArgs.length}`);
+    }
+    const coerced = rawArgs.map((arg, index) => check(toNode(arg), entry.params[index]!.type, at(ast, entry)));
+    return linker.invoke(def, coerced);
+  };
 }
 
 /** Link by exact parameter types. Lower straight-line functions to one native, reusable TSL graph. */

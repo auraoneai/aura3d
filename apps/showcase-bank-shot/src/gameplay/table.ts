@@ -248,16 +248,23 @@ interface BallEntry {
   state: "live" | "potted";
 }
 
-export function createTableSimulation(): TableSimulation {
-  const world = physics.world({
-    gravity: [0, -9.81, 0],
-    fixedDelta: 1 / 60,
-    solverIterations: 12,
-    enableSleeping: true,
-    sleepVelocityThreshold: 0.05,
-    sleepDelay: 0.5,
-    continuousCollision: { mode: "adaptive-substeps", maxSubSteps: 256, motionThreshold: 0.35 }
-  });
+const TABLE_PHYSICS_DESCRIPTOR = {
+  gravity: [0, -9.81, 0] as [number, number, number],
+  fixedDelta: 1 / 60,
+  solverIterations: 12,
+  enableSleeping: true,
+  sleepVelocityThreshold: 0.05,
+  sleepDelay: 0.5,
+  continuousCollision: { mode: "adaptive-substeps" as const, maxSubSteps: 256, motionThreshold: 0.35 }
+};
+
+export async function createTableSimulationAsync(): Promise<TableSimulation> {
+  const world = await physics.worldAsync(TABLE_PHYSICS_DESCRIPTOR);
+  return createTableSimulation(world);
+}
+
+export function createTableSimulation(preloadedWorld?: SimWorld): TableSimulation {
+  const world = preloadedWorld ?? physics.world(TABLE_PHYSICS_DESCRIPTOR);
 
   const visuals: PropVisual[] = [];
   const dynamicVisualNames: string[] = [];

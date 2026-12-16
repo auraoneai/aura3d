@@ -294,7 +294,7 @@ function flushPendingLooks(): void {
 // ------------------------------------------------------------------- sim --
 
 // The GU47 / Idol stage's solid decor is solid in the sim too (./game/decorLayout.ts); the original look draws other decor.
-const sim = new SiegeSim({ level: levelById(START_LEVEL), seed: SEED, decor: ORIGINAL_LOOK ? [] : DECOR_COLLIDERS });
+const sim = await SiegeSim.createAsync({ level: levelById(START_LEVEL), seed: SEED, decor: ORIGINAL_LOOK ? [] : DECOR_COLLIDERS });
 sim.slowmoEnabled = !REDUCED;
 const FIXED_DT = 1 / 60;
 let simAccum = 0;
@@ -1984,6 +1984,8 @@ const bootTimeline: { entry: number; rendererReady: number | null; warmDone: num
     if (SURFACES && !ORIGINAL_LOOK) {
       const aspect = (stageEl.clientWidth || 1) / (stageEl.clientHeight || 1);
       await warmIslandViews(app, () => updateCamera(0, 0), routeLifetime.signal, aspect);
+      if (routeLifetime.signal.aborted) return;
+      warmResult = await warmPrograms(app, { waitForEnvironment: false, textureTimeoutMs: 30_000, maxFrames: 8 });
       if (routeLifetime.signal.aborted) return;
     }
     bootTimeline.warmDone = Math.round(performance.now());

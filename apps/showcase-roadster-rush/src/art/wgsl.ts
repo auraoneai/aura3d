@@ -138,6 +138,9 @@ fn a3dApplyEnvironmentFog(linearColor: vec3<f32>, worldPosition: vec3<f32>, frag
 }
 `;
 
+/** 6.0 `a3d_ssr` WGSL include directive for opaque custom surfaces writing per-pixel SSR material guides. */
+export const WGSL_SSR = "#include <a3d_ssr>";
+
 /** One WGSL stage: the engine binding marker, then the helper chunks, then the stage body. */
 export function wgslStage(chunks: readonly string[], body: string): string {
   return ["/* @aura3d-bindings */", ...chunks, body].join("\n");

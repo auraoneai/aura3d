@@ -286,6 +286,7 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
           const planeDrawn = app.nodes.get("stereo-plane/1")?.visible === true;
           const lightEstimated = light.estimating;
           await app.xr.exit();
+          offFrame();
           const lightRestored = !light.estimating;
 
           app.step(1 / 60);
@@ -294,7 +295,6 @@ test.describe("WP16 stereo XR presentation (simulated/injected WebGL2 session; r
             beforeExitLit > 30 && Math.abs(afterExitLit - beforeExitLit) / Math.max(1, beforeExitLit) < 0.08;
 
           const errors = [...app.diagnostics().errors];
-          offFrame();
           rig.dispose();
           planes.dispose();
           light.dispose();

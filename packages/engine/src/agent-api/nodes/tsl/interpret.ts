@@ -5,7 +5,7 @@
  */
 
 import { leaveBlock } from "./sampling.js";
-import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, tslError, type TslBlock, type TslSceneInput, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
+import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, scalarOf, tslError, type TslBlock, type TslSceneInput, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
 
 export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly number[] | number>> {
   readonly probeGrid?: {
@@ -65,7 +65,9 @@ export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly n
    */
   readonly uv1?: readonly number[];
   readonly uv2?: readonly number[];
+  readonly uv3?: readonly number[];
   readonly instanceIndex?: number;
+  readonly vertexIndex?: number;
   readonly depth?: number;
   /**
    * Vertex colour (red, green, blue, alpha) at the evaluation point.
@@ -139,7 +141,14 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
     return list;
   };
 
-  const run = (block: TslBlock): void => {
+  type FlowResult =
+    | { readonly kind: "none" }
+    | { readonly kind: "break" }
+    | { readonly kind: "continue" }
+    | { readonly kind: "discard" }
+    | { readonly kind: "return"; readonly value?: TslValue };
+
+  const run = (block: TslBlock): FlowResult => {
     for (const statement of block) {
       if (++steps > MAX_STEPS) tslError("invalid-tsl-graph", "interpreter step limit exceeded");
       switch (statement.s) {
@@ -160,24 +169,39 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
         case "if": {
           const taken = statement.branches.find((branch) => value(branch.cond).value[0] === 1);
           const branch = taken?.block ?? statement.otherwise;
-          if (branch) { run(branch); leaveBlock(branch, env); expressions.clear(); }
+          if (branch) {
+            const flow = run(branch);
+            leaveBlock(branch, env);
+            expressions.clear();
+            if (flow.kind !== "none") return flow;
+          }
           break;
         }
         case "loop": {
           const start = value(statement.start).value[0]!;
           const end = value(statement.end).value[0]!;
           if (end - start > TSL_MAX_STATIC_LOOP) tslError("invalid-tsl-graph", "loop exceeds the iteration limit");
+          let returned: FlowResult | undefined;
           for (let i = start; i < end; i++) {
             write(statement.index, [i]);
-            run(statement.block);
+            const flow = run(statement.block);
             leaveBlock(statement.block, env);
+            if (flow.kind === "break") break;
+            if (flow.kind === "continue") continue;
+            if (flow.kind === "return" || flow.kind === "discard") { returned = flow; break; }
           }
           env.delete(statement.index);
           expressions.clear();
+          if (returned) return returned;
           break;
         }
+        case "break": return { kind: "break" };
+        case "continue": return { kind: "continue" };
+        case "discard": return { kind: "discard" };
+        case "return": return { kind: "return", ...(statement.value ? { value: value(statement.value) } : {}) };
       }
     }
+    return { kind: "none" };
   };
 
   const value = (n: TslNode): TslValue => {
@@ -212,7 +236,13 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
         return { type: n.type, value: [...d.comps].map((c) => src[("xyzw").indexOf(c)]!) };
       }
       case "construct": {
-        const flat = d.args.flatMap((arg) => [...value(arg).value]);
+        const targetScalar = scalarOf(n.type);
+        const flat = d.args.flatMap((arg) => [...value(arg).value]).map((v) =>
+          targetScalar === "int" ? (Math.trunc(v) | 0)
+          : targetScalar === "uint" ? (Math.trunc(v) >>> 0)
+          : targetScalar === "bool" ? (v ? 1 : 0)
+          : v
+        );
         const need = dimOf(n.type);
         return { type: n.type, value: flat.length === 1 && need > 1 ? Array.from({ length: need }, () => flat[0]!) : flat };
       }
@@ -238,8 +268,13 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
         return { type: n.type as TslType, value: stored };
       }
       case "call": {
-        run(d.block);
-        const result = value(d.result);
+        const flow = run(d.block);
+        if (flow.kind === "discard") {
+          leaveBlock(d.block, env);
+          expressions.clear();
+          return { type: n.type, value: Array.from({ length: componentCount(n.type) }, () => Number.NaN) };
+        }
+        const result = flow.kind === "return" && flow.value ? { type: n.type, value: [...flow.value.value] } : value(d.result);
         leaveBlock(d.block, env);
         expressions.clear();
         return result;

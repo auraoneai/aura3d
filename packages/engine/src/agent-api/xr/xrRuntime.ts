@@ -207,17 +207,21 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
   const advanceAppTime = (xrMs: number, current: () => boolean): number => {
     const previous = previousFrameMs;
     if (previous === null) {
-      const base = options.getTime?.() ?? 0;
+      const rawBase = options.getTime?.() ?? 0;
+      const base = Number.isFinite(rawBase) ? rawBase : 0;
       if (!current()) return base;
       timeBase = base;
     }
     previousFrameMs = xrMs;
     // Like the normal app loop, do not allow a long stall to produce an
     // unbounded simulation step. The first frame has no elapsed interval.
-    const delta = previous === null ? 0 : Math.min(0.1, Math.max(0, (xrMs - previous) / 1000));
+    const delta = previous === null || !Number.isFinite(xrMs) || !Number.isFinite(previous)
+      ? 0
+      : Math.min(0.1, Math.max(0, (xrMs - previous) / 1000));
     options.advanceFrame!(delta);
     if (!current()) return timeBase;
-    timeBase = options.getTime?.() ?? timeBase + delta;
+    const updated = options.getTime?.();
+    timeBase = typeof updated === "number" && Number.isFinite(updated) ? updated : timeBase + delta;
     return timeBase;
   };
   const schedule = (active: A3DXRSessionLike): void => {

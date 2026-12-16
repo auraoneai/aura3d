@@ -29,6 +29,7 @@ import type { DepthVariantFeature, ShadowCasterVariantKey } from "./contracts/sh
 import { casterAlphaHash, prd02DepthProgram, prd02DepthVariantForVertexFormat, PRD02_DEPTH_MAX_INSTANCES, PRD02_DEPTH_SHADER_NAME, registerPrd02DepthShader } from "./shadows/Prd02DepthShaderLibrary";
 import { identityMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import { InstanceBuffer } from "./resources/InstanceBuffer";
+import { staticInstanceBatchFor } from "./renderer/StaticInstanceBatch";
 import type { DepthConvention } from "./DepthConvention";
 import { createClippingBinding, createClippingUniforms, type ClippingBinding, type ClippingGroupInput, type ClippingPass } from "./ClippingPlanes";
 import { resolveRenderGeometry, validateSkinningGeometryContract } from "./forward/Deform";
@@ -1538,10 +1539,11 @@ export class DepthPass extends BaseRenderPass {
     const features = this.options.depthVariantFeatures ?? [];
     const skinning = caster.skinning;
     let instanceTransforms = caster.instanceTransforms instanceof Float32Array ? caster.instanceTransforms : caster.instanceTransforms ? Float32Array.from(caster.instanceTransforms) : null;
+    const staticBatch = staticInstanceBatchFor(caster.instanceTransforms);
     // More instances than the uniform array holds ride a per-instance vertex-attribute buffer: one draw for the whole set
     // instead of ceil(n / 64) draws per cascade (a forest of 2,000 trees was 32 draws in every cascade).
     const attributeMode = Boolean(variant.instanced && instanceTransforms && instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 && variant.features["prd02.depthInstanceAttr"] !== undefined);
-    if (attributeMode && instanceTransforms && this.options.cullFixedShadowInstances && caster.frustumCulled !== false &&
+    if (attributeMode && instanceTransforms && !staticBatch && this.options.cullFixedShadowInstances && caster.frustumCulled !== false &&
         !skinning && !caster.morphTargets && !caster.morphWeights && !caster.instanceAttributes && !caster.drawRange &&
         !variant.alphaTest && !variant.alphaHash && !logarithmic && clip.groups.length === 0 &&
         caster.geometry.topology === "triangles" && !hasInstanceVertexStreams(caster) &&
@@ -1557,7 +1559,9 @@ export class DepthPass extends BaseRenderPass {
     }
     let instanceAttributes: readonly InstanceVertexAttribute[] | null = null;
     if (attributeMode && instanceTransforms) {
-      const buffer: RenderBuffer = depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, instanceTransforms).bind().matrixBuffer;
+      const buffer: RenderBuffer = staticBatch
+        ? staticBatch.ensureGpuBuffers(device).matrixBuffer
+        : depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, instanceTransforms).bind().matrixBuffer;
       instanceAttributes = DEPTH_INSTANCE_ATTRIBUTE_NAMES.map((shaderName, column) => ({ buffer, shaderName, components: 4 as const, offset: column * 16, stride: 64, divisor: 1 }));
     }
     for (let batch = 0; batch < batchCount; batch += 1) {

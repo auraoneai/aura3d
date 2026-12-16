@@ -403,3 +403,5 @@ function writeNode(node: SceneNode, path: string, links: Map<SceneNode, string[]
 }
 
 export const scene = { load: loadObjectDocument };
+
+(globalThis as Record<symbol, typeof loadObjectDocument | undefined>)[Symbol.for("aura3d.assets.loadObjectDocument")] = loadObjectDocument;

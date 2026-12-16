@@ -176,5 +176,11 @@ export function stageDiamondField(
   handles.ball?.setVisible(true);
   handles.pci?.setVisible(true);
   handles.aim?.setVisible(true);
+  handles.landRing?.setVisible(true);
+  handles.confetti?.setVisible(true);
+  handles.hrBurst?.setVisible(true);
+  handles.flairBurst?.setVisible(true);
+  handles.vfxDust?.setVisible(true);
+  handles.vfxSparks?.setVisible(true);
   handles.zoneFrame?.setVisible(true);
 }

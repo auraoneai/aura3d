@@ -5,7 +5,7 @@
  * language specifications.
  */
 
-import { TslNode, constNode, dimOf, isVec, op, tslError, toNode, type TslInput, type TslOpName } from "./ir.js";
+import { TSL_BUILTIN_TYPES, TslNode, constNode, construct, constructMatrix, dimOf, isVec, op, tslError, toNode, type TslBuiltinName, type TslInput, type TslOpName } from "./ir.js";
 import { shaderMath } from "./shaderMath.js";
 import { viewMath } from "./viewMath.js";
 import { proceduralMath } from "./procedural.js";
@@ -47,6 +47,79 @@ function valueNoise(input: TslInput): TslNode {
     op("mix", op("mix", corner(0, 0, oz), corner(1, 0, oz), weight.x), op("mix", corner(0, 1, oz), corner(1, 1, oz), weight.x), weight.y);
   return point.type === "vec2" ? slice(0) : op("mix", slice(0), slice(1), weight.z);
 }
+
+const asUint = (value: TslInput): TslInput =>
+  typeof value === "number" && Number.isInteger(value) ? constNode("uint", [value >>> 0]) : value;
+const unpackUnary = (name: TslOpName) => (x: TslInput): TslNode => op(name, asUint(x));
+
+const U255 = constNode("uint", [255]);
+const U0 = constNode("uint", [0]);
+const U8 = constNode("uint", [8]);
+const U16 = constNode("uint", [16]);
+const U24 = constNode("uint", [24]);
+const I24 = constNode("int", [24]);
+const IM128 = constNode("int", [-128]);
+const I127 = constNode("int", [127]);
+
+const toUintLane = (x: TslNode): TslNode => (x.type === "uint" ? x : op("toUint", x));
+const toIntLane = (x: TslNode): TslNode => (x.type === "int" ? x : op("toInt", x));
+
+function pack4xU8Impl(input: TslInput, clampBytes: boolean): TslNode {
+  const v = toNode(input);
+  if (dimOf(v.type) !== 4) tslError("tsl-type-mismatch", `pack4xU8${clampBytes ? "Clamp" : ""}() requires a 4-component vector (got ${v.type})`);
+  const lane = (c: TslNode) => {
+    const u = toUintLane(c);
+    return clampBytes ? op("min", op("max", u, U0), U255) : op("bitAnd", u, U255);
+  };
+  return op("bitOr",
+    op("bitOr", lane(v.x), op("shiftLeft", lane(v.y), U8)),
+    op("bitOr", op("shiftLeft", lane(v.z), U16), op("shiftLeft", lane(v.w), U24))
+  );
+}
+
+function pack4xI8Impl(input: TslInput, clampBytes: boolean): TslNode {
+  const v = toNode(input);
+  if (dimOf(v.type) !== 4) tslError("tsl-type-mismatch", `pack4xI8${clampBytes ? "Clamp" : ""}() requires a 4-component vector (got ${v.type})`);
+  const lane = (c: TslNode) => {
+    const s = toIntLane(c);
+    const clamped = clampBytes ? op("clamp", s, IM128, I127) : s;
+    return op("bitAnd", op("toUint", clamped), U255);
+  };
+  return op("bitOr",
+    op("bitOr", lane(v.x), op("shiftLeft", lane(v.y), U8)),
+    op("bitOr", op("shiftLeft", lane(v.z), U16), op("shiftLeft", lane(v.w), U24))
+  );
+}
+
+function unpack4xU8Impl(input: TslInput): TslNode {
+  const u = toUintLane(toNode(asUint(input)));
+  return construct("uvec4", [
+    op("bitAnd", u, U255),
+    op("bitAnd", op("shiftRight", u, U8), U255),
+    op("bitAnd", op("shiftRight", u, U16), U255),
+    op("bitAnd", op("shiftRight", u, U24), U255)
+  ]);
+}
+
+function unpack4xI8Impl(input: TslInput): TslNode {
+  const u = toUintLane(toNode(asUint(input)));
+  const signByte = (shiftLeftBits: TslNode | null) =>
+    op("shiftRight", op("toInt", shiftLeftBits ? op("shiftLeft", u, shiftLeftBits) : u), I24);
+  return construct("ivec4", [signByte(U24), signByte(U16), signByte(U8), signByte(null)]);
+}
+
+const cameraViewBuiltin = new TslNode(TSL_BUILTIN_TYPES.cameraViewMatrix, { k: "builtin", name: "cameraViewMatrix" as TslBuiltinName });
+
+export const TSL_MATH_EXTRA_NAMES = [
+  "packHalf2x16", "unpackHalf2x16", "packSnorm2x16", "unpackSnorm2x16", "packUnorm2x16", "unpackUnorm2x16",
+  "packUnorm4x8", "unpackUnorm4x8", "packSnorm4x8", "unpackSnorm4x8",
+  "floatBitsToUint", "uintBitsToFloat",
+  "countOneBits", "countLeadingZeros", "countTrailingZeros",
+  "PI2", "inversesqrt", "faceforward",
+  "pack4xI8", "pack4xI8Clamp", "pack4xU8", "pack4xU8Clamp",
+  "unpack4xI8", "unpack4xU8", "dot4I8Packed", "dot4U8Packed",
+  "transformNormalByViewMatrix", "transformNormalByInverseViewMatrix"
+] as const;
 
 /** The names `tslMath` adds to `tsl` (also listed by `tsl.supportedNames`). */
 export const TSL_MATH_NAMES = [
@@ -475,5 +548,85 @@ export const tslMath = {
    *
    * material.node({ colorNode: tsl.vec3(tsl.min(tsl.reciprocal(tsl.uv().x), tsl.INFINITY).div(tsl.INFINITY)) });
    */
-  INFINITY: constNode("float", [1e6])
+  INFINITY: constNode("float", [1e6]),
+  /** Alias of `TWO_PI` matching Three.js r187 `PI2`. */
+  PI2: constNode("float", [Math.PI * 2]),
+  /** GLSL alias for `inverseSqrt`. */
+  inversesqrt: unary("inverseSqrt"),
+  /** GLSL alias for `faceForward`. */
+  faceforward: (normal: TslInput, incident: TslInput, reference: TslInput): TslNode => op("faceForward", normal, incident, reference),
+  /** Reinterpret the 32 bits of a float as an unsigned 32-bit integer. */
+  floatBitsToUint: unary("floatBitsToUint"),
+  /** Reinterpret the 32 bits of an unsigned 32-bit integer as a float. */
+  uintBitsToFloat: unpackUnary("uintBitsToFloat"),
+  /** Pack two 32-bit floats (`vec2`) into two IEEE 754 half-floats inside one `uint`. */
+  packHalf2x16: unary("packHalf2x16"),
+  /** Unpack two IEEE 754 half-floats from one `uint` into `vec2`. */
+  unpackHalf2x16: unpackUnary("unpackHalf2x16"),
+  /** Pack two signed normalized floats (`vec2` in -1..1) into two 16-bit snorms inside one `uint`. */
+  packSnorm2x16: unary("packSnorm2x16"),
+  /** Unpack two 16-bit signed normalized components from one `uint` into `vec2`. */
+  unpackSnorm2x16: unpackUnary("unpackSnorm2x16"),
+  /** Pack two unsigned normalized floats (`vec2` in 0..1) into two 16-bit unorms inside one `uint`. */
+  packUnorm2x16: unary("packUnorm2x16"),
+  /** Unpack two 16-bit unsigned normalized components from one `uint` into `vec2`. */
+  unpackUnorm2x16: unpackUnary("unpackUnorm2x16"),
+  /** Pack four unsigned normalized floats (`vec4` in 0..1) into four 8-bit unorms inside one `uint`. */
+  packUnorm4x8: unary("packUnorm4x8"),
+  /** Unpack four 8-bit unsigned normalized components from one `uint` into `vec4`. */
+  unpackUnorm4x8: unpackUnary("unpackUnorm4x8"),
+  /** Pack four signed normalized floats (`vec4` in -1..1) into four 8-bit snorms inside one `uint`. */
+  packSnorm4x8: unary("packSnorm4x8"),
+  /** Unpack four 8-bit signed normalized components from one `uint` into `vec4`. */
+  unpackSnorm4x8: unpackUnary("unpackSnorm4x8"),
+  /** Number of 1-bits (Hamming weight / popcount) in a 32-bit `int` or `uint`. */
+  countOneBits: bitUnary("countOneBits"),
+  /** Number of leading zero bits from the MSB of a 32-bit `int` or `uint`. */
+  countLeadingZeros: bitUnary("countLeadingZeros"),
+  /** Number of trailing zero bits from the LSB of a 32-bit `int` or `uint`. */
+  countTrailingZeros: bitUnary("countTrailingZeros"),
+  /** Pack 4 signed 8-bit integers (`ivec4`) into one `uint`. */
+  pack4xI8: (v: TslInput): TslNode => pack4xI8Impl(v, false),
+  /** Clamp 4 signed integers to [-128, 127] and pack into one `uint`. */
+  pack4xI8Clamp: (v: TslInput): TslNode => pack4xI8Impl(v, true),
+  /** Pack 4 unsigned 8-bit integers (`uvec4`) into one `uint`. */
+  pack4xU8: (v: TslInput): TslNode => pack4xU8Impl(v, false),
+  /** Clamp 4 unsigned integers to [0, 255] and pack into one `uint`. */
+  pack4xU8Clamp: (v: TslInput): TslNode => pack4xU8Impl(v, true),
+  /** Unpack 4 signed 8-bit integers from one `uint` into `ivec4`. */
+  unpack4xI8: (u: TslInput): TslNode => unpack4xI8Impl(u),
+  /** Unpack 4 unsigned 8-bit integers from one `uint` into `uvec4`. */
+  unpack4xU8: (u: TslInput): TslNode => unpack4xU8Impl(u),
+  /** Dot product of two packed 4xI8 `uint` words returning `int`. */
+  dot4I8Packed: (a: TslInput, b: TslInput): TslNode => {
+    const va = unpack4xI8Impl(a);
+    const vb = unpack4xI8Impl(b);
+    return op("add", op("add", op("mul", va.x, vb.x), op("mul", va.y, vb.y)), op("add", op("mul", va.z, vb.z), op("mul", va.w, vb.w)));
+  },
+  /** Dot product of two packed 4xU8 `uint` words returning `uint`. */
+  dot4U8Packed: (a: TslInput, b: TslInput): TslNode => {
+    const va = unpack4xU8Impl(a);
+    const vb = unpack4xU8Impl(b);
+    return op("add", op("add", op("mul", va.x, vb.x), op("mul", va.y, vb.y)), op("add", op("mul", va.z, vb.z), op("mul", va.w, vb.w)));
+  },
+  /** Transform a world-space normal by the upper-left 3x3 of a view matrix (default `cameraViewMatrix`). */
+  transformNormalByViewMatrix: (normal: TslInput, viewMatrix: TslInput = cameraViewBuiltin): TslNode => {
+    const n = toNode(normal);
+    const m = toNode(viewMatrix);
+    if (n.type !== "vec3" || (m.type !== "mat3" && m.type !== "mat4")) {
+      tslError("tsl-type-mismatch", "transformNormalByViewMatrix() requires vec3 normal and mat3/mat4 viewMatrix");
+    }
+    const rot = m.type === "mat4" ? constructMatrix("mat3", [m]) : m;
+    return op("normalize", op("mul", rot, n));
+  },
+  /** Transform a view-space normal by the inverse of a view matrix's upper-left 3x3 (default `cameraViewMatrix`). */
+  transformNormalByInverseViewMatrix: (normal: TslInput, viewMatrix: TslInput = cameraViewBuiltin): TslNode => {
+    const n = toNode(normal);
+    const m = toNode(viewMatrix);
+    if (n.type !== "vec3" || (m.type !== "mat3" && m.type !== "mat4")) {
+      tslError("tsl-type-mismatch", "transformNormalByInverseViewMatrix() requires vec3 normal and mat3/mat4 viewMatrix");
+    }
+    const rot = m.type === "mat4" ? constructMatrix("mat3", [m]) : m;
+    return op("normalize", op("mul", op("inverse", rot), n));
+  }
 };

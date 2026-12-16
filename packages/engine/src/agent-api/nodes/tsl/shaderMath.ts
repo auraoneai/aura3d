@@ -8,6 +8,7 @@ function reduceMask(input: Mask, operation: "and" | "or"): TslNode {
       case "bool": return x;
       case "float": return x.notEqual(0);
       case "int": return x.notEqual(constNode("int", [0]));
+      case "uint": return x.notEqual(constNode("uint", [0]));
       default: return tslError("tsl-type-mismatch", "Mask components must be scalar");
     }
   };
@@ -21,13 +22,24 @@ function reduceMask(input: Mask, operation: "and" | "or"): TslNode {
     .map(key => test(node[key])).reduce((a, b) => op(operation, a, b));
 }
 
-function bitcast(input: TslInput, target?: "float" | "int"): TslNode {
+function bitcast(input: TslInput, target?: "float" | "int" | "uint"): TslNode {
   const x = toNode(input);
-  if (x.type === "float" || x.type === "int") {
-    if (target === x.type) return x;
-    return op(x.type === "float" ? "floatBitsToInt" : "intBitsToFloat", x);
+  if (x.type === "float") {
+    if (target === "float") return x;
+    if (target === "uint") return op("floatBitsToUint", x);
+    return op("floatBitsToInt", x);
   }
-  return tslError("tsl-type-mismatch", "bitcast needs a float or signed int scalar");
+  if (x.type === "int") {
+    if (target === "int") return x;
+    if (target === "uint") return op("toUint", x);
+    return op("intBitsToFloat", x);
+  }
+  if (x.type === "uint") {
+    if (target === "uint") return x;
+    if (target === "int") return op("toInt", x);
+    return op("uintBitsToFloat", x);
+  }
+  return tslError("tsl-type-mismatch", "bitcast needs a float, int, or uint scalar");
 }
 
 /** Matrix on the left uses column vectors. With a row vector on the left, preserve that order. */

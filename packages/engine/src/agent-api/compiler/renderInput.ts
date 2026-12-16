@@ -17,7 +17,7 @@ import { createSceneLabelOcclusionTest, isHtmlCanvas } from "./labels.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
 import { isRenderableModelNode, productionRenderErrorMessage } from "./observations.js";
 import { composeModelInstanceMatrices, createCameraProjection, getRootPerformanceQuality, getRootRenderSource, includeRootSourceMetadata, type RootRenderSourceBridge } from "../RootRuntimeSupport.js";
-import { Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
+import { getOrCreateStaticInstanceBatch, Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, warnOnInstancingFallback, type CameraLike, type CollectedLight, type EnvironmentLightingOptions, type ProductionRendererInput, type RenderItem, type RenderSource } from "@aura3d/rendering";
 import { identityMat4, lookAtMat4, multiplyMat4 } from "@aura3d/scene/math";
 import { applyProductionActorAnimation, applySpecRootMotionTransform } from "./animation.js";
 import { resolveActorBoneAttachments } from "../app/actorAnimationHandle.js";
@@ -457,7 +457,13 @@ function prd01InstanceTransforms(transforms: readonly AuraTransformSpec[], node:
       if (hit && hit.fastStatic && hit.primitive === primitiveKey && hit.length === transforms.length && sameNodeSize(hit.size, node.size)) {
         return hit.result;
       }
-      const result = markStaticInstanceTransforms(createProductionInstanceTransforms(transforms, node));
+      const batch = getOrCreateStaticInstanceBatch(transforms, {
+        transforms,
+        colors: node.instanceColors,
+        nodeSize: node.size as number | readonly [number, number, number] | undefined,
+        colorParser: (c) => colorToLinearRgba(c as AuraColor)
+      });
+      const result = markStaticInstanceTransforms(batch.matrices);
       cache.transforms.set(transforms, {
         fastStatic: true,
         primitive: primitiveKey,

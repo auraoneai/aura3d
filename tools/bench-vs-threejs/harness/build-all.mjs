@@ -82,6 +82,14 @@ for (const scene of SCENES) {
   for (const lib of LIBS) {
     const dir = join(work, "apps", scene, lib);
     cpSync(join(benchRoot, scene, isAuraLib(lib) ? "aura" : lib), dir, { recursive: true });
+    // Prevent Chromium from issuing a spurious /favicon.ico request that logs a 404 console error under Q2.
+    const indexHtmlPath = join(dir, "index.html");
+    if (existsSync(indexHtmlPath)) {
+      const html = readFileSync(indexHtmlPath, "utf8");
+      if (!/rel\s*=\s*["']icon["']/i.test(html) && /<\/head>/i.test(html)) {
+        writeFileSync(indexHtmlPath, html.replace(/<\/head>/i, '<link rel="icon" href="data:,"></head>'));
+      }
+    }
     if (CANDIDATE && isAuraLib(lib)) writeFileSync(join(dir, "vite.config.ts"), 'export { default } from "../../shared/aura-vite-workspace";\n');
     if (MARKER !== null && isAuraLib(lib)) {
       if (lib === "aura-production") {

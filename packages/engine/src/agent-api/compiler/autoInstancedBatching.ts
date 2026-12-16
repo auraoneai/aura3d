@@ -15,6 +15,9 @@ import { createProductionPrimitiveMaterial } from "./primitives.js";
 import type { CompiledSceneImpl } from "./compileScene.js";
 
 const COMPILER_AUTO_INSTANCED_SYMBOL = Symbol.for("aura3d.compilerAutoInstanced");
+const STATIC_INSTANCE_TRANSFORMS_SYMBOL = Symbol.for("aura3d.staticInstanceTransforms");
+const STATIC_INSTANCE_BATCH_SYMBOL = Symbol.for("aura3d.staticInstanceBatch");
+const STATIC_INSTANCE_REVISION_SYMBOL = Symbol.for("aura3d.staticInstanceRevision");
 const AUTO_INSTANCED_IDENTITY_MATRIX = new Float32Array([
   1, 0, 0, 0,
   0, 1, 0, 0,
@@ -23,8 +26,25 @@ const AUTO_INSTANCED_IDENTITY_MATRIX = new Float32Array([
 ]);
 const AUTO_INSTANCED_SENTINEL_TRANSFORMS = [{}] as const;
 
+export interface AutoStaticInstanceBatchDescriptor {
+  readonly batchId: string;
+  readonly instanceCount: number;
+  readonly sourceRevision: number;
+  readonly matrices: Float32Array;
+  readonly colors?: Float32Array;
+  readonly hasColors: boolean;
+  readonly worldBoundsMin: Float32Array;
+  readonly worldBoundsMax: Float32Array;
+  readonly matrixBuffer: unknown;
+  readonly colorBuffer?: unknown;
+  dispose(): void;
+}
+
 interface AutoInstancedBatchRecord {
+  readonly batchId: string;
+  sourceRevision: number;
   transforms: Float32Array;
+  descriptor: AutoStaticInstanceBatchDescriptor;
   item: RenderItem;
   geometry: RenderItem["geometry"];
   material: InstancedPBRMaterial | InstancedUnlitMaterial;
@@ -38,6 +58,111 @@ interface AutoInstancedSceneState {
 }
 
 const autoInstancedSceneStates = new WeakMap<object, AutoInstancedSceneState>();
+const attachedStaticDescriptors = new WeakMap<Float32Array, AutoStaticInstanceBatchDescriptor>();
+let nextAttachedStaticBatchId = 1;
+
+function computeBoundsFromPackedMatrices(
+  matrices: Float32Array,
+  bounds?: { readonly min: ArrayLike<number>; readonly max: ArrayLike<number> }
+): { readonly worldBoundsMin: Float32Array; readonly worldBoundsMax: Float32Array } {
+  const minOut = new Float32Array(3);
+  const maxOut = new Float32Array(3);
+  const len = matrices.length;
+  if (len < 16) return { worldBoundsMin: minOut, worldBoundsMax: maxOut };
+  const bMinX = bounds ? bounds.min[0]! : -0.5, bMinY = bounds ? bounds.min[1]! : -0.5, bMinZ = bounds ? bounds.min[2]! : -0.5;
+  const bMaxX = bounds ? bounds.max[0]! : 0.5, bMaxY = bounds ? bounds.max[1]! : 0.5, bMaxZ = bounds ? bounds.max[2]! : 0.5;
+  const cx = (bMinX + bMaxX) * 0.5, cy = (bMinY + bMaxY) * 0.5, cz = (bMinZ + bMaxZ) * 0.5;
+  const hx = Math.max(0, (bMaxX - bMinX) * 0.5), hy = Math.max(0, (bMaxY - bMinY) * 0.5), hz = Math.max(0, (bMaxZ - bMinZ) * 0.5);
+  let minX = Number.POSITIVE_INFINITY, minY = Number.POSITIVE_INFINITY, minZ = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY, maxY = Number.NEGATIVE_INFINITY, maxZ = Number.NEGATIVE_INFINITY;
+  for (let o = 0; o + 16 <= len; o += 16) {
+    const a0 = matrices[o]!, a1 = matrices[o + 1]!, a2 = matrices[o + 2]!;
+    const a4 = matrices[o + 4]!, a5 = matrices[o + 5]!, a6 = matrices[o + 6]!;
+    const a8 = matrices[o + 8]!, a9 = matrices[o + 9]!, a10 = matrices[o + 10]!;
+    const wx = a0 * cx + a4 * cy + a8 * cz + matrices[o + 12]!;
+    const wy = a1 * cx + a5 * cy + a9 * cz + matrices[o + 13]!;
+    const wz = a2 * cx + a6 * cy + a10 * cz + matrices[o + 14]!;
+    const ex = Math.abs(a0) * hx + Math.abs(a4) * hy + Math.abs(a8) * hz;
+    const ey = Math.abs(a1) * hx + Math.abs(a5) * hy + Math.abs(a9) * hz;
+    const ez = Math.abs(a2) * hx + Math.abs(a6) * hy + Math.abs(a10) * hz;
+    if (wx - ex < minX) minX = wx - ex;
+    if (wx + ex > maxX) maxX = wx + ex;
+    if (wy - ey < minY) minY = wy - ey;
+    if (wy + ey > maxY) maxY = wy + ey;
+    if (wz - ez < minZ) minZ = wz - ez;
+    if (wz + ez > maxZ) maxZ = wz + ez;
+  }
+  minOut[0] = minX; minOut[1] = minY; minOut[2] = minZ;
+  maxOut[0] = maxX; maxOut[1] = maxY; maxOut[2] = maxZ;
+  return { worldBoundsMin: minOut, worldBoundsMax: maxOut };
+}
+
+function createAutoStaticDescriptor(
+  batchId: string,
+  sourceRevision: number,
+  matrices: Float32Array,
+  colors: Float32Array | undefined,
+  bounds?: { readonly min: ArrayLike<number>; readonly max: ArrayLike<number> }
+): AutoStaticInstanceBatchDescriptor {
+  const { worldBoundsMin, worldBoundsMax } = computeBoundsFromPackedMatrices(matrices, bounds);
+  const descriptor: AutoStaticInstanceBatchDescriptor = {
+    batchId,
+    instanceCount: Math.floor(matrices.length / 16),
+    sourceRevision,
+    matrices,
+    ...(colors ? { colors } : {}),
+    hasColors: colors !== undefined,
+    worldBoundsMin,
+    worldBoundsMax,
+    matrixBuffer: null,
+    dispose(): void {
+      attachedStaticDescriptors.delete(matrices);
+    }
+  };
+  Object.defineProperty(matrices, STATIC_INSTANCE_TRANSFORMS_SYMBOL, { value: true, configurable: true });
+  Object.defineProperty(matrices, STATIC_INSTANCE_REVISION_SYMBOL, { value: sourceRevision, configurable: true });
+  Object.defineProperty(matrices, STATIC_INSTANCE_BATCH_SYMBOL, { value: descriptor, configurable: true });
+  if (colors) {
+    Object.defineProperty(colors, STATIC_INSTANCE_REVISION_SYMBOL, { value: sourceRevision, configurable: true });
+    Object.defineProperty(colors, STATIC_INSTANCE_BATCH_SYMBOL, { value: descriptor, configurable: true });
+  }
+  attachedStaticDescriptors.set(matrices, descriptor);
+  return descriptor;
+}
+
+/**
+ * Ensure an already-instanced static item (such as `forest`'s `instances.cylinder`,
+ * `instances.cone`, and `instances.sphere`) carries a cached `StaticInstanceBatch`
+ * descriptor in O(1) on repeat frames without re-packing or mutating enumerable keys.
+ */
+function ensureStaticInstancedItemDescriptor(item: RenderItem): void {
+  const transforms = item.instanceTransforms;
+  if (!(transforms instanceof Float32Array) || transforms.length < 16) return;
+  if ((transforms as unknown as Record<symbol, unknown>)[STATIC_INSTANCE_TRANSFORMS_SYMBOL] !== true) return;
+  let descriptor = attachedStaticDescriptors.get(transforms);
+  if (!descriptor) {
+    const existingBatch = (transforms as unknown as Record<symbol, unknown>)[STATIC_INSTANCE_BATCH_SYMBOL] as AutoStaticInstanceBatchDescriptor | undefined;
+    if (existingBatch) {
+      descriptor = existingBatch;
+      attachedStaticDescriptors.set(transforms, existingBatch);
+    } else {
+      const existingRevision = (transforms as unknown as Record<symbol, unknown>)[STATIC_INSTANCE_REVISION_SYMBOL];
+      const revision = typeof existingRevision === "number" ? existingRevision : 1;
+      const colors = item.instanceColors instanceof Float32Array ? item.instanceColors : undefined;
+      descriptor = createAutoStaticDescriptor(
+        item.label ?? `static-instanced-${nextAttachedStaticBatchId++}`,
+        revision,
+        transforms,
+        colors,
+        item.geometry?.bounds
+      );
+    }
+  }
+  if ((item as unknown as Record<symbol, unknown>)[STATIC_INSTANCE_BATCH_SYMBOL] !== descriptor) {
+    Object.defineProperty(item, STATIC_INSTANCE_BATCH_SYMBOL, { value: descriptor, configurable: true });
+    Object.defineProperty(item, STATIC_INSTANCE_REVISION_SYMBOL, { value: descriptor.sourceRevision, configurable: true });
+  }
+}
 
 function getAutoInstancedSceneState(owner: object): AutoInstancedSceneState {
   let state = autoInstancedSceneStates.get(owner);
@@ -65,13 +190,21 @@ function autoInstancedObjectId(state: AutoInstancedSceneState, target: object | 
 }
 
 export function clearAutoInstancedBatches(owner: object): void {
-  autoInstancedSceneStates.get(owner)?.batches.clear();
+  const state = autoInstancedSceneStates.get(owner);
+  if (!state) return;
+  for (const record of state.batches.values()) {
+    record.descriptor.dispose();
+  }
+  state.batches.clear();
 }
 
 export function disposeAutoInstancedSceneState(owner: object): void {
   const state = autoInstancedSceneStates.get(owner);
   if (!state) return;
   autoInstancedSceneStates.delete(owner);
+  for (const record of state.batches.values()) {
+    record.descriptor.dispose();
+  }
   state.batches.clear();
   const failures: unknown[] = [];
   for (const instanced of state.materials.values()) {
@@ -158,7 +291,12 @@ export function coalesceStaticPrimitiveRenderItems(
   hasRuntimeHandle: (node: AuraSceneNode) => boolean,
   isVolatile: (node: AuraSceneNode) => boolean
 ): RenderItem[] {
-  if (items.length < 2 || impl.primitiveEntries.length < 2) return items as RenderItem[];
+  if (items.length < 2 || impl.primitiveEntries.length < 2) {
+    if (items.length === 1 && items[0]!.instanceTransforms !== undefined) {
+      ensureStaticInstancedItemDescriptor(items[0]!);
+    }
+    return items as RenderItem[];
+  }
   if (source.staticBatching === false || impl.batchSceneClipping) return items as RenderItem[];
   if (impl.mountCtx && !impl.mountCtx.flags.on("A3D_QR_CORE_GENERATOR")) return items as RenderItem[];
   if (impl.liveNodes?.some((n) => n.kind === "effect" && (n.effect === "motion-blur" || (n.effect === "anti-alias" && n.mode === "taa")))) {
@@ -177,6 +315,10 @@ export function coalesceStaticPrimitiveRenderItems(
 
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i]!;
+    if (item.instanceTransforms !== undefined) {
+      ensureStaticInstancedItemDescriptor(item);
+      continue;
+    }
     const label = item.label ?? "";
     const match = /^primitive-(\d+):/.exec(label);
     if (!match) continue;
@@ -290,6 +432,8 @@ export function coalesceStaticPrimitiveRenderItems(
     const count = bucket.length;
     const prevRecord = state.batches.get(groupKey);
     let transforms: Float32Array;
+    let sourceRevision = prevRecord ? prevRecord.sourceRevision : 1;
+    let transformsChanged = true;
     if (prevRecord && prevRecord.transforms.length === count * 16) {
       let unchanged = true;
       for (let mIdx = 0; mIdx < count && unchanged; mIdx += 1) {
@@ -304,13 +448,16 @@ export function coalesceStaticPrimitiveRenderItems(
       }
       if (unchanged) {
         transforms = prevRecord.transforms;
+        transformsChanged = false;
       } else {
+        sourceRevision = prevRecord.sourceRevision + 1;
         transforms = new Float32Array(count * 16);
         for (let mIdx = 0; mIdx < count; mIdx += 1) {
           transforms.set(bucket[mIdx]!.item.modelMatrix!, mIdx * 16);
         }
       }
     } else {
+      if (prevRecord) sourceRevision = prevRecord.sourceRevision + 1;
       transforms = new Float32Array(count * 16);
       for (let mIdx = 0; mIdx < count; mIdx += 1) {
         transforms.set(bucket[mIdx]!.item.modelMatrix!, mIdx * 16);
@@ -320,12 +467,22 @@ export function coalesceStaticPrimitiveRenderItems(
     let batchedItem: RenderItem;
     if (
       prevRecord &&
+      !transformsChanged &&
       prevRecord.transforms === transforms &&
       prevRecord.geometry === leader.item.geometry &&
       prevRecord.material === instancedMaterial
     ) {
       batchedItem = prevRecord.item;
     } else {
+      const batchId = prevRecord?.batchId ?? `auto-instanced:${groupKey}`;
+      if (prevRecord) prevRecord.descriptor.dispose();
+      const descriptor = createAutoStaticDescriptor(
+        batchId,
+        sourceRevision,
+        transforms,
+        undefined,
+        leader.item.geometry?.bounds
+      );
       batchedItem = withAdvancedLightingOrigin({
         geometry: leader.item.geometry,
         material: instancedMaterial,
@@ -342,8 +499,13 @@ export function coalesceStaticPrimitiveRenderItems(
         ...(leader.item.userData === undefined ? {} : { userData: leader.item.userData }),
         [COMPILER_AUTO_INSTANCED_SYMBOL]: true
       } as RenderItem, leader.node);
+      Object.defineProperty(batchedItem, STATIC_INSTANCE_BATCH_SYMBOL, { value: descriptor, configurable: true });
+      Object.defineProperty(batchedItem, STATIC_INSTANCE_REVISION_SYMBOL, { value: sourceRevision, configurable: true });
       state.batches.set(groupKey, {
+        batchId,
+        sourceRevision,
         transforms,
+        descriptor,
         item: batchedItem,
         geometry: leader.item.geometry,
         material: instancedMaterial

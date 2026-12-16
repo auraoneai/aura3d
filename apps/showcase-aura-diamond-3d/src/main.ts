@@ -919,6 +919,7 @@ function boot(): void {
   const warmFocusDist = (cam: { readonly eye: Vec3; readonly target: Vec3 }): number =>
     Math.hypot(cam.eye[0] - cam.target[0], cam.eye[1] - cam.target[1], cam.eye[2] - cam.target[2]);
   let warmingField = false;
+  let warmingOverlays = false;
   /**
    * The first contact and the first home run used to blank the field for a frame (real GPU: the crack and home-run flash
    * lights and the first spark flipbook compile new programs, and their draws are skipped meanwhile; src/contactWarm.ts).
@@ -934,9 +935,24 @@ function boot(): void {
     attachBatSocket();
     const warmDof = gu47Fx && sceneCtx.tier === "high" && !holdPlay;
     const warmField = idolAthletesEnabled() && !holdPlay;
-    if ((!gu47Fx || reducedFlash) && !warmDof && !warmField) return Promise.resolve();
+    const warmOverlays = !holdPlay;
+    if ((!gu47Fx || reducedFlash) && !warmDof && !warmField && !warmOverlays) return Promise.resolve();
     const pk = park();
     const hrCamera = homeRunShot(pk, [0, 0, -pk.fenceCenter]).keys[0]!;
+    const restoreOverlays = () => {
+      H.aim?.setVisible(false);
+      H.landRing?.setVisible(false);
+      H.confetti?.setPosition(0, 4, 0).setVisible(false);
+      H.hrBurst?.setPosition(0, 1.2, -2).setVisible(false);
+      H.flairBurst?.setPosition(-0.8, 1.4, 0.4).setVisible(false);
+      H.vfxDust?.setVisible(false);
+      H.vfxSparks?.setVisible(false);
+      const win = (H.windows as AnyHandle[]) ?? [];
+      if (win.length && windowFlashed) {
+        windowFlashed = false;
+        win.forEach((w) => w?.setMaterial(WINDOW_IDLE_MAT));
+      }
+    };
     return warmContactPrograms(app as any, () => {
       if (!gu47Fx || reducedFlash) return;
       const at: Vec3 = [G.cam.target[0], Math.max(0.3, G.cam.target[1]), G.cam.target[2]];
@@ -948,8 +964,27 @@ function boot(): void {
       const isShotPass = pass === "walkup" || pass === "walkup-close" || pass === "homerun";
       const clearWarmTrail = warmingField && (pass === null || isShotPass);
       warmingField = covered && warmField && pass !== null && !isShotPass;
+      warmingOverlays = covered && warmOverlays && pass !== null && !isShotPass;
       warmPose = warmingField && typeof pass === "number" ? pass : null;
       warmingWalkup = (isShotPass || pass === "contact") && warmDof;
+      if (warmingOverlays) {
+        const [tx, ty, tz] = G.cam.target;
+        const vy = Math.max(0.4, ty);
+        H.aim?.setPosition(tx, vy, tz).setVisible(true);
+        H.landRing?.setPosition(tx, 0.06, tz).setVisible(true);
+        H.confetti?.setPosition(tx, vy + 0.5, tz).setVisible(true);
+        H.hrBurst?.setPosition(tx, vy, tz).setVisible(true);
+        H.flairBurst?.setPosition(tx, vy, tz).setVisible(true);
+        H.vfxDust?.setPosition(tx, Math.max(0.14, vy), tz).setVisible(true);
+        H.vfxSparks?.setPosition(tx, vy, tz).setVisible(true);
+        const win = (H.windows as AnyHandle[]) ?? [];
+        if (win.length && pass === 1 && !windowFlashed) {
+          windowFlashed = true;
+          win.forEach((w) => w?.setMaterial(WINDOW_FLASH_MAT));
+        }
+      } else if (pass === null) {
+        restoreOverlays();
+      }
       if (pass === "walkup") {
         warmCamera = walkupCameras[0]!;
         applyShotDof(warmDof, warmFocusDist(warmCamera));
@@ -974,9 +1009,11 @@ function boot(): void {
       if (clearWarmTrail) ballTrail?.clear();
     }, [0, 1, "walkup", "walkup-close", "homerun"]).catch(() => undefined).finally(() => {
       warmingField = false;
+      warmingOverlays = false;
       warmPose = null;
       warmingWalkup = false;
       warmCamera = null;
+      restoreOverlays();
       applyShotDof(false, 0);
       applyShotBlur(false);
     });
@@ -3876,14 +3913,23 @@ function boot(): void {
     const pciX = clamp(presentedPci[0], -1.25, 1.25) * ZONE_HW;
     const pciY = ZONE_CY + clamp(presentedPci[1], -1.25, 1.25) * ZONE_HH;
     H.pci?.setPosition(pciX, pciY, 0.06).setRotation(0, 0, 0).setVisible(pciVisible);
-    const aimVisible = playerPitchingTurn() && (G.phase === "pitchSelect" || G.phase === "pitchMeter");
+    const aimVisible = warmingOverlays || (playerPitchingTurn() && (G.phase === "pitchSelect" || G.phase === "pitchMeter"));
     H.aim?.setPosition(G.aim[0] * ZONE_HW, ZONE_CY + G.aim[1] * ZONE_HH, 0.08).setVisible(aimVisible);
     const landVisible = G.phase === "batted" && G.batted && !G.batted.dead && Math.abs(G.batted.landTheta) <= FOUL_DEG;
-    if (warmingField) {
-      // The first fly ball otherwise uploads its landing marker and shadow mid-play.
-      const [x, , z] = G.cam.target;
+    if (warmingField || warmingOverlays) {
+      // The first fly ball / celebration otherwise uploads its overlay & VFX pipelines mid-play.
+      const [x, y, z] = G.cam.target;
+      const vy = Math.max(0.4, y);
+      H.aim?.setPosition(x, vy, z).setVisible(true);
       H.landRing?.setPosition(x, 0.06, z).setVisible(true);
       H.ballShadow?.setPosition(x, 0.04, z).setVisible(true);
+      if (warmingOverlays) {
+        H.confetti?.setPosition(x, vy + 0.5, z).setVisible(true);
+        H.hrBurst?.setPosition(x, vy, z).setVisible(true);
+        H.flairBurst?.setPosition(x, vy, z).setVisible(true);
+        H.vfxDust?.setPosition(x, Math.max(0.14, vy), z).setVisible(true);
+        H.vfxSparks?.setPosition(x, vy, z).setVisible(true);
+      }
     } else if (landVisible && G.batted) {
       H.landRing?.setPosition(G.batted.landPos[0], 0.06, G.batted.landPos[2]).setRotation(Math.PI / 2, t * 2, 0).setVisible(true);
     } else {
@@ -3893,7 +3939,7 @@ function boot(): void {
 
     // Skyline window flash on a target hit (guarded so steady-state allocates zero textures/materials)
     const win = (H.windows as AnyHandle[]) ?? [];
-    const wantWindowFlash = G.windowFlash > performance.now() / 1000;
+    const wantWindowFlash = warmingOverlays ? windowFlashed : G.windowFlash > performance.now() / 1000;
     if (wantWindowFlash !== windowFlashed && win.length && win[0]) {
       windowFlashed = wantWindowFlash;
       const winMat = wantWindowFlash ? WINDOW_FLASH_MAT : WINDOW_IDLE_MAT;

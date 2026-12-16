@@ -1641,7 +1641,7 @@ export interface AuraCreateAppRendererOptions {
   readonly requiredFeatures?: readonly string[];
   readonly adaptive?: unknown /* prd11 */;
   /** Automatic quality only. "p95" retains the 6.0 trimmed mean. "p95-120" uses the rolling 120-frame p95. */
-  readonly runtimeQualityPolicy?: "p95" | "p95-120";
+  readonly runtimeQualityPolicy?: "p95" | "p95-120" | "legacy" | "off";
   readonly targetFrameRate?: number;
   readonly batching?: unknown /* prd11 */;
   readonly vfx?: unknown /* C-20 (prd07) */;

@@ -603,10 +603,7 @@ app = createAuraApp(canvas, {
   scene: initialBuilt.scene,
   quality: "auto",
   resize: true,
-  pixelRatio: qa.dpr > 0 ? qa.dpr : { max: 2 },
-  // 6.1.x: Ramayan is GPU-fill bound; the 6.0 SSR and contact-hardening defaults cost ~10% (58-59 fps without them vs
-  // ~52 with them on an M4 Pro). Its authored AO, bloom and grade from the uplift stay on.
-  effects: { screenSpaceReflections: false, contactHardeningShadows: false }
+  pixelRatio: qa.dpr > 0 ? qa.dpr : { max: 2 }
 });
 
 const safetyNet = installSafetyNet({

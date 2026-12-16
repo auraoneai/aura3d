@@ -47,7 +47,7 @@ const RELIEF_WGSL = /* wgsl */ `
 
 /** `FRAGMENT(tone, stripes)` with dual-lobe clearcoat highlight + milestone world sunTint. */
 export function toyFragmentWgsl(tone: boolean, stripes = false, shadow = false, relief = false): string {
-  return wgslStage(shadow ? [WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW] : [WGSL_POW, WGSL_SHOULDER], /* wgsl */ `
+  return wgslStage(shadow ? [WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"] : [WGSL_POW, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `
 fn ramp(d: f32) -> f32 {
   let c = d * 0.5 + 0.5;
   let fw = fwidth(c) * 0.5;
@@ -83,6 +83,7 @@ ${stripes ? "  base = mix(aura.u_stripeA, aura.u_stripeB, step(0.5, fract(vWorld
   let low = clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0);
   let fc = mix(aura.u_fogColor, aura.u_fogLow, low);
   f = clamp(max(f, low * 0.08), 0.0, 1.0);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.14, clamp(aura.u_clearcoat, 0.0, 1.0)));
   return vec4<f32>(mix(c, fc, f), aura.u_alpha);
 }`);
 }

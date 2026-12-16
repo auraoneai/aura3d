@@ -50,6 +50,7 @@ float band(float x, float e) {
 }`;
 
 export const BALL_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -88,6 +89,7 @@ void main() {
   c += crKey * spec * 0.85;
   c *= 1.0 - crContact.y * (1.0 - smoothstep(0.0, crContact.x, vWorld.y));
   c = mix(c, crInk, band(fres, 0.9) * 0.85);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.82, band(fres, 0.9) * 0.85));
   outColor = vec4(shoulder(c) + crKey * hot * 0.9 + emissive, alpha);
 }`;
 
@@ -120,7 +122,7 @@ fn band(x: f32, e: f32) -> f32 {
 }`;
 
 /** WGSL twin of `BALL_FRAGMENT`, line for line (`pow` is `a3dPow`, as the GLSL adapter wraps it). */
-export const BALL_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER], /* wgsl */ `${BAND_WGSL}
+export const BALL_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `${BAND_WGSL}
 fn splotch(p: vec3<f32>, dir: vec3<f32>, edge: f32) -> f32 { return band(dot(p, normalize(dir)), edge); }
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vLocal: vec3<f32>) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
@@ -153,6 +155,7 @@ fn splotch(p: vec3<f32>, dir: vec3<f32>, edge: f32) -> f32 { return band(dot(p, 
   c = c + aura.u_crKey * spec * 0.85;
   c = c * (1.0 - aura.u_crContact.y * (1.0 - smoothstep(0.0, aura.u_crContact.x, vWorld.y)));
   c = mix(c, aura.u_crInk, band(fres, 0.9) * 0.85);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.82, band(fres, 0.9) * 0.85));
   return vec4<f32>(shoulder(c) + aura.u_crKey * hot * 0.9 + aura.u_emissive, aura.u_alpha);
 }`);
 

@@ -10,6 +10,7 @@ import {
   construct,
   constructMatrix,
   op,
+  toNode,
   tslError,
   varyingNode,
   type TslBuiltinName,
@@ -31,8 +32,33 @@ const screenSize = builtin("screenSize");
 const frontFacing = builtin("frontFacing");
 
 const modelViewMatrix = op("mul", cameraViewMatrix, modelWorldMatrix);
+const cameraProjectionMatrixInverse = op("inverse", cameraProjectionMatrix);
 const positionView = op("mul", cameraViewMatrix, construct("vec4", [positionWorld, 1])).xyz;
+const positionViewDirection = op("normalize", op("negate", positionView));
+const positionWorldDirection = op("normalize", op("sub", positionWorld, cameraPosition));
+const normalView = op("normalize", op("mul", constructMatrix("mat3", [cameraViewMatrix]), normalWorld));
 const screenUV = op("div", screenCoordinate, screenSize);
+const modelPosition = op("mul", modelWorldMatrix, construct("vec4", [0, 0, 0, 1])).xyz;
+const modelScale = construct("vec3", [
+  op("length", op("mul", modelWorldMatrix, construct("vec4", [1, 0, 0, 0])).xyz),
+  op("length", op("mul", modelWorldMatrix, construct("vec4", [0, 1, 0, 0])).xyz),
+  op("length", op("mul", modelWorldMatrix, construct("vec4", [0, 0, 1, 0])).xyz)
+]);
+const modelDirection = op("normalize", op("mul", modelWorldMatrix, construct("vec4", [0, 0, -1, 0])).xyz);
+const modelWorldMatrixInverse = op("inverse", modelWorldMatrix);
+// Unproject NDC z = -1 (near) and z = +1 (far) through cameraProjectionMatrixInverse: exact for perspective & ortho.
+const nearClipPos = op("mul", cameraProjectionMatrixInverse, construct("vec4", [0, 0, -1, 1]));
+const farClipPos = op("mul", cameraProjectionMatrixInverse, construct("vec4", [0, 0, 1, 1]));
+const cameraNear = op("negate", op("div", nearClipPos.z, nearClipPos.w));
+const cameraFar = op("negate", op("div", farClipPos.z, farClipPos.w));
+const reflectVector = op("reflect", positionWorldDirection, normalWorld);
+const reflectView = op("reflect", op("negate", positionViewDirection), normalView);
+
+export const TSL_ACCESSOR_EXTRA_NAMES = [
+  "cameraNear", "cameraFar", "reflectVector", "reflectView", "refractVector", "refractView",
+  "vertexIndex", "uv3", "viewportTexture", "modelWorldMatrixInverse", "modelDirection",
+  "objectPosition", "objectScale", "objectDirection", "objectWorldMatrix"
+] as const;
 
 /** The names `tslAccessors` adds to `tsl` (also listed by `tsl.supportedNames`). */
 export const TSL_ACCESSOR_NAMES = [
@@ -91,7 +117,7 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.positionWorld.sub(tsl.modelPosition).length().mul(tsl.vec3(1, 1, 1)) });
    */
-  modelPosition: op("mul", modelWorldMatrix, construct("vec4", [0, 0, 0, 1])).xyz,
+  modelPosition,
   /**
    * The object's world scale along its three local axes (vec3): the lengths of the world matrix's first three columns.
    * @example
@@ -99,11 +125,42 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.modelScale.div(4) });
    */
-  modelScale: construct("vec3", [
-    op("length", op("mul", modelWorldMatrix, construct("vec4", [1, 0, 0, 0])).xyz),
-    op("length", op("mul", modelWorldMatrix, construct("vec4", [0, 1, 0, 0])).xyz),
-    op("length", op("mul", modelWorldMatrix, construct("vec4", [0, 0, 1, 0])).xyz)
-  ]),
+  modelScale,
+  /** World-space forward direction (-Z) of the object being drawn (vec3). */
+  modelDirection,
+  /** Inverse of `modelWorldMatrix` (world-to-local mat4). */
+  modelWorldMatrixInverse,
+  /** Alias of `modelPosition` matching Three.js r187 `objectPosition`. */
+  objectPosition: modelPosition,
+  /** Alias of `modelScale` matching Three.js r187 `objectScale`. */
+  objectScale: modelScale,
+  /** Alias of `modelDirection` matching Three.js r187 `objectDirection`. */
+  objectDirection: modelDirection,
+  /** Alias of `modelWorldMatrix` matching Three.js r187 `objectWorldMatrix`. */
+  objectWorldMatrix: modelWorldMatrix,
+  /** Zero-based vertex index within the draw (`gl_VertexID` / `@builtin(vertex_index)`). */
+  vertexIndex: builtin("vertexIndex"),
+  /** Fourth UV channel (`a_uv3` / `@location(14)`). */
+  uv3: builtin("uv3"),
+  /** Camera near clip plane distance in world units (derived from `cameraProjectionMatrixInverse`). */
+  cameraNear,
+  /** Camera far clip plane distance in world units (derived from `cameraProjectionMatrixInverse`). */
+  cameraFar,
+  /** World-space reflection of the incident view ray across `normalWorld` (vec3). */
+  reflectVector,
+  /** View-space reflection of the incident view ray across `normalView` (vec3). */
+  reflectView,
+  /** World-space refraction of the incident view ray across `normalWorld` for index ratio `ior` (default 1/1.5). */
+  refractVector: (ior: TslInput = 1 / 1.5): TslNode => op("refract", positionWorldDirection, normalWorld, ior),
+  /** View-space refraction of the incident view ray across `normalView` for index ratio `ior` (default 1/1.5). */
+  refractView: (ior: TslInput = 1 / 1.5): TslNode => op("refract", op("negate", positionViewDirection), normalView, ior),
+  /** Sample the viewport/scene colour texture at `uv` (default `screenUV`). Pass a texture handle or update the `tslViewportTexture` uniform. */
+  viewportTexture: (uvNode: TslInput = screenUV, handle?: unknown): TslNode => {
+    const uv = toNode(uvNode);
+    if (uv.type !== "vec2") tslError("tsl-type-mismatch", `viewportTexture() uv must be vec2 (got ${uv.type})`);
+    const sampler = new TslNode("sampler2D", { k: "uniform", ...(handle === undefined ? { name: "tslViewportTexture" } : {}), value: handle, specType: "texture2d" });
+    return new TslNode("vec4", { k: "texture", sampler, uv });
+  },
   /**
    * The camera's world-to-view matrix (mat4).
    * @example
@@ -136,7 +193,7 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.vec3(tsl.cameraProjectionMatrixInverse.mul(tsl.vec4(0, 1, 0, 0)).y) });
    */
-  cameraProjectionMatrixInverse: op("inverse", cameraProjectionMatrix),
+  cameraProjectionMatrixInverse,
   /**
    * The upper-left 3 x 3 of the camera's view matrix (mat3): takes a world direction into view space.
    * @example
@@ -160,7 +217,7 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.vec3(tsl.positionViewDirection.dot(tsl.normalView).saturate()) });
    */
-  positionViewDirection: op("normalize", op("negate", positionView)),
+  positionViewDirection,
   /**
    * The unit direction from the camera toward the surface point, in world space (vec3).
    * @example
@@ -168,7 +225,7 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.positionWorldDirection.mul(0.5).add(0.5) });
    */
-  positionWorldDirection: op("normalize", op("sub", positionWorld, cameraPosition)),
+  positionWorldDirection,
   /**
    * The position as stored in the geometry (vec3), before any `positionNode` displacement. In the vertex stage it is
    * the same value as `positionLocal`.
@@ -185,7 +242,7 @@ export const tslAccessors = {
    *
    * material.node({ colorNode: tsl.normalView.mul(0.5).add(0.5) });
    */
-  normalView: op("normalize", op("mul", constructMatrix("mat3", [cameraViewMatrix]), normalWorld)),
+  normalView,
   /**
    * The normal as stored in the geometry (vec3), the same value as `normalLocal`.
    * @example
@@ -329,7 +386,7 @@ export const tslAccessors = {
   inverse: (matrix: TslInput): TslNode => op("inverse", matrix)
 };
 
-/** `uv(index)`: UV set 0, 1, or the geometry’s vec2 attribute uv2 at location 13. */
+/** `uv(index)`: UV set 0, 1, or the geometry’s vec2 attribute uv2 at location 13. Use `tsl.uv3` for channel 3 (`a_uv3` / location 14). */
 export function tslUv(index = 0): TslNode {
   if (index === 0) return builtin("uv");
   if (index === 1) return builtin("uv1");

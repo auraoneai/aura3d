@@ -7,7 +7,7 @@
  */
 import type { material } from "@aura3d/engine";
 import { HAZE_FLOOR_Y } from "../art/ground";
-import { WGSL_CLIP, WGSL_COLOR, WGSL_MATH, WGSL_NOISE, wgslStage } from "../art/wgsl";
+import { WGSL_CLIP, WGSL_COLOR, WGSL_MATH, WGSL_NOISE, WGSL_SSR, wgslStage } from "../art/wgsl";
 
 type CustomSpec = Parameters<typeof material.custom>[0];
 
@@ -101,6 +101,7 @@ const FRAGMENT = /* glsl */ `
 #include <a3d_math>
 #include <a3d_noise>
 #include <colorspace_decode>
+#include <a3d_ssr>
 in vec3 vW;
 in vec3 vN;
 in vec3 vFacade;
@@ -163,6 +164,9 @@ void main() {
   vec3 air = mix(haze, a3dSrgbToLinear(glassSky), 0.4);
   // Crisp skyline read: push aerial perspective start to 65 m over a 240 m scale (max 0.52) so far towers keep crisp contrast
   col = mix(col, air, (1.0 - exp(-max(dist - 65.0, 0.0) / 240.0)) * 0.52);
+  float ssrRough = mix(mix(0.14, 0.42, frame), 0.85, roof);
+  float ssrMetal = frame * (1.0 - roof) * 0.65;
+  a3dWriteSsrMaterial(n, vW, ssrRough, ssrMetal, mix(vec3(0.04), body, ssrMetal));
   outColor = vec4(a3dFinite(col), 1.0);
 }`;
 
@@ -199,7 +203,7 @@ struct TowerVarying {
   return out;
 }`);
 
-const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl */ `
+const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_SSR], /* wgsl */ `
 @fragment fn fs_main(@location(0) vW: vec3<f32>, @location(1) vN: vec3<f32>, @location(2) vFacade: vec3<f32>, @location(3) vTop: f32) -> @location(0) vec4<f32> {
   let n = normalize(vN);
   let v = normalize(aura.u_cameraPosition - vW);
@@ -244,6 +248,9 @@ const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl */ 
   let dist = length(aura.u_cameraPosition - vW);
   let air = mix(haze, a3dSrgbToLinear(aura.u_glassSky), 0.4);
   col = mix(col, air, (1.0 - exp(-max(dist - 65.0, 0.0) / 240.0)) * 0.52);
+  let ssrRough = mix(mix(0.14, 0.42, frameMask), 0.85, roof);
+  let ssrMetal = frameMask * (1.0 - roof) * 0.65;
+  a3dWriteSsrMaterialPbr(n, vW, ssrRough, ssrMetal, mix(vec3<f32>(0.04), body, ssrMetal));
   return vec4<f32>(a3dFinite3(col), 1.0);
 }`);
 

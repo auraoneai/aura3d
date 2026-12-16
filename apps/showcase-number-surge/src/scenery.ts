@@ -154,6 +154,7 @@ export const synthSkySpec = (): CustomSpec => ({ glsl: { vertex: SKY_VERTEX, fra
 /* ------------------------------------------------------------ grid floor */
 
 const GRID_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -174,6 +175,7 @@ void main() {
   col += vec3(1.0, 0.32, 0.5) * 0.28 * streak;
   col += nsLine * line * (0.35 + 1.3 * near);
   col = nsFogMix(col, vWorld, nsDensity);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, mix(0.32, 0.18, line));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -192,6 +194,7 @@ const gridSpec = (): CustomSpec => ({
 /* ------------------------------------------------------------ mountains */
 
 const MOUNTAIN_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -206,6 +209,7 @@ void main() {
   col += nsRidge * contour * 0.14 * vUv.y;
   col = nsFogMix(col, vWorld, nsDensity);
   col = mix(col, nsRidge * 1.6, ridge);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, 0.86);
   outColor = vec4(col, 1.0);
 }`;
 
@@ -246,6 +250,7 @@ export function mountainRing(radius: number, peaks: number, minH: number, maxH: 
 /* ------------------------------------------------------------ skyscrapers and pylons */
 
 const TOWER_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vTone;
 in vec3 vNormal;
 in vec3 vWorld;
@@ -279,6 +284,7 @@ void main() {
   float corner = max(smoothstep(2.2 * wx, 0.5 * wx, vUv.x), smoothstep(1.0 - 2.2 * wx, 1.0 - 0.5 * wx, vUv.x)) * side * nsCorners;
   col = nsFogMix(col, vWorld, nsDensity);
   col = mix(col, vTone * 2.0, max(roof, corner * 0.8) * (1.0 - 0.5 * clamp(length(vWorld - cameraPosition) / 260.0, 0.0, 1.0)));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.55, 0.18, lit * side));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -303,6 +309,7 @@ const towerSpec = (windows: number, corners: number, base: string): CustomSpec =
  */
 const DECK_FRAGMENT = /* glsl */ `
 #include <a3d_shadow>
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -335,6 +342,7 @@ void main() {
   col += vec3(0.95, 0.88, 1.0) * spec;
   col += vec3(0.42, 0.62, 1.0) * 0.36 * fres;
   col = nsFogMix(col, vWorld, nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.20, 0.45, line));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -391,6 +399,7 @@ export const stripSpec = (base: Rgb, glow: number, alpha: number): CustomSpec =>
 const IDOL_ISLAND_DROP = 5.15;
 
 const ROCK_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -414,6 +423,7 @@ void main() {
   // glowing rim where the top meets the cliff
   col += nsGlow * 1.4 * smoothstep(0.55, 0.75, N.y) * (1.0 - top);
   col = nsFogMix(col, vWorld, nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.84, 0.34, top));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -431,6 +441,7 @@ const rockSpec = (glow: Rgb, r = 2.5): CustomSpec => ({
 });
 
 const GLYPH_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -444,6 +455,7 @@ void main() {
   float pulse = 0.9 + 0.1 * sin(uTime * 2.0 + nsPhase);
   vec3 col = baseColor * (0.55 + 1.35 * face) * pulse;
   col = nsFogMix(col, vWorld, nsDensity * 0.6);
+  a3dWriteSsrMaterial(N, vWorld, 0.24);
   outColor = vec4(col, 1.0);
 }`;
 
@@ -545,6 +557,7 @@ export const frostedGateSpec = (): CustomSpec => ({
 });
 
 const STANCHION_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vTone;
 in vec3 vNormal;
 in vec3 vWorld;
@@ -565,6 +578,7 @@ void main() {
   vec3 chrome = vec3(0.11, 0.09, 0.26) * (0.42 + 0.68 * ndotl);
   vec3 col = chrome + vec3(0.78, 0.86, 1.0) * (spec * 0.72) + vTone * (bevel * 1.25 + fres * 0.65);
   col = nsFogMix(col, vWorld, nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.18, 0.26, bevel), 0.85, vec3(0.76, 0.80, 0.90));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -580,6 +594,7 @@ export const stanchionSpec = (sunDir: Rgb = [-0.42, 0.72, 0.48]): CustomSpec => 
 });
 
 const CRYSTAL_WALL_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vTone;
 in vec3 vNormal;
 in vec3 vWorld;
@@ -610,6 +625,7 @@ void main() {
   float fissureMask = clamp(mortar * 0.85 + vein * (0.35 + 0.45 * smashable), 0.0, 1.0);
   vec3 col = crystalBase * (0.38 + 0.72 * ndotl) + vec3(1.0, 0.95, 0.9) * (spec * 0.65) + fissureCol * (fissureMask * 0.92 + fres * 0.35);
   col = nsFogMix(col, vWorld, nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.18, 0.58, fissureMask));
   outColor = vec4(col, 1.0);
 }`;
 

@@ -1,4 +1,21 @@
-import { Fn, TslNode, construct, op, swizzle, toNode, tslError, type TslInput, type TslType } from "./ir.js";
+import {
+  Break,
+  Continue,
+  Discard,
+  Fn,
+  Return,
+  TslNode,
+  constNode,
+  construct,
+  isRecordingBlock,
+  op,
+  swizzle,
+  toNode,
+  tslError,
+  varyingNode,
+  type TslInput,
+  type TslType
+} from "./ir.js";
 
 type Fields = Readonly<Record<string, TslInput>>;
 type Nodes<T> = { readonly [K in keyof T]: TslNode };
@@ -136,8 +153,152 @@ function triplanarTexture(handle: unknown, scale: TslInput = 1,
   ).reduce((a, b) => a.add(b));
 }
 
+/** Evaluate `callNode` for its side effects (statements inside `Fn`), then yield `outputNode`. */
+function bypass(outputNode: TslInput, callNode: TslInput): TslNode {
+  const out = toNode(outputNode);
+  const side = toNode(callNode);
+  if (isRecordingBlock()) {
+    side.toVar();
+    return out;
+  }
+  return Fn(() => {
+    side.toVar();
+    return out;
+  })();
+}
+
+const nodeCache = new Map<string, TslNode>();
+/** Memoize a node expression so both emitters evaluate it once (sharing a single temporary). */
+function cache(input: TslInput | (() => TslInput), key?: string): TslNode {
+  if (key !== undefined) {
+    const existing = nodeCache.get(key);
+    if (existing) return existing;
+    const built = toNode(typeof input === "function" ? input() : input);
+    nodeCache.set(key, built);
+    return built;
+  }
+  return toNode(typeof input === "function" ? input() : input);
+}
+
+/** Evaluate a sub-graph inside an isolated inline `Fn` scope so local variables cannot leak. */
+function isolate(input: TslInput | (() => TslInput)): TslNode {
+  return Fn(() => toNode(typeof input === "function" ? input() : input))();
+}
+
+export interface TslMrtNode<T extends Fields = Fields> {
+  readonly kind: "mrt";
+  readonly outputs: Nodes<T>;
+  readonly outputNode: TslNode;
+  get(name: string): TslNode;
+  merge<U extends Fields>(other: TslMrtNode<U> | U): TslMrtNode<T & U>;
+}
+
+/** Multiple render target output descriptor (`mrt({ output: color, normal: normalView })`). */
+function mrt<T extends Fields>(outputs: T): TslMrtNode<T> {
+  const entries = Object.entries(outputs);
+  if (entries.length === 0) invalid("mrt() requires at least one named output");
+  const normalized: Record<string, TslNode> = {};
+  for (const [key, val] of entries) {
+    checkName(key);
+    const node = toNode(val);
+    if (node.type !== "float" && node.type !== "vec2" && node.type !== "vec3" && node.type !== "vec4") {
+      tslError("tsl-type-mismatch", `mrt() output "${key}" must be float or vec2..4 (got ${node.type})`);
+    }
+    normalized[key] = node;
+  }
+  const frozenOutputs = Object.freeze(normalized) as Nodes<T>;
+  const primary = normalized.output ?? normalized[entries[0]![0]]!;
+  return Object.freeze({
+    kind: "mrt" as const,
+    outputs: frozenOutputs,
+    outputNode: primary,
+    get(name: string): TslNode {
+      const hit = (frozenOutputs as Record<string, TslNode>)[name];
+      if (!hit) invalid(`Unknown mrt output "${name}"`);
+      return hit;
+    },
+    merge<U extends Fields>(other: TslMrtNode<U> | U): TslMrtNode<T & U> {
+      const extra = (other && typeof other === "object" && "kind" in other && other.kind === "mrt")
+        ? (other as TslMrtNode<U>).outputs
+        : (other as U);
+      return mrt({ ...frozenOutputs, ...extra } as T & U);
+    }
+  });
+}
+
+export interface TslOutputStructNode {
+  readonly kind: "outputStruct";
+  readonly members: readonly TslNode[];
+  get(index: number): TslNode;
+}
+
+/** Ordered multi-output struct descriptor (`outputStruct(color, normal, roughness)`). */
+function outputStruct(...members: readonly TslInput[]): TslOutputStructNode {
+  if (members.length === 0) invalid("outputStruct() requires at least one member");
+  const nodes = Object.freeze(members.map((m) => toNode(m)));
+  return Object.freeze({
+    kind: "outputStruct" as const,
+    members: nodes,
+    get(index: number): TslNode {
+      const hit = nodes[index];
+      if (!hit) invalid(`outputStruct index ${index} out of range (0..${nodes.length - 1})`);
+      return hit;
+    }
+  });
+}
+
+function defaultZeroFor(type: Exclude<TslType, "sampler2D">): TslNode {
+  if (type === "int") return constNode("int", [0]);
+  if (type === "uint") return constNode("uint", [0]);
+  if (type === "bool") return constNode("bool", [0]);
+  if (type === "float") return constNode("float", [0]);
+  if (type.startsWith("vec") || type.startsWith("ivec") || type.startsWith("uvec") || type.startsWith("bvec")) {
+    const count = Number(type[type.length - 1]);
+    return constNode(type, Array(count).fill(0));
+  }
+  const n = Number(type[3]);
+  return constNode(type, Array(n * n).fill(0));
+}
+
+/** Mutable shader variable property of the given type (or initialized from a node inside `Fn`). */
+function property(type: Exclude<TslType, "sampler2D">, name?: string): TslNode {
+  if (name !== undefined) checkName(name);
+  const zero = defaultZeroFor(type);
+  return isRecordingBlock() ? zero.toVar() : zero;
+}
+
+/** Vertex-to-fragment varying property carrying `type`. */
+function varyingProperty(type: "float" | "vec2" | "vec3" | "vec4", name?: string): TslNode {
+  if (name !== undefined) checkName(name);
+  return varyingNode(defaultZeroFor(type));
+}
+
+/** Declare a mutable variable inside `Fn` (Three.js r187 `Var(value)`). */
+function Var(value: TslInput): TslNode {
+  return toNode(value).toVar();
+}
+
+/** Constant node helper (Three.js r187 `Const(value)`). */
+function Const(value: TslInput): TslNode {
+  return toNode(value);
+}
+
+export const TSL_FLOW_CORE_NAMES = [
+  "context", "struct", "defineFunction", "frameContext", "triplanarTexture",
+  "mat2x3", "mat2x4", "mat3x2", "mat3x4", "mat4x2", "mat4x3"
+] as const;
+
+export const TSL_FLOW_EXTRA_NAMES = [
+  "bypass", "cache", "isolate", "mrt", "outputStruct",
+  "Break", "Continue", "Discard", "Return",
+  "property", "varyingProperty", "Var", "Const"
+] as const;
+
 export const tslFlow = {
   context: (): GraphContext => context(), struct, defineFunction, frameContext, triplanarTexture,
   mat2x3: rectangular(2, 3), mat2x4: rectangular(2, 4), mat3x2: rectangular(3, 2),
-  mat3x4: rectangular(3, 4), mat4x2: rectangular(4, 2), mat4x3: rectangular(4, 3)
+  mat3x4: rectangular(3, 4), mat4x2: rectangular(4, 2), mat4x3: rectangular(4, 3),
+  bypass, cache, isolate, mrt, outputStruct,
+  Break, Continue, Discard, Return,
+  property, varyingProperty, Var, Const
 };

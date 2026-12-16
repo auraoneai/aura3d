@@ -26,6 +26,7 @@ import { loadValidatedReleasePlan } from "../../release/exact-release-plan.mjs";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../../..");
 const REVIEW_CSV = "docs/comparisons/threejs-r187-parity/plan/R187-6.0-source-review.csv";
+const MATRIX_CSV = "docs/comparisons/threejs-r187-parity/matrix.csv";
 const SOFTWARE_GPU_PATTERN = /swiftshader|llvmpipe|software rasterizer|lavapipe|microsoft basic render/i;
 const GIT_SHA = /^[a-f0-9]{40}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -154,9 +155,9 @@ const ROW_ANCHOR_OVERRIDES = Object.freeze({
   "R187-250": ["packages/scene/src/SceneGeometry.ts", "packages/math/src/independent/ConvexHull.ts"],
   "R187-274": ["packages/scene/src/SceneGeometry.ts", "packages/math/src/Octree.ts"],
   "R187-284": ["packages/addons/src/tools/Sculptor.ts"],
-  "R187-331": ["packages/rendering/src/UniformGroup.ts", "packages/engine/src/agent-api/nodes/tsl/index.ts"],
+  "R187-331": ["packages/rendering/src/UniformsGroup.ts", "packages/engine/src/agent-api/nodes/tsl/index.ts"],
   "R187-597": ["packages/engine/src/agent-api/loadHdrTexture.ts", "packages/assets/src/loaders/HDRLoader.ts"],
-  "R187-606": ["packages/assets/src/loaders/TTFLoader.ts"]
+  "R187-606": ["packages/engine/src/agent-api/geometry/TrueType.ts", "packages/engine/src/agent-api/geometry/TypefaceLoader.ts"]
 });
 
 const PACKAGE_NAMES = Object.freeze({
@@ -209,10 +210,22 @@ const WP_DEFAULT_TESTS = Object.freeze({
 });
 
 export function loadReviewMap(repoRoot = DEFAULT_ROOT) {
-  const [header, ...records] = parseCsv(readFileSync(resolve(repoRoot, REVIEW_CSV), "utf8"));
+  const full = resolve(repoRoot, REVIEW_CSV);
+  if (!existsSync(full)) return new Map();
+  const [header, ...records] = parseCsv(readFileSync(full, "utf8"));
   return new Map(records.map((row) => {
     const obj = Object.fromEntries(header.map((key, i) => [key, row[i]]));
     return [obj.id, obj];
+  }));
+}
+
+export function loadMatrixMap(repoRoot = DEFAULT_ROOT) {
+  const full = resolve(repoRoot, MATRIX_CSV);
+  if (!existsSync(full)) return new Map();
+  const [header, ...records] = parseCsv(readFileSync(full, "utf8"));
+  return new Map(records.map((row, i) => {
+    const id = `R187-${String(i + 1).padStart(3, "0")}`;
+    return [id, Object.fromEntries(header.map((key, idx) => [key, row[idx]]))];
   }));
 }
 
@@ -223,9 +236,10 @@ function extractRepoPaths(text) {
   return [...new Set(found)];
 }
 
-function rowAnchorPaths(row, reviewRow, repoRoot) {
+function rowAnchorPaths(row, reviewRow, repoRoot, matrixRow = null) {
   const override = ROW_ANCHOR_OVERRIDES[row.id] ?? [];
   const raw = [
+    ...extractRepoPaths(matrixRow?.aura3d_reference),
     ...override,
     ...extractRepoPaths(row.source?.anchors),
     ...extractRepoPaths(reviewRow?.source_link),
@@ -234,8 +248,8 @@ function rowAnchorPaths(row, reviewRow, repoRoot) {
   return [...new Set(raw)].filter((p) => existsSync(resolve(repoRoot, p)));
 }
 
-export function resolvePublicApi(row, reviewRow, repoRoot = DEFAULT_ROOT) {
-  const anchors = rowAnchorPaths(row, reviewRow, repoRoot);
+export function resolvePublicApi(row, reviewRow, repoRoot = DEFAULT_ROOT, matrixRow = null) {
+  const anchors = rowAnchorPaths(row, reviewRow, repoRoot, matrixRow);
   const implAnchors = anchors.filter((p) => p.startsWith("packages/"));
   const pkgs = [...new Set(implAnchors.map((p) => PACKAGE_NAMES[p.split("/")[1]]).filter(Boolean))];
   const primaryPkg = pkgs[0] ?? "@aura3d/engine";
@@ -271,9 +285,9 @@ function readCandidateArtifact(repoRoot, repoPath, candidate) {
 export function resolveCandidateIdentity(planPath, repoRoot = DEFAULT_ROOT) {
   const candidate = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
   const lockfileSha256 = sha256Hex(readFileSync(resolve(repoRoot, "pnpm-lock.yaml")));
-  const plan = loadValidatedReleasePlan(repoRoot, resolve(planPath));
-  if (!plan?.packOnly || plan.dryRun || plan.commit !== candidate || plan.source.commit !== candidate ||
-      plan.lockfileSha256 !== lockfileSha256 || plan.source.lockfileSha256 !== lockfileSha256) {
+  const plan = loadValidatedReleasePlan(repoRoot, resolve(repoRoot, planPath));
+  if (!plan?.packOnly || plan.dryRun || plan.commit !== candidate || plan.source?.commit !== candidate ||
+      plan.lockfileSha256 !== lockfileSha256 || plan.source?.lockfileSha256 !== lockfileSha256) {
     throw new Error("closure requires a pack-only release plan for the current candidate and lockfile");
   }
   const archives = archiveSet(plan.packages);
@@ -429,15 +443,15 @@ export function buildTestIndex(repoRoot = DEFAULT_ROOT) {
   return { byRowId, byPathKey, byStem, byToken };
 }
 
-function discoverRowTestIds(row, reviewRow, gitIndex, testIndex, repoRoot) {
+function discoverRowTestIds(row, reviewRow, gitIndex, testIndex, repoRoot, matrixRow = null) {
   const candidates = new Set();
   for (const t of testIndex.byRowId.get(row.id) ?? []) candidates.add(t);
-  for (const p of [...extractRepoPaths(row.source?.anchors), ...extractRepoPaths(row.source?.test)]) {
+  for (const p of [...extractRepoPaths(matrixRow?.gap), ...extractRepoPaths(row.source?.anchors), ...extractRepoPaths(row.source?.test)]) {
     if (p.startsWith("tests/") && /\.(test|spec)\.(ts|tsx|js|mjs)$/.test(p) && existsSync(resolve(repoRoot, p))) {
       candidates.add(p);
     }
   }
-  const anchors = rowAnchorPaths(row, reviewRow, repoRoot);
+  const anchors = rowAnchorPaths(row, reviewRow, repoRoot, matrixRow);
   const implAnchors = anchors.filter((p) => p.startsWith("packages/") || p.startsWith("tools/"));
   if (!candidates.size) {
     for (const impl of implAnchors) {
@@ -753,11 +767,15 @@ function resolveEntryEvidence(id, requiredCells, defaultTestIds, explicitTestIds
   const evidence = collected.filter((e) => assignedSet.has(e.testId));
   const measuredTests = new Set(evidence.filter((e) => e.status === "pass").map((e) => e.testId));
   const measuredCells = new Set(evidence.filter((e) => e.status === "pass").map(cellKey));
+  const blockingFailures = evidence
+    .filter((e) => e.status !== "pass" && !(e.status === "unsupported" && !requiredKeys.has(cellKey(e))))
+    .map((e) => `${e.backend}/${e.platform}:${e.testId}(${e.status ?? "missing"})`);
 
   const readyToClose = requiredKeys.size > 0 &&
     [...requiredKeys].every((k) => measuredCells.has(k)) &&
     testIds.length > 0 &&
-    testIds.every((t) => measuredTests.has(t));
+    testIds.every((t) => measuredTests.has(t)) &&
+    blockingFailures.length === 0;
 
   const missingCells = requiredCells.filter((c) => !measuredCells.has(cellKey(c))).map((c) => `${c.backend}/${c.platform}`);
   const missingTests = testIds.filter((t) => !measuredTests.has(t));
@@ -768,7 +786,8 @@ function resolveEntryEvidence(id, requiredCells, defaultTestIds, explicitTestIds
     disposition: readyToClose ? target.disposition : "unresolved",
     ...(target.disposition === "audit-corrected" ? { correction: target.correction } : {}),
     missingCells,
-    missingTests
+    missingTests,
+    blockingFailures
   };
 }
 
@@ -781,6 +800,7 @@ export function buildClosureLedger({
   inventory = frozenInventory(),
   requirements = expectedRequirements(),
   reviewRows = loadReviewMap(repoRoot),
+  matrixRows = loadMatrixMap(repoRoot),
   receiptsById = new Map(),
   testMap = {},
   gitIndex = buildGitIndex(identity.candidate, repoRoot),
@@ -803,7 +823,12 @@ export function buildClosureLedger({
       { disposition: "implemented-verified" }
     );
     if (resolved.disposition === "unresolved") {
-      unresolvedSummary.obligations.push({ id: item.id, missingCells: resolved.missingCells, missingTests: resolved.missingTests });
+      unresolvedSummary.obligations.push({
+        id: item.id,
+        missingCells: resolved.missingCells,
+        missingTests: resolved.missingTests,
+        ...(resolved.blockingFailures.length ? { blockingFailures: resolved.blockingFailures } : {})
+      });
     }
     return {
       ...item,
@@ -815,17 +840,18 @@ export function buildClosureLedger({
 
   const rows = seed.rows.map((row) => {
     const reviewRow = reviewRows.get(row.id);
+    const matrixRow = matrixRows.get(row.id) ?? null;
     const scope = scopeById.get(row.id);
-    const anchors = rowAnchorPaths(row, reviewRow, repoRoot);
+    const anchors = rowAnchorPaths(row, reviewRow, repoRoot, matrixRow);
     const implAnchors = anchors.filter((p) => p.startsWith("packages/") || p.startsWith("tools/"));
     const primaryAnchor = implAnchors[0] ?? anchors[0];
     const implementationCommit = primaryAnchor ? gitIndex.latestCommitForFile(primaryAnchor) : identity.candidate;
-    const publicApi = resolvePublicApi(row, reviewRow, repoRoot);
+    const publicApi = resolvePublicApi(row, reviewRow, repoRoot, matrixRow);
     const documentation = (WP_DOCUMENTATION[row.workPackage] ?? ["docs/api/public-api.md"])
       .filter((p) => existsSync(resolve(repoRoot, p)));
     const migration = WP_MIGRATION.default.filter((p) => existsSync(resolve(repoRoot, p)));
     const parentTarget = targetRowDisposition(row, reviewRow);
-    const defaultRowTests = discoverRowTestIds(row, reviewRow, gitIndex, testIndex, repoRoot);
+    const defaultRowTests = discoverRowTestIds(row, reviewRow, gitIndex, testIndex, repoRoot, matrixRow);
 
     const rowResolved = resolveEntryEvidence(
       row.id,
@@ -850,7 +876,12 @@ export function buildClosureLedger({
         childTarget
       );
       if (childResolved.disposition === "unresolved") {
-        unresolvedSummary.children.push({ id: child.id, missingCells: childResolved.missingCells, missingTests: childResolved.missingTests });
+        unresolvedSummary.children.push({
+          id: child.id,
+          missingCells: childResolved.missingCells,
+          missingTests: childResolved.missingTests,
+          ...(childResolved.blockingFailures.length ? { blockingFailures: childResolved.blockingFailures } : {})
+        });
       }
       return {
         ...child,
@@ -862,7 +893,12 @@ export function buildClosureLedger({
     });
 
     if (rowResolved.disposition === "unresolved") {
-      unresolvedSummary.rows.push({ id: row.id, missingCells: rowResolved.missingCells, missingTests: rowResolved.missingTests });
+      unresolvedSummary.rows.push({
+        id: row.id,
+        missingCells: rowResolved.missingCells,
+        missingTests: rowResolved.missingTests,
+        ...(rowResolved.blockingFailures.length ? { blockingFailures: rowResolved.blockingFailures } : {})
+      });
     }
 
     const rationale = row.original.status === "na"
@@ -938,7 +974,7 @@ function main(args) {
   }
 
   const identity = options["candidate-plan"]
-    ? resolveCandidateIdentity(options["candidate-plan"], DEFAULT_ROOT)
+    ? resolveCandidateIdentity(resolve(options["candidate-plan"]), DEFAULT_ROOT)
     : {
       candidate: options.candidate ?? execFileSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: DEFAULT_ROOT, encoding: "utf8" }).trim(),
       lockfileSha256: sha256Hex(readFileSync(resolve(DEFAULT_ROOT, "pnpm-lock.yaml"))),

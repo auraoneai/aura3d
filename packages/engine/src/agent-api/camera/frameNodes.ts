@@ -7,7 +7,7 @@
  */
 import type { AuraAssetRef, AuraModelNode, AuraNodeInput, AuraPrimitiveNode, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import { toSceneNode } from "../nodes/builder.js";
-import { createModelMatrix, shouldNormalizeModelNode } from "../sceneMath.js";
+import { createModelMatrix, shouldNormalizeModelNode } from "../sceneMathCore.js";
 import { boundsFromAsset } from "../SceneGroundingUtils.js";
 import { flattenSceneNodes } from "./sceneNodes.js";
 import type { AuraFrameBounds, AuraFramePoseOptions } from "./frameSubject.js";

@@ -6,8 +6,10 @@ import { bindRuntimeQualityDevice, ensureRuntimeQualityState } from "../../../pa
 import type { RenderDevice } from "../../../packages/rendering/src/RenderDevice";
 
 describe("WP23 runtime control precedence", () => {
-  it("retains the 6.0 default, validates the opt-in, and preserves trial locks", () => {
-    expect(normalizeCreateAppRendererOptions(undefined).runtimeQualityPolicy).toBe("p95");
+  it("defaults to p95-120 (opt-out), validates legacy/off overrides, and preserves trial locks", () => {
+    expect(normalizeCreateAppRendererOptions(undefined).runtimeQualityPolicy).toBe("p95-120");
+    expect(normalizeCreateAppRendererOptions({ runtimeQualityPolicy: "legacy" }).runtimeQualityPolicy).toBe("legacy");
+    expect(normalizeCreateAppRendererOptions({ runtimeQualityPolicy: "p95" }).runtimeQualityPolicy).toBe("p95");
     const options = { runtimeQualityPolicy: "p95-120" } as const;
     expect(normalizeCreateAppRendererOptions(options).runtimeQualityPolicy).toBe("p95-120");
     expect(parseQualityRendererOptions(options, "?aura3d-adaptive=0").adaptive).toBe(false);

@@ -139,7 +139,7 @@ export const SCENERY_VERTEX_WGSL = wgslStage([WGSL_CLIP, WGSL_POW, SKY_FN, FOG_F
   return out;
 }`);
 
-export const SCENERY_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
+export const SCENERY_FRAGMENT_WGSL = wgslStage([WGSL_POW, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vTone: vec3<f32>, @location(2) vGlow: f32, @location(3) vFog: vec4<f32>) -> @location(0) vec4<f32> {
   var N = normalize(cross(dpdx(vWorld), dpdy(vWorld)));
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -156,6 +156,7 @@ export const SCENERY_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   let rimCol = mix(${hexVec("#ff6474")}, ${hexVec("#4ec8ff")}, smoothstep(-14.0, 14.0, vWorld.x));
   var col = vTone * lit + rimCol * fres * 0.56 * (1.0 - vGlow) + vec3<f32>(spec);
   col = mix(col, vTone * (1.75 + 0.95 * fres), vGlow);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.42, 0.22, vGlow));
   return vec4<f32>(mix(col, vFog.rgb, vFog.a), 1.0);
 }`);
 
@@ -185,7 +186,7 @@ export const GLOW_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
   return vec4<f32>(vTone * vGlow * fade * aura.u_uGlow, 1.0);
 }`);
 
-export const CLOUD_FRAGMENT_WGSL = wgslStage([WGSL_POW, SKY_FN], /* wgsl */ `
+export const CLOUD_FRAGMENT_WGSL = wgslStage([WGSL_POW, SKY_FN, "#include <a3d_ssr>"], /* wgsl */ `
 fn h2(p0: vec2<f32>) -> f32 { var p = fract(p0 * vec2<f32>(123.34, 456.21)); p = p + dot(p, p + vec2<f32>(45.32)); return fract(p.x * p.y); }
 fn n2(p: vec2<f32>) -> f32 {
   let i = floor(p);
@@ -218,6 +219,7 @@ fn fbm(p0: vec2<f32>) -> f32 {
   let f = smoothstep(155.0, 380.0, dist);
   let fogDir = normalize(vec3<f32>(dir.x, 0.18, dir.z));
   let fogTint = mix(skyColor(fogDir) * 0.36, ${hexVec("#080c20")}, 0.76);
+  a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vWorld, 0.94);
   return vec4<f32>(mix(c, fogTint, f), 1.0);
 }`);
 
@@ -247,7 +249,7 @@ export const DECK_VERTEX_WGSL = wgslStage([WGSL_CLIP, WGSL_POW, SKY_FN, FOG_FN, 
   return out;
 }`);
 
-export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW], /* wgsl */ `
+export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -297,6 +299,7 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW], /* wgsl
   let spec = a3dPow(max(dot(N, H), 0.0), 84.0) * 0.7 * up * sun;
   let fres = 0.04 + 0.96 * a3dPow(1.0 - max(dot(N, V), 0.0), 4.2);
   var col = base * lit + conduitGlow + vRefl * (0.09 + 0.58 * fres) * up + vec3<f32>(0.94, 0.97, 1.0) * spec;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.52, mix(0.18, 0.48, seam), up));
   return vec4<f32>(mix(col, vFog.rgb, vFog.a), 1.0);
 }`);
 
@@ -326,7 +329,7 @@ export const plasmaOrbVertexWgsl = (withTone: boolean): string =>
   return out;
 }`);
 
-export const PLASMA_ORB_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
+export const PLASMA_ORB_FRAGMENT_WGSL = wgslStage([WGSL_POW, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -380,6 +383,8 @@ export const PLASMA_ORB_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   let over = max(peak - k, 0.0);
   let targetPeak = min(peak, k) + (1.0 - k) * (1.0 - exp(-over / (1.0 - k)));
   let rolled = col * (targetPeak / max(peak, 1e-4));
+  let eqMetal = eqBand * 0.85;
+  a3dWriteSsrMaterialPbr(N, vWorld, mix(0.09, 0.24, eqBand), eqMetal, mix(vec3<f32>(0.04), vec3<f32>(0.84, 0.90, 0.98), eqMetal));
   return vec4<f32>(rolled, 1.0);
 }`);
 

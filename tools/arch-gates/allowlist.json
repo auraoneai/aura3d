@@ -73,6 +73,20 @@
   },
   {
     "rule": "single-renderer",
+    "file": "packages/engine/src/agent-api/app/directWebGL2Kernel.ts",
+    "expires": "2027-06-30",
+    "reason": "6.1.3 WP-3 ultra-lean minimal WebGL2 direct-path boot kernel (7.23 KB gz) for effects:false basic cube parity (W3 <= 129 KB gz, 0 FBO/RB, 1 program, 2 shaders).",
+    "request": "Aura3DPRD-6.1.3 WP-3"
+  },
+  {
+    "rule": "glsl-location",
+    "file": "packages/engine/src/agent-api/app/directWebGL2Kernel.ts",
+    "expires": "2027-06-30",
+    "reason": "6.1.3 WP-3 self-contained minimal WebGL2 basic unlit shader pair keeps directWebGL2Kernel at 0 external imports.",
+    "request": "Aura3DPRD-6.1.3 WP-3"
+  },
+  {
+    "rule": "single-renderer",
     "file": "packages/rendering/src/effects/ResidentGPUParticleRenderer.ts",
     "expires": "2027-01-31",
     "reason": "resident GPU particle path creates its own webgpu context; owner migrates to RenderBackend | Re-dated 2026-11-03 to carry through the 5.0 release (agent, owner-delegated); tracked as 5.x debt in docs/project/status/known-limits.md.",

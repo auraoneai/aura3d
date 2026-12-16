@@ -246,6 +246,11 @@ async function readyForPlay(): Promise<void> {
   syncVisuals(1);
   const restoreResources = stageGameplayResources();
   try {
+    // Advance one small frame behind the loading veil so flipbook emitters (vfx-fb-*),
+    // warmup particle bursts, and the combo trail ribbon submit live quads before settle.
+    if (typeof app.stepAsync === "function") await app.stepAsync(1 / 60);
+    else app.step(1 / 60);
+    if (signal.aborted) return;
     await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
   } finally {
     if (!signal.aborted) restoreResources();

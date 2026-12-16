@@ -19,7 +19,7 @@ function variantOf<T extends string>(cue: T, count: number): T {
 }
 import { assets } from "./aura-assets.route";
 import { IMPACT_FX, warmImpactFx } from "./impact-fx";
-import { BANK_IDS, createTableSimulation } from "./gameplay/table";
+import { BANK_IDS, createTableSimulationAsync } from "./gameplay/table";
 import { VaultFlow, type VaultGameEvent } from "./gameplay/ball-flow";
 import { FlipperController } from "./gameplay/flippers";
 import { PlungerController } from "./gameplay/plunger";
@@ -120,7 +120,7 @@ interface VaultBreakersEvidence {
 }
 
 // --------------------------------------------------------------------- sim ---
-const sim = createTableSimulation();
+const sim = await createTableSimulationAsync();
 const flippers = new FlipperController(sim.flippers);
 const flow = new VaultFlow(flippers, sim);
 const frameClock = createVaultFrameClock(sim);

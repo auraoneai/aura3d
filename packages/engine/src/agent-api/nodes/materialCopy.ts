@@ -1,7 +1,9 @@
-import { certifyCompiledGraphMaterialSpec, isCertifiedGraphSpec } from "../materials/customSpec.js";
-import type { AuraMaterialSpec } from "./types.js";
+import type { AuraCustomMaterialSpec, AuraMaterialSpec } from "./types.js";
 
 const DEFAULTS = Symbol.for("aura3d.presetDefaults");
+export const MATERIAL_COPY_CERTIFY_KEY = Symbol.for("aura3d.material.copyCertify");
+
+type CopyCertifier = (source: AuraCustomMaterialSpec, copy: AuraCustomMaterialSpec) => void;
 
 /** Own value data, including uniform buffers. Resource handles retain their lifetime and identity. */
 function copyValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
@@ -16,8 +18,14 @@ function copyValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
   }
   const source = value as Record<string, unknown>;
   const proto = Object.getPrototypeOf(source);
-  if ((proto !== Object.prototype && proto !== null) || source.kind === "aura-texture-ref"
-    || source.kind === "aura-asset-ref" || typeof source.dispose === "function") return value;
+  if (
+    (proto !== Object.prototype && proto !== null) ||
+    source.kind === "aura-texture-ref" ||
+    source.kind === "aura-asset-ref" ||
+    typeof source.dispose === "function"
+  ) {
+    return value;
+  }
   const result = Object.create(proto) as Record<string, unknown>;
   seen.set(value, result);
   for (const [key, entry] of Object.entries(source)) {
@@ -30,12 +38,16 @@ function copyValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
 export function copyMaterialSpec(source: AuraMaterialSpec, changes: Partial<AuraMaterialSpec> = {}): AuraMaterialSpec {
   const merged = { ...source, ...changes };
   const result = copyValue(merged, new WeakMap()) as AuraMaterialSpec;
-  if (merged.custom && result.custom && isCertifiedGraphSpec(merged.custom)) {
-    certifyCompiledGraphMaterialSpec(result.custom);
+  if (merged.custom && result.custom) {
+    const certify = (globalThis as Record<symbol, CopyCertifier | undefined>)[MATERIAL_COPY_CERTIFY_KEY];
+    certify?.(merged.custom, result.custom);
   }
   const defaults = (source as { [DEFAULTS]?: ReadonlySet<string> })[DEFAULTS];
-  if (defaults) Object.defineProperty(result, DEFAULTS, {
-    value: new Set([...defaults].filter(key => !Object.prototype.hasOwnProperty.call(changes, key))), enumerable: true
-  });
+  if (defaults) {
+    Object.defineProperty(result, DEFAULTS, {
+      value: new Set([...defaults].filter((key) => !Object.prototype.hasOwnProperty.call(changes, key))),
+      enumerable: true
+    });
+  }
   return Object.freeze(result);
 }

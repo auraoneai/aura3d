@@ -1,4 +1,3 @@
-import { auraTextureRefTransform } from "../materials/textureBinding.js";
 import * as classic from "./shaders/classic.js";
 import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 // three.js r187 parity, step 8: the classic shading models and their texture slots.
@@ -13,10 +12,9 @@ import { toonInk, toonStyles, type ToonStyle } from "./shaders/toonStyle.js";
 // that an app may extend or replace, the counterpart of three's `onBeforeCompile`.
 
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialRimSpec, AuraMaterialSpec, AuraTextureRef } from "./types.js";
-import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
-import { auraTextureRefTexture } from "./texture.js";
+import { auraTextureRefTexture } from "../materials/textureBacking.js";
 import { WGSL_SUN_SHADOW } from "../materials/shadowSurface.js";
-import { parseAuraColor } from "../../contracts/sceneGraph.js";
+import { assertPureCustomMaterialSpec, auraTextureRefTransformPure, parsePureAuraColorLinear } from "../sceneMathCore.js";
 
 /**
  * A texture a classic material slot accepts: a live `texture.*` handle or a typed texture asset.
@@ -304,7 +302,7 @@ const HOOK_VERTEX_CHUNKS = ["position", "world"] as const;
 const HOOK_FRAGMENT_CHUNKS = ["color", "alpha", "normal", "lighting", "emissive", "output"] as const;
 
 const linearRgb = (color: AuraColor): [number, number, number] => {
-  const [r, g, b] = parseAuraColor(color);
+  const [r, g, b] = parsePureAuraColorLinear(color);
   return [r, g, b];
 };
 
@@ -1034,7 +1032,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const matcapMask = model === "matcap" && options.alphaMap?.kind === "aura-texture-ref" ? options.alphaMap : undefined;
   const alphaMap = slot("alphaMap", model === "matcap" ? "alphaMapTexture" : "clAlphaMap", false, matcapMask?.channel ?? 0);
   if (model === "matcap" && alphaMap) {
-    const transform = matcapMask && auraTextureRefTransform(matcapMask);
+    const transform = matcapMask && auraTextureRefTransformPure(matcapMask);
     uniforms.alphaMapTextureScale = { type: "vec2", value: transform?.scale ?? [1, 1] };
     uniforms.alphaMapTextureOffset = { type: "vec2", value: transform?.offset ?? [0, 0] };
     uniforms.alphaMapTextureRotation = { type: "f32", value: transform?.rotation ?? 0 };
@@ -1166,7 +1164,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     ...(plan.fog ? { fog: true } : {}),
     castShadow: true
   };
-  assertAuraCustomMaterialSpec(custom, owner);
+  assertPureCustomMaterialSpec(custom, owner);
   return { kind: "custom", custom, ...(plan.flat ? { flatShading: true } : {}) };
 }
 

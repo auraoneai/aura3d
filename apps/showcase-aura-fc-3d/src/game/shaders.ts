@@ -89,6 +89,7 @@ export function pitchTurfShaderSpec(opts: PitchTurfShaderOptions): CustomMateria
   const stripeWidth = (PITCH_HX * 2) / 10;
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -140,10 +141,11 @@ void main() {
   vec3 lit = base * (0.34 + 0.78 * ndotl) * bowlFalloff
            + floodCol * (spec + sheen * 0.48)
            + base * sheen * 0.55;
+  a3dWriteSsrMaterial(N, vWorld, rough);
   outColor = vec4(lit, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -172,6 +174,7 @@ void main() {
   let ndoth = max(dot(N, H), 0.0);
 
   let damp = clamp(aura.u_wetness * (0.62 + 0.38 * smoothstep(0.32, 0.78, macroNoise)), 0.0, 0.85);
+  let rough = mix(0.68, 0.31, damp);
   let spec = a3dPow(ndoth, mix(18.0, 68.0, damp)) * mix(0.05, 0.28, damp);
   let sheen = a3dPow(1.0 - ndotv, 3.6) * (0.14 + 0.22 * damp);
 
@@ -184,6 +187,7 @@ void main() {
           + aura.u_floodCol * (spec + sheen * 0.48)
           + base * sheen * 0.55;
   let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(N, vWorld, rough);
   return vec4<f32>(fogged, 1.0);
 }`);
 
@@ -397,6 +401,7 @@ struct LedVarying {
 }`);
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -424,10 +429,12 @@ void main() {
   float energy = clamp((ribbonA * 0.72 + ribbonB * 0.34 + goalWave) * segDivider, 0.0, 1.4);
   vec3 panel = mix(baseColor * 0.55, accentColor * (2.4 + goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
   vec3 housing = vec3(0.03, 0.045, 0.06);
+  float housingMetal = (1.0 - bezel) * 0.65;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.46, 0.18, bezel), housingMetal, mix(vec3(0.04), vec3(0.55), housingMetal));
   outColor = vec4(mix(housing, panel, bezel), 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH], /* wgsl */ `
+  const fragmentWgsl = wgslStage([WGSL_MATH, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -453,6 +460,8 @@ void main() {
   let energy = clamp((ribbonA * 0.72 + ribbonB * 0.34 + goalWave) * segDivider, 0.0, 1.4);
   let panel = mix(aura.u_baseColor * 0.55, aura.u_accentColor * (2.4 + aura.u_goalFlash * 0.9), clamp(energy, 0.0, 1.0)) * dotMask;
   let housing = vec3<f32>(0.03, 0.045, 0.06);
+  let housingMetal = (1.0 - bezel) * 0.65;
+  a3dWriteSsrMaterialPbr(N, vWorld, mix(0.46, 0.18, bezel), housingMetal, mix(vec3<f32>(0.04), vec3<f32>(0.55), housingMetal));
   return vec4<f32>(mix(housing, panel, bezel), 1.0);
 }`);
 

@@ -852,7 +852,12 @@ function stockSelectiveFeature(feature: ShaderFeature): boolean {
 const forwardFeatureMemo = new WeakMap<RenderDevice, WeakMap<RenderMaterial, { key: readonly unknown[]; features: ProgramFeatures }>>();
 
 export function sameForwardFeatureInputs(previous: readonly unknown[], current: readonly unknown[]): boolean {
-  return previous.length === current.length && current.every((value, index) => Object.is(value, previous[index]));
+  const len = previous.length;
+  if (len !== current.length) return false;
+  for (let i = 0; i < len; i += 1) {
+    if (!Object.is(previous[i], current[i])) return false;
+  }
+  return true;
 }
 
 /** Fall back for selectors that can observe arbitrary frame state or mutate draw resources. */
@@ -864,22 +869,33 @@ export function staticForwardFeatureInputs(
   if (device.kind !== "webgl2" || !stockSelectiveMaterial(material) || !isTrustedQrFlags(flags)
     || (input instanceof MaterialInstance && (Object.getPrototypeOf(input) !== MaterialInstance.prototype
       || input.getParameter !== MaterialInstance.prototype.getParameter))
-    || item.onBeforeRender || item.onAfterRender || item.skinning || item.morphTargets?.length
+    || item.onBeforeRender || item.onAfterRender
+    || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
     || item.instanceTransforms || item.instanceAttributes?.length || item.instanceColors || item.instanceEmissive
     || item.environmentCube || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
     || ADVANCED_LIGHTING_BINDING in item || PRD02_ITEM_PROBE_BINDINGS in item || PRD02_ITEM_IRRADIANCE_BINDINGS in item) return undefined;
   const features = shaderFeaturesFor(flags);
-  if (!features.every(feature => stockSelectiveFeature(feature) || isRegisteredStockStaticForwardFeature(feature)
-    || isStaticForwardShaderFeature(feature) || isOriginalPrd11InstanceEmissiveFeature(feature))) return undefined;
+  for (let i = 0; i < features.length; i += 1) {
+    const feature = features[i]!;
+    if (!(stockSelectiveFeature(feature) || isRegisteredStockStaticForwardFeature(feature)
+      || isStaticForwardShaderFeature(feature) || isOriginalPrd11InstanceEmissiveFeature(feature))) return undefined;
+  }
   const lobes = materialLobes(flags);
-  if (!lobes.every(isRegisteredStockPrd04Lobe)) return undefined;
+  for (let i = 0; i < lobes.length; i += 1) {
+    if (!isRegisteredStockPrd04Lobe(lobes[i]!)) return undefined;
+  }
   const wetness = readRegisteredPrd07WetnessState(frame);
   const bindings = (input ?? material).textureBindingsSnapshot();
+  let disposedBindings = 0;
+  for (let i = 0; i < bindings.length; i += 1) {
+    if (bindings[i]!.texture?.disposed === true) disposedBindings += 1;
+  }
   return [device.generation, flags, features, lobes, material, material.getFeatureRevision(),
     input instanceof MaterialInstance ? input.getFeatureOverrideRevision() : 0,
     surfaceEnvironment(item)?.texture?.dimension, surfaceProbeSH(item) !== undefined,
-    bindings.reduce((count, binding) => count + Number(binding.texture?.disposed === true), 0),
+    disposedBindings,
     material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
+    item.skinning !== undefined, item.skinning?.extraInfluences === true, item.skinning?.jointCount ?? 0,
     item.label?.startsWith("prd10.wind:") === true,
     velocityFramePrepared(item), isRegisteredPrd07ForwardFogActive(frame),
     wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0, outputAlphaPreserving(device),
@@ -1882,42 +1898,69 @@ export class ForwardPass extends BaseRenderPass {
       const flags = rendererQrFlags(context.device);
       if (!preflight && qrGeneratedProgramsOn(flags)) {
         const auraFrame = rendererAuraFrame(context.device, flags);
-        if ("viewport" in auraFrame) {
-          (auraFrame as { viewport: { width: number; height: number } }).viewport = { width: context.width, height: context.height };
-        }
         let hasSprites = false;
-        for (const item of this.options.items) {
-          if (item.material?.getParameter("u_spriteMode") === 1) {
+        const passItems = this.options.items;
+        for (let i = 0; i < passItems.length; i += 1) {
+          if (passItems[i]!.material?.getParameter("u_spriteMode") === 1) {
             hasSprites = true;
             break;
           }
         }
         const view = hasSprites
           ? (this.spriteFrameCamera = this.snapshotSpriteCamera()).view
-          : toMat4Uniform(this.options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix");
+          : toMat4Uniform(this.options.cameraViewMatrix ?? IDENTITY_MAT4_F32, "cameraViewMatrix");
         const projection = this.spriteFrameCamera
           ? this.spriteFrameCamera.projection
-          : toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix");
+          : toMat4Uniform(this.options.auraFrameCamera?.projectionMatrix ?? IDENTITY_MAT4_F32, "auraFrameCamera.projectionMatrix");
         const viewProjection = this.spriteFrameCamera
           ? this.spriteFrameCamera.viewProjection
-          : toMat4Uniform(this.options.cameraViewProjectionMatrix ?? identityMatrix(), "cameraViewProjectionMatrix");
-        auraFrame.update(
-          {
-            viewMatrix: view,
-            projectionMatrix: projection,
-            viewProjectionMatrix: viewProjection,
-            previousViewProjectionMatrix: this.options.auraFrameCamera?.previousViewProjectionMatrix
-              ? toMat4Uniform(this.options.auraFrameCamera.previousViewProjectionMatrix, "auraFrameCamera.previousViewProjectionMatrix")
-              : null,
-            near: this.options.auraFrameCamera?.near ?? 0.1,
-            far: this.options.auraFrameCamera?.far ?? 1000,
-            projection: this.options.auraFrameCamera?.projection ?? "perspective",
-            position: this.options.cameraPosition ?? [0, 0, 0]
-          },
-          this.options.timeSeconds ?? 0,
-          this.options.exposure ?? 1,
-          0
-        );
+          : toMat4Uniform(this.options.cameraViewProjectionMatrix ?? IDENTITY_MAT4_F32, "cameraViewProjectionMatrix");
+        const prevViewProjection = this.options.auraFrameCamera?.previousViewProjectionMatrix
+          ? toMat4Uniform(this.options.auraFrameCamera.previousViewProjectionMatrix, "auraFrameCamera.previousViewProjectionMatrix")
+          : null;
+        const near = this.options.auraFrameCamera?.near ?? 0.1;
+        const far = this.options.auraFrameCamera?.far ?? 1000;
+        const projectionKind = this.options.auraFrameCamera?.projection ?? "perspective";
+        const cameraPos = this.options.cameraPosition ?? ZERO_VEC3;
+        const timeSeconds = this.options.timeSeconds ?? 0;
+        const exposure = this.options.exposure ?? 1;
+        const passConsumesTime = forwardPassConsumesFrameTime(passItems, flags, this.options.frameContext);
+
+        if (!isAuraFrameUnchanged(
+          context.device, auraFrame, context.width, context.height,
+          view, projection, viewProjection, prevViewProjection,
+          near, far, projectionKind, cameraPos, timeSeconds, exposure, 0, passConsumesTime
+        )) {
+          if ("viewport" in auraFrame) {
+            const vp = (auraFrame as { viewport?: { width: number; height: number } }).viewport;
+            if (vp && typeof vp === "object" && !Object.isFrozen(vp)) {
+              vp.width = context.width;
+              vp.height = context.height;
+            } else {
+              (auraFrame as { viewport: { width: number; height: number } }).viewport = { width: context.width, height: context.height };
+            }
+          }
+          auraFrame.update(
+            {
+              viewMatrix: view,
+              projectionMatrix: projection,
+              viewProjectionMatrix: viewProjection,
+              previousViewProjectionMatrix: prevViewProjection,
+              near,
+              far,
+              projection: projectionKind,
+              position: cameraPos
+            },
+            timeSeconds,
+            exposure,
+            0
+          );
+          recordAuraFrameUpload(
+            context.device, auraFrame, context.width, context.height,
+            view, projection, viewProjection, prevViewProjection,
+            near, far, projectionKind, cameraPos, timeSeconds, exposure, 0
+          );
+        }
         // The device binds the AuraFrame block to point 0 at link time
         // (`uniformBlockBinding`), so one global buffer bind covers every
         // generated draw this frame.
@@ -1925,20 +1968,39 @@ export class ForwardPass extends BaseRenderPass {
       }
       // Until a backend can attest observer-safe batch execution, recover
       // logical members before sorting or running any per-draw callbacks.
-      for (const carrier of this.options.items) {
+      for (let i = 0; i < this.options.items.length; i += 1) {
+        const carrier = this.options.items[i]!;
         const members = batchMembersFor(carrier);
-        if (members && [carrier, ...members].some((item) => item.material && getBaseMaterial(item.material) instanceof DepthPreviewMaterial)) {
-          throw new RenderDeviceError("Depth preview does not support batched draws", "DEPTH_PREVIEW_BATCH_UNSUPPORTED", { label: carrier.label });
+        if (members) {
+          let hasDepthPreview = carrier.material !== undefined && getBaseMaterial(carrier.material) instanceof DepthPreviewMaterial;
+          if (!hasDepthPreview) {
+            for (let m = 0; m < members.length; m += 1) {
+              const member = members[m]!;
+              if (member.material && getBaseMaterial(member.material) instanceof DepthPreviewMaterial) {
+                hasDepthPreview = true;
+                break;
+              }
+            }
+          }
+          if (hasDepthPreview) {
+            throw new RenderDeviceError("Depth preview does not support batched draws", "DEPTH_PREVIEW_BATCH_UNSUPPORTED", { label: carrier.label });
+          }
         }
       }
       const logicalItems = expandLogicalBatchItems(this.options.items);
-      if (logicalItems.some(isEnginePackedBatchItem)) {
-        throw new RenderDeviceError("Packed draw rows require authenticated logical members", "PACKED_DRAW_PROVENANCE_UNAVAILABLE", {});
+      let allDrawable = true;
+      for (let i = 0; i < logicalItems.length; i += 1) {
+        const item = logicalItems[i]!;
+        if (isEnginePackedBatchItem(item)) {
+          throw new RenderDeviceError("Packed draw rows require authenticated logical members", "PACKED_DRAW_PROVENANCE_UNAVAILABLE", {});
+        }
+        if (this.options.materialClippingFor && isEngineBatchInstanceItem(item)) {
+          throw new RenderDeviceError("Per-member materialClippingFor is unavailable for batched instances", "BATCH_MATERIAL_CLIPPING_CALLBACK_UNSUPPORTED", {});
+        }
+        if (allDrawable && !hasDrawableInstances(item)) allDrawable = false;
       }
-      if (this.options.materialClippingFor && logicalItems.some(isEngineBatchInstanceItem)) {
-        throw new RenderDeviceError("Per-member materialClippingFor is unavailable for batched instances", "BATCH_MATERIAL_CLIPPING_CALLBACK_UNSUPPORTED", {});
-      }
-      const ordered = sortForwardRenderItems(logicalItems.filter(hasDrawableInstances), this.options.sortCameraPosition ?? this.options.cameraPosition, this.options.sorting);
+      const drawableItems = allDrawable ? logicalItems : logicalItems.filter(hasDrawableInstances);
+      const ordered = sortForwardRenderItems(drawableItems, this.options.sortCameraPosition ?? this.options.cameraPosition, this.options.sorting);
       // A single logical draw cannot reuse another draw's light pack.
       // Keep the uncached path in that case, including shader preflight.
       // Decide after expanding batch carriers and filtering empty instances.
@@ -3661,16 +3723,43 @@ export class ForwardPass extends BaseRenderPass {
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
     const options = this.options;
     const input = !item?.sceneGuide && !material.renderState.alphaHash && material.renderState.premultipliedAlpha === undefined
-      && !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.shadowMap && !options.selectiveBloom?.enabled && !options.weightedTransparency
+      && !materialOutputCode(material.renderState) && !isSsrTarget(device.getRenderTarget?.()) && !options.selectiveBloom?.enabled && !options.weightedTransparency
       && !this.clusteredLighting && !clipping?.groups.length && !photometric && !projected
       && !resolveContactShadowMask(this.contactMaskScope)
       && item?.material ? staticForwardFeatureInputs(device, item, flags, options.frameContext) : undefined;
     const outputHook = item?.sceneGuide ? undefined : item?.depthOutput ? depthOutputHook(item.depthOutput) : this.shaderLibrary.outputFeature(material.shaderKey, material.shaderVariant);
-    const key = input && [...input, outputHook, item?.depthOutput?.alphaCutoff, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
-      forwardFogMode(options.environmentFog), options.environmentLighting?.proceduralMap !== undefined,
-      options.environmentLighting?.environmentCubeMapTexture?.texture?.dimension,
-      options.environmentLighting?.environmentMapTexture?.texture !== undefined,
-      prd02IblEnvironmentAvailable(options.environmentLighting), ...(options.lights ?? []).map(light => light.kind)];
+    let key: unknown[] | undefined;
+    if (input) {
+      const shadowMap = options.shadowMap;
+      const selectedShadow = shadowMap && item
+        ? selectForwardShadowMap(shadowMap, item, options.cameraViewMatrix, options.cameraPosition)
+        : undefined;
+      const env = options.environmentLighting;
+      const lights = options.lights;
+      key = [...input, outputHook, item?.depthOutput?.alphaCutoff, tier, options.outputColorSpace, options.nativeDepthCoverage, options.backgroundCoverage,
+        forwardFogMode(options.environmentFog),
+        env?.proceduralMap !== undefined,
+        env?.environmentProbe !== undefined,
+        env?.environmentCubeMapTexture?.texture?.dimension,
+        env?.environmentMapTexture?.texture !== undefined,
+        prd02IblEnvironmentAvailable(env),
+        env?.environmentMapSpecularIntensity,
+        shadowMap !== undefined,
+        shadowMap?.cascades?.length ?? 0,
+        selectedShadow !== undefined && selectedShadow.strength === 0,
+        selectedShadow?.pcss !== undefined,
+        (shadowMap?.localShadows?.slots.size ?? 0) > 0,
+        shadowMap?.localShadows !== undefined && shadowMap.localShadows.strength === 0,
+        shadowMap?.localShadows?.rawTexture?.texture?.format === "rgba16f",
+        shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0,
+        shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0];
+      if (lights) {
+        for (let i = 0; i < lights.length; i += 1) {
+          const light = lights[i]!;
+          key.push(light.kind, light.castsShadow === true, (light as LocalShadowedLight).localShadowSlot !== undefined);
+        }
+      }
+    }
     const effective = item?.material;
     let memo = key && effective ? forwardFeatureMemo.get(device) : undefined;
     if (key && effective) {
@@ -3869,13 +3958,15 @@ export class ForwardPass extends BaseRenderPass {
 
   private beginFramePools(device: RenderDevice): void {
     const pool = ForwardPass.packetPoolFor(device);
-    if (pool.used.length > 0) {
-      pool.free.push(...pool.used);
-      pool.used = [];
+    const usedLen = pool.used.length;
+    if (usedLen > 0) {
+      for (let i = 0; i < usedLen; i += 1) pool.free.push(pool.used[i]!);
+      pool.used.length = 0;
     }
-    if (pool.normalUsed.length > 0) {
-      pool.normalFree.push(...pool.normalUsed);
-      pool.normalUsed = [];
+    const normalLen = pool.normalUsed.length;
+    if (normalLen > 0) {
+      for (let i = 0; i < normalLen; i += 1) pool.normalFree.push(pool.normalUsed[i]!);
+      pool.normalUsed.length = 0;
     }
     ForwardPass.instanceSlotAllocators.get(device)?.beginPass();
   }
@@ -5290,11 +5381,36 @@ function renderStateForItem(renderState: RenderState, item: RenderItem, usesGeom
 }
 
 /** Winding follows model × geometry for a non-instanced draw. */
+function determinant3x3FromMat4(m: ArrayLike<number>): number {
+  const m0 = m[0]!, m1 = m[1]!, m2 = m[2]!;
+  const m4 = m[4]!, m5 = m[5]!, m6 = m[6]!;
+  const m8 = m[8]!, m9 = m[9]!, m10 = m[10]!;
+  return m0 * (m5 * m10 - m6 * m9) - m4 * (m1 * m10 - m2 * m9) + m8 * (m1 * m6 - m2 * m5);
+}
+
 export function renderItemHasNegativeHandedness(item: RenderItem, usesGeometryMatrix: boolean): boolean {
-  const model = toMat4Values(item.modelMatrix ?? identityMatrix(), "modelMatrix", item.label);
-  const geometry = usesGeometryMatrix && item.geometryMatrix
-    ? toMat4Values(item.geometryMatrix, "geometryMatrix", item.label) : undefined;
-  return hasNegativeHandedness(geometry ? multiplyMat4(model, geometry) : model);
+  const rawModel = item.modelMatrix;
+  if (rawModel) {
+    if (rawModel.length !== 16 || !isFiniteArrayLike(rawModel)) {
+      toMat4Values(rawModel, "modelMatrix", item.label);
+    }
+  }
+  const rawGeometry = usesGeometryMatrix ? item.geometryMatrix : undefined;
+  if (rawGeometry) {
+    if (rawGeometry.length !== 16 || !isFiniteArrayLike(rawGeometry)) {
+      toMat4Values(rawGeometry, "geometryMatrix", item.label);
+    }
+  }
+  if (!rawModel && !rawGeometry) return false;
+  if (!rawGeometry) return determinant3x3FromMat4(rawModel!) < 0;
+  if (!rawModel) return determinant3x3FromMat4(rawGeometry) < 0;
+  if (rawModel[3] === 0 && rawModel[7] === 0 && rawModel[11] === 0 &&
+      rawGeometry[3] === 0 && rawGeometry[7] === 0 && rawGeometry[11] === 0) {
+    return determinant3x3FromMat4(rawModel) * determinant3x3FromMat4(rawGeometry) < 0;
+  }
+  const model = toMat4Values(rawModel, "modelMatrix", item.label);
+  const geometry = toMat4Values(rawGeometry, "geometryMatrix", item.label);
+  return hasNegativeHandedness(multiplyMat4(model, geometry));
 }
 
 export function instancedItemNeedsPerInstanceCullState(item: RenderItem, usesGeometryMatrix: boolean): boolean {
@@ -5684,15 +5800,7 @@ export function applyGeneratedEnvironmentMapUniforms(
     });
   }
   const name = cube ? "u_environmentCubeMap" : "u_environmentMap";
-  uniforms.set(name, new TextureBinding({
-    name,
-    texture: binding.texture,
-    sampler: binding.sampler,
-    required: true,
-    ready: binding.ready,
-    expectedColorSpace: binding.expectedColorSpace,
-    expectedDimension: dimension
-  }));
+  uniforms.set(name, cachedGeneratedEnvironmentBinding(binding, name, dimension));
   // Generated sampled shaders consume a single combined multiplier. Frozen
   // shaders and the probe path multiply by the material gain separately.
   const gain = item.material?.getParameter?.("u_materialEnvironmentIntensity");
@@ -5894,19 +6002,36 @@ export function applyPrd02EnvironmentUniforms(
       knobSpecular
     });
   }
-  const packed = packA3DEnvironmentUniforms({
-    probe,
-    ...(env ? prd02AmbientAndHemisphere(env) : {}),
-    // EnvironmentLightingOptions rotation is in turns (indirect_default);
-    // the PRD-02 chunk's u_envRotation is radians.
-    rotation: (env?.environmentMapRotation ?? 0) * Math.PI * 2,
-    orientation: env?.environmentOrientation,
-    blend: env?.environmentProbeBlend,
-    localCube: probe !== sceneProbe,
-    diffuseIntensity: knobDiffuse * materialMultiplier,
-    specularIntensity: knobSpecular * materialMultiplier
-  });
-  for (const [name, value] of packed.uniforms) uniforms.set(name, value);
+  const diffuseIntensity = knobDiffuse * materialMultiplier;
+  const specularIntensity = knobSpecular * materialMultiplier;
+  const rotation = (env?.environmentMapRotation ?? 0) * Math.PI * 2;
+  const localCube = probe !== sceneProbe;
+  const cachedEntries = !localCube && env === environment && env
+    ? lookupPrd02EnvironmentCache(env, probe, rotation, diffuseIntensity, specularIntensity)
+    : undefined;
+  if (cachedEntries) {
+    for (let i = 0; i < cachedEntries.length; i += 1) {
+      const entry = cachedEntries[i]!;
+      uniforms.set(entry[0], entry[1]);
+    }
+  } else {
+    const packed = packA3DEnvironmentUniforms({
+      probe,
+      ...(env ? prd02AmbientAndHemisphere(env) : {}),
+      // EnvironmentLightingOptions rotation is in turns (indirect_default);
+      // the PRD-02 chunk's u_envRotation is radians.
+      rotation,
+      orientation: env?.environmentOrientation,
+      blend: env?.environmentProbeBlend,
+      localCube,
+      diffuseIntensity,
+      specularIntensity
+    });
+    if (!localCube && env === environment && env) {
+      storePrd02EnvironmentCache(env, probe, rotation, diffuseIntensity, specularIntensity, packed.uniforms);
+    }
+    for (const [name, value] of packed.uniforms) uniforms.set(name, value);
+  }
   // The chunk declares `u_envDfgLut` (its own split-sum entry, unused by the
   // stage-2b call body, which routes through the r185 multiscatter helpers);
   // bind the renderer DFG LUT so the sampler never reads a stale unit.
@@ -6241,12 +6366,14 @@ function applyEnvironmentBrdfLutUniforms(
   uniforms.set("u_environmentBrdfLutEnabled", 1);
 }
 
+const EMPTY_ENV_BRDF_LUT_BINDING = new TextureBinding({ name: "u_environmentBrdfLutTexture", required: false });
+
 function clearEnvironmentBrdfLutUniforms(
   shader: RenderShaderProgram,
   uniforms: Map<string, UniformValue>
 ): void {
   if (shader.reflection.uniforms.has("u_environmentBrdfLutTexture")) {
-    uniforms.set("u_environmentBrdfLutTexture", new TextureBinding({ name: "u_environmentBrdfLutTexture", required: false }));
+    uniforms.set("u_environmentBrdfLutTexture", EMPTY_ENV_BRDF_LUT_BINDING);
   }
   if (shader.reflection.uniforms.has("u_environmentBrdfLutEnabled")) {
     uniforms.set("u_environmentBrdfLutEnabled", 0);
@@ -6264,6 +6391,10 @@ function toEnvironmentColor(value: readonly number[], field: string, label?: str
   return value;
 }
 
+const DEFAULT_CAMERA_POSITION_VEC3 = new Float32Array([0, 0, 1]);
+let lastCamPosX = NaN, lastCamPosY = NaN, lastCamPosZ = NaN;
+let lastCamPosVec3: Float32Array = DEFAULT_CAMERA_POSITION_VEC3;
+
 function applyCameraUniforms(
   cameraPosition: readonly [number, number, number] | undefined,
   item: RenderItem,
@@ -6271,14 +6402,22 @@ function applyCameraUniforms(
   uniforms: Map<string, UniformValue>
 ): void {
   if (!shader.reflection.uniforms.has("u_cameraPosition")) return;
-  const position = cameraPosition ?? [0, 0, 1];
-  if (position.length !== 3 || position.some((value) => !Number.isFinite(value))) {
+  if (!cameraPosition) {
+    uniforms.set("u_cameraPosition", DEFAULT_CAMERA_POSITION_VEC3);
+    return;
+  }
+  const x = cameraPosition[0], y = cameraPosition[1], z = cameraPosition[2];
+  if (cameraPosition.length !== 3 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
     throw new RenderDeviceError("Forward pass camera position must be a finite vec3", "FORWARD_CAMERA_CONTRACT", {
       label: item.label,
-      cameraPosition: [...position]
+      cameraPosition: [...cameraPosition]
     });
   }
-  uniforms.set("u_cameraPosition", [...position]);
+  if (x !== lastCamPosX || y !== lastCamPosY || z !== lastCamPosZ) {
+    lastCamPosX = x; lastCamPosY = y; lastCamPosZ = z;
+    lastCamPosVec3 = new Float32Array([x, y, z]);
+  }
+  uniforms.set("u_cameraPosition", lastCamPosVec3);
 }
 
 function applyAlphaCutoffUniform(
@@ -6405,20 +6544,31 @@ function applyCustomShaderFrameUniforms(
     uniforms.set("u_time", options.timeSeconds ?? 0);
   }
   if (reflected.has("u_resolution") && !uniforms.has("u_resolution")) {
-    uniforms.set("u_resolution", [Math.max(1, frameWidth), Math.max(1, frameHeight)]);
+    const rw = Math.max(1, frameWidth);
+    const rh = Math.max(1, frameHeight);
+    if (rw !== lastCustomResW || rh !== lastCustomResH) {
+      lastCustomResW = rw; lastCustomResH = rh;
+      lastCustomResVec2 = new Float32Array([rw, rh]);
+    }
+    uniforms.set("u_resolution", lastCustomResVec2);
   }
   if (reflected.has("u_viewMatrix") && !uniforms.has("u_viewMatrix")) {
-    uniforms.set("u_viewMatrix", toMat4Uniform(options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix ?? identityMatrix(), "cameraViewMatrix"));
+    uniforms.set("u_viewMatrix", toMat4Uniform(options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix ?? IDENTITY_MAT4_F32, "cameraViewMatrix"));
   }
   if (reflected.has("u_a3dSunDirection") && !uniforms.has("u_a3dSunDirection")) {
     // `#include <a3d_shadow>` and the GU47 sun built-ins: direction from the surface toward the sun (the shadow-casting
     // directional light, else the first directional light; straight up when the scene has none).
-    const d = customShaderSun(options.lights)?.direction ?? [0, -1, 0];
+    const d = customShaderSun(options.lights)?.direction ?? DEFAULT_SUN_DIRECTION_VEC3;
     const length = Math.hypot(d[0], d[1], d[2]) || 1;
-    uniforms.set("u_a3dSunDirection", [-d[0] / length, -d[1] / length, -d[2] / length]);
+    const sx = -d[0] / length, sy = -d[1] / length, sz = -d[2] / length;
+    if (sx !== lastCustomSunX || sy !== lastCustomSunY || sz !== lastCustomSunZ) {
+      lastCustomSunX = sx; lastCustomSunY = sy; lastCustomSunZ = sz;
+      lastCustomSunVec3 = new Float32Array([sx, sy, sz]);
+    }
+    uniforms.set("u_a3dSunDirection", lastCustomSunVec3);
   }
   if (reflected.has("u_projectionMatrix") && !uniforms.has("u_projectionMatrix")) {
-    uniforms.set("u_projectionMatrix", toMat4Uniform(options.customFrameCamera?.projectionMatrix ?? options.auraFrameCamera?.projectionMatrix ?? identityMatrix(), "auraFrameCamera.projectionMatrix"));
+    uniforms.set("u_projectionMatrix", toMat4Uniform(options.customFrameCamera?.projectionMatrix ?? options.auraFrameCamera?.projectionMatrix ?? IDENTITY_MAT4_F32, "auraFrameCamera.projectionMatrix"));
   }
   // GU47 E-D: `instanceMatrix` / `instanceColor` read identity / white on a non-instanced draw (the instanced path sets 1).
   if (reflected.has("u_a3dInstancing") && !uniforms.has("u_a3dInstancing")) uniforms.set("u_a3dInstancing", 0);
@@ -6592,6 +6742,354 @@ function toMat4Values(value: ArrayLike<number>, field: string, label?: string): 
   return mat4FromArrayLike(value, 0);
 }
 
+const IDENTITY_MAT4_F32 = new Float32Array([
+  1, 0, 0, 0,
+  0, 1, 0, 0,
+  0, 0, 1, 0,
+  0, 0, 0, 1
+]);
+const ZERO_VEC3: readonly [number, number, number] = Object.freeze([0, 0, 0]);
+const DEFAULT_SUN_DIRECTION_VEC3: readonly [number, number, number] = Object.freeze([0, -1, 0]);
+let lastCustomResW = NaN, lastCustomResH = NaN;
+let lastCustomResVec2 = new Float32Array([1, 1]);
+let lastCustomSunX = NaN, lastCustomSunY = NaN, lastCustomSunZ = NaN;
+let lastCustomSunVec3 = new Float32Array([0, 1, 0]);
+
+interface AuraFrameUploadSnapshot {
+  generation: number | undefined;
+  buffer: RenderBuffer | null;
+  updateFn: unknown;
+  width: number;
+  height: number;
+  near: number;
+  far: number;
+  projectionKind: "perspective" | "orthographic";
+  timeSeconds: number;
+  exposure: number;
+  flags: number;
+  hasPrev: boolean;
+  pos0: number;
+  pos1: number;
+  pos2: number;
+  readonly view: Float32Array;
+  readonly projection: Float32Array;
+  readonly viewProjection: Float32Array;
+  readonly prevViewProjection: Float32Array;
+}
+
+const auraFrameUploadSnapshots = new WeakMap<RenderDevice, WeakMap<object, AuraFrameUploadSnapshot>>();
+
+function sameFloat32Mat4(a: Float32Array, b: Float32Array): boolean {
+  for (let i = 0; i < 16; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function forwardPassConsumesFrameTime(
+  items: readonly RenderItem[],
+  flags: QrFlags,
+  frame: FrameContributorContext | undefined
+): boolean {
+  const wetness = readRegisteredPrd07WetnessState(frame);
+  if (wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0) return true;
+  const features = shaderFeaturesFor(flags);
+  for (let i = 0; i < features.length; i += 1) {
+    const feature = features[i]!;
+    if (!(stockSelectiveFeature(feature) || isRegisteredStockStaticForwardFeature(feature)
+      || isStaticForwardShaderFeature(feature) || isOriginalPrd11InstanceEmissiveFeature(feature))) {
+      return true;
+    }
+  }
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]!;
+    if (item.label?.startsWith("prd10.wind:") || item.label?.startsWith("prd10.caustics:")) return true;
+    const mat = item.material;
+    if (!mat) continue;
+    const base = mat instanceof MaterialInstance ? mat.baseMaterial : mat;
+    if (!stockSelectiveMaterial(base)) return true;
+  }
+  return false;
+}
+
+function isAuraFrameUnchanged(
+  device: RenderDevice,
+  auraFrame: { readonly buffer?: RenderBuffer | null; readonly update?: unknown },
+  width: number,
+  height: number,
+  view: Float32Array,
+  projection: Float32Array,
+  viewProjection: Float32Array,
+  prevViewProjection: Float32Array | null,
+  near: number,
+  far: number,
+  projectionKind: "perspective" | "orthographic",
+  position: readonly [number, number, number],
+  timeSeconds: number,
+  exposure: number,
+  flags: number,
+  checkTime: boolean
+): boolean {
+  const buffer = auraFrame.buffer ?? null;
+  if (!buffer || buffer.disposed) return false;
+  const cached = auraFrameUploadSnapshots.get(device)?.get(auraFrame);
+  if (!cached) return false;
+  const hasPrev = prevViewProjection !== null;
+  return (
+    cached.generation === device.generation &&
+    cached.buffer === buffer &&
+    cached.updateFn === auraFrame.update &&
+    cached.width === width &&
+    cached.height === height &&
+    cached.near === Math.fround(near) &&
+    cached.far === Math.fround(far) &&
+    cached.projectionKind === projectionKind &&
+    (!checkTime || cached.timeSeconds === Math.fround(timeSeconds)) &&
+    cached.exposure === Math.fround(exposure) &&
+    cached.flags === flags &&
+    cached.hasPrev === hasPrev &&
+    cached.pos0 === Math.fround(position[0]) &&
+    cached.pos1 === Math.fround(position[1]) &&
+    cached.pos2 === Math.fround(position[2]) &&
+    sameFloat32Mat4(cached.view, view) &&
+    sameFloat32Mat4(cached.projection, projection) &&
+    sameFloat32Mat4(cached.viewProjection, viewProjection) &&
+    (!hasPrev || sameFloat32Mat4(cached.prevViewProjection, prevViewProjection!))
+  );
+}
+
+function recordAuraFrameUpload(
+  device: RenderDevice,
+  auraFrame: { readonly buffer?: RenderBuffer | null; readonly update?: unknown },
+  width: number,
+  height: number,
+  view: Float32Array,
+  projection: Float32Array,
+  viewProjection: Float32Array,
+  prevViewProjection: Float32Array | null,
+  near: number,
+  far: number,
+  projectionKind: "perspective" | "orthographic",
+  position: readonly [number, number, number],
+  timeSeconds: number,
+  exposure: number,
+  flags: number
+): void {
+  const buffer = auraFrame.buffer ?? null;
+  if (!buffer || buffer.disposed) return;
+  let perDevice = auraFrameUploadSnapshots.get(device);
+  if (!perDevice) {
+    perDevice = new WeakMap();
+    auraFrameUploadSnapshots.set(device, perDevice);
+  }
+  let cached = perDevice.get(auraFrame);
+  if (!cached) {
+    cached = {
+      generation: device.generation,
+      buffer,
+      updateFn: auraFrame.update,
+      width,
+      height,
+      near: Math.fround(near),
+      far: Math.fround(far),
+      projectionKind,
+      timeSeconds: Math.fround(timeSeconds),
+      exposure: Math.fround(exposure),
+      flags,
+      hasPrev: prevViewProjection !== null,
+      pos0: Math.fround(position[0]),
+      pos1: Math.fround(position[1]),
+      pos2: Math.fround(position[2]),
+      view: new Float32Array(16),
+      projection: new Float32Array(16),
+      viewProjection: new Float32Array(16),
+      prevViewProjection: new Float32Array(16)
+    };
+    perDevice.set(auraFrame, cached);
+  } else {
+    cached.generation = device.generation;
+    cached.buffer = buffer;
+    cached.updateFn = auraFrame.update;
+    cached.width = width;
+    cached.height = height;
+    cached.near = Math.fround(near);
+    cached.far = Math.fround(far);
+    cached.projectionKind = projectionKind;
+    cached.timeSeconds = Math.fround(timeSeconds);
+    cached.exposure = Math.fround(exposure);
+    cached.flags = flags;
+    cached.hasPrev = prevViewProjection !== null;
+    cached.pos0 = Math.fround(position[0]);
+    cached.pos1 = Math.fround(position[1]);
+    cached.pos2 = Math.fround(position[2]);
+  }
+  cached.view.set(view);
+  cached.projection.set(projection);
+  cached.viewProjection.set(viewProjection);
+  if (prevViewProjection) cached.prevViewProjection.set(prevViewProjection);
+}
+
+const generatedEnvBindingCache = new WeakMap<TextureBinding, {
+  readonly name: string;
+  readonly texture: TextureBinding["texture"];
+  readonly sampler: TextureBinding["sampler"];
+  readonly ready: boolean;
+  readonly expectedColorSpace: TextureBinding["expectedColorSpace"];
+  readonly expectedDimension: "2d" | "cube";
+  readonly wrapped: TextureBinding;
+}>();
+
+function cachedGeneratedEnvironmentBinding(
+  binding: TextureBinding,
+  name: string,
+  dimension: "2d" | "cube"
+): TextureBinding {
+  const cached = generatedEnvBindingCache.get(binding);
+  if (
+    cached &&
+    cached.name === name &&
+    cached.texture === binding.texture &&
+    cached.sampler === binding.sampler &&
+    cached.ready === binding.ready &&
+    cached.expectedColorSpace === binding.expectedColorSpace &&
+    cached.expectedDimension === dimension
+  ) {
+    return cached.wrapped;
+  }
+  const wrapped = new TextureBinding({
+    name,
+    texture: binding.texture,
+    sampler: binding.sampler,
+    required: true,
+    ready: binding.ready,
+    expectedColorSpace: binding.expectedColorSpace,
+    expectedDimension: dimension
+  });
+  generatedEnvBindingCache.set(binding, {
+    name,
+    texture: binding.texture,
+    sampler: binding.sampler,
+    ready: binding.ready,
+    expectedColorSpace: binding.expectedColorSpace,
+    expectedDimension: dimension,
+    wrapped
+  });
+  return wrapped;
+}
+
+interface Prd02EnvironmentPackCacheEntry {
+  readonly probe: unknown;
+  readonly probeCube: unknown;
+  readonly probeMipCount: unknown;
+  readonly probeSh9: unknown;
+  readonly intensity: number | undefined;
+  readonly color0: number | undefined;
+  readonly color1: number | undefined;
+  readonly color2: number | undefined;
+  readonly hemiSky0: number | undefined;
+  readonly hemiSky1: number | undefined;
+  readonly hemiSky2: number | undefined;
+  readonly hemiGround0: number | undefined;
+  readonly hemiGround1: number | undefined;
+  readonly hemiGround2: number | undefined;
+  readonly hemiDir0: number | undefined;
+  readonly hemiDir1: number | undefined;
+  readonly hemiDir2: number | undefined;
+  readonly hemiProbeSh: unknown;
+  readonly ambientRef: unknown;
+  readonly orientationRef: unknown;
+  readonly blendRef: unknown;
+  readonly rotation: number;
+  readonly diffuseIntensity: number;
+  readonly specularIntensity: number;
+  readonly entries: readonly (readonly [string, UniformValue])[];
+}
+
+const prd02EnvironmentPackCache = new WeakMap<EnvironmentLightingOptions, Prd02EnvironmentPackCacheEntry>();
+
+function lookupPrd02EnvironmentCache(
+  env: EnvironmentLightingOptions,
+  probe: { readonly specularCube?: unknown; readonly mipCount?: unknown; readonly sh9?: unknown } | null,
+  rotation: number,
+  diffuseIntensity: number,
+  specularIntensity: number
+): readonly (readonly [string, UniformValue])[] | undefined {
+  const cached = prd02EnvironmentPackCache.get(env);
+  if (!cached) return undefined;
+  const color = env.color;
+  const hemi = env.hemisphere;
+  if (
+    cached.probe === probe &&
+    cached.probeCube === probe?.specularCube &&
+    cached.probeMipCount === probe?.mipCount &&
+    cached.probeSh9 === probe?.sh9 &&
+    cached.intensity === env.intensity &&
+    cached.color0 === color?.[0] &&
+    cached.color1 === color?.[1] &&
+    cached.color2 === color?.[2] &&
+    cached.hemiSky0 === hemi?.sky?.[0] &&
+    cached.hemiSky1 === hemi?.sky?.[1] &&
+    cached.hemiSky2 === hemi?.sky?.[2] &&
+    cached.hemiGround0 === hemi?.ground?.[0] &&
+    cached.hemiGround1 === hemi?.ground?.[1] &&
+    cached.hemiGround2 === hemi?.ground?.[2] &&
+    cached.hemiDir0 === hemi?.direction?.[0] &&
+    cached.hemiDir1 === hemi?.direction?.[1] &&
+    cached.hemiDir2 === hemi?.direction?.[2] &&
+    cached.hemiProbeSh === (hemi as { readonly probeSH?: unknown } | undefined)?.probeSH &&
+    cached.ambientRef === (env as { readonly ambient?: unknown }).ambient &&
+    cached.orientationRef === env.environmentOrientation &&
+    cached.blendRef === env.environmentProbeBlend &&
+    cached.rotation === rotation &&
+    cached.diffuseIntensity === diffuseIntensity &&
+    cached.specularIntensity === specularIntensity
+  ) {
+    return cached.entries;
+  }
+  return undefined;
+}
+
+function storePrd02EnvironmentCache(
+  env: EnvironmentLightingOptions,
+  probe: { readonly specularCube?: unknown; readonly mipCount?: unknown; readonly sh9?: unknown } | null,
+  rotation: number,
+  diffuseIntensity: number,
+  specularIntensity: number,
+  uniformsMap: ReadonlyMap<string, UniformValue>
+): void {
+  const entries: [string, UniformValue][] = [];
+  for (const [name, value] of uniformsMap) entries.push([name, value]);
+  const color = env.color;
+  const hemi = env.hemisphere;
+  prd02EnvironmentPackCache.set(env, {
+    probe,
+    probeCube: probe?.specularCube,
+    probeMipCount: probe?.mipCount,
+    probeSh9: probe?.sh9,
+    intensity: env.intensity,
+    color0: color?.[0],
+    color1: color?.[1],
+    color2: color?.[2],
+    hemiSky0: hemi?.sky?.[0],
+    hemiSky1: hemi?.sky?.[1],
+    hemiSky2: hemi?.sky?.[2],
+    hemiGround0: hemi?.ground?.[0],
+    hemiGround1: hemi?.ground?.[1],
+    hemiGround2: hemi?.ground?.[2],
+    hemiDir0: hemi?.direction?.[0],
+    hemiDir1: hemi?.direction?.[1],
+    hemiDir2: hemi?.direction?.[2],
+    hemiProbeSh: (hemi as { readonly probeSH?: unknown } | undefined)?.probeSH,
+    ambientRef: (env as { readonly ambient?: unknown }).ambient,
+    orientationRef: env.environmentOrientation,
+    blendRef: env.environmentProbeBlend,
+    rotation,
+    diffuseIntensity,
+    specularIntensity,
+    entries
+  });
+}
+
 export function identityMatrix(): readonly number[] {
   return [
     1, 0, 0, 0,
@@ -6610,6 +7108,7 @@ export function sortForwardRenderItems(
   cameraPosition: readonly [number, number, number] | undefined,
   sorting?: RenderQueueSortOptionsFor<RenderItem>
 ): readonly RenderItem[] {
+  if (items.length <= 1) return items;
   return sortRenderQueueItems(items.map((item) => {
     const queue = blendQueueForState(getBaseMaterial(item.material ?? new UnlitMaterial()).renderState);
     return {

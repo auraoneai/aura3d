@@ -108,8 +108,8 @@ describe("provider-neutral scene helpers", () => {
       expect(particles.diagnostics(fountain)).toMatchObject({ effectCount: 3, totalParticles: 920 });
       expect(worldLoaded).not.toHaveBeenCalled();
 
-      // Confirm the mock intercepts the actual legacy route.
-      await expect(import("../../../packages/engine/src/agent-api/app/createAuraApp.js")).rejects.toThrow();
+      // Confirm the mock intercepts the actual legacy physics route (createAuraApp itself stays physics-free in 6.1.3 WP-3).
+      await expect(import("../../../packages/engine/src/public/legacy-physics-access.js")).rejects.toThrow();
       expect(worldLoaded).toHaveBeenCalledOnce();
     } finally {
       vi.doUnmock("@aura3d/physics/world");

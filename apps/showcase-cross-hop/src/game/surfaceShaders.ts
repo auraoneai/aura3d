@@ -51,9 +51,9 @@ struct InstancedSurfaceVarying {
   return out;
 }`);
 
-/** Single-mesh animated water surface spec re-exported for river basins & previews. */
+/** Single-mesh animated water surface spec re-exported for river basins & previews (`#include <a3d_ssr>`). */
 export function basinWaterMaterial(options: DualAnimatedWaterOptions = {}) {
-  return material.custom(dualAnimatedWaterSpec({
+  const base = dualAnimatedWaterSpec({
     deepColor: [0.05, 0.24, 0.42],
     shallowColor: [0.14, 0.56, 0.72],
     foamColor: [0.92, 0.97, 1.0],
@@ -62,7 +62,24 @@ export function basinWaterMaterial(options: DualAnimatedWaterOptions = {}) {
     waveSpeed: 1.35,
     opacity: 1,
     ...options
-  }));
+  });
+  const glslFragment = `#include <a3d_ssr>\n${base.glsl.fragment.replace(
+    "outColor = vec4(col, opacity);",
+    "a3dWriteSsrMaterial(N, vWorld, mix(0.06, 0.38, foam), 0.0, vec3(0.02));\n  outColor = vec4(col, opacity);"
+  )}`;
+  const wgslFragment = base.wgsl?.fragment
+    ? base.wgsl.fragment
+      .replace("/* @aura3d-bindings */", "/* @aura3d-bindings */\n#include <a3d_ssr>")
+      .replace(
+        "return vec4<f32>(fogged, aura.u_opacity);",
+        "a3dWriteSsrMaterialPbr(N, vWorld, mix(0.06, 0.38, foam), 0.0, vec3<f32>(0.02));\n  return vec4<f32>(fogged, aura.u_opacity);"
+      )
+    : undefined;
+  return material.custom({
+    ...base,
+    glsl: { ...base.glsl, fragment: glslFragment },
+    ...(base.wgsl && wgslFragment ? { wgsl: { ...base.wgsl, fragment: wgslFragment } } : {})
+  });
 }
 
 /**
@@ -82,6 +99,7 @@ export function riverWaterMaterial() {
   });
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vWorld;
 in vec3 vLocal;
 in vec4 vInstColor;
@@ -121,10 +139,11 @@ void main() {
   vec3 body = mix(deep, shallow, clamp(crest * 0.68 + fresnel * 0.46, 0.0, 1.0));
   body += shallow * (caustics * 0.34);
   vec3 col = mix(body, foamColor, foam * 0.66) + foamColor * spec + vec3(0.46, 0.68, 0.92) * (fresnel * 0.38);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.06, 0.42, foam), 0.0, vec3(0.02));
   outColor = vec4(col, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragmentWgsl = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vWorld: vec3<f32>,
   @location(1) vLocal: vec3<f32>,
@@ -154,6 +173,7 @@ void main() {
   body = body + shallow * (caustics * 0.34);
   let col = mix(body, aura.u_foamColor, foam * 0.66) + aura.u_foamColor * spec + vec3<f32>(0.46, 0.68, 0.92) * (fresnel * 0.38);
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterialPbr(N, vWorld, mix(0.06, 0.42, foam), 0.0, vec3<f32>(0.02));
   return vec4<f32>(fogged, 1.0);
 }`);
 
@@ -171,6 +191,7 @@ void main() {
  */
 export function lavaMagmaMaterial() {
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vWorld;
 in vec3 vLocal;
 in vec4 vInstColor;
@@ -200,10 +221,11 @@ void main() {
   vec3 ember = max(vInstColor.rgb, magmaColor);
   vec3 col = mix(crustColor, ember, smoothstep(0.18, 0.68, heat));
   col = mix(col, hotCore, smoothstep(0.72, 0.98, heat));
+  a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vWorld, mix(0.84, 0.22, smoothstep(0.3, 0.85, heat)));
   outColor = vec4(col, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragmentWgsl = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vWorld: vec3<f32>,
   @location(1) vLocal: vec3<f32>,
@@ -223,6 +245,7 @@ void main() {
   var col = mix(aura.u_crustColor, ember, smoothstep(0.18, 0.68, heat));
   col = mix(col, hotCore, smoothstep(0.72, 0.98, heat));
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vWorld, mix(0.84, 0.22, smoothstep(0.3, 0.85, heat)));
   return vec4<f32>(fogged, 1.0);
 }`);
 

@@ -14,6 +14,7 @@ import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, reso
 import { explicitMountQualityTier, resolveMountQuality } from "../compiler/renderer.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
 import { groups, withFrameFlattenMemo } from "../nodes/groups.js";
+import { createRetainedSceneCache } from "../compiler/retainedScene.js";
 import { sceneConsumesClock } from "./timeConsumers.js";
 import { declaresWebGLContent, productionRenderErrorMessage } from "../compiler/observations.js";
 import { normalizeCreateAppRendererOptions, parseQualityRendererOptions } from "./rendererOptions.js";
@@ -248,11 +249,26 @@ export async function startProductionRender(
     (renderer.auraRenderer as { readonly device?: { counters?: () => { readonly programCompiles?: number } } } | undefined)?.device;
   const runtimeQualityState = runtimeGovernor ? ensureRuntimeQualityState(canvas) : undefined;
   const governorNotOffered = { total: 0, pendingOrStepCadence: 0, notPresented: 0, pausedOrHidden: 0 };
+  // Ping-pong two preallocated eligibleCosts bags so steady frames allocate zero objects.
+  const eligibleCostsA: Record<string, boolean> = {};
+  const eligibleCostsB: Record<string, boolean> = {};
+  let useEligibleCostsA = true;
   if (runtimeQualityState) {
-    if (policy === "p95-120") runtimeQualityState.eligibleCosts = {};
+    if (policy === "p95-120") runtimeQualityState.eligibleCosts = eligibleCostsA;
     bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
     runtimeQualityState.stats = () => ({ ...runtimeGovernor!.stats, notOffered: governorNotOffered.total, notOfferedPending: governorNotOffered.pendingOrStepCadence, notOfferedUnpresented: governorNotOffered.notPresented, notOfferedPaused: governorNotOffered.pausedOrHidden });
   }
+  const frameLoopRetainedCache = createRetainedSceneCache();
+  const isDomLabelNode = (node: import("../nodes/types.js").AuraSceneNode): node is AuraLabelNode => node.kind === "label";
+  const isAccessibleDomLabelNode = (node: import("../nodes/types.js").AuraSceneNode): boolean =>
+    node.kind === "label" && node.label === "hud";
+  const isSdfTextNode = (node: import("../nodes/types.js").AuraSceneNode): boolean =>
+    node.kind === "primitive" && node.text3D?.backend === "sdf";
+  const releaseFrameLoopTopologySub = (runtimeNodes as (AuraRuntimeNodeRegistry & {
+    onSceneChange?: (listener: () => void) => () => void;
+  }) | undefined)?.onSceneChange?.(() => {
+    frameLoopRetainedCache.bumpTopology();
+  });
   let userLockedPerformanceQuality = false;
   // A strict-policy resize must not overwrite particle count, LOD or authored shadow dimensions.
   let automaticResolutionScale = 1;
@@ -556,7 +572,6 @@ export async function startProductionRender(
       reportDetectedDeviceLoss();
       if (disposed || isCancelled()) return;
     }
-    withFrameFlattenMemo(() => {
     try {
       // top-tennis C8: while the WebGL context is lost nothing can be presented; skip the frame instead of throwing, keep the
       // loop alive, and let the app's onDeviceRestored handler remount (the documented recovery contract).
@@ -612,32 +627,43 @@ export async function startProductionRender(
     lazyFrameDiagnostics.invalidate();
     updateRouteDiagnostics(diagnosticsState);
     if (labelLayer) {
-      // Reproject every frame against the renderer's own camera so labels track
-      // their anchors while the camera moves.
-      labelLayer.setLabels(worldLabelsFromSnapshot(snapshot, runtimeNodes));
-      /*
-       * WS-2.7 — rebuilt per frame, because both the camera and any runtime-driven node can move. The
-       * cost is one bounding box per renderable node, which is negligible beside the render itself, and
-       * caching it would silently stop occluding as soon as anything moved.
-       */
-      labelLayer.setOcclusionTest(createSceneLabelOcclusionTest(
-        snapshot,
-        resolveCameraFrame(snapshot, snapshot.camera, renderTime, runtimeNodes).eye,
-        runtimeNodes
-      ));
-      labelLayer.update(renderer.viewProjection(renderTime));
-      diagnosticsState.labels = labelLayer.snapshot();
-      const labelNodes = groups.flatten(snapshot.nodes).filter((node): node is AuraLabelNode => node.kind === "label");
-      diagnosticsState.labelTelemetry = collectLabelTelemetry(labelNodes, diagnosticsState.labels);
-      diagnosticsState.textBuckets = summarizeTextBuckets({
-        accessibleDom: labelNodes.filter((node) => node.label === "hud").length,
-        worldAnchoredPlaced: diagnosticsState.labels.filter((label) => label.visible).length,
-        sdfTexts: groups.flatten(snapshot.nodes).filter((node) =>
-          node.kind === "primitive" && node.text3D?.backend === "sdf").length
+      withFrameFlattenMemo(() => {
+        // Reproject every frame against the renderer's own camera so labels track
+        // their anchors while the camera moves.
+        labelLayer.setLabels(worldLabelsFromSnapshot(snapshot, runtimeNodes));
+        /*
+         * WS-2.7 — rebuilt per frame, because both the camera and any runtime-driven node can move. The
+         * cost is one bounding box per renderable node, which is negligible beside the render itself, and
+         * caching it would silently stop occluding as soon as anything moved.
+         */
+        labelLayer.setOcclusionTest(createSceneLabelOcclusionTest(
+          snapshot,
+          resolveCameraFrame(snapshot, snapshot.camera, renderTime, runtimeNodes).eye,
+          runtimeNodes
+        ));
+        labelLayer.update(renderer.viewProjection(renderTime));
+        diagnosticsState.labels = labelLayer.snapshot();
+        const labelMeta = frameLoopRetainedCache.getLabelMetadata(
+          snapshot.nodes,
+          groups.flatten,
+          isDomLabelNode,
+          isAccessibleDomLabelNode,
+          isSdfTextNode
+        );
+        const labelNodes = labelMeta.labelNodes as readonly AuraLabelNode[];
+        diagnosticsState.labelTelemetry = collectLabelTelemetry(labelNodes, diagnosticsState.labels);
+        let worldAnchoredPlaced = 0;
+        for (let i = 0; i < diagnosticsState.labels.length; i += 1) {
+          if (diagnosticsState.labels[i]!.visible) worldAnchoredPlaced += 1;
+        }
+        diagnosticsState.textBuckets = summarizeTextBuckets({
+          accessibleDom: labelMeta.accessibleDom.length,
+          worldAnchoredPlaced,
+          sdfTexts: labelMeta.sdfTexts.length
+        });
       });
     }
     overlay?.update();
-    });
     if (disposed || isCancelled()) return;
     // An app-driven frame (`app.step()` with `autoStart: false`, which leaves the engine loop "paused") is a real presented
     // frame: it is governed like an automatic one. Before 6.0 such games were never sampled (Shadowstep Gauntlet).
@@ -651,7 +677,10 @@ export async function startProductionRender(
     const costs = runtimeQualityState?.eligibleCosts;
     if (costs && runtimeQualityState) {
       costs.renderScale = options.resize !== false && options.pixelRatio === undefined && options.renderer?.resolution === undefined && !userLockedPerformanceQuality;
-      runtimeQualityState.eligibleCosts = {};
+      useEligibleCostsA = !useEligibleCostsA;
+      const nextCosts = useEligibleCostsA ? eligibleCostsA : eligibleCostsB;
+      for (const key in nextCosts) delete nextCosts[key];
+      runtimeQualityState.eligibleCosts = nextCosts;
     }
     if (runtimeGovernor && runtimeQualityState && offerGovernor && !(costs && userLockedPerformanceQuality)) {
       const cpuBodyMs = performanceNow() - cpuBodyStartMs;
@@ -1020,6 +1049,8 @@ export async function startProductionRender(
         cleanup(unregisterLightingInvalidator);
         cleanup(unregisterResourceInvalidator);
         cleanup(unregisterAtmosphereInvalidator);
+        cleanup(releaseFrameLoopTopologySub);
+        cleanup(() => frameLoopRetainedCache.dispose());
         if (animationHandle && typeof cancelAnimationFrame !== "undefined") cleanup(() => cancelAnimationFrame(animationHandle));
         cleanup(() => resizeObserver?.disconnect());
         if (typeof window !== "undefined") cleanup(() => window.removeEventListener("resize", resizeRenderer));

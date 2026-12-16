@@ -6,7 +6,7 @@
  * the app and the unit tests run the exact same rules. `step` returns the
  * events of that step; the app turns them into fx, sound and HUD text.
  */
-import { createArenaPhysics, type ArenaPhysics } from "./arena-physics";
+import { createArenaPhysics, createArenaPhysicsAsync, type ArenaPhysics } from "./arena-physics";
 import { PAD_CENTER, PAD_HEADING_YAW, PAD_RADIUS, PAD_Y, terrainSurface } from "./course-data";
 import { directFlight, type DirectorMode } from "./director";
 import { createDroneSwarm, ORB_DAMAGE, type DroneSwarm } from "./drones";
@@ -90,9 +90,14 @@ export class PatrolSortie {
   readonly spawnedWaves = new Set<number>();
   private readonly lastDronePositions = new Map<string, Vec3>();
 
-  constructor(patrol = 1) {
+  static async createAsync(patrol = 1): Promise<PatrolSortie> {
+    const arena = await createArenaPhysicsAsync(ringHalfExtent(patrol));
+    return new PatrolSortie(patrol, arena);
+  }
+
+  constructor(patrol = 1, preloadedArena?: ArenaPhysics) {
     this.patrol = patrol;
-    this.arena = createArenaPhysics(ringHalfExtent(patrol));
+    this.arena = preloadedArena ?? createArenaPhysics(ringHalfExtent(patrol));
   }
 
   reset(patrol: number): void {

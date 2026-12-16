@@ -169,6 +169,7 @@ void main() {
  * windows (towers), neon roof trims, glowing grid on up-facing tops (islands) and LED meter segments (equalizer).
  */
 const LIT_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -193,6 +194,7 @@ void main() {
   lit += uRim * rim * (0.62 + 0.38 * uPulse);
   vec3 glow = emissive + vTone * uToneEmissive * (0.94 + 0.44 * uPulse);
   float side = 1.0 - step(0.5, abs(N.y));
+  float ssrRough = uTiles > 0.5 ? 0.24 : 0.72;
   if (uWindows > 0.5) {
     float hz = abs(N.x) > 0.5 ? vLocal.z : vLocal.x;
     vec2 g = vec2(hz * 0.85, vLocal.y * 0.62);
@@ -207,6 +209,7 @@ void main() {
     vec3 winC = mix(winBase, vTone * 1.35, step(0.88, h));
     glow += winC * pane * on * side * 0.85;
     lit *= 1.0 - pane * side * 0.35;
+    ssrRough = mix(ssrRough, 0.16, pane * side);
   }
   if (uTrim > 0.5) {
     float t = smoothstep(0.970, 0.99, vUv.y) * step(abs(N.y), 0.92);
@@ -237,11 +240,13 @@ void main() {
     lit *= 1.0 - faceLit * 0.6;
   }
   vec3 c = lit + glow;
+  a3dWriteSsrMaterial(N, vWorld, ssrRough);
   outColor = vec4(haze(c, vWorld), alpha);
 }`;
 
 /** Wet dark-glass Acrylic runway with embedded 3-lane 132 BPM LED equalizer spectrum & z=0 judgement bar. */
 const DECK_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -303,11 +308,13 @@ void main() {
   c += hitCol * (hitLine * (0.85 + 0.75 * uPulse) + hitHalo * (0.14 + 0.22 * uPulse));
   c += emissive + vLocal * 0.0 + vec3(vUv, 0.0) * 0.0 + vTone * 0.0;
   c = gradeCyber(c, 0.18);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.36, seam));
   outColor = vec4(haze(c, vWorld), 1.0);
 }`;
 
 /** Interior-mapped parallax laser-abyss chasm (`gaps` batch). */
 const GAP_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -352,6 +359,7 @@ void main() {
   interior *= 0.45 + 0.55 * lipShadow;
   vec3 hazardRim = mix(vec3(0.04, 0.88, 1.20), vec3(1.28, 0.78, 0.18), 0.35 + 0.65 * uPulse) * (0.78 + 0.45 * uPulse);
   vec3 c = mix(interior, hazardRim, rimFrame) + (vNormal + vLocal + vTone) * 0.0;
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, mix(0.45, 0.22, rimFrame));
   outColor = vec4(haze(c, vWorld), 1.0);
 }`;
 
@@ -364,6 +372,7 @@ void main() {
 
 /** Neon grid floor far below the track: deep obsidian base with ultraviolet minor & electric-cyan major grid lines. */
 const FLOOR_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vWorld;
 out vec4 outColor;
 ${HAZE}
@@ -384,11 +393,13 @@ void main() {
   vec3 c = base + lineC * line * (0.36 + 0.36 * uPulse) + majorC * major * 0.52;
   float refl = exp(-pow(vWorld.x / 20.0, 2.0)) * smoothstep(-36.0, -240.0, vWorld.z);
   c += vec3(0.92, 0.56, 0.18) * refl * (0.14 + 0.08 * uPulse);
+  a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vWorld, mix(0.18, 0.34, clamp(line + major, 0.0, 1.0)));
   outColor = vec4(haze(c, vWorld), 1.0);
 }`;
 
 /** Far mountain ridges: deep midnight-indigo silhouettes with crisp wireframe facets and glowing crests. */
 const RIDGE_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -405,6 +416,7 @@ void main() {
   vec2 gl = abs(fract(g - 0.5) - 0.5) / max(fw, vec2(1e-4));
   float wire = (1.0 - min(min(gl.x, gl.y), 1.0)) * 0.24 * v;
   vec3 c = body + vTone * (ridge * 1.15 + wire);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, 0.9);
   outColor = vec4(haze(c, vWorld), 1.0);
 }`;
 
@@ -486,6 +498,7 @@ void main() {
 
 /** The hopper shader (kept in allProgramSpecs for GLSL/WGSL parity & accent trim). */
 const HERO_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -503,6 +516,7 @@ void main() {
   float fres = pow(1.0 - max(dot(N, V), 0.0), 2.5);
   vec3 c = baseColor * key * 0.72 + emissive + vec3(0.88, 0.96, 1.05) * fres * 0.58;
   c += vec3(1.05, 0.26, 0.62) * pow(max(-N.z, 0.0), 3.0) * fres * 0.52;
+  a3dWriteSsrMaterial(N, vWorld, 0.22);
   outColor = vec4(c, alpha);
 }`;
 

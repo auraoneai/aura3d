@@ -199,6 +199,7 @@ export const SLAB_RADIUS = 0.08;
 export const LAVA_FRAGMENT_GLSL = /* glsl */ `
 #include <a3d_math>
 #include <colorspace_decode>
+#include <a3d_ssr>
 in vec3 vW;
 out vec4 outColor;
 float pblHash(vec2 p) {
@@ -219,6 +220,7 @@ void main() {
   float pulse = 0.85 + 0.15 * sin(uTime * flowSpeed * 3.0 + n * 6.2832);
   vec3 crust = a3dSrgbToLinear(crustColor) * (0.75 + 0.5 * pblNoise(p * 5.0));
   vec3 glow = a3dSrgbToLinear(glowColor) * glowIntensity * pulse;
+  a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vW, mix(0.82, 0.20, crack));
   outColor = vec4(a3dFinite(mix(crust, glow, crack)), 1.0);
 }`;
 
@@ -248,7 +250,7 @@ fn vs_main(@location(0) a_position: vec3<f32>) -> VertexOut {
 );
 
 export const LAVA_FRAGMENT_WGSL = wgslStage(
-  [WGSL_MATH, WGSL_COLOR, WGSL_ENVIRONMENT_FOG],
+  ["#include <a3d_ssr>", WGSL_MATH, WGSL_COLOR, WGSL_ENVIRONMENT_FOG],
   /* wgsl */ `
 fn pblHash(pIn: vec2<f32>) -> f32 {
   var p = fract(pIn * vec2<f32>(123.34, 456.21));
@@ -277,6 +279,7 @@ fn fs_main(
   let crust = a3dSrgbToLinear(aura.u_crustColor) * (0.75 + 0.5 * pblNoise(p * 5.0));
   let glow = a3dSrgbToLinear(aura.u_glowColor) * aura.u_glowIntensity * pulse;
   let lit = a3dFinite3(mix(crust, glow, crack));
+  a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), worldPos, mix(0.82, 0.20, crack));
   return vec4<f32>(a3dApplyEnvironmentFog(lit, worldPos, fragCoord.xy), 1.0);
 }`
 );
@@ -996,6 +999,7 @@ void main() {
 export const HERO_CAPE_FRAGMENT_GLSL = /* glsl */ `
 #include <a3d_math>
 #include <colorspace_decode>
+#include <a3d_ssr>
 in vec3 vW;
 in vec3 vN;
 in vec2 vCapeUv;
@@ -1010,6 +1014,7 @@ void main() {
   vec3 base = a3dSrgbToLinear(capeColor);
   float hemTrim = smoothstep(0.86, 0.96, vCapeUv.y) * 0.18;
   vec3 col = base * wrap + (base * 0.55 + vec3(0.14, 0.12, 0.09)) * fresnel * 0.48 + vec3(0.28, 0.22, 0.1) * hemTrim;
+  a3dWriteSsrMaterial(N, vW, mix(0.86, 0.28, hemTrim));
   outColor = vec4(a3dFinite(col), 1.0);
 }`;
 
@@ -1043,7 +1048,7 @@ fn vs_main(
 );
 
 export const HERO_CAPE_FRAGMENT_WGSL = wgslStage(
-  [WGSL_MATH, WGSL_COLOR, WGSL_ENVIRONMENT_FOG],
+  ["#include <a3d_ssr>", WGSL_MATH, WGSL_COLOR, WGSL_ENVIRONMENT_FOG],
   /* wgsl */ `
 @fragment
 fn fs_main(
@@ -1061,6 +1066,7 @@ fn fs_main(
   let base = a3dSrgbToLinear(aura.u_capeColor);
   let hemTrim = smoothstep(0.86, 0.96, capeUv.y) * 0.18;
   let col = a3dFinite3(base * wrap + (base * 0.55 + vec3<f32>(0.14, 0.12, 0.09)) * fresnel * 0.48 + vec3<f32>(0.28, 0.22, 0.1) * hemTrim);
+  a3dWriteSsrMaterial(N, worldPos, mix(0.86, 0.28, hemTrim));
   return vec4<f32>(a3dApplyEnvironmentFog(col, worldPos, fragCoord.xy), 1.0);
 }`
 );

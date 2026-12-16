@@ -229,27 +229,38 @@ export class SiegeSim {
   /** Wall-clock seconds the last-gull slow-mo has left. */
   private slowmoRealLeft = 0;
 
-  constructor(options: SimOptions) {
+  private static worldDescriptorFor(level: LevelSpec, seed: number) {
+    return {
+      gravity: [...(level.gravity ?? GRAVITY_DEFAULT)] as [number, number, number],
+      fixedDelta: 1 / 60,
+      solverIterations: 12,
+      enableSleeping: true,
+      seed: seed + level.id,
+      continuousCollision: { mode: "adaptive-substeps" as const, maxSubSteps: 512, motionThreshold: 0.22, onSubstepLimit: "clamp" as const }
+    };
+  }
+
+  /** Transparent lazy async factory using `physics.worldAsync()` (6.1.3). */
+  static async createAsync(options: SimOptions): Promise<SiegeSim> {
+    const seed = (options.seed ?? 0x9e3779b9) >>> 0;
+    const world = await physics.worldAsync(SiegeSim.worldDescriptorFor(options.level, seed));
+    return new SiegeSim(options, world);
+  }
+
+  constructor(options: SimOptions, preloadedWorld?: SimWorld) {
     this.seed = (options.seed ?? 0x9e3779b9) >>> 0;
     this.rngState = this.seed;
     this.decor = options.decor ?? [];
-    this.loadLevel(options.level);
+    this.loadLevel(options.level, preloadedWorld);
   }
 
   // ------------------------------------------------------------- lifecycle --
 
   /** Build a fresh world for `level` — also resets gravity for Moon Roost. */
-  loadLevel(level: LevelSpec): void {
+  loadLevel(level: LevelSpec, preloadedWorld?: SimWorld): void {
     this.level = level;
     this.rngState = (this.seed + level.id * 7919) >>> 0;
-    this.world = physics.world({
-      gravity: [...(level.gravity ?? GRAVITY_DEFAULT)] as [number, number, number],
-      fixedDelta: 1 / 60,
-      solverIterations: 12,
-      enableSleeping: true,
-      seed: this.seed + level.id,
-      continuousCollision: { mode: "adaptive-substeps", maxSubSteps: 512, motionThreshold: 0.22, onSubstepLimit: "clamp" }
-    });
+    this.world = preloadedWorld ?? physics.world(SiegeSim.worldDescriptorFor(level, this.seed));
     this.pieces = [];
     this.gulls = [];
     this.projectiles = [];

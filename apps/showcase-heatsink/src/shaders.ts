@@ -28,16 +28,20 @@ export const MOLTEN_TIME_WRAP = 1200;
 
 const INSTANCED_VERTEX_GLSL = `out vec3 vTdLocal;
 out vec3 vTdNormal;
+out vec3 vTdWorld;
 void main() {
   vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vTdLocal = mat3(modelMatrix) * (mat3(instanceMatrix) * position);
   vTdNormal = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * normal));
+  vTdWorld = world.xyz;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 /** Molten slag: a dark crust cracked by flowing, boiling veins (instance-local fbm scrolled along -Z by `u_flow`). */
-export const MOLTEN_FRAGMENT_GLSL = `in vec3 vTdLocal;
+export const MOLTEN_FRAGMENT_GLSL = `#include <a3d_ssr>
+in vec3 vTdLocal;
 in vec3 vTdNormal;
+in vec3 vTdWorld;
 out vec4 outColor;
 float tdHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float tdNoise(vec2 p) {
@@ -61,17 +65,21 @@ void main() {
   float pulse = 0.88 + 0.12 * sin(t * 3.5 + vTdLocal.z * 0.25);
   vec3 color = mix(u_crust, u_hot * u_glow * pulse, molten);
   color += u_hot * 0.06 * max(0.0, vTdNormal.y);
+  a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, mix(0.78, 0.28, molten));
   outColor = vec4(color, 1.0);
 }`;
 
 /** Heat chevron: an emissive bar whose brightness follows the core heat uniform, with a soft scan along its length. */
-export const CHEVRON_FRAGMENT_GLSL = `in vec3 vTdLocal;
+export const CHEVRON_FRAGMENT_GLSL = `#include <a3d_ssr>
+in vec3 vTdLocal;
 in vec3 vTdNormal;
+in vec3 vTdWorld;
 out vec4 outColor;
 void main() {
   float response = smoothstep(${CHEVRON_HEAT_RANGE[0].toFixed(2)}, ${CHEVRON_HEAT_RANGE[1].toFixed(2)}, u_heat);
   float gain = 1.0 + ${CHEVRON_HEAT_GAIN.toFixed(2)} * response;
   float scan = 0.92 + 0.08 * sin(vTdLocal.z * 0.6 - mod(u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * 3.0 * u_motion);
+  a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, 0.28);
   outColor = vec4(u_color * u_intensity * gain * scan, 1.0);
 }`;
 
@@ -98,7 +106,7 @@ struct TdVarying {
   return out;
 }`);
 
-const MOLTEN_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+const MOLTEN_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 fn tdHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(41.3, 289.1))) * 43758.5453); }
 fn tdNoise(p: vec2<f32>) -> f32 {
   let i = floor(p);
@@ -122,14 +130,16 @@ fn tdFbm(p0: vec2<f32>) -> f32 {
   let pulse = 0.88 + 0.12 * sin(t * 3.5 + vTdLocal.z * 0.25);
   var color = mix(aura.u_crust, aura.u_hot * aura.u_glow * pulse, vec3<f32>(molten));
   color = color + aura.u_hot * 0.06 * max(0.0, vTdNormal.y);
+  a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, mix(0.78, 0.28, molten));
   return vec4<f32>(a3dApplyEnvironmentFog(color, vTdWorld, fragCoord.xy), 1.0);
 }`);
 
-const CHEVRON_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+const CHEVRON_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(@builtin(position) fragCoord: vec4<f32>, @location(0) vTdLocal: vec3<f32>, @location(1) vTdNormal: vec3<f32>, @location(2) vTdWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let response = smoothstep(${CHEVRON_HEAT_RANGE[0].toFixed(2)}, ${CHEVRON_HEAT_RANGE[1].toFixed(2)}, aura.u_heat);
   let gain = 1.0 + ${CHEVRON_HEAT_GAIN.toFixed(2)} * response;
   let scan = 0.92 + 0.08 * sin(vTdLocal.z * 0.6 - a3dModF(aura.u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * 3.0 * aura.u_motion);
+  a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, 0.28);
   return vec4<f32>(a3dApplyEnvironmentFog(aura.u_color * aura.u_intensity * gain * scan, vTdWorld, fragCoord.xy), 1.0);
 }`);
 
@@ -213,7 +223,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-export const SKYLINE_FRAGMENT_GLSL = `in vec3 vTdBox;
+export const SKYLINE_FRAGMENT_GLSL = `#include <a3d_ssr>
+in vec3 vTdBox;
 in vec3 vTdN;
 in vec2 vTdSeed;
 in vec3 vTdWorld;
@@ -228,6 +239,7 @@ void main() {
   float fresnel = pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 2.6);
   vec3 glassSheen = u_skySheen * fresnel * (0.25 + 0.75 * hNorm);
   vec3 color = body + glassSheen + u_foot * exp(-v / 15.0);
+  float ssrRough = 0.72;
   if (abs(n.y) < 0.5) {
     float u = abs(n.z) > 0.5 ? vTdBox.x : vTdBox.z;
     vec2 cell = vec2(u / u_cell.x, (v - 2.0) / u_cell.y);
@@ -236,6 +248,7 @@ void main() {
     float mullion = (1.0 - step(0.08, f.x) * step(f.x, 0.92)) + (1.0 - step(0.12, f.y) * step(f.y, 0.88));
     color *= 1.0 - 0.32 * clamp(mullion, 0.0, 1.0);
     float pane = step(0.14, f.x) * step(f.x, 0.86) * step(0.20, f.y) * step(f.y, 0.82) * step(0.0, cell.y);
+    ssrRough = mix(0.45, 0.16, pane * (1.0 - clamp(mullion, 0.0, 1.0)));
     float floorBand = step(0.76, tdCellHash(vec2(id.y * 0.71, vTdSeed.x * 0.19 + vTdSeed.y * 0.13)));
     float pick = tdCellHash(id + vTdSeed * 0.173 + n.xz * 7.1);
     float lit = max(step(1.0 - u_lit, pick), floorBand * step(0.35, pick));
@@ -248,6 +261,7 @@ void main() {
   } else {
     color *= 0.52;
   }
+  a3dWriteSsrMaterial(n, vTdWorld, ssrRough);
   outColor = vec4(color, 1.0);
 }`;
 
@@ -273,7 +287,7 @@ struct SkylineVarying {
   return out;
 }`);
 
-const SKYLINE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+const SKYLINE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453); }
 @fragment fn fs_main(@builtin(position) fragCoord: vec4<f32>, @location(0) vTdBox: vec3<f32>, @location(1) vTdN: vec3<f32>, @location(2) vTdSeed: vec2<f32>, @location(3) vTdWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let n = normalize(vTdN);
@@ -284,6 +298,7 @@ fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 
   let fresnel = pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 2.6);
   let glassSheen = aura.u_skySheen * fresnel * (0.25 + 0.75 * hNorm);
   var color = body + glassSheen + aura.u_foot * exp(-v / 15.0);
+  var ssrRough = 0.72;
   if (abs(n.y) < 0.5) {
     let u = select(vTdBox.z, vTdBox.x, abs(n.z) > 0.5);
     let cell = vec2<f32>(u / aura.u_cell.x, (v - 2.0) / aura.u_cell.y);
@@ -292,6 +307,7 @@ fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 
     let mullion = (1.0 - step(0.08, f.x) * step(f.x, 0.92)) + (1.0 - step(0.12, f.y) * step(f.y, 0.88));
     color = color * (1.0 - 0.32 * clamp(mullion, 0.0, 1.0));
     let pane = step(0.14, f.x) * step(f.x, 0.86) * step(0.20, f.y) * step(f.y, 0.82) * step(0.0, cell.y);
+    ssrRough = mix(0.45, 0.16, pane * (1.0 - clamp(mullion, 0.0, 1.0)));
     let floorBand = step(0.76, tdCellHash(vec2<f32>(id.y * 0.71, vTdSeed.x * 0.19 + vTdSeed.y * 0.13)));
     let pick = tdCellHash(id + vTdSeed * 0.173 + n.xz * 7.1);
     let lit = max(step(1.0 - aura.u_lit, pick), floorBand * step(0.35, pick));
@@ -304,6 +320,7 @@ fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 
   } else {
     color = color * 0.52;
   }
+  a3dWriteSsrMaterial(n, vTdWorld, ssrRough);
   return vec4<f32>(a3dApplyEnvironmentFog(color, vTdWorld, fragCoord.xy), 1.0);
 }`);
 

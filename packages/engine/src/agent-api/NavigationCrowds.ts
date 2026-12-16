@@ -14,7 +14,7 @@ interface NavigationTriangleSoup {
   readonly positions: readonly number[] | Float32Array;
   readonly indices: readonly number[] | Uint32Array;
 }
-interface NavigationPathResult {
+export interface NavigationPathResult {
   readonly success: boolean;
   readonly points: readonly NavigationVec3[];
   readonly error?: string;

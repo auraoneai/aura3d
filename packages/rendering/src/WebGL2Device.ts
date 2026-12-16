@@ -413,7 +413,7 @@ function getStaticUnlitSources(): { readonly ordinary: ShaderSources; readonly p
 
 /** Copy the actual view range without invoking user-defined accessors. Shared
  * backing stores are excluded because they can change during the GL call. */
-function copyStaticUnlitUpload(data: ArrayBufferView): Uint8Array | undefined {
+function copyStaticUnlitUploadInto(data: ArrayBufferView, target?: Uint8Array): { readonly bytes: Uint8Array; readonly byteLength: number } | undefined {
   if (!ArrayBuffer.isView(data)) return undefined;
   try {
     let buffer: unknown, offset: number, length: number;
@@ -428,11 +428,22 @@ function copyStaticUnlitUpload(data: ArrayBufferView): Uint8Array | undefined {
     }
     // The native ArrayBuffer getter rejects SharedArrayBuffer and detached data.
     Reflect.apply(arrayBufferByteLength, buffer, []);
-    return new Uint8Array(buffer as ArrayBuffer, offset, length).slice();
+    const view = new Uint8Array(buffer as ArrayBuffer, offset, length);
+    if (target && target.byteLength >= length) {
+      target.set(view, 0);
+      return { bytes: target, byteLength: length };
+    }
+    return { bytes: view.slice(), byteLength: length };
   } catch {
     return undefined;
   }
 }
+
+function copyStaticUnlitUpload(data: ArrayBufferView): Uint8Array | undefined {
+  return copyStaticUnlitUploadInto(data)?.bytes;
+}
+
+const EMPTY_LIVE_RENDER_TARGETS: WebGL2RenderTarget[] = [];
 
 interface WebGLCompletionFenceApi {
   readonly fenceSync: WebGL2RenderingContext["fenceSync"];
@@ -1704,7 +1715,9 @@ export class WebGL2Device implements RenderDevice {
     this.passSurfaces.beginFrame(this.canvasSamples, this.requestedCanvasSamples);
     // A restored context starts with default clip control; re-assert the frame's.
     this.syncClipControl();
-    this.primitiveCounts = { triangles: 0, lines: 0, points: 0 };
+    this.primitiveCounts.triangles = 0;
+    this.primitiveCounts.lines = 0;
+    this.primitiveCounts.points = 0;
     this.currentFrameToken = this.host.lifecycle.frameActive && !this.host.contextLost ? {} : null;
   }
 
@@ -1863,22 +1876,31 @@ export class WebGL2Device implements RenderDevice {
     if (error || this.host.lifecycle.isDeviceLost()) throw new RenderDeviceError("WebGL transmission capture draw failed", "TRANSMISSION_CAPTURE_FAILED", { error });
   }
 
+  private hazardTarget: WebGL2RenderTarget | null = null;
+  private hazardReflected: { has(name: string): boolean } | null = null;
+  private readonly checkDrawAttachmentHazardEntry = (value: unknown, name: string): void => {
+    if (!isTextureBinding(value) || !value.texture) return;
+    if (!this.hazardReflected!.has(name)) return;
+    const target = this.hazardTarget!;
+    // A sampler may address any mip or layer, so without an explicit view
+    // its whole texture must differ from each framebuffer attachment.
+    const sampledColor = !target.depthOnly && (target.colorTextures ? target.colorTextures.includes(value.texture) : target.colorTexture === value.texture);
+    if (sampledColor || target.depthTexture === value.texture) {
+      throw new RenderDeviceError("A draw cannot sample a texture attached to its active render target", "RENDER_ATTACHMENT_HAZARD", { uniform: name, targetId: target.id });
+    }
+  };
+
   private validateDrawAttachmentHazards(command: DrawCommand): void {
     const target = this.host.activeRenderTarget;
     if (!target || !command.shader || !command.uniforms) return;
-    const reflected = command.shader.reflection.uniforms;
-    // Runs for every draw: forEach and a direct single-attachment compare avoid
-    // allocating an entry tuple per uniform and an array per sampled texture.
-    command.uniforms.forEach((value, name) => {
-      if (!isTextureBinding(value) || !value.texture) return;
-      if (!reflected.has(name)) return;
-      // A sampler may address any mip or layer, so without an explicit view
-      // its whole texture must differ from each framebuffer attachment.
-      const sampledColor = !target.depthOnly && (target.colorTextures ? target.colorTextures.includes(value.texture) : target.colorTexture === value.texture);
-      if (sampledColor || target.depthTexture === value.texture) {
-        throw new RenderDeviceError("A draw cannot sample a texture attached to its active render target", "RENDER_ATTACHMENT_HAZARD", { uniform: name, targetId: target.id });
-      }
-    });
+    this.hazardTarget = target;
+    this.hazardReflected = command.shader.reflection.uniforms;
+    try {
+      command.uniforms.forEach(this.checkDrawAttachmentHazardEntry);
+    } finally {
+      this.hazardTarget = null;
+      this.hazardReflected = null;
+    }
   }
 
   private validateStencilAttachment(command: DrawCommand): void {
@@ -2175,7 +2197,9 @@ export class WebGL2Device implements RenderDevice {
 
   resetFrameCounters(): void {
     this.host.counters.drawCalls = 0;
-    this.primitiveCounts = { triangles: 0, lines: 0, points: 0 };
+    this.primitiveCounts.triangles = 0;
+    this.primitiveCounts.lines = 0;
+    this.primitiveCounts.points = 0;
     this.host.counters.readbacks = 0;
   }
 
@@ -2948,6 +2972,8 @@ export class WebGL2Device implements RenderDevice {
     return buffer;
   }
 
+  private staticMirrorStaging: Uint8Array | undefined;
+
   updateBuffer(buffer: RenderBuffer, byteOffset: number, data: ArrayBufferView): void {
     this.host.lifecycle.assertAlive();
     const webglBuffer = this.host.drawBinder.requireBuffer(buffer);
@@ -2962,10 +2988,24 @@ export class WebGL2Device implements RenderDevice {
     const generation = this.shaderGeneration;
     const previousMirror = this.staticUnlitBufferMirrors.get(webglBuffer);
     const previousUniformMirror = this.staticGeneratedUniformMirrors.get(webglBuffer);
+    const hasExistingMirror = previousMirror !== undefined || previousUniformMirror !== undefined;
+    const needsNewMirror = !hasExistingMirror && byteOffset === 0 && (
+      this.canMirrorStaticUnlitBuffer(webglBuffer.usage, webglBuffer.byteLength)
+      || this.canMirrorStaticGeneratedUniform(webglBuffer.usage, webglBuffer.byteLength)
+    );
     let copied: Uint8Array | undefined;
-    if (previousMirror || previousUniformMirror || (byteOffset === 0 && (this.canMirrorStaticUnlitBuffer(webglBuffer.usage, webglBuffer.byteLength)
-      || this.canMirrorStaticGeneratedUniform(webglBuffer.usage, webglBuffer.byteLength)))) {
-      try { copied = copyStaticUnlitUpload(data); } catch { /* The normal upload still proceeds. */ }
+    let copiedLen = 0;
+    if (hasExistingMirror) {
+      if (!this.staticMirrorStaging || this.staticMirrorStaging.byteLength < data.byteLength) {
+        this.staticMirrorStaging = new Uint8Array(Math.max(256, data.byteLength));
+      }
+      const staged = copyStaticUnlitUploadInto(data, this.staticMirrorStaging);
+      if (staged) { copied = staged.bytes; copiedLen = staged.byteLength; }
+    } else if (needsNewMirror) {
+      try {
+        copied = copyStaticUnlitUpload(data);
+        copiedLen = copied?.byteLength ?? 0;
+      } catch { /* The normal upload still proceeds. */ }
     }
     // Only the element-array binding is VAO state; a uniform/array upload must not detach the bound VAO.
     if (webglBuffer.target === this.gl.ELEMENT_ARRAY_BUFFER) this.host.drawBinder.bindNoVertexArray();
@@ -2983,26 +3023,28 @@ export class WebGL2Device implements RenderDevice {
     // Never recreate either mirror without current same-device ownership.
     const bufferIsLive = this.buffers.has(webglBuffer) && !webglBuffer.disposed;
     if (generation !== this.shaderGeneration || this.host.contextLost || this.host.disposed || !bufferIsLive || !copied
-      || byteOffset + copied.byteLength > webglBuffer.byteLength) {
+      || byteOffset + copiedLen > webglBuffer.byteLength) {
       this.forgetStaticUnlitBufferMirror(webglBuffer);
     } else if (previousMirror && previousMirror === this.staticUnlitBufferMirrors.get(webglBuffer)) {
-      previousMirror.bytes.set(copied, byteOffset);
+      previousMirror.bytes.set(copiedLen === copied.byteLength ? copied : copied.subarray(0, copiedLen), byteOffset);
       previousMirror.revision = ++this.staticUnlitMirrorRevision;
-    } else if (byteOffset === 0 && copied.byteLength === webglBuffer.byteLength
+    } else if (byteOffset === 0 && copiedLen === webglBuffer.byteLength
       && this.canMirrorStaticUnlitBuffer(webglBuffer.usage, webglBuffer.byteLength)) {
-      this.staticUnlitBufferMirrors.set(webglBuffer, { generation, revision: ++this.staticUnlitMirrorRevision, bytes: copied });
-      this.staticUnlitMirrorBytes += copied.byteLength;
+      const owned = copied === this.staticMirrorStaging ? copied.slice(0, copiedLen) : copied;
+      this.staticUnlitBufferMirrors.set(webglBuffer, { generation, revision: ++this.staticUnlitMirrorRevision, bytes: owned });
+      this.staticUnlitMirrorBytes += owned.byteLength;
     }
     if (generation !== this.shaderGeneration || this.host.contextLost || this.host.disposed || !bufferIsLive || !copied
-      || byteOffset + copied.byteLength > webglBuffer.byteLength) {
+      || byteOffset + copiedLen > webglBuffer.byteLength) {
       this.forgetStaticGeneratedUniformMirror(webglBuffer);
     } else if (previousUniformMirror && previousUniformMirror === this.staticGeneratedUniformMirrors.get(webglBuffer)) {
-      previousUniformMirror.bytes.set(copied, byteOffset);
+      previousUniformMirror.bytes.set(copiedLen === copied.byteLength ? copied : copied.subarray(0, copiedLen), byteOffset);
       previousUniformMirror.revision = ++this.staticGeneratedUniformMirrorRevision;
-    } else if (byteOffset === 0 && copied.byteLength === webglBuffer.byteLength
+    } else if (byteOffset === 0 && copiedLen === webglBuffer.byteLength
       && this.canMirrorStaticGeneratedUniform(webglBuffer.usage, webglBuffer.byteLength)) {
-      this.staticGeneratedUniformMirrors.set(webglBuffer, { generation, revision: ++this.staticGeneratedUniformMirrorRevision, bytes: copied });
-      this.staticGeneratedUniformMirrorBytes += copied.byteLength;
+      const owned = copied === this.staticMirrorStaging ? copied.slice(0, copiedLen) : copied;
+      this.staticGeneratedUniformMirrors.set(webglBuffer, { generation, revision: ++this.staticGeneratedUniformMirrorRevision, bytes: owned });
+      this.staticGeneratedUniformMirrorBytes += owned.byteLength;
     }
     this.host.counters.bufferUpdateCount += 1;
     this.host.counters.bufferUploads.record(webglBuffer.usage, data.byteLength);
@@ -4436,17 +4478,19 @@ export class WebGL2Device implements RenderDevice {
   getDiagnostics(): RenderDeviceDiagnostics {
     this.host.textureRegistry.releaseDisposedTextureHandles();
     // Single passes over the live sets (this runs at least twice a frame): no spread copies, no per-field filter chains.
-    const liveRenderTargets: WebGL2RenderTarget[] = [];
+    const liveRenderTargets: WebGL2RenderTarget[] = this.renderTargets.size > 0 ? [] : EMPTY_LIVE_RENDER_TARGETS;
     let disposedRenderTargets = 0;
     let disposedRenderTargetTextures = 0;
     let maxRenderTargetSampleCount = 1;
-    for (const target of this.renderTargets) {
-      if (target.disposed) disposedRenderTargets += 1;
-      else {
-        liveRenderTargets.push(target);
-        if (target.sampleCount > maxRenderTargetSampleCount) maxRenderTargetSampleCount = target.sampleCount;
+    if (this.renderTargets.size > 0) {
+      for (const target of this.renderTargets) {
+        if (target.disposed) disposedRenderTargets += 1;
+        else {
+          liveRenderTargets.push(target);
+          if (target.sampleCount > maxRenderTargetSampleCount) maxRenderTargetSampleCount = target.sampleCount;
+        }
+        if (target.colorTexture.disposed) disposedRenderTargetTextures += 1;
       }
-      if (target.colorTexture.disposed) disposedRenderTargetTextures += 1;
     }
     // Registry keys are already unique. Only a target can add a second
     // reference to the same texture, including through a layer view.
@@ -4480,7 +4524,6 @@ export class WebGL2Device implements RenderDevice {
     compressedTextureBytes += streamedDiagnostics?.compressedTextureBytes ?? 0;
     fallbackTextureCount += streamedDiagnostics?.textureFallbacks ?? 0;
     fallbackTextureBytes += streamedDiagnostics?.textureFallbackBytes ?? 0;
-    const stateCacheTotals = this.stateCache.totals();
     let liveBuffers = 0;
     let bufferBytes = 0;
     let disposedBuffers = 0;
@@ -4534,8 +4577,8 @@ export class WebGL2Device implements RenderDevice {
       nativeTemporalBindings: this.host.counters.nativeTemporalBindings,
       samplerAnisotropyUploads: this.host.counters.samplerAnisotropyUploadCount,
       maxTextureAnisotropy: this.maxTextureAnisotropy,
-      stateCacheIssued: stateCacheTotals.issued,
-      stateCacheSkipped: stateCacheTotals.skipped,
+      stateCacheIssued: this.stateCache.issuedTotal(),
+      stateCacheSkipped: this.stateCache.skippedTotal(),
       stateCacheProgramSwitches: this.stateCache.issuedCount("useProgram"),
       stateCacheTextureBinds: this.stateCache.issuedCount("bindTexture"),
       stateCacheBufferBinds: this.stateCache.issuedCount("bindBuffer"),

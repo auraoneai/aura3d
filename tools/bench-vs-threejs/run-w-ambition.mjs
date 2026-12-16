@@ -72,7 +72,8 @@ function bindRecord({ id, candidate, comparatorSha, evidenceRoot, subdir, record
 export function collectW1({ candidate, comparatorSha = THREE_R187_COMMIT, evidenceRoot, gpuResultsPath, runId = `w1-${randomUUID().slice(0, 8)}` }) {
   const raw = readFileSync(resolve(gpuResultsPath), "utf8");
   const parsed = JSON.parse(raw);
-  const renderer = parsed.renderer ?? parsed.gpu ?? parsed.device?.renderer ?? "";
+  const topRenderer = parsed.renderer && !["gpu", "software", "unknown"].includes(parsed.renderer) ? parsed.renderer : undefined;
+  const renderer = topRenderer ?? parsed.env?.renderer ?? parsed.renderer ?? parsed.gpu ?? parsed.device?.renderer ?? "";
   if (classifyRenderer(renderer) !== "gpu") {
     throw new Error(`W1 requires a real hardware GPU renderer, got: ${renderer || "unknown"}`);
   }
@@ -154,33 +155,67 @@ export function collectW2({ candidate, comparatorSha = THREE_R187_COMMIT, eviden
 
 /**
  * W3 — Full-session minimal cube download (JS + WASM compressed bytes).
- * Accepts `tests/reports/r187-esbuild/<sha>/build.json` directly or standalone W3 JSON.
+ * Accepts `browser.json` (`aura3d.r187-esbuild-browser/2`), `build.json`
+ * (`aura3d.r187-esbuild-source/2`), or standalone W3 JSON.
  */
 export function collectW3({ candidate, comparatorSha = THREE_R187_COMMIT, evidenceRoot, buildJsonPath, runId = `w3-${randomUUID().slice(0, 8)}` }) {
   const raw = readFileSync(resolve(buildJsonPath), "utf8");
   const parsed = JSON.parse(raw);
   let data;
   let devices;
-  if (parsed.schema === "aura3d.r187-esbuild-source/2") {
+  let extraArtifactName = "r187-esbuild.json";
+  if (parsed.schema === "aura3d.r187-esbuild-browser/2") {
+    if (parsed.source?.commit !== candidate) throw new Error(`W3 browser.json commit mismatch: ${parsed.source?.commit} !== ${candidate}`);
+    if (parsed.comparator !== THREE_R187_VERSION) throw new Error(`W3 browser.json comparator mismatch: ${parsed.comparator}`);
+    const extractSession = (arm, label) => {
+      const session = arm?.session;
+      if (!session || !Number.isSafeInteger(session.jsGzip) || !Number.isSafeInteger(session.wasmGzip)) {
+        throw new Error(`W3 browser.json missing full-session ${label} JS/WASM gzip bytes`);
+      }
+      if (Number.isSafeInteger(session.codeGzip) && session.codeGzip !== session.jsGzip + session.wasmGzip) {
+        throw new Error(`W3 browser.json ${label} codeGzip (${session.codeGzip}) !== jsGzip + wasmGzip (${session.jsGzip + session.wasmGzip})`);
+      }
+      return { js: session.jsGzip, wasm: session.wasmGzip };
+    };
+    const cubeProfile = parsed.profiles?.cube;
+    data = {
+      fullSession: true,
+      profile: "cube",
+      compression: parsed.compression ?? "gzip-9",
+      aura: extractSession(cubeProfile?.aura, "aura"),
+      three: extractSession(cubeProfile?.control, "control")
+    };
+    const b = parsed.browser;
+    devices = [b?.name ? `${b.name}${b.version ? ` ${b.version}` : ""}${b.profile ? ` (${b.profile})` : ""}` : "Chromium"];
+    extraArtifactName = "r187-cube-browser.json";
+  } else if (parsed.schema === "aura3d.r187-esbuild-source/2") {
     if (parsed.source?.commit !== candidate) throw new Error(`W3 build.json commit mismatch: ${parsed.source?.commit} !== ${candidate}`);
     if (parsed.comparator !== THREE_R187_VERSION) throw new Error(`W3 build.json comparator mismatch: ${parsed.comparator}`);
-    const sumOutputs = (outputs) => {
+    const sumBuild = (buildRecord) => {
+      const outputs = buildRecord?.outputs;
       if (!Array.isArray(outputs) || !outputs.length) throw new Error("W3 missing build outputs");
+      const startupFiles = Array.isArray(buildRecord?.startup?.outputs) && buildRecord.startup.outputs.length
+        ? new Set(buildRecord.startup.outputs)
+        : null;
       let js = 0;
       let wasm = 0;
+      let matched = 0;
       for (const file of outputs) {
+        if (startupFiles && !startupFiles.has(file.file)) continue;
+        matched += 1;
         const size = file.gzipBytes ?? file.bytes;
         if (/\.wasm$/i.test(file.file)) wasm += size;
         else if (/\.(?:m?js|cjs)$/i.test(file.file)) js += size;
       }
+      if (startupFiles && matched === 0) throw new Error("W3 startup outputs matched zero build files");
       return { js, wasm };
     };
     data = {
       fullSession: true,
       profile: "cube",
       compression: parsed.compression ?? "gzip-9",
-      aura: sumOutputs(parsed.builds?.cube?.outputs),
-      three: sumOutputs(parsed.builds?.["control-cube"]?.outputs)
+      aura: sumBuild(parsed.builds?.cube),
+      three: sumBuild(parsed.builds?.["control-cube"])
     };
     devices = [`esbuild ${parsed.esbuild} / Node ${parsed.node}`];
   } else {
@@ -207,7 +242,7 @@ export function collectW3({ candidate, comparatorSha = THREE_R187_COMMIT, eviden
   };
   return bindRecord({
     id: "W3", candidate, comparatorSha, evidenceRoot, subdir: "W3", record,
-    extraArtifacts: [{ name: "r187-esbuild.json", content: raw }]
+    extraArtifacts: [{ name: extraArtifactName, content: raw }]
   });
 }
 
@@ -339,7 +374,7 @@ export function runW7Batteries({
       key: "audio",
       recipe: "built-in audio cue banks / positional audio from @aura3d/engine",
       auraCode: `import * as A from "@aura3d/engine";
-        if (!A.audio) process.exit(1);`,
+        if (!A.audio && typeof A.createGameAudio !== "function") process.exit(1);`,
       threeCode: `import * as THREE from "three";
         if (!THREE.AudioCueBank && !THREE.audio?.cueBank) process.exit(1);`
     },
@@ -523,9 +558,17 @@ export function collectW10({ reportPath }) {
 async function loadLookRepairModules(auraInstallRoot) {
   if (auraInstallRoot) {
     const installed = resolve(auraInstallRoot, "node_modules/@aura3d/engine");
-    const mod = await import(pathToFileURL(join(installed, "dist/index.js")).href);
-    if (typeof mod.createLookReport === "function" && typeof mod.diagnoseLook === "function" && typeof mod.repairLook === "function") {
-      return { createLookReport: mod.createLookReport, diagnoseLook: mod.diagnoseLook, repairLook: mod.repairLook };
+    for (const rel of ["dist/engine/public/index.js", "dist/index.js"]) {
+      const candidateEntry = join(installed, rel);
+      if (!existsSync(candidateEntry)) continue;
+      try {
+        const mod = await import(pathToFileURL(candidateEntry).href);
+        if (typeof mod.createLookReport === "function" && typeof mod.diagnoseLook === "function" && typeof mod.repairLook === "function") {
+          return { createLookReport: mod.createLookReport, diagnoseLook: mod.diagnoseLook, repairLook: mod.repairLook };
+        }
+      } catch {
+        // Fall through to secondary entry or source bundle.
+      }
     }
   }
   const bundled = await esbuild({

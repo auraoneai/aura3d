@@ -22,7 +22,7 @@
  * byKind("sint"); // ["r8i", "rg8i", "rgba8i", "r16i", ...]
  * ```
  */
-export type TextureFormatKind = "unorm" | "srgb" | "float" | "uint" | "sint";
+export type TextureFormatKind = "unorm" | "snorm" | "srgb" | "float" | "uint" | "sint";
 
 /** Typed array class that carries one format's texels on the CPU. */
 export type TextureFormatArray = "uint8" | "int8" | "uint16" | "int16" | "uint32" | "int32" | "float32";
@@ -33,6 +33,10 @@ export type LegacyColorTextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f";
 /** Formats the table adds on top of {@link LegacyColorTextureFormat}. */
 export type ExtendedColorTextureFormat =
   | "r8" | "rg8" | "rgba8-srgb"
+  | "r8snorm" | "rg8snorm" | "rgba8snorm"
+  | "r16unorm" | "rg16unorm" | "rgba16unorm"
+  | "r16snorm" | "rg16snorm" | "rgba16snorm"
+  | "rgb565"
   | "r16f" | "rg16f" | "rg32f"
   | "r11f_g11f_b10f" | "rgb9e5" | "rgb10a2" | "rgb10a2ui"
   | "r8ui" | "r8i" | "rg8ui" | "rg8i" | "rgba8ui" | "rgba8i"
@@ -161,7 +165,25 @@ const ROWS: readonly TextureFormatInfo[] = Object.freeze([
   ...integerRows()
 ]);
 
-const TABLE: ReadonlyMap<string, TextureFormatInfo> = new Map(ROWS.map((entry) => [entry.format, entry]));
+const NORM16_GL_EXTENSION = "EXT_texture_norm16";
+const NORM16_WGPU_FEATURE = "texture-formats-tier1";
+
+const EXTENDED_ROWS: readonly TextureFormatInfo[] = Object.freeze([
+  row("r8snorm", 1, "snorm", 1, "int8", ["R8_SNORM", "RED", "BYTE"], "r8snorm", true, false, false, [1, 1]),
+  row("rg8snorm", 2, "snorm", 2, "int8", ["RG8_SNORM", "RG", "BYTE"], "rg8snorm", true, false, false, [2, 1]),
+  row("rgba8snorm", 4, "snorm", 4, "int8", ["RGBA8_SNORM", "RGBA", "BYTE"], "rgba8snorm", true, false, false, [4, 1]),
+  row("r16unorm", 1, "unorm", 2, "uint16", ["R16_EXT", "RED", "UNSIGNED_SHORT"], "r16unorm", true, NORM16_GL_EXTENSION, NORM16_WGPU_FEATURE, [2, 2]),
+  row("rg16unorm", 2, "unorm", 4, "uint16", ["RG16_EXT", "RG", "UNSIGNED_SHORT"], "rg16unorm", true, NORM16_GL_EXTENSION, NORM16_WGPU_FEATURE, [4, 2]),
+  row("rgba16unorm", 4, "unorm", 8, "uint16", ["RGBA16_EXT", "RGBA", "UNSIGNED_SHORT"], "rgba16unorm", true, NORM16_GL_EXTENSION, NORM16_WGPU_FEATURE, [8, 2]),
+  row("r16snorm", 1, "snorm", 2, "int16", ["R16_SNORM_EXT", "RED", "SHORT"], "r16snorm", true, false, false, [2, 2]),
+  row("rg16snorm", 2, "snorm", 4, "int16", ["RG16_SNORM_EXT", "RG", "SHORT"], "rg16snorm", true, false, false, [4, 2]),
+  row("rgba16snorm", 4, "snorm", 8, "int16", ["RGBA16_SNORM_EXT", "RGBA", "SHORT"], "rgba16snorm", true, false, false, [8, 2]),
+  row("rgb565", 3, "unorm", 2, "uint16", ["RGB565", "RGB", "UNSIGNED_SHORT_5_6_5"], "rgb565unorm", true, "core", false, [4, 2], true)
+]);
+
+const ALL_ROWS: readonly TextureFormatInfo[] = Object.freeze([...ROWS, ...EXTENDED_ROWS]);
+
+const TABLE: ReadonlyMap<string, TextureFormatInfo> = new Map(ALL_ROWS.map((entry) => [entry.format, entry]));
 
 /**
  * Table row of an uncompressed colour format, or `undefined` for depth,
@@ -190,8 +212,13 @@ export function textureFormatInfo(format: string): TextureFormatInfo | undefined
  * console.log(integerFormats.map((entry) => entry.format));
  * ```
  */
-export function listColorTextureFormats(): readonly TextureFormatInfo[] {
-  return ROWS;
+export function listColorTextureFormats(options?: { readonly includeExtended?: boolean }): readonly TextureFormatInfo[] {
+  return options?.includeExtended ? ALL_ROWS : ROWS;
+}
+
+/** Every uncompressed colour format including extended snorm, 16-bit normalized, and packed rgb565 rows. */
+export function listAllColorTextureFormats(): readonly TextureFormatInfo[] {
+  return ALL_ROWS;
 }
 
 /**
@@ -500,7 +527,9 @@ export function unpackRGB10A2(word: number, normalized = true): [number, number,
 export function createReadbackArray(info: TextureFormatInfo, pixels: number): RenderTargetPixels {
   if (info.kind === "uint") return new Uint32Array(pixels * 4);
   if (info.kind === "sint") return new Int32Array(pixels * 4);
-  if (info.kind === "float" || info.packed) return new Float32Array(pixels * 4);
+  if (info.kind === "float" || info.kind === "snorm" || info.packed || (info.kind === "unorm" && info.array === "uint16")) {
+    return new Float32Array(pixels * 4);
+  }
   return new Uint8Array(pixels * 4);
 }
 
@@ -523,6 +552,11 @@ export function decodeTextureStorage(
       const source = row * bytesPerRow + column * info.bytesPerPixel;
       const destination = (destinationRow * width + column) * 4;
       if (info.packed) {
+        if (info.format === "rgb565") {
+          const rgb = unpackRGB565(view.getUint16(source, true));
+          output[destination] = rgb[0]; output[destination + 1] = rgb[1]; output[destination + 2] = rgb[2]; output[destination + 3] = one;
+          continue;
+        }
         const word = view.getUint32(source, true);
         if (info.format === "r11f_g11f_b10f" || info.format === "rgb9e5") {
           const rgb = info.format === "rgb9e5" ? unpackRGB9E5(word) : unpackR11G11B10F(word);
@@ -535,10 +569,17 @@ export function decodeTextureStorage(
       }
       const elementBytes = info.bytesPerPixel / info.channels;
       for (let channel = 0; channel < 4; channel += 1) {
-        if (channel >= info.channels) { output[destination + channel] = channel === 3 ? (info.kind === "unorm" || info.kind === "srgb" ? 255 : one) : 0; continue; }
+        if (channel >= info.channels) {
+          output[destination + channel] = channel === 3 ? (output instanceof Uint8Array ? 255 : one) : 0;
+          continue;
+        }
         const offset = source + channel * elementBytes;
         output[destination + channel] = info.kind === "float"
           ? (elementBytes === 2 ? fromHalfFloat(view.getUint16(offset, true)) : view.getFloat32(offset, true))
+          : info.kind === "snorm"
+          ? (elementBytes === 1 ? Math.max(-1, view.getInt8(offset) / 127) : Math.max(-1, view.getInt16(offset, true) / 32767))
+          : info.kind === "unorm" && info.array === "uint16"
+          ? view.getUint16(offset, true) / 65535
           : info.array === "uint8" ? view.getUint8(offset)
           : info.array === "int8" ? view.getInt8(offset)
           : info.array === "uint16" ? view.getUint16(offset, true)
@@ -553,6 +594,16 @@ export function decodeTextureStorage(
 
 function quantizeChannel(value: number, max: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * max);
+}
+
+/** Normalized RGB to UNSIGNED_SHORT_5_6_5, red in bits 15..11, green 10..5, blue 4..0. */
+export function packRGB565(r: number, g: number, b: number): number {
+  return (quantizeChannel(r, 31) << 11) | (quantizeChannel(g, 63) << 5) | quantizeChannel(b, 31);
+}
+
+/** Unpack one UNSIGNED_SHORT_5_6_5 word into normalized `[r, g, b]` in 0..1. */
+export function unpackRGB565(word: number): [number, number, number] {
+  return [((word >>> 11) & 31) / 31, ((word >>> 5) & 63) / 63, (word & 31) / 31];
 }
 
 /** Normalized RGBA to UNSIGNED_SHORT_4_4_4_4, red in the high nibble. */
@@ -573,18 +624,67 @@ export function unpackRGBA5551(word: number): [number, number, number, number] {
   return [((word >>> 11) & 31) / 31, ((word >>> 6) & 31) / 31, ((word >>> 1) & 31) / 31, word & 1];
 }
 
-/** Expand packed words into portable rgba8 upload bytes, with optional channel routing. */
+/** Expand packed 16-bit words (`rgba4444`, `rgba5551`, `rgb565`) into portable rgba8 upload bytes, with optional channel routing. */
 export function expandPackedRGBA(
-  words: Uint16Array, format: "rgba4444" | "rgba5551",
+  words: Uint16Array, format: "rgba4444" | "rgba5551" | "rgb565",
   swizzle: readonly [number, number, number, number] = [0, 1, 2, 3]
 ): Uint8Array {
-  if (!(words instanceof Uint16Array) || (format !== "rgba4444" && format !== "rgba5551")) throw new TypeError("Expected packed 4444 or 5551 words");
+  if (!(words instanceof Uint16Array) || (format !== "rgba4444" && format !== "rgba5551" && format !== "rgb565")) {
+    throw new TypeError("Expected packed 4444, 5551 or 565 words");
+  }
   if (swizzle.length !== 4 || !swizzle.every(index => Number.isInteger(index) && index >= 0 && index <= 3)) throw new RangeError("Invalid RGBA channel swizzle");
-  const unpack = format === "rgba4444" ? unpackRGBA4444 : unpackRGBA5551;
   const bytes = new Uint8Array(words.length * 4);
   for (let i = 0; i < words.length; ++i) {
-    const rgba = unpack(words[i]!);
+    const word = words[i]!;
+    const rgba: readonly [number, number, number, number] = format === "rgba4444"
+      ? unpackRGBA4444(word)
+      : format === "rgba5551"
+      ? unpackRGBA5551(word)
+      : [...unpackRGB565(word), 1];
     for (let c = 0; c < 4; ++c) bytes[i * 4 + c] = Math.round(255 * rgba[swizzle[c]!]!);
   }
   return bytes;
+}
+
+/** Expand 3-channel RGB u8 texels into portable RGBA8 upload bytes with opaque alpha. */
+export function expandRGBToRGBA(rgb: Uint8Array | Uint8ClampedArray, width: number, height: number): Uint8Array {
+  const pixels = width * height;
+  if (rgb.length < pixels * 3) throw new RangeError("RGB source buffer is shorter than width * height * 3");
+  const out = new Uint8Array(pixels * 4);
+  for (let i = 0; i < pixels; i += 1) {
+    const src = i * 3;
+    const dst = i * 4;
+    out[dst] = rgb[src]!;
+    out[dst + 1] = rgb[src + 1]!;
+    out[dst + 2] = rgb[src + 2]!;
+    out[dst + 3] = 255;
+  }
+  return out;
+}
+
+/** Expand legacy Luminance, LuminanceAlpha, or Alpha u8 texels into portable RGBA8 upload bytes. */
+export function expandLuminanceAlphaToRGBA(
+  data: Uint8Array | Uint8ClampedArray,
+  width: number,
+  height: number,
+  mode: "luminance" | "luminance-alpha" | "alpha" = "luminance-alpha"
+): Uint8Array {
+  const pixels = width * height;
+  const stride = mode === "luminance-alpha" ? 2 : 1;
+  if (data.length < pixels * stride) throw new RangeError(`Source buffer is shorter than width * height * ${stride}`);
+  const out = new Uint8Array(pixels * 4);
+  for (let i = 0; i < pixels; i += 1) {
+    const dst = i * 4;
+    if (mode === "luminance") {
+      const l = data[i]!;
+      out[dst] = l; out[dst + 1] = l; out[dst + 2] = l; out[dst + 3] = 255;
+    } else if (mode === "alpha") {
+      out[dst] = 0; out[dst + 1] = 0; out[dst + 2] = 0; out[dst + 3] = data[i]!;
+    } else {
+      const l = data[i * 2]!;
+      const a = data[i * 2 + 1]!;
+      out[dst] = l; out[dst + 1] = l; out[dst + 2] = l; out[dst + 3] = a;
+    }
+  }
+  return out;
 }

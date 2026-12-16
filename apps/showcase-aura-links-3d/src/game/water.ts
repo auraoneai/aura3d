@@ -119,6 +119,7 @@ void main() {
  * tonemapper read it as the brightest thing on the course; scene fog applies (`fog: true`).
  */
 const LAVA_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vW;
 out vec4 outColor;
 float lavaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -139,6 +140,7 @@ void main() {
   float crust = smoothstep(0.55, 0.85, n);
   vec3 hot = lavaHot;
   vec3 col = mix(hot * 1.4, lavaCrust, crust) + hot * crack * 1.6;
+  a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vW, mix(0.45, 0.88, crust));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -156,7 +158,7 @@ struct LavaVarying {
   return out;
 }`);
 
-const LAVA_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+const LAVA_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vW: vec3<f32>,
   @builtin(position) fragCoord: vec4<f32>
@@ -171,6 +173,7 @@ const LAVA_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FO
   let hot = aura.u_lavaHot;
   let col = mix(hot * 1.4, aura.u_lavaCrust, crust) + hot * crack * 1.6;
   let fogged = a3dApplyEnvironmentFog(col, vW, fragCoord.xy);
+  a3dWriteSsrMaterial(vec3<f32>(0.0, 1.0, 0.0), vW, mix(0.45, 0.88, crust));
   return vec4<f32>(fogged, 1.0);
 }`);
 

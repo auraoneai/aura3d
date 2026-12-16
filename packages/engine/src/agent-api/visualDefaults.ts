@@ -1,16 +1,25 @@
 import { QUALITY_TIERS, runtimeQualityStateFor } from "@aura3d/rendering";
 import type { AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "./nodes/types.js";
 import { groups } from "./nodes/groups.js";
-import { VISUAL_DEFAULT_FEATURES, visualDefaultsNeedPost, type AuraVisualDefaultFeature, type AuraVisualDefaultsReport, type ResolvedVisualDefaults } from "./visualDefaultOptions.js";
+import { VISUAL_DEFAULT_FEATURES, visualDefaultsNeedPost, type AuraResolvedDefaultAntiAlias, type AuraVisualDefaultFeature, type AuraVisualDefaultsReport, type ResolvedVisualDefaults } from "./visualDefaultOptions.js";
 
 const canvasDefaults = new WeakMap<object, ResolvedVisualDefaults>();
+const resolvedAntiAliasByCanvas = new WeakMap<object, AuraResolvedDefaultAntiAlias>();
 
 /** Record this mount's defaults on its canvas (read by the post and shadow compile stages). */
 export function setVisualDefaults(canvas: object, defaults: ResolvedVisualDefaults | undefined): void {
   contentOffByCanvas.delete(canvas);
   glossinessByCanvas.delete(canvas);
+  resolvedAntiAliasByCanvas.delete(canvas);
   if (defaults) canvasDefaults.set(canvas, defaults);
   else canvasDefaults.delete(canvas);
+}
+
+/** Record the live resolved default anti-aliasing mode for a canvas (e.g. TAA or its MSAA/FXAA fallback). */
+export function recordResolvedDefaultAntiAlias(canvas: object | null | undefined, mode: AuraResolvedDefaultAntiAlias | undefined): void {
+  if (!canvas) return;
+  if (mode === undefined) resolvedAntiAliasByCanvas.delete(canvas);
+  else resolvedAntiAliasByCanvas.set(canvas, mode);
 }
 
 export function visualDefaultsFor(canvas: object | null | undefined): ResolvedVisualDefaults | undefined {
@@ -29,10 +38,21 @@ export function visualDefaultsReport(defaults: ResolvedVisualDefaults, canvas?: 
   }
   const contentOff = (canvas ? contentOffByCanvas.get(canvas) : undefined) ?? [];
   const enabled = VISUAL_DEFAULT_FEATURES.filter((feature) => defaults[feature]);
+  const effective = enabled.filter((feature) => !steppedDown.includes(feature) && !contentOff.some((item) => item.feature === feature));
+  const activeSsr = effective.includes("screenSpaceReflections");
+  const liveAntiAlias = canvas ? (resolvedAntiAliasByCanvas.get(canvas) ?? defaults.antiAlias) : defaults.antiAlias;
   return {
     tier: defaults.tier,
+    ambientOcclusion: effective.includes("ambientOcclusion"),
+    screenSpaceReflections: activeSsr,
+    ssrMaterialGuides: defaults.ssrMaterialGuides && activeSsr,
+    contactHardeningShadows: effective.includes("contactHardeningShadows"),
+    bloom: effective.includes("bloom"),
+    grade: effective.includes("grade"),
+    antiAlias: liveAntiAlias,
+    runtimeQualityPolicy: defaults.runtimeQualityPolicy,
     enabled,
-    effective: enabled.filter((feature) => !steppedDown.includes(feature) && !contentOff.some((item) => item.feature === feature)),
+    effective,
     optedOut: defaults.optedOut,
     tierOff: defaults.tierOff,
     queryOff: defaults.queryOff,

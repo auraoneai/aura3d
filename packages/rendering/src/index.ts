@@ -1543,3 +1543,19 @@ export type { ComputeDispatchReceipt } from "./compute/types.js";
 export { createTextureSimulation, type SimulationVariable, type TextureSimulation } from "./compute/TextureSimulation.js";
 
 export { getTextureFormatCapabilities, assertTextureFormatUsage, type TextureFormatCapabilities, type TextureFormatUsage } from "./textures/TextureFormatUsage";
+export {
+  StaticInstanceBatchCache,
+  StaticInstanceBatchImpl,
+  getOrCreateStaticInstanceBatch,
+  getCachedStaticInstanceBatch,
+  invalidateStaticInstanceBatch,
+  staticInstanceBatchFor,
+  staticInstanceRevisionFor,
+  packStaticInstanceTransforms,
+  packStaticInstanceColors,
+  computeStaticInstanceWorldBounds,
+  STATIC_INSTANCE_BATCH_SYMBOL,
+  STATIC_INSTANCE_REVISION_SYMBOL,
+  STATIC_INSTANCE_TRANSFORMS_SYMBOL,
+  type StaticInstanceBatch
+} from "./renderer/StaticInstanceBatch";

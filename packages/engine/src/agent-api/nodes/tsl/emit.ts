@@ -10,10 +10,15 @@
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec } from "../types.js";
 import {
   TslNode,
+  blockHasReturn,
   constNode,
+  dimOf,
+  isIntScalar,
   isVec,
+  scalarOf,
   tslError,
   toNode,
+  vecOfScalar,
   type TslBlock,
   type TslBuiltinName,
   type TslInput,
@@ -151,7 +156,12 @@ export interface TslCompileResult {
 }
 
 const GLSL_TYPE: Readonly<Record<TslType, string>> = {
-  float: "float", int: "int", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4", sampler2D: "sampler2D", mat2: "mat2", mat3: "mat3", mat4: "mat4"
+  float: "float", int: "int", uint: "uint", bool: "bool",
+  vec2: "vec2", vec3: "vec3", vec4: "vec4",
+  ivec2: "ivec2", ivec3: "ivec3", ivec4: "ivec4",
+  uvec2: "uvec2", uvec3: "uvec3", uvec4: "uvec4",
+  bvec2: "bvec2", bvec3: "bvec3", bvec4: "bvec4",
+  sampler2D: "sampler2D", mat2: "mat2", mat3: "mat3", mat4: "mat4"
 };
 const GLSL_NAME: Partial<Record<TslOpName, string>> = {
   atan2: "atan",
@@ -164,14 +174,16 @@ const INFIX: Partial<Record<TslOpName, string>> = {
   add: "+", sub: "-", mul: "*", div: "/",
   lessThan: "<", greaterThan: ">", lessThanEqual: "<=", greaterThanEqual: ">=", equal: "==", notEqual: "!=", and: "&&", or: "||"
 };
-const VARYING: Readonly<Record<"positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "instanceIndex" | "vertexColor", { readonly name: string; readonly type: TslType }>> = {
+const VARYING: Readonly<Record<"positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "vertexColor", { readonly name: string; readonly type: TslType; readonly flat?: boolean }>> = {
   positionLocal: { name: "vTslPositionLocal", type: "vec3" },
   positionWorld: { name: "vTslPositionWorld", type: "vec3" },
   normalLocal: { name: "vTslNormalLocal", type: "vec3" },
   normalWorld: { name: "vTslNormalWorld", type: "vec3" },
   uv: { name: "vTslUv", type: "vec2" },
   uv2: { name: "vTslUv2", type: "vec2" },
+  uv3: { name: "vTslUv3", type: "vec2" },
   instanceIndex: { name: "vTslInstance", type: "float" },
+  vertexIndex: { name: "vTslVertexIndex", type: "float", flat: true },
   uv1: { name: "vTslUv1", type: "vec2" },
   vertexColor: { name: "vTslColor", type: "vec4" }
 };
@@ -181,7 +193,12 @@ const GLSL_FRAME_BUILTIN: Partial<Record<TslBuiltinName, string>> = {
   cameraViewMatrix: "viewMatrix", cameraProjectionMatrix: "projectionMatrix", screenSize: "uResolution"
 };
 /** Engine vertex attributes a node material can read beyond position, normal and the first UV set. */
-export const TSL_EXTRA_ATTRIBUTES = { uv2: { name: "a_uv2", type: "vec2" }, uv1: { name: "a_uv1", type: "vec2" }, vertexColor: { name: "a_color", type: "vec4" } } as const;
+export const TSL_EXTRA_ATTRIBUTES = {
+  uv3: { name: "a_uv3", type: "vec2" },
+  uv2: { name: "a_uv2", type: "vec2" },
+  uv1: { name: "a_uv1", type: "vec2" },
+  vertexColor: { name: "a_color", type: "vec4" }
+} as const;
 
 export function formatFloat(value: number): string {
   if (!Number.isFinite(value)) tslError("invalid-tsl-graph", "non-finite number in shader literal");
@@ -189,14 +206,29 @@ export function formatFloat(value: number): string {
   return value < 0 ? `(${text})` : text;
 }
 
-const SIMPLE = /^[A-Za-z_]\w*(?:\.[xyzw]{1,4})?$|^\(?-?[\d.e+-]+\)?$/;
+const SIMPLE = /^[A-Za-z_]\w*(?:\.[xyzw]{1,4})?$|^\(?-?[\d.e+-]+u?\)?$/;
 const atom = (expr: string): string => (SIMPLE.test(expr) ? expr : `(${expr})`);
 
 function literal(type: TslType, value: readonly number[]): string {
   if (type === "int") return String(Math.trunc(value[0]!)).replace(/^-(\d+)$/, "(-$1)");
+  if (type === "uint") return `${Math.trunc(value[0]!) >>> 0}u`;
   if (type === "bool") return value[0] ? "true" : "false";
   if (type === "float") return formatFloat(value[0]!);
+  if (type.startsWith("ivec")) return `${GLSL_TYPE[type]}(${value.map((v) => String(Math.trunc(v))).join(", ")})`;
+  if (type.startsWith("uvec")) return `${GLSL_TYPE[type]}(${value.map((v) => `${Math.trunc(v) >>> 0}u`).join(", ")})`;
+  if (type.startsWith("bvec")) return `${GLSL_TYPE[type]}(${value.map((v) => (v ? "true" : "false")).join(", ")})`;
   return `${GLSL_TYPE[type]}(${value.map(formatFloat).join(", ")})`;
+}
+
+function zeroLiteral(type: TslType): string {
+  if (type === "int") return "0";
+  if (type === "uint") return "0u";
+  if (type === "bool") return "false";
+  if (type === "float") return "0.0";
+  if (type.startsWith("ivec")) return `${GLSL_TYPE[type]}(0)`;
+  if (type.startsWith("uvec")) return `${GLSL_TYPE[type]}(0u)`;
+  if (type.startsWith("bvec")) return `${GLSL_TYPE[type]}(false)`;
+  return `${GLSL_TYPE[type]}(0.0)`;
 }
 
 interface UniformRecord { readonly name: string; readonly type: TslType; readonly specType: string; readonly value: unknown; }
@@ -234,6 +266,7 @@ class StageEmitter {
   private temp = 0;
   private varCounter = 0;
   private readonly names = new Map<TslNode, string>();
+  private readonly returnTargets: Array<{ readonly varName: string; readonly doneName: string; readonly type: TslType; loopDepth: number }> = [];
   /** Shader functions this stage calls (declared ahead of `main`). */
   readonly helpers = new Set<TslHelperName>();
 
@@ -264,9 +297,14 @@ class StageEmitter {
 
   coerce(expr: string, from: TslType, to: TslType): string {
     if (from === to) return expr;
-    if (from === "int" && to === "float") return `float(${expr})`;
-    if (from === "int" && isVec(to)) return `${GLSL_TYPE[to]}(float(${expr}))`;
-    if (from === "float" && isVec(to)) return `${GLSL_TYPE[to]}(${expr})`;
+    const fromScalar = scalarOf(from);
+    const toScalar = scalarOf(to);
+    if (dimOf(from) === 1 && dimOf(to) === 1) return `${GLSL_TYPE[to]}(${expr})`;
+    if (dimOf(from) === 1 && isVec(to)) {
+      const converted = fromScalar === toScalar ? expr : `${GLSL_TYPE[toScalar]}(${expr})`;
+      return `${GLSL_TYPE[to]}(${converted})`;
+    }
+    if (isVec(from) && isVec(to) && dimOf(from) === dimOf(to)) return `${GLSL_TYPE[to]}(${expr})`;
     return tslError("tsl-type-mismatch", `cannot convert ${from} to ${to}`);
   }
 
@@ -286,12 +324,19 @@ class StageEmitter {
       case "swizzle": return `${atom(this.expr(d.src))}.${d.comps}`;
       case "op": return this.materialize(node, this.opExpr(node, d.op, d.args));
       case "construct": {
-        const parts = d.args.map((arg) => (arg.type === "int" ? `float(${this.expr(arg)})` : this.expr(arg)));
+        const targetScalar = scalarOf(node.type);
+        const parts = d.args.map((arg) => {
+          const e = this.expr(arg);
+          const argScalar = scalarOf(arg.type);
+          if (argScalar === targetScalar) return e;
+          const targetArgType = vecOfScalar(targetScalar, dimOf(arg.type));
+          return `${GLSL_TYPE[targetArgType]}(${e})`;
+        });
         return this.materialize(node, `${GLSL_TYPE[node.type]}(${parts.join(", ")})`);
       }
       case "matrix": {
         // GLSL builds a matrix from a diagonal value, from columns, from scalars and from a larger matrix alike.
-        const parts = d.args.map((arg) => (arg.type === "int" ? `float(${this.expr(arg)})` : this.expr(arg)));
+        const parts = d.args.map((arg) => (isIntScalar(arg.type) ? `float(${this.expr(arg)})` : this.expr(arg)));
         return this.materialize(node, `${GLSL_TYPE[node.type]}(${parts.join(", ")})`);
       }
       case "varying": {
@@ -334,6 +379,31 @@ class StageEmitter {
         // expensive argument is computed once outside any loop/branch the body contains.
         for (const arg of d.args) this.expr(arg);
         if (this.stage === "fragment" && this.depth === 1) hoistImplicitSamples(d.block, (sample) => this.expr(sample));
+        if (blockHasReturn(d.block)) {
+          const varName = `tslRet${this.varCounter++}`;
+          const doneName = `tslRetDone${this.varCounter++}`;
+          this.line(`${GLSL_TYPE[node.type]} ${varName} = ${zeroLiteral(node.type)};`);
+          this.line(`bool ${doneName} = false;`);
+          this.returnTargets.push({ varName, doneName, type: node.type, loopDepth: 0 });
+          try {
+            this.statements(d.block);
+            if (!d.block.some((stmt) => stmt.s === "return")) {
+              this.line(`if (!${doneName}) {`);
+              this.depth++;
+              this.scopes.push(new Map());
+              const fallback = this.coerce(this.expr(d.result), d.result.type, node.type);
+              this.line(`${varName} = ${fallback};`);
+              this.scopes.pop();
+              this.depth--;
+              this.line("}");
+            }
+          } finally {
+            this.returnTargets.pop();
+            leaveBlock(d.block, this.names);
+          }
+          invalidateMutable(this.scopes);
+          return this.remember(node, varName);
+        }
         this.statements(d.block);
         const result = this.expr(d.result);
         leaveBlock(d.block, this.names);
@@ -353,7 +423,7 @@ class StageEmitter {
       // Pixels from the top-left corner, y down, on both back ends (GLSL window coordinates have y up).
       return this.materialize(node, "vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y)");
     }
-    if (name === "uv2" || name === "uv1" || name === "vertexColor") {
+    if (name === "uv3" || name === "uv2" || name === "uv1" || name === "vertexColor") {
       if (this.stage === "vertex") {
         this.program.extraAttributes.add(name);
         return TSL_EXTRA_ATTRIBUTES[name].name;
@@ -363,6 +433,7 @@ class StageEmitter {
     }
     if (this.stage === "vertex") {
       if (name === "instanceIndex") { this.program.usesInstanceIndex = true; return "(u_a3dInstanceBase + float(gl_InstanceID))"; }
+      if (name === "vertexIndex") return "float(gl_VertexID)";
       if (name === "positionLocal") return "position";
       if (name === "normalLocal") return "normal";
       if (name === "uv") return "uv";
@@ -380,10 +451,10 @@ class StageEmitter {
     const infix = INFIX[name];
     if (infix) {
       if (name === "and" || name === "or") return `(${this.expr(args[0]!)} ${infix} ${this.expr(args[1]!)})`;
-      const mixed = args[0]!.type !== args[1]!.type && args.every((arg) => arg.type === "int" || arg.type === "float");
+      const mixed = args[0]!.type !== args[1]!.type && args.every((arg) => arg.type === "int" || arg.type === "uint" || arg.type === "float");
       const sides = args.map((arg) => {
         const e = this.expr(arg);
-        const promote = arg.type === "int" && (mixed || (node.type !== "int" && node.type !== "bool"));
+        const promote = isIntScalar(arg.type) && (mixed || (scalarOf(node.type) === "float" && node.type !== "bool"));
         return promote ? `float(${e})` : e;
       });
       return `(${sides[0]} ${infix} ${sides[1]})`;
@@ -393,7 +464,29 @@ class StageEmitter {
     if (DERIVATIVES.has(name)) this.assertDerivativeAllowed(name);
     switch (name) {
       case "transpose": case "determinant": case "inverse": return `${name}(${this.expr(args[0]!)})`;
-      case "floatBitsToInt": case "intBitsToFloat": return `${name}(${this.expr(args[0]!)})`;
+      case "floatBitsToInt": case "intBitsToFloat": case "floatBitsToUint": case "uintBitsToFloat":
+      case "packHalf2x16": case "unpackHalf2x16": case "packSnorm2x16": case "unpackSnorm2x16":
+      case "packUnorm2x16": case "unpackUnorm2x16":
+        return `${name}(${this.expr(args[0]!)})`;
+      case "packUnorm4x8": this.helpers.add("packUnorm4x8"); return `tslPackUnorm4x8(${this.expr(args[0]!)})`;
+      case "unpackUnorm4x8": this.helpers.add("unpackUnorm4x8"); return `tslUnpackUnorm4x8(${this.expr(args[0]!)})`;
+      case "packSnorm4x8": this.helpers.add("packSnorm4x8"); return `tslPackSnorm4x8(${this.expr(args[0]!)})`;
+      case "unpackSnorm4x8": this.helpers.add("unpackSnorm4x8"); return `tslUnpackSnorm4x8(${this.expr(args[0]!)})`;
+      case "countOneBits": {
+        const helper = args[0]!.type === "uint" ? "countOneBitsU" : "countOneBitsI";
+        this.helpers.add(helper);
+        return `tsl${helper[0]!.toUpperCase()}${helper.slice(1)}(${this.expr(args[0]!)})`;
+      }
+      case "countLeadingZeros": {
+        const helper = args[0]!.type === "uint" ? "countLeadingZerosU" : "countLeadingZerosI";
+        this.helpers.add(helper);
+        return `tsl${helper[0]!.toUpperCase()}${helper.slice(1)}(${this.expr(args[0]!)})`;
+      }
+      case "countTrailingZeros": {
+        const helper = args[0]!.type === "uint" ? "countTrailingZerosU" : "countTrailingZerosI";
+        this.helpers.add(helper);
+        return `tsl${helper[0]!.toUpperCase()}${helper.slice(1)}(${this.expr(args[0]!)})`;
+      }
       case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
       case "modInt":
         this.helpers.add("modInt");
@@ -411,6 +504,7 @@ class StageEmitter {
       case "saturate": return `clamp(${this.coerce(this.expr(args[0]!), args[0]!.type, node.type)}, 0.0, 1.0)`;
       case "toFloat": return `float(${this.expr(args[0]!)})`;
       case "toInt": return `int(${this.expr(args[0]!)})`;
+      case "toUint": return `uint(${this.expr(args[0]!)})`;
       case "select": {
         const cond = this.expr(args[0]!);
         const a = this.coerce(this.expr(args[1]!), args[1]!.type, node.type);
@@ -440,7 +534,24 @@ class StageEmitter {
   }
 
   statements(block: TslBlock): void {
-    for (const statement of block) this.statement(statement);
+    const retTarget = this.returnTargets[this.returnTargets.length - 1];
+    let guardDepth = 0;
+    for (let i = 0; i < block.length; i++) {
+      const stmt = block[i]!;
+      this.statement(stmt);
+      if (stmt.s === "return") break;
+      if (retTarget && blockHasReturn([stmt]) && i + 1 < block.length) {
+        this.line(`if (!${retTarget.doneName}) {`);
+        this.depth++;
+        this.scopes.push(new Map());
+        guardDepth++;
+      }
+    }
+    while (guardDepth-- > 0) {
+      this.scopes.pop();
+      this.depth--;
+      this.line("}");
+    }
   }
 
   private nested(block: TslBlock): void {
@@ -467,7 +578,7 @@ class StageEmitter {
         const name = this.names.get(statement.target);
         if (!name) return tslError("invalid-tsl-graph", "assign() target was declared in a block that is not in scope");
         const rhs = this.expr(statement.value);
-        const fix = statement.op && isVec(statement.target.type) && statement.value.type === "float"
+        const fix = statement.op && isVec(statement.target.type) && statement.value.type === scalarOf(statement.target.type)
           ? rhs
           : this.coerce(rhs, statement.value.type, statement.target.type);
         this.line(`${name} ${statement.op ?? ""}= ${fix};`);
@@ -491,12 +602,43 @@ class StageEmitter {
         const start = this.expr(statement.start);
         const end = this.expr(statement.end);
         const name = `tslLoopI${this.varCounter++}`;
+        const retTarget = this.returnTargets[this.returnTargets.length - 1];
         this.names.set(statement.index, name);
         this.line(`for (int ${name} = ${start}; ${name} < ${end}; ${name}++) {`);
         invalidateMutable(this.scopes);
-        this.nested(statement.block);
-        this.names.delete(statement.index);
+        if (retTarget) retTarget.loopDepth += 1;
+        try {
+          this.nested(statement.block);
+        } finally {
+          if (retTarget) retTarget.loopDepth -= 1;
+          this.names.delete(statement.index);
+        }
         this.line("}");
+        if (retTarget && retTarget.loopDepth > 0 && blockHasReturn(statement.block)) {
+          this.line(`if (${retTarget.doneName}) break;`);
+        }
+        break;
+      }
+      case "break":
+        this.line("break;");
+        break;
+      case "continue":
+        this.line("continue;");
+        break;
+      case "discard":
+        if (this.stage !== "fragment") tslError("invalid-tsl-graph", "Discard() is only valid in the fragment stage");
+        this.line("discard;");
+        break;
+      case "return": {
+        const retTarget = this.returnTargets[this.returnTargets.length - 1];
+        if (!retTarget) return tslError("tsl-statement-outside-fn", "Return() is only valid inside Fn()");
+        if (statement.value) {
+          const val = this.coerce(this.expr(statement.value), statement.value.type, retTarget.type);
+          this.line(`${retTarget.varName} = ${val};`);
+        }
+        this.line(`${retTarget.doneName} = true;`);
+        if (retTarget.loopDepth > 0) this.line("break;");
+        invalidateMutable(this.scopes);
         break;
       }
     }
@@ -596,7 +738,8 @@ export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSource
     else if (key === "normalLocal") ve.line(`${target} = normal;`);
     else if (key === "normalWorld") ve.line(`${target} = normalize(normalMatrix * normal);`);
     else if (key === "instanceIndex") ve.line(`${target} = u_a3dInstanceBase + float(gl_InstanceID);`);
-    else if (key === "uv2" || key === "uv1" || key === "vertexColor") {
+    else if (key === "vertexIndex") ve.line(`${target} = float(gl_VertexID);`);
+    else if (key === "uv3" || key === "uv2" || key === "uv1" || key === "vertexColor") {
       program.extraAttributes.add(key);
       ve.line(`${target} = ${TSL_EXTRA_ATTRIBUTES[key].name};`);
     }
@@ -610,7 +753,7 @@ export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSource
 
   const needsVertex = position !== undefined || varyings.length > 0 || program.customVaryings.size > 0;
   const varyingDecls = (qualifier: "in" | "out"): string[] => [
-    ...varyings.map((key) => `${qualifier} ${GLSL_TYPE[VARYING[key].type]} ${VARYING[key].name};`),
+    ...varyings.map((key) => `${VARYING[key].flat ? "flat " : ""}${qualifier} ${GLSL_TYPE[VARYING[key].type]} ${VARYING[key].name};`),
     ...[...program.customVaryings].map(([node, name]) => `${node.data.k === "varying" && node.data.interpolation === "flat" ? "flat " : ""}${qualifier} ${GLSL_TYPE[node.type]} ${name};`)
   ];
   // The marker names the engine attributes this stage reads, so a geometry without them fails with a named error on

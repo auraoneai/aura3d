@@ -394,10 +394,21 @@ export function stageGameplayResources(): () => void {
       // createFlipbookAtlas bakes the tint into its pixels. Draw every
       // takeoff and landing tint, including water and lava, before play.
       for (const kind of ["dust", "ripple"] as const) {
+        const tints = kind === "dust" ? DUST_TINTS : RIPPLE_TINTS;
         for (let i = 0; i < FLIPBOOK_SLOTS; i++) {
           const node = app.nodes.get(`vfx-${kind}-${i}`);
           if (!node) continue;
+          const fh = node as unknown as FlipbookHandle;
+          const tint = tints[i % tints.length]!;
+          const mat = cachedFlipbookMaterial(kind, tint, 0, 0);
+          flipbookSlotState.set(`${kind}-${i}`, { handle: fh, material: mat, qp: 6, qa: 6 });
+          fh.setUniform?.("progress", 0.25);
+          fh.setUniform?.("alphaScale", 0.5);
           restore.push(() => {
+            fh.setUniform?.("progress", 0);
+            fh.setUniform?.("alphaScale", 0);
+            const state = flipbookSlotState.get(`${kind}-${i}`);
+            if (state) { state.qp = 0; state.qa = 0; }
             node.setPosition(0, -999, 0);
             node.setScale([0.001, 1, 0.001]);
           });
@@ -410,6 +421,7 @@ export function stageGameplayResources(): () => void {
         if (!node) continue;
         node.setVisible?.(true);
         node.setPosition(0, 0.1, -2);
+        node.setScale?.([1, 1, 1]);
         restore.push(() => {
           node.setVisible?.(false);
           node.setPosition(0, -999, 0);
@@ -931,20 +943,26 @@ function buildVividScene(): unknown {
   const amb = ambientNode(0);
   if (amb) s.add(amb);
   for (let i = 0; i < FLIPBOOK_SLOTS; i++) {
+    const rippleTint = RIPPLE_TINTS[i % RIPPLE_TINTS.length]!;
+    const rippleMat = flipbookQuadMaterial("ripple", rippleTint, 0, 0);
+    flipbookMatCache.set(`ripple:${rippleTint[0]},${rippleTint[1]},${rippleTint[2]}:0:0`, rippleMat);
     s.add(
       primitives.plane({
         name: `vfx-ripple-${i}`,
         size: [1, 1, 1],
-        material: flipbookQuadMaterial("ripple", RIPPLE_TINTS[i % RIPPLE_TINTS.length]!),
+        material: rippleMat as never,
         castShadow: false,
         receiveShadow: false
       }).position(0, -999, 0).scale([0.001, 1, 0.001]).runtime(game.runtimeNode(`vfx-ripple-${i}`))
     );
+    const dustTint = DUST_TINTS[i % DUST_TINTS.length]!;
+    const dustMat = flipbookQuadMaterial("dust", dustTint, 0, 0);
+    flipbookMatCache.set(`dust:${dustTint[0]},${dustTint[1]},${dustTint[2]}:0:0`, dustMat);
     s.add(
       primitives.plane({
         name: `vfx-dust-${i}`,
         size: [1, 1, 1],
-        material: flipbookQuadMaterial("dust", DUST_TINTS[i % DUST_TINTS.length]!),
+        material: dustMat as never,
         castShadow: false,
         receiveShadow: false
       }).position(0, -999, 0).scale([0.001, 1, 0.001]).runtime(game.runtimeNode(`vfx-dust-${i}`))

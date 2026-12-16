@@ -1,7 +1,22 @@
-// PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
+// PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — WP-3b pure leaf: zero static
+// value-imports from `@aura3d/rendering`, `@aura3d/assets`, `compiler/`, or
+// `sceneMath.ts`, keeping minimal `scene()` consumers free of the full renderer
+// and asset-loader graph.
 
-import type { AuraColor, AuraMaterialSpec, AuraSceneBackgroundImage, AuraSceneNode, AuraPhysicsWorldController, AuraCameraSpec, AuraCameraFrameAssetOptions, AuraTimelineSpec, AuraSceneSnapshot } from "./types.js";
-import { applyOverrideMaterial, assertAuraOverrideMaterial } from "./overrideMaterial.js";
+import type {
+  AuraColor,
+  AuraMaterialSpec,
+  AuraSceneBackgroundImage,
+  AuraSceneNode,
+  AuraPhysicsWorldController,
+  AuraCameraSpec,
+  AuraCameraFrameAssetOptions,
+  AuraTimelineSpec,
+  AuraSceneSnapshot
+} from "./types.js";
+import type { ClippingGroup, ClippingGroupInput, ClippingPlane } from "@aura3d/rendering";
+import type { loadObjectDocument as LoadObjectDocumentFn } from "@aura3d/assets/object-document";
+import { depthSurfaceKeys } from "./depthPreviewTarget.js";
 import { AURA_NORMALIZED_MODEL_MAX_DIMENSION, boundsFromAsset, boundsHeight, boundsMaxDimension, boundsSize } from "../SceneGroundingUtils.js";
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
 import { envSourceBuilders } from "./environments.js";
@@ -9,17 +24,140 @@ import { isStudioMaterial } from "./studioMaterial.js";
 import { camera } from "./camera.js";
 import { applyOrbitInteraction } from "./orbitInteraction.js";
 import { autoFrameOptionsOf, resolveAutoFrameSpec } from "../camera/autoFrame.js";
-import { isPositiveFinite, lowerLookNode } from "../sceneMath.js";
-import { resolveCameraClipping } from "../RootRuntimeSupport.js";
-import { resolveQrFlags } from "../../contracts/flags.js";
+import {
+  assertPureAuraColorOption,
+  assertPureCustomMaterialSpec,
+  isPositiveFinite,
+  lowerLookNode,
+  resolveCameraClippingPure,
+  resolveQrFlagOnPure
+} from "../sceneMathCore.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
-import { loadObjectDocument } from "@aura3d/assets/object-document";
-import { validateClippingGroup } from "@aura3d/rendering";
-import { AuraClipGroup, type AuraClipGroupSnapshot, type AuraClipScope } from "./clipping.js";
-import { assertAuraColorOption } from "../color.js";
+import type { AuraClipGroup, AuraClipGroupSnapshot, AuraClipScope } from "./clipping.js";
 
 const DEFAULT_SCENE_BACKGROUND: AuraColor = "#070b12";
+const OBJECT_DOCUMENT_LOADER_KEY = Symbol.for("aura3d.assets.loadObjectDocument");
+
+/* ------------------------------------------------------------------------- */
+/* Pure clipping validation (matches packages/rendering/src/ClippingPlanes)  */
+/* ------------------------------------------------------------------------- */
+
+function normalizeClippingPlanePure(plane: ClippingPlane): ClippingPlane {
+  if (!Array.isArray(plane) || plane.length !== 4 || !plane.every(Number.isFinite)) {
+    throw new RangeError("Clipping plane must contain four finite coefficients.");
+  }
+  const scale = Math.max(Math.abs(plane[0]), Math.abs(plane[1]), Math.abs(plane[2]));
+  if (scale === 0) throw new RangeError("Clipping plane normal must be nonzero.");
+  const x = plane[0] / scale;
+  const y = plane[1] / scale;
+  const z = plane[2] / scale;
+  const length = Math.hypot(x, y, z);
+  const constant = (plane[3] / scale) / length;
+  if (!Number.isFinite(constant)) throw new RangeError("Clipping plane normalized constant is out of range.");
+  return [x / length, y / length, z / length, constant];
+}
+
+function validateClippingGroupPure(input: ClippingGroupInput, scope: AuraClipScope): ClippingGroup {
+  if (!input || typeof input !== "object" || !Array.isArray(input.planes)) {
+    throw new TypeError("Clipping group must include a planes array.");
+  }
+  if (scope !== "global" && scope !== "material") throw new RangeError("Invalid clipping group scope.");
+  if (input.scope !== undefined && input.scope !== scope) throw new RangeError(`Expected a ${scope} clipping group.`);
+  const space = input.space ?? "world";
+  const combine = input.combine ?? "intersection";
+  const clipShadows = input.clipShadows ?? false;
+  const enabled = input.enabled ?? true;
+  if (space !== "world" && space !== "local") throw new RangeError("Clipping space must be world or local.");
+  if (scope === "global" && space !== "world") throw new RangeError("Global clipping planes must use world space.");
+  if (combine !== "intersection" && combine !== "union") throw new RangeError("Clipping combination must be intersection or union.");
+  if (typeof clipShadows !== "boolean" || typeof enabled !== "boolean" || (input.disposed !== undefined && typeof input.disposed !== "boolean")) {
+    throw new TypeError("Clipping enabled, disposed and clipShadows must be boolean.");
+  }
+  return { planes: input.planes.map(normalizeClippingPlanePure), space, combine, clipShadows, enabled: enabled && !input.disposed };
+}
+
+function isLiveClipGroup(value: unknown): value is AuraClipGroup {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { kind?: unknown }).kind === "aura-clip-group" &&
+    typeof (value as { update?: unknown }).update === "function" &&
+    typeof (value as { dispose?: unknown }).dispose === "function"
+  );
+}
+
+/* ------------------------------------------------------------------------- */
+/* Pure overrideMaterial helpers (matches nodes/overrideMaterial.ts)         */
+/* ------------------------------------------------------------------------- */
+
+const OVERRIDE_OWNER = "scene().overrideMaterial";
+
+function assertAuraOverrideMaterialPure(spec: unknown): asserts spec is AuraMaterialSpec {
+  if (spec === null || typeof spec !== "object" || Array.isArray(spec)) {
+    throw new AuraRuntimeError("invalid-material-spec", `${OVERRIDE_OWNER} expects a material spec such as material.pbr({...}) or material.custom({...}), or null to clear it`);
+  }
+  const record = spec as Record<string, unknown>;
+  if (typeof record.toJSON === "function") {
+    throw new AuraRuntimeError("invalid-material-spec", `${OVERRIDE_OWNER} received a node/builder, not a material spec`);
+  }
+  if (record.kind === "depth-preview") {
+    if (!record.depthPreview) throw new AuraRuntimeError("invalid-material-spec", "Missing depth preview range");
+    return;
+  }
+  if (record.kind !== undefined && record.kind !== "custom") {
+    throw new AuraRuntimeError("invalid-material-spec", `${OVERRIDE_OWNER} received a "${String(record.kind)}" object, not a material spec`);
+  }
+  if (record.kind === "custom") assertPureCustomMaterialSpec(record.custom, OVERRIDE_OWNER);
+}
+
+function replaceMaterial(original: AuraMaterialSpec | undefined, spec: AuraMaterialSpec): AuraMaterialSpec | undefined {
+  if (original?.allowOverride === false) return original;
+  if (spec.kind !== "depth-preview" || !spec.depthPreview) return spec;
+  const retained = Object.fromEntries(depthSurfaceKeys.flatMap((key) => (original?.[key] === undefined ? [] : [[key, original[key]]])));
+  if (original?.alphaMode === "mask" && original.alphaCutoff === undefined) retained.alphaCutoff = 0.5;
+  return { ...retained, ...spec, depthPreview: { packing: "normalized", ...spec.depthPreview } };
+}
+
+function overrideNodePure(node: AuraSceneNode, spec: AuraMaterialSpec): AuraSceneNode {
+  if (node.kind === "group") return { ...node, children: node.children.map((child) => overrideNodePure(child, spec)) };
+  if (spec.primitiveGraph) {
+    const outputs = spec.primitiveGraph.graph.outputs;
+    if ((node.kind === "sprite" && outputs?.spriteRotation) || (node.kind === "points" && outputs?.pointSize)) {
+      return { ...node, material: replaceMaterial(node.material, spec) };
+    }
+    return node;
+  }
+  switch (node.kind) {
+    case "primitive": {
+      if (node.text3D || node.geometry?.topology === "points") return node;
+      const lod = node.lod && {
+        ...node.lod,
+        levels: node.lod.levels.map((level) => ({
+          ...level,
+          material: replaceMaterial(level.material ?? node.material, spec)
+        }))
+      };
+      return { ...node, material: replaceMaterial(node.material, spec), ...(lod ? { lod } : {}) };
+    }
+    case "model": {
+      if (node.material?.allowOverride === false) return node;
+      const { materialOverrides, ...rest } = node;
+      const exempt = materialOverrides?.filter((slot) => slot.material?.allowOverride === false);
+      return { ...rest, material: replaceMaterial(node.material, spec), ...(exempt?.length ? { materialOverrides: exempt } : {}) };
+    }
+    case "sprite":
+      return spec.kind === "depth-preview" ? { ...node, material: replaceMaterial(node.material, spec) } : node;
+    case "batched":
+      return { ...node, material: replaceMaterial(node.material, spec) };
+    default:
+      return node;
+  }
+}
+
+function applyOverrideMaterialPure(nodes: readonly AuraSceneNode[], spec: AuraMaterialSpec): AuraSceneNode[] {
+  return nodes.map((node) => overrideNodePure(node, spec));
+}
 
 /** What the scene's nodes say about studio materials: any studio-material hint, and whether an environment or look is authored. */
 function scanStudioMaterials(nodes: readonly AuraSceneNode[]): { readonly hinted: boolean; readonly authored: boolean; readonly glass: boolean } {
@@ -29,7 +167,6 @@ function scanStudioMaterials(nodes: readonly AuraSceneNode[]): { readonly hinted
   const visit = (node: unknown, depth: number): void => {
     if (depth > 12 || node === null || typeof node !== "object") return;
     const record = node as { kind?: unknown; material?: { transmission?: unknown } | undefined; children?: unknown };
-    // A look node expands to its own environment, so it counts as authored.
     if (record.kind === "environment" || record.kind === "look") authored = true;
     if (isStudioMaterial(record.material)) {
       hinted = true;
@@ -52,9 +189,6 @@ export function sceneUsesStudioGlass(nodes: readonly AuraSceneNode[]): boolean {
   return scanStudioMaterials(nodes).glass;
 }
 
-// Enumerable symbols follow the engine's object-spread snapshots but are not
-// written to JSON. This keeps captured state stable while a mounted scene can
-// still observe edits to the controller that produced it.
 const LIVE_SCENE_CLIPPING: unique symbol = Symbol("aura3d.liveSceneClipping");
 const LIVE_MATERIAL_CLIPPING: unique symbol = Symbol("aura3d.liveMaterialClipping");
 interface LiveClippingBinding {
@@ -65,10 +199,10 @@ interface LiveClippingBinding {
 type SceneWithLiveClipping = AuraSceneSnapshot & { readonly [LIVE_SCENE_CLIPPING]?: LiveClippingBinding };
 type MaterialWithLiveClipping = AuraMaterialSpec & { readonly [LIVE_MATERIAL_CLIPPING]?: LiveClippingBinding };
 
-function liveClipping(binding: LiveClippingBinding | undefined, current: AuraClipGroup | AuraClipGroupSnapshot | undefined): AuraClipGroup | AuraClipGroupSnapshot | undefined {
-  // A caller can use object spread to replace clipping or directly edit a
-  // copied snapshot. In either case the explicit value wins over its old
-  // controller; ordinary engine spreads preserve both identity and contents.
+function liveClipping(
+  binding: LiveClippingBinding | undefined,
+  current: AuraClipGroup | AuraClipGroupSnapshot | undefined
+): AuraClipGroup | AuraClipGroupSnapshot | undefined {
   return binding && binding.snapshot === current && binding.fingerprint === JSON.stringify(current) ? binding.group : current;
 }
 
@@ -92,7 +226,7 @@ function snapshotClipping(value: AuraClipGroup | AuraClipGroupSnapshot, scope: A
   if (!Number.isSafeInteger(value.revision) || value.revision < 0 || typeof value.disposed !== "boolean") {
     throw new TypeError("Clipping snapshot requires a nonnegative revision and boolean disposed state.");
   }
-  const validated = validateClippingGroup(value, scope);
+  const validated = validateClippingGroupPure(value, scope);
   return { kind: "aura-clip-group", scope, revision: value.revision, disposed: value.disposed, ...validated };
 }
 
@@ -104,7 +238,9 @@ function snapshotMaterial(material: AuraMaterialSpec): AuraMaterialSpec {
   const copy: MaterialWithLiveClipping = {
     ...material,
     clipping: snapshot,
-    ...(clipping instanceof AuraClipGroup ? { [LIVE_MATERIAL_CLIPPING]: { group: clipping, snapshot, fingerprint: JSON.stringify(snapshot) } } : { [LIVE_MATERIAL_CLIPPING]: undefined })
+    ...(isLiveClipGroup(clipping)
+      ? { [LIVE_MATERIAL_CLIPPING]: { group: clipping, snapshot, fingerprint: JSON.stringify(snapshot) } }
+      : { [LIVE_MATERIAL_CLIPPING]: undefined })
   };
   return copy;
 }
@@ -132,19 +268,9 @@ function snapshotNodeMaterials(node: AuraSceneNode): AuraSceneNode {
   return result;
 }
 
-/**
- * A3D_QR_LOOKS (lane 13, #1142 follow-up): a look group carries its
- * horizon-matched backdrop (`looks.preset(id)` -> `aura-look:<id>` group
- * `background`), but only `scene.background` reached the renderer, so every
- * template that left the backdrop to its look rendered the default near-black
- * void (look/solid-void). Flag on, an unset scene background takes the last
- * authored look's backdrop; an explicit `.background()` always wins, and flag
- * off is byte-identical.
- */
 function lookBackdrop(nodes: readonly AuraSceneNode[]): AuraColor | undefined {
   let found: AuraColor | undefined;
   for (const raw of nodes) {
-    // A v1 `look` node backs onto the same v0 group its lowering produces.
     const node = lowerLookNode(raw)?.[0] ?? raw;
     const group = node as { kind?: string; name?: string; background?: AuraColor };
     if (group.kind === "group" && typeof group.name === "string" && group.name.startsWith("aura-look:") && group.background !== undefined) {
@@ -157,7 +283,7 @@ function lookBackdrop(nodes: readonly AuraSceneNode[]): AuraColor | undefined {
 function looksFlagOn(): boolean {
   const env = typeof process !== "undefined" && process.env ? process.env : {};
   const url = typeof location !== "undefined" ? location.href : undefined;
-  return resolveQrFlags({ url, env }).on("A3D_QR_LOOKS");
+  return resolveQrFlagOnPure("A3D_QR_LOOKS", { url, env });
 }
 
 export function resolveFrameAssetRenderScale(bounds: ReturnType<typeof boundsFromAsset>, options: AuraCameraFrameAssetOptions): number {
@@ -184,11 +310,8 @@ export class AuraSceneBuilder {
 
   private backgroundExplicit = false;
   private backgroundToneMapped = true;
-  // threejs-parity L7/SG-10: `background({ texture | cube })` — three's
-  // `scene.background` accepting a texture/cubemap (never enables IBL).
   private backgroundImageSpec: AuraSceneBackgroundImage | undefined;
   private cameraSpec: AuraCameraSpec = camera.orbit();
-  // N4: false until the author sets a camera; an unset camera frames the scene's nodes like `camera.auto()`.
   private cameraChosen = false;
   private timelineSpec: AuraTimelineSpec | undefined;
   private physicsController: AuraPhysicsWorldController | undefined;
@@ -203,41 +326,21 @@ export class AuraSceneBuilder {
       return this;
     }
     const copied = snapshotClipping(next, "global");
-    // Only a real controller stays live; a plain JSON snapshot is copied on
-    // receipt so later caller mutations cannot alter the scene.
-    this.clippingGroup = next instanceof AuraClipGroup ? next : copied;
+    this.clippingGroup = isLiveClipGroup(next) ? next : copied;
     return this;
   }
 
-  /**
-   * threejs-parity SG-10: three's `scene.overrideMaterial`. Every primitive
-   * (including instanced and distance-LOD ones), model and `instances.mesh` /
-   * `batched.mesh` node renders with `spec` instead of its own material;
-   * geometry and per-node transforms are untouched. Pass `null` to restore the
-   * authored materials. Set allowOverride to false on a material to exempt it.
-   * Point and sprite graphs replace only matching topologies. Billboard sprites
-   * also accept depth overrides. Applies to nodes authored before `toJSON()`/mount
-   * (nodes added later at runtime through the app keep their own material).
-   */
   overrideMaterial(spec: AuraMaterialSpec | null): this {
     if (spec === null) {
       this.overrideMaterialSpec = undefined;
       return this;
     }
-    assertAuraOverrideMaterial(spec);
+    assertAuraOverrideMaterialPure(spec);
     snapshotMaterial(spec);
     this.overrideMaterialSpec = spec;
     return this;
   }
 
-  /**
-   * PRD-01 C-05 + threejs-parity L7/SG-10: tone-mapped with the scene by
-   * default; `{ toneMapped: false }` shows the authored colour exactly.
-   *
-   * Also accepts `{ texture: urlOrAssetRef }` or `{ cube: { faces } }` —
-   * three's `scene.background = Texture | CubeTexture`. The image paints via
-   * the renderer's environment-background pass; it does NOT enable IBL.
-   */
   background(
     color: AuraColor | AuraSceneBackgroundImage,
     options: { readonly toneMapped?: boolean } = {}
@@ -248,7 +351,7 @@ export class AuraSceneBuilder {
       this.backgroundToneMapped = options.toneMapped !== false;
       return this;
     }
-    assertAuraColorOption(color, "scene().background(color)");
+    assertPureAuraColorOption(color, "scene().background(color)");
     this.backgroundColor = color as AuraColor;
     this.backgroundImageSpec = undefined;
     this.backgroundExplicit = true;
@@ -267,7 +370,7 @@ export class AuraSceneBuilder {
   }
 
   camera(next: AuraCameraSpec): this {
-    resolveCameraClipping(next);
+    resolveCameraClippingPure(next);
     this.cameraSpec = next;
     this.cameraChosen = true;
     return this;
@@ -291,13 +394,16 @@ export class AuraSceneBuilder {
   toJSON(): AuraSceneSnapshot {
     const clipping = this.clippingGroup;
     const clippingSnapshot = clipping ? snapshotClipping(clipping, "global") : undefined;
-    const lookNodes = dropShadowedLookFill(this.overrideMaterialSpec ? applyOverrideMaterial(this.nodes, this.overrideMaterialSpec) : [...this.nodes]);
-    // `material.studioMetal` / `material.studioGlass` ask for the softbox probe; an authored environment always wins.
-    const nodes = needsSoftboxEnvironment(lookNodes) ? [...lookNodes, toSceneNode(envSourceBuilders.studio({ preset: "softbox", name: "softbox studio ibl environment (studio material default)" }))] : lookNodes;
+    const lookNodes = dropShadowedLookFill(this.overrideMaterialSpec ? applyOverrideMaterialPure(this.nodes, this.overrideMaterialSpec) : [...this.nodes]);
+    const nodes = needsSoftboxEnvironment(lookNodes)
+      ? [...lookNodes, toSceneNode(envSourceBuilders.studio({ preset: "softbox", name: "softbox studio ibl environment (studio material default)" }))]
+      : lookNodes;
     return {
       schema: "aura3d-scene-snapshot/1.0",
       ...(clippingSnapshot ? { clipping: clippingSnapshot } : {}),
-      ...(clipping instanceof AuraClipGroup && clippingSnapshot ? { [LIVE_SCENE_CLIPPING]: { group: clipping, snapshot: clippingSnapshot, fingerprint: JSON.stringify(clippingSnapshot) } } : {}),
+      ...(isLiveClipGroup(clipping) && clippingSnapshot
+        ? { [LIVE_SCENE_CLIPPING]: { group: clipping, snapshot: clippingSnapshot, fingerprint: JSON.stringify(clippingSnapshot) } }
+        : {}),
       ...(this.transparency ? { transparencyMode: this.transparency } : {}),
       background: this.backgroundExplicit ? this.backgroundColor : (looksFlagOn() ? lookBackdrop(this.nodes) : undefined) ?? this.backgroundColor,
       ...(this.backgroundImageSpec ? { backgroundImage: this.backgroundImageSpec } : {}),
@@ -313,7 +419,6 @@ export class AuraSceneBuilder {
     };
   }
 
-  /** The authored camera, or for `camera.auto()` / no camera at all, the pose that frames the scene's nodes. */
   private resolvedCamera(): AuraCameraSpec {
     const auto = this.cameraChosen ? autoFrameOptionsOf(this.cameraSpec) : {};
     if (!auto) return this.cameraSpec;
@@ -339,16 +444,34 @@ export interface AuraSceneInit {
 
 const SCENE_INIT_KEYS = new Set(["children", "background", "camera", "timeline", "diagnostics", "clipping", "transparencyMode"]);
 
-export function scene(init?: AuraSceneInit): AuraSceneBuilder {
+function unavailableObjectDocumentLoader(): never {
+  throw new AuraRuntimeError(
+    "invalid-scene-options",
+    "scene.load requires `@aura3d/assets/object-document` (import `scene` from `@aura3d/assets/object-document` or load the full `@aura3d/engine` surface)."
+  );
+}
+
+export interface AuraSceneFactory {
+  (init?: AuraSceneInit): AuraSceneBuilder;
+  /** Load an Object JSON document into a renderer-ready scene and owned resource libraries. */
+  readonly load: typeof LoadObjectDocumentFn;
+}
+
+function createSceneBuilder(init?: AuraSceneInit): AuraSceneBuilder {
   const builder = new AuraSceneBuilder();
   if (init === undefined) return builder;
   if (init === null || typeof init !== "object" || Array.isArray(init)) {
-    throw new AuraRuntimeError("invalid-scene-options", "scene(init) takes an options object ({ children, background, camera, timeline, diagnostics, clipping }) or nothing. Suggested fix: scene().add(node) for one node, scene({ children: [...] }) for many.");
+    throw new AuraRuntimeError(
+      "invalid-scene-options",
+      "scene(init) takes an options object ({ children, background, camera, timeline, diagnostics, clipping }) or nothing. Suggested fix: scene().add(node) for one node, scene({ children: [...] }) for many."
+    );
   }
-  // `scene({ children })` used to return a silently empty scene (the argument was ignored); unknown keys now fail by name.
   const unknown = Object.keys(init).filter((key) => !SCENE_INIT_KEYS.has(key));
   if (unknown.length > 0) {
-    throw new AuraRuntimeError("invalid-scene-options", `scene(init) does not understand ${unknown.map((key) => `"${key}"`).join(", ")}. Supported: children, background, camera, timeline, diagnostics, clipping.`);
+    throw new AuraRuntimeError(
+      "invalid-scene-options",
+      `scene(init) does not understand ${unknown.map((key) => `"${key}"`).join(", ")}. Supported: children, background, camera, timeline, diagnostics, clipping.`
+    );
   }
   if (init.children !== undefined) {
     if (!Array.isArray(init.children)) throw new AuraRuntimeError("invalid-scene-options", "scene({ children }) needs an array of nodes.");
@@ -363,5 +486,20 @@ export function scene(init?: AuraSceneInit): AuraSceneBuilder {
   return builder;
 }
 
-/** Load an Object JSON document into a renderer-ready scene and owned resource libraries. */
-scene.load = loadObjectDocument;
+/**
+ * Resolve `scene.load` through the runtime loader registry populated by
+ * `@aura3d/assets/object-document` (and `public/fullSurface.ts`) so minimal
+ * `scene()` bundles never eagerly pull `@aura3d/assets` or `@aura3d/rendering`.
+ */
+Object.defineProperty(createSceneBuilder, "load", {
+  enumerable: true,
+  configurable: true,
+  get(): typeof LoadObjectDocumentFn {
+    return (
+      (globalThis as Record<symbol, typeof LoadObjectDocumentFn | undefined>)[OBJECT_DOCUMENT_LOADER_KEY] ??
+      (unavailableObjectDocumentLoader as unknown as typeof LoadObjectDocumentFn)
+    );
+  }
+});
+
+export const scene: AuraSceneFactory = createSceneBuilder as AuraSceneFactory;

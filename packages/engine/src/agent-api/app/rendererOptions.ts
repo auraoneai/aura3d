@@ -154,15 +154,23 @@ export function resolveDrawingPathOptions(options: AuraCreateAppRendererOptions 
   return { mode: candidate.mode, ...(candidate.allowFallback === undefined ? {} : { allowFallback: candidate.allowFallback }) };
 }
 
-function resolveRuntimeQualityPolicy(renderer?: AuraCreateAppRendererOptions): "p95" | "p95-120" {
-  const policy = renderer?.runtimeQualityPolicy;
-  if (policy !== undefined && policy !== "p95" && policy !== "p95-120") {
-    throw new Error(`QUALITY_OPTION_INVALID:renderer.runtimeQualityPolicy=${String(policy)} (expected p95|p95-120)`);
+/** 6.1.3 runtime quality governor policy: defaults to `"p95-120"` (opt-out via `"legacy"`, `"p95"`, or `"off"`). */
+export type AuraRuntimeQualityPolicyOption = "p95" | "p95-120" | "legacy" | "off";
+
+export function resolveRuntimeQualityPolicy(
+  renderer?: AuraCreateAppRendererOptions & { readonly runtimeQualityPolicy?: AuraRuntimeQualityPolicyOption }
+): AuraRuntimeQualityPolicyOption {
+  const policy = (renderer as { readonly runtimeQualityPolicy?: unknown } | undefined)?.runtimeQualityPolicy;
+  if (policy !== undefined && policy !== "p95" && policy !== "p95-120" && policy !== "legacy" && policy !== "off") {
+    throw new Error(`QUALITY_OPTION_INVALID:renderer.runtimeQualityPolicy=${String(policy)} (expected p95-120|p95|legacy|off)`);
   }
-  return policy ?? "p95";
+  return (policy as AuraRuntimeQualityPolicyOption | undefined) ?? "p95-120";
 }
 
-export function normalizeCreateAppRendererOptions(options: AuraCreateAppRendererOptions | undefined): Required<AuraCreateAppRendererOptions> & {
+export function normalizeCreateAppRendererOptions(
+  options: (AuraCreateAppRendererOptions & { readonly runtimeQualityPolicy?: AuraRuntimeQualityPolicyOption }) | undefined
+): Omit<Required<AuraCreateAppRendererOptions>, "runtimeQualityPolicy"> & {
+  readonly runtimeQualityPolicy: AuraRuntimeQualityPolicyOption;
   readonly profile: AuraRendererQualityProfile;
 } {
   const profile = resolveRendererQualityProfile(options?.qualityProfile);
@@ -180,7 +188,10 @@ export function normalizeCreateAppRendererOptions(options: AuraCreateAppRenderer
     textureBudgetBytes: normalizeTextureBudgetBytes(options?.textureBudgetBytes),
     ...(textureBudgetPolicy === undefined ? {} : { textureBudgetPolicy }),
     profile: profile
-  } as Required<AuraCreateAppRendererOptions> & { readonly profile: AuraRendererQualityProfile };
+  } as Omit<Required<AuraCreateAppRendererOptions>, "runtimeQualityPolicy"> & {
+    readonly runtimeQualityPolicy: AuraRuntimeQualityPolicyOption;
+    readonly profile: AuraRendererQualityProfile;
+  };
 }
 
 /** Validate the explicit renderer opt-in before starting a mount or worker. */
@@ -289,13 +300,13 @@ export function parseQualityRendererOptions(
     requested = parseTier(quality, "renderer.quality");
   }
 
+  const resolvedPolicy = resolveRuntimeQualityPolicy(renderer);
   const adaptiveOption = renderer?.adaptive;
   if (adaptiveOption !== undefined && typeof adaptiveOption !== "boolean") {
     throw new Error(`QUALITY_OPTION_INVALID:renderer.adaptive=${String(adaptiveOption)} (expected boolean)`);
   }
-  let adaptive = adaptiveOption !== false;
+  let adaptive = adaptiveOption !== undefined ? adaptiveOption : resolvedPolicy !== "off";
 
-  resolveRuntimeQualityPolicy(renderer);
   const targetFrameRate = renderer?.targetFrameRate;
   if (targetFrameRate !== undefined && (!Number.isFinite(targetFrameRate) || targetFrameRate <= 0)) {
     throw new Error(`QUALITY_OPTION_INVALID:renderer.targetFrameRate=${String(targetFrameRate)} (expected a positive number)`);

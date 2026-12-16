@@ -292,13 +292,15 @@ function readArtifact(path, candidate) {
   if (!hasText(path) || isAbsolute(path) || path.includes("\\") || path.split("/").some(part => !part || part === "." || part === "..")) {
     throw new Error("artifact path must be repository-relative and canonical");
   }
-  const file = realpathSync(resolve(root, path));
+  const realRoot = realpathSync(root);
+  const expected = resolve(realRoot, path);
+  const file = realpathSync(expected);
   // Source fixtures can be tracked files. Results must be produced in this
   // candidate's evidence tree, with no aliases into an older run.
-  if (candidate && (!path.startsWith(`evidence/vs-threejs/${candidate}/`) || file !== resolve(root, path))) {
+  if (candidate && (!path.startsWith(`evidence/vs-threejs/${candidate}/`) || file !== expected)) {
     throw new Error("result artifact is outside the candidate evidence tree");
   }
-  const within = relative(root, file);
+  const within = relative(realRoot, file);
   if (within === ".." || within.startsWith("../") || within.startsWith("..\\") || isAbsolute(within)) throw new Error("artifact is outside the repository");
   return readFileSync(file);
 }
@@ -307,8 +309,8 @@ function candidateIdentity(planPath) {
   const candidate = execFileSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const lockfileSha256 = hash(readFileSync(resolve(root, "pnpm-lock.yaml")));
   const plan = loadValidatedReleasePlan(root, resolve(planPath));
-  if (!plan?.packOnly || plan.dryRun || plan.commit !== candidate || plan.source.commit !== candidate ||
-      plan.lockfileSha256 !== lockfileSha256 || plan.source.lockfileSha256 !== lockfileSha256) {
+  if (!plan?.packOnly || plan.dryRun || plan.commit !== candidate || plan.source?.commit !== candidate ||
+      plan.lockfileSha256 !== lockfileSha256 || plan.source?.lockfileSha256 !== lockfileSha256) {
     throw new Error("closure requires a pack-only release plan for the current candidate and lockfile");
   }
   const archives = archiveSet(plan.packages);

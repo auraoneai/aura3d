@@ -82,15 +82,33 @@ export function coastalSeaSpec(row: ChapterLook, reducedMotion: boolean): Custom
       ? [0.98, 0.84, 0.68]
       : [0.9, 0.97, 1.0];
   const dir = sunDirection(row.sun);
-  return dualAnimatedWaterSpec({
+  const base = dualAnimatedWaterSpec({
     deepColor: deep,
     shallowColor: shallowTuned,
     foamColor: foam,
     sunDir: dir,
     waveScale: 0.26,
     waveSpeed: reducedMotion ? 0.22 : 1.15,
-    opacity: 0.96
+    opacity: 1
   });
+  const glslFragment = `#include <a3d_ssr>\n${base.glsl.fragment.replace(
+    "outColor = vec4(col, opacity);",
+    "a3dWriteSsrMaterial(N, vWorld, mix(0.06, 0.36, foam), 0.0, vec3(0.02));\n  outColor = vec4(col, opacity);"
+  )}`;
+  const wgslFragment = base.wgsl?.fragment
+    ? base.wgsl.fragment
+      .replace("/* @aura3d-bindings */", "/* @aura3d-bindings */\n#include <a3d_ssr>")
+      .replace(
+        "return vec4<f32>(fogged, aura.u_opacity);",
+        "a3dWriteSsrMaterialPbr(N, vWorld, mix(0.06, 0.36, foam), 0.0, vec3<f32>(0.02));\n  return vec4<f32>(fogged, aura.u_opacity);"
+      )
+    : undefined;
+  return {
+    ...base,
+    glsl: { ...base.glsl, fragment: glslFragment },
+    ...(base.wgsl && wgslFragment ? { wgsl: { ...base.wgsl, fragment: wgslFragment } } : {}),
+    transparent: false
+  };
 }
 
 export function coastalSeaMaterial(row: ChapterLook, reducedMotion: boolean): AuraMaterialSpec {
@@ -110,6 +128,7 @@ export function dualLimestoneStrataSpec(options: {
   const sunGain = options.sunGain ?? 1.0;
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -140,10 +159,11 @@ void main() {
   float hemi = 0.42 + 0.18 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
   float rim = pow(1.0 - max(dot(N, V), 0.0), 3.2) * 0.14;
   vec3 lit = rock * (hemi + ndotl * 0.68 * sunGain) + baseColor * rim;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.82, 0.68, upCap));
   outColor = vec4(lit, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragmentWgsl = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -165,6 +185,7 @@ void main() {
   let rim = a3dPow(1.0 - max(dot(N, V), 0.0), 3.2) * 0.14;
   let lit = rock * (hemi + ndotl * 0.68 * aura.u_sunGain) + aura.u_baseColor * rim;
   let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.82, 0.68, upCap));
   return vec4<f32>(fogged, 1.0);
 }`);
 
@@ -204,6 +225,7 @@ export function dualElasticBandSpec(options: {
   const strain = options.strain ?? 0;
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -216,10 +238,11 @@ void main() {
   float rim = pow(1.0 - max(dot(N, V), 0.0), 2.4);
   vec3 tint = mix(restColor, hotColor, smoothstep(0.15, 0.95, s));
   vec3 lit = tint * braid * (0.68 + 0.34 * max(N.y, 0.0)) + hotColor * (rim * (0.18 + 0.55 * s) + s * 0.22);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.42, 0.26, s));
   outColor = vec4(lit, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+  const fragmentWgsl = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -234,6 +257,7 @@ void main() {
   let tint = mix(aura.u_restColor, aura.u_hotColor, smoothstep(0.15, 0.95, s));
   let lit = tint * braid * (0.68 + 0.34 * max(N.y, 0.0)) + aura.u_hotColor * (rim * (0.18 + 0.55 * s) + s * 0.22);
   let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.42, 0.26, s));
   return vec4<f32>(fogged, 1.0);
 }`);
 

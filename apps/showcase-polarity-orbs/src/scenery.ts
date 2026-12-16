@@ -155,6 +155,7 @@ void main() {
 }`;
 
 const SCENERY_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vWorld;
 in vec3 vTone;
 in float vGlow;
@@ -176,6 +177,7 @@ void main() {
   vec3 rimCol = mix(${hexVec("#ff6474")}, ${hexVec("#4ec8ff")}, smoothstep(-14.0, 14.0, vWorld.x));
   vec3 col = vTone * lit + rimCol * fres * 0.56 * (1.0 - vGlow) + vec3(spec);
   col = mix(col, vTone * (1.75 + 0.95 * fres), vGlow);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.42, 0.22, vGlow));
   outColor = vec4(mix(col, vFog.rgb, vFog.a), 1.0);
 }`;
 
@@ -212,6 +214,7 @@ void main() {
 }`;
 
 const CLOUD_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vWorld;
 out vec4 outColor;
 ${SKY_FN}
@@ -244,6 +247,7 @@ void main() {
   float f = smoothstep(155.0, 380.0, dist);
   vec3 fogDir = normalize(vec3(dir.x, 0.18, dir.z));
   vec3 fogTint = mix(skyColor(fogDir) * 0.36, ${hexVec("#080c20")}, 0.76);
+  a3dWriteSsrMaterial(vec3(0.0, 1.0, 0.0), vWorld, 0.94);
   outColor = vec4(mix(c, fogTint, f), 1.0);
 }`;
 
@@ -280,6 +284,7 @@ void main() {
  */
 const DECK_FRAGMENT = /* glsl */ `
 #include <a3d_shadow>
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vTone;
@@ -326,6 +331,7 @@ void main() {
   float spec = pow(max(dot(N, H), 0.0), 84.0) * 0.7 * up * sun;
   float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
   vec3 col = base * lit + conduitGlow + vRefl * (0.09 + 0.58 * fres) * up + vec3(0.94, 0.97, 1.0) * spec;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.52, mix(0.18, 0.48, seam), up));
   outColor = vec4(mix(col, vFog.rgb, vFog.a), 1.0);
 }`;
 
@@ -346,6 +352,7 @@ void main() {
 }`;
 
 const PLASMA_ORB_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec3 vLocal;
@@ -393,6 +400,8 @@ void main() {
   float over = max(peak - k, 0.0);
   float targetPeak = min(peak, k) + (1.0 - k) * (1.0 - exp(-over / (1.0 - k)));
   vec3 rolled = col * (targetPeak / max(peak, 1e-4));
+  float eqMetal = eqBand * 0.85;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.09, 0.24, eqBand), eqMetal, mix(vec3(0.04), vec3(0.84, 0.90, 0.98), eqMetal));
   outColor = vec4(rolled, 1.0);
 }`;
 

@@ -4,11 +4,8 @@
 import type { AuraCreateAppRendererOptions, AuraSceneSnapshot, AuraRuntimeNodeRegistry, WebGLSceneRenderer } from "../nodes/types.js";
 import type { AuraDegradation } from "../../contracts/compiler.js";
 import { AuraRuntimeError } from "./errors.js";
-import { analyzeProductionBridgeEligibility } from "../compiler/observations.js";
-import { createProductionRuntimeSceneRenderer } from "../compiler/renderer.js";
 import { groups } from "../nodes/groups.js";
 import { normalizeCreateAppRendererOptions } from "./rendererOptions.js";
-import { productionRenderErrorMessage } from "../compiler/observations.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 
 export interface AuraSceneDegradationOptions {
@@ -47,6 +44,14 @@ export async function createProductionSceneRenderer(
       `Aura3D renderer mode "${rendererSelection.mode}" no longer exists: the safe-basic fallback renderer was removed in 4.0. Use mode "production" (the default) with renderer.quality for feature levels.`
     );
   }
+
+  // Dynamically load the compiler observations and full production scene renderer
+  // only when an app mounts the full pipeline, keeping minimal WebGL2 startup lean.
+  const [{ analyzeProductionBridgeEligibility, productionRenderErrorMessage }, { createProductionRuntimeSceneRenderer }] =
+    await Promise.all([
+      import("../compiler/observations.js"),
+      import("../compiler/renderer.js")
+    ]);
 
   const flattened = groups.flatten(snapshot.nodes);
   const eligibility = analyzeProductionBridgeEligibility(flattened);

@@ -87,6 +87,7 @@ void main() {
  * height-aware cloud-sea distance fog.
  */
 const FRAGMENT = (tone: boolean, stripes = false, shadow = false, relief = false): string => /* glsl */ `
+#include <a3d_ssr>
 ${shadow ? "#include <a3d_shadow>" : ""}
 in vec3 vNormal;
 in vec3 vWorld;
@@ -129,6 +130,7 @@ ${stripes ? "  base = mix(stripeA, stripeB, step(0.5, fract(vWorld.z / stripePer
   float low = clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0);
   vec3 fc = mix(fogColor, fogLow, low);
   f = clamp(max(f, low * 0.08), 0.0, 1.0);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.14, clamp(clearcoat, 0.0, 1.0)));
   outColor = vec4(mix(c, fc, f), alpha);
 }`;
 

@@ -414,7 +414,6 @@
     "./dist/engine/agent-api/compiler/lines.js",
     "./dist/engine/agent-api/camera/rigs/*.js",
     "./dist/engine/lanes/**/*.js",
-    "./dist/engine/public/index.js",
     "./dist/engine/public/v5.js",
     "./dist/rendering/lanes/**/*.js",
     "./dist/rendering/program/ProgramGenerator.js",

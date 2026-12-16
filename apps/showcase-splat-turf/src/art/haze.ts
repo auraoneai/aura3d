@@ -37,13 +37,16 @@ function hazedWgsl(src: string): string {
   for (const needle of [KIT_OUT_WGSL, KIT_SKY_WGSL, KIT_GROUND_WGSL, KIT_KEY_WGSL]) {
     if (!src.includes(needle)) throw new Error(`splat-turf haze: kit toon WGSL changed (missing "${needle}")`);
   }
-  return src
+  const nl = src.indexOf("\n");
+  const withSsr = nl >= 0 ? `${src.slice(0, nl + 1)}#include <a3d_ssr>\n${src.slice(nl + 1)}` : `#include <a3d_ssr>\n${src}`;
+  return withSsr
     .replace(KIT_SKY_WGSL, "let sky = vec3<f32>(1.0, 0.94, 0.9);")
     .replace(KIT_GROUND_WGSL, "let ground = vec3<f32>(0.30, 0.16, 0.36);")
     .replace(KIT_KEY_WGSL, "vec3<f32>(0.70, 0.64, 0.58) * ramp(dot(N, L1))")
     .replace(KIT_OUT_WGSL, [
       "let col = shoulder(base * lit) + aura.u_emissive;",
       "  let hz = smoothstep(aura.u_hazeNear, aura.u_hazeFar, length(vWorld - aura.u_cameraPosition)) * aura.u_hazeMax;",
+      "  a3dWriteSsrMaterial(N, vWorld, 0.72);",
       "  return vec4<f32>(mix(col, aura.u_hazeColor, hz), aura.u_alpha);"
     ].join("\n"));
 }
@@ -110,13 +113,14 @@ export function hazed(spec: CustomSpec, haze: Haze): CustomSpec {
   for (const needle of [KIT_OUT, KIT_SKY, KIT_GROUND, KIT_KEY]) {
     if (!src.includes(needle)) throw new Error(`splat-turf haze: kit toon fragment changed (missing "${needle}")`);
   }
-  const fragment = src
+  const fragment = `#include <a3d_ssr>\n${src}`
     .replace(KIT_SKY, "vec3 sky = vec3(1.0, 0.94, 0.9);")
     .replace(KIT_GROUND, "vec3 ground = vec3(0.30, 0.16, 0.36);")
     .replace(KIT_KEY, "vec3(0.70, 0.64, 0.58) * ramp(dot(N, L1))")
     .replace(KIT_OUT, [
       "vec3 col = shoulder(base * lit) + emissive;",
       "  float hz = smoothstep(hazeNear, hazeFar, length(vWorld - cameraPosition)) * hazeMax;",
+      "  a3dWriteSsrMaterial(N, vWorld, 0.72);",
       "  outColor = vec4(mix(col, hazeColor, hz), alpha);"
     ].join("\n"));
   return {
@@ -160,6 +164,7 @@ export function sunsetSkyOptions(stops: readonly SkyStop[], sunDir: readonly [nu
 }
 
 const GLOW_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
 in vec2 vUv;
@@ -169,14 +174,16 @@ void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
   float core = 0.75 + 0.25 * abs(dot(N, V));
+  a3dWriteSsrMaterial(N, vWorld, 0.22);
   outColor = vec4(vTone * baseColor * core, 1.0);
 }`;
 
-const GLOW_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+const GLOW_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>, @location(3) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
   let core = 0.75 + 0.25 * abs(dot(N, V));
+  a3dWriteSsrMaterial(N, vWorld, 0.22);
   return vec4<f32>(vTone * aura.u_baseColor * core, 1.0);
 }`);
 

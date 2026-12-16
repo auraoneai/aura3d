@@ -56,6 +56,7 @@ void main() {
 const GLSL_FRAGMENT = `#include <a3d_lights>
 #include <a3d_ibl>
 #include <a3d_noise>
+#include <a3d_ssr>
 in vec3 vVisWorld;
 in vec3 vVisNormal;
 out vec4 outColor;
@@ -102,9 +103,11 @@ void main() {
   sand = mix(sand * 0.62, sand, smoothstep(0.05, 0.45, p.y));
   albedo = mix(albedo, sand, shore * (1.0 - rockMix * 0.6));
   float roughness = mix(0.92, 0.78, rockMix);
+  float wetShore = shore * (1.0 - rockMix * 0.6) * (1.0 - smoothstep(0.05, 0.45, p.y));
   float relief = meso * TERRAIN_BUMP_MESO + micro * TERRAIN_BUMP_MICRO * (1.0 - shore) + rockMix * (strata * TERRAIN_BUMP_STRATA + micro * TERRAIN_BUMP_MICRO);
   vec3 Nb = pwBump(N, vVisWorld, relief);
   vec3 color = a3dDirect(Nb, V, albedo, roughness, vVisWorld) + albedo * a3dEnvDiffuse(Nb);
+  a3dWriteSsrMaterial(Nb, vVisWorld, mix(roughness, 0.22, wetShore));
   outColor = vec4(color, 1.0);
 }`;
 
@@ -148,7 +151,9 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   const cut = baseFragment.indexOf("@fragment");
   if (cut < 0) return undefined;
   const prelude = baseFragment.slice(0, cut).replace(/fn strataPalette[\s\S]*?\n}\n/, "");
-  return `${prelude}${WGSL_NOISE}
+  return `${prelude}
+#include <a3d_ssr>
+${WGSL_NOISE}
 @fragment fn fs_main(
   @builtin(front_facing) frontFacing: bool,
   @builtin(position) fragCoord: vec4<f32>,
@@ -183,6 +188,7 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   sand = mix(sand * 0.62, sand, smoothstep(0.05, 0.45, p.y));
   albedo = mix(albedo, sand, shore * (1.0 - rockMix * 0.6));
   let roughness = mix(0.92, 0.78, rockMix);
+  let wetShore = shore * (1.0 - rockMix * 0.6) * (1.0 - smoothstep(0.05, 0.45, p.y));
   let relief = meso * TERRAIN_BUMP_MESO + micro * TERRAIN_BUMP_MICRO * (1.0 - shore) + rockMix * (strata * TERRAIN_BUMP_STRATA + micro * TERRAIN_BUMP_MICRO);
   let dhx = dpdx(relief);
   let dhy = dpdy(relief);
@@ -192,6 +198,7 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   let grad = sign(det) * (dhx * r1 + dhy * r2);
   let Nb = normalize(abs(det) * N - grad);
   let lit = a3dDirect(Nb, V, albedo, roughness, vVisWorld) + albedo * a3dEnvDiffuse(Nb);
+  a3dWriteSsrMaterial(Nb, vVisWorld, mix(roughness, 0.22, wetShore));
   return vec4<f32>(a3dApplyEnvironmentFog(lit, vVisWorld, fragCoord.xy), 1.0);
 }`;
 }

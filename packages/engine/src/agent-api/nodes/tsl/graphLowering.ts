@@ -100,7 +100,7 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
           const current = scope.get(stmt.target);
           if (!current) return unsupported("Assignment outside the current TSL function");
           let value = read(stmt.value);
-          if (current.type === "float" && value.type === "int") value = op("toFloat", value);
+          if (current.type === "float" && (value.type === "int" || value.type === "uint")) value = op("toFloat", value);
           const compound = { "+": "add", "-": "sub", "*": "mul", "/": "div" } as const;
           scope.set(stmt.target, stmt.op ? op(compound[stmt.op], current, value) : value);
           break;

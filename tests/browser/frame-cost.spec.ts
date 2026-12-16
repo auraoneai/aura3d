@@ -387,10 +387,10 @@ test.describe("frame cost: GL call census (direct path)", () => {
 
   // Keep invasive GL instrumentation outside timing and V8 allocation profiles.
   test("cube: static versus transform-only GPU writes", async ({ page }) => {
-    await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto");
+    await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto&effects=0");
     await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
     const census = await page.evaluate(() => {
-      const api = Reflect.get(window, "__FRAME_COST__") as { staticStep(): void; stepOnce(): void };
+      const api = Reflect.get(window, "__FRAME_COST__") as { staticStep(): void; stepOnce(): void; renderPath: { path?: string } | null };
       const proto = WebGL2RenderingContext.prototype;
       const original = new Map<string, PropertyDescriptor>();
       let counts = { draws: 0, uniformCalls: 0, bufferBytes: 0, bufferWrites: 0, textureWrites: 0, allocations: 0 };
@@ -426,16 +426,56 @@ test.describe("frame cost: GL call census (direct path)", () => {
           return counts;
         });
       }
-      try { return { unchanged: sample(api.staticStep), moving: sample(api.stepOnce) }; }
+      try { return { renderPath: api.renderPath?.path ?? null, unchanged: sample(api.staticStep), moving: sample(api.stepOnce) }; }
       finally { for (const [name, d] of original) Object.defineProperty(proto, name, d); }
     });
     results["cube/writes"] = census;
+    expect(census.renderPath).toBe("direct");
     for (const frame of [...census.unchanged, ...census.moving]) {
       expect(frame.draws).toBe(1);
       expect(frame.allocations).toBe(0);
       expect(frame.textureWrites).toBe(0);
     }
     for (const frame of census.unchanged) expect(frame.bufferWrites).toBe(0);
+  });
+
+  test("cube (effects=1): default post passes stay bounded with zero per-frame GPU allocations", async ({ page }) => {
+    await page.goto(server.origin + "/tests/browser/frame-cost-harness.html?scene=cube&quality=auto&effects=1");
+    await page.waitForFunction(() => Boolean(Reflect.get(window, "__FRAME_COST__")), undefined, { timeout: 120_000 });
+    const census = await page.evaluate(() => {
+      const api = Reflect.get(window, "__FRAME_COST__") as { staticStep(): void; stepOnce(): void; renderPath: { path?: string } | null };
+      const proto = WebGL2RenderingContext.prototype;
+      const original = new Map<string, PropertyDescriptor>();
+      let counts = { draws: 0, textureWrites: 0, allocations: 0 };
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        if (!/^(draw(Arrays|Elements|Range)|tex(Sub)?Image|create(Buffer|Texture|Framebuffer|VertexArray|Program|Renderbuffer))/.test(name)) continue;
+        const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
+        if (typeof descriptor.value !== "function") continue;
+        original.set(name, descriptor);
+        Object.defineProperty(proto, name, { ...descriptor, value: function (this: WebGL2RenderingContext, ...args: unknown[]) {
+          if (name.startsWith("draw")) counts.draws++;
+          else if (name.startsWith("create")) counts.allocations++;
+          else if (name.startsWith("tex")) counts.textureWrites++;
+          return Reflect.apply(descriptor.value, this, args);
+        } });
+      }
+      for (let i = 0; i < 20; ++i) api.stepOnce();
+      const moving = Array.from({ length: 15 }, () => {
+        counts = { draws: 0, textureWrites: 0, allocations: 0 };
+        api.stepOnce();
+        return counts;
+      });
+      try { return { renderPath: api.renderPath?.path ?? null, moving }; }
+      finally { for (const [name, d] of original) Object.defineProperty(proto, name, d); }
+    });
+    results["cube/effects1/writes"] = census;
+    const steadyDraws = census.moving[0]?.draws ?? 0;
+    expect(steadyDraws).toBeGreaterThanOrEqual(1);
+    for (const frame of census.moving) {
+      expect(frame.draws).toBe(steadyDraws);
+      expect(frame.allocations).toBe(0);
+      expect(frame.textureWrites).toBe(0);
+    }
   });
 
   test("cube: GL calls in one steady frame", async ({ browser }) => {
@@ -538,7 +578,7 @@ test.describe("frame cost: GL work before the first frame", () => {
       const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
       const page = await context.newPage();
       await page.addInitScript(FIRST_FRAME_GL_HOOK);
-      await page.goto(`${server.origin}/tests/browser/frame-cost-harness.html?scene=cube&quality=${quality}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.origin}/tests/browser/frame-cost-harness.html?scene=cube&quality=${quality}${quality === "auto" ? "&effects=0" : ""}`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => Boolean((window as unknown as { __FRAME_COST__?: unknown }).__FRAME_COST__), undefined, { timeout: 120_000 });
       const seen = await page.evaluate(() => {
         const state = (window as unknown as { __FIRST_FRAME_GL__: { counts: Record<string, number>; ms: Record<string, number>; shaders: { bytes: number; label: string }[]; storage: string[]; contexts: number; contextCallers: string[]; split?: { beforeFirstDrawMs: number; firstDrawMs: number; sinceNavigationMs: number }; largestShader?: string } }).__FIRST_FRAME_GL__;

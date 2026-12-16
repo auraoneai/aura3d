@@ -16,6 +16,7 @@
  */
 
 import {
+  Sampler,
   Texture,
   decodeRgbeEnvironmentMap,
   parseProductionRadianceHDR,
@@ -27,6 +28,8 @@ import {
   isTextureFormatData,
   srgbToLinearChannel,
   textureFormatInfo,
+  type DepthCompareFunction,
+  type RenderTargetDepthFormat,
   type TextureFormatInfo,
   type TextureCompressedFormat,
   type TextureCubeFace,
@@ -67,6 +70,85 @@ import type {
   AuraTextureVideoOptions,
   AuraTextureWrapMode
 } from "./types.js";
+
+/** Depth attachment formats accepted by `texture.depth()` (R187-455). */
+export type AuraTextureDepthFormat =
+  | "depth16"
+  | "depth24"
+  | "depth32f"
+  | "depth24stencil8"
+  | "depth24-stencil8"
+  | "depth32fstencil8"
+  | "depth32f-stencil8";
+
+/** Hardware shadow comparison modes accepted by `texture.depth()` (both Three.js/GL and WebGPU spellings). */
+export type AuraTextureDepthCompare =
+  | "less"
+  | "lequal"
+  | "less-equal"
+  | "greater"
+  | "gequal"
+  | "greater-equal"
+  | "equal"
+  | "notequal"
+  | "not-equal"
+  | "always"
+  | "never";
+
+export interface AuraTextureDepthExtendedOptions extends AuraTextureDepthOptions {
+  /** Depth backing format (`depth16`, `depth24`, `depth32f`, `depth24stencil8` / `depth24-stencil8`, `depth32fstencil8` / `depth32f-stencil8`). Default `"depth24"`. */
+  readonly format?: AuraTextureDepthFormat;
+  /** Hardware depth-comparison function for shadow sampling (`sampler2DShadow` / `sampler_comparison`). */
+  readonly compare?: AuraTextureDepthCompare;
+  /** Alias for `compare` matching WebGPU/Three.js `DepthTexture.compareFunction`. */
+  readonly compareFunction?: AuraTextureDepthCompare;
+  readonly minFilter?: AuraTextureMinFilter;
+  readonly magFilter?: AuraTextureMagFilter;
+  readonly wrapS?: AuraTextureWrapMode;
+  readonly wrapT?: AuraTextureWrapMode;
+}
+
+const DEPTH_FORMAT_MAP: Readonly<Record<AuraTextureDepthFormat, RenderTargetDepthFormat>> = {
+  depth16: "depth16",
+  depth24: "depth24",
+  depth32f: "depth32f",
+  depth24stencil8: "depth24-stencil8",
+  "depth24-stencil8": "depth24-stencil8",
+  depth32fstencil8: "depth32f-stencil8",
+  "depth32f-stencil8": "depth32f-stencil8"
+};
+
+const DEPTH_COMPARE_MAP: Readonly<Record<AuraTextureDepthCompare, DepthCompareFunction>> = {
+  less: "less",
+  lequal: "less-equal",
+  "less-equal": "less-equal",
+  greater: "greater",
+  gequal: "greater-equal",
+  "greater-equal": "greater-equal",
+  equal: "equal",
+  notequal: "not-equal",
+  "not-equal": "not-equal",
+  always: "always",
+  never: "never"
+};
+
+function normalizeDepthFormat(format: AuraTextureDepthFormat | undefined): RenderTargetDepthFormat {
+  if (format === undefined) return "depth24";
+  const mapped = DEPTH_FORMAT_MAP[format];
+  if (!mapped) {
+    throw new AuraRuntimeError("unsupported-texture", `Unsupported depth texture format "${String(format)}"; expected depth16, depth24, depth32f, depth24stencil8, or depth32fstencil8`);
+  }
+  return mapped;
+}
+
+function normalizeDepthCompare(compare: AuraTextureDepthCompare | undefined): DepthCompareFunction | undefined {
+  if (compare === undefined) return undefined;
+  const mapped = DEPTH_COMPARE_MAP[compare];
+  if (!mapped) {
+    throw new AuraRuntimeError("unsupported-texture", `Unsupported depth compare mode "${String(compare)}"`);
+  }
+  return mapped;
+}
 
 const CUBE_FACE_ORDER: readonly TextureCubeFace[] = ["px", "nx", "py", "ny", "pz", "nz"];
 
@@ -182,6 +264,7 @@ export class TextureHandle implements AuraTextureRef {
       readonly anisotropy?: number;
       readonly minFilter?: AuraTextureMinFilter;
       readonly magFilter?: AuraTextureMagFilter;
+      readonly compare?: DepthCompareFunction;
       readonly diagnostics?: readonly string[];
     } = {}
   ) {
@@ -192,6 +275,7 @@ export class TextureHandle implements AuraTextureRef {
     if (defaults.wrapT !== undefined) this.wrapT = defaults.wrapT;
     if (defaults.wrapR !== undefined) this.wrapR = defaults.wrapR;
     if (defaults.anisotropy !== undefined) this.anisotropy = defaults.anisotropy;
+    if (defaults.compare !== undefined) this.depthCompare = defaults.compare;
     const integer = isIntegerTextureFormat(texture.format);
     this.minFilter = defaults.minFilter ?? (integer ? "nearest" : this.minFilter);
     this.magFilter = defaults.magFilter ?? (integer ? "nearest" : this.magFilter);
@@ -201,6 +285,33 @@ export class TextureHandle implements AuraTextureRef {
   private uvChannel?: 0 | 1;
   private uvMatrix?: AuraTextureMatrix;
   private projection: AuraTextureMapping = { mode: "uv" };
+  private depthCompare?: DepthCompareFunction;
+  /** Hardware depth comparison mode (for `texture.depth({ compare })`), normalized to WebGPU compare spellings. */
+  get compare(): DepthCompareFunction | undefined { return this.depthCompare; }
+  set compare(value: AuraTextureDepthCompare | undefined) {
+    this.depthCompare = normalizeDepthCompare(value);
+  }
+  /** Alias for `compare` matching Three.js `DepthTexture.compareFunction`. */
+  get compareFunction(): DepthCompareFunction | undefined { return this.depthCompare; }
+  set compareFunction(value: AuraTextureDepthCompare | undefined) {
+    this.depthCompare = normalizeDepthCompare(value);
+  }
+  /** Backing depth attachment format for `texture.depth()`, or `undefined` for colour textures. */
+  get depthFormat(): RenderTargetDepthFormat | undefined { return this.texture.depthAttachment?.format; }
+  /** Build a rendering `Sampler` reflecting this handle's filtering, addressing, anisotropy, and depth comparison mode. */
+  toSampler(): Sampler {
+    const mapWrap = (mode: AuraTextureWrapMode): "clamp-to-edge" | "repeat" | "mirror-repeat" =>
+      mode === "repeat" ? "repeat" : mode === "mirror" ? "mirror-repeat" : "clamp-to-edge";
+    return new Sampler({
+      addressU: mapWrap(this.wrapS),
+      addressV: mapWrap(this.wrapT),
+      addressW: mapWrap(this.wrapR),
+      minFilter: this.minFilter,
+      magFilter: this.magFilter,
+      maxAnisotropy: Math.max(1, this.anisotropy),
+      ...(this.depthCompare !== undefined ? { compare: this.depthCompare } : {})
+    });
+  }
   get channel(): 0 | 1 | undefined { return this.uvChannel; }
   set channel(value: 0 | 1 | undefined) {
     if (value !== undefined && value !== 0 && value !== 1) throw new RangeError("Texture channel must be 0 or 1");
@@ -1240,19 +1351,36 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     return loadNativeTexture(asset, options, textureFromNativeImage);
   },
 
-  /** `new THREE.DepthTexture(w, h)` — a depth24 attachment texture. */
-  depth(options: AuraTextureDepthOptions): TextureHandle {
+  /** `new THREE.DepthTexture(w, h, type, ...)` — depth attachment texture with format & optional hardware shadow compare mode. */
+  depth(options: AuraTextureDepthExtendedOptions): TextureHandle {
     requirePositiveInteger(options.width, "depth width");
     requirePositiveInteger(options.height, "depth height");
+    const depthFormat = normalizeDepthFormat(options.format);
+    const compare = normalizeDepthCompare(options.compareFunction ?? options.compare);
+    const depthAttachment = Object.freeze({
+      format: depthFormat,
+      precision: depthFormat.startsWith("depth32f") ? ("float" as const) : ("fixed" as const),
+      stencil: depthFormat.endsWith("-stencil8"),
+      aspect: "depth-only" as const,
+      comparison: compare !== undefined
+    });
+    const defaultFilter = compare !== undefined ? "linear" : "nearest";
     return new TextureHandle(new Texture({
       width: options.width,
       height: options.height,
       format: "depth24",
+      depthAttachment,
       colorSpace: "linear",
       flipY: false,
       generateMipmaps: false,
       label: "texture.depth"
-    }), { minFilter: "nearest", magFilter: "nearest" });
+    }), {
+      minFilter: options.minFilter ?? defaultFilter,
+      magFilter: options.magFilter ?? defaultFilter,
+      ...(options.wrapS !== undefined ? { wrapS: options.wrapS } : {}),
+      ...(options.wrapT !== undefined ? { wrapT: options.wrapT } : {}),
+      ...(compare !== undefined ? { compare } : {})
+    });
   },
 
   /**

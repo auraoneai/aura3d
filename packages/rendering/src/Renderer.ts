@@ -11,7 +11,7 @@ import { collectEnvironmentBackground, collectEnvironmentFog, EnvironmentLightin
 import { applyRendererOwnedStaticBatching, applyRendererOwnedStaticMeshConsolidation, cullExplicitRenderItems, culledCastersReachingView, disposeBatchPlanCacheFor, explicitCullingFrustum, hasNoBatchSensitiveHooks } from "./renderer/CullingBatching";
 import { isTrustedBatchExecutionDevice } from "./renderer/BatchExecutionTrust";
 import { GaussianSplatColorComposite } from "./GaussianSplatColorComposite";
-import { WeightedTransparency, weightedTransparencyState } from "./transparency/WeightedTransparency";
+import { WeightedTransparency, weightedTransparencyIneligibility, weightedTransparencyState, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { rendererDeviceIsLost, subscribeRendererDeviceLost, subscribeRendererDeviceRestored } from "./renderer/DeviceLifecycle";
 import { contextLossSupport, forceDeviceContextLoss, forceDeviceContextRestore, type ContextLossSupport } from "./renderer/ContextLossControl";
 import { createRendererFrameHooks, toFrameCamera } from "./renderer/FrameGraph";
@@ -29,13 +29,17 @@ import {
   applyRegisteredNativeWetnessMaterialCpu,
   createRegisteredProbeSkyPass,
   disposeRegisteredPrd07GpuSimsForOwner,
+  isRegisteredOriginalPrd07FeatureIdentity,
   isRegisteredPrd07ForwardFogActive,
+  isRegisteredStockPrd10WindDeform,
+  isRegisteredVelocityFeature,
   readRegisteredPrd07WetnessState,
+  registeredOriginalPrd07FeatureFlag,
   type ProbeSkyPassLike,
   type WetnessUniformStateLike
 } from "./program/StockRegistries";
 import type { AuraSkySpecLike } from "./contracts/atmosphere";
-import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
+import { createTrustedQrFlags, isTrustedQrFlags, type QrFlagName, type QrFlags } from "./contracts/core";
 import { FrameCapture, type NativeFrameCapture } from "./renderer/FrameCapture";
 import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
@@ -93,6 +97,7 @@ import type { AuraQualityTier, AuraQualityTierSettings } from "./contracts/quali
 import { QUALITY_TIERS } from "./contracts/quality";
 import { prd11LiveQualityTier, type LiveQualityTierSource } from "./quality/liveTier";
 import { MaterialInstance } from "./MaterialInstance";
+import { PBRMaterial } from "./PBRMaterial";
 import { UnlitMaterial } from "./UnlitMaterial";
 import { renderStateHasExtendedCommandFields } from "./Material";
 import { linearizeWebGPUDepthSample, type WebGPULinearDepthProjection } from "./post/WebGPULinearDepthMath";
@@ -101,10 +106,10 @@ import { webgpuNativeDepthPostStages } from "./post/WebGPUNativeDepthStages";
 import type { DofOptions } from "./post/PostGraph";
 import type { PostPipelineOptions } from "./contracts/post";
 import { materialLobes } from "./contracts/materialLobes";
-import { shaderFeaturesFor } from "./contracts/program";
+import { potentiallyActiveShaderFeatures, shaderFeaturesFor } from "./contracts/program";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
-import { DEPTH_COVERAGE_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE } from "./program/ProgramFeatures";
+import { DEPTH_COVERAGE_FEATURE, normalizeProgramFeatures, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE } from "./program/ProgramFeatures";
 import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
 import { programKey } from "./program/ProgramKey";
 import type { ProgramFeatures } from "./contracts/program";
@@ -5059,6 +5064,175 @@ export class Renderer {
     if (current()) authorizeRendererStaticUnlitPairs(forward, current);
   }
 
+  /** Verify that every potentially active contributor for this frame is inert or non-conflicting with weighted OIT. */
+  private weightedTransparencyContributorsSafe(flags: QrFlags): boolean {
+    for (const contributor of potentiallyActiveFrameContributors(flags)) {
+      if (selectiveContributorContract(contributor, this.device) !== null) continue;
+      if (contributor.id === "prd04.transmission") continue;
+      if (
+        contributor.transparentItems === undefined
+        && (contributor.id.startsWith("prd11.") || contributor.id === "prd10.instanceWind")
+        && contributor.phases.every((phase) => phase === "collect" || phase === "after-output")
+      ) continue;
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Replay proof for weighted OIT under default engine flags: stock features that
+   * are provably inert on this frame (velocity MRT without temporal, empty PRD-07
+   * fog/wetness, unlabelled PRD-10 wind, non-skinned/non-morphed PRD-06 deform)
+   * do not veto OIT, while any active VFX, custom feature, draw hook, or modified
+   * prototype still fails the proof.
+   */
+  private weightedTransparencyReplaySafe(
+    items: readonly RenderItem[],
+    flags: QrFlags,
+    frameContext?: FrameContributorContext
+  ): boolean {
+    if (!isTrustedQrFlags(flags)) return false;
+    const activeFeatures = potentiallyActiveShaderFeatures(flags);
+    if (activeFeatures.length === 0) return forwardDrawReplaySafe(items, flags);
+
+    const byFlag = new Map<QrFlagName, Array<(typeof activeFeatures)[number]>>();
+    for (const feature of activeFeatures) {
+      if (!feature.flag) continue;
+      let list = byFlag.get(feature.flag);
+      if (!list) {
+        list = [];
+        byFlag.set(feature.flag, list);
+      }
+      list.push(feature);
+    }
+
+    const masked: Partial<Record<QrFlagName, boolean>> = {};
+    let hasMask = false;
+
+    const velocityFeatures = byFlag.get("A3D_QR_POST_VELOCITY_MRT");
+    if (velocityFeatures && velocityFeatures.length > 0 && velocityFeatures.every(isRegisteredVelocityFeature)) {
+      masked.A3D_QR_POST_VELOCITY_MRT = false;
+      hasMask = true;
+    }
+
+    const wetness = readRegisteredPrd07WetnessState(frameContext);
+    const prd07Inert = !isRegisteredPrd07ForwardFogActive(frameContext) && wetness.wetness <= 0 && wetness.snowCover <= 0;
+    if (prd07Inert) {
+      for (const flagName of ["A3D_QR_VFX", "A3D_QR_VFX_FOG"] as const) {
+        const list = byFlag.get(flagName);
+        if (list && list.length > 0 && list.every((f) => isRegisteredOriginalPrd07FeatureIdentity(f) && registeredOriginalPrd07FeatureFlag(f) !== undefined)) {
+          masked[flagName] = false;
+          hasMask = true;
+        }
+      }
+    }
+
+    const windFeatures = byFlag.get("A3D_QR_WORLD_WIND");
+    if (
+      windFeatures && windFeatures.length > 0
+      && !items.some((item) => item.label?.startsWith("prd10.wind:"))
+      && windFeatures.every(isRegisteredStockPrd10WindDeform)
+    ) {
+      masked.A3D_QR_WORLD_WIND = false;
+      hasMask = true;
+    }
+
+    const animFeatures = byFlag.get("A3D_QR_ANIMATION");
+    if (
+      animFeatures && animFeatures.length > 0
+      && !items.some((item) => item.skinning !== undefined || item.morphTargets !== undefined)
+      && animFeatures.every((f) => f.id === "prd06.deform" && f.owner === "prd06")
+    ) {
+      masked.A3D_QR_ANIMATION = false;
+      hasMask = true;
+    }
+
+    const checkFlags = hasMask ? createTrustedQrFlags({ ...flags.values, ...masked }) : flags;
+    return forwardDrawReplaySafe(items, checkFlags);
+  }
+
+  /**
+   * Preflight weighted OIT items under default engine flags when `ForwardPass.canDrawWeighted`
+   * declined solely due to inert stock features (`prd02.shadowFilter`, `prd02.ibl`, `prd03.indirectFraction`,
+   * inert `prd07`/`prd06`/`prd10` flags). Enforces the identical material/geometry/blend/uniform contract.
+   */
+  private canDrawWeightedUnderDefaultFlags(
+    transparent: readonly RenderItem[],
+    shared: ForwardPassOptions,
+    phase: WeightedTransparencyPhase,
+    flags: QrFlags
+  ): boolean {
+    const tier = shared.qualityTier ?? this.liveQualityTier()?.settings ?? QUALITY_TIERS.high;
+    const passAxes = forwardPassFeatureAxes(shared, this.clusteredLighting !== null);
+    const cache = rendererProgramCache(this.device, flags);
+    const allowedExtraFeatures = new Set<string>([
+      PROGRAM_TRANSPARENCY_FEATURE,
+      "prd02.shadowFilter",
+      PRD02_IBL_FEATURE,
+      "prd03.indirectFraction"
+    ]);
+    try {
+      for (const item of transparent) {
+        const material = item.material;
+        if (!(material instanceof UnlitMaterial || material instanceof PBRMaterial)) return false;
+        const prototype = Object.getPrototypeOf(material);
+        const lit = prototype === PBRMaterial.prototype;
+        if ((prototype !== UnlitMaterial.prototype && !lit) || material.disposed
+          || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
+          || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
+          || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
+          || item.inheritedClipping?.length || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
+          || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
+          || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
+          || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })
+          || (material.renderState.blendMode !== undefined && material.renderState.blendMode !== "alpha")) return false;
+        const mf = withLiveAlphaCutoff(
+          withLivePhysicalMapFeatures(material.programFeatures({ flags, tier }), material, { flags, tier }),
+          material
+        );
+        const selected: Record<string, string | number | boolean> = selectShaderFeatureBits({
+          item,
+          pass: "forward",
+          tier,
+          flags,
+          frameContext: shared.frameContext
+        });
+        selected[PROGRAM_TRANSPARENCY_FEATURE] = phase;
+        if (selected[PRD02_IBL_FEATURE] !== undefined && !prd02IblEnvironmentAvailable(shared.environmentLighting, item)) {
+          delete selected[PRD02_IBL_FEATURE];
+        }
+        const selectedFeatures: Record<string, string | number | boolean> = { ...mf.features, ...selected };
+        const nativePrimitive = nativeUnlitPrimitiveForGeometry(item.geometry, this.device, mf.lighting);
+        if (nativePrimitive) selectedFeatures["a3d.nativePrimitive"] = nativePrimitive;
+        const attrs = item.geometry.vertexBuffer.format.attributes;
+        const record = featuresForGeometry(
+          { ...mf, features: selectedFeatures },
+          (attr) => attrs.some((a) => a.semantic === attr || a.shaderName === attr)
+        );
+        const features = normalizeProgramFeatures({
+          ...record,
+          ...passAxes,
+          shadows: { ...passAxes.shadows, cascades: 0 as const, localShadows: 0, contact: false },
+          backgroundCoverage: false,
+          pass: "forward",
+          target: this.device.kind === "webgpu" ? "wgsl" : "glsl300es"
+        });
+        if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
+          || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
+          || Object.values(features.maps).some((value) => value !== undefined) || features.extensions.length
+          || Object.keys(features.features).some((key) => !allowedExtraFeatures.has(key)
+            && !(key === "a3d.nativePrimitive" && features.features[key] === "triangles"))) return false;
+        const handle = cache.acquire(features);
+        if (handle.status !== "ready" || !handle.program || handle.program.disposed
+          || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
+            .some((name) => !handle.program!.reflection.uniforms.has(name))) return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** A bounded opt-in path; a declined group leaves the original graph intact. */
   private prepareWeightedTransparency(
     source: RenderSource | Iterable<RenderItem> | Scene,
@@ -5104,8 +5278,9 @@ export class Renderer {
       || !this.device.getRenderTarget || this.device.getRenderTarget() !== target
       || !this.device.setViewport || !this.device.setScissor || !this.device.setScissorTest) return decline("WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED", "The view requires a bound, full-size single-sample target with standard depth.");
     const flags = rendererQrFlags(this.device);
-    if (!qrCoreGeneratorOn(flags) || potentiallyActiveFrameContributors(flags).length > 0
-      || !forwardDrawReplaySafe(items, flags) || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", "The frame has incompatible contributors or draw hooks.");
+    if (!qrCoreGeneratorOn(flags) || !this.weightedTransparencyContributorsSafe(flags)
+      || !this.weightedTransparencyReplaySafe(items, flags, shared.frameContext)
+      || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", "The frame has incompatible contributors or draw hooks.");
     const split = splitForwardItems(items, shared.cameraPosition);
     if (split.transmission.length || !split.transparent.length) return decline("WEIGHTED_TRANSPARENCY_QUEUE_UNSUPPORTED", "The frame has no eligible transparent group.");
     let earliestTransparent = Infinity;
@@ -5123,8 +5298,10 @@ export class Renderer {
       sampler: new Sampler({ minFilter: "nearest", magFilter: "nearest" }), required: true });
     for (const phase of ["accumulation", "revealage"] as const) {
       const bindings = { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0] as const, reversedDepth: 0 as const };
-      if (!new ForwardPass({ ...shared, items: transparent, disableCombinedDraw: true,
-        weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device)) return decline("WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED", "A weighted material variant is incompatible or not ready.");
+      const passReady = new ForwardPass({ ...shared, items: transparent, disableCombinedDraw: true,
+        weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device)
+        || this.canDrawWeightedUnderDefaultFlags(transparent, shared, phase, flags);
+      if (!passReady) return decline("WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED", "A weighted material variant is incompatible or not ready.");
     }
     const owner = (this.weightedTransparency ??= new WeightedTransparency(this.device));
     if (!owner.prepare(this.activeViewId, this.width, this.height, this.device.generation)) return decline("WEIGHTED_TRANSPARENCY_ALLOCATION_UNSUPPORTED", "Weighted attachments or composite shaders are unavailable.");
@@ -5458,6 +5635,12 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
+    const passGroupDevice = this.device.kind === "webgpu"
+      && typeof (this.device as { beginPassGroupBatch?: unknown }).beginPassGroupBatch === "function"
+      && typeof (this.device as { endPassGroupBatch?: unknown }).endPassGroupBatch === "function"
+      ? (this.device as unknown as { beginPassGroupBatch(): void; endPassGroupBatch(): void })
+      : null;
+    if (passGroupDevice) passGroupDevice.beginPassGroupBatch();
     const packedLoopFrame = beginPackedLoopFrame(this.device);
     let frameFailure: { readonly error: unknown } | undefined;
     const cleanupErrors: unknown[] = [];
@@ -6030,6 +6213,7 @@ export class Renderer {
     } finally {
       const frameContext = cleanupFrameContext;
       const transmission: { value?: ReturnType<typeof prd04TransmissionDiagnostics> } = {};
+      if (passGroupDevice) cleanup(() => { if (!this.device.disposed) passGroupDevice.endPassGroupBatch(); });
       cleanup(() => { if (!this.device.disposed) this.device.resetFrameView?.(); });
       cleanup(() => this.finishInspectedView());
       cleanup(() => closeFrameInspectionView(frameContext.blackboard));
@@ -6473,6 +6657,12 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
+    const passGroupDevice = this.device.kind === "webgpu"
+      && typeof (this.device as { beginPassGroupBatch?: unknown }).beginPassGroupBatch === "function"
+      && typeof (this.device as { endPassGroupBatch?: unknown }).endPassGroupBatch === "function"
+      ? (this.device as unknown as { beginPassGroupBatch(): void; endPassGroupBatch(): void })
+      : null;
+    if (passGroupDevice) passGroupDevice.beginPassGroupBatch();
     const packedLoopFrame = beginPackedLoopFrame(this.device);
     let frameFailure: { readonly error: unknown } | undefined;
     const cleanupErrors: unknown[] = [];
@@ -7031,6 +7221,7 @@ export class Renderer {
     } finally {
       const frameContext = cleanupFrameContext;
       const transmission: { value?: ReturnType<typeof prd04TransmissionDiagnostics> } = {};
+      if (passGroupDevice) cleanup(() => { if (!this.device.disposed) passGroupDevice.endPassGroupBatch(); });
       cleanup(() => { if (!this.device.disposed) this.device.resetFrameView?.(); });
       cleanup(() => this.finishInspectedView());
       cleanup(() => closeFrameInspectionView(frameContext.blackboard));

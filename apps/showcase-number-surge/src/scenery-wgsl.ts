@@ -100,7 +100,7 @@ export const SKY_FRAGMENT_WGSL = wgslStage([H21], /* wgsl */ `
   return vec4<f32>(col, 1.0);
 }`);
 
-export const GRID_FRAGMENT_WGSL = wgslStage([FOG], /* wgsl */ `
+export const GRID_FRAGMENT_WGSL = wgslStage([FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let p = vec2<f32>(vWorld.x, vWorld.z - aura.u_nsScroll);
   let g = p / 6.0;
@@ -114,10 +114,11 @@ export const GRID_FRAGMENT_WGSL = wgslStage([FOG], /* wgsl */ `
   col = col + vec3<f32>(1.0, 0.32, 0.5) * 0.28 * streak;
   col = col + aura.u_nsLine * line * (0.35 + 1.3 * near);
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, mix(0.32, 0.18, line));
   return vec4<f32>(col, 1.0);
 }`);
 
-export const MOUNTAIN_FRAGMENT_WGSL = wgslStage([FOG], /* wgsl */ `
+export const MOUNTAIN_FRAGMENT_WGSL = wgslStage([FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let wy = fwidth(vUv.y);
   let ridge = smoothstep(1.0 - 3.0 * wy, 1.0 - 0.6 * wy, vUv.y);
@@ -126,10 +127,11 @@ export const MOUNTAIN_FRAGMENT_WGSL = wgslStage([FOG], /* wgsl */ `
   col = col + aura.u_nsRidge * contour * 0.14 * vUv.y;
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
   col = mix(col, aura.u_nsRidge * 1.6, ridge);
+  a3dWriteSsrMaterial(normalize(vNormal), vWorld, 0.86);
   return vec4<f32>(col, 1.0);
 }`);
 
-export const TOWER_FRAGMENT_WGSL = wgslStage([H21, FOG], /* wgsl */ `
+export const TOWER_FRAGMENT_WGSL = wgslStage([H21, FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}, @location(4) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let side = 1.0 - step(0.6, abs(N.y));
@@ -153,10 +155,11 @@ export const TOWER_FRAGMENT_WGSL = wgslStage([H21, FOG], /* wgsl */ `
   let corner = max(smoothstep(2.2 * wx, 0.5 * wx, vUv.x), smoothstep(1.0 - 2.2 * wx, 1.0 - 0.5 * wx, vUv.x)) * side * aura.u_nsCorners;
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
   col = mix(col, vTone * 2.0, max(roof, corner * 0.8) * (1.0 - 0.5 * clamp(length(vWorld - aura.u_cameraPosition) / 260.0, 0.0, 1.0)));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.55, 0.18, lit * side));
   return vec4<f32>(col, 1.0);
 }`);
 
-export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, WGSL_A3D_SHADOW], /* wgsl */ `
+export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, WGSL_A3D_SHADOW, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   var N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -185,6 +188,7 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, WGSL_A3D_SHADOW], /*
   col = col + vec3<f32>(0.95, 0.88, 1.0) * spec;
   col = col + vec3<f32>(0.42, 0.62, 1.0) * 0.36 * fres;
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.20, 0.45, line));
   return vec4<f32>(col, 1.0);
 }`);
 
@@ -195,7 +199,7 @@ export const STRIP_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
   return vec4<f32>(mix(aura.u_nsHorizon * 0.6, aura.u_baseColor, fade), aura.u_alpha * mix(0.35, 1.0, fade));
 }`);
 
-export const ROCK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
+export const ROCK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let top = smoothstep(0.75, 0.9, N.y);
@@ -212,10 +216,11 @@ export const ROCK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
   var col = mix(rock, tile, top);
   col = col + aura.u_nsGlow * 1.4 * smoothstep(0.55, 0.75, N.y) * (1.0 - top);
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.84, 0.34, top));
   return vec4<f32>(col, 1.0);
 }`);
 
-export const GLYPH_FRAGMENT_WGSL = wgslStage([FOG], /* wgsl */ `
+export const GLYPH_FRAGMENT_WGSL = wgslStage([FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -223,6 +228,7 @@ export const GLYPH_FRAGMENT_WGSL = wgslStage([FOG], /* wgsl */ `
   let pulse = 0.9 + 0.1 * sin(aura.u_time * 2.0 + aura.u_nsPhase);
   var col = aura.u_baseColor * (0.55 + 1.35 * face) * pulse;
   col = nsFogMix(col, vWorld, aura.u_nsDensity * 0.6);
+  a3dWriteSsrMaterial(N, vWorld, 0.24);
   return vec4<f32>(col, 1.0);
 }`);
 
@@ -317,7 +323,7 @@ export const FROSTED_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ 
 }`);
 
 /** Glossy metallic gate stanchion (`STANCHION_FRAGMENT`). */
-export const STANCHION_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
+export const STANCHION_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}, @location(4) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -331,11 +337,12 @@ export const STANCHION_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
   let chrome = vec3<f32>(0.11, 0.09, 0.26) * (0.42 + 0.68 * ndotl);
   var col = chrome + vec3<f32>(0.78, 0.86, 1.0) * (spec * 0.72) + vTone * (bevel * 1.25 + fres * 0.65);
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
+  a3dWriteSsrMaterialPbr(N, vWorld, mix(0.18, 0.26, bevel), 0.85, vec3<f32>(0.76, 0.80, 0.90));
   return vec4<f32>(col, 1.0);
 }`);
 
 /** Segmented crystal-masonry boss wall (`CRYSTAL_WALL_FRAGMENT`). */
-export const CRYSTAL_WALL_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
+export const CRYSTAL_WALL_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}, @location(4) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
@@ -359,6 +366,7 @@ export const CRYSTAL_WALL_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ 
   let fissureMask = clamp(mortar * 0.85 + vein * (0.35 + 0.45 * smashable), 0.0, 1.0);
   var col = crystalBase * (0.38 + 0.72 * ndotl) + vec3<f32>(1.0, 0.95, 0.9) * (spec * 0.65) + fissureCol * (fissureMask * 0.92 + fres * 0.35);
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
+  a3dWriteSsrMaterial(N, vWorld, mix(0.18, 0.58, fissureMask));
   return vec4<f32>(col, 1.0);
 }`);
 

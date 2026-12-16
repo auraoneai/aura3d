@@ -111,7 +111,7 @@ interface PatrolWingEvidence {
 // The deterministic sortie core (flight, rings, waves, cannon rounds, hull,
 // landing, grading, flight director) lives in gameplay/sortie.ts and is unit-
 // tested headless; this module only turns its events into fx, sound and HUD.
-const sortie = new PatrolSortie(1);
+const sortie = await PatrolSortie.createAsync(1);
 // Draw between the last two flight steps (M1): see present-motion.ts.
 const presenter = createFlightPresenter(() => sortie.flight);
 const reducedMotion = new URL(location.href).searchParams.has("reducedMotion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);

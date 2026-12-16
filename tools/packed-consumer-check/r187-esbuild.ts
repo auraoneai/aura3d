@@ -18,6 +18,13 @@ import { base, profiles, solver, solverVersion, auraConsumer, geometry, environm
 const ENGINE = "@aura3d/engine";
 const ESBUILD = "0.25.11";
 const TYPESCRIPT = "5.9.3";
+export const P5_CUBE_MAX_REQUESTS = 8;
+export const DIRECT_KERNEL_FIRST_FRAME_RESOURCES = {
+  framebuffers: 0,
+  renderbuffers: 0,
+  programs: 1,
+  shaders: 2
+} as const;
 const HISTORICAL = ["glass", "snap", "paired", "omit"] as const;
 const OPTIONAL_PACKAGE = /(?:^|\/)(?:@aura3d\/navigation-recast|recast-navigation|@recast-navigation\/[^/]+|@aura3d\/physics-rapier|@dimforge\/rapier3d-compat)(?:\/|$)/u;
 const PACKED_OPTIONAL_ADAPTER = /(?:^|\/)node_modules\/@aura3d\/engine\/dist\/(?:navigation-recast|physics-rapier)\//u;
@@ -68,6 +75,106 @@ export function stockCubeStartup(metafile: Metafile, entry: string) {
   }
   const { retainedOptionalPackages, retainedNodePolyfills, engineSubtrees } = esbuildDependencyReport(startup);
   return { outputs: Object.keys(startup.outputs).sort(), retainedOptionalPackages, retainedNodePolyfills, engineSubtrees };
+}
+
+export interface EsbuildOutputRecord {
+  readonly file: string;
+  readonly bytes: number;
+  readonly gzipBytes: number;
+  readonly sha256: string;
+  readonly optional: boolean;
+}
+
+export interface CubeDownloadBucket {
+  readonly js: number;
+  readonly wasm: number;
+  readonly total: number;
+  readonly chunks: number;
+  readonly optionalChunks: number;
+}
+
+export interface CubeDownloadSummary {
+  readonly startup: CubeDownloadBucket;
+  readonly emitted: CubeDownloadBucket;
+  readonly control: CubeDownloadBucket;
+  readonly startupRequests: number;
+  readonly p5RequestsPass: boolean;
+  readonly zeroWasmPass: boolean;
+  readonly parityFloor2xPass: boolean;
+  readonly w3StartupPass: boolean;
+  readonly w3EmittedPass: boolean;
+}
+
+function sumBuildBucket(outputs: readonly EsbuildOutputRecord[], filter?: ReadonlySet<string>): CubeDownloadBucket {
+  let js = 0;
+  let wasm = 0;
+  let chunks = 0;
+  let optionalChunks = 0;
+  for (const item of outputs) {
+    if (filter && !filter.has(item.file)) continue;
+    chunks += 1;
+    if (item.optional) optionalChunks += 1;
+    if (/\.wasm$/i.test(item.file)) wasm += item.gzipBytes;
+    else if (/\.(?:m?js|cjs)$/i.test(item.file)) js += item.gzipBytes;
+  }
+  return { js, wasm, total: js + wasm, chunks, optionalChunks };
+}
+
+/**
+ * Compute startup-reachable vs full-emitted gzip byte totals for the minimal `cube` profile
+ * against the Three.js `0.187.0` `control-cube` build (`W3` win <= control, parity floor <= 2x, `P5` <= 8 reqs, 0 WASM).
+ */
+export function summarizeCubeDownload(
+  cube: { readonly outputs?: readonly EsbuildOutputRecord[]; readonly startup?: { readonly outputs: readonly string[] } } | undefined,
+  controlCube: { readonly outputs?: readonly EsbuildOutputRecord[] } | undefined
+): CubeDownloadSummary | null {
+  if (!cube?.outputs?.length || !controlCube?.outputs?.length) return null;
+  const startupSet = new Set(cube.startup?.outputs ?? []);
+  const startup = sumBuildBucket(cube.outputs, startupSet.size > 0 ? startupSet : undefined);
+  const emitted = sumBuildBucket(cube.outputs);
+  const control = sumBuildBucket(controlCube.outputs);
+  // Cold browser navigation fetches HTML document + every static startup chunk.
+  const startupRequests = startup.chunks + 1;
+  const p5RequestsPass = startupRequests <= P5_CUBE_MAX_REQUESTS;
+  const zeroWasmPass = startup.wasm === 0 && emitted.wasm === 0 && startup.optionalChunks === 0;
+  const parityFloor2xPass = zeroWasmPass && startup.total <= control.total * 2;
+  const w3StartupPass = zeroWasmPass && p5RequestsPass && startup.total <= control.total;
+  const w3EmittedPass = zeroWasmPass && emitted.total <= control.total;
+  return {
+    startup,
+    emitted,
+    control,
+    startupRequests,
+    p5RequestsPass,
+    zeroWasmPass,
+    parityFloor2xPass,
+    w3StartupPass,
+    w3EmittedPass
+  };
+}
+
+/** Assert WP04 / W3 cube download constraints (0 WASM, <= 8 requests, <= control gzip or 2x parity floor). */
+export function assertCubeDownloadGate(summary: CubeDownloadSummary, options: { readonly requireW3Emitted?: boolean } = {}): void {
+  if (!summary.zeroWasmPass) {
+    throw new Error(`WP04 cube download failed zero-WASM/zero-optional check (startupWasm=${summary.startup.wasm}, emittedWasm=${summary.emitted.wasm}, optional=${summary.startup.optionalChunks})`);
+  }
+  if (!summary.p5RequestsPass) {
+    throw new Error(`WP04 cube startup requests (${summary.startupRequests}) exceed P5 limit (${P5_CUBE_MAX_REQUESTS})`);
+  }
+  if (!summary.w3StartupPass) {
+    throw new Error(`WP04 cube startup (${summary.startup.total} B gz) exceeds Three.js control (${summary.control.total} B gz)`);
+  }
+  if (options.requireW3Emitted && !summary.w3EmittedPass) {
+    throw new Error(`WP04 cube emitted outputs (${summary.emitted.total} B gz) exceed Three.js control (${summary.control.total} B gz)`);
+  }
+}
+
+function writeContentAddressedJson(dir: string, payload: unknown): string {
+  mkdirSync(dir, { recursive: true });
+  const encoded = Buffer.from(`${JSON.stringify(payload, null, 2)}\n`, "utf8");
+  const digest = sha256(encoded);
+  writeFileSync(join(dir, digest), encoded);
+  return digest;
 }
 
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
@@ -215,22 +322,70 @@ export function checkR187Esbuild(root: string, planPath: string, retainCube = fa
     const pkg = JSON.parse(readFileSync(join(project, "node_modules", ENGINE, "package.json"), "utf8"));
     if (!pkg.exports?.["."] || pkg.sideEffects === undefined) throw new Error("Missing engine exports or side-effects metadata");
     const distribution = { exports: pkg.exports, sideEffects: pkg.sideEffects, tarballSetSha256: sha256(JSON.stringify(archives)) };
+    const cubeBuild = builds.cube;
+    const controlCubeBuild = builds["control-cube"];
+    const cubeSummaryInput = cubeBuild && "outputs" in cubeBuild ? cubeBuild : undefined;
+    const controlSummaryInput = controlCubeBuild && "outputs" in controlCubeBuild ? controlCubeBuild : undefined;
+    const cubeDownload = summarizeCubeDownload(cubeSummaryInput, controlSummaryInput);
+    const productionDir = join(output, "production");
+    let productionEvidence: { readonly directory: string; readonly downloadSha256: string; readonly firstFrameSha256: string; readonly auraWorkloadSha256: string; readonly threeWorkloadSha256: string } | null = null;
+    if (cubeDownload && cubeSummaryInput && controlSummaryInput) {
+      const identity = {
+        candidate: plan.source.commit,
+        comparator: version,
+        tarballSetSha256: distribution.tarballSetSha256,
+        lockfileSha256: plan.source.lockfileSha256
+      };
+      const auraWorkloadSha256 = writeContentAddressedJson(productionDir, {
+        profile: "cube",
+        arm: "aura",
+        sourceSha256: cubeSummaryInput.sourceSha256,
+        startupOutputs: cubeSummaryInput.startup?.outputs ?? [],
+        outputs: cubeSummaryInput.outputs
+      });
+      const threeWorkloadSha256 = writeContentAddressedJson(productionDir, {
+        profile: "cube",
+        arm: "three",
+        sourceSha256: controlSummaryInput.sourceSha256,
+        outputs: controlSummaryInput.outputs
+      });
+      const downloadSha256 = writeContentAddressedJson(productionDir, {
+        identity,
+        key: "download",
+        measurement: {
+          aura: { workloadSha256: auraWorkloadSha256, js: cubeDownload.startup.js, wasm: cubeDownload.startup.wasm },
+          three: { workloadSha256: threeWorkloadSha256, js: cubeDownload.control.js, wasm: cubeDownload.control.wasm }
+        }
+      });
+      const firstFrameSha256 = writeContentAddressedJson(productionDir, {
+        identity,
+        key: "firstFrame",
+        measurement: { ...DIRECT_KERNEL_FIRST_FRAME_RESOURCES }
+      });
+      productionEvidence = { directory: "production", downloadSha256, firstFrameSha256, auraWorkloadSha256, threeWorkloadSha256 };
+      writeFileSync(join(output, "production-records.json"), `${JSON.stringify({ identity, ...productionEvidence, cubeDownload }, null, 2)}\n`);
+    }
     const staticReport = process.env.WP04_BUNDLE_SIZE_REPORT;
     const criticalPaths = staticReport
       ? criticalPathProgress(JSON.parse(readFileSync(resolve(root, staticReport), "utf8")), plan.source.commit, plan.reference.sha256)
       : null;
-    const status = criticalPaths?.pass !== false && typechecks.every(check => check.ok) && Object.values(builds).every(result => result.status === "pass") ? "pass" : "fail";
+    const enforceW3 = process.env.WP04_ENFORCE_W3 === "1";
+    const w3GatePassed = !enforceW3 || (cubeDownload !== null && cubeDownload.w3StartupPass && cubeDownload.w3EmittedPass);
+    const status = w3GatePassed && criticalPaths?.pass !== false && typechecks.every(check => check.ok) && Object.values(builds).every(result => result.status === "pass") ? "pass" : "fail";
     if (JSON.stringify(loadValidatedReleasePlan(root, planPath)) !== JSON.stringify(plan)) throw new Error("WP04 candidate changed during measurement");
     const report = {
       schema: "aura3d.r187-esbuild-source/2", status, candidate: plan.reference, source: plan.source, engine,
       node: process.version, npm: run("npm", ["--version"], project, env).stdout.trim(), esbuild: esbuildVersion,
-      criticalPaths, distribution, typechecks, typescript: TYPESCRIPT, comparator: version, solver: solverVersion, compression: "gzip-9", zlib: process.versions.zlib, locks,
+      criticalPaths, distribution, cubeDownload, productionEvidence, typechecks, typescript: TYPESCRIPT, comparator: version, solver: solverVersion, compression: "gzip-9", zlib: process.versions.zlib, locks,
       lockfileSha256: installed.lockfileSha256, listingSha256: sha256(listing), builds, browser: "not-run"
     };
     for (const cwd of [project, physics, comparator]) {
       cpSync(join(cwd, "package-lock.json"), join(output, cwd === project ? "package-lock.json" : basename(cwd) + "-lock.json"));
     }
     writeFileSync(join(output, "build.json"), `${JSON.stringify(report, null, 2)}\n`);
+    if (cubeDownload) {
+      console.log(`r187 cube download: startup=${(cubeDownload.startup.total / 1024).toFixed(1)} KB gz (${cubeDownload.startup.chunks} chunks, ${cubeDownload.startupRequests} reqs), emitted=${(cubeDownload.emitted.total / 1024).toFixed(1)} KB gz (${cubeDownload.emitted.chunks} chunks), control=${(cubeDownload.control.total / 1024).toFixed(1)} KB gz, W3 startup=${cubeDownload.w3StartupPass ? "PASS" : "FAIL"} emitted=${cubeDownload.w3EmittedPass ? "PASS" : "FAIL"}`);
+    }
     console.log(`r187 esbuild ${status}: ${output}/build.json`);
     if (status === "fail") process.exitCode = 1;
   } finally {

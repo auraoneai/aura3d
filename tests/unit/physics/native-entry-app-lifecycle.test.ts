@@ -29,7 +29,7 @@ vi.mock("@aura3d/physics/world", async () => {
 });
 
 import { PhysicsWorld, ensurePhysics } from "@aura3d/physics/world";
-import { createAuraApp, createAuraAppWithPhysicsWorldAccess as compatibilityAuraFactory } from "../../../packages/engine/src/agent-api/app/createAuraApp.js";
+import { createAuraApp } from "../../../packages/engine/src/agent-api/app/createAuraApp.js";
 import { createAuraAppWithPhysicsWorldAccess } from "../../../packages/engine/src/agent-api/app/createAuraAppCore.js";
 import { createGameAppWithPhysicsWorldAccess as compatibilityGameFactory } from "../../../packages/engine/src/agent-api/app/createGameApp.js";
 import { createGameAppWithPhysicsWorldAccess } from "../../../packages/engine/src/agent-api/app/createGameAppCore.js";
@@ -43,7 +43,6 @@ const loader = (World: typeof PhysicsWorld) => async (): Promise<PhysicsWorldMod
 
 describe("app factories with entry-bound physics", () => {
   it("keeps legacy, isolated and game apps independent before and after preload", async () => {
-    expect(compatibilityAuraFactory).toBe(createAuraAppWithPhysicsWorldAccess);
     expect(compatibilityGameFactory).toBe(createGameAppWithPhysicsWorldAccess);
     const isolatedWorlds: PhysicsWorld[] = [];
     class IsolatedWorld extends PhysicsWorld {

@@ -6,11 +6,10 @@
 // the built-in `uTime` clock only where they animate (caustics, beam); strata is static and never forces redraws.
 
 import type { AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
-import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
-import { parseAuraColor } from "../../contracts/sceneGraph.js";
+import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 
 const rgb = (color: AuraColor): readonly [number, number, number] => {
-  const [r, g, b] = parseAuraColor(color);
+  const [r, g, b] = parsePureAuraColorLinear(color);
   return [r, g, b];
 };
 
@@ -486,7 +485,7 @@ export function strataMaterial(options: AuraStrataMaterialOptions = {}): AuraMat
     castShadow: true,
     ...(options.side === undefined ? {} : { side: options.side })
   };
-  assertAuraCustomMaterialSpec(custom, owner);
+  assertPureCustomMaterialSpec(custom, owner);
   return { kind: "custom", custom };
 }
 
@@ -616,7 +615,7 @@ export function causticsMaterial(options: AuraCausticsMaterialOptions = {}): Aur
     castShadow: true,
     ...(options.side === undefined ? {} : { side: options.side })
   };
-  assertAuraCustomMaterialSpec(custom, owner);
+  assertPureCustomMaterialSpec(custom, owner);
   return { kind: "custom", custom };
 }
 
@@ -741,6 +740,6 @@ export function lightBeamMaterial(options: AuraLightBeamMaterialOptions = {}): A
     side: "double",
     fog: false
   };
-  assertAuraCustomMaterialSpec(custom, owner);
+  assertPureCustomMaterialSpec(custom, owner);
   return { kind: "custom", custom };
 }

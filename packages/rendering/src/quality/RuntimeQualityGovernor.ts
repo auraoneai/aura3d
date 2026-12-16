@@ -59,7 +59,10 @@ import { TIER_ORDER, tierIndex } from "./QualityTier";
 
 export type RuntimeQualityRung = 0 | 1 | 2 | 3 | 4;
 
-const COST_ORDER = ["probeCadence", "particleResolution", "shadowTaps", "renderScale"] as const;
+/** 6.1.3 GPU-fill render-scale adaptation ladder for `"p95-120"` (smooth step-down without disabling visual effects). */
+export const P95_120_RENDER_SCALE_LADDER: readonly [number, number, number, number, number] = [1.0, 0.92, 0.85, 0.78, 0.70] as const;
+
+const COST_ORDER = ["probeCadence", "particleResolution", "ssrGtaoRays", "shadowTaps", "renderScale"] as const;
 type CostCenter = typeof COST_ORDER[number];
 type EligibleCosts = Partial<Record<CostCenter, boolean>>;
 
@@ -93,6 +96,14 @@ export interface RuntimeQualityRungAllocation {
    * authored AO node follows the post tier only. Absent reads as `true`.
    */
   readonly defaultAmbientOcclusion?: boolean;
+  /** 6.1.3: half-res SSR/GTAO ray step-down active before any visual effect is ever disabled. */
+  readonly reducedRayBudget?: boolean;
+  /** 6.1.3: adaptive SSR raymarch step cap when `reducedRayBudget` is active (`16` vs full `24`/`32`). */
+  readonly ssrMaxSteps?: 16 | 24 | 32;
+  /** 6.1.3: adaptive half-res GTAO direction cap when `reducedRayBudget` is active (`2` vs full `4`). */
+  readonly gtaoDirections?: 2 | 4;
+  /** 6.1.3: adaptive half-res GTAO step cap when `reducedRayBudget` is active. */
+  readonly gtaoSteps?: 2 | 4 | 6;
 }
 
 export const RUNTIME_QUALITY_LADDER: readonly [
@@ -178,8 +189,12 @@ const P95_LADDER: readonly RuntimeQualityRungAllocation[] = [
 ];
 
 export interface RuntimeQualityGovernorOptions {
-  /** "p95-120" uses the moving 95th percentile. "p95" retains the 6.0 trimmed mean. Omit for thermal control. */
-  readonly policy?: "p95" | "p95-120";
+  /**
+   * `"p95-120"` (6.1.3 default for `quality: "auto"`) uses the moving 95th percentile over 120 frames with smooth
+   * GPU-fill renderScale stepping `[1.0, 0.92, 0.85, 0.78, 0.70]` and half-res SSR/GTAO ray step-down.
+   * `"legacy"` / `"p95"` retains the 6.0 90-frame trimmed mean. `"off"` disables stepping. Omit for thermal control.
+   */
+  readonly policy?: "p95" | "p95-120" | "legacy" | "off";
   /** Initial tier resolved at mount (`"ultra" | "high" | "medium" | "low"`). Default `"high"`. */
   readonly mountTier?: AuraQualityTier;
   /** Target frame budget in ms. Default `16.67` (`60 fps`, including mobile). */
@@ -254,6 +269,10 @@ export interface RuntimeQualityDecision {
   /** In strict mode record which single control moved and the number of consecutive qualifying windows. */
   readonly costCenter?: CostCenter;
   readonly consecutiveWindows?: number;
+  /** Direction of this step (`"down"` reduces cost, `"up"` restores quality). */
+  readonly stepDirection?: "down" | "up";
+  /** Active renderScale after this decision (populated in `"p95-120"` mode). */
+  readonly renderScale?: number;
   /** p95 frame time of the deciding window. The 6.0 policy decides on medianMs. */
   readonly p95Ms: number;
   /** Frame time of the deciding window (mean of the window without its slowest 5%). */
@@ -324,15 +343,18 @@ export class RuntimeQualityGovernor {
   private readonly stepUpCooldownMs: number;
   private readonly bounceWindowMs: number;
   private readonly firstBounceLockMs: number;
+  private readonly disabled: boolean;
   private readonly usesBudget: boolean;
   private readonly strictP95: boolean;
   private readonly reducedCosts: CostCenter[] = [];
+  private readonly p95SortScratch = new Float64Array(P95_WINDOW);
   private overWindows = 0;
   private underWindows = 0;
   private evaluatedWindows = 0;
   private withinBudgetWindows = 0;
   private lastP95Ms = 0;
   private strictAllocation: RuntimeQualityRungAllocation = RUNTIME_QUALITY_LADDER[0];
+  private lockedStrictCeiling = 0;
   private readonly targetFrameMs: number;
   private readonly sustainDownMs: number;
   private readonly sustainUpMs: number;
@@ -391,8 +413,9 @@ export class RuntimeQualityGovernor {
     this.mountTier = options.mountTier ?? "high";
     const targetFrameMs = options.targetFrameMs !== undefined && Number.isFinite(options.targetFrameMs) && options.targetFrameMs > 0 ? options.targetFrameMs : 16.67;
     this.targetFrameMs = targetFrameMs;
+    this.disabled = options.policy === "off";
     this.strictP95 = options.policy === "p95-120";
-    this.usesBudget = this.strictP95 || options.policy === "p95";
+    this.usesBudget = this.strictP95 || options.policy === "p95" || options.policy === "legacy";
     this.budgetScale = targetFrameMs / 16.67;
     this.stepDownThresholdMs = 18.5 * this.budgetScale;
     this.stepUpP75Ms = 12.5 * this.budgetScale;
@@ -448,6 +471,11 @@ export class RuntimeQualityGovernor {
     return 0;
   }
 
+  private effectiveStrictCeiling(nowMs: number): number {
+    if (nowMs < this.ceilingLockUntilMs) return this.lockedStrictCeiling;
+    return 0;
+  }
+
   /** Notify the governor that page visibility resumed so resumption spikes are ignored. */
   notifyVisibilityResume(): void {
     this.resumeSkipFrames = Math.max(this.resumeSkipFrames, RESUME_SKIP_FRAMES);
@@ -471,35 +499,72 @@ export class RuntimeQualityGovernor {
   private sampleP95Window(nowMs: number, eligible?: Readonly<EligibleCosts>): RuntimeQualityStepResult {
     this.budgetSamples += 1;
     if (this.budgetSamples < P95_WINDOW || (this.budgetSamples - P95_WINDOW) % P95_STRIDE !== 0) return this.unchangedResult(nowMs);
-    const sorted = [...this.longFrameMs].sort((a, b) => a - b);
-    const p95Ms = sorted[Math.ceil(P95_WINDOW * 0.95) - 1]!;
+    for (let i = 0; i < P95_WINDOW; i += 1) this.p95SortScratch[i] = this.longFrameMs[i]!;
+    this.p95SortScratch.sort();
+    const p95Ms = this.p95SortScratch[Math.ceil(P95_WINDOW * 0.95) - 1]!;
     this.lastP95Ms = p95Ms;
     this.evaluatedWindows += 1;
     if (p95Ms <= this.targetFrameMs) this.withinBudgetWindows += 1;
     this.overWindows = p95Ms > this.targetFrameMs ? this.overWindows + 1 : 0;
     this.underWindows = p95Ms < this.targetFrameMs * 0.8 ? this.underWindows + 1 : 0;
-    const previousRung = this.currentRung;
     const elapsed = nowMs - this.lastStepMs;
+    const sinceLastDown = nowMs - this.lastStepDownMs;
+    const interUpCooldown = Math.min(this.stepUpCooldownMs, 5000);
     const down = this.overWindows >= 3 && elapsed >= this.stepDownCooldownMs;
-    const up = this.underWindows >= 6 && elapsed >= this.stepUpCooldownMs && previousRung > this.effectiveCeilingRung(nowMs);
+    const up = this.underWindows >= 6
+      && sinceLastDown >= this.stepUpCooldownMs
+      && elapsed >= interUpCooldown
+      && this.reducedCosts.length > this.effectiveStrictCeiling(nowMs);
     if (!down && !up) return this.unchangedResult(nowMs);
 
+    const maxScaleSteps = P95_120_RENDER_SCALE_LADDER.length - 1;
+    let currentScaleSteps = 0;
+    for (let i = 0; i < this.reducedCosts.length; i += 1) {
+      if (this.reducedCosts[i] === "renderScale") currentScaleSteps += 1;
+    }
     const costCenter = down
-      ? COST_ORDER.find(cost => (!eligible || eligible[cost]) && !this.reducedCosts.includes(cost))
+      ? COST_ORDER.find((cost) => {
+        if (eligible && !eligible[cost]) return false;
+        if (cost === "renderScale") return currentScaleSteps < maxScaleSteps;
+        return !this.reducedCosts.includes(cost);
+      })
       : this.reducedCosts.pop();
     if (!costCenter) return this.unchangedResult(nowMs);
     if (down) this.reducedCosts.push(costCenter);
-    const rung = this.reducedCosts.length as RuntimeQualityRung;
+
+    let scaleStep = 0;
+    let reducedProbe = false;
+    let reducedParticles = false;
+    let reducedRays = false;
+    let reducedShadows = false;
+    for (let i = 0; i < this.reducedCosts.length; i += 1) {
+      const entry = this.reducedCosts[i];
+      if (entry === "probeCadence") reducedProbe = true;
+      else if (entry === "particleResolution") reducedParticles = true;
+      else if (entry === "ssrGtaoRays") reducedRays = true;
+      else if (entry === "shadowTaps") reducedShadows = true;
+      else if (entry === "renderScale") scaleStep += 1;
+    }
+    const scale = P95_120_RENDER_SCALE_LADDER[Math.min(scaleStep, maxScaleSteps)]!;
+    const rung = Math.min(4, this.reducedCosts.length) as RuntimeQualityRung;
     this.strictAllocation = {
-      ...RUNTIME_QUALITY_LADDER[0], rung,
-      probeInterval: this.reducedCosts.includes("probeCadence") ? 2 : 1,
-      halfResParticles: this.reducedCosts.includes("particleResolution"),
-      defaultContactHardening: !this.reducedCosts.includes("shadowTaps"),
-      // Apply resolution once at the backing store, never a second time in the post chain.
-      resolutionScale: this.reducedCosts.includes("renderScale") ? 0.85 : 1
+      ...RUNTIME_QUALITY_LADDER[0],
+      rung,
+      probeInterval: reducedProbe ? 2 : 1,
+      halfResParticles: reducedParticles,
+      defaultContactHardening: !reducedShadows,
+      defaultAmbientOcclusion: true,
+      reducedRayBudget: reducedRays,
+      ...(reducedRays ? { ssrMaxSteps: 16 as const, gtaoDirections: 2 as const, gtaoSteps: 4 as const } : {}),
+      renderScale: scale,
+      resolutionScale: scale
     };
     return this.stepBudget(nowMs, down ? "down" : "up", {
-      p95Ms, costCenter, consecutiveWindows: down ? this.overWindows : this.underWindows
+      p95Ms,
+      costCenter,
+      stepDirection: down ? "down" : "up",
+      renderScale: scale,
+      consecutiveWindows: down ? this.overWindows : this.underWindows
     });
   }
 
@@ -589,15 +654,17 @@ export class RuntimeQualityGovernor {
   private stepBudget(
     nowMs: number,
     direction: "down" | "up",
-    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows" | "ineffective">,
+    measurement: Pick<RuntimeQualityDecision, "p95Ms" | "medianMs" | "costCenter" | "consecutiveWindows" | "ineffective" | "stepDirection" | "renderScale">,
     revertTo?: RuntimeQualityRung,
     /** Step down: a severe-overrun step (fast effect check), or a skip-through that keeps the last useful rung. */
     effect?: { readonly severe?: boolean; readonly from?: RuntimeQualityRung; readonly beforeMs?: number }
   ): RuntimeQualityStepResult {
     const previousRung = this.currentRung;
-    this.currentRung = (direction === "down"
-      ? (this.strictP95 ? previousRung + 1 : this.nextDownRung(previousRung))
-      : revertTo ?? previousRung - 1) as RuntimeQualityRung;
+    this.currentRung = (this.strictP95
+      ? Math.min(4, this.reducedCosts.length)
+      : direction === "down"
+        ? this.nextDownRung(previousRung)
+        : revertTo ?? previousRung - 1) as RuntimeQualityRung;
     this.pendingEffect = !this.strictP95 && direction === "down" && measurement.medianMs !== undefined
       ? {
         rung: this.currentRung,
@@ -611,6 +678,7 @@ export class RuntimeQualityGovernor {
     if (direction === "down" && this.lastStepDirection === "up" && nowMs - this.lastStepUpMs <= this.bounceWindowMs) {
       this.bounceCount += 1;
       this.lockedCeilingRung = this.currentRung;
+      this.lockedStrictCeiling = this.reducedCosts.length;
       this.ceilingLockUntilMs = this.bounceCount >= 2 ? Number.POSITIVE_INFINITY : nowMs + this.firstBounceLockMs;
     }
     this.lastStepMs = nowMs;
@@ -640,6 +708,7 @@ export class RuntimeQualityGovernor {
   sample(input: RuntimeQualitySample): RuntimeQualityStepResult {
     const { nowMs, rafDeltaMs, cpuBodyMs, gpuMs, compiledPrograms } = input;
     if (!Number.isFinite(nowMs)) return this.unchangedResult(0);
+    if (this.disabled) return this.unchangedResult(nowMs);
     if (this.mountStartMs === null) this.mountStartMs = nowMs;
     this.framesSeen += 1;
 
@@ -850,6 +919,48 @@ export interface RuntimeQualityCanvasState {
   defaultContactHardening?: boolean;
   /** 6.0 visual defaults: `false` once the governor stepped the default ambient occlusion down. */
   defaultAmbientOcclusion?: boolean;
+  /** 6.1.3: half-res SSR/GTAO ray step-down state before any effect is disabled. */
+  reducedRayBudget?: boolean;
+  ssrMaxSteps?: 16 | 24 | 32;
+  gtaoDirections?: 2 | 4;
+  gtaoSteps?: 2 | 4 | 6;
+}
+
+export interface ActiveRayBudgetState {
+  readonly reducedRayBudget: boolean;
+  readonly ssrMaxSteps?: 16 | 24 | 32;
+  readonly gtaoDirections?: 2 | 4;
+  readonly gtaoSteps?: 2 | 4 | 6;
+}
+
+/**
+ * 6.1.3: reads live SSR/GTAO half-res ray step-down state from `RuntimeQualityCanvasState` (either directly or derived
+ * from the `"p95-120"` decision stack) so post stages lower ray counts before ever disabling an effect.
+ */
+export function activeRayBudgetFromState(state: RuntimeQualityCanvasState | undefined): ActiveRayBudgetState {
+  if (!state) return { reducedRayBudget: false };
+  if (state.reducedRayBudget !== undefined) {
+    return state.reducedRayBudget
+      ? {
+        reducedRayBudget: true,
+        ssrMaxSteps: state.ssrMaxSteps ?? 16,
+        gtaoDirections: state.gtaoDirections ?? 2,
+        gtaoSteps: state.gtaoSteps ?? 4
+      }
+      : { reducedRayBudget: false };
+  }
+  const decisions = state.decisions;
+  if (!decisions || decisions.length === 0) return { reducedRayBudget: false };
+  let rayDepth = 0;
+  for (let i = 0; i < decisions.length; i += 1) {
+    const decision = decisions[i]!;
+    if (decision.costCenter !== "ssrGtaoRays") continue;
+    const direction = decision.stepDirection ?? (decision.to > decision.from ? "down" : "up");
+    rayDepth += direction === "down" ? 1 : -1;
+  }
+  return rayDepth > 0
+    ? { reducedRayBudget: true, ssrMaxSteps: 16, gtaoDirections: 2, gtaoSteps: 4 }
+    : { reducedRayBudget: false };
 }
 
 const canvasQualityStates = new WeakMap<object, RuntimeQualityCanvasState>();

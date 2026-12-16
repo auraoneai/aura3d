@@ -9,17 +9,23 @@ export function warmBankHall(
   playingPose: CameraPoseOut,
   lampVisible: boolean,
   draw: (pose: CameraPoseOut, showLamp: boolean) => void,
-  guides: readonly (Pick<AuraRuntimeNodeHandle, "position" | "visible"> | undefined)[] = []
+  guides: readonly (Pick<AuraRuntimeNodeHandle, "position" | "visible"> | undefined)[] = [],
+  warmY = -2
 ): void {
   // The room extends to ±6 m horizontally, +4 m in Z. At 90° vertical
   // FOV a metre of depth spans one metre on each side of the view centre.
   const distance = 4 + 7 / Math.min(1, Math.max(0.2, aspect));
-  // Aim guides are normally parked far below the table until their specific
-  // kind of collision occurs. Include them in the wide pass, below the floor.
-  const parked = guides.flatMap((node) => node && !node.visible ? [{ node, position: node.position }] : []);
+  // Aim guides and pocketed/parked balls sit hidden or far below the table
+  // until their specific collision occurs. Bring every parked node into view
+  // during the covered warm passes so its geometry & pipeline upload before play.
+  const parked = guides.flatMap((node) =>
+    node && (!node.visible || node.position[1] < -1)
+      ? [{ node, position: [...node.position] as [number, number, number], visible: node.visible }]
+      : []
+  );
   try {
     for (const { node } of parked) {
-      node.position = [0, -2, 0];
+      node.position = [0, warmY, 0];
       node.visible = true;
     }
     draw({ position: [0, 1, distance], target: [0, 1, 0], fov: 90, near: playingPose.near }, true);
@@ -27,8 +33,8 @@ export function warmBankHall(
     // the pendant and its underside at the same scale as a low cue orbit.
     draw({ position: [-1.7, 0.5, 1.5], target: [0, 1, 0], fov: 55, near: playingPose.near }, true);
   } finally {
-    for (const { node, position } of parked) {
-      node.visible = false;
+    for (const { node, position, visible } of parked) {
+      node.visible = visible;
       node.position = position;
     }
     draw(playingPose, lampVisible);
@@ -52,10 +58,12 @@ export async function prepareBankHall(
   setLampVisible(true);
   await app.precompile?.();
   if (disposed()) return;
+  // Place parked dynamic balls & guides above floor level (y = 0.5) so neither
+  // the room floor nor the close pendant view frustum can cull them.
   warmBankHall(aspect, playingPose, lampVisible, (pose, showLamp) => {
     setLampVisible(showLamp);
     camera.setPose(pose);
     app.cutCamera?.();
     app.step(0);
-  }, guides);
+  }, guides, 0.5);
 }

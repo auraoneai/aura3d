@@ -34,7 +34,14 @@ async function presentFrame(): Promise<void> {
   const app = renderer.app;
   if (!app || app.renderTermination?.()?.state === "disposed") return;
   await app.ready?.();
-  if (!app.running) app.step(0);
+  const termination = app.renderTermination?.();
+  if (
+    renderer.app !== app
+    || termination?.state === "disposed"
+    || termination?.state === "failed"
+    || termination?.state === "device-lost"
+  ) return;
+  if (!(app as { running?: boolean }).running) app.step(0);
   for (let i = 0; i < 2; i += 1) {
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 100);

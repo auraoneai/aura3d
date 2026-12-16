@@ -63,13 +63,23 @@ export interface ArenaPhysics {
  * pooled set of kinematic return-fire orb sensors. Nothing here simulates the
  * flight — the authored FlightModel owns the trajectory.
  */
-export function createArenaPhysics(ringHalfExtent = 3.0): ArenaPhysics {
-  const world = physics.world({
-    gravity: [0, 0, 0],
-    fixedDelta: 1 / 60,
-    solverIterations: 4,
-    enableSleeping: false
-  });
+const ARENA_PHYSICS_DESCRIPTOR = {
+  gravity: [0, 0, 0] as [number, number, number],
+  fixedDelta: 1 / 60,
+  solverIterations: 4,
+  enableSleeping: false
+};
+
+export async function createArenaPhysicsAsync(ringHalfExtent = 3.0): Promise<ArenaPhysics> {
+  const world = await physics.worldAsync(ARENA_PHYSICS_DESCRIPTOR);
+  return createArenaPhysics(ringHalfExtent, world);
+}
+
+export function createArenaPhysics(
+  ringHalfExtent = 3.0,
+  preloadedWorld?: ReturnType<typeof physics.world>
+): ArenaPhysics {
+  const world = preloadedWorld ?? physics.world(ARENA_PHYSICS_DESCRIPTOR);
 
   const colliderName = new Map<number, string>();
   const sensorColliders = new Set<number>();

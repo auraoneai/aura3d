@@ -29,6 +29,9 @@ import type { TemporalGpuBindings } from "../TemporalHistory";
 import { markTaaHistoryWritten, markPostV2Presented, recordPostSkipped, recordPostStage } from "./postSkipped";
 import { postDiagnostics, type PostDiagnosticToken } from "./PostDiagnosticsScope";
 import { guardPostprocessPlan } from "../quality/PostprocessGuard";
+import { activeRayBudgetFromState, runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
+import { resolveAdaptiveWebGPUSsrSteps } from "../post/WebGPUScreenSpaceReflections";
+import { WebGPUPostDescriptorPool } from "../webgpu/WebGPUPostProcess";
 import { renderTargetPoolSlot, type RenderTargetPoolLike } from "../contracts/device";
 import { acquireTargetPoolLease, type TargetPoolLease } from "../resources/RenderTargetPoolLease";
 import { resolveWebGPUGodRays, resolveWebGPUMotionBlur, type WebGPUDepthEffectCamera, type WebGPUGodRaysOptions, type WebGPUMotionBlurOptions } from "../webgpu/WebGPUDepthEffectRequests";
@@ -282,6 +285,21 @@ export function webgpuNativeDofGap(postprocess: RendererPostProcessOptions | und
   return conflicts.length ? { code: "WEBGPU_DOF_COMBINATION_UNSUPPORTED", missing: conflicts } : undefined;
 }
 
+function isZeroNoOpWebgpuPass(pass: RendererPostProcessPassPlan): boolean {
+  const opts = pass.options as Readonly<Record<string, unknown>> | undefined;
+  if (!opts || typeof opts !== "object") return false;
+  if (pass.name === "bloom") {
+    return opts["intensity"] === 0 || opts["strength"] === 0;
+  }
+  if (pass.name === "ssr") {
+    return opts["intensity"] === 0 && opts["mirrorIds"] === undefined;
+  }
+  if (pass.name === "outline") {
+    return opts["opacity"] === 0 || opts["width"] === 0;
+  }
+  return false;
+}
+
 function postprocessPassesForRoute(postprocess: RendererPostProcessOptions, nativePost: WebgpuNativePostOptions | undefined, device?: RenderDevice): readonly RendererPostProcessPassPlan[] {
   const passes = createRendererPostprocessPasses(postprocess);
   // webgpuNativePostOptions already validated that any legacy twin is the
@@ -289,16 +307,45 @@ function postprocessPassesForRoute(postprocess: RendererPostProcessOptions, nati
   // GTAO owns AO like the WebGL2 v2 S2 stage, so the legacy ssao twin is dropped.
   // On WebGPU a v2 lens owns DoF (native, scene or recorded skipped), so the legacy twin never runs there.
   const v2Dof = device !== undefined && webgpuDepthOfFieldRequested(device, postprocess);
-  const routed = passes.filter(pass => !((nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || v2Dof) && pass.name === "depth-of-field")
-    && !(nativePost?.nativeAmbientOcclusion && pass.name === "ssao"));
-  if (device?.kind !== "webgpu" || postprocess.execution === "cpu-deterministic") return routed;
-  // WebGPU serves motion blur as the native S7 stage (`nativeMotionBlur`), or records it skipped; never as an LDR pass.
-  // Legacy volumetric light runs natively too, but only where WebGL2 runs its kernel: with the post flag on, WebGL2
-  // records and skips it (`postCpuPassSkipped`), so WebGPU skips it as well and both backends show the same frame.
-  const skipVolumetric = Boolean(rendererQrFlags(device)?.on("A3D_QR_POST"))
-    && routed.some(pass => pass.name === "volumetric-light");
-  if (skipVolumetric) recordPostSkipped("WEBGPU_VOLUMETRIC_LIGHT_SKIPPED:post-chain", postprocess.postFrameContext?.diagnosticToken);
-  return routed.filter(pass => !(nativePost?.nativeTaa && pass.name === "taa") && pass.name !== "motion-blur" && !(skipVolumetric && pass.name === "volumetric-light"));
+  const dropDof = Boolean(nativePost?.nativeDepthOfField || nativePost?.nativeSceneDepthOfField || v2Dof);
+  const dropSsao = Boolean(nativePost?.nativeAmbientOcclusion);
+  const isNativeWebgpu = device?.kind === "webgpu" && postprocess.execution !== "cpu-deterministic";
+  const dropTaa = Boolean(isNativeWebgpu && nativePost?.nativeTaa);
+  let hasVolumetric = false;
+  let needsFilter = false;
+  for (let i = 0; i < passes.length; i += 1) {
+    const pass = passes[i]!;
+    const name = pass.name;
+    if (name === "volumetric-light") hasVolumetric = true;
+    if (
+      (dropDof && name === "depth-of-field")
+      || (dropSsao && name === "ssao")
+      || (isNativeWebgpu && ((dropTaa && name === "taa") || name === "motion-blur" || isZeroNoOpWebgpuPass(pass)))
+    ) {
+      needsFilter = true;
+    }
+  }
+  const skipVolumetric = isNativeWebgpu && hasVolumetric && Boolean(rendererQrFlags(device!)?.on("A3D_QR_POST"));
+  if (skipVolumetric) {
+    recordPostSkipped("WEBGPU_VOLUMETRIC_LIGHT_SKIPPED:post-chain", postprocess.postFrameContext?.diagnosticToken);
+    needsFilter = true;
+  }
+  if (!needsFilter) return passes;
+  const out: RendererPostProcessPassPlan[] = [];
+  for (let i = 0; i < passes.length; i += 1) {
+    const pass = passes[i]!;
+    const name = pass.name;
+    if (dropDof && name === "depth-of-field") continue;
+    if (dropSsao && name === "ssao") continue;
+    if (isNativeWebgpu) {
+      if (dropTaa && name === "taa") continue;
+      if (name === "motion-blur") continue;
+      if (skipVolumetric && name === "volumetric-light") continue;
+      if (isZeroNoOpWebgpuPass(pass)) continue;
+    }
+    out.push(pass);
+  }
+  return out;
 }
 
 /**
@@ -354,9 +401,32 @@ export function withWebgpuSsrFrame(device: RenderDevice, postprocess: RendererPo
   if (!camera || !inverse || !camera.depth) return skip("WEBGPU_SSR_CAMERA_UNAVAILABLE");
   const webgpuFrame = { view: camera.viewMatrix, projection: camera.projectionMatrix, inverseProjection: inverse, far: camera.far,
     orthographic: camera.projection === "orthographic", clipRange: camera.depth.clipRange, clearDepth: camera.depth.clearValue };
-  return passes.map(pass => pass.name === "ssr"
-    ? { ...pass, options: { ...pass.options, ...(v2Ssr && typeof v2Ssr === "object" ? v2Ssr : {}), webgpuFrame } } as unknown as RendererPostProcessPassPlan
-    : pass);
+  const sourcePixels = typeof source.width === "number" && typeof source.height === "number" && source.width > 0 && source.height > 0
+    ? source.width * source.height
+    : 0;
+  const rayBudget = activeRayBudgetFromState(runtimeQualityDeviceStateFor(device));
+  const hasTemporalHistory = Boolean(postprocess.taa || pipeline?.taa);
+  const v2Record = v2Ssr && typeof v2Ssr === "object" ? v2Ssr as Readonly<Record<string, unknown>> : undefined;
+  return passes.map(pass => {
+    if (pass.name !== "ssr") return pass;
+    const merged: Record<string, unknown> = { ...pass.options, ...(v2Record ?? {}), webgpuFrame };
+    if (sourcePixels > 0 || rayBudget.reducedRayBudget) {
+      const authoredSteps = typeof v2Record?.["steps"] === "number"
+        ? v2Record["steps"]
+        : typeof (pass.options as { readonly steps?: unknown }).steps === "number"
+          ? (pass.options as { readonly steps: number }).steps
+          : undefined;
+      const roughness = typeof merged["roughness"] === "number" ? merged["roughness"] : undefined;
+      merged["steps"] = resolveAdaptiveWebGPUSsrSteps({
+        pixelCount: sourcePixels,
+        authoredSteps,
+        roughness,
+        hasTemporalHistory,
+        reducedRayBudget: rayBudget.reducedRayBudget
+      });
+    }
+    return { ...pass, options: merged } as unknown as RendererPostProcessPassPlan;
+  });
 }
 
 /**
@@ -436,7 +506,11 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
       }
       // Same C-31 trace as WebGL2 S1-C: how far the camera reprojection is from the identity (static camera -> 0).
       let deviation = 0;
-      nativeMotionBlur.reprojection.forEach((value, index) => { deviation = Math.max(deviation, Math.abs(value - (index % 5 === 0 ? 1 : 0))); });
+      const reproj = nativeMotionBlur.reprojection;
+      for (let idx = 0; idx < reproj.length; idx += 1) {
+        const delta = Math.abs(reproj[idx]! - (idx % 5 === 0 ? 1 : 0));
+        if (delta > deviation) deviation = delta;
+      }
       recordPostStage(`S1C:reproj-dev=${deviation.toExponential(2)}`, token);
     }
   }
@@ -603,8 +677,18 @@ function webgpuScreenLighting(device: RenderDevice, postprocess: RendererPostPro
     || !device.info.capabilities?.includes("depth-textures")) return {};
   const frame = { projectionMatrix: camera.projectionMatrix, ...(camera.projectionMatrixInverse ? { projectionMatrixInverse: camera.projectionMatrixInverse } : {}),
     near: camera.near, far: camera.far, orthographic: camera.projection === "orthographic" };
+  const rayBudget = activeRayBudgetFromState(runtimeQualityDeviceStateFor(device));
+  const aoOptions = ao && typeof ao === "object"
+    ? (rayBudget.reducedRayBudget
+      ? {
+        ...(ao as Partial<GtaoOptions>),
+        directions: Math.min((ao as Partial<GtaoOptions>).directions ?? 4, rayBudget.gtaoDirections ?? 2) as 2 | 4,
+        halfRes: true
+      }
+      : ao as Partial<GtaoOptions>)
+    : undefined;
   return {
-    ...(ao && typeof ao === "object" ? { nativeAmbientOcclusion: { options: ao as Partial<GtaoOptions>, camera: frame } } : {}),
+    ...(aoOptions ? { nativeAmbientOcclusion: { options: aoOptions, camera: frame } } : {}),
     ...(pipeline?.indirectLight ? { nativeIndirectLight: { options: pipeline.indirectLight, camera: frame } } : {})
   };
 }
@@ -941,6 +1025,7 @@ export function createPostprocessDiagnostics(
 export class RendererPostprocessPipeline {
   // One pipeline is created for each Renderer; this token does not retain it.
   private readonly chainOwner: PostChainOwner = { retired: false };
+  private readonly postDescriptorPool = new WebGPUPostDescriptorPool();
 
   constructor(readonly host: RendererHost) {}
 
@@ -1370,16 +1455,14 @@ export class RendererPostprocessPipeline {
     // consumes the caller's depth directly and is the behaviour the options already imply.
     if (!forceCpuDeterministic && !current.depthTexture && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
     if (!forceCpuDeterministic && this.host.device.presentLdrPostprocess) {
+      const packedRange = this.postDescriptorPool.packDepthRange(depthRange);
       this.host.device.presentLdrPostprocess(current, {
-        passes: passes.map((pass) => ({
-          name: pass.name,
-          options: pass.options as Readonly<Record<string, unknown>>
-        })) as readonly LdrPostprocessPassDescriptor[],
+        passes: this.postDescriptorPool.packDescriptors(passes),
         ...(outputTarget ? { outputTarget } : {}),
         ...nativePost,
         toneMappingDefaults: outputDefaults,
         // CCR-03-1: real camera range for depth-gated native passes.
-        ...(depthRange ? { depthRange: { near: depthRange.near, far: depthRange.far } } : {})
+        ...(packedRange ? { depthRange: packedRange } : {})
       });
       markWebgpuTemporalPresented(nativePost);
       return true;
@@ -1560,16 +1643,14 @@ export class RendererPostprocessPipeline {
     // consumes the caller's depth directly and is the behaviour the options already imply.
     if (!forceCpuDeterministic && !current.depthTexture && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
     if (!forceCpuDeterministic && this.host.device.presentLdrPostprocess) {
+      const packedRange = this.postDescriptorPool.packDepthRange(depthRange);
       this.host.device.presentLdrPostprocess(current, {
-        passes: passes.map((pass) => ({
-          name: pass.name,
-          options: pass.options as Readonly<Record<string, unknown>>
-        })) as readonly LdrPostprocessPassDescriptor[],
+        passes: this.postDescriptorPool.packDescriptors(passes),
         ...(outputTarget ? { outputTarget } : {}),
         ...nativePost,
         toneMappingDefaults: outputDefaults,
         // CCR-03-1: real camera range for depth-gated native passes.
-        ...(depthRange ? { depthRange: { near: depthRange.near, far: depthRange.far } } : {})
+        ...(packedRange ? { depthRange: packedRange } : {})
       });
       markWebgpuTemporalPresented(nativePost);
       return true;

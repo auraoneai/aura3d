@@ -15,6 +15,7 @@ import {
   CUE_SPOT,
   POCKET_CENTERS,
   createTableSimulation,
+  createTableSimulationAsync,
   hashString,
   type BallInfo,
   type ImpactEvent,
@@ -150,8 +151,13 @@ export function chooseAutopilotShot(sim: TableSimulation, legal: readonly number
   return { angle: Math.atan2(nearest.z - cue.z, nearest.x - cue.x), power: 0.8, target: nearest.number, pocket: null };
 }
 
-export function createBankSession(hooks: BankSessionHooks = {}): BankSession {
-  const sim = createTableSimulation();
+export async function createBankSessionAsync(hooks: BankSessionHooks = {}): Promise<BankSession> {
+  const sim = await createTableSimulationAsync();
+  return createBankSession(hooks, sim);
+}
+
+export function createBankSession(hooks: BankSessionHooks = {}, preloadedSim?: TableSimulation): BankSession {
+  const sim = preloadedSim ?? createTableSimulation();
   const rules = new RulesEngine(1);
   const cue = new CueController();
   const ghost = { x: CUE_SPOT[0], z: CUE_SPOT[1] };

@@ -694,17 +694,35 @@ export function buildParkExtras(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
     case "sandlot": {
       const W = HARBOR_WATER;
       const harborWaterMat = gu47
-        ? material.custom(
-            dualAnimatedWaterSpec({
+        ? (() => {
+            const base = dualAnimatedWaterSpec({
               deepColor: [0.045, 0.145, 0.245],
               shallowColor: [0.115, 0.335, 0.455],
               foamColor: [1.0, 0.82, 0.54],
               sunDir: [-0.42, 0.25, -0.87],
               waveScale: 0.12,
               waveSpeed: 0.85,
-              opacity: 0.97
-            })
-          )
+              opacity: 1
+            });
+            const glslFragment = `#include <a3d_ssr>\n${base.glsl.fragment.replace(
+              "outColor = vec4(col, opacity);",
+              "a3dWriteSsrMaterial(N, vWorld, mix(0.06, 0.36, foam), 0.0, vec3(0.02));\n  outColor = vec4(col, opacity);"
+            )}`;
+            const wgslFragment = base.wgsl?.fragment
+              ? base.wgsl.fragment
+                  .replace("/* @aura3d-bindings */", "/* @aura3d-bindings */\n#include <a3d_ssr>")
+                  .replace(
+                    "return vec4<f32>(fogged, aura.u_opacity);",
+                    "a3dWriteSsrMaterialPbr(N, vWorld, mix(0.06, 0.36, foam), 0.0, vec3<f32>(0.02));\n  return vec4<f32>(fogged, aura.u_opacity);"
+                  )
+              : undefined;
+            return material.custom({
+              ...base,
+              glsl: { ...base.glsl, fragment: glslFragment },
+              ...(base.wgsl && wgslFragment ? { wgsl: { ...base.wgsl, fragment: wgslFragment } } : {}),
+              transparent: false
+            });
+          })()
         : material.pbr({ color: "#2e5d7a", roughness: 0.35, metalness: 0.3 });
 
       const arcadeBays: { pos: Vec3; rotY: number; span: number }[] = [];

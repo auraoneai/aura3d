@@ -28,6 +28,128 @@ import { createProductionPrimitiveGeometry } from "../compiler/primitives.js";
 import { colorToRgba } from "../colorUtils.js";
 import type { AuraBatchedNode, AuraColor, AuraMaterialSpec, AuraPrimitiveNode } from "./types.js";
 
+const STATIC_INSTANCE_TRANSFORMS_SYMBOL = Symbol.for("aura3d.staticInstanceTransforms");
+const STATIC_INSTANCE_BATCH_SYMBOL = Symbol.for("aura3d.staticInstanceBatch");
+const STATIC_INSTANCE_REVISION_SYMBOL = Symbol.for("aura3d.staticInstanceRevision");
+
+/** Cached static-instance batch descriptor emitted by `AuraInstancedMeshHandle` per monotonic `sourceRevision`. */
+export interface AuraStaticInstanceBatchDescriptor {
+  readonly batchId: string;
+  readonly instanceCount: number;
+  readonly sourceRevision: number;
+  readonly transformRevision: number;
+  readonly colorRevision: number;
+  readonly matrices: Float32Array;
+  readonly colors?: Float32Array;
+  readonly hasColors: boolean;
+  readonly worldBoundsMin: Float32Array;
+  readonly worldBoundsMax: Float32Array;
+  readonly matrixBuffer: unknown;
+  readonly colorBuffer?: unknown;
+  dispose(): void;
+}
+
+interface InstancedMeshRevisionRecord {
+  sourceRevision: number;
+  transformRevision: number;
+  colorRevision: number;
+  hasAuthoredColors: boolean;
+  cachedDescriptor: AuraStaticInstanceBatchDescriptor | null;
+  cachedStateVersion: number;
+  cachedCount: number;
+  cachedDescriptorRevision: number;
+}
+
+const instancedMeshRevisions = new WeakMap<BatchedMeshState, InstancedMeshRevisionRecord>();
+
+function revisionRecordFor(state: BatchedMeshState): InstancedMeshRevisionRecord {
+  let record = instancedMeshRevisions.get(state);
+  if (!record) {
+    record = {
+      sourceRevision: 1,
+      transformRevision: 1,
+      colorRevision: 0,
+      hasAuthoredColors: false,
+      cachedDescriptor: null,
+      cachedStateVersion: -1,
+      cachedCount: -1,
+      cachedDescriptorRevision: -1
+    };
+    instancedMeshRevisions.set(state, record);
+  }
+  return record;
+}
+
+function bumpTransformRevision(state: BatchedMeshState): void {
+  const record = revisionRecordFor(state);
+  record.transformRevision += 1;
+  record.sourceRevision += 1;
+  record.cachedDescriptor = null;
+}
+
+function bumpColorRevision(state: BatchedMeshState): void {
+  const record = revisionRecordFor(state);
+  record.hasAuthoredColors = true;
+  record.colorRevision += 1;
+  record.sourceRevision += 1;
+  record.cachedDescriptor = null;
+}
+
+function bumpSourceRevision(state: BatchedMeshState): void {
+  const record = revisionRecordFor(state);
+  record.sourceRevision += 1;
+  record.cachedDescriptor = null;
+}
+
+function buildStaticBatchDescriptor(state: BatchedMeshState, record: InstancedMeshRevisionRecord): AuraStaticInstanceBatchDescriptor {
+  const count = state.count;
+  const version = state.version;
+  if (
+    record.cachedDescriptor !== null &&
+    record.cachedDescriptorRevision === record.sourceRevision &&
+    record.cachedStateVersion === version &&
+    record.cachedCount === count
+  ) {
+    return record.cachedDescriptor;
+  }
+  const box = state.boundingBox();
+  const worldBoundsMin = new Float32Array([box.min[0], box.min[1], box.min[2]]);
+  const worldBoundsMax = new Float32Array([box.max[0], box.max[1], box.max[2]]);
+  const matrices = state.matrices.subarray(0, count * 16);
+  const colors = record.hasAuthoredColors ? state.colors.subarray(0, count * 4) : undefined;
+  const revision = record.sourceRevision;
+  const descriptor: AuraStaticInstanceBatchDescriptor = {
+    batchId: state.id,
+    instanceCount: count,
+    sourceRevision: revision,
+    transformRevision: record.transformRevision,
+    colorRevision: record.colorRevision,
+    matrices,
+    ...(colors ? { colors } : {}),
+    hasColors: record.hasAuthoredColors,
+    worldBoundsMin,
+    worldBoundsMax,
+    matrixBuffer: null,
+    dispose(): void {
+      if (record.cachedDescriptor === descriptor) {
+        record.cachedDescriptor = null;
+      }
+    }
+  };
+  Object.defineProperty(matrices, STATIC_INSTANCE_TRANSFORMS_SYMBOL, { value: true, configurable: true });
+  Object.defineProperty(matrices, STATIC_INSTANCE_REVISION_SYMBOL, { value: revision, configurable: true });
+  Object.defineProperty(matrices, STATIC_INSTANCE_BATCH_SYMBOL, { value: descriptor, configurable: true });
+  if (colors) {
+    Object.defineProperty(colors, STATIC_INSTANCE_REVISION_SYMBOL, { value: revision, configurable: true });
+    Object.defineProperty(colors, STATIC_INSTANCE_BATCH_SYMBOL, { value: descriptor, configurable: true });
+  }
+  record.cachedDescriptor = descriptor;
+  record.cachedStateVersion = version;
+  record.cachedCount = count;
+  record.cachedDescriptorRevision = revision;
+  return descriptor;
+}
+
 /** `instances.mesh` geometry input: pooled `Geometry`, builtin name, or custom spec. */
 export type AuraInstancedGeometryInput = AuraBatchedGeometryInput;
 
@@ -56,17 +178,46 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   constructor(node: AuraBatchedNode, state: BatchedMeshState) {
     super(node);
     this.state = state;
+    revisionRecordFor(state);
     const self = this;
     this.instanceMatrix = {
       array: state.matrices,
-      set needsUpdate(v: boolean) { if (v) self.state.markInstanceMatricesUpdated(); },
+      set needsUpdate(v: boolean) {
+        if (v) {
+          self.state.markInstanceMatricesUpdated();
+          bumpTransformRevision(self.state);
+        }
+      },
       get needsUpdate() { return false; }
     };
     this.instanceColor = {
       array: state.colors,
-      set needsUpdate(_v: boolean) { self.state.version += 1; },
+      set needsUpdate(v: boolean) {
+        self.state.version += 1;
+        if (v) bumpColorRevision(self.state);
+      },
       get needsUpdate() { return false; }
     };
+  }
+
+  /** Monotonic revision incremented on any transform, color, visibility, attribute, or count edit. */
+  get sourceRevision(): number {
+    return revisionRecordFor(this.state).sourceRevision;
+  }
+
+  /** Monotonic revision incremented on transform writes (`setMatrixAt` / `instanceMatrix.needsUpdate`). */
+  get transformRevision(): number {
+    return revisionRecordFor(this.state).transformRevision;
+  }
+
+  /** Monotonic revision incremented on color writes (`setColorAt` / `instanceColor.needsUpdate`). */
+  get colorRevision(): number {
+    return revisionRecordFor(this.state).colorRevision;
+  }
+
+  /** Cached static-instance batch descriptor (rebuilt only when `sourceRevision` or `state.version` advances). */
+  get staticBatchDescriptor(): AuraStaticInstanceBatchDescriptor {
+    return buildStaticBatchDescriptor(this.state, revisionRecordFor(this.state));
   }
 
   private rewrap(builder: AuraNodeBuilder<AuraBatchedNode>): this {
@@ -117,7 +268,9 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
     return this.state.count;
   }
   set count(value: number) {
+    const previous = this.state.count;
     this.state.setCount(value);
+    if (this.state.count !== previous) bumpSourceRevision(this.state);
   }
 
   /** Allocated capacity (constructor `count`); `count` may draw fewer. */
@@ -127,6 +280,7 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
 
   setMatrixAt(index: number, matrix: Float32Array | readonly number[] | { readonly elements: ArrayLike<number> }): this {
     this.state.setMatrixAt(index, matrix);
+    bumpTransformRevision(this.state);
     return this;
   }
 
@@ -138,11 +292,13 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
     if (this.state.disposed) throw new Error("Instanced mesh is disposed");
     setInstanceField(this.state.instanceAttributes, this.capacity, index, name, value);
     this.state.version += 1;
+    bumpSourceRevision(this.state);
     return this;
   }
 
   setColorAt(index: number, color: AuraColor | readonly number[]): this {
     this.state.setColorAt(index, color);
+    bumpColorRevision(this.state);
     return this;
   }
 
@@ -152,12 +308,14 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
 
   setVisibleAt(index: number, visible: boolean): this {
     this.state.setVisibleAt(index, visible);
+    bumpSourceRevision(this.state);
     return this;
   }
 
   /** Set per-instance morph target influences (three.js `InstancedMesh.setMorphAt`). */
   setMorphAt(index: number, morph: AuraInstanceMorphInput): this {
     this.state.setMorphAt(index, morph);
+    bumpSourceRevision(this.state);
     return this;
   }
 
@@ -169,6 +327,7 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   /** Configure per-instance LOD geometry levels and optional hysteresis. */
   setLodLevels(config: AuraInstanceLodConfig | null): this {
     this.state.setLodLevels(config);
+    bumpSourceRevision(this.state);
     return this;
   }
 
@@ -180,6 +339,7 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   /** Assign a specific LOD level index to an instance. */
   setLodAt(index: number, levelIndex: number): this {
     this.state.setLodAt(index, levelIndex);
+    bumpSourceRevision(this.state);
     return this;
   }
 
@@ -190,25 +350,32 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
 
   /** Update every live instance's LOD level based on distance to `cameraPosition`. */
   updateLodForCamera(cameraPosition: readonly [number, number, number], nodeWorldMatrix?: ArrayLike<number>): number {
-    return this.state.updateLodForCamera(cameraPosition, nodeWorldMatrix);
+    const changed = this.state.updateLodForCamera(cameraPosition, nodeWorldMatrix);
+    if (changed > 0) bumpSourceRevision(this.state);
+    return changed;
   }
 
-  /** three.js-style explicit flush — uploads are per-frame; bumps the store version. */
+  /** three.js-style explicit flush — bumps the monotonic source revision so GPU caches re-upload once. */
   set needsUpdate(v: boolean) {
-    if (v) this.state.markInstanceMatricesUpdated();
+    if (v) {
+      this.state.markInstanceMatricesUpdated();
+      bumpTransformRevision(this.state);
+    }
   }
 
-  /** Union bounding sphere: geometry bounds transformed by each live instance matrix. */
+  /** Union bounding sphere: geometry bounds transformed by each live instance matrix (cached per revision). */
   computeBoundingSphere(): AuraInstancedMeshBoundingSphere {
-    const box = this.state.boundingBox();
+    const descriptor = this.staticBatchDescriptor;
+    const min = descriptor.worldBoundsMin;
+    const max = descriptor.worldBoundsMax;
     const center: [number, number, number] = [
-      (box.min[0] + box.max[0]) / 2,
-      (box.min[1] + box.max[1]) / 2,
-      (box.min[2] + box.max[2]) / 2
+      (min[0]! + max[0]!) / 2,
+      (min[1]! + max[1]!) / 2,
+      (min[2]! + max[2]!) / 2
     ];
     return {
       center,
-      radius: Math.hypot(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]) / 2
+      radius: Math.hypot(max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!) / 2
     };
   }
 
@@ -217,11 +384,31 @@ export class AuraInstancedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   }
 
   dispose(): void {
+    const record = instancedMeshRevisions.get(this.state);
+    record?.cachedDescriptor?.dispose();
+    if (record) record.cachedDescriptor = null;
     this.state.dispose();
   }
 }
 
 let nextInstancedId = 1;
+let resolversRegistered = false;
+
+/** Lazily register color/geometry resolvers on first `instancedMesh` call to minimize module-load side effects. */
+export function ensureInstancedMeshResolvers(): void {
+  if (resolversRegistered) return;
+  resolversRegistered = true;
+  registerBatchedColorConverter(colorToRgba);
+  registerBatchedGeometryResolver((input) => {
+    if (typeof input === "string") {
+      return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input } as AuraPrimitiveNode);
+    }
+    if ("primitive" in input) {
+      return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input.primitive, ...(input.params ? { params: input.params } : {}) } as AuraPrimitiveNode);
+    }
+    return createProductionPrimitiveGeometry({ kind: "primitive", primitive: "custom", geometry: input } as AuraPrimitiveNode);
+  });
+}
 
 /**
  * `instances.mesh(geometry, material, count)` — three.js `new InstancedMesh`
@@ -233,6 +420,7 @@ export function instancedMesh(
   count: number,
   options: AuraInstanceAttributeOptions = {}
 ): AuraInstancedMeshHandle {
+  ensureInstancedMeshResolvers();
   const id = `instanced-${nextInstancedId++}`;
   const state = new BatchedMeshState({ id, capacity: count, instanced: true });
   if (options.instanceAttributes) state.instanceAttributes = instanceFields(options.instanceAttributes, count);
@@ -251,16 +439,5 @@ export function instancedMesh(
 // Registered into the batchedState leaf so `instances.mesh` can reach the
 // factory without `instances.ts` statically importing this module — that edge
 // closed the builder→physics→primitives→instances→instancedMesh→builder
-// eval cycle (see batchedState.ts header). The resolver registration mirrors
-// batched.ts so deep imports of this module still resolve geometry inputs.
+// eval cycle (see batchedState.ts header).
 registerInstancedMeshFactory(instancedMesh);
-registerBatchedColorConverter(colorToRgba);
-registerBatchedGeometryResolver((input) => {
-  if (typeof input === "string") {
-    return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input } as AuraPrimitiveNode);
-  }
-  if ("primitive" in input) {
-    return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input.primitive, ...(input.params ? { params: input.params } : {}) } as AuraPrimitiveNode);
-  }
-  return createProductionPrimitiveGeometry({ kind: "primitive", primitive: "custom", geometry: input } as AuraPrimitiveNode);
-});

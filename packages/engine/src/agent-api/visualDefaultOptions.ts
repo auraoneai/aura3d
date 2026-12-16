@@ -1,22 +1,40 @@
-// 6.0: the 5.8/5.9 visual capabilities are on by default (opt-out, not opt-in).
+// 6.0 / 6.1.3: all advanced visual and runtime capabilities are ON by default (opt-out, not opt-in).
 //
 // One pure decision per mount (`resolveVisualDefaults`) says which of them this app gets, from its quality mode, the
-// mount quality tier, its `effects` opt-outs and the `?aura3d-defaults=` diagnostics switch. The decision is recorded per
-// canvas, so the compile stages that run outside the app's option scope (the post bag, the sun shadow config) read the
-// same answer. The runtime quality governor steps the defaulted features down on a sustained frame-budget overrun (most
-// expensive first, see `RUNTIME_QUALITY_LADDER`) and back up when the frame rate recovers; an authored request is never
-// removed by this module.
+// mount quality tier, its `effects` opt-outs, `renderer.runtimeQualityPolicy` and the `?aura3d-defaults=` diagnostics
+// switch. The decision is recorded per canvas, so the compile stages that run outside the app's option scope (the post
+// bag, the sun shadow config) read the same answer. Explicit `effects: false` or `quality: "safe-basic"` bypasses all
+// post stages, SSR, GTAO, bloom, grade, TAA and default embedded IBL cleanly.
 
 import { QUALITY_TIERS, type AuraQualityMode } from "@aura3d/rendering";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { AuraCreateAppOptions } from "./nodes/types.js";
 import { mediaMatches } from "./platform.js";
 
+export type AuraDefaultAntiAliasOption = boolean | "taa" | "fxaa" | "msaa" | "smaa" | "off" | "auto";
+export type AuraResolvedDefaultAntiAlias = "taa" | "fxaa" | "msaa" | false;
+export type AuraVisualDefaultsRuntimePolicy = "p95-120" | "legacy" | "off";
+
 /**
- * Per-app switches for the features 6.0 turns on by default. Every key defaults to `true` (on where the quality tier
- * allows it); `false` turns that one default off. `effects: false` on `createAuraApp` turns all of them off. An effect the
- * scene (or its look) authors itself (`effects.ambientOcclusion()`, `effects.screenSpaceReflections()`, `effects.bloom()`,
- * `effects.colorGrade()`, `shadow.contactHardening`) is never changed by these switches.
+ * 6.1.3 Universal Opt-Out Visual & Runtime Feature Policy contract (PRD §3.1).
+ */
+export interface AuraVisualDefaultsPolicy613 {
+  readonly ambientOcclusion: boolean;
+  readonly screenSpaceReflections: boolean;
+  readonly contactHardeningShadows: boolean;
+  readonly bloom: boolean;
+  readonly grade: boolean;
+  readonly antiAlias: AuraResolvedDefaultAntiAlias;
+  readonly ssrMaterialGuides: boolean;
+  readonly runtimeQualityPolicy: AuraVisualDefaultsRuntimePolicy;
+}
+
+/**
+ * Per-app switches for the features 6.0 + 6.1.3 turn on by default. Every key defaults to `true` (on where the quality
+ * tier allows it); `false` turns that one default off. `effects: false` on `createAuraApp` turns all of them off. An
+ * effect the scene (or its look) authors itself (`effects.ambientOcclusion()`, `effects.screenSpaceReflections()`,
+ * `effects.bloom()`, `effects.colorGrade()`, `effects.antiAlias()`, `shadow.contactHardening`) is never changed by
+ * these switches.
  */
 export interface AuraVisualDefaultsOptions {
   /** Screen-space ambient occlusion (GTAO, post stage S2): intensity 1, radius from the camera distance. On from `medium`. */
@@ -34,11 +52,29 @@ export interface AuraVisualDefaultsOptions {
   readonly bloom?: boolean;
   /** Filmic grade (contrast 1.1, saturation 1.05, vibrance 0.15, vignette 0.2) when the scene and its look author none. */
   readonly grade?: boolean;
+  /**
+   * 6.1.3 opt-out anti-aliasing default: native WebGPU TAA (`"taa"`) ON by default on eligible single-sample frames at
+   * `high`/`ultra` (`quality: "auto"` on desktop); automatically skipped when MSAA > 1 or `cpu-deterministic`. Pass
+   * `false` (or `"off"`) to opt out, or an explicit mode (`"fxaa" | "msaa" | "smaa" | "taa"`).
+   */
+  readonly antiAlias?: AuraDefaultAntiAliasOption;
+  /**
+   * 6.1.3 opt-out per-pixel SSR material guides (`a3d.ssrMaterialGuides`): ON by default whenever SSR is active. Pass
+   * `false` (or `screenSpaceReflections: false`) to opt out.
+   */
+  readonly ssrMaterialGuides?: boolean;
 }
 
-export type AuraVisualDefaultFeature = keyof AuraVisualDefaultsOptions;
+export type AuraVisualDefaultFeature = "ambientOcclusion" | "screenSpaceReflections" | "contactHardeningShadows" | "bloom" | "grade";
 
 export const VISUAL_DEFAULT_FEATURES: readonly AuraVisualDefaultFeature[] = ["ambientOcclusion", "screenSpaceReflections", "contactHardeningShadows", "bloom", "grade"];
+
+/** All 6.0 + 6.1.3 per-effect opt-out keys accepted on `options.effects`. */
+export const VISUAL_DEFAULT_OPTION_KEYS: readonly (keyof AuraVisualDefaultsOptions)[] = [
+  ...VISUAL_DEFAULT_FEATURES,
+  "antiAlias",
+  "ssrMaterialGuides"
+];
 
 /** Lowest quality tier on which each default runs. */
 export const VISUAL_DEFAULT_MIN_TIER: Readonly<Record<AuraVisualDefaultFeature, AuraQualityTier>> = Object.freeze({
@@ -60,17 +96,25 @@ const QUERY_ALIASES: Readonly<Record<string, AuraVisualDefaultFeature>> = {
   grade: "grade", colorgrade: "grade"
 };
 
+type Extra613QueryFeature = "antiAlias" | "ssrMaterialGuides";
+const QUERY_ALIASES_613: Readonly<Record<string, Extra613QueryFeature>> = {
+  aa: "antiAlias", taa: "antiAlias", antialias: "antiAlias",
+  guides: "ssrMaterialGuides", ssrguides: "ssrMaterialGuides", ssrmaterialguides: "ssrMaterialGuides"
+};
+
 /** What `?aura3d-defaults=` asks for: every default off, or some, plus the tokens it could not read. */
 export interface AuraVisualDefaultsQuery {
   readonly value: string;
   readonly off: readonly AuraVisualDefaultFeature[];
   readonly ignored: readonly string[];
+  /** Optional 6.1.3-only opt-out tokens (e.g. `-taa`, `-ssrguides`), omitted when empty for 6.0 shape parity. */
+  readonly offExtra?: readonly Extra613QueryFeature[];
 }
 
 /**
- * Reads `?aura3d-defaults=`: `off` (also `0`, `false`, `none`) turns every 6.0 default off; a comma list of `-ao`, `-ssr`,
- * `-ch`, `-bloom`, `-grade` (or the full option keys, `no-` also accepted) turns those off; `on` / absent changes nothing.
- * A diagnostics and capture switch: it can only turn defaults off, never an authored effect.
+ * Reads `?aura3d-defaults=`: `off` (also `0`, `false`, `none`) turns every default off; a comma list of `-ao`, `-ssr`,
+ * `-ch`, `-bloom`, `-grade`, `-taa`, `-ssrguides` (or the full option keys, `no-` also accepted) turns those off;
+ * `on` / absent changes nothing. A diagnostics and capture switch: it can only turn defaults off, never an authored effect.
  */
 export function parseVisualDefaultsQuery(search: string | null | undefined): AuraVisualDefaultsQuery | undefined {
   if (!search) return undefined;
@@ -85,24 +129,29 @@ export function parseVisualDefaultsQuery(search: string | null | undefined): Aur
   if (value === "" || value === "on" || value === "1" || value === "true") return { value, off: [], ignored: [] };
   if (value === "off" || value === "0" || value === "false" || value === "none") return { value, off: [...VISUAL_DEFAULT_FEATURES], ignored: [] };
   const off: AuraVisualDefaultFeature[] = [];
+  const offExtra: Extra613QueryFeature[] = [];
   const ignored: string[] = [];
   for (const token of value.split(/[\s,]+/)) {
     if (!token) continue;
     const negated = /^(-|no-|!)/.test(token);
-    const feature = QUERY_ALIASES[token.replace(/^(-|no-|!)/, "").replace(/[-_]/g, "")];
+    const cleaned = token.replace(/^(-|no-|!)/, "").replace(/[-_]/g, "");
+    const feature = QUERY_ALIASES[cleaned];
+    const extra = QUERY_ALIASES_613[cleaned];
     if (negated && feature) {
       if (!off.includes(feature)) off.push(feature);
+    } else if (negated && extra) {
+      if (!offExtra.includes(extra)) offExtra.push(extra);
     } else {
       ignored.push(token);
     }
   }
-  return { value, off, ignored };
+  return { value, off, ignored, ...(offExtra.length > 0 ? { offExtra } : {}) };
 }
 
 const TIER_RANK: Readonly<Record<AuraQualityTier, number>> = { low: 0, medium: 1, high: 2, ultra: 3 };
 
 /** What `app.diagnostics().visualDefaults` reports for the last mount. */
-export interface AuraVisualDefaultsReport {
+export interface AuraVisualDefaultsReport extends AuraVisualDefaultsPolicy613 {
   /** Quality tier the defaults were chosen for (the app's `renderer.quality` tier, else the device class). */
   readonly tier: AuraQualityTier;
   /** Defaults this mount turned on. */
@@ -134,13 +183,10 @@ export interface AuraVisualDefaultsReport {
   };
 }
 
-export interface ResolvedVisualDefaults {
+export interface ResolvedVisualDefaults extends AuraVisualDefaultsPolicy613 {
   readonly tier: AuraQualityTier;
-  readonly ambientOcclusion: boolean;
-  readonly screenSpaceReflections: boolean;
-  readonly contactHardeningShadows: boolean;
-  readonly bloom: boolean;
-  readonly grade: boolean;
+  /** Present when the caller explicitly configured `effects: false` or `effects.antiAlias`. */
+  readonly antiAliasExplicit?: "taa" | "fxaa" | "msaa" | "smaa" | false;
   readonly optedOut: readonly AuraVisualDefaultFeature[];
   readonly tierOff: readonly { readonly feature: AuraVisualDefaultFeature; readonly reason: string }[];
   readonly queryOff: readonly AuraVisualDefaultFeature[];
@@ -154,26 +200,72 @@ function explicitTier(renderer: AuraCreateAppOptions["renderer"]): AuraQualityTi
   return typeof named === "string" && named !== "auto" && named in QUALITY_TIERS ? (named as AuraQualityTier) : undefined;
 }
 
+/** True when `renderer.msaa` explicitly requests MSAA > 1 (making single-sample WebGPU TAA ineligible). */
+function explicitMsaaSamples(renderer: AuraCreateAppOptions["renderer"]): number {
+  const raw = (renderer as { readonly msaa?: unknown } | undefined)?.msaa;
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  if (raw && typeof raw === "object") {
+    const samples = (raw as { readonly samples?: unknown; readonly sampleCount?: unknown }).samples
+      ?? (raw as { readonly sampleCount?: unknown }).sampleCount;
+    if (typeof samples === "number" && Number.isFinite(samples)) return samples;
+  }
+  return 0;
+}
+
 /** The mount tier the defaults are chosen for: explicit `renderer.quality`, else `medium` on coarse pointers, else `high`. */
 export function visualDefaultsTier(options: Pick<AuraCreateAppOptions, "renderer">): AuraQualityTier {
   return explicitTier(options.renderer) ?? (mediaMatches("(pointer: coarse)") ? "medium" : "high");
 }
 
-function readOptOuts(value: unknown): Readonly<Partial<Record<AuraVisualDefaultFeature, boolean>>> | false {
-  if (value === undefined || value === true) return {};
+const VALID_AA_MODES = new Set(["taa", "fxaa", "msaa", "smaa", "off", "auto"]);
+
+interface ParsedOptOuts {
+  readonly features: Partial<Record<AuraVisualDefaultFeature, boolean>>;
+  readonly antiAlias?: AuraDefaultAntiAliasOption;
+  readonly ssrMaterialGuides?: boolean;
+}
+
+function readOptOuts(value: unknown): ParsedOptOuts | false {
+  if (value === undefined || value === true) return { features: {} };
   if (value === false) return false;
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(`EFFECTS_OPTION_INVALID: effects must be false or { ${VISUAL_DEFAULT_FEATURES.map((feature) => `${feature}?`).join(", ")} }, got ${String(value)}`);
+    throw new TypeError(`EFFECTS_OPTION_INVALID: effects must be false or { ${VISUAL_DEFAULT_OPTION_KEYS.map((feature) => `${feature}?`).join(", ")} }, got ${String(value)}`);
   }
-  const out: Partial<Record<AuraVisualDefaultFeature, boolean>> = {};
+  const features: Partial<Record<AuraVisualDefaultFeature, boolean>> = {};
+  let antiAlias: AuraDefaultAntiAliasOption | undefined;
+  let ssrMaterialGuides: boolean | undefined;
   for (const [key, flag] of Object.entries(value)) {
-    if (!(VISUAL_DEFAULT_FEATURES as readonly string[]).includes(key)) {
-      throw new TypeError(`EFFECTS_OPTION_INVALID: unknown effects.${key} (expected ${VISUAL_DEFAULT_FEATURES.join(", ")})`);
+    if (!(VISUAL_DEFAULT_OPTION_KEYS as readonly string[]).includes(key)) {
+      throw new TypeError(`EFFECTS_OPTION_INVALID: unknown effects.${key} (expected ${VISUAL_DEFAULT_OPTION_KEYS.join(", ")})`);
     }
-    if (flag !== undefined && typeof flag !== "boolean") throw new TypeError(`EFFECTS_OPTION_INVALID: effects.${key} must be a boolean`);
-    if (flag !== undefined) out[key as AuraVisualDefaultFeature] = flag;
+    if (flag === undefined) continue;
+    if (key === "antiAlias") {
+      if (typeof flag !== "boolean" && (typeof flag !== "string" || !VALID_AA_MODES.has(flag))) {
+        throw new TypeError(`EFFECTS_OPTION_INVALID: effects.antiAlias must be a boolean or "taa"|"fxaa"|"msaa"|"smaa"|"off"|"auto"`);
+      }
+      antiAlias = flag as AuraDefaultAntiAliasOption;
+    } else if (key === "ssrMaterialGuides") {
+      if (typeof flag !== "boolean") throw new TypeError(`EFFECTS_OPTION_INVALID: effects.ssrMaterialGuides must be a boolean`);
+      ssrMaterialGuides = flag;
+    } else {
+      if (typeof flag !== "boolean") throw new TypeError(`EFFECTS_OPTION_INVALID: effects.${key} must be a boolean`);
+      features[key as AuraVisualDefaultFeature] = flag;
+    }
   }
-  return out;
+  return { features, antiAlias, ssrMaterialGuides };
+}
+
+function resolveDefaultRuntimePolicy(
+  quality: AuraQualityMode,
+  renderer: AuraCreateAppOptions["renderer"]
+): AuraVisualDefaultsRuntimePolicy {
+  const explicitPolicy = (renderer as { readonly runtimeQualityPolicy?: unknown } | undefined)?.runtimeQualityPolicy;
+  if (explicitPolicy === "p95-120") return "p95-120";
+  if (explicitPolicy === "legacy" || explicitPolicy === "p95") return "legacy";
+  if (explicitPolicy === "off") return "off";
+  const adaptiveOff = (renderer as { readonly adaptive?: unknown } | undefined)?.adaptive === false;
+  if (quality === "safe-basic" || adaptiveOff || explicitTier(renderer) !== undefined) return "off";
+  return quality === "auto" ? "p95-120" : "legacy";
 }
 
 /**
@@ -193,12 +285,13 @@ export function resolveVisualDefaults(input: {
   const optOuts = readOptOuts(input.options.effects);
   const quality = input.quality ?? "auto";
   const query = parseVisualDefaultsQuery(input.search);
+  const queryAllOff = query !== undefined && (query.value === "off" || query.value === "0" || query.value === "false" || query.value === "none");
   const optedOut: AuraVisualDefaultFeature[] = [];
   const queryOff: AuraVisualDefaultFeature[] = [];
   const tierOff: { feature: AuraVisualDefaultFeature; reason: string }[] = [];
   const on: Record<AuraVisualDefaultFeature, boolean> = { ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false, bloom: false, grade: false };
   for (const feature of VISUAL_DEFAULT_FEATURES) {
-    if (optOuts === false || optOuts[feature] === false) {
+    if (optOuts === false || optOuts.features[feature] === false) {
       optedOut.push(feature);
       continue;
     }
@@ -221,12 +314,64 @@ export function resolveVisualDefaults(input: {
     }
     on[feature] = true;
   }
-  return { tier, ...on, optedOut, tierOff, queryOff, ...(query ? { query: { value: query.value, ignored: query.ignored } } : {}) };
+
+  // 6.1.3 opt-out anti-aliasing default: native WebGPU TAA ON by default on eligible single-sample high/ultra frames.
+  const directOrLegacy = quality === "safe-basic" || input.options.compat?.post === "3.0";
+  const queryAaOff = queryAllOff || query?.offExtra?.includes("antiAlias") === true;
+  let antiAlias: AuraResolvedDefaultAntiAlias = false;
+  let antiAliasExplicit: ResolvedVisualDefaults["antiAliasExplicit"];
+  if (optOuts === false) {
+    antiAlias = false;
+    antiAliasExplicit = false;
+  } else if (optOuts.antiAlias === false || optOuts.antiAlias === "off") {
+    antiAlias = false;
+    antiAliasExplicit = false;
+  } else if (!directOrLegacy) {
+    if (optOuts.antiAlias === "fxaa") {
+      antiAlias = "fxaa";
+      antiAliasExplicit = "fxaa";
+    } else if (optOuts.antiAlias === "msaa") {
+      antiAlias = "msaa";
+      antiAliasExplicit = "msaa";
+    } else if (optOuts.antiAlias === "smaa") {
+      antiAlias = "fxaa";
+      antiAliasExplicit = "smaa";
+    } else if (optOuts.antiAlias === "taa") {
+      antiAlias = "taa";
+      antiAliasExplicit = "taa";
+    } else if (!queryAaOff && TIER_RANK[tier] >= TIER_RANK.high) {
+      // Eligible single-sample frames default to native WebGPU TAA; explicit MSAA > 1 stays MSAA.
+      antiAlias = explicitMsaaSamples(input.options.renderer) > 1 ? "msaa" : "taa";
+    }
+  }
+
+  // 6.1.3 opt-out per-pixel SSR material guides: ON by default whenever SSR is active.
+  const queryGuidesOff = queryAllOff || query?.offExtra?.includes("ssrMaterialGuides") === true;
+  const ssrMaterialGuides = on.screenSpaceReflections
+    && optOuts !== false
+    && optOuts.ssrMaterialGuides !== false
+    && !queryGuidesOff;
+
+  // 6.1.3 opt-out runtime quality governor policy: "p95-120" by default when quality === "auto".
+  const runtimeQualityPolicy = resolveDefaultRuntimePolicy(quality, input.options.renderer);
+
+  return {
+    tier,
+    ...on,
+    antiAlias,
+    ...(antiAliasExplicit !== undefined ? { antiAliasExplicit } : {}),
+    ssrMaterialGuides,
+    runtimeQualityPolicy,
+    optedOut,
+    tierOff,
+    queryOff,
+    ...(query ? { query: { value: query.value, ignored: query.ignored } } : {})
+  };
 }
 
 /** True when the defaults add a post stage (and so need the HDR target). */
 export function visualDefaultsNeedPost(defaults: ResolvedVisualDefaults): boolean {
-  return defaults.ambientOcclusion || defaults.screenSpaceReflections || defaults.bloom || defaults.grade;
+  return defaults.ambientOcclusion || defaults.screenSpaceReflections || defaults.bloom || defaults.grade || defaults.antiAlias !== false;
 }
 
 /** The direct-path blocker these defaults add, or none. */
@@ -237,5 +382,6 @@ export function visualDefaultsDirectPathBlockers(defaults: ResolvedVisualDefault
     ...(defaults.bloom ? ["bloom"] : []),
     ...(defaults.grade ? ["grade"] : [])
   ];
-  return names.length > 0 ? [`visual defaults (${names.join(", ")}); effects: false keeps the direct path`] : [];
+  if (names.length > 0) return [`visual defaults (${names.join(", ")}); effects: false keeps the direct path`];
+  return defaults.antiAlias !== false ? ["visual defaults (anti-alias); effects: false keeps the direct path"] : [];
 }

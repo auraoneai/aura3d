@@ -22,6 +22,80 @@ import { resolveRendererSceneCategory } from "../rendererDiagnostics.js";
 import { createExternalParityEnvironmentLighting, linearToSrgbChannel, type EnvironmentLightingOptions } from "@aura3d/rendering";
 import type { PrefilteredEnvironment } from "@aura3d/rendering";
 import { isPrefilteredEnvironmentNode } from "../environmentsPrefiltered.js";
+import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
+import { beginAppLoadingItem, resolveAppRequest } from "../loading/appLoading.js";
+
+/** Runtime patch fields supported on a hemisphere light node (including groundColor). */
+export interface RuntimeHemisphereLightPatch {
+  readonly color?: AuraColor;
+  readonly skyColor?: AuraColor;
+  readonly groundColor?: AuraColor;
+  readonly intensity?: number;
+  readonly position?: readonly [number, number, number];
+}
+
+const runtimeHemispherePatches = new WeakMap<object, RuntimeHemisphereLightPatch>();
+
+/** Apply or update a runtime hemisphere light patch (including groundColor) without mutating frozen snapshots. */
+export function patchRuntimeHemisphereLight(node: AuraLightNode, patch: RuntimeHemisphereLightPatch): void {
+  const prev = runtimeHemispherePatches.get(node);
+  const nextColor = patch.skyColor ?? patch.color ?? prev?.color;
+  runtimeHemispherePatches.set(node, {
+    ...(nextColor !== undefined ? { color: nextColor } : {}),
+    ...(patch.groundColor !== undefined ? { groundColor: patch.groundColor } : prev?.groundColor !== undefined ? { groundColor: prev.groundColor } : {}),
+    ...(patch.intensity !== undefined ? { intensity: patch.intensity } : prev?.intensity !== undefined ? { intensity: prev.intensity } : {}),
+    ...(patch.position !== undefined ? { position: [patch.position[0], patch.position[1], patch.position[2]] as const } : prev?.position !== undefined ? { position: prev.position } : {})
+  });
+}
+
+/** Update or clear only the runtime groundColor of a hemisphere light node. */
+export function patchRuntimeHemisphereGroundColor(node: AuraLightNode, groundColor: AuraColor | undefined): void {
+  const prev = runtimeHemispherePatches.get(node);
+  if (groundColor === undefined) {
+    if (!prev) return;
+    const { groundColor: _dropped, ...rest } = prev;
+    if (Object.keys(rest).length === 0) runtimeHemispherePatches.delete(node);
+    else runtimeHemispherePatches.set(node, rest);
+    return;
+  }
+  runtimeHemispherePatches.set(node, { ...prev, groundColor });
+}
+
+/** Current runtime groundColor override for a hemisphere light node, if patched. */
+export function runtimeHemisphereGroundColor(node: AuraLightNode): AuraColor | undefined {
+  return runtimeHemispherePatches.get(node)?.groundColor;
+}
+
+/** Clear all runtime hemisphere overrides for a light node. */
+export function clearRuntimeHemispherePatch(node: AuraLightNode): void {
+  runtimeHemispherePatches.delete(node);
+}
+
+/**
+ * Return a hemisphere light node view with `patch` applied (including `groundColor`, `skyColor`/`color`,
+ * `intensity`, and `position`), and record the patch on the source node so live environment terms pick it up.
+ */
+export function applyHemisphereLightPatch(node: AuraLightNode, patch: RuntimeHemisphereLightPatch): AuraLightNode {
+  patchRuntimeHemisphereLight(node, patch);
+  const effective = resolvedHemisphereNode(node);
+  return effective;
+}
+
+function resolvedHemisphereNode(light: AuraLightNode): AuraLightNode & { readonly groundColor?: AuraColor } {
+  const patch = runtimeHemispherePatches.get(light);
+  if (!patch) return light as AuraLightNode & { readonly groundColor?: AuraColor };
+  const mergedColor = patch.skyColor ?? patch.color ?? light.color;
+  const mergedGround = patch.groundColor ?? (light as { groundColor?: AuraColor }).groundColor;
+  const mergedIntensity = patch.intensity ?? light.intensity;
+  const mergedPosition = patch.position ?? light.position;
+  return {
+    ...light,
+    ...(mergedColor !== undefined ? { color: mergedColor } : {}),
+    ...(mergedGround !== undefined ? { groundColor: mergedGround } : {}),
+    ...(mergedIntensity !== undefined ? { intensity: mergedIntensity } : {}),
+    ...(mergedPosition !== undefined ? { position: mergedPosition } : {})
+  };
+}
 
 /**
  * #1141 / 02-S2: the legacy scene-category environment of a scene with no
@@ -68,10 +142,12 @@ function explicitLightFillFree(snapshot: AuraSceneSnapshot, nodes: ReturnType<ty
     if (light.light === "ambient" && (light.intensity ?? 0) > 0) {
       const linear = colorToLinearRgb(light.color ?? "#ffffff");
       for (let i = 0; i < 3; i += 1) total[i]! += linear[i]! * (light.intensity ?? 0);
-    } else if (light.light === "hemisphere" && (light.intensity ?? 1) > 0) {
-      const intensity = light.intensity ?? 1;
-      const sky = colorToLinearRgb(light.color ?? "#bcd7ff");
-      const ground = colorToLinearRgb((light as { groundColor?: AuraColor }).groundColor ?? "#352f28");
+    } else if (light.light === "hemisphere") {
+      const effective = resolvedHemisphereNode(light);
+      if ((effective.intensity ?? 1) <= 0) continue;
+      const intensity = effective.intensity ?? 1;
+      const sky = colorToLinearRgb(effective.color ?? "#bcd7ff");
+      const ground = colorToLinearRgb(effective.groundColor ?? "#352f28");
       for (let i = 0; i < 3; i += 1) total[i]! += ((sky[i]! + ground[i]!) / 2) * intensity;
     }
   }
@@ -265,7 +341,8 @@ export function environmentKnobKey(snapshot: AuraSceneSnapshot): string {
       const texture = typeof env.texture === "object" && env.texture !== null ? (env.texture as { url?: string }).url ?? "ref" : String(env.texture ?? "");
       parts.push(`e:${env.environment}:${env.intensity}:${env.diffuseIntensity ?? ""}:${env.specularIntensity ?? ""}:${env.preset ?? ""}:${env.color ?? ""}:${texture}`);
     } else if (node.kind === "light") {
-      parts.push(`l:${node.light}:${node.intensity ?? ""}:${node.color ?? ""}:${(node as { groundColor?: AuraColor }).groundColor ?? ""}`);
+      const effective = node.light === "hemisphere" ? resolvedHemisphereNode(node) : (node as AuraLightNode & { groundColor?: AuraColor });
+      parts.push(`l:${effective.light}:${effective.intensity ?? ""}:${effective.color ?? ""}:${effective.groundColor ?? ""}`);
     }
   }
   return parts.join("|");
@@ -332,19 +409,31 @@ export interface Prd02HemisphereTerm {
 }
 
 function hemisphereLights(nodes: readonly ReturnType<typeof groups.flatten>[number][]): AuraLightNode[] {
-  return nodes.filter((node): node is AuraLightNode => node.kind === "light" && (node.light === "hemisphere" || (node.light === "probe" && !node.sh)) && (node.intensity ?? 1) > 0);
+  const result: AuraLightNode[] = [];
+  for (const node of nodes) {
+    if (node.kind !== "light") continue;
+    if (node.light === "hemisphere") {
+      const effective = resolvedHemisphereNode(node);
+      if ((effective.intensity ?? 1) > 0) result.push(effective);
+    } else if (node.light === "probe" && !node.sh && (node.intensity ?? 1) > 0) {
+      result.push(node);
+    }
+  }
+  return result;
 }
 
 function hemisphereDirection(light: AuraLightNode): [number, number, number] {
-  const p = light.position ?? [0, 1, 0];
+  const effective = light.light === "hemisphere" ? resolvedHemisphereNode(light) : light;
+  const p = effective.position ?? [0, 1, 0];
   const len = Math.hypot(p[0], p[1], p[2]);
   return len > 1e-9 ? [p[0] / len, p[1] / len, p[2] / len] : [0, 1, 0];
 }
 
 function hemisphereColours(light: AuraLightNode): { readonly sky: readonly [number, number, number]; readonly ground: readonly [number, number, number] } {
+  const effective = light.light === "hemisphere" ? resolvedHemisphereNode(light) : (light as AuraLightNode & { groundColor?: AuraColor });
   return {
-    sky: colorToLinearRgb(light.color ?? "#bcd7ff"),
-    ground: colorToLinearRgb((light as { groundColor?: AuraColor }).groundColor ?? "#352f28")
+    sky: colorToLinearRgb(effective.color ?? "#bcd7ff"),
+    ground: colorToLinearRgb(effective.groundColor ?? "#352f28")
   };
 }
 
@@ -784,6 +873,10 @@ export interface Prd02EnvironmentBindOptions {
   readonly cache?: EnvironmentCache;
   readonly request?: AssetRequestOptions;
   readonly signal?: AbortSignal;
+  /** App asset-event / loading scope: routes declarative HDRI & preset loads through `resolveAppRequest` and `app.loading`. */
+  readonly loadingScope?: AuraAppAssetEventScope;
+  /** Owning app handle (alternative to passing `loadingScope` directly). */
+  readonly app?: object;
   /** Live-scene capture hook; required only for `{ capture }` probes. */
   readonly captureRequest?: EnvironmentCaptureRequest;
   /** Called once when the async-acquired (hdri/preset) probe replaces the neutral floor. */
@@ -802,6 +895,13 @@ export interface Prd02EnvironmentBindOptions {
 }
 
 const warnedEnvironmentUpgradeFailures = new Set<string>();
+const runtimeEnvironmentLoadingScopes = new WeakMap<object, AuraAppAssetEventScope>();
+
+/** Attach an app loading scope to an environment owner (device or EnvironmentCache) so declarative HDRI/preset probes use `resolveAppRequest` and `app.loading`. */
+export function bindRuntimeEnvironmentLoadingScope(owner: object, scope: AuraAppAssetEventScope | undefined): void {
+  if (!scope) runtimeEnvironmentLoadingScopes.delete(owner);
+  else runtimeEnvironmentLoadingScopes.set(owner, scope);
+}
 
 /**
  * Errors raised while validating the caller's request policy (for example an
@@ -979,9 +1079,16 @@ export function bindPrd02EnvironmentProbe(
     recordEnvironmentProbeOutcome(options.device, outcomeKey, "ready");
     return { probe: borrowed.probe, pending: null, resolution, pmremMode };
   }
+  const loadingScope = options.loadingScope
+    ?? (options.app ? assetEventScopeForApp(options.app) : undefined)
+    ?? runtimeEnvironmentLoadingScopes.get(options.device)
+    ?? (options.cache ? runtimeEnvironmentLoadingScopes.get(options.cache) : undefined);
+  const effectiveSignal = loadingScope
+    ? new LoadContext({ signal: loadingScope.signal }).signalFor(options.signal)
+    : options.signal;
   if (typeof request === "object" && "hdri" in request) {
     const assets = environmentProbeAssets.get(request);
-    if (!assets && !request.reflection && !options.request) {
+    if (!assets && !request.reflection && !options.request && !loadingScope) {
       return { probe: floor, pending: upgrade(cache.acquire({ url: request.hdri, tier }, undefined, options.signal), request.hdri), resolution, pmremMode };
     }
     const source = assets?.illumination ?? request.hdri;
@@ -990,11 +1097,15 @@ export function bindPrd02EnvironmentProbe(
       if (isEnvironmentProbeFactoryPending(resolveFactory())) throw new Error("ENVIRONMENT_PROBE_PENDING:fromEquirect");
       let appPolicy: AssetRequestOptions;
       const prepare = (input: typeof source) => {
-        const url = typeof input === "string" ? input : input.url;
+        const rawUrl = typeof input === "string" ? input : input.url;
+        const assetId = typeof input === "string" ? undefined : (input as { id?: string }).id;
         const format = typeof input === "string" ? undefined : input.format;
-        const policy = mergeAssetRequestOptions({}, productionEnvironmentRequest(input, appPolicy));
+        const rawPolicy = mergeAssetRequestOptions({}, productionEnvironmentRequest(input, appPolicy));
+        const resolved = loadingScope
+          ? resolveAppRequest(loadingScope, rawUrl, rawPolicy, options.signal)
+          : { url: rawUrl, request: rawPolicy, signal: options.signal };
         const exr = typeof input === "string" || !input.exr ? undefined : structuredClone(input.exr);
-        return { url, format, policy, exr };
+        return { url: resolved.url, assetId, format, policy: resolved.request, signal: resolved.signal, exr };
       };
       // Snapshot both sources before hashing: a caller may retain and mutate
       // its input while either asynchronous identity computation is pending.
@@ -1015,7 +1126,7 @@ export function bindPrd02EnvironmentProbe(
         if (typeof error === "object" && error !== null) environmentRequestPolicyErrors.add(error);
         throw error;
       }
-      if (options.signal?.aborted) throw options.signal.reason ?? new Error("Environment load aborted");
+      if (effectiveSignal?.aborted) throw effectiveSignal.reason ?? new Error("Environment load aborted");
       const identity = JSON.stringify([sourceIdentity.key, prepared.format ?? "auto", prepared.exr, reflection?.exr, reflectionIdentity?.key ?? null, reflection?.format ?? null]);
       const key = {
         url: "typed-environment", tier,
@@ -1023,17 +1134,38 @@ export function bindPrd02EnvironmentProbe(
       };
       return cache.acquire(key, async (_key, signal) => {
         const build = async (input: typeof prepared): Promise<EnvironmentProbe> => {
-          const bytes = await fetchAssetBytes(input.url, signal, undefined, input.policy);
-          if (bytes.byteLength === 0) throw new Error("HDRI asset is empty");
-          const image = await decodeProductionEnvironmentImage(bytes, input.format, input.exr);
-          if (signal?.aborted) throw signal.reason ?? new Error("Environment load aborted");
-          const texture = new Texture({ width: image.width, height: image.height, format: "rgba32f", data: image.data as Float32Array, label: "env-source" });
+          const itemToken = loadingScope ? beginAppLoadingItem(loadingScope, input.url, input.assetId) : undefined;
+          const fetchSignal = signal ?? input.signal;
           try {
-            const probe = resolveFactory().fromEquirect(texture, { faceSize: hdriProbeFaceSize(image.width, tier) });
-            if (probe.background !== texture) texture.dispose();
-            return probe;
+            const bytes = await fetchAssetBytes(
+              input.url,
+              fetchSignal,
+              loadingScope
+                ? ({ loaded, total }) => {
+                    loadingScope.emitProgress({ url: input.url, ...(input.assetId !== undefined ? { assetId: input.assetId } : {}), loaded, total: total ?? 0 });
+                  }
+                : undefined,
+              input.policy
+            );
+            if (bytes.byteLength === 0) throw new Error("HDRI asset is empty");
+            const image = await decodeProductionEnvironmentImage(bytes, input.format, input.exr);
+            if (fetchSignal?.aborted) throw fetchSignal.reason ?? new Error("Environment load aborted");
+            const texture = new Texture({ width: image.width, height: image.height, format: "rgba32f", data: image.data as Float32Array, label: "env-source" });
+            try {
+              const probe = resolveFactory().fromEquirect(texture, { faceSize: hdriProbeFaceSize(image.width, tier) });
+              if (probe.background !== texture) texture.dispose();
+              itemToken?.done();
+              return probe;
+            } catch (error) {
+              texture.dispose();
+              throw error;
+            }
           } catch (error) {
-            texture.dispose();
+            const cancelled = Boolean(fetchSignal?.aborted || loadingScope?.signal.aborted || (error instanceof Error && error.name === "AbortError"));
+            itemToken?.fail(error, cancelled);
+            if (loadingScope && !cancelled) {
+              loadingScope.emitError({ url: input.url, ...(input.assetId !== undefined ? { assetId: input.assetId } : {}), error });
+            }
             throw error;
           }
         };
@@ -1061,19 +1193,23 @@ export function bindPrd02EnvironmentProbe(
           illumination.dispose();
           throw error;
         }
-      }, options.signal);
+      }, effectiveSignal);
     };
     return { probe: floor, pending: upgrade(acquire(), typeof source === "string" ? source : source.url), resolution, pmremMode };
   }
   if (typeof request === "object" && "preset" in request) {
     // The embedded presets (neutral, softbox) never fetch; any other preset degrades when its files are missing.
     const fallbackPreset = request.preset === "neutral" || request.preset === "softbox" ? undefined : request.preset;
-    if (request.preset === "neutral" || !options.request) {
-      return { probe: floor, pending: upgrade(cache.acquire({ preset: request.preset, tier }, undefined, options.signal), undefined, fallbackPreset), resolution, pmremMode };
+    if (request.preset === "neutral" || (request.preset === "softbox" && !options.request) || (!options.request && !loadingScope)) {
+      return { probe: floor, pending: upgrade(cache.acquire({ preset: request.preset, tier }, undefined, effectiveSignal), undefined, fallbackPreset), resolution, pmremMode };
     }
     const acquire = async (): Promise<EnvironmentProbe> => {
-      const manifestUrl = `/aura-environments/${request.preset}.manifest.json`;
-      const policy = mergeAssetRequestOptions({}, options.request);
+      const rawManifestUrl = `/aura-environments/${request.preset}.manifest.json`;
+      const resolvedManifest = loadingScope
+        ? resolveAppRequest(loadingScope, rawManifestUrl, options.request, options.signal)
+        : { url: rawManifestUrl, request: mergeAssetRequestOptions({}, options.request), signal: options.signal };
+      const manifestUrl = resolvedManifest.url;
+      const policy = resolvedManifest.request;
       let identity: Awaited<ReturnType<typeof requestIdentityDetails>>;
       try {
         identity = await requestIdentityDetails(policy, manifestUrl);
@@ -1082,16 +1218,27 @@ export function bindPrd02EnvironmentProbe(
         if (typeof error === "object" && error !== null) environmentRequestPolicyErrors.add(error);
         throw error;
       }
-      if (options.signal?.aborted) throw options.signal.reason ?? new Error("Environment load aborted");
+      if (effectiveSignal?.aborted) throw effectiveSignal.reason ?? new Error("Environment load aborted");
+      const itemToken = loadingScope ? beginAppLoadingItem(loadingScope, manifestUrl) : undefined;
       const context = new LoadContext({ ...policy, baseUrl: "/aura-environments/", documentUrl: manifestUrl });
       const loader = defaultProbeLoader(resolveFactory, {
         fetchBytes: async (url, maxBytes, signal) => {
-          const resourcePolicy = context.requestOptionsFor(url);
+          const rewritten = loadingScope ? resolveAppRequest(loadingScope, url, context.requestOptionsFor(url), signal) : { url, request: context.requestOptionsFor(url), signal };
+          const resourcePolicy = rewritten.request;
           const limit = maxBytes === undefined ? resourcePolicy.maxBytes : Math.min(maxBytes, resourcePolicy.maxBytes ?? maxBytes);
-          return new Uint8Array(await fetchAssetBytes(url, signal, undefined, { ...resourcePolicy, ...(limit === undefined ? {} : { maxBytes: limit }) }));
+          return new Uint8Array(await fetchAssetBytes(rewritten.url, rewritten.signal ?? signal, undefined, { ...resourcePolicy, ...(limit === undefined ? {} : { maxBytes: limit }) }));
         }
       });
-      return cache.acquire({ preset: request.preset, tier, identity }, loader, options.signal);
+      try {
+        const probe = await cache.acquire({ preset: request.preset, tier, identity }, loader, effectiveSignal);
+        itemToken?.done();
+        return probe;
+      } catch (error) {
+        const cancelled = Boolean(effectiveSignal?.aborted || loadingScope?.signal.aborted || (error instanceof Error && error.name === "AbortError"));
+        itemToken?.fail(error, cancelled);
+        if (loadingScope && !cancelled) loadingScope.emitError({ url: manifestUrl, error });
+        throw error;
+      }
     };
     return { probe: floor, pending: upgrade(acquire(), undefined, fallbackPreset), resolution, pmremMode };
   }

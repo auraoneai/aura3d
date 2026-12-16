@@ -1,10 +1,7 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraProceduralTextureKind, AuraProceduralTextureSpec, AuraMaterialSpec, AuraMaterialInspectorParameter, AuraMaterialInspectorPanel, AuraMaterialCapabilityFeatureId, AuraMaterialCapabilityFeature, AuraMaterialCapabilityDiagnostics, AuraMaterialCapabilityInput, AuraSceneNode, AuraModelNode, AuraPrimitiveNode, AuraSceneSnapshot } from "./types.js";
-import { AuraSceneBuilder } from "./scene.js";
-import { colorToClearColor } from "../colorUtils.js";
-import { groups } from "./groups.js";
-import { normalizeSceneSnapshot } from "../sceneMath.js";
+import { flattenSceneNodes, parsePureAuraColorSrgb } from "../sceneMathCore.js";
 
 function clampMaterialScalar(value: number | undefined, fallback: number, min = 0, max = 1): number {
   if (!Number.isFinite(value)) return fallback;
@@ -199,13 +196,16 @@ function extractMaterialCapabilitySpecs(input?: AuraMaterialCapabilityInput): re
   if (!input) return [];
   if (Array.isArray(input)) {
     if (input.every(isAuraMaterialSpecLike)) return input as readonly AuraMaterialSpec[];
-    return groups.flatten(input as readonly AuraSceneNode[])
+    return flattenSceneNodes(input as readonly AuraSceneNode[])
       .filter((node): node is AuraPrimitiveNode | AuraModelNode => (node.kind === "primitive" || node.kind === "model") && Boolean(node.material))
       .map((node) => node.material!);
   }
   if (isAuraMaterialSpecLike(input)) return [input];
-  const snapshot = normalizeSceneSnapshot(input as AuraSceneBuilder | AuraSceneSnapshot);
-  return groups.flatten(snapshot.nodes)
+  const candidate = input as { readonly toJSON?: () => AuraSceneSnapshot } | AuraSceneSnapshot;
+  const snapshot = typeof (candidate as { readonly toJSON?: unknown }).toJSON === "function"
+    ? (candidate as { toJSON(): AuraSceneSnapshot }).toJSON()
+    : (candidate as AuraSceneSnapshot);
+  return flattenSceneNodes(snapshot.nodes)
     .filter((node): node is AuraPrimitiveNode | AuraModelNode => (node.kind === "primitive" || node.kind === "model") && Boolean(node.material))
     .map((node) => node.material!);
 }
@@ -267,7 +267,7 @@ export function createMaterialInspector(name: string, spec: AuraMaterialSpec): A
 }
 
 function materialFeatureVector(spec: AuraMaterialSpec): readonly number[] {
-  const [r, g, b] = colorToClearColor(spec.color ?? "#d7dee8");
+  const [r, g, b] = parsePureAuraColorSrgb(spec.color ?? "#d7dee8");
   return [
     spec.roughness ?? 0.55,
     spec.metalness ?? spec.metallic ?? 0,

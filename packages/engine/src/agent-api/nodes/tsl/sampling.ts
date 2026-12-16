@@ -73,6 +73,13 @@ export function hoistImplicitSamples(block: TslBlock, emit: (node: TslNode) => v
           visit(statement.end);
           walk(statement.block);
           break;
+        case "return":
+          if (statement.value) visit(statement.value);
+          break;
+        case "break":
+        case "continue":
+        case "discard":
+          break;
       }
     }
   }

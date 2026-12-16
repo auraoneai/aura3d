@@ -21,6 +21,23 @@ import { decodeHdrEquirect, hdrImageToRgba32f } from "./HdrEquirect.js";
 import { readRgb9e5Cube } from "./Rgb9e5Cube.js";
 import { buildNeutralFloorProbe, buildProbeFromLevels } from "./probeBuild.js";
 import { whenFirstFramePresented } from "./FirstFrameGate.js";
+import {
+  getEmbeddedEnvironmentLoader,
+  hasEmbeddedEnvironmentLoader,
+  registerEmbeddedEnvironmentLoader,
+  unregisterEmbeddedEnvironmentLoader,
+  type EmbeddedEnvironmentPresetName,
+  type EmbeddedEnvironmentProbeLoader
+} from "./embeddedRegistry.js";
+
+export {
+  getEmbeddedEnvironmentLoader,
+  hasEmbeddedEnvironmentLoader,
+  registerEmbeddedEnvironmentLoader,
+  unregisterEmbeddedEnvironmentLoader,
+  type EmbeddedEnvironmentPresetName,
+  type EmbeddedEnvironmentProbeLoader
+};
 
 export interface EnvironmentCacheKey {
   readonly url?: string;
@@ -523,6 +540,58 @@ export interface EnvironmentProbeLoaderOptions {
   readonly fetchBytes?: (url: string, maxBytes?: number, signal?: AbortSignal) => Promise<Uint8Array>;
 }
 
+/**
+ * Resolve a sibling embedded preset loader without static bundler edges so minimal
+ * scenes never emit `neutralEmbeddedLoader` (91 KB gz) or `softboxEmbedded` (170 KB gz).
+ * Registered loaders in `embeddedRegistry.ts` take precedence; otherwise a runtime URL
+ * lookup attempts to load the sibling loader module before falling back to preset fetch.
+ */
+async function tryLoadEmbeddedPresetProbe(
+  preset: EmbeddedEnvironmentPresetName,
+  signal?: AbortSignal
+): Promise<EnvironmentProbe | undefined> {
+  const registered = getEmbeddedEnvironmentLoader(preset);
+  if (registered) {
+    await awaitPresetOperation(whenFirstFramePresented(), signal);
+    if (signal?.aborted) throw presetAbortReason(signal);
+    return registered();
+  }
+  const baseUrl = import.meta.url;
+  if (!baseUrl) return undefined;
+  const ext = baseUrl.endsWith(".ts") ? ".ts" : ".js";
+  const file = preset === "neutral" ? `./neutralEmbeddedLoader${ext}` : `./softboxEmbeddedLoader${ext}`;
+  const exportName = preset === "neutral" ? "loadEmbeddedNeutralProbe" : "loadEmbeddedSoftboxProbe";
+  let moduleUrl: string;
+  try {
+    moduleUrl = new URL(file, baseUrl).href;
+  } catch {
+    return undefined;
+  }
+  let loaderModule: Promise<Record<string, unknown>>;
+  try {
+    loaderModule = import(/* @vite-ignore */ moduleUrl) as Promise<Record<string, unknown>>;
+  } catch {
+    return undefined;
+  }
+  // Suppress unhandled rejection if the signal aborts or the sibling chunk is absent in a tree-shaken bundle.
+  void loaderModule.catch(() => undefined);
+  await awaitPresetOperation(whenFirstFramePresented(), signal);
+  if (signal?.aborted) throw presetAbortReason(signal);
+  let loaded: Record<string, unknown>;
+  try {
+    loaded = await awaitPresetOperation(loaderModule, signal);
+  } catch (error) {
+    if (signal?.aborted) throw presetAbortReason(signal);
+    // In a bundled browser app without embedded chunks, fall back to `/aura-environments/<preset>`.
+    void error;
+    return undefined;
+  }
+  if (signal?.aborted) throw presetAbortReason(signal);
+  const fn = loaded[exportName];
+  if (typeof fn !== "function") return undefined;
+  return (fn as () => Promise<EnvironmentProbe>)();
+}
+
 export function defaultProbeLoader(
   factory: EnvironmentProbeFactory | (() => EnvironmentProbeFactory),
   options: EnvironmentProbeLoaderOptions = {}
@@ -531,23 +600,11 @@ export function defaultProbeLoader(
   const readBytes = options.fetchBytes ?? fetchBytes;
   return async (key, signal) => {
     if (signal?.aborted) throw presetAbortReason(signal);
-    if (key.preset === "neutral") {
-      // Default environment: embedded, so a published-package app needs no /aura-environments fetch or copied file.
-      // The chunk is requested at once (network, no CPU), but decoding it is tens of ms of main-thread work that the first
-      // frame does not need: that frame is lit by the synchronous analytic floor, and the baked cube is built after it.
-      const loaderModule = import("./neutralEmbeddedLoader.js");
-      await awaitPresetOperation(whenFirstFramePresented(), signal);
-      const { loadEmbeddedNeutralProbe } = await awaitPresetOperation(loaderModule, signal);
-      if (signal?.aborted) throw presetAbortReason(signal);
-      return loadEmbeddedNeutralProbe();
-    }
-    if (key.preset === "softbox") {
-      // Structured studio for metal and glass: embedded like `neutral`, no /aura-environments fetch.
-      const loaderModule = import("./softboxEmbeddedLoader.js");
-      await awaitPresetOperation(whenFirstFramePresented(), signal);
-      const { loadEmbeddedSoftboxProbe } = await awaitPresetOperation(loaderModule, signal);
-      if (signal?.aborted) throw presetAbortReason(signal);
-      return loadEmbeddedSoftboxProbe();
+    if (key.preset === "neutral" || key.preset === "softbox") {
+      // Embedded preset probes are decoupled via `embeddedRegistry.ts` so minimal scenes
+      // do not emit embedded HDRI chunks; when available, decode still waits for first frame.
+      const embedded = await tryLoadEmbeddedPresetProbe(key.preset, signal);
+      if (embedded) return embedded;
     }
     if (key.preset) {
       if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(key.preset)) {

@@ -67,7 +67,16 @@ const makeApp = () => createAuraApp(
   new FakeCanvas() as unknown as HTMLCanvasElement,
   { scene: scene().add(primitives.box({ name: "box" })), renderer: { backend: "webgl2" }, autoStart: false, resize: false, diagnostics: false }
 );
-const flush = async () => { for (let i = 0; i < 32; i += 1) await Promise.resolve(); };
+const flush = async () => {
+  for (let i = 0; i < 32; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let i = 0; i < 32; i += 1) await Promise.resolve();
+};
+async function waitForMount(index: number): Promise<void> {
+  for (let attempt = 0; attempt < 50 && !harness.mounts[index]; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 function readyMount(index: number, controller: ReturnType<typeof makeController>) {
   const mount = harness.mounts[index]!;
   mount.readiness.onRendererReady("webgl2", controller);
@@ -96,7 +105,7 @@ describe("app.forceContextLoss / forceContextRestore / contextLossSupport", () =
 
   it("loses and restores the mounted renderer's context, and the app's observers see both", async () => {
     const app = makeApp();
-    await flush();
+    await waitForMount(0);
     const controller = readyMount(0, makeController());
     await flush();
     const events: string[] = [];
@@ -123,7 +132,7 @@ describe("app.forceContextLoss / forceContextRestore / contextLossSupport", () =
 
   it("turns the renderer's refusal into an AuraRuntimeError with a stable code", async () => {
     const app = makeApp();
-    await flush();
+    await waitForMount(0);
     readyMount(0, makeController({ loss: false, restore: false, method: "none" }));
     await flush();
     expect(app.contextLossSupport!()).toEqual({ loss: false, restore: false, method: "none" });
@@ -134,7 +143,7 @@ describe("app.forceContextLoss / forceContextRestore / contextLossSupport", () =
 
   it("does nothing after the app is disposed", async () => {
     const app = makeApp();
-    await flush();
+    await waitForMount(0);
     const controller = readyMount(0, makeController());
     await flush();
     app.dispose();

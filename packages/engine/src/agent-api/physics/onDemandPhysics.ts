@@ -65,11 +65,16 @@ export function createOnDemandPhysicsFacade(host: OnDemandPhysicsHost): OnDemand
   });
   const bodies = nested("bodies");
   const queries = nested("queries");
+  const ensureReady = async (): Promise<AuraPhysicsRuntime> => {
+    if (!host.isReady()) await host.load();
+    return host.real();
+  };
   const facade = new Proxy({}, {
     get(_target, key) {
       // Never look like a thenable, so `await app.physics` or returning it from an async function is safe.
       if (typeof key === "symbol" || key === "then") return undefined;
       if (key === "ready") return () => host.load();
+      if (key === "whenReady" || key === "ensureReady") return ensureReady;
       if (host.isReady()) return forward(host.real(), key);
       if (key === "layers") return host.layers;
       if (key === "bodies") return bodies;

@@ -70,17 +70,35 @@ export function bunkerWardenVentMaterial() {
   }));
 }
 
-/** Subterranean damp cellar water seepage shimmer on flooded floors (paired GLSL + WGSL). */
+/** Subterranean damp cellar water seepage shimmer on flooded floors (paired GLSL + WGSL + `#include <a3d_ssr>`). */
 export function bunkerDampSeepageMaterial() {
-  return material.custom(dualAnimatedWaterSpec({
+  const base = dualAnimatedWaterSpec({
     deepColor: [0.02, 0.06, 0.06],
     shallowColor: [0.07, 0.17, 0.16],
     foamColor: [0.34, 0.56, 0.52],
     sunDir: [0.22, 0.92, 0.31],
     waveScale: 2.2,
     waveSpeed: 0.72,
-    opacity: 0.68
-  }));
+    opacity: 1
+  });
+  const glslFragment = `#include <a3d_ssr>\n${base.glsl.fragment.replace(
+    "outColor = vec4(col, opacity);",
+    "a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.34, foam), 0.0, vec3(0.02));\n  outColor = vec4(col, opacity);"
+  )}`;
+  const wgslFragment = base.wgsl?.fragment
+    ? base.wgsl.fragment
+      .replace("/* @aura3d-bindings */", "/* @aura3d-bindings */\n#include <a3d_ssr>")
+      .replace(
+        "return vec4<f32>(fogged, aura.u_opacity);",
+        "a3dWriteSsrMaterialPbr(N, vWorld, mix(0.08, 0.34, foam), 0.0, vec3<f32>(0.02));\n  return vec4<f32>(fogged, aura.u_opacity);"
+      )
+    : undefined;
+  return material.custom({
+    ...base,
+    glsl: { ...base.glsl, fragment: glslFragment },
+    ...(base.wgsl && wgslFragment ? { wgsl: { ...base.wgsl, fragment: wgslFragment } } : {}),
+    transparent: false
+  });
 }
 
 /** Paired GLSL + WGSL animated 8x4 sprite-sheet flipbook shader driven by `uTime` / `aura.u_time`. */

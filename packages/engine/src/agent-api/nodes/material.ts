@@ -9,11 +9,13 @@ import { SHADOW_FRAGMENT_GLSL, SHADOW_FRAGMENT_WGSL, SPECIAL_SURFACE_VERTEX_GLSL
 
 import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraEditableMaterialParameters, AuraMaterialCapabilityDiagnostics, AuraMaterialCapabilityInput, AuraMaterialInspectorPanel, AuraMaterialSpec, AuraMaterialVisualQAResult, AuraProceduralTextureSpec, AuraSceneNode, AuraTextureRef, AuraToonMaterialOptions, AuraVec3 } from "../nodes/types.js";
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
-import { parseAuraColor } from "../../contracts/sceneGraph.js";
+import { certifyCompiledGraphMaterialSpec, isCertifiedGraphSpec } from "../materials/customSpec.js";
+import { CUSTOM_SPEC_ASSERT_KEY, FULL_COLOR_PARSER_KEY, PURE_COLOR_ERROR_CLASS_KEY, assertPureAuraColorOption, parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { AuraColorParseError, assertAuraColorOption, parseAuraColorLinear, parseAuraColorSrgb } from "../color.js";
 import type { RawMaterialOptions } from "../compiler/rawShader.js";
 import { matcapNodeMaterial, normalNodeMaterial } from "./material.viewNodes.js";
 import { woodNode, type AuraWoodOptions } from "./wood.js";
-import type { Renderer } from "@aura3d/rendering";
+import type { CharacterSurface, HairOptics, Renderer, SkinOptics } from "@aura3d/rendering";
 import { applyNodesHandler } from "./tsl/nodesCompiler.js";
 import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
@@ -25,14 +27,76 @@ import { createPhysicalMaterialSpec, resolveIridescenceThickness } from "../../m
 import { validateMaterialVisualQA } from "../looks/materialVisualQA.js";
 import { texture as textureFactory } from "./texture.js";
 import type { FlakeOptions } from "./flakeNormals.js";
-import { copyMaterialSpec } from "./materialCopy.js";
+import { MATERIAL_COPY_CERTIFY_KEY, copyMaterialSpec } from "./materialCopy.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { causticsMaterial, lightBeamMaterial, strataMaterial } from "./material.visual.js";
 import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAliases } from "./optionDiagnostics.js";
 import { markStudioMaterial } from "./studioMaterial.js";
 import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
-import { resolveDepthPreviewMaterialOptions, resolveSkinOptics, resolveHairOptics, skinTransmittance, type SkinOptics, type HairOptics } from "@aura3d/rendering";
-import { assertAuraColorOption } from "../color.js";
+import { installMaterialExtensions } from "./materialTslBridge.js";
+
+const MIN_NORMAL_FLOAT32 = 1.1754943508222875e-38;
+
+function resolveDepthPreviewOptionsPure(
+  options: { readonly near?: number; readonly far?: number; readonly side?: "front" | "back" | "double" } = {}
+): { readonly near: number; readonly far: number; readonly side: "front" | "back" | "double" } {
+  if (options === null || typeof options !== "object" || Array.isArray(options)) throw new TypeError("material.depth: options must be an object");
+  for (const key of Object.keys(options)) {
+    if (key !== "near" && key !== "far" && key !== "side") throw new TypeError(`material.depth: unsupported option '${key}'`);
+  }
+  const near = options.near === undefined ? 0.1 : options.near;
+  const far = options.far === undefined ? 100 : options.far;
+  const near32 = Math.fround(near), far32 = Math.fround(far), span = Math.fround(far32 - near32);
+  if (
+    !Number.isFinite(near) || near < 0 || !Number.isFinite(far) ||
+    !Number.isFinite(near32) || !Number.isFinite(far32) || !Number.isFinite(span) ||
+    (near > 0 && near32 < MIN_NORMAL_FLOAT32) || far32 <= near32 || span < MIN_NORMAL_FLOAT32
+  ) {
+    throw new RangeError("material.depth: near and far must be finite and non-negative, with far greater than near and normal float32 near/span values");
+  }
+  const side = options.side === undefined ? "front" : options.side;
+  if (side !== "front" && side !== "back" && side !== "double") throw new RangeError("material.depth: side must be front, back, or double");
+  return { near, far, side };
+}
+
+function boundedOptic(name: string, value: number, low: number, high: number): number {
+  if (!Number.isFinite(value) || value < low || value > high) throw new RangeError(`material character optics: ${name} must be within [${low}, ${high}]`);
+  return value;
+}
+
+function opticRgb(name: string, value: readonly [number, number, number], low: number, high: number): readonly [number, number, number] {
+  if (!Array.isArray(value) || value.length !== 3) throw new RangeError(`${name} requires three channels`);
+  return [boundedOptic(name, value[0], low, high), boundedOptic(name, value[1], low, high), boundedOptic(name, value[2], low, high)];
+}
+
+function resolveSkinOpticsPure(input: SkinOptics = {}): Extract<CharacterSurface, { kind: "skin" }> {
+  return {
+    kind: "skin",
+    thicknessMm: boundedOptic("thicknessMm", input.thicknessMm ?? 1, 0, 1e6),
+    diffusionRadiusMm: opticRgb("diffusionRadiusMm", input.diffusionRadiusMm ?? [2.8, 1.1, 0.55], 1e-6, 1e6),
+    distortion: boundedOptic("distortion", input.distortion ?? 0.15, 0, 0.99),
+    power: boundedOptic("power", input.power ?? 4, 0.01, 512),
+    scale: boundedOptic("scale", input.scale ?? 0.35, 0, 1),
+    attenuation: boundedOptic("attenuation", input.attenuation ?? 1, 0, 1000),
+    scatteringColor: opticRgb("scatteringColor", input.scatteringColor ?? [1, 1, 1], 0, 1)
+  };
+}
+
+function resolveHairOpticsPure(input: HairOptics = {}): Extract<CharacterSurface, { kind: "hair" }> {
+  return {
+    kind: "hair",
+    primaryShift: boundedOptic("primaryShift", input.primaryShift ?? -0.12, -Math.PI / 2, Math.PI / 2),
+    secondaryShift: boundedOptic("secondaryShift", input.secondaryShift ?? 0.22, -Math.PI / 2, Math.PI / 2),
+    secondaryWeight: boundedOptic("secondaryWeight", input.secondaryWeight ?? 0.35, 0, 1),
+    strandPower: boundedOptic("strandPower", input.strandPower ?? 80, 1, 512)
+  };
+}
+
+function skinTransmittancePure(profile: Required<SkinOptics>, mapGreen = 1): readonly [number, number, number] {
+  const depth = profile.thicknessMm * profile.attenuation * boundedOptic("thickness sample", mapGreen, 0, 1);
+  const channel = (i: 0 | 1 | 2): number => profile.scatteringColor[i] * Math.exp(-depth / profile.diffusionRadiusMm[i]);
+  return [channel(0), channel(1), channel(2)];
+}
 import { basicMaterial, bandedClassicMaterial, classicViewMaterial, type AuraLambertMaterialOptions, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
 import { assertMaterialStandardSlots } from "../materials/standardSlots.js";
 import { carryMaterialRenderOptions, type AuraCarriedMaterialOptions } from "./materialOptionCarrier.js";
@@ -63,7 +127,7 @@ export const AURA_PRESET_DEFAULTS: unique symbol = Symbol.for("aura3d.presetDefa
 export function resolveMaterialSpecDefaults(defaults: AuraMaterialSpec, options: AuraMaterialSpec): AuraMaterialSpec {
   // Every material preset validates its authored colours at the API entry (any CSS form; invalid throws COLOR_INVALID).
   for (const key of MATERIAL_COLOR_KEYS) {
-    assertAuraColorOption((options as Record<string, unknown>)[key], `material preset ({ ${key} })`);
+    assertPureAuraColorOption((options as Record<string, unknown>)[key], `material preset ({ ${key} })`);
   }
   const defaultedKeys = new Set<string>();
   for (const key of Object.keys(defaults)) {
@@ -90,7 +154,7 @@ function presetFrom(defaults: AuraMaterialSpec, options: AuraMaterialSpec, base:
 }
 
 const linearRgb = (color: string): readonly [number, number, number] => {
-  const [r, g, b] = parseAuraColor(color);
+  const [r, g, b] = parsePureAuraColorLinear(color);
   return [r, g, b];
 };
 
@@ -379,7 +443,7 @@ function depthPreviewMaterialBase(options: AuraDepthPreviewMaterialOptions = {})
   }
   if (surface.alphaCutoff !== undefined && !(Number.isFinite(surface.alphaCutoff) && surface.alphaCutoff >= 0 && surface.alphaCutoff <= 1))
     throw new RangeError("material.depth: alphaCutoff must be in [0, 1]");
-  const range = resolveDepthPreviewMaterialOptions({ near, far, side });
+  const range = resolveDepthPreviewOptionsPure({ near, far, side });
   const output = packing ?? (Object.keys(surface).some(key => key !== "allowOverride") ? "normalized" : undefined);
   return Object.freeze({ kind: "depth-preview", ...surface,
     depthPreview: Object.freeze(output ? { ...range, packing: output } : range) });
@@ -611,7 +675,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     // E3-06: three.js spellings (`transparent`, `side`) normalise to the canonical options; unsupported guesses are noted.
     const { options, notes: guessNotes } = normalizeThreeMaterialAliases("material.pbr", rawOptions);
     for (const key of ["color", "emissive", "sheenColor", "specularColor", "attenuationColor"] as const) {
-      assertAuraColorOption((options as Record<string, unknown>)[key], `material.pbr({ ${key} })`);
+      assertPureAuraColorOption((options as Record<string, unknown>)[key], `material.pbr({ ${key} })`);
     }
     if (options.iridescenceThicknessRange !== undefined || options.iridescenceThicknessMinimum !== undefined ||
         options.iridescenceThicknessMaximum !== undefined) {
@@ -904,14 +968,14 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    */
   skin: (options: AuraMaterialSpec & SkinOptics = {}): AuraMaterialSpec => {
     const { thicknessMm, diffusionRadiusMm, distortion, scale, power, attenuation, scatteringColor, ...surface } = options;
-    const profile = resolveSkinOptics({ thicknessMm, diffusionRadiusMm, distortion, scale, power, attenuation,
+    const profile = resolveSkinOpticsPure({ thicknessMm, diffusionRadiusMm, distortion, scale, power, attenuation,
       scatteringColor: scatteringColor ?? surface.diffuseTransmissionColor });
     if (surface.thickness !== undefined || surface.transmission) {
       throw new RangeError("material.skin uses thicknessMm and diffuseTransmission. Use material.physical for volume refraction.");
     }
     return resolveMaterialSpecDefaults({
       color: "#bd8068", roughness: 0.42, diffuseTransmission: 0.38,
-      diffuseTransmissionColor: skinTransmittance(profile), specularIntensity: 0.46
+      diffuseTransmissionColor: skinTransmittancePure(profile), specularIntensity: 0.46
     }, { ...surface, characterSurface: profile });
   },
   /** Strand tangent with two independently shifted highlights and masked depth writes. */
@@ -921,7 +985,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
       color: "#36241b", roughness: 0.32, anisotropy: 0.78, anisotropyRotation: -0.15,
       sheen: 0.28, sheenRoughness: 0.48, alphaMode: "mask", alphaCutoff: 0.5,
       doubleSided: true, alphaToCoverage: true
-    }, { ...surface, characterSurface: resolveHairOptics({ primaryShift, secondaryShift, secondaryWeight, strandPower }) });
+    }, { ...surface, characterSurface: resolveHairOpticsPure({ primaryShift, secondaryShift, secondaryWeight, strandPower }) });
   },
   /** Weave rotation in radians. Negative interiorNormalScale reverses relief on the lining. */
   textile: (options: AuraMaterialSpec & { readonly interiorNormalScale?: number } = {}): AuraMaterialSpec => {
@@ -1522,3 +1586,19 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   phong: (options: Parameters<typeof phongMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.phong", options, phongMaterial, CARRY_DEPTH_WRITE)
 } as const));
+
+export function installFullMaterialBridge(): void {
+  (globalThis as Record<symbol, unknown>)[PURE_COLOR_ERROR_CLASS_KEY] = AuraColorParseError;
+  (globalThis as Record<symbol, unknown>)[FULL_COLOR_PARSER_KEY] = {
+    parseSrgb: parseAuraColorSrgb,
+    parseLinear: parseAuraColorLinear,
+    assertOption: assertAuraColorOption
+  };
+  (globalThis as Record<symbol, unknown>)[CUSTOM_SPEC_ASSERT_KEY] = assertAuraCustomMaterialSpec;
+  (globalThis as Record<symbol, unknown>)[MATERIAL_COPY_CERTIFY_KEY] = (source: AuraCustomMaterialSpec, copy: AuraCustomMaterialSpec): void => {
+    if (isCertifiedGraphSpec(source)) certifyCompiledGraphMaterialSpec(copy);
+  };
+  installMaterialExtensions(material);
+}
+
+installFullMaterialBridge();

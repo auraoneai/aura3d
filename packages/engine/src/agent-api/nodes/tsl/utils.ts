@@ -5,7 +5,7 @@
  * and to WGSL, so one source gives one result on WebGL2 and WebGPU.
  */
 
-import { tslDisplay, encodeSrgb, decodeSrgb } from "./display.js";
+import { TSL_DISPLAY_EXTRA_NAMES, tslDisplay, encodeSrgb, decodeSrgb } from "./display.js";
 import {
   If,
   TSL_BUILTIN_TYPES,
@@ -208,6 +208,11 @@ function Switch(value: TslInput): TslSwitchChain {
   };
   return result;
 }
+
+export const TSL_UTIL_EXTRA_NAMES = [
+  ...TSL_DISPLAY_EXTRA_NAMES,
+  "tangentLocal", "bitangentLocal", "tangentView", "bitangentView", "TBNViewMatrix"
+] as const;
 
 /** The names `tslUtils` adds to `tsl` (also listed by `tsl.supportedNames`). */
 export const TSL_UTIL_NAMES = [
@@ -630,6 +635,35 @@ export const tslUtils = {
    * material.node({ colorNode: tsl.bitangentWorld().mul(0.5).add(0.5) });
    */
   bitangentWorld: (): TslNode => tangentFrame().unitBitangent,
+  /** Surface tangent in object-local space (vec3, fragment stage only). */
+  tangentLocal: (): TslNode => {
+    const invModel = constructMatrix("mat3", [op("inverse", builtin("modelWorldMatrix"))]);
+    return op("normalize", op("mul", invModel, tangentFrame().unitTangent));
+  },
+  /** Surface bitangent in object-local space (vec3, fragment stage only). */
+  bitangentLocal: (): TslNode => {
+    const invModel = constructMatrix("mat3", [op("inverse", builtin("modelWorldMatrix"))]);
+    return op("normalize", op("mul", invModel, tangentFrame().unitBitangent));
+  },
+  /** Surface tangent in camera view space (vec3, fragment stage only). */
+  tangentView: (): TslNode => {
+    const viewRot = constructMatrix("mat3", [builtin("cameraViewMatrix")]);
+    return op("normalize", op("mul", viewRot, tangentFrame().unitTangent));
+  },
+  /** Surface bitangent in camera view space (vec3, fragment stage only). */
+  bitangentView: (): TslNode => {
+    const viewRot = constructMatrix("mat3", [builtin("cameraViewMatrix")]);
+    return op("normalize", op("mul", viewRot, tangentFrame().unitBitangent));
+  },
+  /** View-space TBN basis matrix `mat3(tangentView, bitangentView, normalView)` (fragment stage only). */
+  TBNViewMatrix: (): TslNode => {
+    const viewRot = constructMatrix("mat3", [builtin("cameraViewMatrix")]);
+    const frame = tangentFrame();
+    const t = op("normalize", op("mul", viewRot, frame.unitTangent));
+    const b = op("normalize", op("mul", viewRot, frame.unitBitangent));
+    const n = op("normalize", op("mul", viewRot, frame.normal));
+    return constructMatrix("mat3", [t, b, n]);
+  },
   /**
    * A world-space normal from a tangent-space normal map sample (rgb in 0..1, as stored in a normal texture): the
    * sample is decoded to -1..1, its x and y scaled by `scale`, and it is taken through the derivative-based tangent
