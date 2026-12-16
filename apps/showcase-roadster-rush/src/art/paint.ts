@@ -14,10 +14,10 @@ export const APEX_RIVAL_TINT = "#4a4d56";
 function paintOverride(tint: string | null, rim: { color: string; power: number; intensity: number }): AuraModelMaterialOverride {
   const paint = material.carPaint({
     color: tint ?? APEX_PALETTE.cobalt,
-    roughness: 0.24,
+    roughness: 0.18,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 0.68
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 1.25
   });
   return {
     ...(tint !== null ? { color: tint, colorMode: "multiply" as const } : {}),
@@ -35,7 +35,7 @@ function paintOverride(tint: string | null, rim: { color: string; power: number;
  * while inheriting multi-lobe clearcoat flake speculars and warm silhouette rim.
  */
 export function apexHeroPaint(retextured = true): readonly AuraModelMaterialOverride[] {
-  return [paintOverride(retextured ? null : APEX_HERO_TINT, { color: APEX_PALETTE.tangerine, power: 3.5, intensity: 0.6 })];
+  return [paintOverride(retextured ? null : APEX_HERO_TINT, { color: "#ff9b48", power: 3.0, intensity: 0.74 })];
 }
 
 /** Sky-lane rival: graphite clearcoat with the reserved rival red on the rim (AO-A2). */
@@ -45,15 +45,15 @@ export function apexRivalPaint(): readonly AuraModelMaterialOverride[] {
 
 /** Aura3D 5.7.1 dielectric automotive clearcoat lacquer overrides per highway traffic class (zero PBR_PAINT_METALLIC darkening). */
 const TRAFFIC_FINISH: Readonly<Record<string, { metallic: number; roughness: number; clearcoat: number; clearcoatRoughness: number; rimIntensity: number }>> = {
-  sedan: { metallic: 0.04, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.06, rimIntensity: 0.36 },
-  hatch: { metallic: 0.04, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.07, rimIntensity: 0.34 },
-  suv: { metallic: 0.05, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06, rimIntensity: 0.38 },
-  taxi: { metallic: 0.02, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.07, rimIntensity: 0.32 },
-  van: { metallic: 0.04, roughness: 0.34, clearcoat: 0.88, clearcoatRoughness: 0.1, rimIntensity: 0.26 },
-  pickup: { metallic: 0.06, roughness: 0.3, clearcoat: 0.94, clearcoatRoughness: 0.08, rimIntensity: 0.32 },
-  boxtruck: { metallic: 0.08, roughness: 0.42, clearcoat: 0.72, clearcoatRoughness: 0.14, rimIntensity: 0.22 },
-  bus: { metallic: 0.06, roughness: 0.34, clearcoat: 0.84, clearcoatRoughness: 0.11, rimIntensity: 0.26 },
-  carrier: { metallic: 0.38, roughness: 0.32, clearcoat: 0.82, clearcoatRoughness: 0.12, rimIntensity: 0.34 }
+  sedan: { metallic: 0.08, roughness: 0.20, clearcoat: 1, clearcoatRoughness: 0.08, rimIntensity: 0.44 },
+  hatch: { metallic: 0.08, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, rimIntensity: 0.42 },
+  suv: { metallic: 0.09, roughness: 0.20, clearcoat: 1, clearcoatRoughness: 0.08, rimIntensity: 0.46 },
+  taxi: { metallic: 0.06, roughness: 0.20, clearcoat: 1, clearcoatRoughness: 0.08, rimIntensity: 0.4 },
+  van: { metallic: 0.06, roughness: 0.28, clearcoat: 0.92, clearcoatRoughness: 0.09, rimIntensity: 0.34 },
+  pickup: { metallic: 0.09, roughness: 0.24, clearcoat: 0.96, clearcoatRoughness: 0.08, rimIntensity: 0.38 },
+  boxtruck: { metallic: 0.1, roughness: 0.38, clearcoat: 0.78, clearcoatRoughness: 0.12, rimIntensity: 0.28 },
+  bus: { metallic: 0.09, roughness: 0.28, clearcoat: 0.88, clearcoatRoughness: 0.1, rimIntensity: 0.32 },
+  carrier: { metallic: 0.42, roughness: 0.26, clearcoat: 0.86, clearcoatRoughness: 0.1, rimIntensity: 0.4 }
 };
 
 export function apexTrafficPaint(vehicleType: string): readonly AuraModelMaterialOverride[] {
@@ -81,16 +81,18 @@ export function apexCanopyGlassMaterial(): AuraMaterialSpec {
   // 6.0 uplift: real transmissive smoked glass (5.9 transmission + volume path): the helmet reads through a cobalt-tinted
   // shell, the sunset IBL draws a sharp highlight on it, and a little dispersion fringes the edges.
   return material.studioGlass({
-    color: "#22344f",
-    roughness: 0.04,
-    opacity: 0.74,
+    color: "#1b2e4a",
+    roughness: 0.03,
+    opacity: 0.78,
     transmission: 1,
     thickness: 0.35,
     ior: 1.52,
     attenuationColor: "#3c66a8",
     attenuationDistance: 0.55,
     dispersion: 0.03,
-    envMapIntensity: 1.35
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.48
   });
 }
 

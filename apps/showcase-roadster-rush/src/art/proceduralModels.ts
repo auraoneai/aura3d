@@ -248,22 +248,21 @@ export const APEX_PROCEDURAL_MATERIALS = {
   heroCobaltPaint: () =>
     material.carPaint({
       color: APEX_PALETTE.cobalt,
-      metalness: 0.64,
-      roughness: 0.2,
-      clearcoat: 1,
-      // Sun-dead-ahead chase framing: a broader clearcoat lobe + lower IBL keeps the rear deck from streaking the sunset HDRI
-      clearcoatRoughness: 0.2,
-      envMapIntensity: 0.5,
-      rim: { color: APEX_PALETTE.tangerine, power: 3.5, intensity: 0.36 }
+      metalness: 0.62,
+      roughness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.25,
+      rim: { color: "#ff9b48", power: 3.0, intensity: 0.68 }
     }),
   heroTangerinePaint: () =>
     material.carPaint({
       color: APEX_PALETTE.tangerine,
       metalness: 0.55,
-      roughness: 0.24,
-      clearcoat: 1,
-      clearcoatRoughness: 0.2,
-      envMapIntensity: 0.5
+      roughness: 0.2,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.15
     }),
   heroCarbonWeave: () =>
     material.pbr({
@@ -277,20 +276,20 @@ export const APEX_PROCEDURAL_MATERIALS = {
   heroCanopyGlass: () =>
     material.physical({
       color: "#091322",
-      opacity: 0.78,
-      roughness: 0.12,
+      opacity: 0.8,
+      roughness: 0.04,
       metalness: 0.08,
       ior: 1.52,
-      clearcoat: 1,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.52
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.35
     }),
   forgedAlloyMetal: () =>
     material.studioMetal({
-      color: "#d4dde8",
-      metalness: 0.92,
-      roughness: 0.2,
-      envMapIntensity: 0.68
+      color: "#eef4fc",
+      metalness: 0.96,
+      roughness: 0.1,
+      envMapIntensity: 1.35
     }),
   brushedTitanium: () =>
     material.brushedMetal({
@@ -412,16 +411,16 @@ export const APEX_PROCEDURAL_MATERIALS = {
     }),
   lightLampEmitter: () =>
     material.emissive({
-      color: "#f4b86a",
+      color: "#ffd694",
       emissive: APEX_PALETTE.sodium,
-      emissiveIntensity: 0.58,
+      emissiveIntensity: 1.65,
       practical: true
     }),
   beaconAeroRing: () =>
     material.emissive({
       color: APEX_PALETTE.sodium,
       emissive: APEX_PALETTE.sodium,
-      emissiveIntensity: 0.72,
+      emissiveIntensity: 1.45,
       practical: true
     }),
   spanViaductGirder: () =>
@@ -460,10 +459,10 @@ export const APEX_PROCEDURAL_MATERIALS = {
     }),
   heroTailLightbarMaterial: (hot: boolean): AuraMaterialSpec =>
     material.emissive({
-      color: "#a81020",
-      emissive: hot ? "#ff2a3c" : "#e6162a",
-      emissiveIntensity: hot ? 3.4 : 2.15,
-      roughness: 0.14,
+      color: "#d41226",
+      emissive: hot ? "#ff2236" : "#ff182e",
+      emissiveIntensity: hot ? 4.8 : 3.4,
+      roughness: 0.12,
       practical: true
     }),
   heroTailHousingMaterial: (): AuraMaterialSpec =>
@@ -476,9 +475,9 @@ export const APEX_PROCEDURAL_MATERIALS = {
     }),
   heroHeadlightBladeMaterial: () =>
     material.emissive({
-      color: "#eef8ff",
-      emissive: "#bae6fd",
-      emissiveIntensity: 1.6,
+      color: "#f4fbff",
+      emissive: "#c8ecff",
+      emissiveIntensity: 3.2,
       practical: true
     })
 } as const;

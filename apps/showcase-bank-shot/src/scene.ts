@@ -30,10 +30,10 @@ export const BANK_CAMERA_TARGET: readonly [number, number, number] = [0.1, 0.02,
 export const BANK_CAMERA_FOV = 40;
 /** Runtime id of the lamp's key spot. */
 export const KEY_SPOT_NODE = "pendant-spot";
-// 6.0: 53 -> 68 with output exposure 1.05 -> 0.95 (main.ts): a hotter, crisper pool on the cloth against the same dark
-// room, so the balls' clearcoat highlights and the lacquered rails catch the lamp and bloom.
-export const KEY_SPOT_INTENSITY = 68;
-export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 0.98, 0];
+// 6.1.4 broadcast billiard hall: warm overhead golden tournament pool spanning the whole cloth cleanly without
+// blowing out the center hotspot, paired with PCSS contact-hardening shadows underneath every ball.
+export const KEY_SPOT_INTENSITY = 32;
+export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 1.06, 0];
 /** Underside of the canopy lamp above the cloth (regulation ~1 m). */
 export const LAMP_SHADE_RIM_Y = 1.0;
 /** Runtime id of the lamp group (hidden while the free camera's eye or sightline passes near the canopy). */
@@ -127,54 +127,62 @@ export function buildBankScene(hdriUrl: string) {
   const baize = baizeMaps();
   const feltMat = material.felt({
     name: "tournament-baize-felt",
-    color: "#06401f",
-    // 6.0: a stronger, brighter sheen lobe so the nap catches the lamp at grazing angles (worsted baize, not paint).
-    sheen: 0.85,
-    sheenColor: "#4f9a68",
-    sheenRoughness: 0.5,
-    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.55 }))
+    color: "#03452a",
+    roughness: 0.9,
+    metallic: 0,
+    sheen: 0.34,
+    sheenColor: "#147d52",
+    sheenRoughness: 0.8,
+    envMapIntensity: 0.1,
+    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.68 }))
   } as AuraMaterialSpec);
   const cushionFeltMat = material.felt({
     name: "cushion-nose-felt",
-    color: "#053519",
-    sheen: 0.85,
-    sheenColor: "#46905f",
-    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.45 }))
+    color: "#023721",
+    roughness: 0.9,
+    metallic: 0,
+    sheen: 0.32,
+    sheenColor: "#106a45",
+    sheenRoughness: 0.8,
+    envMapIntensity: 0.1,
+    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.55 }))
   } as AuraMaterialSpec);
-  const walnut = (key: string, repeat: readonly [number, number], rotation = 0, roughness = 0.24, envMapIntensity = 1) => {
+  const walnut = (key: string, repeat: readonly [number, number], rotation = 0, roughness = 0.18, envMapIntensity = 0.2) => {
     const map = walnutMap(key, repeat, rotation);
     return material.lacquer({
       name: `walnut-${key}`,
-      color: map ? "#ffffff" : "#3a1d0e",
+      color: map ? "#ffffff" : "#4a2210",
       roughness,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.06,
+      ior: 1.54,
       envMapIntensity,
       ...(map ? { texture: map } : {})
     } as AuraMaterialSpec);
   };
-  const railMat = walnut("rail", [1 / 1.4, 1 / 0.36]);
-  const apronMat = walnut("apron", [2.4, 0.8], 0, 0.3, 0.35);
-  const apronSideMat = walnut("apron-side", [1.4, 0.8], 0, 0.3, 0.35);
-  const legMat = material.lacquer({ name: "walnut-leg", color: "#2a1309", roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const brassMat = material.brushedMetal({ name: "lamp-brass", color: "#c9a04e", roughness: 0.26, envMapIntensity: 2.2 });
-  const castingMat = material.metal({ name: "pocket-casting-polished-brass", color: "#d2a24a", roughness: 0.16, envMapIntensity: 2.6 });
-  const darkBrassMat = material.brushedMetal({ name: "aged-brass", color: "#8f6a30", roughness: 0.38 });
+  const railMat = walnut("rail", [1 / 1.4, 1 / 0.36], 0, 0.18, 0.2);
+  const apronMat = walnut("apron", [2.4, 0.8], 0, 0.22, 0.18);
+  const apronSideMat = walnut("apron-side", [1.4, 0.8], 0, 0.22, 0.18);
+  const legMat = material.lacquer({ name: "walnut-leg", color: "#3b1b0c", roughness: 0.22, clearcoat: 0.88, clearcoatRoughness: 0.07, envMapIntensity: 0.18 } as AuraMaterialSpec);
+  const brassMat = material.brushedMetal({ name: "lamp-brass", color: "#e5b95c", roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.4 } as AuraMaterialSpec);
+  const castingMat = material.metal({ name: "pocket-casting-polished-brass", color: "#ecc062", roughness: 0.16, clearcoat: 0.88, clearcoatRoughness: 0.06, envMapIntensity: 1.45 } as AuraMaterialSpec);
+  const darkBrassMat = material.brushedMetal({ name: "aged-brass", color: "#b6883e", roughness: 0.28, clearcoat: 0.65, clearcoatRoughness: 0.12, envMapIntensity: 1.25 } as AuraMaterialSpec);
   const leather = leatherMap();
   const leatherMat = material.physical({
     name: "pocket-drop-leather",
-    color: leather ? "#ffffff" : "#24150c",
-    roughness: 0.62,
+    color: leather ? "#ffffff" : "#2e1a0f",
+    roughness: 0.58,
     metallic: 0,
     clearcoat: 0.25,
-    clearcoatRoughness: 0.4,
+    clearcoatRoughness: 0.38,
     side: "double",
     ...(leather ? { texture: leather } : {})
   } as AuraMaterialSpec);
   const pocketVoidMat = material.pbr({ name: "pocket-throat-shadow", color: "#050302", roughness: 1, metalness: 0 });
-  const pearlMat = material.physical({ name: "mother-of-pearl-sight", color: "#efe9dc", roughness: 0.18, metallic: 0, clearcoat: 1, clearcoatRoughness: 0.04, iridescence: 0.8 } as AuraMaterialSpec);
-  const cueCeramicMat = material.ceramic({ name: "cue-ball-ceramic", color: "#f2ead6", roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.015 });
-  const aimMat = material.pbr({ name: "aim-guide-mat", color: "#f0d9a8", roughness: 0.35, metalness: 0, opacity: 0.5 });
+  const pearlMat = material.physical({ name: "mother-of-pearl-sight", color: "#f4eee0", roughness: 0.16, metallic: 0, clearcoat: 0.92, clearcoatRoughness: 0.04, iridescence: 0.85, envMapIntensity: 0.8 } as AuraMaterialSpec);
+  const cueCeramicMat = material.physical({ name: "cue-ball-ceramic", color: "#f6efe0", roughness: 0.06, metallic: 0, clearcoat: 1.0, clearcoatRoughness: 0.04, ior: 1.56, envMapIntensity: 1.15 } as AuraMaterialSpec);
+  const aimMat = material.pbr({ name: "aim-guide-mat", color: "#e0d6be", roughness: 0.85, metalness: 0, opacity: 0.34, envMapIntensity: 0.1 } as AuraMaterialSpec);
+  const aimGhostMat = material.pbr({ name: "aim-ghost-mat", color: "#e8dfc8", roughness: 0.85, metalness: 0, opacity: 0.16, envMapIntensity: 0.08 } as AuraMaterialSpec);
 
   // ---- the table ----------------------------------------------------------------------------------
   // Slate bed baize with six real pocket holes; its top face is the physics felt plane (y = 0).
@@ -266,9 +274,8 @@ export function buildBankScene(hdriUrl: string) {
 
   // ---- room ---------------------------------------------------------------------------------------
   const floorMap = floorBoardMap([5, 4]);
-  // Satin oil finish: a soft, low clearcoat keeps the boards' grain readable at grazing angles instead of a flat grey
-  // HDRI sheen across the far floor.
-  const floorMat = material.physical({ name: "oak-board-floor", color: floorMap ? "#ffffff" : "#1c120b", roughness: 0.55, metallic: 0, clearcoat: 0.18, clearcoatRoughness: 0.42, envMapIntensity: 0.3, ...(floorMap ? { texture: floorMap } : {}) } as AuraMaterialSpec);
+  // Satin-lacquered oak strip floor: warm specular reflections without blowing out into HDRI haze.
+  const floorMat = material.physical({ name: "oak-board-floor", color: floorMap ? "#ffffff" : "#26180f", roughness: 0.48, metallic: 0, clearcoat: 0.18, clearcoatRoughness: 0.36, envMapIntensity: 0.05, ...(floorMap ? { texture: floorMap } : {}) } as AuraMaterialSpec);
   const rug = rugMap();
   const rugMat = material.fabric({ name: "hall-rug-wool", color: rug ? "#ffffff" : "#4a1418", roughness: 0.95, sheen: 0.35, ...(rug ? { texture: rug } : {}) } as AuraMaterialSpec);
   const brick = brickMap([5, 1.6]);
@@ -351,14 +358,19 @@ export function buildBankScene(hdriUrl: string) {
       bottleColors.push(glassHues[(i + index * 2) % glassHues.length]!);
     }
   }
+  const barBacklightMat = material.emissive({ name: "bar-shelf-strip-practical", color: "#ffdfa8", emissive: "#ffb347", emissiveIntensity: 3.2, practical: true });
   nodes.push(
-    instances.lathe({ name: "hall-bar-bottles", material: material.physical({ name: "bottle-glass", color: "#ffffff", roughness: 0.06, metallic: 0, clearcoat: 1, clearcoatRoughness: 0.02 } as AuraMaterialSpec), castShadow: true, receiveShadow: true, params: { points: bottleProfile, radialSegments: 16 }, transforms: bottleTransforms, colors: bottleColors } as never).toJSON(),
+    instances.lathe({ name: "hall-bar-bottles", material: material.physical({ name: "bottle-glass", color: "#ffffff", roughness: 0.06, metallic: 0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.4 } as AuraMaterialSpec), castShadow: true, receiveShadow: true, params: { points: bottleProfile, radialSegments: 16 }, transforms: bottleTransforms, colors: bottleColors } as never).toJSON(),
     primitives.box({ name: "hall-bar-backboard", material: wainscotMat, castShadow: false, receiveShadow: true })
-      .position(EAST_X - 0.035, FLOOR_Y + 1.75, shelfZ0 + 1.1).scale([0.02, 1.1, 2.5]).toJSON()
+      .position(EAST_X - 0.035, FLOOR_Y + 1.75, shelfZ0 + 1.1).scale([0.02, 1.1, 2.5]).toJSON(),
+    primitives.box({ name: "hall-bar-strip-low", material: barBacklightMat, castShadow: false, receiveShadow: false })
+      .position(EAST_X - 0.055, FLOOR_Y + 1.38, shelfZ0 + 1.1).scale([0.012, 0.018, 2.34]).toJSON(),
+    primitives.box({ name: "hall-bar-strip-mid", material: barBacklightMat, castShadow: false, receiveShadow: false })
+      .position(EAST_X - 0.055, FLOOR_Y + 1.78, shelfZ0 + 1.1).scale([0.012, 0.018, 2.34]).toJSON()
   );
 
   // Brass wall sconces either side of the scoreboard (the left one carries the room practical light).
-  const sconceBulbMat = material.emissive({ name: "sconce-bulb-practical", color: "#fff0d0", emissive: "#ffc27a", emissiveIntensity: 2.6, practical: true });
+  const sconceBulbMat = material.emissive({ name: "sconce-bulb-practical", color: "#fff2d4", emissive: "#ffbe6b", emissiveIntensity: 3.2, practical: true });
   for (const x of [boardX - 1.25, boardX + 1.25]) {
     nodes.push(
       primitives.roundedBox({ name: `hall-sconce-plate-${x.toFixed(2)}`, material: brassMat, castShadow: false, params: { radius: 0.01 } } as never)
@@ -387,9 +399,9 @@ export function buildBankScene(hdriUrl: string) {
   // Reeded opal glass skirt tucked inside the canopy, and an egg-crate louvre over the opal diffuser underneath, so
   // the lit underside reads as a fixture (hot centre, amber ends, louvre bars) rather than a flat cream slab.
   const reeded = reededGlassMap();
-  const glowBandMat = material.emissive({ name: "lamp-opal-band-practical", color: "#ffe2b0", emissive: "#ffc47a", emissiveIntensity: 1.3, practical: true, ...(reeded ? { texture: reeded, emissiveMap: reeded } : {}) } as AuraMaterialSpec);
+  const glowBandMat = material.emissive({ name: "lamp-opal-band-practical", color: "#ffe5b8", emissive: "#ffc476", emissiveIntensity: 1.85, practical: true, ...(reeded ? { texture: reeded, emissiveMap: reeded } : {}) } as AuraMaterialSpec);
   const louvre = diffuserMap();
-  const diffuserMat = material.emissive({ name: "lamp-diffuser-practical", color: "#fff4dc", emissive: "#ffd9a0", emissiveIntensity: 2.4, practical: true, ...(louvre ? { texture: louvre, emissiveMap: louvre } : {}) } as AuraMaterialSpec);
+  const diffuserMat = material.emissive({ name: "lamp-diffuser-practical", color: "#fff6e0", emissive: "#ffda9e", emissiveIntensity: 3.0, practical: true, ...(louvre ? { texture: louvre, emissiveMap: louvre } : {}) } as AuraMaterialSpec);
   const trimMat = material.brushedMetal({ name: "lamp-trim-brass", color: "#9c7838", roughness: 0.34, envMapIntensity: 1.2 });
   const rimY = LAMP_SHADE_RIM_Y;
   const lampParts: AuraNodeInput[] = [
@@ -438,11 +450,13 @@ export function buildBankScene(hdriUrl: string) {
     const skin = ballMap(number);
     const ballMat = material.physical({
       name: `${name}-resin`,
-      color: skin ? "#ffffff" : number === 8 ? "#0b0b0d" : "#c8201e",
-      roughness: 0.07,
+      color: skin ? "#ffffff" : number === 8 ? "#090a0d" : "#d41e1c",
+      roughness: 0.06,
       metallic: 0,
-      clearcoat: 1,
-      clearcoatRoughness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      ior: 1.56,
+      envMapIntensity: 1.25,
       ...(skin ? { texture: skin } : {})
     } as AuraMaterialSpec);
     nodes.push(
@@ -479,7 +493,7 @@ export function buildBankScene(hdriUrl: string) {
       .runtime(game.runtimeNode("aim-bank", { tags: ["aim-preview"] })).toJSON(),
     // Projected contact: the ghost ball where the cue ball meets the object ball, the object ball's departure
     // line (along the contact normal) and the cue ball's tangent deflection line.
-    primitives.sphere({ name: "aim-ghost", material: aimMat, castShadow: false }).position(0, -5, 0).scale(BALL_DIAMETER)
+    primitives.sphere({ name: "aim-ghost", material: aimGhostMat, castShadow: false }).position(0, -5, 0).scale(BALL_DIAMETER)
       .runtime(game.runtimeNode("aim-ghost", { tags: ["aim-preview"] })).toJSON(),
     primitives.box({ name: "aim-object", material: aimMat, castShadow: false }).position(0, -5, 0).scale([1, 0.004, 0.004])
       .runtime(game.runtimeNode("aim-object", { tags: ["aim-preview"] })).toJSON(),
@@ -488,51 +502,58 @@ export function buildBankScene(hdriUrl: string) {
   );
 
   // ---- light -------------------------------------------------------------------------------------------
-  // The lamp's own 3000K downlight is the only shadow caster; the diffuser glow and one wall sconce are the
-  // practicals; a dim HDRI gives reflections without lifting the room out of its darkness.
+  // Luxury tournament billiard hall: one warm 3000K pendant key casting PCSS contact-hardening shadows underneath
+  // every ball, balanced warm hall IBL (higher diffuse fill than specular to keep zero softbox glare on rails), and
+  // two warm tungsten practicals giving the lounge chair, bar bottles, wainscot, and oak floor inviting depth.
   nodes.push(
-    environments.hdri({ name: "pool-hall hdri reflections", texture: envAssets.poolHallHdr, intensity: 0.16, background: false }).toJSON(),
+    environments.hdri({
+      name: "pool-hall hdri reflections",
+      texture: envAssets.poolHallHdr,
+      color: "#ffc985",
+      intensity: 0.34,
+      diffuseIntensity: 0.36,
+      specularIntensity: 0.12,
+      rotation: 0.4,
+      background: false
+    }).toJSON(),
     lights.spot({
       name: "pendant spot",
-      color: "#ffd6a0",
+      color: "#ffd9a3",
       intensity: KEY_SPOT_INTENSITY,
       position: [...KEY_SPOT_POSITION],
       target: [0, 0, 0],
-      angle: 1.0,
-      penumbra: 0.7,
-      decay: 1.6,
-      // 5.9 honours `decay` (5.8 always used 2): at 1.6 the cloth edges and rails (1.4-1.8 m from the lamp) read
-      // 15-25% brighter and the table flatter. A 2.8 m range window plus 53 (was 52) restores the 5.8.1 falloff on the
-      // real GPU (Apple Metal stills: cloth centre/near edge/far end/rail within 2% of 5.8.1) and drops the floor
-      // beyond the cone into the dark, as the direction asks.
-      distance: 2.8,
-      // 5.8.0: `camera` gives the lamp its own 1024 px shadow block (without it the spot used the shared 256 px tile and
-      // `mapSize` was ignored), so the balls cast tight contact shadows on the cloth. 1024, not 2048: the engine's local
-      // block plan caps a spot tile at maxAtlas / 3 without flooring it, so 2048 gives a fractional scissor and no frame.
-      shadow: { mapSize: 1024, softness: 3, filter: "pcf", normalBias: 0.02, camera: { near: 0.05, far: 4 } }
+      angle: 1.08,
+      penumbra: 0.72,
+      decay: 1.45,
+      distance: 5.8,
+      shadow: {
+        mapSize: 1024,
+        softness: 1.6,
+        filter: "pcss",
+        normalBias: 0.005,
+        bias: -0.0004,
+        camera: { near: 0.15, far: 4.5 }
+      }
     }).runtime({ id: KEY_SPOT_NODE }).toJSON(),
-    lights.point({ name: "pendant diffuser glow", color: "#ffc98a", intensity: 0.7, distance: 3, position: [0, LAMP_SHADE_RIM_Y - 0.08, 0], shadow: false }).toJSON(),
-    lights.point({ name: "scoreboard wall sconce", color: "#ffa45a", intensity: 1.3, distance: 3, position: [boardX - 0.3, boardY + 0.2, BACK_Z + 0.5], shadow: false }).toJSON()
+    lights.point({ name: "pendant diffuser glow", color: "#ffc878", intensity: 1.9, distance: 8.5, position: [0, LAMP_SHADE_RIM_Y + 0.18, 0], shadow: false }).toJSON(),
+    lights.point({ name: "scoreboard wall sconce", color: "#ff9e44", intensity: 2.6, distance: 9.0, position: [-1.4, boardY + 0.55, BACK_Z + 0.65], shadow: false }).toJSON()
   );
 
-  // Warm smoke: thin exp2 fog that fades the far walls into the dark without greying the cloth.
-  // 6.0 post chain, authored at production strength (the engine's defaults are tuned for metre-scale scenes; a 2.5 m
-  // table needs a short AO radius so the rail undercuts, pocket throats and ball contacts darken without a halo):
-  // GTAO under the rails and balls, screen-space contact shadows from the lamp, SSR on the lacquered rails and the
-  // clearcoated balls, a warm halo bloom on the diffuser and sconces, and a filmic tungsten grade with an edge vignette
-  // (smoothness 2: the corners fall to black, the table keeps its light) so the lit table is the only thing the eye reads.
+  // Subtle warm club atmosphere + Aura3D 6.1.4 WebGPU post stack: tight table GTAO, contact shadows, crisp SSR on
+  // lacquered mahogany rails / brass castings / mirror-gloss phenolic balls, warm HDR bloom on lamp/sconce/bar accents,
+  // rich tungsten grade, and gentle edge vignette.
   nodes.push(
-    effects.fog({ name: "hall smoke", mode: "exp2", color: "#0e0907", density: 0.13 } as never).toJSON(),
-    effects.ambientOcclusion({ name: "table gtao", intensity: 1.4, radius: 0.22, falloff: 0.55, multiBounce: true }).toJSON(),
-    effects.contactShadows({ length: 0.14, thickness: 0.02, steps: 16, intensity: 1, lights: "shadowed" }).toJSON(),
-    effects.screenSpaceReflections({ name: "lacquer and resin reflections", intensity: 1, roughness: 0.12, maxDistance: 3, thickness: 0.04 }).toJSON(),
-    effects.cinematicBloom({ threshold: 0.75, intensity: 0.6, maxIntensity: 0.8, radius: 0.55, color: "#ffcf8f", antiBlowout: true }).toJSON(),
-    effects.colorGrade({ name: "tungsten hall grade", contrast: 1.16, saturation: 1.2, vibrance: 0.28, temperature: 0.06, gain: [1.08, 1.03, 0.96] }).toJSON(),
-    effects.vignette({ name: "hall vignette", intensity: 0.48, smoothness: 2 }).toJSON()
+    effects.fog({ name: "hall smoke", mode: "exp2", color: "#140c07", density: 0.038 } as never).toJSON(),
+    effects.ambientOcclusion({ name: "table gtao", intensity: 1.35, radius: 0.16, falloff: 0.58, multiBounce: true }).toJSON(),
+    effects.contactShadows({ length: 0.12, thickness: 0.018, steps: 16, intensity: 1, lights: "shadowed" }).toJSON(),
+    effects.screenSpaceReflections({ name: "lacquer and resin reflections", intensity: 1.0, roughness: 0.22, maxDistance: 4.8, thickness: 0.045 }).toJSON(),
+    effects.cinematicBloom({ threshold: 1.02, intensity: 0.48, maxIntensity: 0.72, radius: 0.5, color: "#ffca7a", antiBlowout: true }).toJSON(),
+    effects.colorGrade({ name: "tungsten hall grade", contrast: 1.14, saturation: 1.16, vibrance: 0.24, temperature: 0.06, gain: [1.04, 1.01, 0.96] }).toJSON(),
+    effects.vignette({ name: "hall vignette", intensity: 0.24, smoothness: 2.2 }).toJSON()
   );
 
   return scene()
-    .background("#090605")
+    .background("#160e09")
     .camera(camera.perspective({ position: [...BANK_CAMERA_POSITION], target: [...BANK_CAMERA_TARGET], fov: BANK_CAMERA_FOV }))
     .addMany(nodes);
 }

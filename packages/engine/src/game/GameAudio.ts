@@ -508,7 +508,9 @@ export function createGameAudio<TCue extends string>(options: GameAudioOptions<T
       // by flag). Flag off keeps the shipped legacy path, which has always
       // played through the real game-sound engine: routing it to the silent
       // stub (#712) muted every flag-off route (flag-off output must not change).
-      const factory = qrGameOn ? gameSoundSlot.get(qrFlags) : createGameSoundEngine;
+      const factory = qrGameOn
+        ? (gameSoundSlot.provided ? gameSoundSlot.get(qrFlags) : createGameSoundEngine)
+        : createGameSoundEngine;
       engine = factory({
         context: audioContext as unknown as SoundGraphContext,
         cues: engineCues,

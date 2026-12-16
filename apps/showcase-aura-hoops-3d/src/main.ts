@@ -101,6 +101,7 @@ import { BALL_R, DRIB_SHOULDER_FALLBACK, dribbleCycleY } from "./dribble";
 import { createOnePress } from "./input";
 import { hoopMaterials } from "./hoopMaterials";
 import { dualCourtSurfaceSpec, dualFlipbookBurstSpec } from "./hoopsShaders";
+import { mapleCourtMaps, stainedMapleColorMap } from "./art/courtTextures";
 import { SprayTags } from "./sprayTags";
 import { LIVE_FAN_IDLE, LIVE_FAN_IDS, courtCrowdNodes } from "./crowd";
 import { MESHY_ASSETS } from "./meshy-assets";
@@ -271,9 +272,9 @@ function hoopsOutputForCourt(courtId: VenueId) {
     preset: crispPostPreset,
     toneMapping: (courtId === "athens" ? "neutral" : "agx") as "neutral" | "agx",
     ...(courtId === "athens" ? { neutralCurve: "khronos" as const } : {}),
-    exposure: 1.02,
+    exposure: 0.98,
     dither: true,
-    lut: { texture: lut.texture, size: lut.size, intensity: 0.28 }
+    lut: { texture: lut.texture, size: lut.size, intensity: 0.14 }
   };
 }
 const rimSparksAtlas = createFlipbookAtlas("sparks", [255, 206, 108]);
@@ -372,9 +373,9 @@ interface VenueSpec {
 
 const VENUES: Record<VenueId, VenueSpec> = {
   rucker: {
-    id: "rucker", label: "RUCKER PARK · HARLEM", sub: "GOLDEN HOUR LOOK",
-    look: "golden-hour", lookLabel: "GOLDEN HOUR LOOK", bg: "#c98a5a",
-    floor: "#2f3237", paint: "#b3541e", line: "#f2ead6", apron: "#22252b",
+    id: "rucker", label: "RUCKER PARK · HARLEM", sub: "ARENA BROADCAST LOOK",
+    look: "golden-hour", lookLabel: "ARENA BROADCAST LOOK", bg: "#152138",
+    floor: "#c4843d", paint: "#bc4112", line: "#faf6ec", apron: "#111a2b",
     accent: "#ff7a1a", crowdDensity: 1, night: false, orbit: false, covered: false, glbVenue: false
   },
   venice: {
@@ -767,33 +768,68 @@ function buildCourtSurfaces(v: VenueSpec): any[] {
   // Keep court-lines + arc/FT ticks on instancing-compatible material.pbr (clearcoat: 0) so all 58 segments submit in 1 draw!
   const lineMat = LOOK_ORIGINAL
     ? material.pbr({ color: v.line, roughness: 0.6, clearcoat: 0, emissive: v.night ? v.line : "#000000", emissiveIntensity: v.night ? 0.5 : 0.06 })
-    : material.pbr({ color: v.line, roughness: 0.28, metalness: 0.04, clearcoat: 0, ...(v.night ? { emissive: v.line, emissiveIntensity: 0.46 } : {}) } as any);
+    : material.pbr({ color: v.line, roughness: 0.2, metalness: 0.02, clearcoat: 0, ...(v.night ? { emissive: v.line, emissiveIntensity: 0.42 } : {}) } as any);
 
   const rig = COURT_RIGS[v.id];
   const elRad = (Math.max(rig.sun.elevationDeg, 12) * Math.PI) / 180;
   const azRad = (rig.sun.azimuthDeg * Math.PI) / 180;
   const sunDir: [number, number, number] = [Math.sin(azRad) * Math.cos(elRad), Math.sin(elRad), Math.cos(azRad) * Math.cos(elRad)];
-  const surfaceKind: 0 | 1 | 2 = v.id === "shanghai" ? 2 : (v.id === "orbit" || v.id === "manila") ? 0 : 1;
+  const useMaplePbr = !LOOK_ORIGINAL && v.id !== "shanghai";
+  const maple = useMaplePbr ? mapleCourtMaps(v.id === "rucker" || v.id === "manila" ? "#c4843d" : v.floor, [4.2, 3.6]) : null;
+  const stainedKey = useMaplePbr ? stainedMapleColorMap(v.paint, [1.4, 1.65]) : null;
+  const stainedCenter = useMaplePbr ? stainedMapleColorMap(v.paint, [1.0, 1.0]) : null;
   const floorMat = LOOK_ORIGINAL
     ? material.pbr({ color: v.floor, roughness: finish.roughness })
-    : material.custom(dualCourtSurfaceSpec({
-      baseHex: v.floor,
-      accentHex: v.paint,
-      surfaceKind,
-      roughness: finish.roughness,
-      puddleStrength: rig.surface.puddles,
-      sunDir
-    }));
+    : useMaplePbr
+      ? material.physical({
+        color: maple ? "#ffffff" : v.floor,
+        roughness: finish.roughness,
+        metallic: 0,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.09,
+        ior: 1.56,
+        envMapIntensity: 0.14,
+        ...(maple ? { texture: maple.color, normal: maple.normal, normalScale: 0.3, roughnessMap: maple.roughness } : {})
+      } as any)
+      : material.custom(dualCourtSurfaceSpec({
+        baseHex: v.floor,
+        accentHex: v.paint,
+        surfaceKind: 2,
+        roughness: finish.roughness,
+        puddleStrength: rig.surface.puddles,
+        sunDir
+      }));
   const keyMat = LOOK_ORIGINAL
     ? material.pbr({ color: v.paint, roughness: finish.paintRoughness })
-    : material.physical({ color: v.paint, roughness: finish.paintRoughness, clearcoat: v.id === "shanghai" ? 0.9 : v.id === "rucker" ? 0.4 : 0.72, clearcoatRoughness: v.id === "rucker" ? 0.3 : 0.12 });
+    : material.physical({
+      color: stainedKey ? "#ffffff" : v.paint,
+      roughness: finish.paintRoughness,
+      metallic: 0,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+      ior: 1.55,
+      envMapIntensity: 0.14,
+      ...(stainedKey && maple ? { texture: stainedKey, normal: maple.normal, normalScale: 0.24 } : {})
+    } as any);
+  const logoMat = LOOK_ORIGINAL
+    ? material.pbr({ color: v.paint, roughness: 0.75, opacity: 0.85 })
+    : material.physical({
+      color: stainedCenter ? "#ffffff" : v.paint,
+      roughness: finish.paintRoughness,
+      metallic: 0,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+      ior: 1.55,
+      envMapIntensity: 0.14,
+      ...(stainedCenter && maple ? { texture: stainedCenter, normal: maple.normal, normalScale: 0.24 } : {})
+    } as any);
 
   nodes.push(
     // Apron + playable floor + painted key + center disc (size = XYZ scale on unit geometry)
-    primitives.plane({ name: "court-apron", size: [36, 1, 30], castShadow: false, material: LOOK_ORIGINAL ? material.pbr({ color: v.apron, roughness: 0.94 }) : material.physical({ color: v.apron, roughness: v.id === "shanghai" ? 0.36 : 0.88 }) } as any).position(0, -0.02, 4).runtime(game.runtimeNode("court-apron")),
+    primitives.plane({ name: "court-apron", size: [36, 1, 30], castShadow: false, receiveShadow: true, material: LOOK_ORIGINAL ? material.pbr({ color: v.apron, roughness: 0.94 }) : material.physical({ color: v.apron, roughness: v.id === "shanghai" ? 0.2 : 0.22, metallic: 0, clearcoat: 0.72, clearcoatRoughness: 0.12, envMapIntensity: 0.1 }) } as any).position(0, -0.02, 4).runtime(game.runtimeNode("court-apron")),
     primitives.plane({ name: "court-floor", size: [COURT_X * 2 + 0.2, 1, COURT_Z1 - COURT_Z0 + 0.2], castShadow: false, material: floorMat, receiveShadow: true } as any).position(0, 0.0, (COURT_Z0 + COURT_Z1) / 2).runtime(game.runtimeNode("court-floor")),
     primitives.plane({ name: "court-key", size: [4.9, 1, 5.8], castShadow: false, material: keyMat, receiveShadow: true } as any).position(0, 0.005, 1.05),
-    primitives.cylinder({ name: "court-logo", size: [3.6, 0.015, 3.6], castShadow: false, material: LOOK_ORIGINAL ? material.pbr({ color: v.paint, roughness: 0.75, opacity: 0.85 }) : material.lacquer({ color: v.paint, roughness: 0.34, opacity: 0.9 }) } as any).position(0, 0.006, 6.4)
+    primitives.cylinder({ name: "court-logo", size: [3.6, 0.015, 3.6], castShadow: false, receiveShadow: true, material: logoMat } as any).position(0, 0.006, 6.4)
   );
 
   // Boundaries, key edges, free-throw line, check hash + 50 FT/2pt arc dashes batched into 1 hardware-instanced draw
@@ -881,7 +917,7 @@ function buildBallNodes(): any[] {
       checkSpotZ: CHECK_SPOT[2],
       lookOriginal: LOOK_ORIGINAL
     }).runtime(game.runtimeNode("ball-live")),
-    primitives.cylinder({ name: "ball-shadow", size: [0.34, 0.008, 0.34], castShadow: false, material: material.pbr({ color: "#000000", opacity: 0.28, roughness: 1 }) } as any).position(0, 0.012, CHECK_SPOT[2]).runtime(game.runtimeNode("ball-shadow"))
+    primitives.cylinder({ name: "ball-shadow", size: [0.34, 0.008, 0.34], castShadow: false, material: material.pbr({ color: "#000000", opacity: LOOK_ORIGINAL ? 0.28 : 0.08, roughness: 1 }) } as any).position(0, 0.012, CHECK_SPOT[2]).runtime(game.runtimeNode("ball-shadow"))
   ];
   // H47-V1 / H47-PF1: the 14 emissive trail spheres stay only on ?look=original; the new look draws one ribbon trail.
   for (let i = 0; i < (LOOK_ORIGINAL ? TRAIL_COUNT : 0); i++) {
@@ -951,8 +987,8 @@ function buildMarkerPoolNodes(): any[] {
   const pool = (kind: "cylinder" | "torus", name: string, capacity: number, opts: Record<string, unknown>) =>
     (instances as any)[kind]({ name, transforms: parkedTransforms(capacity), castShadow: false, ...opts }).runtime(game.runtimeNode(name));
   return [
-    // GU47 phase 4: the key casts real shadows now, so the foot disc is a faint occlusion pad (0.24 read as a decal, rubric).
-    pool("cylinder", "marker-shadows", MARKER_ATHLETES, { size: [0.5, 0.008, 0.5], material: material.pbr({ color: "#000000", opacity: 0.1, roughness: 1 }) }),
+    // 6.1.4 broadcast sweep: crisp PCSS key shadows land directly on the maple court, so keep the foot pad ultra-faint.
+    pool("cylinder", "marker-shadows", MARKER_ATHLETES, { size: [0.5, 0.008, 0.5], material: material.pbr({ color: "#000000", opacity: 0.04, roughness: 1 }) }),
     // GU47 phase 4 (distinctness vs aura-diamond-3d, whose players stand on round rings): on the new look the home marker
     // is a hexagon (six-segment torus); away stays square, so the colour-free shape cue holds.
     pool("torus", "marker-rings-home", HOME_IDS.length, { size: [0.84, 0.84, 0.34], params: { tubularSegments: 6 }, material: ringMat(home) }),
@@ -1080,7 +1116,16 @@ function buildVenueDressing(v: VenueSpec): any[] {
     }
     nodes.push(
       buildScoreboardGantryNode(),
-      primitives.box({ name: "scoreboard-glow", size: [6.4, 2.2, 0.24], castShadow: false, material: material.emissive({ color: "#1a0f04", emissive: "#ff7a1a", emissiveIntensity: LOOK_ORIGINAL ? 0.5 : 1.25 }) } as any).position(0, 5.4, -12.3).runtime(game.runtimeNode("scoreboard-glow"))
+      primitives.box({ name: "scoreboard-glow", size: [6.4, 2.2, 0.24], castShadow: false, material: material.emissive({ color: "#1a0f04", emissive: "#ff8c24", emissiveIntensity: LOOK_ORIGINAL ? 0.5 : 2.1, practical: true }) } as any).position(0, 5.4, -12.3).runtime(game.runtimeNode("scoreboard-glow")),
+      // Courtside broadcast LED scorer's table ribbon (sleek dark housing + crisp segmented amber/crimson broadcast LED bars)
+      ...(!LOOK_ORIGINAL ? [
+        primitives.box({ name: "courtside-led-cabinet", size: [4.6, 0.54, 0.18], castShadow: false, receiveShadow: true, material: material.studioMetal({ color: "#0f141e", roughness: 0.22, envMapIntensity: 0.9 }) } as any).position(0, 0.32, COURT_Z0 - 1.12),
+        primitives.box({ name: "courtside-led-top-bar", size: [4.46, 0.045, 0.04], castShadow: false, material: material.emissive({ color: "#3d2204", emissive: "#ffbb38", emissiveIntensity: 3.2, practical: true }) } as any).position(0, 0.52, COURT_Z0 - 1.01),
+        primitives.box({ name: "courtside-led-bottom-bar", size: [4.46, 0.036, 0.04], castShadow: false, material: material.emissive({ color: "#3a0a04", emissive: "#ff4818", emissiveIntensity: 2.9, practical: true }) } as any).position(0, 0.12, COURT_Z0 - 1.01),
+        primitives.box({ name: "courtside-led-center-badge", size: [1.5, 0.16, 0.04], castShadow: false, material: material.emissive({ color: "#3d1604", emissive: "#ff6a1a", emissiveIntensity: 2.8, practical: true }) } as any).position(0, 0.32, COURT_Z0 - 1.01),
+        primitives.box({ name: "courtside-led-wing-l", size: [1.05, 0.1, 0.04], castShadow: false, material: material.emissive({ color: "#3a2206", emissive: "#ffc94d", emissiveIntensity: 2.6, practical: true }) } as any).position(-1.55, 0.32, COURT_Z0 - 1.01),
+        primitives.box({ name: "courtside-led-wing-r", size: [1.05, 0.1, 0.04], castShadow: false, material: material.emissive({ color: "#3a2206", emissive: "#ffc94d", emissiveIntensity: 2.6, practical: true }) } as any).position(1.55, 0.32, COURT_Z0 - 1.01)
+      ] : [])
     );
     // H47-H1: SDF score on the scoreboard rig, rebuilt by syncHud when the score changes.
     if (!LOOK_ORIGINAL) {
@@ -1187,8 +1232,8 @@ function buildScene(v: VenueSpec): any {
   // GU47 phase 4 + WP-02: contact shadows along the shadowed key (feet and ball read grounded); ?look=original keeps 4.6's.
   s.add(LOOK_ORIGINAL ? effects.contactShadows({ intensity: 0.7, length: 0.28 }) : effects.contactShadows({ intensity: 1, length: 0.6, thickness: 0.08, steps: 16, lights: "shadowed" } as any));
   s
-    // 6.0 uplift: broadcast vignette (0.16 -> 0.26 on the new look) pulls the eye to the court centre.
-    .add(effects.vignette({ intensity: LOOK_ORIGINAL ? 0.16 : 0.26, smoothness: 0.72 }))
+    // 6.1.4 broadcast sweep: subtle vignette keeps court corners bright and clean.
+    .add(effects.vignette({ intensity: LOOK_ORIGINAL ? 0.16 : 0.14, smoothness: 2.0 }))
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), position: [0, 9.2, 17.4], target: [0, 1.4, 2.4], fov: 34, far: v.orbit ? 900 : 420 }))
     .addMany(buildCourtSurfaces(v))
     .addMany(buildHoopNodes())

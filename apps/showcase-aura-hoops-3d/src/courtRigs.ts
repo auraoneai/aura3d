@@ -168,18 +168,32 @@ const TUNGSTEN = "#ffb46b";
 const FADE_ENVELOPE_CURVE: readonly number[] = [0, 1, 1, 1, 1, 1, 1, 0.5, 0];
 const COURT_CENTRE: AuraVec3 = [0, 0, 4];
 
-/** Rucker floods stand at (±11, -7) and (±11, 13); the lamp heads sit 9 m up, slightly inboard. */
+/** Stadium overhead broadcast flood spots stand at (±9.5, -5.5) and (±9.5, 11.5); aimed across the maple court. */
 const ruckerSpot = (x: number, z: number, shadow: boolean): CourtPracticalSpot => ({
   kind: "spot",
   name: `rucker-sodium-${x < 0 ? "w" : "e"}${z < 0 ? "n" : "s"}`,
-  position: [x * 0.92, 9.0, z * 0.92],
-  target: COURT_CENTRE,
-  color: SODIUM,
-  intensity: 2.6,
-  angle: 0.62,
-  penumbra: 0.55,
-  distance: 60,
+  position: [x * 0.86, 9.2, z * 0.86],
+  target: [x * 0.14, 0, z < 0 ? 1.2 : 6.4],
+  color: "#fff2d8",
+  intensity: 16,
+  angle: 0.58,
+  penumbra: 0.72,
+  distance: 34,
   shadow
+});
+
+/** Warm broadcast accent spots illuminating the backboard glass, hoop rim, stanchion, and courtside fans. */
+const ruckerAccentSpot = (side: -1 | 1): CourtPracticalSpot => ({
+  kind: "spot",
+  name: `rucker-arena-accent-${side < 0 ? "w" : "e"}`,
+  position: [side * 5.8, 7.6, 5.2],
+  target: [side * 1.4, 2.2, -1.6],
+  color: "#ffd59e",
+  intensity: 12,
+  angle: 0.62,
+  penumbra: 0.74,
+  distance: 28,
+  shadow: false
 });
 
 /**
@@ -197,40 +211,39 @@ export const COURT_RIGS: Readonly<Record<CourtId, CourtRig>> = {
   rucker: {
     id: "rucker",
     label: "RUCKER PARK · HARLEM",
-    timeOfDay: "blue hour under sodium floods",
+    timeOfDay: "blue hour under stadium broadcast floods",
     look: "golden-hour",
     hdri: "belfast_sunset_puresky",
     hdri2k: true,
-    environmentIntensity: 0.45, // GU47 phase 4: key up, HDRI fill down so the key's cast shadows read (rubric shadows 4.5: "no directional key")
+    environmentIntensity: 0.42,
     environmentRotationDeg: 250,
-    sun: { elevationDeg: 7, azimuthDeg: 250 },
-    key: { color: "#ff9e64", intensity: 2.4 },
-    // GU47 phase 2: +0.9 EV for H47-L1 p95 >= 215 (after-capture p95 151-165 under the height-fog wash).
-    // GU47 phase 3: the haze is gone, so the extra stop would only lift the black point: 1.0 -> 0.6.
-    // 6.0 uplift: +0.1 EV so the players pop over the deeper AO/grade blacks (round 1: luma 71 -> 61; +0.2 clipped the key).
-    exposureEv: 0.7,
-    fog: { color: "#273b5c", near: 195, far: 540 },
+    sun: { elevationDeg: 48, azimuthDeg: 215 },
+    key: { color: "#fff1d8", intensity: 3.1 },
+    exposureEv: 0.2,
+    fog: { color: "#152138", near: 200, far: 540 },
     post: "cinematic-film",
-    grade: { contrast: 1.22, saturation: 1.06, temperature: -0.06, tint: 0.02 },
-    // GU47 phase 3: 0.6 / 0.8 bloomed the sodium heads and the sunset sky into a veil over the left half of the frame
-    // (the 4.6.2 cinematic-film bloom is far lower); only the lamp heads cross 1.1 now.
-    // 6.0 uplift: the sodium heads, stanchion lamps and scoreboard LEDs glow (antiBlowout keeps the sky from veiling).
-    bloom: { intensity: 0.5, threshold: 1.1 },
+    grade: { contrast: 1.18, saturation: 1.16, temperature: 0.03, tint: 0.0 },
+    bloom: { intensity: 0.5, threshold: 0.98 },
     night: true,
     grain: true,
-    // H47-L2: four sodium spots. The PRD casts the two behind the hoop (sun + local-0 + local-1 = 3 shadow rows on
-    // High); the C-35 audit caps basketball at one shadowed light, so they stay unshadowed until that rule moves.
-    practicals: [ruckerSpot(-11, -7, false), ruckerSpot(11, -7, false), ruckerSpot(-11, 13, false), ruckerSpot(11, 13, false)],
+    // H47-L2: four warm-white overhead stadium floodlights + two backboard/crowd broadcast accents (<= 6 practicals).
+    practicals: [
+      ruckerSpot(-11, -7, false),
+      ruckerSpot(11, -7, false),
+      ruckerSpot(-11, 13, false),
+      ruckerSpot(11, 13, false),
+      ruckerAccentSpot(-1),
+      ruckerAccentSpot(1)
+    ],
     weather: { rain: "none", streaks: 0, wetGround: false, lightningEverySeconds: 0 },
-    // GU47 phase 3: the two camera-facing flood flares are off (they veiled the chase frame; blind panel).
     lensFlare: [],
     preethamSky: false,
-    gradientSky: { zenith: "#0c1934", horizon: "#2e466e", ground: "#151a24", horizonGlow: 0.32 },
+    gradientSky: { zenith: "#0a142b", horizon: "#223659", ground: "#101622", horizonGlow: 0.28 },
     water: "none",
     skylineDistance: 92,
     backdrop: "brick walk-ups behind a 4 m chain-link fence",
-    surface: { name: "cracked asphalt", floor: "#2b2e33", paint: "#8e3f1c", line: "#ece4cf", apron: "#1f2227", roughness: 0.9, puddles: 0, pbrSet: "hoopsCourtAsphaltCracked" },
-    surround: { color: "#25282d", roughness: 0.92 },
+    surface: { name: "lacquered maple hardwood", floor: "#c4843d", paint: "#bc4112", line: "#faf6ec", apron: "#111a2b", roughness: 0.18, puddles: 0, pbrSet: "hoopsCourtAsphaltCracked" },
+    surround: { color: "#141b28", roughness: 0.72 },
     bleachers: { color: "#8a9199", seat: "#c2662d" },
     sprayTag: { color: SODIUM, opacity: 0.86, size: 2.4 }
   },
@@ -428,13 +441,15 @@ export const courtRig = (id: CourtId): CourtRig => COURT_RIGS[id];
  */
 export const COURT_KEY_SHADOW = {
   cascades: 1,
-  filter: "pcf",
+  filter: "pcss",
+  contactHardening: true,
+  lightSize: 0.028,
   mapSize: 2048,
   maxDistance: 44,
   intensity: 1,
-  normalBias: 0.02,
-  softness: 1.6,
-  fit: { center: [0, 0, 4] as [number, number, number], extent: 18, depth: 48 }
+  normalBias: 0.015,
+  softness: 1.4,
+  fit: { center: [0, 0, 4] as [number, number, number], extent: 16.5, depth: 48 }
 } as const;
 
 /**
@@ -450,15 +465,14 @@ export const KEY_MIN_ELEVATION_DEG = 12;
  * (below the S3 0.5 cutoff): Manila's polished concrete, Shanghai's wet asphalt, Orbit's composite deck.
  */
 export const COURT_FLOOR_FINISH: Readonly<Record<CourtId, { readonly roughness: number; readonly paintRoughness: number; readonly ssr: number; readonly ssrRoughness: number }>> = {
-  // 6.0 uplift: production-strength floor reflections. Rucker's sealed blacktop and lacquered key now mirror the sodium
-  // floods and the players (blurred, roughness hint 0.34); Manila/Orbit read as polished hardwood / composite deck
-  // (sharper, 0.22-0.24); Shanghai's wet asphalt is the sharpest (0.16). The matte acrylic courts keep no SSR.
-  rucker: { roughness: 0.3, paintRoughness: 0.36, ssr: 0.42, ssrRoughness: 0.34 },
-  venice: { roughness: 0.56, paintRoughness: 0.5, ssr: 0, ssrRoughness: 0.3 },
-  athens: { roughness: 0.5, paintRoughness: 0.44, ssr: 0, ssrRoughness: 0.3 },
-  manila: { roughness: 0.24, paintRoughness: 0.22, ssr: 0.5, ssrRoughness: 0.24 },
-  shanghai: { roughness: 0.28, paintRoughness: 0.28, ssr: 0.55, ssrRoughness: 0.16 },
-  orbit: { roughness: 0.22, paintRoughness: 0.2, ssr: 0.5, ssrRoughness: 0.2 }
+  // 6.1.4 broadcast sweep: gloss-lacquered maple hardwood (roughness ~0.18-0.21, clearcoat 0.92) triggers full per-pixel
+  // WebGPU SSR so players, stanchion, backboard, rim and shot-clock LEDs mirror crisply across the varnished court.
+  rucker: { roughness: 0.19, paintRoughness: 0.2, ssr: 1.0, ssrRoughness: 0.15 },
+  venice: { roughness: 0.3, paintRoughness: 0.28, ssr: 0.45, ssrRoughness: 0.26 },
+  athens: { roughness: 0.3, paintRoughness: 0.28, ssr: 0.45, ssrRoughness: 0.26 },
+  manila: { roughness: 0.2, paintRoughness: 0.21, ssr: 0.88, ssrRoughness: 0.16 },
+  shanghai: { roughness: 0.2, paintRoughness: 0.22, ssr: 0.88, ssrRoughness: 0.14 },
+  orbit: { roughness: 0.18, paintRoughness: 0.19, ssr: 0.9, ssrRoughness: 0.15 }
 };
 
 /**
@@ -473,7 +487,7 @@ export function courtReflectionNodes(rig: CourtRig): AuraNodeBuilder<AuraSceneNo
   const ssr = COURT_FLOOR_FINISH[rig.id].ssr;
   if (ssr <= 0) return [];
   const roughness = Math.min(COURT_FLOOR_FINISH[rig.id].ssrRoughness, COURT_SSR_ROUGHNESS);
-  return [effects.screenSpaceReflections({ name: `${rig.id} floor reflections`, intensity: ssr, maxDistance: 34, roughness, thickness: 0.6 }) as AuraNodeBuilder<AuraSceneNode>];
+  return [effects.screenSpaceReflections({ name: `${rig.id} floor reflections`, intensity: ssr, maxDistance: 38, roughness, thickness: 0.45 }) as AuraNodeBuilder<AuraSceneNode>];
 }
 
 /** The look overrides of one court (E-A): catalogue HDRI, key, fog to the horizon, grade, post preset and bloom. */
@@ -525,12 +539,12 @@ export function courtLookNodes(rig: CourtRig, options: { readonly ao?: boolean }
   if (options.ao !== false) nodes.push(effects.ambientOcclusion({ name: "court ambient occlusion", intensity: COURT_AO.intensity, radius: COURT_AO.radius }) as AuraNodeBuilder<AuraSceneNode>);
   nodes.push(effects.cinematicBloom({ name: "court bloom", color: "#ffffff", intensity: rig.bloom.intensity, threshold: rig.bloom.threshold, antiBlowout: true }) as AuraNodeBuilder<AuraSceneNode>);
   nodes.push(courtBroadcastGradeNode(rig));
-  if (rig.grain) nodes.push(effects.filmGrain({ name: "court film grain", intensity: 0.045 } as Parameters<typeof effects.filmGrain>[0]) as AuraNodeBuilder<AuraSceneNode>);
+  if (rig.grain) nodes.push(effects.filmGrain({ name: "court film grain", intensity: 0.02 } as Parameters<typeof effects.filmGrain>[0]) as AuraNodeBuilder<AuraSceneNode>);
   return nodes;
 }
 
-/** 6.0 uplift: production-strength GTAO sized to an athlete (feet, ball, bleacher rows and the stanchion base read grounded). */
-export const COURT_AO = { intensity: 1.35, radius: 0.95 } as const;
+/** 6.1.4 broadcast sweep: crisp GTAO sized to an athlete (feet, ball, bleacher rows and stanchion base read grounded). */
+export const COURT_AO = { intensity: 1.2, radius: 0.72 } as const;
 
 /**
  * 6.0 uplift: broadcast filmic grade. The court's contrast/saturation/temperature/tint plus a teal-shadow / warm-highlight
@@ -582,7 +596,7 @@ export function courtPracticalNodes(rig: CourtRig, photometric?: unknown): AuraN
 }
 
 /** Emissive intensity of the lamp heads, flood panels and bulbs (H47-L2: >= 6). */
-export const LAMP_EMISSIVE = 6.5;
+export const LAMP_EMISSIVE = 7.4;
 
 /**
  * In-frame sodium stanchion/gantry luminaire heads on Rucker Park (y = 4.2–6.2 m) so a lit sodium fixture always

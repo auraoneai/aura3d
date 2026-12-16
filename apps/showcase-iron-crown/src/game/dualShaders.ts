@@ -89,9 +89,9 @@ void main() {
   float ember = vnoise(p * 4.5 + vec2(uTime * pulseSpeed * 0.35, -uTime * pulseSpeed * 0.25));
   float pulse = 0.72 + 0.28 * sin(uTime * pulseSpeed - r * 4.2);
   float pattern = clamp(outerRing + innerRing * 0.85 + hubRing * 0.7 + glyphs * 0.75 + spokes * 0.8, 0.0, 1.0);
-  vec3 col = mix(emberColor, runeColor, clamp(0.35 + ember * 0.65, 0.0, 1.0)) * (0.95 + pulse * 0.65);
+  vec3 col = mix(emberColor, runeColor, clamp(0.35 + ember * 0.65, 0.0, 1.0)) * (1.12 + pulse * 0.52);
   float fadeEdge = 1.0 - smoothstep(0.92, 1.0, r);
-  float alpha = clamp(pattern * opacity * fadeEdge * (0.68 + ember * 0.32), 0.0, 0.92);
+  float alpha = clamp(pattern * opacity * fadeEdge * (0.76 + ember * 0.24), 0.0, 0.96);
   outColor = vec4(col, alpha);
 }`;
 
@@ -116,9 +116,9 @@ void main() {
   let ember = a3dValueNoise2(p * 4.5 + vec2<f32>(aura.u_time * aura.u_pulseSpeed * 0.35, -aura.u_time * aura.u_pulseSpeed * 0.25));
   let pulse = 0.72 + 0.28 * sin(aura.u_time * aura.u_pulseSpeed - r * 4.2);
   let pattern = clamp(outerRing + innerRing * 0.85 + hubRing * 0.7 + glyphs * 0.75 + spokes * 0.8, 0.0, 1.0);
-  let col = mix(aura.u_emberColor, aura.u_runeColor, clamp(0.35 + ember * 0.65, 0.0, 1.0)) * (0.95 + pulse * 0.65);
+  let col = mix(aura.u_emberColor, aura.u_runeColor, clamp(0.35 + ember * 0.65, 0.0, 1.0)) * (1.12 + pulse * 0.52);
   let fadeEdge = 1.0 - smoothstep(0.92, 1.0, r);
-  let alpha = clamp(pattern * aura.u_opacity * fadeEdge * (0.68 + ember * 0.32), 0.0, 0.92);
+  let alpha = clamp(pattern * aura.u_opacity * fadeEdge * (0.76 + ember * 0.24), 0.0, 0.96);
   return vec4<f32>(col, alpha);
 }`);
 

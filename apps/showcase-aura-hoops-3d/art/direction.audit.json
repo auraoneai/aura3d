@@ -24,27 +24,37 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 2.4
+        "intensity": 3.1
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 2.6
+        "intensity": 16
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 2.6
+        "intensity": 16
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 2.6
+        "intensity": 16
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 2.6
+        "intensity": 16
+      },
+      {
+        "type": "spot",
+        "shadow": false,
+        "intensity": 12
+      },
+      {
+        "type": "spot",
+        "shadow": false,
+        "intensity": 12
       }
     ],
     "hasAmbient": false,
@@ -141,7 +151,7 @@
     "materials": [
       {
         "node": "rucker-flood-heads",
-        "emissiveIntensity": 6.5,
+        "emissiveIntensity": 7.4,
         "practical": true
       }
     ],

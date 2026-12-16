@@ -441,16 +441,23 @@ export function buildTemperedBackboardNode(opts: BackboardBuildOptions): AuraNod
   const glassMat = opts.lookOriginal
     ? material.lacquer({ color: "#eef3f7", roughness: 0.28, opacity: 0.72 })
     : material.studioGlass({
-      tint: (opts.overrides[0]?.color as AuraColor | undefined) ?? "#e6f1f6",
+      tint: (opts.overrides[0]?.color as AuraColor | undefined) ?? "#edf7fc",
       roughness: opts.overrides[0]?.roughness ?? 0.02,
-      transmission: opts.overrides[0]?.transmission ?? 0.94,
+      transmission: opts.overrides[0]?.transmission ?? 0.92,
       thickness: 0.06,
-      ior: 1.52,
-      envMapIntensity: 1.4
+      ior: 1.54,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.85
     });
-  const frameMat = material.brushedMetal({ color: "#b6bec8", roughness: 0.26, envMapIntensity: 1.45 });
-  const squareMat = material.lacquer({ color: "#f6f8fb", roughness: 0.16 });
-  const padMat = material.sneakerRubber({ color: "#1d222b", roughness: 0.88 });
+  const frameMat = material.brushedMetal({ color: "#c4ccd6", roughness: 0.2, envMapIntensity: 1.65 });
+  const squareMat = material.lacquer({ color: "#ffffff", roughness: 0.14, clearcoat: 0.9, clearcoatRoughness: 0.06 });
+  const padMat = material.sneakerRubber({ color: "#1a1f28", roughness: 0.84 });
+  // Broadcast LED shot-clock housing & vibrant emissive LED strips (visible in hero view & reflected in the maple floor)
+  const ledBorderMat = material.emissive({ color: "#3b1008", emissive: "#ff4414", emissiveIntensity: 3.6, practical: true });
+  const shotClockHousingMat = material.studioMetal({ color: "#141820", roughness: 0.26, envMapIntensity: 1.2 });
+  const shotClockDigitsMat = material.emissive({ color: "#3a0906", emissive: "#ff331a", emissiveIntensity: 4.2, practical: true });
+  const shotClockAmberMat = material.emissive({ color: "#3a2206", emissive: "#ffbb38", emissiveIntensity: 3.4, practical: true });
 
   const glassPane = place(box(w - 0.08, h - 0.08, 0.036, 0.008), [0, cy, 0.024]);
   const frameBars = combineRaw([
@@ -477,6 +484,35 @@ export function buildTemperedBackboardNode(opts: BackboardBuildOptions): AuraNod
     place(box(0.068, 0.24, 0.082, 0.016), [-opts.boardHalfW - 0.004, opts.boardY0 - pivotY + 0.1, 0.024]),
     place(box(0.068, 0.24, 0.082, 0.016), [opts.boardHalfW + 0.004, opts.boardY0 - pivotY + 0.1, 0.024])
   ]);
+  const topY = opts.boardY1 - pivotY;
+  const ledBorder = combineRaw([
+    place(box(w - 0.06, 0.024, 0.016, 0.004), [0, topY - 0.045, zTape + 0.005]),
+    place(box(w - 0.06, 0.02, 0.016, 0.004), [0, opts.boardY0 - pivotY + 0.045, zTape + 0.005]),
+    place(box(0.024, h - 0.08, 0.016, 0.004), [-opts.boardHalfW + 0.045, cy, zTape + 0.005]),
+    place(box(0.024, h - 0.08, 0.016, 0.004), [opts.boardHalfW - 0.045, cy, zTape + 0.005])
+  ]);
+  const clockHousing = combineRaw([
+    place(box(0.08, 0.14, 0.06, 0.008), [-0.22, topY + 0.06, 0.02]),
+    place(box(0.08, 0.14, 0.06, 0.008), [0.22, topY + 0.06, 0.02]),
+    place(box(0.76, 0.36, 0.16, 0.018), [0, topY + 0.28, 0.02])
+  ]);
+  // Crisp seven-segment-style "24" LED cluster on the backboard-mounted shot clock
+  const clockRedLeds = combineRaw([
+    // Left digit "2"
+    place(box(0.14, 0.028, 0.014, 0.003), [-0.14, topY + 0.37, 0.102]),
+    place(box(0.028, 0.09, 0.014, 0.003), [-0.08, topY + 0.33, 0.102]),
+    place(box(0.14, 0.028, 0.014, 0.003), [-0.14, topY + 0.285, 0.102]),
+    place(box(0.028, 0.09, 0.014, 0.003), [-0.20, topY + 0.24, 0.102]),
+    place(box(0.14, 0.028, 0.014, 0.003), [-0.14, topY + 0.195, 0.102]),
+    // Right digit "4"
+    place(box(0.028, 0.095, 0.014, 0.003), [0.06, topY + 0.33, 0.102]),
+    place(box(0.14, 0.028, 0.014, 0.003), [0.12, topY + 0.285, 0.102]),
+    place(box(0.028, 0.19, 0.014, 0.003), [0.18, topY + 0.285, 0.102])
+  ]);
+  const clockAmberBar = combineRaw([
+    place(box(0.68, 0.022, 0.014, 0.003), [0, topY + 0.435, 0.102]),
+    place(box(0.68, 0.022, 0.014, 0.003), [0, topY + 0.135, 0.102])
+  ]);
 
   return multiNode(
     "hoop-backboard",
@@ -484,6 +520,12 @@ export function buildTemperedBackboardNode(opts: BackboardBuildOptions): AuraNod
       { mesh: frameBars, material: frameMat },
       { mesh: shooterSquare, material: squareMat },
       { mesh: lowerPad, material: padMat },
+      ...(opts.lookOriginal ? [] : [
+        { mesh: clockHousing, material: shotClockHousingMat },
+        { mesh: ledBorder, material: ledBorderMat },
+        { mesh: clockRedLeds, material: shotClockDigitsMat },
+        { mesh: clockAmberBar, material: shotClockAmberMat }
+      ]),
       { mesh: glassPane, material: glassMat }
     ],
     { id: "backboard-assembly", position: [0, pivotY, opts.boardZ], castShadow: false, receiveShadow: true }
@@ -661,19 +703,20 @@ export function buildPebbledBasketballNode(opts: BasketballBuildOptions): AuraNo
     ? material.pbr({ color: "#ffffff", roughness: 0.68 })
     : material.physical({
       color: "#ffffff",
-      roughness: opts.overrides[0]?.roughness ?? 0.62,
-      clearcoat: opts.overrides[0]?.clearcoat ?? 0.18,
-      clearcoatRoughness: 0.48,
-      sheen: opts.overrides[0]?.sheen ?? 0.2,
-      sheenColor: "#ffb076",
-      normal: material.proceduralTextures.rubber({ scale: 36, strength: 0.46, contrast: 0.78 })
+      roughness: opts.overrides[0]?.roughness ?? 0.46,
+      clearcoat: opts.overrides[0]?.clearcoat ?? 0.42,
+      clearcoatRoughness: 0.28,
+      sheen: opts.overrides[0]?.sheen ?? 0.38,
+      sheenColor: "#ffbe82",
+      envMapIntensity: opts.overrides[0]?.envMapIntensity ?? 1.15,
+      normal: material.proceduralTextures.rubber({ scale: 42, strength: 0.65, contrast: 0.85 })
     });
 
   return paintedSingleMeshNode(
     "ball-live",
     [
-      { mesh: rawSphere, color: opts.lookOriginal ? "#d85d1a" : "#d95b18" },
-      { mesh: seamsMesh, color: "#141619" }
+      { mesh: rawSphere, color: opts.lookOriginal ? "#d85d1a" : "#d8480a" },
+      { mesh: seamsMesh, color: "#0b0d10" }
     ],
     leatherMat,
     { id: "ball-live", position: [0, 0.98, opts.checkSpotZ], castShadow: true, receiveShadow: true }
@@ -1155,10 +1198,10 @@ export function buildRuckerFloodlightTowerNodes(lookOriginal: boolean): AuraNode
 
 /** Rucker Park trussed overhead LED scoreboard & dual shot-clock gantry (`"scoreboard-rig"`). */
 export function buildScoreboardGantryNode(): AuraNodeBuilder<AuraSceneNode> {
-  const trussMat = material.brushedMetal({ color: "#767f89", roughness: 0.32, envMapIntensity: 1.3 });
-  const cabinetMat = material.studioMetal({ color: "#181d26", roughness: 0.28 });
-  const accentTrimMat = material.clearcoatPaint({ color: "#ff7a1a", roughness: 0.2, clearcoat: 0.9 });
-  const shotClockLed = material.emissive({ color: "#280808", emissive: "#ff4726", emissiveIntensity: 2.1, practical: true });
+  const trussMat = material.brushedMetal({ color: "#8c96a2", roughness: 0.26, envMapIntensity: 1.45 });
+  const cabinetMat = material.studioMetal({ color: "#141820", roughness: 0.24 });
+  const accentTrimMat = material.clearcoatPaint({ color: "#ff7a1a", roughness: 0.18, clearcoat: 0.92 });
+  const shotClockLed = material.emissive({ color: "#380906", emissive: "#ff3a1f", emissiveIntensity: 3.6, practical: true });
 
   const gantryTruss = combineRaw([
     place(latticeTrussMesh({ span: [0.46, 6.2, 0.46], bays: 8, chordRadius: 0.024 }), [-3.65, 3.1, -0.35]),

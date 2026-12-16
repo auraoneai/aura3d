@@ -311,17 +311,23 @@ export function isLacquerSwatch(id: string): boolean {
 export function fighterSurface(palette: FighterPalette, fighterId?: FighterId): {
   readonly rim: { readonly color: string; readonly power: number; readonly intensity: number };
   readonly clearcoat?: { readonly clearcoat: number; readonly clearcoatRoughness: number };
+  readonly metalPbr?: { readonly metallic: number; readonly roughness: number; readonly envMapIntensity: number };
 } {
   const lacquer = palette.lacquer === true;
-  // R23 silhouette separation: dark-armored fighters (`kenji`, `sovereign`) get a crisper back-rim Fresnel lift.
+  const heavyArmor = fighterId === "sovereign" || fighterId === "boulder";
   const darkBoost = fighterId === "kenji" || fighterId === "sovereign";
   return {
     rim: {
-      color: palette.emissive,
-      power: darkBoost ? 2.8 : 3.6,
-      intensity: darkBoost ? 0.56 : 0.32
+      color: darkBoost ? "#8ec8ff" : "#b8dcff",
+      power: darkBoost ? 2.6 : 3.1,
+      intensity: darkBoost ? 0.78 : 0.48
     },
-    ...(lacquer ? { clearcoat: { clearcoat: 0.52, clearcoatRoughness: 0.24 } } : {})
+    ...(lacquer || heavyArmor ? { clearcoat: { clearcoat: 0.62, clearcoatRoughness: 0.18 } } : {}),
+    ...(fighterId === "sovereign"
+      ? { metalPbr: { metallic: 0.88, roughness: 0.22, envMapIntensity: 1.3 } }
+      : fighterId === "boulder"
+        ? { metalPbr: { metallic: 0.52, roughness: 0.28, envMapIntensity: 1.18 } }
+        : {})
   };
 }
 
@@ -526,6 +532,7 @@ export function createFighterNode(
       tint: tint ? palette.color : undefined,
       rim: surface?.rim,
       clearcoat: surface?.clearcoat,
+      metalPbr: surface?.metalPbr,
       runtimeTags: ["fighter", fighter.id, assetKey]
     });
     if (idolNode) return idolNode;

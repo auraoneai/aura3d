@@ -74,20 +74,20 @@ function getFlipbooks() {
 
 const BRAZIER_FLAME_POINTS: Readonly<Partial<Record<IronStage["id"], readonly { readonly pos: Vec3; readonly scale: number; readonly color: AuraColor }[]>>> = {
   "crown-arena": [
-    { pos: [-3.45, 1.98, -1.65], scale: 0.72, color: "#ff7a2e" },
-    { pos: [3.45, 1.98, -1.65], scale: 0.72, color: "#ff7a2e" }
+    { pos: [-3.45, 2.16, -1.65], scale: 1.32, color: "#ff6014" },
+    { pos: [3.45, 2.16, -1.65], scale: 1.32, color: "#ff6014" }
   ],
   "bangkok-dock": [
-    { pos: [-3.05, 1.82, -1.4], scale: 0.62, color: "#ff9b3d" },
-    { pos: [3.05, 1.82, -1.4], scale: 0.62, color: "#ff9b3d" }
+    { pos: [-3.05, 1.96, -1.4], scale: 0.86, color: "#ff9234" },
+    { pos: [3.05, 1.96, -1.4], scale: 0.86, color: "#ff9234" }
   ],
   "colosseum-ruins": [
-    { pos: [-2.75, 1.78, -1.45], scale: 0.6, color: "#ff8c38" },
-    { pos: [2.75, 1.78, -1.45], scale: 0.6, color: "#ff8c38" }
+    { pos: [-2.75, 1.92, -1.45], scale: 0.82, color: "#ff862e" },
+    { pos: [2.75, 1.92, -1.45], scale: 0.82, color: "#ff862e" }
   ],
   "himalayan-monastery": [
-    { pos: [-3.3, 1.66, -1.5], scale: 0.56, color: "#ffad4d" },
-    { pos: [3.3, 1.66, -1.5], scale: 0.56, color: "#ffad4d" }
+    { pos: [-3.3, 1.82, -1.5], scale: 0.78, color: "#ffa840" },
+    { pos: [3.3, 1.82, -1.5], scale: 0.78, color: "#ffa840" }
   ]
 };
 
@@ -110,9 +110,9 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           loop: true,
           prewarm: index * 0.43,
           color: p.color,
-          // 6.0 pass 2: HDR-hot flame cores (0.85 -> 1.7) so the braziers cross the 1.4 bloom threshold and halo.
-          intensity: 1.7,
-          size: [p.scale * 0.76, p.scale * 1.05],
+          // HDR-hot forge flame cores crossing bloom threshold cleanly and reflecting via 6.1.4 SSR.
+          intensity: 3.4,
+          size: [p.scale * 0.82, p.scale * 1.15],
           blend: "additive"
         })
         .position(p.pos[0], p.pos[1], p.pos[2])
@@ -126,12 +126,12 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           frameRate: reducedMotion ? 6 : 14,
           loop: true,
           prewarm: 0.25 + index * 0.37,
-          color: "#ffd68a",
-          intensity: 1.05,
-          size: [p.scale * 0.55, p.scale * 0.88],
+          color: "#ffe18e",
+          intensity: 2.25,
+          size: [p.scale * 0.64, p.scale * 1.02],
           blend: "additive"
         })
-        .position(p.pos[0], p.pos[1] + 0.12, p.pos[2] + 0.02)
+        .position(p.pos[0], p.pos[1] + 0.16, p.pos[2] + 0.02)
         .toJSON()
     );
   });
@@ -205,7 +205,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
     primitives
       .plane({
         name: "iron crown rune ward",
-        material: material.custom(crownRuneWardMaterialSpec({ opacity: 0.52 })),
+        material: material.custom(crownRuneWardMaterialSpec({ opacity: 0.78 })),
         castShadow: false,
         receiveShadow: false
       })
@@ -324,11 +324,9 @@ function ssrNode(intensity = 0.16, roughness = 0.34, maxDistance = 16): AuraScen
 }
 
 /**
- * 6.0 refined-venue GTAO: strong, short-radius grounding (fighter scale ~1.8 m). Pass 2: 1.5 -> 2.4 (6.0 applies
- * intensity above 1 as an exponent on visibility, so feet, pillar flutes and throne carving go deep while the open deck
- * keeps its tone; pass 1's 1.5 was clamped to 1).
+ * 6.1.4 balanced GTAO (<= 1.15): grounds feet, pillar flutes and throne carving without crushing shadows or armor blacks.
  */
-export const REFINED_GTAO = { intensity: 2.4, radius: 0.8 } as const;
+export const REFINED_GTAO = { intensity: 1.05, radius: 0.72 } as const;
 
 
 /** Post effects the look does not author, per row. Bloom and grade come from the look (one node each). */
@@ -475,15 +473,22 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       ...brazierFlameNodes(s.id, o.reducedMotion),
       ...(look.prayerFlags ? prayerFlagNodes(s.id, o.reducedMotion) : []),
       koScorchNode(),
-      // 6.0 at production strength (was 0.56 / 0.5): GTAO grounds the fighters' feet, darkens the pillar flutes, throne
-      // carving and brazier bowls, and multi-bounce keeps the fighters' own folds from going muddy.
+      // Balanced ambient hemisphere fill (>= 0.55) so fighters, armor and arena architecture always read cleanly.
+      lights.hemisphere({ name: "arena hemisphere fill", skyColor: "#84b4f8", groundColor: "#3e2416", intensity: 0.62 }).toJSON(),
+      ...(s.id === "crown-arena"
+        ? [
+            // Warm forge point lights above both braziers + cool moonlight accent on the Iron Crown throne.
+            lights.point({ name: "crown brazier forge left", position: [-3.45, 2.48, -1.55], color: "#ff6e20", intensity: 9.5, distance: 9.5, decay: 1.65 }).toJSON(),
+            lights.point({ name: "crown brazier forge right", position: [3.45, 2.48, -1.55], color: "#ff6e20", intensity: 9.5, distance: 9.5, decay: 1.65 }).toJSON(),
+            lights.spot({ name: "crown throne moonlight", position: [0, 5.2, -1.1], target: [0, 1.35, -3.45], angle: 0.44, penumbra: 0.72, distance: 11, decay: 1.3, intensity: 11, color: "#8ec0ff" }).toJSON()
+          ]
+        : []),
       effects.ambientOcclusion({ name: "iron crown gtao", intensity: REFINED_GTAO.intensity, radius: REFINED_GTAO.radius, falloff: 0.55, multiBounce: true }).toJSON(),
       ...(o.contactShadows ? [effects.contactShadows({ intensity: 1, length: Math.max(0.5, look.contact?.length ?? 0.35), thickness: 0.05, steps: 16, lights: "shadowed" }).toJSON()] : []),
       effects.vignette({ name: "iron crown vignette", intensity: look.vignette, smoothness: 0.65 }).toJSON(),
       effects.cinematicBloom({ intensity: look.bloom.intensity, threshold: look.bloom.threshold, color: NEUTRAL_BLOOM_TINT }).toJSON(),
-      // 6.0 pass 2: SSR reads per-pixel roughness, so the mirror runs at full strength on the polished deck without
-      // wetting the matte stone. (A box reflection probe over the deck halved the frame rate on the real GPU: not mounted.)
-      ...(look.mirror ? [ssrNode(look.mirror, 0.12, 24)] : []),
+      // 6.1.4 per-pixel SSR across polished worn-stone / wet-flagstone slabs (roughness ~0.28–0.34).
+      ...(look.mirror ? [ssrNode(look.mirror, 0.34, 22)] : []),
       ...(look.cones
         ? [
             effects.lightCone({ name: "crown key cone left", position: [-6.3, 4.8, -5.5], direction: [0.65, -0.42, 0.63], color: look.ringKey.color, intensity: 0.13, length: 8.5, coneAngle: 0.32, softness: 0.65 }).toJSON(),
@@ -518,6 +523,7 @@ export function buildArenaScene(o: ArenaOptions) {
     .add(createFighterNode("rival", o.cpu, `${o.cpu.name} (CPU)`, o.rivalStart, -1, o.typedFighterAssets, o.cpuTint))
     .addMany([
       ...stageLightNodes(row, rims, { p1: o.playerStart[0], p2: o.playerStart[0] === o.rivalStart[0] ? 2.2 : o.rivalStart[0] }),
+      lights.hemisphere({ name: "arena hemisphere fill", skyColor: "#8eb8f8", groundColor: "#462c1c", intensity: 0.62 }).toJSON(),
       ...arenaShaftNodes(row),
       ...arenaWeatherNodes(row, o.reducedMotion, o.lowTier === true),
       ...brazierFlameNodes(s.id, o.reducedMotion),

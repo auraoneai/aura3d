@@ -74,7 +74,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       environmentIntensity: 0.28,
       environmentRotationDeg: 330,
       sun: { elevationDeg: 34, azimuthDeg: -62 },
-      key: { color: "#fff6ee", intensity: 7.5, shadow: { filter: "pcf", mapSize: 2048, softness: 1.6, fit: FIGHT_LANE_SHADOW_FIT } },
+      key: { color: "#fff6ee", intensity: 7.5, shadow: { filter: "pcss", mapSize: 2048, softness: 1.6, fit: FIGHT_LANE_SHADOW_FIT } },
       grade: { contrast: 1.3, saturation: 1.16, temperature: 0, tint: 0 }
     },
     rim: { color: "#e2ecff", intensity: 16 },
@@ -88,41 +88,36 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
   },
   "crown-arena": {
     lookId: "arena-fight",
-    // owner (22:58, "still too much orange"): the warm_bar HDRI lit every surface amber; a neutral studio probe lets the
-    // stone, wood and red throne show their real colours (measured background b* on a real-GPU frame, see report)
-    hdri: "studio_small_08",
-    background: "#141519",
+    // Clean night/torch IBL without rectangular studio softbox glare on the wet flagstone deck & metallic armor.
+    hdri: "cobblestone_street_night",
+    background: "#0d0c14",
     overrides: {
-      accent: "#ffd76a",
+      accent: "#ffae38",
       exposureEv: 0,
-      fogDensityScale: 0.15,
+      fogDensityScale: 0.12,
       fog: {
-        color: "#0d0b11",
+        color: "#0b0a12",
         near: 95,
         far: 300,
-        height: { mode: "linear", near: 95, far: 300, maxOpacity: 0.16, affectsBackground: false }
+        height: { mode: "linear", near: 95, far: 300, maxOpacity: 0.14, affectsBackground: false }
       },
-      environmentIntensity: 0.34,
-      key: { color: "#f3f5fa", intensity: 2.4, shadow: { filter: "pcf", mapSize: 2048, softness: 1.5, fit: FIGHT_LANE_SHADOW_FIT } },
-      grade: { contrast: 1.32, saturation: 1.14, temperature: -0.06, tint: 0 }
+      environmentIntensity: 0.54,
+      environmentRotationDeg: 185,
+      key: { color: "#ffdfb8", intensity: 2.5, shadow: { filter: "pcss", mapSize: 2048, softness: 1.35, fit: FIGHT_LANE_SHADOW_FIT } },
+      grade: { contrast: 1.24, saturation: 1.12, temperature: -0.02, tint: 0 }
     },
-    // 6.0 pass 2: 18 -> 24, so the cool rims cut both fighters out of the deeper AO set and mirror in the deck.
-    rim: { color: "#dce9ff", intensity: 24 },
-    ringKey: { color: "#f6f1ea", intensity: 6 },
-    ringFill: { color: "#d6e4ff", intensity: 3.5 },
-    // The two key cones ended at the fighters' shoulders (z -0.15): forge haze over the pair. The warmth stays in the
-    // braziers, the gold practicals and the warm_bar fill.
+    // Crisp cool moonlight/sky back rims separating armored silhouettes cleanly from the warm torch-lit forge arena.
+    rim: { color: "#8ac6ff", intensity: 30 },
+    ringKey: { color: "#ffc98a", intensity: 8.5 },
+    ringFill: { color: "#7cb8ff", intensity: 8.5 },
     cones: false,
-    // 6.0: a deeper vignette, the strongest neutral bloom the owner's bounds allow (0.22 at threshold 1.4: only the
-    // braziers, the gold inlay and the special-move bursts glow) and a real polished-obsidian mirror (was 0.16; the deck is now roughness 0.12 under a full clearcoat) so the fighters
-    // and the brazier flames reflect in the floor.
-    vignette: 0.4,
-    bloom: { intensity: 0.22, threshold: 1.4 },
-    followSpot: { color: "#f6f6f4", intensity: 30 },
-    // 6.0 pass 2: 0.7 -> 1 (SSR now fades by each pixel's roughness, so only the polished obsidian mirrors).
-    mirror: 1,
-    spawnDisc: "#4a434f",
-    contact: { intensity: 1, length: 0.45 }
+    vignette: 0.28,
+    bloom: { intensity: 0.36, threshold: 1.2 },
+    followSpot: { color: "#ffe4be", intensity: 28 },
+    // 6.1.4 per-pixel SSR across the wet-flagstone / worn-obsidian arena deck (roughness ~0.28–0.34).
+    mirror: 0.85,
+    spawnDisc: "#3b3544",
+    contact: { intensity: 1, length: 0.48 }
   },
   "desert-airbase": {
     lookId: "overcast",
@@ -140,7 +135,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       environmentIntensity: 0.46,
       environmentRotationDeg: 200,
       sun: { elevationDeg: 26, azimuthDeg: -64 },
-      key: { color: "#fff1e2", intensity: 4, shadow: { filter: "pcf", mapSize: 2048, softness: 2.0, fit: FIGHT_LANE_SHADOW_FIT } },
+      key: { color: "#fff1e2", intensity: 4, shadow: { filter: "pcss", mapSize: 2048, softness: 2.0, fit: FIGHT_LANE_SHADOW_FIT } },
       grade: { contrast: 1.3, saturation: 1.16, temperature: 0.02, tint: 0 }
     },
     rim: { color: "#e2ecff", intensity: 16 },
@@ -168,7 +163,7 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
       environmentIntensity: 0.46,
       environmentRotationDeg: 300,
       sun: { elevationDeg: 28, azimuthDeg: 58 },
-      key: { color: "#fff3e6", intensity: 4, shadow: { filter: "pcf", mapSize: 2048, softness: 1.8, fit: FIGHT_LANE_SHADOW_FIT } },
+      key: { color: "#fff3e6", intensity: 4, shadow: { filter: "pcss", mapSize: 2048, softness: 1.8, fit: FIGHT_LANE_SHADOW_FIT } },
       grade: { contrast: 1.28, saturation: 1.14, temperature: -0.04, tint: 0 }
     },
     rim: { color: "#e2ecff", intensity: 15 },

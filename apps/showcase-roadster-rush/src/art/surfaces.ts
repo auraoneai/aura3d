@@ -22,26 +22,28 @@ export const surfaces: AuraAssetMap<typeof definitions> = defineAuraAssets(defin
 
 /** Deck tiling (AO-M2): 6 x 95 repeats over the 24 x 380 m deck, i.e. one 4 m tile. */
 export const ASPHALT_REPEAT: readonly [number, number] = [6, 95];
-export const ASPHALT_ROUGHNESS = 0.44;
+export const ASPHALT_ROUGHNESS = 0.36;
 /** Minimum micro-roughness floor on wet wheel ruts to suppress grazing sun-glare pixel aliasing. */
 export const ASPHALT_MIN_MICRO_ROUGHNESS = 0.16;
 /** Barrier tiling along the 380 m run. */
 export const CONCRETE_REPEAT: readonly [number, number] = [95, 1];
 
 /**
- * The PBR deck: coarse aggregate asphalt with damped normal relief. 6.0 uplift: dry (no clearcoat), so the default and
- * authored SSR and the low sun do not turn the matte deck into a wet mirror; the clearcoat paint carries the reflections.
+ * The PBR deck: damp satin dark charcoal aggregate asphalt (effective roughness ~0.253 with apexAsphaltRoughness
+ * mean 0.745, sitting squarely in Aura3D 6.1.4's <0.35 per-pixel SSR band so sunset sky, guardrails, traffic,
+ * headlights, and crimson brake taillights mirror with high-contrast richness across the highway deck).
  */
 export function asphaltMaterial(): ReturnType<typeof material.pbr> {
   const scale = ASPHALT_REPEAT;
   return material.pbr({
-    color: "#5d616c",
+    color: "#272b36",
     roughness: Math.max(ASPHALT_MIN_MICRO_ROUGHNESS, ASPHALT_ROUGHNESS),
-    metalness: 0.03,
+    metalness: 0.04,
     clearcoat: 0,
+    envMapIntensity: 0.65,
     texture: surfaces.apexAsphaltColor,
     normal: surfaces.apexAsphaltNormal,
-    normalScale: 0.58,
+    normalScale: 0.38,
     roughnessMap: surfaces.apexAsphaltRoughness,
     texTransforms: { baseColor: { scale }, normal: { scale }, metallicRoughness: { scale } }
   });
@@ -107,10 +109,10 @@ void main() {
   vec3 h = a3dSafeNormalize(v + l, vec3(0.0, 1.0, 0.0));
   float specExp = mix(14.0, 62.0, 1.0 - rough);
   float energyNorm = (specExp + 8.0) / 70.0;
-  float sunSpec = pow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.16 + 0.95 * polish) * rutSunGain;
+  float sunSpec = pow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.14 + 0.72 * polish) * rutSunGain;
   float fresnel = pow(1.0 - a3dSaturate(dot(n, v)), 4.0);
-  vec3 skyCol = a3dSrgbToLinear(rutSkyColor) * fresnel * (0.16 + 0.68 * polish);
-  vec3 sunCol = a3dSrgbToLinear(rutSunColor) * min(sunSpec, 1.15);
+  vec3 skyCol = a3dSrgbToLinear(rutSkyColor) * fresnel * (0.04 + 0.16 * polish);
+  vec3 sunCol = a3dSrgbToLinear(rutSunColor) * min(sunSpec, 0.42);
 
   float fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(2.0, 8.0, dist);
   vec3 glaze = (skyCol + sunCol) * fade * polish;
@@ -156,10 +158,10 @@ const RUT_WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl
   let h = a3dSafeNormalize3(v + l, vec3<f32>(0.0, 1.0, 0.0));
   let specExp = mix(14.0, 62.0, 1.0 - rough);
   let energyNorm = (specExp + 8.0) / 70.0;
-  let sunSpec = a3dPow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.16 + 0.95 * polish) * aura.u_rutSunGain;
+  let sunSpec = a3dPow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.14 + 0.72 * polish) * aura.u_rutSunGain;
   let fresnel = a3dPow(1.0 - a3dSaturate(dot(n, v)), 4.0);
-  let skyCol = a3dSrgbToLinear(aura.u_rutSkyColor) * fresnel * (0.16 + 0.68 * polish);
-  let sunCol = a3dSrgbToLinear(aura.u_rutSunColor) * min(sunSpec, 1.15);
+  let skyCol = a3dSrgbToLinear(aura.u_rutSkyColor) * fresnel * (0.04 + 0.16 * polish);
+  let sunCol = a3dSrgbToLinear(aura.u_rutSunColor) * min(sunSpec, 0.42);
 
   let fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(2.0, 8.0, dist);
   let glaze = (skyCol + sunCol) * fade * polish;
@@ -175,7 +177,7 @@ export function asphaltRutSpec(): CustomSpec {
       rutSkyColor: { type: "vec3", value: [0.18, 0.36, 0.78] },
       rutSunColor: { type: "vec3", value: [1.0, 0.58, 0.26] },
       rutSunDir: { type: "vec3", value: [0.08, 0.14, -0.987] },
-      rutSunGain: { type: "f32", value: 0.3 }
+      rutSunGain: { type: "f32", value: 0.06 }
     },
     transparent: true,
     depthWrite: false,

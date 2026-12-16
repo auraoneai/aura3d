@@ -126,7 +126,7 @@ const game = createGame({
       restart: ["KeyR"],
       hide: ["KeyH"],
       mute: ["KeyM"],
-      autoplay: ["KeyP", "KeyO"],
+      autoplay: ["KeyO"],
       buy1: ["Digit1", "Numpad1"],
       buy2: ["Digit2", "Numpad2"],
       buy3: ["Digit3", "Numpad3"],
@@ -287,10 +287,10 @@ function updateCamera(state: SimState, dt: number, snap = false): void {
   let targetX = focus.x;
   let targetZ = focus.z;
   if (state.mode === "foot") {
-    targetX += (WORLD.dock.b.x - state.player.x) * 0.28;
-    targetZ += (WORLD.dock.b.z - state.player.z) * 0.28;
+    targetX += (WORLD.dock.b.x - state.player.x) * 0.52;
+    targetZ += (WORLD.dock.b.z - state.player.z) * 0.52;
   }
-  let distance = state.mode === "boat" || state.mode === "boarding" ? 38 + Math.abs(state.boat.speed) * 0.35 : 32;
+  let distance = state.mode === "boat" || state.mode === "boarding" ? 38 + Math.abs(state.boat.speed) * 0.35 : 39;
   if (state.mode === "boat" && !fishing) {
     targetX += Math.cos(state.boat.heading) * state.boat.speed * 0.55;
     targetZ += Math.sin(state.boat.heading) * state.boat.speed * 0.55;
@@ -319,7 +319,7 @@ function updateCamera(state: SimState, dt: number, snap = false): void {
   app.camera?.setPose({
     position: eye,
     target: [cameraTarget.x, 0.35, cameraTarget.z],
-    fov: mobile ? 28 : 20,
+    fov: mobile ? 28 : 24,
     up: [0, 1, 0]
   });
 }
@@ -355,7 +355,46 @@ function toggleMute(): void {
   hud.setMuted(muted);
 }
 
+function releaseUserPause(): void {
+  if (!game.session.paused) return;
+  const session = game.session as typeof game.session & { releasePause?: (reason: "user") => void };
+  if (typeof session.releasePause === "function") {
+    session.releasePause("user");
+  }
+  if (game.session.paused) {
+    game.session.resume();
+  }
+  (app as { resume?: () => void }).resume?.();
+}
+
+const UNPAUSE_KEYS = new Set([
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Space",
+  "KeyE"
+]);
+
+function onControlKeyDown(event: KeyboardEvent): void {
+  // Tidebound has no pause overlay; prevent KeyP/Escape from silently freezing the session & renderer.
+  if (event.code === "KeyP" || event.code === "Escape") {
+    event.stopImmediatePropagation();
+    releaseUserPause();
+    return;
+  }
+  if (UNPAUSE_KEYS.has(event.code)) {
+    releaseUserPause();
+  }
+}
+window.addEventListener("keydown", onControlKeyDown, { capture: true });
+
 function toggleAutoplay(): void {
+  releaseUserPause();
   const enabled = autoplay.toggle();
   if (enabled) {
     sim.reset();
@@ -474,6 +513,7 @@ app.onRenderTermination?.(({ state }) => {
   disposed = true;
   ready = false;
   if (bootFrame !== undefined) cancelAnimationFrame(bootFrame);
+  window.removeEventListener("keydown", onControlKeyDown, { capture: true });
   loop.stop();
   hooks.uninstall();
   safetyNet.dispose();
@@ -485,7 +525,10 @@ game.ready().then(async () => {
   if (disposed) return;
   resetCamera();
   art.update(sim.state(), 0);
-  await warmAngler(app);
+  await Promise.race([
+    warmAngler(app).catch(() => undefined),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 1200))
+  ]);
   if (disposed) return;
   bootFrame = requestAnimationFrame(() => {
     bootFrame = requestAnimationFrame(finishBoot);

@@ -2144,7 +2144,7 @@ function playerHasManualInput(): boolean {
 // E-I capture hook: the IC47-L1 fighter, foot and outer-ring crops, following the presented camera. Read-only.
 app.onFrame(() => {
   if (isDocumentHidden()) return;
-  const vp = app.camera?.evidence().viewProjection;
+  const vp = app.camera?.evidence()?.viewProjection;
   if (!P1 || !CPU || !vp || vp.length !== 16) return;
   const qa = (gameWindow.__AURA_QA__ ??= {});
   qa.crops = fightCrops(vp, [
@@ -2727,7 +2727,7 @@ if (params.get("icframelog") === "1") {
     since += dt;
     if (since < 0.5 || !P1 || !CPU || !state) return;
     since = 0;
-    const vp = app.camera?.evidence().viewProjection;
+    const vp = app.camera?.evidence()?.viewProjection;
     if (!vp || vp.length !== 16) return;
     const box = (f: FighterRuntime) => {
       const [x, y, z] = f.body.position;

@@ -54,7 +54,6 @@ import {
 } from "@aura3d/engine/game";
 import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
-import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
 import { labAppOptions, readLabFlags, labCameraOptions } from "../../showcase-port-shared/lab-flags";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
 import { formatBackendSelection, publishBackendReport } from "../../showcase-port-shared/backend-report";
@@ -120,7 +119,7 @@ import { MASK_COLOR_LIFT, TURF_SURFACES, type LinksSurfaceSlot } from "./game/tu
 import { surfaceMarkTexture, turfTexture } from "./game/turfTextures";
 import { coverWind, groundCover } from "./game/groundCover";
 import { HORIZON_SPECS, horizonRing } from "./game/horizon";
-import { lavaSpec, pondWaterOptions, reflectivePonds } from "./game/water";
+import { buildPondDiscGeometry, coastalPondWaterSpec, lavaSpec } from "./game/water";
 import {
   buildAlpineCableCarStationNode,
   buildAlpineHorizonTreelineNode,
@@ -789,52 +788,39 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     nodes.push(buildDuneMarramBatch("bunker-eyebrow-marram", bunkerEyebrowTransforms));
   }
 
-  // --- Water (dark wet bank, shadow rim, then a reflective pond surface) ---
-  // LINKS-17 (GU47): the two largest ponds of a hole reflect (E-G world.water lake, planar on High; game/water.ts),
-  // secondary ponds render via paired GLSL+WGSL dualAnimatedWaterSpec, and Cinder Rim's pools are scrolling emissive lava.
-  const reflecting = reflectivePonds(terrain, hole, course.dressing.theme, { tier: presentationTier, look: lookMode });
+  // --- Water (dark wet bank, deep bed rim, then shimmering reflective SSR/animated coastal pond water) ---
   const lava = lookMode !== "original" && theme4(course) === "volcanic" ? material.custom(lavaSpec(state.reducedMotion) as any) : null;
   const lookSun = COURSE_LOOKS[course.id].sun;
   const sunAz = (lookSun.azimuthDeg * Math.PI) / 180;
   const sunEl = (lookSun.elevationDeg * Math.PI) / 180;
   const sunDirVec: [number, number, number] = [Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)];
-  const dualPondWater = turfOn && !lava
+  const coastalPondMat = !lava
     ? material.custom(
-        dualAnimatedWaterSpec({
-          deepColor: hexLinearRgb(shade(pal.water, 0.52)),
-          shallowColor: hexLinearRgb(shade(pal.water, 1.34)),
+        coastalPondWaterSpec({
+          deepColor: hexLinearRgb(shade(pal.water, 0.34)),
+          shallowColor: hexLinearRgb(shade(pal.water, 1.38)),
           sunDir: sunDirVec,
-          waveScale: 0.42,
-          waveSpeed: state.reducedMotion ? 0 : 1.1,
-          opacity: 0.94
+          reducedMotion: state.reducedMotion,
+          isNight
         }) as any
       )
     : null;
   lay.water.forEach((w, i) => {
     const { surfaceY: y, pondDiameter, rimDiameter } = pondGeometry(terrain, w);
-    const pond = reflecting.find((p) => p.index === i);
-    if (pond) {
-      // the bank and the dark rim (the pond floor seen through the water) stay; the lake replaces the water cylinder
-      const bank = discOnTerrain(terrain, w.center[0], w.center[1], w.radius + 1.5, 0.02, 32, w.radius * 0.94);
+    const bank = discOnTerrain(terrain, w.center[0], w.center[1], w.radius + 1.5, 0.02, 32, w.radius * 0.94);
+    if (lava) {
       nodes.push(
         geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.55), roughness: 0.96 }), castShadow: false }),
-        primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.05, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.5), roughness: 0.34, metalness: 0.2 }), castShadow: false }).position(w.center[0], y - 0.3, w.center[1]),
-        world.water(pondWaterOptions(pond, pal.water, state.reducedMotion) as any) as any
+        primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.05, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.5), roughness: 0.34, metalness: 0.2 }), castShadow: false }).position(w.center[0], y - 0.03, w.center[1]),
+        primitives.cylinder({ name: `pond-${i}`, size: [pondDiameter, 0.06, pondDiameter], material: lava, castShadow: false }).position(w.center[0], y, w.center[1])
       );
       return;
     }
-    const bank = discOnTerrain(terrain, w.center[0], w.center[1], w.radius + 1.5, 0.02, 32, w.radius * 0.94);
-    const waterMat = dualPondWater ?? material.pbr({
-      color: shade(pal.water, 1.22),
-      roughness: 0.09,
-      metalness: 0.38,
-      emissive: pal.water,
-      emissiveIntensity: isNight ? 0.42 : 0.1
-    });
+    const waterDisc = buildPondDiscGeometry(pondDiameter * 0.5);
     nodes.push(
-      geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.55), roughness: 0.96 }), castShadow: false }),
-      primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.05, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.5), roughness: 0.34, metalness: 0.2 }), castShadow: false }).position(w.center[0], y - 0.03, w.center[1]),
-      primitives.cylinder({ name: `pond-${i}`, size: [pondDiameter, 0.06, pondDiameter], material: lava ?? waterMat, castShadow: false }).position(w.center[0], y, w.center[1])
+      geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.56), roughness: 0.94 }), castShadow: false }),
+      primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.06, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.28), roughness: 0.45, metalness: 0.1 }), castShadow: false }).position(w.center[0], y - 0.06, w.center[1]),
+      geometry.custom(waterDisc, { name: `pond-${i}`, material: coastalPondMat!, castShadow: false, receiveShadow: true }).position(w.center[0], y + 0.03, w.center[1])
     );
   });
 

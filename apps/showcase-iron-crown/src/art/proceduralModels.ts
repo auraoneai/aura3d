@@ -147,36 +147,40 @@ function sculptDrapedGarmentMesh(stations: readonly IcGarmentStation[], opts: Ic
 // ---------------------------------------------------------------------------
 
 export const IC_MATERIALS = {
-  // Forged & structural metals
+  // Forged & structural metals (6.1.4 brushed + clearcoat metallic punch)
   forgedBlackIron: material.brushedMetal({
     name: "ic-forged-black-iron",
-    color: "#16131a",
-    roughness: 0.38,
-    clearcoat: 0,
-    anisotropy: 0.28,
-    envMapIntensity: 0.62
+    color: "#2b2834",
+    roughness: 0.24,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.14,
+    anisotropy: 0.34,
+    envMapIntensity: 1.15
   }),
   gildedCrownGold: material.brushedMetal({
     name: "ic-gilded-crown-gold",
-    color: "#c99332",
-    roughness: 0.29,
-    clearcoat: 0,
-    anisotropy: 0.34,
-    envMapIntensity: 0.8
+    color: "#e6b44a",
+    roughness: 0.2,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.12,
+    anisotropy: 0.38,
+    envMapIntensity: 1.25
   }),
   sterlingTrophySilver: material.studioMetal({
     name: "ic-sterling-trophy-silver",
-    color: "#cfd8e3",
-    roughness: 0.26,
-    clearcoat: 0,
-    envMapIntensity: 0.82
+    color: "#dce5f0",
+    roughness: 0.2,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.2
   }),
   castTempleBronze: material.studioMetal({
     name: "ic-cast-temple-bronze",
-    color: "#8c6234",
-    roughness: 0.29,
-    clearcoat: 0,
-    envMapIntensity: 0.82
+    color: "#a8763e",
+    roughness: 0.24,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 1.15
   }),
   weatheredGantrySteel: material.brushedMetal({
     name: "ic-weathered-gantry-steel",
@@ -346,14 +350,16 @@ export const IC_MATERIALS = {
     sheen: 0
   }),
 
-  // WebGPU-safe transparent display/canopy glass (castShadow: false mandatory)
+  // WebGPU-safe smoked museum display glass (subtle sheen without milky white reflection wash)
   displayGlass: material.physical({
     name: "ic-display-glass",
-    color: "#d6eef8",
-    roughness: 0.05,
-    opacity: 0.42,
-    clearcoat: 1,
-    ior: 1.52
+    color: "#0e121c",
+    roughness: 0.12,
+    opacity: 0.14,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 0.22,
+    ior: 1.5
   }),
 
   // Dusk harbor water caustics
@@ -545,10 +551,10 @@ export function buildForgedBrazierNode(
     });
   }
 
-  // Sculpted glowing coal mound (additive `effects.flipbook` flame cards in arena.ts supply animated fire without opaque cones).
-  const coalBed = subdivideSmoothMesh(icosphereFacetMesh(0.31 * s, 1, 0.22, 19), 1, 0.42);
+  // Sculpted glowing coal mound nestled inside the cauldron rim (flames dance above via additive flipbook cards).
+  const coalBed = subdivideSmoothMesh(icosphereFacetMesh(0.32 * s, 1, 0.24, 19), 1, 0.42);
   slots.push({
-    mesh: transformMesh(coalBed, { pos: [0, 1.56 * s, 0], scale: [1.14, 0.56, 1.14] }),
+    mesh: transformMesh(coalBed, { pos: [0, 1.58 * s, 0], scale: [1.06, 0.42, 1.06] }),
     materialIndex: 2
   });
   for (let c = 0; c < 4; c += 1) {

@@ -756,9 +756,9 @@ const CROWN = makeStage(
     // Coiled bronze / vermilion-lacquer / imperial-jade dragon-relief columns flanking the throne & facing the ring
     idolSetPiece("cr-dragon-l", "icMoDragonColumn", [-1.72, 0, -2.32], 0.36) ?? buildDragonReliefColumn("cr-dragon-l", [-1.72, 0, -2.32], 0.36, 1),
     idolSetPiece("cr-dragon-r", "icMoDragonColumn", [1.72, 0, -2.32], -0.36) ?? buildDragonReliefColumn("cr-dragon-r", [1.72, 0, -2.32], -0.36, -1),
-    // Corner fire braziers
-    buildForgedBrazierNode("cr-brazier-l", [-3.45, 0, -1.65], 2.1, "#ff5c26", 0.2, IC_MATERIALS.forgedBlackIron, 0.78),
-    buildForgedBrazierNode("cr-brazier-r", [3.45, 0, -1.65], 2.1, "#ff5c26", -0.2, IC_MATERIALS.forgedBlackIron, 0.78),
+    // Corner fire braziers (deep molten ember coals under roaring HDR flames)
+    buildForgedBrazierNode("cr-brazier-l", [-3.45, 0, -1.65], 2.1, "#e8340a", 0.2, IC_MATERIALS.forgedBlackIron, 2.1),
+    buildForgedBrazierNode("cr-brazier-r", [3.45, 0, -1.65], 2.1, "#e8340a", -0.2, IC_MATERIALS.forgedBlackIron, 2.1),
     // Trophy cabinets & follow-spot searchlights at the arena wings
     ...buildTrophyCabinets(),
     buildSearchlightPylon("cr-speaker-l", [-4.9, 0, -2.2], 0.35, "#f2efe8"),

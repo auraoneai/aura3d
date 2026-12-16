@@ -88,11 +88,11 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
         name: `${id}-stone-planks-even`,
         material: material.physical({
           color: palette.floor,
-          roughness: 0.22,
-          metallic: 0.24,
-          clearcoat: 0.34,
-          clearcoatRoughness: 0.18,
-          envMapIntensity: 0.72,
+          roughness: 0.28,
+          metallic: 0.18,
+          clearcoat: 0.56,
+          clearcoatRoughness: 0.14,
+          envMapIntensity: 0.88,
           ...floorDetailFields(id)
         }),
         instances: planks(true),
@@ -105,11 +105,11 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
         name: `${id}-stone-planks-odd`,
         material: material.physical({
           color: palette.skyline,
-          roughness: 0.34,
-          metallic: 0.16,
-          clearcoat: 0.16,
+          roughness: 0.33,
+          metallic: 0.14,
+          clearcoat: 0.36,
           clearcoatRoughness: 0.18,
-          envMapIntensity: 0.72,
+          envMapIntensity: 0.82,
           ...floorDetailFields(id)
         }),
         instances: planks(false),
@@ -128,9 +128,10 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
         material: material.pbr({
           color: palette.lane,
           emissive: palette.lane,
-          emissiveIntensity: 0.34,
-          roughness: 0.28,
-          metallic: 0.65
+          emissiveIntensity: 1.55,
+          roughness: 0.22,
+          metallic: 0.88,
+          clearcoat: 0.6
         }),
         instances: trimZs.filter(isCombatEdge).map((z) => floorPart([0, -0.012, z], [36, 0.022, 0.09])),
         castShadow: false,
@@ -143,9 +144,9 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
         material: material.pbr({
           color: palette.warning,
           emissive: palette.warning,
-          emissiveIntensity: 0.18,
-          roughness: 0.28,
-          metallic: 0.64
+          emissiveIntensity: 0.85,
+          roughness: 0.24,
+          metallic: 0.86
         }),
         instances: [
           ...trimZs.filter((z) => !isCombatEdge(z)).map((z) => floorPart([0, -0.012, z], [36, 0.022, 0.055])),
@@ -177,7 +178,7 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
     primitives
       .box({
         name: `${id}-stage-ring`,
-        material: material.emissive({ color: palette.warning, emissive: palette.warning, emissiveIntensity: 0.62, roughness: 0.28, metalness: 0.5 }),
+        material: material.emissive({ color: palette.warning, emissive: palette.warning, emissiveIntensity: 1.75, roughness: 0.22, metalness: 0.88 }),
         instances: ringA,
         castShadow: false,
         receiveShadow: false
@@ -186,7 +187,7 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
     primitives
       .box({
         name: `${id}-stage-ring-inner`,
-        material: material.emissive({ color: palette.lane, emissive: palette.lane, emissiveIntensity: 0.3, roughness: 0.3, metalness: 0.45 }),
+        material: material.emissive({ color: palette.lane, emissive: palette.lane, emissiveIntensity: 1.2, roughness: 0.24, metalness: 0.85 }),
         instances: ringB,
         castShadow: false,
         receiveShadow: false
@@ -208,7 +209,15 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
     primitives
       .cylinder({
         name: `${id}-stage-medallion`,
-        material: material.pbr({ color: palette.skyline, roughness: 0.32, metallic: 0.42, clearcoat: 0.24, clearcoatRoughness: 0.3 }),
+        material: material.physical({
+          color: "#14121b",
+          roughness: 0.28,
+          metallic: 0.24,
+          clearcoat: 0.6,
+          clearcoatRoughness: 0.14,
+          envMapIntensity: 0.85,
+          ...floorDetailFields(id)
+        }),
         castShadow: false,
         receiveShadow: true
       })
@@ -218,7 +227,7 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
     primitives
       .cylinder({
         name: `${id}-stage-medallion-hub`,
-        material: material.emissive({ color: palette.warning, emissive: palette.warning, emissiveIntensity: 0.36, roughness: 0.25, metalness: 0.55 }),
+        material: material.emissive({ color: palette.warning, emissive: palette.warning, emissiveIntensity: 1.25, roughness: 0.2, metalness: 0.9 }),
         castShadow: false,
         receiveShadow: false
       })
@@ -228,7 +237,7 @@ export function buildOriginalFloorDeck(id: StageId, palette: StagePalette): read
     primitives
       .box({
         name: `${id}-stage-star`,
-        material: material.emissive({ color: palette.warning, emissive: palette.warning, emissiveIntensity: 0.22, roughness: 0.3, metalness: 0.5 }),
+        material: material.emissive({ color: palette.warning, emissive: palette.warning, emissiveIntensity: 0.95, roughness: 0.22, metalness: 0.88 }),
         instances: star,
         castShadow: false,
         receiveShadow: false

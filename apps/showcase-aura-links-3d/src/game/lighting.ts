@@ -186,30 +186,17 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     // cold sun, peak 19.6 at 4.9 deg elevation, brightest texel u 0.612 = 57.8 deg in the engine frame).
     // 6.0 uplift (round 3): the HDRI lights the course but is no longer drawn; the 6.0 frame of the drawn pure sky read as a
     // flat grey overcast. The authored cold-sunrise gradient (lookRig COURSE_SKY_GRADIENTS) is the visible sky.
-    hdri: { id: "kloppenheim_06_puresky", intensity: 0.6, drawn: false, sunAzimuthInHdriDeg: 57.8, want2k: false },
-    sun: { azimuthDeg: 95, elevationDeg: 12 },
-    // GU47 phase 4 (shadows): at 12 deg the 3.1 key put only 0.64 on flat turf against a full-strength sky, so the
-    // golfer's and the trees' cast shadows did not read (shadow map sampled, 3 cascades: run g10p4-x1); a stronger low
-    // sun over a 0.6 sky keeps the turf level and gives the shadows contrast
-    key: { color: "#ffe0bd", intensity: 5.2, colorTemperatureK: 4200 },
-    rim: { color: "#b8d2e6", intensity: 0.22, azimuthDeg: 275 },
-    // 6.0 uplift (round 3): +0.2 EV so the fairway reads sunlit; the clear colour matches the gradient zenith
-    // 6.0 pass 2: +0.35 EV (the turf still read too dark under the 6.0 AO and grade)
-    exposureEv: 0.35,
-    background: "#4f7fb0",
-    // blind-panel fix: the haar is only a low ground breath now (any visible fog washed the trees, sky and tee out)
-    // 6.0 uplift: the haar is thinned to a breath on the far dunes (heightDensity 0.0028 -> 0.0012, cap 0.08 -> 0.05); the
-    // 5.9 frame read as a grey wash with the far course gone
-    fog: { color: "#a9bfcf", mode: "height", near: 150, far: 500, density: 0.00035, maxOpacity: 0.05, heightDensity: 0.0012, heightFalloff: 0.22, heightReference: 0 },
+    hdri: { id: "kloppenheim_06_puresky", intensity: 0.72, drawn: false, sunAzimuthInHdriDeg: 57.8, want2k: false },
+    sun: { azimuthDeg: 95, elevationDeg: 22 },
+    key: { color: "#ffdf9e", intensity: 5.75, colorTemperatureK: 4400 },
+    rim: { color: "#ffd088", intensity: 0.56, azimuthDeg: 268 },
+    exposureEv: 0.22,
+    background: "#1c62c4",
+    fog: { color: "#9ec8ee", mode: "height", near: 185, far: 580, density: 0.00024, maxOpacity: 0.035, heightDensity: 0.0007, heightFalloff: 0.28, heightReference: 0 },
     godRays: null,
-    // 6.0 uplift: broadcast filmic grade (contrast 1.08 -> 1.2, saturation 1.12 -> 1.2; the grade stays cool for the cold
-    // sunrise identity, the warmth comes from the key and the sky's sun glow), bloom on the low sun disc and the lacquered
-    // glints (0.22 / 0.86 -> 0.42 / 0.8), vignette 0.14 -> 0.22
-    // 6.0 pass 2: bloom above the pale sunrise sky (0.8 bloomed it into a veil over the course now that 6.0 stops
-    // capping the bloom input; the sun disc and glints still bloom).
-    grade: { contrast: 1.24, saturation: 1.28, temperature: -0.04, tint: 0 },
-    bloom: { intensity: 0.42, threshold: 1.0, scatter: 0.68 },
-    vignette: { intensity: 0.22, color: "#0d1a22" },
+    grade: { contrast: 1.22, saturation: 1.28, temperature: 0.06, tint: 0 },
+    bloom: { intensity: 0.38, threshold: 1.05, scatter: 0.64 },
+    vignette: { intensity: 0.14, color: "#0d1a22" },
     grain: null,
     accent: "#4fd6a0",
     palette: ["#5f7d6a", "#c4cfd6", "#d6c39a"],

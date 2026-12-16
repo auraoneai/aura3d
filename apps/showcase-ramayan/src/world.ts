@@ -46,6 +46,7 @@ import {
   idolModelNode,
   riggedScaleFor
 } from "./art/idolRuntime";
+import { buildValleyRiverGeometry, buildValleyRiverWaterMaterial } from "./art/riverWater";
 import {
   MAT_BARK,
   MAT_BARK_DARK,
@@ -294,12 +295,12 @@ function buildIdolBannerTorch(id: string, withFlame: boolean) {
  * nearer (5.9 view-depth linear fog) so the far trees and canyon walls layer into the haze; and a fuller bloom.
  */
 export const RAMAYAN_UPLIFT = {
-  ao: { name: "ramayan ao", intensity: 1.78, radius: 1.35, falloff: 0.75, multiBounce: false },
-  contactShadows: { intensity: 1, length: 0.85, thickness: 0.28, steps: 16 as const },
-  terrainBump: 1.15,
-  fogNearScale: 0.58,
-  fogOpacityLift: 0.08,
-  bloomScale: 1.95
+  ao: { name: "ramayan ao", intensity: 0.92, radius: 1.05, falloff: 0.72, multiBounce: true },
+  contactShadows: { intensity: 0.72, length: 0.72, thickness: 0.24, steps: 16 as const },
+  terrainBump: 0.34,
+  fogNearScale: 0.68,
+  fogOpacityLift: 0.04,
+  bloomScale: 1.38
 } as const;
 
 /** One act's atmospheric fog and bloom at uplift strength. */
@@ -318,47 +319,56 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
     .background(act === "forest" ? "#1c2d27" : act === "crag" ? "#5c3648" : act === "flight" ? "#8c5460" : "#568ee0")
     .camera(camera.perspective({ position: [-0.25, 1.98, -32.2], target: [-0.4, 1.75, -14], fov: 52, near: 0.2, far: 440 }));
 
-  // 1. Per-act stylized gradient sky, clouds, embedded neutral IBL, shadowed key light, hemisphere bounce, fog & bloom
+  // 1. Per-act stylized gradient sky, clouds, outdoor/sunset IBL, shadowed key + rim fill, warm hemisphere bounce, fog & bloom
   if (act === "valley") {
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#1442b0",
+        zenith: "#1858cc",
         mid: [
-          { color: "#2f70db", blend: [0.16, 0.56] },
-          { color: "#7bb6f5", blend: [0.0, 0.22] }
+          { color: "#3d86e8", blend: [0.16, 0.58] },
+          { color: "#92c8fa", blend: [0.0, 0.24] }
         ],
-        horizon: "#ffe6b8",
-        ground: "#3c5f2b",
-        haze: { color: "#f5d79b", intensity: 0.24, falloff: 7 },
-        clouds: { coverage: 0.34, speed: 0.45, color: "#fff6dc" },
+        horizon: "#ffebc2",
+        ground: "#4f7a36",
+        haze: { color: "#fae0a8", intensity: 0.22, falloff: 7 },
+        clouds: { coverage: 0.32, speed: 0.45, color: "#fff8e6" },
         sun: {
-          elevationDeg: 26,
+          elevationDeg: 28,
           azimuthDeg: 24,
-          color: "#ffe196",
-          intensity: 1.65,
+          color: "#ffe6a0",
+          intensity: 1.78,
           glow: [
-            { exponent: 10, intensity: 0.42 },
-            { exponent: 90, intensity: 0.95 }
+            { exponent: 10, intensity: 0.44 },
+            { exponent: 90, intensity: 0.98 }
           ],
           discSize: 0.058,
           discSoftness: 0.35,
-          discIntensity: 3.3
+          discIntensity: 3.4
         },
         captureEnvironment: false,
         affectsFog: false
       })
     )
-      .add(environments.preset("outdoor", { intensity: 0.34, background: false }))
-      .add(lights.hemisphere({ skyColor: "#6daeff", groundColor: "#192538", intensity: 0.34 }))
+      .add(environments.preset("outdoor", { intensity: 0.66, background: false }))
+      .add(lights.hemisphere({ skyColor: "#a4d4ff", groundColor: "#485e36", intensity: 0.84 }))
       .add(
         lights.directional({
           name: "sun-key",
           position: [-24, 34, 48],
           target: [0, 0, -14],
-          color: "#ffd078",
-          intensity: 3.55,
-          shadow: { filter: "pcss", lightSize: 0.52, softness: 1.45, bias: 0.0014, intensity: 1.0, contactHardening: true, fit: { center: [-1, 0, -12], extent: 52 } }
+          color: "#ffd98c",
+          intensity: 3.85,
+          shadow: { filter: "pcss", lightSize: 0.52, softness: 1.35, bias: 0.0014, intensity: 0.88, contactHardening: true, fit: { center: [-1, 0, -12], extent: 52 } }
+        })
+      )
+      .add(
+        lights.directional({
+          name: "valley-rim-fill",
+          position: [26, 16, -42],
+          target: [0, 1.5, -18],
+          color: "#ffe4b5",
+          intensity: 0.72
         })
       )
       .add(
@@ -366,47 +376,56 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           name: "valley-sun-godrays",
           mode: "radial",
           source: "sun",
-          intensity: 0.72,
+          intensity: 0.68,
           decay: 0.96,
-          density: 0.92,
+          density: 0.9,
           medium: 0.08,
-          color: "#ffdf8c",
+          color: "#ffe396",
           samples: 48
         })
       )
-      .addMany([...actAtmosphere({ color: "#b6c5dc", near: 88, far: 255, maxOpacity: 0.32 }, { threshold: 1.06, intensity: 0.25, radius: 0.52 })]);
+      .addMany([...actAtmosphere({ color: "#c8daf0", near: 96, far: 270, maxOpacity: 0.28 }, { threshold: 1.08, intensity: 0.24, radius: 0.52 })]);
   } else if (act === "forest") {
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#142929",
-        mid: [{ color: "#32584d", blend: [0.05, 0.48] }],
-        horizon: "#7ca187",
-        ground: "#16241d",
-        haze: { color: "#688c74", intensity: 0.38, falloff: 5 },
+        zenith: "#183635",
+        mid: [{ color: "#38685a", blend: [0.05, 0.48] }],
+        horizon: "#8cb898",
+        ground: "#1f3529",
+        haze: { color: "#76a084", intensity: 0.34, falloff: 5 },
         sun: {
           elevationDeg: 32,
           azimuthDeg: 24,
-          color: "#e6f5c6",
-          intensity: 1.05,
-          glow: [{ exponent: 14, intensity: 0.3 }],
+          color: "#eaf8cc",
+          intensity: 1.18,
+          glow: [{ exponent: 14, intensity: 0.32 }],
           discSize: 0.045,
-          discIntensity: 1.85
+          discIntensity: 1.95
         },
         captureEnvironment: false,
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.42, background: false }))
-      .add(lights.hemisphere({ skyColor: "#78be9e", groundColor: "#172420", intensity: 0.44 }))
+      .add(environments.preset("outdoor", { intensity: 0.56, background: false }))
+      .add(lights.hemisphere({ skyColor: "#8ed8b4", groundColor: "#334d3a", intensity: 0.74 }))
       .add(
         lights.directional({
           name: "canopy-key",
           position: [22, 40, 26],
           target: [0, -1, 6],
-          color: "#d8f5b8",
-          intensity: 2.95,
-          shadow: { filter: "pcss", lightSize: 0.6, softness: 2.0, bias: 0.0016, contactHardening: true, fit: { center: [0, 0, 5], extent: 48 } }
+          color: "#e2f8c0",
+          intensity: 3.3,
+          shadow: { filter: "pcss", lightSize: 0.6, softness: 1.85, bias: 0.0016, intensity: 0.88, contactHardening: true, fit: { center: [0, 0, 5], extent: 48 } }
+        })
+      )
+      .add(
+        lights.directional({
+          name: "forest-rim-fill",
+          position: [-20, 14, -26],
+          target: [0, 1, 6],
+          color: "#a8e6c8",
+          intensity: 0.52
         })
       )
       .add(
@@ -414,32 +433,32 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           name: "forest-canopy-godrays",
           mode: "radial",
           source: "sun",
-          intensity: 0.52,
+          intensity: 0.54,
           decay: 0.95,
           density: 0.85,
-          medium: 0.18,
-          color: "#cef0b6",
+          medium: 0.16,
+          color: "#d6f6be",
           samples: 48
         })
       )
-      .addMany([...actAtmosphere({ color: "#527164", near: 26, far: 96, maxOpacity: 0.66 }, { threshold: 1.05, intensity: 0.34, radius: 0.56 })]);
+      .addMany([...actAtmosphere({ color: "#5e8072", near: 30, far: 102, maxOpacity: 0.58 }, { threshold: 1.06, intensity: 0.3, radius: 0.54 })]);
   } else if (act === "crag") {
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#342452",
+        zenith: "#3a285c",
         mid: [
-          { color: "#9c5666", blend: [0.14, 0.5] },
-          { color: "#f4a45a", blend: [0.0, 0.22] }
+          { color: "#a85c6e", blend: [0.14, 0.5] },
+          { color: "#f6aa60", blend: [0.0, 0.22] }
         ],
-        horizon: "#ffcf78",
-        ground: "#42273a",
-        haze: { color: "#f2ab6e", intensity: 0.36, falloff: 6 },
+        horizon: "#ffd482",
+        ground: "#4d2f44",
+        haze: { color: "#f5b374", intensity: 0.34, falloff: 6 },
         sun: {
           elevationDeg: 13,
           azimuthDeg: 18,
-          color: "#ffe48c",
-          intensity: 1.6,
+          color: "#ffe894",
+          intensity: 1.68,
           glow: [
             { exponent: 10, intensity: 0.48 },
             { exponent: 95, intensity: 0.95 }
@@ -452,16 +471,25 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.56, background: false }))
-      .add(lights.hemisphere({ skyColor: "#f7b588", groundColor: "#2d1a2e", intensity: 0.5 }))
+      .add(environments.preset("sunset", { intensity: 0.68, background: false }))
+      .add(lights.hemisphere({ skyColor: "#ffbe90", groundColor: "#543548", intensity: 0.74 }))
       .add(
         lights.directional({
           name: "sunset-key",
           position: [18, 22, 44],
           target: [0, 5, 6],
-          color: "#ffc070",
-          intensity: 3.35,
-          shadow: { filter: "pcss", lightSize: 0.55, softness: 1.8, bias: 0.0016, contactHardening: true, fit: { center: [0, 4, 2], extent: 32 } }
+          color: "#ffc878",
+          intensity: 3.65,
+          shadow: { filter: "pcss", lightSize: 0.55, softness: 1.7, bias: 0.0016, intensity: 0.88, contactHardening: true, fit: { center: [0, 4, 2], extent: 32 } }
+        })
+      )
+      .add(
+        lights.directional({
+          name: "crag-rim-fill",
+          position: [-16, 14, -24],
+          target: [0, 4, 6],
+          color: "#ffd6a8",
+          intensity: 0.58
         })
       )
       .add(
@@ -469,33 +497,33 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           name: "crag-sunset-godrays",
           mode: "radial",
           source: "sun",
-          intensity: 0.62,
+          intensity: 0.6,
           decay: 0.95,
           density: 0.9,
-          medium: 0.16,
-          color: "#ffd684",
+          medium: 0.15,
+          color: "#ffda8c",
           samples: 48
         })
       )
-      .addMany([...actAtmosphere({ color: "#c9856d", near: 36, far: 150, maxOpacity: 0.48 }, { threshold: 1.05, intensity: 0.38, radius: 0.55 })]);
+      .addMany([...actAtmosphere({ color: "#d18f75", near: 40, far: 155, maxOpacity: 0.44 }, { threshold: 1.06, intensity: 0.34, radius: 0.54 })]);
   } else {
     // Act 4: Canyon Sky-Flight
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#563b6e",
+        zenith: "#5a3e74",
         mid: [
-          { color: "#b86b72", blend: [0.16, 0.52] },
-          { color: "#f2a974", blend: [0.0, 0.24] }
+          { color: "#be7078", blend: [0.16, 0.52] },
+          { color: "#f6b07a", blend: [0.0, 0.24] }
         ],
-        horizon: "#ffd89e",
-        ground: "#c9b5c4",
-        haze: { color: "#e6ad8a", intensity: 0.32, falloff: 6 },
+        horizon: "#ffdfa4",
+        ground: "#cfaec0",
+        haze: { color: "#ebb28e", intensity: 0.3, falloff: 6 },
         sun: {
           elevationDeg: 18,
           azimuthDeg: 12,
-          color: "#ffe8a6",
-          intensity: 1.3,
+          color: "#ffecac",
+          intensity: 1.38,
           glow: [
             { exponent: 10, intensity: 0.34 },
             { exponent: 100, intensity: 0.72 }
@@ -508,19 +536,19 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
         affectsFog: false
       })
     )
-      .add(environments.neutral({ intensity: 0.88, background: false }))
-      .add(lights.hemisphere({ skyColor: "#ffcca3", groundColor: "#755264", intensity: 0.76 }))
+      .add(environments.preset("sunset", { intensity: 0.82, background: false }))
+      .add(lights.hemisphere({ skyColor: "#ffd4ae", groundColor: "#7c5b6e", intensity: 0.84 }))
       .add(
         lights.directional({
           name: "canyon-sun",
           position: [40, 62, 120],
           target: [0, 14, 180],
-          color: "#ffd69e",
-          intensity: 2.7,
+          color: "#ffdc9e",
+          intensity: 3.1,
           shadow: { softness: 2, bias: 0.002, fit: { center: [0, 16, 80], extent: 90 } }
         })
       )
-      .addMany([...actAtmosphere({ color: "#d99d89", near: 92, far: 300, maxOpacity: 0.52 }, { threshold: 1.05, intensity: 0.34, radius: 0.56 })]);
+      .addMany([...actAtmosphere({ color: "#dda38e", near: 96, far: 305, maxOpacity: 0.48 }, { threshold: 1.06, intensity: 0.3, radius: 0.54 })]);
   }
 
   s.add(effects.ambientOcclusion({ ...RAMAYAN_UPLIFT.ao })).add(effects.contactShadows({ ...RAMAYAN_UPLIFT.contactShadows }));
@@ -648,12 +676,12 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
 }
 
 function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean): void {
-  const cGrass = srgbTuple("#4a8e24");
-  const cLush = srgbTuple("#6ab330");
-  const cEarth = srgbTuple("#7a4e28");
-  const cEarthSun = srgbTuple("#9c6734");
-  const cCliff = srgbTuple("#b56c48");
-  const cSand = srgbTuple("#a88854");
+  const cGrass = srgbTuple("#58a82e");
+  const cLush = srgbTuple("#7cc942");
+  const cEarth = srgbTuple("#a47242");
+  const cEarthSun = srgbTuple("#c79358");
+  const cCliff = srgbTuple("#ca825a");
+  const cSand = srgbTuple("#d8b980");
 
   const terrainSpec = buildTerrainMeshSpec(
     "ramayan-terrain-valley-v4",
@@ -699,24 +727,17 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
     })
   );
 
-  // Opaque sunlit sapphire-teal river water writes to depth/material guides for crisp tree/sky SSR without studio-box glare.
+  // Real animated sunlit flowing river water (paired GLSL + WGSL shader following the winding river channel
+  // with multi-wave ripples, turquoise-to-sapphire depth gradient, caustics, Fresnel sky reflections, sun glints, and shore/ford foam).
   s.add(
-    primitives
-      .plane({
+    geometry
+      .custom(buildValleyRiverGeometry(), {
         name: "valley-river",
-        size: [36, 1, 132],
-        material: material.physical({
-          color: "#0e5c82",
-          roughness: 0.14,
-          metallic: 0.1,
-          clearcoat: 0.35,
-          clearcoatRoughness: 0.18,
-          envMapIntensity: 0.65
-        }),
+        material: buildValleyRiverWaterMaterial(),
         receiveShadow: true,
         castShadow: false
       })
-      .position(13.5, VALLEY_WATER_Y, 0)
+      .position(0, VALLEY_WATER_Y, 0)
   );
 
   // Stepping ford stones across river at z = -12

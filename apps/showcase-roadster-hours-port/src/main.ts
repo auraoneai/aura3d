@@ -48,4 +48,6 @@ document.getElementById("world")?.addEventListener("roadster-disposed", () => {
 }, { once: true });
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook); else hook();
 
+// Apply Aura3D 6.1.4 look-table & post uplift before the example constructs LOOKS and mounts its scene.
+import "./visualUpgrade";
 import "../../../examples/roadster-hours-port/main";

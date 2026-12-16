@@ -256,8 +256,8 @@ const input = bankShotGame.input;
 if (!input) throw new Error("bank-shot failed to create runtime-owned input.");
 bankShotGame.start();
 // No "cinematic-film" preset: its depth-of-field, AO, grain and vignette washed the table in a grey haze on the real GPU.
-// 6.0: exposure 0.9 -> 0.95 with a hotter table spot (KEY_SPOT_INTENSITY) under the authored GTAO, grade and vignette.
-app.setOutput?.({ toneMapping: "agx", exposure: 0.95 });
+// 6.1.4 broadcast billiard hall: clean AgX tone mapping with balanced exposure across the emerald felt & warm hall.
+app.setOutput?.({ toneMapping: "agx", exposure: 0.98 });
 requestedAudioEvents.add("bed");
 void bankShotGame.sound?.cue("bed");
 

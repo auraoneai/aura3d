@@ -275,27 +275,28 @@ function createCausticMaterial(): AuraMaterialSpec {
 const MAT = {
   terrain: material.physical({
     name: "tidebound vertex-painted sand, turf, and canvas",
-    color: "#fff4df",
-    roughness: 0.94,
+    color: "#fff5dc",
+    roughness: 0.86,
     metalness: 0,
     clearcoat: 0
   }),
   leaf: material.physical({
     name: "tidebound lush mangrove and palm leaf",
-    color: "#3f8f4e",
-    roughness: 0.78,
+    color: "#439c4c",
+    roughness: 0.68,
     metalness: 0,
-    sheen: 0.3,
-    sheenColor: "#8ed07a",
+    sheen: 0.42,
+    sheenColor: "#a8e684",
     doubleSided: true
   }),
   wood: material.physical({
     name: "tidebound salt-worn timber",
-    color: "#8a5b38",
-    roughness: 0.74,
+    color: "#9a6842",
+    roughness: 0.62,
     metalness: 0,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.5
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 1.15
   }),
   hull: material.physical({
     name: "tidebound painted teal",
@@ -307,10 +308,10 @@ const MAT = {
     doubleSided: true
   }),
   dark: material.physical({
-    name: "tidebound charcoal hardware",
-    color: "#26343a",
-    roughness: 0.58,
-    metalness: 0.12,
+    name: "tidebound coastal basalt and hardware",
+    color: "#384952",
+    roughness: 0.66,
+    metalness: 0.08,
     doubleSided: true
   }),
   coral: material.physical({
@@ -651,7 +652,7 @@ function seabedGeometry() {
       const ripple = Math.sin((x * 0.83 + z * 0.55) * 2.2) * 0.04;
       const shallowMix = clamp(1 - depth / 3.4 + ripple, 0, 1);
       positions.push(x, seabedHeightAt(x, z), z);
-      colors.push(...mixLinearColor("#4d7a73", "#c8b382", shallowMix));
+      colors.push(...mixLinearColor("#1e6274", "#d6c89e", shallowMix));
     }
   }
 
@@ -745,7 +746,7 @@ function buildSubmergedNodes() {
     receiveShadow: true
   });
   const sandbarNodes = SANDBARS.map((ellipse, index) => geometry.custom(
-    islandGeometry(ellipse.rx, ellipse.rz, -0.24 - (index % 3) * 0.08, DEFAULT_SEED + index * 53, true),
+    islandGeometry(ellipse.rx, ellipse.rz, -0.58 - (index % 3) * 0.12, DEFAULT_SEED + index * 53, true),
     {
       name: `submerged sandbar ${index}`,
       material: MAT.terrain,
@@ -1506,9 +1507,11 @@ function buildShoreDressingNodes() {
       name: "home island understory",
       material: material.physical({
         name: "tidebound understory foliage",
-        color: "#ffffff",
-        roughness: 0.9,
-        metalness: 0
+        color: "#6ec45e",
+        roughness: 0.72,
+        metalness: 0,
+        sheen: 0.32,
+        sheenColor: "#bcf290"
       }),
       transforms: shrubs,
       castShadow: true,
@@ -2027,13 +2030,29 @@ function buildSplashVfx(index: number) {
  */
 function lagoonPostNodes(): AuraSceneNode[] {
   return [
-    // 6.0 pass 2: 1.35 -> 2.4 at a 2 m radius. Above 1 the intensity is an exponent on visibility (6.0; pass 1 was
-    // clamped to 1), so rock crevices, the undercut where each sea stack meets the water and the palm bases go deep.
-    effects.ambientOcclusion({ name: "lagoon gtao", intensity: 2.4, radius: 2, falloff: 0.6, multiBounce: true }).toJSON() as AuraSceneNode,
-    // smoothness 2: the default edge falloff (6.0 no longer darkens the centre at any smoothness).
-    effects.vignette({ name: "lagoon vignette", intensity: 0.42, smoothness: 2 }).toJSON() as AuraSceneNode
+    effects.ambientOcclusion({ name: "lagoon gtao", intensity: 1.08, radius: 1.35, falloff: 0.65, multiBounce: true }).toJSON() as AuraSceneNode,
+    effects.vignette({ name: "lagoon vignette", intensity: 0.16, smoothness: 2 }).toJSON() as AuraSceneNode
   ];
 }
+
+const AMBIENT_PALMS = [
+  { id: "ambient-palm-0", pos: [-25.4, WORLD.groundY + 2.95, -13.2] as const, yaw: 0.5, scale: 3.15, phase: 0.0 },
+  { id: "ambient-palm-1", pos: [-18.2, WORLD.groundY + 3.2, -20.6] as const, yaw: 2.1, scale: 3.4, phase: 1.4 },
+  { id: "ambient-palm-2", pos: [-13.8, WORLD.groundY + 2.85, -16.2] as const, yaw: -0.9, scale: 3.05, phase: 2.7 },
+  { id: "ambient-palm-3", pos: [-26.8, WORLD.groundY + 3.05, -20.2] as const, yaw: 1.4, scale: 3.25, phase: 4.1 }
+] as const;
+
+const AMBIENT_PELICANS = [
+  { id: "ambient-pelican-0", pos: [-4.8, 1.48, -4.1] as const, yaw: 0.8, scale: 0.45, phase: 0.2 },
+  { id: "ambient-pelican-1", pos: [-11.2, 1.48, -9.2] as const, yaw: -1.1, scale: 0.43, phase: 2.1 },
+  { id: "ambient-pelican-2", pos: [22.4, 0.72, -11.2] as const, yaw: 2.2, scale: 0.46, phase: 3.8 }
+] as const;
+
+const AMBIENT_BUOYS = [
+  { id: "ambient-buoy-0", x: 5.4, y: -0.25, z: -4.6, yaw: 0.4, phase: 0.0 },
+  { id: "ambient-buoy-1", x: 20.5, y: -0.25, z: -9.8, yaw: -0.8, phase: 1.8 },
+  { id: "ambient-buoy-2", x: 32.8, y: -0.25, z: -14.2, yaw: 1.3, phase: 3.4 }
+] as const;
 
 /** Build the complete original coastal diorama and all runtime art nodes. */
 export function buildScene(): AuraSceneSnapshot {
@@ -2043,22 +2062,25 @@ export function buildScene(): AuraSceneSnapshot {
     kind: "ocean",
     shape: { kind: "polygon", points: [[-52, -52], [68, -52], [68, 38], [-52, 38]] },
     height: 0,
-    shallowColor: "#14bfa8",
-    deepColor: "#064949",
-    scatterColor: "#0e4d45",
-    absorption: [1.05, 0.22, 0.28],
+    shallowColor: "#22dce8",
+    deepColor: "#055688",
+    scatterColor: "#0a6e98",
+    absorption: [2.1, 0.48, 0.22],
     waves: [
-      { directionDeg: 20, wavelength: 15, steepness: 0.06, speed: 0.55 },
-      { directionDeg: 75, wavelength: 8.5, steepness: 0.04, speed: 0.4 },
-      { directionDeg: 140, wavelength: 4.8, steepness: 0.025, speed: 0.3 }
+      { directionDeg: 22, wavelength: 14, steepness: 0.068, speed: 0.62 },
+      { directionDeg: 78, wavelength: 7.5, steepness: 0.048, speed: 0.52 },
+      { directionDeg: 142, wavelength: 4.2, steepness: 0.032, speed: 0.44 }
     ],
-    normalScale: 0.45,
-    normalSpeed: 0.35,
-    // 6.0: screen-space reflections on the water surface from the high tier (rocks, palms and the skiff mirror into
-    // the lagoon); the IBL sky stays the fallback below it.
+    normalScale: 0.65,
+    normalSpeed: 0.55,
+    reflectionScale: 1.08,
+    causticStrength: 0.55,
+    causticScale: 3.4,
+    // Screen-space reflections on the water surface from the high tier (rocks, palms and the skiff mirror into
+    // the lagoon); crisp daylight sky IBL stays the fallback below it.
     reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: true, high: true, ultra: true },
-    foam: { shoreDepth: 0.18, crest: 0.78 },
+    foam: { shoreDepth: 0.22, crest: 0.88 },
     underwater: true,
     caustics: true
   });
@@ -2072,20 +2094,16 @@ export function buildScene(): AuraSceneSnapshot {
   const shack = buildTackleShack();
   const birds = buildBirds();
   const meshySurroundings = [
-    model(assets.tbMeshyPelican, { name: "dock pelican 1", castShadow: true, receiveShadow: true })
-      .position(-4.8, 1.48, -4.1).rotation(0, 0.8, 0).scale(0.45),
-    model(assets.tbMeshyPelican, { name: "dock pelican 2", castShadow: true, receiveShadow: true })
-      .position(-11.2, 1.48, -9.2).rotation(0, -1.1, 0).scale(0.43),
-    model(assets.tbMeshyPelican, { name: "lagoon pelican", castShadow: true, receiveShadow: true })
-      .position(22.4, 0.72, -11.2).rotation(0, 2.2, 0).scale(0.46),
-    model(assets.tbMeshyPalm, { name: "hero palm 1", castShadow: true, receiveShadow: true })
-      .position(-25.4, WORLD.groundY + 2.95, -13.2).rotation(0, 0.5, 0).scale(3.15),
-    model(assets.tbMeshyPalm, { name: "hero palm 2", castShadow: true, receiveShadow: true })
-      .position(-18.2, WORLD.groundY + 3.2, -20.6).rotation(0, 2.1, 0).scale(3.4),
-    model(assets.tbMeshyPalm, { name: "hero palm 3", castShadow: true, receiveShadow: true })
-      .position(-13.8, WORLD.groundY + 2.85, -16.2).rotation(0, -0.9, 0).scale(3.05),
-    model(assets.tbMeshyPalm, { name: "hero palm 4", castShadow: true, receiveShadow: true })
-      .position(-26.8, WORLD.groundY + 3.05, -20.2).rotation(0, 1.4, 0).scale(3.25),
+    ...AMBIENT_PELICANS.map((p, index) =>
+      model(assets.tbMeshyPelican, { name: index < 2 ? `dock pelican ${index + 1}` : "lagoon pelican", castShadow: true, receiveShadow: true })
+        .position(p.pos[0], p.pos[1], p.pos[2]).rotation(0, p.yaw, 0).scale(p.scale)
+        .runtime({ id: p.id, mutable: true })
+    ),
+    ...AMBIENT_PALMS.map((p, index) =>
+      model(assets.tbMeshyPalm, { name: `hero palm ${index + 1}`, castShadow: true, receiveShadow: true })
+        .position(p.pos[0], p.pos[1], p.pos[2]).rotation(0, p.yaw, 0).scale(p.scale)
+        .runtime({ id: p.id, mutable: true })
+    ),
     model(assets.tbMeshyMangrove, { name: "hero mangrove 1", castShadow: true, receiveShadow: true })
       .position(11.5, 1.65, -20.8).rotation(0, 0.4, 0).scale(2.5),
     model(assets.tbMeshyMangrove, { name: "hero mangrove 2", castShadow: true, receiveShadow: true })
@@ -2098,12 +2116,17 @@ export function buildScene(): AuraSceneSnapshot {
       .position(48.2, 1.75, -25.4).rotation(0, 0.9, 0).scale(2.75),
     model(assets.tbMeshyMangrove, { name: "hero mangrove 6", castShadow: true, receiveShadow: true })
       .position(54.8, 1.65, -11.6).rotation(0, -2.1, 0).scale(2.55),
-    model(MESHY_EXTRA.tbMeshyBuoy, { name: "channel buoy 1", targetHeight: 1.75, role: "setDressing", castShadow: true, receiveShadow: true })
-      .position(5.4, -0.25, -4.6).rotation(0, 0.4, 0),
-    model(MESHY_EXTRA.tbMeshyBuoy, { name: "channel buoy 2", targetHeight: 1.75, role: "setDressing", castShadow: true, receiveShadow: true })
-      .position(20.5, -0.25, -9.8).rotation(0, -0.8, 0),
-    model(MESHY_EXTRA.tbMeshyBuoy, { name: "lagoon buoy 3", targetHeight: 1.85, role: "setDressing", castShadow: true, receiveShadow: true })
-      .position(32.8, -0.25, -14.2).rotation(0, 1.3, 0)
+    ...AMBIENT_BUOYS.map((b, index) =>
+      model(MESHY_EXTRA.tbMeshyBuoy, {
+        name: index < 2 ? `channel buoy ${index + 1}` : "lagoon buoy 3",
+        targetHeight: index === 2 ? 1.85 : 1.75,
+        role: "setDressing",
+        castShadow: true,
+        receiveShadow: true
+      })
+        .position(b.x, b.y, b.z).rotation(0, b.yaw, 0)
+        .runtime({ id: b.id, mutable: true })
+    )
   ];
 
   return scene({
@@ -2116,19 +2139,14 @@ export function buildScene(): AuraSceneSnapshot {
     })
   })
     .add(looks.preset("outdoor-day", {
-      hdri: "venice_sunset",
-      background: "#f4dcb8",
-      fog: { color: "#f4dcb8" },
-      fogDensityScale: 0.08,
-      exposureEv: -0.08,
-      // 6.0: a richer late-afternoon grade (was saturation 1.14 / contrast 1.04), exposure -0.16 -> -0.08 to hold the
-      // shallows' brightness under the SSR water, and a real bloom on the sun glints across the swell and the foam
-      // crests (was 0.08 at threshold 1.5, which never fired; 1.35 keeps the angler's white hat from flaring).
-      // 6.0 pass 2: deeper turquoise and warmer sand (saturation 1.2 -> 1.3, contrast 1.13 -> 1.22), and a bloom at
-      // the authored strength 6.0 now keeps (0.26 -> 0.6, threshold 1.35 -> 1.2) so the sun glints and foam crests halo.
-      grade: { saturation: 1.3, contrast: 1.22, temperature: 0.08 },
-      key: { color: "#ffe2b0" },
-      post: { bloom: { intensity: 0.6, threshold: 1.2, knee: 0.45, scatter: 0.66 } }
+      hdri: "outdoor-midday",
+      background: "#8ed4f2",
+      fog: { color: "#cdeaf8" },
+      fogDensityScale: 0.04,
+      exposureEv: -0.14,
+      grade: { saturation: 1.2, contrast: 1.14, temperature: 0.06 },
+      key: { color: "#fff0cc", intensity: 3.15 },
+      post: { bloom: { intensity: 0.44, threshold: 1.18, knee: 0.45, scatter: 0.62 } }
     }))
     .addMany(lagoonPostNodes())
     .addMany(submerged)
@@ -2446,26 +2464,53 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
       const starboard = sampleWater(state.boat.x - sinBoat * 0.62, state.boat.z + cosBoat * 0.62, state.time);
       const boatPitch = clamp(Math.atan2(fore - aft, 2.3), -0.14, 0.14);
       const boatRoll = clamp(Math.atan2(starboard - port, 1.24), -0.12, 0.12);
+      const idleBob = Math.sin(state.time * 2.15) * 0.018;
+      const idleRock = Math.cos(state.time * 1.65) * 0.022;
       boatWaterY = wave;
       get("boat")
         ?.setPosition(
           state.boat.x,
-          wave + 0.025 + Math.sin(state.time * 7.4) * 0.008 * Math.abs(state.boat.throttle),
+          wave + 0.03 + idleBob + Math.sin(state.time * 7.4) * 0.008 * Math.abs(state.boat.throttle),
           state.boat.z
         )
-        .setRotation(boatRoll, -boatHeading, boatPitch);
+        .setRotation(boatRoll + idleRock, -boatHeading, boatPitch + idleBob * 0.65);
+
+      // Gentle coastal ambient life from frame 1: swaying palms, breathing/looking pelicans, buoyant buoys
+      for (const palm of AMBIENT_PALMS) {
+        const swayX = Math.sin(state.time * 1.15 + palm.phase) * 0.028;
+        const swayZ = Math.cos(state.time * 0.92 + palm.phase * 1.3) * 0.024;
+        get(palm.id)?.setRotation(swayX, palm.yaw, swayZ);
+      }
+      for (const pelican of AMBIENT_PELICANS) {
+        const bob = Math.sin(state.time * 2.1 + pelican.phase) * 0.016;
+        const look = Math.sin(state.time * 0.85 + pelican.phase) * 0.14;
+        get(pelican.id)
+          ?.setPosition(pelican.pos[0], pelican.pos[1] + bob, pelican.pos[2])
+          .setRotation(Math.sin(state.time * 1.6 + pelican.phase) * 0.025, pelican.yaw + look, 0);
+      }
+      for (const buoy of AMBIENT_BUOYS) {
+        const bw = sampleWater(buoy.x, buoy.z, state.time);
+        const tiltX = Math.sin(state.time * 1.7 + buoy.phase) * 0.07;
+        const tiltZ = Math.cos(state.time * 1.35 + buoy.phase) * 0.06;
+        get(buoy.id)
+          ?.setPosition(buoy.x, buoy.y + bw, buoy.z)
+          .setRotation(tiltX, buoy.yaw + Math.sin(state.time * 0.5 + buoy.phase) * 0.08, tiltZ);
+      }
 
       const inBoat = state.mode === "boat" || state.mode === "boarding";
       const playerHeading = inBoat ? boatHeading : state.player.heading;
       const playerX = inBoat ? state.boat.x + cosBoat * 0.42 : state.player.x;
       const playerZ = inBoat ? state.boat.z + sinBoat * 0.42 : state.player.z;
-      const playerY = inBoat ? wave + 1.24 : state.player.y + 0.95;
+      const idleBreath = !inBoat && Math.hypot(state.player.vx, state.player.vz) < 0.08
+        ? Math.sin(state.time * 2.2) * 0.012
+        : 0;
+      const playerY = inBoat ? wave + 1.24 + idleBob : state.player.y + 0.95 + idleBreath;
       get("player")
         ?.setPosition(playerX, playerY, playerZ)
         .setRotation(inBoat ? boatRoll * 0.3 : 0, -playerHeading, inBoat ? boatPitch * 0.3 : 0);
       posePlayer(state, step, inBoat);
 
-      let targetRodPitch = castRodPitch(state);
+      let targetRodPitch = castRodPitch(state) + (state.phase === "free" ? Math.sin(state.time * 1.85) * 0.018 : 0);
       if (state.phase === "hooked" || state.phase === "jump" || state.phase === "landing") {
         targetRodPitch = 0.52 + clamp(state.tension, 0, 1) * 0.12 + Math.sin(state.time * 7.2) * 0.025;
       } else if (state.phase === "waiting" || state.phase === "nibble" || state.phase === "bite") {

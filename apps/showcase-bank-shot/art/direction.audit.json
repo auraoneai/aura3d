@@ -25,18 +25,18 @@
       {
         "type": "spot",
         "shadow": true,
-        "intensity": 52,
+        "intensity": 32,
         "shadowCamera": true
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 0.7
+        "intensity": 1.9
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 1.3
+        "intensity": 2.6
       }
     ],
     "hasAmbient": false,
@@ -375,6 +375,18 @@
         "practical": false
       },
       {
+        "name": "bar-shelf-strip-practical",
+        "node": "hall-bar-strip-low",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "bar-shelf-strip-practical",
+        "node": "hall-bar-strip-mid",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
         "name": "lamp-brass",
         "node": "hall-sconce-plate--1.80",
         "practical": false
@@ -387,7 +399,7 @@
       {
         "name": "sconce-bulb-practical",
         "node": "hall-sconce-bulb--1.80",
-        "emissiveIntensity": 2.6,
+        "emissiveIntensity": 3.2,
         "practical": true
       },
       {
@@ -403,7 +415,7 @@
       {
         "name": "sconce-bulb-practical",
         "node": "hall-sconce-bulb-0.70",
-        "emissiveIntensity": 2.6,
+        "emissiveIntensity": 3.2,
         "practical": true
       },
       {
@@ -419,13 +431,13 @@
       {
         "name": "lamp-diffuser-practical",
         "node": "lamp-diffuser",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 3,
         "practical": true
       },
       {
         "name": "lamp-opal-band-practical",
         "node": "lamp-glow-band",
-        "emissiveIntensity": 1.3,
+        "emissiveIntensity": 1.85,
         "practical": true
       },
       {
@@ -619,7 +631,7 @@
         "practical": false
       },
       {
-        "name": "aim-guide-mat",
+        "name": "aim-ghost-mat",
         "node": "aim-ghost",
         "practical": false
       },

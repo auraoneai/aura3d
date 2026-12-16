@@ -1,4 +1,4 @@
-/** HEATSINK — Aura3D port of the mechanics. Mounts examples/heatsink-port/ without duplicating its code. */
+/** HEATSINK (Ion Circuit) — Aura3D 6.1.4 high-craft industrial sci-fi showcase route. */
 import "../../showcase-port-shared/diag";
 import "../../showcase-port-shared/worker-lab";
-import "../../../examples/heatsink-port/main";
+import "./boot";

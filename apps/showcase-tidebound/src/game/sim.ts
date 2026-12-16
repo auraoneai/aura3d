@@ -158,8 +158,8 @@ export function createSim(seed = DEFAULT_SEED): Sim {
       inLagoon: false,
       docked: true,
       castQueued: false,
-      prompt: null,
-      objective: "Board the boat at the dock.",
+      prompt: { key: "shop", text: "E Open tide shop", urgent: false },
+      objective: "Visit the tide shop, then board your boat.",
       casts: 0,
       misses: 0,
       distanceTravelled: 0,
@@ -1133,6 +1133,7 @@ export function createSim(seed = DEFAULT_SEED): Sim {
   }
 
   reset(seed);
+  updatePromptAndObjective();
   return { state, step, reset, placeBoat, beginDemo };
 }
 

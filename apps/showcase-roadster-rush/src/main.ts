@@ -17,7 +17,6 @@ import {
   type AuraSceneNode
 } from "@aura3d/engine";
 import {
-  APEX_BLOOM,
   APEX_GOD_RAY_DENSITY,
   APEX_GRADE,
   APEX_IBL_HDRI,
@@ -340,17 +339,17 @@ function apexLookNode(): AuraSceneNode {
       sun: APEX_KEY,
       fogDensityScale: APEX_SCENE_FOG_DENSITY_SCALE,
       hdri: APEX_IBL_HDRI,
-      environmentIntensity: sunset.environmentIntensity,
+      environmentIntensity: Number((sunset.environmentIntensity * 1.05).toFixed(3)),
       environmentRotationDeg: APEX_IBL_ROTATION_DEG,
       background: APEX_PALETTE.charcoal,
-      // AO-L4 / 5.7.2: texel-locked road-ahead ortho fit + calibrated PCF softness eliminates cascade shimmer on the wet deck.
-      key: { color: sunset.sun.color, intensity: sunset.sun.intensity, shadow: { cascades: 3, maxDistance: 90, filter: "pcss", mapSize: 2048, softness: 2.0, fit: { center: [0, 0, -28], extent: [26, 16], depth: 48 } } },
+      // AO-L4 / 6.1.4: texel-locked road-ahead ortho fit + PCSS contact-hardening shadows.
+      key: { color: sunset.sun.color, intensity: sunset.sun.intensity, shadow: { cascades: 3, maxDistance: 90, filter: "pcss", mapSize: 2048, softness: 1.8, fit: { center: [0, 0, -28], extent: [26, 16], depth: 48 } } },
       // Crisp skyway fog range: 38/196 under 0.4 density scale = near 95 / far 490; colour follows time of day
       fog: { color: sunset.fog.color, near: APEX_SCENE_FOG_PRESET.near, far: APEX_SCENE_FOG_PRESET.far },
       // AO-P1: the game's own grade replaces the look's (one grade stage); the white balance follows the time of day
       grade: { contrast: APEX_GRADE.contrast, saturation: APEX_GRADE.saturation, temperature: sunset.grade.temperature, tint: sunset.grade.tint },
-      // AO-P2: racer bloom for the corona, brake bars, plumes and lamps (the look's one bloom node, retuned)
-      post: { bloom: { intensity: APEX_BLOOM.intensity, threshold: APEX_BLOOM.threshold, scatter: APEX_BLOOM.scatter } }
+      // AO-P2 / 6.1.4: HDR threshold > 1.0 so brake lights, headlights, plumes and sun corona bloom cleanly without washing sunlit vans or tarmac
+      post: { bloom: { intensity: 0.66, threshold: 1.16, scatter: 0.56 } }
     })
     .toJSON();
   const children = (look.children ?? []).map((child) => {
@@ -358,10 +357,10 @@ function apexLookNode(): AuraSceneNode {
       return { ...child, runtime: { id: KEY_LIGHT_ID } } as AuraSceneNode;
     }
     if (child.kind === "effect" && child.name === "look ambient occlusion") {
-      return { ...child, intensity: 1.15, radius: 1.1 } as AuraSceneNode;
+      return { ...child, intensity: 1.05, radius: 0.9 } as AuraSceneNode;
     }
     if (child.kind === "effect" && child.name === "look bloom") {
-      return { ...child, intensity: APEX_BLOOM.intensity, threshold: APEX_BLOOM.threshold, scatter: APEX_BLOOM.scatter, radius: 0.5, antiBlowout: true, maxIntensity: 10 } as AuraSceneNode;
+      return { ...child, intensity: 0.66, threshold: 1.16, scatter: 0.56, clampLuminance: 10 } as AuraSceneNode;
     }
     if (child.kind === "effect" && child.name === "look fog") {
       return { ...child, mode: "linear", near: Math.max(150, APEX_SCENE_FOG_PRESET.near * 1.6), far: Math.max(520, APEX_SCENE_FOG_PRESET.far), maxOpacity: 0.26, affectsBackground: false } as unknown as AuraSceneNode; // fog `mode` is AuraHeightFogSpec["mode"] (engine FogNodeOptions), not the anti-alias mode AuraEffectNode declares
@@ -408,10 +407,10 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
     .add(effects.vignette({ intensity: 0.26, smoothness: 0.6 }))
     // AO-L4: screen-space contact shadows from the sun replace the black disc under the hero (GU47 phase 4: 0.3 -> 0.7 m rays,
     // so the tyres and sills sit in the shadow instead of on it)
-    .add(effects.contactShadows({ length: 0.7, thickness: 0.08, steps: 16, intensity: 1, lights: "sun" }))
-    // 6.0 uplift: SSR is screen-wide with one roughness, so on the dry deck it mirrored the dome's sun disc into a glare
-    // column (real-GPU A/B); 0.24 -> 0.14 keeps a hint on the paint while the matte asphalt stays dry
-    .add(effects.screenSpaceReflections({ intensity: 0.14, maxDistance: 16, roughness: 0.3, thickness: 0.25 }))
+    .add(effects.contactShadows({ length: 0.75, thickness: 0.08, steps: 16, intensity: 1, lights: "sun" }))
+    // 6.1.4 per-pixel material-guided SSR: damp satin asphalt (roughness ~0.276 < 0.35) mirrors sunset sky, guardrails,
+    // traffic bodies, headlights, and crimson taillights cleanly while rough concrete barriers stay matte.
+    .add(effects.screenSpaceReflections({ intensity: 0.74, maxDistance: 60, roughness: 0.34, thickness: 0.3 }))
     // AO-P3 / AO-P4: motion blur (S7) and god rays through the haze (S4). art/post.ts switches both per tier: High and Ultra
     // only, never on a phone, and motion blur never under reduced motion. The inscatter density stays tiny: the look fog owns
     // the haze, this node only feeds the shafts (godRayDensity is decoupled from fog density, E-C EC-8).
@@ -746,7 +745,7 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
       .custom(buildCarrierRampRailSpec(), { name: "carrier-ramp-rails", material: APEX_PROCEDURAL_MATERIALS.forgedAlloyMetal(), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 2) })
       .runtime(game.runtimeNode(poolId("carrier-ramp-rails"))),
     instances
-      .custom(buildCarrierRampChevronSpec(), { name: "carrier-ramp-chevrons", material: material.emissive({ color: "#ffd28a", emissive: APEX_PALETTE.tangerine, emissiveIntensity: 1.5, practical: true }), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 3) })
+      .custom(buildCarrierRampChevronSpec(), { name: "carrier-ramp-chevrons", material: material.emissive({ color: "#ffd28a", emissive: APEX_PALETTE.tangerine, emissiveIntensity: 2.2, practical: true }), castShadow: false, transforms: parked(POOL_CAPACITY.carrier * 3) })
       .runtime(game.runtimeNode(poolId("carrier-ramp-chevrons"))),
     // GU47 phase 3 (rubric shadows: traffic read as floating): soft contact occlusion under the near traffic, the decal
     // shader's contact ellipse on its own instanced plane (+1 draw, <= TRAFFIC_CONTACT_CAPACITY live, fades by 160 m)
@@ -754,10 +753,10 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
       .plane({ name: "traffic-contact", material: material.custom(decalSpec()), castShadow: false, receiveShadow: false, transforms: parked(TRAFFIC_CONTACT_CAPACITY) })
       .runtime(game.runtimeNode(poolId("traffic-contact"))),
     instances
-      .box({ name: "traffic-brake-lights", size: [1.58, 0.16, 0.09], material: material.emissive({ color: "#ff1e27", emissive: "#ff1e27", emissiveIntensity: 3.4, practical: true }), castShadow: false, transforms: parked(BRAKE_BAR_CAPACITY) })
+      .box({ name: "traffic-brake-lights", size: [1.58, 0.16, 0.09], material: material.emissive({ color: "#ff1e27", emissive: "#ff1e27", emissiveIntensity: 4.4, practical: true }), castShadow: false, transforms: parked(BRAKE_BAR_CAPACITY) })
       .runtime(game.runtimeNode(poolId("brake-lights"))),
     instances
-      .sphere({ name: "traffic-blinkers", size: [0.28, 0.2, 0.34], material: material.emissive({ color: "#ffaa1d", emissive: "#ff9900", emissiveIntensity: 3.2, practical: true }), castShadow: false, transforms: parked(BLINKER_CAPACITY) })
+      .sphere({ name: "traffic-blinkers", size: [0.28, 0.2, 0.34], material: material.emissive({ color: "#ffaa1d", emissive: "#ff9900", emissiveIntensity: 3.8, practical: true }), castShadow: false, transforms: parked(BLINKER_CAPACITY) })
       .runtime(game.runtimeNode(poolId("blinkers")))
   ]);
 
@@ -791,7 +790,7 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
       .box({ name: "sky-fan-blades", size: [1, 1, 1], material: material.pbr({ color: "#2b2e34", metallic: 0.8, roughness: 0.35, clearcoat: 0 }), castShadow: false, receiveShadow: false, transforms: parked(SKY_FAN_BLADE_CAPACITY) })
       .runtime(game.runtimeNode(poolId("sky-fan-blades"))),
     instances
-      .torus({ name: "sky-halos", size: [1.55, 1.55, 0.075], material: material.emissive({ color: "#ff2a3c", emissive: "#ff2a3c", emissiveIntensity: 2.6, practical: true }), castShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
+      .torus({ name: "sky-halos", size: [1.55, 1.55, 0.075], material: material.emissive({ color: "#ff2a3c", emissive: "#ff2a3c", emissiveIntensity: 3.4, practical: true }), castShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
       .runtime(game.runtimeNode(poolId("sky-halos"))),
     // AO-V1: wakes drawn game-side (render/wakes.ts): the cyan twin-thruster wake of the player (world-anchored points, so it
     // streams back past the camera and bends with lane changes) and one red streak behind each drawn rival. 2 draws.
@@ -1219,7 +1218,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const blend = { transitionSeconds: 0.35 };
     keyLight?.setLight?.({ color: frame.sun.color, intensity: frame.sun.intensity, direction: [-toward[0], -toward[1], -toward[2]] }, blend);
     fillLight?.setLight?.({ color: frame.fill.color, intensity: frame.fill.intensity }, blend);
-    auraApp.lighting?.setEnvironmentIntensity?.(frame.environmentIntensity);
+    auraApp.lighting?.setEnvironmentIntensity?.(round3(Math.max(0.32, frame.environmentIntensity * 1.05)));
     // overrideSceneFog: the volumetric god-ray node would otherwise make setFog skip the look's fog node (E-B default)
     auraApp.atmosphere?.setFog?.(
       { color: frame.fog.color, near: APEX_SCENE_FOG_RANGE.near, far: APEX_SCENE_FOG_RANGE.far, maxOpacity: 0.26, affectsBackground: false },
@@ -1271,8 +1270,8 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     wetRutsHandle.setUniform?.("rutSkyColor", look.skyMid as never);
     wetRutsHandle.setUniform?.("rutSunColor", look.sunColor as never);
     wetRutsHandle.setUniform?.("rutSunDir", look.sunDir as never);
-    // 6.0 uplift: tyre-polished ruts keep a narrow sun ribbon (0.68 -> 0.3) instead of a wet-deck glare blob
-    wetRutsHandle.setUniform?.("rutSunGain", round3(0.3 * (1 - look.nightAmount * 0.72)) as never);
+    // 6.1.4 uplift: subtle tire-track sheen complementing real per-pixel SSR without blowing out sunlit lanes
+    wetRutsHandle.setUniform?.("rutSunGain", round3(0.06 * (1 - look.nightAmount * 0.72)) as never);
 
     // AO-E2: the haze floor takes the row's haze colour and window-speck strength (cool lavender haze, no red-pink floor)
     const groundHex = lerpHexColor("#14141c", "#07080d", tod);

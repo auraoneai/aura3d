@@ -36,7 +36,7 @@ export default defineArtDirection({
     key: { type: "directional", colorTemperatureK: 4800, shadow: true },
     fill: "ibl+bounce",
     practicals: 2,
-    environment: { preset: "neutral", background: "sky" },
+    environment: { preset: "outdoor", background: "sky" },
     exposureEV: 0.0
   },
   framing: { rig: "chase", subjectHeightFraction: [0.16, 0.34], fovDeg: [46, 68], mobile: "both" },

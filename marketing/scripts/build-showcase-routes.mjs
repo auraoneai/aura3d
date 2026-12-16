@@ -279,7 +279,7 @@ function writeViteConfig(tempDir) {
   const gamePackageEntry = path.join(repoRoot, "packages", "game", "src", "index.ts");
   const browserPhysicsAccessPath = path.join(repoRoot, "packages", "engine", "src", "public", "browser-physics-access.ts");
   const rapierInitOnDemandPath = path.join(repoRoot, "packages", "physics-rapier", "src", "rapierInit.ondemand.ts");
-  const leanLanesEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "feel", "bindFeelSound.ts");
+  const leanLanesEntry = path.join(repoRoot, "packages", "engine", "src", "lanes", "gameEntry.ts");
   const materialFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "material.ts");
   const materialPurePresetsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "materialPurePresets.ts");
   const instancesPureEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instances.ts");

@@ -128,10 +128,10 @@ export function baizeMaps(tileMetres = 0.5, napMetres = 0.14): { readonly color:
 }
 
 // ---- walnut ------------------------------------------------------------------------
-// Linear-light walnut tones: near-black heartwood streaks through warm chocolate to amber figure.
-const WALNUT_DARK = [0.028, 0.012, 0.006];
-const WALNUT_MID = [0.085, 0.038, 0.017];
-const WALNUT_LIGHT = [0.17, 0.08, 0.035];
+// Linear-light mahogany-walnut tones: deep heartwood streaks through rich warm mahogany to golden amber figure.
+const WALNUT_DARK = [0.048, 0.017, 0.008];
+const WALNUT_MID = [0.135, 0.052, 0.022];
+const WALNUT_LIGHT = [0.255, 0.105, 0.042];
 
 function walnutCanvas(width: number, height: number, seed: number): HTMLCanvasElement {
   const { canvas, ctx } = canvas2d(width, height);
@@ -211,7 +211,7 @@ export function floorBoardMap(repeat: readonly [number, number]): Handle | null 
         const ring = 0.5 + 0.5 * Math.sin(((local + warp) / 5.5) * Math.PI * 2);
         const seam = local < 2 || local > bw - 2 || along % (size / 2) < 2 ? 0.35 : 1;
         const t = clamp01(0.3 + ring * 0.35 + (hash(x, y, 77) - 0.5) * 0.08);
-        const c = mix([0.07, 0.042, 0.024], [0.2, 0.12, 0.065], t).map((v) => v * tone * seam);
+        const c = mix([0.095, 0.056, 0.03], [0.26, 0.155, 0.085], t).map((v) => v * tone * seam);
         const i = (y * size + x) * 4;
         img.data[i] = Math.round(clamp01(Math.pow(c[0]!, 1 / 2.2)) * 255);
         img.data[i + 1] = Math.round(clamp01(Math.pow(c[1]!, 1 / 2.2)) * 255);
@@ -240,7 +240,7 @@ export function brickMap(repeat: readonly [number, number]): Handle | null {
         const mortar = lx < 5 || ly < 5;
         const tone = 0.7 + hash(col, row, 81) * 0.45;
         const grit = fbm(x / 7, y / 7, w / 7, 83, 3);
-        const c = mortar ? [0.06, 0.05, 0.045].map((v) => v * (0.8 + grit * 0.4)) : [0.24, 0.09, 0.055].map((v) => v * tone * (0.75 + grit * 0.45));
+        const c = mortar ? [0.085, 0.072, 0.064].map((v) => v * (0.8 + grit * 0.4)) : [0.33, 0.13, 0.078].map((v) => v * tone * (0.78 + grit * 0.42));
         const i = (y * w + x) * 4;
         img.data[i] = Math.round(clamp01(Math.pow(c[0]!, 1 / 2.2)) * 255);
         img.data[i + 1] = Math.round(clamp01(Math.pow(c[1]!, 1 / 2.2)) * 255);
@@ -368,9 +368,9 @@ export function reededGlassMap(): Handle | null {
 // ---- billiard balls ------------------------------------------------------------------
 /** Standard set hues, by number (9-15 reuse 1-7 as stripes). */
 export const BALL_HUES: Readonly<Record<number, string>> = {
-  1: "#f2b705", 2: "#1747a6", 3: "#c8201e", 4: "#4b2478", 5: "#ef6a12", 6: "#0b6b37", 7: "#6c1a1d", 8: "#0b0b0d"
+  1: "#f5be0b", 2: "#164ec2", 3: "#d41e1c", 4: "#57268c", 5: "#f56c0f", 6: "#0b753b", 7: "#7e1c22", 8: "#090a0d"
 };
-export const BALL_IVORY = "#f2ead6";
+export const BALL_IVORY = "#f6efe0";
 
 /**
  * Equirectangular ball skin for the engine's uv sphere (u runs around +Y, v from pole to pole): solid or stripe body

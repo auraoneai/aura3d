@@ -55,7 +55,7 @@ export function courseLutPreset(course: CourseId): LinksLutPreset {
 export const COURSE_BROADCAST_GRADE: Readonly<Partial<Record<CourseId, { readonly vibrance: number; readonly lift: readonly [number, number, number]; readonly gain: readonly [number, number, number] }>>> = {
   // 6.0 pass 2: the cool lift (+0.01 blue in the shadows) pushed the shaded side of every blade teal; a neutral-warm lift
   // and a greener gain keep the cold-sunrise sky while the turf reads green and sunlit.
-  stAuroras: { vibrance: 0.32, lift: [-0.006, 0.002, -0.008], gain: [1.08, 1.08, 0.95] }
+  stAuroras: { vibrance: 0.34, lift: [0.0, 0.004, -0.004], gain: [1.06, 1.08, 0.96] }
 };
 
 /** 5.7.2 stylized sky-gradient backdrop spec for flat-horizon courses (`captureEnvironment: false, affectsFog: true`). */
@@ -66,6 +66,7 @@ export interface LinksSkyGradientSpec {
   readonly ground: string;
   readonly zenithBlend: readonly [number, number];
   readonly haze: { readonly color: string; readonly intensity: number; readonly falloff: number };
+  readonly clouds?: { readonly coverage: number; readonly speed: number; readonly color: string };
   readonly sun?: {
     readonly azimuthDeg: number;
     readonly elevationDeg: number;
@@ -79,22 +80,20 @@ export interface LinksSkyGradientSpec {
 
 export const COURSE_SKY_GRADIENTS: Readonly<Partial<Record<CourseId, LinksSkyGradientSpec>>> = {
   stAuroras: {
-    zenith: "#2c5f9a",
-    mid: { color: "#7fa9cf", blend: [0.02, 0.24] },
-    // 6.0 uplift: a clear cold-blue horizon (was near-white #d6dde2) and half the haze (0.34 -> 0.14), so the sky stops
-    // reading as overcast; a warm sunrise glow lobe and a hotter disc (1.6 -> 4) for the bloom to catch
-    // round 3: the gradient is now the visible sky (HDRI not drawn): cool blue zenith to a warm peach horizon band
-    horizon: "#f0c9a0",
-    ground: "#5c7065",
-    zenithBlend: [0.2, 0.72],
-    haze: { color: "#f2d2b0", intensity: 0.16, falloff: 7.2 },
+    zenith: "#104db2",
+    mid: { color: "#3688e4", blend: [0.01, 0.11] },
+    horizon: "#a4d8fa",
+    ground: "#456842",
+    zenithBlend: [0.1, 0.42],
+    haze: { color: "#ffe4b8", intensity: 0.2, falloff: 16.0 },
+    clouds: { coverage: 0.34, speed: 0.32, color: "#fff8eb" },
     sun: {
       azimuthDeg: COURSE_LOOKS.stAuroras.sun.azimuthDeg,
       elevationDeg: COURSE_LOOKS.stAuroras.sun.elevationDeg,
-      color: "#ffd6a8",
-      glow: [{ exponent: 22, intensity: 0.8 }, { exponent: 4, intensity: 0.3 }],
-      discIntensity: 4,
-      discSoftness: 0.45
+      color: "#ffe49e",
+      glow: [{ exponent: 18, intensity: 0.85 }, { exponent: 4, intensity: 0.32 }],
+      discIntensity: 4.5,
+      discSoftness: 0.42
     }
   },
   neonBay: {
@@ -276,7 +275,7 @@ export function buildCourseRig(course: CourseSpec, hole: HoleSpec, terrain: Hole
   // feet, the bag, the cart and the tree bases ground on the turf. Kept below 1.4 because the tree GLBs carry baked AO.
   nodes.push(effects.contactShadows({ intensity: contactShadowIntensity(course), length: 0.45, steps: 16, lights: "sun" }).toJSON());
   if (tier === "high") {
-    nodes.push(effects.ambientOcclusion({ name: "course ambient occlusion", intensity: 1.15, radius: 1.0 }).toJSON());
+    nodes.push(effects.ambientOcclusion({ name: "course ambient occlusion", intensity: 0.94, radius: 0.92, multiBounce: true }).toJSON());
   }
 
   const broadcast = COURSE_BROADCAST_GRADE[course.id];
@@ -351,6 +350,7 @@ export function buildCourseRig(course: CourseSpec, hole: HoleSpec, terrain: Hole
         ground: skySpec.ground,
         zenithBlend: skySpec.zenithBlend,
         haze: skySpec.haze,
+        ...(skySpec.clouds ? { clouds: skySpec.clouds } : {}),
         ...(skySpec.sun ? { sun: skySpec.sun } : {}),
         ...(skySpec.stars ? { stars: skySpec.stars } : {}),
         dither: true,

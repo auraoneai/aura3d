@@ -109,15 +109,20 @@ export interface IdolFighterNodeOptions {
   /** Fresnel rim in the fighter's accent colour (IC47-M2 surface extras). */
   readonly rim?: { readonly color: string; readonly power: number; readonly intensity: number };
   readonly clearcoat?: { readonly clearcoat: number; readonly clearcoatRoughness: number };
+  readonly metalPbr?: { readonly metallic: number; readonly roughness: number; readonly envMapIntensity: number };
   readonly runtimeTags: readonly string[];
 }
+
+const WEAPON_STEEL_OVERRIDES = [
+  { target: "*", metallic: 0.92, roughness: 0.2, clearcoat: 0.65, clearcoatRoughness: 0.12, envMapIntensity: 1.35 }
+] as const;
 
 /** The Idol fighter node, or undefined when its model or rig data is not available. */
 export function buildIdolFighterNode(o: IdolFighterNodeOptions) {
   const rig = idolFighterRig(o.fighter, o.side);
   if (!rig) return undefined;
-  const overrides = o.tint || o.rim || o.clearcoat
-    ? [{ target: "*", ...(o.tint ? { color: o.tint, colorMode: "multiply" as const } : {}), ...(o.rim ? { rim: o.rim } : {}), ...(o.clearcoat ?? {}) }]
+  const overrides = o.tint || o.rim || o.clearcoat || o.metalPbr
+    ? [{ target: "*", ...(o.tint ? { color: o.tint, colorMode: "multiply" as const } : {}), ...(o.rim ? { rim: o.rim } : {}), ...(o.clearcoat ?? {}), ...(o.metalPbr ?? {}) }]
     : undefined;
   const children: AuraSceneNode[] = [
     // Rigged Idol GLBs are stored at unit height (skinning stays unscaled); the node applies the fighter-size scale.
@@ -129,7 +134,7 @@ export function buildIdolFighterNode(o: IdolFighterNodeOptions) {
     if (!asset) return;
     children.push(
       group(`${o.label} idol prop ${i}`, [
-        model(asset, { name: `${o.label} ${prop.key}`, scaleMode: "world", castShadow: true, receiveShadow: true })
+        model(asset, { name: `${o.label} ${prop.key}`, scaleMode: "world", castShadow: true, receiveShadow: true, materialOverrides: WEAPON_STEEL_OVERRIDES })
           .position(...heldPropPlacement(prop).position)
           .rotate(...heldPropPlacement(prop).rotation) as unknown as AuraSceneNode
       ]).runtime(game.runtimeNode(idolPropId(o.nodeId, i), { tags: ["fighter", "idol-prop", o.fighter] })) as unknown as AuraSceneNode
