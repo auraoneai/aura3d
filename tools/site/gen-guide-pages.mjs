@@ -25,6 +25,7 @@ const formatIsoDate = (iso) => {
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 };
 const esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const internalRel = (href) => (!/^https?:\/\//i.test(href) && (href.includes("?") || /\.glb(?:[?#]|$)/i.test(href)) ? ' rel="nofollow"' : "");
 // Body copy is authored HTML; tokens keep counts and versions sourced (check-game-count.mjs, check-version.mjs).
 const fill = (s) => String(s).replaceAll("{{VERSION}}", version).replaceAll("{{GAME_COUNT}}", String(inventory.liveGameCount));
 const plain = (s) => fill(s).replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
@@ -55,7 +56,7 @@ function section(block) {
     return `<figure class="doc-figure"><svg viewBox="0 0 ${width} 106" role="img" aria-label="${esc(block.caption)}"><g fill="none" stroke="currentColor" stroke-width="1.5">${boxes}</g></svg><figcaption>${fill(block.caption)}</figcaption></figure>`;
   }
   if (block.type === "code") return `<pre class="code" tabindex="0"><code>${esc(fill(block.code))}</code></pre>`;
-  if (block.type === "cta") return `<div class="doc-mid-cta"><p>${fill(block.text)}</p><a href="${esc(block.href)}" data-cta="${esc(block.cta)}">${esc(block.label)}</a></div>`;
+  if (block.type === "cta") return `<div class="doc-mid-cta"><p>${fill(block.text)}</p><a href="${esc(block.href)}"${internalRel(block.href)} data-cta="${esc(block.cta)}">${esc(block.label)}</a></div>`;
   if (block.type === "list") return `<${block.ordered ? "ol" : "ul"}>${block.items.map((i) => `<li>${fill(i)}</li>`).join("")}</${block.ordered ? "ol" : "ul"}>`;
   return `<p>${fill(block.html)}</p>`;
 }
@@ -136,7 +137,7 @@ function render(page) {
       <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
       <h1>${esc(page.h1)}</h1>
       <p class="hero-lede">${fill(page.lede)}</p>
-      <div class="hero-cta"><a class="btn btn-primary" href="${esc(conv.heroPrimary.href)}" ${dataAttrs(conv.heroPrimary.cta)}>${esc(conv.heroPrimary.label)}</a><a class="btn btn-ghost" href="/apps/showcase-index/" ${dataAttrs(`${page.slug}-hero-games`)}>Play the games</a></div>
+      <div class="hero-cta"><a class="btn btn-primary" href="${esc(conv.heroPrimary.href)}"${internalRel(conv.heroPrimary.href)} ${dataAttrs(conv.heroPrimary.cta)}>${esc(conv.heroPrimary.label)}</a><a class="btn btn-ghost" href="/apps/showcase-index/" ${dataAttrs(`${page.slug}-hero-games`)}>Play the games</a></div>
       <p class="doc-updated">Updated <time datetime="${page.updated}">${page.updatedLabel}</time> · Aura3D ${version}</p>
     </div>
     <aside class="doc-hero-panel">
@@ -154,8 +155,8 @@ ${page.sections.map((s) => `      <h2 id="${s.id}">${esc(s.heading)}</h2>\n     
       <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
         <div class="faq-list">${page.faq.map(([q, a]) => `<div class="faq-item"><h3>${fill(q)}</h3><p>${fill(a)}</p></div>`).join("")}</div>
       </section>
-      <div class="doc-cta-band"><div><h2>${esc(conv.headline)}</h2><p>${esc(conv.body)}</p></div><div class="hero-cta"><a class="btn" href="${esc(conv.primary.href)}" ${dataAttrs(conv.primary.cta)}>${esc(conv.primary.label)}</a><a class="btn btn-ghost" href="${esc(conv.secondary.href)}" ${dataAttrs(conv.secondary.cta)}>${esc(conv.secondary.label)}</a></div></div>
-      <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="${esc(conv.toolkit.href)}" ${dataAttrs(conv.toolkit.cta)}>${esc(conv.toolkit.label)}</a><a href="${esc(conv.github.href)}" target="_blank" rel="noopener" ${dataAttrs(conv.github.cta)}>${esc(conv.github.label)}</a><a href="${esc(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" ${dataAttrs(conv.enterpriseInquiry.cta)}>${esc(conv.enterpriseInquiry.label)}</a></div></div>
+      <div class="doc-cta-band"><div><h2>${esc(conv.headline)}</h2><p>${esc(conv.body)}</p></div><div class="hero-cta"><a class="btn" href="${esc(conv.primary.href)}"${internalRel(conv.primary.href)} ${dataAttrs(conv.primary.cta)}>${esc(conv.primary.label)}</a><a class="btn btn-ghost" href="${esc(conv.secondary.href)}"${internalRel(conv.secondary.href)} ${dataAttrs(conv.secondary.cta)}>${esc(conv.secondary.label)}</a></div></div>
+      <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="${esc(conv.toolkit.href)}"${internalRel(conv.toolkit.href)} ${dataAttrs(conv.toolkit.cta)}>${esc(conv.toolkit.label)}</a><a href="${esc(conv.github.href)}" target="_blank" rel="noopener" ${dataAttrs(conv.github.cta)}>${esc(conv.github.label)}</a><a href="${esc(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" ${dataAttrs(conv.enterpriseInquiry.cta)}>${esc(conv.enterpriseInquiry.label)}</a></div></div>
       <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul>${page.sources.map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ul></section>
       <aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the Author &amp; Publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside>
       <div class="guide-related">${related}</div>
@@ -164,8 +165,8 @@ ${page.sections.map((s) => `      <h2 id="${s.id}">${esc(s.heading)}</h2>\n     
       <h2>Try Aura3D</h2>
       <p>${esc(page.asideText)}</p>
       <pre><code>${esc(fill(page.command))}</code></pre>
-      <a class="btn btn-primary" href="${esc(conv.sidebarPrimary.href)}" ${dataAttrs(conv.sidebarPrimary.cta)}>${esc(conv.sidebarPrimary.label)}</a>
-      <a class="btn btn-ghost" href="${esc(conv.toolkit.href)}" ${dataAttrs(`${page.slug}-sidebar-toolkit`)}>${esc(conv.toolkit.label)}</a>
+      <a class="btn btn-primary" href="${esc(conv.sidebarPrimary.href)}"${internalRel(conv.sidebarPrimary.href)} ${dataAttrs(conv.sidebarPrimary.cta)}>${esc(conv.sidebarPrimary.label)}</a>
+      <a class="btn btn-ghost" href="${esc(conv.toolkit.href)}"${internalRel(conv.toolkit.href)} ${dataAttrs(`${page.slug}-sidebar-toolkit`)}>${esc(conv.toolkit.label)}</a>
     </aside>
   </div>
 </div></section>

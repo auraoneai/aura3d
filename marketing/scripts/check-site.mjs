@@ -93,6 +93,44 @@ for (const file of htmlFiles) {
   }
 }
 
+// SEO crawl-budget guard: internal parameterized links (?...) and raw .glb links must carry rel="nofollow".
+{
+  const origin = "https://aura3d.auraone.ai";
+  const auditFiles = [
+    ...htmlFiles,
+    ...readdirSync(resolve(marketingDir, "public", "games"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => resolve(marketingDir, "public", "games", entry.name, "index.html"))
+      .filter(visibleFiles),
+    resolve(repoRoot, "apps", "showcase-index", "index.html"),
+    ...gameCatalog.games.map((game) => resolve(repoRoot, "apps", game.appFolder, "index.html")).filter(visibleFiles),
+    ...["vesper-gt", "ember-courier", "relay-workcell"].map((slug) => resolve(repoRoot, "apps", slug, "index.html")).filter(visibleFiles),
+  ];
+  for (const file of new Set(auditFiles)) {
+    if (!visibleFiles(file)) continue;
+    const html = readFileSync(file, "utf8");
+    for (const match of html.matchAll(/<a\b[^>]*>/gi)) {
+      const tag = match[0];
+      const href = /\bhref=["']([^"']*)["']/i.exec(tag)?.[1] ?? "";
+      if (!href || href.startsWith("#") || /^(?:mailto|tel|javascript):/i.test(href)) continue;
+      let parsed;
+      try {
+        parsed = new URL(href, `${origin}/`);
+      } catch {
+        continue;
+      }
+      if (parsed.origin !== origin) continue;
+      const needsNofollow = parsed.search.length > 0 || parsed.pathname.toLowerCase().endsWith(".glb");
+      if (!needsNofollow) continue;
+      const rel = /\brel=["']([^"']*)["']/i.exec(tag)?.[1] ?? "";
+      const relTokens = rel.toLowerCase().split(/\s+/).filter(Boolean);
+      if (!relTokens.includes("nofollow")) {
+        failures.push(`${file.replace(`${repoRoot}/`, "")}: internal parameterized or .glb link missing rel="nofollow": ${href}`);
+      }
+    }
+  }
+}
+
 const home = readFileSync(resolve(marketingDir, "index.html"), "utf8");
 for (const [property, expectedWidth, expectedHeight] of [
   ["og:image", 1200, 630],

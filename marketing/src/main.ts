@@ -153,7 +153,14 @@ function playDemo(stage: HTMLElement, defaultsOff = false): void {
     toggleBtn.textContent = defaultsOff ? "Defaults: OFF (?aura3d-defaults=off)" : "Defaults: ON";
   }
   const openLink = stage.querySelector<HTMLAnchorElement>("[data-demo-open]");
-  if (openLink) openLink.href = defaultsOff ? `${route}${route.includes("?") ? "&" : "?"}aura3d-defaults=off` : route;
+  if (openLink) {
+    openLink.href = defaultsOff ? `${route}${route.includes("?") ? "&" : "?"}aura3d-defaults=off` : route;
+    const relTokens = new Set((openLink.getAttribute("rel") ?? "").split(/\s+/).filter(Boolean));
+    if (defaultsOff || openLink.href.includes("?")) relTokens.add("nofollow");
+    else relTokens.delete("nofollow");
+    if (relTokens.size > 0) openLink.rel = [...relTokens].join(" ");
+    else openLink.removeAttribute("rel");
+  }
   activeDemo = stage;
 
   track("cta_play_game", {

@@ -4537,7 +4537,7 @@
         },
         {
           "path": "examples/ninja-runner-port/index.html",
-          "sha256": "0a722156bb041078b8fa0b62e4c0cd21d05dc754c1a8ff84b0722ee495a51100"
+          "sha256": "6b65a657f164b3340858e28b2fde2551af8f433050a4710e3472cad8c438af14"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -4621,7 +4621,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-ninja-runner-port/index.html",
-          "sha256": "0bd80a16783d64c9947c212fc0b9e2ffadec0730cdf708bfa7b4ad769f5636d1"
+          "sha256": "f377608ede3d9339ee0dd25a2c733a932c4e5a5211b1b92b76d21e905dd8efe2"
         },
         {
           "path": "examples/ninja-runner-port/main.ts",
@@ -4665,7 +4665,7 @@
         },
         {
           "path": "examples/ninja-runner-port/index.html",
-          "sha256": "0a722156bb041078b8fa0b62e4c0cd21d05dc754c1a8ff84b0722ee495a51100"
+          "sha256": "6b65a657f164b3340858e28b2fde2551af8f433050a4710e3472cad8c438af14"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",

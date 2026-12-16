@@ -270,6 +270,27 @@ async function run() {
       }
     }
 
+    // Crawl-budget guard: internal parameterized links (?...) and raw .glb download links must carry rel="nofollow".
+    for (const aMatch of html.matchAll(/<a\b[^>]*>/gi)) {
+      const tag = aMatch[0];
+      const href = /\bhref=["']([^"']*)["']/i.exec(tag)?.[1] ?? "";
+      if (!href || href.startsWith("#") || /^(?:mailto|tel|javascript):/i.test(href)) continue;
+      let parsed;
+      try {
+        parsed = new URL(href, canonicalUrl);
+      } catch {
+        continue;
+      }
+      if (parsed.origin !== CANONICAL_ORIGIN) continue;
+      const needsNofollow = parsed.search.length > 0 || parsed.pathname.toLowerCase().endsWith(".glb");
+      if (!needsNofollow) continue;
+      const rel = /\brel=["']([^"']*)["']/i.exec(tag)?.[1] ?? "";
+      const relTokens = rel.toLowerCase().split(/\s+/).filter(Boolean);
+      if (!relTokens.includes("nofollow")) {
+        routeFails.push(`internal parameterized or .glb link missing rel="nofollow": ${href}`);
+      }
+    }
+
     // JSON-LD parsing, XSS check, @id collision check, BreadcrumbList & FAQPage parity
     const ldScripts = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     if (ldScripts.length === 0) routeFails.push("missing JSON-LD");
