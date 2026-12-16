@@ -313,20 +313,23 @@ export const ISLAND_INSTANCED_FRAGMENT_WGSL = stage([MATH, CLOUD_NOISE, ATMOSPHE
   let tuft = cfbm3(vWorld.xz * 0.042 + vec2<f32>(aura.u_cloudTime * 0.018, -aura.u_cloudTime * 0.009));
   let Ns = normalize(N + vec3<f32>(tuft - 0.5, 0.18 * tuft, 0.5 - tuft) * 0.38);
   let facing = clamp(abs(dot(Ns, V)), 0.0, 1.0);
-  let optDepth = mix(0.32, 1.85, facing) * (0.76 + 0.34 * tuft);
-  let beer = exp(-optDepth * 0.82);
-  let powder = 1.0 - exp(-optDepth * 2.15);
-  let beerPowder = 2.0 * beer * powder;
+  let optDepth = mix(0.32, 1.95, facing) * (0.74 + 0.36 * tuft);
+  let beerMs = exp(-optDepth * 0.82) + 0.36 * exp(-optDepth * 0.28);
+  let powder = 1.0 - 0.82 * exp(-optDepth * 2.25);
+  let beerPowder = 1.65 * beerMs * powder;
   let cosTheta = clamp(dot(-V, L), -1.0, 1.0);
-  let g = 0.62;
-  let hg = (1.0 - g * g) / (4.0 * 3.14159265 * a3dPow(max(1.0 + g * g - 2.0 * g * cosTheta, 0.04), 1.5));
+  let gF = 0.76;
+  let gB = -0.24;
+  let hgF = (1.0 - gF * gF) / (12.5663706 * a3dPow(max(1.0 + gF * gF - 2.0 * gF * cosTheta, 0.04), 1.5));
+  let hgB = (1.0 - gB * gB) / (12.5663706 * a3dPow(max(1.0 + gB * gB - 2.0 * gB * cosTheta, 0.04), 1.5));
+  let hg = mix(hgB, hgF, 0.72);
   let crown = smoothstep(-0.52, 0.72, Ns.y + (tuft - 0.5) * 0.35);
   let sunWrap = clamp(dot(Ns, L) * 0.5 + 0.5, 0.0, 1.0);
-  let lit = clamp(crown * (0.38 + 0.62 * sunWrap) * (0.78 + 0.36 * tuft), 0.0, 1.0);
-  var body = mix(aura.u_islandDark * 0.88, aura.u_cloudMid, smoothstep(0.06, 0.64, lit));
-  body = mix(body, aura.u_islandLit, smoothstep(0.45, 0.96, lit));
-  let rim = a3dPow(1.0 - facing, 2.1);
-  let silver = aura.u_islandSunColor * (min(hg, 2.6) * 0.34 + beerPowder * rim * 0.62) * (0.35 + 0.65 * sunWrap);
+  let lit = clamp(crown * (0.36 + 0.64 * sunWrap) * (0.78 + 0.36 * tuft), 0.0, 1.0);
+  var body = mix(aura.u_islandDark * 0.84, aura.u_cloudMid, smoothstep(0.06, 0.64, lit));
+  body = mix(body, aura.u_islandLit, smoothstep(0.42, 0.94, lit));
+  let rim = a3dPow(1.0 - facing, 2.0);
+  let silver = aura.u_islandSunColor * (min(hg, 3.0) * 0.38 + beerPowder * rim * 0.68) * (0.35 + 0.65 * sunWrap);
   let bounce = mix(aura.u_islandFogColor, aura.u_islandSunColor, 0.32) * smoothstep(0.25, -0.75, Ns.y) * 0.24;
   let col = body + silver + bounce;
   let fog = clamp(max(fogAmount(dist * 0.88), vTint.r * 0.65), 0.0, 0.94);
@@ -622,12 +625,25 @@ fn skyAt(dy: f32) -> vec3<f32> {
   if (b < 0.46) { return mix(aura.u_skyLo, aura.u_skyMid, smoothstep(0.02, 0.48, b)); }
   return mix(aura.u_skyMid, aura.u_skyHi, smoothstep(0.46, 0.94, b));
 }
+fn skyHg(c: f32, g: f32) -> f32 {
+  let g2 = g * g;
+  let d = max(0.04, 1.0 + g2 - 2.0 * g * c);
+  return (1.0 - g2) / (12.5663706 * d * sqrt(d));
+}
 fn scriptSky(dir: vec3<f32>, sd: f32) -> vec3<f32> {
   let dy = max(dir.y, 0.0);
+  let cosSun = clamp(dot(dir, aura.u_lookSunDir), -1.0, 1.0);
   var col = mix(aura.u_skyLo, aura.u_skyMid, smoothstep(0.0, 0.28, dy));
   col = mix(col, aura.u_skyHi, smoothstep(0.18, 0.85, dy));
+  let airmass = exp(-dy * 5.8);
   let bandW = exp(-dy * 9.0);
+  let miePhase = mix(skyHg(cosSun, -0.24), skyHg(cosSun, 0.78), 0.72);
   col = mix(col, aura.u_skyBand, bandW * (0.35 + 0.65 * a3dPow(sd, 3.0)));
+  col = col + aura.u_skyBand * min(miePhase, 3.2) * 0.14 * (0.3 + 0.7 * airmass) * (1.0 - 0.8 * aura.u_skyMoon);
+  let cuv = dir.xz / (dy + 0.24) * vec2<f32>(0.55, 1.35) + vec2<f32>(aura.u_skyTime * 0.0025, -aura.u_skyTime * 0.0012);
+  let cirrus = smoothstep(0.54, 0.86, cfbm3(cuv * 2.4)) * smoothstep(0.06, 0.28, dy) * (1.0 - smoothstep(0.62, 0.92, dy));
+  let cirrusCol = mix(aura.u_cloudMid, aura.u_cloudLit, 0.45 + 0.55 * a3dPow(sd, 2.0)) + aura.u_skySunDisc * min(miePhase, 2.5) * 0.18 * (1.0 - aura.u_skyMoon);
+  col = mix(col, cirrusCol, cirrus * 0.24 * (1.0 - 0.72 * aura.u_skyMoon));
   let disc = smoothstep(0.99955, 0.99975, sd);
   let corona = a3dPow(sd, 90.0) * 0.9 + a3dPow(sd, 12.0) * 0.25;
   let maria = 0.82 + 0.18 * cn(dir.xy * 900.0);
@@ -668,7 +684,11 @@ fn scriptSky(dir: vec3<f32>, sd: f32) -> vec3<f32> {
     } else {
       tA = min(tA, tB);
       let dt = (tB - tA) / 22.0;
-      var t = tA + dt * (0.15 + 0.85 * ch(dir.xz * 1371.7 + vec2<f32>(dir.y * 91.3)));
+      let ign = fract(52.9829189 * fract(dot(fragCoord.xy, vec2<f32>(0.06711056, 0.00583715))));
+      let origJitter = 0.15 + 0.85 * ch(dir.xz * 1371.7 + vec2<f32>(dir.y * 91.3));
+      var t = tA + dt * mix(origJitter, ign, aura.u_lookMode);
+      let cosCloudSun = clamp(dot(dir, SUN_DIR), -1.0, 1.0);
+      let cloudPhase = mix(skyHg(cosCloudSun, -0.25), skyHg(cosCloudSun, 0.76), 0.72);
       var acc = vec3<f32>(0.0);
       var trans = 1.0;
       var tFirst = tB;
@@ -685,9 +705,16 @@ fn scriptSky(dir: vec3<f32>, sd: f32) -> vec3<f32> {
           var lit = (1.0 - occl) * (0.35 + 0.65 * smoothstep(0.0, 0.8, 1.0 - depth01));
           let fine = cn(p.xz * 0.05) * 0.6 + cn(p.xz * 0.15) * 0.4;
           lit = lit * (0.7 + 0.6 * fine);
-          lit = lit * (1.0 + aura.u_lookMode * 0.6 * a3dPow(sd, 6.0));
-          var sc = mix(under, aura.u_cloudMid, 0.1 + 0.9 * clamp(lit, 0.0, 1.0));
-          sc = mix(sc, aura.u_cloudLit, clamp(lit, 0.0, 1.0) * clamp(lit, 0.0, 1.0) * mix(0.55, 0.8, aura.u_lookMode));
+          let spFar = p + SUN_DIR * 72.0;
+          let occlFar = clamp((deckTop(spFar.xz) - (spFar.y - aura.u_deckBase)) / 20.0, 0.0, 1.0);
+          let sunTau = (occl * 0.65 + occlFar * 0.35) * 1.9 + depth01 * 0.85;
+          let beerMs = exp(-sunTau * 0.85) + 0.36 * exp(-sunTau * 0.28);
+          let powder = 1.0 - 0.72 * exp(-sunTau * 2.2);
+          let scriptLit = clamp(lit * 0.62 + beerMs * powder * (0.42 + 0.35 * min(cloudPhase, 2.8)) * (0.75 + 0.5 * fine), 0.0, 1.45);
+          let finalLit = mix(lit, scriptLit * (1.0 + 0.48 * a3dPow(sd, 5.0)), aura.u_lookMode);
+          var sc = mix(under, aura.u_cloudMid, 0.1 + 0.9 * clamp(finalLit, 0.0, 1.0));
+          sc = mix(sc, aura.u_cloudLit, clamp(finalLit, 0.0, 1.0) * clamp(finalLit, 0.0, 1.0) * mix(0.55, 0.84, aura.u_lookMode));
+          sc = sc + aura.u_skySunDisc * aura.u_lookMode * beerMs * min(cloudPhase, 2.6) * (1.0 - depth01) * 0.16 * (1.0 - 0.65 * aura.u_skyMoon);
           acc = acc + trans * a * sc;
           if (trans > 0.5 && trans * (1.0 - a) <= 0.5) { tFirst = t; }
           trans = trans * (1.0 - a);

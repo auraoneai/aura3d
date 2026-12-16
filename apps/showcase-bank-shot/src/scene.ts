@@ -540,16 +540,18 @@ export function buildBankScene(hdriUrl: string) {
     lights.point({ name: "scoreboard wall sconce", color: "#ff9e44", intensity: 2.6, distance: 9.0, position: [-1.4, boardY + 0.55, BACK_Z + 0.65], shadow: false }).toJSON()
   );
 
-  // Subtle warm club atmosphere + Aura3D 6.1.4 WebGPU post stack: tight table GTAO, contact shadows, crisp SSR on
-  // lacquered mahogany rails / brass castings / mirror-gloss phenolic balls, warm HDR bloom on lamp/sconce/bar accents,
-  // rich tungsten grade, and gentle edge vignette.
+  // Subtle warm club atmosphere + Aura3D 6.3.0 WebGPU post stack: thin-geometry-safe table contact AO
+  // (finite thickness keeps cue shaft & ball silhouettes halo-free), warm felt/tungsten indirect bounce,
+  // contact shadows, crisp SSR on lacquered mahogany rails / brass castings / mirror-gloss phenolic balls,
+  // glare-controlled HDR bloom, rich tungsten grade with cool-shadow / warm-highlight separation, and vignette.
   nodes.push(
     effects.fog({ name: "hall smoke", mode: "exp2", color: "#140c07", density: 0.038 } as never).toJSON(),
-    effects.ambientOcclusion({ name: "table gtao", intensity: 1.35, radius: 0.16, falloff: 0.58, multiBounce: true }).toJSON(),
+    effects.ambientOcclusion({ name: "table gtao", intensity: 1.55, radius: 0.18, thickness: 0.09, falloff: 0.55, multiBounce: true }).toJSON(),
+    effects.indirectLight({ name: "felt tungsten bounce", radius: 1.4, intensity: 0.28, depthCutoff: 0.06, diffuseColor: "#ffdcb0", probeColor: "#261b12" }).toJSON(),
     effects.contactShadows({ length: 0.12, thickness: 0.018, steps: 16, intensity: 1, lights: "shadowed" }).toJSON(),
     effects.screenSpaceReflections({ name: "lacquer and resin reflections", intensity: 1.0, roughness: 0.22, maxDistance: 4.8, thickness: 0.045 }).toJSON(),
-    effects.cinematicBloom({ threshold: 1.02, intensity: 0.48, maxIntensity: 0.72, radius: 0.5, color: "#ffca7a", antiBlowout: true }).toJSON(),
-    effects.colorGrade({ name: "tungsten hall grade", contrast: 1.14, saturation: 1.16, vibrance: 0.24, temperature: 0.06, gain: [1.04, 1.01, 0.96] }).toJSON(),
+    effects.cinematicBloom({ threshold: 1.08, knee: 0.36, clampLuminance: 6.0, intensity: 0.44, maxIntensity: 0.72, radius: 0.48, color: "#ffca7a", antiBlowout: true }).toJSON(),
+    effects.colorGrade({ name: "tungsten hall grade", contrast: 1.15, saturation: 1.15, vibrance: 0.22, temperature: 0.06, shadows: [0.97, 0.98, 1.02], highlights: [1.03, 1.0, 0.96], gain: [1.04, 1.01, 0.96] }).toJSON(),
     effects.vignette({ name: "hall vignette", intensity: 0.24, smoothness: 2.2 }).toJSON()
   );
 

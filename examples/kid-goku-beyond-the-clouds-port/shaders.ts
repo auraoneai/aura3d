@@ -82,22 +82,47 @@ const float TOWER_C[8] = float[8](-0.62, 0.06, 0.66, 1.45, 2.15, 2.85, -1.6, -2.
 const float TOWER_W[8] = float[8](0.2, 0.3, 0.2, 0.17, 0.22, 0.16, 0.2, 0.18);
 const float TOWER_TOP[8] = float[8](0.3, 0.42, 0.3, 0.24, 0.3, 0.2, 0.27, 0.22);
 vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+float stormHg(float c, float g) {
+  float g2 = g * g;
+  float denom = max(0.04, 1.0 + g2 - 2.0 * g * c);
+  return (1.0 - g2) / (12.5663706 * denom * sqrt(denom));
+}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
+  /* Hillaire-inspired multi-scattering sky depth: ozone zenith contrast + Rayleigh/Mie horizon warmth */
   vec3 col = mix(skyHorizon, skyMid, smoothstep(0.0, 0.3, h));
   col = mix(col, skyTop, smoothstep(0.2, 0.8, h));
-  float sd = max(dot(d, sunDir), 0.0);
-  col += sunTint * (pow(sd, 6.0) * 0.2 + pow(sd, 48.0) * 0.4) + vec3(1.0, 0.95, 0.82) * smoothstep(0.9993, 0.9998, sd) * 2.5;
-  /* fair-weather cumulus, thinner than the midday sky */
+  float airmass = exp(-max(h, 0.0) * 5.2);
+  float cosSun = clamp(dot(d, sunDir), -1.0, 1.0);
+  float sd = max(cosSun, 0.0);
+  float miePhase = mix(stormHg(cosSun, -0.26), stormHg(cosSun, 0.78), 0.72);
+  vec3 rayleighOzone = mix(vec3(1.0), vec3(0.92, 0.96, 1.08), smoothstep(0.28, 0.88, h));
+  col *= rayleighOzone;
+  col += sunTint * (min(miePhase, 3.2) * 0.16 * (0.35 + 0.65 * airmass) + pow(sd, 6.0) * 0.22 + pow(sd, 48.0) * 0.42);
+  col += vec3(1.0, 0.95, 0.82) * smoothstep(0.9993, 0.9998, sd) * 2.5;
+  /* fair-weather volumetric cumulus with 2-tap Beer-Powder optical depth & dual-lobe HG silver lining */
   if (h > -0.02) {
     vec2 uv = d.xz / (max(h, 0.0) + 0.16) * 1.7 + vec2(cloudPhase * 0.012, 0.0);
     float n = fbm(uv * 1.15);
     float n2 = fbm(uv * 1.15 + sunDir.xz * 0.16);
-    float dens = smoothstep(0.56, 0.78, n);
-    float lit = clamp(0.6 + (n - n2) * 5.0, 0.42, 1.15);
-    vec3 cc = mix(cloudShade, cloudLight, lit) + sunTint * pow(sd, 4.0) * 0.25 * dens;
-    col = mix(col, cc, dens * smoothstep(0.0, 0.16, h) * 0.9);
+    float n3 = fbm(uv * 1.15 + sunDir.xz * 0.34);
+    float dens = smoothstep(0.54, 0.78, n);
+    float optDepth = max(0.0, (n2 * 0.62 + n3 * 0.38 - 0.38) * 3.4);
+    float beer = exp(-optDepth * 0.85) + 0.32 * exp(-optDepth * 0.28);
+    float powder = 1.0 - 0.72 * exp(-optDepth * 2.1);
+    float directLit = clamp(0.46 + (n - n2) * 4.8 + beer * powder * 0.44, 0.3, 1.25);
+    vec3 cc = mix(cloudShade * 0.92, cloudLight, clamp(directLit, 0.0, 1.0));
+    float silverEdge = (1.0 - dens * 0.55) * exp(-optDepth * 0.45) * min(miePhase, 3.0);
+    cc += sunTint * (pow(sd, 4.0) * 0.26 + silverEdge * 0.28) * dens;
+    col = mix(col, cc, dens * smoothstep(0.0, 0.16, h) * 0.92);
+    /* crepuscular light shafts piercing through cloud gaps near the solar azimuth */
+    vec3 sunRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir + vec3(1e-5, 0.0, 0.0)));
+    vec3 sunUp = cross(sunDir, sunRight);
+    float rayAng = atan(dot(d, sunUp), dot(d, sunRight));
+    float shaftNoise = fbm(vec2(rayAng * 4.5 + cloudPhase * 0.015, sd * 3.2));
+    float shaftMask = smoothstep(0.44, 0.82, shaftNoise) * pow(sd, 3.2) * smoothstep(-0.02, 0.22, h) * (1.0 - smoothstep(0.42, 0.78, h));
+    col += sunTint * shaftMask * (1.0 - dens * 0.65) * 0.26;
   }
   /* antisolar frame: signed azimuth from the antisolar direction */
   vec3 anti = -sunDir;
@@ -117,13 +142,20 @@ void main() {
     float x = (rel - c) / w;
     float y = clamp((h - bottom) / (top - bottom), 0.0, 1.2);
     float n = fbm(vec2(rel * 9.0 + fi * 5.3, h * 14.0 + cloudPhase * 0.02));
+    float nFine = fbm(vec2(rel * 19.0 - fi * 3.1, h * 26.0 + cloudPhase * 0.03));
     float prof = mix(0.55, 1.0, smoothstep(0.0, 0.35, y)) + smoothstep(0.76, 0.95, y) * 0.55;
-    float shape = prof * (0.75 + 0.5 * n) - abs(x);
-    float cap = top * (0.92 + 0.16 * n) - h;
+    float shape = prof * (0.74 + 0.42 * n + 0.12 * nFine) - abs(x);
+    float cap = top * (0.91 + 0.17 * n) - h;
     float m = smoothstep(0.0, 0.08, shape) * smoothstep(0.0, 0.025, cap) * smoothstep(bottom - 0.04, bottom, h) * towerStrength;
-    vec3 body = mix(cloudShade * 0.9 + vec3(0.08, 0.06, 0.03), cloudLight, smoothstep(0.02, 0.72, y) * (0.78 + 0.22 * n));
+    /* volumetric multi-scatter height lighting: deep slate base -> sculpted mid-billows -> sun-warmed crown */
+    float towerTau = clamp((1.0 - y) * 1.65 + (1.0 - n) * 0.65, 0.0, 2.6);
+    float towerBeer = exp(-towerTau * 0.72) + 0.28 * exp(-towerTau * 0.24);
+    float crownLit = clamp(smoothstep(0.02, 0.74, y) * (0.68 + 0.32 * n) * (0.62 + 0.45 * towerBeer), 0.0, 1.0);
+    vec3 body = mix(cloudShade * 0.84 + vec3(0.06, 0.05, 0.04), cloudLight, crownLit);
+    body += sunTint * smoothstep(0.55, 1.0, y) * (0.14 + 0.12 * nFine);
     float edge = (smoothstep(0.0, 0.05, shape) - smoothstep(0.05, 0.16, shape)) * smoothstep(0.0, 0.025, cap) + (smoothstep(0.0, 0.012, cap) - smoothstep(0.012, 0.04, cap)) * step(0.0, shape);
-    body += vec3(1.0, 0.96, 0.9) * clamp(edge, 0.0, 1.0) * 0.65 * smoothstep(0.15, 0.65, y + 0.3);
+    float silverBoost = (0.75 + 0.65 * pow(sd, 2.0)) * (1.0 - exp(-towerTau * 2.2));
+    body += mix(vec3(1.0, 0.96, 0.9), sunTint, 0.45) * clamp(edge, 0.0, 1.0) * 0.82 * silverBoost * smoothstep(0.12, 0.65, y + 0.3);
     col = mix(col, body, m);
     if (i < 3) dark = max(dark, m * (1.0 - smoothstep(0.2, 0.7, y)));
     /* rain curtain under the tower, streaks falling over time */
@@ -216,11 +248,12 @@ void main() {
   float riverMeander = abs(fract(p.x * 0.32 + sin(p.y * 1.4) * 0.22 + ridgeNoise * 0.18) - 0.5);
   float riverMask = smoothstep(0.022, 0.006, riverMeander);
   canopy = mix(canopy, mix(vec3(0.24, 0.48, 0.62), hazeColor * 1.08, 0.45), riverMask * 0.78);
-  /* drifting valley mist ribbons + cloud shadows */
+  /* drifting valley mist ribbons + analytical Beer cloud shadows */
   float mist = smoothstep(0.56, 0.82, fbm(p * 0.85 + vec2(cloudPhase * 0.014, -cloudPhase * 0.006)));
-  float cloudShadow = smoothstep(0.52, 0.74, fbm(p * 0.45 + vec2(cloudPhase * 0.01, 0.0)));
-  canopy *= 1.0 - 0.32 * cloudShadow;
-  canopy = mix(canopy, mix(hazeColor, vec3(0.9, 0.94, 0.98), 0.35), mist * 0.38);
+  float cloudField = smoothstep(0.48, 0.76, fbm(p * 0.45 + vec2(cloudPhase * 0.01, 0.0)));
+  float beerShadow = exp(-cloudField * 0.58);
+  canopy *= mix(0.64, 1.0, beerShadow);
+  canopy = mix(canopy, mix(hazeColor, vec3(0.94, 0.96, 1.0), 0.38), mist * 0.4);
   float dist = length(vW - cameraPosition);
   float dFog = max(0.0, dist - 96.0);
   float f = smoothstep(96.0, 380.0, dist) * (1.0 - exp(-pow(dFog * fogDensity, 2.0)));
@@ -549,16 +582,25 @@ void main() {
   float ndv = clamp(dot(n, vdir), 0.0, 1.0);
   float ndl = dot(n, sunDirW);
   float wrap = clamp(ndl * 0.58 + 0.42, 0.0, 1.0);
-  float powder = 1.0 - exp(-max(0.08, 1.0 - ndv) * 3.4);
+  /* Dual-lobe Henyey-Greenstein + multi-scattering Beer-Powder silver lining */
+  float optDepth = mix(0.32, 2.15, ndv) * (0.72 + 0.42 * fluff);
+  float beerMs = exp(-optDepth * 0.78) + 0.42 * exp(-optDepth * 0.28);
+  float powder = 1.0 - 0.82 * exp(-optDepth * 2.35);
   float cosTheta = clamp(dot(-vdir, sunDirW), -1.0, 1.0);
-  float g = 0.62;
-  float hg = (1.0 - g * g) / (4.0 * 3.14159265 * pow(1.0 + g * g - 2.0 * g * cosTheta, 1.5));
-  float forwardScatter = min(hg * 1.45, 2.1) * (0.3 + 0.7 * pow(1.0 - ndv, 1.7));
-  float trough = smoothstep(-0.65, 0.35, n.y) * (0.84 + 0.16 * fluff);
-  vec3 baseShade = mix(cloudShade * 0.94 + vec3(0.09, 0.06, 0.03), cloudLight, clamp(wrap * 0.72 + trough * 0.42, 0.0, 1.0));
-  vec3 col = baseShade * mix(vec3(1.0, 0.98, 0.95), vTone, 0.45) + vec3(1.0, 0.91, 0.8) * 0.26;
-  col += sunColor * (max(ndl, 0.0) * 0.36 + forwardScatter * powder * 0.58);
-  col += rimColor * pow(1.0 - ndv, 2.5) * 0.34 * (0.35 + 0.65 * max(n.y, 0.0));
+  float gF = 0.76;
+  float gB = -0.26;
+  float hgF = (1.0 - gF * gF) / (12.5663706 * pow(max(0.04, 1.0 + gF * gF - 2.0 * gF * cosTheta), 1.5));
+  float hgB = (1.0 - gB * gB) / (12.5663706 * pow(max(0.04, 1.0 + gB * gB - 2.0 * gB * cosTheta), 1.5));
+  float dualPhase = mix(hgB, hgF, 0.72);
+  float forwardScatter = min(dualPhase * 1.4, 2.6) * (0.28 + 0.72 * pow(1.0 - ndv, 1.65));
+  float trough = smoothstep(-0.65, 0.38, n.y) * (0.82 + 0.18 * fluff);
+  float lit = clamp(wrap * 0.62 + trough * 0.34 + beerMs * 0.22, 0.0, 1.0);
+  vec3 deepShade = cloudShade * 0.86 + vec3(0.07, 0.06, 0.05);
+  vec3 baseShade = mix(deepShade, cloudLight, lit);
+  vec3 col = baseShade * mix(vec3(1.0, 0.98, 0.95), vTone, 0.45) + vec3(1.0, 0.91, 0.8) * 0.22;
+  float silverLining = beerMs * powder * forwardScatter;
+  col += sunColor * (max(ndl, 0.0) * 0.38 + silverLining * 0.68);
+  col += mix(rimColor, sunColor, pow(max(cosTheta, 0.0), 3.0) * 0.55) * pow(1.0 - ndv, 2.3) * 0.44 * (0.35 + 0.65 * max(n.y, 0.0));
   float dist = length(vW - cameraPosition);
   float dFog = max(0.0, dist - 96.0);
   float f = smoothstep(96.0, 380.0, dist) * (1.0 - exp(-pow(dFog * fogDensity, 2.0)));

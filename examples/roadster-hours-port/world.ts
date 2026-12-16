@@ -5,7 +5,7 @@
  * vehicle in `batched.mesh`es (`art/proceduralModels.ts`, `PORTING-NOTES.md`).
  */
 import {
-  batched, camera, cameras, defineAuraAssets, effects, environments, geometry, group, instances, lights, lookHdriUrl, material, model, primitives, scene, text3D,
+  batched, camera, cameras, defineAuraAssets, effects, environments, geometry, group, instances, lights, lookHdriUrl, material, model, primitives, scene, surfaces, text3D,
   type AuraApp, type AuraMaterialSpec, type AuraTrailOptions, type AuraTransformSpec
 } from "@aura3d/engine";
 import { createFlipbookAtlas, createImpactRig } from "@aura3d/engine/game";
@@ -1044,15 +1044,21 @@ export function buildWorld(
       playerIds.push(id);
     };
     if (heroIdol) {
-      // 5.7.1 automotive lacquer clearcoat + chrome roll-hoops (aligned to swRoadsterBodyB arches behind the seats) + HDR signal-red taillights.
+      // 5.7.1 automotive lacquer clearcoat + chrome roll-hoops (aligned to swRoadsterBodyB arches behind the seats) + 6.3.0 optical prism ruby tail-lenses.
       const roadsterLacquerOverrides = [{ clearcoat: 1.0, clearcoatRoughness: 0.025, envMapIntensity: 2.0 }] as const;
       const rollHoopMat = material.studioMetal({ color: "#eef4fa", metallic: 0.96, roughness: 0.12, envMapIntensity: 1.35 });
+      const tailPrismMat = surfaces.prismLens({
+        color: "#e61a24",
+        emissiveIntensity: look.night ? 3.2 : 2.1,
+        facetScale: 32,
+        housingDepth: 0.08
+      });
       builder.add(group("car-body", [
         model(heroIdol, { scaleMode: "world", name: "car-body-idol", position: [0, IDOL_HERO_BODY_Y, IDOL_HERO_BODY_Z], rotation: [0, Math.PI, 0], scale: IDOL_HERO_BODY_SCALE, castShadow: true, receiveShadow: true, materialOverrides: roadsterLacquerOverrides }),
         primitives.torus({ name: "car-rollhoop-l", position: [-0.325, 0.72, 1.36], size: [0.38, 0.38, 0.05], material: rollHoopMat, castShadow: false }),
         primitives.torus({ name: "car-rollhoop-r", position: [0.325, 0.72, 1.36], size: [0.38, 0.38, 0.05], material: rollHoopMat, castShadow: false }),
-        primitives.sphere({ name: "car-tail-l", position: [-0.62, 0.11, 2.15], scale: [1.3, 0.72, 0.4], size: 0.15, material: palette.taillampRuby, castShadow: false }),
-        primitives.sphere({ name: "car-tail-r", position: [0.62, 0.11, 2.15], scale: [1.3, 0.72, 0.4], size: 0.15, material: palette.taillampRuby, castShadow: false })
+        primitives.sphere({ name: "car-tail-l", position: [-0.62, 0.11, 2.15], scale: [1.3, 0.72, 0.4], size: 0.15, material: tailPrismMat, castShadow: false }),
+        primitives.sphere({ name: "car-tail-r", position: [0.62, 0.11, 2.15], scale: [1.3, 0.72, 0.4], size: 0.15, material: tailPrismMat, castShadow: false })
       ]).runtime({ id: "car-body" }));
       playerIds.push("car-body");
       idolModelNodes++;
@@ -1076,7 +1082,12 @@ export function buildWorld(
       addChassisPart("car-driver-hair", rig.driverHair, palette.driverHair, false);
       addChassisPart("car-glass", rig.glass, palette.windshieldGlass, false);
       addChassisPart("car-headlamps", rig.headlamps, palette.headlampGlow, false);
-      addChassisPart("car-taillamps", rig.taillamps, palette.taillampRuby, false);
+      addChassisPart("car-taillamps", rig.taillamps, surfaces.prismLens({
+        color: "#e61a24",
+        emissiveIntensity: look.night ? 3.2 : 2.1,
+        facetScale: 32,
+        housingDepth: 0.08
+      }), false);
     }
     const wheelY = ROADSTER_WHEEL_RADIUS * heroWheelScale - ROADSTER_HALF_H;
     const wheelCorners = [
@@ -1850,6 +1861,29 @@ export function buildWorld(
     }).runtime({ id: "scrape-sparks" }));
   }
 
+  /* ---- 6.3.0: live tarmac & gravel-shoulder drift tire-skidmark ribbon behind the roadster's rear wheels ---- */
+  const tireTrails = effects.tireTrails({ maxSegments: 240, width: 0.32, fadeSeconds: 6.0 });
+  const tireTrailInit = tireTrails.handle.geometryBuffers();
+  builder.add(
+    geometry.custom(
+      geometry.dynamic({
+        positions: tireTrailInit.positions,
+        normals: tireTrailInit.normals,
+        uvs: tireTrailInit.uvs,
+        colors: tireTrailInit.colors,
+        indices: tireTrailInit.indices,
+        bounds: { min: [-4000, -500, -12000], max: [4000, 1000, 1000] }
+      }),
+      {
+        name: "car-tire-trails",
+        material: material.custom(tireTrails.handle.shaderSpec({ treadContrast: 0.56, opacity: 0.88, sunDir: look.sunDir })),
+        castShadow: false,
+        receiveShadow: false,
+        frustumCulled: false
+      }
+    ).runtime({ id: "car-tire-trails" })
+  );
+
   /* ---- GU47 RH47-12 signature: crosswind spray sheets off the sea-side cliff base (one points draw) ---- */
   const spray = spraySpec(look, width);
   if (spray && enabled("spray")) {
@@ -1909,6 +1943,19 @@ export function buildWorld(
       const scrapeFlipbook = flipbookSparksOn ? node("scrape-sparks") : null;
       scrapeFlipbook?.setVisible(false);
       const blob = row ? node("car-blob") : null;
+      const tireTrailsNode = node("car-tire-trails");
+      tireTrailsNode.setVisible(false);
+      let lastTireTrailRev = -1;
+      const syncTireTrailsNode = (): void => {
+        const buf = tireTrails.handle.geometryBuffers();
+        if (buf.revision === lastTireTrailRev) return;
+        lastTireTrailRev = buf.revision;
+        tireTrailsNode.updateAttribute?.("position", { array: buf.positions, skipBoundsRefresh: true });
+        tireTrailsNode.updateAttribute?.("normal", { array: buf.normals, skipBoundsRefresh: true });
+        tireTrailsNode.updateAttribute?.("uv", { array: buf.uvs, skipBoundsRefresh: true });
+        tireTrailsNode.updateAttribute?.("color", { array: buf.colors, skipBoundsRefresh: true });
+        tireTrailsNode.setVisible(buf.activeSegments > 0);
+      };
       const sprayNode = spray && enabled("spray") ? node("crosswind-spray") : null;
       // RH47-13: the preset pack (re-registered when reduced motion changes; reduced flash follows reduced motion)
       const vfx = row && enabled("vfx") ? app.effects : undefined;
@@ -2067,6 +2114,8 @@ export function buildWorld(
           for (const boost of boostBeams) boost.setVisible(false);
           if (tireTrailL) { tireTrailL.stop({ immediate: true }); tireTrailL = null; }
           if (tireTrailR) { tireTrailR.stop({ immediate: true }); tireTrailR = null; }
+          tireTrails.handle.clear();
+          syncTireTrailsNode();
           signGate = 0;
           lastCellsMask = -1;
           gateSigns.forEach((sign, k) => sign.setVisible(k === 0));
@@ -2131,6 +2180,9 @@ export function buildWorld(
           const chassisRoll = rollAngle + body.roll;
           const chassisRot = composeChassisEuler(chassisPitch, psi, chassisRoll);
           for (const part of parts) { part.setPosition(carP[0], carP[1], carP[2]); part.setRotation(chassisRot[0], chassisRot[1], chassisRot[2]); }
+          let rearContactL: Vec3 | null = null;
+          let rearContactR: Vec3 | null = null;
+          const roadN = roadNormal(level, run.s);
           if (wheels.length) {
             // True roll = distance / radius; the drawn tyre and rim advance by the true step until it would alias, then by a
             // fixed forward fraction of their feature pitch; the spoke-blur disc fades in above BLUR_RAD_S (art/wheels.ts)
@@ -2149,6 +2201,15 @@ export function buildWorld(
             for (const w of wheels) {
               const wPose = computeWheelWorldPose(carBaseP, wheelFrameEuler, w.offset, w.front ? frontSteerYaw : 0, tyreAngle);
               const rPose = computeWheelWorldPose(carBaseP, wheelFrameEuler, w.offset, w.front ? frontSteerYaw : 0, rimAngle);
+              if (!w.front) {
+                const contact: Vec3 = [
+                  wPose.position[0] - roadN[0] * heroR,
+                  wPose.position[1] - roadN[1] * heroR,
+                  wPose.position[2] - roadN[2] * heroR
+                ];
+                if (w.offset[0] < 0) rearContactL = contact;
+                else rearContactR = contact;
+              }
               w.tire.setPosition(wPose.position[0], wPose.position[1], wPose.position[2]);
               w.tire.setRotation(wPose.rotation[0], wPose.rotation[1], wPose.rotation[2]);
               w.rim.setPosition(rPose.position[0], rPose.position[1], rPose.position[2]);
@@ -2221,6 +2282,46 @@ export function buildWorld(
           }
           const trailDir: Vec3 = [Math.sin(psi), 0, Math.cos(psi)];
           const rear = roadPoint(level, run.s - 2.1, run.l, run.h + (row ? 0.08 : 0.3));
+          // 6.3.0: live tarmac & gravel-shoulder drift tire tracks behind rear wheels.
+          tireTrails.handle.step(realDt);
+          const onShoulder = Math.abs(run.l) > level.width * 0.84;
+          const trailSurface = onShoulder ? "gravel" : "tarmac";
+          const rearSlip =
+            rolling && run.grounded && run.v > 5
+              ? Math.min(1.2, Math.max(Math.abs(run.slip), run.drifting ? 0.86 : 0, onShoulder && run.v > 8 ? 0.6 : 0))
+              : 0;
+          if (rearSlip >= 0.14) {
+            const leftPt = rearContactL ?? roadPoint(level, run.s - 1.35, run.l - 0.85, 0.01);
+            const rightPt = rearContactR ?? roadPoint(level, run.s - 1.35, run.l + 0.85, 0.01);
+            tireTrails.handle.addSample({
+              trackId: "rl",
+              x: leftPt[0],
+              y: leftPt[1],
+              z: leftPt[2],
+              normalX: roadN[0],
+              normalY: roadN[1],
+              normalZ: roadN[2],
+              slip: rearSlip,
+              speed: run.v,
+              surface: trailSurface
+            });
+            tireTrails.handle.addSample({
+              trackId: "rr",
+              x: rightPt[0],
+              y: rightPt[1],
+              z: rightPt[2],
+              normalX: roadN[0],
+              normalY: roadN[1],
+              normalZ: roadN[2],
+              slip: rearSlip,
+              speed: run.v,
+              surface: trailSurface
+            });
+          } else {
+            tireTrails.handle.breakTrack("rl");
+            tireTrails.handle.breakTrack("rr");
+          }
+          syncTireTrailsNode();
           const slipActive = Math.abs(run.slip) > 0.14 || run.drifting || !run.grounded;
           const wantDust = rolling
             ? row

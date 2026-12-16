@@ -24,7 +24,9 @@ import {
   type AuraSceneNode,
   type AuraSceneSnapshot,
   type AuraTransformSpec,
-  type AuraVec3
+  type AuraVec3,
+  type AuraWaterHandle,
+  type AuraWaterOptions
 } from "@aura3d/engine";
 import { assets } from "../aura-assets.js";
 import { MESHY_ASSETS as MESHY_EXTRA } from "../meshy-extra-assets.js";
@@ -342,7 +344,36 @@ const MAT = {
   })
 } satisfies Readonly<Record<string, AuraMaterialSpec>>;
 
+type SierraWaterOptions = AuraWaterOptions & {
+  readonly optics?: "sierra" | "classic";
+  readonly clarity?: number;
+  readonly turbidity?: number;
+  readonly windStrength?: number;
+  readonly sunGlint?: number;
+  readonly wake?: boolean;
+};
+
+type SierraWaterHandle = AuraWaterHandle & {
+  ripple?(x: number, z: number, strength?: number, radius?: number): void;
+  setWake?(id: string, x: number, z: number, dirX: number, dirZ: number, speed: number, beam?: number): void;
+  clearWake?(id: string): void;
+  sampleBuoyancy?(
+    x: number,
+    z: number,
+    timeSeconds: number,
+    length?: number,
+    beam?: number,
+    yawRad?: number
+  ): {
+    readonly height: number;
+    readonly pitch: number;
+    readonly roll: number;
+    readonly normal: readonly [number, number, number];
+  };
+};
+
 let sceneWaterHeight: ((x: number, z: number, timeSeconds: number) => number) | undefined;
+let sceneWaterHandle: SierraWaterHandle | undefined;
 
 interface LoftStation {
   readonly x: number;
@@ -2056,16 +2087,19 @@ const AMBIENT_BUOYS = [
 
 /** Build the complete original coastal diorama and all runtime art nodes. */
 export function buildScene(): AuraSceneSnapshot {
-  const water = world.water({
+  const waterOptions: SierraWaterOptions = {
     id: WATER_ID,
     name: WATER_ID,
     kind: "ocean",
     shape: { kind: "polygon", points: [[-52, -52], [68, -52], [68, 38], [-52, 38]] },
     height: 0,
+    optics: "sierra",
+    clarity: 1.45,
+    turbidity: 0.04,
     shallowColor: "#22dce8",
     deepColor: "#055688",
     scatterColor: "#0a6e98",
-    absorption: [2.1, 0.48, 0.22],
+    absorption: [0.298, 0.058, 0.044],
     waves: [
       { directionDeg: 22, wavelength: 14, steepness: 0.068, speed: 0.62 },
       { directionDeg: 78, wavelength: 7.5, steepness: 0.048, speed: 0.52 },
@@ -2073,17 +2107,22 @@ export function buildScene(): AuraSceneSnapshot {
     ],
     normalScale: 0.65,
     normalSpeed: 0.55,
+    windStrength: 0.9,
+    sunGlint: 1.25,
     reflectionScale: 1.08,
-    causticStrength: 0.55,
+    causticStrength: 0.95,
     causticScale: 3.4,
     // Screen-space reflections on the water surface from the high tier (rocks, palms and the skiff mirror into
     // the lagoon); crisp daylight sky IBL stays the fallback below it.
     reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: true, high: true, ultra: true },
-    foam: { shoreDepth: 0.22, crest: 0.88 },
+    foam: { shoreDepth: 1.35, crest: 0.58 },
+    wake: true,
     underwater: true,
     caustics: true
-  });
+  };
+  const water = world.water(waterOptions);
+  sceneWaterHandle = water.handle;
   sceneWaterHeight = water.handle.heightAt;
   const waterNode = water.toJSON() as unknown as AuraSceneNode;
   const submerged = buildSubmergedNodes();
@@ -2248,6 +2287,16 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
     return next;
   };
 
+  const resolveWaterHandle = (): SierraWaterHandle | undefined => {
+    if (sceneWaterHandle) return sceneWaterHandle;
+    try {
+      const worldRuntime = (app as unknown as { world?: { water?: (id: string) => SierraWaterHandle } }).world;
+      return worldRuntime?.water?.(WATER_ID);
+    } catch {
+      return undefined;
+    }
+  };
+
   let simTime = 0;
 
   const spawnSplash = (x: number, z: number, strength = 1): void => {
@@ -2263,6 +2312,12 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
     const handle = get(`vfx-splash-${splashSlots.indexOf(slot)}`);
     slot.handle = handle;
     handle?.setPosition(slot.x, slot.y, slot.z).setRotation(0, 0, 0).setScale(0.18).setVisible(true);
+    resolveWaterHandle()?.ripple?.(
+      x,
+      z,
+      clamp(0.85 * strength, 0.45, 1.35),
+      clamp(2.2 * (0.75 + strength * 0.25), 1.6, 3.0)
+    );
   };
 
   const updateSplashes = (dt: number): void => {
@@ -2410,6 +2465,7 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
     last = null;
     recentEvents.length = 0;
     clearSplashes();
+    resolveWaterHandle()?.clearWake?.("skiff");
 
     const heading = WORLD.boatSpawn.heading;
     boatWaterY = sampleWater(WORLD.boatSpawn.x, WORLD.boatSpawn.z, 0);
@@ -2457,13 +2513,29 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
       const boatHeading = state.boat.heading;
       const cosBoat = Math.cos(boatHeading);
       const sinBoat = Math.sin(boatHeading);
-      const wave = sampleWater(state.boat.x, state.boat.z, state.time);
+      const waterHandle = resolveWaterHandle();
+      const moveSign = state.boat.speed < 0 ? -1 : 1;
+      waterHandle?.setWake?.(
+        "skiff",
+        state.boat.x,
+        state.boat.z,
+        cosBoat * moveSign,
+        sinBoat * moveSign,
+        Math.abs(state.boat.speed),
+        1.3
+      );
+      const buoyancyYaw = Math.PI * 0.5 - boatHeading;
+      const buoyancy = waterHandle?.sampleBuoyancy?.(state.boat.x, state.boat.z, state.time, 3.6, 1.4, buoyancyYaw);
+      const rawWave = sampleWater(state.boat.x, state.boat.z, state.time);
+      const wave = buoyancy && Number.isFinite(buoyancy.height) ? rawWave * 0.4 + buoyancy.height * 0.6 : rawWave;
       const fore = sampleWater(state.boat.x + cosBoat * 1.15, state.boat.z + sinBoat * 1.15, state.time);
       const aft = sampleWater(state.boat.x - cosBoat * 1.15, state.boat.z - sinBoat * 1.15, state.time);
       const port = sampleWater(state.boat.x + sinBoat * 0.62, state.boat.z - cosBoat * 0.62, state.time);
       const starboard = sampleWater(state.boat.x - sinBoat * 0.62, state.boat.z + cosBoat * 0.62, state.time);
-      const boatPitch = clamp(Math.atan2(fore - aft, 2.3), -0.14, 0.14);
-      const boatRoll = clamp(Math.atan2(starboard - port, 1.24), -0.12, 0.12);
+      const buoyancyPitch = buoyancy && Number.isFinite(buoyancy.pitch) ? clamp(buoyancy.pitch, -0.16, 0.16) * 0.35 : 0;
+      const buoyancyRoll = buoyancy && Number.isFinite(buoyancy.roll) ? clamp(-buoyancy.roll, -0.14, 0.14) * 0.35 : 0;
+      const boatPitch = clamp(Math.atan2(fore - aft, 2.3) * 0.75 + buoyancyPitch, -0.16, 0.16);
+      const boatRoll = clamp(Math.atan2(starboard - port, 1.24) * 0.75 + buoyancyRoll, -0.14, 0.14);
       const idleBob = Math.sin(state.time * 2.15) * 0.018;
       const idleRock = Math.cos(state.time * 1.65) * 0.022;
       boatWaterY = wave;

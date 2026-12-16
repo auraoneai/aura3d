@@ -32,7 +32,8 @@ import {
   material,
   primitives,
   scene,
-  world
+  world,
+  type AuraWaterHandle
 } from "@aura3d/engine";
 import {
   HUD_THEMES,
@@ -119,7 +120,47 @@ import { MASK_COLOR_LIFT, TURF_SURFACES, type LinksSurfaceSlot } from "./game/tu
 import { surfaceMarkTexture, turfTexture } from "./game/turfTextures";
 import { coverWind, groundCover } from "./game/groundCover";
 import { HORIZON_SPECS, horizonRing } from "./game/horizon";
-import { buildPondDiscGeometry, coastalPondWaterSpec, lavaSpec } from "./game/water";
+import {
+  buildPondDiscGeometry,
+  coastalPondWaterSpec,
+  lavaSpec,
+  pondWaterOptions,
+  reflectivePonds,
+  type ReflectivePond
+} from "./game/water";
+import {
+  buildCoursePerimeterTreeNodes,
+  createCourseInteractiveGrass,
+  type CourseInteractiveGrassRuntime
+} from "./game/wave3Turf";
+
+let activeCourseGrass: CourseInteractiveGrassRuntime | null = null;
+let courseGrassHandle: any = null;
+
+type SierraWaterHandle = AuraWaterHandle & {
+  ripple?(x: number, z: number, strength?: number, radius?: number): void;
+};
+
+let activePondWaters: { readonly pond: ReflectivePond; readonly handle: SierraWaterHandle }[] = [];
+
+function registerPondWater<T extends { readonly handle: AuraWaterHandle }>(pond: ReflectivePond, waterNode: T): T {
+  activePondWaters.push({ pond, handle: waterNode.handle });
+  return waterNode;
+}
+
+function triggerPondRipple(ballX: number, ballZ: number, strength = 0.9, radius = 1.8): void {
+  if (activePondWaters.length === 0) return;
+  let best = activePondWaters[0]!;
+  let bestDist = Infinity;
+  for (const entry of activePondWaters) {
+    const dist = Math.hypot(ballX - entry.pond.center[0], ballZ - entry.pond.center[1]) - entry.pond.radius;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = entry;
+    }
+  }
+  best.handle.ripple?.(ballX, ballZ, strength, radius);
+}
 import {
   buildAlpineCableCarStationNode,
   buildAlpineHorizonTreelineNode,
@@ -515,6 +556,9 @@ function buildDressingNodes(course: CourseSpec, hole: HoleSpec, terrain: HoleTer
     nodes.push(...registerTreeBatches(batches, treeSpots));
     treeCollidersMounted = treeColliders(terrain, treeSpots, theme, idolArt ? "idol" : "original");
   }
+  if (turfOn) {
+    nodes.push(...buildCoursePerimeterTreeNodes(course, hole, terrain, state.reducedMotion));
+  }
 
   // --- Stratified coastal / volcanic / lunar rock outcrops along rough ---
   const rockSpots: Vec2[] = [];
@@ -605,6 +649,7 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
   }
 
   // --- LINKS-09 ground cover (GU47 only): two instanced draws in the rough, the theme's tufts and its colour note ---
+  activeCourseGrass = null;
   if (turfOn) {
     for (const plan of groundCover(terrain, course.dressing.theme, hole.number, presentationTier)) {
       if (plan.transforms.length === 0) continue;
@@ -677,6 +722,8 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
         }
       }
     }
+    activeCourseGrass = createCourseInteractiveGrass(course, hole, terrain, state.reducedMotion);
+    if (activeCourseGrass) nodes.push(activeCourseGrass.node);
   }
 
   // --- Fairway ribbon (first-cut collar + two mow stripes) ---
@@ -788,7 +835,9 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     nodes.push(buildDuneMarramBatch("bunker-eyebrow-marram", bunkerEyebrowTransforms));
   }
 
-  // --- Water (dark wet bank, deep bed rim, then shimmering reflective SSR/animated coastal pond water) ---
+  // --- Water (dark wet bank, deep bed rim, then Sierra world.water reflecting ponds or shimmering coastal fallback) ---
+  activePondWaters = [];
+  const reflecting = reflectivePonds(terrain, hole, course.dressing.theme, { tier: presentationTier, look: lookMode });
   const lava = lookMode !== "original" && theme4(course) === "volcanic" ? material.custom(lavaSpec(state.reducedMotion) as any) : null;
   const lookSun = COURSE_LOOKS[course.id].sun;
   const sunAz = (lookSun.azimuthDeg * Math.PI) / 180;
@@ -813,6 +862,15 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
         geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.55), roughness: 0.96 }), castShadow: false }),
         primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.05, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.5), roughness: 0.34, metalness: 0.2 }), castShadow: false }).position(w.center[0], y - 0.03, w.center[1]),
         primitives.cylinder({ name: `pond-${i}`, size: [pondDiameter, 0.06, pondDiameter], material: lava, castShadow: false }).position(w.center[0], y, w.center[1])
+      );
+      return;
+    }
+    const pond = reflecting.find((p) => p.index === i);
+    if (pond) {
+      nodes.push(
+        geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.56), roughness: 0.94 }), castShadow: false }),
+        primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.06, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.28), roughness: 0.45, metalness: 0.1 }), castShadow: false }).position(w.center[0], y - 0.06, w.center[1]),
+        registerPondWater(pond, world.water(pondWaterOptions(pond, pal.water, state.reducedMotion))) as any
       );
       return;
     }
@@ -1139,6 +1197,7 @@ function resolveHoleHandles(): void {
   cupPulseHandle = req("cup-pulse");
   ballMarkerHandle = tryReq("ball-marker");
   flagstickHandle = tryReq("flagstick");
+  courseGrassHandle = activeCourseGrass ? tryReq(activeCourseGrass.nodeId) : null;
   treeClearanceKey = "";
   for (const b of treeBatches) b.hidden = "";
   sandPuffHandle = tryReq("vfx-sand-puff");
@@ -1963,6 +2022,7 @@ function onBallEvents(events: BallEvent[]): void {
       onHoled();
     } else if (ev.kind === "water") {
       pushEvent("penalty", "water hazard — +1 stroke", "warning");
+      triggerPondRipple(ev.pos[0], ev.pos[2], 0.9, 1.8);
       juiceFire("splash", { position: ev.pos });
       if (lookMode !== "original") linksBurst(landingVfxFor(state.courseId, "water"), ev.pos);
       void audio?.cue("splash");
@@ -2778,6 +2838,12 @@ function frame(realDt: number): void {
     });
     ballHandle?.setPosition(bp[0], Math.max(bp[1] - BALL_R, t.height(bp[0], bp[2]) - 0.01), bp[2]);
     const bh = bp[1] - t.height(bp[0], bp[2]);
+    if (activeCourseGrass) {
+      if (state.phase === "flight" && state.ball) {
+        activeCourseGrass.stampBall(bp[0], bp[2], state.ball.vel[0], state.ball.vel[2], Math.max(0, bh));
+      }
+      activeCourseGrass.update(dt, bp[0], bp[2], now * 0.001, courseGrassHandle);
+    }
     const ss = clamp(1 - bh * 0.05, 0.4, 1);
     ballShadowHandle?.setPosition(bp[0], t.height(bp[0], bp[2]) + 0.02, bp[2]).setScale([ss, 1, ss]).setVisible(bh < 12);
 

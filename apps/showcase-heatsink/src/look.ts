@@ -156,13 +156,13 @@ export const CIRCUIT_LOOKS: Readonly<Record<CircuitId, CircuitLook>> = {
     boostMotionBlur: 0.55,
     cruiseMotionBlur: 0.1,
     weather: "rain",
-    road: { color: "#3d4456", colorAlt: "#343b4c", roughness: 0.18, metalness: 0.22 },
+    road: { color: "#3d4456", colorAlt: "#343b4c", roughness: 0.15, metalness: 0.3 },
     reflections: { probe: false, ssr: 1.0 },
     ground: "#05070d",
     accents: { primary: PALETTE.moltenAmber, secondary: PALETTE.slagRed, lanes: "#d9a066" },
     haze: { strength: 1, ambient: 0.15, tint: "#ff9a3c" },
-    skyline: { color: "#0b101d", skySheen: "#2d4a74", glow: "#ff8a1f", foot: "#48200c", windows: ["#ffb46a", "#7dd3fc"], lit: 0.42, windowGlow: 7 },
-    molten: { hot: PALETTE.moltenAmber, crust: "#1c1412", glow: 8.5 },
+    skyline: { color: "#0b101d", skySheen: "#35588a", glow: "#ff8a1f", foot: "#48200c", windows: ["#ffb46a", "#7dd3fc"], lit: 0.44, windowGlow: 8.2 },
+    molten: { hot: PALETTE.moltenAmber, crust: "#1c1412", glow: 9.8 },
     /* 6.0 uplift: hotter, warmer sodium pools and tunnel strips for the wet deck to mirror (34 -> 80, 6 -> 15) */
     local: { headlight: { color: "#ffe2b8", intensity: 80 }, sodium: { color: "#ff9a30", intensity: 80 }, strip: { color: "#ffb060", intensity: 15 } }
   },
@@ -239,13 +239,13 @@ export const CIRCUIT_LOOKS: Readonly<Record<CircuitId, CircuitLook>> = {
     boostMotionBlur: 0.55,
     cruiseMotionBlur: 0.1,
     weather: "embers",
-    road: { color: "#423e5c", colorAlt: "#383550", roughness: 0.22, metalness: 0.2 },
-    reflections: { probe: false, ssr: 0.7 },
+    road: { color: "#423e5c", colorAlt: "#383550", roughness: 0.18, metalness: 0.28 },
+    reflections: { probe: false, ssr: 0.82 },
     ground: "#070611",
     accents: { primary: "#b9a4ff", secondary: PALETTE.moltenAmber, lanes: "#c9b8ff" },
     haze: { strength: 1, ambient: 0.2, tint: "#ff8a4a" },
-    skyline: { color: "#0e0c1f", skySheen: "#4f3f7a", glow: "#ff7a2e", foot: "#582412", windows: ["#ff9a52", "#d8c4ff"], lit: 0.38, windowGlow: 6.5 },
-    molten: { hot: "#ff6a26", crust: "#1a1218", glow: 9 },
+    skyline: { color: "#0e0c1f", skySheen: "#5a498c", glow: "#ff7a2e", foot: "#582412", windows: ["#ff9a52", "#d8c4ff"], lit: 0.4, windowGlow: 7.4 },
+    molten: { hot: "#ff6a26", crust: "#1a1218", glow: 10.2 },
     local: { headlight: { color: "#f2e6ff", intensity: 55 }, sodium: { color: "#ff9a52", intensity: 60 }, strip: { color: "#d8c4ff", intensity: 12 } }
   }
 };

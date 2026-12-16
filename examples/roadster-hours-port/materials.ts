@@ -1,6 +1,5 @@
 /** `material.custom` specs for the port's surfaces, apart from the scene so a unit test can compile exactly what the app draws. */
 import type { material } from "@aura3d/engine";
-import { dualAnimatedWaterSpec } from "../../apps/showcase-port-shared/dual-shaders";
 import type { Look } from "./look";
 import { DETAIL_ASSETS, DETAIL_TILES } from "./art/detail";
 import { SPRAY_FRAGMENT, SPRAY_VERTEX, SPRAY_WINDOW, sprayAmount, sprayWind } from "./art/spray";
@@ -63,17 +62,262 @@ export const waterSpec = (look: Look): CustomSpec => ({
   side: "double"
 });
 
-/** Cove shallow-shelf accent using the shared `dualAnimatedWaterSpec` helper (paired GLSL + WGSL). */
-export const coveWaterSpec = (look: Look): CustomSpec =>
-  dualAnimatedWaterSpec({
-    deepColor: look.deepWater,
-    shallowColor: look.shallowWater,
-    foamColor: [0.94, 0.96, 0.98],
-    sunDir: look.sunDir,
-    waveScale: 0.24,
-    waveSpeed: 1.15,
-    opacity: 0.88
-  });
+const COVE_VERTEX_GLSL = /* glsl */ `
+out vec2 vUv;
+out vec3 vWorld;
+void main() {
+  vUv = uv;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+const COVE_FRAGMENT_GLSL = /* glsl */ `
+in vec2 vUv;
+in vec3 vWorld;
+out vec4 outColor;
+vec2 cvHash22(vec2 q) {
+  vec3 p3 = fract(vec3(q.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float cvVoronoiEdge(vec2 q, float wt) {
+  vec2 n = floor(q);
+  vec2 f = fract(q);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = cvHash22(n + g);
+      o = 0.5 + 0.36 * sin(wt * 0.85 + 6.2831853 * o);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.25, sqrt(d2) - sqrt(d1));
+}
+float cvJacobianCaustic(vec2 q, float wt, float depthM) {
+  vec2 d0 = normalize(vec2(0.84, 0.54));
+  vec2 d1 = normalize(vec2(-0.50, 0.86));
+  vec2 d2 = normalize(vec2(0.92, -0.39));
+  float k0 = 0.85; float k1 = 1.32; float k2 = 1.88;
+  float c0 = -0.10 * k0 * k0 * sin(dot(d0, q) * k0 - wt * 1.25 + 0.5);
+  float c1 = -0.062 * k1 * k1 * sin(dot(d1, q) * k1 - wt * 1.68 + 1.9);
+  float c2 = -0.038 * k2 * k2 * sin(dot(d2, q) * k2 + wt * 2.15 + 3.5);
+  float hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x;
+  float hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y;
+  float hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y;
+  float focal = clamp(depthM * 0.30, 0.05, 0.52);
+  float jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  return clamp(1.0 / max(abs(jac), 0.20) - 0.88, 0.0, 2.4) * smoothstep(0.12, 0.65, depthM) * exp(-depthM * 0.34);
+}
+void main() {
+  vec2 p = vWorld.xz;
+  float foot = max(length(dFdx(p)), length(dFdy(p))) + 1e-4;
+  float causticLod = 1.0 - smoothstep(0.30, 2.8, foot);
+  float foamLod = 1.0 - smoothstep(0.35, 3.6, foot);
+  float wt = u_time * 1.15;
+
+  // Soft elliptical cove shelf mask so the shallow turquoise shelf feathers invisibly into the ocean
+  vec2 ell = (vUv - 0.5) * 2.0;
+  float r2 = dot(ell, ell);
+  float shelfMask = 1.0 - smoothstep(0.38, 0.98, r2);
+  float depthM = mix(4.2, 0.45, shelfMask);
+
+  vec2 g = vec2(0.0);
+  float lost = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float wl = 24.0 / pow(1.62, fi);
+    float ang = 0.42 + fi * 2.399963;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    float k = 6.2831853 / wl;
+    float w = sqrt(9.81 * k) * 0.55;
+    float steep = mix(0.045, 0.028, fi / 5.0);
+    float vis = smoothstep(foot * 2.6, foot * 9.0, wl);
+    float ph = k * dot(dir, p) - w * wt + fi * 1.7;
+    g += dir * (steep * cos(ph)) * vis;
+    lost += (1.0 - vis) * 0.5 * steep * steep;
+  }
+
+  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(sunDir);
+  float cosV = clamp(dot(N, V), 0.06, 1.0);
+  float cosS = clamp(max(L.y, 0.16), 0.16, 1.0);
+  float cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
+  float cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+
+  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  vec3 T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
+  vec3 Tv = exp(-sigmaA * (depthM / cosTv));
+
+  vec2 bedP = p - N.xz * (depthM * 0.24) - L.xz * (depthM * 0.28);
+  float caustic = cvJacobianCaustic(bedP, wt, depthM) * causticLod;
+  vec3 bedCol = mix(vec3(0.62, 0.54, 0.38), shallowWater * 1.05, 0.36);
+  vec3 bedLit = bedCol * (ambSky * 1.1 + sunColor * (0.42 + caustic * 0.92) * max(L.y, 0.05));
+  vec3 colScatter = mix(shallowWater, deepWater, smoothstep(0.6, 4.0, depthM));
+  vec3 body = bedLit * T2 + colScatter * (ambSky * 1.35 + sunColor * 0.22 * max(L.y, 0.0)) * (vec3(1.0) - Tv);
+
+  float F = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+  vec3 H = normalize(L + V);
+  float alphaEff = clamp(sqrt(0.0028 + lost * 2.2), 0.05, 0.52);
+  float a2 = alphaEff * alphaEff;
+  float ndh = max(dot(N, H), 0.0);
+  float dd = ndh * ndh * (a2 - 1.0) + 1.0;
+  float spec = min((a2 / max(3.14159265 * dd * dd, 1e-4)) * F * 0.45 * max(L.y + 0.12, 0.0), 12.0);
+
+  vec3 skyCol = mix(horizonColor, zenithColor, clamp(reflect(-V, N).y * 0.8 + 0.15, 0.0, 1.0));
+  vec3 col = mix(body, skyCol, clamp(F * 0.72, 0.02, 0.68)) + sunColor * spec;
+
+  float voro = mix(0.50, cvVoronoiEdge(p * 0.18 + vec2(wt * 0.18, -wt * 0.14), wt), foamLod);
+  float surfRing = smoothstep(0.55, 0.95, shelfMask) * smoothstep(0.32, 0.84, voro) * 0.34;
+  col = mix(col, vec3(0.95, 0.97, 0.96) * (ambSky * 1.45 + sunColor * 0.3 * max(L.y, 0.0) + 0.04), surfRing);
+
+  float dist = length(vWorld - cameraPosition);
+  float fogF = clamp((dist - fogNear) / max(fogFar - fogNear, 1.0), 0.0, 1.0);
+  col = mix(col, mix(horizonColor, zenithColor, 0.28), fogF * fogF);
+  outColor = vec4(min(col, vec3(48.0)), shelfMask * 0.82);
+}`;
+
+const COVE_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
+override a3dZeroToOneProjection: bool = false;
+struct CoveVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vUv: vec2<f32>,
+  @location(1) vWorld: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>) -> CoveVarying {
+  var out: CoveVarying;
+  out.vUv = a_uv;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  let clip = aura.u_modelViewProjection * vec4<f32>(a_position, 1.0);
+  out.position = vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+  return out;
+}`;
+
+const COVE_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+fn cvHash22(q: vec2<f32>) -> vec2<f32> {
+  var p3 = fract(vec3<f32>(q.x, q.y, q.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+fn cvVoronoiEdge(q: vec2<f32>, wt: f32) -> f32 {
+  let n = floor(q);
+  let f = fract(q);
+  var d1 = 8.0;
+  var d2 = 8.0;
+  for (var y: i32 = -1; y <= 1; y = y + 1) {
+    for (var x: i32 = -1; x <= 1; x = x + 1) {
+      let g = vec2<f32>(f32(x), f32(y));
+      var o = cvHash22(n + g);
+      o = vec2<f32>(0.5) + 0.36 * sin(vec2<f32>(wt * 0.85) + 6.2831853 * o);
+      let r = g + o - f;
+      let d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.25, sqrt(d2) - sqrt(d1));
+}
+fn cvJacobianCaustic(q: vec2<f32>, wt: f32, depthM: f32) -> f32 {
+  let d0 = normalize(vec2<f32>(0.84, 0.54));
+  let d1 = normalize(vec2<f32>(-0.50, 0.86));
+  let d2 = normalize(vec2<f32>(0.92, -0.39));
+  let k0 = 0.85; let k1 = 1.32; let k2 = 1.88;
+  let c0 = -0.10 * k0 * k0 * sin(dot(d0, q) * k0 - wt * 1.25 + 0.5);
+  let c1 = -0.062 * k1 * k1 * sin(dot(d1, q) * k1 - wt * 1.68 + 1.9);
+  let c2 = -0.038 * k2 * k2 * sin(dot(d2, q) * k2 + wt * 2.15 + 3.5);
+  let hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x;
+  let hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y;
+  let hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y;
+  let focal = clamp(depthM * 0.30, 0.05, 0.52);
+  let jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  return clamp(1.0 / max(abs(jac), 0.20) - 0.88, 0.0, 2.4) * smoothstep(0.12, 0.65, depthM) * exp(-depthM * 0.34);
+}
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
+  let p = vWorld.xz;
+  let foot = max(length(dpdx(p)), length(dpdy(p))) + 1e-4;
+  let causticLod = 1.0 - smoothstep(0.30, 2.8, foot);
+  let foamLod = 1.0 - smoothstep(0.35, 3.6, foot);
+  let wt = aura.u_time * 1.15;
+
+  let ell = (vUv - vec2<f32>(0.5)) * 2.0;
+  let r2 = dot(ell, ell);
+  let shelfMask = 1.0 - smoothstep(0.38, 0.98, r2);
+  let depthM = mix(4.2, 0.45, shelfMask);
+
+  var g = vec2<f32>(0.0);
+  var lost = 0.0;
+  for (var i: i32 = 0; i < 6; i = i + 1) {
+    let fi = f32(i);
+    let wl = 24.0 / pow(1.62, fi);
+    let ang = 0.42 + fi * 2.399963;
+    let dir = vec2<f32>(cos(ang), sin(ang));
+    let k = 6.2831853 / wl;
+    let w = sqrt(9.81 * k) * 0.55;
+    let steep = mix(0.045, 0.028, fi / 5.0);
+    let vis = smoothstep(foot * 2.6, foot * 9.0, wl);
+    let ph = k * dot(dir, p) - w * wt + fi * 1.7;
+    g = g + dir * (steep * cos(ph)) * vis;
+    lost = lost + (1.0 - vis) * 0.5 * steep * steep;
+  }
+
+  let N = normalize(vec3<f32>(-g.x, 1.0, -g.y));
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let L = normalize(aura.u_sunDir);
+  let cosV = clamp(dot(N, V), 0.06, 1.0);
+  let cosS = clamp(max(L.y, 0.16), 0.16, 1.0);
+  let cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
+  let cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+
+  let sigmaA = vec3<f32>(0.298, 0.058, 0.044);
+  let T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
+  let Tv = exp(-sigmaA * (depthM / cosTv));
+
+  let bedP = p - N.xz * (depthM * 0.24) - L.xz * (depthM * 0.28);
+  let caustic = cvJacobianCaustic(bedP, wt, depthM) * causticLod;
+  let bedCol = mix(vec3<f32>(0.62, 0.54, 0.38), aura.u_shallowWater * 1.05, 0.36);
+  let bedLit = bedCol * (aura.u_ambSky * 1.1 + aura.u_sunColor * (0.42 + caustic * 0.92) * max(L.y, 0.05));
+  let colScatter = mix(aura.u_shallowWater, aura.u_deepWater, smoothstep(0.6, 4.0, depthM));
+  let body = bedLit * T2 + colScatter * (aura.u_ambSky * 1.35 + aura.u_sunColor * 0.22 * max(L.y, 0.0)) * (vec3<f32>(1.0) - Tv);
+
+  let F = 0.02 + 0.98 * pow(max(1.0 - cosV, 0.0), 5.0);
+  let H = normalize(L + V);
+  let alphaEff = clamp(sqrt(0.0028 + lost * 2.2), 0.05, 0.52);
+  let a2 = alphaEff * alphaEff;
+  let ndh = max(dot(N, H), 0.0);
+  let dd = ndh * ndh * (a2 - 1.0) + 1.0;
+  let spec = min((a2 / max(3.14159265 * dd * dd, 1e-4)) * F * 0.45 * max(L.y + 0.12, 0.0), 12.0);
+
+  let skyCol = mix(aura.u_horizonColor, aura.u_zenithColor, clamp(reflect(-V, N).y * 0.8 + 0.15, 0.0, 1.0));
+  var col = mix(body, skyCol, clamp(F * 0.72, 0.02, 0.68)) + aura.u_sunColor * spec;
+
+  let voro = mix(0.50, cvVoronoiEdge(p * 0.18 + vec2<f32>(wt * 0.18, -wt * 0.14), wt), foamLod);
+  let surfRing = smoothstep(0.55, 0.95, shelfMask) * smoothstep(0.32, 0.84, voro) * 0.34;
+  col = mix(col, vec3<f32>(0.95, 0.97, 0.96) * (aura.u_ambSky * 1.45 + aura.u_sunColor * 0.3 * max(L.y, 0.0) + vec3<f32>(0.04)), surfRing);
+
+  let dist = length(vWorld - aura.u_cameraPosition);
+  let fogF = clamp((dist - aura.u_fogNear) / max(aura.u_fogFar - aura.u_fogNear, 1.0), 0.0, 1.0);
+  col = mix(col, mix(aura.u_horizonColor, aura.u_zenithColor, 0.28), fogF * fogF);
+  return vec4<f32>(min(col, vec3<f32>(48.0)), shelfMask * 0.82);
+}`;
+
+/** Sierra shallow turquoise coastal cove shelf (paired GLSL + WGSL, softly feathered into the open sea). */
+export const coveWaterSpec = (look: Look): CustomSpec => ({
+  glsl: { vertex: COVE_VERTEX_GLSL, fragment: COVE_FRAGMENT_GLSL },
+  wgsl: { vertex: COVE_VERTEX_WGSL, fragment: COVE_FRAGMENT_WGSL },
+  uniforms: {
+    deepWater: c3(look.deepWater),
+    shallowWater: c3(look.shallowWater),
+    ...atmosphereUniforms(look)
+  },
+  transparent: true,
+  depthWrite: false,
+  side: "double"
+});
 
 /** GU47 RH47-06: Halo's city carpet below the skyway (same plane and vertex stage as the water). */
 export const citySpec = (look: Look, gain = 1): CustomSpec => ({

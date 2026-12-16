@@ -8,7 +8,7 @@
  * holds ~3 s before it restarts the run, forever. KeyO toggles the autopilot in play.
  */
 import "../../showcase-port-shared/hud-tokens.css";
-import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, installQaHooks, readQaParams, type AuraApp } from "@aura3d/engine";
+import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, effects, installQaHooks, readQaParams, type AuraApp } from "@aura3d/engine";
 import { AUTOPLAY_FLAG_NAMES, createAutoplayHarness, createImpactRig, drainPopups, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import { createLoadingProgress, followAppLoading } from "../../../examples/shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
@@ -310,6 +310,9 @@ async function boot(): Promise<void> {
   await loading.track(app.ready(), 1);
   stopFollowingModels();
   if (disposed) return;
+  try {
+    app.post?.addPostPass(effects.anamorphicFlare({ intensity: 0.24, threshold: 1.3 }));
+  } catch { /* post runtime without custom pass support */ }
   loading.set(0.5);
   runtime = world.bind(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight), { camera: rig.at(1), reducedMotion, symbols: true });

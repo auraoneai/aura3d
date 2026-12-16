@@ -90,10 +90,12 @@ void main() {
   vec2 fw = max(fwidth(gridUv), vec2(1e-4));
   vec2 dist = abs(fract(gridUv - 0.5) - 0.5);
   float hw = cordRatio * 0.5;
-  float lineX = 1.0 - smoothstep(hw - fw.x * 0.75, hw + fw.x * 0.75, dist.x);
-  float lineY = 1.0 - smoothstep(hw - fw.y * 0.75, hw + fw.y * 0.75, dist.y);
+  float lineX = 1.0 - smoothstep(hw - fw.x * 0.68, hw + fw.x * 0.68, dist.x);
+  float lineY = 1.0 - smoothstep(hw - fw.y * 0.68, hw + fw.y * 0.68, dist.y);
   float knot = lineX * lineY;
-  float sharp = clamp(max(lineX, lineY) + knot * 0.16, 0.0, 1.0);
+  // Crisp diagonal braided-twine micro-relief along woven nylon cords (attenuates cleanly with mip distance)
+  float braid = 0.88 + 0.12 * sin((gridUv.x + gridUv.y) * 25.1327);
+  float sharp = clamp(max(lineX, lineY) * braid + knot * 0.24, 0.0, 1.0);
   float mip = smoothstep(0.18, 0.68, max(fw.x, fw.y));
   float meanAlpha = 1.0 - (1.0 - cordRatio) * (1.0 - cordRatio);
   float coverage = mix(sharp, meanAlpha, mip);
@@ -103,14 +105,15 @@ void main() {
   if (dot(N, V) < 0.0) N = -N;
   vec3 L = normalize(sunDir);
   vec3 H = normalize(L + V);
-  float ndotl = 0.42 + 0.58 * max(dot(N, L), 0.0);
-  float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-  float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.24;
-  float tapeShade = mix(0.72, 1.0, smoothstep(0.0, 0.12, 0.96 - vWorld.y));
+  float ndotl = 0.46 + 0.54 * max(dot(N, L), 0.0);
+  float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
+  float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.34;
+  float tapeShade = mix(0.76, 1.0, smoothstep(0.0, 0.11, 0.96 - vWorld.y));
+  float tapeBounce = exp(-pow((vWorld.y - 0.91) / 0.075, 2.0)) * 0.14;
   float hitGlow = exp(-pow((vWorld.x - netImpact.x) / 1.15, 2.0)) * clamp(abs(netImpact.y) * 18.0, 0.0, 0.35);
 
-  vec3 col = cordColor * ndotl * tapeShade + rimColor * (fresnel * 0.26 + spec + hitGlow * 0.35);
-  float alpha = clamp(coverage * netOpacity + fresnel * 0.06, 0.02, 0.94);
+  vec3 col = cordColor * (ndotl * tapeShade + knot * 0.14) + rimColor * (fresnel * 0.34 + spec + tapeBounce + hitGlow * 0.42);
+  float alpha = clamp(coverage * netOpacity + fresnel * 0.07, 0.02, 0.95);
   outColor = vec4(col, alpha);
 }`;
 
@@ -125,10 +128,11 @@ void main() {
   let fw = max(fwidth(gridUv), vec2<f32>(1e-4));
   let dist = abs(fract(gridUv - vec2<f32>(0.5)) - vec2<f32>(0.5));
   let hw = aura.u_cordRatio * 0.5;
-  let lineX = 1.0 - smoothstep(hw - fw.x * 0.75, hw + fw.x * 0.75, dist.x);
-  let lineY = 1.0 - smoothstep(hw - fw.y * 0.75, hw + fw.y * 0.75, dist.y);
+  let lineX = 1.0 - smoothstep(hw - fw.x * 0.68, hw + fw.x * 0.68, dist.x);
+  let lineY = 1.0 - smoothstep(hw - fw.y * 0.68, hw + fw.y * 0.68, dist.y);
   let knot = lineX * lineY;
-  let sharp = clamp(max(lineX, lineY) + knot * 0.16, 0.0, 1.0);
+  let braid = 0.88 + 0.12 * sin((gridUv.x + gridUv.y) * 25.1327);
+  let sharp = clamp(max(lineX, lineY) * braid + knot * 0.24, 0.0, 1.0);
   let mip = smoothstep(0.18, 0.68, max(fw.x, fw.y));
   let meanAlpha = 1.0 - (1.0 - aura.u_cordRatio) * (1.0 - aura.u_cordRatio);
   let coverage = mix(sharp, meanAlpha, mip);
@@ -138,16 +142,18 @@ void main() {
   if (dot(N, V) < 0.0) { N = -N; }
   let L = a3dSafeNormalize3(aura.u_sunDir, vec3<f32>(0.0, 1.0, 0.0));
   let H = a3dSafeNormalize3(L + V, vec3<f32>(0.0, 1.0, 0.0));
-  let ndotl = 0.42 + 0.58 * max(dot(N, L), 0.0);
-  let fresnel = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-  let spec = a3dPow(max(dot(N, H), 0.0), 28.0) * 0.24;
-  let tapeShade = mix(0.72, 1.0, smoothstep(0.0, 0.12, 0.96 - vWorld.y));
+  let ndotl = 0.46 + 0.54 * max(dot(N, L), 0.0);
+  let fresnel = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
+  let spec = a3dPow(max(dot(N, H), 0.0), 36.0) * 0.34;
+  let tapeShade = mix(0.76, 1.0, smoothstep(0.0, 0.11, 0.96 - vWorld.y));
+  let tapeDelta = (vWorld.y - 0.91) / 0.075;
+  let tapeBounce = exp(-(tapeDelta * tapeDelta)) * 0.14;
   let dxHit = (vWorld.x - aura.u_netImpact.x) / 1.15;
   let hitGlow = exp(-(dxHit * dxHit)) * clamp(abs(aura.u_netImpact.y) * 18.0, 0.0, 0.35);
 
-  let col = aura.u_cordColor * (ndotl * tapeShade) + aura.u_rimColor * (fresnel * 0.26 + spec + hitGlow * 0.35);
+  let col = aura.u_cordColor * (ndotl * tapeShade + knot * 0.14) + aura.u_rimColor * (fresnel * 0.34 + spec + tapeBounce + hitGlow * 0.42);
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
-  let alpha = clamp(coverage * aura.u_netOpacity + fresnel * 0.06, 0.02, 0.94);
+  let alpha = clamp(coverage * aura.u_netOpacity + fresnel * 0.07, 0.02, 0.95);
   return vec4<f32>(fogged, alpha);
 }`);
 

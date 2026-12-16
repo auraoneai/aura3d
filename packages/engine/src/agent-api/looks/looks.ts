@@ -22,6 +22,7 @@ import { AuraNodeBuilder } from "../nodes/builder.js";
 import { effects } from "../nodes/effects.composite.js";
 import { environments } from "../nodes/environments.composite.js";
 import { lights } from "../nodes/lights.js";
+import { looksStylized } from "../nodes/stylizedAndLighting.js";
 import type { AuraHdriId, AuraLookDiagnostics, AuraLookId, AuraLookNode, AuraLookOverrides } from "../../contracts/looks.js";
 import type { AuraDirectionalShadowOptions } from "../../contracts/lighting.js";
 import type { AuraHeightFogSpec } from "../../contracts/atmosphere.js";
@@ -716,6 +717,9 @@ export const looks = {
   describe(id: ProfileId): AuraLookPreset {
     return describeOrThrow(profileId(id));
   },
+
+  /** World-pinned stylized look modes (`painted-valley | oil-paint | watercolour | dither-ps1 | after-rain-calton`). */
+  stylized: looksStylized,
 
   /**
    * Which look a snapshot actually carries (§7.1 source labels). Authored

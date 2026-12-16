@@ -132,32 +132,158 @@ in vec3 vWorld;
 out vec4 outColor;
 ${NOISE}
 ${ROAD}
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float voronoiEdge(vec2 p, float t) {
+  vec2 base = floor(p);
+  vec2 cell = fract(p);
+  float f1 = 8.0;
+  float f2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 rnd = hash22(base + g);
+      vec2 pt = g + 0.5 + 0.36 * sin(t * 0.85 + 6.2831853 * rnd);
+      float dist = length(pt - cell);
+      if (dist < f1) { f2 = f1; f1 = dist; }
+      else if (dist < f2) { f2 = dist; }
+    }
+  }
+  return f2 - f1;
+}
+float jacobianCaustic(vec2 p, float t) {
+  vec2 p1 = p * 1.15 + vec2(t * 0.32, -t * 0.24);
+  vec2 p2 = p * 1.72 + vec2(-t * 0.27, t * 0.36);
+  vec2 p3 = vec2(p.x * 0.82 - p.y * 0.57, p.x * 0.57 + p.y * 0.82) * 2.25 + vec2(t * 0.41, t * 0.19);
+  float s1 = sin(p1.x + cos(p1.y * 0.92));
+  float c1 = cos(p1.x + cos(p1.y * 0.92));
+  float s2 = sin(p2.y - cos(p2.x * 1.07));
+  float c2 = cos(p2.y - cos(p2.x * 1.07));
+  float s3 = sin(p3.x * 0.9 + p3.y * 0.85);
+  float divX = -0.34 * s1 - 0.24 * c2 * 0.7 - 0.18 * s3;
+  float divZ = -0.32 * s2 - 0.22 * c1 * 0.65 - 0.18 * s3;
+  float crossXZ = 0.20 * (c1 * s2 - s1 * c2);
+  float detJ = max((1.0 + divX) * (1.0 + divZ) - crossXZ * crossXZ, 0.22);
+  float focus = clamp(1.0 / detJ - 0.72, 0.0, 2.1);
+  float web = 1.0 - smoothstep(0.02, 0.20, voronoiEdge(p * 0.92 + vec2(c1, s2) * 0.18, t * 0.9));
+  return focus * (0.45 + 0.85 * web);
+}
 void main() {
+  // Uniform control flow: screen-footprint derivative LOD evaluated before any branch.
+  vec2 pxStep = abs(dFdx(vWorld.xz)) + abs(dFdy(vWorld.xz));
+  float pxFoot = max(length(pxStep), 1e-4);
+
+  // Exact analytic desert oasis canal depth profile (0 m at wetted bank -> ~2.85 m navigation trough).
   float d = abs(vWorld.x - (roadX(vWorld.z) - canalShift));
+  float edgeT = clamp(d / max(canalHalf, 1.0), 0.0, 1.0);
+  float bedUndulate = 0.86 + 0.28 * vnoise(vWorld.xz * 0.055);
+  float depth = max(0.02, 2.85 * max(0.0, 1.0 - pow(edgeT, 3.0)) * bedUndulate);
+
+  // 6-octave directional spectral wave slopes with Nyquist screen-footprint LOD (zero horizon moire).
+  vec2 xz = vec2(vWorld.x, vWorld.z + siltTime * 1.15);
+  vec2 slope = vec2(0.0);
+  float filteredVar = 0.0;
+  float angle = 0.38;
+  float freq = 0.42;
+  float amp = 0.095;
+  float spd = 1.05;
+  for (int i = 0; i < 6; i++) {
+    vec2 dir = vec2(sin(angle), cos(angle));
+    float lod = smoothstep(0.60, 0.13, pxFoot * freq * 0.31830988);
+    float ph = dot(dir, xz) * freq - siltTime * spd;
+    float w = exp(sin(ph) - 1.0);
+    float kAmp = freq * amp;
+    slope += dir * (w * cos(ph) * kAmp * lod);
+    filteredVar += (1.0 - lod) * kAmp * kAmp;
+    angle += 1.09;
+    freq *= 1.56;
+    amp *= 0.62;
+    spd *= 1.16;
+  }
+  // Gentle cross-current ripple modulation near banks.
   vec2 flow = vec2(vWorld.x * 0.12, vWorld.z * 0.05 + siltTime * 0.35);
   float ripple = fbm(flow * 3.0) * 0.6 + fbm(flow * 9.0 + 3.7) * 0.4;
-  vec3 view = normalize(cameraPosition - vWorld);
-  float fres = pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
-  vec3 body = mix(waterColor * 0.55, waterColor * 1.3, ripple);
-  vec3 skyTint = mix(waterColor * 1.7, vec3(0.78, 0.86, 0.9), 0.55);
-  vec3 c = mix(body, skyTint, fres * 0.6);
-  float glint = pow(max(0.0, vnoise(flow * 24.0 + siltTime * 0.4) - 0.8) * 5.0, 2.0);
-  c += vec3(1.0, 0.92, 0.78) * glint * 0.5;
-  float foam = smoothstep(canalHalf - 4.5, canalHalf - 1.2, d) * (0.45 + 0.55 * vnoise(flow * 15.0));
-  c = mix(c, vec3(0.93, 0.95, 0.9), foam * 0.7);
-  if (inkLook > 0.5) {
-    vec3 n = normalize(vec3((ripple - 0.5) * 0.35, 1.0, (fbm(flow * 5.0 + 1.3) - 0.5) * 0.35));
-    vec3 r = reflect(-view, n);
-    float sd = max(0.0, dot(r, normalize(sunDir)));
-    float spec = pow(sd, 420.0);
-    vec3 skyRef = mix(inkSky, inkSkyTop, smoothstep(0.02, 0.55, r.y));
-    c = mix(c, skyRef, 0.28 + fres * 0.5);
-    c += sunColor * (spec * 1.4 + pow(sd, 36.0) * 0.32 * (0.6 + 0.8 * ripple));
-    float streak = smoothstep(0.62, 0.9, vnoise(vec2(vWorld.x * 0.6, vWorld.z * 0.02 + siltTime * 0.9)));
-    c = mix(c, vec3(0.86, 0.78, 0.62), streak * 0.18 + foam * 0.12);
-  }
+  float calmEdge = 1.0 - smoothstep(canalHalf - 3.5, canalHalf, d) * 0.45;
+  vec3 N = normalize(vec3(-slope.x * calmEdge, 1.0, -slope.y * calmEdge));
+
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(sunDir);
+  float ndv = max(dot(N, V), 0.001);
+  // Dielectric water Schlick Fresnel (IOR 1.333 -> F0 = 0.02).
+  float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+
+  // Sierra measured two-way Beer-Lambert clear-water absorption (red absorbs ~5x faster than green, ~6.8x blue).
+  vec3 SIGMA = vec3(0.298, 0.058, 0.044);
+  float cosView = max(V.y, 0.08);
+  float sinT2 = (1.0 - cosView * cosView) / 1.776889;
+  float cosT = sqrt(max(1.0 - sinT2, 0.08));
+  float pathUp = depth / cosT;
+  float pathDown = depth / max(L.y, 0.18);
+  vec3 T_twoWay = exp(-SIGMA * (pathDown + pathUp));
+  vec3 T_view = exp(-SIGMA * pathUp);
+
+  // Refracted golden-sandstone / oasis silt seabed + Jacobian shallow-water caustics.
+  vec2 bedXZ = vWorld.xz + L.xz * (depth / max(L.y, 0.22)) + N.xz * (depth * 0.34);
+  float bedGrain = fbm(bedXZ * 0.22);
+  float bedPebble = vnoise(bedXZ * 1.15);
+  vec3 sandBed = mix(vec3(0.42, 0.31, 0.18), vec3(0.68, 0.54, 0.34), bedGrain * 0.72 + bedPebble * 0.28);
+  // Harmonize bed brightness with chapter lighting (night/dusk chapters dim smoothly with sun elevation).
+  float sunElev = max(L.y, 0.06);
+  float causticLod = smoothstep(0.65, 0.12, pxFoot * 0.42);
+  float causticMask = smoothstep(0.04, 0.34, depth) * exp(-depth * 0.52) * causticLod;
+  float caustic = jacobianCaustic(bedXZ * 0.44, siltTime * 1.1) * causticMask;
+  vec3 bedLit = sandBed * (mix(vec3(0.22, 0.26, 0.30), inkSky, inkLook) * 0.36 + sunColor * (0.68 * sunElev + caustic * 0.95));
+
+  // Water-column volume scattering: turquoise-emerald oasis tint blended with chapter waterColor.
+  vec3 scatterBase = mix(waterColor * 0.68, vec3(0.032, 0.25, 0.27), 0.46);
+  vec3 scatterLit = scatterBase * (0.28 + 0.72 * sunElev) * mix(vec3(0.92, 0.96, 1.0), sunColor, 0.55);
+  vec3 transmitted = bedLit * T_twoWay + scatterLit * (1.0 - T_view);
+
+  // Crisp Fresnel sky reflection + GGX sun glint with screen-LOD roughness broadening.
+  vec3 R = reflect(-V, N);
+  float ry = max(R.y, 0.01);
+  vec3 origSky = mix(mix(waterColor * 1.5, vec3(0.76, 0.86, 0.92), 0.58), vec3(0.32, 0.56, 0.78), smoothstep(0.02, 0.55, ry));
+  vec3 inkedSky = mix(inkSky, inkSkyTop, smoothstep(0.02, 0.56, ry));
+  vec3 skyRef = mix(origSky, inkedSky, inkLook);
+  float sunAureole = pow(max(dot(R, L), 0.0), 8.0) * exp(-ry * 3.8) * 0.34;
+  skyRef += sunColor * sunAureole * mix(0.45, 1.0, inkLook);
+
+  vec3 H = normalize(L + V);
+  float ndh = max(dot(N, H), 0.0);
+  float rough = clamp(0.032 + sqrt(filteredVar) * 0.14, 0.032, 0.38);
+  float a2 = rough * rough;
+  float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+  float ggxD = a2 / max(3.14159265 * denom * denom, 1e-4);
+  float specMask = smoothstep(0.0, 0.14, L.y);
+  vec3 sunSpec = sunColor * min(ggxD * F * 0.24, 3.2) * specMask;
+  // Secondary broad glitter trail over ripples.
+  float trail = pow(max(dot(R, L), 0.0), 34.0) * (0.20 + 0.36 * ripple) * specMask;
+  sunSpec += sunColor * trail * mix(0.45, 0.95, inkLook);
+
+  vec3 c = mix(transmitted, skyRef, clamp(F * 0.92 + 0.06 * inkLook, 0.0, 0.96)) + sunSpec;
+
+  // Voronoi bubble-edge shoreline foam lapping against the desert canal banks + subtle silt streaks.
+  float lap = 0.5 + 0.5 * sin(vWorld.z * 0.16 - siltTime * 1.5 + vnoise(vWorld.xz * 0.22) * 3.2);
+  float shoreBand = smoothstep(canalHalf - 3.8 - lap * 1.05, canalHalf - 0.65, d);
+  float foamLod = smoothstep(0.70, 0.14, pxFoot * 0.85);
+  float vor = voronoiEdge(vec2(vWorld.x * 0.95, vWorld.z * 0.55 + siltTime * 0.65), siltTime * 0.8);
+  float bubbleWeb = (1.0 - smoothstep(0.03, 0.24, vor)) * (0.55 + 0.45 * vnoise(flow * 14.0));
+  float shoreFoam = shoreBand * mix(0.48, 0.28 + 0.92 * bubbleWeb, foamLod);
+  float crestFoam = smoothstep(0.28, 0.54, length(slope)) * bubbleWeb * 0.26 * foamLod;
+  float foamMask = clamp(shoreFoam + crestFoam, 0.0, 0.92);
+  vec3 foamLit = vec3(0.95, 0.96, 0.92) * (mix(vec3(0.35), inkSky, inkLook) * 0.42 + sunColor * (0.58 * max(sunElev, 0.22)));
+  c = mix(c, foamLit, foamMask * 0.82);
+
+  // Delicate wind-carried oasis silt ribbons (inked look).
+  float streak = smoothstep(0.68, 0.93, vnoise(vec2(vWorld.x * 0.55, vWorld.z * 0.022 + siltTime * 0.85))) * inkLook;
+  c = mix(c, vec3(0.84, 0.76, 0.60) * (0.45 + 0.55 * sunElev), streak * 0.12 * (1.0 - foamMask));
+
   float fogT = smoothstep(280.0, max(1450.0, fogFar), length(vWorld - cameraPosition));
-  float alpha = 0.92 * (1.0 - smoothstep(canalHalf - 1.2, canalHalf, d));
+  float bankFeather = 1.0 - smoothstep(canalHalf - 1.15, canalHalf, d);
+  float alpha = clamp(mix(0.92, 0.99, clamp(F + (1.0 - T_view.r) * 0.6 + foamMask, 0.0, 1.0)) * bankFeather, 0.0, 1.0);
   outColor = vec4(mix(c, fogColor, fogT * fogT * 0.32), alpha);
 }`;
 

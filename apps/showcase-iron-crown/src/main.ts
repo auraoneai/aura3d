@@ -96,7 +96,16 @@ import { mountControlsSheet } from "./game/controlsSheet";
 import { mountExtraTouchButtons } from "./game/touchExtras";
 import { DEFAULT_STAGE, stageById, type IronStage, type StageId } from "./game/stages";
 import { CROWD_IDS, crowdBob, signFlicker } from "./game/ambientMotion";
-import { buildArenaScene, FLIPBOOK_VFX_IDS, SLASH_ARC_IDS, SPAWN_RING_IDS, venueVignette } from "./game/arena";
+import {
+  BLADE_SLASH_IDS,
+  buildArenaScene,
+  FLIPBOOK_VFX_IDS,
+  getActiveArenaBanners,
+  getActiveBladeSlashes,
+  SLASH_ARC_IDS,
+  SPAWN_RING_IDS,
+  venueVignette
+} from "./game/arena";
 import { ringPhotometricProfile } from "./game/ringPhotometry";
 import {
   cinematicPost,
@@ -518,6 +527,10 @@ const activeSlashArcs: Record<"p1" | "p2" | "parry", TimedWorldVfx> = {
   p2: { timer: 0, duration: 0.16, at: [0, -40, 0], yaw: 0, tilt: 0, scale: 1 },
   parry: { timer: 0, duration: 0.18, at: [0, -40, 0], yaw: 0, tilt: 0, scale: 1 }
 };
+const activeBladeSlashPose: Record<"p1" | "p2", { active: boolean; at: [number, number, number]; yaw: number; tilt: number; scale: number }> = {
+  p1: { active: false, at: [0, -40, 0], yaw: 0, tilt: 0, scale: 1 },
+  p2: { active: false, at: [0, -40, 0], yaw: 0, tilt: 0, scale: 1 }
+};
 const activeFlipbooks = {
   sparks: { timer: 0, duration: 0.24, at: [0, -40, 0] as [number, number, number], yaw: 0 },
   dust: { timer: 0, duration: 0.26, at: [0, -40, 0] as [number, number, number], yaw: 0 },
@@ -536,6 +549,21 @@ function triggerSlashArc(slot: "p1" | "p2" | "parry", at: readonly number[], fac
     duration,
     at: [(at[0] ?? 0) + facing * 0.45, at[1] ?? 1.05, (at[2] ?? 0) + 0.18],
     yaw: facing > 0 ? 0 : Math.PI,
+    tilt,
+    scale
+  };
+}
+
+function triggerHeavyBladeSlash(slot: "p1" | "p2", at: readonly number[], facing: 1 | -1, scale = 1.0, tilt = -0.22): void {
+  if (reducedFlash) return;
+  const slashes = getActiveBladeSlashes();
+  const builder = slashes?.[slot];
+  if (!builder) return;
+  builder.trigger();
+  activeBladeSlashPose[slot] = {
+    active: true,
+    at: [(at[0] ?? 0) + facing * 0.42, (at[1] ?? 1.05) + 0.08, (at[2] ?? 0) + 0.15],
+    yaw: facing > 0 ? -Math.PI * 0.18 : Math.PI * 0.82,
     tilt,
     scale
   };
@@ -581,6 +609,39 @@ function updateCombatVisualOverlays(realDt: number, hideSpawnRings: boolean): vo
       handle.setPosition(entry.at[0], entry.timer > 0 ? entry.at[1] : -40, entry.at[2]);
       handle.setRotation(entry.tilt, entry.yaw, (progress - 0.5) * 0.85);
       handle.setScale([grow, grow, 1]);
+    }
+  }
+
+  // Aura3D 6.3.0 swept 3D blade slash ribbons on heavy/special strikes (`effects.bladeSlash`)
+  const bladeSlashes = getActiveBladeSlashes();
+  if (bladeSlashes) {
+    for (const slot of ["p1", "p2"] as const) {
+      const pose = activeBladeSlashPose[slot];
+      const builder = bladeSlashes[slot];
+      const handle = app.nodes.get(BLADE_SLASH_IDS[slot]) as (AuraRuntimeNodeHandle & { setUniform?(name: string, value: number): void }) | undefined;
+      if (!handle) continue;
+      if (pose.active) {
+        const prog = builder.update(realDt);
+        const alive = builder.ribbon.isActive && prog < 0.999;
+        handle.setPosition(pose.at[0], alive ? pose.at[1] : -40, pose.at[2]);
+        handle.setRotation(pose.tilt, pose.yaw, 0);
+        handle.setScale([pose.scale, pose.scale, pose.scale]);
+        handle.setUniform?.("u_progress", prog);
+        if (!alive) pose.active = false;
+      }
+    }
+  }
+
+  // Aura3D 6.3.0 GPU Verlet/XPBD fluttering arena banners (`effects.cloth`)
+  if (!reducedMotion) {
+    for (const banner of getActiveArenaBanners()) {
+      banner.cloth.step(realDt);
+      const handle = app.nodes.get(banner.id) as AuraRuntimeNodeHandle | undefined;
+      if (!handle) continue;
+      try {
+        handle.updateAttribute?.("position", { array: banner.cloth.simulation.positions, skipBoundsRefresh: true });
+        handle.updateAttribute?.("normal", { array: banner.cloth.simulation.normals, skipBoundsRefresh: true });
+      } catch { /* mock handle */ }
     }
   }
 
@@ -1375,7 +1436,10 @@ function tryAttack(f: FighterRuntime, foe: FighterRuntime, kind: AttackKind): vo
   startAttackLayer(f, kind);
   if (kind === "heavy" || kind === "special") {
     const face = facingTo(f, foe);
-    triggerSlashArc(f.side === "p1" ? "p1" : "p2", [f.body.position[0], f.body.position[1] + 1.05, 0], face, kind === "special" ? 1.65 : 1.28, kind === "special" ? 0.14 : -0.24, kind === "special" ? 0.22 : 0.16);
+    const slot = f.side === "p1" ? "p1" : "p2";
+    const slashAt: [number, number, number] = [f.body.position[0], f.body.position[1] + 1.05, 0];
+    triggerSlashArc(slot, slashAt, face, kind === "special" ? 1.65 : 1.28, kind === "special" ? 0.14 : -0.24, kind === "special" ? 0.22 : 0.16);
+    triggerHeavyBladeSlash(slot, slashAt, face, kind === "special" ? 1.18 : 0.96, kind === "special" ? 0.12 : -0.26);
   }
   f.attack = { kind, connected: false };
   const holdDuration = kind === "special" ? 0.85 : kind === "heavy" || kind === "throw" ? 0.62 : 0.52;
@@ -1556,6 +1620,9 @@ function handleEvents(): void {
       fxBurst("ic-forge-spark", [ev.position[0] + hitDir * 0.16, ev.position[1], ev.position[2]]);
       triggerFlipbook("sparks", ev.position, isSpecialHit ? 0.28 : 0.2, hitDir);
       triggerSlashArc(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.7 : isHeavyHit ? 1.38 : 1.05, isHeavyHit ? -0.32 : 0.18, isSpecialHit ? 0.22 : 0.15);
+      if (isHeavyHit || isSpecialHit) {
+        triggerHeavyBladeSlash(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.26 : 1.05, isHeavyHit ? -0.28 : 0.16);
+      }
       triggerFighterFlash(target.nodeId, isSpecialHit ? "#ffe08a" : "#ffb36b", isSpecialHit ? 0.95 : isHeavyHit ? 0.78 : 0.58, 0.036);
       if (state.phase === "fight" && attacker.side === "p1") {
         if (wasCounter) hud.announce("COUNTER!", isHeavyHit ? "heavy interrupt" : "startup beat", "pop");

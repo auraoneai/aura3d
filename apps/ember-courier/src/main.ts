@@ -3,7 +3,7 @@ import { createAnimationController, createFixedStepLoop, type AuraVec3 } from "@
 import { createGame } from "@aura3d/engine/game";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
-import { buildStage, portraitAim, portraitEye, relays } from "./stage";
+import { buildRelayAnamorphicFlare, buildStage, portraitAim, portraitEye, relays } from "./stage";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const viewport = element("viewport");
@@ -33,6 +33,7 @@ async function openDeck() {
     touch: { preset: "dpad-2btn", bindings: { "stick.up":"forward", "stick.down":"back", "stick.left":"left", "stick.right":"right", jump:"dash" } }
   });
   const app = game.app;
+  const releaseAnamorphicFlare = app.post?.addPostPass?.(buildRelayAnamorphicFlare());
   const courier = app.nodes.require("courier");
   const rim = app.nodes.require("courier-rim");
   rim.setLight?.({ direction: [0.613, -0.672, -0.417] });
@@ -174,6 +175,7 @@ async function openDeck() {
     state.status = "disposed";
     delete document.body.dataset.sceneReady;
     lifetime.abort();
+    releaseAnamorphicFlare?.();
     loop.stop();
     controller.dispose();
   });

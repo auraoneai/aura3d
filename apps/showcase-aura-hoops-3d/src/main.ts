@@ -643,7 +643,7 @@ function courtLookOriginal(courtId: string): boolean {
 const BOOT_LOOK_ORIGINAL = courtLookOriginal(BOOT_COURT);
 /** The look of the court on screen (re-read by `setVenue` before every court swap). */
 let LOOK_ORIGINAL = BOOT_LOOK_ORIGINAL;
-const REAL_WATER_PARAM = initialParams.get("water") === "real";
+const REAL_WATER_PARAM = initialParams.get("water") !== "plane";
 const realWater = (): boolean => !LOOK_ORIGINAL && REAL_WATER_PARAM;
 /**
  * Reduced motion / flash as the boot scene sees them (`buildScene` runs before `setupSystems` sets the live flags):
@@ -855,7 +855,38 @@ function buildCourtSurfaces(v: VenueSpec): any[] {
   return nodes;
 }
 
+let hoopClothNet: ReturnType<typeof effects.cloth> | null = null;
+const HOOP_CLOTH_RING_SCALE = RING_R / (0.56 / (Math.PI * 2));
+
+function triggerHoopClothSwish(vx = 0, vy = -3.2, vz = 0, swish = true): void {
+  const sim = hoopClothNet?.simulation;
+  if (!sim) return;
+  const boost = swish ? 1.35 : 0.95;
+  sim.applySphereImpulse(
+    [0, 0.04, 0],
+    0.34,
+    [
+      clamp(vx * 0.055, -0.32, 0.32) * boost,
+      clamp(vy * 0.14, -0.62, -0.22) * boost,
+      clamp(vz * 0.055, -0.32, 0.32) * boost
+    ]
+  );
+  sim.setWind(clamp(vx * 0.9, -4.5, 4.5), swish ? -1.4 : -0.7, clamp(vz * 0.9, -4.5, 4.5));
+}
+
 function buildHoopNodes(): any[] {
+  hoopClothNet = effects.cloth({
+    name: "hoop-cloth-net",
+    preset: "net",
+    width: 0.56,
+    height: 0.48,
+    segmentsX: 10,
+    segmentsY: 6,
+    pinMode: "ring",
+    wind: [0.35, 0, 0.2],
+    color: "#f6f5ef",
+    position: [RIM[0], RIM[1] - 0.24, RIM[2]]
+  });
   return [
     buildHoopStanchionNode(hoopMaterials(LOOK_ORIGINAL).rig, LOOK_ORIGINAL),
     buildTemperedBackboardNode({
@@ -877,12 +908,13 @@ function buildHoopNodes(): any[] {
       boardZ: BOARD_Z,
       lookOriginal: LOOK_ORIGINAL
     }).runtime(game.runtimeNode("rim-assembly")),
-    // Net: scalloped cord collar + paired GLSL+WGSL vertex-whipping diamond swish net
+    // Net: scalloped cord collar + paired GLSL+WGSL vertex-whipping diamond swish net + Aura3D 6.3.0 GPU Verlet cloth net
     buildTautNetTopNode(RIM[1], LOOK_ORIGINAL, RING_R).runtime(game.runtimeNode("net-top")),
     ...(LOOK_ORIGINAL
       ? [primitives.torus({ name: "net-bottom", size: [0.3, 0.3, 0.28], castShadow: false, material: material.pbr({ color: "#e8e8e0", roughness: 0.7 }) } as any).position(0, RIM[1] - 0.42, 0).rotate(Math.PI / 2, 0, 0).runtime(game.runtimeNode("net-bottom"))]
       : []),
     buildTautNetSkirtNode(RIM[1], venue.id === "rucker", LOOK_ORIGINAL, RING_R).runtime(game.runtimeNode("net-skirt")),
+    hoopClothNet.scale([HOOP_CLOTH_RING_SCALE, 1, HOOP_CLOTH_RING_SCALE]).runtime(game.runtimeNode("hoop-cloth-net")),
     ...(!LOOK_ORIGINAL
       ? [
         primitives.plane({
@@ -1308,6 +1340,7 @@ let rimNode: AnyHandle;
 let netTop: AnyHandle;
 let netBottom: AnyHandle;
 let netSkirt: AnyHandle;
+let hoopClothNetHandle: AnyHandle;
 let rimSparksCard: AnyHandle;
 let scoreboardGlow: AnyHandle;
 let planetEarth: AnyHandle;
@@ -1529,6 +1562,7 @@ function resolveHandles(): void {
   netTop = req("net-top");
   netBottom = req("net-bottom");
   netSkirt = req("net-skirt");
+  hoopClothNetHandle = req("hoop-cloth-net");
   rimSparksCard = LOOK_ORIGINAL ? undefined : req("rim-sparks-card");
   scoreboardGlow = req("scoreboard-glow");
   planetEarth = req("planet-earth");
@@ -2614,6 +2648,7 @@ function stepBallSim(dt: number): void {
       else if (ball.hitBoard && !ball.hitRim) shotStats.bankShots += 1;
       else shotStats.rimRolls += 1;
       netPulse = 1;
+      triggerHoopClothSwish(ball.vx, ball.vy, ball.vz, swish);
       game_.jam = clamp(game_.jam + (swish ? 0.2 : 0.12), 0, 1);
       impactRig.trigger({ freezeSeconds: swish ? 0.028 : 0.016, trauma: swish ? 0.16 : 0.1, fovKickDeg: swish ? MAKE_FOV_KICK : 1.5 });
       triggerRimSparks(swish ? 1.05 : 0.72);
@@ -2680,6 +2715,7 @@ function stepBallSim(dt: number): void {
       ball.x = RIM[0]; ball.y = RIM[1] - 0.15; ball.z = RIM[2];
       ball.vx = 0; ball.vy = -3.2; ball.vz = 0.4;
       ball.scored = true; ball.looseT = 0; ball.flightT = 0;
+      triggerHoopClothSwish(ball.vx, ball.vy, ball.vz, true);
       finishDunk(a);
     }
     return;
@@ -4246,6 +4282,23 @@ function frame(dtRaw: number): void {
   } else {
     netSkirt?.setScale([0.47, 0.44, 0.47]);
     try { (netSkirt as any)?.setUniform?.("swishState", [Math.max(0, netPulse), game_.time]); } catch { /* custom uniform best-effort */ }
+  }
+  if (hoopClothNet && hoopClothNetHandle && !reducedMotion) {
+    const netLocalX = (ball.x - RIM[0]) / HOOP_CLOTH_RING_SCALE;
+    const netLocalY = ball.y - (RIM[1] - 0.24);
+    const netLocalZ = (ball.z - RIM[2]) / HOOP_CLOTH_RING_SCALE;
+    const nearNet = Math.hypot(ball.x - RIM[0], ball.z - RIM[2]) < 0.42 && Math.abs(netLocalY) < 0.52;
+    hoopClothNet.simulation.setColliders(
+      nearNet ? [{ kind: "sphere", center: [netLocalX, netLocalY, netLocalZ], radius: BALL_R / HOOP_CLOTH_RING_SCALE }] : []
+    );
+    if (netPulse <= 0.04) {
+      hoopClothNet.simulation.setWind(0.35 + Math.sin(game_.time * 1.3) * 0.18, 0, 0.2 + Math.cos(game_.time * 0.9) * 0.14);
+    }
+    hoopClothNet.step(Math.min(Math.max(dtRaw, 0), 0.04));
+    try {
+      (hoopClothNetHandle as any).updateAttribute?.("position", { array: hoopClothNet.simulation.positions, skipBoundsRefresh: true });
+      (hoopClothNetHandle as any).updateAttribute?.("normal", { array: hoopClothNet.simulation.normals, skipBoundsRefresh: true });
+    } catch { /* mock handle */ }
   }
   if (rimSparksCard) {
     if (rimSparksT > 0) {

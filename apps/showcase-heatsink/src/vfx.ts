@@ -80,11 +80,11 @@ export const TD_VFX_PRESETS: Readonly<Record<TdVfxKind, AuraVfxEffectSpec>> = {
   }
 };
 
-/** The player's exhaust: a compact crisp Mach-streak core inside the nacelle (spawned once, follows the node). */
+/** The player's exhaust: punchy volumetric Mach-streak plasma core inside the nacelle (spawned once, follows the node). */
 export const EXHAUST_PLUME: AuraVfxEffectSpec = {
   name: "td-exhaust-plume",
   layers: [
-    { type: "emitter", preset: "streak", count: 6, color: [1.55, 0.68, 0.16], speed: [6, 10], life: [0.06, 0.13], size: [0.02, 0.042], spread: 0.09, direction: [0, 0, 1], gravity: 0 }
+    { type: "emitter", preset: "streak", count: 10, color: [2.4, 1.05, 0.28], speed: [7.5, 12.5], life: [0.07, 0.15], size: [0.032, 0.068], spread: 0.11, direction: [0, 0, 1], gravity: 0 }
   ]
 };
 

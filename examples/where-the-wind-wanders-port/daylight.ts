@@ -198,6 +198,12 @@ export function resolveLook(lookParam: string | null, foundKey: number | null): 
   return GU47_DEFAULT_VIEWS.has(foundKey ?? 0) ? "gu47" : "original";
 }
 
+/** Optional Wave-3 stylized art-direction post pass triggered via `?look=painted-valley` or `?look=watercolour`. */
+export function resolveStylizedLook(lookParam: string | null): "painted-valley" | "watercolour" | null {
+  if (lookParam === "painted-valley" || lookParam === "watercolour") return lookParam;
+  return null;
+}
+
 /** The dusk and night keys (the bell, the voyage): the storybook camera and the softer gouache post the panel chose. */
 export function isDuskKey(keyIndex: number): boolean {
   return keyIndex >= 4;

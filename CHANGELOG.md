@@ -1,8 +1,34 @@
 # Changelog
 
-Version: 6.2.1
+Version: 6.3.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.3.0] - 2026-12-16
+
+Aura3D 6.3.0 ships **all 12 multi-day open-source visual systems built in as 1-line Aura3D primitives** — running natively on **dual WebGPU (WGSL) + WebGL2 (GLSL ES 3.00)** with **`0 B` minimal WebGL2 cube startup overhead** (`34.68 KB gz`, `<= 34.87 KB gz`, `0 B` WASM), verified **MIT / CC0-1.0** provenance documented in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md), **Sierra-grade physical water ON by default across all 17 water showcase games**, and live visual upgrades across flagship homepage scenes and showcase games.
+
+- **1. Sierra-Grade Physical Water (`world.water`, ON by default / opt-out `optics: "classic"`):**
+  - 2-band directional `k⁻⁴` wave spectrum + mipmapped `surfaceAtlas` + uniform screen-footprint derivative LOD (zero horizon moiré), measured two-way Beer-Lambert clear-water optics (`[0.298, 0.058, 0.044]`), Jacobian receiver-space optical focusing caustics, Voronoi bubble-edge foam lace, interactive Kelvin V-wakes & splash ripples (`water.handle.setWake` / `ripple`), and 4-point hull buoyancy (`sampleBuoyancy`).
+  - Live across **all 17 water games**: `Tidebound` (skiff buoyancy + V-wake), `Patrol Wing`, `Ramayan`, `Saltwind Highway`, `Apex Overdrive`, `Cross Hop`, `Aura Links 3D`, `Slingshot Siege`, `Bellkeeper's Walk`, `Gridlock Courier`, `Pip's Big Leap`, `Duneglide`, `Shadowstep Gauntlet`, `Iron Crown`, `Aura FC 3D`, `Aura Diamond 3D`, and `Aura Hoops 3D`.
+- **2. Hillaire EGSR 2020 Physical Sky & 3D Volumetric Clouds (`sky.hillaire`, `sky.stylised`, `world.clouds`):**
+  - Multi-scattering Rayleigh/Mie/Ozone atmosphere (`earth | mars | titan`), zero-asset 24-hour painted cumulus (`clear | fair | overcast | rain | storm`), 3D raymarched Perlin-Worley clouds, Beer-Powder silver lining, crepuscular light shafts, and analytical ground Beer Shadow Maps — live in `Cumulus Dash` and `Serpentine Sky Run`.
+- **3. Zero-Asset 3D Volumetric Raymarched Fire (`effects.fire`):**
+  - 64-step 3D SDF flame & smoke volume across 6 presets (`campfire | torch | bonfire | jet | candle | brazier`) with optional flickering point light — live in `Ember Courier`.
+- **4. Edinburgh Wet Urban Streets, Wet Automotive, Architectural Weathering & Anamorphic Flares (`surfaces.wetPavement`, `wetCarPaint`, `wiperGlass`, `prismLens`, `weatheredFacade`, `interiorWindow`, `effects.anamorphicFlare`):**
+  - Meniscus puddles + dry-tunnel exclusion, 3D Voronoi F1 rain beads on Coat Normal, dual-arc wiper glass, optical prism tail-light lenses, gravity-damped rust/moss/soot runoff atlas, 1.3–2.2 m parallax backlit sash windows, and Karis anti-firefly bloom — live in `Vesper GT` and `Relay Workcell`.
+- **5. 200k-Blade Interactive GPU Grass, 7-Species Procedural Trees, Forest Impostors & Droplet Erosion (`world.interactiveGrass`, `world.tree`, `world.forest`, `world.waterfall`, `world.erodeHeightfield`):**
+  - Persistent toroidal footprints/trample/mow/wildfire state map, zero-GLB procedural `oak | pine | aspen | ash | mangrove | palm | bush` × 4 seasons, 10k–1M forest LOD/impostors, droplet hydraulic erosion, and two-curtain waterfalls.
+- **6. Persistent Ground Trails (`world.paintSurface`, `world.groundTrail`, `effects.tireTrails`):**
+  - C² cubic B-spline wet-ink meniscus + 24-slot GPU ripples (live in `Splat Turf`), toroidal zero-copy deformable snow/sand/mud tracks with displaced berms & snow sparkle, and multi-surface ring-buffer tire skidmarks.
+- **7. World-Pinned Stylized Looks, Optical Bodycam, 360p Bayer Retro & 35mm Film Stock (`looks.stylized`, `effects.bodycam`, `effects.retroDither`, `effects.filmStock`):**
+  - `painted-valley` (Ghibli), `oil-paint`, `watercolour`, and `after-rain-calton` world-pinned looks, equidistant fisheye bodycam, 4×4 Bayer 360p retro pass, and Edinburgh 35mm film curve + vertical shift-lens.
+- **8. Next-Gen AO (`effects.visibilityBitmaskAO` GT-VBAO / N8AO) & Real-Time Diffuse GI (`effects.globalIllumination` WebGPU DDGI + universal SSGI):**
+  - 32-bit horizon sector visibility bitmask AO and 3D octahedral Chebyshev probe GI with universal SSGI fallback — live lighting/AO upgrades on `Bank Shot`, `Vault Breakers`, and `Blockfall Reactor`.
+- **9. GPU Cloth, 3D Blade Slash Ribbons, Elemental Spells, AVBD Destruction, Solid Mesh Slicing & PBF Particle Fluids (`effects.cloth`, `effects.bladeSlash`, `effects.spell`, `effects.softParticles`, `world.destructible`, `geometry.sliceSolid`, `physics.particleFluids`):**
+  - Verlet/XPBD GPU cloth, swept 3D blade slash ribbons, depth-soft particles & 8 elemental spell shaders, 3D AVBD structural destruction, exact solid mesh plane slicing, and spatial-hash PBF particle fluids — live visual upgrades on `Top Tennis`, `Heatsink`, and `Beat Hopper`.
+- **Zero Minimal-Boot Overhead & Provenance (`<= 34.87 KB gz`, `0 B` Added, `0 B` WASM):**
+  - Every new 6.3.0 visual system tree-shakes cleanly out of the minimal WebGL2 cube startup (`34.68 KB gz`, `<= 34.87 KB gz`, `0 B` WASM), and all upstream MIT / CC0-1.0 attributions are recorded in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
 ## [6.2.1] - 2026-12-16
 

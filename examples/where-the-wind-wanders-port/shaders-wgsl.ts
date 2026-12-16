@@ -491,23 +491,85 @@ fn terrainShoreY(p: vec2<f32>) -> f32 {
   return h + ridge * (1.0 - drop);
 }
 
+fn seaHash22(p: vec2<f32>) -> vec2<f32> {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+fn seaVoronoiEdge(p: vec2<f32>, t: f32) -> f32 {
+  let n = floor(p);
+  let f = fract(p);
+  var d1 = 8.0;
+  var d2 = 8.0;
+  for (var y: i32 = -1; y <= 1; y = y + 1) {
+    for (var x: i32 = -1; x <= 1; x = x + 1) {
+      let g = vec2<f32>(f32(x), f32(y));
+      var o = seaHash22(n + g);
+      o = vec2<f32>(0.5) + 0.36 * sin(vec2<f32>(t * 0.78) + 6.2831853 * o);
+      let r = g + o - f;
+      let d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.24, sqrt(d2) - sqrt(d1));
+}
+
+fn seaJacobianCaustic(p: vec2<f32>, t: f32, depthM: f32) -> f32 {
+  let d0 = normalize(vec2<f32>(0.86, -0.51));
+  let d1 = normalize(vec2<f32>(-0.44, -0.90));
+  let d2 = normalize(vec2<f32>(0.68, 0.73));
+  let d3 = normalize(vec2<f32>(-0.91, 0.41));
+  let k0 = 1.65; let k1 = 2.45; let k2 = 3.45; let k3 = 4.65;
+  let c0 = -0.044 * k0 * k0 * sin(dot(d0, p) * k0 - t * 1.42 + 0.4);
+  let c1 = -0.028 * k1 * k1 * sin(dot(d1, p) * k1 - t * 1.88 + 1.9);
+  let c2 = -0.017 * k2 * k2 * sin(dot(d2, p) * k2 + t * 2.35 + 3.5);
+  let c3 = -0.010 * k3 * k3 * sin(dot(d3, p) * k3 - t * 2.95 + 5.1);
+  let hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x + c3 * d3.x * d3.x;
+  let hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y + c3 * d3.y * d3.y;
+  let hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y + c3 * d3.x * d3.y;
+  let focal = clamp(depthM * 0.42, 0.04, 0.54);
+  let jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  let focus = clamp(1.0 / max(abs(jac), 0.20) - 0.88, 0.0, 2.5);
+  return focus * smoothstep(0.06, 0.36, depthM) * exp(-depthM * 0.48);
+}
+
+fn seaGgxD(ndh: f32, alpha: f32) -> f32 {
+  let a2 = alpha * alpha;
+  let d = ndh * ndh * (a2 - 1.0) + 1.0;
+  return a2 / max(3.14159265 * d * d, 1e-4);
+}
+
 @fragment fn fs_main(@location(2) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let p = vWorld.xz;
   let t = aura.u_windTime;
+  // Unconditional screen-footprint derivative LOD in uniform control flow.
+  let foot = max(length(dpdx(p)), length(dpdy(p))) + 1e-4;
+  let causticLod = 1.0 - smoothstep(0.10, 0.75, foot);
+  let foamLod = 1.0 - smoothstep(0.18, 1.25, foot);
+
   let bedY = terrainShoreY(p);
   let waterDepth = max(0.0, -0.55 - bedY);
-  let ph1 = dot(p, vec2<f32>(0.86, -0.51)) * 0.62 - t * 0.78;
-  let ph2 = dot(p, vec2<f32>(-0.44, -0.90)) * 1.18 - t * 1.05;
-  let ph3 = dot(p, vec2<f32>(0.68, 0.73)) * 2.15 + t * 1.32;
-  let ph4 = dot(p, vec2<f32>(-0.91, 0.41)) * 3.40 - t * 1.68;
-  var grad = vec2<f32>(0.86, -0.51) * (0.042 * cos(ph1))
-           + vec2<f32>(-0.44, -0.90) * (0.028 * cos(ph2))
-           + vec2<f32>(0.68, 0.73) * (0.015 * cos(ph3))
-           + vec2<f32>(-0.91, 0.41) * (0.009 * cos(ph4));
-  let cap0 = fbm(p * 1.15 + vec2<f32>(t * 0.14, -t * 0.11));
-  let capX = fbm(p * 1.15 + vec2<f32>(0.08 + t * 0.14, -t * 0.11));
-  let capZ = fbm(p * 1.15 + vec2<f32>(t * 0.14, 0.08 - t * 0.11));
-  grad = grad + vec2<f32>(capX - cap0, capZ - cap0) * 0.34;
+
+  var grad = vec2<f32>(0.0);
+  var lostVar = 0.0;
+  var crest = 0.0;
+  for (var i: i32 = 0; i < 8; i = i + 1) {
+    let fi = f32(i);
+    let wl = 14.0 / a3dPow(1.58, fi);
+    let ang = -0.54 + fi * 2.399963;
+    let dir = vec2<f32>(cos(ang), sin(ang));
+    let k = 6.2831853 / wl;
+    let omega = sqrt(9.81 * k) * mix(0.45, 0.62, step(3.5, fi));
+    let steep = mix(0.044, 0.028, fi / 7.0);
+    let vis = smoothstep(foot * 2.8, foot * 9.5, wl);
+    let ph = k * dot(dir, p) - omega * t + fi * 1.61;
+    let s = sin(ph);
+    grad = grad + dir * (steep * cos(ph) * exp(s * 0.30 - 0.14)) * vis;
+    lostVar = lostVar + (1.0 - vis) * 0.5 * steep * steep;
+    crest = crest + s * vis * 0.14;
+  }
 
   var wakeFoam = 0.0;
   if (aura.u_boatWake.w > 0.001) {
@@ -528,30 +590,54 @@ fn terrainShoreY(p: vec2<f32>) -> f32 {
   }
 
   let calmNearShore = smoothstep(0.0, 0.85, waterDepth);
-  let n = normalize(vec3<f32>(-grad.x * (0.45 + 0.55 * calmNearShore), 1.0, -grad.y * (0.45 + 0.55 * calmNearShore)));
+  let n = normalize(vec3<f32>(-grad.x * (0.42 + 0.58 * calmNearShore), 1.0, -grad.y * (0.42 + 0.58 * calmNearShore)));
   let view = normalize(aura.u_cameraPosition - vWorld);
   let depth = smoothstep(0.0, 4.2, waterDepth);
-  let amberShoal = vec3<f32>(0.24, 0.66, 0.58);
-  let shallow = vec3<f32>(0.11, 0.62, 0.59);
-  let deep = vec3<f32>(0.032, 0.38, 0.50);
-  var col = mix(amberShoal, shallow, smoothstep(0.0, 0.75, waterDepth));
-  col = mix(col, deep, a3dPow(depth, 0.72));
-  let fres = 0.035 + 0.965 * a3dPow(1.0 - max(dot(n, view), 0.0), 4.2);
+
+  let sigmaA = vec3<f32>(0.298, 0.058, 0.044);
+  let cosV = clamp(dot(n, view), 0.06, 1.0);
+  let cosS = clamp(max(aura.u_sunDir.y, 0.15), 0.15, 1.0);
+  let cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
+  let cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+  let optDepth = min(waterDepth * 1.35, 12.0);
+  let T2 = exp(-sigmaA * (optDepth / cosTv + optDepth / cosTs));
+  let Tv = exp(-sigmaA * (optDepth / cosTv));
+
+  let shallow = vec3<f32>(0.11, 0.64, 0.60);
+  let deep = vec3<f32>(0.030, 0.36, 0.50);
+
+  let bedP = p - n.xz * (min(waterDepth, 3.0) * 0.24) - aura.u_sunDir.xz * (min(waterDepth, 3.0) / max(cosS, 0.25)) * 0.30;
+  let pebble = vnoise(bedP * 2.6) * 0.6 + vnoise(bedP * 6.4) * 0.4;
+  let bedSand = mix(vec3<f32>(0.58, 0.48, 0.30), vec3<f32>(0.32, 0.36, 0.28), smoothstep(0.4, 2.8, waterDepth)) * (0.85 + 0.30 * pebble);
+  let caustic = seaJacobianCaustic(bedP, t, waterDepth) * causticLod;
+  let bedLight = aura.u_skyCol * 0.42 + aura.u_sunCol * (0.68 + caustic * 1.05) * max(aura.u_sunGain, 0.18);
+  let bedLit = bedSand * bedLight;
+
+  let scatterTone = mix(shallow, deep, a3dPow(depth, 0.72));
+  let scatterLight = mix(vec3<f32>(0.85), aura.u_skyCol * 0.55 + aura.u_sunCol * max(aura.u_sunGain, 0.15) * 0.38 + vec3<f32>(0.28), 0.55);
+  let sss = a3dPow(clamp(dot(-view, aura.u_sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.1, 0.5, crest) * max(aura.u_sunGain, 0.1) * 0.35;
+  var col = bedLit * T2 + scatterTone * scatterLight * (vec3<f32>(1.0) - Tv) + shallow * aura.u_sunCol * sss;
+
+  let fres = 0.02 + 0.98 * a3dPow(1.0 - cosV, 5.0);
   let refl = reflect(-view, n);
   let skyc = mix(mix(aura.u_skyCol, aura.u_fogCol, 0.35), aura.u_skyCol * vec3<f32>(0.52, 0.72, 1.08), clamp(refl.y * 1.65, 0.0, 1.0));
-  col = mix(col, skyc, fres * 0.58);
+  col = mix(col, skyc, clamp(fres * 0.72, 0.02, 0.68));
 ${shoreReflection ? SHORE_REFLECTION : ""}
-  let sunSpec = a3dPow(max(dot(refl, aura.u_sunDir), 0.0), 180.0) * 4.2 + a3dPow(max(dot(refl, aura.u_sunDir), 0.0), 28.0) * 0.16;
-  let sparkle = smoothstep(0.80, 0.985, vnoise(p * vec2<f32>(4.6, 8.2) + vec2<f32>(t * 0.55, -t * 0.38)));
-  col = col + aura.u_sunCol * (sunSpec + sparkle * 0.16 * (1.0 - depth * 0.45)) * calmNearShore;
-  let lap = 0.5 + 0.5 * sin(t * 1.25 - waterDepth * 6.4 + cap0 * 4.2);
-  let lace = smoothstep(0.32, 0.72, vnoise(p * 1.85 + vec2<f32>(t * 0.18, -t * 0.12)));
-  var shoreFoam = (1.0 - smoothstep(0.02, 0.55, waterDepth)) * (0.42 + 0.58 * lap) * (0.45 + 0.55 * lace);
-  shoreFoam = shoreFoam + (1.0 - smoothstep(0.0, 0.16, abs(waterDepth - (0.32 + 0.26 * lap)))) * 0.38 * lace;
-  let foam = clamp(shoreFoam + wakeFoam * 0.78, 0.0, 0.88);
+  let H = normalize(aura.u_sunDir + view);
+  let alphaEff = clamp(sqrt(0.0024 + lostVar * 2.2), 0.045, 0.52);
+  let ggxSpec = min(seaGgxD(max(dot(n, H), 0.0), alphaEff) * fres * 0.55 * max(aura.u_sunDir.y + 0.12, 0.0), 4.5);
+  let broadPath = a3dPow(max(dot(refl, aura.u_sunDir), 0.0), 34.0) * 0.22;
+  col = col + aura.u_sunCol * (ggxSpec + broadPath) * calmNearShore * max(aura.u_sunGain, 0.12);
+
+  let cap0 = fbm(p * 1.05 + vec2<f32>(t * 0.12, -t * 0.09));
+  let lap = 0.5 + 0.5 * sin(t * 1.25 - waterDepth * 6.4 + cap0 * 4.0);
+  let voroLace = mix(0.52, seaVoronoiEdge(p * 1.45 + vec2<f32>(t * 0.16, -t * 0.11), t), foamLod);
+  var shoreFoam = (1.0 - smoothstep(0.02, 0.58, waterDepth)) * (0.42 + 0.58 * lap) * (0.40 + 0.60 * voroLace);
+  shoreFoam = shoreFoam + (1.0 - smoothstep(0.0, 0.16, abs(waterDepth - (0.30 + 0.26 * lap)))) * 0.42 * voroLace;
+  let foam = clamp(shoreFoam + wakeFoam * 0.80, 0.0, 0.88);
   let foamTint = mix(vec3<f32>(0.94, 0.96, 0.92), mix(aura.u_skyCol, aura.u_sunCol, 0.35) + vec3<f32>(0.45), 0.35);
   col = mix(col, foamTint, foam);
-  let alpha = smoothstep(0.0, 0.22, waterDepth) * mix(0.74, 0.98, smoothstep(0.0, 2.4, waterDepth));
+  let alpha = smoothstep(0.0, 0.22, waterDepth) * mix(0.76, 0.98, smoothstep(0.0, 2.4, waterDepth));
   return vec4<f32>(applyFog(col, vWorld, 1.0), alpha);
 }`);
 }
@@ -573,19 +659,111 @@ struct UvWorldVarying {
 }`);
 
 export const STREAM_FRAGMENT_WGSL = stage([common()], /* wgsl */ `
+fn stHash22(p: vec2<f32>) -> vec2<f32> {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+fn stVoronoiEdge(p: vec2<f32>, t: f32) -> f32 {
+  let n = floor(p);
+  let f = fract(p);
+  var d1 = 8.0;
+  var d2 = 8.0;
+  for (var y: i32 = -1; y <= 1; y = y + 1) {
+    for (var x: i32 = -1; x <= 1; x = x + 1) {
+      let g = vec2<f32>(f32(x), f32(y));
+      var o = stHash22(n + g);
+      o = vec2<f32>(0.5) + 0.35 * sin(vec2<f32>(t * 0.95) + 6.2831853 * o);
+      let r = g + o - f;
+      let d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.24, sqrt(d2) - sqrt(d1));
+}
+
+fn stJacobianCaustic(p: vec2<f32>, t: f32, depthM: f32) -> f32 {
+  let d0 = normalize(vec2<f32>(0.30, 0.95));
+  let d1 = normalize(vec2<f32>(-0.65, 0.76));
+  let d2 = normalize(vec2<f32>(0.82, 0.57));
+  let k0 = 3.2; let k1 = 4.6; let k2 = 6.2;
+  let c0 = -0.028 * k0 * k0 * sin(dot(d0, p) * k0 - t * 2.4 + 0.5);
+  let c1 = -0.018 * k1 * k1 * sin(dot(d1, p) * k1 - t * 3.1 + 1.8);
+  let c2 = -0.011 * k2 * k2 * sin(dot(d2, p) * k2 - t * 3.9 + 3.4);
+  let hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x;
+  let hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y;
+  let hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y;
+  let focal = clamp(depthM * 0.52, 0.04, 0.48);
+  let jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  return clamp(1.0 / max(abs(jac), 0.22) - 0.90, 0.0, 2.2) * smoothstep(0.04, 0.22, depthM) * exp(-depthM * 0.65);
+}
+
 @fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
+  let wp = vWorld.xz;
+  // Unconditional screen-footprint derivative LOD in uniform control flow.
+  let foot = max(length(dpdx(wp)), length(dpdy(wp))) + 1e-4;
+  let causticLod = 1.0 - smoothstep(0.06, 0.45, foot);
+  let foamLod = 1.0 - smoothstep(0.10, 0.72, foot);
+
   let across = abs(vUv.x - 0.5) * 2.0;
   let t = aura.u_windTime;
-  let flow = vnoise(vec2<f32>(vUv.y * 0.9 - t * 0.9, vUv.x * 7.0)) * 0.6 + vnoise(vec2<f32>(vUv.y * 2.3 - t * 1.6, vUv.x * 13.0)) * 0.4;
-  let deepC = vec3<f32>(0.07, 0.5, 0.52);
-  let shallowC = vec3<f32>(0.42, 0.82, 0.7);
-  var col = mix(deepC, shallowC, smoothstep(0.1, 1.0, across) * 0.8 + flow * 0.25);
-  col = col + vec3<f32>(0.5, 0.65, 0.6) * smoothstep(0.62, 0.9, flow) * 0.5;
+  let streamDepth = max(0.04, mix(0.92, 0.05, across * across));
+
+  let sp = vec2<f32>(vUv.x * 4.5, vUv.y * 1.4 - t * 0.95);
+  var grad = vec2<f32>(0.0);
+  var lostVar = 0.0;
+  for (var i: i32 = 0; i < 5; i = i + 1) {
+    let fi = f32(i);
+    let wl = 2.4 / a3dPow(1.55, fi);
+    let ang = 1.5707963 + sin(fi * 2.399963) * 0.78;
+    let dir = vec2<f32>(cos(ang), sin(ang));
+    let k = 6.2831853 / wl;
+    let vis = smoothstep(foot * 2.2, foot * 7.5, wl);
+    let ph = k * dot(dir, sp) - t * (1.9 + fi * 0.65) + fi * 1.4;
+    let steep = mix(0.055, 0.032, fi / 4.0);
+    grad = grad + dir * (steep * cos(ph)) * vis;
+    lostVar = lostVar + (1.0 - vis) * 0.5 * steep * steep;
+  }
+
+  let n = normalize(vec3<f32>(-grad.x, 1.0, -grad.y));
   let view = normalize(aura.u_cameraPosition - vWorld);
-  let fres = 0.05 + 0.5 * a3dPow(1.0 - max(view.y, 0.0), 3.0);
-  col = mix(col, vec3<f32>(0.55, 0.78, 0.9), fres);
-  let foam = smoothstep(0.78, 0.97, across) * (0.5 + 0.5 * vnoise(vec2<f32>(vUv.y * 3.0, t * 0.4)));
-  col = mix(col, vec3<f32>(0.92, 0.96, 0.9), foam * 0.7);
+
+  let sigmaA = vec3<f32>(0.298, 0.058, 0.044);
+  let cosV = clamp(dot(n, view), 0.06, 1.0);
+  let cosS = clamp(max(aura.u_sunDir.y, 0.16), 0.16, 1.0);
+  let cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
+  let cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+  let T2 = exp(-sigmaA * (streamDepth / cosTv + streamDepth / cosTs));
+  let Tv = exp(-sigmaA * (streamDepth / cosTv));
+
+  let pebble = vnoise(wp * 4.5);
+  let bedCol = mix(vec3<f32>(0.46, 0.40, 0.24), vec3<f32>(0.32, 0.44, 0.28), pebble);
+  let caustic = stJacobianCaustic(wp - n.xz * (streamDepth * 0.2), t, streamDepth) * causticLod;
+  let bedLit = bedCol * (aura.u_skyCol * 0.45 + aura.u_sunCol * (0.72 + caustic * 1.1) * max(aura.u_sunGain, 0.18));
+
+  let deepC = vec3<f32>(0.06, 0.48, 0.52);
+  let shallowC = vec3<f32>(0.24, 0.72, 0.66);
+  let scatter = mix(shallowC, deepC, smoothstep(0.15, 0.85, streamDepth));
+  var col = bedLit * T2 + scatter * (vec3<f32>(1.0) - Tv) * 1.15;
+
+  let fres = 0.02 + 0.98 * a3dPow(1.0 - cosV, 5.0);
+  let refl = reflect(-view, n);
+  let skyRefl = mix(mix(aura.u_skyCol, aura.u_fogCol, 0.28), vec3<f32>(0.55, 0.78, 0.92), clamp(refl.y * 1.2, 0.0, 1.0));
+  col = mix(col, skyRefl, clamp(fres * 0.68, 0.03, 0.62));
+
+  let H = normalize(aura.u_sunDir + view);
+  let alphaEff = clamp(sqrt(0.0028 + lostVar * 2.2), 0.05, 0.45);
+  let a2 = alphaEff * alphaEff;
+  let ndh = max(dot(n, H), 0.0);
+  let dGgx = ndh * ndh * (a2 - 1.0) + 1.0;
+  let spec = min((a2 / max(3.14159265 * dGgx * dGgx, 1e-4)) * fres * 0.48 * max(aura.u_sunDir.y, 0.0), 3.2);
+  col = col + aura.u_sunCol * spec * max(aura.u_sunGain, 0.15);
+
+  let voro = mix(0.52, stVoronoiEdge(vec2<f32>(vUv.x * 6.0, vUv.y * 2.2 - t * 0.85), t), foamLod);
+  let foam = smoothstep(0.70, 0.97, across) * (0.40 + 0.60 * voro);
+  col = mix(col, vec3<f32>(0.92, 0.96, 0.92), foam * 0.78);
   let alpha = (1.0 - smoothstep(0.88, 1.0, across)) * 0.94;
   return vec4<f32>(applyFog(col, vWorld, 1.0), alpha);
 }`);

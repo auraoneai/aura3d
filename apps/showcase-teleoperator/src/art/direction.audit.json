@@ -452,6 +452,14 @@
         "practical": false
       },
       {
+        "node": "sf-wet-gutter-l",
+        "practical": false
+      },
+      {
+        "node": "sf-wet-gutter-r",
+        "practical": false
+      },
+      {
         "node": "sf-center-yellow-l",
         "emissiveIntensity": 0.42,
         "practical": true

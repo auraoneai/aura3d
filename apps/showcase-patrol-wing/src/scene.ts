@@ -24,8 +24,18 @@ import {
   type AuraCameraPose,
   type AuraCameraRig,
   type AuraCameraRigContext,
-  type AuraNodeInput
+  type AuraNodeInput,
+  type AuraWaterOptions
 } from "@aura3d/engine";
+
+type SierraWaterOptions = AuraWaterOptions & {
+  readonly optics?: "sierra" | "classic";
+  readonly clarity?: number;
+  readonly turbidity?: number;
+  readonly windStrength?: number;
+  readonly sunGlint?: number;
+  readonly wake?: boolean;
+};
 import { seededRandom } from "@aura3d/engine/procedural";
 import { assets } from "./aura-assets.route";
 import { apronRamp, droneParts, fuelDepotParts, hangarParts, radioMastParts, terrainBeaconParts, windsockParts } from "./structures";
@@ -207,6 +217,36 @@ export function buildPatrolScene() {
   const apronTopZ = hangar.frontZ + 0.5;
   const runwayNorthZ = PAD_CENTER[2] - RUNWAY.width / 2 - 0.6;
 
+  const patrolSeaOptions: SierraWaterOptions = {
+    id: "patrol-sea",
+    name: "patrol sea",
+    kind: "ocean",
+    // The ocean grid spans `radius` metres edge to edge round the origin:
+    // wide enough to reach past the farthest island and the fog horizon.
+    shape: { kind: "infinite", radius: 9000 },
+    height: 0,
+    optics: "sierra",
+    clarity: 1.15,
+    turbidity: 0.05,
+    shallowColor: OCEAN_SHALLOW,
+    deepColor: OCEAN_DEEP,
+    waves: [
+      { directionDeg: 20, wavelength: 14, steepness: 0.08, speed: 0.7 },
+      { directionDeg: 70, wavelength: 7, steepness: 0.06, speed: 0.8 },
+      { directionDeg: 160, wavelength: 3.6, steepness: 0.04, speed: 0.9 },
+      { directionDeg: 250, wavelength: 2.1, steepness: 0.03, speed: 1 }
+    ],
+    normalScale: 0.65,
+    normalSpeed: 0.12,
+    windStrength: 1.25,
+    sunGlint: 1.35,
+    causticStrength: 0.65,
+    // Shoreline foam band where the water is under 1.6 m deep, plus open-ocean crest lace.
+    foam: { shoreDepth: 1.6, crest: 0.62 },
+    reflection: "ibl",
+    refraction: { low: false, medium: false, high: false, ultra: false }
+  };
+
   const nodes: AuraNodeInput[] = [
     sky.gradient({
       name: "golden hour sky",
@@ -233,29 +273,7 @@ export function buildPatrolScene() {
     // Archipelago terrain (LOD tiles + far islands), sea floor and ocean.
     ...terrainNodes(ISLAND_GROUND),
     seaFloorNode(),
-    world.water({
-      id: "patrol-sea",
-      name: "patrol sea",
-      kind: "ocean",
-      // The ocean grid spans `radius` metres edge to edge round the origin:
-      // wide enough to reach past the farthest island and the fog horizon.
-      shape: { kind: "infinite", radius: 9000 },
-      height: 0,
-      shallowColor: OCEAN_SHALLOW,
-      deepColor: OCEAN_DEEP,
-      waves: [
-        { directionDeg: 20, wavelength: 14, steepness: 0.08, speed: 0.7 },
-        { directionDeg: 70, wavelength: 7, steepness: 0.06, speed: 0.8 },
-        { directionDeg: 160, wavelength: 3.6, steepness: 0.04, speed: 0.9 },
-        { directionDeg: 250, wavelength: 2.1, steepness: 0.03, speed: 1 }
-      ],
-      normalScale: 0.58,
-      normalSpeed: 0.12,
-      // Shoreline foam band where the water is under 1.6 m deep.
-      foam: { shoreDepth: 1.6, crest: 0 },
-      reflection: "ibl",
-      refraction: { low: false, medium: false, high: false, ultra: false }
-    }) as unknown as AuraNodeInput,
+    world.water(patrolSeaOptions) as unknown as AuraNodeInput,
     // Sea stacks off the cliffs, the pine forest, landmarks and cloud layers.
     ...seaStackNodes(),
     ...forestNodes(),

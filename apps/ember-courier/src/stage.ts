@@ -1,5 +1,5 @@
 import {
-  camera, effects, environments, game, instances, lights, material, model, primitives, scene, sky,
+  camera, effects, environments, game, instances, lights, material, model, primitives, scene, sky, surfaces,
   type AuraTransformSpec, type AuraVec3
 } from "@aura3d/engine";
 import { assets } from "./aura-assets";
@@ -11,7 +11,7 @@ export const relays = [-6, -15, -24] as const;
 export const portraitEye: AuraVec3 = [1.98, 1.40, 3.35];
 export const portraitAim: AuraVec3 = [0, 0.98, 0];
 const glow = (color: string, intensity = 2.0) => material.emissive({ color, emissive: color, emissiveIntensity: intensity });
-const surfaces = {
+const deckMaterials = {
   frame: material.galvanizedZinc({ color: "#112530", roughness: 0.34, metalness: 0.74, envMapIntensity: 0.88 }),
   // Rain-slicked wet steel diamond-plate deck catches mirror-like SSR reflections of the amber gates and courier.
   floor: material.diamondPlate({
@@ -34,6 +34,16 @@ const surfaces = {
   distant: material.pbr({ color: "#0c1b26", roughness: 0.92, metalness: 0.06 })
 };
 
+/** Calibrated subtle horizontal anamorphic streaks for the orange relay beacons and sodium dock lights. */
+export function buildRelayAnamorphicFlare() {
+  return effects.anamorphicFlare({
+    name: "relay beacon anamorphic flare",
+    intensity: 0.22,
+    threshold: 1.35,
+    streakLength: 0.42
+  });
+}
+
 export function buildStage() {
   const stage = scene().background("#0b1721")
     .add(sky.gradient({ name: "blue hour over the terminal", zenith: "#050d17", horizon: "#193042", ground: "#09131a", captureEnvironment: false, affectsFog: false }))
@@ -51,6 +61,7 @@ export function buildStage() {
       .runtime(game.runtimeNode("courier-rim")))
     .add(effects.contactShadows({ length: 0.32, thickness: 0.09, steps: 12, intensity: 1.0, lights: "sun" }))
     .add(effects.ambientOcclusion({ name: "deck and gantry occlusion", intensity: 1.18, radius: 0.65, density: 0.88, falloff: 0.75 }))
+    .add(effects.screenSpaceReflections({ name: "wet deck reflections", intensity: 0.68, roughness: 0.24, maxDistance: 18, thickness: 0.22 }))
     .add(effects.fog({ name: "salt haze", mode: "linear", color: "#122432", near: 14, far: 86, maxOpacity: 0.74, affectsBackground: false }))
     .add(effects.bloom({ name: "halation on port signals", intensity: 0.86, threshold: 0.88, knee: 0.42, scatter: 0.78, antiBlowout: true }))
     .add(effects.colorGrade({ name: "night-shift grade", contrast: 1.15, saturation: 1.18, vibrance: 0.22, shadows: [0.92, 0.97, 1.06], highlights: [1.05, 1.0, 0.94] }))
@@ -59,8 +70,41 @@ export function buildStage() {
     .add(model(assets.courier, { name: "Ember Courier", scaleMode: "world", castShadow: true, receiveShadow: true })
       .scale(1.92).runtime(game.runtimeNode("courier", { tags: ["player"] })));
 
-  const batches = new Map<keyof typeof surfaces, AuraTransformSpec[]>();
-  function plate(surface: keyof typeof surfaces, x: number, y: number, z: number, w: number, h: number, d: number, roll = 0, yaw = 0) {
+  // Rain-slicked night freight-port asphalt flanking lanes & outer apron with clearcoat puddles and micro-ripples.
+  const wetFreightApron = surfaces.wetPavement({
+    substrate: "asphalt",
+    wetness: 0.72,
+    puddleCoverage: 0.48,
+    rainRipples: true
+  });
+  for (const side of [-1, 1] as const) {
+    const label = side < 0 ? "port" : "starboard";
+    stage.add(
+      primitives
+        .box({
+          name: `wet flanking lane ${label}`,
+          size: [1.96, 0.11, 42],
+          material: wetFreightApron,
+          castShadow: false,
+          receiveShadow: true
+        })
+        .position(side * 3.12, -0.052, -13)
+    );
+    stage.add(
+      primitives
+        .box({
+          name: `wet freight apron ${label}`,
+          size: [18, 0.2, 74],
+          material: wetFreightApron,
+          castShadow: false,
+          receiveShadow: true
+        })
+        .position(side * 13.2, -0.24, -18)
+    );
+  }
+
+  const batches = new Map<keyof typeof deckMaterials, AuraTransformSpec[]>();
+  function plate(surface: keyof typeof deckMaterials, x: number, y: number, z: number, w: number, h: number, d: number, roll = 0, yaw = 0) {
     const batch = batches.get(surface) ?? [];
     if (!batches.has(surface)) batches.set(surface, batch);
     batch.push({ position: [x,y,z], scale: [w,h,d], rotation: [0,yaw,roll] });
@@ -71,7 +115,6 @@ export function buildStage() {
     const z = 7 - i * 2;
     for (const side of [-1, 1]) {
       plate("floor",side*1.06,-0.05,z,2.09,0.1,1.98);
-      plate("frame",side*3.12,-0.055,z,1.98,0.11,1.98);
       plate("stripe",side*2.28,0.007,z,0.064,0.014,1.91);
       plate("black",side*2.77,0.005,z,0.22,0.013,1.74);
       for (let j=0; j<7; j++) plate("ledge",side*2.77,0.015,z-0.72+j*0.24,0.21,0.013,0.065);
@@ -88,9 +131,9 @@ export function buildStage() {
     const z = 5 - Math.floor(i/2)*6.5;
     const radius = 1.15+(i%3)*0.5;
     const top = 1.5+(i*3)%7;
-    stage.add(primitives.cylinder({ name: 'pressure vessel '+i, size:[radius*2,top+6,radius*2],params:{radialSegments:24},material:surfaces.roof }).position(x,(top-6)/2,z));
+    stage.add(primitives.cylinder({ name: 'pressure vessel '+i, size:[radius*2,top+6,radius*2],params:{radialSegments:24},material:deckMaterials.roof }).position(x,(top-6)/2,z));
     for(let j=0;j<4;j++) {
-      stage.add(primitives.cylinder({ name:'vessel collar '+i+'-'+j,size:[radius*2+0.09,0.12,radius*2+0.09],params:{radialSegments:24},material:surfaces.frame }).position(x,top-j*1.55,z));
+      stage.add(primitives.cylinder({ name:'vessel collar '+i+'-'+j,size:[radius*2+0.09,0.12,radius*2+0.09],params:{radialSegments:24},material:deckMaterials.frame }).position(x,top-j*1.55,z));
     }
     plate("red",x,top+0.14,z,0.10,0.22,0.10);
     plate("black",x-radius-0.13,(top-6)/2,z,0.08,top+6,0.46);
@@ -136,6 +179,28 @@ export function buildStage() {
       plate("sodium",side*3.85,0.8,z,0.046,0.14,0.22);
     }
   }
+  // Dockside steel port-flare braziers with zero-asset volumetric raymarched fire.
+  for (const [brazierIndex, z] of ([-3.2, -12.0, -21.0] as const).entries()) {
+    for (const side of [-1, 1] as const) {
+      const bx = side * 3.78;
+      plate("black", bx, 0.31, z, 0.44, 0.62, 0.44);
+      plate("frame", bx, 0.65, z, 0.54, 0.09, 0.54);
+      stage.add(
+        effects.fire({
+          name: `dock brazier ${side < 0 ? "port" : "starboard"} ${brazierIndex}`,
+          kind: "brazier",
+          position: [bx, 0.7, z],
+          scale: 0.72,
+          intensity: 1.05,
+          wind: [-0.26, -0.14],
+          smoke: 0.65,
+          light: brazierIndex === 0,
+          lightIntensity: 3.4,
+          lightDistance: 6.5
+        })
+      );
+    }
+  }
   for (const [index,z] of relays.entries()) {
     for(const side of [-1,1]) {
       plate("black",side*1.94,0.16,z,0.68,0.32,1.03);
@@ -148,10 +213,10 @@ export function buildStage() {
     plate("frame",0,3.28,z,2.78,0.25,0.42);
     for(let j=0;j<=index;j++) plate("gateAmber",(j-index/2)*0.23,3.28,z+0.225,0.11,0.14,0.035);
     for(let j=0;j<7;j++) plate("stripe",(j-3)*0.49,0.02,z,0.29,0.018,0.18,0,0.43);
-    stage.add(primitives.box({ name: "relay confirmation "+index,size:[1.86,0.065,0.43],material:surfaces.ice })
+    stage.add(primitives.box({ name: "relay confirmation "+index,size:[1.86,0.065,0.43],material:deckMaterials.ice })
       .position(0,3.11,z).runtime(game.runtimeNode("confirmed-"+index)));
   }
   for(const [key,transforms] of batches)
-    stage.add(instances.box({ name:"terminal "+key, material:surfaces[key], transforms, castShadow:key==="crane"||key==="frame",receiveShadow:true }));
+    stage.add(instances.box({ name:"terminal "+key, material:deckMaterials[key], transforms, castShadow:key==="crane"||key==="frame",receiveShadow:true }));
   return stage;
 }

@@ -25,14 +25,37 @@ import {
   type AuraMaterialSpec,
   type AuraModelMaterialOverride,
   type AuraNodeBuilder,
-  type AuraSceneNode
+  type AuraSceneNode,
+  type AuraWaterHandle,
+  type AuraWaterOptions
 } from "@aura3d/engine";
+
+type SierraWaterOptions = AuraWaterOptions & {
+  readonly optics?: "sierra" | "classic";
+  readonly clarity?: number;
+  readonly turbidity?: number;
+  readonly windStrength?: number;
+  readonly sunGlint?: number;
+  readonly wake?: boolean;
+};
+
+export type SierraWaterHandle = AuraWaterHandle & {
+  ripple?(x: number, z: number, strength?: number, radius?: number): void;
+  setWake?(id: string, x: number, z: number, dirX: number, dirZ: number, speed: number, beam?: number): void;
+  clearWake?(id: string): void;
+};
+
+let seaWaterHandle: SierraWaterHandle | undefined;
+
+export function getSeaWaterHandle(): SierraWaterHandle | undefined {
+  return seaWaterHandle;
+}
 import { MATERIALS, type SiegeMaterialId } from "./materials";
 import type { AmmoId } from "./ammo";
 import type { ChapterDef } from "./levels";
 import { chapterLook, sunDirection, type ChapterLook } from "./look";
 import { beachDressing } from "./dressing";
-import { BANNER_POLE, CLIFF_TRANSFORMS, FLAG_MAST, PINE_TRANSFORMS } from "./decorLayout";
+import { BANNER_POLE, CLIFF_TRANSFORMS, FLAG_MAST, GATEHOUSE_PLACEMENT, PINE_TRANSFORMS, WATCHTOWER_PLACEMENT } from "./decorLayout";
 import { islandSurface } from "../art/surfaces";
 import { FAR_PIECE_ASSETS, SEA_STACK_PLACEMENT, farSetPiecesFor, type FarSetPiece as FarSetPiecePlacement } from "../art/setPieces";
 import {
@@ -337,6 +360,7 @@ export interface StageOptions {
   readonly reducedMotion: boolean;
   readonly ambientOcclusion?: boolean;
   readonly surfaceMaps?: boolean;
+  readonly worldWater?: boolean;
 }
 
 export const SIEGE_AO_NODE = "siege miniature ambient occlusion";
@@ -464,20 +488,34 @@ export function chapterPost(row: ChapterLook, options: StageOptions): StageNode[
 export const SEA_LEVEL = -0.26;
 
 export function seaNode(row: ChapterLook, options: StageOptions): StageNode {
-  const water = world.water({
+  const waterOptions: SierraWaterOptions = {
     id: "siege-sea",
     name: "siege sea",
     kind: "ocean",
     shape: { kind: "infinite", radius: 360 },
     height: SEA_LEVEL,
+    optics: "sierra",
+    clarity: 1.25,
+    turbidity: 0.07,
     shallowColor: row.terrain.shallows,
     deepColor: mixHex(row.terrain.sea, "#0b2a38", 0.35),
-    waves: "calm",
+    waves: options.reducedMotion
+      ? [{ directionDeg: 18, wavelength: 6.5, steepness: 0.012, speed: 0.25 }]
+      : [
+          { directionDeg: 18, wavelength: 6.8, steepness: 0.042, speed: 0.65 },
+          { directionDeg: 82, wavelength: 3.6, steepness: 0.034, speed: 0.58 },
+          { directionDeg: 158, wavelength: 2.0, steepness: 0.024, speed: 0.52 }
+        ],
+    windStrength: 1.0,
+    sunGlint: 1.15,
+    causticStrength: 0.85,
     normalSpeed: options.reducedMotion ? 0.3 : 1,
-    foam: { shoreDepth: 0.35, crest: 0.2 },
+    foam: { shoreDepth: 1.4, crest: 0.6 },
     reflection: "ibl",
     refraction: { low: false, medium: false, high: true, ultra: true }
-  });
+  };
+  const water = world.water(waterOptions);
+  seaWaterHandle = water.handle;
   return water.toJSON() as unknown as AuraSceneNode;
 }
 
@@ -617,10 +655,10 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
     }).position(1.6, -0.29, -0.4).scale([20.2, 0.34, 15.8]).runtime({ id: "stage-far-ground", tags: ["stage"] }),
     primitives.cylinder({ name: "stage-shallows", material: seaGloss(shallowColor, row.seaReflection), castShadow: false, receiveShadow: true })
       .position(1.5, -0.315, -0.4).scale([22.5, 0.05, 17.5]).runtime({ id: "stage-shallows", tags: ["stage"] }),
-    // Animated dual-backend GLSL 300 es + WGSL coastal water (`dualAnimatedWaterSpec`).
+    // Animated dual-backend GLSL 300 es + WGSL coastal water (`dualAnimatedWaterSpec`) + optional Sierra `world.water` surface.
     primitives.cylinder({ name: "stage-ocean", material: coastalSeaMaterial(row, options.reducedMotion), castShadow: false, receiveShadow: true })
       .position(1.5, -0.42, -2.0).scale([72, 0.24, 58]).runtime({ id: "stage-ocean", tags: ["stage"] }),
-    ...(row.worldWater ? [seaNode(row, options)] : []),
+    ...((options.worldWater ?? row.worldWater) ? [seaNode(row, options)] : []),
     instances.custom(buildSeaGrassClumpSpec(), {
       name: "grass-tufts",
       material: pbr("#ffffff", { roughness: 0.86 }),
@@ -851,6 +889,34 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
   nodes.push(
     idolWatchtowerNode(PROP_IDS.watchtower),
     idolGatehouseNode(PROP_IDS.gatehouse),
+    // Aura3D 6.3.0 volumetric raymarched fire (`light: false` preserves single shadowed sun invariant)
+    effects.fire({
+      name: "siege-watchtower-brazier",
+      kind: "brazier",
+      position: [WATCHTOWER_PLACEMENT.position[0] + 0.55, 5.15, WATCHTOWER_PLACEMENT.position[2] - 0.35],
+      scale: 0.78,
+      light: false,
+      wind: [0.45, 0.15],
+      speed: options.reducedMotion ? 0.35 : 1
+    }),
+    effects.fire({
+      name: "siege-gatehouse-brazier-l",
+      kind: "brazier",
+      position: [GATEHOUSE_PLACEMENT.position[0] - 0.9, 3.68, GATEHOUSE_PLACEMENT.position[2] + 0.25],
+      scale: 0.68,
+      light: false,
+      wind: [0.45, 0.15],
+      speed: options.reducedMotion ? 0.35 : 1
+    }),
+    effects.fire({
+      name: "siege-gatehouse-brazier-r",
+      kind: "brazier",
+      position: [GATEHOUSE_PLACEMENT.position[0] + 0.9, 3.68, GATEHOUSE_PLACEMENT.position[2] - 0.25],
+      scale: 0.68,
+      light: false,
+      wind: [0.45, 0.15],
+      speed: options.reducedMotion ? 0.35 : 1
+    }),
     ...idolWindmillPropNodes(PROP_IDS.windmillProp),
     buildPlankScatterNode(PROP_IDS.plankScatter)
   );

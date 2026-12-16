@@ -28,6 +28,7 @@ import { NO_MOTION, bodyMotion, followDrive } from "./gait-motion";
 import { STRIDE_SPEED, footstepCell } from "./locomotion";
 import { KITE_FLIGHT, addAnimatedModels, addStaticModels, availableModels, createHeroAnimator, type ModelSet } from "./models";
 import { computeBellkeeperRightHandLocal, createWindmillSailsNode } from "./art/proceduralModels";
+import { buildHillsideGroveNodes, createMeadowInteractiveGrass } from "./art/wave3Meadow";
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, terrainHeight } from "./terrain";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -617,6 +618,15 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   });
   builder.add(geometry.custom(foliageGeometry, { name: "foliage", material: material.custom(windSpec(phase4)) }).runtime({ id: lit("foliage") }));
 
+  // Wave-3 meadow: touch-reactive 8,000-blade GPU grass (`world.interactiveGrass`) + procedural autumn pine & aspen hillside grove (`world.tree`)
+  const interactiveGrass = !original ? createMeadowInteractiveGrass(density) : null;
+  if (interactiveGrass) {
+    builder.add(interactiveGrass.node);
+    for (const groveNode of buildHillsideGroveNodes(options.reducedMotion?.() === true)) {
+      builder.add(groveNode);
+    }
+  }
+
   /* ---- the stream: a ribbon of water laid in the carved bed ---- */
   {
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -973,6 +983,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             node("bell-ripple").setVisible(false);
             node("bell-ripple-ground").setVisible(false);
           }
+          interactiveGrass?.reset();
           sequencer.skip(); seqComplete = false;
           vfxFound = 0; vfxComplete = false; vfxHop = "idle"; vfxTime = -1;
           feelFound = 0; feelComplete = false; bellRingAt = -1; wasBellComplete = false;
@@ -1062,6 +1073,11 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
           }
           node("foliage").setUniform?.("playerPos", [x, y, z]);
           node("props").setUniform?.("playerPos", [x, y, z]);
+          if (interactiveGrass && !onBoat) {
+            const walkDx = Math.sin(yaw);
+            const walkDz = Math.cos(yaw);
+            interactiveGrass.update(app, x, z, walkDx, walkDz, state.moved || moved > 0.01, dt, swayTime, daylight.frame);
+          }
           // GU47 phase 4: the traveller's traced shadow on the grass and the ground (High GU47 look only; 0 keeps 4.6)
           node("terrain").setUniform?.("playerPos", [x, y, z]);
           node("foliage").setUniform?.("heroShadowAmt", heroShadow);

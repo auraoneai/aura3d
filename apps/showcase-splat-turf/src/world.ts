@@ -263,10 +263,15 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
       name: "wet-ink-ribbon",
       spec: wetInkRibbonSpec({
         splatMap: sampleSplat.texture,
+        wetnessMap: sampleSplat.wetnessTexture,
+        rippleMap: sampleSplat.rippleTexture,
         gradingLut: sampleSplat.gradingLut,
         gessoColor: linear("#f7f4ec"),
         sunDir: LOOK.sun,
-        haze: NEAR_HAZE
+        haze: NEAR_HAZE,
+        lanes: CONFIG.GRID_COLS,
+        runLength: 8,
+        meniscusStrength: 1.15
       })
     },
     {
@@ -429,10 +434,15 @@ export function buildWorld(options: WorldOptions): World {
     material.custom(
       wetInkRibbonSpec({
         splatMap: turfSplat.texture,
+        wetnessMap: turfSplat.wetnessTexture,
+        rippleMap: turfSplat.rippleTexture,
         gradingLut: turfSplat.gradingLut,
         gessoColor: linear("#eae3d4"),
         sunDir: LOOK.sun,
-        haze: NEAR_HAZE
+        haze: NEAR_HAZE,
+        lanes: CONFIG.GRID_COLS,
+        runLength: CONFIG.RUN_LENGTH,
+        meniscusStrength: 1.15
       })
     ),
     {
@@ -588,6 +598,7 @@ export function buildWorld(options: WorldOptions): World {
       let splashFlipbookLeft = 0;
       let splashFlipbookAt: [number, number, number] = [0, -60, 0];
       let lastDistance = 0;
+      let lastRollerRippleDist = -10;
       let lastLane = Number.NaN;
       let lastTime = 0;
       let lateral = 0;
@@ -625,6 +636,11 @@ export function buildWorld(options: WorldOptions): World {
         const laneX = Number.isFinite(lastLane) ? lastLane : 0;
         splashFlipbookAt = [laneX, 0.72, -0.35];
         splashFlipbookLeft = kind === "eraser" || kind === "finish" ? 0.44 : 0.34;
+        // Expanding GPU wet-paint impact ripple on the turf ribbon for every burst event.
+        const rippleRadius =
+          kind === "finish" ? 3.4 : kind === "eraser" ? 2.8 : kind === "solvent" ? 2.5 : kind === "stretch" ? 2.4 : 1.9;
+        const rippleStrength = kind === "eraser" || kind === "finish" ? 1.35 : 1.05;
+        turfSplat.triggerRipple(laneX, -lastDistance, rippleRadius, rippleStrength, lastTime);
 
         for (let k = 0; k < count; k += 1) {
           const slot = bursts[burstCursor % INK_BURST_POOL]!;
@@ -681,16 +697,18 @@ export function buildWorld(options: WorldOptions): World {
         }
       }
 
-      function updatePaint(sim: SplatTurfSim, distance: number): void {
-        const full = distance < lastDistance - 5;
+      function updatePaint(sim: SplatTurfSim, distance: number, laneOffset: number, time: number, dt: number, reduced: boolean): void {
+        const full = distance < lastDistance - 5 || (distance < 0.01 && lastDistance > 0.01);
         if (full) {
           turfSplat.clearAll();
           cellTone.fill(0);
+          lastRollerRippleDist = -10;
         }
         const from = full ? 0 : Math.max(0, Math.floor(distance) - 25);
         const to = full ? CONFIG.RUN_LENGTH : Math.min(CONFIG.RUN_LENGTH, Math.floor(distance) + 13);
         const washRow = Math.floor(distance);
         const colorCount = paintColorTable.length;
+        let paintedFresh = false;
         for (let r = from; r < to; r++) {
           const stretchColor = paintColorTable[Math.floor(r / 25) % colorCount]!;
           for (let c = 0; c < CONFIG.GRID_COLS; c++) {
@@ -705,8 +723,14 @@ export function buildWorld(options: WorldOptions): World {
             if (cellTone[idx] === state) continue;
             cellTone[idx] = state;
             turfSplat.writeCell(r, c, state, stretchColor);
+            if (state === 1) paintedFresh = true;
           }
         }
+        if (paintedFresh && !reduced && distance - lastRollerRippleDist >= 1.35) {
+          turfSplat.triggerRipple(laneOffset, -distance, 1.15, 0.78, time);
+          lastRollerRippleDist = distance;
+        }
+        turfSplat.stepWetness(reduced ? 0 : dt, time, -distance);
         turfSplat.flush();
         lastDistance = distance;
       }
@@ -744,7 +768,8 @@ export function buildWorld(options: WorldOptions): World {
           }
         }
 
-        updatePaint(sim, distance);
+        const paintDt = time >= lastTime && time - lastTime < 0.25 ? time - lastTime : 0;
+        updatePaint(sim, distance, laneOffset, time, paintDt, reduced);
 
         // Solvent strips and pressurized aerosol cans: written when they spawn / recycle.
         for (let i = 0; i < o.strips.length; i++) {
@@ -844,6 +869,7 @@ export function buildWorld(options: WorldOptions): World {
         propPools.forEach((pool, v) => pool.flush(node(PAINT_BUCKET_NODE_IDS[v]!), false, roadFrame));
         strips.flush(node("strips"), false);
         node("strips").setUniform?.("foamTime", reduced ? 0 : time);
+        node("paint").setUniform?.("corridorMeta", [CONFIG.GRID_COLS, CONFIG.RUN_LENGTH, -distance, 1.15]);
         canHalos.flush(node("can-halos"), false);
         canBeacons.flush(node("can-beacons"), false);
         cans.flush(node("cans"), false, roadFrame);

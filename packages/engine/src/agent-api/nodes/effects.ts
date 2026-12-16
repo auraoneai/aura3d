@@ -51,6 +51,13 @@ import { lazyNamespace } from "../lazyNamespace.js";
 import { assertWeatherTransformFields } from "../../production-runtime/effects/WeatherTransform.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";
 import { auraColorToHex } from "../color.js";
+import { createVolumetricFireNode, type AuraVolumetricFireKind, type AuraVolumetricFireOptions } from "./volumetricFire.js";
+import { effectsTireTrails } from "../world/trails.js";
+import { effectsCloth, effectsBladeSlash, effectsSpell, effectsSoftParticles } from "./combatAndPhysicsFx.js";
+import { effectsBodycam, effectsRetroDither, effectsFilmStock, effectsAmbientOcclusion, effectsGlobalIllumination } from "./stylizedAndLighting.js";
+import { anamorphicFlare } from "./wetUrbanMaterials.js";
+
+export type { AuraVolumetricFireKind, AuraVolumetricFireOptions };
 
 /**
  * `effects.fog({ color })` at its API entry: any CSS colour form is normalised to `#rrggbb` (the height-fog path
@@ -555,4 +562,32 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
     // extents even when the author supplied a scalar cube size.
     return new AuraNodeBuilder<AuraEffectNode>({ ...node, size });
   },
+
+  /**
+   * Zero-asset 3D volumetric raymarched fire & smoke effect (MIT `patch/fire`) on dual
+   * WebGL2 GLSL ES 3.00 + WebGPU WGSL, with optional synchronized warm point light.
+   */
+  fire: (options: AuraVolumetricFireOptions = {}) => createVolumetricFireNode(options),
+  /** Multi-surface zero-allocation tire skidmark & drift ribbons (MIT `patch/car`). */
+  tireTrails: effectsTireTrails,
+  /** Verlet/XPBD GPU cloth solver (`net | cape | flag | sail`, MIT `three-simplecloth`). */
+  cloth: effectsCloth,
+  /** 3D swept blade-slash ribbon VFX (MIT `XSXB-Slash`). */
+  bladeSlash: effectsBladeSlash,
+  /** 8 procedural GPU elemental spells (MIT `patch/elements`). */
+  spell: effectsSpell,
+  /** Depth-soft non-clipping billboard particle VFX (MIT `threejs-game-skills`). */
+  softParticles: effectsSoftParticles,
+  /** Equidistant fisheye optical bodycam post pass (MIT `blendi/quarantine`). */
+  bodycam: effectsBodycam,
+  /** Authentic 360p 4×4 Bayer ordered retro dither pass (MIT `blendi/meadow-blade`). */
+  retroDither: effectsRetroDither,
+  /** Analytic 35mm film-stock tone curve, luminance-bell grain & shift-lens pass (MIT `Edinburgh-Through-the-Lens`). */
+  filmStock: effectsFilmStock,
+  /** Ground-Truth Visibility Bitmask Ambient Occlusion (`gtvbao | n8ao | gtao`, MIT/CC0). */
+  visibilityBitmaskAO: effectsAmbientOcclusion,
+  /** Real-time Diffuse Global Illumination (WebGPU DDGI + universal SSGI fallback, MIT `pmndrs/gi` & `realism-effects`). */
+  globalIllumination: effectsGlobalIllumination,
+  /** Anamorphic lens flare + Karis anti-firefly HDR downsample pass (MIT/CC0). */
+  anamorphicFlare,
 }));

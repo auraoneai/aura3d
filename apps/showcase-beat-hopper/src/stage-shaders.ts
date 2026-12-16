@@ -190,11 +190,11 @@ void main() {
   float key = mix(0.45, 1.0, smoothstep(0.62 - fw, 0.62 + fw, d));
   vec3 hemi = mix(vec3(0.08, 0.09, 0.18), vec3(0.32, 0.38, 0.62), 0.5 * N.y + 0.5);
   vec3 lit = base * (hemi + vec3(0.58, 0.68, 0.98) * key * 0.58);
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * max(0.25, -N.z * 0.5 + 0.5);
-  lit += uRim * rim * (0.62 + 0.38 * uPulse);
-  vec3 glow = emissive + vTone * uToneEmissive * (0.94 + 0.44 * uPulse);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * max(0.28, -N.z * 0.5 + 0.5);
+  lit += uRim * rim * (0.78 + 0.55 * uPulse);
+  vec3 glow = emissive + vTone * uToneEmissive * (1.08 + 0.62 * uPulse);
   float side = 1.0 - step(0.5, abs(N.y));
-  float ssrRough = uTiles > 0.5 ? 0.24 : 0.72;
+  float ssrRough = uTiles > 0.5 ? 0.16 : 0.68;
   if (uWindows > 0.5) {
     float hz = abs(N.x) > 0.5 ? vLocal.z : vLocal.x;
     vec2 g = vec2(hz * 0.85, vLocal.y * 0.62);
@@ -207,9 +207,9 @@ void main() {
     vec3 coolCyan = vec3(0.06, 0.92, 1.18);
     vec3 winBase = mix(warmGold, coolCyan, step(0.72, h));
     vec3 winC = mix(winBase, vTone * 1.35, step(0.88, h));
-    glow += winC * pane * on * side * 0.85;
+    glow += winC * pane * on * side * 0.96;
     lit *= 1.0 - pane * side * 0.35;
-    ssrRough = mix(ssrRough, 0.16, pane * side);
+    ssrRough = mix(ssrRough, 0.10, pane * side);
   }
   if (uTrim > 0.5) {
     float t = smoothstep(0.970, 0.99, vUv.y) * step(abs(N.y), 0.92);
@@ -287,28 +287,28 @@ void main() {
   vec3 eqRight = mix(vec3(1.18, 0.68, 0.14), vec3(1.12, 0.10, 0.44), edgeT);
   vec3 eqColor = mix(eqMid, eqLeft, clamp(-laneIdx, 0.0, 1.0));
   eqColor = mix(eqColor, eqRight, clamp(laneIdx, 0.0, 1.0));
-  vec3 subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.22 + 0.34 * uPulse);
+  vec3 subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.34 + 0.56 * uPulse);
 
   /* z = 0 quarter-note beat-judgement threshold bar */
   float hitLine = exp(-pow(vWorld.z / 0.20, 2.0)) * topMask;
   float hitHalo = exp(-pow(vWorld.z / 0.85, 2.0)) * topMask;
-  vec3 hitCol = mix(vec3(0.06, 0.92, 1.26), vec3(1.36, 0.84, 0.20), 0.35 + 0.65 * uPulse);
-  float railReflect = exp(-abs(abs(vWorld.x) - 3.15) * 3.4) * topMask;
-  vec3 railCol = mix(vec3(0.04, 0.78, 1.05), vec3(1.05, 0.65, 0.14), step(0.0, vWorld.x));
+  vec3 hitCol = mix(vec3(0.08, 1.05, 1.44), vec3(1.56, 0.96, 0.24), 0.35 + 0.65 * uPulse);
+  float railReflect = exp(-abs(abs(vWorld.x) - 3.15) * 3.2) * topMask;
+  vec3 railCol = mix(vec3(0.06, 0.88, 1.20), vec3(1.20, 0.74, 0.18), step(0.0, vWorld.x));
 
-  /* glossy obsidian Acrylic Fresnel + cool twilight horizon sheen */
-  float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+  /* glossy obsidian Acrylic Fresnel + crisp mirrored surface reflections */
+  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.6);
   float centerSheen = exp(-pow(vWorld.x / 2.6, 2.0)) * smoothstep(6.0, -90.0, vWorld.z) * topMask;
   vec3 c = tileBase * (0.76 + 0.24 * N.y);
-  c += vec3(0.05, 0.32, 0.56) * seam * (0.34 + 0.40 * uPulse);
+  c += vec3(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * uPulse);
   c += subGlassEq;
-  c += railCol * railReflect * (0.18 + 0.22 * uPulse);
-  c += vec3(0.14, 0.34, 0.62) * centerSheen * 0.16;
-  c += vec3(0.20, 0.54, 0.95) * fres * 0.30;
-  c += hitCol * (hitLine * (0.85 + 0.75 * uPulse) + hitHalo * (0.14 + 0.22 * uPulse));
+  c += railCol * railReflect * (0.30 + 0.38 * uPulse);
+  c += vec3(0.18, 0.44, 0.78) * centerSheen * 0.24;
+  c += vec3(0.26, 0.66, 1.15) * fres * 0.44;
+  c += hitCol * (hitLine * (1.15 + 1.10 * uPulse) + hitHalo * (0.20 + 0.32 * uPulse));
   c += emissive + vLocal * 0.0 + vec3(vUv, 0.0) * 0.0 + vTone * 0.0;
   c = gradeCyber(c, 0.18);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.36, seam));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.24, seam));
   outColor = vec4(haze(c, vWorld), 1.0);
 }`;
 

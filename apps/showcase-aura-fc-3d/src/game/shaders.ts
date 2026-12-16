@@ -534,3 +534,372 @@ void main() {
     side: "double"
   };
 }
+
+/**
+ * Sierra-grade tropical coastal lagoon & Atlantic surf shader for Lagos Beach (`fc-venue-lagos-lagoon`,
+ * paired GLSL 300 es + WGSL):
+ * - Measured Sierra two-way Beer-Lambert clear-water absorption `[0.298, 0.058, 0.044]`
+ * - 6-octave directional ocean swell & capillary slopes with uniform screen-footprint derivative LOD
+ * - Jacobian shallow-water caustics over golden beach sandbars
+ * - Dielectric Schlick Fresnel (`F0 = 0.02`) copper-sunset sky reflections & GGX solar shimmer path
+ * - Animated Voronoi bubble-edge surf-swash foam lapping along the coastal shoreline
+ */
+export function sierraCoastalLagoonShaderSpec(sunDir: readonly [number, number, number] = [-0.903, 0.276, -0.329]): CustomMaterialSpec {
+  const vertexGlsl = /* glsl */ `
+out vec3 vNormal;
+out vec3 vWorld;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  float shoreCalm = smoothstep(-42.5, -52.0, pos.z);
+  float swell = (sin(pos.z * 0.22 + pos.x * 0.06 + uTime * 1.15) * 0.09
+    + sin(pos.x * 0.14 - pos.z * 0.18 - uTime * 0.92) * 0.055) * shoreCalm;
+  pos.y += swell;
+  vWorld = (modelMatrix * vec4(pos, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  gl_Position = modelViewProjectionMatrix * vec4(pos, 1.0);
+}`;
+
+  const vertexWgsl = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct FcLagoonVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>
+) -> FcLagoonVarying {
+  var out: FcLagoonVarying;
+  out.vUv = a_uv;
+  var pos = a_position;
+  let shoreCalm = smoothstep(-42.5, -52.0, pos.z);
+  let swell = (sin(pos.z * 0.22 + pos.x * 0.06 + aura.u_time * 1.15) * 0.09
+    + sin(pos.x * 0.14 - pos.z * 0.18 - aura.u_time * 0.92) * 0.055) * shoreCalm;
+  pos.y = pos.y + swell;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(pos, 1.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(pos, 1.0));
+  return out;
+}`);
+
+  const fragmentGlsl = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in vec2 vUv;
+out vec4 outColor;
+float fcHash21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec2 fcHash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float fcVnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fcHash21(i), fcHash21(i + vec2(1.0, 0.0)), u.x),
+             mix(fcHash21(i + vec2(0.0, 1.0)), fcHash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fcVoronoiEdge(vec2 p, float t) {
+  vec2 base = floor(p);
+  vec2 cell = fract(p);
+  float f1 = 8.0;
+  float f2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 rnd = fcHash22(base + g);
+      vec2 pt = g + 0.5 + 0.36 * sin(t * 0.85 + 6.2831853 * rnd);
+      float dist = length(pt - cell);
+      if (dist < f1) { f2 = f1; f1 = dist; }
+      else if (dist < f2) { f2 = dist; }
+    }
+  }
+  return f2 - f1;
+}
+float fcJacobianCaustic(vec2 p, float t) {
+  vec2 p1 = p * 1.14 + vec2(t * 0.31, -t * 0.25);
+  vec2 p2 = p * 1.70 + vec2(-t * 0.26, t * 0.35);
+  vec2 p3 = vec2(p.x * 0.81 - p.y * 0.58, p.x * 0.58 + p.y * 0.81) * 2.22 + vec2(t * 0.38, t * 0.20);
+  float s1 = sin(p1.x + cos(p1.y * 0.92));
+  float c1 = cos(p1.x + cos(p1.y * 0.92));
+  float s2 = sin(p2.y - cos(p2.x * 1.06));
+  float c2 = cos(p2.y - cos(p2.x * 1.06));
+  float s3 = sin(p3.x * 0.88 + p3.y * 0.86);
+  float divX = -0.34 * s1 - 0.23 * c2 * 0.72 - 0.17 * s3;
+  float divZ = -0.32 * s2 - 0.22 * c1 * 0.66 - 0.17 * s3;
+  float crossXZ = 0.19 * (c1 * s2 - s1 * c2);
+  float detJ = max((1.0 + divX) * (1.0 + divZ) - crossXZ * crossXZ, 0.22);
+  float focus = clamp(1.0 / detJ - 0.72, 0.0, 2.1);
+  float web = 1.0 - smoothstep(0.02, 0.20, fcVoronoiEdge(p * 0.92 + vec2(c1, s2) * 0.16, t * 0.9));
+  return focus * (0.45 + 0.85 * web);
+}
+void main() {
+  // Uniform control flow: screen-footprint derivative LOD evaluated before any branch.
+  vec2 pxStep = abs(dFdx(vWorld.xz)) + abs(dFdy(vWorld.xz));
+  float pxFoot = max(length(pxStep), 1e-4);
+
+  // Scalloped golden beach shoreline just behind the palm colonnade (z ~ -42.5 m).
+  float shoreZ = -42.6 + sin(vWorld.x * 0.042) * 1.35 + sin(vWorld.x * 0.11 + 1.4) * 0.55;
+  float swash = sin(uTime * 1.05 + sin(vWorld.x * 0.07) * 1.6) * 0.65;
+  float distOut = max(0.0, shoreZ + swash - vWorld.z);
+  float sandBar = 0.88 + 0.24 * fcVnoise(vWorld.xz * 0.055);
+  float depth = max(0.02, (0.04 + distOut * 0.14 + pow(clamp(distOut / 40.0, 0.0, 1.0), 1.55) * 6.8) * sandBar);
+
+  // 6-octave directional Atlantic swell & wind-chop slopes with Nyquist screen-footprint LOD.
+  vec2 xz = vec2(vWorld.x + uTime * 0.28, vWorld.z + uTime * 0.72);
+  vec2 slope = vec2(0.0);
+  float filteredVar = 0.0;
+  float angle = 0.26;
+  float freq = 0.36;
+  float amp = 0.105;
+  float spd = 1.08;
+  for (int i = 0; i < 6; i++) {
+    vec2 dir = vec2(sin(angle), cos(angle));
+    float lod = smoothstep(0.60, 0.13, pxFoot * freq * 0.31830988);
+    float ph = dot(dir, xz) * freq - uTime * spd;
+    float w = exp(sin(ph) - 1.0);
+    float kAmp = freq * amp;
+    slope += dir * (w * cos(ph) * kAmp * lod);
+    filteredVar += (1.0 - lod) * kAmp * kAmp;
+    angle += 1.08;
+    freq *= 1.55;
+    amp *= 0.62;
+    spd *= 1.15;
+  }
+  float calmSurf = smoothstep(0.0, 3.2, distOut) * 0.75 + 0.25;
+  vec3 N = normalize(vec3(-slope.x * calmSurf, 1.0, -slope.y * calmSurf) + vNormal * 0.0001 + vec3(vUv.x * 0.0));
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(sunDir);
+
+  // Sierra measured two-way Beer-Lambert clear-water absorption [0.298, 0.058, 0.044].
+  vec3 SIGMA = vec3(0.298, 0.058, 0.044);
+  float cosView = max(V.y, 0.08);
+  float sinT2 = (1.0 - cosView * cosView) / 1.776889;
+  float cosT = sqrt(max(1.0 - sinT2, 0.08));
+  float pathUp = depth / cosT;
+  float pathDown = depth / max(L.y, 0.18);
+  vec3 T_twoWay = exp(-SIGMA * (pathDown + pathUp));
+  vec3 T_view = exp(-SIGMA * pathUp);
+
+  // Refracted sunset beach sandbed + Jacobian shallow-water caustics.
+  vec2 bedXZ = vWorld.xz + L.xz * (depth / max(L.y, 0.22)) + N.xz * (depth * 0.32);
+  float sandVar = fcVnoise(bedXZ * 0.26) * 0.65 + fcVnoise(bedXZ * 1.1) * 0.35;
+  vec3 sandBed = mix(vec3(0.46, 0.35, 0.19), vec3(0.76, 0.60, 0.36), sandVar);
+  float causticLod = smoothstep(0.65, 0.12, pxFoot * 0.42);
+  float causticMask = smoothstep(0.04, 0.38, depth) * exp(-depth * 0.48) * causticLod;
+  float caustic = fcJacobianCaustic(bedXZ * 0.44, uTime * 1.08) * causticMask;
+  vec3 bedLit = sandBed * (vec3(0.20, 0.24, 0.28) + vec3(1.0, 0.64, 0.34) * (0.62 + caustic * 1.05));
+
+  // Tropical Atlantic turquoise-cobalt volume in-scattering.
+  vec3 scatterCol = vec3(0.022, 0.205, 0.255);
+  vec3 transmitted = bedLit * T_twoWay + scatterCol * (1.0 - T_view);
+
+  // Dielectric Schlick Fresnel (F0 = 0.02) golden-hour Lagos sunset reflection & GGX glitter path.
+  float ndv = max(dot(N, V), 0.001);
+  float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  vec3 R = reflect(-V, N);
+  float ry = max(R.y, 0.01);
+  vec3 horizonSky = vec3(0.76, 0.42, 0.22);
+  vec3 zenithSky = vec3(0.14, 0.26, 0.42);
+  vec3 skyRef = mix(horizonSky, zenithSky, smoothstep(0.02, 0.52, ry));
+  float sunAureole = pow(max(dot(R, L), 0.0), 7.0) * exp(-ry * 4.0) * 0.55;
+  skyRef += vec3(1.0, 0.66, 0.34) * sunAureole;
+
+  vec3 H = normalize(L + V);
+  float ndh = max(dot(N, H), 0.0);
+  float rough = clamp(0.034 + sqrt(filteredVar) * 0.14, 0.034, 0.38);
+  float a2 = rough * rough;
+  float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+  float ggxD = a2 / max(3.14159265 * denom * denom, 1e-4);
+  vec3 sunSpec = vec3(1.0, 0.74, 0.42) * min(ggxD * F * 0.24, 3.2);
+
+  vec3 col = mix(transmitted, skyRef, clamp(F * 0.92, 0.0, 0.96)) + sunSpec;
+
+  // Voronoi bubble-edge coastal surf-swash foam + outer swell crests.
+  float foamLod = smoothstep(0.70, 0.14, pxFoot * 0.85);
+  float vor = fcVoronoiEdge(vec2(vWorld.x * 0.55 + uTime * 0.15, vWorld.z * 0.72 + uTime * 0.55), uTime * 0.85);
+  float bubbleWeb = 1.0 - smoothstep(0.03, 0.23, vor);
+  float surfEdge = 1.0 - smoothstep(0.0, 3.8, distOut);
+  float surfLine = exp(-pow((distOut - 6.5 - sin(uTime * 1.15 + vWorld.x * 0.05) * 1.8) * 0.55, 2.0)) * 0.65;
+  float crestFoam = smoothstep(0.28, 0.54, length(slope)) * 0.36;
+  float foam = clamp((surfEdge * 0.95 + surfLine + crestFoam) * mix(0.45, 0.32 + 0.92 * bubbleWeb, foamLod), 0.0, 0.90);
+  vec3 foamLit = vec3(0.98, 0.90, 0.78) * (0.58 + 0.32 * max(L.y, 0.2));
+  col = mix(col, foamLit, foam * 0.85);
+
+  // Soft golden-hour horizon mist blending far Atlantic into Lagos sunset sky.
+  float dist = length(cameraPosition - vWorld);
+  float fogT = smoothstep(135.0, 260.0, dist);
+  col = mix(col, vec3(0.62, 0.34, 0.18), fogT * fogT * 0.68);
+  float edgeFeather = smoothstep(-0.2, 1.5, shoreZ + swash - vWorld.z);
+  outColor = vec4(col, clamp(edgeFeather * mix(0.94, 1.0, clamp(F + foam, 0.0, 1.0)), 0.0, 1.0));
+}`;
+
+  const fragmentWgsl = wgslStage([WGSL_MATH], /* wgsl */ `
+fn fcHash21(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.x + p3.y) * p3.z);
+}
+fn fcHash22(p: vec2<f32>) -> vec2<f32> {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+fn fcVnoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+  return mix(mix(fcHash21(i), fcHash21(i + vec2<f32>(1.0, 0.0)), u.x),
+             mix(fcHash21(i + vec2<f32>(0.0, 1.0)), fcHash21(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
+fn fcVoronoiEdge(p: vec2<f32>, t: f32) -> f32 {
+  let base = floor(p);
+  let cell = fract(p);
+  var f1 = 8.0;
+  var f2 = 8.0;
+  for (var y = -1; y <= 1; y = y + 1) {
+    for (var x = -1; x <= 1; x = x + 1) {
+      let g = vec2<f32>(f32(x), f32(y));
+      let rnd = fcHash22(base + g);
+      let pt = g + vec2<f32>(0.5) + 0.36 * sin(vec2<f32>(t * 0.85) + 6.2831853 * rnd);
+      let dist = length(pt - cell);
+      if (dist < f1) { f2 = f1; f1 = dist; }
+      else if (dist < f2) { f2 = dist; }
+    }
+  }
+  return f2 - f1;
+}
+fn fcJacobianCaustic(p: vec2<f32>, t: f32) -> f32 {
+  let p1 = p * 1.14 + vec2<f32>(t * 0.31, -t * 0.25);
+  let p2 = p * 1.70 + vec2<f32>(-t * 0.26, t * 0.35);
+  let p3 = vec2<f32>(p.x * 0.81 - p.y * 0.58, p.x * 0.58 + p.y * 0.81) * 2.22 + vec2<f32>(t * 0.38, t * 0.20);
+  let s1 = sin(p1.x + cos(p1.y * 0.92));
+  let c1 = cos(p1.x + cos(p1.y * 0.92));
+  let s2 = sin(p2.y - cos(p2.x * 1.06));
+  let c2 = cos(p2.y - cos(p2.x * 1.06));
+  let s3 = sin(p3.x * 0.88 + p3.y * 0.86);
+  let divX = -0.34 * s1 - 0.23 * c2 * 0.72 - 0.17 * s3;
+  let divZ = -0.32 * s2 - 0.22 * c1 * 0.66 - 0.17 * s3;
+  let crossXZ = 0.19 * (c1 * s2 - s1 * c2);
+  let detJ = max((1.0 + divX) * (1.0 + divZ) - crossXZ * crossXZ, 0.22);
+  let focus = clamp(1.0 / detJ - 0.72, 0.0, 2.1);
+  let web = 1.0 - smoothstep(0.02, 0.20, fcVoronoiEdge(p * 0.92 + vec2<f32>(c1, s2) * 0.16, t * 0.9));
+  return focus * (0.45 + 0.85 * web);
+}
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>
+) -> @location(0) vec4<f32> {
+  // Uniform control flow: screen-footprint derivative LOD evaluated before any branch.
+  let pxStep = abs(dpdx(vWorld.xz)) + abs(dpdy(vWorld.xz));
+  let pxFoot = max(length(pxStep), 1e-4);
+
+  let shoreZ = -42.6 + sin(vWorld.x * 0.042) * 1.35 + sin(vWorld.x * 0.11 + 1.4) * 0.55;
+  let swash = sin(aura.u_time * 1.05 + sin(vWorld.x * 0.07) * 1.6) * 0.65;
+  let distOut = max(0.0, shoreZ + swash - vWorld.z);
+  let sandBar = 0.88 + 0.24 * fcVnoise(vWorld.xz * 0.055);
+  let depth = max(0.02, (0.04 + distOut * 0.14 + a3dPow(clamp(distOut / 40.0, 0.0, 1.0), 1.55) * 6.8) * sandBar);
+
+  let xz = vec2<f32>(vWorld.x + aura.u_time * 0.28, vWorld.z + aura.u_time * 0.72);
+  var slope = vec2<f32>(0.0, 0.0);
+  var filteredVar = 0.0;
+  var angle = 0.26;
+  var freq = 0.36;
+  var amp = 0.105;
+  var spd = 1.08;
+  for (var i = 0; i < 6; i = i + 1) {
+    let dir = vec2<f32>(sin(angle), cos(angle));
+    let lod = smoothstep(0.60, 0.13, pxFoot * freq * 0.31830988);
+    let ph = dot(dir, xz) * freq - aura.u_time * spd;
+    let w = exp(sin(ph) - 1.0);
+    let kAmp = freq * amp;
+    slope = slope + dir * (w * cos(ph) * kAmp * lod);
+    filteredVar = filteredVar + (1.0 - lod) * kAmp * kAmp;
+    angle = angle + 1.08;
+    freq = freq * 1.55;
+    amp = amp * 0.62;
+    spd = spd * 1.15;
+  }
+  let calmSurf = smoothstep(0.0, 3.2, distOut) * 0.75 + 0.25;
+  let N = normalize(vec3<f32>(-slope.x * calmSurf, 1.0, -slope.y * calmSurf) + vNormal * 0.0001 + vec3<f32>(vUv.x * 0.0));
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let L = normalize(aura.u_sunDir);
+
+  let SIGMA = vec3<f32>(0.298, 0.058, 0.044);
+  let cosView = max(V.y, 0.08);
+  let sinT2 = (1.0 - cosView * cosView) / 1.776889;
+  let cosT = sqrt(max(1.0 - sinT2, 0.08));
+  let pathUp = depth / cosT;
+  let pathDown = depth / max(L.y, 0.18);
+  let T_twoWay = exp(-SIGMA * (pathDown + pathUp));
+  let T_view = exp(-SIGMA * pathUp);
+
+  let bedXZ = vWorld.xz + L.xz * (depth / max(L.y, 0.22)) + N.xz * (depth * 0.32);
+  let sandVar = fcVnoise(bedXZ * 0.26) * 0.65 + fcVnoise(bedXZ * 1.1) * 0.35;
+  let sandBed = mix(vec3<f32>(0.46, 0.35, 0.19), vec3<f32>(0.76, 0.60, 0.36), vec3<f32>(sandVar));
+  let causticLod = smoothstep(0.65, 0.12, pxFoot * 0.42);
+  let causticMask = smoothstep(0.04, 0.38, depth) * exp(-depth * 0.48) * causticLod;
+  let caustic = fcJacobianCaustic(bedXZ * 0.44, aura.u_time * 1.08) * causticMask;
+  let bedLit = sandBed * (vec3<f32>(0.20, 0.24, 0.28) + vec3<f32>(1.0, 0.64, 0.34) * (0.62 + caustic * 1.05));
+
+  let scatterCol = vec3<f32>(0.022, 0.205, 0.255);
+  let transmitted = bedLit * T_twoWay + scatterCol * (vec3<f32>(1.0) - T_view);
+
+  let ndv = max(dot(N, V), 0.001);
+  let F = 0.02 + 0.98 * a3dPow(1.0 - ndv, 5.0);
+  let R = reflect(-V, N);
+  let ry = max(R.y, 0.01);
+  let horizonSky = vec3<f32>(0.76, 0.42, 0.22);
+  let zenithSky = vec3<f32>(0.14, 0.26, 0.42);
+  var skyRef = mix(horizonSky, zenithSky, vec3<f32>(smoothstep(0.02, 0.52, ry)));
+  let sunAureole = a3dPow(max(dot(R, L), 0.0), 7.0) * exp(-ry * 4.0) * 0.55;
+  skyRef = skyRef + vec3<f32>(1.0, 0.66, 0.34) * sunAureole;
+
+  let H = normalize(L + V);
+  let ndh = max(dot(N, H), 0.0);
+  let rough = clamp(0.034 + sqrt(filteredVar) * 0.14, 0.034, 0.38);
+  let a2 = rough * rough;
+  let denom = ndh * ndh * (a2 - 1.0) + 1.0;
+  let ggxD = a2 / max(3.14159265 * denom * denom, 1e-4);
+  let sunSpec = vec3<f32>(1.0, 0.74, 0.42) * min(ggxD * F * 0.24, 3.2);
+
+  var col = mix(transmitted, skyRef, vec3<f32>(clamp(F * 0.92, 0.0, 0.96))) + sunSpec;
+
+  let foamLod = smoothstep(0.70, 0.14, pxFoot * 0.85);
+  let vor = fcVoronoiEdge(vec2<f32>(vWorld.x * 0.55 + aura.u_time * 0.15, vWorld.z * 0.72 + aura.u_time * 0.55), aura.u_time * 0.85);
+  let bubbleWeb = 1.0 - smoothstep(0.03, 0.23, vor);
+  let surfEdge = 1.0 - smoothstep(0.0, 3.8, distOut);
+  let surfLine = exp(-a3dPow((distOut - 6.5 - sin(aura.u_time * 1.15 + vWorld.x * 0.05) * 1.8) * 0.55, 2.0)) * 0.65;
+  let crestFoam = smoothstep(0.28, 0.54, length(slope)) * 0.36;
+  let foam = clamp((surfEdge * 0.95 + surfLine + crestFoam) * mix(0.45, 0.32 + 0.92 * bubbleWeb, foamLod), 0.0, 0.90);
+  let foamLit = vec3<f32>(0.98, 0.90, 0.78) * (0.58 + 0.32 * max(L.y, 0.2));
+  col = mix(col, foamLit, vec3<f32>(foam * 0.85));
+
+  let dist = length(aura.u_cameraPosition - vWorld);
+  let fogT = smoothstep(135.0, 260.0, dist);
+  col = mix(col, vec3<f32>(0.62, 0.34, 0.18), vec3<f32>(fogT * fogT * 0.68));
+  let edgeFeather = smoothstep(-0.2, 1.5, shoreZ + swash - vWorld.z);
+  return vec4<f32>(col, clamp(edgeFeather * mix(0.94, 1.0, clamp(F + foam, 0.0, 1.0)), 0.0, 1.0));
+}`);
+
+  return {
+    glsl: { vertex: vertexGlsl, fragment: fragmentGlsl },
+    wgsl: { vertex: vertexWgsl, fragment: fragmentWgsl },
+    uniforms: {
+      sunDir: { type: "vec3", value: [...sunDir] }
+    },
+    transparent: true,
+    depthWrite: false,
+    side: "double"
+  };
+}

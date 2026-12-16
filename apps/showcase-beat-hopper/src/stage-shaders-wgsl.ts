@@ -177,11 +177,11 @@ export const LIT_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HASH, HAZE], /* wgsl 
   let key = mix(0.45, 1.0, smoothstep(0.62 - fw, 0.62 + fw, d));
   let hemi = mix(vec3<f32>(0.08, 0.09, 0.18), vec3<f32>(0.32, 0.38, 0.62), 0.5 * N.y + 0.5);
   var lit = base * (hemi + vec3<f32>(0.58, 0.68, 0.98) * key * 0.58);
-  let rim = a3dPow(1.0 - max(dot(N, V), 0.0), 3.0) * max(0.25, -N.z * 0.5 + 0.5);
-  lit = lit + aura.u_uRim * rim * (0.62 + 0.38 * aura.u_uPulse);
-  var glow = aura.u_emissive + vTone * aura.u_uToneEmissive * (0.94 + 0.44 * aura.u_uPulse);
+  let rim = a3dPow(1.0 - max(dot(N, V), 0.0), 2.8) * max(0.28, -N.z * 0.5 + 0.5);
+  lit = lit + aura.u_uRim * rim * (0.78 + 0.55 * aura.u_uPulse);
+  var glow = aura.u_emissive + vTone * aura.u_uToneEmissive * (1.08 + 0.62 * aura.u_uPulse);
   let side = 1.0 - step(0.5, abs(N.y));
-  var ssrRough = select(0.72, 0.24, aura.u_uTiles > 0.5);
+  var ssrRough = select(0.68, 0.16, aura.u_uTiles > 0.5);
   if (aura.u_uWindows > 0.5) {
     let hz = select(vLocal.x, vLocal.z, abs(N.x) > 0.5);
     let g = vec2<f32>(hz * 0.85, vLocal.y * 0.62);
@@ -194,9 +194,9 @@ export const LIT_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HASH, HAZE], /* wgsl 
     let coolCyan = vec3<f32>(0.06, 0.92, 1.18);
     let winBase = mix(warmGold, coolCyan, step(0.72, h));
     let winC = mix(winBase, vTone * 1.35, step(0.88, h));
-    glow = glow + winC * pane * on * side * 0.85;
+    glow = glow + winC * pane * on * side * 0.96;
     lit = lit * (1.0 - pane * side * 0.35);
-    ssrRough = mix(ssrRough, 0.16, pane * side);
+    ssrRough = mix(ssrRough, 0.10, pane * side);
   }
   if (aura.u_uTrim > 0.5) {
     let t = smoothstep(0.970, 0.99, vUv.y) * step(abs(N.y), 0.92);
@@ -268,28 +268,28 @@ export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL
   let eqRight = mix(vec3<f32>(1.18, 0.68, 0.14), vec3<f32>(1.12, 0.10, 0.44), edgeT);
   var eqColor = mix(eqMid, eqLeft, clamp(-laneIdx, 0.0, 1.0));
   eqColor = mix(eqColor, eqRight, clamp(laneIdx, 0.0, 1.0));
-  let subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.22 + 0.34 * aura.u_uPulse);
+  let subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.34 + 0.56 * aura.u_uPulse);
 
   /* z = 0 quarter-note beat-judgement threshold bar + sub-beat guide ticks */
   let hitLine = exp(-a3dPow(vWorld.z / 0.20, 2.0)) * topMask;
   let hitHalo = exp(-a3dPow(vWorld.z / 0.85, 2.0)) * topMask;
-  let hitCol = mix(vec3<f32>(0.06, 0.92, 1.26), vec3<f32>(1.36, 0.84, 0.20), 0.35 + 0.65 * aura.u_uPulse);
-  let railReflect = exp(-abs(abs(vWorld.x) - 3.15) * 3.4) * topMask;
-  let railCol = mix(vec3<f32>(0.04, 0.78, 1.05), vec3<f32>(1.05, 0.65, 0.14), step(0.0, vWorld.x));
+  let hitCol = mix(vec3<f32>(0.08, 1.05, 1.44), vec3<f32>(1.56, 0.96, 0.24), 0.35 + 0.65 * aura.u_uPulse);
+  let railReflect = exp(-abs(abs(vWorld.x) - 3.15) * 3.2) * topMask;
+  let railCol = mix(vec3<f32>(0.06, 0.88, 1.20), vec3<f32>(1.20, 0.74, 0.18), step(0.0, vWorld.x));
 
-  /* glossy obsidian Acrylic Fresnel + cool twilight horizon sheen */
-  let fres = a3dPow(1.0 - max(dot(N, V), 0.0), 4.0);
+  /* glossy obsidian Acrylic Fresnel + crisp mirrored surface reflections */
+  let fres = a3dPow(1.0 - max(dot(N, V), 0.0), 3.6);
   let centerSheen = exp(-a3dPow(vWorld.x / 2.6, 2.0)) * smoothstep(6.0, -90.0, vWorld.z) * topMask;
   var c = tileBase * (0.76 + 0.24 * N.y);
-  c = c + vec3<f32>(0.05, 0.32, 0.56) * seam * (0.34 + 0.40 * aura.u_uPulse);
+  c = c + vec3<f32>(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * aura.u_uPulse);
   c = c + subGlassEq;
-  c = c + railCol * railReflect * (0.18 + 0.22 * aura.u_uPulse);
-  c = c + vec3<f32>(0.14, 0.34, 0.62) * centerSheen * 0.16;
-  c = c + vec3<f32>(0.20, 0.54, 0.95) * fres * 0.30;
-  c = c + hitCol * (hitLine * (0.85 + 0.75 * aura.u_uPulse) + hitHalo * (0.14 + 0.22 * aura.u_uPulse));
+  c = c + railCol * railReflect * (0.30 + 0.38 * aura.u_uPulse);
+  c = c + vec3<f32>(0.18, 0.44, 0.78) * centerSheen * 0.24;
+  c = c + vec3<f32>(0.26, 0.66, 1.15) * fres * 0.44;
+  c = c + hitCol * (hitLine * (1.15 + 1.10 * aura.u_uPulse) + hitHalo * (0.20 + 0.32 * aura.u_uPulse));
   c = c + aura.u_emissive;
   c = gradeCyber(c, 0.18);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.36, seam));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.24, seam));
   return vec4<f32>(haze(c, vWorld), 1.0);
 }`);
 

@@ -1559,3 +1559,67 @@ export {
   STATIC_INSTANCE_TRANSFORMS_SYMBOL,
   type StaticInstanceBatch
 } from "./renderer/StaticInstanceBatch";
+export {
+  VOLUMETRIC_FIRE_LOOP_SECONDS,
+  VOLUMETRIC_FIRE_KINDS,
+  VOLUMETRIC_FIRE_PRESETS,
+  VOLUMETRIC_FIRE_VERTEX_GLSL,
+  VOLUMETRIC_FIRE_FRAGMENT_GLSL,
+  VOLUMETRIC_FIRE_VERTEX_WGSL,
+  VOLUMETRIC_FIRE_FRAGMENT_WGSL,
+  VOLUMETRIC_FIRE_SHADER_SOURCES,
+  fireFlicker,
+  fireWindBend,
+  buildVolumetricFireState
+} from "./vfx/VolumetricFireShader";
+export type {
+  VolumetricFireKind,
+  VolumetricFireRowsShape,
+  VolumetricFireOnShape,
+  VolumetricFirePreset,
+  VolumetricFireOptions,
+  VolumetricFireUniforms,
+  VolumetricFireBounds,
+  VolumetricFireState
+} from "./vfx/VolumetricFireShader";
+export {
+  STYLISED_SKY_EARTH_RADIUS,
+  STYLISED_SKY_WEATHERS,
+  STYLISED_SKY_TOD_TABLE,
+  STYLISED_SKY_WEATHER_PRESETS,
+  STYLISED_SKY_SHADOW_GLSL,
+  STYLISED_SKY_SHADOW_WGSL,
+  STYLISED_SKY_VERTEX_GLSL,
+  STYLISED_SKY_FRAGMENT_GLSL,
+  STYLISED_SKY_VERTEX_WGSL,
+  STYLISED_SKY_FRAGMENT_WGSL,
+  STYLISED_SKY_SHADER_SOURCES,
+  evaluateStylisedSkyPalette,
+  computeStylisedSkyCelestial,
+  morphStylisedSkyWeather,
+  buildStylisedSkyUniforms,
+  bakeStylisedSkyWeatherMap,
+  bakeStylisedSkyErosionVolume,
+  sampleStylisedSkyCloudShadow
+} from "./atmosphere/StylisedSkyShader";
+export type {
+  StylisedSkyWeather,
+  StylisedSkyRgb,
+  StylisedSkyTodStop,
+  StylisedSkyPalette,
+  StylisedSkyWeatherState,
+  StylisedSkyOptions,
+  StylisedSkyCelestialState,
+  StylisedSkyUniforms,
+  StylisedSkyBuildResult,
+  StylisedSkyBakedMap2D,
+  StylisedSkyBakedVolume3D
+} from "./atmosphere/StylisedSkyShader";
+export * from "./atmosphere/HillaireAtmosphere";
+export * from "./atmosphere/VolumetricClouds";
+export * from "./vfx/ClothAndSlashVfx";
+export * from "./post/StylizedLooksShaders";
+export * from "./post/VisibilityBitmaskAO";
+export * from "./lighting/DiffuseGI";
+export * from "./materials/WetUrbanShaders";
+export * from "./post/AnamorphicLensFlare";

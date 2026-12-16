@@ -90,6 +90,9 @@ export function pondWaterOptions(pond: ReflectivePond, water: string, reducedMot
     kind: "lake" as const,
     shape: { kind: "circle" as const, center: pond.center, radius: pond.radius },
     height: pond.y,
+    optics: "sierra" as const,
+    clarity: 1.35,
+    turbidity: 0.05,
     ...pondColors(water),
     absorption: [1.05, 0.3, 0.14] as const,
     // `world.water` requires at least one wave: reduced motion keeps a single flat (steepness 0, speed 0) wave.
@@ -97,12 +100,13 @@ export function pondWaterOptions(pond: ReflectivePond, water: string, reducedMot
     normalScale: 0.56,
     normalSpeed: reducedMotion ? 0 : 0.65,
     reflectionScale: 1.0,
-    causticStrength: 0.48,
+    sunGlint: 1.15,
+    causticStrength: 0.9,
     causticScale: 3.2,
     caustics: true,
-    reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" } as const,
-    foam: { shoreDepth: 0.16, crest: 0.9 },
-    refraction: { low: false, medium: true, high: true, ultra: true } as const
+    reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" } as const,
+    foam: { shoreDepth: 1.1, crest: 0.65 },
+    refraction: { low: false, medium: false, high: false, ultra: false } as const
   };
 }
 

@@ -2,7 +2,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
 import { readLabFlags, labAppOptions } from "../../showcase-port-shared/lab-flags";
 import { createLoadingProgress } from "../../showcase-port-shared/loading-progress";
-import { createAuraApp, createFixedStepLoop, type AuraOutputOptions, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { createAuraApp, createFixedStepLoop, effects, type AuraOutputOptions, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 import { installBlackFrameGuard } from "@aura3d/debug";
 import {
   createAutoplayHarness,
@@ -230,6 +230,7 @@ async function boot(): Promise<void> {
   let mineHandle = req(IDS.mine);
   let plasmaBurstHandle = req(IDS.plasmaBurst);
   let sparksBurstHandle = req(IDS.sparksBurst);
+  let thrusterJetHandles = [req(IDS.thrusterJetL), req(IDS.thrusterJetR)] as const;
   let thrusterHandle = req(IDS.thrusters);
   let rotorHandle = req(IDS.rotors);
   let sceneryHandles = makeScenery();
@@ -271,6 +272,7 @@ async function boot(): Promise<void> {
     mineHandle = req(IDS.mine);
     plasmaBurstHandle = req(IDS.plasmaBurst);
     sparksBurstHandle = req(IDS.sparksBurst);
+    thrusterJetHandles = [req(IDS.thrusterJetL), req(IDS.thrusterJetR)] as const;
     thrusterHandle = req(IDS.thrusters);
     rotorHandle = req(IDS.rotors);
     sceneryHandles = makeScenery();
@@ -413,6 +415,15 @@ async function boot(): Promise<void> {
     }
   }
 
+  let releaseAnamorphic: (() => void) | undefined;
+  function mountAnamorphicFlare(): void {
+    releaseAnamorphic?.();
+    releaseAnamorphic = undefined;
+    try {
+      releaseAnamorphic = auraApp.addPostPass?.(effects.anamorphicFlare({ intensity: 0.28, threshold: 1.25 }));
+    } catch { /* post surface without custom pass support */ }
+  }
+
   function remountCircuit(id: CircuitId): void {
     syncBoostBlur(false);
     clearRuntimeVfx(false);
@@ -422,6 +433,7 @@ async function boot(): Promise<void> {
     missileTrail = auraApp.effects?.trail(IDS.missile, MISSILE_TRAIL);
     incomingTrail = auraApp.effects?.trail(IDS.incoming, INCOMING_TRAIL);
     haze.mount(CIRCUIT_LOOKS[id].haze);
+    mountAnamorphicFlare();
     shownCircuit = id;
   }
 
@@ -740,7 +752,28 @@ async function boot(): Promise<void> {
         const playerPlumeScale = p.hyper > 0 ? 1.28 : isBoosting ? 1.12 : 0.82;
         const playerPlumeRadial = p.hyper > 0 ? 1.05 : isBoosting ? 0.96 : 0.84;
         writeDronePlumesAndRotors(race.drone, pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, playerPlumeScale, playerPlumeRadial);
+        const nozzle = IDOL_NOZZLES[race.drone];
+        const jetVisible = !reduced;
+        const jetScaleY = playerPlumeScale * (0.9 + (p.heat / 100) * 0.35);
+        droneEulerZYX(pPitch + Math.PI / 2, pWorldYaw, pRoll, droneRotScratch);
+        for (let i = 0; i < 2; i += 1) {
+          const side = SIDES[i]!;
+          const jetHandle = thrusterJetHandles[i]!;
+          setNodeVisible(jetHandle, jetVisible);
+          if (jetVisible) {
+            placeLocalOffset(pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, side * nozzle.lateral, nozzle.y, nozzle.back, attachPt);
+            jetHandle.setPosition(attachPt[0], attachPt[1], attachPt[2]);
+            jetHandle.setRotation(droneRotScratch[0], droneRotScratch[1], droneRotScratch[2]);
+            jetHandle.setScale([playerPlumeRadial, jetScaleY, playerPlumeRadial]);
+          }
+        }
+      } else {
+        setNodeVisible(thrusterJetHandles[0], false);
+        setNodeVisible(thrusterJetHandles[1], false);
       }
+    } else {
+      setNodeVisible(thrusterJetHandles[0], false);
+      setNodeVisible(thrusterJetHandles[1], false);
     }
 
     // Rivals: drawn set onto the six other drone models + their instanced plumes, rotors, and contact shadows
@@ -1119,6 +1152,7 @@ async function boot(): Promise<void> {
   await loading.track(auraApp.ready(), 4);
   ready = true;
   haze.mount(CIRCUIT_LOOKS[shownCircuit].haze);
+  mountAnamorphicFlare();
   hud.selectCircuit(selectedCircuit);
   hud.resetRace(race);
   hud.setAutopilot(autopilotOn);

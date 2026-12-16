@@ -62,7 +62,8 @@ function runtimeUniformMap(texture: Texture): Map<string, UniformValue> {
   const sizes: Record<string, number> = {
     u_viewDepth: 4, u_viewProjection: 16, u_worldOffset: 3, u_waves: 32, u_waveSpeed: 32, u_cameraPosition: 3, u_viewport: 2, u_depthMode: 2, u_flow0: 2, u_flow1: 2,
     u_absorption: 3, u_scatterColor: 3, u_deepColor: 3, u_shallowColor: 3, u_sunDirection: 3, u_sunColor: 3, u_skyHorizonColor: 3,
-    u_shIrradiance: 36, u_fogColor: 3, u_fogNearFar: 2, u_ambientSH: 3, u_surfaceColor: 3, u_deepGradient: 3
+    u_shIrradiance: 36, u_fogColor: 3, u_fogNearFar: 2, u_ambientSH: 3, u_surfaceColor: 3, u_deepGradient: 3,
+    u_sierraParams: 4, u_wakeRipples: 64, u_wakeTrails: 64, u_wakeMeta: 64
   };
   const map = new Map<string, UniformValue>();
   for (const name of runtimeUniforms) {

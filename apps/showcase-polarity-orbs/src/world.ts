@@ -505,6 +505,31 @@ export function buildWorld(_options: WorldOptions): World {
       })
       .runtime({ id: "plasma-flipbook" })
   );
+  // 6.3.0: procedural GPU elemental spell polarity-flip discharge pulses around the hero orb.
+  builder.add(
+    effects
+      .spell("energy-ring", {
+        name: "flip-spell-ring",
+        color: LOOK.red,
+        coreColor: "#fff4d8",
+        scale: 1.15,
+        intensity: 1.35,
+        position: [0, -60, 0]
+      })
+      .runtime({ id: "flip-spell-ring" })
+  );
+  builder.add(
+    effects
+      .spell("lightning-arc", {
+        name: "flip-spell-arc",
+        color: LOOK.blue,
+        coreColor: "#e6faff",
+        scale: 0.95,
+        intensity: 1.4,
+        position: [0, -60, 0]
+      })
+      .runtime({ id: "flip-spell-arc" })
+  );
   const streams = new Batch(fluxArcMesh(), LOOK.magnet.streams, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatch("streams", streams, fluxArcSpec(), false, false);
 
@@ -555,6 +580,10 @@ export function buildWorld(_options: WorldOptions): World {
       node("shield").setVisible(false);
       node("shockwave").setVisible(false);
       node("ball-symbol").setVisible(false);
+      const flipSpellRing = app.nodes.get?.("flip-spell-ring");
+      const flipSpellArc = app.nodes.get?.("flip-spell-arc");
+      flipSpellRing?.setVisible(false);
+      flipSpellArc?.setVisible(false);
 
       interface Seg {
         i: number;
@@ -629,6 +658,8 @@ export function buildWorld(_options: WorldOptions): World {
       let lastShield = false;
       let lastPylonPulse = -1;
       let ringT = Infinity;
+      let spellT = Infinity;
+      let spellPolarity = 1;
       let ringRgb: Rgb = LINEAR.red;
       let ringEdge: Rgb = NORTH_EDGE;
       let flipT = Infinity;
@@ -677,6 +708,7 @@ export function buildWorld(_options: WorldOptions): World {
           flipAngle = flipTargetAngle;
           flipT = Infinity;
           ringT = Infinity;
+          spellT = Infinity;
           for (const b of bursts) b.active = false;
         }
         lastTick = o.tick;
@@ -768,6 +800,8 @@ export function buildWorld(_options: WorldOptions): World {
         if (o.flips !== lastFlips) {
           lastFlips = o.flips;
           ringT = 0;
+          spellT = 0;
+          spellPolarity = o.polarity;
           flipT = 0;
           flipStartAngle = flipAngle;
           flipTargetAngle = o.polarity === 1 ? 0 : Math.PI;
@@ -1012,6 +1046,29 @@ export function buildWorld(_options: WorldOptions): World {
           ring.setVisible(false);
         }
 
+        /* 6.3.0: GPU elemental spell discharge pulse (`energy-ring` + `lightning-arc`) on polarity flip */
+        spellT += dt;
+        const spellDur = 0.36;
+        if (spellT < spellDur && !reducedMotion && alive) {
+          const u = spellT / spellDur;
+          const ease = 1 - Math.pow(1 - u, 2.5);
+          const ringScale = 0.72 + 1.45 * ease;
+          const arcScale = 0.85 + 0.65 * Math.sin(Math.PI * u);
+          flipSpellRing
+            ?.setVisible(true)
+            .setPosition(p.x, ballY, p.z)
+            .setRotation(0, elapsed * 2.4 * spellPolarity, 0)
+            .setScale([ringScale, 1, ringScale]);
+          flipSpellArc
+            ?.setVisible(true)
+            .setPosition(p.x, ballY + 0.14, p.z)
+            .setRotation(0.32 * spellPolarity, elapsed * 4.2, 0.25 * spellPolarity)
+            .setScale([arcScale, arcScale, arcScale]);
+        } else {
+          flipSpellRing?.setVisible(false);
+          flipSpellArc?.setVisible(false);
+        }
+
         /* Curved sinusoidal dipole flux arcs during magnet attraction */
         let count = 0;
         if (o.magnetTimer > 0) {
@@ -1083,6 +1140,8 @@ export function buildWorld(_options: WorldOptions): World {
           node("shockwave").setVisible(true).setPosition(0, 0.12, -35).setScale([2, 1, 2]);
           node("shield").setVisible(true).setPosition(0, 0.9, -37).setScale(1);
           node("ball-symbol").setVisible(true);
+          flipSpellRing?.setVisible(true).setPosition(0, 0.8, -35).setScale([1, 1, 1]);
+          flipSpellArc?.setVisible(true).setPosition(0, 1.0, -35).setScale([1, 1, 1]);
         } else {
           for (let i = 0; i < CONFIG.POOL_ORBS; i++) {
             orbs.collapse(i);
@@ -1106,6 +1165,8 @@ export function buildWorld(_options: WorldOptions): World {
           node("shockwave").setVisible(false);
           node("shield").setVisible(false);
           node("ball-symbol").setVisible(false);
+          flipSpellRing?.setVisible(false);
+          flipSpellArc?.setVisible(false);
         }
         for (const entry of batchEntries) {
           entry.batch.flush(node(entry.id), entry.tonesOnly);

@@ -17,7 +17,7 @@
     "check:version:registry": "node scripts/check-version.mjs --registry"
   },
   "dependencies": {
-    "@aura3d/engine": "6.2.1"
+    "@aura3d/engine": "6.3.0"
   },
   "devDependencies": {
     "typescript": "^5.5.4",

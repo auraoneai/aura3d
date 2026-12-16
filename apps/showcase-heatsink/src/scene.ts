@@ -146,7 +146,9 @@ export const IDS = {
   mine: "weapon-mine-active",
   shadows: "drone-contact-shadows",
   plasmaBurst: "vfx-plasma-flipbook",
-  sparksBurst: "vfx-sparks-flipbook"
+  sparksBurst: "vfx-sparks-flipbook",
+  thrusterJetL: "drone-thruster-jet-l",
+  thrusterJetR: "drone-thruster-jet-r"
 } as const;
 
 /** HS-20: anchors drawn without a shadow caster (far side towers, emissive holo, checkpoint ring, lava curtain, pickups & hazards). */
@@ -580,7 +582,26 @@ export function buildThermalDriftScene(options: SceneOptions) {
       blend: "additive",
       loop: true,
       position: [0, -60, 0]
-    }).runtime(game.runtimeNode(IDS.sparksBurst))
+    }).runtime(game.runtimeNode(IDS.sparksBurst)),
+    // 6.3.0: volumetric raymarched thruster exhaust jets (`light: false` keeps point lights strictly to HS-02 sodium lamps).
+    effects.fire({
+      name: IDS.thrusterJetL,
+      kind: "jet",
+      position: [0, -60, 0],
+      scale: 0.44,
+      intensity: 1.35,
+      smoke: 0.12,
+      light: false
+    }).rotate(Math.PI / 2, 0, 0).runtime(game.runtimeNode(IDS.thrusterJetL)),
+    effects.fire({
+      name: IDS.thrusterJetR,
+      kind: "jet",
+      position: [0, -60, 0],
+      scale: 0.44,
+      intensity: 1.35,
+      smoke: 0.12,
+      light: false
+    }).rotate(Math.PI / 2, 0, 0).runtime(game.runtimeNode(IDS.thrusterJetR))
   ]);
   return s;
 }

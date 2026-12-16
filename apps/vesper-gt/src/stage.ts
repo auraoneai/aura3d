@@ -1,5 +1,5 @@
 import {
-  camera, effects, environments, game, geometry, lights, material, model, scene, type AuraVec3
+  camera, effects, environments, game, geometry, lights, material, model, scene, surfaces, type AuraVec3
 } from "@aura3d/engine";
 import { assets } from "./aura-assets";
 
@@ -57,18 +57,30 @@ function studioSweep() {
   });
   return geometry.custom(geometry.define({ positions: Float32Array.from(positions), normals: Float32Array.from(normals),
     indices: Uint16Array.from(indices) }), {
-    name: "seamless graphite cyclorama", material: material.pbr({ color: "#181d26", roughness: 0.33, metalness: 0.04, clearcoat: 0.15, clearcoatRoughness: 0.42, envMapIntensity: 0.32 }),
+    name: "seamless graphite cyclorama", material: material.pbr({ color: "#181d26", roughness: 0.31, metalness: 0.04, clearcoat: 0.22, clearcoatRoughness: 0.34, envMapIntensity: 0.34 }),
     receiveShadow: true, castShadow: false
   });
 }
 
-// Paint, glazing and alloy: the GLB carries clearcoat and the canopy's transmission + volume
-// (thickness, attenuation, IOR). These overrides tune the reflectance for the studio.
+// Paint, glazing, optical ruby prism tail-lamps and alloy: the GLB carries clearcoat and the
+// canopy's transmission + volume (thickness, attenuation, IOR). These overrides keep studio
+// exposure (1.04) at 0% clipped white while sharpening wet-lacquer depth and jewel tail-lenses.
 const coupeMaterials = [
-  { target: "Oxblood | clearcoated gloss paint", roughness: 0.26, metallic: 0.08, clearcoat: 1, clearcoatRoughness: 0.052, envMapIntensity: 0.92 },
+  { target: "Oxblood | clearcoated gloss paint", roughness: 0.24, metallic: 0.1, clearcoat: 1, clearcoatRoughness: 0.044, envMapIntensity: 0.94 },
   { target: "Wheel alloy | polished machined aluminum", roughness: 0.16, metallic: 0.92, envMapIntensity: 0.9 },
-  { target: "Canopy | smoked laminated glass", color: "#151b26", colorMode: "replace" as const, roughness: 0.04, clearcoat: 0.95, clearcoatRoughness: 0.045, transmission: 0.2, envMapIntensity: 0.68 }
+  { target: "Canopy | smoked laminated glass", color: "#151b26", colorMode: "replace" as const, roughness: 0.04, clearcoat: 0.95, clearcoatRoughness: 0.045, transmission: 0.2, envMapIntensity: 0.68 },
+  { target: "Taillamp | ruby lens", color: "#b8121c", colorMode: "replace" as const, emissive: "#d91624", emissiveIntensity: 1.18, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.032, envMapIntensity: 1.05 },
+  { target: "Headlamp | amber LED lens", roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, emissive: "#ffae42", emissiveIntensity: 0.85, envMapIntensity: 1.05 }
 ];
+
+/** Optional dual GLSL/WGSL optical lens, wet-lacquer, and calibrated studio anamorphic specs (0% clipped white). */
+export function createVesperStudioShaderSpecs() {
+  return {
+    tailLens: surfaces.prismLens({ color: "#d91624", emissiveIntensity: 1.25, facetScale: 34 }),
+    wetLacquer: surfaces.wetCarPaint({ color: "#6e1118", rainBeads: 0.0, roadSpray: 0.0, flakes: true, clearcoat: 1.0 }),
+    anamorphic: effects.anamorphicFlare({ threshold: 1.55, intensity: 0.18, streakLength: 0.36, antiFirefly: true })
+  };
+}
 
 export function buildStudio(position: AuraVec3) {
   const target = views.body.target;

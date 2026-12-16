@@ -79,6 +79,7 @@ import {
   buildGridDispatchScene,
   buildingLayoutLeft,
   buildingLayoutRight,
+  createSodiumAnamorphicFlare,
   headlightPose,
   nearestLamps,
   PLAYER_ASSET,
@@ -318,6 +319,19 @@ async function bootGridDispatch(): Promise<void> {
   let passengerClip: string | null = null;
   // GD-05/GD-09: the sensor pass (marine deck aloft + LiDAR scan pulse); registered once, it survives sky remounts.
   const sensor = installSensorPass(auraApp, SKY_LOOKS[weather]);
+  // 6.3.0: subtle horizontal anamorphic streaks on lit Sodium Avenue lamps (`golden`, `fog`, `night`; off at `noon`).
+  let releaseSodiumFlare: (() => void) | undefined;
+  const syncSodiumFlare = (sky: WeatherPreset): void => {
+    const want = SKY_LOOKS[sky].street.lampEmissive > 1;
+    if (want && !releaseSodiumFlare) {
+      const addPass = auraApp.addPostPass ? auraApp.addPostPass.bind(auraApp) : auraApp.post?.addPostPass?.bind(auraApp.post);
+      releaseSodiumFlare = addPass?.(createSodiumAnamorphicFlare());
+    } else if (!want && releaseSodiumFlare) {
+      releaseSodiumFlare();
+      releaseSodiumFlare = undefined;
+    }
+  };
+  syncSodiumFlare(weather);
   /** Low post tier (phones, E-G post-only tier): the scan ring runs at half strength. Read once the renderer is up. */
   let lowTier = false;
   let presentClock = 0;
@@ -632,6 +646,7 @@ async function bootGridDispatch(): Promise<void> {
     syncSkyDock(next);
     $("skyChange")?.classList.add("on");
     auraApp.setScene(buildGridDispatchScene(next, { motionOk: motionOk() }));
+    syncSodiumFlare(next);
     applySkyOutput();
     N = bindNodes(auraApp, next);
     passengerClip = null;

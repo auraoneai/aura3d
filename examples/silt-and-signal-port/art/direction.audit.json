@@ -176,6 +176,18 @@
         "practical": false
       },
       {
+        "node": "dune-sand-trail",
+        "practical": false
+      },
+      {
+        "node": "oasis-palms-trunk",
+        "practical": false
+      },
+      {
+        "node": "oasis-palms-leaves",
+        "practical": false
+      },
+      {
         "node": "plaza",
         "practical": false
       },

@@ -237,6 +237,10 @@
         ],
         "materials": [
           {
+            "node": "pbl-stylised-sky",
+            "practical": false
+          },
+          {
             "name": "island turf lip",
             "node": "pbl-base-felt",
             "practical": false
@@ -424,6 +428,10 @@
           {
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-grass",
             "practical": false
           }
         ],
@@ -834,6 +842,10 @@
         ],
         "materials": [
           {
+            "node": "pbl-stylised-sky",
+            "practical": false
+          },
+          {
             "name": "island turf lip",
             "node": "pbl-base-felt",
             "practical": false
@@ -1030,6 +1042,10 @@
           {
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-grass",
             "practical": false
           }
         ],
@@ -1286,6 +1302,10 @@
         ],
         "materials": [
           {
+            "node": "pbl-stylised-sky",
+            "practical": false
+          },
+          {
             "node": "water:pond:caustics",
             "practical": false
           },
@@ -1485,6 +1505,10 @@
           {
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-grass",
             "practical": false
           }
         ],
@@ -1712,6 +1736,10 @@
           }
         ],
         "materials": [
+          {
+            "node": "pbl-stylised-sky",
+            "practical": false
+          },
           {
             "name": "island turf lip",
             "node": "pbl-base-felt",
@@ -2322,6 +2350,10 @@
           },
           {
             "node": "water:cool-pool",
+            "practical": false
+          },
+          {
+            "node": "water:cool-pool:sierra",
             "practical": false
           },
           {

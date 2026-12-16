@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-ramayan/src/art/direction.ts",
-  "sourceSha256": "aed652d9f2e2a2b32cacd95308c8b145fdb4b25c654ce42fe48a0c3c4d2391a1",
+  "sourceSha256": "f8b16714cc30206d430c14a51122b608dc26727b97acccad7f2f59932d040f6f",
   "id": "ramayan",
   "genre": "stealth",
   "signatureEffect": "Four-act mythic solar hearth progression: golden-hour valley mist and blue shrine pillars transition into emerald shadow-wood sun shafts, sunset crag embers, and twin-rope golden eagle flight through luminous canyon rings.",
@@ -16,7 +16,7 @@
     "reservedObjective": "#5ec8ff"
   },
   "environment": {
-    "preset": "neutral",
+    "preset": "outdoor",
     "background": "sky"
   },
   "violations": [],
@@ -25,12 +25,17 @@
       {
         "type": "hemisphere",
         "shadow": false,
-        "intensity": 0.54
+        "intensity": 0.84
       },
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 2.38
+        "intensity": 3.85
+      },
+      {
+        "type": "directional",
+        "shadow": false,
+        "intensity": 0.72
       }
     ],
     "hasAmbient": false,
@@ -86,7 +91,7 @@
       "fill": "ibl+bounce",
       "practicals": 2,
       "environment": {
-        "preset": "neutral",
+        "preset": "outdoor",
         "background": "sky"
       },
       "exposureEV": 0

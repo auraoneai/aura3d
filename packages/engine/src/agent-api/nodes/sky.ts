@@ -17,6 +17,10 @@ import type { AuraSkyCloudsOptions, AuraSkyNode, AuraSkySpec, AuraSkyStarsOption
 import { lights } from "./lights.js";
 import { material } from "./materialTslBridge.js";
 import { auraColorToHex } from "../color.js";
+import { createStylisedSkyNode, type AuraStylisedSkyOptions, type AuraStylisedSkyWeather } from "./stylisedSky.js";
+import { skyHillaire, type SkyHillaireOptions } from "../world/clouds.js";
+
+export type { AuraStylisedSkyOptions, AuraStylisedSkyWeather, SkyHillaireOptions };
 
 /**
  * GU47 (WP-7 / E-B): typed `stars` / `clouds` on `sky.preetham` /
@@ -195,6 +199,16 @@ export const sky = {
   preetham: skyPreetham,
   gradient: skyGradient,
   hdri: skyHdri,
+  /**
+   * Zero-asset procedural 24-hour painted cumulus sky dome (MIT `patch/stylised-sky` & Eanpa Sky)
+   * on dual WebGL2 GLSL ES 3.00 + WebGPU WGSL with smooth weather morphing (`clear | fair | overcast | rain | storm`).
+   */
+  stylised: (options: AuraStylisedSkyOptions = {}) => createStylisedSkyNode(options),
+  /**
+   * Physically-based Hillaire EGSR 2020 multi-scattering atmosphere (`earth | mars | titan`)
+   * with optional 3D volumetric clouds and Beer Shadow Maps (`pmndrs/sky`, `patch/clouds`, MIT).
+   */
+  hillaire: (options: SkyHillaireOptions = {}) => skyHillaire(options),
 
   /**
    * Time-of-day sky: with `A3D_QR_VFX_SKY` off, emits the legacy

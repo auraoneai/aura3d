@@ -280,6 +280,22 @@
         "practical": true
       },
       {
+        "node": "fc-corner-cloth--1--1",
+        "practical": false
+      },
+      {
+        "node": "fc-corner-cloth--1-1",
+        "practical": false
+      },
+      {
+        "node": "fc-corner-cloth-1--1",
+        "practical": false
+      },
+      {
+        "node": "fc-corner-cloth-1-1",
+        "practical": false
+      },
+      {
         "name": "fifa powder-coat white",
         "node": "fc-goal-mesh--1 material 0",
         "practical": false
@@ -301,6 +317,10 @@
       {
         "name": "goal anchor accent",
         "node": "fc-goal-mesh--1 material 4",
+        "practical": false
+      },
+      {
+        "node": "net-cloth--1",
         "practical": false
       },
       {
@@ -345,6 +365,10 @@
       {
         "name": "goal anchor accent",
         "node": "fc-goal-mesh-1 material 4",
+        "practical": false
+      },
+      {
+        "node": "net-cloth-1",
         "practical": false
       },
       {

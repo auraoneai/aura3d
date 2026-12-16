@@ -459,6 +459,11 @@ export function forcedLookFromSearch(search: string): PipLookMode | null {
   return value === "diorama" || value === "original" ? value : null;
 }
 
+/** Optional Wave-3 stylized art-direction post pass triggered via `?look=painted-valley`. */
+export function stylizedLookFromSearch(search: string): "painted-valley" | null {
+  return new URLSearchParams(search).get("look") === "painted-valley" ? "painted-valley" : null;
+}
+
 /** The look a world opens in: the forced look if the URL names one, else the world's default. */
 export function worldLookMode(world: WorldId, search: string): PipLookMode {
   return forcedLookFromSearch(search) ?? WORLD_DEFAULT_LOOK[world];

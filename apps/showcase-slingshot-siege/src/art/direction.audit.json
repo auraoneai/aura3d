@@ -1003,6 +1003,18 @@
         "practical": false
       },
       {
+        "node": "siege-watchtower-brazier volume",
+        "practical": false
+      },
+      {
+        "node": "siege-gatehouse-brazier-l volume",
+        "practical": false
+      },
+      {
+        "node": "siege-gatehouse-brazier-r volume",
+        "practical": false
+      },
+      {
         "name": "seasoned siege oak",
         "node": "prop-plank-scatter material 0",
         "practical": false

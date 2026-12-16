@@ -48,6 +48,11 @@ import {
 } from "./art/idolRuntime";
 import { buildValleyRiverGeometry, buildValleyRiverWaterMaterial } from "./art/riverWater";
 import {
+  buildValleyProceduralGroveNodes,
+  createValleyInteractiveGrass,
+  type ValleyInteractiveGrassRuntime
+} from "./art/wave3Nature";
+import {
   MAT_BARK,
   MAT_BARK_DARK,
   MAT_BIO_MUSHROOM,
@@ -116,6 +121,7 @@ export interface ActWorldMeta {
   readonly campIds: readonly number[];
   readonly ringIds: readonly number[];
   readonly wildlifeIds: readonly string[];
+  readonly interactiveGrass?: ValleyInteractiveGrassRuntime;
 }
 
 function hashDet(n: number): number {
@@ -131,48 +137,6 @@ function srgbTuple(hex: string): readonly [number, number, number] {
 function mixRgb(a: readonly [number, number, number], b: readonly [number, number, number], t: number): readonly [number, number, number] {
   const k = t < 0 ? 0 : t > 1 ? 1 : t;
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-}
-
-function buildHearthFlameSpec() {
-  return mergeRawMeshes([
-    transformMesh(
-      latheMesh(
-        [
-          [0.02, 0],
-          [0.48, 0.32],
-          [0.4, 0.92],
-          [0.16, 1.58],
-          [0.01, 2.15]
-        ],
-        12
-      ),
-      { pos: [0, 1.15, 0] }
-    ),
-    transformMesh(
-      latheMesh(
-        [
-          [0.02, 0],
-          [0.24, 0.25],
-          [0.1, 0.95],
-          [0.01, 1.35]
-        ],
-        10
-      ),
-      { pos: [-0.26, 1.15, 0.16], rot: [0.12, 0, 0.16] }
-    ),
-    transformMesh(
-      latheMesh(
-        [
-          [0.02, 0],
-          [0.22, 0.22],
-          [0.1, 0.9],
-          [0.01, 1.25]
-        ],
-        10
-      ),
-      { pos: [0.24, 1.15, -0.14], rot: [-0.1, 0, -0.16] }
-    )
-  ]);
 }
 
 function buildShrineBeamSpec() {
@@ -236,15 +200,44 @@ function buildIdolShrineGroup(id: string) {
   const beamMat = material.lightBeam({ color: "#68d8ff", intensity: 1.35, falloff: 1.6, edgeSoftness: 0.65 });
   return group(id, [
     idolModelNode(assets.rmSacredShrine, `${id}-mesh`, { scale: 1.0, castShadow: true, receiveShadow: true }),
-    geometry.custom(buildShrineBeamSpec(), { name: `${id}-beam`, material: beamMat, castShadow: false }).runtime({ id: `${id}-beam` })
+    geometry.custom(buildShrineBeamSpec(), { name: `${id}-beam`, material: beamMat, castShadow: false }).runtime({ id: `${id}-beam` }),
+    effects.fire({
+      name: `${id}-brazier-l`,
+      kind: "torch",
+      position: [-1.18, 0.96, 0.88],
+      scale: 0.72,
+      intensity: 1.08,
+      wind: [0.18, -0.06],
+      smoke: 0.45,
+      light: false
+    }),
+    effects.fire({
+      name: `${id}-brazier-r`,
+      kind: "torch",
+      position: [1.18, 0.96, 0.88],
+      scale: 0.72,
+      intensity: 1.08,
+      wind: [0.18, -0.06],
+      smoke: 0.45,
+      light: false
+    })
   ]).runtime({ id });
 }
 
 function buildIdolHearthGroup(id: string) {
   return group(id, [
     idolModelNode(assets.rmHearthAltar, `${id}-base`, { scale: 1.25, castShadow: true, receiveShadow: true }),
-    geometry
-      .custom(buildHearthFlameSpec(), { name: `${id}-flame`, material: MAT_EMBER_GLOW, castShadow: false })
+    effects
+      .fire({
+        name: `${id}-flame`,
+        kind: "campfire",
+        position: [0, 1.08, 0],
+        scale: 0.98,
+        intensity: 1.3,
+        wind: [0.22, -0.08],
+        smoke: 0.65,
+        light: false
+      })
       .scale([0.001, 0.001, 0.001])
       .runtime({ id: `${id}-flame` })
   ]).runtime({ id });
@@ -266,25 +259,22 @@ function buildIdolThornGateGroup(id: string) {
 }
 
 function buildIdolBannerTorch(id: string, withFlame: boolean) {
-  const parts: Array<ReturnType<typeof idolModelNode> | ReturnType<typeof geometry.custom>> = [
+  const parts: Array<ReturnType<typeof idolModelNode> | ReturnType<typeof geometry.custom> | ReturnType<typeof effects.fire>> = [
     idolModelNode(assets.rmBannerTorch, `${id}-mesh`, { scale: 1.0, castShadow: false, receiveShadow: true })
   ];
   if (withFlame) {
-    const flameSpec = mergeRawMeshes([
-      transformMesh(
-        latheMesh(
-          [
-            [0.02, 0],
-            [0.18, 0.2],
-            [0.08, 0.52],
-            [0.01, 0.72]
-          ],
-          8
-        ),
-        { pos: [0, 3.92, 0] }
-      )
-    ]);
-    parts.push(geometry.custom(flameSpec, { name: `${id}-flame`, material: MAT_EMBER_GLOW, castShadow: false }));
+    parts.push(
+      effects.fire({
+        name: `${id}-flame`,
+        kind: "torch",
+        position: [0, 3.86, 0],
+        scale: 0.85,
+        intensity: 1.15,
+        wind: [0.24, -0.1],
+        smoke: 0.55,
+        light: false
+      })
+    );
   }
   return group(id, parts).runtime({ id });
 }
@@ -563,8 +553,10 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
   }
 
   // 3. Act-specific terrain, architecture, instanced flora, landmarks
+  let interactiveGrass: ValleyInteractiveGrassRuntime | undefined;
   if (act === "valley") {
-    addValleyWorld(s, sim, useIdol);
+    interactiveGrass = createValleyInteractiveGrass();
+    addValleyWorld(s, sim, useIdol, interactiveGrass);
   } else if (act === "forest") {
     addForestWorld(s, sim, useIdol);
   } else if (act === "crag") {
@@ -671,11 +663,11 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
   const wildlifeIds = sim.wildlife.map((w) => w.id);
   return {
     scene: s,
-    meta: { act, useIdol, enemyIds, shrineIds, campIds, ringIds, wildlifeIds }
+    meta: { act, useIdol, enemyIds, shrineIds, campIds, ringIds, wildlifeIds, ...(interactiveGrass ? { interactiveGrass } : {}) }
   };
 }
 
-function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean): void {
+function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean, interactiveGrass?: ValleyInteractiveGrassRuntime): void {
   const cGrass = srgbTuple("#58a82e");
   const cLush = srgbTuple("#7cc942");
   const cEarth = srgbTuple("#a47242");
@@ -1058,6 +1050,14 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean)
     }
     s.add(instances.custom(cliffSpec, { name: "valley-cliffs", transforms: cliffTransforms, material: MAT_SANDSTONE, castShadow: false }));
     s.add(geometry.custom(buildDistantCitadelSpec(), { name: "valley-citadel", material: MAT_SANDSTONE, castShadow: false }).position(-58, 12, 108).rotate(0, 0.45, 0));
+  }
+
+  // Wave-3 nature: subtle procedural oak & palm valley-edge grove (`world.tree`) + touch-reactive GPU grass (`world.interactiveGrass`).
+  for (const groveNode of buildValleyProceduralGroveNodes()) {
+    s.add(groveNode);
+  }
+  if (interactiveGrass) {
+    s.add(interactiveGrass.node);
   }
 }
 
@@ -1650,6 +1650,7 @@ export function syncWorldHandles(
   }
 
   if (sim.act === "valley") {
+    meta.interactiveGrass?.update(app, shown.playerX, shown.playerZ, p.vx, p.vz, t);
     if (meta.useIdol) {
       driveElderSageIdol(app.nodes.get("elder-sage"), t);
     }

@@ -809,6 +809,13 @@ export function centreCircleTransforms(): { position: [number, number, number]; 
   return out;
 }
 
+type FcClothBuilder = ReturnType<typeof effects.cloth>;
+interface FcGoalClothEntry { readonly side: -1 | 1; readonly id: string; readonly cloth: FcClothBuilder }
+interface FcFlagClothEntry { readonly id: string; readonly cloth: FcClothBuilder }
+
+let builtGoalClothNets: FcGoalClothEntry[] = [];
+let builtCornerClothFlags: FcFlagClothEntry[] = [];
+
 function pitchNodes(v: VenueSpec, mode?: FcLookMode): any[] {
   const lineMat = lineMaterial(v);
   const surfaces = surfaceMaterials(v, mode);
@@ -890,6 +897,26 @@ function pitchNodes(v: VenueSpec, mode?: FcLookMode): any[] {
         castShadow: false
       })
     );
+    // Aura3D 6.3.0 GPU Verlet/XPBD fluttering stadium corner flags (`effects.cloth({ preset: "flag" })`)
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-1, 1] as const) {
+        const id = `fc-corner-cloth-${sx}-${sz}`;
+        const cloth = effects.cloth({
+          name: id,
+          preset: "flag",
+          width: 0.34,
+          height: 0.24,
+          segmentsX: 6,
+          segmentsY: 4,
+          pinMode: "left",
+          wind: [3.2, 0.25, 1.4],
+          color: v.accent,
+          position: [sx * (PITCH_HX - 0.15), 1.24, sz * (PITCH_HZ - 0.15)]
+        });
+        builtCornerClothFlags.push({ id, cloth });
+        nodes.push(cloth.runtime(gameRuntime(id)));
+      }
+    }
   }
   return nodes;
 }
@@ -911,9 +938,25 @@ function goalNodes(sx: -1 | 1, hybrid = false, accentHex = "#d8ff3e"): any[] {
     ? material.custom(goalNetShaderSpec(accentHex))
     : material.pbr({ color: "#ffffff", emissive: "#e2e8f0", emissiveIntensity: 0.08, roughness: 0.85, opacity: 0.42 });
   const backX = gx + sx * GOAL_DEPTH;
+  // Aura3D 6.3.0 GPU Verlet/XPBD goal cloth net (`effects.cloth({ preset: "net" })`) with scored-goal swish impulse
+  const clothNetId = `net-cloth-${sx}`;
+  const clothNet = effects.cloth({
+    name: clothNetId,
+    preset: "net",
+    width: GOAL_HALF_W * 2 - 0.24,
+    height: GOAL_H - 0.12,
+    segmentsX: 12,
+    segmentsY: 6,
+    pinMode: "top",
+    wind: [0.35, 0, sx * 0.45],
+    color: "#eef2f6",
+    position: [backX - sx * 0.08, GOAL_H / 2, 0]
+  });
+  builtGoalClothNets.push({ side: sx, id: clothNetId, cloth: clothNet });
   return [
     // WP-09 / FC-05: procedural multi-material FIFA goalframe built directly at exact [2.6, 2.85, 7.6] m bounds (scale 1x).
     buildFifaGoalFrameNode(sx, accentHex).runtime(gameRuntime(`fc-goal-mesh-${sx}`)),
+    clothNet.rotate(0, Math.PI / 2, 0).runtime(gameRuntime(clothNetId)),
     // Contoured subdivided 3D goal-net enclosure panels driven by `goalNetShaderSpec` + `goalRipple`
     geometry.custom(buildGoalNetBackGeometry(sx), {
       name: `net-back-${sx}`,
@@ -1388,6 +1431,8 @@ export const ATHLETE_IDS = [
 
 /** Full scene graph — the venue look first (per look-recipes), then world, atmosphere and post. */
 export function buildFcScene(venue: VenueId = "munich", opts: FcSceneOptions = {}) {
+  builtGoalClothNets = [];
+  builtCornerClothFlags = [];
   buildIdol = opts.idol ?? idolBodiesEnabled();
   const v = VENUES[venue];
   const vl = VENUE_LOOKS[venue];
@@ -1502,6 +1547,8 @@ export interface WorldHandles {
   confetti: any;
   goalMeshes: any[];
   netBacks: any[];
+  goalClothNets?: { readonly side: -1 | 1; readonly cloth: FcClothBuilder; readonly handle: any }[];
+  cornerClothFlags?: { readonly cloth: FcClothBuilder; readonly handle: any }[];
   goalRing: any;
   turfSprayCard: any;
   goalSparks: any[];
@@ -1542,6 +1589,8 @@ export function resolveWorld(app: any): WorldHandles {
     confetti: tryReq(app, "fc-confetti"),
     goalMeshes: [tryReq(app, "fc-goal-mesh--1"), tryReq(app, "fc-goal-mesh-1")],
     netBacks: [tryReq(app, "net-back--1"), tryReq(app, "net-back-1")],
+    goalClothNets: builtGoalClothNets.map((entry) => ({ side: entry.side, cloth: entry.cloth, handle: tryReq(app, entry.id) })),
+    cornerClothFlags: builtCornerClothFlags.map((entry) => ({ cloth: entry.cloth, handle: tryReq(app, entry.id) })),
     goalRing: tryReq(app, "fc-goal-ring"),
     turfSprayCard: tryReq(app, "fc-turf-spray-card"),
     goalSparks: [tryReq(app, "fc-goal-sparks-l"), tryReq(app, "fc-goal-sparks-r")],
@@ -1608,6 +1657,22 @@ export interface TurfBurstState {
   readonly x: number;
   readonly z: number;
   readonly age: number;
+}
+
+/** Trigger GPU cloth swish impulse on the scored goal net (`effects.cloth({ preset: "net" })`). */
+export function impulseGoalClothNet(
+  h: WorldHandles,
+  side: -1 | 1,
+  hitY = 1.4,
+  hitZ = 0,
+  power = 1.0
+): void {
+  const entry = h.goalClothNets?.find((n) => n.side === side);
+  if (!entry) return;
+  const localX = Math.max(-GOAL_HALF_W + 0.3, Math.min(GOAL_HALF_W - 0.3, -hitZ));
+  const localY = Math.max(-GOAL_H * 0.45, Math.min(GOAL_H * 0.45, hitY - GOAL_H / 2));
+  const push = Math.max(0.4, power) * 0.65;
+  entry.cloth.simulation.applySphereImpulse([localX, localY, 0], 1.6, [0, 0.14 * power, side * push]);
 }
 
 /** Per-frame ambient motion: wavers bounce on goals, referee patrols touchline, LED ribbons & hexagonal net ripple. */
@@ -1684,6 +1749,26 @@ export function tickWorld(
     const idx = sx < 0 ? 0 : 1;
     const bulge = g === sx ? Math.sin(Math.min(1, (1 - k) * 4) * Math.PI) * 0.42 * k : 0;
     h.netBacks[idx]?.setPosition(sx * (PITCH_HX + GOAL_DEPTH + bulge), GOAL_H / 2, 0);
+  }
+  // Step GPU Verlet/XPBD goal nets + stadium corner flags (`effects.cloth`)
+  const prevClothT = (h as any)._clothT as number | undefined;
+  const clothDt = prevClothT === undefined ? 1 / 60 : Math.max(0, Math.min(0.04, t - prevClothT));
+  (h as any)._clothT = t;
+  if (clothDt > 0) {
+    for (const net of h.goalClothNets ?? []) {
+      net.cloth.step(clothDt);
+      try {
+        net.handle?.updateAttribute?.("position", { array: net.cloth.simulation.positions, skipBoundsRefresh: true });
+        net.handle?.updateAttribute?.("normal", { array: net.cloth.simulation.normals, skipBoundsRefresh: true });
+      } catch { /* mock handle */ }
+    }
+    for (const flag of h.cornerClothFlags ?? []) {
+      flag.cloth.step(clothDt);
+      try {
+        flag.handle?.updateAttribute?.("position", { array: flag.cloth.simulation.positions, skipBoundsRefresh: true });
+        flag.handle?.updateAttribute?.("normal", { array: flag.cloth.simulation.normals, skipBoundsRefresh: true });
+      } catch { /* mock handle */ }
+    }
   }
   if (g !== 0 && k > 0) {
     const r = 1 + (1 - k) * 7;

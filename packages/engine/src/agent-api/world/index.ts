@@ -17,6 +17,9 @@ export * from "./placement.js";
 export * from "./room.js";
 export * from "./street.js";
 export * from "./runtime.js";
+export * from "./clouds.js";
+export * from "./vegetation.js";
+export * from "./trails.js";
 
 import { worldTerrain } from "./terrain.js";
 import { worldWater } from "./water.js";
@@ -28,6 +31,10 @@ import { worldRoom } from "./room.js";
 import { worldStreet } from "./street.js";
 import { worldBiome, worldBiomes, worldTimeOfDay, worldWind } from "./timeOfDay.js";
 import { setWorldBuilderFlags, withWorldBuilderFlags } from "./flags.js";
+import { worldClouds } from "./clouds.js";
+import { worldInteractiveGrass, worldTree, worldForest, worldWaterfall, erodeHeightfield } from "./vegetation.js";
+import { worldPaintSurface, worldGroundTrail } from "./trails.js";
+import { worldDestructible } from "../nodes/combatAndPhysicsFx.js";
 
 export { setWorldBuilderFlags, withWorldBuilderFlags, worldBuilderFlags, type AuraWorldBuilderFlagSource } from "./flags.js";
 
@@ -45,8 +52,17 @@ export const world = {
   environmentFrame,
   terrain: worldTerrain,
   water: worldWater,
+  clouds: worldClouds,
   scatter: worldScatter,
   grass: worldGrass,
+  interactiveGrass: worldInteractiveGrass,
+  tree: worldTree,
+  forest: worldForest,
+  waterfall: worldWaterfall,
+  erodeHeightfield,
+  paintSurface: worldPaintSurface,
+  groundTrail: worldGroundTrail,
+  destructible: worldDestructible,
   spline: worldSpline,
   extrude: worldExtrude,
   kits: worldKits,

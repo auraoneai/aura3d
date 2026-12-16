@@ -5,7 +5,7 @@
  * Simulation state is read, never written.
  */
 import type { AuraPhotometricProfile } from "@aura3d/engine";
-import { camera, defineAuraAssets, effects, environments, geometry, instances, lights, material, primitives, scene, sky, texture } from "@aura3d/engine";
+import { camera, defineAuraAssets, effects, environments, geometry, instances, lights, material, primitives, scene, sky, surfaces, texture } from "@aura3d/engine";
 import { createGradingLut } from "@aura3d/engine/game";
 import { CAR_KINDS, buildCarShell, buildProceduralTrafficFleet, type CarKind, type CarShell } from "./vehicles";
 import { planProps, propNodes, type PropPlan } from "./props";
@@ -466,6 +466,39 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
   if (frame) {
     // GC-S4 animated harbour water and GC-S2 skyline aerial perspective, both driven per frame by daylight.ts
     b.add(geometry.custom(geo(waterPlane(), "water"), { name: "harbour", material: material.custom(waterSpec({ ...frame.water, waterTime: 0 })), castShadow: false, receiveShadow: false }).runtime({ id: "harbour" }));
+    // 6.3.0: wet harbour waterfront quay apron & curb sheen with clearcoat puddles and micro-ripples.
+    const wetHarbourQuay = surfaces.wetPavement({
+      substrate: "flagstone",
+      wetness: 0.74,
+      puddleCoverage: 0.46,
+      rainRipples: true
+    });
+    const wetHarbourCurb = surfaces.wetPavement({
+      substrate: "asphalt",
+      wetness: 0.68,
+      puddleCoverage: 0.42,
+      rainRipples: true
+    });
+    b.add(
+      primitives.box({
+        name: "harbour-wet-apron",
+        size: [GROUND_HALF * 2, 0.08, 12],
+        position: [0, 0.015, GROUND_HALF - 4.5],
+        material: wetHarbourQuay,
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+    b.add(
+      primitives.box({
+        name: "harbour-wet-curb",
+        size: [GROUND_HALF * 2, 0.02, 5.2],
+        position: [0, 0.014, GROUND_HALF - 13.1],
+        material: wetHarbourCurb,
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
     if (opts.sky) b.add(geometry.custom(geo(far, "far-city"), { name: "far-city", material: material.custom(shiftFarSpec(paletteTex, frame.far)), castShadow: false, receiveShadow: false }).runtime({ id: "far-city" }));
   } else {
     b.add(geometry.custom(geo(waterPlane(), "water"), { name: "harbour", material: material.pbr({ color: "#3f8fb0", roughness: 0.16, metallic: 0.05 }), castShadow: false, receiveShadow: false }));

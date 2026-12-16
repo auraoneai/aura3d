@@ -93,3 +93,28 @@ export * from "./PhysicsStepper.js";
 export * from "./ScenePhysicsBridge.js";
 export * from "./ECSPhysicsBridge.js";
 export * from "./PhysicsDebugDraw.js";
+export {
+  AVBD_MATERIALS,
+  AVBD_MATERIAL_NAMES,
+  AvbdStructureSolver,
+  buildBrickWallSpec,
+  sliceMeshByPlane
+} from "./destruction/AvbdDestruction.js";
+export type {
+  AvbdBlockSpec,
+  AvbdBodyState,
+  AvbdFractureEvent,
+  AvbdMaterialPreset,
+  AvbdMaterialProperties,
+  AvbdStepStats,
+  AvbdStructureConfig,
+  AvbdWeldSpec,
+  AvbdWeldState,
+  SliceMeshOptions,
+  SliceMeshResult,
+  SliceableMeshData,
+  SlicedMeshGroup,
+  SlicedMeshHalf
+} from "./destruction/AvbdDestruction.js";
+export { PBF_FLUID_MODES, PbfFluidSolver } from "./fluids/PbfParticleFluids.js";
+export type { PbfBounds, PbfFluidMode, PbfFluidOptions, PbfSphereObstacle, PbfStepMetrics } from "./fluids/PbfParticleFluids.js";

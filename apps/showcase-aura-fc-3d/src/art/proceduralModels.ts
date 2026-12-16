@@ -70,6 +70,7 @@ import {
   PITCH_HZ,
   POST_R
 } from "../game/dims";
+import { sierraCoastalLagoonShaderSpec } from "../game/shaders";
 import type { VenueId } from "../game/types";
 
 const TAU = Math.PI * 2;
@@ -2024,7 +2025,43 @@ function buildKyotoBackdropNodes(): AuraNodeBuilder<AuraSceneNode>[] {
   ];
 }
 
-/** Lagos: Vibrant angled sun-louvre canopy stands, coastal palm colonnades & Marina skyline towers. */
+/** Subdivided ocean mesh behind Lagos Beach (z = -40.5..-220, x = -210..210) for vertex swell & Sierra coastal lagoon optics. */
+function buildLagosLagoonMesh(): RawMesh {
+  const nx = 44;
+  const nz = 32;
+  const x0 = -210;
+  const x1 = 210;
+  const z0 = -40.5;
+  const z1 = -220;
+  const y = -0.012;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let j = 0; j <= nz; j += 1) {
+    const v = j / nz;
+    const z = z0 + (z1 - z0) * v;
+    for (let i = 0; i <= nx; i += 1) {
+      const u = i / nx;
+      const x = x0 + (x1 - x0) * u;
+      positions.push(x, y, z);
+      normals.push(0, 1, 0);
+      uvs.push(u, v);
+    }
+  }
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      const a = j * (nx + 1) + i;
+      const b = a + 1;
+      const c = a + nx + 1;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  return { positions, normals, uvs, indices };
+}
+
+/** Lagos: Vibrant angled sun-louvre canopy stands, coastal palm colonnades, Sierra coastal lagoon bay & Marina skyline towers. */
 function buildLagosBackdropNodes(accentHex: string): AuraNodeBuilder<AuraSceneNode>[] {
   const rakerSteel: RawMesh[] = [];
   const louvreGold: RawMesh[] = [];
@@ -2104,7 +2141,13 @@ function buildLagosBackdropNodes(accentHex: string): AuraNodeBuilder<AuraSceneNo
         { mesh: combineRaw(towerBeacons), material: practicalGlow("marina crown light", "#ffd27d", 1.15) }
       ],
       { castShadow: false, receiveShadow: false }
-    )
+    ),
+    geometry.custom(mergeRawMeshes([buildLagosLagoonMesh()]), {
+      name: "fc-venue-lagos-lagoon",
+      material: material.custom(sierraCoastalLagoonShaderSpec()),
+      castShadow: false,
+      receiveShadow: false
+    })
   ];
 }
 

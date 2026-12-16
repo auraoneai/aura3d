@@ -58,6 +58,31 @@ export { raycastCollider, sphereCastCollider } from "./Raycast.js";
 export type { RaycastHit, RaycastOptions, SphereCastHit } from "./Raycast.js";
 // Joint descriptors import only `Shape` math (and `RigidBody` as a type), never the solver.
 export { Constraint } from "./Constraint.js";
+export {
+  AVBD_MATERIALS,
+  AVBD_MATERIAL_NAMES,
+  AvbdStructureSolver,
+  buildBrickWallSpec,
+  sliceMeshByPlane
+} from "./destruction/AvbdDestruction.js";
+export type {
+  AvbdBlockSpec,
+  AvbdBodyState,
+  AvbdFractureEvent,
+  AvbdMaterialPreset,
+  AvbdMaterialProperties,
+  AvbdStepStats,
+  AvbdStructureConfig,
+  AvbdWeldSpec,
+  AvbdWeldState,
+  SliceMeshOptions,
+  SliceMeshResult,
+  SliceableMeshData,
+  SlicedMeshGroup,
+  SlicedMeshHalf
+} from "./destruction/AvbdDestruction.js";
+export { PBF_FLUID_MODES, PbfFluidSolver } from "./fluids/PbfParticleFluids.js";
+export type { PbfBounds, PbfFluidMode, PbfFluidOptions, PbfSphereObstacle, PbfStepMetrics } from "./fluids/PbfParticleFluids.js";
 
 // Preserve the original physics declaration identities without exposing the
 // world entry's optional-backend initialization exports.

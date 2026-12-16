@@ -28,6 +28,7 @@ import {
   desertMesaSpec,
   skylineTowerSpec
 } from "../art/proceduralModels";
+import { sierraHarborWaterMaterialSpec } from "./dualShaders";
 import type { StageId } from "./stages";
 
 type V3 = [number, number, number];
@@ -126,17 +127,19 @@ function neoTokyoSkyline(): AuraSceneNode[] {
   ];
 }
 
-/** Lantern Dock: caustic river surface, four moored trawlers with mast lamps, two lattice harbour cranes, and warehouses. */
+/** Lantern Dock: Sierra-grade dusk harbor physical water, four moored trawlers with mast lamps, two lattice harbour cranes, and warehouses. */
 function dockRiver(): AuraSceneNode[] {
   const lamps: Part[] = [];
   const bank: Part[] = [];
   const boats: AuraSceneNode[] = [];
+  const boatCoords: [number, number][] = [];
   const BOAT_LENGTH = 7;
   for (let i = 0; i < 4; i += 1) {
     const x = -21 + i * 14 + (hash01(i, 6) - 0.5) * 3;
     const z = -20 - 8 * hash01(i, 7);
     const yaw = (hash01(i, 8) - 0.5) * 0.5;
     const length = BOAT_LENGTH * (0.85 + 0.3 * hash01(i, 21));
+    boatCoords.push([x, z]);
     boats.push(buildFarDockBoatNode(`bd-bangkok-dock-boat-${i + 1}`, [x, -1.1, z], length, yaw));
     const mast = length * 0.3;
     lamps.push(part([x + mast * Math.cos(yaw), -1.1 + length * (1.14 / 1.9) * 0.7, z - mast * Math.sin(yaw)], [0.2, 0.28, 0.2]));
@@ -149,7 +152,7 @@ function dockRiver(): AuraSceneNode[] {
     primitives
       .box({
         name: "bd-bangkok-dock-river",
-        material: IC_MATERIALS.harborWaterCaustics,
+        material: material.custom(sierraHarborWaterMaterialSpec({ boats: boatCoords })),
         instances: [part([0, -0.42, -34], [140, 0.05, 44])],
         castShadow: false,
         receiveShadow: false

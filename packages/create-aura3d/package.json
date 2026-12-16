@@ -1,6 +1,6 @@
 {
   "name": "create-aura3d",
-  "version": "6.2.1",
+  "version": "6.3.0",
   "type": "module",
   "bin": {
     "create-aura3d": "dist/cli.js"

@@ -12,7 +12,7 @@
  * moves while the walk runs (not on the title card, not while paused, not in a hidden tab).
  */
 import "../../apps/showcase-port-shared/hud-tokens.css";
-import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, installQaHooks, type AuraApp } from "@aura3d/engine";
+import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, installQaHooks, looks, type AuraApp } from "@aura3d/engine";
 import { readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import { CAMERA_FOLLOW, CAMERA_OFFSET, LETTERS, VIRTUAL_STEP_MS, createState, expandScript, nearbyInteraction, stepFrame, type Action, type FrameInput, type ScriptSegment, type WindState } from "./sim";
 import { createCaptionQueue } from "./captions";
@@ -21,7 +21,7 @@ import { createWindPresenter, createWindRenderClock, viewOf } from "./presentati
 import { buildWorld, type WorldRuntime } from "./world";
 import { createAudio } from "./audio";
 import { STORY, createUi, renderWaxSealPips } from "./ui";
-import { lookPostFor, parseFoundParam, resolveLook } from "./daylight";
+import { lookPostFor, parseFoundParam, resolveLook, resolveStylizedLook } from "./daylight";
 import { PAPER_PASS_NAME, paperPass, paperScale, warmGradingLut } from "./paper-pass";
 import { createAutopilot, createAutoplaySession } from "./autopilot";
 
@@ -36,6 +36,7 @@ const lowQuality = params.get("quality") === "low";
  * 4.6 look; `?look=gu47` opts into the GU47 look, which a bell or epilogue pin also keeps (`resolveLook`, blind-panel fallback). */
 const daylightKey = parseFoundParam(params.get("found"));
 const originalLook = resolveLook(params.get("look"), daylightKey) === "original";
+const stylizedLookMode = resolveStylizedLook(params.get("look"));
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`where-the-wind-wanders-port: #${id} is missing`);
@@ -564,6 +565,7 @@ async function boot(): Promise<void> {
     warmGradingLut();
   }
   if (paperOn) app.post?.addPostPass?.(paperPass(canvas.width, canvas.height, lookPostFor(daylightKey ?? 0).paper));
+  if (stylizedLookMode) app.post?.addPostPass?.(looks.stylized(stylizedLookMode).postPass);
   // Idol wow pass (first-seconds stall): settle every shader program, the HDRI and the Idol GLB texture uploads before
   // play, so no draw is skipped while a program compiles in the first seconds (lessons-learned R2). `?manual=1` QA keeps
   // the no-wait boot.

@@ -61,11 +61,15 @@ void main() {
   vec2 p = vTdLocal.xz * vec2(0.9, 0.35) + vec2(0.0, t);
   float veins = tdFbm(p + vec2(tdFbm(p * 1.7 - t * 0.3), 0.0));
   veins += 0.08 * (tdNoise(vTdLocal.xz * 4.0 + vec2(t * 5.0, -t * 3.0)) - 0.5);
-  float molten = smoothstep(0.42, 0.68, veins);
+  float molten = smoothstep(0.40, 0.66, veins);
+  float rimSeam = smoothstep(0.32, 0.48, veins) * (1.0 - molten);
   float pulse = 0.88 + 0.12 * sin(t * 3.5 + vTdLocal.z * 0.25);
-  vec3 color = mix(u_crust, u_hot * u_glow * pulse, molten);
-  color += u_hot * 0.06 * max(0.0, vTdNormal.y);
-  a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, mix(0.78, 0.28, molten));
+  vec3 N = normalize(vTdNormal);
+  vec3 V = normalize(cameraPosition - vTdWorld);
+  float metalSheen = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * (1.0 - molten) * 0.24;
+  vec3 color = mix(u_crust + vec3(0.10, 0.09, 0.11) * metalSheen, u_hot * u_glow * pulse, molten);
+  color += u_hot * (rimSeam * 0.42 * u_glow * 0.25 + 0.08 * max(0.0, N.y));
+  a3dWriteSsrMaterial(N, vTdWorld, mix(0.62, 0.18, molten));
   outColor = vec4(color, 1.0);
 }`;
 
@@ -126,11 +130,15 @@ fn tdFbm(p0: vec2<f32>) -> f32 {
   let p = vTdLocal.xz * vec2<f32>(0.9, 0.35) + vec2<f32>(0.0, t);
   var veins = tdFbm(p + vec2<f32>(tdFbm(p * 1.7 - vec2<f32>(t * 0.3)), 0.0));
   veins = veins + 0.08 * (tdNoise(vTdLocal.xz * 4.0 + vec2<f32>(t * 5.0, -t * 3.0)) - 0.5);
-  let molten = smoothstep(0.42, 0.68, veins);
+  let molten = smoothstep(0.40, 0.66, veins);
+  let rimSeam = smoothstep(0.32, 0.48, veins) * (1.0 - molten);
   let pulse = 0.88 + 0.12 * sin(t * 3.5 + vTdLocal.z * 0.25);
-  var color = mix(aura.u_crust, aura.u_hot * aura.u_glow * pulse, vec3<f32>(molten));
-  color = color + aura.u_hot * 0.06 * max(0.0, vTdNormal.y);
-  a3dWriteSsrMaterial(normalize(vTdNormal), vTdWorld, mix(0.78, 0.28, molten));
+  let N = normalize(vTdNormal);
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vTdWorld, vec3<f32>(0.0, 0.0, 1.0));
+  let metalSheen = a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * (1.0 - molten) * 0.24;
+  var color = mix(aura.u_crust + vec3<f32>(0.10, 0.09, 0.11) * metalSheen, aura.u_hot * aura.u_glow * pulse, vec3<f32>(molten));
+  color = color + aura.u_hot * (rimSeam * 0.42 * aura.u_glow * 0.25 + 0.08 * max(0.0, N.y));
+  a3dWriteSsrMaterial(N, vTdWorld, mix(0.62, 0.18, molten));
   return vec4<f32>(a3dApplyEnvironmentFog(color, vTdWorld, fragCoord.xy), 1.0);
 }`);
 
@@ -383,21 +391,24 @@ out vec4 outColor;
 void main() {
   vec3 N = normalize(vPlumeNormal);
   vec3 V = normalize(cameraPosition - vPlumeWorld);
-  float facing = pow(clamp(abs(dot(N, V)), 0.0, 1.0), 1.55);
+  float facing = pow(clamp(abs(dot(N, V)), 0.0, 1.0), 1.35);
   float along = clamp((vPlumePos.y + u_halfLen) / max(u_halfLen * 2.0, 1e-4), 0.0, 1.0);
   float t = mod(u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * u_motion;
-  float nodeWave = max(0.0, cos(along * 22.0 - t * 24.0));
-  float diamonds = 0.36 + 0.64 * nodeWave * nodeWave;
-  float env = pow(1.0 - smoothstep(0.08, 1.0, along), 1.45) * smoothstep(0.0, 0.14, along);
-  float heatMix = clamp(u_heat + u_boost * 0.28, 0.0, 1.0);
-  vec3 nominal = vec3(0.02, 0.62, 0.98);
-  vec3 hot = vec3(0.98, 0.34, 0.04);
-  vec3 crit = vec3(1.0, 0.54, 0.10);
+  float nodeWave = max(0.0, cos(along * 24.0 - t * 28.0));
+  float harmonic = 0.84 + 0.16 * sin(along * 52.0 - t * 44.0);
+  float diamonds = (0.40 + 0.68 * nodeWave * nodeWave) * harmonic;
+  float env = pow(1.0 - smoothstep(0.06, 1.0, along), 1.32) * smoothstep(0.0, 0.12, along);
+  float innerCore = pow(facing, 2.4) * exp(-along * 2.35);
+  float heatMix = clamp(u_heat + u_boost * 0.32, 0.0, 1.0);
+  vec3 nominal = vec3(0.04, 0.72, 1.18);
+  vec3 hot = vec3(1.18, 0.40, 0.05);
+  vec3 crit = vec3(1.38, 0.78, 0.24);
   vec3 base = mix(nominal, hot, smoothstep(0.18, 0.68, heatMix));
-  vec3 tint = mix(base, crit, smoothstep(0.72, 0.98, heatMix));
-  float gain = (1.65 + 0.95 * u_boost + 0.65 * u_heat) * diamonds;
-  float alpha = clamp(facing * env * (0.62 + 0.24 * u_boost), 0.0, 0.78);
-  outColor = vec4(tint * gain * alpha, alpha);
+  vec3 tint = mix(base, crit, smoothstep(0.70, 0.98, heatMix));
+  vec3 plasma = mix(tint, vec3(1.65, 1.72, 1.95), clamp(innerCore * (0.68 + 0.32 * u_boost), 0.0, 1.0));
+  float gain = (2.15 + 1.35 * u_boost + 0.85 * u_heat) * diamonds;
+  float alpha = clamp((facing * env + innerCore * 0.42) * (0.68 + 0.26 * u_boost), 0.0, 0.88);
+  outColor = vec4(plasma * gain * alpha, alpha);
 }`;
 
 const THRUSTER_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
@@ -422,21 +433,24 @@ const THRUSTER_FRAGMENT_WGSL = wgslStage([WGSL_MATH], /* wgsl */ `
 @fragment fn fs_main(@location(0) vPlumePos: vec3<f32>, @location(1) vPlumeNormal: vec3<f32>, @location(2) vPlumeWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vPlumeNormal);
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vPlumeWorld, vec3<f32>(0.0, 0.0, 1.0));
-  let facing = pow(clamp(abs(dot(N, V)), 0.0, 1.0), 1.55);
+  let facing = a3dPow(clamp(abs(dot(N, V)), 0.0, 1.0), 1.35);
   let along = clamp((vPlumePos.y + aura.u_halfLen) / max(aura.u_halfLen * 2.0, 1e-4), 0.0, 1.0);
   let t = a3dModF(aura.u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * aura.u_motion;
-  let nodeWave = max(0.0, cos(along * 22.0 - t * 24.0));
-  let diamonds = 0.36 + 0.64 * nodeWave * nodeWave;
-  let env = pow(1.0 - smoothstep(0.08, 1.0, along), 1.45) * smoothstep(0.0, 0.14, along);
-  let heatMix = clamp(aura.u_heat + aura.u_boost * 0.28, 0.0, 1.0);
-  let nominal = vec3<f32>(0.02, 0.62, 0.98);
-  let hot = vec3<f32>(0.98, 0.34, 0.04);
-  let crit = vec3<f32>(1.0, 0.54, 0.10);
+  let nodeWave = max(0.0, cos(along * 24.0 - t * 28.0));
+  let harmonic = 0.84 + 0.16 * sin(along * 52.0 - t * 44.0);
+  let diamonds = (0.40 + 0.68 * nodeWave * nodeWave) * harmonic;
+  let env = a3dPow(1.0 - smoothstep(0.06, 1.0, along), 1.32) * smoothstep(0.0, 0.12, along);
+  let innerCore = a3dPow(facing, 2.4) * exp(-along * 2.35);
+  let heatMix = clamp(aura.u_heat + aura.u_boost * 0.32, 0.0, 1.0);
+  let nominal = vec3<f32>(0.04, 0.72, 1.18);
+  let hot = vec3<f32>(1.18, 0.40, 0.05);
+  let crit = vec3<f32>(1.38, 0.78, 0.24);
   let base = mix(nominal, hot, vec3<f32>(smoothstep(0.18, 0.68, heatMix)));
-  let tint = mix(base, crit, vec3<f32>(smoothstep(0.72, 0.98, heatMix)));
-  let gain = (1.65 + 0.95 * aura.u_boost + 0.65 * aura.u_heat) * diamonds;
-  let alpha = clamp(facing * env * (0.62 + 0.24 * aura.u_boost), 0.0, 0.78);
-  return vec4<f32>(tint * gain * alpha, alpha);
+  let tint = mix(base, crit, vec3<f32>(smoothstep(0.70, 0.98, heatMix)));
+  let plasma = mix(tint, vec3<f32>(1.65, 1.72, 1.95), vec3<f32>(clamp(innerCore * (0.68 + 0.32 * aura.u_boost), 0.0, 1.0)));
+  let gain = (2.15 + 1.35 * aura.u_boost + 0.85 * aura.u_heat) * diamonds;
+  let alpha = clamp((facing * env + innerCore * 0.42) * (0.68 + 0.26 * aura.u_boost), 0.0, 0.88);
+  return vec4<f32>(plasma * gain * alpha, alpha);
 }`);
 
 export function thrusterPlumeMaterial(halfLength: number, reducedMotion = false): AuraMaterialSpec {

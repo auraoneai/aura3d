@@ -28,8 +28,18 @@ import {
   type AuraNodeBuilder,
   type AuraPostPresetId,
   type AuraSceneNode,
-  type AuraVec3
+  type AuraVec3,
+  type AuraWaterOptions
 } from "@aura3d/engine";
+
+type SierraWaterOptions = AuraWaterOptions & {
+  readonly optics?: "sierra" | "classic";
+  readonly clarity?: number;
+  readonly turbidity?: number;
+  readonly windStrength?: number;
+  readonly sunGlint?: number;
+  readonly wake?: boolean;
+};
 import { buildManilaFestoonLampNodes, buildProceduralBleacherNodes } from "./art/proceduralModels";
 
 export type CourtId = "rucker" | "venice" | "athens" | "manila" | "shanghai" | "orbit";
@@ -727,16 +737,43 @@ export function courtWaterNodes(rig: CourtRig, reducedMotion: boolean): AuraNode
   const rect = (x0: number, z0: number, x1: number, z1: number) =>
     ({ kind: "polygon" as const, points: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][] });
   if (rig.water === "ocean") {
-    return [world.water({
-      id: "venice-surf", name: "venice-surf", kind: "ocean", shape: rect(-45, -27, 45, -17), height: -0.03,
-      shallowColor: "#3fa6b8", deepColor: "#0e3f5c", waves: reducedMotion ? "calm" : "moderate", foam: { shoreDepth: 0.6, crest: 0.5 }
-    }) as unknown as AuraNodeBuilder<AuraSceneNode>];
+    const oceanOptions: SierraWaterOptions = {
+      id: "venice-surf",
+      name: "venice-surf",
+      kind: "ocean",
+      shape: rect(-45, -27, 45, -17),
+      height: -0.03,
+      optics: "sierra",
+      clarity: 1.25,
+      turbidity: 0.06,
+      windStrength: 0.95,
+      sunGlint: 1.2,
+      shallowColor: "#3fa6b8",
+      deepColor: "#0e3f5c",
+      waves: reducedMotion ? "calm" : "moderate",
+      foam: { shoreDepth: 0.6, crest: 0.5 }
+    };
+    return [world.water(oceanOptions) as unknown as AuraNodeBuilder<AuraSceneNode>];
   }
   if (rig.water === "river") {
-    return [world.water({
-      id: "shanghai-river", name: "shanghai-river", kind: "river", shape: rect(-40, 14, 40, 26), height: -0.05,
-      shallowColor: "#12304a", deepColor: "#050d18", waves: "calm", flowDirectionDeg: 90, normalSpeed: reducedMotion ? 0 : 0.6
-    }) as unknown as AuraNodeBuilder<AuraSceneNode>];
+    const riverOptions: SierraWaterOptions = {
+      id: "shanghai-river",
+      name: "shanghai-river",
+      kind: "river",
+      shape: rect(-40, 14, 40, 26),
+      height: -0.05,
+      optics: "sierra",
+      clarity: 1.25,
+      turbidity: 0.06,
+      windStrength: 0.95,
+      sunGlint: 1.2,
+      shallowColor: "#12304a",
+      deepColor: "#050d18",
+      waves: "calm",
+      flowDirectionDeg: 90,
+      normalSpeed: reducedMotion ? 0 : 0.6
+    };
+    return [world.water(riverOptions) as unknown as AuraNodeBuilder<AuraSceneNode>];
   }
   return [];
 }

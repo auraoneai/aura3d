@@ -222,70 +222,135 @@ export const WATER_FRAGMENT = /* glsl */ `
 in vec3 vWorld;
 out vec4 outColor;
 ${ATMOS}
+vec2 rhHash22(vec2 q) {
+  vec3 p3 = fract(vec3(q.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float rhVoronoiEdge(vec2 q, float wt) {
+  vec2 n = floor(q);
+  vec2 f = fract(q);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = rhHash22(n + g);
+      o = 0.5 + 0.36 * sin(wt * 0.85 + 6.2831853 * o);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.25, sqrt(d2) - sqrt(d1));
+}
+float rhJacobianCaustic(vec2 q, float wt, float depthM) {
+  vec2 d0 = normalize(vec2(0.84, 0.54));
+  vec2 d1 = normalize(vec2(-0.52, 0.85));
+  vec2 d2 = normalize(vec2(0.94, -0.34));
+  vec2 d3 = normalize(vec2(-0.30, -0.95));
+  float k0 = 0.58; float k1 = 0.88; float k2 = 1.26; float k3 = 1.72;
+  float c0 = -0.14 * k0 * k0 * sin(dot(d0, q) * k0 - wt * 1.15 + 0.4);
+  float c1 = -0.09 * k1 * k1 * sin(dot(d1, q) * k1 - wt * 1.52 + 1.9);
+  float c2 = -0.055 * k2 * k2 * sin(dot(d2, q) * k2 + wt * 1.92 + 3.6);
+  float c3 = -0.032 * k3 * k3 * sin(dot(d3, q) * k3 - wt * 2.38 + 5.1);
+  float hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x + c3 * d3.x * d3.x;
+  float hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y + c3 * d3.y * d3.y;
+  float hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y + c3 * d3.x * d3.y;
+  float focal = clamp(depthM * 0.24, 0.05, 0.54);
+  float jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  float focus = clamp(1.0 / max(abs(jac), 0.20) - 0.88, 0.0, 2.5);
+  return focus * smoothstep(0.15, 0.75, depthM) * exp(-depthM * 0.28);
+}
 void main() {
   vec2 p = vWorld.xz;
   vec3 dv = cameraPosition - vWorld;
   float dist = length(dv);
   vec3 V = dv / max(dist, 0.001);
-  float foot = length(fwidth(p)) + 1e-4;
+  // Unconditional screen-footprint derivative LOD for zero aliasing across the 9 km coastal ocean.
+  float foot = max(length(dFdx(p)), length(dFdy(p))) + 1e-4;
+  float causticLod = 1.0 - smoothstep(0.35, 3.2, foot);
+  float foamLod = 1.0 - smoothstep(0.45, 4.5, foot);
+
+  // Dual-band Sierra directional ocean swells (5 macro swells + 3 capillary wind wavelets)
   vec2 g = vec2(0.0);
   float lost = 0.0;
   float crest = 0.0;
-  vec2 pw = p + 7.0 * vec2(sin(p.y * 0.021 + u_time * 0.05), cos(p.x * 0.017 - u_time * 0.04));
-  for (int i = 0; i < 7; i++) {
+  vec2 pw = p + 6.5 * vec2(sin(p.y * 0.019 + u_time * 0.05), cos(p.x * 0.016 - u_time * 0.04));
+  for (int i = 0; i < 8; i++) {
     float fi = float(i);
-    float wl = 170.0 / pow(1.8, fi);
-    float ang = 0.35 + fi * 2.399;
+    float wl = 165.0 / pow(1.76, fi);
+    float ang = 0.35 + fi * 2.399963;
     vec2 dir = vec2(cos(ang), sin(ang));
     float k = 6.2831853 / wl;
-    float w = sqrt(9.8 * k) * 0.55;
-    float steep = (0.018 + 0.0065 * fi) * 6.2831853 * 0.55;
-    float vis = clamp(wl / (foot * 5.0) - 0.4, 0.0, 1.0);
-    float c = cos(k * dot(dir, pw) + w * u_time + fi * 2.1);
-    g += dir * (steep * c) * vis;
+    float w = sqrt(9.81 * k) * mix(0.52, 0.70, step(4.5, fi));
+    float steep = (0.019 + 0.0058 * fi) * 6.2831853 * 0.50;
+    float vis = smoothstep(foot * 2.8, foot * 9.5, wl);
+    float ph = k * dot(dir, pw) + w * u_time + fi * 2.1;
+    float s = sin(ph);
+    float c = cos(ph);
+    g += dir * (steep * c * exp(s * 0.28 - 0.14)) * vis;
     lost += (1.0 - vis) * 0.5 * steep * steep;
-    crest += c * vis * (1.0 / 7.0);
+    crest += s * vis * 0.14;
   }
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
-  float ndv = max(dot(N, V), 0.0);
-  float F = (0.06 + 0.94 * pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0)) * 0.98;
+  float ndv = clamp(dot(N, V), 0.05, 1.0);
+  // Physical Schlick Fresnel (F0 = 0.02 for n = 1.333)
+  float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y) + 0.005;
   R = normalize(R);
   vec3 reflected = skyAt(R);
 
-  float alpha = clamp(sqrt(0.0025 + lost * 2.0 + sq(foot / max(dist, 1.0)) * 3.0), 0.07, 0.6);
+  // Variance-preserving GGX golden coastal sun glitter + warm azimuth path
+  float alpha = clamp(sqrt(0.0024 + lost * 2.1 + sq(foot / max(dist, 1.0)) * 3.0), 0.06, 0.58);
   vec3 H = normalize(sunDir + V);
-  float glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.45 * max(sunDir.y + 0.15, 0.0);
-  vec3 sunSpec = sunColor * min(glitter, 30.0);
-
-  float depthMix = clamp(0.5 + crest * 1.4, 0.0, 1.0);
-  // GU47 RH47-06 + WP-25 shallow cove caustics & sunset glitter: turquoise shoals over deep marine blue
-  float shoal = smoothstep(0.42, 0.78, rhFbm(p * 0.0032 + 3.7)) * min(whitecaps * 2.0, 1.0);
-  float c1 = rhNoise(p * 0.085 + vec2(u_time * 0.22, -u_time * 0.17));
-  float c2 = rhNoise(p * 0.115 - vec2(u_time * 0.19, u_time * 0.24));
-  float caustic = pow(clamp(1.0 - abs(c1 - c2) * 2.3, 0.0, 1.0), 3.0) * shoal * clamp(6.0 / (foot * 12.0 + 1.0), 0.0, 1.0);
-  vec3 body = mix(deepWater, shallowWater, clamp(depthMix * 0.62 + shoal * 0.48, 0.0, 1.0));
-  float sss = pow(clamp(dot(-V, sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.9, crest) * 0.52;
-  vec3 lit = body * (ambSky * 1.5 + sunColor * 0.24 * max(sunDir.y, 0.0)) + shallowWater * sunColor * (sss * 0.34 + caustic * 0.28);
-  // GU47 RH47-06 sun glitter path: a broad lobe toward the sun's azimuth on top of the sharp highlight
+  float sunVis = max(sunDir.y + 0.15, 0.0);
+  float glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.48 * sunVis;
   vec3 Rg = reflect(-V, N);
-  float path = pow(max(dot(Rg, sunDir), 0.0), 42.0) * min(whitecaps * 1.5, 1.0) * max(sunDir.y + 0.12, 0.0);
-  sunSpec += sunColor * path * 1.1;
-  vec3 col = mix(lit, reflected, clamp(F, 0.0, 1.0)) + sunSpec;
-  // GU47 RH47-06 wind whitecaps + shoreward breaker foam lace, faded by pixel footprint
+  float path = pow(max(dot(Rg, sunDir), 0.0), 48.0) * min(whitecaps * 1.4, 1.0) * max(sunDir.y + 0.12, 0.0);
+  vec3 sunSpec = sunColor * (min(glitter, 22.0) + path * 0.95);
+
+  // Sierra measured two-way Beer-Lambert coastal ocean optics (n = 1.333)
+  float shoal = smoothstep(0.40, 0.80, rhFbm(p * 0.0032 + 3.7)) * min(whitecaps * 2.0, 1.0);
+  float depthM = mix(16.0, 0.55, pow(clamp(shoal, 0.0, 1.0), 1.15));
+  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  float cosS = clamp(max(sunDir.y, 0.15), 0.15, 1.0);
+  float cosTv = sqrt(max(1.0 - (1.0 - ndv * ndv) / 1.776889, 0.08));
+  float cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+  vec3 T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
+  vec3 Tv = exp(-sigmaA * (depthM / cosTv));
+
+  // Refracted golden coastal shoal reef + true Jacobian optical focusing caustics
+  vec2 bedP = p - N.xz * (min(depthM, 4.0) * 0.25) - sunDir.xz * (min(depthM, 4.0) * 0.28);
+  float caustic = rhJacobianCaustic(bedP, u_time, depthM) * shoal * causticLod;
+  vec3 shoalBed = mix(vec3(0.56, 0.48, 0.34), shallowWater * 1.1, 0.38);
+  vec3 bedLit = shoalBed * (ambSky * 1.15 + sunColor * (0.34 + caustic * 0.85) * max(sunDir.y, 0.05));
+
+  // Diffuse skylight column backscatter + backlit turquoise wave-crest subsurface translucency
+  float depthMix = clamp(0.45 + crest * 1.2, 0.0, 1.0);
+  vec3 colScatter = mix(deepWater, shallowWater, clamp(depthMix * 0.45 + shoal * 0.65, 0.0, 1.0));
+  float sss = pow(clamp(dot(-V, sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.15, 0.75, crest) * 0.56;
+  vec3 lit = bedLit * T2
+    + colScatter * (ambSky * 1.48 + sunColor * 0.24 * max(sunDir.y, 0.0)) * (vec3(1.0) - Tv)
+    + shallowWater * sunColor * (sss * 0.38);
+
+  vec3 col = mix(lit, reflected, clamp(F, 0.0, 0.96)) + sunSpec;
+
+  // Organic Voronoi bubble-edge wind whitecaps + shoreward coastal surf foam, footprint-LOD faded
   if (whitecaps > 0.0) {
     vec2 wdir = normalize(windVec + vec2(1e-4, 0.0));
-    vec2 fq = vec2(dot(p, wdir) * 0.05, dot(p, vec2(-wdir.y, wdir.x)) * 0.16) + windVec * u_time * 0.02;
-    float caps = smoothstep(0.60, 0.85, rhFbm(fq) + crest * 0.58);
-    float breaker = smoothstep(0.76, 0.95, sin(dot(p, wdir) * 0.042 - u_time * 1.15 + rhNoise(p * 0.016) * 3.0)) * shoal * 0.65;
-    caps = clamp(caps + breaker, 0.0, 1.0) * clamp(9.0 / (foot * 40.0 + 1.0), 0.15, 1.0);
-    vec3 foamLit = vec3(0.94, 0.95, 0.93) * (ambSky * 1.6 + sunColor * 0.34 * max(sunDir.y, 0.0) + 0.04);
+    vec2 fq = vec2(dot(p, wdir) * 0.05, dot(p, vec2(-wdir.y, wdir.x)) * 0.14) + windVec * u_time * 0.02;
+    float voro = mix(0.54, rhVoronoiEdge(p * 0.12 + windVec * u_time * 0.04, u_time), foamLod);
+    float caps = smoothstep(0.56, 0.84, rhFbm(fq) + crest * 0.55) * (0.55 + 0.45 * voro);
+    float breaker = smoothstep(0.72, 0.94, sin(dot(p, wdir) * 0.042 - u_time * 1.15 + rhNoise(p * 0.016) * 3.0)) * shoal * (0.45 + 0.55 * voro) * 0.72;
+    caps = clamp(caps + breaker, 0.0, 1.0) * clamp(9.0 / (foot * 36.0 + 1.0), 0.15, 1.0);
+    vec3 foamLit = vec3(0.95, 0.96, 0.94) * (ambSky * 1.58 + sunColor * 0.34 * max(sunDir.y, 0.0) + 0.04);
     col = mix(col, foamLit, caps * whitecaps * 0.88);
     alpha = mix(alpha, 0.85, caps * whitecaps);
   }
-  // 6.0 per-pixel SSR guides (a3d_ssr): roughness from the GGX width above (filtered waves hand their energy to it, so far
-  // and foamed water stops reflecting), water F0.
+  // 6.0 per-pixel SSR guides (a3d_ssr): roughness from the GGX width above, water F0.
   a3dWriteSsrMaterial(N, vWorld, sqrt(alpha), 0.0, vec3(0.02));
   outColor = vec4(finish(fogIt(col, vWorld)), 1.0);
 }`;

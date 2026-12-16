@@ -35,6 +35,7 @@ import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
 import type { geometry as GeometryJSONType } from "@aura3d/assets/runtime";
 const GEOMETRY_JSON_LOADERS_KEY = Symbol.for("aura3d.assets.geometryJsonLoaders");
 import { lazyNamespace } from "../lazyNamespace.js";
+import { geometrySliceSolid } from "./combatAndPhysicsFx.js";
 
 
 export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
@@ -328,7 +329,9 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    * ```
    */
   setDrawRange: (source: AuraCustomGeometrySpec, start: number, count: number): AuraCustomGeometrySpec =>
-    setAuraGeometryDrawRange(source, start, count)
+    setAuraGeometryDrawRange(source, start, count),
+  /** Exact plane mesh slicing with ear-clipped planar interior cap UVs (MIT `blendi/slice-anything`). */
+  sliceSolid: geometrySliceSolid
 } as const));
 
 function splitAuraGeometryGroups(

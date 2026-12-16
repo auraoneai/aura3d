@@ -769,7 +769,7 @@ async function boot(): Promise<void> {
     look: config.look,
     low: mobileBoot,
     reducedMotion,
-    water: params.get("water") === "glsl" ? "glsl" : "graph"
+    water: params.get("water") === "graph" ? "graph" : "glsl"
   });
   const look = chapterLook(config.chapter);
   const inked = config.look === "inked";

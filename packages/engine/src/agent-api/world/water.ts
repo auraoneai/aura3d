@@ -19,6 +19,8 @@ import {
   packGerstnerWaves,
   resolveGerstnerWaves,
   gerstnerEvaluate,
+  sampleFourPointBuoyancy,
+  WaterWakeField,
   type GerstnerWaveSpec,
   type GerstnerWaveUniforms
 } from "@aura3d/rendering/world";
@@ -69,6 +71,18 @@ export interface AuraWaterOptions extends AuraWorldNodeBase {
   readonly flowDirectionDeg?: number;
   readonly underwater?: boolean;
   readonly caustics?: boolean;
+  /** Physical water optics mode. Default `"sierra"` (opt-out via `"classic"`). */
+  readonly optics?: "sierra" | "classic";
+  /** Clear-water optical clarity multiplier (higher = clearer water; default `1.0`). */
+  readonly clarity?: number;
+  /** Suspended sediment/turbidity [0..1] (default `0.08`). */
+  readonly turbidity?: number;
+  /** Spectral wind slope strength multiplier (default `1.0`). */
+  readonly windStrength?: number;
+  /** Specular solar glint intensity multiplier (default `1.0`). */
+  readonly sunGlint?: number;
+  /** Enable interactive Kelvin V-wakes and splash ripples (default `true`). */
+  readonly wake?: boolean;
 }
 
 export interface AuraWaterNode extends AuraWorldNodeBase {
@@ -85,6 +99,13 @@ export interface WaterReflectionStatus {
   readonly fallback?: "scene-copy-unavailable" | "capture-unavailable";
 }
 
+export interface AuraWaterBuoyancy {
+  readonly height: number;
+  readonly pitch: number;
+  readonly roll: number;
+  readonly normal: AuraVec3;
+}
+
 export interface AuraWaterHandle {
   /** Last completed draw per view. Undefined before this surface has drawn. */
   reflectionStatus(viewId?: string | number): WaterReflectionStatus | undefined;
@@ -93,6 +114,14 @@ export interface AuraWaterHandle {
   heightAt(x: number, z: number, timeSeconds: number): number;
   normalAt(x: number, z: number, timeSeconds: number): AuraVec3;
   isUnderwater(point: AuraVec3, timeSeconds: number): boolean;
+  /** Emit an expanding circular splash/impact ripple at world `(x, z)`. */
+  ripple(x: number, z: number, strength?: number, radius?: number): void;
+  /** Track a moving hull's Kelvin V-wake and entrained bubble-lace trail. */
+  setWake(id: string, x: number, z: number, dirX: number, dirZ: number, speed: number, beam?: number): void;
+  /** Stop tracking a hull wake by id (existing shed segments fade out naturally). */
+  clearWake(id: string): void;
+  /** Four-point bow/stern/port/starboard buoyancy sample (heave, pitch, roll, surface normal). */
+  sampleBuoyancy(x: number, z: number, timeSeconds: number, length?: number, beam?: number, yawRad?: number): AuraWaterBuoyancy;
 }
 
 export interface WaterRecord {
@@ -100,6 +129,7 @@ export interface WaterRecord {
   readonly options: AuraWaterOptions;
   readonly height: number;
   readonly waves: GerstnerWaveUniforms;
+  readonly wakeField?: WaterWakeField;
   readonly reflections?: Map<string | number | null, WaterReflectionStatus>;
   readonly splineXZ?: readonly (readonly [number, number])[];
 }
@@ -212,12 +242,26 @@ export function waterImmersion(record: WaterRecord, point: AuraVec3, t: number):
 }
 
 export function createWaterHandle(record: WaterRecord): AuraWaterHandle {
+  const heightAt = (x: number, z: number, t: number) => waterSurface(record, x, z, t).height;
   return {
     id: record.node.id,
     reflectionStatus: viewId => record.reflections?.get(viewId ?? null),
-    heightAt: (x, z, t) => waterSurface(record, x, z, t).height,
+    heightAt,
     normalAt: (x, z, t) => waterSurface(record, x, z, t).normal,
-    isUnderwater: (point, t) => waterImmersion(record, point, t)
+    isUnderwater: (point, t) => waterImmersion(record, point, t),
+    ripple: (x, z, strength, radius) => {
+      if (record.options.wake === false) return;
+      record.wakeField?.addRipple(x, z, strength, radius);
+    },
+    setWake: (id, x, z, dirX, dirZ, speed, beam) => {
+      if (record.options.wake === false) return;
+      record.wakeField?.setWake(id, x, z, dirX, dirZ, speed, beam);
+    },
+    clearWake: (id) => {
+      record.wakeField?.clearWake(id);
+    },
+    sampleBuoyancy: (x, z, timeSeconds, length = 4.2, beam = 1.6, yawRad = 0) =>
+      sampleFourPointBuoyancy(heightAt, x, z, timeSeconds, length, beam, yawRad)
   };
 }
 
@@ -256,12 +300,17 @@ export function worldWater(options: AuraWaterOptions): AuraWaterBuilder {
     if (map && (map.colorSpace !== "linear" || map.disposed)) throw new RangeError("world.water: expected live linear flow and normal maps");
   }
   if (options.normalMaps && options.normalMaps.length !== 2) throw new RangeError("world.water: two normal maps required");
+  if (options.optics !== undefined && options.optics !== "sierra" && options.optics !== "classic") {
+    throw new RangeError("world.water: invalid optics");
+  }
   for (const key of ["height", "normalSpeed", "flowDirectionDeg", "normalScale", "reflectionScale", "distortion", "opacity",
-    "refractionStrength", "causticScale", "causticStrength", "detailSize", "flowMapSize"] as const) {
+    "refractionStrength", "causticScale", "causticStrength", "detailSize", "flowMapSize",
+    "clarity", "turbidity", "windStrength", "sunGlint"] as const) {
     const value = options[key];
     if (value === undefined) continue;
     if (!Number.isFinite(value) || (key === "opacity" && value > 1) ||
-        ((key === "detailSize" || key === "flowMapSize" || key === "causticScale") && value <= 0) ||
+        (key === "turbidity" && value > 1) ||
+        ((key === "detailSize" || key === "flowMapSize" || key === "causticScale" || key === "clarity") && value <= 0) ||
         (value < 0 && key !== "height" && key !== "normalSpeed" && key !== "flowDirectionDeg")) {
       throw new RangeError(`world.water: invalid ${key}`);
     }
@@ -292,6 +341,7 @@ export function worldWater(options: AuraWaterOptions): AuraWaterBuilder {
     node,
     options,
     reflections: new Map(),
+    wakeField: new WaterWakeField(),
     height: options.height ?? options.environment?.waterLevel ?? 0,
     ...(splineXZ ? { splineXZ } : {}),
     waves: packGerstnerWaves(waves)

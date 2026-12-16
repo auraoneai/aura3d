@@ -22,6 +22,11 @@ import {
 } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { deriveWorldMotion, type WorldMotion } from "./motion.js";
+import {
+  buildMeadowStylisedSkyNode,
+  createMeadowInteractiveGrass,
+  type PblInteractiveGrassRuntime
+} from "./wave3Meadow.js";
 import { legacySlabGeometry, type SlabTransform as SlabTransformSpec } from "./legacySlab.js";
 import {
   GATE_RING_MATERIAL,
@@ -43,6 +48,7 @@ import {
   instancedSurface,
   lensFlareNode,
   millpondNodes,
+  millpondSierraWaterMaterial,
   miniatureDofNode,
   practicalNodes,
   skyNode,
@@ -500,6 +506,8 @@ export interface WorldPresentation {
   readonly animatedDecor: readonly AnimatedDecor[];
   /** PBL-AN1: instanced leaf-pad draws that bob a few centimetres (visual only; colliders stay). */
   readonly bobNodes: readonly string[];
+  /** Wave-3 interactive GPU meadow grass stamped live by Pip's footsteps. */
+  readonly interactiveGrass?: PblInteractiveGrassRuntime | null;
 }
 
 /** PBL-AN1: one decor prop the presentation moves (visual only). */
@@ -605,6 +613,8 @@ function addDioramaAtmosphere(builder: SceneBuilder, spec: WorldSpec, look: Worl
   if (flare) builder.add(flare);
   const sky = skyNode(look, [(course.minX + course.maxX) / 2, course.floorY, (course.minZ + course.maxZ) / 2]);
   if (sky) builder.add(sky);
+  const stylisedSky = buildMeadowStylisedSkyNode(spec.id);
+  if (stylisedSky) builder.add(stylisedSky);
   const aurora = auroraNode(spec, look, scale);
   if (aurora) builder.add(aurora);
   const ssr = ssrNode(look);
@@ -821,7 +831,7 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
     return { spec: hz, x: hz.x, y: hz.y - h / 2, z: hz.z, hx: hz.w / 2, hy: h / 2, hz: hz.d / 2 };
   });
 
-  // Water pockets — glass volumes the swimmer sinks into.
+  // Water pockets — glass volumes the swimmer sinks into (+ Sierra clear-pond surface on non-millpond pools).
   const waters: WaterZone[] = spec.waters.map((w) => {
     const depth = w.depth ?? 2.2;
     builder.add(
@@ -829,11 +839,31 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
         name: nodeName.water(w.id),
         size: [w.w, depth, w.d],
         position: [w.x, w.y - depth / 2, w.z],
-        material: material.glass({ color: "#5fbfe8", opacity: 0.38 }),
+        material: material.glass({ color: "#5fbfe8", opacity: diorama ? 0.28 : 0.38 }),
         castShadow: false,
         receiveShadow: false
       }).runtime(game.runtimeNode(nodeName.water(w.id), { tags: ["water"] }))
     );
+    if (diorama && !look.millpond) {
+      builder.add(
+        primitives.plane({
+          name: `water:${w.id}:sierra`,
+          size: [w.w * 0.98, 1, w.d * 0.98],
+          position: [w.x, w.y - 0.006, w.z],
+          rotation: [-Math.PI / 2, 0, 0],
+          material: millpondSierraWaterMaterial({
+            shallowColor: [0.46, 0.84, 0.86],
+            deepColor: [0.09, 0.38, 0.54],
+            foamColor: [0.94, 0.97, 0.98],
+            waveScale: 1.75,
+            waveSpeed: 0.82 * scale.motion,
+            opacity: 0.62
+          }),
+          castShadow: false,
+          receiveShadow: false
+        })
+      );
+    }
     return { spec: w, x: w.x, z: w.z, hx: w.w / 2, hz: w.d / 2, surfaceY: w.y, floorY: w.y - depth };
   });
 
@@ -1032,10 +1062,13 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
 
   // PBL-W1: seeded felt-and-clay flora tufts on the static platform rims (diorama only).
   let floraCount = 0;
+  let interactiveGrass: PblInteractiveGrassRuntime | null = null;
   if (diorama) {
     const layers = floraLayers(spec, look, 9100 + spec.order * 31);
     for (const node of floraNodes(layers, scale.motion)) builder.add(node);
     floraCount = layers.reduce((sum, layer) => sum + layer.transforms.length, 0);
+    interactiveGrass = createMeadowInteractiveGrass(spec, scale.motion);
+    if (interactiveGrass) builder.add(interactiveGrass.node);
   }
 
   builder.camera(
@@ -1071,7 +1104,8 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
       floraCount,
       instancedPlatforms,
       animatedDecor,
-      bobNodes
+      bobNodes,
+      interactiveGrass
     }
   };
 }

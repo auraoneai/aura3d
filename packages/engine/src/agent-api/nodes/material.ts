@@ -52,6 +52,15 @@ import { noteMaterialGuesses, noteUnrenderedOptions, normalizeThreeMaterialAlias
 import { markStudioMaterial } from "./studioMaterial.js";
 import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
 import { installMaterialExtensions } from "./materialTslBridge.js";
+import {
+  generateRunoffWeatheringAtlas,
+  interiorWindow,
+  prismLens,
+  weatheredFacade,
+  wetCarPaint,
+  wetPavement,
+  wiperGlass
+} from "./wetUrbanMaterials.js";
 
 const MIN_NORMAL_FLOAT32 = 1.1754943508222875e-38;
 
@@ -1880,7 +1889,21 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * const plastic = material.phong({ color: "#2255cc", specular: "#ffffff", shininess: 80 });
    */
   phong: (options: Parameters<typeof phongMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.phong", options, phongMaterial, CARRY_DEPTH_WRITE)
+    carryMaterialRenderOptions("material.phong", options, phongMaterial, CARRY_DEPTH_WRITE),
+  /** Wet urban asphalt/cobblestone/flagstone with meniscus puddles & rain ripples (MIT `Edinburgh-Through-the-Lens`). */
+  wetPavement,
+  /** Wet automotive lacquer with 3D Voronoi F1 coat-normal rain beads & road spray (MIT `Edinburgh-Through-the-Lens`). */
+  wetCarPaint,
+  /** Dual-arc UV wiper-cleared rainy windscreen glass (MIT `Edinburgh-Through-the-Lens`). */
+  wiperGlass,
+  /** Optical pingpong prism automotive tail/brake-light lens facets (MIT `Edinburgh-Through-the-Lens`). */
+  prismLens,
+  /** Gravity-damped architectural runoff weathering (`rust/moss/soot/edgeWear`, MIT `Edinburgh-Through-the-Lens`). */
+  weatheredFacade,
+  /** Parallax 1.3–2.2 m full-depth backlit sash window with curtains & rain rivulets (MIT `Edinburgh-Through-the-Lens`). */
+  interiorWindow,
+  /** Deterministic seamless RGBA8 gravity-damped runoff weathering mask generator. */
+  generateRunoffWeatheringAtlas
 } as const));
 
 export function installFullMaterialBridge(): void {

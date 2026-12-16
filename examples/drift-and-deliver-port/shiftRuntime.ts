@@ -23,6 +23,18 @@ import { HEADLIGHT, LAMP_HEAD_Y, REPICK_SECONDS, SODIUM_INTENSITY, SODIUM_POOL, 
 type Handle = ReturnType<AuraApp["nodes"]["require"]>;
 type HiddenFlipbookOptions = NonNullable<Parameters<typeof effects.flipbook>[0]> & { readonly visible?: boolean };
 const flipbookNode = (options: HiddenFlipbookOptions) => effects.flipbook(options);
+const courierTireTrailsBySkid = new WeakMap<SkidMarks, ReturnType<typeof effects.tireTrails>>();
+export function createCourierTireTrails() {
+  return effects.tireTrails({ maxSegments: 280, width: 0.34, fadeSeconds: 7.0 });
+}
+function tireTrailsFor(skid: SkidMarks) {
+  let trails = courierTireTrailsBySkid.get(skid);
+  if (!trails) {
+    trails = createCourierTireTrails();
+    courierTireTrailsBySkid.set(skid, trails);
+  }
+  return trails;
+}
 
 export interface ShiftCarView {
   x: number;
@@ -48,8 +60,27 @@ export function shiftSceneNodes(skid: SkidMarks, opts: { reducedFlash?: boolean 
   const dustAtlas = createFlipbookAtlas("dust", [228, 234, 242]);
   const sparksAtlas = createFlipbookAtlas("sparks", [255, 206, 112]);
   const rippleAtlas = createFlipbookAtlas("ripple", [34, 195, 201]);
+  const tireTrails = tireTrailsFor(skid);
+  const trailBuf = tireTrails.handle.geometryBuffers();
   return [
     geometry.custom(geometry.dynamic({ positions: skid.positions, normals: skid.normals, uvs: skid.uvs, indices: skid.indices }), { name: "skid-marks", material: material.custom(skidSpec()), castShadow: false, receiveShadow: false }).runtime({ id: "skid-marks" }),
+    geometry.custom(
+      geometry.dynamic({
+        positions: trailBuf.positions,
+        normals: trailBuf.normals,
+        uvs: trailBuf.uvs,
+        colors: trailBuf.colors,
+        indices: trailBuf.indices,
+        bounds: { min: [-600, -10, -600], max: [600, 10, 600] }
+      }),
+      {
+        name: "courier-tire-trails",
+        material: material.custom(tireTrails.handle.shaderSpec({ treadContrast: 0.6, opacity: 0.9 })),
+        castShadow: false,
+        receiveShadow: false,
+        frustumCulled: false
+      }
+    ).runtime({ id: "courier-tire-trails" }),
     flipbookNode({ name: "drift-smoke-l", texture: dustAtlas.texture, spriteColumns: dustAtlas.columns, spriteRows: dustAtlas.rows, frameRate: 28, size: 1.65, color: "#e4eaf2", blend: "alpha", visible: false, position: [0, -60, 0] }).runtime({ id: "drift-smoke-l" }),
     flipbookNode({ name: "drift-smoke-r", texture: dustAtlas.texture, spriteColumns: dustAtlas.columns, spriteRows: dustAtlas.rows, frameRate: 28, size: 1.65, color: "#e4eaf2", blend: "alpha", visible: false, prewarm: 0.35, position: [0, -60, 0] }).runtime({ id: "drift-smoke-r" }),
     flipbookNode({ name: "bump-sparks", texture: sparksAtlas.texture, spriteColumns: sparksAtlas.columns, spriteRows: sparksAtlas.rows, frameRate: 36, size: 1.45, color: "#ffce70", blend: "additive", visible: false, position: [0, -60, 0] }).runtime({ id: "bump-sparks" }),
@@ -144,6 +175,21 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
   let smokeFlipbookOn = false;
   let sparkTimer = 0;
   let rippleTimer = 0;
+  const tireTrails = tireTrailsFor(skid);
+  let lastTireTrailRev = -1;
+  node("skid-marks")?.setVisible?.(false);
+  node("courier-tire-trails")?.setVisible?.(false);
+  const syncTireTrailsNode = (): void => {
+    const buf = tireTrails.handle.geometryBuffers();
+    if (buf.revision === lastTireTrailRev) return;
+    lastTireTrailRev = buf.revision;
+    const h = node("courier-tire-trails");
+    h?.updateAttribute?.("position", { array: buf.positions, skipBoundsRefresh: true });
+    h?.updateAttribute?.("normal", { array: buf.normals, skipBoundsRefresh: true });
+    h?.updateAttribute?.("uv", { array: buf.uvs, skipBoundsRefresh: true });
+    h?.updateAttribute?.("color", { array: buf.colors, skipBoundsRefresh: true });
+    h?.setVisible?.(buf.activeSegments > 0);
+  };
   let keyHeading: number | undefined;
   const burst = (kind: string, p: [number, number, number], count?: number) => {
     const scale = fxScale(opts.reducedMotion());
@@ -197,9 +243,37 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
         if (opts.iesHeadlight) hl.setVisible?.(beams > 0.02);
         hl.setLight?.({ intensity: HEADLIGHT.intensity * beams, position: [car.x + s * HEADLIGHT.ahead, HEADLIGHT.y, car.z + c * HEADLIGHT.ahead], direction: [s * 0.998, -0.06, c * 0.998] });
       }
-      // GC-V1 tyre smoke, flipbook smoke plumes, nitro streak and skid ribbon
+      // GC-V1 tyre smoke, flipbook smoke plumes, nitro streak and 6.3.0 urban drift tire skidmarks
       const rear: [number, number, number] = [car.x - s * 1.5, 0.25, car.z - c * 1.5];
-      const activeDrift = car.drifting && Math.abs(car.speed) > 7;
+      const absSpeed = Math.abs(car.speed);
+      const activeDrift = car.drifting && absSpeed > 7;
+      const hardBrake = car.braking && absSpeed > 10;
+      tireTrails.handle.step(dt);
+      if (activeDrift || hardBrake) {
+        const slipRatio = activeDrift ? Math.min(1.15, 0.65 + absSpeed * 0.014) : Math.min(0.85, 0.38 + absSpeed * 0.012);
+        tireTrails.handle.addSample({
+          trackId: "rl",
+          x: car.x - s * 1.48 - c * 0.78,
+          y: 0.012,
+          z: car.z - c * 1.48 + s * 0.78,
+          slip: slipRatio,
+          speed: absSpeed,
+          surface: "tarmac"
+        });
+        tireTrails.handle.addSample({
+          trackId: "rr",
+          x: car.x - s * 1.48 + c * 0.78,
+          y: 0.012,
+          z: car.z - c * 1.48 - s * 0.78,
+          slip: slipRatio,
+          speed: absSpeed,
+          surface: "tarmac"
+        });
+      } else {
+        tireTrails.handle.breakTrack("rl");
+        tireTrails.handle.breakTrack("rr");
+      }
+      syncTireTrailsNode();
       if (activeDrift) {
         smoke -= dt;
         if (smoke <= 0) {
@@ -215,11 +289,7 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
           sr?.setVisible(true);
           smokeFlipbookOn = true;
         }
-        if (skid.lay(car.x, car.z, car.heading, time) > 0) {
-          const h = node("skid-marks");
-          h?.updateAttribute?.("position", { array: skid.positions });
-          h?.updateAttribute?.("uv", { array: skid.uvs });
-        }
+        skid.lay(car.x, car.z, car.heading, time);
       } else {
         if (wasDrifting) skid.lift();
         if (smokeFlipbookOn) {
@@ -302,6 +372,8 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
     },
     reset() {
       skid.reset();
+      tireTrails.handle.clear();
+      syncTireTrailsNode();
       const h = node("skid-marks");
       h?.updateAttribute?.("uv", { array: skid.uvs });
       for (const id of ["drift-smoke-l", "drift-smoke-r", "bump-sparks", "delivery-ripple"]) {

@@ -25,7 +25,7 @@ import { createLoadingProgress } from "../../showcase-port-shared/loading-progre
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
 import { assets } from "./aura-assets-v2";
 import { createSim, PITCH_HX, PITCH_HZ, PEN_X, BALL_R, BALL_VIS_R, SIM_DT } from "./game/sim";
-import { buildFcScene, resolveWorld, applyVenue, tickWorld, ATHLETE_IDS, VENUE_LOOKS, withoutLookAo, applyPostAccessibility } from "./game/scene";
+import { buildFcScene, resolveWorld, applyVenue, tickWorld, impulseGoalClothNet, ATHLETE_IDS, VENUE_LOOKS, withoutLookAo, applyPostAccessibility } from "./game/scene";
 import { HYBRID_LAYERS, ORIGINAL_LOOKS, fcLookMode, usesOriginalBase } from "./game/look";
 import { mountFcTouch } from "./game/touch";
 import { fireFcVfx, registerFcVfxPack, type FcVfxEvent } from "./game/vfx";
@@ -766,6 +766,7 @@ function boot(): void {
           goalSide = sim.state.ball.x >= 0 ? 1 : -1;
           goalHitY = clamp(sim.state.ball.y, 0.35, 2.5);
           goalHitZ = clamp(sim.state.ball.z, -3.5, 3.5);
+          impulseGoalClothNet(world, goalSide, goalHitY, goalHitZ, 1.25);
           // FC47-C1: replay the run-up and strike while the sim holds its 3 s goal phase
           if (!replayOff && sim.state.phase === "goal") {
             const plan = replayBuf.plan();
@@ -781,6 +782,7 @@ function boot(): void {
           goalSide = 1;
           goalHitY = clamp(sim.state.ball.y, 0.35, 2.5);
           goalHitZ = clamp(sim.state.ball.z, -3.5, 3.5);
+          impulseGoalClothNet(world, goalSide, goalHitY, goalHitZ, 1.15);
           break;
         case "save": juiceFire("save", { position: pos }); break;
         case "pen-save": juiceFire("save", { position: pos }); hud.banner("SAVED!", 1600, "warn"); break;

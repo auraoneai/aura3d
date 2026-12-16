@@ -18,33 +18,68 @@
     "hdri": "warm_bar",
     "background": "enclosed"
   },
-  "violations": [],
+  "violations": [
+    {
+      "rule": "too-many-practicals",
+      "message": "scene mounts 8 non-key lights; the art direction allows 4 practicals",
+      "nodes": [
+        "spot",
+        "spot",
+        "hemisphere",
+        "point",
+        "point",
+        "spot",
+        "spot",
+        "spot"
+      ]
+    }
+  ],
   "snapshot": {
     "lights": [
       {
         "type": "spot",
         "shadow": true,
+        "intensity": 28
+      },
+      {
+        "type": "spot",
+        "shadow": false,
         "intensity": 30
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 24
+        "intensity": 30
+      },
+      {
+        "type": "hemisphere",
+        "shadow": false,
+        "intensity": 0.62
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 9.5
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 9.5
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 24
+        "intensity": 11
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 6
+        "intensity": 8.5
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 3.5
+        "intensity": 8.5
       }
     ],
     "hasAmbient": false,
@@ -147,22 +182,22 @@
       },
       {
         "node": "crown-arena-gold-trim-combat",
-        "emissiveIntensity": 0.34,
+        "emissiveIntensity": 1.55,
         "practical": true
       },
       {
         "node": "crown-arena-gold-trim-courses",
-        "emissiveIntensity": 0.18,
+        "emissiveIntensity": 0.85,
         "practical": true
       },
       {
         "node": "crown-arena-stage-ring",
-        "emissiveIntensity": 0.62,
+        "emissiveIntensity": 1.75,
         "practical": true
       },
       {
         "node": "crown-arena-stage-ring-inner",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 1.2,
         "practical": true
       },
       {
@@ -171,12 +206,12 @@
       },
       {
         "node": "crown-arena-stage-medallion-hub",
-        "emissiveIntensity": 0.36,
+        "emissiveIntensity": 1.25,
         "practical": true
       },
       {
         "node": "crown-arena-stage-star",
-        "emissiveIntensity": 0.22,
+        "emissiveIntensity": 0.95,
         "practical": true
       },
       {
@@ -207,7 +242,7 @@
         "practical": true
       },
       {
-        "name": "brushed metal",
+        "name": "cast iron",
         "node": "cr-crowd-decks",
         "practical": false
       },
@@ -225,12 +260,12 @@
         "practical": true
       },
       {
-        "name": "brushed metal",
+        "name": "cast iron",
         "node": "cr-truss-posts",
         "practical": false
       },
       {
-        "name": "brushed metal",
+        "name": "cast iron",
         "node": "cr-truss-feet",
         "practical": false
       },
@@ -240,12 +275,12 @@
         "practical": true
       },
       {
-        "name": "brushed metal",
+        "name": "cast iron",
         "node": "cr-truss-beam",
         "practical": false
       },
       {
-        "name": "brushed metal",
+        "name": "cast iron",
         "node": "cr-lamp-cans",
         "practical": false
       },
@@ -267,7 +302,7 @@
         "practical": false
       },
       {
-        "name": "brushed metal",
+        "name": "patina",
         "node": "cr-throne-plinth-band",
         "practical": false
       },
@@ -276,23 +311,35 @@
         "practical": false
       },
       {
+        "name": "ic-forged-black-iron",
         "node": "cr-brazier-l material 0",
         "practical": false
       },
       {
-        "name": "cr-brazier-l-embers",
+        "name": "ic-gilded-crown-gold",
         "node": "cr-brazier-l material 1",
-        "emissiveIntensity": 0.78,
+        "practical": false
+      },
+      {
+        "name": "cr-brazier-l-embers",
+        "node": "cr-brazier-l material 2",
+        "emissiveIntensity": 2.1,
         "practical": true
       },
       {
+        "name": "ic-forged-black-iron",
         "node": "cr-brazier-r material 0",
         "practical": false
       },
       {
-        "name": "cr-brazier-r-embers",
+        "name": "ic-gilded-crown-gold",
         "node": "cr-brazier-r material 1",
-        "emissiveIntensity": 0.78,
+        "practical": false
+      },
+      {
+        "name": "cr-brazier-r-embers",
+        "node": "cr-brazier-r material 2",
+        "emissiveIntensity": 2.1,
         "practical": true
       },
       {
@@ -309,16 +356,17 @@
         "practical": false
       },
       {
-        "name": "brushed metal",
+        "name": "turned metal",
         "node": "cr-cabinet-trim",
         "practical": false
       },
       {
-        "name": "brushed metal",
+        "name": "turned metal",
         "node": "cr-cabinet-cups",
         "practical": false
       },
       {
+        "name": "damascus steel",
         "node": "cr-cabinet-silver",
         "practical": false
       },
@@ -358,6 +406,14 @@
         "practical": true
       },
       {
+        "node": "ic-blade-slash-p1",
+        "practical": false
+      },
+      {
+        "node": "ic-blade-slash-p2",
+        "practical": false
+      },
+      {
         "node": "iron crown rune ward",
         "practical": false
       },
@@ -371,6 +427,22 @@
       },
       {
         "node": "guard parry shock arc",
+        "practical": false
+      },
+      {
+        "node": "crown-arena-brazier-volumetric-fire-0 volume",
+        "practical": false
+      },
+      {
+        "node": "crown-arena-brazier-volumetric-fire-1 volume",
+        "practical": false
+      },
+      {
+        "node": "ic-arena-banner-cloth-l",
+        "practical": false
+      },
+      {
+        "node": "ic-arena-banner-cloth-r",
         "practical": false
       },
       {

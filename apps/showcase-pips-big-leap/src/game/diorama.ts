@@ -25,7 +25,6 @@ import {
   type AuraVfxBuiltinSequence,
   type scene
 } from "@aura3d/engine";
-import { dualAnimatedWaterSpec } from "../../../showcase-port-shared/dual-shaders.js";
 import { WGSL_CLIP, WGSL_COLOR, WGSL_ENVIRONMENT_FOG, WGSL_MATH, wgslStage } from "../../../showcase-port-shared/wgsl-twins.js";
 import {
   BOSS_BRAMBLE_OVERRIDES,
@@ -756,26 +755,394 @@ export function heatShimmerPass(look: WorldLook, scale: PresentationScale, lowTi
   });
 }
 
+const MILLPOND_SIERRA_VERTEX_GLSL = /* glsl */ `
+out vec3 vNormal;
+out vec3 vWorld;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+const MILLPOND_SIERRA_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct MillpondVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>
+) -> MillpondVarying {
+  var out: MillpondVarying;
+  out.vUv = a_uv;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+const MILLPOND_SIERRA_FRAGMENT_GLSL = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in vec2 vUv;
+out vec4 outColor;
+
+vec2 mpHash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float mpHash21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float mpNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mpHash21(i), mpHash21(i + vec2(1.0, 0.0)), u.x),
+    mix(mpHash21(i + vec2(0.0, 1.0)), mpHash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float mpVoronoiEdge(vec2 p, float t) {
+  vec2 n = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = mpHash22(n + g);
+      o = 0.5 + 0.36 * sin(t * 0.72 + 6.2831853 * o);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.25, sqrt(d2) - sqrt(d1));
+}
+
+float mpJacobianCaustic(vec2 p, float t, float depthM) {
+  vec2 d0 = normalize(vec2(0.86, 0.51));
+  vec2 d1 = normalize(vec2(-0.48, 0.88));
+  vec2 d2 = normalize(vec2(0.92, -0.39));
+  vec2 d3 = normalize(vec2(-0.74, -0.67));
+  float k0 = 3.1; float k1 = 4.4; float k2 = 5.9; float k3 = 7.6;
+  float c0 = -0.026 * k0 * k0 * sin(dot(d0, p) * k0 - t * 1.45 + 0.4);
+  float c1 = -0.017 * k1 * k1 * sin(dot(d1, p) * k1 - t * 1.85 + 1.9);
+  float c2 = -0.010 * k2 * k2 * sin(dot(d2, p) * k2 + t * 2.25 + 3.6);
+  float c3 = -0.006 * k3 * k3 * sin(dot(d3, p) * k3 - t * 2.75 + 5.0);
+  float hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x + c3 * d3.x * d3.x;
+  float hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y + c3 * d3.y * d3.y;
+  float hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y + c3 * d3.x * d3.y;
+  float focal = clamp(depthM * 0.44, 0.04, 0.48);
+  float jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  float focus = clamp(1.0 / max(abs(jac), 0.22) - 0.90, 0.0, 2.1);
+  return focus * smoothstep(0.05, 0.28, depthM) * exp(-depthM * 0.54);
+}
+
+float mpGgxD(float ndh, float alpha) {
+  float a2 = alpha * alpha;
+  float d = ndh * ndh * (a2 - 1.0) + 1.0;
+  return a2 / max(3.14159265 * d * d, 1e-4);
+}
+
+void main() {
+  vec2 wp = vWorld.xz;
+  // Unconditional screen-footprint derivative LOD for zero moire at miniature distance.
+  float foot = max(length(dFdx(wp)), length(dFdy(wp))) + 1e-4;
+  float causticLod = 1.0 - smoothstep(0.06, 0.42, foot);
+  float foamLod = 1.0 - smoothstep(0.10, 0.72, foot);
+
+  float t = uTime * waveSpeed;
+  vec2 p = wp * waveScale;
+
+  // Gentle 6-component spectral breeze ripples across the millpond surface
+  vec2 grad = vec2(0.0);
+  float lostVar = 0.0;
+  float crest = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float wl = 2.6 / pow(1.54, fi);
+    float ang = 0.42 + fi * 2.399963;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    float k = 6.2831853 / wl;
+    float omega = sqrt(9.81 * k) * 0.36;
+    float steep = mix(0.036, 0.022, fi / 5.0);
+    float vis = smoothstep(foot * 2.4, foot * 8.0, wl / max(waveScale, 0.2));
+    float ph = k * dot(dir, p) - omega * t + fi * 1.52;
+    grad += dir * (steep * cos(ph)) * vis;
+    lostVar += (1.0 - vis) * 0.5 * steep * steep;
+    crest += sin(ph) * vis * 0.17;
+  }
+
+  vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(sunDir);
+  vec3 H = normalize(L + V);
+
+  // Pond rim distance from plane UVs: shallow translucent edge -> deeper jade-turquoise millpond center
+  float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  float depthM = mix(0.09, 1.85, smoothstep(0.0, 0.36, edgeDist));
+
+  // Sierra measured two-way Beer-Lambert clear-pond optics (n = 1.333)
+  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  float cosV = clamp(dot(N, V), 0.06, 1.0);
+  float cosS = clamp(L.y, 0.20, 1.0);
+  float cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
+  float cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+  vec3 T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
+  vec3 Tv = exp(-sigmaA * (depthM / cosTv));
+
+  // Sunlit pond pebble bed + subtle Jacobian optical caustics (preserves lilypad & swimmer clarity)
+  vec2 bedP = p - N.xz * (depthM * 0.18) - L.xz * (depthM * 0.24);
+  float pebble = mpNoise(bedP * 3.4);
+  vec3 bedCol = mix(shallowColor * 0.88, vec3(0.60, 0.53, 0.38), 0.46) * (0.88 + 0.24 * pebble);
+  float caustic = mpJacobianCaustic(bedP, t, depthM) * causticLod;
+  vec3 sunWarm = vec3(1.0, 0.95, 0.82);
+  vec3 bedLit = bedCol * (0.68 + sunWarm * (0.34 + caustic * 0.72));
+
+  // Diffuse golden-hour skylight column backscatter
+  vec3 scatter = mix(shallowColor * 1.02, deepColor * 1.15, smoothstep(0.20, 1.65, depthM));
+  vec3 body = bedLit * T2 + scatter * (vec3(1.0) - Tv) * 1.10;
+  body *= mix(0.92, 1.08, clamp(crest * 1.1 + 0.5, 0.0, 1.0));
+
+  // Physical Schlick Fresnel (F0 = 0.02) + gentle GGX golden sun glints
+  float F = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+  float alphaEff = clamp(sqrt(0.0022 + lostVar * 2.2), 0.045, 0.44);
+  float spec = min(mpGgxD(max(dot(N, H), 0.0), alphaEff) * F * 0.55 * max(L.y, 0.0), 3.0);
+
+  // Delicate Voronoi bubble-edge foam hugging the pond rim so center stays mirror-clear for lilypads
+  vec2 foamUv = p * 1.85 + vec2(t * 0.12, -t * 0.09);
+  float voro = mix(0.50, mpVoronoiEdge(foamUv, t) * 0.72 + mpVoronoiEdge(foamUv * 2.1 + vec2(2.4, 1.1), t * 1.15) * 0.40, foamLod);
+  float rimBand = 1.0 - smoothstep(0.0, 0.14, edgeDist + (mpNoise(foamUv * 0.7) - 0.5) * 0.03);
+  float bankFoam = rimBand * smoothstep(0.18, 0.78, voro * 0.85 + rimBand * 0.48) * 0.82;
+  float rippleFleck = smoothstep(0.62, 0.92, crest) * voro * 0.16;
+  float foam = clamp(bankFoam + rippleFleck, 0.0, 0.86);
+
+  vec3 skyCol = vec3(0.76, 0.88, 0.94);
+  vec3 col = mix(body, skyCol, clamp(F * 0.52, 0.02, 0.46)) + sunWarm * spec;
+  col = mix(col, foamColor, foam * 0.82);
+
+  float alpha = clamp(opacity * mix(0.78, 1.24, smoothstep(0.0, 0.30, edgeDist) * 0.45 + F * 0.58) + foam * 0.45, 0.28, 0.88);
+  outColor = vec4(col, alpha);
+}`;
+
+const MILLPOND_SIERRA_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+fn mpHash22(p: vec2<f32>) -> vec2<f32> {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+fn mpHash21(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+  p3 = p3 + vec3<f32>(dot(p3, p3.yzx + vec3<f32>(33.33)));
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+fn mpNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+  return mix(
+    mix(mpHash21(i), mpHash21(i + vec2<f32>(1.0, 0.0)), u.x),
+    mix(mpHash21(i + vec2<f32>(0.0, 1.0)), mpHash21(i + vec2<f32>(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+fn mpVoronoiEdge(p: vec2<f32>, t: f32) -> f32 {
+  let n = floor(p);
+  let f = fract(p);
+  var d1 = 8.0;
+  var d2 = 8.0;
+  for (var y: i32 = -1; y <= 1; y = y + 1) {
+    for (var x: i32 = -1; x <= 1; x = x + 1) {
+      let g = vec2<f32>(f32(x), f32(y));
+      var o = mpHash22(n + g);
+      o = vec2<f32>(0.5) + 0.36 * sin(vec2<f32>(t * 0.72) + 6.2831853 * o);
+      let r = g + o - f;
+      let d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.03, 0.25, sqrt(d2) - sqrt(d1));
+}
+
+fn mpJacobianCaustic(p: vec2<f32>, t: f32, depthM: f32) -> f32 {
+  let d0 = normalize(vec2<f32>(0.86, 0.51));
+  let d1 = normalize(vec2<f32>(-0.48, 0.88));
+  let d2 = normalize(vec2<f32>(0.92, -0.39));
+  let d3 = normalize(vec2<f32>(-0.74, -0.67));
+  let k0 = 3.1; let k1 = 4.4; let k2 = 5.9; let k3 = 7.6;
+  let c0 = -0.026 * k0 * k0 * sin(dot(d0, p) * k0 - t * 1.45 + 0.4);
+  let c1 = -0.017 * k1 * k1 * sin(dot(d1, p) * k1 - t * 1.85 + 1.9);
+  let c2 = -0.010 * k2 * k2 * sin(dot(d2, p) * k2 + t * 2.25 + 3.6);
+  let c3 = -0.006 * k3 * k3 * sin(dot(d3, p) * k3 - t * 2.75 + 5.0);
+  let hxx = c0 * d0.x * d0.x + c1 * d1.x * d1.x + c2 * d2.x * d2.x + c3 * d3.x * d3.x;
+  let hyy = c0 * d0.y * d0.y + c1 * d1.y * d1.y + c2 * d2.y * d2.y + c3 * d3.y * d3.y;
+  let hxy = c0 * d0.x * d0.y + c1 * d1.x * d1.y + c2 * d2.x * d2.y + c3 * d3.x * d3.y;
+  let focal = clamp(depthM * 0.44, 0.04, 0.48);
+  let jac = (1.0 + focal * hxx) * (1.0 + focal * hyy) - (focal * hxy) * (focal * hxy);
+  let focus = clamp(1.0 / max(abs(jac), 0.22) - 0.90, 0.0, 2.1);
+  return focus * smoothstep(0.05, 0.28, depthM) * exp(-depthM * 0.54);
+}
+
+fn mpGgxD(ndh: f32, alpha: f32) -> f32 {
+  let a2 = alpha * alpha;
+  let d = ndh * ndh * (a2 - 1.0) + 1.0;
+  return a2 / max(3.14159265 * d * d, 1e-4);
+}
+
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+  @builtin(position) fragCoord: vec4<f32>
+) -> @location(0) vec4<f32> {
+  let _n = vNormal;
+  let wp = vWorld.xz;
+  // Unconditional screen-footprint derivative LOD in uniform control flow.
+  let foot = max(length(dpdx(wp)), length(dpdy(wp))) + 1e-4;
+  let causticLod = 1.0 - smoothstep(0.06, 0.42, foot);
+  let foamLod = 1.0 - smoothstep(0.10, 0.72, foot);
+
+  let t = aura.u_time * aura.u_waveSpeed;
+  let p = wp * aura.u_waveScale;
+
+  var grad = vec2<f32>(0.0);
+  var lostVar = 0.0;
+  var crest = 0.0;
+  for (var i: i32 = 0; i < 6; i = i + 1) {
+    let fi = f32(i);
+    let wl = 2.6 / a3dPow(1.54, fi);
+    let ang = 0.42 + fi * 2.399963;
+    let dir = vec2<f32>(cos(ang), sin(ang));
+    let k = 6.2831853 / wl;
+    let omega = sqrt(9.81 * k) * 0.36;
+    let steep = mix(0.036, 0.022, fi / 5.0);
+    let vis = smoothstep(foot * 2.4, foot * 8.0, wl / max(aura.u_waveScale, 0.2));
+    let ph = k * dot(dir, p) - omega * t + fi * 1.52;
+    grad = grad + dir * (steep * cos(ph)) * vis;
+    lostVar = lostVar + (1.0 - vis) * 0.5 * steep * steep;
+    crest = crest + sin(ph) * vis * 0.17;
+  }
+
+  let N = normalize(vec3<f32>(-grad.x, 1.0, -grad.y));
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 1.0, 0.0));
+  let L = a3dSafeNormalize3(aura.u_sunDir, vec3<f32>(0.0, 1.0, 0.0));
+  let H = a3dSafeNormalize3(L + V, vec3<f32>(0.0, 1.0, 0.0));
+
+  let edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  let depthM = mix(0.09, 1.85, smoothstep(0.0, 0.36, edgeDist));
+
+  let sigmaA = vec3<f32>(0.298, 0.058, 0.044);
+  let cosV = clamp(dot(N, V), 0.06, 1.0);
+  let cosS = clamp(L.y, 0.20, 1.0);
+  let cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
+  let cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
+  let T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
+  let Tv = exp(-sigmaA * (depthM / cosTv));
+
+  let bedP = p - N.xz * (depthM * 0.18) - L.xz * (depthM * 0.24);
+  let pebble = mpNoise(bedP * 3.4);
+  let bedCol = mix(aura.u_shallowColor * 0.88, vec3<f32>(0.60, 0.53, 0.38), 0.46) * (0.88 + 0.24 * pebble);
+  let caustic = mpJacobianCaustic(bedP, t, depthM) * causticLod;
+  let sunWarm = vec3<f32>(1.0, 0.95, 0.82);
+  let bedLit = bedCol * (vec3<f32>(0.68) + sunWarm * (0.34 + caustic * 0.72));
+
+  let scatter = mix(aura.u_shallowColor * 1.02, aura.u_deepColor * 1.15, smoothstep(0.20, 1.65, depthM));
+  var body = bedLit * T2 + scatter * (vec3<f32>(1.0) - Tv) * 1.10;
+  body = body * mix(0.92, 1.08, clamp(crest * 1.1 + 0.5, 0.0, 1.0));
+
+  let F = 0.02 + 0.98 * a3dPow(1.0 - cosV, 5.0);
+  let alphaEff = clamp(sqrt(0.0022 + lostVar * 2.2), 0.045, 0.44);
+  let spec = min(mpGgxD(max(dot(N, H), 0.0), alphaEff) * F * 0.55 * max(L.y, 0.0), 3.0);
+
+  let foamUv = p * 1.85 + vec2<f32>(t * 0.12, -t * 0.09);
+  let voro = mix(0.50, mpVoronoiEdge(foamUv, t) * 0.72 + mpVoronoiEdge(foamUv * 2.1 + vec2<f32>(2.4, 1.1), t * 1.15) * 0.40, foamLod);
+  let rimBand = 1.0 - smoothstep(0.0, 0.14, edgeDist + (mpNoise(foamUv * 0.7) - 0.5) * 0.03);
+  let bankFoam = rimBand * smoothstep(0.18, 0.78, voro * 0.85 + rimBand * 0.48) * 0.82;
+  let rippleFleck = smoothstep(0.62, 0.92, crest) * voro * 0.16;
+  let foam = clamp(bankFoam + rippleFleck, 0.0, 0.86);
+
+  let skyCol = vec3<f32>(0.76, 0.88, 0.94);
+  var col = mix(body, skyCol, clamp(F * 0.52, 0.02, 0.46)) + sunWarm * spec;
+  col = mix(col, aura.u_foamColor, foam * 0.82);
+
+  let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
+  let alpha = clamp(aura.u_opacity * mix(0.78, 1.24, smoothstep(0.0, 0.30, edgeDist) * 0.45 + F * 0.58) + foam * 0.45, 0.28, 0.88);
+  return vec4<f32>(fogged, alpha);
+}`);
+
+/**
+ * Sierra clear-pond physical water material (paired GLSL + WGSL) for Pip's millpond and cooling pools:
+ * two-way Beer-Lambert clear-water depth glow (`[0.298, 0.058, 0.044]`, Snell `n = 1.333`), gentle
+ * spectral breeze ripples with screen-footprint LOD, subtle Jacobian sunlit caustics, and Voronoi rim foam.
+ */
+export function millpondSierraWaterMaterial(options: {
+  readonly shallowColor: readonly [number, number, number];
+  readonly deepColor: readonly [number, number, number];
+  readonly foamColor: readonly [number, number, number];
+  readonly sunDir?: readonly [number, number, number];
+  readonly waveScale?: number;
+  readonly waveSpeed?: number;
+  readonly opacity?: number;
+}): AuraMaterialSpec {
+  const sunDir = options.sunDir ?? [0.42, 0.78, 0.46];
+  const waveScale = options.waveScale ?? 1.85;
+  const waveSpeed = options.waveSpeed ?? 0.85;
+  const opacity = options.opacity ?? 0.56;
+  return material.custom({
+    glsl: { vertex: MILLPOND_SIERRA_VERTEX_GLSL, fragment: MILLPOND_SIERRA_FRAGMENT_GLSL },
+    wgsl: { vertex: MILLPOND_SIERRA_VERTEX_WGSL, fragment: MILLPOND_SIERRA_FRAGMENT_WGSL },
+    uniforms: {
+      shallowColor: { type: "color3", value: [...options.shallowColor] },
+      deepColor: { type: "color3", value: [...options.deepColor] },
+      foamColor: { type: "color3", value: [...options.foamColor] },
+      sunDir: { type: "vec3", value: [...sunDir] },
+      waveScale: { type: "f32", value: waveScale },
+      waveSpeed: { type: "f32", value: waveSpeed },
+      opacity: { type: "f32", value: opacity }
+    },
+    transparent: true,
+    depthWrite: false,
+    fog: true
+  });
+}
+
 /**
  * PBL-E4 (w2): each pond's surface as a horizontal planar mirror 2 cm under the top of its
- * tinted glass volume, topped by an animated dual-backend GLSL+WGSL stream ripple sheet and
- * a ring of instanced felt foam tufts around the rim (1 instanced draw).
+ * tinted glass volume, topped by a Sierra-grade clear-pond physical water sheet (GLSL+WGSL)
+ * and a ring of instanced felt foam tufts around the rim (1 instanced draw).
  * Visual only: the water zones and colliders come from the same spec unchanged.
  */
 export function millpondNodes(spec: WorldSpec, look: WorldLook, motion = 1): readonly DioramaNode[] {
   if (!look.millpond || spec.waters.length === 0) return [];
   const out: DioramaNode[] = [];
   const foam: AuraTransformSpec[] = [];
-  const rippleMaterial = material.custom(
-    dualAnimatedWaterSpec({
-      shallowColor: hexToRgbTriplet(look.millpond.tint),
-      deepColor: [0.15, 0.41, 0.5],
-      foamColor: hexToRgbTriplet(look.millpond.foam),
-      waveScale: 2.1,
-      waveSpeed: 0.85 * motion,
-      opacity: 0.42
-    })
-  );
+  const rippleMaterial = millpondSierraWaterMaterial({
+    shallowColor: hexToRgbTriplet(look.millpond.tint),
+    deepColor: [0.12, 0.44, 0.54],
+    foamColor: hexToRgbTriplet(look.millpond.foam),
+    waveScale: 1.85,
+    waveSpeed: 0.85 * motion,
+    opacity: 0.54
+  });
   for (const w of spec.waters) {
     const depth = w.depth ?? 2.2;
     out.push(

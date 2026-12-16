@@ -277,20 +277,23 @@ void main() {
     float tuft = cfbm3(vWorld.xz * 0.042 + vec2(cloudTime * 0.018, -cloudTime * 0.009));
     vec3 Ns = normalize(N + vec3(tuft - 0.5, 0.18 * tuft, 0.5 - tuft) * 0.38);
     float facing = clamp(abs(dot(Ns, V)), 0.0, 1.0);
-    float optDepth = mix(0.32, 1.85, facing) * (0.76 + 0.34 * tuft);
-    float beer = exp(-optDepth * 0.82);
-    float powder = 1.0 - exp(-optDepth * 2.15);
-    float beerPowder = 2.0 * beer * powder;
+    float optDepth = mix(0.32, 1.95, facing) * (0.74 + 0.36 * tuft);
+    float beerMs = exp(-optDepth * 0.82) + 0.36 * exp(-optDepth * 0.28);
+    float powder = 1.0 - 0.82 * exp(-optDepth * 2.25);
+    float beerPowder = 1.65 * beerMs * powder;
     float cosTheta = clamp(dot(-V, L), -1.0, 1.0);
-    float g = 0.62;
-    float hg = (1.0 - g * g) / (4.0 * 3.14159265 * pow(max(1.0 + g * g - 2.0 * g * cosTheta, 0.04), 1.5));
+    float gF = 0.76;
+    float gB = -0.24;
+    float hgF = (1.0 - gF * gF) / (12.5663706 * pow(max(1.0 + gF * gF - 2.0 * gF * cosTheta, 0.04), 1.5));
+    float hgB = (1.0 - gB * gB) / (12.5663706 * pow(max(1.0 + gB * gB - 2.0 * gB * cosTheta, 0.04), 1.5));
+    float hg = mix(hgB, hgF, 0.72);
     float crown = smoothstep(-0.52, 0.72, Ns.y + (tuft - 0.5) * 0.35);
     float sunWrap = clamp(dot(Ns, L) * 0.5 + 0.5, 0.0, 1.0);
-    float lit = clamp(crown * (0.38 + 0.62 * sunWrap) * (0.78 + 0.36 * tuft), 0.0, 1.0);
-    vec3 body = mix(islandDark * 0.88, cloudMid, smoothstep(0.06, 0.64, lit));
-    body = mix(body, islandLit, smoothstep(0.45, 0.96, lit));
-    float rim = pow(1.0 - facing, 2.1);
-    vec3 silver = islandSunColor * (min(hg, 2.6) * 0.34 + beerPowder * rim * 0.62) * (0.35 + 0.65 * sunWrap);
+    float lit = clamp(crown * (0.36 + 0.64 * sunWrap) * (0.78 + 0.36 * tuft), 0.0, 1.0);
+    vec3 body = mix(islandDark * 0.84, cloudMid, smoothstep(0.06, 0.64, lit));
+    body = mix(body, islandLit, smoothstep(0.42, 0.94, lit));
+    float rim = pow(1.0 - facing, 2.0);
+    vec3 silver = islandSunColor * (min(hg, 3.0) * 0.38 + beerPowder * rim * 0.68) * (0.35 + 0.65 * sunWrap);
     vec3 bounce = mix(islandFogColor, islandSunColor, 0.32) * smoothstep(0.25, -0.75, Ns.y) * 0.24;
     vec3 col = body + silver + bounce;
     float fog = clamp(max(fogAmount(dist * 0.88), vTint.r * 0.65), 0.0, 0.94);
@@ -611,13 +614,28 @@ vec3 skyAt(float dy) {
   float b = mix(t, banded, 0.3);
   return b < 0.46 ? mix(skyLo, skyMid, smoothstep(0.02, 0.48, b)) : mix(skyMid, skyHi, smoothstep(0.46, 0.94, b));
 }
-/** GU47 SSR-04: smooth horizon -> upper -> zenith gradient, a hot band under the sun, sun disc with corona, moon. */
+/** GU47 SSR-04 + 6.3 Hillaire multi-scatter sky atmosphere, Mie solar aureole, high cirrus & crepuscular glow. */
+float skyHg(float c, float g) {
+  float g2 = g * g;
+  float d = max(0.04, 1.0 + g2 - 2.0 * g * c);
+  return (1.0 - g2) / (12.5663706 * d * sqrt(d));
+}
 vec3 scriptSky(vec3 dir, float sd) {
   float dy = max(dir.y, 0.0);
+  float cosSun = clamp(dot(dir, SUN_DIR), -1.0, 1.0);
   vec3 col = mix(skyLo, skyMid, smoothstep(0.0, 0.28, dy));
   col = mix(col, skyHi, smoothstep(0.18, 0.85, dy));
+  /* High-altitude Rayleigh/ozone atmospheric limb scattering + dual-lobe HG solar aureole */
+  float airmass = exp(-dy * 5.8);
   float bandW = exp(-dy * 9.0);
+  float miePhase = mix(skyHg(cosSun, -0.24), skyHg(cosSun, 0.78), 0.72);
   col = mix(col, skyBand, bandW * (0.35 + 0.65 * pow(sd, 3.0)));
+  col += skyBand * min(miePhase, 3.2) * 0.14 * (0.3 + 0.7 * airmass) * (1.0 - 0.8 * skyMoon);
+  /* Subtle high-altitude cirrus veil catching backlit forward scatter */
+  vec2 cuv = dir.xz / (dy + 0.24) * vec2(0.55, 1.35) + vec2(skyTime * 0.0025, -skyTime * 0.0012);
+  float cirrus = smoothstep(0.54, 0.86, cfbm3(cuv * 2.4)) * smoothstep(0.06, 0.28, dy) * (1.0 - smoothstep(0.62, 0.92, dy));
+  vec3 cirrusCol = mix(cloudMid, cloudLit, 0.45 + 0.55 * pow(sd, 2.0)) + skySunDisc * min(miePhase, 2.5) * 0.18 * (1.0 - skyMoon);
+  col = mix(col, cirrusCol, cirrus * 0.24 * (1.0 - 0.72 * skyMoon));
   float disc = smoothstep(0.99955, 0.99975, sd);
   float corona = pow(sd, 90.0) * 0.9 + pow(sd, 12.0) * 0.25;
   // moon: pale disc with soft maria; no corona, a cold halo
@@ -657,7 +675,11 @@ void main() {
     } else {
       tA = min(tA, tB);
       float dt = (tB - tA) / 22.0;
-      float t = tA + dt * (0.15 + 0.85 * ch(dir.xz * 1371.7 + dir.y * 91.3));
+      float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float origJitter = 0.15 + 0.85 * ch(dir.xz * 1371.7 + dir.y * 91.3);
+      float t = tA + dt * mix(origJitter, ign, lookMode);
+      float cosCloudSun = clamp(dot(dir, SUN_DIR), -1.0, 1.0);
+      float cloudPhase = mix(skyHg(cosCloudSun, -0.25), skyHg(cosCloudSun, 0.76), 0.72);
       vec3 acc = vec3(0.0);
       float trans = 1.0;
       float tFirst = tB;
@@ -674,10 +696,17 @@ void main() {
           float lit = (1.0 - occl) * (0.35 + 0.65 * smoothstep(0.0, 0.8, 1.0 - depth01));
           float fine = cn(p.xz * 0.05) * 0.6 + cn(p.xz * 0.15) * 0.4;
           lit *= 0.7 + 0.6 * fine;
-          // lit cumulus tops glow hotter toward the sun (forward scatter) under the colour script
-          lit *= 1.0 + lookMode * 0.6 * pow(sd, 6.0);
-          vec3 sc = mix(under, cloudMid, 0.1 + 0.9 * clamp(lit, 0.0, 1.0));
-          sc = mix(sc, cloudLit, clamp(lit, 0.0, 1.0) * clamp(lit, 0.0, 1.0) * mix(0.55, 0.8, lookMode));
+          /* 6.3 volumetric Beer-Powder + dual-lobe HG multi-scatter lighting under colour script (lookMode = 1) */
+          vec3 spFar = p + SUN_DIR * 72.0;
+          float occlFar = clamp((deckTop(spFar.xz) - (spFar.y - deckBase)) / 20.0, 0.0, 1.0);
+          float sunTau = (occl * 0.65 + occlFar * 0.35) * 1.9 + depth01 * 0.85;
+          float beerMs = exp(-sunTau * 0.85) + 0.36 * exp(-sunTau * 0.28);
+          float powder = 1.0 - 0.72 * exp(-sunTau * 2.2);
+          float scriptLit = clamp(lit * 0.62 + beerMs * powder * (0.42 + 0.35 * min(cloudPhase, 2.8)) * (0.75 + 0.5 * fine), 0.0, 1.45);
+          float finalLit = mix(lit, scriptLit * (1.0 + 0.48 * pow(sd, 5.0)), lookMode);
+          vec3 sc = mix(under, cloudMid, 0.1 + 0.9 * clamp(finalLit, 0.0, 1.0));
+          sc = mix(sc, cloudLit, clamp(finalLit, 0.0, 1.0) * clamp(finalLit, 0.0, 1.0) * mix(0.55, 0.84, lookMode));
+          sc += skySunDisc * lookMode * beerMs * min(cloudPhase, 2.6) * (1.0 - depth01) * 0.16 * (1.0 - 0.65 * skyMoon);
           acc += trans * a * sc;
           if (trans > 0.5 && trans * (1.0 - a) <= 0.5) tFirst = t;
           trans *= 1.0 - a;

@@ -616,16 +616,18 @@ export function buildScene(board: Board) {
       exposureEv: 0.05,
       // 6.0 pass 2: deeper contrast and richer neon saturation.
       grade: { contrast: 1.22, saturation: 1.24, temperature: -0.04 },
-      // 6.0 uplift: a real neon bloom (the lacquered cells, ion strips and core cross 0.85) instead of a 0.32 trace.
-      // Pass 2: 0.9 -> 1.3 now that 6.0 keeps the authored intensity end to end.
-      post: { bloom: { intensity: 1.3, threshold: 0.85, knee: 0.45, scatter: 0.72 } },
+      // 6.3.0 glare control: keep rich neon glow on jewel cells & ion strips while capping peak bloom luminance at 9
+      // so stacked rows and discharges never wash out the active tetromino silhouette.
+      post: { bloom: { intensity: 1.18, threshold: 0.92, knee: 0.42, scatter: 0.68, clampLuminance: 9 } },
       key: { intensity: 1.9, shadow: { softness: 4, fit: { center: [0, boardCenterY, -0.4], extent: [7.5, 4.6], depth: 14 } } },
       rim: { color: ION, intensity: 0.9, azimuthDeg: 160 }
     }))
-    // 6.0 uplift: production GTAO in the cabinet seams and under stacked cells, plus contact shadows on the deck.
-    // 6.0 pass 2: AO above 1 is an exponent on visibility in 6.0, so 1.8 seats the cabinets, consoles and stacked cells.
-    .add(effects.ambientOcclusion({ name: "reactor ao", intensity: 1.8, radius: 0.6, falloff: 0.8, multiBounce: false }))
+    // 6.3.0 polish: multi-bounce finite-thickness AO deepens cabinet seams & stacked jewel cell contacts without
+    // chalking crevices, paired with cool ion-core indirect bounce across the bay wall and copper coil stacks.
+    .add(effects.ambientOcclusion({ name: "reactor ao", intensity: 2.0, radius: 0.55, thickness: 0.26, falloff: 0.72, multiBounce: true }))
+    .add(effects.indirectLight({ name: "reactor core bounce", radius: 2.2, intensity: 0.34, depthCutoff: 0.12, diffuseColor: "#9ee8ff", probeColor: "#141d2e" }))
     .add(effects.contactShadows({ intensity: 1, length: 0.6, thickness: 0.2, steps: 16 }))
+    .add(effects.vignette({ name: "reactor bay vignette", intensity: 0.28, smoothness: 2.2 }))
     .add(lights.point({ name: "core vessel practical", color: ION, intensity: CORE_LIGHT_BASE, position: [...CORE_LIGHT_CENTRE] }).runtime(game.runtimeNode("core-light", { tags: ["core", "sim-driven"] })))
     .addMany([...cabinetNodes(), ...boardFrameNodes(), ...settledNodes(board), ...activeNodes(), ...flashNodes(), ...holdNodes()])
     .camera(camera.orthographic({ position: frame.position, target: frame.target, orthographicSize: frame.orthographicSize }));

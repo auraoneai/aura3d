@@ -370,7 +370,9 @@ function apexLookNode(): AuraSceneNode {
   return { ...look, children } as AuraSceneNode;
 }
 
-function buildRoadsterRushScene(): ReturnType<typeof scene> {
+function buildRoadsterRushScene(
+  heroTireTrails: ReturnType<typeof effects.tireTrails>
+): ReturnType<typeof scene> {
   const sparkAtlas = createApexSparkAtlas();
   const smokeAtlas = createApexSmokeAtlas();
   const s = scene()
@@ -465,6 +467,29 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
         .runtime(game.runtimeNode(`apex-headlamp-cone-${side}`))
     );
   }
+
+  const tireTrailBuf = heroTireTrails.handle.geometryBuffers();
+  s.add(
+    geometry
+      .custom(
+        geometry.dynamic({
+          positions: tireTrailBuf.positions,
+          normals: tireTrailBuf.normals,
+          uvs: tireTrailBuf.uvs,
+          colors: tireTrailBuf.colors,
+          indices: tireTrailBuf.indices,
+          bounds: { min: [-2000, -100, -500000], max: [2000, 100, 500000] }
+        }),
+        {
+          name: "apex-tire-trails",
+          material: material.custom(heroTireTrails.handle.shaderSpec({ treadContrast: 0.58, opacity: 0.9 })),
+          castShadow: false,
+          receiveShadow: false,
+          frustumCulled: false
+        }
+      )
+      .runtime(game.runtimeNode("apex-tire-trails"))
+  );
 
   // 1. Endless Scrolling 5-Lane Sunset Freeway Deck, Shoulders, Jersey Barriers & Neon Sound Walls
   s.addMany([
@@ -905,7 +930,8 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   // A1: the boot meter follows real boot work (it was a fixed 1.4 s animation over a static "100%" label).
   const loading = createLoadingProgress({ onProgress: paintBootProgress });
   loading.set(0.08);
-  const builtScene = buildRoadsterRushScene();
+  const heroTireTrails = effects.tireTrails({ maxSegments: 240, width: 0.34, fadeSeconds: 5.5 });
+  const builtScene = buildRoadsterRushScene(heroTireTrails);
   loading.set(0.2);
   const lab = labRendererAndOutput();
   const cinemaWarmLut = createGradingLut("cinema-warm");
@@ -957,6 +983,21 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const outerGroundHandle = req("freeway-outer-ground");
   const asphaltDeckHandle = req("freeway-asphalt-deck");
   const wetRutsHandle = req("freeway-wet-ruts");
+  const tireTrailsHandle = req("apex-tire-trails");
+  tireTrailsHandle.setVisible(false);
+  let lastTireTrailRev = -1;
+  let lastTireTrailPz: number | null = null;
+  const rearAxle = HERO_WHEELS.axles[1] ?? HERO_WHEELS.axles[0]!;
+  const syncTireTrailsNode = (): void => {
+    const buf = heroTireTrails.handle.geometryBuffers();
+    if (buf.revision === lastTireTrailRev) return;
+    lastTireTrailRev = buf.revision;
+    tireTrailsHandle.updateAttribute?.("position", { array: buf.positions, skipBoundsRefresh: true });
+    tireTrailsHandle.updateAttribute?.("normal", { array: buf.normals, skipBoundsRefresh: true });
+    tireTrailsHandle.updateAttribute?.("uv", { array: buf.uvs, skipBoundsRefresh: true });
+    tireTrailsHandle.updateAttribute?.("color", { array: buf.colors, skipBoundsRefresh: true });
+    tireTrailsHandle.setVisible(buf.activeSegments > 0);
+  };
   const freewayBarriersHandle = req("freeway-barriers");
   const freewayCorridorHandle = req("freeway-roadside-corridor");
   const horizonWallHandle = req("horizon-sky-wall");
@@ -1273,12 +1314,17 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     // 6.2.1 uplift: subtle tire-track sheen complementing real per-pixel SSR without blowing out sunlit lanes
     wetRutsHandle.setUniform?.("rutSunGain", round3(0.032 * (1 - look.nightAmount * 0.72)) as never);
 
-    // AO-E2: the haze floor takes the row's haze colour and window-speck strength (cool lavender haze, no red-pink floor)
+    // AO-E2 + 6.3.0 Sierra Coastal Bay: sync bayside floor, sky reflections, sun direction & night attenuation
     const groundHex = lerpHexColor("#14141c", "#07080d", tod);
     const [gr, gg, gb] = hexToRgb(groundHex);
     outerGroundHandle.setUniform?.("groundColor", [gr / 255, gg / 255, gb / 255] as never);
     outerGroundHandle.setUniform?.("groundFogColor", hexToUnit(frame.signature.hazeColor) as never);
     outerGroundHandle.setUniform?.("windowSpecks", round3(frame.signature.windowSpecks) as never);
+    outerGroundHandle.setUniform?.("baySkyHorizon", look.skyHorizon as never);
+    outerGroundHandle.setUniform?.("baySkyTop", look.skyTop as never);
+    outerGroundHandle.setUniform?.("baySunColor", look.sunColor as never);
+    outerGroundHandle.setUniform?.("baySunDir", look.sunDir as never);
+    outerGroundHandle.setUniform?.("bayNight", round3(look.nightAmount) as never);
   }
 
   function runSmartFreewayAutopilot(g: any, dtSec: number): void {
@@ -1901,11 +1947,54 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       playerHandles.magnetRing.setScale(HIDDEN_SCALE).setVisible(false);
     }
 
+    // 6.3.0: live dark tarmac tire skidmarks behind the player's rear wheels on high-speed lane cuts, drifts & braking.
+    const heroWorld: Vec3 = [px, py, pz - 1.15];
+    if (g.mode !== "playing" || (lastTireTrailPz !== null && Math.abs(pz - lastTireTrailPz) > 16)) {
+      heroTireTrails.handle.clear();
+    }
+    lastTireTrailPz = pz;
+    heroTireTrails.handle.step(realDt);
+    const heroGrounded = Boolean(p.grounded) && py < 0.35;
+    const laneVelMag = Math.abs(Number(real.player._laneVel ?? 0));
+    const brakeMag = Number(p._brake ?? 0);
+    const speedMag = Math.max(Number(p.speed ?? 0), heroSpeed);
+    const tireSlip =
+      g.mode === "playing" && heroGrounded && speedMag > 10
+        ? clamp(
+            Math.max(
+              laneVelMag > 1.1 ? (laneVelMag - 0.8) / 7.5 : 0,
+              Math.abs(yaw) > 0.035 ? Math.abs(yaw) * 4.2 : 0,
+              brakeMag > 0.15 ? brakeMag * 0.95 : 0,
+              (boostingNow || rocketActive) && laneVelMag > 0.4 ? 0.42 : 0
+            ),
+            0,
+            1.2
+          )
+        : 0;
+    if (tireSlip >= 0.08) {
+      for (const [trackId, side] of [["rl", -1], ["rr", 1]] as const) {
+        const contact = rotateOffsetByMat3(heroWorld, bodyMat, [side * rearAxle.x * squash[0], 0, rearAxle.z * squash[2]]);
+        heroTireTrails.handle.addSample({
+          trackId,
+          x: contact[0],
+          y: 0.008,
+          z: contact[2],
+          slip: tireSlip,
+          speed: speedMag,
+          surface: "tarmac"
+        });
+      }
+    } else {
+      heroTireTrails.handle.breakTrack("rl");
+      heroTireTrails.handle.breakTrack("rr");
+    }
+    tireTrailsHandle.setPosition(rx(0), ry(0), rz(0));
+    syncTireTrailsNode();
+
     // AO-V1: the cyan twin-thruster wake. Points are dropped in world space at the nozzles (the hero is drawn at world
     // [px, py, pz - 1.15]) and drawn through rx/ry/rz like the deck, so they stream back at the run's speed.
     playerWakePool.begin();
     const wakeStrength = playerWakeStrength(Number(p.speed ?? 0), g.mode === "playing");
-    const heroWorld: Vec3 = [px, py, pz - 1.15];
     for (let n = 0; n < wakeTrails.length; n++) {
       const trail = wakeTrails[n]!;
       const nozzle = rotateLocalOffset(heroWorld, pitch, yaw, roll, [...APEX_PLAYER_WAKE.nozzles[n]!] as Vec3);

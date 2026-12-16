@@ -460,6 +460,14 @@
         "node": "incoming-missile-emissive-9",
         "emissiveIntensity": 3.63,
         "practical": true
+      },
+      {
+        "node": "drone-thruster-jet-l volume",
+        "practical": false
+      },
+      {
+        "node": "drone-thruster-jet-r volume",
+        "practical": false
       }
     ],
     "drawCalls": 0

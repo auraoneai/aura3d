@@ -191,10 +191,10 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
       haze: { color: "#2b4d7c", intensity: 0.36, falloff: 7 },
       dither: true
     },
-    rimLight: { color: "#d6ebff", intensity: 0.45 },
+    rimLight: { color: "#d6ebff", intensity: 0.54 },
     sun: null, nightKey: NIGHT_KEY,
     floodlights: FLOODLIGHTS,
-    fog: { color: "#0b1426", density: 0.0028, near: 76, far: 300, volumetricAtHigh: false, lightCones: 4 },
+    fog: { color: "#0b1426", density: 0.0024, near: 86, far: 320, volumetricAtHigh: false, lightCones: 4 },
     // 6.0 pass 2: exposure 1.22 -> 1.06 so the floodlit night court reads as night (the 6.0 AO, SSR and contact shadows
     // carried it to a flat daylight blue at 1.22), with a stronger floodlight bloom.
     grade: { preset: "arena-fight", exposure: 1.06, contrast: 1.34, saturation: 1.28, temperature: -0.08, tint: 0, bloom: { intensity: 0.45, threshold: 0.92 }, vignette: 0.34, lut: "slam-hard", lutIntensity: 0.7 },
@@ -204,10 +204,10 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
   grass: {
     id: "grass", city: "London", timeOfDay: "late morning (11:00), soft sun on striped turf",
     hdri: "kloppenheim_02", hdriSize: "1k", environmentIntensity: 0.9, environmentRotationDeg: 0, background: "hdri",
-    rimLight: { color: "#fff7e2", intensity: 0.42 },
+    rimLight: { color: "#fff7e2", intensity: 0.48 },
     sun: { elevationDeg: 40, azimuthDeg: 120, color: "#fff1dc", intensity: 2.6, lightSize: 0.9, colorTemperatureK: 5600 },
     floodlights: [],
-    fog: { color: "#cfdbe6", density: 0.0021, near: 84, far: 320, volumetricAtHigh: false, lightCones: 0 },
+    fog: { color: "#cfdbe6", density: 0.0019, near: 92, far: 340, volumetricAtHigh: false, lightCones: 0 },
     grade: { preset: "daylight-outdoor", exposure: 1, contrast: 1.2, saturation: 1.14, temperature: 0.06, tint: -0.02, bloom: { intensity: 0.3, threshold: 0.9 }, vignette: 0.26, lut: "slam-grass", lutIntensity: 1 },
     signature: { burst: "grass-flick", burstColor: particle("grass"), markColor: "#cfe0b4", markOpacity: 0.32, markLifetime: 12 },
     crowd: true, wind: 0.35
@@ -225,10 +225,10 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
       sun: { elevationDeg: 18, azimuthDeg: 250, color: "#ffd9a0", glow: [{ exponent: 10, intensity: 0.26 }, { exponent: 48, intensity: 0.36 }], discIntensity: 1.6, discSoftness: 0.45 },
       dither: true
     },
-    rimLight: { color: "#ffd29e", intensity: 0.45 },
+    rimLight: { color: "#ffd29e", intensity: 0.52 },
     sun: { elevationDeg: 18, azimuthDeg: 250, color: "#ffc27a", intensity: 4.6, lightSize: 0.6, colorTemperatureK: 3400 },
     floodlights: [],
-    fog: { color: "#e3a46a", density: 0.003, near: 74, far: 290, volumetricAtHigh: false, lightCones: 0 },
+    fog: { color: "#e3a46a", density: 0.0026, near: 84, far: 310, volumetricAtHigh: false, lightCones: 0 },
     grade: { preset: "cinematic-film", exposure: 1.45, contrast: 1.3, saturation: 1.18, temperature: 0.18, tint: 0.02, bloom: { intensity: 0.36, threshold: 0.86 }, vignette: 0.32, lut: "slam-clay", lutIntensity: 1 },
     signature: { burst: "clay-puff", burstColor: particle("clay"), markColor: "#8e3e1f", markOpacity: 0.55, markLifetime: 900 },
     crowd: true, wind: 0.2
@@ -241,7 +241,7 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
     // early-afternoon sun from beyond the far baseline throws short shadows toward the broadcast camera.
     sun: { elevationDeg: 52, azimuthDeg: 160, color: "#fffaf0", intensity: 4.6, lightSize: 0.4, colorTemperatureK: 6200 },
     floodlights: [],
-    fog: { color: "#e8d2b0", density: 0.0036, near: 68, far: 268, volumetricAtHigh: false, lightCones: 0 },
+    fog: { color: "#e8d2b0", density: 0.0032, near: 78, far: 288, volumetricAtHigh: false, lightCones: 0 },
     grade: { preset: "daylight-outdoor", exposure: 1.1, contrast: 1.28, saturation: 1.16, temperature: 0.1, tint: 0, bloom: { intensity: 0.28, threshold: 0.9 }, vignette: 0.24, lut: "slam-desert", lutIntensity: 1 },
     signature: { burst: "hard-skid", burstColor: particle("desert"), markColor: "#d7c19c", markOpacity: 0.4, markLifetime: 9 },
     crowd: true, wind: 0.5
@@ -259,10 +259,10 @@ export const VENUE_LOOKS: Readonly<Record<VenueId, VenueLook>> = {
       sun: { elevationDeg: 22, azimuthDeg: 290, color: "#ffd8ab", glow: [{ exponent: 10, intensity: 0.24 }, { exponent: 54, intensity: 0.34 }], discIntensity: 1.5, discSoftness: 0.4 },
       dither: true
     },
-    rimLight: { color: "#ffe0bd", intensity: 0.45 },
+    rimLight: { color: "#ffe0bd", intensity: 0.52 },
     sun: { elevationDeg: 22, azimuthDeg: 290, color: "#ffc596", intensity: 3.8, lightSize: 0.6, colorTemperatureK: 3600 },
     floodlights: [],
-    fog: { color: "#f2dcc0", density: 0.0025, near: 78, far: 305, volumetricAtHigh: false, lightCones: 0 },
+    fog: { color: "#f2dcc0", density: 0.0022, near: 88, far: 325, volumetricAtHigh: false, lightCones: 0 },
     grade: { preset: "cinematic-film", exposure: 1.2, contrast: 1.3, saturation: 1.2, temperature: 0.08, tint: 0, bloom: { intensity: 0.36, threshold: 0.86 }, vignette: 0.3, lut: "slam-beach", lutIntensity: 0.6 },
     signature: { burst: "hard-skid", burstColor: particle("beach"), markColor: "#b9e3df", markOpacity: 0.38, markLifetime: 9 },
     crowd: true, wind: 0.6

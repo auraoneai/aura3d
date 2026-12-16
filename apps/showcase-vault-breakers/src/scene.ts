@@ -838,9 +838,12 @@ export function buildVaultScene(sim: TableSimulation) {
         .scale([0.34, 0.06, 0.12])
         .runtime(game.runtimeNode(`bank-status-${index}`, { tags: ["mission-progress", "bank-lamp"] })).toJSON()
     ),
-    // 6.0 pass 2: deep contact AO (intensity above 1 is an exponent on visibility since 6.0, so the lanes, inlanes, rails
-    // and bumper skirts go dark while the open bed keeps its print), sized for the 9 m table.
-    effects.ambientOcclusion({ name: "table contact gtao", intensity: 2.2, radius: 0.45, falloff: 0.6, multiBounce: true }),
+    // 6.3.0 polish: thin-geometry-safe deep contact AO (finite thickness prevents dark halos around wire ramp
+    // and chrome ball while seating rails, lanes, and bumper skirts tightly), plus playfield contact shadows
+    // and subtle warm insert/gold-rail indirect bounce onto nearby chrome and acrylic caps.
+    effects.ambientOcclusion({ name: "table contact gtao", intensity: 2.35, radius: 0.42, thickness: 0.22, falloff: 0.58, multiBounce: true }),
+    effects.contactShadows({ length: 0.16, thickness: 0.03, steps: 16, intensity: 0.85, lights: "sun" }),
+    effects.indirectLight({ name: "cabinet insert bounce", radius: 1.6, intensity: 0.32, depthCutoff: 0.08, diffuseColor: "#ffe0a8", probeColor: "#141022" }),
     // An authored vignette lets the lit playfield glow out of the black cabinet (smoothness 2: the default edge falloff).
     effects.vignette({ name: "cabinet vignette", intensity: 0.45, smoothness: 2 }),
     // Lights. looks.preset(LOOK_ID) provides the 1 shadowed key; these 4 unshadowed practicals stay within
@@ -895,10 +898,10 @@ export function buildVaultScene(sim: TableSimulation) {
       background: BACKGROUND,
       environmentIntensity: 1.05,
       key: { intensity: 1.7, shadow: { softness: 2, filter: "pcf", fit: { center: [0, VISUAL_Y_OFFSET, -0.6], extent: [4.2, 6.2], depth: 24 } } },
-      // One controlled bloom: only lamp values (> 1.05 linear) glow, and no pixel feeds it more than 10. 6.0: production
-      // strength (was 0.22 at threshold 1.4; pass 2 0.55 -> 0.9 now that 6.0 keeps the authored value), so the lamps,
-      // the lit inserts and the neon rings halo.
-      post: { bloom: { intensity: 0.9, threshold: 1.05, knee: 0.4, scatter: 0.7, clampLuminance: 10 } }
+      // 6.3.0 glare control & warm heist contrast: only lamp values (> 1.12 linear) bloom with tight luminance cap (8),
+      // keeping the clearcoat playfield print razor-sharp while neon rings and gold rails stay luminous.
+      grade: { contrast: 1.08, saturation: 1.06, temperature: 0.03 },
+      post: { bloom: { intensity: 0.86, threshold: 1.12, knee: 0.38, scatter: 0.66, clampLuminance: 8 } }
     }))
     .addMany(nodes)
     .camera(camera.perspective({ position: CAMERA_POSITION, target: CAMERA_TARGET, fov: CAMERA_FOV }));

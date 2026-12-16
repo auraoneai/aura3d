@@ -16,6 +16,7 @@ import {
   lights,
   material,
   model,
+  physics,
   primitives,
   scene,
   sky,
@@ -606,6 +607,33 @@ export function buildWorld(options: WorldOptions): World {
       minVertexDistance: 0.06
     })
   );
+  // 6.3.0: PBF buoyant smoke gate-burst celebration plume + synthwave multiplier gate `energy-ring` spells.
+  const celebrationPlume = physics.particleFluids({
+    name: "gate-celebration-plume",
+    mode: "smoke",
+    maxParticles: 96,
+    color: "#7ef9ff",
+    buoyancy: 3.4,
+    turbulence: 1.2,
+    position: [0, -40, -60]
+  });
+  builder.add(celebrationPlume.runtime({ id: "gate-celebration-plume" }));
+  const MULT_GATE_RING_SLOTS = 4;
+  for (let i = 0; i < MULT_GATE_RING_SLOTS; i += 1) {
+    builder.add(
+      effects
+        .spell("energy-ring", {
+          name: `mult-gate-ring-${i}`,
+          color: "#ff5cf4",
+          coreColor: "#ffe6ff",
+          scale: 1.35,
+          intensity: 1.3,
+          position: [0, -40, -60]
+        })
+        .rotate(Math.PI / 2, 0, 0)
+        .runtime({ id: `mult-gate-ring-${i}` })
+    );
+  }
 
   // Ground plane under the grid floor in deep midnight-violet so the horizon never shows grey washout.
   add("underlay", groundQuad(240, 480, 0, -15, -120), toonSpec(hexToLinear("#0d0820")));
@@ -673,6 +701,7 @@ export function buildWorld(options: WorldOptions): World {
       let lastBurstEvents = -1;
       let lastSmashEvents = -1;
       let burstStartTime = -10;
+      let plumeActiveUntil = -10;
       let burstX = 0;
       let burstTint: Rgb = [1.4, 1.15, 0.55];
       let prevLaneX = 0;
@@ -695,6 +724,8 @@ export function buildWorld(options: WorldOptions): World {
       node("sparks-burst").setVisible(false);
       node("smash-flipbook-sparks").setVisible(false);
       node("smash-flipbook-plasma").setVisible(false);
+      node("gate-celebration-plume").setVisible(false);
+      for (let i = 0; i < MULT_GATE_RING_SLOTS; i += 1) node(`mult-gate-ring-${i}`).setVisible(false);
       node("gate-good-caps");
       node("gate-bad-hazards");
       node("underlay");
@@ -753,6 +784,7 @@ export function buildWorld(options: WorldOptions): World {
           gateText[slot] = "";
           node(`op-label-${slot}`).setVisible(false);
         });
+        let multRingIdx = 0;
         for (const gate of liveGates) {
           const { slot, fresh } = gateSlots.use(gate);
           if (slot < 0) continue;
@@ -768,6 +800,14 @@ export function buildWorld(options: WorldOptions): World {
             frames.setTone(slot, bright);
           }
           const worldGateZ = -(gate.z + back);
+          if (gate.kind === "mul2" && multRingIdx < MULT_GATE_RING_SLOTS) {
+            const ringSpin = view.reducedMotion ? 0 : (time * 0.85 + multRingIdx) % (Math.PI * 2);
+            node(`mult-gate-ring-${multRingIdx}`)
+              .setVisible(true)
+              .setPosition(gate.x, 1.5, worldGateZ + 0.04)
+              .setRotation(Math.PI / 2, 0, ringSpin);
+            multRingIdx += 1;
+          }
           if (negative) {
             // Jagged crimson double-chevron hazard bars across the arch header (high above the ball).
             const bhA = badHazardScratch[slot * 2]!;
@@ -790,6 +830,9 @@ export function buildWorld(options: WorldOptions): World {
             opTextures[slot]!.needsUpdate = true;
           }
           node(`op-label-${slot}`).setVisible(true).setPosition(gate.x, 0, worldGateZ);
+        }
+        for (let i = multRingIdx; i < MULT_GATE_RING_SLOTS; i += 1) {
+          node(`mult-gate-ring-${i}`).setVisible(false);
         }
         node("gate-good-caps").setInstances(goodCapScratch);
         node("gate-bad-hazards").setInstances(badHazardScratch);
@@ -933,8 +976,20 @@ export function buildWorld(options: WorldOptions): World {
           lastBurstEvents = totalBursts;
           lastSmashEvents = o.events.smash;
           burstStartTime = time;
+          plumeActiveUntil = time + 0.65;
           burstX = laneX;
           burstTint = isSmash ? [1.65, 1.28, 0.42] : [0.55, 1.45, 1.65];
+          if (!view.reducedMotion) {
+            celebrationPlume.emitBlock([burstX, 0.85, -0.35], [4, 3, 2], 0.16);
+          }
+        }
+        const plumeHandle = node("gate-celebration-plume");
+        if (time < plumeActiveUntil && !view.reducedMotion) {
+          if (dtStep > 1e-4) celebrationPlume.step(Math.min(1 / 30, dtStep));
+          const plumeAge = Math.max(0, 0.65 - (plumeActiveUntil - time));
+          plumeHandle.setVisible(true).setPosition(burstX, 0.85 + plumeAge * 0.9, -0.35);
+        } else {
+          plumeHandle.setVisible(false).setPosition(0, -40, -60);
         }
         const burstAge = time - burstStartTime;
         const sparksHandle = node("sparks-burst");
@@ -1028,7 +1083,8 @@ export function buildWorld(options: WorldOptions): World {
 
       function warm(on: boolean): void {
         if (!on) {
-          for (const id of ["shield", "sparks-burst", "smash-flipbook-sparks", "smash-flipbook-plasma"]) node(id).setVisible(false);
+          for (const id of ["shield", "sparks-burst", "smash-flipbook-sparks", "smash-flipbook-plasma", "gate-celebration-plume"]) node(id).setVisible(false);
+          for (let i = 0; i < MULT_GATE_RING_SLOTS; i += 1) node(`mult-gate-ring-${i}`).setVisible(false);
           for (let i = 0; i < CONFIG.GATES; i++) node(`op-label-${i}`).setVisible(false);
           for (let i = 0; i < CONFIG.WALLS; i++) node(`wall-label-${i}`).setVisible(false);
           update(options.sim, options.aspect);
@@ -1046,6 +1102,8 @@ export function buildWorld(options: WorldOptions): World {
         node("sparks-burst").setVisible(true).setPosition(0, 1.35, -0.35);
         node("smash-flipbook-sparks").setVisible(true).setPosition(0, 1.65, -0.5);
         node("smash-flipbook-plasma").setVisible(true).setPosition(0, 1.55, -0.6);
+        node("gate-celebration-plume").setVisible(true).setPosition(0, 1.2, -2);
+        node("mult-gate-ring-0").setVisible(true).setPosition(0, 1.5, -6);
         for (let i = 0; i < CONFIG.GATES; i++) node(`op-label-${i}`).setVisible(true).setPosition(0, 0, -5 - i);
         for (let i = 0; i < CONFIG.WALLS; i++) node(`wall-label-${i}`).setVisible(true).setPosition(0, 0, -10 - i);
       }

@@ -21,6 +21,9 @@ import {
   SCENE_COPY_COLOR_KEY,
   SCENE_COPY_DEPTH_KEY,
   UNDERWATER_KEY,
+  SIERRA_ABSORPTION,
+  getCachedSierraSpectralSlopeAtlas,
+  getCachedSierraSurfaceAtlas,
   reflectionViewPass,
   drawSubmergedScene,
   sceneCopyFallbackPass,
@@ -44,6 +47,8 @@ const WATER_FORMAT = new VertexFormat([
 const LINEAR = new Sampler({ minFilter: "linear", magFilter: "linear" });
 const NEAREST = new Sampler({ minFilter: "nearest", magFilter: "nearest" });
 const REPEAT = new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "repeat", addressV: "repeat" });
+const TRILINEAR_REPEAT = Sampler.trilinear({ wrap: "repeat", anisotropy: 4 });
+const EMPTY_WAKE_VEC4 = new Float32Array(64);
 
 interface WaterGpuState {
   readonly record: WaterRecord;
@@ -181,37 +186,63 @@ Object.defineProperty(allWaterStates, Symbol.for("@aura3d/engine:ensureWaterGrid
   value: (device: RenderDevice, st: WaterGpuState): boolean => gridFor(device, deviceState(device), st)
 });
 
-// ---- procedural detail textures (§8.6 normal0/normal1, §8.7 foam/caustics)
-// Deterministic small textures; the real atlases come from T5.7's bake.
+// ---- cached Sierra procedural detail textures (zero per-scene rebuild cost)
+// Lazy-initialized once per process on first water draw:
+// - spectralSlopes (128x128 RGBA8, mipmapped): RG = 26.4 m swell slopes, BA = 5.82 m chop slopes
+// - surfaceAtlas (256x256 RGBA8, mipmapped): RG = multi-octave slopes, B = intensity, A = Voronoi bubble edge
 
-function noiseTextureData(size: number, channel: 0 | 1): Uint8Array {
-  const out = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      let h = (Math.imul((x + channel * 127) | 0, 374761393) + Math.imul(y | 0, 668265263) + 1442695041) | 0;
-      h = Math.imul(h ^ (h >>> 13), 1274126177);
-      h ^= h >>> 16;
-      const v = (h >>> 0) / 4294967295;
-      const i = (y * size + x) * 4;
-      // normals live in xy as +-1 deviation; foam/caustics use R/G intensity
-      out[i] = Math.round(255 * (0.5 + 0.5 * Math.sin(x * 0.9 + v * 6.28)));
-      out[i + 1] = Math.round(255 * (0.5 + 0.5 * Math.sin(y * 0.7 + v * 4.1)));
-      out[i + 2] = 255;
-      out[i + 3] = 255;
-    }
+let sharedSpectralSlopeTex: Texture | null = null;
+let sharedSurfaceAtlasTex: Texture | null = null;
+
+function sierraSpectralSlopeTexture(): Texture {
+  if (!sharedSpectralSlopeTex || sharedSpectralSlopeTex.disposed) {
+    sharedSpectralSlopeTex = new Texture({
+      width: 128,
+      height: 128,
+      format: "rgba8",
+      colorSpace: "linear",
+      generateMipmaps: true,
+      copyCpuData: false,
+      label: "prd10.water.sierra.spectralSlopes",
+      data: getCachedSierraSpectralSlopeAtlas(128)
+    });
   }
-  return out;
+  return sharedSpectralSlopeTex;
+}
+
+function sierraSurfaceAtlasTexture(): Texture {
+  if (!sharedSurfaceAtlasTex || sharedSurfaceAtlasTex.disposed) {
+    sharedSurfaceAtlasTex = new Texture({
+      width: 256,
+      height: 256,
+      format: "rgba8",
+      colorSpace: "linear",
+      generateMipmaps: true,
+      copyCpuData: false,
+      label: "prd10.water.sierra.surfaceAtlas",
+      data: getCachedSierraSurfaceAtlas(256)
+    });
+  }
+  return sharedSurfaceAtlasTex;
 }
 
 function detailTex(st: WaterGpuState, kind: "normal" | "normal1" | "foam" | "caustics"): Texture {
-  const key = `prd10.water.${st.record.node.id}.${kind}`;
-  const data = noiseTextureData(kind === "caustics" ? 256 : 128, kind === "normal1" ? 1 : 0);
-  const t = new Texture({ width: kind === "caustics" ? 256 : 128, height: kind === "caustics" ? 256 : 128, format: "rgba8", colorSpace: "linear", label: key, data });
+  const t = kind === "normal" || kind === "normal1" ? sierraSpectralSlopeTexture() : sierraSurfaceAtlasTexture();
   if (kind === "normal") st.normalTex = t;
   else if (kind === "normal1") st.normalTex1 = t;
   else if (kind === "foam") st.foamTex = t;
   else st.causticTex = t;
   return t;
+}
+
+function resolveWaterAbsorption(opts: WaterRecord["options"]): readonly [number, number, number] {
+  if (opts.optics === "classic") return opts.absorption ?? [0.45, 0.09, 0.06];
+  if (!opts.absorption) return SIERRA_ABSORPTION;
+  return [
+    0.35 * SIERRA_ABSORPTION[0] + 0.65 * opts.absorption[0],
+    0.35 * SIERRA_ABSORPTION[1] + 0.65 * opts.absorption[1],
+    0.35 * SIERRA_ABSORPTION[2] + 0.65 * opts.absorption[2]
+  ];
 }
 
 function programFor(device: RenderDevice, ds: WaterDeviceState, key: string, make: () => ReturnType<RenderDevice["createShaderProgram"]>): RenderShaderProgram | null {
@@ -344,7 +375,7 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
         const profile = opts.environment;
         const sunlight = profile ? profile.sunColor.map(v => v * profile.sunIlluminanceLux / 10000)
           : sun ? sun.color.map(v => v * sun.intensity) : [2.2, 1.85, 1.35];
-        drawSubmergedScene(ctx, device, opts.absorption ?? [0.45, 0.09, 0.06],
+        drawSubmergedScene(ctx, device, resolveWaterAbsorption(opts),
           sunlight.map((value, channel) => value * scatter[channel]!));
       }
       for (const st of all) {
@@ -374,7 +405,15 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
         const shallow = opts.shallowColor ? colorToLinearRgba(opts.shallowColor) : [0.07, 0.26, 0.34, 1] as const;
         const deep = opts.deepColor ? colorToLinearRgba(opts.deepColor) : [0.002, 0.013, 0.033, 1] as const;
         const scatter = opts.scatterColor ? colorToLinearRgba(opts.scatterColor) : [0.01, 0.1, 0.13, 1] as const;
-        const absorption = opts.absorption ?? [0.45, 0.09, 0.06];
+        const absorption = resolveWaterAbsorption(opts);
+        const sierraMode = opts.optics === "classic" ? 0 : 1;
+        const clarity = Math.min(Math.max(Number.isFinite(opts.clarity) ? (opts.clarity as number) : 1.0, 0.15), 4.0);
+        const turbidity = Math.min(Math.max(Number.isFinite(opts.turbidity) ? (opts.turbidity as number) : 0.08, 0.0), 1.0);
+        const windStrength = Math.min(Math.max(Number.isFinite(opts.windStrength) ? (opts.windStrength as number) : 1.0, 0.0), 3.0);
+        const sunGlint = Math.min(Math.max(Number.isFinite(opts.sunGlint) ? (opts.sunGlint as number) : 1.0, 0.0), 4.0);
+        const wakeUniforms = opts.wake !== false && record.wakeField ? record.wakeField.packUniforms(t) : null;
+        const normal0Sampler = normal0.generateMipmaps ? TRILINEAR_REPEAT : REPEAT;
+        const normal1Sampler = normal1.generateMipmaps ? TRILINEAR_REPEAT : REPEAT;
         const profile = opts.environment;
         const wind = profile?.wind;
         const direction = opts.flowDirectionDeg !== undefined ? opts.flowDirectionDeg * Math.PI / 180
@@ -398,13 +437,13 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_near", near],
           ["u_far", far],
           ["u_depthMode", new Float32Array([orthographic ? 1 : 0, depthModeId(depth)])],
-          ["u_normal0", new TextureBinding({ name: "u_normal0", texture: normal0, sampler: REPEAT })],
-          ["u_normal1", new TextureBinding({ name: "u_normal1", texture: normal1, sampler: REPEAT })],
+          ["u_normal0", new TextureBinding({ name: "u_normal0", texture: normal0, sampler: normal0Sampler })],
+          ["u_normal1", new TextureBinding({ name: "u_normal1", texture: normal1, sampler: normal1Sampler })],
           ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: bindScene && depthCopy ? depthCopy : st.foamTex, sampler: NEAREST })],
           ["u_sceneColor", new TextureBinding({ name: "u_sceneColor", texture: bindScene && colorCopy ? colorCopy : st.foamTex, sampler: LINEAR })],
           ["u_planarReflection", new TextureBinding({ name: "u_planarReflection", texture: planarTex ?? st.foamTex, sampler: LINEAR })],
-          ["u_foam", new TextureBinding({ name: "u_foam", texture: st.foamTex, sampler: REPEAT })],
-          ["u_causticAtlas", new TextureBinding({ name: "u_causticAtlas", texture: st.causticTex, sampler: REPEAT })],
+          ["u_foam", new TextureBinding({ name: "u_foam", texture: st.foamTex, sampler: TRILINEAR_REPEAT })],
+          ["u_causticAtlas", new TextureBinding({ name: "u_causticAtlas", texture: st.causticTex, sampler: TRILINEAR_REPEAT })],
           ["u_flowMap", new TextureBinding({ name: "u_flowMap", texture: opts.flowMap ?? normal0, sampler: REPEAT })],
           ["u_flow0", new Float32Array([Math.cos(direction) * speed, Math.sin(direction) * speed])],
           ["u_flow1", new Float32Array([opts.flowMap ? 1 : 0, speed])],
@@ -423,6 +462,11 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_reflectionDistort", opts.distortion ?? 0.02],
           ["u_foamShoreDepth", opts.foam?.shoreDepth ?? 1.5],
           ["u_foamCrest", opts.foam?.crest ?? 0.6],
+          ["u_sunGlint", sunGlint],
+          ["u_sierraParams", new Float32Array([clarity, turbidity, windStrength, sierraMode])],
+          ["u_wakeRipples", wakeUniforms ? wakeUniforms.wakeRipples : EMPTY_WAKE_VEC4],
+          ["u_wakeTrails", wakeUniforms ? wakeUniforms.wakeTrails : EMPTY_WAKE_VEC4],
+          ["u_wakeMeta", wakeUniforms ? wakeUniforms.wakeMeta : EMPTY_WAKE_VEC4],
           ["u_causticScale", opts.causticScale ?? 2],
           ["u_causticStrength", opts.caustics === false ? 0 : opts.causticStrength ?? 0.6],
           ["u_sunDirection", new Float32Array(sunDirection)],

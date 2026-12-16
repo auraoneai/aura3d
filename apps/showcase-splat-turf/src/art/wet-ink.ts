@@ -1,7 +1,10 @@
 /**
  * Wet-ink GPU splat surface, 3D broadcast-crisp LUT grading, and 32-frame ink-droplet flipbook shader
- * for Splat Turf (WP-17). Replaces the 7,200-quad (28,800-vertex) CPU paint Batch with a single static
- * corridor ribbon backed by `createGpuSplatMap` (`texture.data` RGBA8) and paired GLSL 300 es + WGSL stages.
+ * for Splat Turf (WP-17 + 6.3.0 Persistent Ground Trails upgrade):
+ * - Single static corridor ribbon backed by `createGpuSplatMap` (`texture.data` RGBA8), companion
+ *   wetness-drying atlas (glossy liquid clearcoat -> satin cured acrylic), and 24-slot GPU expanding
+ *   impact ripples (`blendi/inkwave`, MIT), with paired GLSL 300 es + WGSL stages.
+ * - C2 cubic B-spline smooth reconstruction and raised 3D wet-meniscus clearcoat rim perturbation.
  */
 import { texture } from "@aura3d/engine";
 import { createFlipbookAtlas, createGradingLut, type FlipbookAtlasSpec } from "@aura3d/engine/game";
@@ -29,21 +32,44 @@ export const SPLAT_TEXELS_PER_ROW = 2;
 export const SPLAT_BASE_RGBA = [247, 244, 236, 0] as const;
 export const SPLAT_WASH_RGBA = [186, 244, 248, 148] as const;
 
+/** 24-slot GPU expanding impact ripple ring capacity and sliding Z window span (metres). */
+export const TURF_MAX_RIPPLES = 24;
+export const TURF_RIPPLE_WINDOW_Z = 32;
+export const TURF_RIPPLE_MAX_RADIUS = 4.5;
+export const TURF_DRY_SECONDS = 9.0;
+export const TURF_RIPPLE_DURATION_SECONDS = 1.25;
+
+interface TurfRippleSlot {
+  localX: number;
+  localZ: number;
+  birthTime: number;
+  radius: number;
+  strength: number;
+  active: boolean;
+}
+
 export interface TurfSplatSurface {
   readonly splat: ReturnType<typeof createGpuSplatMap>;
   readonly texture: TextureHandle;
+  readonly wetnessTexture: TextureHandle;
+  readonly rippleTexture: TextureHandle;
   readonly gradingLut: TextureHandle;
   readonly inkAtlas: FlipbookAtlasSpec;
+  readonly rows: number;
+  readonly cols: number;
+  readonly activeRippleCount: number;
   clearAll(): void;
   writeCell(row: number, col: number, state: number, paintRgba: readonly [number, number, number, number]): void;
+  triggerRipple(localX: number, localZ: number, radius?: number, strength?: number, nowSeconds?: number): void;
+  stepWetness(dt: number, nowSeconds?: number, anchorZ?: number): void;
   flush(): void;
 }
 
 /**
- * Allocates the persistent RGBA8 GPU splat map (`96 x 2400`), broadcast-crisp 3D strip LUT, and
- * 32-frame ink-droplet flipbook atlas. Mutates `splat.pixels` in place and flags `texture.needsUpdate = true`
- * only on frames where at least one cell changed (`texture.data` retains `splat.pixels` by reference, so the
- * re-upload carries the painted bytes).
+ * Allocates the persistent RGBA8 GPU splat map (`96 x 2400`), companion wetness drying atlas (`cols x rows`),
+ * 24-slot expanding ripple map (`24 x 1`), broadcast-crisp 3D strip LUT, and 32-frame ink-droplet flipbook atlas.
+ * Mutates `splat.pixels` in place and flags `texture.needsUpdate = true` strictly on frames where at least one cell
+ * changed (`texture.data` retains `splat.pixels` by reference, so the re-upload carries the painted bytes).
  */
 export function createTurfSplatSurface(rows: number, cols: number): TurfSplatSurface {
   const width = cols * SPLAT_TEXELS_PER_COL;
@@ -61,6 +87,53 @@ export function createTurfSplatSurface(rows: number, cols: number): TurfSplatSur
   splatTex.wrapT = "clamp";
   splatTex.minFilter = "linear";
   splatTex.magFilter = "linear";
+
+  // Companion wetness-drying atlas (`cols x rows`, linear RGBA8):
+  // R = drying wetness [0..255] (1 = fresh liquid clearcoat, 0 = cured satin acrylic),
+  // G = edge freshness flash, B = micro-sheen variation, A = 255.
+  const cellCount = rows * cols;
+  const wetnessFloat = new Float32Array(cellCount);
+  const wetnessPixels = new Uint8Array(cellCount * 4);
+  for (let i = 0; i < cellCount; i += 1) {
+    const o = i * 4;
+    wetnessPixels[o + 2] = 128;
+    wetnessPixels[o + 3] = 255;
+  }
+  const wetnessTex = texture.data({
+    data: wetnessPixels,
+    width: cols,
+    height: rows,
+    colorSpace: "linear"
+  });
+  wetnessTex.wrapS = "clamp";
+  wetnessTex.wrapT = "clamp";
+  wetnessTex.minFilter = "linear";
+  wetnessTex.magFilter = "linear";
+
+  // 24-slot GPU expanding impact ripple ring texture (`24 x 1` RGBA8):
+  // R = normalized lane X in [0..1], G = normalized relative Z in sliding 32 m window,
+  // B = life [1..254] while active (0 = inactive), A = maxRadius / 4.5 m.
+  const ripplePixels = new Uint8Array(TURF_MAX_RIPPLES * 4);
+  const rippleTex = texture.data({
+    data: ripplePixels,
+    width: TURF_MAX_RIPPLES,
+    height: 1,
+    colorSpace: "linear"
+  });
+  rippleTex.wrapS = "clamp";
+  rippleTex.wrapT = "clamp";
+  rippleTex.minFilter = "nearest";
+  rippleTex.magFilter = "nearest";
+
+  const rippleSlots: TurfRippleSlot[] = Array.from({ length: TURF_MAX_RIPPLES }, () => ({
+    localX: 0,
+    localZ: 0,
+    birthTime: -1000,
+    radius: 1.2,
+    strength: 0,
+    active: false
+  }));
+
   const lut = createGradingLut("broadcast-crisp", 16);
   lut.texture.wrapS = "clamp";
   lut.texture.wrapT = "clamp";
@@ -71,11 +144,94 @@ export function createTurfSplatSurface(rows: number, cols: number): TurfSplatSur
   inkAtlas.texture.wrapT = "clamp";
   inkAtlas.texture.minFilter = "linear";
   inkAtlas.texture.magFilter = "linear";
+
   let dirty = true;
+  let wetnessDirty = true;
+  let rippleDirty = true;
+  let hasWetCells = false;
+  let rippleCursor = 0;
+  let activeRipples = 0;
+  let clockSeconds = 0;
+  let lastAnchorZ = 0;
+
+  function packRipples(now: number, anchorZ: number): void {
+    const halfW = cols * 0.5;
+    const invDur = 1 / TURF_RIPPLE_DURATION_SECONDS;
+    let live = 0;
+    let changed = false;
+
+    for (let i = 0; i < TURF_MAX_RIPPLES; i += 1) {
+      const slot = rippleSlots[i]!;
+      const o = i * 4;
+      if (!slot.active) {
+        if (ripplePixels[o + 2] !== 0 || ripplePixels[o + 3] !== 0) {
+          ripplePixels[o] = 0;
+          ripplePixels[o + 1] = 0;
+          ripplePixels[o + 2] = 0;
+          ripplePixels[o + 3] = 0;
+          changed = true;
+        }
+        continue;
+      }
+
+      const age = now - slot.birthTime;
+      const relZ = slot.localZ - anchorZ;
+      if (age < -0.05 || age >= TURF_RIPPLE_DURATION_SECONDS || Math.abs(relZ) > TURF_RIPPLE_WINDOW_Z * 0.5) {
+        slot.active = false;
+        ripplePixels[o] = 0;
+        ripplePixels[o + 1] = 0;
+        ripplePixels[o + 2] = 0;
+        ripplePixels[o + 3] = 0;
+        changed = true;
+        continue;
+      }
+
+      live += 1;
+      const ageNorm = Math.min(1, Math.max(0, age * invDur));
+      const uByte = Math.round(Math.min(1, Math.max(0, (slot.localX + halfW) / cols)) * 255);
+      const vByte = Math.round(Math.min(1, Math.max(0, relZ / TURF_RIPPLE_WINDOW_Z + 0.5)) * 255);
+      const lifeByte = Math.max(1, Math.min(254, Math.round(ageNorm * 253) + 1));
+      const radByte = Math.max(1, Math.min(255, Math.round((slot.radius / TURF_RIPPLE_MAX_RADIUS) * 255)));
+
+      if (
+        ripplePixels[o] !== uByte ||
+        ripplePixels[o + 1] !== vByte ||
+        ripplePixels[o + 2] !== lifeByte ||
+        ripplePixels[o + 3] !== radByte
+      ) {
+        ripplePixels[o] = uByte;
+        ripplePixels[o + 1] = vByte;
+        ripplePixels[o + 2] = lifeByte;
+        ripplePixels[o + 3] = radByte;
+        changed = true;
+      }
+    }
+
+    activeRipples = live;
+    if (changed) rippleDirty = true;
+  }
 
   function clearAll(): void {
     splat.clear(SPLAT_BASE_RGBA);
+    wetnessFloat.fill(0);
+    for (let i = 0; i < cellCount; i += 1) {
+      const o = i * 4;
+      wetnessPixels[o] = 0;
+      wetnessPixels[o + 1] = 0;
+      wetnessPixels[o + 2] = 128;
+      wetnessPixels[o + 3] = 255;
+    }
+    ripplePixels.fill(0);
+    for (const slot of rippleSlots) {
+      slot.active = false;
+      slot.strength = 0;
+      slot.birthTime = -1000;
+    }
+    hasWetCells = false;
+    activeRipples = 0;
     dirty = true;
+    wetnessDirty = true;
+    rippleDirty = true;
   }
 
   function writeCell(row: number, col: number, state: number, paintRgba: readonly [number, number, number, number]): void {
@@ -108,16 +264,127 @@ export function createTurfSplatSurface(rows: number, cols: number): TurfSplatSur
         pixels[idx + 3] = alpha;
       }
     }
+
+    if (row >= 0 && row < rows && col >= 0 && col < cols) {
+      const cellIdx = row * cols + col;
+      const wIdx = cellIdx * 4;
+      if (state === 0) {
+        wetnessFloat[cellIdx] = 0;
+        wetnessPixels[wIdx] = 0;
+        wetnessPixels[wIdx + 1] = 0;
+      } else {
+        const freshWet = state === 1 ? 1.0 : 0.72;
+        wetnessFloat[cellIdx] = freshWet;
+        wetnessPixels[wIdx] = Math.round(freshWet * 255);
+        wetnessPixels[wIdx + 1] = state === 1 ? 255 : 180;
+        const sheenVar = Math.round((0.5 + 0.42 * Math.sin(row * 1.7 + col * 3.3)) * 255);
+        wetnessPixels[wIdx + 2] = sheenVar;
+        hasWetCells = true;
+      }
+      wetnessDirty = true;
+    }
+
     dirty = true;
   }
 
-  function flush(): void {
-    if (!dirty) return;
-    splatTex.needsUpdate = true;
-    dirty = false;
+  function triggerRipple(localX: number, localZ: number, radius = 1.6, strength = 1.0, nowSeconds?: number): void {
+    if (!Number.isFinite(localX) || !Number.isFinite(localZ)) return;
+    const birth = nowSeconds !== undefined && Number.isFinite(nowSeconds) ? nowSeconds : clockSeconds;
+    const clampedRadius = Math.min(TURF_RIPPLE_MAX_RADIUS, Math.max(0.3, Number.isFinite(radius) ? radius : 1.6));
+    const clampedStrength = Math.min(2, Math.max(0, Number.isFinite(strength) ? strength : 1.0));
+    if (clampedStrength <= 0) return;
+
+    let slotIdx = -1;
+    for (let i = 0; i < TURF_MAX_RIPPLES; i += 1) {
+      if (!rippleSlots[i]!.active) {
+        slotIdx = i;
+        break;
+      }
+    }
+    if (slotIdx < 0) {
+      slotIdx = rippleCursor;
+      rippleCursor = (rippleCursor + 1) % TURF_MAX_RIPPLES;
+    }
+
+    const slot = rippleSlots[slotIdx]!;
+    slot.localX = localX;
+    slot.localZ = localZ;
+    slot.birthTime = birth;
+    slot.radius = clampedRadius;
+    slot.strength = clampedStrength;
+    slot.active = true;
+    packRipples(Math.max(clockSeconds, birth), lastAnchorZ);
   }
 
-  return { splat, texture: splatTex, gradingLut: lut.texture, inkAtlas, clearAll, writeCell, flush };
+  function stepWetness(dt: number, nowSeconds?: number, anchorZ = lastAnchorZ): void {
+    const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(0.25, dt) : 0;
+    if (nowSeconds !== undefined && Number.isFinite(nowSeconds)) {
+      clockSeconds = nowSeconds;
+    } else {
+      clockSeconds += safeDt;
+    }
+    if (Number.isFinite(anchorZ)) {
+      lastAnchorZ = anchorZ;
+    }
+
+    if (hasWetCells && safeDt > 0) {
+      const decay = safeDt / TURF_DRY_SECONDS;
+      let anyWet = false;
+      let changed = false;
+      for (let i = 0; i < cellCount; i += 1) {
+        const w = wetnessFloat[i]!;
+        if (w <= 0) continue;
+        const next = w > decay ? w - decay : 0;
+        wetnessFloat[i] = next;
+        if (next > 0) anyWet = true;
+        const byte = Math.round(next * 255);
+        const o = i * 4;
+        if (wetnessPixels[o] !== byte) {
+          wetnessPixels[o] = byte;
+          wetnessPixels[o + 1] = Math.round(next * next * 255);
+          changed = true;
+        }
+      }
+      hasWetCells = anyWet;
+      if (changed) wetnessDirty = true;
+    }
+
+    if (activeRipples > 0) {
+      packRipples(clockSeconds, lastAnchorZ);
+    }
+  }
+
+  function flush(): void {
+    if (dirty) {
+      splatTex.needsUpdate = true;
+      dirty = false;
+    }
+    if (wetnessDirty) {
+      wetnessTex.needsUpdate = true;
+      wetnessDirty = false;
+    }
+    if (rippleDirty) {
+      rippleTex.needsUpdate = true;
+      rippleDirty = false;
+    }
+  }
+
+  return {
+    splat,
+    texture: splatTex,
+    wetnessTexture: wetnessTex,
+    rippleTexture: rippleTex,
+    gradingLut: lut.texture,
+    inkAtlas,
+    rows,
+    cols,
+    get activeRippleCount() { return activeRipples; },
+    clearAll,
+    writeCell,
+    triggerRipple,
+    stepWetness,
+    flush
+  };
 }
 
 /** Static subdivided ribbon covering `[x: -3..3, z: 0..-runLength]` with UVs `[0..1] x [0..1]`. */
@@ -205,6 +472,55 @@ float h21(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
+// Fast 4-tap C2 cubic B-spline alpha reconstruction (MIT blendi/inkwave) for smooth organic curves.
+float sampleSplatAlphaBSpline(vec2 uv, vec2 texSize) {
+  vec2 invSize = 1.0 / max(texSize, vec2(1.0));
+  vec2 coord = uv * texSize - 0.5;
+  vec2 f = fract(coord);
+  vec2 base = coord - f;
+  vec2 f2 = f * f;
+  vec2 f3 = f2 * f;
+  vec2 w0 = (-f3 + 3.0 * f2 - 3.0 * f + 1.0) / 6.0;
+  vec2 w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0;
+  vec2 w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0;
+  vec2 w3 = f3 / 6.0;
+  vec2 g0 = w0 + w1;
+  vec2 g1 = w2 + w3;
+  vec2 h0 = (base - 0.5 + w1 / max(g0, vec2(1e-5))) * invSize;
+  vec2 h1 = (base + 1.5 + w3 / max(g1, vec2(1e-5))) * invSize;
+  float a00 = texture(splatMap, vec2(h0.x, h0.y)).a;
+  float a10 = texture(splatMap, vec2(h1.x, h0.y)).a;
+  float a01 = texture(splatMap, vec2(h0.x, h1.y)).a;
+  float a11 = texture(splatMap, vec2(h1.x, h1.y)).a;
+  return mix(mix(a11, a01, g0.x), mix(a10, a00, g0.x), g0.y);
+}
+// 24-slot GPU expanding impact ripples relative to corridorMeta.z (sliding 32 m window around roller).
+vec3 evalTurfRipples(vec2 localXZ, float lanes, float anchorZ) {
+  vec2 slope = vec2(0.0);
+  float ringGlow = 0.0;
+  float halfW = lanes * 0.5;
+  for (int i = 0; i < 24; i++) {
+    float slotU = (float(i) + 0.5) / 24.0;
+    vec4 slot = texture(rippleMap, vec2(slotU, 0.5));
+    if (slot.z <= 0.002 || slot.w <= 0.002) continue;
+    float ageNorm = clamp((slot.z * 255.0 - 1.0) / 253.0, 0.0, 1.0);
+    float maxR = slot.w * 4.5;
+    vec2 center = vec2(slot.x * lanes - halfW, anchorZ + (slot.y - 0.5) * 32.0);
+    vec2 rel = localXZ - center;
+    float dist = length(rel);
+    if (dist > maxR * 1.45) continue;
+    float front = maxR * (0.16 + 0.84 * sqrt(ageNorm));
+    float bandW = max(0.18, maxR * (0.18 + 0.10 * ageNorm));
+    float envX = (dist - front) / bandW;
+    float env = exp(-envX * envX);
+    float decay = (1.0 - ageNorm) * (1.0 - ageNorm);
+    float wave = sin((dist - front) * 16.0 / max(0.4, maxR) - ageNorm * 8.5);
+    vec2 dir = rel / max(dist, 0.02);
+    slope += dir * (wave * env * decay * 0.68);
+    ringGlow += env * decay * (0.5 + 0.5 * cos(envX * 3.14159));
+  }
+  return vec3(slope, clamp(ringGlow, 0.0, 1.0));
+}
 vec3 gradeBroadcastLut(vec3 lin) {
   vec3 c = clamp(linToSrgb(lin), vec3(0.0), vec3(1.0));
   float bSlice = c.b * 15.0;
@@ -220,8 +536,13 @@ vec3 gradeBroadcastLut(vec3 lin) {
 
 void main() {
   vec4 splat = texture(splatMap, vUv);
-  float rawAlpha = clamp(splat.a, 0.0, 1.0);
+  vec2 texSize = max(splatTexSize, vec2(16.0));
+  vec2 invSize = 1.0 / texSize;
+  float bsplineAlpha = sampleSplatAlphaBSpline(vUv, texSize);
+  float rawAlpha = clamp(mix(splat.a, bsplineAlpha, 0.62), 0.0, 1.0);
   vec3 inkLinear = srgbToLin(splat.rgb);
+  vec4 wetSample = texture(wetnessMap, vUv);
+  float dryingWet = clamp(wetSample.r, 0.0, 1.0);
 
   // World-anchored organic paint-roller edge wobble & micro-droplets so painted lanes feel fluid at 120 Hz.
   float laneCoord = vLocal.x + 3.0;
@@ -234,12 +555,22 @@ void main() {
   float inkMask = smoothstep(0.28 - fw, 0.34 + fw, splatField);
   float washMask = clamp((1.0 - inkMask) * smoothstep(0.12, 0.48, rawAlpha), 0.0, 1.0);
 
-  // Raised 3D wet-paint meniscus lip from screen-space thickness derivatives + brush-rib micro-relief.
+  // Raised 3D wet-paint meniscus lip from B-spline gradient + screen-space thickness derivatives + expanding impact ripples.
+  float meniscusScale = corridorMeta.w * (0.72 + 0.55 * dryingWet);
+  float meniscusBell = inkMask * (1.0 - smoothstep(0.34, 0.82, splatField));
+  float aL = texture(splatMap, clamp(vUv - vec2(invSize.x, 0.0), vec2(0.0), vec2(1.0))).a;
+  float aR = texture(splatMap, clamp(vUv + vec2(invSize.x, 0.0), vec2(0.0), vec2(1.0))).a;
+  float aD = texture(splatMap, clamp(vUv - vec2(0.0, invSize.y), vec2(0.0), vec2(1.0))).a;
+  float aU = texture(splatMap, clamp(vUv + vec2(0.0, invSize.y), vec2(0.0), vec2(1.0))).a;
+  vec2 texGrad = vec2(aR - aL, aU - aD) * (1.85 * meniscusScale * inkMask);
+
   float rib = sin(laneFrac * 38.0 + sin(vLocal.z * 2.5) * 0.6) * 0.03 * inkMask;
-  float thickness = inkMask * (0.76 + 0.24 * smoothstep(0.32, 0.68, splatField)) + rib;
+  float thickness = inkMask * (0.76 + 0.24 * smoothstep(0.32, 0.68, splatField)) + meniscusBell * 0.16 * meniscusScale + rib;
   float dx = dFdx(thickness);
   float dy = dFdy(thickness);
-  vec3 N = normalize(vNormal + vec3(-dx * 3.35, 0.0, -dy * 3.35));
+  vec3 impactRip = evalTurfRipples(vLocal.xz, corridorMeta.x, corridorMeta.z);
+  vec2 ripSlope = impactRip.xy * (inkMask * (0.55 + 0.85 * dryingWet) + washMask * 0.45);
+  vec3 N = normalize(vNormal + vec3(-dx * 3.45 - texGrad.x - ripSlope.x, 0.0, -dy * 3.45 - texGrad.y - ripSlope.y));
 
   // Sunlit primed gesso deck with subtle woven mineral grain, 6-lane expansion joints & 25 m gold chalk stretch markers.
   float grain = (h21(floor(vLocal.xz * 26.0)) - 0.5) * 0.032;
@@ -252,9 +583,10 @@ void main() {
   vec3 dryBase = clamp(gessoColor + vec3(grain) - vec3(0.075, 0.08, 0.095) * (laneSeam * dash) - vec3(0.055, 0.058, 0.068) * expJoint, vec3(0.0), vec3(1.0));
   vec3 dryGesso = mix(dryBase, vec3(0.92, 0.66, 0.12), stretchLine * 0.78);
 
-  // Slightly thicker pigment absorption along the raised meniscus lip.
-  float lipRim = clamp(abs(dx) + abs(dy), 0.0, 1.0);
-  vec3 wetPigment = inkLinear * (0.9 + 0.14 * thickness - 0.12 * lipRim);
+  // Thicker pigment absorption along the raised meniscus lip + wet-vs-satin saturation shift as paint dries.
+  float lipRim = clamp(abs(dx) + abs(dy) + meniscusBell * 0.45, 0.0, 1.0);
+  float wetRichness = mix(1.0, 0.91, dryingWet);
+  vec3 wetPigment = inkLinear * wetRichness * (0.9 + 0.14 * thickness - 0.13 * lipRim);
   vec3 albedo = mix(dryGesso, inkLinear, washMask * 0.65);
   albedo = mix(albedo, wetPigment, inkMask);
 
@@ -265,24 +597,29 @@ void main() {
   float ndotv = max(dot(N, V), 0.001);
   float ndoth = max(dot(N, H), 0.0);
 
-  // Dual-lobe clearcoat response: matte primed gesso (0.68 roughness) vs liquid clearcoat ink (0.04 roughness).
+  // Glossy-to-satin wet-paint drying sheen: fresh wet ink has mirror clearcoat (~0.04 roughness),
+  // drying smoothly into satin-gloss cured acrylic (~0.24 roughness), contrasting matte primed gesso (~0.68).
   float wetFactor = clamp(inkMask + washMask * 0.45, 0.0, 1.0);
-  float specPower = mix(20.0, 148.0, wetFactor);
-  float specStrength = mix(0.05, 1.28, wetFactor);
+  float glossState = mix(0.32, 1.0, dryingWet) * inkMask + washMask * 0.55;
+  float specPower = mix(20.0, mix(56.0, 196.0, dryingWet), wetFactor);
+  float specStrength = mix(0.05, mix(0.58, 1.48, dryingWet), wetFactor);
   float spec = pow(ndoth, specPower) * specStrength;
-  float broadCoat = pow(ndoth, 28.0) * wetFactor * 0.24;
-  float fresnel = pow(1.0 - ndotv, 4.2) * wetFactor;
+  float broadCoat = pow(ndoth, 28.0) * wetFactor * mix(0.16, 0.28, dryingWet);
+  float lipGlint = pow(ndoth, 92.0) * meniscusBell * (0.36 + 0.68 * dryingWet);
+  float rippleGlint = pow(ndoth, 112.0) * impactRip.z * wetFactor * (0.35 + 0.72 * dryingWet);
+  float fresnel = pow(1.0 - ndotv, 4.2) * glossState;
 
   vec3 skyFill = mix(vec3(0.52, 0.62, 0.78), vec3(0.94, 0.97, 1.0), 0.5 * N.y + 0.5);
   vec3 lit = albedo * (skyFill * 0.42 + sunTint * (0.68 * ndotl + 0.16))
-    + sunTint * (spec + broadCoat)
-    + skySheen * (fresnel * 0.42);
+    + sunTint * (spec + broadCoat + lipGlint + rippleGlint)
+    + skySheen * (fresnel * 0.48);
 
   vec3 graded = mix(lit, gradeBroadcastLut(lit), 0.55);
   vec3 rolled = shoulderRoll(graded);
   float dist = length(cameraPosition - vWorld);
   float hz = smoothstep(hazeRange.x, hazeRange.y, dist) * hazeRange.z;
-  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.06, wetFactor));
+  float ssrRough = mix(0.68, mix(0.24, 0.04, dryingWet), wetFactor);
+  a3dWriteSsrMaterial(N, vWorld, ssrRough);
   outColor = vec4(mix(rolled, hazeColor, hz), 1.0);
 }`;
 
@@ -296,6 +633,53 @@ fn h21(p: vec2<f32>) -> f32 {
   p3 = p3 + dot(p3, vec3<f32>(p3.y, p3.z, p3.x) + vec3<f32>(33.33));
   return fract((p3.x + p3.y) * p3.z);
 }
+fn sampleSplatAlphaBSpline(uv: vec2<f32>, texSize: vec2<f32>) -> f32 {
+  let invSize = vec2<f32>(1.0) / max(texSize, vec2<f32>(1.0));
+  let coord = uv * texSize - vec2<f32>(0.5);
+  let f = fract(coord);
+  let base = coord - f;
+  let f2 = f * f;
+  let f3 = f2 * f;
+  let w0 = (-f3 + 3.0 * f2 - 3.0 * f + vec2<f32>(1.0)) / 6.0;
+  let w1 = (3.0 * f3 - 6.0 * f2 + vec2<f32>(4.0)) / 6.0;
+  let w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + vec2<f32>(1.0)) / 6.0;
+  let w3 = f3 / 6.0;
+  let g0 = w0 + w1;
+  let g1 = w2 + w3;
+  let h0 = (base - vec2<f32>(0.5) + w1 / max(g0, vec2<f32>(1e-5))) * invSize;
+  let h1 = (base + vec2<f32>(1.5) + w3 / max(g1, vec2<f32>(1e-5))) * invSize;
+  let a00 = textureSample(u_splatMapTexture, u_splatMapSampler, vec2<f32>(h0.x, h0.y)).a;
+  let a10 = textureSample(u_splatMapTexture, u_splatMapSampler, vec2<f32>(h1.x, h0.y)).a;
+  let a01 = textureSample(u_splatMapTexture, u_splatMapSampler, vec2<f32>(h0.x, h1.y)).a;
+  let a11 = textureSample(u_splatMapTexture, u_splatMapSampler, vec2<f32>(h1.x, h1.y)).a;
+  return mix(mix(a11, a01, g0.x), mix(a10, a00, g0.x), g0.y);
+}
+fn evalTurfRipples(localXZ: vec2<f32>, lanes: f32, anchorZ: f32) -> vec3<f32> {
+  var slope = vec2<f32>(0.0);
+  var ringGlow = 0.0;
+  let halfW = lanes * 0.5;
+  for (var i: i32 = 0; i < 24; i = i + 1) {
+    let slotU = (f32(i) + 0.5) / 24.0;
+    let slot = textureSampleLevel(u_rippleMapTexture, u_rippleMapSampler, vec2<f32>(slotU, 0.5), 0.0);
+    if (slot.z <= 0.002 || slot.w <= 0.002) { continue; }
+    let ageNorm = clamp((slot.z * 255.0 - 1.0) / 253.0, 0.0, 1.0);
+    let maxR = slot.w * 4.5;
+    let center = vec2<f32>(slot.x * lanes - halfW, anchorZ + (slot.y - 0.5) * 32.0);
+    let rel = localXZ - center;
+    let dist = length(rel);
+    if (dist > maxR * 1.45) { continue; }
+    let front = maxR * (0.16 + 0.84 * sqrt(ageNorm));
+    let bandW = max(0.18, maxR * (0.18 + 0.10 * ageNorm));
+    let envX = (dist - front) / bandW;
+    let env = exp(-envX * envX);
+    let decay = (1.0 - ageNorm) * (1.0 - ageNorm);
+    let wave = sin((dist - front) * 16.0 / max(0.4, maxR) - ageNorm * 8.5);
+    let dir = rel / max(dist, 0.02);
+    slope = slope + dir * (wave * env * decay * 0.68);
+    ringGlow = ringGlow + env * decay * (0.5 + 0.5 * cos(envX * 3.14159));
+  }
+  return vec3<f32>(slope, clamp(ringGlow, 0.0, 1.0));
+}
 fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let c = clamp(linToSrgb(lin), vec3<f32>(0.0), vec3<f32>(1.0));
   let bSlice = c.b * 15.0;
@@ -304,8 +688,8 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let bf = bSlice - b0;
   let uBase = (c.r * 15.0 + 0.5) / 256.0;
   let vCoord = (c.g * 15.0 + 0.5) / 16.0;
-  let s0 = textureSample(u_gradingLutTexture, u_gradingLutSampler, vec2<f32>(uBase + b0 / 16.0, vCoord)).rgb;
-  let s1 = textureSample(u_gradingLutTexture, u_gradingLutSampler, vec2<f32>(uBase + b1 / 16.0, vCoord)).rgb;
+  let s0 = textureSampleLevel(u_gradingLutTexture, u_gradingLutSampler, vec2<f32>(uBase + b0 / 16.0, vCoord), 0.0).rgb;
+  let s1 = textureSampleLevel(u_gradingLutTexture, u_gradingLutSampler, vec2<f32>(uBase + b1 / 16.0, vCoord), 0.0).rgb;
   return srgbToLinear(mix(s0, s1, bf));
 }
 
@@ -316,8 +700,13 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   @location(3) vLocal: vec3<f32>
 ) -> @location(0) vec4<f32> {
   let splat = textureSample(u_splatMapTexture, u_splatMapSampler, vUv);
-  let rawAlpha = clamp(splat.a, 0.0, 1.0);
+  let texSize = max(aura.u_splatTexSize, vec2<f32>(16.0));
+  let invSize = vec2<f32>(1.0) / texSize;
+  let bsplineAlpha = sampleSplatAlphaBSpline(vUv, texSize);
+  let rawAlpha = clamp(mix(splat.a, bsplineAlpha, 0.62), 0.0, 1.0);
   let inkLinear = srgbToLinear(splat.rgb);
+  let wetSample = textureSample(u_wetnessMapTexture, u_wetnessMapSampler, vUv);
+  let dryingWet = clamp(wetSample.r, 0.0, 1.0);
 
   let laneCoord = vLocal.x + 3.0;
   let laneFrac = fract(laneCoord) - 0.5;
@@ -329,11 +718,21 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let inkMask = smoothstep(0.28 - fw, 0.34 + fw, splatField);
   let washMask = clamp((1.0 - inkMask) * smoothstep(0.12, 0.48, rawAlpha), 0.0, 1.0);
 
+  let meniscusScale = aura.u_corridorMeta.w * (0.72 + 0.55 * dryingWet);
+  let meniscusBell = inkMask * (1.0 - smoothstep(0.34, 0.82, splatField));
+  let aL = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv - vec2<f32>(invSize.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0))).a;
+  let aR = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv + vec2<f32>(invSize.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0))).a;
+  let aD = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv - vec2<f32>(0.0, invSize.y), vec2<f32>(0.0), vec2<f32>(1.0))).a;
+  let aU = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv + vec2<f32>(0.0, invSize.y), vec2<f32>(0.0), vec2<f32>(1.0))).a;
+  let texGrad = vec2<f32>(aR - aL, aU - aD) * (1.85 * meniscusScale * inkMask);
+
   let rib = sin(laneFrac * 38.0 + sin(vLocal.z * 2.5) * 0.6) * 0.03 * inkMask;
-  let thickness = inkMask * (0.76 + 0.24 * smoothstep(0.32, 0.68, splatField)) + rib;
+  let thickness = inkMask * (0.76 + 0.24 * smoothstep(0.32, 0.68, splatField)) + meniscusBell * 0.16 * meniscusScale + rib;
   let dx = dpdx(thickness);
   let dy = dpdy(thickness);
-  let N = normalize(vNormal + vec3<f32>(-dx * 3.35, 0.0, -dy * 3.35));
+  let impactRip = evalTurfRipples(vec2<f32>(vLocal.x, vLocal.z), aura.u_corridorMeta.x, aura.u_corridorMeta.z);
+  let ripSlope = impactRip.xy * (inkMask * (0.55 + 0.85 * dryingWet) + washMask * 0.45);
+  let N = normalize(vNormal + vec3<f32>(-dx * 3.45 - texGrad.x - ripSlope.x, 0.0, -dy * 3.45 - texGrad.y - ripSlope.y));
 
   let grain = (h21(floor(vec2<f32>(vLocal.x, vLocal.z) * 26.0)) - 0.5) * 0.032;
   let laneSeam = 1.0 - smoothstep(0.012, 0.034, abs(abs(laneFrac) - 0.5));
@@ -345,8 +744,9 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let dryBase = clamp(aura.u_gessoColor + vec3<f32>(grain) - vec3<f32>(0.075, 0.08, 0.095) * (laneSeam * dash) - vec3<f32>(0.055, 0.058, 0.068) * expJoint, vec3<f32>(0.0), vec3<f32>(1.0));
   let dryGesso = mix(dryBase, vec3<f32>(0.92, 0.66, 0.12), vec3<f32>(stretchLine * 0.78));
 
-  let lipRim = clamp(abs(dx) + abs(dy), 0.0, 1.0);
-  let wetPigment = inkLinear * (0.9 + 0.14 * thickness - 0.12 * lipRim);
+  let lipRim = clamp(abs(dx) + abs(dy) + meniscusBell * 0.45, 0.0, 1.0);
+  let wetRichness = mix(1.0, 0.91, dryingWet);
+  let wetPigment = inkLinear * wetRichness * (0.9 + 0.14 * thickness - 0.13 * lipRim);
   var albedo = mix(dryGesso, inkLinear, washMask * 0.65);
   albedo = mix(albedo, wetPigment, inkMask);
 
@@ -358,44 +758,72 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let ndoth = max(dot(N, H), 0.0);
 
   let wetFactor = clamp(inkMask + washMask * 0.45, 0.0, 1.0);
-  let specPower = mix(20.0, 148.0, wetFactor);
-  let specStrength = mix(0.05, 1.28, wetFactor);
+  let glossState = mix(0.32, 1.0, dryingWet) * inkMask + washMask * 0.55;
+  let specPower = mix(20.0, mix(56.0, 196.0, dryingWet), wetFactor);
+  let specStrength = mix(0.05, mix(0.58, 1.48, dryingWet), wetFactor);
   let spec = a3dPow(ndoth, specPower) * specStrength;
-  let broadCoat = a3dPow(ndoth, 28.0) * wetFactor * 0.24;
-  let fresnel = a3dPow(1.0 - ndotv, 4.2) * wetFactor;
+  let broadCoat = a3dPow(ndoth, 28.0) * wetFactor * mix(0.16, 0.28, dryingWet);
+  let lipGlint = a3dPow(ndoth, 92.0) * meniscusBell * (0.36 + 0.68 * dryingWet);
+  let rippleGlint = a3dPow(ndoth, 112.0) * impactRip.z * wetFactor * (0.35 + 0.72 * dryingWet);
+  let fresnel = a3dPow(1.0 - ndotv, 4.2) * glossState;
 
   let skyFill = mix(vec3<f32>(0.52, 0.62, 0.78), vec3<f32>(0.94, 0.97, 1.0), 0.5 * N.y + 0.5);
   let lit = albedo * (skyFill * 0.42 + aura.u_sunTint * (0.68 * ndotl + 0.16))
-    + aura.u_sunTint * (spec + broadCoat)
-    + aura.u_skySheen * (fresnel * 0.42);
+    + aura.u_sunTint * (spec + broadCoat + lipGlint + rippleGlint)
+    + aura.u_skySheen * (fresnel * 0.48);
 
   let graded = mix(lit, gradeBroadcastLut(lit), 0.55);
   let rolled = shoulder(graded);
   let dist = length(aura.u_cameraPosition - vWorld);
   let hz = smoothstep(aura.u_hazeRange.x, aura.u_hazeRange.y, dist) * aura.u_hazeRange.z;
-  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.06, wetFactor));
+  let ssrRough = mix(0.68, mix(0.24, 0.04, dryingWet), wetFactor);
+  a3dWriteSsrMaterial(N, vWorld, ssrRough);
   return vec4<f32>(mix(rolled, aura.u_hazeColor, hz), 1.0);
 }`);
 
 export interface WetInkRibbonOptions {
   readonly splatMap: TextureHandle;
+  readonly wetnessMap?: TextureHandle;
+  readonly rippleMap?: TextureHandle;
   readonly gradingLut: TextureHandle;
   readonly gessoColor: Rgb;
   readonly sunDir: readonly [number, number, number];
   readonly sunTint?: Rgb;
   readonly skySheen?: Rgb;
   readonly haze: Haze;
+  readonly lanes?: number;
+  readonly runLength?: number;
+  readonly meniscusStrength?: number;
+}
+
+function fallbackNeutralTexture(rgba: readonly [number, number, number, number]): TextureHandle {
+  const handle = texture.data({ data: new Uint8Array(rgba), width: 1, height: 1, colorSpace: "linear" });
+  handle.wrapS = "clamp";
+  handle.wrapT = "clamp";
+  handle.minFilter = "nearest";
+  handle.magFilter = "nearest";
+  return handle;
 }
 
 export function wetInkRibbonSpec(options: WetInkRibbonOptions): CustomSpec {
   const sunTint = options.sunTint ?? [1.0, 0.97, 0.9];
   const skySheen = options.skySheen ?? [0.68, 0.86, 1.0];
+  const lanes = options.lanes ?? 6;
+  const runLength = options.runLength ?? 1200;
+  const meniscusStrength = options.meniscusStrength ?? 1.15;
+  const wetnessMap = options.wetnessMap ?? fallbackNeutralTexture([255, 255, 128, 255]);
+  const rippleMap = options.rippleMap ?? fallbackNeutralTexture([0, 0, 0, 0]);
+
   return {
     glsl: { vertex: WET_INK_VERTEX_GLSL, fragment: WET_INK_FRAGMENT_GLSL },
     wgsl: { vertex: WET_INK_VERTEX_WGSL, fragment: WET_INK_FRAGMENT_WGSL },
     uniforms: {
       splatMap: { type: "texture2d", value: options.splatMap },
+      wetnessMap: { type: "texture2d", value: wetnessMap },
+      rippleMap: { type: "texture2d", value: rippleMap },
       gradingLut: { type: "texture2d", value: options.gradingLut },
+      splatTexSize: { type: "vec2", value: [lanes * SPLAT_TEXELS_PER_COL, runLength * SPLAT_TEXELS_PER_ROW] },
+      corridorMeta: { type: "vec4", value: [lanes, runLength, 0, meniscusStrength] },
       gessoColor: { type: "color3", value: [...options.gessoColor] },
       sunDir: { type: "vec3", value: [...options.sunDir] },
       sunTint: { type: "color3", value: [...sunTint] },

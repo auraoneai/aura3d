@@ -162,6 +162,9 @@ const DEFER_FLOOR_SURFACES = bootParams.get("deferfloors") === "1" && resolveQrF
 const BZ_GOD_RAYS = bootParams.get("godrays") === "1";
 /** BZ-18: `?lut=0` turns the per-floor LUT off (the LUT on/off A/B); cosmetic only. */
 const LUT_ON = bootParams.get("lut") !== "0";
+/** 6.3.0: `?camera=bodycam` optical fisheye bodycam post pass; `?retro=1` 360p 4x4 Bayer ordered retro dithering pass. */
+const CAMERA_BODYCAM = bootParams.get("camera") === "bodycam";
+const RETRO_DITHER = bootParams.get("retro") === "1";
 const floorLut = (slot: number) => (LUT_ON ? lutOfSlot(slot) : null);
 const EYE = 1.55;
 /**
@@ -479,6 +482,25 @@ function buildScene() {
             ? material.pbr({ color: BZ_WATER.color, roughness: BZ_WATER.roughness, metalness: 0 })
             : material.pbr({ color: def.palette.floorAlt, roughness: 0.75 })
       })));
+      if (slot === 2) {
+        // 6.3.0: subtle volumetric raymarched forge-grate flames on Floor 3 (`light: false` keeps art/look.ts light balance intact).
+        let fireIdx = 0;
+        for (let i = 0; i < faltInst.length; i += 2) {
+          const grate = faltInst[i]!;
+          nodes.push(
+            effects.fire({
+              name: `f${slot} forge grate flame ${fireIdx}`,
+              kind: "brazier",
+              position: [grate.position[0], 0.08, grate.position[2]],
+              scale: 0.42,
+              intensity: 0.68,
+              smoke: 0.35,
+              light: false
+            }).runtime(staticNode(slot, `forge-fire-${fireIdx}`)) as unknown as AuraNodeBuilder<AuraSceneNode>
+          );
+          fireIdx++;
+        }
+      }
     }
     // ---- per-cell runtime 3D entities & batched props ----------------------
     let dI = 0, pI = 0, eI = 0, kI = 0;
@@ -890,7 +912,9 @@ function buildScene() {
     .add(effects.fog(bunkerSceneFog(boot)))
     // 6.0: longer, full-strength contact shadows under the guards, crates and the viewmodel's targets
     .add(effects.contactShadows({ length: 0.6, thickness: 0.08, steps: 16, intensity: 1, lights: "shadowed" }))
-    .add(effects.ambientOcclusion({ intensity: BZ_POST.ao.intensity, radius: BZ_POST.ao.radius, falloff: 0.6, multiBounce: true }))
+    // 6.3.0: GT-VBAO horizon visibility bitmask AO + SSGI single-bounce corridor indirect illumination
+    .add(effects.visibilityBitmaskAO({ model: "gtvbao", radius: 0.75, intensity: 1.15 }))
+    .add(effects.globalIllumination({ model: "ssgi", bounces: 1, intensity: 0.35 }))
     // 6.0: the caged fixtures, muzzle flashes and the brass key halo into the dust (was 0.18 at threshold 1.15)
     .add(effects.cinematicBloom({ threshold: 0.95, intensity: 0.45, maxIntensity: 0.6, color: "#ffd59a", radius: 0.42, antiBlowout: true }))
     .add(effects.colorGrade({
@@ -3069,6 +3093,17 @@ function placeAtReference() {
   syncScenePose(NO_INPUT);
 }
 async function prepareBootFloor(signal: AbortSignal) {
+  // 6.3.0: opt-in URL camera/post passes (`?camera=bodycam` and `?retro=1`) registered before program warmup.
+  if (CAMERA_BODYCAM) {
+    try {
+      app.post?.addPostPass(effects.bodycam({ halfAngleDeg: 72, fringe: 0.42, smear: 0.35, autoExposureHunt: 0.18, noise: 0.12 }));
+    } catch { /* post runtime not mounted */ }
+  }
+  if (RETRO_DITHER) {
+    try {
+      app.post?.addPostPass(effects.retroDither({ height: 360, levels: 32 }));
+    } catch { /* post runtime not mounted */ }
+  }
   // Idol wow pass (artifacts/idol/FIRST-SECONDS.md, lessons R2): every floor's Idol weapons, enemies, doors and pickups
   // are mounted with the scene (all floors still visible here, before hideAllRuntime). Settle their programs, the HDRI
   // and every texture upgrade before the sim starts (appReady) and the loading screen hides, so no program compiles in

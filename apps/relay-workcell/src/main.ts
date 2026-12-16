@@ -1,5 +1,5 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
-import {createAuraApp} from '@aura3d/engine';
+import {createAuraApp, primitives, surfaces} from '@aura3d/engine';
 import {
   createPresentationMode,
   preserveHotState,
@@ -71,9 +71,55 @@ function fail(error:unknown) {
   state.status='error';state.error=String(error);delete document.body.dataset.sceneReady;
   statusLine.textContent='Interactive graphics unavailable. The workcell preview is displayed.';syncControls();
 }
+function decorateWorkcellWeathering(workcell: ReturnType<typeof buildWorkcell>) {
+  // Subtle industrial concrete apron & chipped-paint perimeter curbs seated flush on the metrology floor.
+  const plinthConcrete = surfaces.weatheredFacade({
+    baseColor: '#7c8889',
+    rust: 0.14,
+    moss: 0.06,
+    soot: 0.24,
+    edgeWear: 0.42,
+    wetness: 0.08
+  });
+  const chippedCurb = surfaces.weatheredFacade({
+    baseColor: '#2d4247',
+    rust: 0.18,
+    moss: 0.02,
+    soot: 0.22,
+    edgeWear: 0.52,
+    wetness: 0.04
+  });
+  // Deterministic seamless runoff atlas available for surface diagnostics & material parity.
+  void surfaces.generateRunoffWeatheringAtlas(64, 630);
+  return workcell
+    .add(primitives.box({
+      name: 'Weathered concrete plinth apron',
+      position: [0, -0.803, 0.10],
+      size: [3.28, 0.014, 2.38],
+      material: plinthConcrete,
+      receiveShadow: true,
+      castShadow: false
+    }))
+    .add(primitives.box({
+      name: 'Chipped steel floor curb L',
+      position: [-1.56, -0.785, 0.10],
+      size: [0.06, 0.05, 2.24],
+      material: chippedCurb,
+      receiveShadow: true,
+      castShadow: true
+    }))
+    .add(primitives.box({
+      name: 'Chipped steel floor curb R',
+      position: [1.56, -0.785, 0.10],
+      size: [0.06, 0.05, 2.24],
+      material: chippedCurb,
+      receiveShadow: true,
+      castShadow: true
+    }));
+}
 async function start(){
   let eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
-  const app=createAuraApp(canvas,{scene:buildWorkcell(eye),renderer:labAppOptions(readLabFlags()).renderer??{backend:'auto'},pixelRatio:{max:1.65},
+  const app=createAuraApp(canvas,{scene:decorateWorkcellWeathering(buildWorkcell(eye)),renderer:labAppOptions(readLabFlags()).renderer??{backend:'auto'},pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
   const lifetime=new AbortController();
   const {signal}=lifetime;

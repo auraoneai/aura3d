@@ -1,5 +1,5 @@
 /** Cross Hop — endless lane-hopper showcase (PRD: docs/prd/cross-hop.md). */
-import { game, createFixedStepLoop } from "@aura3d/engine";
+import { game, createFixedStepLoop, looks } from "@aura3d/engine";
 import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
 import { buildScene, probeScene, bindApp, step, syncVisuals, stageGameplayResources, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";
@@ -50,7 +50,11 @@ setReducedMotion(REDUCED_MOTION);
  * theme). Since phase 6 (4.7.4) that is every theme. `?look=vivid`, `?look=original` and `?look=diorama` force a look.
  */
 const THEME_PARAM = params.get("theme");
-setLookMode(defaultLookFor(params.get("look"), THEME_PARAM !== null ? parseInt(THEME_PARAM, 10) : null));
+const LOOK_PARAM = params.get("look");
+/** 6.3.0: optional stylized look URL modes (`?look=painted-valley` | `?look=dither-ps1`) layered over the vivid scene. */
+const STYLIZED_LOOK_MODE =
+  LOOK_PARAM === "painted-valley" || LOOK_PARAM === "dither-ps1" ? LOOK_PARAM : null;
+setLookMode(defaultLookFor(LOOK_PARAM, THEME_PARAM !== null ? parseInt(THEME_PARAM, 10) : null));
 setP4Dress(p4DressFor(getLookMode(), THEME_PARAM !== null ? parseInt(THEME_PARAM, 10) : null));
 const DIORAMA = getLookMode() === "diorama";
 if (DIORAMA) document.body.classList.add("ch-diorama");
@@ -227,6 +231,10 @@ if (AUTOSTART) {
 async function readyForPlay(): Promise<void> {
   await g.ready();
   if (signal.aborted) return;
+  if (STYLIZED_LOOK_MODE) {
+    const stylizedLook = looks.stylized(STYLIZED_LOOK_MODE);
+    try { app.post?.addPostPass(stylizedLook.postPass); } catch { /* post runtime not mounted */ }
+  }
   // Idol pass (first-seconds fix): every Idol GLB of the first scene and the first seconds of play is mounted by
   // buildScene (the vehicle, wheel, river and tree pools are parked below the floor until used); the diorama look's
   // spectator critters are mounted here too. Wait for their downloads, then settle every program, the HDRI and every

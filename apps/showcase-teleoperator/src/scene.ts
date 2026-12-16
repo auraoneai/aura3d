@@ -1,4 +1,4 @@
-import { camera, defineAuraAssets, effects, environments, game, geometry, instances, lights, material, model, primitives, scene, sky, text3D, type AuraModelMaterialOverride, type AuraTransformSpec } from "@aura3d/engine";
+import { camera, defineAuraAssets, effects, environments, game, geometry, instances, lights, material, model, primitives, scene, sky, surfaces, text3D, type AuraModelMaterialOverride, type AuraTransformSpec } from "@aura3d/engine";
 import { MESHY_ASSETS } from "./meshy-assets";
 import type { GridAssetKey } from "./aura-assets";
 import {
@@ -54,6 +54,8 @@ export const PATH_RIBBON_COUNT = 9;
 /** Road strips: long boxes that run the length of the avenue. Their world x goes through `viewX` every frame (C2). */
 export const ROAD_STRIPS: ReadonlyArray<{ readonly id: string; readonly x: number; readonly y: number }> = [
   { id: "sf-avenue-asphalt", x: 0, y: -0.06 },
+  { id: "sf-wet-gutter-l", x: -9.45, y: 0.006 },
+  { id: "sf-wet-gutter-r", x: 9.45, y: 0.006 },
   { id: "sf-center-yellow-l", x: -0.18, y: 0.014 },
   { id: "sf-center-yellow-r", x: 0.18, y: 0.014 },
   { id: "sf-cable-rail-1", x: -3.8, y: 0.016 },
@@ -508,6 +510,15 @@ struct RippleVarying {
   });
 }
 
+/** Calibrated subtle horizontal anamorphic streaks for Sodium Avenue street lamps. */
+export function createSodiumAnamorphicFlare() {
+  return effects.anamorphicFlare({
+    name: "sodium avenue anamorphic flare",
+    intensity: 0.2,
+    threshold: 1.4
+  });
+}
+
 export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly motionOk?: boolean } = {}): ReturnType<typeof scene> {
   const w = WEATHER[weather];
   const look = SKY_LOOKS[weather];
@@ -527,8 +538,16 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
   const graniteCurbMat = material.pbr({ color: "#94a3b8", roughness: 0.72, metalness: 0.08 });
   const sidewalkMat = material.pbr({ color: "#475569", roughness: 0.85, metalness: 0.05 });
   const yellowMat = material.emissive({ color: "#fbbf24", emissive: "#f59e0b", emissiveIntensity: 0.42 });
+  const wetGutterMat = surfaces.wetPavement({
+    substrate: "asphalt",
+    wetness: 0.65,
+    puddleCoverage: 0.4,
+    rainRipples: true
+  });
   const stripSize: Record<string, [number, number, number]> = {
     "sf-avenue-asphalt": [21.6, 0.12, 420],
+    "sf-wet-gutter-l": [2.2, 0.012, 420],
+    "sf-wet-gutter-r": [2.2, 0.012, 420],
     "sf-center-yellow-l": [0.12, 0.02, 420],
     "sf-center-yellow-r": [0.12, 0.02, 420],
     "sf-curb-left": [0.45, 0.22, 420],
@@ -538,10 +557,11 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
   };
   const stripMat = (id: string) =>
     id === "sf-avenue-asphalt" ? material.pbr({ color: look.street.asphalt.color, roughness: look.street.asphalt.roughness, metalness: 0.08 })
-      : id.startsWith("sf-center-yellow") ? yellowMat
-        : id.startsWith("sf-cable-rail") ? brassRailMat
-          : id.startsWith("sf-curb") ? graniteCurbMat
-            : sidewalkMat;
+      : id.startsWith("sf-wet-gutter") ? wetGutterMat
+        : id.startsWith("sf-center-yellow") ? yellowMat
+          : id.startsWith("sf-cable-rail") ? brassRailMat
+            : id.startsWith("sf-curb") ? graniteCurbMat
+              : sidewalkMat;
   s.addMany([
     primitives.box({ name: "sf-peninsula-ground", size: [1400, 0.2, 620], material: material.pbr({ color: look.street.ground, roughness: 0.94 }), castShadow: false, receiveShadow: true }).position(0, -0.25, -180).runtime(game.runtimeNode("sf-peninsula-ground")),
     primitives.box({ name: "sf-bay-water", size: [1400, 0.08, 220], material: material.pbr({ color: look.street.water, roughness: 0.22, metalness: 0.45 }), castShadow: false, receiveShadow: false }).position(0, -0.1, -330).runtime(game.runtimeNode("sf-bay-water")),

@@ -421,7 +421,8 @@ function boot(): void {
     tier: resolveDiamondTier(bootSearch, isCoarsePointer, window.innerWidth),
     skyMode: resolveSkyMode(bootSearch),
     reducedMotion: new URLSearchParams(bootSearch).has("reducedMotion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false),
-    coarsePointer: isCoarsePointer
+    coarsePointer: isCoarsePointer,
+    sierraWater: new URLSearchParams(bootSearch).get("water") !== "plane"
   };
   const DIAMOND_LUTS = {
     "cinema-warm": createGradingLut("cinema-warm", 16),

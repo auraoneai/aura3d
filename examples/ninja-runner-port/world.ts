@@ -580,6 +580,47 @@ export function buildWorld(options: WorldOptions): World {
   const slashBatch = new Batch(unitCrescentArc(20), SLASH_POOL, null, CORRIDOR_BOUNDS);
   builder.add(geometry.custom(slashBatch.geometry(), { name: "slash-arcs", material: material.custom(slashSpec()), castShadow: false, receiveShadow: false }).runtime({ id: "slash-arcs" }));
 
+  // Aura3D 6.3.0: Swept 3D katana slash ribbons (`effects.bladeSlash`) + runtime solid obstacle slicing (`geometry.sliceSolid`).
+  const katanaRibbons = Array.from({ length: 2 }, (_, i) =>
+    effects.bladeSlash({
+      name: `katana-slash-ribbon-${i}`,
+      arcDeg: 155,
+      color: "#58e8ff",
+      coreColor: "#e6fbff",
+      radius: 1.52,
+      width: 0.36,
+      duration: 0.28,
+      intensity: 2.35,
+      progress: 1.0,
+      position: [0, -500, 0]
+    })
+  );
+  katanaRibbons.forEach((ribbon, i) => builder.add(ribbon.runtime({ id: `katana-slash-ribbon-${i}` })));
+
+  const sliceSource = buildSliceTargetGeometry();
+  const initialSliced = geometry.sliceSolid(sliceSource, [0.72, 0.65, 0.22], 0, { capUvScale: 1.25 });
+  const slicedMat = material.pbr({ name: "sliced-obstacle-timber", color: "#b67442", roughness: 0.72, metallic: 0.04 });
+  for (let i = 0; i < 2; i++) {
+    builder.add(
+      initialSliced.positiveNode({
+        name: `sliced-half-${i}-pos`,
+        position: [0, -500, 0],
+        material: slicedMat,
+        castShadow: false,
+        receiveShadow: true
+      }).runtime({ id: `sliced-half-${i}-pos` })
+    );
+    builder.add(
+      initialSliced.negativeNode({
+        name: `sliced-half-${i}-neg`,
+        position: [0, -500, 0],
+        material: slicedMat,
+        castShadow: false,
+        receiveShadow: true
+      }).runtime({ id: `sliced-half-${i}-neg` })
+    );
+  }
+
   // WP-23 + 5.7.2: Flipbook blade-deflect sparks (`createFlipbookAtlas("sparks")`) & radial sumi-ink form/smoke bursts (`createFlipbookAtlas("ink")`).
   if (evening) {
     const sparksAtlas = createFlipbookAtlas("sparks", [255, 212, 124]);
@@ -631,7 +672,23 @@ export function buildWorld(options: WorldOptions): World {
     // frame as a floating translucent rectangle over the falls (blind panel g20p3r4); -1 draw.
   }
 
-  return { scene: builder, bind: (app) => bindRuntime(app, options, pickups, lanternIndex, slashBatch) };
+  return { scene: builder, bind: (app) => bindRuntime(app, options, pickups, lanternIndex, slashBatch, katanaRibbons, sliceSource) };
+}
+
+function buildSliceTargetGeometry() {
+  const box = unitBox();
+  const positions = new Float32Array(box.positions.length);
+  for (let i = 0; i < box.positions.length; i += 3) {
+    positions[i] = box.positions[i]! * 1.12;
+    positions[i + 1] = (box.positions[i + 1]! - 0.5) * 1.28;
+    positions[i + 2] = box.positions[i + 2]! * 0.52;
+  }
+  return geometry.define({
+    positions,
+    normals: new Float32Array(box.normals),
+    uvs: new Float32Array(box.uvs),
+    indices: new Uint32Array(box.indices)
+  });
 }
 
 interface Particle { life: number; max: number; vx: number; vy: number; vz: number; gravity: number; size: number; r: number; g: number; b: number; x: number; y: number; z: number }
@@ -670,7 +727,15 @@ export function godRaysAt(s: number): boolean {
 /** Upper-spine joint the scarf anchors to (the rigs name it Spine02). */
 const SCARF_BONES = ["Spine02", "Spine01", "Spine"] as const;
 
-function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly SpiritPickup[], lanternSpots: readonly LanternSpot[], slashBatch: Batch): WorldRuntime {
+function bindRuntime(
+  app: AuraApp,
+  options: WorldOptions,
+  pickups: readonly SpiritPickup[],
+  lanternSpots: readonly LanternSpot[],
+  slashBatch: Batch,
+  katanaRibbons: readonly ReturnType<typeof effects.bladeSlash>[],
+  sliceSource: ReturnType<typeof buildSliceTargetGeometry>
+): WorldRuntime {
   const cameraController = app.camera;
   if (!cameraController) throw new Error("ninja-runner-port: the app exposes no camera controller");
   const handles = new Map<string, ReturnType<AuraApp["nodes"]["require"]>>();
@@ -723,14 +788,86 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
   let lastGradeKey = "";
   let district: DistrictId | null = null;
   if (vfx) node(SCARF.anchor).setVisible(false);
-  /* WP-23: pooled katana slash arcs & flipbook blade-spark / smoke-step bursts */
+  /* WP-23: pooled katana slash arcs, Aura3D 6.3.0 swept 3D blade slash ribbons & runtime solid sliced halves */
   const slashes: SlashArc[] = Array.from({ length: SLASH_POOL }, () => ({ age: 99, maxAge: 0.28, x: 0, y: -500, z: 0, yaw: 0, scale: 1 }));
   let slashHead = 0;
+  const ribbonStates = katanaRibbons.map(() => ({ active: false, x: 0, y: -500, z: 0, yaw: 0, tilt: 0, scale: 1 }));
+  let ribbonHead = 0;
   const spawnSlash = (wx: number, wy: number, wz: number, yaw: number, scale = 1.45, maxAge = 0.28): void => {
     const sl = slashes[slashHead]!;
     slashHead = (slashHead + 1) % SLASH_POOL;
     sl.age = 0; sl.maxAge = maxAge; sl.x = wx; sl.y = wy; sl.z = wz; sl.yaw = yaw; sl.scale = scale;
+    const rIdx = ribbonHead;
+    ribbonHead = (ribbonHead + 1) % katanaRibbons.length;
+    const ribbon = katanaRibbons[rIdx];
+    const rs = ribbonStates[rIdx];
+    if (ribbon && rs) {
+      ribbon.trigger();
+      rs.active = true;
+      rs.x = wx;
+      rs.y = wy;
+      rs.z = wz;
+      rs.yaw = yaw;
+      rs.tilt = (rIdx % 2 === 0 ? 0.26 : -0.32);
+      rs.scale = Math.max(0.75, scale * 0.65);
+    }
   };
+  interface SlicedPairState {
+    age: number;
+    maxAge: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+  }
+  const slicedPairs: SlicedPairState[] = Array.from({ length: 2 }, () => ({
+    age: 99, maxAge: 0.68, nx: 0.72, ny: 0.65, nz: 0.22, x: 0, y: -500, z: 0, yaw: 0
+  }));
+  let slicedHead = 0;
+  const spawnSlicedObstacle = (wx: number, wy: number, wz: number, yaw: number, cutTilt = 0.42): void => {
+    const idx = slicedHead;
+    slicedHead = (slicedHead + 1) % slicedPairs.length;
+    const pair = slicedPairs[idx]!;
+    const nx = Math.cos(cutTilt);
+    const ny = Math.sin(cutTilt);
+    const nz = 0.18;
+    const sliced = geometry.sliceSolid(sliceSource, [nx, ny, nz], 0, { capUvScale: 1.25 });
+    const posH = node(`sliced-half-${idx}-pos`);
+    const negH = node(`sliced-half-${idx}-neg`);
+    try {
+      posH.setGeometry?.({
+        positions: sliced.positive.positions,
+        normals: sliced.positive.normals,
+        uvs: sliced.positive.uvs,
+        indices: sliced.positive.indices
+      });
+      negH.setGeometry?.({
+        positions: sliced.negative.positions,
+        normals: sliced.negative.normals,
+        uvs: sliced.negative.uvs,
+        indices: sliced.negative.indices
+      });
+    } catch { /* optional on mock handle */ }
+    pair.age = 0;
+    pair.maxAge = 0.68;
+    pair.nx = nx;
+    pair.ny = ny;
+    pair.nz = nz;
+    pair.x = wx;
+    pair.y = wy;
+    pair.z = wz;
+    pair.yaw = yaw;
+    posH.setVisible(true);
+    negH.setVisible(true);
+  };
+  for (let i = 0; i < katanaRibbons.length; i++) node(`katana-slash-ribbon-${i}`).setVisible(false);
+  for (let i = 0; i < slicedPairs.length; i++) {
+    node(`sliced-half-${i}-pos`).setVisible(false);
+    node(`sliced-half-${i}-neg`).setVisible(false);
+  }
   const sparkBursts: FlipBurst[] = Array.from({ length: FLIPBOOK_POOL }, () => ({ left: 0, x: 0, y: -500, z: 0 }));
   const smokeBursts: FlipBurst[] = Array.from({ length: FLIPBOOK_POOL }, () => ({ left: 0, x: 0, y: -500, z: 0 }));
   let sparkHead = 0, smokeHead = 0;
@@ -1004,6 +1141,7 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
           emit(p[0], p[1], p[2], ev.heavy ? 40 : 28, ev.heavy ? [1, 0.55, 0.2] : [1, 0.85, 0.5], 6, 0.32, 0.75, 4);
           fireSparkFlipbook(p[0], p[1] + 0.15, p[2]);
           spawnSlash(p[0], p[1] + 0.1, p[2], heroYaw + (rng() - 0.5) * 0.5, ev.heavy ? 2.1 : 1.65, 0.3);
+          spawnSlicedObstacle(p[0], p[1], p[2], heroYaw, 0.35 + (rng() - 0.5) * 0.5);
         }
         else if (ev.type === "deflect" || ev.type === "interrupt" || ev.type === "armorBreak") {
           const p = typeof ev.s === "number" && typeof ev.lane === "number" ? at(ev.s, ev.lane, 1.15) : [heroHeadingFrame.x + heroHeadingFrame.dx * 1.1, heroHeadingFrame.y + 1.15, heroHeadingFrame.z + heroHeadingFrame.dz * 1.1] as [number, number, number];
@@ -1030,7 +1168,7 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
           fireSparkFlipbook(p[0], p[1], p[2]);
           spawnSlash(p[0], p[1], p[2], heroYaw - 0.3, 1.75, 0.3);
         }
-        else if (ev.type === "break") { addPieces(spawnPieces("barrier", "smash", Math.round((ev.s as number) * 10), ev.s as number, ev.lane as number)); const p = at(ev.s as number, ev.lane as number, 0.8); emit(p[0], p[1], p[2], 26, [0.85, 0.6, 0.35], 5, 0.32, 0.7, 5); fireSparkFlipbook(p[0], p[1], p[2]); }
+        else if (ev.type === "break") { addPieces(spawnPieces("barrier", "smash", Math.round((ev.s as number) * 10), ev.s as number, ev.lane as number)); const p = at(ev.s as number, ev.lane as number, 0.8); emit(p[0], p[1], p[2], 26, [0.85, 0.6, 0.35], 5, 0.32, 0.7, 5); fireSparkFlipbook(p[0], p[1], p[2]); spawnSlash(p[0], p[1] + 0.15, p[2], heroYaw, 1.65, 0.26); spawnSlicedObstacle(p[0], p[1], p[2], heroYaw, 0.48); }
         else if (ev.type === "dash") {
           const p = groundFrame(s, state.x, 1);
           emit(p.x, p.y, p.z, 24, [0.5, 0.9, 1], 4, 0.26, 0.55, 0);
@@ -1222,6 +1360,53 @@ function bindRuntime(app: AuraApp, options: WorldOptions, pickups: readonly Spir
           slashNode.setUniform?.("slashTime", time);
           slashNode.setUniform?.("slashProgress", activeProgress);
           slashNode.setUniform?.("slashInk", state.form === "base" ? [0.16, 0.34, 0.68] : [0.18, 0.72, 0.96]);
+        }
+        // Step Aura3D 6.3.0 swept 3D katana slash ribbons (`effects.bladeSlash`)
+        for (let i = 0; i < katanaRibbons.length; i++) {
+          const rs = ribbonStates[i]!;
+          const ribbon = katanaRibbons[i]!;
+          const rh = node(`katana-slash-ribbon-${i}`);
+          if (rs.active) {
+            const prog = ribbon.update(animDt);
+            const alive = ribbon.ribbon.isActive && prog < 0.999;
+            rh.setVisible(alive);
+            if (alive) {
+              rh.setPosition(rs.x, rs.y, rs.z);
+              rh.setRotation(rs.tilt, rs.yaw, 0);
+              rh.setScale([rs.scale, rs.scale, rs.scale]);
+              rh.setUniform?.("u_progress", prog);
+            } else {
+              rs.active = false;
+              rh.setPosition(0, -500, 0);
+            }
+          }
+        }
+        // Step runtime solid sliced obstacle halves (`geometry.sliceSolid`) flying apart along ±cutNormal
+        for (let i = 0; i < slicedPairs.length; i++) {
+          const sp = slicedPairs[i]!;
+          if (sp.age >= sp.maxAge) continue;
+          sp.age += animDt;
+          const posH = node(`sliced-half-${i}-pos`);
+          const negH = node(`sliced-half-${i}-neg`);
+          if (sp.age >= sp.maxAge) {
+            posH.setVisible(false).setPosition(0, -500, 0);
+            negH.setVisible(false).setPosition(0, -500, 0);
+            continue;
+          }
+          const t = sp.age;
+          const fade = Math.max(0.15, 1 - t / sp.maxAge);
+          const sep = t * 2.4;
+          const drop = 0.5 * 9.8 * t * t;
+          const cosY = Math.cos(sp.yaw), sinY = Math.sin(sp.yaw);
+          const wxOff = (sp.nx * cosY + sp.nz * sinY) * sep;
+          const wzOff = (-sp.nx * sinY + sp.nz * cosY) * sep;
+          const wyOff = sp.ny * sep * 0.85;
+          posH.setPosition(sp.x + wxOff, Math.max(0.12, sp.y + wyOff + 0.65 * t - drop), sp.z + wzOff);
+          posH.setRotation(t * 3.8, sp.yaw + t * 1.4, -t * 2.8);
+          posH.setScale([fade, fade, fade]);
+          negH.setPosition(sp.x - wxOff, Math.max(0.12, sp.y - wyOff + 0.35 * t - drop), sp.z - wzOff);
+          negH.setRotation(-t * 3.2, sp.yaw - t * 1.6, t * 2.6);
+          negH.setScale([fade, fade, fade]);
         }
       }
       if (evening) {

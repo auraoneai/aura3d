@@ -135,12 +135,18 @@ void main() {
   outColor = vec4(c, 1.0);
 }`;
 
-/** Original river: wave-displaced plane, fresnel, sun glint, caustics. */
+/** Sierra-grade physical river & valley lake: multi-wave vertex swell, Sierra Beer-Lambert clear-water optics,
+ *  6-octave directional spectral slopes with screen-footprint derivative LOD, Jacobian shallow caustics,
+ *  dielectric Schlick Fresnel twilight/moon reflections, GGX glint, and Voronoi bubble-edge foam. */
 export const WATER_VERTEX = /* glsl */ `
 out vec3 vWorld;
 void main() {
   vec3 p = position;
-  p.y += sin(p.z * 1.7 + waterTime * 1.4) * 0.025 + sin(p.x * 2.6 + p.z * 0.8 - waterTime) * 0.025;
+  float w1 = sin(p.z * 0.42 + p.x * 0.19 + waterTime * 1.35) * 0.022;
+  float w2 = sin(p.x * 0.78 - p.z * 0.36 - waterTime * 1.10) * 0.014;
+  float w3 = sin((p.z - p.x) * 1.35 + waterTime * 1.85) * 0.008;
+  float w4 = sin((p.x * 1.65 + p.z * 0.92) - waterTime * 1.55) * 0.005;
+  p.y += w1 + w2 + w3 + w4;
   vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
@@ -148,26 +154,143 @@ void main() {
 export const WATER_FRAGMENT = /* glsl */ `
 in vec3 vWorld;
 out vec4 outColor;
+${NOISE}
+vec2 nrHash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+float nrVoronoiEdge(vec2 p, float t) {
+  vec2 base = floor(p);
+  vec2 cell = fract(p);
+  float f1 = 8.0;
+  float f2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 rnd = nrHash22(base + g);
+      vec2 pt = g + 0.5 + 0.36 * sin(t * 0.8 + 6.2831853 * rnd);
+      float dist = length(pt - cell);
+      if (dist < f1) { f2 = f1; f1 = dist; }
+      else if (dist < f2) { f2 = dist; }
+    }
+  }
+  return f2 - f1;
+}
+float nrJacobianCaustic(vec2 p, float t) {
+  vec2 p1 = p * 1.12 + vec2(t * 0.34, -t * 0.22);
+  vec2 p2 = p * 1.68 + vec2(-t * 0.28, t * 0.35);
+  vec2 p3 = vec2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80) * 2.18 + vec2(t * 0.38, t * 0.21);
+  float s1 = sin(p1.x + cos(p1.y * 0.95));
+  float c1 = cos(p1.x + cos(p1.y * 0.95));
+  float s2 = sin(p2.y - cos(p2.x * 1.05));
+  float c2 = cos(p2.y - cos(p2.x * 1.05));
+  float s3 = sin(p3.x * 0.88 + p3.y * 0.88);
+  float divX = -0.34 * s1 - 0.23 * c2 * 0.72 - 0.17 * s3;
+  float divZ = -0.31 * s2 - 0.22 * c1 * 0.68 - 0.17 * s3;
+  float crossXZ = 0.19 * (c1 * s2 - s1 * c2);
+  float detJ = max((1.0 + divX) * (1.0 + divZ) - crossXZ * crossXZ, 0.22);
+  float focus = clamp(1.0 / detJ - 0.72, 0.0, 2.0);
+  float web = 1.0 - smoothstep(0.02, 0.21, nrVoronoiEdge(p * 0.9 + vec2(c1, s2) * 0.16, t * 0.85));
+  return focus * (0.45 + 0.85 * web);
+}
 void main() {
-  float a = sin(vWorld.z * 0.81 + vWorld.x * 0.47 + waterTime * 2.0);
-  float b = sin(vWorld.x * 1.4 - vWorld.z * 0.68 - waterTime * 1.6);
-  vec3 n = normalize(vec3(a * 0.035, 1.0, b * 0.045));
-  vec3 v = normalize(cameraPosition - vWorld);
-  float fres = pow(1.0 - max(0.0, dot(n, v)), 3.0);
-  vec3 sun = normalize(mix(vec3(-0.5, 0.8, 0.3), waterKey, waterSky));
-  float spec = pow(max(0.0, dot(reflect(-sun, n), v)), 160.0);
-  float caustic = pow(max(0.0, sin(vWorld.x * 3.0 + a) * sin(vWorld.z * 2.5 + b)), 9.0);
-  // GU47 NR-20: the river takes the sky colours (waterSky = 0 keeps the original water).
-  vec3 col = mix(vec3(0.022, 0.095, 0.07), vec3(0.14, 0.28, 0.31), fres);
-  col = mix(col, mix(waterZenith * 0.35, waterHorizon * 0.9, fres), waterSky);
-  // GU47 phase 6 (waterLake, valley only): a deep teal lake with the peach sky caught only at grazing angles and
-  // low-sun ripple glints, so it reads as water instead of a flat sky-coloured plane; 0 keeps the river as before.
-  float rip = 0.5 + 0.5 * sin(vWorld.z * 0.37 + vWorld.x * 0.11 + a * 1.6 + waterTime * 0.8);
-  vec3 lake = mix(vec3(0.02, 0.09, 0.105), waterHorizon * 0.3, fres * 0.35) * (0.92 + 0.12 * rip);
-  lake += waterHorizon * pow(rip, 18.0) * 0.08;
-  col = mix(col, lake, waterLake);
-  col += caustic * 0.025 + spec * 0.4;
-  outColor = vec4(col, 0.94);
+  // Uniform control flow: screen-footprint derivative LOD before any branch.
+  vec2 pxStep = abs(dFdx(vWorld.xz)) + abs(dFdy(vWorld.xz));
+  float pxFoot = max(length(pxStep), 1e-4);
+
+  // 6-octave directional spectral wave slopes advected along the mountain river current (zero horizon moire).
+  vec2 xz = vec2(vWorld.x - waterTime * 0.42, vWorld.z + waterTime * 0.85);
+  vec2 slope = vec2(0.0);
+  float filteredVar = 0.0;
+  float angle = 0.52;
+  float freq = 0.48;
+  float amp = 0.092;
+  float spd = 1.12;
+  for (int i = 0; i < 6; i++) {
+    vec2 dir = vec2(sin(angle), cos(angle));
+    float lod = smoothstep(0.60, 0.13, pxFoot * freq * 0.31830988);
+    float ph = dot(dir, xz) * freq - waterTime * spd;
+    float w = exp(sin(ph) - 1.0);
+    float kAmp = freq * amp;
+    slope += dir * (w * cos(ph) * kAmp * lod);
+    filteredVar += (1.0 - lod) * kAmp * kAmp;
+    angle += 1.11;
+    freq *= 1.54;
+    amp *= 0.62;
+    spd *= 1.15;
+  }
+  vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(mix(vec3(-0.5, 0.8, 0.3), waterKey, waterSky));
+
+  // Dielectric Schlick Fresnel (IOR 1.333 -> F0 = 0.02): keeps mid-view deep emerald-teal, sky only at grazing angles.
+  float ndv = max(dot(N, V), 0.001);
+  float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+
+  // Organic mossy cobble river depth: shallower riffle shoals (~0.45 m) -> deep emerald valley lake (~3.8 m).
+  float shoalNoise = fbm(vWorld.xz * 0.032 + vec2(4.1, -2.7));
+  float depth = mix(0.55 + shoalNoise * 2.45, 2.35 + shoalNoise * 2.25, waterLake * 0.65);
+
+  // Sierra measured two-way Beer-Lambert clear-water absorption [0.298, 0.058, 0.044].
+  vec3 SIGMA = vec3(0.298, 0.058, 0.044);
+  float cosView = max(V.y, 0.08);
+  float sinT2 = (1.0 - cosView * cosView) / 1.776889;
+  float cosT = sqrt(max(1.0 - sinT2, 0.08));
+  float pathUp = depth / cosT;
+  float pathDown = depth / max(L.y, 0.18);
+  vec3 T_twoWay = exp(-SIGMA * (pathDown + pathUp));
+  vec3 T_view = exp(-SIGMA * pathUp);
+
+  // Refracted mossy granite riverbed + Jacobian shallow-water caustics.
+  vec2 bedXZ = vWorld.xz + L.xz * (depth / max(L.y, 0.22)) + N.xz * (depth * 0.30);
+  float cobble = fbm(bedXZ * 0.28) * 0.65 + vnoise(bedXZ * 1.4) * 0.35;
+  vec3 riverBed = mix(vec3(0.06, 0.10, 0.09), vec3(0.22, 0.24, 0.18), cobble);
+  float causticLod = smoothstep(0.65, 0.12, pxFoot * 0.44);
+  float causticMask = smoothstep(0.08, 0.45, depth) * exp(-depth * 0.48) * causticLod;
+  float caustic = nrJacobianCaustic(bedXZ * 0.46, waterTime * 1.05) * causticMask;
+  vec3 keyTone = mix(vec3(0.95, 0.96, 1.0), mix(vec3(0.75, 0.85, 1.0), waterHorizon * 1.25, 0.65), waterSky);
+  vec3 bedLit = riverBed * (vec3(0.14, 0.20, 0.22) + keyTone * (0.48 * max(L.y, 0.12) + caustic * 0.92));
+
+  // Deep emerald-teal mountain river volume scatter (prevents salmon slab look at sunset).
+  vec3 deepScatter = mix(vec3(0.018, 0.095, 0.085), vec3(0.015, 0.082, 0.105), waterLake);
+  vec3 transmitted = bedLit * T_twoWay + deepScatter * (1.0 - T_view);
+
+  // Grazing Fresnel sky reflection: deep zenith overhead, warm dusk/moon horizon at low angles.
+  vec3 R = reflect(-V, N);
+  float ry = max(R.y, 0.01);
+  vec3 origSky = mix(vec3(0.12, 0.26, 0.30), vec3(0.05, 0.14, 0.18), smoothstep(0.02, 0.55, ry));
+  vec3 duskSky = mix(waterHorizon * mix(0.72, 0.42, waterLake), waterZenith * 0.42, smoothstep(0.02, 0.55, ry));
+  vec3 skyRef = mix(origSky, duskSky, waterSky);
+
+  // GGX sun/moon specular glint with screen-LOD roughness broadening (zero horizon flicker).
+  vec3 H = normalize(L + V);
+  float ndh = max(dot(N, H), 0.0);
+  float rough = clamp(0.036 + sqrt(filteredVar) * 0.15, 0.036, 0.38);
+  float a2 = rough * rough;
+  float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+  float ggxD = a2 / max(3.14159265 * denom * denom, 1e-4);
+  vec3 specCol = mix(vec3(0.95, 0.98, 1.0), mix(waterHorizon * 1.15, vec3(0.92, 0.96, 1.0), 0.35), waterSky);
+  vec3 glint = specCol * min(ggxD * F * 0.22, 2.8) * smoothstep(0.0, 0.12, L.y);
+  // Subtle moon/dusk ripple shimmer path.
+  float shimmer = pow(max(dot(R, L), 0.0), 28.0) * (0.14 + 0.24 * length(slope));
+  glint += specCol * shimmer * 0.45;
+
+  // Preserve deep-teal dominance at steep/mid camera angles (F3 GPU QA: no flat salmon slabs).
+  float reflMix = clamp(F * mix(0.88, 0.62, waterLake), 0.0, 0.92);
+  vec3 col = mix(transmitted, skyRef, reflMix) + glint;
+
+  // Voronoi bubble-edge riffle & shallow-shoal foam.
+  float foamLod = smoothstep(0.70, 0.14, pxFoot * 0.85);
+  float vor = nrVoronoiEdge(vec2(vWorld.x * 0.82 - waterTime * 0.35, vWorld.z * 0.65 + waterTime * 0.62), waterTime * 0.78);
+  float bubbleWeb = 1.0 - smoothstep(0.03, 0.22, vor);
+  float shoalMask = (1.0 - smoothstep(0.55, 1.15, depth)) * (1.0 - waterLake * 0.55);
+  float crestFoam = smoothstep(0.27, 0.52, length(slope)) * 0.42;
+  float foam = clamp((shoalMask * 0.68 + crestFoam) * bubbleWeb * foamLod, 0.0, 0.78);
+  vec3 foamLit = vec3(0.86, 0.93, 0.94) * (mix(vec3(0.32), waterHorizon * 0.55 + vec3(0.18), waterSky));
+  col = mix(col, foamLit, foam * 0.72);
+
+  outColor = vec4(col, 0.95);
 }`;
 
 /** Original valley waterfall veil (additive-free translucent sheet). */

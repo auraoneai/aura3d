@@ -48,6 +48,7 @@ import {
 } from "./art/idolModels";
 import { createRiderAnimator, riderDriver } from "./art/idolRider";
 import { createColumnOcclusionFade, createOcclusionFade } from "./occlusionFade";
+import { buildCanalOasisPalmNodes, createDuneSandTrail } from "./art/wave3Dunes";
 import { SILT_PALETTE, chapterHdri, chapterLook, keyDirection, linearOf, type SiltLookMode } from "./art/look";
 import {
   DESERT_INST_MAT,
@@ -203,8 +204,8 @@ export const waterParams = (chapter: number, look: SiltLookMode = "original") =>
   };
 };
 
-/** The canal material: the portable shader graph by default, the GLSL baseline on request or if the graph does not build. */
-export const waterMaterial = (chapter: number, look: SiltLookMode, mode: "graph" | "glsl" = "graph"): AuraMaterialSpec => {
+/** The canal material: Sierra-grade paired GLSL+WGSL physical water by default; `?water=graph` selects the portable shader graph pilot. */
+export const waterMaterial = (chapter: number, look: SiltLookMode, mode: "graph" | "glsl" = "glsl"): AuraMaterialSpec => {
   if (mode === "graph") {
     try { return waterGraphMaterial(waterParams(chapter, look)); }
     catch (error) { console.warn("[silt] water graph unavailable, using the GLSL water", error); }
@@ -779,6 +780,12 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       receiveShadow: false,
       material: material.custom(duneSandSpec(chapter, true))
     }).runtime({ id: "dune-mica-veil" }));
+  }
+  // Wave-3 dunes: deformable toroidal sand wake (`world.groundTrail`) + procedural canal-bank oasis palms (`world.tree`, zero GLB preloads)
+  const sandTrail = !orchard && !buildOptions.low ? createDuneSandTrail(chapter, terrain) : null;
+  if (sandTrail) builder.add(sandTrail.node);
+  for (const palmNode of buildCanalOasisPalmNodes(chapter, terrain, !!buildOptions.reducedMotion)) {
+    builder.add(palmNode);
   }
   const plaza = terrain.plazaMesh();
   if (plaza.indices.length) {
@@ -1498,6 +1505,9 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
           applyPost(sequencePost({ boosting: flight.boosting, sequence, reducedMotion: !!options.reducedMotion }));
           if (siltFx) {
             siltFx.update({ position: [state.x, state.y - BOARD_DROP, state.z], forward: [fx0(state.yaw), fz0(state.yaw)], speed: flight.speed, altitude: boardAlt, overCanal: isOverCanal }, dt);
+          }
+          if (sandTrail) {
+            sandTrail.update(app, state.x, state.z, boardAlt, flight.speed, isOverCanal, dt, (wx, wz) => terrain.heightAt(wx, wz));
           }
           if (flipbooksOn) {
             const plume = node("wake-plume");

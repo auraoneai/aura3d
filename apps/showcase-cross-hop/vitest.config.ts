@@ -1,10 +1,12 @@
 import { defineConfig } from "vitest/config";
+import { sourceAliases } from "../../vitest.config";
 
-// Minimal config: the lane tests exercise pure game math (src/game/world.ts,
-// themes.ts) and do not need the dev-server plugins or asset aliases from
-// vite.config.ts / the repo root config.
+// Minimal config: resolves workspace `@aura3d/*` packages from source (matching
+// root vitest.config.ts & vite.config.ts) without the dev-server asset plugins.
 export default defineConfig({
   test: {
-    include: ["tests/**/*.test.ts"]
-  }
+    include: ["tests/**/*.test.ts"],
+    server: { deps: { inline: [/^@aura3d\//, /^@aura3d$/] } }
+  },
+  resolve: { alias: sourceAliases }
 });

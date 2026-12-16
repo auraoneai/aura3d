@@ -47,6 +47,30 @@ export const SLASH_ARC_IDS = {
   parry: "ic-parry-ring"
 } as const;
 
+export const BLADE_SLASH_IDS = {
+  p1: "ic-blade-slash-p1",
+  p2: "ic-blade-slash-p2"
+} as const;
+
+export const ARENA_BANNER_CLOTH_IDS = [
+  "ic-arena-banner-cloth-l",
+  "ic-arena-banner-cloth-r"
+] as const;
+
+type BladeSlashBuilder = ReturnType<typeof effects.bladeSlash>;
+type ArenaBannerClothBuilder = ReturnType<typeof effects.cloth>;
+
+let activeBladeSlashes: Record<"p1" | "p2", BladeSlashBuilder> | null = null;
+let activeArenaBanners: { readonly id: (typeof ARENA_BANNER_CLOTH_IDS)[number]; readonly cloth: ArenaBannerClothBuilder }[] = [];
+
+export function getActiveBladeSlashes(): Readonly<Record<"p1" | "p2", BladeSlashBuilder>> | null {
+  return activeBladeSlashes;
+}
+
+export function getActiveArenaBanners(): readonly { readonly id: (typeof ARENA_BANNER_CLOTH_IDS)[number]; readonly cloth: ArenaBannerClothBuilder }[] {
+  return activeArenaBanners;
+}
+
 export const FLIPBOOK_VFX_IDS = {
   sparks: "ic-flipbook-sparks",
   dust: "ic-flipbook-dust",
@@ -132,10 +156,51 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           blend: "additive"
         })
         .position(p.pos[0], p.pos[1] + 0.16, p.pos[2] + 0.02)
+        .toJSON(),
+      // Aura3D 6.3.0 volumetric raymarched fire (`light: false` preserves stage light budget & neutral grade)
+      effects
+        .fire({
+          name: `${stageId}-brazier-volumetric-fire-${index}`,
+          kind: "brazier",
+          position: [p.pos[0], p.pos[1] - 0.14, p.pos[2]],
+          scale: p.scale * 0.65,
+          light: false,
+          color: p.color,
+          smoke: 0.65,
+          speed: reducedMotion ? 0.35 : 1
+        })
         .toJSON()
     );
   });
   return out;
+}
+
+/** Fluttering GPU Verlet/XPBD arena perimeter banners (`effects.cloth({ preset: "flag" })`). */
+export function arenaBannerClothNodes(stage: IronStage, reducedMotion: boolean): AuraSceneNode[] {
+  const wind: [number, number, number] = reducedMotion ? [0, 0, 0] : [4, 0.3, 1.5];
+  const spots: readonly { readonly id: (typeof ARENA_BANNER_CLOTH_IDS)[number]; readonly pos: [number, number, number] }[] = [
+    { id: ARENA_BANNER_CLOTH_IDS[0], pos: [-5.1, 2.75, -3.55] },
+    { id: ARENA_BANNER_CLOTH_IDS[1], pos: [5.1, 2.75, -3.55] }
+  ];
+  const banners: { readonly id: (typeof ARENA_BANNER_CLOTH_IDS)[number]; readonly cloth: ArenaBannerClothBuilder }[] = [];
+  const nodes: AuraSceneNode[] = [];
+  for (const spot of spots) {
+    const cloth = effects.cloth({
+      name: spot.id,
+      preset: "flag",
+      width: 1.15,
+      height: 1.85,
+      segmentsX: 8,
+      segmentsY: 10,
+      wind,
+      color: stage.palette.aura,
+      position: spot.pos
+    });
+    banners.push({ id: spot.id, cloth });
+    nodes.push(cloth.runtime({ id: spot.id }).toJSON());
+  }
+  activeArenaBanners = banners;
+  return nodes;
 }
 
 export interface ArenaOptions {
@@ -201,7 +266,35 @@ function spawnRing(id: string, x: number, color: AuraColor, disc: AuraColor = OR
 
 /** Paired GLSL+WGSL forged rune seal + runtime melee cleave/parry arcs + optional flipbook atlases. */
 function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
+  const p1Slash = effects.bladeSlash({
+    name: BLADE_SLASH_IDS.p1,
+    arcDeg: 145,
+    color: "#ff9b38",
+    coreColor: "#fff4cf",
+    radius: 1.32,
+    width: 0.38,
+    duration: 0.28,
+    intensity: 2.35,
+    progress: 1.0,
+    position: [0, -40, 0]
+  });
+  const p2Slash = effects.bladeSlash({
+    name: BLADE_SLASH_IDS.p2,
+    arcDeg: 145,
+    color: "#ff9b38",
+    coreColor: "#fff4cf",
+    radius: 1.32,
+    width: 0.38,
+    duration: 0.28,
+    intensity: 2.35,
+    progress: 1.0,
+    position: [0, -40, 0]
+  });
+  activeBladeSlashes = { p1: p1Slash, p2: p2Slash };
+
   const nodes: AuraSceneNode[] = [
+    p1Slash.runtime({ id: BLADE_SLASH_IDS.p1 }).toJSON(),
+    p2Slash.runtime({ id: BLADE_SLASH_IDS.p2 }).toJSON(),
     primitives
       .plane({
         name: "iron crown rune ward",
@@ -471,6 +564,7 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       ...lightNodes,
       ...weatherNodes,
       ...brazierFlameNodes(s.id, o.reducedMotion),
+      ...arenaBannerClothNodes(s, o.reducedMotion),
       ...(look.prayerFlags ? prayerFlagNodes(s.id, o.reducedMotion) : []),
       koScorchNode(),
       // Balanced ambient hemisphere fill (>= 0.55) so fighters, armor and arena architecture always read cleanly.
@@ -527,6 +621,7 @@ export function buildArenaScene(o: ArenaOptions) {
       ...arenaShaftNodes(row),
       ...arenaWeatherNodes(row, o.reducedMotion, o.lowTier === true),
       ...brazierFlameNodes(s.id, o.reducedMotion),
+      ...arenaBannerClothNodes(s, o.reducedMotion),
       ...prayerFlagNodes(s.id, o.reducedMotion),
       ...stageFlareNodes(row, o.lowTier === true),
       koScorchNode(),

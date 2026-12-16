@@ -40,15 +40,16 @@ import {
 } from "./game/autopilot";
 import {
   ALL_FAR_PIECES, ammoGullLook, barrelNodeId, bladeNodeId, blastNodeId, blockLook, blockNodeId, buildScene,
-  cliffRockMaterial, crateNodeId, debrisLook, debrisNodeId, dotNodeId, farPieceNodeId, gullPartId, millHubNodeId, millPoleNodeId,
+  cliffRockMaterial, crateNodeId, debrisLook, debrisNodeId, dotNodeId, farPieceNodeId, getSeaWaterHandle, gullPartId, millHubNodeId, millPoleNodeId,
   plankNodeId, plumeNodeId, pooledNodeIds, projectileNodeId, PROP_IDS, POOL, SEA_LEVEL, seaGloss, SLING_IDS,
-  SOLID_BLOCK_MATERIALS, solidBlockMaterial
+  SOLID_BLOCK_MATERIALS, solidBlockMaterial, type SierraWaterHandle
 } from "./game/stage";
 import { BlockInstancePool, PropInstancePool } from "./game/blockInstances";
 import { islandSurface, warmIslandViews } from "./art/surfaces";
 import { coastalSeaSpec, elasticBandMaterial } from "./game/shaders";
 import { sanitizeRenderParams } from "./game/urlGuard";
 import { AMMO_TRAIL_COLOR, FlipbookBurstController, SIEGE_VFX, abilityPreset, breakPreset, registerSiegeVfx } from "./game/vfx";
+import { SiegeDestructibleStructure } from "./game/destructible";
 import { chapterLook, sunDirection, useOriginalLook } from "./game/look";
 import { buildSceneOriginal } from "./game/stageOriginal";
 import { SIGN_PARK, signTextNodeId, signTextPlacement } from "./game/sign";
@@ -109,6 +110,8 @@ function persist(): void {
 const chapter = CHAPTERS[levelById(START_LEVEL).chapter]!;
 /** GU47 blind-panel fix pass: the 4.6.2 look on chapters the panel did not judge better (`?look=original|gu47`). */
 const ORIGINAL_LOOK = useOriginalLook(chapter.id, params.get("look"));
+/** Sierra physical harbor cove water (`world.water`), enabled by default on GU47 chapters (`?water=flat` opts out). */
+const SIERRA_WATER = !ORIGINAL_LOOK && params.get("water") !== "flat";
 /** GU47 phase 3: block pieces are rounded solid blocks (the sim's exact box) on look rows with `solidBlocks`. */
 const SOLID_BLOCKS = !ORIGINAL_LOOK && chapterLook(chapter.id).solidBlocks;
 /** W-8 lab flags (?backend=, ?gamut=). WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-08 after WebGPU perf round 2: same frame, >= 0.9x WebGL2 fps); ?backend=webgl2 opts out. */
@@ -159,7 +162,7 @@ const gameApp = createGameApp("#app", {
   loop: { fixedDt: 1 / 60, maxSubSteps: 2 },
   scene: ORIGINAL_LOOK
     ? buildSceneOriginal(chapter.id, { reducedMotion: REDUCED, ambientOcclusion: AO })
-    : buildScene(chapter, { reducedMotion: REDUCED, ambientOcclusion: AO, surfaceMaps: SURFACES })
+    : buildScene(chapter, { reducedMotion: REDUCED, ambientOcclusion: AO, surfaceMaps: SURFACES, worldWater: SIERRA_WATER })
 });
 const app = gameApp.app;
 const input = gameApp.input;
@@ -296,6 +299,7 @@ function flushPendingLooks(): void {
 // The GU47 / Idol stage's solid decor is solid in the sim too (./game/decorLayout.ts); the original look draws other decor.
 const sim = await SiegeSim.createAsync({ level: levelById(START_LEVEL), seed: SEED, decor: ORIGINAL_LOOK ? [] : DECOR_COLLIDERS });
 sim.slowmoEnabled = !REDUCED;
+const avbdDestructible = new SiegeDestructibleStructure(levelById(START_LEVEL));
 const FIXED_DT = 1 / 60;
 let simAccum = 0;
 
@@ -597,6 +601,7 @@ function loadLevel(id: number, opts: { announce?: boolean } = {}): void {
   settledSinceEmpty = 0;
   clearedSinceSettle = 0;
   clearRuntimeVfx();
+  avbdDestructible.rebuild(level);
   syncChapterAtmosphere(level.chapter);
   assignPieceVisuals();
   flushInstancePools();
@@ -1355,6 +1360,19 @@ function stopShotTrail(): void {
 function overSea(x: number, z: number): boolean {
   return ((x - 1.6) / 9.8) ** 2 + ((z + 0.4) / 7.6) ** 2 > 1;
 }
+function triggerSeaRipple(x: number, z: number, strength = 0.9, radius = 2.0): void {
+  let handle: SierraWaterHandle | undefined = getSeaWaterHandle();
+  if (!handle) {
+    try {
+      const worldRuntime = (app as unknown as { world?: { water?: (id: string) => SierraWaterHandle } }).world;
+      handle = worldRuntime?.water?.("siege-sea");
+    } catch {
+      handle = undefined;
+    }
+  }
+  handle?.ripple?.(x, z, strength, radius);
+}
+
 const lastHeights = new Map<string | number, number>();
 /** Read-only watcher over the sim's live shot and debris: a downward crossing of the sea surface splashes once. */
 function watchSplashes(): void {
@@ -1363,6 +1381,7 @@ function watchSplashes(): void {
     lastHeights.set(id, p[1]);
     if (prev !== undefined && prev > SEA_LEVEL + 0.05 && p[1] <= SEA_LEVEL + 0.05 && p[1] > SEA_LEVEL - 2 && overSea(p[0], p[2])) {
       burst(SIEGE_VFX.seaSplash, [p[0], SEA_LEVEL, p[2]], scale);
+      triggerSeaRipple(p[0], p[2], 0.55, 1.4);
     }
   };
   // Shots, blocks and gulls splash from the sim's own "sea-splash" event (they sink there); debris splashes here.
@@ -1553,6 +1572,7 @@ function consumeEvents(): void {
         const chainMult = chainCount >= 6 ? 3 : chainCount >= 3 ? 2 : 1;
         levelScore += ev.points;
         pulseNeighbours(ev.at);
+        avbdDestructible.applyImpact(ev.at, ev.material === "stone" || ev.material === "obsidian" ? 1350 : 920, 3.1);
         burst(breakPreset(ev.material), ev.at);
         flipbooks.spawnPlume(ev.at, ev.material === "stone" || ev.material === "obsidian" ? 1.4 : 1.15);
         trauma = Math.min(1.4, trauma + 0.28);
@@ -1602,6 +1622,7 @@ function consumeEvents(): void {
       }
       case "ability": {
         burst(abilityPreset(ev.ammo), ev.at);
+        if (ev.ammo === "ember") avbdDestructible.applyImpact(ev.at, 1950, 4.5);
         flipbooks.spawnBlast(ev.at, ev.ammo === "ember" ? 2.1 : 1.35);
         const sp = projectWorld(ev.at);
         hud.scorePopup(AMMO[ev.ammo].abilityName.toUpperCase() + "!", (sp.x / stageEl.clientWidth) * 100, (sp.y / stageEl.clientHeight) * 100, true);
@@ -1630,6 +1651,7 @@ function consumeEvents(): void {
       case "sea-splash": {
         // Past the shoreline there is no ground in the sim: the shot, block or gull sinks here.
         burst(SIEGE_VFX.seaSplash, ev.at, ev.what === "projectile" ? 1 : 0.8);
+        triggerSeaRipple(ev.at[0], ev.at[2], ev.what === "projectile" ? 1.0 : 0.78, ev.what === "projectile" ? 2.4 : 1.7);
         break;
       }
     }
@@ -1901,6 +1923,16 @@ gameApp.onFrame(({ dt }) => {
       sim.update(lastImpactState.simDt);
       presenter.afterStep();
       consumeEvents();
+      const avbdFractures = avbdDestructible.step(lastImpactState.simDt);
+      if (avbdFractures.length > 0) {
+        const cap = Math.min(avbdFractures.length, 3);
+        for (let i = 0; i < cap; i += 1) {
+          const f = avbdFractures[i]!;
+          burst(breakPreset(f.material === "brick" ? "stone" : "wood"), f.anchor, 0.8);
+          flipbooks.spawnPlume(f.anchor, f.material === "brick" ? 1.25 : 0.98);
+        }
+        trauma = Math.min(1.4, trauma + 0.08 * cap);
+      }
       // Visual-only reads of the sim: end the shot ribbon before its node parks below the stage, splash the sea.
       if (shotTrail && !sim.activeProjectile()) stopShotTrail();
       watchSplashes();

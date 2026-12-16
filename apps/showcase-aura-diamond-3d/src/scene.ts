@@ -3,7 +3,16 @@
  * Moved out of main.ts unchanged (GU47 WP-18) so unit tests can build and audit the real scene without booting the game.
  * Presentation only: the sim in main.ts reads the field constants exported here (BASES, FIELDER_SPOTS) unchanged.
  */
-import { camera, effects, game, geometry, groups, instances, lights, looks, material, primitives, scene, sky, text3D, world, type AuraCustomGeometrySpec, type AuraLookOverrides } from "@aura3d/engine";
+import { camera, effects, game, geometry, groups, instances, lights, looks, material, primitives, scene, sky, text3D, world, type AuraCustomGeometrySpec, type AuraLookOverrides, type AuraWaterOptions } from "@aura3d/engine";
+
+type SierraWaterOptions = AuraWaterOptions & {
+  readonly optics?: "sierra" | "classic";
+  readonly clarity?: number;
+  readonly turbidity?: number;
+  readonly windStrength?: number;
+  readonly sunGlint?: number;
+  readonly wake?: boolean;
+};
 import { GU47_CONTACT_SHADOWS, PARK_LOOKS, TURF_NORMAL_SCALE, lookPlan, parkPracticals, type DiamondLookPlan, type DiamondLookVariant, type DiamondSkyMode, type DiamondTier } from "../art/look";
 import { baseballSeamTextures, batWoodTexture, flipbookAtlasSpec, ivyBrickTexture, turfTextures } from "./turfTextures";
 import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
@@ -119,6 +128,8 @@ export interface DiamondSceneContext {
   readonly reducedMotion?: boolean;
   /** Coarse pointer (mobile/tablet) skips expensive screen-space reflections. */
   readonly coarsePointer?: boolean;
+  /** Render Harbor's bay with Sierra physical `world.water` optics in live runtime. */
+  readonly sierraWater?: boolean;
 }
 
 /** DIA-E4 drizzle particles per tier (the look row sets intensity, density and colour). */
@@ -750,10 +761,12 @@ export function buildParkExtras(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
 
       nodes.push(
         createHarborPierNode([at("harbor-pier")[0], -0.3, at("harbor-pier")[1]], 0.3),
-        primitives
-          .plane({ name: "harbor-water", size: [W.w, W.d] as any, castShadow: false, material: harborWaterMat })
-          .position(W.x, W.y, W.z)
-          .runtime(game.runtimeNode("harbor-water")),
+        gu47 && ctx.sierraWater
+          ? harborWater()
+          : primitives
+              .plane({ name: "harbor-water", size: [W.w, W.d] as any, castShadow: false, material: harborWaterMat })
+              .position(W.x, W.y, W.z)
+              .runtime(game.runtimeNode("harbor-water")),
         createHarborWindmillNode("sandlot-windmill", [at("sandlot-windmill")[0], 0, at("sandlot-windmill")[1]], 0.6, 13),
         ...(gu47
           ? [
@@ -924,23 +937,28 @@ export function wallNameChord(park: ParkSpec): { centre: Vec3; yaw: number; leng
 export function harborWater(): any {
   const W = HARBOR_WATER;
   const x0 = W.x - W.w / 2, x1 = W.x + W.w / 2, z0 = W.z - W.d / 2, z1 = W.z + W.d / 2;
-  return world
-    .water({
-      id: "harbor-water",
-      name: "harbor-water",
-      kind: "ocean",
-      shape: { kind: "polygon", points: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] },
-      height: W.y,
-      shallowColor: "#3f7488",
-      deepColor: "#173a52",
-      waves: "calm",
-      reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" },
-      // GU47 phase 2: refraction off on every tier. Refraction needs the after-opaque scene copy, and on the freeze build
-      // that pass fails to compile (its vertex shader lacks the `prd10.sceneCopy` marker), so Harbor never drew. The
-      // calm bay keeps IBL reflection; refraction comes back when the engine fix lands (lane report handoff).
-      refraction: { low: false, medium: false, high: false, ultra: false }
-    })
-    .toJSON();
+  const waterOptions: SierraWaterOptions = {
+    id: "harbor-water",
+    name: "harbor-water",
+    kind: "ocean",
+    shape: { kind: "polygon", points: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] },
+    height: W.y,
+    optics: "sierra",
+    clarity: 1.2,
+    turbidity: 0.06,
+    shallowColor: "#3f7488",
+    deepColor: "#173a52",
+    waves: "calm",
+    windStrength: 1.05,
+    sunGlint: 1.3,
+    foam: { shoreDepth: 1.3, crest: 0.64 },
+    reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" },
+    // GU47 phase 2: refraction off on every tier. Refraction needs the after-opaque scene copy, and on the freeze build
+    // that pass fails to compile (its vertex shader lacks the `prd10.sceneCopy` marker), so Harbor never drew. The
+    // calm bay keeps IBL reflection; refraction comes back when the engine fix lands (lane report handoff).
+    refraction: { low: false, medium: false, high: false, ultra: false }
+  };
+  return world.water(waterOptions).toJSON();
 }
 
 /** DIA-W1 + WP-08: one park's sculpted horizon band (`midtown-far-blocks` or `lunar-crater-rim`) as one instanced draw. */

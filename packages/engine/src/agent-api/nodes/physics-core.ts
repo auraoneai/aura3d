@@ -23,6 +23,7 @@ import { composeTRSInto, decomposeMatrix, localMatrixOf, multiplyMat4Into } from
 import { assertValidPivot, assertValidPivotTree, hasNonzeroPivot } from "../pivotGuard.js";
 import { parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
 import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
+import { physicsParticleFluids, worldDestructible } from "./combatAndPhysicsFx.js";
 
 type AuraPhysicsBodyOptions = RigidBodyDescriptor & {
   readonly shape?: PhysicsShape;
@@ -761,7 +762,11 @@ function createPhysicsNamespace(access: PhysicsWorldAccess) {
     debugNodes: (world: AuraPhysicsWorldController): readonly AuraSceneNode[] => world.debugNodes(),
     sceneBinding: (node: ScenePhysicsNode): ScenePhysicsNode => node,
     nodeSpec: (spec: AuraNodePhysicsSpec): AuraNodePhysicsSpec => spec,
-    resolveShape: resolveAgentPhysicsShape
+    resolveShape: resolveAgentPhysicsShape,
+    /** Spatial-hash PBF/XPBD unified liquid, soft-body jelly & buoyant smoke particle solver (MIT `threejs-particle-fluids`). */
+    particleFluids: physicsParticleFluids,
+    /** 3D AVBD rigid-body load-bearing breakable weld structural destruction solver (MIT `three-avbd`). */
+    destructible: worldDestructible
   } as const;
 }
 

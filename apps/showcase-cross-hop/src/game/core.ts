@@ -755,6 +755,18 @@ export function buildScene(): unknown {
   return lookMode === "original" ? buildOriginalScene() : buildDioramaScene();
 }
 
+/** 6.3.0: depth-soft non-clipping billboard river splash puffs for frog water/log landings. */
+function buildSoftSplashNode() {
+  return effects.softParticles({
+    name: "vfx-soft-splash",
+    count: 32,
+    color: "#d8f6ff",
+    size: 0.28,
+    softFadeDistance: 0.6,
+    position: [0, -999, 0]
+  }).runtime(game.runtimeNode("vfx-soft-splash"));
+}
+
 /** The 4.6 scene (`?look=original`), with hemisphere fill (zero `lights.ambient`). */
 function buildOriginalScene(): unknown {
   const th0 = THEMES[0];
@@ -817,6 +829,7 @@ function buildOriginalScene(): unknown {
       receiveShadow: false
     }).position(-17, 6.4, -46).runtime(game.runtimeNode("sun"))
   ]);
+  s.add(buildSoftSplashNode());
   s.addMany(poolNodes(false) as never[]);
   return s.toJSON();
 }
@@ -1016,6 +1029,7 @@ function buildVividScene(): unknown {
       blend: "alpha"
     }).position(0, -999, 0).runtime(game.runtimeNode("vfx-fb-dust"))
   );
+  s.add(buildSoftSplashNode());
   s.addMany(poolNodes(false, true, V0.floor) as never[]);
   return s.toJSON();
 }
@@ -1075,6 +1089,7 @@ function buildDioramaScene(): unknown {
     s.add(primitives.plane({ name: `cross-hop backdrop ${i}`, size: [1, 1, 1], material: backdropMaterial(c), castShadow: false, receiveShadow: false })
       .position(flat.x, b.y, flat.z).rotate(Math.PI / 2, 0, 0).scale([BACKDROP_WIDTH, 1, b.height]).runtime(game.runtimeNode(`backdrop-${i}`)));
   });
+  s.add(buildSoftSplashNode());
   s.addMany(poolNodes(true) as never[]);
   return s.toJSON();
 }
@@ -1327,6 +1342,7 @@ export function bindApp(a: AuraApp): void {
   if (lookMode !== "original") {
     try { registerCrossHopVfx(a.effects as never, reducedMotion); } catch { /* vfx lane off */ }
   }
+  try { a.nodes?.get?.("vfx-soft-splash")?.setVisible?.(false); } catch { /* not mounted */ }
 }
 
 const CAR_POOLS: readonly IdolPoolKey[] = ["car", "hatch", "suv", "taxi", "van", "pickup"];
@@ -1539,6 +1555,16 @@ function cachedFlipbookMaterial(kind: "ripple" | "dust", tint: readonly [number,
 }
 
 let fbPulseTimer: Record<"sparks" | "ripple" | "dust", number> = { sparks: 0, ripple: 0, dust: 0 };
+let softSplashTimer = 0;
+
+function triggerSoftSplash(x: number, y: number, z: number): void {
+  if (reducedMotion || !app?.nodes) return;
+  const h = app.nodes.get("vfx-soft-splash");
+  if (!h) return;
+  h.setVisible?.(true);
+  h.setPosition(x, y, z);
+  softSplashTimer = 0.55;
+}
 
 function triggerLiveFlipbook(kind: "sparks" | "ripple" | "dust", x: number, y: number, z: number, scale = 1): void {
   if (lookMode !== "vivid" || reducedMotion || !app?.nodes) return;
@@ -1551,6 +1577,14 @@ function triggerLiveFlipbook(kind: "sparks" | "ripple" | "dust", x: number, y: n
 }
 
 function syncFlipbooks(dt: number): void {
+  if (softSplashTimer > 0 && app?.nodes) {
+    softSplashTimer -= dt;
+    if (softSplashTimer <= 0) {
+      const sh = app.nodes.get("vfx-soft-splash");
+      sh?.setPosition(0, -999, 0);
+      sh?.setVisible?.(false);
+    }
+  }
   if (lookMode !== "vivid" || !app?.nodes) return;
   for (const kind of ["sparks", "ripple", "dust"] as const) {
     if (fbPulseTimer[kind] > 0) {
@@ -1680,6 +1714,7 @@ function landHop(): void {
 
 /** CH47-13 / WP-14: theme-coloured landing dust, log splash + ripple flipbook, lily-pad ring, lava sparks. */
 function landingEffect(l: Lane, x: number, z: number): void {
+  if (l.type === "river") triggerSoftSplash(x, 0.14, z);
   if (lookMode === "original") return;
   if (l.type === "river") {
     spawnFlipbook("ripple", x, 0.018, z, 0.52, 0.48, 1.65, RIPPLE_TINTS[1]);
@@ -1751,6 +1786,7 @@ export const RAIL_ARM_REACH = 0.28 + 3 * 0.48 + 0.24;
 
 /** The death effect for a death kind (CH47-13), fired by main.ts. */
 export function deathEffect(kind: Death["kind"], at: [number, number, number]): void {
+  if (kind === "drowned") triggerSoftSplash(at[0], 0.14, at[2]);
   if (!app?.effects) return;
   if (lookMode !== "original") app.effects.burst(DEATH_VFX[kind], at, { color: DEATH_COLORS[kind] });
   else app.effects.burst("debris", at, { count: 26, speed: 4, scale: 0.7 });

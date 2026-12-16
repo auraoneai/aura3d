@@ -11,6 +11,7 @@ import {
   game,
   gameFeel,
   installQaHooks,
+  looks,
   material,
   type AuraRuntimeNodeHandle,
   type AuraSceneSnapshot
@@ -50,7 +51,7 @@ import { CAM_MIN_CLEARANCE, computeFollowCameraPose, followCameraClearance, fram
 import { createInputLatch } from "./game/simInput.js";
 import { deriveWorldMotion } from "./game/motion.js";
 import { worldSpec } from "./game/worlds.js";
-import { lookModeFromSearch, miniatureFramingFor, worldFromSearch, worldLookMode, type MiniatureFraming } from "./game/looks.js";
+import { lookModeFromSearch, miniatureFramingFor, stylizedLookFromSearch, worldFromSearch, worldLookMode, type MiniatureFraming } from "./game/looks.js";
 import { createDioramaPresentation, type QaCrop } from "./game/presentation.js";
 import type { ModeId, WorldId } from "./game/types.js";
 import { installBlackFrameGuard } from "@aura3d/debug";
@@ -69,6 +70,7 @@ installBlackFrameGuard();
 const REDUCED_MOTION = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const BOOT_WORLD: WorldId = worldFromSearch(window.location.search) ?? "w1";
 const LOOK_MODE = lookModeFromSearch(window.location.search, BOOT_WORLD);
+const STYLIZED_LOOK = stylizedLookFromSearch(window.location.search);
 const lookOf = (id: WorldId) => worldLookMode(id, window.location.search);
 
 // PBL-H1: the diorama HUD is the E-J `storybook` theme: licensed GT Walsheim text and
@@ -1595,6 +1597,19 @@ function present(frameSeconds: number): void {
   const seqBusy = presentation.cameraBusy();
   const px = drawnPlayer.x;
   const pz = drawnPlayer.z;
+  const interactiveGrass = built.presentation.interactiveGrass;
+  if (interactiveGrass) {
+    interactiveGrass.update(
+      frameSeconds,
+      px,
+      pz,
+      drawnPlayer.vx,
+      drawnPlayer.vz,
+      drawnPlayer.grounded,
+      run.worldClock,
+      node(interactiveGrass.nodeId)
+    );
+  }
   const spinRot = run.worldClock * 1.8;
   for (const s of spec.seeds) {
     const h = node(nodeName.seed(s.id));
@@ -1770,6 +1785,9 @@ void loading.track(app.ready(), 3, "Loading world").then(async () => {
   applyRunNodeState();
   appReady = true;
   syncViewportAndTouch();
+  if (STYLIZED_LOOK) {
+    app.post?.addPostPass?.(looks.stylized(STYLIZED_LOOK).postPass);
+  }
   presentation.worldMounted(ensureWorld(run.world).built);
   // E-I crop contract, read at every steady-state shot (projected each read).
   // installQaHooks("qa") installs it as window.__AURA_QA__ with the standard hooks beside `crops`.
