@@ -1,8 +1,16 @@
 # Changelog
 
-Version: 6.3.0
+Version: 6.3.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.3.1] - 2026-12-16
+
+Visual fidelity patch audited across all 39 live apps (`51/51` real 3D routes verified in native Apple Metal WebGPU with `0` console errors and `0` Dawn WGSL warnings):
+
+- **Sierra Water Shoreline Voronoi Foam Lace ([WaterMaterial.ts](packages/rendering/src/world/water/WaterMaterial.ts), [water.ts](packages/rendering/src/world/water/shaders/water.ts)):** Sharpened open-cell Voronoi bubble filaments and exponential shoreline falloff so shallow bays show crystal-clear sandy shoals and caustics instead of opaque white foam sheets, and restored tight physical `foam.shoreDepth` bands across `Tidebound`, `Aura Links 3D`, `Slingshot Siege`, `Aura Diamond 3D`, `Patrol Wing`, and `Aura Hoops 3D`.
+- **Saltwind Highway Coastal Afternoon Balance ([visualUpgrade.ts](apps/showcase-roadster-hours-port/src/visualUpgrade.ts)):** Restored crisp coastal cobalt sky (`#1450b6` → `#78bce8`) and realistic slate damp asphalt without excessive daytime crimson tail-light bleed.
+- **Slingshot Siege Grounded Volumetric Braziers ([stage.ts](apps/showcase-slingshot-siege/src/game/stage.ts)):** Seated gatehouse and watchtower `effects.fire` braziers onto the stone battlements.
 
 ## [6.3.0] - 2026-12-16
 

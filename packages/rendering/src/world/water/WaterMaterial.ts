@@ -431,15 +431,17 @@ fn a3dWaterFoam(xz: vec2f, thickness: f32, crest: f32, gradX: vec2f, gradY: vec2
   }
   let foamLod = clamp(a3dWaterFootprintLod(gradX, gradY, 256.0 / 3.5), 0.0, 6.0);
   let drift = select(vec2f(0.46, 0.89) * 0.35, aura.u_flow0, length(aura.u_flow0) > 1e-4);
-  let fA = textureSampleLevel(u_foamTexture, u_foamSampler, xz * 0.28 - drift * aura.u_time * 0.09, foamLod);
-  let fB = textureSampleLevel(u_foamTexture, u_foamSampler, xz * 0.72 + drift.yx * vec2f(-1.0, 1.0) * aura.u_time * 0.11, min(foamLod + 0.5, 6.0));
-  let bubbleEdge = clamp(1.0 - smoothstep(0.08, 0.55, min(fA.a, fB.a * 1.15)), 0.0, 1.0);
-  let bubbleCell = clamp(fA.b * 0.6 + fB.b * 0.4, 0.0, 1.0);
-  let voronoiLace = clamp(bubbleEdge * 0.72 + bubbleCell * 0.42, 0.0, 1.0);
-  let shoreFoam = smoothstep(0.26, 0.64, shoreBand * (0.38 + voronoiLace * 0.92));
-  let crestFoam = (1.0 - smoothstep(aura.u_foamCrest - 0.15, aura.u_foamCrest, crest)) * smoothstep(0.36, 0.78, voronoiLace) * 0.55;
-  let wakeLace = wakeFoam * (0.42 + 0.78 * voronoiLace);
-  return clamp(clamp(shoreFoam + crestFoam, 0.0, 1.0) + wakeLace, 0.0, 1.0);
+  let fA = textureSampleLevel(u_foamTexture, u_foamSampler, xz * 0.42 - drift * aura.u_time * 0.09, foamLod);
+  let fB = textureSampleLevel(u_foamTexture, u_foamSampler, xz * 0.96 + drift.yx * vec2f(-1.0, 1.0) * aura.u_time * 0.11, min(foamLod + 0.5, 6.0));
+  let edgeA = 1.0 - smoothstep(0.02, 0.22, fA.a);
+  let edgeB = 1.0 - smoothstep(0.02, 0.24, fB.a);
+  let voronoiLace = clamp(edgeA * 0.68 + edgeB * 0.42 + fA.b * 0.12, 0.0, 1.0);
+  let shoreCurve = pow(shoreBand, 1.85);
+  let tightRim = pow(shoreBand, 4.2);
+  let shoreFoam = clamp(tightRim * (0.42 + 0.46 * voronoiLace) + smoothstep(0.30, 0.78, shoreCurve * voronoiLace) * 0.62, 0.0, 0.82);
+  let crestFoam = (1.0 - smoothstep(aura.u_foamCrest - 0.14, aura.u_foamCrest, crest)) * smoothstep(0.42, 0.82, voronoiLace) * 0.45;
+  let wakeLace = wakeFoam * (0.38 + 0.68 * voronoiLace);
+  return clamp(clamp(shoreFoam + crestFoam, 0.0, 0.85) + wakeLace, 0.0, 0.92);
 }
 fn a3dDirectSpecularGGX(n: vec3<f32>, V: vec3<f32>, L: vec3<f32>, roughness: f32) -> vec3<f32> {
   let H = normalize(V + L);

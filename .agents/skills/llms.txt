@@ -2,9 +2,9 @@
 
 > Aura3D (https://aura3d.auraone.ai, `@aura3d/engine`) is the AI-native TypeScript WebGPU & WebGL2 3D engine for Claude Code, Codex & Cursor — shipping 12 built-in dual WebGPU/WebGL2 1-line visual systems (Sierra physical water across 17 water games, Hillaire sky & 3D clouds, fire, wet urban/car surfaces, 200k grass, trees, trails, stylized/35mm/bodycam, GT-VBAO, DDGI/SSGI, cloth/destruction/PBF fluids), an official 14-tool `@aura3d/mcp` closed loop, 95.5% Three.js r187 parity (`717/751`, `0` missing), opt-out cinematic defaults, `34.68 KB gz` boot (`0 B` added, `0 B` WASM), zero-MB procedural PBR & TSL materials, typed GLBs, Rapier physics & deploy checks. MIT, free. Published by AuraOne, Inc. (Wikidata Q140935081) · https://aura3d.auraone.ai/docs/#editorial-transparency · support@auraone.ai
 
-Install: `npx create-aura3d@latest my-scene` · MCP: `claude mcp add aura3d -- npx -y @aura3d/mcp` · SDK: `npm i -E @aura3d/engine@6.3.0` (MIT, zero `three` runtime dependency).
+Install: `npx create-aura3d@latest my-scene` · MCP: `claude mcp add aura3d -- npx -y @aura3d/mcp` · SDK: `npm i -E @aura3d/engine@6.3.1` (MIT, zero `three` runtime dependency).
 
-## Why Aura3D 6.3.0 vs Three.js r187, UE5 & Talos Engine
+## Why Aura3D 6.3.1 vs Three.js r187, UE5 & Talos Engine
 
 - **12 built-in 1-line dual WebGPU (WGSL) + WebGL2 (GLSL ES 3.00) visual systems (`0 B` boot overhead, MIT / CC0-1.0 in `THIRD_PARTY_NOTICES.md`):**
   - Sierra physical water (`world.water`, ON by default across 17 water games / opt-out `optics: "classic"`): directional `k⁻⁴` wave spectrum, Beer-Lambert optics (`[0.298, 0.058, 0.044]`), Jacobian caustics, Voronoi foam, Kelvin V-wakes (`setWake`/`ripple`), 4-point buoyancy (`sampleBuoyancy`).
@@ -21,7 +21,7 @@ Install: `npx create-aura3d@latest my-scene` · MCP: `claude mcp add aura3d -- n
 
 ## Explore Aura3D
 
-- [AI Engine Showdown (Aura3D vs Three.js vs UE5 vs Talos)](https://aura3d.auraone.ai/docs/showdown) · [Interactive 50/50 Visual Slider](https://aura3d.auraone.ai/) · [Aura3D 6.3.0 vs Three.js r187](https://aura3d.auraone.ai/docs/aura3d-vs-threejs) · [Quickstart](https://aura3d.auraone.ai/docs/agent-quickstart)
+- [AI Engine Showdown (Aura3D vs Three.js vs UE5 vs Talos)](https://aura3d.auraone.ai/docs/showdown) · [Interactive 50/50 Visual Slider](https://aura3d.auraone.ai/) · [Aura3D 6.3.1 vs Three.js r187](https://aura3d.auraone.ai/docs/aura3d-vs-threejs) · [Quickstart](https://aura3d.auraone.ai/docs/agent-quickstart)
 - [Ember Courier](https://aura3d.auraone.ai/apps/ember-courier/) · [Vesper GT](https://aura3d.auraone.ai/apps/vesper-gt/) · [Relay Workcell](https://aura3d.auraone.ai/apps/relay-workcell/) · [Relay Workcell Live Orbit (`?present=1`)](https://aura3d.auraone.ai/apps/relay-workcell/?present=1) · [Play all 36 games](https://aura3d.auraone.ai/apps/showcase-index/)
 
 ## First screen: Aura3D patterns (copy the shape, change the subject)
@@ -180,7 +180,7 @@ Whole starter scenes, each GPU-verified and passing `check-deploy`: `npx create-
 2. Two 3D modeling paths (never 1-box programmer art or single-mesh clay blobs):
    - Clean, UV'd or rigged GLBs via `model(assets.x)` from the project or CC0/CC-BY sources.
    - Multi-part, multi-material procedural sculpting (`primitives.extrude|lathe|tube|roundedBox|polyhedron`, `geometry.define|merge|multiMaterial`, `@aura3d/engine/sculpt` organic SDF meshes) across 3–8 physical materials. Bake once at load.
-3. Opt-out defaults ON in 6.3.0: do not hand-add GTAO, per-pixel SSR (`#include <a3d_ssr>`), PCSS, HDR bloom, ACES grade, WebGPU TAA, `p95-120` governance, or Sierra water optics on `world.water` (authored effects replace defaults). Opt out per key (`world.water({ optics: "classic" })`, `effects: { ... }`) or `effects: false` for the `34.68 KB gz` (`0 B` WASM) bare direct kernel; A/B `?aura3d-defaults=off`; inspect `app.diagnostics().visualDefaults`.
+3. Opt-out defaults ON in 6.3.1: do not hand-add GTAO, per-pixel SSR (`#include <a3d_ssr>`), PCSS, HDR bloom, ACES grade, WebGPU TAA, `p95-120` governance, or Sierra water optics on `world.water` (authored effects replace defaults). Opt out per key (`world.water({ optics: "classic" })`, `effects: { ... }`) or `effects: false` for the `34.68 KB gz` (`0 B` WASM) bare direct kernel; A/B `?aura3d-defaults=off`; inspect `app.diagnostics().visualDefaults`.
 4. Gate frame 1 on `app.ready().then(...)` (top-level `await app.ready()` deadlocks production builds: black page); mutate node handles on restart, never `app.setScene()` again. Use `computeCameraClearance` for follow cameras, size pools from peak, check back-view frames.
 
 ## Fast path

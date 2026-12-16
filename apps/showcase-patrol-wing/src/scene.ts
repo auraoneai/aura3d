@@ -242,7 +242,7 @@ export function buildPatrolScene() {
     sunGlint: 1.35,
     causticStrength: 0.65,
     // Shoreline foam band where the water is under 1.6 m deep, plus open-ocean crest lace.
-    foam: { shoreDepth: 1.6, crest: 0.62 },
+    foam: { shoreDepth: 0.55, crest: 0.82 },
     reflection: "ibl",
     refraction: { low: false, medium: false, high: false, ultra: false }
   };

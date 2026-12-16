@@ -510,7 +510,7 @@ export function seaNode(row: ChapterLook, options: StageOptions): StageNode {
     sunGlint: 1.15,
     causticStrength: 0.85,
     normalSpeed: options.reducedMotion ? 0.3 : 1,
-    foam: { shoreDepth: 1.4, crest: 0.6 },
+    foam: { shoreDepth: 0.35, crest: 0.82 },
     reflection: "ibl",
     refraction: { low: false, medium: false, high: true, ultra: true }
   };
@@ -889,32 +889,32 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
   nodes.push(
     idolWatchtowerNode(PROP_IDS.watchtower),
     idolGatehouseNode(PROP_IDS.gatehouse),
-    // Aura3D 6.3.0 volumetric raymarched fire (`light: false` preserves single shadowed sun invariant)
+    // Aura3D 6.3.0 volumetric raymarched fire seated on stone battlements (`light: false` preserves single shadowed sun invariant)
     effects.fire({
       name: "siege-watchtower-brazier",
       kind: "brazier",
-      position: [WATCHTOWER_PLACEMENT.position[0] + 0.55, 5.15, WATCHTOWER_PLACEMENT.position[2] - 0.35],
-      scale: 0.78,
+      position: [WATCHTOWER_PLACEMENT.position[0] + 0.35, 3.85, WATCHTOWER_PLACEMENT.position[2] - 0.25],
+      scale: 0.55,
       light: false,
-      wind: [0.45, 0.15],
+      wind: [0.22, 0.08],
       speed: options.reducedMotion ? 0.35 : 1
     }),
     effects.fire({
       name: "siege-gatehouse-brazier-l",
       kind: "brazier",
-      position: [GATEHOUSE_PLACEMENT.position[0] - 0.9, 3.68, GATEHOUSE_PLACEMENT.position[2] + 0.25],
-      scale: 0.68,
+      position: [GATEHOUSE_PLACEMENT.position[0] - 0.48, 2.05, GATEHOUSE_PLACEMENT.position[2] + 0.52],
+      scale: 0.46,
       light: false,
-      wind: [0.45, 0.15],
+      wind: [0.18, 0.06],
       speed: options.reducedMotion ? 0.35 : 1
     }),
     effects.fire({
       name: "siege-gatehouse-brazier-r",
       kind: "brazier",
-      position: [GATEHOUSE_PLACEMENT.position[0] + 0.9, 3.68, GATEHOUSE_PLACEMENT.position[2] - 0.25],
-      scale: 0.68,
+      position: [GATEHOUSE_PLACEMENT.position[0] + 0.52, 2.05, GATEHOUSE_PLACEMENT.position[2] + 0.06],
+      scale: 0.46,
       light: false,
-      wind: [0.45, 0.15],
+      wind: [0.18, 0.06],
       speed: options.reducedMotion ? 0.35 : 1
     }),
     ...idolWindmillPropNodes(PROP_IDS.windmillProp),

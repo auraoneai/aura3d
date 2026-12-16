@@ -951,7 +951,7 @@ export function harborWater(): any {
     waves: "calm",
     windStrength: 1.05,
     sunGlint: 1.3,
-    foam: { shoreDepth: 1.3, crest: 0.64 },
+    foam: { shoreDepth: 0.32, crest: 0.84 },
     reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" },
     // GU47 phase 2: refraction off on every tier. Refraction needs the after-opaque scene copy, and on the freeze build
     // that pass fails to compile (its vertex shader lacks the `prd10.sceneCopy` marker), so Harbor never drew. The

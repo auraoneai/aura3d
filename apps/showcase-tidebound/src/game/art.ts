@@ -2116,7 +2116,7 @@ export function buildScene(): AuraSceneSnapshot {
     // the lagoon); crisp daylight sky IBL stays the fallback below it.
     reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: true, high: true, ultra: true },
-    foam: { shoreDepth: 1.35, crest: 0.58 },
+    foam: { shoreDepth: 0.24, crest: 0.86 },
     wake: true,
     underwater: true,
     caustics: true

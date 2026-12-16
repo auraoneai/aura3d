@@ -17,55 +17,55 @@ interface LiveAppRegistry { readonly all?: () => readonly AuraApp[] }
 
 const ROUTE_UPGRADES: Record<SaltwindVariant, Partial<SaltwindLookRow>> = {
   sunbreak: {
-    environmentIntensity: 0.86,
-    sun: { elevationDeg: 11, azimuthDeg: -115, color: "#ffab5c", intensity: 3.6 },
-    fill: { kind: "sea-bounce", color: "#5fa8d8", intensity: 0.58, elevationDeg: 14, azimuthDeg: 62 },
-    sky: { zenith: "#071a4d", horizon: "#e87e48", band: "#ffad5c", bandAmount: 0.38, clouds: [0.2, 0.12], night: 0.18 },
-    ambient: { sky: "#6898d4", skyGain: 0.52, ground: "#7e6c5a", groundGain: 0.28 },
-    fog: { color: "#4d5c88", near: 1800, far: 6800, density: 0.000028 },
+    environmentIntensity: 0.84,
+    sun: { elevationDeg: 19, azimuthDeg: -112, color: "#ffdfb0", intensity: 3.8 },
+    fill: { kind: "sea-bounce", color: "#72b8e4", intensity: 0.54, elevationDeg: 14, azimuthDeg: 62 },
+    sky: { zenith: "#1450b6", horizon: "#78bce8", band: "#f8d4a6", bandAmount: 0.14, clouds: [0.22, 0.14], night: 0 },
+    ambient: { sky: "#76b0e4", skyGain: 0.54, ground: "#9e8b70", groundGain: 0.26 },
+    fog: { color: "#7ab4e2", near: 1800, far: 6800, density: 0.000028 },
     surfaces: {
       ...SALTWIND_LOOK.sunbreak.surfaces,
-      asphalt: [0.015, 0.018, 0.026],
-      roadGloss: 0.29,
-      beam: 1.35,
-      tail: 0.55,
-      lampPool: 0.65,
-      sheen: 0.72
+      asphalt: [0.022, 0.026, 0.036],
+      roadGloss: 0.34,
+      beam: 0.45,
+      tail: 0.12,
+      lampPool: 0.25,
+      sheen: 0.42
     },
-    gantry: { frame: "#e9e4d6", glow: "#ff3024", glowAmount: 1.45 },
+    gantry: { frame: "#e9e4d6", glow: "#e63928", glowAmount: 1.05 },
     post: {
-      bloom: { intensity: 0.68, threshold: 1.06, scatter: 0.58 },
-      flare: 0.14,
+      bloom: { intensity: 0.58, threshold: 1.08, scatter: 0.56 },
+      flare: 0.1,
       grain: 0.012,
       heat: { amount: 0, startMetres: 40 },
       autoExposure: false,
-      vignette: 0.18
+      vignette: 0.16
     },
-    grade: { exposure: 1.0, contrast: 1.16, saturation: 1.28, vibrance: 0.36, temperature: 0.04, tint: 0 }
+    grade: { exposure: 1.02, contrast: 1.13, saturation: 1.18, vibrance: 0.28, temperature: 0.02, tint: 0 }
   },
   redline: {
-    environmentIntensity: 0.88,
-    fill: { kind: "violet-rim", color: "#7aaae4", intensity: 0.64, elevationDeg: 18, azimuthDeg: 148 },
-    ambient: { sky: "#769ed8", skyGain: 0.6, ground: "#b87046", groundGain: 0.42 },
+    environmentIntensity: 0.86,
+    fill: { kind: "violet-rim", color: "#7aaae4", intensity: 0.62, elevationDeg: 18, azimuthDeg: 148 },
+    ambient: { sky: "#769ed8", skyGain: 0.6, ground: "#b87046", groundGain: 0.4 },
     surfaces: {
       ...SALTWIND_LOOK.redline.surfaces,
-      asphalt: [0.018, 0.02, 0.028],
-      roadGloss: 0.29,
-      beam: 1.15,
-      tail: 0.55,
-      lampPool: 0.42,
-      sheen: 0.7
+      asphalt: [0.024, 0.027, 0.036],
+      roadGloss: 0.34,
+      beam: 0.45,
+      tail: 0.12,
+      lampPool: 0.22,
+      sheen: 0.42
     },
-    gantry: { frame: "#2b2a2e", glow: "#ff3024", glowAmount: 1.45 },
+    gantry: { frame: "#2b2a2e", glow: "#e63928", glowAmount: 1.1 },
     post: {
-      bloom: { intensity: 0.72, threshold: 1.06, scatter: 0.58 },
-      flare: 0.12,
-      grain: 0.018,
+      bloom: { intensity: 0.62, threshold: 1.08, scatter: 0.56 },
+      flare: 0.1,
+      grain: 0.016,
       heat: { amount: 1, startMetres: 40 },
       autoExposure: false,
-      vignette: 0.18
+      vignette: 0.16
     },
-    grade: { exposure: 1.02, contrast: 1.15, saturation: 1.26, vibrance: 0.34, temperature: 0.03, tint: 0 }
+    grade: { exposure: 1.02, contrast: 1.13, saturation: 1.18, vibrance: 0.28, temperature: 0.01, tint: 0 }
   },
   halo: {
     environmentIntensity: 0.96,
@@ -75,11 +75,11 @@ const ROUTE_UPGRADES: Record<SaltwindVariant, Partial<SaltwindLookRow>> = {
     surfaces: {
       ...SALTWIND_LOOK.halo.surfaces,
       asphalt: [0.018, 0.022, 0.034],
-      roadGloss: 0.28,
-      beam: 1.65,
-      tail: 0.78,
-      lampPool: 1.15,
-      sheen: 0.78
+      roadGloss: 0.30,
+      beam: 1.35,
+      tail: 0.38,
+      lampPool: 0.95,
+      sheen: 0.62
     },
     gantry: { frame: "#cfd8de", glow: "#ff3428", glowAmount: 1.55 },
     post: {

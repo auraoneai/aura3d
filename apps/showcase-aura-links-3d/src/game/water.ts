@@ -105,7 +105,7 @@ export function pondWaterOptions(pond: ReflectivePond, water: string, reducedMot
     causticScale: 3.2,
     caustics: true,
     reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" } as const,
-    foam: { shoreDepth: 1.1, crest: 0.65 },
+    foam: { shoreDepth: 0.2, crest: 0.86 },
     refraction: { low: false, medium: false, high: false, ultra: false } as const
   };
 }

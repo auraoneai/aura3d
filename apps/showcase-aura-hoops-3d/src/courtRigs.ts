@@ -751,7 +751,7 @@ export function courtWaterNodes(rig: CourtRig, reducedMotion: boolean): AuraNode
       shallowColor: "#3fa6b8",
       deepColor: "#0e3f5c",
       waves: reducedMotion ? "calm" : "moderate",
-      foam: { shoreDepth: 0.6, crest: 0.5 }
+      foam: { shoreDepth: 0.28, crest: 0.8 }
     };
     return [world.water(oceanOptions) as unknown as AuraNodeBuilder<AuraSceneNode>];
   }

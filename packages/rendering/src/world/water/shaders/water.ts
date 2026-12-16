@@ -364,15 +364,17 @@ float a3dWaterFoam(vec2 xz, float thickness, float crest, vec2 gradX, vec2 gradY
   }
   float foamLod = clamp(a3dWaterFootprintLod(gradX, gradY, 256.0 / 3.5), 0.0, 6.0);
   vec2 drift = length(u_flow0) > 1e-4 ? u_flow0 : vec2(0.46, 0.89) * 0.35;
-  vec4 fA = textureLod(u_foam, xz * 0.28 - drift * u_time * 0.09, foamLod);
-  vec4 fB = textureLod(u_foam, xz * 0.72 + drift.yx * vec2(-1.0, 1.0) * u_time * 0.11, min(foamLod + 0.5, 6.0));
-  float bubbleEdge = clamp(1.0 - smoothstep(0.08, 0.55, min(fA.a, fB.a * 1.15)), 0.0, 1.0);
-  float bubbleCell = clamp(fA.b * 0.6 + fB.b * 0.4, 0.0, 1.0);
-  float voronoiLace = clamp(bubbleEdge * 0.72 + bubbleCell * 0.42, 0.0, 1.0);
-  float shoreFoam = smoothstep(0.26, 0.64, shoreBand * (0.38 + voronoiLace * 0.92));
-  float crestFoam = (1.0 - smoothstep(u_foamCrest - 0.15, u_foamCrest, crest)) * smoothstep(0.36, 0.78, voronoiLace) * 0.55;
-  float wakeLace = wakeFoam * (0.42 + 0.78 * voronoiLace);
-  return clamp(clamp(shoreFoam + crestFoam, 0.0, 1.0) + wakeLace, 0.0, 1.0);
+  vec4 fA = textureLod(u_foam, xz * 0.42 - drift * u_time * 0.09, foamLod);
+  vec4 fB = textureLod(u_foam, xz * 0.96 + drift.yx * vec2(-1.0, 1.0) * u_time * 0.11, min(foamLod + 0.5, 6.0));
+  float edgeA = 1.0 - smoothstep(0.02, 0.22, fA.a);
+  float edgeB = 1.0 - smoothstep(0.02, 0.24, fB.a);
+  float voronoiLace = clamp(edgeA * 0.68 + edgeB * 0.42 + fA.b * 0.12, 0.0, 1.0);
+  float shoreCurve = pow(shoreBand, 1.85);
+  float tightRim = pow(shoreBand, 4.2);
+  float shoreFoam = clamp(tightRim * (0.42 + 0.46 * voronoiLace) + smoothstep(0.30, 0.78, shoreCurve * voronoiLace) * 0.62, 0.0, 0.82);
+  float crestFoam = (1.0 - smoothstep(u_foamCrest - 0.14, u_foamCrest, crest)) * smoothstep(0.42, 0.82, voronoiLace) * 0.45;
+  float wakeLace = wakeFoam * (0.38 + 0.68 * voronoiLace);
+  return clamp(clamp(shoreFoam + crestFoam, 0.0, 0.85) + wakeLace, 0.0, 0.92);
 }
 
 // Planar reflection sample; env specular and SSR are link-time substitutions.
